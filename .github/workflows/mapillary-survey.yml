@@ -4,6 +4,7 @@ on:
     branches: [feature/realistic-facades-buceo]
     paths:
       - pipeline/mapillary_survey.py
+      - pipeline/mapillary_gallery.py
       - .github/workflows/mapillary-survey.yml
   workflow_dispatch:
 permissions:
@@ -11,7 +12,7 @@ permissions:
 jobs:
   survey:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Query public imagery metadata
@@ -22,4 +23,13 @@ jobs:
         with:
           name: mapillary-survey
           path: mapillary-survey.json
+          retention-days: 7
+      - name: Download gallery
+        env:
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: python3 pipeline/mapillary_gallery.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mapillary-gallery
+          path: mapillary-gallery/
           retention-days: 7
