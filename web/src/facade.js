@@ -151,18 +151,19 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
     // ---------------- upper floors ----------------
     float r = (rel - gh) / fh, floorI = floor(r), fy = fract(r);
     if (style == 3) {
-      // curtain wall: dark reflective glass, mullion grid, opaque spandrel at slab level
+      // glazed towers (Diamantis, More Buceo): blue-grey reflective glass between light slab edges at every floor,
+      // thin light mullions
       float x = u / 1.5;
-      float mull = 1.0 - box1(fract(x), 0.03, 0.97);
-      float spandrel = 1.0 - box1(fy, 0.0, 0.84);
-      facadeWin = (1.0 - mull) * (1.0 - spandrel);
-      wallCol = mix(vec3(0.05, 0.065, 0.08), vec3(0.16, 0.17, 0.18), mull);
-      glassTint = vec3(0.03, 0.045, 0.06);
-      glassRough = 0.04; glassMetal = 0.85;
+      float mull = 1.0 - box1(fract(x), 0.025, 0.975);
+      float slab = 1.0 - box1(fy, 0.0, 0.88);
+      facadeWin = (1.0 - mull) * (1.0 - slab);
+      wallCol = mix(pow(vec3(0.72, 0.74, 0.75), vec3(2.2)), pow(vec3(0.86, 0.86, 0.84), vec3(2.2)), slab);
+      glassTint = pow(vec3(0.30, 0.38, 0.44), vec3(2.2));
+      glassRough = 0.05; glassMetal = 0.55;
       facadeCell = vec2(floor(x * 0.5), floorI);
-      roomCell = vec2(fract(x * 0.5), fy / 0.84);
+      roomCell = vec2(fract(x * 0.5), fy / 0.88);
       roomDims = vec3(3.0, fh, 6.0);
-      facadeH = 0.03 * mull;
+      facadeH = 0.05 * slab + 0.02 * mull;
       detail = clamp(1.0 - max(fwidth(x), fwidth(r)) * 2.5, 0.0, 1.0);
     } else if (style == 2 && front > 0.5) {
       // tower street faces (the rambla towers): white balcony slab edge every floor, glass balustrade,
@@ -204,6 +205,14 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
       if (house && h < 0.12) open = 0.0;
       float inner = box1(fx, halfW + 0.035, 1.0 - halfW - 0.035) * box1(fy, wy0 + 0.035, wy1 - 0.025);
       frame = open * (1.0 - inner);
+      // plaster surround around house windows (a raised, lighter band), common on older Montevideo houses
+      float surround = 0.0;
+      if (house) {
+        float hasWin = ((front < 0.5 && h < 0.55) || h < 0.12) ? 0.0 : 1.0;
+        float outer = box1(fx, halfW - 0.045, 1.0 - halfW + 0.045) * box1(fy, wy0 - 0.06, wy1 + 0.05);
+        surround = outer * (1.0 - box1(fx, halfW, 1.0 - halfW) * box1(fy, wy0, wy1)) * hasWin * step(0.25, fHash(vec2(seed, 41.0)));
+        wallCol *= 1.0 + 0.10 * surround;
+      }
       // roller shutter (persiana) lowered from the top by a per-window amount
       float sh = fract(h * 5.3);
       float shutLevel = wy1 - (wy1 - wy0) * (sh < 0.35 ? 0.0 : (sh < 0.75 ? 0.25 + 0.4 * fract(h * 9.1) : 1.0));
@@ -223,7 +232,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
       facadeCell = vec2(cell, floorI);
       roomCell = vec2((fx - halfW) / (1.0 - 2.0 * halfW), (fy - wy0) / (wy1 - wy0));
       roomDims = vec3(sp * (1.0 - 2.0 * halfW), fh * (wy1 - wy0), 4.0);
-      facadeH = -0.14 * inner + 0.04 * frame + 0.05 * sill + 0.06 * bars;
+      facadeH = -0.14 * inner + 0.04 * frame + 0.05 * sill + 0.06 * bars + 0.03 * surround;
       detail = clamp(1.0 - max(fwidth(x), fwidth(r)) * 2.5, 0.0, 1.0);
       frameCol = house ? (fHash(vec2(seed, 3.0)) > 0.5 ? vec3(0.92) : vec3(0.32, 0.22, 0.14)) : vec3(0.75, 0.76, 0.77);
     }
@@ -235,7 +244,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   }
   facadeDetail = detail;
   // average appearance when the pattern is too small on screen to resolve
-  float avgCov = style == 3 ? 0.8 : (style == 2 && front > 0.5 ? 0.45 : (rel < gh ? 0.2 : 0.3));
+  float avgCov = style == 3 ? 0.75 : (style == 2 && front > 0.5 ? 0.45 : (rel < gh ? 0.2 : 0.3));
   float glassAmt = mix(avgCov * (parapet ? 0.0 : 1.0), facadeWin, detail);
   shutter *= detail; frame *= detail; bars *= detail;
   // weathering: darker near the ground, streaks below windows
@@ -249,10 +258,10 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
   vec3 tV = normalize(cross(upV, nV));
   vec3 rayW = vec3(dot(rayV, tV), dot(rayV, upV), dot(rayV, -nV));
-  if (detail > 0.05 && rayW.z > 0.0 && style != 3) {
+  if (detail > 0.05 && rayW.z > 0.0) {
     facadeRoom = roomColor(clamp(roomCell, 0.0, 1.0), roomDims, rayW, h1);
     if (facadeShop > 0.5) facadeRoom *= vec3(1.15, 1.08, 0.95);
-    glass = mix(glass, facadeRoom * (style == 2 ? 0.45 : 0.55), detail);
+    glass = mix(glass, style == 3 ? mix(glassTint, facadeRoom * 0.6, 0.35) : facadeRoom * (style == 2 ? 0.45 : 0.55), detail);
   }
   vec3 shutterCol = fHash(vec2(seed, 9.0)) > 0.4 ? vec3(0.80, 0.78, 0.72) : vec3(0.45, 0.33, 0.22);
   shutterCol = pow(shutterCol, vec3(2.2)) * (0.85 + 0.15 * mix(0.7, band(fract(rel * 18.0), 0.0, 0.7), clamp(1.0 - fwidth(rel * 18.0) * 2.0, 0.0, 1.0)));

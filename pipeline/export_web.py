@@ -513,6 +513,8 @@ def export_props(species_colors, details=None, sampler=None, bdetails=None):
             props["walkways"].append([[round(a, 2), round(b, 2), round(float(c), 2)] for (a, b), c in zip(pts, z)])
     if bdetails is not None:
         props["bdetails"] = bdetails
+    if os.path.exists(f"{SRC}/houses.json"):
+        props["houses"] = json.load(open(f"{SRC}/houses.json"))  # front fences, gates, garage doors (houses.py)
     # overhead street-lighting cables (IM lighting network, aerial or unknown laying; underground ones skipped)
     cab_path = os.path.join(config.WFS_DIR, "ssmm_v_utap_tramo_linea.geojson")
     props["cables"] = []

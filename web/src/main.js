@@ -19,6 +19,7 @@ import { attachFog, fogUniforms } from './fog.js';
 import { buildFurniture, buildMedians, buildCables } from './furniture.js';
 import { buildBuildingDetails } from './bdetails.js';
 import { buildPalms } from './palms.js';
+import { buildHouses } from './houses.js';
 
 const ASSETS = './assets';
 const BUILD_ID = window.BUILD_ID || 'dev';
@@ -234,6 +235,7 @@ async function main() {
   scene.add(buildCables(props.cables));
   scene.add(...buildBuildingDetails(props.bdetails));
   scene.add(...buildPalms(props.palms));
+  scene.add(...buildHouses(props.houses));
 
   attachFog(scene);
   const composer = new EffectComposer(renderer);
