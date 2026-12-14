@@ -46,6 +46,15 @@ function setProgress(text, frac) {
   if (el) el.textContent = frac === undefined ? text : `${text} ${Math.round(frac * 100)}%`;
 }
 
+// Time of day in Montevideo (where the map is), whatever the player's own time zone: the sun is placed for it.
+const MAP_TIME_ZONE = 'America/Montevideo';
+function montevideoHour(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: MAP_TIME_ZONE, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
+    .formatToParts(date);
+  const get = (t) => Number(parts.find((p) => p.type === t)?.value || 0);
+  return get('hour') + get('minute') / 60;
+}
+
 function loadTexture(url) {
   return new Promise((resolve, reject) => new THREE.TextureLoader().load(url, resolve, undefined, reject));
 }
@@ -303,8 +312,9 @@ async function main() {
   const ui = {
     mode: document.getElementById('btn-mode'), time: document.getElementById('time'), timeLabel: document.getElementById('time-label'),
     night: document.getElementById('btn-night'), hud: document.getElementById('hud-speed'), fps: document.getElementById('fps'),
-    help: document.getElementById('help'),
   };
+  // the game clock follows the real local time until the player picks a time (slider or day/night button)
+  let liveClock = !params.has('hour');
 
   function setHour(h) {
     atmosphere.setHour(h);
@@ -349,7 +359,6 @@ async function main() {
       drone.yaw = car.heading;
     }
     ui.mode.textContent = m === 'car' ? '🚁 Dron (C)' : '🚗 Auto (C)';
-    ui.help.dataset.mode = m;
     log('mode', m);
   }
 
@@ -359,18 +368,14 @@ async function main() {
   });
 
   ui.mode.addEventListener('click', () => setMode(mode === 'car' ? 'drone' : 'car'));
-  ui.time.addEventListener('input', () => setHour(Number(ui.time.value)));
-  ui.night.addEventListener('click', () => setHour(atmosphere.night > 0.5 ? 17.5 : 21.5));
+  ui.time.addEventListener('input', () => { liveClock = false; setHour(Number(ui.time.value)); });
+  ui.night.addEventListener('click', () => { liveClock = false; setHour(atmosphere.night > 0.5 ? 12 : 21.5); });
   addEventListener('keydown', (e) => {
     if (e.code === 'KeyC') setMode(mode === 'car' ? 'drone' : 'car');
     if (e.code === 'KeyN') ui.night.click();
-    if (e.code === 'KeyH') ui.help.classList.toggle('hidden');
   });
-  // phones: on-screen joystick and buttons; the help panel starts hidden (it sits where the joystick goes)
-  if (IS_MOBILE || navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches) {
-    setupTouch(input, () => mode);
-    ui.help.classList.add('hidden');
-  }
+  // phones: on-screen joystick and buttons
+  if (IS_MOBILE || navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches) setupTouch(input, () => mode);
   const dynres = params.has('test') ? null : new DynamicResolution(renderer, composer, renderer.getPixelRatio());
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
@@ -379,7 +384,10 @@ async function main() {
     composer.setSize(innerWidth, innerHeight);
   });
 
-  setHour(Number(params.get('hour') || 18.4));
+  setHour(params.has('hour') ? Number(params.get('hour')) : montevideoHour());
+  log('clock', liveClock ? `Montevideo local time ${ui.timeLabel.textContent}` : `fixed at ${ui.timeLabel.textContent}`);
+  // follow the real clock: re-light once a minute (the sky environment is rebuilt, so not every frame)
+  if (liveClock && !TEST_MODE) setInterval(() => { if (liveClock) setHour(montevideoHour()); }, 60000);
   const clock = new THREE.Timer();
   let frames = 0, fpsT = 0, elapsed = 0;
 
@@ -410,7 +418,6 @@ async function main() {
     if (fpsT > 0.5) { ui.fps.textContent = `${Math.round(frames / fpsT)} fps`; frames = 0; fpsT = 0; }
   }
 
-  document.getElementById('loading').remove();
   log('ready; tallest building index', tallest.i, 'height', tallest.h);
 
   // test hooks (used for automated screenshots)
@@ -456,9 +463,25 @@ async function main() {
     info: () => renderer.info.render,
     dbg: () => { const s = atmosphere.sun; return { pos: s.position.toArray().map(Math.round), tgt: s.target.position.toArray().map(Math.round), cam: [s.shadow.camera.left, s.shadow.camera.far, s.shadow.camera.projectionMatrix.elements[0]], map: !!s.shadow.map, int: s.intensity, cast: s.castShadow, enabled: renderer.shadowMap.enabled, type: renderer.shadowMap.type }; },
   };
-  if (TEST_MODE) { frame(0.016); window.appReady = true; return; }
+  if (TEST_MODE) { document.getElementById('loading').remove(); frame(0.016); window.appReady = true; return; }
+  // the scene renders behind the start screen (shaders compile while the player reads the controls); Play
+  // (or Enter) opens it
   renderer.setAnimationLoop((t) => { clock.update(t); frame(Math.min(clock.getDelta(), 0.05)); });
   window.appReady = true;
+  const play = document.getElementById('play');
+  const start = () => {
+    removeEventListener('keydown', onEnter);
+    document.getElementById('loading').remove();
+    renderer.domElement.focus?.();
+    log('play');
+  };
+  const onEnter = (e) => { if (e.code === 'Enter') start(); };
+  document.getElementById('loading-text').style.visibility = 'hidden';
+  play.disabled = false;
+  play.textContent = 'Play';
+  play.addEventListener('click', start);
+  addEventListener('keydown', onEnter);
+  play.focus();
 }
 
 main().catch((err) => {
