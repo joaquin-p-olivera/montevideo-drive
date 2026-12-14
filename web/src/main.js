@@ -240,7 +240,7 @@ async function main() {
   const models = await loadCarModels('./models');
   const propSet = buildProps(props, ground, models);
   scene.add(...propSet.meshes);
-  const lights = new TrafficLights(props.lights || []);
+  const lights = new TrafficLights(props.lights || [], props.network || []);
   scene.add(...lights.meshes);
   const traffic = new Traffic(props.network || [], models, lights, Number(params.get('traffic') ?? 12), ground);
   scene.add(...traffic.meshes);
