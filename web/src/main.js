@@ -10,7 +10,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { Ground, loadCity } from './data.js';
 import { buildBalconies, buildBuildings, buildClouds, buildFillerCity, fillerTrees, buildSea, buildStreets, buildSurroundings, buildTerrain, toThree } from './world.js';
-import { buildProps } from './props.js';
+import { lampHeads, buildProps } from './props.js';
 import { Car, Drone, Input } from './player.js';
 import { loadCarModels, setCarLightsNight } from './cars.js';
 import { Traffic, TrafficLights } from './traffic.js';
@@ -23,6 +23,7 @@ import { buildBuildingDetails } from './bdetails.js';
 import { buildPalms } from './palms.js';
 import { solanoDetails, pruneSolanoHouses } from './solano.js';
 import { buildHouses } from './houses.js';
+import { buildLampMap, attachLampLight, lampUniforms } from './lamplight.js';
 
 const ASSETS = './assets';
 const BUILD_ID = window.BUILD_ID || 'dev';
@@ -242,6 +243,8 @@ async function main() {
   scene.add(...buildHouses(pruneSolanoHouses(props.houses)));
 
   attachFog(scene);
+  buildLampMap(lampHeads(props.lamps, ground), ground);
+  attachLampLight(scene);
   // per-instance culling of the static city-wide instanced meshes (moving traffic, people and signals excluded)
   if (params.has('test')) window.__scene = scene;
   const culler = new InstanceCuller();
@@ -295,6 +298,7 @@ async function main() {
     atmosphere.setHour(h);
     const n = atmosphere.night;
     uniforms.uNight.value = n;
+    lampUniforms.uLampNight.value = n;
     propSet.setNight(n);
     setCarLightsNight(n);
     car.setNight(n);
