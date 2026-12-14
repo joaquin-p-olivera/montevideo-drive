@@ -395,6 +395,7 @@ async function main() {
       for (let t = 0; t < 4; t += 1 / 15) { traffic.update(1 / 15, t); lights.update(t); people.update(1 / 15, t, camera); }
       setMode('drone'); drone.place(p[0] + (e.lane || 0), p[1], p[2] + height, q[0], q[1], p[2] + height - 1.5); frame(0.016);
     },
+    sim(seconds = 4) { for (let t = 0; t < seconds; t += 1 / 15) { traffic.update(1 / 15, t); lights.update(t); people.update(1 / 15, t, camera); } frame(0.016); },
     render() { frame(0.016); },
     info: () => renderer.info.render,
     dbg: () => { const s = atmosphere.sun; return { pos: s.position.toArray().map(Math.round), tgt: s.target.position.toArray().map(Math.round), cam: [s.shadow.camera.left, s.shadow.camera.far, s.shadow.camera.projectionMatrix.elements[0]], map: !!s.shadow.map, int: s.intensity, cast: s.castShadow, enabled: renderer.shadowMap.enabled, type: renderer.shadowMap.type }; },

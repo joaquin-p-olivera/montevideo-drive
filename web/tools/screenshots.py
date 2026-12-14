@@ -36,6 +36,9 @@ VIEWS = {
     "sidewalk": ["app.hour(18.4)", "app.streetView(2, 1.8)"],
     "person": ["app.hour(18.4)", "app.nearPerson(5)"],
     "corner": ["app.hour(18.4)", "app.streetView(6, 2.2)"],
+    "rsl": ["app.hour(17.5)", "app.sim(20)", "app.view(15, -80, 7, 84, -42, 3)"],
+    "rsl_top": ["app.hour(17.5)", "app.sim(20)", "app.view(30, -110, 60, 84, -42, 0)"],
+    "rambla_e": ["app.hour(17.5)", "app.sim(20)", "app.view(200, 0, 6, 300, 40, 3)"],
     "close": ["app.view(-40, 230, 25, -1, 280, 40)"],
     "night": ["app.hour(21.5)", "app.view(170, -420, 90, -10, 240, 30)"],
 }

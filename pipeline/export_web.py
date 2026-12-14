@@ -256,7 +256,8 @@ def export_ortho():
 
 def export_props(species_colors, details=None, sampler=None):
     """Compact per-type arrays for instancing."""
-    items = json.load(open(f"{SRC}/instances.json"))
+    refined = f"{SRC}/instances_refined.json"  # checked against LiDAR and the street polygon (refine_props.py)
+    items = json.load(open(refined if os.path.exists(refined) else f"{SRC}/instances.json"))
     props = {"trees": [], "lamps": [], "containers": [], "stops": [], "cars": [], "species": species_colors}
     for it in items:
         x, y, z = round(it["x"], 2), round(it["y"], 2), round(it["z"], 2)
@@ -286,7 +287,7 @@ def export_props(species_colors, details=None, sampler=None):
             pts = np.array(r["pts"])
             z = sampler(pts[:, 0], pts[:, 1])
             props["network"].append({"two_way": r["two_way"], "major": r["klass"] in ("ARTERIA", "COLECTORA", "CENTRICA"),
-                                     "width": r["width"], "median": r["median"],
+                                     "width": r["width"], "median": r["median"], "lane": r.get("lane"),
                                      "pts": [[round(a, 2), round(b, 2), round(float(c), 2)] for (a, b), c in zip(pts, z)]})
         furn = details.get("furniture", {})
         for kind, items in furn.items():

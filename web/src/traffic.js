@@ -91,7 +91,7 @@ function buildGraph(network) {
     const lengths = [0];
     for (let i = 1; i < pts.length; i++) lengths.push(lengths[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     const a = node(pts[0]), b = node(pts[pts.length - 1]);
-    const lane = r.median > 0.5 ? r.median / 2 + r.width / 2 : (r.two_way ? Math.min(r.width / 4, 2.2) : 0);
+    const lane = r.lane != null ? r.lane : r.median > 0.5 ? r.median / 2 + r.width / 2 : (r.two_way ? Math.min(r.width / 4, 2.2) : 0);
     const speed = r.major ? 11 : 7.5;
     const e = { pts, lengths, length: lengths[lengths.length - 1], a, b, lane, speed, two_way: r.two_way };
     edges.push(e);

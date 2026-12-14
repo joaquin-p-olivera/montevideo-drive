@@ -215,57 +215,206 @@ def dashed_across(section, v, off, dash=0.6, gap=0.6, width=0.2):
     return out
 
 
-def chunks(line, length=40.0):
-    """Split a line into pieces of about `length` metres."""
-    n = max(int(round(line.length / length)), 1)
-    from shapely.ops import substring
-    return [substring(line, line.length * i / n, line.length * (i + 1) / n) for i in range(n)]
+def stations(line, step):
+    """Points, unit normals (left of travel) and arc positions every `step` metres along a line."""
+    n = max(int(line.length / step), 1)
+    d = np.linspace(0, line.length, n + 1)
+    pts = np.array([[p.x, p.y] for p in (line.interpolate(t) for t in d)])
+    ahead = np.array([[p.x, p.y] for p in (line.interpolate(min(t + 1.0, line.length)) for t in d)])
+    behind = np.array([[p.x, p.y] for p in (line.interpolate(max(t - 1.0, 0.0)) for t in d)])
+    tan = ahead - behind
+    tan /= np.maximum(np.linalg.norm(tan, axis=1, keepdims=True), 1e-6)
+    return pts, np.column_stack([-tan[:, 1], tan[:, 0]]), d
+
+
+def paint_tracks(line, half, ortho):
+    """Painted lines along one street, traced in the orthophoto. The street is unrolled into a strip (0.25 m along,
+    0.15 m across, reaching 4 m past the nominal edges because IM axes can sit metres off the paint). Every 2 m an
+    8 m window looks for narrow peaks of yellow or white paint across the strip; peaks that continue with a steady
+    offset for at least ~14 m become tracks. White lines must stay 2.4 m from the paved edge (no lines on parking
+    strips). Returns [(color, [(arc, offset), ...])]."""
+    pts, nrm, arc = stations(line, 0.25)
+    offs = np.arange(-half - 4.0, half + 4.0 + 1e-6, 0.15)
+    grid = pts[:, None, :] + offs[None, :, None] * nrm[:, None, :]
+    flat = grid.reshape(-1, 2)
+    rgb = ortho.rgb(flat).reshape(len(pts), len(offs), 3)
+    edge = ortho.edge_distance(flat).reshape(len(pts), len(offs))
+    lum = rgb.mean(axis=2)
+    paved = edge > 0
+    base = float(np.median(lum[paved])) if paved.any() else 120.0
+    paint = {
+        "yellow": (rgb[..., 0] - rgb[..., 2] > 40) & (rgb[..., 1] - rgb[..., 2] > 18) & (rgb[..., 0] >= rgb[..., 1] + 4)
+                  & (rgb[..., 0] > base - 10) & (edge >= 1.5),
+        "white": (lum > base + 32) & (rgb.max(axis=2) - rgb.min(axis=2) < 50) & (edge >= 2.4),
+    }
+    thr = {"yellow": 0.3, "white": 0.18}
+    near = [(j, [k for k in range(len(offs)) if 0.8 <= abs(offs[k] - offs[j]) <= 1.6]) for j in range(len(offs))]
+    tracks = []
+    for color, m in paint.items():
+        dets = []  # (row, offset)
+        for i0 in range(0, max(len(pts) - 32, 1), 8):
+            prof = m[i0:i0 + 32].mean(axis=0)
+            for j, around in near:
+                f = prof[j]
+                if f < thr[color] or f < prof[max(0, j - 3):j + 4].max():
+                    continue
+                if around and f - prof[around].min() < thr[color] * 0.7:
+                    continue
+                dets.append((i0 + 16, offs[j]))
+        # link detections into tracks: next window (2 m on), offset within 0.5 m
+        open_tracks = []
+        for row, o in sorted(dets):
+            best = None
+            for t in open_tracks:
+                r0, o0 = t[-1]
+                if 0 < row - r0 <= 16 and abs(o - o0) <= 0.5 and (best is None or abs(o - o0) < abs(o - best[-1][1])):
+                    best = t
+            if best is not None and best[-1][0] != row:
+                best.append((row, o))
+            else:
+                open_tracks.append([(row, o)])
+        for t in open_tracks:
+            if len(t) >= 6:
+                o = np.array([q[1] for q in t])
+                o = np.array([np.median(o[max(0, i - 2):i + 3]) for i in range(len(o))])
+                tracks.append((color, [(float(arc[q[0]]), float(oo)) for q, oo in zip(t, o)]))
+    return tracks
+
+
+def track_line(line, track):
+    """Polyline of a track: station points offset across the street."""
+    out = []
+    for s_, o in track:
+        p = line.interpolate(s_)
+        a = line.interpolate(min(s_ + 1.0, line.length))
+        b = line.interpolate(max(s_ - 1.0, 0.0))
+        t = np.array([a.x - b.x, a.y - b.y])
+        t /= max(np.linalg.norm(t), 1e-6)
+        out.append((p.x - t[1] * o, p.y + t[0] * o))
+    return LineString(out) if len(out) >= 2 else None
 
 
 def observed_lane_markings(roads, keep_out, ortho, road):
-    """Center lines and lane dividers only where the orthophoto shows them. The IM road axes can sit metres off the
-    painted center, so each 40 m piece is scanned across its whole carriageway: a line is a narrow peak of yellow or
-    white paint along the piece, inside the paved area and at least 2.4 m from its edge (parking lanes carry no
-    lines). Kept lines are drawn clean: solid yellow, regularly dashed white."""
+    """Center lines and lane dividers only where the orthophoto shows them (see paint_tracks), drawn clean: solid
+    yellow (doubled on arterials, as painted), regularly dashed white. The same paint seen from two overlapping IM
+    segments is drawn once. Also returns the yellow center lines, to put traffic where it really drives."""
     ortho.set_road(road)
-    marks = []
-    for _, r in roads.iterrows():
+    found = []
+    order = roads.assign(_len=roads.geometry.length).sort_values("_len", ascending=False)
+    for _, r in order.iterrows():
         if r["internal"]:
             continue
         half = (r["width"] * 2 + r["median"]) / 2 if r["median"] > 0.5 else r["width"] / 2
-        for piece in chunks(r.geometry):
-            if piece.length < 12:
+        for g in getattr(r.geometry, "geoms", [r.geometry]):
+            if g.length < 14:
                 continue
-            base = ortho.asphalt_level(piece, max(2 * half - 4, 2))
-            offs, curves, yel, wht = [], [], [], []
-            for o in np.arange(-half - 4.0, half + 4.01, 0.2):
-                c = offset_line(piece, o) if abs(o) > 0.01 else piece
-                if c is None:
+            for color, tr in paint_tracks(g, half, ortho):
+                ln = track_line(g, tr)
+                if ln is None or ln.length < 12:
                     continue
-                pts = sample_line(c, 0.25)
-                edge = ortho.edge_distance(pts)
-                if np.mean(edge >= 2.4) < 0.8:
-                    continue  # off the carriageway or on the parking strip
-                rgb = ortho.rgb(pts)
-                y = (rgb[:, 0] - rgb[:, 2] > 40) & (rgb[:, 1] - rgb[:, 2] > 18) & (rgb[:, 0] >= rgb[:, 1] + 4) & (rgb[:, 0] > base - 10)
-                wt = (rgb.mean(axis=1) > base + 32) & (rgb.max(axis=1) - rgb.min(axis=1) < 50)
-                offs.append(o); curves.append(c); yel.append(y.mean()); wht.append(wt.mean())
-            found = []
-            for color, prof, thr in (("yellow", yel, 0.3), ("white", wht, 0.18)):
-                for i in range(len(prof)):
-                    around = [prof[j] for j in range(len(prof)) if 0.8 <= abs(offs[j] - offs[i]) <= 1.6]
-                    if (prof[i] >= thr and prof[i] == max(prof[max(0, i - 3):i + 4])
-                            and (not around or prof[i] - min(around) >= thr * 0.7)
-                            and all(abs(offs[i] - f[1]) > 1.2 for f in found)):
-                        found.append((color, offs[i], curves[i]))
-            for color, o, c in found:
-                geoms = [c] if color == "yellow" else dashed(c, DASH, GAP)
-                for g in geoms:
-                    poly = strip(g, LINE_W).difference(keep_out)
-                    for p in getattr(poly, "geoms", [poly]):
-                        if p.geom_type == "Polygon" and p.area > 0.05:
-                            marks.append((color, p))
-    return marks
+                taken = [f for c, f, _ in found if c == color]
+                if taken:
+                    covered = ln.intersection(unary_union(taken).buffer(0.9)).length / ln.length
+                    if covered > 0.4:
+                        ln = ln.difference(unary_union(taken).buffer(0.9))
+                        ln = max(getattr(ln, "geoms", [ln]), key=lambda q: q.length, default=None)
+                        if ln is None or ln.is_empty or ln.length < 12:
+                            continue
+                found.append((color, ln, r["klass"]))
+    marks = []
+    for color, ln, klass in found:
+        if color == "yellow":
+            geoms = [c for c in (offset_line(ln, 0.12), offset_line(ln, -0.12)) if c is not None] \
+                if klass == "ARTERIA" else [ln]
+        else:
+            geoms = dashed(ln, DASH, GAP)
+        for g in geoms:
+            poly = strip(g, LINE_W).difference(keep_out)
+            for p in getattr(poly, "geoms", [poly]):
+                if p.geom_type == "Polygon" and p.area > 0.05:
+                    marks.append((color, p))
+    centers = [ln for color, ln, _ in found if color == "yellow"]
+    return marks, centers
+
+
+def split_carriageways(network):
+    """Some avenues (the rambla) are mapped as one IM axis per carriageway, each flagged two-way. A polyline with a
+    parallel partner of the same street 4-14 m away is one carriageway: traffic on it runs one way, with the
+    opposite carriageway on its left (right-hand traffic), in its right lane. Every polyline gets its lane offset
+    (metres to the right of its axis) so the viewer does not guess it."""
+    lines = [LineString(r["pts"]) for r in network]
+    pairs = 0
+    for i, r in enumerate(network):
+        r["lane"] = (r["median"] / 2 + r["width"] / 2) if r["median"] > 0.5 else \
+            (min(r["width"] / 4, 2.2) if r["two_way"] else 0.0)
+        if r["klass"] not in MAJOR or lines[i].length < 20:
+            continue
+        pts, nrm, _ = stations(lines[i], 5.0)
+        side = []
+        for j, other in enumerate(network):
+            if j == i or other["name"] != r["name"] or lines[j].distance(lines[i]) > 14:
+                continue
+            for p, n in zip(pts, nrm):
+                q = Point(*p)
+                d = lines[j].distance(q)
+                if 4.0 <= d <= 14.0:
+                    from shapely.ops import nearest_points
+                    c = nearest_points(lines[j], q)[0]
+                    side.append(np.sign(np.dot([c.x - p[0], c.y - p[1]], n)))
+        if len(side) >= 0.6 * len(pts):
+            if np.mean(side) < 0:  # partner on the right: this axis is drawn against its traffic
+                r["pts"] = r["pts"][::-1]
+            r["two_way"], r["median"] = False, 0.0
+            r["lane"] = r["width"] / 4 if r["width"] >= 6.4 else 0.0
+            r["carriageway"] = True
+            pairs += 1
+    log.info("network: %d polylines are one carriageway of a dual avenue", pairs)
+    return network
+
+
+def snap_network(network, roads, centers, ortho):
+    """Move traffic centerlines onto the street's real center: the painted yellow line where there is one, otherwise
+    the middle of the paved width (the IM axes can be metres off, which put cars on the curb or the wrong lane).
+    Divided avenues keep their axis, which already runs along the median."""
+    cu = unary_union(centers) if centers else None
+    moved = 0
+    for road_ in network:
+        if road_["median"] > 0.5 or road_.get("carriageway"):
+            continue
+        line = LineString(road_["pts"])
+        if line.length < 5:
+            continue
+        pts, nrm, _ = stations(line, 2.0)
+        new = []
+        for p, n in zip(pts, nrm):
+            q = None
+            if cu is not None:
+                a = Point(*p)
+                if cu.distance(a) < 4.5:
+                    from shapely.ops import nearest_points
+                    c = nearest_points(cu, a)[0]
+                    if abs(np.dot([c.x - p[0], c.y - p[1]], n)) > 0.7 * a.distance(c) - 0.3:  # across, not along
+                        q = (c.x, c.y)
+            if q is None:
+                offs = np.arange(-5.0, 5.01, 0.25)
+                e = ortho.edge_distance(p + offs[:, None] * n)
+                if e.max() > 1.5:
+                    # middle of the paved cross-section around the axis: the ridge of the edge distance
+                    o = offs[np.argmax(e + 1e-3 * (5 - np.abs(offs)))]
+                    q = tuple(p + o * n)
+                else:
+                    q = tuple(p)
+            new.append(q)
+        new = np.array(new)
+        if len(new) >= 5:  # smooth (moving average of 5) keeping the ends
+            sm = new.copy()
+            for i in range(2, len(new) - 2):
+                sm[i] = new[i - 2:i + 3].mean(axis=0)
+            new = sm
+        moved += float(np.mean(np.linalg.norm(new - pts, axis=1)) > 0.5)
+        road_["pts"] = [[round(float(x), 2), round(float(y), 2)] for x, y in new]
+    log.info("network: %d of %d polylines moved onto the real street center", int(moved), len(network))
+    return network
 
 
 def arm_directions(point, roads, radius=4.0):
@@ -333,14 +482,18 @@ def intersections(crossings, roads, road, ortho=None):
     marks, lights, keep_out = [], [], []
     done = []
     corners = []  # (position, arm directions, street names, has major, mouths) for signage
+    # The same junction is listed once per street pair, and bends of one street appear as crossings too: visit the
+    # real junctions first (more distinct streets, more arms) so a nearby bend never hides them.
+    candidates = []
     for k, (_, c) in enumerate(crossings.iterrows()):
-        p = c.geometry
-        if any(p.distance(q) < 14 for q in done):  # the same intersection is listed once per street pair
+        arms = arm_directions(c.geometry, roads)
+        if len(arms) >= 3:
+            candidates.append((-len({a[1]["name"] for a in arms}), -len(arms), k, c.geometry, arms))
+    candidates.sort(key=lambda t: t[:3])
+    for _, _, k, p, arms in candidates:
+        if any(p.distance(q) < 14 for q in done):
             continue
         done.append(p)
-        arms = arm_directions(p, roads)
-        if len(arms) < 3:
-            continue
         major = [a for a in arms if a[1]["klass"] in MAJOR and not a[1]["internal"]]
         center = np.array([p.x, p.y])
         mouths = []
@@ -469,7 +622,8 @@ def traffic_network(roads):
         for g in getattr(geom, "geoms", [geom]):
             if g.length < 5:
                 continue
-            out.append({"klass": r["klass"], "two_way": bool(r["two_way"]), "width": r["width"], "median": r["median"],
+            out.append({"name": r["name"], "klass": r["klass"], "two_way": bool(r["two_way"]), "width": r["width"],
+                        "median": r["median"],
                         "pts": [[round(x, 2), round(y, 2)] for x, y in g.coords]})
     return out
 
@@ -521,7 +675,7 @@ def main():
     ortho = OrthoPaint()
     zebras, lights, keep_out, corners = intersections(crossings, roads, road, ortho)
     name_signs, stop_signs = signage(corners, road, lights)
-    lanes = observed_lane_markings(roads, keep_out, ortho, road)
+    lanes, centers = observed_lane_markings(roads, keep_out, ortho, road)
     inside = road.buffer(-0.35)  # nothing painted outside the carriageway
     marks = []
     for c, p in zebras + lanes:
@@ -532,7 +686,7 @@ def main():
     # the few real zebras (checked by eye) cross parking entrances outside the street polygon: keep them whole
     marks += [("white", z) for z in reference_zebras(load_crosswalks())]
     lights = [l for l in lights if inner.contains(Point(l["x"], l["y"]))]
-    network = traffic_network(roads)
+    network = snap_network(split_carriageways(traffic_network(roads)), roads, centers, ortho)
     walk_area = unary_union(list(load("cb_v_sig_aceras").geometry) + list(load("cb_AceraRambla").geometry))
     walks = [w for w in walkways(roads, walk_area) if inner.contains(w.centroid)]
     walk_out = [[[round(x - origin[0], 2), round(y - origin[1], 2)] for x, y in w.coords] for w in walks]

@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from rasterio import features
 from rasterio.transform import from_origin
-from shapely.geometry import Point, Polygon, box, shape
+from shapely.geometry import LineString, Point, Polygon, box, shape
 from shapely.ops import unary_union
 
 import config
@@ -134,10 +134,12 @@ def check_streets(origin, report):
 
 
 def check_props(origin, models, road_poly, report):
-    items = json.loads((W / "instances.json").read_text())
+    refined = W / "instances_refined.json"
+    items = json.loads((refined if refined.exists() else W / "instances.json").read_text())
     bld = unary_union([m["outline"] for m in models if m["outline"] is not None]).buffer(-0.5)
     def world(it):
         return Point(it["x"] + origin[0], it["y"] + origin[1])
+    inner_road = road_poly.buffer(-0.3)
     trees = [i for i in items if i["type"] == "tree"]
     lamps = [i for i in items if i["type"] == "lamp"]
     src_trees = load_layer("ssmm_v_sig_arboles")
@@ -156,6 +158,18 @@ def check_props(origin, models, road_poly, report):
         "inside_buildings": in_bld,
         "parking_spots": len(cars), "parking_spots_off_road": sum(1 for p in cars if not road_poly.contains(p)),
         "parking_spots_in_buildings": sum(1 for p in cars if bld.contains(p)),
+        "tree_trunks_on_roadway": sum(1 for t in trees if inner_road.contains(world(t))),
+        "lamps_on_roadway": sum(1 for t in lamps if inner_road.contains(world(t))),
+        "bus_stops_on_roadway": sum(1 for t in items if t["type"] == "bus_stop" and inner_road.contains(world(t))),
+    }
+    # traffic runs on the paved street: share of network length inside the road polygon, and the painted lines kept
+    details = json.loads((W / "street_details.json").read_text())
+    net = [LineString([(x + origin[0], y + origin[1]) for x, y in r["pts"]]) for r in details["network"]]
+    report["traffic"] = {
+        "network_on_road_pct": round(100 * sum(l.intersection(road_poly).length for l in net) / max(sum(l.length for l in net), 1), 1),
+        "traffic_lights": len(details["lights"]),
+        "markings_white": sum(1 for m in details["markings"] if m["color"] == "white"),
+        "markings_yellow": sum(1 for m in details["markings"] if m["color"] == "yellow"),
     }
 
 
