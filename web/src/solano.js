@@ -1,7 +1,10 @@
+import { exteriorMaterial, PLASTER, BRICK, TIMBER, METAL } from './exterior.js';
+import { shopGlass } from './shop-glass.js';
 // Surveyed street elevations. Coordinates are metres along Verdi -> Rivera (s)
 // and to the right of that axis (t). See pipeline/solano.md for evidence.
 import { shopSigns } from './solano-signs.js';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const origin = [-33.72234, 116.12997];
 const north = [-0.59271852, 0.80540968];
@@ -11,6 +14,7 @@ function point(s, t) {
 }
 
 const concrete = 0x998679, ivory = 0xd4cec0, shadow = 0x292729;
+const railingGlass = 0x8294a1;
 const steel = 0x515154, glass = 0x364551, rust = 0x933e30;
 
 // Endpoints from projected LoD walls. Each builder works in its own wall plane.
@@ -64,19 +68,35 @@ function addRetailCorner(city, ground, rows) {
     const x = (i % ground.nx + .5)*ground.cell - ground.w/2 - origin[0];
     const y = ground.h/2 - (Math.floor(i/ground.nx) + .5)*ground.cell - origin[1];
     const s = x*north[0] + y*north[1], t = x*north[1] - y*north[0];
-    if (s >= 69 && s <= 102 && t < -7 && t > -33) correction.push([i,s,t]);
+    if (s >= 69 && s <= 102 && t < -7 && t > -72) correction.push([i,s,t]);
     if (s >= 73 && s <= 94 && t >= -29 && t <= -11) infill.push(i);
   }
   if (infill.length && infill.every(i => !ground.roofTop[i])) {
     // A roof plateau at 18.3 m leaked into the exported DTM here. Bound
     // the sidewalk by the adjacent road grade, retaining the 15 cm curb.
-    const grade = (s,t) => ground.heightAt(...point(s,-4)) + .16 + Math.max(0,-t-11)*.018;
+    // Along Rivera the leak runs ~60 m north of the corner, and the sidewalk climbs with Rivera's own
+    // grade (about 4 %), so that side follows the Rivera carriageway instead of Solano's.
+    const solano = (s,t) => ground.heightAt(...point(s,-4)) + .16 + Math.max(0,-t-11)*.018;
+    const rivera = (s,t) => ground.heightAt(...point(106,t)) + .16 + .02*Math.max(0, 100.5 - s);
+    const grade = (s,t) => {
+      if (s < 94 || t > -11) return solano(s,t);
+      // Blend over the first metres of Rivera so the corner stays continuous.
+      const k = Math.min(1, (-11 - t) / 6);
+      return solano(s,t)*(1-k) + rivera(s,t)*k;
+    };
     const base = grade(86,-11);
     ground.height = ground.height.slice();
     ground.roofTop = ground.roofTop.slice();
-    for (const [k,s,t] of correction) {
-      if (!ground.roofTop[k]) ground.height[k] = Math.min(ground.height[k], grade(s,t));
-    }
+    ground.flags = ground.flags.slice();
+    const inInfill = new Set(infill);
+    const targets = correction.map(([k,s,t]) => grade(s,t));   // sample before editing the DTM
+    correction.forEach(([k,s,t], j) => {
+      if (t <= -38 && s < 92) return;                            // beyond the corner block: Rivera strip only
+      if (!ground.roofTop[k]) ground.height[k] = Math.min(ground.height[k], targets[j]);
+      // Sidewalk around the shops has no IM mesh: mark it paved so the terrain shows plain paving,
+      // not the orthophoto of the roof that leaked into the DTM.
+      if (!inInfill.has(k) && !ground.roofTop[k]) ground.flags[k] |= 4;
+    });
     // Curb vertices share XY but not Z. Apply the same displacement to
     // the upper and lower vertices so the curb keeps its vertical face.
     for (const key of ['curb_pos', 'sidewalk_pos']) {
@@ -85,21 +105,60 @@ function addRetailCorner(city, ground, rows) {
       for (let k=0; k<points.length; k+=3) {
         const x = points[k]-origin[0], y = points[k+1]-origin[1];
         const s = x*north[0] + y*north[1], t = x*north[1] - y*north[0];
-        if (s<69 || s>102 || t>=-7 || t<=-33) continue;
+        if (s<69 || s>102 || t>=-7 || t<=-72 || (t <= -38 && s < 92)) continue;
         const xy = points[k] + ',' + points[k+1];
         shifts.set(xy, Math.max(shifts.get(xy) ?? 0, points[k+2] - grade(s,t) - .02));
         affected.push([k,xy]);
       }
       for (const [k,xy] of affected) points[k+2] -= shifts.get(xy);
     }
+    // The IM sidewalk layer has no polygon in front of the Rivera side of the shops: pave it with the
+    // same sidewalk mesh, from the shop front to just short of the curb, following the corrected grade.
+    {
+      const pos = Array.from(city.arrays.sidewalk_pos), idx = Array.from(city.arrays.sidewalk_idx);
+      const S0 = 93.9, S1 = 100.2, T0 = -70, T1 = -10.6, step = .5;   // starts just inside the facades
+      const ns = Math.ceil((S1 - S0) / step), nt = Math.ceil((T1 - T0) / step);
+      const first = pos.length / 3;
+      for (let j = 0; j <= nt; j++) for (let i = 0; i <= ns; i++) {
+        const [px, py] = point(S0 + (S1 - S0) * i / ns, T0 + (T1 - T0) * j / nt);
+        pos.push(px, py, ground.heightAt(px, py) + .03);
+      }
+      for (let j = 0; j < nt; j++) for (let i = 0; i < ns; i++) {
+        const a = first + j * (ns + 1) + i, b = a + 1, c = a + ns + 1, d = c + 1;
+        idx.push(a, b, c, b, d, c);
+      }
+      city.arrays.sidewalk_pos = Float32Array.from(pos);
+      city.arrays.sidewalk_idx = Uint32Array.from(idx);
+    }
     rows.push([null,73,-11,84,-11,4.4,shops,-1,4.4,base],
               [null,84,-11,94,-11,4.8,express,-1,4.8,base],
               [null,94,-29,94,-11,4.8,expressSide,1,4.8,base]);
     for (const i of infill) ground.roofTop[i] = Math.ceil(base + 4.8);
+    // North of Grido the IM layer has no building either: a two-storey house whose ground-floor
+    // wall carries the "Felices los que trabajan" mural (Street View, March 2025).
+    const muralBase = grade(94.5,-36.5) - .1;
+    rows.push([null,94,-44,94,-29,6.4,muralHouse,1,6.4,muralBase]);
+    for (const [k,s,t] of correction) if (s >= 87.5 && s <= 94 && t <= -29 && t >= -44 && !ground.roofTop[k])
+      ground.roofTop[k] = Math.ceil(muralBase + 6.4);
   }
 }
 
-export function solanoDetails(city, ground) {
+// Front-yard props generated over the leaked Rivera DTM sit on the curb line and at roof height
+// (no fences there in Street View): drop fences, gates and garage doors in that strip.
+export function pruneSolanoHouses(houses) {
+  if (!houses) return houses;
+  const inStrip = (x, y) => {
+    const dx = x - origin[0], dy = y - origin[1];
+    const s = dx*north[0] + dy*north[1], t = dx*north[1] - dy*north[0];
+    return s > 94 && s < 104.5 && t < -28 && t > -76;
+  };
+  const out = {};
+  for (const [key, items] of Object.entries(houses)) out[key] = items.filter(it => !inStrip(it[0], it[1]));
+  return out;
+}
+
+export function solanoDetails(city, ground, night = {value: 0}) {
+  const openings = [];
   const boxes = [], panes = [], signs = [], details = [], anchors = [];
   const {wall_pos: pos, wall_bld: ids} = city.arrays;
   // Check the actual segment, including elevation, in case a future export
@@ -111,6 +170,13 @@ export function solanoDetails(city, ground) {
   const rows = elevations.filter(([id,s,t,end,offset,h,,,endHeight = h]) =>
     matches(id, ...point(s,t), h) && matches(id, ...point(end,offset), endHeight));
   if (rows.some(([id]) => id === 983)) addRetailCorner(city, ground, rows);
+  if (rows.some(([id,,,,,,build]) => id === 864 && build === towerLobby)) {
+    // Ground floor round the curved corner of the same tower, continuing the Solano storefront.
+    const z = city.buildings[864][0];
+    rows.push([null,127.1,-28.7,123.6,-24.8,4,towerCorner,-1,4,z],
+              [null,123.6,-24.8,124.9,-18.9,4,towerCorner,-1,4,z],
+              [null,124.9,-18.9,128.2,-16.5,4,towerCorner,-1,4,z]);
+  }
 
   for (const [id, s, t, end, offset, , build, side = Math.sign(t), , z] of rows) {
     const [x, y] = point(s, t), [ex, ey] = point(end, offset);
@@ -119,15 +185,27 @@ export function solanoDetails(city, ground) {
     const dx = (ex-x)/length, dy = (ey-y)/length;
     const angle = Math.atan2(dy, dx);
     // Dimensions use the bottom of each part and its centre in plan.
-    function box(u, bottom, depth, w, h, d, color) {
+    function box(u, bottom, depth, w, h, d, color, finish) {
+      if (finish === undefined) {
+        const wall = w > .6 && h > .55 && color !== shadow;
+        finish = color === steel ? METAL : (wall ? PLASTER : 0);
+      }
       const matrix = new THREE.Matrix4().makeRotationY(angle);
       matrix.scale(new THREE.Vector3(w, h, d));
       matrix.setPosition(x + dx*u - side*dy*depth, base + bottom + h/2, -y - dy*u - side*dx*depth);
-      (color === glass ? panes : boxes).push([matrix, color]);
+      (color === glass || color === railingGlass ? panes : boxes).push([matrix, color, finish, u-w/2, bottom]);
     }
-    function windowBay(u, z, w, h, depth, panes) {
+    function windowBay(u, z, w, h, depth, panes, tint, display = false) {
       box(u,z,depth,w,h,.08,shadow);
-      box(u,z+.06,depth+.05,w-.12,h-.12,.04,glass);
+      if (tint) {
+        openings.push({width:w-.12, height:h-.12, tint, display,
+          angle: angle+(side>0 ? Math.PI : 0),
+          position: [x+dx*u-side*dy*(depth+.07),base+z+h/2,-y-dy*u-side*dx*(depth+.07)]});
+        for (const edge of [-1,1]) {
+          box(u+edge*(w/2-.035),z,depth+.09,.07,h,.1,steel);
+          box(u,z+h/2+edge*(h/2-.035),depth+.09,w,.07,.1,steel);
+        }
+      } else box(u,z+.06,depth+.05,w-.12,h-.12,.04,glass);
       for (let i=1; i<panes; i++) box(u-w/2+w*i/panes,z,depth+.09,.045,h,.05,steel);
       box(u,z-.06,depth+.06,w+.08,.08,.16,ivory);
     }
@@ -135,13 +213,22 @@ export function solanoDetails(city, ground) {
       signs.push({text, background, ink, width, height, angle: angle+(side>0 ? Math.PI : 0),
         position: [x+dx*u-side*dy*depth, base+z, -y-dy*u-side*dx*depth]});
     }
-    build(box, windowBay, length, sign);
+    // Sidewalk height relative to the row base, 0.6 m out from the facade at u (default: midpoint).
+    const threshold = (u = length/2) =>
+      ground.heightAt(x + dx*u - side*dy*.6, y + dy*u + side*dx*.6) - base;
+    build(box, windowBay, length, sign, threshold);
     if (id === 864 && matches(id, ...point(123.6, -24.8), 75.7)) {
       details.push(...cornerBalconies(city.buildings[id]));
     }
     if (id !== null) anchors.push(id);
   }
-  if (signs.length) details.push(shopSigns(signs));
+  const rivera = rows.find(([id,,,,,,build]) => id === null && build === expressSide);
+  if (rivera) details.push(...gridoDisc(rivera, ground, night));
+  // Painted murals are not lit at night: keep them out of the emissive sign mesh.
+  const lit = signs.filter(p => p.text !== 'MURAL'), murals = signs.filter(p => p.text === 'MURAL');
+  if (lit.length) details.push(shopSigns(lit, night));
+  if (murals.length) { const m = shopSigns(murals, {value: 0}); m.name = 'Solano murals'; details.push(m); }
+  if (openings.length) details.push(shopGlass(openings, night));
   function batch(items, material, geometry) {
     const mesh = new THREE.InstancedMesh(geometry, material, items.length);
     items.forEach(([matrix, color], i) => {
@@ -152,7 +239,13 @@ export function solanoDetails(city, ground) {
     mesh.castShadow = mesh.receiveShadow = true;
     details.push(mesh);
   }
-  if (boxes.length) batch(boxes, new THREE.MeshStandardMaterial(), new THREE.BoxGeometry());
+  if (boxes.length) {
+    const geo = new THREE.BoxGeometry();
+    const data = new Float32Array(boxes.length*3);
+    boxes.forEach((item,i) => data.set(item.slice(2),i*3));
+    geo.setAttribute('finishData', new THREE.InstancedBufferAttribute(data,3));
+    batch(boxes, exteriorMaterial(), geo);
+  }
   if (panes.length) {
     // Share the simulator's sky environment. Recessed glass is darker near
     // the lintel and sill, where the opening admits less diffuse light.
@@ -176,7 +269,7 @@ function apartments(box, bay, w) {
   box(w/2,0,.08,w,13.28,.18,concrete);
   box(w/2,0,.2,w-.46,2.85,.1,0x59443a);
   for (const u of [1.83,7.04]) {
-    for (let i=0; i<13; i++) box(u,.05+i*.16,.31,3.47,.145,.1,0x614134);
+    for (let i=0; i<13; i++) box(u,.05+i*.16,.31,3.47,.145,.1,0x614134,TIMBER);
     for (let i=0; i<19; i++) box(u-1.62+i*.18,2.08,.32,.026,.78,.04,steel);
   }
   bay(4.15,.05,1.6,2.55,.31,2);
@@ -187,11 +280,15 @@ function apartments(box, bay, w) {
       bay(u,z+.27,width-.23,2.44,.29,3);
       box(u,z+1.26,1.31,width,.055,.08,steel);
       for (let j=-1; j<=1; j++) {
-        box(u+j*width/3,z+.28,1.29,width/3-.035,.94,.05,0x89949b);
+        box(u+j*width/3,z+.28,1.29,width/3-.035,.94,.05,railingGlass);
+        box(u+j*width/3,z+.27,1.32,width/3-.02,.044,.055,steel);
       }
     }
   }
   for (const u of [.15,3.67,5.48,w-.15]) box(u,2.9,.69,.29,10.28,1.35,concrete);
+  // Vertical supports behind the louvres and coping along the roofline.
+  for (const u of [3.86,4.55,5.24]) box(u,1.5,1.34,.04,11.3,.05,steel);
+  box(w/2,13.26,.71,w+.1,.075,1.46,steel);
   box(4.55,1.5,1.24,1.48,11.3,.17,shadow);
   for (let i=0; i<81; i++) box(4.55,1.5+.14*i,1.38,1.5,.047,.17,0xaaaaa6);
   box(w/2,12.6,.69,w,.68,1.4,concrete);
@@ -216,17 +313,21 @@ function bakery(box, bay, w, sign) {
   // confirms the brick jambs and the 2026 oblique view shows the shutter.
   const frame = 0xb3afa4;
   for (const u of [.36,1.94,w-2.04,w-.36]) {
-    box(u,-.12,.31,.45,3.17,.39,0x864932);
-    for (let i=1; i<30; i++) box(u,i*.1,.514,.45,.012,.015,0xa58671);
+    box(u,-.12,.31,.45,3.17,.39,0x864932,BRICK);
   }
   for (const u of [1.13,w-1.19]) {
-    bay(u,.07,1.1,2.38,.29,1);
+    bay(u,.07,1.1,2.38,.29,1,0xffd598);
     for (const edge of [-.52,.52]) box(u+edge,.07,.4,.064,2.4,.11,frame);
     box(u,.13,.42,1.07,.22,.08,frame);
     box(u+.32,.9,.48,.032,.49,.062,steel);
     box(u,2.47,.38,1.16,.31,.1,shadow);
   }
-  bay(w/2,.25,w-4.29,2.22,.26,3);
+  bay(w/2,.25,w-4.29,2.22,.26,3,0xffd598,true);
+  // Scalloped trim visible below the raised shutter.
+  for (let i=0; i<72; i++) {
+    const h = .093+.05*Math.cos(i*Math.PI/4);
+    box(2.15+(w-4.3)*(i+.5)/72,2.36-h,.45,(w-4.3)/72+.001,h,.026,0xc4ac8e);
+  }
   box(w/2,.07,.36,w-4.27,.28,.29,0x674e3a);
   for (const u of [2.19,w-2.19]) box(u,.24,.43,.085,2.21,.12,frame);
   box(w/2,.99,.38,w-4.36,.045,.04,frame);
@@ -273,10 +374,14 @@ function ribbonHouse(box, bay, w) {
 function deli(box, bay, w, sign) {
   sign('FIAMBRERÍA SAN PEDRO',3.02,1.4,'#27443d','#f8f1d9',w/2,w-.12,.46);
   box(w/2,0,.09,w,4.03,.22,0x555555);
-  bay(w*.44,.07,w*.81,2.53,.24,4);
+  bay(w*.44,.07,w*.81,2.53,.24,4,0xfff1bf,true);
   box(w-.71,0,.28,1.16,2.55,.12,0x513126);
   box(w/2,2.57,.66,w,.18,1.4,0x1d483e);
   box(w/2,2.74,1.23,w,.6,.26,0x313536);
+  for (const u of [w*.14,w*.86]) {
+    box(u,3.38,.8,.045,.045,1.57,steel);
+    box(u,3.33,1.55,.32,.12,.19,shadow);
+  }
   for (const h of [2.76,3.29]) box(w/2,h,1.38,w,.045,.035,0x94daaa);
 }
 
@@ -308,7 +413,7 @@ function courtyard(box, bay, w) {
   box(w/2,4,.64,w,.18,1.3,ivory);
   // Separate sliding gate on the street line (Mapillary 916750812226850).
   box(w*.67,0,4.87,w*.66,.76,.33,0x776051);
-  for (let i=0; i<12; i++) box(w/2,.05+i*.19,4.9,w,.175,.1,0x6f3824);
+  for (let i=0; i<12; i++) box(w/2,.05+i*.19,4.9,w,.175,.1,0x6f3824,TIMBER);
   for (const u of [.12,w*.34,w-.12]) box(u,0,4.98,.14,2.46,.16,steel);
 }
 
@@ -316,10 +421,16 @@ function butcher(box, bay, w, sign) {
   sign('HURACÁN',3.17,1.39,'#71613e','#ffefd0',w*.25,w*.49,.8);
   sign('ACTITUD',3.17,1.29,'#232323','#f4e9db',w*.75,w*.49,.65);
   box(w/2,0,.12,w,4.28,.27,0x958575);
-  bay(w*.25,.1,w*.46,2.6,.31,3);
-  bay(w*.75,.1,w*.44,2.6,.31,3);
+  bay(w*.25,.1,w*.46,2.6,.31,3,0xffebc8,true);
+  bay(w*.75,.1,w*.44,2.6,.31,3,0xffbc6a);
   box(w*.25,2.76,.67,w*.5,.82,1.4,0x746038);
   box(w*.75,2.76,.59,w*.5,.82,1.24,0x282624);
+  // Folded canopy below the black lettering, Mapillary 1861327531098149.
+  for (let i=0; i<10; i++) {
+    box(w*.75,2.69-.048*i,1.18+.077*i,w*.5,.064,.099,0x242527);
+  }
+  box(w*.75,2.15,1.9,w*.5,.14,.06,0x202123);
+  box(w*.25,2.79,1.4,w*.47,.077,.03,0xb48c39);
   for (let i=0; i<6; i++) box(w*.75,2.81+i*.137,1.23,w*.5,.035,.04,steel);
 }
 
@@ -332,10 +443,13 @@ function hardware(box, bay, w) {
   box(w*.62,4.66,3.23,4.31,.67,.61,0x263044);
 }
 
-function salon(box, bay, w, sign) {
+function salon(box, bay, w, sign, threshold) {
   sign('OLAPLEX',6.53,.71,'#deded9','#333634',w/2,w-.14,1.17);
   box(w/2,1.6,.1,w,5.62,.26,ivory);
-  bay(w/2,1.79,w-.77,2.38,.31,3);
+  const sill = Math.max(1.79, Math.min(2.24, threshold()+.08));
+  box(w/2,sill-.26,.44,w-.34,.26,.86,0x706d68);
+  bay(w/2,sill,w-.77,4.17-sill,.31,3,0xe0edff);
+  for (const u of [.3,w-.3]) box(u,1.68,.46,.17,2.52,.35,0x333638);
   box(w/2,4.19,.88,w,.13,1.78,steel);
   bay(w/2,4.5,w-.85,1.33,.26,4);
   box(w/2,5.9,.3,w,1.3,.64,0x343535);
@@ -406,14 +520,14 @@ function verdiBands(box, bay, w) {
 }
 
 function brickHall(box, bay, w) {
-  box(w/2,0,.42,w,13.75,1,0x873e2f);
+  box(w/2,0,.42,w,13.75,1,0x873e2f,BRICK);
   box(w/2,1.03,1,w,.55,.24,ivory);
   for (const u of [w*.24,w*.76]) bay(u,1.79,w*.45,3.08,1.06,5);
   for (const z of [3.1,4.89,10.74]) box(w/2,z,1.22,w,.082,.11,ivory);
 }
 
 function brickEntrance(box, bay, w) {
-  box(w/2,0,.31,w,13.74,.72,0x803d2f);
+  box(w/2,0,.31,w,13.74,.72,0x803d2f,BRICK);
   for (const u of [w*.16,w*.84]) {
     box(u,.04,.77,4.6,9.72,.21,0xbca58a);
     for (const z of [.26,4.22,7.67]) bay(u,z,4.36,2.86,.94,3);
@@ -425,7 +539,7 @@ function brickEntrance(box, bay, w) {
 }
 
 function riveraBrick(box, bay, w) {
-  box(w/2,0,.6,w,25.49,1.28,0x9c4836);
+  box(w/2,0,.6,w,25.49,1.28,0x9c4836,BRICK);
   bay(w/2,.24,w-1,3.21,1.41,7);
   for (let j=0; j<7; j++) {
     const z = 3.76+j*3.06;
@@ -513,6 +627,55 @@ function seafront(box, bay, w) {
   }
 }
 
+// Round Grido sign on a short arm at the corner end of the Rivera facade, faces along the street.
+function gridoDisc(row, ground, night) {
+  const [, s, t, end, offset, , , side, , base] = row;
+  const [x0, y0] = point(s, t), [x1, y1] = point(end, offset);
+  const w = Math.hypot(x1 - x0, y1 - y0), dx = (x1 - x0) / w, dy = (y1 - y0) / w;
+  const u = 0.3, out = 0.62;   // end of the Grido band, away from the corner
+  const x = x0 + dx * u - side * dy * out, y = y0 + dy * u + side * dx * out;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const g = canvas.getContext('2d');
+  // Grido roundel: blue disc, white lowercase "g" with a red drop, thin light rim.
+  g.fillStyle = '#d9dde2'; g.beginPath(); g.arc(128, 128, 127, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#1446c8'; g.beginPath(); g.arc(128, 128, 118, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#ffffff'; g.font = 'bold 190px sans-serif'; g.textAlign = 'center'; g.fillText('g', 134, 160);
+  g.fillStyle = '#e4232e'; g.beginPath(); g.ellipse(108, 196, 15, 10, -.5, 0, Math.PI * 2); g.fill();
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.MeshStandardMaterial({ map, roughness: .4 });
+  face.onBeforeCompile = shader => {
+    shader.uniforms.shopNight = night;
+    shader.fragmentShader = 'uniform float shopNight;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * shopNight * .7;');
+  };
+  const rim = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: .5 });
+  // Two lettered faces (one per direction of travel) on a thin white rim; plane normals run along the facade.
+  const theta = Math.atan2(dx, -dy);
+  const faces = [0, Math.PI].map(turn => {
+    const c = new THREE.CircleGeometry(.42, 40);
+    c.translate(0, 0, .051);
+    c.rotateY(theta + turn);
+    return c;
+  });
+  const ring = new THREE.CylinderGeometry(.42, .42, .1, 40, 1, true);
+  ring.rotateX(Math.PI / 2);
+  ring.rotateY(theta);
+  const disc = new THREE.Mesh(mergeGeometries([...faces, ring].map(q => q.toNonIndexed()), true), [face, face, rim]);
+  disc.position.set(x, base + 4.02, -y);
+  disc.name = 'Grido disc';
+  // Bracket from the fascia to the top of the disc.
+  const armGeo = new THREE.BoxGeometry(out + .1, .06, .06);
+  armGeo.translate(-(out + .1) / 2, 0, 0);
+  armGeo.rotateY(Math.atan2(side * dx, -side * dy));
+  const arm = new THREE.Mesh(armGeo, new THREE.MeshStandardMaterial({ color: 0x2b2b2e, roughness: .6, metalness: .4 }));
+  arm.position.set(x, base + 4.02, -y);
+  arm.name = 'Grido arm';
+  disc.castShadow = arm.castShadow = true;
+  return [disc, arm];
+}
+
 // Approximate retail envelope from the orthophoto, independent of the IM mesh.
 function shops(box, bay, w) {
   box(w/2,-.85,-9,w,5.25,18,0x897460);
@@ -521,22 +684,107 @@ function shops(box, bay, w) {
   box(w*.75,2.88,.72,w*.5,.83,1.51,0x903636);
 }
 
-function express(box, bay, w, sign) {
-  box(w/2,-.85,-9,w,5.65,18,ivory);
-  bay(w/2,.1,w-.81,2.87,.23,4);
-  box(w/2,3.07,.32,w,1.71,.73,0x29292c);
-  sign('express',3.61,.71,'#252427','#ffffff');
+// TaTa express, Solano Lopez 1457 / Rivera 4247 (Street View, March 2025): white walls on a dark
+// grey plinth, a grey canopy fascia with the TaTa wordmark and red/black "express" boxes, and a tall
+// ribbed metal parapet above. Openings are [start, end, kind] in metres along the wall.
+const tataWhite = 0xe8e6e1, tataPlinth = 0x50565c, tataFascia = 0x8e9398;
+const tataParapet = 0x737b83, tataRib = 0x4d545c, tataRed = 0xc8102e;
+function tataFront(box, bay, w, sign, threshold, openings, corner, start = 0) {
+  const wrap = corner ? .72 : 0;           // fascia and parapet turn the corner at u = w
+  const sill = .42;
+  // Plinth follows the sloping sidewalk: one piece per metre, from just below grade to the sill.
+  for (let u = start; u < w - .01; u += 1) {
+    const step = Math.min(1, w - u), g = Math.min(0, threshold(u + step/2)) - .25;
+    box(u + step/2, g, .04, step, sill - g, .1, tataPlinth);
+  }
+  let last = start;
+  for (const [u0, u1, kind] of openings) {
+    if (u0 - last > .05) box((last + u0)/2, sill, .04, u0 - last, 2.48, .1, tataWhite);
+    if (kind === 'door') {
+      const g = threshold((u0 + u1)/2);
+      bay((u0 + u1)/2, g + .02, u1 - u0 - .3, 2.88 - g, .02, 2, 0xfff4e2, true);
+      box(u0 + .08, g, .1, .16, 2.9 - g, .2, tataRed);
+      box(u1 - .08, g, .1, .16, 2.9 - g, .2, tataRed);
+      box((u0 + u1)/2, 2.78, .1, u1 - u0, .14, .2, tataRed);
+    } else {
+      bay((u0 + u1)/2, sill + .02, u1 - u0, 2.42, .01, kind === 'narrow' ? 1 : 2, 0xfff4e2, kind !== 'narrow');
+      if (kind === 'narrow') box((u0 + u1)/2, sill + .05, -.02, u1 - u0 - .1, 2.36, .04, 0xbfc9c4); // frosted
+    }
+    last = u1;
+  }
+  if (w - last > .05) box((last + w)/2, sill, .04, w - last, 2.48, .1, tataWhite);
+  // Canopy fascia with a light soffit, then the ribbed parapet set just behind its face.
+  const span = w + wrap - start, mid = (start + w + wrap)/2;
+  box(mid, 2.9, .36, span, .86, .72, tataFascia);
+  box(mid, 2.86, .36, span, .05, .7, 0xd8d8d4);
+  box(mid, 3.76, .08, span, 2.05, .14, tataParapet, METAL);
+  for (let u = start + .12; u < w + wrap; u += .28) box(u, 3.76, .17, .07, 2.05, .06, tataRib, METAL);
+  // "24 HS" cards hang inside the first window of each kind that carries one.
+  for (const [u0, u1, kind, card] of openings) if (card) sign('24 HS', sill + 1.45, -.03, '#1b1b1d', '#ffffff', (u0+u1)/2, .5, .56);
 }
 
-function expressSide(box, bay, w) {
-  box(w/2,3.07,.32,w,1.71,.73,0x29292c);
-  bay(w/2,.3,w-1.6,2.52,.16,6);
+function express(box, bay, w, sign, threshold) {
+  box(w/2,-.85,-9.1,w,5.65,18,tataWhite);
+  tataFront(box, bay, w, sign, threshold,
+    [[.55,2.05,'narrow',true],[2.6,5.3,'window'],[5.85,7.55,'window'],[8.1,9.45,'window']], true);
+  sign('TaTa express',3.33,.73,'#1b1b1d','#ffffff',1.75,2.3,.56);
+  sign('TaTa',3.33,.73,'#8e9398','#ffffff',w-3.4,2.7,.8);
 }
 
-function towerLobby(box, bay, w) {
-  bay(w/2,.55,w-.52,3.07,.27,7);
-  box(w/2,3.67,.52,w,.64,1.14,0x224572);
-  for (const u of [.32,w/2,w-.32]) box(u,.1,.97,.52,4.49,.52,concrete);
+function expressSide(box, bay, w, sign, threshold) {
+  // From the Grido end (u = 0) to the Solano corner (u = w).
+  const g = threshold(1.8);
+  box(1.8, g, .02, 3.6, 2.9 - g, .1, 0xeeeeee);                  // Grido: white frame
+  bay(1.8, g + .1, 3.1, 2.7 - g, .04, 3, 0xfff6ea, true);
+  box(1.8, 2.9, .4, 3.7, .78, .8, 0x1446c8);                    // blue band
+  sign('Grido', 3.29, .81, '#1446c8', '#ffffff', 2.0, 2.4, .66);
+  tataFront(box, bay, w, sign, threshold,
+    [[3.95,6.15,'door'],[6.7,8.0,'narrow',true],[8.55,11.3,'window'],[11.85,14.6,'window'],[15.15,17.45,'window']],
+    true, 3.6);
+  sign('TaTa express',3.33,.73,'#1b1b1d','#ffffff',5.05,2.4,.58);
+  sign('TaTa',3.33,.73,'#8e9398','#ffffff',12.4,3.0,.8);
+}
+
+function muralHouse(box, bay, w, sign, threshold) {
+  box(w/2,-1,-3.2,w,7.4,6.4,0xe4e2dc);                          // body, 6.4 m deep
+  for (let u = 0; u < w; u += 1) {                              // green skirting on the sloping sidewalk
+    const step = Math.min(1, w - u), g = threshold(u + step/2) - .3;
+    box(u + step/2, g, .03, step, Math.max(.1, threshold(u + step/2) + .38) - g, .08, 0x2f6b3a);
+  }
+  sign('MURAL', 1.5, .075, '#e8743b', '#ffffff', w/2 - .3, w - 1.2, 2.2);
+  box(w/2,2.9,.05,w,.14,.12,0xf0efea);                           // string course
+  // Upper floor: tall windows behind black bar grilles.
+  for (const u of [2.3, 5.9, 9.5, 13.1]) {
+    box(u,3.35,.02,2.4,2.3,.08,0x2b2d30);
+    for (let k = -1.1; k <= 1.11; k += .2) box(u+k,3.35,.12,.03,2.3,.03,0x111214);
+    box(u,4.45,.12,2.4,.03,.03,0x111214);
+  }
+  box(w/2,6.0,.08,w,.4,.2,0xf0efea);                             // parapet cap
+}
+
+// Farmashop at the foot of the curved-balcony tower: navy band with the yellow cross, white
+// panels with the "24 horas" disc, raw concrete columns (Street View, March 2025).
+const farmaNavy = 0x1f2e8c, farmaColumn = 0xa3a39d;
+function farmaFront(box, bay, w, sign, panels, columns) {
+  bay(w/2,.15,w-.5,2.7,.27,Math.max(2, Math.round(w/1.4)),0xf6f8ff,true);
+  for (const [u, pw, card] of panels) {
+    box(u,.15,.36,pw,2.55,.06,0xf3f3f1);
+    if (card) sign('24 HORAS',1.25,.4,'#f3f3f1','#2a3aa0',u,.86,.86);
+  }
+  box(w/2,2.86,.42,w,.6,.84,farmaNavy);
+  box(w/2,3.46,.3,w,.5,.6,0x202326);                            // dark slab edge above the band
+  for (const u of columns) box(u,0,1.05,.46,3.96,.46,farmaColumn);
+  return u => sign('farmashop',3.16,.85,'#1f2e8c','#ffffff',u,2.5,.5);
+}
+
+function towerLobby(box, bay, w, sign) {
+  const label = farmaFront(box, bay, w, sign, [[1.4,1.6,true],[w*.62,1.2,false]], [.32,w/2,w-.32]);
+  label(w*.27); label(w*.76);
+}
+
+function towerCorner(box, bay, w, sign) {
+  const label = farmaFront(box, bay, w, sign, [[w*.3,1.3,true]], [w-.25]);
+  label(w*.58);
 }
 
 // The glass tower opposite the supermarket has a continuous projecting
@@ -587,7 +835,7 @@ function shutterSlats(box, u, z, depth, width, height, color) {
 
 function hedgeHouse(box, bay, w) {
   box(w/2,-.2,.09,w,4.6,.21,0xd5cbb3);
-  box(w*.77,.24,.27,w*.46,3.96,.32,0x914730);
+  box(w*.77,.24,.27,w*.46,3.96,.32,0x914730,BRICK);
   box(w/2,3.78,.75,w+.1,.2,1.56,ivory);
   box(w*.78,4.12,.36,w*.45,.22,.64,ivory);
   for (const u of [.92,2.58,4.98]) {

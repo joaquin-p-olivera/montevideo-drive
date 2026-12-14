@@ -16,6 +16,11 @@ export class InstanceCuller {
 
   add(mesh, { margin = 15, maxDist = 380 } = {}) {
     if (!mesh || !mesh.isInstancedMesh || mesh.count < 32) return;
+    // Custom attributes (facade finishes, sign atlas rows) follow the same
+    // permutation as transforms. Preserve original order across camera moves.
+    const attributes = Object.values(mesh.geometry.attributes).filter(a => a.isInstancedBufferAttribute);
+    if (attributes.some(a => a.meshPerAttribute !== 1)) return;
+    const streams = attributes.map(attr => ({attr, source: attr.array.slice()}));
     const n = mesh.count;
     const src = mesh.instanceMatrix.array.slice(0, n * 16);
     const col = mesh.instanceColor ? mesh.instanceColor.array.slice(0, n * 3) : null;
@@ -28,7 +33,7 @@ export class InstanceCuller {
       radius[i] = r * s;
     }
     mesh.frustumCulled = false;
-    this.items.push({ mesh, n, src, col, radius, margin, maxDist });
+    this.items.push({ mesh, n, src, col, streams, radius, margin, maxDist });
   }
 
   update(camera, dt, force = false) {
@@ -40,7 +45,7 @@ export class InstanceCuller {
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
     const reach = (d) => d + Math.max(0, cy) * 4.0;
     for (const it of this.items) {
-      const { mesh, n, src, col, radius } = it;
+      const { mesh, n, src, col, streams, radius } = it;
       const dst = mesh.instanceMatrix.array, dcol = mesh.instanceColor ? mesh.instanceColor.array : null;
       const lim = reach(it.maxDist), lim2 = lim * lim;
       let k = 0;
@@ -54,11 +59,16 @@ export class InstanceCuller {
         if (!this.frustum.intersectsSphere(this.sphere)) continue;
         dst.set(src.subarray(o, o + 16), k * 16);
         if (col) dcol.set(col.subarray(i * 3, i * 3 + 3), k * 3);
+        for (const {attr, source} of streams) {
+          const size = attr.itemSize;
+          for (let j = 0; j < size; j++) attr.array[k*size+j] = source[i*size+j];
+        }
         k++;
       }
       mesh.count = k;
       mesh.instanceMatrix.needsUpdate = true;
       if (dcol) mesh.instanceColor.needsUpdate = true;
+      for (const {attr} of streams) attr.needsUpdate = true;
     }
   }
 }

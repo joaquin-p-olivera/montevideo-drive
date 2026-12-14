@@ -21,7 +21,7 @@ import { setupTouch, DynamicResolution } from './touch.js';
 import { buildFurniture, buildMedians, buildCables } from './furniture.js';
 import { buildBuildingDetails } from './bdetails.js';
 import { buildPalms } from './palms.js';
-import { solanoDetails } from './solano.js';
+import { solanoDetails, pruneSolanoHouses } from './solano.js';
 import { buildHouses } from './houses.js';
 
 const ASSETS = './assets';
@@ -214,7 +214,7 @@ async function main() {
   const ground = new Ground(city);
 
   const atmosphere = new Atmosphere(renderer, scene);
-  scene.add(...solanoDetails(city, ground));
+  scene.add(...solanoDetails(city, ground, uniforms.uNight));
   const terrainMesh = buildTerrain(city, ground, ortho);
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
   scene.add(...buildBuildings(city, ortho, uniforms), ...buildStreets(city), buildBalconies(city));
@@ -239,7 +239,7 @@ async function main() {
   scene.add(buildCables(props.cables));
   scene.add(...buildBuildingDetails(props.bdetails));
   scene.add(...buildPalms(props.palms));
-  scene.add(...buildHouses(props.houses));
+  scene.add(...buildHouses(pruneSolanoHouses(props.houses)));
 
   attachFog(scene);
   // per-instance culling of the static city-wide instanced meshes (moving traffic, people and signals excluded)

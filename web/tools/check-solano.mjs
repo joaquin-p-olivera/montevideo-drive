@@ -1,25 +1,46 @@
+import * as THREE from 'three';
+import { InstanceCuller } from '../src/cull.js';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { loadCity, Ground } from '../src/data.js';
 import { solanoDetails } from '../src/solano.js';
 
 globalThis.fetch = async path => new Response(await readFile(new URL(path, import.meta.url)));
-globalThis.document = { createElement: () => ({getContext: () => ({fillRect(){},fillText(){}})}) };
+globalThis.document = { createElementNS: () => ({addEventListener(){}}), createElement: () => ({getContext: () => new Proxy({}, {get: () => () => {}})}) };
 const city = await loadCity('../public/assets');
 const roofs = city.arrays.roof_top.slice();
 const ground = new Ground(city);
-const meshes = solanoDetails(city, ground);
+const night = {value: 0};
+const meshes = solanoDetails(city, ground, night);
+const glazing = meshes.filter(m => m.name === "Solano shop glazing");
+assert.equal(glazing.length, 1);
+const windows = glazing[0].geometry;
+assert.equal(windows.index.count, 21*6);   // lit shopfronts incl. TaTa, Grido and Farmashop
+assert.ok(windows.attributes.roomSize.array.every(n => n > 0 && Number.isFinite(n)));
+assert.ok(windows.attributes.lamp.array.every(n => n >= 0 && n <= 1));
 assert.deepEqual(city.arrays.roof_top, roofs);
 assert.ok(ground.roofTop.some((value, i) => !roofs[i] && value));
 const [parts, glass] = meshes.slice(-2);
-const sign = meshes.find(mesh => mesh.material.map);
+const sign = meshes.find(mesh => mesh.name === "Solano signs");
+const finish = parts.geometry.attributes.finishData;
+assert.equal(finish.count,parts.count);
+assert.ok(finish.array.every(Number.isFinite));
+const kinds = Array.from({length: parts.count}, (_,i) => finish.getX(i));
+assert.equal(kinds.filter(v => v === 2).length,8);
+assert.equal(kinds.filter(v => v === 3).length,38);
+assert.ok(parts.material.normalMap.isTexture);
 for (const mesh of meshes) {
   assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
   if (mesh.isInstancedMesh) assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
 }
+for (const mesh of [glazing[0], sign]) {
+  const shader = {uniforms: {}, vertexShader: "", fragmentShader: ""};
+  mesh.material.onBeforeCompile(shader);
+  assert.equal(shader.uniforms.shopNight, night);
+}
 assert.ok(sign.material.map.isCanvasTexture);
-assert.deepEqual(sign.userData.labels.slice().sort(), [
-  "Las Brisas", "Bocatti", "express", "laika", "ÓPTICA", "FIAMBRERÍA SAN PEDRO", "HURACÁN", "ACTITUD", "OLAPLEX",
+assert.deepEqual([...new Set(sign.userData.labels)].sort(), [
+  "Las Brisas", "Bocatti", "TaTa express", "TaTa", "24 HS", "Grido", "farmashop", "24 HORAS", "laika", "ÓPTICA", "FIAMBRERÍA SAN PEDRO", "HURACÁN", "ACTITUD", "OLAPLEX",
 ].sort());
 assert.ok(sign.geometry.attributes.uv.array.every(v => v >= 0 && v <= 1));
 assert.deepEqual(parts.userData.solanoAnchors.sort((a, b) => a - b), [
@@ -29,6 +50,34 @@ assert.ok(glass.count > 0 && parts.count + glass.count < 2600);
 assert.ok(glass.instanceMatrix.array.every(Number.isFinite));
 assert.ok(parts.instanceMatrix.array.every(Number.isFinite));
 console.log(new Set(parts.userData.solanoAnchors).size, "buildings,", parts.count + glass.count, "instances");
+// Changing views must not assign the first visible instance another
+// building's material. A scalar stream also exercises street plate IDs.
+const ids = new THREE.InstancedBufferAttribute(Uint32Array.from(kinds, (_,i) => i),1);
+parts.geometry.setAttribute('testId', ids);
+const original = finish.array.slice();
+const transforms = parts.instanceMatrix.array.slice();
+const culler = new InstanceCuller();
+culler.add(parts);
+const camera = new THREE.PerspectiveCamera(65, 16/9, .1, 600);
+const views = [[-67,163,-77,156], [-147,266,-142,277], [-2,74,-14,65]];
+const visible = [];
+for (const [x,y,tx,ty] of [...views, views[0]]) {
+  camera.position.set(x,ground.heightAt(x,y)+2,-y);
+  camera.lookAt(tx,camera.position.y,-ty);
+  camera.updateMatrixWorld();
+  culler.update(camera, .25);
+  assert.ok(parts.count > 0 && parts.count < kinds.length);
+  visible.push(ids.array.slice(0,parts.count));
+  for (let i=0; i<parts.count; i++) {
+    const j = ids.getX(i);
+    assert.deepEqual(parts.instanceMatrix.array.subarray(16*i,16*i+16), transforms.subarray(16*j,16*j+16));
+    assert.deepEqual(finish.array.subarray(3*i,3*i+3), original.subarray(3*j,3*j+3));
+  }
+}
+assert.notDeepEqual(visible[0],visible[1]);
+assert.deepEqual(visible[0],visible.at(-1));
+assert.equal(finish.version,visible.length);
+
 // A later municipal roof must supersede the approximate commercial corner.
 const replacement = new Ground(city);
 replacement.roofTop = ground.roofTop.slice();

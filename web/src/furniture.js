@@ -4,34 +4,69 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toThree } from './world.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
-const PLATE_W = 1.1, PLATE_H = 0.24, ROW_PX = 64, ATLAS_W = 1024;
+const PLATE_W = 1.0, PLATE_H = 0.42, ROW_PX = 128, ATLAS_W = 1024;
+
+// Montevideo nomenclature plates: the street type and titles go small on the first line
+// ("Av. Mcal. Fco."), the name itself large on the second ("Solano López").
+const PREFIX = { AV: 'Av.', BV: 'Bv.', RBLA: 'Rbla.', PSJE: 'Psje.', CALZ: 'Calz.', CIRC: 'Circ.', GRAL: 'Gral.',
+  MCAL: 'Mcal.', ING: 'Ing.', DR: 'Dr.', CNEL: 'Cnel.', GDOR: 'Gdor.', PTE: 'Pte.', CAP: 'Cap.', TTE: 'Tte.', PROF: 'Prof.' };
+const FIRST_NAMES = { FRANCISCO: 'Fco.', JOSE: 'José' };
+const ACCENTS = { LOPEZ: 'López', ORDONEZ: 'Ordóñez', 'ORDOÑEZ': 'Ordóñez', REPUBLICA: 'República', PEREZ: 'Pérez',
+  JOSE: 'José', GOMEZ: 'Gómez', MARTINEZ: 'Martínez', GONZALEZ: 'González', RODRIGUEZ: 'Rodríguez', FERNANDEZ: 'Fernández',
+  SANCHEZ: 'Sánchez', DIAZ: 'Díaz', GARCIA: 'García', ALVAREZ: 'Álvarez', SUAREZ: 'Suárez', BOLIVAR: 'Bolívar',
+  JOAQUIN: 'Joaquín', MARIA: 'María', RAMON: 'Ramón', SEBASTIAN: 'Sebastián', ANDRES: 'Andrés' };
+const LOWER = new Set(['DE', 'DEL', 'LA', 'LAS', 'LOS', 'Y', 'E']);
+
+function titleWord(word, i) {
+  if (ACCENTS[word]) return ACCENTS[word];
+  if (i > 0 && LOWER.has(word)) return word.toLowerCase();
+  if (/^[A-Z]$/.test(word)) return word + '.';          // initials: JUAN M ESPINOSA -> Juan M. Espinosa
+  if (/[0-9/]/.test(word)) return word;                   // 9, 11, S/D
+  return word.charAt(0) + word.slice(1).toLowerCase();
+}
+
+export function plateLines(name) {
+  const words = name.trim().split(/\s+/);
+  const prefix = [];
+  while (words.length > 1 && PREFIX[words[0]]) prefix.push(PREFIX[words.shift()]);
+  if (prefix.length && words.length > 2 && FIRST_NAMES[words[0]]) prefix.push(FIRST_NAMES[words.shift()]);
+  return { prefix: prefix.join(' '), main: words.map(titleWord).join(' ') };
+}
 
 function nameAtlas(names) {
-  // one row per street name: white capitals on Montevideo-style blue plates
+  // one row per street name: white lettering on dark teal enamel with a thin white border
   const c = document.createElement('canvas');
   c.width = ATLAS_W;
   c.height = THREE.MathUtils.ceilPowerOfTwo(Math.max(names.length, 1) * ROW_PX);
   const ctx = c.getContext('2d');
+  const fit = (text, weight, size, max) => {
+    ctx.font = `${weight} ${size}px system-ui, sans-serif`;
+    while (ctx.measureText(text).width > max && size > 14) { size -= 2; ctx.font = `${weight} ${size}px system-ui, sans-serif`; }
+  };
+  // The plate is ~2.4:1 but each row is 8:1; the shader maps only the centre of the row.
+  const span = Math.round(ROW_PX * PLATE_W / PLATE_H), x0 = (ATLAS_W - span) / 2;
   names.forEach((name, i) => {
     const y = i * ROW_PX;
-    ctx.fillStyle = '#1f4f9a';
+    ctx.fillStyle = '#1d5b5e';
     ctx.fillRect(0, y, ATLAS_W, ROW_PX);
-    ctx.strokeStyle = '#ffffff';
+    ctx.strokeStyle = '#e9efee';
     ctx.lineWidth = 4;
-    ctx.strokeRect(6, y + 6, ATLAS_W - 12, ROW_PX - 12);
+    ctx.strokeRect(x0 + 5, y + 5, span - 10, ROW_PX - 10);
     ctx.fillStyle = '#ffffff';
-    let size = 38;
-    ctx.font = `700 ${size}px system-ui, sans-serif`;
-    const label = name.toUpperCase();
-    while (ctx.measureText(label).width > ATLAS_W - 60 && size > 16) { size -= 2; ctx.font = `700 ${size}px system-ui, sans-serif`; }
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, ATLAS_W / 2, y + ROW_PX / 2 + 2);
+    ctx.textBaseline = 'alphabetic';
+    const { prefix, main } = plateLines(name);
+    if (prefix) {
+      fit(prefix, 600, 32, span - 40); ctx.fillText(prefix, ATLAS_W / 2, y + 46);
+      fit(main, 700, 50, span - 34); ctx.fillText(main, ATLAS_W / 2, y + 103);
+    } else {
+      fit(main, 700, 52, span - 34); ctx.fillText(main, ATLAS_W / 2, y + 82);
+    }
   });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
-  return { texture: t, rows: c.height / ROW_PX };
+  return { texture: t, rows: c.height / ROW_PX, span: span / ATLAS_W };
 }
 
 function stopTexture() {
@@ -79,8 +114,8 @@ function place(mesh, items, fn) {
 function namePlates(signs, atlas, rowOf) {
   const plates = [];
   for (const s of signs) {
-    plates.push({ x: s.x, y: s.y, z: s.z, h: s.ha, row: rowOf(s.a), up: 2.55 });
-    plates.push({ x: s.x, y: s.y, z: s.z, h: s.hb, row: rowOf(s.b), up: 2.25 });
+    plates.push({ x: s.x, y: s.y, z: s.z, h: s.ha, row: rowOf(s.a), up: 2.87 });
+    plates.push({ x: s.x, y: s.y, z: s.z, h: s.hb, row: rowOf(s.b), up: 2.43 });
   }
   const geo = new THREE.BoxGeometry(PLATE_W, PLATE_H, 0.03);
   const rows = new Float32Array(plates.length);
@@ -91,7 +126,7 @@ function namePlates(signs, atlas, rowOf) {
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = 'attribute float aRow;\n' + shader.vertexShader.replace('#include <uv_vertex>',
       `#include <uv_vertex>
-      vMapUv = vec2(uv.x, 1.0 - (aRow + 1.0 - uv.y) / ${nRows.toFixed(1)});`);
+      vMapUv = vec2(0.5 + (uv.x - 0.5) * ${atlas.span.toFixed(4)}, 1.0 - (aRow + 1.0 - uv.y) / ${nRows.toFixed(1)});`);
   };
   mat.customProgramCacheKey = () => `name-plates-${nRows}`;
   const mesh = new THREE.InstancedMesh(geo, mat, plates.length);
@@ -109,7 +144,7 @@ export function buildFurniture(furniture) {
     const names = [...new Set(signs.flatMap((s) => [s.a, s.b]))];
     const atlas = nameAtlas(names);
     const rowOf = (n) => names.indexOf(n);
-    meshes.push(place(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.05, 2.8, 8).translate(0, 1.4, 0), metal, signs.length),
+    meshes.push(place(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.05, 2.22, 8).translate(0, 1.11, 0), metal, signs.length),
       signs, (s) => [s.x, s.y, s.z, 0]));
     meshes.push(namePlates(signs, atlas, rowOf));
   }

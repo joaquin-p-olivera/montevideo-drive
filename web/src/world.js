@@ -1,3 +1,4 @@
+import { loadTiled } from './exterior.js';
 // Static world: terrain, buildings with procedural facades, streets, sea, surrounding filler city.
 import * as THREE from 'three';
 import { FACADE_VERTEX, FACADE_VERTEX_MAIN, FACADE_FRAGMENT_PARS, FACADE_FRAGMENT_MAIN, FACADE_NORMAL, FACADE_EMISSIVE } from './facade.js';
@@ -134,15 +135,6 @@ function addDetail(material, detail, repeat, strength = 1.0) {
         diffuseColor.rgb *= mix(1.0, (d1 * 0.7 + d2 * 0.3) * 2.0, ${strength.toFixed(2)} * fade);
       }`);
   };
-}
-
-function loadTiled(name, srgb = true) {
-  const t = new THREE.TextureLoader().load(`./textures/${name}_1k.jpg`, undefined, undefined,
-    () => console.warn('[world] texture missing', name));
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 8;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }
 
 // Terrain: orthophoto for large-scale color; up close, green areas get real grass and the beach real sand,
@@ -507,6 +499,41 @@ function pbrMaterial(name, fallback, { color = 0xffffff, normalScale = 1, neutra
   return mat;
 }
 
+// Keep the original city UVs outside the surveyed sidewalk strips. Project
+// per fragment so triangles spanning an intersection cannot stretch the tiles.
+function alignSolanoTiles(material) {
+  const base = material.onBeforeCompile;
+  material.onBeforeCompile = shader => {
+    base(shader);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+      vec2 delta = vMapUv*1.85 - vec2(-33.72234,116.12997);
+      vec2 local = vec2(dot(delta,vec2(-.59271852,.80540968)),
+                        dot(delta,vec2(.80540968,.59271852)));
+      float lateral = abs(local.y);
+      bool strip = lateral > 4.5 && lateral < 14. && (
+        (local.x > 6. && local.x < 99.) ||
+        (local.x > -185. && local.x < -7.) ||
+        (local.x > 123. && local.x < 210.));
+      vec2 paving = strip ? local/1.85 : vMapUv;
+      #define vMapUv paving
+      #define vNormalMapUv paving
+      #define vRoughnessMapUv paving
+      #include <map_fragment>
+    `).replace('#include <color_fragment>', `
+      #include <color_fragment>
+      if (strip) {
+        float curb = smoothstep(4.8,6.4,lateral);
+        float wall = 1.-smoothstep(8.,11.,lateral);
+        vec2 grid = paving*6.;
+        vec2 px = max(fwidth(grid),vec2(.001));
+        vec2 distanceToEdge = abs(fract(grid+.5)-.5);
+        vec2 grout = (1.-smoothstep(vec2(0.),px*.75+.021,distanceToEdge))*min(vec2(1.),.065/px);
+        diffuseColor.rgb *= vec3(.78,.72,.63)*(.62+.18*curb+.2*wall)
+                          * (1.-.48*max(grout.x,grout.y));
+      }`);
+  };
+}
+
 export function buildStreets(city) {
   const a = city.arrays;
   const asphalt = makeAsphaltTexture(), tiles = makeSidewalkTexture();
@@ -522,6 +549,7 @@ export function buildStreets(city) {
     let g = indexedGeometry(a[posKey], key === 'curb' ? a[`${key}_idx`] : faceUp(a[posKey], a[`${key}_idx`]));
     if (key === 'curb') g = g.toNonIndexed(); // flat normals: the curb's top and face must not share smoothed normals
     if (scale) g.setAttribute('uv', new THREE.BufferAttribute(worldUV(g.attributes.position.array, city.size, scale), 2));
+    if (key === 'sidewalk') alignSolanoTiles(mat);
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat);
     m.receiveShadow = true;
