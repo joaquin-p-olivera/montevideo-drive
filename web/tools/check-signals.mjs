@@ -18,7 +18,7 @@ assert.equal(signals.stateAt(10000,10000,[0,1],0),null);
 assert.deepEqual(plateLines('AV MCAL FRANCISCO SOLANO LOPEZ'),['Av. Mcal. Fco.', 'Solano López']);
 assert.deepEqual(plateLines('PSJE S/D'),[]);
 assert.deepEqual(plateLines('CIRC INT SIN DENOM'),[]);
-globalThis.document = {createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})};
+globalThis.document = {createElement:()=>({getContext:()=>({scale(){},fillRect(){},fillText(){}})})};
 const names = props.furniture.names;
 const plates = buildFurniture({names}).find(m => m.name === 'street-name-plates');
 const keys = names.flatMap(s=>[s.a,s.b]).filter(n=>plateLines(n).length);

@@ -534,7 +534,7 @@ function alignSolanoTiles(material) {
   };
 }
 
-export function buildStreets(city) {
+export function buildStreets(city, frontage) {
   const a = city.arrays;
   const asphalt = makeAsphaltTexture(), tiles = makeSidewalkTexture();
   const specs = [
@@ -546,7 +546,19 @@ export function buildStreets(city) {
   const meshes = specs.map(([key, mat, scale]) => {
     if (!a[`${key}_idx`]) return null;
     const posKey = key === 'road_concrete' ? 'road_pos' : `${key}_pos`;
-    let g = indexedGeometry(a[posKey], key === 'curb' ? a[`${key}_idx`] : faceUp(a[posKey], a[`${key}_idx`]));
+    let vertices = a[posKey], indices = a[`${key}_idx`];
+    if (key === 'sidewalk' && frontage?.positions.length) {
+      const offset = vertices.length/3;
+      const extended = new Float32Array(vertices.length+frontage.positions.length);
+      extended.set(vertices);
+      extended.set(frontage.positions,vertices.length);
+      vertices = extended;
+      const faces = new Uint32Array(indices.length+frontage.indices.length);
+      faces.set(indices);
+      faces.set(frontage.indices.map(i=>i+offset),indices.length);
+      indices = faces;
+    }
+    let g = indexedGeometry(vertices, key === 'curb' ? indices : faceUp(vertices, indices));
     if (key === 'curb') g = g.toNonIndexed(); // flat normals: the curb's top and face must not share smoothed normals
     if (scale) g.setAttribute('uv', new THREE.BufferAttribute(worldUV(g.attributes.position.array, city.size, scale), 2));
     if (key === 'sidewalk') alignSolanoTiles(mat);

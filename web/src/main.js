@@ -217,7 +217,7 @@ async function main() {
   scene.add(...solanoDetails(city, ground, uniforms.uNight));
   const terrainMesh = buildTerrain(city, ground, ortho);
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
-  scene.add(...buildBuildings(city, ortho, uniforms), ...buildStreets(city), buildBalconies(city));
+  scene.add(...buildBuildings(city, ortho, uniforms), ...buildStreets(city, ground.frontage), buildBalconies(city));
   const clouds = buildClouds();
   scene.add(clouds);
   const sea = buildSea(QUALITY);

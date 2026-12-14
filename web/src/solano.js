@@ -23,6 +23,10 @@ const elevations = [
   [868, 6.7, 13.4, 6.8, 22.2, 8.9, verdiCorner, -1, 8],
   [868, 6.8, 22.2, 6.9, 31, 8, verdiCorner, -1],
   [745, -5.1, 193, -5.2, 207.4, 25.7, verdiBands, 1, 25.8],
+  [864, 127.9,-34.1,127.9,-28.9,17.4,pharmacy,-1],
+  [864, 127.1,-28.7,123.6,-24.8,75.7,pharmacy,-1],
+  [864, 123.6,-24.8,124.9,-18.9,75.7,pharmacy,-1],
+  [864, 124.9,-18.9,128.2,-16.5,75.7,pharmacy,-1],
   [864, 128.2, -16.5, 143.8, -11.7, 75.7, towerLobby],
   [597, 173, 7.7, 191, 7.4, 13.8, brickHall],
   [597, 191, 7.4, 210.1, 7, 13.8, brickEntrance, 1, 14.3],
@@ -104,6 +108,8 @@ function addRetailCorner(city, ground, rows) {
 
 export function solanoDetails(city, ground, night = {value: 0}) {
   const openings = [];
+  // Supplemental paving around the two setbacks, consumed by buildStreets.
+  const paving = ground.frontage = {positions: [], indices: []};
   const boxes = [], panes = [], signs = [], details = [], anchors = [];
   const {wall_pos: pos, wall_bld: ids} = city.arrays;
   // Check the actual segment, including elevation, in case a future export
@@ -147,13 +153,28 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       for (let i=1; i<panes; i++) box(u-w/2+w*i/panes,z,depth+.09,.045,h,.05,steel);
       box(u,z-.06,depth+.06,w+.08,.08,.16,ivory);
     }
-    function sign(text, z, depth, background, ink, u=length/2, width=length, height=.86) {
-      signs.push({text, background, ink, width, height, angle: angle+(side>0 ? Math.PI : 0),
+    function sign(text, z, depth, background, ink, u=length/2, width=length, height=.86, turn=0) {
+      signs.push({text, background, ink, width, height, angle: angle+(side>0 ? Math.PI : 0)+turn,
         position: [x+dx*u-side*dy*depth, base+z, -y-dy*u-side*dx*depth]});
+    }
+    if ([express,expressSide,towerLobby,pharmacy].includes(build)) {
+      const steps = Math.ceil(length);
+      const reach = build === express ? 2.4 : build === expressSide ? 4.3 : 4.8;
+      for (let j=0;j<=steps;j++) {
+        const u = length*j/steps;
+        const k = paving.positions.length/3;
+        for (const depth of [0,reach]) {
+          const px = x+dx*u-side*dy*depth, py = y+dy*u+side*dx*depth;
+          const road = ground.heightAt(px,py);
+          const sill = base + (id === 864 ? 1.57 : .04);
+          paving.positions.push(px,py,depth ? road+.035 : Math.max(sill,road+.04));
+        }
+        if (j) paving.indices.push(k-2,k-1,k,k,k-1,k+1);
+      }
     }
     const threshold = () => ground.heightAt(...point((s+end)/2,(t+offset)/2-side*.6)) - base;
     build(box, windowBay, length, sign, threshold);
-    if (id === 864 && matches(id, ...point(123.6, -24.8), 75.7)) {
+    if (build === towerLobby && matches(id, ...point(123.6, -24.8), 75.7)) {
       details.push(...cornerBalconies(city.buildings[id]));
     }
     if (id !== null) anchors.push(id);
@@ -566,24 +587,75 @@ function shops(box, bay, w) {
   box(w*.75,2.88,.72,w*.5,.83,1.51,0x903636);
 }
 
-function express(box, bay, w, sign) {
+// TaTa wraps the corner. On Rivera the local u axis runs from Grido
+// towards Solano, so the entrance is on the low-u end of the supermarket.
+function supermarket(box, bay, sign, start, length, rivera) {
+  const center = start + length/2;
+  const taupe = 0x797269;
+  box(center,2.98,.43,length+.03,.88,.94,taupe);
+  box(center,3.86,.28,length,1.38,.65,0x535354);
+  const count = Math.round(length/.16);
+  for (let i=0;i<count;i++) box(start+(i+.5)*length/count,3.86,.635,.058,1.38,.09,steel);
+  box(center,-.35,.19,length,.77,.43,0x4d4b48);
+  const spans = rivera ? [0,.24,.38,.65,.89,1] : [0,.26,.48,.79,1];
+  for (let j=1;j<spans.length;j++) {
+    const u = start + length*(spans[j-1]+spans[j])/2;
+    const width = length*(spans[j]-spans[j-1])-.34;
+    const entry = rivera && j===1;
+    bay(u,entry ? .02 : .45,width,entry ? 2.77 : 2.34,.44,entry ? 2 : 1);
+    if (entry) {
+      for (const side of [-1,1]) box(u+side*width/2,.02,.55,.1,2.8,.21,0xa8171e);
+      box(u,2.66,.57,width,.1,.12,0xa8171e);
+    }
+    if (j===2) sign('24 hs',1.63,.55,'#19191b','#ffffff',u,.7,.76);
+  }
+  sign('TaTa express',3.43,.935,'#242426','#ffffff',start+1.86,3.48,.86);
+  sign('TaTa',3.36,.93,'#797269','#ffffff',start+length*.63,2.08,.76);
+}
+
+function express(box,bay,w,sign) {
   box(w/2,-.85,-9,w,5.65,18,ivory);
-  bay(w/2,.1,w-.81,2.87,.23,4);
-  box(w/2,3.07,.32,w,1.71,.73,0x29292c);
-  sign('express',3.61,.71,'#252427','#ffffff');
+  supermarket(box,bay,sign,0,w,false);
 }
 
-function expressSide(box, bay, w) {
-  box(w/2,3.07,.32,w,1.71,.73,0x29292c);
-  bay(w/2,.3,w-1.6,2.52,.16,6);
+function expressSide(box,bay,w,sign) {
+  const grido = 6.3;
+  supermarket(box,bay,sign,grido,w-grido,true);
+
+  box(grido/2,.03,.15,grido,4.69,.36,ivory);
+  bay(grido/2,.09,grido-.39,2.78,.47,4);
+  box(grido/2,2.93,.62,grido,.94,1.31,0x1247b4);
+  box(.58,4.12,.67,.11,.1,1.02,steel);
+  for (const side of [-1,1]) {
+    sign('Grido g',4.23,1.18,'#1247b4','#ffffff',.58-side*.045,.69,.69,side*Math.PI/2);
+  }
+  sign('Grido',3.4,1.3,'#1247b4','#ffffff',grido/2,3.5,.92);
 }
 
-function towerLobby(box, bay, w) {
-  bay(w/2,.55,w-.52,3.07,.27,7);
-  box(w/2,3.67,.52,w,.64,1.14,0x224572);
-  for (const u of [.32,w/2,w-.32]) box(u,.1,.97,.52,4.49,.52,concrete);
+function pharmacy(box,bay,w,sign) {
+  const blue = 0x182a83;
+  box(w/2,0,.31,w+.2,6.2,.72,0x242429);
+  bay(w/2,1.55,w-.1,3.07,.77,Math.ceil(w/1.4));
+  box(w/2,3.95,.93,w,.072,.09,shadow);
+  box(w/2,4.63,.79,w+.38,.74,1.65,blue);
+  box(w/2,5.37,.57,w+.2,.84,1.23,0x27262a);
+  const sections = w>10 ? 2 : w>5.6 ? 1 : 0;
+  for (let j=0;j<sections;j++) {
+    const u = (j+.5)*w/sections;
+    sign('farmashop',5.0,1.64,'#182a83','#ffffff',u,Math.min(w-.15,4.45),.71);
+  }
+  if (w>5.6) {
+    const panel = w*.34;
+    box(panel/2,1.53,.96,panel,2.38,.09,0xbbbfc5);
+    sign('24 horas',2.75,1.03,'#bbbfc5','#203287',panel/2,1.29,1.35);
+  }
+  box(.18,.16,1.77,.48,6.06,.48,0x989088);
 }
 
+function towerLobby(box,bay,w,sign) {
+  pharmacy(box,bay,w,sign);
+  box(w/2,.16,1.79,.52,6.06,.52,0x989088);
+}
 // The glass tower opposite the supermarket has a continuous projecting
 // edge. Sweep a section along its measured plan, sharing it between storeys.
 function cornerBalconies(building) {

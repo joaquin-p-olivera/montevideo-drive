@@ -31,9 +31,11 @@ export function plateLines(name) {
 
 function nameAtlas(names) {
   const c = document.createElement('canvas');
-  c.width = ATLAS_W;
-  c.height = names.length * ROW_PX;
+  const scale = Math.min(1, Math.floor(4096 / names.length) / ROW_PX);
+  c.width = Math.round(ATLAS_W * scale);
+  c.height = Math.round(names.length * ROW_PX * scale);
   const ctx = c.getContext('2d');
+  ctx.scale(c.width/ATLAS_W,scale);
   names.forEach((name, i) => {
     const y = i*ROW_PX;
     const lines = plateLines(name);
