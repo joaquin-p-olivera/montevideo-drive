@@ -364,7 +364,7 @@ def observed_lane_markings(roads, keep_out, ortho, road):
                 ln = track_line(g, tr)
                 if ln is None or ln.length < 12:
                     continue
-                taken = [f for c, f, _ in found if c == color]
+                taken = [f for c, f, _, _ in found if c == color]
                 if taken:
                     covered = ln.intersection(unary_union(taken).buffer(0.9)).length / ln.length
                     if covered > 0.4:
@@ -372,12 +372,14 @@ def observed_lane_markings(roads, keep_out, ortho, road):
                         ln = max(getattr(ln, "geoms", [ln]), key=lambda q: q.length, default=None)
                         if ln is None or ln.is_empty or ln.length < 12:
                             continue
-                found.append((color, ln, r["klass"]))
+                found.append((color, ln, r["klass"], r["name"]))
+    ref = Path(__file__).parent / "reference" / "markings.json"
+    doubled = {d["name"] for d in json.loads(ref.read_text())["double_yellow"]} if ref.exists() else set()
     marks = []
-    for color, ln, klass in found:
+    for color, ln, klass, name in found:
         if color == "yellow":
             geoms = [c for c in (offset_line(ln, 0.12), offset_line(ln, -0.12)) if c is not None] \
-                if klass == "ARTERIA" else [ln]
+                if klass == "ARTERIA" or name in doubled else [ln]
         else:
             geoms = dashed(ln, DASH, GAP)
         for g in geoms:
@@ -385,7 +387,7 @@ def observed_lane_markings(roads, keep_out, ortho, road):
             for p in getattr(poly, "geoms", [poly]):
                 if p.geom_type == "Polygon" and p.area > 0.05:
                     marks.append((color, p))
-    centers = [ln for color, ln, _ in found if color == "yellow"]
+    centers = [ln for color, ln, _, _ in found if color == "yellow"]
     return marks, centers
 
 
