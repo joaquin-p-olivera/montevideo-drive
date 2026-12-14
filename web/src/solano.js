@@ -171,26 +171,45 @@ export function pruneSolanoHouses(houses) {
 // Adjacent segments share vertices so the bends have no triangular gaps.
 function pavePharmacy(city, ground, level) {
   const sections = [
-    [127.9,-34.1,119,-34.1], [127.9,-28.9,118.5,-29],
-    [127.1,-28.7,118.5,-28.7], [123.6,-24.8,118,-24.8],
-    [124.9,-18.9,118,-13], [128.2,-16.5,124,-9.4],
-    [143.8,-11.7,143.8,-8.3],
+    [127.9,-34.1,117.63,-34.44], [127.9,-28.9,117.30,-29.46],
+    [127.1,-28.7,117.17,-27.69], [123.6,-24.8,116.94,-24.16],
+    [124.9,-18.9,116.18,-13.00], [128.2,-16.5,123.44,-9.59],
+    [143.8,-11.7,143.22,-9.67],
   ];
+  // Select the inner IM edge in walking order, including the diagonal
+  // cut at the corner. Reuse its actual indices and elevations at the seam.
   const pos = Array.from(city.arrays.sidewalk_pos), idx = Array.from(city.arrays.sidewalk_idx);
+  const edge = new Map();
+  for (let i=0; i<pos.length; i+=3) {
+    const x = pos[i]-origin[0], y = pos[i+1]-origin[1];
+    const s = x*north[0]+y*north[1], t = x*north[1]-y*north[0];
+    if (s<116 || s>143.3 || t< -34.5 || t> -9.4) continue;
+    const expected = t < -13 ? 116.175-.068*(t+13) : Math.min(-9.59, s-129.2);
+    if (Math.abs((t < -13 ? s : t)-expected) < .12) edge.set(x+','+y,{s,t,index:i/3});
+  }
+  const rim = [...edge.values()].sort((a,b)=>(a.s+a.t)-(b.s+b.t));
+  const stops = sections.map(([, ,s,t]) => rim.findIndex(v=>Math.hypot(v.s-s,v.t-t)<.08));
+  if (stops.some((v,i)=>v<0 || (i && v<=stops[i-1]))) return;
   const across = 10;
+  let previous;
   for (let k=1; k<sections.length; k++) {
     const a = sections[k-1], b = sections[k];
-    const steps = Math.ceil(Math.max(Math.hypot(b[0]-a[0],b[1]-a[1]), Math.hypot(b[2]-a[2],b[3]-a[3])));
-    for (let j=k===1 ? 0 : 1; j<=steps; j++) {
-      const [s,t,end,offset] = a.map((v,i) => v+(b[i]-v)*j/steps);
-      for (let i=0; i<=across; i++) {
+    for (let j=stops[k-1]+(k===1 ? 0 : 1); j<=stops[k]; j++) {
+      const u = (j-stops[k-1])/(stops[k]-stops[k-1]);
+      const [x,y] = point(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u);
+      const end = rim[j].index, row = [];
+      for (let i=0; i<across; i++) {
         const f = i/across;
-        const [x,y] = point(s+(end-s)*f,t+(offset-t)*f);
-        const grade = ground.heightAt(x,y);
-        const n = pos.length/3;
-        pos.push(x,y,grade+.045+Math.max(0,level-grade)*(1-f));
-        if (i && j) idx.push(n-across-2,n-across-1,n-1,n-1,n-across-1,n);
+        const px = x+(pos[3*end]-x)*f, py = y+(pos[3*end+1]-y)*f;
+        const z = level+.045+(pos[3*end+2]-level-.045)*f;
+        row.push(pos.length/3);
+        pos.push(px,py,Math.max(z,ground.heightAt(px,py)+.045));
       }
+      row.push(end);
+      if (previous) for (let i=0; i<across; i++) {
+        idx.push(previous[i],previous[i+1],row[i],row[i],previous[i+1],row[i+1]);
+      }
+      previous = row;
     }
   }
   city.arrays.sidewalk_pos = Float32Array.from(pos);

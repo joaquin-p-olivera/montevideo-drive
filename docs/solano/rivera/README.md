@@ -16,10 +16,11 @@ Las capturas de marzo de 2025 aportadas por el usuario y las vistas de Mapillary
 
 La corrección de altura incluye el arco completo del cordón de TaTa. Antes quedaban vértices hasta 96 cm por encima del terreno en el borde del recorte. La prueba recorre ambos niveles del cordón y la vereda del cruce. La pendiente general de la avenida se mantiene. Frente a la farmacia, una sola superficie conecta la fachada con la vereda, siguiendo los cambios de dirección del edificio.
 
-La comparación siguiente aísla la última corrección. En la vista desde Rivera aún se distingue una franja angosta de terreno entre los dos pavimentos.
+Sobre Rivera, el borde estimado dejaba una franja de terreno sin cubrir. El piso de Farmashop ahora termina en los vértices de la vereda municipal. La prueba verifica que los 29 segmentos compartan los dos extremos, incluida la altura, con los triángulos originales.
 
 | Antes de conectar el piso | Tras conectar el piso |
 |---|---|
+| ![Franja sobre Rivera](more-sin-empalme.jpg) | ![Empalme sobre Rivera](more.jpg) |
 | ![Hueco frente a Farmashop](torre-sin-vereda.jpg) | ![Frente pavimentado](torre.jpg) |
 
 ## Señalización

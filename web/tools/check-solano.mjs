@@ -11,6 +11,8 @@ const city = await loadCity('../public/assets');
 const roofs = city.arrays.roof_top.slice();
 const ground = new Ground(city);
 const night = {value: 0};
+const municipalVertices = city.arrays.sidewalk_pos.length / 3;
+const municipalIndices = city.arrays.sidewalk_idx.length;
 const meshes = solanoDetails(city, ground, night);
 const glazing = meshes.filter(m => m.name === "Solano shop glazing");
 assert.equal(glazing.length, 1);
@@ -46,6 +48,27 @@ assert.ok(sign.geometry.attributes.uv.array.every(v => v >= 0 && v <= 1));
 assert.deepEqual(parts.userData.solanoAnchors.sort((a, b) => a - b), [
   597, 597, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1050, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209,
 ]);
+// Each outer edge of the Farmashop paving must coincide in XYZ with
+// an original sidewalk triangle. The IM export duplicates some vertices.
+const { sidewalk_pos: pavement, sidewalk_idx: faces } = city.arrays;
+const joints = new Set();
+const edgeKey = (a,b) => {
+  const key = i => pavement.subarray(3*i,3*i+3).join(',');
+  return [key(a),key(b)].sort().join('/');
+};
+for (let i=municipalIndices; i<faces.length; i+=3) {
+  const shared = faces.subarray(i,i+3).filter(v => v < municipalVertices);
+  if (shared.length === 2) joints.add(edgeKey(...shared));
+}
+assert.equal(joints.size,29);
+for (let i=0; i<municipalIndices && joints.size; i+=3) {
+  for (let j=0; j<3; j++) {
+    const a = faces[i+j], b = faces[i+(j+1)%3];
+    if (pavement[3*a] < -70 && pavement[3*a+1] > 150)
+      joints.delete(edgeKey(a,b));
+  }
+}
+assert.deepEqual([...joints],[]);
 // The old rectangular correction left the rounded curb up to 96 cm above grade.
 for (const key of ['curb_pos', 'sidewalk_pos']) {
   const pos = city.arrays[key];
