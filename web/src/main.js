@@ -16,6 +16,7 @@ import { loadCarModels, setCarLightsNight } from './cars.js';
 import { Traffic, TrafficLights } from './traffic.js';
 import { Pedestrians } from './pedestrians.js';
 import { attachFog, fogUniforms } from './fog.js';
+import './skylight.js';
 import { InstanceCuller } from './cull.js';
 import { setupTouch, DynamicResolution } from './touch.js';
 import { buildFurniture, buildMedians, buildCables } from './furniture.js';
@@ -101,7 +102,7 @@ class Atmosphere {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.06;
     scene.add(this.sun, this.sun.target);
-    this.hemi = new THREE.HemisphereLight(0xbfd4ff, 0x5a5040, 0.6);
+    this.hemi = new THREE.HemisphereLight(0xd8dde6, 0x5a5040, 0.6);
     scene.add(this.hemi);
     scene.fog = new THREE.FogExp2(0xb9c7d4, 0.0013);
     this.envTarget = null;
