@@ -10,6 +10,18 @@ const [wall] = buildHouses({fences:[[0,0,1,3,0,1.3,0,1,1,1]],gates:[],garages:[]
 const {position:p,normal:n} = wall.geometry.attributes;
 assert.ok(n.getZ(0)*p.getZ(0)>0 && n.getZ(6)*p.getZ(6)>0);
 assert.ok(n.getX(12)<0 && n.getX(18)>0 && n.getY(24)>.98);
+// Independently check the endpoints against the exported fence lines.
+// Gaps can occur where a parcel ends or a section is too short to export.
+const fenceEnds = props.houses.fences.flatMap(([ax,ay,,bx,by])=>[[ax,ay],[bx,by]]);
+function gap(x,y) {
+  let best = Infinity;
+  for (const point of fenceEnds) {
+    const dx=x-point[0], dy=y-point[1];
+    best=Math.min(best,dx*dx+dy*dy);
+  }
+  return Math.sqrt(best);
+}
+const gaps = [], previous = [];
 for (const key of ['gates','garages']) {
   const items = props.houses[key];
   const [mesh] = buildHouses({fences:[],gates:[],garages:[],[key]:items});
@@ -18,11 +30,25 @@ for (const key of ['gates','garages']) {
     // pipeline/houses.py encodes the outward normal as (sin a, -cos a).
     for (const j of [6*i,6*i+1]) {
       const dx=pos.getX(j)-x, dy=-pos.getZ(j)-y;
+      if (key === 'gates') {
+        gaps.push(gap(x+dx,y+dy));
+        previous.push(gap(x+dx,y-dy));
+      }
       assert.ok(Math.abs(dx*Math.sin(angle)-dy*Math.cos(angle)-(key==='gates'?0:.04))<.0001);
       assert.ok(Math.abs(Math.abs(dx*Math.cos(angle)+dy*Math.sin(angle))-w/2)<.0001);
     }
   });
 }
+
+const median = values => {
+  const sorted = [...values].sort((a,b)=>a-b);
+  const mid = sorted.length/2;
+  return (sorted[mid-1]+sorted[mid])/2;
+};
+const matched = gaps.filter(d=>d<=.03).length;
+assert.ok(matched/gaps.length>.93 && median(gaps)<.01);
+console.log('Gate endpoints within 3 cm:', matched, '/', gaps.length,
+  'median offset (m):',median(previous).toFixed(4),'->',median(gaps).toFixed(4));
 
 const {buildBuildingDetails} = await import('../src/bdetails.js');
 const d = props.bdetails;
