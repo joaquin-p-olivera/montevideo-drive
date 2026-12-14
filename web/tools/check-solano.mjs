@@ -3,7 +3,7 @@ import { InstanceCuller } from '../src/cull.js';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { loadCity, Ground } from '../src/data.js';
-import { solanoDetails } from '../src/solano.js';
+import { solanoDetails, pruneSolanoHouses } from '../src/solano.js';
 
 globalThis.fetch = async path => new Response(await readFile(new URL(path, import.meta.url)));
 globalThis.document = { createElementNS: () => ({addEventListener(){}}), createElement: () => ({getContext: () => new Proxy({}, {get: (_, key) => key === "measureText" ? text => ({width: text.length * 48}) : () => {}})}) };
@@ -97,6 +97,12 @@ assert.ok(glass.count > 0 && parts.count + glass.count < 2600);
 assert.ok(glass.instanceMatrix.array.every(Number.isFinite));
 assert.ok(parts.instanceMatrix.array.every(Number.isFinite));
 console.log(new Set(parts.userData.solanoAnchors).size, "buildings,", parts.count + glass.count, "instances");
+const yards = JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url))).houses;
+const originalYards = structuredClone(yards);
+const adjusted = pruneSolanoHouses(yards,meshes,ground);
+assert.equal(adjusted.fences.filter(p=>p[6]===3).length,2);
+assert.equal(adjusted.gates.length,pruneSolanoHouses(yards).gates.length+1);
+assert.deepEqual(yards,originalYards);
 // Changing views must not assign the first visible instance another
 // building's material. A scalar stream also exercises street plate IDs.
 const ids = new THREE.InstancedBufferAttribute(Uint32Array.from(kinds, (_,i) => i),1);

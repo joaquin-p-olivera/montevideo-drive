@@ -219,7 +219,8 @@ async function main() {
   const ground = new Ground(city);
 
   const atmosphere = new Atmosphere(renderer, scene);
-  scene.add(...solanoDetails(city, ground, uniforms.uNight));
+  const surveyed = solanoDetails(city, ground, uniforms.uNight);
+  scene.add(...surveyed);
   flattenSetbacks(city, ground);
   const beach = beachAccess(city, ground);
   if (beach.length) scene.add(...beach);
@@ -251,7 +252,7 @@ async function main() {
   scene.add(buildCables(props.cables));
   scene.add(...buildBuildingDetails(props.bdetails));
   scene.add(...buildPalms(props.palms));
-  scene.add(...buildHouses(pruneSolanoHouses(props.houses)));
+  scene.add(...buildHouses(pruneSolanoHouses(props.houses, surveyed, ground)));
 
   attachFog(scene);
   buildLampMap(lampHeads(props.lamps, ground), ground);

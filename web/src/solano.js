@@ -154,7 +154,7 @@ function addRetailCorner(city, ground, rows) {
 
 // Front-yard props generated over the leaked Rivera DTM sit on the curb line and at roof height
 // (no fences there in Street View): drop fences, gates and garage doors in that strip.
-export function pruneSolanoHouses(houses) {
+export function pruneSolanoHouses(houses, surveyed = [], ground) {
   if (!houses) return houses;
   const inStrip = (x, y) => {
     const dx = x - origin[0], dy = y - origin[1];
@@ -163,6 +163,33 @@ export function pruneSolanoHouses(houses) {
   };
   const out = {};
   for (const [key, items] of Object.entries(houses)) out[key] = items.filter(it => !inStrip(it[0], it[1]));
+  // Only replace inferred fences when the corresponding LiDAR fronts matched.
+  const anchors = surveyed.find(m=>m.userData.solanoAnchors)?.userData.solanoAnchors || [];
+  const at = (s,t) => {
+    const xy = point(s,t);
+    return [...xy,ground.heightAt(...xy)];
+  };
+  const angle = Math.atan2(north[1],north[0]);
+  const near = (x,y,s,t) => {
+    const [px,py] = point(s,t);
+    return Math.hypot(x-px,y-py)<.2;
+  };
+  if (anchors.includes(1050)) {
+    // Mapillary 464049454858865: vehicle gate under the canopy, central
+    // low sill and a narrower gate on the opposite side.
+    out.fences = out.fences.filter(([x,y])=>!near(x,y,-68.1,8.3) && !near(x,y,-63.3,8.3));
+    out.gates = out.gates.filter(([x,y])=>!near(x,y,-63.8,8.3));
+    out.gates.push([...at(-61.52,8.34),angle,3.65,1], [...at(-66.6,8.34),angle,1.94,0]);
+    out.fences.push([...at(-65.55,8.34),...at(-63.42,8.34),1,.83,.79,.66]);
+  }
+  if (anchors.includes(1201)) {
+    // Mapillary 479488139994010: two clipped hedges flank the entrance.
+    out.fences = out.fences.filter(([x,y])=>!near(x,y,-49.9,-9.2) && !near(x,y,-54.8,-9.3));
+    out.fences.push([...at(-58.9,-9.3),...at(-56,-9.3),0,.86,.82,.76]);
+    for (const [start,end] of [[-56,-54.83],[-53.83,-49.9]]) {
+      out.fences.push([...at(start,-9.3),...at(end,-9.3),3,.84,.78,.67]);
+    }
+  }
   return out;
 }
 
@@ -915,7 +942,10 @@ function hedgeHouse(box, bay, w) {
     shutterSlats(box,u,2.52,.63,width,.4,0xbab6b0);
     grille(box,u,1.12,.71,width,1.86);
   }
-  box(3.57,.35,.49,.87,2.64,.16,0x998976);
+  box(3.57,.35,.49,.87,2.64,.16,0xd4beab);
+  box(3.08,2.38,.62,.11,.29,.15,steel);
+  box(3.08,2.43,.70,.078,.17,.02,ivory);
+  box(w*.27,4,.34,w*.54,.19,.66,ivory);
   box(3.57,1.51,.59,.12,.05,.09,steel);
 }
 
@@ -924,6 +954,8 @@ function garageHouse(box, bay, w) {
   box(w/2,0,.28,w,3.05,.2,0x987158);
   box(w/2,3.05,.5,w,.21,1.07,ivory);
   box(w/2,4.49,.35,w,.16,.81,rust);
+  for (let i=0;i<34;i++) box((i+.5)*w/34,4.46,.77,.145,.11,.21,0x844734);
+  for (const u of [.23,3.08,4.06]) box(u,.19,.45,.14,2.78,.13,0xaf876c);
   bay(1.64,1.05,2.63,1.82,.47,3);
   shutterSlats(box,1.64,1.08,.61,2.58,1.75,0xb4a8a0);
   box(3.57,.39,.5,.87,2.46,.19,ivory);
@@ -937,7 +969,13 @@ function archHouse(box, bay, w) {
   // ahead of the wall plane. Keep the window trim clear of those vertices.
   box(w/2,-.2,.7,w,7.37,1.48,0xcebf9e);
   for (const u of [2.19,6.45]) {
-    bay(u,4.24,1.36,1.82,1.52,2);
+    bay(u,4.24,1.24,1.82,1.52,2);
+    // Raised stucco outlines below the upper windows.
+    for (const side of [-1,1]) {
+      box(u+side*1.2,3.68,1.48,.074,2.68,.09,ivory);
+      for (let i=0;i<4;i++) box(u+side*(1.04-i*.295),3.64-i*.10,1.48,.31,.115,.09,ivory);
+    }
+    box(u,3.22,1.48,.20,.17,.09,ivory);
     box(u,4.11,1.62,1.7,.15,.37,ivory);
     box(u,6.22,1.69,1.97,.15,.56,0x875641);
   }
@@ -952,4 +990,11 @@ function archHouse(box, bay, w) {
   }
   grille(box,6.45,.18,1.75,1.91,2.17);
   box(w/2,6.9,1.49,w,.15,.36,ivory);
+  for (const u of [.26,2.66,4.64,w-.19]) {
+    box(u,.06,3.91,.52,1.57,.4,0xd1bf98);
+    box(u,1.63,3.91,.56,.07,.44,ivory);
+  }
+  box(6.49,2.49,3.32,4.02,.11,1.65,steel);
+  for (const u of [4.59,8.39]) box(u,.31,3.94,.086,2.2,.09,steel);
+  for (const u of [.18,w-.18]) box(u,3.27,1.54,.26,4.04,.18,ivory);
 }

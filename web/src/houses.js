@@ -83,7 +83,10 @@ export function buildHouses(h) {
   for (const [x0, y0, z0, x1, y1, z1, kind, r, g, b] of h.fences) {
     const a = [x0, y0], c = [x1, y1];
     const col = [r, g, b].map((v) => Math.pow(v, 2.2));
-    if (kind === 2) {
+    if (kind === 3) {
+      walls.slab(a, c, z0, z1, -.25, .68, .22, col);
+      hedges.slab(a, c, z0, z1, .66, 1.53, .46, [1,1,1], .8);
+    } else if (kind === 2) {
       hedges.slab(a, c, z0, z1, -0.2, 1.3, 0.6, [1, 1, 1], 0.8);
     } else if (kind === 0) {
       walls.slab(a, c, z0, z1, -0.3, 0.75, 0.2, col);
