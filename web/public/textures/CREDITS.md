@@ -7,3 +7,8 @@ All textures are CC0 (public domain) from [Poly Haven](https://polyhaven.com), d
 | `asphalt_02_*` | [Asphalt 02](https://polyhaven.com/a/asphalt_02) | Rob Tuytel | 3.0 m |
 | `concrete_tiles_*` | [Concrete Tiles](https://polyhaven.com/a/concrete_tiles) | Dimitrios Savva | 1.85 m |
 | `concrete_pavement_*` | [Concrete Pavement](https://polyhaven.com/a/concrete_pavement) | Charlotte Baglioni | 1.8 m |
+| `clay_plaster_*` | [Clay Plaster](https://polyhaven.com/a/clay_plaster) | Amal Kumar | 2.0 m |
+| `brick_wall_02_*` | [Brick Wall 02](https://polyhaven.com/a/brick_wall_02) | Dimitrios Savva | 2.0 m |
+| `gravel_concrete_*` | [Gravel Concrete](https://polyhaven.com/a/gravel_concrete) | Dario Barresi, Charlotte Baglioni | 2.1 m |
+| `leafy_grass_*` | [Leafy Grass](https://polyhaven.com/a/leafy_grass) | Charlotte Baglioni | 2.0 m |
+| `coast_sand_01_*` | [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) | Rob Tuytel | 15 m |

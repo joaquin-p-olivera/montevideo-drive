@@ -20,6 +20,9 @@ const BUILD_ID = window.BUILD_ID || 'dev';
 const withVersion = (url) => `${url}?v=${BUILD_ID}`;
 const params = new URLSearchParams(location.search);
 const TEST_MODE = params.has('test');
+// Quality tier: phones/tablets get 'medium' (no AO, lower resolution, lighter shadows) unless ?quality= says otherwise
+const IS_MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
+const QUALITY = params.get('quality') || (IS_MOBILE ? 'medium' : 'high');
 const log = (...a) => console.info('[app]', ...a);
 
 // ---------- helpers ----------
@@ -44,7 +47,7 @@ function sunDirection(hour) {
 
 function createRenderer() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: TEST_MODE });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY === 'high' ? 1.5 : 1.0));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.6;
@@ -71,7 +74,7 @@ class Atmosphere {
     const sc = this.sun.shadow.camera;
     sc.left = sc.bottom = -170; sc.right = sc.top = 170; sc.near = 1; sc.far = 1400;
     sc.updateProjectionMatrix();
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.setScalar(QUALITY === 'high' ? 2048 : 1024);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.06;
     scene.add(this.sun, this.sun.target);
@@ -216,7 +219,7 @@ async function main() {
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const quality = params.get('quality') || 'high';
+  const quality = QUALITY;
   const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight, undefined,
     { radius: 2.5, distanceExponent: 1.5, thickness: 2.0, scale: 1.2, samples: quality === 'high' ? 16 : 8 });
   gtao.blendIntensity = 0.9;
@@ -238,7 +241,10 @@ async function main() {
   composer.addPass(new SMAAPass());
   atmosphere.sky.userData.noAO = true;
   clouds.userData.noAO = true;
-  scene.traverse((o) => { if (o.name === 'tree-crowns') o.userData.noAO = true; });
+  scene.traverse((o) => {
+    if (o.name === 'tree-crowns') { o.userData.noAO = true; if (quality !== 'high') o.castShadow = false; }
+  });
+  log('quality', quality, 'pixel ratio', renderer.getPixelRatio());
 
   const input = new Input(renderer.domElement);
   const drone = new Drone(ground);
@@ -333,7 +339,9 @@ async function main() {
     traffic.update(dt, elapsed);
     atmosphere.follow(camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(60)));
     clouds.userData.material.uniforms.uTime.value = elapsed;
-    if (params.has('direct')) renderer.render(scene, camera); else composer.render(dt);
+    // medium/low: skip post-processing by day (MSAA from the renderer, no AO); bloom only at night
+    const usePost = !params.has('direct') && (quality === 'high' || atmosphere.night > 0.3);
+    if (usePost) composer.render(dt); else renderer.render(scene, camera);
     const yaw = mode === 'car' ? car.heading : drone.yaw;
     minimap(player.pos.x, player.pos.y, yaw);
     ui.hud.textContent = mode === 'car' ? `${Math.round(car.speedKmh)} km/h` : `${Math.round(drone.pos.z - Math.max(ground.heightAt(drone.pos.x, drone.pos.y), 0))} m · vel ${Math.round(drone.speed)}`;

@@ -214,6 +214,7 @@ def street_surfaces(dtm, sea, origin):
     paved = features.geometry_mask([unary_union([road, walks]).buffer(0.6)], dtm.shape, from_origin(BBOX[0], BBOX[3], CELL, CELL), invert=True)
     np.save(f"{OUT}/paved.npy", paved)
     np.savez_compressed(f"{OUT}/street_meshes.npz", sidewalk_v=sv, sidewalk_t=st, curb_v=cv, curb_t=ct, road_v=rv, road_t=rt)
+    gpd.GeoDataFrame(geometry=[road], crs=CRS).to_file(f"{OUT}/road.geojson", driver="GeoJSON")  # for street_details.py
     log.info("Sidewalks %.0f m² (%d tris), curbs %d tris, road %.0f m² (%d tris)", walks.area, len(st), len(ct), road.area, len(rt))
     return road, walks
 

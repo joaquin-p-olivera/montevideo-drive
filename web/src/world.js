@@ -134,6 +134,48 @@ function addDetail(material, detail, repeat, strength = 1.0) {
   };
 }
 
+function loadTiled(name, srgb = true) {
+  const t = new THREE.TextureLoader().load(`./textures/${name}_1k.jpg`, undefined, undefined,
+    () => console.warn('[world] texture missing', name));
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// Terrain: orthophoto for large-scale color; up close, green areas get real grass and the beach real sand,
+// both tinted to the orthophoto so the big picture keeps its true colors.
+function addGroundDetail(material, repeat) {
+  const grass = loadTiled('leafy_grass_diff', false), sand = loadTiled('coast_sand_01_diff', false);
+  const grain = makeDetailTexture();
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { uGrass: { value: grass }, uSand: { value: sand }, uGrain: { value: grain },
+      uRepeat: { value: new THREE.Vector2(repeat[0], repeat[1]) } });
+    shader.fragmentShader = 'uniform sampler2D uGrass;\nuniform sampler2D uSand;\nuniform sampler2D uGrain;\nuniform vec2 uRepeat;\n' +
+      shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        vec3 o = diffuseColor.rgb;
+        float lum = dot(o, vec3(0.299, 0.587, 0.114));
+        float fade = clamp(1.0 - length(vViewPosition) / 260.0, 0.0, 1.0);
+        vec2 wuv = vMapUv * uRepeat;
+        vec3 g = pow(texture2D(uGrass, wuv / 2.0).rgb, vec3(2.2));
+        vec3 sd = pow(texture2D(uSand, wuv / 15.0).rgb, vec3(2.2));
+        float gl = dot(g, vec3(0.299, 0.587, 0.114)), sl = dot(sd, vec3(0.299, 0.587, 0.114));
+        float greenness = o.g - max(o.r, o.b);
+        float grassMask = smoothstep(0.004, 0.03, greenness) * fade;
+        float sandMask = smoothstep(0.02, 0.06, o.r - o.b) * smoothstep(0.08, 0.2, lum) * (1.0 - grassMask) * fade;
+        vec3 grassCol = mix(o, g * (lum / max(gl, 0.02)) * vec3(0.95, 1.05, 0.9), 0.75);
+        vec3 sandCol = sd * (lum / max(sl, 0.02));
+        vec3 c = mix(o, grassCol, grassMask);
+        c = mix(c, sandCol, sandMask * 0.8);
+        float d1 = texture2D(uGrain, wuv / 2.5).r;
+        c *= mix(1.0, d1 * 2.0, 0.35 * fade * (1.0 - grassMask));
+        float l2 = dot(c, vec3(0.299, 0.587, 0.114));
+        diffuseColor.rgb = max(mix(vec3(l2), c, 1.12), 0.0);
+      }`);
+  };
+}
+
 // ---------- geometry helpers ----------
 
 function worldUV(pos, size, scale = null) {
@@ -186,7 +228,7 @@ export function buildTerrain(city, ground, ortho) {
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ map: ortho, roughness: 0.95 });
-  addDetail(mat, makeDetailTexture(), [W / 2.5, H / 2.5], 0.9);
+  addGroundDetail(mat, [W, H]);
   const mesh = new THREE.Mesh(g, mat);
   mesh.receiveShadow = true;
   mesh.name = 'terrain';
@@ -310,6 +352,7 @@ varying vec4 vInfo;
 
 const FACADE_FRAGMENT_PARS = /* glsl */`
 uniform float uNight;
+uniform sampler2D uBrick;
 varying float vU;
 varying float vRel;
 varying vec4 vInfo;
@@ -342,7 +385,12 @@ const FACADE_FRAGMENT_MAIN = /* glsl */`
   float seed = vInfo.z;
   bool tower = vInfo.w > 0.5;
   float topRel = vInfo.y;
+  vec3 plaster = diffuseColor.rgb; // map sample (clay plaster), used as surface detail
   vec3 wallCol = facadePalette(seed, tower);
+  float texFade = clamp(1.0 - length(vViewPosition) / 180.0, 0.0, 1.0);
+  bool brick = !tower && seed >= 0.40 && seed < 0.55;
+  if (brick) wallCol = mix(wallCol, pow(texture2D(uBrick, vMapUv).rgb, vec3(2.2)) * 0.95, texFade);
+  else wallCol *= mix(vec3(1.0), plaster / 0.58, 0.55 * texFade);
   float rel = vRel;
   facadeWin = 0.0; facadeShop = 0.0; recess = 1.0;
   float detail;
@@ -419,7 +467,7 @@ export function buildBuildings(city, ortho, uniforms) {
   roofsNI.setAttribute('uv', new THREE.BufferAttribute(worldUV(roofPos, city.size), 2));
   roofsNI.computeVertexNormals();
   const roofMat = new THREE.MeshStandardMaterial({ map: ortho, roughness: 0.9, color: 0xcfcfcf });
-  addDetail(roofMat, makeDetailTexture(), [city.size[0] / 3, city.size[1] / 3], 0.5);
+  addDetail(roofMat, loadTiled('gravel_concrete_diff', false), [city.size[0] / 2.1, city.size[1] / 2.1], 0.55);
   const roofMesh = new THREE.Mesh(roofsNI, roofMat);
 
   const wallLocal = new Float32Array(a.wall_pos.length + steep.length);
@@ -436,13 +484,19 @@ export function buildBuildings(city, ortho, uniforms) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const wallUv = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { wallUv[i * 2] = wallU[i] / 2.0; wallUv[i * 2 + 1] = (pos[i * 3 + 1] - info[i * 4]) / 2.0; }
+  g.setAttribute('uv', new THREE.BufferAttribute(wallUv, 2));
   g.setAttribute('aU', new THREE.BufferAttribute(wallU, 1));
   g.setAttribute('aInfo', new THREE.BufferAttribute(info, 4));
   g.computeVertexNormals();
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide });
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide,
+    map: loadTiled('clay_plaster_diff') });
+  const brickTex = loadTiled('brick_wall_02_diff');
   if (location.search.includes('debug')) wallMat.defines = { FACADE_DEBUG: 1 };
   wallMat.onBeforeCompile = (shader) => {
     shader.uniforms.uNight = uniforms.uNight;
+    shader.uniforms.uBrick = { value: brickTex };
     shader.vertexShader = FACADE_VERTEX + shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n vU = aU; vInfo = aInfo; vRel = position.y - aInfo.x;');
     shader.fragmentShader = FACADE_FRAGMENT_PARS + shader.fragmentShader

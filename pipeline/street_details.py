@@ -143,13 +143,48 @@ def arm_directions(point, roads, radius=4.0):
     # merge near-duplicate arms (same direction from different segments)
     merged = []
     for v, r in arms:
-        if all(np.dot(v, m[0]) < 0.9 for m in merged):
+        if all(np.dot(v, m[0]) < 0.75 for m in merged):
             merged.append((v, r))
     return merged
 
 
-def intersections(crossings, roads):
-    """Crosswalks, stop lines and traffic lights at intersections involving major roads."""
+def road_section(road, center, v, d, half_len=30.0):
+    """Piece of the road polygon cut by the line across the arm at distance d (the one containing the arm axis)."""
+    c = center + v * d
+    n = np.array([-v[1], v[0]])
+    cut = LineString([c - n * half_len, c + n * half_len]).intersection(road)
+    pt = Point(*c)
+    for g in getattr(cut, "geoms", [cut]):
+        if g.geom_type == "LineString" and g.distance(pt) < 0.5:
+            return g
+    return None
+
+
+def find_mouth(road, center, v, arm_width):
+    """First distance from the intersection center where the road narrows back to the arm's own width."""
+    for d in np.arange(2.0, 32.0, 0.5):
+        sec = road_section(road, center, v, d)
+        if sec is not None and sec.length <= arm_width * 1.25 + 1.0:
+            return d, sec
+    return None, None
+
+
+def zebra(section, v, depth):
+    """Stripes along the road direction, repeated across the section (with a small margin to the curbs)."""
+    (x0, y0), (x1, y1) = section.coords[0], section.coords[-1]
+    a, b = np.array([x0, y0]), np.array([x1, y1])
+    across = (b - a) / max(np.linalg.norm(b - a), 1e-6)
+    width = np.linalg.norm(b - a) - 0.6
+    out, t = [], 0.3 + STRIPE_GAP / 2
+    while t + STRIPE_W <= width + 0.3:
+        p, q = a + across * t, a + across * (t + STRIPE_W)
+        out.append(Polygon([p, q, q + v * depth, p + v * depth]))
+        t += STRIPE_W + STRIPE_GAP
+    return out
+
+
+def intersections(crossings, roads, road):
+    """Crosswalks at the mouth of each arm, stop lines and traffic lights at intersections involving major roads."""
     marks, lights, keep_out = [], [], []
     done = []
     for k, (_, c) in enumerate(crossings.iterrows()):
@@ -161,40 +196,50 @@ def intersections(crossings, roads):
         if len(arms) < 3:
             continue
         major = [a for a in arms if a[1]["klass"] in MAJOR and not a[1]["internal"]]
-        widths = [a[1]["width"] + a[1]["median"] for a in arms]
-        reach = max(widths) / 2 + 1.5
+        center = np.array([p.x, p.y])
+        mouths = []
+        for v, r in arms:
+            w = r["width"] * (2 if r["median"] > 0.5 else 1) + r["median"]
+            d, sec = find_mouth(road, center, v, w)
+            mouths.append((v, r, w, d, sec))
+        reach = max([m[3] for m in mouths if m[3] is not None] or [8.0])
         keep_out.append(p.buffer(reach + ZEBRA_DEPTH + 1.0))
         if not major:
             continue
-        center = np.array([p.x, p.y])
-        for v, r in arms:
-            w = r["width"] * (2 if r["median"] > 0.5 else 1) + r["median"]
-            n = np.array([-v[1], v[0]])
-            start = center + v * reach
-            # zebra stripes run along the road, repeated across its width
-            t = -w / 2 + STRIPE_GAP / 2
-            while t + STRIPE_W <= w / 2:
-                a = start + n * t
-                b = start + n * (t + STRIPE_W)
-                marks.append(("white", Polygon([a, b, b + v * ZEBRA_DEPTH, a + v * ZEBRA_DEPTH])))
-                t += STRIPE_W + STRIPE_GAP
-            if r["klass"] in MAJOR:  # stop line across the approaching half (right-hand traffic) or full one-way width
-                s0 = start + v * (ZEBRA_DEPTH + 0.8)
-                if r["two_way"] or r["median"] > 0.5:
-                    a, b = s0, s0 - n * (w / 2)  # approaching traffic drives along -v; its right side is -n
-                else:
-                    a, b = s0 + n * (w / 2), s0 - n * (w / 2)
-                marks.append(("white", LineString([a, b]).buffer(0.2, cap_style=2)))
+        for v, r, w, d, sec in mouths:
+            if d is None:
+                continue
+            start_sec = road_section(road, center, v, d + 0.5)
+            if start_sec is None:
+                continue
+            marks += [("white", z) for z in zebra(start_sec, v, ZEBRA_DEPTH)]
+            if r["klass"] in MAJOR:  # stop line across the approaching half (right-hand traffic) or the full one-way width
+                stop = road_section(road, center, v, d + 0.5 + ZEBRA_DEPTH + 0.8)
+                if stop is not None:
+                    (x0, y0), (x1, y1) = stop.coords[0], stop.coords[-1]
+                    a, b = np.array([x0, y0]), np.array([x1, y1])
+                    n = np.array([-v[1], v[0]])
+                    if r["two_way"] or r["median"] > 0.5:  # keep the half on the approaching traffic's right (-n side)
+                        mid = center + v * (d + 0.5 + ZEBRA_DEPTH + 0.8)
+                        a = a if np.dot(a - mid, n) < 0 else b
+                        b = mid
+                    marks.append(("white", LineString([a, b]).buffer(0.2, cap_style=2)))
         major_names = {a[1]["name"] for a in major if a[1]["klass"] in ("ARTERIA", "COLECTORA")}
         all_names = {a[1]["name"] for a in arms}
         near_existing = any(np.hypot(l["cx"] - center[0], l["cy"] - center[1]) < 25 for l in lights)
         # signals only where an arterial/collector meets another named street with real traffic (two majors, or 4 arms)
         if not near_existing and major_names and len(all_names) >= 2 and (len(major_names) >= 2 or len(arms) >= 4):
-            # one pole at the right-hand corner of each approach, facing incoming traffic
-            for v, r in arms:
-                w = r["width"] * (2 if r["median"] > 0.5 else 1) + r["median"]
+            for v, r, w, d, sec in mouths:
+                dd = (d if d is not None else reach) + ZEBRA_DEPTH + 1.5
+                edge = road_section(road, center, v, dd)
                 n = np.array([-v[1], v[0]])
-                pos = center + v * (reach + ZEBRA_DEPTH + 1.5) - n * (w / 2 + 0.8)
+                if edge is not None:  # just outside the right-hand curb of the approach (-n side)
+                    (x0, y0), (x1, y1) = edge.coords[0], edge.coords[-1]
+                    a, b = np.array([x0, y0]), np.array([x1, y1])
+                    corner = a if np.dot(a - (center + v * dd), n) < 0 else b
+                    pos = corner - n * 0.9
+                else:
+                    pos = center + v * dd - n * (w / 2 + 0.9)
                 axis = 0 if abs(v[0]) >= abs(v[1]) else 1
                 heading = float(np.arctan2(-v[1], -v[0]))  # signal faces traffic arriving along -v
                 lights.append({"x": float(pos[0]), "y": float(pos[1]), "heading": heading, "group": k, "axis": axis,
@@ -235,9 +280,16 @@ def main():
     log.info("roads %d (major %d, concrete %d), crossings %d", len(roads), int(roads["klass"].isin(MAJOR).sum()),
              int((roads["surface"] == "concrete").sum()), len(crossings))
     inner = box(*config.BBOX).buffer(-MARGIN)
-    zebra, lights, keep_out = intersections(crossings, roads)
+    road = gpd.read_file(config.WORK_DIR / "road.geojson").geometry.union_all()
+    zebras, lights, keep_out = intersections(crossings, roads, road)
     lanes = lane_markings(roads, keep_out)
-    marks = [(c, p) for c, p in zebra + lanes if p.geom_type == "Polygon" and inner.contains(p.centroid)]
+    inside = road.buffer(-0.35)  # nothing painted outside the carriageway
+    marks = []
+    for c, p in zebras + lanes:
+        clipped = p.intersection(inside)
+        for g in getattr(clipped, "geoms", [clipped]):
+            if g.geom_type == "Polygon" and g.area > 0.04 and inner.contains(g.centroid):
+                marks.append((c, g))
     lights = [l for l in lights if inner.contains(Point(l["x"], l["y"]))]
     network = traffic_network(roads)
     for road in network:
@@ -253,7 +305,7 @@ def main():
            "lights": lights, "network": network, "surfaces": surfaces}
     (config.WORK_DIR / "street_details.json").write_text(json.dumps(out))
     log.info("markings %d (zebra/stop %d, lanes %d), traffic lights %d at %d intersections, network %d polylines",
-             len(marks), len(zebra), len(lanes), len(lights), len({l["group"] for l in lights}), len(network))
+             len(marks), len(zebras), len(lanes), len(lights), len({l["group"] for l in lights}), len(network))
 
 
 if __name__ == "__main__":
