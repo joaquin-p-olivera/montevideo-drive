@@ -234,19 +234,25 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
       // per-part grid staggered the lit windows from one facet to the next.
       r = (vRel + vInfo.x) / fh; floorI = floor(r); fy = fract(r);
       facadeGlass = 1.0;
+      // Mapillary 2026 along Rivera and the Rambla: these are residential towers, not curtain walls. Every
+      // floor shows a thick white slab edge, a pale glass balustrade above it and dark glazing set back
+      // behind, with a grey concrete pier every ~6 m.
       float x = u / 1.5;
       float mull = 1.0 - box1(fract(x), 0.025, 0.975);
-      float slab = 1.0 - box1(fy, 0.0, 0.88);
-      facadeWin = (1.0 - mull) * (1.0 - slab);
-      wallCol = mix(pow(vec3(0.72, 0.74, 0.75), vec3(2.2)), pow(vec3(0.86, 0.86, 0.84), vec3(2.2)), slab);
-      glassTint = pow(vec3(0.30, 0.38, 0.44), vec3(2.2));
-      glassRough = mix(0.05, 0.25, uNight); glassMetal = 0.55;   // softer at night: the moon highlight bloomed into a blot
+      float slab = 1.0 - box1(fy, 0.0, 0.86);
+      float balus = box1(fy, 0.0, 0.33);
+      float pier = 1.0 - box1(fract(u / 6.0), 0.04, 0.96);
+      facadeWin = (1.0 - mull * (1.0 - balus)) * (1.0 - slab) * (1.0 - pier);
+      wallCol = mix(pow(vec3(0.60, 0.61, 0.61), vec3(2.2)), pow(vec3(0.88, 0.88, 0.86), vec3(2.2)), slab);
+      glassTint = mix(pow(vec3(0.11, 0.13, 0.15), vec3(2.2)), pow(vec3(0.42, 0.47, 0.49), vec3(2.2)), balus);
+      // residential glazing reflects much less sky than a curtain wall; softer at night (the moon highlight bloomed)
+      glassRough = mix(0.16, 0.28, uNight); glassMetal = mix(0.32, 0.5, balus);
       // Lit flats come from a 3.2 m world grid, not from the wall's own u: the LiDAR tower is a zigzag of
       // narrow facets, and per-facet cells lit one sliver of each facet at random.
       facadeCell = vec2(floor(vFacadePos.x / 3.2) + 137.0 * floorI, floor(vFacadePos.z / 3.2) - 71.0 * floorI);
       roomCell = vec2(fract(x * 0.5), fy / 0.88);
       roomDims = vec3(3.0, fh, 6.0);
-      facadeH = 0.05 * slab + 0.02 * mull;
+      facadeH = 0.09 * slab + 0.03 * pier + 0.02 * mull - 0.03 * (1.0 - balus) * (1.0 - slab);
       detail = clamp(1.0 - max(fwidth(x), fwidth(r)) * 2.5, 0.0, 1.0);
     } else if (style == 2 && front > 0.5) {
       // tower street faces (the rambla towers): white balcony slab edge every floor, glass balustrade,
@@ -337,7 +343,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   facadeWin *= 1.0 - clamp(frame,0.0,1.0);
   facadeDetail = detail;
   // average appearance when the pattern is too small on screen to resolve
-  float avgCov = style == 3 ? 0.75 : (style == 2 && front > 0.5 ? 0.45 : (rel < gh ? 0.2 : 0.3));
+  float avgCov = style == 3 ? 0.58 : (style == 2 && front > 0.5 ? 0.45 : (rel < gh ? 0.2 : 0.3));
   float glassAmt = mix(avgCov * (parapet ? 0.0 : 1.0), facadeWin, detail);
   facadeWall = 1.0 - glassAmt; facadeMat = float(mat); facadeTexFade = texFade;
   shutter *= detail; frame *= detail; bars *= detail;
