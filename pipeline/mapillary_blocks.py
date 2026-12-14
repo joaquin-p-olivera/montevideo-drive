@@ -6,6 +6,7 @@ short-lived workflow artifact and never committed, published or shipped with the
 """
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
@@ -81,20 +82,23 @@ def main():
     for name, chosen in sets.items():
         folder = OUT / name
         folder.mkdir(exist_ok=True)
-        meta = []
-        for i in chosen:
+
+        def fetch(i, folder=folder):
             thumb = i.get("thumb_1024_url")
             if not thumb or urlsplit(thumb).scheme != "https":
-                continue
+                return None
             try:
                 with urlopen(thumb, timeout=60) as r:
                     data = r.read(10_000_001)
             except Exception:  # noqa: BLE001
-                continue
+                return None
             if not data.startswith(b"\xff\xd8"):
-                continue
+                return None
             (folder / f"{i['id']}.jpg").write_bytes(data)
-            meta.append({k: i.get(k) for k in META})
+            return {k: i.get(k) for k in META}
+
+        with ThreadPoolExecutor(max_workers=16) as pool:   # one by one took ~40 min for the map sample
+            meta = [m for m in pool.map(fetch, chosen) if m is not None]
         index[name] = meta
         print(name, "chosen", len(chosen), "downloaded", len(meta))
     (OUT / "index.json").write_text(json.dumps(index, indent=1))
