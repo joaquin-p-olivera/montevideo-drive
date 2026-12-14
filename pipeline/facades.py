@@ -144,8 +144,11 @@ def main():
         padron = int(fp["padron"]) if fp is not None and fp["padron"] == fp["padron"] else None
         poly = fp.geometry if fp is not None else Polygon(v[:, :2] + np.array(origin[:2])).convex_hull
         material, color = classify_color(ortho.ring(poly))
-        # towers keep the roof reading: their facades are drawn by their own shaders (balconies, glazing)
-        seen = photos.get(fp_i) if fp_i is not None and height < TOWER_MIN_H else None
+        # glazed high-rises keep the roof reading (their shader draws glass and balconies in its own colours);
+        # other towers take the measured colour of their upper floors
+        seen = photos.get(fp_i) if fp_i is not None else None
+        if seen is not None and height >= 45 and material == "concrete":
+            seen = None
         if seen is not None:
             material, color = from_photo(seen, material, color)
         if height >= TOWER_MIN_H:
@@ -165,6 +168,10 @@ def main():
                        [0.80, 0.82, 0.72], [0.70, 0.68, 0.64]]
             k = ((padron or 0) * 2654435761) % len(palette)
             color = palette[k]
+        if style == "tower" and seen is None and material != "brick":
+            # an unmeasured tower: the parapet seen from above (often a roof garden or membrane) says little about
+            # its facades, which on the rambla and Rivera are mostly white or cream
+            material, color = "plaster", [0.9, 0.89, 0.86]
         floors_h = 2.9 if style != "house" else 3.1
         ground_h = 3.6 if style in ("block", "tower", "glass") else 3.1
         floors = max(1, int(round((height - ground_h) / floors_h)) + 1)
