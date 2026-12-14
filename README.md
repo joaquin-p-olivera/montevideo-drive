@@ -48,7 +48,7 @@ ROOFER_BIN=/ruta/a/roofer python3 run_all.py
 | `roofer` | binario Roofer | edificios LoD 2.2 (CityJSONSeq) |
 | `meshes` | `cityjson_to_mesh.py` | mallas de edificios con techos y paredes separados |
 | `parking` | `parking_spots.py` | lugares de estacionamiento junto al cordón |
-| `streets` | `street_details.py` | tipo de calzada, marcas viales, cebras, semáforos y red de tránsito |
+| `streets` | `street_details.py` | tipo de calzada, marcas viales (solo las que se ven pintadas en la ortofoto), sendas peatonales, carteles con nombre de calle, PARE, bancos, papeleras, semáforos y red de tránsito |
 | `web` | `export_web.py` | `web/public/assets/` (geometría comprimida, ortofoto, objetos) |
 
 Coordenadas: EPSG:5382 (SIRGAS-ROU98 / UTM 21S); los assets usan metros locales (x este, y norte, z arriba) con origen en el centro del área. Configuración en `pipeline/config.py` (`MVD_DATA_DIR` cambia la carpeta de datos).
@@ -78,4 +78,4 @@ Controles: arrastrar para mirar, WASD para moverse, C cambia entre dron y auto, 
 
 ## Estado
 
-Demo jugable de un barrio. Ya incluye oclusión ambiental (GTAO), nubes, gradación de color, árboles con follaje, balcones en las torres y texturas PBR de Poly Haven (CC0) en calles y veredas. También: calles de asfalto u hormigón según el inventario vial de la IM, cebras, líneas de carril, semáforos y algo de tránsito (`?traffic=N` en la URL cambia la cantidad de autos). Pendiente: controles táctiles, fachadas con más detalle y extender el área a otras zonas de la costa.
+Demo jugable de un barrio. Ya incluye oclusión ambiental (GTAO), nubes, gradación de color, árboles con follaje, balcones en las torres y texturas PBR de Poly Haven (CC0) en calles y veredas. También: calles de asfalto u hormigón según el inventario vial de la IM; líneas de carril y sendas peatonales solo donde la ortofoto 2024 muestra pintura (las pocas cebras reales están revisadas a mano en `pipeline/reference/crosswalks.json`); carteles con el nombre real de las calles, señales de PARE, bancos y papeleras en la rambla, semáforos y algo de tránsito (`?traffic=N` en la URL cambia la cantidad de autos). Pendiente: controles táctiles, fachadas con más detalle y extender el área a otras zonas de la costa.

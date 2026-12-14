@@ -1,0 +1,149 @@
+// Street furniture: street-name signs (real names), PARE signs, rambla benches, bins and bike racks.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { toThree } from './world.js';
+
+const UP = new THREE.Vector3(0, 1, 0);
+const PLATE_W = 1.1, PLATE_H = 0.24, ROW_PX = 64, ATLAS_W = 1024;
+
+function nameAtlas(names) {
+  // one row per street name: white capitals on Montevideo-style blue plates
+  const c = document.createElement('canvas');
+  c.width = ATLAS_W;
+  c.height = THREE.MathUtils.ceilPowerOfTwo(Math.max(names.length, 1) * ROW_PX);
+  const ctx = c.getContext('2d');
+  names.forEach((name, i) => {
+    const y = i * ROW_PX;
+    ctx.fillStyle = '#1f4f9a';
+    ctx.fillRect(0, y, ATLAS_W, ROW_PX);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(6, y + 6, ATLAS_W - 12, ROW_PX - 12);
+    ctx.fillStyle = '#ffffff';
+    let size = 38;
+    ctx.font = `700 ${size}px system-ui, sans-serif`;
+    const label = name.toUpperCase();
+    while (ctx.measureText(label).width > ATLAS_W - 60 && size > 16) { size -= 2; ctx.font = `700 ${size}px system-ui, sans-serif`; }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, ATLAS_W / 2, y + ROW_PX / 2 + 2);
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return { texture: t, rows: c.height / ROW_PX };
+}
+
+function stopTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  for (let k = 0; k < 8; k++) {
+    const a = Math.PI / 8 + (k * Math.PI) / 4;
+    ctx.lineTo(64 + Math.cos(a) * 63, 64 + Math.sin(a) * 63);
+  }
+  ctx.fill();
+  ctx.fillStyle = '#c4161c';
+  ctx.beginPath();
+  for (let k = 0; k < 8; k++) {
+    const a = Math.PI / 8 + (k * Math.PI) / 4;
+    ctx.lineTo(64 + Math.cos(a) * 57, 64 + Math.sin(a) * 57);
+  }
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 38px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('PARE', 64, 66);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function place(mesh, items, fn) {
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+  items.forEach((it, i) => {
+    const [x, y, z, heading] = fn(it);
+    q.setFromAxisAngle(UP, heading);
+    m.compose(toThree(x, y, z), q, one);
+    mesh.setMatrixAt(i, m);
+  });
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// Plates are instanced; each instance picks its atlas row through an instanced attribute.
+function namePlates(signs, atlas, rowOf) {
+  const plates = [];
+  for (const s of signs) {
+    plates.push({ x: s.x, y: s.y, z: s.z, h: s.ha, row: rowOf(s.a), up: 2.55 });
+    plates.push({ x: s.x, y: s.y, z: s.z, h: s.hb, row: rowOf(s.b), up: 2.25 });
+  }
+  const geo = new THREE.BoxGeometry(PLATE_W, PLATE_H, 0.03);
+  const rows = new Float32Array(plates.length);
+  plates.forEach((p, i) => { rows[i] = p.row; });
+  geo.setAttribute('aRow', new THREE.InstancedBufferAttribute(rows, 1));
+  const mat = new THREE.MeshStandardMaterial({ map: atlas.texture, roughness: 0.5 });
+  const nRows = atlas.rows;
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = 'attribute float aRow;\n' + shader.vertexShader.replace('#include <uv_vertex>',
+      `#include <uv_vertex>
+      vMapUv = vec2(uv.x, 1.0 - (aRow + 1.0 - uv.y) / ${nRows.toFixed(1)});`);
+  };
+  mat.customProgramCacheKey = () => `name-plates-${nRows}`;
+  const mesh = new THREE.InstancedMesh(geo, mat, plates.length);
+  // a plate runs along its street; box local X is its length, so heading = street direction
+  return place(mesh, plates, (p) => [p.x, p.y, p.z + p.up, p.h]);
+}
+
+export function buildFurniture(furniture) {
+  const f = furniture || {};
+  const meshes = [];
+  const metal = new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.5, metalness: 0.6 });
+  const signs = f.names || [], stops = f.stops || [], benches = f.benches || [], bins = f.bins || [], racks = f.racks || [];
+
+  if (signs.length) {
+    const names = [...new Set(signs.flatMap((s) => [s.a, s.b]))];
+    const atlas = nameAtlas(names);
+    const rowOf = (n) => names.indexOf(n);
+    meshes.push(place(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.05, 2.8, 8).translate(0, 1.4, 0), metal, signs.length),
+      signs, (s) => [s.x, s.y, s.z, 0]));
+    meshes.push(namePlates(signs, atlas, rowOf));
+  }
+  if (stops.length) {
+    meshes.push(place(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.045, 2.3, 8).translate(0, 1.15, 0), metal, stops.length),
+      stops, (s) => [s.x, s.y, s.z, s.heading]));
+    // octagon face looks along local +Z; turn it to face incoming traffic (heading is their direction of travel reversed)
+    const face = new THREE.CircleGeometry(0.33, 8).rotateZ(Math.PI / 8).translate(0, 2.25, 0.05);
+    face.rotateY(Math.PI / 2);
+    const faceMat = new THREE.MeshStandardMaterial({ map: stopTexture(), roughness: 0.45, side: THREE.DoubleSide });
+    meshes.push(place(new THREE.InstancedMesh(face, faceMat, stops.length), stops, (s) => [s.x, s.y, s.z, s.heading + Math.PI]));
+  }
+  if (benches.length) {
+    const wood = new THREE.MeshStandardMaterial({ color: 0x8a6142, roughness: 0.8 });
+    const slats = mergeGeometries([0, 1, 2].map((k) => new THREE.BoxGeometry(0.12, 0.04, 1.7).translate(-0.2 + k * 0.17, 0.45, 0))
+      .concat([0, 1].map((k) => new THREE.BoxGeometry(0.035, 0.12, 1.7).translate(-0.33, 0.62 + k * 0.17, 0).rotateZ(0))));
+    const legs = mergeGeometries([-0.7, 0.7].map((z) => new THREE.BoxGeometry(0.5, 0.45, 0.06).translate(-0.05, 0.225, z)));
+    // bench faces local +X (the view): heading points from the walkway toward the sea side
+    meshes.push(place(new THREE.InstancedMesh(slats, wood, benches.length), benches, (b) => [b.x, b.y, b.z, b.heading]));
+    meshes.push(place(new THREE.InstancedMesh(legs, metal, benches.length), benches, (b) => [b.x, b.y, b.z, b.heading]));
+  }
+  if (bins.length) {
+    const binGeo = mergeGeometries([
+      new THREE.CylinderGeometry(0.22, 0.2, 0.75, 12).translate(0, 0.55, 0),
+      new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6).translate(0, 0.45, -0.25),
+    ].map((g) => g.toNonIndexed()));
+    meshes.push(place(new THREE.InstancedMesh(binGeo, new THREE.MeshStandardMaterial({ color: 0x2f5d3a, roughness: 0.6, metalness: 0.3 }), bins.length),
+      bins, (b) => [b.x, b.y, b.z, 0]));
+  }
+  if (racks.length) {
+    const hoop = new THREE.TorusGeometry(0.4, 0.025, 6, 16, Math.PI).translate(0, 0.35, 0);
+    const rack = mergeGeometries([-0.9, -0.3, 0.3, 0.9].map((x) => hoop.clone().translate(x, 0, 0)));
+    meshes.push(place(new THREE.InstancedMesh(rack, metal, racks.length), racks, (r) => [r.x, r.y, r.z, 0]));
+  }
+  console.info('[furniture] name signs', signs.length, 'pare', stops.length, 'benches', benches.length, 'bins', bins.length);
+  return meshes;
+}

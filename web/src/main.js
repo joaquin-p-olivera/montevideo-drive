@@ -16,6 +16,7 @@ import { loadCarModels, setCarLightsNight } from './cars.js';
 import { Traffic, TrafficLights } from './traffic.js';
 import { Pedestrians } from './pedestrians.js';
 import { attachFog, fogUniforms } from './fog.js';
+import { buildFurniture } from './furniture.js';
 
 const ASSETS = './assets';
 const BUILD_ID = window.BUILD_ID || 'dev';
@@ -226,6 +227,7 @@ async function main() {
   scene.add(...traffic.meshes);
   const people = new Pedestrians(props.walkways || [], Number(params.get('people') ?? (QUALITY === 'high' ? 160 : 70)));
   scene.add(...people.meshes);
+  scene.add(...buildFurniture(props.furniture));
 
   attachFog(scene);
   const composer = new EffectComposer(renderer);

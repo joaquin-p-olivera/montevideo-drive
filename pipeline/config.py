@@ -30,7 +30,7 @@ WFS_LAYERS = {
                       "cb_v_sig_manzanas_materializadas", "cb_v_sig_espacios_publicos", "cb_AceraRambla", "cb_RocasRambla",
                       "cb_v_sig_cruces_montevideo"],
     "mapstore-tematicas": ["ssmm_v_sig_arboles", "ssmm_v_utap_luminaria", "ssmm_contenedores_domiciliarios",
-                           "vyt_v_uptu_ubic_paradas_con_horarios", "vyt_v_sig_inventario_vial", "fa_sig_lidar2024_v4"],
+                           "vyt_v_uptu_ubic_paradas_con_horarios", "vyt_v_sig_inventario_vial", "fa_sig_lidar2024_v4", "vyt_bi_bicicletarios"],
 }
 WFS_MARGIN_M = 60.0
 

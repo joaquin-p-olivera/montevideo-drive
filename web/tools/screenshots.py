@@ -35,6 +35,7 @@ VIEWS = {
     "shore": ["app.hour(18.4)", "app.nearTallest(150, -560, 12, -20)"],
     "sidewalk": ["app.hour(18.4)", "app.streetView(2, 1.8)"],
     "person": ["app.hour(18.4)", "app.nearPerson(5)"],
+    "corner": ["app.hour(18.4)", "app.streetView(6, 2.2)"],
     "close": ["app.view(-40, 230, 25, -1, 280, 40)"],
     "night": ["app.hour(21.5)", "app.view(170, -420, 90, -10, 240, 30)"],
 }

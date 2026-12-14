@@ -37,7 +37,7 @@ export class TrafficLights {
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
     this.items.forEach((l, i) => {
       // local +Z (lamp face) must point along the signal heading
-      const dir = new THREE.Vector3(Math.cos(l.heading), 0, -Math.sin(l.heading));
+      const dir = new THREE.Vector3(-Math.cos(l.heading), 0, Math.sin(l.heading)); // face the approaching traffic
       q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
       mtx.compose(toThree(l.x, l.y, l.z), q, one);
       this.poles.setMatrixAt(i, mtx);

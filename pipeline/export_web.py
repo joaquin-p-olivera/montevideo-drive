@@ -288,6 +288,11 @@ def export_props(species_colors, details=None, sampler=None):
             props["network"].append({"two_way": r["two_way"], "major": r["klass"] in ("ARTERIA", "COLECTORA", "CENTRICA"),
                                      "width": r["width"], "median": r["median"],
                                      "pts": [[round(a, 2), round(b, 2), round(float(c), 2)] for (a, b), c in zip(pts, z)]})
+        furn = details.get("furniture", {})
+        for kind, items in furn.items():
+            for it in items:
+                it["z"] = round(float(sampler([it["x"]], [it["y"]])[0]), 2)
+        props["furniture"] = furn
         props["walkways"] = []
         for wpts in details.get("walkways", []):
             pts = np.array(wpts)
