@@ -265,7 +265,9 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
       float mull = glazing * (1.0 - box1(fract(fx * 2.0), 0.03, 0.97));
       float balus = (1.0 - slab) * box1(fy, 0.10, 0.10 + 1.0 / fh);
       facadeWin = glazing * (1.0 - mull);
-      vec3 white = pow(vec3(0.93, 0.92, 0.89), vec3(2.2)) * mix(1.0, lumDetail, 0.3 * texFade);
+      // the slab edges and piers carry the tower's own finish (measured in street photos where seen: white,
+      // cream, peach or brick along the rambla), no longer one white for all
+      vec3 white = wallCol;
       wallCol = mix(white * 0.92, white, slab);
       wallCol = mix(wallCol, vec3(0.55, 0.57, 0.58), mull);
       glassTint = vec3(0.035, 0.045, 0.05);

@@ -176,12 +176,15 @@ def sample_photo(cam, img, W, fp_local, heights, grounds, tree):
         z0 = grounds[i]
         # stay well below the roof line: the LiDAR height includes roofs set back from the front, and sky behind a
         # low house reads like white plaster
-        top = min(z0 + heights[i] * 0.75, z0 + 9.0)
-        if top < z0 + 2.2:
+        tall = heights[i] >= 25.0
+        # towers: their ground floors are shop glass and lobbies; the facade finish shows on the floors above
+        bottom = z0 + (6.0 if tall else 1.8)
+        top = min(z0 + heights[i] * 0.75, z0 + (30.0 if tall else 9.0))
+        if top < bottom + 0.4:
             continue
         L = np.hypot(*(b - a))
         ts = np.linspace(0.1, 0.9, int(np.clip(L / 1.0, 3, 8)))
-        zs = np.arange(z0 + 1.8, top, 0.7)[:8]
+        zs = np.linspace(bottom, top, int(np.clip((top - bottom) / 0.7, 2, 8)))
         pts = []
         for t in ts:
             p2 = a + (b - a) * t + n * 0.05
