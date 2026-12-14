@@ -19,6 +19,15 @@ OUT = Path(__file__).resolve().parent.parent / "shots"
 
 # name -> list of JS calls run before the screenshot
 VIEWS = {
+    "tata_rivera": ["app.hour(14)", "app.eye(-112.07,188.84,2.1,-105.55,179.98,2.6)"],
+    "tata_solano": ["app.hour(14)", "app.eye(-86.69,186.41,2.2,-95.33,181.29,2.4)"],
+    "farmashop_rivera": ["app.hour(14)", "app.eye(-116.85,190.29,2.2,-125.74,202.37,3)"],
+    "farmashop_solano": ["app.hour(14)", "app.eye(-114.33,225.67,2,-125.01,216.56,3)"],
+    "tata_esquina": ["app.hour(14)", "app.eye(-100.62,193.54,2,-99.91,184.13,2.9)"],
+    "placa_solano": ["app.hour(14)", "app.eye(-94,193.6,2,-97.93,190.65,2.72)"],
+    "placa_verdi": ["app.hour(14)", "app.eye(-38.5,112,2,-35.81,108.09,2.7)"],
+    "semaforo_rivera": ["app.hour(14)", "app.eye(-89,179.8,1.8,-94.34,187.09,3.4)"],
+    "cruce_rivera": ["app.hour(14)", "app.eye(-85.5,198.4,1.8,-97,191,2.9)"],
     "solano_auto": ["app.hour(14)", "app.eye(-73,167,1.65,-68,139,3)"],
     "solano_san_pedro": ["app.hour(14)", "app.eye(-51.5,140,2.3,-59,134.5,3)"],
     "solano_olaplex": ["app.hour(14)", "app.eye(-45.6,132,3,-35.5,139.6,4)"],
@@ -96,7 +105,7 @@ async def main(names, width, height):
         page.on("console", lambda m: (errors if m.type in ("error", "warning") else []).append(f"{m.type}: {m.text}")
                 or (m.type == "info" and log.info("console: %s", m.text)))
         await page.goto(URL)
-        await page.wait_for_function("window.appReady === true", timeout=240000)
+        await page.wait_for_function("window.appReady === true", timeout=480000)
         if os.getenv("HIDE_HUD") == "1":
             await page.add_style_tag(content=".panel, #touch { display: none !important; }")
         for name in names:
@@ -106,7 +115,7 @@ async def main(names, width, height):
                     call = call % spot
                 await page.evaluate(call)
             await page.wait_for_timeout(300)
-            await page.screenshot(path=f"{OUT}/{name}.png")
+            await page.screenshot(path=f"{OUT}/{name}.png", timeout=300000)
             log.info("shot %s %s", name, json.dumps(await page.evaluate("app.info()")))
         log.info("render info: %s", json.dumps(await page.evaluate("app.info()")))
         for row in await page.evaluate("app.stats()"):

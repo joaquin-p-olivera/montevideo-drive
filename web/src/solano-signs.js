@@ -37,10 +37,13 @@ export function shopSigns(panels, night) {
       ctx.fillStyle = '#d0112b'; ctx.fillRect(left, top - 12, red, h + 24);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'italic 900 70px sans-serif'; ctx.fillText('TaTa', left + red/2, top + 78, red - 14);
+      ctx.fillRect(left + 9, top + 26, red - 18, 6);
       ctx.font = 'italic bold 74px sans-serif'; ctx.fillText('express', left + red + (spanPx - red)/2, top + 74, spanPx - red - 20);
     } else if (text === 'TaTa') {
       ctx.font = 'italic 900 96px sans-serif';
       ctx.fillText('TaTa', 512, top + 86, spanPx - 10);
+      const bar = Math.min(ctx.measureText('TaTa').width, spanPx - 10);
+      ctx.fillRect(517 - bar/2, top + 15, bar, 7);
     } else if (text === '24 HS') {
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 13px sans-serif'; ctx.fillText('express', 512, top + 18);
@@ -60,9 +63,14 @@ export function shopSigns(panels, night) {
       ctx.fillStyle = '#f2c500';
       ctx.beginPath(); ctx.roundRect(cx - arm, cy - len, arm*2, len*2, 9); ctx.fill();
       ctx.beginPath(); ctx.roundRect(cx - len, cy - arm, len*2, arm*2, 9); ctx.fill();
-      ctx.fillStyle = background; ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = background; ctx.fillRect(cx-6, cy-17, 12, 34); ctx.fillRect(cx-17, cy-6, 34, 12);
       ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left';
       ctx.font = 'bold 76px sans-serif'; ctx.fillText('farmashop', left + 100, top + 76, spanPx - 110);
+    } else if (text === 'Grido') {
+      ctx.font = '900 italic 91px sans-serif';
+      ctx.fillText(text,512,y+95,spanPx*.85);
+      ctx.fillStyle = '#fa453c';
+      ctx.fillRect(404,y+99,41,8);
     } else if (text === 'MURAL') {
       // Loose rendition of the Rivera mural: bands of orange, blue and green with dots and spirals.
       let seed = 7;
@@ -93,7 +101,7 @@ export function shopSigns(panels, night) {
       ctx.fillStyle = '#1d1d1f'; ctx.font = 'italic bold 22px serif'; ctx.textAlign = 'left';
       ctx.fillText('Felices', x0 + W*.3, y0 + 40); ctx.font = 'italic 14px serif'; ctx.fillText('los que trabajan', x0 + W*.42, y0 + 34);
     } else {
-      if (text === 'Bocatti' || text === 'express' || text === 'Grido') ctx.font = 'bold italic 83px sans-serif';
+      if (text === 'Bocatti' || text === 'express') ctx.font = 'bold italic 83px sans-serif';
       if (text === 'ACTITUD') ctx.font = '70px serif';
       if (text === 'OLAPLEX') ctx.font = '52px sans-serif';
       ctx.fillText(text,512,y+88,950);

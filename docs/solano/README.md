@@ -1,5 +1,7 @@
 # Solano López · control visual
 
+[TaTa Express, Grido, Farmashop y señalización](rivera/)
+
 [Comparación de materiales exteriores y veredas](exteriores/)
 
 [Comparación diurna y nocturna de cinco edificios](v2/)

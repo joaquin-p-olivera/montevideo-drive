@@ -6,7 +6,7 @@ import { loadCity, Ground } from '../src/data.js';
 import { solanoDetails } from '../src/solano.js';
 
 globalThis.fetch = async path => new Response(await readFile(new URL(path, import.meta.url)));
-globalThis.document = { createElementNS: () => ({addEventListener(){}}), createElement: () => ({getContext: () => new Proxy({}, {get: () => () => {}})}) };
+globalThis.document = { createElementNS: () => ({addEventListener(){}}), createElement: () => ({getContext: () => new Proxy({}, {get: (_, key) => key === "measureText" ? text => ({width: text.length * 48}) : () => {}})}) };
 const city = await loadCity('../public/assets');
 const roofs = city.arrays.roof_top.slice();
 const ground = new Ground(city);
@@ -15,7 +15,7 @@ const meshes = solanoDetails(city, ground, night);
 const glazing = meshes.filter(m => m.name === "Solano shop glazing");
 assert.equal(glazing.length, 1);
 const windows = glazing[0].geometry;
-assert.equal(windows.index.count, 21*6);   // lit shopfronts incl. TaTa, Grido and Farmashop
+assert.equal(windows.index.count, 22*6);   // lit shopfronts incl. TaTa, Grido and Farmashop
 assert.ok(windows.attributes.roomSize.array.every(n => n > 0 && Number.isFinite(n)));
 assert.ok(windows.attributes.lamp.array.every(n => n >= 0 && n <= 1));
 assert.deepEqual(city.arrays.roof_top, roofs);
@@ -44,8 +44,32 @@ assert.deepEqual([...new Set(sign.userData.labels)].sort(), [
 ].sort());
 assert.ok(sign.geometry.attributes.uv.array.every(v => v >= 0 && v <= 1));
 assert.deepEqual(parts.userData.solanoAnchors.sort((a, b) => a - b), [
-  597, 597, 745, 856, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1050, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209,
+  597, 597, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1050, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209,
 ]);
+// The old rectangular correction left the rounded curb up to 96 cm above grade.
+for (const key of ['curb_pos', 'sidewalk_pos']) {
+  const pos = city.arrays[key];
+  let checked = 0;
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = pos[i] + 33.72234, y = pos[i+1] - 116.12997;
+    const s = -.59271852*x + .80540968*y, t = .80540968*x + .59271852*y;
+    if (s < 84 || s > 104 || t < -31 || t > -6) continue;
+    const dz = pos[i+2] - ground.heightAt(pos[i],pos[i+1]);
+    assert.ok(dz < .17 && dz > -.19, `${key} at ${s},${t} displaced by ${dz}`);
+    checked++;
+  }
+  assert.ok(checked > 100);
+}
+// Check the band above the sidewalk, independently of the tower's LiDAR base.
+const fascia = sign.geometry.attributes.position;
+const pharmacy = sign.userData.labels.flatMap((label,i) => {
+  if (label !== 'farmashop') return [];
+  const center = new THREE.Vector3();
+  for (let j=0;j<4;j++) center.add(new THREE.Vector3().fromBufferAttribute(fascia,4*i+j));
+  center.multiplyScalar(.25);
+  return [center.y - ground.heightAt(center.x,-center.z)];
+});
+assert.ok(pharmacy.length === 4 && pharmacy.every(h => h > 3 && h < 4.3));
 assert.ok(glass.count > 0 && parts.count + glass.count < 2600);
 assert.ok(glass.instanceMatrix.array.every(Number.isFinite));
 assert.ok(parts.instanceMatrix.array.every(Number.isFinite));
@@ -82,7 +106,7 @@ assert.equal(finish.version,visible.length);
 const replacement = new Ground(city);
 replacement.roofTop = ground.roofTop.slice();
 const renewed = solanoDetails(city, replacement);
-assert.ok(!renewed.find(m => m.name === "Solano signs").userData.labels.includes("express"));
+assert.ok(!renewed.find(m => m.name === "Solano signs").userData.labels.includes("TaTa express"));
 assert.equal(replacement.height, city.arrays.height);
 assert.equal(ground.roofAt(-77.6, 175.7), 0);
 assert.ok(ground.roofAt(-99, 174) > 0);

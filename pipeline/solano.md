@@ -31,7 +31,7 @@ Los 15 índices cubren las mallas detectadas con vértices de pared a menos de 2
 | Rivera al este, 148 m | 47 fotos. [Esquina naranja](https://www.mapillary.com/app/?pKey=1083935591462129), [torre opuesta](https://www.mapillary.com/app/?pKey=1418194913855844) | Retorno de 879 y torre 864 en el cruce. Los bordes curvos siguen puntos de la malla. El paso vertical es el del modelo exportado y no constituye un conteo fotográfico. |
 | Verdi al este, 181 m | 33 fotos. [Esquina inicial](https://www.mapillary.com/app/?pKey=504982010693143), [siguiente cruce](https://www.mapillary.com/app/?pKey=1501799793668940) | Retorno de 868 y bandas de 745 junto al extremo. El arbolado limita la identificación de los frentes intermedios. |
 
-En total hay 37 intervenciones ancladas en 29 índices, además del tramo sin malla. No se completó cada parcela de los cinco corredores. Las ventanas usan vidrio sombreado y el entorno del simulador. Las transparencias de las barandas, tipografías, retranqueos y divisiones comerciales son aproximaciones. No se renovó el inventario de vegetación, mobiliario ni señalización.
+Las intervenciones se anclan en 29 índices, además del tramo sin malla. No se completó cada parcela de los cinco corredores. Las ventanas usan vidrio sombreado y el entorno del simulador. Las transparencias de las barandas, tipografías, retranqueos y divisiones comerciales son aproximaciones. Se actualizaron las placas y el estado de los semáforos. Ver [esquina de Rivera](../docs/solano/rivera/).
 
 ## Repetir la inspección
 
