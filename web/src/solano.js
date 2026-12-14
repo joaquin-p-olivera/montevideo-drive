@@ -32,6 +32,7 @@ const elevations = [
   [879, 91.9, 15.8, 89.9, 21.6, 8.8, orangeCorner, 1],
   [1201, -56, -13.6, -49.5, -13.4, 4.4, hedgeHouse, -1, 4.5],
   [1203, -49.5, -13.5, -42.9, -13.1, 4.8, garageHouse],
+  [1048, -71.2, 13.0, -68.1, 12.3, 4.6, gableHouse, 1, 6.4],
   [1050, -68.1, 12.3, -59.4, 12.2, 7.2, archHouse],
   [1208, -20, -13.8, -7.1, -13.8, 7.2, iceCream],
   [1047, -33.6, 14.2, -13.5, 14, 8.4, greyBlock],
@@ -277,12 +278,13 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     const dx = (ex-x)/length, dy = (ey-y)/length;
     const angle = Math.atan2(dy, dx);
     // Dimensions use the bottom of each part and its centre in plan.
-    function box(u, bottom, depth, w, h, d, color, finish) {
+    function box(u, bottom, depth, w, h, d, color, finish, tilt = 0) {
       if (finish === undefined) {
         const wall = w > .6 && h > .55 && color !== shadow;
         finish = color === steel ? METAL : (wall ? PLASTER : 0);
       }
       const matrix = new THREE.Matrix4().makeRotationY(angle);
+      if (tilt) matrix.multiply(new THREE.Matrix4().makeRotationZ(tilt));
       matrix.scale(new THREE.Vector3(w, h, d));
       matrix.setPosition(x + dx*u - side*dy*depth, base + bottom + h/2, -y - dy*u - side*dx*depth);
       (color === glass || color === railingGlass ? panes : boxes).push([matrix, color, finish, u-w/2, bottom]);
@@ -967,6 +969,29 @@ function garageHouse(box, bay, w) {
   shutterSlats(box,5.3,.24,.56,2.18,2.46,0xafa99f);
   bay(5.4,3.39,1.92,.87,.39,3);
   grille(box,1.64,1.03,.72,2.65,1.87);
+}
+
+// The narrow gable immediately south of the arch, Mapillary 463971901379886.
+// The 1048 mesh steps back behind the balcony. Leave the rear roof intact.
+function gableHouse(box, bay, w, sign, threshold) {
+  const mid = w/2, plaster = 0xaba099, tile = 0x98543c;
+  const entry = threshold();
+  box(mid,entry-.4,.01,w,6.91-entry,1.72,plaster);
+  bay(mid,entry+.18,w-.6,2.21,.91,3);
+  box(mid,3.92,1.04,w+.12,.16,1.04,ivory);
+  box(mid,4.08,1.47,w,.48,.13,plaster);
+  bay(mid,4.32,w-.52,1.92,.91,2);
+  grille(box,mid,4.47,1.57,w-.12,.83,.19);
+  for (const side of [-1,1]) {
+    box(mid+side*(mid-.18),4.1,.98,.14,2.22,.16,ivory);
+    box(mid+side*w*.25,6.87,.16,Math.hypot(mid,.82)+.25,.14,2.02,tile,METAL,-side*Math.atan2(.82,mid));
+  }
+  // Stepped infill concealed at the eaves by the tilted tile edges.
+  for (let j=0; j<12; j++) {
+    const rise = .82*(1-Math.abs((j+.5)/6-1));
+    box(w*(j+.5)/12,6.50,.01,w/12+.002,rise+.035,1.72,plaster);
+  }
+  box(mid,6.48,.94,.11,.19,.12,steel);
 }
 
 function archHouse(box, bay, w) {
