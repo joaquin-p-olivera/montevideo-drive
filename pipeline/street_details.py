@@ -164,6 +164,58 @@ def load_crosswalks():
     return json.loads(f.read_text())["zebras"] if f.exists() else []
 
 
+def load_signals():
+    """Signals that exist in reality beyond the rule (pipeline/reference/signals.json: OSM + Mapillary, checked by eye)."""
+    f = Path(__file__).parent / "reference" / "signals.json"
+    return json.loads(f.read_text())["signals"] if f.exists() else []
+
+
+def midblock_signals(refs, roads, road, first_group=1000):
+    """Pedestrian crossings with signals between junctions: senda (two dashed lines), a signal for each direction
+    at the right-hand curb 3 m before the crossing and, on undivided streets, stop lines on the approach halves."""
+    marks, lights = [], []
+    for g, ref in enumerate(refs):
+        if ref["kind"] != "crossing":
+            continue
+        p = Point(ref["x"], ref["y"])
+        line = min(roads.geometry, key=lambda ln: ln.distance(p))
+        t = line.project(p)
+        a, b = line.interpolate(max(t - 2.0, 0.0)), line.interpolate(min(t + 2.0, line.length))
+        v = np.array([b.x - a.x, b.y - a.y]); v /= max(np.linalg.norm(v), 1e-6)
+        n = np.array([-v[1], v[0]])
+        c = np.array([p.x, p.y])
+        cut = LineString([c - n * 30, c + n * 30]).intersection(road)
+        pieces = [s for s in getattr(cut, "geoms", [cut]) if s.geom_type == "LineString" and s.distance(p) < 25]
+        # the road polygon can have hairline gaps (asphalt/concrete seams): join pieces less than 1.5 m apart
+        spans = sorted((min(np.dot(np.array(q) - c, n) for q in s.coords), max(np.dot(np.array(q) - c, n) for q in s.coords))
+                       for s in pieces)
+        merged = []
+        for lo, hi in spans:
+            if merged and lo - merged[-1][1] < 1.5:
+                merged[-1][1] = max(merged[-1][1], hi)
+            else:
+                merged.append([lo, hi])
+        segs = [LineString([c + n * lo, c + n * hi]) for lo, hi in merged if hi - lo > 2.5]
+        axis = 0 if abs(v[0]) >= abs(v[1]) else 1
+        for seg in segs:
+            for off in (-1.4, 1.4):
+                marks += [("white", m) for m in dashed_across(seg, v, off)]
+            e0, e1 = np.array(seg.coords[0]), np.array(seg.coords[-1])
+            for sgn in (1, -1):                       # traffic moving along +v, then along -v
+                travel = v * sgn
+                right = np.array([travel[1], -travel[0]])
+                curb = e0 if np.dot(e0 - c, right) > np.dot(e1 - c, right) else e1
+                pos = curb + right * 0.9 - travel * 3.0
+                lights.append({"x": float(pos[0]), "y": float(pos[1]), "heading": float(np.arctan2(-travel[1], -travel[0])),
+                               "group": first_group + g, "axis": axis, "cx": float(c[0]), "cy": float(c[1])})
+                if len(segs) == 1:
+                    mid = (e0 + e1) / 2
+                    s0, s1 = curb - travel * 2.6, mid - travel * 2.6
+                    u = (s1 - s0) / max(np.linalg.norm(s1 - s0), 1e-6)
+                    marks.append(("white", LineString([s0 + u * 0.3, s1 - u * 0.15]).buffer(0.2, cap_style=2)))
+    return marks, lights
+
+
 def reference_zebras(refs):
     out = []
     for x, y, ax, ay, length, depth in refs:
@@ -477,9 +529,10 @@ def zebra(section, v, depth):
     return out
 
 
-def intersections(crossings, roads, road, ortho=None):
+def intersections(crossings, roads, road, ortho=None, forced=()):
     """Crosswalks at the mouth of each arm, stop lines and traffic lights at intersections involving major roads."""
     marks, lights, keep_out = [], [], []
+    used_refs = set()
     done = []
     corners = []  # (position, arm directions, street names, has major, mouths) for signage
     # The same junction is listed once per street pair, and bends of one street appear as crossings too: visit the
@@ -538,7 +591,11 @@ def intersections(crossings, roads, road, ortho=None):
         all_names = {a[1]["name"] for a in arms}
         near_existing = any(np.hypot(l["cx"] - center[0], l["cy"] - center[1]) < 25 for l in lights)
         # signals only where an arterial/collector meets another named street with real traffic (two majors, or 4 arms)
-        if not near_existing and major_names and len(all_names) >= 2 and (len(major_names) >= 2 or len(arms) >= 4):
+        rule = major_names and len(all_names) >= 2 and (len(major_names) >= 2 or len(arms) >= 4)
+        hits = [i for i, f in enumerate(forced) if i not in used_refs and np.hypot(f[0] - center[0], f[1] - center[1]) < 30]
+        known = bool(hits)   # reference/signals.json (each reference signals one junction only)
+        used_refs.update(hits)
+        if not near_existing and (rule or known):
             for v, r, w, d, sec in mouths:
                 dd = (d if d is not None else reach) + ZEBRA_DEPTH + 1.5
                 edge = road_section(road, center, v, dd)
@@ -748,7 +805,12 @@ def main():
     inner = box(*config.BBOX).buffer(-MARGIN)
     road = gpd.read_file(config.WORK_DIR / "road.geojson").geometry.union_all()
     ortho = OrthoPaint()
-    zebras, lights, keep_out, corners = intersections(crossings, roads, road, ortho)
+    refs = load_signals()
+    zebras, lights, keep_out, corners = intersections(crossings, roads, road, ortho,
+                                                      forced=[(r["x"], r["y"]) for r in refs if r["kind"] == "junction"])
+    mid_marks, mid_lights = midblock_signals(refs, roads, road)
+    zebras += mid_marks
+    lights += mid_lights
     name_signs, stop_signs = signage(corners, road, lights)
     lanes, centers = observed_lane_markings(roads, keep_out, ortho, road)
     inside = road.buffer(-0.35)  # nothing painted outside the carriageway

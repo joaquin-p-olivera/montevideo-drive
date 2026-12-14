@@ -1,0 +1,56 @@
+{
+ "_doc": "Traffic signals that exist in reality but that the rule in street_details.intersections() does not place (it signals only arterial/collector junctions). Evidence: OpenStreetMap traffic_signals nodes and Mapillary traffic-light detections (pipeline/signals_survey.py, run as a GitHub Action), each site checked by eye on the IM 2024 orthophoto (painted senda at the spot). x, y in EPSG:5382; kind 'junction' forces the signals of the intersection there, 'crossing' is a mid-block pedestrian crossing with its own signals and senda.",
+ "signals": [
+  {
+   "name": "Rbla. Republica de Chile, cruce peatonal frente al parque",
+   "x": 580255.72,
+   "y": 6137786.74,
+   "kind": "crossing",
+   "osm_nodes": [
+    917475310,
+    917499819
+   ],
+   "mapillary_features": [
+    "620425235551134",
+    "620450558881935",
+    "620530488873942",
+    "620672402193084",
+    "770308973659028",
+    "483714109512926",
+    "475795680342506"
+   ]
+  },
+  {
+   "name": "Rbla. Republica de Chile y Arrascaeta",
+   "x": 580601.1,
+   "y": 6138001.24,
+   "kind": "junction",
+   "osm_nodes": [
+    917495453,
+    1696973982,
+    4550991251
+   ],
+   "mapillary_features": [
+    "1880160178801222",
+    "1880185415465365",
+    "1881033748713865",
+    "1881086628708577",
+    "4319150394796298",
+    "266793025136921"
+   ]
+  },
+  {
+   "name": "Av. Gral. Rivera, cruce peatonal junto a Bv. Batlle y Ordonez",
+   "x": 579912.58,
+   "y": 6137940.58,
+   "kind": "crossing",
+   "osm_nodes": [
+    917531310
+   ],
+   "mapillary_features": [
+    "500383024710681",
+    "500450744703909"
+   ]
+  }
+ ]
+}
