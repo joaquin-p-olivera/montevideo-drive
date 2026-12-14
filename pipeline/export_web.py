@@ -513,6 +513,24 @@ def export_props(species_colors, details=None, sampler=None, bdetails=None):
             props["walkways"].append([[round(a, 2), round(b, 2), round(float(c), 2)] for (a, b), c in zip(pts, z)])
     if bdetails is not None:
         props["bdetails"] = bdetails
+    # overhead street-lighting cables (IM lighting network, aerial or unknown laying; underground ones skipped)
+    cab_path = os.path.join(config.WFS_DIR, "ssmm_v_utap_tramo_linea.geojson")
+    props["cables"] = []
+    if os.path.exists(cab_path) and sampler is not None:
+        import geopandas as gpd
+        scene = json.load(open(f"{SRC}/scene.json"))
+        ox, oy = scene["origin_epsg5382"][:2]
+        x0, y0, x1, y1 = config.BBOX
+        for _, r in gpd.read_file(cab_path).iterrows():
+            if "Subterr" in str(r.get("desc_tipo_tendido")):
+                continue
+            for g in getattr(r.geometry, "geoms", [r.geometry]):
+                pts = [(x - ox, y - oy) for x, y in g.coords if x0 < x < x1 and y0 < y < y1]
+                if len(pts) < 2:
+                    continue
+                arr = np.array(pts)
+                z = sampler(arr[:, 0], arr[:, 1])
+                props["cables"].append([[round(a, 2), round(b, 2), round(float(c), 2)] for (a, b), c in zip(arr, z)])
     with open(f"{OUT}/props.json", "w") as fh:
         json.dump(props, fh, separators=(",", ":"))
     log.info("props: %s", {k: len(v) for k, v in props.items() if k != "species"})

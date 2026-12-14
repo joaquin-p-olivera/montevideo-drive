@@ -172,3 +172,29 @@ export function buildMedians(medians, ground) {
   mesh.castShadow = true; mesh.receiveShadow = true;
   return mesh;
 }
+
+// Overhead street-lighting cables (IM lighting network), hung ~6.8 m up between supports with a slight sag.
+export function buildCables(cables) {
+  const pos = [];
+  const H = 6.8;
+  for (const line of cables || []) {
+    for (let i = 1; i < line.length; i++) {
+      const [ax, ay, az] = line[i - 1], [bx, by, bz] = line[i];
+      const span = Math.hypot(bx - ax, by - ay);
+      const n = Math.max(2, Math.ceil(span / 4));
+      const sag = Math.min(0.012 * span, 0.9);
+      let prev = null;
+      for (let k = 0; k <= n; k++) {
+        const t = k / n;
+        const p = toThree(ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t + H - sag * 4 * t * (1 - t));
+        if (prev) pos.push(prev.x, prev.y, prev.z, p.x, p.y, p.z);
+        prev = p;
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x1a1a1a }));
+  lines.userData.noAO = true;
+  return lines;
+}

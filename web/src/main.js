@@ -16,7 +16,7 @@ import { loadCarModels, setCarLightsNight } from './cars.js';
 import { Traffic, TrafficLights } from './traffic.js';
 import { Pedestrians } from './pedestrians.js';
 import { attachFog, fogUniforms } from './fog.js';
-import { buildFurniture, buildMedians } from './furniture.js';
+import { buildFurniture, buildMedians, buildCables } from './furniture.js';
 import { buildBuildingDetails } from './bdetails.js';
 import { buildPalms } from './palms.js';
 
@@ -231,6 +231,7 @@ async function main() {
   scene.add(...people.meshes);
   scene.add(...buildFurniture(props.furniture));
   scene.add(buildMedians(props.medians, ground));
+  scene.add(buildCables(props.cables));
   scene.add(...buildBuildingDetails(props.bdetails));
   scene.add(...buildPalms(props.palms));
 

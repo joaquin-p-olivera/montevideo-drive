@@ -241,10 +241,25 @@ function buildParkedCars(cars, models) {
 
 export function buildProps(props, ground, models = {}) {
   const lamps = buildLamps(props.lamps, ground);
-  const container = mergeGeometries([
-    new THREE.BoxGeometry(1.9, 1.25, 1.2).translate(0, 0.72, 0),
-    new THREE.BoxGeometry(2.0, 0.1, 1.3).translate(0, 1.38, 0),
-  ]);
+  // Montevideo street container: galvanized grey body, rounded lid, red/white reflective strips on the corners
+  const tint = (g, rgb) => {
+    g = g.toNonIndexed();
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k);
+    const c = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < c.length; i += 3) c.set(rgb, i);
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    return g;
+  };
+  const cParts = [
+    tint(new THREE.BoxGeometry(1.8, 1.05, 1.15).translate(0, 0.68, 0), [0.42, 0.44, 0.46]),
+    tint(new THREE.CylinderGeometry(0.6, 0.6, 1.82, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI / 2).scale(1, 0.45, 1).translate(0, 1.2, 0), [0.5, 0.52, 0.54]),
+    tint(new THREE.BoxGeometry(1.86, 0.06, 1.2).translate(0, 0.16, 0), [0.25, 0.26, 0.27]),
+  ];
+  for (const sx of [-0.91, 0.91]) for (const sz of [-0.58, 0.58]) for (let k = 0; k < 3; k++) {
+    cParts.push(tint(new THREE.BoxGeometry(0.03, 0.12, 0.12).translate(sx, 0.45 + k * 0.24, sz * 0.9), k % 2 ? [0.9, 0.9, 0.9] : [0.75, 0.06, 0.05]));
+  }
+  for (const sx of [-0.7, 0.7]) for (const sz of [-0.45, 0.45]) cParts.push(tint(new THREE.CylinderGeometry(0.08, 0.08, 0.07, 10).rotateX(Math.PI / 2).translate(sx, 0.08, sz), [0.05, 0.05, 0.05]));
+  const container = mergeGeometries(cParts);
   const stop = mergeGeometries([
     new THREE.BoxGeometry(3.4, 0.08, 1.7).translate(0, 2.5, 0),
     new THREE.BoxGeometry(3.2, 2.2, 0.05).translate(0, 1.3, -0.7),
@@ -255,7 +270,7 @@ export function buildProps(props, ground, models = {}) {
     ...buildTrees(props.trees, props.species),
     ...lamps.meshes,
     ...buildParkedCars(props.cars, models),
-    buildBoxes(props.containers, container, new THREE.MeshStandardMaterial({ color: 0x3b4a3f, roughness: 0.7 })),
+    buildBoxes(props.containers, container, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.55 })),
     buildBoxes(props.stops, stop, new THREE.MeshStandardMaterial({ color: 0x8fa3ad, roughness: 0.3, metalness: 0.4 })),
   ];
   console.info('[props] trees', props.trees.length, 'lamps', props.lamps.length, 'cars', props.cars.length);

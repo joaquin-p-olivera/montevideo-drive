@@ -31,7 +31,7 @@ WFS_LAYERS = {
                       "cb_v_sig_cruces_montevideo", "cb_v_mdg_accesos_puerta"],
     "mapstore-tematicas": ["ssmm_v_sig_arboles", "ssmm_v_utap_luminaria", "ssmm_contenedores_domiciliarios",
                            "vyt_v_uptu_ubic_paradas_con_horarios", "vyt_v_sig_inventario_vial", "fa_sig_lidar2024_v4", "vyt_bi_bicicletarios",
-                           "ssmm_palmeras_mvd_Publico", "ugc_escaparates", "ic_v_ce_permisos_construccion_geom"],
+                           "ssmm_palmeras_mvd_Publico", "ssmm_v_utap_tramo_linea", "ugc_escaparates", "ic_v_ce_permisos_construccion_geom"],
 }
 WFS_MARGIN_M = 60.0
 

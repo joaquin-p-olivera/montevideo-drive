@@ -149,14 +149,15 @@ function loadTiled(name, srgb = true) {
 // both tinted to the orthophoto so the big picture keeps its true colors.
 function addGroundDetail(material, repeat) {
   const grass = loadTiled('leafy_grass_diff', false), sand = loadTiled('coast_sand_01_diff', false);
+  const paving = loadTiled('concrete_pavement_diff', false);
   const grain = makeDetailTexture();
   material.userData.uTime = { value: 0 };
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uGrass: { value: grass }, uSand: { value: sand }, uGrain: { value: grain },
+    Object.assign(shader.uniforms, { uGrass: { value: grass }, uSand: { value: sand }, uGrain: { value: grain }, uPave: { value: paving },
       uRepeat: { value: new THREE.Vector2(repeat[0], repeat[1]) }, uTime: material.userData.uTime });
     shader.vertexShader = 'varying vec3 vWP;\n' + shader.vertexShader.replace('#include <worldpos_vertex>',
       '#include <worldpos_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    shader.fragmentShader = 'uniform sampler2D uGrass;\nuniform sampler2D uSand;\nuniform sampler2D uGrain;\nuniform vec2 uRepeat;\nuniform float uTime;\nvarying vec3 vWP;\n' +
+    shader.fragmentShader = 'uniform sampler2D uPave;\nuniform sampler2D uGrass;\nuniform sampler2D uSand;\nuniform sampler2D uGrain;\nuniform vec2 uRepeat;\nuniform float uTime;\nvarying vec3 vWP;\n' +
       shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       {
         vec3 o = diffuseColor.rgb;
@@ -173,6 +174,16 @@ function addGroundDetail(material, repeat) {
         vec3 sandCol = sd * (lum / max(sl, 0.02));
         vec3 c = mix(o, grassCol, grassMask);
         c = mix(c, sandCol, sandMask * 0.8);
+        // hard ground (yards, lots, plazas): the photo carries cars and clutter, so near the camera use paving
+        // with the photo's blurred, desaturated tone instead
+        float near = clamp(1.0 - length(vViewPosition) / 90.0, 0.0, 1.0);
+        vec3 blur = texture2D(map, vMapUv, 3.5).rgb;
+        float bl = dot(blur, vec3(0.299, 0.587, 0.114));
+        vec3 pv = pow(texture2D(uPave, wuv / 3.0).rgb, vec3(2.2));
+        float pl = dot(pv, vec3(0.299, 0.587, 0.114));
+        vec3 paveCol = pv * (clamp(bl, 0.05, 0.5) / max(pl, 0.02)) * mix(vec3(1.0), blur / max(bl, 0.01), 0.25);
+        float hard = (1.0 - grassMask) * (1.0 - sandMask) * near * (1.0 - smoothstep(0.004, 0.02, greenness));
+        c = mix(c, paveCol, hard * 0.85);
         float d1 = texture2D(uGrain, wuv / 2.5).r;
         c *= mix(1.0, d1 * 2.0, 0.35 * fade * (1.0 - grassMask));
         float l2 = dot(c, vec3(0.299, 0.587, 0.114));
