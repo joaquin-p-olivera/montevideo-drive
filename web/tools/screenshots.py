@@ -19,6 +19,7 @@ OUT = Path(__file__).resolve().parent.parent / "shots"
 
 # name -> list of JS calls run before the screenshot
 VIEWS = {
+    "solano_auto": ["app.hour(14)", "app.eye(-73,167,1.65,-68,139,3)"],
     "solano_san_pedro": ["app.hour(14)", "app.eye(-51.5,140,2.3,-59,134.5,3)"],
     "solano_olaplex": ["app.hour(14)", "app.eye(-45.6,132,3,-35.5,139.6,4)"],
     "solano_celosia": ["app.hour(14)", "app.eye(-57,148,3,-69,139,6)"],

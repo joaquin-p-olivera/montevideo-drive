@@ -1,5 +1,7 @@
 # Solano López · control visual
 
+[Comparación de materiales exteriores y veredas](exteriores/)
+
 [Comparación diurna y nocturna de cinco edificios](v2/)
 
 [Segunda pasada por los comercios y tres viviendas hacia la Rambla](refinaciones/)

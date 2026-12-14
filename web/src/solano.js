@@ -1,3 +1,4 @@
+import { exteriorMaterial, PLASTER, BRICK, TIMBER, METAL } from './exterior.js';
 import { shopGlass } from './shop-glass.js';
 // Surveyed street elevations. Coordinates are metres along Verdi -> Rivera (s)
 // and to the right of that axis (t). See pipeline/solano.md for evidence.
@@ -122,11 +123,15 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     const dx = (ex-x)/length, dy = (ey-y)/length;
     const angle = Math.atan2(dy, dx);
     // Dimensions use the bottom of each part and its centre in plan.
-    function box(u, bottom, depth, w, h, d, color) {
+    function box(u, bottom, depth, w, h, d, color, finish) {
+      if (finish === undefined) {
+        const wall = w > .6 && h > .55 && color !== shadow;
+        finish = color === steel ? METAL : (wall ? PLASTER : 0);
+      }
       const matrix = new THREE.Matrix4().makeRotationY(angle);
       matrix.scale(new THREE.Vector3(w, h, d));
       matrix.setPosition(x + dx*u - side*dy*depth, base + bottom + h/2, -y - dy*u - side*dx*depth);
-      (color === glass || color === railingGlass ? panes : boxes).push([matrix, color]);
+      (color === glass || color === railingGlass ? panes : boxes).push([matrix, color, finish, u-w/2, bottom]);
     }
     function windowBay(u, z, w, h, depth, panes, tint, display = false) {
       box(u,z,depth,w,h,.08,shadow);
@@ -165,7 +170,13 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     mesh.castShadow = mesh.receiveShadow = true;
     details.push(mesh);
   }
-  if (boxes.length) batch(boxes, new THREE.MeshStandardMaterial(), new THREE.BoxGeometry());
+  if (boxes.length) {
+    const geo = new THREE.BoxGeometry();
+    const data = new Float32Array(boxes.length*3);
+    boxes.forEach((item,i) => data.set(item.slice(2),i*3));
+    geo.setAttribute('finishData', new THREE.InstancedBufferAttribute(data,3));
+    batch(boxes, exteriorMaterial(), geo);
+  }
   if (panes.length) {
     // Share the simulator's sky environment. Recessed glass is darker near
     // the lintel and sill, where the opening admits less diffuse light.
@@ -189,7 +200,7 @@ function apartments(box, bay, w) {
   box(w/2,0,.08,w,13.28,.18,concrete);
   box(w/2,0,.2,w-.46,2.85,.1,0x59443a);
   for (const u of [1.83,7.04]) {
-    for (let i=0; i<13; i++) box(u,.05+i*.16,.31,3.47,.145,.1,0x614134);
+    for (let i=0; i<13; i++) box(u,.05+i*.16,.31,3.47,.145,.1,0x614134,TIMBER);
     for (let i=0; i<19; i++) box(u-1.62+i*.18,2.08,.32,.026,.78,.04,steel);
   }
   bay(4.15,.05,1.6,2.55,.31,2);
@@ -233,8 +244,7 @@ function bakery(box, bay, w, sign) {
   // confirms the brick jambs and the 2026 oblique view shows the shutter.
   const frame = 0xb3afa4;
   for (const u of [.36,1.94,w-2.04,w-.36]) {
-    box(u,-.12,.31,.45,3.17,.39,0x864932);
-    for (let i=1; i<30; i++) box(u,i*.1,.514,.45,.012,.015,0xa58671);
+    box(u,-.12,.31,.45,3.17,.39,0x864932,BRICK);
   }
   for (const u of [1.13,w-1.19]) {
     bay(u,.07,1.1,2.38,.29,1,0xffd598);
@@ -334,7 +344,7 @@ function courtyard(box, bay, w) {
   box(w/2,4,.64,w,.18,1.3,ivory);
   // Separate sliding gate on the street line (Mapillary 916750812226850).
   box(w*.67,0,4.87,w*.66,.76,.33,0x776051);
-  for (let i=0; i<12; i++) box(w/2,.05+i*.19,4.9,w,.175,.1,0x6f3824);
+  for (let i=0; i<12; i++) box(w/2,.05+i*.19,4.9,w,.175,.1,0x6f3824,TIMBER);
   for (const u of [.12,w*.34,w-.12]) box(u,0,4.98,.14,2.46,.16,steel);
 }
 
@@ -441,14 +451,14 @@ function verdiBands(box, bay, w) {
 }
 
 function brickHall(box, bay, w) {
-  box(w/2,0,.42,w,13.75,1,0x873e2f);
+  box(w/2,0,.42,w,13.75,1,0x873e2f,BRICK);
   box(w/2,1.03,1,w,.55,.24,ivory);
   for (const u of [w*.24,w*.76]) bay(u,1.79,w*.45,3.08,1.06,5);
   for (const z of [3.1,4.89,10.74]) box(w/2,z,1.22,w,.082,.11,ivory);
 }
 
 function brickEntrance(box, bay, w) {
-  box(w/2,0,.31,w,13.74,.72,0x803d2f);
+  box(w/2,0,.31,w,13.74,.72,0x803d2f,BRICK);
   for (const u of [w*.16,w*.84]) {
     box(u,.04,.77,4.6,9.72,.21,0xbca58a);
     for (const z of [.26,4.22,7.67]) bay(u,z,4.36,2.86,.94,3);
@@ -460,7 +470,7 @@ function brickEntrance(box, bay, w) {
 }
 
 function riveraBrick(box, bay, w) {
-  box(w/2,0,.6,w,25.49,1.28,0x9c4836);
+  box(w/2,0,.6,w,25.49,1.28,0x9c4836,BRICK);
   bay(w/2,.24,w-1,3.21,1.41,7);
   for (let j=0; j<7; j++) {
     const z = 3.76+j*3.06;
@@ -622,7 +632,7 @@ function shutterSlats(box, u, z, depth, width, height, color) {
 
 function hedgeHouse(box, bay, w) {
   box(w/2,-.2,.09,w,4.6,.21,0xd5cbb3);
-  box(w*.77,.24,.27,w*.46,3.96,.32,0x914730);
+  box(w*.77,.24,.27,w*.46,3.96,.32,0x914730,BRICK);
   box(w/2,3.78,.75,w+.1,.2,1.56,ivory);
   box(w*.78,4.12,.36,w*.45,.22,.64,ivory);
   for (const u of [.92,2.58,4.98]) {

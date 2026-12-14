@@ -1,0 +1,90 @@
+import * as THREE from 'three';
+
+// Share the facade samplers with the main city. Colour and data maps must
+// never share a colour space, even if they reference the same source image.
+const tiles = new Map();
+export function loadTiled(name, srgb = true) {
+  const key = name + ':' + srgb;
+  if (!tiles.has(key)) {
+    const t = new THREE.TextureLoader().load(`./textures/${name}_1k.jpg`, undefined, undefined,
+      () => console.warn('[world] texture missing', name));
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    tiles.set(key,t);
+  }
+  return tiles.get(key);
+}
+
+export const PLASTER = 1, BRICK = 2, TIMBER = 3, METAL = 4;
+
+// Keep a single draw for all opaque details. Surface data per instance is
+// (finish, horizontal origin in metres, bottom height above local datum).
+export function exteriorMaterial() {
+  const mat = new THREE.MeshStandardMaterial({
+    map: loadTiled('clay_plaster_diff'), normalMap: loadTiled('clay_plaster_nor',false),
+    roughness: .88,
+  });
+  const brick = loadTiled('brick_wall_02_diff');
+  const relief = loadTiled('brick_wall_02_nor',false);
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.brickColor = {value: brick};
+    shader.uniforms.brickNormal = {value: relief};
+    shader.vertexShader = 'attribute vec3 finishData; varying vec3 vFinish;\n' +
+      shader.vertexShader.replace('#include <uv_vertex>', `
+        #include <uv_vertex>
+        vec3 sizeM = vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+        vec2 span = abs(normal.x)>.5 ? sizeM.zy : (abs(normal.y)>.5 ? sizeM.xz : sizeM.xy);
+        vec2 metres = uv*span + finishData.yz;
+        vMapUv = metres*.5;
+        vNormalMapUv = vMapUv;
+        vFinish = vec3(finishData.x,metres.y,uv.y);
+      `);
+    shader.fragmentShader = `
+      varying vec3 vFinish;
+      uniform sampler2D brickColor, brickNormal;
+    ` + shader.fragmentShader.replace('#include <color_fragment>', '').replace('#include <map_fragment>', `
+      #include <color_fragment>
+      float finish = floor(vFinish.x+.5);
+      vec3 bumpSample = vec3(0.,0.,1.);
+      if (finish == 1. || finish == 2.) {
+        bool masonry = finish == 2.;
+        vec3 sampleRGB = masonry ? texture2D(brickColor,vMapUv).rgb : texture2D(map,vMapUv).rgb;
+        float luma = dot(sampleRGB,vec3(.213,.715,.072));
+        float tone = masonry ? clamp(luma/.35,.22,1.65) : clamp(.13+6.9*luma,.43,1.3);
+        diffuseColor.rgb *= tone;
+        if (masonry) {
+          // Seven staggered bricks per course and twenty courses per tile.
+          // Keep mortar legible when mipmapping averages the photo texture.
+          vec2 grid = vMapUv*vec2(7.,20.);
+          vec2 pixel = max(fwidth(grid),vec2(.001));
+          grid.x += .5*mod(floor(grid.y),2.);
+          vec2 d = abs(fract(grid+.5)-.5);
+          vec2 joint = (1.-smoothstep(vec2(0.),pixel*.65+vec2(.043,.098),d))
+                     * min(vec2(1.),vec2(.11,.29)/pixel);
+          float mortar = max(joint.x,joint.y);
+          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.48,.38,.30),mortar*.68);
+        }
+        // Lower walls accumulate dirt and receive less skylight.
+        diffuseColor.rgb *= .67+.33*smoothstep(-.12,.72,vFinish.y);
+        bumpSample = (masonry ? texture2D(brickNormal,vMapUv) : texture2D(normalMap,vMapUv)).xyz*2.-1.;
+        bumpSample.xy *= masonry ? .95 : .55;
+      } else if (finish == 3.) {
+        float grain = texture2D(map,vMapUv*vec2(.28,5.)).r;
+        float edge = min(vFinish.z,1.-vFinish.z);
+        diffuseColor.rgb *= (.17+4.6*grain)*(.54+.46*smoothstep(0.,.12,edge));
+        bumpSample.y = .13*(grain-.17);
+      }
+    `).replace('#include <roughnessmap_fragment>', `
+      #include <roughnessmap_fragment>
+      if (finish == 3.) roughnessFactor = .54;
+      if (finish == 4.) roughnessFactor = .39;
+    `).replace('#include <metalnessmap_fragment>', `
+      #include <metalnessmap_fragment>
+      if (finish == 4.) metalnessFactor = .45;
+    `).replace('#include <normal_fragment_maps>', `
+      normal = normalize(tbn * bumpSample);
+    `);
+  };
+  return mat;
+}
