@@ -16,6 +16,8 @@ import { loadCarModels, setCarLightsNight } from './cars.js';
 import { Traffic, TrafficLights } from './traffic.js';
 import { Pedestrians } from './pedestrians.js';
 import { attachFog, fogUniforms } from './fog.js';
+import { InstanceCuller } from './cull.js';
+import { setupTouch, DynamicResolution } from './touch.js';
 import { buildFurniture, buildMedians, buildCables } from './furniture.js';
 import { buildBuildingDetails } from './bdetails.js';
 import { buildPalms } from './palms.js';
@@ -238,6 +240,12 @@ async function main() {
   scene.add(...buildHouses(props.houses));
 
   attachFog(scene);
+  // per-instance culling of the static city-wide instanced meshes (moving traffic, people and signals excluded)
+  if (params.has('test')) window.__scene = scene;
+  const culler = new InstanceCuller();
+  const dynamic = new Set([...traffic.meshes, ...people.meshes, ...lights.meshes]);
+  scene.traverse((o) => { if (o.isInstancedMesh && !dynamic.has(o) && o.count >= 32) culler.add(o); });
+  const lastCull = new THREE.Vector3(1e9, 0, 0);
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const quality = QUALITY;
@@ -340,6 +348,12 @@ async function main() {
     if (e.code === 'KeyN') ui.night.click();
     if (e.code === 'KeyH') ui.help.classList.toggle('hidden');
   });
+  // phones: on-screen joystick and buttons; the help panel starts hidden (it sits where the joystick goes)
+  if (IS_MOBILE || navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches) {
+    setupTouch(input, () => mode);
+    ui.help.classList.add('hidden');
+  }
+  const dynres = params.has('test') ? null : new DynamicResolution(renderer, composer, renderer.getPixelRatio());
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -356,6 +370,10 @@ async function main() {
     const player = mode === 'car' ? car : drone;
     player.update(dt, input);
     player.applyCamera(camera, dt);
+    camera.updateMatrixWorld();
+    const jump = camera.position.distanceTo(lastCull) > 15;
+    culler.update(camera, dt, jump);
+    if (jump) lastCull.copy(camera.position);
     sea.userData.update(elapsed, atmosphere.sunDir, atmosphere.sun.color);
     terrainMesh.material.userData.uTime.value = elapsed;
     lights.update(elapsed);
@@ -369,6 +387,7 @@ async function main() {
     const yaw = mode === 'car' ? car.heading : drone.yaw;
     minimap(player.pos.x, player.pos.y, yaw);
     ui.hud.textContent = mode === 'car' ? `${Math.round(car.speedKmh)} km/h` : `${Math.round(drone.pos.z - Math.max(ground.heightAt(drone.pos.x, drone.pos.y), 0))} m · vel ${Math.round(drone.speed)}`;
+    if (dynres) dynres.update(dt);
     frames++; fpsT += dt;
     if (fpsT > 0.5) { ui.fps.textContent = `${Math.round(frames / fpsT)} fps`; frames = 0; fpsT = 0; }
   }
@@ -405,6 +424,16 @@ async function main() {
     },
     eye(x, y, h, lx, ly, lh = h) { const g = ground.heightAt(x, y), gl = ground.heightAt(lx, ly); setMode('drone'); drone.place(x, y, g + h, lx, ly, gl + lh); frame(0.016); },
     sim(seconds = 4) { for (let t = 0; t < seconds; t += 1 / 15) { traffic.update(1 / 15, t); lights.update(t); people.update(1 / 15, t, camera); } frame(0.016); },
+    stats() {
+      const rows = [];
+      scene.traverse((o) => {
+        if (!o.isMesh || !o.visible) return;
+        const g = o.geometry, tris = (g.index ? g.index.count : g.attributes.position.count) / 3;
+        const n = o.isInstancedMesh ? o.count : 1;
+        rows.push([o.name || o.material.type + ':' + (o.material.color ? o.material.color.getHexString() : ''), Math.round(tris), n, Math.round(tris * n), o.castShadow]);
+      });
+      return rows.sort((a, b) => b[3] - a[3]).slice(0, 25);
+    },
     render() { frame(0.016); },
     info: () => renderer.info.render,
     dbg: () => { const s = atmosphere.sun; return { pos: s.position.toArray().map(Math.round), tgt: s.target.position.toArray().map(Math.round), cam: [s.shadow.camera.left, s.shadow.camera.far, s.shadow.camera.projectionMatrix.elements[0]], map: !!s.shadow.map, int: s.intensity, cast: s.castShadow, enabled: renderer.shadowMap.enabled, type: renderer.shadowMap.type }; },

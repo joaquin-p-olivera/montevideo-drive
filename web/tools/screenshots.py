@@ -76,8 +76,10 @@ async def main(names, width, height):
                 await page.evaluate(call)
             await page.wait_for_timeout(300)
             await page.screenshot(path=f"{OUT}/{name}.png")
-            log.info("shot %s", name)
+            log.info("shot %s %s", name, json.dumps(await page.evaluate("app.info()")))
         log.info("render info: %s", json.dumps(await page.evaluate("app.info()")))
+        for row in await page.evaluate("app.stats()"):
+            log.info("mesh %s", row)
         for e in errors[:30]:
             log.warning(e)
         await browser.close()

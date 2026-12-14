@@ -55,7 +55,7 @@ function topProfile(t, x) {
 
 function bodyGeometry(t) {
   const hl = t.L / 2, hw = t.W / 2;
-  const NX = 44, NS = 36;
+  const NX = 26, NS = 20;
   const pos = [], col = [], idx = [];
   const xs = [];
   for (let i = 0; i <= NX; i++) {
@@ -120,8 +120,8 @@ function bodyGeometry(t) {
 }
 
 function wheel(t, x, side) {
-  const tire = new THREE.CylinderGeometry(t.r, t.r, 0.21, 20).rotateX(Math.PI / 2);
-  const rim = new THREE.CylinderGeometry(t.r * 0.6, t.r * 0.6, 0.22, 12).rotateX(Math.PI / 2);
+  const tire = new THREE.CylinderGeometry(t.r, t.r, 0.21, 12).rotateX(Math.PI / 2);
+  const rim = new THREE.CylinderGeometry(t.r * 0.6, t.r * 0.6, 0.22, 8).rotateX(Math.PI / 2);
   const z = side * (t.W / 2 - 0.16);
   tire.translate(x, t.r, z);
   rim.translate(x, t.r, z + side * 0.002);

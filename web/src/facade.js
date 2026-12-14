@@ -19,6 +19,9 @@ varying vec4 vCol;
 
 export const FACADE_VERTEX_MAIN = /* glsl */`
 #include <begin_vertex>
+#ifdef OFF_PUSH
+transformed += normalize(objectNormal) * floor(fract(aInfo.z * 7.31) * 7.0) * 0.03;
+#endif
 vU = aU; vInfo = aInfo; vStyle = aStyle; vCol = aCol; vRel = position.y - aInfo.x;
 `;
 
@@ -30,7 +33,13 @@ varying float vRel;
 varying vec4 vInfo;
 varying vec4 vStyle;
 varying vec4 vCol;
-float fHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// sin-free hash (Hoskins): the old fract(sin(x) * 43758) amplified the tiny interpolation error of the
+// per-building seed into per-pixel noise (dotted windows)
+float fHash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
 float band(float x, float a, float b) {
   float w = max(fwidth(x), 1e-4);
   return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x));
@@ -65,7 +74,7 @@ float facadeDetail;
 export const FACADE_FRAGMENT_MAIN = /* glsl */`
 #include <metalnessmap_fragment>
 {
-  float seed = vInfo.z;
+  float seed = floor(vInfo.z * 4096.0 + 0.5) / 4096.0;   // varyings of a constant still wobble by an ulp
   float topRel = vInfo.y;
   int style = int(vStyle.x + 0.5);
   int mat = int(vStyle.y + 0.5);
@@ -138,7 +147,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
       float glass = box1(fx, ww, 1.0 - ww) * box1(rel, 0.95, min(gh - 0.5, 2.45));
       if (h < 0.25) glass = 0.0;
       frame = glass * (1.0 - box1(fx, ww + 0.03, 1.0 - ww - 0.03) * box1(rel, 1.0, min(gh - 0.5, 2.45) - 0.05));
-      if (style == 0) bars = glass * band(fract(fx * sp / 0.13), 0.0, 0.18) * clamp(1.0 - fwidth(fx * sp / 0.13) * 2.0, 0.0, 1.0);
+      if (style == 0) bars = glass * band(fract(fx * sp / 0.13), 0.0, 0.18) * (1.0 - smoothstep(0.08, 0.25, fwidth(fx * sp / 0.13)));
       shutter = style == 0 && h > 0.55 ? glass * box1(rel, 2.45 - (h - 0.55) * 3.0, 2.5) : 0.0;
       facadeWin = glass * (1.0 - shutter);
       facadeCell = vec2(cell, -2.0);
@@ -220,7 +229,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
       // balcony railing on balcony doors: dark bars up to 1 m
       if (door) {
         float railTop = wy0 + 1.0 / fh;
-        float fine = clamp(1.0 - fwidth(fx * sp / 0.12) * 2.0, 0.0, 1.0);
+        float fine = 1.0 - smoothstep(0.08, 0.25, fwidth(fx * sp / 0.12));
         bars = inner * box1(fy, wy0, railTop) * (band(fract(fx * sp / 0.12), 0.0, 0.25) * fine + 0.35 * (1.0 - fine) + box1(fy, railTop - 0.03, railTop));
       }
       facadeWin = inner * (1.0 - shutter);
@@ -242,11 +251,23 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
     wallCol *= 1.0 + 0.12 * cornice;
     facadeH = 0.06 * cornice;
   }
+#ifdef OFF_DETAILONE
+  detail = 1.0;
+#endif
   facadeDetail = detail;
   // average appearance when the pattern is too small on screen to resolve
   float avgCov = style == 3 ? 0.75 : (style == 2 && front > 0.5 ? 0.45 : (rel < gh ? 0.2 : 0.3));
   float glassAmt = mix(avgCov * (parapet ? 0.0 : 1.0), facadeWin, detail);
   shutter *= detail; frame *= detail; bars *= detail;
+#ifdef OFF_BARS
+  bars = 0.0;
+#endif
+#ifdef OFF_SHUTTER
+  shutter = 0.0;
+#endif
+#ifdef OFF_FRAME
+  frame = 0.0;
+#endif
   // weathering: darker near the ground, streaks below windows
   wallCol *= mix(0.6, 1.0, smoothstep(0.0, 1.0, rel));
   wallCol *= 0.94 + 0.10 * fHash(vec2(floor(rel * 0.5), seed * 31.0));
@@ -258,13 +279,17 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
   vec3 tV = normalize(cross(upV, nV));
   vec3 rayW = vec3(dot(rayV, tV), dot(rayV, upV), dot(rayV, -nV));
-  if (detail > 0.05 && rayW.z > 0.0) {
+  float roomFade = detail * (1.0 - smoothstep(60.0, 140.0, dist));
+#ifdef OFF_ROOM
+  roomFade = 0.0;
+#endif
+  if (roomFade > 0.05 && rayW.z > 0.0) {
     facadeRoom = roomColor(clamp(roomCell, 0.0, 1.0), roomDims, rayW, h1);
     if (facadeShop > 0.5) facadeRoom *= vec3(1.15, 1.08, 0.95);
-    glass = mix(glass, style == 3 ? mix(glassTint, facadeRoom * 0.6, 0.35) : facadeRoom * (style == 2 ? 0.45 : 0.55), detail);
+    glass = mix(glass, style == 3 ? mix(glassTint, facadeRoom * 0.6, 0.35) : facadeRoom * (style == 2 ? 0.45 : 0.55), roomFade);
   }
   vec3 shutterCol = fHash(vec2(seed, 9.0)) > 0.4 ? vec3(0.80, 0.78, 0.72) : vec3(0.45, 0.33, 0.22);
-  shutterCol = pow(shutterCol, vec3(2.2)) * (0.85 + 0.15 * mix(0.7, band(fract(rel * 18.0), 0.0, 0.7), clamp(1.0 - fwidth(rel * 18.0) * 2.0, 0.0, 1.0)));
+  shutterCol = pow(shutterCol, vec3(2.2)) * (0.85 + 0.15 * mix(0.7, band(fract(rel * 18.0), 0.0, 0.7), 1.0 - smoothstep(0.08, 0.25, fwidth(rel * 18.0))));
   vec3 col = mix(wallCol, glass, glassAmt);
   col = mix(col, shutterCol, shutter * (facadeShop > 0.5 ? 0.0 : 1.0));
   col = mix(col, pow(frameCol, vec3(2.2)) * 0.9, frame);
@@ -273,6 +298,18 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   roughnessFactor = mix(mix(0.88, 0.5, frame), glassRough, glassAmt);
   metalnessFactor = mix(0.0, glassMetal, glassAmt) + 0.4 * bars;
   facadeWin = glassAmt;
+#ifdef OFF_DBGRAW
+  diffuseColor.rgb = vec3(facadeWin, shutter, bars); roughnessFactor = 1.0; metalnessFactor = 0.0;
+#endif
+#ifdef OFF_DBGUV
+  diffuseColor.rgb = vec3(fract(vU), fract(vRel), front * 0.5); roughnessFactor = 1.0; metalnessFactor = 0.0;
+#endif
+#ifdef OFF_DBGDETAIL
+  diffuseColor.rgb = vec3(detail); roughnessFactor = 1.0; metalnessFactor = 0.0;
+#endif
+#ifdef OFF_DBGWIN
+  diffuseColor.rgb = vec3(facadeWin, front / 2.0, 0.0); roughnessFactor = 1.0; metalnessFactor = 0.0;
+#endif
 #ifdef FACADE_DEBUG
   diffuseColor.rgb = vec3(float(style) / 3.0, front / 2.0, float(mat) / 3.0); roughnessFactor = 1.0; metalnessFactor = 0.0;
 #endif
@@ -283,7 +320,10 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
 export const FACADE_NORMAL = /* glsl */`
 #include <normal_fragment_maps>
 {
-  float k = facadeDetail * clamp(1.0 - length(vViewPosition) / 120.0, 0.0, 1.0);
+  float k = facadeDetail * facadeDetail * (1.0 - smoothstep(25.0, 70.0, length(vViewPosition)));
+#ifdef OFF_BUMP
+  k = 0.0;
+#endif
   if (k > 0.01) {
     vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
     vec3 R1 = cross(sy, normal), R2 = cross(normal, sx);
@@ -298,7 +338,7 @@ export const FACADE_NORMAL = /* glsl */`
 export const FACADE_EMISSIVE = /* glsl */`
 #include <emissivemap_fragment>
 {
-  float h2 = fHash(facadeCell * 1.37 + vInfo.z * 53.0);
+  float h2 = fHash(facadeCell * 1.37 + floor(vInfo.z * 4096.0 + 0.5) / 4096.0 * 53.0);
   float litProb = facadeShop > 0.5 ? 0.6 : 0.26;
   float lit = step(1.0 - litProb, h2) * facadeWin * uNight;
   vec3 warm = mix(vec3(1.0, 0.72, 0.42), vec3(0.85, 0.9, 1.0), step(0.8, fHash(facadeCell + 7.0)));

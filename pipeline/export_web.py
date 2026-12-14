@@ -35,7 +35,7 @@ SPECIES_COLORS = {  # leaf colors (linear RGB) per municipal species name
     "Fresno americano": [0.12, 0.24, 0.06], "Fresno europeo": [0.12, 0.24, 0.06], "Paraiso": [0.22, 0.30, 0.07],
     "Parasol de la China": [0.10, 0.21, 0.06], "Tipa": [0.15, 0.26, 0.06], "Jacaranda": [0.33, 0.24, 0.52],
     "Laurel rosa": [0.38, 0.22, 0.26], "Platano": [0.17, 0.28, 0.08], "default": [0.12, 0.23, 0.07]}
-GRID_STEP = 3  # 0.5 m DTM cells -> 1.5 m grid (keeps the bigger area light enough for phones)
+GRID_STEP = 4  # 0.5 m DTM cells -> 2 m grid (keeps the area light enough for phones; roads and sidewalks have their own meshes)
 MAX_ORTHO_PX = 4096  # WebGL texture size that every device supports
 MARK_Z = 0.07  # markings float this far above the road surface
 

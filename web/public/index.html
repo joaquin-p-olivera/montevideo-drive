@@ -36,6 +36,17 @@
   #loading div { text-align: center; color: var(--muted); }
   #loading strong { display: block; color: var(--text); font-size: 18px; margin-bottom: 6px; }
   @media (max-width: 640px) { #help { display: none; } #minimap { width: 90px; height: 198px; } }
+  /* phones and tablets (touch): compact panels, small minimap at the top right under the speed readout */
+  @media (pointer: coarse), (max-height: 500px) {
+    .panel { padding: 6px 8px; border-radius: 8px; }
+    #top { gap: 6px; font-size: 12px; max-width: calc(100vw - 150px); }
+    #top h1 { font-size: 13px; }
+    #top button { padding: 4px 8px; font-size: 12px; }
+    #time { width: 90px; }
+    #hud-speed { font-size: 15px; }
+    #mapbox { top: 64px; bottom: auto; right: 12px; padding: 4px; }
+    #minimap { width: 64px; height: 141px; }
+  }
 </style>
 </head>
 <body>

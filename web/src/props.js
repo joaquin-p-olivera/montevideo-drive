@@ -42,10 +42,10 @@ function crownGeometry() {
   let seed = 17;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const cards = [];
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 64; i++) {
     const dir = new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize();
     const pos = dir.clone().multiplyScalar(0.3 + 0.62 * Math.cbrt(rnd()));
-    const size = 0.5 + rnd() * 0.35;
+    const size = 0.58 + rnd() * 0.38;
     const g = new THREE.PlaneGeometry(size, size);
     g.lookAt(new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1));
     g.translate(pos.x, pos.y, pos.z);

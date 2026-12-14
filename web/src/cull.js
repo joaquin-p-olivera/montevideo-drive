@@ -1,0 +1,64 @@
+// Per-instance culling for big InstancedMeshes (trees, parked cars, palms, building details).
+// three.js culls an InstancedMesh as a whole, so every instance of a city-wide mesh is drawn (twice with
+// shadows). Every few frames this keeps only the instances inside the view frustum (with a margin, so shadows
+// from just outside still fall in view) and within a distance that grows with the camera height, and packs
+// them at the front of the instance buffer.
+import * as THREE from 'three';
+
+export class InstanceCuller {
+  constructor() {
+    this.items = [];
+    this.frustum = new THREE.Frustum();
+    this.pv = new THREE.Matrix4();
+    this.sphere = new THREE.Sphere();
+    this.t = 0;
+  }
+
+  add(mesh, { margin = 15, maxDist = 380 } = {}) {
+    if (!mesh || !mesh.isInstancedMesh || mesh.count < 32) return;
+    const n = mesh.count;
+    const src = mesh.instanceMatrix.array.slice(0, n * 16);
+    const col = mesh.instanceColor ? mesh.instanceColor.array.slice(0, n * 3) : null;
+    if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+    const r = mesh.geometry.boundingSphere.radius;
+    const radius = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const e = src.subarray(i * 16, i * 16 + 16);
+      const s = Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10]));
+      radius[i] = r * s;
+    }
+    mesh.frustumCulled = false;
+    this.items.push({ mesh, n, src, col, radius, margin, maxDist });
+  }
+
+  update(camera, dt, force = false) {
+    this.t += dt;
+    if (!force && this.t < 0.2) return;
+    this.t = 0;
+    this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    this.frustum.setFromProjectionMatrix(this.pv);
+    const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+    const reach = (d) => d + Math.max(0, cy) * 4.0;
+    for (const it of this.items) {
+      const { mesh, n, src, col, radius } = it;
+      const dst = mesh.instanceMatrix.array, dcol = mesh.instanceColor ? mesh.instanceColor.array : null;
+      const lim = reach(it.maxDist), lim2 = lim * lim;
+      let k = 0;
+      for (let i = 0; i < n; i++) {
+        const o = i * 16;
+        const x = src[o + 12], y = src[o + 13], z = src[o + 14];
+        const dx = x - cx, dz = z - cz;
+        if (dx * dx + dz * dz > lim2) continue;
+        this.sphere.center.set(x, y, z);
+        this.sphere.radius = radius[i] + it.margin;
+        if (!this.frustum.intersectsSphere(this.sphere)) continue;
+        dst.set(src.subarray(o, o + 16), k * 16);
+        if (col) dcol.set(col.subarray(i * 3, i * 3 + 3), k * 3);
+        k++;
+      }
+      mesh.count = k;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (dcol) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+}
