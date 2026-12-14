@@ -65,3 +65,10 @@ for (const type of [0,1]) {
   assert.equal(frame.count,keys.size);
   assert.deepEqual(frame.instanceMatrix.array,leaf.instanceMatrix.array);
 }
+
+// Outward normals on both sides, crown and end caps of a sloping hedge.
+const [hedge] = buildHouses({fences:[[0,0,1,3,0,1.3,2,1,1,1]], gates:[], garages:[]});
+const {normal:hn,color:hc} = hedge.geometry.attributes;
+assert.ok(hn.getZ(0)>.99 && hn.getZ(24)<-.99 && hn.getY(12)>.98);
+assert.ok(hn.getX(30)<-.99 && hn.getX(33)>.99);
+assert.ok(hc.getX(12)>hc.getX(0));
