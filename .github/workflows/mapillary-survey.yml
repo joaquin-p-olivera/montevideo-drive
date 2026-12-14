@@ -5,6 +5,7 @@ on:
     paths:
       - pipeline/mapillary_survey.py
       - pipeline/mapillary_gallery.py
+      - pipeline/mapillary_target.py
       - .github/workflows/mapillary-survey.yml
   workflow_dispatch:
 permissions:
@@ -24,6 +25,14 @@ jobs:
           name: mapillary-survey
           path: mapillary-survey.json
           retention-days: 7
+      - name: Resolve target street
+        run: python3 pipeline/mapillary_target.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mapillary-target
+          path: mapillary-target.json
+      - name: Select target metadata
+        run: cp mapillary-target.json mapillary-survey.json
       - name: Download gallery
         env:
           MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
