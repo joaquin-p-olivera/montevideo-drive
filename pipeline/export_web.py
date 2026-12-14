@@ -84,6 +84,188 @@ def wall_triangles(v, f):
     return verts, u
 
 
+def wall_frontage(verts, bld, lod):
+    """Per wall vertex: 0 = faces no street (party wall, back), 1 = faces a street, 2 = faces an avenue or the rambla.
+    A wall faces a street when the paved road lies within 25 m straight out from it (outward = away from its own
+    building's footprint)."""
+    from shapely import contains_xy
+    from shapely.geometry import MultiPoint
+    import geopandas as gpd
+    origin = lod["origin_epsg5382"]
+    road = gpd.read_file(f"{SRC}/road.geojson").geometry.union_all()
+    road = road.buffer(0)
+    details = json.load(open(f"{SRC}/street_details.json"))
+    major = [r for r in details["network"] if r["klass"] in ("ARTERIA", "COLECTORA", "CENTRICA")]
+    from shapely.geometry import LineString
+    from shapely.ops import unary_union
+    major_u = unary_union([LineString(r["pts"]) for r in major]).buffer(14.0) if major else None
+    hulls = {}
+    tri = verts.reshape(-1, 3, 3)
+    tb = bld[::3]
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])[:, :2]
+    n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
+    c = tri.mean(axis=1)[:, :2]
+    out = np.zeros(len(tri), np.uint8)
+    for b in np.unique(tb):
+        sel = np.flatnonzero(tb == b)
+        v = np.array(lod["buildings"][b]["v"])[:, :2]
+        hull = MultiPoint(v).convex_hull
+        # make normals point away from the building
+        probe = c[sel] + n[sel] * 0.8
+        inside = contains_xy(hull, probe[:, 0], probe[:, 1])
+        nn = np.where(inside[:, None], -n[sel], n[sel])
+        hit = np.zeros(len(sel), bool)
+        for d in (1.5, 4.0, 8.0, 14.0, 20.0, 25.0):
+            q = c[sel] + nn * d
+            hit |= contains_xy(road, q[:, 0] + origin[0], q[:, 1] + origin[1])
+        out[sel] = hit.astype(np.uint8)
+        if major_u is not None and hit.any():
+            q = c[sel] + nn * 6.0
+            mj = contains_xy(major_u, q[:, 0], q[:, 1])
+            out[sel[hit & mj]] = 2
+    log.info("wall frontage: %.0f%% street, %.0f%% avenue", 100 * float((out >= 1).mean()), 100 * float((out == 2).mean()))
+    return np.repeat(out, 3)
+
+
+def building_details(lod):
+    """Real doors (IM street-number access points) and plausible small parts the facade shader can't give:
+    rooftop machine rooms and water tanks on flat roofs, AC units on apartment facades, shop awnings.
+    Positions come from the LoD2.2 walls and roofs, so everything sits on the actual surfaces."""
+    import geopandas as gpd
+    from shapely import contains_xy
+    from shapely.geometry import Point, Polygon
+    from shapely.ops import unary_union
+    fac = json.load(open(f"{SRC}/facades.json"))
+    facades, doors_in = fac["buildings"], fac["doors"]
+    origin = lod["origin_epsg5382"]
+    road = gpd.read_file(f"{SRC}/road.geojson").geometry.union_all().buffer(0)
+    rng = random.Random(11)
+    segs = {}   # building -> list of wall segments
+    outlines = {}
+    flat_tris = {}
+    for i, b in enumerate(lod["buildings"]):
+        v, f, m = np.array(b["v"]), np.array(b["f"]), np.array(b["m"])
+        roof = [Polygon(v[t][:, :2]) for t in f[m == 1] if Polygon(v[t][:, :2]).area > 0.01]
+        if not roof:
+            continue
+        outline = unary_union([r.buffer(0.02) for r in roof])
+        outlines[i] = outline
+        flat = []
+        for t in f[m == 1]:
+            p = v[t]
+            nrm = np.cross(p[1] - p[0], p[2] - p[0])
+            area = np.linalg.norm(nrm) / 2
+            if area > 2.0 and abs(nrm[2]) / (2 * area) > 0.97:
+                flat.append((p, area))
+        flat_tris[i] = flat
+        out = []
+        for t in f[m == 0]:
+            p = v[t]
+            nrm = np.cross(p[1] - p[0], p[2] - p[0])
+            d = np.cross([0.0, 0.0, 1.0], nrm)
+            dn = np.linalg.norm(d[:2])
+            if dn < 1e-9:
+                continue
+            d = d / dn
+            u = p[:, :2] @ d[:2]
+            a, bb = p[np.argmin(u)], p[np.argmax(u)]
+            length = float(u.max() - u.min())
+            if length < 0.8:
+                continue
+            n2 = np.array([-d[1], d[0]])  # horizontal normal, then make it point outward
+            mid = (a[:2] + bb[:2]) / 2
+            if outline.contains(Point(*(mid + n2 * 0.4))):
+                n2 = -n2
+            out.append({"a": a[:2], "b": bb[:2], "z0": float(p[:, 2].min()), "z1": float(p[:, 2].max()), "n": n2,
+                        "u0": float(u.min()), "len": length, "mid": mid})
+        # dedupe the two triangles of each wall quad: keep the one spanning more height per (a, b)
+        uniq = {}
+        for sgm in out:
+            key = tuple(np.round(np.concatenate([sgm["a"], sgm["b"]]) * 2).astype(int))
+            if key not in uniq or sgm["z1"] - sgm["z0"] > uniq[key]["z1"] - uniq[key]["z0"]:
+                uniq[key] = sgm
+        lst = list(uniq.values())
+        for sgm in lst:
+            probe = [sgm["mid"] + sgm["n"] * dd for dd in (1.5, 4.0, 8.0, 14.0)]
+            sgm["front"] = bool(any(contains_xy(road, q[0] + origin[0], q[1] + origin[1]) for q in probe))
+        segs[i] = lst
+    ang = lambda n: round(float(np.arctan2(n[0], -n[1])), 3)
+    det = {"doors": [], "rooms": [], "tanks": [], "acs": [], "awnings": []}
+    # doors: on the closest street-level wall of the door's building
+    for dpt in doors_in:
+        i = dpt["b"]
+        p = np.array([dpt["x"], dpt["y"]])
+        cands = [s_ for s_ in segs.get(i, []) if s_["z0"] <= lod["buildings"][i]["ground"] + 1.5 and s_["len"] >= 1.4]
+        if not cands:
+            continue
+        def proj(s_):
+            ab = s_["b"] - s_["a"]
+            t = np.clip(np.dot(p - s_["a"], ab) / max(np.dot(ab, ab), 1e-9), 0, 1)
+            return s_["a"] + ab * t, t
+        best = min(cands, key=lambda s_: np.linalg.norm(proj(s_)[0] - p) - (3.0 if s_["front"] else 0.0))
+        q, t = proj(best)
+        L = best["len"]
+        t = float(np.clip(t, 0.7 / L, 1 - 0.7 / L)) if L > 1.4 else 0.5
+        q = best["a"] + (best["b"] - best["a"]) * t + best["n"] * 0.04
+        style = facades[i]["style"]
+        det["doors"].append([round(float(q[0]), 2), round(float(q[1]), 2), round(best["z0"], 2), ang(best["n"]),
+                             0 if style == "house" else 1])
+    for i, lst in segs.items():
+        fa = facades[i]
+        b = lod["buildings"][i]
+        style = fa["style"]
+        # rooftop: machine room + tank on apartment buildings, a tank on many houses (on a flat roof part only)
+        flat = flat_tris.get(i, [])
+        if flat:
+            p, _ = max(flat, key=lambda t: t[1])
+            def sample_in(tri):
+                r1, r2 = rng.random(), rng.random()
+                if r1 + r2 > 1:
+                    r1, r2 = 1 - r1, 1 - r2
+                return tri[0] + (tri[1] - tri[0]) * r1 + (tri[2] - tri[0]) * r2
+            inner = outlines[i].buffer(-1.6)
+            for kind, prob in ((("room", 0.95), ("tank", 0.8)) if style != "house" else (("tank", 0.45),)):
+                if rng.random() > prob:
+                    continue
+                for _ in range(8):
+                    q = sample_in(p)
+                    if inner.contains(Point(q[0], q[1])):
+                        rot = round(rng.random() * np.pi, 3)
+                        if kind == "room":
+                            det["rooms"].append([round(q[0], 2), round(q[1], 2), round(q[2], 2), rot])
+                        else:
+                            det["tanks"].append([round(q[0], 2), round(q[1], 2), round(q[2], 2), 0 if style == "house" else 1])
+                        break
+        # facades facing the street
+        fh, gh = fa["floor_h"], fa["ground_h"]
+        for s_ in lst:
+            if not s_["front"]:
+                continue
+            if style in ("block", "tower") and s_["len"] >= 2.5:
+                for k in range(fa["floors"] - 1):
+                    if rng.random() < 0.18:
+                        z = s_["z0"] + gh + fh * k + 0.2
+                        if z > s_["z1"] - 1.0:
+                            break
+                        t = 0.15 + 0.7 * rng.random()
+                        q = s_["a"] + (s_["b"] - s_["a"]) * t + s_["n"] * 0.2
+                        det["acs"].append([round(float(q[0]), 2), round(float(q[1]), 2), round(z, 2), ang(s_["n"])])
+            shop = (style in ("block", "tower") and s_["z0"] <= b["ground"] + 1.0) or fa["shop_permit"]
+            if shop and s_["len"] >= 4.0 and s_["z0"] <= b["ground"] + 1.0 and rng.random() < 0.6:
+                # awnings centred on the shader's 4.5 m shop bays (u = wall coordinate + seed * 7)
+                seed7 = 0.0  # bays are drawn per building seed in the viewer; centre on the wall instead
+                nb = int(s_["len"] // 4.5)
+                for kb in range(max(nb, 1)):
+                    if rng.random() < 0.5:
+                        continue
+                    t = (kb + 0.5) / max(nb, 1)
+                    q = s_["a"] + (s_["b"] - s_["a"]) * t + s_["n"] * 0.6
+                    det["awnings"].append([round(float(q[0]), 2), round(float(q[1]), 2), round(s_["z0"] + gh - 0.95, 2),
+                                           ang(s_["n"]), rng.randrange(6), round(min(3.8, s_["len"] / max(nb, 1) - 0.4), 2)])
+    log.info("building details: %s", {k: len(v) for k, v in det.items()})
+    return det
+
+
 def export_buildings(w):
     """Roof triangles (indexed) and wall triangles (unshared) with a per-building info table."""
     lod = json.load(open(f"{SRC}/buildings_lod22.json"))
@@ -91,10 +273,19 @@ def export_buildings(w):
     base_index = 0
     tallest = None
     rng = random.Random(7)
+    fac_path = f"{SRC}/facades.json"
+    facades = json.load(open(fac_path))["buildings"] if os.path.exists(fac_path) else None
+    style_id = {"house": 0, "block": 1, "tower": 2, "glass": 3}
+    mat_id = {"plaster": 0, "brick": 1, "concrete": 2, "stone": 3}
     for i, b in enumerate(lod["buildings"]):
         v, f, m = np.array(b["v"], dtype=np.float64), np.array(b["f"]), np.array(b["m"])
-        table.append([round(b["ground"], 2), round(b["height"], 2), round(rng.random(), 4),
-                      1 if b["height"] >= TOWER_MIN_H else 0])
+        row = [round(b["ground"], 2), round(b["height"], 2), round(rng.random(), 4), 1 if b["height"] >= TOWER_MIN_H else 0]
+        if facades is not None:
+            fa = facades[i]
+            # style, material, facade rgb, floor height, ground-floor height, shop permit (see facades.py)
+            row += [style_id[fa["style"]], mat_id[fa["material"]], *fa["color"], fa["floor_h"], fa["ground_h"],
+                    1 if fa["shop_permit"] else 0]
+        table.append(row)
         rf = f[m == 1]
         if tallest is None or b["height"] > tallest["h"]:
             tallest = {"x": round(float(v[:, 0].mean()), 1), "y": round(float(v[:, 1].mean()), 1), "h": round(b["height"], 1),
@@ -121,6 +312,7 @@ def export_buildings(w):
     w.add_quantized("wall_pos", np.vstack(wall_v), 3)
     w.add_quantized("wall_u", np.concatenate(wall_u), 1)
     w.add_raw("wall_bld", np.concatenate(wall_b), np.uint16)
+    w.add_raw("wall_front", wall_frontage(np.vstack(wall_v), np.concatenate(wall_b), lod), np.uint8)
     log.info("buildings: %d, roof verts %d, wall verts %d", len(table), base_index, sum(len(x) for x in wall_v))
     return table, footprints, tallest
 
@@ -143,6 +335,23 @@ def export_streets(w, details, road_sampler):
     s = np.load(f"{SRC}/street_meshes.npz")
     asphalt_t, concrete_t = road_surface_split(s["road_v"], s["road_t"], details)
     road_v = s["road_v"].copy()
+    # pave the narrow gaps between carriageways (the median curb itself is drawn on top in the viewer)
+    fill_v, fill_t = [], []
+    base = len(road_v)
+    for ring in details.get("median_fill", []):
+        from shapely.geometry import Polygon
+        from shapely.ops import triangulate
+        poly = Polygon(ring)
+        for tri in triangulate(poly):
+            if not poly.buffer(0.01).contains(tri.centroid):
+                continue
+            pts = np.array(tri.exterior.coords[:3])
+            fill_v.extend(np.column_stack([pts, np.zeros(3)]))
+            fill_t.append([base, base + 1, base + 2])
+            base += 3
+    if fill_v:
+        road_v = np.vstack([road_v, np.array(fill_v)])
+        asphalt_t = np.vstack([asphalt_t, np.array(fill_t)])
     road_v[:, 2] = road_sampler(road_v[:, 0], road_v[:, 1]) + 0.02  # follow the flattened road surface
     w.add_quantized("road_pos", road_v, 3)
     w.add_raw("road_idx", asphalt_t.ravel(), np.uint32)
@@ -254,7 +463,7 @@ def export_ortho():
     log.info("ortho %s -> %.1f MB", img.size, os.path.getsize(f"{OUT}/ortho.jpg") / 1e6)
 
 
-def export_props(species_colors, details=None, sampler=None):
+def export_props(species_colors, details=None, sampler=None, bdetails=None):
     """Compact per-type arrays for instancing."""
     refined = f"{SRC}/instances_refined.json"  # checked against LiDAR and the street polygon (refine_props.py)
     items = json.load(open(refined if os.path.exists(refined) else f"{SRC}/instances.json"))
@@ -294,11 +503,14 @@ def export_props(species_colors, details=None, sampler=None):
             for it in items:
                 it["z"] = round(float(sampler([it["x"]], [it["y"]])[0]), 2)
         props["furniture"] = furn
+        props["medians"] = details.get("medians", [])
         props["walkways"] = []
         for wpts in details.get("walkways", []):
             pts = np.array(wpts)
             z = sampler(pts[:, 0], pts[:, 1])
             props["walkways"].append([[round(a, 2), round(b, 2), round(float(c), 2)] for (a, b), c in zip(pts, z)])
+    if bdetails is not None:
+        props["bdetails"] = bdetails
     with open(f"{OUT}/props.json", "w") as fh:
         json.dump(props, fh, separators=(",", ":"))
     log.info("props: %s", {k: len(v) for k, v in props.items() if k != "species"})
@@ -314,13 +526,14 @@ def main():
     road_dtm = road_surface_dtm(scene)
     road_sampler = make_dtm_sampler(scene, road_dtm)
     table, footprints, tallest = export_buildings(w)
+    bdetails = building_details(json.load(open(f"{SRC}/buildings_lod22.json"))) if os.path.exists(f"{SRC}/facades.json") else None
     export_streets(w, details, road_sampler)
     export_markings(w, details, road_sampler)
     grid = export_terrain(w, scene, footprints, road_dtm)
     w.save(f"{OUT}/city", {"size": scene["size"], "buildings": table, "grid": grid,
                             "tower_min_h": TOWER_MIN_H, "tallest": tallest})
     export_ortho()
-    export_props(species, details, road_sampler)
+    export_props(species, details, road_sampler, bdetails)
     total = sum(os.path.getsize(f"{OUT}/{f}") for f in os.listdir(OUT))
     log.info("total assets %.1f MB", total / 1e6)
 

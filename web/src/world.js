@@ -1,5 +1,6 @@
 // Static world: terrain, buildings with procedural facades, streets, sea, surrounding filler city.
 import * as THREE from 'three';
+import { FACADE_VERTEX, FACADE_VERTEX_MAIN, FACADE_FRAGMENT_PARS, FACADE_FRAGMENT_MAIN, FACADE_NORMAL, FACADE_EMISSIVE } from './facade.js';
 import { Water } from 'three/addons/objects/Water.js';
 
 // Local (x east, y north, z up) -> three.js (x, z, -y)
@@ -367,148 +368,6 @@ export function buildFillerCity(city, ground) {
 
 // ---------- buildings ----------
 
-const FACADE_VERTEX = /* glsl */`
-attribute float aU;
-attribute vec4 aInfo;
-varying float vU;
-varying float vRel;
-varying vec4 vInfo;
-`;
-
-const FACADE_FRAGMENT_PARS = /* glsl */`
-uniform float uNight;
-uniform sampler2D uBrick;
-varying float vU;
-varying float vRel;
-varying vec4 vInfo;
-float fHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float band(float x, float a, float b) {
-  float w = max(fwidth(x), 1e-4);
-  return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x));
-}
-vec3 facadePalette(float s, bool tower) {
-  vec3 c;
-  if (tower) {
-    c = s < 0.33 ? vec3(0.86, 0.85, 0.82) : (s < 0.66 ? vec3(0.70, 0.71, 0.72) : vec3(0.80, 0.76, 0.68));
-  } else if (s < 0.22) c = vec3(0.84, 0.80, 0.71);
-  else if (s < 0.40) c = vec3(0.88, 0.87, 0.83);
-  else if (s < 0.55) c = vec3(0.62, 0.42, 0.32);
-  else if (s < 0.70) c = vec3(0.74, 0.66, 0.54);
-  else if (s < 0.85) c = vec3(0.60, 0.61, 0.62);
-  else c = vec3(0.80, 0.70, 0.58);
-  return pow(c, vec3(2.2));
-}
-// Interior mapping: trace the view ray into a box room behind the window and shade the face it hits.
-// cell: position inside the room front (0..1, 0..1); dims: room width, height, depth (m); r: ray in (along, up, into).
-vec3 roomColor(vec2 cell, vec3 dims, vec3 r, float h) {
-  vec3 d = r / dims;
-  d.z = max(d.z, 1e-3);
-  float tx = d.x > 0.0 ? (1.0 - cell.x) / max(d.x, 1e-4) : cell.x / max(-d.x, 1e-4);
-  float ty = d.y > 0.0 ? (1.0 - cell.y) / max(d.y, 1e-4) : cell.y / max(-d.y, 1e-4);
-  float tz = 1.0 / d.z;
-  float t = min(min(tx, ty), tz);
-  vec3 p = vec3(cell, 0.0) + d * t;
-  vec3 wallC = mix(vec3(0.62, 0.58, 0.52), vec3(0.50, 0.56, 0.60), step(0.5, h)) * (0.8 + 0.4 * fract(h * 7.3));
-  vec3 c;
-  if (t == tz) c = wallC * (0.75 + 0.25 * p.y);                       // back wall
-  else if (t == ty && d.y < 0.0) c = vec3(0.32, 0.22, 0.15) * (0.6 + 0.4 * p.z); // wooden floor
-  else if (t == ty) c = vec3(0.85, 0.84, 0.80);                       // ceiling
-  else c = wallC * 0.78;                                               // side walls
-  if (t == tz && p.y < 0.45 && abs(p.x - 0.5) < 0.3 + 0.1 * fract(h * 3.1)) c *= 0.45; // furniture silhouette
-  return c * mix(1.0, 0.5, clamp(p.z, 0.0, 1.0));
-}
-float facadeWin;
-vec2 facadeCell;
-vec3 facadeRoom;
-float facadeShop;
-float recess;
-`;
-
-const FACADE_FRAGMENT_MAIN = /* glsl */`
-#include <metalnessmap_fragment>
-{
-  float seed = vInfo.z;
-  bool tower = vInfo.w > 0.5;
-  float topRel = vInfo.y;
-  vec3 plaster = diffuseColor.rgb; // map sample (clay plaster), used as surface detail
-  vec3 wallCol = facadePalette(seed, tower);
-  float texFade = clamp(1.0 - length(vViewPosition) / 180.0, 0.0, 1.0);
-  bool brick = !tower && seed >= 0.40 && seed < 0.55;
-  if (brick) wallCol = mix(wallCol, pow(texture2D(uBrick, vMapUv).rgb, vec3(2.2)) * 0.95, texFade);
-  else wallCol *= mix(1.0, dot(plaster, vec3(0.2126, 0.7152, 0.0722)) / 0.105, 0.5 * texFade); // luminance detail only
-  float rel = vRel;
-  facadeWin = 0.0; facadeShop = 0.0; recess = 1.0;
-  float detail;
-  // view ray in the wall's frame (view space): along the wall (+u), up, and into the building
-  vec3 nV = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
-  vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-  vec3 tV = normalize(cross(upV, nV));
-  vec3 rayV = normalize(-vViewPosition); // camera -> fragment (vViewPosition points back to the camera)
-  vec3 rayW = vec3(dot(rayV, tV), dot(rayV, upV), dot(rayV, -nV));
-  vec2 roomCell = vec2(0.0);
-  vec3 roomDims = vec3(3.0);
-  if (rel < 3.6) {
-    float sp = 4.2;
-    float x = vU / sp;
-    facadeWin = band(fract(x), 0.10, 0.90) * band(rel, 0.25, 2.85);
-    facadeCell = vec2(floor(x), -1.0);
-    facadeShop = 1.0;
-    roomCell = vec2(fract(x), clamp(rel / 3.6, 0.0, 1.0));
-    roomDims = vec3(sp, 3.6, 6.0);
-    detail = clamp(1.0 - fwidth(x) * 3.0, 0.0, 1.0);
-    wallCol *= 0.72;
-  } else {
-    float fh = 3.0;
-    float sp = tower ? 1.7 : 3.3;
-    float r = (rel - 3.6) / fh, x = vU / sp;
-    float wx = tower ? band(fract(x), 0.05, 0.95) : band(fract(x), 0.22, 0.78);
-    float wy = tower ? band(fract(r), 0.14, 0.86) : band(fract(r), 0.26, 0.86);
-    facadeWin = wx * wy * (1.0 - step(topRel - 1.1, rel));
-    float fyv = fract(r);
-    recess = tower ? 1.0 : 1.0 - smoothstep(0.66, 0.86, fyv);
-    if (!tower) wallCol *= 1.0 + 0.18 * band(fyv, 0.20, 0.26) * wx; // window sill
-    facadeCell = vec2(floor(x), floor(r));
-    roomCell = vec2(fract(x), fract(r));
-    roomDims = vec3(sp * (tower ? 2.0 : 1.0), fh, tower ? 5.0 : 4.0);
-    if (tower) roomCell.x = fract(x * 0.5);
-    detail = clamp(1.0 - max(fwidth(x), fwidth(r)) * 2.5, 0.0, 1.0);
-    if (tower) wallCol *= 1.0 + 0.10 * band(fract(r), -0.1, 0.10);
-  }
-  float avgCov = facadeShop > 0.5 ? 0.6 : (vInfo.w > 0.5 ? 0.65 : 0.25);
-  facadeWin = mix(avgCov * step(rel, topRel - 1.1), facadeWin, detail);
-  wallCol *= mix(0.55, 1.0, smoothstep(0.0, 1.2, rel));
-  wallCol *= 0.94 + 0.12 * fHash(vec2(floor(rel * 0.5), seed * 31.0));
-  float h1 = fHash(facadeCell + seed * 97.0);
-  facadeRoom = vec3(0.04);
-  vec3 glass = vec3(0.025, 0.035, 0.045) * (0.7 + 0.6 * h1) * mix(0.45, 1.0, recess);
-  if (detail > 0.05 && rayW.z > 0.0) {
-    facadeRoom = roomColor(roomCell, roomDims, rayW, h1);
-    if (facadeShop > 0.5) facadeRoom *= vec3(1.1, 1.05, 0.95);
-    // rooms are darker than the street by day; fade to plain glass with distance
-    glass = mix(glass, facadeRoom * 0.55 * mix(0.6, 1.0, recess), detail);
-  }
-  if (!tower && h1 > 0.72) glass = mix(glass, vec3(0.30, 0.27, 0.22) * 0.25, 0.6); // closed blinds
-  diffuseColor.rgb = mix(wallCol, glass, facadeWin);
-  float glassRough = tower ? 0.05 : 0.08;
-  roughnessFactor = mix(0.88, glassRough, facadeWin);
-  metalnessFactor = mix(0.0, tower ? 0.55 : 0.0, facadeWin);
-#ifdef FACADE_DEBUG
-  diffuseColor.rgb = vec3(mod(floor(vU), 2.0), mod(floor(rel), 2.0), 0.0) * 0.8 + 0.1; roughnessFactor = 1.0; metalnessFactor = 0.0;
-#endif
-}
-`;
-
-const FACADE_EMISSIVE = /* glsl */`
-#include <emissivemap_fragment>
-{
-  float h2 = fHash(facadeCell * 1.37 + vInfo.z * 53.0);
-  float litProb = facadeShop > 0.5 ? 0.5 : 0.26;
-  float lit = step(1.0 - litProb, h2) * facadeWin * uNight;
-  vec3 warm = mix(vec3(1.0, 0.72, 0.42), vec3(0.85, 0.9, 1.0), step(0.8, fHash(facadeCell + 7.0)));
-  totalEmissiveRadiance += warm * lit * (0.15 + facadeRoom * 1.4) * (0.6 + 0.8 * fract(h2 * 13.0)) * (facadeShop > 0.5 ? 1.4 : 1.0);
-}
-`;
-
 export function buildBuildings(city, ortho, uniforms) {
   const a = city.arrays;
   // Split roof triangles: steep ones (vertical steps between roof parts) get the facade material.
@@ -541,10 +400,21 @@ export function buildBuildings(city, ortho, uniforms) {
   const bld = [...a.wall_bld, ...steepB];
   const n = wallLocal.length / 3;
   const pos = localToThreeArray(wallLocal);
-  const info = new Float32Array(n * 4);
+  const info = new Float32Array(n * 4), style = new Float32Array(n * 4), col = new Float32Array(n * 4);
+  const front = a.wall_front;
   for (let i = 0; i < n; i++) {
     const b = city.buildings[bld[i]];
     info[i * 4] = b[0]; info[i * 4 + 1] = b[1]; info[i * 4 + 2] = b[2]; info[i * 4 + 3] = b[3];
+    const tower = b[3] > 0;
+    // facade data from the pipeline (style, material, rgb, floor h, ground h, shop); older assets: a guess
+    const hasF = b.length >= 12;
+    style[i * 4] = hasF ? b[4] : (tower ? 2 : 0);
+    style[i * 4 + 1] = hasF ? b[5] : 0;
+    style[i * 4 + 2] = hasF ? b[9] : 3.0;
+    style[i * 4 + 3] = hasF ? b[10] : 3.6;
+    col[i * 4] = hasF ? b[6] : 0.85; col[i * 4 + 1] = hasF ? b[7] : 0.83; col[i * 4 + 2] = hasF ? b[8] : 0.78;
+    const fr = front && i < front.length ? front[i] : 1;   // steep roof parts: treat as street facing
+    col[i * 4 + 3] = fr + (hasF && b[11] ? 4 : 0);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -553,18 +423,21 @@ export function buildBuildings(city, ortho, uniforms) {
   g.setAttribute('uv', new THREE.BufferAttribute(wallUv, 2));
   g.setAttribute('aU', new THREE.BufferAttribute(wallU, 1));
   g.setAttribute('aInfo', new THREE.BufferAttribute(info, 4));
+  g.setAttribute('aStyle', new THREE.BufferAttribute(style, 4));
+  g.setAttribute('aCol', new THREE.BufferAttribute(col, 4));
   g.computeVertexNormals();
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide,
     map: loadTiled('clay_plaster_diff') });
   const brickTex = loadTiled('brick_wall_02_diff');
+  brickTex.anisotropy = 8;
   if (location.search.includes('debug')) wallMat.defines = { FACADE_DEBUG: 1 };
   wallMat.onBeforeCompile = (shader) => {
     shader.uniforms.uNight = uniforms.uNight;
     shader.uniforms.uBrick = { value: brickTex };
-    shader.vertexShader = FACADE_VERTEX + shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n vU = aU; vInfo = aInfo; vRel = position.y - aInfo.x;');
+    shader.vertexShader = FACADE_VERTEX + shader.vertexShader.replace('#include <begin_vertex>', FACADE_VERTEX_MAIN);
     shader.fragmentShader = FACADE_FRAGMENT_PARS + shader.fragmentShader
       .replace('#include <metalnessmap_fragment>', FACADE_FRAGMENT_MAIN)
+      .replace('#include <normal_fragment_maps>', FACADE_NORMAL)
       .replace('#include <emissivemap_fragment>', FACADE_EMISSIVE);
   };
   const wallMesh = new THREE.Mesh(g, wallMat);
@@ -748,19 +621,21 @@ export function buildBalconies(city) {
   for (const s of segs) {
     const len = Math.hypot(s.bx - s.ax, s.by - s.ay);
     const [base, height, seed] = s.b;
-    // balconies mostly face the view (south/east/west); each tower gets its own pattern
+    // balconies face the view (south/east/west) on banded towers; slabs line up with the facade's floor bands
     if (s.ny > 0.35 || len > 28) continue;
-    const everyOther = seed > 0.5;
-    for (let z = base + 3.6 + FLOOR, k = 0; z < base + height - 2.5; z += FLOOR, k++) {
+    if (s.b.length >= 12 && s.b[4] !== 2) continue;          // glass curtain walls have no balconies
+    const fh = s.b.length >= 12 ? s.b[9] : FLOOR, gh = s.b.length >= 12 ? s.b[10] : 3.6;
+    const everyOther = seed > 0.7;
+    for (let z = base + gh + fh, k = 0; z < base + height - 2.5; z += fh, k++) {
       if (everyOther && k % 2) continue;
-      slabs.push({ cx: (s.ax + s.bx) / 2 + s.nx * DEPTH / 2, cy: (s.ay + s.by) / 2 + s.ny * DEPTH / 2, z, len, angle: Math.atan2(s.nx, -s.ny) });
+      slabs.push({ cx: (s.ax + s.bx) / 2 + s.nx * DEPTH / 2, cy: (s.ay + s.by) / 2 + s.ny * DEPTH / 2, z: z - 0.09, len, angle: Math.atan2(s.nx, -s.ny) });
     }
   }
   const slabGeo = new THREE.BoxGeometry(1, 0.18, DEPTH);
   const railGeo = new THREE.BoxGeometry(1, 1.0, 0.04).translate(0, 0.59, DEPTH / 2 - 0.02);
   const slabMesh = new THREE.InstancedMesh(slabGeo, new THREE.MeshStandardMaterial({ color: 0xe8e6e1, roughness: 0.8 }), slabs.length);
   const railMesh = new THREE.InstancedMesh(railGeo, new THREE.MeshStandardMaterial({
-    color: 0x6f8290, roughness: 0.15, metalness: 0.5, transparent: true, opacity: 0.6, depthWrite: false }), slabs.length);
+    color: 0x8fa3a6, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.45, depthWrite: false }), slabs.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   slabs.forEach((sl, i) => {
     q.setFromAxisAngle(up, sl.angle);

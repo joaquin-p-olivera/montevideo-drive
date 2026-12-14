@@ -653,6 +653,56 @@ def walkways(roads, walk_area):
     return paths
 
 
+def narrow_medians(road, walk_area):
+    """Narrow gaps left between carriageways in the street polygon: the rambla's raised median curb (painted
+    yellow). Wide green canteros are real green spaces and stay grass."""
+    road = road.buffer(0)
+    fp = gpd.read_file(config.WORK_DIR / "footprints.gpkg").geometry.union_all()
+    gaps = road.buffer(1.3).buffer(-1.3).difference(road).difference(walk_area).difference(fp)
+    out = [g for g in getattr(gaps, "geoms", [gaps])
+           if g.geom_type == "Polygon" and g.area > 3 and g.area / max(g.length, 1) < 0.6]
+    log.info("medians: %d narrow curbs, %.0f m2", len(out), sum(g.area for g in out))
+    return out
+
+
+def medial_line(poly, res=0.1):
+    """Smooth centerline of a long thin polygon (skeleton of a 10 cm raster, walked end to end and smoothed)."""
+    from skimage.morphology import skeletonize
+    from rasterio import features
+    from rasterio.transform import from_origin
+    x0, y0, x1, y1 = poly.bounds
+    w, h = int((x1 - x0) / res) + 3, int((y1 - y0) / res) + 3
+    if w * h > 4e7:
+        return None
+    mask = features.rasterize([(poly, 1)], out_shape=(h, w), transform=from_origin(x0 - res, y1 + res, res, res)).astype(bool)
+    sk = skeletonize(mask)
+    rr, cc = np.nonzero(sk)
+    if len(rr) < 5:
+        return None
+    pts = np.column_stack([x0 - res + (cc + 0.5) * res, y1 + res - (rr + 0.5) * res])
+    # walk from one end: start at the point farthest from the centroid, then repeatedly take the nearest unvisited
+    from scipy.spatial import cKDTree
+    tree = cKDTree(pts)
+    start = int(np.argmax(np.linalg.norm(pts - pts.mean(axis=0), axis=1)))
+    seen = np.zeros(len(pts), bool)
+    order, cur = [start], start
+    seen[start] = True
+    while True:
+        d, idx = tree.query(pts[cur], k=min(12, len(pts)))
+        nxt = [j for dd, j in zip(np.atleast_1d(d), np.atleast_1d(idx)) if not seen[j] and dd < 0.5]
+        if not nxt:
+            break
+        cur = nxt[0]
+        seen[cur] = True
+        order.append(cur)
+    line = pts[order][::3]
+    if len(line) < 4:
+        return None
+    k = 7
+    sm = np.array([line[max(0, i - k):i + k + 1].mean(axis=0) for i in range(len(line))])
+    return LineString(sm).simplify(0.03)
+
+
 def to_local(obj, origin):
     ox, oy = origin[0], origin[1]
     if isinstance(obj, Polygon):
@@ -689,6 +739,17 @@ def main():
     network = snap_network(split_carriageways(traffic_network(roads)), roads, centers, ortho)
     walk_area = unary_union(list(load("cb_v_sig_aceras").geometry) + list(load("cb_AceraRambla").geometry))
     walks = [w for w in walkways(roads, walk_area) if inner.contains(w.centroid)]
+    gaps = narrow_medians(road, walk_area)
+    # the gap is paved (asphalt fill, see export_web.py); the curb itself is ~0.4 m wide along its middle
+    curbs = []
+    for m in gaps:
+        line = medial_line(m)
+        if line is not None and line.length > 3:
+            c = line.buffer(0.18, cap_style=2, join_style=1)
+            curbs += [g for g in getattr(c, "geoms", [c]) if g.geom_type == "Polygon" and g.area > 0.3]
+    loc = lambda geom: [[round(x - origin[0], 2), round(y - origin[1], 2)] for x, y in geom.exterior.coords]
+    medians = [loc(c) for c in curbs]
+    median_fill = [loc(m) for m in gaps]
     walk_out = [[[round(x - origin[0], 2), round(y - origin[1], 2)] for x, y in w.coords] for w in walks]
     rambla = unary_union(list(load("cb_AceraRambla").geometry))
     benches, bins = benches_and_bins(walks, unary_union(list(roads.geometry)), rambla)
@@ -712,7 +773,8 @@ def main():
                  "pts": [[x - origin[0], y - origin[1]] for x, y in r.geometry.coords]} for _, r in roads.iterrows()]
     out = {"markings": [{"color": c, "poly": to_local(p, origin)} for c, p in marks],
            "lights": lights, "network": network, "surfaces": surfaces, "walkways": walk_out,
-           "furniture": furniture}
+           "furniture": furniture,
+           "medians": medians, "median_fill": median_fill}
     (config.WORK_DIR / "street_details.json").write_text(json.dumps(out))
     log.info("walkways %d (%.1f km)", len(walks), sum(w.length for w in walks) / 1000)
     log.info("markings %d (crossings %d, lanes %d), traffic lights %d at %d intersections, network %d polylines",

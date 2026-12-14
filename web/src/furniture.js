@@ -147,3 +147,28 @@ export function buildFurniture(furniture) {
   console.info('[furniture] name signs', signs.length, 'pare', stops.length, 'benches', benches.length, 'bins', bins.length);
   return meshes;
 }
+
+// Raised median curbs between carriageways (the rambla's yellow-painted cantero), 0.18 m high.
+export function buildMedians(medians, ground) {
+  const pos = [];
+  const H = 0.18;
+  for (const ring of medians || []) {
+    const pts = ring.slice(0, -1).map(([x, y]) => new THREE.Vector2(x, y));
+    if (pts.length < 3) continue;
+    const zs = pts.map((p) => ground.heightAt(p.x, p.y) + H);
+    const tris = THREE.ShapeUtils.triangulateShape(pts, []);
+    for (const t of tris) for (const k of t) pos.push(...toThree(pts[k].x, pts[k].y, zs[k]).toArray());
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      const za = zs[i], zb = zs[(i + 1) % pts.length];
+      const A0 = toThree(a.x, a.y, za - H - 0.05), A1 = toThree(a.x, a.y, za), B0 = toThree(b.x, b.y, zb - H - 0.05), B1 = toThree(b.x, b.y, zb);
+      pos.push(...A0.toArray(), ...B0.toArray(), ...B1.toArray(), ...A0.toArray(), ...B1.toArray(), ...A1.toArray());
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xd9b23a, roughness: 0.75, side: THREE.DoubleSide }));
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  return mesh;
+}

@@ -16,7 +16,8 @@ import { loadCarModels, setCarLightsNight } from './cars.js';
 import { Traffic, TrafficLights } from './traffic.js';
 import { Pedestrians } from './pedestrians.js';
 import { attachFog, fogUniforms } from './fog.js';
-import { buildFurniture } from './furniture.js';
+import { buildFurniture, buildMedians } from './furniture.js';
+import { buildBuildingDetails } from './bdetails.js';
 
 const ASSETS = './assets';
 const BUILD_ID = window.BUILD_ID || 'dev';
@@ -228,6 +229,8 @@ async function main() {
   const people = new Pedestrians(props.walkways || [], Number(params.get('people') ?? (QUALITY === 'high' ? 160 : 70)));
   scene.add(...people.meshes);
   scene.add(...buildFurniture(props.furniture));
+  scene.add(buildMedians(props.medians, ground));
+  scene.add(...buildBuildingDetails(props.bdetails));
 
   attachFog(scene);
   const composer = new EffectComposer(renderer);
@@ -395,6 +398,7 @@ async function main() {
       for (let t = 0; t < 4; t += 1 / 15) { traffic.update(1 / 15, t); lights.update(t); people.update(1 / 15, t, camera); }
       setMode('drone'); drone.place(p[0] + (e.lane || 0), p[1], p[2] + height, q[0], q[1], p[2] + height - 1.5); frame(0.016);
     },
+    eye(x, y, h, lx, ly, lh = h) { const g = ground.heightAt(x, y), gl = ground.heightAt(lx, ly); setMode('drone'); drone.place(x, y, g + h, lx, ly, gl + lh); frame(0.016); },
     sim(seconds = 4) { for (let t = 0; t < seconds; t += 1 / 15) { traffic.update(1 / 15, t); lights.update(t); people.update(1 / 15, t, camera); } frame(0.016); },
     render() { frame(0.016); },
     info: () => renderer.info.render,

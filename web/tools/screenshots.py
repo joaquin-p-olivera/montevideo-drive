@@ -39,6 +39,13 @@ VIEWS = {
     "rsl": ["app.hour(17.5)", "app.sim(20)", "app.view(15, -80, 7, 84, -42, 3)"],
     "rsl_top": ["app.hour(17.5)", "app.sim(20)", "app.view(30, -110, 60, 84, -42, 0)"],
     "rambla_e": ["app.hour(17.5)", "app.sim(20)", "app.view(200, 0, 6, 300, 40, 3)"],
+    "sv_rambla": ["app.hour(15.5)", "app.sim(10)", "app.eye(245, 50, 2.5, 420, 95, 6)"],
+    "sv_solano1368": ["app.hour(15.5)", "app.sim(10)", "app.eye(48, 28, 2.5, 95, -45, 2)"],
+    "sv_solano1420": ["app.hour(15.5)", "app.sim(10)", "app.eye(-30, 118, 2.5, -110, 250, 25)"],
+    "sv_houses": ["app.hour(15.5)", "app.sim(5)", "app.eye(-81, 87, 1.7, -130, 56, 3)"],
+    "sv_asturias": ["app.hour(15.5)", "app.sim(5)", "app.eye(229, 140, 1.7, 256, 86, 4)"],
+    "sv_leopardi": ["app.hour(15.5)", "app.sim(5)", "app.eye(-485, 318, 1.7, -479, 378, 4)"],
+    "roofs": ["app.hour(15.5)", "app.eye(-120, 60, 40, -40, 160, 10)"],
     "close": ["app.view(-40, 230, 25, -1, 280, 40)"],
     "night": ["app.hour(21.5)", "app.view(170, -420, 90, -10, 240, 30)"],
 }

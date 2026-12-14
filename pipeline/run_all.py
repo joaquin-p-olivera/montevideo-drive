@@ -18,7 +18,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger("run_all")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-STEPS = ["wfs", "lidar", "area", "roofer", "meshes", "parking", "streets", "props", "web", "verify"]
+STEPS = ["wfs", "lidar", "area", "roofer", "meshes", "parking", "streets", "props", "facades", "web", "verify"]
 
 
 def run(cmd, env=None):
@@ -66,6 +66,10 @@ def step_streets():
 
 def step_props():
     run([sys.executable, "refine_props.py"])
+
+
+def step_facades():
+    run([sys.executable, "facades.py"])
 
 
 def step_web():
