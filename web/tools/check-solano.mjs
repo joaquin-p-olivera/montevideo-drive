@@ -18,17 +18,22 @@ for (const mesh of meshes) {
   if (mesh.isInstancedMesh) assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
 }
 assert.ok(sign.material.map.isCanvasTexture);
+assert.deepEqual(sign.userData.labels.slice().sort(), [
+  "Las Brisas", "Bocatti", "express", "laika", "ÓPTICA", "FIAMBRERÍA SAN PEDRO", "HURACÁN", "ACTITUD", "OLAPLEX",
+].sort());
+assert.ok(sign.geometry.attributes.uv.array.every(v => v >= 0 && v <= 1));
 assert.deepEqual(parts.userData.solanoAnchors.sort((a, b) => a - b), [
-  597, 597, 745, 856, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1187, 1189, 1193, 1196, 1208, 1209,
+  597, 597, 745, 856, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1050, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209,
 ]);
-assert.ok(glass.count > 0 && parts.count + glass.count < 2000);
+assert.ok(glass.count > 0 && parts.count + glass.count < 2600);
 assert.ok(glass.instanceMatrix.array.every(Number.isFinite));
 assert.ok(parts.instanceMatrix.array.every(Number.isFinite));
 console.log(new Set(parts.userData.solanoAnchors).size, "buildings,", parts.count + glass.count, "instances");
 // A later municipal roof must supersede the approximate commercial corner.
 const replacement = new Ground(city);
 replacement.roofTop = ground.roofTop.slice();
-assert.equal(solanoDetails(city, replacement).length, meshes.length - 1);
+const renewed = solanoDetails(city, replacement);
+assert.ok(!renewed.find(m => m.name === "Solano signs").userData.labels.includes("express"));
 assert.equal(replacement.height, city.arrays.height);
 assert.equal(ground.roofAt(-77.6, 175.7), 0);
 assert.ok(ground.roofAt(-99, 174) > 0);
