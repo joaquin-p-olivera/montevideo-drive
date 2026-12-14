@@ -4,6 +4,8 @@ Modelo 3D navegable de Montevideo construido a partir de datos abiertos de la In
 
 La demo actual cubre un rectángulo de 400 × 880 m en **Buceo**: desde la zona de More Buceo (Av. Rivera y Av. Solano López) hasta la rambla y la Playa del Buceo.
 
+**Demo en línea:** https://joaquin-p-olivera.github.io/montevideo-drive/
+
 ## Cómo está organizado
 
 ```
@@ -23,7 +25,7 @@ Las dos partes se comunican solo a través de `web/public/assets/`: el pipeline 
 | Parcelas, aceras, vías, manzanas, espacios públicos, rambla | WFS `mapstore-base` de la IM | huellas de edificios, calles y veredas |
 | Árboles (especie y altura), luminarias, contenedores, paradas | WFS `mapstore-tematicas` de la IM | objetos de la calle |
 
-Los datos de la IM tienen su propia licencia y **no se incluyen en el repo**: el LiDAR se descarga a mano y las capas WFS las baja `pipeline/fetch_wfs.py`.
+Los datos crudos de la IM **no se incluyen en el repo**: el LiDAR se descarga a mano y las capas WFS las baja `pipeline/fetch_wfs.py`. Sí se incluyen los assets derivados que usa la web (`web/public/assets/`, ~7 MB), para que GitHub Pages pueda servirlos. Datos: © Intendencia de Montevideo, publicados como datos abiertos; se reutilizan con atribución.
 
 ## Pipeline (Python)
 
@@ -57,6 +59,8 @@ npm install
 npm run build      # genera public/app.js
 npm run serve      # http://localhost:8765
 ```
+
+Cada push a `main` que toque `web/` se publica solo en GitHub Pages (`.github/workflows/pages.yml`).
 
 - `src/data.js`: carga y decodifica los assets; consultas de altura del terreno y edificios.
 - `src/world.js`: terreno, edificios con fachadas procedurales, calles, mar, alrededores y nubes.

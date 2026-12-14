@@ -3,9 +3,8 @@ data/
 *.laz
 *.las
 
-# Generated web build and assets
+# Generated web build (assets in web/public/assets are committed so GitHub Pages can serve them)
 web/public/app.js
-web/public/assets/
 web/shots/
 web/node_modules/
 

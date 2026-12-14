@@ -25,6 +25,8 @@
   #help .car, #help[data-mode="car"] .drone { display: none; }
   #help[data-mode="car"] .car { display: block; }
   #help.hidden { display: none; }
+  #help .credits { margin-top: 6px; font-size: 12px; opacity: .8; }
+  #help a { color: var(--text); }
   #mapbox { right: 12px; bottom: 12px; padding: 6px; }
   #minimap { display: block; width: 130px; height: 286px; border-radius: 6px; cursor: crosshair; }
   #hud { right: 12px; top: 12px; text-align: right; font-variant-numeric: tabular-nums; }
@@ -50,6 +52,7 @@
   <div class="drone"><b>Dron</b> · arrastrá para mirar · <b>WASD</b> mover · <b>E/Espacio</b> subir · <b>Q</b> bajar · <b>Shift</b> rápido · rueda: velocidad</div>
   <div class="car"><b>Auto</b> · <b>W/S</b> acelerar/frenar · <b>A/D</b> girar · <b>Espacio</b> freno · <b>Shift</b> más rápido</div>
   <div>Clic en el minimapa para ir a un lugar · <b>H</b> ocultar ayuda</div>
+  <div class="credits">Datos: Intendencia de Montevideo (LiDAR 2024, SIG) · Texturas: Poly Haven (CC0) · <a href="https://github.com/joaquin-p-olivera/montevideo-drive">código</a></div>
 </div>
 <div id="mapbox" class="panel"><canvas id="minimap" width="200" height="440"></canvas></div>
 <script src="./app.js"></script>
