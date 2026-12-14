@@ -23,3 +23,19 @@ for (const key of ['gates','garages']) {
     }
   });
 }
+
+const {buildBuildingDetails} = await import('../src/bdetails.js');
+const d = props.bdetails;
+const details = buildBuildingDetails(d);
+assert.equal(details.length,9);
+for (const m of details) {
+  assert.ok(m.isInstancedMesh && m.instanceMatrix.array.every(Number.isFinite));
+  for (const a of Object.values(m.geometry.attributes)) assert.ok(a.array.every(Number.isFinite));
+  if (m.material.vertexColors) assert.equal(m.geometry.attributes.color.count,m.geometry.attributes.position.count);
+}
+for (const type of [0,1]) {
+  const keys = new Set(d.doors.filter(p=>p[4]===type).map(p=>p.join(',')));
+  const [frame,leaf] = details.slice(type*2,type*2+2);
+  assert.equal(frame.count,keys.size);
+  assert.deepEqual(frame.instanceMatrix.array,leaf.instanceMatrix.array);
+}
