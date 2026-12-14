@@ -179,6 +179,8 @@ function addGroundDetail(material, repeat) {
         // ground inside the paved mask that no road/sidewalk mesh covers (gaps in the IM sidewalk layer,
         // driveways, lots): plain grey paving, never the photo with its parked cars
         float pav = smoothstep(0.3, 0.9, vPaved) * (1.0 - smoothstep(0.004, 0.03, greenness));
+        // levelled setbacks at the foot of facades (aPaved 2): paving even where the photo is green
+        pav = max(pav, smoothstep(1.2, 1.8, vPaved));
         vec3 plain = pv * (0.26 / max(pl, 0.02)) * vec3(0.98, 0.97, 0.95);
         c = mix(c, plain, pav * 0.95);
         #ifdef GROUND_DEBUG
@@ -269,7 +271,7 @@ export function buildTerrain(city, ground, ortho) {
   }
   console.info('[world] terrain quads', (nx - 1) * (ny - 1) - skipped, 'skipped', skipped);
   const paved = new Float32Array(nx * ny);
-  for (let k = 0; k < nx * ny; k++) paved[k] = (ground.flags[k] & 4) ? 1 : 0;
+  for (let k = 0; k < nx * ny; k++) paved[k] = (ground.flags[k] & 8) ? 2 : (ground.flags[k] & 4) ? 1 : 0;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(worldUV(pos, city.size), 2));
@@ -423,6 +425,12 @@ export function buildBuildings(city, ortho, uniforms) {
   wallU.set(a.wall_u); wallU.set(steepU, a.wall_u.length);
   const bld = [...a.wall_bld, ...steepB];
   const n = wallLocal.length / 3;
+  // Facade skirt: walls end exactly at the building base; carry their bottom 1.5 m lower so the
+  // terrain can be levelled to the sidewalk at the foot of a facade without opening a slit.
+  for (let i = 0; i < a.wall_pos.length / 3; i++) {
+    const base = city.buildings[bld[i]][0];
+    if (wallLocal[i * 3 + 2] < base + 0.05) wallLocal[i * 3 + 2] = base - 1.5;
+  }
   const pos = localToThreeArray(wallLocal);
   const info = new Float32Array(n * 4), style = new Float32Array(n * 4), col = new Float32Array(n * 4);
   const front = a.wall_front;
@@ -460,6 +468,8 @@ export function buildBuildings(city, ortho, uniforms) {
   wallMat.onBeforeCompile = (shader) => {
     shader.uniforms.uNight = uniforms.uNight;
     shader.uniforms.uBrick = { value: brickTex };
+    shader.uniforms.uBrickNor = { value: loadTiled('brick_wall_02_nor', false) };
+    shader.uniforms.uPlasterNor = { value: loadTiled('clay_plaster_nor', false) };
     shader.vertexShader = FACADE_VERTEX + shader.vertexShader.replace('#include <begin_vertex>', FACADE_VERTEX_MAIN);
     shader.fragmentShader = FACADE_FRAGMENT_PARS + shader.fragmentShader
       .replace('#include <metalnessmap_fragment>', FACADE_FRAGMENT_MAIN)
@@ -499,14 +509,70 @@ function pbrMaterial(name, fallback, { color = 0xffffff, normalScale = 1, neutra
   return mat;
 }
 
+// Curb direction field: the longest horizontal edge of every curb triangle, hashed on an 8 m grid.
+function curbDirections(a) {
+  const p = a.curb_pos, idx = a.curb_idx, grid = new Map(), CELL = 8;
+  if (!p || !idx) return { near: () => 0 };
+  for (let t = 0; t < idx.length; t += 3) {
+    let best = 0, ang = 0, mx = 0, my = 0;
+    for (let e = 0; e < 3; e++) {
+      const i = idx[t + e] * 3, j = idx[t + (e + 1) % 3] * 3;
+      const dx = p[j] - p[i], dy = p[j + 1] - p[i + 1], l = Math.hypot(dx, dy);
+      if (l > best) { best = l; ang = Math.atan2(dy, dx); mx = (p[i] + p[j]) / 2; my = (p[i + 1] + p[j + 1]) / 2; }
+    }
+    if (best < 0.5) continue;
+    const key = `${Math.floor(mx / CELL)},${Math.floor(my / CELL)}`;
+    if (!grid.has(key)) grid.set(key, []);
+    grid.get(key).push([mx, my, ang]);
+  }
+  return {
+    near(x, y) {
+      const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL);
+      let best = Infinity, ang = 0;
+      for (let r = 0; r <= 2 && best === Infinity; r++)
+        for (let di = -r; di <= r; di++) for (let dj = -r; dj <= r; dj++) {
+          for (const [sx, sy, a2] of grid.get(`${ci + di},${cj + dj}`) || []) {
+            const d = (sx - x) ** 2 + (sy - y) ** 2;
+            if (d < best) { best = d; ang = a2; }
+          }
+        }
+      return ang;
+    },
+  };
+}
+
+// Non-indexed three.js positions -> uv in a frame turned with the nearest curb (per triangle, so
+// neighbouring triangles along one street share a continuous tiling).
+function streetAlignedUV(pos, dirs, scale) {
+  const n = pos.length / 3, uv = new Float32Array(n * 2);
+  for (let t = 0; t < n; t += 3) {
+    let cx = 0, cy = 0;
+    for (let k = 0; k < 3; k++) { cx += pos[(t + k) * 3]; cy += -pos[(t + k) * 3 + 2]; }
+    const a = dirs.near(cx / 3, cy / 3), c = Math.cos(a), s = Math.sin(a);
+    for (let k = 0; k < 3; k++) {
+      const x = pos[(t + k) * 3], y = -pos[(t + k) * 3 + 2];
+      uv[(t + k) * 2] = (x * c + y * s) / scale;
+      uv[(t + k) * 2 + 1] = (-x * s + y * c) / scale;
+    }
+  }
+  return uv;
+}
+
+function localXY(pos) {
+  const n = pos.length / 3, out = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { out[i * 2] = pos[i * 3]; out[i * 2 + 1] = -pos[i * 3 + 2]; }
+  return out;
+}
+
 // Keep the original city UVs outside the surveyed sidewalk strips. Project
 // per fragment so triangles spanning an intersection cannot stretch the tiles.
 function alignSolanoTiles(material) {
   const base = material.onBeforeCompile;
   material.onBeforeCompile = shader => {
     base(shader);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
-      vec2 delta = vMapUv*1.85 - vec2(-33.72234,116.12997);
+    shader.vertexShader = 'attribute vec2 aLocalXY;\nvarying vec2 vLocalXY;\n' + shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vLocalXY = aLocalXY;');
+    shader.fragmentShader = 'varying vec2 vLocalXY;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+      vec2 delta = vLocalXY - vec2(-33.72234,116.12997);
       vec2 local = vec2(dot(delta,vec2(-.59271852,.80540968)),
                         dot(delta,vec2(.80540968,.59271852)));
       float lateral = abs(local.y);
@@ -548,9 +614,17 @@ export function buildStreets(city) {
     const posKey = key === 'road_concrete' ? 'road_pos' : `${key}_pos`;
     let g = indexedGeometry(a[posKey], key === 'curb' ? a[`${key}_idx`] : faceUp(a[posKey], a[`${key}_idx`]));
     if (key === 'curb') g = g.toNonIndexed(); // flat normals: the curb's top and face must not share smoothed normals
-    if (scale) g.setAttribute('uv', new THREE.BufferAttribute(worldUV(g.attributes.position.array, city.size, scale), 2));
-    if (key === 'sidewalk') alignSolanoTiles(mat);
-    g.computeVertexNormals();
+    if (key === 'sidewalk') {
+      // Baldosas run square to the street: every triangle gets the direction of the nearest curb.
+      g.computeVertexNormals();
+      g = g.toNonIndexed();
+      g.setAttribute('uv', new THREE.BufferAttribute(streetAlignedUV(g.attributes.position.array, curbDirections(a), scale), 2));
+      g.setAttribute('aLocalXY', new THREE.BufferAttribute(localXY(g.attributes.position.array), 2));
+      alignSolanoTiles(mat);
+    } else {
+      if (scale) g.setAttribute('uv', new THREE.BufferAttribute(worldUV(g.attributes.position.array, city.size, scale), 2));
+      g.computeVertexNormals();
+    }
     const m = new THREE.Mesh(g, mat);
     m.receiveShadow = true;
     m.name = key;

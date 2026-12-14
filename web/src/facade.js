@@ -29,6 +29,8 @@ vU = aU; vInfo = aInfo; vStyle = aStyle; vCol = aCol; vRel = position.y - aInfo.
 export const FACADE_FRAGMENT_PARS = /* glsl */`
 uniform float uNight;
 uniform sampler2D uBrick;
+uniform sampler2D uBrickNor;
+uniform sampler2D uPlasterNor;
 varying float vU;
 varying float vRel;
 varying vec4 vInfo;
@@ -48,6 +50,55 @@ float band(float x, float a, float b) {
 }
 // 1 inside [a,b] with soft edges of width e (in the units of x), antialiased
 float box1(float x, float a, float b) { return band(x, a, b); }
+float sstrip(float x, float width) {
+  float aa = max(.002, fwidth(x));
+  return 1. - smoothstep(width - aa, width + aa, abs(x));
+}
+// Shop interior seen through the glazing (ported from the Solano shop glass): ceiling light strips,
+// a lit back wall with pools of light and, in most shops, a nearer layer of display shelves.
+float shopLight(vec2 pane, vec2 size, vec3 rayIn, float h) {
+  vec2 slope = rayIn.xy / max(rayIn.z, .05);
+  vec2 hit = abs(step(vec2(0.), slope) - pane) * size / max(abs(slope), vec2(.00001));
+  float depth = min(3.4, min(hit.x, hit.y));
+  vec2 p = pane * size + slope * depth;
+  float ceiling = step(size.y - .001, p.y);
+  float floorHit = 1. - step(.001, p.y);
+  float back = step(3.399, depth);
+  float edge = min(min(p.x, size.x - p.x), min(p.y, size.y - p.y));
+  float light = .11 + .22 * p.y / size.y + .16 * back * smoothstep(0., .45, edge);
+  light *= .58 + .42 * smoothstep(0., .5, depth);
+  light += ceiling * (sstrip(depth - .7, .045) + sstrip(depth - 2.6, .045)) * 3.;
+  light += floorHit * .08;
+  vec2 wall = p / size;
+  float pool = sin(3.14159 * wall.x * ceil(size.x * .65));
+  light *= 1. - .66 * back * (1. - pool * pool * wall.y);
+  light += back * .45 * pow(abs(pool), 6.) * smoothstep(.46, 1., wall.y);
+  light *= 1. - .7 * back * sstrip(p.y - .1, .08);
+  vec2 front = pane * size + slope * .48;
+  float shelf = sstrip(front.y - .64, .026) + sstrip(front.y - 1.05, .026);
+  float rim = sstrip(front.y - 1.21, .018);
+  float visible = step(.35, fract(h * 5.3)) * smoothstep(.48, .52, depth);
+  light = mix(light, .08 + .13 * front.y + .7 * shelf, visible * (1. - smoothstep(1.17, 1.22, front.y)));
+  float cell = floor(front.x * 5.);
+  float variation = fract(sin(cell * 37.2 + h * 11.0) * 164.3);
+  float profile = .09 + .13 * variation;
+  float row = mod(front.y - .64, .41);
+  float mask = smoothstep(.03, .06, row) * (1. - smoothstep(profile, profile + .03, row));
+  mask *= 1. - smoothstep(.34, .49, abs(fract(front.x * 5.) - .5));
+  light *= 1. - .88 * visible * mask * step(.64, front.y) * step(front.y, 1.2);
+  light += visible * (rim + .12 * sstrip(front.y - .88, .19));
+  return light;
+}
+// colour of the goods on the display shelves (same cells as the silhouettes in shopLight)
+vec3 shopGoods(vec2 pane, vec2 size, vec3 rayIn, float h) {
+  vec2 slope = rayIn.xy / max(rayIn.z, .05);
+  vec2 front = pane * size + slope * .48;
+  float cell = floor(front.x * 5.) + 17.0 * floor((front.y - .64) / .41);
+  float v = fract(sin(cell * 37.2 + h * 11.0) * 164.3);
+  vec3 c = 0.55 + 0.45 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + v));
+  float onShelf = step(.35, fract(h * 5.3)) * step(.64, front.y) * step(front.y, 1.2);
+  return mix(vec3(1.0), c, onShelf * 0.75);
+}
 vec3 roomColor(vec2 cell, vec3 dims, vec3 r, float h) {
   vec3 d = r / dims;
   d.z = max(d.z, 1e-3);
@@ -70,6 +121,10 @@ vec2 facadeCell;
 vec3 facadeRoom;
 float facadeShop;
 float facadeGlass;   // 1 on curtain-wall towers (style 3)
+float facadeWall;    // 0..1 opaque wall share (for the masonry normal map)
+float facadeMat;     // material id of the wall
+float facadeTexFade; // texture detail fade with distance
+float facadeFacing;  // how squarely the view meets the wall (shop interiors)
 float facadeH;       // relief height (m) for the bump term: wall 0, reveals/glass negative, sills/slabs positive
 float facadeDetail;
 `;
@@ -133,8 +188,9 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
       wallCol = mix(wallCol * 0.8, pow(signCol, vec3(2.2)) * 0.8, sign);
       frameCol = vec3(0.18, 0.19, 0.2);
       facadeCell = vec2(cell, -1.0);
-      roomCell = vec2(fx, clamp(rel / gh, 0.0, 1.0));
-      roomDims = vec3(sp, gh, 6.0);
+      // pane coordinates over the glazed opening itself (0.06..0.94 of the bay, 0.35 m up to the sign)
+      roomCell = vec2((fx - 0.06) / 0.88, (rel - 0.35) / max(signBot - 0.47, 0.5));
+      roomDims = vec3(sp * 0.88, max(signBot - 0.47, 0.5), 3.4);
       facadeH = -0.12 * glass + 0.04 * sign;
       detail = clamp(1.0 - fwidth(x) * 3.0, 0.0, 1.0);
       if (shutter > 0.0) wallCol = mix(wallCol, vec3(0.42, 0.43, 0.44) * (0.85 + 0.15 * step(0.5, fract(rel * 8.0))), shutter);
@@ -267,6 +323,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   // average appearance when the pattern is too small on screen to resolve
   float avgCov = style == 3 ? 0.75 : (style == 2 && front > 0.5 ? 0.45 : (rel < gh ? 0.2 : 0.3));
   float glassAmt = mix(avgCov * (parapet ? 0.0 : 1.0), facadeWin, detail);
+  facadeWall = 1.0 - glassAmt; facadeMat = float(mat); facadeTexFade = texFade;
   shutter *= detail; frame *= detail; bars *= detail;
 #ifdef OFF_BARS
   bars = 0.0;
@@ -292,10 +349,20 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
 #ifdef OFF_ROOM
   roomFade = 0.0;
 #endif
+  facadeFacing = smoothstep(0.08, 0.8, rayW.z);
   if (roomFade > 0.05 && rayW.z > 0.0) {
-    facadeRoom = roomColor(clamp(roomCell, 0.0, 1.0), roomDims, rayW, h1);
-    if (facadeShop > 0.5) facadeRoom *= vec3(1.15, 1.08, 0.95);
-    glass = mix(glass, style == 3 ? mix(glassTint, facadeRoom * 0.6, 0.35) : facadeRoom * (style == 2 ? 0.45 : 0.55), roomFade);
+    if (facadeShop > 0.5) {
+      // lit shop interior: emitted (see FACADE_EMISSIVE); the pane itself stays dark and glossy
+      vec3 tint = h1 < 0.5 ? vec3(1.0, 0.93, 0.80) : (h1 < 0.8 ? vec3(0.92, 0.95, 1.0) : vec3(1.0, 0.85, 0.62));
+      vec2 pane = clamp(roomCell, 0.0, 1.0);
+      facadeRoom = tint * shopGoods(pane, roomDims.xy, rayW, h1) * shopLight(pane, roomDims.xy, rayW, h1) * roomFade;
+      glass = mix(glass, vec3(0.02, 0.025, 0.03), roomFade);
+    } else {
+      facadeRoom = roomColor(clamp(roomCell, 0.0, 1.0), roomDims, rayW, h1);
+      glass = mix(glass, style == 3 ? mix(glassTint, facadeRoom * 0.6, 0.35) : facadeRoom * (style == 2 ? 0.45 : 0.55), roomFade);
+    }
+  } else if (facadeShop > 0.5) {
+    facadeRoom = vec3(0.12, 0.11, 0.09);   // distant shops: an even warm glow
   }
   vec3 shutterCol = fHash(vec2(seed, 9.0)) > 0.4 ? vec3(0.80, 0.78, 0.72) : vec3(0.45, 0.33, 0.22);
   shutterCol = pow(shutterCol, vec3(2.2)) * (0.85 + 0.15 * mix(0.7, band(fract(rel * 18.0), 0.0, 0.7), 1.0 - smoothstep(0.08, 0.25, fwidth(rel * 18.0))));
@@ -341,6 +408,22 @@ export const FACADE_NORMAL = /* glsl */`
     vec3 grad = sign(det) * (dH.x * R1 + dH.y * R2);
     normal = normalize(abs(det) * normal - grad);
   }
+  // masonry relief from the plaster / brick normal maps, faded with distance, walls only
+  float kt = facadeWall * facadeTexFade;
+#ifdef OFF_BUMP
+  kt = 0.0;
+#endif
+  if (kt > 0.02) {
+    vec3 upT = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+    vec3 T = cross(upT, normal);
+    if (dot(T, T) > 0.01) {
+      T = normalize(T);
+      vec3 B = cross(normal, T);
+      bool brickWall = facadeMat > 0.5 && facadeMat < 1.5;
+      vec3 tn = (brickWall ? texture2D(uBrickNor, vMapUv).xyz : texture2D(uPlasterNor, vMapUv * 1.6).xyz) * 2.0 - 1.0;
+      normal = normalize(normal + (T * tn.x + B * tn.y) * (brickWall ? 0.9 : 0.45) * kt);
+    }
+  }
 }
 `;
 
@@ -348,10 +431,14 @@ export const FACADE_EMISSIVE = /* glsl */`
 #include <emissivemap_fragment>
 {
   float h2 = fHash(facadeCell * 1.37 + floor(vInfo.z * 4096.0 + 0.5) / 4096.0 * 53.0);
-  float litProb = facadeShop > 0.5 ? 0.6 : (facadeGlass > 0.5 ? 0.21 : 0.26);
+  float litProb = facadeGlass > 0.5 ? 0.21 : 0.26;
   float lit = step(1.0 - litProb, h2) * facadeWin * uNight;
   vec3 warm = mix(vec3(1.0, 0.72, 0.42), vec3(0.85, 0.9, 1.0), step(0.8, fHash(facadeCell + 7.0)));
-  if (facadeGlass > 0.5) {
+  if (facadeShop > 0.5) {
+    // shops are lit by day too; at night a few stay dark (closed without shutter)
+    float open = step(0.15, fract(h2 * 7.0));
+    totalEmissiveRadiance += facadeRoom * facadeWin * facadeFacing * mix(0.55, 1.25 * open, uNight);
+  } else if (facadeGlass > 0.5) {
     // Behind tinted curtain-wall glass a lit flat reads as a soft, even glow (curtains, ceiling light),
     // not a box-shaped room: flatten the interior map, dim it through the tint, keep slabs dark.
     vec3 tone = mix(vec3(1.0, 0.74, 0.46), vec3(0.95, 0.88, 0.78), step(0.85, fHash(facadeCell + 7.0)));
