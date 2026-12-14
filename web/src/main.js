@@ -21,6 +21,7 @@ import { setupTouch, DynamicResolution } from './touch.js';
 import { buildFurniture, buildMedians, buildCables } from './furniture.js';
 import { buildBuildingDetails } from './bdetails.js';
 import { buildPalms } from './palms.js';
+import { solanoDetails } from './solano.js';
 import { buildHouses } from './houses.js';
 
 const ASSETS = './assets';
@@ -213,6 +214,7 @@ async function main() {
   const ground = new Ground(city);
 
   const atmosphere = new Atmosphere(renderer, scene);
+  scene.add(...solanoDetails(city, ground));
   const terrainMesh = buildTerrain(city, ground, ortho);
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
   scene.add(...buildBuildings(city, ortho, uniforms), ...buildStreets(city), buildBalconies(city));

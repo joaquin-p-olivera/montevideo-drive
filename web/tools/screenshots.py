@@ -19,6 +19,16 @@ OUT = Path(__file__).resolve().parent.parent / "shots"
 
 # name -> list of JS calls run before the screenshot
 VIEWS = {
+    "solano_torre": ["app.hour(14)", "app.eye(-88,201,3,-127,208,12)"],
+    "solano_curva": ["app.hour(14)", "app.eye(-107,224,5,-128,216,14)"],
+    "solano_express": ["app.hour(14)", "app.eye(-77.6,175.7,3,-91.6,177.9,3)"],
+    "solano_rivera_este": ["app.hour(14)", "app.eye(-81.6,220,3,-71.8,199.9,5)"],
+    "solano_rivera_oeste": ["app.hour(14)", "app.eye(-163.4,157.3,3,-173.4,171,9)"],
+    "solano_norte": ["app.hour(14)", "app.eye(-147.6,265.8,3,-142.3,277.1,6)"],
+    "solano_verdi": ["app.hour(14)", "app.eye(-8.8,134.5,3,-22.6,133,4)"],
+    "solano_bocatti": ["app.hour(14)", "app.eye(-29.5,115.5,3,-37.3,97.4,4)"],
+    "solano_plaza": ["app.hour(14)", "app.eye(16.9,49.1,3,2,45.6,5)"],
+    "solano_rambla": ["app.hour(14)", "app.eye(47.4,.8,3,73.6,-6,7)"],
     "solano_verdi": ["app.hour(14)", "app.eye(-44,132,3,-54,126,3)"],
     "solano_centro": ["app.hour(14)", "app.eye(-66,160,3,-52,172,4)"],
     "solano_terraza": ["app.hour(14)", "app.eye(-78,177,3,-65,186,5)"],
@@ -78,7 +88,7 @@ async def main(names, width, height):
         await page.goto(URL)
         await page.wait_for_function("window.appReady === true", timeout=240000)
         if os.getenv("HIDE_HUD") == "1":
-            await page.add_style_tag(content=".panel { display: none !important; }")
+            await page.add_style_tag(content=".panel, #touch { display: none !important; }")
         for name in names:
             for call in VIEWS[name]:
                 if "%s" in call:

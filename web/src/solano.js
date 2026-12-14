@@ -15,6 +15,22 @@ const steel = 0x515154, glass = 0x364551, rust = 0x933e30;
 // Endpoints from projected LoD walls. Each builder works in its own wall plane.
 // Positive depth points out into the street. No changes to roof or collision data.
 const elevations = [
+  // Transverse streets can override the outward normal and the far eave.
+  [868, 6.7, 13.4, 6.8, 22.2, 8.9, verdiCorner, -1, 8],
+  [868, 6.8, 22.2, 6.9, 31, 8, verdiCorner, -1],
+  [745, -5.1, 193, -5.2, 207.4, 25.7, verdiBands, 1, 25.8],
+  [864, 128.2, -16.5, 143.8, -11.7, 75.7, towerLobby],
+  [597, 173, 7.7, 191, 7.4, 13.8, brickHall],
+  [597, 191, 7.4, 210.1, 7, 13.8, brickEntrance, 1, 14.3],
+  [856, 126.1, -88, 127.3, -71.9, 25.5, riveraBrick, -1, 25.6],
+  [879, 91.9, 15.8, 89.9, 21.6, 8.8, orangeCorner, 1],
+  [1208, -20, -13.8, -7.1, -13.8, 7.2, iceCream],
+  [1047, -33.6, 14.2, -13.5, 14, 8.4, greyBlock],
+  [1196, -67.4, -15.1, -58.9, -14.5, 10.7, pairedFlats],
+  [1193, -76, -15.5, -67.7, -14.2, 10.9, pairedFlats],
+  [1189, -85.1, -12.7, -76.2, -12.6, 7.2, redBay],
+  [1187, -93.2, -12.8, -85.4, -12.3, 8, parkHouse],
+  [1209, -176.1, 13.9, -145.9, 13, 16.9, seafront],
   [980, 34.8, -15.4, 44.1, -14.2, 13.3, apartments],
   [978, 25.5, -14.3, 34.7, -13.8, 10, redHouse],
   [982, 53.2, -10.6, 62.6, -10.6, 5.8, bakery],
@@ -36,21 +52,67 @@ const elevations = [
   [980, 44.1, -14.2, 44.6, -22.5, 13.3, partyWall],
 ];
 
-export function solanoDetails(city) {
+function addRetailCorner(city, ground, rows) {
+  // The exported mesh has a gap here. The orthophoto shows one continuous
+  // low roof, with retail on both streets. Never cover a replacement mesh.
+  const infill = [], correction = [];
+  for (let i = 0; i < ground.roofTop.length; i++) {
+    const x = (i % ground.nx + .5)*ground.cell - ground.w/2 - origin[0];
+    const y = ground.h/2 - (Math.floor(i/ground.nx) + .5)*ground.cell - origin[1];
+    const s = x*north[0] + y*north[1], t = x*north[1] - y*north[0];
+    if (s >= 69 && s <= 102 && t < -7 && t > -33) correction.push([i,s,t]);
+    if (s >= 73 && s <= 94 && t >= -29 && t <= -11) infill.push(i);
+  }
+  if (infill.length && infill.every(i => !ground.roofTop[i])) {
+    // A roof plateau at 18.3 m leaked into the exported DTM here. Bound
+    // the sidewalk by the adjacent road grade, retaining the 15 cm curb.
+    const grade = (s,t) => ground.heightAt(...point(s,-4)) + .16 + Math.max(0,-t-11)*.018;
+    const base = grade(86,-11);
+    ground.height = ground.height.slice();
+    ground.roofTop = ground.roofTop.slice();
+    for (const [k,s,t] of correction) {
+      if (!ground.roofTop[k]) ground.height[k] = Math.min(ground.height[k], grade(s,t));
+    }
+    // Curb vertices share XY but not Z. Apply the same displacement to
+    // the upper and lower vertices so the curb keeps its vertical face.
+    for (const key of ['curb_pos', 'sidewalk_pos']) {
+      const points = city.arrays[key] = city.arrays[key].slice();
+      const shifts = new Map(), affected = [];
+      for (let k=0; k<points.length; k+=3) {
+        const x = points[k]-origin[0], y = points[k+1]-origin[1];
+        const s = x*north[0] + y*north[1], t = x*north[1] - y*north[0];
+        if (s<69 || s>102 || t>=-7 || t<=-33) continue;
+        const xy = points[k] + ',' + points[k+1];
+        shifts.set(xy, Math.max(shifts.get(xy) ?? 0, points[k+2] - grade(s,t) - .02));
+        affected.push([k,xy]);
+      }
+      for (const [k,xy] of affected) points[k+2] -= shifts.get(xy);
+    }
+    rows.push([null,73,-11,84,-11,4.4,shops,-1,4.4,base],
+              [null,84,-11,94,-11,4.8,express,-1,4.8,base],
+              [null,94,-29,94,-11,4.8,expressSide,1,4.8,base]);
+    for (const i of infill) ground.roofTop[i] = Math.ceil(base + 4.8);
+  }
+}
+
+export function solanoDetails(city, ground) {
   const boxes = [], panes = [], details = [], anchors = [];
   const {wall_pos: pos, wall_bld: ids} = city.arrays;
   // Check the actual segment, including elevation, in case a future export
   // renumbers parcels or replaces the mesh.
   const candidates = new Map(elevations.map(([id]) => [id, []]));
   for (let i = 0; i < ids.length; i++) candidates.get(ids[i])?.push(3 * i);
-  for (const [id, s, t, end, offset, height, build] of elevations) {
+  const matches = (id, a, b, h) => candidates.get(id).some(i =>
+    Math.hypot(pos[i]-a, pos[i+1]-b, pos[i+2]-city.buildings[id][0]-h) < 0.18);
+  const rows = elevations.filter(([id,s,t,end,offset,h,,,endHeight = h]) =>
+    matches(id, ...point(s,t), h) && matches(id, ...point(end,offset), endHeight));
+  if (rows.some(([id]) => id === 983)) addRetailCorner(city, ground, rows);
+
+  for (const [id, s, t, end, offset, , build, side = Math.sign(t), , z] of rows) {
     const [x, y] = point(s, t), [ex, ey] = point(end, offset);
-    const base = city.buildings[id]?.[0];
-    const matches = (a, b) => candidates.get(id).some(i =>
-      Math.hypot(pos[i]-a, pos[i+1]-b, pos[i+2]-base-height) < 0.18);
-    if (!matches(x, y) || !matches(ex, ey)) continue;
+    const base = z ?? city.buildings[id]?.[0];
     const length = Math.hypot(ex-x, ey-y);
-    const dx = (ex-x)/length, dy = (ey-y)/length, side = Math.sign(t);
+    const dx = (ex-x)/length, dy = (ey-y)/length;
     const angle = Math.atan2(dy, dx);
     // Dimensions use the bottom of each part and its centre in plan.
     function box(u, bottom, depth, w, h, d, color) {
@@ -72,9 +134,11 @@ export function solanoDetails(city) {
       ctx.fillStyle = background; ctx.fillRect(0,0,1024,96);
       ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.font = 'bold italic 76px serif';
       ctx.fillText(text,512,72);
-      ctx.font = 'bold 21px serif';
-      ctx.fillText('PANADERÍA',155,42); ctx.fillText('TRADICIONAL',155,68);
-      ctx.fillText('AUTÉNTICO',860,42); ctx.fillText('ARTESANO',860,68);
+      if (text === 'Las Brisas') {
+        ctx.font = 'bold 21px serif';
+        ctx.fillText('PANADERÍA',155,42); ctx.fillText('TRADICIONAL',155,68);
+        ctx.fillText('AUTÉNTICO',860,42); ctx.fillText('ARTESANO',860,68);
+      }
       const map = new THREE.CanvasTexture(canvas);
       map.colorSpace = THREE.SRGBColorSpace;
       map.anisotropy = 4;
@@ -84,7 +148,10 @@ export function solanoDetails(city) {
       details.push(panel);
     }
     build(box, windowBay, length, sign);
-    anchors.push(id);
+    if (id === 864 && matches(id, ...point(123.6, -24.8), 75.7)) {
+      details.push(...cornerBalconies(city.buildings[id]));
+    }
+    if (id !== null) anchors.push(id);
   }
   function batch(items, material, geometry) {
     const mesh = new THREE.InstancedMesh(geometry, material, items.length);
@@ -295,11 +362,197 @@ function insetHouse(box, bay, w) {
 }
 
 function terrace(box, bay, w) {
-  box(w/2,1.12,.15,w,7.69,.37,0xcdc9b9);
+  box(w/2,1.12,.15,w,7.69,.37,0xca7938);
+  for (const u of [2.2,6,9.6]) bay(u,5.8,1.53,1.96,.48,2);
   bay(w/2,1.35,w-.57,3.57,2.97,6);
   box(w/2,5.2,1.67,w,.27,3.35,ivory);
   for (const h of [5.62,5.96,6.31]) box(w/2,h,3.28,w,.045,.055,steel);
   for (let i=0; i<10; i++) box((i+.5)*w/10,5.45,3.28,.05,.87,.055,steel);
-  box(w/2,1.17,4.1,w,.89,.25,0x683c32);
-  for (let i=0; i<38; i++) box((i+.5)*w/38,2,4.1,.033,2.27,.045,shadow);
+  box(w/2,4.73,3.13,w,.74,.54,0x948d80);
+
+}
+
+function verdiCorner(box, bay, w) {
+  box(w/2,.45,.08,w,7.51,.2,0x7d7366);
+  box(w/2,5.14,.44,w,.23,.92,0x524841);
+  for (const u of [w*.24,w*.75]) {
+    bay(u,5.59,2.4,1.8,.28,2);
+    bay(u,2.36,2.32,2.31,.34,3);
+  }
+  for (let i=0; i<34; i++) box((i+.5)*w/34,2,1.17,.033,2.49,.05,steel);
+}
+
+function verdiBands(box, bay, w) {
+  box(w/2,0,.09,w,25.64,.21,0xbdbfc2);
+  box(w/2,0,.22,w,3.75,.36,0x646770);
+  for (let j=0; j<7; j++) {
+    const z = 3.76+j*3.1;
+    box(w/2,z,.43,w,.68,.91,0x93989e);
+    for (const u of [3.4,10.87]) bay(u,z+.8,4.81,1.93,.36,3);
+  }
+}
+
+function brickHall(box, bay, w) {
+  box(w/2,0,.42,w,13.75,1,0x873e2f);
+  box(w/2,1.03,1,w,.55,.24,ivory);
+  for (const u of [w*.24,w*.76]) bay(u,1.79,w*.45,3.08,1.06,5);
+  for (const z of [3.1,4.89,10.74]) box(w/2,z,1.22,w,.082,.11,ivory);
+}
+
+function brickEntrance(box, bay, w) {
+  box(w/2,0,.31,w,13.74,.72,0x803d2f);
+  for (const u of [w*.16,w*.84]) {
+    box(u,.04,.77,4.6,9.72,.21,0xbca58a);
+    for (const z of [.26,4.22,7.67]) bay(u,z,4.36,2.86,.94,3);
+  }
+  const mid = w/2;
+  box(mid,0,.84,5.64,6.01,.38,0xc5b59e);
+  bay(mid,.12,3.29,4.56,1.15,2);
+  for (const h of [4.82,5.78,6.12]) box(mid,h,1.13,6,.17,.78,ivory);
+}
+
+function riveraBrick(box, bay, w) {
+  box(w/2,0,.6,w,25.49,1.28,0x9c4836);
+  bay(w/2,.24,w-1,3.21,1.41,7);
+  for (let j=0; j<7; j++) {
+    const z = 3.76+j*3.06;
+    for (const u of [w*.27,w*.73]) {
+      box(u,z,1.31,5.63,3,.19,0xc8bead);
+      bay(u,z+.53,5.21,1.89,1.6,4);
+      box(u,z+.32,1.73,5.67,.18,.79,0x625e58);
+    }
+  }
+}
+
+function orangeCorner(box, bay, w, sign) {
+  box(w/2,-.6,.18,w,9.37,.45,0xc77937);
+  box(w/2,-.6,.32,w,1.93,.53,0x685c51);
+  bay(w/2,1.31,w-.35,3.4,.54,4);
+  bay(w/2,5.78,2.28,2.05,.55,2);
+  box(w/2,4.69,1.02,w,.88,2.1,0xaea89d);
+  sign('laika',5.13,2.09,'#bcb6a9','#423f40');
+  for (const z of [5.77,6.13,6.52]) box(w/2,z,1.96,w,.043,.06,ivory);
+  for (let i=0; i<6; i++) box((i+.5)*w/6,5.51,1.96,.04,1,.05,ivory);
+}
+
+function iceCream(box, bay, w, sign) {
+  box(w/2,0,.08,w,7.16,.21,ivory);
+  for (const u of [1.89,5.88,10.56]) {
+    bay(u,4.45,1.86,1.63,.31,2);
+    box(u,4.66,.45,1.78,1.42,.07,0xb2afa7);
+  }
+  bay(w/2,.17,w-.9,2.73,.3,6);
+  box(w/2,2.94,.73,w,.91,1.51,0x25241f);
+  sign('Bocatti',3.39,1.51,'#25241f','#f5efe3');
+  box(w/2,6.89,.3,w,.18,.66,ivory);
+}
+
+function greyBlock(box, bay, w) {
+  box(w/2,0,.57,w,8.36,1.21,0x736f67);
+  for (let j=0; j<5; j++) {
+    const u = (j+.5)*w/5;
+    bay(u,4.91,2.68,1.84,1.31,3);
+    bay(u,.91,2.36,2.55,1.3,3);
+    for (let k=-5; k<=5; k++) box(u+.2*k,.91,1.54,.035,2.56,.06,steel);
+  }
+  box(w/2,4.08,1.44,w,.28,.66,0x454340);
+}
+
+function pairedFlats(box, bay, w) {
+  box(w/2,0,.62,w,10.68,1.35,0xa6947d);
+  for (let i=0; i<3; i++) {
+    const z = 1.1+3.12*i;
+    bay(w*.3,z,3.67,2.43,1.44,3);
+    bay(w*.8,z,2.66,2.43,1.44,2);
+    box(w*.31,z-.21,1.96,w*.61,.21,1.43,ivory);
+    box(w*.31,z+.93,2.62,w*.61,.057,.08,steel);
+    for (let k=0; k<17; k++) box((k+.5)*w*.61/17,z,2.62,.035,.94,.045,steel);
+  }
+}
+
+function redBay(box, bay, w) {
+  box(w/2,0,.14,w,7.15,.34,0x88847e);
+  box(w/2,3.36,.58,w,3.77,1.24,rust);
+  for (const u of [w*.25,w*.75]) {
+    bay(u,4.27,2.88,1.84,1.35,2);
+    bay(u,.18,3.41,2.86,.41,3);
+  }
+}
+
+function parkHouse(box, bay, w) {
+  box(w/2,0,.44,w,7.97,.94,0xaf9e8c);
+  bay(w/2,4.27,w-.64,2.37,1.03,4);
+  box(w/2,3.87,1.43,w,.28,1.39,ivory);
+  bay(w/2,.26,w-.83,2.93,1.08,4);
+  for (let i=0; i<26; i++) box((i+.5)*w/26,4.13,2.08,.033,.96,.04,steel);
+  box(w/2,5.09,2.08,w,.06,.07,steel);
+}
+
+function seafront(box, bay, w) {
+  box(w/2,0,.21,w,16.88,.47,0xdacbb4);
+  for (let j=0; j<5; j++) {
+    const z = .63+j*3.26;
+    for (let i=0; i<7; i++) bay((i+.5)*w/7,z,2.52,1.78,.56,2);
+    if (j<2) continue;
+    box(w*.7,z-.42,1.13,w*.58,.28,2.33,ivory);
+    box(w*.7,z+.66,2.24,w*.58,.1,.09,ivory);
+    for (let k=0; k<56; k++) box(w*(.41+.58*(k+.5)/56),z-.18,2.24,.062,.89,.067,ivory);
+  }
+}
+
+// Approximate retail envelope from the orthophoto, independent of the IM mesh.
+function shops(box, bay, w) {
+  box(w/2,-.85,-9,w,5.25,18,0x897460);
+  for (const u of [w*.25,w*.75]) bay(u,.02,w*.44,2.86,.24,3);
+  box(w*.25,2.88,.72,w*.5,.83,1.51,0x423931);
+  box(w*.75,2.88,.72,w*.5,.83,1.51,0x903636);
+}
+
+function express(box, bay, w, sign) {
+  box(w/2,-.85,-9,w,5.65,18,ivory);
+  bay(w/2,.1,w-.81,2.87,.23,4);
+  box(w/2,3.07,.32,w,1.71,.73,0x29292c);
+  sign('express',3.61,.71,'#252427','#ffffff');
+}
+
+function expressSide(box, bay, w) {
+  box(w/2,3.07,.32,w,1.71,.73,0x29292c);
+  bay(w/2,.3,w-1.6,2.52,.16,6);
+}
+
+function towerLobby(box, bay, w) {
+  bay(w/2,.55,w-.52,3.07,.27,7);
+  box(w/2,3.67,.52,w,.64,1.14,0x224572);
+  for (const u of [.32,w/2,w-.32]) box(u,.1,.97,.52,4.49,.52,concrete);
+}
+
+// The glass tower opposite the supermarket has a continuous projecting
+// edge. Sweep a section along its measured plan, sharing it between storeys.
+function cornerBalconies(building) {
+  const [base,,,,,,,,,floor, groundFloor] = building;
+  const curve = new THREE.CatmullRomCurve3([
+    [127.1,-28.7], [123.6,-24.8], [124.9,-18.9], [128.2,-16.5], [143.8,-11.7],
+  ].map(([s,t]) => new THREE.Vector3(s,t,0)));
+  const path = curve.getSpacedPoints(24);
+  const strip = (distance) => path.map((p,i) => {
+    const tangent = curve.getTangentAt(i/(path.length-1));
+    return new THREE.Vector2(...point(p.x-distance*tangent.y, p.y+distance*tangent.x));
+  });
+  const levels = [];
+  for (let h=groundFloor+floor; h<75.7-1.6; h+=floor) levels.push(base+h);
+  function layer(inner, outer, bottom, depth, material) {
+    const shape = new THREE.Shape([...strip(inner), ...strip(outer).reverse()]);
+    const geo = new THREE.ExtrudeGeometry(shape, {depth, bevelEnabled:false});
+    geo.rotateX(-Math.PI/2);
+    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial(material), levels.length);
+    levels.forEach((z,i) => mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(0,z+bottom,0)));
+    mesh.castShadow = bottom < 0;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+  return [
+    layer(-.68,1.86,-.27,.32,{color:ivory}),
+    layer(1.73,1.78,.05,.88,{color:0x486070, metalness:.28, roughness:.17, transparent:true, opacity:.68}),
+    layer(1.7,1.81,.93,.065,{color:steel}),
+  ];
 }

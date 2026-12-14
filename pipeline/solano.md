@@ -17,7 +17,21 @@ Las estaciones se miden en metros desde Verdi hacia Rivera. El eje va de (-33.72
 | Este 872, 873 y 874 | Banda horizontal, par de ventanas altas, persianas | [frente](https://www.mapillary.com/app/?pKey=220541769510163) · [continuación](https://www.mapillary.com/app/?pKey=777724386225853) |
 | Este 875, 876 y 879 | Local adelantado, planta alta y terraza junto a Rivera | [local](https://www.mapillary.com/app/?pKey=1110106396154095) · [terraza](https://www.mapillary.com/app/?pKey=1925221410977831) |
 
-Los 15 índices cubren las mallas detectadas con vértices de pared a menos de 21 m del eje dentro del tramo. Queda una discontinuidad al oeste desde aproximadamente el metro 72 hasta Rivera, donde las imágenes muestran más locales. No se agregó una huella sin medir. Las correspondencias de las divisiones comerciales, en particular en 977 y 983, y las de 873–879 son provisionales. La cantidad de paños, los colores, las profundidades y las alturas de antepechos son aproximaciones visuales. No se han verificado todos los usos comerciales actuales ni se reconstruyeron las veredas.
+Los 15 índices cubren las mallas detectadas con vértices de pared a menos de 21 m del eje dentro del tramo. En el oeste, del metro 73 al 94, faltaban techos y paredes en la exportación. La ortofoto y las tomas de [Solano](https://www.mapillary.com/app/?pKey=1623818222260042) y [Rivera](https://www.mapillary.com/app/?pKey=1418194913855844) sustentan una envolvente comercial aproximada. El volumen de 21 × 18 m con dos alturas estimadas (4,4 y 4,8 m) no es una medición LiDAR. La altura de terreno exportada subía de 14,7 a 18,3 m. Se limita la pendiente local de la acera a partir de la rasante de la calle y se agrega colisión en una copia de la grilla. Se omite la envolvente si una exportación posterior ya tiene techo en el sector o no se reconoce la pared de 983. Las correspondencias de las divisiones comerciales, en particular en 977 y 983, y las de 873–879 son provisionales. La cantidad de paños, los colores, las profundidades y las alturas de antepechos son aproximaciones visuales. No se han verificado todos los usos comerciales actuales ni se reconstruyeron las veredas.
+
+## Extensión a los cinco tramos marcados
+
+[Galerías de Actions](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49323096247). Se seleccionaron 224 fotos entre cinco galerías, con 213 identificadores únicos. De ellos, 193 no estaban en la galería original. El relevamiento amplio de 6499 registros declara cobertura truncada. Las distancias son aproximadas y corresponden a la red local de la IM.
+
+| Tramo | Selección y evidencia | Alcance de esta pasada |
+|---|---|---|
+| Solano hacia la Rambla, 198 m | 70 fotos. [Esquina](https://www.mapillary.com/app/?pKey=1265370280546133), [bloque](https://www.mapillary.com/app/?pKey=803650920583554), [balcones](https://www.mapillary.com/app/?pKey=511825273583147), [casa roja](https://www.mapillary.com/app/?pKey=2793419717586571), [parque](https://www.mapillary.com/app/?pKey=1417715065250909), [costa](https://www.mapillary.com/app/?pKey=4069525923098172) | 1208, 1047, 1196, 1193, 1189, 1187, 1209. Las laterales de 2016 son las más útiles para las aberturas. Se cotejó Bocatti con la secuencia de 2026. |
+| Solano al norte de Rivera, 115 m | 47 fotos. [Acceso](https://www.mapillary.com/app/?pKey=290243972820367), [vista en 2026](https://www.mapillary.com/app/?pKey=884338018000165) | 597, con acceso y paños de ladrillo. Vista parcial por arbolado. |
+| Rivera al oeste, 104 m | 27 fotos. [2026](https://www.mapillary.com/app/?pKey=2261184518145316), [2025](https://www.mapillary.com/app/?pKey=1458770902630224) | 856, con frente de ladrillo y bandas claras. La distribución de vanos es tentativa. |
+| Rivera al este, 148 m | 47 fotos. [Esquina naranja](https://www.mapillary.com/app/?pKey=1083935591462129), [torre opuesta](https://www.mapillary.com/app/?pKey=1418194913855844) | Retorno de 879 y torre 864 en el cruce. Los bordes curvos siguen puntos de la malla. El paso vertical es el del modelo exportado y no constituye un conteo fotográfico. |
+| Verdi al este, 181 m | 33 fotos. [Esquina inicial](https://www.mapillary.com/app/?pKey=504982010693143), [siguiente cruce](https://www.mapillary.com/app/?pKey=1501799793668940) | Retorno de 868 y bandas de 745 junto al extremo. El arbolado limita la identificación de los frentes intermedios. |
+
+En total hay 34 intervenciones ancladas en 26 índices, además del tramo sin malla. No se completó cada parcela de los cinco corredores. Las ventanas usan vidrio sombreado y el entorno del simulador. Las transparencias de las barandas, tipografías, retranqueos y divisiones comerciales son aproximaciones. No se renovó el inventario de vegetación, mobiliario ni señalización.
 
 ## Repetir la inspección
 
@@ -27,7 +41,9 @@ Con los artefactos descomprimidos y las dependencias de pipeline/requirements.tx
 python pipeline/solano_review.py mapillary-target.json gallery data/solano
 ```
 
-Se generan 20 mosaicos locales y stations.json con los enlaces, fechas, secuencias, orientaciones y posiciones. Conservarlos juntos. Para una nueva exportación, verificar ambos extremos superiores de cada segmento en web/src/solano.js. El visor omite la intervención si falla cualquiera de las coincidencias espaciales (tolerancia de 18 cm). La prueba comprueba la lista de anclajes y simula una exportación con índices incompatibles.
+Para los cinco corredores, ejecutar `python pipeline/mapillary_corridors.py` desde la carpeta que contiene mapillary-survey.json. Las rutas usan índices de props.json de esta versión. Cada sector de 9 m conserva la captura más reciente por sentido, lateral o panorama.
+
+Para la cuadra inicial se generan 20 mosaicos locales y stations.json con los enlaces, fechas, secuencias, orientaciones y posiciones. Conservarlos juntos. Para una nueva exportación, verificar ambos extremos superiores de cada segmento en web/src/solano.js. El visor omite la intervención si falla cualquiera de las coincidencias espaciales (tolerancia de 18 cm). La prueba comprueba la lista de anclajes y simula una exportación con índices incompatibles.
 
 ```sh
 cd web

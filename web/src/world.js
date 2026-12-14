@@ -1,4 +1,3 @@
-import { solanoDetails } from './solano.js';
 // Static world: terrain, buildings with procedural facades, streets, sea, surrounding filler city.
 import * as THREE from 'three';
 import { FACADE_VERTEX, FACADE_VERTEX_MAIN, FACADE_FRAGMENT_PARS, FACADE_FRAGMENT_MAIN, FACADE_NORMAL, FACADE_EMISSIVE } from './facade.js';
@@ -478,7 +477,7 @@ export function buildBuildings(city, ortho, uniforms) {
   const wallMesh = new THREE.Mesh(g, wallMat);
   for (const m of [roofMesh, wallMesh]) { m.castShadow = true; m.receiveShadow = true; }
   console.info('[world] roof tris', flat.length / 9, 'steep->wall', steep.length / 9, 'wall tris', n / 3);
-  return [roofMesh, wallMesh, ...solanoDetails(city)];
+  return [roofMesh, wallMesh];
 }
 
 // ---------- streets ----------
