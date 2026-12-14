@@ -603,6 +603,14 @@ function localXY(pos) {
 
 // Keep the original city UVs outside the surveyed sidewalk strips. Project
 // per fragment so triangles spanning an intersection cannot stretch the tiles.
+// Plain sidewalks (see buildStreets). The Solano strips and the rambla were tuned on the earlier, lighter grey:
+// they get the difference back.
+const SIDEWALK_GREY = 0x6a655d, SIDEWALK_GREY_BEFORE = 0x9d9a93;
+const sidewalkRestore = (() => {
+  const a = new THREE.Color(SIDEWALK_GREY_BEFORE), b = new THREE.Color(SIDEWALK_GREY);
+  return `vec3(${(a.r / b.r).toFixed(3)}, ${(a.g / b.g).toFixed(3)}, ${(a.b / b.b).toFixed(3)})`;
+})();
+
 function alignSolanoTiles(material) {
   const base = material.onBeforeCompile;
   material.onBeforeCompile = shader => {
@@ -624,6 +632,7 @@ function alignSolanoTiles(material) {
       #include <map_fragment>
     `).replace('#include <color_fragment>', `
       #include <color_fragment>
+      if (strip || vRambla > 0.5) diffuseColor.rgb *= ${sidewalkRestore};
       if (strip) {
         float curb = smoothstep(4.8,6.4,lateral);
         float wall = 1.-smoothstep(8.,11.,lateral);
@@ -661,7 +670,8 @@ export function buildStreets(city) {
   const specs = [
     ['road', pbrMaterial('asphalt_02', asphalt, { color: 0xd8d8d8, normalScale: 0.8 }), 3.0],
     ['road_concrete', pbrMaterial('concrete_pavement', tiles, { color: 0xd2d0cb, normalScale: 0.8 }), 3.6],
-    ['sidewalk', pbrMaterial('concrete_tiles', tiles, { neutral: 0x9d9a93 }), 1.85],
+    // Mapillary (Rivera, overcast and sunny): baldosas read only slightly brighter than the asphalt, warm grey
+    ['sidewalk', pbrMaterial('concrete_tiles', tiles, { neutral: SIDEWALK_GREY }), 1.85],
     ['curb', new THREE.MeshStandardMaterial({ color: 0x9a9893, roughness: 0.85 }), null],
   ];
   const meshes = specs.map(([key, mat, scale]) => {
@@ -691,7 +701,7 @@ export function buildStreets(city) {
       if (scale) g.setAttribute('uv', new THREE.BufferAttribute(worldUV(g.attributes.position.array, city.size, scale), 2));
       g.computeVertexNormals();
     }
-    if (key === 'road' || key === 'road_concrete') dimSkySheen(mat, 0.4);
+    if (key !== 'curb') dimSkySheen(mat, 0.4);
     const m = new THREE.Mesh(g, mat);
     m.receiveShadow = true;
     m.name = key;
@@ -704,7 +714,11 @@ export function buildStreets(city) {
 // grazing angles turned it blue-lilac. Scene-environment materials ignore envMapIntensity, so the specular sky
 // light of the street surfaces is scaled in the shader (diffuse sky light untouched).
 function dimSkySheen(mat, k) {
-  const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey.bind(mat);
+  // the program cache key must still tell materials apart by their earlier hooks: three's default key is the
+  // hook's source text, which would be this wrapper for every material (the sidewalks got the road's program)
+  const prev = mat.onBeforeCompile;
+  const hadKey = mat.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey;
+  const prevKey = hadKey ? mat.customProgramCacheKey.bind(mat) : () => (prev ? prev.toString() : '');
   mat.onBeforeCompile = (shader, renderer) => {
     if (prev) prev.call(mat, shader, renderer);
     shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>',

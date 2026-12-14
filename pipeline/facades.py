@@ -101,8 +101,9 @@ def photo_colors():
         h, s, v = colorsys.rgb_to_hsv(*b["rgb"])
         # strongly cool tints are mostly glass, sky or shade in the samples, rarely paint: not trusted
         cool = 0.45 < h < 0.75 and s > 0.12
-        if b["photos"] >= 2 and b["spread"] <= 0.06 and not cool:
-            out[b["footprint"]] = (b["rgb"], b.get("brick", 0.0), b["photos"])
+        bricky = b.get("brick_views", 0) >= 2 and b.get("brick_views", 0) >= 0.3 * b["photos"]
+        if b["photos"] >= 2 and (bricky or (b["spread"] <= 0.06 and not cool)):
+            out[b["footprint"]] = (b["rgb"], b.get("brick", 0.0), b["photos"], b.get("brick_views", 0))
     return out
 
 
@@ -110,10 +111,12 @@ def from_photo(seen, roof_material, roof_color):
     """Material and facade tint from what the photos show (colours already exposure-normalized and white-balanced
     by facade_photos.py). Exposed brick wins when a quarter of the wall samples look like brick; a brick reading
     from the roof parapet is only overturned when several photos show no brick at all."""
-    rgb, brick, photos = seen
-    if brick >= 0.25:
+    rgb, brick, photos, brick_views = seen
+    # brick when a quarter of all samples look like brick, or when a third of the wall reads as brick in at least
+    # 30% of the photos (the others often miss the wall: position and compass are a few metres / degrees off)
+    if brick >= 0.25 or (brick_views >= 2 and brick_views >= 0.3 * photos):
         return "brick", [0.55, 0.30, 0.22]
-    if roof_material == "brick" and (brick > 0.05 or photos < 3):
+    if roof_material == "brick" and (brick > 0.05 or brick_views > 0 or photos < 3):
         return roof_material, roof_color
     h, s, v = colorsys.rgb_to_hsv(*rgb)
     v2 = float(np.clip(v, 0.35, 0.92))

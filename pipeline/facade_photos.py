@@ -105,7 +105,8 @@ def clean(px):
     lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
     mx, mn = np.max(px, axis=1).astype(float), np.min(px, axis=1).astype(float)
     sat = (mx - mn) / np.maximum(mx, 1)
-    foliage = (g > r + 6) & (g > b + 2) & (sat > 0.12)
+    # foliage, including sunlit leaves that read yellow-green (r close to g, little blue)
+    foliage = ((g > r + 6) & (g > b + 2) & (sat > 0.12)) | ((g > r - 14) & (g > b + 30) & (sat > 0.35) & (r < g + 25))
     sky = (b > r + 18) & (b > g + 4) & (lum > 120)
     return ~foliage & ~sky & (lum > 40) & (lum < 250)
 
@@ -303,7 +304,9 @@ def main():
         out.append({"footprint": int(i), "padron": int(pad) if pad == pad else None, "x": round(c.x, 1), "y": round(c.y, 1),
                     "rgb": [round(float(v), 3) for v in rgb], "photos": len(photos), "samples": int(sum(v[2] for v in views)),
                     "spread": round(spread, 3), "rel": round(float(np.median(rel)), 2),
-                    "brick": round(float(np.median([v[4] for v in views])), 2)})
+                    "brick": round(float(np.median([v[4] for v in views])), 2),
+                    # views where a third of the wall reads as brick: robust to the views that miss the wall
+                    "brick_views": int(sum(v[4] >= 0.33 for v in views))})
     OUT.write_text(json.dumps({"_doc": "Facade colours (sRGB 0..1) measured in Mapillary street photos by facade_photos.py",
                                "buildings": out}, indent=0))
     log.info("%d photos, %d buildings with a measured facade colour -> %s", n_photos, len(out), OUT)
