@@ -506,6 +506,7 @@ def export_props(species_colors, details=None, sampler=None, bdetails=None):
                 it["z"] = round(float(sampler([it["x"]], [it["y"]])[0]), 2)
         props["furniture"] = furn
         props["medians"] = details.get("medians", [])
+        props["rambla"] = {"walk": details.get("rambla_walk", []), "edge": details.get("rambla_edge", [])}
         props["walkways"] = []
         for wpts in details.get("walkways", []):
             pts = np.array(wpts)

@@ -9,6 +9,13 @@ const START = [95.4, -54.6];           // outer edge of the rambla sidewalk, loc
 const DIR = [0.491, -0.871];           // towards the beach, square to the rambla
 const WIDTH = 5.4, PATH = 8.6, RUN = 7.4, RISE = 0.17;
 
+// The rambla parapet opens where the path leaves the promenade.
+export function inBeachGap(x, y) {
+  const dx = x - START[0], dy = y - START[1];
+  const t = dx * DIR[0] + dy * DIR[1], o = dx * -DIR[1] + dy * DIR[0];
+  return t > -3 && t < PATH + 1 && Math.abs(o) < WIDTH / 2 + 0.3;
+}
+
 export function beachAccess(city, ground) {
   const n = [-DIR[1], DIR[0]];
   const at = (t, o = 0) => [START[0] + DIR[0] * t + n[0] * o, START[1] + DIR[1] * t + n[1] * o];

@@ -27,6 +27,7 @@ import { buildLampMap, attachLampLight, lampUniforms } from './lamplight.js';
 import { retainingWalls } from './retaining.js';
 import { flattenSetbacks } from './ground-repair.js';
 import { beachAccess } from './beach.js';
+import { buildRamblaWall, buildParador } from './rambla.js';
 
 const ASSETS = './assets';
 const BUILD_ID = window.BUILD_ID || 'dev';
@@ -222,8 +223,10 @@ async function main() {
   flattenSetbacks(city, ground);
   const beach = beachAccess(city, ground);
   if (beach.length) scene.add(...beach);
+  scene.add(...buildRamblaWall(props.rambla, ground), ...buildParador(ground));
   const terrainMesh = buildTerrain(city, ground, ortho);
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
+  city.rambla = props.rambla;   // promenade outline: rambla paving in buildStreets
   scene.add(...buildBuildings(city, ortho, uniforms), ...buildStreets(city), buildBalconies(city));
   const walls = retainingWalls(city, ground);
   if (walls) scene.add(...walls);
@@ -237,7 +240,7 @@ async function main() {
   const models = await loadCarModels('./models');
   const propSet = buildProps(props, ground, models);
   scene.add(...propSet.meshes);
-  const lights = new TrafficLights(props.lights || []);
+  const lights = new TrafficLights(props.lights || [], props.network || []);
   scene.add(...lights.meshes);
   const traffic = new Traffic(props.network || [], models, lights, Number(params.get('traffic') ?? 12), ground);
   scene.add(...traffic.meshes);

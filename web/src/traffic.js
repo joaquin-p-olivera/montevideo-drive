@@ -19,32 +19,65 @@ function phase(t, axis) {
 // ---------- traffic lights ----------
 
 export class TrafficLights {
-  constructor(lights) {
+  constructor(lights, network = []) {
     this.items = lights.map(([x, y, z, heading, group, axis]) => ({ x, y, z, heading, group, axis, offset: (group * 7.3) % CYCLE }));
     const n = this.items.length;
-    const pole = mergeGeometries([
-      new THREE.CylinderGeometry(0.07, 0.09, 4.2, 8).translate(0, 2.1, 0),
-      new THREE.BoxGeometry(0.3, 0.95, 0.28).translate(0, 3.75, 0),
-    ].map((g) => g.toNonIndexed()));
-    this.poles = new THREE.InstancedMesh(pole, new THREE.MeshStandardMaterial({ color: 0x2b2f33, roughness: 0.6, metalness: 0.4 }), n);
+    // On wide avenues the signal hangs from a mast arm over the lanes (Rambla, Rivera, Solano Lopez in the
+    // Mapillary photos); elsewhere it sits on top of a 4.2 m post.
+    const widthAt = (x, y) => {
+      let best = 12, w = 0, two = true;
+      for (const r of network) for (let i = 1; i < r.pts.length; i++) {
+        const [ax, ay] = r.pts[i - 1], [bx, by] = r.pts[i];
+        const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
+        const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
+        const d = Math.hypot(ax + u * dx - x, ay + u * dy - y) - r.width / 2;
+        if (d < best) { best = d; w = r.width; two = r.two_way; }
+      }
+      return [w, two];
+    };
+    for (const l of this.items) {
+      // the approach half of a two-way street, or a whole one-way carriageway (the divided Rambla)
+      const [w, two] = widthAt(l.x, l.y);
+      const lanes = two ? w * 0.5 : w;
+      l.arm = lanes >= 6 ? Math.min(Math.max(lanes - 1.2, 3.0), 6.5) : 0;
+      const left = [-Math.sin(l.heading), Math.cos(l.heading)];   // over the approach lanes
+      l.hx = l.x + left[0] * l.arm; l.hy = l.y + left[1] * l.arm;
+      l.hz = l.z + (l.arm ? 5.1 : 3.75);
+    }
+    const masts = this.items.filter((l) => l.arm);
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2b2f33, roughness: 0.6, metalness: 0.4 });
+    this.poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.09, 1, 8).translate(0, 0.5, 0), dark, n);
+    this.heads = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.95, 0.28), dark, n);
+    this.arms = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.1, 0.1).translate(0.5, 0, 0), dark, Math.max(masts.length, 1));
+    this.arms.count = masts.length;
     const lamp = new THREE.CircleGeometry(0.1, 12);
     this.lamps = ['red', 'yellow', 'green'].map((c, k) => {
       const mat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffffff, emissiveIntensity: 2.2, toneMapped: false });
-      const m = new THREE.InstancedMesh(lamp.clone().translate(0, 4.05 - k * 0.3, 0.145), mat, n);
+      const m = new THREE.InstancedMesh(lamp.clone().translate(0, 0.3 - k * 0.3, 0.145), mat, n);
       m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       return m;
     });
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+    let a = 0;
     this.items.forEach((l, i) => {
       // local +Z (lamp face) must point along the signal heading
       const dir = new THREE.Vector3(-Math.cos(l.heading), 0, Math.sin(l.heading)); // face the approaching traffic
       q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
-      mtx.compose(toThree(l.x, l.y, l.z), q, one);
+      const poleH = l.arm ? 5.8 : 4.2;
+      mtx.compose(toThree(l.x, l.y, l.z), q, new THREE.Vector3(1, poleH, 1));
       this.poles.setMatrixAt(i, mtx);
+      mtx.compose(toThree(l.hx, l.hy, l.hz), q, one);
+      this.heads.setMatrixAt(i, mtx);
       for (const m of this.lamps) m.setMatrixAt(i, mtx);
+      if (l.arm) {
+        const ang = Math.atan2(l.hy - l.y, l.hx - l.x);
+        const qa = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang);
+        mtx.compose(toThree(l.x, l.y, l.z + 5.7), qa, new THREE.Vector3(l.arm + 0.1, 1, 1));
+        this.arms.setMatrixAt(a++, mtx);
+      }
     });
-    this.poles.castShadow = true;
-    this.meshes = [this.poles, ...this.lamps];
+    this.poles.castShadow = this.heads.castShadow = this.arms.castShadow = true;
+    this.meshes = [this.poles, this.heads, this.arms, ...this.lamps];
     this.colors = { red: new THREE.Color(1, 0.12, 0.08), yellow: new THREE.Color(1, 0.7, 0.05), green: new THREE.Color(0.1, 1, 0.45), off: new THREE.Color(0.02, 0.02, 0.02) };
     this.groups = new Map();
     for (const l of this.items) {
