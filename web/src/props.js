@@ -1,7 +1,8 @@
-// Instanced street props: trees, street lamps (+ night light pools), parked cars, containers, bus stops.
+// Instanced street props: trees, street lamps (+ night light pools), parked cars, containers, bus stops (busstops.js).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toThree } from './world.js';
+import { buildBusStops } from './busstops.js';
 import { CAR_COLORS as MODEL_COLORS, CAR_MODELS, CarFleet, setCarLightsNight } from './cars.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -279,19 +280,14 @@ export function buildProps(props, ground, models = {}) {
   }
   for (const sx of [-0.7, 0.7]) for (const sz of [-0.45, 0.45]) cParts.push(tint(new THREE.CylinderGeometry(0.08, 0.08, 0.07, 10).rotateX(Math.PI / 2).translate(sx, 0.08, sz), [0.05, 0.05, 0.05]));
   const container = mergeGeometries(cParts);
-  const stop = mergeGeometries([
-    new THREE.BoxGeometry(3.4, 0.08, 1.7).translate(0, 2.5, 0),
-    new THREE.BoxGeometry(3.2, 2.2, 0.05).translate(0, 1.3, -0.7),
-    new THREE.BoxGeometry(0.08, 2.5, 0.08).translate(-1.6, 1.25, 0.75),
-    new THREE.BoxGeometry(0.08, 2.5, 0.08).translate(1.6, 1.25, 0.75),
-  ]);
+  const stops = buildBusStops(props.stops);
   const meshes = [
     ...buildTrees(pruneTrees(props.trees), props.species),
     ...lamps.meshes,
     ...buildParkedCars(props.cars, models),
     buildBoxes(props.containers, container, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.55 })),
-    buildBoxes(props.stops, stop, new THREE.MeshStandardMaterial({ color: 0x8fa3ad, roughness: 0.3, metalness: 0.4 })),
+    ...stops.meshes,
   ];
   console.info('[props] trees', props.trees.length, '(before pruning)', 'lamps', props.lamps.length, 'cars', props.cars.length);
-  return { meshes, setNight(f) { lamps.setNight(f); carTailMat.emissiveIntensity = 0.6 * f; carLampMat.emissiveIntensity = 0.3 * f; setCarLightsNight(f); } };
+  return { meshes, setNight(f) { lamps.setNight(f); stops.setNight(f); carTailMat.emissiveIntensity = 0.6 * f; carLampMat.emissiveIntensity = 0.3 * f; setCarLightsNight(f); } };
 }

@@ -3,8 +3,9 @@
 For every LoD2.2 building:
   - style: tower (>= 25 m), block (apartment building, "propiedad horizontal" parcel, >= 7 m) or house;
   - floors and ground-floor height from the LiDAR height;
-  - facade color: the parapet ring of the roof seen in the 2024 orthophoto (in Montevideo the parapet carries the
-    facade finish: brick, white or colored plaster, concrete), classified into a material and a tint;
+  - facade color: measured on the facade in street photos where there are any (reference/facade_colors.json, from
+    facade_photos.py); otherwise the parapet ring of the roof seen in the 2024 orthophoto (in Montevideo the parapet
+    carries the facade finish: brick, white or colored plaster, concrete), classified into a material and a tint;
   - shops on the ground floor: a building permit for commerce on the parcel, or an apartment building on an avenue;
   - doors: every street-number access point of the IM ("accesos_puerta") on the facade closest to it.
 
@@ -16,6 +17,7 @@ Output: work/facades.json
 import colorsys
 import json
 import logging
+from pathlib import Path
 
 import geopandas as gpd
 import numpy as np
@@ -88,6 +90,38 @@ def classify_color(px):
     return "plaster", [round(c, 3) for c in colorsys.hsv_to_rgb(h, s2, v2)]
 
 
+def photo_colors():
+    """Facade colours measured in street photos (facade_photos.py), by footprint index. Only buildings seen in at
+    least two photos whose views agree."""
+    path = Path(__file__).parent / "reference" / "facade_colors.json"
+    if not path.exists():
+        return {}
+    out = {}
+    for b in json.loads(path.read_text())["buildings"]:
+        h, s, v = colorsys.rgb_to_hsv(*b["rgb"])
+        # strongly cool tints are mostly glass, sky or shade in the samples, rarely paint: not trusted
+        cool = 0.45 < h < 0.75 and s > 0.12
+        if b["photos"] >= 2 and b["spread"] <= 0.06 and not cool:
+            out[b["footprint"]] = (b["rgb"], b.get("brick", 0.0), b["photos"])
+    return out
+
+
+def from_photo(seen, roof_material, roof_color):
+    """Material and facade tint from what the photos show (colours already exposure-normalized and white-balanced
+    by facade_photos.py). Exposed brick wins when a quarter of the wall samples look like brick; a brick reading
+    from the roof parapet is only overturned when several photos show no brick at all."""
+    rgb, brick, photos = seen
+    if brick >= 0.25:
+        return "brick", [0.55, 0.30, 0.22]
+    if roof_material == "brick" and (brick > 0.05 or photos < 3):
+        return roof_material, roof_color
+    h, s, v = colorsys.rgb_to_hsv(*rgb)
+    v2 = float(np.clip(v, 0.35, 0.92))
+    s2 = float(np.clip(s * 1.2, 0.0, 0.45))   # the dominant colour still mixes in some shade and sky light
+    material = "concrete" if s < 0.06 and v2 < 0.6 else "plaster"
+    return material, [round(c, 3) for c in colorsys.hsv_to_rgb(h, s2, v2)]
+
+
 def main():
     lod = json.loads((config.WORK_DIR / "buildings_lod22.json").read_text())
     origin = lod["origin_epsg5382"]
@@ -97,6 +131,7 @@ def main():
     shop_padrones = set(permits[permits["dsc_destino"].str.contains("Comerc", na=False)]["padron"].astype(int))
     doors = load("cb_v_mdg_accesos_puerta")
     ortho = Ortho()
+    photos = photo_colors()
     out = []
     for b in lod["buildings"]:
         v = np.array(b["v"])
@@ -109,6 +144,10 @@ def main():
         padron = int(fp["padron"]) if fp is not None and fp["padron"] == fp["padron"] else None
         poly = fp.geometry if fp is not None else Polygon(v[:, :2] + np.array(origin[:2])).convex_hull
         material, color = classify_color(ortho.ring(poly))
+        # towers keep the roof reading: their facades are drawn by their own shaders (balconies, glazing)
+        seen = photos.get(fp_i) if fp_i is not None and height < TOWER_MIN_H else None
+        if seen is not None:
+            material, color = from_photo(seen, material, color)
         if height >= TOWER_MIN_H:
             style = "tower"
             if material == "concrete" and height >= 45:
@@ -117,7 +156,7 @@ def main():
             style = "block"
         else:
             style = "house"
-        if style == "house" and material == "plaster" and min(color) > 0.8:
+        if style == "house" and material == "plaster" and min(color) > 0.8 and seen is None:
             # The parapet reads white for most houses (light roofs and membranes blur it); real house fronts in
             # Buceo range from white to creams, greys and the odd pastel, so whites get a plausible spread.
             # This tint is a guess per parcel, not a measurement.

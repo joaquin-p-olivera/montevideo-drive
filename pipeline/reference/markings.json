@@ -1,0 +1,9 @@
+{
+ "_doc": "Centre-line style by street where photos show it (Mapillary 2026 drive along the street): 'double_yellow' streets get two solid yellow lines whatever their IM class. street_details.observed_lane_markings() doubles ARTERIA centre lines by default.",
+ "double_yellow": [
+  {
+   "name": "AV GRAL RIVERA",
+   "evidence": "Mapillary 2026, Rivera from Solano Lopez to Ambrosio Velazco: two solid yellow lines all along"
+  }
+ ]
+}
