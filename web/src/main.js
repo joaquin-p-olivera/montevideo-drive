@@ -122,13 +122,16 @@ class Atmosphere {
     this.sky.visible = day > 0.02;
     const sunColor = new THREE.Color(0xffffff).lerp(new THREE.Color(0xffa860), golden * 0.85);
     this.sun.color.copy(sunColor);
-    this.sun.intensity = 3.0 * day;
+    // Sun against sky light, measured on sunny Mapillary frames: asphalt in shade reads about a third of the
+    // sunlit asphalt (sRGB), the game had two thirds. The sun is stronger and the sky light weaker by day (night
+    // values unchanged), so lit surfaces keep their brightness and shadows deepen.
+    this.sun.intensity = 4.2 * day;
     if (day < 0.02) { // moonlight
       this.sun.color.set(0x8fa6d6);
       this.sun.intensity = 0.55;
       this.sunDir = new THREE.Vector3(0.4, 0.8, 0.3).normalize();
     }
-    this.hemi.intensity = 0.3 + 0.3 * day;
+    this.hemi.intensity = 0.3 + 0.03 * day;
     const dayFog = new THREE.Color(0xa9b9c6).lerp(new THREE.Color(0xe6c3a0), golden * 0.6);
     const fogColor = new THREE.Color(0x16223a).lerp(dayFog, day);
     this.scene.fog.color.copy(fogColor);
@@ -151,7 +154,7 @@ class Atmosphere {
     this.envTarget?.dispose();
     this.envTarget = this.pmrem.fromScene(this.skyScene, 0);
     this.scene.environment = this.envTarget.texture;
-    this.scene.environmentIntensity = 0.12 + 0.13 * day;
+    this.scene.environmentIntensity = 0.12 + 0.02 * day;
     log('hour', hour.toFixed(2), 'elevation deg', THREE.MathUtils.radToDeg(elev).toFixed(1), 'night', this.night.toFixed(2));
   }
 
