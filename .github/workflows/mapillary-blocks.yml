@@ -1,0 +1,25 @@
+name: Mapillary block photos
+on:
+  push:
+    branches: [data/photos]
+    paths:
+      - pipeline/mapillary_blocks.py
+      - .github/workflows/mapillary-blocks.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  photos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download reference photos (artifact only, never committed)
+        env:
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: python3 pipeline/mapillary_blocks.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mapillary-blocks
+          path: mapillary-blocks/
+          retention-days: 7
