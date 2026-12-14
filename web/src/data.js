@@ -1,21 +1,26 @@
 // Loading and decoding of the exported Buceo assets, plus terrain sampling helpers.
 
 export async function fetchWithProgress(url, onProgress) {
+  // Content-Length may be the compressed size (e.g. GitHub Pages gzip), so it is only used for progress
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   const total = Number(res.headers.get('content-length')) || 0;
-  if (!res.body || !total) return new Uint8Array(await res.arrayBuffer());
+  if (!res.body) return new Uint8Array(await res.arrayBuffer());
   const reader = res.body.getReader();
-  const out = new Uint8Array(total);
+  const chunks = [];
   let received = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    out.set(value, received);
+    chunks.push(value);
     received += value.length;
-    onProgress?.(received / total);
+    if (total) onProgress?.(Math.min(received / total, 0.99));
   }
-  return out.subarray(0, received);
+  const out = new Uint8Array(received);
+  let offset = 0;
+  for (const c of chunks) { out.set(c, offset); offset += c.length; }
+  console.info('[data] fetched', url, received, 'bytes');
+  return out;
 }
 
 function decodeArray(buffer, meta) {
