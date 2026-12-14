@@ -20,8 +20,8 @@ PER_BLOCK = 120
 # whole playable map (config.BBOX in lon/lat), fetched in tiles because one bbox query returns at most 2000 images
 MAP_BBOX = [-56.12655, -34.90225, -56.11460, -34.89313]
 MAP_TILES = 5
-MAP_MAX = 1500
-MAP_CELL = (0.00011, 0.00009)   # ~10 m
+MAP_MAX = 4500
+MAP_CELL = (0.00008, 0.000065)   # ~7 m
 FIELDS = ("id,captured_at,computed_geometry,computed_compass_angle,is_pano,thumb_1024_url,camera_parameters,"
           "camera_type,width,height,computed_rotation,sequence")
 META = ("id", "captured_at", "computed_geometry", "computed_compass_angle", "camera_parameters", "camera_type", "width",
