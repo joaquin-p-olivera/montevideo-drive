@@ -15,6 +15,7 @@ varying float vRel;
 varying vec4 vInfo;
 varying vec4 vStyle;
 varying vec4 vCol;
+varying vec3 vFacadePos;
 `;
 
 export const FACADE_VERTEX_MAIN = /* glsl */`
@@ -22,7 +23,7 @@ export const FACADE_VERTEX_MAIN = /* glsl */`
 #ifdef OFF_PUSH
 transformed += normalize(objectNormal) * floor(fract(aInfo.z * 7.31) * 7.0) * 0.03;
 #endif
-vU = aU; vInfo = aInfo; vStyle = aStyle; vCol = aCol; vRel = position.y - aInfo.x;
+vU = aU; vInfo = aInfo; vStyle = aStyle; vCol = aCol; vRel = position.y - aInfo.x; vFacadePos = position;
 `;
 
 export const FACADE_FRAGMENT_PARS = /* glsl */`
@@ -33,6 +34,7 @@ varying float vRel;
 varying vec4 vInfo;
 varying vec4 vStyle;
 varying vec4 vCol;
+varying vec3 vFacadePos;
 // sin-free hash (Hoskins): the old fract(sin(x) * 43758) amplified the tiny interpolation error of the
 // per-building seed into per-pixel noise (dotted windows)
 float fHash(vec2 p) {
@@ -67,6 +69,7 @@ float facadeWin;     // 0..1 glass coverage (for emissive at night)
 vec2 facadeCell;
 vec3 facadeRoom;
 float facadeShop;
+float facadeGlass;   // 1 on curtain-wall towers (style 3)
 float facadeH;       // relief height (m) for the bump term: wall 0, reveals/glass negative, sills/slabs positive
 float facadeDetail;
 `;
@@ -98,7 +101,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
     wallCol *= mix(1.0, lumDetail, 0.45 * texFade);
   }
   float rel = vRel;
-  facadeWin = 0.0; facadeShop = 0.0; facadeH = 0.0;
+  facadeWin = 0.0; facadeShop = 0.0; facadeH = 0.0; facadeGlass = 0.0;
   vec3 frameCol = vec3(0.85);
   vec3 glassTint = vec3(0.025, 0.035, 0.045);
   float glassRough = 0.08, glassMetal = 0.0;
@@ -162,14 +165,20 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
     if (style == 3) {
       // glazed towers (Diamantis, More Buceo): blue-grey reflective glass between light slab edges at every floor,
       // thin light mullions
+      // Floors from the absolute height: the LoD2 tower is split into parts with different bases, and a
+      // per-part grid staggered the lit windows from one facet to the next.
+      r = (vRel + vInfo.x) / fh; floorI = floor(r); fy = fract(r);
+      facadeGlass = 1.0;
       float x = u / 1.5;
       float mull = 1.0 - box1(fract(x), 0.025, 0.975);
       float slab = 1.0 - box1(fy, 0.0, 0.88);
       facadeWin = (1.0 - mull) * (1.0 - slab);
       wallCol = mix(pow(vec3(0.72, 0.74, 0.75), vec3(2.2)), pow(vec3(0.86, 0.86, 0.84), vec3(2.2)), slab);
       glassTint = pow(vec3(0.30, 0.38, 0.44), vec3(2.2));
-      glassRough = 0.05; glassMetal = 0.55;
-      facadeCell = vec2(floor(x * 0.5), floorI);
+      glassRough = mix(0.05, 0.25, uNight); glassMetal = 0.55;   // softer at night: the moon highlight bloomed into a blot
+      // Lit flats come from a 3.2 m world grid, not from the wall's own u: the LiDAR tower is a zigzag of
+      // narrow facets, and per-facet cells lit one sliver of each facet at random.
+      facadeCell = vec2(floor(vFacadePos.x / 3.2) + 137.0 * floorI, floor(vFacadePos.z / 3.2) - 71.0 * floorI);
       roomCell = vec2(fract(x * 0.5), fy / 0.88);
       roomDims = vec3(3.0, fh, 6.0);
       facadeH = 0.05 * slab + 0.02 * mull;
@@ -339,9 +348,16 @@ export const FACADE_EMISSIVE = /* glsl */`
 #include <emissivemap_fragment>
 {
   float h2 = fHash(facadeCell * 1.37 + floor(vInfo.z * 4096.0 + 0.5) / 4096.0 * 53.0);
-  float litProb = facadeShop > 0.5 ? 0.6 : 0.26;
+  float litProb = facadeShop > 0.5 ? 0.6 : (facadeGlass > 0.5 ? 0.21 : 0.26);
   float lit = step(1.0 - litProb, h2) * facadeWin * uNight;
   vec3 warm = mix(vec3(1.0, 0.72, 0.42), vec3(0.85, 0.9, 1.0), step(0.8, fHash(facadeCell + 7.0)));
-  totalEmissiveRadiance += warm * lit * (0.15 + facadeRoom * 1.4) * (0.6 + 0.8 * fract(h2 * 13.0)) * (facadeShop > 0.5 ? 1.6 : 1.0);
+  if (facadeGlass > 0.5) {
+    // Behind tinted curtain-wall glass a lit flat reads as a soft, even glow (curtains, ceiling light),
+    // not a box-shaped room: flatten the interior map, dim it through the tint, keep slabs dark.
+    vec3 tone = mix(vec3(1.0, 0.74, 0.46), vec3(0.95, 0.88, 0.78), step(0.85, fHash(facadeCell + 7.0)));
+    totalEmissiveRadiance += tone * vec3(0.78, 0.84, 0.88) * lit * 0.6 * (0.7 + 0.5 * fract(h2 * 13.0));
+  } else {
+    totalEmissiveRadiance += warm * lit * (0.15 + facadeRoom * 1.4) * (0.6 + 0.8 * fract(h2 * 13.0)) * (facadeShop > 0.5 ? 1.6 : 1.0);
+  }
 }
 `;

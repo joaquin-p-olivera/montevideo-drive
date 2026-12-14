@@ -79,14 +79,46 @@ function trunkGeometry() {
   return mergeGeometries(parts.map((x) => x.toNonIndexed()));
 }
 
+// Street trees as surveyed are too dense and their crowns hang to head height, closing the street
+// for driving and walking. Keep the bigger tree of any pair closer than MIN_SPACING, cap the crown
+// spread and lift every crown above a clearance (taller for big trees, like pruned street trees).
+const MIN_SPACING = 6.0, MAX_SPREAD = 4.6;
+export function pruneTrees(trees) {
+  const order = trees.map((t, i) => i).sort((a, b) => trees[b][3] * trees[b][4] - trees[a][3] * trees[a][4]);
+  const cell = MIN_SPACING, grid = new Map(), kept = [];
+  const key = (x, y) => `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
+  for (const i of order) {
+    const [x, y] = trees[i];
+    let clear = true;
+    for (let dx = -1; dx <= 1 && clear; dx++) for (let dy = -1; dy <= 1 && clear; dy++) {
+      for (const j of grid.get(`${Math.floor(x / cell) + dx},${Math.floor(y / cell) + dy}`) || [])
+        if (Math.hypot(trees[j][0] - x, trees[j][1] - y) < MIN_SPACING) { clear = false; break; }
+    }
+    if (!clear) continue;
+    const k = key(x, y);
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push(i);
+    kept.push(i);
+  }
+  kept.sort((a, b) => a - b);
+  return kept.map((i) => {
+    const [x, y, z, h0, r0, kind] = trees[i];
+    const clearance = h0 > 12 ? 4.4 : 3.4;
+    const h = Math.max(h0, clearance + 2.4);
+    const r = Math.min(r0, MAX_SPREAD, 0.5 * h);
+    return [x, y, z, h, r, kind, clearance];
+  });
+}
+
 function buildTrees(trees, speciesColors) {
   const leafMat = new THREE.MeshStandardMaterial({ map: leafTexture(), vertexColors: true, alphaTest: 0.45,
     side: THREE.DoubleSide, roughness: 0.9 });
   const crown = new THREE.InstancedMesh(crownGeometry(), leafMat, trees.length);
   const trunk = new THREE.InstancedMesh(trunkGeometry(), new THREE.MeshStandardMaterial({ color: 0x4a3b2e, roughness: 1 }), trees.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
-  trees.forEach(([x, y, z, h, r, kind], i) => {
-    const rv = Math.min(r, h * 0.42);
+  trees.forEach(([x, y, z, h, r, kind, clearance = 0], i) => {
+    // vertical half-size: never lower the crown below the clearance
+    const rv = Math.max(1.1, Math.min(r, h * 0.42, (h - clearance) / 2));
     const rot = (i * 2.399) % (Math.PI * 2);
     q.setFromAxisAngle(UP, rot);
     const jitter = 0.85 + ((i * 7919) % 100) / 330;
@@ -119,19 +151,12 @@ function lampArmDirection(ground, x, y) {
   return best;
 }
 
-function lightPoolTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  g.addColorStop(0, 'rgba(255,200,130,0.9)');
-  g.addColorStop(0.35, 'rgba(255,170,90,0.45)');
-  g.addColorStop(1, 'rgba(255,150,70,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+// Lamp heads (end of each arm) in local metres, shared with the baked night light map.
+export function lampHeads(lamps, ground, arm = 1.8) {
+  return lamps.map(([x, y, z]) => {
+    const a = lampArmDirection(ground, x, y);
+    return [x + Math.cos(a) * arm, y + Math.sin(a) * arm, z, a];
+  });
 }
 
 function buildLamps(lamps, ground) {
@@ -141,26 +166,20 @@ function buildLamps(lamps, ground) {
     new THREE.BoxGeometry(ARM, 0.08, 0.08).translate(ARM / 2, POLE_H - 0.05, 0),
   ]);
   const poles = new THREE.InstancedMesh(poleGeo, new THREE.MeshStandardMaterial({ color: 0x55585c, roughness: 0.6, metalness: 0.4 }), lamps.length);
-  const headMat = new THREE.MeshStandardMaterial({ color: 0x9fa3a6, roughness: 0.4, emissive: 0xffc27a, emissiveIntensity: 0 });
+  // The light itself is baked into the night light map (lamplight.js); the heads only glow.
+  const headMat = new THREE.MeshStandardMaterial({ color: 0x9fa3a6, roughness: 0.4, emissive: 0xffe0b8, emissiveIntensity: 0 });
+  headMat.userData.noLampLight = true;
   const heads = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 0.14, 0.32).translate(ARM, POLE_H - 0.12, 0), headMat, lamps.length);
-  const poolMat = new THREE.MeshBasicMaterial({ map: lightPoolTexture(), transparent: true, depthWrite: false,
-    blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, opacity: 0.9 });
-  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), poolMat, lamps.length);
-  pools.visible = false;
-  pools.renderOrder = 2;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion();
-  lamps.forEach(([x, y, z], i) => {
-    const a = lampArmDirection(ground, x, y);
+  lampHeads(lamps, ground, ARM).forEach(([, , , a], i) => {
+    const [x, y, z] = lamps[i];
     q.setFromAxisAngle(UP, a);
     m.compose(toThree(x, y, z), q, new THREE.Vector3(1, 1, 1));
     poles.setMatrixAt(i, m);
     heads.setMatrixAt(i, m);
-    const hx = x + Math.cos(a) * ARM, hy = y + Math.sin(a) * ARM;
-    m.compose(toThree(hx, hy, ground.heightAt(hx, hy) + 0.12), q, new THREE.Vector3(16, 1, 16));
-    pools.setMatrixAt(i, m);
   });
   poles.castShadow = true;
-  return { meshes: [poles, heads, pools], setNight(f) { headMat.emissiveIntensity = 3 * f; pools.visible = f > 0.05; poolMat.opacity = 0.7 * f; } };
+  return { meshes: [poles, heads], setNight(f) { headMat.emissiveIntensity = 3 * f; } };
 }
 
 export function carGeometries() {
@@ -267,12 +286,12 @@ export function buildProps(props, ground, models = {}) {
     new THREE.BoxGeometry(0.08, 2.5, 0.08).translate(1.6, 1.25, 0.75),
   ]);
   const meshes = [
-    ...buildTrees(props.trees, props.species),
+    ...buildTrees(pruneTrees(props.trees), props.species),
     ...lamps.meshes,
     ...buildParkedCars(props.cars, models),
     buildBoxes(props.containers, container, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.55 })),
     buildBoxes(props.stops, stop, new THREE.MeshStandardMaterial({ color: 0x8fa3ad, roughness: 0.3, metalness: 0.4 })),
   ];
-  console.info('[props] trees', props.trees.length, 'lamps', props.lamps.length, 'cars', props.cars.length);
+  console.info('[props] trees', props.trees.length, '(before pruning)', 'lamps', props.lamps.length, 'cars', props.cars.length);
   return { meshes, setNight(f) { lamps.setNight(f); carTailMat.emissiveIntensity = 0.6 * f; carLampMat.emissiveIntensity = 0.3 * f; setCarLightsNight(f); } };
 }
