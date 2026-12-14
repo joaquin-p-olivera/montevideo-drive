@@ -5,6 +5,7 @@ Serve web/public first (npm run serve), then: python3 tools/screenshots.py [&que
 import asyncio
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -18,6 +19,29 @@ OUT = Path(__file__).resolve().parent.parent / "shots"
 
 # name -> list of JS calls run before the screenshot
 VIEWS = {
+    "solano_brisas": ["app.hour(14)", "app.eye(-67.3,163.4,2.3,-77,156.3,2.6)"],
+    "solano_casas": ["app.hour(14)", "app.eye(-1.5,74,2.5,-13.6,65.1,2.4)"],
+    "solano_arco": ["app.hour(14)", "app.eye(3.2,62.6,2.5,14.5,70.9,3.6)"],
+    "solano_locales": ["app.hour(14)", "app.eye(-72,169.9,2.5,-80.9,163.4,2.8)"],
+    "solano_optica": ["app.hour(14)", "app.eye(-47.1,136.1,2.4,-55.2,130.1,3)"],
+    "solano_torre": ["app.hour(14)", "app.eye(-88,201,3,-127,208,12)"],
+    "solano_curva": ["app.hour(14)", "app.eye(-107,224,5,-128,216,14)"],
+    "solano_express": ["app.hour(14)", "app.eye(-77.6,175.7,3,-91.6,177.9,3)"],
+    "solano_rivera_este": ["app.hour(14)", "app.eye(-81.6,220,3,-71.8,199.9,5)"],
+    "solano_rivera_oeste": ["app.hour(14)", "app.eye(-163.4,157.3,3,-173.4,171,9)"],
+    "solano_norte": ["app.hour(14)", "app.eye(-147.6,265.8,3,-142.3,277.1,6)"],
+    "solano_verdi_este": ["app.hour(14)", "app.eye(-8.8,134.5,3,-22.6,133,4)"],
+    "solano_bocatti": ["app.hour(14)", "app.eye(-29.5,115.5,3,-37.3,97.4,4)"],
+    "solano_plaza": ["app.hour(14)", "app.eye(16.9,49.1,3,2,45.6,5)"],
+    "solano_rambla": ["app.hour(14)", "app.eye(47.4,.8,3,73.6,-6,7)"],
+    "solano_verdi": ["app.hour(14)", "app.eye(-44,132,3,-54,126,3)"],
+    "solano_centro": ["app.hour(14)", "app.eye(-66,160,3,-52,172,4)"],
+    "solano_terraza": ["app.hour(14)", "app.eye(-78,177,3,-65,186,5)"],
+    "solano_porton": ["app.hour(14)", "app.eye(-63,155,3,-75,151,3)"],
+    "solano_sur": ["app.hour(14)", "app.eye(-73,167,2.6,-68,139,6)"],
+    "solano_panaderia": ["app.hour(14)", "app.eye(-68,161,2.5,-77,156,3)"],
+    "solano_este": ["app.hour(14)", "app.eye(-58,139,3,-42,150,5)"],
+    "solano_oeste": ["app.hour(14)", "app.eye(-62,148,3,-69,139,6)"],
     "aerial": ["app.view(170, -420, 90, -10, 240, 30)"],
     "towers": ["app.view(130, 120, 55, -1, 280, 45)"],
     "street": ["app.view(%s)"],
@@ -59,7 +83,7 @@ SPOTS = {"street": "68.5 - 6, -35.8 - 3, 1.7 + 14.1, 68.5 + 40, -35.8 + 60, 14.1
 async def main(names, width, height):
     OUT.mkdir(exist_ok=True)
     async with async_playwright() as p:
-        browser = await p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+        browser = await p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
                                                 "--ignore-gpu-blocklist"])
         page = await browser.new_page(viewport={"width": width, "height": height})
         errors = []
@@ -68,6 +92,8 @@ async def main(names, width, height):
                 or (m.type == "info" and log.info("console: %s", m.text)))
         await page.goto(URL)
         await page.wait_for_function("window.appReady === true", timeout=240000)
+        if os.getenv("HIDE_HUD") == "1":
+            await page.add_style_tag(content=".panel, #touch { display: none !important; }")
         for name in names:
             for call in VIEWS[name]:
                 if "%s" in call:
