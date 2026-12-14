@@ -840,6 +840,16 @@ def main():
     walk_out = [[[round(x - origin[0], 2), round(y - origin[1], 2)] for x, y in w.coords] for w in walks]
     rambla = unary_union(list(load("cb_AceraRambla").geometry))
     benches, bins = benches_and_bins(walks, unary_union(list(roads.geometry)), rambla)
+    # Rambla promenade (IM cb_AceraRambla): its outline for the rambla paving, and the seaward edge, away from
+    # the carriageway, where the low stone parapet runs
+    inner_box = box(*config.BBOX)
+    prom = rambla.intersection(inner_box)
+    rambla_walk = [loc(g) for g in getattr(prom, "geoms", [prom]) if g.geom_type == "Polygon" and g.area > 20]
+    edge = prom.boundary.difference(road.buffer(3.0)).difference(inner_box.exterior.buffer(1.0))
+    rambla_edge = [[[round(x - origin[0], 2), round(y - origin[1], 2)] for x, y in g.simplify(0.2).coords]
+                   for g in getattr(edge, "geoms", [edge]) if g.geom_type == "LineString" and g.length > 3.0]
+    log.info("rambla: %d promenade polygons, %d seaward edges (%.0f m)", len(rambla_walk), len(rambla_edge),
+             sum(LineString(e).length for e in rambla_edge))
     racks = [{"x": float(g.x), "y": float(g.y)} for g in load("vyt_bi_bicicletarios").geometry if g.geom_type == "Point"]
     def local(items):
         for it in items:
@@ -860,6 +870,7 @@ def main():
                  "pts": [[x - origin[0], y - origin[1]] for x, y in r.geometry.coords]} for _, r in roads.iterrows()]
     out = {"markings": [{"color": c, "poly": to_local(p, origin)} for c, p in marks],
            "lights": lights, "network": network, "surfaces": surfaces, "walkways": walk_out,
+           "rambla_walk": rambla_walk, "rambla_edge": rambla_edge,
            "furniture": furniture,
            "medians": medians, "median_fill": median_fill}
     (config.WORK_DIR / "street_details.json").write_text(json.dumps(out))

@@ -224,6 +224,7 @@ async function main() {
   if (beach.length) scene.add(...beach);
   const terrainMesh = buildTerrain(city, ground, ortho);
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
+  city.rambla = props.rambla;   // promenade outline: rambla paving in buildStreets
   scene.add(...buildBuildings(city, ortho, uniforms), ...buildStreets(city), buildBalconies(city));
   const walls = retainingWalls(city, ground);
   if (walls) scene.add(...walls);

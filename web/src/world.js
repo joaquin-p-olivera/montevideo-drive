@@ -543,12 +543,24 @@ function curbDirections(a) {
 
 // Non-indexed three.js positions -> uv in a frame turned with the nearest curb (per triangle, so
 // neighbouring triangles along one street share a continuous tiling).
-function streetAlignedUV(pos, dirs, scale) {
+function streetAlignedUV(pos, dirs, scale, rambla = null, edges = []) {
   const n = pos.length / 3, uv = new Float32Array(n * 2);
+  const edgeDir = (x, y) => {
+    let best = Infinity, ang = 0;
+    for (const line of edges) for (let i = 1; i < line.length; i++) {
+      const [ax, ay] = line[i - 1], [bx, by] = line[i];
+      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
+      const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
+      const d = (ax + u * dx - x) ** 2 + (ay + u * dy - y) ** 2;
+      if (d < best) { best = d; ang = Math.atan2(dy, dx); }
+    }
+    return ang;
+  };
   for (let t = 0; t < n; t += 3) {
     let cx = 0, cy = 0;
     for (let k = 0; k < 3; k++) { cx += pos[(t + k) * 3]; cy += -pos[(t + k) * 3 + 2]; }
-    const a = dirs.near(cx / 3, cy / 3), c = Math.cos(a), s = Math.sin(a);
+    const a = rambla && rambla[t] > 0.5 && edges.length ? edgeDir(cx / 3, cy / 3) : dirs.near(cx / 3, cy / 3);
+    const c = Math.cos(a), s = Math.sin(a);
     for (let k = 0; k < 3; k++) {
       const x = pos[(t + k) * 3], y = -pos[(t + k) * 3 + 2];
       uv[(t + k) * 2] = (x * c + y * s) / scale;
@@ -556,6 +568,30 @@ function streetAlignedUV(pos, dirs, scale) {
     }
   }
   return uv;
+}
+
+// 1 for sidewalk triangles on the Rambla promenade (IM cb_AceraRambla outline exported in props.rambla)
+function ramblaMask(pos, rambla) {
+  const n = pos.length / 3, out = new Float32Array(n);
+  const rings = (rambla && rambla.walk) || [];
+  if (!rings.length) return out;
+  const inside = (x, y) => {
+    let c = false;
+    for (const ring of rings) {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, yi] = ring[i], [xj, yj] = ring[j];
+        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+      }
+    }
+    return c;
+  };
+  for (let t = 0; t < n; t += 3) {
+    let cx = 0, cy = 0;
+    for (let k = 0; k < 3; k++) { cx += pos[(t + k) * 3]; cy += -pos[(t + k) * 3 + 2]; }
+    const v = inside(cx / 3, cy / 3) ? 1 : 0;
+    out[t] = out[t + 1] = out[t + 2] = v;
+  }
+  return out;
 }
 
 function localXY(pos) {
@@ -570,8 +606,8 @@ function alignSolanoTiles(material) {
   const base = material.onBeforeCompile;
   material.onBeforeCompile = shader => {
     base(shader);
-    shader.vertexShader = 'attribute vec2 aLocalXY;\nvarying vec2 vLocalXY;\n' + shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vLocalXY = aLocalXY;');
-    shader.fragmentShader = 'varying vec2 vLocalXY;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+    shader.vertexShader = 'attribute vec2 aLocalXY;\nattribute float aRambla;\nvarying vec2 vLocalXY;\nvarying float vRambla;\n' + shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vLocalXY = aLocalXY;\n vRambla = aRambla;');
+    shader.fragmentShader = 'varying vec2 vLocalXY;\nvarying float vRambla;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
       vec2 delta = vLocalXY - vec2(-33.72234,116.12997);
       vec2 local = vec2(dot(delta,vec2(-.59271852,.80540968)),
                         dot(delta,vec2(.80540968,.59271852)));
@@ -596,6 +632,25 @@ function alignSolanoTiles(material) {
         vec2 grout = (1.-smoothstep(vec2(0.),px*.75+.021,distanceToEdge))*min(vec2(1.),.065/px);
         diffuseColor.rgb *= vec3(.78,.72,.63)*(.62+.18*curb+.2*wall)
                           * (1.-.48*max(grout.x,grout.y));
+      }
+      if (vRambla > 0.5) {
+        // Rambla paving (Mapillary, Rambla Republica de Chile): cream tiles framed by dusty pink bands,
+        // 1.6 m cells along the curb, alternate rows shifted half a cell
+        vec2 q = vMapUv * 1.85 / 1.6;                 // cells in the curb-aligned frame
+        q.x += 0.5 * mod(floor(q.y), 2.0);
+        vec2 f = fract(q);
+        vec2 pxr = max(fwidth(q), vec2(.0005));
+        float bandX = 1.0 - smoothstep(0.22 - pxr.x, 0.22 + pxr.x, f.x);
+        float bandY = 1.0 - smoothstep(0.22 - pxr.y, 0.22 + pxr.y, f.y);
+        float pinkAmt = max(bandX, bandY);
+        vec2 sub = fract(q * 4.0), pxs = max(fwidth(q * 4.0), vec2(.001));   // 40 cm tiles inside each cell
+        float joint = max(1.0 - smoothstep(0.0, pxs.x * 1.5 + 0.03, min(sub.x, 1.0 - sub.x)),
+                          1.0 - smoothstep(0.0, pxs.y * 1.5 + 0.03, min(sub.y, 1.0 - sub.y)));
+        float fadeR = 1.0 - smoothstep(0.05, 0.25, max(pxr.x, pxr.y));
+        vec3 cream = vec3(0.74, 0.70, 0.63), pink = vec3(0.62, 0.44, 0.42);
+        vec3 tileCol = mix(cream, pink, pinkAmt * fadeR + 0.3 * (1.0 - fadeR));
+        float lum = dot(diffuseColor.rgb, vec3(.299, .587, .114)) / 0.62;
+        diffuseColor.rgb = pow(tileCol, vec3(2.2)) * clamp(lum, 0.75, 1.2) * (1.0 - 0.25 * joint * fadeR);
       }`);
   };
 }
@@ -613,13 +668,24 @@ export function buildStreets(city) {
     if (!a[`${key}_idx`]) return null;
     const posKey = key === 'road_concrete' ? 'road_pos' : `${key}_pos`;
     let g = indexedGeometry(a[posKey], key === 'curb' ? a[`${key}_idx`] : faceUp(a[posKey], a[`${key}_idx`]));
-    if (key === 'curb') g = g.toNonIndexed(); // flat normals: the curb's top and face must not share smoothed normals
+    if (key === 'curb') {
+      g = g.toNonIndexed(); // flat normals: the curb's top and face must not share smoothed normals
+      // the rambla curb is red-brown granite; elsewhere the material's grey
+      const mask = ramblaMask(g.attributes.position.array, city.rambla && { walk: (city.rambla.walk || []).map((r) => r) });
+      const col = new Float32Array(mask.length * 3).fill(1);
+      for (let i = 0; i < mask.length; i++) if (mask[i] > 0.5) col.set([0.95, 0.62, 0.55], i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      mat.vertexColors = true;
+    }
     if (key === 'sidewalk') {
       // Baldosas run square to the street: every triangle gets the direction of the nearest curb.
       g.computeVertexNormals();
       g = g.toNonIndexed();
-      g.setAttribute('uv', new THREE.BufferAttribute(streetAlignedUV(g.attributes.position.array, curbDirections(a), scale), 2));
+      const rambla = ramblaMask(g.attributes.position.array, city.rambla);
+      g.setAttribute('uv', new THREE.BufferAttribute(streetAlignedUV(g.attributes.position.array, curbDirections(a), scale,
+        rambla, (city.rambla && city.rambla.edge) || []), 2));
       g.setAttribute('aLocalXY', new THREE.BufferAttribute(localXY(g.attributes.position.array), 2));
+      g.setAttribute('aRambla', new THREE.BufferAttribute(rambla, 1));
       alignSolanoTiles(mat);
     } else {
       if (scale) g.setAttribute('uv', new THREE.BufferAttribute(worldUV(g.attributes.position.array, city.size, scale), 2));
