@@ -170,6 +170,7 @@ export function flattenSetbacks(city, ground) {
   for (let k = 0; k < ground.height.length; k++) {
     if (ground.roofTop[k] || swDist[k] < 1 || roofDist[k] < 1 || roadDist[k] >= 0) continue;
     const h = ground.height[k], r = ref[k];
+    if (h > r + 0.8) continue;   // a real raised yard or podium: left for a retaining wall
     const fixed = Math.min(Math.max(h, r - 0.1), r + 0.35);
     if (fixed !== h) n++;
     ground.height[k] = fixed;
