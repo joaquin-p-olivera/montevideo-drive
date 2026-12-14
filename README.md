@@ -51,6 +51,7 @@ ROOFER_BIN=/ruta/a/roofer python3 run_all.py
 | `streets` | `street_details.py` | tipo de calzada, marcas viales (solo las que se ven pintadas en la ortofoto), sendas peatonales, carteles con nombre de calle, PARE, bancos, papeleras, semáforos y red de tránsito |
 | `props` | `refine_props.py` | árboles verificados contra el LiDAR (altura y copa reales, sin troncos sobre la calzada), faroles y paradas fuera de la calzada |
 | `facades` | `facades.py` | estilo de fachada por edificio (casa, edificio de apartamentos, torre, muro cortina), material y color tomados del pretil en la ortofoto, pisos, comercios por permisos de construcción, puertas reales en los accesos numerados de la IM |
+| `houses` | `houses.py` | retiros frontales de las casas: rejas sobre muro bajo o setos (si la ortofoto muestra verde), portones en las puertas y en las entradas de auto detectadas en la ortofoto, cortinas de garaje |
 | `web` | `export_web.py` | `web/public/assets/` (geometría comprimida, ortofoto, objetos) |
 
 Coordenadas: EPSG:5382 (SIRGAS-ROU98 / UTM 21S); los assets usan metros locales (x este, y norte, z arriba) con origen en el centro del área. Configuración en `pipeline/config.py` (`MVD_DATA_DIR` cambia la carpeta de datos).

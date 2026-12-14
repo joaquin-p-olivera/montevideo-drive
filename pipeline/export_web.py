@@ -35,7 +35,7 @@ SPECIES_COLORS = {  # leaf colors (linear RGB) per municipal species name
     "Fresno americano": [0.12, 0.24, 0.06], "Fresno europeo": [0.12, 0.24, 0.06], "Paraiso": [0.22, 0.30, 0.07],
     "Parasol de la China": [0.10, 0.21, 0.06], "Tipa": [0.15, 0.26, 0.06], "Jacaranda": [0.33, 0.24, 0.52],
     "Laurel rosa": [0.38, 0.22, 0.26], "Platano": [0.17, 0.28, 0.08], "default": [0.12, 0.23, 0.07]}
-GRID_STEP = 3  # 0.5 m DTM cells -> 1.5 m grid (keeps the bigger area light enough for phones)
+GRID_STEP = 4  # 0.5 m DTM cells -> 2 m grid (keeps the area light enough for phones; roads and sidewalks have their own meshes)
 MAX_ORTHO_PX = 4096  # WebGL texture size that every device supports
 MARK_Z = 0.07  # markings float this far above the road surface
 
@@ -467,7 +467,7 @@ def export_props(species_colors, details=None, sampler=None, bdetails=None):
     """Compact per-type arrays for instancing."""
     refined = f"{SRC}/instances_refined.json"  # checked against LiDAR and the street polygon (refine_props.py)
     items = json.load(open(refined if os.path.exists(refined) else f"{SRC}/instances.json"))
-    props = {"trees": [], "lamps": [], "containers": [], "stops": [], "cars": [], "species": species_colors}
+    props = {"trees": [], "palms": [], "lamps": [], "containers": [], "stops": [], "cars": [], "species": species_colors}
     for it in items:
         x, y, z = round(it["x"], 2), round(it["y"], 2), round(it["z"], 2)
         heading = round(it.get("heading", 0.0) or 0.0, 3)
@@ -475,6 +475,8 @@ def export_props(species_colors, details=None, sampler=None, bdetails=None):
             h = max(float(it.get("height") or 6), 3.0)
             r = it.get("radius") or min(max(h * 0.4, 1.2), 5.5)
             props["trees"].append([x, y, z, round(h, 1), round(r, 1), it.get("kind", "")])
+        elif it["type"] == "palm":
+            props["palms"].append([x, y, z, it["height"], it["species"]])
         elif it["type"] == "lamp":
             props["lamps"].append([x, y, z, heading])
         elif it["type"] == "container":
@@ -511,6 +513,26 @@ def export_props(species_colors, details=None, sampler=None, bdetails=None):
             props["walkways"].append([[round(a, 2), round(b, 2), round(float(c), 2)] for (a, b), c in zip(pts, z)])
     if bdetails is not None:
         props["bdetails"] = bdetails
+    if os.path.exists(f"{SRC}/houses.json"):
+        props["houses"] = json.load(open(f"{SRC}/houses.json"))  # front fences, gates, garage doors (houses.py)
+    # overhead street-lighting cables (IM lighting network, aerial or unknown laying; underground ones skipped)
+    cab_path = os.path.join(config.WFS_DIR, "ssmm_v_utap_tramo_linea.geojson")
+    props["cables"] = []
+    if os.path.exists(cab_path) and sampler is not None:
+        import geopandas as gpd
+        scene = json.load(open(f"{SRC}/scene.json"))
+        ox, oy = scene["origin_epsg5382"][:2]
+        x0, y0, x1, y1 = config.BBOX
+        for _, r in gpd.read_file(cab_path).iterrows():
+            if "Subterr" in str(r.get("desc_tipo_tendido")):
+                continue
+            for g in getattr(r.geometry, "geoms", [r.geometry]):
+                pts = [(x - ox, y - oy) for x, y in g.coords if x0 < x < x1 and y0 < y < y1]
+                if len(pts) < 2:
+                    continue
+                arr = np.array(pts)
+                z = sampler(arr[:, 0], arr[:, 1])
+                props["cables"].append([[round(a, 2), round(b, 2), round(float(c), 2)] for (a, b), c in zip(arr, z)])
     with open(f"{OUT}/props.json", "w") as fh:
         json.dump(props, fh, separators=(",", ":"))
     log.info("props: %s", {k: len(v) for k, v in props.items() if k != "species"})

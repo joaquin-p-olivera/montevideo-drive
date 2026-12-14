@@ -36,6 +36,17 @@
   #loading div { text-align: center; color: var(--muted); }
   #loading strong { display: block; color: var(--text); font-size: 18px; margin-bottom: 6px; }
   @media (max-width: 640px) { #help { display: none; } #minimap { width: 90px; height: 198px; } }
+  /* phones and tablets (touch): compact panels, small minimap at the top right under the speed readout */
+  @media (pointer: coarse), (max-height: 500px) {
+    .panel { padding: 6px 8px; border-radius: 8px; }
+    #top { gap: 6px; font-size: 12px; max-width: calc(100vw - 150px); }
+    #top h1 { font-size: 13px; }
+    #top button { padding: 4px 8px; font-size: 12px; }
+    #time { width: 90px; }
+    #hud-speed { font-size: 15px; }
+    #mapbox { top: 64px; bottom: auto; right: 12px; padding: 4px; }
+    #minimap { width: 64px; height: 141px; }
+  }
 </style>
 </head>
 <body>
@@ -53,7 +64,7 @@
   <div class="car"><b>Auto</b> · <b>W/S</b> acelerar/frenar · <b>A/D</b> girar · <b>Espacio</b> freno · <b>Shift</b> más rápido</div>
   <div class="credits">Solano López · Referencias <a href="https://www.mapillary.com/app/?pKey=1504604921073688">Mapillary</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></div>
   <div>Clic en el minimapa para ir a un lugar · <b>H</b> ocultar ayuda</div>
-  <div class="credits">Datos: Intendencia de Montevideo (LiDAR 2024, SIG) · Texturas: Poly Haven (CC0) · Autos: Kenney (CC0) · <a href="https://github.com/joaquin-p-olivera/montevideo-drive">código</a></div>
+  <div class="credits">Datos: Intendencia de Montevideo (LiDAR 2024, SIG) · Texturas: Poly Haven (CC0) · <a href="https://github.com/joaquin-p-olivera/montevideo-drive">código</a></div>
 </div>
 <div id="mapbox" class="panel"><canvas id="minimap" width="200" height="440"></canvas></div>
 <script>window.BUILD_ID = "dev";</script>

@@ -1,7 +1,8 @@
-// Car models (Kenney Car Kit, CC0) split into instanceable parts: paint (per-instance color), body, front and rear lights.
+// Car models (procedural, or the Kenney Car Kit CC0 with ?kenney) split into instanceable parts: paint (per-instance color), body, front and rear lights.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildCarModel } from './carmodels.js';
 
 export const CAR_MODELS = ['sedan', 'suv', 'van', 'truck', 'taxi'];
 export const CAR_COLORS = [0xe9e9e6, 0xb4b7ba, 0x16181b, 0x4b4e53, 0x9e1b1b, 0x1d3f75, 0xc9b99a, 0x2f4a3a];
@@ -51,7 +52,16 @@ function splitModel(root) {
   return out;
 }
 
+// Montevideo-like fleet built procedurally (carmodels.js); the Kenney models remain as a fallback.
+const PROCEDURAL = { sedan: 'sedan', suv: 'suv', van: 'van', truck: 'pickup', taxi: 'hatch' };
+
 export async function loadCarModels(base = './models') {
+  if (!location.search.includes('kenney')) {
+    const models = {};
+    for (const name of CAR_MODELS) models[name] = buildCarModel(PROCEDURAL[name]);
+    console.info('[cars] procedural models', Object.keys(models).join(', '));
+    return models;
+  }
   const loader = new GLTFLoader();
   const models = {};
   await Promise.all(CAR_MODELS.map(async (name) => {

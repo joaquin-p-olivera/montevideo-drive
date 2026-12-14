@@ -55,6 +55,8 @@ VIEWS = {
     "sv_asturias": ["app.hour(15.5)", "app.sim(5)", "app.eye(229, 140, 1.7, 256, 86, 4)"],
     "sv_leopardi": ["app.hour(15.5)", "app.sim(5)", "app.eye(-485, 318, 1.7, -479, 378, 4)"],
     "roofs": ["app.hour(15.5)", "app.eye(-120, 60, 40, -40, 160, 10)"],
+    "palms": ["app.hour(15.5)", "app.eye(150, 20, 6, 260, 70, 8)"],
+    "cars_close": ["app.hour(15.5)", "app.sim(3)", "app.eye(229, 140, 1.4, 240, 118, 0.6)"],
     "close": ["app.view(-40, 230, 25, -1, 280, 40)"],
     "night": ["app.hour(21.5)", "app.view(170, -420, 90, -10, 240, 30)"],
 }
@@ -85,8 +87,10 @@ async def main(names, width, height):
                 await page.evaluate(call)
             await page.wait_for_timeout(300)
             await page.screenshot(path=f"{OUT}/{name}.png")
-            log.info("shot %s", name)
+            log.info("shot %s %s", name, json.dumps(await page.evaluate("app.info()")))
         log.info("render info: %s", json.dumps(await page.evaluate("app.info()")))
+        for row in await page.evaluate("app.stats()"):
+            log.info("mesh %s", row)
         for e in errors[:30]:
             log.warning(e)
         await browser.close()

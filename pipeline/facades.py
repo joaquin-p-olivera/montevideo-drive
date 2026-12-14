@@ -112,11 +112,20 @@ def main():
         if height >= TOWER_MIN_H:
             style = "tower"
             if material == "concrete" and height >= 45:
-                style = "glass"  # dark, glazed high-rise (curtain wall)
+                style = "glass"  # glazed high-rise (Torres Diamantis, More Buceo)
         elif ph and height >= BLOCK_MIN_H:
             style = "block"
         else:
             style = "house"
+        if style == "house" and material == "plaster" and min(color) > 0.8:
+            # The parapet reads white for most houses (light roofs and membranes blur it); real house fronts in
+            # Buceo range from white to creams, greys and the odd pastel, so whites get a plausible spread.
+            # This tint is a guess per parcel, not a measurement.
+            palette = [[0.92, 0.91, 0.88]] * 8 + [[0.88, 0.85, 0.78], [0.86, 0.80, 0.68], [0.78, 0.78, 0.76],
+                       [0.83, 0.76, 0.64], [0.90, 0.84, 0.64], [0.86, 0.72, 0.62], [0.74, 0.78, 0.80],
+                       [0.80, 0.82, 0.72], [0.70, 0.68, 0.64]]
+            k = ((padron or 0) * 2654435761) % len(palette)
+            color = palette[k]
         floors_h = 2.9 if style != "house" else 3.1
         ground_h = 3.6 if style in ("block", "tower", "glass") else 3.1
         floors = max(1, int(round((height - ground_h) / floors_h)) + 1)

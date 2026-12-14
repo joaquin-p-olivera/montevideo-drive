@@ -150,14 +150,15 @@ function loadTiled(name, srgb = true) {
 // both tinted to the orthophoto so the big picture keeps its true colors.
 function addGroundDetail(material, repeat) {
   const grass = loadTiled('leafy_grass_diff', false), sand = loadTiled('coast_sand_01_diff', false);
+  const paving = loadTiled('concrete_pavement_diff', false);
   const grain = makeDetailTexture();
   material.userData.uTime = { value: 0 };
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uGrass: { value: grass }, uSand: { value: sand }, uGrain: { value: grain },
+    Object.assign(shader.uniforms, { uGrass: { value: grass }, uSand: { value: sand }, uGrain: { value: grain }, uPave: { value: paving },
       uRepeat: { value: new THREE.Vector2(repeat[0], repeat[1]) }, uTime: material.userData.uTime });
-    shader.vertexShader = 'varying vec3 vWP;\n' + shader.vertexShader.replace('#include <worldpos_vertex>',
-      '#include <worldpos_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    shader.fragmentShader = 'uniform sampler2D uGrass;\nuniform sampler2D uSand;\nuniform sampler2D uGrain;\nuniform vec2 uRepeat;\nuniform float uTime;\nvarying vec3 vWP;\n' +
+    shader.vertexShader = 'attribute float aPaved;\nvarying float vPaved;\nvarying vec3 vWP;\n' + shader.vertexShader.replace('#include <worldpos_vertex>',
+      '#include <worldpos_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\n vPaved = aPaved;');
+    shader.fragmentShader = 'varying float vPaved;\nuniform sampler2D uPave;\nuniform sampler2D uGrass;\nuniform sampler2D uSand;\nuniform sampler2D uGrain;\nuniform vec2 uRepeat;\nuniform float uTime;\nvarying vec3 vWP;\n' +
       shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       {
         vec3 o = diffuseColor.rgb;
@@ -174,6 +175,24 @@ function addGroundDetail(material, repeat) {
         vec3 sandCol = sd * (lum / max(sl, 0.02));
         vec3 c = mix(o, grassCol, grassMask);
         c = mix(c, sandCol, sandMask * 0.8);
+        // hard ground (yards, lots, plazas): the photo carries cars and clutter, so near the camera use paving
+        // with the photo's blurred, desaturated tone instead
+        float near = 1.0 - smoothstep(40.0, 110.0, length(vViewPosition));
+        vec3 blur = texture2D(map, vMapUv, 3.5).rgb;
+        float bl = dot(blur, vec3(0.299, 0.587, 0.114));
+        vec3 pv = pow(texture2D(uPave, wuv / 3.0).rgb, vec3(2.2));
+        float pl = dot(pv, vec3(0.299, 0.587, 0.114));
+        vec3 paveCol = pv * (mix(clamp(bl, 0.08, 0.45), 0.26, 0.65) / max(pl, 0.02)) * mix(vec3(1.0), blur / max(bl, 0.01), 0.08);
+        float hard = (1.0 - grassMask) * (1.0 - sandMask) * near * (1.0 - smoothstep(0.004, 0.02, greenness));
+        c = mix(c, paveCol, hard * 0.95);
+        // ground inside the paved mask that no road/sidewalk mesh covers (gaps in the IM sidewalk layer,
+        // driveways, lots): plain grey paving, never the photo with its parked cars
+        float pav = smoothstep(0.3, 0.9, vPaved) * (1.0 - smoothstep(0.004, 0.03, greenness));
+        vec3 plain = pv * (0.26 / max(pl, 0.02)) * vec3(0.98, 0.97, 0.95);
+        c = mix(c, plain, pav * 0.95);
+        #ifdef GROUND_DEBUG
+        c = vec3(hard, pav, grassMask);
+        #endif
         float d1 = texture2D(uGrain, wuv / 2.5).r;
         c *= mix(1.0, d1 * 2.0, 0.35 * fade * (1.0 - grassMask));
         float l2 = dot(c, vec3(0.299, 0.587, 0.114));
@@ -243,19 +262,32 @@ export function buildTerrain(city, ground, ortho) {
     const z = ground.height[k] - ((ground.flags[k] & 1) ? sink : 0);
     pos.set([x, z, -y], k * 3);
   }
+  // Skip quads nobody can see: inside building footprints (covered by the buildings) and deep under the sea. Edges of those areas keep their ground.
+  // (paved areas keep their ground: the slits between road, curb and sidewalk meshes must show earth, not sky)
+  const hidden = (k) => (ground.roofTop && ground.roofTop[k] > 0) || ground.height[k] < -2.5;
   const idx = new Uint32Array((nx - 1) * (ny - 1) * 6);
-  let p = 0;
+  let p = 0, skipped = 0;
   for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
     const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+    if (hidden(a) && hidden(b) && hidden(c) && hidden(d) &&
+        (j === 0 || hidden(a - nx)) && (j >= ny - 2 || hidden(c + nx)) && (i === 0 || hidden(a - 1)) && (i >= nx - 2 || hidden(b + 1))) {
+      skipped++;
+      continue;
+    }
     idx[p++] = a; idx[p++] = c; idx[p++] = b; idx[p++] = b; idx[p++] = c; idx[p++] = d;
   }
+  console.info('[world] terrain quads', (nx - 1) * (ny - 1) - skipped, 'skipped', skipped);
+  const paved = new Float32Array(nx * ny);
+  for (let k = 0; k < nx * ny; k++) paved[k] = (ground.flags[k] & 4) ? 1 : 0;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(worldUV(pos, city.size), 2));
-  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.setAttribute('aPaved', new THREE.BufferAttribute(paved, 1));
+  g.setIndex(new THREE.BufferAttribute(idx.subarray(0, p), 1));
   g.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ map: ortho, roughness: 0.95 });
   addGroundDetail(mat, [W, H]);
+  if (location.search.includes('gdbg')) mat.defines = { GROUND_DEBUG: 1 };
   const mesh = new THREE.Mesh(g, mat);
   mesh.receiveShadow = true;
   mesh.name = 'terrain';
@@ -432,6 +464,8 @@ export function buildBuildings(city, ortho, uniforms) {
   const brickTex = loadTiled('brick_wall_02_diff');
   brickTex.anisotropy = 8;
   if (location.search.includes('debug')) wallMat.defines = { FACADE_DEBUG: 1 };
+  const off = new URLSearchParams(location.search).get('facadeoff');   // test switch: bars,shutter,room,bump,frame
+  if (off) { wallMat.defines = wallMat.defines || {}; for (const k of off.split(',')) wallMat.defines['OFF_' + k.toUpperCase()] = 1; }
   wallMat.onBeforeCompile = (shader) => {
     shader.uniforms.uNight = uniforms.uNight;
     shader.uniforms.uBrick = { value: brickTex };
@@ -486,7 +520,8 @@ export function buildStreets(city) {
   const meshes = specs.map(([key, mat, scale]) => {
     if (!a[`${key}_idx`]) return null;
     const posKey = key === 'road_concrete' ? 'road_pos' : `${key}_pos`;
-    const g = indexedGeometry(a[posKey], key === 'curb' ? a[`${key}_idx`] : faceUp(a[posKey], a[`${key}_idx`]));
+    let g = indexedGeometry(a[posKey], key === 'curb' ? a[`${key}_idx`] : faceUp(a[posKey], a[`${key}_idx`]));
+    if (key === 'curb') g = g.toNonIndexed(); // flat normals: the curb's top and face must not share smoothed normals
     if (scale) g.setAttribute('uv', new THREE.BufferAttribute(worldUV(g.attributes.position.array, city.size, scale), 2));
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat);

@@ -17,8 +17,8 @@ function leafTexture() {
   const ctx = c.getContext('2d');
   let seed = 9;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-  for (let i = 0; i < 170; i++) {
-    const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * 100;
+  for (let i = 0; i < 700; i++) {
+    const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * 112;
     const x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d;
     const g = 150 + Math.floor(rnd() * 105);
     ctx.fillStyle = `rgb(${g},${g},${g})`;
@@ -26,7 +26,7 @@ function leafTexture() {
     ctx.translate(x, y);
     ctx.rotate(rnd() * Math.PI * 2);
     ctx.beginPath();
-    ctx.ellipse(0, 0, 13 + rnd() * 7, 6 + rnd() * 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 6 + rnd() * 4, 3 + rnd() * 1.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -42,10 +42,10 @@ function crownGeometry() {
   let seed = 17;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const cards = [];
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < 64; i++) {
     const dir = new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize();
-    const pos = dir.clone().multiplyScalar(0.35 + 0.55 * Math.cbrt(rnd()));
-    const size = 0.75 + rnd() * 0.5;
+    const pos = dir.clone().multiplyScalar(0.3 + 0.62 * Math.cbrt(rnd()));
+    const size = 0.58 + rnd() * 0.38;
     const g = new THREE.PlaneGeometry(size, size);
     g.lookAt(new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1));
     g.translate(pos.x, pos.y, pos.z);
@@ -96,7 +96,9 @@ function buildTrees(trees, speciesColors) {
     const v = 0.8 + ((i * 104729) % 100) / 250;
     c.setRGB(base[0] * v * 1.6, base[1] * v * 1.6, base[2] * v * 1.6);
     crown.setColorAt(i, c);
-    m.compose(toThree(x, y, z - 0.2), q, new THREE.Vector3(r * 1.1, h, r * 1.1));
+    // trunk girth follows tree height, not crown spread (a wide crown does not mean a fat trunk)
+    const girth = Math.min(0.9 + h * 0.13, r * 1.1);
+    m.compose(toThree(x, y, z - 0.2), q, new THREE.Vector3(girth, h, girth));
     trunk.setMatrixAt(i, m);
   });
   crown.castShadow = true; crown.receiveShadow = true;
@@ -239,10 +241,25 @@ function buildParkedCars(cars, models) {
 
 export function buildProps(props, ground, models = {}) {
   const lamps = buildLamps(props.lamps, ground);
-  const container = mergeGeometries([
-    new THREE.BoxGeometry(1.9, 1.25, 1.2).translate(0, 0.72, 0),
-    new THREE.BoxGeometry(2.0, 0.1, 1.3).translate(0, 1.38, 0),
-  ]);
+  // Montevideo street container: galvanized grey body, rounded lid, red/white reflective strips on the corners
+  const tint = (g, rgb) => {
+    g = g.toNonIndexed();
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k);
+    const c = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < c.length; i += 3) c.set(rgb, i);
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    return g;
+  };
+  const cParts = [
+    tint(new THREE.BoxGeometry(1.8, 1.05, 1.15).translate(0, 0.68, 0), [0.42, 0.44, 0.46]),
+    tint(new THREE.CylinderGeometry(0.6, 0.6, 1.82, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI / 2).scale(1, 0.45, 1).translate(0, 1.2, 0), [0.5, 0.52, 0.54]),
+    tint(new THREE.BoxGeometry(1.86, 0.06, 1.2).translate(0, 0.16, 0), [0.25, 0.26, 0.27]),
+  ];
+  for (const sx of [-0.91, 0.91]) for (const sz of [-0.58, 0.58]) for (let k = 0; k < 3; k++) {
+    cParts.push(tint(new THREE.BoxGeometry(0.03, 0.12, 0.12).translate(sx, 0.45 + k * 0.24, sz * 0.9), k % 2 ? [0.9, 0.9, 0.9] : [0.75, 0.06, 0.05]));
+  }
+  for (const sx of [-0.7, 0.7]) for (const sz of [-0.45, 0.45]) cParts.push(tint(new THREE.CylinderGeometry(0.08, 0.08, 0.07, 10).rotateX(Math.PI / 2).translate(sx, 0.08, sz), [0.05, 0.05, 0.05]));
+  const container = mergeGeometries(cParts);
   const stop = mergeGeometries([
     new THREE.BoxGeometry(3.4, 0.08, 1.7).translate(0, 2.5, 0),
     new THREE.BoxGeometry(3.2, 2.2, 0.05).translate(0, 1.3, -0.7),
@@ -253,7 +270,7 @@ export function buildProps(props, ground, models = {}) {
     ...buildTrees(props.trees, props.species),
     ...lamps.meshes,
     ...buildParkedCars(props.cars, models),
-    buildBoxes(props.containers, container, new THREE.MeshStandardMaterial({ color: 0x3b4a3f, roughness: 0.7 })),
+    buildBoxes(props.containers, container, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.55 })),
     buildBoxes(props.stops, stop, new THREE.MeshStandardMaterial({ color: 0x8fa3ad, roughness: 0.3, metalness: 0.4 })),
   ];
   console.info('[props] trees', props.trees.length, 'lamps', props.lamps.length, 'cars', props.cars.length);
