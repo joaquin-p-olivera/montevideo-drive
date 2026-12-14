@@ -14,6 +14,7 @@ import { buildProps } from './props.js';
 import { Car, Drone, Input } from './player.js';
 import { loadCarModels, setCarLightsNight } from './cars.js';
 import { Traffic, TrafficLights } from './traffic.js';
+import { Pedestrians } from './pedestrians.js';
 
 const ASSETS = './assets';
 const BUILD_ID = window.BUILD_ID || 'dev';
@@ -218,6 +219,8 @@ async function main() {
   scene.add(...lights.meshes);
   const traffic = new Traffic(props.network || [], models, lights, Number(params.get('traffic') ?? 12), ground);
   scene.add(...traffic.meshes);
+  const people = new Pedestrians(props.walkways || [], Number(params.get('people') ?? (QUALITY === 'high' ? 160 : 70)));
+  scene.add(...people.meshes);
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
@@ -340,6 +343,7 @@ async function main() {
     terrainMesh.material.userData.uTime.value = elapsed;
     lights.update(elapsed);
     traffic.update(dt, elapsed);
+    people.update(dt, elapsed, camera);
     atmosphere.follow(camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(60)));
     clouds.userData.material.uniforms.uTime.value = elapsed;
     // medium/low: skip post-processing by day (MSAA from the renderer, no AO); bloom only at night
@@ -367,12 +371,19 @@ async function main() {
       return [car.pos.x, car.pos.y, car.heading, car.v];
     },
     hour(h) { setHour(h); frame(0.016); },
+    nearPerson(i = 0) {
+      for (let t = 0; t < 2; t += 1 / 15) people.update(1 / 15, t, camera);
+      const p = people.people[i % people.people.length], q = people.torso;
+      const m = new THREE.Matrix4(); q.getMatrixAt(i % people.people.length, m);
+      const pos = new THREE.Vector3().setFromMatrixPosition(m);
+      setMode('drone'); drone.place(pos.x + 4, -pos.z - 3, pos.y + 1.6, pos.x, -pos.z, pos.y + 1.0); frame(0.016);
+    },
     nearTallest(dx, dy, z, lz) { setMode('drone'); drone.place(T.x + dx, T.y + dy, z, T.x, T.y, lz ?? z); frame(0.016); },
     streetView(k = 0, height = 4) {
       const majors = traffic.graph.edges.filter((e) => e.speed > 10 && e.length > 60);
       const e = majors[k % majors.length], i = Math.floor(e.pts.length / 2);
       const p = e.pts[Math.max(i - 1, 0)], q = e.pts[Math.min(i + 1, e.pts.length - 1)];
-      for (let t = 0; t < 4; t += 1 / 15) { traffic.update(1 / 15, t); lights.update(t); }
+      for (let t = 0; t < 4; t += 1 / 15) { traffic.update(1 / 15, t); lights.update(t); people.update(1 / 15, t, camera); }
       setMode('drone'); drone.place(p[0] + (e.lane || 0), p[1], p[2] + height, q[0], q[1], p[2] + height - 1.5); frame(0.016);
     },
     render() { frame(0.016); },

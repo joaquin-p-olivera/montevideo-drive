@@ -262,6 +262,31 @@ def traffic_network(roads):
     return out
 
 
+def walkways(roads, walk_area):
+    """Pedestrian paths: each street centerline offset to the middle of the sidewalk on both sides."""
+    paths = []
+    inside = walk_area.buffer(-0.4)
+    for _, r in roads.iterrows():
+        if r["internal"]:
+            continue
+        half = (r["width"] * (2 if r["median"] > 0.5 else 1) + r["median"]) / 2
+        for side in (1, -1):
+            best, best_len = None, 0.0
+            for extra in (1.0, 1.6, 2.4, 3.5, 5.0, 7.0):
+                c = offset_line(r.geometry, side * (half + extra))
+                if c is None:
+                    continue
+                part = c.intersection(inside)
+                if part.length > best_len:
+                    best, best_len = part, part.length
+            if best is None or best_len < 8:
+                continue
+            for g in getattr(best, "geoms", [best]):
+                if g.geom_type == "LineString" and g.length >= 8:
+                    paths.append(g)
+    return paths
+
+
 def to_local(obj, origin):
     ox, oy = origin[0], origin[1]
     if isinstance(obj, Polygon):
@@ -292,6 +317,9 @@ def main():
                 marks.append((c, g))
     lights = [l for l in lights if inner.contains(Point(l["x"], l["y"]))]
     network = traffic_network(roads)
+    walk_area = unary_union(list(load("cb_v_sig_aceras").geometry) + list(load("cb_AceraRambla").geometry))
+    walks = [w for w in walkways(roads, walk_area) if inner.contains(w.centroid)]
+    walk_out = [[[round(x - origin[0], 2), round(y - origin[1], 2)] for x, y in w.coords] for w in walks]
     for road in network:
         road["pts"] = [[x - origin[0], y - origin[1]] for x, y in road["pts"]]
     for l in lights:
@@ -302,8 +330,9 @@ def main():
     surfaces = [{"surface": r["surface"], "width": r["width"] * (2 if r["median"] > 0.5 else 1) + r["median"],
                  "pts": [[x - origin[0], y - origin[1]] for x, y in r.geometry.coords]} for _, r in roads.iterrows()]
     out = {"markings": [{"color": c, "poly": to_local(p, origin)} for c, p in marks],
-           "lights": lights, "network": network, "surfaces": surfaces}
+           "lights": lights, "network": network, "surfaces": surfaces, "walkways": walk_out}
     (config.WORK_DIR / "street_details.json").write_text(json.dumps(out))
+    log.info("walkways %d (%.1f km)", len(walks), sum(w.length for w in walks) / 1000)
     log.info("markings %d (zebra/stop %d, lanes %d), traffic lights %d at %d intersections, network %d polylines",
              len(marks), len(zebras), len(lanes), len(lights), len({l["group"] for l in lights}), len(network))
 

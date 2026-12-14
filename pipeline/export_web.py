@@ -139,10 +139,12 @@ def road_surface_split(v, t, details):
     return t[~concrete], t[concrete]
 
 
-def export_streets(w, details):
+def export_streets(w, details, road_sampler):
     s = np.load(f"{SRC}/street_meshes.npz")
     asphalt_t, concrete_t = road_surface_split(s["road_v"], s["road_t"], details)
-    w.add_quantized("road_pos", s["road_v"], 3)
+    road_v = s["road_v"].copy()
+    road_v[:, 2] = road_sampler(road_v[:, 0], road_v[:, 1]) + 0.02  # follow the flattened road surface
+    w.add_quantized("road_pos", road_v, 3)
     w.add_raw("road_idx", asphalt_t.ravel(), np.uint32)
     w.add_raw("road_concrete_idx", concrete_t.ravel(), np.uint32)
     log.info("road: %d asphalt tris, %d concrete tris", len(asphalt_t), len(concrete_t))
@@ -181,9 +183,30 @@ def export_markings(w, details, dtm_sampler):
     log.info("markings: %d triangles", len(pos) // 3)
 
 
-def make_dtm_sampler(scene):
+ROAD_OPEN_M = 30.0  # bumps narrower than this inside the road area (medians, mounds, DTM noise) are flattened
+
+
+def road_surface_dtm(scene):
+    """DTM with a morphological opening restricted to paved cells: removes bumps the road would otherwise climb,
+    while keeping its slopes (opening preserves monotone profiles). Non-paved cells keep the original DTM."""
     from scipy import ndimage
     dtm = np.load(f"{SRC}/dtm.npy")
+    paved = np.load(f"{SRC}/paved.npy")
+    k = int(round(ROAD_OPEN_M / scene["cell"])) | 1
+    big = 1e4
+    lo = ndimage.minimum_filter(np.where(paved, dtm, big), size=k)
+    lo = np.where(lo > big / 2, dtm, lo)
+    opened = ndimage.maximum_filter(np.where(paved, lo, -big), size=k)
+    opened = np.where(paved & (opened > -big / 2), np.minimum(opened, dtm), dtm)
+    smooth = ndimage.gaussian_filter(opened, 2.0)
+    road = np.where(paved, np.minimum(smooth, dtm), dtm)
+    log.info("road surface: max lowering %.2f m, cells lowered >0.3 m: %d", float((dtm - road).max()), int(((dtm - road) > 0.3).sum()))
+    return road
+
+
+def make_dtm_sampler(scene, dtm=None):
+    from scipy import ndimage
+    dtm = np.load(f"{SRC}/dtm.npy") if dtm is None else dtm
     cell, (W, H) = scene["cell"], scene["size"]
 
     def sample(x, y):
@@ -193,9 +216,9 @@ def make_dtm_sampler(scene):
     return sample
 
 
-def export_terrain(w, scene, footprints):
+def export_terrain(w, scene, footprints, road_dtm=None):
     """1 m height grid (true ground), a sink mask under paved areas and a building occupancy grid."""
-    dtm = np.load(f"{SRC}/dtm.npy")
+    dtm = np.load(f"{SRC}/dtm.npy") if road_dtm is None else road_dtm  # cars follow the road surface
     paved = np.load(f"{SRC}/paved.npy")
     sink = ndi.binary_dilation(paved, iterations=4)
     half = GRID_STEP // 2  # sample at the center of each GRID_STEP x GRID_STEP block
@@ -265,6 +288,11 @@ def export_props(species_colors, details=None, sampler=None):
             props["network"].append({"two_way": r["two_way"], "major": r["klass"] in ("ARTERIA", "COLECTORA", "CENTRICA"),
                                      "width": r["width"], "median": r["median"],
                                      "pts": [[round(a, 2), round(b, 2), round(float(c), 2)] for (a, b), c in zip(pts, z)]})
+        props["walkways"] = []
+        for wpts in details.get("walkways", []):
+            pts = np.array(wpts)
+            z = sampler(pts[:, 0], pts[:, 1])
+            props["walkways"].append([[round(a, 2), round(b, 2), round(float(c), 2)] for (a, b), c in zip(pts, z)])
     with open(f"{OUT}/props.json", "w") as fh:
         json.dump(props, fh, separators=(",", ":"))
     log.info("props: %s", {k: len(v) for k, v in props.items() if k != "species"})
@@ -277,14 +305,16 @@ def main():
     w = BinWriter()
     details = json.load(open(f"{SRC}/street_details.json"))
     sampler = make_dtm_sampler(scene)
+    road_dtm = road_surface_dtm(scene)
+    road_sampler = make_dtm_sampler(scene, road_dtm)
     table, footprints, tallest = export_buildings(w)
-    export_streets(w, details)
-    export_markings(w, details, sampler)
-    grid = export_terrain(w, scene, footprints)
+    export_streets(w, details, road_sampler)
+    export_markings(w, details, road_sampler)
+    grid = export_terrain(w, scene, footprints, road_dtm)
     w.save(f"{OUT}/city", {"size": scene["size"], "buildings": table, "grid": grid,
                             "tower_min_h": TOWER_MIN_H, "tallest": tallest})
     export_ortho()
-    export_props(species, details, sampler)
+    export_props(species, details, road_sampler)
     total = sum(os.path.getsize(f"{OUT}/{f}") for f in os.listdir(OUT))
     log.info("total assets %.1f MB", total / 1e6)
 

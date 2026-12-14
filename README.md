@@ -69,6 +69,7 @@ Cada push a `main` que toque `web/` se publica solo en GitHub Pages (`.github/wo
 - `src/props.js`: árboles, luminarias, autos estacionados, contenedores y paradas (instanciados).
 - `src/cars.js`: modelos de autos (Kenney Car Kit, CC0) instanciados por partes.
 - `src/traffic.js`: tránsito liviano sobre la red de calles real y semáforos que los autos respetan.
+- `src/pedestrians.js`: peatones que caminan por las veredas reales (`?people=N` cambia la cantidad).
 - `src/player.js`: controles de dron y de auto, con colisiones.
 - `src/main.js`: render, cielo, hora del día, día/noche, interfaz y minimapa.
 - `tools/screenshots.py`: capturas automáticas en un navegador sin pantalla (Playwright), para probar cambios.
