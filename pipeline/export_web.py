@@ -463,11 +463,40 @@ def export_ortho():
     log.info("ortho %s -> %.1f MB", img.size, os.path.getsize(f"{OUT}/ortho.jpg") / 1e6)
 
 
+def bus_stop_kinds():
+    """Shelter type of every IM bus stop (paradas layer): 0 sign pole only ("Sin refugio" / no data), 1 wooden
+    shelter with a pitched roof ("Madera", the old Montevideo type, as in Mapillary on Rivera and the Rambla),
+    2 modern metal-and-glass shelter ("Basico", "Chapa", "Otros"), 3 the same with an advertising panel."""
+    path = os.path.join(config.WFS_DIR, "vyt_v_uptu_ubic_paradas_con_horarios.geojson")
+    if not os.path.exists(path):
+        return lambda x, y: 2
+    scene = json.load(open(f"{SRC}/scene.json"))
+    ox, oy = scene["origin_epsg5382"][:2]
+    stops = []
+    for f in json.load(open(path))["features"]:
+        p = f["properties"]
+        gx, gy = f["geometry"]["coordinates"][:2]
+        kind_name, state = str(p.get("tipo_refugio") or "").strip(), str(p.get("refugio") or "").strip()
+        if state in ("Sin refugio", "Sin dato", "") or kind_name in ("Sin dato", ""):
+            kind = 0
+        elif kind_name == "Madera":
+            kind = 1
+        else:
+            kind = 3 if p.get("cod_paleta_publicitaria") == 1 else 2
+        stops.append((gx - ox, gy - oy, kind))
+
+    def lookup(x, y):
+        best = min(stops, key=lambda t: (t[0] - x) ** 2 + (t[1] - y) ** 2)
+        return best[2] if (best[0] - x) ** 2 + (best[1] - y) ** 2 < 8.0 ** 2 else 2
+    return lookup
+
+
 def export_props(species_colors, details=None, sampler=None, bdetails=None):
     """Compact per-type arrays for instancing."""
     refined = f"{SRC}/instances_refined.json"  # checked against LiDAR and the street polygon (refine_props.py)
     items = json.load(open(refined if os.path.exists(refined) else f"{SRC}/instances.json"))
     props = {"trees": [], "palms": [], "lamps": [], "containers": [], "stops": [], "cars": [], "species": species_colors}
+    stop_kind = bus_stop_kinds()
     for it in items:
         x, y, z = round(it["x"], 2), round(it["y"], 2), round(it["z"], 2)
         heading = round(it.get("heading", 0.0) or 0.0, 3)
@@ -482,7 +511,7 @@ def export_props(species_colors, details=None, sampler=None, bdetails=None):
         elif it["type"] == "container":
             props["containers"].append([x, y, z, heading])
         else:
-            props["stops"].append([x, y, z, heading])
+            props["stops"].append([x, y, z, heading, stop_kind(x, y)])
     rng = random.Random(42)
     with open(f"{SRC}/parking_spots.csv") as fh:
         next(fh)
