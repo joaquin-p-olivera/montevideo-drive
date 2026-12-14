@@ -439,7 +439,7 @@ export function buildBuildings(city, ortho, uniforms) {
   g.setAttribute('aU', new THREE.BufferAttribute(wallU, 1));
   g.setAttribute('aInfo', new THREE.BufferAttribute(info, 4));
   g.computeVertexNormals();
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide });
   if (location.search.includes('debug')) wallMat.defines = { FACADE_DEBUG: 1 };
   wallMat.onBeforeCompile = (shader) => {
     shader.uniforms.uNight = uniforms.uNight;

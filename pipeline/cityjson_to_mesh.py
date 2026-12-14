@@ -33,6 +33,12 @@ def triangulate(ring_pts, holes):
     p2 = np.delete(pts, drop, axis=1)
     ends = np.cumsum([len(ring_pts)] + [len(h) for h in holes]).astype(np.uint32)
     tris = earcut.triangulate_float64(p2, ends).reshape(-1, 3)
+    # dropping an axis can mirror the polygon, so earcut's winding may not match the face normal: fix per triangle
+    if len(tris):
+        t = pts[tris]
+        tn = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        flip = tn @ normal < 0
+        tris[flip] = tris[flip][:, ::-1]
     return pts, tris, normal
 
 
