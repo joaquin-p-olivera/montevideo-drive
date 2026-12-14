@@ -13,28 +13,45 @@ def main():
     token = os.environ.get("MAPILLARY_ACCESS_TOKEN")
     if not token:
         raise SystemExit("Missing MAPILLARY_ACCESS_TOKEN")
-    url = "https://graph.mapillary.com/images?" + urlencode({
-        "bbox": BBOX, "fields": "id,computed_geometry,computed_compass_angle,captured_at,is_pano,sequence", "limit": 200
-    })
     images = {}
     pages = 0
-    while url and pages < 20:
-        if urlsplit(url).scheme != "https" or urlsplit(url).hostname != "graph.mapillary.com":
-            raise SystemExit("Unexpected pagination host")
-        try:
-            with urlopen(Request(url, headers={"Authorization": "OAuth " + token}), timeout=60) as response:
-                payload = json.load(response)
-        except HTTPError as exc:
-            raise SystemExit(f"Mapillary HTTP status {exc.code}") from None
-        except URLError:
-            raise SystemExit("Mapillary network error") from None
-        for item in payload.get("data", []):
-            images[item["id"]] = {k: item[k] for k in ("id", "computed_geometry", "computed_compass_angle", "captured_at", "is_pano", "sequence") if k in item}
-        pages += 1
-        url = payload.get("paging", {}).get("next")
-    report = {"bbox": BBOX, "pages": pages, "truncated": bool(url), "count": len(images), "images": list(images.values())}
+    saturated = 0
+    def query(bounds, depth=0):
+        nonlocal pages, saturated
+        url = "https://graph.mapillary.com/images?" + urlencode({
+            "bbox": ",".join(map(str,bounds)), "fields": "id,computed_geometry,computed_compass_angle,captured_at,is_pano,sequence", "limit": 200
+        })
+        count = 0
+        local_pages = 0
+        while url and local_pages < 20:
+            if urlsplit(url).scheme != "https" or urlsplit(url).hostname != "graph.mapillary.com":
+                raise SystemExit("Unexpected pagination host")
+            try:
+                with urlopen(Request(url, headers={"Authorization": "OAuth " + token}), timeout=60) as response:
+                    payload = json.load(response)
+            except HTTPError as exc:
+                raise SystemExit(f"Mapillary HTTP status {exc.code}") from None
+            except URLError:
+                raise SystemExit("Mapillary network error") from None
+            batch = payload.get("data", [])
+            count += len(batch)
+            for item in batch:
+                images[item["id"]] = item
+            pages += 1
+            local_pages += 1
+            url = payload.get("paging", {}).get("next")
+        if count >= 200 or url:
+            if depth >= 3:
+                saturated += 1
+                return
+            w,s,e,n = bounds
+            x,y = (w+e)/2,(s+n)/2
+            for child in ((w,s,x,y),(x,s,e,y),(w,y,x,n),(x,y,e,n)):
+                query(child,depth+1)
+    query(tuple(map(float,BBOX.split(","))))
+    report = {"bbox": BBOX, "pages": pages, "truncated": bool(saturated), "count": len(images), "images": list(images.values())}
     Path("mapillary-survey.json").write_text(json.dumps(report, indent=2))
-    print(f"Found {len(images)} images across {pages} pages; truncated={bool(url)}")
+    print(f"Found {len(images)} images across {pages} pages; saturated_tiles={saturated}")
 
 if __name__ == "__main__":
     main()
