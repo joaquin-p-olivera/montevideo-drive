@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buceo 3D · Montevideo</title>
+<meta name="claude:search" content="Interactive 3D model of the Buceo neighborhood in Montevideo built from open LiDAR and municipal GIS data. Fly a drone or drive a car through the streets, from the towers down to the rambla and the beach. Day/night cycle with lit windows and street lamps, plus a clickable minimap. Similar to an open-world driving game map or a 3D city viewer.">
+<style>
+  :root { --panel: rgba(16, 20, 26, 0.72); --text: #eef1f4; --muted: #a9b3bd; --accent: #ffcf33; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1424; color: var(--text);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #app canvas { display: block; touch-action: none; cursor: grab; }
+  #app canvas:active { cursor: grabbing; }
+  .panel { position: fixed; background: var(--panel); backdrop-filter: blur(8px); border-radius: 10px; padding: 10px 12px; }
+  #top { top: 12px; left: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; max-width: calc(100vw - 200px); }
+  #top h1 { font-size: 15px; margin: 0 6px 0 0; font-weight: 650; letter-spacing: .2px; }
+  #top h1 span { color: var(--muted); font-weight: 400; }
+  button { background: #2b3440; color: var(--text); border: 1px solid #3c4756; border-radius: 7px; padding: 6px 10px; font: inherit; cursor: pointer; }
+  button:hover { background: #364252; }
+  #time { width: 120px; accent-color: var(--accent); vertical-align: middle; }
+  #time-label { font-variant-numeric: tabular-nums; color: var(--muted); }
+  #help { bottom: 12px; left: 12px; color: var(--muted); font-size: 13px; max-width: 360px; }
+  #help b { color: var(--text); font-weight: 600; }
+  #help .car, #help[data-mode="car"] .drone { display: none; }
+  #help[data-mode="car"] .car { display: block; }
+  #help.hidden { display: none; }
+  #mapbox { right: 12px; bottom: 12px; padding: 6px; }
+  #minimap { display: block; width: 130px; height: 286px; border-radius: 6px; cursor: crosshair; }
+  #hud { right: 12px; top: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+  #hud-speed { font-size: 18px; font-weight: 650; }
+  #fps { color: var(--muted); font-size: 12px; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #0c1424; z-index: 10; }
+  #loading div { text-align: center; color: var(--muted); }
+  #loading strong { display: block; color: var(--text); font-size: 18px; margin-bottom: 6px; }
+  @media (max-width: 640px) { #help { display: none; } #minimap { width: 90px; height: 198px; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="loading"><div><strong>Buceo 3D</strong><span id="loading-text">Cargando…</span></div></div>
+<div id="top" class="panel">
+  <h1>Buceo 3D <span>· Montevideo</span></h1>
+  <button id="btn-mode">🚗 Auto (C)</button>
+  <button id="btn-night">🌙 Día/Noche (N)</button>
+  <label><input id="time" type="range" min="5.5" max="22" step="0.25" value="17.5"> <span id="time-label">17:30</span></label>
+</div>
+<div id="hud" class="panel"><div id="hud-speed">–</div><div id="fps"></div></div>
+<div id="help" class="panel" data-mode="drone">
+  <div class="drone"><b>Dron</b> · arrastrá para mirar · <b>WASD</b> mover · <b>E/Espacio</b> subir · <b>Q</b> bajar · <b>Shift</b> rápido · rueda: velocidad</div>
+  <div class="car"><b>Auto</b> · <b>W/S</b> acelerar/frenar · <b>A/D</b> girar · <b>Espacio</b> freno · <b>Shift</b> más rápido</div>
+  <div>Clic en el minimapa para ir a un lugar · <b>H</b> ocultar ayuda</div>
+</div>
+<div id="mapbox" class="panel"><canvas id="minimap" width="200" height="440"></canvas></div>
+<script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+"""Headless screenshots of the web demo (SwiftShader WebGL), with console error capture.
+
+Serve web/public first (npm run serve), then: python3 tools/screenshots.py [&query] [view ...]
+"""
+import asyncio
+import json
+import logging
+import sys
+from pathlib import Path
+
+from playwright.async_api import async_playwright
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+log = logging.getLogger("shoot")
+
+URL = "http://localhost:" + __import__("os").environ.get("PORT", "8765") + "/index.html?test=1" + (sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith("&") else "")
+OUT = Path(__file__).resolve().parent.parent / "shots"
+
+# name -> list of JS calls run before the screenshot
+VIEWS = {
+    "aerial": ["app.view(170, -420, 90, -10, 240, 30)"],
+    "towers": ["app.view(130, 120, 55, -1, 280, 45)"],
+    "street": ["app.view(%s)"],
+    "car": ["app.drive(%s, 6)"],
+    "night": ["app.hour(21.5)", "app.view(170, -420, 90, -10, 240, 30)"],
+}
+
+
+SPOTS = {"street": "68.5 - 6, -35.8 - 3, 1.7 + 14.1, 68.5 + 40, -35.8 + 60, 14.1 + 8", "car": "60, -40, 1.0"}
+
+
+async def main(names, width, height):
+    OUT.mkdir(exist_ok=True)
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+                                                "--ignore-gpu-blocklist"])
+        page = await browser.new_page(viewport={"width": width, "height": height})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
+        page.on("console", lambda m: (errors if m.type in ("error", "warning") else []).append(f"{m.type}: {m.text}")
+                or (m.type == "info" and log.info("console: %s", m.text)))
+        await page.goto(URL)
+        await page.wait_for_function("window.appReady === true", timeout=240000)
+        for name in names:
+            for call in VIEWS[name]:
+                if "%s" in call:
+                    spot = SPOTS[name]
+                    call = call % spot
+                await page.evaluate(call)
+            await page.wait_for_timeout(300)
+            await page.screenshot(path=f"{OUT}/{name}.png")
+            log.info("shot %s", name)
+        log.info("render info: %s", json.dumps(await page.evaluate("app.info()")))
+        for e in errors[:30]:
+            log.warning(e)
+        await browser.close()
+
+
+if __name__ == "__main__":
+    args = [a for a in sys.argv[1:] if not a.startswith('&')] or list(VIEWS)
+    asyncio.run(main(args, 1280, 760))

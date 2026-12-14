@@ -1,0 +1,18 @@
+{
+  "name": "montevideo-drive-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser viewer for the Montevideo Drive city model (three.js)",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=iife --target=es2020 --outfile=public/app.js",
+    "watch": "esbuild src/main.js --bundle --format=iife --target=es2020 --outfile=public/app.js --watch",
+    "serve": "python3 -m http.server 8765 --directory public",
+    "screenshots": "python3 tools/screenshots.py"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

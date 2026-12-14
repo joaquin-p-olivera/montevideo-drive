@@ -1,0 +1,243 @@
+// Instanced street props: trees, street lamps (+ night light pools), parked cars, containers, bus stops.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { toThree } from './world.js';
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+function noise3(x, y, z) {
+  return Math.sin(x * 2.1 + y * 1.3) * Math.cos(y * 1.7 - z * 2.3) * Math.sin(z * 1.9 + x * 0.7);
+}
+
+function leafTexture() {
+  // cluster of small leaves with alpha; tinted per tree by instance color
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  let seed = 9;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  for (let i = 0; i < 170; i++) {
+    const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * 100;
+    const x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d;
+    const g = 150 + Math.floor(rnd() * 105);
+    ctx.fillStyle = `rgb(${g},${g},${g})`;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rnd() * Math.PI * 2);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 13 + rnd() * 7, 6 + rnd() * 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  return t;
+}
+
+function crownGeometry() {
+  // leaf cards scattered in a unit sphere; normals point outward for soft, volumetric shading
+  let seed = 17;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const cards = [];
+  for (let i = 0; i < 46; i++) {
+    const dir = new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize();
+    const pos = dir.clone().multiplyScalar(0.35 + 0.55 * Math.cbrt(rnd()));
+    const size = 0.75 + rnd() * 0.5;
+    const g = new THREE.PlaneGeometry(size, size);
+    g.lookAt(new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1));
+    g.translate(pos.x, pos.y, pos.z);
+    const p = g.attributes.position, n = g.attributes.normal;
+    for (let k = 0; k < p.count; k++) {
+      const v = new THREE.Vector3().fromBufferAttribute(p, k).normalize();
+      n.setXYZ(k, v.x, v.y, v.z);
+    }
+    cards.push(g);
+  }
+  const g = mergeGeometries(cards);
+  const p = g.attributes.position, col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const ao = 0.45 + 0.55 * THREE.MathUtils.smoothstep(p.getY(i), -1, 0.9);
+    col.set([ao, ao, ao], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+
+function trunkGeometry() {
+  // unit-height trunk with three branches reaching into the crown (scaled per tree by (r, h, r))
+  const parts = [new THREE.CylinderGeometry(0.035, 0.06, 0.75, 6).translate(0, 0.375, 0)];
+  [[0.3, 0.6], [-0.28, 2.6], [0.05, 4.3]].forEach(([lean, rot]) => {
+    const b = new THREE.CylinderGeometry(0.015, 0.03, 0.35, 5).translate(0, 0.175, 0);
+    b.rotateZ(-lean * 2.2 - (lean === 0.05 ? 0 : Math.sign(lean) * 0.2));
+    b.rotateY(rot);
+    b.translate(0, 0.6, 0);
+    parts.push(b);
+  });
+  return mergeGeometries(parts.map((x) => x.toNonIndexed()));
+}
+
+function buildTrees(trees, speciesColors) {
+  const leafMat = new THREE.MeshStandardMaterial({ map: leafTexture(), vertexColors: true, alphaTest: 0.45,
+    side: THREE.DoubleSide, roughness: 0.9 });
+  const crown = new THREE.InstancedMesh(crownGeometry(), leafMat, trees.length);
+  const trunk = new THREE.InstancedMesh(trunkGeometry(), new THREE.MeshStandardMaterial({ color: 0x4a3b2e, roughness: 1 }), trees.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
+  trees.forEach(([x, y, z, h, r, kind], i) => {
+    const rv = Math.min(r, h * 0.42);
+    const rot = (i * 2.399) % (Math.PI * 2);
+    q.setFromAxisAngle(UP, rot);
+    const jitter = 0.85 + ((i * 7919) % 100) / 330;
+    m.compose(toThree(x, y, z + h - rv), q, new THREE.Vector3(r * jitter, rv, r * (1.9 - jitter)));
+    crown.setMatrixAt(i, m);
+    const base = speciesColors[kind] || speciesColors.default;
+    const v = 0.8 + ((i * 104729) % 100) / 250;
+    c.setRGB(base[0] * v * 1.6, base[1] * v * 1.6, base[2] * v * 1.6);
+    crown.setColorAt(i, c);
+    m.compose(toThree(x, y, z - 0.2), q, new THREE.Vector3(r * 1.1, h, r * 1.1));
+    trunk.setMatrixAt(i, m);
+  });
+  crown.castShadow = true; crown.receiveShadow = true;
+  trunk.castShadow = true; trunk.receiveShadow = true;
+  crown.name = 'tree-crowns';
+  return [crown, trunk];
+}
+
+function lampArmDirection(ground, x, y) {
+  // point the arm towards the nearest paved cell
+  let best = 0, bestScore = -1;
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    let score = 0;
+    for (let d = 1.5; d <= 6; d += 1.5) score += ground.pavedAt(x + Math.cos(a) * d, y + Math.sin(a) * d) ? 1 : 0;
+    if (score > bestScore) { bestScore = score; best = a; }
+  }
+  return best;
+}
+
+function lightPoolTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,200,130,0.9)');
+  g.addColorStop(0.35, 'rgba(255,170,90,0.45)');
+  g.addColorStop(1, 'rgba(255,150,70,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function buildLamps(lamps, ground) {
+  const ARM = 1.8, POLE_H = 8.5;
+  const poleGeo = mergeGeometries([
+    new THREE.CylinderGeometry(0.07, 0.11, POLE_H, 8).translate(0, POLE_H / 2, 0),
+    new THREE.BoxGeometry(ARM, 0.08, 0.08).translate(ARM / 2, POLE_H - 0.05, 0),
+  ]);
+  const poles = new THREE.InstancedMesh(poleGeo, new THREE.MeshStandardMaterial({ color: 0x55585c, roughness: 0.6, metalness: 0.4 }), lamps.length);
+  const headMat = new THREE.MeshStandardMaterial({ color: 0x9fa3a6, roughness: 0.4, emissive: 0xffc27a, emissiveIntensity: 0 });
+  const heads = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 0.14, 0.32).translate(ARM, POLE_H - 0.12, 0), headMat, lamps.length);
+  const poolMat = new THREE.MeshBasicMaterial({ map: lightPoolTexture(), transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, opacity: 0.9 });
+  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), poolMat, lamps.length);
+  pools.visible = false;
+  pools.renderOrder = 2;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion();
+  lamps.forEach(([x, y, z], i) => {
+    const a = lampArmDirection(ground, x, y);
+    q.setFromAxisAngle(UP, a);
+    m.compose(toThree(x, y, z), q, new THREE.Vector3(1, 1, 1));
+    poles.setMatrixAt(i, m);
+    heads.setMatrixAt(i, m);
+    const hx = x + Math.cos(a) * ARM, hy = y + Math.sin(a) * ARM;
+    m.compose(toThree(hx, hy, ground.heightAt(hx, hy) + 0.12), q, new THREE.Vector3(16, 1, 16));
+    pools.setMatrixAt(i, m);
+  });
+  poles.castShadow = true;
+  return { meshes: [poles, heads, pools], setNight(f) { headMat.emissiveIntensity = 6 * f; pools.visible = f > 0.05; poolMat.opacity = 0.9 * f; } };
+}
+
+export function carGeometries() {
+  const extrude = (pts, depth, bevel) => {
+    const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+    return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2 })
+      .translate(0, 0, -depth / 2);
+  };
+  const body = mergeGeometries([
+    extrude([[-2.1, 0.3], [2.1, 0.3], [2.14, 0.68], [1.9, 0.86], [-1.95, 0.93], [-2.12, 0.82]], 1.62, 0.06),
+    new THREE.BoxGeometry(1.45, 0.06, 1.42).translate(-0.42, 1.4, 0),
+  ].map((g) => (g.index ? g.toNonIndexed() : g)));
+  const glass = extrude([[1.02, 0.9], [0.36, 1.37], [-1.15, 1.39], [-1.78, 0.95]], 1.48, 0.03);
+  const lamps = mergeGeometries([
+    ...[0.55, -0.55].map((z) => new THREE.BoxGeometry(0.06, 0.12, 0.32).translate(2.13, 0.66, z)),
+  ]);
+  const tails = mergeGeometries([
+    ...[0.6, -0.6].map((z) => new THREE.BoxGeometry(0.06, 0.12, 0.3).translate(-2.14, 0.78, z)),
+  ]);
+  const wheel = new THREE.CylinderGeometry(0.32, 0.32, 0.22, 14).rotateX(Math.PI / 2);
+  const wheels = mergeGeometries([[1.32, 0.78], [1.32, -0.78], [-1.32, 0.78], [-1.32, -0.78]]
+    .map(([x, z]) => wheel.clone().translate(x, 0.32, z)));
+  return { body, glass, wheels, lamps, tails };
+}
+
+export const CAR_COLORS = [0xe9e9e6, 0xb4b7ba, 0x16181b, 0x4b4e53, 0x9e1b1b, 0x1d3f75, 0xc9b99a, 0x2f4a3a];
+
+const carLampMat = new THREE.MeshStandardMaterial({ color: 0xdedede, emissive: 0xfff3dc, emissiveIntensity: 0, roughness: 0.2 });
+const carTailMat = new THREE.MeshStandardMaterial({ color: 0x7a1010, emissive: 0xff2010, emissiveIntensity: 0, roughness: 0.3 });
+
+function buildCars(cars) {
+  const { body, glass, wheels, lamps, tails } = carGeometries();
+  const bodyMesh = new THREE.InstancedMesh(body, new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.5 }), cars.length);
+  const glassMesh = new THREE.InstancedMesh(glass, new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.05, metalness: 0.9 }), cars.length);
+  const wheelMesh = new THREE.InstancedMesh(wheels, new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.9 }), cars.length);
+  const lampMesh = new THREE.InstancedMesh(lamps, carLampMat, cars.length);
+  const tailMesh = new THREE.InstancedMesh(tails, carTailMat, cars.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
+  cars.forEach(([x, y, z, heading, colorIdx], i) => {
+    q.setFromAxisAngle(UP, heading);
+    m.compose(toThree(x, y, z), q, new THREE.Vector3(1, 1, 1));
+    for (const mesh of [bodyMesh, glassMesh, wheelMesh, lampMesh, tailMesh]) mesh.setMatrixAt(i, m);
+    bodyMesh.setColorAt(i, c.set(CAR_COLORS[colorIdx % CAR_COLORS.length]));
+  });
+  for (const mesh of [bodyMesh, glassMesh, wheelMesh]) { mesh.castShadow = true; mesh.receiveShadow = true; }
+  return [bodyMesh, glassMesh, wheelMesh, lampMesh, tailMesh];
+}
+
+function buildBoxes(items, geo, mat) {
+  const mesh = new THREE.InstancedMesh(geo, mat, items.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion();
+  items.forEach(([x, y, z, heading], i) => {
+    q.setFromAxisAngle(UP, heading);
+    m.compose(toThree(x, y, z), q, new THREE.Vector3(1, 1, 1));
+    mesh.setMatrixAt(i, m);
+  });
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+export function buildProps(props, ground) {
+  const lamps = buildLamps(props.lamps, ground);
+  const container = mergeGeometries([
+    new THREE.BoxGeometry(1.9, 1.25, 1.2).translate(0, 0.72, 0),
+    new THREE.BoxGeometry(2.0, 0.1, 1.3).translate(0, 1.38, 0),
+  ]);
+  const stop = mergeGeometries([
+    new THREE.BoxGeometry(3.4, 0.08, 1.7).translate(0, 2.5, 0),
+    new THREE.BoxGeometry(3.2, 2.2, 0.05).translate(0, 1.3, -0.7),
+    new THREE.BoxGeometry(0.08, 2.5, 0.08).translate(-1.6, 1.25, 0.75),
+    new THREE.BoxGeometry(0.08, 2.5, 0.08).translate(1.6, 1.25, 0.75),
+  ]);
+  const meshes = [
+    ...buildTrees(props.trees, props.species),
+    ...lamps.meshes,
+    ...buildCars(props.cars),
+    buildBoxes(props.containers, container, new THREE.MeshStandardMaterial({ color: 0x3b4a3f, roughness: 0.7 })),
+    buildBoxes(props.stops, stop, new THREE.MeshStandardMaterial({ color: 0x8fa3ad, roughness: 0.3, metalness: 0.4 })),
+  ];
+  console.info('[props] trees', props.trees.length, 'lamps', props.lamps.length, 'cars', props.cars.length);
+  return { meshes, setNight(f) { lamps.setNight(f); carTailMat.emissiveIntensity = 0.6 * f; carLampMat.emissiveIntensity = 0.3 * f; } };
+}

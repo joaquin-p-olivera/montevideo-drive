@@ -1,0 +1,303 @@
+// Buceo web demo: entry point (renderer, sky and time of day, UI, main loop).
+import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Ground, loadCity } from './data.js';
+import { buildBuildings, buildFillerCity, buildSea, buildStreets, buildSurroundings, buildTerrain, toThree } from './world.js';
+import { buildProps } from './props.js';
+import { Car, Drone, Input } from './player.js';
+
+const ASSETS = './assets';
+const params = new URLSearchParams(location.search);
+const TEST_MODE = params.has('test');
+const log = (...a) => console.info('[app]', ...a);
+
+// ---------- helpers ----------
+
+function setProgress(text, frac) {
+  const el = document.getElementById('loading-text');
+  if (el) el.textContent = frac === undefined ? text : `${text} ${Math.round(frac * 100)}%`;
+}
+
+function loadTexture(url) {
+  return new Promise((resolve, reject) => new THREE.TextureLoader().load(url, resolve, undefined, reject));
+}
+
+// Sun position for Montevideo in December, from local hour (approximate, good enough for looks).
+function sunDirection(hour) {
+  const s = (hour - 13) / 7.2;
+  const elevation = THREE.MathUtils.degToRad(78 * Math.cos(THREE.MathUtils.clamp(s, -1.6, 1.6) * Math.PI / 2));
+  const azimuth = THREE.MathUtils.degToRad(-118 * s); // from north, clockwise
+  const local = new THREE.Vector3(Math.sin(azimuth) * Math.cos(elevation), Math.cos(azimuth) * Math.cos(elevation), Math.sin(elevation));
+  return toThree(local.x, local.y, local.z).normalize();
+}
+
+function createRenderer() {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: TEST_MODE });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.6;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  document.getElementById('app').appendChild(renderer.domElement);
+  return renderer;
+}
+
+class Atmosphere {
+  constructor(renderer, scene) {
+    this.renderer = renderer;
+    this.scene = scene;
+    this.sky = new Sky();
+    this.sky.scale.setScalar(4500);
+    Object.assign(this.sky.material.uniforms, {});
+    const u = this.sky.material.uniforms;
+    u.turbidity.value = 3.5; u.rayleigh.value = 1.6; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.8;
+    scene.add(this.sky);
+    this.skyScene = new THREE.Scene();
+    this.pmrem = new THREE.PMREMGenerator(renderer);
+    this.sun = new THREE.DirectionalLight(0xffffff, 3);
+    this.sun.castShadow = true;
+    const sc = this.sun.shadow.camera;
+    sc.left = sc.bottom = -170; sc.right = sc.top = 170; sc.near = 1; sc.far = 1400;
+    sc.updateProjectionMatrix();
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.06;
+    scene.add(this.sun, this.sun.target);
+    this.hemi = new THREE.HemisphereLight(0xbfd4ff, 0x5a5040, 0.6);
+    scene.add(this.hemi);
+    scene.fog = new THREE.FogExp2(0xb9c7d4, 0.0008);
+    this.envTarget = null;
+    this.night = 0;
+  }
+
+  setHour(hour) {
+    const dir = sunDirection(hour);
+    const elev = Math.asin(dir.y);
+    const day = THREE.MathUtils.smoothstep(elev, -0.06, 0.12);
+    const golden = 1 - THREE.MathUtils.smoothstep(elev, 0.05, 0.45);
+    this.night = 1 - day;
+    this.sunDir = dir;
+    this.sky.material.uniforms.sunPosition.value.copy(dir);
+    this.sky.visible = day > 0.02;
+    const sunColor = new THREE.Color(0xffffff).lerp(new THREE.Color(0xffa860), golden * 0.85);
+    this.sun.color.copy(sunColor);
+    this.sun.intensity = 3.0 * day;
+    if (day < 0.02) { // moonlight
+      this.sun.color.set(0x8fa6d6);
+      this.sun.intensity = 0.25;
+      this.sunDir = new THREE.Vector3(0.4, 0.8, 0.3).normalize();
+    }
+    this.hemi.intensity = 0.15 + 0.45 * day;
+    const dayFog = new THREE.Color(0x9fb1c2).lerp(new THREE.Color(0xe0b896), golden * 0.55);
+    const fogColor = new THREE.Color(0x0c1424).lerp(dayFog, day);
+    this.scene.fog.color.copy(fogColor);
+    this.scene.background = day > 0.02 ? null : fogColor;
+    this.renderer.toneMappingExposure = 0.62;
+    // environment map from the sky (or a dark night color)
+    this.skyScene.clear();
+    if (day > 0.02) {
+      const sky2 = new Sky();
+      sky2.scale.setScalar(1000);
+      for (const k of Object.keys(this.sky.material.uniforms)) sky2.material.uniforms[k].value = this.sky.material.uniforms[k].value;
+      this.skyScene.add(sky2);
+      this.skyScene.background = null;
+    } else {
+      this.skyScene.background = new THREE.Color(0x0a1222);
+    }
+    this.envTarget?.dispose();
+    this.envTarget = this.pmrem.fromScene(this.skyScene, 0);
+    this.scene.environment = this.envTarget.texture;
+    this.scene.environmentIntensity = 0.12 + 0.13 * day;
+    log('hour', hour.toFixed(2), 'elevation deg', THREE.MathUtils.radToDeg(elev).toFixed(1), 'night', this.night.toFixed(2));
+  }
+
+  follow(target) {
+    // keep the shadow frustum around the viewer, snapped to texels to reduce shimmering
+    const texel = 340 / 2048;
+    const t = target.clone();
+    t.x = Math.round(t.x / texel) * texel; t.z = Math.round(t.z / texel) * texel;
+    this.sun.target.position.copy(t);
+    this.sun.position.copy(t).addScaledVector(this.sunDir, 600);
+  }
+}
+
+function buildMinimap(ground, onPick) {
+  const canvas = document.getElementById('minimap');
+  const ctx = canvas.getContext('2d');
+  const img = new Image();
+  img.src = `${ASSETS}/ortho_small.jpg`;
+  canvas.addEventListener('click', (e) => {
+    const r = canvas.getBoundingClientRect();
+    onPick(((e.clientX - r.left) / r.width - 0.5) * ground.w, (0.5 - (e.clientY - r.top) / r.height) * ground.h);
+  });
+  return (x, y, yaw) => {
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    if (img.complete) ctx.drawImage(img, 0, 0, W, H);
+    const px = (x / ground.w + 0.5) * W, py = (0.5 - y / ground.h) * H;
+    ctx.save();
+    ctx.translate(THREE.MathUtils.clamp(px, 4, W - 4), THREE.MathUtils.clamp(py, 4, H - 4));
+    ctx.rotate(-yaw);
+    ctx.fillStyle = '#ffcf33';
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-6, 5.5); ctx.lineTo(-3, 0); ctx.lineTo(-6, -5.5); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  };
+}
+
+// ---------- main ----------
+
+async function main() {
+  const renderer = createRenderer();
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 6000);
+  const uniforms = { uNight: { value: 0 } };
+
+  setProgress('Cargando ciudad…', 0);
+  const [city, ortho] = await Promise.all([
+    loadCity(ASSETS, (f) => setProgress('Cargando ciudad…', f)),
+    loadTexture(`${ASSETS}/ortho.jpg`),
+  ]);
+  const props = await (await fetch(`${ASSETS}/props.json`)).json();
+  ortho.colorSpace = THREE.SRGBColorSpace;
+  ortho.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  setProgress('Armando escena…');
+  const ground = new Ground(city);
+
+  const atmosphere = new Atmosphere(renderer, scene);
+  scene.add(buildTerrain(city, ground, ortho), buildSurroundings(city, ground), buildFillerCity(city, ground));
+  scene.add(...buildBuildings(city, ortho, uniforms), ...buildStreets(city));
+  const sea = buildSea();
+  scene.add(sea);
+  const propSet = buildProps(props, ground);
+  scene.add(...propSet.meshes);
+
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.3, 0.6, 0.9);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+
+  const input = new Input(renderer.domElement);
+  const drone = new Drone(ground);
+  const car = new Car(ground, scene);
+  let mode = 'drone';
+  const tallest = city.buildings.reduce((best, b, i) => (b[1] > best.h ? { h: b[1], i } : best), { h: 0, i: 0 });
+  drone.place(150, -400, 70, -10, 250, 40);
+
+  const ui = {
+    mode: document.getElementById('btn-mode'), time: document.getElementById('time'), timeLabel: document.getElementById('time-label'),
+    night: document.getElementById('btn-night'), hud: document.getElementById('hud-speed'), fps: document.getElementById('fps'),
+    help: document.getElementById('help'),
+  };
+
+  function setHour(h) {
+    atmosphere.setHour(h);
+    const n = atmosphere.night;
+    uniforms.uNight.value = n;
+    propSet.setNight(n);
+    car.setNight(n);
+    bloom.strength = 0.25 + 0.75 * n;
+    bloom.threshold = 0.9 - 0.65 * n;
+    ui.time.value = h;
+    const hh = Math.floor(h), mm = Math.round((h - hh) * 60);
+    ui.timeLabel.textContent = `${String(hh).padStart(2, '0')}:${String(mm % 60).padStart(2, '0')}`;
+  }
+
+  function setMode(m) {
+    mode = m;
+    if (m === 'car') {
+      // drop the car on the nearest road point in front of the drone
+      let best = null;
+      for (let r = 0; r < 200 && !best; r += 2) for (let k = 0; k < 24 && !best; k++) {
+        const a = (k / 24) * Math.PI * 2;
+        const x = drone.pos.x + Math.cos(a) * r, y = drone.pos.y + Math.sin(a) * r;
+        if (ground.inside(x, y) && ground.pavedAt(x, y) && !car.blocked.call({ ...car, heading: drone.yaw, ground }, x, y)) best = [x, y];
+      }
+      const [x, y] = best || [drone.pos.x, drone.pos.y];
+      car.place(x, y, drone.yaw);
+      car.mesh.visible = true;
+    } else {
+      car.mesh.visible = false;
+      drone.place(car.pos.x, car.pos.y, Math.max(drone.pos.z, car.z + 25));
+      drone.yaw = car.heading;
+    }
+    ui.mode.textContent = m === 'car' ? '🚁 Dron (C)' : '🚗 Auto (C)';
+    ui.help.dataset.mode = m;
+    log('mode', m);
+  }
+
+  const minimap = buildMinimap(ground, (x, y) => {
+    if (mode === 'car') setMode('drone');
+    drone.place(x, y, Math.max(ground.heightAt(x, y), ground.roofAt(x, y), 0) + 60);
+  });
+
+  ui.mode.addEventListener('click', () => setMode(mode === 'car' ? 'drone' : 'car'));
+  ui.time.addEventListener('input', () => setHour(Number(ui.time.value)));
+  ui.night.addEventListener('click', () => setHour(atmosphere.night > 0.5 ? 17.5 : 21.5));
+  addEventListener('keydown', (e) => {
+    if (e.code === 'KeyC') setMode(mode === 'car' ? 'drone' : 'car');
+    if (e.code === 'KeyN') ui.night.click();
+    if (e.code === 'KeyH') ui.help.classList.toggle('hidden');
+  });
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+    composer.setSize(innerWidth, innerHeight);
+  });
+
+  setHour(Number(params.get('hour') || 17.5));
+  const clock = new THREE.Timer();
+  let frames = 0, fpsT = 0, elapsed = 0;
+
+  function frame(dt) {
+    elapsed += dt;
+    const player = mode === 'car' ? car : drone;
+    player.update(dt, input);
+    player.applyCamera(camera, dt);
+    sea.userData.update(elapsed);
+    atmosphere.follow(camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(60)));
+    if (atmosphere.night > 0.3 && !params.has('direct')) composer.render(dt); else renderer.render(scene, camera);
+    const yaw = mode === 'car' ? car.heading : drone.yaw;
+    minimap(player.pos.x, player.pos.y, yaw);
+    ui.hud.textContent = mode === 'car' ? `${Math.round(car.speedKmh)} km/h` : `${Math.round(drone.pos.z - Math.max(ground.heightAt(drone.pos.x, drone.pos.y), 0))} m · vel ${Math.round(drone.speed)}`;
+    frames++; fpsT += dt;
+    if (fpsT > 0.5) { ui.fps.textContent = `${Math.round(frames / fpsT)} fps`; frames = 0; fpsT = 0; }
+  }
+
+  document.getElementById('loading').remove();
+  log('ready; tallest building index', tallest.i, 'height', tallest.h);
+
+  // test hooks (used for automated screenshots)
+  window.app = {
+    view(x, y, z, lx, ly, lz) { setMode('drone'); drone.place(x, y, z, lx, ly, lz); frame(0.016); },
+    drive(x, y, heading, seconds = 0) {
+      setMode('drone'); drone.place(x, y, 30); drone.yaw = heading; setMode('car');
+      input.keys.add('KeyW');
+      for (let t = 0; t < seconds; t += 1 / 30) car.update(1 / 30, input);
+      input.keys.delete('KeyW');
+      frame(0.016);
+      return [car.pos.x, car.pos.y, car.heading, car.v];
+    },
+    hour(h) { setHour(h); frame(0.016); },
+    render() { frame(0.016); },
+    info: () => renderer.info.render,
+    dbg: () => { const s = atmosphere.sun; return { pos: s.position.toArray().map(Math.round), tgt: s.target.position.toArray().map(Math.round), cam: [s.shadow.camera.left, s.shadow.camera.far, s.shadow.camera.projectionMatrix.elements[0]], map: !!s.shadow.map, int: s.intensity, cast: s.castShadow, enabled: renderer.shadowMap.enabled, type: renderer.shadowMap.type }; },
+  };
+  if (TEST_MODE) { frame(0.016); window.appReady = true; return; }
+  renderer.setAnimationLoop((t) => { clock.update(t); frame(Math.min(clock.getDelta(), 0.05)); });
+  window.appReady = true;
+}
+
+main().catch((err) => {
+  console.error(err);
+  setProgress(`Error: ${err.message}`);
+});

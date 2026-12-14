@@ -1,0 +1,526 @@
+// Static world: terrain, buildings with procedural facades, streets, sea, surrounding filler city.
+import * as THREE from 'three';
+
+// Local (x east, y north, z up) -> three.js (x, z, -y)
+export const toThree = (x, y, z) => new THREE.Vector3(x, z, -y);
+
+// ---------- procedural canvas textures ----------
+
+function canvasTexture(size, draw, { repeat = 1, srgb = true } = {}) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  draw(c.getContext('2d'), size);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat, repeat);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+function seededRandom(seed) {
+  let s = seed >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+
+function speckle(ctx, size, n, rnd, colors, maxR = 1.5) {
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = colors[Math.floor(rnd() * colors.length)];
+    ctx.globalAlpha = 0.25 + rnd() * 0.5;
+    ctx.fillRect(rnd() * size, rnd() * size, 0.5 + rnd() * maxR, 0.5 + rnd() * maxR);
+  }
+  ctx.globalAlpha = 1;
+}
+
+export function makeAsphaltTexture() {
+  const rnd = seededRandom(3);
+  return canvasTexture(512, (ctx, s) => {
+    ctx.fillStyle = '#3b3c3e';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 40; i++) { // large tonal patches (repairs, wear)
+      ctx.fillStyle = rnd() < 0.5 ? '#333436' : '#45464a';
+      ctx.globalAlpha = 0.25;
+      ctx.beginPath();
+      ctx.arc(rnd() * s, rnd() * s, 20 + rnd() * 70, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    speckle(ctx, s, 26000, rnd, ['#55575a', '#2a2b2d', '#626468', '#202122']);
+  });
+}
+
+export function makeSidewalkTexture() {
+  const rnd = seededRandom(5);
+  return canvasTexture(512, (ctx, s) => {
+    const n = 8, t = s / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const g = 150 + Math.floor(rnd() * 22);
+      ctx.fillStyle = `rgb(${g},${g - 3},${g - 9})`;
+      ctx.fillRect(i * t, j * t, t, t);
+    }
+    speckle(ctx, s, 18000, rnd, ['#8d8a83', '#b9b5ad', '#77746e']);
+    ctx.strokeStyle = 'rgba(70,68,64,0.8)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i <= n; i++) {
+      ctx.beginPath(); ctx.moveTo(i * t, 0); ctx.lineTo(i * t, s); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i * t); ctx.lineTo(s, i * t); ctx.stroke();
+    }
+  });
+}
+
+export function makeWaterNormalTexture() {
+  // Tileable sum of integer-frequency waves -> normal map
+  const size = 256, rnd = seededRandom(11);
+  const waves = Array.from({ length: 14 }, () => {
+    const k = 1 + Math.floor(rnd() * 7);
+    const a = rnd() * Math.PI * 2;
+    return { kx: Math.round(Math.cos(a) * k), ky: Math.round(Math.sin(a) * k) || 1, ph: rnd() * 6.28, amp: 1 / k };
+  });
+  const h = (x, y) => waves.reduce((acc, w) => acc + w.amp * Math.sin(2 * Math.PI * (w.kx * x + w.ky * y) / size + w.ph), 0);
+  const tex = canvasTexture(size, (ctx, s) => {
+    const img = ctx.createImageData(s, s);
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      const dx = (h(x + 1, y) - h(x - 1, y)) * 2.2, dy = (h(x, y + 1) - h(x, y - 1)) * 2.2;
+      const len = Math.hypot(dx, dy, 1);
+      const k = (y * s + x) * 4;
+      img.data[k] = (-dx / len * 0.5 + 0.5) * 255;
+      img.data[k + 1] = (-dy / len * 0.5 + 0.5) * 255;
+      img.data[k + 2] = (1 / len * 0.5 + 0.5) * 255;
+      img.data[k + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }, { srgb: false });
+  return tex;
+}
+
+export function makeDetailTexture() {
+  // grayscale grain centered on mid-grey: multiplied over the orthophoto to add close-up detail
+  const rnd = seededRandom(13);
+  return canvasTexture(512, (ctx, s) => {
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 60; i++) {
+      ctx.fillStyle = rnd() < 0.5 ? '#707070' : '#909090';
+      ctx.globalAlpha = 0.35;
+      ctx.beginPath(); ctx.arc(rnd() * s, rnd() * s, 10 + rnd() * 50, 0, Math.PI * 2); ctx.fill();
+    }
+    for (let i = 0; i < 9000; i++) { // grass-blade-like strokes
+      const g = 70 + Math.floor(rnd() * 120);
+      ctx.strokeStyle = `rgb(${g},${g},${g})`;
+      ctx.globalAlpha = 0.5;
+      ctx.lineWidth = 1;
+      const x = rnd() * s, y = rnd() * s, a = -Math.PI / 2 + (rnd() - 0.5) * 1.2, l = 2 + rnd() * 6;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }, { srgb: false });
+}
+
+function addDetail(material, detail, repeat, strength = 1.0) {
+  // ortho * grain (fading out with distance), plus a small saturation boost
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uDetail = { value: detail };
+    shader.uniforms.uDetailRepeat = { value: new THREE.Vector2(repeat[0], repeat[1]) };
+    shader.fragmentShader = 'uniform sampler2D uDetail;\nuniform vec2 uDetailRepeat;\n' + shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      {
+        float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        diffuseColor.rgb = max(mix(vec3(lum), diffuseColor.rgb, 1.18), 0.0);
+        float d1 = texture2D(uDetail, vMapUv * uDetailRepeat).r;
+        float d2 = texture2D(uDetail, vMapUv * uDetailRepeat * 0.137).r;
+        float fade = clamp(1.0 - length(vViewPosition) / 220.0, 0.0, 1.0);
+        diffuseColor.rgb *= mix(1.0, (d1 * 0.7 + d2 * 0.3) * 2.0, ${strength.toFixed(2)} * fade);
+      }`);
+  };
+}
+
+// ---------- geometry helpers ----------
+
+function worldUV(pos, size, scale = null) {
+  // pos holds three.js coords (x, up, -north)
+  const n = pos.length / 3, uv = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    const x = pos[i * 3], north = -pos[i * 3 + 2];
+    if (scale) { uv[i * 2] = x / scale; uv[i * 2 + 1] = north / scale; }
+    else { uv[i * 2] = (x + size[0] / 2) / size[0]; uv[i * 2 + 1] = (north + size[1] / 2) / size[1]; }
+  }
+  return uv;
+}
+
+function localToThreeArray(src) {
+  const out = new Float32Array(src.length);
+  for (let i = 0; i < src.length; i += 3) {
+    out[i] = src[i]; out[i + 1] = src[i + 2]; out[i + 2] = -src[i + 1];
+  }
+  return out;
+}
+
+function indexedGeometry(posLocal, index) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(localToThreeArray(posLocal), 3));
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  return g;
+}
+
+// ---------- terrain ----------
+
+export function buildTerrain(city, ground, ortho) {
+  const { nx, ny, cell, sink } = city.grid;
+  const [W, H] = city.size;
+  const pos = new Float32Array(nx * ny * 3);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const k = j * nx + i;
+    const x = -W / 2 + (i + 0.5) * cell, y = H / 2 - (j + 0.5) * cell;
+    const z = ground.height[k] - ((ground.flags[k] & 1) ? sink : 0);
+    pos.set([x, z, -y], k * 3);
+  }
+  const idx = new Uint32Array((nx - 1) * (ny - 1) * 6);
+  let p = 0;
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+    idx[p++] = a; idx[p++] = c; idx[p++] = b; idx[p++] = b; idx[p++] = c; idx[p++] = d;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(worldUV(pos, city.size), 2));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ map: ortho, roughness: 0.95 });
+  addDetail(mat, makeDetailTexture(), [W / 2.5, H / 2.5], 0.9);
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.receiveShadow = true;
+  mesh.name = 'terrain';
+  return mesh;
+}
+
+// Coarse ring around the demo area so the world doesn't end in a void.
+// Northernmost sea latitude along the west and east borders, used to extend the coast outside the data.
+export function coastLines(city, ground) {
+  const [W, H] = city.size;
+  const scan = (x) => { // shoreline: first land cell walking north from the southern border
+    for (let y = -H / 2 + 1; y < H / 2; y += 2) if (ground.heightAt(x, y) >= -0.3) return y;
+    return -H / 2 - 50;
+  };
+  return { west: scan(-W / 2 + 1), east: scan(W / 2 - 1) };
+}
+
+function isSeaOutside(city, coast, x, y) {
+  const [W] = city.size;
+  const t = THREE.MathUtils.clamp((x + W / 2) / W, 0, 1);
+  return y < coast.west * (1 - t) + coast.east * t + 3;
+}
+
+export function buildSurroundings(city, ground) {
+  const coast = coastLines(city, ground);
+  console.info('[world] coast west/east y', coast.west.toFixed(0), coast.east.toFixed(0));
+  const [W, H] = city.size;
+  const ext = 2600, step = 40, n = Math.round(ext * 2 / step) + 1;
+  const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3);
+  const land = new THREE.Color(0x6f7566), sand = new THREE.Color(0xb7a98a);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = -ext + i * step, y = -ext + j * step, k = (j * n + i) * 3;
+    const inner = Math.abs(x) < W / 2 - 2 && Math.abs(y) < H / 2 - 2;
+    const hb = ground.heightAt(x, y);
+    const isSea = ground.inside(x, y) ? hb < -0.3 : isSeaOutside(city, coast, x, y);
+    let z = inner ? -30 : (isSea ? -4 : Math.max(hb, 1.5) - 0.6);
+    let beach = false;
+    if (!inner && !isSea && !ground.inside(x, y)) { // ramp down to the shore instead of a cliff
+      let d = 0;
+      while (d < 120 && !isSeaOutside(city, coast, x, y - d)) d += 10;
+      if (d < 120) { z = Math.min(z, -1 + (d / 120) * (z + 1)); beach = d < 40; }
+    }
+    pos.set([x, z, -y], k);
+    const c = isSea || beach ? sand : land;
+    col.set([c.r, c.g, c.b], k);
+  }
+  const idx = [];
+  for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+    const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
+    idx.push(a, b, c, b, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// Dominant street-grid angle from wall directions (mod 90 degrees).
+function dominantAngle(wallPos) {
+  let sx = 0, sy = 0;
+  for (let i = 0; i < wallPos.length; i += 9) {
+    const dx = wallPos[i + 3] - wallPos[i], dy = wallPos[i + 4] - wallPos[i + 1];
+    const len = Math.hypot(dx, dy);
+    if (len < 0.5) continue;
+    const a = Math.atan2(dy, dx) * 4;
+    sx += Math.cos(a) * len; sy += Math.sin(a) * len;
+  }
+  return Math.atan2(sy, sx) / 4;
+}
+
+export function buildFillerCity(city, ground) {
+  const [W, H] = city.size;
+  const coast = coastLines(city, ground);
+  const angle = dominantAngle(city.arrays.wall_pos);
+  const rnd = seededRandom(21);
+  const block = 86, ca = Math.cos(angle), sa = Math.sin(angle);
+  const boxes = [];
+  for (let gx = -16; gx <= 16; gx++) for (let gy = -16; gy <= 16; gy++) {
+    for (let k = 0; k < 6; k++) {
+      const u = gx * block + 10 + rnd() * (block - 30), v = gy * block + 10 + rnd() * (block - 30);
+      const x = u * ca - v * sa, y = u * sa + v * ca;
+      const dist = Math.hypot(x, y);
+      if (dist > 1500) continue;
+      if (Math.abs(x) < W / 2 + 25 && Math.abs(y) < H / 2 + 25) continue;
+      const hb = Math.max(ground.heightAt(x, y), 1.5);
+      if (isSeaOutside(city, coast, x, y - 120)) continue; // keep the rambla strip free
+      const tall = rnd() < 0.08;
+      boxes.push({ x, y, z: hb - 0.6, w: 12 + rnd() * 16, d: 12 + rnd() * 18,
+        h: tall ? 28 + rnd() * 35 : 6 + rnd() * 12, shade: 0.32 + rnd() * 0.22 });
+    }
+  }
+  const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+  const mesh = new THREE.InstancedMesh(geo, mat, boxes.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
+  boxes.forEach((b, i) => {
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+    m.compose(toThree(b.x, b.y, b.z), q, new THREE.Vector3(b.w, b.h, b.d));
+    mesh.setMatrixAt(i, m);
+    mesh.setColorAt(i, c.setRGB(b.shade, b.shade * 0.97, b.shade * 0.92));
+  });
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  console.info('[world] filler buildings', boxes.length, 'grid angle', (angle * 180 / Math.PI).toFixed(1));
+  return mesh;
+}
+
+// ---------- buildings ----------
+
+const FACADE_VERTEX = /* glsl */`
+attribute float aU;
+attribute vec4 aInfo;
+varying float vU;
+varying float vRel;
+varying vec4 vInfo;
+`;
+
+const FACADE_FRAGMENT_PARS = /* glsl */`
+uniform float uNight;
+varying float vU;
+varying float vRel;
+varying vec4 vInfo;
+float fHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float band(float x, float a, float b) {
+  float w = max(fwidth(x), 1e-4);
+  return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x));
+}
+vec3 facadePalette(float s, bool tower) {
+  vec3 c;
+  if (tower) {
+    c = s < 0.33 ? vec3(0.86, 0.85, 0.82) : (s < 0.66 ? vec3(0.70, 0.71, 0.72) : vec3(0.80, 0.76, 0.68));
+  } else if (s < 0.22) c = vec3(0.84, 0.80, 0.71);
+  else if (s < 0.40) c = vec3(0.88, 0.87, 0.83);
+  else if (s < 0.55) c = vec3(0.62, 0.42, 0.32);
+  else if (s < 0.70) c = vec3(0.74, 0.66, 0.54);
+  else if (s < 0.85) c = vec3(0.60, 0.61, 0.62);
+  else c = vec3(0.80, 0.70, 0.58);
+  return pow(c, vec3(2.2));
+}
+float facadeWin;
+vec2 facadeCell;
+float facadeShop;
+float recess;
+`;
+
+const FACADE_FRAGMENT_MAIN = /* glsl */`
+#include <metalnessmap_fragment>
+{
+  float seed = vInfo.z;
+  bool tower = vInfo.w > 0.5;
+  float topRel = vInfo.y;
+  vec3 wallCol = facadePalette(seed, tower);
+  float rel = vRel;
+  facadeWin = 0.0; facadeShop = 0.0; recess = 1.0;
+  float detail;
+  if (rel < 3.6) {
+    float sp = 4.2;
+    float x = vU / sp;
+    facadeWin = band(fract(x), 0.10, 0.90) * band(rel, 0.25, 2.85);
+    facadeCell = vec2(floor(x), -1.0);
+    facadeShop = 1.0;
+    detail = clamp(1.0 - fwidth(x) * 3.0, 0.0, 1.0);
+    wallCol *= 0.72;
+  } else {
+    float fh = 3.0;
+    float sp = tower ? 1.7 : 3.3;
+    float r = (rel - 3.6) / fh, x = vU / sp;
+    float wx = tower ? band(fract(x), 0.05, 0.95) : band(fract(x), 0.22, 0.78);
+    float wy = tower ? band(fract(r), 0.14, 0.86) : band(fract(r), 0.26, 0.86);
+    facadeWin = wx * wy * (1.0 - step(topRel - 1.1, rel));
+    float fyv = fract(r);
+    recess = tower ? 1.0 : 1.0 - smoothstep(0.66, 0.86, fyv);
+    if (!tower) wallCol *= 1.0 + 0.18 * band(fyv, 0.20, 0.26) * wx; // window sill
+    facadeCell = vec2(floor(x), floor(r));
+    detail = clamp(1.0 - max(fwidth(x), fwidth(r)) * 2.5, 0.0, 1.0);
+    if (tower) wallCol *= 1.0 + 0.10 * band(fract(r), -0.1, 0.10);
+  }
+  float avgCov = facadeShop > 0.5 ? 0.6 : (vInfo.w > 0.5 ? 0.65 : 0.25);
+  facadeWin = mix(avgCov * step(rel, topRel - 1.1), facadeWin, detail);
+  wallCol *= mix(0.55, 1.0, smoothstep(0.0, 1.2, rel));
+  wallCol *= 0.94 + 0.12 * fHash(vec2(floor(rel * 0.5), seed * 31.0));
+  float h1 = fHash(facadeCell + seed * 97.0);
+  vec3 glass = vec3(0.025, 0.035, 0.045) * (0.7 + 0.6 * h1) * mix(0.45, 1.0, recess);
+  if (!tower && h1 > 0.72) glass = mix(glass, vec3(0.30, 0.27, 0.22) * 0.25, 0.6); // closed blinds
+  if (facadeShop > 0.5) glass = vec3(0.03, 0.03, 0.03);
+  diffuseColor.rgb = mix(wallCol, glass, facadeWin);
+  float glassRough = tower ? 0.06 : 0.18;
+  roughnessFactor = mix(0.88, glassRough, facadeWin);
+  metalnessFactor = mix(0.0, tower ? 0.85 : 0.5, facadeWin);
+#ifdef FACADE_DEBUG
+  diffuseColor.rgb = vec3(mod(floor(vU), 2.0), mod(floor(rel), 2.0), 0.0) * 0.8 + 0.1; roughnessFactor = 1.0; metalnessFactor = 0.0;
+#endif
+}
+`;
+
+const FACADE_EMISSIVE = /* glsl */`
+#include <emissivemap_fragment>
+{
+  float h2 = fHash(facadeCell * 1.37 + vInfo.z * 53.0);
+  float litProb = facadeShop > 0.5 ? 0.75 : 0.42;
+  float lit = step(1.0 - litProb, h2) * facadeWin * uNight;
+  vec3 warm = mix(vec3(1.0, 0.72, 0.42), vec3(0.85, 0.9, 1.0), step(0.8, fHash(facadeCell + 7.0)));
+  totalEmissiveRadiance += warm * lit * (0.6 + 1.2 * fract(h2 * 13.0)) * (facadeShop > 0.5 ? 2.0 : 1.0);
+}
+`;
+
+export function buildBuildings(city, ortho, uniforms) {
+  const a = city.arrays;
+  // Split roof triangles: steep ones (vertical steps between roof parts) get the facade material.
+  const rp = a.roof_pos, ri = a.roof_idx;
+  const flat = [], steep = [], steepU = [], steepB = [];
+  for (let t = 0; t < ri.length; t += 3) {
+    const [i0, i1, i2] = [ri[t], ri[t + 1], ri[t + 2]];
+    const p0 = [rp[i0 * 3], rp[i0 * 3 + 1], rp[i0 * 3 + 2]], p1 = [rp[i1 * 3], rp[i1 * 3 + 1], rp[i1 * 3 + 2]], p2 = [rp[i2 * 3], rp[i2 * 3 + 1], rp[i2 * 3 + 2]];
+    const e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
+    const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    const len = Math.hypot(...n) || 1;
+    if (Math.abs(n[2] / len) < 0.35) {
+      const dl = Math.hypot(n[0], n[1]) || 1, dx = -n[1] / dl, dy = n[0] / dl;
+      for (const p of [p0, p1, p2]) { steep.push(...p); steepU.push(p[0] * dx + p[1] * dy); steepB.push(a.roof_bld[i0]); }
+    } else flat.push(...p0, ...p1, ...p2);
+  }
+  const roofPos = localToThreeArray(new Float32Array(flat));
+  const roofsNI = new THREE.BufferGeometry();
+  roofsNI.setAttribute('position', new THREE.BufferAttribute(roofPos, 3));
+  roofsNI.setAttribute('uv', new THREE.BufferAttribute(worldUV(roofPos, city.size), 2));
+  roofsNI.computeVertexNormals();
+  const roofMat = new THREE.MeshStandardMaterial({ map: ortho, roughness: 0.9, color: 0xcfcfcf });
+  addDetail(roofMat, makeDetailTexture(), [city.size[0] / 3, city.size[1] / 3], 0.5);
+  const roofMesh = new THREE.Mesh(roofsNI, roofMat);
+
+  const wallLocal = new Float32Array(a.wall_pos.length + steep.length);
+  wallLocal.set(a.wall_pos); wallLocal.set(steep, a.wall_pos.length);
+  const wallU = new Float32Array(a.wall_u.length + steepU.length);
+  wallU.set(a.wall_u); wallU.set(steepU, a.wall_u.length);
+  const bld = [...a.wall_bld, ...steepB];
+  const n = wallLocal.length / 3;
+  const pos = localToThreeArray(wallLocal);
+  const info = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const b = city.buildings[bld[i]];
+    info[i * 4] = b[0]; info[i * 4 + 1] = b[1]; info[i * 4 + 2] = b[2]; info[i * 4 + 3] = b[3];
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('aU', new THREE.BufferAttribute(wallU, 1));
+  g.setAttribute('aInfo', new THREE.BufferAttribute(info, 4));
+  g.computeVertexNormals();
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+  if (location.search.includes('debug')) wallMat.defines = { FACADE_DEBUG: 1 };
+  wallMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uNight = uniforms.uNight;
+    shader.vertexShader = FACADE_VERTEX + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vU = aU; vInfo = aInfo; vRel = position.y - aInfo.x;');
+    shader.fragmentShader = FACADE_FRAGMENT_PARS + shader.fragmentShader
+      .replace('#include <metalnessmap_fragment>', FACADE_FRAGMENT_MAIN)
+      .replace('#include <emissivemap_fragment>', FACADE_EMISSIVE);
+  };
+  const wallMesh = new THREE.Mesh(g, wallMat);
+  for (const m of [roofMesh, wallMesh]) { m.castShadow = true; m.receiveShadow = true; }
+  console.info('[world] roof tris', flat.length / 9, 'steep->wall', steep.length / 9, 'wall tris', n / 3);
+  return [roofMesh, wallMesh];
+}
+
+// ---------- streets ----------
+
+export function buildStreets(city) {
+  const a = city.arrays;
+  const asphalt = makeAsphaltTexture(), tiles = makeSidewalkTexture();
+  const specs = [
+    ['road', new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.92, color: 0xbfbfbf }), 9],
+    ['sidewalk', new THREE.MeshStandardMaterial({ map: tiles, roughness: 0.9 }), 3.2],
+    ['curb', new THREE.MeshStandardMaterial({ color: 0x9a9893, roughness: 0.85 }), null],
+  ];
+  return specs.map(([key, mat, scale]) => {
+    const g = indexedGeometry(a[`${key}_pos`], a[`${key}_idx`]);
+    if (scale) g.setAttribute('uv', new THREE.BufferAttribute(worldUV(g.attributes.position.array, city.size, scale), 2));
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat);
+    m.receiveShadow = true;
+    m.name = key;
+    return m;
+  });
+}
+
+// ---------- sea ----------
+
+export function buildSea() {
+  const normal = makeWaterNormalTexture();
+  normal.repeat.set(600, 600);
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0x163840, roughness: 0.1, metalness: 0.0, normalMap: normal,
+    normalScale: new THREE.Vector2(0.18, 0.18), envMapIntensity: 0.7,
+  });
+  const g = new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2);
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.position.y = -0.05;
+  mesh.receiveShadow = true;
+  mesh.userData.update = (t) => { normal.offset.set(t * 0.004, t * 0.0025); };
+  return mesh;
+}
+
+// ---------- clouds ----------
+
+export function buildClouds() {
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: false,
+    uniforms: { uTime: { value: 0 }, uSun: { value: new THREE.Color(1, 0.9, 0.8) }, uShade: { value: new THREE.Color(0.55, 0.6, 0.68) }, uOpacity: { value: 1 } },
+    vertexShader: `varying vec2 vUv; varying float vDist;
+      void main() { vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vDist = length(wp.xz - cameraPosition.xz);
+        gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: `uniform float uTime; uniform vec3 uSun; uniform vec3 uShade; uniform float uOpacity; varying vec2 vUv; varying float vDist;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int k = 0; k < 6; k++) { v += a * n(p); p = p * 2.03 + 7.1; a *= 0.5; } return v; }
+      void main() {
+        vec2 p = vUv * 9.0 + vec2(uTime * 0.004, uTime * 0.0015);
+        float c = fbm(p);
+        float cov = smoothstep(0.50, 0.78, c);
+        float thick = fbm(p + vec2(0.07, 0.05));
+        vec3 col = mix(uShade, uSun, smoothstep(0.35, 0.75, thick));
+        float edge = smoothstep(5200.0, 2500.0, vDist);
+        gl_FragColor = vec4(col, cov * 0.85 * edge * uOpacity);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(11000, 11000).rotateX(-Math.PI / 2), mat);
+  mesh.position.y = 900;
+  mesh.renderOrder = -1;
+  mesh.userData.material = mat;
+  return mesh;
+}
