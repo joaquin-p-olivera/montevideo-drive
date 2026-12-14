@@ -92,28 +92,33 @@ def classify_color(px):
 
 def photo_colors():
     """Facade colours measured in street photos (facade_photos.py), by footprint index. Only buildings seen in at
-    least two photos, or with many clean samples in one, whose views agree."""
+    least two photos whose views agree."""
     path = Path(__file__).parent / "reference" / "facade_colors.json"
     if not path.exists():
         return {}
     out = {}
     for b in json.loads(path.read_text())["buildings"]:
-        if (b["photos"] >= 2 or b["samples"] >= 40) and b["spread"] <= 0.10:
-            out[b["footprint"]] = b["rgb"]
+        h, s, v = colorsys.rgb_to_hsv(*b["rgb"])
+        # strongly cool tints are mostly glass, sky or shade in the samples, rarely paint: not trusted
+        cool = 0.45 < h < 0.75 and s > 0.12
+        if b["photos"] >= 2 and b["spread"] <= 0.06 and not cool:
+            out[b["footprint"]] = (b["rgb"], b.get("brick", 0.0), b["photos"])
     return out
 
 
-def from_photo(rgb):
-    """Material and facade tint from a photographed colour. The photos are exposed for the street, so walls read
-    darker than their paint: lift the value toward a painted wall's albedo, keep the hue."""
-    r, g, b = rgb
-    h, s, v = colorsys.rgb_to_hsv(r, g, b)
-    hue = h * 360
-    if (hue < 28 or hue > 340) and s > 0.30 and v < 0.70:
+def from_photo(seen, roof_material, roof_color):
+    """Material and facade tint from what the photos show (colours already exposure-normalized and white-balanced
+    by facade_photos.py). Exposed brick wins when a quarter of the wall samples look like brick; a brick reading
+    from the roof parapet is only overturned when several photos show no brick at all."""
+    rgb, brick, photos = seen
+    if brick >= 0.25:
         return "brick", [0.55, 0.30, 0.22]
-    v2 = float(np.clip(v * 1.18, 0.35, 0.93))
-    s2 = float(np.clip(s * 1.05, 0.0, 0.5))
-    material = "concrete" if s < 0.08 and v2 < 0.6 else "plaster"
+    if roof_material == "brick" and (brick > 0.05 or photos < 3):
+        return roof_material, roof_color
+    h, s, v = colorsys.rgb_to_hsv(*rgb)
+    v2 = float(np.clip(v, 0.35, 0.92))
+    s2 = float(np.clip(s * 1.2, 0.0, 0.45))   # the dominant colour still mixes in some shade and sky light
+    material = "concrete" if s < 0.06 and v2 < 0.6 else "plaster"
     return material, [round(c, 3) for c in colorsys.hsv_to_rgb(h, s2, v2)]
 
 
@@ -139,13 +144,13 @@ def main():
         padron = int(fp["padron"]) if fp is not None and fp["padron"] == fp["padron"] else None
         poly = fp.geometry if fp is not None else Polygon(v[:, :2] + np.array(origin[:2])).convex_hull
         material, color = classify_color(ortho.ring(poly))
-        roof_material = material
-        seen = photos.get(fp_i) if fp_i is not None else None
+        # towers keep the roof reading: their facades are drawn by their own shaders (balconies, glazing)
+        seen = photos.get(fp_i) if fp_i is not None and height < TOWER_MIN_H else None
         if seen is not None:
-            material, color = from_photo(seen)
+            material, color = from_photo(seen, material, color)
         if height >= TOWER_MIN_H:
             style = "tower"
-            if roof_material == "concrete" and height >= 45:
+            if material == "concrete" and height >= 45:
                 style = "glass"  # glazed high-rise (Torres Diamantis, More Buceo)
         elif ph and height >= BLOCK_MIN_H:
             style = "block"

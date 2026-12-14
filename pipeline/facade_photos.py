@@ -110,6 +110,30 @@ def clean(px):
     return ~foliage & ~sky & (lum > 40) & (lum < 250)
 
 
+def brick_fraction(q):
+    """Share of samples that look like exposed brick (ladrillo visto): orange-red, fairly saturated, mid-dark."""
+    r, g, b = q[:, 0], q[:, 1], q[:, 2]
+    mx, mn = q.max(axis=1), q.min(axis=1)
+    sat = (mx - mn) / np.maximum(mx, 1)
+    return float(np.mean((r > g + 12) & (g >= b - 4) & (sat > 0.22) & (mx > 55) & (mx < 215)))
+
+
+def dominant(q, k=3, iters=8):
+    """Main colour of a wall: the largest of k colour clusters that is not dark (windows, shade)."""
+    if len(q) < k * 3:
+        return np.median(q, axis=0)
+    lum = q @ np.array([0.2126, 0.7152, 0.0722])
+    cent = q[np.argsort(lum)[np.linspace(0, len(q) - 1, k).astype(int)]].copy()
+    for _ in range(iters):
+        lab = np.argmin(((q[:, None, :] - cent[None]) ** 2).sum(axis=2), axis=1)
+        for j in range(k):
+            if (lab == j).any():
+                cent[j] = q[lab == j].mean(axis=0)
+    counts = np.bincount(lab, minlength=k).astype(float)
+    counts[cent @ np.array([0.2126, 0.7152, 0.0722]) < 60] *= 0.3   # dark clusters are glass and shade
+    return cent[int(np.argmax(counts))]
+
+
 def walls(fp_local):
     """Exterior edges >= 3 m of every footprint, in pieces: (building idx, a, b, outward normal)."""
     out = []
@@ -131,42 +155,46 @@ def walls(fp_local):
     return out
 
 
-def sample_photo(cam, img, wall_list, fp_local, heights, grounds, tree):
+def sample_photo(cam, img, W, fp_local, heights, grounds, tree):
     """Per wall seen in this photo: median facade colour and the number of clean samples."""
     found = []
     c2 = cam.c[:2]
-    for k, (i, a, b, n) in enumerate(wall_list):
-        mid = (a + b) / 2
-        to_cam = c2 - mid
-        d = np.hypot(*to_cam)
-        if d > MAX_DIST or d < 3.0 or np.dot(to_cam, n) <= 0:
-            continue
-        if np.arccos(np.clip(np.dot(to_cam / d, n), -1, 1)) > MAX_INCIDENCE:
-            continue
+    idx, A, B, N = W
+    # sky colour: the brightest rows at the top of the frame (overcast sky passes for white plaster otherwise)
+    top_px = img[: img.shape[0] // 10, ::4].reshape(-1, 3).astype(float)
+    top_lum = top_px @ np.array([0.2126, 0.7152, 0.0722])
+    bright = top_px[top_lum >= np.percentile(top_lum, 60)]
+    sky = np.median(bright, axis=0) if len(bright) > 20 and np.median(top_lum) > 110 else None
+    mid = (A + B) / 2
+    to_cam = c2 - mid
+    d = np.hypot(to_cam[:, 0], to_cam[:, 1])
+    cosi = np.einsum("ij,ij->i", to_cam, N) / np.maximum(d, 1e-6)
+    ahead = (mid - c2) @ cam.fwd[:2] / np.maximum(d, 1e-6) > 0.3   # roughly inside the field of view
+    cand = np.nonzero((d < MAX_DIST) & (d > 3.0) & (cosi > np.cos(MAX_INCIDENCE)) & ahead)[0]
+    for k in cand:
+        i, a, b, n = idx[k], A[k], B[k], N[k]
         z0 = grounds[i]
-        top = min(z0 + heights[i] - 0.4, z0 + 9.0)
+        # stay well below the roof line: the LiDAR height includes roofs set back from the front, and sky behind a
+        # low house reads like white plaster
+        top = min(z0 + heights[i] * 0.75, z0 + 9.0)
         if top < z0 + 2.2:
             continue
         L = np.hypot(*(b - a))
-        ts = np.linspace(0.1, 0.9, max(3, int(L / 1.0)))
-        zs = np.arange(z0 + 1.8, top, 0.7)
-        pts = np.array([[*(a + (b - a) * t + n * 0.05), z] for t in ts for z in zs])
-        # line of sight: no other footprint between the camera and the point
-        keep = []
-        for p in pts:
-            seg = LineString([c2, p[:2] + n * 0.3])
-            hit = False
+        ts = np.linspace(0.1, 0.9, int(np.clip(L / 1.0, 3, 8)))
+        zs = np.arange(z0 + 1.8, top, 0.7)[:8]
+        pts = []
+        for t in ts:
+            p2 = a + (b - a) * t + n * 0.05
+            seg = LineString([c2, p2 + n * 0.25])
+            # line of sight: a footprint in between hides the wall up to its own roof
+            block = z0
             for j in tree.query(seg):
                 if j != i and fp_local[j].intersects(seg):
-                    # a lower building in front does not hide the upper part of the wall
-                    if heights[j] + grounds[j] > p[2] - 0.3:
-                        hit = True
-                        break
-            keep.append(not hit)
-        pts = pts[np.array(keep, dtype=bool)] if len(pts) else pts
+                    block = max(block, grounds[j] + heights[j] + 0.3)
+            pts.extend([p2[0], p2[1], z] for z in zs if z > block)
         if len(pts) < MIN_SAMPLES:
             continue
-        uv, ok = cam.project(pts)
+        uv, ok = cam.project(np.array(pts))
         uv = uv[ok]
         if len(uv) < MIN_SAMPLES:
             continue
@@ -174,9 +202,12 @@ def sample_photo(cam, img, wall_list, fp_local, heights, grounds, tree):
         px = np.median(np.stack([img[np.clip(vi + dv, 0, img.shape[0] - 1), np.clip(ui + du, 0, img.shape[1] - 1)]
                                  for du in (-1, 0, 1) for dv in (-1, 0, 1)]), axis=0)
         m = clean(px)
+        if sky is not None:
+            m &= np.abs(px.astype(float) - sky).max(axis=1) > 28
         if m.sum() < MIN_SAMPLES or m.mean() < 0.45:
             continue
-        found.append((i, k, np.median(px[m], axis=0), int(m.sum()), d))
+        q = px[m].astype(float)
+        found.append((i, k, dominant(q), int(m.sum()), d[k], brick_fraction(q)))
     return found
 
 
@@ -219,9 +250,15 @@ def main():
         grounds.append(min(dtm.at(x, y) for x, y in ring))
     heights = [float(h) if h == h else 3.0 for h in fps["h_median"]]
     wall_list = walls(fp_local)
-    log.info("%d footprints, %d walls", len(fp_local), len(wall_list))
+    W = (np.array([w[0] for w in wall_list]), np.array([w[1] for w in wall_list]), np.array([w[2] for w in wall_list]),
+         np.array([w[3] for w in wall_list]))
+    log.info("%d footprints, %d wall pieces", len(fp_local), len(wall_list))
+    # Exposure differs from photo to photo, so brightness is measured relative to the other walls of the same
+    # photo (needs >= 3 walls); chromaticity (colour / luminance) is taken as seen. A building's tint is the median
+    # chromaticity times a facade albedo scaled by its median relative brightness (the median wall: 0.78).
     per_building = {}
     n_photos = 0
+    Y = np.array([0.2126, 0.7152, 0.0722])
     for set_name, metas in index.items():
         for meta in metas:
             path = root / set_name / f"{meta['id']}.jpg"
@@ -234,19 +271,36 @@ def main():
                 log.info("overlay written; rotation %s focal %.3f", bool(meta.get("computed_rotation")), cam.f)
                 return
             n_photos += 1
-            for i, k, rgb, n, d in sample_photo(cam, img, wall_list, fp_local, heights, grounds, tree):
-                per_building.setdefault(i, []).append((rgb, n, d, meta["id"]))
+            seen = sample_photo(cam, img, W, fp_local, heights, grounds, tree)
+            # white balance: grey world over the photo's non-foliage, non-sky pixels (roads, walls, cars)
+            sub = img[::8, ::8].reshape(-1, 3)
+            sub = sub[clean(sub)].astype(float)
+            wb = np.ones(3)
+            if len(sub) > 200:
+                mean = sub.mean(axis=0)
+                wb = mean.mean() / np.maximum(mean, 1.0)
+            seen = [(i, k, rgb * wb, n, d, bf) for i, k, rgb, n, d, bf in seen]
+            lums = np.array([max(float(rgb @ Y), 1.0) for _, _, rgb, _, _, _ in seen])
+            ref = float(np.median(lums)) if len(seen) >= 3 else None
+            for (i, k, rgb, n, d, bf), lum in zip(seen, lums):
+                per_building.setdefault(i, []).append((rgb / lum, None if ref is None else lum / ref, n, meta["id"], bf))
     out = []
     for i, views in sorted(per_building.items()):
-        cols = np.array([v[0] for v in views])
+        chroma = np.array([v[0] for v in views])
+        rel = [v[1] for v in views if v[1] is not None]
         photos = {v[3] for v in views}
-        rgb = np.median(cols, axis=0) / 255.0
-        spread = float(np.median(np.abs(cols - np.median(cols, axis=0)))) / 255.0
+        if not rel:
+            continue
+        ch = np.median(chroma, axis=0)
+        albedo = float(np.clip(0.78 * np.median(rel), 0.22, 0.93))
+        rgb = np.clip(ch * albedo, 0, 1)
+        spread = float(np.median(np.abs(chroma - ch)))
         c = fp_local[i].centroid
         pad = fps["padron"].iloc[i]
-        out.append({"footprint": i, "padron": int(pad) if pad == pad else None, "x": round(c.x, 1), "y": round(c.y, 1),
-                    "rgb": [round(float(v), 3) for v in rgb], "photos": len(photos), "samples": int(sum(v[1] for v in views)),
-                    "spread": round(spread, 3)})
+        out.append({"footprint": int(i), "padron": int(pad) if pad == pad else None, "x": round(c.x, 1), "y": round(c.y, 1),
+                    "rgb": [round(float(v), 3) for v in rgb], "photos": len(photos), "samples": int(sum(v[2] for v in views)),
+                    "spread": round(spread, 3), "rel": round(float(np.median(rel)), 2),
+                    "brick": round(float(np.median([v[4] for v in views])), 2)})
     OUT.write_text(json.dumps({"_doc": "Facade colours (sRGB 0..1) measured in Mapillary street photos by facade_photos.py",
                                "buildings": out}, indent=0))
     log.info("%d photos, %d buildings with a measured facade colour -> %s", n_photos, len(out), OUT)
