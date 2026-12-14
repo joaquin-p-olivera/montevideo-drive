@@ -9,6 +9,19 @@ globalThis.fetch = async path => new Response(await readFile(new URL(path, impor
 globalThis.Path2D = class {};
 globalThis.document = { createElementNS: () => ({addEventListener(){}}), createElement: () => ({getContext: () => new Proxy({}, {get: (_, key) => key === "measureText" ? text => ({width: text.length * 48}) : () => {}})}) };
 const city = await loadCity('../public/assets');
+const {ramblaCorner} = await import('../src/rambla-corner.js');
+const corner = ramblaCorner(city);
+assert.equal(corner.group.children.length,3);
+for (const layer of corner.group.children) {
+  assert.ok(layer.instanceMatrix.array.every(Number.isFinite));
+  for (let i=0;i<layer.count;i++) {
+    const m = new THREE.Matrix4();
+    layer.getMatrixAt(i,m);
+    assert.ok(m.determinant()>0);
+  }
+}
+assert.ok(corner.replaces({b:city.buildings[1008],ax:333,bx:340,ay:94,by:95}));
+assert.ok(!corner.replaces({b:city.buildings[1008],ax:348,bx:352,ay:130,by:131}));
 const roofs = city.arrays.roof_top.slice();
 const ground = new Ground(city);
 const night = {value: 0};
@@ -141,4 +154,5 @@ assert.equal(replacement.height, city.arrays.height);
 assert.equal(ground.roofAt(-77.6, 175.7), 0);
 assert.ok(ground.roofAt(-99, 174) > 0);
 city.arrays.wall_bld.fill(0);
+assert.equal(ramblaCorner(city),null);
 assert.deepEqual(solanoDetails(city, new Ground(city)), []);

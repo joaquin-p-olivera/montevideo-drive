@@ -1,3 +1,4 @@
+import { ramblaCorner } from './rambla-corner.js';
 import { loadTiled } from './exterior.js';
 // Static world: terrain, buildings with procedural facades, streets, sea, surrounding filler city.
 import * as THREE from 'three';
@@ -819,8 +820,10 @@ function towerOutlineSegments(city) {
 
 export function buildBalconies(city) {
   const segs = towerOutlineSegments(city);
+  const corner = ramblaCorner(city);
   const slabs = [], DEPTH = 1.1, FLOOR = 3.0;
   for (const s of segs) {
+    if (corner?.replaces(s)) continue;
     const len = Math.hypot(s.bx - s.ax, s.by - s.ay);
     const [base, height, seed] = s.b;
     // balconies face the view (south/east/west) on banded towers; slabs line up with the facade's floor bands
@@ -849,6 +852,7 @@ export function buildBalconies(city) {
   railMesh.userData.noAO = true;
   const group = new THREE.Group();
   group.add(slabMesh, railMesh);
+  if (corner) group.add(corner.group);
   console.info('[world] balcony segments', segs.length, 'slabs', slabs.length);
   return group;
 }
