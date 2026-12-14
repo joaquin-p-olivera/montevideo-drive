@@ -24,6 +24,7 @@ const elevations = [
   [868, 6.7, 13.4, 6.8, 22.2, 8.9, verdiCorner, -1, 8],
   [868, 6.8, 22.2, 6.9, 31, 8, verdiCorner, -1],
   [745, -5.1, 193, -5.2, 207.4, 25.7, verdiBands, 1, 25.8],
+  [864, 127.9,-34.1,127.9,-28.9,17.4,pharmacyWing,-1],
   [864, 128.2, -16.5, 143.8, -11.7, 75.7, towerLobby],
   [597, 173, 7.7, 191, 7.4, 13.8, brickHall],
   [597, 191, 7.4, 210.1, 7, 13.8, brickEntrance, 1, 14.3],
@@ -105,9 +106,12 @@ function addRetailCorner(city, ground, rows) {
       for (let k=0; k<points.length; k+=3) {
         const x = points[k]-origin[0], y = points[k+1]-origin[1];
         const s = x*north[0] + y*north[1], t = x*north[1] - y*north[0];
-        if (s<69 || s>102 || t>=-7 || t<=-72 || (t <= -38 && s < 92)) continue;
+        if (s<69 || s>105 || t>=-5 || t<=-72 || (t <= -38 && s < 92)) continue;
         const xy = points[k] + ',' + points[k+1];
-        shifts.set(xy, Math.max(shifts.get(xy) ?? 0, points[k+2] - grade(s,t) - .02));
+        // The rounded curb crosses both edges of the DTM correction. Cap
+        // the whole arc, including its outer vertices over the road.
+        const cap = Math.min(grade(s,t) + .02, ground.heightAt(points[k],points[k+1]) + .16);
+        shifts.set(xy, Math.max(shifts.get(xy) ?? 0, points[k+2] - cap));
         affected.push([k,xy]);
       }
       for (const [k,xy] of affected) points[k+2] -= shifts.get(xy);
@@ -116,17 +120,22 @@ function addRetailCorner(city, ground, rows) {
     // same sidewalk mesh, from the shop front to just short of the curb, following the corrected grade.
     {
       const pos = Array.from(city.arrays.sidewalk_pos), idx = Array.from(city.arrays.sidewalk_idx);
-      const S0 = 93.9, S1 = 100.2, T0 = -70, T1 = -10.6, step = .5;   // starts just inside the facades
-      const ns = Math.ceil((S1 - S0) / step), nt = Math.ceil((T1 - T0) / step);
-      const first = pos.length / 3;
-      for (let j = 0; j <= nt; j++) for (let i = 0; i <= ns; i++) {
-        const [px, py] = point(S0 + (S1 - S0) * i / ns, T0 + (T1 - T0) * j / nt);
-        pos.push(px, py, ground.heightAt(px, py) + .03);
-      }
-      for (let j = 0; j < nt; j++) for (let i = 0; i < ns; i++) {
-        const a = first + j * (ns + 1) + i, b = a + 1, c = a + ns + 1, d = c + 1;
-        idx.push(a, b, c, b, d, c);
-      }
+      const strip = (S0, S1, T0, T1) => {
+        const step = .5;
+        const ns = Math.ceil((S1 - S0) / step), nt = Math.ceil((T1 - T0) / step);
+        const first = pos.length / 3;
+        for (let j = 0; j <= nt; j++) for (let i = 0; i <= ns; i++) {
+          const [px, py] = point(S0 + (S1 - S0) * i / ns, T0 + (T1 - T0) * j / nt);
+          pos.push(px, py, ground.heightAt(px, py) + .03);
+        }
+        for (let j = 0; j < nt; j++) for (let i = 0; i < ns; i++) {
+          const a = first + j * (ns + 1) + i, b = a + 1, c = a + ns + 1, d = c + 1;
+          idx.push(a, b, c, b, d, c);
+        }
+      };
+      strip(93.9, 100.2, -70, -10.6);
+      strip(84, 93.9, -11, -8.6);
+      strip(93.9, 98.3, -10.6, -8.6);
       city.arrays.sidewalk_pos = Float32Array.from(pos);
       city.arrays.sidewalk_idx = Uint32Array.from(idx);
     }
@@ -157,6 +166,56 @@ export function pruneSolanoHouses(houses) {
   return out;
 }
 
+// One continuous tiled apron between the pharmacy and the municipal sidewalk.
+// Each section pairs a facade point with its outer edge in local metres.
+// Adjacent segments share vertices so the bends have no triangular gaps.
+function pavePharmacy(city, ground, level) {
+  const sections = [
+    [127.9,-34.1,117.63,-34.44], [127.9,-28.9,117.30,-29.46],
+    [127.1,-28.7,117.17,-27.69], [123.6,-24.8,116.94,-24.16],
+    [124.9,-18.9,116.18,-13.00], [128.2,-16.5,123.44,-9.59],
+    [143.8,-11.7,143.22,-9.67],
+  ];
+  // Select the inner IM edge in walking order, including the diagonal
+  // cut at the corner. Reuse its actual indices and elevations at the seam.
+  const pos = Array.from(city.arrays.sidewalk_pos), idx = Array.from(city.arrays.sidewalk_idx);
+  const edge = new Map();
+  for (let i=0; i<pos.length; i+=3) {
+    const x = pos[i]-origin[0], y = pos[i+1]-origin[1];
+    const s = x*north[0]+y*north[1], t = x*north[1]-y*north[0];
+    if (s<116 || s>143.3 || t< -34.5 || t> -9.4) continue;
+    const expected = t < -13 ? 116.175-.068*(t+13) : Math.min(-9.59, s-129.2);
+    if (Math.abs((t < -13 ? s : t)-expected) < .12) edge.set(x+','+y,{s,t,index:i/3});
+  }
+  const rim = [...edge.values()].sort((a,b)=>(a.s+a.t)-(b.s+b.t));
+  const stops = sections.map(([, ,s,t]) => rim.findIndex(v=>Math.hypot(v.s-s,v.t-t)<.08));
+  if (stops.some((v,i)=>v<0 || (i && v<=stops[i-1]))) return;
+  const across = 10;
+  let previous;
+  for (let k=1; k<sections.length; k++) {
+    const a = sections[k-1], b = sections[k];
+    for (let j=stops[k-1]+(k===1 ? 0 : 1); j<=stops[k]; j++) {
+      const u = (j-stops[k-1])/(stops[k]-stops[k-1]);
+      const [x,y] = point(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u);
+      const end = rim[j].index, row = [];
+      for (let i=0; i<across; i++) {
+        const f = i/across;
+        const px = x+(pos[3*end]-x)*f, py = y+(pos[3*end+1]-y)*f;
+        const z = level+.045+(pos[3*end+2]-level-.045)*f;
+        row.push(pos.length/3);
+        pos.push(px,py,Math.max(z,ground.heightAt(px,py)+.045));
+      }
+      row.push(end);
+      if (previous) for (let i=0; i<across; i++) {
+        idx.push(previous[i],previous[i+1],row[i],row[i],previous[i+1],row[i+1]);
+      }
+      previous = row;
+    }
+  }
+  city.arrays.sidewalk_pos = Float32Array.from(pos);
+  city.arrays.sidewalk_idx = Uint32Array.from(idx);
+}
+
 export function solanoDetails(city, ground, night = {value: 0}) {
   const openings = [];
   const boxes = [], panes = [], signs = [], details = [], anchors = [];
@@ -170,7 +229,10 @@ export function solanoDetails(city, ground, night = {value: 0}) {
   const rows = elevations.filter(([id,s,t,end,offset,h,,,endHeight = h]) =>
     matches(id, ...point(s,t), h) && matches(id, ...point(end,offset), endHeight));
   if (rows.some(([id]) => id === 983)) addRetailCorner(city, ground, rows);
-  if (rows.some(([id,,,,,,build]) => id === 864 && build === towerLobby)) {
+  const pharmacyLevel = ground.heightAt(...point(125,-20));
+  if (rows.some(([id,,,,,,build]) => id === 864 && build === towerLobby)
+      && matches(864, ...point(123.6,-24.8), 75.7)) {
+    pavePharmacy(city, ground, pharmacyLevel);
     // Ground floor round the curved corner of the same tower, continuing the Solano storefront.
     const z = city.buildings[864][0];
     rows.push([null,127.1,-28.7,123.6,-24.8,4,towerCorner,-1,4,z],
@@ -180,7 +242,10 @@ export function solanoDetails(city, ground, night = {value: 0}) {
 
   for (const [id, s, t, end, offset, , build, side = Math.sign(t), , z] of rows) {
     const [x, y] = point(s, t), [ex, ey] = point(end, offset);
-    const base = z ?? city.buildings[id]?.[0];
+    // The LiDAR base is below the public entrance. Keep one continuous
+    // datum for the pharmacy band, without moving the tower or balconies.
+    const pharmacy = build === towerLobby || build === towerCorner || build === pharmacyWing;
+    const base = pharmacy ? pharmacyLevel : z ?? city.buildings[id]?.[0];
     const length = Math.hypot(ex-x, ey-y);
     const dx = (ex-x)/length, dy = (ey-y)/length;
     const angle = Math.atan2(dy, dx);
@@ -217,7 +282,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     const threshold = (u = length/2) =>
       ground.heightAt(x + dx*u - side*dy*.6, y + dy*u + side*dx*.6) - base;
     build(box, windowBay, length, sign, threshold);
-    if (id === 864 && matches(id, ...point(123.6, -24.8), 75.7)) {
+    if (build === towerLobby && matches(id, ...point(123.6, -24.8), 75.7)) {
       details.push(...cornerBalconies(city.buildings[id]));
     }
     if (id !== null) anchors.push(id);
@@ -720,7 +785,7 @@ function tataFront(box, bay, w, sign, threshold, openings, corner, start = 0) {
   box(mid, 3.76, .08, span, 2.05, .14, tataParapet, METAL);
   for (let u = start + .12; u < w + wrap; u += .28) box(u, 3.76, .17, .07, 2.05, .06, tataRib, METAL);
   // "24 HS" cards hang inside the first window of each kind that carries one.
-  for (const [u0, u1, kind, card] of openings) if (card) sign('24 HS', sill + 1.45, -.03, '#1b1b1d', '#ffffff', (u0+u1)/2, .5, .56);
+  for (const [u0, u1, kind, card] of openings) if (card) sign('24 HS', sill + 1.45, .13, '#1b1b1d', '#ffffff', (u0+u1)/2, .5, .56);
 }
 
 function express(box, bay, w, sign, threshold) {
@@ -734,7 +799,7 @@ function express(box, bay, w, sign, threshold) {
 function expressSide(box, bay, w, sign, threshold) {
   // From the Grido end (u = 0) to the Solano corner (u = w).
   const g = threshold(1.8);
-  box(1.8, g, .02, 3.6, 2.9 - g, .1, 0xeeeeee);                  // Grido: white frame
+  box(1.8, g - .35, .02, 3.6, 3.25 - g, .1, 0xeeeeee);                  // Grido: white frame
   bay(1.8, g + .1, 3.1, 2.7 - g, .04, 3, 0xfff6ea, true);
   box(1.8, 2.9, .4, 3.7, .78, .8, 0x1446c8);                    // blue band
   sign('Grido', 3.29, .81, '#1446c8', '#ffffff', 2.0, 2.4, .66);
@@ -766,15 +831,16 @@ function muralHouse(box, bay, w, sign, threshold) {
 // panels with the "24 horas" disc, raw concrete columns (Street View, March 2025).
 const farmaNavy = 0x1f2e8c, farmaColumn = 0xa3a39d;
 function farmaFront(box, bay, w, sign, panels, columns) {
-  bay(w/2,.15,w-.5,2.7,.27,Math.max(2, Math.round(w/1.4)),0xf6f8ff,true);
+  box(w/2,-.85,.13,w+.08,5.42,.43,0x242429);
+  bay(w/2,.10,w-.22,3.02,.51,Math.max(2, Math.round(w/1.4)),0xf6f8ff,true);
   for (const [u, pw, card] of panels) {
-    box(u,.15,.36,pw,2.55,.06,0xf3f3f1);
-    if (card) sign('24 HORAS',1.25,.4,'#f3f3f1','#2a3aa0',u,.86,.86);
+    box(u,.10,.64,pw,2.52,.06,0xf3f3f1);
+    if (card) sign('24 HORAS',1.37,.69,'#f3f3f1','#2a3aa0',u,1.18,1.18);
   }
-  box(w/2,2.86,.42,w,.6,.84,farmaNavy);
-  box(w/2,3.46,.3,w,.5,.6,0x202326);                            // dark slab edge above the band
-  for (const u of columns) box(u,0,1.05,.46,3.96,.46,farmaColumn);
-  return u => sign('farmashop',3.16,.85,'#1f2e8c','#ffffff',u,2.5,.5);
+  box(w/2,3.12,.69,w+.32,.72,1.38,farmaNavy);
+  box(w/2,3.84,.56,w+.20,.74,1.12,0x202326);                            // dark slab edge above the band
+  for (const u of columns) box(u,-.75,1.58,.46,5.32,.46,farmaColumn);
+  return u => sign('farmashop',3.48,1.4,'#1f2e8c','#ffffff',u,Math.min(4.3,w*.76),.68);
 }
 
 function towerLobby(box, bay, w, sign) {
@@ -782,9 +848,14 @@ function towerLobby(box, bay, w, sign) {
   label(w*.27); label(w*.76);
 }
 
+function pharmacyWing(box, bay, w, sign) {
+  const label = farmaFront(box, bay, w, sign, [[w*.3,1.3,true]], [.24]);
+  label(w*.49);
+}
+
 function towerCorner(box, bay, w, sign) {
-  const label = farmaFront(box, bay, w, sign, [[w*.3,1.3,true]], [w-.25]);
-  label(w*.58);
+  const label = farmaFront(box, bay, w, sign, [[w*.3,1.3,false]], [w-.25]);
+  if (w > 5.6) label(w*.5);
 }
 
 // The glass tower opposite the supermarket has a continuous projecting

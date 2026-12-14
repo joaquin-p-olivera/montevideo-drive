@@ -4,69 +4,69 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toThree } from './world.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
-const PLATE_W = 1.0, PLATE_H = 0.42, ROW_PX = 128, ATLAS_W = 1024;
+const PLATE_W = 1.38, PLATE_H = .51, ROW_PX = 192, ATLAS_W = 512;
 
-// Montevideo nomenclature plates: the street type and titles go small on the first line
-// ("Av. Mcal. Fco."), the name itself large on the second ("Solano López").
-const PREFIX = { AV: 'Av.', BV: 'Bv.', RBLA: 'Rbla.', PSJE: 'Psje.', CALZ: 'Calz.', CIRC: 'Circ.', GRAL: 'Gral.',
-  MCAL: 'Mcal.', ING: 'Ing.', DR: 'Dr.', CNEL: 'Cnel.', GDOR: 'Gdor.', PTE: 'Pte.', CAP: 'Cap.', TTE: 'Tte.', PROF: 'Prof.' };
-const FIRST_NAMES = { FRANCISCO: 'Fco.', JOSE: 'José' };
-const ACCENTS = { LOPEZ: 'López', ORDONEZ: 'Ordóñez', 'ORDOÑEZ': 'Ordóñez', REPUBLICA: 'República', PEREZ: 'Pérez',
-  JOSE: 'José', GOMEZ: 'Gómez', MARTINEZ: 'Martínez', GONZALEZ: 'González', RODRIGUEZ: 'Rodríguez', FERNANDEZ: 'Fernández',
-  SANCHEZ: 'Sánchez', DIAZ: 'Díaz', GARCIA: 'García', ALVAREZ: 'Álvarez', SUAREZ: 'Suárez', BOLIVAR: 'Bolívar',
-  JOAQUIN: 'Joaquín', MARIA: 'María', RAMON: 'Ramón', SEBASTIAN: 'Sebastián', ANDRES: 'Andrés' };
-const LOWER = new Set(['DE', 'DEL', 'LA', 'LAS', 'LOS', 'Y', 'E']);
-
-function titleWord(word, i) {
-  if (ACCENTS[word]) return ACCENTS[word];
-  if (i > 0 && LOWER.has(word)) return word.toLowerCase();
-  if (/^[A-Z]$/.test(word)) return word + '.';          // initials: JUAN M ESPINOSA -> Juan M. Espinosa
-  if (/[0-9/]/.test(word)) return word;                   // 9, 11, S/D
-  return word.charAt(0) + word.slice(1).toLowerCase();
-}
+// Preserve the municipal keys. Display punctuation, accents and line breaks
+// separately so they never affect matching with the street network.
+const labels = new Map([
+  ['AV MCAL FRANCISCO SOLANO LOPEZ', ['Av. Mcal. Fco.', 'Solano López']],
+  ['AV GRAL RIVERA', ['Av. Gral.', 'Rivera']],
+  ['BV JOSE BATLLE Y ORDOÑEZ', ['Bv. José', 'Batlle y Ordóñez']],
+  ['RBLA REPUBLICA DE CHILE', ['Rambla', 'República de Chile']],
+  ['AV ING JUANA PEREYRA', ['Av. Ing.', 'Juana Pereyra']],
+  ['JUAN M ESPINOSA', ['Juan M.', 'Espinosa']],
+  ['PSJE 11 DE AGOSTO', ['Psje.', '11 de Agosto']],
+  ['AV COLOMBES', ['Av.', 'Colombes']],
+  ['JOSE GESTAL', ['José', 'Gestal']],
+  ['PEREZ GOMAR', ['Pérez Gomar']],
+  ['AMSTERDAM', ['Ámsterdam']],
+]);
 
 export function plateLines(name) {
-  const words = name.trim().split(/\s+/);
-  const prefix = [];
-  while (words.length > 1 && PREFIX[words[0]]) prefix.push(PREFIX[words.shift()]);
-  if (prefix.length && words.length > 2 && FIRST_NAMES[words[0]]) prefix.push(FIRST_NAMES[words.shift()]);
-  return { prefix: prefix.join(' '), main: words.map(titleWord).join(' ') };
+  if (!name || /S\/D|SIN DENOM/.test(name)) return [];
+  if (labels.has(name)) return labels.get(name);
+  const words = name.toLowerCase().split(' ').map(w => w === 'de' ? w : w[0].toUpperCase()+w.slice(1));
+  return words.length === 2 ? words : [words.join(' ')];
 }
 
 function nameAtlas(names) {
-  // one row per street name: white lettering on dark teal enamel with a thin white border
   const c = document.createElement('canvas');
-  c.width = ATLAS_W;
-  c.height = THREE.MathUtils.ceilPowerOfTwo(Math.max(names.length, 1) * ROW_PX);
+  const scale = Math.min(1, Math.floor(4096 / names.length) / ROW_PX);
+  c.width = Math.round(ATLAS_W * scale);
+  c.height = Math.round(names.length * ROW_PX * scale);
   const ctx = c.getContext('2d');
-  const fit = (text, weight, size, max) => {
-    ctx.font = `${weight} ${size}px system-ui, sans-serif`;
-    while (ctx.measureText(text).width > max && size > 14) { size -= 2; ctx.font = `${weight} ${size}px system-ui, sans-serif`; }
-  };
-  // The plate is ~2.4:1 but each row is 8:1; the shader maps only the centre of the row.
-  const span = Math.round(ROW_PX * PLATE_W / PLATE_H), x0 = (ATLAS_W - span) / 2;
+  ctx.scale(c.width/ATLAS_W,scale);
   names.forEach((name, i) => {
-    const y = i * ROW_PX;
-    ctx.fillStyle = '#1d5b5e';
-    ctx.fillRect(0, y, ATLAS_W, ROW_PX);
-    ctx.strokeStyle = '#e9efee';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(x0 + 5, y + 5, span - 10, ROW_PX - 10);
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-    const { prefix, main } = plateLines(name);
-    if (prefix) {
-      fit(prefix, 600, 32, span - 40); ctx.fillText(prefix, ATLAS_W / 2, y + 46);
-      fit(main, 700, 50, span - 34); ctx.fillText(main, ATLAS_W / 2, y + 103);
-    } else {
-      fit(main, 700, 52, span - 34); ctx.fillText(main, ATLAS_W / 2, y + 82);
+    const y = i*ROW_PX;
+    const lines = plateLines(name);
+    // Mapillary 1403506297500113. Leave the sponsor band unbranded.
+    const arrows = name === 'AV MCAL FRANCISCO SOLANO LOPEZ';
+    ctx.fillStyle = '#132324';
+    ctx.fillRect(0,y,ATLAS_W,ROW_PX);
+    ctx.fillStyle = '#183c3b';
+    ctx.fillRect(6,y+6,500,180);
+    ctx.fillStyle = '#355857';
+    ctx.fillRect(6,y+6,500,24);
+    ctx.fillStyle = '#fdfdf5';
+    if (arrows) {
+      ctx.font = 'bold 86px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('→',69,y+99);
+      ctx.fillText('←',69,y+157);
     }
+    ctx.textAlign = arrows ? 'left' : 'center';
+    ctx.textBaseline = 'middle';
+    lines.forEach((line,k) => {
+      const secondary = lines.length === 2 && k === 0;
+      ctx.font = secondary ? 'bold 52px sans-serif' : 'bold 68px sans-serif';
+      ctx.fillText(line,arrows ? 130 : 256,y+(lines.length === 1 ? 109 : k ? 139 : 76),arrows ? 360 : 468);
+    });
+    ctx.textBaseline = 'alphabetic';
   });
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return { texture: t, rows: c.height / ROW_PX, span: span / ATLAS_W };
+  const texture = new THREE.CanvasTexture(c);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return {texture, rows:names.length};
 }
 
 function stopTexture() {
@@ -114,10 +114,18 @@ function place(mesh, items, fn) {
 function namePlates(signs, atlas, rowOf) {
   const plates = [];
   for (const s of signs) {
-    plates.push({ x: s.x, y: s.y, z: s.z, h: s.ha, row: rowOf(s.a), up: 2.87 });
-    plates.push({ x: s.x, y: s.y, z: s.z, h: s.hb, row: rowOf(s.b), up: 2.43 });
+    const pair = [[s.a,s.ha],[s.b,s.hb]].filter(([name]) => plateLines(name).length);
+    pair.forEach(([name,h],i) => plates.push({
+      x:s.x, y:s.y, z:s.z, h, row:rowOf(name), up: i ? 2.46 : 3.02,
+    }));
   }
-  const geo = new THREE.BoxGeometry(PLATE_W, PLATE_H, 0.03);
+  const geo = new THREE.BoxGeometry(PLATE_W, PLATE_H, .085);
+  // A box has four edge faces as well as the front and reverse. Sample
+  // only the dark frame on those edges, never a stretched street label.
+  const {uv,normal} = geo.attributes;
+  for (let i=0; i<uv.count; i++) {
+    if (Math.abs(normal.getZ(i)) < .5) uv.setXY(i,.005,.5);
+  }
   const rows = new Float32Array(plates.length);
   plates.forEach((p, i) => { rows[i] = p.row; });
   geo.setAttribute('aRow', new THREE.InstancedBufferAttribute(rows, 1));
@@ -126,10 +134,11 @@ function namePlates(signs, atlas, rowOf) {
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = 'attribute float aRow;\n' + shader.vertexShader.replace('#include <uv_vertex>',
       `#include <uv_vertex>
-      vMapUv = vec2(0.5 + (uv.x - 0.5) * ${atlas.span.toFixed(4)}, 1.0 - (aRow + 1.0 - uv.y) / ${nRows.toFixed(1)});`);
+      vMapUv = vec2(uv.x, 1.0 - (aRow + .985 - .97*uv.y) / ${nRows.toFixed(1)});`);
   };
   mat.customProgramCacheKey = () => `name-plates-${nRows}`;
   const mesh = new THREE.InstancedMesh(geo, mat, plates.length);
+  mesh.name = 'street-name-plates';
   // a plate runs along its street; box local X is its length, so heading = street direction
   return place(mesh, plates, (p) => [p.x, p.y, p.z + p.up, p.h]);
 }
@@ -138,13 +147,13 @@ export function buildFurniture(furniture) {
   const f = furniture || {};
   const meshes = [];
   const metal = new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.5, metalness: 0.6 });
-  const signs = f.names || [], stops = f.stops || [], benches = f.benches || [], bins = f.bins || [], racks = f.racks || [];
+  const signs = (f.names || []).filter(s => plateLines(s.a).length || plateLines(s.b).length), stops = f.stops || [], benches = f.benches || [], bins = f.bins || [], racks = f.racks || [];
 
   if (signs.length) {
-    const names = [...new Set(signs.flatMap((s) => [s.a, s.b]))];
+    const names = [...new Set(signs.flatMap((s) => [s.a, s.b]).filter(name => plateLines(name).length))];
     const atlas = nameAtlas(names);
     const rowOf = (n) => names.indexOf(n);
-    meshes.push(place(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.05, 2.22, 8).translate(0, 1.11, 0), metal, signs.length),
+    meshes.push(place(new THREE.InstancedMesh(new THREE.CylinderGeometry(.034, .045, 3.18, 8).translate(0, 1.59, 0), metal, signs.length),
       signs, (s) => [s.x, s.y, s.z, 0]));
     meshes.push(namePlates(signs, atlas, rowOf));
   }

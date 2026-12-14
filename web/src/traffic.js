@@ -4,11 +4,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAR_COLORS, CAR_MODELS, CarFleet } from './cars.js';
 import { toThree } from './world.js';
 
+// Temporary free-flow mode. Rendering and AI must agree on the same phase.
+const FIXED_GREEN = true;
 const CYCLE = 34; // seconds: axis 0 green 14, yellow 3, all red 0; axis 1 green 14, yellow 3
 const SNAP = 3; // meters, node snapping for polyline endpoints
 const STOP_GAP = 9; // meters before the node where cars wait at a red light
 
 function phase(t, axis) {
+  if (FIXED_GREEN) return 'green';
   const u = ((t % CYCLE) + CYCLE) % CYCLE;
   const local = axis === 0 ? u : (u + CYCLE / 2) % CYCLE;
   if (local < 14) return 'green';
@@ -52,7 +55,7 @@ export class TrafficLights {
     this.arms.count = masts.length;
     const lamp = new THREE.CircleGeometry(0.1, 12);
     this.lamps = ['red', 'yellow', 'green'].map((c, k) => {
-      const mat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffffff, emissiveIntensity: 2.2, toneMapped: false });
+      const mat = new THREE.MeshBasicMaterial({ toneMapped: false, fog: false });
       const m = new THREE.InstancedMesh(lamp.clone().translate(0, 0.3 - k * 0.3, 0.145), mat, n);
       m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       return m;
@@ -78,7 +81,7 @@ export class TrafficLights {
     });
     this.poles.castShadow = this.heads.castShadow = this.arms.castShadow = true;
     this.meshes = [this.poles, this.heads, this.arms, ...this.lamps];
-    this.colors = { red: new THREE.Color(1, 0.12, 0.08), yellow: new THREE.Color(1, 0.7, 0.05), green: new THREE.Color(0.1, 1, 0.45), off: new THREE.Color(0.02, 0.02, 0.02) };
+    this.colors = { red: new THREE.Color(1, 0.12, 0.08), yellow: new THREE.Color(1, 0.7, 0.05), green: new THREE.Color(0x00ff62), off: new THREE.Color(0x141918) };
     this.groups = new Map();
     for (const l of this.items) {
       if (!this.groups.has(l.group)) this.groups.set(l.group, { x: 0, y: 0, n: 0, offset: l.offset });
@@ -86,10 +89,13 @@ export class TrafficLights {
       g.x += l.x; g.y += l.y; g.n++;
     }
     for (const g of this.groups.values()) { g.x /= g.n; g.y /= g.n; }
+    this.update(0);
     console.info('[traffic] lights', n, 'intersections', this.groups.size);
   }
 
   update(t) {
+    if (FIXED_GREEN && this.initialized) return;
+    this.initialized = true;
     this.items.forEach((l, i) => {
       const p = phase(t + l.offset, l.axis);
       this.lamps.forEach((m, k) => m.setColorAt(i, (['red', 'yellow', 'green'][k] === p) ? this.colors[p] : this.colors.off));
