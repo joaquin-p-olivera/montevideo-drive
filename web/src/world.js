@@ -635,15 +635,14 @@ function alignSolanoTiles(material) {
       }
       if (vRambla > 0.5) {
         // Rambla paving (Mapillary, Rambla Republica de Chile): cream tiles framed by dusty pink bands,
-        // 1.6 m cells along the curb, alternate rows shifted half a cell
-        vec2 q = vMapUv * 1.85 / 1.6;                 // cells in the curb-aligned frame
-        q.x += 0.5 * mod(floor(q.y), 2.0);
+        // continuous pink bands across the promenade every 1.2 m
+        vec2 q = vMapUv * 1.85 / 1.2;                 // 1.2 m cells in the curb-aligned frame
         vec2 f = fract(q);
         vec2 pxr = max(fwidth(q), vec2(.0005));
-        float bandX = 1.0 - smoothstep(0.22 - pxr.x, 0.22 + pxr.x, f.x);
+        float bandX = 1.0 - smoothstep(0.17 - pxr.x, 0.17 + pxr.x, f.x);
         float bandY = 1.0 - smoothstep(0.22 - pxr.y, 0.22 + pxr.y, f.y);
-        float pinkAmt = max(bandX, bandY);
-        vec2 sub = fract(q * 4.0), pxs = max(fwidth(q * 4.0), vec2(.001));   // 40 cm tiles inside each cell
+        float pinkAmt = bandX;   // continuous pink bands across the promenade
+        vec2 sub = fract(q * 3.0), pxs = max(fwidth(q * 3.0), vec2(.001));   // 40 cm tiles inside each cell
         float joint = max(1.0 - smoothstep(0.0, pxs.x * 1.5 + 0.03, min(sub.x, 1.0 - sub.x)),
                           1.0 - smoothstep(0.0, pxs.y * 1.5 + 0.03, min(sub.y, 1.0 - sub.y)));
         float fadeR = 1.0 - smoothstep(0.05, 0.25, max(pxr.x, pxr.y));

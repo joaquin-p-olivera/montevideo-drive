@@ -73,7 +73,7 @@ function crownGeometry(n, rise, droop, width, tilt) {
 
 const SPECIES = [
   // trunk radius (m), crown radius (m), fronds, rise, droop, width, fan, leaf color, trunk color, skirt
-  { tr: 0.22, cr: 1.9, n: 16, rise: 0.55, droop: 0.9, width: 0.7, fan: true, leaf: 0x51703a, trunk: 0x6b5a48, skirt: true },
+  { tr: 0.22, cr: 2.4, n: 22, rise: 0.55, droop: 0.9, width: 0.7, fan: true, leaf: 0x667f3c, trunk: 0x6b5a48, skirt: true },   // Washingtonia: fuller, sun-lit crowns (Mapillary, Rambla)
   { tr: 0.42, cr: 4.2, n: 34, rise: 0.75, droop: 1.15, width: 0.45, fan: false, leaf: 0x3f6a2c, trunk: 0x7a6650, skirt: false },
   { tr: 0.13, cr: 1.4, n: 14, rise: 0.4, droop: 0.6, width: 0.9, fan: true, leaf: 0x34552a, trunk: 0x4b3d30, skirt: true },
   { tr: 0.16, cr: 3.0, n: 14, rise: 0.6, droop: 1.6, width: 0.5, fan: false, leaf: 0x3f6b30, trunk: 0x8d877c, skirt: false },
