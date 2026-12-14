@@ -10,7 +10,7 @@ function barsTexture() {
   g.clearRect(0, 0, 64, 128);
   g.fillStyle = '#ffffff';
   for (let x = 4; x < 64; x += 16) g.fillRect(x, 0, 4, 128);   // 4 bars per tile (tile = 0.5 m)
-  g.fillRect(0, 0, 64, 6);                                    // top rail
+  g.fillRect(0, 0, 64, 6); // top rail
   g.fillRect(0, 122, 64, 6);                                  // bottom rail
   const t = new THREE.CanvasTexture(c);
   t.wrapS = THREE.RepeatWrapping;
@@ -58,11 +58,14 @@ class Builder {
   slab(a, b, za, zb, h0, h1, t, color, uScale = 1) {
     const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
     const nx = -dy / L * t / 2, ny = dx / L * t / 2;
-    this.quad(a, b, za, zb, h0, h1, L * uScale, color, [nx, ny]);
-    this.quad(b, a, zb, za, h0, h1, L * uScale, color, [-nx, -ny]);
+    this.quad(a, b, za, zb, h0, h1, L * uScale, color, [-nx, -ny]);
+    this.quad(b, a, zb, za, h0, h1, L * uScale, color, [nx, ny]);
+    // Close the exposed ends, including those next to entrances.
+    this.quad([a[0]+nx,a[1]+ny], [a[0]-nx,a[1]-ny], za, za, h0,h1,t*uScale,color);
+    this.quad([b[0]-nx,b[1]-ny], [b[0]+nx,b[1]+ny], zb, zb, h0,h1,t*uScale,color);
     // top
     const T = [[a[0] + nx, a[1] + ny, za + h1], [b[0] + nx, b[1] + ny, zb + h1], [b[0] - nx, b[1] - ny, zb + h1], [a[0] - nx, a[1] - ny, za + h1]];
-    for (const k of [0, 1, 2, 0, 2, 3]) { const p = toThree(...T[k]); this.pos.push(p.x, p.y, p.z); this.uv.push(0, 0); this.col.push(...color); }
+    for (const k of [0, 2, 1, 0, 3, 2]) { const p = toThree(...T[k]); this.pos.push(p.x, p.y, p.z); this.uv.push(k===1 || k===2 ? L*uScale : 0, k>=2 ? t : 0); this.col.push(...color); }
   }
   geometry() {
     const g = new THREE.BufferGeometry();
@@ -98,13 +101,13 @@ export function buildHouses(h) {
   // gates: dark metal with bars; vehicle gates wider
   const gates = new Builder(), garages = new Builder();
   for (const [x, y, z, ang, w, kind] of h.gates) {
-    const dx = Math.cos(ang) * w / 2, dy = -Math.sin(ang) * w / 2;   // along the fence (angle faces the street)
+    const dx = Math.cos(ang) * w / 2, dy = Math.sin(ang) * w / 2;   // along the fence (angle faces the street)
     const a = [x - dx, y - dy], b = [x + dx, y + dy];
     gates.quad(a, b, z, z, 0.02, kind ? 1.8 : 1.9, w / 0.5, [1, 1, 1]);
   }
   for (const [x, y, z, ang, w] of h.garages) {
-    const dx = Math.cos(ang) * w / 2, dy = -Math.sin(ang) * w / 2;
-    const nx = Math.sin(ang) * 0.04, ny = Math.cos(ang) * 0.04;      // just in front of the wall
+    const dx = Math.cos(ang) * w / 2, dy = Math.sin(ang) * w / 2;
+    const nx = Math.sin(ang) * 0.04, ny = -Math.cos(ang) * 0.04;      // just in front of the wall
     garages.quad([x - dx + nx, y - dy + ny], [x + dx + nx, y + dy + ny], z, z, 0.0, 2.3, 1, [1, 1, 1]);
   }
   add(gates, new THREE.MeshStandardMaterial({ color: 0x23272a, map: barsTexture(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.6 }));
