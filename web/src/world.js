@@ -691,12 +691,26 @@ export function buildStreets(city) {
       if (scale) g.setAttribute('uv', new THREE.BufferAttribute(worldUV(g.attributes.position.array, city.size, scale), 2));
       g.computeVertexNormals();
     }
+    if (key === 'road' || key === 'road_concrete') dimSkySheen(mat, 0.4);
     const m = new THREE.Mesh(g, mat);
     m.receiveShadow = true;
     m.name = key;
     return m;
   });
   return [...meshes.filter(Boolean), buildMarkings(city)].filter(Boolean);
+}
+
+// Mapillary 2026 (sunny frames on Rivera): the paving reads neutral grey, while the clear-sky reflection at
+// grazing angles turned it blue-lilac. Scene-environment materials ignore envMapIntensity, so the specular sky
+// light of the street surfaces is scaled in the shader (diffuse sky light untouched).
+function dimSkySheen(mat, k) {
+  const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey.bind(mat);
+  mat.onBeforeCompile = (shader, renderer) => {
+    if (prev) prev.call(mat, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>',
+      `#include <lights_fragment_maps>\n  radiance *= ${k.toFixed(2)};`);
+  };
+  mat.customProgramCacheKey = () => prevKey() + '|sky-sheen' + k;
 }
 
 // Road markings (zebra crossings, stop lines, center and lane lines) from the pipeline.
