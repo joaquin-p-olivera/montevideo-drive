@@ -25,19 +25,21 @@ export class TrafficLights {
     // On wide avenues the signal hangs from a mast arm over the lanes (Rambla, Rivera, Solano Lopez in the
     // Mapillary photos); elsewhere it sits on top of a 4.2 m post.
     const widthAt = (x, y) => {
-      let best = 12, w = 0;
+      let best = 12, w = 0, two = true;
       for (const r of network) for (let i = 1; i < r.pts.length; i++) {
         const [ax, ay] = r.pts[i - 1], [bx, by] = r.pts[i];
         const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
         const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
         const d = Math.hypot(ax + u * dx - x, ay + u * dy - y) - r.width / 2;
-        if (d < best) { best = d; w = r.width; }
+        if (d < best) { best = d; w = r.width; two = r.two_way; }
       }
-      return w;
+      return [w, two];
     };
     for (const l of this.items) {
-      const w = widthAt(l.x, l.y);
-      l.arm = w >= 9 ? Math.min(Math.max(w * 0.5 - 0.8, 3.0), 6.5) : 0;
+      // the approach half of a two-way street, or a whole one-way carriageway (the divided Rambla)
+      const [w, two] = widthAt(l.x, l.y);
+      const lanes = two ? w * 0.5 : w;
+      l.arm = lanes >= 6 ? Math.min(Math.max(lanes - 1.2, 3.0), 6.5) : 0;
       const left = [-Math.sin(l.heading), Math.cos(l.heading)];   // over the approach lanes
       l.hx = l.x + left[0] * l.arm; l.hy = l.y + left[1] * l.arm;
       l.hz = l.z + (l.arm ? 5.1 : 3.75);
