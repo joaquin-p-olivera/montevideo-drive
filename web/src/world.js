@@ -683,11 +683,11 @@ export function buildSea(quality = 'high') {
 export function buildClouds() {
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false,
-    uniforms: { uTime: { value: 0 }, uSun: { value: new THREE.Color(1, 0.9, 0.8) }, uShade: { value: new THREE.Color(0.55, 0.6, 0.68) }, uOpacity: { value: 1 } },
+    uniforms: { uTime: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSun: { value: new THREE.Color(1, 0.9, 0.8) }, uShade: { value: new THREE.Color(0.55, 0.6, 0.68) }, uOpacity: { value: 1 } },
     vertexShader: `varying vec2 vUv; varying float vDist;
       void main() { vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vDist = length(wp.xz - cameraPosition.xz);
         gl_Position = projectionMatrix * viewMatrix * wp; }`,
-    fragmentShader: `uniform float uTime; uniform vec3 uSun; uniform vec3 uShade; uniform float uOpacity; varying vec2 vUv; varying float vDist;
+    fragmentShader: `uniform float uTime; uniform vec3 uSunDir; uniform vec3 uSun; uniform vec3 uShade; uniform float uOpacity; varying vec2 vUv; varying float vDist;
       float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
@@ -695,9 +695,13 @@ export function buildClouds() {
       void main() {
         vec2 p = vUv * 9.0 + vec2(uTime * 0.004, uTime * 0.0015);
         float c = fbm(p);
-        float cov = smoothstep(0.50, 0.78, c);
-        float thick = fbm(p + vec2(0.07, 0.05));
-        vec3 col = mix(uShade, uSun, smoothstep(0.35, 0.75, thick));
+        float cov = smoothstep(0.50, 0.80, c);
+        // cheap self-shadowing: density a little toward the sun darkens the far side of each cloud
+        vec2 toSun = normalize(vec2(uSunDir.x, -uSunDir.z) + 1e-4) * 0.09;
+        float towards = fbm(p + toSun);
+        float lit = clamp(0.55 + (c - towards) * 3.0, 0.0, 1.0);
+        float silver = pow(1.0 - cov, 3.0) * 0.6; // thin edges glow
+        vec3 col = mix(uShade, uSun, clamp(lit + silver, 0.0, 1.0));
         float edge = smoothstep(5200.0, 2500.0, vDist);
         gl_FragColor = vec4(col, cov * 0.85 * edge * uOpacity);
         #include <colorspace_fragment>

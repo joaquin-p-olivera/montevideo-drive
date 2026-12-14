@@ -203,7 +203,11 @@ def street_surfaces(dtm, sea, origin):
     walks = walks.difference(blocks).buffer(0)
     vias = layer("cb_v_sig_vias")
     corridor = unary_union(vias.geometry.buffer(9))
-    road = corridor.difference(unary_union([blocks, walks])).intersection(box(*BBOX))
+    # parks and green public spaces are not roadway, except a minimal lane around centerlines that cross them
+    green = unary_union(layer("cb_v_sig_espacios_publicos").geometry)
+    lanes = unary_union(vias.geometry.buffer(3.5))
+    road = corridor.difference(unary_union([blocks, walks, green]))
+    road = unary_union([road, lanes.difference(unary_union([blocks, walks]))]).intersection(box(*BBOX))
     sea_poly = unary_union([Polygon(g["coordinates"][0]) for g, v in features.shapes(sea.astype(np.uint8), mask=sea, transform=from_origin(BBOX[0], BBOX[3], CELL, CELL))])
     road = road.difference(sea_poly.buffer(1))
     walks = walks.difference(sea_poly.buffer(1))

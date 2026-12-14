@@ -15,6 +15,7 @@ import { Car, Drone, Input } from './player.js';
 import { loadCarModels, setCarLightsNight } from './cars.js';
 import { Traffic, TrafficLights } from './traffic.js';
 import { Pedestrians } from './pedestrians.js';
+import { attachFog, fogUniforms } from './fog.js';
 
 const ASSETS = './assets';
 const BUILD_ID = window.BUILD_ID || 'dev';
@@ -94,6 +95,8 @@ class Atmosphere {
     this.night = 1 - day;
     this.sunDir = dir;
     this.sky.material.uniforms.sunPosition.value.copy(dir);
+    const su = this.sky.material.uniforms; // hazier, warmer sky near sunset
+    su.rayleigh.value = 1.5 + 1.6 * golden; su.turbidity.value = 3.0 + 4.5 * golden; su.mieCoefficient.value = 0.0035 + 0.004 * golden;
     this.sky.visible = day > 0.02;
     const sunColor = new THREE.Color(0xffffff).lerp(new THREE.Color(0xffa860), golden * 0.85);
     this.sun.color.copy(sunColor);
@@ -107,7 +110,9 @@ class Atmosphere {
     const dayFog = new THREE.Color(0xa9b9c6).lerp(new THREE.Color(0xe6c3a0), golden * 0.6);
     const fogColor = new THREE.Color(0x16223a).lerp(dayFog, day);
     this.scene.fog.color.copy(fogColor);
-    this.scene.fog.density = 0.0006 + 0.0007 * day;
+    this.scene.fog.density = 0.0005 + 0.0003 * day;
+    fogUniforms.uFogSunDir.value.copy(this.sunDir);
+    fogUniforms.uFogSunColor.value.copy(day > 0.02 ? new THREE.Color(0xffc488).lerp(new THREE.Color(0xfff0dc), 1 - golden) : fogColor);
     this.scene.background = day > 0.02 ? null : fogColor;
     this.renderer.toneMappingExposure = 0.62;
     // environment map from the sky (or a dark night color)
@@ -222,6 +227,7 @@ async function main() {
   const people = new Pedestrians(props.walkways || [], Number(params.get('people') ?? (QUALITY === 'high' ? 160 : 70)));
   scene.add(...people.meshes);
 
+  attachFog(scene);
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const quality = QUALITY;
@@ -280,7 +286,8 @@ async function main() {
     const golden = 1 - THREE.MathUtils.smoothstep(Math.asin(atmosphere.sunDir.y), 0.05, 0.6);
     grade.uniforms.uWarm.value = (0.4 + 0.6 * golden) * (1 - n);
     const cm = clouds.userData.material.uniforms;
-    cm.uSun.value.copy(atmosphere.sun.color).multiplyScalar(n > 0.5 ? 0.08 : 1.15);
+    cm.uSun.value.copy(atmosphere.sun.color).multiplyScalar(n > 0.5 ? 0.08 : 1.25);
+    cm.uSunDir.value.copy(atmosphere.sunDir);
     cm.uShade.value.setRGB(0.55, 0.6, 0.68).multiplyScalar(n > 0.5 ? 0.05 : 1);
     ui.time.value = h;
     const hh = Math.floor(h), mm = Math.round((h - hh) * 60);

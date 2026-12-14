@@ -1,7 +1,7 @@
 """Run the whole data pipeline in order: WFS download -> LiDAR area processing -> Roofer -> meshes -> web assets.
 
 Usage: python3 run_all.py [--from STEP] [--only STEP]
-Steps: wfs, lidar, area, roofer, meshes, parking, streets, web
+Steps: wfs, lidar, area, roofer, meshes, parking, streets, web, verify
 LiDAR tiles are downloaded from the municipal tile index; requires the Roofer binary (ROOFER_BIN or on PATH).
 """
 import argparse
@@ -18,7 +18,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger("run_all")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-STEPS = ["wfs", "lidar", "area", "roofer", "meshes", "parking", "streets", "web"]
+STEPS = ["wfs", "lidar", "area", "roofer", "meshes", "parking", "streets", "web", "verify"]
 
 
 def run(cmd, env=None):
@@ -66,6 +66,10 @@ def step_streets():
 
 def step_web():
     run([sys.executable, "export_web.py"])
+
+
+def step_verify():
+    run([sys.executable, "verify.py"])
 
 
 def main():

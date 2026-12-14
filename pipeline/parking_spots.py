@@ -74,6 +74,13 @@ def main():
                 break
     with open(OUT, "w", newline="") as fh:
         w = csv.writer(fh)
+        # keep only spots fully on the carriageway and clear of buildings (verify.py found ~11% on grass or walls)
+        road = gpd.read_file(config.WORK_DIR / "road.geojson").geometry.union_all().buffer(-0.9)
+        bld = gpd.read_file(config.WORK_DIR / "footprints.gpkg").geometry.union_all()
+        before = len(spots)
+        spots = [sp for sp in spots if road.contains(Point(sp[0] + origin[0], sp[1] + origin[1]))
+                 and not bld.contains(Point(sp[0] + origin[0], sp[1] + origin[1]))]
+        log.info("Parking spots on road: %d of %d", len(spots), before)
         w.writerow(["X_east_m", "Y_north_m", "Z_up_m", "Heading_deg"])
         for s in spots:
             w.writerow([round(v, 2) for v in s])
