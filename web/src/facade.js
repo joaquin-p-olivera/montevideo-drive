@@ -157,6 +157,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   }
   float rel = vRel;
   facadeWin = 0.0; facadeShop = 0.0; facadeH = 0.0; facadeGlass = 0.0;
+  float hide3 = 0.0;   // share of a tower opening hidden by the balconies (style 3)
   vec3 frameCol = vec3(0.85);
   vec3 glassTint = vec3(0.025, 0.035, 0.045);
   float glassRough = 0.08, glassMetal = 0.0;
@@ -242,9 +243,27 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
       float slab = 1.0 - box1(fy, 0.0, 0.84);
       float balus = box1(fy, 0.0, 0.34);
       float pier = 1.0 - box1(fract(u / 6.0), 0.035, 0.965);
-      facadeWin = (1.0 - slab) * (1.0 - pier) * (1.0 - mull * (1.0 - balus));
+      // The glazing sits ~1.4 m behind the balcony edge. Seen from the street, from below, the slab above hides
+      // the top of each opening behind its shaded underside (from above, the balustrade hides the bottom): the
+      // photos show the towers as cream and dark bands rather than glass.
+      float slabUnder = 0.0;
+      {
+        vec3 rV = normalize(vViewPosition);   // fragment to camera
+        vec3 nB = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
+        vec3 upB = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+        float into = max(dot(rV, nB), 0.06);
+        float upc = dot(rV, upB);
+        float hideV = clamp(1.4 * abs(upc) / into / (fh * 0.84), 0.0, 1.0);
+        float under = upc < 0.0 ? box1(fy, 0.84 * (1.0 - hideV), 0.84) : 0.0;   // underside of the slab above
+        float over = upc >= 0.0 ? box1(fy, 0.0, 0.84 * hideV) : 0.0;            // slab top and balustrade
+        balus = max(balus, over);
+        slabUnder = under * (1.0 - slab);
+        hide3 = hideV;
+      }
+      facadeWin = (1.0 - slab) * (1.0 - pier) * (1.0 - mull * (1.0 - balus)) * (1.0 - slabUnder);
       vec3 cream = pow(vec3(0.86, 0.84, 0.78), vec3(2.2)) * mix(1.0, lumDetail, 0.25 * texFade);
       wallCol = mix(pow(vec3(0.32, 0.32, 0.31), vec3(2.2)), cream, max(slab, pier));
+      wallCol = mix(wallCol, cream * 0.42, slabUnder);   // the shaded underside of the balcony above
       glassTint = mix(pow(vec3(0.16, 0.17, 0.17), vec3(2.2)), pow(vec3(0.50, 0.57, 0.55), vec3(2.2)), balus);
       // residential glazing behind balconies reflects little sky; softer at night (the moon highlight bloomed)
       glassRough = mix(0.22, 0.3, uNight); glassMetal = mix(0.12, 0.2, balus);
@@ -270,8 +289,9 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
       vec3 white = wallCol;
       wallCol = mix(white * 0.92, white, slab);
       wallCol = mix(wallCol, vec3(0.55, 0.57, 0.58), mull);
+      // Mapillary: the bays behind the balconies read dark grey from the street, not as mirrors of the sky
       glassTint = vec3(0.035, 0.045, 0.05);
-      glassRough = 0.06; glassMetal = 0.25;
+      glassRough = 0.2; glassMetal = 0.14;
       facadeCell = vec2(floor(x), floorI);
       roomCell = vec2((fx - 0.09) / 0.82, (fy - 0.10) / 0.83);
       roomDims = vec3(2.7, fh, 5.0);
@@ -346,7 +366,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   facadeWin *= 1.0 - clamp(frame,0.0,1.0);
   facadeDetail = detail;
   // average appearance when the pattern is too small on screen to resolve
-  float avgCov = style == 3 ? 0.58 : (style == 2 && front > 0.5 ? 0.45 : (rel < gh ? 0.2 : 0.3));
+  float avgCov = style == 3 ? 0.58 * (1.0 - 0.85 * hide3) : (style == 2 && front > 0.5 ? 0.45 : (rel < gh ? 0.2 : 0.3));
   float glassAmt = mix(avgCov * (parapet ? 0.0 : 1.0), facadeWin, detail);
   facadeWall = 1.0 - glassAmt; facadeMat = float(mat); facadeTexFade = texFade;
   shutter *= detail; frame *= detail; bars *= detail;
