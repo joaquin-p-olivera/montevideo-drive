@@ -1,0 +1,30 @@
+name: Split Mapillary references
+on:
+  push:
+    branches: [feature/realistic-facades-buceo]
+    paths: [.github/workflows/reference-parts.yml]
+permissions:
+  actions: read
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49315945365
+          github-token: ${{ github.token }}
+          name: mapillary-gallery
+          path: gallery
+      - run: tar cf - gallery | split -b 24M - part
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aa
+          path: partaa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ab
+          path: partab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ac
+          path: partac
