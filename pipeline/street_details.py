@@ -16,7 +16,7 @@ import logging
 import geopandas as gpd
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon, box
-from shapely.ops import unary_union
+from shapely.ops import linemerge, unary_union
 
 import config
 
@@ -346,21 +346,71 @@ def track_line(line, track):
     return LineString(out) if len(out) >= 2 else None
 
 
+def steady_center(line, tracks, step=4.0, gap_bin=8.0):
+    """One continuous center line from the yellow paint seen in pieces along a street. The orthophoto loses the
+    paint under trees, cars and shadows, and its noise made the traced line wander; a street known to be painted
+    all along (reference/markings.json) gets its paint offset binned every 8 m, outliers dropped, gaps bridged and
+    smoothed over ~40 m, from the first to the last place where paint was seen."""
+    pts = np.array([p for tr in tracks for p in tr], dtype=float)
+    if len(pts) < 20:
+        return None
+    bins = (pts[:, 0] // gap_bin).astype(int)
+    keys = np.unique(bins)
+    centers = keys * gap_bin + gap_bin / 2
+    vals = np.array([np.median(pts[bins == b, 1]) for b in keys])
+    med = np.array([np.median(vals[max(0, i - 3):i + 4]) for i in range(len(vals))])
+    ok = np.abs(vals - med) < 0.6
+    centers, vals = centers[ok], vals[ok]
+    if len(centers) < 3:
+        return None
+    s = np.arange(max(centers[0] - 10.0, 0.0), min(centers[-1] + 10.0, line.length), step)
+    off = np.interp(s, centers, vals)
+    k = 5
+    off = np.array([off[max(0, i - k):i + k + 1].mean() for i in range(len(off))])
+    return track_line(line, list(zip(s, off)))
+
+
+def doubled_centers(roads, doubled, ortho):
+    """Continuous center lines for the streets painted with a double yellow line all along: their IM pieces are
+    merged into one polyline first, so the paint is followed across segment joints."""
+    found = []
+    for name in sorted(doubled):
+        sel = roads[(roads["name"] == name) & ~roads["internal"].astype(bool) & (roads["median"] <= 0.5)]
+        if sel.empty:
+            continue
+        merged = linemerge(list(sel.geometry))
+        half = float(sel["width"].median()) / 2
+        for g in getattr(merged, "geoms", [merged]):
+            if g.length < 30:
+                continue
+            tracks = [tr for color, tr in paint_tracks(g, half, ortho) if color == "yellow"]
+            ln = steady_center(g, tracks)
+            if ln is not None and ln.length >= 12:
+                found.append(("yellow", ln, "ARTERIA", name))
+                log.info("double yellow %s: %.0f m continuous from %d traced pieces", name, ln.length, len(tracks))
+    return found
+
+
 def observed_lane_markings(roads, keep_out, ortho, road):
     """Center lines and lane dividers only where the orthophoto shows them (see paint_tracks), drawn clean: solid
     yellow (doubled on arterials, as painted), regularly dashed white. The same paint seen from two overlapping IM
     segments is drawn once. Also returns the yellow center lines, to put traffic where it really drives."""
     ortho.set_road(road)
-    found = []
+    ref = Path(__file__).parent / "reference" / "markings.json"
+    doubled = {d["name"] for d in json.loads(ref.read_text())["double_yellow"]} if ref.exists() else set()
+    found = doubled_centers(roads, doubled, ortho)
     order = roads.assign(_len=roads.geometry.length).sort_values("_len", ascending=False)
     for _, r in order.iterrows():
         if r["internal"]:
             continue
+        own_center = r["name"] in doubled and r["median"] <= 0.5
         half = (r["width"] * 2 + r["median"]) / 2 if r["median"] > 0.5 else r["width"] / 2
         for g in getattr(r.geometry, "geoms", [r.geometry]):
             if g.length < 14:
                 continue
             for color, tr in paint_tracks(g, half, ortho):
+                if own_center and color == "yellow":
+                    continue
                 ln = track_line(g, tr)
                 if ln is None or ln.length < 12:
                     continue
@@ -373,8 +423,6 @@ def observed_lane_markings(roads, keep_out, ortho, road):
                         if ln is None or ln.is_empty or ln.length < 12:
                             continue
                 found.append((color, ln, r["klass"], r["name"]))
-    ref = Path(__file__).parent / "reference" / "markings.json"
-    doubled = {d["name"] for d in json.loads(ref.read_text())["double_yellow"]} if ref.exists() else set()
     marks = []
     for color, ln, klass, name in found:
         if color == "yellow":
