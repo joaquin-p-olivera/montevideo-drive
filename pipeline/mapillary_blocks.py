@@ -1,4 +1,5 @@
-"""Download recent Mapillary photos of the blocks being modelled next (runs in GitHub Actions).
+"""Download recent Mapillary photos of the blocks being modelled next, and a sample of the whole map for facade
+colours (runs in GitHub Actions).
 
 The photos are reference material for modelling by hand, like the Solano pilot: they are uploaded as a
 short-lived workflow artifact and never committed, published or shipped with the game.
@@ -16,6 +17,15 @@ BLOCKS = {
     "rivera": [-56.12169, -34.89598, -56.11820, -34.89415],
 }
 PER_BLOCK = 120
+# whole playable map (config.BBOX in lon/lat), fetched in tiles because one bbox query returns at most 2000 images
+MAP_BBOX = [-56.12655, -34.90225, -56.11460, -34.89313]
+MAP_TILES = 5
+MAP_MAX = 1500
+MAP_CELL = (0.00011, 0.00009)   # ~10 m
+FIELDS = ("id,captured_at,computed_geometry,computed_compass_angle,is_pano,thumb_1024_url,camera_parameters,"
+          "camera_type,width,height,computed_rotation,sequence")
+META = ("id", "captured_at", "computed_geometry", "computed_compass_angle", "camera_parameters", "camera_type", "width",
+        "height", "computed_rotation", "sequence")
 OUT = Path("mapillary-blocks")
 
 
@@ -24,26 +34,51 @@ def get(url):
         return json.load(r)
 
 
+def query(bbox):
+    url = "https://graph.mapillary.com/images?" + urlencode({"bbox": ",".join(map(str, bbox)), "fields": FIELDS, "limit": 2000})
+    try:
+        images = get(url).get("data", [])
+    except Exception as e:  # noqa: BLE001
+        print("query failed", bbox, e)
+        return []
+    return [i for i in images if not i.get("is_pano") and i.get("computed_geometry")]
+
+
+def spread(images, cell, sector, limit):
+    """Newest first, but spread out: at most one photo per cell and heading sector."""
+    images = sorted(images, key=lambda i: i.get("captured_at") or 0, reverse=True)
+    seen, chosen = set(), []
+    for i in images:
+        lon, lat = i["computed_geometry"]["coordinates"]
+        key = (round(lon / cell[0]), round(lat / cell[1]), int((i.get("computed_compass_angle") or 0) // sector))
+        if key in seen:
+            continue
+        seen.add(key)
+        chosen.append(i)
+        if len(chosen) >= limit:
+            break
+    return chosen
+
+
+def map_images():
+    x0, y0, x1, y1 = MAP_BBOX
+    found = {}
+    for a in range(MAP_TILES):
+        for b in range(MAP_TILES):
+            tile = [x0 + (x1 - x0) * a / MAP_TILES, y0 + (y1 - y0) * b / MAP_TILES,
+                    x0 + (x1 - x0) * (a + 1) / MAP_TILES, y0 + (y1 - y0) * (b + 1) / MAP_TILES]
+            for i in query(tile):
+                found[i["id"]] = i
+    print("map images", len(found))
+    return spread(list(found.values()), MAP_CELL, 90, MAP_MAX)
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     index = {}
-    for name, bbox in BLOCKS.items():
-        fields = "id,captured_at,computed_geometry,computed_compass_angle,is_pano,thumb_1024_url"
-        url = "https://graph.mapillary.com/images?" + urlencode({"bbox": ",".join(map(str, bbox)), "fields": fields, "limit": 2000})
-        images = get(url).get("data", [])
-        images = [i for i in images if not i.get("is_pano") and i.get("computed_geometry")]
-        images.sort(key=lambda i: i.get("captured_at") or 0, reverse=True)
-        # newest first, but spread over the block: keep at most one photo per ~6 m cell and heading sector
-        seen, chosen = set(), []
-        for i in images:
-            lon, lat = i["computed_geometry"]["coordinates"]
-            key = (round(lon / 0.00007), round(lat / 0.00006), int((i.get("computed_compass_angle") or 0) // 45))
-            if key in seen:
-                continue
-            seen.add(key)
-            chosen.append(i)
-            if len(chosen) >= PER_BLOCK:
-                break
+    sets = {name: spread(query(bbox), (0.00007, 0.00006), 45, PER_BLOCK) for name, bbox in BLOCKS.items()}
+    sets["map"] = map_images()
+    for name, chosen in sets.items():
         folder = OUT / name
         folder.mkdir(exist_ok=True)
         meta = []
@@ -59,9 +94,9 @@ def main():
             if not data.startswith(b"\xff\xd8"):
                 continue
             (folder / f"{i['id']}.jpg").write_bytes(data)
-            meta.append({k: i.get(k) for k in ("id", "captured_at", "computed_geometry", "computed_compass_angle")})
+            meta.append({k: i.get(k) for k in META})
         index[name] = meta
-        print(name, "images", len(images), "downloaded", len(meta))
+        print(name, "chosen", len(chosen), "downloaded", len(meta))
     (OUT / "index.json").write_text(json.dumps(index, indent=1))
 
 
