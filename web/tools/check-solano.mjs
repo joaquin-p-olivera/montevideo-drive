@@ -8,7 +8,14 @@ globalThis.document = { createElement: () => ({getContext: () => ({fillRect(){},
 const city = await loadCity('../public/assets');
 const roofs = city.arrays.roof_top.slice();
 const ground = new Ground(city);
-const meshes = solanoDetails(city, ground);
+const night = {value: 0};
+const meshes = solanoDetails(city, ground, night);
+const glazing = meshes.filter(m => m.name === "Solano shop glazing");
+assert.equal(glazing.length, 1);
+const windows = glazing[0].geometry;
+assert.equal(windows.index.count, 7*6);
+assert.ok(windows.attributes.roomSize.array.every(n => n > 0 && Number.isFinite(n)));
+assert.ok(windows.attributes.lamp.array.every(n => n >= 0 && n <= 1));
 assert.deepEqual(city.arrays.roof_top, roofs);
 assert.ok(ground.roofTop.some((value, i) => !roofs[i] && value));
 const [parts, glass] = meshes.slice(-2);
@@ -16,6 +23,11 @@ const sign = meshes.find(mesh => mesh.material.map);
 for (const mesh of meshes) {
   assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
   if (mesh.isInstancedMesh) assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
+}
+for (const mesh of [glazing[0], sign]) {
+  const shader = {uniforms: {}, vertexShader: "", fragmentShader: ""};
+  mesh.material.onBeforeCompile(shader);
+  assert.equal(shader.uniforms.shopNight, night);
 }
 assert.ok(sign.material.map.isCanvasTexture);
 assert.deepEqual(sign.userData.labels.slice().sort(), [

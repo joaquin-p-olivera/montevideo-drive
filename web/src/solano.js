@@ -1,3 +1,4 @@
+import { shopGlass } from './shop-glass.js';
 // Surveyed street elevations. Coordinates are metres along Verdi -> Rivera (s)
 // and to the right of that axis (t). See pipeline/solano.md for evidence.
 import { shopSigns } from './solano-signs.js';
@@ -11,6 +12,7 @@ function point(s, t) {
 }
 
 const concrete = 0x998679, ivory = 0xd4cec0, shadow = 0x292729;
+const railingGlass = 0x8294a1;
 const steel = 0x515154, glass = 0x364551, rust = 0x933e30;
 
 // Endpoints from projected LoD walls. Each builder works in its own wall plane.
@@ -99,7 +101,8 @@ function addRetailCorner(city, ground, rows) {
   }
 }
 
-export function solanoDetails(city, ground) {
+export function solanoDetails(city, ground, night = {value: 0}) {
+  const openings = [];
   const boxes = [], panes = [], signs = [], details = [], anchors = [];
   const {wall_pos: pos, wall_bld: ids} = city.arrays;
   // Check the actual segment, including elevation, in case a future export
@@ -123,11 +126,19 @@ export function solanoDetails(city, ground) {
       const matrix = new THREE.Matrix4().makeRotationY(angle);
       matrix.scale(new THREE.Vector3(w, h, d));
       matrix.setPosition(x + dx*u - side*dy*depth, base + bottom + h/2, -y - dy*u - side*dx*depth);
-      (color === glass ? panes : boxes).push([matrix, color]);
+      (color === glass || color === railingGlass ? panes : boxes).push([matrix, color]);
     }
-    function windowBay(u, z, w, h, depth, panes) {
+    function windowBay(u, z, w, h, depth, panes, tint, display = false) {
       box(u,z,depth,w,h,.08,shadow);
-      box(u,z+.06,depth+.05,w-.12,h-.12,.04,glass);
+      if (tint) {
+        openings.push({width:w-.12, height:h-.12, tint, display,
+          angle: angle+(side>0 ? Math.PI : 0),
+          position: [x+dx*u-side*dy*(depth+.07),base+z+h/2,-y-dy*u-side*dx*(depth+.07)]});
+        for (const edge of [-1,1]) {
+          box(u+edge*(w/2-.035),z,depth+.09,.07,h,.1,steel);
+          box(u,z+h/2+edge*(h/2-.035),depth+.09,w,.07,.1,steel);
+        }
+      } else box(u,z+.06,depth+.05,w-.12,h-.12,.04,glass);
       for (let i=1; i<panes; i++) box(u-w/2+w*i/panes,z,depth+.09,.045,h,.05,steel);
       box(u,z-.06,depth+.06,w+.08,.08,.16,ivory);
     }
@@ -135,13 +146,15 @@ export function solanoDetails(city, ground) {
       signs.push({text, background, ink, width, height, angle: angle+(side>0 ? Math.PI : 0),
         position: [x+dx*u-side*dy*depth, base+z, -y-dy*u-side*dx*depth]});
     }
-    build(box, windowBay, length, sign);
+    const threshold = () => ground.heightAt(...point((s+end)/2,(t+offset)/2-side*.6)) - base;
+    build(box, windowBay, length, sign, threshold);
     if (id === 864 && matches(id, ...point(123.6, -24.8), 75.7)) {
       details.push(...cornerBalconies(city.buildings[id]));
     }
     if (id !== null) anchors.push(id);
   }
-  if (signs.length) details.push(shopSigns(signs));
+  if (signs.length) details.push(shopSigns(signs, night));
+  if (openings.length) details.push(shopGlass(openings, night));
   function batch(items, material, geometry) {
     const mesh = new THREE.InstancedMesh(geometry, material, items.length);
     items.forEach(([matrix, color], i) => {
@@ -187,11 +200,15 @@ function apartments(box, bay, w) {
       bay(u,z+.27,width-.23,2.44,.29,3);
       box(u,z+1.26,1.31,width,.055,.08,steel);
       for (let j=-1; j<=1; j++) {
-        box(u+j*width/3,z+.28,1.29,width/3-.035,.94,.05,0x89949b);
+        box(u+j*width/3,z+.28,1.29,width/3-.035,.94,.05,railingGlass);
+        box(u+j*width/3,z+.27,1.32,width/3-.02,.044,.055,steel);
       }
     }
   }
   for (const u of [.15,3.67,5.48,w-.15]) box(u,2.9,.69,.29,10.28,1.35,concrete);
+  // Vertical supports behind the louvres and coping along the roofline.
+  for (const u of [3.86,4.55,5.24]) box(u,1.5,1.34,.04,11.3,.05,steel);
+  box(w/2,13.26,.71,w+.1,.075,1.46,steel);
   box(4.55,1.5,1.24,1.48,11.3,.17,shadow);
   for (let i=0; i<81; i++) box(4.55,1.5+.14*i,1.38,1.5,.047,.17,0xaaaaa6);
   box(w/2,12.6,.69,w,.68,1.4,concrete);
@@ -220,13 +237,18 @@ function bakery(box, bay, w, sign) {
     for (let i=1; i<30; i++) box(u,i*.1,.514,.45,.012,.015,0xa58671);
   }
   for (const u of [1.13,w-1.19]) {
-    bay(u,.07,1.1,2.38,.29,1);
+    bay(u,.07,1.1,2.38,.29,1,0xffd598);
     for (const edge of [-.52,.52]) box(u+edge,.07,.4,.064,2.4,.11,frame);
     box(u,.13,.42,1.07,.22,.08,frame);
     box(u+.32,.9,.48,.032,.49,.062,steel);
     box(u,2.47,.38,1.16,.31,.1,shadow);
   }
-  bay(w/2,.25,w-4.29,2.22,.26,3);
+  bay(w/2,.25,w-4.29,2.22,.26,3,0xffd598,true);
+  // Scalloped trim visible below the raised shutter.
+  for (let i=0; i<72; i++) {
+    const h = .093+.05*Math.cos(i*Math.PI/4);
+    box(2.15+(w-4.3)*(i+.5)/72,2.36-h,.45,(w-4.3)/72+.001,h,.026,0xc4ac8e);
+  }
   box(w/2,.07,.36,w-4.27,.28,.29,0x674e3a);
   for (const u of [2.19,w-2.19]) box(u,.24,.43,.085,2.21,.12,frame);
   box(w/2,.99,.38,w-4.36,.045,.04,frame);
@@ -273,10 +295,14 @@ function ribbonHouse(box, bay, w) {
 function deli(box, bay, w, sign) {
   sign('FIAMBRERÍA SAN PEDRO',3.02,1.4,'#27443d','#f8f1d9',w/2,w-.12,.46);
   box(w/2,0,.09,w,4.03,.22,0x555555);
-  bay(w*.44,.07,w*.81,2.53,.24,4);
+  bay(w*.44,.07,w*.81,2.53,.24,4,0xfff1bf,true);
   box(w-.71,0,.28,1.16,2.55,.12,0x513126);
   box(w/2,2.57,.66,w,.18,1.4,0x1d483e);
   box(w/2,2.74,1.23,w,.6,.26,0x313536);
+  for (const u of [w*.14,w*.86]) {
+    box(u,3.38,.8,.045,.045,1.57,steel);
+    box(u,3.33,1.55,.32,.12,.19,shadow);
+  }
   for (const h of [2.76,3.29]) box(w/2,h,1.38,w,.045,.035,0x94daaa);
 }
 
@@ -316,10 +342,16 @@ function butcher(box, bay, w, sign) {
   sign('HURACÁN',3.17,1.39,'#71613e','#ffefd0',w*.25,w*.49,.8);
   sign('ACTITUD',3.17,1.29,'#232323','#f4e9db',w*.75,w*.49,.65);
   box(w/2,0,.12,w,4.28,.27,0x958575);
-  bay(w*.25,.1,w*.46,2.6,.31,3);
-  bay(w*.75,.1,w*.44,2.6,.31,3);
+  bay(w*.25,.1,w*.46,2.6,.31,3,0xffebc8,true);
+  bay(w*.75,.1,w*.44,2.6,.31,3,0xffbc6a);
   box(w*.25,2.76,.67,w*.5,.82,1.4,0x746038);
   box(w*.75,2.76,.59,w*.5,.82,1.24,0x282624);
+  // Folded canopy below the black lettering, Mapillary 1861327531098149.
+  for (let i=0; i<10; i++) {
+    box(w*.75,2.69-.048*i,1.18+.077*i,w*.5,.064,.099,0x242527);
+  }
+  box(w*.75,2.15,1.9,w*.5,.14,.06,0x202123);
+  box(w*.25,2.79,1.4,w*.47,.077,.03,0xb48c39);
   for (let i=0; i<6; i++) box(w*.75,2.81+i*.137,1.23,w*.5,.035,.04,steel);
 }
 
@@ -332,10 +364,13 @@ function hardware(box, bay, w) {
   box(w*.62,4.66,3.23,4.31,.67,.61,0x263044);
 }
 
-function salon(box, bay, w, sign) {
+function salon(box, bay, w, sign, threshold) {
   sign('OLAPLEX',6.53,.71,'#deded9','#333634',w/2,w-.14,1.17);
   box(w/2,1.6,.1,w,5.62,.26,ivory);
-  bay(w/2,1.79,w-.77,2.38,.31,3);
+  const sill = Math.max(1.79, Math.min(2.24, threshold()+.08));
+  box(w/2,sill-.26,.44,w-.34,.26,.86,0x706d68);
+  bay(w/2,sill,w-.77,4.17-sill,.31,3,0xe0edff);
+  for (const u of [.3,w-.3]) box(u,1.68,.46,.17,2.52,.35,0x333638);
   box(w/2,4.19,.88,w,.13,1.78,steel);
   bay(w/2,4.5,w-.85,1.33,.26,4);
   box(w/2,5.9,.3,w,1.3,.64,0x343535);

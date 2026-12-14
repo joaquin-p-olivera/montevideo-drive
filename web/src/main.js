@@ -214,7 +214,7 @@ async function main() {
   const ground = new Ground(city);
 
   const atmosphere = new Atmosphere(renderer, scene);
-  scene.add(...solanoDetails(city, ground));
+  scene.add(...solanoDetails(city, ground, uniforms.uNight));
   const terrainMesh = buildTerrain(city, ground, ortho);
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
   scene.add(...buildBuildings(city, ortho, uniforms), ...buildStreets(city), buildBalconies(city));

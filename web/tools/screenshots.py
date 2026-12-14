@@ -19,6 +19,10 @@ OUT = Path(__file__).resolve().parent.parent / "shots"
 
 # name -> list of JS calls run before the screenshot
 VIEWS = {
+    "solano_san_pedro": ["app.hour(14)", "app.eye(-51.5,140,2.3,-59,134.5,3)"],
+    "solano_olaplex": ["app.hour(14)", "app.eye(-45.6,132,3,-35.5,139.6,4)"],
+    "solano_celosia": ["app.hour(14)", "app.eye(-57,148,3,-69,139,6)"],
+    "solano_noche": ["app.hour(21)", "app.eye(-68,162,2.5,-79,159,2.9)"],
     "solano_brisas": ["app.hour(14)", "app.eye(-67.3,163.4,2.3,-77,156.3,2.6)"],
     "solano_casas": ["app.hour(14)", "app.eye(-1.5,74,2.5,-13.6,65.1,2.4)"],
     "solano_arco": ["app.hour(14)", "app.eye(3.2,62.6,2.5,14.5,70.9,3.6)"],
@@ -113,4 +117,4 @@ async def main(names, width, height):
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith('&')] or list(VIEWS)
-    asyncio.run(main(args, 1280, 760))
+    asyncio.run(main(args, int(os.getenv("SHOT_WIDTH", "1280")), int(os.getenv("SHOT_HEIGHT", "760"))))

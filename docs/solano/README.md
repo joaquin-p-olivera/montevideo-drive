@@ -1,5 +1,7 @@
 # Solano López · control visual
 
+[Comparación diurna y nocturna de cinco edificios](v2/)
+
 [Segunda pasada por los comercios y tres viviendas hacia la Rambla](refinaciones/)
 
 Capturas del simulador con Chromium, SwiftShader y Playwright a 760 × 430, calidad media, hora 14 y paneles ocultos. Las imágenes de cada fila usan las mismas coordenadas y orientación. El tránsito puede variar entre sesiones. Las fotos reales, las fuentes y las limitaciones están en el [registro de referencias](../../pipeline/solano.md).

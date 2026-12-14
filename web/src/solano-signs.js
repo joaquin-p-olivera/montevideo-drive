@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-export function shopSigns(panels) {
+export function shopSigns(panels, night) {
   const canvas = document.createElement('canvas');
   const row = 128;
   canvas.width = 1024;
@@ -49,6 +49,12 @@ export function shopSigns(panels) {
   map.anisotropy = 4;
   map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
   const mesh = new THREE.Mesh(mergeGeometries(planes), new THREE.MeshStandardMaterial({map}));
+  mesh.material.onBeforeCompile = shader => {
+    shader.uniforms.shopNight = night;
+    shader.fragmentShader = 'uniform float shopNight;\n' + shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * shopNight * .58;');
+  };
   mesh.name = 'Solano signs';
   mesh.userData.labels = panels.map(p => p.text);
   return mesh;
