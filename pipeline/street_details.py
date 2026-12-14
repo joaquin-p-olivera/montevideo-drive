@@ -520,12 +520,20 @@ def intersections(crossings, roads, road, ortho=None):
             # sendas are painted as a set: arms where the photo is unclear (trees, cars) get the same as the others
             outer = float(np.median(painted))
             found = [(v, r, w, d, lines or [outer - 2.8, outer]) for v, r, w, d, lines in found]
+        sendas = {}
         for v, r, w, d, lines in found:
             # senda peatonal delimited by two dashed lines, the usual marking in this part of Montevideo
+            base = road_section(road, center, v, d + 0.5)
             for o in lines:
                 sec = road_section(road, center, v, d + 0.5 + o)
                 if sec is not None and sec.length <= w + 3.0:
                     marks += [("white", m) for m in dashed_across(sec, v, 0.0)]
+                elif base is not None and base.length <= w + 3.0:
+                    # the inner line often falls inside the junction box, where a cut across the arm spans
+                    # the cross street too: paint it as the mouth section moved along the arm instead
+                    marks += [("white", m) for m in dashed_across(base, v, o)]
+            if lines and base is not None:
+                sendas[id(r)] = (base, d + 0.5 + max(lines))
         major_names = {a[1]["name"] for a in major if a[1]["klass"] in ("ARTERIA", "COLECTORA")}
         all_names = {a[1]["name"] for a in arms}
         near_existing = any(np.hypot(l["cx"] - center[0], l["cy"] - center[1]) < 25 for l in lights)
@@ -546,6 +554,23 @@ def intersections(crossings, roads, road, ortho=None):
                 heading = float(np.arctan2(-v[1], -v[0]))  # signal faces traffic arriving along -v
                 lights.append({"x": float(pos[0]), "y": float(pos[1]), "heading": heading, "group": k, "axis": axis,
                                "cx": float(center[0]), "cy": float(center[1])})
+                # solid stop line 1.2 m before the outer senda line, across the approach half of the arm
+                # (the half on the signal's side); one-way arms get the full width
+                senda = sendas.get(id(r))
+                if senda is not None and not r["internal"]:
+                    sec, outer = senda
+                    (x0, y0), (x1, y1) = sec.coords[0], sec.coords[-1]
+                    a, b = np.array([x0, y0]), np.array([x1, y1])
+                    off = outer - (d + 0.5) + 1.2
+                    a, b = a + v * off, b + v * off
+                    if r["two_way"]:
+                        mid = (a + b) / 2
+                        near = a if np.linalg.norm(a - pos) < np.linalg.norm(b - pos) else b
+                        a, b = near, mid
+                    u = (b - a) / max(np.linalg.norm(b - a), 1e-6)
+                    line = LineString([a + u * 0.3, b - u * (0.15 if r["two_way"] else 0.3)])
+                    if line.length > 1.5:
+                        marks.append(("white", line.buffer(0.2, cap_style=2)))
     return marks, lights, unary_union(keep_out) if keep_out else Polygon(), corners
 
 
