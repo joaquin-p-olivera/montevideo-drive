@@ -101,6 +101,7 @@ class Atmosphere {
     const dayFog = new THREE.Color(0xa9b9c6).lerp(new THREE.Color(0xe6c3a0), golden * 0.6);
     const fogColor = new THREE.Color(0x16223a).lerp(dayFog, day);
     this.scene.fog.color.copy(fogColor);
+    this.scene.fog.density = 0.0006 + 0.0007 * day;
     this.scene.background = day > 0.02 ? null : fogColor;
     this.renderer.toneMappingExposure = 0.62;
     // environment map from the sky (or a dark night color)
@@ -251,11 +252,12 @@ async function main() {
     propSet.setNight(n);
     car.setNight(n);
     bloom.enabled = n > 0.3;
-    bloom.strength = 0.9 * n;
-    bloom.threshold = 0.25;
+    bloom.strength = 0.35 * n;
+    bloom.radius = 0.25;
+    bloom.threshold = 0.8;
     grade.uniforms.uNight.value = n;
     const golden = 1 - THREE.MathUtils.smoothstep(Math.asin(atmosphere.sunDir.y), 0.05, 0.6);
-    grade.uniforms.uWarm.value = 0.4 + 0.6 * golden;
+    grade.uniforms.uWarm.value = (0.4 + 0.6 * golden) * (1 - n);
     const cm = clouds.userData.material.uniforms;
     cm.uSun.value.copy(atmosphere.sun.color).multiplyScalar(n > 0.5 ? 0.08 : 1.15);
     cm.uShade.value.setRGB(0.55, 0.6, 0.68).multiplyScalar(n > 0.5 ? 0.05 : 1);

@@ -390,10 +390,10 @@ const FACADE_EMISSIVE = /* glsl */`
 #include <emissivemap_fragment>
 {
   float h2 = fHash(facadeCell * 1.37 + vInfo.z * 53.0);
-  float litProb = facadeShop > 0.5 ? 0.75 : 0.42;
+  float litProb = facadeShop > 0.5 ? 0.5 : 0.26;
   float lit = step(1.0 - litProb, h2) * facadeWin * uNight;
   vec3 warm = mix(vec3(1.0, 0.72, 0.42), vec3(0.85, 0.9, 1.0), step(0.8, fHash(facadeCell + 7.0)));
-  totalEmissiveRadiance += warm * lit * (0.6 + 1.2 * fract(h2 * 13.0)) * (facadeShop > 0.5 ? 2.0 : 1.0);
+  totalEmissiveRadiance += warm * lit * (0.35 + 0.6 * fract(h2 * 13.0)) * (facadeShop > 0.5 ? 1.4 : 1.0);
 }
 `;
 

@@ -157,7 +157,7 @@ function buildLamps(lamps, ground) {
     pools.setMatrixAt(i, m);
   });
   poles.castShadow = true;
-  return { meshes: [poles, heads, pools], setNight(f) { headMat.emissiveIntensity = 6 * f; pools.visible = f > 0.05; poolMat.opacity = 0.9 * f; } };
+  return { meshes: [poles, heads, pools], setNight(f) { headMat.emissiveIntensity = 3 * f; pools.visible = f > 0.05; poolMat.opacity = 0.7 * f; } };
 }
 
 export function carGeometries() {
