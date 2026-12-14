@@ -479,11 +479,14 @@ export function buildStreets(city) {
   const asphalt = makeAsphaltTexture(), tiles = makeSidewalkTexture();
   const specs = [
     ['road', pbrMaterial('asphalt_02', asphalt, { color: 0xd8d8d8, normalScale: 0.8 }), 3.0],
+    ['road_concrete', pbrMaterial('concrete_pavement', tiles, { color: 0xd2d0cb, normalScale: 0.8 }), 3.6],
     ['sidewalk', pbrMaterial('concrete_tiles', tiles, { color: 0xe6e3dc }), 1.85],
     ['curb', new THREE.MeshStandardMaterial({ color: 0x9a9893, roughness: 0.85 }), null],
   ];
-  return specs.map(([key, mat, scale]) => {
-    const g = indexedGeometry(a[`${key}_pos`], a[`${key}_idx`]);
+  const meshes = specs.map(([key, mat, scale]) => {
+    if (!a[`${key}_idx`]) return null;
+    const posKey = key === 'road_concrete' ? 'road_pos' : `${key}_pos`;
+    const g = indexedGeometry(a[posKey], a[`${key}_idx`]);
     if (scale) g.setAttribute('uv', new THREE.BufferAttribute(worldUV(g.attributes.position.array, city.size, scale), 2));
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat);
@@ -491,6 +494,27 @@ export function buildStreets(city) {
     m.name = key;
     return m;
   });
+  return [...meshes.filter(Boolean), buildMarkings(city)].filter(Boolean);
+}
+
+// Road markings (zebra crossings, stop lines, center and lane lines) from the pipeline.
+function buildMarkings(city) {
+  const a = city.arrays;
+  if (!a.mark_pos) return null;
+  const n = a.mark_pos.length / 3;
+  const col = new Float32Array(n * 3);
+  const white = [0.86, 0.86, 0.84], yellow = [0.92, 0.72, 0.15];
+  for (let i = 0; i < n; i++) col.set(a.mark_col[i] ? yellow : white, i * 3);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(localToThreeArray(a.mark_pos), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.receiveShadow = true;
+  mesh.name = 'markings';
+  console.info('[world] marking triangles', n / 3);
+  return mesh;
 }
 
 // ---------- sea ----------

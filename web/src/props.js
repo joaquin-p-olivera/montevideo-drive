@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toThree } from './world.js';
+import { CAR_COLORS as MODEL_COLORS, CAR_MODELS, CarFleet, setCarLightsNight } from './cars.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -219,7 +220,24 @@ function buildBoxes(items, geo, mat) {
   return mesh;
 }
 
-export function buildProps(props, ground) {
+function buildParkedCars(cars, models) {
+  const names = CAR_MODELS.filter((n) => n !== 'taxi' && models[n]);
+  if (!names.length) return buildCars(cars);
+  const byModel = new Map(names.map((n) => [n, []]));
+  cars.forEach((c, i) => byModel.get(names[(i * 7 + c[4]) % names.length]).push(c));
+  const meshes = [];
+  for (const [name, list] of byModel) {
+    if (!list.length) continue;
+    const fleet = new CarFleet(models[name], list.length, { colors: list.map((c) => MODEL_COLORS[c[4] % MODEL_COLORS.length]) });
+    list.forEach(([x, y, z, heading], i) => fleet.setPose(i, x, y, z + 0.02, heading));
+    fleet.commit();
+    fleet.meshes.forEach((m) => { m.frustumCulled = true; m.computeBoundingSphere(); });
+    meshes.push(...fleet.meshes);
+  }
+  return meshes;
+}
+
+export function buildProps(props, ground, models = {}) {
   const lamps = buildLamps(props.lamps, ground);
   const container = mergeGeometries([
     new THREE.BoxGeometry(1.9, 1.25, 1.2).translate(0, 0.72, 0),
@@ -234,10 +252,10 @@ export function buildProps(props, ground) {
   const meshes = [
     ...buildTrees(props.trees, props.species),
     ...lamps.meshes,
-    ...buildCars(props.cars),
+    ...buildParkedCars(props.cars, models),
     buildBoxes(props.containers, container, new THREE.MeshStandardMaterial({ color: 0x3b4a3f, roughness: 0.7 })),
     buildBoxes(props.stops, stop, new THREE.MeshStandardMaterial({ color: 0x8fa3ad, roughness: 0.3, metalness: 0.4 })),
   ];
   console.info('[props] trees', props.trees.length, 'lamps', props.lamps.length, 'cars', props.cars.length);
-  return { meshes, setNight(f) { lamps.setNight(f); carTailMat.emissiveIntensity = 0.6 * f; carLampMat.emissiveIntensity = 0.3 * f; } };
+  return { meshes, setNight(f) { lamps.setNight(f); carTailMat.emissiveIntensity = 0.6 * f; carLampMat.emissiveIntensity = 0.3 * f; setCarLightsNight(f); } };
 }

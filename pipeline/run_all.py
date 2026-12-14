@@ -1,8 +1,8 @@
 """Run the whole data pipeline in order: WFS download -> LiDAR area processing -> Roofer -> meshes -> web assets.
 
 Usage: python3 run_all.py [--from STEP] [--only STEP]
-Steps: wfs, area, roofer, meshes, parking, web
-Requires the LiDAR tiles in data/lidar/ (see README) and the Roofer binary (ROOFER_BIN or on PATH).
+Steps: wfs, lidar, area, roofer, meshes, parking, streets, web
+LiDAR tiles are downloaded from the municipal tile index; requires the Roofer binary (ROOFER_BIN or on PATH).
 """
 import argparse
 import glob
@@ -18,7 +18,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger("run_all")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-STEPS = ["wfs", "area", "roofer", "meshes", "parking", "web"]
+STEPS = ["wfs", "lidar", "area", "roofer", "meshes", "parking", "streets", "web"]
 
 
 def run(cmd, env=None):
@@ -27,13 +27,16 @@ def run(cmd, env=None):
 
 
 def check_inputs():
-    missing = [t for t in config.TILES if not os.path.exists(t)]
-    if missing:
-        sys.exit(f"Missing LiDAR tiles (download them into {config.LIDAR_DIR}): {missing}")
+    if not config.tiles():
+        sys.exit(f"No LiDAR tiles in {config.LIDAR_DIR}: run the 'lidar' step (fetch_lidar.py) first")
 
 
 def step_wfs():
     run([sys.executable, "fetch_wfs.py"])
+
+
+def step_lidar():
+    run([sys.executable, "fetch_lidar.py"])
 
 
 def step_area():
@@ -57,6 +60,10 @@ def step_parking():
     run([sys.executable, "parking_spots.py"])
 
 
+def step_streets():
+    run([sys.executable, "street_details.py"])
+
+
 def step_web():
     run([sys.executable, "export_web.py"])
 
@@ -67,7 +74,7 @@ def main():
     parser.add_argument("--only", choices=STEPS)
     args = parser.parse_args()
     steps = [args.only] if args.only else STEPS[STEPS.index(args.start):]
-    if any(s in steps for s in ("area", "roofer")):
+    if any(s in steps for s in ("area", "roofer")) and "lidar" not in steps:
         check_inputs()
     config.WORK_DIR.mkdir(parents=True, exist_ok=True)
     for name in steps:

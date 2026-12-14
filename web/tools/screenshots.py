@@ -24,6 +24,9 @@ VIEWS = {
     "car": ["app.drive(%s, 6)"],
     "nightclose": ["app.hour(5.5)", "app.view(60, 120, 45, -1, 280, 45)"],
     "behind": ["app.view(-60, 440, 70, -1, 250, 30)"],
+    "street1": ["app.streetView(0)"],
+    "street2": ["app.streetView(3)"],
+    "street3": ["app.streetView(6, 2.5)"],
     "close": ["app.view(-40, 230, 25, -1, 280, 40)"],
     "night": ["app.hour(21.5)", "app.view(170, -420, 90, -10, 240, 30)"],
 }

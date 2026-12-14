@@ -1,6 +1,7 @@
 // Player controllers: free-flying drone and an arcade car, both colliding with terrain and buildings.
 import * as THREE from 'three';
 import { carGeometries } from './props.js';
+import { carMaterials } from './cars.js';
 import { toThree } from './world.js';
 
 export class Input {
@@ -88,7 +89,7 @@ export class Drone {
 }
 
 export class Car {
-  constructor(ground, scene) {
+  constructor(ground, scene, model = null) {
     this.ground = ground;
     this.pos = new THREE.Vector2();
     this.z = 0;
@@ -103,6 +104,12 @@ export class Car {
     this.lampMat = new THREE.MeshStandardMaterial({ color: 0xeeeeee, emissive: 0xfff3dc, emissiveIntensity: 0.2 });
     this.tailMat = new THREE.MeshStandardMaterial({ color: 0x7a1010, emissive: 0xff2010, emissiveIntensity: 0.2 });
     this.mesh.add(new THREE.Mesh(lamps, this.lampMat), new THREE.Mesh(tails, this.tailMat));
+    if (model) { // swap the procedural body for the Kenney sedan, painted yellow
+      this.mesh.clear();
+      const yellow = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xf2b705, roughness: 0.3, metalness: 0.4 });
+      if (model.paint) this.mesh.add(new THREE.Mesh(model.paint, yellow));
+      for (const k of ['body', 'front', 'rear']) if (model[k]) this.mesh.add(new THREE.Mesh(model[k], carMaterials[k]));
+    }
     this.mesh.traverse((o) => { o.castShadow = true; });
     const lights = new THREE.Group();
     this.headlight = new THREE.SpotLight(0xfff1d6, 0, 60, 0.5, 0.5, 1.2);

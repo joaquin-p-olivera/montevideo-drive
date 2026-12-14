@@ -12,6 +12,8 @@ import { Ground, loadCity } from './data.js';
 import { buildBalconies, buildBuildings, buildClouds, buildFillerCity, fillerTrees, buildSea, buildStreets, buildSurroundings, buildTerrain, toThree } from './world.js';
 import { buildProps } from './props.js';
 import { Car, Drone, Input } from './player.js';
+import { loadCarModels, setCarLightsNight } from './cars.js';
+import { Traffic, TrafficLights } from './traffic.js';
 
 const ASSETS = './assets';
 const BUILD_ID = window.BUILD_ID || 'dev';
@@ -203,8 +205,14 @@ async function main() {
   const sea = buildSea();
   scene.add(sea);
   props.trees = props.trees.concat(fillerTrees(city, ground));
-  const propSet = buildProps(props, ground);
+  setProgress('Cargando autos…');
+  const models = await loadCarModels('./models');
+  const propSet = buildProps(props, ground, models);
   scene.add(...propSet.meshes);
+  const lights = new TrafficLights(props.lights || []);
+  scene.add(...lights.meshes);
+  const traffic = new Traffic(props.network || [], models, lights, Number(params.get('traffic') ?? 12), ground);
+  scene.add(...traffic.meshes);
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
@@ -234,10 +242,11 @@ async function main() {
 
   const input = new Input(renderer.domElement);
   const drone = new Drone(ground);
-  const car = new Car(ground, scene);
+  const car = new Car(ground, scene, models.sedan);
   let mode = 'drone';
   const tallest = city.buildings.reduce((best, b, i) => (b[1] > best.h ? { h: b[1], i } : best), { h: 0, i: 0 });
-  drone.place(150, -400, 70, -10, 250, 40);
+  const T = city.tallest || { x: 0, y: 250, top: 40 };
+  drone.place(T.x + 160, T.y - 520, 75, T.x, T.y, T.top * 0.5);
 
   const ui = {
     mode: document.getElementById('btn-mode'), time: document.getElementById('time'), timeLabel: document.getElementById('time-label'),
@@ -250,6 +259,7 @@ async function main() {
     const n = atmosphere.night;
     uniforms.uNight.value = n;
     propSet.setNight(n);
+    setCarLightsNight(n);
     car.setNight(n);
     bloom.enabled = n > 0.3;
     bloom.strength = 0.35 * n;
@@ -319,6 +329,8 @@ async function main() {
     player.update(dt, input);
     player.applyCamera(camera, dt);
     sea.userData.update(elapsed);
+    lights.update(elapsed);
+    traffic.update(dt, elapsed);
     atmosphere.follow(camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(60)));
     clouds.userData.material.uniforms.uTime.value = elapsed;
     if (params.has('direct')) renderer.render(scene, camera); else composer.render(dt);
@@ -344,6 +356,13 @@ async function main() {
       return [car.pos.x, car.pos.y, car.heading, car.v];
     },
     hour(h) { setHour(h); frame(0.016); },
+    streetView(k = 0, height = 4) {
+      const majors = traffic.graph.edges.filter((e) => e.speed > 10 && e.length > 60);
+      const e = majors[k % majors.length], i = Math.floor(e.pts.length / 2);
+      const p = e.pts[Math.max(i - 1, 0)], q = e.pts[Math.min(i + 1, e.pts.length - 1)];
+      for (let t = 0; t < 4; t += 1 / 15) { traffic.update(1 / 15, t); lights.update(t); }
+      setMode('drone'); drone.place(p[0] + (e.lane || 0), p[1], p[2] + height, q[0], q[1], p[2] + height - 1.5); frame(0.016);
+    },
     render() { frame(0.016); },
     info: () => renderer.info.render,
     dbg: () => { const s = atmosphere.sun; return { pos: s.position.toArray().map(Math.round), tgt: s.target.position.toArray().map(Math.round), cam: [s.shadow.camera.left, s.shadow.camera.far, s.shadow.camera.projectionMatrix.elements[0]], map: !!s.shadow.map, int: s.intensity, cast: s.castShadow, enabled: renderer.shadowMap.enabled, type: renderer.shadowMap.type }; },

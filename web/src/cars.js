@@ -1,0 +1,113 @@
+// Car models (Kenney Car Kit, CC0) split into instanceable parts: paint (per-instance color), body, front and rear lights.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+export const CAR_MODELS = ['sedan', 'suv', 'van', 'truck', 'taxi'];
+export const CAR_COLORS = [0xe9e9e6, 0xb4b7ba, 0x16181b, 0x4b4e53, 0x9e1b1b, 0x1d3f75, 0xc9b99a, 0x2f4a3a];
+const PART_KEYS = ['paint', 'body', 'front', 'rear'];
+
+// Kenney cars face -Z, are ~2.5 units long and sit on y = 0: turn them to face +X and scale to real size.
+const NORMALIZE = new THREE.Matrix4()
+  .makeScale(1.75, 1.35, 1.2)
+  .multiply(new THREE.Matrix4().makeRotationY(-Math.PI / 2));
+
+function partOf(materialName) {
+  if (materialName.startsWith('paint')) return 'paint';
+  if (materialName === 'lightFront') return 'front';
+  if (materialName === 'lightBack') return 'rear';
+  return 'body';
+}
+
+function splitModel(root) {
+  root.updateMatrixWorld(true);
+  const parts = { paint: [], body: [], front: [], rear: [] };
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    const src = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    const groups = src.groups.length ? src.groups : [{ start: 0, count: src.attributes.position.count, materialIndex: 0 }];
+    for (const g of groups) {
+      const mat = mats[g.materialIndex] || mats[0];
+      const piece = new THREE.BufferGeometry();
+      for (const name of ['position', 'normal']) {
+        const a = src.attributes[name];
+        piece.setAttribute(name, new THREE.BufferAttribute(a.array.slice(g.start * a.itemSize, (g.start + g.count) * a.itemSize), a.itemSize));
+      }
+      piece.applyMatrix4(o.matrixWorld).applyMatrix4(NORMALIZE);
+      // bake the material color into vertex colors so one material can draw every body part
+      const c = mat.color || new THREE.Color(1, 1, 1);
+      const isWindow = mat.name === 'window';
+      const col = new Float32Array(piece.attributes.position.count * 3);
+      for (let i = 0; i < col.length; i += 3) { col[i] = c.r; col[i + 1] = c.g; col[i + 2] = c.b; }
+      if (isWindow) col.fill(0.03);
+      piece.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      parts[partOf(mat.name)].push(piece);
+    }
+  });
+  const out = {};
+  for (const k of PART_KEYS) out[k] = parts[k].length ? mergeGeometries(parts[k]) : null;
+  if (out.paint) out.paint.getAttribute('color').array.fill(1); // paint is tinted per instance
+  return out;
+}
+
+export async function loadCarModels(base = './models') {
+  const loader = new GLTFLoader();
+  const models = {};
+  await Promise.all(CAR_MODELS.map(async (name) => {
+    try {
+      const gltf = await loader.loadAsync(`${base}/${name}.glb`);
+      models[name] = splitModel(gltf.scene);
+    } catch (err) {
+      console.warn('[cars] could not load', name, err);
+    }
+  }));
+  console.info('[cars] models', Object.keys(models).join(', '));
+  return models;
+}
+
+export const carMaterials = {
+  paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.45 }),
+  body: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.15 }),
+  front: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: 0xfff1d6, emissiveIntensity: 0 }),
+  rear: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: 0xff2010, emissiveIntensity: 0 }),
+};
+
+export function setCarLightsNight(f) {
+  carMaterials.front.emissiveIntensity = 1.2 * f;
+  carMaterials.rear.emissiveIntensity = 0.8 * f;
+}
+
+// A fleet of instanced cars of one model: setPose(i, x, y, z, heading[, pitch]) in local coordinates.
+export class CarFleet {
+  constructor(model, count, { colors = null } = {}) {
+    this.meshes = [];
+    this.count = count;
+    for (const k of PART_KEYS) {
+      if (!model[k]) continue;
+      const m = new THREE.InstancedMesh(model[k], carMaterials[k], count);
+      m.castShadow = k !== 'front' && k !== 'rear';
+      m.receiveShadow = true;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.frustumCulled = false;
+      if (k === 'paint') this.paint = m;
+      this.meshes.push(m);
+    }
+    if (this.paint && colors) colors.forEach((c, i) => this.paint.setColorAt(i, new THREE.Color(c)));
+    this._m = new THREE.Matrix4();
+    this._q = new THREE.Quaternion();
+    this._e = new THREE.Euler(0, 0, 0, 'YZX');
+    this._p = new THREE.Vector3();
+    this._s = new THREE.Vector3(1, 1, 1);
+  }
+
+  setPose(i, x, y, z, heading, pitch = 0) {
+    this._p.set(x, z, -y);
+    this._e.set(0, heading, pitch);
+    this._q.setFromEuler(this._e);
+    this._m.compose(this._p, this._q, this._s);
+    for (const m of this.meshes) m.setMatrixAt(i, this._m);
+  }
+
+  commit() { for (const m of this.meshes) m.instanceMatrix.needsUpdate = true; }
+}

@@ -35,7 +35,9 @@ SPECIES_COLORS = {  # leaf colors (linear RGB) per municipal species name
     "Fresno americano": [0.12, 0.24, 0.06], "Fresno europeo": [0.12, 0.24, 0.06], "Paraiso": [0.22, 0.30, 0.07],
     "Parasol de la China": [0.10, 0.21, 0.06], "Tipa": [0.15, 0.26, 0.06], "Jacaranda": [0.33, 0.24, 0.52],
     "Laurel rosa": [0.38, 0.22, 0.26], "Platano": [0.17, 0.28, 0.08], "default": [0.12, 0.23, 0.07]}
-GRID_STEP = 2  # 0.5 m DTM cells -> 1 m grid
+GRID_STEP = 3  # 0.5 m DTM cells -> 1.5 m grid (keeps the bigger area light enough for phones)
+MAX_ORTHO_PX = 4096  # WebGL texture size that every device supports
+MARK_Z = 0.07  # markings float this far above the road surface
 
 
 class BinWriter:
@@ -64,8 +66,6 @@ class BinWriter:
 
     def save(self, base_path, extra):
         blob = b"".join(self.chunks)
-        with open(base_path + ".bin", "wb") as fh:
-            fh.write(blob)
         with open(base_path + ".b64.txt", "w") as fh:  # the artifact host only serves text/media types
             fh.write(base64.b64encode(blob).decode())
         with open(base_path + ".json", "w") as fh:
@@ -89,12 +89,16 @@ def export_buildings(w):
     lod = json.load(open(f"{SRC}/buildings_lod22.json"))
     roof_v, roof_f, roof_b, wall_v, wall_u, wall_b, table, footprints = [], [], [], [], [], [], [], []
     base_index = 0
+    tallest = None
     rng = random.Random(7)
     for i, b in enumerate(lod["buildings"]):
         v, f, m = np.array(b["v"], dtype=np.float64), np.array(b["f"]), np.array(b["m"])
         table.append([round(b["ground"], 2), round(b["height"], 2), round(rng.random(), 4),
                       1 if b["height"] >= TOWER_MIN_H else 0])
         rf = f[m == 1]
+        if tallest is None or b["height"] > tallest["h"]:
+            tallest = {"x": round(float(v[:, 0].mean()), 1), "y": round(float(v[:, 1].mean()), 1), "h": round(b["height"], 1),
+                       "top": round(float(v[:, 2].max()), 1)}
         if len(rf):
             used = np.unique(rf)
             remap = np.full(len(v), -1)
@@ -118,25 +122,87 @@ def export_buildings(w):
     w.add_quantized("wall_u", np.concatenate(wall_u), 1)
     w.add_raw("wall_bld", np.concatenate(wall_b), np.uint16)
     log.info("buildings: %d, roof verts %d, wall verts %d", len(table), base_index, sum(len(x) for x in wall_v))
-    return table, footprints
+    return table, footprints, tallest
 
 
-def export_streets(w):
+def road_surface_split(v, t, details):
+    """Split road triangles into asphalt / concrete by the nearest inventoried centerline."""
+    from shapely.geometry import LineString, Point
+    from shapely.strtree import STRtree
+    lines = [LineString(s["pts"]) for s in details["surfaces"] if len(s["pts"]) > 1]
+    kinds = [s["surface"] for s in details["surfaces"] if len(s["pts"]) > 1]
+    tree = STRtree(lines)
+    cent = v[t].mean(axis=1)
+    idx = tree.query_nearest([Point(x, y) for x, y in cent[:, :2]], return_distance=False)
+    concrete = np.zeros(len(t), dtype=bool)
+    concrete[idx[0]] = np.array([kinds[j] == "concrete" for j in idx[1]])
+    return t[~concrete], t[concrete]
+
+
+def export_streets(w, details):
     s = np.load(f"{SRC}/street_meshes.npz")
-    for key in ("road", "sidewalk", "curb"):
+    asphalt_t, concrete_t = road_surface_split(s["road_v"], s["road_t"], details)
+    w.add_quantized("road_pos", s["road_v"], 3)
+    w.add_raw("road_idx", asphalt_t.ravel(), np.uint32)
+    w.add_raw("road_concrete_idx", concrete_t.ravel(), np.uint32)
+    log.info("road: %d asphalt tris, %d concrete tris", len(asphalt_t), len(concrete_t))
+    for key in ("sidewalk", "curb"):
         w.add_quantized(f"{key}_pos", s[f"{key}_v"], 3)
         w.add_raw(f"{key}_idx", s[f"{key}_t"].ravel(), np.uint32)
         log.info("%s: %d verts, %d tris", key, len(s[f"{key}_v"]), len(s[f"{key}_t"]))
+
+
+def block_any(mask, step):
+    """True where any cell of each step x step block is True."""
+    ny, nx = mask.shape[0] // step, mask.shape[1] // step
+    return mask[:ny * step, :nx * step].reshape(ny, step, nx, step).any(axis=(1, 3))
+
+
+def export_markings(w, details, dtm_sampler):
+    """Triangulate marking polygons and drape them just above the road surface."""
+    import mapbox_earcut as earcut
+    pos, col = [], []
+    for m in details["markings"]:
+        pts = np.array(m["poly"], dtype=np.float64)
+        if len(pts) < 3:
+            continue
+        tris = earcut.triangulate_float64(pts, np.array([len(pts)], dtype=np.uint32)).reshape(-1, 3)
+        z = dtm_sampler(pts[:, 0], pts[:, 1]) + MARK_Z
+        p3 = np.column_stack([pts, z])
+        for tri in tris:
+            a, b, c = p3[tri]
+            if np.cross(b - a, c - a)[2] < 0:  # face up
+                b, c = c, b
+            pos.extend([a, b, c])
+            col.extend([1 if m["color"] == "yellow" else 0] * 3)
+    if pos:
+        w.add_quantized("mark_pos", np.array(pos), 3)
+        w.add_raw("mark_col", np.array(col, dtype=np.uint8), np.uint8)
+    log.info("markings: %d triangles", len(pos) // 3)
+
+
+def make_dtm_sampler(scene):
+    from scipy import ndimage
+    dtm = np.load(f"{SRC}/dtm.npy")
+    cell, (W, H) = scene["cell"], scene["size"]
+
+    def sample(x, y):
+        c = (np.asarray(x) + W / 2) / cell - 0.5
+        r = (H / 2 - np.asarray(y)) / cell - 0.5
+        return ndimage.map_coordinates(dtm, [r, c], order=1, mode="nearest")
+    return sample
 
 
 def export_terrain(w, scene, footprints):
     """1 m height grid (true ground), a sink mask under paved areas and a building occupancy grid."""
     dtm = np.load(f"{SRC}/dtm.npy")
     paved = np.load(f"{SRC}/paved.npy")
-    sink = ndi.binary_dilation(paved, iterations=3)
-    h = dtm[::GRID_STEP, ::GRID_STEP]
-    sink_grid = sink[::GRID_STEP, ::GRID_STEP]
-    paved_grid = paved[::GRID_STEP, ::GRID_STEP]
+    sink = ndi.binary_dilation(paved, iterations=4)
+    half = GRID_STEP // 2  # sample at the center of each GRID_STEP x GRID_STEP block
+    h = dtm[half::GRID_STEP, half::GRID_STEP]
+    ny0, nx0 = h.shape
+    sink_grid = block_any(sink, GRID_STEP)[:ny0, :nx0]
+    paved_grid = block_any(paved, GRID_STEP)[:ny0, :nx0]
     ny, nx = h.shape
     cell = scene["cell"] * GRID_STEP
     size = scene["size"]
@@ -157,12 +223,15 @@ def export_terrain(w, scene, footprints):
 
 def export_ortho():
     img = Image.open(f"{SRC}/ortho.png").convert("RGB")
+    if max(img.size) > MAX_ORTHO_PX:
+        k = MAX_ORTHO_PX / max(img.size)
+        img = img.resize((round(img.width * k), round(img.height * k)), Image.LANCZOS)
     img.save(f"{OUT}/ortho.jpg", quality=86, optimize=True)
     img.resize((img.width // 8, img.height // 8), Image.LANCZOS).save(f"{OUT}/ortho_small.jpg", quality=80)
     log.info("ortho %s -> %.1f MB", img.size, os.path.getsize(f"{OUT}/ortho.jpg") / 1e6)
 
 
-def export_props(species_colors):
+def export_props(species_colors, details=None, sampler=None):
     """Compact per-type arrays for instancing."""
     items = json.load(open(f"{SRC}/instances.json"))
     props = {"trees": [], "lamps": [], "containers": [], "stops": [], "cars": [], "species": species_colors}
@@ -186,6 +255,16 @@ def export_props(species_colors):
             x, y, z, hd = map(float, line.split(","))
             if rng.random() < CAR_FRACTION:
                 props["cars"].append([x, y, z, round(math.radians(hd), 3), rng.randrange(8)])
+    if details is not None:
+        props["lights"] = [[round(l["x"], 2), round(l["y"], 2), round(float(sampler([l["x"]], [l["y"]])[0]), 2),
+                            round(l["heading"], 3), l["group"], l["axis"]] for l in details["lights"]]
+        props["network"] = []
+        for r in details["network"]:
+            pts = np.array(r["pts"])
+            z = sampler(pts[:, 0], pts[:, 1])
+            props["network"].append({"two_way": r["two_way"], "major": r["klass"] in ("ARTERIA", "COLECTORA", "CENTRICA"),
+                                     "width": r["width"], "median": r["median"],
+                                     "pts": [[round(a, 2), round(b, 2), round(float(c), 2)] for (a, b), c in zip(pts, z)]})
     with open(f"{OUT}/props.json", "w") as fh:
         json.dump(props, fh, separators=(",", ":"))
     log.info("props: %s", {k: len(v) for k, v in props.items() if k != "species"})
@@ -196,13 +275,16 @@ def main():
     scene = json.load(open(f"{SRC}/scene.json"))
     species = SPECIES_COLORS
     w = BinWriter()
-    table, footprints = export_buildings(w)
-    export_streets(w)
+    details = json.load(open(f"{SRC}/street_details.json"))
+    sampler = make_dtm_sampler(scene)
+    table, footprints, tallest = export_buildings(w)
+    export_streets(w, details)
+    export_markings(w, details, sampler)
     grid = export_terrain(w, scene, footprints)
     w.save(f"{OUT}/city", {"size": scene["size"], "buildings": table, "grid": grid,
-                            "tower_min_h": TOWER_MIN_H})
+                            "tower_min_h": TOWER_MIN_H, "tallest": tallest})
     export_ortho()
-    export_props(species)
+    export_props(species, details, sampler)
     total = sum(os.path.getsize(f"{OUT}/{f}") for f in os.listdir(OUT))
     log.info("total assets %.1f MB", total / 1e6)
 

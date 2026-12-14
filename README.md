@@ -2,7 +2,7 @@
 
 Modelo 3D navegable de Montevideo construido a partir de datos abiertos de la Intendencia (LiDAR 2024 + capas GIS), para recorrer en el navegador volando o manejando.
 
-La demo actual cubre un rectángulo de 400 × 880 m en **Buceo**: desde la zona de More Buceo (Av. Rivera y Av. Solano López) hasta la rambla y la Playa del Buceo.
+La demo actual cubre 1,1 × 1,0 km de **Buceo**: More Buceo (Av. Rivera y Av. Solano López), la zona del puerto y la rambla con la Playa del Buceo.
 
 **Demo en línea:** https://joaquin-p-olivera.github.io/montevideo-drive/
 
@@ -21,11 +21,12 @@ Las dos partes se comunican solo a través de `web/public/assets/`: el pipeline 
 
 | Dato | Fuente | Uso |
 |---|---|---|
-| LiDAR 2024 (`.laz`, cuadrículas J-29-C-4-N-7 y J-29-C-4-P-1) | Intendencia de Montevideo | terreno, alturas, ortofoto RGB, techos |
+| LiDAR 2024 (`.laz`, cuadrículas J-29-C-4-N-7, N-8, P-1 y P-2) | Intendencia de Montevideo (índice WFS `fa_sig_lidar2024_v4`) | terreno, alturas, ortofoto RGB, techos |
+| Inventario vial (ancho, firme, doble vía, cantero) y cruces | WFS de la IM | asfalto/hormigón, marcas viales, cebras, semáforos, red de tránsito |
 | Parcelas, aceras, vías, manzanas, espacios públicos, rambla | WFS `mapstore-base` de la IM | huellas de edificios, calles y veredas |
 | Árboles (especie y altura), luminarias, contenedores, paradas | WFS `mapstore-tematicas` de la IM | objetos de la calle |
 
-Los datos crudos de la IM **no se incluyen en el repo**: el LiDAR se descarga a mano y las capas WFS las baja `pipeline/fetch_wfs.py`. Sí se incluyen los assets derivados que usa la web (`web/public/assets/`, ~7 MB), para que GitHub Pages pueda servirlos. Datos: © Intendencia de Montevideo, publicados como datos abiertos; se reutilizan con atribución.
+Los datos crudos de la IM **no se incluyen en el repo**: las capas WFS las baja `pipeline/fetch_wfs.py` y las cuadrículas LiDAR `pipeline/fetch_lidar.py` (a partir del índice de la IM). Sí se incluyen los assets derivados que usa la web (`web/public/assets/`, ~7 MB), para que GitHub Pages pueda servirlos. Datos: © Intendencia de Montevideo, publicados como datos abiertos; se reutilizan con atribución.
 
 ## Pipeline (Python)
 
@@ -34,8 +35,7 @@ Requisitos: Python 3.11+, las dependencias de `pipeline/requirements.txt` y el b
 ```bash
 cd pipeline
 pip install -r requirements.txt
-# 1. Copiar las cuadrículas LiDAR a data/lidar/ (nombres en config.py)
-# 2. Correr todo:
+# Correr todo (baja las capas de la IM y las cuadrículas LiDAR que cubren el área de config.py):
 ROOFER_BIN=/ruta/a/roofer python3 run_all.py
 # o un paso suelto: python3 run_all.py --only web
 ```
@@ -43,10 +43,12 @@ ROOFER_BIN=/ruta/a/roofer python3 run_all.py
 | Paso | Script | Salida (en `data/work/` salvo el último) |
 |---|---|---|
 | `wfs` | `fetch_wfs.py` | capas GeoJSON en `data/wfs/` |
+| `lidar` | `fetch_lidar.py` | cuadrículas `.laz` que cubren el área, en `data/lidar/` |
 | `area` | `demo_pipeline.py` | puntos del área, ortofoto, terreno y mar, huellas por parcela, calles y veredas, árboles y mobiliario |
 | `roofer` | binario Roofer | edificios LoD 2.2 (CityJSONSeq) |
 | `meshes` | `cityjson_to_mesh.py` | mallas de edificios con techos y paredes separados |
 | `parking` | `parking_spots.py` | lugares de estacionamiento junto al cordón |
+| `streets` | `street_details.py` | tipo de calzada, marcas viales, cebras, semáforos y red de tránsito |
 | `web` | `export_web.py` | `web/public/assets/` (geometría comprimida, ortofoto, objetos) |
 
 Coordenadas: EPSG:5382 (SIRGAS-ROU98 / UTM 21S); los assets usan metros locales (x este, y norte, z arriba) con origen en el centro del área. Configuración en `pipeline/config.py` (`MVD_DATA_DIR` cambia la carpeta de datos).
@@ -65,6 +67,8 @@ Cada push a `main` que toque `web/` se publica solo en GitHub Pages (`.github/wo
 - `src/data.js`: carga y decodifica los assets; consultas de altura del terreno y edificios.
 - `src/world.js`: terreno, edificios con fachadas procedurales, calles, mar, alrededores y nubes.
 - `src/props.js`: árboles, luminarias, autos estacionados, contenedores y paradas (instanciados).
+- `src/cars.js`: modelos de autos (Kenney Car Kit, CC0) instanciados por partes.
+- `src/traffic.js`: tránsito liviano sobre la red de calles real y semáforos que los autos respetan.
 - `src/player.js`: controles de dron y de auto, con colisiones.
 - `src/main.js`: render, cielo, hora del día, día/noche, interfaz y minimapa.
 - `tools/screenshots.py`: capturas automáticas en un navegador sin pantalla (Playwright), para probar cambios.
@@ -73,4 +77,4 @@ Controles: arrastrar para mirar, WASD para moverse, C cambia entre dron y auto, 
 
 ## Estado
 
-Demo jugable de un barrio. Ya incluye oclusión ambiental (GTAO), nubes, gradación de color, árboles con follaje, balcones en las torres y texturas PBR de Poly Haven (CC0) en calles y veredas. Pendiente: modelos reales de autos, marcas viales, fachadas con más detalle y extender el área a otras zonas de la costa.
+Demo jugable de un barrio. Ya incluye oclusión ambiental (GTAO), nubes, gradación de color, árboles con follaje, balcones en las torres y texturas PBR de Poly Haven (CC0) en calles y veredas. También: calles de asfalto u hormigón según el inventario vial de la IM, cebras, líneas de carril, semáforos y algo de tránsito (`?traffic=N` en la URL cambia la cantidad de autos). Pendiente: controles táctiles, fachadas con más detalle y extender el área a otras zonas de la costa.
