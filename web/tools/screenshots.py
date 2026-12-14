@@ -5,6 +5,7 @@ Serve web/public first (npm run serve), then: python3 tools/screenshots.py [&que
 import asyncio
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -18,6 +19,14 @@ OUT = Path(__file__).resolve().parent.parent / "shots"
 
 # name -> list of JS calls run before the screenshot
 VIEWS = {
+    "solano_verdi": ["app.hour(14)", "app.eye(-44,132,3,-54,126,3)"],
+    "solano_centro": ["app.hour(14)", "app.eye(-66,160,3,-52,172,4)"],
+    "solano_terraza": ["app.hour(14)", "app.eye(-78,177,3,-65,186,5)"],
+    "solano_porton": ["app.hour(14)", "app.eye(-63,155,3,-75,151,3)"],
+    "solano_sur": ["app.hour(14)", "app.eye(-73,167,2.6,-68,139,6)"],
+    "solano_panaderia": ["app.hour(14)", "app.eye(-68,161,2.5,-77,156,3)"],
+    "solano_este": ["app.hour(14)", "app.eye(-58,139,3,-42,150,5)"],
+    "solano_oeste": ["app.hour(14)", "app.eye(-62,148,3,-69,139,6)"],
     "aerial": ["app.view(170, -420, 90, -10, 240, 30)"],
     "towers": ["app.view(130, 120, 55, -1, 280, 45)"],
     "street": ["app.view(%s)"],
@@ -57,7 +66,7 @@ SPOTS = {"street": "68.5 - 6, -35.8 - 3, 1.7 + 14.1, 68.5 + 40, -35.8 + 60, 14.1
 async def main(names, width, height):
     OUT.mkdir(exist_ok=True)
     async with async_playwright() as p:
-        browser = await p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+        browser = await p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
                                                 "--ignore-gpu-blocklist"])
         page = await browser.new_page(viewport={"width": width, "height": height})
         errors = []
@@ -66,6 +75,8 @@ async def main(names, width, height):
                 or (m.type == "info" and log.info("console: %s", m.text)))
         await page.goto(URL)
         await page.wait_for_function("window.appReady === true", timeout=240000)
+        if os.getenv("HIDE_HUD") == "1":
+            await page.add_style_tag(content=".panel { display: none !important; }")
         for name in names:
             for call in VIEWS[name]:
                 if "%s" in call:
