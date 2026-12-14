@@ -113,6 +113,27 @@ def main():
         return float(dtm[min(max(r, 0), dtm.shape[0] - 1), min(max(c, 0), dtm.shape[1] - 1)])
 
     stats = {"no_canopy": 0, "trunk_moved": 0, "trunk_on_road": 0, "merged": 0, "moved_lamps": 0, "moved_stops": 0}
+    # palms: the IM palm inventory (alive ones), height from the canopy model
+    palm_src = gpd.read_file(config.WFS_DIR / "ssmm_palmeras_mvd_Publico.geojson").set_crs(config.CRS, allow_override=True)
+    species_ids = {"Washingtonia robusta": 0, "Phoenix canariensis": 1, "Trachycarpus fortunei": 2,
+                   "Syagrus romanzoffiana": 3, "Butia odorata": 4}
+    palms = []
+    x0, y0, x1, y1 = config.BBOX
+    for _, r in palm_src.iterrows():
+        p = r.geometry
+        if p is None or str(r.get("Sintomas_M")) in ("Muerta", "Retirada") or not (x0 < p.x < x1 and y0 < p.y < y1):
+            continue
+        sp = species_ids.get(r.get("Especie_d"), 1)
+        h, _ = crown_at(chm, p.x, p.y, search=1.5)
+        default_h = (14.0, 9.0, 5.0, 9.0, 4.0)[sp]
+        h = float(np.clip(h if h >= 2.5 else default_h, 2.5, 22.0))
+        q = push_out(p, road, inner, TRUNK_CLEARANCE) or p
+        palms.append({"type": "palm", "kind": r.get("Especie_d"), "species": sp, "x": q.x, "y": q.y, "height": round(h, 1),
+                      "z": round(z_at(q.x, q.y), 2)})
+    palm_xy = np.array([[pp["x"], pp["y"]] for pp in palms]) if palms else np.zeros((0, 2))
+    stats["palms"] = len(palms)
+    stats["trees_at_palms"] = 0
+
     trees, others = [], []
     for it in items:
         x, y = it["x"] + origin[0], it["y"] + origin[1]
@@ -123,6 +144,9 @@ def main():
                     stats["moved_lamps" if it["type"] == "lamp" else "moved_stops"] += 1
                     it = dict(it, x=round(p.x - origin[0], 2), y=round(p.y - origin[1], 2), z=round(z_at(p.x, p.y), 2))
             others.append(it)
+            continue
+        if len(palm_xy) and np.min(np.hypot(palm_xy[:, 0] - x, palm_xy[:, 1] - y)) < 3.5:
+            stats["trees_at_palms"] += 1  # the LiDAR top or the inventory point is the palm itself
             continue
         h, rad = crown_at(chm, x, y)
         if h < MIN_TREE_H or rad < 0.6:
@@ -153,7 +177,9 @@ def main():
     for t in kept:
         t["z"] = round(z_at(t["x"], t["y"]), 2)
         t["x"], t["y"] = round(t["x"] - origin[0], 2), round(t["y"] - origin[1], 2)
-    out = kept + others
+    for pp in palms:
+        pp["x"], pp["y"] = round(pp["x"] - origin[0], 2), round(pp["y"] - origin[1], 2)
+    out = kept + others + palms
     (config.WORK_DIR / "instances_refined.json").write_text(json.dumps(out))
     src = {s: sum(1 for t in kept if t["source"] == s) for s in ("municipal", "lidar")}
     log.info("trees %d -> %d %s; %s", sum(1 for i in items if i["type"] == "tree"), len(kept), src, stats)

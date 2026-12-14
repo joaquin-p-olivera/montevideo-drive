@@ -18,6 +18,7 @@ import { Pedestrians } from './pedestrians.js';
 import { attachFog, fogUniforms } from './fog.js';
 import { buildFurniture, buildMedians } from './furniture.js';
 import { buildBuildingDetails } from './bdetails.js';
+import { buildPalms } from './palms.js';
 
 const ASSETS = './assets';
 const BUILD_ID = window.BUILD_ID || 'dev';
@@ -231,6 +232,7 @@ async function main() {
   scene.add(...buildFurniture(props.furniture));
   scene.add(buildMedians(props.medians, ground));
   scene.add(...buildBuildingDetails(props.bdetails));
+  scene.add(...buildPalms(props.palms));
 
   attachFog(scene);
   const composer = new EffectComposer(renderer);

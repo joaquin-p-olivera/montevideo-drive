@@ -467,7 +467,7 @@ def export_props(species_colors, details=None, sampler=None, bdetails=None):
     """Compact per-type arrays for instancing."""
     refined = f"{SRC}/instances_refined.json"  # checked against LiDAR and the street polygon (refine_props.py)
     items = json.load(open(refined if os.path.exists(refined) else f"{SRC}/instances.json"))
-    props = {"trees": [], "lamps": [], "containers": [], "stops": [], "cars": [], "species": species_colors}
+    props = {"trees": [], "palms": [], "lamps": [], "containers": [], "stops": [], "cars": [], "species": species_colors}
     for it in items:
         x, y, z = round(it["x"], 2), round(it["y"], 2), round(it["z"], 2)
         heading = round(it.get("heading", 0.0) or 0.0, 3)
@@ -475,6 +475,8 @@ def export_props(species_colors, details=None, sampler=None, bdetails=None):
             h = max(float(it.get("height") or 6), 3.0)
             r = it.get("radius") or min(max(h * 0.4, 1.2), 5.5)
             props["trees"].append([x, y, z, round(h, 1), round(r, 1), it.get("kind", "")])
+        elif it["type"] == "palm":
+            props["palms"].append([x, y, z, it["height"], it["species"]])
         elif it["type"] == "lamp":
             props["lamps"].append([x, y, z, heading])
         elif it["type"] == "container":

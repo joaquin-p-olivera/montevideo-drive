@@ -17,8 +17,8 @@ function leafTexture() {
   const ctx = c.getContext('2d');
   let seed = 9;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-  for (let i = 0; i < 170; i++) {
-    const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * 100;
+  for (let i = 0; i < 700; i++) {
+    const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * 112;
     const x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d;
     const g = 150 + Math.floor(rnd() * 105);
     ctx.fillStyle = `rgb(${g},${g},${g})`;
@@ -26,7 +26,7 @@ function leafTexture() {
     ctx.translate(x, y);
     ctx.rotate(rnd() * Math.PI * 2);
     ctx.beginPath();
-    ctx.ellipse(0, 0, 13 + rnd() * 7, 6 + rnd() * 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 6 + rnd() * 4, 3 + rnd() * 1.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -42,10 +42,10 @@ function crownGeometry() {
   let seed = 17;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const cards = [];
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < 90; i++) {
     const dir = new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize();
-    const pos = dir.clone().multiplyScalar(0.35 + 0.55 * Math.cbrt(rnd()));
-    const size = 0.75 + rnd() * 0.5;
+    const pos = dir.clone().multiplyScalar(0.3 + 0.62 * Math.cbrt(rnd()));
+    const size = 0.5 + rnd() * 0.35;
     const g = new THREE.PlaneGeometry(size, size);
     g.lookAt(new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1));
     g.translate(pos.x, pos.y, pos.z);
@@ -96,7 +96,9 @@ function buildTrees(trees, speciesColors) {
     const v = 0.8 + ((i * 104729) % 100) / 250;
     c.setRGB(base[0] * v * 1.6, base[1] * v * 1.6, base[2] * v * 1.6);
     crown.setColorAt(i, c);
-    m.compose(toThree(x, y, z - 0.2), q, new THREE.Vector3(r * 1.1, h, r * 1.1));
+    // trunk girth follows tree height, not crown spread (a wide crown does not mean a fat trunk)
+    const girth = Math.min(0.9 + h * 0.13, r * 1.1);
+    m.compose(toThree(x, y, z - 0.2), q, new THREE.Vector3(girth, h, girth));
     trunk.setMatrixAt(i, m);
   });
   crown.castShadow = true; crown.receiveShadow = true;
