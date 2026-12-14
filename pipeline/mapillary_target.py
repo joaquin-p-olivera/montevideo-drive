@@ -4,12 +4,26 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode
 import unicodedata
+import time
+import os
 
 def norm(s):
     return ''.join(c for c in unicodedata.normalize('NFD',s.lower()) if not unicodedata.combining(c))
 q='[out:json][timeout:60];way[highway][name](-34.900,-56.126,-34.893,-56.118);out geom;'
-with urlopen(Request("https://overpass-api.de/api/interpreter",data=urlencode({"data":q}).encode(),headers={"User-Agent":"MontevideoDrive/1.0"}),timeout=90) as res:
-    ways=json.load(res)["elements"]
+ways = None
+for endpoint in ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"):
+    for attempt in range(2):
+        try:
+            with urlopen(Request(endpoint,data=urlencode({"data":q}).encode(),headers={"User-Agent":"MontevideoDrive/1.0"}),timeout=90) as res:
+                ways=json.load(res)["elements"]
+            break
+        except Exception as exc:
+            print("Street lookup retry:", type(exc).__name__)
+            time.sleep(3)
+    if ways is not None:
+        break
+if ways is None:
+    raise SystemExit("All street geometry providers unavailable")
 def nodes(term):
     return {n:(p["lon"],p["lat"]) for w in ways if term in norm(w.get("tags",{}).get("name","")) for n,p in zip(w["nodes"],w["geometry"])}
 s=nodes("solano lopez")
