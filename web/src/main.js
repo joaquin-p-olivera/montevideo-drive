@@ -244,7 +244,7 @@ async function main() {
   const lights = new TrafficLights(props.lights || [], props.network || []);
   scene.add(...lights.meshes);
   const traffic = new Traffic(props.network || [], models, lights, Number(params.get('traffic') ?? 12), ground);
-  scene.add(...traffic.meshes);
+  if (traffic.meshes.length) scene.add(...traffic.meshes);
   const people = new Pedestrians(props.walkways || [], Number(params.get('people') ?? (QUALITY === 'high' ? 160 : 70)));
   scene.add(...people.meshes);
   scene.add(...buildFurniture(props.furniture));
