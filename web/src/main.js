@@ -26,6 +26,7 @@ import { buildHouses } from './houses.js';
 import { buildLampMap, attachLampLight, lampUniforms } from './lamplight.js';
 import { retainingWalls } from './retaining.js';
 import { flattenSetbacks } from './ground-repair.js';
+import { beachAccess } from './beach.js';
 
 const ASSETS = './assets';
 const BUILD_ID = window.BUILD_ID || 'dev';
@@ -219,6 +220,8 @@ async function main() {
   const atmosphere = new Atmosphere(renderer, scene);
   scene.add(...solanoDetails(city, ground, uniforms.uNight));
   flattenSetbacks(city, ground);
+  const beach = beachAccess(city, ground);
+  if (beach.length) scene.add(...beach);
   const terrainMesh = buildTerrain(city, ground, ortho);
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
   scene.add(...buildBuildings(city, ortho, uniforms), ...buildStreets(city), buildBalconies(city));
