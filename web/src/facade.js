@@ -179,7 +179,11 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
       float signTop = gh - 0.15, signBot = gh - 0.85;
       facadeShop = 1.0;
       float glass = box1(fx, 0.06, 0.94) * box1(rel, 0.35, signBot - 0.12);
-      frame = (1.0 - box1(fx, 0.08, 0.92)) * box1(rel, 0.3, signBot) + box1(fx, 0.49, 0.51) * box1(rel, 0.35, signBot);
+      // Confine the shop frame to the opening, keeping the masonry
+      // between adjoining bays. The lower rail follows the plinth.
+      float jambs = 1.0 - box1(fx, .076, .924);
+      float rails = 1.0 - box1(rel, .42, signBot-.19);
+      frame = glass * max(max(jambs, rails),box1(fx,.492,.508));
       if (h > 0.78) { shutter = glass; }             // closed metal shutter (cortina)
       facadeWin = glass * (1.0 - shutter);
       // sign boards: mostly light with a muted brand color, not every bay has one
@@ -191,9 +195,14 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
       // pane coordinates over the glazed opening itself (0.06..0.94 of the bay, 0.35 m up to the sign)
       roomCell = vec2((fx - 0.06) / 0.88, (rel - 0.35) / max(signBot - 0.47, 0.5));
       roomDims = vec3(sp * 0.88, max(signBot - 0.47, 0.5), 3.4);
-      facadeH = -0.12 * glass + 0.04 * sign;
+      facadeH = -.12 * glass + .11 * frame + .04 * sign;
+      wallCol *= 1.0 - .23 * box1(rel,signBot-.12,signBot) * box1(fx,.04,.96);
       detail = clamp(1.0 - fwidth(x) * 3.0, 0.0, 1.0);
-      if (shutter > 0.0) wallCol = mix(wallCol, vec3(0.42, 0.43, 0.44) * (0.85 + 0.15 * step(0.5, fract(rel * 8.0))), shutter);
+      // Thin rolled edges vanish as the slat pitch becomes subpixel.
+      float pitch = rel * 10.0;
+      float rib = (1.0 - smoothstep(.12,.5,fwidth(pitch))) * cos(6.283185 * pitch);
+      wallCol = mix(wallCol, vec3(.38,.39,.40) * (.94 + .13 * rib),shutter);
+      facadeH += shutter * (.09 + .006 * rib);
     } else if (front > 0.5) {
       // street-facing ground floor: base cladding, windows with bars (houses) or a glazed lobby (blocks)
       float zocalo = 1.0 - step(0.9, rel);
@@ -275,22 +284,25 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
       float halfW = house ? 0.20 : (door ? 0.24 : 0.25);
       float wy0 = door ? 0.03 : 0.30, wy1 = 0.82;
       float open = box1(fx, halfW, 1.0 - halfW) * box1(fy, wy0, wy1);
-      if (front < 0.5 && h < 0.55) open = 0.0;              // fewer openings on back walls
-      if (house && h < 0.12) open = 0.0;
+      float hasWin = ((front < .5 && h < .55) || (house && h < .12)) ? 0.0 : 1.0;
+      open *= hasWin;
       float inner = box1(fx, halfW + 0.035, 1.0 - halfW - 0.035) * box1(fy, wy0 + 0.035, wy1 - 0.025);
+      inner *= hasWin;
       frame = open * (1.0 - inner);
       // plaster surround around house windows (a raised, lighter band), common on older Montevideo houses
       float surround = 0.0;
       if (house) {
-        float hasWin = ((front < 0.5 && h < 0.55) || h < 0.12) ? 0.0 : 1.0;
         float outer = box1(fx, halfW - 0.045, 1.0 - halfW + 0.045) * box1(fy, wy0 - 0.06, wy1 + 0.05);
         surround = outer * (1.0 - box1(fx, halfW, 1.0 - halfW) * box1(fy, wy0, wy1)) * hasWin * step(0.25, fHash(vec2(seed, 41.0)));
         wallCol *= 1.0 + 0.10 * surround;
       }
+      // A sill and centre rail only belong to an existing opening.
+      float centreRail = inner * box1(fx,.5-.024/sp,.5+.024/sp);
       // roller shutter (persiana) lowered from the top by a per-window amount
       float sh = fract(h * 5.3);
       float shutLevel = wy1 - (wy1 - wy0) * (sh < 0.35 ? 0.0 : (sh < 0.75 ? 0.25 + 0.4 * fract(h * 9.1) : 1.0));
       shutter = inner * step(shutLevel, fy);
+      frame = max(frame, centreRail * (1.0-shutter));
       // balcony railing on balcony doors: dark bars up to 1 m
       if (door) {
         float railTop = wy0 + 1.0 / fh;
@@ -300,7 +312,9 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
       facadeWin = inner * (1.0 - shutter);
       // sill under windows, lintel shadow above
       float sill = box1(fy, wy0 - 0.045, wy0) * box1(fx, halfW - 0.05, 1.0 - halfW + 0.05) * (door ? 0.0 : 1.0);
-      wallCol *= 1.0 + 0.15 * sill;
+      sill *= hasWin;
+      wallCol *= 1.0 + .15*sill - .13*box1(fy,wy0-.073,wy0-.045)
+        * box1(fx,halfW-.05,1.0-halfW+.05) * (door ? 0.0 : hasWin);
       // slab band on apartment blocks
       if (!house) wallCol *= 1.0 + 0.08 * (1.0 - box1(fy, 0.0, 0.94)) * step(0.5, front);
       facadeCell = vec2(cell, floorI);
@@ -319,6 +333,8 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
 #ifdef OFF_DETAILONE
   detail = 1.0;
 #endif
+  // Opaque frames must not reflect or emit as glass after sunset.
+  facadeWin *= 1.0 - clamp(frame,0.0,1.0);
   facadeDetail = detail;
   // average appearance when the pattern is too small on screen to resolve
   float avgCov = style == 3 ? 0.75 : (style == 2 && front > 0.5 ? 0.45 : (rel < gh ? 0.2 : 0.3));

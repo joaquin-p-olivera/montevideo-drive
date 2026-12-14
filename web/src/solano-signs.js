@@ -3,6 +3,49 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+// Lettering traced by eye from the oblique 2026 view, in the shared atlas.
+// Explicit curves keep the script legible without platform-specific fonts.
+function bakeryLettering(ctx, y) {
+  ctx.save();
+  ctx.translate(512,y);
+  ctx.font = '600 26px serif';
+  ctx.fillText('PANADERIA',-353,58);
+  ctx.fillText('TRADICIONAL',-353,87);
+  ctx.fillText('AUTENTICO',353,58);
+  ctx.fillText('ARTESANO',353,87);
+  ctx.strokeStyle = ctx.fillStyle;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const x of [-213,213]) {
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x-8,99); ctx.lineTo(x+6,29);
+    for (let i=0;i<5;i++) {
+      ctx.moveTo(x+4-i*2,45+i*8); ctx.lineTo(x-3-i*2,34+i*8);
+      ctx.moveTo(x+4-i*2,45+i*8); ctx.lineTo(x+14-i*2,36+i*8);
+    }
+    ctx.stroke();
+  }
+  ctx.translate(-185,0);
+  ctx.scale(1.06,1);
+  ctx.lineWidth = 6;
+  // L, a, s
+  const paths = [
+    'M16 60 C-5 64 14 28 42 30 C66 31 38 68 5 87 C-3 91 1 78 18 81 S40 96 54 77',
+    'M77 61 C62 46 39 91 59 87 Q69 85 79 60 Q59 108 98 62',
+    'M96 64 Q106 47 105 59 C100 71 119 80 98 87 Q83 90 91 80 Q103 91 123 73',
+    // B, r, i, s, a, s
+    'M137 57 C111 44 170 16 191 35 Q203 50 171 57 C215 60 168 107 143 81 M167 35 L140 85',
+    'M180 83 Q200 70 201 58 Q191 62 214 62 Q201 102 233 64',
+    'M235 61 Q214 105 254 64 M241 44 L240 46',
+    'M253 64 Q263 47 262 59 C257 71 276 80 255 87 Q240 90 248 80 Q260 91 280 73',
+    'M303 61 C288 46 265 91 285 87 Q295 85 305 60 Q285 108 324 62',
+    'M322 64 Q332 47 331 59 C326 71 345 80 324 87 Q309 90 317 80 Q329 91 350 73',
+  ];
+  for (const path of paths) ctx.stroke(new Path2D(path));
+  ctx.restore();
+}
+
 export function shopSigns(panels, night) {
   const canvas = document.createElement('canvas');
   const row = 128;
@@ -21,11 +64,7 @@ export function shopSigns(panels, night) {
     ctx.fillStyle = ink;
     ctx.font = 'bold 78px sans-serif';
     if (text === 'Las Brisas') {
-      ctx.font = 'bold italic 86px serif';
-      ctx.fillText(text,512,y+91);
-      ctx.font = 'bold 25px serif';
-      ctx.fillText('PANADERÍA',155,y+58); ctx.fillText('TRADICIONAL',155,y+85);
-      ctx.fillText('AUTÉNTICO',860,y+58); ctx.fillText('ARTESANO',860,y+85);
+      bakeryLettering(ctx,y);
     } else if (text === 'HURACÁN') {
       ctx.font = 'bold 30px sans-serif';
       ctx.fillText('CARNICERÍA',512,y+44);

@@ -19,6 +19,18 @@ OUT = Path(__file__).resolve().parent.parent / "shots"
 
 # name -> list of JS calls run before the screenshot
 VIEWS = {
+    "detalle_seto": ["app.eye(-1.5,74,2.5,-13.6,65.1,2.4)"],
+    "detalle_arco": ["app.eye(3.2,62.6,2.5,14.5,70.9,3.6)"],
+    "detalle_brisas": ["app.eye(-67.3,163.4,2.3,-77,156.3,2.6)"],
+    "detalle_casa": ["app.eye(-402.44,239.86,1.7,-406.66,245.45,1.65)"],
+    "detalle_acceso": ["app.eye(-299.58,69.74,1.7,-296.13,63.65,1.65)"],
+    "detalle_toldo": ["app.eye(164.77,266.76,1.7,172.71,270.99,2.2)"],
+    "detalle_garaje": ["app.eye(130.08,141.12,1.7,125.84,146.69,1.65)"],
+    "detalle_rambla": ["app.eye(261,45,2,339,97,16)"],
+    "detalle_torre": ["app.eye(305,67,2.4,335,98,16)"],
+    "detalle_casa_lateral": ["app.eye(-405.0,237.95,1.65,-406.66,245.45,1.5)"],
+    "detalle_acceso_lateral": ["app.eye(-296.5,71.48,1.7,-296.13,63.65,1.65)"],
+    "detalle_hastial": ["app.eye(6.6,58.1,2,18,65.9,3.8)"],
     "tata_rivera": ["app.hour(14)", "app.eye(-112.07,188.84,2.1,-105.55,179.98,2.6)"],
     "tata_solano": ["app.hour(14)", "app.eye(-86.69,186.41,2.2,-95.33,181.29,2.4)"],
     "farmashop_rivera": ["app.hour(14)", "app.eye(-116.85,190.29,2.2,-125.74,202.37,3)"],

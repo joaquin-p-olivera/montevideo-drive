@@ -3,11 +3,25 @@ import { InstanceCuller } from '../src/cull.js';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { loadCity, Ground } from '../src/data.js';
-import { solanoDetails } from '../src/solano.js';
+import { solanoDetails, pruneSolanoHouses } from '../src/solano.js';
 
 globalThis.fetch = async path => new Response(await readFile(new URL(path, import.meta.url)));
+globalThis.Path2D = class {};
 globalThis.document = { createElementNS: () => ({addEventListener(){}}), createElement: () => ({getContext: () => new Proxy({}, {get: (_, key) => key === "measureText" ? text => ({width: text.length * 48}) : () => {}})}) };
 const city = await loadCity('../public/assets');
+const {ramblaCorner} = await import('../src/rambla-corner.js');
+const corner = ramblaCorner(city);
+assert.equal(corner.group.children.length,3);
+for (const layer of corner.group.children) {
+  assert.ok(layer.instanceMatrix.array.every(Number.isFinite));
+  for (let i=0;i<layer.count;i++) {
+    const m = new THREE.Matrix4();
+    layer.getMatrixAt(i,m);
+    assert.ok(m.determinant()>0);
+  }
+}
+assert.ok(corner.replaces({b:city.buildings[1008],ax:333,bx:340,ay:94,by:95}));
+assert.ok(!corner.replaces({b:city.buildings[1008],ax:348,bx:352,ay:130,by:131}));
 const roofs = city.arrays.roof_top.slice();
 const ground = new Ground(city);
 const night = {value: 0};
@@ -46,7 +60,7 @@ assert.deepEqual([...new Set(sign.userData.labels)].sort(), [
 ].sort());
 assert.ok(sign.geometry.attributes.uv.array.every(v => v >= 0 && v <= 1));
 assert.deepEqual(parts.userData.solanoAnchors.sort((a, b) => a - b), [
-  597, 597, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1050, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209,
+  597, 597, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1048, 1050, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209,
 ]);
 // Each outer edge of the Farmashop paving must coincide in XYZ with
 // an original sidewalk triangle. The IM export duplicates some vertices.
@@ -93,10 +107,16 @@ const pharmacy = sign.userData.labels.flatMap((label,i) => {
   return [center.y - ground.heightAt(center.x,-center.z)];
 });
 assert.ok(pharmacy.length === 4 && pharmacy.every(h => h > 3 && h < 4.3));
-assert.ok(glass.count > 0 && parts.count + glass.count < 2600);
+assert.ok(glass.count > 0 && parts.count + glass.count < 90 * new Set(parts.userData.solanoAnchors).size);
 assert.ok(glass.instanceMatrix.array.every(Number.isFinite));
 assert.ok(parts.instanceMatrix.array.every(Number.isFinite));
 console.log(new Set(parts.userData.solanoAnchors).size, "buildings,", parts.count + glass.count, "instances");
+const yards = JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url))).houses;
+const originalYards = structuredClone(yards);
+const adjusted = pruneSolanoHouses(yards,meshes,ground);
+assert.equal(adjusted.fences.filter(p=>p[6]===3).length,2);
+assert.equal(adjusted.gates.length,pruneSolanoHouses(yards).gates.length+1);
+assert.deepEqual(yards,originalYards);
 // Changing views must not assign the first visible instance another
 // building's material. A scalar stream also exercises street plate IDs.
 const ids = new THREE.InstancedBufferAttribute(Uint32Array.from(kinds, (_,i) => i),1);
@@ -134,4 +154,5 @@ assert.equal(replacement.height, city.arrays.height);
 assert.equal(ground.roofAt(-77.6, 175.7), 0);
 assert.ok(ground.roofAt(-99, 174) > 0);
 city.arrays.wall_bld.fill(0);
+assert.equal(ramblaCorner(city),null);
 assert.deepEqual(solanoDetails(city, new Ground(city)), []);

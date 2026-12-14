@@ -10,7 +10,7 @@ function barsTexture() {
   g.clearRect(0, 0, 64, 128);
   g.fillStyle = '#ffffff';
   for (let x = 4; x < 64; x += 16) g.fillRect(x, 0, 4, 128);   // 4 bars per tile (tile = 0.5 m)
-  g.fillRect(0, 0, 64, 6);                                    // top rail
+  g.fillRect(0, 0, 64, 6); // top rail
   g.fillRect(0, 122, 64, 6);                                  // bottom rail
   const t = new THREE.CanvasTexture(c);
   t.wrapS = THREE.RepeatWrapping;
@@ -32,12 +32,19 @@ function hedgeTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d');
-  g.fillStyle = '#3d5a2a'; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = '#27391b'; g.fillRect(0, 0, 128, 128);
   let s = 3; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-  for (let i = 0; i < 900; i++) {
-    const v = 60 + Math.floor(rnd() * 70);
-    g.fillStyle = `rgb(${v * 0.6 | 0},${v},${v * 0.45 | 0})`;
-    g.beginPath(); g.ellipse(rnd() * 128, rnd() * 128, 3, 1.6, rnd() * 3.14, 0, 6.28); g.fill();
+  // Layer leafy clusters across tile boundaries, then add small highlights.
+  for (let i=0;i<1650;i++) {
+    const broad = i<160;
+    const x = rnd()*128, y = rnd()*128, r = broad ? 5+rnd()*8 : 1+rnd()*2;
+    const v = broad ? 39+rnd()*46 : 36+rnd()*80;
+    const a = rnd()*Math.PI;
+    g.fillStyle = `rgb(${Math.floor(v*.74)},${Math.floor(v)},${Math.floor(v*.37)})`;
+    for (const dx of [0,x<64?128:-128]) for (const dy of [0,y<64?128:-128]) {
+      if (x+dx < -r || x+dx > 128+r || y+dy < -r || y+dy > 128+r) continue;
+      g.beginPath(); g.ellipse(x+dx,y+dy,r,r*.58,a,0,Math.PI*2); g.fill();
+    }
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -58,11 +65,39 @@ class Builder {
   slab(a, b, za, zb, h0, h1, t, color, uScale = 1) {
     const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
     const nx = -dy / L * t / 2, ny = dx / L * t / 2;
-    this.quad(a, b, za, zb, h0, h1, L * uScale, color, [nx, ny]);
-    this.quad(b, a, zb, za, h0, h1, L * uScale, color, [-nx, -ny]);
+    this.quad(a, b, za, zb, h0, h1, L * uScale, color, [-nx, -ny]);
+    this.quad(b, a, zb, za, h0, h1, L * uScale, color, [nx, ny]);
+    // Close the exposed ends, including those next to entrances.
+    this.quad([a[0]+nx,a[1]+ny], [a[0]-nx,a[1]-ny], za, za, h0,h1,t*uScale,color);
+    this.quad([b[0]-nx,b[1]-ny], [b[0]+nx,b[1]+ny], zb, zb, h0,h1,t*uScale,color);
     // top
     const T = [[a[0] + nx, a[1] + ny, za + h1], [b[0] + nx, b[1] + ny, zb + h1], [b[0] - nx, b[1] - ny, zb + h1], [a[0] - nx, a[1] - ny, za + h1]];
-    for (const k of [0, 1, 2, 0, 2, 3]) { const p = toThree(...T[k]); this.pos.push(p.x, p.y, p.z); this.uv.push(0, 0); this.col.push(...color); }
+    for (const k of [0, 2, 1, 0, 3, 2]) { const p = toThree(...T[k]); this.pos.push(p.x, p.y, p.z); this.uv.push(k===1 || k===2 ? L*uScale : 0, k>=2 ? t : 0); this.col.push(...color); }
+  }
+  // A clipped hedge has a sunlit crown and a shaded foot. Preserve the
+  // fence endpoints and ground slope, with a small bevel along both sides.
+  hedge(a,b,za,zb,bottom,top,width) {
+    const dx=b[0]-a[0], dy=b[1]-a[1], length=Math.hypot(dx,dy);
+    if (length<.001) return;
+    const r=width/2, bevel=width*.17;
+    const section=[[-r,bottom,.42],[-r,top-bevel,.79],[-r+bevel,top,1.12],
+      [r-bevel,top,1.12],[r,top-bevel,.79],[r,bottom,.42]];
+    const vertex = (i,end,cap=false) => {
+      const [off,h,shade]=section[i];
+      const [x,y] = end ? b : a;
+      const point=toThree(x-dy*off/length,y+dx*off/length,(end?zb:za)+h);
+      this.pos.push(point.x,point.y,point.z);
+      this.uv.push(cap ? (off+r)*.8 : end*length*.8, (h-bottom+off*.48)*.8);
+      this.col.push(shade,shade,shade);
+    };
+    for (let i=0;i<5;i++) {
+      vertex(i,0); vertex(i,1); vertex(i+1,1);
+      vertex(i,0); vertex(i+1,1); vertex(i+1,0);
+    }
+    for (let i=1;i<5;i++) {
+      vertex(0,0,true); vertex(i,0,true); vertex(i+1,0,true);
+      vertex(0,1,true); vertex(i+1,1,true); vertex(i,1,true);
+    }
   }
   geometry() {
     const g = new THREE.BufferGeometry();
@@ -80,8 +115,11 @@ export function buildHouses(h) {
   for (const [x0, y0, z0, x1, y1, z1, kind, r, g, b] of h.fences) {
     const a = [x0, y0], c = [x1, y1];
     const col = [r, g, b].map((v) => Math.pow(v, 2.2));
-    if (kind === 2) {
-      hedges.slab(a, c, z0, z1, -0.2, 1.3, 0.6, [1, 1, 1], 0.8);
+    if (kind === 3) {
+      walls.slab(a, c, z0, z1, -.25, .68, .22, col);
+      hedges.hedge(a,c,z0,z1,.66,1.53,.46);
+    } else if (kind === 2) {
+      hedges.hedge(a,c,z0,z1,-.2,1.3,.6);
     } else if (kind === 0) {
       walls.slab(a, c, z0, z1, -0.3, 0.75, 0.2, col);
       rails.quad(a, c, z0, z1, 0.75, 1.65, Math.hypot(x1 - x0, y1 - y0) / 0.5, [1, 1, 1]);
@@ -98,13 +136,13 @@ export function buildHouses(h) {
   // gates: dark metal with bars; vehicle gates wider
   const gates = new Builder(), garages = new Builder();
   for (const [x, y, z, ang, w, kind] of h.gates) {
-    const dx = Math.cos(ang) * w / 2, dy = -Math.sin(ang) * w / 2;   // along the fence (angle faces the street)
+    const dx = Math.cos(ang) * w / 2, dy = Math.sin(ang) * w / 2;   // along the fence (angle faces the street)
     const a = [x - dx, y - dy], b = [x + dx, y + dy];
     gates.quad(a, b, z, z, 0.02, kind ? 1.8 : 1.9, w / 0.5, [1, 1, 1]);
   }
   for (const [x, y, z, ang, w] of h.garages) {
-    const dx = Math.cos(ang) * w / 2, dy = -Math.sin(ang) * w / 2;
-    const nx = Math.sin(ang) * 0.04, ny = Math.cos(ang) * 0.04;      // just in front of the wall
+    const dx = Math.cos(ang) * w / 2, dy = Math.sin(ang) * w / 2;
+    const nx = Math.sin(ang) * 0.04, ny = -Math.cos(ang) * 0.04;      // just in front of the wall
     garages.quad([x - dx + nx, y - dy + ny], [x + dx + nx, y + dy + ny], z, z, 0.0, 2.3, 1, [1, 1, 1]);
   }
   add(gates, new THREE.MeshStandardMaterial({ color: 0x23272a, map: barsTexture(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.6 }));

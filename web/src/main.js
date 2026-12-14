@@ -219,7 +219,8 @@ async function main() {
   const ground = new Ground(city);
 
   const atmosphere = new Atmosphere(renderer, scene);
-  scene.add(...solanoDetails(city, ground, uniforms.uNight));
+  const surveyed = solanoDetails(city, ground, uniforms.uNight);
+  scene.add(...surveyed);
   flattenSetbacks(city, ground);
   const beach = beachAccess(city, ground);
   if (beach.length) scene.add(...beach);
@@ -243,7 +244,7 @@ async function main() {
   const lights = new TrafficLights(props.lights || [], props.network || []);
   scene.add(...lights.meshes);
   const traffic = new Traffic(props.network || [], models, lights, Number(params.get('traffic') ?? 12), ground);
-  scene.add(...traffic.meshes);
+  if (traffic.meshes.length) scene.add(...traffic.meshes);
   const people = new Pedestrians(props.walkways || [], Number(params.get('people') ?? (QUALITY === 'high' ? 160 : 70)));
   scene.add(...people.meshes);
   scene.add(...buildFurniture(props.furniture));
@@ -251,7 +252,7 @@ async function main() {
   scene.add(buildCables(props.cables));
   scene.add(...buildBuildingDetails(props.bdetails));
   scene.add(...buildPalms(props.palms));
-  scene.add(...buildHouses(pruneSolanoHouses(props.houses)));
+  scene.add(...buildHouses(pruneSolanoHouses(props.houses, surveyed, ground)));
 
   attachFog(scene);
   buildLampMap(lampHeads(props.lamps, ground), ground);
