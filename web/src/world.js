@@ -1,5 +1,6 @@
 // Static world: terrain, buildings with procedural facades, streets, sea, surrounding filler city.
 import * as THREE from 'three';
+import { Water } from 'three/addons/objects/Water.js';
 
 // Local (x east, y north, z up) -> three.js (x, z, -y)
 export const toThree = (x, y, z) => new THREE.Vector3(x, z, -y);
@@ -148,10 +149,13 @@ function loadTiled(name, srgb = true) {
 function addGroundDetail(material, repeat) {
   const grass = loadTiled('leafy_grass_diff', false), sand = loadTiled('coast_sand_01_diff', false);
   const grain = makeDetailTexture();
+  material.userData.uTime = { value: 0 };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uGrass: { value: grass }, uSand: { value: sand }, uGrain: { value: grain },
-      uRepeat: { value: new THREE.Vector2(repeat[0], repeat[1]) } });
-    shader.fragmentShader = 'uniform sampler2D uGrass;\nuniform sampler2D uSand;\nuniform sampler2D uGrain;\nuniform vec2 uRepeat;\n' +
+      uRepeat: { value: new THREE.Vector2(repeat[0], repeat[1]) }, uTime: material.userData.uTime });
+    shader.vertexShader = 'varying vec3 vWP;\n' + shader.vertexShader.replace('#include <worldpos_vertex>',
+      '#include <worldpos_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = 'uniform sampler2D uGrass;\nuniform sampler2D uSand;\nuniform sampler2D uGrain;\nuniform vec2 uRepeat;\nuniform float uTime;\nvarying vec3 vWP;\n' +
       shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       {
         vec3 o = diffuseColor.rgb;
@@ -171,7 +175,16 @@ function addGroundDetail(material, repeat) {
         float d1 = texture2D(uGrain, wuv / 2.5).r;
         c *= mix(1.0, d1 * 2.0, 0.35 * fade * (1.0 - grassMask));
         float l2 = dot(c, vec3(0.299, 0.587, 0.114));
-        diffuseColor.rgb = max(mix(vec3(l2), c, 1.12), 0.0);
+        c = max(mix(vec3(l2), c, 1.12), 0.0);
+        // shoreline: wet, darker sand just above the water and a moving foam line at the edge
+        float wet = 1.0 - smoothstep(0.05, 0.9, vWP.y);
+        c *= mix(1.0, 0.62, wet * step(-0.3, vWP.y));
+        float wave = sin(vWP.x * 0.21 + vWP.z * 0.13 + uTime * 0.9) * 0.12 + sin(vWP.x * 0.05 - uTime * 0.35) * 0.08;
+        float edge = vWP.y - (0.12 + wave);
+        float foamN = texture2D(uGrain, vWP.xz * 0.08 + vec2(uTime * 0.02, 0.0)).r;
+        float foam = (1.0 - smoothstep(0.0, 0.16, abs(edge))) * smoothstep(0.42, 0.6, foamN + 0.15);
+        c = mix(c, vec3(0.85, 0.86, 0.84), foam * 0.85);
+        diffuseColor.rgb = c;
       }`);
   };
 }
@@ -195,6 +208,18 @@ function localToThreeArray(src) {
     out[i] = src[i]; out[i + 1] = src[i + 2]; out[i + 2] = -src[i + 1];
   }
   return out;
+}
+
+function faceUp(posLocal, index) {
+  // local coords are z-up: flip any triangle whose normal points down
+  const idx = index.slice();
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+    const ux = posLocal[b] - posLocal[a], uy = posLocal[b + 1] - posLocal[a + 1];
+    const vx = posLocal[c] - posLocal[a], vy = posLocal[c + 1] - posLocal[a + 1];
+    if (ux * vy - uy * vx < 0) { const tmp = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = tmp; }
+  }
+  return idx;
 }
 
 function indexedGeometry(posLocal, index) {
@@ -373,8 +398,28 @@ vec3 facadePalette(float s, bool tower) {
   else c = vec3(0.80, 0.70, 0.58);
   return pow(c, vec3(2.2));
 }
+// Interior mapping: trace the view ray into a box room behind the window and shade the face it hits.
+// cell: position inside the room front (0..1, 0..1); dims: room width, height, depth (m); r: ray in (along, up, into).
+vec3 roomColor(vec2 cell, vec3 dims, vec3 r, float h) {
+  vec3 d = r / dims;
+  d.z = max(d.z, 1e-3);
+  float tx = d.x > 0.0 ? (1.0 - cell.x) / max(d.x, 1e-4) : cell.x / max(-d.x, 1e-4);
+  float ty = d.y > 0.0 ? (1.0 - cell.y) / max(d.y, 1e-4) : cell.y / max(-d.y, 1e-4);
+  float tz = 1.0 / d.z;
+  float t = min(min(tx, ty), tz);
+  vec3 p = vec3(cell, 0.0) + d * t;
+  vec3 wallC = mix(vec3(0.62, 0.58, 0.52), vec3(0.50, 0.56, 0.60), step(0.5, h)) * (0.8 + 0.4 * fract(h * 7.3));
+  vec3 c;
+  if (t == tz) c = wallC * (0.75 + 0.25 * p.y);                       // back wall
+  else if (t == ty && d.y < 0.0) c = vec3(0.32, 0.22, 0.15) * (0.6 + 0.4 * p.z); // wooden floor
+  else if (t == ty) c = vec3(0.85, 0.84, 0.80);                       // ceiling
+  else c = wallC * 0.78;                                               // side walls
+  if (t == tz && p.y < 0.45 && abs(p.x - 0.5) < 0.3 + 0.1 * fract(h * 3.1)) c *= 0.45; // furniture silhouette
+  return c * mix(1.0, 0.5, clamp(p.z, 0.0, 1.0));
+}
 float facadeWin;
 vec2 facadeCell;
+vec3 facadeRoom;
 float facadeShop;
 float recess;
 `;
@@ -390,16 +435,26 @@ const FACADE_FRAGMENT_MAIN = /* glsl */`
   float texFade = clamp(1.0 - length(vViewPosition) / 180.0, 0.0, 1.0);
   bool brick = !tower && seed >= 0.40 && seed < 0.55;
   if (brick) wallCol = mix(wallCol, pow(texture2D(uBrick, vMapUv).rgb, vec3(2.2)) * 0.95, texFade);
-  else wallCol *= mix(vec3(1.0), plaster / 0.58, 0.55 * texFade);
+  else wallCol *= mix(1.0, dot(plaster, vec3(0.2126, 0.7152, 0.0722)) / 0.105, 0.5 * texFade); // luminance detail only
   float rel = vRel;
   facadeWin = 0.0; facadeShop = 0.0; recess = 1.0;
   float detail;
+  // view ray in the wall's frame (view space): along the wall (+u), up, and into the building
+  vec3 nV = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
+  vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  vec3 tV = normalize(cross(upV, nV));
+  vec3 rayV = normalize(-vViewPosition); // camera -> fragment (vViewPosition points back to the camera)
+  vec3 rayW = vec3(dot(rayV, tV), dot(rayV, upV), dot(rayV, -nV));
+  vec2 roomCell = vec2(0.0);
+  vec3 roomDims = vec3(3.0);
   if (rel < 3.6) {
     float sp = 4.2;
     float x = vU / sp;
     facadeWin = band(fract(x), 0.10, 0.90) * band(rel, 0.25, 2.85);
     facadeCell = vec2(floor(x), -1.0);
     facadeShop = 1.0;
+    roomCell = vec2(fract(x), clamp(rel / 3.6, 0.0, 1.0));
+    roomDims = vec3(sp, 3.6, 6.0);
     detail = clamp(1.0 - fwidth(x) * 3.0, 0.0, 1.0);
     wallCol *= 0.72;
   } else {
@@ -413,6 +468,9 @@ const FACADE_FRAGMENT_MAIN = /* glsl */`
     recess = tower ? 1.0 : 1.0 - smoothstep(0.66, 0.86, fyv);
     if (!tower) wallCol *= 1.0 + 0.18 * band(fyv, 0.20, 0.26) * wx; // window sill
     facadeCell = vec2(floor(x), floor(r));
+    roomCell = vec2(fract(x), fract(r));
+    roomDims = vec3(sp * (tower ? 2.0 : 1.0), fh, tower ? 5.0 : 4.0);
+    if (tower) roomCell.x = fract(x * 0.5);
     detail = clamp(1.0 - max(fwidth(x), fwidth(r)) * 2.5, 0.0, 1.0);
     if (tower) wallCol *= 1.0 + 0.10 * band(fract(r), -0.1, 0.10);
   }
@@ -421,13 +479,19 @@ const FACADE_FRAGMENT_MAIN = /* glsl */`
   wallCol *= mix(0.55, 1.0, smoothstep(0.0, 1.2, rel));
   wallCol *= 0.94 + 0.12 * fHash(vec2(floor(rel * 0.5), seed * 31.0));
   float h1 = fHash(facadeCell + seed * 97.0);
+  facadeRoom = vec3(0.04);
   vec3 glass = vec3(0.025, 0.035, 0.045) * (0.7 + 0.6 * h1) * mix(0.45, 1.0, recess);
+  if (detail > 0.05 && rayW.z > 0.0) {
+    facadeRoom = roomColor(roomCell, roomDims, rayW, h1);
+    if (facadeShop > 0.5) facadeRoom *= vec3(1.1, 1.05, 0.95);
+    // rooms are darker than the street by day; fade to plain glass with distance
+    glass = mix(glass, facadeRoom * 0.55 * mix(0.6, 1.0, recess), detail);
+  }
   if (!tower && h1 > 0.72) glass = mix(glass, vec3(0.30, 0.27, 0.22) * 0.25, 0.6); // closed blinds
-  if (facadeShop > 0.5) glass = vec3(0.03, 0.03, 0.03);
   diffuseColor.rgb = mix(wallCol, glass, facadeWin);
-  float glassRough = tower ? 0.06 : 0.18;
+  float glassRough = tower ? 0.05 : 0.08;
   roughnessFactor = mix(0.88, glassRough, facadeWin);
-  metalnessFactor = mix(0.0, tower ? 0.85 : 0.5, facadeWin);
+  metalnessFactor = mix(0.0, tower ? 0.55 : 0.0, facadeWin);
 #ifdef FACADE_DEBUG
   diffuseColor.rgb = vec3(mod(floor(vU), 2.0), mod(floor(rel), 2.0), 0.0) * 0.8 + 0.1; roughnessFactor = 1.0; metalnessFactor = 0.0;
 #endif
@@ -441,7 +505,7 @@ const FACADE_EMISSIVE = /* glsl */`
   float litProb = facadeShop > 0.5 ? 0.5 : 0.26;
   float lit = step(1.0 - litProb, h2) * facadeWin * uNight;
   vec3 warm = mix(vec3(1.0, 0.72, 0.42), vec3(0.85, 0.9, 1.0), step(0.8, fHash(facadeCell + 7.0)));
-  totalEmissiveRadiance += warm * lit * (0.35 + 0.6 * fract(h2 * 13.0)) * (facadeShop > 0.5 ? 1.4 : 1.0);
+  totalEmissiveRadiance += warm * lit * (0.15 + facadeRoom * 1.4) * (0.6 + 0.8 * fract(h2 * 13.0)) * (facadeShop > 0.5 ? 1.4 : 1.0);
 }
 `;
 
@@ -512,8 +576,16 @@ export function buildBuildings(city, ortho, uniforms) {
 // ---------- streets ----------
 
 // CC0 PBR set from Poly Haven (diffuse, OpenGL normal, roughness); falls back to the canvas texture if missing.
-function pbrMaterial(name, fallback, { color = 0xffffff, normalScale = 1 } = {}) {
+function pbrMaterial(name, fallback, { color = 0xffffff, normalScale = 1, neutral = null } = {}) {
   const mat = new THREE.MeshStandardMaterial({ map: fallback, roughness: 0.9, color });
+  if (neutral) { // keep the texture's pattern but replace its hue/brightness with a target color (linear)
+    const target = new THREE.Color(neutral);
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uNeutral = { value: target };
+      shader.fragmentShader = 'uniform vec3 uNeutral;\n' + shader.fragmentShader.replace('#include <map_fragment>',
+        '#include <map_fragment>\n diffuseColor.rgb = uNeutral * dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) / 0.11;');
+    };
+  }
   const loader = new THREE.TextureLoader();
   const load = (kind, srgb, slot) => loader.load(`./textures/${name}_${kind}_1k.jpg`, (t) => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -534,13 +606,13 @@ export function buildStreets(city) {
   const specs = [
     ['road', pbrMaterial('asphalt_02', asphalt, { color: 0xd8d8d8, normalScale: 0.8 }), 3.0],
     ['road_concrete', pbrMaterial('concrete_pavement', tiles, { color: 0xd2d0cb, normalScale: 0.8 }), 3.6],
-    ['sidewalk', pbrMaterial('concrete_tiles', tiles, { color: 0xe6e3dc }), 1.85],
+    ['sidewalk', pbrMaterial('concrete_tiles', tiles, { neutral: 0x9d9a93 }), 1.85],
     ['curb', new THREE.MeshStandardMaterial({ color: 0x9a9893, roughness: 0.85 }), null],
   ];
   const meshes = specs.map(([key, mat, scale]) => {
     if (!a[`${key}_idx`]) return null;
     const posKey = key === 'road_concrete' ? 'road_pos' : `${key}_pos`;
-    const g = indexedGeometry(a[posKey], a[`${key}_idx`]);
+    const g = indexedGeometry(a[posKey], key === 'curb' ? a[`${key}_idx`] : faceUp(a[posKey], a[`${key}_idx`]));
     if (scale) g.setAttribute('uv', new THREE.BufferAttribute(worldUV(g.attributes.position.array, city.size, scale), 2));
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat);
@@ -573,15 +645,33 @@ function buildMarkings(city) {
 
 // ---------- sea ----------
 
-export function buildSea() {
+// Río de la Plata: planar reflections (Water addon) on high quality, a cheaper normal-mapped plane otherwise.
+export function buildSea(quality = 'high') {
+  if (quality === 'high') {
+    const normals = new THREE.TextureLoader().load('./textures/waternormals.jpg');
+    normals.wrapS = normals.wrapT = THREE.RepeatWrapping;
+    const water = new Water(new THREE.PlaneGeometry(6000, 6000), {
+      textureWidth: 1024, textureHeight: 1024, waterNormals: normals, sunDirection: new THREE.Vector3(0.3, 0.6, 0.3),
+      sunColor: 0xfff2dd, waterColor: 0x2f4640, distortionScale: 2.2, fog: true, alpha: 1.0,
+    });
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = -0.05;
+    water.material.uniforms.size.value = 3.0;
+    water.userData.noAO = true;
+    water.userData.update = (t, sunDir, sunColor) => {
+      water.material.uniforms.time.value = t * 0.6;
+      if (sunDir) water.material.uniforms.sunDirection.value.copy(sunDir);
+      if (sunColor) water.material.uniforms.sunColor.value.copy(sunColor);
+    };
+    return water;
+  }
   const normal = makeWaterNormalTexture();
   normal.repeat.set(600, 600);
   const mat = new THREE.MeshStandardMaterial({
-    color: 0x285a66, roughness: 0.12, metalness: 0.0, normalMap: normal,
+    color: 0x2f4640, roughness: 0.12, metalness: 0.0, normalMap: normal,
     normalScale: new THREE.Vector2(0.12, 0.12), envMapIntensity: 1.1,
   });
-  const g = new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2);
-  const mesh = new THREE.Mesh(g, mat);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), mat);
   mesh.position.y = -0.05;
   mesh.receiveShadow = true;
   mesh.userData.update = (t) => { normal.offset.set(t * 0.004, t * 0.0025); };

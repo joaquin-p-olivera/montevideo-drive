@@ -201,11 +201,13 @@ async function main() {
   const ground = new Ground(city);
 
   const atmosphere = new Atmosphere(renderer, scene);
-  scene.add(buildTerrain(city, ground, ortho), buildSurroundings(city, ground), buildFillerCity(city, ground));
+  const terrainMesh = buildTerrain(city, ground, ortho);
+  scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
   scene.add(...buildBuildings(city, ortho, uniforms), ...buildStreets(city), buildBalconies(city));
   const clouds = buildClouds();
   scene.add(clouds);
-  const sea = buildSea();
+  const sea = buildSea(QUALITY);
+  sea.userData.noAO = true;
   scene.add(sea);
   props.trees = props.trees.concat(fillerTrees(city, ground));
   setProgress('Cargando autos…');
@@ -334,7 +336,8 @@ async function main() {
     const player = mode === 'car' ? car : drone;
     player.update(dt, input);
     player.applyCamera(camera, dt);
-    sea.userData.update(elapsed);
+    sea.userData.update(elapsed, atmosphere.sunDir, atmosphere.sun.color);
+    terrainMesh.material.userData.uTime.value = elapsed;
     lights.update(elapsed);
     traffic.update(dt, elapsed);
     atmosphere.follow(camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(60)));
@@ -364,6 +367,7 @@ async function main() {
       return [car.pos.x, car.pos.y, car.heading, car.v];
     },
     hour(h) { setHour(h); frame(0.016); },
+    nearTallest(dx, dy, z, lz) { setMode('drone'); drone.place(T.x + dx, T.y + dy, z, T.x, T.y, lz ?? z); frame(0.016); },
     streetView(k = 0, height = 4) {
       const majors = traffic.graph.edges.filter((e) => e.speed > 10 && e.length > 60);
       const e = majors[k % majors.length], i = Math.floor(e.pts.length / 2);

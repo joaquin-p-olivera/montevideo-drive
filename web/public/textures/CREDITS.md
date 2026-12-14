@@ -12,3 +12,5 @@ All textures are CC0 (public domain) from [Poly Haven](https://polyhaven.com), d
 | `gravel_concrete_*` | [Gravel Concrete](https://polyhaven.com/a/gravel_concrete) | Dario Barresi, Charlotte Baglioni | 2.1 m |
 | `leafy_grass_*` | [Leafy Grass](https://polyhaven.com/a/leafy_grass) | Charlotte Baglioni | 2.0 m |
 | `coast_sand_01_*` | [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) | Rob Tuytel | 15 m |
+
+`waternormals.jpg` comes from the [three.js examples](https://github.com/mrdoob/three.js/tree/dev/examples/textures) (MIT license).

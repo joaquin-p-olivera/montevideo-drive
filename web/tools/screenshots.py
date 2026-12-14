@@ -27,6 +27,12 @@ VIEWS = {
     "street1": ["app.streetView(0)"],
     "street2": ["app.streetView(3)"],
     "street3": ["app.streetView(6, 2.5)"],
+    "rambla_top": ["app.hour(18.4)", "app.streetView(0, 45)"],
+    "interiors": ["app.hour(18.4)", "app.nearTallest(25, -45, 22, 30)"],
+    "interiors_low": ["app.hour(18.4)", "app.nearTallest(-90, -60, 8, 12)"],
+    "facade": ["app.streetView(6, 12)"],
+    "nightstreet": ["app.hour(21.5)", "app.streetView(6, 6)"],
+    "shore": ["app.hour(18.4)", "app.nearTallest(150, -560, 12, -20)"],
     "close": ["app.view(-40, 230, 25, -1, 280, 40)"],
     "night": ["app.hour(21.5)", "app.view(170, -420, 90, -10, 240, 30)"],
 }
