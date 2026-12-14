@@ -38,10 +38,10 @@ function decodeArray(buffer, meta) {
   return new ctor(buffer, offset, count);
 }
 
-export async function loadCity(base, onProgress) {
-  const manifest = await (await fetch(`${base}/city.json`)).json();
+export async function loadCity(base, onProgress, buildId = 'dev') {
+  const manifest = await (await fetch(`${base}/city.json?v=${buildId}`)).json();
   // geometry ships as base64 text (the host only serves text/image/media types)
-  const b64 = new TextDecoder().decode(await fetchWithProgress(`${base}/city.b64.txt`, onProgress));
+  const b64 = new TextDecoder().decode(await fetchWithProgress(`${base}/city.b64.txt?v=${buildId}`, onProgress));
   const bin = atob(b64);
   const buffer = new ArrayBuffer(bin.length);
   const view = new Uint8Array(buffer);
@@ -49,6 +49,7 @@ export async function loadCity(base, onProgress) {
   const arrays = {};
   for (const [name, meta] of Object.entries(manifest.arrays)) arrays[name] = decodeArray(buffer, meta);
   console.info('[data] city arrays', Object.keys(arrays).length, 'buildings', manifest.buildings.length);
+  console.info('[app] build', buildId);
   return { ...manifest, arrays };
 }
 

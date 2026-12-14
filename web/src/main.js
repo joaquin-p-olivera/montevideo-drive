@@ -14,6 +14,8 @@ import { buildProps } from './props.js';
 import { Car, Drone, Input } from './player.js';
 
 const ASSETS = './assets';
+const BUILD_ID = window.BUILD_ID || 'dev';
+const withVersion = (url) => `${url}?v=${BUILD_ID}`;
 const params = new URLSearchParams(location.search);
 const TEST_MODE = params.has('test');
 const log = (...a) => console.info('[app]', ...a);
@@ -183,10 +185,10 @@ async function main() {
 
   setProgress('Cargando ciudad…', 0);
   const [city, ortho] = await Promise.all([
-    loadCity(ASSETS, (f) => setProgress('Cargando ciudad…', f)),
-    loadTexture(`${ASSETS}/ortho.jpg`),
+    loadCity(ASSETS, (f) => setProgress('Cargando ciudad…', f), BUILD_ID),
+    loadTexture(withVersion(`${ASSETS}/ortho.jpg`)),
   ]);
-  const props = await (await fetch(`${ASSETS}/props.json`)).json();
+  const props = await (await fetch(withVersion(`${ASSETS}/props.json`))).json();
   ortho.colorSpace = THREE.SRGBColorSpace;
   ortho.anisotropy = renderer.capabilities.getMaxAnisotropy();
   setProgress('Armando escena…');
