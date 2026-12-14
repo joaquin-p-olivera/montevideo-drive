@@ -4,7 +4,7 @@
 // image-based sky light of every standard material is tinted toward neutral instead (diffuse and specular).
 import * as THREE from 'three';
 
-export const SKY_BALANCE = new THREE.Vector3(1.0, 0.94, 0.8);
+export const SKY_BALANCE = new THREE.Vector3(1.0, 0.84, 0.64);
 
 const chunk = THREE.ShaderChunk.lights_fragment_maps;
 if (!chunk.includes('SKY_BALANCE')) {
