@@ -4,6 +4,7 @@ import { shopGlass } from './shop-glass.js';
 // and to the right of that axis (t). See pipeline/solano.md for evidence.
 import { shopSigns } from './solano-signs.js';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const origin = [-33.72234, 116.12997];
 const north = [-0.59271852, 0.80540968];
@@ -67,7 +68,7 @@ function addRetailCorner(city, ground, rows) {
     const x = (i % ground.nx + .5)*ground.cell - ground.w/2 - origin[0];
     const y = ground.h/2 - (Math.floor(i/ground.nx) + .5)*ground.cell - origin[1];
     const s = x*north[0] + y*north[1], t = x*north[1] - y*north[0];
-    if (s >= 69 && s <= 102 && t < -7 && t > -33) correction.push([i,s,t]);
+    if (s >= 69 && s <= 102 && t < -7 && t > -38) correction.push([i,s,t]);
     if (s >= 73 && s <= 94 && t >= -29 && t <= -11) infill.push(i);
   }
   if (infill.length && infill.every(i => !ground.roofTop[i])) {
@@ -77,8 +78,13 @@ function addRetailCorner(city, ground, rows) {
     const base = grade(86,-11);
     ground.height = ground.height.slice();
     ground.roofTop = ground.roofTop.slice();
+    ground.flags = ground.flags.slice();
+    const inInfill = new Set(infill);
     for (const [k,s,t] of correction) {
       if (!ground.roofTop[k]) ground.height[k] = Math.min(ground.height[k], grade(s,t));
+      // Sidewalk around the shops has no IM mesh: mark it paved so the terrain shows plain paving,
+      // not the orthophoto of the roof that leaked into the DTM.
+      if (!inInfill.has(k)) ground.flags[k] |= 4;
     }
     // Curb vertices share XY but not Z. Apply the same displacement to
     // the upper and lower vertices so the curb keeps its vertical face.
@@ -88,12 +94,30 @@ function addRetailCorner(city, ground, rows) {
       for (let k=0; k<points.length; k+=3) {
         const x = points[k]-origin[0], y = points[k+1]-origin[1];
         const s = x*north[0] + y*north[1], t = x*north[1] - y*north[0];
-        if (s<69 || s>102 || t>=-7 || t<=-33) continue;
+        if (s<69 || s>102 || t>=-7 || t<=-38) continue;
         const xy = points[k] + ',' + points[k+1];
         shifts.set(xy, Math.max(shifts.get(xy) ?? 0, points[k+2] - grade(s,t) - .02));
         affected.push([k,xy]);
       }
       for (const [k,xy] of affected) points[k+2] -= shifts.get(xy);
+    }
+    // The IM sidewalk layer has no polygon in front of the Rivera side of the shops: pave it with the
+    // same sidewalk mesh, from the shop front to just short of the curb, following the corrected grade.
+    {
+      const pos = Array.from(city.arrays.sidewalk_pos), idx = Array.from(city.arrays.sidewalk_idx);
+      const S0 = 94.12, S1 = 100.2, T0 = -37, T1 = -10.6, step = .5;
+      const ns = Math.ceil((S1 - S0) / step), nt = Math.ceil((T1 - T0) / step);
+      const first = pos.length / 3;
+      for (let j = 0; j <= nt; j++) for (let i = 0; i <= ns; i++) {
+        const [px, py] = point(S0 + (S1 - S0) * i / ns, T0 + (T1 - T0) * j / nt);
+        pos.push(px, py, ground.heightAt(px, py) + .03);
+      }
+      for (let j = 0; j < nt; j++) for (let i = 0; i < ns; i++) {
+        const a = first + j * (ns + 1) + i, b = a + 1, c = a + ns + 1, d = c + 1;
+        idx.push(a, b, c, b, d, c);
+      }
+      city.arrays.sidewalk_pos = Float32Array.from(pos);
+      city.arrays.sidewalk_idx = Uint32Array.from(idx);
     }
     rows.push([null,73,-11,84,-11,4.4,shops,-1,4.4,base],
               [null,84,-11,94,-11,4.8,express,-1,4.8,base],
@@ -158,6 +182,8 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     }
     if (id !== null) anchors.push(id);
   }
+  const rivera = rows.find(([id,,,,,,build]) => id === null && build === expressSide);
+  if (rivera) details.push(...gridoDisc(rivera, ground, night));
   if (signs.length) details.push(shopSigns(signs, night));
   if (openings.length) details.push(shopGlass(openings, night));
   function batch(items, material, geometry) {
@@ -558,24 +584,78 @@ function seafront(box, bay, w) {
   }
 }
 
+// Round Grido sign on a short arm at the corner end of the Rivera facade, faces along the street.
+function gridoDisc(row, ground, night) {
+  const [, s, t, end, offset, , , side, , base] = row;
+  const [x0, y0] = point(s, t), [x1, y1] = point(end, offset);
+  const w = Math.hypot(x1 - x0, y1 - y0), dx = (x1 - x0) / w, dy = (y1 - y0) / w;
+  const u = w - 0.9, out = 0.95;
+  const x = x0 + dx * u - side * dy * out, y = y0 + dy * u + side * dx * out;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#0a4fa3'; g.beginPath(); g.arc(128, 128, 126, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#ffffff'; g.lineWidth = 10; g.beginPath(); g.arc(128, 128, 112, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#ffffff'; g.font = 'bold italic 78px sans-serif'; g.textAlign = 'center'; g.fillText('Grido', 128, 154);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.MeshStandardMaterial({ map, roughness: .4 });
+  face.onBeforeCompile = shader => {
+    shader.uniforms.shopNight = night;
+    shader.fragmentShader = 'uniform float shopNight;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * shopNight * .7;');
+  };
+  const rim = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: .5 });
+  // Two lettered faces (one per direction of travel) on a thin white rim; plane normals run along the facade.
+  const theta = Math.atan2(dx, -dy);
+  const faces = [0, Math.PI].map(turn => {
+    const c = new THREE.CircleGeometry(.48, 40);
+    c.translate(0, 0, .051);
+    c.rotateY(theta + turn);
+    return c;
+  });
+  const ring = new THREE.CylinderGeometry(.48, .48, .1, 40, 1, true);
+  ring.rotateX(Math.PI / 2);
+  ring.rotateY(theta);
+  const disc = new THREE.Mesh(mergeGeometries([...faces, ring].map(q => q.toNonIndexed()), true), [face, face, rim]);
+  disc.position.set(x, base + 3.05, -y);
+  disc.name = 'Grido disc';
+  // Bracket from the fascia to the top of the disc.
+  const armGeo = new THREE.BoxGeometry(out + .1, .06, .06);
+  armGeo.translate(-(out + .1) / 2, 0, 0);
+  armGeo.rotateY(Math.atan2(side * dx, -side * dy));
+  const arm = new THREE.Mesh(armGeo, new THREE.MeshStandardMaterial({ color: 0x2b2b2e, roughness: .6, metalness: .4 }));
+  arm.position.set(x, base + 3.55, -y);
+  arm.name = 'Grido arm';
+  disc.castShadow = arm.castShadow = true;
+  return [disc, arm];
+}
+
 // Approximate retail envelope from the orthophoto, independent of the IM mesh.
-function shops(box, bay, w) {
+function shops(box, bay, w, sign) {
   box(w/2,-.85,-9,w,5.25,18,0x897460);
   for (const u of [w*.25,w*.75]) bay(u,.02,w*.44,2.86,.24,3);
   box(w*.25,2.88,.72,w*.5,.83,1.51,0x423931);
   box(w*.75,2.88,.72,w*.5,.83,1.51,0x903636);
+  // Pharmacy on the first bay; the letters stay clear of the pier between the bays.
+  sign('Farmashop',3.3,1.49,'#423931','#ffffff',w*.25,w*.5-.5,.62);
 }
 
 function express(box, bay, w, sign) {
   box(w/2,-.85,-9,w,5.65,18,ivory);
   bay(w/2,.1,w-.81,2.87,.23,4);
   box(w/2,3.07,.32,w,1.71,.73,0x29292c);
-  sign('express',3.61,.71,'#252427','#ffffff');
+  sign('TaTa express',3.61,.71,'#c8102e','#ffffff',w/2,w-1.2,.86);
 }
 
-function expressSide(box, bay, w) {
+function expressSide(box, bay, w, sign, threshold) {
   box(w/2,3.07,.32,w,1.71,.73,0x29292c);
-  bay(w/2,.3,w-1.6,2.52,.16,6);
+  // Sill just above the sidewalk at mid facade (it used to stand on a 30 cm plinth along Rivera).
+  const sill = Math.max(.05, Math.min(.3, threshold() + .08));
+  bay(w/2,sill,w-1.6,2.82-sill,.16,6);
+  // Rivera side: supermarket name along the band, ice-cream shop at the corner.
+  sign('TaTa',3.61,.71,'#29292c','#ffffff',w*.38,4.2,.8);
+  sign('Grido',3.61,.71,'#0a4fa3','#ffffff',w-2.4,3.6,.8);
 }
 
 function towerLobby(box, bay, w) {

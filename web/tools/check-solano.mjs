@@ -6,7 +6,7 @@ import { loadCity, Ground } from '../src/data.js';
 import { solanoDetails } from '../src/solano.js';
 
 globalThis.fetch = async path => new Response(await readFile(new URL(path, import.meta.url)));
-globalThis.document = { createElementNS: () => ({addEventListener(){}}), createElement: () => ({getContext: () => ({fillRect(){},fillText(){}})}) };
+globalThis.document = { createElementNS: () => ({addEventListener(){}}), createElement: () => ({getContext: () => new Proxy({}, {get: () => () => {}})}) };
 const city = await loadCity('../public/assets');
 const roofs = city.arrays.roof_top.slice();
 const ground = new Ground(city);
@@ -40,7 +40,7 @@ for (const mesh of [glazing[0], sign]) {
 }
 assert.ok(sign.material.map.isCanvasTexture);
 assert.deepEqual(sign.userData.labels.slice().sort(), [
-  "Las Brisas", "Bocatti", "express", "laika", "ÓPTICA", "FIAMBRERÍA SAN PEDRO", "HURACÁN", "ACTITUD", "OLAPLEX",
+  "Las Brisas", "Bocatti", "TaTa express", "TaTa", "Grido", "Farmashop", "laika", "ÓPTICA", "FIAMBRERÍA SAN PEDRO", "HURACÁN", "ACTITUD", "OLAPLEX",
 ].sort());
 assert.ok(sign.geometry.attributes.uv.array.every(v => v >= 0 && v <= 1));
 assert.deepEqual(parts.userData.solanoAnchors.sort((a, b) => a - b), [

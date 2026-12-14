@@ -27,8 +27,15 @@ export function shopSigns(panels, night) {
       ctx.fillText('CARNICERÍA',512,y+44);
       ctx.font = '900 59px sans-serif';
       ctx.fillText(text,512,y+99);
+    } else if (text === 'TaTa express') {
+      ctx.font = '900 86px sans-serif';
+      ctx.fillText('TaTa',400,y+92);
+      ctx.font = 'bold italic 54px sans-serif';
+      ctx.fillText('express',640,y+92);
     } else {
-      if (text === 'Bocatti' || text === 'express') ctx.font = 'bold italic 83px sans-serif';
+      if (text === 'Bocatti' || text === 'express' || text === 'Grido') ctx.font = 'bold italic 83px sans-serif';
+      if (text === 'TaTa') ctx.font = '900 84px sans-serif';
+      if (text === 'Farmashop') ctx.font = 'bold 70px sans-serif';
       if (text === 'ACTITUD') ctx.font = '70px serif';
       if (text === 'OLAPLEX') ctx.font = '52px sans-serif';
       ctx.fillText(text,512,y+88,950);
