@@ -6,6 +6,7 @@ import { loadCity, Ground } from '../src/data.js';
 import { solanoDetails, pruneSolanoHouses } from '../src/solano.js';
 
 globalThis.fetch = async path => new Response(await readFile(new URL(path, import.meta.url)));
+globalThis.Path2D = class {};
 globalThis.document = { createElementNS: () => ({addEventListener(){}}), createElement: () => ({getContext: () => new Proxy({}, {get: (_, key) => key === "measureText" ? text => ({width: text.length * 48}) : () => {}})}) };
 const city = await loadCity('../public/assets');
 const roofs = city.arrays.roof_top.slice();

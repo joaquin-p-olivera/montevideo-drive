@@ -429,7 +429,12 @@ function bakery(box, bay, w, sign) {
   box(w/2,.12,.4,w-.64,.13,.14,steel);
   box(w/2,2.86,1.26,w,.25,2.54,0x705446);
   box(w/2,3.06,2.39,w,.86,.27,0xc5ac89);
-  sign('Las Brisas',3.49,2.55,'#d6bf9a','#762e28');
+  sign('Las Brisas',3.49,2.55,'#d6bf9a','#8e293b');
+  // Fabric rolls and bottom piping underneath the sign in the 2026 view.
+  for (const u of [w*.25,w*.75]) {
+    box(u,2.55,2.28,w*.5-.06,.39,.12,0xb9ac9a);
+    box(u,2.52,2.30,w*.5-.04,.045,.15,0x8d7968);
+  }
   for (let i=0; i<7; i++) box(w/2,2.36+i*.073,.4,w-.24,.052,.08,steel);
 }
 
