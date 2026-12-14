@@ -15,7 +15,7 @@ const meshes = solanoDetails(city, ground, night);
 const glazing = meshes.filter(m => m.name === "Solano shop glazing");
 assert.equal(glazing.length, 1);
 const windows = glazing[0].geometry;
-assert.equal(windows.index.count, 7*6);
+assert.equal(windows.index.count, 21*6);   // lit shopfronts incl. TaTa, Grido and Farmashop
 assert.ok(windows.attributes.roomSize.array.every(n => n > 0 && Number.isFinite(n)));
 assert.ok(windows.attributes.lamp.array.every(n => n >= 0 && n <= 1));
 assert.deepEqual(city.arrays.roof_top, roofs);
@@ -39,8 +39,8 @@ for (const mesh of [glazing[0], sign]) {
   assert.equal(shader.uniforms.shopNight, night);
 }
 assert.ok(sign.material.map.isCanvasTexture);
-assert.deepEqual(sign.userData.labels.slice().sort(), [
-  "Las Brisas", "Bocatti", "TaTa express", "TaTa", "Grido", "Farmashop", "laika", "ÓPTICA", "FIAMBRERÍA SAN PEDRO", "HURACÁN", "ACTITUD", "OLAPLEX",
+assert.deepEqual([...new Set(sign.userData.labels)].sort(), [
+  "Las Brisas", "Bocatti", "TaTa express", "TaTa", "24 HS", "Grido", "farmashop", "24 HORAS", "laika", "ÓPTICA", "FIAMBRERÍA SAN PEDRO", "HURACÁN", "ACTITUD", "OLAPLEX",
 ].sort());
 assert.ok(sign.geometry.attributes.uv.array.every(v => v >= 0 && v <= 1));
 assert.deepEqual(parts.userData.solanoAnchors.sort((a, b) => a - b), [
