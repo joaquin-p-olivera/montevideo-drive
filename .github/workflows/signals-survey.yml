@@ -1,0 +1,25 @@
+name: Signals and markings survey
+on:
+  push:
+    branches: [data/signals]
+    paths:
+      - pipeline/signals_survey.py
+      - .github/workflows/signals-survey.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Query OSM and Mapillary
+        env:
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: python3 pipeline/signals_survey.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signals-survey
+          path: signals-survey.json
+          retention-days: 7
