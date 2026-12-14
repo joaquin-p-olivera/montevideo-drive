@@ -69,4 +69,4 @@ Controles: arrastrar para mirar, WASD para moverse, C cambia entre dron y auto, 
 
 ## Estado
 
-Demo jugable de un barrio. Pendiente: mejores modelos de árboles y autos, texturas PBR, oclusión ambiental, marcas viales y extender el área a otras zonas de la costa.
+Demo jugable de un barrio. Ya incluye oclusión ambiental (GTAO), nubes, gradación de color, árboles con follaje, balcones en las torres y texturas PBR de Poly Haven (CC0) en calles y veredas. Pendiente: modelos reales de autos, marcas viales, fachadas con más detalle y extender el área a otras zonas de la costa.

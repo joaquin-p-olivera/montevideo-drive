@@ -5,8 +5,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { Ground, loadCity } from './data.js';
-import { buildBuildings, buildFillerCity, buildSea, buildStreets, buildSurroundings, buildTerrain, toThree } from './world.js';
+import { buildBalconies, buildBuildings, buildClouds, buildFillerCity, fillerTrees, buildSea, buildStreets, buildSurroundings, buildTerrain, toThree } from './world.js';
 import { buildProps } from './props.js';
 import { Car, Drone, Input } from './player.js';
 
@@ -70,7 +73,7 @@ class Atmosphere {
     scene.add(this.sun, this.sun.target);
     this.hemi = new THREE.HemisphereLight(0xbfd4ff, 0x5a5040, 0.6);
     scene.add(this.hemi);
-    scene.fog = new THREE.FogExp2(0xb9c7d4, 0.0008);
+    scene.fog = new THREE.FogExp2(0xb9c7d4, 0.0013);
     this.envTarget = null;
     this.night = 0;
   }
@@ -89,12 +92,12 @@ class Atmosphere {
     this.sun.intensity = 3.0 * day;
     if (day < 0.02) { // moonlight
       this.sun.color.set(0x8fa6d6);
-      this.sun.intensity = 0.25;
+      this.sun.intensity = 0.55;
       this.sunDir = new THREE.Vector3(0.4, 0.8, 0.3).normalize();
     }
-    this.hemi.intensity = 0.15 + 0.45 * day;
-    const dayFog = new THREE.Color(0x9fb1c2).lerp(new THREE.Color(0xe0b896), golden * 0.55);
-    const fogColor = new THREE.Color(0x0c1424).lerp(dayFog, day);
+    this.hemi.intensity = 0.3 + 0.3 * day;
+    const dayFog = new THREE.Color(0xa9b9c6).lerp(new THREE.Color(0xe6c3a0), golden * 0.6);
+    const fogColor = new THREE.Color(0x16223a).lerp(dayFog, day);
     this.scene.fog.color.copy(fogColor);
     this.scene.background = day > 0.02 ? null : fogColor;
     this.renderer.toneMappingExposure = 0.62;
@@ -152,6 +155,24 @@ function buildMinimap(ground, onPick) {
   };
 }
 
+// Final look: gentle contrast curve, warm highlights / cool shadows, saturation and vignette (display space).
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, uWarm: { value: 1 }, uNight: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uWarm; uniform float uNight; varying vec2 vUv;
+    void main() {
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l), c, 1.12 - 0.1 * uNight);
+      c = mix(c, c * c * (3.0 - 2.0 * c), 0.35);
+      vec3 shadowTint = vec3(0.92, 0.98, 1.06), lightTint = mix(vec3(1.0), vec3(1.06, 1.01, 0.92), uWarm);
+      c *= mix(shadowTint, lightTint, smoothstep(0.1, 0.8, l));
+      vec2 d = vUv - 0.5;
+      c *= 1.0 - 0.32 * dot(d, d) * 2.0;
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+    }`,
+};
+
 // ---------- main ----------
 
 async function main() {
@@ -173,17 +194,40 @@ async function main() {
 
   const atmosphere = new Atmosphere(renderer, scene);
   scene.add(buildTerrain(city, ground, ortho), buildSurroundings(city, ground), buildFillerCity(city, ground));
-  scene.add(...buildBuildings(city, ortho, uniforms), ...buildStreets(city));
+  scene.add(...buildBuildings(city, ortho, uniforms), ...buildStreets(city), buildBalconies(city));
+  const clouds = buildClouds();
+  scene.add(clouds);
   const sea = buildSea();
   scene.add(sea);
+  props.trees = props.trees.concat(fillerTrees(city, ground));
   const propSet = buildProps(props, ground);
   scene.add(...propSet.meshes);
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
+  const quality = params.get('quality') || 'high';
+  const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight, undefined,
+    { radius: 2.5, distanceExponent: 1.5, thickness: 2.0, scale: 1.2, samples: quality === 'high' ? 16 : 8 });
+  gtao.blendIntensity = 0.9;
+  // leaf cards (alpha-tested), clouds and sky would show up as solid shapes in the AO depth/normal pass
+  const renderOverride = gtao._renderOverride.bind(gtao);
+  gtao._renderOverride = (...args) => {
+    const hidden = [];
+    scene.traverse((o) => { if (o.userData.noAO && o.visible) { o.visible = false; hidden.push(o); } });
+    renderOverride(...args);
+    hidden.forEach((o) => { o.visible = true; });
+  };
+  gtao.enabled = quality !== 'low';
+  composer.addPass(gtao);
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.3, 0.6, 0.9);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+  const grade = new ShaderPass(GradeShader);
+  composer.addPass(grade);
+  composer.addPass(new SMAAPass());
+  atmosphere.sky.userData.noAO = true;
+  clouds.userData.noAO = true;
+  scene.traverse((o) => { if (o.name === 'tree-crowns') o.userData.noAO = true; });
 
   const input = new Input(renderer.domElement);
   const drone = new Drone(ground);
@@ -204,8 +248,15 @@ async function main() {
     uniforms.uNight.value = n;
     propSet.setNight(n);
     car.setNight(n);
-    bloom.strength = 0.25 + 0.75 * n;
-    bloom.threshold = 0.9 - 0.65 * n;
+    bloom.enabled = n > 0.3;
+    bloom.strength = 0.9 * n;
+    bloom.threshold = 0.25;
+    grade.uniforms.uNight.value = n;
+    const golden = 1 - THREE.MathUtils.smoothstep(Math.asin(atmosphere.sunDir.y), 0.05, 0.6);
+    grade.uniforms.uWarm.value = 0.4 + 0.6 * golden;
+    const cm = clouds.userData.material.uniforms;
+    cm.uSun.value.copy(atmosphere.sun.color).multiplyScalar(n > 0.5 ? 0.08 : 1.15);
+    cm.uShade.value.setRGB(0.55, 0.6, 0.68).multiplyScalar(n > 0.5 ? 0.05 : 1);
     ui.time.value = h;
     const hh = Math.floor(h), mm = Math.round((h - hh) * 60);
     ui.timeLabel.textContent = `${String(hh).padStart(2, '0')}:${String(mm % 60).padStart(2, '0')}`;
@@ -254,7 +305,7 @@ async function main() {
     composer.setSize(innerWidth, innerHeight);
   });
 
-  setHour(Number(params.get('hour') || 17.5));
+  setHour(Number(params.get('hour') || 18.4));
   const clock = new THREE.Timer();
   let frames = 0, fpsT = 0, elapsed = 0;
 
@@ -265,7 +316,8 @@ async function main() {
     player.applyCamera(camera, dt);
     sea.userData.update(elapsed);
     atmosphere.follow(camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(60)));
-    if (atmosphere.night > 0.3 && !params.has('direct')) composer.render(dt); else renderer.render(scene, camera);
+    clouds.userData.material.uniforms.uTime.value = elapsed;
+    if (params.has('direct')) renderer.render(scene, camera); else composer.render(dt);
     const yaw = mode === 'car' ? car.heading : drone.yaw;
     minimap(player.pos.x, player.pos.y, yaw);
     ui.hud.textContent = mode === 'car' ? `${Math.round(car.speedKmh)} km/h` : `${Math.round(drone.pos.z - Math.max(ground.heightAt(drone.pos.x, drone.pos.y), 0))} m · vel ${Math.round(drone.speed)}`;

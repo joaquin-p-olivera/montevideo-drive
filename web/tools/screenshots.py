@@ -22,6 +22,7 @@ VIEWS = {
     "towers": ["app.view(130, 120, 55, -1, 280, 45)"],
     "street": ["app.view(%s)"],
     "car": ["app.drive(%s, 6)"],
+    "close": ["app.view(-40, 230, 25, -1, 280, 40)"],
     "night": ["app.hour(21.5)", "app.view(170, -420, 90, -10, 240, 30)"],
 }
 

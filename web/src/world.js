@@ -35,7 +35,7 @@ function speckle(ctx, size, n, rnd, colors, maxR = 1.5) {
 export function makeAsphaltTexture() {
   const rnd = seededRandom(3);
   return canvasTexture(512, (ctx, s) => {
-    ctx.fillStyle = '#3b3c3e';
+    ctx.fillStyle = '#4b4c4f';
     ctx.fillRect(0, 0, s, s);
     for (let i = 0; i < 40; i++) { // large tonal patches (repairs, wear)
       ctx.fillStyle = rnd() < 0.5 ? '#333436' : '#45464a';
@@ -216,7 +216,7 @@ export function buildSurroundings(city, ground) {
   const [W, H] = city.size;
   const ext = 2600, step = 40, n = Math.round(ext * 2 / step) + 1;
   const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3);
-  const land = new THREE.Color(0x6f7566), sand = new THREE.Color(0xb7a98a);
+  const land = new THREE.Color(0x56664a), sand = new THREE.Color(0xc2b08c);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = -ext + i * step, y = -ext + j * step, k = (j * n + i) * 3;
     const inner = Math.abs(x) < W / 2 - 2 && Math.abs(y) < H / 2 - 2;
@@ -279,11 +279,11 @@ export function buildFillerCity(city, ground) {
       if (isSeaOutside(city, coast, x, y - 120)) continue; // keep the rambla strip free
       const tall = rnd() < 0.08;
       boxes.push({ x, y, z: hb - 0.6, w: 12 + rnd() * 16, d: 12 + rnd() * 18,
-        h: tall ? 28 + rnd() * 35 : 6 + rnd() * 12, shade: 0.32 + rnd() * 0.22 });
+        h: tall ? 28 + rnd() * 35 : 6 + rnd() * 12, shade: 0.5 + rnd() * 0.25 });
     }
   }
   const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0xe8dccb, roughness: 0.9 });
   const mesh = new THREE.InstancedMesh(geo, mat, boxes.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
   boxes.forEach((b, i) => {
@@ -457,12 +457,29 @@ export function buildBuildings(city, ortho, uniforms) {
 
 // ---------- streets ----------
 
+// CC0 PBR set from Poly Haven (diffuse, OpenGL normal, roughness); falls back to the canvas texture if missing.
+function pbrMaterial(name, fallback, { color = 0xffffff, normalScale = 1 } = {}) {
+  const mat = new THREE.MeshStandardMaterial({ map: fallback, roughness: 0.9, color });
+  const loader = new THREE.TextureLoader();
+  const load = (kind, srgb, slot) => loader.load(`./textures/${name}_${kind}_1k.jpg`, (t) => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    mat[slot] = t;
+    if (slot === 'roughnessMap') mat.roughness = 1;
+    if (slot === 'normalMap') mat.normalScale.set(normalScale, normalScale);
+    mat.needsUpdate = true;
+  }, undefined, () => console.warn('[world] texture missing', name, kind));
+  load('diff', true, 'map'); load('nor', false, 'normalMap'); load('rough', false, 'roughnessMap');
+  return mat;
+}
+
 export function buildStreets(city) {
   const a = city.arrays;
   const asphalt = makeAsphaltTexture(), tiles = makeSidewalkTexture();
   const specs = [
-    ['road', new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.92, color: 0xbfbfbf }), 9],
-    ['sidewalk', new THREE.MeshStandardMaterial({ map: tiles, roughness: 0.9 }), 3.2],
+    ['road', pbrMaterial('asphalt_02', asphalt, { color: 0xd8d8d8, normalScale: 0.8 }), 3.0],
+    ['sidewalk', pbrMaterial('concrete_tiles', tiles, { color: 0xe6e3dc }), 1.85],
     ['curb', new THREE.MeshStandardMaterial({ color: 0x9a9893, roughness: 0.85 }), null],
   ];
   return specs.map(([key, mat, scale]) => {
@@ -482,8 +499,8 @@ export function buildSea() {
   const normal = makeWaterNormalTexture();
   normal.repeat.set(600, 600);
   const mat = new THREE.MeshStandardMaterial({
-    color: 0x163840, roughness: 0.1, metalness: 0.0, normalMap: normal,
-    normalScale: new THREE.Vector2(0.18, 0.18), envMapIntensity: 0.7,
+    color: 0x285a66, roughness: 0.12, metalness: 0.0, normalMap: normal,
+    normalScale: new THREE.Vector2(0.12, 0.12), envMapIntensity: 1.1,
   });
   const g = new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2);
   const mesh = new THREE.Mesh(g, mat);
@@ -523,4 +540,81 @@ export function buildClouds() {
   mesh.renderOrder = -1;
   mesh.userData.material = mat;
   return mesh;
+}
+
+// ---------- tower balconies ----------
+
+// Segments of each tower's outline, taken from its full-height wall triangles (local coords).
+function towerOutlineSegments(city) {
+  const a = city.arrays, segs = new Map();
+  for (let t = 0; t < a.wall_bld.length; t += 3) {
+    const b = city.buildings[a.wall_bld[t]];
+    if (!b[3]) continue;
+    const p = [0, 1, 2].map((k) => [a.wall_pos[(t + k) * 3], a.wall_pos[(t + k) * 3 + 1], a.wall_pos[(t + k) * 3 + 2]]);
+    const zs = p.map((v) => v[2]);
+    if (Math.max(...zs) - Math.min(...zs) < b[1] * 0.6) continue; // only walls spanning most of the tower height
+    // the two vertices farthest apart in plan form the wall segment
+    let best = null;
+    for (const [i, j] of [[0, 1], [0, 2], [1, 2]]) {
+      const d = Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]);
+      if (!best || d > best.d) best = { d, i, j };
+    }
+    if (best.d < 2.5) continue;
+    const e1 = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]], e2 = [p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]];
+    const nx = e1[1] * e2[2] - e1[2] * e2[1], ny = e1[2] * e2[0] - e1[0] * e2[2];
+    const nl = Math.hypot(nx, ny) || 1;
+    const A = p[best.i], B = p[best.j];
+    const key = [A[0], A[1], B[0], B[1]].map((v) => Math.round(v * 2)).sort().join(',') + ':' + a.wall_bld[t];
+    if (!segs.has(key)) segs.set(key, { ax: A[0], ay: A[1], bx: B[0], by: B[1], nx: nx / nl, ny: ny / nl, b });
+  }
+  return [...segs.values()];
+}
+
+export function buildBalconies(city) {
+  const segs = towerOutlineSegments(city);
+  const slabs = [], DEPTH = 1.1, FLOOR = 3.0;
+  for (const s of segs) {
+    const len = Math.hypot(s.bx - s.ax, s.by - s.ay);
+    const [base, height, seed] = s.b;
+    // balconies mostly face the view (south/east/west); each tower gets its own pattern
+    if (s.ny > 0.35 || len > 28) continue;
+    const everyOther = seed > 0.5;
+    for (let z = base + 3.6 + FLOOR, k = 0; z < base + height - 2.5; z += FLOOR, k++) {
+      if (everyOther && k % 2) continue;
+      slabs.push({ cx: (s.ax + s.bx) / 2 + s.nx * DEPTH / 2, cy: (s.ay + s.by) / 2 + s.ny * DEPTH / 2, z, len, angle: Math.atan2(s.nx, -s.ny) });
+    }
+  }
+  const slabGeo = new THREE.BoxGeometry(1, 0.18, DEPTH);
+  const railGeo = new THREE.BoxGeometry(1, 1.0, 0.04).translate(0, 0.59, DEPTH / 2 - 0.02);
+  const slabMesh = new THREE.InstancedMesh(slabGeo, new THREE.MeshStandardMaterial({ color: 0xe8e6e1, roughness: 0.8 }), slabs.length);
+  const railMesh = new THREE.InstancedMesh(railGeo, new THREE.MeshStandardMaterial({
+    color: 0x6f8290, roughness: 0.15, metalness: 0.5, transparent: true, opacity: 0.6, depthWrite: false }), slabs.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  slabs.forEach((sl, i) => {
+    q.setFromAxisAngle(up, sl.angle);
+    m.compose(toThree(sl.cx, sl.cy, sl.z), q, new THREE.Vector3(Math.max(sl.len - 0.3, 0.5), 1, 1));
+    slabMesh.setMatrixAt(i, m);
+    railMesh.setMatrixAt(i, m);
+  });
+  slabMesh.castShadow = true; slabMesh.receiveShadow = true;
+  railMesh.userData.noAO = true;
+  const group = new THREE.Group();
+  group.add(slabMesh, railMesh);
+  console.info('[world] balcony segments', segs.length, 'slabs', slabs.length);
+  return group;
+}
+
+// Scattered trees on the surrounding land so the outskirts don't read as bare slopes.
+export function fillerTrees(city, ground) {
+  const [W, H] = city.size;
+  const coast = coastLines(city, ground);
+  const rnd = seededRandom(77), out = [];
+  for (let i = 0; i < 2600; i++) {
+    const x = (rnd() - 0.5) * 1400, y = (rnd() - 0.5) * 1800;
+    if (Math.abs(x) < W / 2 + 6 && Math.abs(y) < H / 2 + 6) continue;
+    if (isSeaOutside(city, coast, x, y - 15)) continue;
+    const h = 6 + rnd() * 8;
+    out.push([x, y, Math.max(ground.heightAt(x, y), 1.5) - 0.6, h, 2.5 + rnd() * 2.5, 'default']);
+  }
+  return out;
 }
