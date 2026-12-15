@@ -85,7 +85,16 @@ function trunkGeometry(near) {
   const branch=(a,b,r0,r1,sides)=>{
     const axis=b.clone().sub(a);
     const g=new THREE.CylinderGeometry(r1,r0,axis.length(),sides,1,true);
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP,axis.normalize()));
+    if (sides === 10) {
+      // Shear the two trunk sections so the rings meet in one horizontal
+      // plane. Rotating each cylinder independently exposed a wedge of sky.
+      const p = g.attributes.position;
+      for (let i=0; i<p.count; i++) {
+        const f = p.getY(i) > 0 ? .5 : -.5;
+        p.setXYZ(i,p.getX(i)+axis.x*f,axis.y*f,p.getZ(i)+axis.z*f);
+      }
+      g.computeVertexNormals();
+    } else g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP,axis.normalize()));
     const mid=a.clone().lerp(b,.5);
     parts.push(g.translate(mid.x,mid.y,mid.z));
   };
@@ -93,7 +102,7 @@ function trunkGeometry(near) {
   const fork=new THREE.Vector3(-.035,.48,.028);
   if (near) {
     branch(root,base,.105,.067,10);
-    branch(base,fork,.068,.049,10);
+    branch(base,fork,.067,.049,10);
   } else branch(root,fork,.07,.049,6);
   for(let i=0;i<5;i++){
     const a=i*2.4;
