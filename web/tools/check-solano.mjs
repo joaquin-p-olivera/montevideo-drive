@@ -1,3 +1,4 @@
+import { blocks, blockFronts, blockName } from '../src/buceo-blocks.js';
 import * as THREE from 'three';
 import { InstanceCuller } from '../src/cull.js';
 import { readFile } from 'node:fs/promises';
@@ -54,14 +55,14 @@ const finish = parts.geometry.attributes.finishData;
 assert.equal(finish.count,parts.count);
 assert.ok(finish.array.every(Number.isFinite));
 const kinds = Array.from({length: parts.count}, (_,i) => finish.getX(i));
-assert.equal(kinds.filter(v => v === 2).length,31);
-assert.equal(kinds.filter(v => v === 3).length,35);
-assert.equal(kinds.filter(v => v === 5).length,13);
+assert.equal(kinds.filter(v => v === 2).length,74);
+assert.equal(kinds.filter(v => v === 3).length,103);
+assert.equal(kinds.filter(v => v === 5).length,145);
 assert.equal(kinds.filter(v => v === 7).length,1);
-assert.equal(kinds.filter(v => v === 6).length,125);
+assert.equal(kinds.filter(v => v === 6).length,398);
 const grilles = meshes.at(-3), rails = meshes.at(-4);
-assert.equal(rails.count,78);
-assert.equal(grilles.count,99);
+assert.equal(rails.count,124);
+assert.equal(grilles.count,158);
 const exposed = glass.geometry.attributes.exposedGlass;
 assert.equal(exposed.count,glass.count);
 const closed = [];
@@ -108,7 +109,7 @@ assert.deepEqual([...new Set(sign.userData.labels)].sort(), [
   "Carlotta", "Las Brisas", "Bocatti", "TaTa express", "TaTa", "24 HS", "Grido", "farmashop", "24 HORAS", "laika", "ÓPTICA", "FIAMBRERÍA SAN PEDRO", "HURACÁN", "ACTITUD", "OLAPLEX", "PuntoColor",
 ].sort());
 assert.ok(sign.geometry.attributes.uv.array.every(v => v >= 0 && v <= 1));
-assert.deepEqual(parts.userData.solanoAnchors.sort((a, b) => a - b), [
+assert.deepEqual(parts.userData.solanoAnchors.filter(id=>!blockName(id)).sort((a, b) => a - b), [
   287, 460, 460, 460, 500, 514, 514, 565, 565, 565, 566, 568, 592, 592, 592, 592, 593, 597, 597, 597, 597, 606, 607, 607, 608, 616, 618, 618, 618, 622, 622, 622, 725, 745, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 900, 903, 903, 903, 903, 903, 903, 903, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1048, 1050, 1052, 1054, 1058, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209, 1211, 1213, 1215, 1217, 1224, 1225, 1226, 1226, 1227, 1229, 1230, 1232,
 ]);
 // Each outer edge of the Farmashop paving must coincide in XYZ with
@@ -173,8 +174,16 @@ assert.equal(housing(608,128.65,266.66),false);
 assert.ok(housing(608,135.53,257.32));
 assert.equal(housing(980,130,245),false);
 assert.deepEqual(verdiDetails(bdetails,[]),bdetails);
+assert.equal(parts.userData.blockSegments.length,97);
+assert.equal(new Set(parts.userData.solanoAnchors).size,159);
+for (const [id,s,t,end,offset] of blockFronts) {
+  assert.ok(housing(id,...posForBlock((s+end)/2,(t+offset)/2)),String(id));
+}
+function posForBlock(s,t) {
+  return [-33.72234-.59271852*s+.80540968*t,116.12997+.80540968*s+.59271852*t];
+}
 const revised=verdiDetails(bdetails,meshes);
-assert.equal(bdetails.awnings.length-revised.awnings.length,8);
+assert.equal(bdetails.awnings.length-revised.awnings.length,16);
 assert.deepEqual(revised.tanks,bdetails.tanks);
 for (const [id,count] of [
   [460,2],[565,1],[566,2],[1052,2],[1054,2],[1058,1],

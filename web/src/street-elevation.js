@@ -1,0 +1,80 @@
+import { BRICK, GRILLE, METAL, PLASTER, RAIL, SHUTTER, STONE, TIMBER } from './exterior.js';
+
+const zinc=0x737674, dark=0x393b3c, cream=0xd6d0bd, shadow=0x292729;
+
+// The wall follows the original roof chord, even under a pitched roof.
+// Place openings below its low end, using a common datum on sloping lots.
+export function streetElevation([id,plane,finish,tint,levels,trim,doors,lower,upper=[],gate]) {
+  const [s,t,end,offset,h0,h1]=plane;
+  function build(box,bay,w,sign,ground) {
+    const bottom=Math.min(ground(.1),ground(w-.1),ground())-.38;
+    const z=ground(), top=Math.min(h0,h1);
+    const pitch=(top-z)/levels;
+    const face=finish===BRICK ? .15 : .13;
+    const edge=finish===BRICK ? 0xbeb8a9 : cream;
+    const framed=trim==='frame';
+    box(w/2,bottom,0,w,top-bottom-.045,2*face,tint,finish);
+    // Extend only to the measured eave. A sloping flashing hides the
+    // transition between the surveyed mesh and the rendered wall.
+    if(Math.abs(h1-h0)<.5) {
+      const slope=Math.atan2(h1-h0,w);
+      box(w/2,(h0+h1)/2-.165,.127,Math.hypot(w,h1-h0),.13,.31,
+        trim==='plain' ? tint : edge,finish,slope);
+    }
+    if(trim==='plinth' || framed) {
+      box(w/2,bottom,.15,w,z+.53-bottom,.11,0x898379,STONE);
+      box(w/2,z+.53,.2,w,.059,.13,zinc,METAL);
+    }
+    if(framed) {
+      for(const x of [.095,w-.095]) box(x,bottom,.198,.19,top-bottom-.1,.21,edge,PLASTER);
+    }
+    for(let j=1;j<levels;j++) {
+      const y=z+j*pitch;
+      if(trim==='lintel' || framed) box(w/2,y-.13,.22,w,.17,.33,edge,PLASTER);
+      else box(w/2,y-.06,.164,w,.057,.092,zinc,METAL);
+    }
+    function window([x,width],floor) {
+      const tall=floor>0 && framed;
+      const sill=tall ? .28 : Math.min(.95,pitch*.32);
+      const y=z+floor*pitch+sill;
+      const height=Math.min(tall ? 2.25 : 1.81,pitch-sill-.42);
+      bay(x,y,width,height,.203,width>3.7 ? 4 : width>2.35 ? 3 : width>1 ? 2 : 1);
+      if(trim==='lintel' || trim==='hood') {
+        const depth=trim==='hood' && !floor ? .59 : .26;
+        box(x,y+height,.15+depth/2,width+.19,.105,depth,edge,PLASTER);
+      }
+      if(tall) {
+        box(x,y-.13,.37,width+.16,.11,.6,edge,PLASTER);
+        box(x,y,.63,width,.86,.05,dark,RAIL);
+        box(x,y+.86,.63,width,.045,.079,zinc,METAL);
+      } else {
+        const roll=height*(trim==='plain' ? .16 : trim==='plinth' ? .41 : .25);
+        box(x,y+height-roll,.34,width-.086,roll,.057,0xc3c1b6,SHUTTER);
+        if(!floor && (trim==='plinth' || trim==='lintel'))
+          box(x,y,.414,width,height,.04,dark,GRILLE);
+      }
+    }
+    for(const opening of lower) window(opening,0);
+    for(let j=1;j<levels;j++) for(const opening of upper) window(opening,j);
+    if(gate) {
+      const [x,width]=gate, g=ground(x);
+      const height=Math.min(2.46,z+pitch-g-.18);
+      box(x,g-.13,.25,width,height+.13,.18,shadow);
+      box(x,g,.373,width-.13,height-.1,.094,zinc,SHUTTER);
+      box(x,g+height,.32,width+.15,.11,.5,edge,PLASTER);
+    }
+    for(const x of doors) {
+      // At combined entries a street number may project onto the gate.
+      if(gate && Math.abs(gate[0]-x)<gate[1]/2) continue;
+      const g=ground(x), h=Math.min(2.35,z+pitch-g-.19);
+      const timber=levels<=2 && trim!=='plain';
+      box(x,g-.16,.22,1.11,h+.16,.23,shadow);
+      box(x,g,.346,.953,h-.079,.084,timber ? 0x77523f : dark,timber ? TIMBER : METAL);
+      if(!timber) bay(x,g+.34,.78,h-.53,.41,1);
+      box(x+.316,g+.89,.46,.044,.31,.104,0xb4b3ad,METAL);
+      box(x,g-.12,.366,1.21,.15,.51,0x968f81,STONE);
+      if(trim==='hood') box(x,g+h,.45,1.33,.11,.84,edge,PLASTER);
+    }
+  }
+  return [id,s,t,end,offset,h0,build,1,h1];
+}

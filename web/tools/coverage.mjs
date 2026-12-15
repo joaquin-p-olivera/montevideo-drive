@@ -1,3 +1,4 @@
+import { blockName } from '../src/buceo-blocks.js';
 import { riveraSegments } from '../src/rivera-east.js';
 import { coastalFronts } from '../src/rambla-chile.js';
 import { coverageMetrics } from './coverage-metrics.mjs';
@@ -13,7 +14,7 @@ const city = decodeCity(await json('public/assets/city.json'),await read('public
 const { network } = await json('public/assets/props.json');
 const colors = await json('../pipeline/reference/facade_colors.json');
 const { rows } = matchedElevations(city);
-const changes = new Map(rows.map(([id]) => [id,[725,606,568].includes(id)?'Rivera · Diamantis':'Solano y alrededores']));
+const changes = new Map(rows.map(([id]) => [id,blockName(id) || ([725,606,568].includes(id)?'Rivera · Diamantis':'Solano y alrededores')]));
 for (const [id] of coastalFronts) if (changes.has(id)) changes.set(id,'Rambla República de Chile');
 for (const [id,,t] of riveraSegments(rows)) changes.set(id,
   id===597 ? 'Solano, Asamblea y Pasaje 11 de Agosto' : t<190 ? 'Rivera y Arrascaeta' : 'Rivera y Asturias');

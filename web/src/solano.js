@@ -1,3 +1,4 @@
+import { blockFronts, blockName } from './buceo-blocks.js';
 import { riveraEast, riveraSegments, nearFront } from './rivera-east.js';
 import { coastalFronts } from './rambla-chile.js';
 import { southFronts, replacesSouthDetail } from "./solano-south.js";
@@ -22,6 +23,7 @@ const steel = 0x515154, glass = 0x364551, rust = 0x933e30;
 // Endpoints from projected LoD walls. Each builder works in its own wall plane.
 // Positive depth points out into the street. No changes to roof or collision data.
 const elevations = [
+  ...blockFronts,
   ...southFronts,
   ...coastalFronts,
   ...riveraEast,
@@ -463,6 +465,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
   if (murals.length) { const m = shopSigns(murals, {value: 0}); m.name = 'Solano murals'; details.push(m); }
   if (openings.length) details.push(shopGlass(openings, night));
   const segments=riveraSegments(rows);
+  const blockSegments=rows.filter(([id])=>blockName(id)).map(row=>row.slice(0,5));
   if(segments.some(([id,s])=>id===597 && s===196.32)) pavePassage(city);
   function batch(items, material, geometry) {
     const mesh = new THREE.InstancedMesh(geometry, material, items.length);
@@ -472,6 +475,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     });
     mesh.userData.solanoAnchors = anchors;
     mesh.userData.riveraSegments = segments;
+    mesh.userData.blockSegments = blockSegments;
     mesh.userData.streetFronts = replaced;
     mesh.castShadow = mesh.receiveShadow = true;
     details.push(mesh);
@@ -1665,12 +1669,15 @@ function verdiSide(box,bay,w){
 export function verdiWalls(surveyed) {
   const ids=surveyed.find(m=>m.userData.solanoAnchors)?.userData.solanoAnchors || [];
   const segments=surveyed.find(m=>m.userData.riveraSegments)?.userData.riveraSegments || [];
+  const blocks=surveyed.find(m=>m.userData.blockSegments)?.userData.blockSegments || [];
   const matched=new Set([607,608,745].filter(id=>ids.includes(id)));
   for(const [id] of segments) matched.add(id);
+  for(const [id] of blocks) matched.add(id);
   return (id,x,y)=>{
     if (!matched.has(id)) return false;
     const dx=x-origin[0], dy=y-origin[1];
     const s=dx*north[0]+dy*north[1], t=dx*north[1]-dy*north[0];
+    if (blockName(id)) return nearFront(blocks,id,s,t,.35);
     if (id!==607 && id!==608 && id!==745) {
       if (!nearFront(segments,id,s,t,id===597 ? 1.65 : .95)) return false;
       return id===622 ? 'plaster' : true;
@@ -1687,9 +1694,11 @@ export function verdiDetails(details,surveyed) {
   if (!details) return details;
   const ids=surveyed.find(m=>m.userData.solanoAnchors)?.userData.solanoAnchors || [];
   const segments=surveyed.find(m=>m.userData.riveraSegments)?.userData.riveraSegments || [];
+  const blocks=surveyed.find(m=>m.userData.blockSegments)?.userData.blockSegments || [];
   const keep=([x,y])=>{
     const dx=x-origin[0],dy=y-origin[1];
     const s=dx*north[0]+dy*north[1],t=dx*north[1]-dy*north[0];
+    if (nearFront(blocks,null,s,t,.78)) return false;
     if (nearFront(segments,null,s,t,1.24)) return false;
     // Inferred doors sit proud of the wall, including a duplicate pair
     // in the bakery window. Only remove them for the rebuilt street faces.
