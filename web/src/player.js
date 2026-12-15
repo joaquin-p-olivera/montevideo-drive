@@ -1,3 +1,4 @@
+import { wheelPose } from './wheel-contact.js';
 // Player controllers: free-flying drone and an arcade car, both colliding with terrain and buildings.
 import * as THREE from 'three';
 import { carGeometries } from './props.js';
@@ -92,6 +93,7 @@ export class Car {
   constructor(ground, scene, model = null) {
     this.ground = ground;
     this.pos = new THREE.Vector2();
+    this.axles=model?.axles;
     this.z = 0;
     this.heading = 0;
     this.v = 0;
@@ -167,14 +169,10 @@ export class Car {
     this.heading = newHeading;
     if (this.blocked(nx, ny)) { this.heading = prevHeading; this.v *= -0.25; }
     else this.pos.set(nx, ny);
-    const c = Math.cos(this.heading), s = Math.sin(this.heading);
-    const hf = this.ground.heightAt(this.pos.x + c * 1.4, this.pos.y + s * 1.4);
-    const hb = this.ground.heightAt(this.pos.x - c * 1.4, this.pos.y - s * 1.4);
-    this.z = (hf + hb) / 2 + 0.02;
-    this.mesh.position.copy(toThree(this.pos.x, this.pos.y, this.z));
-    this.mesh.rotation.set(0, 0, 0);
-    this.mesh.rotateY(this.heading);
-    this.mesh.rotateZ(Math.atan2(hf - hb, 2.8));
+    const pose=wheelPose(this.ground,this.pos.x,this.pos.y,this.heading,this.axles);
+    this.z=pose.z;
+    this.mesh.position.copy(toThree(this.pos.x,this.pos.y,this.z));
+    this.mesh.rotation.set(pose.roll,this.heading,pose.pitch,'YZX');
   }
 
   applyCamera(camera, dt) {

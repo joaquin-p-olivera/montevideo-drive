@@ -473,5 +473,7 @@ export function buildCarModel(type, near = true) {
     }
     contact.setAttribute('tyreCenter',new THREE.BufferAttribute(patch,2));
   }
+  // Keep placement metadata out of the enumerable geometry groups.
+  Object.defineProperty(result,'axles',{value:[t.wb/2,width(t.wb/2)-.132]});
   return result;
 }

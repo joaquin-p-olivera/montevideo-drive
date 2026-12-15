@@ -1,3 +1,4 @@
+import { wheelPose } from './wheel-contact.js';
 import { urbanBus } from './urban-bus.js';
 // Light traffic on the real street network, plus traffic lights that cars obey.
 import * as THREE from 'three';
@@ -392,7 +393,8 @@ export class Traffic {
         car.mesh.rotation.set(0,car.heading,Math.atan2(front-rear,6),'YZX');
         continue;
       }
-      car.fleet.setPose(car.slot, x, y, this.ground.heightAt(x, y) + 0.02, car.heading, eye);
+      const pose=wheelPose(this.ground,x,y,car.heading,car.fleet.axles);
+      car.fleet.setPose(car.slot,x,y,pose.z,car.heading,eye,pose.pitch,pose.roll);
     }
     for (const f of this.fleets.values()) f.commit();
   }

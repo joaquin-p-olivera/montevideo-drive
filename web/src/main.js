@@ -1,3 +1,4 @@
+import { roadSampler } from './wheel-contact.js';
 import { treeTextures } from './tree-textures.js';
 import { climates, exposure, filmLUT } from './weather.js';
 import { rainMirror, roadUniforms, loadDetail } from './rain.js';
@@ -310,6 +311,7 @@ async function main() {
   ortho.anisotropy = renderer.capabilities.getMaxAnisotropy();
   setProgress('Armando escena…');
   const ground = new Ground(city);
+  ground.roadAt=roadSampler(city.arrays);
 
   const atmosphere = new Atmosphere(renderer, scene);
   const surveyed = solanoDetails(city, ground, uniforms.uNight);

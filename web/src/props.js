@@ -1,3 +1,4 @@
+import { wheelPose } from './wheel-contact.js';
 import { animateCrown } from './canopy.js';
 import { orientParked, blocksBusStop } from './street-rules.js';
 // Instanced street props: trees, street lamps (+ night light pools), parked cars, containers, bus stops (busstops.js).
@@ -403,7 +404,7 @@ function buildBoxes(items, geo, mat) {
   return mesh;
 }
 
-export function buildParkedCars(cars, models, stops = []) {
+export function buildParkedCars(cars, models, stops = [], ground) {
   const allowed = c => clearVerdiApproach(c) && !blocksBusStop(c, stops);
   const names = CAR_MODELS.filter((n) => n !== 'taxi' && models[n]);
   if (!names.length) return buildCars(cars.filter(allowed));
@@ -418,7 +419,10 @@ export function buildParkedCars(cars, models, stops = []) {
     const colors = list.map(c => MODEL_COLORS[c[4] % MODEL_COLORS.length]);
     for (const level of model.far ? [model, model.far] : [model]) {
       const fleet = new CarFleet(level, list.length, { colors, parked: true });
-      list.forEach(([x, y, z, heading], i) => fleet.setPose(i, x, y, z + 0.02, heading));
+      list.forEach(([x,y,z,heading],i)=>{
+        const pose=ground ? wheelPose(ground,x,y,heading,model.axles) : {z};
+        fleet.setPose(i,x,y,pose.z,heading,pose.pitch,pose.roll);
+      });
       fleet.commit();
       for (const mesh of fleet.meshes) {
         mesh.frustumCulled = true;
@@ -456,7 +460,7 @@ export function buildProps(props, ground, models = {}, signals = [], detail) {
   const meshes = [
     ...buildTrees(pruneTrees(props.trees, signals), props.species,detail),
     ...lamps.meshes,
-    ...buildParkedCars(orientParked(props.cars,props.network || []), models, props.stops),
+    ...buildParkedCars(orientParked(props.cars,props.network || []), models, props.stops, ground),
     buildBoxes(props.containers, container, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.55 })),
     ...stops.meshes,
   ];

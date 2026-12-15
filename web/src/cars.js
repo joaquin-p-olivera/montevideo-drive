@@ -152,9 +152,9 @@ export class CarFleet {
     this._s = new THREE.Vector3(1, 1, 1);
   }
 
-  setPose(i, x, y, z, heading, pitch = 0) {
+  setPose(i, x, y, z, heading, pitch = 0, roll = 0) {
     this._p.set(x, z, -y);
-    this._e.set(0, heading, pitch);
+    this._e.set(roll, heading, pitch);
     this._q.setFromEuler(this._e);
     this._m.compose(this._p, this._q, this._s);
     for (const m of this.meshes) m.setMatrixAt(i, this._m);
@@ -167,6 +167,7 @@ export class CarFleet {
 // from their live poses and preserve colour and plate by original slot.
 export class MovingFleet {
   constructor(model,colors) {
+    this.axles=model.axles;
     this.colors=colors.map(c=>new THREE.Color(c));
     this.batches=[model,model.far].filter(Boolean).map(geometry=>{
       const fleet=new CarFleet(geometry,colors.length,{colors});
@@ -178,13 +179,13 @@ export class MovingFleet {
     this.distant=new Uint8Array(colors.length);
   }
 
-  setPose(id,x,y,z,heading,eye) {
+  setPose(id,x,y,z,heading,eye,pitch,roll) {
     const far=eye && this.batches.length>1 &&
       (x-eye.x)**2+(y+eye.z)**2+(z-eye.y)**2>(this.distant[id]?48:55)**2;
     this.distant[id]=far?1:0;
     const batch=this.batches[this.distant[id]];
     const i=batch.used++;
-    batch.fleet.setPose(i,x,y,z,heading);
+    batch.fleet.setPose(i,x,y,z,heading,pitch,roll);
     batch.fleet.paint?.setColorAt(i,this.colors[id]);
     if(batch.plate) batch.plate.setX(i,this.tiles[id]);
   }
