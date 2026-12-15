@@ -13,10 +13,12 @@ def observation(key, x, color=(1.1, 1., .9)):
 
 class MapillaryTest(unittest.TestCase):
     def test_view_quality(self):
-        a = observation("1", 0)
+        a = dict(observation("1", 0), captured_at=1704067200000)
         for b in [observation("1", 5), observation("2", 1), observation("3", 3, (.5, 1., 1.5))]:
             self.assertIsNone(m.summarize([a, b]))
         row = m.summarize([a, a, observation("2", 4), observation("3", 8)])
+        self.assertEqual(row["sources"][0], {"imageId":"1", "capturedDateUTC":"2024-01-01"})
+        self.assertIsNone(row["sources"][1]["capturedDateUTC"])
         self.assertEqual((row["photos"], row["samples"], row["confidence"]), (3, 36, "higher"))
 
     def test_wall_and_building_export(self):
@@ -25,7 +27,7 @@ class MapillaryTest(unittest.TestCase):
         seen = {0: [observation("1", 0), observation("2", 3)],
                 1: [observation("3", 5), observation("4", 10), observation("5", 8)]}
         model = {"house": ({"parcel": "32"}, poly)}
-        walls, rows = m.export_rows(["house"], segments, seen, model)
+        walls, rows = m.export_rows(["house"], segments, seen, model, STRtree([]), STRtree([poly]))
         self.assertEqual(len(set(w["wallId"] for w in walls)), 2)
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["photos"], 3)
@@ -39,7 +41,7 @@ class MapillaryTest(unittest.TestCase):
             images, truncated = m.inventory([580300, 6137800, 580310, 6137810], "secret")
             self.assertTrue(truncated)
             self.assertEqual(list(images), ["12"])
-            self.assertEqual(fake.call_count, 6)
+            self.assertEqual(fake.call_count, 15)
         for url in ("http://graph.mapillary.com", "https://graph.mapillary.com.example.org", "https://localhost"):
             with self.assertRaises(ValueError):
                 m.fetch(url, "secret")
@@ -64,3 +66,17 @@ class MapillaryTest(unittest.TestCase):
                                              [0]*len(polygons), STRtree(polygons)))
         self.assertEqual(len(run(walls)), 3)
         self.assertFalse(run(walls+[box(-8,5,8,7)]))
+
+    def test_frontage_requires_clear_path(self):
+        segment = (0, np.array([0.,0.]), np.array([6.,0.]), np.array([0.,1.]))
+        roads = STRtree([box(-5, 10, 12, 16)])
+        self.assertEqual(m.frontage(segment, roads, STRtree([])), "likely-street")
+        self.assertEqual(m.frontage(segment, roads, STRtree([box(-1,3,7,6)])), "unconfirmed")
+        self.assertEqual(m.frontage(segment, STRtree([]), STRtree([])), "unconfirmed")
+
+    def test_full_page_without_cursor_is_refined(self):
+        pages = [{"data": [{"id":str(i)} for i in range(200)]}] + [{"data":[{"id":"201"}]}]*4
+        with patch.object(m, "fetch", side_effect=pages):
+            images, truncated = m.inventory([580300, 6137800, 580310, 6137810], "secret")
+        self.assertFalse(truncated)
+        self.assertEqual(len(images), 201)

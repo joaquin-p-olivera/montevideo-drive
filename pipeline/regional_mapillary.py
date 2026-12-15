@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from io import BytesIO
 import json
 import logging
@@ -17,7 +18,7 @@ import numpy as np
 from PIL import Image
 from pyproj import Transformer
 from scipy.spatial import cKDTree
-from shapely import STRtree, box
+from shapely import LineString, Point, STRtree, box, polygons
 
 import facade_photos as photos
 import facades
@@ -28,7 +29,7 @@ from regional_world import GRID, digest, encoded, read, require
 import world_grid
 
 LOG = logging.getLogger("regional_mapillary")
-PILOT = ("x-29_y-12", "x-24_y-12", "x1_y-9")
+PILOT = ("x-29_y-12", "x-24_y-12", "x0_y-9", "x1_y-9")
 PROJECT = Transformer.from_crs("EPSG:4326", GRID["crs"], always_xy=True)
 INVERSE = Transformer.from_crs(GRID["crs"], "EPSG:4326", always_xy=True)
 GRAPH = "https://graph.mapillary.com/"
@@ -65,18 +66,28 @@ def fetch(url, token=None):
 
 
 def inventory(bounds, token):
-    bbox = INVERSE.transform_bounds(*bounds)
-    url = GRAPH+"images?"+urlencode({"fields": FIELDS, "limit": 200, "bbox": ",".join(map(str, bbox))})
+    # A full page can be silently capped without a paging cursor. Refine once
+    # into four quadrants and report residual saturation instead of claiming completeness.
+    def window(bbox):
+        url = GRAPH+"images?"+urlencode({"fields": FIELDS, "limit": 200, "bbox": ",".join(map(str, bbox))})
+        for _ in range(3):
+            page = fetch(url, token)
+            for item in page["data"]:
+                if str(item["id"]).isascii() and str(item["id"]).isdigit():
+                    images[str(item["id"])] = item
+            url = page.get("paging", {}).get("next")
+            if not url:
+                return len(page["data"]) >= 200
+        return True
+
     images = {}
-    for _ in range(6):
-        page = fetch(url, token)
-        for item in page["data"]:
-            if str(item["id"]).isascii() and str(item["id"]).isdigit():
-                images[str(item["id"])] = item
-        url = page.get("paging", {}).get("next")
-        if not url:
-            break
-    return images, bool(url)
+    bbox = INVERSE.transform_bounds(*bounds)
+    if not window(bbox):
+        return images, False
+    w, s, e, n = bbox
+    x, y = (w+e)/2, (s+n)/2
+    saturated = [window(q) for q in ((w,s,x,y), (x,s,e,y), (w,y,x,n), (x,y,e,n))]
+    return images, any(saturated)
 
 
 def location(item):
@@ -104,7 +115,7 @@ def select(images, tiles, limit):
         chosen = []
         for date, key, xy in sorted(group):
             if all(math.dist(xy, p) >= 2 for p in chosen):
-                options.append((len(chosen)//2, cell, len(chosen)%2, key))
+                options.append((len(chosen)//2, digest(encoded(cell)), len(chosen)%2, key))
                 chosen.append(xy)
     return [images[key] for _, _, _, key in sorted(options)[:limit]]
 
@@ -170,6 +181,42 @@ def context(root, tiles, buildings, target):
     return ids, segments, (arrays, polygons, heights, bases, STRtree(polygons))
 
 
+def road_index(root, tiles, target):
+    """Use actual draped road triangles across boundaries, excluding sidewalks."""
+    extent = box(*target["bounds"]).buffer(100)
+    triangles = []
+    for tile in tiles.values():
+        if not extent.intersects(box(*tile["bounds"])):
+            continue
+        data = (root / tile["assets"]["streets"]["path"]).read_bytes()
+        road = regional_seams.primitives(data).get("road")
+        if road is None:
+            continue
+        vertices, faces = road
+        x, y = tile["bounds"][:2]
+        xy = np.column_stack((x+vertices[:, 0].astype(float), y-vertices[:, 2].astype(float)))
+        triangles.extend(polygons(xy[faces]))
+    return STRtree(triangles)
+
+
+def frontage(segment, roads, obstacles):
+    """Require at least two clear outward rays to the road within 25 m."""
+    _, a, b, normal = segment
+    clear = 0
+    for t in (.25, .5, .75):
+        p = a + (b-a)*t
+        start = Point(p + normal*.05)
+        ray = LineString([start, p + normal*25])
+        hits = roads.query(ray, predicate="intersects")
+        if not len(hits):
+            continue
+        distance = min(start.distance(ray.intersection(roads.geometries[i])) for i in hits)
+        path = LineString([start, ray.interpolate(distance)])
+        if distance > 0 and not len(obstacles.query(path, predicate="intersects")):
+            clear += 1
+    return "likely-street" if clear >= 2 else "unconfirmed"
+
+
 def measure(cam, image, scene):
     """Normalize white balance and lighting against the other visible wall segments."""
     seen = photos.sample_photo(cam, image, *scene)
@@ -210,12 +257,18 @@ def summarize(views):
         return None
     material, tint = facades.from_photo(accepted[0], None, None)
     calibrated = sum(v["rotation"] for v in rows)
+    sources = []
+    for row in rows:
+        stamp = row.get("captured_at")
+        date = (datetime.fromtimestamp(stamp/1000, timezone.utc).date().isoformat()
+                if type(stamp) in (float, int) and 0 < stamp < 4_102_444_800_000 else None)
+        sources.append({"imageId": row["id"], "capturedDateUTC": date})
     return {**result, "estimatedMaterial": material, "tintSRGB": tint,
             "confidence": "higher" if calibrated >= 3 and spread <= .03 else "limited",
-            "rotatedViews": calibrated, "imageIds": sorted(unique)}
+            "rotatedViews": calibrated, "sources": sources}
 
 
-def export_rows(ids, segments, observations, buildings):
+def export_rows(ids, segments, observations, buildings, roads, obstacles):
     walls, best = [], {}
     for k, views in sorted(observations.items()):
         stats = summarize(views)
@@ -225,8 +278,9 @@ def export_rows(ids, segments, observations, buildings):
         bid = ids[index]
         ends = sorted(np.round([a, b], 3).tolist())
         wall_id = digest(encoded([bid, ends]))[:24]
-        walls.append({"buildingId": bid, "wallId": wall_id, "endpoints": ends, **stats})
-        rank = (stats["photos"], -stats["spread"], stats["samples"], wall_id)
+        facing = frontage(segments[k], roads, obstacles)
+        walls.append({"buildingId": bid, "wallId": wall_id, "endpoints": ends, "frontage": facing, **stats})
+        rank = (facing == "likely-street", stats["photos"], -stats["spread"], stats["samples"], wall_id)
         if bid not in best or rank > best[bid][0]:
             best[bid] = (rank, stats)
     rows = []
@@ -235,6 +289,13 @@ def export_rows(ids, segments, observations, buildings):
         rows.append({**stats, "buildingId": bid, "footprint": bid, "padron": record["parcel"],
                      "x": round(poly.centroid.x, 3), "y": round(poly.centroid.y, 3)})
     return sorted(walls, key=lambda r: r["wallId"]), rows
+
+
+def stream_images(selected, token):
+    # Keep at most six decoded frames in memory even if the first request stalls.
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for i in range(0, len(selected), 6):
+            yield from pool.map(lambda item: download(item, token), selected[i:i+6])
 
 
 def process(root, tiles, buildings, sid, limit, token):
@@ -246,27 +307,29 @@ def process(root, tiles, buildings, sid, limit, token):
     skipped = Counter()
     observations = defaultdict(list)
     analyzed = 0
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        for result in pool.map(lambda item: download(item, token), selected):
-            if isinstance(result, str):
-                skipped[result] += 1
-                continue
-            meta, image = result
-            cam = photos.Camera(meta, (0, 0), terrain, PROJECT, image.shape[1], image.shape[0])
-            if not np.isfinite(cam.c).all():
-                skipped["unknown-ground"] += 1
-                continue
-            analyzed += 1
-            for k, chroma, rel, samples, brick in measure(cam, image, scene):
-                if buildings[ids[segments[k][0]]][0]["owner"] == sid:
-                    observations[k].append({"id": str(meta["id"]), "xy": cam.c[:2], "chroma": chroma,
-                                            "rel": rel, "samples": samples, "brick": brick,
-                                            "rotation": bool(meta.get("computed_rotation"))})
-    walls, rows = export_rows(ids, segments, observations, buildings)
+    for result in stream_images(selected, token):
+        if isinstance(result, str):
+            skipped[result] += 1
+            continue
+        meta, image = result
+        cam = photos.Camera(meta, (0, 0), terrain, PROJECT, image.shape[1], image.shape[0])
+        if not np.isfinite(cam.c).all():
+            skipped["unknown-ground"] += 1
+            continue
+        analyzed += 1
+        for k, chroma, rel, samples, brick in measure(cam, image, scene):
+            if buildings[ids[segments[k][0]]][0]["owner"] == sid:
+                observations[k].append({"id": str(meta["id"]), "xy": cam.c[:2], "chroma": chroma,
+                                        "rel": rel, "samples": samples, "brick": brick,
+                                        "captured_at": meta.get("captured_at"),
+                                        "rotation": bool(meta.get("computed_rotation"))})
+    roads = road_index(root, tiles, target)
+    walls, rows = export_rows(ids, segments, observations, buildings, roads, scene[-1])
     report = {"tile": sid, "buildings": len(target["buildingIds"]), "inventory": len(images),
               "truncated": truncated, "selected": len(selected), "analyzed": analyzed,
               "skipped": dict(skipped), "observedSegments": len(observations),
-              "acceptedSegments": len(walls), "matchedBuildings": len(rows)}
+              "acceptedSegments": len(walls), "matchedBuildings": len(rows),
+              "likelyStreet": sum(w["frontage"] == "likely-street" for w in walls)}
     LOG.info("Coverage %s", json.dumps(report, sort_keys=True))
     require(not selected or analyzed or set(skipped) <= {"unsupported-camera", "calibration", "unknown-ground"},
             "All downloads failed")
