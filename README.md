@@ -6,6 +6,8 @@ La demo actual cubre 1,1 × 1,0 km de **Buceo**: More Buceo (Av. Rivera y Av. So
 
 **Demo en línea:** https://joaquin-p-olivera.github.io/montevideo-drive/
 
+**Hoja de ruta y forma de trabajo:** [`docs/ROADMAP.md`](docs/ROADMAP.md) (fases, estimaciones, reglas para agentes); las tareas están en los issues por milestone.
+
 ## Cómo está organizado
 
 ```
