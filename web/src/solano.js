@@ -463,6 +463,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
   if (murals.length) { const m = shopSigns(murals, {value: 0}); m.name = 'Solano murals'; details.push(m); }
   if (openings.length) details.push(shopGlass(openings, night));
   const segments=riveraSegments(rows);
+  if(segments.some(([id,s])=>id===597 && s===196.32)) pavePassage(city);
   function batch(items, material, geometry) {
     const mesh = new THREE.InstancedMesh(geometry, material, items.length);
     items.forEach(([matrix, color], i) => {
@@ -1475,6 +1476,45 @@ function arcadePavement(city) {
   city.coveredPavement=covered;
   city.arcadeEdge=stations.map(s=>[s,pos[3*edge.get(s)+2]]);
   return city.arcadeEdge;
+}
+
+// Short apron beside the stepped gable. Join the surveyed back edge of
+// the sidewalk to the wall. Leave the public curb and roadway untouched.
+function pavePassage(city) {
+  if(city.passageEdge) return;
+  const {sidewalk_pos:pos,sidewalk_idx:idx}=city.arrays;
+  const edge=new Map(), arc=new Map();
+  for(let i=0;i<pos.length;i+=3) {
+    const dx=pos[i]-origin[0], dy=pos[i+1]-origin[1];
+    const s=dx*north[0]+dy*north[1], t=dx*north[1]-dy*north[0];
+    if(s>=194.53 && s<196.16 && t>121.35 && t<124.12) arc.set(t,i/3);
+    if(s>176.6 && s<194.53 && Math.abs(t-(121.69+.1365*(s-176.65)))<.035)
+      edge.set(s,i/3);
+  }
+  const stations=[...edge.keys()].sort((a,b)=>a-b);
+  const curve=[...arc.keys()].sort((a,b)=>b-a);
+  if(curve.length!==38 || curve.some((t,i)=>i && curve[i-1]-t>.12)) return;
+  if(stations.length!==11 || stations.some((s,i)=>i && s-stations[i-1]>1.9)) return;
+  const vertices=Array.from(pos), faces=Array.from(idx);
+  const covered=city.coveredPavement ??= new Set();
+  let left;
+  for(const s of stations) {
+    const a=edge.get(s), b=vertices.length/3;
+    vertices.push(...point(s,119.37+.106*(s-176.14)),pos[3*a+2]+.04);
+    covered.add(b);
+    if(left!==undefined) faces.push(left,a,b-1,b-1,a,b);
+    left=a;
+  }
+  // Close the wedge around the rounded corner using the IM arc itself.
+  const pivot=vertices.length/3-1;
+  for(const t of curve) {
+    const a=arc.get(t);
+    faces.push(left,a,pivot);
+    left=a;
+  }
+  city.arrays.sidewalk_pos=Float32Array.from(vertices);
+  city.arrays.sidewalk_idx=Uint32Array.from(faces);
+  city.passageEdge=stations;
 }
 
 // The canopy spans the recessed north entrance as well as the shop windows.

@@ -123,11 +123,12 @@ for (let i=municipalIndices; i<faces.length; i+=3) {
   const shared = faces.subarray(i,i+3).filter(v => v < municipalVertices);
   if (shared.length === 2) joints.add(edgeKey(...shared));
 }
-assert.equal(joints.size,29+24);
+assert.equal(city.passageEdge.length,11);
+assert.equal(joints.size,29+24+10+38);
 for (let i=0; i<municipalIndices && joints.size; i+=3) {
   for (let j=0; j<3; j++) {
     const a = faces[i+j], b = faces[i+(j+1)%3];
-    if (pavement[3*a] < -70 && pavement[3*a+1] > 150)
+    if (pavement[3*a+1] > 150)
       joints.delete(edgeKey(a,b));
   }
 }
@@ -253,7 +254,16 @@ for (let i=0;i<wall_bld.length;i++) {
   if (Math.hypot(-.59271852*dx+.80540968*dy-152.71,.80540968*dx+.59271852*dy-15.82)<.18)
     wall_bld[i]=0;
 }
+// Losing the gable must leave both the passage paving and its wall alone.
+const gable=pos(176.14,118.1);
+for(let i=0;i<wall_bld.length;i++) {
+  if(wall_bld[i]===597 && Math.hypot(wall_pos[3*i]-gable[0],wall_pos[3*i+1]-gable[1])<.18)
+    wall_bld[i]=0;
+}
 const partial = solanoDetails(fallback,new Ground(fallback));
+assert.equal(fallback.passageEdge,undefined);
+assert.equal(verdiWalls(partial)(597,...pos(185,119)),false);
+assert.ok(verdiWalls(partial)(597,...pos(199,101)));
 assert.equal(partial.at(-1).userData.solanoAnchors.filter(id=>id===980).length,1);
 assert.ok(!partial.some(m=>m.name==='Diamantis canopy'));
 assert.ok(partial.at(-1).userData.solanoAnchors.includes(725));
