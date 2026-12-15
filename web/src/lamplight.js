@@ -6,6 +6,7 @@
 // Every standard material in the scene samples the map once and adds the light to its emissive
 // term, modulated by its own albedo, so asphalt, tiles, walls and cars are all lit consistently.
 import * as THREE from 'three';
+import { shopSpill } from './shop-spill.js';
 
 const SIZE = 2048;
 const REACH = 17;                 // metres from the lamp head where the pool fades out
@@ -19,7 +20,7 @@ export const lampUniforms = {
   uLampNight: { value: 0 },
 };
 
-export function buildLampMap(heads, ground) {
+export function buildLampMap(heads, ground, openings=[]) {
   const w = ground.w, h = ground.h;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;
@@ -54,12 +55,17 @@ export function buildLampMap(heads, ground) {
     const y = h / 2 - (j + 0.5) / sy;
     for (let i = 0; i < SIZE; i++) {
       const x = (i + 0.5) / sx - w / 2;
-      img.data[(j * SIZE + i) * 4 + 1] = Math.round(255 * (ground.heightAt(x, y) - lo) / range);
+      const k=(j*SIZE+i)*4;
+      img.data[k+3]=0;
+      img.data[k+1] = Math.round(255 * (ground.heightAt(x, y) - lo) / range);
     }
   }
-  ctx.globalCompositeOperation = 'copy';
-  ctx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(canvas);
+  // Use raw channels so changing alpha cannot premultiply the lamp and
+  // height data. The north-first raster is sampled directly, without flipY.
+  const data=new Uint8Array(img.data.buffer);
+  shopSpill(data,SIZE,SIZE,w,h,openings);
+  const tex=new THREE.DataTexture(data,SIZE,SIZE);
+  tex.needsUpdate=true;
   tex.colorSpace = THREE.NoColorSpace;
   tex.generateMipmaps = false;
   tex.minFilter = tex.magFilter = THREE.LinearFilter;
@@ -93,11 +99,15 @@ const FRAGMENT_BODY = `
   if (uLampNight > 0.001) {
     // three.js (x, y, z) is local (x, z, -y)
     vec2 lampUv = (vec2(vLampWorld.x, -vLampWorld.z) - uLampArea.xy) / uLampArea.zw;
-    vec4 lampTexel = texture2D(uLampMap, lampUv);
+    vec4 lampTexel = texture2D(uLampMap, vec2(lampUv.x,1.-lampUv.y));
     float lampAbove = vLampWorld.y - (uLampHeight.x + lampTexel.g * uLampHeight.y);
     // lower floors only; surfaces facing down (eaves, car bellies) stay dark
     float lampFall = 1.0 - smoothstep(2.0, 9.0, lampAbove);
     float lampFacing = clamp(0.55 + 0.45 * vLampUp, 0.0, 1.0) * smoothstep(-0.6, -0.2, vLampUp);
+    float spillHeight = (1.-smoothstep(1.3,3.8,lampAbove)) * smoothstep(-1.,-.45,lampAbove);
+    vec3 spill = lampTexel.b*vec3(1.,.55,.23)+lampTexel.a*vec3(.74,.83,1.);
+    float shopFacing = .58+.42*max(vLampUp,0.);
+    totalEmissiveRadiance += diffuseColor.rgb*spill*(1.42*spillHeight*shopFacing*uLampNight);
     float lampAmount = lampTexel.r * lampTexel.r * 1.8 + lampTexel.r * 0.35;
     totalEmissiveRadiance += diffuseColor.rgb * uLampColor * lampAmount * lampFall * lampFacing * uLampNight;
   }`;

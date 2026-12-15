@@ -368,7 +368,8 @@ async function main() {
   const reflectRain=ULTRA && rainMirror(scene,camera,ground,
     scene.children.filter(o=>o!==sea && o!==closeSun && o!==terrainMesh));
   attachFog(scene);
-  buildLampMap(lampHeads(props.lamps, ground), ground);
+  const openings=ULTRA ? surveyed.flatMap(m=>m.userData.shopOpenings || []) : [];
+  buildLampMap(lampHeads(props.lamps, ground), ground, openings);
   attachLampLight(scene);
   // per-instance culling of the static city-wide instanced meshes (moving traffic, people and signals excluded)
   if (params.has('test')) window.__scene = scene;

@@ -89,5 +89,6 @@ export function shopGlass(openings, night) {
   };
   const mesh = new THREE.Mesh(mergeGeometries(planes),material);
   mesh.name = 'Solano shop glazing';
+  mesh.userData.shopOpenings = openings;
   return mesh;
 }
