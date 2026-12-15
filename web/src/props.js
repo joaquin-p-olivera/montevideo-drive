@@ -86,7 +86,10 @@ function crownGeometry(near,shape) {
     const g = new THREE.PlaneGeometry(size,size,near?2:1,1);
     const p = g.attributes.position, n = g.attributes.normal;
     if (near) for (const j of [1,4]) p.setZ(j,.12*size);
-    g.lookAt(new THREE.Vector3(rnd()-.5,rnd()-.5,rnd()-.5));
+    // Face foliage away from the core with random variation. A flatter
+    // inward-facing card previously cut a stripe across the crown.
+    const face=new THREE.Vector3(rnd()-.5,rnd()-.5,rnd()-.5).addScaledVector(dir,.45);
+    g.lookAt(face);
     g.translate(center.x,center.y,center.z);
     const col = [];
     for (let j=0; j<p.count; j++) {
@@ -94,7 +97,7 @@ function crownGeometry(near,shape) {
       const edge=Math.min(1,1/Math.max(.01,Math.hypot(p.getX(j),p.getZ(j))));
       p.setXYZ(j,p.getX(j)*edge,Math.max(-1,Math.min(1,p.getY(j))),p.getZ(j)*edge);
       n.setXYZ(j,v.x,v.y,v.z);
-      const light = .42+.58*THREE.MathUtils.smoothstep(p.getY(j),-1,.86);
+      const light = .5+.5*THREE.MathUtils.smoothstep(p.getY(j),-1,.86);
       const sunTip=THREE.MathUtils.smoothstep(p.getY(j),.1,1);
       const hue=.91+.18*Math.sin(i*78.2);
       col.push(light*(hue+.19*sunTip),light*(.96+.11*sunTip),light*(1.06-.29*sunTip));

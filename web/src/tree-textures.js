@@ -31,7 +31,7 @@ function spray(image) {
   canvas.width=canvas.height=1024;
   const ctx=canvas.getContext('2d');
   ctx.translate(512,512);
-  for (let i=0;i<19;i++) {
+  for (let i=0;i<13;i++) {
     ctx.rotate(2.39996);
     const length=490-((i*71)%150);
     const w=length*image.width/image.height;

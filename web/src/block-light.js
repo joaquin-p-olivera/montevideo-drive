@@ -89,14 +89,22 @@ export function lightBlock(material, uniforms, kind) {
       uniform float blockNight;
     ` + shader.fragmentShader.replace('#include <aomap_fragment>',ambient+'\n#include <aomap_fragment>');
     if (kind==='matte') return;
-    const coverage = {wall:'facadeWin*.64',glass:'.96',paint:'.46',window:'.89'}[kind];
+    const coverage = {wall:'facadeWin*.64',glass:'.62',paint:'.46',window:'.89'}[kind];
     shader.fragmentShader = `
       uniform samplerCube blockReflection;
       uniform vec3 blockOrigin;
     ` + shader.fragmentShader.replace('#include <opaque_fragment>',`
       float blockCoverage = ${coverage};
       float blockBlur = ${kind==='paint' ? '2.2' : '.65'};
+      ${kind==='glass' ? `
+        // Absorb the bright sky behind the laminated pane. The local
+        // reflection still contributes most at grazing incidence.
+        outgoingLight*=vec3(.28,.25,.25);
+      ` : ''}
       ${reflection}
+      ${kind==='glass' ? `
+        outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),.46);
+      ` : ''}
       #include <opaque_fragment>
     `);
   };

@@ -83,7 +83,7 @@ export async function loadCarModels(base = './models') {
 
 export const carMaterials = {
   paint: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .255, metalness: .38, clearcoat: .96, clearcoatRoughness: .085 }),
-  glass: new THREE.MeshStandardMaterial({color:0x425565,roughness:.105,metalness:.55}),
+  glass: new THREE.MeshStandardMaterial({color:0x17222d,roughness:.19,metalness:.37}),
   contact: contactShade(),
   plate: new THREE.MeshStandardMaterial({roughness:.45}),
   body: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.15 }),
