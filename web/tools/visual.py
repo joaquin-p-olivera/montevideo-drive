@@ -99,6 +99,7 @@ def capture(root, out, quality="medium"):
                     "calzada": [-79, 178, 1.35, -85, 187, .25],
                     "baldosas": [-72, 169.9, 1.35, -79.5, 166.5, .15],
                     "autos": [-57, 148, 1.05, -64, 143, .28],
+                    "vidrio": CAMERAS["celosia"],
                     "rambla": [257, 60, 1.5, 249, 55, .5],
                     "noche": CAMERAS["locales"],
                 }

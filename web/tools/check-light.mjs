@@ -16,6 +16,18 @@ assert.ok(low>100 && low<200);
 assert.deepEqual([middle,top,elevation],[0,0,20]);
 
 // Exercise the real cube camera and the face scheduler without a GPU.
+// The second triangle and tree are beyond the local capture radius.
+const roof = new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshStandardMaterial());
+roof.geometry.setAttribute('position',new THREE.Float32BufferAttribute([
+  0,2,0, 2,2,0, 2,2,2,
+  300,4,0, 303,4,0, 303,4,3,
+],3));
+const trees = new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial(),2);
+trees.name='tree-crowns';
+trees.userData.instanceLOD={near:false};
+trees.setMatrixAt(0,new THREE.Matrix4().makeTranslation(1,3,2));
+trees.setMatrixAt(1,new THREE.Matrix4().makeTranslation(250,3,2));
+trees.setColorAt(0,new THREE.Color(0x546235));
 const faces=[];
 const renderer = {
   coordinateSystem:THREE.WebGLCoordinateSystem, xr:{enabled:false},
@@ -23,6 +35,10 @@ const renderer = {
   setRenderTarget(target,face) {this.target=target; this.face=face;},
   render(scene,camera) {
     assert.ok(camera.isPerspectiveCamera && this.target.isWebGLCubeRenderTarget);
+    const local=scene.getObjectByName('tree-crowns');
+    assert.equal(local.count,1);
+    assert.equal(local.instanceMatrix.array[12],1);
+    assert.equal(scene.children.find(m=>m.geometry?.attributes.position===roof.geometry.attributes.position).geometry.drawRange.count,3);
     faces.push(this.face);
   },
 };
@@ -30,7 +46,10 @@ const atmosphere = {
   sun:new THREE.DirectionalLight(), hemi:new THREE.HemisphereLight(), sunDir:new THREE.Vector3(0,1,0),
 };
 const cars = {body:new THREE.MeshStandardMaterial(),glass:new THREE.MeshStandardMaterial(),paint:new THREE.MeshPhysicalMaterial()};
-const update = streetReflections(ground,atmosphere,{value:0},[new THREE.Group()],[],cars,new THREE.Mesh());
+const update = streetReflections(ground,atmosphere,{value:0},[roof,new THREE.Group()],[],cars,new THREE.Mesh(),[trees]);
+// Simulate the main culler overwriting instance zero.
+trees.setMatrixAt(0,new THREE.Matrix4().makeTranslation(250,3,2));
+trees.count=0;
 const shader={...THREE.ShaderLib.standard,uniforms:{}};
 cars.glass.onBeforeCompile(shader);
 const map=shader.uniforms.blockReflection;

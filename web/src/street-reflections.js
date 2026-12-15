@@ -27,7 +27,7 @@ function localSurface(source) {
   return {geometry,select};
 }
 
-export function streetReflections(ground, atmosphere, night, streets, surveyed, cars, terrain) {
+export function streetReflections(ground, atmosphere, night, streets, surveyed, cars, terrain, props = []) {
   const scene = new THREE.Scene();
   const sun = new THREE.DirectionalLight(), sky = new THREE.HemisphereLight();
   scene.add(sun,sky);
@@ -70,6 +70,31 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
     if (wall || pane || exterior || ['road','road_concrete','curb','sidewalk','markings'].includes(source.name))
       lightBlock(source.material,uniforms,wall ? 'wall' : pane ? 'window' : 'matte');
   }
+  // Sample a short radius of the original tree inventory, independent
+  // of the driving camera's frustum and near/far instance reordering.
+  for (const mesh of props) {
+    if (!['tree-crowns','tree-trunks'].includes(mesh.name) || mesh.userData.instanceLOD?.near!==false) continue;
+    const transforms=mesh.instanceMatrix.array.slice();
+    const colors=mesh.instanceColor?.array.slice();
+    const copy=mesh.clone();
+    copy.material=mesh.material.clone();
+    copy.material.onBeforeCompile=mesh.material.onBeforeCompile;
+    copy.frustumCulled=false;
+    scene.add(copy);
+    selectors.push(({x,z})=>{
+      let n=0;
+      for (let i=0;i<mesh.instanceMatrix.count;i++) {
+        const start=i*16;
+        if ((transforms[start+12]-x)**2+(transforms[start+14]-z)**2>42*42) continue;
+        copy.instanceMatrix.array.set(transforms.subarray(start,start+16),n*16);
+        if (colors) copy.instanceColor.array.set(colors.subarray(i*3,i*3+3),n*3);
+        n++;
+      }
+      copy.count=n;
+      copy.instanceMatrix.needsUpdate=true;
+      if (colors) copy.instanceColor.needsUpdate=true;
+    });
+  }
   lightBlock(terrain.material,uniforms,'matte');
   lightBlock(cars.paint,uniforms,'paint');
   lightBlock(cars.glass,uniforms,'glass');
@@ -86,7 +111,7 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
       environment=skyMap;
       scene.environment=skyMap;
       scene.environmentIntensity=.15;
-      scene.background=new THREE.Color(0x99c1e0).lerp(new THREE.Color(0x10182a),night.value);
+      scene.background=new THREE.Color(0x90abc0).lerp(new THREE.Color(0x10182a),night.value);
       sun.color.copy(atmosphere.sun.color);
       sun.position.copy(atmosphere.sunDir);
       sun.intensity=atmosphere.sun.intensity*.76;

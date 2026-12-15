@@ -116,8 +116,10 @@ class Atmosphere {
     const resolution = ULTRA ? 4096 : DESKTOP ? 2048 : 1024;
     this.sun.shadow.mapSize.setScalar(Math.min(renderer.capabilities.maxTextureSize, resolution));
     this.sun.shadow.radius = ULTRA ? 1.6 : 1;
-    this.sun.shadow.bias = ULTRA ? -0.000085 : -0.0004;
-    this.sun.shadow.normalBias = ULTRA ? 0.035 : 0.06;
+    // At a 1400 m depth range the Ultra bias is about 7 cm. A larger
+    // offset detaches the shadow from balcony edges and wall bases.
+    this.sun.shadow.bias = ULTRA ? -0.00005 : -0.0004;
+    this.sun.shadow.normalBias = ULTRA ? 0.028 : 0.06;
     scene.add(this.sun, this.sun.target);
     this.hemi = new THREE.HemisphereLight(0xd8dde6, 0x5a5040, 0.6);
     scene.add(this.hemi);
@@ -291,10 +293,10 @@ async function main() {
   scene.add(sea);
   props.trees = props.trees.concat(fillerTrees(city, ground));
   setProgress('Cargando autos…');
-  const probe = ULTRA && streetReflections(ground, atmosphere, uniforms.uNight, streetscape, surveyed, carMaterials, terrainMesh);
-  if (!ULTRA) reflectSkyline(carMaterials.glass,ground,uniforms.uNight);
   const models = await loadCarModels('./models');
   const propSet = buildProps(props, ground, models);
+  const probe = ULTRA && streetReflections(ground, atmosphere, uniforms.uNight, streetscape, surveyed, carMaterials, terrainMesh, propSet.meshes);
+  if (!ULTRA) reflectSkyline(carMaterials.glass,ground,uniforms.uNight);
   scene.add(...propSet.meshes);
   const lights = new TrafficLights(props.lights || [], city.arrays, ground);
   scene.add(...lights.meshes);

@@ -61,9 +61,13 @@ const reflection = /* glsl */ `
   if (blockCoverage>.01 && length(blockEye)<42.) {
     vec3 viewRay = normalize(blockEye);
     vec3 reflected = reflect(-viewRay,blockNormal);
-    // Approximate the other side of the street with a plane along
-    // the reflected ray. This offsets the lookup for off-centre panes.
-    vec3 lookup = blockPos + 17.*reflected - blockOrigin;
+    // Project onto a sphere around the capture point. A fixed ray length
+    // over-rotates the reflection on windows far from the probe.
+    vec3 offset = blockPos-blockOrigin;
+    float radius = max(16.,length(offset)+3.);
+    float along = dot(offset,reflected);
+    float travel = sqrt(along*along+radius*radius-dot(offset,offset))-along;
+    vec3 lookup = offset+travel*reflected;
     vec3 image = textureCube(blockReflection,lookup,blockBlur).rgb;
     float glancing = pow(1.-clamp(dot(viewRay,blockNormal),0.,1.),4.);
     float visibility = (1.-smoothstep(17.,42.,length(blockEye))) * blockCoverage;
@@ -91,7 +95,7 @@ export function lightBlock(material, uniforms, kind) {
       uniform vec3 blockOrigin;
     ` + shader.fragmentShader.replace('#include <opaque_fragment>',`
       float blockCoverage = ${coverage};
-      float blockBlur = ${kind==='paint' ? '2.6' : '1.1'};
+      float blockBlur = ${kind==='paint' ? '2.2' : '.65'};
       ${reflection}
       #include <opaque_fragment>
     `);
