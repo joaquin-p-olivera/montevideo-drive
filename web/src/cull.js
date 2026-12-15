@@ -8,6 +8,7 @@ import * as THREE from 'three';
 export class InstanceCuller {
   constructor() {
     this.items = [];
+    this.lastView = null;
     this.frustum = new THREE.Frustum();
     this.pv = new THREE.Matrix4();
     this.sphere = new THREE.Sphere();
@@ -33,6 +34,7 @@ export class InstanceCuller {
       radius[i] = r * s;
     }
     mesh.frustumCulled = false;
+    this.lastView = null;
     this.items.push({ mesh, n, src, col, streams, radius, margin, maxDist });
   }
 
@@ -41,6 +43,11 @@ export class InstanceCuller {
     if (!force && this.t < 0.2) return;
     this.t = 0;
     this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    // The source transforms here are static. Animated traffic and people
+    // are culled separately, so a parked drone can reuse the packed buffers.
+    if (!force && this.lastView?.equals(this.pv)) return;
+    if (!this.lastView) this.lastView=new THREE.Matrix4();
+    this.lastView.copy(this.pv);
     this.frustum.setFromProjectionMatrix(this.pv);
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
     const reach = (d) => d + Math.max(0, cy) * 4.0;
@@ -68,9 +75,16 @@ export class InstanceCuller {
         k++;
       }
       mesh.count = k;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (dcol) mesh.instanceColor.needsUpdate = true;
-      for (const {attr} of streams) attr.needsUpdate = true;
+      if (!k) continue;
+      uploadVisible(mesh.instanceMatrix,k);
+      if (dcol) uploadVisible(mesh.instanceColor,k);
+      for (const {attr} of streams) uploadVisible(attr,k);
     }
   }
+}
+
+function uploadVisible(attribute,count) {
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0,count*attribute.itemSize);
+  attribute.needsUpdate=true;
 }

@@ -37,3 +37,54 @@ assert.equal(ratio,before);
 run(120,60);
 assert.equal(ratio,2);
 console.log('Unclamped frame intervals, p95, pixel budget and gradual recovery OK');
+
+const THREE=await import('three');
+const {UltraUpdates}=await import('../src/ultra-updates.js');
+const {InstanceCuller}=await import('../src/cull.js');
+const camera=new THREE.PerspectiveCamera(60,1,.3,500);
+const center=new THREE.Vector3();
+let sky={};
+const schedule=new UltraUpdates();
+function tick(dt=.016) {
+  camera.updateMatrixWorld();
+  schedule.update(camera,sky,center,dt);
+  return [schedule.far,schedule.wet,schedule.glass];
+}
+assert.deepEqual(tick(),[true,true,true]);
+assert.deepEqual(tick(),[false,true,true]);
+assert.deepEqual(tick(),[false,false,false]);
+assert.deepEqual(tick(.08),[true,true,false]);
+camera.position.y=1;
+assert.deepEqual(tick(),[false,true,true]);
+camera.rotation.y=.1;
+assert.deepEqual(tick(),[false,true,true]);
+center.x=6;
+assert.ok(tick()[0]);
+sky={};
+assert.deepEqual(tick(),[true,true,true]);
+camera.aspect=2;
+camera.updateProjectionMatrix();
+assert.deepEqual(tick(),[true,true,true]);
+schedule.reset();
+assert.deepEqual(tick(),[true,true,true]);
+for(let i=0;i<90;i++) {
+  tick();
+  assert.ok(schedule.farAge<.08 && schedule.wetAge<.08 && schedule.glassAge<.5);
+}
+
+const culler=new InstanceCuller();
+const boxes=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial(),40);
+for(let i=0;i<40;i++) boxes.setMatrixAt(i,new THREE.Matrix4().makeTranslation(i*500,1,-5));
+culler.add(boxes);
+culler.update(camera,.25);
+assert.equal(boxes.count,1);
+assert.equal(boxes.instanceMatrix.updateRanges[0].count,16);
+const packed=boxes.instanceMatrix.version;
+culler.update(camera,.25);
+assert.equal(boxes.instanceMatrix.version,packed);
+camera.position.x=500;
+camera.updateMatrixWorld();
+culler.update(camera,.25);
+assert.equal(boxes.instanceMatrix.version,packed+1);
+assert.equal(boxes.instanceMatrix.array[12],500);
+console.log('Reflection invalidation, bounded shadow reuse and visible instance uploads OK');

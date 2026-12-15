@@ -30,6 +30,7 @@ import { Pedestrians } from './pedestrians.js';
 import { attachFog, fogUniforms } from './fog.js';
 import './skylight.js';
 import { InstanceCuller } from './cull.js';
+import { UltraUpdates } from './ultra-updates.js';
 import { setupTouch } from './touch.js';
 import { DynamicResolution, FrameMeter, initialScale } from './frame-budget.js';
 import { buildFurniture, buildMedians, buildCables } from './furniture.js';
@@ -252,7 +253,10 @@ function buildMinimap(ground, onPick) {
     const r = canvas.getBoundingClientRect();
     onPick(((e.clientX - r.left) / r.width - 0.5) * ground.w, (0.5 - (e.clientY - r.top) / r.height) * ground.h);
   });
+  let oldX,oldY,oldYaw;
   return (x, y, yaw) => {
+    if (img.complete && x===oldX && y===oldY && yaw===oldYaw) return;
+    if (img.complete) { oldX=x; oldY=y; oldYaw=yaw; }
     const W = canvas.width, H = canvas.height;
     ctx.clearRect(0, 0, W, H);
     if (img.complete) ctx.drawImage(img, 0, 0, W, H);
@@ -511,6 +515,8 @@ async function main() {
   if (IS_MOBILE || navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches) setupTouch(input, () => mode);
   const dynres = TEST_MODE ? null : new DynamicResolution(renderer, composer, maxScale(), ULTRA);
   const meter = new FrameMeter();
+  const updates = ULTRA && new UltraUpdates();
+  if (updates) atmosphere.sun.shadow.autoUpdate=false;
   const showTimings=params.get('stats')==='1';
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
@@ -566,10 +572,12 @@ async function main() {
     if (ULTRA) {
       adaptation=exposure(ground,camera.position,atmosphere.sunDir,TEST_MODE || jump ? 10 : dt,adaptation);
       renderer.toneMappingExposure=atmosphere.baseExposure*(1+(adaptation-1)*(1-atmosphere.night)*atmosphere.climate.sun);
-      reflectRain(renderer);
+      updates.update(camera,scene.environment,atmosphere.sun.target.position,dt);
+      atmosphere.sun.shadow.needsUpdate=updates.far;
+      if (updates.wet) reflectRain(renderer);
     }
     if (probe) probe(renderer,camera,scene.environment,TEST_MODE);
-    if (reflectShops) reflectShops(renderer);
+    if (reflectShops && updates.glass) reflectShops(renderer);
     if (usePost) {
       if(jump) light?.reset();
       light?.begin(atmosphere);
@@ -578,7 +586,8 @@ async function main() {
     } else renderer.render(scene, camera);
     const yaw = mode === 'car' ? car.heading : drone.yaw;
     minimap(player.pos.x, player.pos.y, yaw);
-    ui.hud.textContent = mode === 'car' ? `${Math.round(car.speedKmh)} km/h` : `${Math.round(drone.pos.z - Math.max(ground.heightAt(drone.pos.x, drone.pos.y), 0))} m · vel ${Math.round(drone.speed)}`;
+    const status = mode === 'car' ? `${Math.round(car.speedKmh)} km/h` : `${Math.round(drone.pos.z - Math.max(ground.heightAt(drone.pos.x, drone.pos.y), 0))} m · vel ${Math.round(drone.speed)}`;
+    if (ui.hud.textContent!==status) ui.hud.textContent=status;
   }
 
   log('ready; tallest building index', tallest.i, 'height', tallest.h);
@@ -637,6 +646,7 @@ async function main() {
   document.addEventListener('visibilitychange', () => {
     lastTime=undefined;
     meter.reset();
+    if (updates) updates.reset();
     dynres.reset();
     light?.reset();
   });
