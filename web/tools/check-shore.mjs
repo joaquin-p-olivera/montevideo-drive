@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {readFile} from 'node:fs/promises';
+import {Ground,loadCity} from '../src/data.js';
+import {shoreField,seaGrid,scheduleSea} from '../src/shore.js';
+
+globalThis.fetch=async path=>new Response(await readFile(new URL(path,import.meta.url)));
+const ground=new Ground(await loadCity('../public/assets'));
+const field=shoreField(ground);
+const sample=(x,y)=>field.map.image.data[ground.index(x,y)];
+assert.equal(sample(129,-117),0);
+assert.ok(sample(136,-128)>0 && sample(136,-128)<sample(143,-139));
+assert.equal(sample(180,-200),255);
+const grid=seaGrid(ground.w,field.north,field.south);
+assert.ok(grid.index.count/3 < 100000);
+assert.ok(grid.attributes.position.array.every(Number.isFinite));
+for(let k=0;k<ground.height.length;k++) if(ground.height[k]<-.05)
+  assert.ok(ground.h/2-Math.floor(k/ground.nx)*ground.cell<=field.north);
+
+const camera=new THREE.PerspectiveCamera(68,1.9,.1,4000);
+camera.position.set(0,15,-175);
+let rendered=0;
+const water=new THREE.Mesh();
+water.onBeforeRender=()=>rendered++;
+water.material.uniforms={time:{value:0}};
+scheduleSea(water,field);
+function look(z) {
+  camera.lookAt(0,12,z);
+  camera.updateMatrixWorld();
+  water.userData.updateVisibility(camera);
+  return water.visible;
+}
+assert.ok(!look(-300));
+assert.ok(look(200));
+const scene=new THREE.Scene(), draw=()=>water.onBeforeRender(null,scene,camera);
+draw(); draw();
+assert.equal(rendered,1);
+water.material.uniforms.time.value=.12;
+draw();
+scene.environment=new THREE.Texture(); draw();
+camera.position.x+=1; look(200); draw();
+assert.equal(rendered,4);
+console.log('Shore mask, mesh budget, frustum and mirror refresh OK');

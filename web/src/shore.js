@@ -103,3 +103,29 @@ export function coastalWater(water,ground,field) {
       float opacity=1.-.58*(1.-smoothstep(.5,6.,offshoreM))*(1.-foam)*(1.-.64*reflectance);
     `).replace('vec4( outgoingLight, alpha )','vec4( outgoingLight, alpha * opacity )');
 }
+
+// The original plane also rendered a second copy of the city behind the
+// driver. Test the actual water envelope; keep the reflection projection
+// together with its texture and let the waves move every frame.
+export function scheduleSea(water,field) {
+  const bounds=new THREE.Box3(new THREE.Vector3(-3001,-.3,-field.north-1),
+                             new THREE.Vector3(3001,.3,3001));
+  const frustum=new THREE.Frustum(), clip=new THREE.Matrix4(), saved=new THREE.Matrix4();
+  const reflect=water.onBeforeRender;
+  let environment, last=-Infinity;
+  water.userData.updateVisibility=camera=>{
+    clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    water.visible=frustum.setFromProjectionMatrix(clip).intersectsBox(bounds);
+  };
+  water.onBeforeRender=function(renderer,scene,camera,...rest) {
+    if (scene.overrideMaterial) return;
+    const now=this.material.uniforms.time.value;
+    clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    // Shader time advances at 0.6 s/s. Refresh at least every 1/6 s at rest.
+    if (environment===scene.environment && clip.equals(saved) && now>=last && now-last<.1) return;
+    saved.copy(clip);
+    environment=scene.environment;
+    last=now;
+    reflect.call(this,renderer,scene,camera,...rest);
+  };
+}

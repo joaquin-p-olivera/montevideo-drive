@@ -577,6 +577,7 @@ async function main() {
     culler.update(camera, dt, jump || TEST_MODE);
     grass?.update(camera.position);
     if (jump) lastCull.copy(camera.position);
+    sea.userData.updateVisibility?.(camera);
     sea.userData.update(elapsed, atmosphere.sunDir, atmosphere.sun.color, atmosphere.night, atmosphere.climate?.sun);
     terrainMesh.material.userData.uTime.value = elapsed;
     lights.update(elapsed);

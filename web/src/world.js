@@ -1,4 +1,4 @@
-import {shoreField,seaGrid,coastalWater} from './shore.js';
+import {shoreField,seaGrid,coastalWater,scheduleSea} from './shore.js';
 import { roadWear } from './road-wear.js';
 import { pavementFinish } from './pavement.js';
 import { ramblaCorner } from './rambla-corner.js';
@@ -867,7 +867,10 @@ export function buildSea(quality = 'high', ground) {
       textureWidth: 1024, textureHeight: 1024, waterNormals: normals, sunDirection: new THREE.Vector3(0.3, 0.6, 0.3),
       sunColor: 0xfff2dd, waterColor: 0x2f4640, distortionScale: 2.2, fog: true, alpha: 1.0,
     });
-    if(field) coastalWater(water,ground,field);
+    if(field) {
+      coastalWater(water,ground,field);
+      scheduleSea(water,field);
+    }
     water.rotation.x = -Math.PI / 2;
     water.position.y = -0.05;
     water.material.uniforms.size.value = 3.0;
