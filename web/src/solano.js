@@ -202,9 +202,12 @@ export function pruneSolanoHouses(houses, surveyed = [], ground) {
     if (id===873) {
       for (const [l,r] of [[49,50.7],[55.05,56.25]]) {
         out.fences.push([...at(l,7.5),...at(r,7.5),4,.83,.76,.45,.61]);
+        const edge = l===49 ? l : r;
+        out.fences.push([...at(edge,7.6),...at(edge,11.9),4,.83,.76,.45,.61]);
       }
     } else {
-      out.fences.push([...at(56.5,7.42),...at(60.55,7.38),4,.55,.25,.19,.25]);
+      out.fences.push([...at(56.5,7.42),...at(60.55,7.38),4,.55,.25,.19,.31]);
+      out.fences.push([...at(63.26,7.42),...at(63.26,11.9),4,.55,.25,.19,.54]);
     }
   }
   if (anchors.includes(1050)) {
@@ -545,6 +548,8 @@ function balconyHouse(box, bay, w) {
   bay(3.24,.12,5.75,2.31,2.05,4);
   bay(w-1.04,.12,1.45,2.53,2.05,1);
   box(3.23,2.47,2.17,6.04,.69,.25,0x813d38);
+  box(3.23,2.42,2.27,6.08,.07,.32,0x282622);
+  box(3.24,2.01,2.18,5.75,.11,.06,steel);
 }
 
 function ribbonHouse(box, bay, w) {
@@ -555,11 +560,13 @@ function ribbonHouse(box, bay, w) {
     box(u,3.24,1.25,w*.48,.17,.91,ivory);
     box(u,3.41,1.62,w*.48,1.03,.17,0xc8c4b9);
     box(u,6.08,1.27,w*.48,.14,.85,steel);
+    box(u,5.65,1.06,w*.43,.063,.06,ivory);
   }
   box(w/2,3.32,1.22,.52,2.87,.88,ivory);
   bay(3.4,.1,6.02,2.52,.96,5);
   box(3.4,2.66,1.39,6.42,.62,.87,0x694761);
   box(3.4,2.77,1.84,4.12,.41,.035,ivory);
+  box(3.4,2.07,1.1,6.02,.09,.06,steel);
   bay(8.18,.1,1.48,2.53,.96,1);
   bay(11.49,1.04,3.58,1.43,.96,3);
   box(11.49,1.04,1.13,3.58,1.43,.042,steel,GRILLE);
@@ -691,10 +698,12 @@ function twinWindows(box, bay, w) {
   box(w/2,0,.46,w,6.94,1,ivory);
   for (const u of [w*.29,w*.71]) {
     bay(u,3.59,w*.33,2.39,1.06,2);
-    bay(u,.64,w*.32,1.91,1.26,1);
+    bay(u,.64,w*.28,1.91,1.29,1);
   }
   box(w/2,0,1.08,w,3.32,.26,0xb7a457);
-  bay(w/2,.1,.93,2.48,1.27,1);
+  bay(w/2,.1,.93,2.48,1.31,1);
+  box(w/2,2.12,1.42,.94,.085,.065,0x847440);
+  box(w/2,2.98,1.3,w-.42,.18,.56,0x8a7a49);
   box(w/2,3.28,1.49,w-.32,.23,1.16,ivory);
   box(w/2,3.51,2,w-.45,.97,.05,steel,GRILLE);
   for (const u of [.24,w-.24]) box(u,4.32,1.55,.04,.044,.91,steel);
@@ -754,10 +763,11 @@ function verdiBands(box, bay, w) {
   // recessed entrance is left of the pair of narrow basement windows.
   box(w/2,0,.09,w,25.64,.21,0xd3d2ca);
   box(w/2,-.16,.22,w,3.92,.36,0x707477);
-  bay(4.62,.08,1.82,2.67,.47,2);
-  box(4.62,2.77,.71,2.14,.16,.96,0x444448);
-  for (const u of [7.55,11.83]) {
-    bay(u,.71,2.44,.54,.46,3);
+  bay(w-4.62,.08,1.82,2.67,.47,2);
+  box(w-4.62,2.77,.71,2.14,.16,.96,0x444448);
+  for (const u of [w-7.55,w-11.83]) {
+    bay(u,.71,2.44,.54,.46,2);
+    box(u,.71,.6,2.44,.54,.036,steel,GRILLE);
     bay(u,2.41,2.72,1.05,.46,3);
   }
   for (let j=0; j<7; j++) {
@@ -766,6 +776,7 @@ function verdiBands(box, bay, w) {
     for (const u of [3.4,10.87]) {
       bay(u,z+.8,4.81,1.93,.36,3);
       box(u,z+2.08,.48,4.8,.07,.06,ivory);
+      if (j===0 && u<4) box(u,z+.84,.56,4.68,1.84,.08,0xc4beb1,SHUTTER);
     }
   }
 }
@@ -794,6 +805,7 @@ function riveraBrick(box, bay, w, sign) {
   // rails are visible in 1493956002566764 and 2261184518145316.
   box(w/2,0,.6,w,25.49,1.28,0x98513f,BRICK);
   bay(w/2,.13,w-1,2.64,1.41,7);
+  box(w/2,2.22,1.55,w-1,.1,.06,steel);
   box(w/2,2.79,1.84,w-.26,.91,1.24,0x18263d);
   sign('PuntoColor',3.24,2.48,'#1d3052','#f3f3ee',w/2,w-.3,.88);
   for (let j=0; j<7; j++) {

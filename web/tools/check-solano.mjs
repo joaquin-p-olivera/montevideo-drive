@@ -45,9 +45,10 @@ const kinds = Array.from({length: parts.count}, (_,i) => finish.getX(i));
 assert.equal(kinds.filter(v => v === 2).length,8);
 assert.equal(kinds.filter(v => v === 3).length,35);
 assert.equal(kinds.filter(v => v === 5).length,1);
+assert.equal(kinds.filter(v => v === 6).length,33);
 const grilles = meshes.at(-3), rails = meshes.at(-4);
 assert.equal(rails.count,14);
-assert.equal(grilles.count,11);
+assert.equal(grilles.count,13);
 const exposed = glass.geometry.attributes.exposedGlass;
 assert.equal(exposed.count,glass.count);
 const closed = [];
@@ -133,6 +134,16 @@ const originalYards = structuredClone(yards);
 const adjusted = pruneSolanoHouses(yards,meshes,ground);
 assert.equal(adjusted.fences.filter(p=>p[6]===3).length,2);
 assert.equal(adjusted.gates.length,pruneSolanoHouses(yards).gates.length-5);
+// Each open yard replaces only its own fence spans. The neighboring starts
+// are within 20 cm of each other, so exercise both independent matches.
+const stock = pruneSolanoHouses(yards);
+for (const [id,removedGates,removedFences,newWalls] of [[873,1,2,4],[874,2,3,2]]) {
+  const isolated = pruneSolanoHouses(yards,[{userData:{solanoAnchors:[id]}}],ground);
+  assert.equal(isolated.gates.length,stock.gates.length-removedGates);
+  assert.equal(isolated.fences.length,stock.fences.length-removedFences+newWalls);
+  assert.equal(isolated.fences.filter(f=>f[6]===4).length,newWalls);
+  assert.ok(isolated.fences.every(f=>f.every(Number.isFinite)));
+}
 // Drop just the first endpoint of 980. Its party wall still matches, but
 // only the neighbouring courtyard should replace its street boundary.
 const fallback = await loadCity('../public/assets');

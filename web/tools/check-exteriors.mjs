@@ -6,6 +6,10 @@ globalThis.document = {createElement:()=>({getContext:()=>new Proxy({}, {get:()=
 const props = JSON.parse(await readFile(new URL('../public/assets/props.json', import.meta.url)));
 const houses = buildHouses(props.houses);
 for (const mesh of houses) assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
+const low = buildHouses({fences:[[0,0,1,3,0,1.3,4,.83,.76,.45,.61]],gates:[],garages:[]});
+assert.equal(low.length,1);
+low[0].geometry.computeBoundingBox();
+assert.ok(Math.abs(low[0].geometry.boundingBox.max.y-1.91)<1e-5);
 const [wall] = buildHouses({fences:[[0,0,1,3,0,1.3,0,1,1,1]],gates:[],garages:[]});
 const {position:p,normal:n} = wall.geometry.attributes;
 assert.ok(n.getZ(0)*p.getZ(0)>0 && n.getZ(6)*p.getZ(6)>0);
