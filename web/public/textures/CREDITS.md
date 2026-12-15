@@ -16,3 +16,5 @@ The photographic textures below are CC0 (public domain) from [Poly Haven](https:
 `waternormals.jpg` comes from the [three.js examples](https://github.com/mrdoob/three.js/tree/dev/examples/textures) (MIT license).
 
 `fractures.png` is a procedural, single-channel wear mask created by `pipeline/pavement_wear.py`. It represents illustrative wear, not surveyed road defects.
+
+`aggregate.ktx2` (4096², stone height) and `drainage.ktx2` (2048², water retention) are original synthetic linear masks. Regenerate with `python pipeline/surface_detail.py` and Basis Universal 1.15 on PATH. They supplement the 1K scans. The build copies the [Basis Universal transcoder](https://github.com/BinomialLLC/basis_universal) from Three.js under [Apache 2.0](../basis/LICENSE).
