@@ -151,7 +151,9 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   int mat = int(vStyle.y + 0.5);
   float fh = max(vStyle.z, 2.5);
   float gh = max(vStyle.w, 2.8);
-  float code = vCol.w;
+  // A constant 4 can interpolate just below 4. mod() would then turn
+  // individual party-wall pixels into lit shopfronts on permitted lots.
+  float code = floor(vCol.w + 0.5);
   float front = mod(code, 4.0);
   bool shopPermit = code >= 3.5;
   vec3 plaster = diffuseColor.rgb;
