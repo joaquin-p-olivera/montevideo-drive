@@ -15,8 +15,9 @@ for (const [name,width] of [['aggregate',4096],['drainage',2048]]) {
 const lut=filmLUT().image.data;
 assert.deepEqual([...lut.slice(0,4)],[0,0,0,255]);
 assert.deepEqual([...lut.slice(-4)],[255,255,255,255]);
+const neutralStep=4*(17*17+17+1);
 for(let i=1;i<17;i++) for(let k=0;k<3;k++)
-  assert.ok(lut[i*1228+k]>=lut[(i-1)*1228+k]);
+  assert.ok(lut[i*neutralStep+k]>=lut[(i-1)*neutralStep+k]);
 const eye=new THREE.Vector3(0,2,0), sun=new THREE.Vector3(0,1,0);
 const shaded=exposure({roofAt:()=>20},eye,sun,.1,1);
 assert.ok(shaded>1 && shaded<1.32);

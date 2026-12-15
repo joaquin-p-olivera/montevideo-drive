@@ -428,10 +428,10 @@ async function main() {
   let liveClock = !params.has('hour');
 
   let currentHour,adaptation=1;
-  function setWeather(value) {
+  function setWeather(value,h=currentHour) {
     if (!ULTRA || !Object.hasOwn(climates,value)) return;
     weatherMenu.value=value;
-    setHour(currentHour);
+    setHour(h);
   }
   weatherMenu.addEventListener('change',()=>{
     setWeather(weatherMenu.value);

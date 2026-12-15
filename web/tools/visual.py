@@ -155,7 +155,7 @@ def capture(root, out, quality="medium", temporal=False):
                     # One render per condition, with a fixed pose after the first.
                     if name == "sol":
                         page.evaluate("eye => app.eye(...eye)", eye)
-                    page.evaluate("([m,h])=>{app.weather(m);app.hour(h)}", [weather, hour])
+                    page.evaluate("([m,h])=>{app.weather(m,h);app.render()}", [weather, hour])
                     info = page.evaluate("app.info()")
                     width, drainage, reflection = page.evaluate("app.surface()")
                     assert (width, drainage) == (4096, 2048)
