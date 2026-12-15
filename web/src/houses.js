@@ -115,7 +115,9 @@ export function buildHouses(h) {
   for (const [x0, y0, z0, x1, y1, z1, kind, r, g, b, height] of h.fences) {
     const a = [x0, y0], c = [x1, y1];
     const col = [r, g, b].map((v) => Math.pow(v, 2.2));
-    if (kind === 5) {
+    if (kind === 6) {
+      hedges.hedge(a,c,z0,z1,-.045,height,.4);
+    } else if (kind === 5) {
       // Opaque metal screen above masonry, following both ground heights.
       walls.slab(a,c,z0,z1,-.25,.74,.21,col);
       walls.slab(a,c,z0,z1,.74,2.02,.085,[.064,.071,.082]);

@@ -434,6 +434,7 @@ export function buildBuildings(city, ortho, uniforms, residential) {
   const rp = a.roof_pos, ri = a.roof_idx;
   const flat = [], steep = [], steepU = [], steepB = [];
   for (let t = 0; t < ri.length; t += 3) {
+    if (city.moreAccess?.roofs.has(t)) continue;
     const [i0, i1, i2] = [ri[t], ri[t + 1], ri[t + 2]];
     const p0 = [rp[i0 * 3], rp[i0 * 3 + 1], rp[i0 * 3 + 2]], p1 = [rp[i1 * 3], rp[i1 * 3 + 1], rp[i1 * 3 + 2]], p2 = [rp[i2 * 3], rp[i2 * 3 + 1], rp[i2 * 3 + 2]];
     const e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
@@ -508,6 +509,16 @@ export function buildBuildings(city, ortho, uniforms, residential) {
   g.setAttribute('aStyle', new THREE.BufferAttribute(style, 4));
   g.setAttribute('aCol', new THREE.BufferAttribute(col, 4));
   g.computeVertexNormals();
+  if (city.moreAccess) {
+    const {walls}=city.moreAccess;
+    const indices=new Uint32Array(n-3*walls.size);
+    let j=0;
+    for(let i=0;i<n;i+=3) {
+      if(walls.has(i)) continue;
+      indices[j++]=i; indices[j++]=i+1; indices[j++]=i+2;
+    }
+    g.setIndex(new THREE.BufferAttribute(indices,1));
+  }
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide,
     map: loadTiled('clay_plaster_diff') });
   const brickTex = loadTiled('brick_wall_02_diff');

@@ -44,7 +44,22 @@ for (let i=0;i<corners.count;i++) {
 const glazing = meshes.filter(m => m.name === "Solano shop glazing");
 assert.equal(glazing.length, 1);
 const windows = glazing[0].geometry;
-assert.equal(windows.index.count, 25*6);   // lit shopfronts incl. TaTa, Grido and Farmashop
+assert.equal(city.moreAccess.stations.length,17);
+assert.equal(city.moreAccess.roofs.size,31);
+assert.equal(city.moreAccess.walls.size,58);
+for(const i of city.moreAccess.walls) {
+  for(let j=i;j<i+3;j++) {
+    assert.equal(city.arrays.wall_bld[j],864);
+    assert.ok(city.arrays.wall_pos[3*j+2]<14.8);
+  }
+}
+for(const i of city.moreAccess.roofs) {
+  for(const j of city.arrays.roof_idx.slice(i,i+3)) {
+    assert.equal(city.arrays.roof_bld[j],864);
+    assert.ok(city.arrays.roof_pos[3*j+2]<14.8);
+  }
+}
+assert.equal(windows.index.count, 33*6);   // lit shopfronts incl. TaTa, Grido and Farmashop
 assert.ok(windows.attributes.roomSize.array.every(n => n > 0 && Number.isFinite(n)));
 assert.ok(windows.attributes.lamp.array.every(n => n >= 0 && n <= 1));
 assert.deepEqual(city.arrays.roof_top, roofs);
@@ -123,7 +138,7 @@ for (const mesh of [glazing[0], sign]) {
 }
 assert.ok(sign.material.map.isCanvasTexture);
 assert.deepEqual([...new Set(sign.userData.labels)].sort(), [
-  "Carlotta", "Las Brisas", "Bocatti", "TaTa express", "TaTa", "24 HS", "Grido", "farmashop", "24 HORAS", "laika", "ÓPTICA", "FIAMBRERÍA SAN PEDRO", "HURACÁN", "ACTITUD", "OLAPLEX", "PuntoColor",
+  "Carlotta", "Las Brisas", "Bocatti", "TaTa express", "TaTa", "24 HS", "Grido", "Devoto express", "farmashop", "24 HORAS", "laika", "ÓPTICA", "FIAMBRERÍA SAN PEDRO", "HURACÁN", "ACTITUD", "OLAPLEX", "PuntoColor",
 ].sort());
 assert.ok(sign.geometry.attributes.uv.array.every(v => v >= 0 && v <= 1));
 assert.deepEqual(parts.userData.solanoAnchors.filter(id=>!blockName(id)).sort((a, b) => a - b), [
@@ -142,7 +157,7 @@ for (let i=municipalIndices; i<faces.length; i+=3) {
   if (shared.length === 2) joints.add(edgeKey(...shared));
 }
 assert.equal(city.passageEdge.length,11);
-assert.equal(joints.size,29+24+10+38);
+assert.equal(joints.size,29+24+10+38+city.moreAccess.stations.length-1);
 for (let i=0; i<municipalIndices && joints.size; i+=3) {
   for (let j=0; j<3; j++) {
     const a = faces[i+j], b = faces[i+(j+1)%3];
