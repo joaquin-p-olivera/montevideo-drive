@@ -15,16 +15,14 @@ export function cornerBalconies(building, point, extend=false) {
   const curve = new THREE.CatmullRomCurve3(plan.map(([s,t]) => new THREE.Vector3(s,t,0)));
   const path = curve.getSpacedPoints(26);
   const normals = path.map((_,i) => curve.getTangentAt(i/(path.length-1)));
+  const curvedCount=path.length;
   // Mapillary 1722182624999780 and 1303859088353561. The balconies
   // continue over Devoto to the vertical pier by the low wing. Append the
   // measured wall chords without resampling the curved corner or its inset.
   if (extend) {
     for(const [,s,t,x,y] of moreReturn) {
-      const tangent=new THREE.Vector3(x-s,y-t,0).normalize();
-      for(let j=1;j<=6;j++) {
-        path.push(new THREE.Vector3(s+(x-s)*j/6,t+(y-t)*j/6,0));
-        normals.push(tangent);
-      }
+      path.push(new THREE.Vector3(x,y,0));
+      normals.push(new THREE.Vector3(x-s,y-t,0).normalize());
     }
   }
   function at(i,d) {
@@ -38,6 +36,8 @@ export function cornerBalconies(building, point, extend=false) {
     if (i===8) return [[i,.84],[i,d]];
     return [[i,d]];
   });
+  // Subdivide straight runs for glazing only. Collinear slab vertices
+  // produced slivers with zero normals after conversion to float32.
   const slab = new THREE.Shape([...path.map((_,i)=>at(i,-.68)),
     ...outline.map(([i,d])=>at(i,d)).reverse()]);
   const deck = new THREE.ExtrudeGeometry(slab,{depth:.24,bevelEnabled:false});
@@ -69,7 +69,15 @@ export function cornerBalconies(building, point, extend=false) {
     frame(new THREE.BoxGeometry(a.distanceTo(b)+.018,height,width)
       .rotateY(Math.atan2(b.y-a.y,b.x-a.x)).translate(p.x,h+height/2,-p.y),tint);
   }
-  const edge = outline.map(([i,d])=>at(i,d-.085));
+  const edge = [];
+  for (const [i,d] of outline) {
+    const end=at(i,d-.085);
+    if (i>=curvedCount) {
+      const start=edge.at(-1);
+      for(let j=1;j<6;j++) edge.push(start.clone().lerp(end,j/6));
+    }
+    edge.push(end);
+  }
   edge.unshift(at(0,0));
   edge.push(at(path.length-1,0));
   edge.forEach((p,i) => {

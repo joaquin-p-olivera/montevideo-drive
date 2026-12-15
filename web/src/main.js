@@ -423,6 +423,16 @@ async function main() {
   const light=ULTRA && !params.has('direct') ? urbanLight(camera,gtao,params) : null;
   if(light) composer.addPass(light.hdr);
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.3, 0.6, 0.9);
+  // A single invalid HDR sample can spread to the entire frame through
+  // the bloom mip chain. Reject it at half resolution before the first blur.
+  const highPass=bloom.materialHighPassFilter;
+  highPass.fragmentShader=highPass.fragmentShader.replace(
+    'float v = luminance( texel.xyz );',
+    `if (any(isnan(texel)) || any(isinf(texel))) {
+      gl_FragColor=vec4(0.);
+      return;
+    }
+    float v = luminance( texel.xyz );`);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const grade = new ShaderPass(GradeShader);

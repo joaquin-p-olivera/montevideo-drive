@@ -220,6 +220,11 @@ const towerLayers = meshes.filter(m=>m.name.startsWith('More Buceo '));
 assert.equal(towerLayers.length,3);
 for (const layer of towerLayers) {
   assert.equal(layer.count,24);
+  const {normal}=layer.geometry.attributes;
+  for (let i=0;i<normal.count;i++) {
+    const length=new THREE.Vector3().fromBufferAttribute(normal,i).length();
+    assert.ok(Math.abs(length-1)<1e-5, layer.name+' invalid normal '+i);
+  }
   const [base,,,,,,,,,fh,gh] = city.buildings[864];
   for (let i=0;i<layer.count;i++)
     assert.ok(Math.abs(layer.instanceMatrix.array[i*16+13]-base-gh-(i+1)*fh)<.001);

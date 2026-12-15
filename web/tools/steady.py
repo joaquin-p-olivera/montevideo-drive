@@ -22,6 +22,9 @@ def check_lighting(shot, report):
 
     crossing = shot('rivera_noche', "app.weather('clear',23.75);app.eye(-89,191,2,-85,210,2.3)")
     north = shot('solano_noche', 'app.eye(-140,261,1.8,-128,244,1.9)')
+    # An invalid HDR sample on an upper balcony used to black out the
+    # entire view through bloom, including street lights and the arcade.
+    assert north.getextrema()[1] > 100, 'Black frame facing south from Devoto'
     # Unlit asphalt between the lamp pools, then the shaded Diamantis arcade.
     report['road_mean'] = ImageStat.Stat(crossing.crop((63,275,356,342))).mean[0]
     report['arcade_mean'] = ImageStat.Stat(north.crop((185,172,390,235))).mean[0]
