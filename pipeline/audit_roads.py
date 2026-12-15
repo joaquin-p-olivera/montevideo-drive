@@ -1,6 +1,7 @@
 """Refresh public street references without rebuilding LiDAR or the city."""
 import json
 from urllib.parse import urlencode
+import xml.etree.ElementTree as ET
 from urllib.request import Request, urlopen
 import config
 from fetch_wfs import fetch_layer
@@ -17,13 +18,27 @@ def osm_roads():
         try:
             request = Request(f'https://{host}/api/interpreter', data=urlencode({'data':query}).encode(),
                               headers={'User-Agent':'MontevideoDrive/1.0'})
-            with urlopen(request, timeout=90) as res:
+            with urlopen(request, timeout=25) as res:
                 ways = json.load(res)['elements']
             break
         except (OSError, ValueError, KeyError) as exc:
             print(host, exc)
     else:
-        raise RuntimeError('OSM road survey unavailable')
+        # Small Buceo extract only. Keep the main map endpoint bounded
+        # even if the simulation grows beyond its current extent.
+        if (e-w)*(n-s) > .001:
+            raise RuntimeError('Use a regional extract for larger areas')
+        req = Request(f'https://api.openstreetmap.org/api/0.6/map?bbox={w},{s},{e},{n}',
+                      headers={'User-Agent':'MontevideoDrive/1.0 (github.com/joaquin-p-olivera/montevideo-drive)'})
+        with urlopen(req,timeout=90) as res:
+            xml = ET.parse(res)
+        nodes = {p.get('id'): dict(lon=float(p.get('lon')),lat=float(p.get('lat'))) for p in xml.findall('node')}
+        ways = []
+        for element in xml.findall('way'):
+            tags = {t.get('k'):t.get('v') for t in element.findall('tag')}
+            if 'highway' in tags and 'name' in tags:
+                ways.append(dict(id=int(element.get('id')),tags=tags,
+                                 geometry=[nodes[p.get('ref')] for p in element.findall('nd')]))
     rows = []
     for way in ways:
         tags = way['tags']
