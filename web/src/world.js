@@ -487,7 +487,7 @@ export function buildBuildings(city, ortho, uniforms, residential) {
         col[i*4+1]=.82;
         col[i*4+2]=.79;
       }
-      style[i*4]=1;
+      style[i*4]=plain==='terrace' ? 4 : 1;
       col[i*4+3]=1;
     }
   }

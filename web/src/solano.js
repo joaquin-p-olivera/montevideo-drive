@@ -1,3 +1,4 @@
+import { cornerBalconies, moreFront } from './more-buceo.js';
 import { blocks as streetBlocks, blockFronts, blockName } from './buceo-blocks.js';
 import { riveraEast, riveraSegments, nearFront } from './rivera-east.js';
 import { coastalFronts } from './rambla-chile.js';
@@ -370,7 +371,7 @@ export function matchedElevations(city) {
 
 export function solanoDetails(city, ground, night = {value: 0}) {
   const openings = [];
-  const boxes = [], grilles = [], rails = [], panes = [], signs = [], details = [], anchors = [];
+  const profiles = [], columns = [], boxes = [], grilles = [], rails = [], panes = [], signs = [], details = [], anchors = [];
   const { rows, matches } = matchedElevations(city);
   const towers = rows.filter(row=>row[6]===diamantis);
   if (towers.length===3) {
@@ -434,7 +435,9 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       if (tilt) matrix.multiply(new THREE.Matrix4().makeRotationZ(tilt));
       matrix.scale(new THREE.Vector3(w, h, d));
       matrix.setPosition(x + dx*u - side*dy*depth, base + bottom + h/2, -y - dy*u - side*dx*depth);
-      if (finish === RAIL) rails.push([matrix,color]);
+      if (finish === PROFILE) profiles.push([matrix,color]);
+      else if (finish === ROUND) columns.push([matrix,color]);
+      else if (finish === RAIL) rails.push([matrix,color]);
       else if (finish === GRILLE) grilles.push([matrix,color]);
       else if (color === glass || color === railingGlass) panes.push([matrix,color]);
       else boxes.push([matrix,color,finish,u-w/2,bottom]);
@@ -449,9 +452,18 @@ export function solanoDetails(city, ground, night = {value: 0}) {
           box(u+edge*(w/2-.035),z,depth+.09,.07,h,.1,steel);
           box(u,z+h/2+edge*(h/2-.035),depth+.09,w,.07,.1,steel);
         }
-      } else box(u,z+.06,depth+.05,w-.12,h-.12,.04,glass);
+      } else {
+        box(u,z+.06,depth+.05,w-.12,h-.12,.04,glass);
+        // A 5 cm reveal in front of the pane. Leave the dark backing
+        // visible between the aluminium channel and the glazing gasket.
+        for (const side of [-1,1]) {
+          box(u+side*(w/2-.025),z,depth+.054,.05,h,.132,0x676866,PROFILE);
+        }
+        box(u,z+h-.05,depth+.058,w-.1,.05,.124,0x505255,PROFILE);
+      }
       for (let i=1; i<panes; i++) box(u-w/2+w*i/panes,z,depth+.09,.045,h,.05,steel);
-      box(u,z-.06,depth+.06,w+.08,.08,.16,ivory);
+      box(u,z-.06,depth+.055,w+.08,.08,.22,ivory);
+      if (!tint) box(u,z+.02,depth+.084,w-.1,.032,.095,0x797b7b,PROFILE);
     }
     function sign(text, z, depth, background, ink, u=length/2, width=length, height=.86) {
       signs.push({text, background, ink, width, height, angle: angle+(side>0 ? Math.PI : 0),
@@ -462,7 +474,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       ground.heightAt(x + dx*u - side*dy*depth, y + dy*u + side*dx*depth) - base;
     build(box, windowBay, length, sign, threshold);
     if (build === towerLobby && matches(id, ...point(123.6, -24.8), 75.7)) {
-      details.push(...cornerBalconies(city.buildings[id]));
+      details.push(...cornerBalconies(city.buildings[id],point));
     }
     if (id !== null) anchors.push(id);
   }
@@ -488,6 +500,24 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     mesh.userData.streetFronts = replaced;
     mesh.castShadow = mesh.receiveShadow = true;
     details.push(mesh);
+  }
+  if (profiles.length) {
+    // Below one pixel at street distance. Keep these out of the block
+    // reflection capture, where the original dark reveal already suffices.
+    batch(profiles,new THREE.MeshStandardMaterial({roughness:.41,metalness:.38}),new THREE.BoxGeometry());
+    const trim = details.at(-1);
+    trim.name = 'Solano window profiles';
+    trim.userData.instanceLOD = {near:true,distance:78};
+  }
+  if (columns.length) {
+    const geo = new THREE.CylinderGeometry(.5,.5,1,20);
+    // Wrap a two-metre concrete sample without stretching up the shaft.
+    const uv = geo.attributes.uv;
+    for (let i=0;i<uv.count;i++) uv.setXY(i,.88*uv.getX(i),2.66*uv.getY(i));
+    batch(columns,new THREE.MeshStandardMaterial({
+      map:loadTiled('gravel_concrete_diff'),roughness:.91,
+    }),geo);
+    details.at(-1).name = 'Farmashop columns';
   }
   if (rails.length) {
     const bars = [];
@@ -527,11 +557,28 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       vertexColors: true, roughness: .14, metalness: .32, envMapIntensity: 1.1,
     });
     material.onBeforeCompile = shader => {
-      shader.vertexShader = 'attribute float exposedGlass;\n' + shader.vertexShader.replace(
+      const varyings = 'varying vec2 paneEdge; varying vec3 paneSpan;\n';
+      shader.vertexShader = varyings + 'attribute float exposedGlass;\n' + shader.vertexShader.replace(
         '#include <color_vertex>',`
           #include <color_vertex>
+          vec2 span = vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+          paneSpan = vec3(span,exposedGlass);
+          paneEdge.xy = position.xy;
           if (exposedGlass > .5) vColor.rgb = instanceColor * (.68 + .18 * position.y);
         `);
+      shader.fragmentShader = varyings + shader.fragmentShader.replace('#include <opaque_fragment>',`
+        // Keep the reflected block visible through the centre. Dust and
+        // reduced sky visibility collect at the lower seal and jambs.
+        vec2 clearance = (.5-abs(paneEdge))*paneSpan.xy;
+        float jamb = smoothstep(0.,.085,clearance.x);
+        float head = smoothstep(0.,.36,(.5-paneEdge.y)*paneSpan.y);
+        float dirt = 1.-smoothstep(.0,.085,(paneEdge.y+.5)*paneSpan.y);
+        float exposed = paneSpan.z;
+        outgoingLight *= mix((.56+.44*jamb)*(.48+.52*head),.83+.17*jamb,exposed);
+        outgoingLight = mix(outgoingLight,vec3(.097,.085,.069),.26*dirt);
+        outgoingLight = mix(outgoingLight,vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),.29);
+        #include <opaque_fragment>
+      `);
     };
     batch(panes,material,geo);
   }
@@ -860,11 +907,34 @@ function verdiCorner(box, bay, w) {
   for (let i=0; i<34; i++) box((i+.5)*w/34,2,1.17,.033,2.49,.05,steel);
 }
 
+// Exterior units visible in the 2022 view of the Verdi corner. The
+// casing and louvers use the same opaque batch as the rest of the street.
+function condenser(box,u,z,d) {
+  const shell = 0xc6c2b6;
+  for (const x of [u-.27,u+.27]) box(x,z,d+.2,.056,.065,.52,steel,METAL);
+  box(u,z+.06,d+.21,.81,.54,.39,shell,METAL);
+  box(u-.087,z+.095,d+.412,.46,.46,.021,0xbab8aa,METAL);
+  for (let i=-5;i<=5;i++) {
+    const x=i*.041;
+    const span=2*Math.sqrt(.23**2-x*x);
+    box(u-.087+x,z+.325-span/2,d+.427,.028,span,.013,0x434445,METAL);
+  }
+  box(u+.26,z+.138,d+.408,.126,.062,.015,0x858580,METAL);
+}
+
 function verdiBands(box, bay, w) {
   // Verdi, Mapillary 1501799793668940. Looking from the crossing, the
   // recessed entrance is left of the pair of narrow basement windows.
-  box(w/2,0,.09,w,25.64,.21,0xd3d2ca);
-  box(w/2,-.16,.22,w,3.92,.36,0x707477);
+  // Carry the corner through to the outside face of the perpendicular
+  // wall, including the deeper plinth and each projecting floor band.
+  box((w-.86)/2,0,.09,w+.86,25.64,.21,0xd3d2ca);
+  box((w-.89)/2,-.16,.22,w+.89,3.92,.36,0x707477);
+  for (const x of [8.3,10.18]) condenser(box,x,4.44,.48);
+  condenser(box,.015,7.54,.46);
+  for (const x of [3.25,4.05]) {
+    box(x,6.05,.21,.68,.31,.08,shadow);
+    for (let k=0;k<3;k++) box(x,6.07+.093*k,.27,.68,.018,.053,steel,METAL);
+  }
   bay(w-4.62,.08,1.82,2.67,.47,2);
   box(w-4.62,2.77,.71,2.14,.16,.96,0x444448);
   for (const u of [w-7.55,w-11.83]) {
@@ -874,11 +944,13 @@ function verdiBands(box, bay, w) {
   }
   for (let j=0; j<7; j++) {
     const z = 3.76+j*3.1;
-    box(w/2,z,.43,w,.68,.91,0x93989e);
-    for (const u of [3.4,10.87]) {
-      bay(u,z+.8,4.81,1.93,.36,3);
-      box(u,z+2.08,.48,4.8,.07,.06,ivory);
-      if (j===0 && u<4) box(u,z+.84,.56,4.68,1.84,.08,0xc4beb1,SHUTTER);
+    box((w-.97)/2,z,.43,w+.97,.68,.91,0x93989e);
+    for (const [u,width] of [[.68,2.97],[6.58,2.95],[10.87,4.81]]) {
+      bay(u,z+.74,width,2.22,.36,3);
+      if (j===0 && u<2) {
+        box(u,z+.78,.54,width-.1,2.09,.08,0xc4beb1,SHUTTER);
+        for (const offset of [-.54,.53]) box(u+offset,z+.74,.59,.045,2.22,.045,ivory);
+      } else box(u,z+2.08,.48,width-.02,.055,.07,ivory);
     }
   }
 }
@@ -1187,17 +1259,33 @@ function tataFront(box, bay, w, sign, threshold, openings, corner, start = 0) {
   const span = w + wrap - start, mid = (start + w + wrap)/2;
   box(mid, 2.9, .36, span, .86, .72, tataFascia);
   box(mid, 2.86, .36, span, .05, .7, 0xd8d8d4);
-  box(mid, 3.76, .08, span, 2.05, .14, tataParapet, METAL);
+  // A folded edge and recessed joints break up the long fascia. Keep
+  // the underside flush to the wall and the overhang clear of the doors.
+  box(mid,2.9,.72,span,.035,.042,0x62656a,METAL);
+  box(mid,3.74,.71,span,.032,.046,0xb6b7b5,METAL);
+  box(mid,3.76,.08,span,2.05,.14,tataParapet,METAL);
+  box(mid,5.8,.1,span,.055,.24,0x8a8e90,METAL);
+  for (let u=start+.86;u<w;u+=1.85) {
+    box(u,2.835,.48,.196,.029,.196,0x6c6b69,METAL);
+    box(u,2.83,.48,.145,.013,.145,0xfffaeb);
+  }
   for (let u = start + .12; u < w + wrap; u += .28) box(u, 3.76, .17, .07, 2.05, .06, tataRib, METAL);
   // "24 HS" cards hang inside the first window of each kind that carries one.
   for (const [u0, u1, kind, card] of openings) if (card) sign('24 HS', sill + 1.45, .13, '#1b1b1d', '#ffffff', (u0+u1)/2, .5, .56);
+}
+
+function expressPanel(box,sign,x,width) {
+  // The red and black light box stands proud of the grey cladding.
+  box(x,3.03,.785,width+.026,.60,.148,0x222224,METAL);
+  box(x-width*.35,3.032,.786,width*.3,.596,.152,tataRed,METAL);
+  sign('TaTa express',3.33,.868,'#1b1b1d','#ffffff',x,width,.58);
 }
 
 function express(box, bay, w, sign, threshold) {
   box(w/2,-.85,-9.1,w,5.65,18,tataWhite);
   tataFront(box, bay, w, sign, threshold,
     [[.55,2.05,'narrow',true],[2.6,5.3,'window'],[5.85,7.55,'window'],[8.1,9.45,'window']], true);
-  sign('TaTa express',3.33,.73,'#1b1b1d','#ffffff',1.75,2.3,.56);
+  expressPanel(box,sign,1.75,2.3);
   sign('TaTa',3.33,.73,'#8e9398','#ffffff',w-3.4,2.7,.8);
 }
 
@@ -1211,7 +1299,7 @@ function expressSide(box, bay, w, sign, threshold) {
   tataFront(box, bay, w, sign, threshold,
     [[3.95,6.15,'door'],[6.7,8.0,'narrow',true],[8.55,11.3,'window'],[11.85,14.6,'window'],[15.15,17.45,'window']],
     true, 3.6);
-  sign('TaTa express',3.33,.73,'#1b1b1d','#ffffff',5.05,2.4,.58);
+  expressPanel(box,sign,5.05,2.4);
   sign('TaTa',3.33,.73,'#8e9398','#ffffff',12.4,3.0,.8);
 }
 
@@ -1234,7 +1322,8 @@ function muralHouse(box, bay, w, sign, threshold) {
 
 // Farmashop at the foot of the curved-balcony tower: navy band with the yellow cross, white
 // panels with the "24 horas" disc, raw concrete columns (Street View, March 2025).
-const farmaNavy = 0x1f2e8c, farmaColumn = 0xa3a39d;
+const ROUND = Symbol('column'), PROFILE = Symbol('window profile');
+const farmaNavy = 0x1f2e8c, farmaColumn = 0xfffef9;
 function farmaFront(box, bay, w, sign, panels, columns) {
   box(w/2,-.85,.13,w+.08,5.42,.43,0x242429);
   bay(w/2,.10,w-.22,3.02,.51,Math.max(2, Math.round(w/1.4)),0xf6f8ff,true);
@@ -1244,13 +1333,15 @@ function farmaFront(box, bay, w, sign, panels, columns) {
   }
   box(w/2,3.12,.69,w+.32,.72,1.38,farmaNavy);
   box(w/2,3.84,.56,w+.20,.74,1.12,0x202326);                            // dark slab edge above the band
-  for (const u of columns) box(u,-.75,1.58,.46,5.32,.46,farmaColumn);
+  for (const u of columns) box(u,-.75,1.58,.56,5.32,.56,farmaColumn,ROUND);
   return u => sign('farmashop',3.48,1.4,'#1f2e8c','#ffffff',u,Math.min(4.3,w*.76),.68);
 }
 
 function towerLobby(box, bay, w, sign) {
-  const label = farmaFront(box, bay, w, sign, [[1.4,1.6,true],[w*.62,1.2,false]], [.32,w/2,w-.32]);
-  label(w*.27); label(w*.76);
+  // The last curved bay already carries the corner column. The next
+  // column sits below the return on the straight section (1418194913855844).
+  const label = farmaFront(box, bay, w, sign, [[1.4,1.6,true],[w*.52,1.2,false]], [w*.24,w*.62,w-.32]);
+  label(w*.406); label(w*.81);
 }
 
 function pharmacyWing(box, bay, w, sign) {
@@ -1261,37 +1352,6 @@ function pharmacyWing(box, bay, w, sign) {
 function towerCorner(box, bay, w, sign) {
   const label = farmaFront(box, bay, w, sign, [[w*.3,1.3,false]], [w-.25]);
   if (w > 5.6) label(w*.5);
-}
-
-// The glass tower opposite the supermarket has a continuous projecting
-// edge. Sweep a section along its measured plan, sharing it between storeys.
-function cornerBalconies(building) {
-  const [base,,,,,,,,,floor, groundFloor] = building;
-  const curve = new THREE.CatmullRomCurve3([
-    [127.1,-28.7], [123.6,-24.8], [124.9,-18.9], [128.2,-16.5], [143.8,-11.7],
-  ].map(([s,t]) => new THREE.Vector3(s,t,0)));
-  const path = curve.getSpacedPoints(24);
-  const strip = (distance) => path.map((p,i) => {
-    const tangent = curve.getTangentAt(i/(path.length-1));
-    return new THREE.Vector2(...point(p.x-distance*tangent.y, p.y+distance*tangent.x));
-  });
-  const levels = [];
-  for (let h=groundFloor+floor; h<75.7-1.6; h+=floor) levels.push(base+h);
-  function layer(inner, outer, bottom, depth, material) {
-    const shape = new THREE.Shape([...strip(inner), ...strip(outer).reverse()]);
-    const geo = new THREE.ExtrudeGeometry(shape, {depth, bevelEnabled:false});
-    geo.rotateX(-Math.PI/2);
-    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial(material), levels.length);
-    levels.forEach((z,i) => mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(0,z+bottom,0)));
-    mesh.castShadow = bottom < 0;
-    mesh.receiveShadow = true;
-    return mesh;
-  }
-  return [
-    layer(-.68,1.86,-.27,.32,{color:ivory}),
-    layer(1.73,1.78,.05,.88,{color:0x486070, metalness:.28, roughness:.17, transparent:true, opacity:.68}),
-    layer(1.7,1.81,.93,.065,{color:steel}),
-  ];
 }
 
 // Solano south of Verdi. Dimensions inside each bay are visual estimates.
@@ -1660,15 +1720,16 @@ function verdiFence(box,bay,w,sign,threshold=()=>0) {
 
 // White return on Arrascaeta, above the grey base in 1501799793668940.
 function verdiSide(box,bay,w){
-  box(w/2,-.4,.36,w,4.16,1.01,0x707477);
-  box(w/2,3.76,.36,w,21.91,1.01,0xd3d2ca);
+  box((w+.31)/2,-.4,.36,w+.31,4.16,1.01,0x707477);
+  box((w+.11)/2,3.76,.36,w+.11,21.91,1.01,0xd3d2ca);
+  condenser(box,w*.46,7.54,1.04);
   for(const u of [w*.26,w*.73]){
     bay(u,2.43,2.06,1,.91,3);
     box(u,2.43,1.03,2.06,1,.04,steel,GRILLE);
   }
   for(let j=0;j<7;j++){
     const z=3.76+j*3.1;
-    box(w/2,z,.5,w,.68,1.08,0x93989e);
+    box((w+.81)/2,z,.5,w+.81,.68,1.08,0x93989e);
     bay(w*.32,z+.82,2.46,1.88,.91,3);
   }
 }
@@ -1680,12 +1741,14 @@ export function verdiWalls(surveyed) {
   const segments=surveyed.find(m=>m.userData.riveraSegments)?.userData.riveraSegments || [];
   const blocks=surveyed.find(m=>m.userData.blockSegments)?.userData.blockSegments || [];
   const matched=new Set([607,608,745].filter(id=>ids.includes(id)));
+  if (surveyed.some(m=>m.name==='More Buceo decks')) matched.add(864);
   for(const [id] of segments) matched.add(id);
   for(const [id] of blocks) matched.add(id);
   return (id,x,y)=>{
     if (!matched.has(id)) return false;
     const dx=x-origin[0], dy=y-origin[1];
     const s=dx*north[0]+dy*north[1], t=dx*north[1]-dy*north[0];
+    if (id===864) return nearFront(moreFront,id,s,t,1.15) && 'terrace';
     if (blockName(id)) return nearFront(blocks,id,s,t,.35);
     if (id!==607 && id!==608 && id!==745) {
       if (!nearFront(segments,id,s,t,id===597 ? 1.65 : .95)) return false;
