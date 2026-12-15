@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {UltraUpdates} from '../src/ultra-updates.js';
+import {InstanceCuller} from '../src/cull.js';
 import {FrameMeter,DynamicResolution,initialScale} from '../src/frame-budget.js';
 
 const meter=new FrameMeter();
@@ -38,9 +41,6 @@ run(120,60);
 assert.equal(ratio,2);
 console.log('Unclamped frame intervals, p95, pixel budget and gradual recovery OK');
 
-const THREE=await import('three');
-const {UltraUpdates}=await import('../src/ultra-updates.js');
-const {InstanceCuller}=await import('../src/cull.js');
 const camera=new THREE.PerspectiveCamera(60,1,.3,500);
 const center=new THREE.Vector3();
 let sky={};

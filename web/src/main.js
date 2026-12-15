@@ -653,15 +653,18 @@ async function main() {
   renderer.setAnimationLoop(t => {
     const dt=lastTime===undefined ? 0 : (t-lastTime)/1000;
     lastTime=t;
+    // Resizing clears the drawing buffer. Do it before drawing the next
+    // frame so the compositor never presents an empty resized canvas.
+    if (dynres.update(dt)) light?.reset();
     frame(Math.min(dt,.05));
     const stats=meter.sample(dt);
     if (stats) {
       const timing=stats.meanMs.toFixed(1)+' ms · p95 '+stats.p95Ms.toFixed(1)+' ms';
       const pixels=renderer.domElement.width+'×'+renderer.domElement.height;
       ui.fps.title=timing+' · '+pixels;
-      ui.fps.textContent=Math.round(stats.fps)+' fps'+(showTimings ? ' · '+ui.fps.title : '');
+      const rate=stats.fps<1 ? '<1' : Math.round(stats.fps);
+      ui.fps.textContent=rate+' fps'+(showTimings ? ' · '+ui.fps.title : '');
     }
-    if (dynres.update(dt)) light?.reset();
   });
   window.appReady = true;
   const play = document.getElementById('play');

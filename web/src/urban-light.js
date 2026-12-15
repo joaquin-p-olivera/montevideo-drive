@@ -249,7 +249,7 @@ export function urbanLight(camera,gtao,params) {
       // Skip both full-screen passes at rest. The first frame after a
       // stop or cut must seed a fresh history before blending again.
       resolve.enabled=save.enabled=moving;
-      if(motion) motion.enabled=moving && haveHistory;
+      motion.enabled=moving && haveHistory;
     },
     end(){
       if(!taa) return;
