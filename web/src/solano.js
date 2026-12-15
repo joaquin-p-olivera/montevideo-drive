@@ -471,17 +471,20 @@ function ribbonHouse(box, bay, w) {
 }
 
 function deli(box, bay, w, sign) {
-  sign('FIAMBRERÍA SAN PEDRO',3.02,1.4,'#27443d','#f8f1d9',w/2,w-.12,.46);
+  sign('FIAMBRERÍA SAN PEDRO',3.07,1.4,'#655a46','#fffae7',w*.44,w*.85,.76);
   box(w/2,0,.09,w,4.03,.22,0x555555);
   bay(w*.44,.07,w*.81,2.53,.24,4,0xfff1bf,true);
   box(w-.71,0,.28,1.16,2.55,.12,0x513126);
-  box(w/2,2.57,.66,w,.18,1.4,0x1d483e);
-  box(w/2,2.74,1.23,w,.6,.26,0x313536);
-  for (const u of [w*.14,w*.86]) {
-    box(u,3.38,.8,.045,.045,1.57,steel);
-    box(u,3.33,1.55,.32,.12,.19,shadow);
+  box(w*.44,2.57,.66,w*.86,.12,1.4,0x1d483e);
+  // Separate dark fabric valances over the two display sections.
+  for (const u of [.24,.65]) box(w*u,2.26,1.31,w*.395,.31,.08,0x183737);
+  box(w*.44,2.67,1.23,w*.86,.8,.26,0x313536);
+  for (const u of [w*.26,w*.47]) {
+    box(u,3.68,.8,.045,.045,1.57,steel);
+    box(u,3.63,1.55,.32,.12,.19,shadow);
   }
-  for (const h of [2.76,3.29]) box(w/2,h,1.38,w,.045,.035,0x94daaa);
+  box(w*.44,2.65,1.39,w*.86,.045,.035,0x94daaa);
+  box(w*.44,3.45,1.39,w*.86,.045,.035,0xb4c3ec);
 }
 
 function bar(box, bay, w) {

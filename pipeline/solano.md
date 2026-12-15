@@ -66,3 +66,5 @@ Referencias visuales de los colaboradores de [Mapillary](https://www.mapillary.c
 ### Locales del frente 983
 
 La [vista de Actitud](https://www.mapillary.com/app/?pKey=1861327531098149) permite distinguir el rótulo angosto sobre lamas, la curva del toldo, el marco negro y un paño estrecho a la derecha. El [segundo ángulo](https://www.mapillary.com/app/?pKey=1468927314716793) confirma la franja amarilla de Huracán junto a Las Brisas. El número de contacto queda sin transcribir por falta de nitidez. Los anchos y tonos son estimaciones visuales. Las lamas se dibujan en el atlas compartido para evitar que el plano del cartel tape el relieve.
+
+La [vista del 29 de abril de 2026](https://www.mapillary.com/app/?pKey=1494664585463237) y la [salida del frente](https://www.mapillary.com/app/?pKey=2466837997096813) muestran la marquesina de San Pedro sobre la vidriera, con acceso lateral fuera del rótulo, dos faldones y cuatro distintivos alrededor del nombre. Se representaron sus siluetas y colores aproximados. El reflejo impide confirmar las marcas y la letra chica.

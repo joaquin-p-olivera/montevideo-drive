@@ -65,6 +65,37 @@ export function shopSigns(panels, night) {
     ctx.font = 'bold 78px sans-serif';
     if (text === 'Las Brisas') {
       bakeryLettering(ctx,y);
+    } else if (text === 'FIAMBRERÍA SAN PEDRO') {
+      // April 2026, Mapillary 1494664585463237. Keep the four badge
+      // silhouettes without guessing the small lettering or contact details.
+      ctx.save();
+      ctx.translate(512,y);
+      ctx.scale(spanPx/1024,1);
+      ctx.font = '900 40px sans-serif';
+      ctx.fillText(text,0,74,385);
+      for (const side of [-1,1]) {
+        for (const outer of [false,true]) {
+          ctx.save();
+          ctx.translate(side*(outer ? 427 : 292),64);
+          ctx.scale(outer ? .72 : 1,1);
+          ctx.beginPath();
+          ctx.roundRect(-67,-40,134,80,outer ? 34 : 16);
+          ctx.clip();
+          ctx.fillStyle = '#fffae6';
+          ctx.fillRect(-67,-40,134,80);
+          ctx.fillStyle = outer ? '#eeb835' : '#329653';
+          ctx.fillRect(-60,-33,120,66);
+          ctx.fillStyle = outer ? '#2387bc' : '#204792';
+          ctx.beginPath();
+          ctx.moveTo(-62,-19);
+          ctx.bezierCurveTo(-28,-14,24,-34,62,-28);
+          ctx.lineTo(62,15);
+          ctx.bezierCurveTo(18,31,-32,6,-62,24);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      ctx.restore();
     } else if (text === 'ACTITUD') {
       // Mapillary 1861327531098149. The raised letters cover eight dark ribs.
       ctx.save();
