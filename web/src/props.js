@@ -1,3 +1,4 @@
+import { orientParked } from './street-rules.js';
 // Instanced street props: trees, street lamps (+ night light pools), parked cars, containers, bus stops (busstops.js).
 import { clearVerdiApproach } from './road-signs.js';
 import * as THREE from 'three';
@@ -373,7 +374,7 @@ export function buildProps(props, ground, models = {}, signals = []) {
   const meshes = [
     ...buildTrees(pruneTrees(props.trees, signals), props.species),
     ...lamps.meshes,
-    ...buildParkedCars(props.cars, models),
+    ...buildParkedCars(orientParked(props.cars,props.network || []), models),
     buildBoxes(props.containers, container, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.55 })),
     ...stops.meshes,
   ];

@@ -26,3 +26,37 @@ export function allowsTravel(rules, forward) {
   if (rules.direction === 'unknown') return null;
   return rules.direction === 'both' || rules.direction === (forward ? 'forward' : 'reverse');
 }
+
+// Keep the surveyed parking position and axis. Only flip parallel cars
+// when the nearest curb is unambiguous and its direction is documented.
+export function orientParked(cars, network) {
+  const spans=[];
+  for (const segment of network) {
+    const {direction}=streetRules(segment);
+    for (let i=1;i<segment.pts.length;i++) {
+      const [x,y]=segment.pts[i-1], [u,v]=segment.pts[i];
+      const length=Math.hypot(u-x,v-y);
+      if (length<.1) continue;
+      spans.push({x,y,length,dx:(u-x)/length,dy:(v-y)/length,width:segment.width,direction});
+    }
+  }
+  return cars.map(car=>{
+    const [x,y,z,angle,...rest]=car;
+    const c=Math.cos(angle),s=Math.sin(angle);
+    let closest=Infinity, runner=Infinity, flip=false;
+    for (const p of spans) {
+      const a=x-p.x,b=y-p.y,dot=c*p.dx+s*p.dy;
+      if (Math.abs(dot)<.94) continue;
+      const along=a*p.dx+b*p.dy;
+      if (along<0 || along>p.length) continue;
+      const right=a*p.dy-b*p.dx, distance=Math.abs(right);
+      if (distance>p.width/2+.6 || distance<1.3) continue;
+      if (distance>=closest) { runner=Math.min(runner,distance); continue; }
+      runner=closest;
+      closest=distance;
+      const forward=p.direction==='both' ? right>0 : p.direction==='forward';
+      flip=p.direction!=='unknown' && forward!==(dot>0);
+    }
+    return flip && runner-closest>1 ? [x,y,z,angle+(angle>0?-Math.PI:Math.PI),...rest] : car;
+  });
+}

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAR_COLORS, CAR_MODELS, CarFleet } from './cars.js';
-import { streetRules } from './street-rules.js';
+import { streetRules, allowsTravel } from './street-rules.js';
 import { toThree } from './world.js';
 
 // Temporary free-flow mode. Rendering and AI must agree on the same phase.
@@ -196,7 +196,7 @@ export class TrafficLights {
 
 // ---------- street graph ----------
 
-function buildGraph(network) {
+export function buildGraph(network) {
   const nodes = new Map(), edges = [];
   const key = (p) => `${Math.round(p[0] / SNAP)},${Math.round(p[1] / SNAP)}`;
   const node = (p) => {
@@ -205,19 +205,34 @@ function buildGraph(network) {
     return nodes.get(k);
   };
   for (const r of network) {
-    if (!r.two_way && !r.major) continue; // unknown direction on one-way local streets: skip them
+    const rules = streetRules(r);
+    if (rules.direction === 'unknown' && !r.two_way && !r.major) continue;
     const pts = r.pts;
     const lengths = [0];
     for (let i = 1; i < pts.length; i++) lengths.push(lengths[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     const a = node(pts[0]), b = node(pts[pts.length - 1]);
-    const lane = r.lane != null ? r.lane : r.median > 0.5 ? r.median / 2 + r.width / 2 : (r.two_way ? Math.min(r.width / 4, 2.2) : 0);
+    const both = rules.direction==='both';
+    const lane = both && !r.lane ? Math.min(r.width/4,2.2) :
+      (r.lane ?? (r.median > .5 ? r.median/2+r.width/2 : r.two_way ? Math.min(r.width/4,2.2) : 0));
     const speed = r.major ? 11 : 7.5;
-    const e = { rules: streetRules(r), pts, lengths, length: lengths[lengths.length - 1], a, b, lane, speed, two_way: r.two_way };
+    const e = { rules, pts, lengths, length: lengths[lengths.length - 1], a, b, lane, speed };
     edges.push(e);
-    a.out.push({ edge: e, forward: true });
-    if (r.two_way || r.median > 0.5) b.out.push({ edge: e, forward: false });
+    if (allowsTravel(rules,true) ?? true) a.out.push({ edge: e, forward: true });
+    if (allowsTravel(rules,false) ?? (r.two_way || r.median > .5)) b.out.push({ edge: e, forward: false });
   }
-  return { nodes: [...nodes.values()], edges };
+  // A one-way exit at the map boundary cannot be used as a U-turn.
+  // Remove paths leading to such sinks before choosing initial routes.
+  let changed;
+  do {
+    changed=false;
+    for (const node of nodes.values()) {
+      const n=node.out.length;
+      node.out=node.out.filter(({edge,forward})=>(forward ? edge.b : edge.a).out.length);
+      if (node.out.length<n) changed=true;
+    }
+  } while (changed);
+  const routes=[...nodes.values()].flatMap(node=>node.out);
+  return { nodes: [...nodes.values()], edges, routes };
 }
 
 function pointAt(edge, s, forward) {
@@ -243,13 +258,12 @@ export class Traffic {
     this.ground = ground;
     let seed = 99;
     this.rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-    const usable = this.graph.edges.filter((e) => e.length > 25);
+    const usable = this.graph.routes.filter(({edge}) => edge.length > 25);
     const names = CAR_MODELS.filter((n) => models[n]);
     this.cars = [];
     for (let i = 0; i < Math.min(count, usable.length); i++) {
-      const edge = usable[Math.floor(this.rnd() * usable.length)];
-      const forward = edge.two_way ? this.rnd() < 0.5 : true;
-      this.cars.push({ edge, forward, s: this.rnd() * edge.length * 0.8, v: edge.speed, model: names[i % names.length], heading: 0 });
+      const {edge,forward} = usable[Math.floor(this.rnd() * usable.length)];
+      this.cars.push({ edge, forward, s: this.rnd() * edge.length * 0.8, v: edge.speed, model: names[i % names.length], heading: null });
     }
     this.fleets = new Map();
     for (const name of names) {
@@ -266,7 +280,7 @@ export class Traffic {
   nextEdge(car) {
     const end = car.forward ? car.edge.b : car.edge.a;
     const options = end.out.filter((o) => o.edge !== car.edge);
-    const pick = options.length ? options[Math.floor(this.rnd() * options.length)] : { edge: car.edge, forward: !car.forward };
+    const pick = options.length ? options[Math.floor(this.rnd() * options.length)] : end.out[0];
     car.edge = pick.edge; car.forward = pick.forward; car.s = 0;
   }
 
@@ -296,6 +310,7 @@ export class Traffic {
       const p = pointAt(car.edge, Math.min(car.s, car.edge.length), car.forward);
       const ox = p.dy * car.edge.lane, oy = -p.dx * car.edge.lane; // keep right
       const want = Math.atan2(p.dy, p.dx);
+      if (car.heading === null) car.heading = want;
       let d = want - car.heading;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       car.heading += d * Math.min(1, dt * 6);

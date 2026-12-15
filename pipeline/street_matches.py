@@ -73,7 +73,8 @@ def im_name(points,lines):
         if nearest((x,y,0,0),line)[0]>5:
             continue
         distances = [nearest(p,line) for p in points]
-        if max(d for d,_ in distances)<=5 and min(abs(dot) for _,dot in distances[1:-1])>.8:
+        core = distances[1:-1] if len(distances)>3 else distances
+        if max(d for d,_ in distances)<=5 and min(abs(dot) for _,dot in core)>.8:
             matches[name]=True
     return next(iter(matches)) if len(matches)==1 else None
 
