@@ -21,7 +21,6 @@ from pathlib import Path
 
 import geopandas as gpd
 import numpy as np
-from PIL import Image
 from shapely.geometry import Point, Polygon
 from shapely.strtree import STRtree
 
@@ -42,6 +41,7 @@ def load(name):
 
 class Ortho:
     def __init__(self):
+        from PIL import Image
         self.img = np.asarray(Image.open(config.WORK_DIR / "ortho.png").convert("RGB")).astype(np.float32) / 255
         x0, y0, x1, y1 = config.BBOX
         self.x0, self.y1, self.res = x0, y1, (x1 - x0) / self.img.shape[1]
@@ -96,8 +96,13 @@ def photo_colors():
     path = Path(__file__).parent / "reference" / "facade_colors.json"
     if not path.exists():
         return {}
+    return trusted_colors(json.loads(path.read_text())["buildings"])
+
+
+def trusted_colors(buildings):
+    """Apply the same photo quality gates to local and regional observations."""
     out = {}
-    for b in json.loads(path.read_text())["buildings"]:
+    for b in buildings:
         h, s, v = colorsys.rgb_to_hsv(*b["rgb"])
         # strongly cool tints are mostly glass, sky or shade in the samples, rarely paint: not trusted
         cool = 0.45 < h < 0.75 and s > 0.12
@@ -123,6 +128,13 @@ def from_photo(seen, roof_material, roof_color):
     s2 = float(np.clip(s * 1.2, 0.0, 0.45))   # the dominant colour still mixes in some shade and sky light
     material = "concrete" if s < 0.06 and v2 < 0.6 else "plaster"
     return material, [round(c, 3) for c in colorsys.hsv_to_rgb(h, s2, v2)]
+
+
+def floor_layout(height, style):
+    floors_h = 2.9 if style != "house" else 3.1
+    ground_h = 3.6 if style in ("block", "tower", "glass") else 3.1
+    floors = max(1, int(round((height - ground_h) / floors_h)) + 1)
+    return floors, floors_h, ground_h
 
 
 def main():
@@ -175,9 +187,7 @@ def main():
             # an unmeasured tower: the parapet seen from above (often a roof garden or membrane) says little about
             # its facades, which on the rambla and Rivera are mostly white or cream
             material, color = "plaster", [0.9, 0.89, 0.86]
-        floors_h = 2.9 if style != "house" else 3.1
-        ground_h = 3.6 if style in ("block", "tower", "glass") else 3.1
-        floors = max(1, int(round((height - ground_h) / floors_h)) + 1)
+        floors, floors_h, ground_h = floor_layout(height, style)
         out.append({"padron": padron, "style": style, "material": material, "color": color, "floors": floors,
                     "floor_h": floors_h, "ground_h": ground_h, "shop_permit": padron in shop_padrones})
     # doors: access points on their own parcel's building (or the nearest one within 12 m)
