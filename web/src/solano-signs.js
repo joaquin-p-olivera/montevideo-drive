@@ -189,6 +189,12 @@ export function shopSigns(panels, night) {
       ctx.fillStyle = '#ffffff';
       ctx.font = '900 40px sans-serif'; ctx.fillText('24', cx, cy + 10);
       ctx.font = 'bold 9px sans-serif'; ctx.fillText('HORAS', cx, cy + 24);
+    } else if (text === 'Devoto express') {
+      ctx.font='bold 91px sans-serif';
+      ctx.fillText('Devoto',512-spanPx*.21,y+94,spanPx*.5);
+      ctx.fillStyle='#7dc44b';
+      ctx.font='italic 81px sans-serif';
+      ctx.fillText('express',512+spanPx*.25,y+91,spanPx*.44);
     } else if (text === 'farmashop') {
       // Yellow rounded cross, then the lowercase name.
       const cx = left + 46, cy = top + h/2, arm = 15, len = 42;

@@ -20,9 +20,28 @@ function barsTexture() {
 
 function shutterTexture() {
   const c = document.createElement('canvas');
-  c.width = 16; c.height = 128;
+  c.width = c.height = 512;
   const g = c.getContext('2d');
-  for (let y = 0; y < 128; y += 8) { g.fillStyle = '#b9bbbd'; g.fillRect(0, y, 16, 6); g.fillStyle = '#8c8f92'; g.fillRect(0, y + 6, 16, 2); }
+  for(let y=0;y<512;y+=16) {
+    const shade = g.createLinearGradient(0,y,0,y+16);
+    shade.addColorStop(0,'#656567');
+    shade.addColorStop(.17,'#d3d1ca');
+    shade.addColorStop(.82,'#aba9a3');
+    shade.addColorStop(1,'#76746f');
+    g.fillStyle=shade;
+    g.fillRect(0,y,512,16);
+  }
+  for(const x of [0,498]) {
+    g.fillStyle='#55565a'; g.fillRect(x,0,14,512);
+    g.fillStyle='#92928d'; g.fillRect(x+3,0,6,512);
+  }
+  const dust=g.createLinearGradient(0,0,0,512);
+  dust.addColorStop(0,'rgba(20,18,17,.42)');
+  dust.addColorStop(.14,'rgba(20,18,17,0)');
+  dust.addColorStop(.76,'rgba(77,56,42,0)');
+  dust.addColorStop(1,'rgba(77,56,42,.38)');
+  g.fillStyle=dust; g.fillRect(0,0,512,512);
+  g.fillStyle='#525051'; g.fillRect(0,501,512,11);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -115,7 +134,9 @@ export function buildHouses(h) {
   for (const [x0, y0, z0, x1, y1, z1, kind, r, g, b, height] of h.fences) {
     const a = [x0, y0], c = [x1, y1];
     const col = [r, g, b].map((v) => Math.pow(v, 2.2));
-    if (kind === 5) {
+    if (kind === 6) {
+      hedges.hedge(a,c,z0,z1,-.045,height,.4);
+    } else if (kind === 5) {
       // Opaque metal screen above masonry, following both ground heights.
       walls.slab(a,c,z0,z1,-.25,.74,.21,col);
       walls.slab(a,c,z0,z1,.74,2.02,.085,[.064,.071,.082]);

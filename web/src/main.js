@@ -1,6 +1,6 @@
 import { roadSampler } from './wheel-contact.js';
 import { treeTextures } from './tree-textures.js';
-import { climates, exposure, filmLUT } from './weather.js';
+import { climates, exposure, filmLUT, coastalSky } from './weather.js';
 import { rainMirror, roadUniforms, loadDetail } from './rain.js';
 import { vergeGrass } from './verge-grass.js';
 import { canopyTime } from './canopy.js';
@@ -123,11 +123,20 @@ class Atmosphere {
         'gl_FragColor = vec4( texColor, 1.0 );', `
         float clearDay=smoothstep(.12,.55,vSunDirection.y);
         vec3 polarizer=mix(vec3(.58,.7,.88),vec3(.28,.51,.89),smoothstep(.02,.46,direction.y));
+        ${ULTRA ? `
+        float bankCover=smoothstep(.52,.97,cloudCoverage);
+        // Reduce white clipping over the horizon. In overcast conditions
+        // the thicker cloud layer desaturates the blue overhead.
+        float altitude=smoothstep(.015,.38,direction.y);
+        polarizer*=mix(vec3(.77,.81,.9),vec3(.55,.66,.84),altitude);
+        polarizer=mix(polarizer,vec3(.31,.36,.42),bankCover*.84);
+        ` : ''}
         gl_FragColor=vec4(texColor*mix(vec3(1.),polarizer,clearDay),1.);`);
     }
     const u = this.sky.material.uniforms;
     u.turbidity.value = 3.5; u.rayleigh.value = 1.6; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.8;
     if (ULTRA) {
+      coastalSky(this.sky);
       u.cloudScale.value=.00046;
       u.cloudCoverage.value=.52;
       u.cloudDensity.value=.68;
@@ -210,6 +219,7 @@ class Atmosphere {
     this.skyScene.clear();
     if (day > 0.02) {
       const sky2 = new Sky();
+      if (ULTRA) coastalSky(sky2);
       sky2.scale.setScalar(1000);
       for (const k of Object.keys(this.sky.material.uniforms)) sky2.material.uniforms[k].value = this.sky.material.uniforms[k].value;
       this.skyScene.add(sky2);
@@ -413,6 +423,16 @@ async function main() {
   const light=ULTRA && !params.has('direct') ? urbanLight(camera,gtao,params) : null;
   if(light) composer.addPass(light.hdr);
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.3, 0.6, 0.9);
+  // A single invalid HDR sample can spread to the entire frame through
+  // the bloom mip chain. Reject it at half resolution before the first blur.
+  const highPass=bloom.materialHighPassFilter;
+  highPass.fragmentShader=highPass.fragmentShader.replace(
+    'float v = luminance( texel.xyz );',
+    `if (any(isnan(texel)) || any(isinf(texel))) {
+      gl_FragColor=vec4(0.);
+      return;
+    }
+    float v = luminance( texel.xyz );`);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const grade = new ShaderPass(GradeShader);

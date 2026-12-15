@@ -75,7 +75,14 @@ export function exteriorMaterial() {
         float runoff = texture2D(map,vMapUv*vec2(2.7,.18)).r;
         float baseWeather = 1.-smoothstep(-.15,.48+2.4*runoff,vFinish.y);
         diffuseColor.rgb *= mix(vec3(1.),vec3(.61,.56,.49),baseWeather);
-        diffuseColor.rgb *= clamp(.91+.84*runoff,.85,1.21);
+        // Mineral deposits and vertical runoff at the foot. A second,
+        // broader scale avoids repeating the same 2 m plaster tile.
+        float damp = texture2D(map,vMapUv*vec2(.43,.28)+vec2(.31,.64)).r;
+        float stain = smoothstep(.024,.142,damp+.28*runoff);
+        float tide = 1.-smoothstep(.07,.21+.55*stain,vFinish.y);
+        diffuseColor.rgb *= clamp(.87+.86*runoff+.51*damp,.84,1.19);
+        diffuseColor.rgb *= 1.-.14*stain*(.35+.65*baseWeather);
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.113,.095,.067),tide*.23*stain);
         bumpSample = (masonry ? texture2D(brickNormal,vMapUv) : texture2D(normalMap,vMapUv)).xyz*2.-1.;
         bumpSample.xy *= masonry ? .95 : .55;
       } else if (finish == 3.) {
@@ -110,7 +117,13 @@ export function exteriorMaterial() {
         float edge = abs(fract(course+.5)-.5);
         float seam = 1.-smoothstep(0.,.11+pixel*.5,edge);
         diffuseColor.rgb *= .94 + detail*(.06-.48*seam);
+        float streak = texture2D(map,vMapUv*vec2(1.46,.24)).r;
+        float foot = 1.-smoothstep(.0,.2+.9*streak,vFinish.z);
+        float recess = smoothstep(.84,1.,vFinish.z);
+        diffuseColor.rgb *= (.92+.58*streak)*(1.-.33*recess);
+        diffuseColor.rgb *= mix(vec3(1.),vec3(.73,.68,.6),foot);
         bumpSample.y = detail*.22*sin(6.2831853*course);
+        satin = clamp(.54+.23*foot+.14*seam*detail-.53*streak,.42,.83);
       } else if (finish == 7.) {
         // Vertical rectangular pieces on Solano. Fade both mortar and
         // tile-to-tile variation before individual cells become subpixel.
@@ -156,10 +169,11 @@ export function exteriorMaterial() {
       #include <roughnessmap_fragment>
       if (finish == 1. || finish == 2.)
         roughnessFactor=clamp(.89-.19*length(bumpSample.xy)-.16*(1.-smoothstep(0.,.75,vFinish.y)),.52,.96);
-      if (finish == 3. || finish == 4.) roughnessFactor = satin;
+      if (finish == 3. || finish == 4. || finish == 6.) roughnessFactor = satin;
     `).replace('#include <metalnessmap_fragment>', `
       #include <metalnessmap_fragment>
       if (finish == 4.) metalnessFactor = .45;
+      if (finish == 6.) metalnessFactor = .24;
     `).replace('#include <normal_fragment_maps>', `
       normal = normalize(tbn * bumpSample);
     `);

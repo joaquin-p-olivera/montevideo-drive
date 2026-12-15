@@ -1,4 +1,5 @@
-import { cornerBalconies, moreFront } from './more-buceo.js';
+import { moreAccess, devoto, northReturn } from './more-access.js';
+import { cornerBalconies, moreFront, moreReturn } from './more-buceo.js';
 import { blocks as streetBlocks, blockFronts, blockName } from './buceo-blocks.js';
 import { riveraEast, riveraSegments, nearFront } from './rivera-east.js';
 import { coastalFronts } from './rambla-chile.js';
@@ -211,6 +212,10 @@ export function pruneSolanoHouses(houses, surveyed = [], ground) {
     const xy = point(s,t);
     return [...xy,ground.heightAt(...xy)];
   };
+  if (surveyed.some(m=>m.userData.labels?.includes('Devoto express'))) {
+    out.fences.push([...point(145,-9.79),13.54,...point(156.4,-9.79),13.23,6,.39,.39,.34,.44],
+                    [...point(169.9,-12.96),13.39,...point(173.55,-12.96),13.39,6,.39,.39,.34,.47]);
+  }
   const angle = Math.atan2(north[1],north[0]);
   const near = (x,y,s,t) => {
     const [px,py] = point(s,t);
@@ -409,6 +414,13 @@ export function solanoDetails(city, ground, night = {value: 0}) {
   if (rows.some(([id,,,,,,build]) => id === 864 && build === towerLobby)
       && matches(864, ...point(123.6,-24.8), 75.7)) {
     pavePharmacy(city, ground, pharmacyLevel);
+    const station=(x,y)=>{
+      const dx=x-origin[0],dy=y-origin[1];
+      return [dx*north[0]+dy*north[1],dx*north[1]-dy*north[0]];
+    };
+    if(moreAccess(city,point,station))
+      rows.push([null,143.8,-11.6,160.37,-11.6,0,devoto,-1,0,13.98],
+                [null,160.37,-14.28,173.94,-14.28,0,northReturn,-1,0,12.98]);
     // Ground floor round the curved corner of the same tower, continuing the Solano storefront.
     const z = city.buildings[864][0];
     rows.push([null,127.1,-28.7,123.6,-24.8,4,towerCorner,-1,4,z],
@@ -474,7 +486,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       ground.heightAt(x + dx*u - side*dy*depth, y + dy*u + side*dx*depth) - base;
     build(box, windowBay, length, sign, threshold);
     if (build === towerLobby && matches(id, ...point(123.6, -24.8), 75.7)) {
-      details.push(...cornerBalconies(city.buildings[id],point));
+      details.push(...cornerBalconies(city.buildings[id],point,!!city.moreAccess));
     }
     if (id !== null) anchors.push(id);
   }
@@ -1613,7 +1625,11 @@ function diamantisArcade(box,bay,w,threshold,bottom) {
   const metal=0xa7acac, plinth=0x49413e;
   const front=31;
   box(front/2,-2.1,-2.86,front,2.1,5.8,plinth);
-  box(front/2,0,-2.86,front,4.85,5.8,glass);
+  // Continuous glass behind the IM column line (Mapillary 805168466797526).
+  // Break the reflection at the wide piers. Keep the recessed stair separate.
+  for(let i=0;i<5;i++) bay((i+.5)*front/5,.03,front/5-.22,4.67,.018,1,0x8c9a96);
+  box(front/2,-.12,.22,front,.48,.15,0xb4afa6,PLASTER);
+  box(front/2,-.23,.23,front,.105,.21,0x34302f,METAL);
   box(front/2,-.14,.18,front,.25,.47,ivory);
   box(front/2,4.73,-2.5,front,.45,6.1,ivory);
   for(let i=0;i<=20;i++) {
@@ -1758,14 +1774,16 @@ export function verdiWalls(surveyed) {
   const segments=surveyed.find(m=>m.userData.riveraSegments)?.userData.riveraSegments || [];
   const blocks=surveyed.find(m=>m.userData.blockSegments)?.userData.blockSegments || [];
   const matched=new Set([607,608,745].filter(id=>ids.includes(id)));
-  if (surveyed.some(m=>m.name==='More Buceo decks')) matched.add(864);
+  const decks=surveyed.find(m=>m.name==='More Buceo decks');
+  if (decks) matched.add(864);
+  const towerFaces=decks?.userData.moreReturn ? [...moreFront,...moreReturn] : moreFront;
   for(const [id] of segments) matched.add(id);
   for(const [id] of blocks) matched.add(id);
   return (id,x,y)=>{
     if (!matched.has(id)) return false;
     const dx=x-origin[0], dy=y-origin[1];
     const s=dx*north[0]+dy*north[1], t=dx*north[1]-dy*north[0];
-    if (id===864) return nearFront(moreFront,id,s,t,1.15) && 'terrace';
+    if (id===864) return nearFront(towerFaces,id,s,t,1.15) && 'terrace';
     if (blockName(id)) return nearFront(blocks,id,s,t,.35);
     if (id!==607 && id!==608 && id!==745) {
       if (!nearFront(segments,id,s,t,id===597 ? 1.65 : .95)) return false;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {buildHouses} from '../src/houses.js';
 
-globalThis.document = {createElement:()=>({getContext:()=>new Proxy({}, {get:()=>()=>{}})})};
+globalThis.document = {createElement:()=>({getContext:()=>new Proxy({}, {get:(_,key)=>key==='createLinearGradient' ? ()=>({addColorStop(){}}) : ()=>{}})})};
 const props = JSON.parse(await readFile(new URL('../public/assets/props.json', import.meta.url)));
 const houses = buildHouses(props.houses);
 for (const mesh of houses) assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));

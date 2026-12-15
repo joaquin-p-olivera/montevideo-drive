@@ -132,7 +132,10 @@ export function lightBlock(material, uniforms, kind) {
         outgoingLight = mix(outgoingLight,vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),.44);
       ` : ''}
       ${kind==='glass' ? `
-        outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),.46);
+        outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),.36);
+        #ifdef USE_COLOR
+          outgoingLight*=mix(vColor.rgb,vec3(1.),.24);
+        #endif
       ` : ''}
       #include <opaque_fragment>
     `);
