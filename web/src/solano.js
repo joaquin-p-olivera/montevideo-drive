@@ -35,6 +35,13 @@ const elevations = [
   [745, -5.1, 193, -5.2, 207.4, 25.7, verdiBands, 1, 25.8],
   [864, 127.9,-34.1,127.9,-28.9,17.4,pharmacyWing,-1],
   [864, 128.2, -16.5, 143.8, -11.7, 75.7, towerLobby],
+  [460,241.78,7.35,230.29,7.22,5.36,carlotta('solano'),-1,5.31],
+  [460,230.29,7.22,228.86,8.88,5.31,carlotta('door'),-1],
+  [460,228.86,8.88,227.97,15.28,5.31,carlotta('asamblea'),-1],
+  [565,231.26,-23.44,231.57,-11.2,5.01,assemblyCorner('asamblea'),-1,5.31],
+  [565,231.57,-11.2,232.88,-9.61,5.31,assemblyCorner('door'),-1,5.32],
+  [565,232.88,-9.61,241.55,-10.41,5.32,assemblyCorner('solano'),-1,5.14],
+  [566,241.55,-10.41,251.05,-10.52,5.84,magentaFront,-1],
   [597, 173, 7.7, 191, 7.4, 13.8, brickHall],
   [597, 191, 7.4, 210.1, 7, 13.8, brickEntrance, 1, 14.3],
   [856, 126.1, -88, 127.3, -71.9, 25.5, riveraBrick, -1, 25.6],
@@ -805,6 +812,99 @@ function verdiBands(box, bay, w) {
   }
 }
 
+// Asamblea, looking north. The 2025 captures show a single commercial
+// storey behind high parapets on both corners. Heights are relative to each
+// mesh base, up to a metre below the pavement on the bakery side.
+const navy = 0x19283b, sand = 0xc7b495;
+function carlotta(face) {
+  return (box, bay, w, sign, threshold) => {
+    const chamfer = face === 'door', along = face === 'solano';
+    const start = along ? 4.4 : 0;
+    const span = w-start, mid = start+span/2;
+    box(w/2,-.12,.015,w+.03,5.49,.13,sand);
+    box(w/2,4.61,.13,w+.14,.15,.29,ivory);
+    box(w/2,4.77,.085,w+.09,.08,.23,sand);
+    box(w/2,5.34,.1,w+.1,.11,.24,sand);
+    if (chamfer) {
+      box(mid,4.8,.105,w,.9,.12,sand);
+      box(mid,5.65,.18,w+.18,.12,.28,ivory);
+    } else {
+      const count = along ? 5 : 3;
+      for (let i=0;i<count;i++) {
+        const x = (i+.5)*w/count;
+        box(x,4.95,.096,.3,.3,.055,navy,0,Math.PI/4);
+        box(x-w/count/2,4.84,.12,.12,.56,.16,sand);
+      }
+    }
+    box(mid,3.3,.135,span+.13,.98,.2,navy,METAL);
+    if (chamfer) {
+      sign('Carlotta',3.79,.245, '#19283b','#fff4da',mid,w-.06,.94);
+      const g = threshold();
+      bay(mid,g+.03,1.63,2.99-g,.14,1,0xffc677,true);
+      for (const x of [.14,w-.14]) {
+        box(x,g,.47,.37,.64,.37,steel);
+        box(x,g+.64,.47,.32,.38,.32,0x364932);
+      }
+    } else {
+      // Small gold emblems along each return. Fine print is illegible.
+      for(let i=0;i<4;i++) {
+        const x = start+span*(i+.5)/4;
+        box(x,3.78,.25,.21,.21,.04,0xe2b969,0,Math.PI/4);
+        box(x,3.56,.25,.59,.034,.04,ivory);
+      }
+      const x = along ? w-2.39 : 2.37;
+      bay(x,threshold(x)+.55,3.52,2.49-threshold(x),.14,2,0xffdfa9,true);
+      if (along) {
+        box(x,2.98,.39,3.79,.14,.64,0x344c83);
+        box(x,2.83,.68,3.79,.2,.065,0x344c83);
+        box(start/2,.03,.12,start,4.49,.11,navy);
+        bay(1.81,1.5,1.46,2.44,.22,2);
+        box(3.62,.85,.215,1.03,2.52,.12,steel,SHUTTER);
+      }
+    }
+  };
+}
+
+function assemblyCorner(face) {
+  return (box, bay, w, sign, threshold) => {
+    // Smooth the sawtooth LiDAR wall within its observed outer envelope.
+    const door = face === 'door', along = face === 'solano';
+    const depth = along ? .88 : door ? .12 : .34;
+    const charcoal = 0x25252b;
+    const band = (z,h,c,finish,offset=0) =>
+      box(w/2,z,(depth+offset-.34)/2,w+.09,h,depth+offset+.34,c,finish);
+    band(-.18,1.18,charcoal);
+    band(1,2.17,0xe1cf9f);
+    band(3.17,.92,0x5c372a,BRICK);
+    band(4.09,1.26,charcoal);
+    band(4.87,.09,steel,METAL,.06);
+    if (door) {
+      box(w/2,.05,depth+.05,1.57,2.81,.07,charcoal,SHUTTER);
+      box(w/2,3.56,depth+.04,.48,.48,.05,ivory,0,Math.PI/4);
+      return;
+    }
+    for(const x of (along ? [w*.26,w*.67] : [w-5.7,w-2.05])) {
+      box(x,.99,depth+.05,1.45,1.89,.08,charcoal,SHUTTER);
+      box(x,.92,depth+.09,1.55,.075,.22,steel);
+    }
+    if (!along) box(w-3.87,2.99,depth+.39,6.92,.17,.83,navy);
+  };
+}
+
+function magentaFront(box,bay,w,sign,threshold) {
+  const dark=0x393336, pink=0xb61d56;
+  box(w/2,-.3,.14,w,1.29,1.86,dark);
+  box(w/2,.99,.14,w,4.89,1.86,pink);
+  for(const x of [.13,w-.13]) box(x,-.1,1.09,.25,6.07,.13,ivory);
+  box(w/2,4.99,1.12,w-.46,.1,.12,pink);
+  for (const f of [.24,.5,.76]) box(w*f,5.31,1.09,1.12,.59,.1,dark);
+  bay(1.57,1.19,1.57,2.29,1.13,2);
+  const g=threshold(3.62);
+  bay(3.62,g,1.43,3.45-g,1.13,1);
+  box(w-2.41,.06,1.13,3.64,3.07,.14,dark,SHUTTER);
+  box(w-2.41,3.13,1.18,3.7,.75,.17,ivory);
+}
+
 function brickHall(box, bay, w) {
   box(w/2,0,.42,w,13.75,1,0x873e2f,BRICK);
   box(w/2,1.03,1,w,.55,.24,ivory);
@@ -1382,6 +1482,11 @@ export function verdiDetails(details,surveyed) {
   const keep=([x,y])=>{
     const dx=x-origin[0],dy=y-origin[1];
     const s=dx*north[0]+dy*north[1],t=dx*north[1]-dy*north[0];
+    // Inferred doors sit proud of the wall, including a duplicate pair
+    // in the bakery window. Only remove them for the rebuilt street faces.
+    if (ids.includes(460) && Math.hypot(s-236.04,t-7.25)<.18) return false;
+    if (ids.includes(565) && Math.hypot(s-234.62,t+10.10)<.18) return false;
+    if (ids.includes(566) && Math.hypot(s-244.63,t+10.16)<.18) return false;
     if (ids.includes(607) && s>13 && s<16 && t>191 && t<201) return false;
     if (ids.includes(608) && s>12 && s<14 && t>204 && t<236) return false;
     if (ids.includes(745) && s>-15 && s<-4.5 && t>191 && t<207) return false;

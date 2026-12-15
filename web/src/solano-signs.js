@@ -63,7 +63,18 @@ export function shopSigns(panels, night) {
     ctx.textAlign = 'center';
     ctx.fillStyle = ink;
     ctx.font = 'bold 78px sans-serif';
-    if (text === 'PuntoColor') {
+    if (text === 'Carlotta') {
+      ctx.beginPath();
+      ctx.arc(512,y+38,19,0,Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = background;
+      ctx.font = 'bold italic 32px serif';
+      ctx.fillText('C',512,y+49);
+      ctx.fillStyle = ink;
+      ctx.font = 'bold italic 54px serif';
+      ctx.fillText(text,512,y+100,spanPx*.88);
+      ctx.fillRect(512-spanPx*.37,y+104,spanPx*.74,2);
+    } else if (text === 'PuntoColor') {
       ctx.font = '600 65px sans-serif';
       ctx.fillText(text,527,y+87,322);
       ctx.font = 'bold italic 43px sans-serif';

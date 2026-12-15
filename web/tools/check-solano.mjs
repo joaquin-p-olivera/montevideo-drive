@@ -31,7 +31,7 @@ const meshes = solanoDetails(city, ground, night);
 const glazing = meshes.filter(m => m.name === "Solano shop glazing");
 assert.equal(glazing.length, 1);
 const windows = glazing[0].geometry;
-assert.equal(windows.index.count, 22*6);   // lit shopfronts incl. TaTa, Grido and Farmashop
+assert.equal(windows.index.count, 25*6);   // lit shopfronts incl. TaTa, Grido and Farmashop
 assert.ok(windows.attributes.roomSize.array.every(n => n > 0 && Number.isFinite(n)));
 assert.ok(windows.attributes.lamp.array.every(n => n >= 0 && n <= 1));
 assert.deepEqual(city.arrays.roof_top, roofs);
@@ -42,10 +42,10 @@ const finish = parts.geometry.attributes.finishData;
 assert.equal(finish.count,parts.count);
 assert.ok(finish.array.every(Number.isFinite));
 const kinds = Array.from({length: parts.count}, (_,i) => finish.getX(i));
-assert.equal(kinds.filter(v => v === 2).length,10);
+assert.equal(kinds.filter(v => v === 2).length,13);
 assert.equal(kinds.filter(v => v === 3).length,35);
 assert.equal(kinds.filter(v => v === 5).length,1);
-assert.equal(kinds.filter(v => v === 6).length,33);
+assert.equal(kinds.filter(v => v === 6).length,40);
 const grilles = meshes.at(-3), rails = meshes.at(-4);
 assert.equal(rails.count,14);
 assert.equal(grilles.count,31);
@@ -74,11 +74,11 @@ for (const mesh of [glazing[0], sign]) {
 }
 assert.ok(sign.material.map.isCanvasTexture);
 assert.deepEqual([...new Set(sign.userData.labels)].sort(), [
-  "Las Brisas", "Bocatti", "TaTa express", "TaTa", "24 HS", "Grido", "farmashop", "24 HORAS", "laika", "ÓPTICA", "FIAMBRERÍA SAN PEDRO", "HURACÁN", "ACTITUD", "OLAPLEX", "PuntoColor",
+  "Carlotta", "Las Brisas", "Bocatti", "TaTa express", "TaTa", "24 HS", "Grido", "farmashop", "24 HORAS", "laika", "ÓPTICA", "FIAMBRERÍA SAN PEDRO", "HURACÁN", "ACTITUD", "OLAPLEX", "PuntoColor",
 ].sort());
 assert.ok(sign.geometry.attributes.uv.array.every(v => v >= 0 && v <= 1));
 assert.deepEqual(parts.userData.solanoAnchors.sort((a, b) => a - b), [
-  568, 597, 597, 606, 607, 607, 608, 725, 745, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1048, 1050, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209,
+  460, 460, 460, 565, 565, 565, 566, 568, 597, 597, 606, 607, 607, 608, 725, 745, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1048, 1050, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209,
 ]);
 // Each outer edge of the Farmashop paving must coincide in XYZ with
 // an original sidewalk triangle. The IM export duplicates some vertices.
@@ -144,6 +144,16 @@ assert.deepEqual(verdiDetails(bdetails,[]),bdetails);
 const revised=verdiDetails(bdetails,meshes);
 assert.equal(bdetails.awnings.length-revised.awnings.length,5);
 assert.deepEqual(revised.tanks,bdetails.tanks);
+for (const [id,count] of [[460,2],[565,1],[566,2]]) {
+  const single = verdiDetails(bdetails,[{userData:{solanoAnchors:[id]}}]);
+  assert.equal(bdetails.doors.length-single.doors.length,count);
+}
+const bakery = sign.userData.labels.indexOf("Carlotta");
+const center = new THREE.Vector3();
+for(let i=0;i<4;i++) center.add(new THREE.Vector3().fromBufferAttribute(fascia,4*bakery+i));
+center.multiplyScalar(.25);
+const clearance = center.y-ground.heightAt(center.x,-center.z);
+assert.ok(clearance > 2.8 && clearance < 3.4);
 const originalYards = structuredClone(yards);
 const adjusted = pruneSolanoHouses(yards,meshes,ground);
 assert.equal(adjusted.fences.filter(p=>p[6]===3).length,2);
