@@ -13,6 +13,8 @@ from PIL import Image, ImageChops, ImageStat
 from playwright.sync_api import sync_playwright
 
 CAMERAS = {
+    "orilla": [129, -118, 1.8, 154, -119, 2.5],
+    "talud": [31, 18, 2, 43, 0, 2],
     "devoto": [-127,240,2,-140,234,2.7],
     "rampa_more": [-125,238,9,-139,234,2],
     "retorno_more": [-132,246,1.7,-138,232,10],
@@ -134,6 +136,8 @@ def capture(root, out, quality="medium", temporal=False):
                     "vidrio": CAMERAS["celosia"],
                     "rambla": [257, 60, 1.5, 249, 55, .5],
                     "cesped": [163, 16, .72, 158, 22, .22],
+                    "orilla": CAMERAS["orilla"],
+                    "talud": CAMERAS["talud"],
                     "palmeras": [114, -29, 2.5, 125, -10, 12],
                     "noche": CAMERAS["locales"],
                     "farmacia_noche": CAMERAS["more"],
