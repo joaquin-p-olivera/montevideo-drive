@@ -20,7 +20,8 @@ export const riveraEast = [
   [514,97.21,248.13,110.43,250.41,6.08,schoolReturn,-1,6.11],
   [616,70.45,215.32,69.52,225.25,8.21,creamHouse,1,8.37],
   [622,69.16,225.95,68.06,242.19,5.69,tiledHouse,1,5.43],
-  [622,68.06,242.19,63.57,243.24,5.43,tiledSide,1,3.74],
+  [622,67.87,243.3,61.62,243.18,5.67,tiledSide,1,6.2],
+  [622,61.31,247.16,59.69,243.88,3.71,lowReturn,1,3.67],
   [592,55.58,264.14,63.74,263.86,9.77,salmonReturn,1,12.17],
   [592,63.74,263.86,65.46,265.12,12.17,roundCorner,1,12.16],
   [592,65.46,265.12,64.36,269.99,12.16,salmonTower,1,12.02],
@@ -211,14 +212,20 @@ function creamHouse(box,bay,w) {
 // The tiled hip roof is part of the city mesh. Stop the cladding below
 // its eave rather than filling the roof triangle with a second storey.
 function tiledHouse(box,bay,w) {
-  box(w/2,-.25,.09,w,4.06,.76,0xcebea2);
-  box(w/2,3.65,.53,w,.15,.63,0x8f4936);
+  box(w/2,-.25,.14,w,5.61,1.11,0xcebea2);
+  box(w/2,5.22,.72,w,.15,.63,0x8f4936);
   for(const f of [.17,.48,.84]) {
-    bay(w*f,1.22,2.78,2.18,.56,2);
-    shutter(box,w*f,1.54,2.62,1.8,.7);
+    bay(w*f,2.19,2.78,2.63,.79,2);
+    shutter(box,w*f,2.77,2.62,1.98,.94);
   }
 }
 function tiledSide(box,bay,w) {
+  box(w/2,-.35,.02,w,5.98,1.41,sand);
+  bay(w*.34,2.15,2.36,2.58,.81,2);
+  shutter(box,w*.34,3.19,2.25,1.49,.95);
+  box(w/2,5.39,.72,w,.14,.5,clay);
+}
+function lowReturn(box,bay,w) {
   box(w/2,-.35,.04,w,4.01,.62,sand);
   bay(w/2,1.25,2.36,1.91,.44,2);
   grille(box,w/2,1.22,2.46,1.99,.59);
@@ -247,17 +254,17 @@ function roundCorner(box,bay,w) {
   for(const z of [6.38,9.61,11.94]) box(w/2,z,.39,w+.48,.17,.87,clay);
 }
 function salmonTower(box,bay,w,sign,ground) {
-  box(w/2,-.25,.04,w,12.28,.98,salmon);
+  box(w/2,-.25,.16,w+.06,12.28,1.24,salmon);
   for(const z of [4.18,7.14]) {
-    bay(w*.33,z,1.97,1.47,.64,2);
-    shutter(box,w*.33,z+.33,1.84,1.12,.79);
+    bay(w*.33,z,1.97,1.47,.89,2);
+    shutter(box,w*.33,z+.33,1.84,1.12,1.04);
     box(w*.71,z,.86,.79,.52,.53,sand,METAL);
     box(w*.71,z+.07,1.15,.53,.38,.06,zinc,GRILLE);
   }
-  bay(w*.42,10.05,3.79,1.54,.66,4);
+  bay(w*.42,10.05,3.79,1.54,.91,4);
   for(const z of [6.38,9.61,11.94]) box(w/2,z,.58,w+.12,.18,1.12,clay);
   const g=ground();
-  box(w*.86,3.65,.61,.94,2.19,.12,graphite);
+  box(w*.86,3.65,.88,.94,2.19,.12,graphite);
   for(let i=0;i<12;i++) {
     const top=g+(3.65-g)*(i+1)/12;
     box(.88+i*.29,g-.47,1.28,.3,top-g+.47,1.3,salmon);
@@ -265,6 +272,9 @@ function salmonTower(box,bay,w,sign,ground) {
   }
   box(w-.6,g-.36,1.29,1.2,4.01-g,1.32,salmon);
   rail(box,w-.6,3.65,1.2,1.98);
+  const run=.29*11, rise=(3.65-g)*11/12;
+  for(const i of [0,5,11]) box(.88+i*.29,3.65-rise*(1-i/11),1.98,.05,.94,.05,zinc,METAL);
+  box(.88+run/2,4.55-rise/2,1.98,Math.hypot(run,rise),.06,.065,zinc,METAL,Math.atan2(rise,run));
 }
 function terrace(box,bay,w) {
   box(w/2,-.15,.12,w,9.99,1.31,salmon);
