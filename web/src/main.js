@@ -210,6 +210,7 @@ class Atmosphere {
     this.scene.fog.density = 0.0005 + (DESKTOP ? 0.00062 : 0.0003) * day;
     this.scene.fog.density*=climate.haze;
     this.sun.shadow.radius=ULTRA ? 1.85+climate.fill : 1;
+    fogUniforms.uMarineHaze.value=ULTRA ? day*.145*climate.haze : 0;
     fogUniforms.uFogSunDir.value.copy(this.sunDir);
     fogUniforms.uFogSunColor.value.copy(day > 0.02 ? new THREE.Color(0xffc488).lerp(new THREE.Color(0xfff0dc), 1 - golden) : fogColor);
     this.scene.background = day > 0.02 ? null : fogColor;
