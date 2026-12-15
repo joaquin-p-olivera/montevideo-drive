@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/road-inventory.yml'
       - 'pipeline/audit_roads.py'
+      - 'pipeline/street_matches.py'
 permissions:
   contents: read
 jobs:
@@ -17,6 +18,16 @@ jobs:
           persist-credentials: false
       - run: python -m pip install pyproj
       - run: python pipeline/audit_roads.py
+      - run: python pipeline/street_matches.py
+      - name: Export proposed road metadata for review
+        run: |
+          python - <<'PYTHON'
+          import json
+          from pathlib import Path
+          rows = json.loads(Path('web/public/assets/props.json').read_text())['network']
+          Path('data/wfs/network.json').write_text(json.dumps(rows, indent=2))
+          print(sum(bool(r.get('name')) for r in rows), 'named segments of', len(rows))
+          PYTHON
       - uses: actions/upload-artifact@v4
         with:
           name: calles-im

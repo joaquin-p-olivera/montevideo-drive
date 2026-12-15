@@ -20,6 +20,8 @@ def osm_roads():
                               headers={'User-Agent':'MontevideoDrive/1.0'})
             with urlopen(request, timeout=25) as res:
                 ways = json.load(res)['elements']
+                if not ways:
+                    raise ValueError('Empty highway extract')
             break
         except (OSError, ValueError, KeyError) as exc:
             print(host, exc)
@@ -50,8 +52,9 @@ def osm_roads():
             line.append([round(x-(x0+x1)/2,1),round(y-(y0+y1)/2,1)])
         rows.append([way['id'],tags['name'],tags.get('oneway'),tags.get('lanes'),tags.get('junction'),line])
     print('© OpenStreetMap contributors, ODbL https://www.openstreetmap.org/copyright')
-    for row in rows:
-        print('ViaOSM', json.dumps(row,separators=(',',':')))
+    if not rows:
+        raise ValueError('No named highways in the extract')
+    print(len(rows), 'named OSM ways')
     (config.WFS_DIR / 'osm.json').write_text(json.dumps(rows))
 
 
