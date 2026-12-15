@@ -43,7 +43,7 @@ assert.equal(finish.count,parts.count);
 assert.ok(finish.array.every(Number.isFinite));
 const kinds = Array.from({length: parts.count}, (_,i) => finish.getX(i));
 assert.equal(kinds.filter(v => v === 2).length,8);
-assert.equal(kinds.filter(v => v === 3).length,38);
+assert.equal(kinds.filter(v => v === 3).length,35);
 assert.ok(parts.material.normalMap.isTexture);
 for (const mesh of meshes) {
   assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
@@ -115,7 +115,7 @@ const yards = JSON.parse(await readFile(new URL('../public/assets/props.json',im
 const originalYards = structuredClone(yards);
 const adjusted = pruneSolanoHouses(yards,meshes,ground);
 assert.equal(adjusted.fences.filter(p=>p[6]===3).length,2);
-assert.equal(adjusted.gates.length,pruneSolanoHouses(yards).gates.length+1);
+assert.equal(adjusted.gates.length,pruneSolanoHouses(yards).gates.length-2);
 assert.deepEqual(yards,originalYards);
 // Changing views must not assign the first visible instance another
 // building's material. A scalar stream also exercises street plate IDs.

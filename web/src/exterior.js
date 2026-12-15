@@ -16,7 +16,7 @@ export function loadTiled(name, srgb = true) {
   return tiles.get(key);
 }
 
-export const PLASTER = 1, BRICK = 2, TIMBER = 3, METAL = 4;
+export const PLASTER = 1, BRICK = 2, TIMBER = 3, METAL = 4, STONE = 5;
 
 // Keep a single draw for all opaque details. Surface data per instance is
 // (finish, horizontal origin in metres, bottom height above local datum).
@@ -74,6 +74,32 @@ export function exteriorMaterial() {
         float edge = min(vFinish.z,1.-vFinish.z);
         diffuseColor.rgb *= (.17+4.6*grain)*(.54+.46*smoothstep(0.,.12,edge));
         bumpSample.y = .13*(grain-.17);
+      } else if (finish == 5.) {
+        // Irregular fieldstone plinth. Distance to the next cell controls
+        // the recessed joint. Fade small stones into the base tint at range.
+        vec2 p = vMapUv * vec2(8.,11.);
+        float pixel = max(.001,length(fwidth(p)));
+        float first = 9., second = 9., tone = 1.;
+        vec2 slope = vec2(0.);
+        for (int j=-1; j<=1; j++) for (int i=-1; i<=1; i++) {
+          vec2 offset = vec2(float(i),float(j));
+          vec2 cell = floor(p)+offset;
+          vec3 seed = fract(cell.xyx*vec3(.1031,.1030,.0973));
+          seed += dot(seed,seed.yzx+33.33);
+          vec3 rnd = fract((seed.xxy+seed.yzz)*seed.zyx);
+          vec2 delta = fract(p)-offset-.15-.7*rnd.xy;
+          float d = dot(delta,delta);
+          if (d < first) {
+            second = first;
+            first = d;
+            tone = .5+rnd.z;
+            slope = delta;
+          } else second = min(d,second);
+        }
+        float stone = smoothstep(.01,.09+pixel*.4,second-first);
+        float strength = 1.-smoothstep(.3,1.,pixel);
+        diffuseColor.rgb *= mix(1.,mix(.28,tone,stone),strength);
+        bumpSample.xy = slope*(.28+.9*(1.-stone))*strength;
       }
     `).replace('#include <roughnessmap_fragment>', `
       #include <roughnessmap_fragment>
