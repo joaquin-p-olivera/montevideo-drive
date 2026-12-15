@@ -1,4 +1,4 @@
-import { exteriorMaterial, PLASTER, BRICK, TIMBER, METAL } from './exterior.js';
+import { exteriorMaterial, PLASTER, BRICK, TIMBER, METAL, STONE } from './exterior.js';
 import { shopGlass } from './shop-glass.js';
 // Surveyed street elevations. Coordinates are metres along Verdi -> Rivera (s)
 // and to the right of that axis (t). See pipeline/solano.md for evidence.
@@ -14,7 +14,7 @@ function point(s, t) {
 }
 
 const concrete = 0x998679, ivory = 0xd4cec0, shadow = 0x292729;
-const railingGlass = 0x8294a1;
+const railingGlass = 0xb9c3cf;
 const steel = 0x515154, glass = 0x364551, rust = 0x933e30;
 
 // Endpoints from projected LoD walls. Each builder works in its own wall plane.
@@ -153,6 +153,15 @@ function addRetailCorner(city, ground, rows) {
   }
 }
 
+// Boundary lines are parallel to the pavement, independent of the setback
+// and rotation of each building. Match the front specifically (980 also has a side).
+const streetFronts = [
+  {front: apartments, build: apartmentGate, start:34.78, end:44, fences:[38.63,43.83], gates:[39.13]},
+  {front: courtyard, build: courtyardGate, start:44, end:53.16, fences:[47.97,52.14], gates:[48.46,52.62]},
+];
+const streetT = -9.08;
+const GRILLE = Symbol("gate grille");
+
 // Front-yard props generated over the leaked Rivera DTM sit on the curb line and at roof height
 // (no fences there in Street View): drop fences, gates and garage doors in that strip.
 export function pruneSolanoHouses(houses, surveyed = [], ground) {
@@ -175,6 +184,12 @@ export function pruneSolanoHouses(houses, surveyed = [], ground) {
     const [px,py] = point(s,t);
     return Math.hypot(x-px,y-py)<.2;
   };
+  const replaced = surveyed.find(m=>m.userData.streetFronts)?.userData.streetFronts || [];
+  for (const {start,fences,gates} of streetFronts) {
+    if (!replaced.includes(start)) continue;
+    out.fences = out.fences.filter(([x,y])=>!fences.some(s=>near(x,y,s,streetT)));
+    out.gates = out.gates.filter(([x,y])=>!gates.some(s=>near(x,y,s,streetT)));
+  }
   if (anchors.includes(1050)) {
     // Mapillary 464049454858865: vehicle gate under the canopy, central
     // low sill and a narrower gate on the opposite side.
@@ -254,7 +269,7 @@ function pavePharmacy(city, ground, level) {
 
 export function solanoDetails(city, ground, night = {value: 0}) {
   const openings = [];
-  const boxes = [], panes = [], signs = [], details = [], anchors = [];
+  const boxes = [], grilles = [], panes = [], signs = [], details = [], anchors = [];
   const {wall_pos: pos, wall_bld: ids} = city.arrays;
   // Check the actual segment, including elevation, in case a future export
   // renumbers parcels or replaces the mesh.
@@ -264,6 +279,13 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     Math.hypot(pos[i]-a, pos[i+1]-b, pos[i+2]-city.buildings[id][0]-h) < 0.18);
   const rows = elevations.filter(([id,s,t,end,offset,h,,,endHeight = h]) =>
     matches(id, ...point(s,t), h) && matches(id, ...point(end,offset), endHeight));
+  const replaced = [];
+  for (const {front,build,start,end} of streetFronts) {
+    if (!rows.some(row=>row[6] === front)) continue;
+    const base = ground.heightAt(...point((start+end)/2,streetT));
+    rows.push([null,start,streetT,end,streetT,0,build,-1,0,base]);
+    replaced.push(start);
+  }
   if (rows.some(([id]) => id === 983)) addRetailCorner(city, ground, rows);
   const pharmacyLevel = ground.heightAt(...point(125,-20));
   if (rows.some(([id,,,,,,build]) => id === 864 && build === towerLobby)
@@ -295,7 +317,9 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       if (tilt) matrix.multiply(new THREE.Matrix4().makeRotationZ(tilt));
       matrix.scale(new THREE.Vector3(w, h, d));
       matrix.setPosition(x + dx*u - side*dy*depth, base + bottom + h/2, -y - dy*u - side*dx*depth);
-      (color === glass || color === railingGlass ? panes : boxes).push([matrix, color, finish, u-w/2, bottom]);
+      if (finish === GRILLE) grilles.push([matrix,color]);
+      else if (color === glass || color === railingGlass) panes.push([matrix,color]);
+      else boxes.push([matrix,color,finish,u-w/2,bottom]);
     }
     function windowBay(u, z, w, h, depth, panes, tint, display = false) {
       box(u,z,depth,w,h,.08,shadow);
@@ -338,8 +362,15 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       mesh.setColorAt(i, new THREE.Color(color));
     });
     mesh.userData.solanoAnchors = anchors;
+    mesh.userData.streetFronts = replaced;
     mesh.castShadow = mesh.receiveShadow = true;
     details.push(mesh);
+  }
+  if (grilles.length) {
+    // One reusable open grille. Scale the frame as a whole at each gate.
+    const bars = [new THREE.BoxGeometry(1,.072,1).translate(0,.34,0)];
+    for (let i=0;i<24;i++) bars.push(new THREE.BoxGeometry(.006,1,.64).translate((i+.5)/24-.5,0,0));
+    batch(grilles,new THREE.MeshStandardMaterial({roughness:.46,metalness:.35}),mergeGeometries(bars));
   }
   if (boxes.length) {
     const geo = new THREE.BoxGeometry();
@@ -360,39 +391,56 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       tint.push(light, light, light);
     }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
-    batch(panes, new THREE.MeshStandardMaterial({
+    // Exposed balcony panes receive sky light all the way to the rail.
+    const exposed = Float32Array.from(panes, ([,color]) => Number(color === railingGlass));
+    geo.setAttribute('exposedGlass',new THREE.InstancedBufferAttribute(exposed,1));
+    const material = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: .14, metalness: .32, envMapIntensity: 1.1,
-    }), geo);
+    });
+    material.onBeforeCompile = shader => {
+      shader.vertexShader = 'attribute float exposedGlass;\n' + shader.vertexShader.replace(
+        '#include <color_vertex>',`
+          #include <color_vertex>
+          if (exposedGlass > .5) vColor.rgb = instanceColor * (.68 + .18 * position.y);
+        `);
+    };
+    batch(panes,material,geo);
   }
   return details;
 }
 
 function apartments(box, bay, w) {
   box(w/2,0,.08,w,13.28,.18,concrete);
-  box(w/2,0,.2,w-.46,2.85,.1,0x59443a);
-  for (const u of [1.83,7.04]) {
-    for (let i=0; i<13; i++) box(u,.05+i*.16,.31,3.47,.145,.1,0x614134,TIMBER);
-    for (let i=0; i<19; i++) box(u-1.62+i*.18,2.08,.32,.026,.78,.04,steel);
-  }
-  bay(4.15,.05,1.6,2.55,.31,2);
+  box(w/2,0,.2,w-.46,3,.1,shadow);
+  bay(4.55,.05,1.6,2.55,.31,2);
+  for (const u of [.15,3.67,5.48,w-.15]) box(u,0,.69,.29,13.18,1.35,concrete);
+  for (const u of [1.94,7.35]) box(u,0,1.27,3.52,1.32,.16,concrete);
+  for (let i=0;i<16;i++) box(.42+i*.21,1.32,1.26,.032,1.68,.04,steel);
   for (const z of [3,6.2,9.4]) {
     box(w/2,z,.67,w,.26,1.36,concrete);
     for (const [u,width] of [[1.94,3.26],[7.35,3.44]]) {
       box(u,z+.26,.2,width,2.94,.09,shadow);
       bay(u,z+.27,width-.23,2.44,.29,3);
-      box(u,z+1.26,1.31,width,.055,.08,steel);
-      for (let j=-1; j<=1; j++) {
-        box(u+j*width/3,z+.28,1.29,width/3-.035,.94,.05,railingGlass);
-        box(u+j*width/3,z+.27,1.32,width/3-.02,.044,.055,steel);
+      // April 2026, Mapillary 1504604921073688. Only two balconies
+      // have sliding glazing above the handrail.
+      const enclosed = (z === 9.4 && u < w/2) || (z === 6.2 && u > w/2);
+      box(u,z+.26,1.32,width,.045,.06,steel);
+      box(u,z+1.24,1.32,width,.055,.08,steel);
+      for (const side of [-1,1]) {
+        const center = u+side*width/4;
+        box(center,z+.3,1.29,width/2-.025,.94,.05,railingGlass);
+        if (enclosed) box(center,z+1.29,1.29,width/2-.03,1.85,.05,railingGlass);
+      }
+      if (enclosed) {
+        box(u,z+1.29,1.32,.04,1.86,.05,ivory);
+        box(u,z+3.14,1.32,width,.06,.06,ivory);
       }
     }
   }
-  for (const u of [.15,3.67,5.48,w-.15]) box(u,2.9,.69,.29,10.28,1.35,concrete);
-  // Vertical supports behind the louvres and coping along the roofline.
-  for (const u of [3.86,4.55,5.24]) box(u,1.5,1.34,.04,11.3,.05,steel);
+  for (const u of [3.86,5.24]) box(u,2.9,1.34,.04,9.94,.05,steel);
   box(w/2,13.26,.71,w+.1,.075,1.46,steel);
-  box(4.55,1.5,1.24,1.48,11.3,.17,shadow);
-  for (let i=0; i<81; i++) box(4.55,1.5+.14*i,1.38,1.5,.047,.17,0xaaaaa6);
+  box(4.55,2.9,1.24,1.48,9.94,.17,shadow);
+  for (let i=0; i<62; i++) box(4.55,2.9+.16*i,1.38,1.5,.047,.17,0xaaaaa6);
   box(w/2,12.6,.69,w,.68,1.4,concrete);
 }
 
@@ -519,12 +567,43 @@ function opticalTower(box, bay, w) {
 
 function courtyard(box, bay, w) {
   box(w/2,0,.14,w,7.16,.32,0xb8ac98);
-  bay(w/2,4.12,w-.62,1.97,.35,4);
-  box(w/2,4,.64,w,.18,1.3,ivory);
-  // Separate sliding gate on the street line (Mapillary 916750812226850).
-  box(w*.67,0,4.87,w*.66,.76,.33,0x776051);
-  for (let i=0; i<12; i++) box(w/2,.05+i*.19,4.9,w,.175,.1,0x6f3824,TIMBER);
-  for (const u of [.12,w*.34,w-.12]) box(u,0,4.98,.14,2.46,.16,steel);
+  for (const [u,width] of [[2,2.08],[6.21,3.86]]) {
+    bay(u,4.04,width,2.1,.35,2);
+    bay(u,.22,width,2.69,.35,2);
+  }
+  box(w/2,3.83,.87,w,.2,1.78,ivory);
+  box(w/2,3.02,1.58,w,.81,.21,0x816346);
+  box(w/2,6.85,.87,w,.31,1.78,ivory);
+  for (const u of [.14,3.69,w-.14]) box(u,0,1.5,.28,6.85,.32,ivory);
+  box(w/2,4.91,1.62,w,.06,.07,steel);
+  for (let i=1;i<28;i++) box(i*w/28,4.03,1.62,.024,.88,.03,steel);
+}
+
+function apartmentGate(box, bay, w) {
+  for (const u of [.12,3.6,5.18,w-.12]) box(u,-.12,0,.24,2.73,.28,ivory);
+  box(w/2,2.58,0,w,.36,.29,ivory);
+  box(4.39,0,0,1.36,2.58,.12,ivory);
+  for (const [u,width] of [[1.86,3.25],[7.14,w-5.52]]) {
+    for (let i=0;i<11;i++) box(u,.04+i*.19,0,width,.18,.09,0x54382c,TIMBER);
+    box(u,2.11,0,width,.47,.045,steel,GRILLE);
+  }
+}
+
+function courtyardGate(box, bay, w) {
+  // The sliding leaves reach the pavement. The fixed boards start above stone.
+  const split = 3.38;
+  box((w+split)/2,-.25,0,w-split,1.20,.32,0x926450,STONE);
+  for (let i=0;i<13;i++) {
+    const width = i<5 ? split : w;
+    box(width/2,.06+i*.18,0,width,.169,.09,0x84452e,TIMBER);
+  }
+  for (const [start,end] of [[0,split],[split,5.66],[5.66,w]]) {
+    box((start+end)/2,2.39,0,end-start,.22,.04,steel,GRILLE);
+  }
+  for (const u of [.06,split/2,split,5.66,7.48,w-.06]) {
+    const bottom = u>split ? .95 : 0;
+    box(u,bottom,.06,.09,2.55-bottom,.11,steel);
+  }
 }
 
 function butcher(box, bay, w, sign) {

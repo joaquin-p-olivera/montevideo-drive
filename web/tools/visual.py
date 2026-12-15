@@ -13,6 +13,8 @@ from PIL import Image, ImageChops, ImageStat
 from playwright.sync_api import sync_playwright
 
 CAMERAS = {
+    "celosia": [-57, 148, 2.3, -69, 139, 6.4],
+    "porton": [-62.6, 155.3, 1.8, -74.5, 147, 3.4],
     "vehiculo": [-72.55, 167.75, 1.42, -78.49, 169.62, 0.86],
     "arboles": [-80, 179, 1.55, -90, 191, 4.6],
     "optica": [-47.1, 136.1, 2.4, -55.2, 130.1, 3],
