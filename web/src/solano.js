@@ -518,19 +518,22 @@ function courtyard(box, bay, w) {
 
 function butcher(box, bay, w, sign) {
   sign('HURACÁN',3.17,1.39,'#71613e','#ffefd0',w*.25,w*.49,.8);
-  sign('ACTITUD',3.17,1.29,'#232323','#f4e9db',w*.75,w*.49,.65);
+  sign('ACTITUD',3.17,1.29,'#232323','#f4e9db',w*.75,w*.5,.8);
   box(w/2,0,.12,w,4.28,.27,0x958575);
   bay(w*.25,.1,w*.46,2.6,.31,3,0xffebc8,true);
-  bay(w*.75,.1,w*.44,2.6,.31,3,0xffbc6a);
+  bay(w*.75,.1,w*.44,2.6,.31,1,0xffbc6a);
   box(w*.25,2.76,.67,w*.5,.82,1.4,0x746038);
   box(w*.75,2.76,.59,w*.5,.82,1.24,0x282624);
   // Folded canopy below the black lettering, Mapillary 1861327531098149.
   for (let i=0; i<10; i++) {
-    box(w*.75,2.69-.048*i,1.18+.077*i,w*.5,.064,.099,0x242527);
+    const t = i/9;
+    box(w*.75,2.69-.46*t*t,1.18+.72*t,w*.5,.12,.104,i<5 ? 0x414246 : 0x2a2b2e);
   }
   box(w*.75,2.15,1.9,w*.5,.14,.06,0x202123);
-  box(w*.25,2.79,1.4,w*.47,.077,.03,0xb48c39);
-  for (let i=0; i<6; i++) box(w*.75,2.81+i*.137,1.23,w*.5,.035,.04,steel);
+  // Black shop surround, wide display and narrow entry on the right.
+  for (const u of [.532,.818,.971]) box(w*u,.08,.47,.29,2.6,.25,0x222123);
+  box(w*.675,.06,.47,w*.29,.22,.28,0x252325);
+  for (let i=6; i<10; i++) box(w*.75,2.69-.46*(i/9)**2,1.24+.08*i,w*.5,.021,.035,0x535458);
 }
 
 function hardware(box, bay, w) {

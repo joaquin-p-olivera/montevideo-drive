@@ -62,3 +62,7 @@ HIDE_HUD=1 python tools/screenshots.py '&quality=medium' solano_sur solano_oeste
 Se puede indicar el ejecutable con CHROMIUM_PATH. Las fotos antiguas laterales ayudan a contar huecos. Una homografía por plano podría mejorar la medición de paños una vez corregida la distorsión. Una segmentación de ventanas como SegFormer CMP no determina el padrón ni resuelve las oclusiones. No se entrenó ni se ejecutó ese modelo.
 
 Referencias visuales de los colaboradores de [Mapillary](https://www.mapillary.com/) bajo [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), con enlaces a los autores en cada imagen. Intersecciones © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Geometría y ortofoto de la Intendencia de Montevideo.
+
+### Locales del frente 983
+
+La [vista de Actitud](https://www.mapillary.com/app/?pKey=1861327531098149) permite distinguir el rótulo angosto sobre lamas, la curva del toldo, el marco negro y un paño estrecho a la derecha. El [segundo ángulo](https://www.mapillary.com/app/?pKey=1468927314716793) confirma la franja amarilla de Huracán junto a Las Brisas. El número de contacto queda sin transcribir por falta de nitidez. Los anchos y tonos son estimaciones visuales. Las lamas se dibujan en el atlas compartido para evitar que el plano del cartel tape el relieve.
