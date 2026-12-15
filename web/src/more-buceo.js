@@ -43,27 +43,36 @@ export function cornerBalconies(building, point) {
   }
   deck.setAttribute('color',shade);
   const metal = [], panels = [];
-  function beam(a,b,h,height,width) {
+  function frame(geometry,tint=0x24252b) {
+    const color = new THREE.Color(tint);
+    const values = new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count*3),3);
+    for(let i=0;i<values.count;i++) values.setXYZ(i,color.r,color.g,color.b);
+    geometry.setAttribute('color',values);
+    metal.push(geometry);
+  }
+  function beam(a,b,h,height,width,tint) {
     const p = a.clone().lerp(b,.5);
-    metal.push(new THREE.BoxGeometry(a.distanceTo(b)+.018,height,width)
-      .rotateY(Math.atan2(b.y-a.y,b.x-a.x)).translate(p.x,h+height/2,-p.y));
+    frame(new THREE.BoxGeometry(a.distanceTo(b)+.018,height,width)
+      .rotateY(Math.atan2(b.y-a.y,b.x-a.x)).translate(p.x,h+height/2,-p.y),tint);
   }
   const edge = outline.map(([i,d])=>at(i,d-.085));
   edge.unshift(at(0,0));
   edge.push(at(path.length-1,0));
   edge.forEach((p,i) => {
-    metal.push(new THREE.BoxGeometry(.048,1.02,.048).translate(p.x,.55,-p.y));
+    frame(new THREE.BoxGeometry(.048,1.02,.048).translate(p.x,.55,-p.y));
     if (!i) return;
     const prev = edge[i-1];
     beam(prev,p,.04,.062,.075);
     beam(prev,p,.79,.027,.04);
-    beam(prev,p,1,.052,.078);
+    beam(prev,p,1,.052,.078,i>16 ? 0x8e9498 : 0x24252b);
     const a = prev.clone().lerp(p,.012), b = p.clone().lerp(prev,.012);
     panels.push(new THREE.PlaneGeometry(a.distanceTo(b),.9)
       .rotateY(Math.atan2(b.y-a.y,b.x-a.x)).translate((a.x+b.x)/2,.55,-(a.y+b.y)/2));
   });
   // The dark spine continues behind the inset on every floor.
   beam(at(6,.31),at(7,.31),0,floor-.2,.65);
+  // Broad, warm grey return behind the lighter straight railing on Solano.
+  beam(at(15,.31),at(16,.31),0,floor-.2,.84,0x958d87);
   const levels = [];
   for (let h=groundFloor+floor; h<75.7-1.6; h+=floor) levels.push(base+h);
   function layer(name,geo,options) {
@@ -76,8 +85,8 @@ export function cornerBalconies(building, point) {
   }
   return [
     layer('decks',deck,{color:0xdad6ce,roughness:.84,vertexColors:true}),
-    layer('frames',mergeGeometries(metal),{color:0x24252b,roughness:.39,metalness:.48}),
-    layer('panels',mergeGeometries(panels),{color:0x476382,metalness:.25,roughness:.13,
+    layer('frames',mergeGeometries(metal),{vertexColors:true,roughness:.46,metalness:.32}),
+    layer('panels',mergeGeometries(panels),{color:0x637a89,metalness:.19,roughness:.13,
       transparent:true,opacity:.52,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}),
   ];
 }

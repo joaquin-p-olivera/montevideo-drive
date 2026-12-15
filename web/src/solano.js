@@ -913,11 +913,11 @@ function condenser(box,u,z,d) {
   const shell = 0xc6c2b6;
   for (const x of [u-.27,u+.27]) box(x,z,d+.2,.056,.065,.52,steel,METAL);
   box(u,z+.06,d+.21,.81,.54,.39,shell,METAL);
-  box(u-.087,z+.095,d+.412,.46,.46,.021,0x383839,METAL);
+  box(u-.087,z+.095,d+.412,.46,.46,.021,0xbab8aa,METAL);
   for (let i=-5;i<=5;i++) {
     const x=i*.041;
     const span=2*Math.sqrt(.23**2-x*x);
-    box(u-.087+x,z+.325-span/2,d+.427,.017,span,.013,0x9e9c95,METAL);
+    box(u-.087+x,z+.325-span/2,d+.427,.028,span,.013,0x434445,METAL);
   }
   box(u+.26,z+.138,d+.408,.126,.062,.015,0x858580,METAL);
 }
@@ -928,7 +928,7 @@ function verdiBands(box, bay, w) {
   // Carry the corner through to the outside face of the perpendicular
   // wall, including the deeper plinth and each projecting floor band.
   box((w-.86)/2,0,.09,w+.86,25.64,.21,0xd3d2ca);
-  box((w-.84)/2,-.16,.22,w+.84,3.92,.36,0x707477);
+  box((w-.89)/2,-.16,.22,w+.89,3.92,.36,0x707477);
   for (const x of [8.3,10.18]) condenser(box,x,4.44,.48);
   condenser(box,.015,7.54,.46);
   for (const x of [3.25,4.05]) {
@@ -1338,8 +1338,10 @@ function farmaFront(box, bay, w, sign, panels, columns) {
 }
 
 function towerLobby(box, bay, w, sign) {
-  const label = farmaFront(box, bay, w, sign, [[1.4,1.6,true],[w*.62,1.2,false]], [.32,w/2,w-.32]);
-  label(w*.27); label(w*.76);
+  // The last curved bay already carries the corner column. The next
+  // column sits below the return on the straight section (1418194913855844).
+  const label = farmaFront(box, bay, w, sign, [[1.4,1.6,true],[w*.52,1.2,false]], [w*.24,w*.62,w-.32]);
+  label(w*.406); label(w*.81);
 }
 
 function pharmacyWing(box, bay, w, sign) {

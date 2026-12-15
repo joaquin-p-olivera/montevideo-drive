@@ -50,7 +50,7 @@ assert.ok(windows.attributes.lamp.array.every(n => n >= 0 && n <= 1));
 assert.deepEqual(city.arrays.roof_top, roofs);
 assert.ok(ground.roofTop.some((value, i) => !roofs[i] && value));
 const [parts, glass] = meshes.slice(-2);
-const trim = meshes.find(m=>m.name==='Solano window profiles');
+const trim = meshes.find(m=>m.name==='Solano window profiles').clone();
 assert.equal(trim.count,832*4);
 assert.ok(trim.count+parts.count+glass.count+meshes.at(-3).count+meshes.at(-4).count < 90*new Set(parts.userData.solanoAnchors).size);
 const nearCamera = new THREE.PerspectiveCamera(68,1,.1,1000);
@@ -209,7 +209,18 @@ for (const layer of towerLayers) {
 }
 const panels = towerLayers.find(m=>m.name.endsWith('panels'));
 assert.ok(panels.material.transparent && !panels.material.depthWrite);
-assert.equal(meshes.find(m=>m.name==='Farmashop columns').geometry.type,'CylinderGeometry');
+const pharmacyColumns = meshes.find(m=>m.name==='Farmashop columns');
+assert.equal(pharmacyColumns.geometry.type,'CylinderGeometry');
+assert.equal(pharmacyColumns.count,7);
+const centers = [];
+for (let i=0;i<pharmacyColumns.count;i++) {
+  const matrix = new THREE.Matrix4();
+  pharmacyColumns.getMatrixAt(i,matrix);
+  const center = new THREE.Vector3().setFromMatrixPosition(matrix);
+  // Two adjacent builders used to put columns a metre apart at the joint.
+  assert.ok(centers.every(p=>p.distanceTo(center)>3));
+  centers.push(center);
+}
 for (const [id,[s,t,end,offset],,,,,doors,lower,upper=[],gate] of Object.values(blocks).flat()) {
   const w=Math.hypot(s-end,t-offset);
   const entries=doors.filter(x=>!gate || Math.abs(x-gate[0])>=gate[1]/2).map(x=>[x,1.11]);
