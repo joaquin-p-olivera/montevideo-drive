@@ -13,6 +13,16 @@
 
 Las cámaras anteriores se ejecutaron a las 13 h en Ultra, con cielo despejado y sin tráfico ni peatones. Se usaron Chromium, SwiftShader, una vista de 864 × 422 y la misma semilla. La referencia fue el código web de `fdb8d68`, idéntico al de `5e221d9`. Las fotos de terceros se usaron como referencias visuales. Todas las imágenes de esta página son capturas del simulador.
 
+### Solano a las 23:45
+
+| Antes | Después |
+| --- | --- |
+| ![Vista anterior de la galería](antes-noche.jpg) | ![Galería y vidrieras de noche](noche.jpg) |
+
+Con la misma cámara y semilla, después de pasar de pavimento mojado a las 19 h a cielo despejado a las 23:45, la luminancia media en la galería de Diamantis pasó de 10,4 a 15,8 sobre 255. El recorte de la prueba del dron abarca desde (185, 172) hasta (390, 235). La medida describe el brillo de las capturas.
+
+Durante la revisión, unas caras de área nula en la losa extendida producían valores de color inválidos y una imagen negra al aplicar el resplandor. Los tramos rectos ahora se subdividen solo para las barandas. Se verifican las normales de los tres componentes del balcón y se excluyen del resplandor las muestras no finitas.
+
 ### Accesos fuera del cruce
 
 Vistas en calidad Alta a las 13 h. La cámara de Verdi está dentro de la reja para ver el umbral, el tirador y las guías de la cortina de cerca.
