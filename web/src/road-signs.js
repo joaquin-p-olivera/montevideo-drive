@@ -15,8 +15,8 @@ export const signPosts = [
   // Landward sidewalk of Rambla República de Chile towards Solano.
   // Fitted to IM sidewalk and palm intervals. These are visual signs,
   // not inferred turn restrictions for the route graph.
-  {x:124.63,y:-11.31,travel:-2.60,panels:['noRight']}, // 1005150861939990, 1006393905122037
-  {x:171.74,y:15.78,travel:-2.60,panels:['noParking']}, // 2080048352915039
+  {x:125.50,y:-11.82,travel:-2.60,panels:['noRight']}, // 1005150861939990, 1006393905122037
+  {x:175.31,y:18.01,travel:-2.60,panels:['noParking']}, // 2080048352915039
   {x:211.21,y:39.75,travel:-2.60,panels:['noParking']}, // 27255078677463568, 836005899296059
   {x:-329.21,y:45.26,travel:.56,panels:[45],lamp:true}, // 863294929458922
   {x:305.83,y:436.23,travel:-2.66,panels:[45]}, // 9741638895954074

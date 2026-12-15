@@ -91,6 +91,17 @@ assert.deepEqual(coast.map(p=>p.panels[0]),['noRight','noParking','noParking']);
 for (const {x,y,travel} of coast) {
   assert.ok(onRoad(x-4*Math.sin(travel),y+4*Math.cos(travel)), 'coastal sign must be on the right');
   assert.ok(props.palms.every(([px,py])=>Math.hypot(px-x,py-y)>1));
+  // Sightline to the panel from the near lane. A pole can be on the
+  // correct curb but still be concealed by the next palm on approach.
+  for(const distance of [9,14,18,22]) {
+    const dx=-distance*Math.cos(travel)-2.8*Math.sin(travel);
+    const dy=-distance*Math.sin(travel)+2.8*Math.cos(travel);
+    assert.ok(onRoad(x+dx,y+dy));
+    for(const [px,py] of props.palms) {
+      const u=Math.max(0,Math.min(1,((px-x)*dx+(py-y)*dy)/(dx*dx+dy*dy)));
+      assert.ok(Math.hypot(px-x-u*dx,py-y-u*dy)>.59,'palm obscures coastal sign');
+    }
+  }
 }
 assert.equal(posts.filter(p=>p.panels.includes('yield')).length,7);
 assert.deepEqual(posts.flatMap(p=>p.panels.filter(Number.isInteger)),[45,45,60,60,60]);
