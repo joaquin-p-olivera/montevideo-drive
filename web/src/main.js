@@ -347,7 +347,8 @@ async function main() {
   const propSet = buildProps(props, ground, models, lights.items, treeDetail);
   const palms = buildPalms(riveraPalms(surveyed,ground,props.palms));
   if (contact) groundContacts(contact,ground,[...propSet.meshes,...palms,lights.poles,...surveyed],props.stops);
-  const probe = ULTRA && streetReflections(ground, atmosphere, uniforms.uNight, streetscape, surveyed, carMaterials, terrainMesh, propSet.meshes);
+  const probe = ULTRA && streetReflections(ground, atmosphere, uniforms.uNight, streetscape, surveyed, carMaterials, terrainMesh,
+    [...propSet.meshes,...palms],city);
   if (!ULTRA) reflectSkyline(carMaterials.glass,ground,uniforms.uNight);
   scene.add(...propSet.meshes);
   scene.add(...lights.meshes);

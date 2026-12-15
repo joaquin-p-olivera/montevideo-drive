@@ -42,19 +42,29 @@ const ambient = /* glsl */ `
   vec3 blockEye = vViewPosition * mat3(viewMatrix);
   vec3 blockPos = cameraPosition - blockEye;
   vec3 blockNormal = normal * mat3(viewMatrix);
-  vec2 horizonUV = (blockPos.xz + blockNormal.xz*1.4)/blockSize + .5;
+  vec3 blockFacing = normalize(vNormal) * mat3(viewMatrix) * (gl_FrontFacing ? 1. : -1.);
+  vec2 horizonUV = (blockPos.xz + blockFacing.xz*1.4)/blockSize + .5;
   vec4 horizon = texture2D(blockSky,horizonUV);
   float altitude = max(0.,blockPos.y-horizon.a*63.75);
   float enclosure = mix(horizon.r,horizon.g,clamp(altitude/8.,0.,1.));
   enclosure = mix(enclosure,horizon.b,smoothstep(8.,24.,altitude));
   enclosure *= 1.-smoothstep(24.,54.,altitude);
-  float dayBounce = (1.-blockNight)*(1.-smoothstep(1.,18.,altitude));
-  float bounce = dayBounce * (1.-max(blockNormal.y,0.)) * (1.-.68*enclosure);
-  // Only indirect light is modified. Keep the sun, shop signs, lamps
-  // and night windows independent of the sky visibility term.
-  reflectedLight.indirectDiffuse *= 1.-.59*enclosure;
-  reflectedLight.indirectSpecular *= 1.-.46*enclosure;
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.108,.088,.067)*bounce;
+  // Keep the lighting lookup stable across normal-map grains. The
+  // sample slightly in front of a wall is on the street side of the grid.
+  vec4 localLight=texture2D(blockLight,horizonUV);
+  float foliage=localLight.a*(1.-smoothstep(2.,10.,altitude));
+  float openSky=(1.-.75*enclosure)*(1.-.76*foliage);
+  float vertical=1.-max(blockNormal.y,0.);
+  float groundReach=1.-smoothstep(1.5,16.,altitude);
+  float toe=(1.-smoothstep(.0,1.25,altitude))*vertical;
+  // Attenuate only skylight. Keep direct shadows, street lamps and
+  // storefront emission independent of the indirect lighting estimate.
+  reflectedLight.indirectDiffuse *= (.10+.90*openSky)*(1.-.36*toe);
+  reflectedLight.indirectSpecular *= .27+.73*openSky;
+  vec3 blockBounce=blockSun*localLight.rgb*(.064+.36*vertical);
+  blockBounce+=vec3(.043,.041,.039)*vertical*openSky*(1.-blockNight);
+  reflectedLight.indirectDiffuse += diffuseColor.rgb*blockBounce*groundReach*(1.-.54*toe);
+
 `;
 
 const reflection = /* glsl */ `
@@ -84,11 +94,24 @@ export function lightBlock(material, uniforms, kind) {
     previous.call(material, shader, renderer);
     Object.assign(shader.uniforms,uniforms);
     shader.fragmentShader = `
-      uniform sampler2D blockSky;
+      uniform sampler2D blockSky, blockLight;
+      uniform vec3 blockSun;
       uniform vec2 blockSize;
       uniform float blockNight;
     ` + shader.fragmentShader.replace('#include <aomap_fragment>',ambient+'\n#include <aomap_fragment>');
-    if (kind==='matte') return;
+    if (kind==='trunk') {
+      // Use the real instance base on slopes rather than the raster height.
+      shader.vertexShader='varying float aboveRoot;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        aboveRoot = position.y*length(instanceMatrix[1].xyz)-.2;
+      `);
+      shader.fragmentShader='varying float aboveRoot;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        diffuseColor.rgb*=mix(vec3(.32,.29,.24),vec3(1.),smoothstep(.04,.95,aboveRoot));
+      `);
+      return;
+    }
+    if (kind==='matte' || kind==='leaves') return;
     const coverage = {wall:'facadeWin*.64',glass:'.62',paint:'.46',window:'.89'}[kind];
     shader.fragmentShader = `
       uniform samplerCube blockReflection;

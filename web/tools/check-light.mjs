@@ -61,6 +61,9 @@ assert.deepEqual(faces,[0,1,2,3,4,5]);
 faces.length=0;
 tick();
 assert.equal(faces.length,0);
+const solarField=shader.uniforms.blockLight.value;
+const solarVersion=solarField.version;
+assert.ok(solarVersion>0);
 const initial=map.value;
 camera.position.x=10;
 for (let i=0;i<5;i++) {
@@ -78,7 +81,11 @@ camera.position.x=-30;
 tick();
 assert.deepEqual(faces,[0,0,1,2,3,4,5]);
 faces.length=0;
+assert.equal(solarField.version,solarVersion);
+atmosphere.climate={sun:.18};
 update(renderer,camera,new THREE.Texture(),false);
+assert.equal(solarField.version,solarVersion+1);
+assert.equal(shader.uniforms.blockSun.value.r,.18);
 assert.deepEqual(faces,[0,1,2,3,4,5]);
 console.log('Horizon, partial refresh, teleport and sky change OK');
 
