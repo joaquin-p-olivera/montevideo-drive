@@ -96,6 +96,18 @@ class DistributedTests(unittest.TestCase):
             ar2=root/"conflicting";artifacts(ar2,p,s,True)
             with self.assertRaisesRegex(ValueError,"Different LAZ content"):d.validate_workers(p,s,ar2)
 
+    def test_worker_can_import_exact_prior_artifact_after_repartition(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);p=pilot(root);s=d.schedule(p,4)
+            prior=root/"prior";artifacts(prior,p,s)
+            # New schedule changes shard membership, not batch fingerprints.
+            after=d.schedule(p,2);shard,batches=d.selected_batches(p,after,after["shards"][0]["id"])
+            with patch.object(o,"stage_sources") as stage,patch.object(o,"build_batch") as build:
+                r=d.run_worker(p,after,shard["id"],root/"state",root/"cache","unused",root/"out",prior)
+                self.assertTrue(r["passed"])
+                self.assertTrue(all(b["state"]=="reused" and b["recovery"]=="prior-worker-artifact" for b in r["batches"]))
+                stage.assert_not_called();build.assert_not_called()
+
     def test_worker_retry_reuses_exact_package_without_downloading(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);p=pilot(root);s=d.schedule(p,4)

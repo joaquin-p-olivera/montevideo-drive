@@ -99,7 +99,35 @@ def copy_package(src, dst, batch, expected_revision):
         p.rename(dst)
 
 
-def run_worker(plan, layout, shard_id, state, cache, roofer, out):
+def import_prior_package(prior, dst, batch):
+    """Reuse a matching package from an earlier attempt even after repartition.
+
+    A schedule change is not a recipe change. Only an exact batch fingerprint,
+    verified receipt and matching result row can be imported from a prior run.
+    """
+    if prior is None or not Path(prior).is_dir():
+        return
+    matches=[]
+    for root in sorted(Path(prior).glob("regional-worker-shard-*")):
+        src=root/"packages"/batch["id"]/batch["fingerprint"]
+        if not src.is_dir(): continue
+        result=read(root/"result.json")
+        require(result["kind"]=="regional-worker-result" and result["schemaVersion"]==1
+                and root.name=="regional-worker-"+result["shard"],"Invalid prior worker artifact")
+        rows=[r for r in result["batches"] if r["id"]==batch["id"]]
+        require(len(rows)==1 and rows[0]["state"] in ("built","reused")
+                and rows[0]["fingerprint"]==batch["fingerprint"],"Invalid prior package result")
+        c,h=package_info(src,batch)
+        require(rows[0]["quality"]==orch.summary(src,c) and rows[0]["sourceHashes"]==h,
+                "Prior package differs from worker result")
+        matches.append((src,c["revision"],h))
+    if matches:
+        src,rev,h=matches[0]
+        require(all((r,digests)==(rev,h) for _,r,digests in matches),"Conflicting prior packages")
+        copy_package(src,dst,batch,rev)
+
+
+def run_worker(plan, layout, shard_id, state, cache, roofer, out, prior=None):
     shard, batches = selected_batches(plan, layout, shard_id)
     state, cache, out = (Path(p).resolve() for p in (state, cache, out))
     require(not out.exists(), "Choose a fresh shard output")
@@ -120,6 +148,14 @@ def run_worker(plan, layout, shard_id, state, cache, roofer, out):
             except (OSError, ValueError, KeyError, TypeError) as e:
                 print(f"{b['id']}: quarantine invalid cache: {e}", flush=True)
                 orch.quarantine(path)
+            if prior:
+                import_prior_package(prior,path,b)
+                if path.exists():
+                    c, hashes = package_info(path,b)
+                    statuses[b["id"]] = {"id":b["id"],"state":"reused","origin":"built",
+                        "fingerprint":b["fingerprint"],"quality":orch.summary(path,c),"sourceHashes":hashes,
+                        "recovery":"prior-worker-artifact"}
+                    continue
             pending.append(b)
         if pending:
             ready, errors = orch.stage_sources(pending, cache)
@@ -276,6 +312,7 @@ def main():
             p.add_argument("--shard",required=True)
             p.add_argument("--cache-dir",type=Path,required=True)
             p.add_argument("--roofer",required=True)
+            p.add_argument("--prior-artifacts",type=Path)
         else:
             p.add_argument("--artifacts",type=Path,required=True)
             p.add_argument("--baseline",type=Path,required=True)
@@ -288,7 +325,7 @@ def main():
         return
     layout = read(a.schedule)
     if a.command == "worker":
-        result = run_worker(plan,layout,a.shard,a.state,a.cache_dir,a.roofer,a.out)
+        result = run_worker(plan,layout,a.shard,a.state,a.cache_dir,a.roofer,a.out,a.prior_artifacts)
     else:
         try:
             result = assemble(plan,layout,a.artifacts,a.baseline,a.state,a.out)

@@ -3,7 +3,7 @@
   "gridCrs": "EPSG:5382",
   "targets": {
     "parallel-pilot": {
-      "label": "Four independent workers, eight additional corridor cores",
+      "label": "Initial four-runner pilot with a targeted shared-context repair",
       "minIndex": [
         -32,
         -14
@@ -645,7 +645,7 @@
           ]
         ]
       },
-      "maxBatchSide": 2,
+      "maxBatchSide": 4,
       "requireFrozenSeed": true,
       "frozenSeed": {
         "combinedRevision": "ab75212bc6e4627ce25f20a85b8742c7e94c07b3053261f3cbf657ba96c5fc7e",
@@ -674,7 +674,47 @@
           "tile-xm6-ym9-3x1": "bbd3bc81b26b7f1a49ce1e7990f5e784380dbb44383c4a0cc36cb56a4380b62e",
           "tile-xm9-ym9-3x1": "8ce88814281d44b39d89fb8158d5bbcf82aa1c6873a7f323411ced1f398da049"
         }
-      }
+      },
+      "freshBatches": [
+        [
+          [
+            -21,
+            -10
+          ],
+          [
+            -20,
+            -10
+          ]
+        ],
+        [
+          [
+            -19,
+            -10
+          ],
+          [
+            -18,
+            -10
+          ]
+        ],
+        [
+          [
+            -17,
+            -10
+          ],
+          [
+            -16,
+            -10
+          ],
+          [
+            -15,
+            -10
+          ],
+          [
+            -14,
+            -10
+          ]
+        ]
+      ]
     }
   }
 }

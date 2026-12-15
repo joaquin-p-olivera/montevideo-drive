@@ -23,6 +23,11 @@ on:
         default: lidar2024-wfs-pilot-v1
         required: true
         type: string
+      prior_run:
+        description: Optional prior distributed run for matching worker packages
+        default: '49636608261'
+        required: false
+        type: string
       baseline_run:
         description: Successful run containing the exact certified baseline backup
         default: '49632333872'
@@ -123,9 +128,18 @@ jobs:
           key: distributed-laz-v1-${{ runner.os }}-${{ matrix.sourceKey }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             distributed-laz-v1-${{ runner.os }}-${{ matrix.sourceKey }}-
+      - name: Retrieve prior independently validated worker packages
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: regional-worker-shard-*
+          run-id: ${{ inputs.prior_run || '49636608261' }}
+          github-token: ${{ github.token }}
+          path: data/prior-workers
+          merge-multiple: false
       - name: Reconstruct and validate assigned batches
         run: |
-          python pipeline/regional_distributed.py worker --plan data/distributed-plan/plan.json --schedule data/distributed-plan/schedule.json --shard "$SHARD" --state data/distributed-state --cache-dir data/lidar-cache/2024 --roofer "$RUNNER_TEMP/roofer-launch" --out data/distributed-worker
+          python pipeline/regional_distributed.py worker --plan data/distributed-plan/plan.json --schedule data/distributed-plan/schedule.json --shard "$SHARD" --state data/distributed-state --cache-dir data/lidar-cache/2024 --roofer "$RUNNER_TEMP/roofer-launch" --out data/distributed-worker --prior-artifacts data/prior-workers
           cat data/distributed-worker/result.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/cache/save@v4
         if: always()
