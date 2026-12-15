@@ -78,7 +78,7 @@ assert.deepEqual([...new Set(sign.userData.labels)].sort(), [
 ].sort());
 assert.ok(sign.geometry.attributes.uv.array.every(v => v >= 0 && v <= 1));
 assert.deepEqual(parts.userData.solanoAnchors.sort((a, b) => a - b), [
-  597, 597, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1048, 1050, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209,
+  568, 597, 597, 606, 725, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1048, 1050, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209,
 ]);
 // Each outer edge of the Farmashop paving must coincide in XYZ with
 // an original sidewalk triangle. The IM export duplicates some vertices.

@@ -20,6 +20,10 @@ const steel = 0x515154, glass = 0x364551, rust = 0x933e30;
 // Endpoints from projected LoD walls. Each builder works in its own wall plane.
 // Positive depth points out into the street. No changes to roof or collision data.
 const elevations = [
+  // Diamantis. Different terrain heights, same podium elevation (~14.8 m).
+  [725,123.98,12.67,121.46,31.30,1.59,diamantis,-1,1.57],
+  [606,118.25,52.53,115.79,69.35,4.18,diamantis,-1],
+  [568,112.70,91.27,110.06,109.21,5.4,diamantis,-1,5.39],
   // Transverse streets can override the outward normal and the far eave.
   [868, 6.7, 13.4, 6.8, 22.2, 8.9, verdiCorner, -1, 8],
   [868, 6.8, 22.2, 6.9, 31, 8, verdiCorner, -1],
@@ -304,6 +308,14 @@ export function solanoDetails(city, ground, night = {value: 0}) {
   const openings = [];
   const boxes = [], grilles = [], rails = [], panes = [], signs = [], details = [], anchors = [];
   const { rows, matches } = matchedElevations(city);
+  const towers = rows.filter(row=>row[6]===diamantis);
+  if (towers.length===3) {
+    // Fill only the two intervals between the measured tower footprints.
+    for (const [i,left] of towers.slice(0,2).entries()) {
+      const right=towers[i+1];
+      rows.push([null,left[3],left[4],right[1],right[2],0,podium,-1,0,14.8]);
+    }
+  }
   const replaced = [];
   for (const {front,build,start,end} of streetFronts) {
     if (!rows.some(row=>row[6] === front)) continue;
@@ -328,7 +340,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     // The LiDAR base is below the public entrance. Keep one continuous
     // datum for the pharmacy band, without moving the tower or balconies.
     const pharmacy = build === towerLobby || build === towerCorner || build === pharmacyWing;
-    const base = pharmacy ? pharmacyLevel : z ?? city.buildings[id]?.[0];
+    const base = build === diamantis ? 14.8 : pharmacy ? pharmacyLevel : z ?? city.buildings[id]?.[0];
     const length = Math.hypot(ex-x, ey-y);
     const dx = (ex-x)/length, dy = (ey-y)/length;
     const angle = Math.atan2(dy, dx);
@@ -1241,4 +1253,57 @@ function archHouse(box, bay, w) {
   box(6.49,2.49,3.32,4.02,.11,1.65,steel);
   for (const u of [4.59,8.39]) box(u,.31,3.94,.086,2.2,.09,steel);
   for (const u of [.18,w-.18]) box(u,3.27,1.54,.26,4.04,.18,ivory);
+}
+
+// Rivera, Mapillary 482303326220669 and 496608978451606 (November 2016),
+// checked against 2647459282361302 (2026). Heights relative to the parapet.
+// Vertical joints and mullion spacing are estimated from the street views.
+function podium(box,bay,w) {
+  const n=Math.round(w/4.9), step=w/n;
+  box(w/2,-6,.23,w,6,1.15,0x504e50,PLASTER);
+  box(w/2,-1.2,.92,w,1.2,.38,0xb5b2ad,PLASTER);
+  box(w/2,-1.3,.96,w,.10,.36,0x736f6b,METAL);
+  box(w/2,-.05,.99,w,.09,.33,0xd7d2c8,METAL);
+  for(let i=0;i<n;i++){
+    const u=(i+.5)*step;
+    box(u,-4.95,.86,step-.40,3.32,.10,glass);
+    box(u,-5,.96,.055,3.42,.09,0x797979,METAL);
+    box(u,-2.47,.97,step-.32,.07,.09,steel,METAL);
+    box(u+step/2,-5,.91,.36,3.7,.33,0x807b76,PLASTER);
+    box(u,-1.16,1.12,.022,1.11,.025,0x656361);
+  }
+  // Glass guard along the open terrace between towers.
+  box(w/2,0,.9,w,1.01,.045,railingGlass);
+  box(w/2,1,.90,w,.055,.075,steel);
+  for(let i=0;i<=n*2;i++) box(i*step/2,0,.9,.04,1,.06,steel);
+}
+
+function diamantis(box,bay,w) {
+  podium(box,bay,w);
+  const n=Math.round(w/1.62);
+  box(w/2,0,.22,w,4.9,1.10,glass);
+  for(let i=0;i<=n;i++){
+    const wide=i%4===0;
+    box(i*w/n,0,.83,wide ? .40 : .055,4.9,wide ? .24 : .10,wide?0x979e9e:0x879299,METAL);
+  }
+  box(w/2,3.85,.88,w,.07,.08,0x83949d,METAL);
+  box(w/2,4.8,.46,w+.15,.19,1.92,0x787571);
+  box(w/2,4.97,.5,w+.23,.58,1.93,0xd6d0c4,PLASTER);
+  box(w/2,5.55,1.36,w,.94,.08,railingGlass);
+  box(w/2,6.48,1.36,w,.055,.09,steel);
+  for(let i=0;i<=n;i++) box(i*w/n,5.55,1.36,.05,.94,.08,steel);
+}
+
+// Supplement the public tree inventory only along the photographed stretch.
+// The row is absent from the municipal palm layer in the original export.
+export function riveraPalms(surveyed, ground, palms) {
+  const ids=surveyed.find(m=>m.userData.solanoAnchors)?.userData.solanoAnchors || [];
+  if (![725,606,568].every(id=>ids.includes(id))) return palms;
+  const result=palms.slice();
+  for(const t of [32,41,50,59,68,77,86,95]){
+    const [x,y]=point(122.6-.14*t,t);
+    if (result.some(([px,py])=>Math.hypot(x-px,y-py)<4)) continue;
+    result.push([x,y,ground.heightAt(x,y)-.15,10,0]);
+  }
+  return result;
 }

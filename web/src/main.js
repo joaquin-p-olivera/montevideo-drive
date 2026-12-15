@@ -27,7 +27,7 @@ import { setupTouch, DynamicResolution } from './touch.js';
 import { buildFurniture, buildMedians, buildCables } from './furniture.js';
 import { buildBuildingDetails } from './bdetails.js';
 import { buildPalms } from './palms.js';
-import { solanoDetails, pruneSolanoHouses } from './solano.js';
+import { solanoDetails, pruneSolanoHouses, riveraPalms } from './solano.js';
 import { buildHouses } from './houses.js';
 import { buildLampMap, attachLampLight, lampUniforms } from './lamplight.js';
 import { retainingWalls } from './retaining.js';
@@ -309,7 +309,7 @@ async function main() {
   scene.add(buildMedians(props.medians, ground));
   scene.add(buildCables(props.cables));
   scene.add(...buildBuildingDetails(props.bdetails));
-  scene.add(...buildPalms(props.palms));
+  scene.add(...buildPalms(riveraPalms(surveyed,ground,props.palms)));
   scene.add(...buildHouses(pruneSolanoHouses(props.houses, surveyed, ground)));
 
   attachFog(scene);
