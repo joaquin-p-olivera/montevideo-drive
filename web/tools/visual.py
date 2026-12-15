@@ -20,6 +20,14 @@ CAMERAS = {
 
 
 class Handler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        # Chromium requests a site icon independently of the game.
+        if self.path == "/favicon.ico":
+            self.send_response(204)
+            self.end_headers()
+            return
+        super().do_GET()
+
     def log_message(self, *args):
         pass
 
