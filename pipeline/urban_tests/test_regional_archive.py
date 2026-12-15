@@ -34,6 +34,17 @@ class EmptyLayers(unittest.TestCase):
         r["surfaces"]["road"]["sourceAreaM2"]=10
         self.assertFalse(u.core_layers_valid(r))
 
+    def test_footprint_overlap_distinguishes_rounding_from_interior(self):
+        from shapely.geometry import box
+        a=box(0,0,10,40)
+        tiny=u.footprint_overlaps([a,box(9.995,0,20,40)])
+        self.assertGreater(tiny["totalM2"],.1)
+        self.assertAlmostEqual(tiny["residualM2"],0.)
+        self.assertEqual(tiny["interiorOverlapPairs"],0)
+        overlap=u.footprint_overlaps([a,box(9.8,0,20,40)])
+        self.assertGreater(overlap["residualM2"],.1)
+        self.assertEqual(overlap["interiorOverlapPairs"],1)
+
     def test_restore_rejects_traversal(self):
         with tempfile.TemporaryDirectory() as tmp:
             z=Path(tmp)/"bad.zip"; dest=Path(tmp)/"out"; revision="a"*64

@@ -413,7 +413,7 @@ def run(area_path,urban,out):
     instances,unplaced,outside=allocate(ordered,areas,road,walks,buildings,lines)
     evidence=reference_evidence(areas)
     candidate_counts=Counter(owned_position(Point(*i["sourcePosition"]),areas)
-                             for i in candidates if "sourcePosition" in i)
+                             for i in candidates+ordered if "sourcePosition" in i)
     validation=validate(instances,areas,road,walks,buildings,candidate_counts)
     if out.exists(): raise FileExistsError("Choose a new prop output directory")
     out.parent.mkdir(parents=True,exist_ok=True)

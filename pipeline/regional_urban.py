@@ -27,6 +27,7 @@ import config
 import lidar_catalog as lc
 import regional_area as ra
 import regional_wfs as rw
+from regional_seams import boundary_sliver, TOPOLOGY_EPS_M2
 import world_grid as grid
 
 LOG = logging.getLogger(__name__)
@@ -537,6 +538,25 @@ def write_glb(path,parts):
     return True
 
 
+def footprint_overlaps(footprint_geoms):
+    """Report rounding-only overlaps separately; never accept interior overlaps."""
+    tree=shapely.STRtree(footprint_geoms)
+    total=residual=rounding=0.
+    interior_pairs=0
+    for i,g in enumerate(footprint_geoms):
+        for j in tree.query(g,predicate="intersects"):
+            if j<=i: continue
+            intersection=g.intersection(footprint_geoms[j]); area=intersection.area
+            total+=area
+            if area>TOPOLOGY_EPS_M2 and boundary_sliver(g,footprint_geoms[j],intersection):
+                rounding+=area
+            else:
+                residual+=area
+                interior_pairs+=area>.01
+    return {"totalM2":total,"quantizationSliversM2":rounding,
+            "residualM2":residual,"interiorOverlapPairs":interior_pairs}
+
+
 def core_layers_valid(report):
     evidence=report["emptyBuildingEvidence"]
     # A core with candidate buildings must reconstruct at least one of them;
@@ -639,14 +659,10 @@ def run(area_path,out,roofer,jobs):
         for m in seen.values():
             if m["status"]=="mesh": lod_counts[m["lod"]]=lod_counts.get(m["lod"],0)+1
         footprint_geoms=[r["geometry"] for r in footprints.values()]
-        tree=shapely.STRtree(footprint_geoms)
-        fp_overlap=0.
-        for i,g in enumerate(footprint_geoms):
-            for j in tree.query(g,predicate="intersects"):
-                if j>i: fp_overlap+=g.intersection(footprint_geoms[j]).area
+        fp_overlap=footprint_overlaps(footprint_geoms)
         report={"kind":"regional-urban-validation","schemaVersion":1,
                 "sources":sources,"contextPoints":points,"footprints":len(footprints),
-                "footprintStats":fp_stats,"footprintOverlapM2":fp_overlap,
+                "footprintStats":fp_stats,"footprintOverlapM2":fp_overlap["totalM2"],"footprintOverlapEvidence":fp_overlap,
                 "reconstructedBuildings":len(owned_ids),"lodCounts":lod_counts,
                 "buildingQuality":summarize_quality(seen),
                 "missingModels":missing,"emptyModels":empty,
@@ -657,7 +673,8 @@ def run(area_path,out,roofer,jobs):
                 "crossSectorOwnedBuildings":len(crossing),"externalOwnerFootprints":[{"id":r["id"],"owner":r["owner"],"references":r["references"]} for r in external],
                 "roadSidewalkOverlapM2":overlap,"sectors":reports,"seams":seams}
         report["passed"]=bool(seams and all(x["passed"] for x in seams)
-            and duplicate_count==0 and overlap<=.01 and fp_overlap<=.1
+            and duplicate_count==0 and overlap<=.01 and fp_overlap["residualM2"]<=.1
+            and fp_overlap["interiorOverlapPairs"]==0
             and len(owned_ids)>=.8*len(footprints) and (not footprints or lod_counts.get("2.2",0)>0)
             and report["buildingQuality"]["rooferSuccessCount"]==len(owned_ids)
             and all(core_layers_valid(r) for r in reports))

@@ -852,6 +852,36 @@
           "tile-xm31-ym11-2x1": "cb4fb0d361a3076427bffe8cbe962459910b58a54420366c980e5923c68bcfcf",
           "tile-xm32-ym13-2x2": "dac9ff5771cc5ddcdcae3ac4ddfedcf7dd3fdd988f108e44b36a6b56dc5d3650"
         }
+      },
+      "recoveryPackages": {
+        "tile-xm21-ym9-3x1": {
+          "fingerprint": "0bbea2c4d9f98b85e0a4c53d60c3a9cc96ecb448934d897fe7fef7b2608874e6",
+          "revision": "8132ec0e9a0b2f3b25846ebece632e487275448698f81f7fd9554092b79e87b5"
+        },
+        "tile-xm18-ym9-3x1": {
+          "fingerprint": "9f24980c6b0ad3038b84b6bf44ab27d3bc093a53535e48b0c2c5d03f0efe9824",
+          "revision": "bc7090a1acaef835cb9c16e6632b1a18678bc44e752d7b09ec036dd190f8f07a"
+        },
+        "tile-xm15-ym9-3x1": {
+          "fingerprint": "114057e6270cb6dfef0cde5884d743624a7eb67e99e516e918c7828e6bae62b5",
+          "revision": "9f34479326f13898a52fadda83400255766e8b4aec37c90d01f6dd65525b317b"
+        },
+        "tile-xm12-ym9-3x1": {
+          "fingerprint": "f2c0774df9eecff03225ede63c93f58f4aea69849fae8be3e59f0ceb9436c5a0",
+          "revision": "95adce4ce143a59739a3e6b5fe3f3ebb15ff269c23c01b3d36d04944dbfbd0b4"
+        },
+        "tile-xm9-ym9-3x1": {
+          "fingerprint": "3fce4c81562f4bc1813e2e35f6acd83533bbf8402ed42a385f75cf4f4b63934f",
+          "revision": "8ce88814281d44b39d89fb8158d5bbcf82aa1c6873a7f323411ced1f398da049"
+        },
+        "tile-xm6-ym9-3x1": {
+          "fingerprint": "5b545362d13237cdf8b507c1bd047812da373f1c2fa0fd92487fafc87463930f",
+          "revision": "bbd3bc81b26b7f1a49ce1e7990f5e784380dbb44383c4a0cc36cb56a4380b62e"
+        },
+        "tile-xm2-ym8-3x1": {
+          "fingerprint": "df85133d8e717a21dcbd48a7e74a5650240c83fc80d7959c7cc48cec73c4a7f8",
+          "revision": "ec78b1d0dac7562c3f3b4d53ff1ae2221797641d2e65a3e8fe388b3680de0d8b"
+        }
       }
     }
   }
