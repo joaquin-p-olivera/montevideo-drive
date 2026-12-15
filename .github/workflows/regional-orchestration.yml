@@ -1,0 +1,164 @@
+name: Regional generation orchestration
+on:
+  pull_request:
+    paths:
+      - 'architecture/regional-targets.json'
+      - 'pipeline/regional_orchestrator.py'
+      - 'pipeline/urban_tests/test_regional_orchestrator.py'
+      - '.github/workflows/regional-orchestration.yml'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Named target in architecture/regional-targets.json
+        default: centro-square
+        required: true
+        type: string
+      epoch:
+        description: Source snapshot label (change for an intentional refresh)
+        default: lidar2024-wfs-pilot-v1
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: regional-orchestration-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TARGET: ${{ inputs.target || 'centro-square' }}
+      SOURCE_EPOCH: ${{ inputs.epoch || 'lidar2024-wfs-pilot-v1' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26' 'scipy>=1.14' 'laspy[lazrs]>=2.5' 'pyproj>=3.6' 'shapely>=2.0' 'geopandas>=0.14' 'rasterio>=1.3' 'mapbox_earcut>=1.0'
+      - name: Test planning, deduplication, failed-stage recovery and GIS contracts
+        run: |
+          PYTHONPATH=pipeline python -m unittest discover -s pipeline/tests -v
+          PYTHONPATH=pipeline python -m unittest discover -s pipeline/urban_tests -v
+          python -m unittest discover -s pipeline -p 'test_*.py'
+      - name: Install pinned Roofer 1.0.0
+        run: |
+          mkdir -p "$RUNNER_TEMP/roofer"
+          curl --retry 3 -fsSL https://github.com/3DBAG/roofer/releases/download/v1.0.0/roofer-linux-x86_64-v1.0.0.tar.gz -o "$RUNNER_TEMP/roofer.tar.gz"
+          tar -xzf "$RUNNER_TEMP/roofer.tar.gz" -C "$RUNNER_TEMP/roofer"
+          chmod +x "$RUNNER_TEMP/roofer/bin/roofer"
+          cat > "$RUNNER_TEMP/roofer-launch" <<'SH'
+          #!/bin/sh
+          export GDAL_DATA="$RUNNER_TEMP/roofer/share/gdal"
+          export PROJ_DATA="$RUNNER_TEMP/roofer/share/proj"
+          exec "$RUNNER_TEMP/roofer/bin/roofer" "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/roofer-launch"
+          "$RUNNER_TEMP/roofer-launch" --version
+      - name: Plan missing core sectors from the municipal catalog
+        run: |
+          python pipeline/lidar_catalog.py catalog
+          python pipeline/regional_orchestrator.py plan --target "$TARGET" --epoch "$SOURCE_EPOCH" --out data/catalog/orchestration-plan.json
+      - uses: actions/cache/restore@v4
+        with:
+          path: data/orchestration/packages
+          key: regional-package-v1-${{ runner.os }}-${{ hashFiles('data/catalog/orchestration-plan.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            regional-package-v1-${{ runner.os }}-${{ hashFiles('data/catalog/orchestration-plan.json') }}-
+            regional-package-v1-${{ runner.os }}-
+      - uses: actions/cache/restore@v4
+        with:
+          path: data/lidar-cache/2024
+          key: municipal-lidar-2024-orchestration-${{ runner.os }}-${{ hashFiles('data/catalog/orchestration-plan.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            municipal-lidar-2024-orchestration-${{ runner.os }}-
+            municipal-lidar-2024-
+      - name: Retrieve PR52 certified source packages (optional frozen pilot seed)
+        id: prior
+        if: env.TARGET == 'centro-square'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: montevideo-expanded-world-lab
+          run-id: 49607506918
+          github-token: ${{ github.token }}
+          path: data/seed52
+      - name: Import only hash-verified original packages
+        if: steps.prior.outcome == 'success'
+        run: |
+          python pipeline/regional_orchestrator.py seed --plan data/catalog/orchestration-plan.json --state data/orchestration --combined data/seed52
+      - name: Build remaining batches with two workers and shared LAZ cache
+        run: |
+          python pipeline/regional_orchestrator.py run --plan data/catalog/orchestration-plan.json --state data/orchestration --workers 2 --roofer-jobs 1 --roofer "$RUNNER_TEMP/roofer-launch" --out data/city
+          cp data/orchestration/result.json data/orchestration/first-result.json
+          cat data/orchestration/first-result.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: data/orchestration/packages
+          key: regional-package-v1-${{ runner.os }}-${{ hashFiles('data/catalog/orchestration-plan.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: data/lidar-cache/2024
+          key: municipal-lidar-2024-orchestration-${{ runner.os }}-${{ hashFiles('data/catalog/orchestration-plan.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Re-run without rebuilding any validated package
+        run: |
+          python pipeline/regional_orchestrator.py run --plan data/catalog/orchestration-plan.json --state data/orchestration --workers 2 --roofer-jobs 1 --roofer "$RUNNER_TEMP/roofer-launch" --out data/city-resumed
+          cp data/orchestration/result.json data/orchestration/resume-result.json
+          cmp data/city/world.json data/city-resumed/world.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path('data/orchestration/resume-result.json').read_text())
+          assert r['passed'] and not r['sources'] and all(b['state']=='reused' for b in r['batches']),r
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test real catalog and bundle isolated laboratory
+        run: |
+          node --test web/tools/test-regional-streaming.mjs
+          REGIONAL_CATALOG=data/city/world.json node --test web/tools/test-regional-streaming.mjs
+          cd web
+          npm ci
+          ./node_modules/.bin/esbuild src/world/regional-lab.mjs --bundle --format=esm --target=es2022 --outfile=../data/city/lab.js
+          cp lab/index.html ../data/city/index.html
+      - name: Traverse the complete generated catalog in Chromium
+        run: |
+          python -m pip install 'playwright==1.57.0'
+          python -m playwright install --with-deps chromium
+          python web/tools/smoke-regional-lab.py --world data/city --screenshots data/city-smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orchestration-diagnostics
+          path: |
+            data/catalog/orchestration-plan.json
+            data/orchestration/*result.json
+            data/orchestration/cross-batch-audit*
+            data/orchestration/work/**/status.json
+            data/orchestration/work/**/*.log
+            data/orchestration/work/**/report.json
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orchestrated-world-packages
+          path: data/orchestration/packages/
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orchestrated-world-lab
+          path: data/city/
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orchestrated-world-smoke
+          path: data/city-smoke/
+          retention-days: 14
