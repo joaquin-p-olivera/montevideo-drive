@@ -504,7 +504,24 @@ export function solanoDetails(city, ground, night = {value: 0}) {
   if (profiles.length) {
     // Below one pixel at street distance. Keep these out of the block
     // reflection capture, where the original dark reveal already suffices.
-    batch(profiles,new THREE.MeshStandardMaterial({roughness:.41,metalness:.38}),new THREE.BoxGeometry());
+    const aluminum = new THREE.MeshStandardMaterial({roughness:.41,metalness:.38});
+    aluminum.defines.USE_UV = '';
+    aluminum.onBeforeCompile = shader => {
+      // Each face spans the unit UV square. At grazing angles the top of
+      // a sill can cover a fraction of a pixel. Filter just its highlight.
+      shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
+        #include <roughnessmap_fragment>
+        vec2 footprint = fwidth(vUv);
+        float span = max(footprint.x,footprint.y);
+        float coverage = .65 / max(.65,span);
+        roughnessFactor = mix(.78,roughnessFactor,coverage);
+      `).replace('#include <lights_fragment_end>', `
+        #include <lights_fragment_end>
+        reflectedLight.indirectSpecular *= coverage;
+        reflectedLight.directSpecular *= coverage;
+      `);
+    };
+    batch(profiles,aluminum,new THREE.BoxGeometry());
     const trim = details.at(-1);
     trim.name = 'Solano window profiles';
     trim.userData.instanceLOD = {near:true,distance:78};

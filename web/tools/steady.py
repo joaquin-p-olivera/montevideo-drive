@@ -17,6 +17,7 @@ def check_lighting(shot, report):
                      f"app.weather('{weather}',19);app.eye(18,50,3.8,4,62,3.95)")
         rail = frame.crop((0,67,155,130))
         report['glints_'+weather] = sum(rail.histogram()[141:])
+        report['sill_glints_'+weather] = sum(frame.crop((0,245,161,290)).histogram()[141:])
         report['rail_mean_'+weather] = ImageStat.Stat(rail).mean[0]
 
     crossing = shot('rivera_noche', "app.weather('clear',23.75);app.eye(-89,191,2,-85,210,2.3)")
@@ -96,6 +97,7 @@ if __name__ == '__main__':
 
     for weather in ('wet', 'clear'):
         assert report['glints_'+weather] < 12, f'Bright metal speckles in {weather}'
+        assert report['sill_glints_'+weather] < 12, f'Window sill speckles in {weather}'
         assert 30 < report['rail_mean_'+weather] < 90
     assert 22 < report['road_mean'] < 55, 'Check street light spread at Rivera'
     assert 6 < report['arcade_mean'] < 25, 'Check indirect light at Diamantis'
