@@ -74,5 +74,13 @@ for (const type of [0,1]) {
 const [hedge] = buildHouses({fences:[[0,0,1,3,0,1.3,2,1,1,1]], gates:[], garages:[]});
 const {normal:hn,color:hc} = hedge.geometry.attributes;
 assert.ok(hn.getZ(0)>.99 && hn.getZ(24)<-.99 && hn.getY(12)>.98);
-assert.ok(hn.getX(30)<-.99 && hn.getX(33)>.99);
+const caps=hn.count-24;
+assert.ok(hn.getX(caps)<-.99 && hn.getX(caps+3)>.99);
+assert.ok(caps>30 && caps%30===0);
+assert.equal(hedge.material.bumpMap,hedge.material.map);
+const hp=hedge.geometry.attributes.position;
+for(let j=30; j<caps; j+=30){
+  assert.equal(hp.getY(j-28),hp.getY(j+5));
+  assert.equal(hp.getX(j-28),hp.getX(j+5));
+}
 assert.ok(hc.getX(12)>hc.getX(0));
