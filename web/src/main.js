@@ -187,7 +187,7 @@ class Atmosphere {
       this.up.crossVectors(this.sunDir, this.right);
     }
     // Approximate diffuse bounce from warm paving on downward-facing surfaces.
-    this.hemi.intensity = 0.3 + (ULTRA ? 0.19 + climate.fill : 0.03) * day;
+    this.hemi.intensity = 0.3 + (ULTRA ? .32*this.night : 0) + (ULTRA ? 0.19 + climate.fill : 0.03) * day;
     if (ULTRA) this.hemi.groundColor.set(0x5a5040).lerp(new THREE.Color(0xb29e82), day);
     const dayFog = new THREE.Color(0xa9b9c6).lerp(new THREE.Color(0xe6c3a0), golden * 0.6);
     const fogColor = new THREE.Color(0x16223a).lerp(dayFog, day);
@@ -198,7 +198,7 @@ class Atmosphere {
     fogUniforms.uFogSunDir.value.copy(this.sunDir);
     fogUniforms.uFogSunColor.value.copy(day > 0.02 ? new THREE.Color(0xffc488).lerp(new THREE.Color(0xfff0dc), 1 - golden) : fogColor);
     this.scene.background = day > 0.02 ? null : fogColor;
-    this.renderer.toneMappingExposure = ULTRA ? 0.62 - day * (0.078 - golden * 0.07) : 0.62;
+    this.renderer.toneMappingExposure = ULTRA ? 0.62 + .13*this.night - day * (0.078 - golden * 0.07) : 0.62;
     this.baseExposure=this.renderer.toneMappingExposure;
     // environment map from the sky (or a dark night color)
     this.skyScene.clear();
@@ -280,6 +280,8 @@ const GradeShader = {
       if (uUltra>.5) {
         vec3 film=texture(uFilm,(clamp(c,0.,1.)*16.+.5)/17.).rgb;
         c=mix(c,film,.36+.52*daylight);
+        // Preserve legibility away from lamp pools without flattening signs.
+        c+=vec3(.072,.086,.123)*uNight*sqrt(max(c,vec3(0.)))*(1.-smoothstep(.07,.58,l));
       }
       vec2 d = vUv - 0.5;
       c *= 1.0 - (0.32 - 0.21 * daylight) * dot(d, d) * 2.0;
@@ -444,7 +446,7 @@ async function main() {
     clouds.visible=!ULTRA || atmosphere.night>.98;
     const n = atmosphere.night;
     uniforms.uNight.value = n;
-    lampUniforms.uLampNight.value = n;
+    lampUniforms.uLampNight.value = n*(ULTRA ? 1.12 : 1);
     propSet.setNight(n);
     setCarLightsNight(n);
     car.setNight(n);

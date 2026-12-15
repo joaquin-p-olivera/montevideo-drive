@@ -77,7 +77,7 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
       vec3 roadEye=normalize(cameraPosition-vPavement);
       vec2 runoffUV=surface/23.+pavingPatch*.014;
       float pool=texture2D(uDrainage,runoffUV).r;
-      float film=uWet*smoothstep(.29,.69,1.-pool+.19*pavingPatch-.14*grit);
+      float film=uWet*smoothstep(.49,.81,1.-pool+.19*pavingPatch-.14*grit);
       float relief = .003*grit+.0012*grain;
       diffuseColor.rgb *= (1.+wear)*(1.-contact*${curb ? '.34' : '.86'});
       roughnessFactor = clamp(roughnessFactor-wear*.53,.48,1.);
@@ -146,7 +146,7 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
 
         ` : ''}
       `}
-      diffuseColor.rgb*=mix(vec3(1.),vec3(.53,.59,.65),uWet)*(1.-film*.22);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.53,.56,.59),uWet*${paint ? ".35" : "1."})*(1.-film*.22);
       roughnessFactor=mix(roughnessFactor,max(.09,.49-.38*film+.09*grit),uWet);
       relief*=1.-.78*film;
     `).replace('#include <normal_fragment_maps>' , /* glsl */ `
@@ -164,15 +164,17 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
         float gap=dot(uRoadPlane,vec4(vPavement,1.));
         vec4 coord=uRoadProjection*vec4(vPavement-gap*uRoadPlane.xyz,1.);
         vec2 uv=coord.xy/max(.001,coord.w);
-        uv+=vec2(grit,grain+.36*grit)*(.025-.019*film);
+        uv+=vec2(grit,grain+.36*grit)*(.012-.009*film);
         vec2 edge=smoothstep(vec2(0.),vec2(.05),min(uv,1.-uv));
         float fresnel=.075+.79*pow(1.-clamp(dot(roadEye,uRoadPlane.xyz),0.,1.),4.);
-        float weight=fresnel*edge.x*edge.y*uMirrorWeight*(.23+.77*film);
+        float weight=fresnel*edge.x*edge.y*uMirrorWeight*(.09+.63*film);
         weight*=1.-smoothstep(.22,.96,abs(gap));
         vec2 spread=vec2(.001,.006)*(1.-.88*film);
         vec3 reflected=texture2D(uRoadMirror,uv).rgb*.5+
           .25*(texture2D(uRoadMirror,uv+spread).rgb+texture2D(uRoadMirror,uv-spread).rgb);
-        outgoingLight=mix(outgoingLight,reflected,weight);
+        // Limit HDR sky streaks so lane paint remains legible.
+        reflected/=1.+.28*max(reflected.r,max(reflected.g,reflected.b));
+        outgoingLight=mix(outgoingLight,reflected,weight*${paint ? ".33" : "1."});
       }
       #include <opaque_fragment>
     `);

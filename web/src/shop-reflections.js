@@ -10,7 +10,7 @@ export function shopReflections(scene, camera, glazing, surroundings) {
     if (object !== glazing) object.layers.enable(layer);
   }
   const mirror = new Reflector(new THREE.PlaneGeometry(), {
-    textureWidth: 512, textureHeight: 320, multisample: 0,
+    textureWidth: 768, textureHeight: 480, multisample: 0,
   });
   mirror.getReflectionCamera(camera).layers.set(layer);
   const { position, normal, roomSize } = glazing.geometry.attributes;

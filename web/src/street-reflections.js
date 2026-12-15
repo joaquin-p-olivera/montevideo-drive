@@ -43,7 +43,7 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
   pavement.rotation.x=-Math.PI/2;
   scene.add(pavement);
   const selectors = [];
-  const target = () => new THREE.WebGLCubeRenderTarget(128,{
+  const target = () => new THREE.WebGLCubeRenderTarget(256,{
     generateMipmaps:true, minFilter:THREE.LinearMipmapLinearFilter,
   });
   let front=target(), back=target();
