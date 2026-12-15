@@ -297,7 +297,7 @@ async function main() {
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
   city.rambla = props.rambla;   // promenade outline: rambla paving in buildStreets
   const residential = verdiWalls(surveyed);
-  const streetscape = [...buildBuildings(city, ortho, uniforms, residential), ...buildStreets(city, contact), buildBalconies(city,residential)];
+  const streetscape = [...buildBuildings(city, ortho, uniforms, residential), ...buildStreets(city, contact, props.network), buildBalconies(city,residential)];
   scene.add(...streetscape);
   const reflectShops = ULTRA && shopReflections(scene, camera, scene.getObjectByName('Solano shop glazing'),
     [...streetscape, ...surveyed, atmosphere.sun, atmosphere.hemi, atmosphere.sky]);

@@ -1,3 +1,4 @@
+import { roadWear } from './road-wear.js';
 import { pavementFinish } from './pavement.js';
 import { ramblaCorner } from './rambla-corner.js';
 import { loadTiled } from './exterior.js';
@@ -723,7 +724,8 @@ function alignSolanoTiles(material) {
   };
 }
 
-export function buildStreets(city, contact = null) {
+export function buildStreets(city, contact = null, network = []) {
+  const polish=contact ? roadWear(city.size,network) : null;
   const ultra = !!contact;
   const fractures = ultra ? new THREE.TextureLoader().load('./textures/fractures.png') : null;
   if (fractures) {
@@ -779,7 +781,7 @@ export function buildStreets(city, contact = null) {
       if (scale) g.setAttribute('uv', new THREE.BufferAttribute(worldUV(g.attributes.position.array, city.size, scale), 2));
       g.computeVertexNormals();
     }
-    if (ultra) pavementFinish(mat, key, contact, fractures, city.size);
+    if (ultra) pavementFinish(mat, key, contact, fractures, city.size, polish);
     if (key !== 'curb') dimSkySheen(mat, ultra ? 0.52 : 0.4);
     const m = new THREE.Mesh(g, mat);
     m.receiveShadow = true;

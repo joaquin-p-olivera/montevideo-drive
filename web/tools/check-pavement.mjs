@@ -60,3 +60,14 @@ for (const kind of ['road','road_concrete','paint','curb','sidewalk']) {
     assert.ok(shader.fragmentShader.includes('asphaltSample( '+map+','));
 }
 assert.equal(keys.size,5);
+
+const {roadWear}=await import('../src/road-wear.js');
+const mask=roadWear([20,20],[{pts:[[-8,0],[8,0]],width:9,direction:'forward',lane:2}]);
+const wearAt=y=>mask.image.data[Math.floor((y/20+.5)*60)*60+30];
+assert.ok(wearAt(-1.22)>170 && wearAt(-2.78)>170);
+assert.equal(wearAt(-2),0);
+assert.equal(wearAt(2.78),0);
+assert.equal(wearAt(0),0);
+const cityMask=roadWear(city.size,props.network);
+assert.ok(cityMask.image.data.some(x=>x>200));
+assert.ok(cityMask.image.data.length<=3072**2);
