@@ -4,6 +4,12 @@ on:
     paths:
       - 'pipeline/regional_urban.py'
       - 'pipeline/regional_wfs.py'
+      - 'pipeline/regional_props.py'
+      - 'pipeline/regional_props_mesh.py'
+      - 'pipeline/urban_tests/test_regional_props.py'
+      - 'pipeline/reference/signals.json'
+      - 'pipeline/reference/crosswalks.json'
+      - 'pipeline/reference/regional_containers.json'
       - 'pipeline/urban_tests/test_regional_urban.py'
       - '.github/workflows/regional-urban.yml'
   workflow_dispatch:
@@ -80,4 +86,24 @@ jobs:
             data/regional/buceo-adjacent/**/terrain.glb
             data/regional/buceo-adjacent/**/area.json
             data/regional/buceo-adjacent/report.json
+          retention-days: 14
+      - name: Generate and validate regional vegetation and furniture
+        run: |
+          python pipeline/regional_props.py --area data/regional/buceo-adjacent --urban data/urban/buceo-adjacent --out data/props/buceo-adjacent --require-validation
+          cat data/props/buceo-adjacent/report.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: buceo-regional-props
+          path: |
+            data/props/buceo-adjacent/**/props.json
+            data/props/buceo-adjacent/**/props.glb
+            data/props/buceo-adjacent/report.json
+            data/props/buceo-adjacent/review.json
+            data/urban/buceo-adjacent/wfs/trees.geojson
+            data/urban/buceo-adjacent/wfs/palms.geojson
+            data/urban/buceo-adjacent/wfs/lamps.geojson
+            data/urban/buceo-adjacent/wfs/bus_stops.geojson
+            data/urban/buceo-adjacent/wfs/containers.geojson
+            data/urban/buceo-adjacent/wfs/bike_racks.geojson
           retention-days: 14
