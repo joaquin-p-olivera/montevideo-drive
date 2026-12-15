@@ -1,5 +1,7 @@
 # Exteriores de Buceo
 
+[Rivera en Arrascaeta y Asturias, Asamblea en el pasaje 11 de Agosto](rivera/)
+
 [Solano López hacia la playa y Rambla República de Chile](costa/)
 
 [Solano López desde Diamantis hasta Asamblea](norte/)
