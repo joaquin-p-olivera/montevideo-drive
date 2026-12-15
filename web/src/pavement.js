@@ -32,6 +32,11 @@ export function pavementFinish(material, kind, contact, fractures, size) {
     shader.uniforms.uFractures = {value:fractures};
     shader.vertexShader = 'varying vec3 vPavement;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\n vPavement = position;');
+    if (curb) {
+      shader.vertexShader = 'attribute float curbLevel; varying float vCurbLevel;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCurbLevel = curbLevel;');
+      shader.fragmentShader = 'varying float vCurbLevel;\n' + shader.fragmentShader;
+    }
     shader.fragmentShader = /* glsl */ `
       varying vec3 vPavement;
       uniform sampler2D uContact, uFractures;
@@ -56,7 +61,7 @@ export function pavementFinish(material, kind, contact, fractures, size) {
       float footprint = length(fwidth(surface));
       float closeUp = 1. - smoothstep(.035,.13,footprint);
       float grain = (aggregate(surface*51.)-.5)*(1.-smoothstep(.008,.047,footprint));
-      float wear = pavingPatch*.49 + grit*.25*closeUp + grain*.44;
+      float wear = pavingPatch*.41 + grit*.25*closeUp + grain*.44;
       float relief = .003*grit+.0012*grain;
       diffuseColor.rgb *= (1.+wear)*(1.-contact*${curb ? '.34' : '.86'});
       roughnessFactor = clamp(roughnessFactor-wear*.53,.48,1.);
@@ -80,20 +85,30 @@ export function pavementFinish(material, kind, contact, fractures, size) {
       ` : curb ? `
         float pits = smoothstep(.14,.43,grain+.3*grit);
         diffuseColor.rgb *= (1.-.46*pits)*vec3(.96,.94,.92);
-        relief -= .002*pits;
+        float lip = smoothstep(.87,.99,vCurbLevel);
+        float dirt = 1.-smoothstep(.02,.66,vCurbLevel+.24*grit);
+        diffuseColor.rgb *= 1.+.36*lip-.49*dirt;
+        relief -= .002*pits+.006*lip;
       ` : `
         // One world-space fracture field passes through both road
         // materials and the paint. Vary its intensity across the block.
         float crack = texture2D(uFractures,surface/16.).r;
         crack *= .66+.34*smoothstep(-.32,.21,pavingPatch);
         float stain = smoothstep(.03,.39,aggregate(surface*.73)-.5+.24*grit);
-        diffuseColor.rgb *= (1.-.91*crack)*(1.-.24*stain);
+        diffuseColor.rgb *= (1.-.76*crack)*(1.-.24*stain);
         relief -= .006*crack;
         roughnessFactor = clamp(roughnessFactor+.15*crack-.13*stain,.46,1.);
+        ${kind === 'road_concrete' ? `
+          // Modulate both the roughness and the normal from aggregate
+          // in the concrete scan, in addition to the fine normal map.
+          float chips = clamp((sampledDiffuseColor.g-.17)*3.,-.4,.5);
+          roughnessFactor = clamp(roughnessFactor-.24*chips,.51,1.);
+          relief += .0024*chips;
+        ` : ''}
         ${paint ? `
           float flake = smoothstep(.12,.41,grain+grit*.56+pavingPatch*.31);
           diffuseColor.rgb *= .87-.65*flake;
-          if (flake>.82 || crack>.43) discard;
+
         ` : ''}
       `}
     `).replace('#include <normal_fragment_maps>', /* glsl */ `
@@ -104,6 +119,7 @@ export function pavementFinish(material, kind, contact, fractures, size) {
       float area = dot(du, a);
       vec3 grad = dFdx(relief)*a + dFdy(relief)*b;
       normal = normalize(normal - closeUp * sign(area) * grad / max(abs(area),1.e-8));
+      ${paint ? 'if (flake>.82 || crack>.43) discard;' : ''}
     `);
     if (kind === 'road') shader.fragmentShader = patchAsphalt(shader.fragmentShader);
   };

@@ -21,13 +21,10 @@ export function streetContact(city, props) {
     const n = Math.max(1,Math.ceil(Math.hypot(ex-x,ey-y)*scale));
     for (let i=0;i<=n;i++) stamp(x+(ex-x)*i/n,y+(ey-y)*i/n,radius,strength);
   }
-  const {curb_pos:c,curb_idx:idx,wall_pos:p,wall_bld:ids} = city.arrays;
-  for (let i=0;i<idx.length;i+=3) {
-    for (let j=0;j<3;j++) {
-      const a=idx[i+j]*3, b=idx[i+(j+1)%3]*3;
-      if (Math.abs(c[a+2]-c[b+2])<.12) segment(c[a],c[a+1],c[b],c[b+1],.55,108);
-    }
-  }
+  const {curb_pos:c,wall_pos:p,wall_bld:ids} = city.arrays;
+  // Each quad starts at the two lower corners. Use that edge even
+  // when the elevation change along the street exceeds the curb height.
+  for (let i=0;i<c.length;i+=12) segment(c[i],c[i+1],c[i+3],c[i+4],.55,108);
   // Only ground-level edges. A setback roof or overhang must not leave
   // a second dark outline across the pavement below it.
   for (let i=0;i<ids.length;i+=3) {

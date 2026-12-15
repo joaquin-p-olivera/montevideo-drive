@@ -684,7 +684,7 @@ export function buildStreets(city, contact = null) {
   }
   // Cast-in-place road concrete has no repeating sidewalk paver joints.
   const concrete = new THREE.MeshStandardMaterial({
-    map: loadTiled('gravel_concrete_diff'), color: 0xcdd5e2, roughness: .88,
+    map: loadTiled('gravel_concrete_diff'), color: 0xb8cfe8, roughness: .88,
     normalMap: loadTiled('clay_plaster_nor',false), normalScale:new THREE.Vector2(.44,.44),
   });
   const a = city.arrays;
@@ -710,6 +710,12 @@ export function buildStreets(city, contact = null) {
       for (let i = 0; i < mask.length; i++) if (mask[i] > 0.5) col.set([0.95, 0.62, 0.55], i * 3);
       g.setAttribute('color', new THREE.BufferAttribute(col, 3));
       mat.vertexColors = true;
+      if (ultra) {
+        // The exporter emits each curb quad as bottom A,B then top B,A.
+        // Reuse the original indices so the gradient follows sloping streets.
+        const level = Float32Array.from(a.curb_idx, i => i%4 < 2 ? 0 : 1);
+        g.setAttribute('curbLevel',new THREE.BufferAttribute(level,1));
+      }
     }
     if (key === 'sidewalk') {
       // Baldosas run square to the street: every triangle gets the direction of the nearest curb.

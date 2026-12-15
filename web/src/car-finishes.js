@@ -120,7 +120,6 @@ export function reflectSkyline(material, ground, night) {
       vec3 tint = mix(vec3(.07,.067,.06), vec3(.21,.32,.46), sky);
       tint = mix(tint,vec3(.025,.029,.036),facade);
       outgoingLight = mix(outgoingLight,tint,nearGlass*.47*(1.-glassNight));
-      diffuseColor.a *= mix(underbody,.95,tyre);
       #include <opaque_fragment>
     `,
       );

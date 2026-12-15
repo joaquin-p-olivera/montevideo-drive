@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { ShaderLib, MeshStandardMaterial } from 'three';
+import { loadCity } from '../src/data.js';
+import { streetContact } from '../src/street-contact.js';
+import { pavementFinish } from '../src/pavement.js';
+
+globalThis.fetch = async path => new Response(await readFile(new URL(path, import.meta.url)));
+const city = await loadCity('../public/assets');
+const props = JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url)));
+const { curb_pos: c, curb_idx: idx } = city.arrays;
+// Validate the gradient's vertex convention against every quad in this export.
+assert.equal(c.length%12,0);
+assert.equal(idx.length,c.length/2);
+for (let i=0;i<c.length;i+=12) {
+  for (const [a,b] of [[i,i+9],[i+3,i+6]]) {
+    assert.equal(c[a],c[b]);
+    assert.equal(c[a+1],c[b+1]);
+    assert.ok(Math.abs(c[b+2]-c[a+2]-.15)<.001);
+  }
+}
+const start=performance.now();
+const contact=streetContact(city,props);
+const {width,height,data}=contact.image;
+console.log(width,height,'R8, contact generation', Math.round(performance.now()-start),'ms');
+assert.equal(data.byteLength,width*height);
+assert.ok(Math.max(width,height)<=4096);
+function sample(x,y) {
+  const i=Math.min(width-1,Math.floor((x/city.size[0]+.5)*width));
+  const j=Math.min(height-1,Math.floor((y/city.size[1]+.5)*height));
+  return data[j*width+i];
+}
+for (const [x,y] of props.containers) assert.ok(sample(x,y)>170);
+for (let i=0;i<c.length;i+=12) assert.ok(sample(c[i],c[i+1])>60);
+
+// Isolated synthetic wall, elevated ledge and rotated container. No contact
+// under the ledge, no mirroring across the north/south axis.
+const scene = {size:[20,20], buildings:[[0]], arrays:{
+  curb_pos:[],curb_idx:[],wall_bld:[0,0,0,0,0,0],
+  wall_pos:[-3,5,0, 3,5,0, 3,5,4, -3,2,3, 3,2,3, 3,2,4],
+}};
+const fixture = streetContact(scene,{containers:[[0,-5,0,Math.PI/2]],lamps:[],furniture:{bins:[],benches:[]}});
+const at = (x,y) => fixture.image.data[(40+y*4)*80+40+x*4];
+assert.ok(at(0,5)>140);
+assert.equal(at(0,2),0);
+assert.ok(at(0,-4)>at(1,-5));
+assert.equal(at(-3,-5),0);
+
+// Each wrapped material needs its own program even with identical Three.js flags.
+const keys = new Set();
+for (const kind of ['road','road_concrete','paint','curb','sidewalk']) {
+  const material = new MeshStandardMaterial();
+  pavementFinish(material,kind,contact,null,city.size);
+  keys.add(material.customProgramCacheKey());
+  const shader = {...ShaderLib.standard,uniforms:{}};
+  material.onBeforeCompile(shader);
+  assert.equal(shader.uniforms.uContact.value,contact);
+  assert.equal(shader.fragmentShader.includes('discard;'),kind==='paint');
+  if (kind==='road') for (const map of ['map','normalMap','roughnessMap'])
+    assert.ok(shader.fragmentShader.includes('asphaltSample( '+map+','));
+}
+assert.equal(keys.size,5);
