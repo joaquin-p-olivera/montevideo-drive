@@ -13,7 +13,7 @@ on:
     inputs:
       target:
         description: Named target in architecture/regional-parallel-targets.json
-        default: corridor-120
+        default: inland-200
         required: true
         type: string
       runners:
@@ -33,7 +33,7 @@ on:
         type: string
       baseline_run:
         description: Successful run containing the exact certified baseline backup
-        default: '49638501306'
+        default: '49650720414'
         required: true
         type: string
 permissions:
@@ -51,7 +51,7 @@ jobs:
       revision: ${{ steps.schedule.outputs.revision }}
       source_matrix: ${{ steps.schedule.outputs.source_matrix }}
     env:
-      TARGET: ${{ inputs.target || 'corridor-120' }}
+      TARGET: ${{ inputs.target || 'inland-200' }}
       SOURCE_EPOCH: ${{ inputs.epoch || 'lidar2024-wfs-pilot-v1' }}
       RUNNERS: ${{ inputs.runners || '8' }}
     steps:
@@ -96,6 +96,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.source_matrix) }}
     env:
       SHEET: ${{ matrix.id }}
+      PRIOR_SOURCE_RUN: ${{ inputs.baseline_run || '49650720414' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -114,8 +115,10 @@ jobs:
           restore-keys: |
             regional-sheet-v1-${{ runner.os }}-${{ matrix.key }}-
       - name: Stage exactly one verified municipal sheet
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python pipeline/regional_distributed.py source --plan data/distributed-plan/plan.json --schedule data/distributed-plan/schedule.json --sheet "$SHEET" --cache-dir data/shared-source-cache --out data/shared-source
+          python pipeline/regional_distributed.py source --plan data/distributed-plan/plan.json --schedule data/distributed-plan/schedule.json --sheet "$SHEET" --cache-dir data/shared-source-cache --out data/shared-source --prior-source-run "$PRIOR_SOURCE_RUN"
           cat data/shared-source/receipt.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/cache/save@v4
         if: success()
@@ -146,7 +149,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       SHARD: ${{ matrix.id }}
-      PRIOR_RUN: ${{ inputs.prior_run || (inputs.target == 'corridor-120' || github.event_name == 'pull_request') && '49643324046' || '' }}
+      PRIOR_RUN: ${{ inputs.prior_run || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -229,7 +232,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      BASELINE_RUN: ${{ inputs.baseline_run || '49638501306' }}
+      BASELINE_RUN: ${{ inputs.baseline_run || '49650720414' }}
       BASELINE_REVISION: ${{ needs.plan.outputs.revision }}
     steps:
       - uses: actions/checkout@v4

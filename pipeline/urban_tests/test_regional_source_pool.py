@@ -62,6 +62,57 @@ class SourcePoolTests(unittest.TestCase):
             ready,err=pool.stage_for_worker(pending,root/"worker",{sid:v},fetch)
             self.assertIn(sid,err);self.assertEqual(ready,{})
 
+    def test_reuse_prior_certified_sheet_across_pr_caches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);p=pilot(root);s=d.schedule(p,4,shared=True);j=s["sourceJobs"][0]
+            sid=j["id"];raw=fixture_laz(sid)
+            old=pool.receipt({"revision":"a"*64},{"revision":"b"*64},j,"downloaded",o.digest(raw),len(raw))
+            calls=[]
+            def fetch_receipt(_sid,dest):
+                self.assertEqual(_sid,sid)
+                o.lc.write_json(dest/"receipt.json",old)
+                return True
+            def fetch_raw(_sid,dest):
+                calls.append(_sid)
+                o.lc.write_json(dest/"receipt.json",old)
+                (dest/old["filename"]).write_bytes(raw)
+                return True
+            with patch.object(o,"stage_sources") as download:
+                v=pool.stage_sheet(p,s,sid,root/"cache",root/"out",fetch_receipt,fetch_raw)
+                self.assertEqual(v["status"],"prior-artifact")
+                self.assertEqual(v["planRevision"],p["revision"])
+                self.assertEqual(v["sha256"],old["sha256"])
+                self.assertEqual(pool.validate_receipt(p,s,j,v),v)
+                cached=pool.stage_sheet(p,s,sid,root/"cache",root/"out2",fetch_receipt,fetch_raw)
+                self.assertEqual(cached["status"],"cached")
+                download.assert_not_called()
+                self.assertEqual(calls,[sid])
+
+    def test_expired_prior_artifact_requires_certified_digest_and_rejects_corruption(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);p=pilot(root);s=d.schedule(p,4,shared=True);j=s["sourceJobs"][0]
+            sid=j["id"];raw=fixture_laz(sid);old=pool.receipt({"revision":"a"*64},{"revision":"b"*64},j,"downloaded",o.digest(raw),len(raw))
+            def fetch_receipt(_sid,dest):
+                o.lc.write_json(dest/"receipt.json",old)
+                return True
+            def download(sheet,path):path.write_bytes(raw);return "downloaded"
+            original=o.stage_sources
+            with patch.object(o,"stage_sources",side_effect=lambda b,c:original(b,c,download=download)):
+                v=pool.stage_sheet(p,s,sid,root/"cold",root/"out",fetch_receipt,lambda *_:False)
+                self.assertEqual(v["status"],"downloaded")
+                wrong=old.copy();wrong["sha256"]="f"*64
+                def wrong_receipt(_sid,dest):o.lc.write_json(dest/"receipt.json",wrong);return True
+                with self.assertRaisesRegex(ValueError,"prior certified snapshot"):
+                    pool.stage_sheet(p,s,sid,root/"cold2",root/"bad",wrong_receipt,lambda *_:False)
+            def corrupt_raw(_sid,dest):
+                o.lc.write_json(dest/"receipt.json",old)
+                (dest/old["filename"]).write_bytes(b"corrupt")
+                return True
+            with patch.object(o,"stage_sources") as download:
+                with self.assertRaisesRegex(ValueError,"Prior raw artifact bytes"):
+                    pool.stage_sheet(p,s,sid,root/"cold3",root/"bad2",fetch_receipt,corrupt_raw)
+                download.assert_not_called()
+
     def test_assembly_rejects_receipts_inconsistent_with_worker_packages(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);p=pilot(root);s=d.schedule(p,4,shared=True)
