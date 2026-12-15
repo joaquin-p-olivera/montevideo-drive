@@ -19,6 +19,13 @@ OUT = Path(__file__).resolve().parent.parent / "shots"
 
 # name -> list of JS calls run before the screenshot
 VIEWS = {
+    "brazo_rivera": ["app.eye(-86,177,2,-96,185,4)"],
+    "brazo_rambla": ["app.eye(60,-57,2,74,-49,4)"],
+    "ceda_verdi": ["app.eye(-50.5,108.7,2.2,-39,114,1.9)"],
+    "ceda_asamblea": ["app.eye(-412,110,2,-418,104,2)"],
+    "limite_rivera": ["app.eye(312,436,2,305.83,436.23,2)"],
+    "limite_rambla": ["app.eye(350,66.5,2,359.84,63.1,2.1)"],
+    "limite_batlle": ["app.eye(-447,92,2,-443.5,83.55,2)"],
     "detalle_seto": ["app.eye(-1.5,74,2.5,-13.6,65.1,2.4)"],
     "detalle_arco": ["app.eye(3.2,62.6,2.5,14.5,70.9,3.6)"],
     "detalle_brisas": ["app.eye(-67.3,163.4,2.3,-77,156.3,2.6)"],

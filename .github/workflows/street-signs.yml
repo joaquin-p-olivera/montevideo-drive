@@ -1,9 +1,6 @@
 name: Buceo street sign references
 on:
   workflow_dispatch:
-  push:
-    branches: [feature/buceo-street-references]
-    paths: [pipeline/survey_signs.py, .github/workflows/street-signs.yml]
 permissions:
   contents: read
 jobs:
