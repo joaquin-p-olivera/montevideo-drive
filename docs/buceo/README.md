@@ -1,5 +1,7 @@
 # Exteriores de Buceo
 
+[Solano López hacia la playa y Rambla República de Chile](costa/)
+
 [Solano López desde Diamantis hasta Asamblea](norte/)
 
 [Semáforos, inventario vial, Diamantis y la esquina de Verdi y Arrascaeta](cruces/)
