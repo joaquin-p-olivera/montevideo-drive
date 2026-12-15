@@ -45,7 +45,7 @@ def serve(root):
             http.shutdown()
 
 
-def capture(root, out):
+def capture(root, out, quality="medium"):
     out.mkdir(parents=True, exist_ok=True)
     errors = []
     with serve(root) as url, sync_playwright() as pw:
@@ -68,20 +68,37 @@ def capture(root, out):
             """let seedVisual = 42;
             Math.random = () => ((seedVisual = (Math.imul(1664525,seedVisual)+1013904223)>>>0)/4294967296);"""
         )
-        report = dict(chromium=browser.version, cameras={}, errors=errors)
+        report = dict(
+            chromium=browser.version, quality=quality, cameras={}, errors=errors
+        )
         try:
             page.goto(
-                url + "?test=1&quality=medium&hour=14&traffic=0&people=0",
+                url + f"?test=1&quality={quality}&hour=14&traffic=0&people=0",
                 wait_until="commit",
             )
             page.wait_for_function("window.appReady === true")
             report["ready_ms"] = page.evaluate("performance.now()")
             page.wait_for_load_state("networkidle")
             page.add_style_tag(content=".panel,#touch{display:none!important}")
-            for name, eye in CAMERAS.items():
+            if quality == "ultra":
+                if page.locator("#quality").input_value() != quality:
+                    raise RuntimeError("Ultra was not selected")
+                # Two daytime streets and the same glazing after sunset.
+                views = {
+                    "locales": CAMERAS["locales"],
+                    "rivera": CAMERAS["rivera"],
+                    "noche": CAMERAS["locales"],
+                }
+            else:
+                views = CAMERAS
+            for name, eye in views.items():
+                if name == "noche":
+                    page.evaluate("app.hour(21)")
                 info = page.evaluate(
                     "eye => {app.eye(...eye);app.render();return app.info()}", eye
                 )
+                if quality == "ultra" and info["calls"] <= 1:
+                    errors.append(f"{name} missing scene counters")
                 path = out / f"{name}.png"
                 page.screenshot(path=path)
                 if max(ImageStat.Stat(Image.open(path)).stddev) < 2:
@@ -122,8 +139,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--public", type=Path)
+    parser.add_argument("--quality", choices=["medium", "ultra"], default="medium")
     args = parser.parse_args()
     if args.public:
-        capture(args.public, args.output)
+        capture(args.public, args.output, args.quality)
     else:
         compare(args.output)
