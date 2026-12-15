@@ -3,7 +3,9 @@ import { InstanceCuller } from '../src/cull.js';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { loadCity, Ground } from '../src/data.js';
-import { solanoDetails, pruneSolanoHouses, riveraPalms, verdiWalls, verdiDetails } from '../src/solano.js';
+import { retainingWalls } from '../src/retaining.js';
+import { flattenSetbacks } from '../src/ground-repair.js';
+import { gradeVerge, solanoDetails, pruneSolanoHouses, riveraPalms, verdiWalls, verdiDetails } from '../src/solano.js';
 
 globalThis.fetch = async path => new Response(await readFile(new URL(path, import.meta.url)));
 globalThis.Path2D = class {};
@@ -28,6 +30,16 @@ const night = {value: 0};
 const municipalVertices = city.arrays.sidewalk_pos.length / 3;
 const municipalIndices = city.arrays.sidewalk_idx.length;
 const meshes = solanoDetails(city, ground, night);
+const canopy = meshes.find(m=>m.name==='Diamantis canopy');
+assert.ok(canopy.material.transparent && !canopy.material.depthWrite);
+canopy.updateMatrixWorld();
+const corners = canopy.geometry.attributes.position;
+for (let i=0;i<corners.count;i++) {
+  const v=new THREE.Vector3().fromBufferAttribute(corners,i).applyMatrix4(canopy.matrixWorld);
+  const t=.80540968*(v.x+33.72234)+.59271852*(-v.z-116.12997);
+  assert.ok(Math.abs(t-6)<.01 || Math.abs(t-11.1)<.01);
+  assert.ok(v.y-ground.heightAt(v.x,-v.z)>4.5);
+}
 const glazing = meshes.filter(m => m.name === "Solano shop glazing");
 assert.equal(glazing.length, 1);
 const windows = glazing[0].geometry;
@@ -92,7 +104,7 @@ for (let i=municipalIndices; i<faces.length; i+=3) {
   const shared = faces.subarray(i,i+3).filter(v => v < municipalVertices);
   if (shared.length === 2) joints.add(edgeKey(...shared));
 }
-assert.equal(joints.size,29);
+assert.equal(joints.size,29+24);
 for (let i=0; i<municipalIndices && joints.size; i+=3) {
   for (let j=0; j<3; j++) {
     const a = faces[i+j], b = faces[i+(j+1)%3];
@@ -154,6 +166,14 @@ for(let i=0;i<4;i++) center.add(new THREE.Vector3().fromBufferAttribute(fascia,4
 center.multiplyScalar(.25);
 const clearance = center.y-ground.heightAt(center.x,-center.z);
 assert.ok(clearance > 2.8 && clearance < 3.4);
+flattenSetbacks(city,ground);
+gradeVerge(meshes,ground);
+const [retaining]=retainingWalls(city,ground);
+for (const [x,y] of retaining.userData.walls) {
+  const dx=x+33.72234,dy=y-116.12997;
+  const s=-.59271852*dx+.80540968*dy, t=.80540968*dx+.59271852*dy;
+  assert.ok(s<156 || s>165 || t<8 || t>12, 'wall blocks the Diamantis steps');
+}
 const originalYards = structuredClone(yards);
 const adjusted = pruneSolanoHouses(yards,meshes,ground);
 assert.equal(adjusted.fences.filter(p=>p[6]===3).length,2);
@@ -176,8 +196,17 @@ for (let i=0;i<wall_bld.length;i++) {
   if (wall_bld[i]===980 && Math.hypot(wall_pos[i*3]+66.75,wall_pos[i*3+1]-135.03)<.5)
     wall_bld[i]=0;
 }
+// Lose the north endpoint of the arcade while retaining the tower on Rivera.
+for (let i=0;i<wall_bld.length;i++) {
+  if (wall_bld[i]!==725) continue;
+  const dx=wall_pos[i*3]+33.72234,dy=wall_pos[i*3+1]-116.12997;
+  if (Math.hypot(-.59271852*dx+.80540968*dy-152.71,.80540968*dx+.59271852*dy-15.82)<.18)
+    wall_bld[i]=0;
+}
 const partial = solanoDetails(fallback,new Ground(fallback));
 assert.equal(partial.at(-1).userData.solanoAnchors.filter(id=>id===980).length,1);
+assert.ok(!partial.some(m=>m.name==='Diamantis canopy'));
+assert.ok(partial.at(-1).userData.solanoAnchors.includes(725));
 const retained = pruneSolanoHouses(yards,partial,ground);
 assert.equal(retained.gates.length,adjusted.gates.length+1);
 assert.equal(retained.fences.length,adjusted.fences.length+2);

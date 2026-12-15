@@ -330,6 +330,19 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       rows.push([null,left[3],left[4],right[1],right[2],0,podium,-1,0,14.8]);
     }
   }
+  if (towers.some(([id])=>id===725) && matches(725,...point(152.71,15.82),1.59)
+      && rows.some(([, , , , , , build])=>build===brickHall)) {
+    const s0=125, s1=169.8, t=11.1, base=14.8;
+    const edge=arcadePavement(city);
+    if (edge) {
+      const stairLevel=edge.find(([s])=>s>=160)[1]+.01;
+      const build=(box,bay,w,sign,threshold)=>diamantisArcade(box,bay,w,threshold,stairLevel-base);
+      rows.push([null,s0,t,s1,t,0,build,1,0,base]);
+      const [roof,rail]=arcadeRoof(s0,s1,t,base,stairLevel);
+      roof.userData.apron=edge;
+      details.push(roof,rail);
+    }
+  }
   const replaced = [];
   for (const {front,build,start,end} of streetFronts) {
     if (!rows.some(row=>row[6] === front)) continue;
@@ -1386,6 +1399,106 @@ function podium(box,bay,w) {
   for(let i=0;i<=n*2;i++) box(i*step/2,0,.9,.04,1,.06,steel);
 }
 
+// Extend the IM back edge by 2.4 m to meet the plinth. Share the actual
+// indices so that retainingWalls sees no boundary across the entrance.
+function arcadePavement(city) {
+  if (city.arcadeEdge) return city.arcadeEdge;
+  const {sidewalk_pos: pos, sidewalk_idx: idx}=city.arrays;
+  const edge=new Map();
+  for(let i=0;i<pos.length;i+=3) {
+    const dx=pos[i]-origin[0],dy=pos[i+1]-origin[1];
+    const s=dx*north[0]+dy*north[1], t=dx*north[1]-dy*north[0];
+    if(s>125 && s<170 && Math.abs(t-9)<.04) edge.set(s,i/3);
+  }
+  const stations=[...edge.keys()].sort((a,b)=>a-b);
+  if (!stations.length || stations[0]>126 || stations.at(-1)<169 ||
+      stations.some((s,i)=>i && s-stations[i-1]>2.1)) return null;
+  const vertices=Array.from(pos), faces=Array.from(idx);
+  const covered=new Set();
+  let previous;
+  for(const s of stations) {
+    const a=edge.get(s), b=vertices.length/3;
+    vertices.push(...point(s,11.4),pos[3*a+2]+.035);
+    covered.add(b);
+    if(previous) {
+      const [left,right]=previous;
+      faces.push(left,right,a,a,right,b);
+    }
+    previous=[a,b];
+  }
+  city.arrays.sidewalk_pos=Float32Array.from(vertices);
+  city.arrays.sidewalk_idx=Uint32Array.from(faces);
+  city.coveredPavement=covered;
+  city.arcadeEdge=stations.map(s=>[s,pos[3*edge.get(s)+2]]);
+  return city.arcadeEdge;
+}
+
+// The canopy spans the recessed north entrance as well as the shop windows.
+// Its outer edge stays inside the municipal tree line (t ~ 4.9 m).
+function diamantisArcade(box,bay,w,threshold,bottom) {
+  const metal=0xa7acac, plinth=0x49413e;
+  const front=31;
+  box(front/2,-2.1,-2.86,front,2.1,5.8,plinth);
+  box(front/2,0,-2.86,front,4.85,5.8,glass);
+  box(front/2,-.14,.18,front,.25,.47,ivory);
+  box(front/2,4.73,-2.5,front,.45,6.1,ivory);
+  for(let i=0;i<=20;i++) {
+    const column=i%4===0;
+    box(i*front/20,0,.16,column ? .36:.065,4.79,column ? .44:.13,metal,METAL);
+  }
+  for(const z of [.94,3.54]) box(front/2,z,.17,front,.07,.09,metal,METAL);
+  // End glazing and the entrance landing facing the brick building.
+  box(front+.06,0,-2.8,.15,4.75,5.65,glass);
+  for(let j=0;j<=4;j++) box(front+.16,0,-j*1.38,.14,4.74,.1,metal,METAL);
+  const stair=front+4.3;
+  box((front+w)/2,-2.12,-4.1,w-front,2.12,5.8,plinth);
+
+  const rise=-bottom/9;
+  for (let j=0;j<9;j++) {
+    box(stair,bottom-.35,1.35-j*.3,7.28,.35+rise*(j+1),.31,plinth);
+    box(stair,bottom+rise*(j+1)-.028,1.51-j*.3,7.28,.027,.045,metal,METAL);
+    box(stair,bottom+rise*(j+1),1.35-j*.3,.064,.91,.064,metal,METAL);
+  }
+  bay(stair,0,7.3,3.14,-5.48,5);
+  box(stair,3.12,-5.44,7.72,.2,.65,ivory,METAL);
+  box(stair,2.56,-5.32,7.28,.08,.08,metal,METAL);
+  for(const x of [stair-3.69,stair+3.69]) box(x,0,-5.42,.19,3.17,.28,metal,METAL);
+  for(const x of [stair-4,stair+4]) box(x,-2.1,-1.95,.7,2.53,6.48,plinth);
+  // One continuous support beam and fine crossbars under the clear roof.
+  for(const d of [0,1.7,3.4,5.1]) box(w/2,3.98,d,w,.12,.085,metal,METAL);
+  box(w/2,3.73,3.4,w,.26,.21,ivory,METAL);
+  for(let i=0;i<=24;i++) {
+    const x=i*w/24;
+    box(x,4.06,2.55,.08,.11,5.24,ivory,METAL);
+    if(i%3===0) {
+      const g=threshold(x)-.69;
+      box(x,g,3.4,.16,3.75-g,.16,metal,METAL);
+    }
+  }
+}
+
+// Transparent horizontal glazing and the sloping handrail use the same
+// survey datum as the Rivera podium. Keep them out of opaque window batches.
+function arcadeRoof(s0,s1,t,base,g) {
+  const [x,y]=point((s0+s1)/2,t-2.55);
+  const roof=new THREE.Mesh(new THREE.PlaneGeometry(s1-s0,5.1),
+    new THREE.MeshStandardMaterial({color:0x97bfd4,roughness:.13,metalness:.28,
+      side:THREE.DoubleSide,transparent:true,opacity:.37,depthWrite:false}));
+  roof.rotation.order='YXZ';
+  roof.rotation.set(-Math.PI/2,Math.atan2(north[1],north[0]),0);
+  roof.position.set(x,base+4.18,-y);
+  roof.name='Diamantis canopy';
+  const s=s0+35.3;
+  const a=point(s,t-1.65), b=point(s,t+1.05);
+  const start=new THREE.Vector3(a[0],g+.91,-a[1]);
+  const end=new THREE.Vector3(b[0],base+.91,-b[1]);
+  const rail=new THREE.Mesh(new THREE.CylinderGeometry(.043,.043,start.distanceTo(end),8),
+    new THREE.MeshStandardMaterial({color:0xc6c8c6,metalness:.7,roughness:.26}));
+  rail.position.lerpVectors(start,end,.5);
+  rail.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),end.sub(start).normalize());
+  return [roof,rail];
+}
+
 function diamantis(box,bay,w) {
   podium(box,null,w);
   const n=Math.round(w/1.62);
@@ -1539,6 +1652,15 @@ function diamantisGarden(city) {
 // The generic setback repair paves gaps and can grow through the grass.
 // Cap only those terrain samples beneath this measured strip after repair.
 export function gradeVerge(surveyed,ground) {
+  const apron=surveyed.find(m=>m.userData.apron)?.userData.apron || [];
+  for (let i=1;i<apron.length;i++) {
+    const [a,z0]=apron[i-1], [b,z1]=apron[i];
+    for(let s=a;s<b;s+=.5) for(let t=9;t<12.5;t+=.5) {
+      const k=ground.index(...point(s,t));
+      if(k>=0 && !ground.roofTop[k])
+        ground.height[k]=Math.min(ground.height[k],z0+(z1-z0)*(s-a)/(b-a)-.08);
+    }
+  }
   const edge=surveyed.find(m=>m.userData.verge)?.userData.verge;
   if (!edge) return;
   const stations=[...edge.keys()].sort((a,b)=>a-b);
