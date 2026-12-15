@@ -16,7 +16,7 @@ export function loadTiled(name, srgb = true) {
   return tiles.get(key);
 }
 
-export const PLASTER = 1, BRICK = 2, TIMBER = 3, METAL = 4, STONE = 5;
+export const PLASTER = 1, BRICK = 2, TIMBER = 3, METAL = 4, STONE = 5, SHUTTER = 6;
 
 // Keep a single draw for all opaque details. Surface data per instance is
 // (finish, horizontal origin in metres, bottom height above local datum).
@@ -74,6 +74,15 @@ export function exteriorMaterial() {
         float edge = min(vFinish.z,1.-vFinish.z);
         diffuseColor.rgb *= (.17+4.6*grain)*(.54+.46*smoothstep(0.,.12,edge));
         bumpSample.y = .13*(grain-.17);
+      } else if (finish == 6.) {
+        // Rolled slats in metric space. Fade the joints before they alias.
+        float course = vFinish.y * 15.;
+        float pixel = max(fwidth(course),.001);
+        float detail = 1.-smoothstep(.28,.92,pixel);
+        float edge = abs(fract(course+.5)-.5);
+        float seam = 1.-smoothstep(0.,.11+pixel*.5,edge);
+        diffuseColor.rgb *= .94 + detail*(.06-.48*seam);
+        bumpSample.y = detail*.22*sin(6.2831853*course);
       } else if (finish == 5.) {
         // Irregular fieldstone plinth. Distance to the next cell controls
         // the recessed joint. Fade small stones into the base tint at range.

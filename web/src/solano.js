@@ -1,4 +1,4 @@
-import { exteriorMaterial, PLASTER, BRICK, TIMBER, METAL, STONE } from './exterior.js';
+import { exteriorMaterial, PLASTER, BRICK, TIMBER, METAL, STONE, SHUTTER } from './exterior.js';
 import { shopGlass } from './shop-glass.js';
 // Surveyed street elevations. Coordinates are metres along Verdi -> Rivera (s)
 // and to the right of that axis (t). See pipeline/solano.md for evidence.
@@ -45,7 +45,7 @@ const elevations = [
   [978, 25.5, -14.3, 34.7, -13.8, 10, redHouse],
   [982, 53.2, -10.6, 62.6, -10.6, 5.8, bakery],
   [870, 25.3, 14.5, 33.7, 14.4, 9.5, balconyHouse],
-  [872, 34.6, 14.8, 44.6, 14.6, 7, ribbonHouse],
+  [872, 34.6, 14.8, 48.8, 14.5, 7, ribbonHouse],
   [868, 7.5, 13.2, 14.8, 13.2, 8.9, hardware],
   [869, 16.7, 12.6, 23.9, 12.6, 7.25, salon],
   [873, 49.1, 14.1, 55.1, 13.5, 7, twinWindows],
@@ -189,6 +189,23 @@ export function pruneSolanoHouses(houses, surveyed = [], ground) {
     if (!replaced.includes(start)) continue;
     out.fences = out.fences.filter(([x,y])=>!fences.some(s=>near(x,y,s,streetT)));
     out.gates = out.gates.filter(([x,y])=>!gates.some(s=>near(x,y,s,streetT)));
+  }
+  // Mapillary 220541769510163 and 777724386225853 show open forecourts.
+  // Match individual exported starts, including the two adjacent at s=56.
+  for (const [id,starts,gates] of [
+    [873,[[48.97,7.50],[53.12,7.46]],[52.62]],
+    [874,[[56.28,7.43],[58.58,7.40],[60.33,7.39]],[58.08,59.83]],
+  ]) {
+    if (!anchors.includes(id)) continue;
+    out.fences = out.fences.filter(([x,y])=>!starts.some(([s,t])=>near(x,y,s,t)));
+    out.gates = out.gates.filter(([x,y])=>!gates.some(s=>near(x,y,s,7.42)));
+    if (id===873) {
+      for (const [l,r] of [[49,50.7],[55.05,56.25]]) {
+        out.fences.push([...at(l,7.5),...at(r,7.5),4,.83,.76,.45,.61]);
+      }
+    } else {
+      out.fences.push([...at(56.5,7.42),...at(60.55,7.38),4,.55,.25,.19,.25]);
+    }
   }
   if (anchors.includes(1050)) {
     // Mapillary 464049454858865: vehicle gate under the canopy, central
@@ -500,30 +517,45 @@ function partyWall(box, bay, w) {
   box(w/2,0,.08,w+.05,13.3,.2,0xbdb6aa);
 }
 
+// On the east sidewalk u increases to the viewer's left.
 function balconyHouse(box, bay, w) {
   box(w/2,0,.12,w,9.46,.28,ivory);
   for (const z of [3.2,6.24]) {
-    // Roofer includes the lower balcony in the volume up to 6.4 m.
-    const lower = z < 6;
-    if (lower) box(w/2,z,1.66,w,3.04,.53,0x796b5a);
-    bay(w/2,z+.22,w-1.34,2.38,lower ? 1.95 : .36,5);
-    box(w/2,z,lower ? 1.18 : .98,w,.24,lower ? 2.38 : 2,ivory);
-    box(w/2,z+1.28,lower ? 2.31 : 1.94,w,.08,.1,steel);
-    for (let i=0; i<48; i++) box((i+.5)*w/48,z+.21,lower ? 2.31 : 1.94,.035,1.07,.05,shadow);
+    // The lower floor of the LiDAR envelope extends almost to the rail.
+    const lower = z < 6, back = lower ? 1.95 : .36, edge = lower ? 2.31 : 1.94;
+    if (lower) box(w/2,z,1.66,w,3.04,.53,0xb5a990);
+    for (const [u,width] of [[2.12,2.25],[5.94,2.76]]) {
+      bay(u,z+.28,width,2.16,back,3);
+      const drop = lower ? (u<3 ? .52 : .19) : (u<3 ? 1.95 : 1.23);
+      box(u,z+2.44-drop,back+.12,width,drop,.07,0xc0bcb0,SHUTTER);
+    }
+    box(w/2,z,edge/2,w,.24,edge+.12,0xb6ad9d);
+    for (const u of [w*.25,w*.75]) box(u,z+.23,edge,w/2,1.12,.055,shadow,GRILLE);
   }
-  box(w/2,9.16,.94,w,.32,1.92,ivory);
+  box(w/2,9.16,.94,w,.32,1.92,0xb6ad9d);
   for (const u of [.2,w-.2]) box(u,3.18,.88,.4,6.28,1.8,ivory);
-  for (const u of [.14,w-.14]) box(u,0,1,.28,3.2,2,steel);
-  bay(w/2,.1,w-.56,2.55,1.97,5);
-  box(w/2,2.65,2,w,.63,.24,0x282622);
+  box(w/2,0,1.9,w,3.2,.17,0x52483e);
+  bay(3.24,.12,5.75,2.31,2.05,4);
+  bay(w-1.04,.12,1.45,2.53,2.05,1);
+  box(3.23,2.47,2.17,6.04,.69,.25,0x813d38);
 }
 
 function ribbonHouse(box, bay, w) {
-  box(w/2,0,.09,w,6.96,.2,0xcccac0);
-  box(w/2,3.16,.37,w,.45,.78,ivory);
-  bay(w/2,4.05,w-.74,1.72,.24,7);
-  for (const u of [2.5,7.5]) bay(u,.08,4.23,2.76,.23,3);
-  box(w/2,6.65,.21,w,.13,.44,0x989993);
+  box(w/2,0,.4,w,6.96,.87,0xd2ccc1);
+  // The upper parapet is interrupted at the center, over the ground-floor split.
+  for (const u of [w*.25,w*.75]) {
+    bay(u,4.07,w*.43,2.04,.94,5);
+    box(u,3.24,1.25,w*.48,.17,.91,ivory);
+    box(u,3.41,1.62,w*.48,1.03,.17,0xc8c4b9);
+    box(u,6.08,1.27,w*.48,.14,.85,steel);
+  }
+  box(w/2,3.32,1.22,.52,2.87,.88,ivory);
+  bay(3.4,.1,6.02,2.52,.96,5);
+  box(3.4,2.66,1.39,6.42,.62,.87,0x694761);
+  box(3.4,2.77,1.84,4.12,.41,.035,ivory);
+  bay(8.18,.1,1.48,2.53,.96,1);
+  bay(11.49,1.04,3.58,1.43,.96,3);
+  box(11.49,1.04,1.13,3.58,1.43,.042,steel,GRILLE);
 }
 
 function deli(box, bay, w, sign) {
@@ -650,20 +682,29 @@ function salon(box, bay, w, sign, threshold) {
 
 function twinWindows(box, bay, w) {
   box(w/2,0,.46,w,6.94,1,ivory);
-  for (const u of [w*.27,w*.73]) bay(u,3.68,w*.39,2.29,1.06,1);
-  bay(w/2,.13,w-.71,2.59,1.04,3);
-  box(w/2,2.8,1.25,w,.43,.8,0x97884c);
-  box(w/2,3.38,1.27,w,.14,.77,ivory);
+  for (const u of [w*.29,w*.71]) {
+    bay(u,3.59,w*.33,2.39,1.06,2);
+    bay(u,.64,w*.32,1.91,1.26,1);
+  }
+  box(w/2,0,1.08,w,3.32,.26,0xb7a457);
+  bay(w/2,.1,.93,2.48,1.27,1);
+  box(w/2,3.28,1.49,w-.32,.23,1.16,ivory);
+  box(w/2,3.51,2,w-.45,.97,.05,steel,GRILLE);
+  for (const u of [.24,w-.24]) box(u,4.32,1.55,.04,.044,.91,steel);
 }
 
 function shutterHouse(box, bay, w) {
-  box(w/2,0,.82,w,7.11,1.69,0xc0b5a8);
+  box(w/2,0,.82,w,7.11,1.69,0xd1c5ac);
   box(w/2,0,1.68,w-.4,3.2,.12,0x74382b);
-  box(w/2,3.25,1.88,w,.22,.58,steel);
+  bay(.72,.06,.93,2.68,1.79,1);
+  box(w-1.94,.08,1.8,2.46,1.94,.11,0x97673e);
+  box(w/2,3.25,2.15,w-.9,.22,1.07,0x928980);
   for (const u of [w*.29,w*.71]) {
-    bay(u,3.7,2.36,2.25,1.79,2);
-    box(u,4.13,1.94,2.28,1.82,.07,0xb6ada0);
+    bay(u,3.48,2.36,2.47,1.79,2);
+    box(u,3.51,1.94,2.28,2.44,.07,0xc8c4ba,SHUTTER);
   }
+  for (const z of [3.88,4.36]) box(w/2,z,2.62,w-1,.054,.056,steel);
+  for (const u of [.53,w/2,w-.53]) box(u,3.47,2.62,.06,.95,.06,steel);
 }
 
 function kiosk(box, bay, w) {

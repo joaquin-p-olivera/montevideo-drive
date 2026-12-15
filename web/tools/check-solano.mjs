@@ -46,7 +46,7 @@ assert.equal(kinds.filter(v => v === 2).length,8);
 assert.equal(kinds.filter(v => v === 3).length,35);
 assert.equal(kinds.filter(v => v === 5).length,1);
 const grilles = meshes.at(-3);
-assert.equal(grilles.count,5);
+assert.equal(grilles.count,11);
 const exposed = glass.geometry.attributes.exposedGlass;
 assert.equal(exposed.count,glass.count);
 const closed = [];
@@ -131,7 +131,7 @@ const yards = JSON.parse(await readFile(new URL('../public/assets/props.json',im
 const originalYards = structuredClone(yards);
 const adjusted = pruneSolanoHouses(yards,meshes,ground);
 assert.equal(adjusted.fences.filter(p=>p[6]===3).length,2);
-assert.equal(adjusted.gates.length,pruneSolanoHouses(yards).gates.length-2);
+assert.equal(adjusted.gates.length,pruneSolanoHouses(yards).gates.length-5);
 // Drop just the first endpoint of 980. Its party wall still matches, but
 // only the neighbouring courtyard should replace its street boundary.
 const fallback = await loadCity('../public/assets');

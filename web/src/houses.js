@@ -112,10 +112,13 @@ class Builder {
 export function buildHouses(h) {
   if (!h) return [];
   const walls = new Builder(), rails = new Builder(), hedges = new Builder();
-  for (const [x0, y0, z0, x1, y1, z1, kind, r, g, b] of h.fences) {
+  for (const [x0, y0, z0, x1, y1, z1, kind, r, g, b, height] of h.fences) {
     const a = [x0, y0], c = [x1, y1];
     const col = [r, g, b].map((v) => Math.pow(v, 2.2));
-    if (kind === 3) {
+    if (kind === 4) {
+      // Surveyed low masonry walls without a fence above.
+      walls.slab(a, c, z0, z1, -.25, height, .2, col);
+    } else if (kind === 3) {
       walls.slab(a, c, z0, z1, -.25, .68, .22, col);
       hedges.hedge(a,c,z0,z1,.66,1.53,.46);
     } else if (kind === 2) {
