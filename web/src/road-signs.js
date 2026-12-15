@@ -8,31 +8,37 @@ import { toThree } from './world.js';
 // Verdi approaching Solano from the west. Mapillary 125459289567060,
 // 800777767538814 and 3756388364488034. Locations fitted to the IM curbs.
 const verdi = {x:-44.47, y:110.27, travel:.586};
-// Mapillary traffic_sign features, deduplicated and snapped to curbs.
-// No default limit should spawn a sign on its own.
+// Mapillary image IDs, not detection IDs. Two clusters near Asamblea
+// show a single northbound 60 on the grass median. The other 60 is
+// further north and faces the opposite carriageway.
 export const signPosts = [
-  {x:-329.25,y:48.23,travel:.56,panels:[45]}, // Rivera 318513029678354, 1037857526768868
-  {x:305.83,y:436.23,travel:-2.66,panels:[45]}, // Rivera 1752571002276312
-  {x:359.84,y:63.1,travel:.02,panels:[60]}, // Rambla 1227150028910914, 469954838025425
-  {x:-443.5,y:83.55,travel:-.87,panels:[60]}, // Batlle 29861354070194661
-  {x:-450.35,y:130.61,travel:2.27,panels:[60]}, // Batlle 741632743174090, 1365087988459547
-  {x:-42.51, y:107.31, travel:verdi.travel, panels:['bumpLeft','yield']},
-  {x:-46.43, y:113.23, travel:verdi.travel, panels:['bumpRight']},
+  {x:-329.21,y:45.26,travel:.56,panels:[45],lamp:true}, // 863294929458922
+  {x:305.83,y:436.23,travel:-2.66,panels:[45]}, // 9741638895954074
+  {x:373,y:62,travel:.02,panels:[60]}, // 1169454425513553
+  {x:-461.8,y:128.1,travel:2.27,panels:[60],median:true}, // 2048658099308387
+  {x:-530.28,y:203.79,travel:-.87,panels:[60],median:true,lamp:true}, // 4215017651871279
+  {x:-42.51,y:107.31,travel:verdi.travel,panels:['bumpLeft','yield']},
+  {x:-46.43,y:113.23,travel:verdi.travel,panels:['bumpRight']},
 ];
 
-// Replace inferred stops only on the corresponding approach. Use the
-// original post location and direction even when the detection is offset.
-const yields = [
-  [-418.31,103.8],   // Asamblea / Batlle, 913208988016834
-  [-236.91,367.51],  // Ramos / Solano, 200985551859040
-  [-213.16,376.91],  // Ramos / Solano, 1412010674280341
+// Match by location, independent of export order. The inferred post
+// often sits on the opposite curb. Preserve the approach heading.
+const reviewedStops = [
+  // [candidate X, Y, observed curb X, Y]. No replacement for an empty corner.
+  [-418.31,103.8,-418.31,103.8],     // Asamblea, left side, 1574747293826284
+  [-236.91,367.51,-231.29,361.82],   // Ramos, 940422758168239
+  [-213.16,376.91,-219.13,382.96],   // Ramos, 1112173214904022
+  [103.82,235.51,98.38,228.34],      // Arrascaeta / Verdi, 1811779449156316
+  [215.85,394.84,208.31,390.91],     // Velazco / Rivera, 1210170232735201
+  [308.44,81.58],                    // 9 de Junio / Rambla, 772635970713340
 ];
 
 export function resolveSigns(furniture) {
   const posts = [...signPosts];
   const stops = furniture.stops.filter(({x,y,heading})=>{
-    if (!yields.some(([u,v])=>Math.hypot(x-u,y-v)<2)) return true;
-    posts.push({x,y,travel:heading,panels:['yield']});
+    const match = reviewedStops.find(([u,v])=>Math.hypot(x-u,y-v)<2);
+    if (!match) return true;
+    if (match.length === 4) posts.push({x:match[2],y:match[3],travel:heading,panels:['yield']});
     return false;
   });
   return {posts, furniture:{...furniture,stops}};
@@ -62,8 +68,10 @@ function paint(ctx, kind) {
     }
     ctx.fillStyle='#141619';
     ctx.textAlign='center';
-    ctx.font='bold 138px sans-serif';
-    ctx.fillText(String(kind),128,177,176);
+    ctx.font='bold 117px sans-serif';
+    ctx.fillText(String(kind),128,154,165);
+    ctx.font='bold 30px sans-serif';
+    ctx.fillText('Km/h',128,196);
   } else if (kind==='yield') {
     polygon([[4,4],[252,4],[128,252]],'#ba2820');
     polygon([[36,25],[220,25],[128,207]],'white');
@@ -98,10 +106,10 @@ export function buildRoadSigns(ground, posts) {
     paint(ctx,kind);
     ctx.translate(256,0);
   }
-  for (const {x,y,travel,panels} of posts) {
+  for (const {x,y,travel,panels,lamp} of posts) {
     const base=toThree(x,y,ground.heightAt(x,y));
     const height=2.12+.77*(panels.length-1);
-    poles.push(new THREE.CylinderGeometry(.029,.034,height,10).translate(0,height/2,0).translate(...base.toArray()));
+    if (!lamp) poles.push(new THREE.CylinderGeometry(.029,.034,height,10).translate(0,height/2,0).translate(...base.toArray()));
     panels.forEach((kind,i)=>{
       const yieldSign=kind==='yield';
       const speed=typeof kind==='number';
@@ -112,7 +120,7 @@ export function buildRoadSigns(ground, posts) {
       for (let k=0;k<uv.count;k++) uv.setX(k,(kinds.indexOf(kind)+uv.getX(k))/kinds.length);
       const size = speed ? .67 : .78;
       geo.translate(-.5,-.5,0).scale(yieldSign ? .84 : size, yieldSign ? .73 : size,1)
-        .translate(0,2.12+i*.77,.046).rotateY(travel-Math.PI/2).translate(...base.toArray());
+        .translate(0,2.12+i*.77,lamp ? .12 : .046).rotateY(travel-Math.PI/2).translate(...base.toArray());
       faces.push(geo);
     });
   }

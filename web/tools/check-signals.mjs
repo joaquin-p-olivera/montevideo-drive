@@ -66,15 +66,19 @@ globalThis.document = {createElement:()=>({getContext:()=>({scale(){},fillRect()
 // No inferred PARE beside the central divider in the signalized approach.
 assert.ok(!props.furniture.stops.some(s=>Math.hypot(s.x-66.7,s.y+57.64)<3));
 const {posts, furniture} = resolveSigns(props.furniture);
-assert.equal(furniture.stops.length,33);
-assert.equal(posts.filter(p=>p.panels.includes('yield')).length,4);
+assert.equal(furniture.stops.length,30);
+assert.equal(posts.filter(p=>p.panels.includes('yield')).length,6);
 assert.deepEqual(posts.flatMap(p=>p.panels.filter(Number.isInteger)),[45,45,60,60,60]);
 for (const {x,y} of [...posts,...furniture.stops]) {
   assert.ok(!onRoad(x,y), 'sign on roadway '+x+','+y);
 }
-for (const {x,y} of posts) {
+for (const {x,y,median,lamp} of posts) {
   onRoad(x,y);
-  assert.ok(ray.intersectObject(walk).length>0,'post outside mapped sidewalk '+x+','+y);
+  if (lamp) assert.ok(props.lamps.some(([a,b])=>x===a && y===b));
+  if (median) {
+    // Both carriageways must be present across the grass strip.
+    for (const d of [-8,8]) assert.ok(onRoad(x+.765*d,y+.644*d),'median outside boulevard');
+  } else assert.ok(ray.intersectObject(walk).length>0,'post outside mapped sidewalk '+x+','+y);
 }
 assert.equal(props.cars.filter(c=>!clearVerdiApproach(c)).length,1);
 const names = props.furniture.names;
