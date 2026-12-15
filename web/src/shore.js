@@ -1,0 +1,105 @@
+import * as THREE from 'three';
+
+// Local grid coordinates use north-positive y, Three uses south-positive z.
+// The DTM ends at a constant offshore depth. Estimate distance to dry cells,
+// not bathymetry. Relax in both directions to follow bends in the beach.
+export function shoreField({height,nx,ny,cell}) {
+  const d=new Float32Array(height.length);
+  let first=ny, last=0;
+  for(let k=0;k<d.length;k++) {
+    if(height[k]>=-.05) continue;
+    d[k]=48;
+    first=Math.min(first,Math.floor(k/nx));
+  }
+  for(const step of [1,-1]) {
+    for(let k=step>0?0:d.length-1;k>=0 && k<d.length;k+=step) {
+      if(!d[k]) continue;
+      const x=k%nx, row=k-step*nx;
+      if(x-step>=0 && x-step<nx) d[k]=Math.min(d[k],d[k-step]+cell);
+      if(row<0 || row>=d.length) continue;
+      d[k]=Math.min(d[k],d[row]+cell);
+      for(const dx of [-1,1]) if(x+dx>=0 && x+dx<nx)
+        d[k]=Math.min(d[k],d[row+dx]+cell*Math.SQRT2);
+    }
+  }
+  const pixels=new Uint8Array(d.length);
+  for(let k=0;k<d.length;k++) {
+    pixels[k]=Math.round(d[k]*255/48);
+    if(d[k]>0 && d[k]<=cell) last=Math.max(last,Math.floor(k/nx));
+  }
+  const map=new THREE.DataTexture(pixels,nx,ny,THREE.RedFormat);
+  map.minFilter=map.magFilter=THREE.LinearFilter;
+  map.needsUpdate=true;
+  return {map, north:(ny/2-first)*cell+48, south:(ny/2-last)*cell-68};
+}
+
+// Keep the horizon, concentrating vertices where displaced breakers matter.
+// The outer row and columns have zero displacement and extend to the horizon.
+export function seaGrid(w,north,south) {
+  const cols=Math.ceil(w/4)+2, rows=Math.ceil((north-south)/4)+1;
+  const geo=new THREE.PlaneGeometry(w,north-south,cols,rows);
+  const p=geo.attributes.position;
+  for(let j=0;j<=rows;j++) for(let i=0;i<=cols;i++) {
+    const x=i===0?-3000:i===cols?3000:w*((i-1)/(cols-2)-.5);
+    const y=j===rows?-3000:north+(south-north)*j/(rows-1);
+    p.setXY(j*(cols+1)+i,x,y);
+  }
+  return geo;
+}
+
+export function coastalWater(water,ground,field) {
+  const mat=water.material;
+  mat.transparent=true;
+  mat.uniforms.coastLight={value:1};
+  mat.uniforms.shoreMap={value:field.map};
+  mat.uniforms.shoreSize={value:new THREE.Vector2(ground.w,ground.h)};
+  const shore=`
+    uniform sampler2D shoreMap;
+    uniform float coastLight;
+    uniform vec2 shoreSize;
+    float offshore(vec2 p){
+      vec2 margin=.5*shoreSize-abs(p);
+      float insideCoast=smoothstep(0.,26.,min(margin.x,margin.y));
+      return mix(48.,texture2D(shoreMap,.5+p/shoreSize).r*48.,insideCoast);
+    }
+  `;
+  mat.vertexShader=shore+mat.vertexShader.replace(
+    'mirrorCoord = textureMatrix * mirrorCoord;',`
+    float offshoreM=offshore(worldPosition.xz);
+    float roll=sin(dot(worldPosition.xz,vec2(.164,.281))+time*2.85);
+    float crossRoll=sin(dot(worldPosition.xz,vec2(-.12,.37))+time*3.6);
+    float swell=(roll*.105+crossRoll*.054)*(1.-smoothstep(24.,46.,offshoreM));
+    worldPosition.y+=swell;
+    mirrorCoord = textureMatrix * mirrorCoord;`).replace(
+    'modelViewMatrix * vec4( position, 1.0 )','viewMatrix * worldPosition');
+  mat.fragmentShader=shore+mat.fragmentShader
+    .replace('vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );',`
+      vec2 p=worldPosition.xz;
+      float offshoreM=offshore(p);
+      float wave=dot(p,vec2(.164,.281))+time*2.85;
+      float second=dot(p,vec2(-.12,.37))+time*3.6;
+      vec2 tilt=.105*vec2(.164,.281)*cos(wave)+.054*vec2(-.12,.37)*cos(second);
+      vec2 chop=texture2D(normalSampler,p*.124+time*vec2(.021,.013)).rg-.5;
+      vec3 surfaceNormal=normalize(vec3(noise.x*.78+chop.x*.69-tilt.x,1.,noise.y*.78+chop.y*.69-tilt.y));
+    `)
+    .replace('vec3 outgoingLight = albedo;',`
+      // Rio de la Plata suspended sediment. Grazing views retain reflected
+      // buildings, while the sky highlight rolls off toward the horizon.
+      float irradiance=coastLight;
+      vec3 reflected=reflectionSample/(1.+reflectionSample*1.48);
+      float shallows=1.-smoothstep(1.,24.,offshoreM);
+      float swellLight=.88+.11*sin(wave)+.08*cos(second)+.18*chop.x;
+      vec3 body=mix(vec3(.036,.113,.135),vec3(.17,.201,.132),shallows);
+      vec3 outgoingLight=mix(body*swellLight*irradiance,reflected,.23+.48*reflectance);
+      outgoingLight+=min(specularLight,vec3(2.))*reflectance*.68*irradiance;
+      float rough=sin(dot(p,vec2(1.3,-.62))+time)+.52*sin(p.y*3.65+p.x*.58-time);
+      float ripple=sin(.84*offshoreM+time*3.9+.74*sin(p.x*.26+p.y*.11)+1.2*noise.x+.25*rough);
+      float salt=texture2D(normalSampler,p*.36+time*.025).r;
+      float surf=1.-smoothstep(1.3,4.6,offshoreM+.9*ripple+chop.y);
+      float breakLine=smoothstep(.69,.96,ripple)*shallows;
+      float froth=smoothstep(-.21,.23,chop.x+.57*noise.y+.21*rough+salt-.5);
+      float foam=clamp((surf+.72*breakLine)*(.26+.74*froth),0.,1.);
+      outgoingLight=mix(outgoingLight,vec3(1.44,1.52,1.48)*irradiance,foam);
+      float opacity=1.-.58*(1.-smoothstep(.5,6.,offshoreM))*(1.-foam)*(1.-.64*reflectance);
+    `).replace('vec4( outgoingLight, alpha )','vec4( outgoingLight, alpha * opacity )');
+}

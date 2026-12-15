@@ -1,3 +1,4 @@
+import {shoreField,seaGrid,coastalWater} from './shore.js';
 import { roadWear } from './road-wear.js';
 import { pavementFinish } from './pavement.js';
 import { ramblaCorner } from './rambla-corner.js';
@@ -222,14 +223,19 @@ function addGroundDetail(material, repeat, contact) {
         c *= mix(1.0, d1 * 2.0, 0.35 * fade * (1.0 - grassMask));
         float l2 = dot(c, vec3(0.299, 0.587, 0.114));
         c = max(mix(vec3(l2), c, 1.12), 0.0);
-        // shoreline: wet, darker sand just above the water and a moving foam line at the edge
-        float wet = 1.0 - smoothstep(0.05, 0.9, vWP.y);
-        c *= mix(1.0, 0.62, wet * step(-0.3, vWP.y));
-        float wave = sin(vWP.x * 0.21 + vWP.z * 0.13 + uTime * 0.9) * 0.12 + sin(vWP.x * 0.05 - uTime * 0.35) * 0.08;
-        float edge = vWP.y - (0.12 + wave);
-        float foamN = texture2D(uGrain, vWP.xz * 0.08 + vec2(uTime * 0.02, 0.0)).r;
-        float foam = (1.0 - smoothstep(0.0, 0.16, abs(edge))) * smoothstep(0.42, 0.6, foamN + 0.15);
-        c = mix(c, vec3(0.85, 0.86, 0.84), foam * 0.85);
+        // Damp sand and thin, irregular uprush on the exposed beach.
+        if (vWP.y<3. && pav<.1) {
+          float grain=texture2D(uGrain,vWP.xz*.43).r;
+          float wave=sin(dot(vWP.xz,vec2(.164,.281))+uTime*1.71)*.105
+                    +sin(dot(vWP.xz,vec2(-.12,.37))+uTime*2.16)*.054;
+          float edge=vWP.y-wave-.32+.09*(d1-.5);
+          float wet=1.-smoothstep(.47,1.02,vWP.y+.08*grain-.28*wave);
+          float beach=(1.-smoothstep(1.55,3.,vWP.y))*max(fade,.46);
+          vec3 bed=mix(c,vec3(.59,.43,.257)*(.48+sd*.81+.21*grain),.73);
+          bed*=mix(vec3(1.),vec3(.32,.37,.43),wet);
+          float foam=(1.-smoothstep(.015,.123,abs(edge)))*smoothstep(.18,.75,grain+.36*d1);
+          c=mix(c,mix(bed,vec3(.79,.81,.77),foam*.73),beach);
+        }
         ${contact ? 'c *= 1. - .78 * texture2D(uContact,vMapUv).r;' : ''}
         diffuseColor.rgb = c;
       }`);
@@ -851,19 +857,23 @@ function buildMarkings(city) {
 // ---------- sea ----------
 
 // Río de la Plata: planar reflections (Water addon) on high quality, a cheaper normal-mapped plane otherwise.
-export function buildSea(quality = 'high') {
+export function buildSea(quality = 'high', ground) {
   if (quality === 'high' || quality === 'ultra') {
     const normals = new THREE.TextureLoader().load('./textures/waternormals.jpg');
     normals.wrapS = normals.wrapT = THREE.RepeatWrapping;
-    const water = new Water(new THREE.PlaneGeometry(6000, 6000), {
+    const field=ground && quality==='ultra' ? shoreField(ground) : null;
+    const geo=field ? seaGrid(ground.w,field.north,field.south) : new THREE.PlaneGeometry(6000,6000);
+    const water = new Water(geo, {
       textureWidth: 1024, textureHeight: 1024, waterNormals: normals, sunDirection: new THREE.Vector3(0.3, 0.6, 0.3),
       sunColor: 0xfff2dd, waterColor: 0x2f4640, distortionScale: 2.2, fog: true, alpha: 1.0,
     });
+    if(field) coastalWater(water,ground,field);
     water.rotation.x = -Math.PI / 2;
     water.position.y = -0.05;
     water.material.uniforms.size.value = 3.0;
     water.userData.noAO = true;
-    water.userData.update = (t, sunDir, sunColor) => {
+    water.userData.update = (t, sunDir, sunColor, night=0, sunlight=1) => {
+      if(field) water.material.uniforms.coastLight.value=.034+(1-night)*(.56+.41*sunlight);
       water.material.uniforms.time.value = t * 0.6;
       if (sunDir) water.material.uniforms.sunDirection.value.copy(sunDir);
       if (sunColor) water.material.uniforms.sunColor.value.copy(sunColor);

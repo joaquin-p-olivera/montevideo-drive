@@ -354,7 +354,7 @@ async function main() {
   const clouds = buildClouds();
   scene.add(clouds);
   const closeSun=ULTRA && params.get('cascades')!=='0' && detailSun(scene);
-  const sea = buildSea(QUALITY);
+  const sea = buildSea(QUALITY,ground);
   sea.userData.noAO = true;
   scene.add(sea);
   props.trees = props.trees.concat(fillerTrees(city, ground));
@@ -577,7 +577,7 @@ async function main() {
     culler.update(camera, dt, jump || TEST_MODE);
     grass?.update(camera.position);
     if (jump) lastCull.copy(camera.position);
-    sea.userData.update(elapsed, atmosphere.sunDir, atmosphere.sun.color);
+    sea.userData.update(elapsed, atmosphere.sunDir, atmosphere.sun.color, atmosphere.night, atmosphere.climate?.sun);
     terrainMesh.material.userData.uTime.value = elapsed;
     lights.update(elapsed);
     traffic.update(dt, elapsed, camera.position);
