@@ -494,7 +494,7 @@ async function main() {
     sea.userData.update(elapsed, atmosphere.sunDir, atmosphere.sun.color);
     terrainMesh.material.userData.uTime.value = elapsed;
     lights.update(elapsed);
-    traffic.update(dt, elapsed);
+    traffic.update(dt, elapsed, camera.position);
     people.update(dt, elapsed, camera);
     atmosphere.follow(camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(60)));
     if(closeSun) followSun(closeSun,atmosphere,camera.position);

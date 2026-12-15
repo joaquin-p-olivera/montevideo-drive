@@ -99,6 +99,12 @@ export function busModel(near) {
 
 export function urbanBus() {
   const bus=new THREE.LOD();
+  bus.name="urban-bus";
+  const patch=new THREE.PlaneGeometry(12.4,3.16).rotateX(-Math.PI/2).translate(0,.025,0);
+  patch.setAttribute('tyreCenter',new THREE.Float32BufferAttribute([3,1.09,3,1.09,3,1.09,3,1.09],2));
+  const contact=new THREE.Mesh(patch,carMaterials.contact);
+  contact.userData.noAO=true;
+  bus.add(contact);
   bus.addLevel(busModel(true),0);
   bus.addLevel(busModel(false),65,.1);
   // Generic destination, no fictional operator, route number or timetable.

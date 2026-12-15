@@ -95,7 +95,7 @@ def capture(root, out, quality="medium", temporal=False):
         )
         try:
             page.goto(
-                url + f"?test=1&quality={quality}&hour=14&traffic=0&people=0" + ("&taa=1" if temporal else ""),
+                url + f"?test=1&quality={quality}&hour=14&traffic={12 if temporal else 0}&people=0" + ("&taa=1&bus=1" if temporal else ""),
                 wait_until="commit",
             )
             page.wait_for_function("window.appReady === true")
@@ -116,6 +116,8 @@ def capture(root, out, quality="medium", temporal=False):
                     "autos": [-57, 148, 1.05, -64, 143, .28],
                     "vidrio": CAMERAS["celosia"],
                     "rambla": [257, 60, 1.5, 249, 55, .5],
+                    "cesped": [163, 16, .72, 158, 22, .22],
+                    "palmeras": [114, -29, 2.5, 125, -10, 12],
                     "noche": CAMERAS["locales"],
                 }
             else:
@@ -126,8 +128,18 @@ def capture(root, out, quality="medium", temporal=False):
                     "quieto": CAMERAS["arboles"],
                     "avance": [-79.9, 179, 1.55, -89.9, 191, 4.6],
                     "salto": CAMERAS["verdi_ladrillo"],
+                    "omnibus": [143, 350.5, 1.6, 152, 353, 1.35],
+                    "salida": [133, 341, 2.2, 143, 347, 1.55],
                 }
             for name, eye in views.items():
+                if name == "omnibus":
+                    start = page.evaluate("window.__scene.getObjectByName('urban-bus').position.x")
+                if name == "salida":
+                    page.evaluate("app.sim(9)")
+                    assert page.evaluate("window.__scene.getObjectByName('urban-bus').position.x") < start - 3
+                if name == "cesped":
+                    page.evaluate("eye => app.eye(...eye)", eye)
+                    assert page.evaluate("window.__scene.getObjectByName('verge-grass').count > 0")
                 if name == "noche":
                     page.evaluate("app.hour(21)")
                 info = page.evaluate(

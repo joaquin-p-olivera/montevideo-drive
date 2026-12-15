@@ -211,13 +211,13 @@ export function buildCarModel(type, near = true) {
   const roofWidth = w * (t.box ? 0.94 : 0.82);
   for (const s of [-1, 1]) {
     const line = (y, z) => stations.map((x) => [x, y(x), s * z(x)]);
+    const profile=[[0,0],[.16,.013],[.31,.006],[.74,.012],[.92,.008],[1,0]];
     const bottom = line(fender, (x) => width(x) - 0.028);
     const crease = line((x) => shoulder(x) - 0.052, width);
     const edge = line(shoulder, (x) => width(x) - 0.046);
     if (near) {
       // A rolled shoulder above a recessed sill. Share normals across
       // strips for a continuous specular highlight along each door.
-      const profile=[[0,0],[.16,.013],[.31,.006],[.74,.012],[.92,.008],[1,0]];
       const positions=[], indices=[];
       const cols=stations.length;
       profile.forEach(([f,offset],row)=>{
@@ -315,23 +315,14 @@ export function buildCarModel(type, near = true) {
       body.push(box(.056,.012,.125,mirrorX+.055,belt+.076,s*(w+.115),SILVER));
       body.push(box(t.wb - 0.3, 0.026, 0.032, 0, belt - 0.028, s * (w - 0.012), TRIM));
       for (const x of [pillar, back + 0.12, ...(t.box ? [] : [windshield - 0.08])]) {
-        const start = fender(x) + 0.036,
-          end = shoulder(x) - 0.058;
-        const offset = (y) => width(x) - 0.028 * (1 - (y - fender(x)) / (end - fender(x))) + .002 + .012*Math.sin(Math.PI*(y-start)/(end-start));
-        body.push(
-          strip(
-            [
-              [x, start, s * offset(start)],
-              [x + 0.012, start, s * offset(start)],
-            ],
-            [
-              [x, end, s * offset(end)],
-              [x + 0.012, end, s * offset(end)],
-            ],
-            s < 0,
-            TRIM,
-          ),
-        );
+        // Follow the same stamped profile as the door skin. A straight
+        // seam between its endpoints would disappear inside the panel.
+        const seam=u=>profile.map(([f,offset])=>{
+          const bottom=fender(u), top=shoulder(u)-.052;
+          const taper=Math.min(1,Math.max(0,(top-bottom)/.26))*Math.min(1,(l-Math.abs(u))/.24);
+          return [u,bottom+f*(top-bottom),s*(width(u)-.028*(1-f)+offset*taper+.003)];
+        });
+        body.push(strip(seam(x),seam(x+.012),s>0,TRIM));
       }
       for (const x of [pillar + 0.19, ...(t.box ? [] : [back + 0.34])])
         body.push(box(0.156, 0.032, 0.033, x, shoulder(x) - 0.125, s * width(x), SILVER));

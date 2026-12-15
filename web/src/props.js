@@ -213,14 +213,38 @@ export function treeShape(species) {
   return 'round';
 }
 
+function distant(source, geometry) {
+  const far=new THREE.InstancedMesh(geometry,source.material,source.count);
+  far.customDepthMaterial=source.customDepthMaterial;
+  far.instanceMatrix.copy(source.instanceMatrix);
+  far.instanceColor=source.instanceColor?.clone() ?? null;
+  far.name=source.name;
+  far.castShadow=far.receiveShadow=true;
+  source.userData.instanceLOD={near:true,distance:85};
+  far.userData.instanceLOD={near:false,distance:85};
+  return far;
+}
+
 function buildTrees(trees, speciesColors) {
+  // Trunks share one geometry and two LOD batches across all species.
+  const trunk=new THREE.InstancedMesh(trunkGeometry(true),barkMaterial(),trees.length);
+  trunk.name='tree-trunks';
+  trunk.castShadow=trunk.receiveShadow=true;
+  const q=new THREE.Quaternion(), m=new THREE.Matrix4();
   const groups=new Map();
-  for (const tree of trees) {
-    const shape=treeShape(tree[5]);
+  for (const [i,tree] of trees.entries()) {
+    const [x,y,z,h,r,kind]=tree;
+    const girth=Math.min(.9+h*.13,r*1.1);
+    q.setFromAxisAngle(UP,(x*2.399+y*.17)%(Math.PI*2));
+    m.compose(toThree(x,y,z-.2),q,new THREE.Vector3(girth,h,girth));
+    trunk.setMatrixAt(i,m);
+    const shape=treeShape(kind);
+    if(shape==='bare') continue;
     if(!groups.has(shape)) groups.set(shape,[]);
     groups.get(shape).push(tree);
   }
-  return [...groups].flatMap(([shape,group])=>treeGroup(group,speciesColors,shape));
+  const crowns=[...groups].flatMap(([shape,group])=>treeGroup(group,speciesColors,shape));
+  return [trunk,distant(trunk,trunkGeometry(false)),...crowns];
 }
 
 function treeGroup(trees, speciesColors,shape) {
@@ -228,7 +252,6 @@ function treeGroup(trees, speciesColors,shape) {
     side: THREE.DoubleSide, roughness: 0.9 });
   const crown = new THREE.InstancedMesh(crownGeometry(true,shape), leafMat, trees.length);
   animateCrown(crown);
-  const trunk = new THREE.InstancedMesh(trunkGeometry(true), barkMaterial(), trees.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
   trees.forEach(([x, y, z, h, r, kind, clearance = 0], i) => {
     // vertical half-size: never lower the crown below the clearance
@@ -243,28 +266,10 @@ function treeGroup(trees, speciesColors,shape) {
     // Mapillary: Buceo's street trees read dark olive (about 80,95,68 sRGB in the photos), not bright green
     c.setRGB(base[0] * v * 1.63, base[1] * v * 1.22, base[2] * v * 0.88);
     crown.setColorAt(i, c);
-    // trunk girth follows tree height, not crown spread (a wide crown does not mean a fat trunk)
-    const girth = Math.min(0.9 + h * 0.13, r * 1.1);
-    m.compose(toThree(x, y, z - 0.2), q, new THREE.Vector3(girth, h, girth));
-    trunk.setMatrixAt(i, m);
   });
   crown.castShadow = true; crown.receiveShadow = true;
-  trunk.castShadow = true; trunk.receiveShadow = true;
   crown.name = 'tree-crowns';
-  trunk.name = 'tree-trunks';
-  function distant(source, geometry) {
-    const far=new THREE.InstancedMesh(geometry,source.material,source.count);
-    far.customDepthMaterial=source.customDepthMaterial;
-    far.instanceMatrix.copy(source.instanceMatrix);
-    far.instanceColor=source.instanceColor?.clone() ?? null;
-    far.name=source.name;
-    far.castShadow=far.receiveShadow=true;
-    source.userData.instanceLOD={near:true,distance:85};
-    far.userData.instanceLOD={near:false,distance:85};
-    return far;
-  }
-  if(shape==='bare') return [trunk,distant(trunk,trunkGeometry(false))];
-  return [crown, trunk, distant(crown,crownGeometry(false,shape)), distant(trunk,trunkGeometry(false))];
+  return [crown,distant(crown,crownGeometry(false,shape))];
 }
 
 function lampArmDirection(ground, x, y) {

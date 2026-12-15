@@ -2,7 +2,7 @@ import { urbanBus } from './urban-bus.js';
 // Light traffic on the real street network, plus traffic lights that cars obey.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAR_COLORS, CAR_MODELS, CarFleet } from './cars.js';
+import { CAR_COLORS, CAR_MODELS, MovingFleet } from './cars.js';
 import { streetRules, allowsTravel } from './street-rules.js';
 import { toThree } from './world.js';
 
@@ -306,7 +306,7 @@ export class Traffic {
     for (const name of names) {
       const mine = this.cars.filter((c) => c.model === name);
       if (!mine.length) continue;
-      const fleet = new CarFleet(models[name], mine.length, { colors: mine.map((_, k) => CAR_COLORS[(k * 3 + name.length) % CAR_COLORS.length]) });
+      const fleet = new MovingFleet(models[name],mine.map((_,k)=>CAR_COLORS[(k*3+name.length)%CAR_COLORS.length]));
       mine.forEach((c, k) => { c.fleet = fleet; c.slot = k; });
       this.fleets.set(name, fleet);
     }
@@ -336,7 +336,7 @@ export class Traffic {
     car.edge = pick.edge; car.forward = pick.forward; car.s = 0;
   }
 
-  update(dt, t) {
+  update(dt, t, eye) {
     for (const car of this.cars) {
       const e = car.edge;
       const remaining = e.length - car.s;
@@ -373,7 +373,13 @@ export class Traffic {
         1-THREE.MathUtils.smoothstep(Math.abs(car.s-car.boarding),1,13) : 0;
       const offset=car.bus ? 1.62+2.06*pullIn : car.edge.lane;
       const ox=p.dy*offset, oy=-p.dx*offset; // keep right
-      const want = Math.atan2(p.dy, p.dx);
+      // Steer along the tangent of the lateral pull-in, including the
+      // opposite steering input on departure from the stop.
+      let want = Math.atan2(p.dy, p.dx);
+      if(car.bus && car.boarding!==undefined){
+        const u=THREE.MathUtils.clamp((Math.abs(car.s-car.boarding)-1)/12,0,1);
+        want+=Math.atan(2.06*6*u*(1-u)/12)*Math.sign(car.s-car.boarding);
+      }
       if (car.heading === null) car.heading = want;
       let d = want - car.heading;
       d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -386,7 +392,7 @@ export class Traffic {
         car.mesh.rotation.set(0,car.heading,Math.atan2(front-rear,6),'YZX');
         continue;
       }
-      car.fleet.setPose(car.slot, x, y, this.ground.heightAt(x, y) + 0.02, car.heading);
+      car.fleet.setPose(car.slot, x, y, this.ground.heightAt(x, y) + 0.02, car.heading, eye);
     }
     for (const f of this.fleets.values()) f.commit();
   }

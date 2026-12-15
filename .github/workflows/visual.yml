@@ -76,6 +76,7 @@ jobs:
           node tools/check-coverage-metrics.mjs
           python tools/check-coverage.py
           node tools/check-vehicles.mjs
+          node tools/check-fleet-green.mjs
           node tools/check-pavement.mjs
           node tools/check-light.mjs
           node tools/check-signals.mjs

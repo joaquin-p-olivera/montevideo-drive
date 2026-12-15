@@ -72,3 +72,20 @@ assert.equal(grassHeight(grid,0,0),null);
 grid.flags[2]=0;grid.roofTop[1]=4;
 assert.equal(grassHeight(grid,0,0),null);
 console.log({triangles,arrivals,counts});
+
+const {MovingFleet}=await import('../src/cars.js');
+const fleet=new MovingFleet({...models.sedan,far:buildCarModel('sedan',false)},[0xbb0000,0x0000bb]);
+const eye=new THREE.Vector3();
+for (const [x,y,nearID] of [[40,90,0],[54,50,0],[70,30,1]]) {
+  fleet.setPose(0,x,0,0,0,eye);
+  fleet.setPose(1,y,0,0,0,eye);
+  fleet.commit();
+  for (const [index,{fleet:level,plate}] of fleet.batches.entries()){
+    const id=index?1-nearID:nearID;
+    assert.ok(level.meshes.every(m=>m.count===1));
+    assert.equal(plate.getX(0),fleet.tiles[id]);
+    const paint=new THREE.Color();
+    level.paint.getColorAt(0,paint);
+    assert.equal(paint.getHex(),fleet.colors[id].getHex());
+  }
+}

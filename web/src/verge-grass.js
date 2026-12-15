@@ -14,15 +14,19 @@ export function gardenAt(x,y) {
 }
 
 // Sample the same triangle as buildTerrain. Never scatter over a roof,
-// a paved cell or the lowered boundary of a road.
+// a paved cell or the lowered boundary of a road. At the mapped garden
+// edge, interpolate the actual lowered triangle rather than leaving a gap.
 export function grassHeight(ground,x,y) {
   const {w,h,cell,nx,ny,height,flags,roofTop}=ground;
   const u=(x+w/2)/cell-.5, v=(h/2-y)/cell-.5;
   const i=Math.floor(u),j=Math.floor(v);
   if(i<0 || i>=nx-1 || j<0 || j>=ny-1) return null;
   const k=j*nx+i;
+  const garden=gardenAt(x,y);
+  if(garden===false || (flags[k+Math.round(v-j)*nx+Math.round(u-i)]&12)) return null;
   for(const n of [k,k+1,k+nx,k+nx+1])
-    if((flags[n]&13) || roofTop[n] || height[n]<1) return null;
+    if((!garden && (flags[n]&13)) || roofTop[n] || height[n]<1) return null;
+  const z=n=>height[n]-((flags[n]&1)?ground.sink:0);
   const a=u-i,b=v-j;
   return a+b<=1 ? height[k]*(1-a-b)+a*height[k+1]+b*height[k+nx] :
     height[k+nx+1]*(a+b-1)+(1-a)*height[k+nx]+(1-b)*height[k+1];
@@ -81,11 +85,13 @@ export function vergeGrass(ground,ortho) {
     lastX=cx; lastY=cy;
     let n=0;
     for(let j=cy-24;j<cy+24;j++) for(let i=cx-24;i<cx+24;i++){
-      if(!lawn(i+.5,j+.5) || grassHeight(ground,i+.5,j+.5)===null) continue;
+      const border=gardenAt(i+.5,j+.5)!==null;
+      if(!border && (!lawn(i+.5,j+.5) || grassHeight(ground,i+.5,j+.5)===null)) continue;
+      const density=border?6:4;
       let seed=(Math.imul(i,73856093)^Math.imul(j,19349663))>>>0;
       const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-      for(let a=0;a<4;a++) for(let b=0;b<4;b++){
-        const x=i+(a+rnd())/4, y=j+(b+rnd())/4;
+      for(let a=0;a<density;a++) for(let b=0;b<density;b++){
+        const x=i+(a+rnd())/density, y=j+(b+rnd())/density;
         const height=grassHeight(ground,x,y);
         if(height===null || !lawn(x,y) || n>=mesh.instanceMatrix.count) continue;
         m.makeRotationY(6.28*rnd());
