@@ -1,3 +1,4 @@
+import { reflectSkyline } from './car-finishes.js';
 import { shopReflections } from './shop-reflections.js';
 import { buildRoadSigns, resolveSigns } from './road-signs.js';
 // Buceo web demo: entry point (renderer, sky and time of day, UI, main loop).
@@ -14,7 +15,7 @@ import { Ground, loadCity } from './data.js';
 import { buildBalconies, buildBuildings, buildClouds, buildFillerCity, fillerTrees, buildSea, buildStreets, buildSurroundings, buildTerrain, toThree } from './world.js';
 import { lampHeads, buildProps } from './props.js';
 import { Car, Drone, Input } from './player.js';
-import { loadCarModels, setCarLightsNight } from './cars.js';
+import { carMaterials, loadCarModels, setCarLightsNight } from './cars.js';
 import { Traffic, TrafficLights } from './traffic.js';
 import { Pedestrians } from './pedestrians.js';
 import { attachFog, fogUniforms } from './fog.js';
@@ -287,6 +288,7 @@ async function main() {
   scene.add(sea);
   props.trees = props.trees.concat(fillerTrees(city, ground));
   setProgress('Cargando autos…');
+  reflectSkyline(carMaterials.glass,ground,uniforms.uNight);
   const models = await loadCarModels('./models');
   const propSet = buildProps(props, ground, models);
   scene.add(...propSet.meshes);

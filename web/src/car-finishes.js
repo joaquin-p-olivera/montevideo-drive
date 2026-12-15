@@ -48,3 +48,48 @@ export function contactShade(){
   };
   return material;
 }
+
+// Sample the exported roof heights along the reflected ray. This approximates
+// the local skyline in automotive glass without rendering one cube per car.
+export function reflectSkyline(material, ground, night) {
+  if (!ground.roofTop) return;
+  const roofs = new THREE.DataTexture(ground.roofTop,ground.nx,ground.ny,THREE.RedFormat);
+  roofs.needsUpdate=true;
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, {
+      streetRoofs:{value:roofs},
+      streetSize:{value:new THREE.Vector2(ground.w,ground.h)},
+      glassNight:night,
+    });
+    shader.fragmentShader = `
+      uniform sampler2D streetRoofs;
+      uniform vec2 streetSize;
+      uniform float glassNight;
+    ` + shader.fragmentShader.replace('#include <opaque_fragment>',`
+      // Convert view-space position and normal to map axes (+X east, +Z south).
+      vec3 eyeRay = vViewPosition * mat3(viewMatrix);
+      vec3 ray = reflect(-normalize(eyeRay),normal * mat3(viewMatrix));
+      vec3 origin = cameraPosition - eyeRay;
+      float facade = 0.;
+      if (length(eyeRay) < 60.) {
+        for (int i=0; i<14; i++) {
+          float d = 2. + float(i) * 2.3;
+          vec3 q = origin + ray*d;
+          vec2 uvRoof = q.xz/streetSize + .5;
+          if (any(lessThan(uvRoof,vec2(0.))) || any(greaterThan(uvRoof,vec2(1.)))) break;
+          float top = texture2D(streetRoofs,uvRoof).r*255.;
+          if (top > 0. && top > q.y) {
+            facade = smoothstep(0.,1.5,top-q.y) * (1.-smoothstep(22.,34.,d));
+            break;
+          }
+        }
+      }
+      float sky = smoothstep(-.08,.18,ray.y);
+      float nearGlass = 1.-smoothstep(34.,60.,length(eyeRay));
+      vec3 tint = mix(vec3(.07,.067,.06), vec3(.21,.32,.46), sky);
+      tint = mix(tint,vec3(.025,.029,.036),facade);
+      outgoingLight = mix(outgoingLight,tint,nearGlass*.47*(1.-glassNight));
+      #include <opaque_fragment>
+    `);
+  };
+}
