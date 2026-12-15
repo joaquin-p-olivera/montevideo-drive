@@ -1,0 +1,59 @@
+* { box-sizing:border-box }
+body { margin:0; height:100vh; height:100dvh; display:flex; flex-direction:column; background:#0b1824; color:#eff6fc; font:14px/1.5 system-ui,sans-serif }
+header, .heading, label, nav { display:flex; align-items:center; gap:12px }
+header { padding:14px 24px; background:#111f2e; border-bottom:1px solid #2a3c4c }
+header strong { font-size:17px; letter-spacing:-.5px }
+#version { font:12px monospace; color:#9eb4c8 }
+a { color:inherit; text-underline-offset:3px }
+#game { margin-left:auto; color:#ffda63; text-decoration:none; font-weight:600 }
+.layout { display:flex; min-height:0; flex:1 }
+aside { width:310px; overflow:auto; padding:26px 22px 14px; background:#132334; border-right:1px solid #293c4d }
+small, h2 { font-size:11px; letter-spacing:1.5px; font-weight:700; color:#90a9bd }
+h1 { font-size:23px; line-height:1.2; letter-spacing:-.8px; margin:4px 0 }
+h2 { text-transform:uppercase; margin:20px 0 8px; border-top:1px solid #314456; padding-top:15px }
+label { cursor:pointer; padding:6px 0; gap:9px }
+label b { margin-left:auto; font-variant-numeric:tabular-nums; color:var(--tone) }
+input { margin:0; width:16px; height:16px; accent-color:var(--tone) }
+label:has(input:not(:checked)) { opacity:.65 }
+p { color:#b2c5d6; font-size:13px; margin:18px 0 }
+.credits { font-size:11px; color:#94aabd }
+#save { color:#c0dae8; font-size:13px }
+main { position:relative; min-height:0; min-width:0; flex:1; overflow:hidden }
+canvas { display:block; width:100%; height:100%; touch-action:none; cursor:grab }
+canvas:active { cursor:grabbing }
+nav { position:absolute; top:14px; right:14px; gap:5px }
+button, output, #north { background:#14283bf5; border:1px solid #40596c; border-radius:9px; color:white; padding:8px 13px; font:600 13px system-ui; box-shadow:0 2px 12px #0002 }
+button { cursor:pointer; min-height:38px }
+button:hover, button:focus-visible { background:#294860 }
+#minus, #plus { font-size:19px; padding:5px 12px }
+#north { position:absolute; top:14px; left:14px; pointer-events:none }
+#scale { position:absolute; bottom:20px; right:20px; border-bottom:2px solid white; font-size:12px; text-align:center; text-shadow:1px 1px 3px black; pointer-events:none }
+output { position:absolute; bottom:14px; left:14px; max-width:min(420px,68%); padding:12px 15px; font-weight:400; line-height:1.5; pointer-events:none }
+output strong { color:#55dfbc; display:block }
+#toggle { display:none }
+@media(max-width:760px), (max-height:520px) {
+  header { padding:9px 12px; gap:7px }
+  header strong { font-size:14px }
+  header svg { width:24px; height:24px }
+  #version { display:none }
+  #game { font-size:12px }
+  .layout { flex-direction:column }
+  aside { width:100%; padding:10px 15px; overflow:visible }
+  .heading { justify-content:space-between }
+  h1 { font-size:19px; margin:0 }
+  #toggle { display:block }
+  #layers { position:absolute; left:0; width:min(340px,100%); max-height:calc(100dvh - 122px); overflow:auto; display:none; background:#132334; padding:0 16px 15px; z-index:2; margin-top:9px; box-shadow:5px 12px 22px #0005 }
+  #layers.open { display:block }
+  nav { right:8px; top:9px }
+  button, #north { padding:6px 9px; font-size:12px }
+  #north { top:10px; left:8px }
+  output { bottom:8px; left:8px; padding:8px; font-size:12px }
+  #scale { right:9px; bottom:14px }
+}
+#metrics { font-size:13px; color:#c7d6e3; font-variant-numeric:tabular-nums }
+#metrics div { margin:7px 0 }
+#metrics b { color:#fff; font-size:15px }
+#metrics span { float:right; color:#ffcf71 }
+details { font-size:12px; color:#b2c5d6 }
+summary { cursor:pointer }
+@media(max-width:370px) { h1 {font-size:16px} #toggle {padding:5px} }

@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'web/**'
+      - 'pipeline/reference/facade_colors.json'
       - '.github/workflows/visual.yml'
   workflow_dispatch:
 permissions:
@@ -72,6 +73,8 @@ jobs:
         run: |
           npm ci
           npm run build
+          node tools/check-coverage-metrics.mjs
+          python tools/check-coverage.py
           node tools/check-vehicles.mjs
           node tools/check-pavement.mjs
           node tools/check-light.mjs
@@ -81,6 +84,11 @@ jobs:
         with:
           name: buceo-ultra
           path: ultra/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mapa-buceo
+          path: web/public/cobertura/index.html
   webgpu:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

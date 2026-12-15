@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es-UY">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1824">
+  <title>Mapa de cobertura · Montevideo Drive</title>
+  <style>/* STYLE */</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 32 32" width="31" height="31" aria-hidden="true">
+    <rect width="32" height="32" rx="8" fill="#ffcf33"/>
+    <path d="M6 24V8l10 10L26 8v16" fill="none" stroke="#132331" stroke-width="4"/>
+  </svg>
+  <strong>Montevideo Drive</strong>
+  <span id="version"></span>
+  <a href="../" id="game">Volver al simulador ↗</a>
+</header>
+<div class="layout">
+<aside>
+  <div class="heading">
+    <div><small>BUCEO · MONTEVIDEO</small><h1>Mapa de cobertura</h1></div>
+    <button id="toggle" aria-expanded="false" aria-controls="layers">Avance y capas</button>
+  </div>
+  <div id="layers">
+    <h2>Pendientes · mapa completo</h2>
+    <div id="metrics"></div>
+    <details><summary>Cómo se mide</summary>Se cuenta cada malla una vez, aunque tenga varias fachadas. Las calles se agrupan por nombre. Quedan pendientes si algún tramo carece de sentido confirmado o usa la velocidad por defecto. Los tramos sin nombre no permiten contar calles distintas. Estos indicadores no certifican calidad visual.</details>
+    <div id="legend"></div>
+    <p>Una intervención puede cubrir solo un frente. Las muestras de color se ubican por coordenadas y se cuentan por separado.</p>
+    <a id="save" download="Buceo.html" href="./index.html">↓ Descargar mapa sin conexión</a>
+    <p class="credits">Datos de la Intendencia de Montevideo, <a href="https://www.mapillary.com/">Mapillary</a> y <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> y sus colaboradores.</p>
+  </div>
+</aside>
+<main>
+  <canvas tabindex="0" aria-label="Mapa de Buceo. Usá las flechas para moverte y más o menos para acercar o alejar."></canvas>
+  <nav aria-label="Encuadre del mapa">
+    <button id="all">Todo</button><button id="focus">Solano López</button>
+    <button id="minus" aria-label="Alejar">−</button><button id="plus" aria-label="Acercar">+</button>
+  </nav>
+  <span id="north">↑ N</span>
+  <div id="scale"></div>
+  <output aria-live="polite"></output>
+</main>
+</div>
+<script id="inventory" type="application/json">/* DATA */</script>
+<script>/* SCRIPT */</script>
+</body>
+</html>

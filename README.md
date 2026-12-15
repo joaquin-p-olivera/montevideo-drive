@@ -5,6 +5,10 @@ Modelo 3D navegable de Montevideo construido a partir de datos abiertos de la In
 La demo actual cubre 1,1 × 1,0 km de **Buceo**: More Buceo (Av. Rivera y Av. Solano López), la zona del puerto y la rambla con la Playa del Buceo.
 
 **Demo en línea:** https://joaquin-p-olivera.github.io/montevideo-drive/
+[Mapa de cobertura de Buceo](https://joaquin-p-olivera.github.io/montevideo-drive/cobertura/) · Elegí una capa y tocá un edificio, una muestra fotográfica o un tramo de calle para ver su ficha. En celulares, abrí **Avance y capas** para ver los totales y descargar el HTML sin conexión.
+
+El mapa se genera con `npm run build` en `web/` y se actualiza al publicar `main`. Cuenta las mallas con intervenciones de Solano y Rambla, incluso parciales. Las muestras de color se cuentan por huella y los tramos provienen de la red de tráfico. Ninguna de estas marcas certifica que una cuadra esté terminada.
+
 
 ## Cómo está organizado
 
