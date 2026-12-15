@@ -13,6 +13,11 @@ from PIL import Image, ImageChops, ImageStat
 from playwright.sync_api import sync_playwright
 
 CAMERAS = {
+    "devoto": [-127,240,2,-140,234,2.7],
+    "rampa_more": [-125,238,9,-139,234,2],
+    "retorno_more": [-132,246,1.7,-138,232,10],
+    "porton_verdi": [404.11,372.85,1.74,401.52,378.26,1.6],
+    "porton_rivera": [194.26,380.78,1.74,191.63,386.17,1.6],
     "more": [-98, 191, 1.65, -122, 201, 10],
     "esquina_verdi": [115.5, 231, 1.75, 125, 226, 5.5],
     "tata": [-103, 192, 1.68, -95, 182, 2.55],
@@ -111,6 +116,8 @@ def capture(root, out, quality="medium", temporal=False):
                     raise RuntimeError("Ultra was not selected")
                 # Low viewpoints expose paving, road paint, curbs and wheel contact.
                 views = {
+                    "devoto": CAMERAS["devoto"],
+                    "retorno_more": CAMERAS["retorno_more"],
                     "arboles": CAMERAS["arboles"],
                     "fresno": [-81.5,180,1.55,-80.44,187.66,5.3],
                     "troncos": CAMERAS["troncos"],

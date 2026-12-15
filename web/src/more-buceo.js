@@ -8,11 +8,25 @@ export const moreFront = plan.slice(1).map((p,i) => [864,...plan[i],...p]);
 
 // Mapillary 1418194913855844 and March 2025 street reference. Offsets,
 // railing sections and width of the inset are estimates in metres.
-export function cornerBalconies(building, point) {
+export const moreReturn = [[864,143.8,-11.7,151.23,-13.37],[864,151.23,-13.37,160.37,-15.56]];
+
+export function cornerBalconies(building, point, extend=false) {
   const [base,,,,,,,,,floor, groundFloor] = building;
   const curve = new THREE.CatmullRomCurve3(plan.map(([s,t]) => new THREE.Vector3(s,t,0)));
   const path = curve.getSpacedPoints(26);
   const normals = path.map((_,i) => curve.getTangentAt(i/(path.length-1)));
+  // Mapillary 1722182624999780 and 1303859088353561. The balconies
+  // continue over Devoto to the vertical pier by the low wing. Append the
+  // measured wall chords without resampling the curved corner or its inset.
+  if (extend) {
+    for(const [,s,t,x,y] of moreReturn) {
+      const tangent=new THREE.Vector3(x-s,y-t,0).normalize();
+      for(let j=1;j<=6;j++) {
+        path.push(new THREE.Vector3(s+(x-s)*j/6,t+(y-t)*j/6,0));
+        normals.push(tangent);
+      }
+    }
+  }
   function at(i,d) {
     const p = path[i], n = normals[i];
     return new THREE.Vector2(...point(p.x-d*n.y, p.y+d*n.x));
@@ -73,11 +87,13 @@ export function cornerBalconies(building, point) {
   beam(at(6,.31),at(7,.31),0,floor-.2,.65);
   // Broad, warm grey return behind the lighter straight railing on Solano.
   beam(at(15,.31),at(16,.31),0,floor-.2,.84,0x958d87);
+  if(extend) beam(at(path.length-1,-.44),at(path.length-1,1.86),0,floor-.2,.46,0x766e6b);
   const levels = [];
   for (let h=groundFloor+floor; h<75.7-1.6; h+=floor) levels.push(base+h);
   function layer(name,geo,options) {
     const mesh = new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial(options),levels.length);
     mesh.name = 'More Buceo '+name;
+    mesh.userData.moreReturn=extend;
     levels.forEach((z,i)=>mesh.setMatrixAt(i,new THREE.Matrix4().makeTranslation(0,z,0)));
     mesh.castShadow = !options.transparent;
     mesh.receiveShadow = true;

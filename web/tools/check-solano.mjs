@@ -213,6 +213,8 @@ const pos=(s,t)=>[-33.72234-.59271852*s+.80540968*t,116.12997+.80540968*s+.59271
 assert.equal(housing(864,...pos(124.1,-22)), 'terrace');
 assert.equal(housing(864,...pos(136,-14.1)), 'terrace');
 assert.equal(housing(864,...pos(143,-31)), false);
+assert.equal(housing(864,...pos(156,-14.5)), 'terrace');
+assert.equal(housing(864,...pos(168,-14)), false);
 assert.equal(verdiWalls([])(864,...pos(124.1,-22)), false);
 const towerLayers = meshes.filter(m=>m.name.startsWith('More Buceo '));
 assert.equal(towerLayers.length,3);

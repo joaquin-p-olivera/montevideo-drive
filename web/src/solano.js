@@ -1,5 +1,5 @@
 import { moreAccess, devoto, northReturn } from './more-access.js';
-import { cornerBalconies, moreFront } from './more-buceo.js';
+import { cornerBalconies, moreFront, moreReturn } from './more-buceo.js';
 import { blocks as streetBlocks, blockFronts, blockName } from './buceo-blocks.js';
 import { riveraEast, riveraSegments, nearFront } from './rivera-east.js';
 import { coastalFronts } from './rambla-chile.js';
@@ -486,7 +486,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       ground.heightAt(x + dx*u - side*dy*depth, y + dy*u + side*dx*depth) - base;
     build(box, windowBay, length, sign, threshold);
     if (build === towerLobby && matches(id, ...point(123.6, -24.8), 75.7)) {
-      details.push(...cornerBalconies(city.buildings[id],point));
+      details.push(...cornerBalconies(city.buildings[id],point,!!city.moreAccess));
     }
     if (id !== null) anchors.push(id);
   }
@@ -1774,14 +1774,16 @@ export function verdiWalls(surveyed) {
   const segments=surveyed.find(m=>m.userData.riveraSegments)?.userData.riveraSegments || [];
   const blocks=surveyed.find(m=>m.userData.blockSegments)?.userData.blockSegments || [];
   const matched=new Set([607,608,745].filter(id=>ids.includes(id)));
-  if (surveyed.some(m=>m.name==='More Buceo decks')) matched.add(864);
+  const decks=surveyed.find(m=>m.name==='More Buceo decks');
+  if (decks) matched.add(864);
+  const towerFaces=decks?.userData.moreReturn ? [...moreFront,...moreReturn] : moreFront;
   for(const [id] of segments) matched.add(id);
   for(const [id] of blocks) matched.add(id);
   return (id,x,y)=>{
     if (!matched.has(id)) return false;
     const dx=x-origin[0], dy=y-origin[1];
     const s=dx*north[0]+dy*north[1], t=dx*north[1]-dy*north[0];
-    if (id===864) return nearFront(moreFront,id,s,t,1.15) && 'terrace';
+    if (id===864) return nearFront(towerFaces,id,s,t,1.15) && 'terrace';
     if (blockName(id)) return nearFront(blocks,id,s,t,.35);
     if (id!==607 && id!==608 && id!==745) {
       if (!nearFront(segments,id,s,t,id===597 ? 1.65 : .95)) return false;
