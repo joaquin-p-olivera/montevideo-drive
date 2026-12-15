@@ -104,13 +104,17 @@ export class Car {
     this.lampMat = new THREE.MeshStandardMaterial({ color: 0xeeeeee, emissive: 0xfff3dc, emissiveIntensity: 0.2 });
     this.tailMat = new THREE.MeshStandardMaterial({ color: 0x7a1010, emissive: 0xff2010, emissiveIntensity: 0.2 });
     this.mesh.add(new THREE.Mesh(lamps, this.lampMat), new THREE.Mesh(tails, this.tailMat));
-    if (model) { // swap the procedural body for the Kenney sedan, painted yellow
+    if (model) { // share the fleet materials and keep the player paint independent
       this.mesh.clear();
-      const yellow = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xf2b705, roughness: 0.3, metalness: 0.4 });
+      const yellow = carMaterials.paint.clone(); yellow.color.set(0xf2b705);
       if (model.paint) this.mesh.add(new THREE.Mesh(model.paint, yellow));
-      for (const k of ['body', 'front', 'rear']) if (model[k]) this.mesh.add(new THREE.Mesh(model[k], carMaterials[k]));
+      for (const k of ['body', 'front', 'rear','glass','plate','contact']) if (model[k]) this.mesh.add(new THREE.Mesh(model[k], carMaterials[k]));
     }
-    this.mesh.traverse((o) => { o.castShadow = true; });
+    this.mesh.traverse((o) => {
+      o.castShadow = o.material !== carMaterials.contact;
+      o.receiveShadow = o.castShadow;
+      if (!o.castShadow) o.userData.noAO=true;
+    });
     const lights = new THREE.Group();
     this.headlight = new THREE.SpotLight(0xfff1d6, 0, 60, 0.5, 0.5, 1.2);
     this.headlight.position.set(2.0, 0.8, 0);

@@ -679,7 +679,7 @@ export function buildStreets(city, ultra = false) {
     ['road_concrete', pbrMaterial('concrete_pavement', tiles, { color: 0xc8d8f0, normalScale: 0.8 }), 3.6],
     // Mapillary (Rivera, overcast and sunny): baldosas read only slightly brighter than the asphalt, warm grey
     ['sidewalk', pbrMaterial('concrete_tiles', tiles, { neutral: SIDEWALK_GREY }), 1.85],
-    ['curb', new THREE.MeshStandardMaterial({ color: 0x9a9893, roughness: 0.85 }), null],
+    ['curb', new THREE.MeshStandardMaterial({ color: 0x9a9893, roughness: 0.85, side: THREE.DoubleSide }), null],
   ];
   const meshes = specs.map(([key, mat, scale]) => {
     if (!a[`${key}_idx`]) return null;

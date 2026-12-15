@@ -1,3 +1,4 @@
+import { reflectSkyline } from './car-finishes.js';
 import { shopReflections } from './shop-reflections.js';
 import { buildRoadSigns, resolveSigns } from './road-signs.js';
 // Buceo web demo: entry point (renderer, sky and time of day, UI, main loop).
@@ -14,7 +15,7 @@ import { Ground, loadCity } from './data.js';
 import { buildBalconies, buildBuildings, buildClouds, buildFillerCity, fillerTrees, buildSea, buildStreets, buildSurroundings, buildTerrain, toThree } from './world.js';
 import { lampHeads, buildProps } from './props.js';
 import { Car, Drone, Input } from './player.js';
-import { loadCarModels, setCarLightsNight } from './cars.js';
+import { carMaterials, loadCarModels, setCarLightsNight } from './cars.js';
 import { Traffic, TrafficLights } from './traffic.js';
 import { Pedestrians } from './pedestrians.js';
 import { attachFog, fogUniforms } from './fog.js';
@@ -287,6 +288,7 @@ async function main() {
   scene.add(sea);
   props.trees = props.trees.concat(fillerTrees(city, ground));
   setProgress('Cargando autos…');
+  reflectSkyline(carMaterials.glass,ground,uniforms.uNight);
   const models = await loadCarModels('./models');
   const propSet = buildProps(props, ground, models);
   scene.add(...propSet.meshes);
@@ -311,7 +313,7 @@ async function main() {
   if (params.has('test')) window.__scene = scene;
   const culler = new InstanceCuller();
   const dynamic = new Set([...traffic.meshes, ...people.meshes, ...lights.meshes]);
-  scene.traverse((o) => { if (o.isInstancedMesh && !dynamic.has(o) && o.count >= 32) culler.add(o); });
+  scene.traverse((o) => { if (o.isInstancedMesh && !dynamic.has(o) && (o.count >= 32 || o.userData.instanceLOD)) culler.add(o); });
   const lastCull = new THREE.Vector3(1e9, 0, 0);
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
@@ -441,7 +443,8 @@ async function main() {
     player.applyCamera(camera, dt);
     camera.updateMatrixWorld();
     const jump = camera.position.distanceTo(lastCull) > 15;
-    culler.update(camera, dt, jump);
+    // Fixed camera tests must not reuse the previous view between culling ticks.
+    culler.update(camera, dt, jump || TEST_MODE);
     if (jump) lastCull.copy(camera.position);
     sea.userData.update(elapsed, atmosphere.sunDir, atmosphere.sun.color);
     terrainMesh.material.userData.uTime.value = elapsed;

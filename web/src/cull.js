@@ -15,7 +15,7 @@ export class InstanceCuller {
   }
 
   add(mesh, { margin = 15, maxDist = 380 } = {}) {
-    if (!mesh || !mesh.isInstancedMesh || mesh.count < 32) return;
+    if (!mesh || !mesh.isInstancedMesh || (mesh.count < 32 && !mesh.userData.instanceLOD)) return;
     // Custom attributes (facade finishes, sign atlas rows) follow the same
     // permutation as transforms. Preserve original order across camera moves.
     const attributes = Object.values(mesh.geometry.attributes).filter(a => a.isInstancedBufferAttribute);
@@ -47,6 +47,7 @@ export class InstanceCuller {
     for (const it of this.items) {
       const { mesh, n, src, col, streams, radius } = it;
       const dst = mesh.instanceMatrix.array, dcol = mesh.instanceColor ? mesh.instanceColor.array : null;
+      const lod = mesh.userData.instanceLOD;
       const lim = reach(it.maxDist), lim2 = lim * lim;
       let k = 0;
       for (let i = 0; i < n; i++) {
@@ -54,6 +55,7 @@ export class InstanceCuller {
         const x = src[o + 12], y = src[o + 13], z = src[o + 14];
         const dx = x - cx, dz = z - cz;
         if (dx * dx + dz * dz > lim2) continue;
+        if (lod && lod.near !== (dx*dx + dz*dz + (cy-y)**2 < lod.distance**2)) continue;
         this.sphere.center.set(x, y, z);
         this.sphere.radius = radius[i] + it.margin;
         if (!this.frustum.intersectsSphere(this.sphere)) continue;

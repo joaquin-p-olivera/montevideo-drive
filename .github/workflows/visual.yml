@@ -72,6 +72,7 @@ jobs:
         run: |
           npm ci
           npm run build
+          node tools/check-vehicles.mjs
           python tools/visual.py ../ultra --public public --quality ultra
       - uses: actions/upload-artifact@v4
         if: always()

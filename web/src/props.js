@@ -12,73 +12,129 @@ function noise3(x, y, z) {
   return Math.sin(x * 2.1 + y * 1.3) * Math.cos(y * 1.7 - z * 2.3) * Math.sin(z * 1.9 + x * 0.7);
 }
 
+// One reusable spray of leaves. Fine stems connect the outer leaves rather
+// than leaving a solid disc in the centre of every foliage card.
 function leafTexture() {
-  // cluster of small leaves with alpha; tinted per tree by instance color
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const ctx = c.getContext('2d');
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const ctx = canvas.getContext('2d');
   let seed = 9;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-  for (let i = 0; i < 700; i++) {
-    const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * 112;
-    const x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d;
-    const g = 150 + Math.floor(rnd() * 105);
-    ctx.fillStyle = `rgb(${g},${g},${g})`;
+  ctx.translate(256,256);
+  for (let i=0; i<22; i++) {
     ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(rnd() * Math.PI * 2);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 6 + rnd() * 4, 3 + rnd() * 1.5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.rotate(i*2.39996);
+    const length = 125+rnd()*103, bend = (rnd()-.5)*85;
+    ctx.strokeStyle='#847451';
+    ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(length*.5,0,length,bend); ctx.stroke();
+    for (let j=0; j<30; j++) {
+      const f = .12+.88*Math.sqrt(rnd());
+      const g = Math.floor(160+95*rnd());
+      ctx.save();
+      ctx.translate(f*length, f*f*bend+(rnd()-.5)*51);
+      ctx.rotate((j%2 ? -1 : 1)*(.32+rnd()*1.3));
+      ctx.scale(.5+.6*rnd(),.55+.55*rnd());
+      ctx.fillStyle='rgb('+g+','+g+','+Math.floor(g*.88)+')';
+      ctx.beginPath(); ctx.moveTo(-8,0); ctx.quadraticCurveTo(6,-16,24,0); ctx.quadraticCurveTo(6,15,-8,0); ctx.fill();
+      ctx.strokeStyle='rgba(255,255,213,.36)'; ctx.lineWidth=1.3;
+      ctx.beginPath(); ctx.moveTo(-7,0); ctx.lineTo(18,0); ctx.stroke();
+      ctx.restore();
+    }
     ctx.restore();
   }
-  const t = new THREE.CanvasTexture(c);
+  const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.generateMipmaps = true;
   t.anisotropy = 4;
   return t;
 }
 
-function crownGeometry() {
-  // leaf cards scattered in a unit sphere; normals point outward for soft, volumetric shading
+function crownGeometry(near) {
   let seed = 17;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const cards = [];
-  for (let i = 0; i < 64; i++) {
-    const dir = new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize();
-    const pos = dir.clone().multiplyScalar(0.3 + 0.62 * Math.cbrt(rnd()));
-    const size = 0.58 + rnd() * 0.38;
-    const g = new THREE.PlaneGeometry(size, size);
-    g.lookAt(new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1));
-    g.translate(pos.x, pos.y, pos.z);
+  for (let i=0; i<(near?96:60); i++) {
+    // Clusters at the ends of the primary limbs. Bend the planes and use a
+    // radial lighting normal so adjacent cards read as one continuous mass.
+    const a = (i%6)*Math.PI/3;
+    const dir = new THREE.Vector3(Math.cos(a)*.48+rnd()-.5,rnd()*1.5-.72,Math.sin(a)*.48+rnd()-.5).normalize();
+    const center = dir.clone().multiplyScalar(.36+.48*Math.cbrt(rnd()));
+    const size = .47+.34*rnd();
+    const g = new THREE.PlaneGeometry(size,size,near?2:1,1);
     const p = g.attributes.position, n = g.attributes.normal;
-    for (let k = 0; k < p.count; k++) {
-      const v = new THREE.Vector3().fromBufferAttribute(p, k).normalize();
-      n.setXYZ(k, v.x, v.y, v.z);
+    if (near) for (const j of [1,4]) p.setZ(j,.12*size);
+    g.lookAt(new THREE.Vector3(rnd()-.5,rnd()-.5,rnd()-.5));
+    g.translate(center.x,center.y,center.z);
+    const col = [];
+    for (let j=0; j<p.count; j++) {
+      const v = new THREE.Vector3().fromBufferAttribute(p,j).normalize();
+      p.setY(j,Math.max(-1,Math.min(1,p.getY(j))));
+      n.setXYZ(j,v.x,v.y,v.z);
+      const light = .42+.58*THREE.MathUtils.smoothstep(p.getY(j),-1,.86);
+      col.push(light,light,light);
     }
+    g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
     cards.push(g);
   }
-  const g = mergeGeometries(cards);
-  const p = g.attributes.position, col = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) {
-    const ao = 0.45 + 0.55 * THREE.MathUtils.smoothstep(p.getY(i), -1, 0.9);
-    col.set([ao, ao, ao], i * 3);
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return g;
+  return mergeGeometries(cards);
 }
 
-function trunkGeometry() {
-  // unit-height trunk with three branches reaching into the crown (scaled per tree by (r, h, r))
-  const parts = [new THREE.CylinderGeometry(0.035, 0.06, 0.75, 6).translate(0, 0.375, 0)];
-  [[0.3, 0.6], [-0.28, 2.6], [0.05, 4.3]].forEach(([lean, rot]) => {
-    const b = new THREE.CylinderGeometry(0.015, 0.03, 0.35, 5).translate(0, 0.175, 0);
-    b.rotateZ(-lean * 2.2 - (lean === 0.05 ? 0 : Math.sign(lean) * 0.2));
-    b.rotateY(rot);
-    b.translate(0, 0.6, 0);
-    parts.push(b);
-  });
-  return mergeGeometries(parts.map((x) => x.toNonIndexed()));
+function trunkGeometry(near) {
+  // Height and girth are scaled independently by the survey instances.
+  const parts = [];
+  const branch=(a,b,r0,r1,sides)=>{
+    const axis=b.clone().sub(a);
+    const g=new THREE.CylinderGeometry(r1,r0,axis.length(),sides,1,true);
+    if (sides === 10) {
+      // Shear the two trunk sections so the rings meet in one horizontal
+      // plane. Rotating each cylinder independently exposed a wedge of sky.
+      const p = g.attributes.position;
+      for (let i=0; i<p.count; i++) {
+        const f = p.getY(i) > 0 ? .5 : -.5;
+        p.setXYZ(i,p.getX(i)+axis.x*f,axis.y*f,p.getZ(i)+axis.z*f);
+      }
+      g.computeVertexNormals();
+    } else g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP,axis.normalize()));
+    const mid=a.clone().lerp(b,.5);
+    parts.push(g.translate(mid.x,mid.y,mid.z));
+  };
+  const root=new THREE.Vector3(), base=new THREE.Vector3(.014,.065,0);
+  const fork=new THREE.Vector3(-.035,.48,.028);
+  if (near) {
+    branch(root,base,.105,.067,10);
+    branch(base,fork,.067,.049,10);
+  } else branch(root,fork,.07,.049,6);
+  for(let i=0;i<5;i++){
+    const a=i*2.4;
+    const point=(d,h,offset=0)=>new THREE.Vector3(d*Math.cos(a+offset),h,d*Math.sin(a+offset));
+    const elbow=point(.26,.61+i*.032);
+    if (!near) {
+      branch(fork,point(.56,.76+i*.033,.22),.04,.009,4);
+      continue;
+    }
+    branch(fork,elbow,.042,.028,7);
+    branch(elbow,point(.69,.76+i*.033,.22),.029,.009,6);
+    branch(elbow,point(.49,.82+i*.026,-.42),.022,.006,5);
+  }
+  return mergeGeometries(parts);
+}
+
+function barkMaterial() {
+  // Vertical, irregular fissures at two scales. Fade before they alias.
+  const mat=new THREE.MeshStandardMaterial({color:0x645444,roughness:.96});
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec2 barkUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n barkUV=uv;');
+    shader.fragmentShader='varying vec2 barkUV;\n'+shader.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      float phase = barkUV.x*6.2831853;
+      float grain = phase*27.+sin(phase*9.+barkUV.y*12.)+.6*sin(phase*17.+barkUV.y*49.);
+      float relief = sin(grain)+.38*sin(2.7*grain);
+      float visibleGrain = 1.-smoothstep(.2,3.,fwidth(grain));
+      diffuseColor.rgb *= .87 + .14*sin(phase*7.+barkUV.y*5.) + visibleGrain*.32*relief;
+    `);
+  };
+  return mat;
 }
 
 // Street trees as surveyed are too dense and their crowns hang to head height, closing the street
@@ -113,10 +169,10 @@ export function pruneTrees(trees) {
 }
 
 function buildTrees(trees, speciesColors) {
-  const leafMat = new THREE.MeshStandardMaterial({ map: leafTexture(), vertexColors: true, alphaTest: 0.45,
+  const leafMat = new THREE.MeshStandardMaterial({ map: leafTexture(), vertexColors: true, alphaTest: 0.34,
     side: THREE.DoubleSide, roughness: 0.9 });
-  const crown = new THREE.InstancedMesh(crownGeometry(), leafMat, trees.length);
-  const trunk = new THREE.InstancedMesh(trunkGeometry(), new THREE.MeshStandardMaterial({ color: 0x4a3b2e, roughness: 1 }), trees.length);
+  const crown = new THREE.InstancedMesh(crownGeometry(true), leafMat, trees.length);
+  const trunk = new THREE.InstancedMesh(trunkGeometry(true), barkMaterial(), trees.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
   trees.forEach(([x, y, z, h, r, kind, clearance = 0], i) => {
     // vertical half-size: never lower the crown below the clearance
@@ -139,7 +195,17 @@ function buildTrees(trees, speciesColors) {
   crown.castShadow = true; crown.receiveShadow = true;
   trunk.castShadow = true; trunk.receiveShadow = true;
   crown.name = 'tree-crowns';
-  return [crown, trunk];
+  function distant(source, geometry) {
+    const far=new THREE.InstancedMesh(geometry,source.material,source.count);
+    far.instanceMatrix.copy(source.instanceMatrix);
+    far.instanceColor=source.instanceColor?.clone() ?? null;
+    far.name=source.name;
+    far.castShadow=far.receiveShadow=true;
+    source.userData.instanceLOD={near:true,distance:85};
+    far.userData.instanceLOD={near:false,distance:85};
+    return far;
+  }
+  return [crown, trunk, distant(crown,crownGeometry(false)), distant(trunk,trunkGeometry(false))];
 }
 
 function lampArmDirection(ground, x, y) {
@@ -254,11 +320,19 @@ function buildParkedCars(cars, models) {
   const meshes = [];
   for (const [name, list] of byModel) {
     if (!list.length) continue;
-    const fleet = new CarFleet(models[name], list.length, { colors: list.map((c) => MODEL_COLORS[c[4] % MODEL_COLORS.length]) });
-    list.forEach(([x, y, z, heading], i) => fleet.setPose(i, x, y, z + 0.02, heading));
-    fleet.commit();
-    fleet.meshes.forEach((m) => { m.frustumCulled = true; m.computeBoundingSphere(); });
-    meshes.push(...fleet.meshes);
+    const model = models[name];
+    const colors = list.map(c => MODEL_COLORS[c[4] % MODEL_COLORS.length]);
+    for (const level of model.far ? [model, model.far] : [model]) {
+      const fleet = new CarFleet(level, list.length, { colors, parked: true });
+      list.forEach(([x, y, z, heading], i) => fleet.setPose(i, x, y, z + 0.02, heading));
+      fleet.commit();
+      for (const mesh of fleet.meshes) {
+        mesh.frustumCulled = true;
+        mesh.computeBoundingSphere();
+        if (model.far) mesh.userData.instanceLOD = { near: level === model, distance: 48 };
+        meshes.push(mesh);
+      }
+    }
   }
   return meshes;
 }
