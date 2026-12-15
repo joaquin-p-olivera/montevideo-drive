@@ -1,3 +1,4 @@
+import { riveraEast, riveraSegments, nearFront } from './rivera-east.js';
 import { coastalFronts } from './rambla-chile.js';
 import { southFronts, replacesSouthDetail } from "./solano-south.js";
 import { railingGlass, GRILLE, RAIL, loadTiled, exteriorMaterial, PLASTER, BRICK, TIMBER, METAL, STONE, SHUTTER } from './exterior.js';
@@ -23,6 +24,7 @@ const steel = 0x515154, glass = 0x364551, rust = 0x933e30;
 const elevations = [
   ...southFronts,
   ...coastalFronts,
+  ...riveraEast,
   // Verdi / Arrascaeta. The brick corner steps back before the long east wing.
   [607,23.08,188,14.95,191.45,22.20,verdiReturn,-1,22.19],
   [607,14.95,191.45,14.48,197.32,22.19,verdiReturn,-1,22.32],
@@ -447,6 +449,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       mesh.setColorAt(i, new THREE.Color(color));
     });
     mesh.userData.solanoAnchors = anchors;
+    mesh.userData.riveraSegments = riveraSegments(rows);
     mesh.userData.streetFronts = replaced;
     mesh.castShadow = mesh.receiveShadow = true;
     details.push(mesh);
@@ -1600,11 +1603,14 @@ function verdiSide(box,bay,w){
 // street elevations. Keep the original walls, roof and unseen returns.
 export function verdiWalls(surveyed) {
   const ids=surveyed.find(m=>m.userData.solanoAnchors)?.userData.solanoAnchors || [];
-  const matched=new Set(ids.filter(id=>[607,608,745].includes(id)));
+  const segments=surveyed.find(m=>m.userData.riveraSegments)?.userData.riveraSegments || [];
+  const matched=new Set([607,608,745].filter(id=>ids.includes(id)));
+  for(const [id] of segments) matched.add(id);
   return (id,x,y)=>{
     if (!matched.has(id)) return false;
     const dx=x-origin[0], dy=y-origin[1];
     const s=dx*north[0]+dy*north[1], t=dx*north[1]-dy*north[0];
+    if (id!==607 && id!==608 && id!==745) return nearFront(segments,id,s,t,.95);
     if (id===745) return (t<194 || (s>-6 && t<211)) && 'plaster';
     if (id===607) return t<193 || s<18;
     return s<14.5;
@@ -1616,9 +1622,11 @@ export function verdiWalls(surveyed) {
 export function verdiDetails(details,surveyed) {
   if (!details) return details;
   const ids=surveyed.find(m=>m.userData.solanoAnchors)?.userData.solanoAnchors || [];
+  const segments=surveyed.find(m=>m.userData.riveraSegments)?.userData.riveraSegments || [];
   const keep=([x,y])=>{
     const dx=x-origin[0],dy=y-origin[1];
     const s=dx*north[0]+dy*north[1],t=dx*north[1]-dy*north[0];
+    if (nearFront(segments,null,s,t,1.24)) return false;
     // Inferred doors sit proud of the wall, including a duplicate pair
     // in the bakery window. Only remove them for the rebuilt street faces.
     // On 1224 a projected entrance floats on a sloped roof return.
