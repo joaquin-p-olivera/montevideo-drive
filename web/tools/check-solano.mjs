@@ -162,7 +162,7 @@ assert.ok(glass.count > 0 && parts.count + glass.count + grilles.count + rails.c
 assert.ok(glass.instanceMatrix.array.every(Number.isFinite));
 assert.ok(parts.instanceMatrix.array.every(Number.isFinite));
 console.log(new Set(parts.userData.solanoAnchors).size, "buildings,", parts.count + glass.count + grilles.count + rails.count, "instances");
-const {houses:yards, palms, bdetails} = JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url)));
+const {houses:yards, palms, bdetails, network, stops} = JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url)));
 const garden=meshes.find(m=>m.name==='Diamantis verge');
 assert.ok(garden.geometry.index.count>=240);
 const supplemented=riveraPalms(meshes,ground,palms);
@@ -187,7 +187,23 @@ for (const [id,[s,t,end,offset],,,,,doors,lower,upper=[],gate] of Object.values(
       edge=x+width/2;
     }
   }
-  assert.ok(housing(id,...pos((s+end)/2,(t+offset)/2)),String(id));
+  const [x,y]=pos((s+end)/2,(t+offset)/2);
+  assert.ok(housing(id,x,y),String(id));
+  // A reversed pair of endpoints would still match LiDAR but point into the lot.
+  const [ax,ay]=pos(s,t);
+  let nearest=Infinity, road, facing;
+  for (const {name,pts} of network) for (let i=1;i<pts.length;i++) {
+    const [a,b]=pts[i-1], u=pts[i][0]-a, v=pts[i][1]-b;
+    if (!u && !v) continue;
+    const f=Math.max(0,Math.min(1,((x-a)*u+(y-b)*v)/(u*u+v*v)));
+    const dx=a+f*u-x, dy=b+f*v-y, distance=Math.hypot(dx,dy);
+    if (distance>=nearest) continue;
+    nearest=distance;
+    road=name;
+    facing=((x-ax)*dy-(y-ay)*dx)*2/(distance*w);
+  }
+  assert.ok(road.endsWith(blockName(id).split(' ')[0].toUpperCase()),String(id));
+  assert.ok(facing>.8,'wrong street normal '+id+' '+facing);
 }
 assert.equal(new Set(blockFronts.map(([id])=>id)).size,97);
 const revised=verdiDetails(bdetails,meshes);
@@ -338,7 +354,7 @@ assert.deepEqual(solanoDetails(city, new Ground(city)), []);
 
 // Every IM record must have one physical support, in its original frame.
 const {buildBusStops}=await import('../src/busstops.js');
-const {stops}=JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url)));
+
 globalThis.document.createElement=()=>({getContext:()=>({
   createLinearGradient:()=>({addColorStop(){}}),fillRect(){}
 })});
