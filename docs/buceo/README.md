@@ -1,5 +1,7 @@
 # Exteriores de Buceo
 
+[Semáforos, inventario vial, Diamantis y la esquina de Verdi y Arrascaeta](cruces/)
+
 [Luz indirecta, sombras y reflejos de edificios y vehículos](luz/)
 
 [Pavimentos, cordones y sombras de contacto en Ultra](pavimentos/)
@@ -14,7 +16,7 @@
 
 [Señales y frentes. Comparaciones y pruebas](senales/README.md)
 
-La exportación contiene 1.363 edificios. Las mejoras generales afectan a los elementos que cada uno ya tenía. La prueba de Solano identifica 30 índices con intervenciones específicas y en la Rambla se comprobó por separado la esquina de la malla 1008. Una intervención puede cubrir solo un frente. El resto del mapa aún requiere cotejo por parcela.
+La exportación contiene 1.363 edificios. Las mejoras generales afectan a los elementos que cada uno ya tenía. La prueba de Solano identifica 35 índices con intervenciones específicas y en la Rambla se comprobó por separado la esquina de la malla 1008. Una intervención puede cubrir solo un frente. El resto del mapa aún requiere cotejo por parcela.
 
 ## Qué se pudo contrastar
 
