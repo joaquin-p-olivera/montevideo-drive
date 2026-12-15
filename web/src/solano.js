@@ -1,4 +1,4 @@
-import { blockFronts, blockName } from './buceo-blocks.js';
+import { blocks as streetBlocks, blockFronts, blockName } from './buceo-blocks.js';
 import { riveraEast, riveraSegments, nearFront } from './rivera-east.js';
 import { coastalFronts } from './rambla-chile.js';
 import { southFronts, replacesSouthDetail } from "./solano-south.js";
@@ -197,6 +197,15 @@ export function pruneSolanoHouses(houses, surveyed = [], ground) {
   for (const [key, items] of Object.entries(houses)) out[key] = items.filter(it => !inStrip(it[0], it[1]));
   // Only replace inferred fences when the corresponding LiDAR fronts matched.
   const anchors = surveyed.find(m=>m.userData.solanoAnchors)?.userData.solanoAnchors || [];
+  // Only retire a shutter at a rebuilt vehicle entrance on a matched wall.
+  const gates = [];
+  for (const [id,[a,b,c,d],,,,,,,,gate] of Object.values(streetBlocks).flat()) {
+    if (!gate || !anchors.includes(id)) continue;
+    const f=gate[0]/Math.hypot(c-a,d-b);
+    gates.push(point(a+f*(c-a),b+f*(d-b)));
+  }
+  if (out.garages) out.garages=out.garages.filter(([x,y])=>
+    !gates.some(([px,py])=>Math.hypot(x-px,y-py)<.7));
   const at = (s,t) => {
     const xy = point(s,t);
     return [...xy,ground.heightAt(...xy)];
@@ -1719,7 +1728,12 @@ export function verdiDetails(details,surveyed) {
     if (ids.includes(745) && s>-15 && s<-4.5 && t>191 && t<207) return false;
     return true;
   };
-  return {...details,doors:details.doors.filter(keep),awnings:details.awnings.filter(keep)};
+  const result={...details,doors:details.doors.filter(keep),awnings:details.awnings.filter(keep)};
+  if (blocks.length && details.acs) result.acs=details.acs.filter(([x,y])=>{
+    const dx=x-origin[0],dy=y-origin[1];
+    return !nearFront(blocks,null,dx*north[0]+dy*north[1],dx*north[1]-dy*north[0],.35);
+  });
+  return result;
 }
 
 // Rivera's public sidewalk ends at the surveyed grass verge in front of

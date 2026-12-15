@@ -12,6 +12,8 @@ export function streetElevation([id,plane,finish,tint,levels,trim,doors,lower,up
     const pitch=(top-z)/levels;
     const face=finish===BRICK ? .15 : .13;
     const edge=finish===BRICK ? 0xbeb8a9 : cream;
+    // Commercial use in the export. No tenant or branding inferred.
+    const shop=[904,1151,438].includes(id);
     const framed=trim==='frame';
     box(w/2,bottom,0,w,top-bottom-.045,2*face,tint,finish);
     // Extend only to the measured eave. A sloping flashing hides the
@@ -34,6 +36,12 @@ export function streetElevation([id,plane,finish,tint,levels,trim,doors,lower,up
       else box(w/2,y-.06,.164,w,.057,.092,zinc,METAL);
     }
     function window([x,width],floor) {
+      if (shop && floor===0) {
+        const h=Math.min(2.67,pitch-.68);
+        bay(x,z+.18,width,h,.228,Math.ceil(width/1.32));
+        box(x,z+.18+h*.76,.3,width,.058,.084,dark,METAL);
+        return;
+      }
       const tall=floor>0 && framed;
       const sill=tall ? .28 : Math.min(.95,pitch*.32);
       const y=z+floor*pitch+sill;
@@ -54,6 +62,7 @@ export function streetElevation([id,plane,finish,tint,levels,trim,doors,lower,up
           box(x,y,.414,width,height,.04,dark,GRILLE);
       }
     }
+    if(shop) box(w/2,z+Math.min(2.9,pitch-.46),.29,w,.25,.48,zinc,METAL);
     for(const opening of lower) window(opening,0);
     for(let j=1;j<levels;j++) for(const opening of upper) window(opening,j);
     if(gate) {
@@ -67,7 +76,7 @@ export function streetElevation([id,plane,finish,tint,levels,trim,doors,lower,up
       // At combined entries a street number may project onto the gate.
       if(gate && Math.abs(gate[0]-x)<gate[1]/2) continue;
       const g=ground(x), h=Math.min(2.35,z+pitch-g-.19);
-      const timber=levels<=2 && trim!=='plain';
+      const timber=!shop && levels<=2 && trim!=='plain';
       box(x,g-.16,.22,1.11,h+.16,.23,shadow);
       box(x,g,.346,.953,h-.079,.084,timber ? 0x77523f : dark,timber ? TIMBER : METAL);
       if(!timber) bay(x,g+.34,.78,h-.53,.41,1);

@@ -12,7 +12,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const lin = (rgb) => rgb.map((v) => Math.pow(v, 2.2));
 
 function part(geo, rgb) {
-  const g = geo.toNonIndexed();
+  const g = geo.index ? geo.toNonIndexed() : geo;
   for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k);
   const c = new Float32Array(g.attributes.position.count * 3);
   const l = lin(rgb);
@@ -25,11 +25,19 @@ const box = (sx, sy, sz, x, y, z, rgb) => part(new THREE.BoxGeometry(sx, sy, sz)
 
 // Stop sign: grey pole with a white plate, blue band on top, facing along the street so buses see it.
 function signPole(x, z) {
-  return [
-    part(new THREE.CylinderGeometry(0.03, 0.035, 2.7, 8).translate(x, 1.35, z), [0.55, 0.56, 0.57]),
-    box(0.03, 0.42, 0.34, x, 2.42, z, [0.93, 0.93, 0.92]),
-    box(0.035, 0.12, 0.35, x, 2.58, z, [0.1, 0.28, 0.62]),
+  const blue = [.09,.24,.45], white = [.92,.93,.92];
+  // The two faces are perpendicular to the curb. No invented route numbers.
+  const parts = [
+    part(new THREE.CylinderGeometry(.032,.042,2.7,10).translate(x,1.35,z), [.4,.42,.44]),
+    box(.4,.51,.07,x,2.45,z,white),
+    box(.376,.485,.076,x,2.45,z,blue),
+    box(.217,.228,.083,x,2.46,z,white),
+    box(.175,.085,.09,x,2.49,z,blue),
   ];
+  for (const dx of [-.073,.073]) {
+    parts.push(box(.04,.038,.083,x+dx,2.334,z,white),box(.035,.033,.09,x+dx,2.39,z,blue));
+  }
+  return parts;
 }
 
 function bench(x, len, rgb, legRgb) {
@@ -38,21 +46,40 @@ function bench(x, len, rgb, legRgb) {
   return parts;
 }
 
-function woodenShelter(roofRgb) {
+function woodenShelter(roofRgb, open = false) {
   const wood = [0.36, 0.22, 0.12], dark = [0.25, 0.15, 0.08];
   const L = 3.2, D = 1.5, H = 2.25;
   const parts = [];
   for (const x of [-D / 2, D / 2]) for (const z of [-L / 2, L / 2]) parts.push(box(0.1, H, 0.1, x, H / 2, z, dark));
-  for (let k = 0; k < 6; k++) parts.push(box(0.04, 0.16, L - 0.1, -D / 2, 0.45 + k * 0.27, 0, wood));
-  // half-height side boards at both ends
-  for (const z of [-L / 2, L / 2]) for (let k = 0; k < 3; k++) parts.push(box(D - 0.1, 0.16, 0.04, 0, 0.6 + k * 0.27, z, wood));
-  parts.push(...bench(-D / 2 + 0.25, L - 0.4, wood, dark));
+  if (open) {
+    // Rivera at Asturias, Mapillary 1292978515674425. Open frame and concrete bench supports.
+    for (const x of [-.75,.75]) parts.push(box(.15,.18,3.64,x,H-.022,0,dark));
+    for (const z of [-1.6,1.6]) {
+      parts.push(box(1.92,.14,.12,0,H-.04,z,dark),box(.09,.73,.09,0,H+.32,z,dark));
+    }
+    parts.push(box(.42,.075,2.72,-.26,.47,0,wood),box(.105,.1,3.74,0,H+.43,0,dark),
+      box(.068,.156,1.63,0,H+.65,0,dark));
+    for (const z of [-1,1]) parts.push(box(.4,.44,.19,-.26,.22,z,[.59,.575,.54]));
+    for (const z of [-.78,.78]) parts.push(box(.058,.17,.07,0,H+.55,z,dark));
+  } else {
+    for (let k = 0; k < 6; k++) parts.push(box(0.04, 0.16, L - 0.1, -D / 2, 0.45 + k * 0.27, 0, wood));
+    // half-height side boards at both ends
+    for (const z of [-L / 2, L / 2]) for (let k = 0; k < 3; k++) parts.push(box(D - 0.1, 0.16, 0.04, 0, 0.6 + k * 0.27, z, wood));
+    parts.push(...bench(-D / 2 + 0.25, L - 0.4, wood, dark));
+  }
   // pitched sheet roof, ridge along the curb, a little overhang on every side
   const run = D / 2 + 0.25, rise = 0.42, w = Math.hypot(run, rise), a = Math.atan2(rise, run);
   for (const s of [-1, 1]) {
     const slab = new THREE.BoxGeometry(w, 0.04, L + 0.5).rotateZ(-s * a).translate(s * run / 2, H + rise / 2 + 0.02, 0);
     parts.push(part(slab, roofRgb));
+    if (open) {
+      for (let i=-15; i<=15; i++) {
+        const seam = new THREE.BoxGeometry(w,.024,.034).rotateZ(-s*a).translate(s*run/2,H+rise/2+.05,i*.12);
+        parts.push(part(seam,roofRgb));
+      }
+    }
   }
+  if (open) return mergeGeometries(parts);
   // gable boards closing the roof ends
   const tri = new THREE.BufferGeometry();
   const ends = [];
@@ -70,6 +97,8 @@ function metalShelter(withAd) {
   for (const z of [-L / 2 + 0.1, L / 2 - 0.1]) parts.push(box(0.08, H, 0.08, -0.6, H / 2, z, steel));
   parts.push(box(1.55, 0.08, L + 0.2, 0.05, H + 0.02, 0, roof));
   parts.push(box(0.06, 0.06, L, -0.6, 0.12, 0, steel), box(0.06, 0.06, L, -0.6, H - 0.06, 0, steel));
+  for (const z of [-.55,.55]) parts.push(box(.042,H-.16,.046,-.6,H/2,z,steel));
+  parts.push(box(.055,.11,L+.21,.82,H,0,steel));
   parts.push(...bench(-0.35, 1.8, steel, steel));
   if (withAd) parts.push(box(1.25, 1.9, 0.16, -0.05, 1.15, L / 2 + 0.12, [0.2, 0.21, 0.22]));
   return mergeGeometries(parts);
@@ -121,14 +150,18 @@ export function buildBusStops(stops) {
   const glassMat = new THREE.MeshStandardMaterial({ color: 0xc9d6dc, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false });
   const adMat = new THREE.MeshStandardMaterial({ map: adTexture(), roughness: 0.3, emissive: 0xffffff, emissiveMap: null, emissiveIntensity: 0.0 });
   adMat.emissiveMap = adMat.map;
-  // wooden shelters: the Mapillary ones on Rivera are dark green or brown-roofed; alternate by position
-  const wood = [[], []];
-  byKind[1].forEach((s) => wood[(Math.round(s[0] * 7 + s[1] * 3) & 1)].push(s));
+  const wood = [[], [], []];
+  for (const s of byKind[1]) {
+    const asturias = Math.hypot(s[0]-147.58,s[1]-353.43)<.25;
+    const solano = Math.hypot(s[0]+81.99,s[1]-219.28)<.25;
+    wood[asturias ? 2 : solano ? 0 : 1].push(s);
+  }
   const metal = [...byKind[2], ...byKind[3]];
   const meshes = [
-    instanced(mergeGeometries(signPole(0.9, 0)), metalMat, byKind[0]),
+    instanced(mergeGeometries(signPole(0, 0)), metalMat, byKind[0]),
     instanced(mergeGeometries([woodenShelter([0.16, 0.3, 0.22]), ...signPole(1.0, 2.1)]), mat, wood[0]),
     instanced(mergeGeometries([woodenShelter([0.3, 0.19, 0.11]), ...signPole(1.0, 2.1)]), mat, wood[1]),
+    instanced(mergeGeometries([woodenShelter([.28,.32,.21],true), ...signPole(.92,2.1)]), mat, wood[2]),
     instanced(mergeGeometries([metalShelter(false), ...signPole(1.0, -2.3)]), metalMat, byKind[2]),
     instanced(mergeGeometries([metalShelter(true), ...signPole(1.0, -2.3)]), metalMat, byKind[3]),
     instanced(glassPane(), glassMat, metal, false),

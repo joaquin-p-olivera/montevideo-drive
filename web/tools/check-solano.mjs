@@ -56,10 +56,10 @@ assert.equal(finish.count,parts.count);
 assert.ok(finish.array.every(Number.isFinite));
 const kinds = Array.from({length: parts.count}, (_,i) => finish.getX(i));
 assert.equal(kinds.filter(v => v === 2).length,74);
-assert.equal(kinds.filter(v => v === 3).length,103);
+assert.equal(kinds.filter(v => v === 3).length,101);
 assert.equal(kinds.filter(v => v === 5).length,145);
 assert.equal(kinds.filter(v => v === 7).length,1);
-assert.equal(kinds.filter(v => v === 6).length,398);
+assert.equal(kinds.filter(v => v === 6).length,389);
 const grilles = meshes.at(-3), rails = meshes.at(-4);
 assert.equal(rails.count,124);
 assert.equal(grilles.count,158);
@@ -176,12 +176,20 @@ assert.equal(housing(980,130,245),false);
 assert.deepEqual(verdiDetails(bdetails,[]),bdetails);
 assert.equal(parts.userData.blockSegments.length,97);
 assert.equal(new Set(parts.userData.solanoAnchors).size,159);
-for (const [id,s,t,end,offset] of blockFronts) {
-  assert.ok(housing(id,...posForBlock((s+end)/2,(t+offset)/2)),String(id));
+const pos=(s,t)=>[-33.72234-.59271852*s+.80540968*t,116.12997+.80540968*s+.59271852*t];
+for (const [id,[s,t,end,offset],,,,,doors,lower,upper=[],gate] of Object.values(blocks).flat()) {
+  const w=Math.hypot(s-end,t-offset);
+  const entries=doors.filter(x=>!gate || Math.abs(x-gate[0])>=gate[1]/2).map(x=>[x,1.11]);
+  for (const row of [[...upper],[...lower,...entries,...(gate?[gate]:[])]]) {
+    let edge=0;
+    for (const [x,width] of row.sort(([a],[b])=>a-b)) {
+      assert.ok(width>0 && x-width/2>=edge && x+width/2<=w, 'overlapping or off-wall bay '+id);
+      edge=x+width/2;
+    }
+  }
+  assert.ok(housing(id,...pos((s+end)/2,(t+offset)/2)),String(id));
 }
-function posForBlock(s,t) {
-  return [-33.72234-.59271852*s+.80540968*t,116.12997+.80540968*s+.59271852*t];
-}
+assert.equal(new Set(blockFronts.map(([id])=>id)).size,97);
 const revised=verdiDetails(bdetails,meshes);
 assert.equal(bdetails.awnings.length-revised.awnings.length,16);
 assert.deepEqual(revised.tanks,bdetails.tanks);
@@ -211,7 +219,7 @@ for (const [x,y] of retaining.userData.walls) {
 // even when the mesh has another elevation on a different street.
 const segments=parts.userData.riveraSegments;
 assert.equal(segments.length,26);
-const pos=(s,t)=>[-33.72234-.59271852*s+.80540968*t,116.12997+.80540968*s+.59271852*t];
+
 for(const [id,s,t,end,offset] of segments) {
   const center=pos((s+end)/2,(t+offset)/2);
   assert.ok(housing(id,...center));
@@ -226,6 +234,7 @@ assert.equal(bdetails.doors.length-retainedDetails.doors.length,3);
 assert.deepEqual(retainedDetails.awnings,bdetails.awnings);
 const originalYards = structuredClone(yards);
 const adjusted = pruneSolanoHouses(yards,meshes,ground);
+assert.equal(pruneSolanoHouses(yards).garages.length-adjusted.garages.length,6);
 assert.equal(adjusted.fences.filter(p=>p[6]===3).length,4);
 assert.equal(adjusted.fences.filter(p=>p[6]===5).length,6);
 assert.equal(pruneSolanoHouses(yards,returnOnly,ground).fences.filter(p=>p[6]===5).length,1);
@@ -269,7 +278,13 @@ for(let i=0;i<wall_bld.length;i++) {
   if(wall_bld[i]===597 && Math.hypot(wall_pos[3*i]-gable[0],wall_pos[3*i+1]-gable[1])<.18)
     wall_bld[i]=0;
 }
+const first=pos(329.25,-288.86);
+for(let i=0;i<wall_bld.length;i++) {
+  if(wall_bld[i]===766 && Math.hypot(wall_pos[3*i]-first[0],wall_pos[3*i+1]-first[1])<.18)
+    wall_bld[i]=0;
+}
 const partial = solanoDetails(fallback,new Ground(fallback));
+assert.ok(!partial.at(-1).userData.solanoAnchors.includes(766));
 assert.equal(fallback.passageEdge,undefined);
 assert.equal(verdiWalls(partial)(597,...pos(185,119)),false);
 assert.ok(verdiWalls(partial)(597,...pos(199,101)));
@@ -320,3 +335,26 @@ assert.ok(ground.roofAt(-99, 174) > 0);
 city.arrays.wall_bld.fill(0);
 assert.equal(ramblaCorner(city),null);
 assert.deepEqual(solanoDetails(city, new Ground(city)), []);
+
+// Every IM record must have one physical support, in its original frame.
+const {buildBusStops}=await import('../src/busstops.js');
+const {stops}=JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url)));
+globalThis.document.createElement=()=>({getContext:()=>({
+  createLinearGradient:()=>({addColorStop(){}}),fillRect(){}
+})});
+assert.equal(buildBusStops([]).meshes.length,0);
+const shelters=buildBusStops(stops);
+const supports=shelters.meshes.filter(m=>m.castShadow);
+assert.equal(supports.reduce((n,m)=>n+m.count,0),stops.length);
+for (const mesh of shelters.meshes) {
+  assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
+  assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
+}
+for (const [x,y,z,heading] of stops) {
+  const expected=new THREE.Matrix4().makeRotationY(heading).setPosition(x,z,-y);
+  assert.ok(supports.some(mesh=>Array.from({length:mesh.count},(_,i)=>{
+    const m=new THREE.Matrix4();
+    mesh.getMatrixAt(i,m);
+    return m.elements.every((v,j)=>Math.abs(v-expected.elements[j])<.0001);
+  }).some(Boolean)));
+}
