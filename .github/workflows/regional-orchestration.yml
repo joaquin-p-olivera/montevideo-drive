@@ -6,13 +6,15 @@ on:
       - 'pipeline/regional_orchestrator.py'
       - 'pipeline/urban_tests/test_regional_orchestrator.py'
       - 'pipeline/regional_expansion_check.py'
+      - 'pipeline/regional_archive.py'
+      - 'pipeline/urban_tests/test_regional_archive.py'
       - 'web/tools/smoke-regional-lab.py'
       - '.github/workflows/regional-orchestration.yml'
   workflow_dispatch:
     inputs:
       target:
         description: Named target in architecture/regional-targets.json
-        default: centro-ciudad-vieja
+        default: connected-corridor
         required: true
         type: string
       epoch:
@@ -31,7 +33,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      TARGET: ${{ inputs.target || 'centro-ciudad-vieja' }}
+      TARGET: ${{ inputs.target || 'connected-corridor' }}
       SOURCE_EPOCH: ${{ inputs.epoch || 'lidar2024-wfs-pilot-v1' }}
     steps:
       - uses: actions/checkout@v4
@@ -83,8 +85,8 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          name: ${{ env.TARGET == 'centro-ciudad-vieja' && 'orchestrated-world-lab' || 'montevideo-expanded-world-lab' }}
-          run-id: ${{ env.TARGET == 'centro-ciudad-vieja' && '49614319965' || '49607506918' }}
+          name: ${{ env.TARGET != 'centro-square' && 'orchestrated-world-lab' || 'montevideo-expanded-world-lab' }}
+          run-id: ${{ env.TARGET == 'connected-corridor' && '49621929560' || env.TARGET == 'centro-ciudad-vieja' && '49614319965' || '49607506918' }}
           github-token: ${{ github.token }}
           path: data/seed
       - name: Import only hash-verified original packages
@@ -92,7 +94,7 @@ jobs:
         run: |
           python pipeline/regional_orchestrator.py seed --plan data/catalog/orchestration-plan.json --state data/orchestration --combined data/seed
       - name: Require prior certified artifacts for expansion
-        if: env.TARGET == 'centro-ciudad-vieja'
+        if: env.TARGET != 'centro-square'
         run: test -f data/seed/world.json
       - name: Retrieve individually certified packages from first expansion attempt
         if: env.TARGET == 'centro-ciudad-vieja'
@@ -149,9 +151,20 @@ jobs:
           python -m playwright install --with-deps chromium
           python web/tools/smoke-regional-lab.py --world data/city --screenshots data/city-smoke
       - name: Verify old sector identity, coverage and browser budgets
-        if: env.TARGET == 'centro-ciudad-vieja'
+        if: env.TARGET != 'centro-square'
         run: |
           python pipeline/regional_expansion_check.py --previous data/seed/world.json --current data/city/world.json --plan data/catalog/orchestration-plan.json --result data/orchestration/first-result.json --smoke data/city-smoke/smoke-report.json --out data/orchestration/expansion-report.json
+      - name: Verify portable archive and restore exact certified data
+        run: |
+          REVISION=$(python -c 'import json; print(json.load(open("data/city/world.json"))["revision"])')
+          python pipeline/regional_archive.py pack --world data/city --archive data/archive/world-$REVISION.zip --revision "$REVISION"
+          python pipeline/regional_archive.py restore --world data/restored-world --archive data/archive/world-$REVISION.zip --revision "$REVISION"
+          cmp data/city/world.json data/restored-world/world.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: certified-world-backup
+          path: data/archive/
+          retention-days: 90
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -28,7 +28,7 @@ def verify(previous,current,plan,result,smoke):
     old={t["id"]:t for t in previous["tiles"]}
     new={t["id"]:t for t in current["tiles"]}
     expected={tile_id(*i) for b in plan["batches"] for i in b["indices"]}
-    require(len(old)==18 and len(new)==50 and len(new)-len(old)==32 and set(old)<set(new)==expected,
+    require(len(new)-len(old)==plan["newTiles"] and len(new)==len(expected) and set(old)<set(new)==expected,
             "Expansion coverage differs from plan")
     require(previous["revision"]==plan["seedCombinedRevision"],"Unapproved baseline")
     require(result["passed"] and result["worldRevision"]==current["revision"],"Build not certified")
@@ -51,6 +51,19 @@ def verify(previous,current,plan,result,smoke):
     require({s["owner"] for s in single}==set(new),"Every core must pass actual browser traversal")
     route=[s for k,s in smoke.items() if k.startswith("route-")]
     require(len({s["owner"] for s in route})>=10,"Missing full-width connected route smoke")
+    if plan["target"]=="connected-corridor":
+        cells={tuple(t["index"]) for t in new.values()}
+        seen={min(cells)}; frontier=list(seen)
+        for x,y in frontier:
+            for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
+                cell=x+dx,y+dy
+                if cell in cells and cell not in seen: seen.add(cell);frontier.append(cell)
+        require(seen==cells,"Combined world not connected")
+        centers=[s for k,s in sorted(smoke.items()) if k.startswith("route-") and k.endswith("-center")]
+        positions=[tuple(new[s["owner"]]["index"]) for s in centers]
+        require(len(positions)>=34 and positions[0][0]==min(x for x,y in cells)
+                and positions[-1][0]>=0 and all(abs(x-u)+abs(y-v)==1 for (x,y),(u,v) in zip(positions,positions[1:])),
+                "Route must cross from Ciudad Vieja to Buceo without gaps")
     for s in single+route:
         require(s["residentAndReservedBytes"]<=BUDGET and len(s["active"])<=9 and not s["errors"] and
                 not s["pending"] and s["owner"] in s["active"],"Browser resource budget or settlement failure")

@@ -26,6 +26,9 @@ def primitives(data):
     doc = glb_json(data)
     n = struct.unpack_from("<I", data, 12)[0]
     at = 20+n
+    if not doc.get("nodes"):
+        require(at==len(data) and not doc.get("meshes") and not doc.get("buffers"),"Invalid empty GLB")
+        return {}
     length, chunk = struct.unpack_from("<I4s", data, at)
     require(chunk == b"BIN\0" and at+8+length == len(data), "Invalid GLB binary chunk")
     blob = memoryview(data)[at+8:]
@@ -118,7 +121,14 @@ def audit_geometry(root, tiles, owners):
             b=by_index.get((ix+dx,iy+dy))
             if not b or owners[a["id"]]==owners[b["id"]]: continue
             for layer,kind in (("terrain","terrain"),("streets","road"),("streets","sidewalk")):
-                av,af=mesh(a,layer)[kind]; bv,bf=mesh(b,layer)[kind]
+                def surface(t):
+                    data=mesh(t,layer)
+                    if kind in data: return data[kind]
+                    require(layer=="streets" and t["coverage"]["surfaces"][kind]["triangles"]==0
+                            and t["coverage"]["surfaces"][kind]["sourceAreaM2"]<=.01,
+                            "Missing nonempty surface")
+                    return np.empty((0,3)),np.empty((0,3),dtype=np.uint32)
+                av,af=surface(a); bv,bf=surface(b)
                 report=compare(edges(av,af,axis,left),edges(bv,bf,axis,right))
                 if kind=="terrain":
                     x,y=terrain_samples(av,axis,left),terrain_samples(bv,axis,right)
