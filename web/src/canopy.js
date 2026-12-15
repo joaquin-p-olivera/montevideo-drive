@@ -5,6 +5,7 @@ import * as THREE from 'three';
 export const canopyTime={value:0};
 export function animateCrown(mesh) {
   const m=mesh.material;
+  const palm=mesh.name==='palm-crowns';
   const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:m.map,
     alphaTest:m.alphaTest,side:THREE.DoubleSide});
   mesh.customDepthMaterial=depth;
@@ -23,9 +24,20 @@ export function animateCrown(mesh) {
       float flex=smoothstep(-.95,.88,position.y);
       vec3 wind=vec3(.034*gust+.011*flutter,.006*flutter,.019*gust)*(.24+.76*flex);
       mat3 basis=mat3(instanceMatrix);
+      ${palm ? `
+        // UV.y follows the rachis. Anchor the petiole and let the
+        // blade twist about its spine as the gust crosses the avenue.
+        float tip=uv.y*uv.y;
+        transformed=position;
+        wind=tip*vec3(.117*gust+.026*flutter,
+            .046*gust+.043*(uv.x-.5)*flutter,.073*gust);
+      ` : ''}
       transformed+=transpose(basis)*wind/vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
     `);
   }
+  // Shader source contains a palm-specific displacement in both passes.
+  depth.customProgramCacheKey=()=> 'foliage-depth-'+palm;
+  m.customProgramCacheKey=()=> 'foliage-colour-'+palm;
   depth.onBeforeCompile=sway;
   m.onBeforeCompile=shader=>{
     sway(shader);
