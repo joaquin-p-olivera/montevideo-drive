@@ -12,7 +12,7 @@ Las comparaciones usan el mapa integrado en `0497d78`, con 160 de 1363 mallas in
 
 ## Comparaciones
 
-Chromium con SwiftShader en 800 × 450, calidad Ultra, misma semilla y cámaras. Las tomas diurnas corresponden a las 14 h y la nocturna a las 21 h. Se mantienen los autos estacionados. El tráfico móvil y los peatones están desactivados. Las capturas estáticas desactivan el desplazamiento temporal de subpíxel para comparar posiciones idénticas.
+Chromium con SwiftShader en 800 × 450, calidad Ultra, misma semilla y cámaras. Las tomas diurnas corresponden a las 14 h y la nocturna a las 21 h. Se mantienen los autos estacionados. El tráfico móvil y los peatones están desactivados. La proyección de Ultra ahora se mantiene centrada también durante el juego. Ver [estabilidad del dron](../estabilidad/).
 
 | Vista | Antes | Después |
 |---|---|---|

@@ -98,6 +98,35 @@ jobs:
         with:
           name: mapa-buceo
           path: web/public/cobertura/index.html
+  drone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check Ultra at rest and after camera and weather changes
+        working-directory: web
+        run: |
+          npm ci
+          node tools/check-frame-budget.mjs
+          npm run build
+          pip install pillow playwright==1.66.0
+          python -m playwright install --with-deps chromium
+          python tools/steady.py ../drone
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: buceo-drone
+          path: drone/
   webgpu:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

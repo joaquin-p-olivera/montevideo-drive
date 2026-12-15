@@ -71,32 +71,3 @@ export function setupTouch(input, getMode) {
   sync();
   return root;
 }
-
-// Lower the render resolution when frames get slow and raise it back when there is headroom.
-export class DynamicResolution {
-  constructor(renderer, composer, max) {
-    this.renderer = renderer;
-    this.composer = composer;
-    this.max = max;
-    this.ratio = max;
-    this.acc = 0;
-    this.n = 0;
-  }
-
-  update(dt) {
-    this.acc += dt; this.n++;
-    if (this.acc < 2.0) return;
-    const fps = this.n / this.acc;
-    this.acc = 0; this.n = 0;
-    let r = this.ratio;
-    if (fps < 26) r = Math.max(0.55, r - 0.1);
-    else if (fps > 48) r = Math.min(this.max, r + 0.05);
-    if (Math.abs(r - this.ratio) > 1e-3) {
-      this.ratio = r;
-      this.renderer.setPixelRatio(r);
-      this.renderer.setSize(innerWidth, innerHeight, false);
-      if (this.composer) { this.composer.setPixelRatio(r); this.composer.setSize(innerWidth, innerHeight); }
-      console.info('[app] render scale', r.toFixed(2), 'at', fps.toFixed(0), 'fps');
-    }
-  }
-}
