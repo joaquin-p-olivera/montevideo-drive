@@ -331,7 +331,8 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     }
   }
   if (towers.some(([id])=>id===725) && matches(725,...point(152.71,15.82),1.59)
-      && rows.some(([, , , , , , build])=>build===brickHall)) {
+      && rows.some(row=>row[6]===brickHall)
+      && matches(597,...point(170.66,9.15),13.05)) {
     const s0=125, s1=169.8, t=11.1, base=14.8;
     const edge=arcadePavement(city);
     if (edge) {
@@ -1464,6 +1465,10 @@ function diamantisArcade(box,bay,w,threshold,bottom) {
   box(stair,2.56,-5.32,7.28,.08,.08,metal,METAL);
   for(const x of [stair-3.69,stair+3.69]) box(x,0,-5.42,.19,3.17,.28,metal,METAL);
   for(const x of [stair-4,stair+4]) box(x,-2.1,-1.95,.7,2.53,6.48,plinth);
+  // Brick return at the north end of the stairs (597). Close the gap
+  // between the raised landing and the chamfered LiDAR wall at s=170.66.
+  box(w-1.71,-2.35,-1.94,5.56,2.42,7.58,plinth);
+  box(w-1.71,.07,-2,5.56,7.21,7.45,0x873e2f,BRICK);
   // One continuous support beam and fine crossbars under the clear roof.
   for(const d of [0,1.7,3.4,5.1]) box(w/2,3.98,d,w,.12,.085,metal,METAL);
   box(w/2,3.73,3.4,w,.26,.21,ivory,METAL);

@@ -54,7 +54,7 @@ const finish = parts.geometry.attributes.finishData;
 assert.equal(finish.count,parts.count);
 assert.ok(finish.array.every(Number.isFinite));
 const kinds = Array.from({length: parts.count}, (_,i) => finish.getX(i));
-assert.equal(kinds.filter(v => v === 2).length,13);
+assert.equal(kinds.filter(v => v === 2).length,14);
 assert.equal(kinds.filter(v => v === 3).length,35);
 assert.equal(kinds.filter(v => v === 5).length,1);
 assert.equal(kinds.filter(v => v === 6).length,40);
