@@ -160,6 +160,7 @@ const streetFronts = [
   {front: courtyard, build: courtyardGate, start:44, end:53.16, fences:[47.97,52.14], gates:[48.46,52.62]},
 ];
 const streetT = -9.08;
+const GRILLE = Symbol("gate grille");
 
 // Front-yard props generated over the leaked Rivera DTM sit on the curb line and at roof height
 // (no fences there in Street View): drop fences, gates and garage doors in that strip.
@@ -268,7 +269,7 @@ function pavePharmacy(city, ground, level) {
 
 export function solanoDetails(city, ground, night = {value: 0}) {
   const openings = [];
-  const boxes = [], panes = [], signs = [], details = [], anchors = [];
+  const boxes = [], grilles = [], panes = [], signs = [], details = [], anchors = [];
   const {wall_pos: pos, wall_bld: ids} = city.arrays;
   // Check the actual segment, including elevation, in case a future export
   // renumbers parcels or replaces the mesh.
@@ -316,7 +317,9 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       if (tilt) matrix.multiply(new THREE.Matrix4().makeRotationZ(tilt));
       matrix.scale(new THREE.Vector3(w, h, d));
       matrix.setPosition(x + dx*u - side*dy*depth, base + bottom + h/2, -y - dy*u - side*dx*depth);
-      (color === glass || color === railingGlass ? panes : boxes).push([matrix, color, finish, u-w/2, bottom]);
+      if (finish === GRILLE) grilles.push([matrix,color]);
+      else if (color === glass || color === railingGlass) panes.push([matrix,color]);
+      else boxes.push([matrix,color,finish,u-w/2,bottom]);
     }
     function windowBay(u, z, w, h, depth, panes, tint, display = false) {
       box(u,z,depth,w,h,.08,shadow);
@@ -363,6 +366,12 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     mesh.castShadow = mesh.receiveShadow = true;
     details.push(mesh);
   }
+  if (grilles.length) {
+    // One reusable open grille. Scale the frame as a whole at each gate.
+    const bars = [new THREE.BoxGeometry(1,.072,1).translate(0,.34,0)];
+    for (let i=0;i<24;i++) bars.push(new THREE.BoxGeometry(.006,1,.64).translate((i+.5)/24-.5,0,0));
+    batch(grilles,new THREE.MeshStandardMaterial({roughness:.46,metalness:.35}),mergeGeometries(bars));
+  }
   if (boxes.length) {
     const geo = new THREE.BoxGeometry();
     const data = new Float32Array(boxes.length*3);
@@ -382,9 +391,20 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       tint.push(light, light, light);
     }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
-    batch(panes, new THREE.MeshStandardMaterial({
+    // Exposed balcony panes receive sky light all the way to the rail.
+    const exposed = Float32Array.from(panes, ([,color]) => Number(color === railingGlass));
+    geo.setAttribute('exposedGlass',new THREE.InstancedBufferAttribute(exposed,1));
+    const material = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: .14, metalness: .32, envMapIntensity: 1.1,
-    }), geo);
+    });
+    material.onBeforeCompile = shader => {
+      shader.vertexShader = 'attribute float exposedGlass;\n' + shader.vertexShader.replace(
+        '#include <color_vertex>',`
+          #include <color_vertex>
+          if (exposedGlass > .5) vColor.rgb = instanceColor * (.68 + .18 * position.y);
+        `);
+    };
+    batch(panes,material,geo);
   }
   return details;
 }
@@ -565,17 +585,20 @@ function apartmentGate(box, bay, w) {
   box(4.39,0,0,1.36,2.58,.12,ivory);
   for (const [u,width] of [[1.86,3.25],[7.14,w-5.52]]) {
     for (let i=0;i<11;i++) box(u,.04+i*.19,0,width,.18,.09,0x54382c,TIMBER);
-    box(u,2.13,0,width,.45,.055,shadow);
+    box(u,2.11,0,width,.47,.045,steel,GRILLE);
   }
 }
 
 function courtyardGate(box, bay, w) {
   // The sliding leaves reach the pavement. The fixed boards start above stone.
   const split = 3.38;
-  box((w+split)/2,-.16,0,w-split,1.11,.32,0x926450,STONE);
+  box((w+split)/2,-.25,0,w-split,1.20,.32,0x926450,STONE);
   for (let i=0;i<13;i++) {
     const width = i<5 ? split : w;
     box(width/2,.06+i*.18,0,width,.169,.09,0x84452e,TIMBER);
+  }
+  for (const [start,end] of [[0,split],[split,5.66],[5.66,w]]) {
+    box((start+end)/2,2.39,0,end-start,.22,.04,steel,GRILLE);
   }
   for (const u of [.06,split/2,split,5.66,7.48,w-.06]) {
     const bottom = u>split ? .95 : 0;

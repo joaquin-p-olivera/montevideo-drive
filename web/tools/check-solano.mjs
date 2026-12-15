@@ -44,6 +44,22 @@ assert.ok(finish.array.every(Number.isFinite));
 const kinds = Array.from({length: parts.count}, (_,i) => finish.getX(i));
 assert.equal(kinds.filter(v => v === 2).length,8);
 assert.equal(kinds.filter(v => v === 3).length,35);
+assert.equal(kinds.filter(v => v === 5).length,1);
+const grilles = meshes.at(-3);
+assert.equal(grilles.count,5);
+const exposed = glass.geometry.attributes.exposedGlass;
+assert.equal(exposed.count,glass.count);
+const closed = [];
+for (let i=0;i<glass.count;i++) {
+  if (!exposed.getX(i)) continue;
+  const m = new THREE.Matrix4();
+  glass.getMatrixAt(i,m);
+  if (m.elements[5] < 1.5) continue;
+  const [x,y,z] = new THREE.Vector3().setFromMatrixPosition(m).toArray();
+  const s = -.59271852*(x+33.72234)+.80540968*(-z-116.12997);
+  closed.push([s<39.45 ? 'left' : 'right', Math.round((y-city.buildings[980][0])*10)/10]);
+}
+assert.deepEqual(closed,[['right',8.4],['right',8.4],['left',11.6],['left',11.6]]);
 assert.ok(parts.material.normalMap.isTexture);
 for (const mesh of meshes) {
   assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
@@ -107,15 +123,29 @@ const pharmacy = sign.userData.labels.flatMap((label,i) => {
   return [center.y - ground.heightAt(center.x,-center.z)];
 });
 assert.ok(pharmacy.length === 4 && pharmacy.every(h => h > 3 && h < 4.3));
-assert.ok(glass.count > 0 && parts.count + glass.count < 90 * new Set(parts.userData.solanoAnchors).size);
+assert.ok(glass.count > 0 && parts.count + glass.count + grilles.count < 90 * new Set(parts.userData.solanoAnchors).size);
 assert.ok(glass.instanceMatrix.array.every(Number.isFinite));
 assert.ok(parts.instanceMatrix.array.every(Number.isFinite));
-console.log(new Set(parts.userData.solanoAnchors).size, "buildings,", parts.count + glass.count, "instances");
+console.log(new Set(parts.userData.solanoAnchors).size, "buildings,", parts.count + glass.count + grilles.count, "instances");
 const yards = JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url))).houses;
 const originalYards = structuredClone(yards);
 const adjusted = pruneSolanoHouses(yards,meshes,ground);
 assert.equal(adjusted.fences.filter(p=>p[6]===3).length,2);
 assert.equal(adjusted.gates.length,pruneSolanoHouses(yards).gates.length-2);
+// Drop just the first endpoint of 980. Its party wall still matches, but
+// only the neighbouring courtyard should replace its street boundary.
+const fallback = await loadCity('../public/assets');
+const {wall_pos,wall_bld} = fallback.arrays;
+for (let i=0;i<wall_bld.length;i++) {
+  if (wall_bld[i]===980 && Math.hypot(wall_pos[i*3]+66.75,wall_pos[i*3+1]-135.03)<.5)
+    wall_bld[i]=0;
+}
+const partial = solanoDetails(fallback,new Ground(fallback));
+assert.equal(partial.at(-1).userData.solanoAnchors.filter(id=>id===980).length,1);
+const retained = pruneSolanoHouses(yards,partial,ground);
+assert.equal(retained.gates.length,adjusted.gates.length+1);
+assert.equal(retained.fences.length,adjusted.fences.length+2);
+assert.deepEqual(retained.garages,adjusted.garages);
 assert.deepEqual(yards,originalYards);
 // Changing views must not assign the first visible instance another
 // building's material. A scalar stream also exercises street plate IDs.
