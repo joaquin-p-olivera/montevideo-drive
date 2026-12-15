@@ -235,15 +235,25 @@ def vegetation_order(items,chm,bounds):
     return others+keep+infer,suppressed
 
 
+def polygonal_surface(geometry):
+    """Discard zero-area clipping fragments before measuring a curb boundary.
+
+    GEOS returns no boundary for mixed GeometryCollections. Urban triangle
+    export already ignores non-polygonal fragments; use that same area here.
+    """
+    if geometry.is_empty or geometry.geom_type in ("Polygon","MultiPolygon"): return geometry
+    return u.union_polygons([geometry])
+
+
 def position_candidate(item,road,walks,buildings):
     """Return retained position or a reason. Never silently move a source far."""
+    road,walks=polygonal_surface(road),polygonal_surface(walks)
     p=Point(*item["positionXY"]); q=p; kind=item["kind"]
     inferred=item["evidence"]=="inferred-lidar-canopy"
     if buildings.buffer(.15).covers(p): return None,"building-overlap"
     if not road.is_empty and road.contains(p):
-        depth=road.boundary.distance(p)
         if kind=="container":
-            if depth>3.: return None,"container-deep-in-road"
+            if road.boundary.distance(p)>3.: return None,"container-deep-in-road"
         elif inferred:
             return None,"inferred-canopy-on-road"
         elif kind in MAX_MOVE:
@@ -280,6 +290,7 @@ def prototype_for(item):
 
 
 def allocate(items,areas,road,walks,buildings,lines):
+    road,walks=polygonal_surface(road),polygonal_surface(walks)
     instances={sid:[] for sid in areas}; unplaced=[]; outside=0; seen=set(); placed=[]
     for item in sorted(items,key=lambda x:(x["evidence"]=="inferred-lidar-canopy",x["kind"]!="palm",x["id"])):
         if item["id"] in seen:
@@ -350,6 +361,7 @@ def reference_evidence(areas,reference=REF):
 
 
 def validate(instances,areas,road,walks,buildings):
+    road,walks=polygonal_surface(road),polygonal_surface(walks)
     ids=[]; failures=[]; shifts=[]; heights=[]
     for owner,items in instances.items():
         a=areas[owner];origin=a["meta"]["origin"]
