@@ -1,3 +1,4 @@
+import { animateCrown } from './canopy.js';
 // Palms from the IM palm inventory (species and position), height from the LiDAR canopy model.
 // Species: 0 Washingtonia robusta (tall slim trunk, small fan crown, dry-frond skirt), 1 Phoenix canariensis
 // (thick trunk, big arching pinnate crown), 2 Trachycarpus fortunei (small fan palm), 3 Syagrus romanzoffiana
@@ -46,9 +47,14 @@ function frondGeometry(rise, droop, width, segments = 8) {
     const t = i / segments;
     const x = t, y = rise * t - droop * t * t;
     const w = width * Math.sin(Math.PI * Math.min(1, t * 1.1 + 0.08)) * 0.5;
-    pos.push(x, y, -w, x, y, w);
-    uv.push(0, t, 1, t);
-    if (i < segments) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    // Fold each side down from the central spine.
+    const twist=w*.17*Math.sin(4*t);
+    pos.push(x,y-.32*w-twist,-w, x,y,0, x,y-.32*w+twist,w);
+    uv.push(0,t,.5,t,1,t);
+    if (i<segments) for (let side=0;side<2;side++) {
+      const k=i*3+side;
+      idx.push(k,k+1,k+3,k+1,k+4,k+3);
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -66,6 +72,13 @@ function crownGeometry(n, rise, droop, width, tilt) {
     const g = frondGeometry(rise * (0.8 + 0.4 * ((i * 37) % 10) / 10), droop * (0.85 + 0.3 * ((i * 53) % 10) / 10), width);
     g.rotateZ(tilt * (((i * 17) % 7) / 7 - 0.3) + (i%4===0 ? .74 : 0));
     g.rotateY(a);
+    const colors=[];
+    for(let j=0;j<g.attributes.position.count;j++){
+      const t=g.attributes.uv.getY(j);
+      const tone=(.61+.39*t)*(.87+.26*((i*17)%11)/10);
+      colors.push(tone*(1+.24*t),tone,tone*.89);
+    }
+    g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
     parts.push(g);
   }
   return mergeGeometries(parts);
@@ -124,9 +137,11 @@ export function buildPalms(palms) {
     const trunkGeo = new THREE.CylinderGeometry(sp.tr * 0.85, sp.tr * 1.15, 1, 10, 4).translate(0, 0.5, 0);
     const trunk = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: sp.trunk, map:bark, roughness: 0.95 }), mine.length);
     const crownGeo = crownGeometry(sp.n, sp.rise, sp.droop, sp.width, 0.5);
-    const leafMat = new THREE.MeshStandardMaterial({ color: sp.leaf, map: sp.fan ? tex.fan : tex.pin, alphaTest: 0.45,
+    const leafMat = new THREE.MeshStandardMaterial({ vertexColors:true, color: sp.leaf, map: sp.fan ? tex.fan : tex.pin, alphaTest: 0.45,
       side: THREE.DoubleSide, roughness: 0.75 });
     const crown = new THREE.InstancedMesh(crownGeo, leafMat, mine.length);
+    animateCrown(crown);
+    crown.userData.noAO=true;
     let skirt = null;
     if (sp.skirt) {
       // dry fronds hanging under the crown (Washingtonia "petticoat")
@@ -139,11 +154,13 @@ export function buildPalms(palms) {
       q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), lean);
       m.compose(toThree(x, y, z - 0.2), q, s.set(1, Math.max(crownH, 1) + 0.2, 1));
       trunk.setMatrixAt(i, m);
+      // The crown must meet the top of the leaning shaft.
+      const top=toThree(x,y,z-.2).add(new THREE.Vector3(0,crownH+.2,0).applyQuaternion(q));
       q.setFromAxisAngle(up, (i * 2.399) % (Math.PI * 2));
-      m.compose(toThree(x, y, z + crownH), q, s.set(sp.cr, sp.cr, sp.cr));
+      m.compose(top, q, s.set(sp.cr, sp.cr, sp.cr));
       crown.setMatrixAt(i, m);
       if (skirt) {
-        m.compose(toThree(x, y, z + crownH), q, s.set(1, Math.min(crownH * 0.23, 2.5), 1));
+        m.compose(top, q, s.set(1, Math.min(crownH * 0.23, 2.5), 1));
         skirt.setMatrixAt(i, m);
       }
     });

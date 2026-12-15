@@ -1,5 +1,7 @@
 # Exteriores de Buceo
 
+[Ómnibus de Rivera, flota y vegetación](flota-verde/)
+
 [Iluminación, materiales, vegetación y vehículos en Ultra](graficos/)
 
 [Frentes de Ramos, Asamblea, Verdi, Arrascaeta y Rivera](manzanas/)

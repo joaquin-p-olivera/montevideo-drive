@@ -16,7 +16,7 @@ function noise3(x, y, z) {
 
 // One reusable spray of leaves. Fine stems connect the outer leaves rather
 // than leaving a solid disc in the centre of every foliage card.
-function leafTexture() {
+function leafTexture(shape) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
   const ctx = canvas.getContext('2d');
@@ -30,15 +30,23 @@ function leafTexture() {
     ctx.strokeStyle='#847451';
     ctx.lineWidth=3;
     ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(length*.5,0,length,bend); ctx.stroke();
-    for (let j=0; j<30; j++) {
+    const compound=shape==='spreading';
+    for (let j=0; j<(compound?44:30); j++) {
       const f = .12+.88*Math.sqrt(rnd());
       const g = Math.floor(160+95*rnd());
       ctx.save();
       ctx.translate(f*length, f*f*bend+(rnd()-.5)*51);
       ctx.rotate((j%2 ? -1 : 1)*(.32+rnd()*1.3));
-      ctx.scale(.5+.6*rnd(),.55+.55*rnd());
+      ctx.scale(.5+.6*rnd(),(.55+.55*rnd())*(compound?.66:shape==='column'?1.12:1));
       ctx.fillStyle='rgb('+g+','+g+','+Math.floor(g*.88)+')';
-      ctx.beginPath(); ctx.moveTo(-8,0); ctx.quadraticCurveTo(6,-16,24,0); ctx.quadraticCurveTo(6,15,-8,0); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-8,0);
+      if (shape==='column') {
+        for(const [u,v] of [[-6,-10],[1,-8],[5,-14],[8,-6],[22,0],[8,6],[5,14],[1,8],[-6,10]]) ctx.lineTo(u,v);
+      } else {
+        ctx.quadraticCurveTo(6,-16,24,0);
+        ctx.quadraticCurveTo(6,15,-8,0);
+      }
+      ctx.fill();
       ctx.strokeStyle='rgba(255,255,213,.36)'; ctx.lineWidth=1.3;
       ctx.beginPath(); ctx.moveTo(-7,0); ctx.lineTo(18,0); ctx.stroke();
       ctx.restore();
@@ -51,7 +59,7 @@ function leafTexture() {
   return t;
 }
 
-function crownGeometry(near) {
+function crownGeometry(near,shape) {
   let seed = 17;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const cards = [];
@@ -61,7 +69,15 @@ function crownGeometry(near) {
     const a = (i%6)*Math.PI/3;
     const dir = new THREE.Vector3(Math.cos(a)*.48+rnd()-.5,rnd()*1.5-.72,Math.sin(a)*.48+rnd()-.5).normalize();
     const center = dir.clone().multiplyScalar(.36+.48*Math.cbrt(rnd()));
-    const size = .47+.34*rnd();
+    if(shape==='spreading'){
+      center.y=.74*center.y+.1-.18*(center.x**2+center.z**2);
+    } else if(shape==='column'){
+      center.x*=.78; center.z*=.78;
+    } else if(shape==='spire'){
+      const taper=.57-.44*center.y;
+      center.x*=taper; center.z*=taper;
+    }
+    const size = (.47+.34*rnd())*(shape==='spire'?.74:1);
     const g = new THREE.PlaneGeometry(size,size,near?2:1,1);
     const p = g.attributes.position, n = g.attributes.normal;
     if (near) for (const j of [1,4]) p.setZ(j,.12*size);
@@ -70,7 +86,8 @@ function crownGeometry(near) {
     const col = [];
     for (let j=0; j<p.count; j++) {
       const v = new THREE.Vector3().fromBufferAttribute(p,j).normalize();
-      p.setY(j,Math.max(-1,Math.min(1,p.getY(j))));
+      const edge=Math.min(1,1/Math.max(.01,Math.hypot(p.getX(j),p.getZ(j))));
+      p.setXYZ(j,p.getX(j)*edge,Math.max(-1,Math.min(1,p.getY(j))),p.getZ(j)*edge);
       n.setXYZ(j,v.x,v.y,v.z);
       const light = .42+.58*THREE.MathUtils.smoothstep(p.getY(j),-1,.86);
       const sunTip=THREE.MathUtils.smoothstep(p.getY(j),.1,1);
@@ -188,17 +205,58 @@ export function pruneTrees(trees, signals = []) {
   });
 }
 
+export function treeShape(species) {
+  if(species==='Ejemplar seco') return 'bare';
+  if(['Tipa','Jacaranda','Paraiso','Parasol de la China'].includes(species)) return 'spreading';
+  if(['Platano','Arce negundo'].includes(species)) return 'column';
+  if(['Cipres calvo','Cipres piramidal'].includes(species)) return 'spire';
+  return 'round';
+}
+
+function distant(source, geometry) {
+  const far=new THREE.InstancedMesh(geometry,source.material,source.count);
+  far.customDepthMaterial=source.customDepthMaterial;
+  far.instanceMatrix.copy(source.instanceMatrix);
+  far.instanceColor=source.instanceColor?.clone() ?? null;
+  far.name=source.name;
+  far.castShadow=far.receiveShadow=true;
+  source.userData.instanceLOD={near:true,distance:85};
+  far.userData.instanceLOD={near:false,distance:85};
+  return far;
+}
+
 function buildTrees(trees, speciesColors) {
-  const leafMat = new THREE.MeshStandardMaterial({ map: leafTexture(), vertexColors: true, alphaTest: 0.34,
+  // Trunks share one geometry and two LOD batches across all species.
+  const trunk=new THREE.InstancedMesh(trunkGeometry(true),barkMaterial(),trees.length);
+  trunk.name='tree-trunks';
+  trunk.castShadow=trunk.receiveShadow=true;
+  const q=new THREE.Quaternion(), m=new THREE.Matrix4();
+  const groups=new Map();
+  for (const [i,tree] of trees.entries()) {
+    const [x,y,z,h,r,kind]=tree;
+    const girth=Math.min(.9+h*.13,r*1.1);
+    q.setFromAxisAngle(UP,(x*2.399+y*.17)%(Math.PI*2));
+    m.compose(toThree(x,y,z-.2),q,new THREE.Vector3(girth,h,girth));
+    trunk.setMatrixAt(i,m);
+    const shape=treeShape(kind);
+    if(shape==='bare') continue;
+    if(!groups.has(shape)) groups.set(shape,[]);
+    groups.get(shape).push(tree);
+  }
+  const crowns=[...groups].flatMap(([shape,group])=>treeGroup(group,speciesColors,shape));
+  return [trunk,distant(trunk,trunkGeometry(false)),...crowns];
+}
+
+function treeGroup(trees, speciesColors,shape) {
+  const leafMat = new THREE.MeshStandardMaterial({ map: leafTexture(shape), vertexColors: true, alphaTest: 0.34,
     side: THREE.DoubleSide, roughness: 0.9 });
-  const crown = new THREE.InstancedMesh(crownGeometry(true), leafMat, trees.length);
+  const crown = new THREE.InstancedMesh(crownGeometry(true,shape), leafMat, trees.length);
   animateCrown(crown);
-  const trunk = new THREE.InstancedMesh(trunkGeometry(true), barkMaterial(), trees.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
   trees.forEach(([x, y, z, h, r, kind, clearance = 0], i) => {
     // vertical half-size: never lower the crown below the clearance
     const rv = Math.max(1.1, Math.min(r, h * 0.42, (h - clearance) / 2));
-    const rot = (i * 2.399) % (Math.PI * 2);
+    const rot = (x*2.399+y*.17) % (Math.PI * 2);
     q.setFromAxisAngle(UP, rot);
     const jitter = 0.85 + ((i * 7919) % 100) / 330;
     m.compose(toThree(x, y, z + h - rv), q, new THREE.Vector3(r * jitter, rv, r * (1.9 - jitter)));
@@ -208,27 +266,10 @@ function buildTrees(trees, speciesColors) {
     // Mapillary: Buceo's street trees read dark olive (about 80,95,68 sRGB in the photos), not bright green
     c.setRGB(base[0] * v * 1.63, base[1] * v * 1.22, base[2] * v * 0.88);
     crown.setColorAt(i, c);
-    // trunk girth follows tree height, not crown spread (a wide crown does not mean a fat trunk)
-    const girth = Math.min(0.9 + h * 0.13, r * 1.1);
-    m.compose(toThree(x, y, z - 0.2), q, new THREE.Vector3(girth, h, girth));
-    trunk.setMatrixAt(i, m);
   });
   crown.castShadow = true; crown.receiveShadow = true;
-  trunk.castShadow = true; trunk.receiveShadow = true;
   crown.name = 'tree-crowns';
-  trunk.name = 'tree-trunks';
-  function distant(source, geometry) {
-    const far=new THREE.InstancedMesh(geometry,source.material,source.count);
-    far.customDepthMaterial=source.customDepthMaterial;
-    far.instanceMatrix.copy(source.instanceMatrix);
-    far.instanceColor=source.instanceColor?.clone() ?? null;
-    far.name=source.name;
-    far.castShadow=far.receiveShadow=true;
-    source.userData.instanceLOD={near:true,distance:85};
-    far.userData.instanceLOD={near:false,distance:85};
-    return far;
-  }
-  return [crown, trunk, distant(crown,crownGeometry(false)), distant(trunk,trunkGeometry(false))];
+  return [crown,distant(crown,crownGeometry(false,shape))];
 }
 
 function lampArmDirection(ground, x, y) {

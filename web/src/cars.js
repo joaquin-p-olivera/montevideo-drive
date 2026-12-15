@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildCarModel } from './carmodels.js';
 
-export const CAR_MODELS = ['sedan', 'suv', 'van', 'truck', 'taxi'];
+export const CAR_MODELS = ['sedan', 'suv', 'van', 'truck', 'taxi', 'hatch', 'wagon'];
 export const CAR_COLORS = [0xe9e9e6, 0xb4b7ba, 0x16181b, 0x4b4e53, 0x9e1b1b, 0x1d3f75, 0xc9b99a, 0x2f4a3a];
 const PART_KEYS = ['paint', 'body', 'front', 'rear', 'glass', 'plate', 'contact'];
 
@@ -54,7 +54,7 @@ function splitModel(root) {
 }
 
 // Montevideo-like fleet built procedurally (carmodels.js); the Kenney models remain as a fallback.
-const PROCEDURAL = { sedan: 'sedan', suv: 'suv', van: 'van', truck: 'pickup', taxi: 'hatch' };
+const PROCEDURAL = { sedan: 'sedan', suv: 'suv', van: 'van', truck: 'pickup', taxi: 'hatch', hatch: 'hatch', wagon: 'wagon' };
 
 export async function loadCarModels(base = './models') {
   if (!location.search.includes('kenney')) {
@@ -69,7 +69,7 @@ export async function loadCarModels(base = './models') {
   }
   const loader = new GLTFLoader();
   const models = {};
-  await Promise.all(CAR_MODELS.map(async (name) => {
+  await Promise.all(CAR_MODELS.filter(name=>!['hatch','wagon'].includes(name)).map(async (name) => {
     try {
       const gltf = await loader.loadAsync(`${base}/${name}.glb`);
       models[name] = splitModel(gltf.scene);
@@ -148,4 +148,44 @@ export class CarFleet {
   }
 
   commit() { for (const m of this.meshes) m.instanceMatrix.needsUpdate = true; }
+}
+
+// Moving cars cannot share the static culler's snapshot. Pack visible LODs
+// from their live poses and preserve colour and plate by original slot.
+export class MovingFleet {
+  constructor(model,colors) {
+    this.colors=colors.map(c=>new THREE.Color(c));
+    this.batches=[model,model.far].filter(Boolean).map(geometry=>{
+      const fleet=new CarFleet(geometry,colors.length,{colors});
+      const plate=fleet.meshes.find(m=>m.name==='vehicle-plate')?.geometry.attributes.plateIndex;
+      return {fleet,plate,used:0};
+    });
+    this.meshes=this.batches.flatMap(b=>b.fleet.meshes);
+    this.tiles=this.batches[0].plate?.array.slice();
+    this.distant=new Uint8Array(colors.length);
+  }
+
+  setPose(id,x,y,z,heading,eye) {
+    const far=eye && this.batches.length>1 &&
+      (x-eye.x)**2+(y+eye.z)**2+(z-eye.y)**2>(this.distant[id]?48:55)**2;
+    this.distant[id]=far?1:0;
+    const batch=this.batches[this.distant[id]];
+    const i=batch.used++;
+    batch.fleet.setPose(i,x,y,z,heading);
+    batch.fleet.paint?.setColorAt(i,this.colors[id]);
+    if(batch.plate) batch.plate.setX(i,this.tiles[id]);
+  }
+
+  commit() {
+    for (const batch of this.batches) {
+      const {fleet,plate,used}=batch;
+      for(const mesh of fleet.meshes) mesh.count=used;
+      if(used){
+        if(plate) plate.needsUpdate=true;
+        if(fleet.paint) fleet.paint.instanceColor.needsUpdate=true;
+        fleet.commit();
+      }
+      batch.used=0;
+    }
+  }
 }

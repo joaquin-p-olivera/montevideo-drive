@@ -1,3 +1,4 @@
+import { vergeGrass } from './verge-grass.js';
 import { canopyTime } from './canopy.js';
 import { detailSun, followSun, urbanLight } from './urban-light.js';
 import { streetReflections } from './street-reflections.js';
@@ -295,6 +296,8 @@ async function main() {
   scene.add(...buildRamblaWall(props.rambla, ground), ...buildParador(ground));
   const contact = ULTRA ? streetContact(city, props) : null;
   const terrainMesh = buildTerrain(city, ground, ortho, contact);
+  const grass=(DESKTOP || params.has('grass')) ? vergeGrass(ground,ortho) : null;
+  if(grass) scene.add(grass.mesh);
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
   city.rambla = props.rambla;   // promenade outline: rambla paving in buildStreets
   const residential = verdiWalls(surveyed);
@@ -319,7 +322,8 @@ async function main() {
   if (!ULTRA) reflectSkyline(carMaterials.glass,ground,uniforms.uNight);
   scene.add(...propSet.meshes);
   scene.add(...lights.meshes);
-  const traffic = new Traffic(props.network || [], models, lights, Number(params.get('traffic') ?? 12), ground);
+  const traffic = new Traffic(props.network || [], models, lights, Number(params.get('traffic') ?? 12), ground, props.stops,
+    params.has('bus') ? params.get('bus')==='1' : undefined);
   if (traffic.meshes.length) scene.add(...traffic.meshes);
   const people = new Pedestrians(props.walkways || [], Number(params.get('people') ?? (DESKTOP ? 160 : 70)));
   scene.add(...people.meshes);
@@ -485,11 +489,12 @@ async function main() {
     const jump = camera.position.distanceTo(lastCull) > 15;
     // Fixed camera tests must not reuse the previous view between culling ticks.
     culler.update(camera, dt, jump || TEST_MODE);
+    grass?.update(camera.position);
     if (jump) lastCull.copy(camera.position);
     sea.userData.update(elapsed, atmosphere.sunDir, atmosphere.sun.color);
     terrainMesh.material.userData.uTime.value = elapsed;
     lights.update(elapsed);
-    traffic.update(dt, elapsed);
+    traffic.update(dt, elapsed, camera.position);
     people.update(dt, elapsed, camera);
     atmosphere.follow(camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(60)));
     if(closeSun) followSun(closeSun,atmosphere,camera.position);
