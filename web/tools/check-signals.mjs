@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {buildRoadSigns, clearVerdiApproach, resolveSigns} from '../src/road-signs.js';
 import {TrafficLights} from '../src/traffic.js';
 import {plateLines, buildFurniture, buildMedians} from '../src/furniture.js';
 import {Ground, loadCity} from '../src/data.js';
@@ -64,6 +65,18 @@ assert.deepEqual(plateLines('CIRC INT SIN DENOM'),[]);
 globalThis.document = {createElement:()=>({getContext:()=>({scale(){},fillRect(){},fillText(){}})})};
 // No inferred PARE beside the central divider in the signalized approach.
 assert.ok(!props.furniture.stops.some(s=>Math.hypot(s.x-66.7,s.y+57.64)<3));
+const {posts, furniture} = resolveSigns(props.furniture);
+assert.equal(furniture.stops.length,33);
+assert.equal(posts.filter(p=>p.panels.includes('yield')).length,4);
+assert.deepEqual(posts.flatMap(p=>p.panels.filter(Number.isInteger)),[45,45,60,60,60]);
+for (const {x,y} of [...posts,...furniture.stops]) {
+  assert.ok(!onRoad(x,y), 'sign on roadway '+x+','+y);
+}
+for (const {x,y} of posts) {
+  onRoad(x,y);
+  assert.ok(ray.intersectObject(walk).length>0,'post outside mapped sidewalk '+x+','+y);
+}
+assert.equal(props.cars.filter(c=>!clearVerdiApproach(c)).length,1);
 const names = props.furniture.names;
 const plates = buildFurniture({names}).find(m => m.name === 'street-name-plates');
 const keys = names.flatMap(s=>[s.a,s.b]).filter(n=>plateLines(n).length);
@@ -71,3 +84,15 @@ const rows = [...new Set(keys)];
 assert.equal(plates.count,134);
 for (let i=0; i<plates.count; i++) assert.equal(rows[plates.geometry.attributes.aRow.getX(i)],keys[i]);
 console.log(plates.count,'plates on',names.length,'posts');
+
+globalThis.document = {createElement:()=>({getContext:()=>new Proxy({}, {get:()=>()=>{}})})};
+const [poles,panels,bump] = buildRoadSigns(new Ground(city),posts);
+for (const mesh of [poles,panels,bump]) assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
+let index=0;
+for (const {travel,panels:kinds} of posts) for (const kind of kinds) {
+  const n=new THREE.Vector3().fromBufferAttribute(panels.geometry.attributes.normal,index);
+  assert.ok(n.dot(new THREE.Vector3(-Math.cos(travel),0,Math.sin(travel)))>.999);
+  index += typeof kind==='number' ? 32 : kind==='yield' ? 3 : 4;
+}
+assert.equal(index,panels.geometry.attributes.position.count);
+console.log(posts.length,'surveyed posts,',furniture.stops.length,'remaining inferred stops');
