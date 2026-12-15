@@ -34,7 +34,7 @@ def mapillary():
     for x in range(x0, x1+1):
         for y in range(y0, y1+1):
             url = f"https://tiles.mapillary.com/maps/vtp/mly_map_feature_traffic_sign/2/14/{x}/{y}"
-            req = Request(url, headers={"Authorization": "OAuth " + os.environ["MAPILLARY_ACCESS_TOKEN"]})
+            req = Request(url + "?" + urlencode({"access_token": os.environ["MAPILLARY_ACCESS_TOKEN"]}))
             with urlopen(req, timeout=60) as res:
                 layers = decode(res.read(), default_options={"y_coord_down": True})
             for layer in layers.values():
