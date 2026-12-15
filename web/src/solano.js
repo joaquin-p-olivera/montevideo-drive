@@ -20,6 +20,11 @@ const steel = 0x515154, glass = 0x364551, rust = 0x933e30;
 // Endpoints from projected LoD walls. Each builder works in its own wall plane.
 // Positive depth points out into the street. No changes to roof or collision data.
 const elevations = [
+  // Verdi / Arrascaeta. The brick corner steps back before the long east wing.
+  [607,23.08,188,14.95,191.45,22.20,verdiReturn,-1,22.19],
+  [607,14.95,191.45,14.48,197.32,22.19,verdiReturn,-1,22.32],
+  [608,13.09,204.71,13.75,236.37,30.85,verdiFence,-1],
+  [745,-14.8,191.77,-5.13,193.02,25.88,verdiSide,-1,25.74],
   // Diamantis. Different terrain heights, same podium elevation (~14.8 m).
   [725,123.98,12.67,121.46,31.30,1.59,diamantis,-1,1.57],
   [606,118.25,52.53,115.79,69.35,4.18,diamantis,-1],
@@ -1272,6 +1277,7 @@ function podium(box,bay,w) {
     box(u+step/2,-5,.91,.36,3.7,.33,0x807b76,PLASTER);
     box(u,-1.16,1.12,.022,1.11,.025,0x656361);
   }
+  if (!bay) return;
   // Glass guard along the open terrace between towers.
   box(w/2,0,.9,w,1.01,.045,railingGlass);
   box(w/2,1,.90,w,.055,.075,steel);
@@ -1279,7 +1285,7 @@ function podium(box,bay,w) {
 }
 
 function diamantis(box,bay,w) {
-  podium(box,bay,w);
+  podium(box,null,w);
   const n=Math.round(w/1.62);
   box(w/2,0,.22,w,4.9,1.10,glass);
   for(let i=0;i<=n;i++){
@@ -1306,4 +1312,62 @@ export function riveraPalms(surveyed, ground, palms) {
     result.push([x,y,ground.heightAt(x,y)-.15,10,0]);
   }
   return result;
+}
+
+// Mapillary 3838457706222486, 499708051154648 and 1149618908776783.
+// The brick above the undercroft projects past the dark grilles below.
+function verdiReturn(box,bay,w) {
+  box(w/2,-.55,.12,w,3.72,.28,0x403838);
+  box(w/2,3.17,.14,w,18.93,.35,0x975d49,BRICK);
+  box(w/2,3.05,.21,w,.15,.52,0x594339);
+  for(let j=0;j<6;j++){
+    const z=4.06+j*3.0;
+    for(const u of [w*.23,w*.74]){
+      const wide=u>w/2;
+      box(u,z,.34,wide?1.8:1.02,1.36,.09,0xbab9b1,METAL);
+      box(u,z+.055,.395,wide?1.68:.91,1.25,.04,glass);
+      box(u,z+.055,.43,.047,1.25,.045,0xbab9b1,METAL);
+    }
+  }
+  verdiFence(box,bay,w);
+}
+
+function verdiFence(box,bay,w,sign,threshold=()=>0) {
+  const n=Math.ceil(w/3.1);
+  for(let i=0;i<n;i++){
+    const u=w*(i+.5)/n, z=threshold(u);
+    box(u,z-.43,.91,w/n,.68,.22,0x796f69);
+    box(u,z+.23,.91,w/n,1.67,.07,steel,GRILLE);
+    box(w*i/n,z,.91,.085,1.98,.085,steel);
+  }
+}
+
+// White return on Arrascaeta, above the grey base in 1501799793668940.
+function verdiSide(box,bay,w){
+  box(w/2,-.4,.36,w,4.16,1.01,0x707477);
+  box(w/2,3.76,.36,w,21.91,1.01,0xd3d2ca);
+  for(const u of [w*.26,w*.73]){
+    bay(u,2.43,2.06,1,.91,3);
+    box(u,2.43,1.03,2.06,1,.04,steel,GRILLE);
+  }
+  for(let j=0;j<7;j++){
+    const z=3.76+j*3.1;
+    box(w/2,z,.5,w,.68,1.08,0x93989e);
+    bay(w*.32,z+.82,2.46,1.88,.91,3);
+  }
+}
+
+// Only suppress procedural shops and slab balconies on the observed
+// street elevations. Keep the original walls, roof and unseen returns.
+export function verdiWalls(surveyed) {
+  const ids=surveyed.find(m=>m.userData.solanoAnchors)?.userData.solanoAnchors || [];
+  const matched=new Set(ids.filter(id=>[607,608,745].includes(id)));
+  return (id,x,y)=>{
+    if (!matched.has(id)) return false;
+    const dx=x-origin[0], dy=y-origin[1];
+    const s=dx*north[0]+dy*north[1], t=dx*north[1]-dy*north[0];
+    if (id===745) return t<194 || (s>-6 && t<211);
+    if (id===607) return t<193 || s<18;
+    return s<14.5;
+  };
 }

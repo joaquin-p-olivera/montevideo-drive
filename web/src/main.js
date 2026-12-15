@@ -27,7 +27,7 @@ import { setupTouch, DynamicResolution } from './touch.js';
 import { buildFurniture, buildMedians, buildCables } from './furniture.js';
 import { buildBuildingDetails } from './bdetails.js';
 import { buildPalms } from './palms.js';
-import { solanoDetails, pruneSolanoHouses, riveraPalms } from './solano.js';
+import { solanoDetails, pruneSolanoHouses, riveraPalms, verdiWalls } from './solano.js';
 import { buildHouses } from './houses.js';
 import { buildLampMap, attachLampLight, lampUniforms } from './lamplight.js';
 import { retainingWalls } from './retaining.js';
@@ -280,7 +280,8 @@ async function main() {
   const terrainMesh = buildTerrain(city, ground, ortho, contact);
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
   city.rambla = props.rambla;   // promenade outline: rambla paving in buildStreets
-  const streetscape = [...buildBuildings(city, ortho, uniforms), ...buildStreets(city, contact), buildBalconies(city)];
+  const residential = verdiWalls(surveyed);
+  const streetscape = [...buildBuildings(city, ortho, uniforms, residential), ...buildStreets(city, contact), buildBalconies(city,residential)];
   scene.add(...streetscape);
   const reflectShops = ULTRA && shopReflections(scene, camera, scene.getObjectByName('Solano shop glazing'),
     [...streetscape, ...surveyed, atmosphere.sun, atmosphere.hemi, atmosphere.sky]);
