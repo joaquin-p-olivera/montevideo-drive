@@ -47,6 +47,7 @@ export function followSun(light,atmosphere,eye) {
   light.position.copy(target).addScaledVector(atmosphere.sunDir,360);
   light.color.copy(atmosphere.sun.color);
   light.intensity=atmosphere.sun.intensity;
+  light.shadow.radius=1.5+(atmosphere.climate?.fill ?? 0);
 }
 
 const vertexShader=`varying vec2 vUv;
@@ -78,7 +79,7 @@ void main(){
   vec3 ray=normalize(p);
   float reach=1.-smoothstep(30.,68.,-p.z);
   vec3 indirect=vec3(0.);
-  float occlusion=0.;
+  float occlusion=0., corner=0.;
   if(bounce>0.){
     vec2 dir=vec2(.8,.6);
     for(int i=0;i<12;i++){
@@ -91,9 +92,13 @@ void main(){
       if(d<.025 || d>3.5) continue;
       vec3 l=delta/d;
       float visible=max(dot(n,l)-.055,0.)*(1.-smoothstep(.12,3.5,d));
+      // Two local radii supplement the wide GTAO pass at window
+      // reveals, tyres and curb edges. Reject distant silhouettes.
+      corner+=visible*(.42+.58*(1.-smoothstep(.04,.54,d)));
       vec3 emit=texture2D(normals,uv).xyz*2.-1.;
       indirect+=min(texture2D(tDiffuse,uv).rgb,vec3(2.5))*visible*max(dot(emit,-l),0.);
     }
+    gl_FragColor.rgb*=1.-bounce*reach*min(.26,corner*.085);
     // Short sun contact rays supplement the filtered map at thin joints.
     vec3 sun=mat3(transpose(world))*sunlight;
     if(dot(n,sun)>.08 && daylight>.05){
@@ -105,7 +110,7 @@ void main(){
         occlusion=max(occlusion,smoothstep(.025,.09,gap)*(1.-smoothstep(.16,.36,gap)));
       }
     }
-    gl_FragColor.rgb+=reach*bounce*(indirect*sqrt(clamp(base.rgb,0.,1.))*.115-base.rgb*occlusion*.29*daylight);
+    gl_FragColor.rgb+=reach*bounce*(indirect*sqrt(clamp(base.rgb,0.,1.))*.15-base.rgb*occlusion*.29*daylight);
   }
   vec3 reflected=reflect(ray,n);
   float grazing=pow(1.-clamp(dot(n,-ray),0.,1.),3.);
@@ -113,6 +118,7 @@ void main(){
   float weight=reflection*reach*grazing*(up>.85?.11:.24);
   if(weight<.012 || reflected.z>-.02) return;
 
+  float previous=0.;
   for(int i=1;i<=16;i++){
     float stepLen=.08*float(i*i);
     vec3 q=p+n*.055+reflected*stepLen;
@@ -120,7 +126,16 @@ void main(){
     if(outside(uv)) break;
     float gap=pointAt(uv).z-q.z;
     if(gap>0.){
-      if(gap<.14+.14*stepLen){
+      // Refine the first depth crossing before accepting a reflection.
+      for(int j=0;j<4;j++){
+        float mid=(previous+stepLen)*.5;
+        vec3 testPoint=p+n*.055+reflected*mid;
+        vec2 candidate=projectPoint(testPoint);
+        float delta=pointAt(candidate).z-testPoint.z;
+        if(delta>0.){stepLen=mid;uv=candidate;gap=delta;}
+        else previous=mid;
+      }
+      if(gap<.09+.045*stepLen){
         float edge=1.-smoothstep(.37,.49,max(abs(uv.x-.5),abs(uv.y-.5)));
         vec3 hit=texture2D(normals,uv).rgb*2.-1.;
         vec3 radiance=min(texture2D(tDiffuse,uv).rgb,vec3(2.));
@@ -128,7 +143,7 @@ void main(){
       }
       break;
     }
-
+    previous=stepLen;
   }
 }`;
 
@@ -176,14 +191,44 @@ export function urbanLight(camera,gtao,params) {
   const resolve=new ShaderPass(new THREE.ShaderMaterial({vertexShader,fragmentShader:temporal,uniforms:{
     ...shared,tDiffuse:{value:null},history:{value:save.renderTarget.texture},previousVP:{value:previousVP},valid:{value:0},
   }}));
+  // Resolve first, then blur the display only. Never feed the shutter
+  // samples back into history. Motion is camera-only and opt-in.
+  const shutter=THREE.MathUtils.clamp(Number(params.get('blur'))||0,0,1);
+  const motion=new ShaderPass(new THREE.ShaderMaterial({vertexShader,uniforms:{
+    ...shared, previousVP:{value:previousVP}, valid:resolve.uniforms.valid, shutter:{value:shutter}
+  },fragmentShader:`
+    uniform sampler2D tDiffuse,depthBuffer;
+    uniform mat4 previousVP,world,inverseP;
+    uniform float valid,shutter;
+    varying vec2 vUv;
+    void main(){
+      vec4 col=texture2D(tDiffuse,vUv);
+      gl_FragColor=col;
+      if(valid<.5 || col.a>160.) return;
+      vec4 p=inverseP*vec4(vUv*2.-1.,texture2D(depthBuffer,vUv).r*2.-1.,1.);
+      vec4 old=previousVP*world*(p/p.w);
+      if(old.w<=0.) return;
+      vec2 drift=(.5+.5*old.xy/old.w-vUv)*shutter;
+      float radius=length(drift*vec2(textureSize(tDiffuse,0)));
+      if(radius<1.3) return;
+      drift*=min(1.,12./radius);
+      float total=1.;
+      for(int i=1;i<=6;i++){
+        vec4 sampleColor=texture2D(tDiffuse,vUv+drift*(float(i)/6.));
+        float w=1.-smoothstep(.03,.14,abs(sampleColor.a-col.a)/max(.3,col.a));
+        gl_FragColor.rgb+=sampleColor.rgb*w;
+        total+=w;
+      }
+      gl_FragColor.rgb/=total;
+    }`}));
   const jitter=[[.125,-.375],[-.125,.375],[.375,.125],[-.375,-.125]];
   let frame=0, width=0, height=0;
   const taa=enabled('taa') && (!params.has('test') || params.has('taa'));
   return {
-    hdr, passes:taa?[resolve,save]:[],
+    hdr, passes:taa?[resolve,save,...(shutter?[motion]:[])]:[],
     reset(){frame=0;},
     begin(atmosphere){
-      hdr.uniforms.daylight.value=1-atmosphere.night;
+      hdr.uniforms.daylight.value=(1-atmosphere.night)*(atmosphere.climate?.sun ?? 1);
       hdr.uniforms.sunlight.value.copy(atmosphere.sunDir);
       if(!taa) return;
       const target=save.renderTarget;

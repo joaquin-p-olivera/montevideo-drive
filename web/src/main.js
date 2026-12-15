@@ -1,3 +1,5 @@
+import { climates, exposure, filmLUT } from './weather.js';
+import { rainMirror, roadUniforms, loadDetail } from './rain.js';
 import { vergeGrass } from './verge-grass.js';
 import { canopyTime } from './canopy.js';
 import { detailSun, followSun, urbanLight } from './urban-light.js';
@@ -55,6 +57,9 @@ qualityMenu.addEventListener('change', () => {
   location.assign(url);
 });
 const ULTRA = QUALITY === 'ultra';
+const weatherMenu=document.getElementById('weather');
+weatherMenu.hidden=!ULTRA;
+weatherMenu.value=ULTRA && Object.hasOwn(climates,params.get('weather')) ? params.get('weather') : 'clear';
 const DESKTOP = ULTRA || QUALITY === 'high';
 const log = (...a) => console.info('[app]', ...a);
 
@@ -146,6 +151,8 @@ class Atmosphere {
   }
 
   setHour(hour) {
+    const climate=climates[weatherMenu.value];
+    this.climate=climate;
     const dir = sunDirection(hour);
     const elev = Math.asin(dir.y);
     const day = THREE.MathUtils.smoothstep(elev, -0.06, 0.12);
@@ -155,13 +162,19 @@ class Atmosphere {
     this.sky.material.uniforms.sunPosition.value.copy(dir);
     const su = this.sky.material.uniforms; // hazier, warmer sky near sunset
     su.rayleigh.value = 1.5 + 1.6 * golden; su.turbidity.value = 3.0 + 4.5 * golden; su.mieCoefficient.value = 0.0035 + 0.004 * golden;
+    if (ULTRA) {
+      su.cloudCoverage.value=climate.cloud;
+      su.cloudDensity.value=climate.density;
+      su.turbidity.value+=climate.fill*3;
+      roadUniforms.uWet.value=climate.rain;
+    }
     this.sky.visible = day > 0.02;
     const sunColor = new THREE.Color(0xffffff).lerp(new THREE.Color(0xffa860), golden * 0.85);
     this.sun.color.copy(sunColor);
     // Sun against sky light, measured on sunny Mapillary frames: asphalt in shade reads about a third of the
     // sunlit asphalt (sRGB), the game had two thirds. The sun is stronger and the sky light weaker by day (night
     // values unchanged), so lit surfaces keep their brightness and shadows deepen.
-    this.sun.intensity = 4.2 * day;
+    this.sun.intensity = 4.2 * day * climate.sun;
     if (day < 0.02) { // moonlight
       this.sun.color.set(0x8fa6d6);
       this.sun.intensity = 0.55;
@@ -174,16 +187,19 @@ class Atmosphere {
       this.up.crossVectors(this.sunDir, this.right);
     }
     // Approximate diffuse bounce from warm paving on downward-facing surfaces.
-    this.hemi.intensity = 0.3 + (ULTRA ? 0.19 : 0.03) * day;
+    this.hemi.intensity = 0.3 + (ULTRA ? 0.19 + climate.fill : 0.03) * day;
     if (ULTRA) this.hemi.groundColor.set(0x5a5040).lerp(new THREE.Color(0xb29e82), day);
     const dayFog = new THREE.Color(0xa9b9c6).lerp(new THREE.Color(0xe6c3a0), golden * 0.6);
     const fogColor = new THREE.Color(0x16223a).lerp(dayFog, day);
     this.scene.fog.color.copy(fogColor);
     this.scene.fog.density = 0.0005 + (DESKTOP ? 0.00062 : 0.0003) * day;
+    this.scene.fog.density*=climate.haze;
+    this.sun.shadow.radius=ULTRA ? 1.85+climate.fill : 1;
     fogUniforms.uFogSunDir.value.copy(this.sunDir);
     fogUniforms.uFogSunColor.value.copy(day > 0.02 ? new THREE.Color(0xffc488).lerp(new THREE.Color(0xfff0dc), 1 - golden) : fogColor);
     this.scene.background = day > 0.02 ? null : fogColor;
     this.renderer.toneMappingExposure = ULTRA ? 0.62 - day * (0.078 - golden * 0.07) : 0.62;
+    this.baseExposure=this.renderer.toneMappingExposure;
     // environment map from the sky (or a dark night color)
     this.skyScene.clear();
     if (day > 0.02) {
@@ -250,9 +266,9 @@ function buildMinimap(ground, onPick) {
 
 // Final look: gentle contrast curve, warm highlights / cool shadows, saturation and vignette (display space).
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uUltra: { value: Number(ULTRA) }, uWarm: { value: 1 }, uNight: { value: 0 } },
+  uniforms: { uFilm:{value:null}, tDiffuse: { value: null }, uUltra: { value: Number(ULTRA) }, uWarm: { value: 1 }, uNight: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uUltra; uniform float uWarm; uniform float uNight; varying vec2 vUv;
+  fragmentShader: `uniform highp sampler3D uFilm; uniform sampler2D tDiffuse; uniform float uUltra; uniform float uWarm; uniform float uNight; varying vec2 vUv;
     void main() {
       vec3 c = texture2D(tDiffuse, vUv).rgb;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -261,6 +277,10 @@ const GradeShader = {
       c = mix(c, c * c * (3.0 - 2.0 * c), 0.35 - 0.045 * daylight);
       vec3 shadowTint = vec3(0.92, 0.98, 1.06), lightTint = mix(vec3(1.0), vec3(1.06, 1.01, 0.92), uWarm);
       c *= mix(mix(shadowTint, lightTint, smoothstep(0.1, 0.8, l)), vec3(1.0), daylight * 0.55);
+      if (uUltra>.5) {
+        vec3 film=texture(uFilm,(clamp(c,0.,1.)*16.+.5)/17.).rgb;
+        c=mix(c,film,.36+.52*daylight);
+      }
       vec2 d = vUv - 0.5;
       c *= 1.0 - (0.32 - 0.21 * daylight) * dot(d, d) * 2.0;
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
@@ -279,6 +299,7 @@ async function main() {
   const [city, ortho] = await Promise.all([
     loadCity(ASSETS, (f) => setProgress('Cargando ciudad…', f), BUILD_ID),
     loadTexture(withVersion(`${ASSETS}/ortho.jpg`)),
+    ULTRA && loadDetail(renderer),
   ]);
   const props = await (await fetch(withVersion(`${ASSETS}/props.json`))).json();
   ortho.colorSpace = THREE.SRGBColorSpace;
@@ -335,6 +356,8 @@ async function main() {
   scene.add(...buildPalms(riveraPalms(surveyed,ground,props.palms)));
   scene.add(...buildHouses(pruneSolanoHouses(props.houses, surveyed, ground)));
 
+  const reflectRain=ULTRA && rainMirror(scene,camera,ground,
+    scene.children.filter(o=>o!==sea && o!==closeSun && o!==terrainMesh));
   attachFog(scene);
   buildLampMap(lampHeads(props.lamps, ground), ground);
   attachLampLight(scene);
@@ -376,6 +399,7 @@ async function main() {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const grade = new ShaderPass(GradeShader);
+  if (ULTRA) grade.uniforms.uFilm.value=filmLUT();
   composer.addPass(grade);
   for(const pass of light?.passes || []) composer.addPass(pass);
   composer.addPass(new SMAAPass());
@@ -401,7 +425,20 @@ async function main() {
   // the game clock follows the real local time until the player picks a time (slider or day/night button)
   let liveClock = !params.has('hour');
 
+  let currentHour,adaptation=1;
+  function setWeather(value) {
+    if (!ULTRA || !Object.hasOwn(climates,value)) return;
+    weatherMenu.value=value;
+    setHour(currentHour);
+  }
+  weatherMenu.addEventListener('change',()=>{
+    setWeather(weatherMenu.value);
+    const url=new URL(location.href);
+    url.searchParams.set('weather',weatherMenu.value);
+    history.replaceState(null,'',url);
+  });
   function setHour(h) {
+    currentHour=h;
     atmosphere.setHour(h);
     light?.reset();
     clouds.visible=!ULTRA || atmosphere.night>.98;
@@ -507,6 +544,11 @@ async function main() {
       renderer.info.autoReset = !usePost;
       if (usePost) renderer.info.reset();
     }
+    if (ULTRA) {
+      adaptation=exposure(ground,camera.position,atmosphere.sunDir,TEST_MODE || jump ? 10 : dt,adaptation);
+      renderer.toneMappingExposure=atmosphere.baseExposure*(1+(adaptation-1)*(1-atmosphere.night)*atmosphere.climate.sun);
+      reflectRain(renderer);
+    }
     if (probe) probe(renderer,camera,scene.environment,TEST_MODE);
     if (reflectShops) reflectShops(renderer);
     if (usePost) {
@@ -536,6 +578,8 @@ async function main() {
       frame(0.016);
       return [car.pos.x, car.pos.y, car.heading, car.v];
     },
+    weather:setWeather,
+    surface:()=>[roadUniforms.uAggregate.value.image.width,roadUniforms.uDrainage.value.image.width,roadUniforms.uMirrorWeight.value],
     hour(h) { setHour(h); frame(0.016); },
     nearPerson(i = 0) {
       for (let t = 0; t < 2; t += 1 / 15) people.update(1 / 15, t, camera);
