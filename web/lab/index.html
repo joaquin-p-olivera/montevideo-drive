@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Montevideo Drive — Laboratorio regional</title>
+  <style>
+    *{box-sizing:border-box} body {margin:0;background:#19242c;color:#f0f5f6;font:14px system-ui,sans-serif}
+    header {padding:14px 18px;background:#172128;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+    h1{font-size:18px;margin:0} #position,#revision{color:#b5c6d0;font-variant-numeric:tabular-nums}
+    main{display:grid;grid-template-columns:minmax(0,1fr) 290px;height:calc(100dvh - 68px);min-height:400px}
+    #view{min-width:0;min-height:0;overflow:hidden;background:#a9c5d4} canvas{display:block}
+    aside{padding:18px;background:#202c35;overflow:auto} h2{font-size:15px;margin:8px 0}
+    #status{white-space:pre-wrap;line-height:1.6;min-height:105px;overflow-wrap:anywhere}
+    button{font:inherit;color:inherit;background:#31424e;border:1px solid #596c79;border-radius:6px;padding:9px 12px;cursor:pointer}
+    button[aria-pressed=true]{background:#41735e;border-color:#93bca4} button:hover{border-color:#c9dbdf}
+    #tiles,.actions{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+    p{line-height:1.5;color:#c1cfd7}
+    @media(max-width:700px){main{display:flex;flex-direction:column;height:auto;min-height:0} #view{height:60dvh} aside{overflow:visible} header{gap:6px}}
+  </style>
+</head>
+<body>
+<header><h1>Montevideo Drive · Laboratorio regional</h1><span id="position"></span></header>
+<main>
+  <section id="view" aria-label="Vista 3D regional"></section>
+  <aside>
+    <h2>Streaming</h2>
+    <div id="status" role="status">Cargando catálogo…</div>
+    <h2>Sectores</h2>
+    <div id="tiles"></div>
+    <div class="actions"><button id="away">Salir del mapa</button><button id="retry">Reintentar</button></div>
+    <h2>Cámara libre</h2>
+    <p>WASD: mover · Q/E: altura · ←/→: girar. También puedes elegir un sector.</p>
+    <p>Geometría preliminar de LiDAR e inventario municipal. Sin físicas ni acabado visual final. Las zonas sin datos se muestran vacías.</p>
+    <p>Revisión: <span id="revision"></span></p>
+  </aside>
+</main>
+<script type="module" src="./lab.js"></script>
+</body>
+</html>
