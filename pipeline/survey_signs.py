@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
-from urllib.error import HTTPError, URLError
+from urllib.error import URLError
 
 BOUNDS = (-56.1275, -34.903, -56.114, -34.8925)
 
@@ -13,7 +13,8 @@ def query(url, params, oauth=False):
     headers = {"User-Agent": "montevideo-drive-sign-survey"}
     if oauth:
         headers["Authorization"] = "OAuth " + os.environ["MAPILLARY_ACCESS_TOKEN"]
-    req = Request(url + "?" + urlencode(params), headers=headers)
+    req = (Request(url + "?" + urlencode(params), headers=headers) if oauth else
+           Request(url, data=urlencode(params).encode(), headers=headers))
     with urlopen(req, timeout=65) as res:
         return json.load(res)
 
@@ -26,6 +27,7 @@ def survey():
       node["traffic_sign"]({bbox});
       way["highway"]["maxspeed"]({bbox});
     );out geom;"""
+    errors = {}
     for host in ["overpass-api.de", "overpass.kumi.systems", "overpass.private.coffee"]:
         try:
             result = query(f"https://{host}/api/interpreter", {"data": data})
@@ -33,7 +35,8 @@ def survey():
             print("OSM features", len(result["elements"]))
             break
         except (URLError, TimeoutError, ValueError) as err:
-            print(host, type(err).__name__, getattr(err, "code", None))
+            errors[host] = [type(err).__name__, getattr(err, "code", None)]
+            Path("signs-status.json").write_text(json.dumps(errors))
     signs = {}
     for i in range(2):
         for j in range(2):
@@ -42,9 +45,13 @@ def survey():
                       "fields": "id,object_value,geometry,first_seen_at,last_seen_at", "limit": 2000}
             try:
                 page = query("https://graph.mapillary.com/traffic_signs", params, True)
-            except HTTPError as err:
-                print("Mapillary", err.code, json.load(err).get("error", {}).get("type"))
-                raise
+            except (URLError, TimeoutError, ValueError) as err:
+                errors["mapillary"] = [type(err).__name__, getattr(err, "code", None)]
+                Path("signs-status.json").write_text(json.dumps(errors))
+                if not Path("signs-osm.json").exists():
+                    raise
+                print("::warning::Mapillary unavailable, OSM only")
+                return
             for feature in page["data"]:
                 signs[feature["id"]] = feature
             if page.get("paging", {}).get("next"):
