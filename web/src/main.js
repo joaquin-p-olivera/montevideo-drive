@@ -1,3 +1,4 @@
+import { shopReflections } from './shop-reflections.js';
 import { buildRoadSigns, resolveSigns } from './road-signs.js';
 // Buceo web demo: entry point (renderer, sky and time of day, UI, main loop).
 import * as THREE from 'three';
@@ -144,13 +145,13 @@ class Atmosphere {
       this.sun.intensity = 0.55;
       this.sunDir = new THREE.Vector3(0.4, 0.8, 0.3).normalize();
     }
-    // Approximate diffuse bounce from warm paving on downward-facing surfaces.
     if (ULTRA) {
       this.right ??= new THREE.Vector3();
       this.up ??= new THREE.Vector3();
       this.right.crossVectors(this.sun.up, this.sunDir).normalize();
       this.up.crossVectors(this.sunDir, this.right);
     }
+    // Approximate diffuse bounce from warm paving on downward-facing surfaces.
     this.hemi.intensity = 0.3 + (ULTRA ? 0.19 : 0.03) * day;
     if (ULTRA) this.hemi.groundColor.set(0x5a5040).lerp(new THREE.Color(0xb29e82), day);
     const dayFog = new THREE.Color(0xa9b9c6).lerp(new THREE.Color(0xe6c3a0), golden * 0.6);
@@ -273,7 +274,10 @@ async function main() {
   const terrainMesh = buildTerrain(city, ground, ortho);
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
   city.rambla = props.rambla;   // promenade outline: rambla paving in buildStreets
-  scene.add(...buildBuildings(city, ortho, uniforms), ...buildStreets(city, ULTRA), buildBalconies(city));
+  const streetscape = [...buildBuildings(city, ortho, uniforms), ...buildStreets(city, ULTRA), buildBalconies(city)];
+  scene.add(...streetscape);
+  const reflectShops = ULTRA && shopReflections(scene, camera, scene.getObjectByName('Solano shop glazing'),
+    [...streetscape, ...surveyed, atmosphere.sun, atmosphere.hemi, atmosphere.sky]);
   const walls = retainingWalls(city, ground);
   if (walls) scene.add(...walls);
   const clouds = buildClouds();
@@ -453,6 +457,7 @@ async function main() {
       renderer.info.autoReset = !usePost;
       if (usePost) renderer.info.reset();
     }
+    if (reflectShops) reflectShops(renderer);
     if (usePost) composer.render(dt); else renderer.render(scene, camera);
     const yaw = mode === 'car' ? car.heading : drone.yaw;
     minimap(player.pos.x, player.pos.y, yaw);
