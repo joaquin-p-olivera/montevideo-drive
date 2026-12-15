@@ -54,13 +54,14 @@ const finish = parts.geometry.attributes.finishData;
 assert.equal(finish.count,parts.count);
 assert.ok(finish.array.every(Number.isFinite));
 const kinds = Array.from({length: parts.count}, (_,i) => finish.getX(i));
-assert.equal(kinds.filter(v => v === 2).length,15);
+assert.equal(kinds.filter(v => v === 2).length,18);
 assert.equal(kinds.filter(v => v === 3).length,35);
-assert.equal(kinds.filter(v => v === 5).length,12);
-assert.equal(kinds.filter(v => v === 6).length,43);
+assert.equal(kinds.filter(v => v === 5).length,13);
+assert.equal(kinds.filter(v => v === 7).length,1);
+assert.equal(kinds.filter(v => v === 6).length,48);
 const grilles = meshes.at(-3), rails = meshes.at(-4);
 assert.equal(rails.count,17);
-assert.equal(grilles.count,56);
+assert.equal(grilles.count,69);
 const exposed = glass.geometry.attributes.exposedGlass;
 assert.equal(exposed.count,glass.count);
 const closed = [];
@@ -90,7 +91,7 @@ assert.deepEqual([...new Set(sign.userData.labels)].sort(), [
 ].sort());
 assert.ok(sign.geometry.attributes.uv.array.every(v => v >= 0 && v <= 1));
 assert.deepEqual(parts.userData.solanoAnchors.sort((a, b) => a - b), [
-  460, 460, 460, 565, 565, 565, 566, 568, 597, 597, 606, 607, 607, 608, 725, 745, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1048, 1050, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209, 1211, 1213, 1215, 1217,
+  460, 460, 460, 565, 565, 565, 566, 568, 597, 597, 606, 607, 607, 608, 725, 745, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1048, 1050, 1052, 1054, 1058, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209, 1211, 1213, 1215, 1217,
 ]);
 // Each outer edge of the Farmashop paving must coincide in XYZ with
 // an original sidewalk triangle. The IM export duplicates some vertices.
@@ -154,7 +155,7 @@ assert.ok(housing(608,135.53,257.32));
 assert.equal(housing(980,130,245),false);
 assert.deepEqual(verdiDetails(bdetails,[]),bdetails);
 const revised=verdiDetails(bdetails,meshes);
-assert.equal(bdetails.awnings.length-revised.awnings.length,5);
+assert.equal(bdetails.awnings.length-revised.awnings.length,6);
 assert.deepEqual(revised.tanks,bdetails.tanks);
 for (const [id,count] of [[460,2],[565,1],[566,2]]) {
   const single = verdiDetails(bdetails,[{userData:{solanoAnchors:[id]}}]);

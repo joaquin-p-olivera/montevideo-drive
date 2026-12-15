@@ -407,8 +407,8 @@ export function solanoDetails(city, ground, night = {value: 0}) {
         position: [x+dx*u-side*dy*depth, base+z, -y-dy*u-side*dx*depth]});
     }
     // Sidewalk height relative to the row base, 0.6 m out from the facade at u (default: midpoint).
-    const threshold = (u = length/2) =>
-      ground.heightAt(x + dx*u - side*dy*.6, y + dy*u + side*dx*.6) - base;
+    const threshold = (u = length/2, depth = .6) =>
+      ground.heightAt(x + dx*u - side*dy*depth, y + dy*u + side*dx*depth) - base;
     build(box, windowBay, length, sign, threshold);
     if (build === towerLobby && matches(id, ...point(123.6, -24.8), 75.7)) {
       details.push(...cornerBalconies(city.buildings[id]));

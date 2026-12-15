@@ -1,9 +1,12 @@
 // East side of Solano. Referenced to the Verdi origin in solano.js.
 // Increasing u runs uphill (left in the lateral Mapillary sequence).
-import { BRICK, METAL, STONE, SHUTTER, GRILLE, RAIL } from './exterior.js';
+import { BRICK, METAL, SLIP_TILE, STONE, SHUTTER, GRILLE, RAIL } from './exterior.js';
 
 const cream=0xd2c3aa, iron=0x393736, white=0xdcd7cd;
 export const southFronts = [
+  [1058,-41.84,13.5,-33.65,13.45,6.82,greyPair,1,6.48],
+  [1054,-51.28,13.78,-42.64,13.61,12.1,brickCourtyard,1,9.04],
+  [1052,-59.37,14.12,-51.28,14.29,11.81,verticalGlass,1,11.76],
   [1217,-117.01,14.52,-108.28,14.44,10.25,loggias,1,10.28],
   [1215,-125.40,14.35,-117.04,14.09,9.82,stoneFlats,1,9.83],
   [1213,-135.44,14.46,-125.40,14.66,11.86,stripes,1,11.82],
@@ -13,9 +16,11 @@ export const southFronts = [
 // IM access points are retained in the source. Suppress only the default
 // door or awning at the rebuilt opening when its two wall anchors match.
 const access = new Map([
+  [1058,[-38.31,13.4]], [1054,[-48.03,13.9]], [1052,[-55.51,14.2]],
   [1217,[-112.62,14.4]], [1215,[-121.31,14.0]], [1213,[-130.72,14.5]],
 ]);
 export function replacesSouthDetail(ids,s,t) {
+  if (ids.includes(1052) && Math.hypot(s+55.3,t-13.6)<.18) return true;
   for (const [id,[a,b]] of access)
     if (Math.hypot(s-a,t-b)<.22 && ids.includes(id)) return true;
   return false;
@@ -26,12 +31,12 @@ export function replacesSouthDetail(ids,s,t) {
 function yard(box,threshold,start,end,depth,stone) {
   const n=Math.ceil((end-start)/2.5), w=(end-start)/n;
   for(let i=0;i<n;i++) {
-    const x=start+w*(i+.5), z=threshold(x)-.18;
+    const x=start+w*(i+.5), z=threshold(x,depth);
     if(stone) box(x,z-.39,depth,w+.01,.94,.23,0x947a67,STONE);
     box(x,z+(stone ? .55:-.19),depth,w,stone?1.22:1.96,.08,iron,GRILLE);
     box(x-w/2,z-.28,depth,.065,2.1,.09,iron,METAL);
   }
-  box(end,threshold(end)-.46,depth,.065,2.1,.09,iron,METAL);
+  box(end,threshold(end,depth)-.28,depth,.065,2.1,.09,iron,METAL);
 }
 
 // 773686743516258 / 152436433518996. Three deep bays, closed above,
@@ -58,9 +63,9 @@ function loggias(box,bay,w,sign,ground) {
   yard(box,ground,6.2,w,5.37,true);
 }
 
-// 152436433518996. Stone extends to the parapet between rendered neighbours.
+// 152436433518996. Vertical rectangular cladding extends to the parapet between rendered neighbours.
 function stoneFlats(box,bay,w,sign,ground) {
-  box(w/2,-.3,.29,w,10.15,.76,0x998783,STONE);
+  box(w/2,-.3,.29,w,10.15,.76,0x827779,SLIP_TILE);
   for(const x of [w*.27,w*.73]) {
     for(const z of [4.39,7.48]) {
       bay(x,z,1.88,1.47,.74,2);
@@ -94,7 +99,7 @@ function stripes(box,bay,w,sign,ground) {
   for(const x of [3.76,6.27]) box(x,-.1,.97,.26,3.17,1.38,cream);
   yard(box,ground,0,3.7,5.42,true);
   yard(box,ground,3.7,w,5.42,false);
-  gateRoof(box,5,ground()+2.05,5.42);
+  gateRoof(box,5,ground(5,5.42)+2.05,5.42);
 }
 
 function gateRoof(box,x,z,d) {
@@ -113,5 +118,58 @@ function peachHouse(box,bay,w,sign,ground) {
   const g=ground();
   box(w/2,g,.54,w-.75,3.55-g,.17,0x6d4a3d,SHUTTER);
   yard(box,ground,0,w,5.28,false);
-  gateRoof(box,w-1,ground(w-1)+2.04,5.28);
+  gateRoof(box,w-1,ground(w-1,5.28)+2.04,5.28);
+}
+
+// North of Mahoma. The paired windows and long rendered belt continue
+// towards the grey block on 1047. Retain the municipal fence line.
+function greyPair(box,bay,w) {
+  box(w/2,-.1,.18,w,6.97,.66,0x918b81);
+  for(const x of [w*.25,w*.75]) {
+    bay(x,4.54,2.01,1.46,.59,2);
+    bay(x,1.64,2.21,1.98,.59,3);
+    box(x,1.55,.78,2.29,2.07,.09,iron,GRILLE);
+    box(x,3.01,.75,2.12,.6,.06,cream,SHUTTER);
+  }
+  bay(w/2,1.11,1.13,2.46,.6,1);
+  box(w/2,3.62,.63,w,.26,.41,0xb4a990);
+  box(w/2,6.66,.48,w,.17,.34,iron);
+}
+
+function brickCourtyard(box,bay,w,sign,ground) {
+  const red=0x773d31;
+  // The high return belongs to the stairwell, not the whole frontage.
+  box(w/2,-.1,.24,w,6.43,.82,red,BRICK);
+  box(w-1.52,5.99,.26,3.05,3.07,.89,red,BRICK);
+  box(.31,.12,.36,.62,12.01,.63,red,BRICK);
+  bay(w-1.6,6.67,1.12,1.85,.86,1);
+  bay(w-2.27,4.09,2.45,1.64,.86,3);
+  bay(2.69,3.79,3.21,2.05,.87,3);
+  bay(2.38,1.18,3.21,2.36,.87,2);
+  box(w-2.23,1.19,.94,3.08,2.48,.15,0x4a3028,SHUTTER);
+  box(2.71,5.99,1.22,4.3,.21,1.22,iron);
+  for(const x of [1,2.7,4.4]) box(x,6.12,1.64,.055,1.16,.07,iron,METAL);
+  box(2.7,7.22,1.64,3.49,.07,.07,iron,METAL);
+  yard(box,ground,0,3.36,5.03,false);
+  yard(box,ground,3.36,5.15,5.03,false);
+  yard(box,ground,5.15,w,5.03,true);
+  gateRoof(box,4.26,ground(4.26,5.03)+2.08,5.03);
+}
+
+// Vertical glazed stacks either side of the ochre central panel.
+function verticalGlass(box,bay,w) {
+  box(w/2,-.1,.13,w,11.93,.52,0xb4a182);
+  box(w/2,.04,.45,w,2.89,.16,0x5a4840);
+  for(const x of [w*.27,w*.73]) box(x,.23,.61,3.21,2.46,.13,iron,SHUTTER);
+  for(let level=0;level<3;level++) {
+    const z=3+level*2.92;
+    bay(w/2,z+.72,2.69,1.57,.53,2);
+    for(const x of [1.26,w-1.26]) {
+      bay(x,z+.13,2.26,2.68,.65,3);
+      box(x,z+.87,.79,2.28,.05,.08,iron,METAL);
+      box(x,z+.05,.94,2.28,.97,.06,iron,GRILLE);
+    }
+    box(w/2,z,.56,w,.14,1.06,0x958879);
+  }
+  box(w/2,11.68,.43,w,.18,.88,cream);
 }
