@@ -1,5 +1,6 @@
 # Solano López · control visual
 
+[Comparación automática, comercios de Solano y laboratorio WebGPU](lab/)
 [TaTa Express, Grido, Farmashop y señalización](rivera/)
 
 [Comparación de materiales exteriores y veredas](exteriores/)

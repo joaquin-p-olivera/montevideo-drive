@@ -65,11 +65,66 @@ export function shopSigns(panels, night) {
     ctx.font = 'bold 78px sans-serif';
     if (text === 'Las Brisas') {
       bakeryLettering(ctx,y);
+    } else if (text === 'FIAMBRERÍA SAN PEDRO') {
+      // April 2026, Mapillary 1494664585463237. Keep the four badge
+      // silhouettes without guessing the small lettering or contact details.
+      ctx.save();
+      ctx.translate(512,y);
+      ctx.scale(spanPx/1024,1);
+      ctx.font = '900 40px sans-serif';
+      ctx.fillText(text,0,74,385);
+      for (const side of [-1,1]) {
+        for (const outer of [false,true]) {
+          ctx.save();
+          ctx.translate(side*(outer ? 427 : 292),64);
+          ctx.scale(outer ? .72 : 1,1);
+          ctx.beginPath();
+          ctx.roundRect(-67,-40,134,80,outer ? 34 : 16);
+          ctx.clip();
+          ctx.fillStyle = '#fffae6';
+          ctx.fillRect(-67,-40,134,80);
+          ctx.fillStyle = outer ? '#eeb835' : '#329653';
+          ctx.fillRect(-60,-33,120,66);
+          ctx.fillStyle = outer ? '#2387bc' : '#204792';
+          ctx.beginPath();
+          ctx.moveTo(-62,-19);
+          ctx.bezierCurveTo(-28,-14,24,-34,62,-28);
+          ctx.lineTo(62,15);
+          ctx.bezierCurveTo(18,31,-32,6,-62,24);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+    } else if (text === 'ACTITUD') {
+      // Mapillary 1861327531098149. The raised letters cover eight dark ribs.
+      ctx.save();
+      for (let i=0; i<8; i++) {
+        const band = top + i*h/8;
+        ctx.fillStyle = '#505459';
+        ctx.fillRect(left,band,spanPx,3);
+        ctx.fillStyle = '#131517';
+        ctx.fillRect(left,band+9,spanPx,4);
+      }
+      ctx.translate(512,top+h*.82);
+      ctx.scale(.74,1.22);
+      ctx.fillStyle = ink;
+      ctx.shadowColor = '#050609';
+      ctx.shadowOffsetX = 4;
+      ctx.shadowOffsetY = 3;
+      ctx.font = '84px serif';
+      ctx.fillText(text,0,0,spanPx*.7);
+      ctx.restore();
     } else if (text === 'HURACÁN') {
-      ctx.font = 'bold 30px sans-serif';
-      ctx.fillText('CARNICERÍA',512,y+44);
-      ctx.font = '900 59px sans-serif';
-      ctx.fillText(text,512,y+99);
+      ctx.font = 'bold 27px sans-serif';
+      ctx.fillText('CARNICERÍA',512,y+39);
+      ctx.font = '900 54px sans-serif';
+      ctx.fillText(text,512,y+85);
+      // The contact strip is visible but the numbers are not legible.
+      ctx.fillStyle = '#dbc568';
+      ctx.beginPath();
+      ctx.roundRect(512-spanPx*.32,y+91,spanPx*.64,17,8);
+      ctx.fill();
     } else if (text === 'TaTa express') {
       // Red square with the TaTa wordmark, black box with "express".
       const red = spanPx * .3;
@@ -141,7 +196,6 @@ export function shopSigns(panels, night) {
       ctx.fillText('Felices', x0 + W*.3, y0 + 40); ctx.font = 'italic 14px serif'; ctx.fillText('los que trabajan', x0 + W*.42, y0 + 34);
     } else {
       if (text === 'Bocatti' || text === 'express') ctx.font = 'bold italic 83px sans-serif';
-      if (text === 'ACTITUD') ctx.font = '70px serif';
       if (text === 'OLAPLEX') ctx.font = '52px sans-serif';
       ctx.fillText(text,512,y+88,950);
     }

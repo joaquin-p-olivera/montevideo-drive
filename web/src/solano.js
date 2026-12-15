@@ -471,17 +471,20 @@ function ribbonHouse(box, bay, w) {
 }
 
 function deli(box, bay, w, sign) {
-  sign('FIAMBRERÍA SAN PEDRO',3.02,1.4,'#27443d','#f8f1d9',w/2,w-.12,.46);
+  sign('FIAMBRERÍA SAN PEDRO',3.07,1.4,'#655a46','#fffae7',w*.44,w*.85,.76);
   box(w/2,0,.09,w,4.03,.22,0x555555);
   bay(w*.44,.07,w*.81,2.53,.24,4,0xfff1bf,true);
   box(w-.71,0,.28,1.16,2.55,.12,0x513126);
-  box(w/2,2.57,.66,w,.18,1.4,0x1d483e);
-  box(w/2,2.74,1.23,w,.6,.26,0x313536);
-  for (const u of [w*.14,w*.86]) {
-    box(u,3.38,.8,.045,.045,1.57,steel);
-    box(u,3.33,1.55,.32,.12,.19,shadow);
+  box(w*.44,2.57,.66,w*.86,.12,1.4,0x1d483e);
+  // Separate dark fabric valances over the two display sections.
+  for (const u of [.24,.65]) box(w*u,2.26,1.31,w*.395,.31,.08,0x183737);
+  box(w*.44,2.67,1.23,w*.86,.8,.26,0x313536);
+  for (const u of [w*.26,w*.47]) {
+    box(u,3.68,.8,.045,.045,1.57,steel);
+    box(u,3.63,1.55,.32,.12,.19,shadow);
   }
-  for (const h of [2.76,3.29]) box(w/2,h,1.38,w,.045,.035,0x94daaa);
+  box(w*.44,2.65,1.39,w*.86,.045,.035,0x94daaa);
+  box(w*.44,3.45,1.39,w*.86,.045,.035,0xb4c3ec);
 }
 
 function bar(box, bay, w) {
@@ -518,19 +521,22 @@ function courtyard(box, bay, w) {
 
 function butcher(box, bay, w, sign) {
   sign('HURACÁN',3.17,1.39,'#71613e','#ffefd0',w*.25,w*.49,.8);
-  sign('ACTITUD',3.17,1.29,'#232323','#f4e9db',w*.75,w*.49,.65);
+  sign('ACTITUD',3.17,1.29,'#232323','#f4e9db',w*.75,w*.5,.8);
   box(w/2,0,.12,w,4.28,.27,0x958575);
   bay(w*.25,.1,w*.46,2.6,.31,3,0xffebc8,true);
-  bay(w*.75,.1,w*.44,2.6,.31,3,0xffbc6a);
+  bay(w*.75,.1,w*.44,2.6,.31,1,0xffbc6a);
   box(w*.25,2.76,.67,w*.5,.82,1.4,0x746038);
   box(w*.75,2.76,.59,w*.5,.82,1.24,0x282624);
   // Folded canopy below the black lettering, Mapillary 1861327531098149.
   for (let i=0; i<10; i++) {
-    box(w*.75,2.69-.048*i,1.18+.077*i,w*.5,.064,.099,0x242527);
+    const t = i/9;
+    box(w*.75,2.69-.46*t*t,1.18+.72*t,w*.5,.12,.104,i<5 ? 0x414246 : 0x2a2b2e);
   }
   box(w*.75,2.15,1.9,w*.5,.14,.06,0x202123);
-  box(w*.25,2.79,1.4,w*.47,.077,.03,0xb48c39);
-  for (let i=0; i<6; i++) box(w*.75,2.81+i*.137,1.23,w*.5,.035,.04,steel);
+  // Black shop surround, wide display and narrow entry on the right.
+  for (const u of [.532,.818,.971]) box(w*u,.08,.47,.29,2.6,.25,0x222123);
+  box(w*.675,.06,.47,w*.29,.22,.28,0x252325);
+  for (let i=6; i<10; i++) box(w*.75,2.69-.46*(i/9)**2,1.24+.08*i,w*.5,.021,.035,0x535458);
 }
 
 function hardware(box, bay, w) {
