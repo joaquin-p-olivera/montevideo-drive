@@ -69,3 +69,26 @@ service or a production map deployment. Very large target rectangles may
 contain water, no LiDAR coverage or isolated cores needing a different
 contract. Expand in bounded targets with explicit validation. The game
 and its high-detail Buceo artwork are unchanged.
+
+### Multi-batch boundary discoveries
+
+The first 18-core pilot generated every package but correctly rejected
+composition: nine over-threshold footprint intersections, a large
+building clipped by a neighbor's processing halo, and a near-identical
+external footprint whose hash differed by centimeter quantization.
+Terrain/road/sidewalk seams and corner heights already matched.
+
+The composer now keeps the raw area of every cross-owner overlap and
+classifies a rounding sliver **only** when its entire intersection is
+inside the existing 1 cm quantization band of both original footprint
+boundaries. Interior overlap retains the previous 0.01 m² pair and
+0.1 m² aggregate limits. An external reference is repaired only from a
+unique, same-parcel/same-owner polygon with Hausdorff distance at most
+one centimeter and its symmetric difference confined to both boundary
+bands, or an authoritative whole-owner polygon demonstrably extending
+outside the receiving batch's 60 m processing halo. Unexpected
+references or real overlap still fail closed. The report records raw
+slivers and exact repairs; no source mesh, source catalog, ID,
+coordinate or placement is rewritten. This is geometry-evidence
+reconciliation, not collision-mesh correction or a claim of zero raw
+footprint overlap.

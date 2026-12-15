@@ -15,6 +15,11 @@ SIZE = GRID["tileSizeMeters"]
 HEIGHT_TOL = .005  # identical to regional_area.SEAM_TOLERANCE
 POSITION_TOL = .00005  # float32 quantization of tile-local coordinates
 LENGTH_TOL = .01
+# The footprint exporter quantizes each boundary at 0.01 m before hashing.
+# An overlap is a proven quantization sliver only if its entire area lies
+# within this boundary band on BOTH authoritative polygons.
+FOOTPRINT_GRID_M = .01
+TOPOLOGY_EPS_M2 = 1e-8
 
 
 def primitives(data):
@@ -139,6 +144,19 @@ def audit_geometry(root, tiles, owners):
     return reports,corners
 
 
+def boundary_sliver(a,b,intersection):
+    """Do not confuse accumulated millimeter-wide rounding slivers with overlapping interiors."""
+    return (intersection.difference(a.boundary.buffer(FOOTPRINT_GRID_M)).area <= TOPOLOGY_EPS_M2
+            and intersection.difference(b.boundary.buffer(FOOTPRINT_GRID_M)).area <= TOPOLOGY_EPS_M2)
+
+
+def equivalent_external(a,b):
+    """One-centimeter geometry equivalence, not a fuzzy nearest-building lookup."""
+    delta=a.symmetric_difference(b)
+    return (a.hausdorff_distance(b)<=FOOTPRINT_GRID_M+1e-9
+            and boundary_sliver(a,b,delta))
+
+
 def reconcile(tiles, owners, urban, props, evidence):
     """Certify exact geometry-derived identities; promote references only when proven.
 
@@ -149,6 +167,13 @@ def reconcile(tiles, owners, urban, props, evidence):
     from shapely.geometry import shape,box
     by_id={t["id"]:t for t in tiles}
     actual={}; observed={}; errors=[]
+    slivers=[]; repairs=[]
+    contexts={}
+    halo=GRID["processingHaloMeters"]
+    for name in set(owners.values()):
+        bounds=[t["bounds"] for t in tiles if owners[t["id"]]==name]
+        contexts[name]=box(min(b[0] for b in bounds)-halo,min(b[1] for b in bounds)-halo,
+                           max(b[2] for b in bounds)+halo,max(b[3] for b in bounds)+halo)
     for name, collection in evidence.items():
         require(collection.get("type")=="FeatureCollection" and
                 collection.get("crs",{}).get("properties",{}).get("name")==GRID["crs"],
@@ -177,13 +202,17 @@ def reconcile(tiles, owners, urban, props, evidence):
     # Compare polygon intersections using the spatial index, including differing
     # IDs that would otherwise bypass the duplicate-ID guard.
     items=list(actual.items()); geoms=[v[1][1] for v in items]; tree=shapely.STRtree(geoms)
-    overlap=0.
+    overlap=0.; residual=0.
     for i,(bid,(p,g)) in enumerate(items):
         for j in tree.query(g,predicate="intersects"):
             if j<=i or owners[p["owner"]]==owners[items[j][1][0]["owner"]]: continue
-            area=g.intersection(geoms[j]).area
+            intersection=g.intersection(geoms[j]); area=intersection.area
             overlap+=area
-            if area>.01: errors.append({"type":"cross-owner-footprint-overlap","ids":[bid,items[j][0]],"areaM2":area})
+            if area>TOPOLOGY_EPS_M2 and boundary_sliver(g,geoms[j],intersection):
+                slivers.append({"ids":sorted([bid,items[j][0]]),"areaM2":area})
+            else:
+                residual+=area
+                if area>.01: errors.append({"type":"cross-owner-footprint-overlap","ids":[bid,items[j][0]],"areaM2":area})
     boxes=[box(*t["bounds"]) for t in tiles]; tile_tree=shapely.STRtree(boxes)
     expected={t["id"]:set() for t in tiles}
     for bid,(p,g) in actual.items():
@@ -191,25 +220,60 @@ def reconcile(tiles, owners, urban, props, evidence):
             t=tiles[i]; sid=t["id"]
             if sid==p["owner"] or g.intersection(boxes[i]).area<=.01: continue
             expected[sid].add((bid,p["owner"]))
-            if owners[sid]!=owners[p["owner"]] and (owners[sid],bid) not in observed:
-                errors.append({"type":"missing-cross-batch-footprint-evidence","id":bid,"tile":sid})
     promoted=0; unresolved=0
     for t in tiles:
-        sid=t["id"]; refs=urban[sid]["buildingReferences"]
+        sid=t["id"]; name=owners[sid]; refs=urban[sid]["buildingReferences"]
         active={(r["id"],r["owner"]) for r in refs if r["owner"] in by_id}
+        for bid,owner in sorted(active&expected[sid]):
+            if owners[owner]!=name and (name,bid) not in observed:
+                errors.append({"type":"missing-cross-batch-footprint-evidence","id":bid,"tile":sid})
+        # A validated whole footprint belongs to exactly one owner. A receiving
+        # batch is only contextual evidence; it may clip a long building at
+        # its halo or quantize a near-identical boundary to a different hash.
+        # Repair only cases proven from the authoritative geometry and the
+        # actual batch processing extent or a unique centimeter-equivalent
+        # external polygon of the same parcel. Unrelated disagreements fail.
+        for bid,owner in sorted(expected[sid]-active):
+            if owners[owner]==name: continue
+            p,g=actual[bid]
+            if (name,bid) in observed: continue  # manifest/evidence mismatch must fail
+            aliases=[]
+            for external,external_owner in sorted(active-expected[sid]):
+                if external_owner!=owner or external in actual: continue
+                other=observed.get((name,external))
+                if other and other[0]["parcel"]==p["parcel"] and equivalent_external(g,other[1]):
+                    aliases.append(external)
+            if len(aliases)==1:
+                old=aliases[0]
+                active.remove((old,owner));active.add((bid,owner))
+                repairs.append({"type":"centimeter-equivalent-reference","tile":sid,
+                                "owner":owner,"previousId":old,"id":bid,
+                                "hausdorffM":g.hausdorff_distance(observed[(name,old)][1])})
+            elif not aliases and not contexts[name].covers(g):
+                # Whole owner polygon extends outside this batch's processing
+                # bounds. Absence of an external reconstruction is expected.
+                # Do not use this to hide unexpected/contradictory references.
+                active.add((bid,owner))
+                repairs.append({"type":"owner-footprint-outside-neighbor-halo","tile":sid,
+                                "owner":owner,"id":bid,"outsideContextM2":g.difference(contexts[name]).area})
         if active!=expected[sid]:
             errors.append({"type":"cross-batch-reference-disagreement","tile":sid,
                            "missing":sorted(expected[sid]-active),"unexpected":sorted(active-expected[sid])})
-        deps={d["tile"]:set(d["ids"]) for d in t["buildingDependencies"]}
-        missing=[]
-        for ref in t["missingBuildingReferences"]:
-            owner,bid=ref["owner"],ref["id"]
-            if owner in by_id and owners[owner]!=owners[sid] and (bid,owner) in expected[sid]:
-                if records[bid]["status"]=="mesh":
-                    deps.setdefault(owner,set()).add(bid); promoted+=1
-                    continue
-                ref={**ref,"status":records[bid]["status"]}; unresolved+=1
-            missing.append(ref)
+        # The owner's footprint intersects the actual core, regardless of
+        # whether the contextual reference was originally available. Rebuild
+        # only combined dependency descriptors, never the source GLB/catalog.
+        deps={d["tile"]:set(d["ids"]) for d in t["buildingDependencies"]
+              if owners[d["tile"]]==name}
+        missing=[r for r in t["missingBuildingReferences"]
+                 if r["owner"] not in by_id or owners[r["owner"]]==name]
+        for bid,owner in sorted(expected[sid]):
+            if owners[owner]==name: continue
+            if (bid,owner) not in active: continue
+            if records[bid]["status"]=="mesh":
+                deps.setdefault(owner,set()).add(bid);promoted+=1
+            else:
+                missing.append({"id":bid,"owner":owner,"status":records[bid]["status"]})
+                unresolved+=1
         t["buildingDependencies"]=[{"tile":k,"ids":sorted(v)} for k,v in sorted(deps.items())]
         t["missingBuildingReferences"]=missing
     # Cross-boundary near-duplicates, using exactly the existing prop allocator
@@ -229,4 +293,8 @@ def reconcile(tiles, owners, urban, props, evidence):
             if distance<(.95 if veg else .35):
                 errors.append({"type":"cross-batch-prop-duplicate","ids":[p["id"],q["id"]],"distanceM":distance})
     return {"promotedReferences":promoted,"rejectedOwnerReferences":unresolved,
-            "crossOwnerOverlapM2":overlap,"errors":errors,"passed":not errors and overlap<=.1}
+            "crossOwnerOverlapM2":overlap,"unreconciledOverlapM2":residual,
+            "footprintQuantizationM":FOOTPRINT_GRID_M,
+            "quantizationSlivers":sorted(slivers,key=lambda s:s["ids"]),
+            "referenceRepairs":repairs,
+            "errors":errors,"passed":not errors and residual<=.1}

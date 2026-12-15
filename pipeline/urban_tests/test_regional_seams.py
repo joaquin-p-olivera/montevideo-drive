@@ -1,7 +1,7 @@
 import importlib.util
 import unittest
 import numpy as np
-from regional_seams import compare,edges,terrain_samples
+from regional_seams import compare,edges,terrain_samples,boundary_sliver,equivalent_external,reconcile
 from regional_area import mesh_arrays
 
 class SeamTest(unittest.TestCase):
@@ -21,5 +21,52 @@ class SeamTest(unittest.TestCase):
         v2,f2=mesh_arrays(h,step=128)
         self.assertFalse(compare(edges(v,f,"x","east"),edges(v2,f2,"x","west"))["passed"])
         self.assertEqual(len(terrain_samples(v2,"x","west")),2)
+
+    @unittest.skipUnless(importlib.util.find_spec("shapely"),"GIS dependencies not installed")
+    def test_rounding_slivers_are_proved_on_both_boundaries(self):
+        from shapely.geometry import box
+        a=box(0,0,10,10)
+        thin=box(9.995,0,20,10)
+        deep=box(9.98,0,20,10)
+        inside=box(3,3,3.005,9)
+        self.assertTrue(boundary_sliver(a,thin,a.intersection(thin)))
+        self.assertFalse(boundary_sliver(a,deep,a.intersection(deep)))
+        # A narrow polygon inside a real building is not a shared-edge rounding error.
+        self.assertFalse(boundary_sliver(a,inside,a.intersection(inside)))
+        self.assertTrue(equivalent_external(a,box(0,0,10.009,10)))
+        self.assertFalse(equivalent_external(a,box(0,0,10.02,10)))
+
+    @unittest.skipUnless(importlib.util.find_spec("shapely"),"GIS dependencies not installed")
+    def test_owner_refs_are_repaired_only_with_geometric_proof(self):
+        import hashlib
+        import shapely
+        from shapely.geometry import box,mapping
+        from world_grid import tile_bounds
+        a,b="x0_y-9","x1_y-9"
+        tiles=[{"id":a,"bounds":tile_bounds(0,-9),"buildingDependencies":[],"missingBuildingReferences":[]},
+               {"id":b,"bounds":tile_bounds(1,-9),"buildingDependencies":[],"missingBuildingReferences":[]}]
+        def feature(g,parcel):
+            g=shapely.normalize(shapely.set_precision(g,.01))
+            bid="mvd-"+hashlib.sha256(g.wkb).hexdigest()[:24]
+            return {"id":bid,"type":"Feature","geometry":mapping(g),
+                    "properties":{"id":bid,"owner":a,"parcel":parcel}}
+        whole=feature(box(580010,6137710,580290,6137720),"long")
+        normal=feature(box(580245,6137800,580260,6137810),"small")
+        alias=feature(box(580245,6137800,580260,6137810.01),"small")
+        def fc(features):return {"type":"FeatureCollection","crs":{"properties":{"name":"EPSG:5382"}},"features":features}
+        urban={a:{"ownedBuildings":[{**f["properties"],"status":"mesh"} for f in (whole,normal)],"buildingReferences":[]},
+               b:{"ownedBuildings":[],"buildingReferences":[{"id":alias["id"],"owner":a}]}}
+        tiles[1]["missingBuildingReferences"]=[{"id":alias["id"],"owner":a,"status":"external-or-missing"}]
+        evidence={"left":fc([whole,normal]),"right":fc([alias])}
+        props={a:{"instances":[]},b:{"instances":[]}}
+        result=reconcile(tiles,{a:"left",b:"right"},urban,props,evidence)
+        self.assertTrue(result["passed"],result)
+        self.assertEqual({r["type"] for r in result["referenceRepairs"]},{"centimeter-equivalent-reference","owner-footprint-outside-neighbor-halo"})
+        self.assertEqual(set(tiles[1]["buildingDependencies"][0]["ids"]),{whole["id"],normal["id"]})
+        # The small building lies inside the neighbor halo: absent any
+        # equivalent evidence its missing reference must NOT be invented.
+        urban[b]["buildingReferences"]=[]
+        evidence["right"]=fc([])
+        self.assertFalse(reconcile(tiles,{a:"left",b:"right"},urban,props,evidence)["passed"])
 
 if __name__=="__main__": unittest.main()

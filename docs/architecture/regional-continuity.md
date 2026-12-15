@@ -41,3 +41,5 @@ prefetch and camera positions 1 m before, on and 1 m after the global seam.
 The geographic gap is still empty. The production game is unchanged;
 all assets are provisional automatic meshes and the source datum is
 still unverified.
+
+The subsequent [orchestration pilot](regional-orchestration.md) documents tightly bounded reconciliation of proven 1 cm quantization slivers and external references omitted by a neighboring processing halo. Source catalogs and whole-owner GLBs remain immutable.
