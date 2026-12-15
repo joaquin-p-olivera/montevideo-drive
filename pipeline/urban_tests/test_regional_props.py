@@ -2,6 +2,7 @@
 import json
 import struct
 import tempfile
+from time import perf_counter
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -9,6 +10,7 @@ from urllib.error import URLError
 
 import numpy as np
 from shapely.geometry import Point,box,LineString,GeometryCollection
+from shapely.ops import nearest_points, unary_union
 
 import regional_props as rp
 import regional_props_mesh as mesh
@@ -31,7 +33,101 @@ def candidate(kind,x,y,id="A",evidence="municipal-inventory"):
             "evidence":evidence,"radiusM":2.,"heightM":6.,"shelter":False}
 
 
+def original_position_candidate(item,road,walks,buildings,**_):
+    """Pre-optimization implementation, retained as an equivalence oracle."""
+    road,walks=rp.polygonal_surface(road),rp.polygonal_surface(walks)
+    p=Point(*item["positionXY"]); q=p; kind=item["kind"]
+    inferred=item["evidence"]=="inferred-lidar-canopy"
+    if buildings.buffer(.15).covers(p): return None,"building-overlap"
+    if not road.is_empty and road.contains(p):
+        if kind=="container":
+            if road.boundary.distance(p)>3.: return None,"container-deep-in-road"
+        elif inferred:
+            return None,"inferred-canopy-on-road"
+        elif kind in rp.MAX_MOVE:
+            safe=walks.buffer(-.20).difference(buildings.buffer(.2)).difference(road.buffer(.10))
+            if safe.is_empty: return None,"no-safe-sidewalk"
+            q=nearest_points(p,safe)[1]
+            if p.distance(q)>rp.MAX_MOVE[kind]: return None,"road-conflict-outside-snap-limit"
+        else:
+            return None,"road-conflict"
+    if buildings.buffer(.15).covers(q): return None,"building-overlap-after-placement"
+    if kind!="container" and road.contains(q): return None,"road-conflict-after-placement"
+    return q,None
+
+
 class PlacementTests(unittest.TestCase):
+    def test_prepared_geometry_matches_previous_placement(self):
+        # Dense but synthetic blocks: include building interiors, clearance
+        # edges, both road shoulders, road centers and sidewalk / ground.
+        buildings=unary_union([
+            box(X+x+16,Y+y+2,X+x+22,Y+y+8)
+            for x in range(0,480,24) for y in range(0,120,12)
+        ])
+        road=unary_union([
+            box(X+x,Y,X+x+10,Y+120) for x in range(0,480,24)
+        ])
+        walks=unary_union([
+            box(X+x+10,Y,X+x+14,Y+120) for x in range(0,480,24)
+        ])
+        fixtures=[]
+        for x in range(0,480,24):
+            for j,(kind,offset,evidence) in enumerate([
+                ("lamp",9.5,"municipal-inventory"),
+                ("tree",10.,"municipal-inventory"),
+                ("container",1.,"municipal-inventory"),
+                ("container",5.,"municipal-inventory"),
+                ("tree",.2,"inferred-lidar-canopy"),
+                ("bus_stop",5.,"municipal-inventory"),
+                ("bike_rack",12.,"municipal-inventory"),
+                ("palm",17.,"municipal-inventory"),
+                ("lamp",15.85,"municipal-inventory"),
+                ("tree",23.,"inferred-lidar-canopy"),
+                ("lamp",8.,"municipal-inventory"),
+                ("lamp",13.,"municipal-inventory"),
+            ]):
+                fixtures.append(candidate(kind,X+x+offset,Y+5+j*8,f"{x}-{j}",evidence))
+        fixtures.extend([
+            candidate("tree",X+255.99,Y+125,"edge-a"),
+            candidate("tree",X+256.01,Y+125,"edge-b"),
+            candidate("lamp",X+3,Y-1,"outside"),
+        ])
+        args=(fixtures,areas(),road,walks,buildings,GeometryCollection())
+        with patch.object(rp,"position_candidate",new=original_position_candidate):
+            start=perf_counter()
+            before=rp.allocate(*args)
+            before_seconds=perf_counter()-start
+        start=perf_counter()
+        g=rp.PlacementGeometry(road,walks,buildings)
+        after=rp.allocate(*args,geometry=g)
+        after_seconds=perf_counter()-start
+        self.assertEqual(after,before)  # Same IDs, coordinates, headings, reasons, and ownership.
+        self.assertTrue(rp.validate(after[0],args[1],road,walks,buildings,geometry=g)["passed"])
+        for item in fixtures:
+            point,reason=rp.position_candidate(item,road,walks,buildings,geometry=g)
+            old_point,old_reason=original_position_candidate(item,road,walks,buildings)
+            self.assertEqual(reason,old_reason)
+            self.assertEqual(None if point is None else point.wkb,None if old_point is None else old_point.wkb)
+        # Report the measurement but don't make tests depend on runner load.
+        print(f"PROPS_PLACEMENT_BENCHMARK candidates={len(fixtures)} buildings=200 "
+              f"before_seconds={before_seconds:.4f} after_seconds={after_seconds:.4f} "
+              f"speedup={before_seconds/max(after_seconds,1e-9):.2f}x")
+
+    def test_batch_geometry_lazy_and_reused(self):
+        road=box(X,Y,X+10,Y+25); walk=box(X+10,Y,X+13,Y+25); empty=GeometryCollection()
+        g=rp.PlacementGeometry(road,walk,empty)
+        self.assertNotIn("safe_walk",g.__dict__)
+        self.assertNotIn("road_boundary",g.__dict__)
+        rp.position_candidate(candidate("lamp",X+11,Y+5),road,walk,empty,geometry=g)
+        self.assertNotIn("safe_walk",g.__dict__)
+        rp.position_candidate(candidate("lamp",X+9.5,Y+5),road,walk,empty,geometry=g)
+        safe=g.safe_walk
+        rp.position_candidate(candidate("lamp",X+9.5,Y+8),road,walk,empty,geometry=g)
+        self.assertIs(g.safe_walk,safe)
+        rp.position_candidate(candidate("container",X+1,Y+5),road,walk,empty,geometry=g)
+        boundary=g.road_boundary
+        self.assertIs(g.road_boundary,boundary)
+
     def test_half_open_ownership_and_height(self):
         a=areas();empty=GeometryCollection()
         p=candidate("tree",X+256,Y+10)
