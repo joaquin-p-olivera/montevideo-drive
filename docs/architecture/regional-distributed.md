@@ -14,3 +14,29 @@ Cache keys bind the shard's exact package fingerprints or source descriptors. A 
 The distributed result includes actual worker start/finish times, per-worker duration, built and reused counts, download count, overlapping build-phase peak, execution window and composition time. Sum of worker durations is not a controlled serial benchmark; this measures concurrency, not an assumed linear speedup. GitHub runner availability, caching, source downloads, memory and final validation all limit throughput.
 
 The initial run 49636608261 passed all four workers (315.69 seconds overlapping wall time, 732.85 summed worker seconds), but correctly rejected global composition due to one long footprint extending beyond its owner context. The retry imports exact matching worker fingerprints and receipts from that run or their caches, and rebuilds the shared 4×1 context. No validation threshold has been loosened.
+
+## Shared LAZ pool and 120-core corridor expansion
+
+The default target is now `corridor-120`, based on the complete 81-core archive from run 49638501306 (revision `82b1b6901799fabdf534a0cc9244694f44d12fab1bb337912bc403311ecb1b57`). The explicit 39 additional cores form eight small inland rectangles beside the existing corridor. All have municipal LAZ, cadastral, street and sidewalk evidence. The frozen baseline includes every source package; no production web or hand-modeled Buceo assets are touched.
+
+The planner estimates relative work from the recorded survey parcel, street, sidewalk, tree and lamp counts (fixed terrain cost plus weighted feature counts). The largest estimated batches are assigned first; when multiple batches share a runner, source affinity can trade at most 15% extra projected work for fewer source assignments. This is an estimate, not a measured runtime prediction. The pilot has 12 unique LAZ sheets across 26 worker-sheet assignments.
+
+A source matrix stages one sheet per job, at most four simultaneous municipal downloads. The cache is scoped to the exact sheet descriptor and snapshot epoch. Each source job produces a hash/size receipt and an ephemeral raw LAZ artifact (two-day retention, no recompression). Workers request only the artifacts needed by unbuilt batches, check the authoritative receipt, file size, SHA-256, and LAS header, and do not contact the municipality. An exact package cache hit avoids raw artifact transfer entirely. The assembler checks every worker package's raw source hashes against the authoritative receipt inventory, including recovered packages; it needs only the small receipts, never the raw LAZ files. Missing, stale or corrupt inputs block certification.
+
+The source matrix adds a stage barrier and internal GitHub artifact transfers; it reduces municipal traffic, not necessarily total network bytes or wall time. Actual downloads, cache hits, transfers and unique bytes are reported. Source artifacts expire quickly to limit retention storage; a later run can rebuild the pool from its cache. To retry a partially successful run, pass its ID as `prior_run` via workflow dispatch (the previous certified baseline run remains independently pinned). The prior small pilot is still available by selecting `parallel-pilot` and manually supplying its corresponding baseline run 49632333872.
+
+### Recovering certified packages after a recipe change
+
+The corridor-120 retry pins the exact receipt fingerprint and world revision
+of the five completed packages from distributed run 49643324046 (21 cores).
+The scheduler still assigns each recovered package to an isolated worker,
+which retrieves the prior worker artifact, verifies its inventory, matching
+result row, source sheet hashes and revision, and installs a
+`certified-recovery` receipt retaining `recoveredFingerprint`. It never
+relabels these packages as built with the new recipe. Missing, conflicting or
+changed recovery inputs fail closed instead of triggering a rebuild.
+The three remaining batches (18 cores) use the optimized props recipe.
+The assembler validates recovered and newly generated packages together
+against the same authoritative LAZ receipts and the exact 81-core baseline.
+The next expansion should freeze all 120 packages from the certified combined
+archive, rather than carrying these temporary recovery pins forward.

@@ -6,6 +6,7 @@ for the same instance descriptors later.
 """
 import argparse
 from collections import Counter
+from functools import cached_property
 import hashlib
 import json
 import logging
@@ -245,26 +246,47 @@ def polygonal_surface(geometry):
     return u.union_polygons([geometry])
 
 
-def position_candidate(item,road,walks,buildings):
+class PlacementGeometry:
+    """Reuse invariant batch geometry; all placement tolerances stay unchanged."""
+    def __init__(self,road,walks,buildings):
+        self.road,self.walks=polygonal_surface(road),polygonal_surface(walks)
+        self.buildings=buildings
+        self.building_clearance=buildings.buffer(.15)
+        # Prepared GEOS predicates retain contains/covers boundary semantics.
+        for geometry in (self.road,self.walks,self.building_clearance):
+            shapely.prepare(geometry)
+
+    @cached_property
+    def road_boundary(self):
+        return self.road.boundary
+
+    @cached_property
+    def safe_walk(self):
+        # The costly constructive operations only need to run once, and
+        # only if an inventory point actually requires a sidewalk snap.
+        return self.walks.buffer(-.20).difference(self.buildings.buffer(.2)).difference(self.road.buffer(.10))
+
+
+def position_candidate(item,road,walks,buildings,*,geometry=None):
     """Return retained position or a reason. Never silently move a source far."""
-    road,walks=polygonal_surface(road),polygonal_surface(walks)
+    g=geometry if geometry is not None else PlacementGeometry(road,walks,buildings)
     p=Point(*item["positionXY"]); q=p; kind=item["kind"]
     inferred=item["evidence"]=="inferred-lidar-canopy"
-    if buildings.buffer(.15).covers(p): return None,"building-overlap"
-    if not road.is_empty and road.contains(p):
+    if g.building_clearance.covers(p): return None,"building-overlap"
+    if not g.road.is_empty and g.road.contains(p):
         if kind=="container":
-            if road.boundary.distance(p)>3.: return None,"container-deep-in-road"
+            if g.road_boundary.distance(p)>3.: return None,"container-deep-in-road"
         elif inferred:
             return None,"inferred-canopy-on-road"
         elif kind in MAX_MOVE:
-            safe=walks.buffer(-.20).difference(buildings.buffer(.2)).difference(road.buffer(.10))
+            safe=g.safe_walk
             if safe.is_empty: return None,"no-safe-sidewalk"
             q=nearest_points(p,safe)[1]
             if p.distance(q)>MAX_MOVE[kind]: return None,"road-conflict-outside-snap-limit"
         else:
             return None,"road-conflict"
-    if buildings.buffer(.15).covers(q): return None,"building-overlap-after-placement"
-    if kind!="container" and road.contains(q): return None,"road-conflict-after-placement"
+    if g.building_clearance.covers(q): return None,"building-overlap-after-placement"
+    if kind!="container" and g.road.contains(q): return None,"road-conflict-after-placement"
     return q,None
 
 
@@ -289,8 +311,9 @@ def prototype_for(item):
     return kind,[1.,1.,1.]
 
 
-def allocate(items,areas,road,walks,buildings,lines):
-    road,walks=polygonal_surface(road),polygonal_surface(walks)
+def allocate(items,areas,road,walks,buildings,lines,*,geometry=None):
+    g=geometry if geometry is not None else PlacementGeometry(road,walks,buildings)
+    road,walks=g.road,g.walks
     instances={sid:[] for sid in areas}; unplaced=[]; outside=0; seen=set(); placed=[]
     for item in sorted(items,key=lambda x:(x["evidence"]=="inferred-lidar-canopy",x["kind"]!="palm",x["id"])):
         if item["id"] in seen:
@@ -299,7 +322,7 @@ def allocate(items,areas,road,walks,buildings,lines):
         # Halo candidates also participate in vegetation suppression. Only
         # publish unplaced issues in the selected cores.
         src=Point(*item["sourcePosition"])
-        q,reason=position_candidate(item,road,walks,buildings)
+        q,reason=position_candidate(item,road,walks,buildings,geometry=g)
         if reason:
             if owned_position(src,areas): unplaced.append({**item,"reason":reason})
             else: outside+=1
@@ -360,8 +383,9 @@ def reference_evidence(areas,reference=REF):
     return out
 
 
-def validate(instances,areas,road,walks,buildings,candidate_counts=None):
-    road,walks=polygonal_surface(road),polygonal_surface(walks)
+def validate(instances,areas,road,walks,buildings,candidate_counts=None,*,geometry=None):
+    g=geometry if geometry is not None else PlacementGeometry(road,walks,buildings)
+    road,walks=g.road,g.walks
     ids=[]; failures=[]; shifts=[]; heights=[]
     for owner,items in instances.items():
         a=areas[owner];origin=a["meta"]["origin"]
@@ -371,9 +395,9 @@ def validate(instances,areas,road,walks,buildings,candidate_counts=None):
             if not np.isfinite(pos).all() or not np.isfinite(local).all():
                 failures.append([i["id"],"non-finite"]);continue
             if owned_position(p,areas)!=owner: failures.append([i["id"],"incorrect-owner"])
-            if buildings.buffer(.15).covers(p): failures.append([i["id"],"building-overlap"])
+            if g.building_clearance.covers(p): failures.append([i["id"],"building-overlap"])
             if road.contains(p) and i["kind"]!="container": failures.append([i["id"],"road-overlap"])
-            if i["kind"]=="container" and road.contains(p) and road.boundary.distance(p)>3.:
+            if i["kind"]=="container" and road.contains(p) and g.road_boundary.distance(p)>3.:
                 failures.append([i["id"],"container-deep-in-road"])
             if not np.allclose(local,pos-origin,rtol=0,atol=1e-6): failures.append([i["id"],"incorrect-local-position"])
             z=float(u.sample_height(a,np.array([pos[:2]]))[0])
@@ -410,11 +434,12 @@ def run(area_path,urban,out):
     chm,canopy_stats=canopy_raster(urban/"context.laz",bounds)
     candidates,rejected,sources=source_candidates(wfs,bounds,chm)
     ordered,suppressed=vegetation_order(candidates,chm,bounds)
-    instances,unplaced,outside=allocate(ordered,areas,road,walks,buildings,lines)
+    geometry=PlacementGeometry(road,walks,buildings)
+    instances,unplaced,outside=allocate(ordered,areas,road,walks,buildings,lines,geometry=geometry)
     evidence=reference_evidence(areas)
     candidate_counts=Counter(owned_position(Point(*i["sourcePosition"]),areas)
                              for i in candidates+ordered if "sourcePosition" in i)
-    validation=validate(instances,areas,road,walks,buildings,candidate_counts)
+    validation=validate(instances,areas,road,walks,buildings,candidate_counts,geometry=geometry)
     if out.exists(): raise FileExistsError("Choose a new prop output directory")
     out.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent,prefix=out.name+".") as td:

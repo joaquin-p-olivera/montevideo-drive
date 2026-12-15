@@ -108,6 +108,57 @@ class DistributedTests(unittest.TestCase):
                 self.assertTrue(all(b["state"]=="reused" and b["recovery"]=="prior-worker-artifact" for b in r["batches"]))
                 stage.assert_not_called();build.assert_not_called()
 
+    def test_pinned_recovery_across_recipe_change_and_repartition(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);p=pilot(root);s=d.schedule(p,4)
+            prior=root/"prior";artifacts(prior,p,s)
+            _,packages,hashes,_=d.validate_workers(p,s,prior)
+            pins={}
+            for b in p["batches"]:
+                b["params"]["recipe"]={"test":"new"}
+                if b["id"] in packages:
+                    pins[b["id"]]={"fingerprint":b["fingerprint"],
+                        "revision":o.read(packages[b["id"]]/"world.json")["revision"]}
+                    b["params"]["recovery"]=pins[b["id"]]
+                b["fingerprint"]=o.fingerprint(b["params"])
+            p["revision"]=o.fingerprint({k:v for k,v in p.items() if k!="revision"})
+            after=d.schedule(p,2,shared=True)
+            receipts=root/"receipts"
+            for job in after["sourceJobs"]:
+                folder=receipts/("regional-source-receipt-"+job["id"]);folder.mkdir(parents=True)
+                o.lc.write_json(folder/"receipt.json",d.pool.receipt(p,after,job,"cached",hashes[job["id"]],123))
+            with patch.object(d.pool,"stage_for_worker") as stage,patch.object(o,"build_batch") as build:
+                for shard in after["shards"]:
+                    folder=root/"after"/("regional-worker-"+shard["id"])
+                    r=d.run_worker(p,after,shard["id"],root/"state",root/"cache","unused",folder,prior,receipts,lambda *_:None)
+                    self.assertTrue(r["passed"])
+                    self.assertTrue(all(b["state"]=="reused" and b["origin"]=="certified-recovery" for b in r["batches"]))
+                stage.assert_not_called();build.assert_not_called()
+                status,imported,actual_hashes,_=d.validate_workers(p,after,root/"after",receipts)
+                self.assertEqual(actual_hashes,hashes)
+                self.assertEqual({k:r["quality"]["revision"] for k,r in status.items()},
+                                 {k:pin["revision"] for k,pin in pins.items()})
+                for name,path in imported.items():
+                    receipt=o.read(path/"receipt.json")
+                    self.assertEqual(receipt["recoveredFingerprint"],pins[name]["fingerprint"])
+                    self.assertEqual((path/"world.json").read_bytes(),(packages[name]/"world.json").read_bytes())
+                # A missing approved package must never silently rebuild under a new recipe.
+                shard=after["shards"][0]
+                bad=d.run_worker(p,after,shard["id"],root/"empty-state",root/"cache","unused",root/"missing",None,receipts,lambda *_:None)
+                self.assertFalse(bad["passed"])
+                stage.assert_not_called();build.assert_not_called()
+
+    def test_recovery_rejects_wrong_pinned_revision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);p=pilot(root);s=d.schedule(p,4)
+            prior=root/"prior";artifacts(prior,p,s)
+            b=next(b for b in p["batches"] if "seedRevision" not in b["params"])
+            b["params"]["recovery"]={"fingerprint":b["fingerprint"],"revision":"f"*64}
+            b["fingerprint"]=o.fingerprint(b["params"])
+            with self.assertRaisesRegex(ValueError,"pinned recovery revision"):
+                d.import_prior_package(prior,root/"target",b)
+            self.assertFalse((root/"target").exists())
+
     def test_worker_retry_reuses_exact_package_without_downloading(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);p=pilot(root);s=d.schedule(p,4)

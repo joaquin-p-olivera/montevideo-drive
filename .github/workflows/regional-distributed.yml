@@ -4,18 +4,21 @@ on:
     paths:
       - 'architecture/regional-parallel-targets.json'
       - 'pipeline/regional_distributed.py'
+      - 'pipeline/regional_source_pool.py'
+      - 'architecture/regional-workload-survey.json'
+      - 'pipeline/urban_tests/test_regional_source_pool.py'
       - 'pipeline/urban_tests/test_regional_distributed.py'
       - '.github/workflows/regional-distributed.yml'
   workflow_dispatch:
     inputs:
       target:
         description: Named target in architecture/regional-parallel-targets.json
-        default: parallel-pilot
+        default: corridor-120
         required: true
         type: string
       runners:
         description: Maximum independent workers (1–8)
-        default: '4'
+        default: '8'
         required: true
         type: string
       epoch:
@@ -25,12 +28,12 @@ on:
         type: string
       prior_run:
         description: Optional prior distributed run for matching worker packages
-        default: '49636608261'
+        default: ''
         required: false
         type: string
       baseline_run:
         description: Successful run containing the exact certified baseline backup
-        default: '49632333872'
+        default: '49638501306'
         required: true
         type: string
 permissions:
@@ -46,10 +49,11 @@ jobs:
     outputs:
       matrix: ${{ steps.schedule.outputs.matrix }}
       revision: ${{ steps.schedule.outputs.revision }}
+      source_matrix: ${{ steps.schedule.outputs.source_matrix }}
     env:
-      TARGET: ${{ inputs.target || 'parallel-pilot' }}
+      TARGET: ${{ inputs.target || 'corridor-120' }}
       SOURCE_EPOCH: ${{ inputs.epoch || 'lidar2024-wfs-pilot-v1' }}
-      RUNNERS: ${{ inputs.runners || '4' }}
+      RUNNERS: ${{ inputs.runners || '8' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,8 +72,10 @@ jobs:
         run: |
           python pipeline/lidar_catalog.py catalog
           python pipeline/regional_orchestrator.py plan --target "$TARGET" --spec architecture/regional-parallel-targets.json --epoch "$SOURCE_EPOCH" --out data/distributed-plan/plan.json
-          MATRIX=$(python pipeline/regional_distributed.py schedule --plan data/distributed-plan/plan.json --runners "$RUNNERS" --out data/distributed-plan/schedule.json)
+          MATRIX=$(python pipeline/regional_distributed.py schedule --plan data/distributed-plan/plan.json --runners "$RUNNERS" --survey architecture/regional-workload-survey.json --shared --out data/distributed-plan/schedule.json)
           echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+          SOURCE_MATRIX=$(python -c 'import json; s=json.load(open("data/distributed-plan/schedule.json")); print(json.dumps({"include":[{k:j[k] for k in ("id","key")} for j in s["sourceJobs"]]}))')
+          echo "source_matrix=$SOURCE_MATRIX" >> "$GITHUB_OUTPUT"
           REVISION=$(python -c 'import json; print(json.load(open("data/distributed-plan/plan.json"))["seedCombinedRevision"])')
           echo "revision=$REVISION" >> "$GITHUB_OUTPUT"
           cat data/distributed-plan/schedule.json >> "$GITHUB_STEP_SUMMARY"
@@ -79,8 +85,58 @@ jobs:
           path: data/distributed-plan/
           overwrite: true
           retention-days: 90
-  worker:
+  source:
     needs: plan
+    runs-on: ubuntu-24.04
+    name: Stage LAZ ${{ matrix.id }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.plan.outputs.source_matrix) }}
+    env:
+      SHEET: ${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: regional-distributed-plan
+          path: data/distributed-plan
+      - uses: actions/cache/restore@v4
+        with:
+          path: data/shared-source-cache
+          key: regional-sheet-v1-${{ runner.os }}-${{ matrix.key }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            regional-sheet-v1-${{ runner.os }}-${{ matrix.key }}-
+      - name: Stage exactly one verified municipal sheet
+        run: |
+          python pipeline/regional_distributed.py source --plan data/distributed-plan/plan.json --schedule data/distributed-plan/schedule.json --sheet "$SHEET" --cache-dir data/shared-source-cache --out data/shared-source
+          cat data/shared-source/receipt.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/cache/save@v4
+        if: success()
+        with:
+          path: data/shared-source-cache
+          key: regional-sheet-v1-${{ runner.os }}-${{ matrix.key }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional-laz-${{ matrix.id }}
+          path: data/shared-source/
+          compression-level: 0
+          overwrite: true
+          retention-days: 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional-source-receipt-${{ matrix.id }}
+          path: data/shared-source/receipt.json
+          overwrite: true
+          retention-days: 90
+  worker:
+    needs: [plan, source]
     runs-on: ubuntu-24.04
     name: Reconstruct ${{ matrix.id }}
     timeout-minutes: 90
@@ -90,6 +146,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       SHARD: ${{ matrix.id }}
+      PRIOR_RUN: ${{ inputs.prior_run || (inputs.target == 'corridor-120' || github.event_name == 'pull_request') && '49643324046' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -122,35 +179,32 @@ jobs:
           key: distributed-package-v1-${{ runner.os }}-${{ matrix.packageKey }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             distributed-package-v1-${{ runner.os }}-${{ matrix.packageKey }}-
-      - uses: actions/cache/restore@v4
+      - uses: actions/download-artifact@v4
         with:
-          path: data/lidar-cache/2024
-          key: distributed-laz-v1-${{ runner.os }}-${{ matrix.sourceKey }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            distributed-laz-v1-${{ runner.os }}-${{ matrix.sourceKey }}-
+          pattern: regional-source-receipt-*
+          path: data/source-receipts
+          merge-multiple: false
       - name: Retrieve prior independently validated worker packages
+        if: env.PRIOR_RUN != ''
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           pattern: regional-worker-shard-*
-          run-id: ${{ inputs.prior_run || '49636608261' }}
+          run-id: ${{ env.PRIOR_RUN }}
           github-token: ${{ github.token }}
           path: data/prior-workers
           merge-multiple: false
       - name: Reconstruct and validate assigned batches
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python pipeline/regional_distributed.py worker --plan data/distributed-plan/plan.json --schedule data/distributed-plan/schedule.json --shard "$SHARD" --state data/distributed-state --cache-dir data/lidar-cache/2024 --roofer "$RUNNER_TEMP/roofer-launch" --out data/distributed-worker --prior-artifacts data/prior-workers
+          python pipeline/regional_distributed.py worker --plan data/distributed-plan/plan.json --schedule data/distributed-plan/schedule.json --shard "$SHARD" --state data/distributed-state --cache-dir data/lidar-cache/2024 --roofer "$RUNNER_TEMP/roofer-launch" --out data/distributed-worker --prior-artifacts data/prior-workers --source-receipts data/source-receipts --source-run "$GITHUB_RUN_ID"
           cat data/distributed-worker/result.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/cache/save@v4
         if: always()
         with:
           path: data/distributed-state/packages
           key: distributed-package-v1-${{ runner.os }}-${{ matrix.packageKey }}-${{ github.run_id }}-${{ github.run_attempt }}
-      - uses: actions/cache/save@v4
-        if: always()
-        with:
-          path: data/lidar-cache/2024
-          key: distributed-laz-v1-${{ runner.os }}-${{ matrix.sourceKey }}-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -170,12 +224,12 @@ jobs:
           overwrite: true
           retention-days: 90
   assemble:
-    needs: [plan, worker]
+    needs: [plan, source, worker]
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      BASELINE_RUN: ${{ inputs.baseline_run || '49632333872' }}
+      BASELINE_RUN: ${{ inputs.baseline_run || '49638501306' }}
       BASELINE_REVISION: ${{ needs.plan.outputs.revision }}
     steps:
       - uses: actions/checkout@v4
@@ -194,6 +248,11 @@ jobs:
           pattern: regional-worker-shard-*
           path: data/distributed-artifacts
           merge-multiple: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: regional-source-receipt-*
+          path: data/source-receipts
+          merge-multiple: false
       - name: Retrieve exact certified baseline
         uses: actions/download-artifact@v4
         with:
@@ -206,7 +265,7 @@ jobs:
           python pipeline/regional_archive.py restore --archive "data/baseline-archive/world-$BASELINE_REVISION.zip" --world data/seed --revision "$BASELINE_REVISION"
       - name: Validate all worker packages and compose a single world
         run: |
-          python pipeline/regional_distributed.py assemble --plan data/distributed-plan/plan.json --schedule data/distributed-plan/schedule.json --artifacts data/distributed-artifacts --baseline data/seed --state data/orchestration --out data/city
+          python pipeline/regional_distributed.py assemble --plan data/distributed-plan/plan.json --schedule data/distributed-plan/schedule.json --artifacts data/distributed-artifacts --baseline data/seed --state data/orchestration --out data/city --source-receipts data/source-receipts
           cp data/orchestration/result.json data/orchestration/first-result.json
           cat data/orchestration/first-result.json >> "$GITHUB_STEP_SUMMARY"
       - name: Re-run without downloading or rebuilding any package

@@ -32,3 +32,26 @@ Batch `report.json` contains source and placement counts, evidence categories, r
 The live regional urban workflow generates the preceding terrain and urban batch, runs the new stage, uploads the instance manifests, generic GLB proxies, selected municipal WFS snapshots and reports. The production deploy is unchanged.
 
 Next: regional photo-based attributes (facades, street-sign placements, markings), curbs/traffic network and runtime streaming with shared high-quality instanced models, rather than per-object bespoke GLB assets.
+
+### Batch geometry performance
+
+Placement and validation share a single geometry context per reconstruction
+batch. The 15 cm building clearance is buffered once, road and sidewalk
+surfaces use prepared GEOS predicates, and the 20 cm sidewalk inset / 20 cm
+building clearance / 10 cm road clearance intersection is constructed lazily
+only when a candidate needs to move. Curb boundary geometry is also lazy.
+No source position, snapping threshold, duplicate rule, terrain sample,
+heading, or preview mesh policy is intentionally changed.
+
+The regression test in `pipeline/urban_tests/test_regional_props.py` uses the
+previous per-candidate placement algorithm as a reference, comparing exact
+positions, reasons, ownership, and all allocated instance records on a
+deterministic synthetic dense block. It prints `PROPS_PLACEMENT_BENCHMARK`
+for comparison in CI; timings are informative, not a correctness threshold
+or a claim about complete regional reconstruction speed. The existing
+regional workflow still regenerates and validates real regions separately.
+
+Existing certified regional packages are not regenerated in place by this
+change. Because the code is part of the regional recipe fingerprint, new
+packages use the new recipe; freeze certified packages explicitly when
+expanding a target rather than changing their provenance.

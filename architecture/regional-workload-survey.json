@@ -1,0 +1,281 @@
+{
+  "schemaVersion": 1,
+  "kind": "regional-workload-survey",
+  "sourceSha256": "280a587eb1a6c125d7e5edee5f4cff193fa72721883c11223c9d47db26405a58",
+  "source": "Municipal urban survey used for PR #57",
+  "cells": {
+    "x-21_y-13": {
+      "parcels": 177,
+      "streets": 20,
+      "sidewalks": 12,
+      "trees": 151,
+      "lamps": 47
+    },
+    "x-21_y-12": {
+      "parcels": 165,
+      "streets": 31,
+      "sidewalks": 15,
+      "trees": 77,
+      "lamps": 50
+    },
+    "x-21_y-11": {
+      "parcels": 145,
+      "streets": 20,
+      "sidewalks": 13,
+      "trees": 5,
+      "lamps": 84
+    },
+    "x-20_y-13": {
+      "parcels": 189,
+      "streets": 16,
+      "sidewalks": 9,
+      "trees": 77,
+      "lamps": 48
+    },
+    "x-20_y-12": {
+      "parcels": 180,
+      "streets": 18,
+      "sidewalks": 12,
+      "trees": 79,
+      "lamps": 36
+    },
+    "x-20_y-11": {
+      "parcels": 118,
+      "streets": 16,
+      "sidewalks": 11,
+      "trees": 23,
+      "lamps": 94
+    },
+    "x-19_y-13": {
+      "parcels": 232,
+      "streets": 17,
+      "sidewalks": 12,
+      "trees": 139,
+      "lamps": 45
+    },
+    "x-19_y-12": {
+      "parcels": 262,
+      "streets": 20,
+      "sidewalks": 13,
+      "trees": 80,
+      "lamps": 50
+    },
+    "x-19_y-11": {
+      "parcels": 178,
+      "streets": 20,
+      "sidewalks": 13,
+      "trees": 64,
+      "lamps": 45
+    },
+    "x-18_y-12": {
+      "parcels": 212,
+      "streets": 17,
+      "sidewalks": 11,
+      "trees": 217,
+      "lamps": 40
+    },
+    "x-18_y-11": {
+      "parcels": 218,
+      "streets": 23,
+      "sidewalks": 13,
+      "trees": 125,
+      "lamps": 50
+    },
+    "x-17_y-12": {
+      "parcels": 228,
+      "streets": 17,
+      "sidewalks": 11,
+      "trees": 191,
+      "lamps": 41
+    },
+    "x-17_y-11": {
+      "parcels": 217,
+      "streets": 14,
+      "sidewalks": 9,
+      "trees": 177,
+      "lamps": 35
+    },
+    "x-16_y-12": {
+      "parcels": 210,
+      "streets": 17,
+      "sidewalks": 12,
+      "trees": 194,
+      "lamps": 35
+    },
+    "x-16_y-11": {
+      "parcels": 210,
+      "streets": 20,
+      "sidewalks": 12,
+      "trees": 223,
+      "lamps": 52
+    },
+    "x-15_y-12": {
+      "parcels": 186,
+      "streets": 32,
+      "sidewalks": 10,
+      "trees": 132,
+      "lamps": 44
+    },
+    "x-15_y-11": {
+      "parcels": 175,
+      "streets": 25,
+      "sidewalks": 11,
+      "trees": 131,
+      "lamps": 46
+    },
+    "x-14_y-12": {
+      "parcels": 130,
+      "streets": 25,
+      "sidewalks": 10,
+      "trees": 110,
+      "lamps": 75
+    },
+    "x-14_y-11": {
+      "parcels": 106,
+      "streets": 14,
+      "sidewalks": 8,
+      "trees": 75,
+      "lamps": 37
+    },
+    "x-13_y-11": {
+      "parcels": 176,
+      "streets": 12,
+      "sidewalks": 9,
+      "trees": 141,
+      "lamps": 34
+    },
+    "x-13_y-10": {
+      "parcels": 152,
+      "streets": 14,
+      "sidewalks": 9,
+      "trees": 115,
+      "lamps": 38
+    },
+    "x-12_y-11": {
+      "parcels": 150,
+      "streets": 25,
+      "sidewalks": 10,
+      "trees": 102,
+      "lamps": 42
+    },
+    "x-12_y-10": {
+      "parcels": 170,
+      "streets": 25,
+      "sidewalks": 12,
+      "trees": 88,
+      "lamps": 50
+    },
+    "x-11_y-11": {
+      "parcels": 169,
+      "streets": 16,
+      "sidewalks": 11,
+      "trees": 127,
+      "lamps": 40
+    },
+    "x-11_y-10": {
+      "parcels": 209,
+      "streets": 15,
+      "sidewalks": 10,
+      "trees": 51,
+      "lamps": 39
+    },
+    "x-10_y-11": {
+      "parcels": 218,
+      "streets": 17,
+      "sidewalks": 12,
+      "trees": 179,
+      "lamps": 47
+    },
+    "x-10_y-10": {
+      "parcels": 206,
+      "streets": 16,
+      "sidewalks": 11,
+      "trees": 202,
+      "lamps": 42
+    },
+    "x-9_y-11": {
+      "parcels": 209,
+      "streets": 27,
+      "sidewalks": 15,
+      "trees": 133,
+      "lamps": 48
+    },
+    "x-9_y-10": {
+      "parcels": 210,
+      "streets": 12,
+      "sidewalks": 9,
+      "trees": 181,
+      "lamps": 33
+    },
+    "x-8_y-11": {
+      "parcels": 206,
+      "streets": 18,
+      "sidewalks": 12,
+      "trees": 105,
+      "lamps": 45
+    },
+    "x-8_y-10": {
+      "parcels": 44,
+      "streets": 8,
+      "sidewalks": 5,
+      "trees": 32,
+      "lamps": 19
+    },
+    "x-7_y-11": {
+      "parcels": 216,
+      "streets": 17,
+      "sidewalks": 9,
+      "trees": 125,
+      "lamps": 39
+    },
+    "x-7_y-10": {
+      "parcels": 169,
+      "streets": 30,
+      "sidewalks": 12,
+      "trees": 117,
+      "lamps": 62
+    },
+    "x-6_y-11": {
+      "parcels": 187,
+      "streets": 12,
+      "sidewalks": 9,
+      "trees": 183,
+      "lamps": 35
+    },
+    "x-6_y-10": {
+      "parcels": 131,
+      "streets": 24,
+      "sidewalks": 8,
+      "trees": 85,
+      "lamps": 46
+    },
+    "x-5_y-11": {
+      "parcels": 32,
+      "streets": 23,
+      "sidewalks": 10,
+      "trees": 27,
+      "lamps": 18
+    },
+    "x-5_y-10": {
+      "parcels": 138,
+      "streets": 25,
+      "sidewalks": 11,
+      "trees": 102,
+      "lamps": 37
+    },
+    "x-4_y-11": {
+      "parcels": 36,
+      "streets": 18,
+      "sidewalks": 7,
+      "trees": 36,
+      "lamps": 31
+    },
+    "x-4_y-10": {
+      "parcels": 167,
+      "streets": 28,
+      "sidewalks": 12,
+      "trees": 161,
+      "lamps": 75
+    }
+  }
+}
