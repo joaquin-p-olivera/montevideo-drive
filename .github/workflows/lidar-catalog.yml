@@ -1,0 +1,52 @@
+name: LiDAR source inventory
+on:
+  pull_request:
+    paths:
+      - 'architecture/world-grid.json'
+      - 'pipeline/config.py'
+      - 'pipeline/world_grid.py'
+      - 'pipeline/lidar_catalog.py'
+      - 'pipeline/test_lidar_catalog.py'
+      - '.github/workflows/lidar-catalog.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s pipeline -p 'test_*.py'
+  municipal-index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch metadata only and plan adjacent Buceo sectors
+        run: |
+          set -o pipefail
+          mkdir -p data/catalog
+          python pipeline/lidar_catalog.py catalog | tee -a "$GITHUB_STEP_SUMMARY"
+          python pipeline/lidar_catalog.py plan --tile 0 -9 --tile 1 -9 --out data/catalog/adjacent-buceo.json | tee -a "$GITHUB_STEP_SUMMARY"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          plan = json.loads(Path("data/catalog/adjacent-buceo.json").read_text())
+          assert len(plan["tiles"]) == 2
+          assert all(t["status"] == "sources-planned" for t in plan["tiles"]), plan["tiles"]
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: municipal-lidar-inventory
+          path: data/catalog/*.json
+          retention-days: 7
