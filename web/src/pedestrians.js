@@ -107,15 +107,27 @@ export class Pedestrians {
       m.castShadow = true;
       m.frustumCulled = false;
     }
+    this._batches = this.meshes.map(mesh => ({
+      mesh, colors: mesh.instanceColor?.array.slice(), stride: mesh.count===n ? 1 : 2
+    }));
+    this._clip = new THREE.Matrix4();
+    this._frustum = new THREE.Frustum();
+    // Keep nearby casters and reflected pedestrians just outside the main view.
+    this._bounds = new THREE.Sphere(new THREE.Vector3(),48);
     this._m = new THREE.Matrix4(); this._l = new THREE.Matrix4(); this._q = new THREE.Quaternion();
     this._p = new THREE.Vector3(); this._s = new THREE.Vector3(); this._up = new THREE.Vector3(0, 1, 0);
     this._shin = new THREE.Matrix4();
     console.info('[pedestrians]', n, 'on', this.paths.length, 'walkways');
   }
 
-  update(dt, t, camera) {
+  update(dt, t, camera, visibleOnly = false) {
+    let visible = 0;
+    if (visibleOnly) {
+      this._clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      this._frustum.setFromProjectionMatrix(this._clip);
+    }
     const cam = camera.position;
-    this.people.forEach((p, i) => {
+    this.people.forEach((p, id) => {
       const len = p.path.lengths[p.path.lengths.length - 1];
       if (p.pause > 0) p.pause -= dt;
       else {
@@ -130,6 +142,17 @@ export class Pedestrians {
       const nx = -Math.sin(q.h), ny = Math.cos(q.h); // lateral offset keeps people from walking single file
       const x = q.x + nx * p.side, y = q.y + ny * p.side;
       this._p.set(x, q.z + 0.02, -y);
+      // Simulation stays in ID order. Pack only the visible poses, preserving
+      // the original outfit even when the preceding people change every frame.
+      if (visibleOnly) {
+        this._bounds.center.copy(this._p);
+        if (!this._frustum.intersectsSphere(this._bounds)) return;
+      }
+      const i = visible++;
+      for (const {mesh,colors,stride} of this._batches) {
+        const dst = mesh.instanceColor.array, size = 3*stride;
+        for (let a=0; a<size; a++) dst[i*size+a] = colors[id*size+a];
+      }
       // skip animating people far from the camera (they still move)
       const far = this._p.distanceToSquared(cam) > 250 * 250;
       const walking = p.pause <= 0 && !far;
@@ -165,6 +188,11 @@ export class Pedestrians {
         this.forearms.setMatrixAt(j,this._shin.premultiply(this._l));
       }
     });
-    for (const m of this.meshes) m.instanceMatrix.needsUpdate = true;
+    for (const {mesh,stride} of this._batches) {
+      mesh.count = visible * stride;
+      if (!visible) continue;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor.needsUpdate = true;
+    }
   }
 }

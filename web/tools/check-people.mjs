@@ -32,3 +32,26 @@ for (let tick=0; tick<90; tick++) {
 }
 assert.ok(lift>.10);
 console.log('Pedestrian stance, swing, pause, instancing and matrix reuse OK');
+
+// Turn away, then recover every original pose and outfit in ID order.
+const line = new Pedestrians([[[0,-500,0],[0,500,0]]], 3);
+line.people.forEach((p,i)=>{p.s=[200,800,350][i];});
+line.update(0,0,camera);
+const outfits = line.meshes.map(m=>m.instanceColor.array.slice());
+const positions = line.people.map(p=>p.s);
+line.update(1/60,1/60,camera,true);
+assert.ok(line.people.every((p,i)=>p.s!==positions[i]));
+assert.equal(line.torso.count,1);
+assert.equal(line.feet.count,2);
+line.meshes.forEach((m,i)=>{
+  const size = 3*m.count;
+  assert.deepEqual(m.instanceColor.array.slice(0,size),outfits[i].slice(size,2*size));
+});
+camera.rotation.y=Math.PI;
+camera.updateMatrixWorld();
+line.update(0,1/60,camera,true);
+assert.equal(line.torso.count,2);
+line.update(0,1/60,camera);
+line.meshes.forEach((m,i)=>assert.deepEqual(m.instanceColor.array,outfits[i]));
+new Pedestrians([],0).update(0,0,camera,true);
+console.log('Off-camera simulation, turn and original colors OK');

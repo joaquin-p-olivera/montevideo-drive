@@ -585,7 +585,7 @@ async function main() {
     terrainMesh.material.userData.uTime.value = elapsed;
     lights.update(elapsed);
     traffic.update(dt, elapsed, camera.position);
-    people.update(dt, elapsed, camera);
+    people.update(dt, elapsed, camera, true);
     atmosphere.follow(camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(60)));
     if(closeSun) followSun(closeSun,atmosphere,camera.position);
     if(ULTRA) atmosphere.sky.material.uniforms.time.value=elapsed;
