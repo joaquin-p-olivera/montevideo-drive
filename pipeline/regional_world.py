@@ -177,6 +177,11 @@ def package(area, urban, props, out):
                    "verticalReference": VERTICAL, "axes": "GLB east, up, -north",
                    "tiles": tiles,
                    "reports": {k: save(encoded(v), "json", "metadata") for k, v in reports.items()}}
+        # Keep the complete owner and external-footprint evidence so a later
+        # composition can verify the actual geometry across independent batches.
+        footprints = roots["urban"] / "footprints.geojson"
+        if footprints.exists():
+            catalog["footprints"] = save(encoded(read(footprints)), "json", "metadata")
         review = roots["props"] / "review.json"
         if review.exists():
             catalog["review"] = save(review.read_bytes(), "json", "metadata")

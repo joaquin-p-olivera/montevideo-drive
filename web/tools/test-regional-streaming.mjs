@@ -50,6 +50,20 @@ test('half-open selection, near-edge prefetch and building-only cross-tile depen
   assert.equal(near.tasks.size,8);
   assert.equal(planSelection(tiles,...OUT).missing,true);
 });
+test('bounded directional prefetch anticipates movement, preserving current core and budgets', () => {
+  const tiles=validateCatalog(fixture());
+  const stationary=planSelection(tiles,...A,{radius:80});
+  assert.deepEqual(stationary.active,['x0_y-9']);
+  const forward=planSelection(tiles,...A,{radius:80,velocity:[65,0]});
+  assert.ok(forward.predicted.includes('x1_y-9'));
+  assert.equal(forward.lookAheadMeters,192);
+  assert.deepEqual(planSelection(tiles,...A,{radius:80,velocity:[-65,0]}).active,stationary.active);
+  assert.deepEqual(planSelection(tiles,...A,{radius:0,velocity:[65,0]}).active,stationary.active);
+  const limited=planSelection(tiles,...A,{radius:80,velocity:[65,0],maxTiles:1,maxBytes:500});
+  assert.deepEqual(limited.active,stationary.active);
+  assert.equal(limited.bytes,500);
+  assert.throws(()=>planSelection(tiles,...A,{velocity:[Infinity,0]}));
+});
 test('byte budget admission includes dependencies atomically', () => {
   const tiles=validateCatalog(fixture());
   const none=planSelection(tiles,...A,{radius:0,maxBytes:499});
