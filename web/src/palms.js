@@ -17,10 +17,10 @@ function frondTexture(fan) {
     // fan leaf: segments radiating from the base (bottom) of the strip
     for (let i = 0; i < 22; i++) {
       const a = (i / 21 - 0.5) * 1.3;
-      g.lineWidth = 5;
+      g.lineWidth = 2.35;
       g.beginPath();
       g.moveTo(32, 250);
-      g.lineTo(32 + Math.sin(a) * 60, 250 - Math.cos(a) * 250);
+      g.lineTo(32 + Math.sin(a) * 60, 250 - Math.cos(a) * (243 - (i*17)%32));
       g.stroke();
     }
   } else {
@@ -64,7 +64,7 @@ function crownGeometry(n, rise, droop, width, tilt) {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + (i % 2) * 0.3;
     const g = frondGeometry(rise * (0.8 + 0.4 * ((i * 37) % 10) / 10), droop * (0.85 + 0.3 * ((i * 53) % 10) / 10), width);
-    g.rotateZ(tilt * (((i * 17) % 7) / 7 - 0.3));
+    g.rotateZ(tilt * (((i * 17) % 7) / 7 - 0.3) + (i%4===0 ? .74 : 0));
     g.rotateY(a);
     parts.push(g);
   }
@@ -80,9 +80,41 @@ const SPECIES = [
   { tr: 0.30, cr: 2.2, n: 20, rise: 0.8, droop: 1.3, width: 0.45, fan: false, leaf: 0x6f8a78, trunk: 0x6e6457, skirt: false },
 ];
 
+// Ring scars on the shaft and hanging strands at the base of fan crowns.
+// Small repeating maps shared by all species, with no extra draw calls.
+function barkTexture(skirt) {
+  const c=document.createElement('canvas');
+  c.width=128; c.height=256;
+  const ctx=c.getContext('2d');
+  for(let i=0;i<128;i++) {
+    const u=(i*83)%127;
+    const light=skirt ? 100+u : 214+u%41;
+    ctx.fillStyle='rgb('+[light,light,light].join(',')+')';
+    ctx.fillRect(i,0,1,skirt ? 144+(u*31)%112 : 256);
+  }
+  if (!skirt) {
+    for(let row=0;row<12;row++){
+      const y=row*256/12;
+      for(let i=0;i<128;i++) {
+        const v=y+3*Math.sin(i*Math.PI/32+row)+Math.sin(i*Math.PI/8);
+        ctx.fillStyle='rgba(46,33,24,.6)';
+        ctx.fillRect(i,v,1,2+(i*13+row)%3);
+        ctx.fillStyle='rgba(255,255,255,.5)';
+        ctx.fillRect(i,v+5,1,2);
+      }
+    }
+  }
+  const map=new THREE.CanvasTexture(c);
+  map.colorSpace=THREE.SRGBColorSpace;
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  map.repeat.set(skirt ? 3 : 1,skirt ? 1 : 5);
+  return map;
+}
+
 export function buildPalms(palms) {
   if (!palms || !palms.length) return [];
   const out = [];
+  const bark=barkTexture(false), dry=barkTexture(true);
   const tex = { fan: frondTexture(true), pin: frondTexture(false) };
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   SPECIES.forEach((sp, k) => {
@@ -90,7 +122,7 @@ export function buildPalms(palms) {
     if (!mine.length) return;
     // trunk: unit height, slightly flared base; scaled per palm to its height
     const trunkGeo = new THREE.CylinderGeometry(sp.tr * 0.85, sp.tr * 1.15, 1, 10, 4).translate(0, 0.5, 0);
-    const trunk = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: sp.trunk, roughness: 0.95 }), mine.length);
+    const trunk = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: sp.trunk, map:bark, roughness: 0.95 }), mine.length);
     const crownGeo = crownGeometry(sp.n, sp.rise, sp.droop, sp.width, 0.5);
     const leafMat = new THREE.MeshStandardMaterial({ color: sp.leaf, map: sp.fan ? tex.fan : tex.pin, alphaTest: 0.45,
       side: THREE.DoubleSide, roughness: 0.75 });
@@ -98,8 +130,8 @@ export function buildPalms(palms) {
     let skirt = null;
     if (sp.skirt) {
       // dry fronds hanging under the crown (Washingtonia "petticoat")
-      const sg = new THREE.CylinderGeometry(sp.tr * 2.6, sp.tr * 1.3, 1, 12, 1, true).translate(0, -0.5, 0);
-      skirt = new THREE.InstancedMesh(sg, new THREE.MeshStandardMaterial({ color: 0x8a7457, roughness: 1, side: THREE.DoubleSide }), mine.length);
+      const sg = new THREE.CylinderGeometry(sp.tr * 2.2, sp.tr * 2.7, 1, 12, 1, true).translate(0, -0.5, 0);
+      skirt = new THREE.InstancedMesh(sg, new THREE.MeshStandardMaterial({ color: 0x93714b, map:dry, alphaTest:.5, roughness: 1, side: THREE.DoubleSide }), mine.length);
     }
     mine.forEach(([x, y, z, h], i) => {
       const crownH = h - sp.cr * 0.25;
@@ -111,7 +143,7 @@ export function buildPalms(palms) {
       m.compose(toThree(x, y, z + crownH), q, s.set(sp.cr, sp.cr, sp.cr));
       crown.setMatrixAt(i, m);
       if (skirt) {
-        m.compose(toThree(x, y, z + crownH), q, s.set(1, Math.min(crownH * 0.35, 3.5), 1));
+        m.compose(toThree(x, y, z + crownH), q, s.set(1, Math.min(crownH * 0.23, 2.5), 1));
         skirt.setMatrixAt(i, m);
       }
     });

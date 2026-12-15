@@ -27,6 +27,8 @@ export function retainingWalls(city, ground) {
   const walls = [];
   for (const { a, b, c, n } of edges.values()) {
     if (n !== 1) continue;
+    // The inner edge of a surveyed apron ends underneath a modeled plinth or steps.
+    if (city.coveredPavement?.has(a) && city.coveredPavement.has(b)) continue;
     const ax = pos[3 * a], ay = pos[3 * a + 1], az = pos[3 * a + 2];
     const bx = pos[3 * b], by = pos[3 * b + 1], bz = pos[3 * b + 2];
     const len = Math.hypot(bx - ax, by - ay);

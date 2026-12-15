@@ -27,7 +27,7 @@ import { setupTouch, DynamicResolution } from './touch.js';
 import { buildFurniture, buildMedians, buildCables } from './furniture.js';
 import { buildBuildingDetails } from './bdetails.js';
 import { buildPalms } from './palms.js';
-import { solanoDetails, pruneSolanoHouses } from './solano.js';
+import { solanoDetails, pruneSolanoHouses, riveraPalms, verdiWalls, verdiDetails, gradeVerge } from './solano.js';
 import { buildHouses } from './houses.js';
 import { buildLampMap, attachLampLight, lampUniforms } from './lamplight.js';
 import { retainingWalls } from './retaining.js';
@@ -273,6 +273,7 @@ async function main() {
   const surveyed = solanoDetails(city, ground, uniforms.uNight);
   scene.add(...surveyed);
   flattenSetbacks(city, ground);
+  gradeVerge(surveyed,ground);
   const beach = beachAccess(city, ground);
   if (beach.length) scene.add(...beach);
   scene.add(...buildRamblaWall(props.rambla, ground), ...buildParador(ground));
@@ -280,7 +281,8 @@ async function main() {
   const terrainMesh = buildTerrain(city, ground, ortho, contact);
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
   city.rambla = props.rambla;   // promenade outline: rambla paving in buildStreets
-  const streetscape = [...buildBuildings(city, ortho, uniforms), ...buildStreets(city, contact), buildBalconies(city)];
+  const residential = verdiWalls(surveyed);
+  const streetscape = [...buildBuildings(city, ortho, uniforms, residential), ...buildStreets(city, contact), buildBalconies(city,residential)];
   scene.add(...streetscape);
   const reflectShops = ULTRA && shopReflections(scene, camera, scene.getObjectByName('Solano shop glazing'),
     [...streetscape, ...surveyed, atmosphere.sun, atmosphere.hemi, atmosphere.sky]);
@@ -294,11 +296,11 @@ async function main() {
   props.trees = props.trees.concat(fillerTrees(city, ground));
   setProgress('Cargando autos…');
   const models = await loadCarModels('./models');
-  const propSet = buildProps(props, ground, models);
+  const lights = new TrafficLights(props.lights || [], city.arrays, ground);
+  const propSet = buildProps(props, ground, models, lights.items);
   const probe = ULTRA && streetReflections(ground, atmosphere, uniforms.uNight, streetscape, surveyed, carMaterials, terrainMesh, propSet.meshes);
   if (!ULTRA) reflectSkyline(carMaterials.glass,ground,uniforms.uNight);
   scene.add(...propSet.meshes);
-  const lights = new TrafficLights(props.lights || [], city.arrays, ground);
   scene.add(...lights.meshes);
   const traffic = new Traffic(props.network || [], models, lights, Number(params.get('traffic') ?? 12), ground);
   if (traffic.meshes.length) scene.add(...traffic.meshes);
@@ -308,8 +310,8 @@ async function main() {
   scene.add(...buildFurniture(signs.furniture), ...buildRoadSigns(ground, signs.posts));
   scene.add(buildMedians(props.medians, ground));
   scene.add(buildCables(props.cables));
-  scene.add(...buildBuildingDetails(props.bdetails));
-  scene.add(...buildPalms(props.palms));
+  scene.add(...buildBuildingDetails(verdiDetails(props.bdetails,surveyed)));
+  scene.add(...buildPalms(riveraPalms(surveyed,ground,props.palms)));
   scene.add(...buildHouses(pruneSolanoHouses(props.houses, surveyed, ground)));
 
   attachFog(scene);

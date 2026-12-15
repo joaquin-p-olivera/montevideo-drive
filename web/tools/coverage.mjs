@@ -11,7 +11,7 @@ const city = decodeCity(await json('public/assets/city.json'),await read('public
 const { network } = await json('public/assets/props.json');
 const colors = await json('../pipeline/reference/facade_colors.json');
 const { rows } = matchedElevations(city);
-const changes = new Map(rows.map(([id]) => [id,'Solano y alrededores']));
+const changes = new Map(rows.map(([id]) => [id,[725,606,568].includes(id)?'Rivera · Diamantis':'Solano y alrededores']));
 if (ramblaCorner(city)) changes.set(1008,'Esquina de la Rambla');
 
 // Preserve concavities and courtyards. Store the plan projection of each
@@ -33,7 +33,7 @@ const samples = colors.buildings.map(b=>({
   x:b.x,y:-b.y,id:b.footprint,padron:b.padron,photos:b.photos,accepted:accepted(b),
 }));
 const roads = network.map(segment=>({
-  ...streetRules(segment),xy:segment.pts.flatMap(([x,y])=>[Math.round(x*10),-Math.round(y*10)]),
+  ...streetRules(segment),osmWays:segment.osmWays,xy:segment.pts.flatMap(([x,y])=>[Math.round(x*10),-Math.round(y*10)]),
 }));
 const data = {metrics:coverageMetrics(buildings, roads),size:city.size,buildings,samples,roads,version:process.env.GITHUB_SHA?.slice(0,8) || 'local'};
 const template = await read('coverage/index.html');

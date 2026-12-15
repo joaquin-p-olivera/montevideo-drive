@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAR_COLORS, CAR_MODELS, CarFleet } from './cars.js';
-import { streetRules } from './street-rules.js';
+import { streetRules, allowsTravel } from './street-rules.js';
 import { toThree } from './world.js';
 
 // Temporary free-flow mode. Rendering and AI must agree on the same phase.
@@ -80,27 +80,22 @@ function roadSection(a, x, y, dx, dy) {
 }
 
 function placeSignal(l, arrays, ground) {
-  // Mid-block crossings use the opposite curb (street_details.midblock_signals).
-  const side = l.group >= 1000 ? -1 : 1;
-  const dx = -side*Math.sin(l.heading), dy = side*Math.cos(l.heading);
+  // The lenses face approaching drivers. Their right in east/north
+  // coordinates is (-sin, cos), so the arm always points the other way.
+  const dx = Math.sin(l.heading), dy = -Math.cos(l.heading);
   const spans = roadSection(arrays,l.x,l.y,dx,dy);
-  const span = spans.find(([lo,hi]) => hi>0 && hi-lo>2 && lo<4);
+  const span = spans.filter(([lo,hi]) => hi>0 && hi-lo>2 && lo<4)
+    .sort(([a],[b]) => Math.abs(a) - Math.abs(b))[0];
   let reach = 0;
   if (span) {
     const [lo,hi] = span;
-    // A post in a paved median or flared crossing moves to the outside
-    // curb of the approaching carriageway. Keep its head over that lane.
-    if (lo <= 0) {
-      const shift = l.group >= 1000 ? lo-.9 : hi+.9;
-      l.x += dx*shift;
-      l.y += dy*shift;
-      l.z = ground.heightAt(l.x,l.y);
-      reach = -Math.sign(shift)*Math.min(6.5,.9+(hi-lo)*.25);
-    } else {
-      reach = Math.min(6.5,lo+(hi-lo)*.60);
-    }
+    const shift = lo - .9;
+    l.x += dx*shift;
+    l.y += dy*shift;
+    l.z = ground.heightAt(l.x,l.y);
+    reach = Math.min(6.5,.9+(hi-lo)*.25);
   }
-  l.arm = Math.abs(reach);
+  l.arm = reach;
   l.hx = l.x + dx*reach;
   l.hy = l.y + dy*reach;
   l.hz = l.z + (l.arm ? 5.1 : 3.75);
@@ -112,21 +107,25 @@ export class TrafficLights {
     const n = this.items.length;
     for (const l of this.items) placeSignal(l, arrays, ground);
     const masts = this.items.filter((l) => l.arm);
+    // Rivera / Solano, March 2025. A second face on the same post
+    // remains visible to cars stopped under the overhead arm.
+    const repeaters = this.items.filter(l=>l.group===34);
+    const faces = n + repeaters.length;
     const dark = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, color: 0x2b2f33, roughness: 0.6, metalness: 0.4 });
     this.poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.09, 1, 8).translate(0, 0.5, 0), dark, n);
-    this.heads = new THREE.InstancedMesh(signalHead(), dark.clone(), n);
+    this.heads = new THREE.InstancedMesh(signalHead(), dark.clone(), faces);
     this.arms = new THREE.InstancedMesh(mastArm(), dark, Math.max(masts.length, 1));
     this.heads.material.color.set(0xffffff);
     this.arms.count = masts.length;
     const lamp = new THREE.CircleGeometry(0.1, 12);
     this.lamps = ['red', 'yellow', 'green'].map((c, k) => {
       const mat = new THREE.MeshBasicMaterial({ toneMapped: false, fog: false });
-      const m = new THREE.InstancedMesh(lamp.clone().translate(0, 0.3 - k * 0.3, 0.145), mat, n);
-      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+      const m = new THREE.InstancedMesh(lamp.clone().translate(0, 0.3 - k * 0.3, 0.145), mat, faces);
+      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(faces * 3), 3);
       return m;
     });
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
-    let a = 0;
+    let a = 0, nextFace = n;
     this.items.forEach((l, i) => {
       // local +Z (lamp face) must point along the signal heading
       const dir = new THREE.Vector3(Math.cos(l.heading), 0, -Math.sin(l.heading)); // face the approaching traffic
@@ -141,6 +140,14 @@ export class TrafficLights {
       const ochre = l.group === 86 || l.group === 90 || l.group === 34;
       this.heads.setColorAt(i, new THREE.Color(ochre ? 0xd69743 : 0x343638));
       for (const m of this.lamps) m.setMatrixAt(i, mtx);
+      if (l.group===34) {
+        l.repeater = nextFace++;
+        const pos = toThree(l.x,l.y,l.z+3.05).addScaledVector(dir,.23);
+        mtx.compose(pos,q,one);
+        this.heads.setMatrixAt(l.repeater,mtx);
+        this.heads.setColorAt(l.repeater,new THREE.Color(0xd69743));
+        for (const m of this.lamps) m.setMatrixAt(l.repeater,mtx);
+      }
       if (l.arm) {
         const ang = Math.atan2(l.hy - l.y, l.hx - l.x);
         const qa = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang);
@@ -150,6 +157,15 @@ export class TrafficLights {
     });
     this.poles.castShadow = this.heads.castShadow = this.arms.castShadow = true;
     this.meshes = [this.poles, this.heads, this.arms, ...this.lamps];
+    // Green lower pole sleeves visible in the March 2025 Rivera references.
+    if (repeaters.length) {
+      const sleeves = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(.091,.098,2.45,10).translate(0,1.225,0),
+        new THREE.MeshStandardMaterial({color:0x33713a,roughness:.64}),repeaters.length);
+      repeaters.forEach((l,i)=>sleeves.setMatrixAt(i,mtx.makeTranslation(l.x,l.z,-l.y)));
+      sleeves.receiveShadow=true;
+      this.meshes.push(sleeves);
+    }
     this.colors = { red: new THREE.Color(1, 0.12, 0.08), yellow: new THREE.Color(1, 0.7, 0.05), green: new THREE.Color(0x00ff62), off: new THREE.Color(0x141918) };
     this.groups = new Map();
     for (const l of this.items) {
@@ -167,7 +183,11 @@ export class TrafficLights {
     this.initialized = true;
     this.items.forEach((l, i) => {
       const p = phase(t + l.offset, l.axis);
-      this.lamps.forEach((m, k) => m.setColorAt(i, (['red', 'yellow', 'green'][k] === p) ? this.colors[p] : this.colors.off));
+      this.lamps.forEach((m, k) => {
+        const color = ['red','yellow','green'][k] === p ? this.colors[p] : this.colors.off;
+        m.setColorAt(i,color);
+        if (l.repeater !== undefined) m.setColorAt(l.repeater,color);
+      });
     });
     for (const m of this.lamps) m.instanceColor.needsUpdate = true;
   }
@@ -185,7 +205,7 @@ export class TrafficLights {
 
 // ---------- street graph ----------
 
-function buildGraph(network) {
+export function buildGraph(network) {
   const nodes = new Map(), edges = [];
   const key = (p) => `${Math.round(p[0] / SNAP)},${Math.round(p[1] / SNAP)}`;
   const node = (p) => {
@@ -194,19 +214,34 @@ function buildGraph(network) {
     return nodes.get(k);
   };
   for (const r of network) {
-    if (!r.two_way && !r.major) continue; // unknown direction on one-way local streets: skip them
+    const rules = streetRules(r);
+    if (rules.direction === 'unknown' && !r.two_way && !r.major) continue;
     const pts = r.pts;
     const lengths = [0];
     for (let i = 1; i < pts.length; i++) lengths.push(lengths[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     const a = node(pts[0]), b = node(pts[pts.length - 1]);
-    const lane = r.lane != null ? r.lane : r.median > 0.5 ? r.median / 2 + r.width / 2 : (r.two_way ? Math.min(r.width / 4, 2.2) : 0);
+    const both = rules.direction==='both';
+    const lane = both && !r.lane ? Math.min(r.width/4,2.2) :
+      (r.lane ?? (r.median > .5 ? r.median/2+r.width/2 : r.two_way ? Math.min(r.width/4,2.2) : 0));
     const speed = r.major ? 11 : 7.5;
-    const e = { rules: streetRules(r), pts, lengths, length: lengths[lengths.length - 1], a, b, lane, speed, two_way: r.two_way };
+    const e = { rules, pts, lengths, length: lengths[lengths.length - 1], a, b, lane, speed };
     edges.push(e);
-    a.out.push({ edge: e, forward: true });
-    if (r.two_way || r.median > 0.5) b.out.push({ edge: e, forward: false });
+    if (allowsTravel(rules,true) ?? true) a.out.push({ edge: e, forward: true });
+    if (allowsTravel(rules,false) ?? (r.two_way || r.median > .5)) b.out.push({ edge: e, forward: false });
   }
-  return { nodes: [...nodes.values()], edges };
+  // A one-way exit at the map boundary cannot be used as a U-turn.
+  // Remove paths leading to such sinks before choosing initial routes.
+  let changed;
+  do {
+    changed=false;
+    for (const node of nodes.values()) {
+      const n=node.out.length;
+      node.out=node.out.filter(({edge,forward})=>(forward ? edge.b : edge.a).out.length);
+      if (node.out.length<n) changed=true;
+    }
+  } while (changed);
+  const routes=[...nodes.values()].flatMap(node=>node.out);
+  return { nodes: [...nodes.values()], edges, routes };
 }
 
 function pointAt(edge, s, forward) {
@@ -232,13 +267,12 @@ export class Traffic {
     this.ground = ground;
     let seed = 99;
     this.rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-    const usable = this.graph.edges.filter((e) => e.length > 25);
+    const usable = this.graph.routes.filter(({edge}) => edge.length > 25);
     const names = CAR_MODELS.filter((n) => models[n]);
     this.cars = [];
     for (let i = 0; i < Math.min(count, usable.length); i++) {
-      const edge = usable[Math.floor(this.rnd() * usable.length)];
-      const forward = edge.two_way ? this.rnd() < 0.5 : true;
-      this.cars.push({ edge, forward, s: this.rnd() * edge.length * 0.8, v: edge.speed, model: names[i % names.length], heading: 0 });
+      const {edge,forward} = usable[Math.floor(this.rnd() * usable.length)];
+      this.cars.push({ edge, forward, s: this.rnd() * edge.length * 0.8, v: edge.speed, model: names[i % names.length], heading: null });
     }
     this.fleets = new Map();
     for (const name of names) {
@@ -255,7 +289,7 @@ export class Traffic {
   nextEdge(car) {
     const end = car.forward ? car.edge.b : car.edge.a;
     const options = end.out.filter((o) => o.edge !== car.edge);
-    const pick = options.length ? options[Math.floor(this.rnd() * options.length)] : { edge: car.edge, forward: !car.forward };
+    const pick = options.length ? options[Math.floor(this.rnd() * options.length)] : end.out[0];
     car.edge = pick.edge; car.forward = pick.forward; car.s = 0;
   }
 
@@ -285,6 +319,7 @@ export class Traffic {
       const p = pointAt(car.edge, Math.min(car.s, car.edge.length), car.forward);
       const ox = p.dy * car.edge.lane, oy = -p.dx * car.edge.lane; // keep right
       const want = Math.atan2(p.dy, p.dx);
+      if (car.heading === null) car.heading = want;
       let d = want - car.heading;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       car.heading += d * Math.min(1, dt * 6);

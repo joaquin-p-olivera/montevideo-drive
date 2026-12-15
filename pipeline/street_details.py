@@ -670,13 +670,13 @@ def intersections(crossings, roads, road, ortho=None, forced=(), evidence=None, 
                 dd = (d if d is not None else reach) + ZEBRA_DEPTH + 1.5
                 edge = road_section(road, center, v, dd)
                 n = np.array([-v[1], v[0]])
-                if edge is not None:  # just outside the left curb of the approach (-n side)
+                if edge is not None:  # traffic travels along -v, so +n is its right
                     (x0, y0), (x1, y1) = edge.coords[0], edge.coords[-1]
                     a, b = np.array([x0, y0]), np.array([x1, y1])
-                    corner = a if np.dot(a - (center + v * dd), n) < 0 else b
-                    pos = corner - n * 0.9
+                    corner = max((a, b), key=lambda pt: np.dot(pt, n))
+                    pos = corner + n * 0.9
                 else:
-                    pos = center + v * dd - n * (w / 2 + 0.9)
+                    pos = center + v * dd + n * (w / 2 + 0.9)
                 axis = 0 if abs(v[0]) >= abs(v[1]) else 1
                 heading = float(np.arctan2(v[1], v[0]))  # face outward, as at mid-block crossings
                 lights.append({"x": float(pos[0]), "y": float(pos[1]), "heading": heading, "group": k, "axis": axis,

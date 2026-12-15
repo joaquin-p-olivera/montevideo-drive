@@ -402,7 +402,7 @@ export function buildFillerCity(city, ground) {
 
 // ---------- buildings ----------
 
-export function buildBuildings(city, ortho, uniforms) {
+export function buildBuildings(city, ortho, uniforms, residential) {
   const a = city.arrays;
   // Split roof triangles: steep ones (vertical steps between roof parts) get the facade material.
   const rp = a.roof_pos, ri = a.roof_idx;
@@ -442,8 +442,14 @@ export function buildBuildings(city, ortho, uniforms) {
   const pos = localToThreeArray(wallLocal);
   const info = new Float32Array(n * 4), style = new Float32Array(n * 4), col = new Float32Array(n * 4);
   const front = a.wall_front;
+  let plain = false;
   for (let i = 0; i < n; i++) {
     const b = city.buildings[bld[i]];
+    if (residential && i%3===0) {
+      const j=i*3;
+      plain=residential(bld[i],(wallLocal[j]+wallLocal[j+3]+wallLocal[j+6])/3,
+        (wallLocal[j+1]+wallLocal[j+4]+wallLocal[j+7])/3);
+    }
     info[i * 4] = b[0]; info[i * 4 + 1] = b[1]; info[i * 4 + 2] = b[2]; info[i * 4 + 3] = b[3];
     const tower = b[3] > 0;
     // facade data from the pipeline (style, material, rgb, floor h, ground h, shop); older assets: a guess
@@ -455,6 +461,16 @@ export function buildBuildings(city, ortho, uniforms) {
     col[i * 4] = hasF ? b[6] : 0.85; col[i * 4 + 1] = hasF ? b[7] : 0.83; col[i * 4 + 2] = hasF ? b[8] : 0.78;
     const fr = front && i < front.length ? front[i] : 1;   // steep roof parts: treat as street facing
     col[i * 4 + 3] = fr + (hasF && b[11] ? 4 : 0);
+    if (plain) {
+      if (plain==='plaster') {
+        style[i*4+1]=0;
+        col[i*4]=.82;
+        col[i*4+1]=.82;
+        col[i*4+2]=.79;
+      }
+      style[i*4]=1;
+      col[i*4+3]=1;
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -874,17 +890,17 @@ function towerOutlineSegments(city) {
     const nl = Math.hypot(nx, ny) || 1;
     const A = p[best.i], B = p[best.j];
     const key = [A[0], A[1], B[0], B[1]].map((v) => Math.round(v * 2)).sort().join(',') + ':' + a.wall_bld[t];
-    if (!segs.has(key)) segs.set(key, { ax: A[0], ay: A[1], bx: B[0], by: B[1], nx: nx / nl, ny: ny / nl, b });
+    if (!segs.has(key)) segs.set(key, { ax: A[0], ay: A[1], bx: B[0], by: B[1], nx: nx / nl, ny: ny / nl, b, id:a.wall_bld[t] });
   }
   return [...segs.values()];
 }
 
-export function buildBalconies(city) {
+export function buildBalconies(city, residential) {
   const segs = towerOutlineSegments(city);
   const corner = ramblaCorner(city);
   const slabs = [], DEPTH = 1.1, FLOOR = 3.0;
   for (const s of segs) {
-    if (corner?.replaces(s)) continue;
+    if (corner?.replaces(s) || residential?.(s.id,(s.ax+s.bx)/2,(s.ay+s.by)/2)) continue;
     const len = Math.hypot(s.bx - s.ax, s.by - s.ay);
     const [base, height, seed] = s.b;
     // balconies face the view (south/east/west) on banded towers; slabs line up with the facade's floor bands

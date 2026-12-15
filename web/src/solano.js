@@ -1,4 +1,4 @@
-import { exteriorMaterial, PLASTER, BRICK, TIMBER, METAL, STONE, SHUTTER } from './exterior.js';
+import { loadTiled, exteriorMaterial, PLASTER, BRICK, TIMBER, METAL, STONE, SHUTTER } from './exterior.js';
 import { shopGlass } from './shop-glass.js';
 // Surveyed street elevations. Coordinates are metres along Verdi -> Rivera (s)
 // and to the right of that axis (t). See pipeline/solano.md for evidence.
@@ -20,12 +20,28 @@ const steel = 0x515154, glass = 0x364551, rust = 0x933e30;
 // Endpoints from projected LoD walls. Each builder works in its own wall plane.
 // Positive depth points out into the street. No changes to roof or collision data.
 const elevations = [
+  // Verdi / Arrascaeta. The brick corner steps back before the long east wing.
+  [607,23.08,188,14.95,191.45,22.20,verdiReturn,-1,22.19],
+  [607,14.95,191.45,14.48,197.32,22.19,verdiReturn,-1,22.32],
+  [608,13.09,204.71,13.75,236.37,30.85,verdiFence,-1],
+  [745,-14.8,191.77,-5.13,193.02,25.88,verdiSide,1,25.74],
+  // Diamantis. Different terrain heights, same podium elevation (~14.8 m).
+  [725,123.98,12.67,121.46,31.30,1.59,diamantis,-1,1.57],
+  [606,118.25,52.53,115.79,69.35,4.18,diamantis,-1],
+  [568,112.70,91.27,110.06,109.21,5.4,diamantis,-1,5.39],
   // Transverse streets can override the outward normal and the far eave.
   [868, 6.7, 13.4, 6.8, 22.2, 8.9, verdiCorner, -1, 8],
   [868, 6.8, 22.2, 6.9, 31, 8, verdiCorner, -1],
   [745, -5.1, 193, -5.2, 207.4, 25.7, verdiBands, 1, 25.8],
   [864, 127.9,-34.1,127.9,-28.9,17.4,pharmacyWing,-1],
   [864, 128.2, -16.5, 143.8, -11.7, 75.7, towerLobby],
+  [460,241.78,7.35,230.29,7.22,5.36,carlotta('solano'),-1,5.31],
+  [460,230.29,7.22,228.86,8.88,5.31,carlotta('door'),-1],
+  [460,228.86,8.88,227.97,15.28,5.31,carlotta('asamblea'),-1],
+  [565,231.26,-23.44,231.57,-11.2,5.01,assemblyCorner('asamblea'),-1,5.31],
+  [565,231.57,-11.2,232.88,-9.61,5.31,assemblyCorner('door'),-1,5.32],
+  [565,232.88,-9.61,241.55,-10.41,5.32,assemblyCorner('solano'),-1,5.14],
+  [566,241.55,-10.41,251.05,-10.52,5.84,magentaFront,-1],
   [597, 173, 7.7, 191, 7.4, 13.8, brickHall],
   [597, 191, 7.4, 210.1, 7, 13.8, brickEntrance, 1, 14.3],
   [856, 126.1, -88, 127.3, -71.9, 25.5, riveraBrick, -1, 25.6],
@@ -304,6 +320,30 @@ export function solanoDetails(city, ground, night = {value: 0}) {
   const openings = [];
   const boxes = [], grilles = [], rails = [], panes = [], signs = [], details = [], anchors = [];
   const { rows, matches } = matchedElevations(city);
+  const towers = rows.filter(row=>row[6]===diamantis);
+  if (towers.length===3) {
+    const garden=diamantisGarden(city);
+    if (garden) details.push(garden);
+    // Fill only the two intervals between the measured tower footprints.
+    for (const [i,left] of towers.slice(0,2).entries()) {
+      const right=towers[i+1];
+      rows.push([null,left[3],left[4],right[1],right[2],0,podium,-1,0,14.8]);
+    }
+  }
+  if (towers.some(([id])=>id===725) && matches(725,...point(152.71,15.82),1.59)
+      && rows.some(row=>row[6]===brickHall)
+      && matches(597,...point(170.66,9.15),13.05)) {
+    const s0=125, s1=169.8, t=11.1, base=14.8;
+    const edge=arcadePavement(city);
+    if (edge) {
+      const stairLevel=edge.find(([s])=>s>=160)[1]+.01;
+      const build=(box,bay,w,sign,threshold)=>diamantisArcade(box,bay,w,threshold,stairLevel-base);
+      rows.push([null,s0,t,s1,t,0,build,1,0,base]);
+      const [roof,rail]=arcadeRoof(s0,s1,t,base,stairLevel);
+      roof.userData.apron=edge;
+      details.push(roof,rail);
+    }
+  }
   const replaced = [];
   for (const {front,build,start,end} of streetFronts) {
     if (!rows.some(row=>row[6] === front)) continue;
@@ -328,7 +368,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     // The LiDAR base is below the public entrance. Keep one continuous
     // datum for the pharmacy band, without moving the tower or balconies.
     const pharmacy = build === towerLobby || build === towerCorner || build === pharmacyWing;
-    const base = pharmacy ? pharmacyLevel : z ?? city.buildings[id]?.[0];
+    const base = build === diamantis ? 14.8 : pharmacy ? pharmacyLevel : z ?? city.buildings[id]?.[0];
     const length = Math.hypot(ex-x, ey-y);
     const dx = (ex-x)/length, dy = (ey-y)/length;
     const angle = Math.atan2(dy, dx);
@@ -786,6 +826,99 @@ function verdiBands(box, bay, w) {
   }
 }
 
+// Asamblea, looking north. The 2025 captures show a single commercial
+// storey behind high parapets on both corners. Heights are relative to each
+// mesh base, up to a metre below the pavement on the bakery side.
+const navy = 0x19283b, sand = 0xc7b495;
+function carlotta(face) {
+  return (box, bay, w, sign, threshold) => {
+    const chamfer = face === 'door', along = face === 'solano';
+    const start = along ? 4.4 : 0;
+    const span = w-start, mid = start+span/2;
+    box(w/2,-.12,.015,w+.03,5.49,.13,sand);
+    box(w/2,4.61,.13,w+.14,.15,.29,ivory);
+    box(w/2,4.77,.085,w+.09,.08,.23,sand);
+    box(w/2,5.34,.1,w+.1,.11,.24,sand);
+    if (chamfer) {
+      box(mid,4.8,.105,w,.9,.12,sand);
+      box(mid,5.65,.18,w+.18,.12,.28,ivory);
+    } else {
+      const count = along ? 5 : 3;
+      for (let i=0;i<count;i++) {
+        const x = (i+.5)*w/count;
+        box(x,4.95,.096,.3,.3,.055,navy,0,Math.PI/4);
+        box(x-w/count/2,4.84,.12,.12,.56,.16,sand);
+      }
+    }
+    box(mid,3.3,.135,span+.13,.98,.2,navy,METAL);
+    if (chamfer) {
+      sign('Carlotta',3.79,.245, '#19283b','#fff4da',mid,w-.06,.94);
+      const g = threshold();
+      bay(mid,g+.03,1.63,2.99-g,.14,1,0xffc677,true);
+      for (const x of [.14,w-.14]) {
+        box(x,g,.47,.37,.64,.37,steel);
+        box(x,g+.64,.47,.32,.38,.32,0x364932);
+      }
+    } else {
+      // Small gold emblems along each return. Fine print is illegible.
+      for(let i=0;i<4;i++) {
+        const x = start+span*(i+.5)/4;
+        box(x,3.78,.25,.21,.21,.04,0xe2b969,0,Math.PI/4);
+        box(x,3.56,.25,.59,.034,.04,ivory);
+      }
+      const x = along ? w-2.39 : 2.37;
+      bay(x,threshold(x)+.55,3.52,2.49-threshold(x),.14,2,0xffdfa9,true);
+      if (along) {
+        box(x,2.98,.39,3.79,.14,.64,0x344c83);
+        box(x,2.83,.68,3.79,.2,.065,0x344c83);
+        box(start/2,.03,.12,start,4.49,.11,navy);
+        bay(1.81,1.5,1.46,2.44,.22,2);
+        box(3.62,.85,.215,1.03,2.52,.12,steel,SHUTTER);
+      }
+    }
+  };
+}
+
+function assemblyCorner(face) {
+  return (box, bay, w, sign, threshold) => {
+    // Smooth the sawtooth LiDAR wall within its observed outer envelope.
+    const door = face === 'door', along = face === 'solano';
+    const depth = along ? .88 : door ? .12 : .34;
+    const charcoal = 0x25252b;
+    const band = (z,h,c,finish,offset=0) =>
+      box(w/2,z,(depth+offset-.34)/2,w+.09,h,depth+offset+.34,c,finish);
+    band(-.18,1.18,charcoal);
+    band(1,2.17,0xe1cf9f);
+    band(3.17,.92,0x5c372a,BRICK);
+    band(4.09,1.26,charcoal);
+    band(4.87,.09,steel,METAL,.06);
+    if (door) {
+      box(w/2,.05,depth+.05,1.57,2.81,.07,charcoal,SHUTTER);
+      box(w/2,3.56,depth+.04,.48,.48,.05,ivory,0,Math.PI/4);
+      return;
+    }
+    for(const x of (along ? [w*.26,w*.67] : [w-5.7,w-2.05])) {
+      box(x,.99,depth+.05,1.45,1.89,.08,charcoal,SHUTTER);
+      box(x,.92,depth+.09,1.55,.075,.22,steel);
+    }
+    if (!along) box(w-3.87,2.99,depth+.39,6.92,.17,.83,navy);
+  };
+}
+
+function magentaFront(box,bay,w,sign,threshold) {
+  const dark=0x393336, pink=0xb61d56;
+  box(w/2,-.3,.14,w,1.29,1.86,dark);
+  box(w/2,.99,.14,w,4.89,1.86,pink);
+  for(const x of [.13,w-.13]) box(x,-.1,1.09,.25,6.07,.13,ivory);
+  box(w/2,4.99,1.12,w-.46,.1,.12,pink);
+  for (const f of [.24,.5,.76]) box(w*f,5.31,1.09,1.12,.59,.1,dark);
+  bay(1.57,1.19,1.57,2.29,1.13,2);
+  const g=threshold(3.62);
+  bay(3.62,g,1.43,3.45-g,1.13,1);
+  box(w-2.41,.06,1.13,3.64,3.07,.14,dark,SHUTTER);
+  box(w-2.41,3.13,1.18,3.7,.75,.17,ivory);
+}
+
 function brickHall(box, bay, w) {
   box(w/2,0,.42,w,13.75,1,0x873e2f,BRICK);
   box(w/2,1.03,1,w,.55,.24,ivory);
@@ -1241,4 +1374,311 @@ function archHouse(box, bay, w) {
   box(6.49,2.49,3.32,4.02,.11,1.65,steel);
   for (const u of [4.59,8.39]) box(u,.31,3.94,.086,2.2,.09,steel);
   for (const u of [.18,w-.18]) box(u,3.27,1.54,.26,4.04,.18,ivory);
+}
+
+// Rivera, Mapillary 482303326220669 and 496608978451606 (November 2016),
+// checked against 2647459282361302 (2026). Heights relative to the parapet.
+// Vertical joints and mullion spacing are estimated from the street views.
+function podium(box,bay,w) {
+  const n=Math.round(w/4.9), step=w/n;
+  box(w/2,-6,.23,w,6,1.15,0x504e50,PLASTER);
+  box(w/2,-1.2,.92,w,1.2,.38,0xb5b2ad,PLASTER);
+  box(w/2,-1.3,.96,w,.10,.36,0x736f6b,METAL);
+  box(w/2,-.05,.99,w,.09,.33,0xd7d2c8,METAL);
+  for(let i=0;i<n;i++){
+    const u=(i+.5)*step;
+    box(u,-4.95,.86,step-.40,3.32,.10,glass);
+    box(u,-5,.96,.055,3.42,.09,0x797979,METAL);
+    box(u,-2.47,.97,step-.32,.07,.09,steel,METAL);
+    box(u+step/2,-5,.91,.36,3.7,.33,0x807b76,PLASTER);
+    box(u,-1.16,1.12,.022,1.11,.025,0x656361);
+  }
+  if (!bay) return;
+  // Glass guard along the open terrace between towers.
+  box(w/2,0,.9,w,1.01,.045,railingGlass);
+  box(w/2,1,.90,w,.055,.075,steel);
+  for(let i=0;i<=n*2;i++) box(i*step/2,0,.9,.04,1,.06,steel);
+}
+
+// Extend the IM back edge by 2.4 m to meet the plinth. Share the actual
+// indices so that retainingWalls sees no boundary across the entrance.
+function arcadePavement(city) {
+  if (city.arcadeEdge) return city.arcadeEdge;
+  const {sidewalk_pos: pos, sidewalk_idx: idx}=city.arrays;
+  const edge=new Map();
+  for(let i=0;i<pos.length;i+=3) {
+    const dx=pos[i]-origin[0],dy=pos[i+1]-origin[1];
+    const s=dx*north[0]+dy*north[1], t=dx*north[1]-dy*north[0];
+    if(s>125 && s<170 && Math.abs(t-9)<.04) edge.set(s,i/3);
+  }
+  const stations=[...edge.keys()].sort((a,b)=>a-b);
+  if (!stations.length || stations[0]>126 || stations.at(-1)<169 ||
+      stations.some((s,i)=>i && s-stations[i-1]>2.1)) return null;
+  const vertices=Array.from(pos), faces=Array.from(idx);
+  const covered=new Set();
+  let previous;
+  for(const s of stations) {
+    const a=edge.get(s), b=vertices.length/3;
+    vertices.push(...point(s,11.4),pos[3*a+2]+.035);
+    covered.add(b);
+    if(previous) {
+      const [left,right]=previous;
+      faces.push(left,right,a,a,right,b);
+    }
+    previous=[a,b];
+  }
+  city.arrays.sidewalk_pos=Float32Array.from(vertices);
+  city.arrays.sidewalk_idx=Uint32Array.from(faces);
+  city.coveredPavement=covered;
+  city.arcadeEdge=stations.map(s=>[s,pos[3*edge.get(s)+2]]);
+  return city.arcadeEdge;
+}
+
+// The canopy spans the recessed north entrance as well as the shop windows.
+// Its outer edge stays inside the municipal tree line (t ~ 4.9 m).
+function diamantisArcade(box,bay,w,threshold,bottom) {
+  const metal=0xa7acac, plinth=0x49413e;
+  const front=31;
+  box(front/2,-2.1,-2.86,front,2.1,5.8,plinth);
+  box(front/2,0,-2.86,front,4.85,5.8,glass);
+  box(front/2,-.14,.18,front,.25,.47,ivory);
+  box(front/2,4.73,-2.5,front,.45,6.1,ivory);
+  for(let i=0;i<=20;i++) {
+    const column=i%4===0;
+    box(i*front/20,0,.16,column ? .36:.065,4.79,column ? .44:.13,metal,METAL);
+  }
+  for(const z of [.94,3.54]) box(front/2,z,.17,front,.07,.09,metal,METAL);
+  // End glazing and the entrance landing facing the brick building.
+  box(front+.06,0,-2.8,.15,4.75,5.65,glass);
+  for(let j=0;j<=4;j++) box(front+.16,0,-j*1.38,.14,4.74,.1,metal,METAL);
+  const stair=front+4.3;
+  box((front+w)/2,-2.12,-4.1,w-front,2.12,5.8,plinth);
+
+  const rise=-bottom/9;
+  for (let j=0;j<9;j++) {
+    box(stair,bottom-.35,1.35-j*.3,7.28,.35+rise*(j+1),.31,plinth);
+    box(stair,bottom+rise*(j+1)-.028,1.51-j*.3,7.28,.027,.045,metal,METAL);
+    box(stair,bottom+rise*(j+1),1.35-j*.3,.064,.91,.064,metal,METAL);
+  }
+  bay(stair,0,7.3,3.14,-5.48,5);
+  box(stair,3.12,-5.44,7.72,.2,.65,ivory,METAL);
+  box(stair,2.56,-5.32,7.28,.08,.08,metal,METAL);
+  for(const x of [stair-3.69,stair+3.69]) box(x,0,-5.42,.19,3.17,.28,metal,METAL);
+  for(const x of [stair-4,stair+4]) box(x,-2.1,-1.95,.7,2.53,6.48,plinth);
+  // Brick return at the north end of the stairs (597). Close the gap
+  // between the raised landing and the chamfered LiDAR wall at s=170.66.
+  box(w-1.71,-2.35,-1.94,5.56,2.42,7.58,plinth);
+  box(w-1.71,.07,-2,5.56,7.21,7.45,0x873e2f,BRICK);
+  // One continuous support beam and fine crossbars under the clear roof.
+  for(const d of [0,1.7,3.4,5.1]) box(w/2,3.98,d,w,.12,.085,metal,METAL);
+  box(w/2,3.73,3.4,w,.26,.21,ivory,METAL);
+  for(let i=0;i<=24;i++) {
+    const x=i*w/24;
+    box(x,4.06,2.55,.08,.11,5.24,ivory,METAL);
+    if(i%3===0) {
+      const g=threshold(x)-.69;
+      box(x,g,3.4,.16,3.75-g,.16,metal,METAL);
+    }
+  }
+}
+
+// Transparent horizontal glazing and the sloping handrail use the same
+// survey datum as the Rivera podium. Keep them out of opaque window batches.
+function arcadeRoof(s0,s1,t,base,g) {
+  const [x,y]=point((s0+s1)/2,t-2.55);
+  const roof=new THREE.Mesh(new THREE.PlaneGeometry(s1-s0,5.1),
+    new THREE.MeshStandardMaterial({color:0x97bfd4,roughness:.13,metalness:.28,
+      side:THREE.DoubleSide,transparent:true,opacity:.37,depthWrite:false}));
+  roof.rotation.order='YXZ';
+  roof.rotation.set(-Math.PI/2,Math.atan2(north[1],north[0]),0);
+  roof.position.set(x,base+4.18,-y);
+  roof.name='Diamantis canopy';
+  const s=s0+35.3;
+  const a=point(s,t-1.65), b=point(s,t+1.05);
+  const start=new THREE.Vector3(a[0],g+.91,-a[1]);
+  const end=new THREE.Vector3(b[0],base+.91,-b[1]);
+  const rail=new THREE.Mesh(new THREE.CylinderGeometry(.043,.043,start.distanceTo(end),8),
+    new THREE.MeshStandardMaterial({color:0xc6c8c6,metalness:.7,roughness:.26}));
+  rail.position.lerpVectors(start,end,.5);
+  rail.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),end.sub(start).normalize());
+  return [roof,rail];
+}
+
+function diamantis(box,bay,w) {
+  podium(box,null,w);
+  const n=Math.round(w/1.62);
+  box(w/2,0,.22,w,4.9,1.10,glass);
+  for(let i=0;i<=n;i++){
+    const wide=i%4===0;
+    box(i*w/n,0,.83,wide ? .40 : .055,4.9,wide ? .24 : .10,wide?0x979e9e:0x879299,METAL);
+  }
+  box(w/2,3.85,.88,w,.07,.08,0x83949d,METAL);
+  box(w/2,4.8,.46,w+.15,.19,1.92,0x787571);
+  box(w/2,4.97,.5,w+.23,.58,1.93,0xd6d0c4,PLASTER);
+  box(w/2,5.55,1.36,w,.94,.08,railingGlass);
+  box(w/2,6.48,1.36,w,.055,.09,steel);
+  for(let i=0;i<=n;i++) box(i*w/n,5.55,1.36,.05,.94,.08,steel);
+}
+
+// Supplement the public tree inventory only along the photographed stretch.
+// The row is absent from the municipal palm layer in the original export.
+export function riveraPalms(surveyed, ground, palms) {
+  const ids=surveyed.find(m=>m.userData.solanoAnchors)?.userData.solanoAnchors || [];
+  if (![725,606,568].every(id=>ids.includes(id))) return palms;
+  const result=palms.slice();
+  for(const t of [32,41,50,59,68,77,86,95]){
+    const [x,y]=point(122.6-.14*t,t);
+    if (result.some(([px,py])=>Math.hypot(x-px,y-py)<4)) continue;
+    result.push([x,y,ground.heightAt(x,y)-.15,10,0]);
+  }
+  return result;
+}
+
+// Mapillary 3838457706222486, 499708051154648 and 1149618908776783.
+// The brick above the undercroft projects past the dark grilles below.
+function verdiReturn(box,bay,w,sign,threshold) {
+  box(w/2,-.55,.12,w,3.72,.28,0x403838);
+  box(w/2,3.17,.14,w,18.93,.35,0x975d49,BRICK);
+  box(w/2,3.05,.21,w,.15,.52,0x594339);
+  for(let j=0;j<6;j++){
+    const z=4.06+j*3.0;
+    for(const u of [w*.23,w*.74]){
+      const wide=u>w/2;
+      box(u,z,.34,wide?1.8:1.02,1.36,.09,0xbab9b1,METAL);
+      box(u,z+.055,.395,wide?1.68:.91,1.25,.04,glass);
+      box(u,z+.055,.43,.047,1.25,.045,0xbab9b1,METAL);
+    }
+  }
+  verdiFence(box,bay,w,sign,threshold);
+}
+
+function verdiFence(box,bay,w,sign,threshold=()=>0) {
+  const n=Math.ceil(w/3.1);
+  for(let i=0;i<n;i++){
+    const u=w*(i+.5)/n, z=threshold(u);
+    box(u,z-.43,.91,w/n,.68,.22,0x796f69);
+    box(u,z+.23,.91,w/n,1.67,.07,steel,GRILLE);
+    box(w*i/n,z,.91,.085,1.98,.085,steel);
+  }
+}
+
+// White return on Arrascaeta, above the grey base in 1501799793668940.
+function verdiSide(box,bay,w){
+  box(w/2,-.4,.36,w,4.16,1.01,0x707477);
+  box(w/2,3.76,.36,w,21.91,1.01,0xd3d2ca);
+  for(const u of [w*.26,w*.73]){
+    bay(u,2.43,2.06,1,.91,3);
+    box(u,2.43,1.03,2.06,1,.04,steel,GRILLE);
+  }
+  for(let j=0;j<7;j++){
+    const z=3.76+j*3.1;
+    box(w/2,z,.5,w,.68,1.08,0x93989e);
+    bay(w*.32,z+.82,2.46,1.88,.91,3);
+  }
+}
+
+// Only suppress procedural shops and slab balconies on the observed
+// street elevations. Keep the original walls, roof and unseen returns.
+export function verdiWalls(surveyed) {
+  const ids=surveyed.find(m=>m.userData.solanoAnchors)?.userData.solanoAnchors || [];
+  const matched=new Set(ids.filter(id=>[607,608,745].includes(id)));
+  return (id,x,y)=>{
+    if (!matched.has(id)) return false;
+    const dx=x-origin[0], dy=y-origin[1];
+    const s=dx*north[0]+dy*north[1], t=dx*north[1]-dy*north[0];
+    if (id===745) return (t<194 || (s>-6 && t<211)) && 'plaster';
+    if (id===607) return t<193 || s<18;
+    return s<14.5;
+  };
+}
+
+// The generated shop awnings and duplicated doors otherwise intersect
+// the surveyed fences and basement. Restrict removal to their wall planes.
+export function verdiDetails(details,surveyed) {
+  if (!details) return details;
+  const ids=surveyed.find(m=>m.userData.solanoAnchors)?.userData.solanoAnchors || [];
+  const keep=([x,y])=>{
+    const dx=x-origin[0],dy=y-origin[1];
+    const s=dx*north[0]+dy*north[1],t=dx*north[1]-dy*north[0];
+    // Inferred doors sit proud of the wall, including a duplicate pair
+    // in the bakery window. Only remove them for the rebuilt street faces.
+    if (ids.includes(460) && Math.hypot(s-236.04,t-7.25)<.18) return false;
+    if (ids.includes(565) && Math.hypot(s-234.62,t+10.10)<.18) return false;
+    if (ids.includes(566) && Math.hypot(s-244.63,t+10.16)<.18) return false;
+    if (ids.includes(607) && s>13 && s<16 && t>191 && t<201) return false;
+    if (ids.includes(608) && s>12 && s<14 && t>204 && t<236) return false;
+    if (ids.includes(745) && s>-15 && s<-4.5 && t>191 && t<207) return false;
+    return true;
+  };
+  return {...details,doors:details.doors.filter(keep),awnings:details.awnings.filter(keep)};
+}
+
+// Rivera's public sidewalk ends at the surveyed grass verge in front of
+// Diamantis. Stitch the strip to its actual XYZ edge, leaving the paving
+// and collision grid untouched. The retaining lip follows the slope.
+function diamantisGarden(city) {
+  const p=city.arrays.sidewalk_pos;
+  const edge=new Map();
+  for(let i=0;i<p.length;i+=3){
+    const x=p[i]-origin[0],y=p[i+1]-origin[1];
+    const t=x*north[1]-y*north[0],s=x*north[0]+y*north[1];
+    if(t<53.8 || t>100.8 || Math.abs(s+.105*t-116.05)>.12) continue;
+    edge.set(t,[p[i],p[i+1],p[i+2]]);
+  }
+  const stations=[...edge.keys()].sort((a,b)=>a-b);
+  if(stations.length<2) return null;
+  const pos=[],uv=[],indices=[];
+  for(const [i,t] of stations.entries()) {
+    const [x,y,z]=edge.get(t);
+    const [u,v]=point(123.7-.14*t,t);
+    const h=z-.06;
+    pos.push(x,z,-y,u,h,-v,u,h-.82,-v);
+    uv.push(t/2,0,t/2,Math.hypot(x-u,y-v)/2,t/2,2);
+    if(i && t-stations[i-1]<2.2) {
+      const a=(i-1)*3;
+      indices.push(a,a+3,a+1,a+1,a+3,a+4,a+1,a+4,a+2,a+2,a+4,a+5);
+    }
+  }
+  if(!indices.length) return null;
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({
+    map:loadTiled('leafy_grass_diff'),roughness:1,side:THREE.DoubleSide,
+  }));
+  mesh.name='Diamantis verge';
+  mesh.userData.verge=edge;
+  mesh.receiveShadow=true;
+  return mesh;
+}
+
+// The generic setback repair paves gaps and can grow through the grass.
+// Cap only those terrain samples beneath this measured strip after repair.
+export function gradeVerge(surveyed,ground) {
+  const apron=surveyed.find(m=>m.userData.apron)?.userData.apron || [];
+  for (let i=1;i<apron.length;i++) {
+    const [a,z0]=apron[i-1], [b,z1]=apron[i];
+    for(let s=a;s<b;s+=.5) for(let t=9;t<12.5;t+=.5) {
+      const k=ground.index(...point(s,t));
+      if(k>=0 && !ground.roofTop[k])
+        ground.height[k]=Math.min(ground.height[k],z0+(z1-z0)*(s-a)/(b-a)-.08);
+    }
+  }
+  const edge=surveyed.find(m=>m.userData.verge)?.userData.verge;
+  if (!edge) return;
+  const stations=[...edge.keys()].sort((a,b)=>a-b);
+  for(let i=1;i<stations.length;i++){
+    const a=stations[i-1],b=stations[i];
+    if(b-a>2.2) continue;
+    const z0=edge.get(a)[2],z1=edge.get(b)[2];
+    for(let t=a;t<b;t+=.5) {
+      const z=z0+(z1-z0)*(t-a)/(b-a);
+      for(let s=116.05-.105*t;s<124.25-.14*t;s+=.5) {
+        const k=ground.index(...point(s,t));
+        if(k>=0 && !ground.roofTop[k]) ground.height[k]=Math.min(ground.height[k],z-.16);
+      }
+    }
+  }
 }

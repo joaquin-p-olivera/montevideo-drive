@@ -33,6 +33,13 @@ for (const [i,l] of signals.items.entries()) {
   signals.heads.getMatrixAt(i,matrix);
   const head = new THREE.Vector3().setFromMatrixPosition(matrix);
   const normal = new THREE.Vector3(0,0,1).transformDirection(matrix);
+  // Camera looks along -normal. Its right vector in Three is (nz,0,-nx).
+  const right = new THREE.Vector3(normal.z,0,-normal.x);
+  assert.ok(pole.clone().sub(head).dot(right)>1, 'post on driver left '+i);
+  if (l.group===34) {
+    onRoad(pole.x,-pole.z);
+    assert.ok(ray.intersectObject(walk).length,'missing Rivera sidewalk '+i);
+  }
   const center = signals.groups.get(l.group);
   if (center.n>1)
     assert.ok((l.x-center.x)*normal.x-(l.y-center.y)*normal.z>0, 'inward face '+i);
@@ -48,6 +55,7 @@ for (const [i,l] of signals.items.entries()) {
 console.log(signals.items.length,'signal heads over pavement, poles off pavement');
 assert.equal(signals.items.length,30);   // only junctions with OSM or Mapillary evidence (reference/signal_evidence.json)
 assert.equal(signals.groups.size,10);
+assert.equal(signals.heads.count,34);
 assert.equal(signals.arms.count,signals.items.length);
 for (const t of [0,14,16,17,31,34,130]) {
   signals.update(t);
@@ -55,6 +63,7 @@ for (const t of [0,14,16,17,31,34,130]) {
     const center = signals.groups.get(l.group);
     assert.equal(signals.stateAt(center.x,center.y,[Math.cos(l.heading),Math.sin(l.heading)],t),'green');
     const rgb = signals.lamps.map(m => m.instanceColor.getY(j));
+    if (l.group===34) assert.deepEqual(signals.lamps.map(m=>m.instanceColor.getY(l.repeater)),rgb);
     assert.ok(rgb[0]<.02 && rgb[1]<.02 && rgb[2]>.95);
   }
 }
