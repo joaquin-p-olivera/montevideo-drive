@@ -69,3 +69,42 @@ class Facades(unittest.TestCase):
             self.assertEqual(wall["attributes"]["POSITION"], roof["attributes"]["POSITION"])
             self.assertEqual(doc["images"][0]["mimeType"], "image/png")
             self.assertEqual(path.read_bytes(), data)
+
+    def test_verified_laz_rgb_highest_return_and_tamper(self):
+        import laspy
+        from pyproj import CRS
+        from regional_facade_rgb import project
+        from regional_growth import generate
+        from regional_source_pool import receipt
+        from regional_world import encoded, digest
+        from test_regional_growth import CAT, WORLD, survey
+        result = generate(WORLD, [survey([(0, 1), (1, 1)])], CAT, 2, 1, "fixture")
+        plan, layout = result["plan"], result["schedule"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = root/"regional-laz-test"
+            raw.mkdir()
+            target = root/"receipts"/"regional-source-receipt-test"
+            target.mkdir(parents=True)
+            header = laspy.LasHeader(point_format=3, version="1.2")
+            header.add_crs(CRS.from_epsg(5382))
+            cloud = laspy.LasData(header)
+            cloud.x = np.full(3, 580001.2)
+            cloud.y = np.full(3, 6140257.2)
+            cloud.z = np.array([21., 18., 34.])
+            cloud.classification = np.array([6, 6, 5])
+            cloud.red = np.array([120, 20, 255])*256
+            cloud.green = cloud.blue = np.full(3, 110*256)
+            path = raw/"LIDAR_MVD_2024_test.laz"
+            cloud.write(path)
+            info = receipt(plan, layout, layout["sourceJobs"][0], "cached",
+                           digest(path.read_bytes()), path.stat().st_size)
+            for folder in (raw, target):
+                (folder/"receipt.json").write_bytes(encoded(info))
+            data = project(plan, layout, root/"receipts", root, root/"rgb.tif")
+            self.assertEqual(data["occupiedPixels"], 1)
+            with rasterio.open(root/"rgb.tif") as ds:
+                self.assertEqual(next(ds.sample([(580001.2, 6140257.2)])).tolist(), [120, 110, 110])
+            path.write_bytes(path.read_bytes()+b"x")
+            with self.assertRaisesRegex(ValueError, "Invalid LAZ"):
+                project(plan, layout, root/"receipts", root, root/"bad.tif")

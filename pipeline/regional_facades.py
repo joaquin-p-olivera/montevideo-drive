@@ -157,6 +157,8 @@ def build(root, revision, out, photo_file=REFERENCE, ortho=None, preview=False):
                 record, poly = buildings[bid]
                 roof = None if bid in matches else parapet(raster, poly)
                 row = describe(record, matches.get(bid), roof)
+                if roof and raster.tags().get("source") == "municipal-lidar-building-rgb":
+                    row["appearanceSource"] = "lidar-rgb-parapet"
                 counts[row["appearanceSource"]] += 1
                 rows.append(row)
             data = encoded({"tile": sid, "buildings": rows})

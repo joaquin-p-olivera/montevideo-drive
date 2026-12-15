@@ -67,11 +67,39 @@ jobs:
           run-id: ${{ env.BASELINE }}
           github-token: ${{ github.token }}
           path: data/backup
+      - name: Check for complete short-lived RGB source artifacts
+        if: steps.fixture.outputs.expired != 'true'
+        id: rgb
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$BASELINE/artifacts?per_page=100" --jq '.artifacts[] | select(.expired==false) | .name' > data/artifacts.txt
+          if grep -qx regional-distributed-plan data/artifacts.txt && grep -q '^regional-laz-' data/artifacts.txt &&
+             diff <(sed -n 's/^regional-laz-//p' data/artifacts.txt | sort) <(sed -n 's/^regional-source-receipt-//p' data/artifacts.txt | sort); then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No complete archived LAZ set. Using photos and procedural estimates."
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.rgb.outputs.available == 'true'
+        with:
+          pattern: '{regional-distributed-plan,regional-source-receipt-*,regional-laz-*}'
+          run-id: ${{ env.BASELINE }}
+          github-token: ${{ github.token }}
+          path: data/sources
+      - name: Project building colors from verified source artifacts
+        if: steps.rgb.outputs.available == 'true'
+        run: |
+          mkdir data/receipts
+          mv data/sources/regional-source-receipt-* data/receipts/
+          python pipeline/regional_facade_rgb.py --plan data/sources/regional-distributed-plan/plan.json --schedule data/sources/regional-distributed-plan/schedule.json --receipts data/receipts --raw data/sources --out data/rgb.tif
       - name: Restore, derive facades and plan without reconstructing
         if: steps.fixture.outputs.expired != 'true'
         run: |
           python pipeline/regional_archive.py restore --archive "data/backup/world-$REVISION.zip" --world data/seed --revision "$REVISION"
-          python pipeline/regional_facades.py --world data/seed --revision "$REVISION" --preview --out data/result/facades
+          extra=()
+          if [[ -f data/rgb.tif ]]; then extra=(--ortho data/rgb.tif); fi
+          python pipeline/regional_facades.py "${extra[@]}" --world data/seed --revision "$REVISION" --preview --out data/result/facades
           python pipeline/lidar_catalog.py catalog
           read -ra window <<< "$INDICES"
           [[ ${#window[@]} == 4 ]]
