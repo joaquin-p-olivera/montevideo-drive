@@ -35,6 +35,7 @@ STEP=ra.STEP
 ROAD_Z=.02
 WALK_Z=.15
 MIN_FOOTPRINT=10.
+ROOFER_REVIEW_RMSE_M=2.0  # provisional diagnostic, not a survey accuracy claim
 COLOR={"road":[.27,.29,.31,1.],"sidewalk":[.68,.66,.60,1.],
        "WallSurface":[.74,.71,.65,1.],"RoofSurface":[.47,.36,.30,1.],
        "GroundSurface":[.5,.48,.44,1.],"building":[.69,.69,.65,1.]}
@@ -434,10 +435,33 @@ def read_roofer(out,footprints,areas):
                 local=np.column_stack([v[:,0]-ox,v[:,2],-(v[:,1]-oy)])
                 mesh={"id":bid,"v":local,"f":f,"color":COLOR["building"]}
                 meshes[rec["owner"]].append(mesh)
-                seen[bid]={"id":bid,"lod":lod,"heightM":height,"triangles":len(f),
-                           "owner":rec["owner"],"references":rec["references"],"status":"mesh"}
+                building=next((obj for obj in feature["CityObjects"].values()
+                               if obj.get("type")=="Building"),{})
+                attrs=building.get("attributes",{})
+                rmse=attrs.get("rf_rmse_lod"+lod.replace(".","")) if lod else None
+                rmse=float(rmse) if rmse is not None and np.isfinite(float(rmse)) else None
+                quality={"rooferSuccess":attrs.get("rf_success"),"extrusionMode":attrs.get("rf_extrusion_mode"),
+                         "forceLod11":attrs.get("rf_force_lod11"),"pointcloudUnusable":attrs.get("rf_pointcloud_unusable"),
+                         "fitRmseM":rmse,"reviewRequired":bool(lod!="2.2" or attrs.get("rf_success") is not True
+                             or attrs.get("rf_force_lod11") or attrs.get("rf_pointcloud_unusable") or
+                             rmse is None or rmse>ROOFER_REVIEW_RMSE_M)}
+                seen[bid]={"id":bid,"lod":lod,"heightM":height,"triangles":len(f),"parcel":rec["parcel"],
+                           "quality":quality,"owner":rec["owner"],"references":rec["references"],"status":"mesh"}
     missing=sorted(set(footprints)-set(seen))
     return meshes,seen,missing,empty
+
+
+def summarize_quality(seen):
+    models=[m for m in seen.values() if m["status"]=="mesh"]
+    rmse=[m["quality"]["fitRmseM"] for m in models if m["quality"]["fitRmseM"] is not None]
+    return {"reviewThresholdM":ROOFER_REVIEW_RMSE_M,
+            "rooferSuccessCount":sum(m["quality"]["rooferSuccess"] is True for m in models),
+            "fitRmseMedianM":float(np.median(rmse)) if rmse else None,
+            "fitRmseP95M":float(np.percentile(rmse,95)) if rmse else None,
+            "fitRmseMaxM":max(rmse,default=None),
+            "reviewRequired":[{"id":m["id"],"owner":m["owner"],"parcel":m["parcel"],**m["quality"]}
+                              for m in models if m["quality"]["reviewRequired"]],
+            "fitMetricIsAdvisory":True}
 
 
 def write_glb(path,parts):
@@ -561,6 +585,7 @@ def run(area_path,out,roofer,jobs):
                 "sources":sources,"contextPoints":points,"footprints":len(footprints),
                 "footprintStats":fp_stats,"footprintOverlapM2":fp_overlap,
                 "reconstructedBuildings":len(owned_ids),"lodCounts":lod_counts,
+                "buildingQuality":summarize_quality(seen),
                 "missingModels":missing,"emptyModels":empty,"duplicateBuildingIds":duplicate_count,
                 "crossSectorOwnedBuildings":len(crossing),"externalOwnerFootprints":[{"id":r["id"],"owner":r["owner"],"references":r["references"]} for r in external],
                 "roadSidewalkOverlapM2":overlap,"sectors":reports,"seams":seams}
@@ -568,6 +593,7 @@ def run(area_path,out,roofer,jobs):
             and all(any(x["surface"]==kind and x["leftLengthM"]>0.1 for x in seams) for kind in surface)
             and duplicate_count==0 and overlap<=.01 and fp_overlap<=.1
             and len(owned_ids)>=.8*len(footprints) and lod_counts.get("2.2",0)>0
+            and report["buildingQuality"]["rooferSuccessCount"]==len(owned_ids)
             and all(r["buildings"]>0 and all(r["surfaces"][k]["triangles"]>0 for k in surface) for r in reports))
         lc.write_json(batch/"report.json",report)
         batch.rename(out)

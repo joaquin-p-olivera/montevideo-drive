@@ -68,6 +68,14 @@ class UrbanTests(unittest.TestCase):
             doc=json.loads(data[20:20+length])
             self.assertEqual(doc["nodes"][0]["name"],"building")
 
+    def test_quality_report_distinguishes_success_from_fit(self):
+        models={"id":{"id":"id","owner":"x0_y0","parcel":"1","status":"mesh",
+                      "quality":{"rooferSuccess":True,"fitRmseM":12.0,"reviewRequired":True}}}
+        result=u.summarize_quality(models)
+        self.assertEqual(result["rooferSuccessCount"],1)
+        self.assertEqual(result["fitRmseMaxM"],12.0)
+        self.assertEqual(len(result["reviewRequired"]),1)
+
     def test_validate_t_junction_and_unmatched_edge(self):
         a=[[1.,5.,10.,14.]]
         b=[[1.,3.,10.,12.],[3.,5.,12.,14.]]
