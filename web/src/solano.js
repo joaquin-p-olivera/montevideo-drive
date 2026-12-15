@@ -371,7 +371,7 @@ export function matchedElevations(city) {
 
 export function solanoDetails(city, ground, night = {value: 0}) {
   const openings = [];
-  const columns = [], boxes = [], grilles = [], rails = [], panes = [], signs = [], details = [], anchors = [];
+  const profiles = [], columns = [], boxes = [], grilles = [], rails = [], panes = [], signs = [], details = [], anchors = [];
   const { rows, matches } = matchedElevations(city);
   const towers = rows.filter(row=>row[6]===diamantis);
   if (towers.length===3) {
@@ -435,7 +435,8 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       if (tilt) matrix.multiply(new THREE.Matrix4().makeRotationZ(tilt));
       matrix.scale(new THREE.Vector3(w, h, d));
       matrix.setPosition(x + dx*u - side*dy*depth, base + bottom + h/2, -y - dy*u - side*dx*depth);
-      if (finish === ROUND) columns.push([matrix,color]);
+      if (finish === PROFILE) profiles.push([matrix,color]);
+      else if (finish === ROUND) columns.push([matrix,color]);
       else if (finish === RAIL) rails.push([matrix,color]);
       else if (finish === GRILLE) grilles.push([matrix,color]);
       else if (color === glass || color === railingGlass) panes.push([matrix,color]);
@@ -451,9 +452,18 @@ export function solanoDetails(city, ground, night = {value: 0}) {
           box(u+edge*(w/2-.035),z,depth+.09,.07,h,.1,steel);
           box(u,z+h/2+edge*(h/2-.035),depth+.09,w,.07,.1,steel);
         }
-      } else box(u,z+.06,depth+.05,w-.12,h-.12,.04,glass);
+      } else {
+        box(u,z+.06,depth+.05,w-.12,h-.12,.04,glass);
+        // A 5 cm reveal in front of the pane. Leave the dark backing
+        // visible between the aluminium channel and the glazing gasket.
+        for (const side of [-1,1]) {
+          box(u+side*(w/2-.025),z,depth+.054,.05,h,.132,0x676866,PROFILE);
+        }
+        box(u,z+h-.05,depth+.058,w-.1,.05,.124,0x505255,PROFILE);
+      }
       for (let i=1; i<panes; i++) box(u-w/2+w*i/panes,z,depth+.09,.045,h,.05,steel);
-      box(u,z-.06,depth+.06,w+.08,.08,.16,ivory);
+      box(u,z-.06,depth+.055,w+.08,.08,.22,ivory);
+      if (!tint) box(u,z+.02,depth+.084,w-.1,.032,.095,0x797b7b,PROFILE);
     }
     function sign(text, z, depth, background, ink, u=length/2, width=length, height=.86) {
       signs.push({text, background, ink, width, height, angle: angle+(side>0 ? Math.PI : 0),
@@ -490,6 +500,14 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     mesh.userData.streetFronts = replaced;
     mesh.castShadow = mesh.receiveShadow = true;
     details.push(mesh);
+  }
+  if (profiles.length) {
+    // Below one pixel at street distance. Keep these out of the block
+    // reflection capture, where the original dark reveal already suffices.
+    batch(profiles,new THREE.MeshStandardMaterial({roughness:.41,metalness:.38}),new THREE.BoxGeometry());
+    const trim = details.at(-1);
+    trim.name = 'Solano window profiles';
+    trim.userData.instanceLOD = {near:true,distance:78};
   }
   if (columns.length) {
     const geo = new THREE.CylinderGeometry(.5,.5,1,20);
@@ -539,11 +557,28 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       vertexColors: true, roughness: .14, metalness: .32, envMapIntensity: 1.1,
     });
     material.onBeforeCompile = shader => {
-      shader.vertexShader = 'attribute float exposedGlass;\n' + shader.vertexShader.replace(
+      const varyings = 'varying vec2 paneEdge; varying vec3 paneSpan;\n';
+      shader.vertexShader = varyings + 'attribute float exposedGlass;\n' + shader.vertexShader.replace(
         '#include <color_vertex>',`
           #include <color_vertex>
+          vec2 span = vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+          paneSpan = vec3(span,exposedGlass);
+          paneEdge.xy = position.xy;
           if (exposedGlass > .5) vColor.rgb = instanceColor * (.68 + .18 * position.y);
         `);
+      shader.fragmentShader = varyings + shader.fragmentShader.replace('#include <opaque_fragment>',`
+        // Keep the reflected block visible through the centre. Dust and
+        // reduced sky visibility collect at the lower seal and jambs.
+        vec2 clearance = (.5-abs(paneEdge))*paneSpan.xy;
+        float jamb = smoothstep(0.,.085,clearance.x);
+        float head = smoothstep(0.,.36,(.5-paneEdge.y)*paneSpan.y);
+        float dirt = 1.-smoothstep(.0,.085,(paneEdge.y+.5)*paneSpan.y);
+        float exposed = paneSpan.z;
+        outgoingLight *= mix((.56+.44*jamb)*(.48+.52*head),.83+.17*jamb,exposed);
+        outgoingLight = mix(outgoingLight,vec3(.097,.085,.069),.26*dirt);
+        outgoingLight = mix(outgoingLight,vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),.29);
+        #include <opaque_fragment>
+      `);
     };
     batch(panes,material,geo);
   }
@@ -1246,7 +1281,7 @@ function muralHouse(box, bay, w, sign, threshold) {
 
 // Farmashop at the foot of the curved-balcony tower: navy band with the yellow cross, white
 // panels with the "24 horas" disc, raw concrete columns (Street View, March 2025).
-const ROUND = Symbol('column');
+const ROUND = Symbol('column'), PROFILE = Symbol('window profile');
 const farmaNavy = 0x1f2e8c, farmaColumn = 0xfffef9;
 function farmaFront(box, bay, w, sign, panels, columns) {
   box(w/2,-.85,.13,w+.08,5.42,.43,0x242429);

@@ -32,7 +32,7 @@ export function exteriorMaterial() {
   mat.onBeforeCompile = shader => {
     shader.uniforms.brickColor = {value: brick};
     shader.uniforms.brickNormal = {value: relief};
-    shader.vertexShader = 'attribute vec3 finishData; varying vec3 vFinish;\n' +
+    shader.vertexShader = 'attribute vec3 finishData; varying vec3 vFinish; varying vec2 vPanel;\n' +
       shader.vertexShader.replace('#include <uv_vertex>', `
         #include <uv_vertex>
         vec3 sizeM = vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
@@ -41,14 +41,18 @@ export function exteriorMaterial() {
         vMapUv = metres*.5;
         vNormalMapUv = vMapUv;
         vFinish = vec3(finishData.x,metres.y,uv.y);
+        // Keep the long axis of the boards parallel to the grain.
+        vPanel = span.x>span.y ? vec2(uv.y,1.) : vec2(uv.x,0.);
+
       `);
     shader.fragmentShader = `
-      varying vec3 vFinish;
+      varying vec3 vFinish; varying vec2 vPanel;
       uniform sampler2D brickColor, brickNormal;
     ` + shader.fragmentShader.replace('#include <color_fragment>', '').replace('#include <map_fragment>', `
       #include <color_fragment>
       float finish = floor(vFinish.x+.5);
       vec3 bumpSample = vec3(0.,0.,1.);
+      float satin = .45;
       if (finish == 1. || finish == 2.) {
         bool masonry = finish == 2.;
         vec3 sampleRGB = masonry ? texture2D(brickColor,vMapUv).rgb : texture2D(map,vMapUv).rgb;
@@ -75,10 +79,26 @@ export function exteriorMaterial() {
         bumpSample = (masonry ? texture2D(brickNormal,vMapUv) : texture2D(normalMap,vMapUv)).xyz*2.-1.;
         bumpSample.xy *= masonry ? .95 : .55;
       } else if (finish == 3.) {
-        float grain = texture2D(map,vMapUv*vec2(.28,5.)).r;
-        float edge = min(vFinish.z,1.-vFinish.z);
-        diffuseColor.rgb *= (.17+4.6*grain)*(.54+.46*smoothstep(0.,.12,edge));
-        bumpSample.y = .13*(grain-.17);
+        vec2 p = mix(vMapUv.yx,vMapUv,vPanel.y)*2.;
+        float warp = texture2D(map,p*vec2(.22,1.3)).r;
+        float fibres = texture2D(map,p*vec2(.48,6.5)).r;
+        float ring = p.y*72. + 2.2*warp + .44*sin(p.x*4. + p.y*5.);
+        float detail = 1.-smoothstep(.23,.58,fwidth(ring));
+        float grain = cos(6.2831853*ring)*detail;
+        float edge = min(vPanel.x,1.-vPanel.x);
+        float bevel = 1.-smoothstep(0.,.052,edge);
+        float value = clamp(.52+warp+2.42*fibres+.12*grain,.57,1.36);
+        diffuseColor.rgb *= value*(1.-.39*bevel)*vec3(1.09,1.,.91);
+        float slope = .066*grain+.18*bevel*sign(vPanel.x-.5);
+        bumpSample.xy = slope*vec2(1.-vPanel.y,vPanel.y);
+        satin = .66-.16*value+.09*bevel;
+      } else if (finish == 4.) {
+        float grain = texture2D(map,vMapUv*vec2(.7,4.)).r;
+        float edge = min(vPanel.x,1.-vPanel.x);
+        float bevel = 1.-smoothstep(0.,.16+fwidth(vPanel.x)*.25,edge);
+        diffuseColor.rgb *= .83+1.25*grain+.18*bevel;
+        bumpSample.xy = .29*bevel*sign(vPanel.x-.5)*vec2(1.-vPanel.y,vPanel.y);
+        satin = clamp(.43-.14*bevel+.3*grain,.26,.55);
       } else if (finish == 6.) {
         // Rolled slats in metric space. Fade the joints before they alias.
         float course = vFinish.y * 15.;
@@ -133,8 +153,7 @@ export function exteriorMaterial() {
       #include <roughnessmap_fragment>
       if (finish == 1. || finish == 2.)
         roughnessFactor=clamp(.89-.19*length(bumpSample.xy)-.16*(1.-smoothstep(0.,.75,vFinish.y)),.52,.96);
-      if (finish == 3.) roughnessFactor = .54;
-      if (finish == 4.) roughnessFactor = .39;
+      if (finish == 3. || finish == 4.) roughnessFactor = satin;
     `).replace('#include <metalnessmap_fragment>', `
       #include <metalnessmap_fragment>
       if (finish == 4.) metalnessFactor = .45;
