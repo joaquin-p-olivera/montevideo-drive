@@ -122,7 +122,7 @@ export function makeDetailTexture() {
   }, { srgb: false });
 }
 
-function addDetail(material, detail, repeat, strength = 1.0) {
+function roofDetail(material, detail, repeat, strength = 1.0) {
   // ortho * grain (fading out with distance), plus a small saturation boost
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uDetail = { value: detail };
@@ -130,14 +130,19 @@ function addDetail(material, detail, repeat, strength = 1.0) {
     shader.fragmentShader = 'uniform sampler2D uDetail;\nuniform vec2 uDetailRepeat;\n' + shader.fragmentShader.replace(
       '#include <map_fragment>',
       `#include <map_fragment>
+      float roofGrain;
       {
         float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
         diffuseColor.rgb = max(mix(vec3(lum), diffuseColor.rgb, 1.18), 0.0);
         float d1 = texture2D(uDetail, vMapUv * uDetailRepeat).r;
+        roofGrain=d1;
         float d2 = texture2D(uDetail, vMapUv * uDetailRepeat * 0.137).r;
         float fade = clamp(1.0 - length(vViewPosition) / 220.0, 0.0, 1.0);
         diffuseColor.rgb *= mix(1.0, (d1 * 0.7 + d2 * 0.3) * 2.0, ${strength.toFixed(2)} * fade);
-      }`);
+      }`).replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor=clamp(.73+.3*roofGrain,.66,.98);
+      `);
   };
 }
 
@@ -459,7 +464,7 @@ export function buildBuildings(city, ortho, uniforms, residential) {
   roofsNI.setAttribute('uv', new THREE.BufferAttribute(worldUV(roofPos, city.size), 2));
   roofsNI.computeVertexNormals();
   const roofMat = new THREE.MeshStandardMaterial({ map: ortho, roughness: 0.9, color: 0xcfcfcf });
-  addDetail(roofMat, loadTiled('gravel_concrete_diff', false), [city.size[0] / 2.1, city.size[1] / 2.1], 0.55);
+  roofDetail(roofMat, loadTiled('gravel_concrete_diff', false), [city.size[0] / 2.1, city.size[1] / 2.1], 0.55);
   const roofMesh = new THREE.Mesh(roofsNI, roofMat);
 
   const wallLocal = new Float32Array(a.wall_pos.length + steep.length);

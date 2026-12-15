@@ -1,6 +1,6 @@
 // East side of Solano. Referenced to the Verdi origin in solano.js.
 // Increasing u runs uphill (left in the lateral Mapillary sequence).
-import { BRICK, METAL, SLIP_TILE, STONE, SHUTTER, GRILLE, RAIL } from './exterior.js';
+import { PLASTER, BRICK, METAL, SLIP_TILE, STONE, SHUTTER, GRILLE, RAIL } from './exterior.js';
 
 const cream=0xd2c3aa, iron=0x393736, white=0xdcd7cd;
 export const southFronts = [
@@ -69,7 +69,10 @@ function stoneFlats(box,bay,w,sign,ground) {
   for(const x of [w*.27,w*.73]) {
     for(const z of [4.39,7.48]) {
       bay(x,z,1.88,1.47,.74,2);
-      box(x,z+1.44,.82,1.99,.1,.18,white);
+      // Recessed returns and pale heads in the vertical tile face.
+      for (const side of [-1,1]) box(x+side*.97,z-.06,.78,.075,1.58,.24,0x908682,PLASTER);
+      box(x,z+1.44,.84,2.02,.11,.28,white,PLASTER);
+      box(x,z-.095,.84,2.02,.08,.34,0x999086,STONE);
     }
     const z=ground(x);
     bay(x,z+.55,1.8,2,.74,2);
@@ -78,6 +81,8 @@ function stoneFlats(box,bay,w,sign,ground) {
   box(w*.73,7.64,.88,.85,1.24,.07,cream,SHUTTER);
   const g=ground();
   bay(w/2,g,1.26,2.52,.75,1);
+  box(w/2-.47,g+.87,.894,.036,.59,.072,iron,METAL);
+  box(w/2,g-.1,.88,1.39,.12,.58,0x918b85,STONE);
   yard(box,ground,0,w*.41,5.16,true);
   yard(box,ground,w*.41,w*.59,5.16,false);
   yard(box,ground,w*.59,w,5.16,true);
@@ -87,8 +92,13 @@ function stripes(box,bay,w,sign,ground) {
   box(w/2,-.27,.11,w,12.13,.49,cream);
   for(let i=0;i<3;i++) {
     const z=3.1+i*2.88;
-    box(w/2,z,.39,w,.63,.14,0x908679);
-    for(const x of [w*.49,w*.83]) bay(x,z+.9,2,1.44,.54,2);
+    box(w/2,z,.39,w,.63,.14,0x908679,PLASTER);
+    box(w/2,z-.053,.44,w,.053,.27,0x847966,PLASTER);
+    for(const x of [w*.49,w*.83]) {
+      bay(x,z+.9,2,1.44,.54,2);
+      box(x,z+2.33,.63,2.1,.099,.28,cream,PLASTER);
+      for (const side of [-1,1]) box(x+side*1.035,z+.84,.51,.071,1.56,.39,cream,PLASTER);
+    }
     bay(w*.162,z+.66,2.92,2.22,.58,3);
     box(w*.162,z+1.4,.73,2.89,.045,.07,white);
   }

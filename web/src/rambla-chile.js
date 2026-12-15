@@ -1,7 +1,7 @@
 // Rambla República de Chile immediately east of Solano. The promenade
 // faces -s. Preserve each measured plane, including the adjoining front
 // halves at t=55.45. Photo references and uncertainties in docs/buceo/costa.
-import { METAL, GRILLE, SHUTTER, railingGlass } from './exterior.js';
+import { PLASTER, METAL, GRILLE, SHUTTER, railingGlass } from './exterior.js';
 const cream=0xc6bdab, zinc=0x637379, dark=0x383e41;
 
 export const coastalFronts = [
@@ -42,7 +42,12 @@ function balconyWing(box,bay,w,sign,ground) {
   for(let i=0;i<5;i++) {
     const z=3.13+i*2.72;
     for(const x of [w*.25,w*.75]) bay(x,z+.09,w*.47,2.46,.83,3);
-    box(w/2,z-.19,1.48,w+.06,.23,2.56,cream);
+    // Reflective edge channel, soffit shadow gap and two jambs to
+    // separate the recessed glazing from the slab (1473017900636799).
+    box(w/2,z-.19,1.48,w+.06,.23,2.56,cream,PLASTER);
+    box(w/2,z-.218,1.91,w,.035,1.45,0x655e50,PLASTER);
+    box(w/2,z+.04,2.64,w,.065,.125,0x3b4243,METAL);
+    for (const u of [.115,w-.115]) box(u,z+.04,1.12,.16,2.49,.71,0x7c756e,PLASTER);
     box(w/2,z+.04,2.62,w,.91,.07,railingGlass);
     box(w/2,z+.95,2.62,w,.054,.094,zinc,METAL);
     for(let j=0;j<5;j++) box(j*w/5,z,2.64,.036,1,.065,zinc,METAL);
@@ -64,8 +69,9 @@ function gardenHouse(box,bay,w,sign,ground) {
 
 // The east party wall is blank up to the setback above the last balcony.
 function partyWall(box,bay,w) {
-  box(w/2,6.86,.16,w,9.87,.5,0xd6caac);
-  box(w*.59,16.73,.13,w*.82,2.67,.39,0xb6aa95);
+  box(w/2,6.86,.16,w,9.87,.5,0xd6caac,PLASTER);
+  box(w/2,16.64,.31,w,.105,.46,0xb6aa95,PLASTER);
+  box(w*.59,16.73,.13,w*.82,2.67,.39,0xb6aa95,PLASTER);
   box(w*.59,19.37,.32,w*.82,.12,.79,dark);
 }
 
