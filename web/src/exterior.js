@@ -95,10 +95,13 @@ export function exteriorMaterial() {
       } else if (finish == 4.) {
         float grain = texture2D(map,vMapUv*vec2(.7,4.)).r;
         float edge = min(vPanel.x,1.-vPanel.x);
-        float bevel = 1.-smoothstep(0.,.16+fwidth(vPanel.x)*.25,edge);
+        // A bevel narrower than a pixel cannot resolve a stable normal.
+        // Filter it out and broaden the reflection on distant thin bars.
+        float resolved = 1.-smoothstep(.08,.32,fwidth(vPanel.x));
+        float bevel = (1.-smoothstep(0.,.16,edge))*resolved;
         diffuseColor.rgb *= .83+1.25*grain+.18*bevel;
         bumpSample.xy = .29*bevel*sign(vPanel.x-.5)*vec2(1.-vPanel.y,vPanel.y);
-        satin = clamp(.43-.14*bevel+.3*grain,.26,.55);
+        satin = mix(.74,clamp(.43-.14*bevel+.3*grain,.26,.55),resolved);
       } else if (finish == 6.) {
         // Rolled slats in metric space. Fade the joints before they alias.
         float course = vFinish.y * 15.;
