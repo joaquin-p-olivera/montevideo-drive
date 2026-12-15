@@ -24,15 +24,23 @@ export function animateCrown(mesh) {
   depth.onBeforeCompile=sway;
   m.onBeforeCompile=shader=>{
     sway(shader);
-    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-      #if NUM_DIR_LIGHTS > 0
-        // Backlit leaf transmission, attenuated by the canopy's own AO.
-        float forwardScatter=pow(max(dot(-normalize(vViewPosition),directionalLights[0].direction),0.),4.);
-        float backlit=max(-dot(normal,directionalLights[0].direction),0.);
-        outgoingLight+=diffuseColor.rgb*vec3(.92,1.,.52)*directionalLights[0].color*
-          (.028+.14*forwardScatter)*(.38+.62*backlit);
-      #endif
-      #include <opaque_fragment>
-    `);
+    // Tap the existing directional light after cascade blending and shadow
+    // comparison. The unshadowed sun colour made leaves glow inside shade.
+    const loop=THREE.ShaderChunk.lights_fragment_begin;
+    const start=loop.indexOf('getDirectionalLightInfo(');
+    const direct=loop.indexOf('RE_Direct( directLight,',start);
+    if (start<0 || direct<0) throw Error('Missing directional light for foliage');
+    const transmission=/* glsl */`
+      {
+        float forwardScatter=pow(max(dot(-geometryViewDir,directLight.direction),0.),4.);
+        float backlit=max(-dot(geometryNormal,directLight.direction),0.);
+        float wrap=1.-abs(dot(geometryNormal,directLight.direction));
+        // Light passing through the thin edges stays yellow-green.
+        reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.08,1.,.49)*directLight.color*
+          (.041*wrap+.11*backlit+.27*forwardScatter*(.26+.74*backlit));
+      }
+    `;
+    shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',
+      loop.slice(0,direct)+transmission+loop.slice(direct));
   };
 }

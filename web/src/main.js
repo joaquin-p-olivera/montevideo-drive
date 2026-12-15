@@ -6,7 +6,7 @@ import { vergeGrass } from './verge-grass.js';
 import { canopyTime } from './canopy.js';
 import { detailSun, followSun, urbanLight } from './urban-light.js';
 import { streetReflections } from './street-reflections.js';
-import { streetContact } from './street-contact.js';
+import { streetContact, groundContacts } from './street-contact.js';
 import { reflectSkyline } from './car-finishes.js';
 import { shopReflections } from './shop-reflections.js';
 import { buildRoadSigns, resolveSigns } from './road-signs.js';
@@ -345,7 +345,10 @@ async function main() {
   const models = await loadCarModels('./models');
   const lights = new TrafficLights(props.lights || [], city.arrays, ground);
   const propSet = buildProps(props, ground, models, lights.items, treeDetail);
-  const probe = ULTRA && streetReflections(ground, atmosphere, uniforms.uNight, streetscape, surveyed, carMaterials, terrainMesh, propSet.meshes);
+  const palms = buildPalms(riveraPalms(surveyed,ground,props.palms));
+  if (contact) groundContacts(contact,ground,[...propSet.meshes,...palms,lights.poles,...surveyed],props.stops);
+  const probe = ULTRA && streetReflections(ground, atmosphere, uniforms.uNight, streetscape, surveyed, carMaterials, terrainMesh,
+    [...propSet.meshes,...palms],city);
   if (!ULTRA) reflectSkyline(carMaterials.glass,ground,uniforms.uNight);
   scene.add(...propSet.meshes);
   scene.add(...lights.meshes);
@@ -359,13 +362,14 @@ async function main() {
   scene.add(buildMedians(props.medians, ground));
   scene.add(buildCables(props.cables));
   scene.add(...buildBuildingDetails(verdiDetails(props.bdetails,surveyed)));
-  scene.add(...buildPalms(riveraPalms(surveyed,ground,props.palms)));
+  scene.add(...palms);
   scene.add(...buildHouses(pruneSolanoHouses(props.houses, surveyed, ground)));
 
   const reflectRain=ULTRA && rainMirror(scene,camera,ground,
     scene.children.filter(o=>o!==sea && o!==closeSun && o!==terrainMesh));
   attachFog(scene);
-  buildLampMap(lampHeads(props.lamps, ground), ground);
+  const openings=ULTRA ? surveyed.flatMap(m=>m.userData.shopOpenings || []) : [];
+  buildLampMap(lampHeads(props.lamps, ground), ground, openings);
   attachLampLight(scene);
   // per-instance culling of the static city-wide instanced meshes (moving traffic, people and signals excluded)
   if (params.has('test')) window.__scene = scene;

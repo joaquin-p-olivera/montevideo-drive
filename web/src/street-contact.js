@@ -7,20 +7,7 @@ export function streetContact(city, props) {
   const scale = Math.min(4,4096/Math.max(w,h));
   const nx = Math.ceil(w*scale), ny = Math.ceil(h*scale);
   const field = new Uint8Array(nx*ny);
-  function stamp(x,y,radius,strength) {
-    const u = (x/w+.5)*nx-.5, v = (y/h+.5)*ny-.5, r = radius*scale;
-    const maxX = Math.min(nx-1,Math.floor(u+r)), maxY = Math.min(ny-1,Math.floor(v+r));
-    for (let j=Math.max(0,Math.ceil(v-r)); j<=maxY; j++) {
-      for (let i=Math.max(0,Math.ceil(u-r)); i<=maxX; i++) {
-        const d = 1-((i-u)**2+(j-v)**2)/(r*r);
-        if (d>0) field[j*nx+i] = Math.max(field[j*nx+i],strength*d*d);
-      }
-    }
-  }
-  function segment(x,y,ex,ey,radius,strength) {
-    const n = Math.max(1,Math.ceil(Math.hypot(ex-x,ey-y)*scale));
-    for (let i=0;i<=n;i++) stamp(x+(ex-x)*i/n,y+(ey-y)*i/n,radius,strength);
-  }
+  const {stamp,segment} = brush(field,nx,ny,w,h);
   const {curb_pos:c,wall_pos:p,wall_bld:ids} = city.arrays;
   // Each quad starts at the two lower corners. Use that edge even
   // when the elevation change along the street exceeds the curb height.
@@ -51,4 +38,74 @@ export function streetContact(city, props) {
   texture.generateMipmaps=true;
   texture.needsUpdate=true;
   return texture;
+}
+
+function brush(field,nx,ny,w,h) {
+  const scale = Math.min(nx/w,ny/h);
+  function stamp(x,y,radius,strength) {
+    const u = (x/w+.5)*nx-.5, v = (y/h+.5)*ny-.5, r = radius*scale;
+    const maxX = Math.min(nx-1,Math.floor(u+r)), maxY = Math.min(ny-1,Math.floor(v+r));
+    for (let j=Math.max(0,Math.ceil(v-r)); j<=maxY; j++) {
+      for (let i=Math.max(0,Math.ceil(u-r)); i<=maxX; i++) {
+        const d = 1-((i-u)**2+(j-v)**2)/(r*r);
+        if (d>0) field[j*nx+i] = Math.max(field[j*nx+i],strength*d*d);
+      }
+    }
+  }
+  function segment(x,y,ex,ey,radius,strength) {
+    const n = Math.max(1,Math.ceil(Math.hypot(ex-x,ey-y)*scale));
+    for (let i=0;i<=n;i++) stamp(x+(ex-x)*i/n,y+(ey-y)*i/n,radius,strength);
+  }
+  return {stamp,segment};
+}
+
+// Complete the static contact map after pruning and survey corrections,
+// before the first upload and before culling starts to reorder instances.
+export function groundContacts(texture,ground,meshes,stops=[]) {
+  const {data,width,height} = texture.image;
+  const {stamp,segment} = brush(data,width,height,ground.w,ground.h);
+  for (const mesh of meshes) {
+    if (!mesh.isInstancedMesh || mesh.userData.instanceLOD?.near===false) continue;
+    const trunks = mesh.name==='tree-trunks', palms = mesh.name==='palm-trunks';
+    const column = mesh.name==='Farmashop columns', post = mesh.name==='signal-poles';
+    const wall = !!mesh.geometry.attributes.finishData;
+    if (!(trunks || palms || column || post || wall)) continue;
+    const e = mesh.instanceMatrix.array;
+    for (let i=0;i<mesh.count*16;i+=16) {
+      const x=e[i+12], y=-e[i+14];
+      if (trunks || palms) {
+        const r=palms ? mesh.userData.rootRadius : .105*Math.hypot(e[i],e[i+2]);
+        stamp(x,y,r*2+1.18,85);
+        stamp(x,y,r*1.8+.46,239);
+      } else if (column || post) {
+        stamp(x,y,column ? 1.08 : .58,213);
+      } else {
+        // Only solid, upright bays touching grade. Exclude balconies, sills,
+        // signs and tilted lintels even where a building sits on a slope.
+        if (e[i+5]<.45 || Math.abs(e[i+1])>.01) continue;
+        const bottom=e[i+13]-.5*e[i+5];
+        const z=ground.heightAt(x,y);
+        if (bottom>z+.18 || bottom+e[i+5]<z) continue;
+        const dx=e[i]*.5, dy=-e[i+2]*.5;
+        const halfDepth=.5*Math.hypot(e[i+8],e[i+10]);
+        if (halfDepth>1) continue;
+        segment(x-dx,y-dy,x+dx,y+dy,.74+halfDepth,189);
+      }
+    }
+  }
+  for (const [x,y,,heading,kind=2] of stops) {
+    const c=Math.cos(heading), s=Math.sin(heading);
+    // Match the local +X and +Z axes of the rotated shelter.
+    const foot=(u,v)=>stamp(x+u*c+v*s,y+u*s-v*c,.47,175);
+    if (!kind) { foot(0,0); continue; }
+    if (kind===1) {
+      for (const u of [-.75,.75]) for(const v of [-1.6,1.6]) foot(u,v);
+      foot(1,2.1);
+    } else {
+      for (const v of [-1.7,1.7]) foot(-.6,v);
+      foot(1,-2.3);
+    }
+    segment(x-.32*c-s,y-.32*s+c,x-.32*c+s,y-.32*s-c,1.18,99);
+  }
+  texture.needsUpdate=true;
 }

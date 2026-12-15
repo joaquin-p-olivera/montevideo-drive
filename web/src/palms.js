@@ -140,6 +140,9 @@ export function buildPalms(palms) {
     const leafMat = new THREE.MeshStandardMaterial({ vertexColors:true, color: sp.leaf, map: sp.fan ? tex.fan : tex.pin, alphaTest: 0.45,
       side: THREE.DoubleSide, roughness: 0.75 });
     const crown = new THREE.InstancedMesh(crownGeo, leafMat, mine.length);
+    trunk.name='palm-trunks';
+    trunk.userData.rootRadius=sp.tr;
+    crown.name='palm-crowns';
     animateCrown(crown);
     crown.userData.noAO=true;
     let skirt = null;

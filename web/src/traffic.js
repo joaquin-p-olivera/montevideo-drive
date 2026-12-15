@@ -115,6 +115,7 @@ export class TrafficLights {
     const faces = n + repeaters.length;
     const dark = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, color: 0x2b2f33, roughness: 0.6, metalness: 0.4 });
     this.poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.09, 1, 8).translate(0, 0.5, 0), dark, n);
+    this.poles.name='signal-poles';
     this.heads = new THREE.InstancedMesh(signalHead(), dark.clone(), faces);
     this.arms = new THREE.InstancedMesh(mastArm(), dark, Math.max(masts.length, 1));
     this.heads.material.color.set(0xffffff);

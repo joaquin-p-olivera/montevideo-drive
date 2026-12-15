@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { ShaderLib, MeshStandardMaterial } from 'three';
+import { Float32BufferAttribute, BoxGeometry, InstancedMesh, Matrix4, ShaderLib, MeshStandardMaterial } from 'three';
 import { loadCity } from '../src/data.js';
-import { streetContact } from '../src/street-contact.js';
+import { groundContacts, streetContact } from '../src/street-contact.js';
 import { pavementFinish } from '../src/pavement.js';
 
 globalThis.fetch = async path => new Response(await readFile(new URL(path, import.meta.url)));
@@ -40,7 +40,7 @@ const scene = {size:[20,20], buildings:[[0]], arrays:{
   wall_pos:[-3,5,0, 3,5,0, 3,5,4, -3,2,3, 3,2,3, 3,2,4],
 }};
 const fixture = streetContact(scene,{containers:[[0,-5,0,Math.PI/2]],lamps:[],furniture:{bins:[],benches:[]}});
-const at = (x,y) => fixture.image.data[(40+y*4)*80+40+x*4];
+const at = (x,y) => fixture.image.data[Math.floor(40+y*4)*80+Math.floor(40+x*4)];
 assert.ok(at(0,5)>140);
 assert.equal(at(0,2),0);
 assert.ok(at(0,-4)>at(1,-5));
@@ -71,3 +71,26 @@ assert.equal(wearAt(0),0);
 const cityMask=roadWear(city.size,props.network);
 assert.ok(cityMask.image.data.some(x=>x>200));
 assert.ok(cityMask.image.data.length<=3072**2);
+
+// Actual instance transforms include the final pole correction and tree
+// thinning. The distant LOD must never leave a second contact on the street.
+const instance=(name,x,y,near=true)=>{
+  const mesh=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial(),1);
+  mesh.name=name;
+  mesh.userData.instanceLOD={near};
+  mesh.setMatrixAt(0,new Matrix4().makeTranslation(x,0,-y));
+  return mesh;
+};
+const planter=instance('tree-trunks',-5,-4), duplicate=instance('tree-trunks',4,-4,false);
+const balcony=instance('wall',-5,1);
+balcony.geometry.setAttribute('finishData',new Float32BufferAttribute([1,0,0],3));
+balcony.setMatrixAt(0,new Matrix4().makeTranslation(-5,4,-1));
+const isolated={w:20,h:20,heightAt:()=>0};
+groundContacts(fixture,isolated,[planter,duplicate,balcony,instance('signal-poles',4,1)],[[4,-4,0,Math.PI/2,1]]);
+assert.ok(at(-5,-4)>at(-4,-4) && at(-4,-4)>0);
+assert.equal(at(-5,1),0);
+assert.ok(at(4,1)>140 && at(5.625,-3.125)>110);
+assert.ok(at(4,-4)<100);
+const saved=fixture.image.data.slice();
+groundContacts(fixture,isolated,[planter,duplicate]);
+assert.deepEqual(fixture.image.data,saved);
