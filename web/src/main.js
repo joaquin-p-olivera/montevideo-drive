@@ -30,7 +30,8 @@ import { Pedestrians } from './pedestrians.js';
 import { attachFog, fogUniforms } from './fog.js';
 import './skylight.js';
 import { InstanceCuller } from './cull.js';
-import { setupTouch, DynamicResolution } from './touch.js';
+import { setupTouch } from './touch.js';
+import { DynamicResolution, FrameMeter, initialScale } from './frame-budget.js';
 import { buildFurniture, buildMedians, buildCables } from './furniture.js';
 import { buildBuildingDetails } from './bdetails.js';
 import { buildPalms } from './palms.js';
@@ -94,9 +95,11 @@ function sunDirection(hour) {
   return toThree(local.x, local.y, local.z).normalize();
 }
 
+const maxScale=()=>Math.min(devicePixelRatio, ULTRA ? 2 : DESKTOP ? 1.5 : 1.0);
+
 function createRenderer() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: TEST_MODE });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, ULTRA ? 2 : DESKTOP ? 1.5 : 1.0));
+  renderer.setPixelRatio(ULTRA && !TEST_MODE ? initialScale(maxScale(),innerWidth,innerHeight) : maxScale());
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.6;
@@ -506,10 +509,21 @@ async function main() {
   });
   // phones: on-screen joystick and buttons
   if (IS_MOBILE || navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches) setupTouch(input, () => mode);
-  const dynres = params.has('test') ? null : new DynamicResolution(renderer, composer, renderer.getPixelRatio());
+  const dynres = TEST_MODE ? null : new DynamicResolution(renderer, composer, maxScale(), ULTRA);
+  const meter = new FrameMeter();
+  const showTimings=params.get('stats')==='1';
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
+    if (dynres) {
+      dynres.reset();
+      dynres.max=maxScale();
+      const limit=ULTRA ? initialScale(dynres.max,innerWidth,innerHeight) : dynres.max;
+      if (renderer.getPixelRatio()>limit) {
+        renderer.setPixelRatio(limit);
+        composer.setPixelRatio(limit);
+      }
+    }
     renderer.setSize(innerWidth, innerHeight);
     composer.setSize(innerWidth, innerHeight);
     light?.reset();
@@ -519,8 +533,7 @@ async function main() {
   log('clock', liveClock ? `Montevideo local time ${ui.timeLabel.textContent}` : `fixed at ${ui.timeLabel.textContent}`);
   // follow the real clock: re-light once a minute (the sky environment is rebuilt, so not every frame)
   if (liveClock && !TEST_MODE) setInterval(() => { if (liveClock) setHour(montevideoHour()); }, 60000);
-  const clock = new THREE.Timer();
-  let frames = 0, fpsT = 0, elapsed = 0;
+  let elapsed = 0;
 
   function frame(dt) {
     elapsed += dt;
@@ -566,9 +579,6 @@ async function main() {
     const yaw = mode === 'car' ? car.heading : drone.yaw;
     minimap(player.pos.x, player.pos.y, yaw);
     ui.hud.textContent = mode === 'car' ? `${Math.round(car.speedKmh)} km/h` : `${Math.round(drone.pos.z - Math.max(ground.heightAt(drone.pos.x, drone.pos.y), 0))} m · vel ${Math.round(drone.speed)}`;
-    if (dynres) dynres.update(dt);
-    frames++; fpsT += dt;
-    if (fpsT > 0.5) { ui.fps.textContent = `${Math.round(frames / fpsT)} fps`; frames = 0; fpsT = 0; }
   }
 
   log('ready; tallest building index', tallest.i, 'height', tallest.h);
@@ -616,12 +626,33 @@ async function main() {
     },
     render() { frame(0.016); },
     info: () => renderer.info.render,
+    timings: () => ({...meter.latest,scale:renderer.getPixelRatio(),
+      width:renderer.domElement.width,height:renderer.domElement.height}),
     dbg: () => { const s = atmosphere.sun; return { pos: s.position.toArray().map(Math.round), tgt: s.target.position.toArray().map(Math.round), cam: [s.shadow.camera.left, s.shadow.camera.far, s.shadow.camera.projectionMatrix.elements[0]], map: !!s.shadow.map, int: s.intensity, cast: s.castShadow, enabled: renderer.shadowMap.enabled, type: renderer.shadowMap.type }; },
   };
   if (TEST_MODE) { document.getElementById('loading').remove(); frame(0.016); window.appReady = true; return; }
   // the scene renders behind the start screen (shaders compile while the player reads the controls); Play
   // (or Enter) opens it
-  renderer.setAnimationLoop((t) => { clock.update(t); frame(Math.min(clock.getDelta(), 0.05)); });
+  let lastTime;
+  document.addEventListener('visibilitychange', () => {
+    lastTime=undefined;
+    meter.reset();
+    dynres.reset();
+    light?.reset();
+  });
+  renderer.setAnimationLoop(t => {
+    const dt=lastTime===undefined ? 0 : (t-lastTime)/1000;
+    lastTime=t;
+    frame(Math.min(dt,.05));
+    const stats=meter.sample(dt);
+    if (stats) {
+      const timing=stats.meanMs.toFixed(1)+' ms · p95 '+stats.p95Ms.toFixed(1)+' ms';
+      const pixels=renderer.domElement.width+'×'+renderer.domElement.height;
+      ui.fps.title=timing+' · '+pixels;
+      ui.fps.textContent=Math.round(stats.fps)+' fps'+(showTimings ? ' · '+ui.fps.title : '');
+    }
+    if (dynres.update(dt)) light?.reset();
+  });
   window.appReady = true;
   const play = document.getElementById('play');
   const start = () => {
