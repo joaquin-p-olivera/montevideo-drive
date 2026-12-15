@@ -87,7 +87,8 @@ export class Pedestrians {
       m.frustumCulled = false;
     }
     this._m = new THREE.Matrix4(); this._l = new THREE.Matrix4(); this._q = new THREE.Quaternion();
-    this._p = new THREE.Vector3(); this._s = new THREE.Vector3(); this._e = new THREE.Euler();
+    this._p = new THREE.Vector3(); this._s = new THREE.Vector3(); this._up = new THREE.Vector3(0, 1, 0);
+    this._shin = new THREE.Matrix4();
     console.info('[pedestrians]', n, 'on', this.paths.length, 'walkways');
   }
 
@@ -111,29 +112,29 @@ export class Pedestrians {
       // skip animating people far from the camera (they still move)
       const far = this._p.distanceToSquared(cam) > 250 * 250;
       const walking = p.pause <= 0;
-      const swing = walking && !far ? Math.sin(t * p.speed * 5.2 + p.phase) * 0.5 : 0;
-      const bob = walking ? Math.abs(Math.sin(t * p.speed * 5.2 + p.phase)) * 0.04 : 0;
+      const phaseT = t * p.speed * 5.2 + p.phase;
+      const stride = walking ? Math.sin(phaseT) : 0;
+      const swing = far ? 0 : stride * 0.5;
+      const bob = Math.abs(stride) * 0.04;
       this._p.y += bob;
-      this._q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading);
+      this._q.setFromAxisAngle(this._up, heading);
       this._s.setScalar(p.scale);
       this._m.compose(this._p, this._q, this._s);
       this.torso.setMatrixAt(i, this._m);
       this.head.setMatrixAt(i, this._m);
       this.hair.setMatrixAt(i, this._m);
       // legs: thigh swings at the hip, the shin bends at the knee on the back swing
-      const phaseT = t * p.speed * 5.2 + p.phase;
-      [[0, 0.09, swing, Math.cos(phaseT)], [1, -0.09, -swing, -Math.cos(phaseT)]].forEach(([k, side, a, c]) => {
-        const knee = walking && !far ? Math.max(0, -c) * 0.7 + 0.05 : 0;
-        this._l.makeRotationZ(a).setPosition(0, HIP, side);
-        const thighM = this._l.clone().premultiply(this._m);
+      const bend = walking && !far ? Math.cos(phaseT) : 0;
+      for (let k = 0; k < 2; k++) {
+        const side = k === 0 ? 1 : -1;
+        const knee = walking && !far ? Math.max(0, -side * bend) * 0.7 + 0.05 : 0;
+        const thighM = this._l.makeRotationZ(side * swing).setPosition(0, HIP, side * 0.09).premultiply(this._m);
         this.legs[k].setMatrixAt(i, thighM);
-        const shinL = new THREE.Matrix4().makeRotationZ(-knee).setPosition(0, -THIGH, 0);
-        this.shins[k].setMatrixAt(i, shinL.premultiply(thighM));
-      });
-      [[this.arms[0], 0.21, HIP + 0.56, -swing * 0.8], [this.arms[1], -0.21, HIP + 0.56, swing * 0.8]].forEach(([mesh, side, h, a]) => {
-        this._l.makeRotationZ(a).setPosition(0, h, side);
-        mesh.setMatrixAt(i, this._l.premultiply(this._m));
-      });
+        this._shin.makeRotationZ(-knee).setPosition(0, -THIGH, 0);
+        this.shins[k].setMatrixAt(i, this._shin.premultiply(thighM));
+        this._l.makeRotationZ(-side * swing * 0.8).setPosition(0, HIP + 0.56, side * 0.21);
+        this.arms[k].setMatrixAt(i, this._l.premultiply(this._m));
+      }
     });
     for (const m of this.meshes) m.instanceMatrix.needsUpdate = true;
   }
