@@ -1,0 +1,86 @@
+name: Regional planning and facades
+on:
+  pull_request:
+    paths:
+      - 'pipeline/regional_growth.py'
+      - 'pipeline/regional_facade*.py'
+      - 'pipeline/facades.py'
+      - 'pipeline/urban_tests/test_regional_growth.py'
+      - 'pipeline/urban_tests/test_regional_facades.py'
+      - '.github/workflows/regional-growth.yml'
+  workflow_dispatch:
+    inputs:
+      baseline_run:
+        description: Certified archive run ID
+        default: '49661494621'
+        required: true
+      revision:
+        description: Approved world revision
+        default: '4caf77b4207762fb8e55f5fdc49f3ff449a0a86b8276d135b89c4d00ef3c92d1'
+        required: true
+      indices:
+        description: Survey window (west south east north, exclusive grid indices)
+        default: '-32 -10 -14 -3'
+        required: true
+      count:
+        description: Exact number of additional sectors to plan
+        default: '16'
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      BASELINE: ${{ inputs.baseline_run || '49661494621' }}
+      REVISION: ${{ inputs.revision || '4caf77b4207762fb8e55f5fdc49f3ff449a0a86b8276d135b89c4d00ef3c92d1' }}
+      COUNT: ${{ inputs.count || '16' }}
+      INDICES: ${{ inputs.indices || '-32 -10 -14 -3' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r pipeline/requirements.txt
+      - run: PYTHONPATH=pipeline python -m unittest discover -s pipeline/urban_tests -v
+      - name: Check availability of archived integration fixture
+        id: fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$BASELINE" =~ ^[0-9]+$ && "$REVISION" =~ ^[a-f0-9]{64}$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            available=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BASELINE/artifacts?per_page=100" --jq 'any(.artifacts[]; .name=="certified-world-backup" and .expired==false)')
+            if [[ "$available" != true ]]; then
+              echo "::warning::Archived PR fixture expired. Run manually with a certified baseline."
+              echo "expired=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.fixture.outputs.expired != 'true'
+        with:
+          name: certified-world-backup
+          run-id: ${{ env.BASELINE }}
+          github-token: ${{ github.token }}
+          path: data/backup
+      - name: Restore, derive facades and plan without reconstructing
+        if: steps.fixture.outputs.expired != 'true'
+        run: |
+          python pipeline/regional_archive.py restore --archive "data/backup/world-$REVISION.zip" --world data/seed --revision "$REVISION"
+          python pipeline/regional_facades.py --world data/seed --revision "$REVISION" --preview --out data/result/facades
+          python pipeline/lidar_catalog.py catalog
+          read -ra window <<< "$INDICES"
+          [[ ${#window[@]} == 4 ]]
+          for i in "${window[@]}"; do [[ "$i" =~ ^-?[0-9]+$ ]]; done
+          python pipeline/regional_survey.py --indices "${window[@]}" --out data/result/survey.json > /dev/null
+          python pipeline/regional_growth.py --world data/seed --revision "$REVISION" --count "$COUNT" --survey data/result/survey.json --out data/result/growth
+      - uses: actions/upload-artifact@v4
+        if: steps.fixture.outputs.expired != 'true'
+        with:
+          name: regional-growth-and-facades
+          path: data/result
+          retention-days: 14
