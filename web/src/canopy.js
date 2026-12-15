@@ -13,6 +13,11 @@ export function animateCrown(mesh) {
     shader.vertexShader='uniform float canopyTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec3 leafWorld=(instanceMatrix*vec4(position,1.)).xyz;
+      // Survey coordinates provide a stable asymmetric shape per tree,
+      // shared by depth and colour, including on LOD changes.
+      float lean = sin(dot(instanceMatrix[3].xz,vec2(.51,.84)));
+      transformed.xz += vec2(lean,.52*lean)*(.08*position.y);
+      transformed.y += .105*(1.-abs(position.y))*sin(position.x*5.+lean*3.+position.z*2.);
       float gust=sin(dot(leafWorld.xz,vec2(.37,.24))+canopyTime*1.47);
       float flutter=sin(dot(leafWorld,vec3(2.2,.85,.56))+canopyTime*3.6);
       float flex=smoothstep(-.95,.88,position.y);
@@ -35,9 +40,10 @@ export function animateCrown(mesh) {
         float forwardScatter=pow(max(dot(-geometryViewDir,directLight.direction),0.),4.);
         float backlit=max(-dot(geometryNormal,directLight.direction),0.);
         float wrap=1.-abs(dot(geometryNormal,directLight.direction));
+        float veins=smoothstep(.34,.96,diffuseColor.a);
         // Light passing through the thin edges stays yellow-green.
         reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.08,1.,.49)*directLight.color*
-          (.041*wrap+.11*backlit+.27*forwardScatter*(.26+.74*backlit));
+          (.052*wrap+.16*backlit+.34*forwardScatter*(.26+.74*backlit))*(1.34-.34*veins);
       }
     `;
     shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',

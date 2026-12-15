@@ -73,7 +73,11 @@ function crownGeometry(near,shape) {
     // radial lighting normal so adjacent cards read as one continuous mass.
     const a = (i%6)*Math.PI/3;
     const dir = new THREE.Vector3(Math.cos(a)*.48+rnd()-.5,rnd()*1.5-.72,Math.sin(a)*.48+rnd()-.5).normalize();
-    const center = dir.clone().multiplyScalar(.36+.48*Math.cbrt(rnd()));
+    // Anchor sprays to the same primary limbs in both LODs. Unequal
+    // extension and small gaps between limbs break the circular outline.
+    const crownRadius = .42+.49*Math.cbrt(rnd());
+    const reach = .88 + .12*Math.sin(2.1*a+.57);
+    const center = dir.clone().multiplyScalar(crownRadius*reach);
     if(shape==='spreading'){
       center.y=.74*center.y+.1-.18*(center.x**2+center.z**2);
     } else if(shape==='column'){
@@ -82,7 +86,7 @@ function crownGeometry(near,shape) {
       const taper=.57-.44*center.y;
       center.x*=taper; center.z*=taper;
     }
-    const size = (.47+.34*rnd())*(shape==='spire'?.74:1);
+    const size = (.36+.36*rnd())*(shape==='spire'?.74:1);
     const g = new THREE.PlaneGeometry(size,size,near?2:1,1);
     const p = g.attributes.position, n = g.attributes.normal;
     if (near) for (const j of [1,4]) p.setZ(j,.12*size);
@@ -96,10 +100,14 @@ function crownGeometry(near,shape) {
       const v = new THREE.Vector3().fromBufferAttribute(p,j).normalize();
       const edge=Math.min(1,1/Math.max(.01,Math.hypot(p.getX(j),p.getZ(j))));
       p.setXYZ(j,p.getX(j)*edge,Math.max(-1,Math.min(1,p.getY(j))),p.getZ(j)*edge);
+      // Blend card orientation into the crown normal to separate clusters
+      // without introducing a sharp lighting seam down each folded card.
+      v.addScaledVector(dir,.46).normalize();
       n.setXYZ(j,v.x,v.y,v.z);
-      const light = .5+.5*THREE.MathUtils.smoothstep(p.getY(j),-1,.86);
+      const open = THREE.MathUtils.smoothstep(center.length(),.22,.84);
+      const light = (.59+.6*THREE.MathUtils.smoothstep(p.getY(j),-1,.86))*(.67+.55*open);
       const sunTip=THREE.MathUtils.smoothstep(p.getY(j),.1,1);
-      const hue=.91+.18*Math.sin(i*78.2);
+      const hue=.97+.22*Math.sin(i*78.2);
       col.push(light*(hue+.19*sunTip),light*(.96+.11*sunTip),light*(1.06-.29*sunTip));
     }
     g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
@@ -296,7 +304,7 @@ function treeGroup(trees, speciesColors,shape,foliage) {
     c.setRGB(base[0] * v * 1.63, base[1] * v * 1.22, base[2] * v * 0.88);
     if (spray) {
       // The scans already carry pigment. Apply only a relative species tint.
-      c.setRGB(.95*base[0]/.12,.81*base[1]/.24,.69*base[2]/.07).multiplyScalar(v);
+      c.setRGB(1.04*base[0]/.12,.85*base[1]/.24,.68*base[2]/.07).multiplyScalar(v);
     }
     crown.setColorAt(i, c);
   });
