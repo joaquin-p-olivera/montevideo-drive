@@ -1,0 +1,32 @@
+name: World grid contract
+on:
+  pull_request:
+    paths:
+      - 'architecture/**'
+      - 'pipeline/world_grid.py'
+      - 'pipeline/test_world_grid.py'
+      - 'pipeline/config.py'
+      - 'web/src/world/**'
+      - 'web/tools/check-world-grid.mjs'
+      - '.github/workflows/world-grid.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Python and browser grid contract
+        run: |
+          python -m unittest discover -s pipeline -p test_world_grid.py
+          python pipeline/world_grid.py --bbox 579800 6137450 580900 6138450 --out /tmp/buceo-tile-plan.json
+          node web/tools/check-world-grid.mjs /tmp/buceo-tile-plan.json
