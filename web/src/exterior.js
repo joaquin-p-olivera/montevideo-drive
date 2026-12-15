@@ -16,6 +16,7 @@ export function loadTiled(name, srgb = true) {
   return tiles.get(key);
 }
 
+export const GRILLE = Symbol("vertical grille"), RAIL = Symbol("horizontal rail");
 export const PLASTER = 1, BRICK = 2, TIMBER = 3, METAL = 4, STONE = 5, SHUTTER = 6;
 
 // Keep a single draw for all opaque details. Surface data per instance is

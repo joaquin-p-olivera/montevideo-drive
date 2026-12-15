@@ -1,4 +1,5 @@
-import { loadTiled, exteriorMaterial, PLASTER, BRICK, TIMBER, METAL, STONE, SHUTTER } from './exterior.js';
+import { southFronts, replacesSouthDetail } from "./solano-south.js";
+import { GRILLE, RAIL, loadTiled, exteriorMaterial, PLASTER, BRICK, TIMBER, METAL, STONE, SHUTTER } from './exterior.js';
 import { shopGlass } from './shop-glass.js';
 // Surveyed street elevations. Coordinates are metres along Verdi -> Rivera (s)
 // and to the right of that axis (t). See pipeline/solano.md for evidence.
@@ -20,6 +21,7 @@ const steel = 0x515154, glass = 0x364551, rust = 0x933e30;
 // Endpoints from projected LoD walls. Each builder works in its own wall plane.
 // Positive depth points out into the street. No changes to roof or collision data.
 const elevations = [
+  ...southFronts,
   // Verdi / Arrascaeta. The brick corner steps back before the long east wing.
   [607,23.08,188,14.95,191.45,22.20,verdiReturn,-1,22.19],
   [607,14.95,191.45,14.48,197.32,22.19,verdiReturn,-1,22.32],
@@ -176,7 +178,6 @@ const streetFronts = [
   {front: courtyard, build: courtyardGate, start:44, end:53.16, fences:[47.97,52.14], gates:[48.46,52.62]},
 ];
 const streetT = -9.08;
-const GRILLE = Symbol("vertical grille"), RAIL = Symbol("horizontal rail");
 
 // Front-yard props generated over the leaked Rivera DTM sit on the curb line and at roof height
 // (no fences there in Street View): drop fences, gates and garage doors in that strip.
@@ -1602,6 +1603,7 @@ export function verdiDetails(details,surveyed) {
     const s=dx*north[0]+dy*north[1],t=dx*north[1]-dy*north[0];
     // Inferred doors sit proud of the wall, including a duplicate pair
     // in the bakery window. Only remove them for the rebuilt street faces.
+    if (replacesSouthDetail(ids,s,t)) return false;
     if (ids.includes(460) && Math.hypot(s-236.04,t-7.25)<.18) return false;
     if (ids.includes(565) && Math.hypot(s-234.62,t+10.10)<.18) return false;
     if (ids.includes(566) && Math.hypot(s-244.63,t+10.16)<.18) return false;
