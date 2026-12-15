@@ -96,17 +96,54 @@ def make_plan(catalog, target, source_epoch, spec=SPEC, recipe_hashes=None, regi
     x,y=item["minIndex"]; ex,ey=item["maxIndexExclusive"]
     require(all(type(v) is int for v in (x,y,ex,ey)) and 0<(ex-x)*(ey-y)<=10000 and ex>x and ey>y,
             "Invalid target rectangle")
-    wanted=rectangle(x,y,ex-x,ey-y)
+    envelope=rectangle(x,y,ex-x,ey-y)
+    raw=item.get("indices")
+    if raw is None:
+        wanted=envelope
+    else:
+        require(isinstance(raw,list) and all(isinstance(i,list) and len(i)==2 and
+                all(type(v) is int for v in i) for i in raw),"Invalid explicit target indices")
+        wanted=set(map(tuple,raw))
+        require(wanted and len(wanted)==len(raw) and wanted<=envelope,"Invalid target coverage")
     occupied=set(); batches=[]
     require(isinstance(source_epoch,str) and bool(source_epoch.strip()),"Specify a source snapshot epoch")
     recipe_hashes=recipe() if recipe_hashes is None else recipe_hashes
     seed=item.get("frozenSeed",{})
-    for name in item["includeRegions"]:
-        region=region_selector(name)
-        cells=set(map(tuple,region["indices"]))
+    included=[(name,region_selector(name)["indices"]) for name in item["includeRegions"]]
+    # Preserve generated rectangles from a certified earlier target without
+    # turning them into manually registered regional reconstruction presets.
+    included.extend((name,indices) for name,indices in item.get("includeBatches",{}).items())
+    require(len({name for name,_ in included})==len(included),"Repeated included batch")
+    for name,raw_cells in included:
+        require(isinstance(raw_cells,list) and all(isinstance(i,list) and len(i)==2 and
+                all(type(v) is int for v in i) for i in raw_cells),"Invalid included indices")
+        cells=set(map(tuple,raw_cells))
+        require(2<=len(cells)<=16 and len(cells)==len(raw_cells),"Invalid included batch size")
+        xs,ys=zip(*cells)
+        require(cells==rectangle(min(xs),min(ys),max(xs)-min(xs)+1,max(ys)-min(ys)+1),
+                "Included batch is not rectangular")
         require(not occupied&cells,"Included regions overlap")
         occupied |= cells
         batches.append((name,sorted(cells),seed.get("regions",{}).get(name)))
+    require(set(seed.get("regions",{}))<={name for name,_,_ in batches},"Unknown frozen seed region")
+    strict_seed=item.get("requireFrozenSeed",False)
+    require(type(strict_seed) is bool,"Invalid seed policy")
+    if strict_seed:
+        require(set(seed.get("regions",{}))=={name for name,_,_ in batches}
+                and isinstance(seed.get("combinedRevision"),str) and HASH.fullmatch(seed["combinedRevision"])
+                and all(isinstance(frozen,str) and HASH.fullmatch(frozen) for _,_,frozen in batches),
+                "Required seed must pin every included package")
+    if raw is not None:
+        # A sparse target must not silently leave a previously certified
+        # included core punched out inside its declared bounding envelope.
+        require((occupied&envelope)<=wanted,"Explicit target omits an included core")
+        seen={min(wanted)}; frontier=list(seen)
+        while frontier:
+            ix,iy=frontier.pop()
+            for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
+                cell=(ix+dx,iy+dy)
+                if cell in wanted and cell not in seen: seen.add(cell);frontier.append(cell)
+        require(seen==wanted,"Explicit target is not edge-connected")
     additions,blocked=partition(wanted-occupied,item["maxBatchSide"])
     batches.extend((name,indices,None) for name,indices in additions)
     require(set(refresh)<={name for name,_,_ in batches},"Unknown refresh batch")
@@ -128,6 +165,10 @@ def make_plan(catalog, target, source_epoch, spec=SPEC, recipe_hashes=None, regi
             "targetTiles":len(wanted),"targetAreaM2":len(wanted)*grid.SIZE**2,
             "includedTiles":len(wanted&occupied),"newTiles":len(wanted-occupied),
             "blockedSingletons":blocked,"batches":entries,"seedCombinedRevision":seed.get("combinedRevision")}
+    if strict_seed:
+        result["requireFrozenSeed"]=True
+    if raw is not None:
+        result["targetIndices"]=[list(i) for i in sorted(wanted)]
     result["revision"]=fingerprint(result)
     return result
 
@@ -146,6 +187,12 @@ def validate_plan(plan):
                 and b["params"]["sources"]==source["sources"]
                 and {tuple(t["index"]) for t in source["tiles"]}==cells, "Invalid batch coverage")
         seen |= cells
+    if "targetIndices" in plan:
+        wanted=set(map(tuple,plan["targetIndices"]))
+        blocked=set(map(tuple,plan["blockedSingletons"]))
+        require(len(wanted)==len(plan["targetIndices"])==plan["targetTiles"] and
+                len(wanted)*grid.SIZE**2==plan["targetAreaM2"] and
+                not blocked&seen and wanted<=seen|blocked,"Invalid explicit target plan coverage")
     return plan
 
 
@@ -241,8 +288,11 @@ def seed(plan,state,combined):
             try:
                 existing=cached_package(state,b)
                 if existing is not None:
-                    results[b["id"]]="already-seeded" if existing["revision"]==expected else "existing-validated-build"
-                    continue
+                    if plan.get("requireFrozenSeed") and existing["revision"]!=expected:
+                        quarantine(target)
+                    else:
+                        results[b["id"]]="already-seeded" if existing["revision"]==expected else "existing-validated-build"
+                        continue
             except (ValueError,OSError,KeyError,TypeError):
                 quarantine(target)
             r=regions[b["id"]]
@@ -380,12 +430,16 @@ def execute(plan,state,cache,roofer,workers,roofer_jobs,out):
             try:
                 c=cached_package(state,b)
                 if c is not None:
+                    require(not plan.get("requireFrozenSeed") or not b["params"].get("seedRevision")
+                            or c["revision"]==b["params"]["seedRevision"],"Required seed revision differs")
                     root=package_path(state,b)
                     statuses[b["id"]]={"id":b["id"],"state":"reused","origin":read(root/"receipt.json")["origin"],
                                        "fingerprint":b["fingerprint"],"quality":summary(root,c)}
                     continue
             except (ValueError,OSError,KeyError,TypeError) as e:
                 print(f"{b['id']}: invalid cached package: {e}",flush=True);quarantine(package_path(state,b))
+            if plan.get("requireFrozenSeed") and b["params"].get("seedRevision"):
+                raise ValueError(f"Required immutable seed unavailable: {b['id']}; import the prior artifact before building")
             if b["blocked"]:
                 statuses[b["id"]]={"id":b["id"],"state":"blocked","error":"Missing source coverage"}
             else: pending.append(b)

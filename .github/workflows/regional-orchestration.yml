@@ -5,12 +5,14 @@ on:
       - 'architecture/regional-targets.json'
       - 'pipeline/regional_orchestrator.py'
       - 'pipeline/urban_tests/test_regional_orchestrator.py'
+      - 'pipeline/regional_expansion_check.py'
+      - 'web/tools/smoke-regional-lab.py'
       - '.github/workflows/regional-orchestration.yml'
   workflow_dispatch:
     inputs:
       target:
         description: Named target in architecture/regional-targets.json
-        default: centro-square
+        default: centro-ciudad-vieja
         required: true
         type: string
       epoch:
@@ -27,9 +29,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
-      TARGET: ${{ inputs.target || 'centro-square' }}
+      TARGET: ${{ inputs.target || 'centro-ciudad-vieja' }}
       SOURCE_EPOCH: ${{ inputs.epoch || 'lidar2024-wfs-pilot-v1' }}
     steps:
       - uses: actions/checkout@v4
@@ -76,20 +78,22 @@ jobs:
           restore-keys: |
             municipal-lidar-2024-orchestration-${{ runner.os }}-
             municipal-lidar-2024-
-      - name: Retrieve PR52 certified source packages (optional frozen pilot seed)
+      - name: Retrieve certified source packages for this target
         id: prior
-        if: env.TARGET == 'centro-square'
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          name: montevideo-expanded-world-lab
-          run-id: 49607506918
+          name: ${{ env.TARGET == 'centro-ciudad-vieja' && 'orchestrated-world-lab' || 'montevideo-expanded-world-lab' }}
+          run-id: ${{ env.TARGET == 'centro-ciudad-vieja' && '49614319965' || '49607506918' }}
           github-token: ${{ github.token }}
-          path: data/seed52
+          path: data/seed
       - name: Import only hash-verified original packages
         if: steps.prior.outcome == 'success'
         run: |
-          python pipeline/regional_orchestrator.py seed --plan data/catalog/orchestration-plan.json --state data/orchestration --combined data/seed52
+          python pipeline/regional_orchestrator.py seed --plan data/catalog/orchestration-plan.json --state data/orchestration --combined data/seed
+      - name: Require prior certified artifacts for expansion
+        if: env.TARGET == 'centro-ciudad-vieja'
+        run: test -f data/seed/world.json
       - name: Build remaining batches with two workers and shared LAZ cache
         run: |
           python pipeline/regional_orchestrator.py run --plan data/catalog/orchestration-plan.json --state data/orchestration --workers 2 --roofer-jobs 1 --roofer "$RUNNER_TEMP/roofer-launch" --out data/city
@@ -132,6 +136,10 @@ jobs:
           python -m pip install 'playwright==1.57.0'
           python -m playwright install --with-deps chromium
           python web/tools/smoke-regional-lab.py --world data/city --screenshots data/city-smoke
+      - name: Verify old sector identity, coverage and browser budgets
+        if: env.TARGET == 'centro-ciudad-vieja'
+        run: |
+          python pipeline/regional_expansion_check.py --previous data/seed/world.json --current data/city/world.json --plan data/catalog/orchestration-plan.json --result data/orchestration/first-result.json --smoke data/city-smoke/smoke-report.json --out data/orchestration/expansion-report.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -139,26 +147,27 @@ jobs:
           path: |
             data/catalog/orchestration-plan.json
             data/orchestration/*result.json
+            data/orchestration/expansion-report.json
             data/orchestration/cross-batch-audit*
             data/orchestration/work/**/status.json
             data/orchestration/work/**/*.log
             data/orchestration/work/**/report.json
-          retention-days: 14
+          retention-days: 90
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: orchestrated-world-packages
           path: data/orchestration/packages/
-          retention-days: 14
+          retention-days: 90
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: orchestrated-world-lab
           path: data/city/
-          retention-days: 14
+          retention-days: 90
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: orchestrated-world-smoke
           path: data/city-smoke/
-          retention-days: 14
+          retention-days: 90

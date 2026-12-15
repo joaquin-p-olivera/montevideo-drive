@@ -92,3 +92,32 @@ slivers and exact repairs; no source mesh, source catalog, ID,
 coordinate or placement is rewritten. This is geometry-evidence
 reconciliation, not collision-mesh correction or a claim of zero raw
 footprint overlap.
+
+## Centro–Ciudad Vieja expansion (50 world cores)
+
+`centro-ciudad-vieja` retains the exact six original PR53 regional packages
+(18 world cores), then adds 32 selected urban cores over nine rectangular
+batches. The contiguous Centro/Ciudad Vieja coverage is 48 cores (3.145728 km²);
+the two Buceo cores remain geographically separate. Selection is a sparse
+edge-connected set of grid indices, not a filled rectangular envelope. The
+municipal vector/LiDAR survey (workflow `regional-survey.yml`) checks every
+candidate's source availability, parcels, streets, sidewalks, trees and lamps.
+The selected cores have evidence in every category; this does not prove final
+LiDAR/mesh coverage. Missing port/water cores are deliberately not filled with
+synthetic urban geometry. The survey can be repeated for other neighborhoods.
+
+The prior combined artifact from run 49614319965 is revision-pinned and its
+six original catalogs/objects are verified by the importer. The expansion
+requires these exact seeds, rather than silently rebuilding the old geometry
+from today's WFS. The workflow downloads the prior artifact; retain a backup
+before it expires. New evidence and outputs use up to 90-day artifact
+retention (subject to repository policy), not permanent independent storage.
+
+The isolated browser test traverses all 50 cores, samples the actual
+uncovered Buceo gap, and follows a connected west-to-east route using the
+normal 80 m radius and directional prefetch. The expansion gate compares the
+original and new catalogs' immutable descriptors, IDs, origins and coverage,
+checks every core's browser load within the existing 32 MiB encoded-GLB and
+nine-active-core limits, and reports decoded geometry counts, triangle/draw
+calls and settle times. These counters are not total browser RAM or a GPU FPS
+benchmark. No deployment, collision or road drivability is certified.

@@ -4,9 +4,19 @@
   "targets": {
     "centro-square": {
       "label": "Centro — 1.048576 km² contiguous pilot",
-      "minIndex": [-25, -12],
-      "maxIndexExclusive": [-21, -8],
-      "includeRegions": ["buceo", "centro", "centro-east"],
+      "minIndex": [
+        -25,
+        -12
+      ],
+      "maxIndexExclusive": [
+        -21,
+        -8
+      ],
+      "includeRegions": [
+        "buceo",
+        "centro",
+        "centro-east"
+      ],
       "maxBatchSide": 2,
       "frozenSeed": {
         "combinedRevision": "655f5c9fdb879b53db94fab13d34e8f0109ca80e8ced9c6c615c50ae2b6bef3a",
@@ -14,6 +24,277 @@
           "buceo": "3a246b8c3944f69d3b49373b90fefab2e128ff4735dc262c6f2f01f9ace376d5",
           "centro": "b84bafea5088931ff7a5b06c3d3613829aace420a6777023ac6c34a41b278656",
           "centro-east": "a9d667510de82a16cc0e3b3e1a1647bebcc35335cac0e9797b19f086a1593d10"
+        }
+      }
+    },
+    "centro-ciudad-vieja": {
+      "label": "Centro and Ciudad Vieja — 48 contiguous urban cores (3.145728 km²)",
+      "minIndex": [
+        -32,
+        -14
+      ],
+      "maxIndexExclusive": [
+        -21,
+        -8
+      ],
+      "indices": [
+        [
+          -32,
+          -13
+        ],
+        [
+          -32,
+          -12
+        ],
+        [
+          -31,
+          -13
+        ],
+        [
+          -31,
+          -12
+        ],
+        [
+          -31,
+          -11
+        ],
+        [
+          -30,
+          -13
+        ],
+        [
+          -30,
+          -12
+        ],
+        [
+          -30,
+          -11
+        ],
+        [
+          -29,
+          -13
+        ],
+        [
+          -29,
+          -12
+        ],
+        [
+          -29,
+          -11
+        ],
+        [
+          -29,
+          -10
+        ],
+        [
+          -28,
+          -13
+        ],
+        [
+          -28,
+          -12
+        ],
+        [
+          -28,
+          -11
+        ],
+        [
+          -28,
+          -10
+        ],
+        [
+          -27,
+          -13
+        ],
+        [
+          -27,
+          -12
+        ],
+        [
+          -27,
+          -11
+        ],
+        [
+          -27,
+          -10
+        ],
+        [
+          -26,
+          -13
+        ],
+        [
+          -26,
+          -12
+        ],
+        [
+          -26,
+          -11
+        ],
+        [
+          -26,
+          -10
+        ],
+        [
+          -25,
+          -14
+        ],
+        [
+          -25,
+          -13
+        ],
+        [
+          -25,
+          -12
+        ],
+        [
+          -25,
+          -11
+        ],
+        [
+          -25,
+          -10
+        ],
+        [
+          -25,
+          -9
+        ],
+        [
+          -24,
+          -14
+        ],
+        [
+          -24,
+          -13
+        ],
+        [
+          -24,
+          -12
+        ],
+        [
+          -24,
+          -11
+        ],
+        [
+          -24,
+          -10
+        ],
+        [
+          -24,
+          -9
+        ],
+        [
+          -23,
+          -14
+        ],
+        [
+          -23,
+          -13
+        ],
+        [
+          -23,
+          -12
+        ],
+        [
+          -23,
+          -11
+        ],
+        [
+          -23,
+          -10
+        ],
+        [
+          -23,
+          -9
+        ],
+        [
+          -22,
+          -14
+        ],
+        [
+          -22,
+          -13
+        ],
+        [
+          -22,
+          -12
+        ],
+        [
+          -22,
+          -11
+        ],
+        [
+          -22,
+          -10
+        ],
+        [
+          -22,
+          -9
+        ]
+      ],
+      "includeRegions": [
+        "buceo",
+        "centro",
+        "centro-east"
+      ],
+      "includeBatches": {
+        "tile-xm22-ym12-1x2": [
+          [
+            -22,
+            -12
+          ],
+          [
+            -22,
+            -11
+          ]
+        ],
+        "tile-xm25-ym10-2x2": [
+          [
+            -25,
+            -10
+          ],
+          [
+            -25,
+            -9
+          ],
+          [
+            -24,
+            -10
+          ],
+          [
+            -24,
+            -9
+          ]
+        ],
+        "tile-xm23-ym10-2x2": [
+          [
+            -23,
+            -10
+          ],
+          [
+            -23,
+            -9
+          ],
+          [
+            -22,
+            -10
+          ],
+          [
+            -22,
+            -9
+          ]
+        ]
+      },
+      "maxBatchSide": 2,
+      "requireFrozenSeed": true,
+      "frozenSeed": {
+        "combinedRevision": "39bcaf5dc82c6d6db2b1710297641dfc4d4eddc6d6d70b42251a12cc9fd97852",
+        "regions": {
+          "buceo": "3a246b8c3944f69d3b49373b90fefab2e128ff4735dc262c6f2f01f9ace376d5",
+          "centro": "b84bafea5088931ff7a5b06c3d3613829aace420a6777023ac6c34a41b278656",
+          "centro-east": "a9d667510de82a16cc0e3b3e1a1647bebcc35335cac0e9797b19f086a1593d10",
+          "tile-xm22-ym12-1x2": "8505d168ea1b6e3c05159f28136061703c9f8c6b180ae78722abc03963a0d51a",
+          "tile-xm23-ym10-2x2": "ab292b1016178d689d08a59aba9613cb57f93ea7f5173f1addc3f4fdf55813b3",
+          "tile-xm25-ym10-2x2": "a7005cac5b532ff0846f6de47e46dcfec557bdb11e8e53176b7cff3744ec08fc"
         }
       }
     }

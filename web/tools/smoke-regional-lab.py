@@ -51,7 +51,7 @@ def main():
                 assert set(s["visibleBuildingIds"]) == expected, (s, expected)
                 assert len(s["visibleBuildingIds"]) == len(expected), s
                 assert s["geometries"] > 0 and s["drawCalls"] > 0, s
-                assert s["residentAndReservedBytes"] == s["desiredBytes"], s
+                assert s["residentAndReservedBytes"] == s["desiredBytes"] <= 32*1024*1024, s
                 center = [(tile["bounds"][j]+tile["bounds"][j+2])/2 for j in (0,1)]
                 assert s["worldPosition"][:2] == center, s
                 verify_transforms(s)
@@ -83,10 +83,13 @@ def main():
                     x, y = midpoint
                     # Adjacent batches now intentionally share a boundary. Only
                     # distant pairs represent a geographic gap.
-                    if distance["centerDistanceM"] < 2000:
+                    # A larger continuous city can have non-adjacent batches
+                    # more than 2 km apart but still have full coverage between them.
+                    # Only Buceo-to-Centro pairs represent the still-unbuilt gap.
+                    if distance["centerDistanceM"] < 2000 or "buceo" not in distance["regions"]:
                         continue
                     assert not any(t["bounds"][0]<=x<t["bounds"][2] and t["bounds"][1]<=y<t["bounds"][3]
-                                   for t in catalog["tiles"]), "Diagnostic midpoint is not in an uncovered gap"
+                                   for t in catalog["tiles"]), "Buceo diagnostic midpoint is not in an uncovered gap"
                     page.evaluate("(p) => regionalLab.move(...p)", midpoint)
                     page.wait_for_function("""() => {
                       const s=regionalLab.snapshot();
@@ -180,6 +183,53 @@ def main():
                     assert snap["missing"] is False
                     report["cross-batch-"+label]=snap
                     page.screenshot(path=args.screenshots/("cross-batch-"+label+".png"))
+            if len(catalog["tiles"]) >= 50:
+                import time
+                # Find a cardinally connected route from westernmost urban core
+                # to the eastern edge of Centro (not the separate Buceo pair).
+                urban = {tuple(t["index"]):t for t in catalog["tiles"] if t["index"][0]<0}
+                start=min(urban,key=lambda k:(k[0],abs(k[1]+12),k[1]))
+                finish=max(urban,key=lambda k:(k[0],-abs(k[1]+12),-k[1]))
+                parent={start:None}; queue=[start]
+                for cell in queue:
+                    if cell==finish: break
+                    for dx,dy in ((1,0),(0,1),(0,-1),(-1,0)):
+                        next_cell=cell[0]+dx,cell[1]+dy
+                        if next_cell in urban and next_cell not in parent:
+                            parent[next_cell]=cell; queue.append(next_cell)
+                assert finish in parent,"Urban route disconnected"
+                path=[]; cell=finish
+                while cell is not None:
+                    path.append(cell);cell=parent[cell]
+                path.reverse()
+                assert len(path)>=10,path
+                route=[]
+                for i,cell in enumerate(path):
+                    t=urban[cell]
+                    x,y=[(t["bounds"][j]+t["bounds"][j+2])/2 for j in (0,1)]
+                    nxt=path[min(i+1,len(path)-1)]
+                    vel=[45*(nxt[j]-cell[j]) for j in (0,1)]
+                    # Start at center, and approach exactly to the near edge,
+                    # then continue along adjacent centers. No teleports across holes.
+                    samples=[("center",[x,y])]
+                    if nxt!=cell:
+                        samples.append(("edge",[x+vel[0]/45*127,y+vel[1]/45*127]))
+                    for kind,pos in samples:
+                        begin=time.monotonic()
+                        page.evaluate("(p) => regionalLab.move(...p)",[*pos,vel])
+                        snap=settled()
+                        assert snap["owner"]==t["id"] and t["id"] in snap["active"],snap
+                        assert all(t["id"]+"/"+layer in snap["loaded"] for layer in ("terrain","streets","buildings","props")),snap
+                        assert len(snap["active"])<=9 and not snap["missing"],snap
+                        expected={bid for active in snap["active"] for bid in next(v for v in catalog["tiles"] if v["id"]==active)["buildingIds"]}
+                        expected.update(bid for active in snap["active"] for dep in next(v for v in catalog["tiles"] if v["id"]==active)["buildingDependencies"] for bid in dep["ids"])
+                        assert set(snap["visibleBuildingIds"])==expected,snap
+                        snap["settledSeconds"]=round(time.monotonic()-begin,3)
+                        route.append({"tile":t["id"],"sample":kind,"position":pos})
+                        report[f"route-{i:02d}-{kind}"]=snap
+                    if i in (0,len(path)//2,len(path)-1):
+                        page.screenshot(path=args.screenshots/f"urban-route-{i:02d}.png")
+                (args.screenshots/"urban-route.json").write_text(json.dumps(route,indent=2)+"\n")
             assert not errors, errors
             browser.close()
     finally:

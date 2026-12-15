@@ -29,6 +29,37 @@ class OrchestratorTest(unittest.TestCase):
         p["batches"][0]["id"]="false"
         with self.assertRaises(ValueError): validate_plan(p)
 
+    def test_expansion_keeps_every_pilot_batch_and_selects_32_new_cores(self):
+        p=validate_plan(make_plan(CAT,"centro-ciudad-vieja","epoch",
+                                 recipe_hashes={"test":"a"},region_selector=select))
+        previous=plan()
+        self.assertTrue(p["requireFrozenSeed"])
+        self.assertEqual((p["targetTiles"],p["targetAreaM2"],p["includedTiles"],p["newTiles"]),
+                         (48,3145728,16,32))
+        self.assertEqual(p["blockedSingletons"],[])
+        self.assertEqual({b["id"]:b["indices"] for b in p["batches"][:6]},
+                         {b["id"]:b["indices"] for b in previous["batches"]})
+        self.assertTrue(all(b["params"].get("seedRevision") for b in p["batches"][:6]))
+        self.assertEqual(len(p["batches"]),15)
+        self.assertEqual(sum(len(b["indices"]) for b in p["batches"]),50)
+        self.assertIn([-32,-12],p["targetIndices"]) # Mercado del Puerto cell
+        self.assertIn([-29,-12],p["targetIndices"]) # Plaza Matriz cell
+        self.assertIn([-27,-12],p["targetIndices"]) # Plaza Independencia cell
+
+    def test_explicit_target_rejects_omitted_preserved_core_and_duplicate(self):
+        from regional_orchestrator import SPEC
+        for mode in ("omitted","duplicate","seed-missing"):
+            spec=json.loads(SPEC.read_text())
+            item=spec["targets"]["centro-ciudad-vieja"]
+            if mode=="omitted": item["indices"].remove([-25,-12])
+            elif mode=="duplicate": item["indices"].append(item["indices"][0])
+            else: item["frozenSeed"]["regions"].pop("centro")
+            with tempfile.TemporaryDirectory() as tmp:
+                path=Path(tmp)/"spec.json";path.write_text(json.dumps(spec))
+                with self.assertRaises(ValueError):
+                    make_plan(CAT,"centro-ciudad-vieja","epoch",spec=path,
+                              recipe_hashes={"test":"a"},region_selector=select)
+
     def test_epoch_refresh_changes_only_selected_batch(self):
         before=plan(); name=before["batches"][3]["id"]
         after=plan("new-wfs-epoch",[name])
