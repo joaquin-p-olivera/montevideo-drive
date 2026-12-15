@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {TrafficLights} from '../src/traffic.js';
-import {plateLines, buildFurniture} from '../src/furniture.js';
-const props = JSON.parse(await readFile(new URL('../public/assets/props.json', import.meta.url)));
+import {plateLines, buildFurniture, buildMedians} from '../src/furniture.js';
 import {Ground, loadCity} from '../src/data.js';
 import * as THREE from 'three';
+const props = JSON.parse(await readFile(new URL('../public/assets/props.json', import.meta.url)));
 globalThis.fetch = async path => new Response(await readFile(new URL(path, import.meta.url)));
 const city = await loadCity('../public/assets');
 const a = city.arrays;
@@ -13,6 +13,11 @@ const pavement = new THREE.BufferGeometry();
 pavement.setAttribute('position',new THREE.BufferAttribute(a.road_pos,3));
 pavement.setIndex([...a.road_idx,...a.road_concrete_idx]);
 const surface = new THREE.Mesh(pavement,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+const sidewalk = new THREE.BufferGeometry();
+sidewalk.setAttribute('position',new THREE.BufferAttribute(a.sidewalk_pos,3));
+sidewalk.setIndex(new THREE.BufferAttribute(a.sidewalk_idx,1));
+const walk = new THREE.Mesh(sidewalk,surface.material);
+const medians = buildMedians(props.medians,new Ground(city));
 const ray = new THREE.Raycaster();
 function onRoad(x,y) {
   ray.set(new THREE.Vector3(x,y,100),new THREE.Vector3(0,0,-1));
@@ -28,18 +33,21 @@ for (const [i,l] of signals.items.entries()) {
   const head = new THREE.Vector3().setFromMatrixPosition(matrix);
   const normal = new THREE.Vector3(0,0,1).transformDirection(matrix);
   const center = signals.groups.get(l.group);
-  if (l.group<1000 && center.n>1)
+  if (center.n>1)
     assert.ok((l.x-center.x)*normal.x-(l.y-center.y)*normal.z>0, 'inward face '+i);
   for (const offset of [-.3,0,.3]) {
     const x=head.x+offset*normal.z, y=-head.z+offset*normal.x;
     assert.ok(onRoad(x,y), 'head off carriageway '+i);
+    assert.equal(ray.intersectObject(walk).length,0,'head over sidewalk '+i);
+    ray.set(new THREE.Vector3(x,100,-y),new THREE.Vector3(0,-1,0));
+    assert.equal(ray.intersectObject(medians).length,0,'head over median '+i);
   }
   assert.ok(Math.abs((head.x-pole.x)*normal.x+(head.z-pole.z)*normal.z)<.001);
 }
 console.log(signals.items.length,'signal heads over pavement, poles off pavement');
 assert.equal(signals.items.length,30);   // only junctions with OSM or Mapillary evidence (reference/signal_evidence.json)
 assert.equal(signals.groups.size,10);
-assert.ok(signals.arms.count > 0);
+assert.equal(signals.arms.count,signals.items.length);
 for (const t of [0,14,16,17,31,34,130]) {
   signals.update(t);
   for (const [j,l] of signals.items.entries()) {

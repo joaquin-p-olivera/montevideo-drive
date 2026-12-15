@@ -634,6 +634,10 @@ function alignSolanoTiles(material) {
       #include <color_fragment>
       if (strip || vRambla > 0.5) diffuseColor.rgb *= ${sidewalkRestore};
       if (strip) {
+        // Rose paving stops at the boundary with the cream arch house.
+        // Mapillary 463971901379886. Tint the existing sidewalk in place.
+        if (local.y > 0. && local.x < -68.1 && local.x > -74.5)
+          diffuseColor.rgb *= vec3(1.12,.60,.63);
         float curb = smoothstep(4.8,6.4,lateral);
         float wall = 1.-smoothstep(8.,11.,lateral);
         vec2 grid = paving*6.;

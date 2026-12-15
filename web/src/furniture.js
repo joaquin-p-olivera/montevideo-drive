@@ -160,10 +160,17 @@ export function buildFurniture(furniture) {
   if (stops.length) {
     meshes.push(place(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.045, 2.3, 8).translate(0, 1.15, 0), metal, stops.length),
       stops, (s) => [s.x, s.y, s.z, s.heading]));
-    // octagon face looks along local +Z; turn it to face incoming traffic (heading is their direction of travel reversed)
+    // Local +Z becomes +X. The export gives travel direction, so turn back toward drivers.
     const face = new THREE.CircleGeometry(0.33, 8).rotateZ(Math.PI / 8).translate(0, 2.25, 0.05);
     face.rotateY(Math.PI / 2);
     const faceMat = new THREE.MeshStandardMaterial({ map: stopTexture(), roughness: 0.45, side: THREE.DoubleSide });
+    // Keep the octagon opaque from behind without mirroring the lettering.
+    faceMat.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+        #include <map_fragment>
+        if (!gl_FrontFacing) diffuseColor = vec4(.31,.33,.34,1.);
+      `);
+    };
     meshes.push(place(new THREE.InstancedMesh(face, faceMat, stops.length), stops, (s) => [s.x, s.y, s.z, s.heading + Math.PI]));
   }
   if (benches.length) {
