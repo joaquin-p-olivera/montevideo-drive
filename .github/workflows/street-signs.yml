@@ -1,0 +1,23 @@
+name: Buceo street sign references
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/buceo-street-references]
+    paths: [pipeline/survey_signs.py, .github/workflows/street-signs.yml]
+permissions:
+  contents: read
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python pipeline/survey_signs.py
+        env:
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: street-signs
+          path: signs-*.json
+          retention-days: 7
