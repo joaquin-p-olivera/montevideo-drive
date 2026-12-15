@@ -20,8 +20,19 @@ def rectangles(gray, valid, scale=16):
     """Dark, enclosed rectangles with wall support on both sides and above."""
     if valid.sum() < scale**2:
         return []
-    threshold = np.percentile(gray[valid], 75) * .69
-    candidate = ndimage.binary_closing((gray < threshold) & valid, iterations=2)
+    # One threshold tends to join panes to shadows or split them at mullions.
+    bright = np.percentile(gray[valid], 80)
+    found = []
+    for fraction in (.68, .48, .83):
+        for kind, rect in components(gray, valid, scale, fraction * bright):
+            if not any(overlap(rect, other) > .5 for _, other in found):
+                found.append((kind, rect))
+    return found
+
+
+def components(gray, valid, scale, threshold):
+    candidate = ndimage.binary_opening((gray < threshold) & valid, np.ones((3, 3)))
+    candidate = ndimage.binary_closing(candidate, np.ones((4, 4)))
     labels, _ = ndimage.label(candidate)
     found = []
     for label, (y, x) in enumerate(ndimage.find_objects(labels), 1):
@@ -34,7 +45,7 @@ def rectangles(gray, valid, scale=16):
         border = (slice(y.start, y.stop+3), slice(x.start-3, x.stop+3))
         if not valid[border].all():
             continue
-        if any(edge.mean() < threshold for edge in
+        if any(edge.mean() < gray[y, x].mean()+16 for edge in
                (gray[y, x.start-3:x.start], gray[y, x.stop:x.stop+3], gray[y.stop:y.stop+3, x])):
             continue
         found.append((kind, np.array([x.start, y.start, w, h], dtype=float)/scale))

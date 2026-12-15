@@ -452,6 +452,8 @@ def process(root, tiles, buildings, sid, limit, token, prior=()):
     report = {"tile": sid, "buildings": len(target["buildingIds"]), "inventory": len(images),
               "neighbors": neighbors, "panoramas": panoramas, "baselineSegments": len(known),
               "newSegments": len(walls)-len(known),
+              "singleViewProposals": dict(Counter(kind for views in observations.values()
+                                                  for v in views for kind, _ in v["candidates"])),
               "openings": dict(Counter(o["kind"] for w in walls for o in w.get("openings", []))),
               "truncated": truncated, "selected": len(selected), "analyzed": analyzed,
               "skipped": dict(skipped), "observedSegments": len(observations),

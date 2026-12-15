@@ -77,8 +77,9 @@ reused segments. In the hosted pilot the #73 baseline is optional after
 artifact expiry. Preserve the JSON separately to repeat the comparison.
 
 For each accepted color segment, project a 16 samples/m grid in the plane
-of the wall up to 12 m above the building base. Dark enclosed rectangles
-are classified by width, sill and height. Two different views at least
+of the wall up to 12 m above the building base. Use three relative intensity
+thresholds, remove narrow connections and bridge thin mullions. Count
+single-view proposals separately. Dark enclosed rectangles are classified by width, sill and height. Two different views at least
 2 m apart must overlap by at least 45% IoU. Each openings[] entry carries
 a candidate kind, supporting imageIds and rectM [along, sill, width, height]
 in metres from the first sorted endpoint. Openings may come from different

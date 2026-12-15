@@ -16,6 +16,18 @@ class Openings(unittest.TestCase):
         self.assertCountEqual([kind for kind, _ in found], ["door", "window", "garage"])
         self.assertFalse(op.rectangles(gray, np.zeros_like(gray, dtype=bool)))
 
+    def test_shadow_connection_and_mullion(self):
+        gray = np.full((100, 100), 190.)
+        gray[25:50, 25:45] = 134
+        gray[25:50, 36:38] = 190
+        gray[36:38, :25] = 40
+        valid = np.ones_like(gray, dtype=bool)
+        found = op.rectangles(gray, valid)
+        self.assertEqual(len(found), 1)
+        np.testing.assert_allclose(found[0][1]*16, [25, 25, 20, 25])
+        valid[30:40, 37] = False
+        self.assertFalse(op.rectangles(gray, valid))
+
     def test_multiview(self):
         a = {"id": "1", "xy": (0, 0), "candidates": [("window", np.array([1.,2.,1.,1.]))]}
         b = dict(a, id="2", xy=(0, 3))
