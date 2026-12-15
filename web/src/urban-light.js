@@ -1,0 +1,201 @@
+import * as THREE from 'three';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { SavePass } from 'three/addons/postprocessing/SavePass.js';
+
+// Two concentric orthographic shadow maps. Only the main view contains
+// two shadow-casting suns. The store reflection and probe use one or none.
+// Three orders shadow casters stably, in scene traversal order.
+export function detailSun(scene) {
+  const chunks=THREE.ShaderChunk;
+  const marker='directionalLightShadow = directionalLightShadows[ i ];';
+  if (!chunks.lights_fragment_begin.includes(marker)) throw Error('Unexpected Three light loop');
+  if (!chunks.lights_fragment_begin.includes('cascadeEdge')) {
+    chunks.lights_fragment_begin=chunks.lights_fragment_begin.replace(marker, marker+ /* glsl */ `
+      #if NUM_DIR_LIGHT_SHADOWS == 2
+        {
+        vec2 cascadeEdge = abs(vDirectionalShadowCoord[1].xy - .5);
+        float closeSun = 1.-smoothstep(.38,.49,max(cascadeEdge.x,cascadeEdge.y));
+        #if UNROLLED_LOOP_INDEX == 0
+          directLight.color *= 1.-closeSun;
+        #else
+          directLight.color *= closeSun;
+        #endif
+        }
+      #endif
+    `);
+  }
+  const light=new THREE.DirectionalLight();
+  light.castShadow=true;
+  const s=light.shadow;
+  Object.assign(s.camera,{left:-42,right:42,bottom:-42,top:42,near:1,far:800});
+  s.camera.updateProjectionMatrix();
+  s.mapSize.setScalar(2048);
+  s.normalBias=.012;
+  s.bias=-.000025;
+  s.radius=1.35;
+  scene.add(light,light.target);
+  return light;
+}
+
+export function followSun(light,atmosphere,eye) {
+  const target=light.target.position.copy(eye);
+  const unit=84/light.shadow.mapSize.x;
+  for (const axis of [atmosphere.right,atmosphere.up]) {
+    const d=target.dot(axis);
+    target.addScaledVector(axis, Math.round(d/unit)*unit-d);
+  }
+  light.position.copy(target).addScaledVector(atmosphere.sunDir,360);
+  light.color.copy(atmosphere.sun.color);
+  light.intensity=atmosphere.sun.intensity;
+}
+
+const vertexShader=`varying vec2 vUv;
+void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`;
+
+// HDR pass. Gather diffuse radiance from a small neighbourhood and trace
+// short reflections at grazing angles. Misses retain the existing probes.
+const lighting=/* glsl */`
+uniform sampler2D tDiffuse, depthBuffer, normals;
+uniform mat4 inverseP, projection, world;
+uniform vec3 sunlight;
+uniform float bounce, reflection, daylight;
+varying vec2 vUv;
+vec3 pointAt(vec2 uv){
+  vec4 p=inverseP*vec4(uv*2.-1.,texture2D(depthBuffer,uv).r*2.-1.,1.);
+  return p.xyz/p.w;
+}
+vec2 projectPoint(vec3 p){
+  vec4 q=projection*vec4(p,1.);
+  return .5+.5*q.xy/q.w;
+}
+bool outside(vec2 p){return any(greaterThan(abs(p-.5),vec2(.499)));}
+void main(){
+  vec4 base=texture2D(tDiffuse,vUv);
+  gl_FragColor=base;
+  vec3 p=pointAt(vUv);
+  if(p.z < -68.) return;
+  vec3 n=normalize(texture2D(normals,vUv).xyz*2.-1.);
+  vec3 ray=normalize(p);
+  float reach=1.-smoothstep(30.,68.,-p.z);
+  vec3 indirect=vec3(0.);
+  float occlusion=0.;
+  if(bounce>0.){
+    vec2 dir=vec2(.8,.6);
+    for(int i=0;i<12;i++){
+      dir=mat2(-.737,.676,-.676,-.737)*dir;
+      float r=(float(i)+.65)/12.;
+      vec2 uv=vUv+dir*vec2(projection[0][0],projection[1][1])*(.035+1.1*r*r)/(-p.z);
+      if(outside(uv)) continue;
+      vec3 delta=pointAt(uv)-p;
+      float d=length(delta);
+      if(d<.025 || d>3.5) continue;
+      vec3 l=delta/d;
+      float visible=max(dot(n,l)-.055,0.)*(1.-smoothstep(.12,3.5,d));
+      vec3 emit=texture2D(normals,uv).xyz*2.-1.;
+      indirect+=min(texture2D(tDiffuse,uv).rgb,vec3(2.5))*visible*max(dot(emit,-l),0.);
+    }
+    // Short sun contact rays supplement the filtered map at thin joints.
+    vec3 sun=mat3(transpose(world))*sunlight;
+    if(dot(n,sun)>.08 && daylight>.05){
+      for(int j=1;j<=5;j++){
+        vec3 q=p+.03*n+sun*(float(j)*.075);
+        vec2 uv=projectPoint(q);
+        if(outside(uv)) break;
+        float gap=pointAt(uv).z-q.z;
+        occlusion=max(occlusion,smoothstep(.025,.09,gap)*(1.-smoothstep(.16,.36,gap)));
+      }
+    }
+    gl_FragColor.rgb+=reach*bounce*(indirect*sqrt(clamp(base.rgb,0.,1.))*.115-base.rgb*occlusion*.29*daylight);
+  }
+  vec3 reflected=reflect(ray,n);
+  float grazing=pow(1.-clamp(dot(n,-ray),0.,1.),3.);
+  float up=(mat3(world)*n).y;
+  float weight=reflection*reach*grazing*(up>.85?.11:.24);
+  if(weight<.012 || reflected.z>-.02) return;
+  float previous=0.;
+  for(int i=1;i<=16;i++){
+    float stepLen=.08*float(i*i);
+    vec3 q=p+n*.055+reflected*stepLen;
+    vec2 uv=projectPoint(q);
+    if(outside(uv)) break;
+    float gap=pointAt(uv).z-q.z;
+    if(gap>0.){
+      if(gap<.14+.14*stepLen && previous<=0.){
+        float edge=1.-smoothstep(.37,.49,max(abs(uv.x-.5),abs(uv.y-.5)));
+        vec3 hit=texture2D(normals,uv).rgb*2.-1.;
+        vec3 radiance=min(texture2D(tDiffuse,uv).rgb,vec3(2.));
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,radiance,weight*edge*max(dot(hit,-reflected),0.)*(1.-stepLen/21.));
+      }
+      break;
+    }
+    previous=gap;
+  }
+}`;
+
+// Resolve display-space samples against reprojected history. Alpha stores
+// view distance in the half-float history, before the final SMAA resolve.
+const temporal=/* glsl */`
+uniform sampler2D tDiffuse, depthBuffer, history;
+uniform mat4 inverseP, world, previousVP;
+uniform float valid;
+varying vec2 vUv;
+void main(){
+  vec4 p=inverseP*vec4(vUv*2.-1.,texture2D(depthBuffer,vUv).r*2.-1.,1.);
+  p/=p.w;
+  vec4 old=previousVP*world*p;
+  vec2 uv=.5+.5*old.xy/max(old.w,.001);
+  vec3 c=texture2D(tDiffuse,vUv).rgb;
+  gl_FragColor=vec4(c,-p.z);
+  if(valid<.5 || old.w<=0. || -p.z>350. || any(greaterThan(abs(uv-.5),vec2(.499)))) return;
+  vec4 prev=texture2D(history,uv);
+  if(abs(prev.a-old.w)>.035+.012*old.w) return;
+  vec2 px=1./vec2(textureSize(tDiffuse,0));
+  vec3 lo=c, hi=c;
+  for(int i=0;i<4;i++){
+    vec2 d=i<2?vec2(px.x,0.):vec2(0.,px.y);
+    vec3 s=texture2D(tDiffuse,vUv+(i%2==0?d:-d)).rgb;
+    lo=min(lo,s);hi=max(hi,s);
+  }
+  float stability=1.-smoothstep(.03,.36,length(prev.rgb-c));
+  gl_FragColor.rgb=mix(c,clamp(prev.rgb,lo,hi),.72*stability);
+}`;
+
+export function urbanLight(camera,gtao,params) {
+  const save=new SavePass();
+  const shared={
+    tDiffuse:{value:null}, depthBuffer:{value:gtao.depthTexture},
+    inverseP:{value:camera.projectionMatrixInverse}, world:{value:camera.matrixWorld},
+  };
+  const enabled=k=>Number(params.get(k)!=='0');
+  const hdr=new ShaderPass(new THREE.ShaderMaterial({vertexShader,fragmentShader:lighting,uniforms:{
+    ...shared,normals:{value:gtao.normalTexture},projection:{value:camera.projectionMatrix},
+    bounce:{value:enabled('ssgi')},reflection:{value:enabled('ssr')},
+    daylight:{value:1},sunlight:{value:new THREE.Vector3()},
+  }}));
+  const previousVP=new THREE.Matrix4();
+  const resolve=new ShaderPass(new THREE.ShaderMaterial({vertexShader,fragmentShader:temporal,uniforms:{
+    ...shared,tDiffuse:{value:null},history:{value:save.renderTarget.texture},previousVP:{value:previousVP},valid:{value:0},
+  }}));
+  const jitter=[[.125,-.375],[-.125,.375],[.375,.125],[-.375,-.125]];
+  let frame=0;
+  const taa=enabled('taa') && (!params.has('test') || params.has('taa'));
+  return {
+    hdr, passes:taa?[resolve,save]:[],
+    reset(){frame=0;},
+    begin(atmosphere){
+      hdr.uniforms.daylight.value=1-atmosphere.night;
+      hdr.uniforms.sunlight.value.copy(atmosphere.sunDir);
+      if(!taa) return;
+      resolve.uniforms.valid.value=Number(frame>0);
+      const [x,y]=jitter[frame++%jitter.length];
+      camera.projectionMatrix.elements[8]+=2*x/save.renderTarget.width;
+      camera.projectionMatrix.elements[9]+=2*y/save.renderTarget.height;
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    },
+    end(){
+      if(!taa) return;
+      previousVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      camera.updateProjectionMatrix();
+    }
+  };
+}
