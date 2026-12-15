@@ -1,3 +1,4 @@
+import { pavementFinish } from './pavement.js';
 import { ramblaCorner } from './rambla-corner.js';
 import { loadTiled } from './exterior.js';
 // Static world: terrain, buildings with procedural facades, streets, sea, surrounding filler city.
@@ -668,7 +669,7 @@ function alignSolanoTiles(material) {
   };
 }
 
-export function buildStreets(city) {
+export function buildStreets(city, ultra = false) {
   const a = city.arrays;
   const asphalt = makeAsphaltTexture(), tiles = makeSidewalkTexture();
   const specs = [
@@ -707,7 +708,8 @@ export function buildStreets(city) {
       if (scale) g.setAttribute('uv', new THREE.BufferAttribute(worldUV(g.attributes.position.array, city.size, scale), 2));
       g.computeVertexNormals();
     }
-    if (key !== 'curb') dimSkySheen(mat, 0.4);
+    if (ultra) pavementFinish(mat, key === 'curb');
+    if (key !== 'curb') dimSkySheen(mat, ultra ? 0.52 : 0.4);
     const m = new THREE.Mesh(g, mat);
     m.receiveShadow = true;
     m.name = key;
@@ -757,7 +759,7 @@ function buildMarkings(city) {
 
 // Río de la Plata: planar reflections (Water addon) on high quality, a cheaper normal-mapped plane otherwise.
 export function buildSea(quality = 'high') {
-  if (quality === 'high') {
+  if (quality === 'high' || quality === 'ultra') {
     const normals = new THREE.TextureLoader().load('./textures/waternormals.jpg');
     normals.wrapS = normals.wrapT = THREE.RepeatWrapping;
     const water = new Water(new THREE.PlaneGeometry(6000, 6000), {
