@@ -102,6 +102,12 @@ export function lightBlock(material, uniforms, kind) {
         outgoingLight*=vec3(.28,.25,.25);
       ` : ''}
       ${reflection}
+      ${kind==='window' ? `
+        // Tinted architectural glazing attenuates the saturated sky probe,
+        // retaining silhouettes across the street.
+        outgoingLight *= vec3(.84,.73,.75);
+        outgoingLight = mix(outgoingLight,vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),.44);
+      ` : ''}
       ${kind==='glass' ? `
         outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),.46);
       ` : ''}

@@ -51,7 +51,7 @@ assert.deepEqual(city.arrays.roof_top, roofs);
 assert.ok(ground.roofTop.some((value, i) => !roofs[i] && value));
 const [parts, glass] = meshes.slice(-2);
 const trim = meshes.find(m=>m.name==='Solano window profiles');
-assert.equal(trim.count,825*4);
+assert.equal(trim.count,832*4);
 assert.ok(trim.count+parts.count+glass.count+meshes.at(-3).count+meshes.at(-4).count < 90*new Set(parts.userData.solanoAnchors).size);
 const nearCamera = new THREE.PerspectiveCamera(68,1,.1,1000);
 const trimCull = new InstanceCuller();
@@ -64,7 +64,7 @@ function visibleTrim(x,y) {
   return trim.count;
 }
 const nearby = visibleTrim(-72,169);
-assert.ok(nearby>0 && nearby<825*4);
+assert.ok(nearby>0 && nearby<832*4);
 assert.equal(visibleTrim(2500,2500),0);
 assert.equal(visibleTrim(-72,169),nearby);
 const sign = meshes.find(mesh => mesh.name === "Solano signs");
@@ -178,7 +178,7 @@ assert.ok(pharmacy.length === 4 && pharmacy.every(h => h > 3 && h < 4.3));
 assert.ok(glass.count > 0 && parts.count + glass.count + grilles.count + rails.count < 90 * new Set(parts.userData.solanoAnchors).size);
 assert.ok(glass.instanceMatrix.array.every(Number.isFinite));
 assert.ok(parts.instanceMatrix.array.every(Number.isFinite));
-console.log(new Set(parts.userData.solanoAnchors).size, 'buildings,', parts.count + glass.count + grilles.count + rails.count, 'base instances + 825 framed openings');
+console.log(new Set(parts.userData.solanoAnchors).size, 'buildings,', parts.count + glass.count + grilles.count + rails.count, 'base instances + 832 framed openings');
 const {houses:yards, palms, bdetails, network, stops} = JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url)));
 const garden=meshes.find(m=>m.name==='Diamantis verge');
 assert.ok(garden.geometry.index.count>=240);

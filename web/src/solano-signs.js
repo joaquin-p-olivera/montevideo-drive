@@ -46,6 +46,26 @@ function bakeryLettering(ctx, y) {
   ctx.restore();
 }
 
+// Draw the joined bar and sloping stems directly. A system bold italic
+// font clips the two lowercase counters on the small projecting signs.
+function tataLettering(ctx,cx,cy,width) {
+  ctx.save();
+  ctx.translate(cx,cy);
+  ctx.scale(width/154,width/154);
+  ctx.transform(1,0,-.15,1,0,0);
+  ctx.fillRect(-72,-40,144,14);
+  for (const x of [-72,0]) {
+    ctx.save();
+    ctx.translate(x,0);
+    ctx.fillRect(14,-27,15,67);
+    ctx.fill(new Path2D(
+      'M70 -17 L70 40 L57 40 L57 36 Q51 42 43 41 Q30 40 31 22 L31 4 Q31 -17 48 -17 Q54 -17 57 -13 L57 -17 Z '+
+      'M56 1 Q56 -6 50 -5 Q44 -5 44 6 L44 22 Q44 30 50 29 Q56 29 56 21 Z'), 'evenodd');
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 export function shopSigns(panels, night) {
   const canvas = document.createElement('canvas');
   const row = 128;
@@ -152,14 +172,10 @@ export function shopSigns(panels, night) {
       const red = spanPx * .3;
       ctx.fillStyle = '#d0112b'; ctx.fillRect(left, top - 12, red, h + 24);
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'italic 900 70px sans-serif'; ctx.fillText('TaTa', left + red/2, top + 78, red - 14);
-      ctx.fillRect(left + 9, top + 26, red - 18, 6);
+      tataLettering(ctx,left+red/2,top+h/2,red*.82);
       ctx.font = 'italic bold 74px sans-serif'; ctx.fillText('express', left + red + (spanPx - red)/2, top + 74, spanPx - red - 20);
     } else if (text === 'TaTa') {
-      ctx.font = 'italic 900 96px sans-serif';
-      ctx.fillText('TaTa', 512, top + 86, spanPx - 10);
-      const bar = Math.min(ctx.measureText('TaTa').width, spanPx - 10);
-      ctx.fillRect(517 - bar/2, top + 15, bar, 7);
+      tataLettering(ctx,512,top+h/2,Math.min(spanPx-10,166));
     } else if (text === '24 HS') {
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 13px sans-serif'; ctx.fillText('express', 512, top + 18);

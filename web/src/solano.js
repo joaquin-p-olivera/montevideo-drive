@@ -907,11 +907,34 @@ function verdiCorner(box, bay, w) {
   for (let i=0; i<34; i++) box((i+.5)*w/34,2,1.17,.033,2.49,.05,steel);
 }
 
+// Exterior units visible in the 2022 view of the Verdi corner. The
+// casing and louvers use the same opaque batch as the rest of the street.
+function condenser(box,u,z,d) {
+  const shell = 0xc6c2b6;
+  for (const x of [u-.27,u+.27]) box(x,z,d+.2,.056,.065,.52,steel,METAL);
+  box(u,z+.06,d+.21,.81,.54,.39,shell,METAL);
+  box(u-.087,z+.095,d+.412,.46,.46,.021,0x383839,METAL);
+  for (let i=-5;i<=5;i++) {
+    const x=i*.041;
+    const span=2*Math.sqrt(.23**2-x*x);
+    box(u-.087+x,z+.325-span/2,d+.427,.017,span,.013,0x9e9c95,METAL);
+  }
+  box(u+.26,z+.138,d+.408,.126,.062,.015,0x858580,METAL);
+}
+
 function verdiBands(box, bay, w) {
   // Verdi, Mapillary 1501799793668940. Looking from the crossing, the
   // recessed entrance is left of the pair of narrow basement windows.
-  box(w/2,0,.09,w,25.64,.21,0xd3d2ca);
-  box(w/2,-.16,.22,w,3.92,.36,0x707477);
+  // Carry the corner through to the outside face of the perpendicular
+  // wall, including the deeper plinth and each projecting floor band.
+  box((w-.86)/2,0,.09,w+.86,25.64,.21,0xd3d2ca);
+  box((w-.84)/2,-.16,.22,w+.84,3.92,.36,0x707477);
+  for (const x of [8.3,10.18]) condenser(box,x,4.44,.48);
+  condenser(box,.015,7.54,.46);
+  for (const x of [3.25,4.05]) {
+    box(x,6.05,.21,.68,.31,.08,shadow);
+    for (let k=0;k<3;k++) box(x,6.07+.093*k,.27,.68,.018,.053,steel,METAL);
+  }
   bay(w-4.62,.08,1.82,2.67,.47,2);
   box(w-4.62,2.77,.71,2.14,.16,.96,0x444448);
   for (const u of [w-7.55,w-11.83]) {
@@ -921,11 +944,13 @@ function verdiBands(box, bay, w) {
   }
   for (let j=0; j<7; j++) {
     const z = 3.76+j*3.1;
-    box(w/2,z,.43,w,.68,.91,0x93989e);
-    for (const u of [3.4,10.87]) {
-      bay(u,z+.8,4.81,1.93,.36,3);
-      box(u,z+2.08,.48,4.8,.07,.06,ivory);
-      if (j===0 && u<4) box(u,z+.84,.56,4.68,1.84,.08,0xc4beb1,SHUTTER);
+    box((w-.97)/2,z,.43,w+.97,.68,.91,0x93989e);
+    for (const [u,width] of [[.68,2.97],[6.58,2.95],[10.87,4.81]]) {
+      bay(u,z+.74,width,2.22,.36,3);
+      if (j===0 && u<2) {
+        box(u,z+.78,.54,width-.1,2.09,.08,0xc4beb1,SHUTTER);
+        for (const offset of [-.54,.53]) box(u+offset,z+.74,.59,.045,2.22,.045,ivory);
+      } else box(u,z+2.08,.48,width-.02,.055,.07,ivory);
     }
   }
 }
@@ -1234,17 +1259,33 @@ function tataFront(box, bay, w, sign, threshold, openings, corner, start = 0) {
   const span = w + wrap - start, mid = (start + w + wrap)/2;
   box(mid, 2.9, .36, span, .86, .72, tataFascia);
   box(mid, 2.86, .36, span, .05, .7, 0xd8d8d4);
-  box(mid, 3.76, .08, span, 2.05, .14, tataParapet, METAL);
+  // A folded edge and recessed joints break up the long fascia. Keep
+  // the underside flush to the wall and the overhang clear of the doors.
+  box(mid,2.9,.72,span,.035,.042,0x62656a,METAL);
+  box(mid,3.74,.71,span,.032,.046,0xb6b7b5,METAL);
+  box(mid,3.76,.08,span,2.05,.14,tataParapet,METAL);
+  box(mid,5.8,.1,span,.055,.24,0x8a8e90,METAL);
+  for (let u=start+.86;u<w;u+=1.85) {
+    box(u,2.835,.48,.196,.029,.196,0x6c6b69,METAL);
+    box(u,2.83,.48,.145,.013,.145,0xfffaeb);
+  }
   for (let u = start + .12; u < w + wrap; u += .28) box(u, 3.76, .17, .07, 2.05, .06, tataRib, METAL);
   // "24 HS" cards hang inside the first window of each kind that carries one.
   for (const [u0, u1, kind, card] of openings) if (card) sign('24 HS', sill + 1.45, .13, '#1b1b1d', '#ffffff', (u0+u1)/2, .5, .56);
+}
+
+function expressPanel(box,sign,x,width) {
+  // The red and black light box stands proud of the grey cladding.
+  box(x,3.03,.785,width+.026,.60,.148,0x222224,METAL);
+  box(x-width*.35,3.032,.786,width*.3,.596,.152,tataRed,METAL);
+  sign('TaTa express',3.33,.868,'#1b1b1d','#ffffff',x,width,.58);
 }
 
 function express(box, bay, w, sign, threshold) {
   box(w/2,-.85,-9.1,w,5.65,18,tataWhite);
   tataFront(box, bay, w, sign, threshold,
     [[.55,2.05,'narrow',true],[2.6,5.3,'window'],[5.85,7.55,'window'],[8.1,9.45,'window']], true);
-  sign('TaTa express',3.33,.73,'#1b1b1d','#ffffff',1.75,2.3,.56);
+  expressPanel(box,sign,1.75,2.3);
   sign('TaTa',3.33,.73,'#8e9398','#ffffff',w-3.4,2.7,.8);
 }
 
@@ -1258,7 +1299,7 @@ function expressSide(box, bay, w, sign, threshold) {
   tataFront(box, bay, w, sign, threshold,
     [[3.95,6.15,'door'],[6.7,8.0,'narrow',true],[8.55,11.3,'window'],[11.85,14.6,'window'],[15.15,17.45,'window']],
     true, 3.6);
-  sign('TaTa express',3.33,.73,'#1b1b1d','#ffffff',5.05,2.4,.58);
+  expressPanel(box,sign,5.05,2.4);
   sign('TaTa',3.33,.73,'#8e9398','#ffffff',12.4,3.0,.8);
 }
 
@@ -1677,15 +1718,16 @@ function verdiFence(box,bay,w,sign,threshold=()=>0) {
 
 // White return on Arrascaeta, above the grey base in 1501799793668940.
 function verdiSide(box,bay,w){
-  box(w/2,-.4,.36,w,4.16,1.01,0x707477);
-  box(w/2,3.76,.36,w,21.91,1.01,0xd3d2ca);
+  box((w+.31)/2,-.4,.36,w+.31,4.16,1.01,0x707477);
+  box((w+.11)/2,3.76,.36,w+.11,21.91,1.01,0xd3d2ca);
+  condenser(box,w*.46,7.54,1.04);
   for(const u of [w*.26,w*.73]){
     bay(u,2.43,2.06,1,.91,3);
     box(u,2.43,1.03,2.06,1,.04,steel,GRILLE);
   }
   for(let j=0;j<7;j++){
     const z=3.76+j*3.1;
-    box(w/2,z,.5,w,.68,1.08,0x93989e);
+    box((w+.81)/2,z,.5,w+.81,.68,1.08,0x93989e);
     bay(w*.32,z+.82,2.46,1.88,.91,3);
   }
 }

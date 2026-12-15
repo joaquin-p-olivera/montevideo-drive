@@ -13,6 +13,9 @@ from PIL import Image, ImageChops, ImageStat
 from playwright.sync_api import sync_playwright
 
 CAMERAS = {
+    "more": [-98, 191, 1.65, -122, 201, 10],
+    "esquina_verdi": [115.5, 231, 1.75, 125, 226, 5.5],
+    "tata": [-103, 192, 1.68, -95, 182, 2.55],
     "ramos_sur": [-398, 242, 2.2, -420, 209, 3.5],
     "verdi_ladrillo": [367, 346, 2.4, 377.8, 335.5, 5.8],
     "rivera_arrascaeta": [47, 293, 2, 23, 258, 7],
@@ -114,6 +117,8 @@ def capture(root, out, quality="medium", temporal=False):
                     "verdi": CAMERAS["verdi_ladrillo"],
                     "locales": CAMERAS["locales"],
                     "rivera": CAMERAS["rivera"],
+                    "more": CAMERAS["more"],
+                    "esquina_verdi": CAMERAS["esquina_verdi"],
                     "calzada": [-79, 178, 1.35, -85, 187, .25],
                     "baldosas": [-72, 169.9, 1.35, -79.5, 166.5, .15],
                     "autos": [-57, 148, 1.05, -64, 143, .28],
