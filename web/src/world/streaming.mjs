@@ -58,20 +58,52 @@ function boxDistance(t, x, y) {
   return Math.hypot(Math.max(w - x, 0, x - e), Math.max(s - y, 0, y - n));
 }
 
+// Distance to a bounded forward path, not to an unbounded velocity vector.
+function pathDistance(t, x, y, dx, dy) {
+  const [w, s, e, n] = t.bounds;
+  // Slab intersection, including a stationary axis.
+  let lo = 0, hi = 1;
+  for (const [p, d, min, max] of [[x,dx,w,e],[y,dy,s,n]]) {
+    if (d === 0) { if (p < min || p > max) { lo = 1; hi = 0; } }
+    else {
+      lo = Math.max(lo, Math.min((min-p)/d,(max-p)/d));
+      hi = Math.min(hi, Math.max((min-p)/d,(max-p)/d));
+    }
+  }
+  if (lo <= hi) return 0;
+  const l2 = dx*dx+dy*dy;
+  if (!l2) return boxDistance(t,x,y);
+  return Math.min(boxDistance(t,x,y),boxDistance(t,x+dx,y+dy),
+    ...[[w,s],[w,n],[e,s],[e,n]].map(([cx,cy]) => {
+      const u = Math.max(0, Math.min(1, ((cx-x)*dx+(cy-y)*dy)/l2));
+      return Math.hypot(cx-x-u*dx,cy-y-u*dy);
+    }));
+}
+
 export function planSelection(tiles, east, north, { radius = 80, maxTiles = 9,
-    maxBytes = 32 * 1024 * 1024 } = {}) {
+    maxBytes = 32 * 1024 * 1024, velocity = [0,0], lookAheadSeconds = 3,
+    maxLookAheadMeters = 192 } = {}) {
   require(Number.isFinite(radius) && radius >= 0 && radius <= 8 * worldGrid.tileSizeMeters &&
     Number.isSafeInteger(maxTiles) && maxTiles > 0 &&
-    Number.isSafeInteger(maxBytes) && maxBytes > 0, 'Invalid streaming limits');
+    Number.isSafeInteger(maxBytes) && maxBytes > 0 &&
+    Array.isArray(velocity) && velocity.length===2 && velocity.every(Number.isFinite) &&
+    Number.isFinite(lookAheadSeconds) && lookAheadSeconds>=0 && lookAheadSeconds<=10 &&
+    Number.isFinite(maxLookAheadMeters) && maxLookAheadMeters>=0 &&
+    maxLookAheadMeters<=4*worldGrid.tileSizeMeters, 'Invalid streaming limits');
+  const speed = Math.hypot(...velocity);
+  const length = radius>0 ? Math.min(speed*lookAheadSeconds,maxLookAheadMeters) : 0;
+  const [dx,dy] = speed ? velocity.map(v=>v/speed*length) : [0,0];
   const [ix, iy] = tileAt(east, north);
   const owner = tileId(ix, iy);
-  const span = Math.ceil(radius / worldGrid.tileSizeMeters) + 1;
+  const span = Math.ceil((radius+length) / worldGrid.tileSizeMeters) + 1;
   const candidates = [];
   for (let x = ix - span; x <= ix + span; x++) for (let y = iy - span; y <= iy + span; y++) {
     const t = tiles.get(tileId(x, y));
-    if (t && (t.id === owner || (radius > 0 && boxDistance(t, east, north) <= radius))) candidates.push(t);
+    if (t && (t.id === owner || (radius > 0 && pathDistance(t, east, north, dx, dy) <= radius))) candidates.push(t);
   }
   candidates.sort((a, b) => Number(b.id === owner) - Number(a.id === owner) ||
+    // Keep the current neighborhood ahead of speculative requests under pressure.
+    Number(boxDistance(b,east,north)<=radius) - Number(boxDistance(a,east,north)<=radius) ||
     boxDistance(a, east, north) - boxDistance(b, east, north) || a.id.localeCompare(b.id));
   const active = [], skipped = [], tasks = new Map();
   let bytes = 0;
@@ -96,7 +128,9 @@ export function planSelection(tiles, east, north, { radius = 80, maxTiles = 9,
     active.push(t.id);
     for (const [key, task] of next) tasks.set(key, task);
   }
-  return { owner, active, skipped, tasks, bytes, missing: !tiles.has(owner) };
+  return { owner, active, skipped, tasks, bytes, missing: !tiles.has(owner),
+    predicted: active.filter(id=>boxDistance(tiles.get(id),east,north)>radius),
+    lookAheadMeters: length };
 }
 
 export class StreamManager {
@@ -113,9 +147,9 @@ export class StreamManager {
     this.closed = false;
     this.metrics = { started: 0, completed: 0, disposed: 0, cancelled: 0 };
   }
-  update(east, north) {
+  update(east, north, velocity = [0,0]) {
     if (this.closed) return;
-    this.selection = planSelection(this.tiles, east, north, this.options);
+    this.selection = planSelection(this.tiles, east, north, { ...this.options, velocity });
     const desired = this.selection.tasks;
     for (const [key, entry] of this.pending) {
       if (!desired.has(key) && !entry.controller.signal.aborted) {
@@ -134,6 +168,7 @@ export class StreamManager {
   retry() { this.errors.clear(); this.pump(); }
   snapshot() {
     return { owner: this.selection.owner, active: [...this.selection.active], skipped: [...this.selection.skipped],
+      predicted: this.selection.predicted ?? [], lookAheadMeters: this.selection.lookAheadMeters ?? 0,
       missing: this.selection.missing, desired: [...this.selection.tasks.keys()],
       loaded: [...this.loaded.keys()], pending: [...this.pending.keys()],
       errors: Object.fromEntries(this.errors),

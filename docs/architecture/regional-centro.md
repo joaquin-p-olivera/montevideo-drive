@@ -46,9 +46,9 @@ unique tile/building/prop ownership, and original stage validation reports.
 It copies content-addressed GLBs and metadata without rewriting any sector
 coordinate, records each source catalog, and adds region extents and
 center distances. Input order does not affect the combined revision.
-It deliberately rejects batches that share even an edge or corner: stitching
-independently generated neighboring regions requires additional seam,
-footprint and entity reconciliation. Non-generated tiles remain absent.
+The first version deliberately rejected batches sharing an edge or corner.
+See [the contiguous expansion](regional-continuity.md) for the subsequent
+geometry and ownership certification. Non-generated tiles remain absent.
 This is NOT a connected navigable Centro–Buceo map.
 
 ## Validation

@@ -6,6 +6,8 @@ on:
       - 'pipeline/regional_world.py'
       - 'pipeline/regional_batch.py'
       - 'pipeline/regional_compose.py'
+      - 'pipeline/regional_seams.py'
+      - 'pipeline/urban_tests/test_regional_seams.py'
       - 'pipeline/urban_tests/test_regional_compose.py'
       - 'architecture/regional-batches.json'
       - 'pipeline/urban_tests/test_regional_world.py'
@@ -54,7 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        region: [buceo, centro]
+        region: [buceo, centro, centro-east]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -166,7 +168,7 @@ jobs:
           retention-days: 14
 
   disjoint-city:
-    name: Validate Centro + Buceo disjoint world
+    name: Validate Centro expansion and Buceo
     needs: [unit, build-region]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -188,14 +190,21 @@ jobs:
         with:
           name: centro-regional-world-lab
           path: data/packages/centro
-      - name: Compose without relocating either region
+      - uses: actions/download-artifact@v4
+        with:
+          name: centro-east-regional-world-lab
+          path: data/packages/centro-east
+      - run: python -m pip install 'numpy>=1.26' 'shapely>=2.0'
+      - name: Compose and certify independent shared boundaries
         run: |
-          python pipeline/regional_compose.py --region buceo data/packages/buceo --region centro data/packages/centro --out data/city
+          python pipeline/regional_compose.py --region buceo data/packages/buceo --region centro data/packages/centro --region centro-east data/packages/centro-east --out data/city --audit data/cross-batch-audit.json
           cmp data/packages/buceo/lab.js data/packages/centro/lab.js
           cmp data/packages/buceo/index.html data/packages/centro/index.html
+          cmp data/packages/centro-east/lab.js data/packages/centro/lab.js
+          cmp data/packages/centro-east/index.html data/packages/centro/index.html
           cp data/packages/centro/lab.js data/packages/centro/index.html data/city/
           REGIONAL_CATALOG=data/city/world.json node --test web/tools/test-regional-streaming.mjs
-      - name: Verify all six sectors and the real geographic gap in Chromium
+      - name: Verify all eight sectors, directional prefetch and geographic gap in Chromium
         run: |
           python -m pip install 'playwright==1.57.0'
           python -m playwright install --with-deps chromium
@@ -203,12 +212,18 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: montevideo-disjoint-world-lab
+          name: montevideo-expanded-world-lab
           path: data/city/
           retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: montevideo-disjoint-world-smoke
+          name: montevideo-expanded-world-smoke
           path: data/city-smoke/
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: independent-cross-batch-audit
+          path: data/cross-batch-audit.json
           retention-days: 14

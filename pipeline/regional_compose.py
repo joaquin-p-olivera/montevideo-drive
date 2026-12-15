@@ -1,7 +1,7 @@
-"""Combine independently validated, geographically DISJOINT regional catalogs.
+"""Combine independently validated regional catalogs, certifying shared boundaries.
 
-This does not resolve cross-batch building ownership or certify adjacent
-batch seams. It refuses touching batches until that contract is implemented.
+Adjacent packages may only be published if their emitted geometry and global
+owner/reference evidence agree. Conflicts fail closed with an audit report.
 """
 import argparse
 import json
@@ -15,7 +15,11 @@ from regional_world import GRID, VERTICAL, LAYERS, digest, encoded, index_of, re
 from world_grid import tile_bounds
 
 
-def compose(inputs, out):
+class SeamConflict(ValueError):
+    """Independent outputs disagree; rebuild the shared processing context."""
+
+
+def compose(inputs, out, audit_path=None):
     out = Path(out)
     require(not out.exists(), f"Output already exists: {out}")
     require(len(inputs) >= 2 and len({name for name, _ in inputs}) == len(inputs), "Choose distinct named regions")
@@ -25,7 +29,7 @@ def compose(inputs, out):
         for folder in ("assets", "metadata"):
             (staged / folder).mkdir()
         tiles, regions, all_ids, buildings, props = [], [], {}, set(), set()
-        reports = {}
+        reports, urban, prop_meta, evidence = {}, {}, {}, {}
 
         def transfer(root, entry, folder, ext):
             sha = entry.get("sha256")
@@ -72,7 +76,12 @@ def compose(inputs, out):
                     require(meta["id"] == identifier and meta["grid"] == GRID
                             and meta["bounds"] == bounds and meta["origin"] == t["origin"]
                             and meta["verticalReference"] == VERTICAL, f"Invalid {key} frame")
+                    if key == "urban":
+                        urban[identifier] = meta
+                        require({b["id"] for b in meta["ownedBuildings"] if b["status"]=="mesh"}==ids,
+                                "Building metadata differs from catalog")
                     if key == "props":
+                        prop_meta[identifier] = meta
                         pids = {p["id"] for p in meta["instances"]}
                         require(len(pids) == len(meta["instances"]) and not (pids & props),
                                 "Duplicate prop identity")
@@ -95,6 +104,9 @@ def compose(inputs, out):
                       "bounds": [min(t["bounds"][0] for t in local.values()), min(t["bounds"][1] for t in local.values()),
                                  max(t["bounds"][2] for t in local.values()), max(t["bounds"][3] for t in local.values())],
                       "reports": c["reports"]}
+            if "footprints" in c:
+                evidence[name] = json.loads(transfer(root,c["footprints"],"metadata","json"))
+                region["footprints"] = c["footprints"]
             if "review" in c:
                 transfer(root, c["review"], "metadata", "json")
                 region["review"] = c["review"]
@@ -106,18 +118,38 @@ def compose(inputs, out):
             region["sourceCatalog"] = {"path": path, "bytes": len(original), "sha256": sha}
             regions.append(region)
 
-        # This is intentionally stricter than simple nonoverlap: no touching
-        # faces/corners from separate batches without seam/ownership validation.
+        adjacent = False
         for identifier, name in all_ids.items():
             ix, iy = index_of(identifier)
-            for dx in (-1, 0, 1):
-                for dy in (-1, 0, 1):
-                    other = all_ids.get(f"x{ix+dx}_y{iy+dy}")
-                    require(other is None or other == name, "Independent batches touch; cross-batch seam/ownership unresolved")
-        for t in tiles:
-            for ref in t["missingBuildingReferences"]:
-                require(ref["owner"] not in all_ids or all_ids[ref["owner"]] == all_ids[t["id"]],
-                        "Cross-batch building reference requires ownership reconciliation")
+            for dx in (-1,0,1):
+                for dy in (-1,0,1):
+                    other=all_ids.get(f"x{ix+dx}_y{iy+dy}")
+                    adjacent |= other is not None and other!=name
+        seam_entry = None
+        if adjacent:
+            require(set(evidence)=={name for name,_ in inputs},
+                    "Adjacent independent batches require full footprint evidence")
+            from regional_seams import audit_geometry,reconcile
+            edges,corners=audit_geometry(staged,tiles,all_ids)
+            ownership=reconcile(tiles,all_ids,urban,prop_meta,evidence)
+            result={"schemaVersion":1,"kind":"cross-batch-validation","edges":edges,
+                    "corners":corners,"ownership":ownership,
+                    "passed":all(s["passed"] for s in edges+corners) and ownership["passed"]}
+            data=encoded(result)
+            if audit_path:
+                audit_path=Path(audit_path)
+                audit_path.parent.mkdir(parents=True,exist_ok=True)
+                audit_path.write_bytes(data)
+            if not result["passed"]:
+                raise SeamConflict("Cross-batch seam/ownership conflict; inspect audit and rebuild shared context")
+            sha=digest(data); path=f"metadata/{sha}.json"
+            (staged/path).write_bytes(data)
+            seam_entry={"path":path,"bytes":len(data),"sha256":sha}
+        else:
+            for t in tiles:
+                for ref in t["missingBuildingReferences"]:
+                    require(ref["owner"] not in all_ids or all_ids[ref["owner"]]==all_ids[t["id"]],
+                            "Cross-batch building reference requires ownership reconciliation")
 
         distances = []
         for i, a in enumerate(regions):
@@ -130,6 +162,7 @@ def compose(inputs, out):
         catalog = {"kind":"regional-world","schemaVersion":1,"grid":GRID,"verticalReference":VERTICAL,
                    "axes":"GLB east, up, -north","tiles":sorted(tiles,key=lambda t:t["id"]),
                    "regions":regions,"regionDistances":distances,"reports":reports}
+        if seam_entry: catalog["crossBatchValidation"] = seam_entry
         catalog["revision"] = digest(encoded(catalog))
         (staged / "world.json").write_bytes(encoded(catalog))
         require(not out.exists(), f"Output already exists: {out}")
@@ -144,8 +177,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--region", nargs=2, action="append", required=True, metavar=("NAME","PACKAGE"))
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--audit", type=Path, help="Write the seam audit even when composition is rejected")
     args = parser.parse_args()
-    result = compose(args.region, args.out)
+    result = compose(args.region, args.out,args.audit)
     print(json.dumps({"revision":result["revision"], "regions":result["regions"],
                       "distances":result["regionDistances"], "tiles":len(result["tiles"])},indent=2))
 

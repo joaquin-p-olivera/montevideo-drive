@@ -81,6 +81,10 @@ def main():
                 for i, distance in enumerate(catalog["regionDistances"]):
                     midpoint = distance["midpointXY"]
                     x, y = midpoint
+                    # Adjacent batches now intentionally share a boundary. Only
+                    # distant pairs represent a geographic gap.
+                    if distance["centerDistanceM"] < 2000:
+                        continue
                     assert not any(t["bounds"][0]<=x<t["bounds"][2] and t["bounds"][1]<=y<t["bounds"][3]
                                    for t in catalog["tiles"]), "Diagnostic midpoint is not in an uncovered gap"
                     page.evaluate("(p) => regionalLab.move(...p)", midpoint)
@@ -131,12 +135,51 @@ def main():
                 }""", arg=c["tileIds"], timeout=60000)
                 prefetched = page.evaluate("regionalLab.snapshot()")
                 expected = set(bid for t in centre_tiles for bid in t["buildingIds"])
+                expected.update(bid for t in centre_tiles for d in t["buildingDependencies"] for bid in d["ids"])
                 assert set(prefetched["visibleBuildingIds"]) == expected
                 assert len(prefetched["visibleBuildingIds"]) == len(expected)
                 assert prefetched["worldPosition"][:2] == center
                 verify_transforms(prefetched)
                 report["centro-prefetch"] = prefetched
                 page.screenshot(path=args.screenshots / "centro-prefetch.png")
+            # Test directional prefetch across the independently generated
+            # Centro-east boundary, starting 128 m away (outside radius=80).
+            if catalog.get("crossBatchValidation"):
+                first=next(t for t in catalog["tiles"] if t["id"]=="x-24_y-12")
+                next_tile=next(t for t in catalog["tiles"] if t["id"]=="x-23_y-12")
+                x,y=[(first["bounds"][j]+first["bounds"][j+2])/2 for j in (0,1)]
+                page.evaluate("(p) => regionalLab.move(...p)",[x,y,[0,0]])
+                def settled():
+                    page.wait_for_function("""() => {
+                      const s=regionalLab.snapshot();
+                      return !s.pending.length && s.loaded.length===s.desired.length &&
+                        s.loaded.length>0 && !Object.keys(s.errors).length;
+                    }""",timeout=60000)
+                    snap=page.evaluate("regionalLab.snapshot()")
+                    verify_transforms(snap)
+                    assert len(snap["visibleBuildingIds"])==len(set(snap["visibleBuildingIds"]))
+                    assert snap["residentAndReservedBytes"]<=32*1024*1024
+                    return snap
+                stationary=settled()
+                assert next_tile["id"] not in stationary["active"]
+                # Simulated speed 45 m/s; only the lab camera, not game physics.
+                page.evaluate("(p) => regionalLab.move(...p)",[x,y,[45,0]])
+                approaching=settled()
+                assert next_tile["id"] in approaching["predicted"],approaching
+                assert next_tile["id"]+"/terrain" in approaching["loaded"]
+                report["cross-batch-prefetch"]=approaching
+                page.screenshot(path=args.screenshots/"cross-batch-prefetch.png")
+                # Sample just before, exactly on, and just beyond the global
+                # boundary; both surfaces already resident during the crossing.
+                for label,offset in (("before",-1),("on",0),("after",1)):
+                    page.evaluate("(p) => regionalLab.move(...p)",[first["bounds"][2]+offset,y,[45,0]])
+                    snap=settled()
+                    assert snap["owner"]==(first["id"] if offset<0 else next_tile["id"]),snap
+                    for id_ in [first["id"],next_tile["id"]]:
+                        assert all(id_+"/"+layer in snap["loaded"] for layer in ("terrain","streets","buildings","props"))
+                    assert snap["missing"] is False
+                    report["cross-batch-"+label]=snap
+                    page.screenshot(path=args.screenshots/("cross-batch-"+label+".png"))
             assert not errors, errors
             browser.close()
     finally:

@@ -48,10 +48,10 @@ function positionCamera() {
   camera.lookAt(p[0] + Math.sin(heading) * 70, p[1] - 55, p[2] - Math.cos(heading) * 70);
   output.textContent = Math.round(east) + ' E · ' + Math.round(north) + ' N · ' + Math.round(altitude) + ' m Z';
 }
-function move(x, y) {
+function move(x, y, velocity = [0,0]) {
   east = x; north = y;
   positionCamera();
-  manager.update(east, north);
+  manager.update(east, north, velocity);
 }
 function show(s) {
   const ready = s.loaded.length === s.desired.length && s.pending.length === 0 && !Object.keys(s.errors).length;
@@ -59,6 +59,7 @@ function show(s) {
     s.missing ? 'Sin sector disponible en esta posición' : 'Sector: ' + s.owner,
     'Sectores activos: ' + s.active.length + ' · Capas: ' + s.loaded.length + '/' + s.desired.length +
       ' · Cargando: ' + s.pending.length,
+    s.predicted.length ? 'Precarga por movimiento: ' + s.predicted.join(', ') : '',
     'GLB residentes/reservados: ' + (s.residentAndReservedBytes / 1048576).toFixed(2) + ' MiB',
     s.skipped.length ? 'Sectores fuera del presupuesto: ' + s.skipped.join(', ') : '',
     ...Object.entries(s.errors).map(([key, error]) => key + ': ' + error),
@@ -145,7 +146,7 @@ async function start() {
   resize();
   move((first.bounds[0] + first.bounds[2]) / 2, (first.bounds[1] + first.bounds[3]) / 2);
   document.querySelector('#revision').textContent = revision.slice(0, 12);
-  let prev = performance.now();
+  let prev = performance.now(), wasMoving = false;
   function frame(now) {
     const delta = Math.min((now - prev) / 1000, 0.1); prev = now;
     const f = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
@@ -154,9 +155,14 @@ async function start() {
     altitude = Math.max(25, Math.min(300, altitude +
       (Number(keys.has('KeyE')) - Number(keys.has('KeyQ'))) * delta * 45));
     if (f || s) {
-      move(east + (Math.sin(heading) * f + Math.cos(heading) * s) * delta * 65,
-        north + (Math.cos(heading) * f - Math.sin(heading) * s) * delta * 65);
-    } else positionCamera();
+      const vx = (Math.sin(heading)*f+Math.cos(heading)*s)*65;
+      const vy = (Math.cos(heading)*f-Math.sin(heading)*s)*65;
+      move(east+vx*delta,north+vy*delta,[vx,vy]);
+      wasMoving = true;
+    } else {
+      if (wasMoving) move(east,north); else positionCamera();
+      wasMoving = false;
+    }
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
