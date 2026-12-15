@@ -17,8 +17,14 @@ jobs:
   survey:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    name: Survey ${{ matrix.window }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        window: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["custom"]') || fromJSON('["west-inland","east-inland"]') }}
     env:
-      INDICES: ${{ inputs.indices || '-23 -13 2 -6' }}
+      INDICES: ${{ inputs.indices || (matrix.window == 'west-inland' && '-32 -10 -14 -3' || '-14 -10 2 -3') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,6 +39,6 @@ jobs:
           python pipeline/regional_survey.py --indices $INDICES --out data/catalog/urban-survey.json
       - uses: actions/upload-artifact@v4
         with:
-          name: regional-urban-survey
+          name: ${{ matrix.window == 'custom' && 'regional-urban-survey' || format('regional-urban-survey-{0}', matrix.window) }}
           path: data/catalog/*.json
           retention-days: 14
