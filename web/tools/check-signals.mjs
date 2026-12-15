@@ -66,8 +66,18 @@ globalThis.document = {createElement:()=>({getContext:()=>({scale(){},fillRect()
 // No inferred PARE beside the central divider in the signalized approach.
 assert.ok(!props.furniture.stops.some(s=>Math.hypot(s.x-66.7,s.y+57.64)<3));
 const {posts, furniture} = resolveSigns(props.furniture);
-assert.equal(furniture.stops.length,30);
-assert.equal(posts.filter(p=>p.panels.includes('yield')).length,6);
+assert.equal(furniture.stops.length,29);
+assert.ok(!furniture.stops.some(s=>Math.hypot(s.x-308.44,s.y-81.58)<2));
+const medianLimits = posts.filter(p=>p.median && p.panels.includes(60));
+assert.equal(medianLimits.length,2);
+assert.ok(Math.cos(medianLimits[0].travel-medianLimits[1].travel)<-.99);
+for (const [x,y] of [[-236.91,367.51],[-213.16,376.91],[103.82,235.51],[215.85,394.84],[262.84,303.29]]) {
+  const {heading} = props.furniture.stops.find(s=>Math.hypot(x-s.x,y-s.y)<2);
+  // These observed yields belong on the driver's right across the road.
+  assert.ok(posts.some(p=>p.panels.includes('yield') && p.travel===heading &&
+    Math.hypot(p.x-x,p.y-y)<11 && (p.x-x)*Math.sin(heading)-(p.y-y)*Math.cos(heading)>6));
+}
+assert.equal(posts.filter(p=>p.panels.includes('yield')).length,7);
 assert.deepEqual(posts.flatMap(p=>p.panels.filter(Number.isInteger)),[45,45,60,60,60]);
 for (const {x,y} of [...posts,...furniture.stops]) {
   assert.ok(!onRoad(x,y), 'sign on roadway '+x+','+y);

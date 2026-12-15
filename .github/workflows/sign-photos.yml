@@ -1,9 +1,6 @@
 name: Inspect Buceo sign approaches
 on:
   workflow_dispatch:
-  push:
-    branches: [feature/buceo-street-references]
-    paths: [pipeline/sign_photos.py, .github/workflows/sign-photos.yml]
 permissions:
   contents: read
 jobs:

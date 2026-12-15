@@ -15,7 +15,7 @@ export const signPosts = [
   {x:-329.21,y:45.26,travel:.56,panels:[45],lamp:true}, // 863294929458922
   {x:305.83,y:436.23,travel:-2.66,panels:[45]}, // 9741638895954074
   {x:373,y:62,travel:.02,panels:[60]}, // 1169454425513553
-  {x:-461.8,y:128.1,travel:2.27,panels:[60],median:true}, // 2048658099308387
+  {x:-464.6,y:131.5,travel:2.27,panels:[60],median:true}, // 2048658099308387
   {x:-530.28,y:203.79,travel:-.87,panels:[60],median:true,lamp:true}, // 4215017651871279
   {x:-42.51,y:107.31,travel:verdi.travel,panels:['bumpLeft','yield']},
   {x:-46.43,y:113.23,travel:verdi.travel,panels:['bumpRight']},
@@ -29,6 +29,7 @@ const reviewedStops = [
   [-236.91,367.51,-231.29,361.82],   // Ramos, 940422758168239
   [-213.16,376.91,-219.13,382.96],   // Ramos, 1112173214904022
   [103.82,235.51,98.38,228.34],      // Arrascaeta / Verdi, 1811779449156316
+  [262.84,303.29,256.17,299.86],     // Velazco / Verdi, 480646213053048
   [215.85,394.84,208.31,390.91],     // Velazco / Rivera, 1210170232735201
   [308.44,81.58],                    // 9 de Junio / Rambla, 772635970713340
 ];

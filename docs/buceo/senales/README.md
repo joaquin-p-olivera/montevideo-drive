@@ -23,7 +23,7 @@ Imágenes del simulador a las 14 h con Chromium, 640 × 360, calidad media, sin 
 - [Verdi en 2020](https://www.mapillary.com/app/?pKey=125459289567060) y [detalle de 2019](https://www.mapillary.com/app/?pKey=3756388364488034). Se ajustaron dos avisos, un CEDA EL PASO y una franja de módulos amarillos y negros. El lomo es visual. Se excluyó un auto estacionado encima.
 - [Rambla y Solano](https://www.mapillary.com/app/?pKey=1997817994231226) y [segunda vista](https://www.mapillary.com/app/?pKey=835244186076117). Se quitó un PARE inferido junto al separador y se corrigió el dorso de los demás. [Rambla hacia el oeste](https://www.mapillary.com/app/?pKey=1564504251822543) muestra las viseras y la carcasa ocre.
 - [Casas 1050 y 1048](https://www.mapillary.com/app/?pKey=463971901379886) y [otra toma](https://www.mapillary.com/app/?pKey=464049454858865). Referencias laterales de 2016. Los relieves, el remate y las cubiertas son aproximaciones. No se pudo comprobar el estado actual.
-- [Relevamiento de señales](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49452091292). Se contrastaron detecciones de Mapillary y datos de [© OpenStreetMap contributors, ODbL](https://www.openstreetmap.org/copyright). Los identificadores de detección figuran en `web/src/road-signs.js`. Se agruparon detecciones cercanas, se estimó el sentido y se ajustaron los postes a las veredas. Los dos CEDA de Ramos, el de Asamblea y las cinco máximas tienen evidencia automática, pendiente de confirmación fotográfica individual. Los 33 PARE restantes son inferencias del inventario vial.
+- [Relevamiento de señales](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49452091292). Se contrastaron detecciones de Mapillary y datos de [© OpenStreetMap contributors, ODbL](https://www.openstreetmap.org/copyright). Se revisaron 205 fotografías únicas en dos pasadas de Mapillary. El [registro de accesos](revision.md) distingue carteles observados, correcciones y 29 PARE inferidos que siguen sin confirmación. Las posiciones se ajustaron al pavimento del simulador y son aproximadas.
 
 ## Datos por tramo
 
@@ -40,5 +40,5 @@ node tools/check-streets.mjs
 node tools/check-solano.mjs
 node tools/check-exteriors.mjs
 # Con el visor servido en el puerto 8765
-HIDE_HUD=1 SHOT_WIDTH=640 SHOT_HEIGHT=360 python tools/screenshots.py '&quality=medium&hour=14&traffic=0&people=0' brazo_rivera brazo_rambla ceda_verdi ceda_asamblea limite_rivera limite_rambla limite_batlle detalle_arco
+HIDE_HUD=1 SHOT_WIDTH=640 SHOT_HEIGHT=360 python tools/screenshots.py '&quality=medium&hour=14&traffic=0&people=0' brazo_rivera brazo_rambla ceda_verdi ceda_asamblea limite_rivera limite_rambla limite_batlle limite_batlle_sur ceda_velazco_rivera ceda_velazco_verdi ceda_ramos ceda_ramos_oeste ceda_arrascaeta acceso_9_junio detalle_arco
 ```
