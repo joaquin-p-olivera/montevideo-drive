@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "gridCrs": "EPSG:5382",
+  "regions": {
+    "buceo": {
+      "label": "Buceo — previous validated pair",
+      "indices": [[0, -9], [1, -9]]
+    },
+    "centro": {
+      "label": "Centro — Plaza Cagancha and surroundings",
+      "indices": [[-25, -12], [-24, -12], [-25, -11], [-24, -11]],
+      "landmark": {
+        "name": "Plaza de Cagancha",
+        "wgs84": [-56.191488888889, -34.905686111111],
+        "source": "https://es.wikipedia.org/wiki/Plaza_de_Cagancha"
+      }
+    }
+  }
+}
