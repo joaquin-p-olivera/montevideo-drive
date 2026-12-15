@@ -61,6 +61,25 @@ class OrchestratorTest(unittest.TestCase):
                     make_plan(CAT,"centro-ciudad-vieja","epoch",spec=path,
                               recipe_hashes={"test":"a"},region_selector=select)
 
+    def test_explicit_fresh_rectangles_keep_other_batch_fingerprints(self):
+        from regional_orchestrator import SPEC
+        spec=json.loads(SPEC.read_text())
+        item=spec["targets"]["centro-square"]
+        before=plan()
+        fresh=[b for b in before["batches"] if b["id"].startswith("tile-")]
+        item["freshBatches"]=[b["indices"] for b in fresh]
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"spec.json"
+            path.write_text(json.dumps(spec))
+            same=make_plan(CAT,"centro-square","lidar2024-wfs-pilot-v1",spec=path,
+                           recipe_hashes={"test":"a"},region_selector=select)
+            self.assertEqual(before,same)
+            item["freshBatches"].pop()
+            path.write_text(json.dumps(spec))
+            with self.assertRaises(ValueError):
+                make_plan(CAT,"centro-square","lidar2024-wfs-pilot-v1",spec=path,
+                          recipe_hashes={"test":"a"},region_selector=select)
+
     def test_explicit_recovery_is_pinned_and_rejects_wrong_receipt(self):
         p=make_plan(CAT,"centro-ciudad-vieja","epoch",recipe_hashes={"test":"a"},region_selector=select)
         b=next(b for b in p["batches"] if "recovery" in b["params"])

@@ -1,0 +1,288 @@
+name: Distributed regional generation
+on:
+  pull_request:
+    paths:
+      - 'architecture/regional-parallel-targets.json'
+      - 'pipeline/regional_distributed.py'
+      - 'pipeline/urban_tests/test_regional_distributed.py'
+      - '.github/workflows/regional-distributed.yml'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Named target in architecture/regional-parallel-targets.json
+        default: parallel-pilot
+        required: true
+        type: string
+      runners:
+        description: Maximum independent workers (1–8)
+        default: '4'
+        required: true
+        type: string
+      epoch:
+        description: Source snapshot label
+        default: lidar2024-wfs-pilot-v1
+        required: true
+        type: string
+      prior_run:
+        description: Optional prior distributed run for matching worker packages
+        default: '49636608261'
+        required: false
+        type: string
+      baseline_run:
+        description: Successful run containing the exact certified baseline backup
+        default: '49632333872'
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: regional-distributed-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      matrix: ${{ steps.schedule.outputs.matrix }}
+      revision: ${{ steps.schedule.outputs.revision }}
+    env:
+      TARGET: ${{ inputs.target || 'parallel-pilot' }}
+      SOURCE_EPOCH: ${{ inputs.epoch || 'lidar2024-wfs-pilot-v1' }}
+      RUNNERS: ${{ inputs.runners || '4' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26' 'scipy>=1.14' 'laspy[lazrs]>=2.5' 'pyproj>=3.6' 'shapely>=2.0' 'geopandas>=0.14' 'rasterio>=1.3' 'mapbox_earcut>=1.0'
+      - name: Test planning, deduplication, failed-stage recovery and GIS contracts
+        run: |
+          PYTHONPATH=pipeline python -m unittest discover -s pipeline/tests -v
+          PYTHONPATH=pipeline python -m unittest discover -s pipeline/urban_tests -v
+          python -m unittest discover -s pipeline -p 'test_*.py'
+      - name: Create deterministic plan and runner matrix
+        id: schedule
+        run: |
+          python pipeline/lidar_catalog.py catalog
+          python pipeline/regional_orchestrator.py plan --target "$TARGET" --spec architecture/regional-parallel-targets.json --epoch "$SOURCE_EPOCH" --out data/distributed-plan/plan.json
+          MATRIX=$(python pipeline/regional_distributed.py schedule --plan data/distributed-plan/plan.json --runners "$RUNNERS" --out data/distributed-plan/schedule.json)
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+          REVISION=$(python -c 'import json; print(json.load(open("data/distributed-plan/plan.json"))["seedCombinedRevision"])')
+          echo "revision=$REVISION" >> "$GITHUB_OUTPUT"
+          cat data/distributed-plan/schedule.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional-distributed-plan
+          path: data/distributed-plan/
+          overwrite: true
+          retention-days: 90
+  worker:
+    needs: plan
+    runs-on: ubuntu-24.04
+    name: Reconstruct ${{ matrix.id }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      SHARD: ${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26' 'scipy>=1.14' 'laspy[lazrs]>=2.5' 'pyproj>=3.6' 'shapely>=2.0' 'geopandas>=0.14' 'rasterio>=1.3' 'mapbox_earcut>=1.0'
+      - name: Install pinned Roofer 1.0.0
+        run: |
+          mkdir -p "$RUNNER_TEMP/roofer"
+          curl --retry 3 -fsSL https://github.com/3DBAG/roofer/releases/download/v1.0.0/roofer-linux-x86_64-v1.0.0.tar.gz -o "$RUNNER_TEMP/roofer.tar.gz"
+          tar -xzf "$RUNNER_TEMP/roofer.tar.gz" -C "$RUNNER_TEMP/roofer"
+          chmod +x "$RUNNER_TEMP/roofer/bin/roofer"
+          cat > "$RUNNER_TEMP/roofer-launch" <<'SH'
+          #!/bin/sh
+          export GDAL_DATA="$RUNNER_TEMP/roofer/share/gdal"
+          export PROJ_DATA="$RUNNER_TEMP/roofer/share/proj"
+          exec "$RUNNER_TEMP/roofer/bin/roofer" "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/roofer-launch"
+          "$RUNNER_TEMP/roofer-launch" --version
+      - uses: actions/download-artifact@v4
+        with:
+          name: regional-distributed-plan
+          path: data/distributed-plan
+      - uses: actions/cache/restore@v4
+        with:
+          path: data/distributed-state/packages
+          key: distributed-package-v1-${{ runner.os }}-${{ matrix.packageKey }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            distributed-package-v1-${{ runner.os }}-${{ matrix.packageKey }}-
+      - uses: actions/cache/restore@v4
+        with:
+          path: data/lidar-cache/2024
+          key: distributed-laz-v1-${{ runner.os }}-${{ matrix.sourceKey }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            distributed-laz-v1-${{ runner.os }}-${{ matrix.sourceKey }}-
+      - name: Retrieve prior independently validated worker packages
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: regional-worker-shard-*
+          run-id: ${{ inputs.prior_run || '49636608261' }}
+          github-token: ${{ github.token }}
+          path: data/prior-workers
+          merge-multiple: false
+      - name: Reconstruct and validate assigned batches
+        run: |
+          python pipeline/regional_distributed.py worker --plan data/distributed-plan/plan.json --schedule data/distributed-plan/schedule.json --shard "$SHARD" --state data/distributed-state --cache-dir data/lidar-cache/2024 --roofer "$RUNNER_TEMP/roofer-launch" --out data/distributed-worker --prior-artifacts data/prior-workers
+          cat data/distributed-worker/result.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: data/distributed-state/packages
+          key: distributed-package-v1-${{ runner.os }}-${{ matrix.packageKey }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: data/lidar-cache/2024
+          key: distributed-laz-v1-${{ runner.os }}-${{ matrix.sourceKey }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regional-worker-${{ matrix.id }}
+          path: data/distributed-worker/
+          overwrite: true
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regional-diagnostics-${{ matrix.id }}
+          path: |
+            data/distributed-state/work/**/status.json
+            data/distributed-state/work/**/*.log
+            data/distributed-state/work/**/report.json
+            data/distributed-worker/result.json
+          overwrite: true
+          retention-days: 90
+  assemble:
+    needs: [plan, worker]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BASELINE_RUN: ${{ inputs.baseline_run || '49632333872' }}
+      BASELINE_REVISION: ${{ needs.plan.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26' 'scipy>=1.14' 'laspy[lazrs]>=2.5' 'pyproj>=3.6' 'shapely>=2.0' 'geopandas>=0.14' 'rasterio>=1.3' 'mapbox_earcut>=1.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: regional-distributed-plan
+          path: data/distributed-plan
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: regional-worker-shard-*
+          path: data/distributed-artifacts
+          merge-multiple: false
+      - name: Retrieve exact certified baseline
+        uses: actions/download-artifact@v4
+        with:
+          name: certified-world-backup
+          run-id: ${{ env.BASELINE_RUN }}
+          github-token: ${{ github.token }}
+          path: data/baseline-archive
+      - name: Restore baseline without rebuilding
+        run: |
+          python pipeline/regional_archive.py restore --archive "data/baseline-archive/world-$BASELINE_REVISION.zip" --world data/seed --revision "$BASELINE_REVISION"
+      - name: Validate all worker packages and compose a single world
+        run: |
+          python pipeline/regional_distributed.py assemble --plan data/distributed-plan/plan.json --schedule data/distributed-plan/schedule.json --artifacts data/distributed-artifacts --baseline data/seed --state data/orchestration --out data/city
+          cp data/orchestration/result.json data/orchestration/first-result.json
+          cat data/orchestration/first-result.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Re-run without downloading or rebuilding any package
+        run: |
+          python pipeline/regional_orchestrator.py run --plan data/distributed-plan/plan.json --state data/orchestration --roofer unused --workers 2 --out data/city-resumed
+          cp data/orchestration/result.json data/orchestration/resume-result.json
+          cmp data/city/world.json data/city-resumed/world.json
+          python - <<'PY2'
+          import json
+          r=json.load(open('data/orchestration/resume-result.json'))
+          assert r['passed'] and not r['sources'] and all(b['state']=='reused' for b in r['batches']),r
+          PY2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test real catalog and bundle isolated laboratory
+        run: |
+          node --test web/tools/test-regional-streaming.mjs
+          REGIONAL_CATALOG=data/city/world.json node --test web/tools/test-regional-streaming.mjs
+          cd web
+          npm ci
+          ./node_modules/.bin/esbuild src/world/regional-lab.mjs --bundle --format=esm --target=es2022 --outfile=../data/city/lab.js
+          cp lab/index.html ../data/city/index.html
+      - name: Traverse the complete generated catalog in Chromium
+        run: |
+          python -m pip install 'playwright==1.57.0'
+          python -m playwright install --with-deps chromium
+          python web/tools/smoke-regional-lab.py --world data/city --screenshots data/city-smoke
+      - name: Verify old sector identity, coverage and browser budgets
+        run: |
+          python pipeline/regional_expansion_check.py --previous data/seed/world.json --current data/city/world.json --plan data/distributed-plan/plan.json --result data/orchestration/first-result.json --smoke data/city-smoke/smoke-report.json --out data/orchestration/expansion-report.json
+          python - <<'PY2'
+          import json
+          world=json.load(open('data/city/world.json'))
+          cells={tuple(t['index']) for t in world['tiles']}
+          seen={min(cells)}; frontier=list(seen)
+          for x,y in frontier:
+              for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
+                  cell=x+dx,y+dy
+                  if cell in cells and cell not in seen: seen.add(cell);frontier.append(cell)
+          assert seen==cells, 'World lost edge connectivity'
+          PY2
+      - name: Verify portable archive and restore exact certified data
+        run: |
+          REVISION=$(python -c 'import json; print(json.load(open("data/city/world.json"))["revision"])')
+          python pipeline/regional_archive.py pack --world data/city --archive data/archive/world-$REVISION.zip --revision "$REVISION"
+          python pipeline/regional_archive.py restore --world data/restored-world --archive data/archive/world-$REVISION.zip --revision "$REVISION"
+          cmp data/city/world.json data/restored-world/world.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: certified-world-backup
+          overwrite: true
+          path: data/archive/
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: distributed-orchestration-diagnostics
+          path: |
+            data/distributed-plan/
+            data/orchestration/*result.json
+            data/orchestration/expansion-report.json
+            data/orchestration/cross-batch-audit*
+          overwrite: true
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: orchestrated-world-lab
+          path: data/city/
+          overwrite: true
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orchestrated-world-smoke
+          path: data/city-smoke/
+          overwrite: true
+          retention-days: 90

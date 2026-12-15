@@ -144,7 +144,28 @@ def make_plan(catalog, target, source_epoch, spec=SPEC, recipe_hashes=None, regi
                 cell=(ix+dx,iy+dy)
                 if cell in wanted and cell not in seen: seen.add(cell);frontier.append(cell)
         require(seen==wanted,"Explicit target is not edge-connected")
-    additions,blocked=partition(wanted-occupied,item["maxBatchSide"])
+    pending=wanted-occupied
+    # Explicit fresh rectangles allow a targeted shared-context rebuild after
+    # a cross-batch seam conflict without repartitioning unaffected packages.
+    if "freshBatches" in item:
+        additions=[]; specified=set(); blocked=[]
+        limit=item["maxBatchSide"]
+        require(type(limit) is int and 2<=limit<=4,"maxBatchSide must be 2..4")
+        for fresh_cells in item["freshBatches"]:
+            require(isinstance(fresh_cells,list) and all(isinstance(i,list) and len(i)==2 and
+                    all(type(v) is int for v in i) for i in fresh_cells),"Invalid fresh rectangle")
+            cells=set(map(tuple,fresh_cells))
+            require(2<=len(cells)<=limit*limit and len(fresh_cells)==len(cells)
+                    and cells<=pending and not cells&specified,"Invalid fresh rectangle coverage")
+            xs,ys=zip(*cells)
+            x0,y0=min(xs),min(ys); w,h=max(xs)-x0+1,max(ys)-y0+1
+            require(w<=limit and h<=limit and cells==rectangle(x0,y0,w,h),"Fresh batch must be rectangular")
+            name=f"tile-x{'m' if x0<0 else 'p'}{abs(x0)}-y{'m' if y0<0 else 'p'}{abs(y0)}-{w}x{h}"
+            additions.append((name,sorted(cells)));specified|=cells
+        require(specified==pending,"Explicit fresh rectangles must cover every pending cell")
+        additions.sort(key=lambda b:(b[1][0][1],b[1][0][0]))
+    else:
+        additions,blocked=partition(pending,item["maxBatchSide"])
     batches.extend((name,indices,None) for name,indices in additions)
     recovery=item.get("recoveryPackages",{})
     require(set(recovery)<={name for name,_ in additions},"Unknown recovery package")
