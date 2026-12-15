@@ -1,9 +1,12 @@
 """Deterministic contract tests for WFS, ownership, terrain draping and seams."""
+import io
 import json
 from pathlib import Path
 import struct
 import tempfile
 import unittest
+from unittest.mock import patch
+from urllib.error import URLError
 
 import numpy as np
 from shapely.geometry import box
@@ -85,6 +88,11 @@ class UrbanTests(unittest.TestCase):
 
 
 class WfsTests(unittest.TestCase):
+    def test_transient_wfs_failure_is_retried(self):
+        with patch.object(w,"urlopen",side_effect=[URLError("timeout"),io.BytesIO(b'{"type":"FeatureCollection"}')]) as request, patch.object(w.time,"sleep"):
+            self.assertEqual(w.get_page("ws","layer",[0,0,1,1],0)["type"],"FeatureCollection")
+            self.assertEqual(request.call_count,2)
+
     def test_paginated_features_and_truncation(self):
         def page(_,__,___,start):
             return {"type":"FeatureCollection","crs":{"properties":{"name":"EPSG:5382"}},

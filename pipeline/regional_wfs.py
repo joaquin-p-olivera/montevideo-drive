@@ -2,8 +2,10 @@
 from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
+import time
 from pathlib import Path
 from urllib.parse import urlencode
+from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
 import config
@@ -36,8 +38,19 @@ def url_for(workspace, layer, bbox, start):
 
 
 def get_page(workspace, layer, bbox, start):
-    with urlopen(url_for(workspace,layer,bbox,start),timeout=120) as res:
-        return json.load(res)
+    url=url_for(workspace,layer,bbox,start)
+    for attempt in range(4):
+        try:
+            with urlopen(url,timeout=45) as res:
+                return json.load(res)
+        except HTTPError as exc:
+            if exc.code not in (408,429,500,502,503,504) or attempt==3:
+                raise
+            LOG.warning("WFS %s page %d: HTTP %s; retry %d/3",layer,start,exc.code,attempt+1)
+        except (URLError,TimeoutError,ConnectionError) as exc:
+            if attempt==3: raise
+            LOG.warning("WFS %s page %d: %s; retry %d/3",layer,start,exc,attempt+1)
+        time.sleep(2**attempt)
 
 
 def fetch_layer(workspace,layer,bbox,fetch=get_page):
