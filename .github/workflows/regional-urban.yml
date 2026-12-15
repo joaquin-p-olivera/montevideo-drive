@@ -42,6 +42,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/roofer"
           curl --retry 3 -fsSL https://github.com/3DBAG/roofer/releases/download/v1.0.0/roofer-linux-x86_64-v1.0.0.tar.gz -o "$RUNNER_TEMP/roofer.tar.gz"
           tar -xzf "$RUNNER_TEMP/roofer.tar.gz" -C "$RUNNER_TEMP/roofer"
+          chmod +x "$RUNNER_TEMP/roofer/bin/roofer"
           cat > "$RUNNER_TEMP/roofer-launch" <<'SH'
           #!/bin/sh
           export GDAL_DATA="$RUNNER_TEMP/roofer/share/gdal"
