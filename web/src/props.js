@@ -110,6 +110,13 @@ function trunkGeometry(near) {
   const branch=(a,b,r0,r1,sides)=>{
     const axis=b.clone().sub(a);
     const g=new THREE.CylinderGeometry(r1,r0,axis.length(),sides,1,true);
+    // Metre-scale mapping independent of the different vertical and
+    // horizontal instance scales. Continue the trunk UV at the root flare.
+    const uv=g.attributes.uv;
+    const length=Math.hypot(axis.x*2.2,axis.y*10,axis.z*2.2);
+    for(let i=0;i<uv.count;i++) {
+      uv.setY(i,(a.y*10+uv.getY(i)*(sides===10?axis.y*10:length))/1.4);
+    }
     if (sides === 10) {
       // Shear the two trunk sections so the rings meet in one horizontal
       // plane. Rotating each cylinder independently exposed a wedge of sky.
@@ -143,12 +150,22 @@ function trunkGeometry(near) {
     const split=elbow.clone().lerp(tip,.63);
     branch(split,point(.74,.84+i*.03,-.08),.014,.003,4);
     branch(split,point(.62,.93+i*.017,.46),.011,.0025,4);
-    branch(elbow,point(.49,.82+i*.026,-.42),.022,.006,5);
+    const lateral=point(.49,.82+i*.026,-.42);
+    branch(elbow,lateral,.022,.006,5);
+    // Fork secondary limbs into finer twigs, anchored at the branch ends.
+    for(const sign of [-1,1]){
+      branch(tip,point(.84,.8+i*.033,.22+sign*.23),.009,.0018,4);
+      branch(lateral,point(.71,.8+i*.035,-.42+sign*.33),.006,.0014,3);
+    }
   }
   return mergeGeometries(parts);
 }
 
-function barkMaterial() {
+function barkMaterial(scan) {
+  if (scan) return new THREE.MeshStandardMaterial({
+    ...scan, color:0xe1d6c8, normalScale:new THREE.Vector2(.85,.85),
+    roughness:.94, aoMapIntensity:.63
+  });
   // Vertical, irregular fissures at two scales. Fade before they alias.
   const mat=new THREE.MeshStandardMaterial({color:0x645444,roughness:.96});
   mat.onBeforeCompile=shader=>{
@@ -232,9 +249,9 @@ function distant(source, geometry) {
   return far;
 }
 
-export function buildTrees(trees, speciesColors) {
+export function buildTrees(trees, speciesColors,detail) {
   // Trunks share one geometry and two LOD batches across all species.
-  const trunk=new THREE.InstancedMesh(trunkGeometry(true),barkMaterial(),trees.length);
+  const trunk=new THREE.InstancedMesh(trunkGeometry(true),barkMaterial(detail?.bark),trees.length);
   trunk.name='tree-trunks';
   trunk.castShadow=trunk.receiveShadow=true;
   const q=new THREE.Quaternion(), m=new THREE.Matrix4();
@@ -250,12 +267,13 @@ export function buildTrees(trees, speciesColors) {
     if(!groups.has(shape)) groups.set(shape,[]);
     groups.get(shape).push(tree);
   }
-  const crowns=[...groups].flatMap(([shape,group])=>treeGroup(group,speciesColors,shape));
+  const crowns=[...groups].flatMap(([shape,group])=>treeGroup(group,speciesColors,shape,detail?.foliage));
   return [trunk,distant(trunk,trunkGeometry(false)),...crowns];
 }
 
-function treeGroup(trees, speciesColors,shape) {
-  const leafMat = new THREE.MeshStandardMaterial({ map: leafTexture(shape), vertexColors: true, alphaTest: 0.34,
+function treeGroup(trees, speciesColors,shape,foliage) {
+  const spray=foliage?.[shape==='spire'?'pine':shape==='column'?'oak':'ash'];
+  const leafMat = new THREE.MeshStandardMaterial({ map: spray || leafTexture(shape), vertexColors: true, alphaTest: 0.34,
     side: THREE.DoubleSide, roughness: 0.9 });
   const crown = new THREE.InstancedMesh(crownGeometry(true,shape), leafMat, trees.length);
   animateCrown(crown);
@@ -272,6 +290,10 @@ function treeGroup(trees, speciesColors,shape) {
     const v = 0.8 + ((i * 104729) % 100) / 250;
     // Mapillary: Buceo's street trees read dark olive (about 80,95,68 sRGB in the photos), not bright green
     c.setRGB(base[0] * v * 1.63, base[1] * v * 1.22, base[2] * v * 0.88);
+    if (spray) {
+      // The scans already carry pigment. Apply only a relative species tint.
+      c.setRGB(.95*base[0]/.12,.81*base[1]/.24,.69*base[2]/.07).multiplyScalar(v);
+    }
     crown.setColorAt(i, c);
   });
   crown.castShadow = true; crown.receiveShadow = true;
@@ -409,7 +431,7 @@ export function buildParkedCars(cars, models, stops = []) {
   return meshes;
 }
 
-export function buildProps(props, ground, models = {}, signals = []) {
+export function buildProps(props, ground, models = {}, signals = [], detail) {
   const lamps = buildLamps(props.lamps, ground);
   // Montevideo street container: galvanized grey body, rounded lid, red/white reflective strips on the corners
   const tint = (g, rgb) => {
@@ -432,7 +454,7 @@ export function buildProps(props, ground, models = {}, signals = []) {
   const container = mergeGeometries(cParts);
   const stops = buildBusStops(props.stops);
   const meshes = [
-    ...buildTrees(pruneTrees(props.trees, signals), props.species),
+    ...buildTrees(pruneTrees(props.trees, signals), props.species,detail),
     ...lamps.meshes,
     ...buildParkedCars(orientParked(props.cars,props.network || []), models, props.stops),
     buildBoxes(props.containers, container, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.55 })),

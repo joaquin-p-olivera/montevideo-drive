@@ -18,3 +18,10 @@ The photographic textures below are CC0 (public domain) from [Poly Haven](https:
 `fractures.png` is a procedural, single-channel wear mask created by `pipeline/pavement_wear.py`. It represents illustrative wear, not surveyed road defects.
 
 `aggregate.ktx2` (4096², stone height) and `drainage.ktx2` (2048², water retention) are original synthetic linear masks. Regenerate with `python pipeline/surface_detail.py` and Basis Universal 1.15 on PATH. They supplement the 1K scans. The build copies the [Basis Universal transcoder](https://github.com/BinomialLLC/basis_universal) from Three.js under [Apache 2.0](../basis/LICENSE).
+
+## Street trees
+
+The files in `trees/` are unmodified from [@dgreenheck/ez-tree 1.1.0](https://www.npmjs.com/package/@dgreenheck/ez-tree/v/1.1.0) under `src/lib/assets`.
+
+- `ash_color.png`, `oak_color.png`, `pine_color.png` by Daniel Greenheck, [MIT license](trees/LICENSE). See [texture attribution](https://github.com/dgreenheck/ez-tree/blob/dcf309bd86bd521083d9c70f01f2de45fdc7c457/src/app/public/textures/LICENSE.md).
+- `willow_*_1k.jpg` from [Poly Haven, Bark Willow 02](https://polyhaven.com/a/bark_willow_02), CC0. The scan is used as a bark material. The texture choices are visual approximations and do not change the municipal species inventory.
