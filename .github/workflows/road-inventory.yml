@@ -1,0 +1,22 @@
+name: Buceo road inventory
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/road-inventory.yml'
+      - 'pipeline/audit_roads.py'
+permissions:
+  contents: read
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python pipeline/audit_roads.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: calles-im
+          path: data/wfs/*.geojson
