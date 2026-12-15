@@ -71,7 +71,7 @@ const reflection = /* glsl */ `
     vec3 image = textureCube(blockReflection,lookup,blockBlur).rgb;
     float glancing = pow(1.-clamp(dot(viewRay,blockNormal),0.,1.),4.);
     float visibility = (1.-smoothstep(17.,42.,length(blockEye))) * blockCoverage;
-    float amount = visibility * (.26+.38*glancing) * (1.-.48*blockNight);
+    float amount = visibility * (.31+.43*glancing) * (1.-.48*blockNight);
     outgoingLight = mix(outgoingLight,image,amount);
   }
 `;
@@ -89,7 +89,7 @@ export function lightBlock(material, uniforms, kind) {
       uniform float blockNight;
     ` + shader.fragmentShader.replace('#include <aomap_fragment>',ambient+'\n#include <aomap_fragment>');
     if (kind==='matte') return;
-    const coverage = {wall:'facadeWin*.64',glass:'.92',paint:'.37',window:'.78'}[kind];
+    const coverage = {wall:'facadeWin*.64',glass:'.96',paint:'.46',window:'.89'}[kind];
     shader.fragmentShader = `
       uniform samplerCube blockReflection;
       uniform vec3 blockOrigin;

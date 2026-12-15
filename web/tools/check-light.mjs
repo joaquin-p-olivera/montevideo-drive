@@ -81,3 +81,55 @@ faces.length=0;
 update(renderer,camera,new THREE.Texture(),false);
 assert.deepEqual(faces,[0,1,2,3,4,5]);
 console.log('Horizon, partial refresh, teleport and sky change OK');
+
+// Ultra keeps a stable shadow footprint and a per-camera HDR history.
+const {detailSun,followSun,urbanLight}=await import('../src/urban-light.js');
+const close=detailSun(new THREE.Scene());
+const solar={
+  right:new THREE.Vector3(1,0,0),up:new THREE.Vector3(0,0,1),
+  sunDir:new THREE.Vector3(0,1,0),night:0,sun:new THREE.DirectionalLight(0xffccaa,4)
+};
+followSun(close,solar,new THREE.Vector3(0,2,0));
+const snapped=close.target.position.clone();
+followSun(close,solar,new THREE.Vector3(.01,2,.01));
+assert.ok(close.target.position.distanceTo(snapped)<1e-6);
+assert.equal(close.intensity,4);
+assert.equal(close.shadow.mapSize.x,2048);
+assert.ok(THREE.ShaderChunk.lights_fragment_begin.includes('cascadeEdge'));
+const view=new THREE.PerspectiveCamera(60,16/9,.3,6000);
+const original=view.projectionMatrix.clone();
+const gbuffer={depthTexture:new THREE.Texture(),normalTexture:new THREE.Texture()};
+const fx=urbanLight(view,gbuffer,new URLSearchParams('taa=1&test=1&ssr=0'));
+const [resolve,history]=fx.passes;
+assert.equal(fx.hdr.uniforms.reflection.value,0);
+assert.equal(fx.hdr.uniforms.bounce.value,1);
+assert.equal(fx.hdr.uniforms.depthBuffer.value,gbuffer.depthTexture);
+assert.equal(resolve.uniforms.history.value,history.renderTarget.texture);
+for (const [size,expected] of [[512,0],[512,1],[1024,0],[1024,1]]) {
+  history.setSize(size,size);
+  fx.begin(solar);
+  assert.equal(resolve.uniforms.valid.value,expected);
+  assert.ok(!view.projectionMatrix.equals(original));
+  const identity=view.projectionMatrix.clone().multiply(view.projectionMatrixInverse);
+  assert.ok(identity.elements.every((v,i)=>Math.abs(v-Number(i%5===0))<1e-6));
+  fx.end();
+  assert.ok(view.projectionMatrix.equals(original));
+}
+fx.reset();
+fx.begin(solar);
+assert.equal(resolve.uniforms.valid.value,0);
+fx.end();
+const fixed=urbanLight(view,gbuffer,new URLSearchParams('test=1'));
+assert.equal(fixed.passes.length,0);
+fixed.begin(solar);
+assert.ok(view.projectionMatrix.equals(original));
+const {animateCrown}=await import('../src/canopy.js');
+const crown=new THREE.InstancedMesh(new THREE.PlaneGeometry(),new THREE.MeshStandardMaterial(),1);
+animateCrown(crown);
+const leaves={...THREE.ShaderLib.standard,uniforms:{}};
+const silhouette={...THREE.ShaderLib.depth,uniforms:{}};
+crown.material.onBeforeCompile(leaves);
+crown.customDepthMaterial.onBeforeCompile(silhouette);
+assert.equal(leaves.uniforms.canopyTime,silhouette.uniforms.canopyTime);
+for(const s of [leaves,silhouette]) assert.match(s.vertexShader,/leafWorld/);
+console.log('Close shadow, temporal reset, subpixel jitter, shared canopy wind OK');

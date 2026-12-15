@@ -1,3 +1,5 @@
+import { canopyTime } from './canopy.js';
+import { detailSun, followSun, urbanLight } from './urban-light.js';
 import { streetReflections } from './street-reflections.js';
 import { streetContact } from './street-contact.js';
 import { reflectSkyline } from './car-finishes.js';
@@ -102,9 +104,23 @@ class Atmosphere {
     this.scene = scene;
     this.sky = new Sky();
     this.sky.scale.setScalar(4500);
-    Object.assign(this.sky.material.uniforms, {});
+    if (DESKTOP) {
+      // Retain the full sky radiance for PMREM. Compress the bright horizon
+      // only for the visible dome, before ACES rolls off the highlights.
+      this.sky.material.fragmentShader=this.sky.material.fragmentShader.replace(
+        'gl_FragColor = vec4( texColor, 1.0 );', `
+        float clearDay=smoothstep(.12,.55,vSunDirection.y);
+        vec3 polarizer=mix(vec3(.58,.7,.88),vec3(.28,.51,.89),smoothstep(.02,.46,direction.y));
+        gl_FragColor=vec4(texColor*mix(vec3(1.),polarizer,clearDay),1.);`);
+    }
     const u = this.sky.material.uniforms;
     u.turbidity.value = 3.5; u.rayleigh.value = 1.6; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.8;
+    if (ULTRA) {
+      u.cloudScale.value=.00046;
+      u.cloudCoverage.value=.52;
+      u.cloudDensity.value=.68;
+      u.cloudSpeed.value=.0000015;
+    }
     scene.add(this.sky);
     this.skyScene = new THREE.Scene();
     this.pmrem = new THREE.PMREMGenerator(renderer);
@@ -162,11 +178,11 @@ class Atmosphere {
     const dayFog = new THREE.Color(0xa9b9c6).lerp(new THREE.Color(0xe6c3a0), golden * 0.6);
     const fogColor = new THREE.Color(0x16223a).lerp(dayFog, day);
     this.scene.fog.color.copy(fogColor);
-    this.scene.fog.density = 0.0005 + 0.0003 * day;
+    this.scene.fog.density = 0.0005 + (DESKTOP ? 0.00062 : 0.0003) * day;
     fogUniforms.uFogSunDir.value.copy(this.sunDir);
     fogUniforms.uFogSunColor.value.copy(day > 0.02 ? new THREE.Color(0xffc488).lerp(new THREE.Color(0xfff0dc), 1 - golden) : fogColor);
     this.scene.background = day > 0.02 ? null : fogColor;
-    this.renderer.toneMappingExposure = ULTRA ? 0.62 - day * (0.045 - golden * 0.04) : 0.62;
+    this.renderer.toneMappingExposure = ULTRA ? 0.62 - day * (0.078 - golden * 0.07) : 0.62;
     // environment map from the sky (or a dark night color)
     this.skyScene.clear();
     if (day > 0.02) {
@@ -240,8 +256,8 @@ const GradeShader = {
       vec3 c = texture2D(tDiffuse, vUv).rgb;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       float daylight = uUltra * (1.0 - uNight);
-      c = mix(vec3(l), c, 1.12 - 0.08 * daylight - 0.1 * uNight);
-      c = mix(c, c * c * (3.0 - 2.0 * c), 0.35 - 0.14 * daylight);
+      c = mix(vec3(l), c, 1.12 - 0.035 * daylight - 0.1 * uNight);
+      c = mix(c, c * c * (3.0 - 2.0 * c), 0.35 - 0.045 * daylight);
       vec3 shadowTint = vec3(0.92, 0.98, 1.06), lightTint = mix(vec3(1.0), vec3(1.06, 1.01, 0.92), uWarm);
       c *= mix(mix(shadowTint, lightTint, smoothstep(0.1, 0.8, l)), vec3(1.0), daylight * 0.55);
       vec2 d = vUv - 0.5;
@@ -282,7 +298,7 @@ async function main() {
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
   city.rambla = props.rambla;   // promenade outline: rambla paving in buildStreets
   const residential = verdiWalls(surveyed);
-  const streetscape = [...buildBuildings(city, ortho, uniforms, residential), ...buildStreets(city, contact), buildBalconies(city,residential)];
+  const streetscape = [...buildBuildings(city, ortho, uniforms, residential), ...buildStreets(city, contact, props.network), buildBalconies(city,residential)];
   scene.add(...streetscape);
   const reflectShops = ULTRA && shopReflections(scene, camera, scene.getObjectByName('Solano shop glazing'),
     [...streetscape, ...surveyed, atmosphere.sun, atmosphere.hemi, atmosphere.sky]);
@@ -290,6 +306,7 @@ async function main() {
   if (walls) scene.add(...walls);
   const clouds = buildClouds();
   scene.add(clouds);
+  const closeSun=ULTRA && params.get('cascades')!=='0' && detailSun(scene);
   const sea = buildSea(QUALITY);
   sea.userData.noAO = true;
   scene.add(sea);
@@ -336,16 +353,27 @@ async function main() {
   gtao._renderOverride = (...args) => {
     const hidden = [];
     scene.traverse((o) => { if (o.userData.noAO && o.visible) { o.visible = false; hidden.push(o); } });
-    renderOverride(...args);
-    hidden.forEach((o) => { o.visible = true; });
+    // The colour pass has already rendered both shadow maps. The GTAO
+    // normal override needs neither light nor a second caster traversal.
+    const auto=renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate=false;
+    try {
+      renderOverride(...args);
+    } finally {
+      renderer.shadowMap.autoUpdate=auto;
+      hidden.forEach((o) => { o.visible = true; });
+    }
   };
   gtao.enabled = quality !== 'low';
   composer.addPass(gtao);
+  const light=ULTRA && !params.has('direct') ? urbanLight(camera,gtao,params) : null;
+  if(light) composer.addPass(light.hdr);
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.3, 0.6, 0.9);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const grade = new ShaderPass(GradeShader);
   composer.addPass(grade);
+  for(const pass of light?.passes || []) composer.addPass(pass);
   composer.addPass(new SMAAPass());
   atmosphere.sky.userData.noAO = true;
   clouds.userData.noAO = true;
@@ -371,6 +399,8 @@ async function main() {
 
   function setHour(h) {
     atmosphere.setHour(h);
+    light?.reset();
+    clouds.visible=!ULTRA || atmosphere.night>.98;
     const n = atmosphere.night;
     uniforms.uNight.value = n;
     lampUniforms.uLampNight.value = n;
@@ -435,6 +465,7 @@ async function main() {
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
     composer.setSize(innerWidth, innerHeight);
+    light?.reset();
   });
 
   setHour(params.has('hour') ? Number(params.get('hour')) : montevideoHour());
@@ -446,6 +477,7 @@ async function main() {
 
   function frame(dt) {
     elapsed += dt;
+    canopyTime.value=elapsed;
     const player = mode === 'car' ? car : drone;
     player.update(dt, input);
     player.applyCamera(camera, dt);
@@ -460,6 +492,8 @@ async function main() {
     traffic.update(dt, elapsed);
     people.update(dt, elapsed, camera);
     atmosphere.follow(camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(60)));
+    if(closeSun) followSun(closeSun,atmosphere,camera.position);
+    if(ULTRA) atmosphere.sky.material.uniforms.time.value=elapsed;
     clouds.userData.material.uniforms.uTime.value = elapsed;
     // medium/low: skip post-processing by day (MSAA from the renderer, no AO); bloom only at night
     const usePost = !params.has('direct') && (DESKTOP || atmosphere.night > 0.3);
@@ -470,7 +504,12 @@ async function main() {
     }
     if (probe) probe(renderer,camera,scene.environment,TEST_MODE);
     if (reflectShops) reflectShops(renderer);
-    if (usePost) composer.render(dt); else renderer.render(scene, camera);
+    if (usePost) {
+      if(jump) light?.reset();
+      light?.begin(atmosphere);
+      composer.render(dt);
+      light?.end();
+    } else renderer.render(scene, camera);
     const yaw = mode === 'car' ? car.heading : drone.yaw;
     minimap(player.pos.x, player.pos.y, yaw);
     ui.hud.textContent = mode === 'car' ? `${Math.round(car.speedKmh)} km/h` : `${Math.round(drone.pos.z - Math.max(ground.heightAt(drone.pos.x, drone.pos.y), 0))} m · vel ${Math.round(drone.speed)}`;

@@ -1,3 +1,4 @@
+import { animateCrown } from './canopy.js';
 import { orientParked, blocksBusStop } from './street-rules.js';
 // Instanced street props: trees, street lamps (+ night light pools), parked cars, containers, bus stops (busstops.js).
 import { clearVerdiApproach } from './road-signs.js';
@@ -72,7 +73,9 @@ function crownGeometry(near) {
       p.setY(j,Math.max(-1,Math.min(1,p.getY(j))));
       n.setXYZ(j,v.x,v.y,v.z);
       const light = .42+.58*THREE.MathUtils.smoothstep(p.getY(j),-1,.86);
-      col.push(light,light,light);
+      const sunTip=THREE.MathUtils.smoothstep(p.getY(j),.1,1);
+      const hue=.91+.18*Math.sin(i*78.2);
+      col.push(light*(hue+.19*sunTip),light*(.96+.11*sunTip),light*(1.06-.29*sunTip));
     }
     g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
     cards.push(g);
@@ -114,7 +117,11 @@ function trunkGeometry(near) {
       continue;
     }
     branch(fork,elbow,.042,.028,7);
-    branch(elbow,point(.69,.76+i*.033,.22),.029,.009,6);
+    const tip=point(.69,.76+i*.033,.22);
+    branch(elbow,tip,.029,.009,6);
+    const split=elbow.clone().lerp(tip,.63);
+    branch(split,point(.74,.84+i*.03,-.08),.014,.003,4);
+    branch(split,point(.62,.93+i*.017,.46),.011,.0025,4);
     branch(elbow,point(.49,.82+i*.026,-.42),.022,.006,5);
   }
   return mergeGeometries(parts);
@@ -132,7 +139,9 @@ function barkMaterial() {
       float grain = phase*27.+sin(phase*9.+barkUV.y*12.)+.6*sin(phase*17.+barkUV.y*49.);
       float relief = sin(grain)+.38*sin(2.7*grain);
       float visibleGrain = 1.-smoothstep(.2,3.,fwidth(grain));
-      diffuseColor.rgb *= .87 + .14*sin(phase*7.+barkUV.y*5.) + visibleGrain*.32*relief;
+      float ridge=abs(sin(phase*5.+sin(barkUV.y*11.)));
+      diffuseColor.rgb *= .82 + .14*sin(phase*7.+barkUV.y*5.) + visibleGrain*.32*relief;
+      diffuseColor.rgb *= mix(vec3(.6,.55,.46),vec3(1.14,1.09,1.04),smoothstep(.07,.52,ridge));
     `);
   };
   return mat;
@@ -183,6 +192,7 @@ function buildTrees(trees, speciesColors) {
   const leafMat = new THREE.MeshStandardMaterial({ map: leafTexture(), vertexColors: true, alphaTest: 0.34,
     side: THREE.DoubleSide, roughness: 0.9 });
   const crown = new THREE.InstancedMesh(crownGeometry(true), leafMat, trees.length);
+  animateCrown(crown);
   const trunk = new THREE.InstancedMesh(trunkGeometry(true), barkMaterial(), trees.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
   trees.forEach(([x, y, z, h, r, kind, clearance = 0], i) => {
@@ -209,6 +219,7 @@ function buildTrees(trees, speciesColors) {
   trunk.name = 'tree-trunks';
   function distant(source, geometry) {
     const far=new THREE.InstancedMesh(geometry,source.material,source.count);
+    far.customDepthMaterial=source.customDepthMaterial;
     far.instanceMatrix.copy(source.instanceMatrix);
     far.instanceColor=source.instanceColor?.clone() ?? null;
     far.name=source.name;

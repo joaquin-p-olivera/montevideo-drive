@@ -31,6 +31,14 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
   const scene = new THREE.Scene();
   const sun = new THREE.DirectionalLight(), sky = new THREE.HemisphereLight();
   scene.add(sun,sky);
+  // Reuse the visible sky shader in local reflections, without parenting
+  // the driving camera's dome to this secondary scene.
+  const dome=atmosphere.sky && new THREE.Mesh(atmosphere.sky.geometry,atmosphere.sky.material);
+  if (dome) {
+    dome.scale.setScalar(40);
+    dome.frustumCulled=false;
+    scene.add(dome);
+  }
   const pavement = new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x77746d,roughness:1}));
   pavement.rotation.x=-Math.PI/2;
   scene.add(pavement);
@@ -122,6 +130,10 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
       cube.position.copy(camera.position);
       const base=ground.heightAt(camera.position.x,-camera.position.z);
       cube.position.y=Math.max(base+2.6,cube.position.y);
+      if(dome) {
+        dome.visible=atmosphere.sky.visible;
+        dome.position.copy(cube.position);
+      }
       pavement.position.set(cube.position.x,base,cube.position.z);
       for (const select of selectors) select(cube.position);
       cube.renderTarget=back;

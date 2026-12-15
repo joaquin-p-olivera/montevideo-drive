@@ -82,13 +82,25 @@ export async function loadCarModels(base = './models') {
 }
 
 export const carMaterials = {
-  paint: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .29, metalness: .35, clearcoat: .85, clearcoatRoughness: .12 }),
+  paint: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .255, metalness: .38, clearcoat: .96, clearcoatRoughness: .085 }),
   glass: new THREE.MeshStandardMaterial({color:0x425565,roughness:.105,metalness:.55}),
   contact: contactShade(),
   plate: new THREE.MeshStandardMaterial({roughness:.45}),
   body: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.15 }),
   front: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: 0xfff1d6, emissiveIntensity: 0 }),
   rear: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: 0xff2010, emissiveIntensity: 0 }),
+};
+
+// Vertex colours distinguish polished trim and cast alloy from rubber.
+carMaterials.body.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    #include <roughnessmap_fragment>
+    float alloy=smoothstep(.12,.45,diffuseColor.g);
+    roughnessFactor=mix(.79,.24,alloy);
+  `).replace('#include <metalnessmap_fragment>',`
+    #include <metalnessmap_fragment>
+    metalnessFactor=mix(.03,.8,alloy);
+  `);
 };
 
 // Parked cars share two non-emissive lens materials even after sunset.

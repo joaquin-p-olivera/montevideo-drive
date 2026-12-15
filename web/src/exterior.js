@@ -68,7 +68,10 @@ export function exteriorMaterial() {
           diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.48,.38,.30),mortar*.68);
         }
         // Lower walls accumulate dirt and receive less skylight.
-        diffuseColor.rgb *= .67+.33*smoothstep(-.12,.72,vFinish.y);
+        float runoff = texture2D(map,vMapUv*vec2(2.7,.18)).r;
+        float baseWeather = 1.-smoothstep(-.15,.48+2.4*runoff,vFinish.y);
+        diffuseColor.rgb *= mix(vec3(1.),vec3(.61,.56,.49),baseWeather);
+        diffuseColor.rgb *= clamp(.91+.84*runoff,.85,1.21);
         bumpSample = (masonry ? texture2D(brickNormal,vMapUv) : texture2D(normalMap,vMapUv)).xyz*2.-1.;
         bumpSample.xy *= masonry ? .95 : .55;
       } else if (finish == 3.) {
@@ -128,6 +131,8 @@ export function exteriorMaterial() {
       }
     `).replace('#include <roughnessmap_fragment>', `
       #include <roughnessmap_fragment>
+      if (finish == 1. || finish == 2.)
+        roughnessFactor=clamp(.89-.19*length(bumpSample.xy)-.16*(1.-smoothstep(0.,.75,vFinish.y)),.52,.96);
       if (finish == 3.) roughnessFactor = .54;
       if (finish == 4.) roughnessFactor = .39;
     `).replace('#include <metalnessmap_fragment>', `

@@ -67,7 +67,7 @@ def serve(root):
             http.shutdown()
 
 
-def capture(root, out, quality="medium"):
+def capture(root, out, quality="medium", temporal=False):
     out.mkdir(parents=True, exist_ok=True)
     errors = []
     with serve(root) as url, sync_playwright() as pw:
@@ -91,11 +91,11 @@ def capture(root, out, quality="medium"):
             Math.random = () => ((seedVisual = (Math.imul(1664525,seedVisual)+1013904223)>>>0)/4294967296);"""
         )
         report = dict(
-            chromium=browser.version, quality=quality, cameras={}, errors=errors
+            chromium=browser.version, quality=quality, temporal=temporal, cameras={}, errors=errors
         )
         try:
             page.goto(
-                url + f"?test=1&quality={quality}&hour=14&traffic=0&people=0",
+                url + f"?test=1&quality={quality}&hour=14&traffic=0&people=0" + ("&taa=1" if temporal else ""),
                 wait_until="commit",
             )
             page.wait_for_function("window.appReady === true")
@@ -107,6 +107,8 @@ def capture(root, out, quality="medium"):
                     raise RuntimeError("Ultra was not selected")
                 # Low viewpoints expose paving, road paint, curbs and wheel contact.
                 views = {
+                    "arboles": CAMERAS["arboles"],
+                    "verdi": CAMERAS["verdi_ladrillo"],
                     "locales": CAMERAS["locales"],
                     "rivera": CAMERAS["rivera"],
                     "calzada": [-79, 178, 1.35, -85, 187, .25],
@@ -118,6 +120,13 @@ def capture(root, out, quality="medium"):
                 }
             else:
                 views = CAMERAS
+            if temporal:
+                # Keep the second eye within the history radius, then teleport.
+                views = {
+                    "quieto": CAMERAS["arboles"],
+                    "avance": [-79.9, 179, 1.55, -89.9, 191, 4.6],
+                    "salto": CAMERAS["verdi_ladrillo"],
+                }
             for name, eye in views.items():
                 if name == "noche":
                     page.evaluate("app.hour(21)")
@@ -167,8 +176,11 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--public", type=Path)
     parser.add_argument("--quality", choices=["medium", "ultra"], default="medium")
+    parser.add_argument("--temporal", action="store_true")
     args = parser.parse_args()
+    if args.temporal and (not args.public or args.quality != "ultra"):
+        parser.error("--temporal requires --public and --quality ultra")
     if args.public:
-        capture(args.public, args.output, args.quality)
+        capture(args.public, args.output, args.quality, args.temporal)
     else:
         compare(args.output)

@@ -18,7 +18,7 @@ function patchAsphalt(source) {
 
 // Vary aggregate exposure at a larger scale than the repeating Poly Haven
 // textures. Anchor to map metres so the pattern continues across UV seams.
-export function pavementFinish(material, kind, contact, fractures, size) {
+export function pavementFinish(material, kind, contact, fractures, size, polish = null) {
   const curb = kind === 'curb';
   const sidewalk = kind === 'sidewalk';
   const paint = kind === 'paint';
@@ -27,6 +27,7 @@ export function pavementFinish(material, kind, contact, fractures, size) {
   material.customProgramCacheKey = () => key + '|pavement:' + kind;
   material.onBeforeCompile = (shader, renderer) => {
     previous.call(material, shader, renderer);
+    shader.uniforms.uPolish = {value:polish};
     shader.uniforms.uContact = {value:contact};
     shader.uniforms.uStreetSize = {value:size};
     shader.uniforms.uFractures = {value:fractures};
@@ -39,7 +40,7 @@ export function pavementFinish(material, kind, contact, fractures, size) {
     }
     shader.fragmentShader = /* glsl */ `
       varying vec3 vPavement;
-      uniform sampler2D uContact, uFractures;
+      uniform sampler2D uContact, uFractures, uPolish;
       uniform vec2 uStreetSize;
       float aggregateHash(vec2 p) {
         vec3 q = fract(p.xyx * vec3(.1031,.11369,.13787));
@@ -61,7 +62,11 @@ export function pavementFinish(material, kind, contact, fractures, size) {
       float footprint = length(fwidth(surface));
       float closeUp = 1. - smoothstep(.035,.13,footprint);
       float grain = (aggregate(surface*51.)-.5)*(1.-smoothstep(.008,.047,footprint));
-      float wear = pavingPatch*.41 + grit*.25*closeUp + grain*.44;
+      float wear = pavingPatch*.48 + grit*.31*closeUp + grain*.47;
+      // Dust in depressions and along the toe of the curb. Use the same
+      // field on both sides of the seam without displacing geometry.
+      float dust = smoothstep(.015,.48,contact)*(.73+.55*grit+.33*pavingPatch);
+      diffuseColor.rgb *= mix(vec3(1.),vec3(.87,.75,.61),dust);
       float relief = .003*grit+.0012*grain;
       diffuseColor.rgb *= (1.+wear)*(1.-contact*${curb ? '.34' : '.86'});
       roughnessFactor = clamp(roughnessFactor-wear*.53,.48,1.);
@@ -80,6 +85,9 @@ export function pavementFinish(material, kind, contact, fractures, size) {
         if (vRambla < .5) {
           diffuseColor.rgb *= (1.+.29*tile*nearby)*(1.-(strip ? .18 : .52)*groove-.21*scoring*nearby);
           roughnessFactor = clamp(roughnessFactor+.13*tile*nearby,.55,1.);
+          float chipped=smoothstep(.08,.48,grit+.46*grain+.35*tile);
+          diffuseColor.rgb *= 1.-.28*groove*chipped;
+          relief -= .003*chipped*groove;
           relief -= .004*groove+.0015*scoring*nearby;
         }
       ` : curb ? `
@@ -96,6 +104,13 @@ export function pavementFinish(material, kind, contact, fractures, size) {
         crack *= .66+.34*smoothstep(-.32,.21,pavingPatch);
         float stain = smoothstep(.03,.39,aggregate(surface*.73)-.5+.24*grit);
         diffuseColor.rgb *= (1.-.76*crack)*(1.-.24*stain);
+        ${!paint ? `
+          float track=texture2D(uPolish,eastNorth/uStreetSize+.5).r;
+          track*=clamp(.72+pavingPatch+.32*grit,.12,1.);
+          diffuseColor.rgb *= (1.-.20*track)*mix(vec3(1.),vec3(1.08,.96,.84),stain*.45);
+          roughnessFactor-=.18*track;
+          relief-=.0018*track;
+        ` : ''}
         relief -= .006*crack;
         roughnessFactor = clamp(roughnessFactor+.15*crack-.13*stain,.46,1.);
         ${kind === 'road_concrete' ? `
