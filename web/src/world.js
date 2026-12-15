@@ -180,7 +180,14 @@ function addGroundDetail(material, repeat, contact) {
         float bl = dot(blur, vec3(0.299, 0.587, 0.114));
         vec3 pv = pow(texture2D(uPave, wuv / 3.0).rgb, vec3(2.2));
         float pl = dot(pv, vec3(0.299, 0.587, 0.114));
-        vec3 paveCol = pv * (mix(clamp(bl, 0.08, 0.45), 0.26, 0.65) / max(pl, 0.02)) * mix(vec3(1.0), blur / max(bl, 0.01), 0.08);
+        // Normalising each texel separately erased the scanned joints.
+        // Restore metric detail relative to the tile's mean linear luma.
+        vec3 slab = pv / max(pl,.02);
+        ${contact ? `
+        float joints = clamp(pl/.182,.34,1.54);
+        slab *= mix(vec3(1.),vec3(.72,.84,1.)*joints,near);
+        ` : ''}
+        vec3 paveCol = slab * mix(clamp(bl,.08,.45),.26,.65) * mix(vec3(1.),blur/max(bl,.01),.08);
         float hard = (1.0 - grassMask) * (1.0 - sandMask) * near * (1.0 - smoothstep(0.004, 0.02, greenness));
         c = mix(c, paveCol, hard * 0.95);
         // ground inside the paved mask that no road/sidewalk mesh covers (gaps in the IM sidewalk layer,
@@ -188,7 +195,7 @@ function addGroundDetail(material, repeat, contact) {
         float pav = smoothstep(0.3, 0.9, vPaved) * (1.0 - smoothstep(0.004, 0.03, greenness));
         // levelled setbacks at the foot of facades (aPaved 2): paving even where the photo is green
         pav = max(pav, smoothstep(1.2, 1.8, vPaved));
-        vec3 plain = pv * (0.26 / max(pl, 0.02)) * vec3(0.98, 0.97, 0.95);
+        vec3 plain = slab * .26 * vec3(.98,.97,.95);
         c = mix(c, plain, pav * 0.95);
         // IM orthophoto: gardens and parallel concrete vehicle tracks
         // behind the landward walk on Rambla República de Chile. Work
