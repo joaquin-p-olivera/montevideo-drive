@@ -21,6 +21,8 @@ Los 15 índices cubren las mallas detectadas con vértices de pared a menos de 2
 
 [Comparación de las mallas 980 y 981](../docs/buceo/balcones/). Se ubicaron los portones en la línea de los cercos exportados, a 9,08 m del eje, entre las estaciones 34,78 y 53,16 m. Cada reemplazo depende de reconocer ambos extremos de su frente en la malla.
 
+[Comparación de Solano este, Verdi y Rivera](../docs/buceo/frentes/). En la malla 872 se comprobó la continuidad hasta el vértice del metro 48,8 con varios quiebres pequeños. Se aproximó con un solo plano entre 34,6 y 48,8. Los muretes de 873 y 874 se activan por separado al reconocer sus respectivos extremos.
+
 ## Extensión a los cinco tramos marcados
 
 [Galerías de Actions](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49323096247). Se seleccionaron 224 fotos entre cinco galerías, con 213 identificadores únicos. De ellos, 193 no estaban en la galería original. El relevamiento amplio de 6499 registros declara cobertura truncada. Las distancias son aproximadas y corresponden a la red local de la IM.
