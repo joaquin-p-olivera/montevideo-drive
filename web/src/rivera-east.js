@@ -327,5 +327,11 @@ function assemblyHall(box,bay,w) {
   for(let i=0;i<13;i++) bay(w*(i+.5)/13,1.04,1.66,.87,.32,2);
 }
 function passage(box,bay,w) {
-  hall(box,bay,w,4,1.01);
+  // Surveyed sawtooth reaches 1.4 m beyond the chord near s=190.
+  // Recess the stepped masonry above the lintel toward the roof ridge.
+  hall(box,bay,w,4,1.54);
+  for(const [i,h] of [0,.86,1.93,2.92,3.95,4.38,3.52,2.62,1.67,.74].entries()) {
+    if(!h) continue;
+    box(w*(i+.5)/10,13.54,0,w/10,h,2.96,0xab5842,BRICK);
+  }
 }

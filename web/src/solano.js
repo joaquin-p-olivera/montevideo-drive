@@ -1631,7 +1631,10 @@ export function verdiWalls(surveyed) {
     if (!matched.has(id)) return false;
     const dx=x-origin[0], dy=y-origin[1];
     const s=dx*north[0]+dy*north[1], t=dx*north[1]-dy*north[0];
-    if (id!==607 && id!==608 && id!==745) return nearFront(segments,id,s,t,.95);
+    if (id!==607 && id!==608 && id!==745) {
+      if (!nearFront(segments,id,s,t,id===597 ? 1.65 : .95)) return false;
+      return id===622 ? 'plaster' : true;
+    }
     if (id===745) return (t<194 || (s>-6 && t<211)) && 'plaster';
     if (id===607) return t<193 || s<18;
     return s<14.5;

@@ -1,4 +1,4 @@
-import { riveraEast } from '../src/rivera-east.js';
+import { riveraSegments } from '../src/rivera-east.js';
 import { coastalFronts } from '../src/rambla-chile.js';
 import { coverageMetrics } from './coverage-metrics.mjs';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -15,7 +15,7 @@ const colors = await json('../pipeline/reference/facade_colors.json');
 const { rows } = matchedElevations(city);
 const changes = new Map(rows.map(([id]) => [id,[725,606,568].includes(id)?'Rivera · Diamantis':'Solano y alrededores']));
 for (const [id] of coastalFronts) if (changes.has(id)) changes.set(id,'Rambla República de Chile');
-for (const [id,,t] of riveraEast) if (changes.has(id)) changes.set(id,
+for (const [id,,t] of riveraSegments(rows)) changes.set(id,
   id===597 ? 'Solano, Asamblea y Pasaje 11 de Agosto' : t<190 ? 'Rivera y Arrascaeta' : 'Rivera y Asturias');
 if (ramblaCorner(city)) changes.set(1008,'Esquina de la Rambla');
 
