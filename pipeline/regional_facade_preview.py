@@ -49,11 +49,6 @@ def texture(source, meshes, rows):
         payload.extend(bytes(-len(raw) % 4))
         return len(doc["bufferViews"])-1
 
-    def accessor(array, component, kind, count):
-        view = append(array.tobytes())
-        doc["accessors"].append({"bufferView": view, "componentType": component, "type": kind, "count": count})
-        return len(doc["accessors"])-1
-
     for node in doc["nodes"]:
         bid = node["name"]
         vertices, faces = meshes[bid]
@@ -79,15 +74,30 @@ def texture(source, meshes, rows):
         uv[:, 1] = -local[:, 1] * row["floors"] / local[:, 1].max()
         primitives = doc["meshes"][node["mesh"]]["primitives"]
         original = primitives.pop()
+        # Reorder the existing private index buffer in the copy. Both passes
+        # share the original positions/normals and together draw each face once.
+        wall_indices = original["indices"]
         if not wall.all():
+            indices = doc["accessors"][wall_indices]
+            view = doc["bufferViews"][indices["bufferView"]]
+            require(view["byteLength"] == faces.nbytes and not indices.get("byteOffset"),
+                    "Expected a dedicated index buffer per building")
+            start = view["byteOffset"]
             other = faces[~wall]
-            primitives.append({**original, "indices": accessor(other, 5125, "SCALAR", other.size)})
-        attrs = {**original["attributes"], "TEXCOORD_0": accessor(uv, 5126, "VEC2", len(uv))}
+            payload[start:start+faces.nbytes] = other.tobytes() + faces[wall].tobytes()
+            indices["count"] = other.size
+            primitives.append(original)
+            wall_indices = len(doc["accessors"])
+            doc["accessors"].append({**indices, "byteOffset": other.nbytes, "count": faces.size-other.size})
+        view_id = append(uv.tobytes())
+        doc["bufferViews"][view_id]["target"] = 34962
+        attrs = {**original["attributes"], "TEXCOORD_0": len(doc["accessors"])}
+        doc["accessors"].append({"bufferView": view_id, "componentType": 5126, "type": "VEC2", "count": len(uv)})
         rgb = [c/12.92 if c <= .04045 else ((c+.055)/1.055)**2.4 for c in row["colorSRGB"]]
         material = {"baseColorFactor": rgb+[1.], "metallicFactor": 0., "roughnessFactor": .85,
                     "baseColorTexture": {"index": textures[key]}}
         primitives.append({"attributes": attrs, "material": len(doc["materials"]),
-                           "indices": accessor(faces[wall], 5125, "SCALAR", faces[wall].size)})
+                           "indices": wall_indices})
         doc["materials"].append({"doubleSided": True, "pbrMetallicRoughness": material})
     doc["buffers"][0]["byteLength"] = len(payload)
     header = json.dumps(doc, separators=(",", ":"), allow_nan=False).encode()
