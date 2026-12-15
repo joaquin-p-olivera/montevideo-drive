@@ -254,7 +254,7 @@ async function main() {
   const models = await loadCarModels('./models');
   const propSet = buildProps(props, ground, models);
   scene.add(...propSet.meshes);
-  const lights = new TrafficLights(props.lights || [], props.network || []);
+  const lights = new TrafficLights(props.lights || [], city.arrays, ground);
   scene.add(...lights.meshes);
   const traffic = new Traffic(props.network || [], models, lights, Number(params.get('traffic') ?? 12), ground);
   if (traffic.meshes.length) scene.add(...traffic.meshes);

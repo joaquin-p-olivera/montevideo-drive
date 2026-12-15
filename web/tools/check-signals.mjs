@@ -3,7 +3,40 @@ import {readFile} from 'node:fs/promises';
 import {TrafficLights} from '../src/traffic.js';
 import {plateLines, buildFurniture} from '../src/furniture.js';
 const props = JSON.parse(await readFile(new URL('../public/assets/props.json', import.meta.url)));
-const signals = new TrafficLights(props.lights, props.network);
+import {Ground, loadCity} from '../src/data.js';
+import * as THREE from 'three';
+globalThis.fetch = async path => new Response(await readFile(new URL(path, import.meta.url)));
+const city = await loadCity('../public/assets');
+const a = city.arrays;
+const signals = new TrafficLights(props.lights, a, new Ground(city));
+const pavement = new THREE.BufferGeometry();
+pavement.setAttribute('position',new THREE.BufferAttribute(a.road_pos,3));
+pavement.setIndex([...a.road_idx,...a.road_concrete_idx]);
+const surface = new THREE.Mesh(pavement,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+const ray = new THREE.Raycaster();
+function onRoad(x,y) {
+  ray.set(new THREE.Vector3(x,y,100),new THREE.Vector3(0,0,-1));
+  return ray.intersectObject(surface).length>0;
+}
+for (const [i,l] of signals.items.entries()) {
+  // Test the rendered transforms, independently of the section solver.
+  const matrix = new THREE.Matrix4();
+  signals.poles.getMatrixAt(i,matrix);
+  const pole = new THREE.Vector3().setFromMatrixPosition(matrix);
+  assert.ok(!onRoad(pole.x,-pole.z), 'post on carriageway '+i);
+  signals.heads.getMatrixAt(i,matrix);
+  const head = new THREE.Vector3().setFromMatrixPosition(matrix);
+  const normal = new THREE.Vector3(0,0,1).transformDirection(matrix);
+  const center = signals.groups.get(l.group);
+  if (l.group<1000 && center.n>1)
+    assert.ok((l.x-center.x)*normal.x-(l.y-center.y)*normal.z>0, 'inward face '+i);
+  for (const offset of [-.3,0,.3]) {
+    const x=head.x+offset*normal.z, y=-head.z+offset*normal.x;
+    assert.ok(onRoad(x,y), 'head off carriageway '+i);
+  }
+  assert.ok(Math.abs((head.x-pole.x)*normal.x+(head.z-pole.z)*normal.z)<.001);
+}
+console.log(signals.items.length,'signal heads over pavement, poles off pavement');
 assert.equal(signals.items.length,30);   // only junctions with OSM or Mapillary evidence (reference/signal_evidence.json)
 assert.equal(signals.groups.size,10);
 assert.ok(signals.arms.count > 0);

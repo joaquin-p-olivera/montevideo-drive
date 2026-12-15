@@ -670,7 +670,7 @@ def intersections(crossings, roads, road, ortho=None, forced=(), evidence=None, 
                 dd = (d if d is not None else reach) + ZEBRA_DEPTH + 1.5
                 edge = road_section(road, center, v, dd)
                 n = np.array([-v[1], v[0]])
-                if edge is not None:  # just outside the right-hand curb of the approach (-n side)
+                if edge is not None:  # just outside the left curb of the approach (-n side)
                     (x0, y0), (x1, y1) = edge.coords[0], edge.coords[-1]
                     a, b = np.array([x0, y0]), np.array([x1, y1])
                     corner = a if np.dot(a - (center + v * dd), n) < 0 else b
@@ -678,7 +678,7 @@ def intersections(crossings, roads, road, ortho=None, forced=(), evidence=None, 
                 else:
                     pos = center + v * dd - n * (w / 2 + 0.9)
                 axis = 0 if abs(v[0]) >= abs(v[1]) else 1
-                heading = float(np.arctan2(-v[1], -v[0]))  # signal faces traffic arriving along -v
+                heading = float(np.arctan2(v[1], v[0]))  # face outward, as at mid-block crossings
                 lights.append({"x": float(pos[0]), "y": float(pos[1]), "heading": heading, "group": k, "axis": axis,
                                "cx": float(center[0]), "cy": float(center[1])})
                 # solid stop line 1.2 m before the outer senda line, across the approach half of the arm
