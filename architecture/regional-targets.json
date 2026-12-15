@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "gridCrs": "EPSG:5382",
+  "targets": {
+    "centro-square": {
+      "label": "Centro — 1.048576 km² contiguous pilot",
+      "minIndex": [-25, -12],
+      "maxIndexExclusive": [-21, -8],
+      "includeRegions": ["buceo", "centro", "centro-east"],
+      "maxBatchSide": 2,
+      "frozenSeed": {
+        "combinedRevision": "655f5c9fdb879b53db94fab13d34e8f0109ca80e8ced9c6c615c50ae2b6bef3a",
+        "regions": {
+          "buceo": "3a246b8c3944f69d3b49373b90fefab2e128ff4735dc262c6f2f01f9ace376d5",
+          "centro": "b84bafea5088931ff7a5b06c3d3613829aace420a6777023ac6c34a41b278656",
+          "centro-east": "a9d667510de82a16cc0e3b3e1a1647bebcc35335cac0e9797b19f086a1593d10"
+        }
+      }
+    }
+  }
+}

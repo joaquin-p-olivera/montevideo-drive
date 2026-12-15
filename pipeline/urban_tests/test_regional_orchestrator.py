@@ -1,0 +1,86 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import subprocess
+
+from regional_batch import select_region
+from regional_orchestrator import (make_plan,partition,validate_plan,stage_sources,run_stage,
+                                   seed,cached_package,execute,fingerprint)
+from regional_world import encoded
+
+CAT={"sheetCount":1,"sheets":[{"id":"test","url":"https://example.com/a","bounds":[570000,6130000,585000,6150000]}]}
+def select(name):return select_region(name,project=lambda *_:(573863.38,6137117.68))
+def plan(epoch="lidar2024-wfs-pilot-v1",refresh=()):
+    return make_plan(CAT,"centro-square",epoch,recipe_hashes={"test":"a"},region_selector=select,refresh=refresh)
+
+class OrchestratorTest(unittest.TestCase):
+    def test_pilot_and_stable_batch_partition(self):
+        p=validate_plan(plan())
+        self.assertEqual(p["targetTiles"],16)
+        self.assertEqual(p["targetAreaM2"],1048576)
+        self.assertEqual(p["newTiles"],10)
+        self.assertEqual(p["includedTiles"],6)
+        self.assertEqual(sorted(len(b["indices"]) for b in p["batches"][3:]),[2,4,4])
+        self.assertEqual(p,plan())
+        self.assertEqual(p["blockedSingletons"],[])
+        self.assertEqual(partition({(3,4)},2),([],[[3,4]]))
+        p["batches"][0]["id"]="false"
+        with self.assertRaises(ValueError): validate_plan(p)
+
+    def test_epoch_refresh_changes_only_selected_batch(self):
+        before=plan(); name=before["batches"][3]["id"]
+        after=plan("new-wfs-epoch",[name])
+        self.assertEqual([b["id"] for a,b in zip(before["batches"],after["batches"])
+                          if a["fingerprint"]!=b["fingerprint"]],[name])
+
+    def test_source_dedup_and_corruption(self):
+        p=plan(); calls=[]
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            def download(s,path):
+                calls.append(s["id"])
+                if path.exists(): return "cached"
+                path.write_bytes(b"real bytes");return "downloaded"
+            r,e=stage_sources(p["batches"],root,download)
+            self.assertEqual(calls,["test"]);self.assertEqual(e,{})
+            only=next(root.glob("*.laz"));only.write_bytes(b"wrong")
+            again,e=stage_sources(p["batches"],root,download)
+            self.assertEqual(again["test"]["sha256"],r["test"]["sha256"])
+            self.assertEqual(again["test"]["status"],"downloaded")
+            self.assertTrue(list(root.glob("*.invalid-*")))
+            self.assertEqual(e,{})
+
+    def test_checkpoints_resume_after_failure_and_corruption(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            calls=[]; fail=True
+            def runner(command,**kwargs):
+                name=command[0];calls.append(name)
+                dest=root/name;dest.mkdir()
+                (dest/"file").write_text(name)
+                if name=="urban" and fail: raise subprocess.CalledProcessError(1,command)
+            key,action=run_stage(root,"area","input",["area"],runner)
+            self.assertEqual(action,"built")
+            with self.assertRaises(subprocess.CalledProcessError):run_stage(root,"urban",key,["urban"],runner)
+            self.assertFalse((root/"urban.json").exists())
+            fail=False
+            key2,action=run_stage(root,"area","input",["area"],runner)
+            self.assertEqual((key2,action),(key,"reused"))
+            key3,action=run_stage(root,"urban",key2,["urban"],runner)
+            self.assertEqual(action,"built")
+            self.assertEqual(calls,["area","urban","urban"])
+            (root/"area"/"file").write_text("corrupt")
+            self.assertEqual(run_stage(root,"area","input",["area"],runner)[1],"built")
+            self.assertNotEqual(run_stage(root,"area","different-input",["area"],runner)[0],key)
+            self.assertTrue(list(root.glob("urban.invalid-*")))
+
+    def test_source_failure_is_per_sheet(self):
+        p=plan()
+        with tempfile.TemporaryDirectory() as temp:
+            def fail(*_):raise RuntimeError("unavailable")
+            ready,errors=stage_sources(p["batches"],Path(temp),fail)
+            self.assertEqual(ready,{});self.assertEqual(errors,{"test":"unavailable"})
+
+if __name__=="__main__":unittest.main()
