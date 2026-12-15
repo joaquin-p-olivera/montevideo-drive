@@ -121,3 +121,14 @@ checks every core's browser load within the existing 32 MiB encoded-GLB and
 nine-active-core limits, and reports decoded geometry counts, triangle/draw
 calls and settle times. These counters are not total browser RAM or a GPU FPS
 benchmark. No deployment, collision or road drivability is certified.
+
+The first expansion attempt (49617916416) validated seven of the nine new
+batches (24 cores). Two reached the furniture stage and failed because a
+clipped road contained mixed-dimensional GEOS geometry: its collection
+boundary was undefined. Furniture now measures curb depth against the
+polygonal road surface, excluding zero-area fragments just as the urban
+triangle exporter does. The 3 m container depth rule remains unchanged.
+The seven already-passing packages are separately revision/fingerprint
+pinned in `recoveryPackages`; the recover command verifies the original
+receipt and all package data and records `certified-recovery` provenance.
+Only the two failed batches are rebuilt using the corrected recipe.

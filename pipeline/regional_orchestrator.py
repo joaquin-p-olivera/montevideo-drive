@@ -146,6 +146,11 @@ def make_plan(catalog, target, source_epoch, spec=SPEC, recipe_hashes=None, regi
         require(seen==wanted,"Explicit target is not edge-connected")
     additions,blocked=partition(wanted-occupied,item["maxBatchSide"])
     batches.extend((name,indices,None) for name,indices in additions)
+    recovery=item.get("recoveryPackages",{})
+    require(set(recovery)<={name for name,_ in additions},"Unknown recovery package")
+    require(all(isinstance(v,dict) and set(v)=={"fingerprint","revision"}
+                and all(isinstance(h,str) and HASH.fullmatch(h) for h in v.values())
+                for v in recovery.values()),"Invalid recovery pins")
     require(set(refresh)<={name for name,_,_ in batches},"Unknown refresh batch")
     entries=[]
     for name,indices,frozen in batches:
@@ -157,6 +162,8 @@ def make_plan(catalog, target, source_epoch, spec=SPEC, recipe_hashes=None, regi
                 "grid":GRID,"epoch":epoch,"recipe":recipe_hashes,"rooferVersion":"1.0.0"}
         if frozen and name not in refresh:
             params["seedRevision"]=frozen
+        if name in recovery and name not in refresh:
+            params["recovery"]=recovery[name]
         entries.append({"id":name,"indices":[list(i) for i in indices],"sourcePlan":source,
                         "params":params,"fingerprint":fingerprint(params),
                         "blocked":any(t["status"]!="sources-planned" for t in source["tiles"])})
@@ -254,6 +261,10 @@ def cached_package(state,b):
     require(receipt["fingerprint"]==b["fingerprint"],"Package fingerprint mismatch")
     if receipt["origin"]=="frozen-seed":
         require(receipt["revision"]==b["params"].get("seedRevision"),"Unrecognized frozen seed")
+    if b["params"].get("recovery"):
+        pin=b["params"]["recovery"]
+        require(receipt["origin"]=="certified-recovery" and receipt["revision"]==pin["revision"]
+                and receipt.get("recoveredFingerprint")==pin["fingerprint"],"Unrecognized recovery seed")
     return validate_package(root,b,receipt["revision"])
 
 
@@ -310,6 +321,49 @@ def seed(plan,state,combined):
                 install_receipt(dest,b,exact,"frozen-seed")
                 dest.rename(target)
             results[b["id"]]="seeded"
+    return results
+
+
+def recover(plan,state,packages):
+    """Import pinned, individually certified packages from an interrupted run.
+
+    A recipe change normally invalidates cache fingerprints. An explicitly
+    pinned prior result is immutable evidence, not a claim it was rebuilt
+    using the new recipe. Verify all source files and record its provenance.
+    """
+    packages=Path(packages); results={}
+    with lock(state):
+        for b in plan["batches"]:
+            pin=b["params"].get("recovery")
+            if not pin: continue
+            target=package_path(state,b)
+            try:
+                existing=cached_package(state,b)
+                if existing is not None:
+                    results[b["id"]]="already-recovered";continue
+            except (ValueError,OSError,KeyError,TypeError):
+                quarantine(target)
+            require(HASH.fullmatch(pin["fingerprint"]) and HASH.fullmatch(pin["revision"]),
+                    "Invalid recovery pin")
+            src=packages/b["id"]/pin["fingerprint"]
+            receipt=read(src/"receipt.json")
+            require(receipt["origin"]=="built" and receipt["fingerprint"]==pin["fingerprint"]
+                    and receipt["revision"]==pin["revision"],"Recovery receipt does not match the approved build")
+            c=validate_package(src,b,pin["revision"])
+            target.parent.mkdir(parents=True,exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix=".recover-",dir=target.parent) as tmp:
+                dest=Path(tmp)/"package";dest.mkdir()
+                (dest/"world.json").write_bytes(encoded(c))
+                for entry,folder,ext in descriptors(c):
+                    inp=check_descriptor(src,entry,folder,ext)
+                    out=dest/entry["path"];out.parent.mkdir(exist_ok=True)
+                    shutil.copyfile(inp,out)
+                exact=validate_package(dest,b,pin["revision"])
+                install_receipt(dest,b,exact,"certified-recovery",receipt.get("sourceHashes"))
+                imported=read(dest/"receipt.json");imported["recoveredFingerprint"]=pin["fingerprint"]
+                lc.write_json(dest/"receipt.json",imported)
+                dest.rename(target)
+            results[b["id"]]="recovered"
     return results
 
 
@@ -438,6 +492,8 @@ def execute(plan,state,cache,roofer,workers,roofer_jobs,out):
                     continue
             except (ValueError,OSError,KeyError,TypeError) as e:
                 print(f"{b['id']}: invalid cached package: {e}",flush=True);quarantine(package_path(state,b))
+            if b["params"].get("recovery"):
+                raise ValueError(f"Required certified recovery unavailable: {b['id']}; import the prior packages")
             if plan.get("requireFrozenSeed") and b["params"].get("seedRevision"):
                 raise ValueError(f"Required immutable seed unavailable: {b['id']}; import the prior artifact before building")
             if b["blocked"]:
@@ -484,6 +540,8 @@ def main():
     p.add_argument("--refresh-batch",action="append",default=[]);p.add_argument("--out",type=Path,required=True)
     p=sub.add_parser("seed");p.add_argument("--plan",type=Path,required=True)
     p.add_argument("--state",type=Path,required=True);p.add_argument("--combined",type=Path,required=True)
+    p=sub.add_parser("recover");p.add_argument("--plan",type=Path,required=True)
+    p.add_argument("--state",type=Path,required=True);p.add_argument("--packages",type=Path,required=True)
     p=sub.add_parser("run");p.add_argument("--plan",type=Path,required=True)
     p.add_argument("--state",type=Path,required=True);p.add_argument("--cache-dir",type=Path,default=lc.DEFAULT_CACHE)
     p.add_argument("--roofer",default=config.ROOFER_BIN);p.add_argument("--workers",type=int,default=2)
@@ -497,6 +555,8 @@ def main():
         for b in plan["batches"]: print(b["id"],len(b["indices"]),"blocked" if b["blocked"] else "planned")
     elif a.command=="seed":
         print(json.dumps(seed(validate_plan(read(a.plan)),a.state.resolve(),a.combined),indent=2))
+    elif a.command=="recover":
+        print(json.dumps(recover(validate_plan(read(a.plan)),a.state.resolve(),a.packages),indent=2))
     else:
         result=execute(read(a.plan),a.state,a.cache_dir,a.roofer,a.workers,a.roofer_jobs,a.out)
         print(json.dumps(result,indent=2))

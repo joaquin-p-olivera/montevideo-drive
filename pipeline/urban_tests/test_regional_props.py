@@ -59,6 +59,22 @@ class PlacementTests(unittest.TestCase):
         inferred=candidate("tree",X+.1,Y+5,evidence="inferred-lidar-canopy")
         self.assertEqual(rp.position_candidate(inferred,road,box(X-2,Y,X,Y+25),empty)[1],"inferred-canopy-on-road")
 
+    def test_mixed_road_geometry_uses_only_surface_for_curb(self):
+        surface=box(X,Y,X+10,Y+25)
+        road=GeometryCollection([surface,LineString([(X+10,Y+25),(X+18,Y+25)])])
+        self.assertIsNone(road.boundary)
+        empty=GeometryCollection()
+        near=candidate("container",X+1,Y+5,"near")
+        deep=candidate("container",X+5,Y+10,"deep")
+        line=candidate("lamp",X+14,Y+25,"line")
+        self.assertIsNone(rp.position_candidate(near,road,empty,empty)[1])
+        self.assertEqual(rp.position_candidate(deep,road,empty,empty)[1],"container-deep-in-road")
+        self.assertIsNone(rp.position_candidate(line,road,empty,empty)[1])
+        a=areas()
+        instances,rejected,_=rp.allocate([near,deep,line,candidate("lamp",X+270,Y+30,"other")],a,road,empty,empty,empty)
+        self.assertEqual(len(rejected),1)
+        self.assertTrue(rp.validate(instances,a,road,empty,empty)["passed"])
+
     def test_after_placement_overlap_suppressed_and_validation(self):
         a=areas();empty=GeometryCollection()
         p=[candidate("lamp",X+10,Y+5,"A"),candidate("lamp",X+10.1,Y+5.1,"B"),

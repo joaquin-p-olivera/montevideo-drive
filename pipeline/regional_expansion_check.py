@@ -37,6 +37,10 @@ def verify(previous,current,plan,result,smoke):
     require(all(new_regions.get(k)==v for k,v in old_regions.items()),"Frozen source package changed")
     require(all(b["state"]=="reused" and b["quality"]["revision"]==old_regions[b["id"]]
                 for b in result["batches"] if b["id"] in old_regions),"Prior packages were rebuilt")
+    recovery={b["id"]:b["params"]["recovery"]["revision"] for b in plan["batches"] if "recovery" in b["params"]}
+    require(all(b["state"]=="reused" and b.get("origin")=="certified-recovery" and
+                b["quality"]["revision"]==recovery[b["id"]] for b in result["batches"] if b["id"] in recovery),
+            "Prior independently validated expansion packages were not recovered")
     for id_,t in old.items():
         for key in ("index","bounds","origin","assets","metadata","buildingIds","coverage"):
             require(t[key]==new[id_][key],f"Frozen {id_} {key} changed")
@@ -54,7 +58,7 @@ def verify(previous,current,plan,result,smoke):
     added=set(new)-set(old)
     return {"kind":"regional-expansion-verification","previousRevision":previous["revision"],
             "currentRevision":current["revision"],"priorTiles":len(old),"newTiles":len(added),
-            "totalTiles":len(new),"targetAreaM2":plan["targetAreaM2"],"preservedRegions":old_regions,
+            "totalTiles":len(new),"targetAreaM2":plan["targetAreaM2"],"preservedRegions":old_regions,"recoveredRegions":recovery,
             "addedBuildings":sum(new[k]["coverage"]["buildings"] for k in added),
             "addedProps":sum(new[k]["coverage"]["props"] for k in added),
             "singleCoreBytes":{"oldMax":max(base_bytes.values()),"sameCoresNewMax":max(current_bytes[k] for k in old),

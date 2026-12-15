@@ -296,6 +296,36 @@
           "tile-xm23-ym10-2x2": "ab292b1016178d689d08a59aba9613cb57f93ea7f5173f1addc3f4fdf55813b3",
           "tile-xm25-ym10-2x2": "a7005cac5b532ff0846f6de47e46dcfec557bdb11e8e53176b7cff3744ec08fc"
         }
+      },
+      "recoveryPackages": {
+        "tile-xm25-ym14-2x2": {
+          "fingerprint": "ec793903df8691690bd5fee36c148249811f6b7da64d888b62cf2f1cd7e49fc9",
+          "revision": "274b142b0a5b6e200399f78619c46bc82ba169a72330d97edb71653c01356f58"
+        },
+        "tile-xm23-ym14-2x2": {
+          "fingerprint": "e26a8d5cf67238292ecefa3756f748dc8268afc46b91e8435dcd6b3923183ff0",
+          "revision": "90a5b31bc58f38d58e4cdc409585045344677483f655c5915b30865601af5014"
+        },
+        "tile-xm28-ym13-2x2": {
+          "fingerprint": "04a454c7b99d66bb2cd8d74134fb0fe1adade0491ee0ab5e5ec9f83ab037bfd4",
+          "revision": "aaff972c7854da4aad143ed97029002ddff927afbdfe53915f7e4ccde1dbcc9f"
+        },
+        "tile-xm26-ym13-1x2": {
+          "fingerprint": "2d0c4863490623132bbfe4be4afda7458a1b871e03cbca93919e6ac8900b4cb0",
+          "revision": "489bf6e9375962892196b37375be6324d50e912851ecb476572972960dcf0725"
+        },
+        "tile-xm31-ym11-2x1": {
+          "fingerprint": "e596a9c2c8c5fd03307ef6f9b83108a8842052a1ff1268eb7e2bba1ab95c9e71",
+          "revision": "cb4fb0d361a3076427bffe8cbe962459910b58a54420366c980e5923c68bcfcf"
+        },
+        "tile-xm29-ym11-2x2": {
+          "fingerprint": "d751864552ef43179c427ba53ea7061d13954e9d987e14bb3e541914c696eece",
+          "revision": "e641639bfd3356e133bd306552467a617ff00746aa226963f3d292399f1e2df6"
+        },
+        "tile-xm27-ym11-2x2": {
+          "fingerprint": "beb55711d7e86409c6f245770aa2cd3ea9dfc16f28836241fd6d6c515577ef71",
+          "revision": "25283837c93fd3c13342dc78d438d36766a502e91c513284be0ac9b8e3e4b588"
+        }
       }
     }
   }

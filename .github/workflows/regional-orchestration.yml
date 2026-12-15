@@ -94,6 +94,18 @@ jobs:
       - name: Require prior certified artifacts for expansion
         if: env.TARGET == 'centro-ciudad-vieja'
         run: test -f data/seed/world.json
+      - name: Retrieve individually certified packages from first expansion attempt
+        if: env.TARGET == 'centro-ciudad-vieja'
+        uses: actions/download-artifact@v4
+        with:
+          name: orchestrated-world-packages
+          run-id: '49617916416'
+          github-token: ${{ github.token }}
+          path: data/recovery55
+      - name: Recover only revision-pinned successful packages
+        if: env.TARGET == 'centro-ciudad-vieja'
+        run: |
+          python pipeline/regional_orchestrator.py recover --plan data/catalog/orchestration-plan.json --state data/orchestration --packages data/recovery55
       - name: Build remaining batches with two workers and shared LAZ cache
         run: |
           python pipeline/regional_orchestrator.py run --plan data/catalog/orchestration-plan.json --state data/orchestration --workers 2 --roofer-jobs 1 --roofer "$RUNNER_TEMP/roofer-launch" --out data/city

@@ -7,7 +7,7 @@ import subprocess
 
 from regional_batch import select_region
 from regional_orchestrator import (make_plan,partition,validate_plan,stage_sources,run_stage,
-                                   seed,cached_package,execute,fingerprint)
+                                   seed,recover,cached_package,execute,fingerprint)
 from regional_world import encoded
 
 CAT={"sheetCount":1,"sheets":[{"id":"test","url":"https://example.com/a","bounds":[570000,6130000,585000,6150000]}]}
@@ -41,6 +41,7 @@ class OrchestratorTest(unittest.TestCase):
                          {b["id"]:b["indices"] for b in previous["batches"]})
         self.assertTrue(all(b["params"].get("seedRevision") for b in p["batches"][:6]))
         self.assertEqual(len(p["batches"]),15)
+        self.assertEqual(sum("recovery" in b["params"] for b in p["batches"]),7)
         self.assertEqual(sum(len(b["indices"]) for b in p["batches"]),50)
         self.assertIn([-32,-12],p["targetIndices"]) # Mercado del Puerto cell
         self.assertIn([-29,-12],p["targetIndices"]) # Plaza Matriz cell
@@ -59,6 +60,19 @@ class OrchestratorTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     make_plan(CAT,"centro-ciudad-vieja","epoch",spec=path,
                               recipe_hashes={"test":"a"},region_selector=select)
+
+    def test_explicit_recovery_is_pinned_and_rejects_wrong_receipt(self):
+        p=make_plan(CAT,"centro-ciudad-vieja","epoch",recipe_hashes={"test":"a"},region_selector=select)
+        b=next(b for b in p["batches"] if "recovery" in b["params"])
+        pin=b["params"]["recovery"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);source=root/"packages"/b["id"]/pin["fingerprint"];source.mkdir(parents=True)
+            (source/"receipt.json").write_text(json.dumps({"origin":"built","fingerprint":pin["fingerprint"],
+                                                         "revision":"wrong"}))
+            with self.assertRaises(ValueError):
+                recover({"batches":[b]},root/"state",root/"packages")
+        fresh=make_plan(CAT,"centro-ciudad-vieja","epoch",recipe_hashes={"test":"a"},region_selector=select,refresh=[b["id"]])
+        self.assertNotIn("recovery",next(x for x in fresh["batches"] if x["id"]==b["id"])["params"])
 
     def test_epoch_refresh_changes_only_selected_batch(self):
         before=plan(); name=before["batches"][3]["id"]
