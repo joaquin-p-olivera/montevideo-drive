@@ -1,7 +1,9 @@
 import { buildTrees, pruneTrees, buildParkedCars } from '../src/props.js';
 import { loadCarModels, carMaterials } from '../src/cars.js';
 import { orientParked } from '../src/street-rules.js';
-import { loadCity } from '../src/data.js';
+import { treeTextures } from '../src/tree-textures.js';
+import { roadSampler } from '../src/wheel-contact.js';
+import { Ground, loadCity } from '../src/data.js';
 import * as T from 'engine';
 // esbuild resolves the renderer, material and target for each probe.
 const mode = PROBE;
@@ -24,7 +26,9 @@ async function run() {
   const sun = new T.DirectionalLight(0xfff6ea, 2.4);
   sun.position.set(2, 3, -1);
   scene.add(sun, new T.HemisphereLight(0xfffffe, 0x968678, 1.5));
-  const a = (await loadCity('./assets')).arrays;
+  const city=await loadCity('./assets');
+  const ground=new Ground(city),a=city.arrays;
+  ground.roadAt=roadSampler(a);
   let tris = 0,
     patched = 0;
   for (let [key, idx, tex, color] of [
@@ -76,15 +80,19 @@ async function run() {
   const nearby=([x,y])=>Math.hypot(x-cam.position.x,y+cam.position.z)<70;
   const cars=orientParked(props.cars,props.network).filter(nearby);
   const trees=pruneTrees(props.trees).filter(nearby);
+  const detail=await treeTextures();
+  if(!detail.bark?.normalMap || !detail.foliage.ash) throw Error('Missing street tree textures');
   const groups=[
-    ...buildTrees(trees,props.species),
-    ...buildParkedCars(cars,await loadCarModels(),props.stops)
+    ...buildTrees(trees,props.species,detail),
+    ...buildParkedCars(cars,await loadCarModels(),props.stops,ground)
   ];
   for (const source of groups) {
     const m=source.material;
     if (!source.userData.instanceLOD?.near || !source.count ||
         m===carMaterials.plate || m===carMaterials.contact) continue;
     const material=new Material({
+      normalMap:m.normalMap, roughnessMap:m.roughnessMap, aoMap:m.aoMap,
+      normalScale:m.normalScale, aoMapIntensity:m.aoMapIntensity,
       map:m.map, color:m.color, vertexColors:m.vertexColors, side:m.side,
       alphaTest:m.alphaTest, metalness:m.metalness, roughness:m.roughness,
     });

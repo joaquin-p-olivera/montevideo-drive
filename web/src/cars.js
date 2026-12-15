@@ -159,6 +159,7 @@ export class CarFleet {
     this._q.setFromEuler(this._e);
     this._m.compose(this._p, this._q, this._s);
     for (const m of this.meshes) m.setMatrixAt(i, this._m);
+    return this._m; // Shared until the next placement.
   }
 
   commit() { for (const m of this.meshes) m.instanceMatrix.needsUpdate = true; }
@@ -189,8 +190,8 @@ export class MovingFleet {
     this.distant[id]=far?1:0;
     const batch=this.batches[this.distant[id]];
     const i=batch.used++;
-    batch.fleet.setPose(i,x,y,z,heading,pitch,roll);
-    if(!far) this.wheels?.place(i,distance,steering,batch.fleet._m);
+    const pose=batch.fleet.setPose(i,x,y,z,heading,pitch,roll);
+    if(!far) this.wheels?.place(i,distance,steering,pose);
     batch.fleet.paint?.setColorAt(i,this.colors[id]);
     if(batch.plate) batch.plate.setX(i,this.tiles[id]);
   }

@@ -115,6 +115,7 @@ export class Car {
       if (model.paint) this.mesh.add(new THREE.Mesh(model.paint, yellow));
       if(model.running){
         this.wheels=new RollingWheels(model,carMaterials.body,1);
+        this.wheels.mesh.name='player-wheels';
         this.wheelDistance=0;
         this.mesh.add(this.wheels.mesh);
       }

@@ -1,52 +1,76 @@
 // Query the actual asphalt and concrete triangles in local east/north
 // coordinates. The terrain grid under these surfaces is intentionally sunk.
-export function roadSampler({road_pos:p,road_idx,road_concrete_idx}) {
-  const cells=new Map();
-  const bin=x=>Math.floor(x/6);
-  const key=(i,j)=>i*65536+j;
-  for (const indices of [road_idx,road_concrete_idx]) {
+export function roadSampler({ road_pos: p, road_idx, road_concrete_idx }) {
+  const cells = new Map();
+  const bin = (x) => Math.floor(x / 6);
+  const key = (i, j) => i * 65536 + j;
+  for (const indices of [road_idx, road_concrete_idx]) {
     if (!indices) continue;
-    for (let k=0;k<indices.length;k+=3) {
-      const a=3*indices[k], b=3*indices[k+1], c=3*indices[k+2];
-      const bx=p[b]-p[a], by=p[b+1]-p[a+1], cx=p[c]-p[a], cy=p[c+1]-p[a+1];
-      const det=bx*cy-by*cx;
-      if (Math.abs(det)<1e-7) continue;
-      const face=[p[a],p[a+1],p[a+2],cy/det,-cx/det,-by/det,bx/det,p[b+2]-p[a+2],p[c+2]-p[a+2]];
-      const i1=bin(Math.max(p[a],p[b],p[c])), j1=bin(Math.max(p[a+1],p[b+1],p[c+1]));
-      for(let i=bin(Math.min(p[a],p[b],p[c]));i<=i1;i++){
-        for(let j=bin(Math.min(p[a+1],p[b+1],p[c+1]));j<=j1;j++){
-          const id=key(i,j);
-          if(!cells.has(id)) cells.set(id,[]);
+    for (let k = 0; k < indices.length; k += 3) {
+      const a = 3 * indices[k],
+        b = 3 * indices[k + 1],
+        c = 3 * indices[k + 2];
+      const bx = p[b] - p[a],
+        by = p[b + 1] - p[a + 1],
+        cx = p[c] - p[a],
+        cy = p[c + 1] - p[a + 1];
+      const det = bx * cy - by * cx;
+      if (Math.abs(det) < 1e-7) continue;
+      const face = [
+        p[a],
+        p[a + 1],
+        p[a + 2],
+        cy / det,
+        -cx / det,
+        -by / det,
+        bx / det,
+        p[b + 2] - p[a + 2],
+        p[c + 2] - p[a + 2],
+      ];
+      const i1 = bin(Math.max(p[a], p[b], p[c])),
+        j1 = bin(Math.max(p[a + 1], p[b + 1], p[c + 1]));
+      for (let i = bin(Math.min(p[a], p[b], p[c])); i <= i1; i++) {
+        for (let j = bin(Math.min(p[a + 1], p[b + 1], p[c + 1])); j <= j1; j++) {
+          const id = key(i, j);
+          if (!cells.has(id)) cells.set(id, []);
           cells.get(id).push(face);
         }
       }
     }
   }
-  return (x,y)=>{
-    const faces=cells.get(key(bin(x),bin(y)));
-    if(!faces) return;
-    for(const f of faces) {
-      const dx=x-f[0],dy=y-f[1];
-      const u=dx*f[3]+dy*f[4],v=dx*f[5]+dy*f[6];
-      if(u>=-1e-6 && v>=-1e-6 && u+v<=1.000001) return f[2]+u*f[7]+v*f[8];
+  return (x, y) => {
+    const faces = cells.get(key(bin(x), bin(y)));
+    if (!faces) return;
+    for (const f of faces) {
+      const dx = x - f[0],
+        dy = y - f[1];
+      const u = dx * f[3] + dy * f[4],
+        v = dx * f[5] + dy * f[6];
+      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1.000001) return f[2] + u * f[7] + v * f[8];
     }
   };
 }
 
 // Least-squares fit to the four contact patches. Heading rotates about
 // Three Y, pitch about local Z and roll about the resulting forward axis.
-export function wheelPose(ground,x,y,heading,axles=[1.3,.72]) {
-  const [a,b]=axles, c=Math.cos(heading), s=Math.sin(heading);
-  const sample=(u,v)=>{
-    const e=x+c*u-s*v, n=y+s*u+c*v;
-    return ground.roadAt?.(e,n) ?? ground.heightAt(e,n);
+export function wheelPose(ground, x, y, heading, axles = [1.3, 0.72]) {
+  const [a, b] = axles,
+    c = Math.cos(heading),
+    s = Math.sin(heading);
+  const sample = (u, v) => {
+    const e = x + c * u - s * v,
+      n = y + s * u + c * v;
+    return ground.roadAt?.(e, n) ?? ground.heightAt(e, n);
   };
-  const fl=sample(a,b),fr=sample(a,-b),rl=sample(-a,b),rr=sample(-a,-b);
-  const z=(fl+fr+rl+rr)/4;
-  if(Math.max(fl,fr,rl,rr)-Math.min(fl,fr,rl,rr)>.9) {
-    return {z:sample(0,0),pitch:0,roll:0};
+  const fl = sample(a, b),
+    fr = sample(a, -b),
+    rl = sample(-a, b),
+    rr = sample(-a, -b);
+  const z = (fl + fr + rl + rr) / 4;
+  if (Math.max(fl, fr, rl, rr) - Math.min(fl, fr, rl, rr) > 0.9) {
+    return { z: sample(0, 0), pitch: 0, roll: 0 };
   }
-  const pitch=Math.atan2(fl+fr-rl-rr,4*a);
-  const roll=Math.atan2((fl+rl-fr-rr)*Math.cos(pitch),4*b);
-  return {z,pitch,roll};
+  const pitch = Math.atan2(fl + fr - rl - rr, 4 * a);
+  const roll = Math.atan2((fl + rl - fr - rr) * Math.cos(pitch), 4 * b);
+  return { z, pitch, roll };
 }
