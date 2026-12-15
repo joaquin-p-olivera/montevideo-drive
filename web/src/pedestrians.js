@@ -8,11 +8,15 @@ const SKIN = [0xe8c4a8, 0xd2a07e, 0xa8714f, 0x6e4a33, 0xf1d3bd];
 const HAIR = [0x1b1410, 0x3a2516, 0x5c3b22, 0x8a6a45, 0x2a2a2a, 0xb9b2a8, 0x0e0e0e];
 const SHOES = [0x111111, 0xeeeeee, 0x3b2a1e, 0x2d3a55];
 const HIP = 0.92;
-const THIGH = 0.44, SHIN = 0.44;
+const THIGH = 0.44, SHIN = 0.44, SLEEVE = 0.30;
+
+function oval(x,y,z,rx,ry,rz) {
+  return new THREE.SphereGeometry(1,8,6).scale(rx,ry,rz).translate(x,y,z);
+}
 
 // torso: a lathe with shoulders wider than the waist, flattened front-to-back
 function torsoGeometry() {
-  const prof = [[0.0, 0], [0.155, 0.0], [0.165, 0.12], [0.150, 0.28], [0.165, 0.42], [0.195, 0.52], [0.185, 0.58], [0.07, 0.64], [0.0, 0.645]];
+  const prof = [[0.0, 0], [0.17, 0.0], [0.17, 0.028], [0.162, 0.035], [0.165, 0.12], [0.150, 0.28], [0.165, 0.42], [0.195, 0.52], [0.185, 0.58], [0.08, 0.63], [0.08, 0.65], [0.0, 0.65]];
   const g = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 14);
   return g.scale(0.62, 1, 1).translate(0, HIP - 0.02, 0);
 }
@@ -52,35 +56,52 @@ export class Pedestrians {
     const head = mergeGeometries([
       new THREE.SphereGeometry(0.105, 14, 10).scale(0.95, 1.15, 0.9).translate(0.01, HIP + 0.78, 0),
       new THREE.CylinderGeometry(0.05, 0.055, 0.1, 8).translate(0, HIP + 0.65, 0),
+      oval(.106, HIP+.766, 0, .021,.024,.016),
+      ...[-1,1].map(side=>oval(.002, HIP+.77, side*.092,.019,.03,.011)),
     ].map((g) => g.toNonIndexed()));
     const hair = new THREE.SphereGeometry(0.112, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55)
       .scale(1.0, 1.1, 0.95).rotateZ(0.35).translate(-0.01, HIP + 0.8, 0);
     const thigh = new THREE.CapsuleGeometry(0.075, THIGH - 0.1, 3, 8).translate(0, -THIGH / 2, 0);
-    const shin = mergeGeometries([
-      new THREE.CapsuleGeometry(0.058, SHIN - 0.1, 3, 8).translate(0, -SHIN / 2, 0),
-      new THREE.BoxGeometry(0.24, 0.08, 0.1).translate(0.05, -SHIN - 0.02, 0),
-    ].map((g) => g.toNonIndexed()));
-    const arm = new THREE.CapsuleGeometry(0.048, 0.52, 3, 8).translate(0, -0.3, 0);
+    const shin = new THREE.CapsuleGeometry(.061, SHIN-.09, 3, 8).translate(0,-SHIN/2,0);
+    const shoe = mergeGeometries([
+      new THREE.BoxGeometry(.244,.026,.104).translate(.044,-.068,0),
+      oval(.05,-.032,0,.124,.056,.057),
+      oval(-.012,-.008,0,.069,.059,.056),
+    ]);
+    const arm = new THREE.CapsuleGeometry(.059,SLEEVE-.039,3,8).translate(0,-SLEEVE/2,0);
+    const forearm = mergeGeometries([
+      new THREE.CylinderGeometry(.044,.029,.245,8).translate(0,-.122,0),
+      oval(.007,-.291,0,.043,.078,.034),
+    ]);
     const std = (opts) => new THREE.MeshStandardMaterial({ roughness: 0.85, ...opts });
     this.torso = new THREE.InstancedMesh(torso, std({}), n);
     this.head = new THREE.InstancedMesh(head, std({ roughness: 0.6 }), n);
     this.hair = new THREE.InstancedMesh(hair, std({ roughness: 0.9 }), n);
-    this.legs = [0, 1].map(() => new THREE.InstancedMesh(thigh, std({}), n));
-    this.shins = [0, 1].map(() => new THREE.InstancedMesh(shin, std({}), n));
-    this.arms = [0, 1].map(() => new THREE.InstancedMesh(arm, std({}), n));
+    // Left/right share a draw per limb type, even with articulated elbows and shoes.
+    const pair = g => new THREE.InstancedMesh(g, std({}), 2*n);
+    this.legs = pair(thigh);
+    this.shins = pair(shin);
+    this.arms = pair(arm);
+    this.forearms = pair(forearm);
+    this.feet = pair(shoe);
     const c = new THREE.Color();
     this.people.forEach((p, i) => {
       const shirt = SHIRTS[Math.floor(rnd() * SHIRTS.length)];
       this.torso.setColorAt(i, c.set(shirt));
-      this.arms.forEach((m) => m.setColorAt(i, c.set(shirt)));
-      this.head.setColorAt(i, c.set(SKIN[Math.floor(rnd() * SKIN.length)]));
+      const skin = SKIN[Math.floor(rnd() * SKIN.length)];
+      this.head.setColorAt(i, c.set(skin));
       const pants = PANTS[Math.floor(rnd() * PANTS.length)];
-      this.legs.forEach((m) => m.setColorAt(i, c.set(pants)));
-      this.shins.forEach((m) => m.setColorAt(i, c.set(pants)));
       this.hair.setColorAt(i, c.set(HAIR[Math.floor(rnd() * HAIR.length)]));
       p.shoes = SHOES[Math.floor(rnd() * SHOES.length)];
+      for (let j=2*i; j<2*i+2; j++) {
+        this.arms.setColorAt(j,c.set(shirt));
+        this.forearms.setColorAt(j,c.set(skin));
+        this.legs.setColorAt(j,c.set(pants));
+        this.shins.setColorAt(j,c.set(pants));
+        this.feet.setColorAt(j,c.set(p.shoes));
+      }
     });
-    this.meshes = [this.torso, this.head, this.hair, ...this.legs, ...this.shins, ...this.arms];
+    this.meshes = [this.torso, this.head, this.hair, this.legs, this.shins, this.arms, this.forearms, this.feet];
     for (const m of this.meshes) {
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.castShadow = true;
@@ -111,29 +132,37 @@ export class Pedestrians {
       this._p.set(x, q.z + 0.02, -y);
       // skip animating people far from the camera (they still move)
       const far = this._p.distanceToSquared(cam) > 250 * 250;
-      const walking = p.pause <= 0;
+      const walking = p.pause <= 0 && !far;
       const phaseT = t * p.speed * 5.2 + p.phase;
       const stride = walking ? Math.sin(phaseT) : 0;
-      const swing = far ? 0 : stride * 0.5;
-      const bob = Math.abs(stride) * 0.04;
-      this._p.y += bob;
+      const bob = walking ? .012 - .045 * stride * stride : 0;
+      this._p.y += bob * p.scale;
       this._q.setFromAxisAngle(this._up, heading);
       this._s.setScalar(p.scale);
       this._m.compose(this._p, this._q, this._s);
       this.torso.setMatrixAt(i, this._m);
       this.head.setMatrixAt(i, this._m);
       this.hair.setMatrixAt(i, this._m);
-      // legs: thigh swings at the hip, the shin bends at the knee on the back swing
-      const bend = walking && !far ? Math.cos(phaseT) : 0;
+      // Solve the equal-length thigh and shin from each ankle. Lift only
+      // the advancing foot and keep the supporting sole parallel to the path.
+      const advance = walking ? Math.cos(phaseT) : 0;
       for (let k = 0; k < 2; k++) {
-        const side = k === 0 ? 1 : -1;
-        const knee = walking && !far ? Math.max(0, -side * bend) * 0.7 + 0.05 : 0;
-        const thighM = this._l.makeRotationZ(side * swing).setPosition(0, HIP, side * 0.09).premultiply(this._m);
-        this.legs[k].setMatrixAt(i, thighM);
-        this._shin.makeRotationZ(-knee).setPosition(0, -THIGH, 0);
-        this.shins[k].setMatrixAt(i, this._shin.premultiply(thighM));
-        this._l.makeRotationZ(-side * swing * 0.8).setPosition(0, HIP + 0.56, side * 0.21);
-        this.arms[k].setMatrixAt(i, this._l.premultiply(this._m));
+        const side = k === 0 ? 1 : -1, j = 2*i+k;
+        const ankle = .073 + .123 * Math.max(0, side * advance) ** 2;
+        const step = side * stride * .283, drop = HIP + bob - ankle;
+        const half = Math.acos(Math.min(1, Math.hypot(step,drop)/(THIGH+SHIN)));
+        const thighM = this._l.makeRotationZ(Math.atan2(step,drop)+half)
+          .setPosition(0,HIP,side*.09).premultiply(this._m);
+        this.legs.setMatrixAt(j,thighM);
+        this._shin.makeRotationZ(-2*half).setPosition(0,-THIGH,0);
+        this.shins.setMatrixAt(j,this._shin.premultiply(thighM));
+        this._shin.makeTranslation(step,ankle-bob,side*.09);
+        this.feet.setMatrixAt(j,this._shin.premultiply(this._m));
+
+        this._l.makeRotationZ(-side*stride*.35-.12).setPosition(0,HIP+.519,side*.204);
+        this.arms.setMatrixAt(j,this._l.premultiply(this._m));
+        this._shin.makeRotationZ(.24-.085*side*stride).setPosition(0,-SLEEVE,0);
+        this.forearms.setMatrixAt(j,this._shin.premultiply(this._l));
       }
     });
     for (const m of this.meshes) m.instanceMatrix.needsUpdate = true;
