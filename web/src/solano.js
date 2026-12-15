@@ -204,6 +204,26 @@ export function pruneSolanoHouses(houses, surveyed = [], ground) {
     const [px,py] = point(s,t);
     return Math.hypot(x-px,y-py)<.2;
   };
+  const east=surveyed.find(m=>m.userData.riveraSegments)?.userData.riveraSegments || [];
+  // Rivera and Asturias. Match fence starts independently on each side
+  // of the corner so a missing return retains the original yard there.
+  for (const [id,start,starts] of [
+    [514,232.46,[[90.1,251.5],[91.3,241]]],
+    [514,248.13,[[102.3,253.5]]],
+    [500,223.95,[[92.4,231.5],[92.9,226.7]]],
+  ]) {
+    if(!east.some(([mesh,,t])=>mesh===id && t===start)) continue;
+    out.fences=out.fences.map(f=>starts.some(([s,t])=>near(f[0],f[1],s,t))
+      ? [...f.slice(0,6),5,.77,.72,.6] : f);
+  }
+  if(east.some(([id])=>id===622)) {
+    out.fences.push([...at(75.83,225.99),...at(73.64,245.36),5,.53,.48,.4]);
+  }
+  if(east.some(([id,,t])=>id===592 && t===265.12)) {
+    for(const [a,b,c,d] of [[69.6,266.4,69.1,270],[68.88,271.2,68.2,275.6]]) {
+      out.fences.push([...at(a,b),...at(c,d),4,.73,.48,.38,1.65]);
+    }
+  }
   const replaced = surveyed.find(m=>m.userData.streetFronts)?.userData.streetFronts || [];
   for (const {start,fences,gates} of streetFronts) {
     if (!replaced.includes(start)) continue;
@@ -442,6 +462,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
   if (lit.length) details.push(shopSigns(lit, night));
   if (murals.length) { const m = shopSigns(murals, {value: 0}); m.name = 'Solano murals'; details.push(m); }
   if (openings.length) details.push(shopGlass(openings, night));
+  const segments=riveraSegments(rows);
   function batch(items, material, geometry) {
     const mesh = new THREE.InstancedMesh(geometry, material, items.length);
     items.forEach(([matrix, color], i) => {
@@ -449,7 +470,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       mesh.setColorAt(i, new THREE.Color(color));
     });
     mesh.userData.solanoAnchors = anchors;
-    mesh.userData.riveraSegments = riveraSegments(rows);
+    mesh.userData.riveraSegments = segments;
     mesh.userData.streetFronts = replaced;
     mesh.castShadow = mesh.receiveShadow = true;
     details.push(mesh);

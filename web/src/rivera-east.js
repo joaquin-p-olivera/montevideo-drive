@@ -15,6 +15,18 @@ export const riveraEast = [
   [618,60.26,168.28,65.92,168.2,13.03,sideWing,1],
   [618,65.5,165.54,74.78,166.43,13.02,cornerWing,1,13.03],
   [618,74.78,166.43,73.55,185.79,13.03,whiteFlats,1,13.09],
+  [500,100.62,223.95,98.81,232.46,6.42,redHouse,-1,6.4],
+  [514,98.81,232.46,97.21,248.13,6.05,schoolFront,-1,6.08],
+  [514,97.21,248.13,110.43,250.41,6.08,schoolReturn,-1,6.11],
+  [616,70.45,215.32,69.52,225.25,8.21,creamHouse,1,8.37],
+  [622,69.16,225.95,68.06,242.19,5.69,tiledHouse,1,5.43],
+  [622,68.06,242.19,63.57,243.24,5.43,tiledSide,1,3.74],
+  [592,55.58,264.14,63.74,263.86,9.77,salmonReturn,1,12.17],
+  [592,63.74,263.86,65.46,265.12,12.17,roundCorner,1,12.16],
+  [592,65.46,265.12,64.36,269.99,12.16,salmonTower,1,12.02],
+  [592,64.36,269.99,63.55,274.87,9.86,terrace,1,9.88],
+  [593,63.35,275.58,60.97,284.93,7.66,garage,1,7.92],
+  [287,93.9,273.18,92.31,280.11,6.39,stopHouse,-1,6.3],
 ];
 
 // Use the very same accepted segments for excluding inferred balconies,
@@ -157,4 +169,124 @@ function cornerWing(box,bay,w,sign,ground) {
 }
 function sideWing(box,bay,w,sign,ground) {
   wing(box,bay,w,ground,2);
+}
+
+// North side. Keep the existing gate gaps and stepped fence line.
+function redHouse(box,bay,w) {
+  box(w/2,-.2,.08,w,6.58,.43,0x914d3b);
+  bay(w*.57,3.79,w*.65,1.4,.42,5);
+  box(w*.57,5.19,.48,w*.65+.18,.1,.23,ivory);
+  box(w/2,5.99,.63,w,.19,1.62,graphite,METAL);
+  box(w*.16,.09,.36,2.14,5.89,.15,0x413936);
+}
+
+function banded(box,bay,w,n) {
+  box(w/2,-.42,.07,w,6.45,.97,0xd2c6a5);
+  box(w/2,2.75,.59,w,.19,.11,0x8f4737);
+  box(w/2,5.79,.68,w,.16,.77,zinc,METAL);
+  for(let i=0;i<n;i++) {
+    const x=w*(i+.5)/n;
+    bay(x,3.71,1.46,1.46,.65,2);
+    bay(x,.95,1.54,1.23,.65,2);
+    grille(box,x,.94,1.6,1.29,.84);
+  }
+}
+function schoolFront(box,bay,w) {
+  banded(box,bay,w,4);
+  box(2,3.17,.92,.82,.54,.53,ivory,METAL);
+  box(2,3.21,1.21,.61,.43,.05,graphite,GRILLE);
+}
+function schoolReturn(box,bay,w) {
+  banded(box,bay,w,3);
+  box(w-1.63,2.49,1.02,3.26,.22,1.64,0x934632,METAL);
+}
+function creamHouse(box,bay,w) {
+  box(w/2,-.2,.09,w,8.45,.88,ivory);
+  box(w/2,7.81,.73,w,.25,1.58,sand);
+  for(let j=0;j<3;j++) bay(w*(j+.5)/3,5.32,1.76,1.96,.66,2);
+  // The driveway shutter is already in props.houses.
+  bay(w*.23,2.56,2.44,1.56,.62,3);
+}
+
+// The tiled hip roof is part of the city mesh. Stop the cladding below
+// its eave rather than filling the roof triangle with a second storey.
+function tiledHouse(box,bay,w) {
+  box(w/2,-.25,.09,w,4.06,.76,0xcebea2);
+  box(w/2,3.65,.53,w,.15,.63,0x8f4936);
+  for(const f of [.17,.48,.84]) {
+    bay(w*f,1.22,2.78,2.18,.56,2);
+    shutter(box,w*f,1.54,2.62,1.8,.7);
+  }
+}
+function tiledSide(box,bay,w) {
+  box(w/2,-.35,.04,w,4.01,.62,sand);
+  bay(w/2,1.25,2.36,1.91,.44,2);
+  grille(box,w/2,1.22,2.46,1.99,.59);
+}
+
+// The salmon house steps down from the glazed roof room to an open
+// terrace above the east wing. The stair climbs parallel to Rivera.
+const salmon=0xc48770, clay=0xa66854;
+function salmonReturn(box,bay,w) {
+  box(w/2,-.2,.09,w,9.97,1.31,salmon);
+  for(const z of [4.12,7.1]) {
+    for(const x of [w*.31,w*.77]) {
+      bay(x,z,1.65,1.48,.85,2);
+      shutter(box,x,z+.67,1.53,.8,.99);
+    }
+  }
+  box(w/2,6.38,.78,w,.17,.87,clay);
+  box(w/2,9.61,.78,w,.18,.87,clay);
+}
+function roundCorner(box,bay,w) {
+  box(w/2,-.1,.06,w+.12,12.2,.51,salmon);
+  for(const z of [4.13,7.1,10.04]) {
+    bay(w/2,z,w-.32,1.52,.4,2);
+    if(z<10) shutter(box,w/2,z+.3,w-.43,1.2,.56);
+  }
+  for(const z of [6.38,9.61,11.94]) box(w/2,z,.39,w+.48,.17,.87,clay);
+}
+function salmonTower(box,bay,w,sign,ground) {
+  box(w/2,-.25,.04,w,12.28,.98,salmon);
+  for(const z of [4.18,7.14]) {
+    bay(w*.33,z,1.97,1.47,.64,2);
+    shutter(box,w*.33,z+.33,1.84,1.12,.79);
+    box(w*.71,z,.86,.79,.52,.53,sand,METAL);
+    box(w*.71,z+.07,1.15,.53,.38,.06,zinc,GRILLE);
+  }
+  bay(w*.42,10.05,3.79,1.54,.66,4);
+  for(const z of [6.38,9.61,11.94]) box(w/2,z,.58,w+.12,.18,1.12,clay);
+  const g=ground();
+  box(w*.86,3.65,.61,.94,2.19,.12,graphite);
+  for(let i=0;i<12;i++) {
+    const top=g+(3.65-g)*(i+1)/12;
+    box(.88+i*.29,g-.47,1.28,.3,top-g+.47,1.3,salmon);
+    box(.88+i*.29,top,1.28,.33,.055,1.33,clay);
+  }
+  box(w-.6,g-.36,1.29,1.2,4.01-g,1.32,salmon);
+  rail(box,w-.6,3.65,1.2,1.98);
+}
+function terrace(box,bay,w) {
+  box(w/2,-.15,.12,w,9.99,1.31,salmon);
+  for(const z of [1.73,4.24,7.18]) {
+    for(const f of [.26,.74]) bay(w*f,z,1.57,1.32,.87,2);
+  }
+  box(w/2,6.38,.88,w,.16,.81,clay);
+  box(w/2,9.61,.88,w,.17,.81,clay);
+  rail(box,w/2,9.85,.82+w*.81,.89);
+}
+function garage(box,bay,w,sign,ground) {
+  const g=ground();
+  box(w/2,-.26,.18,w,7.96,.87,0xb3afa7);
+  box(w/2,4.99,.68,w,.35,.41,0x746766);
+  bay(w/2,5.58,w*.69,1.34,.73,4);
+  box(w*.51,g,.69,w*.71,4.84-g,.12,graphite,METAL);
+  shutter(box,w*.51,g+.03,w*.68,4.66-g,.81);
+  box(w/2,4.68,1.05,w,.24,1.76,0x62443d,METAL);
+}
+function stopHouse(box,bay,w) {
+  box(w/2,-.38,.07,w,6.65,.39,0xc8c4b7);
+  bay(w*.47,3.5,3.88,1.79,.35,3);
+  bay(w*.47,.79,4.18,1.93,.35,4);
+  grille(box,w*.47,.77,4.34,2,.54);
 }
