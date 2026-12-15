@@ -33,6 +33,8 @@ Use source IDs to review imagery on Mapillary with proper attribution.
 * tiles reports inventory, possible API truncation, skips and accepted
   counts. A full page without a cursor triggers one quadrant refinement.
   A full final subquery or remaining cursor marks coverage as truncated.
+  Camera selection uses direction, obstruction and distance to prioritize a
+  second view of visible wall segments before downloading the thumbnails.
 * walls contains one record per accepted exterior segment, with owner
   buildingId and wallId from the building ID and sorted projected endpoints
   in EPSG:5382 metres. IDs are stable for unchanged segment geometry.

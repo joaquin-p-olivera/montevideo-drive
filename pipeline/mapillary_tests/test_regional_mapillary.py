@@ -80,3 +80,15 @@ class MapillaryTest(unittest.TestCase):
             images, truncated = m.inventory([580300, 6137800, 580310, 6137810], "secret")
         self.assertFalse(truncated)
         self.assertEqual(len(images), 201)
+
+    def test_ranking_prefers_two_clear_views_over_reverse_heading(self):
+        def item(x, angle):
+            return {"computed_geometry":{"coordinates":m.INVERSE.transform(x,6137800)},
+                    "computed_compass_angle":angle}
+        images = {"1":item(580300, 180), "2":item(580300, 0), "3":item(580304, 0)}
+        segments = (np.array([4]), np.array([[580298,6137820]]),
+                    np.array([[580306,6137820]]), np.array([[0,-1]]))
+        result = m.select(images, {"x1_y-9"}, 2, segments, STRtree([]))
+        self.assertCountEqual(result, [images["2"], images["3"]])
+        blocked = STRtree([box(580295,6137810,580309,6137811)])
+        self.assertFalse(m.visible_candidates(images["2"], (580300,6137800), segments, blocked))

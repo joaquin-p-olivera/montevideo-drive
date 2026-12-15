@@ -98,9 +98,28 @@ def location(item):
     return xy if all(map(math.isfinite, xy)) else None
 
 
-def select(images, tiles, limit):
-    """Sample nearby pairs across the grid before spending more on dense sequences."""
+def visible_candidates(item, xy, segments, obstacles):
+    """Cheap heading and plan-view visibility estimate before any JPEG transfer."""
+    indices, a, b, normals = segments
+    heading = math.radians(item["computed_compass_angle"])
+    delta = (a+b)*.5 - xy
+    distance = np.linalg.norm(delta, axis=1)
+    direction = delta / np.maximum(distance[:, None], .001)
+    forward = direction @ [math.sin(heading), math.cos(heading)]
+    incidence = -np.sum(direction*normals, axis=1)
+    mask = (distance > 4) & (distance <= 45) & (forward > .86) & (incidence > .25)
+    result = set()
+    for k in np.flatnonzero(mask):
+        end = (a[k]+b[k])*.5 + normals[k]*.1
+        if not len(obstacles.query(LineString([xy, end]), predicate="intersects")):
+            result.add(indices[k])
+    return result
+
+
+def select(images, tiles, limit, segments=None, obstacles=None):
+    """Prefer a second view per wall before spending the budget on dense sequences."""
     groups = defaultdict(list)
+    visible = {}
     for key, item in images.items():
         xy = location(item)
         angle = item.get("computed_compass_angle")
@@ -108,16 +127,30 @@ def select(images, tiles, limit):
             continue
         if item.get("is_pano") or not isinstance(angle, (float, int)) or not math.isfinite(angle):
             continue
+        if segments is not None:
+            visible[key] = visible_candidates(item, xy, segments, obstacles)
         cell = (math.floor(xy[0]/48), math.floor(xy[1]/48), int(angle % 360 // 90))
         groups[cell].append((-(item.get("captured_at") or 0), key, xy))
     options = []
     for cell, group in groups.items():
         chosen = []
-        for date, key, xy in sorted(group):
+        for date, key, xy in sorted(group, key=lambda r: (-len(visible.get(r[1], ())), r[:2])):
             if all(math.dist(xy, p) >= 2 for p in chosen):
                 options.append((len(chosen)//2, digest(encoded(cell)), len(chosen)%2, key))
                 chosen.append(xy)
-    return [images[key] for _, _, _, key in sorted(options)[:limit]]
+    # Greedy multi-cover with a stable spatial tie break. A wall gains most
+    # from a second viewpoint. Beyond four views favor other wall segments.
+    options.sort()
+    selected, counts = [], Counter()
+    while options and len(selected) < limit:
+        def score(option):
+            return sum((3, 5, 2, 1, 0)[min(counts[k], 4)] for k in visible.get(option[3], ()))
+        best = max(options, key=score)
+        options.remove(best)
+        key = best[3]
+        selected.append(images[key])
+        counts.update(visible.get(key, ()))
+    return selected
 
 
 def download(item, token):
@@ -303,7 +336,11 @@ def process(root, tiles, buildings, sid, limit, token):
     ids, segments, scene = context(root, tiles, buildings, target)
     terrain = Terrain(root, [target])
     images, truncated = inventory(target["bounds"], token)
-    selected = select(images, {sid}, limit)
+    owned = set(target["buildingIds"])
+    idx, a, b, normals = scene[0]
+    eligible = np.asarray([ids[i] in owned for i in idx])
+    segments_for_selection = (np.flatnonzero(eligible), a[eligible], b[eligible], normals[eligible])
+    selected = select(images, {sid}, limit, segments_for_selection, scene[-1])
     skipped = Counter()
     observations = defaultdict(list)
     analyzed = 0
