@@ -141,12 +141,16 @@ function addDetail(material, detail, repeat, strength = 1.0) {
 
 // Terrain: orthophoto for large-scale color; up close, green areas get real grass and the beach real sand,
 // both tinted to the orthophoto so the big picture keeps its true colors.
-function addGroundDetail(material, repeat) {
+function addGroundDetail(material, repeat, contact) {
   const grass = loadTiled('leafy_grass_diff', false), sand = loadTiled('coast_sand_01_diff', false);
   const paving = loadTiled('concrete_pavement_diff', false);
   const grain = makeDetailTexture();
   material.userData.uTime = { value: 0 };
   material.onBeforeCompile = (shader) => {
+    if (contact) {
+      shader.uniforms.uContact = { value: contact };
+      shader.fragmentShader = 'uniform sampler2D uContact;\n' + shader.fragmentShader;
+    }
     Object.assign(shader.uniforms, { uGrass: { value: grass }, uSand: { value: sand }, uGrain: { value: grain }, uPave: { value: paving },
       uRepeat: { value: new THREE.Vector2(repeat[0], repeat[1]) }, uTime: material.userData.uTime });
     shader.vertexShader = 'attribute float aPaved;\nvarying float vPaved;\nvarying vec3 vWP;\n' + shader.vertexShader.replace('#include <worldpos_vertex>',
@@ -200,6 +204,7 @@ function addGroundDetail(material, repeat) {
         float foamN = texture2D(uGrain, vWP.xz * 0.08 + vec2(uTime * 0.02, 0.0)).r;
         float foam = (1.0 - smoothstep(0.0, 0.16, abs(edge))) * smoothstep(0.42, 0.6, foamN + 0.15);
         c = mix(c, vec3(0.85, 0.86, 0.84), foam * 0.85);
+        ${contact ? 'c *= 1. - .78 * texture2D(uContact,vMapUv).r;' : ''}
         diffuseColor.rgb = c;
       }`);
   };
@@ -247,7 +252,7 @@ function indexedGeometry(posLocal, index) {
 
 // ---------- terrain ----------
 
-export function buildTerrain(city, ground, ortho) {
+export function buildTerrain(city, ground, ortho, contact) {
   const { nx, ny, cell, sink } = city.grid;
   const [W, H] = city.size;
   const pos = new Float32Array(nx * ny * 3);
@@ -281,7 +286,8 @@ export function buildTerrain(city, ground, ortho) {
   g.setIndex(new THREE.BufferAttribute(idx.subarray(0, p), 1));
   g.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ map: ortho, roughness: 0.95 });
-  addGroundDetail(mat, [W, H]);
+  addGroundDetail(mat, [W, H], contact);
+  mat.customProgramCacheKey = () => "terrain-contact:" + !!contact;
   if (location.search.includes('gdbg')) mat.defines = { GROUND_DEBUG: 1 };
   const mesh = new THREE.Mesh(g, mat);
   mesh.receiveShadow = true;
@@ -669,14 +675,25 @@ function alignSolanoTiles(material) {
   };
 }
 
-export function buildStreets(city, ultra = false) {
+export function buildStreets(city, contact = null) {
+  const ultra = !!contact;
+  const fractures = ultra ? new THREE.TextureLoader().load('./textures/fractures.png') : null;
+  if (fractures) {
+    fractures.wrapS = fractures.wrapT = THREE.RepeatWrapping;
+    fractures.anisotropy = 8;
+  }
+  // Cast-in-place road concrete has no repeating sidewalk paver joints.
+  const concrete = new THREE.MeshStandardMaterial({
+    map: loadTiled('gravel_concrete_diff'), color: 0xb8cfe8, roughness: .88,
+    normalMap: loadTiled('clay_plaster_nor',false), normalScale:new THREE.Vector2(.44,.44),
+  });
   const a = city.arrays;
   const asphalt = makeAsphaltTexture(), tiles = makeSidewalkTexture();
   const specs = [
     // the textures are warm (concrete about 128,116,102): tinted cool so that sunlit paving reads neutral grey,
     // as in sunny Mapillary frames (about 131,131,129 sRGB)
     ['road', pbrMaterial('asphalt_02', asphalt, { color: 0xd2dceb, normalScale: 0.8 }), 3.0],
-    ['road_concrete', pbrMaterial('concrete_pavement', tiles, { color: 0xc8d8f0, normalScale: 0.8 }), 3.6],
+    ['road_concrete', concrete, 2.4],
     // Mapillary (Rivera, overcast and sunny): baldosas read only slightly brighter than the asphalt, warm grey
     ['sidewalk', pbrMaterial('concrete_tiles', tiles, { neutral: SIDEWALK_GREY }), 1.85],
     ['curb', new THREE.MeshStandardMaterial({ color: 0x9a9893, roughness: 0.85, side: THREE.DoubleSide }), null],
@@ -693,6 +710,12 @@ export function buildStreets(city, ultra = false) {
       for (let i = 0; i < mask.length; i++) if (mask[i] > 0.5) col.set([0.95, 0.62, 0.55], i * 3);
       g.setAttribute('color', new THREE.BufferAttribute(col, 3));
       mat.vertexColors = true;
+      if (ultra) {
+        // The exporter emits each curb quad as bottom A,B then top B,A.
+        // Reuse the original indices so the gradient follows sloping streets.
+        const level = Float32Array.from(a.curb_idx, i => i%4 < 2 ? 0 : 1);
+        g.setAttribute('curbLevel',new THREE.BufferAttribute(level,1));
+      }
     }
     if (key === 'sidewalk') {
       // Baldosas run square to the street: every triangle gets the direction of the nearest curb.
@@ -708,14 +731,16 @@ export function buildStreets(city, ultra = false) {
       if (scale) g.setAttribute('uv', new THREE.BufferAttribute(worldUV(g.attributes.position.array, city.size, scale), 2));
       g.computeVertexNormals();
     }
-    if (ultra) pavementFinish(mat, key === 'curb');
+    if (ultra) pavementFinish(mat, key, contact, fractures, city.size);
     if (key !== 'curb') dimSkySheen(mat, ultra ? 0.52 : 0.4);
     const m = new THREE.Mesh(g, mat);
     m.receiveShadow = true;
     m.name = key;
     return m;
   });
-  return [...meshes.filter(Boolean), buildMarkings(city)].filter(Boolean);
+  const markings = buildMarkings(city);
+  if (ultra && markings) pavementFinish(markings.material, 'paint', contact, fractures, city.size);
+  return [...meshes.filter(Boolean), markings].filter(Boolean);
 }
 
 // Mapillary 2026 (sunny frames on Rivera): the paving reads neutral grey, while the clear-sky reflection at

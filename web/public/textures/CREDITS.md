@@ -1,6 +1,6 @@
 # Texture credits
 
-All textures are CC0 (public domain) from [Poly Haven](https://polyhaven.com), downloaded at 1k and re-encoded as JPEG.
+The photographic textures below are CC0 (public domain) from [Poly Haven](https://polyhaven.com), downloaded at 1k and re-encoded as JPEG.
 
 | Files | Asset | Author | Real-world size |
 |---|---|---|---|
@@ -14,3 +14,5 @@ All textures are CC0 (public domain) from [Poly Haven](https://polyhaven.com), d
 | `coast_sand_01_*` | [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) | Rob Tuytel | 15 m |
 
 `waternormals.jpg` comes from the [three.js examples](https://github.com/mrdoob/three.js/tree/dev/examples/textures) (MIT license).
+
+`fractures.png` is a procedural, single-channel wear mask created by `pipeline/pavement_wear.py`. It represents illustrative wear, not surveyed road defects.

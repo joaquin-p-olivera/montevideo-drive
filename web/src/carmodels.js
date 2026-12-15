@@ -410,7 +410,17 @@ export function buildCarModel(type, near = true) {
   for (const [name, parts] of Object.entries({ paint, glass, body, front, rear, plate }))
     result[name] = mergeGeometries(parts);
   for (const geometry of Object.values(result)) roundCorners(geometry, t);
-  if (near)
+  if (near) {
     result.contact = new THREE.PlaneGeometry(t.L * 1.12, t.W * 1.28).rotateX(-Math.PI / 2).translate(0, 0.018, 0);
+    // Distances from the centre to each tyre patch, in local metres.
+    const contact = result.contact;
+    const xy = contact.attributes.position;
+    const patch = new Float32Array(xy.count*2);
+    for (let i=0;i<xy.count;i++) {
+      patch[2*i] = t.wb/2;
+      patch[2*i+1] = width(t.wb/2)-.132;
+    }
+    contact.setAttribute('tyreCenter',new THREE.BufferAttribute(patch,2));
+  }
   return result;
 }

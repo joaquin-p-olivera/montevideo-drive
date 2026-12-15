@@ -57,15 +57,18 @@ export function contactShade() {
   });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader =
-      'varying vec2 contactUV;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n contactUV = uv;');
+      'attribute vec2 tyreCenter; varying vec2 contactUV; varying vec4 wheelPatch;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n contactUV = uv; wheelPatch = vec4(position.xz,tyreCenter);');
     shader.fragmentShader =
-      'varying vec2 contactUV;\n' +
+      'varying vec2 contactUV; varying vec4 wheelPatch;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
       vec2 d = abs(contactUV*2.-1.);
-      diffuseColor.a *= .72 * (1.-smoothstep(.5,1.,d.x)) * (1.-smoothstep(.52,1.,d.y));
+      vec2 offset = (abs(wheelPatch.xy)-wheelPatch.zw)/vec2(.35,.24);
+      float tyre = 1.-smoothstep(.1,1.,dot(offset,offset));
+      float underbody = .68 * (1.-smoothstep(.5,1.,d.x)) * (1.-smoothstep(.52,1.,d.y));
+      diffuseColor.a *= mix(underbody,.95,tyre);
       #include <opaque_fragment>
     `,
       );

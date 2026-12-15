@@ -1,5 +1,9 @@
 # Exteriores de Buceo
 
+[Luz indirecta, sombras y reflejos de edificios y vehículos](luz/)
+
+[Pavimentos, cordones y sombras de contacto en Ultra](pavimentos/)
+
 [Solano este, PuntoColor sobre Rivera y el edificio de bandas grises de Verdi](frentes/)
 
 [Balcones, celosía y portones entre Verdi y Rivera](balcones/)

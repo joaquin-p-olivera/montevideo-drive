@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { buildCarModel, CAR_TYPES } from '../src/carmodels.js';
 import { CarFleet, carMaterials, setCarLightsNight } from '../src/cars.js';
+import { reflectSkyline } from '../src/car-finishes.js';
 import { InstanceCuller } from '../src/cull.js';
 
 function triangles(model) {
@@ -20,6 +21,12 @@ for (const type of Object.keys(CAR_TYPES)) {
   const near = buildCarModel(type),
     far = buildCarModel(type, false);
   assert.ok(near.contact && !far.contact);
+  const patch = near.contact.attributes.tyreCenter;
+  assert.equal(patch.count,near.contact.attributes.position.count);
+  for (let i=0;i<patch.count;i++) {
+    assert.ok(Math.abs(patch.getX(i)*2-CAR_TYPES[type].wb)<1e-5);
+    assert.ok(patch.getY(i)>0 && patch.getY(i)<CAR_TYPES[type].W/2);
+  }
   assert.ok(triangles(far) < triangles(near) / 2);
   for (const model of [near, far]) {
     for (const key of ['paint', 'glass', 'body', 'plate', 'front', 'rear']) assert.ok(model[key]);
@@ -66,3 +73,15 @@ for (const name of ['vehicle-front', 'vehicle-rear']) {
   assert.equal(parked.meshes.find((mesh) => mesh.name === name).material.emissiveIntensity, 0);
 }
 setCarLightsNight(0);
+
+// The tyre shader and the Ultra reflection shader both hook opaque_fragment.
+const glass = new THREE.MeshStandardMaterial();
+reflectSkyline(glass,{roofTop:new Uint8Array(1),nx:1,ny:1,w:1,h:1},{value:0});
+const reflection = {...THREE.ShaderLib.standard,uniforms:{}};
+glass.onBeforeCompile(reflection);
+assert.ok(reflection.fragmentShader.includes('streetRoofs'));
+assert.doesNotMatch(reflection.fragmentShader,/underbody|wheelPatch/);
+const shadow = {...THREE.ShaderLib.basic,uniforms:{}};
+carMaterials.contact.onBeforeCompile(shadow);
+assert.match(shadow.fragmentShader,/wheelPatch/);
+assert.match(shadow.vertexShader,/tyreCenter/);

@@ -195,6 +195,7 @@ function buildTrees(trees, speciesColors) {
   crown.castShadow = true; crown.receiveShadow = true;
   trunk.castShadow = true; trunk.receiveShadow = true;
   crown.name = 'tree-crowns';
+  trunk.name = 'tree-trunks';
   function distant(source, geometry) {
     const far=new THREE.InstancedMesh(geometry,source.material,source.count);
     far.instanceMatrix.copy(source.instanceMatrix);

@@ -92,10 +92,15 @@ def capture(root, out, quality="medium"):
             if quality == "ultra":
                 if page.locator("#quality").input_value() != quality:
                     raise RuntimeError("Ultra was not selected")
-                # Two daytime streets and the same glazing after sunset.
+                # Low viewpoints expose paving, road paint, curbs and wheel contact.
                 views = {
                     "locales": CAMERAS["locales"],
                     "rivera": CAMERAS["rivera"],
+                    "calzada": [-79, 178, 1.35, -85, 187, .25],
+                    "baldosas": [-72, 169.9, 1.35, -79.5, 166.5, .15],
+                    "autos": [-57, 148, 1.05, -64, 143, .28],
+                    "vidrio": CAMERAS["celosia"],
+                    "rambla": [257, 60, 1.5, 249, 55, .5],
                     "noche": CAMERAS["locales"],
                 }
             else:
