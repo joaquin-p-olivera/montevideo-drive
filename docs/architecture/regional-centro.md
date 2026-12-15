@@ -66,3 +66,13 @@ into this prototype; no visual-accuracy claim is made for the new generic
 models. No gameplay, collisions, cross-batch lane graph or real-device
 performance has been certified. The next stage should build a contiguous
 expansion and validate neighboring independent batches before production use.
+
+During the first live Centro reconstruction, Roofer returned at least one
+zero-height mesh. The exporter now tests supported LoDs in descending
+order and uses a lower LoD only if it meets the unchanged geometric
+tolerances and Roofer reports success. Features with no admissible LoD
+are retained as rejected owner records and listed with reasons in the
+urban report; missing Roofer outputs are also explicit. Invalid geometry
+is not emitted and no height is invented. The original minimum batch
+coverage (80%), positive model counts per core and zero seam-conflict
+requirements continue to apply.
