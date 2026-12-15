@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'web/**'
+      - 'pipeline/reference/facade_colors.json'
       - '.github/workflows/visual.yml'
   workflow_dispatch:
 permissions:

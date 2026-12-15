@@ -287,9 +287,7 @@ function pavePharmacy(city, ground, level) {
   city.arrays.sidewalk_idx = Uint32Array.from(idx);
 }
 
-export function solanoDetails(city, ground, night = {value: 0}) {
-  const openings = [];
-  const boxes = [], grilles = [], rails = [], panes = [], signs = [], details = [], anchors = [];
+export function matchedElevations(city) {
   const {wall_pos: pos, wall_bld: ids} = city.arrays;
   // Check the actual segment, including elevation, in case a future export
   // renumbers parcels or replaces the mesh.
@@ -299,6 +297,13 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     Math.hypot(pos[i]-a, pos[i+1]-b, pos[i+2]-city.buildings[id][0]-h) < 0.18);
   const rows = elevations.filter(([id,s,t,end,offset,h,,,endHeight = h]) =>
     matches(id, ...point(s,t), h) && matches(id, ...point(end,offset), endHeight));
+  return { rows, matches };
+}
+
+export function solanoDetails(city, ground, night = {value: 0}) {
+  const openings = [];
+  const boxes = [], grilles = [], rails = [], panes = [], signs = [], details = [], anchors = [];
+  const { rows, matches } = matchedElevations(city);
   const replaced = [];
   for (const {front,build,start,end} of streetFronts) {
     if (!rows.some(row=>row[6] === front)) continue;
