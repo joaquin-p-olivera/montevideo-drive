@@ -216,7 +216,7 @@ export function pruneSolanoHouses(houses, surveyed = [], ground) {
     out.fences=out.fences.map(f=>starts.some(([s,t])=>near(f[0],f[1],s,t))
       ? [...f.slice(0,6),5,.77,.72,.6] : f);
   }
-  if(east.some(([id])=>id===622)) {
+  if(east.some(([id,,t])=>id===622 && t===225.95)) {
     out.fences.push([...at(75.83,225.99),...at(73.64,245.36),5,.53,.48,.4]);
   }
   if(east.some(([id,,t])=>id===592 && t===265.12)) {

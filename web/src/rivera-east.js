@@ -1,9 +1,11 @@
 // Rivera from the last Diamantis tower to Asturias. Local s,t axes and
 // builder contract as in solano.js. Evidence in docs/buceo/rivera.
-import { METAL, RAIL, GRILLE, SHUTTER } from './exterior.js';
+import { BRICK, METAL, RAIL, GRILLE, SHUTTER } from './exterior.js';
 
 const sand=0xc7bba7, ivory=0xd5d0c0, graphite=0x464744, zinc=0x777b78;
 export const riveraEast = [
+  [597,200.95,87.32,196.32,120.23,13.56,assemblyHall,1,13.55],
+  [597,196.32,120.23,176.14,118.1,13.55,passage,1,13.65],
   [900,83.03,100.32,81.98,111.79,13.38,recesses,1,13.30],
   [903,82.06,111.81,80.11,114.47,16.49,balconies,1],
   [903,80.11,114.47,80.81,118.11,16.49,service,1],
@@ -299,4 +301,31 @@ function stopHouse(box,bay,w) {
   bay(w*.47,3.5,3.88,1.79,.35,3);
   bay(w*.47,.79,4.18,1.93,.35,4);
   grille(box,w*.47,.77,4.34,2,.54);
+}
+
+// The far end of mesh 597 faces Asamblea and Pasaje 11 de Agosto.
+// Keep the stepped gable above the two tall glazed levels.
+function hall(box,bay,w,count,depth) {
+  box(w/2,-.4,0,w,3.04,depth*2,ivory);
+  box(w/2,2.64,0,w,10.9,depth*2,0xab5842,BRICK);
+  box(w/2,2.61,depth,w,.14,.24,0x99442b,BRICK);
+  const pitch=w/count;
+  for(let j=0;j<count;j++) {
+    const x=pitch*(j+.5), width=pitch*.61;
+    box(x,3.09,depth+.03,width+.31,9.07,.15,graphite,METAL);
+    for(let i=0;i<2;i++) {
+      const z=3.2+i*5.03;
+      bay(x,z,width,3.79,depth+.14,2);
+      if(i || j%3===0) shutter(box,x,z+2.15,width-.1,1.59,depth+.27);
+      box(x,z+.08,depth+.34,width,.93,.05,graphite,RAIL);
+    }
+    box(x,7.05,depth+.14,width,1.11,.14,sand);
+  }
+}
+function assemblyHall(box,bay,w) {
+  hall(box,bay,w,8,.23);
+  for(let i=0;i<13;i++) bay(w*(i+.5)/13,1.04,1.66,.87,.32,2);
+}
+function passage(box,bay,w) {
+  hall(box,bay,w,4,1.01);
 }

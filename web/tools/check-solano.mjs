@@ -54,13 +54,13 @@ const finish = parts.geometry.attributes.finishData;
 assert.equal(finish.count,parts.count);
 assert.ok(finish.array.every(Number.isFinite));
 const kinds = Array.from({length: parts.count}, (_,i) => finish.getX(i));
-assert.equal(kinds.filter(v => v === 2).length,18);
+assert.equal(kinds.filter(v => v === 2).length,22);
 assert.equal(kinds.filter(v => v === 3).length,35);
 assert.equal(kinds.filter(v => v === 5).length,13);
 assert.equal(kinds.filter(v => v === 7).length,1);
-assert.equal(kinds.filter(v => v === 6).length,108);
+assert.equal(kinds.filter(v => v === 6).length,125);
 const grilles = meshes.at(-3), rails = meshes.at(-4);
-assert.equal(rails.count,54);
+assert.equal(rails.count,78);
 assert.equal(grilles.count,99);
 const exposed = glass.geometry.attributes.exposedGlass;
 assert.equal(exposed.count,glass.count);
@@ -109,7 +109,7 @@ assert.deepEqual([...new Set(sign.userData.labels)].sort(), [
 ].sort());
 assert.ok(sign.geometry.attributes.uv.array.every(v => v >= 0 && v <= 1));
 assert.deepEqual(parts.userData.solanoAnchors.sort((a, b) => a - b), [
-  287, 460, 460, 460, 500, 514, 514, 565, 565, 565, 566, 568, 592, 592, 592, 592, 593, 597, 597, 606, 607, 607, 608, 616, 618, 618, 618, 622, 622, 622, 725, 745, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 900, 903, 903, 903, 903, 903, 903, 903, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1048, 1050, 1052, 1054, 1058, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209, 1211, 1213, 1215, 1217, 1224, 1225, 1226, 1226, 1227, 1229, 1230, 1232,
+  287, 460, 460, 460, 500, 514, 514, 565, 565, 565, 566, 568, 592, 592, 592, 592, 593, 597, 597, 597, 597, 606, 607, 607, 608, 616, 618, 618, 618, 622, 622, 622, 725, 745, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 900, 903, 903, 903, 903, 903, 903, 903, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1048, 1050, 1052, 1054, 1058, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209, 1211, 1213, 1215, 1217, 1224, 1225, 1226, 1226, 1227, 1229, 1230, 1232,
 ]);
 // Each outer edge of the Farmashop paving must coincide in XYZ with
 // an original sidewalk triangle. The IM export duplicates some vertices.
@@ -197,9 +197,28 @@ for (const [x,y] of retaining.userData.walls) {
   const s=-.59271852*dx+.80540968*dy, t=.80540968*dx+.59271852*dy;
   assert.ok(s<156 || s>165 || t<8 || t>12, 'wall blocks the Diamantis steps');
 }
+// Every accepted elevation should suppress only its own housing shader,
+// even when the mesh has another elevation on a different street.
+const segments=parts.userData.riveraSegments;
+assert.equal(segments.length,26);
+const pos=(s,t)=>[-33.72234-.59271852*s+.80540968*t,116.12997+.80540968*s+.59271852*t];
+for(const [id,s,t,end,offset] of segments) {
+  const center=pos((s+end)/2,(t+offset)/2);
+  assert.ok(housing(id,...center));
+  assert.equal(housing(980,...center),false);
+}
+assert.equal(housing(597,...pos(180,7.7)),false);
+const returnOnly=[{userData:{riveraSegments:segments.filter(([id,,t])=>id===514 && t===248.13)}}];
+assert.ok(verdiWalls(returnOnly)(514,...pos(102.9,249.3)));
+assert.equal(verdiWalls(returnOnly)(514,...pos(97.4,242.5)),false);
+const retainedDetails=verdiDetails(bdetails,returnOnly);
+assert.equal(bdetails.doors.length-retainedDetails.doors.length,3);
+assert.deepEqual(retainedDetails.awnings,bdetails.awnings);
 const originalYards = structuredClone(yards);
 const adjusted = pruneSolanoHouses(yards,meshes,ground);
 assert.equal(adjusted.fences.filter(p=>p[6]===3).length,4);
+assert.equal(adjusted.fences.filter(p=>p[6]===5).length,6);
+assert.equal(pruneSolanoHouses(yards,returnOnly,ground).fences.filter(p=>p[6]===5).length,1);
 assert.equal(adjusted.gates.length,pruneSolanoHouses(yards).gates.length-3);
 for(const id of [1230,1232]) {
   const yard=pruneSolanoHouses(yards,[{userData:{solanoAnchors:[id]}}],ground);

@@ -16,7 +16,7 @@ const { rows } = matchedElevations(city);
 const changes = new Map(rows.map(([id]) => [id,[725,606,568].includes(id)?'Rivera · Diamantis':'Solano y alrededores']));
 for (const [id] of coastalFronts) if (changes.has(id)) changes.set(id,'Rambla República de Chile');
 for (const [id,,t] of riveraEast) if (changes.has(id)) changes.set(id,
-  t<190 ? 'Rivera y Arrascaeta' : 'Rivera y Asturias');
+  id===597 ? 'Solano, Asamblea y Pasaje 11 de Agosto' : t<190 ? 'Rivera y Arrascaeta' : 'Rivera y Asturias');
 if (ramblaCorner(city)) changes.set(1008,'Esquina de la Rambla');
 
 // Preserve concavities and courtyards. Store the plan projection of each
