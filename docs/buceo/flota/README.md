@@ -26,5 +26,7 @@ En las capturas locales de Media, los contadores de la escena dieron los siguien
 
 | Cámara | Llamadas antes → después | Triángulos antes → después |
 |---|---|---|
-| SUV sobre Solano | 143 → 188 | 2.323.060 → 2.184.516 |
+| SUV sobre Solano | 143 → 178 | 2.323.060 → 2.277.516 |
 | Arbolado en Rivera | 136 → 181 | 2.190.322 → 2.179.350 |
+
+En el modo de prueba, cada cambio de cámara recalcula qué objetos quedan a la vista. En la secuencia local SUV → arbolado → arbolado → SUV del commit 03a02d0, las llamadas y los triángulos se mantuvieron iguales al repetir cada toma. De los 360.000 píxeles, 3 en el SUV y 0 en el arbolado variaron en más de 12 niveles por canal. La versión base anterior a la corrección puede dar otros contadores al cambiar de cámara sin desplazarse al menos 15 m.
