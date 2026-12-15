@@ -110,10 +110,32 @@ function strip(first, second, flip, color = WHITE) {
 
 function wheel(body, x, z, r, side, near) {
   const disc = (radius, width, offset, color, segments = near ? 28 : 12) => {
+    // Only the exposed face of a rotor or hub is visible behind the rim.
+    if(near && width<=.014) {
+      const face=new THREE.CircleGeometry(radius,segments);
+      if(side<0) face.rotateY(Math.PI);
+      body.push(part(face.translate(x,r,z+side*(offset+width/2)),color));
+      return;
+    }
     const g = new THREE.CylinderGeometry(radius, radius, width, segments).rotateX(Math.PI / 2);
     body.push(part(g.translate(x, r, z + side * offset), color));
   };
-  disc(r, 0.213, 0, BLACK);
+  if (near) {
+    // Rounded shoulder, two tread channels and a swollen sidewall. Local
+    // radius remains exactly r for the suspension and rolling contact.
+    const profile = [[.57,-.104],[.95,-.106],[1,-.074],
+      [1,-.039],[.984,-.032],[1,-.025],[1,.025],[.984,.032],[1,.039],
+      [1,.074],[.947,.109],[.81,.123],[.58,.106]];
+    const rubber=new THREE.LatheGeometry(profile.map(([f,d])=>new THREE.Vector2(r*f,d)),20);
+    rubber.rotateX(side*Math.PI/2).translate(x,r,z);
+    const tyre=part(rubber,[.022,.023,.024]);
+    const p=tyre.attributes.position;
+    for(let i=0;i<p.count;i++) {
+      const d=Math.abs(p.getZ(i)-z);
+      if(Math.abs(d-.032)<.001) tyre.attributes.color.setXYZ(i,.004,.004,.004);
+    }
+    body.push(tyre);
+  } else disc(r, 0.213, 0, BLACK);
   disc(r * 0.65, 0.014, 0.108, near ? TRIM : SILVER);
   if (!near) return;
   // Recess the rotor behind the spokes. Keep rim, bolts and sidewall in
@@ -127,9 +149,8 @@ function wheel(body, x, z, r, side, near) {
     body.push(part(lug.translate(x+r*.14*Math.cos(a),r+r*.14*Math.sin(a),z+side*.138),SILVER));
   }
   for (const [radius, tube, color] of [
-    [0.86, 0.09, BLACK],
     [0.64, 0.037, SILVER],
-    [0.746, 0.011, [.026,.025,.024]],
+    [0.746, 0.009, [.032,.031,.03]],
   ]) {
     body.push(part(new THREE.TorusGeometry(r * radius, r * tube, 4, 24).translate(x, r, face), color));
   }
@@ -446,12 +467,15 @@ export function buildCarModel(type, near = true) {
         const seam=u=>profile.map(([f,offset])=>{
           const bottom=fender(u), top=shoulder(u)-.052;
           const taper=Math.min(1,Math.max(0,(top-bottom)/.26))*Math.min(1,(l-Math.abs(u))/.24);
-          return [u,bottom+f*(top-bottom),s*(width(u)-.028*(1-f)+offset*taper+.003)];
+          return [u,bottom+f*(top-bottom),s*(width(u)-.028*(1-f)+offset*taper+.007)];
         });
-        body.push(strip(seam(x),seam(x+.012),s<0,TRIM));
+        body.push(strip(seam(x),seam(x+.017),s>0,BLACK));
       }
-      for (const x of [pillar + 0.19, ...(t.box ? [] : [back + 0.34])])
-        body.push(box(0.156, 0.032, 0.033, x, shoulder(x) - 0.125, s * width(x), SILVER));
+      for (const x of [pillar + 0.19, ...(t.box ? [] : [back + 0.34])]) {
+        const y=shoulder(x)-.125;
+        body.push(box(.19,.061,.023,x,y-.008,s*(width(x)+.019),BLACK),
+          box(.168,.034,.045,x,y,s*(width(x)+.044),SILVER));
+      }
     }
   }
   // Crown the roof, bonnet and deck across their width.
@@ -581,6 +605,14 @@ export function buildCarModel(type, near = true) {
   body.push(...fixedWheels);
   for (const [name, parts] of Object.entries({ paint, glass, body, front, rear, plate }))
     result[name] = mergeGeometries(parts);
+  // Tint the top third of the glass more strongly, using the actual
+  // belt and roof of each model. Preserve the neutral mirror glass.
+  const panes=result.glass.attributes;
+  for(let i=0;i<panes.position.count;i++) {
+    if(Math.abs(panes.position.getZ(i))>w) continue;
+    const f=THREE.MathUtils.smoothstep(panes.position.getY(i),belt,t.H);
+    panes.color.setXYZ(i,.95-.5*f,1.-.39*f,1.-.32*f);
+  }
   for (const geometry of Object.values(result)) roundCorners(geometry, t);
   if (near) {
     result.contact = new THREE.PlaneGeometry(t.L * 1.12, t.W * 1.28).rotateX(-Math.PI / 2).translate(0, 0.018, 0);

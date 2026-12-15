@@ -28,6 +28,16 @@ for (const type of Object.keys(CAR_TYPES)) {
     assert.ok(patch.getY(i)>0 && patch.getY(i)<CAR_TYPES[type].W/2);
   }
   assert.ok(triangles(far) < triangles(near) / 2);
+  assert.ok(triangles(near)<10500, 'Keep the close fleet below the mesh budget');
+  const tyre=near.running.wheel.attributes.position;
+  let rollingRadius=0;
+  for(let i=0;i<tyre.count;i++)
+    rollingRadius=Math.max(rollingRadius,Math.hypot(tyre.getX(i),tyre.getY(i)));
+  assert.ok(Math.abs(rollingRadius-CAR_TYPES[type].r)<1e-5);
+  for(const {glass} of [near,far]) {
+    const tint=glass.attributes.color.array;
+    assert.ok(tint.some(value=>value<.8) && tint.some(value=>value>.99));
+  }
   for (const model of [near, far]) {
     for (const key of ['paint', 'glass', 'body', 'plate', 'front', 'rear']) assert.ok(model[key]);
     model.body.computeBoundingBox();

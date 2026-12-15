@@ -84,7 +84,7 @@ export async function loadCarModels(base = './models') {
 
 export const carMaterials = {
   paint: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .255, metalness: .38, clearcoat: .96, clearcoatRoughness: .085 }),
-  glass: new THREE.MeshStandardMaterial({color:0x17222d,roughness:.19,metalness:.37}),
+  glass: new THREE.MeshStandardMaterial({color:0x1d2c37,vertexColors:true,roughness:.145,metalness:.29}),
   contact: contactShade(),
   plate: new THREE.MeshStandardMaterial({roughness:.45}),
   body: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.15 }),
@@ -100,9 +100,18 @@ carMaterials.paint.onBeforeCompile=shader=>{
     #include <roughnessmap_fragment>
     float wash=sin(33.*panelPos.x+5.*sin(panelPos.x*11.)+panelPos.y*4.);
     float sill=1.-smoothstep(.21,.61,panelPos.y+.035*wash);
-    float spray=sill*(.18+.04*wash);
+    float spray=sill*(.15+.052*wash);
+    // Darken the metallic base coat at grazing incidence.
+    float side=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));
+    diffuseColor.rgb *= 1.-.16*side*side;
+
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.155,.115),spray);
     roughnessFactor+=spray*1.7;
+  `).replace('#include <lights_physical_fragment>',`
+    #include <lights_physical_fragment>
+    #ifdef USE_CLEARCOAT
+      material.clearcoatRoughness = min(1.,material.clearcoatRoughness+.29*spray);
+    #endif
   `);
 };
 // Vertex colours distinguish polished trim and cast alloy from rubber.
