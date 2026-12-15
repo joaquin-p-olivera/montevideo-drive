@@ -1,6 +1,7 @@
 import { nextCarSpeed } from './car-speed.mjs';
 import { RollingWheels } from './rolling-wheels.js';
 import { wheelPose } from './wheel-contact.js';
+import { drivingCamera } from './driving-camera.mjs';
 // Player controllers: free-flying drone and an arcade car, both colliding with terrain and buildings.
 import * as THREE from 'three';
 import { carGeometries } from './props.js';
@@ -190,14 +191,12 @@ export class Car {
   }
 
   applyCamera(camera, dt) {
-    const c = Math.cos(this.heading), s = Math.sin(this.heading);
-    const want = toThree(this.pos.x - c * 8.5, this.pos.y - s * 8.5, this.z + 3.2);
-    const gz = Math.max(this.ground.heightAt(this.pos.x - c * 8.5, this.pos.y - s * 8.5), 0) + 1.2;
-    want.y = Math.max(want.y, gz);
-    if (!this.camInit) { this.camPos.copy(want); this.camInit = true; }
-    this.camPos.lerp(want, 1 - Math.exp(-dt * 5));
+    const view = drivingCamera(this, dt, this.camInit ? this.chase : undefined);
+    this.chase = view;
+    this.camInit = true;
+    this.camPos.set(view.eyeX, view.eyeZ, -view.eyeY);
     camera.position.copy(this.camPos);
-    camera.lookAt(toThree(this.pos.x + c * 3, this.pos.y + s * 3, this.z + 1.2));
+    camera.lookAt(view.aimX, view.aimZ, -view.aimY);
   }
 
   setNight(f) { this.headlight.intensity = 400 * f; this.lampMat.emissiveIntensity = 0.2 + 3 * f; this.tailMat.emissiveIntensity = 0.3 + 1.5 * f; }
