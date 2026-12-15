@@ -203,12 +203,12 @@ function fascia({t,type,l,width,shoulder,low,body,front,rear,plate,paint}) {
       inset(body,[[-.42,a],[.42,a],[.374,b],[-.374,b]],.069,BLACK);
       for(let i=0;i<3;i++) bar(a+.018+i*.033,.77,.007,.075,smoked);
     } else {
-      bar(h-.235,w*1.24,.016,.046,TRIM);
+      bar(h-.235,w*1.26,.019,.046,TRIM);
       bar(h-.116,w*.72,.018,.042,chrome);
       body.push(box(.06,.04,.15,at(.027),h-.141,0,BLACK));
       for(const side of [-1,1]){
-        const seam=[[at(.046),low+.275,side*w*.59],[at(.034),h-.21,side*w*.65],[at(.02),h-.015,side*w*.73]];
-        body.push(strip(seam,seam.map(([x,y,z])=>[x,y,z+.009]),s<0,TRIM));
+        const seam=[[at(.044),h-.235,side*w*.62],[at(.035),h-.205,side*w*.64],[at(.029),h-.14,side*w*.69]];
+        body.push(strip(seam,seam.map(([x,y,z])=>[x,y,z+.019]),s<0,TRIM));
       }
     }
     const plateY=low+(nose?.216:.178);
@@ -516,8 +516,8 @@ export function buildCarModel(type, near = true) {
   join(paint, rearAt(0), rearAt(0.1));
   join(body, rearAt(0.1), rearAt(0.154));
   join(t.box ? paint : glass, rearAt(0.154), rearAt(0.884));
-  join(body, rearAt(0.884), rearAt(0.91));
-  join(paint, rearAt(0.91), rearAt(1));
+  join(body, rearAt(0.884), rearAt(0.94));
+  join(paint, rearAt(0.94), rearAt(1));
   if (near && (type === 'suv' || type === 'wagon' || type === 'hatch')) {
     paint.push(box(0.17, 0.052, roofWidth * 2, roofRear - 0.052, t.H - 0.046, 0, WHITE));
     rear.push(box(0.026, 0.027, 0.49, roofRear - 0.14, t.H - 0.058, 0, [0.55, 0.009, 0.009]));

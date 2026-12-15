@@ -133,7 +133,7 @@ def capture(root, out, quality="medium", temporal=False):
                     "salto": CAMERAS["verdi_ladrillo"],
                     "omnibus": [143, 350.5, 1.6, 152, 353, 1.35],
                     "salida": [133, 341, 2.2, 143, 347, 1.55],
-                    "conduccion": [-68, 162, 2.214, 1.2],
+                    "conduccion": [-66.6, 163.05, 2.214, 1.2],
                 }
             climates = {}
             if quality == "ultra" and not temporal:
