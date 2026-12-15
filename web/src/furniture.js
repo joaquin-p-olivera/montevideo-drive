@@ -1,3 +1,4 @@
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 // Street furniture: street-name signs (real names), PARE signs, rambla benches, bins and bike racks.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -175,9 +176,24 @@ export function buildFurniture(furniture) {
   }
   if (benches.length) {
     const wood = new THREE.MeshStandardMaterial({ color: 0x8a6142, roughness: 0.8 });
-    const slats = mergeGeometries([0, 1, 2].map((k) => new THREE.BoxGeometry(0.12, 0.04, 1.7).translate(-0.2 + k * 0.17, 0.45, 0))
-      .concat([0, 1].map((k) => new THREE.BoxGeometry(0.035, 0.12, 1.7).translate(-0.33, 0.62 + k * 0.17, 0).rotateZ(0))));
-    const legs = mergeGeometries([-0.7, 0.7].map((z) => new THREE.BoxGeometry(0.5, 0.45, 0.06).translate(-0.05, 0.225, z)));
+    wood.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec3 board;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n board=position;');
+      shader.fragmentShader='varying vec3 board;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        float grain=(board.x+board.y)*315.+2.8*sin(board.z*8.+board.x*15.);
+        float bands=sin(grain+1.4*sin(grain*.42));
+        diffuseColor.rgb*=.94+.18*bands*(1.-smoothstep(.25,3.,fwidth(grain)));
+        diffuseColor.rgb*=1.-.23*smoothstep(.69,.84,abs(board.z));
+      `);
+    };
+    const slats = mergeGeometries([0, 1, 2].map((k) => new RoundedBoxGeometry(.12,.04,1.7,1,.009).translate(-0.2 + k * 0.17, 0.45, 0))
+      .concat([0, 1].map((k) => new RoundedBoxGeometry(.035,.12,1.7,1,.009).translate(-0.33, 0.62 + k * 0.17, 0).rotateZ(0))));
+    const legs = mergeGeometries([-0.7, 0.7].flatMap(z=>[
+      new THREE.BoxGeometry(.52,.05,.06).translate(-.065,.405,z),
+      new THREE.BoxGeometry(.045,.5,.06).translate(-.368,.61,z),
+      ...[-.26,.14].map(x=>new THREE.BoxGeometry(.06,.39,.06).translate(x,.195,z)),
+    ]));
     // bench faces local +X (the view): heading points from the walkway toward the sea side
     meshes.push(place(new THREE.InstancedMesh(slats, wood, benches.length), benches, (b) => [b.x, b.y, b.z, b.heading]));
     meshes.push(place(new THREE.InstancedMesh(legs, metal, benches.length), benches, (b) => [b.x, b.y, b.z, b.heading]));

@@ -4,11 +4,12 @@
   "private": true,
   "description": "Browser viewer for the Montevideo Drive city model (three.js)",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --format=iife --target=es2020 --outfile=public/app.js",
-    "postbuild": "node tools/coverage.mjs",
-    "watch": "esbuild src/main.js --bundle --format=iife --target=es2020 --outfile=public/app.js --watch",
+    "build": "esbuild src/main.js --bundle --minify --format=iife --define:import.meta.url=location.href --target=es2020 --outfile=public/app.js",
+    "postbuild": "node tools/coverage.mjs && node tools/transcoder.mjs",
+    "watch": "esbuild src/main.js --bundle --format=iife --define:import.meta.url=location.href --target=es2020 --outfile=public/app.js --watch",
     "serve": "python3 -m http.server 8765 --directory public",
-    "screenshots": "python3 tools/screenshots.py"
+    "screenshots": "python3 tools/screenshots.py",
+    "prewatch": "node tools/transcoder.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

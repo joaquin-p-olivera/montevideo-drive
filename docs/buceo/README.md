@@ -1,5 +1,7 @@
 # Exteriores de Buceo
 
+[Clima, pavimento y luz de Rivera y Solano López](clima/)
+
 [Ómnibus de Rivera, flota y vegetación](flota-verde/)
 
 [Iluminación, materiales, vegetación y vehículos en Ultra](graficos/)

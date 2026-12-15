@@ -1,3 +1,4 @@
+import { roadUniforms } from './rain.js';
 import { ShaderChunk } from 'three';
 
 // Asphalt 02 contains a long fissure around u=.12. Blend in an intact
@@ -19,6 +20,7 @@ function patchAsphalt(source) {
 // Vary aggregate exposure at a larger scale than the repeating Poly Haven
 // textures. Anchor to map metres so the pattern continues across UV seams.
 export function pavementFinish(material, kind, contact, fractures, size, polish = null) {
+  material.userData.pavement = true;
   const curb = kind === 'curb';
   const sidewalk = kind === 'sidewalk';
   const paint = kind === 'paint';
@@ -27,6 +29,7 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
   material.customProgramCacheKey = () => key + '|pavement:' + kind;
   material.onBeforeCompile = (shader, renderer) => {
     previous.call(material, shader, renderer);
+    Object.assign(shader.uniforms,roadUniforms);
     shader.uniforms.uPolish = {value:polish};
     shader.uniforms.uContact = {value:contact};
     shader.uniforms.uStreetSize = {value:size};
@@ -42,6 +45,10 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
       varying vec3 vPavement;
       uniform sampler2D uContact, uFractures, uPolish;
       uniform vec2 uStreetSize;
+      uniform float uWet, uMirrorWeight;
+      uniform sampler2D uAggregate, uDrainage, uRoadMirror;
+      uniform mat4 uRoadProjection;
+      uniform vec4 uRoadPlane;
       float aggregateHash(vec2 p) {
         vec3 q = fract(p.xyx * vec3(.1031,.11369,.13787));
         q += dot(q,q.yzx + 19.19);
@@ -67,6 +74,10 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
       // field on both sides of the seam without displacing geometry.
       float dust = smoothstep(.015,.48,contact)*(.73+.55*grit+.33*pavingPatch);
       diffuseColor.rgb *= mix(vec3(1.),vec3(.87,.75,.61),dust);
+      vec3 roadEye=normalize(cameraPosition-vPavement);
+      vec2 runoffUV=surface/23.+pavingPatch*.014;
+      float pool=texture2D(uDrainage,runoffUV).r;
+      float film=uWet*smoothstep(.49,.81,1.-pool+.19*pavingPatch-.14*grit);
       float relief = .003*grit+.0012*grain;
       diffuseColor.rgb *= (1.+wear)*(1.-contact*${curb ? '.34' : '.86'});
       roughnessFactor = clamp(roughnessFactor-wear*.53,.48,1.);
@@ -100,6 +111,15 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
       ` : `
         // One world-space fracture field passes through both road
         // materials and the paint. Vary its intensity across the block.
+        // A small offset along the eye ray adds parallax to the loose
+        // aggregate without changing intersections or painted line positions.
+        vec2 gritUV=surface/5.;
+        float stone=texture2D(uAggregate,gritUV).r-.5;
+        gritUV+=stone*.00085*roadEye.xz/max(.22,roadEye.y);
+        stone=(texture2D(uAggregate,gritUV).r-.5)*closeUp;
+        relief+=stone*.0028;
+        diffuseColor.rgb*=1.+stone*.52;
+        roughnessFactor+=stone*.21;
         float crack = texture2D(uFractures,surface/16.).r;
         crack *= .66+.34*smoothstep(-.32,.21,pavingPatch);
         float stain = smoothstep(.03,.39,aggregate(surface*.73)-.5+.24*grit);
@@ -126,7 +146,10 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
 
         ` : ''}
       `}
-    `).replace('#include <normal_fragment_maps>', /* glsl */ `
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.53,.56,.59),uWet*${paint ? ".35" : "1."})*(1.-film*.22);
+      roughnessFactor=mix(roughnessFactor,max(.09,.49-.38*film+.09*grit),uWet);
+      relief*=1.-.78*film;
+    `).replace('#include <normal_fragment_maps>' , /* glsl */ `
       #include <normal_fragment_maps>
       // Millimetre-scale relief, filtered out as the road recedes.
       vec3 du = dFdx(-vViewPosition), dv = dFdy(-vViewPosition);
@@ -135,6 +158,25 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
       vec3 grad = dFdx(relief)*a + dFdy(relief)*b;
       normal = normalize(normal - closeUp * sign(area) * grad / max(abs(area),1.e-8));
       ${paint ? 'if (flake>.82 || crack>.43) discard;' : ''}
+    `);
+    if (!curb && !sidewalk) shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
+      if (uMirrorWeight>0.) {
+        float gap=dot(uRoadPlane,vec4(vPavement,1.));
+        vec4 coord=uRoadProjection*vec4(vPavement-gap*uRoadPlane.xyz,1.);
+        vec2 uv=coord.xy/max(.001,coord.w);
+        uv+=vec2(grit,grain+.36*grit)*(.012-.009*film);
+        vec2 edge=smoothstep(vec2(0.),vec2(.05),min(uv,1.-uv));
+        float fresnel=.075+.79*pow(1.-clamp(dot(roadEye,uRoadPlane.xyz),0.,1.),4.);
+        float weight=fresnel*edge.x*edge.y*uMirrorWeight*(.09+.63*film);
+        weight*=1.-smoothstep(.22,.96,abs(gap));
+        vec2 spread=vec2(.001,.006)*(1.-.88*film);
+        vec3 reflected=texture2D(uRoadMirror,uv).rgb*.5+
+          .25*(texture2D(uRoadMirror,uv+spread).rgb+texture2D(uRoadMirror,uv-spread).rgb);
+        // Limit HDR sky streaks so lane paint remains legible.
+        reflected/=1.+.28*max(reflected.r,max(reflected.g,reflected.b));
+        outgoingLight=mix(outgoingLight,reflected,weight*${paint ? ".33" : "1."});
+      }
+      #include <opaque_fragment>
     `);
     if (kind === 'road') shader.fragmentShader = patchAsphalt(shader.fragmentShader);
   };

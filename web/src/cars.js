@@ -91,6 +91,19 @@ export const carMaterials = {
   rear: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: 0xff2010, emissiveIntensity: 0 }),
 };
 
+// Local coordinates follow the car across all instances and LODs.
+carMaterials.paint.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 panelPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\n panelPos=position;');
+  shader.fragmentShader='varying vec3 panelPos;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    #include <roughnessmap_fragment>
+    float wash=sin(33.*panelPos.x+5.*sin(panelPos.x*11.)+panelPos.y*4.);
+    float sill=1.-smoothstep(.21,.61,panelPos.y+.035*wash);
+    float spray=sill*(.18+.04*wash);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.155,.115),spray);
+    roughnessFactor+=spray*1.7;
+  `);
+};
 // Vertex colours distinguish polished trim and cast alloy from rubber.
 carMaterials.body.onBeforeCompile=shader=>{
   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`

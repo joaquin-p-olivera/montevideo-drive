@@ -38,7 +38,11 @@ function leafTexture(shape) {
       ctx.translate(f*length, f*f*bend+(rnd()-.5)*51);
       ctx.rotate((j%2 ? -1 : 1)*(.32+rnd()*1.3));
       ctx.scale(.5+.6*rnd(),(.55+.55*rnd())*(compound?.66:shape==='column'?1.12:1));
-      ctx.fillStyle='rgb('+g+','+g+','+Math.floor(g*.88)+')';
+      const blade=ctx.createLinearGradient(0,-9,0,9);
+      for (const [offset,v] of [[0,.63],[.48,.88],[.54,1],[1,.79]]) {
+        blade.addColorStop(offset,'rgb('+Math.round(g*v)+','+Math.round(g*v)+','+Math.round(g*v*.81)+')');
+      }
+      ctx.fillStyle=blade;
       ctx.beginPath(); ctx.moveTo(-8,0);
       if (shape==='column') {
         for(const [u,v] of [[-6,-10],[1,-8],[5,-14],[8,-6],[22,0],[8,6],[5,14],[1,8],[-6,10]]) ctx.lineTo(u,v);
@@ -157,7 +161,10 @@ function barkMaterial() {
       float relief = sin(grain)+.38*sin(2.7*grain);
       float visibleGrain = 1.-smoothstep(.2,3.,fwidth(grain));
       float ridge=abs(sin(phase*5.+sin(barkUV.y*11.)));
-      diffuseColor.rgb *= .82 + .14*sin(phase*7.+barkUV.y*5.) + visibleGrain*.32*relief;
+      float barkPatch=sin(phase*3.+barkUV.y*17.+sin(grain*.21))+.52*sin(phase*11.-barkUV.y*38.);
+      float flakes=smoothstep(.5,1.24,barkPatch);
+      diffuseColor.rgb*=mix(vec3(.95,.98,1.),vec3(1.58,1.62,1.5),flakes);
+      diffuseColor.rgb *= .89 + .14*sin(phase*7.+barkUV.y*5.) + visibleGrain*.19*relief;
       diffuseColor.rgb *= mix(vec3(.6,.55,.46),vec3(1.14,1.09,1.04),smoothstep(.07,.52,ridge));
     `);
   };
@@ -225,7 +232,7 @@ function distant(source, geometry) {
   return far;
 }
 
-function buildTrees(trees, speciesColors) {
+export function buildTrees(trees, speciesColors) {
   // Trunks share one geometry and two LOD batches across all species.
   const trunk=new THREE.InstancedMesh(trunkGeometry(true),barkMaterial(),trees.length);
   trunk.name='tree-trunks';
@@ -374,7 +381,7 @@ function buildBoxes(items, geo, mat) {
   return mesh;
 }
 
-function buildParkedCars(cars, models, stops = []) {
+export function buildParkedCars(cars, models, stops = []) {
   const allowed = c => clearVerdiApproach(c) && !blocksBusStop(c, stops);
   const names = CAR_MODELS.filter((n) => n !== 'taxi' && models[n]);
   if (!names.length) return buildCars(cars.filter(allowed));

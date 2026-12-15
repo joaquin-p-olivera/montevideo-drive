@@ -32,6 +32,7 @@ with tempfile.TemporaryDirectory(dir=".") as tmp, sync_playwright() as pw:
                     "node_modules/.bin/esbuild",
                     str(lab / "lab.js"),
                     "--bundle",
+                    "--define:import.meta.url=location.href",
                     "--minify",
                     "--alias:engine=" + engine,
                     "--define:PROBE=" + json.dumps(mode),
@@ -79,6 +80,7 @@ with tempfile.TemporaryDirectory(dir=".") as tmp, sync_playwright() as pw:
                 im = Image.frombytes("RGBA", (640, 360), data).convert("RGB")
                 if not gpu:
                     im = im.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                assert stats["cars"] and stats["trees"]
                 assert max(y - x for x, y in im.getextrema()) > 75
                 im.save(out / (mode + ".png"))
                 (out / (mode + ".json")).write_text(
