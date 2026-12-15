@@ -177,6 +177,22 @@ assert.deepEqual(verdiDetails(bdetails,[]),bdetails);
 assert.equal(parts.userData.blockSegments.length,97);
 assert.equal(new Set(parts.userData.solanoAnchors).size,159);
 const pos=(s,t)=>[-33.72234-.59271852*s+.80540968*t,116.12997+.80540968*s+.59271852*t];
+// Only the reconstructed street elevations of More get the recessed glazing.
+assert.equal(housing(864,...pos(124.1,-22)), 'terrace');
+assert.equal(housing(864,...pos(136,-14.1)), 'terrace');
+assert.equal(housing(864,...pos(143,-31)), false);
+assert.equal(verdiWalls([])(864,...pos(124.1,-22)), false);
+const towerLayers = meshes.filter(m=>m.name.startsWith('More Buceo '));
+assert.equal(towerLayers.length,3);
+for (const layer of towerLayers) {
+  assert.equal(layer.count,24);
+  const [base,,,,,,,,,fh,gh] = city.buildings[864];
+  for (let i=0;i<layer.count;i++)
+    assert.ok(Math.abs(layer.instanceMatrix.array[i*16+13]-base-gh-(i+1)*fh)<.001);
+}
+const panels = towerLayers.find(m=>m.name.endsWith('panels'));
+assert.ok(panels.material.transparent && !panels.material.depthWrite);
+assert.equal(meshes.find(m=>m.name==='Farmashop columns').geometry.type,'CylinderGeometry');
 for (const [id,[s,t,end,offset],,,,,doors,lower,upper=[],gate] of Object.values(blocks).flat()) {
   const w=Math.hypot(s-end,t-offset);
   const entries=doors.filter(x=>!gate || Math.abs(x-gate[0])>=gate[1]/2).map(x=>[x,1.11]);

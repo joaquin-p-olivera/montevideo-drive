@@ -1,3 +1,4 @@
+import { cornerBalconies, moreFront } from './more-buceo.js';
 import { blocks as streetBlocks, blockFronts, blockName } from './buceo-blocks.js';
 import { riveraEast, riveraSegments, nearFront } from './rivera-east.js';
 import { coastalFronts } from './rambla-chile.js';
@@ -370,7 +371,7 @@ export function matchedElevations(city) {
 
 export function solanoDetails(city, ground, night = {value: 0}) {
   const openings = [];
-  const boxes = [], grilles = [], rails = [], panes = [], signs = [], details = [], anchors = [];
+  const columns = [], boxes = [], grilles = [], rails = [], panes = [], signs = [], details = [], anchors = [];
   const { rows, matches } = matchedElevations(city);
   const towers = rows.filter(row=>row[6]===diamantis);
   if (towers.length===3) {
@@ -434,7 +435,8 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       if (tilt) matrix.multiply(new THREE.Matrix4().makeRotationZ(tilt));
       matrix.scale(new THREE.Vector3(w, h, d));
       matrix.setPosition(x + dx*u - side*dy*depth, base + bottom + h/2, -y - dy*u - side*dx*depth);
-      if (finish === RAIL) rails.push([matrix,color]);
+      if (finish === ROUND) columns.push([matrix,color]);
+      else if (finish === RAIL) rails.push([matrix,color]);
       else if (finish === GRILLE) grilles.push([matrix,color]);
       else if (color === glass || color === railingGlass) panes.push([matrix,color]);
       else boxes.push([matrix,color,finish,u-w/2,bottom]);
@@ -462,7 +464,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       ground.heightAt(x + dx*u - side*dy*depth, y + dy*u + side*dx*depth) - base;
     build(box, windowBay, length, sign, threshold);
     if (build === towerLobby && matches(id, ...point(123.6, -24.8), 75.7)) {
-      details.push(...cornerBalconies(city.buildings[id]));
+      details.push(...cornerBalconies(city.buildings[id],point));
     }
     if (id !== null) anchors.push(id);
   }
@@ -488,6 +490,16 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     mesh.userData.streetFronts = replaced;
     mesh.castShadow = mesh.receiveShadow = true;
     details.push(mesh);
+  }
+  if (columns.length) {
+    const geo = new THREE.CylinderGeometry(.5,.5,1,20);
+    // Wrap a two-metre concrete sample without stretching up the shaft.
+    const uv = geo.attributes.uv;
+    for (let i=0;i<uv.count;i++) uv.setXY(i,.88*uv.getX(i),2.66*uv.getY(i));
+    batch(columns,new THREE.MeshStandardMaterial({
+      map:loadTiled('gravel_concrete_diff'),roughness:.91,
+    }),geo);
+    details.at(-1).name = 'Farmashop columns';
   }
   if (rails.length) {
     const bars = [];
@@ -1234,7 +1246,8 @@ function muralHouse(box, bay, w, sign, threshold) {
 
 // Farmashop at the foot of the curved-balcony tower: navy band with the yellow cross, white
 // panels with the "24 horas" disc, raw concrete columns (Street View, March 2025).
-const farmaNavy = 0x1f2e8c, farmaColumn = 0xa3a39d;
+const ROUND = Symbol('column');
+const farmaNavy = 0x1f2e8c, farmaColumn = 0xfffef9;
 function farmaFront(box, bay, w, sign, panels, columns) {
   box(w/2,-.85,.13,w+.08,5.42,.43,0x242429);
   bay(w/2,.10,w-.22,3.02,.51,Math.max(2, Math.round(w/1.4)),0xf6f8ff,true);
@@ -1244,7 +1257,7 @@ function farmaFront(box, bay, w, sign, panels, columns) {
   }
   box(w/2,3.12,.69,w+.32,.72,1.38,farmaNavy);
   box(w/2,3.84,.56,w+.20,.74,1.12,0x202326);                            // dark slab edge above the band
-  for (const u of columns) box(u,-.75,1.58,.46,5.32,.46,farmaColumn);
+  for (const u of columns) box(u,-.75,1.58,.56,5.32,.56,farmaColumn,ROUND);
   return u => sign('farmashop',3.48,1.4,'#1f2e8c','#ffffff',u,Math.min(4.3,w*.76),.68);
 }
 
@@ -1261,37 +1274,6 @@ function pharmacyWing(box, bay, w, sign) {
 function towerCorner(box, bay, w, sign) {
   const label = farmaFront(box, bay, w, sign, [[w*.3,1.3,false]], [w-.25]);
   if (w > 5.6) label(w*.5);
-}
-
-// The glass tower opposite the supermarket has a continuous projecting
-// edge. Sweep a section along its measured plan, sharing it between storeys.
-function cornerBalconies(building) {
-  const [base,,,,,,,,,floor, groundFloor] = building;
-  const curve = new THREE.CatmullRomCurve3([
-    [127.1,-28.7], [123.6,-24.8], [124.9,-18.9], [128.2,-16.5], [143.8,-11.7],
-  ].map(([s,t]) => new THREE.Vector3(s,t,0)));
-  const path = curve.getSpacedPoints(24);
-  const strip = (distance) => path.map((p,i) => {
-    const tangent = curve.getTangentAt(i/(path.length-1));
-    return new THREE.Vector2(...point(p.x-distance*tangent.y, p.y+distance*tangent.x));
-  });
-  const levels = [];
-  for (let h=groundFloor+floor; h<75.7-1.6; h+=floor) levels.push(base+h);
-  function layer(inner, outer, bottom, depth, material) {
-    const shape = new THREE.Shape([...strip(inner), ...strip(outer).reverse()]);
-    const geo = new THREE.ExtrudeGeometry(shape, {depth, bevelEnabled:false});
-    geo.rotateX(-Math.PI/2);
-    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial(material), levels.length);
-    levels.forEach((z,i) => mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(0,z+bottom,0)));
-    mesh.castShadow = bottom < 0;
-    mesh.receiveShadow = true;
-    return mesh;
-  }
-  return [
-    layer(-.68,1.86,-.27,.32,{color:ivory}),
-    layer(1.73,1.78,.05,.88,{color:0x486070, metalness:.28, roughness:.17, transparent:true, opacity:.68}),
-    layer(1.7,1.81,.93,.065,{color:steel}),
-  ];
 }
 
 // Solano south of Verdi. Dimensions inside each bay are visual estimates.
@@ -1680,12 +1662,14 @@ export function verdiWalls(surveyed) {
   const segments=surveyed.find(m=>m.userData.riveraSegments)?.userData.riveraSegments || [];
   const blocks=surveyed.find(m=>m.userData.blockSegments)?.userData.blockSegments || [];
   const matched=new Set([607,608,745].filter(id=>ids.includes(id)));
+  if (surveyed.some(m=>m.name==='More Buceo decks')) matched.add(864);
   for(const [id] of segments) matched.add(id);
   for(const [id] of blocks) matched.add(id);
   return (id,x,y)=>{
     if (!matched.has(id)) return false;
     const dx=x-origin[0], dy=y-origin[1];
     const s=dx*north[0]+dy*north[1], t=dx*north[1]-dy*north[0];
+    if (id===864) return nearFront(moreFront,id,s,t,1.15) && 'terrace';
     if (blockName(id)) return nearFront(blocks,id,s,t,.35);
     if (id!==607 && id!==608 && id!==745) {
       if (!nearFront(segments,id,s,t,id===597 ? 1.65 : .95)) return false;

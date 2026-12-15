@@ -1,0 +1,83 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+// Wall vertices from the municipal mesh in the local Solano frame. Only
+// replace the painted balconies where the 3D assembly is actually present.
+const plan = [[127.1,-28.7], [123.6,-24.8], [124.9,-18.9], [128.2,-16.5], [143.8,-11.7]];
+export const moreFront = plan.slice(1).map((p,i) => [864,...plan[i],...p]);
+
+// Mapillary 1418194913855844 and March 2025 street reference. Offsets,
+// railing sections and width of the inset are estimates in metres.
+export function cornerBalconies(building, point) {
+  const [base,,,,,,,,,floor, groundFloor] = building;
+  const curve = new THREE.CatmullRomCurve3(plan.map(([s,t]) => new THREE.Vector3(s,t,0)));
+  const path = curve.getSpacedPoints(26);
+  const normals = path.map((_,i) => curve.getTangentAt(i/(path.length-1)));
+  function at(i,d) {
+    const p = path[i], n = normals[i];
+    return new THREE.Vector2(...point(p.x-d*n.y, p.y+d*n.x));
+  }
+  // Short straight return either side of the recessed centre bay.
+  const outline = path.flatMap((_,i) => {
+    const d = i>5 && i<8 ? .84 : 1.86;
+    if (i===5) return [[i,d],[i,.84]];
+    if (i===8) return [[i,.84],[i,d]];
+    return [[i,d]];
+  });
+  const slab = new THREE.Shape([...path.map((_,i)=>at(i,-.68)),
+    ...outline.map(([i,d])=>at(i,d)).reverse()]);
+  const deck = new THREE.ExtrudeGeometry(slab,{depth:.24,bevelEnabled:false});
+  deck.rotateX(-Math.PI/2).translate(0,-.2,0);
+  // Occlusion under the overhang increases towards the wall. Keep the
+  // fascia pale even when the sky lights the soffit only indirectly.
+  const {position,normal} = deck.attributes;
+  const shade = new THREE.BufferAttribute(new Float32Array(position.count*3),3);
+  for (let i=0;i<position.count;i++) {
+    const p = new THREE.Vector2(position.getX(i),-position.getZ(i));
+    let light = 1;
+    if (normal.getY(i)<-.9) {
+      const outer = outline.some(([j,d])=>at(j,d).distanceToSquared(p)<.001);
+      light = outer ? .60 : .18;
+    }
+    shade.setXYZ(i,light,light,light);
+  }
+  deck.setAttribute('color',shade);
+  const metal = [], panels = [];
+  function beam(a,b,h,height,width) {
+    const p = a.clone().lerp(b,.5);
+    metal.push(new THREE.BoxGeometry(a.distanceTo(b)+.018,height,width)
+      .rotateY(Math.atan2(b.y-a.y,b.x-a.x)).translate(p.x,h+height/2,-p.y));
+  }
+  const edge = outline.map(([i,d])=>at(i,d-.085));
+  edge.unshift(at(0,0));
+  edge.push(at(path.length-1,0));
+  edge.forEach((p,i) => {
+    metal.push(new THREE.BoxGeometry(.048,1.02,.048).translate(p.x,.55,-p.y));
+    if (!i) return;
+    const prev = edge[i-1];
+    beam(prev,p,.04,.062,.075);
+    beam(prev,p,.79,.027,.04);
+    beam(prev,p,1,.052,.078);
+    const a = prev.clone().lerp(p,.012), b = p.clone().lerp(prev,.012);
+    panels.push(new THREE.PlaneGeometry(a.distanceTo(b),.9)
+      .rotateY(Math.atan2(b.y-a.y,b.x-a.x)).translate((a.x+b.x)/2,.55,-(a.y+b.y)/2));
+  });
+  // The dark spine continues behind the inset on every floor.
+  beam(at(6,.31),at(7,.31),0,floor-.2,.65);
+  const levels = [];
+  for (let h=groundFloor+floor; h<75.7-1.6; h+=floor) levels.push(base+h);
+  function layer(name,geo,options) {
+    const mesh = new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial(options),levels.length);
+    mesh.name = 'More Buceo '+name;
+    levels.forEach((z,i)=>mesh.setMatrixAt(i,new THREE.Matrix4().makeTranslation(0,z,0)));
+    mesh.castShadow = !options.transparent;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+  return [
+    layer('decks',deck,{color:0xdad6ce,roughness:.84,vertexColors:true}),
+    layer('frames',mergeGeometries(metal),{color:0x24252b,roughness:.39,metalness:.48}),
+    layer('panels',mergeGeometries(panels),{color:0x476382,metalness:.25,roughness:.13,
+      transparent:true,opacity:.52,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}),
+  ];
+}

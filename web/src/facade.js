@@ -1,5 +1,5 @@
 // Procedural facades driven by per-building data (pipeline/facades.py):
-//   style  0 house, 1 apartment block, 2 tower (slab bands + glazing), 3 glass curtain wall
+//   style  0 house, 1 apartment block, 2 tower (slab bands + glazing), 3 glass curtain wall, 4 glazing behind 3D balconies
 //   material 0 plaster, 1 brick, 2 concrete, 3 stone;  facade tint;  floor and ground-floor heights;
 //   per wall: 0 back/party wall, 1 street facade, 2 avenue/rambla facade (+4 if the parcel has a shop permit).
 // Windows carry frames, sills, roller shutters (persianas), bars on ground floors, balcony railings, shopfronts
@@ -228,8 +228,26 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   } else if (!parapet) {
     // ---------------- upper floors ----------------
     float r = (rel - gh) / fh, floorI = floor(r), fy = fract(r);
-    if (style == 3) {
-      // the tall residential towers (Diamantis, More Buceo and their neighbours on Rivera and the Rambla)
+    if (style == 4) {
+      // The real slab and railing cast their own shadows. Register sliding
+      // glass doors to the same storey datum as the instanced decks.
+      float x = u/1.36;
+      float pane = box1(fract(x),.026,.974)*box1(fy,.045,.895);
+      float shade = .55+.45*smoothstep(.0,.34,1.-fy);
+      wallCol = vec3(.023,.024,.03);
+      facadeGlass = 1.;
+      facadeCell = vec2(floor(x*.5),floorI);
+      facadeWin = pane;
+      frame = 1.-pane;
+      frameCol = vec3(.15,.16,.19);
+      glassTint = vec3(.036,.061,.092)*shade;
+      glassRough = .14;
+      glassMetal = .24;
+      roomCell = vec2(fract(x*.5),fy);
+      roomDims = vec3(2.72,fh,5.);
+      detail = 1.-smoothstep(.14,.6,fwidth(x));
+    } else if (style == 3) {
+      // the tall residential towers (Diamantis and their neighbours on Rivera and the Rambla)
       // Floors from the absolute height: the LoD2 tower is split into parts with different bases, and a
       // per-part grid staggered the lit windows from one facet to the next.
       r = (vRel + vInfo.x) / fh; floorI = floor(r); fy = fract(r);
@@ -373,7 +391,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   facadeWin *= 1.0 - clamp(frame,0.0,1.0);
   facadeDetail = detail;
   // average appearance when the pattern is too small on screen to resolve
-  float avgCov = style == 3 ? 0.36 * (1.0 - 0.85 * hide3) : (style == 2 && front > 0.5 ? 0.45 : (rel < gh ? 0.2 : 0.3));
+  float avgCov = style == 4 ? .72 : style == 3 ? 0.36 * (1.0 - 0.85 * hide3) : (style == 2 && front > 0.5 ? 0.45 : (rel < gh ? 0.2 : 0.3));
   float glassAmt = mix(avgCov * (parapet ? 0.0 : 1.0), facadeWin, detail);
   facadeWall = 1.0 - glassAmt; facadeMat = float(mat); facadeTexFade = texFade;
   shutter *= detail; frame *= detail; bars *= detail;
@@ -411,7 +429,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
       glass = mix(glass, vec3(0.02, 0.025, 0.03), roomFade);
     } else {
       facadeRoom = roomColor(clamp(roomCell, 0.0, 1.0), roomDims, rayW, h1);
-      glass = mix(glass, style == 3 ? mix(glassTint, facadeRoom * 0.6, 0.35) : facadeRoom * (style == 2 ? 0.45 : 0.55), roomFade);
+      glass = mix(glass, style >= 3 ? mix(glassTint, facadeRoom * 0.6, 0.35) : facadeRoom * (style == 2 ? 0.45 : 0.55), roomFade);
     }
   } else if (facadeShop > 0.5) {
     facadeRoom = vec3(0.12, 0.11, 0.09);   // distant shops: an even warm glow
