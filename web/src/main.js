@@ -353,8 +353,16 @@ async function main() {
   gtao._renderOverride = (...args) => {
     const hidden = [];
     scene.traverse((o) => { if (o.userData.noAO && o.visible) { o.visible = false; hidden.push(o); } });
-    renderOverride(...args);
-    hidden.forEach((o) => { o.visible = true; });
+    // The colour pass has already rendered both shadow maps. The GTAO
+    // normal override needs neither light nor a second caster traversal.
+    const auto=renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate=false;
+    try {
+      renderOverride(...args);
+    } finally {
+      renderer.shadowMap.autoUpdate=auto;
+      hidden.forEach((o) => { o.visible = true; });
+    }
   };
   gtao.enabled = quality !== 'low';
   composer.addPass(gtao);
