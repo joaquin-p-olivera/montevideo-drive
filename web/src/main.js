@@ -6,7 +6,7 @@ import { vergeGrass } from './verge-grass.js';
 import { canopyTime } from './canopy.js';
 import { detailSun, followSun, urbanLight } from './urban-light.js';
 import { streetReflections } from './street-reflections.js';
-import { streetContact } from './street-contact.js';
+import { streetContact, groundContacts } from './street-contact.js';
 import { reflectSkyline } from './car-finishes.js';
 import { shopReflections } from './shop-reflections.js';
 import { buildRoadSigns, resolveSigns } from './road-signs.js';
@@ -345,6 +345,8 @@ async function main() {
   const models = await loadCarModels('./models');
   const lights = new TrafficLights(props.lights || [], city.arrays, ground);
   const propSet = buildProps(props, ground, models, lights.items, treeDetail);
+  const palms = buildPalms(riveraPalms(surveyed,ground,props.palms));
+  if (contact) groundContacts(contact,ground,[...propSet.meshes,...palms,lights.poles,...surveyed],props.stops);
   const probe = ULTRA && streetReflections(ground, atmosphere, uniforms.uNight, streetscape, surveyed, carMaterials, terrainMesh, propSet.meshes);
   if (!ULTRA) reflectSkyline(carMaterials.glass,ground,uniforms.uNight);
   scene.add(...propSet.meshes);
@@ -359,7 +361,7 @@ async function main() {
   scene.add(buildMedians(props.medians, ground));
   scene.add(buildCables(props.cables));
   scene.add(...buildBuildingDetails(verdiDetails(props.bdetails,surveyed)));
-  scene.add(...buildPalms(riveraPalms(surveyed,ground,props.palms)));
+  scene.add(...palms);
   scene.add(...buildHouses(pruneSolanoHouses(props.houses, surveyed, ground)));
 
   const reflectRain=ULTRA && rainMirror(scene,camera,ground,
