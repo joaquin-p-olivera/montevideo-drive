@@ -24,6 +24,10 @@ LAYERS = {
     "trees": ("mapstore-tematicas", "ssmm_v_sig_arboles"),
     "lamps": ("mapstore-tematicas", "ssmm_v_utap_luminaria"),
     "bus_stops": ("mapstore-tematicas", "vyt_v_uptu_ubic_paradas_con_horarios"),
+    "palms": ("mapstore-tematicas", "ssmm_palmeras_mvd_Publico"),
+    "containers": ("mapstore-tematicas", "ssmm_contenedores_domiciliarios"),
+    "bike_racks": ("mapstore-tematicas", "vyt_bi_bicicletarios"),
+    "crossings": ("mapstore-base", "cb_v_sig_cruces_montevideo"),
 }
 PAGE_SIZE = 1000
 

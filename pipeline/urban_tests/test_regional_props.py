@@ -1,0 +1,121 @@
+"""Contract tests for furniture, vegetation evidence and shared mesh proxies."""
+import json
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+from shapely.geometry import Point,box,LineString,GeometryCollection
+
+import regional_props as rp
+import regional_props_mesh as mesh
+import world_grid as grid
+
+X,Y=grid.ANCHOR
+
+
+def areas():
+    result={}
+    for ix in [0,1]:
+        b=grid.tile_bounds(ix,0)
+        sid=grid.tile_id(ix,0)
+        result[sid]={"meta":{"bounds":b,"origin":[b[0],b[1],0.]},"h":np.full((129,129),10.)}
+    return result
+
+
+def candidate(kind,x,y,id="A",evidence="municipal-inventory"):
+    return {"id":rp.stable_id("test",id),"kind":kind,"sourcePosition":[x,y],"positionXY":[x,y],
+            "evidence":evidence,"radiusM":2.,"heightM":6.,"shelter":False}
+
+
+class PlacementTests(unittest.TestCase):
+    def test_half_open_ownership_and_height(self):
+        a=areas();empty=GeometryCollection()
+        p=candidate("tree",X+256,Y+10)
+        instances,unplaced,out=rp.allocate([p],a,empty,empty,empty,empty)
+        self.assertFalse(unplaced)
+        self.assertEqual(len(instances["x0_y0"]),0)
+        i=instances["x1_y0"][0]
+        self.assertEqual(i["localPosition"],[0.,10.,10.])
+        self.assertEqual(i["worldPosition"],[X+256,Y+10,10.])
+
+    def test_road_conflict_moves_only_bounded_to_sidewalk(self):
+        road=box(X,Y,X+10,Y+25);walk=box(X+10,Y,X+13,Y+25);empty=GeometryCollection()
+        p=candidate("lamp",X+9.5,Y+5)
+        q,reason=rp.position_candidate(p,road,walk,empty)
+        self.assertIsNone(reason)
+        self.assertTrue(walk.covers(q))
+        self.assertFalse(road.contains(q))
+        self.assertLess(q.distance(Point(X+9.5,Y+5)),2.5)
+        self.assertEqual(rp.position_candidate(candidate("lamp",X+3,Y+5),road,walk,empty)[1],"road-conflict-outside-snap-limit")
+
+    def test_container_and_inferred_canopy_policy(self):
+        road=box(X,Y,X+10,Y+25);empty=GeometryCollection()
+        self.assertIsNone(rp.position_candidate(candidate("container",X+1,Y+5),road,empty,empty)[1])
+        self.assertEqual(rp.position_candidate(candidate("container",X+5,Y+10),road,empty,empty)[1],"container-deep-in-road")
+        inferred=candidate("tree",X+.1,Y+5,evidence="inferred-lidar-canopy")
+        self.assertEqual(rp.position_candidate(inferred,road,box(X-2,Y,X,Y+25),empty)[1],"inferred-canopy-on-road")
+
+    def test_after_placement_overlap_suppressed_and_validation(self):
+        a=areas();empty=GeometryCollection()
+        p=[candidate("lamp",X+10,Y+5,"A"),candidate("lamp",X+10.1,Y+5.1,"B"),
+           candidate("lamp",X+260,Y+10,"C")]
+        instances,unplaced,_=rp.allocate(p,a,empty,empty,empty,empty)
+        self.assertEqual(len(unplaced),1);self.assertEqual(unplaced[0]["reason"],"duplicate-after-placement")
+        report=rp.validate(instances,a,empty,empty,empty)
+        self.assertTrue(report["passed"])
+
+    def test_unknown_terrain_not_flattened(self):
+        a=areas();a["x0_y0"]["h"][:]=np.nan;empty=GeometryCollection()
+        p=candidate("tree",X+10,Y+10)
+        instances,unplaced,_=rp.allocate([p],a,empty,empty,empty,empty)
+        self.assertFalse(instances["x0_y0"])
+        self.assertEqual(unplaced[0]["reason"],"missing-native-terrain")
+
+    def test_canopy_samples_and_genuine_height(self):
+        chm=np.zeros((60,60),np.float32)
+        chm[18:23,18:23]=12.
+        bounds=(X,Y,X+30,Y+30)
+        crown=rp.crown_at(chm,bounds,X+10.25,Y+10.25)
+        self.assertEqual(crown["height"],12.)
+        self.assertGreater(crown["radius"],.7)
+        self.assertIsNone(rp.crown_at(chm,bounds,X+1,Y+1))
+        self.assertEqual(len(rp.canopy_peaks(chm,bounds)),1)
+
+    def test_sensor_evidence_not_rendered_as_physical_hardware(self):
+        a=areas()
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            (p/"signals.json").write_text(json.dumps({"signals":[{"x":X+1,"y":Y+1,"kind":"crossing","name":"known site","osm_nodes":[123]}]}))
+            evidence=rp.reference_evidence(a,p)["x0_y0"]
+            self.assertFalse(evidence[0]["renderable"])
+            self.assertEqual(evidence[0]["osmNodes"],[123])
+
+
+class MeshTests(unittest.TestCase):
+    def test_mesh_shared_for_two_instances(self):
+        items=[{"id":str(i),"prototype":"tree","localPosition":[i*3,0,10.],"headingRad":0.,"previewScale":[2,7,2]} for i in range(2)]
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"props.glb"
+            summary=mesh.write_preview(p,items)
+            self.assertEqual(summary["nodes"],2)
+            self.assertEqual(summary["sharedMeshes"],1)
+            data=p.read_bytes()
+            self.assertEqual(struct.unpack_from("<4sII",data),(b"glTF",2,len(data)))
+            length,_=struct.unpack_from("<I4s",data,12)
+            doc=json.loads(data[20:20+length])
+            self.assertEqual(doc["nodes"][0]["mesh"],doc["nodes"][1]["mesh"])
+            self.assertEqual(doc["nodes"][1]["translation"],[3,10.,0])
+
+    def test_prototypes_non_degenerate(self):
+        for key,parts in mesh.prototypes().items():
+            for v,f,_ in parts:
+                self.assertTrue(np.isfinite(v).all(),key)
+                self.assertLess(int(f.max()),len(v))
+                area=np.linalg.norm(np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]),axis=1)
+                self.assertTrue((area>1e-10).all(),key)
+
+
+if __name__=="__main__":
+    unittest.main()
