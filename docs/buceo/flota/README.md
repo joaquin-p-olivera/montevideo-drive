@@ -22,7 +22,7 @@ Con 16 vehículos de tráfico, se inició la marcha desde `app.drive(-65,158,2.2
 - Los autos estacionados pasan a una versión simplificada a 48 m. Los árboles lo hacen a 85 m. El jugador y el tráfico usan los modelos detallados. Los cambios de nivel son discretos.
 - Desde web, `node tools/check-vehicles.mjs` comprueba geometrías, luces, cambios de distancia y la asociación de colores y matrículas. El flujo visual de Actions incluye las dos vistas comparativas. El rendimiento en GPU física queda pendiente.
 
-En las vistas de Media, los contadores de la escena dieron los siguientes resultados. La cantidad de llamadas subió al separar los materiales y los niveles de detalle. La geometría simplificada a distancia redujo los triángulos en estas dos tomas.
+En las capturas locales de Media, los contadores de la escena dieron los siguientes resultados. La cantidad de llamadas subió al separar los materiales y los niveles de detalle. La geometría simplificada a distancia redujo los triángulos en estas dos tomas.
 
 | Cámara | Llamadas antes → después | Triángulos antes → después |
 |---|---|---|

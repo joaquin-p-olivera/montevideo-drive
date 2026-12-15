@@ -443,7 +443,8 @@ async function main() {
     player.applyCamera(camera, dt);
     camera.updateMatrixWorld();
     const jump = camera.position.distanceTo(lastCull) > 15;
-    culler.update(camera, dt, jump);
+    // Fixed camera tests must not reuse the previous view between culling ticks.
+    culler.update(camera, dt, jump || TEST_MODE);
     if (jump) lastCull.copy(camera.position);
     sea.userData.update(elapsed, atmosphere.sunDir, atmosphere.sun.color);
     terrainMesh.material.userData.uTime.value = elapsed;
