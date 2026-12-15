@@ -62,6 +62,8 @@ assert.deepEqual(plateLines('AV MCAL FRANCISCO SOLANO LOPEZ'),['Av. Mcal. Fco.',
 assert.deepEqual(plateLines('PSJE S/D'),[]);
 assert.deepEqual(plateLines('CIRC INT SIN DENOM'),[]);
 globalThis.document = {createElement:()=>({getContext:()=>({scale(){},fillRect(){},fillText(){}})})};
+// No inferred PARE beside the central divider in the signalized approach.
+assert.ok(!props.furniture.stops.some(s=>Math.hypot(s.x-66.7,s.y+57.64)<3));
 const names = props.furniture.names;
 const plates = buildFurniture({names}).find(m => m.name === 'street-name-plates');
 const keys = names.flatMap(s=>[s.a,s.b]).filter(n=>plateLines(n).length);

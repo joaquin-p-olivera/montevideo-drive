@@ -135,9 +135,9 @@ export class TrafficLights {
       this.poles.setMatrixAt(i, mtx);
       mtx.compose(toThree(l.hx, l.hy, l.hz), q, one);
       this.heads.setMatrixAt(i, mtx);
-      // Ochre casings on the Rambla (Mapillary 1564504251822543)
+      // Ochre casings on the Rambla (Mapillary 1564504251822543, 1997817994231226)
       // and at Rivera / Solano (March 2025 street reference).
-      const ochre = l.group === 90 || l.group === 34;
+      const ochre = l.group === 86 || l.group === 90 || l.group === 34;
       this.heads.setColorAt(i, new THREE.Color(ochre ? 0xd69743 : 0x343638));
       for (const m of this.lamps) m.setMatrixAt(i, mtx);
       if (l.arm) {

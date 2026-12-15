@@ -734,8 +734,16 @@ def signage(corners, road, lights):
                 if r["klass"] in MAJOR or d is None:
                     continue
                 pos = curb_corner(road, center, v, d + ZEBRA_DEPTH + 1.0)
-                if pos is not None:
-                    stops.append({"x": float(pos[0]), "y": float(pos[1]), "heading": float(np.arctan2(-v[1], -v[0]))})
+                if pos is None:
+                    continue
+                heading = float(np.arctan2(-v[1], -v[0]))
+                # A divided junction can have another inventory node beyond
+                # the centre filter. Do not infer a PARE next to a signal on
+                # the same axis (Rambla / Solano, Mapillary 1997817994231226).
+                if any(np.hypot(l["x"] - pos[0], l["y"] - pos[1]) < 18
+                       and abs(np.cos(heading - l["heading"])) > .95 for l in lights):
+                    continue
+                stops.append({"x": float(pos[0]), "y": float(pos[1]), "heading": heading})
     return names, stops
 
 
