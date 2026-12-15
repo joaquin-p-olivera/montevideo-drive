@@ -757,7 +757,7 @@ function buildMarkings(city) {
 
 // Río de la Plata: planar reflections (Water addon) on high quality, a cheaper normal-mapped plane otherwise.
 export function buildSea(quality = 'high') {
-  if (quality === 'high') {
+  if (quality === 'high' || quality === 'ultra') {
     const normals = new THREE.TextureLoader().load('./textures/waternormals.jpg');
     normals.wrapS = normals.wrapT = THREE.RepeatWrapping;
     const water = new Water(new THREE.PlaneGeometry(6000, 6000), {

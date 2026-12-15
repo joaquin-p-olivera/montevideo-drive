@@ -38,7 +38,17 @@ const params = new URLSearchParams(location.search);
 const TEST_MODE = params.has('test');
 // Quality tier: phones/tablets get 'medium' (no AO, lower resolution, lighter shadows) unless ?quality= says otherwise
 const IS_MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
-const QUALITY = params.get('quality') || (IS_MOBILE ? 'medium' : 'high');
+const qualityMenu = document.getElementById('quality');
+qualityMenu.value = params.get('quality');
+const QUALITY = qualityMenu.value || (IS_MOBILE ? 'medium' : 'high');
+qualityMenu.value = QUALITY;
+qualityMenu.addEventListener('change', () => {
+  const url = new URL(location.href);
+  url.searchParams.set('quality', qualityMenu.value);
+  location.assign(url);
+});
+const ULTRA = QUALITY === 'ultra';
+const DESKTOP = ULTRA || QUALITY === 'high';
 const log = (...a) => console.info('[app]', ...a);
 
 // ---------- helpers ----------
@@ -72,7 +82,7 @@ function sunDirection(hour) {
 
 function createRenderer() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: TEST_MODE });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY === 'high' ? 1.5 : 1.0));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, ULTRA ? 2 : DESKTOP ? 1.5 : 1.0));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.6;
@@ -99,9 +109,11 @@ class Atmosphere {
     const sc = this.sun.shadow.camera;
     sc.left = sc.bottom = -170; sc.right = sc.top = 170; sc.near = 1; sc.far = 1400;
     sc.updateProjectionMatrix();
-    this.sun.shadow.mapSize.setScalar(QUALITY === 'high' ? 2048 : 1024);
-    this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.06;
+    const resolution = ULTRA ? 4096 : DESKTOP ? 2048 : 1024;
+    this.sun.shadow.mapSize.setScalar(Math.min(renderer.capabilities.maxTextureSize, resolution));
+    this.sun.shadow.radius = ULTRA ? 1.6 : 1;
+    this.sun.shadow.bias = ULTRA ? -0.000085 : -0.0004;
+    this.sun.shadow.normalBias = ULTRA ? 0.035 : 0.06;
     scene.add(this.sun, this.sun.target);
     this.hemi = new THREE.HemisphereLight(0xd8dde6, 0x5a5040, 0.6);
     scene.add(this.hemi);
@@ -132,7 +144,15 @@ class Atmosphere {
       this.sun.intensity = 0.55;
       this.sunDir = new THREE.Vector3(0.4, 0.8, 0.3).normalize();
     }
-    this.hemi.intensity = 0.3 + 0.03 * day;
+    // Approximate diffuse bounce from warm paving on downward-facing surfaces.
+    if (ULTRA) {
+      this.right ??= new THREE.Vector3();
+      this.up ??= new THREE.Vector3();
+      this.right.crossVectors(this.sun.up, this.sunDir).normalize();
+      this.up.crossVectors(this.sunDir, this.right);
+    }
+    this.hemi.intensity = 0.3 + (ULTRA ? 0.19 : 0.03) * day;
+    if (ULTRA) this.hemi.groundColor.set(0x5a5040).lerp(new THREE.Color(0xb29e82), day);
     const dayFog = new THREE.Color(0xa9b9c6).lerp(new THREE.Color(0xe6c3a0), golden * 0.6);
     const fogColor = new THREE.Color(0x16223a).lerp(dayFog, day);
     this.scene.fog.color.copy(fogColor);
@@ -140,7 +160,7 @@ class Atmosphere {
     fogUniforms.uFogSunDir.value.copy(this.sunDir);
     fogUniforms.uFogSunColor.value.copy(day > 0.02 ? new THREE.Color(0xffc488).lerp(new THREE.Color(0xfff0dc), 1 - golden) : fogColor);
     this.scene.background = day > 0.02 ? null : fogColor;
-    this.renderer.toneMappingExposure = 0.62;
+    this.renderer.toneMappingExposure = ULTRA ? 0.62 - day * (0.045 - golden * 0.04) : 0.62;
     // environment map from the sky (or a dark night color)
     this.skyScene.clear();
     if (day > 0.02) {
@@ -155,17 +175,27 @@ class Atmosphere {
     this.envTarget?.dispose();
     this.envTarget = this.pmrem.fromScene(this.skyScene, 0);
     this.scene.environment = this.envTarget.texture;
-    this.scene.environmentIntensity = 0.12 + 0.02 * day;
+    this.scene.environmentIntensity = 0.12 + (ULTRA ? 0.055 : 0.02) * day;
     log('hour', hour.toFixed(2), 'elevation deg', THREE.MathUtils.radToDeg(elev).toFixed(1), 'night', this.night.toFixed(2));
   }
 
   follow(target) {
     // keep the shadow frustum around the viewer, snapped to texels to reduce shimmering
-    const texel = 340 / 2048;
-    const t = target.clone();
-    t.x = Math.round(t.x / texel) * texel; t.z = Math.round(t.z / texel) * texel;
-    this.sun.target.position.copy(t);
-    this.sun.position.copy(t).addScaledVector(this.sunDir, 600);
+    const shadow = this.sun.shadow;
+    const texel = (shadow.camera.right - shadow.camera.left) / shadow.mapSize.x;
+    // Snap in the light's image plane. World X/Z snapping still lets the
+    // projected shadow drift as the camera climbs a slope.
+    if (ULTRA) {
+      for (const axis of [this.right, this.up]) {
+        const d = target.dot(axis);
+        target.addScaledVector(axis, Math.round(d / texel) * texel - d);
+      }
+    } else {
+      target.x = Math.round(target.x / texel) * texel;
+      target.z = Math.round(target.z / texel) * texel;
+    }
+    this.sun.target.position.copy(target);
+    this.sun.position.copy(target).addScaledVector(this.sunDir, 600);
   }
 }
 
@@ -197,18 +227,19 @@ function buildMinimap(ground, onPick) {
 
 // Final look: gentle contrast curve, warm highlights / cool shadows, saturation and vignette (display space).
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uWarm: { value: 1 }, uNight: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uUltra: { value: Number(ULTRA) }, uWarm: { value: 1 }, uNight: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uWarm; uniform float uNight; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uUltra; uniform float uWarm; uniform float uNight; varying vec2 vUv;
     void main() {
       vec3 c = texture2D(tDiffuse, vUv).rgb;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = mix(vec3(l), c, 1.12 - 0.1 * uNight);
-      c = mix(c, c * c * (3.0 - 2.0 * c), 0.35);
+      float daylight = uUltra * (1.0 - uNight);
+      c = mix(vec3(l), c, 1.12 - 0.08 * daylight - 0.1 * uNight);
+      c = mix(c, c * c * (3.0 - 2.0 * c), 0.35 - 0.14 * daylight);
       vec3 shadowTint = vec3(0.92, 0.98, 1.06), lightTint = mix(vec3(1.0), vec3(1.06, 1.01, 0.92), uWarm);
-      c *= mix(shadowTint, lightTint, smoothstep(0.1, 0.8, l));
+      c *= mix(mix(shadowTint, lightTint, smoothstep(0.1, 0.8, l)), vec3(1.0), daylight * 0.55);
       vec2 d = vUv - 0.5;
-      c *= 1.0 - 0.32 * dot(d, d) * 2.0;
+      c *= 1.0 - (0.32 - 0.21 * daylight) * dot(d, d) * 2.0;
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
 };
@@ -242,7 +273,7 @@ async function main() {
   const terrainMesh = buildTerrain(city, ground, ortho);
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
   city.rambla = props.rambla;   // promenade outline: rambla paving in buildStreets
-  scene.add(...buildBuildings(city, ortho, uniforms), ...buildStreets(city), buildBalconies(city));
+  scene.add(...buildBuildings(city, ortho, uniforms), ...buildStreets(city, ULTRA), buildBalconies(city));
   const walls = retainingWalls(city, ground);
   if (walls) scene.add(...walls);
   const clouds = buildClouds();
@@ -259,7 +290,7 @@ async function main() {
   scene.add(...lights.meshes);
   const traffic = new Traffic(props.network || [], models, lights, Number(params.get('traffic') ?? 12), ground);
   if (traffic.meshes.length) scene.add(...traffic.meshes);
-  const people = new Pedestrians(props.walkways || [], Number(params.get('people') ?? (QUALITY === 'high' ? 160 : 70)));
+  const people = new Pedestrians(props.walkways || [], Number(params.get('people') ?? (DESKTOP ? 160 : 70)));
   scene.add(...people.meshes);
   const signs = resolveSigns(props.furniture);
   scene.add(...buildFurniture(signs.furniture), ...buildRoadSigns(ground, signs.posts));
@@ -282,8 +313,10 @@ async function main() {
   composer.addPass(new RenderPass(scene, camera));
   const quality = QUALITY;
   const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight, undefined,
-    { radius: 2.5, distanceExponent: 1.5, thickness: 2.0, scale: 1.2, samples: quality === 'high' ? 16 : 8 });
-  gtao.blendIntensity = 0.9;
+    ULTRA ? { radius: 1.35, distanceExponent: 1.8, thickness: 0.55, scale: 1.05, samples: 32 } :
+    { radius: 2.5, distanceExponent: 1.5, thickness: 2.0, scale: 1.2, samples: quality === 'high' ? 16 : 8 },
+    ULTRA ? { samples: 24, radius: 5, rings: 3 } : undefined);
+  gtao.blendIntensity = ULTRA ? 0.78 : 0.9;
   // leaf cards (alpha-tested), clouds and sky would show up as solid shapes in the AO depth/normal pass
   const renderOverride = gtao._renderOverride.bind(gtao);
   gtao._renderOverride = (...args) => {
@@ -303,7 +336,7 @@ async function main() {
   atmosphere.sky.userData.noAO = true;
   clouds.userData.noAO = true;
   scene.traverse((o) => {
-    if (o.name === 'tree-crowns') { o.userData.noAO = true; if (quality !== 'high') o.castShadow = false; }
+    if (o.name === 'tree-crowns') { o.userData.noAO = true; if (!DESKTOP) o.castShadow = false; }
   });
   log('quality', quality, 'pixel ratio', renderer.getPixelRatio());
 
@@ -414,7 +447,12 @@ async function main() {
     atmosphere.follow(camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(60)));
     clouds.userData.material.uniforms.uTime.value = elapsed;
     // medium/low: skip post-processing by day (MSAA from the renderer, no AO); bloom only at night
-    const usePost = !params.has('direct') && (quality === 'high' || atmosphere.night > 0.3);
+    const usePost = !params.has('direct') && (DESKTOP || atmosphere.night > 0.3);
+    // Account for the whole composer instead of only SMAA's last triangle.
+    if (TEST_MODE) {
+      renderer.info.autoReset = !usePost;
+      if (usePost) renderer.info.reset();
+    }
     if (usePost) composer.render(dt); else renderer.render(scene, camera);
     const yaw = mode === 'car' ? car.heading : drone.yaw;
     minimap(player.pos.x, player.pos.y, yaw);
