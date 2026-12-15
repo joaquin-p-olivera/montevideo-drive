@@ -294,11 +294,11 @@ async function main() {
   props.trees = props.trees.concat(fillerTrees(city, ground));
   setProgress('Cargando autos…');
   const models = await loadCarModels('./models');
-  const propSet = buildProps(props, ground, models);
+  const lights = new TrafficLights(props.lights || [], city.arrays, ground);
+  const propSet = buildProps(props, ground, models, lights.items);
   const probe = ULTRA && streetReflections(ground, atmosphere, uniforms.uNight, streetscape, surveyed, carMaterials, terrainMesh, propSet.meshes);
   if (!ULTRA) reflectSkyline(carMaterials.glass,ground,uniforms.uNight);
   scene.add(...propSet.meshes);
-  const lights = new TrafficLights(props.lights || [], city.arrays, ground);
   scene.add(...lights.meshes);
   const traffic = new Traffic(props.network || [], models, lights, Number(params.get('traffic') ?? 12), ground);
   if (traffic.meshes.length) scene.add(...traffic.meshes);

@@ -141,7 +141,7 @@ function barkMaterial() {
 // for driving and walking. Keep the bigger tree of any pair closer than MIN_SPACING, cap the crown
 // spread and lift every crown above a clearance (taller for big trees, like pruned street trees).
 const MIN_SPACING = 6.0, MAX_SPREAD = 4.6;
-export function pruneTrees(trees) {
+export function pruneTrees(trees, signals = []) {
   const order = trees.map((t, i) => i).sort((a, b) => trees[b][3] * trees[b][4] - trees[a][3] * trees[a][4]);
   const cell = MIN_SPACING, grid = new Map(), kept = [];
   const key = (x, y) => `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
@@ -161,7 +161,17 @@ export function pruneTrees(trees) {
   kept.sort((a, b) => a - b);
   return kept.map((i) => {
     const [x, y, z, h0, r0, kind] = trees[i];
-    const clearance = h0 > 12 ? 4.4 : 3.4;
+    let clearance = h0 > 12 ? 4.4 : 3.4;
+    // Prune only crowns intersecting the approach sightline. Keep surveyed
+    // trunk positions and avoid stretching shorter trees to mast height.
+    for (const l of signals) {
+      const dx=x-l.hx, dy=y-l.hy;
+      if (Math.abs(dx)>24 || Math.abs(dy)>24) continue;
+      const c=Math.cos(l.heading), s=Math.sin(l.heading);
+      const along=dx*c+dy*s;
+      if (along < -r0 || along > 16 || Math.abs(dx*s-dy*c)>Math.min(MAX_SPREAD,r0)+.5) continue;
+      clearance=Math.max(clearance,Math.min(h0-2.4,l.hz-z+1.1-.1*Math.max(0,along-5)));
+    }
     const h = Math.max(h0, clearance + 2.4);
     const r = Math.min(r0, MAX_SPREAD, 0.5 * h);
     return [x, y, z, h, r, kind, clearance];
@@ -338,7 +348,7 @@ function buildParkedCars(cars, models) {
   return meshes;
 }
 
-export function buildProps(props, ground, models = {}) {
+export function buildProps(props, ground, models = {}, signals = []) {
   const lamps = buildLamps(props.lamps, ground);
   // Montevideo street container: galvanized grey body, rounded lid, red/white reflective strips on the corners
   const tint = (g, rgb) => {
@@ -361,7 +371,7 @@ export function buildProps(props, ground, models = {}) {
   const container = mergeGeometries(cParts);
   const stops = buildBusStops(props.stops);
   const meshes = [
-    ...buildTrees(pruneTrees(props.trees), props.species),
+    ...buildTrees(pruneTrees(props.trees, signals), props.species),
     ...lamps.meshes,
     ...buildParkedCars(props.cars, models),
     buildBoxes(props.containers, container, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.55 })),
