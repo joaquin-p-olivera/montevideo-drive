@@ -1,4 +1,5 @@
 // Car models (procedural, or the Kenney Car Kit CC0 with ?kenney) split into instanceable parts: paint (per-instance color), body, front and rear lights.
+import { preparePlates, contactShade } from './car-finishes.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -6,7 +7,7 @@ import { buildCarModel } from './carmodels.js';
 
 export const CAR_MODELS = ['sedan', 'suv', 'van', 'truck', 'taxi'];
 export const CAR_COLORS = [0xe9e9e6, 0xb4b7ba, 0x16181b, 0x4b4e53, 0x9e1b1b, 0x1d3f75, 0xc9b99a, 0x2f4a3a];
-const PART_KEYS = ['paint', 'body', 'front', 'rear'];
+const PART_KEYS = ['paint', 'body', 'front', 'rear', 'glass', 'plate', 'contact'];
 
 // Kenney cars face -Z, are ~2.5 units long and sit on y = 0: turn them to face +X and scale to real size.
 const NORMALIZE = new THREE.Matrix4()
@@ -47,7 +48,7 @@ function splitModel(root) {
     }
   });
   const out = {};
-  for (const k of PART_KEYS) out[k] = parts[k].length ? mergeGeometries(parts[k]) : null;
+  for (const k of PART_KEYS) out[k] = parts[k]?.length ? mergeGeometries(parts[k]) : null;
   if (out.paint) out.paint.getAttribute('color').array.fill(1); // paint is tinted per instance
   return out;
 }
@@ -58,7 +59,11 @@ const PROCEDURAL = { sedan: 'sedan', suv: 'suv', van: 'van', truck: 'pickup', ta
 export async function loadCarModels(base = './models') {
   if (!location.search.includes('kenney')) {
     const models = {};
-    for (const name of CAR_MODELS) models[name] = buildCarModel(PROCEDURAL[name]);
+    preparePlates(carMaterials.plate);
+    for (const name of CAR_MODELS) {
+      models[name] = buildCarModel(PROCEDURAL[name]);
+      models[name].far = buildCarModel(PROCEDURAL[name], false);
+    }
     console.info('[cars] procedural models', Object.keys(models).join(', '));
     return models;
   }
@@ -77,7 +82,10 @@ export async function loadCarModels(base = './models') {
 }
 
 export const carMaterials = {
-  paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.45 }),
+  paint: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .29, metalness: .35, clearcoat: .85, clearcoatRoughness: .12 }),
+  glass: new THREE.MeshStandardMaterial({color:0x425565,roughness:.105,metalness:.55}),
+  contact: contactShade(),
+  plate: new THREE.MeshStandardMaterial({roughness:.45}),
   body: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.15 }),
   front: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: 0xfff1d6, emissiveIntensity: 0 }),
   rear: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: 0xff2010, emissiveIntensity: 0 }),
@@ -95,9 +103,14 @@ export class CarFleet {
     this.count = count;
     for (const k of PART_KEYS) {
       if (!model[k]) continue;
-      const m = new THREE.InstancedMesh(model[k], carMaterials[k], count);
-      m.castShadow = k !== 'front' && k !== 'rear';
-      m.receiveShadow = true;
+      const geometry=k==='plate' ? model[k].clone() : model[k];
+      if(k==='plate') geometry.setAttribute('plateIndex',new THREE.InstancedBufferAttribute(
+        Float32Array.from({length:count},(_,i)=>1+(i*23+count)%127),1));
+      const m = new THREE.InstancedMesh(geometry, carMaterials[k], count);
+      m.name='vehicle-'+k;
+      m.castShadow = ['paint','glass','body'].includes(k);
+      m.receiveShadow = k !== 'contact';
+      if(k === 'contact') m.userData.noAO=true;
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.frustumCulled = false;
       if (k === 'paint') this.paint = m;

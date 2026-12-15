@@ -254,11 +254,15 @@ function buildParkedCars(cars, models) {
   const meshes = [];
   for (const [name, list] of byModel) {
     if (!list.length) continue;
-    const fleet = new CarFleet(models[name], list.length, { colors: list.map((c) => MODEL_COLORS[c[4] % MODEL_COLORS.length]) });
+    const model=models[name];
+    for(const level of model.far ? [model,model.far] : [model]) {
+    const fleet = new CarFleet(level, list.length, { colors: list.map((c) => MODEL_COLORS[c[4] % MODEL_COLORS.length]) });
     list.forEach(([x, y, z, heading], i) => fleet.setPose(i, x, y, z + 0.02, heading));
     fleet.commit();
-    fleet.meshes.forEach((m) => { m.frustumCulled = true; m.computeBoundingSphere(); });
+    fleet.meshes.forEach((m) => { m.frustumCulled = true; m.computeBoundingSphere();
+      if (model.far) m.userData.vehicleLOD = level===model ? 'near' : 'far'; });
     meshes.push(...fleet.meshes);
+    }
   }
   return meshes;
 }

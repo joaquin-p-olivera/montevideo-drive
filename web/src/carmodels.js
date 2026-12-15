@@ -16,158 +16,142 @@ export const CAR_TYPES = {
   van: { L: 4.40, W: 1.76, H: 1.85, wb: 2.70, r: 0.31, sill: 0.34, belt: 1.05, hood: 0.98, deck: 1.80, cab: [-0.98, 0.42], shield: 0.55, back: 0.02, box: true },
 };
 
-const GLASS = [0.035, 0.045, 0.05];
-const TRIM = [0.06, 0.06, 0.065];
+const BLACK = [0.012,0.014,0.017], TRIM = [.033,.038,.044], SILVER = [.52,.54,.55], WHITE = [1,1,1];
 
-function setColor(g, rgb) {
-  const n = g.attributes.position.count, c = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) c.set(rgb, i * 3);
-  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+function part(geometry, color) {
+  const g = geometry.index ? geometry.toNonIndexed() : geometry;
+  g.deleteAttribute('uv');
+  const data = new Float32Array(g.attributes.position.count*3);
+  for(let i=0;i<data.length;i+=3) data.set(color,i);
+  g.setAttribute('color',new THREE.BufferAttribute(data,3));
   return g;
 }
 
-function clean(g) {
-  const out = g.index ? g.toNonIndexed() : g;
-  for (const k of Object.keys(out.attributes)) if (!['position', 'normal', 'color'].includes(k)) out.deleteAttribute(k);
-  return out;
+function box(w,h,d,x,y,z,color=BLACK) {
+  return part(new THREE.BoxGeometry(w,h,d).translate(x,y,z),color);
 }
 
-// Top of the body along x (m): hood, windshield, roof, rear window, deck.
-function topProfile(t, x) {
-  const hl = t.L / 2;
-  const xr = t.cab[0] * hl, xf = t.cab[1] * hl;   // roof extent
-  const roof = t.H;
-  if (t.box) {
-    if (x > xf + t.shield) return t.hood + (roof - t.hood) * 0.15 * Math.max(0, 1 - (x - xf - t.shield) / 0.6);
-    if (x > xf) return roof - (roof - t.hood) * ((x - xf) / t.shield) ** 1.3;
-    return roof - 0.05 * Math.max(0, (xr + 0.2 - x) / 0.2);
-  }
-  if (x >= xf + t.shield) {
-    const s = (x - xf - t.shield) / Math.max(hl - xf - t.shield, 0.1);
-    return t.hood - 0.1 * s * s;                       // hood dropping to the nose
-  }
-  if (x >= xf) return t.hood + (roof - t.hood) * (1 - ((x - xf) / t.shield) ** 1.15); // windshield
-  if (x >= xr) return roof - 0.04 * ((x - (xr + xf) / 2) / ((xf - xr) / 2)) ** 2;      // roof
-  if (x >= xr - t.back) return t.deck + (roof - t.deck) * (1 - ((xr - x) / t.back));  // rear window
-  const s = (xr - t.back - x) / Math.max(hl + xr - t.back, 0.1);
-  return t.deck - 0.08 * s * s;
-}
-
-function bodyGeometry(t) {
-  const hl = t.L / 2, hw = t.W / 2;
-  const NX = 26, NS = 20;
-  const pos = [], col = [], idx = [];
-  const xs = [];
-  for (let i = 0; i <= NX; i++) {
-    const u = i / NX;
-    xs.push(-hl + t.L * (0.5 - 0.5 * Math.cos(Math.PI * u))); // denser at the ends
-  }
-  const xBpillar = (t.cab[0] * hl + t.cab[1] * hl) / 2 + 0.1;
-  for (const x of xs) {
-    const e = Math.abs(x) / hl;
-    const plan = Math.pow(Math.max(1 - Math.pow(e, 7), 0), 0.25);       // rounded corners in plan
-    const bot = t.sill + 0.12 * Math.pow(e, 6);
-    let top = topProfile(t, x);
-    if (t.bed && x < t.cab[0] * hl - t.back) top = Math.min(top, t.belt - 0.05); // pickup bed sides
-    top = Math.max(top, bot + 0.05);
-    const yc = (top + bot) / 2, hy = (top - bot) / 2;
-    for (let k = 0; k < NS; k++) {
-      const a = (k / NS) * Math.PI * 2;
-      const c = Math.cos(a), s = Math.sin(a);
-      const n = 5.0;
-      const zz = Math.sign(c) * Math.pow(Math.abs(c), 2 / n);
-      const yy = Math.sign(s) * Math.pow(Math.abs(s), 2 / n);
-      let y = yc + hy * yy;
-      // tumblehome: the cabin narrows toward the roof
-      const above = Math.max(0, (y - t.belt) / Math.max(t.H - t.belt, 0.1));
-      const w = hw * plan * (1 - (t.box ? 0.06 : 0.16) * above) * (1 - 0.06 * Math.max(0, (t.belt - y) / t.belt) ** 2);
-      pos.push(x, y, w * zz);
-      // glazing: above the belt line, below the roof skin, except pillars and the very top
-      const roofLine = topProfile(t, x);
-      let glass = y > t.belt + 0.03 && y < roofLine - 0.06;
-      if (Math.abs(x - xBpillar) < 0.07 && Math.abs(zz) > 0.6) glass = false;               // B pillar
-      if (t.box && x < t.cab[1] * hl - 0.3 && Math.abs(zz) > 0.6) glass = false;            // van: blind cargo sides
-      if (t.bed && x < t.cab[0] * hl - t.back + 0.02) glass = false;
-      const onShield = x > t.cab[1] * hl && x < t.cab[1] * hl + t.shield - 0.05;
-      const onBack = !t.box && !t.bed && x < t.cab[0] * hl - 0.03 && x > t.cab[0] * hl - t.back + 0.03;
-      if (yy > 0.97 && hy > 0.2 && !onShield && !onBack) glass = false; // roof skin
-      col.push(...(glass ? GLASS : [1, 1, 1]));
-    }
-  }
-  for (let i = 0; i < NX; i++) {
-    for (let k = 0; k < NS; k++) {
-      const a = i * NS + k, b = i * NS + (k + 1) % NS, c = (i + 1) * NS + k, d = (i + 1) * NS + (k + 1) % NS;
-      idx.push(a, c, b, b, c, d);
-    }
-  }
-  // end caps
-  for (const [ring, flip] of [[0, true], [NX, false]]) {
-    const base = pos.length / 3;
-    let cx = 0, cy = 0;
-    for (let k = 0; k < NS; k++) { cx += pos[(ring * NS + k) * 3]; cy += pos[(ring * NS + k) * 3 + 1]; }
-    pos.push(cx / NS, cy / NS, 0); col.push(1, 1, 1);
-    for (let k = 0; k < NS; k++) {
-      const a = ring * NS + k, b = ring * NS + (k + 1) % NS;
-      if (flip) idx.push(base, a, b); else idx.push(base, b, a);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
+// Join two profiles sampled in the same order. Flip the winding on the
+// opposite flank, keeping smooth normals inside each stamped panel.
+function strip(first, second, flip, color=WHITE) {
+  const g=new THREE.BufferGeometry(), idx=[];
+  g.setAttribute('position',new THREE.Float32BufferAttribute([...first,...second].flat(),3));
+  for(let i=0,n=first.length;i<n-1;i++) idx.push(i,i+1,i+n, i+n,i+1,i+n+1);
+  g.setIndex(flip ? idx.reverse() : idx);
   g.computeVertexNormals();
-  return g.toNonIndexed();
+  return part(g,color);
 }
 
-function wheel(t, x, side) {
-  const tire = new THREE.CylinderGeometry(t.r, t.r, 0.21, 12).rotateX(Math.PI / 2);
-  const rim = new THREE.CylinderGeometry(t.r * 0.6, t.r * 0.6, 0.22, 8).rotateX(Math.PI / 2);
-  const z = side * (t.W / 2 - 0.16);
-  tire.translate(x, t.r, z);
-  rim.translate(x, t.r, z + side * 0.002);
-  return [setColor(clean(tire), [0.02, 0.02, 0.02]), setColor(clean(rim), [0.55, 0.56, 0.58])];
-}
-
-function box(w, h, d, x, y, z, rgb) {
-  return setColor(clean(new THREE.BoxGeometry(w, h, d).translate(x, y, z)), rgb);
-}
-
-export function buildCarModel(type) {
-  const t = CAR_TYPES[type];
-  const hl = t.L / 2, hw = t.W / 2;
-  const paint = [bodyGeometry(t)];
-  const body = [];
-  const ax = t.wb / 2 + (t.box ? 0.05 : 0.0);
-  for (const x of [ax - 0.08, -ax + 0.05]) for (const side of [1, -1]) body.push(...wheel(t, x, side));
-  // wheel arch shadows and sills
-  for (const x of [ax - 0.08, -ax + 0.05]) for (const side of [1, -1]) {
-    body.push(box(t.r * 2.3, 0.1, 0.05, x, t.r * 2 + 0.02, side * (hw - 0.03), TRIM));
-  }
-  // bumpers, grille, plates
-  const bumperY = t.sill + 0.12;
-  body.push(box(0.16, 0.26, t.W * 0.92, hl - 0.04, bumperY, 0, [0.09, 0.09, 0.1]));
-  body.push(box(0.16, 0.26, t.W * 0.92, -hl + 0.04, bumperY, 0, [0.09, 0.09, 0.1]));
-  body.push(box(0.05, 0.16, t.W * 0.5, hl + 0.02, t.hood - 0.22, 0, [0.04, 0.04, 0.045]));
-  body.push(box(0.02, 0.13, 0.4, hl + 0.05, bumperY, 0, [0.9, 0.9, 0.9]));
-  body.push(box(0.02, 0.13, 0.4, -hl - 0.05, bumperY + 0.15, 0, [0.9, 0.9, 0.9]));
-  // mirrors
-  const mx = t.cab[1] * hl + 0.05;
-  for (const side of [1, -1]) body.push(box(0.12, 0.12, 0.16, mx, t.belt + 0.08, side * (hw + 0.03), TRIM));
-  if (t.bed) {
-    // pickup bed floor and tailgate
-    const x0 = -hl + 0.05, x1 = t.cab[0] * hl - t.back - 0.05;
-    body.push(box(x1 - x0, 0.05, t.W * 0.86, (x0 + x1) / 2, t.belt - 0.45, 0, [0.07, 0.07, 0.07]));
-  }
-  // lights
-  const front = [], rear = [];
-  for (const side of [1, -1]) {
-    front.push(box(0.06, 0.12, 0.32, hl - 0.03, t.hood - 0.12, side * (hw - 0.3), [0.95, 0.95, 0.9]));
-    rear.push(box(0.06, t.box ? 0.5 : 0.14, 0.26, -hl + 0.02, (t.box ? t.belt : t.deck - 0.18), side * (hw - 0.22), [0.7, 0.05, 0.04]));
-  }
-  return {
-    paint: mergeGeometries(paint),
-    body: mergeGeometries(body),
-    front: mergeGeometries(front),
-    rear: mergeGeometries(rear),
+function wheel(body,x,z,r,side,near) {
+  const disc=(radius,width,offset,color,segments=near?28:12)=>{
+    const g=new THREE.CylinderGeometry(radius,radius,width,segments).rotateX(Math.PI/2);
+    body.push(part(g.translate(x,r,z+side*offset),color));
   };
+  disc(r,.213,0,BLACK);
+  disc(r*.65,.014,.108,near?TRIM:SILVER);
+  if(!near) return;
+  const face=z+side*.119;
+  for(const [radius,tube,color] of [[.86,.09,BLACK],[.64,.037,SILVER]]) {
+    body.push(part(new THREE.TorusGeometry(r*radius,r*tube,4,24).translate(x,r,face),color));
+  }
+  for(let i=0;i<7;i++){
+    const a=i*2*Math.PI/7;
+    const spoke=new THREE.BoxGeometry(r*.113,r*.52,.025).translate(.007,r*.36,0);
+    body.push(part(spoke.rotateZ(a).translate(x,r,face),SILVER));
+  }
+  disc(r*.18,.029,.12,SILVER,12);
+  disc(r*.095,.009,.137,TRIM,10);
+}
+
+// Local +X is forward. Separate glass panels keep their tint when the
+// instanced paint color changes. The far version keeps the same silhouette.
+export function buildCarModel(type,near=true) {
+  const t=CAR_TYPES[type], l=t.L/2, w=t.W/2;
+  const paint=[],body=[],glass=[],front=[],rear=[],plate=[];
+  const axles=[-t.wb/2,t.wb/2];
+  const belt=t.belt, low=t.sill*.68;
+  const width=x=>w*(1-.105*Math.pow(Math.abs(x/l),10));
+  const shoulder=x=>belt-(x>0?.14:.055)*Math.pow(Math.abs(x/l),4);
+  const stations=[-l,-l+.09,-l+.25,0,l-.25,l-.09,l];
+  for(const x of axles){
+    stations.push(x-t.r-.065,x+t.r+.065); const count=near?14:6;
+    for(let i=0;i<=count;i++) stations.push(x+(t.r+.049)*Math.cos(Math.PI*i/count));
+  }
+  stations.sort((a,b)=>a-b);
+  const fender=x=>{
+    const dx=Math.abs(Math.abs(x)-t.wb/2);
+    return dx<=t.r+.0491 ? t.r+Math.sqrt(Math.max(0,(t.r+.049)**2-dx**2)) : low;
+  };
+  const roofRear=t.cab[0]*l,roofFront=t.cab[1]*l;
+  const back=Math.max(-l,roofRear-t.back), windshield=roofFront+t.shield;
+  const roofWidth=w*(t.box?.94:.82);
+  for(const s of [-1,1]){
+    const line=(y,z)=>stations.map(x=>[x,y(x),s*z(x)]);
+    const bottom=line(fender,x=>width(x)-.028);
+    const crease=line(x=>shoulder(x)-.052,width);
+    const edge=line(shoulder,x=>width(x)-.046);
+    paint.push(strip(bottom,crease,s<0),strip(crease,edge,s<0));
+    body.push(strip(bottom,line(fender,x=>width(x)-.23),s>0,BLACK));
+    for(const x of axles) wheel(body,x,s*(width(x)-.132),t.r,s,near);
+    body.push(box(t.wb-2*t.r-.07,.086,.062,0,low,s*(w-.052),TRIM));
+    // Split windscreen, side glass and roof at the actual window belt.
+    const rearBase=[back,shoulder(back),s*(width(back)-.046)];
+    const frontBase=[windshield,shoulder(windshield),s*(width(windshield)-.046)];
+    const rearTop=[roofRear,t.H-.05,s*roofWidth], frontTop=[roofFront,t.H-.05,s*roofWidth];
+    const pillar=t.box?roofFront-.72:(roofRear+roofFront)*.5;
+    const sidePoint=(x,top)=>[x,top?t.H-.05:shoulder(x),s*(top?roofWidth:width(x)-.046)];
+    const lower=[rearBase,sidePoint(back+.09,false),sidePoint(pillar-.055,false),sidePoint(pillar+.055,false),sidePoint(windshield-.078,false),frontBase];
+    const upper=[rearTop,sidePoint(roofRear+.12,true),sidePoint(pillar-.055,true),sidePoint(pillar+.055,true),sidePoint(roofFront-.065,true),frontTop];
+    [paint,t.box?paint:glass,body,glass,paint].forEach((target,i)=>{
+      target.push(strip(lower.slice(i,i+2),upper.slice(i,i+2),s<0,target===body?BLACK:WHITE));
+    });
+    const mirrorX=windshield-.24;
+    body.push(box(.14,.055,.17,mirrorX,belt+.045,s*w,TRIM));
+    paint.push(box(.145,.107,.178,mirrorX,belt+.09,s*(w+.098),WHITE));
+    if(near){
+      body.push(box(.125,.078,.012,mirrorX,belt+.09,s*(w+.19),TRIM));
+      body.push(box(t.wb-.3,.026,.032,0,belt-.028,s*(w-.012),TRIM));
+      for(const x of [pillar,back+.12,...(t.box?[]:[windshield-.08])]){
+        const start=fender(x)+.036, end=shoulder(x)-.058;
+        const offset=y=>width(x)-.028*(1-(y-fender(x))/(end-fender(x)))+.002;
+        body.push(strip([[x,start,s*offset(start)],[x+.012,start,s*offset(start)]],
+          [[x,end,s*offset(end)],[x+.012,end,s*offset(end)]],s<0,TRIM));
+      }
+      for(const x of [pillar+.19,...(t.box?[]:[back+.34])])
+        body.push(box(.156,.032,.033,x,shoulder(x)-.125,s*width(x),SILVER));
+    }
+  }
+  // Crown the roof, bonnet and deck across their width.
+  const section=(x,y,rise,half)=>[-1,-.83,0,.83,1].map(q=>[x,y+rise*(1-q*q),q*half]);
+  const deck=x=>section(x,shoulder(x),.025,width(x)-.046);
+  const top=x=>section(x,t.H-.05,.05,roofWidth);
+  const join=(target,a,b)=>target.push(strip(a,b,false));
+  join(paint,deck(-l),deck(back));
+  join(t.box||t.bed?paint:glass,deck(back),top(roofRear));
+  join(paint,top(roofRear),top(roofFront));
+  join(glass,top(roofFront),deck(windshield));
+  join(paint,deck(windshield),deck(l));
+  for(const s of [-1,1]){
+    const x=s*l,h=shoulder(x);
+    paint.push(strip(section(x,low,0,width(x)-.028),deck(x),s>0));
+    body.push(box(.078,.102,t.W*.89,x,low+.03,0,TRIM));
+    body.push(box(.04,.166,.55,x+s*.025,low+.194,0,BLACK));
+    plate.push(new THREE.PlaneGeometry(.514,.122).rotateY(s*Math.PI/2).translate(x+s*.048,low+.194,0));
+    for(const side of [-1,1]){
+      const z=side*(width(x)-.213);
+      body.push(box(.056,.183,.39,x,h-.115,z,TRIM));
+      (s>0?front:rear).push(box(.042,.112,.334,x+s*.022,h-.107,z,s>0?[.84,.89,.96]:[.68,.014,.018]));
+      if(near){
+        body.push(box(.022,.028,.309,x+s*.044,h-.125,z,s>0?SILVER:[.98,.25,.075]));
+        body.push(box(.028,.09,.152,x+s*.028,low+.165,z,BLACK));
+      }
+    }
+  }
+  body.push(box(.069,.175,.745,l+.008,shoulder(l)-.13,0,BLACK));
+  if(near) for(let i=0;i<4;i++) body.push(box(.01,.013,.711,l+.048,shoulder(l)-.191+i*.043,0,i===3?SILVER:TRIM));
+  body.push(box(.035,.02,.34,-l-.02,shoulder(-l)-.12,0,SILVER));
+  const result={};
+  for(const [name,parts] of Object.entries({paint,glass,body,front,rear,plate})) result[name]=mergeGeometries(parts);
+  if(near) result.contact=new THREE.PlaneGeometry(t.L*1.12,t.W*1.28).rotateX(-Math.PI/2).translate(0,.018,0);
+  return result;
 }
