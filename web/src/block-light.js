@@ -53,16 +53,16 @@ const ambient = /* glsl */ `
   // sample slightly in front of a wall is on the street side of the grid.
   vec4 localLight=texture2D(blockLight,horizonUV);
   float foliage=localLight.a*(1.-smoothstep(2.,10.,altitude));
-  float openSky=(1.-.75*enclosure)*(1.-.76*foliage);
-  float vertical=1.-max(blockNormal.y,0.);
+  float openSky=(1.-.75*enclosure)*(1.-.63*foliage);
+  float vertical=1.-max(blockFacing.y,0.);
   float groundReach=1.-smoothstep(1.5,16.,altitude);
   float toe=(1.-smoothstep(.0,1.25,altitude))*vertical;
   // Attenuate only skylight. Keep direct shadows, street lamps and
   // storefront emission independent of the indirect lighting estimate.
-  reflectedLight.indirectDiffuse *= (.10+.90*openSky)*(1.-.36*toe);
+  reflectedLight.indirectDiffuse *= (.16+.84*openSky)*(1.-.36*toe);
   reflectedLight.indirectSpecular *= .27+.73*openSky;
   vec3 blockBounce=blockSun*localLight.rgb*(.064+.36*vertical);
-  blockBounce+=vec3(.043,.041,.039)*vertical*openSky*(1.-blockNight);
+  blockBounce+=vec3(.058,.054,.049)*vertical*openSky*(1.-blockNight);
   reflectedLight.indirectDiffuse += diffuseColor.rgb*blockBounce*groundReach*(1.-.54*toe);
 
 `;
@@ -107,7 +107,7 @@ export function lightBlock(material, uniforms, kind) {
       `);
       shader.fragmentShader='varying float aboveRoot;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
-        diffuseColor.rgb*=mix(vec3(.32,.29,.24),vec3(1.),smoothstep(.04,.95,aboveRoot));
+        diffuseColor.rgb*=mix(vec3(.52,.46,.38),vec3(1.),smoothstep(.04,.95,aboveRoot));
       `);
       return;
     }
