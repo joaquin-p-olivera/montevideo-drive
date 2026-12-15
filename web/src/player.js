@@ -1,3 +1,4 @@
+import { nextCarSpeed } from './car-speed.mjs';
 import { RollingWheels } from './rolling-wheels.js';
 import { wheelPose } from './wheel-contact.js';
 // Player controllers: free-flying drone and an arcade car, both colliding with terrain and buildings.
@@ -164,12 +165,8 @@ export class Car {
     const throttle = input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']);
     const steerIn = input.axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']);
     const brake = input.down('Space');
-    const maxV = input.down('ShiftLeft', 'ShiftRight') ? 33 : 19;
-    if (throttle > 0) this.v += (this.v < 0 ? 14 : 6.5) * dt;
-    else if (throttle < 0) this.v -= (this.v > 0 ? 14 : 4) * dt;
-    else this.v -= Math.sign(this.v) * Math.min(Math.abs(this.v), 2.5 * dt);
-    if (brake) this.v -= Math.sign(this.v) * Math.min(Math.abs(this.v), 20 * dt);
-    this.v = THREE.MathUtils.clamp(this.v, -7, maxV);
+    const boost = input.down('ShiftLeft', 'ShiftRight');
+    this.v = nextCarSpeed(this.v, dt, throttle, brake, boost);
     this.steer += (steerIn - this.steer) * Math.min(1, dt * 6);
     const turnRate = this.steer * Math.min(1, Math.abs(this.v) / 4) * (1.25 - Math.min(Math.abs(this.v) / 50, 0.6));
     const newHeading = this.heading + turnRate * dt * Math.sign(this.v || 1);
