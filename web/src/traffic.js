@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAR_COLORS, CAR_MODELS, CarFleet } from './cars.js';
+import { streetRules } from './street-rules.js';
 import { toThree } from './world.js';
 
 // Temporary free-flow mode. Rendering and AI must agree on the same phase.
@@ -21,37 +22,101 @@ function phase(t, axis) {
 
 // ---------- traffic lights ----------
 
+// One indexed assembly per head. The open bottom of each hood keeps
+// the lens visible from below, including from a car at the stop line.
+function signalHead() {
+  const parts = [new THREE.BoxGeometry(.32, .94, .26)];
+  for (const y of [-.3, 0, .3]) {
+    parts.push(new THREE.RingGeometry(.10, .133, 20).translate(0,y,.14),
+      new THREE.CylinderGeometry(.129,.129,.16,12,1,true,Math.PI/2,Math.PI)
+        .rotateX(Math.PI/2).translate(0,y,.21));
+  }
+  return mergeGeometries(parts);
+}
+
+function mastArm() {
+  // Unit span, scaled along X. Hanger meets the top of the head at -0.13 m.
+  const brace = new THREE.BufferGeometry();
+  brace.setAttribute('position', new THREE.Float32BufferAttribute([0,0,0, .13,0,0, 0,-.53,0],3));
+  brace.setIndex([0,1,2]);
+  brace.computeVertexNormals();
+  brace.setAttribute('uv', new THREE.Float32BufferAttribute([0,0,1,0,0,1],2));
+  return mergeGeometries([
+    new THREE.CylinderGeometry(.055,.055,1,10).rotateZ(Math.PI/2).translate(.5,0,0),
+    new THREE.BoxGeometry(.02,.18,.105).translate(1,-.08,0), brace,
+  ]);
+}
+
+// Intersect a transverse line through the post with the same asphalt and
+// concrete triangles used for rendering. The street graph alone misses
+// medians and changes in width near corners. Run once at scene creation.
+function roadSection(a, x, y, dx, dy) {
+  const p = a.road_pos, spans = [];
+  for (const idx of [a.road_idx, a.road_concrete_idx]) {
+    if (!idx) continue;
+    for (let i=0; i<idx.length; i+=3) {
+      const u=3*idx[i], v=3*idx[i+1], w=3*idx[i+2];
+      if (Math.min(p[u],p[v],p[w]) > x+25 || Math.max(p[u],p[v],p[w]) < x-25 ||
+          Math.min(p[u+1],p[v+1],p[w+1]) > y+25 || Math.max(p[u+1],p[v+1],p[w+1]) < y-25) continue;
+      const cuts = [];
+      for (let k=0; k<3; k++) {
+        const j=3*idx[i+k], b=3*idx[i+(k+1)%3];
+        const ax=p[j]-x, ay=p[j+1]-y, bx=p[b]-x, by=p[b+1]-y;
+        const h=ax*dy-ay*dx, f=bx*dy-by*dx;
+        if ((h>0) === (f>0)) continue;
+        const t=h/(h-f);
+        cuts.push((ax+t*(bx-ax))*dx+(ay+t*(by-ay))*dy);
+      }
+      if (cuts.length===2) spans.push(cuts.sort((a,b)=>a-b));
+    }
+  }
+  const merged = [];
+  for (const [lo,hi] of spans.sort((a,b)=>a[0]-b[0])) {
+    const last=merged.at(-1);
+    if (last && lo <= last[1]+.02) last[1]=Math.max(last[1],hi);
+    else merged.push([lo,hi]);
+  }
+  return merged;
+}
+
+function placeSignal(l, arrays, ground) {
+  // Mid-block crossings use the opposite curb (street_details.midblock_signals).
+  const side = l.group >= 1000 ? -1 : 1;
+  const dx = -side*Math.sin(l.heading), dy = side*Math.cos(l.heading);
+  const spans = roadSection(arrays,l.x,l.y,dx,dy);
+  const span = spans.find(([lo,hi]) => hi>0 && hi-lo>2 && lo<4);
+  let reach = 0;
+  if (span) {
+    const [lo,hi] = span;
+    // A post in a paved median or flared crossing moves to the outside
+    // curb of the approaching carriageway. Keep its head over that lane.
+    if (lo <= 0) {
+      const shift = l.group >= 1000 ? lo-.9 : hi+.9;
+      l.x += dx*shift;
+      l.y += dy*shift;
+      l.z = ground.heightAt(l.x,l.y);
+      reach = -Math.sign(shift)*Math.min(6.5,.9+(hi-lo)*.25);
+    } else {
+      reach = Math.min(6.5,lo+(hi-lo)*.60);
+    }
+  }
+  l.arm = Math.abs(reach);
+  l.hx = l.x + dx*reach;
+  l.hy = l.y + dy*reach;
+  l.hz = l.z + (l.arm ? 5.1 : 3.75);
+}
+
 export class TrafficLights {
-  constructor(lights, network = []) {
+  constructor(lights, arrays, ground) {
     this.items = lights.map(([x, y, z, heading, group, axis]) => ({ x, y, z, heading, group, axis, offset: (group * 7.3) % CYCLE }));
     const n = this.items.length;
-    // On wide avenues the signal hangs from a mast arm over the lanes (Rambla, Rivera, Solano Lopez in the
-    // Mapillary photos); elsewhere it sits on top of a 4.2 m post.
-    const widthAt = (x, y) => {
-      let best = 12, w = 0, two = true;
-      for (const r of network) for (let i = 1; i < r.pts.length; i++) {
-        const [ax, ay] = r.pts[i - 1], [bx, by] = r.pts[i];
-        const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
-        const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
-        const d = Math.hypot(ax + u * dx - x, ay + u * dy - y) - r.width / 2;
-        if (d < best) { best = d; w = r.width; two = r.two_way; }
-      }
-      return [w, two];
-    };
-    for (const l of this.items) {
-      // the approach half of a two-way street, or a whole one-way carriageway (the divided Rambla)
-      const [w, two] = widthAt(l.x, l.y);
-      const lanes = two ? w * 0.5 : w;
-      l.arm = lanes >= 6 ? Math.min(Math.max(lanes - 1.2, 3.0), 6.5) : 0;
-      const left = [-Math.sin(l.heading), Math.cos(l.heading)];   // over the approach lanes
-      l.hx = l.x + left[0] * l.arm; l.hy = l.y + left[1] * l.arm;
-      l.hz = l.z + (l.arm ? 5.1 : 3.75);
-    }
+    for (const l of this.items) placeSignal(l, arrays, ground);
     const masts = this.items.filter((l) => l.arm);
-    const dark = new THREE.MeshStandardMaterial({ color: 0x2b2f33, roughness: 0.6, metalness: 0.4 });
+    const dark = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, color: 0x2b2f33, roughness: 0.6, metalness: 0.4 });
     this.poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.09, 1, 8).translate(0, 0.5, 0), dark, n);
-    this.heads = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.95, 0.28), dark, n);
-    this.arms = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.1, 0.1).translate(0.5, 0, 0), dark, Math.max(masts.length, 1));
+    this.heads = new THREE.InstancedMesh(signalHead(), dark.clone(), n);
+    this.arms = new THREE.InstancedMesh(mastArm(), dark, Math.max(masts.length, 1));
+    this.heads.material.color.set(0xffffff);
     this.arms.count = masts.length;
     const lamp = new THREE.CircleGeometry(0.1, 12);
     this.lamps = ['red', 'yellow', 'green'].map((c, k) => {
@@ -64,18 +129,22 @@ export class TrafficLights {
     let a = 0;
     this.items.forEach((l, i) => {
       // local +Z (lamp face) must point along the signal heading
-      const dir = new THREE.Vector3(-Math.cos(l.heading), 0, Math.sin(l.heading)); // face the approaching traffic
+      const dir = new THREE.Vector3(Math.cos(l.heading), 0, -Math.sin(l.heading)); // face the approaching traffic
       q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
       const poleH = l.arm ? 5.8 : 4.2;
       mtx.compose(toThree(l.x, l.y, l.z), q, new THREE.Vector3(1, poleH, 1));
       this.poles.setMatrixAt(i, mtx);
       mtx.compose(toThree(l.hx, l.hy, l.hz), q, one);
       this.heads.setMatrixAt(i, mtx);
+      // Ochre casings on the Rambla (Mapillary 1564504251822543, 1997817994231226)
+      // and at Rivera / Solano (March 2025 street reference).
+      const ochre = l.group === 86 || l.group === 90 || l.group === 34;
+      this.heads.setColorAt(i, new THREE.Color(ochre ? 0xd69743 : 0x343638));
       for (const m of this.lamps) m.setMatrixAt(i, mtx);
       if (l.arm) {
         const ang = Math.atan2(l.hy - l.y, l.hx - l.x);
         const qa = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang);
-        mtx.compose(toThree(l.x, l.y, l.z + 5.7), qa, new THREE.Vector3(l.arm + 0.1, 1, 1));
+        mtx.compose(toThree(l.x, l.y, l.z + 5.7), qa, new THREE.Vector3(l.arm, 1, 1));
         this.arms.setMatrixAt(a++, mtx);
       }
     });
@@ -132,7 +201,7 @@ function buildGraph(network) {
     const a = node(pts[0]), b = node(pts[pts.length - 1]);
     const lane = r.lane != null ? r.lane : r.median > 0.5 ? r.median / 2 + r.width / 2 : (r.two_way ? Math.min(r.width / 4, 2.2) : 0);
     const speed = r.major ? 11 : 7.5;
-    const e = { pts, lengths, length: lengths[lengths.length - 1], a, b, lane, speed, two_way: r.two_way };
+    const e = { rules: streetRules(r), pts, lengths, length: lengths[lengths.length - 1], a, b, lane, speed, two_way: r.two_way };
     edges.push(e);
     a.out.push({ edge: e, forward: true });
     if (r.two_way || r.median > 0.5) b.out.push({ edge: e, forward: false });

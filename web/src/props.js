@@ -1,4 +1,5 @@
 // Instanced street props: trees, street lamps (+ night light pools), parked cars, containers, bus stops (busstops.js).
+import { clearVerdiApproach } from './road-signs.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toThree } from './world.js';
@@ -245,9 +246,11 @@ function buildBoxes(items, geo, mat) {
 
 function buildParkedCars(cars, models) {
   const names = CAR_MODELS.filter((n) => n !== 'taxi' && models[n]);
-  if (!names.length) return buildCars(cars);
+  if (!names.length) return buildCars(cars.filter(clearVerdiApproach));
   const byModel = new Map(names.map((n) => [n, []]));
-  cars.forEach((c, i) => byModel.get(names[(i * 7 + c[4]) % names.length]).push(c));
+  cars.forEach((c, i) => {
+    if (clearVerdiApproach(c)) byModel.get(names[(i * 7 + c[4]) % names.length]).push(c);
+  });
   const meshes = [];
   for (const [name, list] of byModel) {
     if (!list.length) continue;

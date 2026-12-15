@@ -1,3 +1,4 @@
+import { buildRoadSigns, resolveSigns } from './road-signs.js';
 // Buceo web demo: entry point (renderer, sky and time of day, UI, main loop).
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
@@ -254,13 +255,14 @@ async function main() {
   const models = await loadCarModels('./models');
   const propSet = buildProps(props, ground, models);
   scene.add(...propSet.meshes);
-  const lights = new TrafficLights(props.lights || [], props.network || []);
+  const lights = new TrafficLights(props.lights || [], city.arrays, ground);
   scene.add(...lights.meshes);
   const traffic = new Traffic(props.network || [], models, lights, Number(params.get('traffic') ?? 12), ground);
   if (traffic.meshes.length) scene.add(...traffic.meshes);
   const people = new Pedestrians(props.walkways || [], Number(params.get('people') ?? (QUALITY === 'high' ? 160 : 70)));
   scene.add(...people.meshes);
-  scene.add(...buildFurniture(props.furniture));
+  const signs = resolveSigns(props.furniture);
+  scene.add(...buildFurniture(signs.furniture), ...buildRoadSigns(ground, signs.posts));
   scene.add(buildMedians(props.medians, ground));
   scene.add(buildCables(props.cables));
   scene.add(...buildBuildingDetails(props.bdetails));

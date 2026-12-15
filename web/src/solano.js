@@ -183,6 +183,14 @@ export function pruneSolanoHouses(houses, surveyed = [], ground) {
     out.gates.push([...at(-61.52,8.34),angle,3.65,1], [...at(-66.6,8.34),angle,1.94,0]);
     out.fences.push([...at(-65.55,8.34),...at(-63.42,8.34),1,.83,.79,.66]);
   }
+  if (anchors.includes(1048)) {
+    // Raised garden wall either side of the covered pedestrian gate.
+    for (const [i,f] of out.fences.entries()) {
+      if (near(f[0],f[1],-70.37,8.23) || near(f[0],f[1],-73.66,8.17)) {
+        out.fences[i] = [...f.slice(0,6),0,.62,.55,.50];
+      }
+    }
+  }
   if (anchors.includes(1201)) {
     // Mapillary 479488139994010: two clipped hedges flank the entrance.
     out.fences = out.fences.filter(([x,y])=>!near(x,y,-49.9,-9.2) && !near(x,y,-54.8,-9.3));
@@ -985,7 +993,7 @@ function gableHouse(box, bay, w, sign, threshold) {
   box(mid,entry-.4,.01,w,6.91-entry,1.72,plaster);
   bay(mid,entry+.18,w-.6,2.21,.91,3);
   box(mid,3.92,1.04,w+.12,.16,1.04,ivory);
-  box(mid,4.08,1.47,w,.48,.13,plaster);
+  box(mid,4.08,1.47,w,.73,.13,plaster);
   bay(mid,4.32,w-.52,1.92,.91,2);
   grille(box,mid,4.47,1.57,w-.12,.83,.19);
   for (const side of [-1,1]) {
@@ -998,6 +1006,24 @@ function gableHouse(box, bay, w, sign, threshold) {
     box(w*(j+.5)/12,6.50,.01,w/12+.002,rise+.035,1.72,plaster);
   }
   box(mid,6.48,.94,.11,.19,.12,steel);
+  // Mapillary 463971901379886. Project the gate in the fence plane
+  // into this wall's slightly oblique frame.
+  const gate = 1.37;
+  for (const side of [-1,1]) {
+    box(gate+side*.68,entry-.4,4.59-side*.15,.21,2.74,.21,ivory);
+    box(gate+side*.48,entry+2.49,4.22,1.06,.12,1.49,tile,METAL,-side*.31);
+  }
+  box(gate,entry+2.28,4.22,1.92,.13,1.48,ivory);
+  box(gate,entry+2.38,4.22,1.08,.16,1.38,plaster);
+  // Dark recessed jambs around the balcony opening.
+  for (const side of [-1,1]) box(mid+side*(mid-.24),4.39,1.0,.08,1.78,.06,0x302725);
+  box(mid,4.32,1.05,w-.4,.07,.11,ivory);
+  box(mid,6.14,1.05,w-.4,.07,.11,ivory);
+}
+
+function tileBrow(box,u,z,depth) {
+  box(u,z,depth,2.28,.115,.61,0x824c37);
+  for (let j=-5;j<=5;j++) box(u+j*.20,z-.045,depth+.03,.12,.115,.65,0xa3694a);
 }
 
 function archHouse(box, bay, w) {
@@ -1005,16 +1031,31 @@ function archHouse(box, bay, w) {
   // ahead of the wall plane. Keep the window trim clear of those vertices.
   box(w/2,-.2,.7,w,7.37,1.48,0xcebf9e);
   for (const u of [2.19,6.45]) {
-    bay(u,4.24,1.24,1.82,1.52,2);
+    bay(u,4.24,1.04,1.58,1.52,2);
+    for (const side of [-1,1]) box(u+side*.55,4.2,1.62,.08,1.68,.1,0x684536);
+    box(u,5.81,1.62,1.18,.08,.1,0x684536);
     // Raised stucco outlines below the upper windows.
     for (const side of [-1,1]) {
       box(u+side*1.2,3.68,1.48,.074,2.68,.09,ivory);
-      for (let i=0;i<4;i++) box(u+side*(1.04-i*.295),3.64-i*.10,1.48,.31,.115,.09,ivory);
+      box(u+side*.95,3.64,1.48,.57,.08,.09,ivory);
+      box(u+side*.42,3.44,1.48,.72,.09,.09,ivory,0,side*.59);
     }
     box(u,3.22,1.48,.20,.17,.09,ivory);
     box(u,4.11,1.62,1.7,.15,.37,ivory);
-    box(u,6.22,1.69,1.97,.15,.56,0x875641);
+    tileBrow(box,u,6.22,1.69);
   }
+  // Low curved crown over the right window, pierced vent on the left.
+  for (let j=-6; j<=6; j++) {
+    const h=.49*(1-(j/7)**2);
+    box(2.19+j*.112,7.13,1.25,.113,h+.06,.42,0xcebf9e);
+  }
+  box(2.19,6.96,1.51,.31,.31,.1,0x9d856b,0,Math.PI/4);
+  box(2.19,7.03,1.58,.17,.17,.09,ivory,0,Math.PI/4);
+  box(6.45,6.56,1.46,1.15,.30,.065,shadow);
+  for (let j=-2; j<=2; j++) {
+    box(6.45+j*.2,6.56,1.51,.046,.3,.04,steel,METAL,.52);
+  }
+  tileBrow(box,2.19,2.91,1.86);
   bay(2.19,.93,2.36,1.85,1.54,3);
   grille(box,2.19,.87,1.78,2.4,1.98);
   box(6.45,.1,1.56,1.91,2.3,.18,0x49372c);

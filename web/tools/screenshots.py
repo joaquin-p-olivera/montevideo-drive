@@ -19,6 +19,20 @@ OUT = Path(__file__).resolve().parent.parent / "shots"
 
 # name -> list of JS calls run before the screenshot
 VIEWS = {
+    "brazo_rivera": ["app.eye(-86,177,2,-96,185,4)"],
+    "brazo_rambla": ["app.eye(60,-57,2,74,-49,4)"],
+    "ceda_verdi": ["app.eye(-50.5,108.7,2.2,-39,114,1.9)"],
+    "ceda_asamblea": ["app.eye(-412,110,2,-418,104,2)"],
+    "limite_rivera": ["app.eye(312,436,2,305.83,436.23,2)"],
+    "limite_rambla": ["app.eye(365,65.6,1.9,373,62,2)"],
+    "limite_batlle": ["app.eye(-455,126,1.8,-464.6,131.5,2)"],
+    "limite_batlle_sur": ["app.eye(-535,208,1.9,-530,204,2)"],
+    "ceda_velazco_rivera": ["app.eye(206,404,1.8,208,391,2)"],
+    "acceso_9_junio": ["app.eye(307,95,2,301,76,1.8)"],
+    "ceda_velazco_verdi": ["app.eye(251,310,1.8,256.17,299.86,2)"],
+    "ceda_ramos": ["app.eye(-210,388,1.8,-219.13,382.96,2)"],
+    "ceda_arrascaeta": ["app.eye(94,234,1.9,98.38,228.34,2)"],
+    "ceda_ramos_oeste": ["app.eye(-239,358,1.9,-231.29,361.82,2)"],
     "detalle_seto": ["app.eye(-1.5,74,2.5,-13.6,65.1,2.4)"],
     "detalle_arco": ["app.eye(3.2,62.6,2.5,14.5,70.9,3.6)"],
     "detalle_brisas": ["app.eye(-67.3,163.4,2.3,-77,156.3,2.6)"],
