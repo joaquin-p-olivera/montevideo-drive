@@ -13,6 +13,8 @@ from PIL import Image, ImageChops, ImageStat
 from playwright.sync_api import sync_playwright
 
 CAMERAS = {
+    "ramos_sur": [-398, 242, 2.2, -420, 209, 3.5],
+    "verdi_ladrillo": [367, 346, 2.4, 377.8, 335.5, 5.8],
     "rivera_arrascaeta": [47, 293, 2, 23, 258, 7],
     "asturias": [149, 348, 2, 133, 319, 5],
     "pasaje": [-30, 369, 2, -55, 333, 6],

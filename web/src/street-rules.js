@@ -60,3 +60,17 @@ export function orientParked(cars, network) {
     return flip && runner-closest>1 ? [x,y,z,angle+(angle>0?-Math.PI:Math.PI),...rest] : car;
   });
 }
+
+// Reserve a boarding space for a 12 m bus, allowing another 2 m for
+// the end of a parked vehicle. +X in the stop frame points off the curb.
+// This is a rendering clearance, not a surveyed no-parking restriction.
+export function blocksBusStop([x,y,,angle], stops) {
+  return stops.some(([sx,sy,,heading])=>{
+    const dx=x-sx, dy=y-sy;
+    if (Math.abs(dx)>10 || Math.abs(dy)>10) return false;
+    const c=Math.cos(heading), s=Math.sin(heading);
+    const across=c*dx+s*dy;
+    return across>0 && across<5.25 && Math.abs(c*dy-s*dx)<8 &&
+      Math.abs(Math.cos(heading-angle))<.35;
+  });
+}
