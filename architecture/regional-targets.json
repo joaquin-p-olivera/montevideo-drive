@@ -3,7 +3,7 @@
   "gridCrs": "EPSG:5382",
   "targets": {
     "centro-square": {
-      "label": "Centro — 1.048576 km² contiguous pilot",
+      "label": "Centro \u2014 1.048576 km\u00b2 contiguous pilot",
       "minIndex": [
         -25,
         -12
@@ -28,7 +28,7 @@
       }
     },
     "centro-ciudad-vieja": {
-      "label": "Centro and Ciudad Vieja — 48 contiguous urban cores (3.145728 km²)",
+      "label": "Centro and Ciudad Vieja \u2014 48 contiguous urban cores (3.145728 km\u00b2)",
       "minIndex": [
         -32,
         -14
@@ -325,6 +325,566 @@
         "tile-xm27-ym11-2x2": {
           "fingerprint": "beb55711d7e86409c6f245770aa2cd3ea9dfc16f28836241fd6d6c515577ef71",
           "revision": "25283837c93fd3c13342dc78d438d36766a502e91c513284be0ac9b8e3e4b588"
+        }
+      }
+    },
+    "connected-corridor": {
+      "label": "Ciudad Vieja \u2013 Centro \u2013 Buceo continuous corridor",
+      "minIndex": [
+        -32,
+        -14
+      ],
+      "maxIndexExclusive": [
+        2,
+        -7
+      ],
+      "indices": [
+        [
+          -32,
+          -13
+        ],
+        [
+          -32,
+          -12
+        ],
+        [
+          -31,
+          -13
+        ],
+        [
+          -31,
+          -12
+        ],
+        [
+          -31,
+          -11
+        ],
+        [
+          -30,
+          -13
+        ],
+        [
+          -30,
+          -12
+        ],
+        [
+          -30,
+          -11
+        ],
+        [
+          -29,
+          -13
+        ],
+        [
+          -29,
+          -12
+        ],
+        [
+          -29,
+          -11
+        ],
+        [
+          -29,
+          -10
+        ],
+        [
+          -28,
+          -13
+        ],
+        [
+          -28,
+          -12
+        ],
+        [
+          -28,
+          -11
+        ],
+        [
+          -28,
+          -10
+        ],
+        [
+          -27,
+          -13
+        ],
+        [
+          -27,
+          -12
+        ],
+        [
+          -27,
+          -11
+        ],
+        [
+          -27,
+          -10
+        ],
+        [
+          -26,
+          -13
+        ],
+        [
+          -26,
+          -12
+        ],
+        [
+          -26,
+          -11
+        ],
+        [
+          -26,
+          -10
+        ],
+        [
+          -25,
+          -14
+        ],
+        [
+          -25,
+          -13
+        ],
+        [
+          -25,
+          -12
+        ],
+        [
+          -25,
+          -11
+        ],
+        [
+          -25,
+          -10
+        ],
+        [
+          -25,
+          -9
+        ],
+        [
+          -24,
+          -14
+        ],
+        [
+          -24,
+          -13
+        ],
+        [
+          -24,
+          -12
+        ],
+        [
+          -24,
+          -11
+        ],
+        [
+          -24,
+          -10
+        ],
+        [
+          -24,
+          -9
+        ],
+        [
+          -23,
+          -14
+        ],
+        [
+          -23,
+          -13
+        ],
+        [
+          -23,
+          -12
+        ],
+        [
+          -23,
+          -11
+        ],
+        [
+          -23,
+          -10
+        ],
+        [
+          -23,
+          -9
+        ],
+        [
+          -22,
+          -14
+        ],
+        [
+          -22,
+          -13
+        ],
+        [
+          -22,
+          -12
+        ],
+        [
+          -22,
+          -11
+        ],
+        [
+          -22,
+          -10
+        ],
+        [
+          -22,
+          -9
+        ],
+        [
+          -21,
+          -9
+        ],
+        [
+          -20,
+          -9
+        ],
+        [
+          -19,
+          -9
+        ],
+        [
+          -18,
+          -9
+        ],
+        [
+          -17,
+          -9
+        ],
+        [
+          -16,
+          -9
+        ],
+        [
+          -15,
+          -9
+        ],
+        [
+          -14,
+          -9
+        ],
+        [
+          -13,
+          -9
+        ],
+        [
+          -12,
+          -9
+        ],
+        [
+          -11,
+          -9
+        ],
+        [
+          -10,
+          -9
+        ],
+        [
+          -9,
+          -9
+        ],
+        [
+          -8,
+          -9
+        ],
+        [
+          -7,
+          -9
+        ],
+        [
+          -6,
+          -9
+        ],
+        [
+          -5,
+          -9
+        ],
+        [
+          -4,
+          -9
+        ],
+        [
+          -3,
+          -9
+        ],
+        [
+          -3,
+          -8
+        ],
+        [
+          -2,
+          -8
+        ],
+        [
+          -1,
+          -8
+        ],
+        [
+          0,
+          -9
+        ],
+        [
+          0,
+          -8
+        ],
+        [
+          1,
+          -9
+        ]
+      ],
+      "includeRegions": [
+        "buceo",
+        "centro",
+        "centro-east"
+      ],
+      "includeBatches": {
+        "tile-xm22-ym12-1x2": [
+          [
+            -22,
+            -11
+          ],
+          [
+            -22,
+            -12
+          ]
+        ],
+        "tile-xm23-ym10-2x2": [
+          [
+            -22,
+            -10
+          ],
+          [
+            -22,
+            -9
+          ],
+          [
+            -23,
+            -10
+          ],
+          [
+            -23,
+            -9
+          ]
+        ],
+        "tile-xm23-ym14-2x2": [
+          [
+            -22,
+            -13
+          ],
+          [
+            -22,
+            -14
+          ],
+          [
+            -23,
+            -13
+          ],
+          [
+            -23,
+            -14
+          ]
+        ],
+        "tile-xm25-ym10-2x2": [
+          [
+            -24,
+            -10
+          ],
+          [
+            -24,
+            -9
+          ],
+          [
+            -25,
+            -10
+          ],
+          [
+            -25,
+            -9
+          ]
+        ],
+        "tile-xm25-ym14-2x2": [
+          [
+            -24,
+            -13
+          ],
+          [
+            -24,
+            -14
+          ],
+          [
+            -25,
+            -13
+          ],
+          [
+            -25,
+            -14
+          ]
+        ],
+        "tile-xm26-ym13-1x2": [
+          [
+            -26,
+            -12
+          ],
+          [
+            -26,
+            -13
+          ]
+        ],
+        "tile-xm27-ym11-2x2": [
+          [
+            -26,
+            -10
+          ],
+          [
+            -26,
+            -11
+          ],
+          [
+            -27,
+            -10
+          ],
+          [
+            -27,
+            -11
+          ]
+        ],
+        "tile-xm28-ym13-2x2": [
+          [
+            -27,
+            -12
+          ],
+          [
+            -27,
+            -13
+          ],
+          [
+            -28,
+            -12
+          ],
+          [
+            -28,
+            -13
+          ]
+        ],
+        "tile-xm29-ym11-2x2": [
+          [
+            -28,
+            -10
+          ],
+          [
+            -28,
+            -11
+          ],
+          [
+            -29,
+            -10
+          ],
+          [
+            -29,
+            -11
+          ]
+        ],
+        "tile-xm30-ym13-2x2": [
+          [
+            -29,
+            -12
+          ],
+          [
+            -29,
+            -13
+          ],
+          [
+            -30,
+            -12
+          ],
+          [
+            -30,
+            -13
+          ]
+        ],
+        "tile-xm31-ym11-2x1": [
+          [
+            -30,
+            -11
+          ],
+          [
+            -31,
+            -11
+          ]
+        ],
+        "tile-xm32-ym13-2x2": [
+          [
+            -31,
+            -12
+          ],
+          [
+            -31,
+            -13
+          ],
+          [
+            -32,
+            -12
+          ],
+          [
+            -32,
+            -13
+          ]
+        ]
+      },
+      "maxBatchSide": 3,
+      "requireFrozenSeed": true,
+      "frozenSeed": {
+        "combinedRevision": "c3b416faea78e8afc7b030406c3c76da686f27bf5df70ec301fa9d16ac7af2d0",
+        "regions": {
+          "buceo": "3a246b8c3944f69d3b49373b90fefab2e128ff4735dc262c6f2f01f9ace376d5",
+          "centro": "b84bafea5088931ff7a5b06c3d3613829aace420a6777023ac6c34a41b278656",
+          "centro-east": "a9d667510de82a16cc0e3b3e1a1647bebcc35335cac0e9797b19f086a1593d10",
+          "tile-xm22-ym12-1x2": "8505d168ea1b6e3c05159f28136061703c9f8c6b180ae78722abc03963a0d51a",
+          "tile-xm23-ym10-2x2": "ab292b1016178d689d08a59aba9613cb57f93ea7f5173f1addc3f4fdf55813b3",
+          "tile-xm23-ym14-2x2": "90a5b31bc58f38d58e4cdc409585045344677483f655c5915b30865601af5014",
+          "tile-xm25-ym10-2x2": "a7005cac5b532ff0846f6de47e46dcfec557bdb11e8e53176b7cff3744ec08fc",
+          "tile-xm25-ym14-2x2": "274b142b0a5b6e200399f78619c46bc82ba169a72330d97edb71653c01356f58",
+          "tile-xm26-ym13-1x2": "489bf6e9375962892196b37375be6324d50e912851ecb476572972960dcf0725",
+          "tile-xm27-ym11-2x2": "25283837c93fd3c13342dc78d438d36766a502e91c513284be0ac9b8e3e4b588",
+          "tile-xm28-ym13-2x2": "aaff972c7854da4aad143ed97029002ddff927afbdfe53915f7e4ccde1dbcc9f",
+          "tile-xm29-ym11-2x2": "e641639bfd3356e133bd306552467a617ff00746aa226963f3d292399f1e2df6",
+          "tile-xm30-ym13-2x2": "cbd9616a311edb721340a980f2e198122f72b98a32a85a5c45e56b8d6359f1de",
+          "tile-xm31-ym11-2x1": "cb4fb0d361a3076427bffe8cbe962459910b58a54420366c980e5923c68bcfcf",
+          "tile-xm32-ym13-2x2": "dac9ff5771cc5ddcdcae3ac4ddfedcf7dd3fdd988f108e44b36a6b56dc5d3650"
+        }
+      },
+      "recoveryPackages": {
+        "tile-xm21-ym9-3x1": {
+          "fingerprint": "0bbea2c4d9f98b85e0a4c53d60c3a9cc96ecb448934d897fe7fef7b2608874e6",
+          "revision": "8132ec0e9a0b2f3b25846ebece632e487275448698f81f7fd9554092b79e87b5"
+        },
+        "tile-xm18-ym9-3x1": {
+          "fingerprint": "9f24980c6b0ad3038b84b6bf44ab27d3bc093a53535e48b0c2c5d03f0efe9824",
+          "revision": "bc7090a1acaef835cb9c16e6632b1a18678bc44e752d7b09ec036dd190f8f07a"
+        },
+        "tile-xm15-ym9-3x1": {
+          "fingerprint": "114057e6270cb6dfef0cde5884d743624a7eb67e99e516e918c7828e6bae62b5",
+          "revision": "9f34479326f13898a52fadda83400255766e8b4aec37c90d01f6dd65525b317b"
+        },
+        "tile-xm12-ym9-3x1": {
+          "fingerprint": "f2c0774df9eecff03225ede63c93f58f4aea69849fae8be3e59f0ceb9436c5a0",
+          "revision": "95adce4ce143a59739a3e6b5fe3f3ebb15ff269c23c01b3d36d04944dbfbd0b4"
+        },
+        "tile-xm9-ym9-3x1": {
+          "fingerprint": "3fce4c81562f4bc1813e2e35f6acd83533bbf8402ed42a385f75cf4f4b63934f",
+          "revision": "8ce88814281d44b39d89fb8158d5bbcf82aa1c6873a7f323411ced1f398da049"
+        },
+        "tile-xm6-ym9-3x1": {
+          "fingerprint": "5b545362d13237cdf8b507c1bd047812da373f1c2fa0fd92487fafc87463930f",
+          "revision": "bbd3bc81b26b7f1a49ce1e7990f5e784380dbb44383c4a0cc36cb56a4380b62e"
+        },
+        "tile-xm2-ym8-3x1": {
+          "fingerprint": "df85133d8e717a21dcbd48a7e74a5650240c83fc80d7959c7cc48cec73c4a7f8",
+          "revision": "ec78b1d0dac7562c3f3b4d53ff1ae2221797641d2e65a3e8fe388b3680de0d8b"
+        },
+        "tile-xm3-ym9-1x2": {
+          "fingerprint": "47bfdc721378bae14ee0943e0dd47dcb4cd522a15e8901e4dd60a142f9e9195e",
+          "revision": "610f460f9eb4d5deaada4a1cd12f6f02cdbb3cc82d0df26e8c7eb031c607f978"
         }
       }
     }

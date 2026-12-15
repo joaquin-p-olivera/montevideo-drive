@@ -26,6 +26,9 @@ def primitives(data):
     doc = glb_json(data)
     n = struct.unpack_from("<I", data, 12)[0]
     at = 20+n
+    if not doc.get("nodes"):
+        require(at==len(data) and not doc.get("meshes") and not doc.get("buffers"),"Invalid empty GLB")
+        return {}
     length, chunk = struct.unpack_from("<I4s", data, at)
     require(chunk == b"BIN\0" and at+8+length == len(data), "Invalid GLB binary chunk")
     blob = memoryview(data)[at+8:]
@@ -118,7 +121,14 @@ def audit_geometry(root, tiles, owners):
             b=by_index.get((ix+dx,iy+dy))
             if not b or owners[a["id"]]==owners[b["id"]]: continue
             for layer,kind in (("terrain","terrain"),("streets","road"),("streets","sidewalk")):
-                av,af=mesh(a,layer)[kind]; bv,bf=mesh(b,layer)[kind]
+                def surface(t):
+                    data=mesh(t,layer)
+                    if kind in data: return data[kind]
+                    require(layer=="streets" and t["coverage"]["surfaces"][kind]["triangles"]==0
+                            and t["coverage"]["surfaces"][kind]["sourceAreaM2"]<=.01,
+                            "Missing nonempty surface")
+                    return np.empty((0,3)),np.empty((0,3),dtype=np.uint32)
+                av,af=surface(a); bv,bf=surface(b)
                 report=compare(edges(av,af,axis,left),edges(bv,bf,axis,right))
                 if kind=="terrain":
                     x,y=terrain_samples(av,axis,left),terrain_samples(bv,axis,right)
@@ -157,6 +167,23 @@ def equivalent_external(a,b):
             and boundary_sliver(a,b,delta))
 
 
+def canonical_footprint(g,bid):
+    """Check the exact geometry emitted by the exporter, without snapping twice.
+
+    Applying set_precision again after reading GeoJSON can change the ring or
+    coordinate order even though every coordinate is already on the cm grid.
+    Validate the grid directly, then hash the normalized *original* geometry.
+    """
+    import shapely
+    coords=shapely.get_coordinates(g)
+    require(g.is_valid and not g.is_empty and len(coords) and np.isfinite(coords).all()
+            and np.max(np.abs(coords-np.round(coords/FOOTPRINT_GRID_M)*FOOTPRINT_GRID_M))<=1e-7,
+            "Footprint is not on the canonical centimeter grid")
+    norm=shapely.normalize(g)
+    require(bid=="mvd-"+digest(norm.wkb)[:24], "Footprint identity differs from exact geometry: "+bid)
+    return norm
+
+
 def reconcile(tiles, owners, urban, props, evidence):
     """Certify exact geometry-derived identities; promote references only when proven.
 
@@ -184,9 +211,7 @@ def reconcile(tiles, owners, urban, props, evidence):
             require(bid not in seen and p["id"]==bid and g.is_valid and not g.is_empty,
                     "Invalid footprint evidence")
             seen.add(bid)
-            norm=shapely.normalize(shapely.set_precision(g,.01))
-            # Stable ID from the exact same quantized normalized geometry as exporter.
-            require(bid=="mvd-"+digest(norm.wkb)[:24], "Footprint identity differs from geometry")
+            norm=canonical_footprint(g,bid)
             rep=norm.representative_point()
             require(p["owner"]==tile_id(*tile_at(rep.x,rep.y)), "Noncanonical footprint owner")
             observed[(name,bid)]=(p,g)

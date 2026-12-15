@@ -8,7 +8,7 @@ on:
     inputs:
       indices:
         description: Four integer indices (west south east north, exclusive)
-        default: '-33 -15 -21 -7'
+        default: '-23 -13 2 -6'
         required: true
         type: string
 permissions:
@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      INDICES: ${{ inputs.indices || '-33 -15 -21 -7' }}
+      INDICES: ${{ inputs.indices || '-23 -13 2 -6' }}
     steps:
       - uses: actions/checkout@v4
         with:

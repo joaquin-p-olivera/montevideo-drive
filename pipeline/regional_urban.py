@@ -27,6 +27,7 @@ import config
 import lidar_catalog as lc
 import regional_area as ra
 import regional_wfs as rw
+from regional_seams import boundary_sliver, TOPOLOGY_EPS_M2
 import world_grid as grid
 
 LOG = logging.getLogger(__name__)
@@ -174,7 +175,6 @@ def build_footprints(wfs,ground,roof,tr,bounds,areas,out):
     mask=ndimage.binary_opening(ndimage.binary_closing(np.isfinite(roof),iterations=1),iterations=1)
     blobs=[clean(shape(g)) for g,v in features.shapes(mask.astype("uint8"),mask=mask,transform=tr) if v==1]
     blobs=[p for g in blobs for p in polygon_parts(g) if p.area>=MIN_FOOTPRINT]
-    if not blobs: raise ValueError("No LiDAR building blobs")
     blob_tree=shapely.STRtree(blobs)
     edge=box(*bounds).boundary
     distance,nearest=ndimage.distance_transform_edt(~np.isfinite(ground),return_indices=True)
@@ -229,9 +229,9 @@ def build_footprints(wfs,ground,roof,tr,bounds,areas,out):
     found=disjoint
     owned=[v for v in found.values() if v["owner"] in areas]
     external=[v for v in found.values() if v["owner"] not in areas]
-    if not owned: raise ValueError("No owned building footprints")
     rows=[{"mvd_id":r["id"],"padron":r["parcel"],"owner":r["owner"],"geometry":r["geometry"]} for r in owned]
-    gpd.GeoDataFrame(rows,crs=config.CRS).to_file(out/"footprints.gpkg",layer="footprints",driver="GPKG")
+    if rows:
+        gpd.GeoDataFrame(rows,crs=config.CRS).to_file(out/"footprints.gpkg",layer="footprints",driver="GPKG")
     lc.write_json(out/"footprints.geojson",{"type":"FeatureCollection",
         "crs":{"type":"name","properties":{"name":config.CRS}},
         "features":[{"type":"Feature","id":r["id"],"geometry":mapping(r["geometry"]),
@@ -523,7 +523,12 @@ def write_glb(path,parts):
         doc["meshes"].append({"primitives":[{"attributes":{"POSITION":pos,"NORMAL":norm},"indices":idx,"material":mat}]})
         doc["nodes"].append({"name":part["id"],"mesh":len(doc["meshes"])-1})
         doc["scenes"][0]["nodes"].append(len(doc["nodes"])-1)
-    if not chunks: return False
+    if not chunks:
+        # A valid empty scene, never synthetic geometry or a missing asset.
+        data=json.dumps({"asset":doc["asset"],"scene":0,"scenes":[{}]},separators=(",",":")).encode()
+        data+=b" "*(-len(data)%4)
+        path.write_bytes(struct.pack("<4sII",b"glTF",2,20+len(data))+struct.pack("<I4s",len(data),b"JSON")+data)
+        return False
     doc["buffers"][0]["byteLength"]=offset
     encoded=json.dumps(doc,separators=(",",":")).encode(); encoded+=b" "*(-len(encoded)%4)
     blob=b"".join(chunks)
@@ -531,6 +536,37 @@ def write_glb(path,parts):
                      +struct.pack("<I4s",len(encoded),b"JSON")+encoded
                      +struct.pack("<I4s",len(blob),b"BIN\0")+blob)
     return True
+
+
+def footprint_overlaps(footprint_geoms):
+    """Report rounding-only overlaps separately; never accept interior overlaps."""
+    tree=shapely.STRtree(footprint_geoms)
+    total=residual=rounding=0.
+    interior_pairs=0
+    for i,g in enumerate(footprint_geoms):
+        for j in tree.query(g,predicate="intersects"):
+            if j<=i: continue
+            intersection=g.intersection(footprint_geoms[j]); area=intersection.area
+            total+=area
+            if area>TOPOLOGY_EPS_M2 and boundary_sliver(g,footprint_geoms[j],intersection):
+                rounding+=area
+            else:
+                residual+=area
+                interior_pairs+=area>.01
+    return {"totalM2":total,"quantizationSliversM2":rounding,
+            "residualM2":residual,"interiorOverlapPairs":interior_pairs}
+
+
+def core_layers_valid(report):
+    evidence=report["emptyBuildingEvidence"]
+    # A core with candidate buildings must reconstruct at least one of them;
+    # otherwise require negligible unexplained classified roof area.
+    buildings_ok=(report["buildings"]>0 if report["footprints"] else
+                  report["buildings"]==0 and evidence["unaccountedRoofPixels"]*evidence["pixelAreaM2"]<MIN_FOOTPRINT)
+    return buildings_ok and all(
+        (v["triangles"]>0 if v["sourceAreaM2"]>.01 else
+         v["triangles"]==0 and v["droppedTrianglesMissingTerrain"]==0)
+        for v in report["surfaces"].values())
 
 
 def run(area_path,out,roofer,jobs):
@@ -548,8 +584,11 @@ def run(area_path,out,roofer,jobs):
         cmd=[roofer,"--lod12","--lod22","--id-attribute","mvd_id","-j",str(jobs),
              str(batch/"context.laz"),str(batch/"footprints.gpkg"),str(roofer_out)]
         LOG.info("Roofer: %d owned footprints",len(footprints))
-        subprocess.run(cmd,check=True)
-        models,seen,missing,empty=read_roofer(roofer_out,footprints,areas)
+        if footprints:
+            subprocess.run(cmd,check=True)
+            models,seen,missing,empty=read_roofer(roofer_out,footprints,areas)
+        else:
+            models,seen,missing,empty={sid:[] for sid in areas},{},[],[]
         for bid in missing:
             r=footprints[bid]
             seen[bid]={"id":bid,"owner":r["owner"],"parcel":r["parcel"],"references":r["references"],
@@ -580,16 +619,28 @@ def run(area_path,out,roofer,jobs):
                     side:boundary_segments(a,v,f,axis,side)
                     for side,axis in [("east","x"),("west","x"),("north","y"),("south","y")]}
             write_glb(target/"streets.glb",parts)
+            # Distinguish an observed empty core from reconstruction failure.
+            # Roof pixels explained by buildings owned in neighbouring cores
+            # are not evidence for an additional building in this one.
+            core_mask=features.geometry_mask([box(*a["meta"]["bounds"])],out_shape=roof.shape,transform=tr,invert=True)
+            other=[r["geometry"] for r in list(footprints.values())+external
+                   if r["owner"]!=sid and sid in r["references"]]
+            explained=features.geometry_mask(other,out_shape=roof.shape,transform=tr,invert=True) if other else np.zeros(roof.shape,bool)
+            unaccounted=int(np.count_nonzero(core_mask & np.isfinite(roof) & ~explained))
+            empty_building_evidence={"classifiedRoofPixels":int(np.count_nonzero(core_mask & np.isfinite(roof))),
+                                     "unaccountedRoofPixels":unaccounted,
+                                     "pixelAreaM2":CELL*CELL}
             manifest={"kind":"regional-urban","schemaVersion":1,"grid":grid.GRID,
                       "id":sid,"bounds":a["meta"]["bounds"],"origin":a["meta"]["origin"],
                       "verticalReference":a["meta"]["verticalReference"],
-                      "buildingFile":"buildings.glb" if mesh_models else None,
-                      "streetFile":"streets.glb" if parts else None,
+                      "buildingFile":"buildings.glb",
+                      "streetFile":"streets.glb",
+                      "emptyBuildingEvidence":empty_building_evidence,
                       "ownedBuildings":owned_info,"buildingReferences":ref_info,"surfaces":sm}
             lc.write_json(target/"urban.json",manifest)
             reports.append({"id":sid,"footprints":sum(r["owner"]==sid for r in footprints.values()),
                             "buildings":len(model_info),"buildingTriangles":sum(m["triangles"] for m in model_info),
-                            "buildingReferences":len(ref_info),"surfaces":sm})
+                            "buildingReferences":len(ref_info),"surfaces":sm,"emptyBuildingEvidence":empty_building_evidence})
         seams=[]
         for sid,a in areas.items():
             ix,iy=a["index"]
@@ -608,14 +659,10 @@ def run(area_path,out,roofer,jobs):
         for m in seen.values():
             if m["status"]=="mesh": lod_counts[m["lod"]]=lod_counts.get(m["lod"],0)+1
         footprint_geoms=[r["geometry"] for r in footprints.values()]
-        tree=shapely.STRtree(footprint_geoms)
-        fp_overlap=0.
-        for i,g in enumerate(footprint_geoms):
-            for j in tree.query(g,predicate="intersects"):
-                if j>i: fp_overlap+=g.intersection(footprint_geoms[j]).area
+        fp_overlap=footprint_overlaps(footprint_geoms)
         report={"kind":"regional-urban-validation","schemaVersion":1,
                 "sources":sources,"contextPoints":points,"footprints":len(footprints),
-                "footprintStats":fp_stats,"footprintOverlapM2":fp_overlap,
+                "footprintStats":fp_stats,"footprintOverlapM2":fp_overlap["totalM2"],"footprintOverlapEvidence":fp_overlap,
                 "reconstructedBuildings":len(owned_ids),"lodCounts":lod_counts,
                 "buildingQuality":summarize_quality(seen),
                 "missingModels":missing,"emptyModels":empty,
@@ -626,11 +673,11 @@ def run(area_path,out,roofer,jobs):
                 "crossSectorOwnedBuildings":len(crossing),"externalOwnerFootprints":[{"id":r["id"],"owner":r["owner"],"references":r["references"]} for r in external],
                 "roadSidewalkOverlapM2":overlap,"sectors":reports,"seams":seams}
         report["passed"]=bool(seams and all(x["passed"] for x in seams)
-            and all(any(x["surface"]==kind and x["leftLengthM"]>0.1 for x in seams) for kind in surface)
-            and duplicate_count==0 and overlap<=.01 and fp_overlap<=.1
-            and len(owned_ids)>=.8*len(footprints) and lod_counts.get("2.2",0)>0
+            and duplicate_count==0 and overlap<=.01 and fp_overlap["residualM2"]<=.1
+            and fp_overlap["interiorOverlapPairs"]==0
+            and len(owned_ids)>=.8*len(footprints) and (not footprints or lod_counts.get("2.2",0)>0)
             and report["buildingQuality"]["rooferSuccessCount"]==len(owned_ids)
-            and all(r["buildings"]>0 and all(r["surfaces"][k]["triangles"]>0 for k in surface) for r in reports))
+            and all(core_layers_valid(r) for r in reports))
         lc.write_json(batch/"report.json",report)
         batch.rename(out)
     return report

@@ -19,6 +19,14 @@ def main():
     catalog = json.loads((args.world / "world.json").read_text())
     assert len(catalog["tiles"]) >= 2
     a, b = catalog["tiles"][:2]
+    by_cell={tuple(t["index"]):t for t in catalog["tiles"]}
+    seen={tuple(a["index"])}; queue=list(seen)
+    for x,y in queue:
+        for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
+            cell=x+dx,y+dy
+            if cell in by_cell and cell not in seen:
+                seen.add(cell);queue.append(cell)
+    connected=len(seen)==len(by_cell)
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=args.world))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -72,12 +80,13 @@ def main():
             report["second"] = await_selection(b)
             page.screenshot(path=args.screenshots / "sector-second.png")
             assert report["second"]["disposed"] > 0
-            for tile in catalog["tiles"][2:]:
+            for i,tile in enumerate(catalog["tiles"][2:],2):
                 page.evaluate("(t) => regionalLab.move((t.bounds[0]+t.bounds[2])/2,(t.bounds[1]+t.bounds[3])/2)", tile)
                 report[tile["id"]] = await_selection(tile)
-                page.screenshot(path=args.screenshots / (tile["id"]+".png"))
+                if len(catalog["tiles"])<=50 or i%5==0:
+                    page.screenshot(path=args.screenshots / (tile["id"]+".png"))
             # The gap between our two distant batches must not produce any geometry.
-            if catalog.get("regions"):
+            if catalog.get("regions") and not connected:
                 for i, distance in enumerate(catalog["regionDistances"]):
                     midpoint = distance["midpointXY"]
                     x, y = midpoint
@@ -187,7 +196,7 @@ def main():
                 import time
                 # Find a cardinally connected route from westernmost urban core
                 # to the eastern edge of Centro (not the separate Buceo pair).
-                urban = {tuple(t["index"]):t for t in catalog["tiles"] if t["index"][0]<0}
+                urban = by_cell if connected else {k:t for k,t in by_cell.items() if k[0]<0}
                 start=min(urban,key=lambda k:(k[0],abs(k[1]+12),k[1]))
                 finish=max(urban,key=lambda k:(k[0],-abs(k[1]+12),-k[1]))
                 parent={start:None}; queue=[start]
@@ -202,7 +211,7 @@ def main():
                 while cell is not None:
                     path.append(cell);cell=parent[cell]
                 path.reverse()
-                assert len(path)>=10,path
+                assert len(path)>=(34 if connected else 10),path
                 route=[]
                 for i,cell in enumerate(path):
                     t=urban[cell]

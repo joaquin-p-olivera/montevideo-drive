@@ -1,7 +1,7 @@
 import importlib.util
 import unittest
 import numpy as np
-from regional_seams import compare,edges,terrain_samples,boundary_sliver,equivalent_external,reconcile
+from regional_seams import compare,edges,terrain_samples,boundary_sliver,equivalent_external,reconcile,canonical_footprint
 from regional_area import mesh_arrays
 
 class SeamTest(unittest.TestCase):
@@ -35,6 +35,21 @@ class SeamTest(unittest.TestCase):
         self.assertFalse(boundary_sliver(a,inside,a.intersection(inside)))
         self.assertTrue(equivalent_external(a,box(0,0,10.009,10)))
         self.assertFalse(equivalent_external(a,box(0,0,10.02,10)))
+
+    @unittest.skipUnless(importlib.util.find_spec("shapely"),"GIS dependencies not installed")
+    def test_exact_serialized_footprint_identity_no_second_snap(self):
+        import hashlib
+        import shapely
+        from shapely.geometry import shape,box
+        # Real exported centimeter-grid polygon; a second GEOS snap changes
+        # its original ring representation despite exact serialized coordinates.
+        geometry={'coordinates': [[[578736.06, 6137915.5], [578744.0, 6137917.83], [578764.5, 6137923.85], [578765.0, 6137920.5], [578765.5, 6137920.5], [578765.5, 6137919.0], [578766.0, 6137919.0], [578766.0, 6137918.69], [578738.0, 6137910.71], [578739.0, 6137911.0], [578739.0, 6137911.5], [578740.0, 6137911.5], [578740.0, 6137915.5], [578736.06, 6137915.5]]], 'type': 'Polygon'}
+        g=shape(geometry)
+        bid="mvd-a821d60f4e2882c69c4c1651"
+        self.assertEqual(canonical_footprint(g,bid).wkb,shapely.normalize(g).wkb)
+        with self.assertRaises(ValueError): canonical_footprint(g,"mvd-"+"0"*24)
+        off=box(0,0,1.001,1)
+        with self.assertRaises(ValueError): canonical_footprint(off,"mvd-"+hashlib.sha256(shapely.normalize(off).wkb).hexdigest()[:24])
 
     @unittest.skipUnless(importlib.util.find_spec("shapely"),"GIS dependencies not installed")
     def test_owner_refs_are_repaired_only_with_geometric_proof(self):

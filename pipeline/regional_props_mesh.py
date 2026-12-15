@@ -107,7 +107,12 @@ def prototypes():
 
 
 def write_preview(path,instances):
-    if not instances: return {"nodes":0,"sharedMeshes":0,"prototypeTriangles":0}
+    if not instances:
+        data=json.dumps({"asset":{"version":"2.0","generator":"Montevideo Drive regional prop proxies"},
+                         "scene":0,"scenes":[{}]},separators=(",",":")).encode()
+        data+=b" "*(-len(data)%4)
+        path.write_bytes(struct.pack("<4sII",b"glTF",2,20+len(data))+struct.pack("<I4s",len(data),b"JSON")+data)
+        return {"nodes":0,"sharedMeshes":0,"prototypeTriangles":0}
     catalog=prototypes()
     doc={"asset":{"version":"2.0","generator":"Montevideo Drive regional prop proxies"},
          "scene":0,"scenes":[{"nodes":[]}],"nodes":[],"meshes":[],"materials":[],

@@ -360,7 +360,7 @@ def reference_evidence(areas,reference=REF):
     return out
 
 
-def validate(instances,areas,road,walks,buildings):
+def validate(instances,areas,road,walks,buildings,candidate_counts=None):
     road,walks=polygonal_surface(road),polygonal_surface(walks)
     ids=[]; failures=[]; shifts=[]; heights=[]
     for owner,items in instances.items():
@@ -388,8 +388,9 @@ def validate(instances,areas,road,walks,buildings):
     duplicate_count=len(ids)-len(set(ids))
     return {"instances":len(ids),"duplicateIds":duplicate_count,"failures":failures,
             "maxHeightErrorM":max(heights,default=None),"maxSourceShiftM":max(shifts,default=0.),
-            "passed":bool(ids and not duplicate_count and not failures
-                          and all(instances[sid] for sid in areas))}
+            "passed":bool(not duplicate_count and not failures
+                          and all(instances[sid] or candidate_counts is not None and candidate_counts[sid]==0
+                                  for sid in areas))}
 
 
 def run(area_path,urban,out):
@@ -411,7 +412,9 @@ def run(area_path,urban,out):
     ordered,suppressed=vegetation_order(candidates,chm,bounds)
     instances,unplaced,outside=allocate(ordered,areas,road,walks,buildings,lines)
     evidence=reference_evidence(areas)
-    validation=validate(instances,areas,road,walks,buildings)
+    candidate_counts=Counter(owned_position(Point(*i["sourcePosition"]),areas)
+                             for i in candidates+ordered if "sourcePosition" in i)
+    validation=validate(instances,areas,road,walks,buildings,candidate_counts)
     if out.exists(): raise FileExistsError("Choose a new prop output directory")
     out.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent,prefix=out.name+".") as td:
@@ -425,13 +428,14 @@ def run(area_path,urban,out):
                       "bounds":a["meta"]["bounds"],"origin":a["meta"]["origin"],
                       "verticalReference":a["meta"]["verticalReference"],
                       "instances":items,"evidenceSites":evidence[sid],"preview":preview,
-                      "previewFile":"props.glb" if items else None,
+                      "previewFile":"props.glb",
+                      "sourceCandidatesInCore":candidate_counts[sid],
                       "previewNote":"generic reusable proxies; exact model appearance/orientation not verified"}
             lc.write_json(p/"props.json",manifest)
             reports.append({"id":sid,"instances":len(items),"byKind":dict(Counter(i["kind"] for i in items)),
                             "byEvidence":dict(Counter(i["evidence"] for i in items)),
                             "adjusted":sum(i["sourceShiftM"]>1e-6 for i in items),
-                            "sites":len(evidence[sid]),"preview":preview})
+                            "sites":len(evidence[sid]),"preview":preview,"sourceCandidatesInCore":candidate_counts[sid]})
         rejected_core=[i for i in rejected+suppressed if "sourcePosition" in i and owned_position(Point(*i["sourcePosition"]),areas)]
         unresolved=rejected_core+unplaced
         lc.write_json(batch/"review.json",{"unplaced":unresolved,
