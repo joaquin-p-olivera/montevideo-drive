@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildCarModel } from './carmodels.js';
 
-export const CAR_MODELS = ['sedan', 'suv', 'van', 'truck', 'taxi'];
+export const CAR_MODELS = ['sedan', 'suv', 'van', 'truck', 'taxi', 'hatch', 'wagon'];
 export const CAR_COLORS = [0xe9e9e6, 0xb4b7ba, 0x16181b, 0x4b4e53, 0x9e1b1b, 0x1d3f75, 0xc9b99a, 0x2f4a3a];
 const PART_KEYS = ['paint', 'body', 'front', 'rear', 'glass', 'plate', 'contact'];
 
@@ -54,7 +54,7 @@ function splitModel(root) {
 }
 
 // Montevideo-like fleet built procedurally (carmodels.js); the Kenney models remain as a fallback.
-const PROCEDURAL = { sedan: 'sedan', suv: 'suv', van: 'van', truck: 'pickup', taxi: 'hatch' };
+const PROCEDURAL = { sedan: 'sedan', suv: 'suv', van: 'van', truck: 'pickup', taxi: 'hatch', hatch: 'hatch', wagon: 'wagon' };
 
 export async function loadCarModels(base = './models') {
   if (!location.search.includes('kenney')) {
@@ -69,7 +69,7 @@ export async function loadCarModels(base = './models') {
   }
   const loader = new GLTFLoader();
   const models = {};
-  await Promise.all(CAR_MODELS.map(async (name) => {
+  await Promise.all(CAR_MODELS.filter(name=>!['hatch','wagon'].includes(name)).map(async (name) => {
     try {
       const gltf = await loader.loadAsync(`${base}/${name}.glb`);
       models[name] = splitModel(gltf.scene);

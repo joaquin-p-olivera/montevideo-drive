@@ -2,6 +2,7 @@
 // pickups, small vans): a lofted, rounded body with tumblehome, glazing, pillars, bumpers, lights, plates,
 // mirrors and wheels with rims. Paint is tinted per instance independently of glass, lamps and trim.
 // Cars face +X, sit on y = 0, z is the lateral axis.
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -20,6 +21,10 @@ export const CAR_TYPES = {
     cab: [-0.88, 0.12],
     shield: 0.85,
     back: 0.28,
+  },
+  wagon: {
+    L: 4.56, W: 1.78, H: 1.51, wb: 2.65, r: .313,
+    sill: .32, belt: .945, cab: [-.875,.135], shield: .86, back: .23,
   },
   sedan: {
     L: 4.45,
@@ -209,7 +214,29 @@ export function buildCarModel(type, near = true) {
     const bottom = line(fender, (x) => width(x) - 0.028);
     const crease = line((x) => shoulder(x) - 0.052, width);
     const edge = line(shoulder, (x) => width(x) - 0.046);
-    paint.push(strip(bottom, crease, s < 0), strip(crease, edge, s < 0));
+    if (near) {
+      // A rolled shoulder above a recessed sill. Share normals across
+      // strips for a continuous specular highlight along each door.
+      const profile=[[0,0],[.16,.013],[.31,.006],[.74,.012],[.92,.008],[1,0]];
+      const positions=[], indices=[];
+      const cols=stations.length;
+      profile.forEach(([f,offset],row)=>{
+        for(let j=0;j<cols;j++) {
+          const a=bottom[j], b=crease[j];
+          const taper=Math.min(1,Math.max(0,(b[1]-a[1])/.26));
+          const crown=offset*taper*Math.min(1,(l-Math.abs(a[0]))/.24);
+          positions.push(a[0],a[1]+f*(b[1]-a[1]),a[2]+f*(b[2]-a[2])+s*crown);
+          const k=row*cols+j;
+          if(row && j) indices.push(k-cols-1,k-cols,k,k-cols-1,k,k-1);
+        }
+      });
+      const g=new THREE.BufferGeometry();
+      g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+      g.setIndex(s<0?indices.reverse():indices);
+      g.computeVertexNormals();
+      paint.push(part(g,WHITE));
+    } else paint.push(strip(bottom,crease,s<0));
+    paint.push(strip(crease,edge,s<0));
     body.push(
       strip(
         bottom,
@@ -263,7 +290,7 @@ export function buildCarModel(type, near = true) {
       body.push(box(1.92, 0.052, 0.043, -0.91, belt - 0.08, s * (w - 0.013), TRIM));
       body.push(box(0.02, 0.6, 0.02, -1.75, belt + 0.31, s * (w - 0.061), TRIM));
     }
-    if (near && (type === 'suv' || t.box)) {
+    if (near && (type === 'suv' || type === 'wagon' || t.box)) {
       body.push(
         box(
           roofFront - roofRear - 0.18,
@@ -280,14 +307,17 @@ export function buildCarModel(type, near = true) {
     }
     const mirrorX = windshield - 0.24;
     body.push(box(0.14, 0.055, 0.17, mirrorX, belt + 0.045, s * w, TRIM));
-    paint.push(box(0.145, 0.107, 0.178, mirrorX, belt + 0.09, s * (w + 0.098), WHITE));
+    const housing=near ? new RoundedBoxGeometry(.146,.115,.21,1,.042) : new THREE.BoxGeometry(.146,.115,.21);
+    paint.push(part(housing.translate(mirrorX,belt+.09,s*(w+.098)),WHITE));
     if (near) {
-      body.push(box(0.125, 0.078, 0.012, mirrorX, belt + 0.09, s * (w + 0.19), TRIM));
+      body.push(box(.012,.089,.177,mirrorX-.073,belt+.09,s*(w+.098),TRIM));
+      glass.push(box(.008,.071,.155,mirrorX-.082,belt+.09,s*(w+.098),WHITE));
+      body.push(box(.056,.012,.125,mirrorX+.055,belt+.076,s*(w+.115),SILVER));
       body.push(box(t.wb - 0.3, 0.026, 0.032, 0, belt - 0.028, s * (w - 0.012), TRIM));
       for (const x of [pillar, back + 0.12, ...(t.box ? [] : [windshield - 0.08])]) {
         const start = fender(x) + 0.036,
           end = shoulder(x) - 0.058;
-        const offset = (y) => width(x) - 0.028 * (1 - (y - fender(x)) / (end - fender(x))) + 0.002;
+        const offset = (y) => width(x) - 0.028 * (1 - (y - fender(x)) / (end - fender(x))) + .002 + .012*Math.sin(Math.PI*(y-start)/(end-start));
         body.push(
           strip(
             [
@@ -357,7 +387,7 @@ export function buildCarModel(type, near = true) {
   join(t.box ? paint : glass, rearAt(0.154), rearAt(0.884));
   join(body, rearAt(0.884), rearAt(0.91));
   join(paint, rearAt(0.91), rearAt(1));
-  if (near && (type === 'suv' || type === 'hatch')) {
+  if (near && (type === 'suv' || type === 'wagon' || type === 'hatch')) {
     paint.push(box(0.17, 0.052, roofWidth * 2, roofRear - 0.052, t.H - 0.046, 0, WHITE));
     rear.push(box(0.026, 0.027, 0.49, roofRear - 0.14, t.H - 0.058, 0, [0.55, 0.009, 0.009]));
   }
@@ -403,6 +433,13 @@ export function buildCarModel(type, near = true) {
         box(0.042, 0.112, 0.334, x + s * 0.022, h - 0.107, z, s > 0 ? [0.84, 0.89, 0.96] : [0.68, 0.014, 0.018]),
       );
       if (near) {
+        // Taper the optic into the fender, with a separate indicator.
+        const lens=s>0?front:rear;
+        const tip=x-s*.19;
+        lens.push(strip([[x,h-.14,side*width(x)],[tip,h-.087,side*width(tip)]],
+          [[x,h-.048,side*width(x)],[tip,h-.053,side*width(tip)]],
+          side===s,s>0?[.84,.87,.93]:[.52,.013,.012]));
+        body.push(box(.022,.076,.036,x+s*.046,h-.092,z+side*.142,[.92,.29,.042]));
         body.push(box(0.022, 0.028, 0.309, x + s * 0.044, h - 0.125, z, s > 0 ? SILVER : [0.98, 0.25, 0.075]));
         body.push(box(0.028, 0.09, 0.195, x + s * 0.028, low + 0.183, z, BLACK));
         body.push(box(0.022, 0.026, 0.139, x + s * 0.045, low + 0.177, z, s > 0 ? SILVER : [0.43, 0.01, 0.01]));
