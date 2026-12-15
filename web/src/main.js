@@ -1,3 +1,4 @@
+import { streetContact } from './street-contact.js';
 import { reflectSkyline } from './car-finishes.js';
 import { shopReflections } from './shop-reflections.js';
 import { buildRoadSigns, resolveSigns } from './road-signs.js';
@@ -272,10 +273,11 @@ async function main() {
   const beach = beachAccess(city, ground);
   if (beach.length) scene.add(...beach);
   scene.add(...buildRamblaWall(props.rambla, ground), ...buildParador(ground));
-  const terrainMesh = buildTerrain(city, ground, ortho);
+  const contact = ULTRA ? streetContact(city, props) : null;
+  const terrainMesh = buildTerrain(city, ground, ortho, contact);
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
   city.rambla = props.rambla;   // promenade outline: rambla paving in buildStreets
-  const streetscape = [...buildBuildings(city, ortho, uniforms), ...buildStreets(city, ULTRA), buildBalconies(city)];
+  const streetscape = [...buildBuildings(city, ortho, uniforms), ...buildStreets(city, contact), buildBalconies(city)];
   scene.add(...streetscape);
   const reflectShops = ULTRA && shopReflections(scene, camera, scene.getObjectByName('Solano shop glazing'),
     [...streetscape, ...surveyed, atmosphere.sun, atmosphere.hemi, atmosphere.sky]);

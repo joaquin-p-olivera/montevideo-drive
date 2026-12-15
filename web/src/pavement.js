@@ -1,15 +1,41 @@
+import { ShaderChunk } from 'three';
+
+// Asphalt 02 contains a long fissure around u=.12. Blend in an intact
+// strip of the same scan before applying the larger street fracture mask.
+// Use matching coordinates for albedo, roughness and the tangent normal.
+function patchAsphalt(source) {
+  for (const chunk of ['map_fragment','roughnessmap_fragment','normal_fragment_maps']) {
+    source = source.replace('#include <'+chunk+'>',
+      ShaderChunk[chunk].replaceAll('texture2D(', 'asphaltSample('));
+  }
+  return /* glsl */ `
+    vec4 asphaltSample(sampler2D layer, vec2 uv) {
+      float repair = 1.-smoothstep(.048,.092,abs(fract(uv.x)-.122));
+      return mix(texture2D(layer,uv),texture2D(layer,uv+vec2(.34,.17)),repair);
+    }
+  ` + source;
+}
+
 // Vary aggregate exposure at a larger scale than the repeating Poly Haven
 // textures. Anchor to map metres so the pattern continues across UV seams.
-export function pavementFinish(material, curb) {
+export function pavementFinish(material, kind, contact, fractures, size) {
+  const curb = kind === 'curb';
+  const sidewalk = kind === 'sidewalk';
+  const paint = kind === 'paint';
   const previous = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => key + '|pavement:' + curb;
+  material.customProgramCacheKey = () => key + '|pavement:' + kind;
   material.onBeforeCompile = (shader, renderer) => {
     previous.call(material, shader, renderer);
+    shader.uniforms.uContact = {value:contact};
+    shader.uniforms.uStreetSize = {value:size};
+    shader.uniforms.uFractures = {value:fractures};
     shader.vertexShader = 'varying vec3 vPavement;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\n vPavement = position;');
     shader.fragmentShader = /* glsl */ `
       varying vec3 vPavement;
+      uniform sampler2D uContact, uFractures;
+      uniform vec2 uStreetSize;
       float aggregateHash(vec2 p) {
         vec3 q = fract(p.xyx * vec3(.1031,.11369,.13787));
         q += dot(q,q.yzx + 19.19);
@@ -22,21 +48,63 @@ export function pavementFinish(material, curb) {
       }
     ` + shader.fragmentShader.replace('#include <roughnessmap_fragment>', /* glsl */ `
       #include <roughnessmap_fragment>
-      vec2 surface = vPavement.xz ${curb ? '+ vPavement.y * vec2(.7, .9)' : ''};
+      vec2 eastNorth = vec2(vPavement.x,-vPavement.z);
+      vec2 surface = eastNorth ${curb ? '+ vPavement.y * vec2(.7, .9)' : ''};
+      float contact = texture2D(uContact,eastNorth/uStreetSize+.5).r;
       float pavingPatch = aggregate(surface*.21) - .5;
       float grit = aggregate(surface*7.) - .5;
-      float closeUp = 1. - smoothstep(.035,.13,length(fwidth(surface)));
-      float wear = pavingPatch * .24 + grit * .17 * closeUp;
-      diffuseColor.rgb *= 1. + wear;
-      roughnessFactor = clamp(roughnessFactor - wear*.68, .48, 1.);
+      float footprint = length(fwidth(surface));
+      float closeUp = 1. - smoothstep(.035,.13,footprint);
+      float grain = (aggregate(surface*51.)-.5)*(1.-smoothstep(.008,.047,footprint));
+      float wear = pavingPatch*.49 + grit*.25*closeUp + grain*.44;
+      float relief = .003*grit+.0012*grain;
+      diffuseColor.rgb *= (1.+wear)*(1.-contact*${curb ? '.34' : '.86'});
+      roughnessFactor = clamp(roughnessFactor-wear*.53,.48,1.);
+      ${sidewalk ? `
+        // Six square tiles per 1.85 m. Respect the separately surveyed
+        // Rambla bands and keep the original Solano grout from world.js.
+        vec2 cell = paving*6.;
+        vec2 px = max(fwidth(cell),vec2(.001));
+        vec2 edge = abs(fract(cell+.5)-.5);
+        vec2 joint = (1.-smoothstep(vec2(0.),px*.7+.027,edge))*min(vec2(1.),.075/px);
+        float groove = max(joint.x,joint.y);
+        float tile = aggregateHash(floor(cell))-.5;
+        float nearby = 1.-smoothstep(.1,.43,max(px.x,px.y));
+        vec2 ribs = abs(fract(cell*3.+.5)-.5);
+        float scoring = 1.-smoothstep(.01,.05+max(px.x,px.y),min(ribs.x,ribs.y));
+        if (vRambla < .5) {
+          diffuseColor.rgb *= (1.+.29*tile*nearby)*(1.-(strip ? .18 : .52)*groove-.21*scoring*nearby);
+          roughnessFactor = clamp(roughnessFactor+.13*tile*nearby,.55,1.);
+          relief -= .004*groove+.0015*scoring*nearby;
+        }
+      ` : curb ? `
+        float pits = smoothstep(.14,.43,grain+.3*grit);
+        diffuseColor.rgb *= (1.-.46*pits)*vec3(.96,.94,.92);
+        relief -= .002*pits;
+      ` : `
+        // One world-space fracture field passes through both road
+        // materials and the paint. Vary its intensity across the block.
+        float crack = texture2D(uFractures,surface/16.).r;
+        crack *= .66+.34*smoothstep(-.32,.21,pavingPatch);
+        float stain = smoothstep(.03,.39,aggregate(surface*.73)-.5+.24*grit);
+        diffuseColor.rgb *= (1.-.91*crack)*(1.-.24*stain);
+        relief -= .006*crack;
+        roughnessFactor = clamp(roughnessFactor+.15*crack-.13*stain,.46,1.);
+        ${paint ? `
+          float flake = smoothstep(.12,.41,grain+grit*.56+pavingPatch*.31);
+          diffuseColor.rgb *= .87-.65*flake;
+          if (flake>.82 || crack>.43) discard;
+        ` : ''}
+      `}
     `).replace('#include <normal_fragment_maps>', /* glsl */ `
       #include <normal_fragment_maps>
       // Millimetre-scale relief, filtered out as the road recedes.
       vec3 du = dFdx(-vViewPosition), dv = dFdy(-vViewPosition);
       vec3 a = cross(dv, normal), b = cross(normal, du);
       float area = dot(du, a);
-      vec3 grad = dFdx(grit)*a + dFdy(grit)*b;
-      normal = normalize(normal - .003 * closeUp * sign(area) * grad / max(abs(area),1.e-8));
+      vec3 grad = dFdx(relief)*a + dFdy(relief)*b;
+      normal = normalize(normal - closeUp * sign(area) * grad / max(abs(area),1.e-8));
     `);
+    if (kind === 'road') shader.fragmentShader = patchAsphalt(shader.fragmentShader);
   };
 }
