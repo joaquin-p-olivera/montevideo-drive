@@ -15,8 +15,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - run: python -m pip install pyproj
       - run: python pipeline/audit_roads.py
       - uses: actions/upload-artifact@v4
         with:
           name: calles-im
-          path: data/wfs/*.geojson
+          path: data/wfs/
