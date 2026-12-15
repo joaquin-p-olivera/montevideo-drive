@@ -319,7 +319,8 @@ async function main() {
   if (!ULTRA) reflectSkyline(carMaterials.glass,ground,uniforms.uNight);
   scene.add(...propSet.meshes);
   scene.add(...lights.meshes);
-  const traffic = new Traffic(props.network || [], models, lights, Number(params.get('traffic') ?? 12), ground);
+  const traffic = new Traffic(props.network || [], models, lights, Number(params.get('traffic') ?? 12), ground, props.stops,
+    params.has('bus') ? params.get('bus')==='1' : undefined);
   if (traffic.meshes.length) scene.add(...traffic.meshes);
   const people = new Pedestrians(props.walkways || [], Number(params.get('people') ?? (DESKTOP ? 160 : 70)));
   scene.add(...people.meshes);

@@ -1,3 +1,4 @@
+import { urbanBus } from './urban-bus.js';
 // Light traffic on the real street network, plus traffic lights that cars obey.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -258,10 +259,37 @@ function pointAt(edge, s, forward) {
   return { x: p0[0] + (p1[0] - p0[0]) * t, y: p0[1] + (p1[1] - p0[1]) * t, z: p0[2] + (p1[2] - p0[2]) * t, dx, dy };
 }
 
+// A pilot service on the contiguous, verified two-way section of Rivera.
+// Follow the original polyline, including its grade. Project the municipal
+// boarding point onto the approach and align the forward door with it.
+export function riveraService(graph,stops){
+  const stop=stops.find(([x,y])=>Math.hypot(x-147.58,y-353.43)<.25);
+  if(!stop) return null;
+  const legs=graph.routes.filter(({edge,forward})=>edge.rules.name==='AV GRAL RIVERA' &&
+    edge.rules.direction==='both' && (forward ? edge.a.x>edge.b.x : edge.b.x>edge.a.x));
+  const start=leg=>leg.forward?leg.edge.a:leg.edge.b;
+  const end=leg=>leg.forward?leg.edge.b:leg.edge.a;
+  let best=12, approach;
+  for(const leg of legs) for(let s=6;s<leg.edge.length-6;s+=.25){
+    const p=pointAt(leg.edge,s,leg.forward);
+    const d=Math.hypot(stop[0]-p.x,stop[1]-p.y);
+    if(d<best && (stop[0]-p.x)*p.dy-(stop[1]-p.y)*p.dx>0){
+      best=d;
+      approach={...leg,boarding:s-5};
+    }
+  }
+  if(!approach) return null;
+  const path=[approach];
+  let next;
+  while((next=legs.find(l=>start(l)===end(path.at(-1))))) path.push(next);
+  while((next=legs.find(l=>end(l)===start(path[0])))) path.unshift(next);
+  return {path,approach};
+}
+
 // ---------- moving cars ----------
 
 export class Traffic {
-  constructor(network, models, lights, count, ground) {
+  constructor(network, models, lights, count, ground, stops=[], buses=count>0) {
     this.graph = buildGraph(network);
     this.lights = lights;
     this.ground = ground;
@@ -283,10 +311,25 @@ export class Traffic {
       this.fleets.set(name, fleet);
     }
     this.meshes = [...this.fleets.values()].flatMap((f) => f.meshes);
+    const service=buses && models.sedan?.glass && riveraService(this.graph,stops);
+    if(service) {
+      const {path,approach}=service;
+      const mesh=urbanBus();
+      const bus={...approach,path,mesh,bus:true,s:approach.boarding,v:0,heading:null,wait:6,served:true};
+      this.meshes.push(mesh);
+      this.cars.push(bus);
+    }
     console.info('[traffic] graph nodes', this.graph.nodes.length, 'edges', this.graph.edges.length, 'cars', this.cars.length);
   }
 
   nextEdge(car) {
+    if(car.bus){
+      const i=car.path.findIndex(l=>l.edge===car.edge);
+      const next=car.path[(i+1)%car.path.length];
+      Object.assign(car,next,{s:car.s-car.edge.length,boarding:next.boarding,served:false});
+      if(i===car.path.length-1) car.heading=null;
+      return;
+    }
     const end = car.forward ? car.edge.b : car.edge.a;
     const options = end.out.filter((o) => o.edge !== car.edge);
     const pick = options.length ? options[Math.floor(this.rnd() * options.length)] : end.out[0];
@@ -298,6 +341,14 @@ export class Traffic {
       const e = car.edge;
       const remaining = e.length - car.s;
       let target = e.speed;
+      if(car.bus){
+        if(!car.served && car.boarding!==undefined) {
+          const left=car.boarding-car.s;
+          target=Math.min(target,Math.sqrt(Math.max(0,3*left)));
+          if(left<.12){ car.wait=6; car.served=true; car.v=0; }
+        }
+        if(car.wait>0){ car.wait-=dt; target=0; }
+      }
       // traffic light at the end of this edge
       if (this.lights && remaining < 30) {
         const end = car.forward ? e.b : e.a;
@@ -311,19 +362,30 @@ export class Traffic {
       for (const o of this.cars) {
         if (o === car || o.edge !== e || o.forward !== car.forward) continue;
         const gap = o.s - car.s;
-        if (gap > 0 && gap < 14) target = Math.min(target, Math.max(0, (gap - 7) * 0.9));
+        const clearance=7+(car.bus?3.8:0)+(o.bus?3.8:0);
+        if (gap > 0 && gap < clearance+12) target = Math.min(target, Math.max(0, (gap-clearance)*.9));
       }
       car.v += THREE.MathUtils.clamp(target - car.v, -6 * dt, 2.5 * dt);
       car.s += car.v * dt;
       if (car.s >= e.length) this.nextEdge(car);
       const p = pointAt(car.edge, Math.min(car.s, car.edge.length), car.forward);
-      const ox = p.dy * car.edge.lane, oy = -p.dx * car.edge.lane; // keep right
+      const pullIn=car.bus && car.boarding!==undefined ?
+        1-THREE.MathUtils.smoothstep(Math.abs(car.s-car.boarding),1,13) : 0;
+      const offset=car.bus ? 1.62+2.06*pullIn : car.edge.lane;
+      const ox=p.dy*offset, oy=-p.dx*offset; // keep right
       const want = Math.atan2(p.dy, p.dx);
       if (car.heading === null) car.heading = want;
       let d = want - car.heading;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       car.heading += d * Math.min(1, dt * 6);
       const x = p.x + ox, y = p.y + oy;
+      if(car.bus) {
+        const dx=Math.cos(car.heading)*3, dy=Math.sin(car.heading)*3;
+        const front=this.ground.heightAt(x+dx,y+dy), rear=this.ground.heightAt(x-dx,y-dy);
+        car.mesh.position.set(x,(front+rear)/2+.02,-y);
+        car.mesh.rotation.set(0,car.heading,Math.atan2(front-rear,6),'YZX');
+        continue;
+      }
       car.fleet.setPose(car.slot, x, y, this.ground.heightAt(x, y) + 0.02, car.heading);
     }
     for (const f of this.fleets.values()) f.commit();
