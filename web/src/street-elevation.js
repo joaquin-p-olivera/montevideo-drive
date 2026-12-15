@@ -70,6 +70,9 @@ export function streetElevation([id,plane,finish,tint,levels,trim,doors,lower,up
       const height=Math.min(2.46,z+pitch-g-.18);
       box(x,g-.13,.25,width,height+.13,.18,shadow);
       box(x,g,.373,width-.13,height-.1,.094,zinc,SHUTTER);
+      // Metal guides and bottom seal stay within the surveyed opening.
+      for(const side of [-1,1]) box(x+side*(width/2-.044),g-.04,.41,.082,height+.04,.12,dark,METAL);
+      box(x,g,.426,width-.15,.088,.05,dark,METAL);
       box(x,g+height,.32,width+.15,.11,.5,edge,PLASTER);
     }
     for(const x of doors) {
@@ -80,7 +83,11 @@ export function streetElevation([id,plane,finish,tint,levels,trim,doors,lower,up
       box(x,g-.16,.22,1.11,h+.16,.23,shadow);
       box(x,g,.346,.953,h-.079,.084,timber ? 0x77523f : dark,timber ? TIMBER : METAL);
       if(!timber) bay(x,g+.34,.78,h-.53,.41,1);
-      box(x+.316,g+.89,.46,.044,.31,.104,0xb4b3ad,METAL);
+      for(const side of [-1,1]) box(x+side*.496,g,.361,.054,h,.14,dark,METAL);
+      box(x,g+h-.056,.358,1.03,.064,.13,dark,METAL);
+      const grip=timber ? .405 : .535;
+      for(const y of [.92,1.17]) box(x+.316,g+y,grip,.039,.04,.104,dark,METAL);
+      box(x+.316,g+.89,grip+.055,.037,.34,.041,0xb4b3ad,METAL);
       box(x,g-.12,.366,1.21,.15,.51,0x968f81,STONE);
       if(trim==='hood') box(x,g+h,.45,1.33,.11,.84,edge,PLASTER);
     }

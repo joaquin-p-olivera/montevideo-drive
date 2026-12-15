@@ -20,9 +20,28 @@ function barsTexture() {
 
 function shutterTexture() {
   const c = document.createElement('canvas');
-  c.width = 16; c.height = 128;
+  c.width = c.height = 512;
   const g = c.getContext('2d');
-  for (let y = 0; y < 128; y += 8) { g.fillStyle = '#b9bbbd'; g.fillRect(0, y, 16, 6); g.fillStyle = '#8c8f92'; g.fillRect(0, y + 6, 16, 2); }
+  for(let y=0;y<512;y+=16) {
+    const shade = g.createLinearGradient(0,y,0,y+16);
+    shade.addColorStop(0,'#656567');
+    shade.addColorStop(.17,'#d3d1ca');
+    shade.addColorStop(.82,'#aba9a3');
+    shade.addColorStop(1,'#76746f');
+    g.fillStyle=shade;
+    g.fillRect(0,y,512,16);
+  }
+  for(const x of [0,498]) {
+    g.fillStyle='#55565a'; g.fillRect(x,0,14,512);
+    g.fillStyle='#92928d'; g.fillRect(x+3,0,6,512);
+  }
+  const dust=g.createLinearGradient(0,0,0,512);
+  dust.addColorStop(0,'rgba(20,18,17,.42)');
+  dust.addColorStop(.14,'rgba(20,18,17,0)');
+  dust.addColorStop(.76,'rgba(77,56,42,0)');
+  dust.addColorStop(1,'rgba(77,56,42,.38)');
+  g.fillStyle=dust; g.fillRect(0,0,512,512);
+  g.fillStyle='#525051'; g.fillRect(0,501,512,11);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
