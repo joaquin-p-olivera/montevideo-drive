@@ -221,32 +221,40 @@ export function urbanLight(camera,gtao,params) {
       }
       gl_FragColor.rgb/=total;
     }`}));
-  const jitter=[[.125,-.375],[-.125,.375],[.375,.125],[-.375,-.125]];
-  let frame=0, width=0, height=0;
+  // Never move the projection to antialias a stationary view. SMAA handles
+  // edges at pixel centres. While travelling, reproject the previous frame
+  // with depth rejection, without feeding a four-phase offset to the display.
+  const lastView = new THREE.Matrix4();
+  const lastProjection = new THREE.Matrix4();
+  let haveView=false, haveHistory=false, width=0, height=0;
   const taa=enabled('taa') && (!params.has('test') || params.has('taa'));
   return {
     hdr, passes:taa?[resolve,save,...(shutter?[motion]:[])]:[],
-    reset(){frame=0;},
+    reset(){haveView=haveHistory=false;},
     begin(atmosphere){
       hdr.uniforms.daylight.value=(1-atmosphere.night)*(atmosphere.climate?.sun ?? 1);
       hdr.uniforms.sunlight.value.copy(atmosphere.sunDir);
       if(!taa) return;
       const target=save.renderTarget;
-      if(width!==target.width || height!==target.height) {
-        frame=0;
+      if(width!==target.width || height!==target.height || !lastProjection.equals(camera.projectionMatrix)) {
+        haveView=haveHistory=false;
         width=target.width;
         height=target.height;
+        lastProjection.copy(camera.projectionMatrix);
       }
-      resolve.uniforms.valid.value=Number(frame>0);
-      const [x,y]=jitter[frame++%jitter.length];
-      camera.projectionMatrix.elements[8]+=2*x/save.renderTarget.width;
-      camera.projectionMatrix.elements[9]+=2*y/save.renderTarget.height;
-      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      const moving=haveView && !lastView.equals(camera.matrixWorldInverse);
+      lastView.copy(camera.matrixWorldInverse);
+      haveView=true;
+      resolve.uniforms.valid.value=Number(moving && haveHistory);
+      // Skip both full-screen passes at rest. The first frame after a
+      // stop or cut must seed a fresh history before blending again.
+      resolve.enabled=save.enabled=moving;
+      if(motion) motion.enabled=moving && haveHistory;
     },
     end(){
       if(!taa) return;
-      previousVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-      camera.updateProjectionMatrix();
+      haveHistory=save.enabled;
+      if(haveHistory) previousVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     }
   };
 }
