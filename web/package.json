@@ -9,9 +9,12 @@
     "watch": "esbuild src/main.js --bundle --format=iife --define:import.meta.url=location.href --target=es2020 --outfile=public/app.js --watch",
     "serve": "python3 -m http.server 8765 --directory public",
     "screenshots": "python3 tools/screenshots.py",
-    "prewatch": "node tools/transcoder.mjs"
+    "prewatch": "npm run build:pilot && node tools/transcoder.mjs",
+    "build:pilot": "esbuild src/rapier-pilot.mjs --bundle --minify --format=esm --target=es2020 --outfile=public/rapier-pilot.mjs",
+    "prebuild": "npm run build:pilot"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
     "three": "0.187.0"
   },
   "devDependencies": {
