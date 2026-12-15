@@ -1,0 +1,99 @@
+import * as THREE from 'three';
+
+// The roof raster is north-first, in absolute metres. Store the fraction of
+// diffuse sky blocked at the pavement, at 8 m and at 24 m above it. Horizon
+// weighting for a horizontal Lambertian receiver is sin(elevation)^2.
+export function skyObstruction({ nx, ny, cell, height, roofTop }) {
+  const data = new Uint8Array(nx * ny * 4);
+  const directions = [];
+  for (let j=0; j<8; j++) {
+    const dx = Math.round(Math.cos(j*Math.PI/4)), dy = Math.round(Math.sin(j*Math.PI/4));
+    directions.push([dx,dy,cell*cell*(dx*dx+dy*dy)]);
+  }
+  for (let y=0; y<ny; y++) for (let x=0; x<nx; x++) {
+    const i = y*nx+x;
+    let low=0, middle=0, high=0;
+    for (const [dx,dy,step2] of directions) {
+      let a=0, b=0, c=0;
+      for (let k=1; k<=16; k+=k<4 ? 1 : 2) {
+        const u=x+dx*k, v=y+dy*k;
+        if (u<0 || v<0 || u>=nx || v>=ny) break;
+        const h = roofTop[v*nx+u]-height[i];
+        if (h<=0) continue;
+        const d2 = k*k*step2;
+        a = Math.max(a,h*h/d2);
+        if (h>8) b = Math.max(b,(h-8)**2/d2);
+        if (h>24) c = Math.max(c,(h-24)**2/d2);
+      }
+      low+=a/(1+a); middle+=b/(1+b); high+=c/(1+c);
+    }
+    data[4*i]=Math.round(low*255/8);
+    data[4*i+1]=Math.round(middle*255/8);
+    data[4*i+2]=Math.round(high*255/8);
+    data[4*i+3]=THREE.MathUtils.clamp(Math.round(height[i]*4),0,255);
+  }
+  const texture = new THREE.DataTexture(data,nx,ny);
+  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const ambient = /* glsl */ `
+  vec3 blockEye = vViewPosition * mat3(viewMatrix);
+  vec3 blockPos = cameraPosition - blockEye;
+  vec3 blockNormal = normal * mat3(viewMatrix);
+  vec2 horizonUV = (blockPos.xz + blockNormal.xz*1.4)/blockSize + .5;
+  vec4 horizon = texture2D(blockSky,horizonUV);
+  float altitude = max(0.,blockPos.y-horizon.a*63.75);
+  float enclosure = mix(horizon.r,horizon.g,clamp(altitude/8.,0.,1.));
+  enclosure = mix(enclosure,horizon.b,smoothstep(8.,24.,altitude));
+  enclosure *= 1.-smoothstep(24.,54.,altitude);
+  float dayBounce = (1.-blockNight)*(1.-smoothstep(1.,18.,altitude));
+  float bounce = dayBounce * (1.-max(blockNormal.y,0.)) * (1.-.68*enclosure);
+  // Only indirect light is modified. Keep the sun, shop signs, lamps
+  // and night windows independent of the sky visibility term.
+  reflectedLight.indirectDiffuse *= 1.-.59*enclosure;
+  reflectedLight.indirectSpecular *= 1.-.46*enclosure;
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.108,.088,.067)*bounce;
+`;
+
+const reflection = /* glsl */ `
+  if (blockCoverage>.01 && length(blockEye)<42.) {
+    vec3 viewRay = normalize(blockEye);
+    vec3 reflected = reflect(-viewRay,blockNormal);
+    // Approximate the other side of the street with a plane along
+    // the reflected ray. This offsets the lookup for off-centre panes.
+    vec3 lookup = blockPos + 17.*reflected - blockOrigin;
+    vec3 image = textureCube(blockReflection,lookup,blockBlur).rgb;
+    float glancing = pow(1.-clamp(dot(viewRay,blockNormal),0.,1.),4.);
+    float visibility = (1.-smoothstep(17.,42.,length(blockEye))) * blockCoverage;
+    float amount = visibility * (.26+.38*glancing) * (1.-.48*blockNight);
+    outgoingLight = mix(outgoingLight,image,amount);
+  }
+`;
+
+export function lightBlock(material, uniforms, kind) {
+  const previous = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => key+'|block-light:'+kind;
+  material.onBeforeCompile = (shader, renderer) => {
+    previous.call(material, shader, renderer);
+    Object.assign(shader.uniforms,uniforms);
+    shader.fragmentShader = `
+      uniform sampler2D blockSky;
+      uniform vec2 blockSize;
+      uniform float blockNight;
+    ` + shader.fragmentShader.replace('#include <aomap_fragment>',ambient+'\n#include <aomap_fragment>');
+    if (kind==='matte') return;
+    const coverage = {wall:'facadeWin*.64',glass:'.92',paint:'.37',window:'.78'}[kind];
+    shader.fragmentShader = `
+      uniform samplerCube blockReflection;
+      uniform vec3 blockOrigin;
+    ` + shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float blockCoverage = ${coverage};
+      float blockBlur = ${kind==='paint' ? '2.6' : '1.1'};
+      ${reflection}
+      #include <opaque_fragment>
+    `);
+  };
+}

@@ -107,6 +107,8 @@ export class Car {
     if (model) { // share the fleet materials and keep the player paint independent
       this.mesh.clear();
       const yellow = carMaterials.paint.clone(); yellow.color.set(0xf2b705);
+      yellow.onBeforeCompile = carMaterials.paint.onBeforeCompile;
+      yellow.customProgramCacheKey = carMaterials.paint.customProgramCacheKey.bind(carMaterials.paint);
       if (model.paint) this.mesh.add(new THREE.Mesh(model.paint, yellow));
       for (const k of ['body', 'front', 'rear','glass','plate','contact']) if (model[k]) this.mesh.add(new THREE.Mesh(model[k], carMaterials[k]));
     }

@@ -1,3 +1,4 @@
+import { streetReflections } from './street-reflections.js';
 import { streetContact } from './street-contact.js';
 import { reflectSkyline } from './car-finishes.js';
 import { shopReflections } from './shop-reflections.js';
@@ -290,7 +291,8 @@ async function main() {
   scene.add(sea);
   props.trees = props.trees.concat(fillerTrees(city, ground));
   setProgress('Cargando autos…');
-  reflectSkyline(carMaterials.glass,ground,uniforms.uNight);
+  const probe = ULTRA && streetReflections(ground, atmosphere, uniforms.uNight, streetscape, surveyed, carMaterials, terrainMesh);
+  if (!ULTRA) reflectSkyline(carMaterials.glass,ground,uniforms.uNight);
   const models = await loadCarModels('./models');
   const propSet = buildProps(props, ground, models);
   scene.add(...propSet.meshes);
@@ -462,6 +464,7 @@ async function main() {
       renderer.info.autoReset = !usePost;
       if (usePost) renderer.info.reset();
     }
+    if (probe) probe(renderer,camera,scene.environment,TEST_MODE);
     if (reflectShops) reflectShops(renderer);
     if (usePost) composer.render(dt); else renderer.render(scene, camera);
     const yaw = mode === 'car' ? car.heading : drone.yaw;
