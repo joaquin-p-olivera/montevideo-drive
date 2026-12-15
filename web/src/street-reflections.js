@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { streetIrradiance } from './street-irradiance.js';
 import { skyObstruction, lightBlock } from './block-light.js';
 
 // The city roof/wall streams are non-indexed. Share the vertex data with
@@ -27,7 +28,7 @@ function localSurface(source) {
   return {geometry,select};
 }
 
-export function streetReflections(ground, atmosphere, night, streets, surveyed, cars, terrain, props = []) {
+export function streetReflections(ground, atmosphere, night, streets, surveyed, cars, terrain, props = [], city) {
   const scene = new THREE.Scene();
   const sun = new THREE.DirectionalLight(), sky = new THREE.HemisphereLight();
   scene.add(sun,sky);
@@ -48,7 +49,9 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
   });
   let front=target(), back=target();
   const cube = new THREE.CubeCamera(.35,90,back);
+  const irradiance=streetIrradiance(ground,props,city);
   const uniforms = {
+    blockLight:{value:irradiance.map}, blockSun:{value:new THREE.Color()},
     blockSky:{value:skyObstruction(ground)}, blockSize:{value:new THREE.Vector2(ground.w,ground.h)},
     blockNight:night, blockReflection:{value:front.texture}, blockOrigin:{value:new THREE.Vector3()},
   };
@@ -75,7 +78,8 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
       }
       scene.add(copy);
     }
-    if (wall || pane || exterior || ['road','road_concrete','curb','sidewalk','markings'].includes(source.name))
+    const terrace=source.name.startsWith('More Buceo ') || source.name==='Farmashop columns';
+    if (wall || pane || exterior || terrace || ['road','road_concrete','curb','sidewalk','markings'].includes(source.name))
       lightBlock(source.material,uniforms,wall ? 'wall' : pane ? 'window' : 'matte');
   }
   // Sample a short radius of the original tree inventory, independent
@@ -103,6 +107,15 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
       if (colors) copy.instanceColor.needsUpdate=true;
     });
   }
+  // Install once per shared near/far material, after copying the
+  // vegetation for the reflection probe to prevent feedback.
+  const seen = new Set();
+  for (const mesh of props) {
+    if (!['tree-trunks','tree-crowns','palm-trunks','palm-crowns'].includes(mesh.name)) continue;
+    if (seen.has(mesh.material)) continue;
+    seen.add(mesh.material);
+    lightBlock(mesh.material,uniforms,mesh.name.endsWith('trunks') ? 'trunk' : 'leaves');
+  }
   lightBlock(terrain.material,uniforms,'matte');
   lightBlock(cars.paint,uniforms,'paint');
   lightBlock(cars.glass,uniforms,'glass');
@@ -111,6 +124,13 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
   const capturedAt = new THREE.Vector3();
   let face=0, ready=false, environment;
   return function refresh(renderer, camera, skyMap, fixedView) {
+    // The sky environment changes on time/weather updates. Camera turns,
+    // probe face swaps and teleports do not invalidate the solar field.
+    if (!ready || environment!==skyMap) {
+      irradiance.update(night.value>=.999 ? new THREE.Vector3(0,-1,0) : atmosphere.sunDir);
+      uniforms.blockSun.value.copy(atmosphere.sun.color)
+        .multiplyScalar((atmosphere.climate?.sun ?? 1)*(1-night.value));
+    }
     const distance=capturedAt.distanceTo(camera.position);
     const reset=!ready || environment!==skyMap || distance>28 || (fixedView && distance>.01);
     if (!reset && !face && distance<8) return;

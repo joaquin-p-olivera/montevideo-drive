@@ -80,6 +80,8 @@ jobs:
           node tools/check-fleet-green.mjs
           node tools/check-pavement.mjs
           node tools/check-light.mjs
+          node tools/check-irradiance.mjs
+          node tools/check-shop-spill.mjs
           node tools/check-weather.mjs
           node tools/check-signals.mjs
           node tools/check-streets.mjs

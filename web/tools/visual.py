@@ -37,6 +37,7 @@ CAMERAS = {
     "celosia": [-57, 148, 2.3, -69, 139, 6.4],
     "porton": [-62.6, 155.3, 1.8, -74.5, 147, 3.4],
     "vehiculo": [-72.55, 167.75, 1.42, -78.49, 169.62, 0.86],
+    "troncos": [-80, 181, 1.55, -82, 189, 3.25],
     "arboles": [-80, 179, 1.55, -90, 191, 4.6],
     "optica": [-47.1, 136.1, 2.4, -55.2, 130.1, 3],
     "locales": [-72, 169.9, 2.5, -80.9, 163.4, 2.8],
@@ -112,6 +113,7 @@ def capture(root, out, quality="medium", temporal=False):
                 views = {
                     "arboles": CAMERAS["arboles"],
                     "fresno": [-81.5,180,1.55,-80.44,187.66,5.3],
+                    "troncos": CAMERAS["troncos"],
                     "parrilla": CAMERAS["vehiculo"],
                     "caja": [-80.3,174,1.35,-78.49,169.62,1],
                     "verdi": CAMERAS["verdi_ladrillo"],
@@ -127,6 +129,7 @@ def capture(root, out, quality="medium", temporal=False):
                     "cesped": [163, 16, .72, 158, 22, .22],
                     "palmeras": [114, -29, 2.5, 125, -10, 12],
                     "noche": CAMERAS["locales"],
+                    "farmacia_noche": CAMERAS["more"],
                 }
             else:
                 views = CAMERAS
@@ -163,6 +166,10 @@ def capture(root, out, quality="medium", temporal=False):
                     page.evaluate("eye => app.eye(...eye)", eye)
                     assert page.evaluate("window.__scene.getObjectByName('verge-grass').count > 0")
                 if name == "noche":
+                    assert page.evaluate("""() => {
+                        const shops=window.__scene.getObjectByName('Solano shop glazing');
+                        return shops.userData.shopOpenings.length === shops.geometry.index.count/6;
+                    }""")
                     page.evaluate("app.hour(21)")
                 if name == "conduccion":
                     info = page.evaluate("""args => {
