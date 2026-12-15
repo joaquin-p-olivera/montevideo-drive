@@ -1759,6 +1759,28 @@
           "tile-xm6-ym9-3x1": "bbd3bc81b26b7f1a49ce1e7990f5e784380dbb44383c4a0cc36cb56a4380b62e",
           "tile-xm9-ym9-3x1": "8ce88814281d44b39d89fb8158d5bbcf82aa1c6873a7f323411ced1f398da049"
         }
+      },
+      "recoveryPackages": {
+        "tile-xm15-ym12-2x2": {
+          "fingerprint": "f7ce3bae5af357b6d243b2d8c89d9fd1e2cf5bff4c408d9066a7ba16b294a857",
+          "revision": "6fff921663cb241328189b612bb9aa1b5ff64033eb781643596328411ed4a638"
+        },
+        "tile-xm21-ym12-3x2": {
+          "fingerprint": "d1eab8acabd440e9997b8bbf840a26a04a9c431f65b8996387b71218aa6190a4",
+          "revision": "204584553275dcc3a11c255320ac30c2386a73efbe05c0aae22bf0093b80b087"
+        },
+        "tile-xm21-ym13-3x1": {
+          "fingerprint": "9dd58c28c16f6a35b13cce5ff8c7740c8cdea82e34ef20fb28a5f7250c3a9578",
+          "revision": "62ab24f590e8ab1b1913751b6163f3b3edefbc7cc8ccfe7733daa4823c35f46e"
+        },
+        "tile-xm5-ym11-2x2": {
+          "fingerprint": "96a141b193d34f2f14fde6fdd393488f7ca54698960d283004607a478e6cd7e7",
+          "revision": "9b2ff7dacaa94aba4e8f74ef35e343ebc2131c46e2958f4f40c4c4b4f504e633"
+        },
+        "tile-xm7-ym11-2x2": {
+          "fingerprint": "f1e252c2489bac0ac124bb4c52372c6adae8a790c9bee1e0efee0193a20b1884",
+          "revision": "333e451ca6d9b919c2c40c9ad0d4b0b53125ccd2b4a714f0b46fd7797e89a54e"
+        }
       }
     }
   }

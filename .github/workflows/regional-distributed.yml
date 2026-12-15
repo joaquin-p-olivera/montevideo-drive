@@ -146,6 +146,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       SHARD: ${{ matrix.id }}
+      PRIOR_RUN: ${{ inputs.prior_run || (inputs.target == 'corridor-120' || github.event_name == 'pull_request') && '49643324046' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -184,12 +185,12 @@ jobs:
           path: data/source-receipts
           merge-multiple: false
       - name: Retrieve prior independently validated worker packages
-        if: inputs.prior_run != ''
+        if: env.PRIOR_RUN != ''
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           pattern: regional-worker-shard-*
-          run-id: ${{ inputs.prior_run }}
+          run-id: ${{ env.PRIOR_RUN }}
           github-token: ${{ github.token }}
           path: data/prior-workers
           merge-multiple: false

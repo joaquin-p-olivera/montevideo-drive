@@ -52,8 +52,8 @@ def schedule(plan, runners, workload=None, shared=False):
     require(plan.get("requireFrozenSeed") and not plan["blockedSingletons"],
             "Distributed expansions need a fully pinned baseline and no blocked cells")
     pending = [b for b in plan["batches"] if "seedRevision" not in b["params"]]
-    require(pending and not any(b["blocked"] or "recovery" in b["params"] for b in pending),
-            "No buildable fresh batches; recovery pins must be imported as a frozen baseline")
+    require(pending and not any(b["blocked"] for b in pending),
+            "No buildable or recoverable fresh batches")
     workload = {} if workload is None else workload
     tile_ids={orch.grid.tile_id(*i) for b in pending for i in b["indices"]}
     require(isinstance(workload,dict) and set(workload)<=tile_ids
@@ -108,8 +108,13 @@ def selected_batches(plan, layout, shard_id):
 def package_info(root, batch):
     """Every freshly generated package must have its exact LAZ hash inventory."""
     receipt = read(root / "receipt.json")
-    require(receipt["origin"] == "built" and receipt["fingerprint"] == batch["fingerprint"],
+    pin = batch["params"].get("recovery")
+    expected_origin = "certified-recovery" if pin else "built"
+    require(receipt["origin"] == expected_origin and receipt["fingerprint"] == batch["fingerprint"],
             f"Unexpected worker receipt for {batch['id']}")
+    if pin:
+        require(receipt.get("recoveredFingerprint")==pin["fingerprint"]
+                and receipt["revision"]==pin["revision"], "Unexpected recovered revision/fingerprint")
     hashes = receipt["sourceHashes"]
     require(set(hashes) == {s["id"] for s in batch["sourcePlan"]["sources"]}
             and all(isinstance(v, str) and orch.HASH.fullmatch(v) for v in hashes.values()),
@@ -132,29 +137,50 @@ def copy_package(src, dst, batch, expected_revision):
 def import_prior_package(prior, dst, batch):
     """Reuse a matching package from an earlier attempt even after repartition.
 
-    A schedule change is not a recipe change. Only an exact batch fingerprint,
-    verified receipt and matching result row can be imported from a prior run.
+    A schedule change is not a recipe change. An exact batch fingerprint,
+    or an explicit old fingerprint AND revision recovery pin, is required,
+    together with the verified receipt and matching result row.
     """
     if prior is None or not Path(prior).is_dir():
         return
     matches=[]
+    pin=batch["params"].get("recovery")
+    # Explicit approval of the old recipe fingerprint and exact package
+    # revision is required; never reinterpret an ordinary cache hit.
+    old_batch={**batch,"fingerprint":pin["fingerprint"],
+               "params":{k:v for k,v in batch["params"].items() if k!="recovery"}} if pin else batch
     for root in sorted(Path(prior).glob("regional-worker-shard-*")):
-        src=root/"packages"/batch["id"]/batch["fingerprint"]
+        src=root/"packages"/batch["id"]/old_batch["fingerprint"]
         if not src.is_dir(): continue
         result=read(root/"result.json")
         require(result["kind"]=="regional-worker-result" and result["schemaVersion"]==1
                 and root.name=="regional-worker-"+result["shard"],"Invalid prior worker artifact")
         rows=[r for r in result["batches"] if r["id"]==batch["id"]]
         require(len(rows)==1 and rows[0]["state"] in ("built","reused")
-                and rows[0]["fingerprint"]==batch["fingerprint"],"Invalid prior package result")
-        c,h=package_info(src,batch)
+                and rows[0]["fingerprint"]==old_batch["fingerprint"],"Invalid prior package result")
+        c,h=package_info(src,old_batch)
+        require(not pin or c["revision"]==pin["revision"],"Prior package differs from pinned recovery revision")
         require(rows[0]["quality"]==orch.summary(src,c) and rows[0]["sourceHashes"]==h,
                 "Prior package differs from worker result")
         matches.append((src,c["revision"],h))
     if matches:
         src,rev,h=matches[0]
         require(all((r,digests)==(rev,h) for _,r,digests in matches),"Conflicting prior packages")
-        copy_package(src,dst,batch,rev)
+        if pin:
+            require(not dst.exists(),"Recovery destination already exists")
+            dst.parent.mkdir(parents=True,exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=dst.parent,prefix=".recover-worker-") as tmp:
+                p=Path(tmp)/"package"
+                shutil.copytree(src,p)
+                c=orch.validate_package(p,batch,rev)
+                orch.install_receipt(p,batch,c,"certified-recovery",h)
+                receipt=read(p/"receipt.json")
+                receipt["recoveredFingerprint"]=pin["fingerprint"]
+                write_json(p/"receipt.json",receipt)
+                package_info(p,batch)
+                p.rename(dst)
+        else:
+            copy_package(src,dst,batch,rev)
 
 
 def run_worker(plan, layout, shard_id, state, cache, roofer, out, prior=None, source_receipts=None, fetch=None):
@@ -174,11 +200,13 @@ def run_worker(plan, layout, shard_id, state, cache, roofer, out, prior=None, so
     with orch.lock(state):
         for b in batches:
             path = orch.package_path(state, b)
+            pin = b["params"].get("recovery")
+            origin = "certified-recovery" if pin else "built"
             try:
                 if path.exists():
                     c, hashes = package_info(path, b)
                     require(matching(hashes),"Cached package source differs from authority")
-                    statuses[b["id"]] = {"id": b["id"], "state": "reused", "origin": "built",
+                    statuses[b["id"]] = {"id": b["id"], "state": "reused", "origin": origin,
                         "fingerprint": b["fingerprint"], "quality": orch.summary(path, c), "sourceHashes": hashes}
                     continue
             except (OSError, ValueError, KeyError, TypeError) as e:
@@ -189,11 +217,15 @@ def run_worker(plan, layout, shard_id, state, cache, roofer, out, prior=None, so
                 if path.exists():
                     c, hashes = package_info(path,b)
                     if matching(hashes):
-                        statuses[b["id"]] = {"id":b["id"],"state":"reused","origin":"built",
+                        statuses[b["id"]] = {"id":b["id"],"state":"reused","origin":origin,
                             "fingerprint":b["fingerprint"],"quality":orch.summary(path,c),"sourceHashes":hashes,
                             "recovery":"prior-worker-artifact"}
                         continue
                     orch.quarantine(path)
+            if pin:
+                statuses[b["id"]]={"id":b["id"],"state":"failed","fingerprint":b["fingerprint"],
+                                   "error":"Required pinned recovery package missing or source hashes changed"}
+                continue
             pending.append(b)
         if pending:
             ready, errors = pool.stage_for_worker(pending,cache,authority,fetch) if shared else orch.stage_sources(pending, cache)
@@ -261,6 +293,9 @@ def validate_workers(plan, layout, artifacts, source_receipts=None):
             require({p.name for p in parent.iterdir()} == {b["fingerprint"]}, "Unexpected package revision directory")
             p = parent/b["fingerprint"]
             c, h = package_info(p, b)
+            if b["params"].get("recovery"):
+                require(row["state"]=="reused" and row.get("origin")=="certified-recovery",
+                        "Recovered package must retain its explicit provenance")
             require(row["quality"] == orch.summary(p,c) and row["sourceHashes"] == h,
                     "Worker result differs from verified package")
             for sid, value in h.items():

@@ -24,3 +24,19 @@ The planner estimates relative work from the recorded survey parcel, street, sid
 A source matrix stages one sheet per job, at most four simultaneous municipal downloads. The cache is scoped to the exact sheet descriptor and snapshot epoch. Each source job produces a hash/size receipt and an ephemeral raw LAZ artifact (two-day retention, no recompression). Workers request only the artifacts needed by unbuilt batches, check the authoritative receipt, file size, SHA-256, and LAS header, and do not contact the municipality. An exact package cache hit avoids raw artifact transfer entirely. The assembler checks every worker package's raw source hashes against the authoritative receipt inventory, including recovered packages; it needs only the small receipts, never the raw LAZ files. Missing, stale or corrupt inputs block certification.
 
 The source matrix adds a stage barrier and internal GitHub artifact transfers; it reduces municipal traffic, not necessarily total network bytes or wall time. Actual downloads, cache hits, transfers and unique bytes are reported. Source artifacts expire quickly to limit retention storage; a later run can rebuild the pool from its cache. To retry a partially successful run, pass its ID as `prior_run` via workflow dispatch (the previous certified baseline run remains independently pinned). The prior small pilot is still available by selecting `parallel-pilot` and manually supplying its corresponding baseline run 49632333872.
+
+### Recovering certified packages after a recipe change
+
+The corridor-120 retry pins the exact receipt fingerprint and world revision
+of the five completed packages from distributed run 49643324046 (21 cores).
+The scheduler still assigns each recovered package to an isolated worker,
+which retrieves the prior worker artifact, verifies its inventory, matching
+result row, source sheet hashes and revision, and installs a
+`certified-recovery` receipt retaining `recoveredFingerprint`. It never
+relabels these packages as built with the new recipe. Missing, conflicting or
+changed recovery inputs fail closed instead of triggering a rebuild.
+The three remaining batches (18 cores) use the optimized props recipe.
+The assembler validates recovered and newly generated packages together
+against the same authoritative LAZ receipts and the exact 81-core baseline.
+The next expansion should freeze all 120 packages from the certified combined
+archive, rather than carrying these temporary recovery pins forward.
