@@ -133,13 +133,125 @@ function wheel(body, x, z, r, side, near) {
   ]) {
     body.push(part(new THREE.TorusGeometry(r * radius, r * tube, 4, 24).translate(x, r, face), color));
   }
-  for (let i = 0; i < 7; i++) {
-    const a = (i * 2 * Math.PI) / 7;
-    const spoke = new THREE.BoxGeometry(r * 0.113, r * 0.52, 0.025).translate(0.007, r * 0.36, 0);
+  const spokes=r>.33?6:5;
+  for (let i = 0; i < spokes; i++) {
+    const a = (i * 2 * Math.PI) / spokes;
+    for(const split of [-1,1]){
+      const spoke=new THREE.BoxGeometry(r*.064,r*.43,.019).rotateZ(split*.235);
+      spoke.translate(split*.031,r*.425,0).rotateZ(a);
+      body.push(part(spoke.translate(x,r,face+side*.009),SILVER));
+    }
+    const spoke = new THREE.BoxGeometry(r * 0.137, r * 0.21, 0.029).translate(0, r * 0.21, 0);
     body.push(part(spoke.rotateZ(a).translate(x, r, face), SILVER));
   }
   disc(r * 0.18, 0.029, 0.12, SILVER, 12);
   disc(r * 0.095, 0.009, 0.137, TRIM, 10);
+}
+
+// Build the fascias in local vehicle coordinates, before roundCorners
+// wraps both ends. Use the existing material batches for bulbs and trim.
+function fascia({t,type,l,width,shoulder,low,body,front,rear,plate,paint}) {
+  const utility=t.bed || t.box, tall=utility || type==='suv';
+  const chrome=[.33,.36,.4], smoked=[.044,.055,.066], red=[.26,.004,.007];
+  const running=[.92,.96,1], amber=[.78,.22,.015];
+  for(const s of [-1,1]){
+    const x=s*l, h=shoulder(x), w=width(x);
+    const nose=s>0, lens=nose?front:rear;
+    const at=d=>x+s*d;
+    // Horizontal cross sections roll the bumper under the chin. End
+    // vertices sit on the door shell instead of projecting past it.
+    const rows=[[low,0],[low+.065,.046],[low+.122,.062],
+      [low+.26,.05],[h-.22,.023],[h-.052,.014],[h,0]];
+    const contours=rows.map(([y,depth],i)=>{
+      const half=y>h-.052?w-.046*(y-h+.052)/.052:w-.028*(h-.052-y)/(h-.052-low);
+      return [-1,-.83,-.54,0,.54,.83,1].map(q=>{
+        // Interpolate the existing five bonnet stations at the extra ribs.
+        const z=Math.abs(q);
+        const rise=i===6?.025*(z>.83?(1-z)*1.83:1-.83*z):0;
+        return [at(depth*(1-q**6)),y+rise,q*half];
+      });
+    });
+    for(let i=1;i<contours.length;i++){
+      const trim=i===1 || (utility && i===2);
+      (trim?body:paint).push(strip(contours[i-1],contours[i],nose,trim?TRIM:WHITE));
+    }
+    // Each inset is a convex polygon ordered across local Z then up.
+    // Front/back use opposite winding, including on mirrored lights.
+    function inset(target,outline,depth,color,side=1){
+      const g=new THREE.BufferGeometry();
+      const points=outline.flatMap(([z,y])=>[at(depth),y,z*side]);
+      g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+      const idx=[];
+      for(let i=2;i<outline.length;i++) idx.push(0,i-1,i);
+      g.setIndex(side===s?idx.reverse():idx);
+      g.computeVertexNormals();
+      target.push(part(g,color));
+    }
+    const bar=(y,span,height,depth,color)=>body.push(box(.008,height,span,at(depth),y,0,color));
+    const aperture=utility?.405:type==='suv'?.368:.33;
+    if(nose){
+      const top=h-.032, bottom=h-(utility?.23:.175);
+      const grille=(a,b,r)=>[[-r*.76,a],[r*.76,a],[r,b-.04],[r*.94,b],[-r*.94,b],[-r,b-.04]];
+      inset(body,grille(bottom-.014,top+.009,aperture+.018),.036,chrome);
+      inset(body,grille(bottom,top,aperture),.041,BLACK);
+      for(let i=0;i<4;i++) bar(bottom+.022+i*(top-bottom-.04)/3,aperture*(1.51+.075*i),utility?.014:.007,.049,i===3?chrome:smoked);
+      if(type==='suv' || type==='pickup'){
+        for(let i=-4;i<=4;i++) body.push(box(.014,top-bottom-.016,.015,at(.055),(top+bottom)/2,i*.065,[.16,.18,.21]));
+      }
+      // Lower intake narrows towards the splitter.
+      const a=low+.064,b=low+.245;
+      inset(body,[[-.42,a],[.42,a],[.374,b],[-.374,b]],.069,BLACK);
+      for(let i=0;i<3;i++) bar(a+.018+i*.033,.77,.007,.075,smoked);
+    } else {
+      bar(h-.235,w*1.26,.019,.046,TRIM);
+      bar(h-.116,w*.72,.018,.042,chrome);
+      body.push(box(.06,.04,.15,at(.027),h-.141,0,BLACK));
+      for(const side of [-1,1]){
+        const seam=[[at(.044),h-.235,side*w*.62],[at(.035),h-.205,side*w*.64],[at(.029),h-.14,side*w*.69]];
+        body.push(strip(seam,seam.map(([x,y,z])=>[x,y,z+.019]),s<0,TRIM));
+      }
+    }
+    const plateY=low+(nose?.216:.178);
+    body.push(box(.039,.158,.55,at(.077),plateY,0,TRIM));
+    plate.push(new THREE.PlaneGeometry(.514,.122).rotateY(s*Math.PI/2).translate(at(.098),plateY,0));
+    for(const side of [-1,1]){
+      const z0=nose?aperture+.022:w*.5,z1=w-.038;
+      const y=h-(utility?.195:.167), rise=nose && !utility?.055:.018;
+      const shape=(pad,lo,hi)=>[[z0+pad,y+lo],[z1-pad,y+lo+rise],
+        [z1-pad,h-hi],[z0+pad,h-hi-.026]];
+      inset(body,shape(0,0,.013),.038,BLACK,side);
+      inset(lens,shape(.012,.016,.025),.043,nose?smoked:red,side);
+      const mid=(z0+z1)/2;
+      if(nose){
+        const r=utility?.044:.034;
+        for (const [z,radius] of [[mid-.055,r],[mid+.036,r*.82]]){
+          for(const [scale,depth,tint] of [[1.17,.049,chrome],[.94,.056,smoked],[.61,.063,[.45,.54,.61]]]){
+            const disc=new THREE.CylinderGeometry(radius*scale,radius*scale,.008,14).rotateZ(Math.PI/2);
+            (scale<.7?front:body).push(part(disc.translate(at(depth),h-.088,side*z),tint));
+          }
+        }
+      } else {
+        body.push(box(.012,.029,.119,at(.048),h-.088,side*(z0+.09),chrome));
+        // Horizontal lens ribs and the darker perimeter of the reflector.
+        for (let i=0;i<3;i++){
+          const len=(z1-z0)*.43;
+          body.push(box(.008,.008,len,at(.055),h-.064-i*.022,side*(z1-.039-len/2),[.11,.005,.006]));
+        }
+      }
+      const band=y+.019;
+      inset(lens,[[z0+.016,band],[z1-.012,band+rise],[z1-.012,band+rise+.023],[z0+.016,band+.022]],
+        .061,nose?running:[1,.018,.008],side);
+      body.push(box(.018,.04,.031,at(.06),h-.065,side*(z1-.034),amber));
+      const tip=x-s*.21;
+      lens.push(strip([[x,h-.14,side*w],[tip,h-.087,side*width(tip)]],
+        [[x,h-.048,side*w],[tip,h-.053,side*width(tip)]],
+        side!==s,nose?smoked:red));
+      const b=low+.102;
+      inset(body,[[.452,b],[w-.1,b+.012],[w-.083,b+.117],[.49,b+.088]],.072,TRIM,side);
+      body.push(box(.012,.024,.119,at(.082),b+.049,side*(w-.205),nose?chrome:red));
+    }
+    bar(low+.058,w*1.48,.012,.066,tall?chrome:BLACK);
+  }
 }
 
 // Round the shoulder and wrap the lamps around the body. A common
@@ -185,6 +297,7 @@ export function buildCarModel(type, near = true) {
     front = [],
     rear = [],
     plate = [];
+  const fixedWheels=[];
   const axles = [-t.wb / 2, t.wb / 2];
   const belt = t.belt,
     low = t.sill * 0.68;
@@ -208,10 +321,15 @@ export function buildCarModel(type, near = true) {
     return dx <= t.r + 0.0491 ? t.r + Math.sqrt(Math.max(0, (t.r + 0.049) ** 2 - dx ** 2)) : low;
   };
 
+  // Close the underside between wheel wells. The open shell used to
+  // cast a bright rectangular hole in the middle of the car shadow.
+  body.push(box(t.L-.20,.115,t.W-.53,0,low-.012,0,BLACK));
+  for(const axle of axles) body.push(box(.157,.118,t.W-.36,axle,t.r,0,BLACK));
+
   const roofWidth = w * (t.box ? 0.94 : 0.82);
   for (const s of [-1, 1]) {
     const line = (y, z) => stations.map((x) => [x, y(x), s * z(x)]);
-    const profile=[[0,0],[.16,.013],[.31,.006],[.74,.012],[.92,.008],[1,0]];
+    const profile=[[0,0],[.13,.022],[.21,.008],[.38,.013],[.71,.022],[.83,.017],[.87,.021],[1,0]];
     const bottom = line(fender, (x) => width(x) - 0.028);
     const crease = line((x) => shoulder(x) - 0.052, width);
     const edge = line(shoulder, (x) => width(x) - 0.046);
@@ -246,7 +364,7 @@ export function buildCarModel(type, near = true) {
       ),
     );
     for (const x of axles) {
-      wheel(body, x, s * (width(x) - 0.132), t.r, s, near);
+      wheel(fixedWheels, x, s * (width(x) - 0.132), t.r, s, near);
       body.push(box(t.r * 2 + 0.14, t.r * 1.5, 0.04, x, t.r * 1.36, s * (width(x) - 0.252), BLACK));
       if (near) {
         const arc = stations.filter((u) => Math.abs(x - u) < t.r + 0.05);
@@ -287,8 +405,16 @@ export function buildCarModel(type, near = true) {
       } else target.push(strip(base, rim, s < 0, target === body ? BLACK : WHITE));
     });
     if (near && t.box) {
-      body.push(box(1.92, 0.052, 0.043, -0.91, belt - 0.08, s * (w - 0.013), TRIM));
-      body.push(box(0.02, 0.6, 0.02, -1.75, belt + 0.31, s * (w - 0.061), TRIM));
+      const x0=back+.29,x1=pillar-.19;
+      const cargo=(x,f,depth)=>[x,shoulder(x)+(t.H-.05-shoulder(x))*f,
+        s*((width(x)-.046)*(1-f)+roofWidth*f+depth)];
+      const rim=(d,depth)=>[[x0+d,.17+d],[x0+.08+d,.105+d],[x1-.08-d,.105+d],
+        [x1-d,.17+d],[x1-d,.75-d],[x1-.08-d,.82-d],[x0+.08+d,.82-d],[x0+d,.75-d],[x0+d,.17+d]]
+        .map(([x,f])=>cargo(x,f,depth));
+      paint.push(strip(rim(0,.006),rim(.028,.023),s<0),
+        strip(rim(.028,.023),rim(.052,.006),s<0));
+      body.push(box(1.75,.033,.033,-.91,belt-.11,s*(w+.016),TRIM));
+
     }
     if (near && (type === 'suv' || type === 'wagon' || t.box)) {
       body.push(
@@ -322,7 +448,7 @@ export function buildCarModel(type, near = true) {
           const taper=Math.min(1,Math.max(0,(top-bottom)/.26))*Math.min(1,(l-Math.abs(u))/.24);
           return [u,bottom+f*(top-bottom),s*(width(u)-.028*(1-f)+offset*taper+.003)];
         });
-        body.push(strip(seam(x),seam(x+.012),s>0,TRIM));
+        body.push(strip(seam(x),seam(x+.012),s<0,TRIM));
       }
       for (const x of [pillar + 0.19, ...(t.box ? [] : [back + 0.34])])
         body.push(box(0.156, 0.032, 0.033, x, shoulder(x) - 0.125, s * width(x), SILVER));
@@ -339,11 +465,25 @@ export function buildCarModel(type, near = true) {
     // along the hood, while preserving the seams at the windscreen.
     const g = new THREE.BufferGeometry(),
       triangles = [];
-    g.setAttribute('position', new THREE.Float32BufferAttribute(xs.map(deck).flat(2), 3));
-    for (let i = 1; i < xs.length; i++)
-      for (let j = 0; j < 4; j++) {
-        const v = (i - 1) * 5 + j;
-        triangles.push(v, v + 1, v + 5, v + 5, v + 1, v + 6);
+    // Form the two bonnet ridges in the shell itself. They taper to
+    // zero at the grille and cowl so both ends share the deck profile.
+    const stamped=near && a===windshield;
+    const cols=stamped?11:5;
+    function contour(x){
+      if(!stamped) return deck(x);
+      const f=(x-a)/(b-a), u=.7-.15*f;
+      const rib=.019*Math.sin(f*Math.PI);
+      return [-1,-.83,-u-.07,-u,-u+.095,0,u-.095,u,u+.07,.83,1].map(q=>{
+        const z=Math.abs(q);
+        const rise=.025*(z>.83?(1-z)*1.83:1-.83*z);
+        return [x,shoulder(x)+rise+(z===u?rib:0),q*(width(x)-.046)];
+      });
+    }
+    g.setAttribute('position',new THREE.Float32BufferAttribute(xs.map(contour).flat(2),3));
+    for(let i=1;i<xs.length;i++)
+      for(let j=0;j<cols-1;j++){
+        const v=(i-1)*cols+j;
+        triangles.push(v,v+1,v+cols,v+cols,v+1,v+cols+1);
       }
     g.setIndex(triangles);
     g.computeVertexNormals();
@@ -376,8 +516,8 @@ export function buildCarModel(type, near = true) {
   join(paint, rearAt(0), rearAt(0.1));
   join(body, rearAt(0.1), rearAt(0.154));
   join(t.box ? paint : glass, rearAt(0.154), rearAt(0.884));
-  join(body, rearAt(0.884), rearAt(0.91));
-  join(paint, rearAt(0.91), rearAt(1));
+  join(body, rearAt(0.884), rearAt(0.94));
+  join(paint, rearAt(0.94), rearAt(1));
   if (near && (type === 'suv' || type === 'wagon' || type === 'hatch')) {
     paint.push(box(0.17, 0.052, roofWidth * 2, roofRear - 0.052, t.H - 0.046, 0, WHITE));
     rear.push(box(0.026, 0.027, 0.49, roofRear - 0.14, t.H - 0.058, 0, [0.55, 0.009, 0.009]));
@@ -406,58 +546,39 @@ export function buildCarModel(type, near = true) {
     }
   }
   panel(windshield, l);
-  for (const s of [-1, 1]) {
-    const x = s * l,
-      h = shoulder(x);
-    paint.push(strip(section(x, low, 0, width(x) - 0.028), deck(x), s > 0));
-    body.push(box(0.084, 0.099, t.W * 0.84, x, low + 0.03, 0, TRIM));
-    paint.push(box(0.083, 0.052, t.W * 0.855, x, low + 0.097, 0, WHITE));
-    if (near) body.push(box(0.021, 0.035, t.W * 0.7, x + s * 0.05, low + 0.026, 0, BLACK));
-    body.push(box(0.04, 0.166, 0.55, x + s * 0.025, low + 0.194, 0, BLACK));
-    plate.push(
-      new THREE.PlaneGeometry(0.514, 0.122).rotateY((s * Math.PI) / 2).translate(x + s * 0.048, low + 0.194, 0),
-    );
-    for (const side of [-1, 1]) {
-      const z = side * (width(x) - 0.213);
-      body.push(box(0.056, 0.183, 0.39, x, h - 0.115, z, TRIM));
-      (s > 0 ? front : rear).push(
-        box(0.042, 0.112, 0.334, x + s * 0.022, h - 0.107, z, s > 0 ? [0.84, 0.89, 0.96] : [0.68, 0.014, 0.018]),
+  if (near) {
+    fascia({t,type,l,width,shoulder,low,body,front,rear,plate,paint});
+  } else {
+    for (const s of [-1, 1]) {
+      const x = s * l,
+        h = shoulder(x);
+      paint.push(strip(section(x, low, 0, width(x) - 0.028), deck(x), s > 0));
+      body.push(box(0.084, 0.099, t.W * 0.84, x, low + 0.03, 0, TRIM));
+      paint.push(box(0.083, 0.052, t.W * 0.855, x, low + 0.097, 0, WHITE));
+      body.push(box(0.04, 0.166, 0.55, x + s * 0.025, low + 0.194, 0, BLACK));
+      plate.push(
+        new THREE.PlaneGeometry(0.514, 0.122).rotateY((s * Math.PI) / 2).translate(x + s * 0.048, low + 0.194, 0),
       );
-      if (near) {
-        // Taper the optic into the fender, with a separate indicator.
-        const lens=s>0?front:rear;
-        const tip=x-s*.19;
-        lens.push(strip([[x,h-.14,side*width(x)],[tip,h-.087,side*width(tip)]],
-          [[x,h-.048,side*width(x)],[tip,h-.053,side*width(tip)]],
-          side===s,s>0?[.84,.87,.93]:[.52,.013,.012]));
-        body.push(box(.022,.076,.036,x+s*.046,h-.092,z+side*.142,[.92,.29,.042]));
-        body.push(box(0.022, 0.028, 0.309, x + s * 0.044, h - 0.125, z, s > 0 ? SILVER : [0.98, 0.25, 0.075]));
-        body.push(box(0.028, 0.09, 0.195, x + s * 0.028, low + 0.183, z, BLACK));
-        body.push(box(0.022, 0.026, 0.139, x + s * 0.045, low + 0.177, z, s > 0 ? SILVER : [0.43, 0.01, 0.01]));
-        if (s > 0) {
-          const bulb = new THREE.CylinderGeometry(0.042, 0.042, 0.014, 12).rotateZ(Math.PI / 2);
-          body.push(part(bulb.translate(l + 0.047, h - 0.093, z), SILVER));
-        }
+      for (const side of [-1, 1]) {
+        const z = side * (width(x) - 0.213);
+        body.push(box(0.056, 0.183, 0.39, x, h - 0.115, z, TRIM));
+        (s > 0 ? front : rear).push(
+          box(0.042, 0.112, 0.334, x + s * 0.022, h - 0.107, z, s > 0 ? [0.84, 0.89, 0.96] : [0.68, 0.014, 0.018]),
+        );
       }
     }
-  }
-  body.push(box(0.069, 0.175, 0.745, l + 0.008, shoulder(l) - 0.13, 0, BLACK));
-  if (near)
-    for (let i = 0; i < 4; i++)
-      body.push(box(0.01, 0.013, 0.711, l + 0.048, shoulder(l) - 0.191 + i * 0.043, 0, i === 3 ? SILVER : TRIM));
-  const tailY = shoulder(-l);
-  body.push(box(0.035, 0.02, 0.34, -l - 0.02, tailY - 0.12, 0, SILVER));
-  if (near) {
-    body.push(box(0.022, 0.017, t.W * 0.79, -l - 0.014, tailY - 0.267, 0, TRIM));
-    body.push(box(0.03, 0.09, 0.09, -l - 0.03, tailY - 0.107, 0, SILVER));
-    body.push(box(0.026, 0.048, 0.048, -l - 0.049, tailY - 0.107, 0, TRIM));
-    for (const side of [-1, 1]) {
-      rear.push(
-        box(0.19, 0.08, 0.033, -l + 0.105, tailY - 0.093, side * (width(-l + 0.105) - 0.004), [0.54, 0.008, 0.009]),
-      );
-    }
+    body.push(box(.069,.175,.745,l+.008,shoulder(l)-.13,0,BLACK));
   }
   const result = {};
+  if(near) {
+    const rolling=[];
+    wheel(rolling,0,0,t.r,1,true);
+    const tyre=mergeGeometries(rolling).translate(0,-t.r,0);
+    const chassis=mergeGeometries(body);
+    roundCorners(chassis,t);
+    Object.defineProperty(result,'running',{value:{wheel:tyre,chassis,radius:t.r}});
+  }
+  body.push(...fixedWheels);
   for (const [name, parts] of Object.entries({ paint, glass, body, front, rear, plate }))
     result[name] = mergeGeometries(parts);
   for (const geometry of Object.values(result)) roundCorners(geometry, t);
@@ -473,5 +594,7 @@ export function buildCarModel(type, near = true) {
     }
     contact.setAttribute('tyreCenter',new THREE.BufferAttribute(patch,2));
   }
+  // Keep placement metadata out of the enumerable geometry groups.
+  Object.defineProperty(result,'axles',{value:[t.wb/2,width(t.wb/2)-.132]});
   return result;
 }

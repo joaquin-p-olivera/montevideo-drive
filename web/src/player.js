@@ -1,3 +1,5 @@
+import { RollingWheels } from './rolling-wheels.js';
+import { wheelPose } from './wheel-contact.js';
 // Player controllers: free-flying drone and an arcade car, both colliding with terrain and buildings.
 import * as THREE from 'three';
 import { carGeometries } from './props.js';
@@ -92,6 +94,7 @@ export class Car {
   constructor(ground, scene, model = null) {
     this.ground = ground;
     this.pos = new THREE.Vector2();
+    this.axles=model?.axles;
     this.z = 0;
     this.heading = 0;
     this.v = 0;
@@ -110,7 +113,16 @@ export class Car {
       yellow.onBeforeCompile = carMaterials.paint.onBeforeCompile;
       yellow.customProgramCacheKey = carMaterials.paint.customProgramCacheKey.bind(carMaterials.paint);
       if (model.paint) this.mesh.add(new THREE.Mesh(model.paint, yellow));
-      for (const k of ['body', 'front', 'rear','glass','plate','contact']) if (model[k]) this.mesh.add(new THREE.Mesh(model[k], carMaterials[k]));
+      if(model.running){
+        this.wheels=new RollingWheels(model,carMaterials.body,1);
+        this.wheels.mesh.name='player-wheels';
+        this.wheelDistance=0;
+        this.mesh.add(this.wheels.mesh);
+      }
+      for (const k of ['body','front','rear','glass','plate','contact']) if(model[k]){
+        const part=k==='body' && model.running ? model.running.chassis : model[k];
+        this.mesh.add(new THREE.Mesh(part,carMaterials[k]));
+      }
     }
     this.mesh.traverse((o) => {
       o.castShadow = o.material !== carMaterials.contact;
@@ -166,15 +178,18 @@ export class Car {
     const prevHeading = this.heading;
     this.heading = newHeading;
     if (this.blocked(nx, ny)) { this.heading = prevHeading; this.v *= -0.25; }
-    else this.pos.set(nx, ny);
-    const c = Math.cos(this.heading), s = Math.sin(this.heading);
-    const hf = this.ground.heightAt(this.pos.x + c * 1.4, this.pos.y + s * 1.4);
-    const hb = this.ground.heightAt(this.pos.x - c * 1.4, this.pos.y - s * 1.4);
-    this.z = (hf + hb) / 2 + 0.02;
-    this.mesh.position.copy(toThree(this.pos.x, this.pos.y, this.z));
-    this.mesh.rotation.set(0, 0, 0);
-    this.mesh.rotateY(this.heading);
-    this.mesh.rotateZ(Math.atan2(hf - hb, 2.8));
+    else {
+      this.pos.set(nx,ny);
+      if(this.wheels) this.wheelDistance+=this.v*dt;
+    }
+    if(this.wheels) {
+      this.wheels.place(0,this.wheelDistance,this.steer*.43);
+      this.wheels.commit(1);
+    }
+    const pose=wheelPose(this.ground,this.pos.x,this.pos.y,this.heading,this.axles);
+    this.z=pose.z;
+    this.mesh.position.copy(toThree(this.pos.x,this.pos.y,this.z));
+    this.mesh.rotation.set(pose.roll,this.heading,pose.pitch,'YZX');
   }
 
   applyCamera(camera, dt) {

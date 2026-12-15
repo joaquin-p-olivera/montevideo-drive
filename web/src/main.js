@@ -1,3 +1,5 @@
+import { roadSampler } from './wheel-contact.js';
+import { treeTextures } from './tree-textures.js';
 import { climates, exposure, filmLUT } from './weather.js';
 import { rainMirror, roadUniforms, loadDetail } from './rain.js';
 import { vergeGrass } from './verge-grass.js';
@@ -298,9 +300,10 @@ async function main() {
   const uniforms = { uNight: { value: 0 } };
 
   setProgress('Cargando ciudad…', 0);
-  const [city, ortho] = await Promise.all([
+  const [city, ortho, treeDetail] = await Promise.all([
     loadCity(ASSETS, (f) => setProgress('Cargando ciudad…', f), BUILD_ID),
     loadTexture(withVersion(`${ASSETS}/ortho.jpg`)),
+    DESKTOP ? treeTextures() : null,
     ULTRA && loadDetail(renderer),
   ]);
   const props = await (await fetch(withVersion(`${ASSETS}/props.json`))).json();
@@ -308,6 +311,7 @@ async function main() {
   ortho.anisotropy = renderer.capabilities.getMaxAnisotropy();
   setProgress('Armando escena…');
   const ground = new Ground(city);
+  ground.roadAt=roadSampler(city.arrays);
 
   const atmosphere = new Atmosphere(renderer, scene);
   const surveyed = solanoDetails(city, ground, uniforms.uNight);
@@ -340,7 +344,7 @@ async function main() {
   setProgress('Cargando autos…');
   const models = await loadCarModels('./models');
   const lights = new TrafficLights(props.lights || [], city.arrays, ground);
-  const propSet = buildProps(props, ground, models, lights.items);
+  const propSet = buildProps(props, ground, models, lights.items, treeDetail);
   const probe = ULTRA && streetReflections(ground, atmosphere, uniforms.uNight, streetscape, surveyed, carMaterials, terrainMesh, propSet.meshes);
   if (!ULTRA) reflectSkyline(carMaterials.glass,ground,uniforms.uNight);
   scene.add(...propSet.meshes);

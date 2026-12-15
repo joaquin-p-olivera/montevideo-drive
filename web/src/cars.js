@@ -1,3 +1,4 @@
+import { RollingWheels } from './rolling-wheels.js';
 // Car models (original by default, Kenney CC0 with ?kenney) split into instanced material groups.
 import { preparePlates, contactShade } from './car-finishes.js';
 import * as THREE from 'three';
@@ -83,7 +84,7 @@ export async function loadCarModels(base = './models') {
 
 export const carMaterials = {
   paint: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .255, metalness: .38, clearcoat: .96, clearcoatRoughness: .085 }),
-  glass: new THREE.MeshStandardMaterial({color:0x425565,roughness:.105,metalness:.55}),
+  glass: new THREE.MeshStandardMaterial({color:0x17222d,roughness:.19,metalness:.37}),
   contact: contactShade(),
   plate: new THREE.MeshStandardMaterial({roughness:.45}),
   body: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.15 }),
@@ -152,12 +153,13 @@ export class CarFleet {
     this._s = new THREE.Vector3(1, 1, 1);
   }
 
-  setPose(i, x, y, z, heading, pitch = 0) {
+  setPose(i, x, y, z, heading, pitch = 0, roll = 0) {
     this._p.set(x, z, -y);
-    this._e.set(0, heading, pitch);
+    this._e.set(roll, heading, pitch);
     this._q.setFromEuler(this._e);
     this._m.compose(this._p, this._q, this._s);
     for (const m of this.meshes) m.setMatrixAt(i, this._m);
+    return this._m; // Shared until the next placement.
   }
 
   commit() { for (const m of this.meshes) m.instanceMatrix.needsUpdate = true; }
@@ -167,29 +169,35 @@ export class CarFleet {
 // from their live poses and preserve colour and plate by original slot.
 export class MovingFleet {
   constructor(model,colors) {
+    this.axles=model.axles;
+    if(model.running) this.wheels=new RollingWheels(model,carMaterials.body,colors.length);
     this.colors=colors.map(c=>new THREE.Color(c));
     this.batches=[model,model.far].filter(Boolean).map(geometry=>{
-      const fleet=new CarFleet(geometry,colors.length,{colors});
+      const parts=geometry.running ? {...geometry,body:geometry.running.chassis} : geometry;
+      const fleet=new CarFleet(parts,colors.length,{colors});
       const plate=fleet.meshes.find(m=>m.name==='vehicle-plate')?.geometry.attributes.plateIndex;
       return {fleet,plate,used:0};
     });
     this.meshes=this.batches.flatMap(b=>b.fleet.meshes);
+    if(this.wheels) this.meshes.push(this.wheels.mesh);
     this.tiles=this.batches[0].plate?.array.slice();
     this.distant=new Uint8Array(colors.length);
   }
 
-  setPose(id,x,y,z,heading,eye) {
+  setPose(id,x,y,z,heading,eye,pitch,roll,distance=0,steering=0) {
     const far=eye && this.batches.length>1 &&
       (x-eye.x)**2+(y+eye.z)**2+(z-eye.y)**2>(this.distant[id]?48:55)**2;
     this.distant[id]=far?1:0;
     const batch=this.batches[this.distant[id]];
     const i=batch.used++;
-    batch.fleet.setPose(i,x,y,z,heading);
+    const pose=batch.fleet.setPose(i,x,y,z,heading,pitch,roll);
+    if(!far) this.wheels?.place(i,distance,steering,pose);
     batch.fleet.paint?.setColorAt(i,this.colors[id]);
     if(batch.plate) batch.plate.setX(i,this.tiles[id]);
   }
 
   commit() {
+    this.wheels?.commit(this.batches[0].used);
     for (const batch of this.batches) {
       const {fleet,plate,used}=batch;
       for(const mesh of fleet.meshes) mesh.count=used;

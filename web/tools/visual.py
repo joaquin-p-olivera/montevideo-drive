@@ -108,6 +108,9 @@ def capture(root, out, quality="medium", temporal=False):
                 # Low viewpoints expose paving, road paint, curbs and wheel contact.
                 views = {
                     "arboles": CAMERAS["arboles"],
+                    "fresno": [-81.5,180,1.55,-80.44,187.66,5.3],
+                    "parrilla": CAMERAS["vehiculo"],
+                    "caja": [-80.3,174,1.35,-78.49,169.62,1],
                     "verdi": CAMERAS["verdi_ladrillo"],
                     "locales": CAMERAS["locales"],
                     "rivera": CAMERAS["rivera"],
@@ -130,6 +133,7 @@ def capture(root, out, quality="medium", temporal=False):
                     "salto": CAMERAS["verdi_ladrillo"],
                     "omnibus": [143, 350.5, 1.6, 152, 353, 1.35],
                     "salida": [133, 341, 2.2, 143, 347, 1.55],
+                    "conduccion": [-66.6, 163.05, 2.214, 1.2],
                 }
             climates = {}
             if quality == "ultra" and not temporal:
@@ -140,6 +144,11 @@ def capture(root, out, quality="medium", temporal=False):
                 }
                 views.update({key: [-80, 179, 1.55, -90, 191, 2.8] for key in climates})
             for name, eye in views.items():
+                if name == "fresno":
+                    assert page.evaluate("""() => {
+                        const m=window.__scene.getObjectByName('tree-trunks').material;
+                        return !!(m.map && m.normalMap && m.roughnessMap && m.aoMap);
+                    }""")
                 if name == "omnibus":
                     start = page.evaluate("window.__scene.getObjectByName('urban-bus').position.x")
                 if name == "salida":
@@ -150,7 +159,16 @@ def capture(root, out, quality="medium", temporal=False):
                     assert page.evaluate("window.__scene.getObjectByName('verge-grass').count > 0")
                 if name == "noche":
                     page.evaluate("app.hour(21)")
-                if name in climates:
+                if name == "conduccion":
+                    info = page.evaluate("""args => {
+                        app.drive(...args);
+                        const wheels = window.__scene.getObjectByName('player-wheels');
+                        if (!wheels || wheels.count !== 4 || !wheels.parent.visible ||
+                            !wheels.instanceMatrix.array.every(Number.isFinite))
+                            throw Error('Invalid player wheel transforms');
+                        return app.info();
+                    }""", eye)
+                elif name in climates:
                     weather, hour = climates[name]
                     # One render per condition, with a fixed pose after the first.
                     if name == "sol":
