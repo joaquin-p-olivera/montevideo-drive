@@ -247,8 +247,10 @@ function fascia({t,type,l,width,shoulder,low,body,front,rear,plate,paint}) {
         const r=utility?.044:.034;
         for (const [z,radius] of [[mid-.055,r],[mid+.036,r*.82]]){
           for(const [scale,depth,tint] of [[1.17,.049,chrome],[.94,.056,smoked],[.61,.063,[.45,.54,.61]]]){
-            const disc=new THREE.CylinderGeometry(radius*scale,radius*scale,.008,14).rotateZ(Math.PI/2);
-            (scale<.7?front:body).push(part(disc.translate(at(depth),h-.088,side*z),tint));
+            // The lens backing conceals the back and sides of the three
+            // concentric optical elements. Keep the exposed face only.
+            const disc=new THREE.CircleGeometry(radius*scale,16).rotateY(Math.PI/2);
+            (scale<.7?front:body).push(part(disc.translate(at(depth+.004),h-.088,side*z),tint));
           }
         }
       } else {
@@ -462,6 +464,10 @@ export function buildCarModel(type, near = true) {
       body.push(box(.012,.089,.177,mirrorX-.073,belt+.09,s*(w+.098),TRIM));
       glass.push(box(.008,.071,.155,mirrorX-.082,belt+.09,s*(w+.098),WHITE));
       body.push(box(.056,.012,.125,mirrorX+.055,belt+.076,s*(w+.115),SILVER));
+      // Folded sill and weather strip above the rocker, between arches.
+      const rocker=t.wb-2*(t.r+.096);
+      body.push(box(rocker,.059,.069,0,low+.027,s*(width(0)-.027),TRIM),
+        box(rocker-.07,.016,.025,0,low+.062,s*(width(0)+.003),SILVER));
       body.push(box(t.wb - 0.3, 0.026, 0.032, 0, belt - 0.028, s * (w - 0.012), TRIM));
       for (const x of [pillar + 0.19, ...(t.box ? [] : [back + 0.34])]) {
         const y=shoulder(x)-.125;
@@ -546,7 +552,24 @@ export function buildCarModel(type, near = true) {
   const wind = (f) => top(roofFront).map((p, j) => p.map((v, k) => v + (deck(windshield)[j][k] - v) * f));
   join(paint, wind(0), wind(0.055));
   join(body, wind(0.055), wind(0.081));
-  join(glass, wind(0.081), wind(0.92));
+  if (near) {
+    // Bow the screen towards the road between its seals. Share the
+    // exact edge coordinates with the A-pillars and the roof.
+    const fractions=[.081,.32,.58,.82,.92];
+    const rows=fractions.map(f=>wind(f).map(([x,y,z],i)=>{
+      const crown=Math.sin(Math.PI*(f-.081)/.839)*(1-((i-2)/2)**2);
+      return [x+.034*crown,y+.019*crown,z];
+    }));
+    const g=new THREE.BufferGeometry(), indices=[];
+    for (let i=0;i<4;i++) for(let j=0;j<4;j++) {
+      const k=i*5+j;
+      indices.push(k,k+1,k+5,k+5,k+1,k+6);
+    }
+    g.setAttribute('position',new THREE.Float32BufferAttribute(rows.flat(2),3));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    glass.push(part(g,WHITE));
+  } else join(glass, wind(.081), wind(.92));
   join(body, wind(0.92), wind(1));
   if (near) {
     // Blades rest on the curved lower windscreen.
@@ -558,7 +581,7 @@ export function buildCarModel(type, near = true) {
       const blade=new THREE.BoxGeometry(.018,.014,axis.length());
       blade.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),axis.normalize()));
       const center=a.lerp(b,.5);
-      body.push(part(blade.translate(center.x+.009,center.y+.012,center.z),BLACK));
+      body.push(part(blade.translate(center.x+.018,center.y+.018,center.z),BLACK));
     }
   }
   panel(windshield, l);
