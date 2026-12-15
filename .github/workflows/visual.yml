@@ -82,6 +82,7 @@ jobs:
           node tools/check-light.mjs
           node tools/check-irradiance.mjs
           node tools/check-shop-spill.mjs
+          node tools/check-street-light.mjs
           node tools/check-weather.mjs
           node tools/check-signals.mjs
           node tools/check-streets.mjs

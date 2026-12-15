@@ -9,7 +9,8 @@ import * as THREE from 'three';
 import { shopSpill } from './shop-spill.js';
 
 const SIZE = 2048;
-const REACH = 17;                 // metres from the lamp head where the pool fades out
+const DIRECT = 17;                // radius of the original direct pool
+const REACH = 38;                 // outer limit of scattered street light
 const LAMP_COLOR = new THREE.Color(1.0, 0.86, 0.68);   // warm-white LED (IM has replaced sodium lamps)
 
 export const lampUniforms = {
@@ -19,6 +20,21 @@ export const lampUniforms = {
   uLampColor: { value: LAMP_COLOR.clone().multiplyScalar(2.2) },
   uLampNight: { value: 0 },
 };
+
+// Accumulate the direct pool and a broad, weak skirt separately in RG.
+// G is scratch space until we encode elevation. A single red value then
+// drives the existing shader, without extra per-frame light samples.
+export function lampProfile(distance) {
+  const direct=Math.max(0,1-(distance/DIRECT)**2) * (1+(distance/8.5)**2)**-1.5;
+  const scattered=Math.max(0,1-(distance/REACH)**2)**2;
+  return [Math.round(170*direct),Math.round(29*scattered)];
+}
+
+export function lampLevel(direct, scattered) {
+  // Only fill the gaps. Do not increase the peak under a lamp or let
+  // several distant lamps make an intersection as bright as a lamp head.
+  return Math.round(direct + Math.min(scattered,42)*Math.max(0,1-direct/84));
+}
 
 export function buildLampMap(heads, ground, openings=[]) {
   const w = ground.w, h = ground.h;
@@ -30,9 +46,10 @@ export function buildLampMap(heads, ground, openings=[]) {
   ctx.globalCompositeOperation = 'lighter';
   const sx = SIZE / w, sy = SIZE / h;
   // Pool profile: illuminance under a lamp 8.5 m up falls roughly like cos^3 of the incidence angle.
-  const stops = [0, .15, .3, .45, .6, .75, .9, 1].map((f) => {
-    const d = f * REACH, c = Math.pow(1 + (d / 8.5) ** 2, -1.5);
-    return [f, c * (1 - f * f)];
+  const distances=[0, .15, .3, .45, .6, .75, .9, 1].map(f=>f*DIRECT);
+  const stops=distances.concat([21,25,29,33,36,REACH]).map(d=>{
+    const [red,green]=lampProfile(d);
+    return [d/REACH, `rgb(${red},${green},0)`];
   });
   for (const [x, y] of heads) {
     const px = (x + w / 2) * sx, py = (h / 2 - y) * sy;
@@ -41,7 +58,7 @@ export function buildLampMap(heads, ground, openings=[]) {
     ctx.scale(1, sy / sx);
     const r = REACH * sx;
     const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-    for (const [f, c] of stops) g.addColorStop(f, `rgba(${Math.round(170 * c)},0,0,1)`);
+    for (const [f, c] of stops) g.addColorStop(f, c);
     ctx.fillStyle = g;
     ctx.fillRect(-r, -r, 2 * r, 2 * r);
     ctx.restore();
@@ -56,6 +73,7 @@ export function buildLampMap(heads, ground, openings=[]) {
     for (let i = 0; i < SIZE; i++) {
       const x = (i + 0.5) / sx - w / 2;
       const k=(j*SIZE+i)*4;
+      img.data[k]=lampLevel(img.data[k],img.data[k+1]);
       img.data[k+3]=0;
       img.data[k+1] = Math.round(255 * (ground.heightAt(x, y) - lo) / range);
     }
