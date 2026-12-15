@@ -1,0 +1,66 @@
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+from shapely import STRtree, box
+
+import regional_mapillary as m
+
+
+def observation(key, x, color=(1.1, 1., .9)):
+    return {"id": key, "xy": (x, 0), "brick": .01, "chroma": color, "rel": 1., "samples": 12, "rotation": True}
+
+
+class MapillaryTest(unittest.TestCase):
+    def test_view_quality(self):
+        a = observation("1", 0)
+        for b in [observation("1", 5), observation("2", 1), observation("3", 3, (.5, 1., 1.5))]:
+            self.assertIsNone(m.summarize([a, b]))
+        row = m.summarize([a, a, observation("2", 4), observation("3", 8)])
+        self.assertEqual((row["photos"], row["samples"], row["confidence"]), (3, 36, "higher"))
+
+    def test_wall_and_building_export(self):
+        poly = box(580300, 6137800, 580310, 6137810)
+        segments = m.photos.walls([poly])
+        seen = {0: [observation("1", 0), observation("2", 3)],
+                1: [observation("3", 5), observation("4", 10), observation("5", 8)]}
+        model = {"house": ({"parcel": "32"}, poly)}
+        walls, rows = m.export_rows(["house"], segments, seen, model)
+        self.assertEqual(len(set(w["wallId"] for w in walls)), 2)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["photos"], 3)
+        matches = m.regional_facades.match_photos(model, m.regional_facades.observations({"buildings":rows}, [0,0]))
+        self.assertIn("house", matches)
+        self.assertNotIn(b"https", m.encoded(walls))
+
+    def test_pagination_and_untrusted_hosts(self):
+        with patch.object(m, "fetch", return_value={"data":[{"id":"12"},{"id":"a"}],
+                                                    "paging":{"next":m.GRAPH+"images"}}) as fake:
+            images, truncated = m.inventory([580300, 6137800, 580310, 6137810], "secret")
+            self.assertTrue(truncated)
+            self.assertEqual(list(images), ["12"])
+            self.assertEqual(fake.call_count, 6)
+        for url in ("http://graph.mapillary.com", "https://graph.mapillary.com.example.org", "https://localhost"):
+            with self.assertRaises(ValueError):
+                m.fetch(url, "secret")
+
+    def test_spatial_selection(self):
+        def item(x):
+            return {"computed_geometry":{"coordinates":m.INVERSE.transform(x,6137800)}, "computed_compass_angle":0}
+        images = {"1":item(580300), "2":item(580300.5), "3":item(580304), "4":item(570000),
+                  "5":dict(item(580400), is_pano=True)}
+        self.assertEqual(m.select(images, {"x1_y-9"}, 10), [images["1"], images["3"]])
+
+    def test_projected_color_and_occlusion(self):
+        camera = m.photos.Camera({"computed_geometry":{"coordinates":[0,0]}, "computed_compass_angle":0},
+                                 (0,0), type("Flat", (), {"at":lambda self,x,y:0})(),
+                                 m.Transformer.from_crs(5382,5382), 800,600)
+        image = np.full((600,800,3), (172,148,135), dtype=np.uint8)
+        image[:60] = [60,110,220]
+        walls = [box(x, 20, x+5, 25) for x in (-8,-2,4)]
+        def run(polygons):
+            arrays = tuple(np.asarray(a) for a in zip(*m.photos.walls(polygons)))
+            return m.measure(camera, image, (arrays, polygons, [9]*len(polygons),
+                                             [0]*len(polygons), STRtree(polygons)))
+        self.assertEqual(len(run(walls)), 3)
+        self.assertFalse(run(walls+[box(-8,5,8,7)]))
