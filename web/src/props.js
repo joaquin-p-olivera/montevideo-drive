@@ -161,8 +161,8 @@ function barkMaterial() {
       float relief = sin(grain)+.38*sin(2.7*grain);
       float visibleGrain = 1.-smoothstep(.2,3.,fwidth(grain));
       float ridge=abs(sin(phase*5.+sin(barkUV.y*11.)));
-      float patch=sin(phase*3.+barkUV.y*17.+sin(grain*.21))+.52*sin(phase*11.-barkUV.y*38.);
-      float flakes=smoothstep(.5,1.24,patch);
+      float barkPatch=sin(phase*3.+barkUV.y*17.+sin(grain*.21))+.52*sin(phase*11.-barkUV.y*38.);
+      float flakes=smoothstep(.5,1.24,barkPatch);
       diffuseColor.rgb*=mix(vec3(.95,.98,1.),vec3(1.58,1.62,1.5),flakes);
       diffuseColor.rgb *= .89 + .14*sin(phase*7.+barkUV.y*5.) + visibleGrain*.19*relief;
       diffuseColor.rgb *= mix(vec3(.6,.55,.46),vec3(1.14,1.09,1.04),smoothstep(.07,.52,ridge));

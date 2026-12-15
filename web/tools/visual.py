@@ -95,7 +95,7 @@ def capture(root, out, quality="medium", temporal=False):
         )
         try:
             page.goto(
-                url + f"?test=1&quality={quality}&hour=14&traffic={12 if temporal else 0}&people=0" + ("&taa=1&bus=1" if temporal else ""),
+                url + f"?test=1&quality={quality}&hour=14&traffic={12 if temporal else 0}&people=0" + ("&taa=1&bus=1&blur=.4" if temporal else ""),
                 wait_until="commit",
             )
             page.wait_for_function("window.appReady === true")
@@ -131,6 +131,14 @@ def capture(root, out, quality="medium", temporal=False):
                     "omnibus": [143, 350.5, 1.6, 152, 353, 1.35],
                     "salida": [133, 341, 2.2, 143, 347, 1.55],
                 }
+            climates = {}
+            if quality == "ultra" and not temporal:
+                climates = {
+                    "sol": ("clear", 13), "mojado": ("wet", 13),
+                    "nublado": ("cloudy", 13), "atardecer": ("clear", 19.5),
+                    "noche_cruce": ("clear", 21),
+                }
+                views.update({key: [-80, 179, 1.55, -90, 191, 2.8] for key in climates})
             for name, eye in views.items():
                 if name == "omnibus":
                     start = page.evaluate("window.__scene.getObjectByName('urban-bus').position.x")
@@ -142,15 +150,31 @@ def capture(root, out, quality="medium", temporal=False):
                     assert page.evaluate("window.__scene.getObjectByName('verge-grass').count > 0")
                 if name == "noche":
                     page.evaluate("app.hour(21)")
-                info = page.evaluate(
-                    "eye => {app.eye(...eye);app.render();return app.info()}", eye
-                )
+                if name in climates:
+                    weather, hour = climates[name]
+                    # One render per condition, with a fixed pose after the first.
+                    if name == "sol":
+                        page.evaluate("eye => app.eye(...eye)", eye)
+                    page.evaluate("([m,h])=>{app.weather(m);app.hour(h)}", [weather, hour])
+                    info = page.evaluate("app.info()")
+                    width, drainage, reflection = page.evaluate("app.surface()")
+                    assert (width, drainage) == (4096, 2048)
+                    assert (reflection > 0) == (weather == "wet")
+                else:
+                    info = page.evaluate(
+                        "eye => {app.eye(...eye);app.render();return app.info()}", eye
+                    )
                 if quality == "ultra" and info["calls"] <= 1:
                     errors.append(f"{name} missing scene counters")
                 path = out / f"{name}.png"
                 page.screenshot(path=path)
                 if max(ImageStat.Stat(Image.open(path)).stddev) < 2:
                     errors.append(f"{name} blank")
+                if name in climates and name != "sol":
+                    diff = ImageChops.difference(Image.open(out / "sol.png").convert("RGB"),
+                                                Image.open(path).convert("RGB"))
+                    if max(ImageStat.Stat(diff).mean) < 3:
+                        errors.append(f"{name} unchanged from clear noon")
                 report["cameras"][name] = dict(eye=eye, **info)
                 print(name, info, flush=True)
         finally:

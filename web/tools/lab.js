@@ -1,3 +1,6 @@
+import { buildTrees, pruneTrees, buildParkedCars } from '../src/props.js';
+import { loadCarModels, carMaterials } from '../src/cars.js';
+import { orientParked } from '../src/street-rules.js';
 import { loadCity } from '../src/data.js';
 import * as T from 'engine';
 // esbuild resolves the renderer, material and target for each probe.
@@ -66,6 +69,32 @@ async function run() {
     }
     scene.add(new T.Mesh(g, m));
   }
+  // Compare the same local transforms and actual fleet/crown geometry.
+  // Keep both paths on stock materials. The wind, plate atlas and contact
+  // shader need a separate TSL port, so omit those parts on both sides.
+  const props=await (await fetch('./assets/props.json')).json();
+  const nearby=([x,y])=>Math.hypot(x-cam.position.x,y+cam.position.z)<70;
+  const cars=orientParked(props.cars,props.network).filter(nearby);
+  const trees=pruneTrees(props.trees).filter(nearby);
+  const groups=[
+    ...buildTrees(trees,props.species),
+    ...buildParkedCars(cars,await loadCarModels(),props.stops)
+  ];
+  for (const source of groups) {
+    const m=source.material;
+    if (!source.userData.instanceLOD?.near || !source.count ||
+        m===carMaterials.plate || m===carMaterials.contact) continue;
+    const material=new Material({
+      map:m.map, color:m.color, vertexColors:m.vertexColors, side:m.side,
+      alphaTest:m.alphaTest, metalness:m.metalness, roughness:m.roughness,
+    });
+    const mesh=new T.InstancedMesh(source.geometry,material,source.count);
+    mesh.instanceMatrix.copy(source.instanceMatrix);
+    mesh.instanceColor=source.instanceColor?.clone() ?? null;
+    const g=source.geometry;
+    tris+=source.count*(g.index?.count ?? g.attributes.position.count)/3;
+    scene.add(mesh);
+  }
   const rt = new Target(640, 360, {
     type: T.UnsignedByteType,
     colorSpace: T.SRGBColorSpace,
@@ -78,7 +107,7 @@ async function run() {
     : await r.readRenderTargetPixelsAsync(rt, 0, 0, 640, 360);
   window.result = {
     backend,
-    tris,
+    tris, trees:trees.length, cars:cars.length,
     patched,
     adapter: r.backend?.device?.adapterInfo?.architecture,
   };
