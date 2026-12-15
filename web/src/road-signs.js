@@ -11,7 +11,7 @@ const verdi = {x:-44.47, y:110.27, travel:.586};
 // Mapillary traffic_sign features, deduplicated and snapped to curbs.
 // No default limit should spawn a sign on its own.
 export const signPosts = [
-  {x:-325.85,y:50.35,travel:.56,panels:[45]}, // Rivera 318513029678354, 1037857526768868
+  {x:-329.25,y:48.23,travel:.56,panels:[45]}, // Rivera 318513029678354, 1037857526768868
   {x:305.83,y:436.23,travel:-2.66,panels:[45]}, // Rivera 1752571002276312
   {x:359.84,y:63.1,travel:.02,panels:[60]}, // Rambla 1227150028910914, 469954838025425
   {x:-443.5,y:83.55,travel:-.87,panels:[60]}, // Batlle 29861354070194661
@@ -116,12 +116,13 @@ export function buildRoadSigns(ground, posts) {
       faces.push(geo);
     });
   }
-  // Visual strip only. Follow the DTM across the camber without raising the road.
+  // Visual only. Fit to the offset of the road triangles above the DTM
+  // at Verdi (8 cm at the left curb, 3 cm at the right).
   for (let i=-7;i<=7;i++) {
     const x=verdi.x+i*.39*Math.sin(verdi.travel), y=verdi.y-i*.39*Math.cos(verdi.travel);
     const seg=new THREE.CylinderGeometry(.16,.16,.38,10,1,false,0,Math.PI)
       .rotateZ(Math.PI/2).scale(1,.39,1).rotateY(verdi.travel-Math.PI/2)
-      .translate(...toThree(x,y,ground.heightAt(x,y)+.02).toArray());
+      .translate(...toThree(x,y,ground.heightAt(x,y)+Math.min(.074,.058-.006*i)).toArray());
     const color=new THREE.Color(i%2 ? 0x282729 : 0xd89c29);
     const colors=new Float32Array(seg.attributes.position.count*3);
     for (let k=0;k<colors.length;k+=3) color.toArray(colors,k);
