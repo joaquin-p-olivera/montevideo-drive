@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "crs": "EPSG:5382",
+  "anchor": [580000, 6140000],
+  "tileSizeMeters": 256,
+  "processingHaloMeters": 60
+}
