@@ -15,8 +15,9 @@ const layers = [
   ['Sin intervención registrada','#7891ab'],
   ['Pasan el filtro de color','#ffbe4a'],
   ['Descartadas','#f58898'],
-  ['Con nombre','#73c7ff'],
+  ['Nombre y sentido','#73c7ff'],
   ['Sin nombre','#e29277'],
+  ['Nombre sin sentido confirmado','#c5a6ff'],
 ];
 const items = [];
 function addPath(item,id,layer,step) {
@@ -28,11 +29,11 @@ function addPath(item,id,layer,step) {
   items.push({...item,id,layer,path});
 }
 buildings.forEach((b,i)=>addPath(b,i,b.source?0:1,6));
-roads.forEach((r,i)=>addPath(r,i,r.name?4:5,0));
+roads.forEach((r,i)=>addPath(r,i,!r.name ? 5 : r.direction==='unknown' ? 6 : 4,0));
 for (const s of samples) items.push({...s,layer:s.accepted?2:3});
 const headings = ['Mallas de edificios', 'Muestras fotográficas', 'Tramos de tráfico'];
 const checks = layers.map(([label,tone],i)=>{
-  if (i%2===0) {
+  if (i%2===0 && i<layers.length-1) {
     const title = document.createElement('h2');
     title.textContent = headings[i/2]+' · '+[buildings,samples,roads][i/2].length;
     $('legend').append(title);
@@ -62,6 +63,32 @@ function resize() {
   unit=Math.min(width/(size[0]+30),height/(size[1]+30));
   draw();
 }
+// Draw from the actual ordered polyline, including changes of tangent.
+// Distances are screen pixels so arrows remain readable as zoom changes.
+function drawDirection(road,s) {
+  const a=road.xy;
+  let next=22;
+  for (let i=2;i<a.length;i+=2) {
+    const dx=a[i]-a[i-2], dy=a[i+1]-a[i-1], length=Math.hypot(dx,dy)*s/10;
+    if (length===0) continue;
+    for (;next<length;next+=85) {
+      ctx.save();
+      ctx.translate((a[i-2]+dx*next/length)/10,(a[i-1]+dy*next/length)/10);
+      ctx.rotate(Math.atan2(dy,dx));
+      ctx.scale(1/s,1/s);
+      ctx.beginPath();
+      for (const dir of [1,-1]) {
+        if (road.direction!=='both' && (dir===1)!==(road.direction==='forward')) continue;
+        ctx.moveTo(dir,-4);
+        ctx.lineTo(dir*6,0);
+        ctx.lineTo(dir,4);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    next-=length;
+  }
+}
 function draw() {
   const s=scale();
   x=clamp(x,-size[0]/2,size[0]/2);
@@ -87,6 +114,7 @@ function draw() {
     } else if (k>=4) {
       ctx.strokeStyle=color;
       ctx.stroke(item.path);
+      if (k===4 && zoom>=2) drawDirection(item,s);
     } else {
       ctx.fillStyle=color;
       ctx.beginPath();
@@ -115,8 +143,8 @@ function select(item) {
     detail=item.photos+' fotos · '+(item.accepted?'Pasa el filtro de color':'Color descartado');
   } else {
     title.textContent='Tramo '+item.id+' · '+(item.name||'Sin nombre');
-    const direction={both:'Doble sentido',forward:'Sentido del trazado',reverse:'Sentido inverso al trazado',unknown:'Sentido pendiente'};
-    detail=item.speedKmh+' km/h'+(item.speedSource==='default'?' por defecto':'')+' · '+direction[item.direction];
+    const direction={both:'Doble sentido',forward:'Flechada',reverse:'Flechada',unknown:'Sentido pendiente'};
+    detail=item.speedKmh+' km/h'+(item.speedSource==='default'?' por defecto':'')+' · '+direction[item.direction]+(item.osmWays ? ' · OSM '+item.osmWays.join(', ') : '');
   }
   info.replaceChildren(title,detail);
 }
