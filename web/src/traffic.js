@@ -368,6 +368,7 @@ export class Traffic {
       }
       car.v += THREE.MathUtils.clamp(target - car.v, -6 * dt, 2.5 * dt);
       car.s += car.v * dt;
+      car.distance=(car.distance ?? 0)+car.v*dt;
       if (car.s >= e.length) this.nextEdge(car);
       const p = pointAt(car.edge, Math.min(car.s, car.edge.length), car.forward);
       const pullIn=car.bus && car.boarding!==undefined ?
@@ -394,7 +395,8 @@ export class Traffic {
         continue;
       }
       const pose=wheelPose(this.ground,x,y,car.heading,car.fleet.axles);
-      car.fleet.setPose(car.slot,x,y,pose.z,car.heading,eye,pose.pitch,pose.roll);
+      const steering=THREE.MathUtils.clamp(d,-.39,.39);
+      car.fleet.setPose(car.slot,x,y,pose.z,car.heading,eye,pose.pitch,pose.roll,car.distance,steering);
     }
     for (const f of this.fleets.values()) f.commit();
   }

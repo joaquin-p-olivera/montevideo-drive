@@ -56,3 +56,49 @@ const mean=errors=>errors.reduce((a,b)=>a+b,0)/errors.length;
 const p95=errors=>errors.sort((a,b)=>a-b)[Math.floor(.95*errors.length)];
 console.log({measured:after.length,missing,before:mean(before),after:mean(after),p95Before:p95(before),p95After:p95(after)});
 assert.ok(after.length>100 && mean(after)<mean(before) && p95(after)<p95(before));
+
+// Roll both sides with the same angular velocity despite mirrored rims.
+// Positions are in metres. A quarter revolution carries the top point
+// forward by one radius. Steering must rotate the front axle only.
+const {MovingFleet}=await import('../src/cars.js');
+const {RollingWheels}=await import('../src/rolling-wheels.js');
+for(const model of Object.values(models)) {
+  const r=model.running.radius;
+  const wheels=new RollingWheels(model,carMaterials.body,1);
+  const matrix=new THREE.Matrix4();
+  const up=new THREE.Vector3(0,1,0);
+  const positions=[];
+  wheels.place(0,Math.PI*r/2,0);
+  for(let i=0;i<4;i++){
+    wheels.mesh.getMatrixAt(i,matrix);
+    positions.push(new THREE.Vector3().setFromMatrixPosition(matrix));
+    assert.ok(up.clone().transformDirection(matrix).x>.999);
+    assert.ok(Math.abs(positions[i].y-r)<1e-6);
+    assert.ok(Math.abs(matrix.determinant()-1)<1e-6);
+  }
+  wheels.place(0,-Math.PI*r/2,.3);
+  for(let i=0;i<4;i++){
+    wheels.mesh.getMatrixAt(i,matrix);
+    const dir=up.clone().transformDirection(matrix);
+    assert.ok(dir.x<-.95);
+    assert.ok(Math.abs(dir.z-(i<2 ? 0 : Math.sin(.3)))<1e-5);
+    assert.ok(new THREE.Vector3().setFromMatrixPosition(matrix).distanceTo(positions[i])<1e-6);
+  }
+  assert.equal(model.body.attributes.position.count,
+    model.running.chassis.attributes.position.count+model.running.wheel.attributes.position.count*4);
+  const fleet=new MovingFleet(model,[0xff0000,0x00ff00]);
+  const eye=new THREE.Vector3();
+  for(const [x,y] of [[5,70],[70,5],[70,70],[4,5]]){
+    fleet.setPose(0,x,0,2,.7,eye,.08,-.02,1,.1);
+    fleet.setPose(1,y,0,2,.7,eye,.08,-.02,1,.1);
+    fleet.commit();
+    const count=4*Number(x<48)+4*Number(y<48);
+    assert.equal(fleet.wheels.mesh.count,count);
+    for(let i=0;i<count;i++){
+      fleet.wheels.mesh.getMatrixAt(i,matrix);
+      assert.ok(matrix.elements.every(Number.isFinite));
+      assert.ok(Math.abs(matrix.elements[12]-5)<4);
+    }
+  }
+}
+console.log('Rolling direction, steering, chassis and wheel LOD OK');

@@ -152,7 +152,7 @@ function wheel(body, x, z, r, side, near) {
 // wraps both ends. Use the existing material batches for bulbs and trim.
 function fascia({t,type,l,width,shoulder,low,body,front,rear,plate,paint}) {
   const utility=t.bed || t.box, tall=utility || type==='suv';
-  const chrome=[.33,.36,.4], smoked=[.044,.055,.066], red=[.49,.006,.008];
+  const chrome=[.33,.36,.4], smoked=[.044,.055,.066], red=[.26,.004,.007];
   const running=[.92,.96,1], amber=[.78,.22,.015];
   for(const s of [-1,1]){
     const x=s*l, h=shoulder(x), w=width(x);
@@ -232,6 +232,11 @@ function fascia({t,type,l,width,shoulder,low,body,front,rear,plate,paint}) {
         }
       } else {
         body.push(box(.012,.029,.119,at(.048),h-.088,side*(z0+.09),chrome));
+        // Horizontal lens ribs and the darker perimeter of the reflector.
+        for (let i=0;i<3;i++){
+          const len=(z1-z0)*.43;
+          body.push(box(.008,.008,len,at(.055),h-.064-i*.022,side*(z1-.039-len/2),[.11,.005,.006]));
+        }
       }
       const band=y+.019;
       inset(lens,[[z0+.016,band],[z1-.012,band+rise],[z1-.012,band+rise+.023],[z0+.016,band+.022]],
@@ -292,6 +297,7 @@ export function buildCarModel(type, near = true) {
     front = [],
     rear = [],
     plate = [];
+  const fixedWheels=[];
   const axles = [-t.wb / 2, t.wb / 2];
   const belt = t.belt,
     low = t.sill * 0.68;
@@ -358,7 +364,7 @@ export function buildCarModel(type, near = true) {
       ),
     );
     for (const x of axles) {
-      wheel(body, x, s * (width(x) - 0.132), t.r, s, near);
+      wheel(fixedWheels, x, s * (width(x) - 0.132), t.r, s, near);
       body.push(box(t.r * 2 + 0.14, t.r * 1.5, 0.04, x, t.r * 1.36, s * (width(x) - 0.252), BLACK));
       if (near) {
         const arc = stations.filter((u) => Math.abs(x - u) < t.r + 0.05);
@@ -408,7 +414,7 @@ export function buildCarModel(type, near = true) {
       paint.push(strip(rim(0,.006),rim(.028,.023),s<0),
         strip(rim(.028,.023),rim(.052,.006),s<0));
       body.push(box(1.75,.033,.033,-.91,belt-.11,s*(w+.016),TRIM));
-      body.push(box(0.02, 0.6, 0.02, -1.75, belt + 0.31, s * (w - 0.061), TRIM));
+
     }
     if (near && (type === 'suv' || type === 'wagon' || t.box)) {
       body.push(
@@ -564,6 +570,15 @@ export function buildCarModel(type, near = true) {
     body.push(box(.069,.175,.745,l+.008,shoulder(l)-.13,0,BLACK));
   }
   const result = {};
+  if(near) {
+    const rolling=[];
+    wheel(rolling,0,0,t.r,1,true);
+    const tyre=mergeGeometries(rolling).translate(0,-t.r,0);
+    const chassis=mergeGeometries(body);
+    roundCorners(chassis,t);
+    Object.defineProperty(result,'running',{value:{wheel:tyre,chassis,radius:t.r}});
+  }
+  body.push(...fixedWheels);
   for (const [name, parts] of Object.entries({ paint, glass, body, front, rear, plate }))
     result[name] = mergeGeometries(parts);
   for (const geometry of Object.values(result)) roundCorners(geometry, t);
