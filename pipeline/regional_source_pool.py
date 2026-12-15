@@ -28,26 +28,71 @@ def receipt(plan, layout, job, status, sha, size):
 
 def validate_receipt(plan, layout, job, value):
     require(value == receipt(plan, layout, job, value["status"], value["sha256"], value["bytes"])
-            and value["status"] in ("downloaded", "cached") and isinstance(value["sha256"], str)
+            and value["status"] in ("downloaded", "cached", "prior-artifact") and isinstance(value["sha256"], str)
             and orch.HASH.fullmatch(value["sha256"]) and type(value["bytes"]) is int and value["bytes"] > 0,
             f"Invalid authoritative LAZ receipt for {job['id']}")
     return value
 
 
-def stage_sheet(plan, layout, sid, cache, out):
+def previous_receipt(job, fetch):
+    """Accept prior run evidence only for an identical sheet/epoch key."""
+    if fetch is None:
+        return None
+    with tempfile.TemporaryDirectory(prefix=".prior-receipt-") as tmp:
+        root=Path(tmp)
+        if not fetch(job["id"],root):
+            return None
+        value=read(root/"receipt.json")
+        require(value.get("id")==job["id"] and value.get("kind")=="regional-source-receipt",
+                "Unexpected prior source receipt")
+        if value.get("key")!=job["key"]:
+            return None  # Different descriptor or snapshot, not reusable.
+        require(all(isinstance(value.get(k),str) and orch.HASH.fullmatch(value[k])
+                    for k in ("planRevision","scheduleRevision")), "Invalid prior source provenance")
+        return validate_receipt({"revision":value["planRevision"]},{"revision":value["scheduleRevision"]},job,value)
+
+
+def stage_sheet(plan, layout, sid, cache, out, prior_receipt_fetch=None, prior_raw_fetch=None):
     job = next((j for j in layout["sourceJobs"] if j["id"] == sid), None)
     require(job is not None, "Unknown source assignment")
     cache, out = Path(cache).resolve(), Path(out).resolve()
+    require(cache != orch.config.LIDAR_DIR.resolve(),"Never stage into the production LiDAR directory")
     require(not out.exists(), "Choose a fresh source artifact output")
     source = job["sheet"]
     local = cache/source["filename"]
     marker = cache/".sources"/(sid+".json")
-    # Cached data with no recorded digest must not be silently trusted.
-    if local.exists() and not marker.exists():
-        orch.quarantine(local)
-    ready, errors = orch.stage_sources([{"sourcePlan":{"sources":[source]}}], cache)
-    require(not errors and set(ready)=={sid}, f"Source staging failed: {errors}")
-    info = ready[sid]
+    prior=previous_receipt(job,prior_receipt_fetch)
+    info=None
+    if prior is not None:
+        # Reuse exact certified source bytes even across PR-scoped caches.
+        # If the short-retention raw artifact expired, fetch normally below
+        # but require the previously recorded digest before certifying it.
+        with orch.lock(cache):
+            if check_bytes(local,prior):
+                info={"status":"cached","sha256":prior["sha256"],"bytes":prior["bytes"]}
+            else:
+                if local.exists(): orch.quarantine(local)
+                if prior_raw_fetch is not None:
+                    with tempfile.TemporaryDirectory(dir=cache,prefix=".prior-source-") as tmp:
+                        root=Path(tmp)
+                        if prior_raw_fetch(sid,root):
+                            require(read(root/"receipt.json")==prior,"Prior raw artifact receipt differs")
+                            package=root/source["filename"]
+                            require(check_bytes(package,prior),"Prior raw artifact bytes differ")
+                            package.rename(local)
+                            info={"status":"prior-artifact","sha256":prior["sha256"],"bytes":prior["bytes"]}
+            if info is not None:
+                lc.write_json(marker,{**info,"source":orch.fingerprint(source)})
+    if info is None:
+        # Cached data with no recorded digest must not be silently trusted.
+        if local.exists() and not marker.exists():
+            orch.quarantine(local)
+        ready, errors = orch.stage_sources([{"sourcePlan":{"sources":[source]}}], cache)
+        require(not errors and set(ready)=={sid}, f"Source staging failed: {errors}")
+        info = ready[sid]
+        if prior is not None:
+            require(info["sha256"]==prior["sha256"] and info["bytes"]==prior["bytes"],
+                    "Municipal source differs from prior certified snapshot; use an explicit new epoch to refresh")
     value = receipt(plan, layout, job, info["status"], info["sha256"], info["bytes"])
     out.mkdir(parents=True)
     shutil.copyfile(local, out/source["filename"])
@@ -109,4 +154,14 @@ def github_fetch(run_id):
         # GH_TOKEN is supplied by CI with actions:read. No shell interpolation.
         subprocess.run(["gh","run","download",run_id,"--name","regional-laz-"+sid,
                         "--dir",str(root)],check=True)
+    return fetch
+
+
+def github_fetch_optional(run_id, receipt_only=False):
+    """Retrieve ephemeral prior-run artifacts; absence permits fresh staging."""
+    require(isinstance(run_id,str) and run_id.isdigit(),"Invalid prior source run ID")
+    prefix="regional-source-receipt-" if receipt_only else "regional-laz-"
+    def fetch(sid,root):
+        return subprocess.run(["gh","run","download",run_id,"--name",prefix+sid,
+                               "--dir",str(root)],check=False).returncode==0
     return fetch

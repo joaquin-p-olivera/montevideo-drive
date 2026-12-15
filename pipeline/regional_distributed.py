@@ -375,6 +375,7 @@ def assemble(plan, layout, artifacts, baseline, state, out, source_receipts=None
                              "sourceMode":layout["sourceMode"],
                              "sourcePool":{"municipalDownloads":sum(r["status"]=="downloaded" for r in authority.values()),
                                            "cachedSources":sum(r["status"]=="cached" for r in authority.values()),
+                                           "priorArtifactSources":sum(r["status"]=="prior-artifact" for r in authority.values()),
                                            "uniqueBytes":sum(r["bytes"] for r in authority.values()),
                                            "sharedArtifactDownloads":sum(m["sharedArtifactDownloads"] for m in metrics)},
                              "compositionSeconds":round(time.monotonic()-start,3), **timing(metrics)}}
@@ -395,6 +396,7 @@ def main():
     p.add_argument("--plan",type=Path,required=True)
     p.add_argument("--schedule",type=Path,required=True)
     p.add_argument("--sheet",required=True)
+    p.add_argument("--prior-source-run")
     p.add_argument("--cache-dir",type=Path,required=True)
     p.add_argument("--out",type=Path,required=True)
     for command in ("worker","assemble"):
@@ -422,7 +424,9 @@ def main():
         return
     layout = validate_schedule(plan,read(a.schedule))
     if a.command == "source":
-        print(json.dumps(pool.stage_sheet(plan,layout,a.sheet,a.cache_dir,a.out),indent=2))
+        print(json.dumps(pool.stage_sheet(plan,layout,a.sheet,a.cache_dir,a.out,
+                               pool.github_fetch_optional(a.prior_source_run,receipt_only=True) if a.prior_source_run else None,
+                               pool.github_fetch_optional(a.prior_source_run) if a.prior_source_run else None),indent=2))
         return
     if a.command == "worker":
         result = run_worker(plan,layout,a.shard,a.state,a.cache_dir,a.roofer,a.out,a.prior_artifacts,
