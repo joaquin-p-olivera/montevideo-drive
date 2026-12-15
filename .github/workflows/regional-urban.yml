@@ -4,6 +4,10 @@ on:
     paths:
       - 'pipeline/regional_urban.py'
       - 'pipeline/regional_world.py'
+      - 'pipeline/regional_batch.py'
+      - 'pipeline/regional_compose.py'
+      - 'pipeline/urban_tests/test_regional_compose.py'
+      - 'architecture/regional-batches.json'
       - 'pipeline/urban_tests/test_regional_world.py'
       - 'web/src/world/**'
       - 'web/lab/**'
@@ -43,9 +47,14 @@ jobs:
         with:
           node-version: '22'
       - run: node --test web/tools/test-regional-streaming.mjs
-  adjacent-buceo:
+  build-region:
+    name: Build region (${{ matrix.region }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        region: [buceo, centro]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,59 +77,63 @@ jobs:
           SH
           chmod +x "$RUNNER_TEMP/roofer-launch"
           "$RUNNER_TEMP/roofer-launch" --version
-      - name: Stage the four unique municipal source sheets
+      - name: Plan the named region's municipal source sheets
         run: |
           python pipeline/lidar_catalog.py catalog
-          python pipeline/lidar_catalog.py plan --tile 0 -9 --tile 1 -9 --out data/catalog/adjacent-buceo.json
+          python pipeline/regional_batch.py plan --region ${{ matrix.region }} --out data/catalog/region-plan.json
       - uses: actions/cache@v4
         with:
           path: data/lidar-cache/2024
-          key: municipal-lidar-2024-${{ hashFiles('data/catalog/adjacent-buceo.json') }}
+          key: municipal-lidar-2024-${{ matrix.region }}-${{ hashFiles('data/catalog/region-plan.json') }}
+          restore-keys: |
+            municipal-lidar-2024-${{ matrix.region }}-
+            municipal-lidar-2024-
       - name: Build terrain and contextual LAZ
         run: |
-          python pipeline/lidar_catalog.py download --tile 0 -9 --tile 1 -9 --out data/catalog/staged-buceo.json
-          python pipeline/regional_area.py --plan data/catalog/staged-buceo.json --out data/regional/buceo-adjacent --write-cloud --require-seams
+          python pipeline/regional_batch.py download --region ${{ matrix.region }} --out data/catalog/region-staged.json
+          python pipeline/regional_area.py --plan data/catalog/region-staged.json --out data/regional/${{ matrix.region }}-batch --write-cloud --require-seams
       - name: Reconstruct and validate urban geometry
         run: |
-          python pipeline/regional_urban.py --area data/regional/buceo-adjacent --out data/urban/buceo-adjacent --roofer "$RUNNER_TEMP/roofer-launch" --jobs 2 --require-validation
-          cat data/urban/buceo-adjacent/report.json >> "$GITHUB_STEP_SUMMARY"
+          python pipeline/regional_urban.py --area data/regional/${{ matrix.region }}-batch --out data/urban/${{ matrix.region }}-batch --roofer "$RUNNER_TEMP/roofer-launch" --jobs 2 --require-validation
+          cat data/urban/${{ matrix.region }}-batch/report.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: buceo-regional-urban
+          name: ${{ matrix.region }}-regional-urban
           path: |
-            data/urban/buceo-adjacent/**/urban.json
-            data/urban/buceo-adjacent/**/*.glb
-            data/urban/buceo-adjacent/footprints.geojson
-            data/urban/buceo-adjacent/report.json
-            data/urban/buceo-adjacent/roofer/**/*.jsonl
-            data/regional/buceo-adjacent/**/terrain.glb
-            data/regional/buceo-adjacent/**/area.json
-            data/regional/buceo-adjacent/report.json
+            data/urban/${{ matrix.region }}-batch/**/urban.json
+            data/urban/${{ matrix.region }}-batch/**/*.glb
+            data/urban/${{ matrix.region }}-batch/footprints.geojson
+            data/urban/${{ matrix.region }}-batch/report.json
+            data/urban/${{ matrix.region }}-batch/roofer/**/*.jsonl
+            data/regional/${{ matrix.region }}-batch/**/terrain.glb
+            data/regional/${{ matrix.region }}-batch/**/area.json
+            data/regional/${{ matrix.region }}-batch/report.json
+            data/catalog/region-plan.json
           retention-days: 14
       - name: Generate and validate regional vegetation and furniture
         run: |
-          python pipeline/regional_props.py --area data/regional/buceo-adjacent --urban data/urban/buceo-adjacent --out data/props/buceo-adjacent --require-validation
-          cat data/props/buceo-adjacent/report.json >> "$GITHUB_STEP_SUMMARY"
+          python pipeline/regional_props.py --area data/regional/${{ matrix.region }}-batch --urban data/urban/${{ matrix.region }}-batch --out data/props/${{ matrix.region }}-batch --require-validation
+          cat data/props/${{ matrix.region }}-batch/report.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: buceo-regional-props
+          name: ${{ matrix.region }}-regional-props
           path: |
-            data/props/buceo-adjacent/**/props.json
-            data/props/buceo-adjacent/**/props.glb
-            data/props/buceo-adjacent/report.json
-            data/props/buceo-adjacent/review.json
-            data/urban/buceo-adjacent/wfs/trees.geojson
-            data/urban/buceo-adjacent/wfs/palms.geojson
-            data/urban/buceo-adjacent/wfs/lamps.geojson
-            data/urban/buceo-adjacent/wfs/bus_stops.geojson
-            data/urban/buceo-adjacent/wfs/containers.geojson
-            data/urban/buceo-adjacent/wfs/bike_racks.geojson
+            data/props/${{ matrix.region }}-batch/**/props.json
+            data/props/${{ matrix.region }}-batch/**/props.glb
+            data/props/${{ matrix.region }}-batch/report.json
+            data/props/${{ matrix.region }}-batch/review.json
+            data/urban/${{ matrix.region }}-batch/wfs/trees.geojson
+            data/urban/${{ matrix.region }}-batch/wfs/palms.geojson
+            data/urban/${{ matrix.region }}-batch/wfs/lamps.geojson
+            data/urban/${{ matrix.region }}-batch/wfs/bus_stops.geojson
+            data/urban/${{ matrix.region }}-batch/wfs/containers.geojson
+            data/urban/${{ matrix.region }}-batch/wfs/bike_racks.geojson
           retention-days: 14
       - name: Package validated world catalog
         run: |
-          python pipeline/regional_world.py --area data/regional/buceo-adjacent --urban data/urban/buceo-adjacent --props data/props/buceo-adjacent --out data/world/buceo-adjacent
+          python pipeline/regional_world.py --area data/regional/${{ matrix.region }}-batch --urban data/urban/${{ matrix.region }}-batch --props data/props/${{ matrix.region }}-batch --out data/world/${{ matrix.region }}-batch
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -128,26 +141,74 @@ jobs:
         run: |
           cd web
           npm ci
-          ./node_modules/.bin/esbuild src/world/regional-lab.mjs --bundle --format=esm --target=es2022 --outfile=../data/world/buceo-adjacent/lab.js
-          cp lab/index.html ../data/world/buceo-adjacent/index.html
+          ./node_modules/.bin/esbuild src/world/regional-lab.mjs --bundle --format=esm --target=es2022 --outfile=../data/world/${{ matrix.region }}-batch/lab.js
+          cp lab/index.html ../data/world/${{ matrix.region }}-batch/index.html
           cd ..
-          REGIONAL_CATALOG=data/world/buceo-adjacent/world.json node --test web/tools/test-regional-streaming.mjs
+          REGIONAL_CATALOG=data/world/${{ matrix.region }}-batch/world.json node --test web/tools/test-regional-streaming.mjs
       - name: Install browser for software-rendered smoke test
         run: |
           python -m pip install 'playwright==1.57.0'
           python -m playwright install --with-deps chromium
       - name: Check real browser loading, boundary references and resource release
         run: |
-          python web/tools/smoke-regional-lab.py --world data/world/buceo-adjacent --screenshots data/world-smoke
+          python web/tools/smoke-regional-lab.py --world data/world/${{ matrix.region }}-batch --screenshots data/world-smoke
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: buceo-regional-world-lab
-          path: data/world/buceo-adjacent/
+          name: ${{ matrix.region }}-regional-world-lab
+          path: data/world/${{ matrix.region }}-batch/
           retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: buceo-regional-world-smoke
+          name: ${{ matrix.region }}-regional-world-smoke
           path: data/world-smoke/
+          retention-days: 14
+
+  disjoint-city:
+    name: Validate Centro + Buceo disjoint world
+    needs: [unit, build-region]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: buceo-regional-world-lab
+          path: data/packages/buceo
+      - uses: actions/download-artifact@v4
+        with:
+          name: centro-regional-world-lab
+          path: data/packages/centro
+      - name: Compose without relocating either region
+        run: |
+          python pipeline/regional_compose.py --region buceo data/packages/buceo --region centro data/packages/centro --out data/city
+          cmp data/packages/buceo/lab.js data/packages/centro/lab.js
+          cmp data/packages/buceo/index.html data/packages/centro/index.html
+          cp data/packages/centro/lab.js data/packages/centro/index.html data/city/
+          REGIONAL_CATALOG=data/city/world.json node --test web/tools/test-regional-streaming.mjs
+      - name: Verify all six sectors and the real geographic gap in Chromium
+        run: |
+          python -m pip install 'playwright==1.57.0'
+          python -m playwright install --with-deps chromium
+          python web/tools/smoke-regional-lab.py --world data/city --screenshots data/city-smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: montevideo-disjoint-world-lab
+          path: data/city/
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: montevideo-disjoint-world-smoke
+          path: data/city-smoke/
           retention-days: 14

@@ -389,6 +389,14 @@ def triangulate_face(rings):
 
 
 def read_roofer(out,footprints,areas):
+    """Select the highest admissible LoD per feature; retain rejected evidence.
+
+    A geometrically unusable individual reconstruction is a coverage gap,
+    not an excuse to fabricate a height or abandon all other buildings.
+    Malformed CityJSON, unexpected identities and invalid coordinates remain
+    hard failures. The original coverage and successful-model requirements
+    still apply to the whole regional batch.
+    """
     meshes={sid:[] for sid in areas}
     seen={}; missing=[]; empty=[]
     files=sorted(out.rglob("*.city.jsonl")) or sorted(out.rglob("*.jsonl"))
@@ -398,55 +406,74 @@ def read_roofer(out,footprints,areas):
             header=json.loads(fh.readline())
             transform=header["transform"]
             scale,translate=np.array(transform["scale"]),np.array(transform["translate"])
+            if scale.shape!=(3,) or translate.shape!=(3,) or not np.isfinite(scale).all() or not np.isfinite(translate).all() or np.any(scale<=0):
+                raise ValueError("Invalid CityJSON transform")
             for line in fh:
                 feature=json.loads(line)
                 bid=str(feature["id"])
                 if bid not in footprints or bid in seen:
                     raise ValueError(f"Unexpected/duplicate Roofer output ID {bid}")
                 rec=footprints[bid]
+                common={"id":bid,"parcel":rec["parcel"],"owner":rec["owner"],"references":rec["references"]}
                 vertices=np.asarray(feature["vertices"],dtype=float).reshape(-1,3)*scale+translate
+                if not np.isfinite(vertices).all(): raise ValueError(f"Invalid CityJSON coordinates {bid}")
                 geometries=[g for obj in feature["CityObjects"].values() for g in obj.get("geometry",[])
                             if g.get("lod") is not None]
                 lods=sorted({str(g["lod"]) for g in geometries},key=float,reverse=True)
-                vv,ff=[],[]; base=0
-                lod=lods[0] if lods else None
-                for g in geometries:
-                    if str(g["lod"])!=lod: continue
-                    for face in faces_of(g):
-                        result=triangulate_face([vertices[r] for r in face])
-                        if result is None: continue
-                        v,f=result
-                        if len(f):
-                            vv.append(v); ff.append(f+base); base+=len(v)
-                if not vv or not ff:
-                    seen[bid]={"id":bid,"lod":lod,"status":"no-mesh"}
-                    empty.append(bid); continue
-                v=np.vstack(vv); f=np.vstack(ff).astype(np.uint32)
-                if not np.isfinite(v).all() or len(f)==0:
-                    raise ValueError(f"Invalid building mesh {bid}")
-                height=float(np.ptp(v[:,2]))
-                if not .2<height<300.:
-                    raise ValueError(f"Implausible reconstructed height: {bid} {height}")
-                w,s,e,n=rec["geometry"].bounds
-                if v[:,0].min()<w-2 or v[:,0].max()>e+2 or v[:,1].min()<s-2 or v[:,1].max()>n+2:
-                    raise ValueError(f"Building mesh outside footprint tolerance {bid}")
+                building=next((obj for obj in feature["CityObjects"].values()
+                               if obj.get("type")=="Building"),{})
+                attrs=building.get("attributes",{})
+                failures=[]
+                accepted=None
+                for lod in lods:
+                    vv,ff=[],[]; base=0
+                    for g in geometries:
+                        if str(g["lod"])!=lod: continue
+                        for face in faces_of(g):
+                            if any(type(i) is not int or i<0 or i>=len(vertices) for ring in face for i in ring):
+                                raise ValueError(f"Invalid Roofer vertex index {bid}")
+                            result=triangulate_face([vertices[r] for r in face])
+                            if result is None: continue
+                            v,f=result
+                            if len(f):
+                                vv.append(v); ff.append(f+base); base+=len(v)
+                    if not vv or not ff:
+                        failures.append({"lod":lod,"reason":"no-mesh"}); continue
+                    v=np.vstack(vv); f=np.vstack(ff).astype(np.uint32)
+                    if not np.isfinite(v).all() or not len(f):
+                        raise ValueError(f"Invalid building mesh {bid}")
+                    height=float(np.ptp(v[:,2]))
+                    if not .2<height<300.:
+                        failures.append({"lod":lod,"reason":"implausible-height","heightM":height}); continue
+                    w,s,e,n=rec["geometry"].bounds
+                    if v[:,0].min()<w-2 or v[:,0].max()>e+2 or v[:,1].min()<s-2 or v[:,1].max()>n+2:
+                        failures.append({"lod":lod,"reason":"outside-footprint-tolerance"}); continue
+                    if attrs.get("rf_success") is not True:
+                        failures.append({"lod":lod,"reason":"roofer-unsuccessful"}); continue
+                    accepted=(lod,v,f,height); break
+                if accepted is None:
+                    failures=failures or [{"lod":None,"reason":"no-lod"}]
+                    seen[bid]={**common,"lod":None,"status":"rejected","lodRejections":failures,
+                               "rooferSuccess":attrs.get("rf_success")}
+                    empty.append(bid)
+                    LOG.warning("Rejected reconstruction %s: %s",bid,failures)
+                    continue
+                lod,v,f,height=accepted
+                if failures: LOG.warning("Lower LoD selected for %s: %s",bid,failures)
                 a=areas[rec["owner"]]
                 ox,oy=a["meta"]["bounds"][:2]
                 local=np.column_stack([v[:,0]-ox,v[:,2],-(v[:,1]-oy)])
                 mesh={"id":bid,"v":local,"f":f,"color":COLOR["building"]}
                 meshes[rec["owner"]].append(mesh)
-                building=next((obj for obj in feature["CityObjects"].values()
-                               if obj.get("type")=="Building"),{})
-                attrs=building.get("attributes",{})
-                rmse=attrs.get("rf_rmse_lod"+lod.replace(".","")) if lod else None
+                rmse=attrs.get("rf_rmse_lod"+lod.replace(".",""))
                 rmse=float(rmse) if rmse is not None and np.isfinite(float(rmse)) else None
                 quality={"rooferSuccess":attrs.get("rf_success"),"extrusionMode":attrs.get("rf_extrusion_mode"),
                          "forceLod11":attrs.get("rf_force_lod11"),"pointcloudUnusable":attrs.get("rf_pointcloud_unusable"),
-                         "fitRmseM":rmse,"reviewRequired":bool(lod!="2.2" or attrs.get("rf_success") is not True
+                         "fitRmseM":rmse,"lodRejections":failures,"reviewRequired":bool(failures or lod!="2.2" or attrs.get("rf_success") is not True
                              or attrs.get("rf_force_lod11") or attrs.get("rf_pointcloud_unusable") or
                              rmse is None or rmse>ROOFER_REVIEW_RMSE_M)}
-                seen[bid]={"id":bid,"lod":lod,"heightM":height,"triangles":len(f),"parcel":rec["parcel"],
-                           "quality":quality,"owner":rec["owner"],"references":rec["references"],"status":"mesh"}
+                seen[bid]={**common,"lod":lod,"heightM":height,"triangles":len(f),
+                           "quality":quality,"status":"mesh"}
     missing=sorted(set(footprints)-set(seen))
     return meshes,seen,missing,empty
 
@@ -523,6 +550,10 @@ def run(area_path,out,roofer,jobs):
         LOG.info("Roofer: %d owned footprints",len(footprints))
         subprocess.run(cmd,check=True)
         models,seen,missing,empty=read_roofer(roofer_out,footprints,areas)
+        for bid in missing:
+            r=footprints[bid]
+            seen[bid]={"id":bid,"owner":r["owner"],"parcel":r["parcel"],"references":r["references"],
+                       "lod":None,"status":"no-output","lodRejections":[{"lod":None,"reason":"roofer-output-missing"}]}
         road,walks=street_polygons(wfs,bounds)
         surface={"road":road,"sidewalk":walks}
         overlap=float(road.intersection(walks).area)
@@ -533,7 +564,8 @@ def run(area_path,out,roofer,jobs):
             write_glb(target/"buildings.glb",mesh_models)
             # Owned building geometry is not clipped at the sector boundary.
             # Other sectors carry references; external owners remain explicit.
-            model_info=[m for m in seen.values() if m.get("owner")==sid and m["status"]=="mesh"]
+            owned_info=[m for m in seen.values() if m.get("owner")==sid]
+            model_info=[m for m in owned_info if m["status"]=="mesh"]
             ref_info=[{"id":r["id"],"owner":r["owner"],"status":seen.get(r["id"],{}).get("status","external-or-missing")}
                       for r in list(footprints.values())+external if sid in r["references"] and r["owner"]!=sid]
             sm={}; parts=[]; edges[sid]={}
@@ -553,7 +585,7 @@ def run(area_path,out,roofer,jobs):
                       "verticalReference":a["meta"]["verticalReference"],
                       "buildingFile":"buildings.glb" if mesh_models else None,
                       "streetFile":"streets.glb" if parts else None,
-                      "ownedBuildings":model_info,"buildingReferences":ref_info,"surfaces":sm}
+                      "ownedBuildings":owned_info,"buildingReferences":ref_info,"surfaces":sm}
             lc.write_json(target/"urban.json",manifest)
             reports.append({"id":sid,"footprints":sum(r["owner"]==sid for r in footprints.values()),
                             "buildings":len(model_info),"buildingTriangles":sum(m["triangles"] for m in model_info),
@@ -586,7 +618,11 @@ def run(area_path,out,roofer,jobs):
                 "footprintStats":fp_stats,"footprintOverlapM2":fp_overlap,
                 "reconstructedBuildings":len(owned_ids),"lodCounts":lod_counts,
                 "buildingQuality":summarize_quality(seen),
-                "missingModels":missing,"emptyModels":empty,"duplicateBuildingIds":duplicate_count,
+                "missingModels":missing,"emptyModels":empty,
+                "rejectedModels":[m for m in seen.values() if m["status"]!="mesh"],
+                "lowerLodFallbacks":[{"id":m["id"],"lod":m["lod"],"rejections":m["quality"]["lodRejections"]}
+                                     for m in seen.values() if m["status"]=="mesh" and m["quality"]["lodRejections"]],
+                "duplicateBuildingIds":duplicate_count,
                 "crossSectorOwnedBuildings":len(crossing),"externalOwnerFootprints":[{"id":r["id"],"owner":r["owner"],"references":r["references"]} for r in external],
                 "roadSidewalkOverlapM2":overlap,"sectors":reports,"seams":seams}
         report["passed"]=bool(seams and all(x["passed"] for x in seams)

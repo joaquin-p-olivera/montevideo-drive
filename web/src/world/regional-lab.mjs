@@ -162,7 +162,13 @@ async function start() {
   }
   requestAnimationFrame(frame);
   if (params.has('test')) window.regionalLab = {
-    move, snapshot: () => ({ ...manager.snapshot(), geometries: renderer.info.memory.geometries,
+    move, snapshot: () => ({ ...manager.snapshot(),
+      worldPosition: [east, north, altitude], renderOrigin: [...origin],
+      cameraRenderPosition: camera.position.toArray(),
+      layerTransforms: Object.fromEntries([...groups].map(g => [g.name, {
+        origin: g.userData.origin, position: g.position.toArray()
+      }])),
+      geometries: renderer.info.memory.geometries,
       triangles: renderer.info.render.triangles, drawCalls: renderer.info.render.calls,
       visibleBuildingIds: [...groups].filter(g => g.name.endsWith('/buildings'))
         .flatMap(g => g.children.filter(n => n.visible).map(n => n.userData.name || n.name)) }),

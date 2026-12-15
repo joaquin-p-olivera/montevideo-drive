@@ -79,6 +79,34 @@ class UrbanTests(unittest.TestCase):
         self.assertEqual(result["fitRmseMaxM"],12.0)
         self.assertEqual(len(result["reviewRequired"]),1)
 
+    def test_roofer_fallback_and_unusable_model_remain_explicit(self):
+        x,y=grid.ANCHOR
+        a=area(0,0); areas={"x0_y0":a}
+        footprints={bid:{"id":bid,"parcel":bid,"owner":"x0_y0","references":["x0_y0"],
+                         "geometry":box(x,y,x+5,y+5)} for bid in ("fallback","rejected")}
+        def feature(bid, lower):
+            geoms=[{"type":"MultiSurface","lod":"2.2","boundaries":[[[0,1,2,3]]]}]
+            if lower:
+                geoms.append({"type":"MultiSurface","lod":"1.2","boundaries":[[[0,1,5,4]]]})
+            return {"id":bid,"vertices":[[0,0,10],[4,0,10],[4,4,10],[0,4,10],[0,0,14],[4,0,14]],
+                    "CityObjects":{bid:{"type":"Building","attributes":{"rf_success":True,"rf_rmse_lod12":.4},
+                                       "geometry":geoms}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"roof.city.jsonl"
+            p.write_text("\n".join(json.dumps(v) for v in [
+                {"transform":{"scale":[1,1,1],"translate":[x,y,0]}},
+                feature("fallback",True),feature("rejected",False)])+"\n")
+            meshes,seen,missing,empty=u.read_roofer(Path(tmp),footprints,areas)
+            self.assertEqual([m["id"] for m in meshes["x0_y0"]],["fallback"])
+            self.assertEqual(seen["fallback"]["lod"],"1.2")
+            self.assertTrue(seen["fallback"]["quality"]["reviewRequired"])
+            self.assertEqual(seen["fallback"]["quality"]["lodRejections"][0]["reason"],"implausible-height")
+            self.assertEqual(seen["rejected"]["status"],"rejected")
+            self.assertEqual(seen["rejected"]["owner"],"x0_y0")
+            self.assertEqual(seen["rejected"]["lodRejections"][0]["heightM"],0.)
+            self.assertEqual(missing,[])
+            self.assertEqual(empty,["rejected"])
+
     def test_validate_t_junction_and_unmatched_edge(self):
         a=[[1.,5.,10.,14.]]
         b=[[1.,3.,10.,12.],[3.,5.,12.,14.]]

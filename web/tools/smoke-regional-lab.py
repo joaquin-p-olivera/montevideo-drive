@@ -52,7 +52,18 @@ def main():
                 assert len(s["visibleBuildingIds"]) == len(expected), s
                 assert s["geometries"] > 0 and s["drawCalls"] > 0, s
                 assert s["residentAndReservedBytes"] == s["desiredBytes"], s
+                center = [(tile["bounds"][j]+tile["bounds"][j+2])/2 for j in (0,1)]
+                assert s["worldPosition"][:2] == center, s
+                verify_transforms(s)
                 return s
+
+            def verify_transforms(s):
+                rx, ry, rz = s["renderOrigin"]
+                x, y, z = s["worldPosition"]
+                assert s["cameraRenderPosition"] == [x-rx, z-rz, -(y-ry)], s
+                for layer in s["layerTransforms"].values():
+                    x, y, z = layer["origin"]
+                    assert layer["position"] == [x-rx, z-rz, -(y-ry)], layer
 
             report["first"] = await_selection(a)
             page.screenshot(path=args.screenshots / "sector-first.png")
@@ -61,6 +72,28 @@ def main():
             report["second"] = await_selection(b)
             page.screenshot(path=args.screenshots / "sector-second.png")
             assert report["second"]["disposed"] > 0
+            for tile in catalog["tiles"][2:]:
+                page.evaluate("(t) => regionalLab.move((t.bounds[0]+t.bounds[2])/2,(t.bounds[1]+t.bounds[3])/2)", tile)
+                report[tile["id"]] = await_selection(tile)
+                page.screenshot(path=args.screenshots / (tile["id"]+".png"))
+            # The gap between our two distant batches must not produce any geometry.
+            if catalog.get("regions"):
+                for i, distance in enumerate(catalog["regionDistances"]):
+                    midpoint = distance["midpointXY"]
+                    x, y = midpoint
+                    assert not any(t["bounds"][0]<=x<t["bounds"][2] and t["bounds"][1]<=y<t["bounds"][3]
+                                   for t in catalog["tiles"]), "Diagnostic midpoint is not in an uncovered gap"
+                    page.evaluate("(p) => regionalLab.move(...p)", midpoint)
+                    page.wait_for_function("""() => {
+                      const s=regionalLab.snapshot();
+                      return s.missing && !s.loaded.length && !s.pending.length &&
+                        !s.geometries && !s.triangles && !s.residentAndReservedBytes;
+                    }""", timeout=30000)
+                    gap = page.evaluate("regionalLab.snapshot()")
+                    assert gap["worldPosition"][:2] == midpoint
+                    verify_transforms(gap)
+                    report[f"gap-{i}"] = gap
+                    page.screenshot(path=args.screenshots / f"gap-{i}.png")
             page.get_by_role("button", name="Salir del mapa").click()
             page.wait_for_function("""() => {
               const s = regionalLab.snapshot();
@@ -80,6 +113,30 @@ def main():
             page.unroute(f"**/{path}")
             page.get_by_role("button", name="Reintentar").click()
             report["reloaded"] = await_selection(a)
+            # Exercise the normal radius=80m at the common corner of the 2x2
+            # Centro batch, in addition to single-core diagnostic mode.
+            if catalog.get("regions"):
+                c = next(r for r in catalog["regions"] if r["id"] == "centro")
+                center = [(c["bounds"][j]+c["bounds"][j+2])/2 for j in (0,1)]
+                centre_tiles = [t for t in catalog["tiles"] if t["id"] in c["tileIds"]]
+                assert sum(v["bytes"] for t in centre_tiles for v in t["assets"].values()) <= 32*1024*1024
+                page.goto(f"http://127.0.0.1:{server.server_port}/?test=1")
+                page.wait_for_function("window.regionalLab !== undefined", timeout=60000)
+                page.evaluate("(p) => regionalLab.move(...p)", center)
+                page.wait_for_function("""ids => {
+                  const s=regionalLab.snapshot();
+                  return s.active.length===ids.length && ids.every(id=>s.active.includes(id)) &&
+                    !s.pending.length && s.loaded.length===s.desired.length && s.triangles>0 &&
+                    !Object.keys(s.errors).length;
+                }""", arg=c["tileIds"], timeout=60000)
+                prefetched = page.evaluate("regionalLab.snapshot()")
+                expected = set(bid for t in centre_tiles for bid in t["buildingIds"])
+                assert set(prefetched["visibleBuildingIds"]) == expected
+                assert len(prefetched["visibleBuildingIds"]) == len(expected)
+                assert prefetched["worldPosition"][:2] == center
+                verify_transforms(prefetched)
+                report["centro-prefetch"] = prefetched
+                page.screenshot(path=args.screenshots / "centro-prefetch.png")
             assert not errors, errors
             browser.close()
     finally:
