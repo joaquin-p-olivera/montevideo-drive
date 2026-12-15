@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as THREE from 'three';
-import {climates,exposure,filmLUT} from '../src/weather.js';
+import {Sky} from 'three/addons/objects/Sky.js';
+import {climates,exposure,filmLUT,coastalSky} from '../src/weather.js';
 import {rainMirror,roadUniforms} from '../src/rain.js';
 import {urbanLight} from '../src/urban-light.js';
 
@@ -39,3 +40,8 @@ assert.equal(fx.passes.length,3);
 assert.equal(fx.passes[2].uniforms.shutter.value,1);
 assert.equal(fx.passes[2].uniforms.valid,fx.passes[0].uniforms.valid);
 console.log('KTX2 mip chains, LUT, adaptation, mirror exclusions and shutter OK');
+
+const sky=new Sky();
+coastalSky(sky);
+for(const token of ['mat2(1.62','float wisps','sunColor * shade * relief'])
+  assert.ok(sky.material.fragmentShader.includes(token),'Ultra cloud shader missing '+token);

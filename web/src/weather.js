@@ -39,3 +39,30 @@ export function filmLUT() {
   lut.needsUpdate=true;
   return lut;
 }
+
+// Use the same density field for Ultra's dome and the reflected sky. Keep
+// Three's scattering and solar disc, shaping only the projected cloud layer.
+export function coastalSky(sky) {
+  const mat=sky.material;
+  mat.fragmentShader=mat.fragmentShader
+    .replace('p = p * 2.0 + drift;', `
+      // Rotate successive octaves so the lobes do not align with the grid.
+      p = mat2(1.62,1.22,-1.22,1.62) * p + drift;
+    `)
+    .replace('float cloudNoise = clamp( fbm( cloudUV * 1000.0, evolve ) * 0.7 + 0.5, 0.0, 1.0 );', `
+      vec2 bank = cloudUV*1000.;
+      float mass = fbm(bank,evolve);
+      // Break up the silhouette, fading fine detail in the distant haze.
+      float detail = smoothstep(.09,.36,direction.y);
+      float wisps = noise(bank*16. + evolve*.7);
+      float cloudNoise = clamp(.50+.62*mass+detail*.105*wisps,0.,1.);
+    `)
+    .replace('vec3 cloudColor = skyAmbient + sunColor * shade;', `
+      // The sun-facing rim sees more light than the dense underside.
+      float slope = noise(bank+vSunDirection.xz*.21)-noise(bank);
+      float core = smoothstep(.04,.55,depth+.26*slope);
+      float relief = clamp(.81-.48*core-.74*slope,.24,1.);
+      vec3 cloudColor = skyAmbient*mix(vec3(.83,.88,.98),vec3(.37,.44,.56),core)
+                      + sunColor * shade * relief;
+    `);
+}
