@@ -128,7 +128,7 @@ function buildTrees(trees, speciesColors) {
     const base = speciesColors[kind] || speciesColors.default;
     const v = 0.8 + ((i * 104729) % 100) / 250;
     // Mapillary: Buceo's street trees read dark olive (about 80,95,68 sRGB in the photos), not bright green
-    c.setRGB(base[0] * v * 0.96, base[1] * v * 0.72, base[2] * v * 0.5);
+    c.setRGB(base[0] * v * 1.63, base[1] * v * 1.22, base[2] * v * 0.88);
     crown.setColorAt(i, c);
     // trunk girth follows tree height, not crown spread (a wide crown does not mean a fat trunk)
     const girth = Math.min(0.9 + h * 0.13, r * 1.1);

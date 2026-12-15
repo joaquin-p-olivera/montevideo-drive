@@ -668,8 +668,10 @@ export function buildStreets(city) {
   const a = city.arrays;
   const asphalt = makeAsphaltTexture(), tiles = makeSidewalkTexture();
   const specs = [
-    ['road', pbrMaterial('asphalt_02', asphalt, { color: 0xd8d8d8, normalScale: 0.8 }), 3.0],
-    ['road_concrete', pbrMaterial('concrete_pavement', tiles, { color: 0xd2d0cb, normalScale: 0.8 }), 3.6],
+    // the textures are warm (concrete about 128,116,102): tinted cool so that sunlit paving reads neutral grey,
+    // as in sunny Mapillary frames (about 131,131,129 sRGB)
+    ['road', pbrMaterial('asphalt_02', asphalt, { color: 0xd2dceb, normalScale: 0.8 }), 3.0],
+    ['road_concrete', pbrMaterial('concrete_pavement', tiles, { color: 0xc8d8f0, normalScale: 0.8 }), 3.6],
     // Mapillary (Rivera, overcast and sunny): baldosas read only slightly brighter than the asphalt, warm grey
     ['sidewalk', pbrMaterial('concrete_tiles', tiles, { neutral: SIDEWALK_GREY }), 1.85],
     ['curb', new THREE.MeshStandardMaterial({ color: 0x9a9893, roughness: 0.85 }), null],

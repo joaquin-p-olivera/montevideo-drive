@@ -4,8 +4,8 @@ import {TrafficLights} from '../src/traffic.js';
 import {plateLines, buildFurniture} from '../src/furniture.js';
 const props = JSON.parse(await readFile(new URL('../public/assets/props.json', import.meta.url)));
 const signals = new TrafficLights(props.lights, props.network);
-assert.equal(signals.items.length,65);
-assert.equal(signals.groups.size,19);
+assert.equal(signals.items.length,30);   // only junctions with OSM or Mapillary evidence (reference/signal_evidence.json)
+assert.equal(signals.groups.size,10);
 assert.ok(signals.arms.count > 0);
 for (const t of [0,14,16,17,31,34,130]) {
   signals.update(t);

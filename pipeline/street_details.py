@@ -579,7 +579,23 @@ def zebra(section, v, depth):
     return out
 
 
-def intersections(crossings, roads, road, ortho=None, forced=()):
+def load_signal_evidence():
+    """OSM and Mapillary traffic-signal points (reference/signal_evidence.json), local coordinates."""
+    path = Path(__file__).parent / "reference" / "signal_evidence.json"
+    if not path.exists():
+        return None
+    pts = json.loads(path.read_text())["points"]
+    return {src: np.array([[p["x"], p["y"]] for p in pts if p["src"] == src]).reshape(-1, 2) for src in ("osm", "mly")}
+
+
+def has_signal_evidence(evidence, center, origin):
+    """An OSM signal node within 35 m of the junction, or two Mapillary traffic-light detections within 40 m."""
+    c = np.asarray(center) - np.asarray(origin[:2])
+    near = lambda a, r: int((np.hypot(*(a - c).T) < r).sum()) if len(a) else 0
+    return near(evidence["osm"], 35.0) >= 1 or near(evidence["mly"], 40.0) >= 2
+
+
+def intersections(crossings, roads, road, ortho=None, forced=(), evidence=None, origin=(0.0, 0.0)):
     """Crosswalks at the mouth of each arm, stop lines and traffic lights at intersections involving major roads."""
     marks, lights, keep_out = [], [], []
     used_refs = set()
@@ -642,6 +658,10 @@ def intersections(crossings, roads, road, ortho=None, forced=()):
         near_existing = any(np.hypot(l["cx"] - center[0], l["cy"] - center[1]) < 25 for l in lights)
         # signals only where an arterial/collector meets another named street with real traffic (two majors, or 4 arms)
         rule = major_names and len(all_names) >= 2 and (len(major_names) >= 2 or len(arms) >= 4)
+        if evidence is not None:
+            # ...and, with the survey available, only where OSM or Mapillary show signals: many arterial corners
+            # have none (Solano Lopez y Verdi: yield sign; Bv. Batlle y Ordonez y Ramos, Asamblea, Verdi)
+            rule = rule and has_signal_evidence(evidence, center, origin)
         hits = [i for i, f in enumerate(forced) if i not in used_refs and np.hypot(f[0] - center[0], f[1] - center[1]) < 30]
         known = bool(hits)   # reference/signals.json (each reference signals one junction only)
         used_refs.update(hits)
@@ -857,7 +877,8 @@ def main():
     ortho = OrthoPaint()
     refs = load_signals()
     zebras, lights, keep_out, corners = intersections(crossings, roads, road, ortho,
-                                                      forced=[(r["x"], r["y"]) for r in refs if r["kind"] == "junction"])
+                                                      forced=[(r["x"], r["y"]) for r in refs if r["kind"] == "junction"],
+                                                      evidence=load_signal_evidence(), origin=origin)
     mid_marks, mid_lights = midblock_signals(refs, roads, road)
     zebras += mid_marks
     lights += mid_lights
