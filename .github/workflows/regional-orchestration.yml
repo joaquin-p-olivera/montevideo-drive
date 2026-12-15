@@ -116,7 +116,20 @@ jobs:
           run-id: '49626687274'
           github-token: ${{ github.token }}
           path: data/recovery57
-      - name: Recover the seven successful corridor batches
+      - name: Retrieve final independently certified corridor batch
+        if: env.TARGET == 'connected-corridor'
+        uses: actions/download-artifact@v4
+        with:
+          name: orchestrated-world-packages
+          run-id: '49631317820'
+          github-token: ${{ github.token }}
+          path: data/recovery57-final
+      - name: Preserve the final batch with its original receipt
+        if: env.TARGET == 'connected-corridor'
+        run: |
+          mkdir -p data/recovery57/tile-xm3-ym9-1x2
+          cp -a data/recovery57-final/tile-xm3-ym9-1x2/47bfdc721378bae14ee0943e0dd47dcb4cd522a15e8901e4dd60a142f9e9195e data/recovery57/tile-xm3-ym9-1x2/
+      - name: Recover all eight successful corridor batches
         if: env.TARGET == 'connected-corridor'
         run: |
           python pipeline/regional_orchestrator.py recover --plan data/catalog/orchestration-plan.json --state data/orchestration --packages data/recovery57
