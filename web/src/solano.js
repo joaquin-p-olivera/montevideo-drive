@@ -1,4 +1,8 @@
-import { loadTiled, exteriorMaterial, PLASTER, BRICK, TIMBER, METAL, STONE, SHUTTER } from './exterior.js';
+import { blocks as streetBlocks, blockFronts, blockName } from './buceo-blocks.js';
+import { riveraEast, riveraSegments, nearFront } from './rivera-east.js';
+import { coastalFronts } from './rambla-chile.js';
+import { southFronts, replacesSouthDetail } from "./solano-south.js";
+import { railingGlass, GRILLE, RAIL, loadTiled, exteriorMaterial, PLASTER, BRICK, TIMBER, METAL, STONE, SHUTTER } from './exterior.js';
 import { shopGlass } from './shop-glass.js';
 // Surveyed street elevations. Coordinates are metres along Verdi -> Rivera (s)
 // and to the right of that axis (t). See pipeline/solano.md for evidence.
@@ -14,12 +18,15 @@ function point(s, t) {
 }
 
 const concrete = 0x998679, ivory = 0xd4cec0, shadow = 0x292729;
-const railingGlass = 0xb9c3cf;
 const steel = 0x515154, glass = 0x364551, rust = 0x933e30;
 
 // Endpoints from projected LoD walls. Each builder works in its own wall plane.
 // Positive depth points out into the street. No changes to roof or collision data.
 const elevations = [
+  ...blockFronts,
+  ...southFronts,
+  ...coastalFronts,
+  ...riveraEast,
   // Verdi / Arrascaeta. The brick corner steps back before the long east wing.
   [607,23.08,188,14.95,191.45,22.20,verdiReturn,-1,22.19],
   [607,14.95,191.45,14.48,197.32,22.19,verdiReturn,-1,22.32],
@@ -176,7 +183,6 @@ const streetFronts = [
   {front: courtyard, build: courtyardGate, start:44, end:53.16, fences:[47.97,52.14], gates:[48.46,52.62]},
 ];
 const streetT = -9.08;
-const GRILLE = Symbol("vertical grille"), RAIL = Symbol("horizontal rail");
 
 // Front-yard props generated over the leaked Rivera DTM sit on the curb line and at roof height
 // (no fences there in Street View): drop fences, gates and garage doors in that strip.
@@ -191,6 +197,15 @@ export function pruneSolanoHouses(houses, surveyed = [], ground) {
   for (const [key, items] of Object.entries(houses)) out[key] = items.filter(it => !inStrip(it[0], it[1]));
   // Only replace inferred fences when the corresponding LiDAR fronts matched.
   const anchors = surveyed.find(m=>m.userData.solanoAnchors)?.userData.solanoAnchors || [];
+  // Only retire a shutter at a rebuilt vehicle entrance on a matched wall.
+  const gates = [];
+  for (const [id,[a,b,c,d],,,,,,,,gate] of Object.values(streetBlocks).flat()) {
+    if (!gate || !anchors.includes(id)) continue;
+    const f=gate[0]/Math.hypot(c-a,d-b);
+    gates.push(point(a+f*(c-a),b+f*(d-b)));
+  }
+  if (out.garages) out.garages=out.garages.filter(([x,y])=>
+    !gates.some(([px,py])=>Math.hypot(x-px,y-py)<.7));
   const at = (s,t) => {
     const xy = point(s,t);
     return [...xy,ground.heightAt(...xy)];
@@ -200,6 +215,26 @@ export function pruneSolanoHouses(houses, surveyed = [], ground) {
     const [px,py] = point(s,t);
     return Math.hypot(x-px,y-py)<.2;
   };
+  const east=surveyed.find(m=>m.userData.riveraSegments)?.userData.riveraSegments || [];
+  // Rivera and Asturias. Match fence starts independently on each side
+  // of the corner so a missing return retains the original yard there.
+  for (const [id,start,starts] of [
+    [514,232.46,[[90.1,251.5],[91.3,241]]],
+    [514,248.13,[[102.3,253.5]]],
+    [500,223.95,[[92.4,231.5],[92.9,226.7]]],
+  ]) {
+    if(!east.some(([mesh,,t])=>mesh===id && t===start)) continue;
+    out.fences=out.fences.map(f=>starts.some(([s,t])=>near(f[0],f[1],s,t))
+      ? [...f.slice(0,6),5,.77,.72,.6] : f);
+  }
+  if(east.some(([id,,t])=>id===622 && t===225.95)) {
+    out.fences.push([...at(75.83,225.99),...at(73.64,245.36),5,.53,.48,.4]);
+  }
+  if(east.some(([id,,t])=>id===592 && t===265.12)) {
+    for(const [a,b,c,d] of [[69.6,266.4,69.1,270],[68.88,271.2,68.2,275.6]]) {
+      out.fences.push([...at(a,b),...at(c,d),4,.73,.48,.38,1.65]);
+    }
+  }
   const replaced = surveyed.find(m=>m.userData.streetFronts)?.userData.streetFronts || [];
   for (const {start,fences,gates} of streetFronts) {
     if (!replaced.includes(start)) continue;
@@ -225,6 +260,23 @@ export function pruneSolanoHouses(houses, surveyed = [], ground) {
       out.fences.push([...at(56.5,7.42),...at(60.55,7.38),4,.55,.25,.19,.31]);
       out.fences.push([...at(63.26,7.42),...at(63.26,11.9),4,.55,.25,.19,.54]);
     }
+  }
+  // Fences and short hedge runs from the IM frontage and the May 2026
+  // sequence. Keep the existing pedestrian and driveway gaps clear.
+  if (anchors.includes(1227) && anchors.includes(1229)) {
+    for (const [i,f] of out.fences.entries()) {
+      if (near(f[0],f[1],-195.3,74.2) || near(f[0],f[1],-194.8,68.7))
+        out.fences[i]=[...f.slice(0,6),3,.46,.41,.36];
+      if (near(f[0],f[1],-196.3,84.2) || near(f[0],f[1],-195.8,78.7))
+        out.fences[i]=[...f.slice(0,6),0,.71,.65,.53];
+    }
+  }
+  for (const [id,l,r] of [[1230,85.1,95.0],[1232,95.1,104.9]]) {
+    if (!anchors.includes(id)) continue;
+    const edge=t=>at(-188.15-.097*t,t);
+    for(const [a,b] of [[l,l+3.3],[l+6.57,r]])
+      out.fences.push([...edge(a),...edge(b),0,.78,.74,.65]);
+    out.gates.push([...edge(l+4.94),angle-Math.PI/2-.097,3.25,1]);
   }
   if (anchors.includes(1050)) {
     // Mapillary 464049454858865: vehicle gate under the canopy, central
@@ -406,8 +458,8 @@ export function solanoDetails(city, ground, night = {value: 0}) {
         position: [x+dx*u-side*dy*depth, base+z, -y-dy*u-side*dx*depth]});
     }
     // Sidewalk height relative to the row base, 0.6 m out from the facade at u (default: midpoint).
-    const threshold = (u = length/2) =>
-      ground.heightAt(x + dx*u - side*dy*.6, y + dy*u + side*dx*.6) - base;
+    const threshold = (u = length/2, depth = .6) =>
+      ground.heightAt(x + dx*u - side*dy*depth, y + dy*u + side*dx*depth) - base;
     build(box, windowBay, length, sign, threshold);
     if (build === towerLobby && matches(id, ...point(123.6, -24.8), 75.7)) {
       details.push(...cornerBalconies(city.buildings[id]));
@@ -421,6 +473,9 @@ export function solanoDetails(city, ground, night = {value: 0}) {
   if (lit.length) details.push(shopSigns(lit, night));
   if (murals.length) { const m = shopSigns(murals, {value: 0}); m.name = 'Solano murals'; details.push(m); }
   if (openings.length) details.push(shopGlass(openings, night));
+  const segments=riveraSegments(rows);
+  const blockSegments=rows.filter(([id])=>blockName(id)).map(row=>row.slice(0,5));
+  if(segments.some(([id,s])=>id===597 && s===196.32)) pavePassage(city);
   function batch(items, material, geometry) {
     const mesh = new THREE.InstancedMesh(geometry, material, items.length);
     items.forEach(([matrix, color], i) => {
@@ -428,6 +483,8 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       mesh.setColorAt(i, new THREE.Color(color));
     });
     mesh.userData.solanoAnchors = anchors;
+    mesh.userData.riveraSegments = segments;
+    mesh.userData.blockSegments = blockSegments;
     mesh.userData.streetFronts = replaced;
     mesh.castShadow = mesh.receiveShadow = true;
     details.push(mesh);
@@ -1434,6 +1491,45 @@ function arcadePavement(city) {
   return city.arcadeEdge;
 }
 
+// Short apron beside the stepped gable. Join the surveyed back edge of
+// the sidewalk to the wall. Leave the public curb and roadway untouched.
+function pavePassage(city) {
+  if(city.passageEdge) return;
+  const {sidewalk_pos:pos,sidewalk_idx:idx}=city.arrays;
+  const edge=new Map(), arc=new Map();
+  for(let i=0;i<pos.length;i+=3) {
+    const dx=pos[i]-origin[0], dy=pos[i+1]-origin[1];
+    const s=dx*north[0]+dy*north[1], t=dx*north[1]-dy*north[0];
+    if(s>=194.53 && s<196.16 && t>121.35 && t<124.12) arc.set(t,i/3);
+    if(s>176.6 && s<194.53 && Math.abs(t-(121.69+.1365*(s-176.65)))<.035)
+      edge.set(s,i/3);
+  }
+  const stations=[...edge.keys()].sort((a,b)=>a-b);
+  const curve=[...arc.keys()].sort((a,b)=>b-a);
+  if(curve.length!==38 || curve.some((t,i)=>i && curve[i-1]-t>.12)) return;
+  if(stations.length!==11 || stations.some((s,i)=>i && s-stations[i-1]>1.9)) return;
+  const vertices=Array.from(pos), faces=Array.from(idx);
+  const covered=city.coveredPavement ??= new Set();
+  let left;
+  for(const s of stations) {
+    const a=edge.get(s), b=vertices.length/3;
+    vertices.push(...point(s,119.37+.106*(s-176.14)),pos[3*a+2]+.04);
+    covered.add(b);
+    if(left!==undefined) faces.push(left,a,b-1,b-1,a,b);
+    left=a;
+  }
+  // Close the wedge around the rounded corner using the IM arc itself.
+  const pivot=vertices.length/3-1;
+  for(const t of curve) {
+    const a=arc.get(t);
+    faces.push(left,a,pivot);
+    left=a;
+  }
+  city.arrays.sidewalk_pos=Float32Array.from(vertices);
+  city.arrays.sidewalk_idx=Uint32Array.from(faces);
+  city.passageEdge=stations;
+}
+
 // The canopy spans the recessed north entrance as well as the shop windows.
 // Its outer edge stays inside the municipal tree line (t ~ 4.9 m).
 function diamantisArcade(box,bay,w,threshold,bottom) {
@@ -1581,11 +1677,20 @@ function verdiSide(box,bay,w){
 // street elevations. Keep the original walls, roof and unseen returns.
 export function verdiWalls(surveyed) {
   const ids=surveyed.find(m=>m.userData.solanoAnchors)?.userData.solanoAnchors || [];
-  const matched=new Set(ids.filter(id=>[607,608,745].includes(id)));
+  const segments=surveyed.find(m=>m.userData.riveraSegments)?.userData.riveraSegments || [];
+  const blocks=surveyed.find(m=>m.userData.blockSegments)?.userData.blockSegments || [];
+  const matched=new Set([607,608,745].filter(id=>ids.includes(id)));
+  for(const [id] of segments) matched.add(id);
+  for(const [id] of blocks) matched.add(id);
   return (id,x,y)=>{
     if (!matched.has(id)) return false;
     const dx=x-origin[0], dy=y-origin[1];
     const s=dx*north[0]+dy*north[1], t=dx*north[1]-dy*north[0];
+    if (blockName(id)) return nearFront(blocks,id,s,t,.35);
+    if (id!==607 && id!==608 && id!==745) {
+      if (!nearFront(segments,id,s,t,id===597 ? 1.65 : .95)) return false;
+      return id===622 ? 'plaster' : true;
+    }
     if (id===745) return (t<194 || (s>-6 && t<211)) && 'plaster';
     if (id===607) return t<193 || s<18;
     return s<14.5;
@@ -1597,11 +1702,24 @@ export function verdiWalls(surveyed) {
 export function verdiDetails(details,surveyed) {
   if (!details) return details;
   const ids=surveyed.find(m=>m.userData.solanoAnchors)?.userData.solanoAnchors || [];
+  const segments=surveyed.find(m=>m.userData.riveraSegments)?.userData.riveraSegments || [];
+  const blocks=surveyed.find(m=>m.userData.blockSegments)?.userData.blockSegments || [];
   const keep=([x,y])=>{
     const dx=x-origin[0],dy=y-origin[1];
     const s=dx*north[0]+dy*north[1],t=dx*north[1]-dy*north[0];
+    if (nearFront(blocks,null,s,t,.78)) return false;
+    if (nearFront(segments,null,s,t,1.24)) return false;
     // Inferred doors sit proud of the wall, including a duplicate pair
     // in the bakery window. Only remove them for the rebuilt street faces.
+    // On 1224 a projected entrance floats on a sloped roof return.
+    if (ids.includes(1224) && Math.hypot(s+188.1,t-43.2)<.2) return false;
+    if (ids.includes(1229) && Math.hypot(s+181.5,t-80.6)<.2) return false;
+    if (ids.includes(1230) && Math.hypot(s+182.2,t-90.5)<.2) return false;
+    if (ids.includes(1232) && Math.hypot(s+183.1,t-100.4)<.2) return false;
+    if (ids.includes(1225) && Math.hypot(s+179.8,t-51)<.2) return false;
+    if (ids.includes(1226) && Math.hypot(s+180.8,t-60.7)<.2) return false;
+    if (ids.includes(1227) && Math.hypot(s+180.8,t-72.6)<.2) return false;
+    if (replacesSouthDetail(ids,s,t)) return false;
     if (ids.includes(460) && Math.hypot(s-236.04,t-7.25)<.18) return false;
     if (ids.includes(565) && Math.hypot(s-234.62,t+10.10)<.18) return false;
     if (ids.includes(566) && Math.hypot(s-244.63,t+10.16)<.18) return false;
@@ -1610,7 +1728,12 @@ export function verdiDetails(details,surveyed) {
     if (ids.includes(745) && s>-15 && s<-4.5 && t>191 && t<207) return false;
     return true;
   };
-  return {...details,doors:details.doors.filter(keep),awnings:details.awnings.filter(keep)};
+  const result={...details,doors:details.doors.filter(keep),awnings:details.awnings.filter(keep)};
+  if (blocks.length && details.acs) result.acs=details.acs.filter(([x,y])=>{
+    const dx=x-origin[0],dy=y-origin[1];
+    return !nearFront(blocks,null,dx*north[0]+dy*north[1],dx*north[1]-dy*north[0],.35);
+  });
+  return result;
 }
 
 // Rivera's public sidewalk ends at the surveyed grass verge in front of

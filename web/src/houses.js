@@ -115,7 +115,17 @@ export function buildHouses(h) {
   for (const [x0, y0, z0, x1, y1, z1, kind, r, g, b, height] of h.fences) {
     const a = [x0, y0], c = [x1, y1];
     const col = [r, g, b].map((v) => Math.pow(v, 2.2));
-    if (kind === 4) {
+    if (kind === 5) {
+      // Opaque metal screen above masonry, following both ground heights.
+      walls.slab(a,c,z0,z1,-.25,.74,.21,col);
+      walls.slab(a,c,z0,z1,.74,2.02,.085,[.064,.071,.082]);
+      walls.slab(a,c,z0,z1,2.02,2.07,.13,[.045,.049,.06]);
+      const n=Math.ceil(Math.hypot(x1-x0,y1-y0)/2);
+      for(let i=0;i<=n;i++) {
+        const x=x0+(x1-x0)*i/n,y=y0+(y1-y0)*i/n,z=z0+(z1-z0)*i/n;
+        walls.slab([x-.06,y],[x+.06,y],z,z,.71,2.09,.14,[.036,.04,.044]);
+      }
+    } else if (kind === 4) {
       // Surveyed low masonry walls without a fence above.
       walls.slab(a, c, z0, z1, -.25, height, .2, col);
     } else if (kind === 3) {

@@ -12,6 +12,12 @@ const verdi = {x:-44.47, y:110.27, travel:.586};
 // show a single northbound 60 on the grass median. The other 60 is
 // further north and faces the opposite carriageway.
 export const signPosts = [
+  // Landward sidewalk of Rambla República de Chile towards Solano.
+  // Fitted to IM sidewalk and palm intervals. These are visual signs,
+  // not inferred turn restrictions for the route graph.
+  {x:125.50,y:-11.82,travel:-2.60,panels:['noRight']}, // 1005150861939990, 1006393905122037
+  {x:175.31,y:18.01,travel:-2.60,panels:['noParking']}, // 2080048352915039
+  {x:211.21,y:39.75,travel:-2.60,panels:['noParking']}, // 27255078677463568, 836005899296059
   {x:-329.21,y:45.26,travel:.56,panels:[45],lamp:true}, // 863294929458922
   {x:305.83,y:436.23,travel:-2.66,panels:[45]}, // 9741638895954074
   {x:373,y:62,travel:.02,panels:[60]}, // 1169454425513553
@@ -50,6 +56,8 @@ export function clearVerdiApproach([x,y]) {
   return Math.hypot(x-verdi.x,y-verdi.y)>3;
 }
 
+const circular = kind => typeof kind==='number' || kind==='noParking' || kind==='noRight';
+
 function paint(ctx, kind) {
   function polygon(points, color) {
     ctx.fillStyle=color;
@@ -60,7 +68,7 @@ function paint(ctx, kind) {
   }
   ctx.fillStyle='white';
   ctx.fillRect(0,0,256,256);
-  if (typeof kind==='number') {
+  if (circular(kind)) {
     for (const [radius,color] of [[126,'#c12221'],[102,'white']]) {
       ctx.fillStyle=color;
       ctx.beginPath();
@@ -69,6 +77,16 @@ function paint(ctx, kind) {
     }
     ctx.fillStyle='#141619';
     ctx.textAlign='center';
+    if (kind==='noParking' || kind==='noRight') {
+      if(kind==='noParking') {
+        ctx.font='bold 171px sans-serif';
+        ctx.fillText('E',128,188);
+      } else {
+        polygon([[72,197],[72,92],[144,92],[144,61],[206,105],[144,149],[144,118],[98,118],[98,197]],'#141619');
+      }
+      polygon([[37,54],[54,37],[219,202],[202,219]],'#c12221');
+      return;
+    }
     ctx.font='bold 117px sans-serif';
     ctx.fillText(String(kind),128,154,165);
     ctx.font='bold 30px sans-serif';
@@ -113,13 +131,13 @@ export function buildRoadSigns(ground, posts) {
     if (!lamp) poles.push(new THREE.CylinderGeometry(.029,.034,height,10).translate(0,height/2,0).translate(...base.toArray()));
     panels.forEach((kind,i)=>{
       const yieldSign=kind==='yield';
-      const speed=typeof kind==='number';
-      const points=speed ? Array.from({length:32},(_,j)=>[.5+.5*Math.cos(j*Math.PI/16),.5+.5*Math.sin(j*Math.PI/16)]) :
+      const round=circular(kind);
+      const points=round ? Array.from({length:32},(_,j)=>[.5+.5*Math.cos(j*Math.PI/16),.5+.5*Math.sin(j*Math.PI/16)]) :
         yieldSign ? [[0,1],[.5,0],[1,1]] : [[0,.5],[.5,0],[1,.5],[.5,1]];
       const geo=new THREE.ShapeGeometry(new THREE.Shape(points.map(([x,y])=>new THREE.Vector2(x,y))));
       const uv=geo.attributes.uv;
       for (let k=0;k<uv.count;k++) uv.setX(k,(kinds.indexOf(kind)+uv.getX(k))/kinds.length);
-      const size = speed ? .67 : .78;
+      const size = round ? .67 : .78;
       geo.translate(-.5,-.5,0).scale(yieldSign ? .84 : size, yieldSign ? .73 : size,1)
         .translate(0,2.12+i*.77,lamp ? .12 : .046).rotateY(travel-Math.PI/2).translate(...base.toArray());
       faces.push(geo);

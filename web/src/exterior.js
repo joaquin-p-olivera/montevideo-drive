@@ -16,7 +16,9 @@ export function loadTiled(name, srgb = true) {
   return tiles.get(key);
 }
 
-export const PLASTER = 1, BRICK = 2, TIMBER = 3, METAL = 4, STONE = 5, SHUTTER = 6;
+export const railingGlass = 0xb9c3cf;
+export const GRILLE = Symbol("vertical grille"), RAIL = Symbol("horizontal rail");
+export const PLASTER = 1, BRICK = 2, TIMBER = 3, METAL = 4, STONE = 5, SHUTTER = 6, SLIP_TILE = 7;
 
 // Keep a single draw for all opaque details. Surface data per instance is
 // (finish, horizontal origin in metres, bottom height above local datum).
@@ -83,6 +85,20 @@ export function exteriorMaterial() {
         float seam = 1.-smoothstep(0.,.11+pixel*.5,edge);
         diffuseColor.rgb *= .94 + detail*(.06-.48*seam);
         bumpSample.y = detail*.22*sin(6.2831853*course);
+      } else if (finish == 7.) {
+        // Vertical rectangular pieces on Solano. Fade both mortar and
+        // tile-to-tile variation before individual cells become subpixel.
+        vec2 grid = vMapUv * vec2(16.,6.);
+        vec2 cell = floor(grid);
+        float seed = fract(52.982 * fract(dot(cell,vec2(.06711056,.00583715))));
+        vec2 pixel = max(fwidth(grid),vec2(.0001));
+        vec2 edge = abs(fract(grid+.5)-.5);
+        vec2 seam = (1.-smoothstep(vec2(.0),pixel*.64+vec2(.048,.019),edge))
+                    * min(vec2(1.),vec2(.13,.06)/pixel);
+        float detail = 1.-smoothstep(.38,1.28,max(pixel.x,pixel.y));
+        float tone = .84+.28*seed+.66*step(.954,seed);
+        diffuseColor.rgb *= mix(1.,tone,detail)*(1.-.5*max(seam.x,seam.y));
+        bumpSample.xy = .15*seam*sign(fract(grid)-.5);
       } else if (finish == 5.) {
         // Irregular fieldstone plinth. Distance to the next cell controls
         // the recessed joint. Fade small stones into the base tint at range.

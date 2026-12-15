@@ -189,6 +189,24 @@ function addGroundDetail(material, repeat, contact) {
         pav = max(pav, smoothstep(1.2, 1.8, vPaved));
         vec3 plain = pv * (0.26 / max(pl, 0.02)) * vec3(0.98, 0.97, 0.95);
         c = mix(c, plain, pav * 0.95);
+        // IM orthophoto: gardens and parallel concrete vehicle tracks
+        // behind the landward walk on Rambla República de Chile. Work
+        // in metres along the curb, preserving terrain and collision data.
+        vec2 rel = vec2(vWP.x,-vWP.z)-vec2(-33.72234,116.12997);
+        float t = dot(rel,vec2(.80540968,.59271852));
+        float s = dot(rel,vec2(-.59271852,.80540968));
+        float inland = s+.097*t+188.3;
+        if (t>65. && t<125. && inland>0. && inland<13.5) {
+          // The parcels run obliquely to the sidewalk.
+          float lot = t+.09*inland;
+          bool lawn = (lot>65.5 && lot<72.3) || (lot>75.6 && lot<80.3)
+                   || (lot>92.1 && lot<94.8) || (lot>96.8 && lot<102.7)
+                   || (lot>115.8 && lot<121.6);
+          vec3 turf = vec3(.062,.088,.029)*clamp(gl/.21,.38,1.45);
+          vec3 path = mix(plain,pv,.4)*vec3(.87,.82,.74);
+          float apron = smoothstep(0.,.35,inland)*(1.-smoothstep(12.5,13.5,inland));
+          c = mix(c,lawn ? turf : path,apron*fade*.9);
+        }
         #ifdef GROUND_DEBUG
         c = vec3(hard, pav, grassMask);
         #endif
@@ -659,7 +677,9 @@ function alignSolanoTiles(material) {
       if (strip) {
         // Rose paving stops at the boundary with the cream arch house.
         // Mapillary 463971901379886. Tint the existing sidewalk in place.
-        if (local.y > 0. && local.x < -68.1 && local.x > -74.5)
+        if (local.y > 0. && ((local.x < -68.1 && local.x > -74.5)
+            || (local.x > -117. && local.x < -108.3)
+            || (local.x > -51.3 && local.x < -33.65)))
           diffuseColor.rgb *= vec3(1.12,.60,.63);
         float curb = smoothstep(4.8,6.4,lateral);
         float wall = 1.-smoothstep(8.,11.,lateral);
@@ -669,6 +689,18 @@ function alignSolanoTiles(material) {
         vec2 grout = (1.-smoothstep(vec2(0.),px*.75+.021,distanceToEdge))*min(vec2(1.),.065/px);
         diffuseColor.rgb *= vec3(.78,.72,.63)*(.62+.18*curb+.2*wall)
                           * (1.-.48*max(grout.x,grout.y));
+      }
+      // Rose tiles on the landward sidewalk. Keep the cream and pink
+      // promenade across the road in its own curb-aligned UV frame.
+      float coast = local.x+.097*local.y;
+      if (vRambla < .5 && local.y>28. && local.y<179. && coast> -194. && coast< -187.8) {
+        vec2 joints = vec2(local.y-.097*local.x,coast)*3.33;
+        vec2 pixel = max(fwidth(joints),vec2(.001));
+        vec2 line = (1.-smoothstep(vec2(0.),.025+pixel*.66,abs(fract(joints+.5)-.5)))
+                     * min(vec2(1.),.06/pixel);
+        bool drive = (local.y>36. && local.y<65.) || (local.y>120. && local.y<139.);
+        diffuseColor.rgb *= (drive ? vec3(1.04,.91,.8) : vec3(1.36,.73,.69))
+                            * (1.-.44*max(line.x,line.y));
       }
       if (vRambla > 0.5) {
         // Rambla paving (Mapillary, Rambla Republica de Chile): cream tiles framed by dusty pink bands,

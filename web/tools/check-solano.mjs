@@ -1,3 +1,4 @@
+import { blocks, blockFronts, blockName } from '../src/buceo-blocks.js';
 import * as THREE from 'three';
 import { InstanceCuller } from '../src/cull.js';
 import { readFile } from 'node:fs/promises';
@@ -54,13 +55,14 @@ const finish = parts.geometry.attributes.finishData;
 assert.equal(finish.count,parts.count);
 assert.ok(finish.array.every(Number.isFinite));
 const kinds = Array.from({length: parts.count}, (_,i) => finish.getX(i));
-assert.equal(kinds.filter(v => v === 2).length,14);
-assert.equal(kinds.filter(v => v === 3).length,35);
-assert.equal(kinds.filter(v => v === 5).length,1);
-assert.equal(kinds.filter(v => v === 6).length,40);
+assert.equal(kinds.filter(v => v === 2).length,74);
+assert.equal(kinds.filter(v => v === 3).length,102);
+assert.equal(kinds.filter(v => v === 5).length,146);
+assert.equal(kinds.filter(v => v === 7).length,1);
+assert.equal(kinds.filter(v => v === 6).length,411);
 const grilles = meshes.at(-3), rails = meshes.at(-4);
-assert.equal(rails.count,14);
-assert.equal(grilles.count,31);
+assert.equal(rails.count,126);
+assert.equal(grilles.count,167);
 const exposed = glass.geometry.attributes.exposedGlass;
 assert.equal(exposed.count,glass.count);
 const closed = [];
@@ -72,6 +74,24 @@ for (let i=0;i<glass.count;i++) {
   const [x,y,z] = new THREE.Vector3().setFromMatrixPosition(m).toArray();
   const s = -.59271852*(x+33.72234)+.80540968*(-z-116.12997);
   closed.push([s<39.45 ? 'left' : 'right', Math.round((y-city.buildings[980][0])*10)/10]);
+}
+// At the parcel boundary both halves of every glass railing must
+// have the same elevation. Allow only the float32 transform tolerance.
+const levels=[];
+for(let i=0;i<glass.count;i++) {
+  if(!exposed.getX(i)) continue;
+  const matrix=new THREE.Matrix4();
+  glass.getMatrixAt(i,matrix);
+  const [x,y,z]=new THREE.Vector3().setFromMatrixPosition(matrix).toArray();
+  const s=-.59271852*(x+33.72234)+.80540968*(-z-116.12997);
+  const t=.80540968*(x+33.72234)+.59271852*(-z-116.12997);
+  if(s<-180 && t>45 && t<66) levels.push(y);
+}
+levels.sort((a,b)=>a-b);
+assert.equal(levels.length,10);
+for(let i=0;i<10;i+=2) {
+  assert.ok(Math.abs(levels[i]-levels[i+1])<.001);
+  if(i) assert.ok(levels[i]-levels[i-2]>2.7);
 }
 assert.deepEqual(closed,[['right',8.4],['right',8.4],['left',11.6],['left',11.6]]);
 assert.ok(parts.material.normalMap.isTexture);
@@ -89,8 +109,8 @@ assert.deepEqual([...new Set(sign.userData.labels)].sort(), [
   "Carlotta", "Las Brisas", "Bocatti", "TaTa express", "TaTa", "24 HS", "Grido", "farmashop", "24 HORAS", "laika", "ÓPTICA", "FIAMBRERÍA SAN PEDRO", "HURACÁN", "ACTITUD", "OLAPLEX", "PuntoColor",
 ].sort());
 assert.ok(sign.geometry.attributes.uv.array.every(v => v >= 0 && v <= 1));
-assert.deepEqual(parts.userData.solanoAnchors.sort((a, b) => a - b), [
-  460, 460, 460, 565, 565, 565, 566, 568, 597, 597, 606, 607, 607, 608, 725, 745, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1048, 1050, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209,
+assert.deepEqual(parts.userData.solanoAnchors.filter(id=>!blockName(id)).sort((a, b) => a - b), [
+  287, 460, 460, 460, 500, 514, 514, 565, 565, 565, 566, 568, 592, 592, 592, 592, 593, 597, 597, 597, 597, 606, 607, 607, 608, 616, 618, 618, 618, 622, 622, 622, 725, 745, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 900, 903, 903, 903, 903, 903, 903, 903, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1048, 1050, 1052, 1054, 1058, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209, 1211, 1213, 1215, 1217, 1224, 1225, 1226, 1226, 1227, 1229, 1230, 1232,
 ]);
 // Each outer edge of the Farmashop paving must coincide in XYZ with
 // an original sidewalk triangle. The IM export duplicates some vertices.
@@ -104,11 +124,12 @@ for (let i=municipalIndices; i<faces.length; i+=3) {
   const shared = faces.subarray(i,i+3).filter(v => v < municipalVertices);
   if (shared.length === 2) joints.add(edgeKey(...shared));
 }
-assert.equal(joints.size,29+24);
+assert.equal(city.passageEdge.length,11);
+assert.equal(joints.size,29+24+10+38);
 for (let i=0; i<municipalIndices && joints.size; i+=3) {
   for (let j=0; j<3; j++) {
     const a = faces[i+j], b = faces[i+(j+1)%3];
-    if (pavement[3*a] < -70 && pavement[3*a+1] > 150)
+    if (pavement[3*a+1] > 150)
       joints.delete(edgeKey(a,b));
   }
 }
@@ -141,7 +162,7 @@ assert.ok(glass.count > 0 && parts.count + glass.count + grilles.count + rails.c
 assert.ok(glass.instanceMatrix.array.every(Number.isFinite));
 assert.ok(parts.instanceMatrix.array.every(Number.isFinite));
 console.log(new Set(parts.userData.solanoAnchors).size, "buildings,", parts.count + glass.count + grilles.count + rails.count, "instances");
-const {houses:yards, palms, bdetails} = JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url)));
+const {houses:yards, palms, bdetails, network, stops} = JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url)));
 const garden=meshes.find(m=>m.name==='Diamantis verge');
 assert.ok(garden.geometry.index.count>=240);
 const supplemented=riveraPalms(meshes,ground,palms);
@@ -153,10 +174,46 @@ assert.equal(housing(608,128.65,266.66),false);
 assert.ok(housing(608,135.53,257.32));
 assert.equal(housing(980,130,245),false);
 assert.deepEqual(verdiDetails(bdetails,[]),bdetails);
+assert.equal(parts.userData.blockSegments.length,97);
+assert.equal(new Set(parts.userData.solanoAnchors).size,159);
+const pos=(s,t)=>[-33.72234-.59271852*s+.80540968*t,116.12997+.80540968*s+.59271852*t];
+for (const [id,[s,t,end,offset],,,,,doors,lower,upper=[],gate] of Object.values(blocks).flat()) {
+  const w=Math.hypot(s-end,t-offset);
+  const entries=doors.filter(x=>!gate || Math.abs(x-gate[0])>=gate[1]/2).map(x=>[x,1.11]);
+  for (const row of [[...upper],[...lower,...entries,...(gate?[gate]:[])]]) {
+    let edge=0;
+    for (const [x,width] of row.sort(([a],[b])=>a-b)) {
+      assert.ok(width>0 && x-width/2>=edge && x+width/2<=w, 'overlapping or off-wall bay '+id);
+      edge=x+width/2;
+    }
+  }
+  const [x,y]=pos((s+end)/2,(t+offset)/2);
+  assert.ok(housing(id,x,y),String(id));
+  // A reversed pair of endpoints would still match LiDAR but point into the lot.
+  const [ax,ay]=pos(s,t);
+  let nearest=Infinity, road, facing;
+  for (const {name,pts} of network) for (let i=1;i<pts.length;i++) {
+    const [a,b]=pts[i-1], u=pts[i][0]-a, v=pts[i][1]-b;
+    if (!u && !v) continue;
+    const f=Math.max(0,Math.min(1,((x-a)*u+(y-b)*v)/(u*u+v*v)));
+    const dx=a+f*u-x, dy=b+f*v-y, distance=Math.hypot(dx,dy);
+    if (distance>=nearest) continue;
+    nearest=distance;
+    road=name;
+    facing=((x-ax)*dy-(y-ay)*dx)*2/(distance*w);
+  }
+  assert.ok(road.endsWith(blockName(id).split(' ')[0].toUpperCase()),String(id));
+  assert.ok(facing>.8,'wrong street normal '+id+' '+facing);
+}
+assert.equal(new Set(blockFronts.map(([id])=>id)).size,97);
 const revised=verdiDetails(bdetails,meshes);
-assert.equal(bdetails.awnings.length-revised.awnings.length,5);
+assert.equal(bdetails.awnings.length-revised.awnings.length,16);
 assert.deepEqual(revised.tanks,bdetails.tanks);
-for (const [id,count] of [[460,2],[565,1],[566,2]]) {
+for (const [id,count] of [
+  [460,2],[565,1],[566,2],[1052,2],[1054,2],[1058,1],
+  [1213,2],[1215,3],[1217,3],[1224,2],[1225,1],[1226,1],[1227,1],
+  [1229,1],[1230,2],[1232,2],
+]) {
   const single = verdiDetails(bdetails,[{userData:{solanoAnchors:[id]}}]);
   assert.equal(bdetails.doors.length-single.doors.length,count);
 }
@@ -174,10 +231,38 @@ for (const [x,y] of retaining.userData.walls) {
   const s=-.59271852*dx+.80540968*dy, t=.80540968*dx+.59271852*dy;
   assert.ok(s<156 || s>165 || t<8 || t>12, 'wall blocks the Diamantis steps');
 }
+// Every accepted elevation should suppress only its own housing shader,
+// even when the mesh has another elevation on a different street.
+const segments=parts.userData.riveraSegments;
+assert.equal(segments.length,26);
+
+for(const [id,s,t,end,offset] of segments) {
+  const center=pos((s+end)/2,(t+offset)/2);
+  assert.ok(housing(id,...center));
+  assert.equal(housing(980,...center),false);
+}
+assert.equal(housing(597,...pos(180,7.7)),false);
+const returnOnly=[{userData:{riveraSegments:segments.filter(([id,,t])=>id===514 && t===248.13)}}];
+assert.ok(verdiWalls(returnOnly)(514,...pos(102.9,249.3)));
+assert.equal(verdiWalls(returnOnly)(514,...pos(97.4,242.5)),false);
+const retainedDetails=verdiDetails(bdetails,returnOnly);
+assert.equal(bdetails.doors.length-retainedDetails.doors.length,3);
+assert.deepEqual(retainedDetails.awnings,bdetails.awnings);
 const originalYards = structuredClone(yards);
 const adjusted = pruneSolanoHouses(yards,meshes,ground);
-assert.equal(adjusted.fences.filter(p=>p[6]===3).length,2);
-assert.equal(adjusted.gates.length,pruneSolanoHouses(yards).gates.length-5);
+assert.equal(pruneSolanoHouses(yards).garages.length-adjusted.garages.length,6);
+assert.equal(adjusted.fences.filter(p=>p[6]===3).length,4);
+assert.equal(adjusted.fences.filter(p=>p[6]===5).length,6);
+assert.equal(pruneSolanoHouses(yards,returnOnly,ground).fences.filter(p=>p[6]===5).length,1);
+assert.equal(adjusted.gates.length,pruneSolanoHouses(yards).gates.length-3);
+for(const id of [1230,1232]) {
+  const yard=pruneSolanoHouses(yards,[{userData:{solanoAnchors:[id]}}],ground);
+  const original=pruneSolanoHouses(yards);
+  assert.equal(yard.gates.length,original.gates.length+1);
+  assert.equal(yard.fences.length,original.fences.length+2);
+  const [x,y,z]=yard.gates.at(-1);
+  assert.equal(z,ground.heightAt(x,y));
+}
 // Each open yard replaces only its own fence spans. The neighboring starts
 // are within 20 cm of each other, so exercise both independent matches.
 const stock = pruneSolanoHouses(yards);
@@ -203,7 +288,22 @@ for (let i=0;i<wall_bld.length;i++) {
   if (Math.hypot(-.59271852*dx+.80540968*dy-152.71,.80540968*dx+.59271852*dy-15.82)<.18)
     wall_bld[i]=0;
 }
+// Losing the gable must leave both the passage paving and its wall alone.
+const gable=pos(176.14,118.1);
+for(let i=0;i<wall_bld.length;i++) {
+  if(wall_bld[i]===597 && Math.hypot(wall_pos[3*i]-gable[0],wall_pos[3*i+1]-gable[1])<.18)
+    wall_bld[i]=0;
+}
+const first=pos(329.25,-288.86);
+for(let i=0;i<wall_bld.length;i++) {
+  if(wall_bld[i]===766 && Math.hypot(wall_pos[3*i]-first[0],wall_pos[3*i+1]-first[1])<.18)
+    wall_bld[i]=0;
+}
 const partial = solanoDetails(fallback,new Ground(fallback));
+assert.ok(!partial.at(-1).userData.solanoAnchors.includes(766));
+assert.equal(fallback.passageEdge,undefined);
+assert.equal(verdiWalls(partial)(597,...pos(185,119)),false);
+assert.ok(verdiWalls(partial)(597,...pos(199,101)));
 assert.equal(partial.at(-1).userData.solanoAnchors.filter(id=>id===980).length,1);
 assert.ok(!partial.some(m=>m.name==='Diamantis canopy'));
 assert.ok(partial.at(-1).userData.solanoAnchors.includes(725));
@@ -251,3 +351,26 @@ assert.ok(ground.roofAt(-99, 174) > 0);
 city.arrays.wall_bld.fill(0);
 assert.equal(ramblaCorner(city),null);
 assert.deepEqual(solanoDetails(city, new Ground(city)), []);
+
+// Every IM record must have one physical support, in its original frame.
+const {buildBusStops}=await import('../src/busstops.js');
+
+globalThis.document.createElement=()=>({getContext:()=>({
+  createLinearGradient:()=>({addColorStop(){}}),fillRect(){}
+})});
+assert.equal(buildBusStops([]).meshes.length,0);
+const shelters=buildBusStops(stops);
+const supports=shelters.meshes.filter(m=>m.castShadow);
+assert.equal(supports.reduce((n,m)=>n+m.count,0),stops.length);
+for (const mesh of shelters.meshes) {
+  assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
+  assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
+}
+for (const [x,y,z,heading] of stops) {
+  const expected=new THREE.Matrix4().makeRotationY(heading).setPosition(x,z,-y);
+  assert.ok(supports.some(mesh=>Array.from({length:mesh.count},(_,i)=>{
+    const m=new THREE.Matrix4();
+    mesh.getMatrixAt(i,m);
+    return m.elements.every((v,j)=>Math.abs(v-expected.elements[j])<.0001);
+  }).some(Boolean)));
+}

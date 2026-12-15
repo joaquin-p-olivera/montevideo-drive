@@ -1,4 +1,4 @@
-import { orientParked } from './street-rules.js';
+import { orientParked, blocksBusStop } from './street-rules.js';
 // Instanced street props: trees, street lamps (+ night light pools), parked cars, containers, bus stops (busstops.js).
 import { clearVerdiApproach } from './road-signs.js';
 import * as THREE from 'three';
@@ -322,12 +322,13 @@ function buildBoxes(items, geo, mat) {
   return mesh;
 }
 
-function buildParkedCars(cars, models) {
+function buildParkedCars(cars, models, stops = []) {
+  const allowed = c => clearVerdiApproach(c) && !blocksBusStop(c, stops);
   const names = CAR_MODELS.filter((n) => n !== 'taxi' && models[n]);
-  if (!names.length) return buildCars(cars.filter(clearVerdiApproach));
+  if (!names.length) return buildCars(cars.filter(allowed));
   const byModel = new Map(names.map((n) => [n, []]));
   cars.forEach((c, i) => {
-    if (clearVerdiApproach(c)) byModel.get(names[(i * 7 + c[4]) % names.length]).push(c);
+    if (allowed(c)) byModel.get(names[(i * 7 + c[4]) % names.length]).push(c);
   });
   const meshes = [];
   for (const [name, list] of byModel) {
@@ -374,7 +375,7 @@ export function buildProps(props, ground, models = {}, signals = []) {
   const meshes = [
     ...buildTrees(pruneTrees(props.trees, signals), props.species),
     ...lamps.meshes,
-    ...buildParkedCars(orientParked(props.cars,props.network || []), models),
+    ...buildParkedCars(orientParked(props.cars,props.network || []), models, props.stops),
     buildBoxes(props.containers, container, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.55 })),
     ...stops.meshes,
   ];

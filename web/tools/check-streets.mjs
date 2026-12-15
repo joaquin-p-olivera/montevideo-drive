@@ -1,8 +1,8 @@
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
-import {streetRules, allowsTravel, orientParked} from '../src/street-rules.js';
+import {streetRules, allowsTravel, orientParked, blocksBusStop} from '../src/street-rules.js';
 import {buildGraph, Traffic} from '../src/traffic.js';
-const {network,cars} = JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url)));
+const {network,cars,stops} = JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url)));
 const rows=network.map(streetRules);
 const expected = new Map([
   ['AV GRAL RIVERA',45], ['AV MCAL FRANCISCO SOLANO LOPEZ',45],
@@ -43,3 +43,12 @@ assert.equal(buildGraph([{...link,direction:'forward'}]).routes.length,0);
 const result=orientParked(cars,network);
 assert.deepEqual(orientParked(result,network),result);
 console.log(graph.routes.length,'routes;',result.filter((c,i)=>c!==cars[i]).length,'parked cars reoriented');
+const stop=[[0,0,0,Math.PI/2]];
+assert.ok(blocksBusStop([0,3,0,0],stop));
+assert.ok(blocksBusStop([7,3,0,Math.PI],stop));
+for (const c of [[0,-3,0,0],[0,7,0,0],[9,3,0,0],[0,3,0,Math.PI/2]])
+  assert.ok(!blocksBusStop(c,stop));
+const conflicts=result.filter(c=>blocksBusStop(c,stops));
+assert.equal(conflicts.length,10);
+assert.ok(conflicts.some(([x,y])=>x===149.45 && y===351.14));
+assert.ok(!conflicts.some(([x,y])=>x===247.93 && y===284.85));
