@@ -1,4 +1,4 @@
-import {shoreField,seaGrid,coastalWater,scheduleSea} from './shore.js';
+import {shoreField,seaGrid,coastalWater,scheduleSea,softenBeach} from './shore.js';
 import { roadWear } from './road-wear.js';
 import { pavementFinish } from './pavement.js';
 import { ramblaCorner } from './rambla-corner.js';
@@ -228,13 +228,14 @@ function addGroundDetail(material, repeat, contact) {
           float grain=texture2D(uGrain,vWP.xz*.43).r;
           float wave=sin(dot(vWP.xz,vec2(.164,.281))+uTime*1.71)*.105
                     +sin(dot(vWP.xz,vec2(-.12,.37))+uTime*2.16)*.054;
-          float edge=vWP.y-wave-.32+.09*(d1-.5);
-          float wet=1.-smoothstep(.47,1.02,vWP.y+.08*grain-.28*wave);
+          float spray=sin(dot(vWP.xz,vec2(.69,-.37))+uTime*.77);
+          float edge=vWP.y-wave-.06+.26*(d1-.5)+.051*spray;
+          float wet=1.-smoothstep(.28,.79,vWP.y+.08*grain-.28*wave);
           float beach=(1.-smoothstep(1.55,3.,vWP.y))*max(fade,.46);
           vec3 bed=mix(c,vec3(.59,.43,.257)*(.48+sd*.81+.21*grain),.73);
           bed*=mix(vec3(1.),vec3(.32,.37,.43),wet);
-          float foam=(1.-smoothstep(.015,.123,abs(edge)))*smoothstep(.18,.75,grain+.36*d1);
-          c=mix(c,mix(bed,vec3(.79,.81,.77),foam*.73),beach);
+          float foam=(1.-smoothstep(.008,.098,abs(edge)))*smoothstep(.39,.77,grain+.23*d1+.15*spray);
+          c=mix(c,mix(bed,vec3(.79,.81,.77),foam*.52),beach);
         }
         ${contact ? 'c *= 1. - .78 * texture2D(uContact,vMapUv).r;' : ''}
         diffuseColor.rgb = c;
@@ -294,6 +295,7 @@ export function buildTerrain(city, ground, ortho, contact) {
     const z = ground.height[k] - ((ground.flags[k] & 1) ? sink : 0);
     pos.set([x, z, -y], k * 3);
   }
+  if (contact) softenBeach(pos,ground);
   // Skip quads nobody can see: inside building footprints (covered by the buildings) and deep under the sea. Edges of those areas keep their ground.
   // (paved areas keep their ground: the slits between road, curb and sidewalk meshes must show earth, not sky)
   const hidden = (k) => (ground.roofTop && ground.roofTop[k] > 0) || ground.height[k] < -2.5;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {readFile} from 'node:fs/promises';
 import {Ground,loadCity} from '../src/data.js';
-import {shoreField,seaGrid,scheduleSea} from '../src/shore.js';
+import {shoreField,seaGrid,scheduleSea,softenBeach} from '../src/shore.js';
 
 globalThis.fetch=async path=>new Response(await readFile(new URL(path,import.meta.url)));
 const ground=new Ground(await loadCity('../public/assets'));
@@ -41,3 +41,17 @@ scene.environment=new THREE.Texture(); draw();
 camera.position.x+=1; look(200); draw();
 assert.equal(rendered,4);
 console.log('Shore mask, mesh budget, frustum and mirror refresh OK');
+
+const heights=ground.height.slice();
+const pos=new Float32Array(heights.length*3);
+for(let i=0;i<heights.length;i++) pos[3*i+1]=heights[i];
+softenBeach(pos,ground);
+assert.deepEqual(ground.height,heights);
+let repaired=0;
+for(let i=0;i<heights.length;i++) {
+  if (heights[i]===pos[3*i+1]) continue;
+  assert.equal(ground.flags[i]&13,0);
+  assert.ok(heights[i]<=.76 && Number.isFinite(pos[3*i+1]));
+  repaired++;
+}
+assert.ok(repaired>0);

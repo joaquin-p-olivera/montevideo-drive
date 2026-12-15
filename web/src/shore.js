@@ -90,16 +90,16 @@ export function coastalWater(water,ground,field) {
       float shallows=1.-smoothstep(1.,24.,offshoreM);
       float swellLight=.88+.11*sin(wave)+.08*cos(second)+.18*chop.x;
       vec3 body=mix(vec3(.036,.113,.135),vec3(.17,.201,.132),shallows);
-      vec3 outgoingLight=mix(body*swellLight*irradiance,reflected,.23+.48*reflectance);
+      vec3 outgoingLight=mix(body*swellLight*irradiance,reflected,.19+.43*reflectance);
       outgoingLight+=min(specularLight,vec3(2.))*reflectance*.68*irradiance;
       float rough=sin(dot(p,vec2(1.3,-.62))+time)+.52*sin(p.y*3.65+p.x*.58-time);
       float ripple=sin(.84*offshoreM+time*3.9+.74*sin(p.x*.26+p.y*.11)+1.2*noise.x+.25*rough);
       float salt=texture2D(normalSampler,p*.36+time*.025).r;
-      float surf=1.-smoothstep(1.3,4.6,offshoreM+.9*ripple+chop.y);
+      float surf=1.-smoothstep(1.1,3.3,offshoreM+.9*ripple+chop.y);
       float breakLine=smoothstep(.69,.96,ripple)*shallows;
       float froth=smoothstep(-.21,.23,chop.x+.57*noise.y+.21*rough+salt-.5);
-      float foam=clamp((surf+.72*breakLine)*(.26+.74*froth),0.,1.);
-      outgoingLight=mix(outgoingLight,vec3(1.44,1.52,1.48)*irradiance,foam);
+      float foam=clamp((surf+.72*breakLine)*(.15+.85*froth),0.,1.);
+      outgoingLight=mix(outgoingLight,vec3(1.13,1.21,1.17)*irradiance,foam);
       float opacity=1.-.58*(1.-smoothstep(.5,6.,offshoreM))*(1.-foam)*(1.-.64*reflectance);
     `).replace('vec4( outgoingLight, alpha )','vec4( outgoingLight, alpha * opacity )');
 }
@@ -128,4 +128,24 @@ export function scheduleSea(water,field) {
     last=now;
     reflect.call(this,renderer,scene,camera,...rest);
   };
+}
+
+// The IM grid switches from measured sand to a constant offshore sentinel.
+// Feather that discontinuity only on the rendering mesh, over two grid cells.
+// Never write the height field used by collision, camera or street placement.
+export function softenBeach(pos,{nx,ny,height,flags}) {
+  for(let j=2;j<ny-2;j++) for(let i=2;i<nx-2;i++) {
+    const k=j*nx+i;
+    if(height[k]>.76 || (flags[k]&13)) continue;
+    if(height[k]<-1 && height[k-2]<-1 && height[k+2]<-1 &&
+       height[k-2*nx]<-1 && height[k+2*nx]<-1) continue;
+    let sum=0,land=false,sea=false;
+    for(let y=-2;y<=2;y++) for(let x=-2;x<=2;x++) {
+      const v=height[k+y*nx+x];
+      land ||= v>=0;
+      sea ||= v < -1;
+      sum+=(3-Math.abs(x))*(3-Math.abs(y))*THREE.MathUtils.clamp(v,-.45,.65);
+    }
+    if(land && sea) pos[3*k+1]=sum/81;
+  }
 }
