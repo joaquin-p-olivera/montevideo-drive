@@ -1,3 +1,4 @@
+import { solanoFinish } from './solano-walk.js';
 import { roadUniforms } from './rain.js';
 import { ShaderChunk } from 'three';
 
@@ -123,6 +124,13 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
         float crack = texture2D(uFractures,surface/16.).r;
         crack *= .66+.34*smoothstep(-.32,.21,pavingPatch);
         float stain = smoothstep(.03,.39,aggregate(surface*.73)-.5+.24*grit);
+        // Use the same aggregate field on the two sides of a repair.
+        // Changes in the binder affect both gloss and the fracture line.
+        float binder=smoothstep(.155,.205,pavingPatch+.07*grit);
+        float seal=smoothstep(.12,.15,pavingPatch)*(1.-smoothstep(.15,.185,pavingPatch));
+        diffuseColor.rgb*=1.-.21*binder-.12*seal*closeUp;
+        roughnessFactor+=.07*binder-.12*seal;
+        crack*=1.-.75*binder;
         diffuseColor.rgb *= (1.-.76*crack)*(1.-.24*stain);
         ${!paint ? `
           float track=texture2D(uPolish,eastNorth/uStreetSize+.5).r;
@@ -146,6 +154,7 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
 
         ` : ''}
       `}
+      ${solanoFinish(kind)}
       diffuseColor.rgb*=mix(vec3(1.),vec3(.53,.56,.59),uWet*${paint ? ".35" : "1."})*(1.-film*.22);
       roughnessFactor=mix(roughnessFactor,max(.09,.49-.38*film+.09*grit),uWet);
       relief*=1.-.78*film;

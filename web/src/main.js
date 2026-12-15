@@ -1,3 +1,4 @@
+import { solanoWalk } from './solano-walk.js';
 import { roadSampler } from './wheel-contact.js';
 import { treeTextures } from './tree-textures.js';
 import { climates, exposure, filmLUT, coastalSky } from './weather.js';
@@ -339,14 +340,15 @@ async function main() {
   const beach = beachAccess(city, ground);
   if (beach.length) scene.add(...beach);
   scene.add(...buildRamblaWall(props.rambla, ground), ...buildParador(ground));
-  const contact = ULTRA ? streetContact(city, props) : null;
+  city.rambla = props.rambla;
+  const streetCity=solanoWalk(city,ground);
+  const contact = ULTRA ? streetContact(streetCity, props) : null;
   const terrainMesh = buildTerrain(city, ground, ortho, contact);
   const grass=(DESKTOP || params.has('grass')) ? vergeGrass(ground,ortho) : null;
   if(grass) scene.add(grass.mesh);
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
-  city.rambla = props.rambla;   // promenade outline: rambla paving in buildStreets
   const residential = verdiWalls(surveyed);
-  const streetscape = [...buildBuildings(city, ortho, uniforms, residential), ...buildStreets(city, contact, props.network), buildBalconies(city,residential)];
+  const streetscape = [...buildBuildings(city, ortho, uniforms, residential), ...buildStreets(streetCity, contact, props.network), buildBalconies(city,residential)];
   scene.add(...streetscape);
   const reflectShops = ULTRA && shopReflections(scene, camera, scene.getObjectByName('Solano shop glazing'),
     [...streetscape, ...surveyed, atmosphere.sun, atmosphere.hemi, atmosphere.sky]);
