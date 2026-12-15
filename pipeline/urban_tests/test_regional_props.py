@@ -4,6 +4,8 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+from urllib.error import URLError
 
 import numpy as np
 from shapely.geometry import Point,box,LineString,GeometryCollection
@@ -82,6 +84,29 @@ class PlacementTests(unittest.TestCase):
         self.assertGreater(crown["radius"],.7)
         self.assertIsNone(rp.crown_at(chm,bounds,X+1,Y+1))
         self.assertEqual(len(rp.canopy_peaks(chm,bounds)),1)
+
+    def test_optional_layer_failure_not_confused_with_empty_inventory(self):
+        from regional_wfs import acquire
+        with tempfile.TemporaryDirectory() as tmp, patch("regional_wfs.LAYERS",{"containers":("w","c")}), \
+                patch("regional_wfs.fetch_layer",side_effect=URLError("temporary")):
+            out=Path(tmp)/"wfs"
+            meta=acquire([X,Y,X+20,Y+20],out)
+            self.assertEqual(meta["containers"]["availability"],"unavailable")
+            self.assertEqual(json.loads((out/"containers.geojson").read_text())["availability"],"unavailable")
+
+    def test_legacy_container_fallback_only_when_live_is_unavailable(self):
+        bounds=(580000.,6137696.,580512.,6137952.)
+        def load(_,layer):
+            return {"source":"mock:"+layer,"numberReturned":0,"features":[],
+                    "availability":"unavailable" if layer=="containers" else "available"}
+        with patch.object(rp.rw,"read_layer",side_effect=load):
+            result,_,stats=rp.source_candidates(None,bounds,np.zeros((1,1)))
+            self.assertGreater(len(result),0)
+            self.assertTrue(all(p["evidence"]=="legacy-municipal-derived" for p in result))
+            self.assertEqual(stats["containers"]["availability"],"unavailable")
+        with patch.object(rp.rw,"read_layer",return_value={"source":"mock","numberReturned":0,"features":[],"availability":"available"}):
+            result,_,_=rp.source_candidates(None,bounds,np.zeros((1,1)))
+            self.assertFalse(result)
 
     def test_sensor_evidence_not_rendered_as_physical_hardware(self):
         a=areas()

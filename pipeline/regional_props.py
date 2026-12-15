@@ -185,7 +185,26 @@ def source_candidates(wfs,bounds,chm):
                     candidate["shelterStatus"]="reported-present" if candidate["shelter"] else (
                         "reported-absent" if value in ("no","0","sin refugio","false") else "not-confirmed")
                 items.append(candidate)
-        layer_stats[layer]={"source":source,"features":data["numberReturned"],"pointsInContext":total}
+        layer_stats[layer]={"source":source,"features":data["numberReturned"],"pointsInContext":total,
+                            "availability":data.get("availability","available")}
+        # Do not replace a successfully returned empty catalog. The fallback
+        # is an explicit immutable legacy municipal-derived Buceo snapshot.
+        if data.get("availability")=="unavailable" and layer=="containers":
+            snapshot=json.loads((REF/"regional_containers.json").read_text())
+            if snapshot["crs"]!=grid.GRID["crs"]: raise ValueError("Legacy container CRS mismatch")
+            count=0
+            for record in snapshot["points"]:
+                x,y=record["x"],record["y"]
+                if not box(*bounds).covers(Point(x,y)): continue
+                count+=1
+                items.append({"id":stable_id("legacy-buceo-container",f"{x:.2f},{y:.2f}"),
+                              "kind":"container","sourceId":None,
+                              "source":snapshot["source"],"sourceRevision":snapshot["sourceRevision"],
+                              "sourcePosition":[x,y],"positionXY":[x,y],
+                              "legacyHeadingRad":record["legacyHeadingRad"],
+                              "evidence":"legacy-municipal-derived",
+                              "reviewReason":"live-container-inventory-unavailable"})
+            layer_stats[layer]["legacyFallbackPointsInContext"]=count
     return items,rejected,layer_stats
 
 

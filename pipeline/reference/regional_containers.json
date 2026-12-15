@@ -1,0 +1,329 @@
+{
+  "kind": "legacy-buceo-container-reference",
+  "schemaVersion": 1,
+  "crs": "EPSG:5382",
+  "source": "web/public/assets/props.json containers; derived municipal snapshot in legacy export_web.py",
+  "sourceRevision": "1abc48d13e37d199d879d3a16ebfccc6687b7f70",
+  "legacyHorizontalOrigin": [
+    580350,
+    6137950
+  ],
+  "note": "Retain old coordinate references only when the live municipal layer is unavailable; not a current inventory or verified physical orientation.",
+  "points": [
+    {
+      "x": 580413.22,
+      "y": 6137930.33,
+      "legacyHeadingRad": 0.64
+    },
+    {
+      "x": 580285.69,
+      "y": 6137932.65,
+      "legacyHeadingRad": 0.55
+    },
+    {
+      "x": 580411.37,
+      "y": 6137932.89,
+      "legacyHeadingRad": 0.64
+    },
+    {
+      "x": 580233.19,
+      "y": 6137933.11,
+      "legacyHeadingRad": -2.595
+    },
+    {
+      "x": 580215.59,
+      "y": 6137959.49,
+      "legacyHeadingRad": -2.595
+    },
+    {
+      "x": 580342.04,
+      "y": 6138019.21,
+      "legacyHeadingRad": 0.639
+    },
+    {
+      "x": 580329.94,
+      "y": 6138035.48,
+      "legacyHeadingRad": 0.639
+    },
+    {
+      "x": 580334.33,
+      "y": 6138073.19,
+      "legacyHeadingRad": 2.22
+    },
+    {
+      "x": 580286.08,
+      "y": 6138093.1,
+      "legacyHeadingRad": 0.644
+    },
+    {
+      "x": 580202.9,
+      "y": 6138094.23,
+      "legacyHeadingRad": -2.588
+    },
+    {
+      "x": 580149.2,
+      "y": 6137956.17,
+      "legacyHeadingRad": 2.141
+    },
+    {
+      "x": 580150.89,
+      "y": 6137957.14,
+      "legacyHeadingRad": 2.141
+    },
+    {
+      "x": 580152.89,
+      "y": 6137958.34,
+      "legacyHeadingRad": 2.141
+    },
+    {
+      "x": 579811.86,
+      "y": 6137966.64,
+      "legacyHeadingRad": -2.547
+    },
+    {
+      "x": 579957.68,
+      "y": 6138081.08,
+      "legacyHeadingRad": -0.935
+    },
+    {
+      "x": 580142.87,
+      "y": 6138110.21,
+      "legacyHeadingRad": 0.66
+    },
+    {
+      "x": 580031.75,
+      "y": 6138135.98,
+      "legacyHeadingRad": -0.935
+    },
+    {
+      "x": 580107.87,
+      "y": 6138156.06,
+      "legacyHeadingRad": 0.66
+    },
+    {
+      "x": 580106.04,
+      "y": 6138159.23,
+      "legacyHeadingRad": 0.66
+    },
+    {
+      "x": 579923.45,
+      "y": 6138163.54,
+      "legacyHeadingRad": 2.213
+    },
+    {
+      "x": 580572.07,
+      "y": 6138014.28,
+      "legacyHeadingRad": 0.637
+    },
+    {
+      "x": 580651.93,
+      "y": 6138041.4,
+      "legacyHeadingRad": -0.498
+    },
+    {
+      "x": 580653.07,
+      "y": 6138043.9,
+      "legacyHeadingRad": -0.498
+    },
+    {
+      "x": 580515.61,
+      "y": 6138090.67,
+      "legacyHeadingRad": 0.637
+    },
+    {
+      "x": 580701.85,
+      "y": 6138130.97,
+      "legacyHeadingRad": -0.499
+    },
+    {
+      "x": 580639.63,
+      "y": 6138132.96,
+      "legacyHeadingRad": 2.061
+    },
+    {
+      "x": 580848.07,
+      "y": 6138157.35,
+      "legacyHeadingRad": 1.435
+    },
+    {
+      "x": 580201.78,
+      "y": 6138096.24,
+      "legacyHeadingRad": -2.588
+    },
+    {
+      "x": 580198.91,
+      "y": 6138103.4,
+      "legacyHeadingRad": -2.588
+    },
+    {
+      "x": 580493.52,
+      "y": 6138113.42,
+      "legacyHeadingRad": 0.641
+    },
+    {
+      "x": 580177.05,
+      "y": 6138113.96,
+      "legacyHeadingRad": -1.013
+    },
+    {
+      "x": 580234.89,
+      "y": 6138148.73,
+      "legacyHeadingRad": -1.006
+    },
+    {
+      "x": 580463.4,
+      "y": 6138160.85,
+      "legacyHeadingRad": 0.641
+    },
+    {
+      "x": 580431.66,
+      "y": 6138184.98,
+      "legacyHeadingRad": 1.063
+    },
+    {
+      "x": 580382.87,
+      "y": 6138213.42,
+      "legacyHeadingRad": 1.063
+    },
+    {
+      "x": 580438.63,
+      "y": 6138271.01,
+      "legacyHeadingRad": -1.037
+    },
+    {
+      "x": 580462.91,
+      "y": 6138329.55,
+      "legacyHeadingRad": -2.662
+    },
+    {
+      "x": 580074.24,
+      "y": 6138167.79,
+      "legacyHeadingRad": -0.935
+    },
+    {
+      "x": 579849.42,
+      "y": 6138178.09,
+      "legacyHeadingRad": -0.097
+    },
+    {
+      "x": 579981.97,
+      "y": 6138202.59,
+      "legacyHeadingRad": 2.213
+    },
+    {
+      "x": 579854.81,
+      "y": 6138234.17,
+      "legacyHeadingRad": -0.097
+    },
+    {
+      "x": 580027.41,
+      "y": 6138264.1,
+      "legacyHeadingRad": 0.664
+    },
+    {
+      "x": 580103.12,
+      "y": 6138296.9,
+      "legacyHeadingRad": 2.215
+    },
+    {
+      "x": 580153.03,
+      "y": 6138299.15,
+      "legacyHeadingRad": -2.504
+    },
+    {
+      "x": 579945.04,
+      "y": 6138327.59,
+      "legacyHeadingRad": 1.171
+    },
+    {
+      "x": 580767.51,
+      "y": 6138171.12,
+      "legacyHeadingRad": 1.435
+    },
+    {
+      "x": 580655.53,
+      "y": 6138178.13,
+      "legacyHeadingRad": -2.652
+    },
+    {
+      "x": 580879.25,
+      "y": 6138217.18,
+      "legacyHeadingRad": -2.876
+    },
+    {
+      "x": 580638.4,
+      "y": 6138248.29,
+      "legacyHeadingRad": 2.056
+    },
+    {
+      "x": 580862.41,
+      "y": 6138281.34,
+      "legacyHeadingRad": -2.876
+    },
+    {
+      "x": 580784.91,
+      "y": 6138286.87,
+      "legacyHeadingRad": -0.496
+    },
+    {
+      "x": 580584.42,
+      "y": 6138313.2,
+      "legacyHeadingRad": -2.667
+    },
+    {
+      "x": 580551.86,
+      "y": 6138347.46,
+      "legacyHeadingRad": 0.481
+    },
+    {
+      "x": 579848.14,
+      "y": 6138332.09,
+      "legacyHeadingRad": 2.305
+    },
+    {
+      "x": 579834.87,
+      "y": 6138398.39,
+      "legacyHeadingRad": 0.737
+    },
+    {
+      "x": 580045.39,
+      "y": 6138436.69,
+      "legacyHeadingRad": -2.501
+    },
+    {
+      "x": 580043.96,
+      "y": 6138440.54,
+      "legacyHeadingRad": -2.501
+    },
+    {
+      "x": 580238.3,
+      "y": 6138348.2,
+      "legacyHeadingRad": 0.495
+    },
+    {
+      "x": 580369.57,
+      "y": 6138363.34,
+      "legacyHeadingRad": -2.646
+    },
+    {
+      "x": 580212.23,
+      "y": 6138397.56,
+      "legacyHeadingRad": 0.496
+    },
+    {
+      "x": 580197.89,
+      "y": 6138424.98,
+      "legacyHeadingRad": 0.496
+    },
+    {
+      "x": 580500.06,
+      "y": 6138447.09,
+      "legacyHeadingRad": -0.016
+    },
+    {
+      "x": 580780.06,
+      "y": 6138426.53,
+      "legacyHeadingRad": 0.484
+    }
+  ]
+}

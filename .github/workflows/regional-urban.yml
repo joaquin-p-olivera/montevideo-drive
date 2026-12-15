@@ -9,6 +9,7 @@ on:
       - 'pipeline/urban_tests/test_regional_props.py'
       - 'pipeline/reference/signals.json'
       - 'pipeline/reference/crosswalks.json'
+      - 'pipeline/reference/regional_containers.json'
       - 'pipeline/urban_tests/test_regional_urban.py'
       - '.github/workflows/regional-urban.yml'
   workflow_dispatch:

@@ -30,6 +30,7 @@ LAYERS = {
     "crossings": ("mapstore-base", "cb_v_sig_cruces_montevideo"),
 }
 PAGE_SIZE = 1000
+OPTIONAL_LAYERS = {'palms','containers','bike_racks','crossings'}
 
 
 def url_for(workspace, layer, bbox, start):
@@ -97,10 +98,23 @@ def acquire(bbox,out):
     out.mkdir(parents=True,exist_ok=False)
     def one(item):
         key,(workspace,layer)=item
-        data=fetch_layer(workspace,layer,bbox)
+        try:
+            data=fetch_layer(workspace,layer,bbox)
+            data["availability"]="available"
+        except (HTTPError,URLError,TimeoutError,ConnectionError) as exc:
+            if key not in OPTIONAL_LAYERS: raise
+            # Absence of a response is not absence of physical objects.
+            detail=str(exc)
+            if isinstance(exc,HTTPError):
+                try: detail+=" "+exc.read(400).decode("utf-8",errors="replace")
+                except OSError: pass
+            LOG.warning("Optional WFS %s unavailable: %s",key,detail)
+            data={"type":"FeatureCollection","crs":{"type":"name","properties":{"name":lc.CRS}},
+                  "source":f"{workspace}:{layer}","requestedBounds":list(bbox),
+                  "numberReturned":0,"features":[],"availability":"unavailable","error":detail}
         lc.write_json(out/f"{key}.geojson",data)
-        LOG.info("WFS %s: %d features",key,data["numberReturned"])
-        return key,{"source":data["source"],"features":data["numberReturned"]}
+        LOG.info("WFS %s: %d features (%s)",key,data["numberReturned"],data["availability"])
+        return key,{"source":data["source"],"features":data["numberReturned"],"availability":data["availability"]}
     with ThreadPoolExecutor(max_workers=3) as pool:
         return dict(pool.map(one,LAYERS.items()))
 
