@@ -1,5 +1,7 @@
 # Exteriores de Buceo
 
+[Solano López desde Diamantis hasta Asamblea](norte/)
+
 [Semáforos, inventario vial, Diamantis y la esquina de Verdi y Arrascaeta](cruces/)
 
 [Luz indirecta, sombras y reflejos de edificios y vehículos](luz/)
