@@ -112,7 +112,7 @@ void main(){
   float up=(mat3(world)*n).y;
   float weight=reflection*reach*grazing*(up>.85?.11:.24);
   if(weight<.012 || reflected.z>-.02) return;
-  float previous=0.;
+
   for(int i=1;i<=16;i++){
     float stepLen=.08*float(i*i);
     vec3 q=p+n*.055+reflected*stepLen;
@@ -120,7 +120,7 @@ void main(){
     if(outside(uv)) break;
     float gap=pointAt(uv).z-q.z;
     if(gap>0.){
-      if(gap<.14+.14*stepLen && previous<=0.){
+      if(gap<.14+.14*stepLen){
         float edge=1.-smoothstep(.37,.49,max(abs(uv.x-.5),abs(uv.y-.5)));
         vec3 hit=texture2D(normals,uv).rgb*2.-1.;
         vec3 radiance=min(texture2D(tDiffuse,uv).rgb,vec3(2.));
@@ -128,7 +128,7 @@ void main(){
       }
       break;
     }
-    previous=gap;
+
   }
 }`;
 
@@ -177,7 +177,7 @@ export function urbanLight(camera,gtao,params) {
     ...shared,tDiffuse:{value:null},history:{value:save.renderTarget.texture},previousVP:{value:previousVP},valid:{value:0},
   }}));
   const jitter=[[.125,-.375],[-.125,.375],[.375,.125],[-.375,-.125]];
-  let frame=0;
+  let frame=0, width=0, height=0;
   const taa=enabled('taa') && (!params.has('test') || params.has('taa'));
   return {
     hdr, passes:taa?[resolve,save]:[],
@@ -186,6 +186,12 @@ export function urbanLight(camera,gtao,params) {
       hdr.uniforms.daylight.value=1-atmosphere.night;
       hdr.uniforms.sunlight.value.copy(atmosphere.sunDir);
       if(!taa) return;
+      const target=save.renderTarget;
+      if(width!==target.width || height!==target.height) {
+        frame=0;
+        width=target.width;
+        height=target.height;
+      }
       resolve.uniforms.valid.value=Number(frame>0);
       const [x,y]=jitter[frame++%jitter.length];
       camera.projectionMatrix.elements[8]+=2*x/save.renderTarget.width;

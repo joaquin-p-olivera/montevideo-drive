@@ -111,10 +111,20 @@ function wheel(body, x, z, r, side, near) {
   disc(r, 0.213, 0, BLACK);
   disc(r * 0.65, 0.014, 0.108, near ? TRIM : SILVER);
   if (!near) return;
+  // Recess the rotor behind the spokes. Keep rim, bolts and sidewall in
+  // the existing body batch so the far model has no extra submissions.
+  disc(r*.51,.006,.116,[.18,.175,.16],20);
+  disc(r*.32,.008,.118,TRIM,16);
   const face = z + side * 0.119;
+  for (let i=0;i<5;i++){
+    const a=i*2*Math.PI/5;
+    const lug=new THREE.CylinderGeometry(.009,.009,.008,6).rotateX(Math.PI/2);
+    body.push(part(lug.translate(x+r*.14*Math.cos(a),r+r*.14*Math.sin(a),z+side*.138),SILVER));
+  }
   for (const [radius, tube, color] of [
     [0.86, 0.09, BLACK],
     [0.64, 0.037, SILVER],
+    [0.746, 0.011, [.026,.025,.024]],
   ]) {
     body.push(part(new THREE.TorusGeometry(r * radius, r * tube, 4, 24).translate(x, r, face), color));
   }
@@ -361,6 +371,19 @@ export function buildCarModel(type, near = true) {
   join(body, wind(0.055), wind(0.081));
   join(glass, wind(0.081), wind(0.92));
   join(body, wind(0.92), wind(1));
+  if (near) {
+    // Blades rest on the curved lower windscreen.
+    for(const side of [-1,1]){
+      const end=wind(.83)[2+side], mid=wind(.89)[2];
+      const a=new THREE.Vector3(...mid).lerp(new THREE.Vector3(...end),.09);
+      const b=new THREE.Vector3(...end);
+      const axis=b.clone().sub(a);
+      const blade=new THREE.BoxGeometry(.018,.014,axis.length());
+      blade.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),axis.normalize()));
+      const center=a.lerp(b,.5);
+      body.push(part(blade.translate(center.x+.009,center.y+.012,center.z),BLACK));
+    }
+  }
   panel(windshield, l);
   for (const s of [-1, 1]) {
     const x = s * l,

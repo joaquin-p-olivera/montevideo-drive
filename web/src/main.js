@@ -1,3 +1,4 @@
+import { canopyTime } from './canopy.js';
 import { detailSun, followSun, urbanLight } from './urban-light.js';
 import { streetReflections } from './street-reflections.js';
 import { streetContact } from './street-contact.js';
@@ -468,6 +469,7 @@ async function main() {
 
   function frame(dt) {
     elapsed += dt;
+    canopyTime.value=elapsed;
     const player = mode === 'car' ? car : drone;
     player.update(dt, input);
     player.applyCamera(camera, dt);
