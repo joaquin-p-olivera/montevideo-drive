@@ -1,4 +1,5 @@
 """Capture a public build or compare two captures of Montevideo Drive."""
+
 import argparse
 from contextlib import contextmanager
 from functools import partial
@@ -34,7 +35,9 @@ class Handler(SimpleHTTPRequestHandler):
 
 @contextmanager
 def serve(root):
-    with ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(root))) as http:
+    with ThreadingHTTPServer(
+        ("127.0.0.1", 0), partial(Handler, directory=str(root))
+    ) as http:
         Thread(target=http.serve_forever, daemon=True).start()
         try:
             yield f"http://127.0.0.1:{http.server_port}/"
@@ -46,25 +49,39 @@ def capture(root, out):
     out.mkdir(parents=True, exist_ok=True)
     errors = []
     with serve(root) as url, sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"),
-                                    args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        browser = pw.chromium.launch(
+            executable_path=os.getenv("CHROMIUM"),
+            args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+        )
         page = browser.new_page(viewport={"width": 800, "height": 450})
         page.set_default_timeout(240000)
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-        page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
+        page.on(
+            "console", lambda m: errors.append(m.text) if m.type == "error" else None
+        )
+        page.on(
+            "response",
+            lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None,
+        )
         page.on("requestfailed", lambda r: errors.append(f"{r.failure} {r.url}"))
-        page.add_init_script("""let seedVisual = 42;
-            Math.random = () => ((seedVisual = (Math.imul(1664525,seedVisual)+1013904223)>>>0)/4294967296);""")
+        page.add_init_script(
+            """let seedVisual = 42;
+            Math.random = () => ((seedVisual = (Math.imul(1664525,seedVisual)+1013904223)>>>0)/4294967296);"""
+        )
         report = dict(chromium=browser.version, cameras={}, errors=errors)
         try:
-            page.goto(url + "?test=1&quality=medium&hour=14&traffic=0&people=0", wait_until="commit")
+            page.goto(
+                url + "?test=1&quality=medium&hour=14&traffic=0&people=0",
+                wait_until="commit",
+            )
             page.wait_for_function("window.appReady === true")
             report["ready_ms"] = page.evaluate("performance.now()")
             page.wait_for_load_state("networkidle")
             page.add_style_tag(content=".panel,#touch{display:none!important}")
             for name, eye in CAMERAS.items():
-                info = page.evaluate("eye => {app.eye(...eye);app.render();return app.info()}", eye)
+                info = page.evaluate(
+                    "eye => {app.eye(...eye);app.render();return app.info()}", eye
+                )
                 path = out / f"{name}.png"
                 page.screenshot(path=path)
                 if max(ImageStat.Stat(Image.open(path)).stddev) < 2:
@@ -83,7 +100,9 @@ def difference(a, b):
     diff = ImageChops.difference(a, b)
     r, g, blue = diff.split()
     maximum = ImageChops.lighter(ImageChops.lighter(r, g), blue)
-    return dict(mae=sum(ImageStat.Stat(diff).mean)/3, changed=sum(maximum.histogram()[13:]))
+    return dict(
+        mae=sum(ImageStat.Stat(diff).mean) / 3, changed=sum(maximum.histogram()[13:])
+    )
 
 
 def compare(out):
