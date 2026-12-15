@@ -1,3 +1,4 @@
+import { coverageMetrics } from './coverage-metrics.mjs';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { decodeCity } from '../src/data.js';
 import { matchedElevations } from '../src/solano.js';
@@ -34,7 +35,7 @@ const samples = colors.buildings.map(b=>({
 const roads = network.map(segment=>({
   ...streetRules(segment),xy:segment.pts.flatMap(([x,y])=>[Math.round(x*10),-Math.round(y*10)]),
 }));
-const data = {size:city.size,buildings,samples,roads,version:process.env.GITHUB_SHA?.slice(0,8) || 'local'};
+const data = {metrics:coverageMetrics(buildings, roads),size:city.size,buildings,samples,roads,version:process.env.GITHUB_SHA?.slice(0,8) || 'local'};
 const template = await read('coverage/index.html');
 const style = await read('coverage/map.css'), script = await read('coverage/map.js');
 const html = template

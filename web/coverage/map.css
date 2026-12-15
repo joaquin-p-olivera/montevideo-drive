@@ -50,3 +50,10 @@ output strong { color:#55dfbc; display:block }
   output { bottom:8px; left:8px; padding:8px; font-size:12px }
   #scale { right:9px; bottom:14px }
 }
+#metrics { font-size:13px; color:#c7d6e3; font-variant-numeric:tabular-nums }
+#metrics div { margin:7px 0 }
+#metrics b { color:#fff; font-size:15px }
+#metrics span { float:right; color:#ffcf71 }
+details { font-size:12px; color:#b2c5d6 }
+summary { cursor:pointer }
+@media(max-width:370px) { h1 {font-size:16px} #toggle {padding:5px} }

@@ -30,6 +30,9 @@ def check(browser, base, mobile, root):
     if mobile:
         page.tap("#toggle")
     page.locator("#legend input").nth(2).uncheck()
+    assert page.locator("#metrics b").count() == 5
+    if mobile and os.getenv("COVERAGE_SHOTS"):
+        page.screenshot(path=f"{os.environ['COVERAGE_SHOTS']}/stats.png")
     with page.expect_download(timeout=4000) as download:
         page.click("#save")
     offline = root / "Buceo.html"

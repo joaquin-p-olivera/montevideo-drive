@@ -1,6 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const {buildings, roads, samples, size, version} = JSON.parse($('inventory').textContent);
+const {metrics, buildings, roads, samples, size, version} = JSON.parse($('inventory').textContent);
 const canvas = document.querySelector('canvas');
 const info = document.querySelector('output');
 const ctx = canvas.getContext('2d');
@@ -12,7 +12,7 @@ if (location.protocol === 'file:') {
 
 const layers = [
   ['Con intervención específica','#46dcb0'],
-  ['Sin esa marca','#7891ab'],
+  ['Sin intervención registrada','#7891ab'],
   ['Pasan el filtro de color','#ffbe4a'],
   ['Descartadas','#f58898'],
   ['Con nombre','#73c7ff'],
@@ -190,3 +190,16 @@ canvas.onpointerup=e=>{
 canvas.onpointercancel=e=>{ pointers.delete(e.pointerId); tap=null; };
 select(null);
 new ResizeObserver(resize).observe(canvas);
+
+// Totals describe the complete export, independently of zoom and filters.
+const countFormat = new Intl.NumberFormat('es-UY');
+const percentFormat = new Intl.NumberFormat('es-UY',{style:'percent',maximumFractionDigits:1});
+for (const [label,pending,total] of metrics) {
+  const row=document.createElement('div');
+  const count=document.createElement('b');
+  const percent=document.createElement('span');
+  count.textContent=countFormat.format(pending)+' de '+countFormat.format(total);
+  percent.textContent=total ? percentFormat.format(pending/total) : 'Sin datos';
+  row.append(label,document.createElement('br'),count,percent);
+  $('metrics').append(row);
+}
