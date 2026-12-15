@@ -1,5 +1,7 @@
 # Exteriores de Buceo
 
+[Balcones, celosía y portones entre Verdi y Rivera](balcones/)
+
 [Vehículos y arbolado de Solano López](flota/)
 
 [Calidad Ultra en PC y comparación con Alta](ultra/)
