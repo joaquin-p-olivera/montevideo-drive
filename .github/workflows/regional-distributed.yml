@@ -31,6 +31,11 @@ on:
         default: ''
         required: false
         type: string
+      prior_source_run:
+        description: Optional earlier run with matching authoritative source receipts
+        default: ''
+        required: false
+        type: string
       baseline_run:
         description: Successful run containing the exact certified baseline backup
         default: '49650720414'
@@ -96,7 +101,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.source_matrix) }}
     env:
       SHEET: ${{ matrix.id }}
-      PRIOR_SOURCE_RUN: ${{ inputs.baseline_run || '49650720414' }}
+      PRIOR_SOURCE_RUN: ${{ inputs.prior_source_run || inputs.prior_run || (github.event_name == 'pull_request' && '49657175481') || inputs.baseline_run || '49650720414' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -149,7 +154,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       SHARD: ${{ matrix.id }}
-      PRIOR_RUN: ${{ inputs.prior_run || '' }}
+      PRIOR_RUN: ${{ inputs.prior_run || (github.event_name == 'pull_request' && '49657175481') || '' }}
     steps:
       - uses: actions/checkout@v4
         with:

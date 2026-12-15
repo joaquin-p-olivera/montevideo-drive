@@ -17,7 +17,7 @@ The initial run 49636608261 passed all four workers (315.69 seconds overlapping 
 
 ## Shared LAZ pool and 120-core corridor expansion
 
-The default target is now `corridor-120`, based on the complete 81-core archive from run 49638501306 (revision `82b1b6901799fabdf534a0cc9244694f44d12fab1bb337912bc403311ecb1b57`). The explicit 39 additional cores form eight small inland rectangles beside the existing corridor. All have municipal LAZ, cadastral, street and sidewalk evidence. The frozen baseline includes every source package; no production web or hand-modeled Buceo assets are touched.
+The 120-core milestone target is `corridor-120`, based on the complete 81-core archive from run 49638501306 (revision `82b1b6901799fabdf534a0cc9244694f44d12fab1bb337912bc403311ecb1b57`). The explicit 39 additional cores form eight small inland rectangles beside the existing corridor. All have municipal LAZ, cadastral, street and sidewalk evidence. The frozen baseline includes every source package; no production web or hand-modeled Buceo assets are touched.
 
 The planner estimates relative work from the recorded survey parcel, street, sidewalk, tree and lamp counts (fixed terrain cost plus weighted feature counts). The largest estimated batches are assigned first; when multiple batches share a runner, source affinity can trade at most 15% extra projected work for fewer source assignments. This is an estimate, not a measured runtime prediction. The pilot has 12 unique LAZ sheets across 26 worker-sheet assignments.
 
@@ -40,3 +40,41 @@ The assembler validates recovered and newly generated packages together
 against the same authoritative LAZ receipts and the exact 81-core baseline.
 The next expansion should freeze all 120 packages from the certified combined
 archive, rather than carrying these temporary recovery pins forward.
+
+## Inland expansion to 200 connected cores
+
+The new default target, `inland-200`, extends the certified 120-core world
+from run 49650720414, revision
+`140a698703f0c5c65df67422eb91096edcd89c0abe6499bef896b6b09112cac4`.
+All 34 existing regional package revisions are frozen, including the
+previously recovered packages. No temporary recovery pins are carried forward.
+The target is an explicit connected set of 200 cores (13,107,200 m²), with 80
+new cores initially in ten 4×2 reconstruction rectangles. The northern expansion is
+selected from the municipal survey windows west/east inland (run 49656578139)
+and earlier corridor evidence. Each new core has planned LiDAR sources and
+positive cadastral area, street length and sidewalk area. These are urban
+source candidates, not proof of successful geometry.
+
+The schedule uses eight workers and twenty unique LAZ sheets across 34
+worker-sheet assignments. The source matrix can additionally retrieve a
+receipt and the original raw artifact from the certified baseline run
+when the exact sheet descriptor and snapshot key match. It validates the
+prior receipt and the raw file's SHA-256, length and LAS header before
+reissuing a receipt bound to the new plan and schedule. If the raw artifact
+has expired, the source may be fetched again only if its hash and length
+match the prior receipt; a new snapshot requires an explicit epoch.
+Five reused sheets in this run account for 801,886,403 bytes of avoided
+municipal transfer. This does not eliminate GitHub-internal transfer.
+
+The game remains unchanged. The laboratory workflow certifies geometry and
+streaming coverage independently of hand-authored production detail.
+
+The first 200-core run (49657175481) produced all ten packages and all 643
+cross-package surface/corner checks passed, but strict composition rejected
+three building-reference disagreements. The repair keeps the exact same
+200-cell coverage, preserves all 120 frozen cores, and reuses six matching
+worker packages (48 newly reconstructed cores). Only four affected rectangles
+are repartitioned into seven smaller/shared-context rectangles (32 cores);
+the same twenty LAZ source sheets can be recovered from the previous run.
+No footprint, ownership or surface threshold is relaxed. The repair is
+subject to the same full composition, Chromium and archive certification.
