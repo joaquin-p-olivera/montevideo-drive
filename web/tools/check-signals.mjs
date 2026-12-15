@@ -86,6 +86,12 @@ for (const [x,y] of [[-236.91,367.51],[-213.16,376.91],[103.82,235.51],[215.85,3
   assert.ok(posts.some(p=>p.panels.includes('yield') && p.travel===heading &&
     Math.hypot(p.x-x,p.y-y)<11 && (p.x-x)*Math.sin(heading)-(p.y-y)*Math.cos(heading)>6));
 }
+const coast = posts.filter(p=>p.panels.includes('noParking') || p.panels.includes('noRight'));
+assert.deepEqual(coast.map(p=>p.panels[0]),['noRight','noParking','noParking']);
+for (const {x,y,travel} of coast) {
+  assert.ok(onRoad(x-4*Math.sin(travel),y+4*Math.cos(travel)), 'coastal sign must be on the right');
+  assert.ok(props.palms.every(([px,py])=>Math.hypot(px-x,py-y)>1));
+}
 assert.equal(posts.filter(p=>p.panels.includes('yield')).length,7);
 assert.deepEqual(posts.flatMap(p=>p.panels.filter(Number.isInteger)),[45,45,60,60,60]);
 for (const {x,y} of [...posts,...furniture.stops]) {
@@ -115,7 +121,7 @@ let index=0;
 for (const {travel,panels:kinds} of posts) for (const kind of kinds) {
   const n=new THREE.Vector3().fromBufferAttribute(panels.geometry.attributes.normal,index);
   assert.ok(n.dot(new THREE.Vector3(-Math.cos(travel),0,Math.sin(travel)))>.999);
-  index += typeof kind==='number' ? 32 : kind==='yield' ? 3 : 4;
+  index += kind==='yield' ? 3 : String(kind).startsWith('bump') ? 4 : 32;
 }
 assert.equal(index,panels.geometry.attributes.position.count);
 console.log(posts.length,'surveyed posts,',furniture.stops.length,'remaining inferred stops');
