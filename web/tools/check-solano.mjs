@@ -45,7 +45,8 @@ const kinds = Array.from({length: parts.count}, (_,i) => finish.getX(i));
 assert.equal(kinds.filter(v => v === 2).length,8);
 assert.equal(kinds.filter(v => v === 3).length,35);
 assert.equal(kinds.filter(v => v === 5).length,1);
-const grilles = meshes.at(-3);
+const grilles = meshes.at(-3), rails = meshes.at(-4);
+assert.equal(rails.count,14);
 assert.equal(grilles.count,11);
 const exposed = glass.geometry.attributes.exposedGlass;
 assert.equal(exposed.count,glass.count);
@@ -72,7 +73,7 @@ for (const mesh of [glazing[0], sign]) {
 }
 assert.ok(sign.material.map.isCanvasTexture);
 assert.deepEqual([...new Set(sign.userData.labels)].sort(), [
-  "Las Brisas", "Bocatti", "TaTa express", "TaTa", "24 HS", "Grido", "farmashop", "24 HORAS", "laika", "ÓPTICA", "FIAMBRERÍA SAN PEDRO", "HURACÁN", "ACTITUD", "OLAPLEX",
+  "Las Brisas", "Bocatti", "TaTa express", "TaTa", "24 HS", "Grido", "farmashop", "24 HORAS", "laika", "ÓPTICA", "FIAMBRERÍA SAN PEDRO", "HURACÁN", "ACTITUD", "OLAPLEX", "PuntoColor",
 ].sort());
 assert.ok(sign.geometry.attributes.uv.array.every(v => v >= 0 && v <= 1));
 assert.deepEqual(parts.userData.solanoAnchors.sort((a, b) => a - b), [
@@ -123,10 +124,10 @@ const pharmacy = sign.userData.labels.flatMap((label,i) => {
   return [center.y - ground.heightAt(center.x,-center.z)];
 });
 assert.ok(pharmacy.length === 4 && pharmacy.every(h => h > 3 && h < 4.3));
-assert.ok(glass.count > 0 && parts.count + glass.count + grilles.count < 90 * new Set(parts.userData.solanoAnchors).size);
+assert.ok(glass.count > 0 && parts.count + glass.count + grilles.count + rails.count < 90 * new Set(parts.userData.solanoAnchors).size);
 assert.ok(glass.instanceMatrix.array.every(Number.isFinite));
 assert.ok(parts.instanceMatrix.array.every(Number.isFinite));
-console.log(new Set(parts.userData.solanoAnchors).size, "buildings,", parts.count + glass.count + grilles.count, "instances");
+console.log(new Set(parts.userData.solanoAnchors).size, "buildings,", parts.count + glass.count + grilles.count + rails.count, "instances");
 const yards = JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url))).houses;
 const originalYards = structuredClone(yards);
 const adjusted = pruneSolanoHouses(yards,meshes,ground);

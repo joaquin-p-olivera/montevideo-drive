@@ -160,7 +160,7 @@ const streetFronts = [
   {front: courtyard, build: courtyardGate, start:44, end:53.16, fences:[47.97,52.14], gates:[48.46,52.62]},
 ];
 const streetT = -9.08;
-const GRILLE = Symbol("gate grille");
+const GRILLE = Symbol("vertical grille"), RAIL = Symbol("horizontal rail");
 
 // Front-yard props generated over the leaked Rivera DTM sit on the curb line and at roof height
 // (no fences there in Street View): drop fences, gates and garage doors in that strip.
@@ -286,7 +286,7 @@ function pavePharmacy(city, ground, level) {
 
 export function solanoDetails(city, ground, night = {value: 0}) {
   const openings = [];
-  const boxes = [], grilles = [], panes = [], signs = [], details = [], anchors = [];
+  const boxes = [], grilles = [], rails = [], panes = [], signs = [], details = [], anchors = [];
   const {wall_pos: pos, wall_bld: ids} = city.arrays;
   // Check the actual segment, including elevation, in case a future export
   // renumbers parcels or replaces the mesh.
@@ -334,7 +334,8 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       if (tilt) matrix.multiply(new THREE.Matrix4().makeRotationZ(tilt));
       matrix.scale(new THREE.Vector3(w, h, d));
       matrix.setPosition(x + dx*u - side*dy*depth, base + bottom + h/2, -y - dy*u - side*dx*depth);
-      if (finish === GRILLE) grilles.push([matrix,color]);
+      if (finish === RAIL) rails.push([matrix,color]);
+      else if (finish === GRILLE) grilles.push([matrix,color]);
       else if (color === glass || color === railingGlass) panes.push([matrix,color]);
       else boxes.push([matrix,color,finish,u-w/2,bottom]);
     }
@@ -382,6 +383,12 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     mesh.userData.streetFronts = replaced;
     mesh.castShadow = mesh.receiveShadow = true;
     details.push(mesh);
+  }
+  if (rails.length) {
+    const bars = [];
+    for (let i=0;i<5;i++) bars.push(new THREE.BoxGeometry(1,.03,.6).translate(0,.47-i*.2,0));
+    for (let i=0;i<4;i++) bars.push(new THREE.BoxGeometry(.008,1,1).translate((i/3-.5)*.99,0,0));
+    batch(rails,new THREE.MeshStandardMaterial({roughness:.46,metalness:.35}),mergeGeometries(bars));
   }
   if (grilles.length) {
     // One reusable open grille. Scale the frame as a whole at each gate.
@@ -743,12 +750,23 @@ function verdiCorner(box, bay, w) {
 }
 
 function verdiBands(box, bay, w) {
-  box(w/2,0,.09,w,25.64,.21,0xbdbfc2);
-  box(w/2,0,.22,w,3.75,.36,0x646770);
+  // Verdi, Mapillary 1501799793668940. Looking from the crossing, the
+  // recessed entrance is left of the pair of narrow basement windows.
+  box(w/2,0,.09,w,25.64,.21,0xd3d2ca);
+  box(w/2,-.16,.22,w,3.92,.36,0x707477);
+  bay(4.62,.08,1.82,2.67,.47,2);
+  box(4.62,2.77,.71,2.14,.16,.96,0x444448);
+  for (const u of [7.55,11.83]) {
+    bay(u,.71,2.44,.54,.46,3);
+    bay(u,2.41,2.72,1.05,.46,3);
+  }
   for (let j=0; j<7; j++) {
     const z = 3.76+j*3.1;
     box(w/2,z,.43,w,.68,.91,0x93989e);
-    for (const u of [3.4,10.87]) bay(u,z+.8,4.81,1.93,.36,3);
+    for (const u of [3.4,10.87]) {
+      bay(u,z+.8,4.81,1.93,.36,3);
+      box(u,z+2.08,.48,4.8,.07,.06,ivory);
+    }
   }
 }
 
@@ -771,15 +789,27 @@ function brickEntrance(box, bay, w) {
   for (const h of [4.82,5.78,6.12]) box(mid,h,1.13,6,.17,.78,ivory);
 }
 
-function riveraBrick(box, bay, w) {
-  box(w/2,0,.6,w,25.49,1.28,0x9c4836,BRICK);
-  bay(w/2,.24,w-1,3.21,1.41,7);
+function riveraBrick(box, bay, w, sign) {
+  // Rivera, October 2026. The fascia and the narrow horizontal balcony
+  // rails are visible in 1493956002566764 and 2261184518145316.
+  box(w/2,0,.6,w,25.49,1.28,0x98513f,BRICK);
+  bay(w/2,.13,w-1,2.64,1.41,7);
+  box(w/2,2.79,1.84,w-.26,.91,1.24,0x18263d);
+  sign('PuntoColor',3.24,2.48,'#1d3052','#f3f3ee',w/2,w-.3,.88);
   for (let j=0; j<7; j++) {
     const z = 3.76+j*3.06;
     for (const u of [w*.27,w*.73]) {
       box(u,z,1.31,5.63,3,.19,0xc8bead);
-      bay(u,z+.53,5.21,1.89,1.6,4);
-      box(u,z+.32,1.73,5.67,.18,.79,0x625e58);
+      bay(u,z+.48,5.21,2.26,1.6,1);
+      box(u,z+.32,1.92,5.67,.16,1.22,0x78746f);
+      box(u,z+.48,2.49,5.61,1.01,.06,steel,RAIL);
+      box(u,z+.48,1.77,1.1,2.26,.14,0x606364,SHUTTER);
+      if (j < 3) {
+        for (const side of [-1,1]) {
+          const drop = j===0 ? 1.42 : 2.19;
+          box(u+side*1.56,z+2.74-drop,1.74,1.99,drop,.055,0xcac7bc,SHUTTER);
+        }
+      }
     }
   }
 }

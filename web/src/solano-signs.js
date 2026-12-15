@@ -63,7 +63,18 @@ export function shopSigns(panels, night) {
     ctx.textAlign = 'center';
     ctx.fillStyle = ink;
     ctx.font = 'bold 78px sans-serif';
-    if (text === 'Las Brisas') {
+    if (text === 'PuntoColor') {
+      ctx.font = '600 65px sans-serif';
+      ctx.fillText(text,527,y+87,322);
+      ctx.font = 'bold italic 43px sans-serif';
+      for (const x of [143,877]) ctx.fillText('inca',x,y+81,117);
+      for (const [i,color] of ['#48a3c1','#2476b0','#e4484e'].entries()) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(331+i*5,y+43+i*20,14,0,Math.PI*2);
+        ctx.fill();
+      }
+    } else if (text === 'Las Brisas') {
       bakeryLettering(ctx,y);
     } else if (text === 'FIAMBRERÍA SAN PEDRO') {
       // April 2026, Mapillary 1494664585463237. Keep the four badge
