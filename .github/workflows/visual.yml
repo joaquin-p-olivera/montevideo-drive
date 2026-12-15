@@ -1,0 +1,51 @@
+name: Buceo visual
+on:
+  pull_request:
+    paths:
+      - 'web/**'
+      - '.github/workflows/visual.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: visual-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: head
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || 'main' }}
+          path: base
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '*/web/package-lock.json'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install pillow playwright==1.56.0
+          python -m playwright install --with-deps chromium
+      - name: Build and capture both revisions with the same cameras
+        run: |
+          mkdir review
+          for side in base head; do
+            git -C "$side" rev-parse HEAD > "review/$side.txt"
+            (cd "$side/web" && npm ci && npm run build)
+            python head/web/tools/visual.py "review/$side" --public "$side/web/public"
+          done
+          python head/web/tools/visual.py review
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: buceo-comparison
+          path: review/

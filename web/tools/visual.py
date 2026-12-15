@@ -1,0 +1,102 @@
+"""Capture a public build or compare two captures of Montevideo Drive."""
+import argparse
+from contextlib import contextmanager
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+from threading import Thread
+
+from PIL import Image, ImageChops, ImageStat
+from playwright.sync_api import sync_playwright
+
+CAMERAS = {
+    "optica": [-47.1, 136.1, 2.4, -55.2, 130.1, 3],
+    "locales": [-72, 169.9, 2.5, -80.9, 163.4, 2.8],
+    "rivera": [-80, 179, 2, -90, 191, 4],
+    "rambla": [257, 60, 2, 245, 53, 4],
+}
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+@contextmanager
+def serve(root):
+    with ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(root))) as http:
+        Thread(target=http.serve_forever, daemon=True).start()
+        try:
+            yield f"http://127.0.0.1:{http.server_port}/"
+        finally:
+            http.shutdown()
+
+
+def capture(root, out):
+    out.mkdir(parents=True, exist_ok=True)
+    errors = []
+    with serve(root) as url, sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"),
+                                    args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        page = browser.new_page(viewport={"width": 800, "height": 450})
+        page.set_default_timeout(240000)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
+        page.on("requestfailed", lambda r: errors.append(f"{r.failure} {r.url}"))
+        page.add_init_script("""let seedVisual = 42;
+            Math.random = () => ((seedVisual = (Math.imul(1664525,seedVisual)+1013904223)>>>0)/4294967296);""")
+        report = dict(chromium=browser.version, cameras={}, errors=errors)
+        try:
+            page.goto(url + "?test=1&quality=medium&hour=14&traffic=0&people=0", wait_until="commit")
+            page.wait_for_function("window.appReady === true")
+            report["ready_ms"] = page.evaluate("performance.now()")
+            page.wait_for_load_state("networkidle")
+            page.add_style_tag(content=".panel,#touch{display:none!important}")
+            for name, eye in CAMERAS.items():
+                info = page.evaluate("eye => {app.eye(...eye);app.render();return app.info()}", eye)
+                path = out / f"{name}.png"
+                page.screenshot(path=path)
+                if max(ImageStat.Stat(Image.open(path)).stddev) < 2:
+                    errors.append(f"{name} blank")
+                report["cameras"][name] = dict(eye=eye, **info)
+                print(name, info, flush=True)
+        finally:
+            (out / "metrics.json").write_text(json.dumps(report, indent=2))
+            print(errors, flush=True)
+            browser.close()
+    if errors:
+        raise RuntimeError(errors)
+
+
+def difference(a, b):
+    diff = ImageChops.difference(a, b)
+    r, g, blue = diff.split()
+    maximum = ImageChops.lighter(ImageChops.lighter(r, g), blue)
+    return dict(mae=sum(ImageStat.Stat(diff).mean)/3, changed=sum(maximum.histogram()[13:]))
+
+
+def compare(out):
+    results = {}
+    html = '<meta charset="utf-8"><title>Buceo</title><style>img{width:49%}</style>'
+    for name in CAMERAS:
+        paths = [f"{side}/{name}.png" for side in ("base", "head")]
+        results[name] = difference(*(Image.open(out / p).convert("RGB") for p in paths))
+        html += f'<h2>{name} · base / PR · {results[name]["changed"]} píxeles con diferencia mayor a 12</h2>'
+        html += "".join(f'<img src="{p}">' for p in paths)
+    (out / "index.html").write_text(html)
+    (out / "diff.json").write_text(json.dumps(results, indent=2))
+    print(results)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--public", type=Path)
+    args = parser.parse_args()
+    if args.public:
+        capture(args.public, args.output)
+    else:
+        compare(args.output)
