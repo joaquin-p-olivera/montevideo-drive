@@ -318,7 +318,7 @@ export function buildCarModel(type, near = true) {
     front = [],
     rear = [],
     plate = [];
-  const fixedWheels=[];
+  const fixedWheels=[], doorSkins=new Set();
   const axles = [-t.wb / 2, t.wb / 2];
   const belt = t.belt,
     low = t.sill * 0.68;
@@ -373,7 +373,9 @@ export function buildCarModel(type, near = true) {
       g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
       g.setIndex(s<0?indices.reverse():indices);
       g.computeVertexNormals();
-      paint.push(part(g,WHITE));
+      const skin=part(g,WHITE);
+      doorSkins.add(skin);
+      paint.push(skin);
     } else paint.push(strip(bottom,crease,s<0));
     paint.push(strip(crease,edge,s<0));
     body.push(
@@ -461,16 +463,6 @@ export function buildCarModel(type, near = true) {
       glass.push(box(.008,.071,.155,mirrorX-.082,belt+.09,s*(w+.098),WHITE));
       body.push(box(.056,.012,.125,mirrorX+.055,belt+.076,s*(w+.115),SILVER));
       body.push(box(t.wb - 0.3, 0.026, 0.032, 0, belt - 0.028, s * (w - 0.012), TRIM));
-      for (const x of [pillar, back + 0.12, ...(t.box ? [] : [windshield - 0.08])]) {
-        // Follow the same stamped profile as the door skin. A straight
-        // seam between its endpoints would disappear inside the panel.
-        const seam=u=>profile.map(([f,offset])=>{
-          const bottom=fender(u), top=shoulder(u)-.052;
-          const taper=Math.min(1,Math.max(0,(top-bottom)/.26))*Math.min(1,(l-Math.abs(u))/.24);
-          return [u,bottom+f*(top-bottom),s*(width(u)-.028*(1-f)+offset*taper+.007)];
-        });
-        body.push(strip(seam(x),seam(x+.017),s>0,BLACK));
-      }
       for (const x of [pillar + 0.19, ...(t.box ? [] : [back + 0.34])]) {
         const y=shoulder(x)-.125;
         body.push(box(.19,.061,.023,x,y-.008,s*(width(x)+.019),BLACK),
@@ -605,6 +597,22 @@ export function buildCarModel(type, near = true) {
   body.push(...fixedWheels);
   for (const [name, parts] of Object.entries({ paint, glass, body, front, rear, plate }))
     result[name] = mergeGeometries(parts);
+  // Signed metric distances interpolate across the original curved skin.
+  // Only the door panels carry seams. Give the hood and distant LOD a
+  // constant outside value, without additional strips above the paint.
+  const joints=new Float32Array(result.paint.attributes.position.count*3).fill(10);
+  let start=0;
+  for(const panel of paint) {
+    const p=panel.attributes.position;
+    if(doorSkins.has(panel)) for(let i=0;i<p.count;i++) {
+      const x=p.getX(i), j=3*(start+i);
+      joints[j]=x-pillar;
+      joints[j+1]=x-(back+.12);
+      if(!t.box) joints[j+2]=x-(windshield-.08);
+    }
+    start+=p.count;
+  }
+  result.paint.setAttribute('doorJoints',new THREE.BufferAttribute(joints,3));
   // Tint the top third of the glass more strongly, using the actual
   // belt and roof of each model. Preserve the neutral mirror glass.
   const panes=result.glass.attributes;

@@ -50,7 +50,11 @@ function splitModel(root) {
   });
   const out = {};
   for (const k of PART_KEYS) out[k] = parts[k]?.length ? mergeGeometries(parts[k]) : null;
-  if (out.paint) out.paint.getAttribute('color').array.fill(1); // paint is tinted per instance
+  if (out.paint) {
+    out.paint.getAttribute('color').array.fill(1);
+    const joints=new Float32Array(out.paint.attributes.position.count*3).fill(10);
+    out.paint.setAttribute('doorJoints',new THREE.BufferAttribute(joints,3));
+  }
   return out;
 }
 
@@ -94,10 +98,17 @@ export const carMaterials = {
 
 // Local coordinates follow the car across all instances and LODs.
 carMaterials.paint.onBeforeCompile=shader=>{
-  shader.vertexShader='varying vec3 panelPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-    '#include <begin_vertex>\n panelPos=position;');
-  shader.fragmentShader='varying vec3 panelPos;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+  shader.vertexShader='attribute vec3 doorJoints; varying vec3 vJoints; varying vec3 panelPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\n panelPos=position; vJoints=doorJoints;');
+  shader.fragmentShader='varying vec3 vJoints; varying vec3 panelPos;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
     #include <roughnessmap_fragment>
+    // Integrate a narrow joint across each pixel instead of sampling a
+    // subpixel dark triangle that flickers as the car moves.
+    float pixel = max(.001,fwidth(vJoints.x));
+    vec3 dist = abs(vJoints);
+    float nearest = min(dist.x,min(dist.y,dist.z));
+    float seam = clamp((.008+.5*pixel-nearest)/pixel,0.,min(1.,.016/pixel));
+    seam*=1.-smoothstep(23.,42.,length(vViewPosition));
     float wash=sin(33.*panelPos.x+5.*sin(panelPos.x*11.)+panelPos.y*4.);
     float sill=1.-smoothstep(.21,.61,panelPos.y+.035*wash);
     float spray=sill*(.15+.052*wash);
@@ -106,11 +117,12 @@ carMaterials.paint.onBeforeCompile=shader=>{
     diffuseColor.rgb *= 1.-.16*side*side;
 
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.155,.115),spray);
-    roughnessFactor+=spray*1.7;
+    diffuseColor.rgb*=1.-.86*seam;
+    roughnessFactor+=spray*1.7+.31*seam;
   `).replace('#include <lights_physical_fragment>',`
     #include <lights_physical_fragment>
     #ifdef USE_CLEARCOAT
-      material.clearcoatRoughness = min(1.,material.clearcoatRoughness+.29*spray);
+      material.clearcoatRoughness = min(1.,material.clearcoatRoughness+.29*spray+.35*seam);
     #endif
   `);
 };

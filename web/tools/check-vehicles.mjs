@@ -21,6 +21,10 @@ for (const type of Object.keys(CAR_TYPES)) {
   const near = buildCarModel(type),
     far = buildCarModel(type, false);
   assert.ok(near.contact && !far.contact);
+  const joints=near.paint.attributes.doorJoints;
+  assert.equal(joints.count,near.paint.attributes.position.count);
+  assert.ok(joints.array.some(x=>x<0) && joints.array.some(x=>x>0 && x<3));
+  assert.ok(far.paint.attributes.doorJoints.array.every(x=>x===10));
   const patch = near.contact.attributes.tyreCenter;
   assert.equal(patch.count,near.contact.attributes.position.count);
   for (let i=0;i<patch.count;i++) {
