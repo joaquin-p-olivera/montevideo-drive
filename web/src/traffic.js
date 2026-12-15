@@ -157,6 +157,15 @@ export class TrafficLights {
     });
     this.poles.castShadow = this.heads.castShadow = this.arms.castShadow = true;
     this.meshes = [this.poles, this.heads, this.arms, ...this.lamps];
+    // Green lower pole sleeves visible in the March 2025 Rivera references.
+    if (repeaters.length) {
+      const sleeves = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(.091,.098,2.45,10).translate(0,1.225,0),
+        new THREE.MeshStandardMaterial({color:0x33713a,roughness:.64}),repeaters.length);
+      repeaters.forEach((l,i)=>sleeves.setMatrixAt(i,mtx.makeTranslation(l.x,l.z,-l.y)));
+      sleeves.receiveShadow=true;
+      this.meshes.push(sleeves);
+    }
     this.colors = { red: new THREE.Color(1, 0.12, 0.08), yellow: new THREE.Color(1, 0.7, 0.05), green: new THREE.Color(0x00ff62), off: new THREE.Color(0x141918) };
     this.groups = new Map();
     for (const l of this.items) {

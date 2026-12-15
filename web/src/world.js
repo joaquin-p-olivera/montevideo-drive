@@ -462,6 +462,12 @@ export function buildBuildings(city, ortho, uniforms, residential) {
     const fr = front && i < front.length ? front[i] : 1;   // steep roof parts: treat as street facing
     col[i * 4 + 3] = fr + (hasF && b[11] ? 4 : 0);
     if (plain) {
+      if (plain==='plaster') {
+        style[i*4+1]=0;
+        col[i*4]=.82;
+        col[i*4+1]=.82;
+        col[i*4+2]=.79;
+      }
       style[i*4]=1;
       col[i*4+3]=1;
     }

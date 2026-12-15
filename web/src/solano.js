@@ -1,4 +1,4 @@
-import { exteriorMaterial, PLASTER, BRICK, TIMBER, METAL, STONE, SHUTTER } from './exterior.js';
+import { loadTiled, exteriorMaterial, PLASTER, BRICK, TIMBER, METAL, STONE, SHUTTER } from './exterior.js';
 import { shopGlass } from './shop-glass.js';
 // Surveyed street elevations. Coordinates are metres along Verdi -> Rivera (s)
 // and to the right of that axis (t). See pipeline/solano.md for evidence.
@@ -24,7 +24,7 @@ const elevations = [
   [607,23.08,188,14.95,191.45,22.20,verdiReturn,-1,22.19],
   [607,14.95,191.45,14.48,197.32,22.19,verdiReturn,-1,22.32],
   [608,13.09,204.71,13.75,236.37,30.85,verdiFence,-1],
-  [745,-14.8,191.77,-5.13,193.02,25.88,verdiSide,-1,25.74],
+  [745,-14.8,191.77,-5.13,193.02,25.88,verdiSide,1,25.74],
   // Diamantis. Different terrain heights, same podium elevation (~14.8 m).
   [725,123.98,12.67,121.46,31.30,1.59,diamantis,-1,1.57],
   [606,118.25,52.53,115.79,69.35,4.18,diamantis,-1],
@@ -315,6 +315,8 @@ export function solanoDetails(city, ground, night = {value: 0}) {
   const { rows, matches } = matchedElevations(city);
   const towers = rows.filter(row=>row[6]===diamantis);
   if (towers.length===3) {
+    const garden=diamantisGarden(city);
+    if (garden) details.push(garden);
     // Fill only the two intervals between the measured tower footprints.
     for (const [i,left] of towers.slice(0,2).entries()) {
       const right=towers[i+1];
@@ -1316,7 +1318,7 @@ export function riveraPalms(surveyed, ground, palms) {
 
 // Mapillary 3838457706222486, 499708051154648 and 1149618908776783.
 // The brick above the undercroft projects past the dark grilles below.
-function verdiReturn(box,bay,w) {
+function verdiReturn(box,bay,w,sign,threshold) {
   box(w/2,-.55,.12,w,3.72,.28,0x403838);
   box(w/2,3.17,.14,w,18.93,.35,0x975d49,BRICK);
   box(w/2,3.05,.21,w,.15,.52,0x594339);
@@ -1329,7 +1331,7 @@ function verdiReturn(box,bay,w) {
       box(u,z+.055,.43,.047,1.25,.045,0xbab9b1,METAL);
     }
   }
-  verdiFence(box,bay,w);
+  verdiFence(box,bay,w,sign,threshold);
 }
 
 function verdiFence(box,bay,w,sign,threshold=()=>0) {
@@ -1366,8 +1368,85 @@ export function verdiWalls(surveyed) {
     if (!matched.has(id)) return false;
     const dx=x-origin[0], dy=y-origin[1];
     const s=dx*north[0]+dy*north[1], t=dx*north[1]-dy*north[0];
-    if (id===745) return t<194 || (s>-6 && t<211);
+    if (id===745) return (t<194 || (s>-6 && t<211)) && 'plaster';
     if (id===607) return t<193 || s<18;
     return s<14.5;
   };
+}
+
+// The generated shop awnings and duplicated doors otherwise intersect
+// the surveyed fences and basement. Restrict removal to their wall planes.
+export function verdiDetails(details,surveyed) {
+  if (!details) return details;
+  const ids=surveyed.find(m=>m.userData.solanoAnchors)?.userData.solanoAnchors || [];
+  const keep=([x,y])=>{
+    const dx=x-origin[0],dy=y-origin[1];
+    const s=dx*north[0]+dy*north[1],t=dx*north[1]-dy*north[0];
+    if (ids.includes(607) && s>13 && s<16 && t>191 && t<201) return false;
+    if (ids.includes(608) && s>12 && s<14 && t>204 && t<236) return false;
+    if (ids.includes(745) && s>-15 && s<-4.5 && t>191 && t<207) return false;
+    return true;
+  };
+  return {...details,doors:details.doors.filter(keep),awnings:details.awnings.filter(keep)};
+}
+
+// Rivera's public sidewalk ends at the surveyed grass verge in front of
+// Diamantis. Stitch the strip to its actual XYZ edge, leaving the paving
+// and collision grid untouched. The retaining lip follows the slope.
+function diamantisGarden(city) {
+  const p=city.arrays.sidewalk_pos;
+  const edge=new Map();
+  for(let i=0;i<p.length;i+=3){
+    const x=p[i]-origin[0],y=p[i+1]-origin[1];
+    const t=x*north[1]-y*north[0],s=x*north[0]+y*north[1];
+    if(t<53.8 || t>100.8 || Math.abs(s+.105*t-116.05)>.12) continue;
+    edge.set(t,[p[i],p[i+1],p[i+2]]);
+  }
+  const stations=[...edge.keys()].sort((a,b)=>a-b);
+  if(stations.length<2) return null;
+  const pos=[],uv=[],indices=[];
+  for(const [i,t] of stations.entries()) {
+    const [x,y,z]=edge.get(t);
+    const [u,v]=point(123.7-.14*t,t);
+    const h=z-.06;
+    pos.push(x,z,-y,u,h,-v,u,h-.82,-v);
+    uv.push(t/2,0,t/2,Math.hypot(x-u,y-v)/2,t/2,2);
+    if(i && t-stations[i-1]<2.2) {
+      const a=(i-1)*3;
+      indices.push(a,a+3,a+1,a+1,a+3,a+4,a+1,a+4,a+2,a+2,a+4,a+5);
+    }
+  }
+  if(!indices.length) return null;
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({
+    map:loadTiled('leafy_grass_diff'),roughness:1,side:THREE.DoubleSide,
+  }));
+  mesh.name='Diamantis verge';
+  mesh.userData.verge=edge;
+  mesh.receiveShadow=true;
+  return mesh;
+}
+
+// The generic setback repair paves gaps and can grow through the grass.
+// Cap only those terrain samples beneath this measured strip after repair.
+export function gradeVerge(surveyed,ground) {
+  const edge=surveyed.find(m=>m.userData.verge)?.userData.verge;
+  if (!edge) return;
+  const stations=[...edge.keys()].sort((a,b)=>a-b);
+  for(let i=1;i<stations.length;i++){
+    const a=stations[i-1],b=stations[i];
+    if(b-a>2.2) continue;
+    const z0=edge.get(a)[2],z1=edge.get(b)[2];
+    for(let t=a;t<b;t+=.5) {
+      const z=z0+(z1-z0)*(t-a)/(b-a);
+      for(let s=116.05-.105*t;s<124.25-.14*t;s+=.5) {
+        const k=ground.index(...point(s,t));
+        if(k>=0 && !ground.roofTop[k]) ground.height[k]=Math.min(ground.height[k],z-.16);
+      }
+    }
+  }
 }
