@@ -58,10 +58,10 @@ assert.equal(kinds.filter(v => v === 2).length,18);
 assert.equal(kinds.filter(v => v === 3).length,35);
 assert.equal(kinds.filter(v => v === 5).length,13);
 assert.equal(kinds.filter(v => v === 7).length,1);
-assert.equal(kinds.filter(v => v === 6).length,48);
+assert.equal(kinds.filter(v => v === 6).length,50);
 const grilles = meshes.at(-3), rails = meshes.at(-4);
 assert.equal(rails.count,17);
-assert.equal(grilles.count,69);
+assert.equal(grilles.count,75);
 const exposed = glass.geometry.attributes.exposedGlass;
 assert.equal(exposed.count,glass.count);
 const closed = [];
@@ -73,6 +73,24 @@ for (let i=0;i<glass.count;i++) {
   const [x,y,z] = new THREE.Vector3().setFromMatrixPosition(m).toArray();
   const s = -.59271852*(x+33.72234)+.80540968*(-z-116.12997);
   closed.push([s<39.45 ? 'left' : 'right', Math.round((y-city.buildings[980][0])*10)/10]);
+}
+// At the parcel boundary both halves of every glass railing must
+// have the same elevation. Allow only the float32 transform tolerance.
+const levels=[];
+for(let i=0;i<glass.count;i++) {
+  if(!exposed.getX(i)) continue;
+  const matrix=new THREE.Matrix4();
+  glass.getMatrixAt(i,matrix);
+  const [x,y,z]=new THREE.Vector3().setFromMatrixPosition(matrix).toArray();
+  const s=-.59271852*(x+33.72234)+.80540968*(-z-116.12997);
+  const t=.80540968*(x+33.72234)+.59271852*(-z-116.12997);
+  if(s<-180 && t>45 && t<66) levels.push(y);
+}
+levels.sort((a,b)=>a-b);
+assert.equal(levels.length,10);
+for(let i=0;i<10;i+=2) {
+  assert.ok(Math.abs(levels[i]-levels[i+1])<.001);
+  if(i) assert.ok(levels[i]-levels[i-2]>2.7);
 }
 assert.deepEqual(closed,[['right',8.4],['right',8.4],['left',11.6],['left',11.6]]);
 assert.ok(parts.material.normalMap.isTexture);
@@ -91,7 +109,7 @@ assert.deepEqual([...new Set(sign.userData.labels)].sort(), [
 ].sort());
 assert.ok(sign.geometry.attributes.uv.array.every(v => v >= 0 && v <= 1));
 assert.deepEqual(parts.userData.solanoAnchors.sort((a, b) => a - b), [
-  460, 460, 460, 565, 565, 565, 566, 568, 597, 597, 606, 607, 607, 608, 725, 745, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1048, 1050, 1052, 1054, 1058, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209, 1211, 1213, 1215, 1217,
+  460, 460, 460, 565, 565, 565, 566, 568, 597, 597, 606, 607, 607, 608, 725, 745, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1048, 1050, 1052, 1054, 1058, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209, 1211, 1213, 1215, 1217, 1224, 1225, 1226, 1226, 1227, 1229, 1230, 1232,
 ]);
 // Each outer edge of the Farmashop paving must coincide in XYZ with
 // an original sidewalk triangle. The IM export duplicates some vertices.
@@ -157,7 +175,11 @@ assert.deepEqual(verdiDetails(bdetails,[]),bdetails);
 const revised=verdiDetails(bdetails,meshes);
 assert.equal(bdetails.awnings.length-revised.awnings.length,6);
 assert.deepEqual(revised.tanks,bdetails.tanks);
-for (const [id,count] of [[460,2],[565,1],[566,2]]) {
+for (const [id,count] of [
+  [460,2],[565,1],[566,2],[1052,2],[1054,2],[1058,1],
+  [1213,2],[1215,3],[1217,3],[1224,2],[1225,1],[1226,1],[1227,1],
+  [1229,1],[1230,2],[1232,2],
+]) {
   const single = verdiDetails(bdetails,[{userData:{solanoAnchors:[id]}}]);
   assert.equal(bdetails.doors.length-single.doors.length,count);
 }
@@ -177,8 +199,16 @@ for (const [x,y] of retaining.userData.walls) {
 }
 const originalYards = structuredClone(yards);
 const adjusted = pruneSolanoHouses(yards,meshes,ground);
-assert.equal(adjusted.fences.filter(p=>p[6]===3).length,2);
-assert.equal(adjusted.gates.length,pruneSolanoHouses(yards).gates.length-5);
+assert.equal(adjusted.fences.filter(p=>p[6]===3).length,4);
+assert.equal(adjusted.gates.length,pruneSolanoHouses(yards).gates.length-3);
+for(const id of [1230,1232]) {
+  const yard=pruneSolanoHouses(yards,[{userData:{solanoAnchors:[id]}}],ground);
+  const original=pruneSolanoHouses(yards);
+  assert.equal(yard.gates.length,original.gates.length+1);
+  assert.equal(yard.fences.length,original.fences.length+2);
+  const [x,y,z]=yard.gates.at(-1);
+  assert.equal(z,ground.heightAt(x,y));
+}
 // Each open yard replaces only its own fence spans. The neighboring starts
 // are within 20 cm of each other, so exercise both independent matches.
 const stock = pruneSolanoHouses(yards);

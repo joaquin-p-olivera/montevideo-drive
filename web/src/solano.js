@@ -1,5 +1,6 @@
+import { coastalFronts } from './rambla-chile.js';
 import { southFronts, replacesSouthDetail } from "./solano-south.js";
-import { GRILLE, RAIL, loadTiled, exteriorMaterial, PLASTER, BRICK, TIMBER, METAL, STONE, SHUTTER } from './exterior.js';
+import { railingGlass, GRILLE, RAIL, loadTiled, exteriorMaterial, PLASTER, BRICK, TIMBER, METAL, STONE, SHUTTER } from './exterior.js';
 import { shopGlass } from './shop-glass.js';
 // Surveyed street elevations. Coordinates are metres along Verdi -> Rivera (s)
 // and to the right of that axis (t). See pipeline/solano.md for evidence.
@@ -15,13 +16,13 @@ function point(s, t) {
 }
 
 const concrete = 0x998679, ivory = 0xd4cec0, shadow = 0x292729;
-const railingGlass = 0xb9c3cf;
 const steel = 0x515154, glass = 0x364551, rust = 0x933e30;
 
 // Endpoints from projected LoD walls. Each builder works in its own wall plane.
 // Positive depth points out into the street. No changes to roof or collision data.
 const elevations = [
   ...southFronts,
+  ...coastalFronts,
   // Verdi / Arrascaeta. The brick corner steps back before the long east wing.
   [607,23.08,188,14.95,191.45,22.20,verdiReturn,-1,22.19],
   [607,14.95,191.45,14.48,197.32,22.19,verdiReturn,-1,22.32],
@@ -226,6 +227,23 @@ export function pruneSolanoHouses(houses, surveyed = [], ground) {
       out.fences.push([...at(56.5,7.42),...at(60.55,7.38),4,.55,.25,.19,.31]);
       out.fences.push([...at(63.26,7.42),...at(63.26,11.9),4,.55,.25,.19,.54]);
     }
+  }
+  // Fences and short hedge runs from the IM frontage and the May 2026
+  // sequence. Keep the existing pedestrian and driveway gaps clear.
+  if (anchors.includes(1227) && anchors.includes(1229)) {
+    for (const [i,f] of out.fences.entries()) {
+      if (near(f[0],f[1],-195.3,74.2) || near(f[0],f[1],-194.8,68.7))
+        out.fences[i]=[...f.slice(0,6),3,.46,.41,.36];
+      if (near(f[0],f[1],-196.3,84.2) || near(f[0],f[1],-195.8,78.7))
+        out.fences[i]=[...f.slice(0,6),0,.71,.65,.53];
+    }
+  }
+  for (const [id,l,r] of [[1230,85.1,95.0],[1232,95.1,104.9]]) {
+    if (!anchors.includes(id)) continue;
+    const edge=t=>at(-188.15-.097*t,t);
+    for(const [a,b] of [[l,l+3.3],[l+6.57,r]])
+      out.fences.push([...edge(a),...edge(b),0,.78,.74,.65]);
+    out.gates.push([...edge(l+4.94),angle-Math.PI/2-.097,3.25,1]);
   }
   if (anchors.includes(1050)) {
     // Mapillary 464049454858865: vehicle gate under the canopy, central
@@ -1603,6 +1621,14 @@ export function verdiDetails(details,surveyed) {
     const s=dx*north[0]+dy*north[1],t=dx*north[1]-dy*north[0];
     // Inferred doors sit proud of the wall, including a duplicate pair
     // in the bakery window. Only remove them for the rebuilt street faces.
+    // On 1224 a projected entrance floats on a sloped roof return.
+    if (ids.includes(1224) && Math.hypot(s+188.1,t-43.2)<.2) return false;
+    if (ids.includes(1229) && Math.hypot(s+181.5,t-80.6)<.2) return false;
+    if (ids.includes(1230) && Math.hypot(s+182.2,t-90.5)<.2) return false;
+    if (ids.includes(1232) && Math.hypot(s+183.1,t-100.4)<.2) return false;
+    if (ids.includes(1225) && Math.hypot(s+179.8,t-51)<.2) return false;
+    if (ids.includes(1226) && Math.hypot(s+180.8,t-60.7)<.2) return false;
+    if (ids.includes(1227) && Math.hypot(s+180.8,t-72.6)<.2) return false;
     if (replacesSouthDetail(ids,s,t)) return false;
     if (ids.includes(460) && Math.hypot(s-236.04,t-7.25)<.18) return false;
     if (ids.includes(565) && Math.hypot(s-234.62,t+10.10)<.18) return false;

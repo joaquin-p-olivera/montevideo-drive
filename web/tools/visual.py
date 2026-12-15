@@ -13,6 +13,8 @@ from PIL import Image, ImageChops, ImageStat
 from playwright.sync_api import sync_playwright
 
 CAMERAS = {
+    "solano_sur": [36.4, 17.5, 2.1, 49.3, 27, 4.3],
+    "chile": [154, 13, 2.1, 117, 4, 5.2],
     "asamblea": [-155.6, 283.4, 2, -170, 303, 2.6],
     "galeria": [-133, 253, 2, -113, 244, 3],
     "semaforo_solano": [-78,179,2.9,-95,203,2.9],
