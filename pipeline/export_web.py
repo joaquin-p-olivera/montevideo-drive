@@ -526,7 +526,9 @@ def export_props(species_colors, details=None, sampler=None, bdetails=None):
         for r in details["network"]:
             pts = np.array(r["pts"])
             z = sampler(pts[:, 0], pts[:, 1])
-            props["network"].append({"two_way": r["two_way"], "major": r["klass"] in ("ARTERIA", "COLECTORA", "CENTRICA"),
+            # Preserve IM names even on segments omitted by the current NPC graph.
+            rules = {k: r[k] for k in ("name", "speed_kmh", "direction") if r.get(k)}
+            props["network"].append({**rules, "two_way": r["two_way"], "major": r["klass"] in ("ARTERIA", "COLECTORA", "CENTRICA"),
                                      "width": r["width"], "median": r["median"], "lane": r.get("lane"),
                                      "pts": [[round(a, 2), round(b, 2), round(float(c), 2)] for (a, b), c in zip(pts, z)]})
         furn = details.get("furniture", {})

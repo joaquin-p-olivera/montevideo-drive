@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAR_COLORS, CAR_MODELS, CarFleet } from './cars.js';
+import { streetRules } from './street-rules.js';
 import { toThree } from './world.js';
 
 // Temporary free-flow mode. Rendering and AI must agree on the same phase.
@@ -200,7 +201,7 @@ function buildGraph(network) {
     const a = node(pts[0]), b = node(pts[pts.length - 1]);
     const lane = r.lane != null ? r.lane : r.median > 0.5 ? r.median / 2 + r.width / 2 : (r.two_way ? Math.min(r.width / 4, 2.2) : 0);
     const speed = r.major ? 11 : 7.5;
-    const e = { pts, lengths, length: lengths[lengths.length - 1], a, b, lane, speed, two_way: r.two_way };
+    const e = { rules: streetRules(r), pts, lengths, length: lengths[lengths.length - 1], a, b, lane, speed, two_way: r.two_way };
     edges.push(e);
     a.out.push({ edge: e, forward: true });
     if (r.two_way || r.median > 0.5) b.out.push({ edge: e, forward: false });
