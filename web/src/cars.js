@@ -1,4 +1,4 @@
-// Car models (procedural, or the Kenney Car Kit CC0 with ?kenney) split into instanceable parts: paint (per-instance color), body, front and rear lights.
+// Car models (original by default, Kenney CC0 with ?kenney) split into instanced material groups.
 import { preparePlates, contactShade } from './car-finishes.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -91,6 +91,9 @@ export const carMaterials = {
   rear: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: 0xff2010, emissiveIntensity: 0 }),
 };
 
+// Parked cars share two non-emissive lens materials even after sunset.
+const parkedLenses = {front: carMaterials.front.clone(), rear: carMaterials.rear.clone()};
+
 export function setCarLightsNight(f) {
   carMaterials.front.emissiveIntensity = 1.2 * f;
   carMaterials.rear.emissiveIntensity = 0.8 * f;
@@ -98,7 +101,7 @@ export function setCarLightsNight(f) {
 
 // A fleet of instanced cars of one model: setPose(i, x, y, z, heading[, pitch]) in local coordinates.
 export class CarFleet {
-  constructor(model, count, { colors = null } = {}) {
+  constructor(model, count, { colors = null, parked = false } = {}) {
     this.meshes = [];
     this.count = count;
     for (const k of PART_KEYS) {
@@ -106,7 +109,7 @@ export class CarFleet {
       const geometry=k==='plate' ? model[k].clone() : model[k];
       if(k==='plate') geometry.setAttribute('plateIndex',new THREE.InstancedBufferAttribute(
         Float32Array.from({length:count},(_,i)=>1+(i*23+count)%127),1));
-      const m = new THREE.InstancedMesh(geometry, carMaterials[k], count);
+      const m = new THREE.InstancedMesh(geometry, (parked && parkedLenses[k]) || carMaterials[k], count);
       m.name='vehicle-'+k;
       m.castShadow = ['paint','glass','body'].includes(k);
       m.receiveShadow = k !== 'contact';

@@ -49,20 +49,20 @@ function leafTexture() {
   return t;
 }
 
-function crownGeometry() {
+function crownGeometry(near) {
   let seed = 17;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const cards = [];
-  for (let i=0; i<96; i++) {
+  for (let i=0; i<(near?96:60); i++) {
     // Clusters at the ends of the primary limbs. Bend the planes and use a
     // radial lighting normal so adjacent cards read as one continuous mass.
     const a = (i%6)*Math.PI/3;
     const dir = new THREE.Vector3(Math.cos(a)*.48+rnd()-.5,rnd()*1.5-.72,Math.sin(a)*.48+rnd()-.5).normalize();
     const center = dir.clone().multiplyScalar(.36+.48*Math.cbrt(rnd()));
     const size = .47+.34*rnd();
-    const g = new THREE.PlaneGeometry(size,size,2,1);
+    const g = new THREE.PlaneGeometry(size,size,near?2:1,1);
     const p = g.attributes.position, n = g.attributes.normal;
-    for (const j of [1,4]) p.setZ(j,.12*size);
+    if (near) for (const j of [1,4]) p.setZ(j,.12*size);
     g.lookAt(new THREE.Vector3(rnd()-.5,rnd()-.5,rnd()-.5));
     g.translate(center.x,center.y,center.z);
     const col = [];
@@ -79,7 +79,7 @@ function crownGeometry() {
   return mergeGeometries(cards);
 }
 
-function trunkGeometry() {
+function trunkGeometry(near) {
   // Height and girth are scaled independently by the survey instances.
   const parts = [];
   const branch=(a,b,r0,r1,sides)=>{
@@ -91,12 +91,18 @@ function trunkGeometry() {
   };
   const root=new THREE.Vector3(), base=new THREE.Vector3(.014,.065,0);
   const fork=new THREE.Vector3(-.035,.48,.028);
-  branch(root,base,.105,.067,10);
-  branch(base,fork,.068,.049,10);
+  if (near) {
+    branch(root,base,.105,.067,10);
+    branch(base,fork,.068,.049,10);
+  } else branch(root,fork,.07,.049,6);
   for(let i=0;i<5;i++){
     const a=i*2.4;
     const point=(d,h,offset=0)=>new THREE.Vector3(d*Math.cos(a+offset),h,d*Math.sin(a+offset));
     const elbow=point(.26,.61+i*.032);
+    if (!near) {
+      branch(fork,point(.56,.76+i*.033,.22),.04,.009,4);
+      continue;
+    }
     branch(fork,elbow,.042,.028,7);
     branch(elbow,point(.69,.76+i*.033,.22),.029,.009,6);
     branch(elbow,point(.49,.82+i*.026,-.42),.022,.006,5);
@@ -156,8 +162,8 @@ export function pruneTrees(trees) {
 function buildTrees(trees, speciesColors) {
   const leafMat = new THREE.MeshStandardMaterial({ map: leafTexture(), vertexColors: true, alphaTest: 0.34,
     side: THREE.DoubleSide, roughness: 0.9 });
-  const crown = new THREE.InstancedMesh(crownGeometry(), leafMat, trees.length);
-  const trunk = new THREE.InstancedMesh(trunkGeometry(), barkMaterial(), trees.length);
+  const crown = new THREE.InstancedMesh(crownGeometry(true), leafMat, trees.length);
+  const trunk = new THREE.InstancedMesh(trunkGeometry(true), barkMaterial(), trees.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
   trees.forEach(([x, y, z, h, r, kind, clearance = 0], i) => {
     // vertical half-size: never lower the crown below the clearance
@@ -180,7 +186,17 @@ function buildTrees(trees, speciesColors) {
   crown.castShadow = true; crown.receiveShadow = true;
   trunk.castShadow = true; trunk.receiveShadow = true;
   crown.name = 'tree-crowns';
-  return [crown, trunk];
+  function distant(source, geometry) {
+    const far=new THREE.InstancedMesh(geometry,source.material,source.count);
+    far.instanceMatrix.copy(source.instanceMatrix);
+    far.instanceColor=source.instanceColor?.clone() ?? null;
+    far.name=source.name;
+    far.castShadow=far.receiveShadow=true;
+    source.userData.instanceLOD={near:true,distance:85};
+    far.userData.instanceLOD={near:false,distance:85};
+    return far;
+  }
+  return [crown, trunk, distant(crown,crownGeometry(false)), distant(trunk,trunkGeometry(false))];
 }
 
 function lampArmDirection(ground, x, y) {
@@ -295,14 +311,18 @@ function buildParkedCars(cars, models) {
   const meshes = [];
   for (const [name, list] of byModel) {
     if (!list.length) continue;
-    const model=models[name];
-    for(const level of model.far ? [model,model.far] : [model]) {
-    const fleet = new CarFleet(level, list.length, { colors: list.map((c) => MODEL_COLORS[c[4] % MODEL_COLORS.length]) });
-    list.forEach(([x, y, z, heading], i) => fleet.setPose(i, x, y, z + 0.02, heading));
-    fleet.commit();
-    fleet.meshes.forEach((m) => { m.frustumCulled = true; m.computeBoundingSphere();
-      if (model.far) m.userData.vehicleLOD = level===model ? 'near' : 'far'; });
-    meshes.push(...fleet.meshes);
+    const model = models[name];
+    const colors = list.map(c => MODEL_COLORS[c[4] % MODEL_COLORS.length]);
+    for (const level of model.far ? [model, model.far] : [model]) {
+      const fleet = new CarFleet(level, list.length, { colors, parked: true });
+      list.forEach(([x, y, z, heading], i) => fleet.setPose(i, x, y, z + 0.02, heading));
+      fleet.commit();
+      for (const mesh of fleet.meshes) {
+        mesh.frustumCulled = true;
+        mesh.computeBoundingSphere();
+        if (model.far) mesh.userData.instanceLOD = { near: level === model, distance: 48 };
+        meshes.push(mesh);
+      }
     }
   }
   return meshes;

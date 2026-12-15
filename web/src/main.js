@@ -313,7 +313,7 @@ async function main() {
   if (params.has('test')) window.__scene = scene;
   const culler = new InstanceCuller();
   const dynamic = new Set([...traffic.meshes, ...people.meshes, ...lights.meshes]);
-  scene.traverse((o) => { if (o.isInstancedMesh && !dynamic.has(o) && (o.count >= 32 || o.userData.vehicleLOD)) culler.add(o); });
+  scene.traverse((o) => { if (o.isInstancedMesh && !dynamic.has(o) && (o.count >= 32 || o.userData.instanceLOD)) culler.add(o); });
   const lastCull = new THREE.Vector3(1e9, 0, 0);
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
