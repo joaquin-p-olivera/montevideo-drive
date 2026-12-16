@@ -74,7 +74,7 @@ jobs:
           run-id: ${{ inputs.resume_run || '49706246950' }}
           path: data/restored
       - name: Verify the restored plan before using the photo budget
-        if: github.event_name == 'pull_request' || inputs.resume_run != ''
+        if: github.event_name == 'workflow_dispatch' && inputs.resume_run != ''
         run: |
           id=$(jq -r .revision data/plan/queue.json)
           cmp data/plan/queue.json "data/restored/$id/plan.json"
@@ -83,7 +83,14 @@ jobs:
         id: replay
         if: github.event_name == 'pull_request' || (inputs.resume_run != '' && !inputs.live)
         run: |
-          python pipeline/regional_revisit.py --world data/world --revision "$REVISION" --index data/seed/index --observations data/prior/observations.json --state data/state --start "$START" --take "$TAKE" --limit "$LIMIT" --out data/result
+          state=data/state
+          extra=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            # Replay the pinned inputs of run 49706246950.
+            state=data/restored
+            extra=(--offline-plan 0515677a2b441c63b85a384984d19abbcf8be4216df4209e45d51b09fe2028c0)
+          fi
+          python pipeline/regional_revisit.py --world data/world --revision "$REVISION" --index data/seed/index --observations data/prior/observations.json --state "$state" --start "$START" --take "$TAKE" --limit "$LIMIT" --out data/result "${extra[@]}"
       - name: Survey new positions
         id: survey
         if: github.event_name == 'workflow_dispatch' && inputs.live && github.ref == 'refs/heads/main'

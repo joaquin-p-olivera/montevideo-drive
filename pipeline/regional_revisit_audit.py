@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 import struct
 
+import regional_adaptive_recovery as recovery
 from regional_campaign import atomic, seal
 from regional_openings import classify
 from regional_pbr_context import verify
@@ -49,6 +50,8 @@ def audit(prior, folder):
     current = {w["wallId"]:w for w in data["walls"]}
     require(len(current) == len(data["walls"]) and all(current.get(w["wallId"]) == w for w in prior["walls"]),
             "Old observations changed")
+    checks = recovery.validated_checks(data)
+    require(all(checks.get(k) == v for k,v in prior.get("colorChecks", {}).items()), "Lost color checks")
     old = {w["wallId"] for w in prior["walls"]}
     materials, confidence, candidates = Counter(), Counter(), Counter()
     items = []
@@ -67,9 +70,14 @@ def audit(prior, folder):
                           for o in front.get("candidates", [])]
                 candidates.update(status)
                 materials.update([wall["estimatedMaterial"]])
-                confidence.update([wall["confidence"]])
+                level = "higher" if wid in checks else wall["confidence"]
+                require(front["appearance"] == {"confidence": level, "tintSRGB": wall["tintSRGB"],
+                                                "estimatedMaterial": wall["estimatedMaterial"]},
+                        "Inconsistent street appearance")
+                confidence.update([level])
                 items.append({"id":wid,"tile":entry["id"],"new":wid not in old,
-                              "estimatedMaterial":wall["estimatedMaterial"], "tintConfidence":wall["confidence"],
+                              "estimatedMaterial":wall["estimatedMaterial"], "tintConfidence":level,
+                              "checkImages":len(checks.get(wid, [])),
                               "images":len(ids),"brickVotes":wall.get("brick_views"),"openingReview":status})
     require(len(items) == index["totals"]["measuredTints"], "Missing tinted fronts")
     return seal({"kind":"front-evidence-review","indexRevision":index["revision"], "materials":materials,

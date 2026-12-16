@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import tempfile
 
+import regional_adaptive_recovery as recovery
 import regional_adaptive_views as views
 import regional_archive
 import regional_campaign as campaign
@@ -19,18 +20,28 @@ from regional_world import digest, encoded, read, require
 
 def queue(index, prior, tiles, revision, limit, pages, ai_frames):
     require(1 <= pages <= 128 and (ai_frames == 0 or 2 <= ai_frames <= min(24, limit)), "Invalid search budget")
-    before, source, targets, _ = revisit.plan(index, prior, tiles, revision, limit, 0, 1)
+    before, source, targets, _ = revisit.plan(index, prior, tiles, revision, limit, 0, 1, include_limited=limit >= 3)
     history = {r["tile"]: r for r in prior["tiles"]}
     passes = {sid: history[sid].get("adaptivePass", 0) for sid in history}
     rows = sorted(source["owners"], key=lambda r: (passes[r["id"]], not r["refine"],
-                                                   -r["targets"], r["id"]))
+                                                   not r["empty"], -r["targets"], r["id"]))
+    search = {}
+    for row in rows:
+        sid = row["id"]
+        last = history[sid]
+        # Spend the additional query budget only where the previous search was cut short.
+        search[sid] = {"pages": pages if row["refine"] else min(48, pages),
+                       "depth": 5 if row["refine"] else 4}
+        if last.get("newSegments") == 0 and not last.get("confirmedColors"):
+            search[sid]["retry"] = True
+            row["previousGap"] = "no-selection" if not last.get("selected") else "no-measurement"
     scripts = [digest(Path(__file__).with_name("regional_"+name+".py").read_bytes())
-               for name in ("adaptive", "adaptive_views", "facade_ai", "facade_ai_model",
-                            "facade_ai_rectified", "pbr_survey")]
+               for name in ("adaptive", "adaptive_views", "adaptive_recovery", "revisit_audit",
+                            "facade_ai", "facade_ai_model", "facade_ai_rectified", "pbr_survey")]
     ids = [r["id"] for r in rows]
     plan = campaign.seal({"schemaVersion": 1, "kind": "adaptive-revisit", "worldRevision": revision,
                           "sourcePlan": source["revision"], "scripts": scripts, "photoLimit": limit,
-                          "pageLimit": pages, "aiFrames": ai_frames, "passes": passes, "owners": rows,
+                          "pageLimit": pages, "search": search, "aiFrames": ai_frames, "passes": passes, "owners": rows,
                           "batches": [ids[i:i+12] for i in range(0, len(ids), 12)]})
     return before, plan, targets
 
@@ -72,11 +83,34 @@ def validate_details(part, plan, previous):
                     and views.ai.plausible(hit["kind"], hit["rectM"]), "Unsupported detail")
 
 
+def collect(prior, owners, plan, parts, targets):
+    """Replay the additive survey, keeping color corroboration separate from raw walls."""
+    result = revisit.collect(prior, owners, parts, set(parts), targets, revisit.excluded_images(prior))
+    previous = survey.previous(prior, prior["worldRevision"], owners)
+    checks = dict(prior.get("colorChecks", {}))
+    for sid, part in parts.items():
+        report = part["report"]
+        policy = plan["search"][sid]
+        fresh = part["colorChecks"]
+        require(report["search"]["pages"] <= policy["pages"]
+                and report["search"]["maxDepth"] <= policy["depth"]
+                and report["adaptivePass"] == plan["passes"][sid]+1
+                and report["confirmedColors"] == len(fresh)
+                and fresh.keys() <= targets[sid] and not checks.keys() & fresh.keys(),
+                "Invalid recovery receipt")
+        recovery.validate(previous.get(sid, []), fresh, set(report["analyzedIds"]))
+        checks.update(fresh)
+    if checks:
+        result.pop("revision")
+        result = campaign.seal({**result, "colorChecks": checks})
+    return result
+
+
 def publish(args, plan, before, prior, owners, parts, targets):
     old = {w["wallId"] for w in prior["walls"]}
     for part in parts.values():
         validate_details(part, plan, old)
-    result = revisit.collect(prior, owners, parts, set(parts), targets, revisit.excluded_images(prior))
+    result = collect(prior, owners, plan, parts, targets)
     require(not args.out.exists(), "Choose a new output folder")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.out.parent) as tmp:
@@ -95,6 +129,11 @@ def publish(args, plan, before, prior, owners, parts, targets):
         details = {wid: row for part in parts.values() for wid, row in part["details"].items()}
         review = {"worldRevision": args.revision, "plan": plan["revision"], "index": after["revision"],
                   "before": before["totals"], "after": after["totals"], "processed": len(parts),
+                  "confirmedColors": sum(t["confirmedColors"] for t in reports),
+                  "tintConfidence": evidence["tintConfidence"],
+                  "noSelections": sorted(t["tile"] for t in reports if not t["selected"]),
+                  "inconclusive": sorted(t["tile"] for t in reports if t["selected"]
+                                         and not (t["newSegments"] or t["confirmedColors"])),
                   "inferences": sum(t["inferences"] for t in reports),
                   "pairedWalls": sum(t["pairedWalls"] for t in reports),
                   "wallsWithHits": sum(t["wallsWithHits"] for t in reports),

@@ -95,6 +95,19 @@ class CampaignTests(unittest.TestCase):
         self.assertEqual(output["tiles"], prior["tiles"])
         self.assertEqual(report["budget"], 0)
 
+    def test_expansion_keeps_color_checks_and_exclusions(self):
+        index, prior, tiles = sample(6)
+        prior = c.seal({**{k:v for k,v in prior.items() if k != "revision"},
+                        "colorChecks":{}, "revisitHistory":["44"]})
+        entries = index["tiles"]
+        index = c.seal({**{k:v for k,v in index.items() if k != "revision"},
+                        "observationRevision":prior["revision"],
+                        "surveyJobs": c.regional_fronts.plan(entries,prior["revision"])})
+        plan = c.campaign(index, prior, tiles, "world", 24)
+        _, result = c.combine(plan, prior, {}, self.folder)
+        self.assertEqual(result["revisitHistory"], ["44"])
+        self.assertEqual(result["colorChecks"],{})
+
     def test_wall_owner_and_budget(self):
         sid = c.pending(self.plan)[0]
         stats, _, _ = measure(None, None, None, sid, 24, None)
