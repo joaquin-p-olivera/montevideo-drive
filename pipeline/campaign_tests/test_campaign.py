@@ -94,3 +94,81 @@ class CampaignTests(unittest.TestCase):
         report, output = c.combine(plan, prior, {}, self.folder)
         self.assertEqual(output["tiles"], prior["tiles"])
         self.assertEqual(report["budget"], 0)
+
+    def test_wall_owner_and_budget(self):
+        sid = c.pending(self.plan)[0]
+        stats, _, _ = measure(None, None, None, sid, 24, None)
+        stats.update(acceptedSegments=1, matchedBuildings=1)
+        ends = [[3., 4.], [8., 4.]]
+        wall = {"buildingId": "a", "wallId": c.digest(c.encoded(["a", ends]))[:24], "endpoints": ends}
+        result = {"campaign": self.plan["revision"], "report": stats,
+                  "walls": [wall], "buildings": [{"buildingId": "a"}]}
+        buildings = {"a": ({"owner": sid}, None)}
+        c.validate_part(c.seal(result), self.plan, sid, buildings)
+        with self.assertRaisesRegex(ValueError, "owner"):
+            c.validate_part(c.seal(result), self.plan, sid, {"a": ({"owner": "other"}, None)})
+        stats.update(analyzed=24, selected=25)
+        with self.assertRaisesRegex(ValueError, "counters"):
+            c.validate_part(c.seal(result), self.plan, sid, buildings)
+
+    def test_inconsistent_checkpoint_and_safe_report(self):
+        from copy import deepcopy
+        for t in self.index["tiles"]:
+            t.update(fronts=10, measuredTints=0)
+        after = deepcopy(self.index)
+        with patch.object(c.survey, "process", side_effect=measure):
+            self.scan()
+        report, obs = c.combine(self.plan, self.prior, {}, self.folder)
+        self.index["totals"] = {"fronts": 2000, "measuredTints": 0}
+        after["totals"] = {"fronts": 2000, "measuredTints": 2}
+        after["tiles"][6]["measuredTints"] = 2
+        self.assertEqual(c.render(self.folder, report, obs, self.index, after), 193)
+        page = (self.folder/"campaign.html").read_text()
+        self.assertNotIn("/*DATA*/", page)
+        self.assertNotIn("imageId", page)
+        after["tiles"][1]["measuredTints"] = 1
+        with self.assertRaisesRegex(ValueError, "Unexpected"):
+            c.render(self.folder, report, obs, self.index, after)
+        one = self.folder/(c.pending(self.plan)[0]+".json")
+        c.atomic(one, dict(c.read(one), campaign="incompatible"))
+        report, obs = c.combine(self.plan, self.prior, {}, self.folder)
+        self.assertIsNone(obs)
+        self.assertEqual(len(report["missing"]), 1)
+
+    def test_midpoint_and_full_shards_form_one_pass(self):
+        with patch.object(c.survey, "process", side_effect=measure) as fetch:
+            for shard in range(4):
+                self.scan(shard=shard, shards=8)
+            self.assertEqual(fetch.call_count, 98)
+            _, partial = c.combine(self.plan, self.prior, {}, self.folder)
+            self.assertIsNone(partial)
+            for shard in range(4):
+                self.scan(shard=shard, shards=4)
+            self.assertEqual(fetch.call_count, 194)
+            self.assertEqual(len({call.args[3] for call in fetch.call_args_list}), 194)
+            self.assertEqual(self.scan(token=None), [])
+
+    def test_wrong_budget_cannot_reuse_part(self):
+        self.scan_for_one_owner()
+        other = c.campaign(self.index, self.prior, self.tiles, "world", 12)
+        sid = c.pending(other)[0]
+        self.assertIsNone(c.checkpoint(self.folder, other, sid, {}))
+        self.assertIsNotNone(c.checkpoint(self.folder, self.plan, sid, {}))
+
+    def scan_for_one_owner(self):
+        with patch.object(c.survey, "process", side_effect=measure) as fetch:
+            self.scan(shards=194)
+            self.assertEqual(fetch.call_count, 1)
+
+    def test_collapsed_road_triangle_does_not_establish_visibility(self):
+        import numpy as np
+        from shapely import Polygon, STRtree, box
+
+        a = np.array([574771.14, 6137993.5])
+        b = np.array([574768.5, 6137998.5])
+        normal = np.array([b[1]-a[1], a[0]-b[0]]) / np.linalg.norm(b-a)
+        segment = (0, a, b, -normal)
+        invalid = Polygon([(574760, 6137988), (574758.8573150635, 6137990), (574760, 6137988)])
+        self.assertEqual(c.survey.frontage(segment, STRtree([invalid]), STRtree([])), "unconfirmed")
+        road = box(574761, 6137970, 574764, 6138000)
+        self.assertEqual(c.survey.frontage(segment, STRtree([road]), STRtree([])), "likely-street")

@@ -5,6 +5,7 @@ on:
       - .github/workflows/regional-campaign.yml
       - .github/actions/photo-inputs/**
       - pipeline/regional_campaign*.py
+      - pipeline/regional_campaign_report.html
       - pipeline/campaign_tests/**
   workflow_dispatch:
     inputs:
@@ -43,6 +44,8 @@ env:
 jobs:
   offline:
     runs-on: ubuntu-24.04
+    outputs:
+      replay: ${{ steps.fixture.outputs.replay }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,9 +58,23 @@ jobs:
           python -m unittest discover -s pipeline/campaign_tests -v
           python -m unittest discover -s pipeline/fronts_tests
           python -m unittest discover -s pipeline/mapillary_tests
+      - name: Check retained replay inputs
+        id: fixture
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for run in "$BASELINE" "$INDEX_RUN" "$PRIOR" 49700495752; do
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" --jq '[.artifacts[] | select(.expired==false and (.name=="certified-world-backup" or .name=="regional-street-fronts" or .name=="regional-wall-measurements" or (.name|startswith("photo-checkpoints-"))))] | length')
+            if [[ "$count" -eq 0 ]]; then
+              echo "::warning::Archived fixture expired. Offline tests only."
+              exit 0
+            fi
+          done
+          echo 'replay=true' >> "$GITHUB_OUTPUT"
   survey:
     needs: offline
-    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/de-photo-campaign')
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.pull_request.number == 121 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/de-photo-campaign')
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     strategy:
@@ -78,12 +95,24 @@ jobs:
           RESUME: ${{ inputs.resume_run }}
           SHARD: ${{ matrix.shard }}
         run: |
-          if [[ "$GITHUB_RUN_ATTEMPT" -gt 1 ]]; then RESUME="$GITHUB_RUN_ID"; fi
+          if [[ "$GITHUB_RUN_ATTEMPT" -gt 1 ]]; then
+            RESUME="$GITHUB_RUN_ID"
+          elif [[ -z "$RESUME" && "$BASELINE" == 49661494621 && "$INDEX_RUN" == 49698643320 && "$PRIOR" == 49697890387 && "$LIMIT" == 24 ]]; then
+            # Avoid downloading the first campaign again on a default dispatch.
+            RESUME=49700495752
+          fi
           if [[ -n "$RESUME" ]]; then
             [[ "$RESUME" =~ ^[0-9]+$ ]]
             name="photo-checkpoints-$SHARD"
             available=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RESUME/artifacts?per_page=100" --jq "any(.artifacts[]; .name==\"$name\" and .expired==false)")
-            if [[ "$available" == true ]]; then echo "run=$RESUME" >> "$GITHUB_OUTPUT"; fi
+            if [[ "$available" == true ]]; then
+              echo "run=$RESUME" >> "$GITHUB_OUTPUT"
+            elif [[ "$RESUME" != "$GITHUB_RUN_ID" ]]; then
+              if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then exit 1; fi
+              # A genuinely missing shard can start fresh. Reject an unrelated or expired run.
+              found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RESUME/artifacts?per_page=100" --jq 'any(.artifacts[]; (.name|startswith("photo-checkpoints-")) and .expired==false)')
+              [[ "$found" == true ]] || { echo "::error::No campaign checkpoints available"; exit 1; }
+            fi
           fi
       - uses: actions/download-artifact@v4
         if: steps.resume.outputs.run != ''
@@ -92,13 +121,34 @@ jobs:
           run-id: ${{ steps.resume.outputs.run }}
           github-token: ${{ github.token }}
           path: data/state
+      - name: Save the first half of each shard before processing the rest
+        id: midpoint
+        continue-on-error: true
+        env:
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+          SHARD: ${{ matrix.shard }}
+          RESUMING: ${{ steps.resume.outputs.run }}
+        run: |
+          args=()
+          if [[ -n "$PRIOR" ]]; then args+=(--observations data/prior/observations.json); fi
+          if [[ -n "$RESUMING" ]]; then args+=(--require-state); fi
+          python pipeline/regional_campaign.py scan --world data/world --revision "$REVISION" --index data/seed/index/index.json --state data/state --shards 8 --shard "$SHARD" --limit "$LIMIT" "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('data/state/**/*.json') != ''
+        with:
+          name: photo-checkpoints-${{ matrix.shard }}
+          path: data/state
+          overwrite: true
+          retention-days: 30
       - name: Measure missing owners
         env:
           MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
           SHARD: ${{ matrix.shard }}
+          RESUMING: ${{ steps.resume.outputs.run }}
         run: |
           args=()
-          if [[ -n "$PRIOR" ]]; then args=(--observations data/prior/observations.json); fi
+          if [[ -n "$RESUMING" ]]; then args+=(--require-state); fi
+          if [[ -n "$PRIOR" ]]; then args+=(--observations data/prior/observations.json); fi
           python pipeline/regional_campaign.py scan --world data/world --revision "$REVISION" --index data/seed/index/index.json --state data/state --shards 4 --shard "$SHARD" --limit "$LIMIT" "${args[@]}"
       - uses: actions/upload-artifact@v4
         if: always() && hashFiles('data/state/**/*.json') != ''
@@ -108,8 +158,8 @@ jobs:
           overwrite: true
           retention-days: 30
   collect:
-    needs: survey
-    if: always() && !cancelled() && needs.survey.result != 'skipped'
+    needs: [offline, survey]
+    if: always() && !cancelled() && needs.offline.result == 'success' && (needs.survey.result != 'skipped' || needs.offline.outputs.replay == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -121,13 +171,19 @@ jobs:
           token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
+          run-id: ${{ github.run_id }}
+          github-token: ${{ github.token }}
           pattern: photo-checkpoints-*
           merge-multiple: true
           path: data/state
       - name: Verify all receipts and refresh front coverage
         run: |
           args=()
-          if [[ -n "$PRIOR" ]]; then args=(--observations data/prior/observations.json); fi
+          if [[ -n "$PRIOR" ]]; then args+=(--observations data/prior/observations.json); fi
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            # All sectors must be served by the restored state, without a Mapillary token.
+            python pipeline/regional_campaign.py scan --world data/world --revision "$REVISION" --index data/seed/index/index.json --state data/state --require-state --limit "$LIMIT" "${args[@]}"
+          fi
           python pipeline/regional_campaign.py collect --world data/world --revision "$REVISION" --index data/seed/index/index.json --state data/state --limit "$LIMIT" --out data/result "${args[@]}"
       - uses: actions/upload-artifact@v4
         if: always() && hashFiles('data/result/progress.json') != ''
@@ -147,6 +203,7 @@ jobs:
           name: regional-street-fronts
           path: |
             data/result/index
+            data/result/campaign.html
             data/result/progress.json
           overwrite: true
           retention-days: 30

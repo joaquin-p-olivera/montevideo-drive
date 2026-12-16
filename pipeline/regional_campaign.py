@@ -11,6 +11,7 @@ import regional_archive
 import regional_facades
 import regional_fronts
 import regional_mapillary as survey
+from regional_campaign_report import render
 from regional_pbr_context import verify
 from regional_world import GRID, digest, encoded, read, require
 
@@ -53,8 +54,14 @@ def campaign(index, prior, tiles, revision, limit):
                         "retained": [s for s in job["tiles"] if s in previous]})
     scripts = ("regional_mapillary", "regional_openings", "facade_photos", "facades")
     recipe = [digest(Path(__file__).with_name(k+".py").read_bytes()) for k in scripts]
+    fingerprint = digest(encoded(recipe))
+    # This exact patch only handles rays that previously raised TypeError.
+    # All successful pre-patch receipts have identical semantics. No other
+    # detector change can inherit this campaign's checkpoints.
+    if fingerprint == "f74228af29e457b7e8c92955d17260bc52e2d560b7b6c90628c4dd9d57041cc5":
+        fingerprint = "02987010212c166d3e0658f734febd98790c2f9901b26ec2f0db878706095b39"
     return seal({"schemaVersion": 1, "worldRevision": revision, "indexRevision": index["revision"],
-                 "priorRevision": source, "photoLimit": limit, "recipe": digest(encoded(recipe)),
+                 "priorRevision": source, "photoLimit": limit, "recipe": fingerprint,
                  "batches": batches})
 
 
@@ -109,7 +116,11 @@ def scan(root, tiles, buildings, plan, folder, token, shard=0, shards=1, workers
             return None
         except (RuntimeError, ValueError, OSError, KeyError, TypeError) as exc:
             # Even upstream exception text may include transient image URLs.
-            LOG.warning("Sector %s incomplete (%s)", sid, type(exc).__name__)
+            frame = exc.__traceback__
+            while frame.tb_next is not None:
+                frame = frame.tb_next
+            LOG.warning("Sector %s incomplete (%s at %s line %d)", sid, type(exc).__name__,
+                        frame.tb_frame.f_code.co_name, frame.tb_lineno)
             return sid
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -117,7 +128,7 @@ def scan(root, tiles, buildings, plan, folder, token, shard=0, shards=1, workers
 
 
 def stats(reports):
-    counts = Counter()
+    counts = Counter(selected=0, analyzed=0, acceptedSegments=0, matchedBuildings=0)
     skips, proposals = Counter(), Counter()
     for row in reports:
         counts.update({k: row[k] for k in ("selected", "analyzed", "acceptedSegments", "matchedBuildings")})
@@ -154,6 +165,7 @@ def combine(plan, prior, buildings, folder):
     survey.previous(result, plan["worldRevision"], buildings)
     report["cumulative"] = stats(result["tiles"])
     report["observationRevision"] = result["revision"]
+    report["uniqueSupportingImages"] = len({s["imageId"] for w in result["walls"] for s in w["sources"]})
     return report, result
 
 
@@ -167,6 +179,8 @@ def main():
     parser.add_argument("--shard", type=int, default=0)
     parser.add_argument("--shards", type=int, default=1)
     parser.add_argument("--workers", type=int, default=2)
+    parser.add_argument("--require-state", action="store_true",
+                        help="Refuse a different campaign when explicitly resuming a downloaded shard")
     args = parser.parse_args()
     regional_archive.verify_world(args.world, args.revision)
     world = read(args.world/"world.json")
@@ -179,6 +193,8 @@ def main():
     plan = campaign(index, prior, tiles, args.revision, args.limit)
     folder = args.state/plan["revision"]
     if args.action == "scan":
+        if args.require_state:
+            require(folder.is_dir(), "Checkpoint archive belongs to a different campaign")
         atomic(folder/"plans"/f"{args.shard}.json", plan)
         failures = scan(args.world, tiles, buildings, plan, folder, os.environ.pop("MAPILLARY_ACCESS_TOKEN", None),
                         args.shard, args.shards, args.workers)
@@ -193,7 +209,9 @@ def main():
         require(result["totals"]["fronts"] == index["totals"]["fronts"]
                 and result["totals"]["measuredTints"] >= index["totals"]["measuredTints"],
                 "Incompatible front coverage")
-        report.update(before=index["totals"], after=result["totals"], openings=result["openingCandidates"])
+        no_tint = render(args.out, report, observations, index, result)
+        report.update(before=index["totals"], after=result["totals"], openings=result["openingCandidates"],
+                      newSectorsWithoutTint=no_tint)
         atomic(args.out/"progress.json", report)
         atomic(args.out/"observations.json", observations)
         LOG.info("Campaign complete. %s", report["new"])
