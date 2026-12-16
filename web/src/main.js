@@ -27,6 +27,7 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { Ground, loadCity } from './data.js';
 import { buildBalconies, buildBuildings, buildClouds, buildFillerCity, fillerTrees, buildSea, buildStreets, buildSurroundings, buildTerrain, toThree } from './world.js';
 import { lampHeads, buildProps } from './props.js';
+import { drivingAudio } from './driving-audio.mjs';
 import { Car, Drone, Input } from './player.js';
 import { carMaterials, loadCarModels, setCarLightsNight } from './cars.js';
 import { Traffic, TrafficLights } from './traffic.js';
@@ -593,6 +594,7 @@ async function main() {
   log('clock', liveClock ? `Montevideo local time ${ui.timeLabel.textContent}` : `fixed at ${ui.timeLabel.textContent}`);
   // follow the real clock: re-light once a minute (the sky environment is rebuilt, so not every frame)
   if (liveClock && !TEST_MODE) setInterval(() => { if (liveClock) setHour(montevideoHour()); }, 60000);
+  const sound = !IS_MOBILE && !TEST_MODE ? drivingAudio(car, input, traffic) : null;
   let elapsed = 0;
 
   function frame(dt, wallDt=dt) {
@@ -603,6 +605,7 @@ async function main() {
     const player = mode === 'car' ? car : drone;
     player.update(dt, input);
     player.applyCamera(camera, dt);
+    sound?.update(player, dt);
     camera.updateMatrixWorld();
     const jump = camera.position.distanceTo(lastCull) > 15;
     // Fixed camera tests must not reuse the previous view between culling ticks.
@@ -728,6 +731,7 @@ async function main() {
   window.appReady = true;
   const play = document.getElementById('play');
   const start = () => {
+    sound?.start();
     removeEventListener('keydown', onEnter);
     document.getElementById('loading').remove();
     renderer.domElement.focus?.();

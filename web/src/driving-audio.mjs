@@ -1,0 +1,184 @@
+// Local synthesis. No external recordings, downloads or audio work on the physics step.
+const clip = x => Math.max(0, Math.min(1, x));
+const key = 'montevideo-drive.sound';
+export function soundSettings(raw) {
+  try {
+    const saved = JSON.parse(raw);
+    if (Number.isFinite(saved?.volume)) {
+      return { volume: clip(saved.volume), muted: saved.muted === true };
+    }
+  } catch { /* malformed or obsolete preference */ }
+  return { volume: .45, muted: false };
+}
+
+// The controller supplies signed metres/second, not engine telemetry. Model a
+// four-speed automatic with hysteresis so hovering at a shift point stays quiet.
+const shifts = [8, 15, 23];
+const ratios = [455, 266, 183, 133];
+export function drivetrain(v, throttle, brake, handbrake, slip, previousGear = 0) {
+  const speed = Math.abs(v);
+  let gear = previousGear;
+  while (gear < shifts.length && speed > shifts[gear]) gear++;
+  while (gear > 0 && speed < shifts[gear - 1] - 1.5) gear--;
+  const braking = brake || v * throttle < 0;
+  const load = !braking && !handbrake && throttle !== 0;
+  const rpm = 810 + speed * ratios[gear] + (load ? 390 : 0);
+  const rolling = clip((speed - .3) / 11);
+  return { gear, rpm, load, rolling, brake: braking ? rolling : 0,
+    skid: rolling * (handbrake ? 1 : clip((Math.abs(slip) - .8) / 3)) };
+}
+
+// A single street bed follows local traffic rather than allocating a voice per car.
+export function trafficLevel(pos, cars) {
+  let level = 0;
+  for (const {body, v, bus} of cars) {
+    if (!body) continue;
+    const distanceSq = (pos.x - body.x) ** 2 + (pos.y - body.y) ** 2 + (pos.z ?? 0) ** 2;
+    level += (.12 + clip(v / 11)) * (bus ? 1.5 : 1) / (1 + distanceSq / 140);
+  }
+  return clip(level);
+}
+
+function synth(ctx) {
+  const master = ctx.createGain();
+  master.gain.value = 0;
+  master.connect(ctx.destination);
+  function voice(source) {
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    source.connect(gain).connect(master);
+    return gain.gain;
+  }
+  function tone(type, hz) {
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.value = hz;
+    const level = voice(osc);
+    osc.start();
+    return { hz: osc.frequency, level };
+  }
+  const noise = ctx.createBufferSource();
+  noise.buffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+  const data = noise.buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  noise.loop = true;
+  function band(hz, q) {
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = hz;
+    filter.Q.value = q;
+    noise.connect(filter);
+    return voice(filter);
+  }
+  const city = band(245, .55), road = band(890, .65), tyres = band(2040, 2.7);
+  noise.start();
+  const exhaust = tone('triangle', 55), engine = tone('triangle', 110);
+  const brakes = tone('sine', 1650), squeal = tone('sine', 900);
+  const horns = [tone('triangle', 405), tone('triangle', 510)];
+  const ramp = (param, value, seconds = .05) => param.setTargetAtTime(value, ctx.currentTime, seconds);
+  return {
+    volume(value) { ramp(master.gain, value, .01); },
+    horn(on) { for (const note of horns) ramp(note.level, on ? .095 : 0, .009); },
+    mix(motor, traffic) {
+      // Four cylinders, two firings per crank revolution.
+      const hz = (motor?.rpm ?? 810) / 30;
+      ramp(exhaust.hz, hz, .09);
+      ramp(engine.hz, hz * 2.01, .09);
+      ramp(exhaust.level, motor ? (motor.load ? .16 : .09) : 0);
+      ramp(engine.level, motor ? (motor.load ? .065 : .032) : 0);
+      const skid = motor?.skid ?? 0;
+      ramp(brakes.level, (motor?.brake ?? 0) * .013);
+      ramp(squeal.hz, 840 + 260 * skid);
+      ramp(squeal.level, .026 * skid);
+      ramp(tyres, .22 * skid + .09 * (motor?.brake ?? 0));
+      ramp(road, .16 * (motor?.rolling ?? 0) + .12 * traffic);
+      ramp(city, .09 + .2 * traffic, .23);
+    }
+  };
+}
+
+export function drivingAudio(car, input, traffic) {
+  if (!window.AudioContext) return;
+  const ui = document.getElementById('sound');
+  const toggle = document.getElementById('mute');
+  const slider = document.getElementById('volume');
+  let settings = soundSettings(null);
+  try { settings = soundSettings(localStorage.getItem(key)); } catch { /* private browsing */ }
+  let ctx, audio, last, gear = 0;
+  function refresh() {
+    const silent = settings.muted || settings.volume === 0;
+    toggle.textContent = silent ? '🔇' : '🔊';
+    toggle.title = silent ? 'Activar sonido' : 'Silenciar';
+    toggle.setAttribute('aria-label', toggle.title);
+    slider.value = Math.round(settings.volume * 100);
+    audio?.volume(silent ? 0 : settings.volume);
+  }
+  function start() {
+    if (settings.muted || !settings.volume) return;
+    try {
+      if (!ctx) {
+        ctx = new AudioContext();
+        audio = synth(ctx);
+        refresh();
+      }
+      ctx.resume().catch(() => { settings.muted = true; refresh(); });
+    } catch {
+      ui.hidden = true;
+      ctx?.close();
+    }
+  }
+  function save() {
+    try { localStorage.setItem(key, JSON.stringify(settings)); } catch { /* session only */ }
+    refresh();
+    if (!ctx || ctx.state !== 'running') start();
+  }
+  refresh();
+  ui.hidden = false;
+  toggle.addEventListener('click', event => {
+    settings.muted = settings.volume > 0 && !settings.muted;
+    if (!settings.volume) settings.volume = .45;
+    save();
+    if (event.detail) toggle.blur();
+  });
+  slider.addEventListener('input', () => {
+    settings.volume = Number(slider.value) / 100;
+    settings.muted = false;
+    save();
+  });
+  slider.addEventListener('pointerup', () => slider.blur());
+
+  // Trigger on key events so a short honk survives a slow render frame.
+  const release = () => audio?.horn(false);
+  addEventListener('keydown', e => {
+    if (e.code === 'KeyH' && !e.repeat && car.mesh.visible && !e.target.closest('input,select')) audio?.horn(true);
+  });
+  addEventListener('keyup', e => { if (e.code === 'KeyH') release(); });
+  addEventListener('blur', release);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      release();
+      ctx?.suspend();
+    } else if (ctx) start();
+  });
+  return {
+    start,
+    update(player, dt) {
+      if (!audio || ctx.state !== 'running' || document.hidden) return;
+      let motor;
+      if (player === car) {
+        const {x, y} = car.pos;
+        const slip = last && dt > 0
+          ? ((y - last.y) * Math.cos(car.heading) - (x - last.x) * Math.sin(car.heading)) / dt : 0;
+        const throttle = input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']);
+        motor = drivetrain(car.v, throttle, input.down('Space'), !!car.drive && input.down('KeyX'), slip, gear);
+        gear = motor.gear;
+        last = {x, y};
+      } else if (last) {
+        release();
+        last = undefined;
+        gear = 0;
+      }
+      audio.mix(motor, trafficLevel(player.pos, traffic.cars));
+    }
+  };
+}
