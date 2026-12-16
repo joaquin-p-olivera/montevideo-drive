@@ -130,7 +130,7 @@ function rubberCoordinates(geometry,parts) {
 }
 
 function wheel(body, x, z, r, side, near) {
-  const disc = (radius, width, offset, color, segments = near ? 28 : 12) => {
+  const disc = (radius, width, offset, color, segments = near ? 28 : 8) => {
     // Only the exposed face of a rotor or hub is visible behind the rim.
     if(width<=.014) {
       const face=new THREE.CircleGeometry(radius,segments);
@@ -354,10 +354,13 @@ export function buildCarModel(type, near = true) {
     windshield = roofFront + t.shield;
   const pillar = t.box ? roofFront - 0.72 : (roofRear + roofFront) * 0.5;
   const cabin = [back, back + 0.16, pillar - 0.055, pillar + 0.055, windshield - 0.12, windshield];
-  const stations = [...cabin, -l, -l + 0.09, -l + 0.25, 0, l - 0.25, l - 0.09, l];
+  // Far cars retain the same glass, door and wheel boundaries. Fewer
+  // stations are needed on the flat flanks and the rounded overhangs.
+  const stations = near ? [...cabin, -l, -l + 0.09, -l + 0.25, 0, l - 0.25, l - 0.09, l]
+    : [...cabin, -l, -l + 0.25, l - 0.25, l];
   for (const x of axles) {
     stations.push(x - t.r - 0.065, x + t.r + 0.065);
-    const count = near ? 14 : 6;
+    const count = near ? 14 : 4;
     for (let i = 0; i <= count; i++) stations.push(x + (t.r + 0.049) * Math.cos((Math.PI * i) / count));
   }
   stations.sort((a, b) => a - b);
@@ -369,7 +372,7 @@ export function buildCarModel(type, near = true) {
   // Close the underside between wheel wells. The open shell used to
   // cast a bright rectangular hole in the middle of the car shadow.
   body.push(box(t.L-.20,.115,t.W-.53,0,low-.012,0,BLACK));
-  for(const axle of axles) body.push(box(.157,.118,t.W-.36,axle,t.r,0,BLACK));
+  if (near) for (const axle of axles) body.push(box(.157,.118,t.W-.36,axle,t.r,0,BLACK));
 
   const roofWidth = w * (t.box ? 0.94 : 0.82);
   for (const s of [-1, 1]) {
@@ -419,7 +422,7 @@ export function buildCarModel(type, near = true) {
         body.push(strip(lip(0), lip(0.031), s < 0, TRIM));
       }
     }
-    body.push(box(t.wb - 2 * t.r - 0.07, 0.086, 0.062, 0, low, s * (w - 0.052), TRIM));
+    if (near) body.push(box(t.wb - 2 * t.r - 0.07, 0.086, 0.062, 0, low, s * (w - 0.052), TRIM));
     // Split windscreen, side glass and roof at the actual window belt.
 
     const rearTop = [roofRear, t.H - 0.05, s * roofWidth],
@@ -446,8 +449,11 @@ export function buildCarModel(type, near = true) {
       if (target === glass) {
         const sill = blend(0.064),
           lintel = blend(0.89);
-        body.push(strip(base, sill, s < 0, BLACK), strip(lintel, blend(0.93), s < 0, BLACK));
-        paint.push(strip(blend(0.93), rim, s < 0));
+        body.push(strip(base, sill, s < 0, BLACK));
+        if (near) {
+          body.push(strip(lintel, blend(0.93), s < 0, BLACK));
+          paint.push(strip(blend(0.93), rim, s < 0));
+        } else paint.push(strip(lintel, rim, s < 0));
         glass.push(strip(sill, lintel, s < 0));
       } else target.push(strip(base, rim, s < 0, target === body ? BLACK : WHITE));
     });
@@ -499,7 +505,8 @@ export function buildCarModel(type, near = true) {
     }
   }
   // Crown the roof, bonnet and deck across their width.
-  const section = (x, y, rise, half) => [-1, -0.83, 0, 0.83, 1].map((q) => [x, y + rise * (1 - q * q), q * half]);
+  const crown = near ? [-1, -0.83, 0, 0.83, 1] : [-1, 0, 1];
+  const section = (x, y, rise, half) => crown.map((q) => [x, y + rise * (1 - q * q), q * half]);
   const deck = (x) => section(x, shoulder(x), 0.025, width(x) - 0.046);
   const top = (x) => section(x, t.H - 0.05, 0.05, roofWidth);
   const join = (target, a, b) => target.push(strip(a, b, false, target === body ? BLACK : WHITE));
@@ -512,7 +519,7 @@ export function buildCarModel(type, near = true) {
     // Form the two bonnet ridges in the shell itself. They taper to
     // zero at the grille and cowl so both ends share the deck profile.
     const stamped=near && a===windshield;
-    const cols=stamped?11:5;
+    const cols=stamped?11:crown.length;
     function contour(x){
       if(!stamped) return deck(x);
       const f=(x-a)/(b-a), u=.7-.15*f;
@@ -610,25 +617,29 @@ export function buildCarModel(type, near = true) {
   if (near) {
     fascia({t,type,l,width,shoulder,low,body,front,rear,plate,paint});
   } else {
+    // Far lamps and trim only need their exposed faces. Place each
+    // plane at the original box face before wrapping the corners.
+    const face = (s, x, y, z, width, height, color) => part(
+      new THREE.PlaneGeometry(width, height).rotateY(s * Math.PI / 2).translate(x, y, z), color);
     for (const s of [-1, 1]) {
       const x = s * l,
         h = shoulder(x);
       paint.push(strip(section(x, low, 0, width(x) - 0.028), deck(x), s > 0));
       body.push(box(0.084, 0.099, t.W * 0.84, x, low + 0.03, 0, TRIM));
       paint.push(box(0.083, 0.052, t.W * 0.855, x, low + 0.097, 0, WHITE));
-      body.push(box(0.04, 0.166, 0.55, x + s * 0.025, low + 0.194, 0, BLACK));
+      body.push(face(s, x + s * 0.045, low + 0.194, 0, 0.55, 0.166, BLACK));
       plate.push(
         new THREE.PlaneGeometry(0.514, 0.122).rotateY((s * Math.PI) / 2).translate(x + s * 0.048, low + 0.194, 0),
       );
       for (const side of [-1, 1]) {
         const z = side * (width(x) - 0.213);
-        body.push(box(0.056, 0.183, 0.39, x, h - 0.115, z, TRIM));
+        body.push(face(s, x + s * 0.028, h - 0.115, z, 0.39, 0.183, TRIM));
         (s > 0 ? front : rear).push(
-          box(0.042, 0.112, 0.334, x + s * 0.022, h - 0.107, z, s > 0 ? [0.84, 0.89, 0.96] : [0.68, 0.014, 0.018]),
+          face(s, x + s * 0.043, h - 0.107, z, 0.334, 0.112, s > 0 ? [0.84, 0.89, 0.96] : [0.68, 0.014, 0.018]),
         );
       }
     }
-    body.push(box(.069,.175,.745,l+.008,shoulder(l)-.13,0,BLACK));
+    body.push(face(1, l + .0425, shoulder(l) - .13, 0, .745, .175, BLACK));
   }
   const result = {};
   if(near) {
