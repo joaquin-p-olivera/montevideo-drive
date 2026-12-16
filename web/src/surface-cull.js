@@ -56,21 +56,40 @@ export function probeSurfaceCells(mesh) {
   return cullSurface(mesh,true);
 }
 
+// Each quad of the 5.2 km peripheral ground is 40 m wide. Keep eight
+// quads per side so a turn only tests 324 boxes instead of thousands.
+// The urban grid and the collision height field retain their own spacing.
+export function cullSurroundings(mesh) {
+  if (globalThis.location?.search.includes('surfaceCull=0')) return mesh;
+  return installSurface(mesh, 320);
+}
+
 // One bounded index buffer per surface. Keep recently used ranges for
 // the main camera, cascades, GTAO and mirrors, including the parked drone.
 // Selection is per pass, so an off-screen caster can still shade the road.
 export function cullSurface(mesh, probe=false) {
   const g=mesh.geometry;
   if(!probe && (globalThis.location?.search.includes('surfaceCull=0') || g.attributes.position.count<5000)) return mesh;
-  if(!bins.has(g)) bins.set(g,surfaceCells(g));
+  return installSurface(mesh, 48);
+}
+
+function installSurface(mesh, span) {
+  const g=mesh.geometry;
+  if(!bins.has(g)) bins.set(g,surfaceCells(g, span));
   const {cells,all}=bins.get(g);
   const index=new THREE.BufferAttribute(new all.constructor(all.length),1).setUsage(THREE.DynamicDrawUsage);
   const visible=new Uint8Array(cells.length);
   const clip=new THREE.Matrix4(), frustum=new THREE.Frustum();
+  // Normal and colour passes share the same clip matrix. Cache only
+  // the last selection, so a shadow, mirror or cube face in between
+  // always selects its own range. Camera identity alone is insufficient.
+  const lastClip=new THREE.Matrix4();
   const ranges=[];
   let end=0;
   function select(camera) {
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    if(g.index===index && clip.equals(lastClip)) return;
+    lastClip.copy(clip);
     frustum.setFromProjectionMatrix(clip);
     let count=0;
     for(let i=0;i<cells.length;i++) {
