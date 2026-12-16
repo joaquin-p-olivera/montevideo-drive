@@ -1,3 +1,4 @@
+import { Joinery } from './joinery.js';
 import { moreAccess, devoto, northReturn } from './more-access.js';
 import { cornerBalconies, moreFront, moreReturn } from './more-buceo.js';
 import { blocks as streetBlocks, blockFronts, blockName } from './buceo-blocks.js';
@@ -377,6 +378,7 @@ export function matchedElevations(city) {
 
 export function solanoDetails(city, ground, night = {value: 0}) {
   const openings = [];
+  const joinery=new Joinery();
   const profiles = [], columns = [], boxes = [], grilles = [], rails = [], panes = [], signs = [], details = [], anchors = [];
   const { rows, matches } = matchedElevations(city);
   const towers = rows.filter(row=>row[6]===diamantis);
@@ -438,12 +440,14 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     const length = Math.hypot(ex-x, ey-y);
     const dx = (ex-x)/length, dy = (ey-y)/length;
     const angle = Math.atan2(dy, dx);
+    joinery.baseline(x,y,base,dx,dy,side);
     // Dimensions use the bottom of each part and its centre in plan.
     function box(u, bottom, depth, w, h, d, color, finish, tilt = 0) {
       if (finish === undefined) {
         const wall = w > .6 && h > .55 && color !== shadow;
         finish = color === steel ? METAL : (wall ? PLASTER : 0);
       }
+      if (!tilt) joinery.front(u,bottom,depth+d/2,w,h,color,finish);
       const matrix = new THREE.Matrix4().makeRotationY(angle);
       if (tilt) matrix.multiply(new THREE.Matrix4().makeRotationZ(tilt));
       matrix.scale(new THREE.Vector3(w, h, d));
@@ -514,6 +518,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     mesh.castShadow = mesh.receiveShadow = true;
     details.push(mesh);
   }
+  details.push(...joinery.meshes());
   if (profiles.length) {
     // Below one pixel at street distance. Keep these out of the block
     // reflection capture, where the original dark reveal already suffices.

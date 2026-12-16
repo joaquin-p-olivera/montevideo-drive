@@ -86,6 +86,9 @@ def bearing(x, y, degrees):
 # Rounded Mapillary positions in local east/north metres, looking along
 # the recorded bearing. Camera height and pitch are approximate.
 STREET_VIEWS = {
+    "1722182624999780": bearing(-106, 214, 320),
+    "944217058411599": bearing(-97, 198, 156),
+    "1379657237250733": bearing(207, 373, 69),
     "1576331924183466": bearing(69, -39, 238),
     "1660948282149690": bearing(123, -29, 56),
     "1691680989272659": bearing(149, 6, 243),
@@ -164,8 +167,10 @@ if __name__ == "__main__":
         poses = {**{k: eye(*v) for k,v in CAMERAS.items()}, **FRONTS, **DISTRICT,
                  **ENTRANCES, **STREET_VIEWS,
                  "altura": eye(-46, 114, 48, -101, 216, 6),
-                 "palmas": VIEWS["palmas"]}
+                 "cordon": VIEWS["cordon"], "palmas": VIEWS["palmas"]}
         for key in ("ladrillo", "galeria", "tata", "986"):
             poses[key + "_wet"] = "app.weather('wet',12);" + poses[key]
+        for key in ("locales", "porton_verdi", "tata", "944217058411599", "vehiculo", "dobles"):
+            poses[key + "_night"] = "app.weather('clear',22);" + poses[key]
         VIEWS = {name: poses[name] for name in names}
     capture(args.public, args.out, args.district)
