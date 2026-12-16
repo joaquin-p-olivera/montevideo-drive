@@ -128,3 +128,11 @@ for (const season of ['winter','spring','autumn','summer']) {
 assert.ok(seasonalCrown('Fresno europeo','autumn',2,3)[1]>1);
 assert.ok(seasonalCrown('Platano','spring',2,3)[0]<1);
 console.log('Winter deciduous stems',bare.length,'of',trees.length);
+for(const mesh of summer.filter(m=>m.name==='tree-crowns')){
+  for(const [mat,lib] of [[mesh.material,THREE.ShaderLib.standard],[mesh.customDepthMaterial,THREE.ShaderLib.depth]]){
+    const shader={...lib,uniforms:{}};
+    mat.onBeforeCompile(shader);
+    assert.match(shader.vertexShader,/sprayDensity=1\.04/);
+    assert.match(shader.fragmentShader,/diffuseColor\.a\*=sprayDensity;\s*#include <alphatest_fragment>/);
+  }
+}

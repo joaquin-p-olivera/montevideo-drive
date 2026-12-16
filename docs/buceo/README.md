@@ -1,5 +1,7 @@
 # Exteriores de Buceo
 
+[Verdi, Espinosa y Ramos, 27 frentes y comparativas de Alta y Ultra](verdi-espinosa-ramos/)
+
 [Arrascaeta entre Rivera y la Rambla, arbolado estacional y presupuesto por sector](arrascaeta/)
 
 [Verdi y Mahoma entre Solano López y Arrascaeta, accesos y costa](verdi-mahoma/)

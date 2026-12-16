@@ -277,8 +277,11 @@ export function shopSigns(panels, night) {
     shader.uniforms.shopNight = night;
     shader.fragmentShader = 'uniform float shopNight;\n' + shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * shopNight * .58;');
+      '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * shopNight * .38;');
   };
+  // Backlit panels already have their own night emission. Adding the
+  // ground spill again bleaches the lettering and its background.
+  mesh.material.userData.noLampLight = true;
   mesh.name = 'Solano signs';
   mesh.userData.labels = panels.map(p => p.text);
   return mesh;

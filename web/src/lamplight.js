@@ -124,7 +124,11 @@ const fragmentBody = pavement => `
     float lampFacing = clamp(0.55 + 0.45 * vLampUp, 0.0, 1.0) * smoothstep(-0.6, -0.2, vLampUp);
     float spillHeight = (1.-smoothstep(1.3,3.8,lampAbove)) * smoothstep(-1.,-.45,lampAbove);
     vec3 spill = lampTexel.b*vec3(1.,.55,.23)+lampTexel.a*vec3(.74,.83,1.);
-    float shopFacing = .58+.42*max(vLampUp,0.);
+    // Facing the luminous shop is different from being part of its own
+    // surround. Keep bright render below bloom where spill peaks at the
+    // window plane, without reducing the light on the sidewalk.
+    float wallSpill = smoothstep(.16,.69,lampTexel.a+lampTexel.b);
+    float shopFacing = mix(.58-.31*wallSpill,1.,max(vLampUp,0.));
     totalEmissiveRadiance += diffuseColor.rgb*spill*(1.42*spillHeight*shopFacing*uLampNight);
     ${pavement ? `
       // Broad wet highlights under the same openings and lamps as the
@@ -133,6 +137,14 @@ const fragmentBody = pavement => `
       float sheen = (.04*uWet+.21*film)*grazing*grazing*max(vLampUp,0.);
       totalEmissiveRadiance += (spill+.27*uLampColor*lampTexel.r)*sheen*spillHeight*uLampNight;
     ` : ''}
+    // A weak return from the lit pavement reaches the opposite wall
+    // and soffits above doorways. Base the hue on the actual lamp and
+    // shop atlas, leaving road markings and unlit courtyards unchanged.
+    float wallReturn=(1.-smoothstep(2.,6.8,lampAbove))*smoothstep(.1,1.3,lampAbove);
+    wallReturn*=1.-smoothstep(.05,.8,vLampUp);
+    wallReturn*=1.-smoothstep(.22,.77,lampTexel.r+lampTexel.a+lampTexel.b);
+    vec3 indirect=min(vec3(.094),.143*lampTexel.r*uLampColor+.24*spill);
+    totalEmissiveRadiance+=diffuseColor.rgb*indirect*wallReturn*uLampNight;
     float lampAmount = lampTexel.r * lampTexel.r * 1.8 + lampTexel.r * 0.35;
     totalEmissiveRadiance += diffuseColor.rgb * uLampColor * lampAmount * lampFall * lampFacing * uLampNight;
   }`;

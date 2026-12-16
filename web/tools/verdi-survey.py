@@ -5,13 +5,24 @@ the standard gallery input format. Do not ship imagery or signed URLs.
 """
 import argparse
 import json
-from math import hypot
+from concurrent.futures import ThreadPoolExecutor
+from math import ceil, hypot
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 from pathlib import Path
 
 from pyproj import Transformer
 
 
 CORRIDORS = {
+    "buceo-oeste": [("verdi-oeste", -300.79, -53.68, -105.88, 71.39),
+                    ("verdi-este", -105.88, 71.39, -34.22, 116.74),
+                    ("espinosa-sur", -44.67, -23.52, -161.64, 161.67),
+                    ("espinosa-centro", -185.1, 147.02, -251.57, 232.57),
+                    ("espinosa-norte", -251.57, 232.57, -354.06, 363.75),
+                    ("ramos-oeste", -492.13, 172.65, -309.82, 307.65),
+                    ("ramos-este", -309.82, 307.65, -225.04, 372.58)],
     "verdi-mahoma": [("verdi", -34.22, 116.74, 110.99, 224.29),
                      ("mahoma", 16.07, 49.04, 160.21, 158.45)],
     "arrascaeta": [("rivera-verdi", 28.97, 276.87, 110.99, 224.29),
@@ -54,15 +65,69 @@ def select(images, area="verdi-mahoma"):
     return list(bins.values())
 
 
-if __name__ == "__main__":
-    path = Path("mapillary-survey.json")
-    source = json.loads(path.read_text())
-    if source["truncated"]:
-        raise SystemExit("Incomplete Mapillary coverage. Split the search area before reviewing.")
+def survey(area):
+    # Limit each request to the street plus a margin for position errors.
+    # The shared API client subdivides crowded boxes independently.
+    from pipeline import mapillary_survey as client
+    project = Transformer.from_crs(5382, 4326, always_xy=True)
+    images = {}
+    for street, a, b, c, d in CORRIDORS[area]:
+        count = ceil(hypot(c-a, d-b)/100)
+        for i in range(count):
+            x, y = a + (c-a)*i/count, b + (d-b)*i/count
+            u, v = x + (c-a)/count, y + (d-b)/count
+            west, south = project.transform(580350+min(x,u)-22, 6137950+min(y,v)-22)
+            east, north = project.transform(580350+max(x,u)+22, 6137950+max(y,v)+22)
+            client.BBOX = f"{west},{south},{east},{north}"
+            client.main()
+            result = json.loads(Path("mapillary-survey.json").read_text())
+            if result["truncated"]:
+                raise SystemExit(f"Incomplete Mapillary coverage on {street} segment {i}")
+            images.update((item["id"], item) for item in result["images"])
+    return list(images.values())
+
+
+def gallery(group):
+    street, frames = group
+    dest = Path("mapillary-gallery", street)
+    dest.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root/"mapillary-survey.json").write_text(json.dumps({"images":frames}))
+        script = Path(__file__).resolve().parents[2]/"pipeline/mapillary_gallery.py"
+        subprocess.run([sys.executable, str(script)], cwd=root, check=True)
+        for file in (root/"mapillary-gallery").iterdir():
+            (dest/file.name).write_bytes(file.read_bytes())
+
+
+def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--area", choices=CORRIDORS, default="verdi-mahoma")
-    area = parser.parse_args().area
-    selected = select(source["images"], area)
+    parser.add_argument("--fetch", action="store_true")
+    args = parser.parse_args()
+    area = args.area
+    path = Path("mapillary-survey.json")
+    if args.fetch:
+        images = survey(area)
+    else:
+        source = json.loads(path.read_text())
+        if source["truncated"]:
+            raise SystemExit("Incomplete Mapillary coverage. Split the search area before reviewing.")
+        images = source["images"]
+    selected = select(images, area)
+    if not selected:
+        raise SystemExit(f"No matching cameras in {area}")
+    groups = {}
     for name, *_ in CORRIDORS[area]:
-        print(name, sum(p["street"] == name for p in selected))
-    path.write_text(json.dumps({"images": selected, "truncated": source["truncated"]}))
+        frames = [p for p in selected if p["street"] == name]
+        print(name, len(frames))
+        if frames:
+            groups[name] = frames
+    path.write_text(json.dumps({"images": selected, "truncated": False}))
+    if args.fetch:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(gallery, groups.items()))
+
+
+if __name__ == "__main__":
+    main()

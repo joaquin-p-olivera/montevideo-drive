@@ -68,7 +68,7 @@ assert.deepEqual(city.arrays.roof_top, roofs);
 assert.ok(ground.roofTop.some((value, i) => !roofs[i] && value));
 const [parts, glass] = meshes.slice(-2);
 const trim = meshes.find(m=>m.name==='Solano window profiles').clone();
-assert.equal(trim.count,943*4);
+assert.equal(trim.count,1061*4);
 assert.ok(trim.count+parts.count+glass.count+meshes.at(-3).count+meshes.at(-4).count < 90*new Set(parts.userData.solanoAnchors).size);
 const nearCamera = new THREE.PerspectiveCamera(68,1,.1,1000);
 const trimCull = new InstanceCuller();
@@ -81,7 +81,7 @@ function visibleTrim(x,y) {
   return trim.count;
 }
 const nearby = visibleTrim(-72,169);
-assert.ok(nearby>0 && nearby<943*4);
+assert.ok(nearby>0 && nearby<1061*4);
 assert.equal(visibleTrim(2500,2500),0);
 assert.equal(visibleTrim(-72,169),nearby);
 const sign = meshes.find(mesh => mesh.name === "Solano signs");
@@ -89,14 +89,14 @@ const finish = parts.geometry.attributes.finishData;
 assert.equal(finish.count,parts.count);
 assert.ok(finish.array.every(Number.isFinite));
 const kinds = Array.from({length: parts.count}, (_,i) => finish.getX(i));
-assert.equal(kinds.filter(v => v === 2).length,84);
-assert.equal(kinds.filter(v => v === 3).length,114);
-assert.equal(kinds.filter(v => v === 5).length,174);
+assert.equal(kinds.filter(v => v === 2).length,96);
+assert.equal(kinds.filter(v => v === 3).length,215);
+assert.equal(kinds.filter(v => v === 5).length,202);
 assert.equal(kinds.filter(v => v === 7).length,1);
-assert.equal(kinds.filter(v => v === 6).length,501);
+assert.equal(kinds.filter(v => v === 6).length,588);
 const grilles = meshes.at(-3), rails = meshes.at(-4);
 assert.equal(rails.count,142);
-assert.equal(grilles.count,190);
+assert.equal(grilles.count,213);
 const exposed = glass.geometry.attributes.exposedGlass;
 assert.equal(exposed.count,glass.count);
 assert.equal(glass.geometry.index.count,12*3);
@@ -208,7 +208,7 @@ assert.ok(pharmacy.length === 4 && pharmacy.every(h => h > 3 && h < 4.3));
 assert.ok(glass.count > 0 && parts.count + glass.count + grilles.count + rails.count < 90 * new Set(parts.userData.solanoAnchors).size);
 assert.ok(glass.instanceMatrix.array.every(Number.isFinite));
 assert.ok(parts.instanceMatrix.array.every(Number.isFinite));
-console.log(new Set(parts.userData.solanoAnchors).size, 'buildings,', parts.count + glass.count + grilles.count + rails.count, 'base instances + 943 framed openings');
+console.log(new Set(parts.userData.solanoAnchors).size, 'buildings,', parts.count + glass.count + grilles.count + rails.count, 'base instances + 1061 framed openings');
 const {houses:yards, palms, bdetails, network, stops} = JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url)));
 const garden=meshes.find(m=>m.name==='Diamantis verge');
 assert.ok(garden.geometry.index.count>=240);
@@ -221,8 +221,8 @@ assert.equal(housing(608,128.65,266.66),false);
 assert.ok(housing(608,135.53,257.32));
 assert.equal(housing(980,130,245),false);
 assert.deepEqual(verdiDetails(bdetails,[]),bdetails);
-assert.equal(parts.userData.blockSegments.length,134);
-assert.equal(new Set(parts.userData.solanoAnchors).size,189);
+assert.equal(parts.userData.blockSegments.length,161);
+assert.equal(new Set(parts.userData.solanoAnchors).size,216);
 const pos=(s,t)=>[-33.72234-.59271852*s+.80540968*t,116.12997+.80540968*s+.59271852*t];
 // Only the reconstructed street elevations of More get the recessed glazing.
 assert.equal(housing(864,...pos(124.1,-22)), 'terrace');
@@ -258,7 +258,7 @@ for (let i=0;i<pharmacyColumns.count;i++) {
   assert.ok(centers.every(p=>p.distanceTo(center)>3));
   centers.push(center);
 }
-for (const [id,[s,t,end,offset],,,,,doors,lower,upper=[],gate] of Object.values(blocks).flat()) {
+for (const [id,[s,t,end,offset,h0,h1],,,,,doors,lower,upper=[],gate] of Object.values(blocks).flat()) {
   const w=Math.hypot(s-end,t-offset);
   const entries=doors.filter(x=>!gate || Math.abs(x-gate[0])>=gate[1]/2).map(x=>[x,1.11]);
   for (const row of [[...upper],[...lower,...entries,...(gate?[gate]:[])]]) {
@@ -270,6 +270,22 @@ for (const [id,[s,t,end,offset],,,,,doors,lower,upper=[],gate] of Object.values(
   }
   const [x,y]=pos((s+end)/2,(t+offset)/2);
   assert.ok(housing(id,x,y),String(id));
+  // A flat wall below the high eave used to expose a strip of the
+  // procedural storey. Check both top corners in world coordinates.
+  if(Math.abs(h1-h0)>=.5) {
+    const wall=new THREE.Matrix4(), corner=new THREE.Vector3();
+    let covered=false;
+    for(let i=0;i<parts.count && !covered;i++) {
+      parts.getMatrixAt(i,wall);
+      if(Math.hypot(wall.elements[12]-x,wall.elements[14]+y)>.02) continue;
+      covered=[[-.5,s,t,h0],[.5,end,offset,h1]].every(([u,a,b,h])=>{
+        const [east,north]=pos(a,b);
+        corner.set(u,.5,0).applyMatrix4(wall);
+        return Math.hypot(corner.x-east,corner.z+north,corner.y-city.buildings[id][0]-h)<.025;
+      });
+    }
+    assert.ok(covered,'roof chord '+id);
+  }
   // A reversed pair of endpoints would still match LiDAR but point into the lot.
   const [ax,ay]=pos(s,t);
   let nearest=Infinity, road, facing;
@@ -286,7 +302,7 @@ for (const [id,[s,t,end,offset],,,,,doors,lower,upper=[],gate] of Object.values(
   assert.ok(road.endsWith(blockName(id).split(' ')[0].toUpperCase()),String(id));
   assert.ok(facing>.8,'wrong street normal '+id+' '+facing);
 }
-assert.equal(new Set(blockFronts.map(([id])=>id)).size,123);
+assert.equal(new Set(blockFronts.map(([id])=>id)).size,150);
 assert.equal(parts.userData.blockSegments.filter(([id])=>id===1220).length,2);
 assert.ok(housing(1220,...pos(-94,13.35)));
 assert.deepEqual(blocks.Mahoma.find(([id])=>id===1068).slice(6),[[4.2],[[6.55,2.64]],[],[1.7,2.78]]);
@@ -294,6 +310,8 @@ const showroom=parts.userData.blockSegments.filter(([id])=>id===438);
 assert.equal(showroom.length,5);
 for(const [id,s,t,end,offset] of showroom) assert.ok(housing(id,...pos((s+end)/2,(t+offset)/2)));
 const print=meshes.find(m=>m.name==='Solano murals');
+assert.equal(print.material.userData.noLampLight,false);
+assert.equal(meshes.find(m=>m.name==='Solano signs').material.userData.noLampLight,true);
 assert.equal(print.userData.labels.filter(label=>label==='damero').length,3);
 for(const label of ['CAT','HEATCABLE']) assert.ok(print.userData.labels.includes(label));
 // Each normal must face the public intersection, including the set-back storey.
@@ -303,7 +321,7 @@ for(const [,s,t,end,offset,,,side] of [...raceFronts,...riveraEast.filter(([id])
 }
 const revised=verdiDetails(bdetails,meshes);
 assert.equal(parts.userData.blockSegments.filter(([id])=>id===617).length,2);
-for(const [x,y] of [[79.18,257.07],[85.36,254.75]])
+for(const [x,y] of [[79.18,257.07],[85.36,254.75],[-328.31,344.96],[-201.5,188.88],[-241.51,344.81],[-374.08,274.99]])
   assert.ok(revised.awnings.some(([u,v])=>Math.hypot(x-u,y-v)<.1));
 assert.equal(bdetails.awnings.length-revised.awnings.length,18);
 assert.deepEqual(revised.tanks,bdetails.tanks);
@@ -522,3 +540,32 @@ for (const [x,y,z,heading] of stops) {
     return m.elements.every((v,j)=>Math.abs(v-expected.elements[j])<.0001);
   }).some(Boolean)));
 }
+
+// Exercise Three's reflector with the actual glazing and camera poses
+// from visual.py. Measure the target rectangle, not frame time.
+const {shopReflections}=await import('../src/shop-reflections.js');
+const mirrorCamera=new THREE.PerspectiveCamera(60,864/422,.3,6000);
+const shopPass=shopReflections(new THREE.Scene(),mirrorCamera,glazing[0],[]);
+const crops=[];
+let activeTarget;
+const fakeRenderer={
+  getRenderTarget:()=>null, setRenderTarget:t=>{activeTarget=t;},
+  state:{buffers:{depth:{setMask(){}}}},xr:{},shadowMap:{},
+  render(){
+    const {width,height,scissor,scissorTest}=activeTarget;
+    assert.ok(scissorTest && scissor.x>=0 && scissor.y>=0);
+    assert.ok(scissor.x+scissor.z<=width && scissor.y+scissor.w<=height);
+    crops.push(scissor.z*scissor.w/(width*height));
+  }
+};
+for(const [x,y,h,a,b,c] of [[-72,169.9,2.5,-80.9,163.4,2.8],[-103,192,1.68,-95,182,2.55],[-67,157,1.85,-54,167,3.6]]){
+  mirrorCamera.position.set(x,ground.heightAt(x,y)+h,-y);
+  mirrorCamera.lookAt(a,ground.heightAt(a,b)+c,-b);
+  mirrorCamera.updateMatrixWorld();
+  const start=crops.length;
+  shopPass(fakeRenderer);
+  console.log("Shop mirror at",x,y,crops.length>start ? crops.at(-1) : "inactive");
+}
+console.log('Shop target area fractions',crops);
+assert.equal(crops.length,2);
+assert.ok(crops.every(a=>a>0 && a<.5));

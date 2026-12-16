@@ -107,7 +107,15 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
           // Local loss of grout and a bevel where adjacent tiles meet.
           vec2 bevel=1.-smoothstep(vec2(.018),.079+px*.5,edge);
           float worn=max(bevel.x,bevel.y)*nearby;
-          relief-=.0028*worn;
+          // Loss of a corner exposes a darker bedding layer along both
+          // joints. Use the existing tile seed for a stationary pattern.
+          float corner=1.-smoothstep(.03,.14+max(px.x,px.y),edge.x+edge.y);
+          float bedding=corner*nearby*smoothstep(.07,.36,tile+.37*grit);
+          float dampJoint=groove*nearby*smoothstep(-.16,.28,-pavingPatch+.31*grit);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.092,.077,.059),.63*bedding);
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.68,.73,.55),dampJoint);
+          relief-=.0028*worn+.007*bedding;
+          film=max(film,.48*uWet*dampJoint);
           diffuseColor.rgb*=1.+.13*worn-.26*groove*chipped;
         }
         vec2 rootGrid=vec2(textureSize(uPolish,0));
@@ -192,7 +200,9 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
           // Sediment on the shoulder, a darker scoured channel against
           // the curb. Keep it in the material so wheel heights stay intact.
           float channel=gutter*smoothstep(.12,.38,contact+.07*grit);
-          relief-=.002*gutter+.005*channel;
+          float silt=gutter*(1.-channel)*smoothstep(-.1,.31,stone+grit);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.082,.063,.042),silt*.48);
+          relief-=.002*gutter+.005*channel-.002*silt;
           roughnessFactor-=channel*(.04+.12*uWet);
           diffuseColor.rgb*=1.-channel*(.13+.16*uWet);
 
@@ -248,7 +258,13 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
           float cut=(1.-smoothstep(.01,.054,abs(side+.022*grit)))*(1.-smoothstep(.08,.24,along))*closeUp;
           diffuseColor.rgb*=1.-.26*cut-apron*(.055+wheel*(.17+.09*uWet)-.13*grit);
           roughnessFactor-=.085*apron*wheel;
-          relief-=.006*cut+.003*apron*wheel;
+          // At measured vehicle accesses the ramp meets the tiled walk
+          // across a transverse joint. Scuffing follows both wheel paths.
+          float seam=apron*closeUp*(1.-smoothstep(.007,.044,abs(along+.04+.018*grit)));
+          float rubber=apron*wheel*smoothstep(.06,.37,grain+.67*grit);
+          diffuseColor.rgb*=1.-.39*seam-.18*rubber;
+          roughnessFactor-=.07*rubber;
+          relief-=.006*cut+.003*apron*wheel+.005*seam;
         }
       ` : ''}
       ${solanoFinish(kind)}

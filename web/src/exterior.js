@@ -43,8 +43,14 @@ export function exteriorMaterial() {
       shader.vertexShader.replace('#include <uv_vertex>', `
         #include <uv_vertex>
         vec3 sizeM = vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+        // Undo the vertical shear in the UVs. Plumb walls keep level
+        // mortar courses and a common moisture datum below a sloping roof.
+        float rise=instanceMatrix[0].y;
+        bool chord=abs(instanceMatrix[1].x)+abs(instanceMatrix[1].z)<.00001;
+        if(chord) sizeM.x=length(instanceMatrix[0].xz);
         vec2 span = abs(normal.x)>.5 ? sizeM.zy : (abs(normal.y)>.5 ? sizeM.xz : sizeM.xy);
         vec2 metres = uv*span + finishData.yz;
+        if(chord && abs(normal.y)<.5) metres.y+=rise*position.x;
         #ifdef STREET_SHELTER
           vShelter=vec4(metres.x-shelter.x,shelter.y,shelter.z-metres.y,shelter.w*abs(normal.z));
         #endif
@@ -77,7 +83,9 @@ export function exteriorMaterial() {
           // Broad trowel marks run across panels. Avoid painting a second
           // regular bond on the brick scan, which already has mortar.
           float trowel=texture2D(map,vMapUv*vec2(.67,.85)+vec2(.28,.19)).r;
-          diffuseColor.rgb*=clamp(.13+5.6*luma+1.28*trowel,.47,1.42);
+          float plaster=clamp(.13+5.6*luma+1.28*trowel,.47,1.42);
+          float worn=smoothstep(.045,.14,trowel)*(1.-smoothstep(.02,.11,luma));
+          diffuseColor.rgb*=plaster*mix(vec3(1.),vec3(.83,.78,.71),worn);
         }
         // Lower walls accumulate dirt and receive less skylight.
         float runoff = texture2D(map,vMapUv*vec2(2.7,.18)).r;
@@ -134,9 +142,10 @@ export function exteriorMaterial() {
         // Filter it out and broaden the reflection on distant thin bars.
         float resolved = 1.-smoothstep(.08,.32,fwidth(vPanel.x));
         float bevel = (1.-smoothstep(0.,.16,edge))*resolved;
-        diffuseColor.rgb *= .83+1.25*grain+.18*bevel;
+        float oxide=resolved*bevel*smoothstep(.09,.21,grain);
+        diffuseColor.rgb *= (.83+1.25*grain+.18*bevel)*mix(vec3(1.),vec3(.85,.71,.56),oxide);
         bumpSample.xy = .29*bevel*sign(vPanel.x-.5)*vec2(1.-vPanel.y,vPanel.y);
-        satin = mix(.74,clamp(.43-.14*bevel+.3*grain,.26,.55),resolved);
+        satin = mix(.74,clamp(.43-.14*bevel+.3*grain+.19*oxide,.26,.68),resolved);
       } else if (finish == 8.) {
         // Vertical folds in powder-coated sheet. Fade above Nyquist.
         float rib = vMapUv.x*12.;

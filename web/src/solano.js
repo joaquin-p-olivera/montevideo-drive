@@ -465,7 +465,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     const angle = Math.atan2(dy, dx);
     joinery.baseline(x,y,base,dx,dy,side);
     // Dimensions use the bottom of each part and its centre in plan.
-    function box(u, bottom, depth, w, h, d, color, finish, tilt = 0) {
+    function box(u, bottom, depth, w, h, d, color, finish, tilt = 0, rise = 0) {
       if (finish === undefined) {
         const wall = w > .6 && h > .55 && color !== shadow;
         finish = color === steel ? METAL : (wall ? PLASTER : 0);
@@ -474,6 +474,9 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       const matrix = new THREE.Matrix4().makeRotationY(angle);
       if (tilt) matrix.multiply(new THREE.Matrix4().makeRotationZ(tilt));
       matrix.scale(new THREE.Vector3(w, h, d));
+      // A roof-following wall has vertical ends. Its horizontal span
+      // remains the measured chord in plan, even on a steep gable.
+      if (rise) matrix.elements[1] = rise;
       matrix.setPosition(x + dx*u - side*dy*depth, base + bottom + h/2, -y - dy*u - side*dx*depth);
       if (finish === PROFILE) profiles.push([matrix,color]);
       else if (finish === ROUND) columns.push([matrix,color]);
@@ -543,7 +546,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
   const printed=new Set(['MURAL','CAT','HEATCABLE','damero']);
   const lit = signs.filter(p => !printed.has(p.text)), murals = signs.filter(p => printed.has(p.text));
   if (lit.length) details.push(shopSigns(lit, night));
-  if (murals.length) { const m = shopSigns(murals, {value: 0}); m.name = 'Solano murals'; details.push(m); }
+  if (murals.length) { const m = shopSigns(murals, {value: 0}); m.name = 'Solano murals'; m.material.userData.noLampLight = false; details.push(m); }
   if (openings.length) details.push(shopGlass(openings, night));
   const segments=riveraSegments(rows);
   const blockSegments=rows.filter(row=>blockName(row[0]) || coast.includes(row)).map(row=>row.slice(0,5));
@@ -1902,11 +1905,16 @@ export function verdiDetails(details,surveyed) {
     if (ids.includes(745) && s>-15 && s<-4.5 && t>191 && t<207) return false;
     return true;
   };
-  // The two stepped walls on Arrascaeta have independent fabric
-  // awnings in the export. Neither is part of the replacement geometry.
+  // Keep the exported awnings where the new street faces only replace
+  // the openings. Restrict exceptions to their original anchor points.
+  const retainedAwnings = [
+    [617,79.18,257.07], [617,85.36,254.75],
+    [341,-328.31,344.96], [860,-201.5,188.88],
+    [537,-241.51,344.81], [544,-374.08,274.99],
+  ];
   const keepAwning=entry=>{
     const [x,y]=entry;
-    if(ids.includes(617) && (Math.hypot(x-79.18,y-257.07)<.1 || Math.hypot(x-85.36,y-254.75)<.1)) return true;
+    if(retainedAwnings.some(([id,a,b])=>ids.includes(id) && Math.hypot(x-a,y-b)<.1)) return true;
     return keep(entry);
   };
   const result={...details,doors:details.doors.filter(keep),awnings:details.awnings.filter(keepAwning)};
