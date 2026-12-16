@@ -83,7 +83,23 @@ export function shopSigns(panels, night) {
     ctx.textAlign = 'center';
     ctx.fillStyle = ink;
     ctx.font = 'bold 78px sans-serif';
-    if (text === 'Carlotta') {
+    if (text === 'damero') {
+      const n=2*Math.round(width/height);
+      for(let i=0;i<n;i++) ctx.fillRect(left+i*spanPx/n,top+(i%2)*h/2,spanPx/n+.3,h/2);
+    } else if (text === 'CAFÉ RACE') {
+      ctx.save();
+      ctx.translate(512,top+h/2);
+      ctx.scale(spanPx/240,h/120);
+      for(const [r,color] of [[119,'#201f1d'],[112,'#ba493a'],[108,'#211f1f']]) {
+        ctx.fillStyle=color;
+        ctx.beginPath(); ctx.ellipse(0,0,r,r*.49,0,0,Math.PI*2); ctx.fill();
+      }
+      ctx.fillStyle=ink; ctx.font='bold italic 46px serif'; ctx.fillText(text,0,15,197);
+      ctx.restore();
+    } else if (text === 'Indian') {
+      ctx.font='bold italic 92px serif'; ctx.fillText(text,512,y+83,spanPx*.76);
+      ctx.font='bold 18px serif'; ctx.fillText('MOTORCYCLE',512,y+108,spanPx*.58);
+    } else if (text === 'Carlotta') {
       ctx.beginPath();
       ctx.arc(512,y+38,19,0,Math.PI*2);
       ctx.fill();

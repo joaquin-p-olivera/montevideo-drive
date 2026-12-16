@@ -1,3 +1,4 @@
+import { raceFronts } from './velazco.js';
 // Street elevations in metres. Local s,t axes are defined in solano.js.
 // Each entry combines measured endpoints and roof heights, finish and tint
 // from the city export, storeys, trim, projected entrances, ground bays,
@@ -160,8 +161,6 @@ export const blocks = {
       [[2.27, 3.48], [6.97, 1.38]], [[2.06, 2.99], [6.01, 2.99]]],
     [132, [76.48, 389.43, 77.37, 382.11, 6.59, 6.54], PLASTER, 0xe5e2db, 2, 'plain', [3.6],
       [[1.46, 1.93], [5.81, 2.08]], [[1.83, 2.43], [5.63, 2.51]]],
-    [438, [55.08, 369.21, 52.93, 383.47, 4.55, 4.62], PLASTER, 0xc6c7c5, 1, 'frame', [7.7],
-      [[2.09, 2.68], [5.36, 2.36], [10.03, 2.29], [12.78, 1.96]]],
     [134, [73.69, 406.43, 74.84, 399.16, 6, 6.02], BRICK, 0x8c4c38, 2, 'lintel', [0.7],
       [[2.94, 2.15], [5.73, 2.02]], [[1.72, 1.99], [5.31, 2.61]]],
     [437, [45.15, 385.57, 44.52, 395.27, 8.63, 8.7], PLASTER, 0xe5e2db, 2, 'frame', [5.5],
@@ -217,7 +216,8 @@ export const blocks = {
   ],
 };
 
-export const blockFronts = Object.values(blocks).flat().map(streetElevation);
+export const blockFronts = Object.values(blocks).flat().map(streetElevation).concat(raceFronts);
 const names = new Map(Object.entries(blocks).flatMap(([name,entries]) =>
   entries.map(([id]) => [id,name])));
+for (const [id] of raceFronts) names.set(id, "Rivera este");
 export const blockName = id => names.get(id);

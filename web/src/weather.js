@@ -64,15 +64,28 @@ export function coastalSky(sky) {
       float mass = fbm(bank,evolve);
       // Break up the silhouette, fading fine detail in the distant haze.
       float detail = smoothstep(.09,.36,direction.y);
+      float footprint=length(fwidth(bank));
+      detail*=1.-smoothstep(.018,.085,footprint);
       float wisps = noise(bank*16. + evolve*.7);
       float cloudNoise = clamp(.50+.62*mass+detail*.105*wisps,0.,1.);
     `)
     .replace('vec3 cloudColor = skyAmbient + sunColor * shade;', `
       // The sun-facing rim sees more light than the dense underside.
-      float slope = noise(bank+vSunDirection.xz*.21)-noise(bank);
+      // Sample the sunward column at two depths. Longer shadows
+      // between lobes at sunset, shorter ones around noon.
+      vec2 sunward=vSunDirection.xz*(.47-.31*dayFactor*vSunDirection.y);
+      float slope = noise(bank+sunward)-noise(bank);
+      float overhang=smoothstep(.09,.65,slope+.27*depth);
       float core = smoothstep(.04,.55,depth+.26*slope);
       float relief = clamp(.81-.48*core-.74*slope,.24,1.);
       vec3 cloudColor = skyAmbient*mix(vec3(.83,.88,.98),vec3(.37,.44,.56),core)
-                      + sunColor * shade * relief;
+                      + sunColor * shade * relief*(1.-.42*overhang);
+      // High, wind-sheared streaks behind the lower cumulus. Use the
+      // existing sky radiance so the PMREM and visible sky agree.
+      vec2 shear=mat2(.82,-.57,.57,.82)*bank;
+      float veil=noise(shear*vec2(.67,5.)+mass*.52+evolve*.3);
+      float cirrus=.17*detail*smoothstep(.09,.63,veil+.26*wisps)
+                   *(1.-smoothstep(.59,.93,cloudCoverage));
+      texColor=mix(texColor,(skyAmbient+sunColor*.58)*dayFactor,cirrus);
     `);
 }

@@ -1,3 +1,5 @@
+import { raceFronts } from '../src/velazco.js';
+import { riveraEast } from '../src/rivera-east.js';
 import { blocks, blockFronts, blockName } from '../src/buceo-blocks.js';
 import * as THREE from 'three';
 import { InstanceCuller } from '../src/cull.js';
@@ -59,14 +61,14 @@ for(const i of city.moreAccess.roofs) {
     assert.ok(city.arrays.roof_pos[3*j+2]<14.8);
   }
 }
-assert.equal(windows.index.count, 33*6);   // lit shopfronts incl. TaTa, Grido and Farmashop
+assert.equal(windows.index.count, 38*6);   // lit shopfronts incl. TaTa, Grido and Farmashop
 assert.ok(windows.attributes.roomSize.array.every(n => n > 0 && Number.isFinite(n)));
 assert.ok(windows.attributes.lamp.array.every(n => n >= 0 && n <= 1));
 assert.deepEqual(city.arrays.roof_top, roofs);
 assert.ok(ground.roofTop.some((value, i) => !roofs[i] && value));
 const [parts, glass] = meshes.slice(-2);
 const trim = meshes.find(m=>m.name==='Solano window profiles').clone();
-assert.equal(trim.count,832*4);
+assert.equal(trim.count,850*4);
 assert.ok(trim.count+parts.count+glass.count+meshes.at(-3).count+meshes.at(-4).count < 90*new Set(parts.userData.solanoAnchors).size);
 const nearCamera = new THREE.PerspectiveCamera(68,1,.1,1000);
 const trimCull = new InstanceCuller();
@@ -79,7 +81,7 @@ function visibleTrim(x,y) {
   return trim.count;
 }
 const nearby = visibleTrim(-72,169);
-assert.ok(nearby>0 && nearby<832*4);
+assert.ok(nearby>0 && nearby<850*4);
 assert.equal(visibleTrim(2500,2500),0);
 assert.equal(visibleTrim(-72,169),nearby);
 const sign = meshes.find(mesh => mesh.name === "Solano signs");
@@ -89,12 +91,12 @@ assert.ok(finish.array.every(Number.isFinite));
 const kinds = Array.from({length: parts.count}, (_,i) => finish.getX(i));
 assert.equal(kinds.filter(v => v === 2).length,74);
 assert.equal(kinds.filter(v => v === 3).length,102);
-assert.equal(kinds.filter(v => v === 5).length,151);
+assert.equal(kinds.filter(v => v === 5).length,149);
 assert.equal(kinds.filter(v => v === 7).length,1);
-assert.equal(kinds.filter(v => v === 6).length,411);
+assert.equal(kinds.filter(v => v === 6).length,425);
 const grilles = meshes.at(-3), rails = meshes.at(-4);
-assert.equal(rails.count,126);
-assert.equal(grilles.count,167);
+assert.equal(rails.count,135);
+assert.equal(grilles.count,173);
 const exposed = glass.geometry.attributes.exposedGlass;
 assert.equal(exposed.count,glass.count);
 const roomLight=glass.geometry.attributes.roomLight;
@@ -146,11 +148,11 @@ for (const mesh of [glazing[0], sign]) {
 }
 assert.ok(sign.material.map.isCanvasTexture);
 assert.deepEqual([...new Set(sign.userData.labels)].sort(), [
-  "Carlotta", "Las Brisas", "Bocatti", "TaTa express", "TaTa", "24 HS", "Grido", "Devoto express", "farmashop", "24 HORAS", "laika", "ÓPTICA", "FIAMBRERÍA SAN PEDRO", "HURACÁN", "ACTITUD", "OLAPLEX", "PuntoColor",
+  "Carlotta", "Las Brisas", "Bocatti", "TaTa express", "TaTa", "24 HS", "Grido", "Devoto express", "farmashop", "24 HORAS", "laika", "ÓPTICA", "FIAMBRERÍA SAN PEDRO", "HURACÁN", "ACTITUD", "OLAPLEX", "PuntoColor", "CAFÉ RACE", "Indian", "KTM", "HONDA",
 ].sort());
 assert.ok(sign.geometry.attributes.uv.array.every(v => v >= 0 && v <= 1));
 assert.deepEqual(parts.userData.solanoAnchors.filter(id=>!blockName(id)).sort((a, b) => a - b), [
-  287, 460, 460, 460, 500, 514, 514, 565, 565, 565, 566, 568, 592, 592, 592, 592, 593, 597, 597, 597, 597, 606, 607, 607, 608, 616, 618, 618, 618, 622, 622, 622, 725, 745, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 900, 903, 903, 903, 903, 903, 903, 903, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1048, 1050, 1052, 1054, 1058, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209, 1211, 1213, 1215, 1217, 1224, 1225, 1226, 1226, 1227, 1229, 1230, 1232,
+  131, 287, 460, 460, 460, 500, 514, 514, 565, 565, 565, 566, 568, 592, 592, 592, 592, 593, 597, 597, 597, 597, 606, 607, 607, 608, 616, 618, 618, 618, 622, 622, 622, 725, 745, 745, 856, 864, 864, 868, 868, 868, 869, 870, 872, 873, 874, 875, 876, 879, 879, 900, 903, 903, 903, 903, 903, 903, 903, 977, 977, 977, 978, 978, 980, 980, 981, 982, 983, 1047, 1048, 1050, 1052, 1054, 1058, 1187, 1189, 1193, 1196, 1201, 1203, 1208, 1209, 1211, 1213, 1215, 1217, 1224, 1225, 1226, 1226, 1227, 1229, 1230, 1232, 1235, 1235, 1236, 1237,
 ]);
 // Each outer edge of the Farmashop paving must coincide in XYZ with
 // an original sidewalk triangle. The IM export duplicates some vertices.
@@ -201,7 +203,7 @@ assert.ok(pharmacy.length === 4 && pharmacy.every(h => h > 3 && h < 4.3));
 assert.ok(glass.count > 0 && parts.count + glass.count + grilles.count + rails.count < 90 * new Set(parts.userData.solanoAnchors).size);
 assert.ok(glass.instanceMatrix.array.every(Number.isFinite));
 assert.ok(parts.instanceMatrix.array.every(Number.isFinite));
-console.log(new Set(parts.userData.solanoAnchors).size, 'buildings,', parts.count + glass.count + grilles.count + rails.count, 'base instances + 832 framed openings');
+console.log(new Set(parts.userData.solanoAnchors).size, 'buildings,', parts.count + glass.count + grilles.count + rails.count, 'base instances + 850 framed openings');
 const {houses:yards, palms, bdetails, network, stops} = JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url)));
 const garden=meshes.find(m=>m.name==='Diamantis verge');
 assert.ok(garden.geometry.index.count>=240);
@@ -214,8 +216,8 @@ assert.equal(housing(608,128.65,266.66),false);
 assert.ok(housing(608,135.53,257.32));
 assert.equal(housing(980,130,245),false);
 assert.deepEqual(verdiDetails(bdetails,[]),bdetails);
-assert.equal(parts.userData.blockSegments.length,97);
-assert.equal(new Set(parts.userData.solanoAnchors).size,159);
+assert.equal(parts.userData.blockSegments.length,106);
+assert.equal(new Set(parts.userData.solanoAnchors).size,163);
 const pos=(s,t)=>[-33.72234-.59271852*s+.80540968*t,116.12997+.80540968*s+.59271852*t];
 // Only the reconstructed street elevations of More get the recessed glazing.
 assert.equal(housing(864,...pos(124.1,-22)), 'terrace');
@@ -280,8 +282,19 @@ for (const [id,[s,t,end,offset],,,,,doors,lower,upper=[],gate] of Object.values(
   assert.ok(facing>.8,'wrong street normal '+id+' '+facing);
 }
 assert.equal(new Set(blockFronts.map(([id])=>id)).size,97);
+const showroom=parts.userData.blockSegments.filter(([id])=>id===438);
+assert.equal(showroom.length,5);
+for(const [id,s,t,end,offset] of showroom) assert.ok(housing(id,...pos((s+end)/2,(t+offset)/2)));
+const print=meshes.find(m=>m.name==='Solano murals');
+assert.equal(print.userData.labels.filter(label=>label==='damero').length,3);
+for(const label of ['CAT','HEATCABLE']) assert.ok(print.userData.labels.includes(label));
+// Each normal must face the public intersection, including the set-back storey.
+for(const [,s,t,end,offset,,,side] of [...raceFronts,...riveraEast.filter(([id])=>id===131)]) {
+  const [x,y]=pos(s,t),[u,v]=pos(end,offset);
+  assert.ok(side*((u-x)*(382.3-y)-(v-y)*(217.62-x))>0);
+}
 const revised=verdiDetails(bdetails,meshes);
-assert.equal(bdetails.awnings.length-revised.awnings.length,16);
+assert.equal(bdetails.awnings.length-revised.awnings.length,17);
 assert.deepEqual(revised.tanks,bdetails.tanks);
 for (const [id,count] of [
   [460,2],[565,1],[566,2],[1052,2],[1054,2],[1058,1],
@@ -308,7 +321,7 @@ for (const [x,y] of retaining.userData.walls) {
 // Every accepted elevation should suppress only its own housing shader,
 // even when the mesh has another elevation on a different street.
 const segments=parts.userData.riveraSegments;
-assert.equal(segments.length,26);
+assert.equal(segments.length,27);
 
 for(const [id,s,t,end,offset] of segments) {
   const center=pos((s+end)/2,(t+offset)/2);
@@ -323,12 +336,16 @@ const retainedDetails=verdiDetails(bdetails,returnOnly);
 assert.equal(bdetails.doors.length-retainedDetails.doors.length,3);
 assert.deepEqual(retainedDetails.awnings,bdetails.awnings);
 const originalYards = structuredClone(yards);
+assert.deepEqual(parts.userData.arrascaeta,[1235,1235,1236,1237,1238]);
+const siteOnly=pruneSolanoHouses(yards,[{userData:{arrascaeta:[1237]}}],ground);
+assert.equal(siteOnly.fences.length,pruneSolanoHouses(yards).fences.length-2);
+assert.equal(siteOnly.gates.length,pruneSolanoHouses(yards).gates.length-1);
 const adjusted = pruneSolanoHouses(yards,meshes,ground);
 assert.equal(pruneSolanoHouses(yards).garages.length-adjusted.garages.length,6);
 assert.equal(adjusted.fences.filter(p=>p[6]===3).length,4);
 assert.equal(adjusted.fences.filter(p=>p[6]===5).length,6);
 assert.equal(pruneSolanoHouses(yards,returnOnly,ground).fences.filter(p=>p[6]===5).length,1);
-assert.equal(adjusted.gates.length,pruneSolanoHouses(yards).gates.length-3);
+assert.equal(adjusted.gates.length,pruneSolanoHouses(yards).gates.length-7);
 for(const id of [1230,1232]) {
   const yard=pruneSolanoHouses(yards,[{userData:{solanoAnchors:[id]}}],ground);
   const original=pruneSolanoHouses(yards);

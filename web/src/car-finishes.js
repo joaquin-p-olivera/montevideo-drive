@@ -82,7 +82,9 @@ export function reflectSkyline(material, ground, night) {
   if (!ground.roofTop) return;
   const roofs = new THREE.DataTexture(ground.roofTop, ground.nx, ground.ny, THREE.RedFormat);
   roofs.needsUpdate = true;
-  material.onBeforeCompile = (shader) => {
+  const previous=material.onBeforeCompile;
+  material.onBeforeCompile = (shader,renderer) => {
+    previous.call(material,shader,renderer);
     Object.assign(shader.uniforms, {
       streetRoofs: { value: roofs },
       streetSize: { value: new THREE.Vector2(ground.w, ground.h) },

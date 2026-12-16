@@ -19,7 +19,7 @@ export function loadTiled(name, srgb = true) {
 
 export const railingGlass = 0xb9c3cf;
 export const GRILLE = Symbol("vertical grille"), RAIL = Symbol("horizontal rail");
-export const PLASTER = 1, BRICK = 2, TIMBER = 3, METAL = 4, STONE = 5, SHUTTER = 6, SLIP_TILE = 7;
+export const PLASTER = 1, BRICK = 2, TIMBER = 3, METAL = 4, STONE = 5, SHUTTER = 6, SLIP_TILE = 7, CORRUGATED = 8;
 
 // Keep a single draw for all opaque details. Surface data per instance is
 // (finish, horizontal origin in metres, bottom height above local datum).
@@ -109,6 +109,14 @@ export function exteriorMaterial() {
         diffuseColor.rgb *= .83+1.25*grain+.18*bevel;
         bumpSample.xy = .29*bevel*sign(vPanel.x-.5)*vec2(1.-vPanel.y,vPanel.y);
         satin = mix(.74,clamp(.43-.14*bevel+.3*grain,.26,.55),resolved);
+      } else if (finish == 8.) {
+        // Vertical folds in powder-coated sheet. Fade above Nyquist.
+        float rib = vMapUv.x*12.;
+        float detail = 1.-smoothstep(.18,.5,fwidth(rib));
+        float wave = 6.2831853*rib;
+        bumpSample.xy = vec2(detail*.52*sin(wave),0.);
+        diffuseColor.rgb *= (.87+.16*detail*cos(wave))*(.68+.32*smoothstep(.05,.37,vFinish.z));
+        satin=.54;
       } else if (finish == 6.) {
         // Rolled slats in metric space. Fade the joints before they alias.
         float course = vFinish.y * 15.;
@@ -173,11 +181,11 @@ export function exteriorMaterial() {
         vec3 point=cameraPosition-vViewPosition*mat3(viewMatrix);
         roughnessFactor-=.22*dampFinish(diffuseColor.rgb,point,vFinish.y,finish==2.?1.:.77);
       }
-      if (finish == 3. || finish == 4. || finish == 6.) roughnessFactor = satin;
+      if (finish == 3. || finish == 4. || finish == 6. || finish == 8.) roughnessFactor = satin;
     `).replace('#include <metalnessmap_fragment>', `
       #include <metalnessmap_fragment>
       if (finish == 4.) metalnessFactor = .45;
-      if (finish == 6.) metalnessFactor = .24;
+      if (finish == 6. || finish == 8.) metalnessFactor = .24;
     `).replace('#include <normal_fragment_maps>', `
       normal = normalize(tbn * bumpSample);
     `);

@@ -19,6 +19,17 @@ sidewalk.setAttribute('position',new THREE.BufferAttribute(a.sidewalk_pos,3));
 sidewalk.setIndex(new THREE.BufferAttribute(a.sidewalk_idx,1));
 const walk = new THREE.Mesh(sidewalk,surface.material);
 const medians = buildMedians(props.medians,new Ground(city));
+for(const name of ['position','normal','uv','color']) {
+  assert.ok(medians.geometry.attributes[name].array.every(Number.isFinite));
+}
+const outline=[[0,0],[0,4],[0,4],[.36,4],[.36,0],[0,0]];
+for(const points of [outline,outline.slice().reverse()]) {
+  const sample=buildMedians([points],{heightAt:()=>0});
+  sample.geometry.computeBoundingBox();
+  const {min,max}=sample.geometry.boundingBox;
+  assert.ok(min.x>=0 && Math.abs(max.x-.36)<1e-6 && Math.abs(max.y-.18)<1e-6);
+  assert.ok(sample.geometry.attributes.normal.getY(0)>.99);
+}
 const ray = new THREE.Raycaster();
 function onRoad(x,y) {
   ray.set(new THREE.Vector3(x,y,100),new THREE.Vector3(0,0,-1));

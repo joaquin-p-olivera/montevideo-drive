@@ -13,7 +13,7 @@ export function streetElevation([id,plane,finish,tint,levels,trim,doors,lower,up
     const face=finish===BRICK ? .15 : .13;
     const edge=finish===BRICK ? 0xbeb8a9 : cream;
     // Commercial use in the export. No tenant or branding inferred.
-    const shop=[904,1151,438].includes(id);
+    const shop=[904,1151].includes(id);
     const framed=trim==='frame';
     box(w/2,bottom,0,w,top-bottom-.045,2*face,tint,finish);
     // Extend only to the measured eave. A sloping flashing hides the

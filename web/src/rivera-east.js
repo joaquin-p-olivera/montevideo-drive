@@ -3,7 +3,9 @@
 import { BRICK, METAL, RAIL, GRILLE, SHUTTER } from './exterior.js';
 
 const sand=0xc7bba7, ivory=0xd5d0c0, graphite=0x464744, zinc=0x777b78;
+import { turquoise } from './velazco.js';
 export const riveraEast = [
+  [131,78.73,375.93,77.41,381.52,8.31,turquoise,-1,7.83],
   [597,200.95,87.32,196.32,120.23,13.56,assemblyHall,1,13.55],
   [597,196.32,120.23,176.14,118.1,13.55,passage,1,13.65],
   [900,83.03,100.32,81.98,111.79,13.38,recesses,1,13.30],

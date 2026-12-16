@@ -149,6 +149,15 @@ export function buildPalms(palms) {
     if (!mine.length) return;
     // trunk: unit height, slightly flared base; scaled per palm to its height
     const trunkGeo = new THREE.CylinderGeometry(sp.tr * 0.85, sp.tr * 1.15, 1, 10, 4).translate(0, 0.5, 0);
+    // Keep the same triangle budget. Compress the bottom ring interval
+    // to put the root flare at the pavement, not halfway up the shaft.
+    const shaft=trunkGeo.attributes.position;
+    for(let i=0;i<shaft.count;i++) {
+      const h=shaft.getY(i), angle=Math.atan2(shaft.getZ(i),shaft.getX(i));
+      const flare=h===0 ? 1.44+.13*Math.cos(4*angle+.4) : 1;
+      shaft.setXYZ(i,shaft.getX(i)*flare,h===.25?.055:h,shaft.getZ(i)*flare);
+    }
+    trunkGeo.computeVertexNormals();
     const trunk = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: sp.trunk, map:bark, roughness: 0.95 }), mine.length);
     const crownGeo = crownGeometry(sp.n, sp.rise, sp.droop, sp.width, 0.5);
     const leafMat = new THREE.MeshStandardMaterial({ vertexColors:true, color: sp.leaf, map: sp.fan ? tex.fan : tex.pin, alphaTest: 0.34,
@@ -163,6 +172,12 @@ export function buildPalms(palms) {
     if (sp.skirt) {
       // dry fronds hanging under the crown (Washingtonia "petticoat")
       const sg = new THREE.CylinderGeometry(sp.tr * 2.2, sp.tr * 2.7, 1, 12, 1, true).translate(0, -0.5, 0);
+      const tips=sg.attributes.position;
+      for(let j=0;j<tips.count;j++) {
+        const a=Math.atan2(tips.getZ(j),tips.getX(j));
+        if(tips.getY(j)<-.5) tips.setY(j,-.83+.16*Math.sin(a*5)+.12*Math.cos(a*3));
+      }
+      sg.computeVertexNormals();
       skirt = new THREE.InstancedMesh(sg, new THREE.MeshStandardMaterial({ color: 0x93714b, map:dry, alphaTest:.5, roughness: 1, side: THREE.DoubleSide }), mine.length);
     }
     mine.forEach(([x, y, z, h], i) => {

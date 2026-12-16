@@ -1,6 +1,15 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
+// Approximate solid angle in steradians. Preserve close shop windows,
+// including narrow ones. Distant edge-on windows retain sky illumination
+// but can fade out the separate planar pass before the distance cutoff.
+export function planarStrength(distance,solidAngle) {
+  const {smoothstep}=THREE.MathUtils;
+  const small=1-smoothstep(solidAngle,.028,.048);
+  return (1-smoothstep(distance,20,36))*(1-small*smoothstep(distance,14,21));
+}
+
 // The survey batches all windows into one mesh. Share one low-resolution
 // planar reflection across nearby panes on the same building line.
 export function shopReflections(scene, camera, glazing, surroundings) {
@@ -71,7 +80,7 @@ export function shopReflections(scene, camera, glazing, surroundings) {
   let previousPane;
   return renderer => {
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-    let selected, distance = 36, best=0;
+    let selected, visibility=0, best=0;
     for (const pane of panes) {
       eye.subVectors(camera.position, pane.sphere.center);
       if (eye.dot(pane.axis) <= .2 || !frustum.intersectsSphere(pane.sphere)) continue;
@@ -80,11 +89,12 @@ export function shopReflections(scene, camera, glazing, surroundings) {
       // Estimate projected area. Retain a nearly tied storefront so two
       // neighbouring panes cannot keep stealing the mirror from each other.
       const weight=pane.area*eye.dot(pane.axis)/(d*d*d);
-      const score=weight*(pane===previousPane?1.18:1)*(1-THREE.MathUtils.smoothstep(d,20,36));
-      if (score>best) { selected=pane; distance=d; best=score; }
+      const fade=planarStrength(d,weight);
+      const score=weight*(pane===previousPane?1.18:1)*fade;
+      if (score>best) { selected=pane; visibility=fade; best=score; }
     }
     previousPane=selected;
-    strength.value = 1 - THREE.MathUtils.smoothstep(distance, 20, 36);
+    strength.value=visibility;
     if (!selected) return;
     mirror.position.copy(selected.sphere.center);
     mirror.quaternion.setFromUnitVectors(front, selected.axis);

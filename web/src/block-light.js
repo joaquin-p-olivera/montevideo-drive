@@ -59,22 +59,38 @@ const ambient = /* glsl */ `
   // A horizontal soffit sees more of this patch than a vertical wall.
   float down=max(0.,-blockFacing.y);
   float facingGround=.5*(1.-blockFacing.y);
-  vec3 streetReturn=texture2D(blockLight,horizonUV+blockFacing.xz*2.8/blockSize).rgb;
+  // Horizontal pavement already has its irradiance sample. Only spread
+  // the footprint for surfaces that can actually see the ground.
+  vec3 streetReturn=localLight.rgb;
+  vec3 crossBounce=vec3(0.);
   // Integrate a broader patch in front of vertical walls. At higher
   // floors the footprint of the diffuse lobe spreads along the street.
   if(vertical>.25 && altitude<18.) {
     vec2 tangent=vec2(-blockFacing.z,blockFacing.x);
     vec2 span=tangent*min(5.,2.+.3*altitude)/blockSize;
     vec2 patchUV=horizonUV+blockFacing.xz*3.6/blockSize;
-    vec3 adjacent=texture2D(blockLight,patchUV-span).rgb+texture2D(blockLight,patchUV+span).rgb;
-    streetReturn=.46*streetReturn+.27*adjacent;
+    vec4 front=texture2D(blockLight,patchUV);
+    vec4 leftPatch=texture2D(blockLight,patchUV-span);
+    vec4 rightPatch=texture2D(blockLight,patchUV+span);
+    streetReturn=.46*front.rgb+.27*(leftPatch.rgb+rightPatch.rgb);
+    // Approximate light from a sunny opening along a shaded street.
+    // Keep each patch's wall colour and suppress it under intervening
+    // foliage. The receiver attenuates the return at the wall foot.
+    vec3 spill=max(vec3(0.),streetReturn-localLight.rgb);
+    float leaves=.5*front.a+.25*(leftPatch.a+rightPatch.a);
+    crossBounce=spill*(.12+.24*enclosure)*(1.-.73*leaves);
+    // Deep eaves receive a warm return but see little overhead sky.
+    openSky*=1.-down*(.31+.28*enclosure);
   }
   float groundReach=1.-smoothstep(1.5,18.,altitude);
   float toe=(1.-smoothstep(.0,1.25,altitude))*vertical;
   // Attenuate only skylight. Keep direct shadows, street lamps and
   // storefront emission independent of the indirect lighting estimate.
   reflectedLight.indirectDiffuse *= (.16+.84*openSky)*(1.-.36*toe-.15*toe*toe*toe);
-  reflectedLight.indirectSpecular *= .27+.73*openSky;
+  float blockContact=1.-smoothstep(.02,.32,altitude);
+  float blockJoint=blockContact*vertical*(1.-.72*blockNight);
+  reflectedLight.indirectDiffuse*=1.-.31*blockJoint;
+  reflectedLight.indirectSpecular *= (.27+.73*openSky)*(1.-.22*blockJoint);
   vec3 blockBounce=blockSun*localLight.rgb*(.064+.36*vertical);
   // Ground return on shaded fronts. Cooler under a canopy, warmer on
   // sunny paving. The horizon suppresses this term in enclosed courtyards.
@@ -83,6 +99,10 @@ const ambient = /* glsl */ `
   blockBounce+=blockSun*localLight.rgb*vertical*.12*(1.-openSky);
   blockBounce+=blockSun*((.39+.18*enclosure)*streetReturn+.51*returnTint*openSky)*facingGround;
   blockBounce+=returnTint*.38*down*openSky*(1.-blockNight);
+  blockBounce+=blockSun*crossBounce*vertical;
+  // A small cool sky component remains in deep night shadows. Avoid
+  // raising the black level of the road or the contact at the curb.
+  blockBounce+=vec3(.005,.007,.012)*blockNight*vertical*(1.-openSky);
   reflectedLight.indirectDiffuse += diffuseColor.rgb*blockBounce*groundReach*(1.-.54*toe);
 
 `;
@@ -106,6 +126,11 @@ const reflection = /* glsl */ `
     float glancing = pow(1.-clamp(dot(viewRay,blockNormal),0.,1.),4.);
     float visibility = (1.-smoothstep(17.,42.,length(blockEye))) * blockCoverage;
     float amount = visibility * (.39+.46*glancing) * (1.-.48*blockNight);
+    #ifdef CAR_COAT
+      // Clear coat reflects more toward the grazing shoulder. Retain
+      // more of the base paint over dull, dusty rocker panels.
+      amount*=mix(.64,1.52,glancing)*(1.-.48*smoothstep(.29,.61,roughnessFactor));
+    #endif
     // A dusty pane reflects less detail at normal incidence.
     amount*=1.-.34*roughnessFactor*(1.-glancing);
     outgoingLight = mix(outgoingLight,image,amount);
@@ -141,6 +166,7 @@ export function lightBlock(material, uniforms, kind) {
     if (kind==='matte' || kind==='leaves') return;
     const coverage = {wall:'facadeWin*.64',glass:'.62',paint:'.42',window:'.89',panel:'panelGlass*.89'}[kind];
     shader.fragmentShader = `
+      ${kind==='paint' ? '#define CAR_COAT' : ''}
       uniform samplerCube blockReflection;
       uniform vec3 blockOrigin;
     ` + shader.fragmentShader.replace('#include <opaque_fragment>',`

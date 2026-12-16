@@ -1,3 +1,4 @@
+import {planarStrength} from '../src/shop-reflections.js';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { skyObstruction } from '../src/block-light.js';
@@ -80,6 +81,11 @@ windows.geometry.attributes.exposedGlass.setX(1,0);
 windows.count=0;
 const shader={...THREE.ShaderLib.standard,uniforms:{}};
 cars.glass.onBeforeCompile(shader);
+for(const token of ['crossBounce','float blockJoint=','leftPatch.a','rightPatch.a'])
+  assert.ok(shader.fragmentShader.includes(token),token);
+// Pavement declares contact before aomap_fragment. Both injections
+// live in main(), so this must remain unique when Ultra is active.
+assert.doesNotMatch(shader.fragmentShader,/float (contact|joint)\s*=/);
 const map=shader.uniforms.blockReflection;
 const sky = new THREE.Texture();
 const camera = new THREE.PerspectiveCamera();
@@ -183,3 +189,18 @@ assert.ok(leaves.fragmentShader.indexOf('RE_Direct( directLight,',shadow)>transm
 assert.ok(!silhouette.fragmentShader.includes('forwardScatter'));
 for(const s of [leaves,silhouette]) assert.match(s.vertexShader,/leafWorld/);
 console.log('Close shadow, temporal reset, stable projection, shared canopy wind OK');
+
+// Close, grazing, distant and large panes. The pass must fade smoothly
+// even when the largest projected opening changes during an approach.
+assert.equal(planarStrength(12,.004),1);
+assert.equal(planarStrength(24,.017),0);
+assert.ok(planarStrength(24,.058)>.8);
+assert.equal(planarStrength(36,.12),0);
+for(const angle of [.002,.03,.04,.08]) {
+  let previous=1;
+  for(let d=1;d<40;d+=.1) {
+    const amount=planarStrength(d,angle);
+    assert.ok(amount<=previous && previous-amount<.024);
+    previous=amount;
+  }
+}
