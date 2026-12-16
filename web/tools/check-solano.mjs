@@ -353,7 +353,15 @@ assert.equal(pruneSolanoHouses(yards).garages.length-adjusted.garages.length,7);
 assert.equal(adjusted.fences.filter(p=>p[6]===3).length,4);
 assert.equal(adjusted.fences.filter(p=>p[6]===5).length,6);
 assert.equal(pruneSolanoHouses(yards,returnOnly,ground).fences.filter(p=>p[6]===5).length,1);
-assert.equal(adjusted.gates.length,pruneSolanoHouses(yards).gates.length-7);
+assert.equal(adjusted.gates.length,pruneSolanoHouses(yards).gates.length-6);
+const yard1071=pruneSolanoHouses(yards,[{userData:{solanoAnchors:[1071]}}],ground);
+const axisT=([x,y])=>(x+33.72234)*.80540968+(y-116.12997)*.59271852;
+assert.ok(Math.abs(axisT(yard1071.gates.at(-1))-68)<.01);
+assert.equal(yard1071.gates.at(-1)[4],1.5);
+for(const f of yard1071.fences.slice(-5)) {
+  assert.ok(f.every(Number.isFinite));
+  assert.ok(axisT(f.slice(3))<67.26 || axisT(f)>68.74);
+}
 for(const id of [1230,1232]) {
   const yard=pruneSolanoHouses(yards,[{userData:{solanoAnchors:[id]}}],ground);
   const original=pruneSolanoHouses(yards);

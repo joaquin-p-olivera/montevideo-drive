@@ -292,6 +292,17 @@ export function pruneSolanoHouses(houses, surveyed = [], ground) {
       out.fences.push([...edge(a),...edge(b),0,.78,.74,.65]);
     out.gates.push([...edge(l+4.94),angle-Math.PI/2-.097,3.25,1]);
   }
+  if (anchors.includes(1071)) {
+    // Recessed yard east of the narrow house on Verdi. The 2020 view
+    // (1166591350420680) shows ironwork over masonry. Keep the path to
+    // the municipal entrance at t=68 clear of both fence and shrubs.
+    const edge=t=>at(-7.69+.022*(t-66.5),t);
+    for (const [a,b] of [[66.5,67.25],[68.75,78.96]])
+      out.fences.push([...edge(a),...edge(b),0,.78,.75,.69]);
+    out.gates.push([...edge(68),angle-Math.PI/2+.022,1.5,0]);
+    for (const [a,b,height] of [[69.2,71.6,1.36],[72,74.2,1.16],[74.4,75.9,1.42]])
+      out.fences.push([...at(-8.48,a),...at(-8.48,b),6,.38,.42,.28,height]);
+  }
   if (anchors.includes(1050)) {
     // Mapillary 464049454858865: vehicle gate under the canopy, central
     // low sill and a narrower gate on the opposite side.
