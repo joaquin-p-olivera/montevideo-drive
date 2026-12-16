@@ -1,4 +1,4 @@
-"""Matched Ultra views for a local or baseline public build, including pedestrians."""
+"""Matched desktop views for a local or baseline public build, including pedestrians."""
 import argparse
 import base64
 import json
@@ -75,7 +75,10 @@ DISTRICT = {
 }
 
 
+# Additional control views, excluded from the standard circuit so that
+# the order of updates and reflection refreshes stays comparable.
 ENTRANCES = {
+    "noche_seca": "app.weather('clear',23.75);app.hour(23.75);" + eye(-89,191,2,-85,210,2.3),
     "86": eye(-493.90, 439.07, 2.1, -485.56, 443.97, 1.68),
     "183": eye(-439.61, 443.89, 2.1, -433.75, 434.98, 3.01),
     "239": eye(-503.48, 393.31, 2.1, -508.52, 401.84, 1.73),
@@ -103,6 +106,7 @@ def capture(root, out, district=False):
             Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);""")
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        page.on("console", lambda m: errors.append(m.text) if "Using original Buceo walls" in m.text else None)
         page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
         page.on("requestfailed", lambda r: errors.append(f"{r.failure} {r.url}"))
         quality = os.getenv("PE_QUALITY", "ultra")

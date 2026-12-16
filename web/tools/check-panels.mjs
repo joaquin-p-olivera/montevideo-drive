@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { buildBuildingDetails } from '../src/bdetails.js';
 import { decodeCity } from '../src/data.js';
-import { validateCuts, panelLevels, capAbove } from '../src/panels.js';
+import { validateCuts, panelLevels, capAbove, batchRanges } from '../src/panels.js';
 import { matchedElevations } from '../src/solano.js';
 import { panelData } from './panel-data.mjs';
 
@@ -55,6 +55,17 @@ const meshes=doc.meshes[0].primitives.map((prim,i)=>{
   assert.equal(next*3,idx.count);
   return new THREE.Mesh(new THREE.BufferGeometry().setIndex(new THREE.BufferAttribute(indices,1)));
 });
+const copy=structuredClone(panels);
+batchRanges(copy,meshes);
+const total=meshes.reduce((n,m)=>n+m.geometry.index.count/3,0);
+let cursor=0;
+for(const r of copy.flatMap(p=>[...p.near,...p.far]).sort((a,b)=>a.firstTriangle-b.firstTriangle)) {
+  assert.equal(r.primitive,0);
+  assert.equal(r.firstTriangle,cursor);
+  cursor+=r.count;
+}
+assert.equal(cursor,total);
+assert.throws(()=>batchRanges([{near:[{primitive:0,firstTriangle:0,count:total}],far:[]}],meshes),/Invalid/);
 const update=panelLevels(panels,meshes,84);
 function step(dx,level){
   update(first.center.clone().add(new THREE.Vector3(dx,0,0)));
