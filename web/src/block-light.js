@@ -139,6 +139,18 @@ const reflection = /* glsl */ `
     // as fine reflected mullions slide past the pixel centres.
     float footprint=smoothstep(6.,36.,length(blockEye));
     vec3 image = textureLod(blockReflection,lookup,blockBlur+.92*footprint).rgb;
+    #ifdef BLEND_STREET
+      if(streetBlend<1.){
+        // Reproject each cube from its own centre to keep nearby
+        // reflected mullions attached to their side of the street.
+        vec3 oldOffset=blockPos-previousOrigin;
+        float oldRadius=max(16.,length(oldOffset)+3.);
+        float k=dot(oldOffset,reflected);
+        float t=sqrt(k*k+oldRadius*oldRadius-dot(oldOffset,oldOffset))-k;
+        vec3 oldImage=textureLod(previousStreet,oldOffset+t*reflected,blockBlur+.92*footprint).rgb;
+        image=mix(oldImage,image,smoothstep(0.,1.,streetBlend));
+      }
+    #endif
     float glancing = pow(1.-clamp(dot(viewRay,blockNormal),0.,1.),4.);
     float visibility = (1.-smoothstep(reflectionStart,reflectionEnd,length(blockEye))) * blockCoverage;
     float amount = visibility * (.39+.46*glancing) * (1.-.48*blockNight);
@@ -157,7 +169,9 @@ export function lightBlock(material, uniforms, kind) {
   material.userData.liveSky=true;
   const previous = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => key+'|block-light:'+kind;
+  // Restrict the second sampler to materials with room on WebGL2.
+  const blend=!!uniforms.streetBlend && ['glass','paint','window'].includes(kind);
+  material.customProgramCacheKey = () => key+'|block-light:'+kind+':'+blend;
   material.onBeforeCompile = (shader, renderer) => {
     previous.call(material, shader, renderer);
     Object.assign(shader.uniforms,uniforms);
@@ -184,6 +198,7 @@ export function lightBlock(material, uniforms, kind) {
     shader.fragmentShader = `
       ${kind==='paint' ? '#define CAR_COAT' : ''}
       ${['shop','panel','window','wall'].includes(kind) ? '#define ARCHITECTURAL_GLASS' : ''}
+      ${blend ? '#define BLEND_STREET\n uniform samplerCube previousStreet; uniform vec3 previousOrigin; uniform float streetBlend;' : ''}
       uniform samplerCube blockReflection;
       uniform vec3 blockOrigin;
     ` + shader.fragmentShader.replace('#include <opaque_fragment>',`

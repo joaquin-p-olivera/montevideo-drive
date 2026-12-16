@@ -1,5 +1,7 @@
 # Exteriores de Buceo
 
+[Buceo en movimiento, recorridos pareados y diagnóstico de Ultra](movimiento/)
+
 [Buceo a mediodía, siete cámaras y prueba de nitidez a escala reducida](dia/)
 
 [Faros al conducir y al bajar del auto, Rivera a las 21:30](faros/)

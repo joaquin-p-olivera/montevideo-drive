@@ -24,7 +24,7 @@ export class UltraUpdates {
     this.ready=false;
   }
 
-  update(camera, environment, center, dt, pressure=false) {
+  update(camera, environment, center, dt, pressure=false, passing=false) {
     const reset=!this.ready || this.environment!==environment ||
       !this.projection.equals(camera.projectionMatrix);
     const moved=reset || !this.view.equals(camera.matrixWorldInverse);
@@ -55,7 +55,7 @@ export class UltraUpdates {
       this.farEye.copy(camera.position);
     }
     // The street mirror includes traffic. Refresh it between far-shadow
-    // updates at rest. The shop layer only includes buildings, sky and streets.
+    // updates at rest. Only refresh idle shop panes faster for nearby traffic.
     // Both mirrors run before shadows, so refresh again after a lighting cut.
     this.wet=moved || this.prime || this.wetAge>=.08 || (!this.far && this.wetAge>=.04);
     if (this.wet) this.wetAge=0;
@@ -66,7 +66,7 @@ export class UltraUpdates {
       ? this.glassEye.distanceToSquared(camera.position)>=.0005**2 ||
         Math.abs(this.glassRotation.dot(camera.quaternion))<=glassRotationLimit
       : moved;
-    this.glass=reset || this.prime || this.glassAge>=.5 || glassMoved;
+    this.glass=reset || this.prime || this.glassAge>=(passing ? .08 : .5) || glassMoved;
     if (this.glass) {
       this.glassAge=0;
       this.glassEye.copy(camera.position);

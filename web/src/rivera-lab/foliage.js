@@ -33,7 +33,7 @@ export function secondaryForks(geometry) {
 
 // Preserve gaps between leaves when mipmapping a photographic silhouette.
 // The local branch scan has 55% occupancy against sky, median RGB 79/91/41.
-export function vegetation(scene,local) {
+export function vegetation(scene,local,production=false) {
   if(local){
     local.colorSpace=THREE.SRGBColorSpace;
     local.anisotropy=4;
@@ -53,7 +53,14 @@ export function vegetation(scene,local) {
     // The April source contains gold highlights. Neutralise them before
     // applying summer species tints and the existing transmission shader.
     if(local) mat.color.setRGB(.68,.94,1.28);
+    else if(production) mat.color.setRGB(1.08,1.1,1.04);
     else mat.color.setRGB(1.48,1.33,.94);
     mat.roughness=.73;
+    if(production) {
+      for(const m of [mat,mesh.customDepthMaterial]) {
+        m.defines={...m.defines, SOFT_FORKS:1};
+        m.needsUpdate=true;
+      }
+    }
   });
 }

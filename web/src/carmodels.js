@@ -193,7 +193,7 @@ function wheel(body, x, z, r, side, near) {
 
 // Build the fascias in local vehicle coordinates, before roundCorners
 // wraps both ends. Use the existing material batches for bulbs and trim.
-function fascia({t,type,l,width,shoulder,low,body,front,rear,plate,paint}) {
+function fascia({t,type,l,width,shoulder,low,body,front,rear,plate,paint,detail}) {
   const utility=t.bed || t.box, tall=utility || type==='suv';
   const chrome=[.33,.36,.4], smoked=[.044,.055,.066], red=[.26,.004,.007];
   const running=[.92,.96,1], amber=[.78,.22,.015];
@@ -264,6 +264,24 @@ function fascia({t,type,l,width,shoulder,low,body,front,rear,plate,paint}) {
         body.push(strip(seam,seam.map(([x,y,z])=>[x,y,z+.019]),s<0,TRIM));
       }
     }
+    if(detail && !nose) {
+      // Recess around the registration panel. A small stamped handle
+      // and an unbranded oval medallion break up the broad tailgate.
+      const surround=[[.32,low+.11],[.376,low+.236],[.29,low+.292],
+        [-.29,low+.292],[-.376,low+.236],[-.32,low+.11]];
+      inset(body,surround,.065,smoked);
+      bar(low+.282,.555,.012,.072,chrome);
+      const badge=(r,d,c)=>body.push(part(new THREE.CircleGeometry(r,16)
+        .scale(1,.66,1).rotateY(-Math.PI/2).translate(at(d),h-.095,0),c));
+      badge(.061,.064,SILVER);
+      badge(.046,.067,smoked);
+      for(const side of [-1,1]) {
+        // Split diffuser below the reflector, inset rather than luminous.
+        inset(body,[[.31,low+.02],[.57,low+.02],[.54,low+.082],[.35,low+.077]],.081,chrome,side);
+        inset(body,[[.329,low+.029],[.551,low+.029],[.531,low+.071],[.36,low+.066]],.084,BLACK,side);
+        for(let j=0;j<3;j++) body.push(box(.055,.066,.017,at(.057),low+.022,side*(.08+j*.083),TRIM));
+      }
+    }
     const plateY=low+(nose?.216:.178);
     body.push(box(.039,.158,.55,at(.077),plateY,0,TRIM));
     plate.push(new THREE.PlaneGeometry(.514,.122).rotateY(s*Math.PI/2).translate(at(.098),plateY,0));
@@ -292,6 +310,16 @@ function fascia({t,type,l,width,shoulder,low,body,front,rear,plate,paint}) {
           const len=(z1-z0)*.43;
           body.push(box(.008,.008,len,at(.055),h-.064-i*.022,side*(z1-.039-len/2),[.11,.005,.006]));
         }
+      }
+      if(detail && !nose){
+        // Wrap a second light guide up the outboard shoulder. Leave a
+        // dark gap for the tailgate seam and a separate reversing light.
+        const a=z1-.058;
+        inset(rear,[[a,y+.047],[a+.031,y+.047],[a+.031,h-.036],[a,h-.046]],
+          .068,[.86,.009,.006],side);
+        inset(body,[[z0+.044,h-.09],[z0+.137,h-.085],[z0+.137,h-.064],[z0+.044,h-.068]],
+          .064,[.6,.59,.53],side);
+        body.push(box(.021,.135,.013,at(.061),h-.091,side*(z0+.174),TRIM));
       }
       const band=y+.019;
       inset(lens,[[z0+.016,band],[z1-.012,band+rise],[z1-.012,band+rise+.023],[z0+.016,band+.022]],
@@ -342,7 +370,7 @@ function roundCorners(g, t) {
 
 // Local +X is forward. Separate glass panels keep their tint when the
 // instanced paint color changes. The far version keeps the same silhouette.
-export function buildCarModel(type, near = true) {
+export function buildCarModel(type, near = true, detail = false) {
   const t = CAR_TYPES[type],
     l = t.L / 2,
     w = t.W / 2;
@@ -576,7 +604,16 @@ export function buildCarModel(type, near = true) {
   const rearAt = (f) => deck(back).map((p, j) => p.map((v, k) => v + (top(roofRear)[j][k] - v) * f));
   join(paint, rearAt(0), rearAt(0.1));
   join(body, rearAt(0.1), rearAt(0.154));
-  join(t.box ? paint : glass, rearAt(0.154), rearAt(0.884));
+  if(detail && near && !t.box) {
+    // Bow the rear glass so the reflection rolls across the hatch as
+    // the camera passes a shop. Keep all perimeter stations fixed.
+    const fractions=[.154,.30,.53,.74,.884];
+    const panes=fractions.map(f=>rearAt(f).map(([x,y,z],j)=>{
+      const rise=Math.sin((f-.154)/.73*Math.PI)*(1-((j-2)/2)**2);
+      return [x-.024*rise,y+.012*rise,z];
+    }));
+    for(let i=1;i<panes.length;i++) join(glass,panes[i-1],panes[i]);
+  } else join(t.box ? paint : glass, rearAt(0.154), rearAt(0.884));
   join(body, rearAt(0.884), rearAt(0.94));
   join(paint, rearAt(0.94), rearAt(1));
   if (near && (type === 'suv' || type === 'wagon' || type === 'hatch')) {
@@ -592,7 +629,28 @@ export function buildCarModel(type, near = true) {
     paint.push(box(0.17, 0.052, roofWidth * 2, roofRear - 0.052, t.H - 0.046, 0, WHITE));
     rear.push(box(0.026, 0.027, 0.49, roofRear - 0.14, t.H - 0.058, 0, [0.55, 0.009, 0.009]));
   }
-  join(paint, top(roofRear), top(roofFront));
+  if(detail && (type==='suv' || type==='wagon')){
+    // Press the roof around two inset glass panels. Share every boundary
+    // across paint, rubber and glass. Keep the dark insert at both LODs.
+    const xs=near ? [0,.105,.126,.46,.492,.852,.874,1] : [0,.12,.86,1];
+    const zs=near ? [-1,-.83,-.70,-.666,0,.666,.70,.83,1] : [-1,-.68,0,.68,1];
+    const rows=xs.map(f=>zs.map(q=>{
+      const x=roofRear+f*(roofFront-roofRear);
+      const z=q*roofWidth;
+      // Match the straight segments across the existing windscreen seam.
+      const u=Math.abs(q);
+      const loss=near ? (u<.83 ? u*.83 : .83*.83+(u-.83)*1.83) : u;
+      const dome=Math.sin(f*Math.PI)*(1-u*u);
+      const inset=near && f>=.126 && f<=.852 && u<=.666 ? .009 : 0;
+      return [x,t.H-.05*loss+.022*dome-inset,z];
+    }));
+    for(let i=1;i<rows.length;i++) for(let j=1;j<zs.length;j++){
+      const x=(xs[i]+xs[i-1])*.5, z=Math.abs(zs[j]+zs[j-1])*.5;
+      const outer=z>.70 || x<.105 || x>.874;
+      const seal=near && (z>.666 || x<.126 || x>.852 || (x>.46 && x<.492));
+      join(outer ? paint : seal ? body : glass,rows[i-1].slice(j-1,j+1),rows[i].slice(j-1,j+1));
+    }
+  } else join(paint, top(roofRear), top(roofFront));
   if (near && type === 'sedan') {
     rear.push(box(0.025, 0.028, 0.38, back - 0.032, shoulder(back) + 0.05, 0, [0.52, 0.009, 0.009]));
     body.push(box(0.035, 0.055, 0.415, back - 0.009, shoulder(back) + 0.045, 0, BLACK));
@@ -634,7 +692,7 @@ export function buildCarModel(type, near = true) {
   }
   panel(windshield, l);
   if (near) {
-    fascia({t,type,l,width,shoulder,low,body,front,rear,plate,paint});
+    fascia({t,type,l,width,shoulder,low,body,front,rear,plate,paint,detail});
   } else {
     // Far lamps and trim only need their exposed faces. Place each
     // plane at the original box face before wrapping the corners.

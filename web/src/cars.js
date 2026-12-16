@@ -61,13 +61,13 @@ function splitModel(root) {
 // Montevideo-like fleet built procedurally (carmodels.js); the Kenney models remain as a fallback.
 const PROCEDURAL = { sedan: 'sedan', suv: 'suv', van: 'van', truck: 'pickup', taxi: 'hatch', hatch: 'hatch', wagon: 'wagon' };
 
-export async function loadCarModels(base = './models') {
+export async function loadCarModels(base = './models', detail = false) {
   if (!location.search.includes('kenney')) {
     const models = {};
     preparePlates(carMaterials.plate);
     for (const name of CAR_MODELS) {
-      models[name] = buildCarModel(PROCEDURAL[name]);
-      models[name].far = buildCarModel(PROCEDURAL[name], false);
+      models[name] = buildCarModel(PROCEDURAL[name], true, detail);
+      models[name].far = buildCarModel(PROCEDURAL[name], false, detail);
     }
     console.info('[cars] procedural models', Object.keys(models).join(', '));
     return models;

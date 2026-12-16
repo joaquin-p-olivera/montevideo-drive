@@ -120,7 +120,7 @@ export function shopReflections(scene, camera, glazing, surroundings) {
   const eye = new THREE.Vector3();
   const front = new THREE.Vector3(0,0,1);
   let previousPane;
-  return renderer => {
+  const draw = renderer => {
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     let selected, visibility=0, best=0;
     for (const pane of panes) {
@@ -152,4 +152,30 @@ export function shopReflections(scene, camera, glazing, surroundings) {
     projection.copy(mirror.material.uniforms.textureMatrix.value)
       .multiply(matrix.copy(mirror.matrixWorld).invert());
   };
+  // Keep the half-second idle cache unless a moving vehicle can cross
+  // the active window. A cold mirror still waits for normal selection.
+  draw.seesTraffic = cars => {
+    if(!previousPane || !strength.value) return false;
+    const p=previousPane.sphere.center;
+    return cars.some(({body,v})=>body && Math.abs(v)>.05 &&
+      (body.x-p.x)**2+(body.y+p.z)**2 < 34**2);
+  };
+  return draw;
+}
+
+// Reuse the ordinary scene and its packed per-frame instance matrices.
+// Never add another reflector or a mesh sampling this planar target.
+export function reflectStreetLife(props,traffic,player) {
+  for(const mesh of props){
+    if(!mesh.userData.instanceLOD?.near) continue;
+    if(/^(tree-(trunks|crowns)|vehicle-(body|paint|glass|front|rear)|street-containers)$/.test(mesh.name))
+      mesh.layers.enable(2);
+  }
+  for(const mesh of traffic) {
+    if(mesh.name!=='vehicle-contact')
+      mesh.layers.enable(2);
+  }
+  player.traverse(mesh=>{
+    if(mesh.isMesh && mesh.castShadow) mesh.layers.enable(2);
+  });
 }
