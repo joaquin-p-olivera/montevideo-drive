@@ -1,0 +1,152 @@
+name: Regional photo campaign
+on:
+  pull_request:
+    paths:
+      - .github/workflows/regional-campaign.yml
+      - .github/actions/photo-inputs/**
+      - pipeline/regional_campaign*.py
+      - pipeline/campaign_tests/**
+  workflow_dispatch:
+    inputs:
+      baseline_run:
+        description: Certified backup run
+        default: '49661494621'
+        required: true
+      revision:
+        description: Approved world revision
+        default: '4caf77b4207762fb8e55f5fdc49f3ff449a0a86b8276d135b89c4d00ef3c92d1'
+        required: true
+      index_run:
+        description: Regional street fronts run with the frozen survey queue
+        default: '49698643320'
+        required: true
+      prior_run:
+        description: Prior measurements used for that queue (empty for a fresh index)
+        default: '49697890387'
+      resume_run:
+        description: Optional campaign run with matching checkpoints
+      limit:
+        description: Maximum selected photos per new sector (1 to 100)
+        default: '24'
+        required: true
+permissions:
+  contents: read
+  actions: read
+env:
+  PYTHONPATH: pipeline
+  OPENBLAS_NUM_THREADS: '1'
+  BASELINE: ${{ inputs.baseline_run || '49661494621' }}
+  REVISION: ${{ inputs.revision || '4caf77b4207762fb8e55f5fdc49f3ff449a0a86b8276d135b89c4d00ef3c92d1' }}
+  INDEX_RUN: ${{ inputs.index_run || '49698643320' }}
+  PRIOR: ${{ github.event_name == 'pull_request' && '49697890387' || inputs.prior_run }}
+  LIMIT: ${{ inputs.limit || '24' }}
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install numpy scipy shapely pyproj geopandas rasterio pillow
+          python -m unittest discover -s pipeline/campaign_tests -v
+          python -m unittest discover -s pipeline/fronts_tests
+          python -m unittest discover -s pipeline/mapillary_tests
+  survey:
+    needs: offline
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/de-photo-campaign')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/photo-inputs
+        with:
+          token: ${{ github.token }}
+      - name: Find matching prior checkpoint archive
+        id: resume
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESUME: ${{ inputs.resume_run }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          if [[ "$GITHUB_RUN_ATTEMPT" -gt 1 ]]; then RESUME="$GITHUB_RUN_ID"; fi
+          if [[ -n "$RESUME" ]]; then
+            [[ "$RESUME" =~ ^[0-9]+$ ]]
+            name="photo-checkpoints-$SHARD"
+            available=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RESUME/artifacts?per_page=100" --jq "any(.artifacts[]; .name==\"$name\" and .expired==false)")
+            if [[ "$available" == true ]]; then echo "run=$RESUME" >> "$GITHUB_OUTPUT"; fi
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.resume.outputs.run != ''
+        with:
+          name: photo-checkpoints-${{ matrix.shard }}
+          run-id: ${{ steps.resume.outputs.run }}
+          github-token: ${{ github.token }}
+          path: data/state
+      - name: Measure missing owners
+        env:
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          args=()
+          if [[ -n "$PRIOR" ]]; then args=(--observations data/prior/observations.json); fi
+          python pipeline/regional_campaign.py scan --world data/world --revision "$REVISION" --index data/seed/index/index.json --state data/state --shards 4 --shard "$SHARD" --limit "$LIMIT" "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('data/state/**/*.json') != ''
+        with:
+          name: photo-checkpoints-${{ matrix.shard }}
+          path: data/state
+          overwrite: true
+          retention-days: 30
+  collect:
+    needs: survey
+    if: always() && !cancelled() && needs.survey.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/photo-inputs
+        with:
+          token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: photo-checkpoints-*
+          merge-multiple: true
+          path: data/state
+      - name: Verify all receipts and refresh front coverage
+        run: |
+          args=()
+          if [[ -n "$PRIOR" ]]; then args=(--observations data/prior/observations.json); fi
+          python pipeline/regional_campaign.py collect --world data/world --revision "$REVISION" --index data/seed/index/index.json --state data/state --limit "$LIMIT" --out data/result "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('data/result/progress.json') != ''
+        with:
+          name: photo-campaign-progress
+          path: data/result/progress.json
+          overwrite: true
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional-wall-measurements
+          path: data/result/observations.json
+          overwrite: true
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional-street-fronts
+          path: |
+            data/result/index
+            data/result/progress.json
+          overwrite: true
+          retention-days: 30
