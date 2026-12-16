@@ -53,7 +53,8 @@ function cameraCells(src, n, distance) {
 }
 
 export class InstanceCuller {
-  constructor() {
+  constructor(stableLevels=false) {
+    this.levelEye=stableLevels ? new THREE.Vector3() : null;
     this.items = [];
     this.lastView = null;
     this.frustum = new THREE.Frustum();
@@ -100,6 +101,14 @@ export class InstanceCuller {
     // The source transforms here are static. Animated traffic and people
     // are culled separately, so a parked drone can reuse the packed buffers.
     if (!force && this.lastView?.equals(this.pv)) return;
+    // A shared one-metre dead band keeps both halves of every LOD pair
+    // in sync, even when a material batch is outside its candidate grid.
+    // Frustum, shadows and distance culling still use the true camera.
+    if(this.levelEye) {
+      const d=this.levelEye.distanceTo(camera.position);
+      if(!this.lastView || d>15) this.levelEye.copy(camera.position);
+      else if(d>1) this.levelEye.lerp(camera.position,1-1/d);
+    }
     if (!this.lastView) this.lastView=new THREE.Matrix4();
     this.lastView.copy(this.pv);
     this.frustum.setFromProjectionMatrix(this.pv);
@@ -111,12 +120,14 @@ export class InstanceCuller {
       const lod = mesh.userData.instanceLOD;
       const lim = it.fixedDistance ? it.maxDist : reach(it.maxDist), lim2 = lim * lim;
       const lod2 = lod ? lod.distance ** 2 : 0;
+      const eye=lod && this.levelEye || camera.position;
       const grid = it.grid;
       let ids, count = n;
       // If an LOD is reconfigured at runtime, fall back to the full scan
       // unless one of the current distance limits still fits the index.
       if (grid && (lim2 <= grid.distance**2 || (lod?.near && lod2 <= grid.distance**2))) {
-        ids = grid.cells.get(Math.floor(cx/grid.span) + 65536*Math.floor(cz/grid.span));
+        const origin=lod?.near && lod2<=grid.distance**2 ? eye : camera.position;
+        ids = grid.cells.get(Math.floor(origin.x/grid.span) + 65536*Math.floor(origin.z/grid.span));
         count = ids?.length ?? 0;
       }
       let k = 0, first = n, end = 0;
@@ -127,7 +138,7 @@ export class InstanceCuller {
         const dx = x - cx, dz = z - cz;
         const flat = dx*dx + dz*dz;
         if (flat > lim2) continue;
-        if (lod && lod.near !== (flat + (cy-y)**2 < lod2)) continue;
+        if (lod && lod.near !== ((x-eye.x)**2+(z-eye.z)**2+(eye.y-y)**2 < lod2)) continue;
         this.sphere.center.set(x, y, z);
         this.sphere.radius = radius[i] + it.margin;
         if (!this.frustum.intersectsSphere(this.sphere)) continue;

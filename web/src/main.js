@@ -461,7 +461,7 @@ async function main() {
   attachLampLight(scene);
   // per-instance culling of the static city-wide instanced meshes (moving traffic, people and signals excluded)
   if (params.has('test')) window.__scene = scene;
-  const culler = new InstanceCuller();
+  const culler = new InstanceCuller(look.lod);
   const dynamic = new Set([...traffic.meshes, ...people.meshes, ...lights.meshes]);
   scene.traverse((o) => { if (o.isInstancedMesh && !dynamic.has(o) && (o.count >= 32 || o.userData.instanceLOD)) culler.add(o); });
   const lastCull = new THREE.Vector3(1e9, 0, 0);
