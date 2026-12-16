@@ -36,6 +36,8 @@ export function shopReflections(scene, camera, glazing, surroundings) {
   const projection = new THREE.Matrix4();
   const strength = { value: 0 };
   const material = glazing.material;
+  // The block probe fills only the parts outside the active mirror.
+  material.userData.planarShop=true;
   const previous = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     previous.call(material, shader, renderer);
@@ -55,6 +57,7 @@ export function shopReflections(scene, camera, glazing, surroundings) {
       uniform vec4 reflectionPlane;
       uniform float reflectionStrength;
     ` + shader.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
+      float planarCoverage=0.;
       vec4 coord = reflectionProjection * vec4(paneWorld, 1.);
       float gap = abs(dot(reflectionPlane, vec4(paneWorld, 1.)));
       if (dot(paneAxis, reflectionPlane.xyz) > .995 && reflectionStrength > 0. && gap < .42 && coord.w > 0.) {
@@ -66,7 +69,8 @@ export function shopReflections(scene, camera, glazing, surroundings) {
         float incidence=clamp(normalize(vRay).z,0.,1.);
         float fresnel = (.145 + .61 * pow(1.-incidence,5.))*(.64+.36*centre);
         fresnel*=1.-.46*shopNight;
-        float k = reflectionStrength * fresnel * edgeFade.x * edgeFade.y * (1.-smoothstep(.1,.42,gap));
+        planarCoverage=reflectionStrength*edgeFade.x*edgeFade.y*(1.-smoothstep(.1,.42,gap));
+        float k=planarCoverage*fresnel;
         outgoingLight = mix(outgoingLight, texture2D(reflectionMap,uv).rgb, k);
       }
       #include <opaque_fragment>
