@@ -6,6 +6,7 @@ import { drivingCamera } from './driving-camera.mjs';
 import * as THREE from 'three';
 import { carGeometries } from './props.js';
 import { carMaterials } from './cars.js';
+import { ChassisMotion } from './chassis-motion.mjs';
 import { toThree } from './world.js';
 import { carBlocked, resolveCarMove } from './car-collision.mjs';
 
@@ -118,16 +119,23 @@ export class Car {
       const yellow = carMaterials.paint.clone(); yellow.color.set(0xf2b705);
       yellow.onBeforeCompile = carMaterials.paint.onBeforeCompile;
       yellow.customProgramCacheKey = carMaterials.paint.customProgramCacheKey.bind(carMaterials.paint);
-      if (model.paint) this.mesh.add(new THREE.Mesh(model.paint, yellow));
       if(model.running){
+        // Only models with independent wheels can articulate the body.
+        this.motion = new ChassisMotion(model.axles);
+        this.chassis = new THREE.Group();
+        this.chassis.pivot = new THREE.Vector3(0, model.running.radius, 0);
+        this.mesh.add(this.chassis);
         this.wheels=new RollingWheels(model,carMaterials.body,1);
         this.wheels.mesh.name='player-wheels';
         this.wheelDistance=0;
         this.mesh.add(this.wheels.mesh);
       }
+      const shell = this.chassis ?? this.mesh;
+      if (model.paint) shell.add(new THREE.Mesh(model.paint, yellow));
       for (const k of ['body','front','rear','glass','plate','contact']) if(model[k]){
         const part=k==='body' && model.running ? model.running.chassis : model[k];
-        this.mesh.add(new THREE.Mesh(part,carMaterials[k]));
+        const parent = k === 'contact' ? this.mesh : shell;
+        parent.add(new THREE.Mesh(part,carMaterials[k]));
       }
     }
     this.mesh.traverse((o) => {
@@ -169,6 +177,8 @@ export class Car {
     this.steer = 0;
     this.v = 0;
     this.camInit = false;
+    this.motion?.reset();
+    this.chassis?.rotation.set(0, 0, 0);
   }
 
   blocked(x, y) {
@@ -177,6 +187,7 @@ export class Car {
 
   update(dt, input) {
     input.consumeLook();
+    const previousSpeed = this.v;
     const throttle = input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']);
     const steerIn = input.axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']);
     const brake = input.down('Space');
@@ -216,6 +227,10 @@ export class Car {
     this.z=pose.z;
     this.mesh.position.copy(toThree(this.pos.x,this.pos.y,this.z));
     this.mesh.rotation.set(pose.roll,this.heading,pose.pitch,'YZX');
+    if (this.motion) {
+      this.motion.update(dt, previousSpeed, this.v, this.heading - prevHeading);
+      this.chassis.rotation.set(this.motion.roll, 0, this.motion.pitch);
+    }
   }
 
   applyCamera(camera, dt) {
