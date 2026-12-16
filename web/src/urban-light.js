@@ -105,7 +105,11 @@ void main(){
       vec3 incident=min(texture2D(tDiffuse,uv).rgb,vec3(1.8));
       indirect+=incident*visible*max(dot(emit,-l),0.)/(1.+.63*d*d);
     }
-    gl_FragColor.rgb*=1.-bounce*reach*min(.39,corner*.076+tight*.127);
+    // Reuse the same horizon samples for a denser contact core. Keep
+    // skylight in broader recesses and attenuate their indirect fill.
+    float contact=min(.39,corner*.076+tight*.127);
+    float core=daylight*min(.19,tight*.078);
+    gl_FragColor.rgb*=1.-bounce*reach*(contact+core);
     // Short sun contact rays supplement the filtered map at thin joints.
     vec3 sun=mat3(transpose(world))*sunlight;
     if(dot(n,sun)>.08 && daylight>.05){
@@ -117,7 +121,12 @@ void main(){
         occlusion=max(occlusion,smoothstep(.025,.09,gap)*(1.-smoothstep(.16,.36,gap)));
       }
     }
-    gl_FragColor.rgb+=reach*bounce*(indirect*sqrt(clamp(base.rgb,0.,1.))*(.155+.135*daylight)-base.rgb*occlusion*.36*daylight);
+    vec3 albedo=sqrt(clamp(base.rgb,0.,1.));
+    float openSky=1.-daylight*min(.74,contact+2.*core);
+    vec3 fill=indirect*albedo*(.155+.135*daylight)*openSky;
+    // Compose sun contact with ambient occlusion instead of subtracting
+    // the full sun contribution again in already occluded corners.
+    gl_FragColor.rgb+=reach*bounce*(fill-gl_FragColor.rgb*occlusion*.49*daylight);
   }
   vec3 reflected=reflect(ray,n);
   float grazing=pow(1.-clamp(dot(n,-ray),0.,1.),3.);

@@ -1,5 +1,7 @@
 # Exteriores de Buceo
 
+[Buceo a mediodía, siete cámaras y prueba de nitidez a escala reducida](dia/)
+
 [Faros al conducir y al bajar del auto, Rivera a las 21:30](faros/)
 
 [Laboratorio de Rivera y Solano López, siete cámaras y seis controles aislados](laboratorio-rivera/)

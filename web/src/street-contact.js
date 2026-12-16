@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 // One top-down channel, in local east/north coordinates. Compose with max
 // so shared triangle edges cannot make darker seams. No per-frame update.
-export function streetContact(city, props) {
+export function streetContact(city, props, roadAt) {
   const [w,h] = city.size;
   const scale = Math.min(4,4096/Math.max(w,h));
   const nx = Math.ceil(w*scale), ny = Math.ceil(h*scale);
@@ -42,7 +42,7 @@ export function streetContact(city, props) {
   // One nearest root per 2 m cell. Relative offsets keep the same
   // quantized centre across cell boundaries without another full-size map.
   const rw=Math.ceil(w/2),rh=Math.ceil(h/2);
-  texture.userData.drives=drivewayWear(city.size,c,props.houses?.gates);
+  texture.userData.drives=drivewayWear(city.size,c,props.houses?.gates,roadAt);
   texture.userData.roots=new THREE.DataTexture(new Uint8Array(rw*rh*4),rw,rh);
   texture.magFilter=THREE.LinearFilter;
   texture.minFilter=THREE.LinearMipmapLinearFilter;

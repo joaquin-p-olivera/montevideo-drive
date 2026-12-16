@@ -25,7 +25,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SceneGTAOPass } from './normal-pass.js';
-import { compactSMAA } from './compact-smaa.js';
+import { compactSMAA, daylightDetail } from './compact-smaa.js';
 import { cullShadowCasters } from './shadow-casters.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
@@ -329,6 +329,11 @@ const GradeShader = {
       if (uUltra>.5) {
         vec3 film=texture(uFilm,(clamp(c,0.,1.)*16.+.5)/17.).rgb;
         c=mix(c,film,.36+.52*daylight);
+        // The film curve pushes sunlit pale surfaces towards paper white.
+        // Bend the shoulder gradually, protecting near-white glints and
+        // keeping dark shop glass neutral. Leave night exposure untouched.
+        float shoulder = smoothstep(.56,.93,l)*(1.-smoothstep(.93,1.,l));
+        c *= 1.-daylight*.067*shoulder;
         // Preserve legibility away from lamp pools without flattening signs.
         c+=vec3(.072,.086,.123)*uNight*sqrt(max(c,vec3(0.)))*(1.-smoothstep(.07,.58,l));
       }
@@ -372,7 +377,7 @@ async function main() {
   scene.add(...buildRamblaWall(props.rambla, ground), ...buildParador(ground));
   city.rambla = props.rambla;
   const streetCity=solanoWalk(city,ground);
-  const contact = ULTRA ? streetContact(streetCity, props) : null;
+  const contact = ULTRA ? streetContact(streetCity, props, ground.roadAt) : null;
   const terrainMesh = buildTerrain(city, ground, ortho, contact);
   const grass=(DESKTOP || params.has('grass')) ? vergeGrass(ground,ortho,props.palms) : null;
   if(grass) scene.add(grass.mesh);
@@ -471,7 +476,9 @@ async function main() {
   if (ULTRA) grade.uniforms.uFilm.value=filmLUT();
   composer.addPass(grade);
   for(const pass of light?.passes || []) composer.addPass(pass);
-  composer.addPass(compactSMAA(new SMAAPass(), DESKTOP && !IS_MOBILE && params.get('compactSmaa') !== '0'));
+  const smaa = compactSMAA(new SMAAPass(), DESKTOP && !IS_MOBILE && params.get('compactSmaa') !== '0');
+  if (ULTRA && !IS_MOBILE && params.get('detail') !== '0') daylightDetail(smaa, uniforms.uNight);
+  composer.addPass(smaa);
   atmosphere.sky.userData.noAO = true;
   clouds.userData.noAO = true;
   scene.traverse((o) => {

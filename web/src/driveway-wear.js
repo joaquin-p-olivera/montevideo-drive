@@ -23,7 +23,7 @@ export function drivewaySpan([x,y,,angle,width,vehicle],curbs) {
 // One nearest driveway per 2 m cell. Encode the local coordinates of the
 // cell centre and the quantized tangent, so the GPU can resolve centimetres
 // without a full-resolution mask. Only sidewalk and curb materials read it.
-export function drivewayWear([w,h],curbs,gates=[]) {
+export function drivewayWear([w,h],curbs,gates=[],roadAt) {
   const nx=Math.ceil(w/2), ny=Math.ceil(h/2);
   const data=new Uint8Array(nx*ny*4);
   const texture=new THREE.DataTexture(data,nx,ny);
@@ -52,7 +52,47 @@ export function drivewayWear([w,h],curbs,gates=[]) {
     }
     accepted++;
   }
+  curbMargins(data,nx,ny,w,h,curbs,roadAt);
   texture.userData.accepted=accepted;
   texture.needsUpdate=true;
   return texture;
+}
+
+// Reuse cells outside driveways for the upper curb arris. Alpha 1 is
+// reserved (even the smallest gate uses at least 5 width bins). Store the
+// local normal and signed distance rather than rasterizing a 15 cm band
+// into the 25 cm contact map. Driveway entries always take precedence.
+function curbMargins(data,nx,ny,w,h,curbs,roadAt) {
+  const sx=w/nx, sy=h/ny;
+  for(let i=0;i<curbs.length;i+=12) {
+    const ax=curbs[i]+w/2, ay=curbs[i+1]+h/2;
+    const bx=curbs[i+3]+w/2, by=curbs[i+4]+h/2;
+    const dx=bx-ax, dy=by-ay, len=Math.hypot(dx,dy);
+    if(len<.25) continue;
+    const tx=dx/len, ty=dy/len;
+    // Sidewalk polygons also close at the lot boundary. Confirm one
+    // side actually meets road triangles before drawing a concrete lip.
+    if(roadAt) {
+      const x=(ax+bx-w)/2, y=(ay+by-h)/2;
+      if(!Number.isFinite(roadAt(x+.35*ty,y-.35*tx)) &&
+         !Number.isFinite(roadAt(x-.35*ty,y+.35*tx))) continue;
+    }
+    const i0=Math.max(0,Math.floor((Math.min(ax,bx)-.25)/sx));
+    const j0=Math.max(0,Math.floor((Math.min(ay,by)-.25)/sy));
+    const i1=Math.min(nx-1,Math.floor((Math.max(ax,bx)+.25)/sx));
+    const j1=Math.min(ny-1,Math.floor((Math.max(ay,by)+.25)/sy));
+    for(let y=j0;y<=j1;y++) for(let x=i0;x<=i1;x++) {
+      const k=(y*nx+x)*4;
+      if(data[k+3]>1) continue;
+      const ex=(x+.5)*sx-ax, ey=(y+.5)*sy-ay;
+      const offset=ey*tx-ex*ty;
+      const along=ex*tx+ey*ty;
+      if(along<-.85 || along>len+.85 || Math.abs(offset)>1.72) continue;
+      if(data[k+3] && Math.abs(data[k+2]-128)<=Math.abs(offset)*72) continue;
+      data[k]=Math.round(128-127*ty);
+      data[k+1]=Math.round(128+127*tx);
+      data[k+2]=Math.round(128+72*offset);
+      data[k+3]=1;
+    }
+  }
 }

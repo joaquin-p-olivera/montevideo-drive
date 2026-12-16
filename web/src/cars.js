@@ -121,7 +121,12 @@ carMaterials.paint.onBeforeCompile=shader=>{
     diffuseColor.rgb*=1.+.095*flake-.062*contour*sill;
     // Darken the metallic base coat at grazing incidence.
     float side=1.-clamp(abs(dot(normalize(vNormal),normalize(vViewPosition))),0.,1.);
-    diffuseColor.rgb *= 1.-.16*side*side;
+    // At the belt the panel turns in under the glazing. Retain a
+    // gradual value change on bright fleet colours between stamped folds.
+    float pearl=smoothstep(.32,.86,dot(diffuseColor.rgb,vec3(.21,.72,.07)));
+    float bodyRoll=smoothstep(.36,.92,panelPos.y);
+    diffuseColor.rgb *= (1.-.16*side*side)*(1.-pearl*(.15-.095*bodyRoll));
+    roughnessFactor+=.035*pearl*(1.-bodyRoll);
 
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.155,.115),spray);
     diffuseColor.rgb*=1.-.86*seam;
@@ -161,7 +166,11 @@ carMaterials.glass.onBeforeCompile=shader=>{
         float trace=(1.-smoothstep(.025,.06+px*.5,abs(fract(pitch)-.5)))
                   *(1.-smoothstep(.10,.43,px))*smoothstep(.45,.80,paneBand.y)*windshield;
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.14,.073,.044),.49*trace);
-        roughnessFactor+=.14*trace+.035*topTint;
+        // The ceramic band at the top of the backlight interrupts
+        // sky reflections. Colour encodes height independently per model.
+        float upperSeal=(1.-smoothstep(.49,.535,vColor.r))*smoothstep(.49,.80,paneBand.y);
+        diffuseColor.rgb*=1.-.68*upperSeal;
+        roughnessFactor+=.14*trace+.035*topTint+.24*upperSeal;
       #endif
     `);
 };

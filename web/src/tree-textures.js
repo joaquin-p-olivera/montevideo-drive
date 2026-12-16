@@ -41,9 +41,14 @@ function spray(image) {
   ctx.translate(512, 512);
   for (let i = 0; i < 13; i++) {
     ctx.rotate(2.39996);
-    const length = 490 - ((i * 71) % 150);
+    // Short side shoots leave gaps between the longer branch tips.
+    const length = 488 - ((i * 71) % 150) - (i%3===1 ? 95 : 0);
+    ctx.save();
+    ctx.rotate(.18*Math.sin(i*5.2));
+    ctx.scale(i%2 ? -.93 : .96, 1);
     const w = (length * image.width) / image.height;
     ctx.drawImage(image, -w / 2, -length, w, length);
+    ctx.restore();
   }
   const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.SRGBColorSpace;
