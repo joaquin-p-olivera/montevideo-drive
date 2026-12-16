@@ -1,0 +1,138 @@
+name: Regional street fronts
+on:
+  pull_request:
+    paths:
+      - pipeline/regional_fronts*.py
+      - pipeline/regional_fronts_report.html
+      - pipeline/fronts_tests/**
+      - .github/workflows/regional-fronts.yml
+  workflow_dispatch:
+    inputs:
+      baseline_run:
+        description: Certified archive run ID
+        default: '49661494621'
+        required: true
+      revision:
+        description: Approved combined world revision
+        default: '4caf77b4207762fb8e55f5fdc49f3ff449a0a86b8276d135b89c4d00ef3c92d1'
+        required: true
+      observations_run:
+        description: Optional regional-wall-measurements run for the same revision
+        required: false
+      measure:
+        description: Measure the first two queued sectors on main with up to 24 images each
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  fronts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: pipeline
+      OPENBLAS_NUM_THREADS: '1'
+      REVISION: ${{ inputs.revision || '4caf77b4207762fb8e55f5fdc49f3ff449a0a86b8276d135b89c4d00ef3c92d1' }}
+      BASELINE: ${{ inputs.baseline_run || '49661494621' }}
+      PRIOR: ${{ github.event_name == 'pull_request' && '49697890387' || inputs.observations_run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy scipy shapely pyproj geopandas rasterio pillow playwright
+      - run: |
+          python -m unittest discover -s pipeline/fronts_tests -v
+          python -m unittest discover -s pipeline/mapillary_tests
+          python -m unittest discover -s pipeline/pbr_tests
+      - name: Check fixture availability
+        id: fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$BASELINE" =~ ^[0-9]+$ && "$REVISION" =~ ^[a-f0-9]{64}$ && "$PRIOR" =~ ^[0-9]*$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            for run in "$BASELINE" "$PRIOR"; do
+              found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" --jq 'any(.artifacts[]; (.name=="certified-world-backup" or .name=="regional-wall-measurements") and .expired==false)')
+              if [[ "$found" != true ]]; then
+                echo "::warning::Expired fixture. Run manually with a certified archive."
+                echo "expired=true" >> "$GITHUB_OUTPUT"
+              fi
+            done
+          fi
+      - uses: actions/download-artifact@v4
+        id: archive
+        if: steps.fixture.outputs.expired != 'true'
+        with:
+          name: certified-world-backup
+          run-id: ${{ env.BASELINE }}
+          github-token: ${{ github.token }}
+          path: data/backup
+      - uses: actions/download-artifact@v4
+        if: steps.archive.outcome == 'success' && env.PRIOR != ''
+        with:
+          name: regional-wall-measurements
+          run-id: ${{ env.PRIOR }}
+          github-token: ${{ github.token }}
+          path: data/prior
+      - uses: actions/cache@v4
+        if: steps.archive.outcome == 'success'
+        with:
+          path: data/cache
+          key: fronts-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            fronts-${{ runner.os }}-
+      - name: Index all owners and verify a second pass
+        if: steps.archive.outcome == 'success'
+        run: |
+          python pipeline/regional_archive.py restore --archive "data/backup/world-$REVISION.zip" --world data/world --revision "$REVISION"
+          args=()
+          if [[ -n "$PRIOR" ]]; then args=(--observations data/prior/observations.json); fi
+          for dest in initial replay; do
+            python pipeline/regional_fronts.py --world data/world --revision "$REVISION" --cache data/cache --out "data/$dest" "${args[@]}"
+          done
+          diff -qr data/initial data/replay
+      - name: Survey the next two owner tiles
+        id: survey
+        if: steps.archive.outcome == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.measure
+        env:
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: |
+          args=()
+          if [[ -n "$PRIOR" ]]; then args=(--observations data/prior/observations.json); fi
+          python pipeline/regional_fronts_survey.py --world data/world --revision "$REVISION" --index data/initial --out data/new/observations.json "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: steps.survey.outcome == 'success'
+        with:
+          name: regional-wall-measurements
+          path: data/new/observations.json
+          retention-days: 14
+      - name: Refresh evidence and generate two detached inspection tiles
+        if: steps.archive.outcome == 'success'
+        run: |
+          if [[ -f data/new/observations.json ]]; then
+            python pipeline/regional_fronts.py --world data/world --revision "$REVISION" --cache data/cache --out data/index --observations data/new/observations.json
+          else
+            cp -r data/initial data/index
+          fi
+          readarray -t tiles < <(python -c 'import json; print(*[t for j in json.load(open("data/initial/index.json"))["surveyJobs"] for t in j["tiles"]][:2],sep="\n")')
+          args=()
+          for sid in "${tiles[@]}"; do if [[ -n "$sid" ]]; then args+=(--tile "$sid"); fi; done
+          # Replay the two photographed owners from the pinned observation run on PRs.
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then args=(--tile x-24_y-14 --tile x-20_y-5); fi
+          python pipeline/regional_fronts_preview.py --world data/world --revision "$REVISION" --index data/index --out data/preview --limit 15 --municipal "${args[@]}"
+          npm install --prefix data/check --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
+          NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/preview
+          npm ci --prefix web --ignore-scripts --no-audit --no-fund
+          CHROMIUM_PATH=$(command -v google-chrome) python pipeline/pbr_tests/check_lod.py data/preview
+      - uses: actions/upload-artifact@v4
+        if: steps.archive.outcome == 'success'
+        with:
+          name: regional-street-fronts
+          path: |
+            data/index
+            data/preview
+          retention-days: 14
