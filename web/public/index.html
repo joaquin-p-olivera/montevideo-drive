@@ -27,6 +27,15 @@
     #top:has(#sound:not([hidden])) { gap: 7px; }
     #top:has(#sound:not([hidden])) #time { width: 96px; }
   }
+  @media (max-width: 1439px) {
+    #top:has(#fps-limit:not([hidden])) { gap: 6px; }
+    #top:has(#fps-limit:not([hidden])) :is(select,button) { padding-inline: 6px; }
+    #top:has(#fps-limit:not([hidden])) #time { width: 90px; }
+    #top:has(#fps-limit:not([hidden])) h1 span { display: none; }
+  }
+  @media (max-width: 1260px) {
+    #top:has(#fps-limit:not([hidden])) h1 { display: none; }
+  }
   #mapbox { right: 12px; bottom: 12px; padding: 6px; }
   #minimap { display: block; width: 130px; height: 286px; border-radius: 6px; cursor: crosshair; }
   #hud { right: 12px; top: 12px; text-align: right; font-variant-numeric: tabular-nums; }
@@ -136,6 +145,10 @@
   <select id="quality" aria-label="Calidad gráfica" title="Cambiar la calidad recarga la partida">
     <option value="low">Baja</option><option value="medium">Media</option>
     <option value="high">Alta</option><option value="ultra">Ultra</option>
+  </select>
+  <select hidden id="fps-limit" aria-label="Límite de FPS" title="Límite de FPS · Eco limita el juego a 30 FPS para ahorrar energía">
+    <option value="0">FPS libres</option><option value="30">Eco · 30 FPS</option>
+    <option value="45">45 FPS</option><option value="60">60 FPS</option>
   </select>
   <select hidden id="weather" aria-label="Clima Ultra"><option value="clear">Despejado</option><option value="cloudy">Nublado</option><option value="wet">Tras la lluvia</option></select>
   <label><input id="time" type="range" min="0" max="23.75" step="0.25" value="18.4"> <span id="time-label">18:24</span></label>

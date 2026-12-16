@@ -157,6 +157,7 @@ function cpuMeter(render, passes) {
         reflections: { ...times(reflectionKeys), heldPeak: { ...heldPeak } },
         passes: { ...times(passKeys), calls: { ...calls }, triangles: { ...triangles } } };
     },
+    get shopMs() { return values.shop; },
     get heldPeak() { return heldPeak; },
   };
 }
@@ -205,6 +206,7 @@ export function diagnostics(renderer,quality,enabled,passes={}) {
   toggle(enabled);
   return {
     get enabled(){ return !!timers; },
+    get shopMs() { return cpu?.shopMs; },
     cpu: () => cpu?.snapshot() ?? null,
     mark: key => cpu.mark(key),
     start(dt) {
