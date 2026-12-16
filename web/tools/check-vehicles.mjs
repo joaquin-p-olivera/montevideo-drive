@@ -96,11 +96,21 @@ for (const name of ['vehicle-front', 'vehicle-rear']) {
 setCarLightsNight(0);
 
 // The tyre shader and the Ultra reflection shader both hook opaque_fragment.
-const glass = new THREE.MeshStandardMaterial();
+const glass = carMaterials.glass;
+const coat={...THREE.ShaderLib.physical,uniforms:{}};
+carMaterials.paint.onBeforeCompile(coat);
+assert.match(coat.fragmentShader,/clearcoatNormal=normalize/);
+for(const lamp of [carMaterials.front,carMaterials.rear]) {
+  const shader={...THREE.ShaderLib.standard,uniforms:{}};
+  lamp.onBeforeCompile(shader);
+  assert.match(shader.fragmentShader,/float flute/);
+}
 reflectSkyline(glass,{roofTop:new Uint8Array(1),nx:1,ny:1,w:1,h:1},{value:0});
 const reflection = {...THREE.ShaderLib.standard,uniforms:{}};
 glass.onBeforeCompile(reflection);
 assert.ok(reflection.fragmentShader.includes('streetRoofs'));
+assert.match(reflection.fragmentShader,/float topTint/);
+assert.match(reflection.vertexShader,/paneBand=vec2/);
 assert.doesNotMatch(reflection.fragmentShader,/underbody|wheelPatch/);
 const shadow = {...THREE.ShaderLib.basic,uniforms:{}};
 carMaterials.contact.onBeforeCompile(shadow);

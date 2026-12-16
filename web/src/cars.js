@@ -120,18 +120,50 @@ carMaterials.paint.onBeforeCompile=shader=>{
     float contour=1.-smoothstep(.0,.045,abs(panelPos.y-.54));
     diffuseColor.rgb*=1.+.095*flake-.062*contour*sill;
     // Darken the metallic base coat at grazing incidence.
-    float side=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));
+    float side=1.-clamp(abs(dot(normalize(vNormal),normalize(vViewPosition))),0.,1.);
     diffuseColor.rgb *= 1.-.16*side*side;
 
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.155,.115),spray);
     diffuseColor.rgb*=1.-.86*seam;
     roughnessFactor+=spray*1.7+.31*seam+.07*flake;
+  `).replace('#include <clearcoat_normal_fragment_maps>',`
+    #include <clearcoat_normal_fragment_maps>
+    #ifdef USE_CLEARCOAT
+      // Softly roll the clear coat into the pressed belt line on side
+      // panels only. Keep the seam in vehicle space during cornering.
+      float doorSide=smoothstep(.60,.79,abs(panelPos.z))*(1.-smoothstep(2.,6.,nearest));
+      float shoulder=(panelPos.y-.785)*11.;
+      float roll=shoulder*exp(-shoulder*shoulder)*doorSide;
+      float resolvedPanel=1.-smoothstep(.025,.11,fwidth(panelPos.y));
+      clearcoatNormal=normalize(clearcoatNormal+viewMatrix[1].xyz*.38*roll*resolvedPanel);
+    #endif
   `).replace('#include <lights_physical_fragment>',`
     #include <lights_physical_fragment>
     #ifdef USE_CLEARCOAT
       material.clearcoatRoughness = min(1.,material.clearcoatRoughness+.29*spray+.35*seam);
     #endif
   `);
+};
+// Local Y follows the suspension. The model tint encodes the glass
+// height, while the mirror faces keep their original neutral coating.
+carMaterials.glass.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec2 paneBand;\n'+shader.vertexShader.replace(
+    '#include <begin_vertex>','#include <begin_vertex>\n paneBand=vec2(position.y,-normal.x);');
+  shader.fragmentShader='varying vec2 paneBand;\n'+shader.fragmentShader.replace(
+    '#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      #ifdef USE_COLOR
+        float windshield=smoothstep(.04,.14,1.-vColor.r);
+        float topTint=windshield*(1.-smoothstep(.48,.66,vColor.r));
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.40,.61,.63),topTint);
+        float pitch=paneBand.x/.039;
+        float px=max(.001,fwidth(pitch));
+        float trace=(1.-smoothstep(.025,.06+px*.5,abs(fract(pitch)-.5)))
+                  *(1.-smoothstep(.10,.43,px))*smoothstep(.45,.80,paneBand.y)*windshield;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.14,.073,.044),.49*trace);
+        roughnessFactor+=.14*trace+.035*topTint;
+      #endif
+    `);
 };
 // Vertex colours distinguish polished trim and cast alloy from rubber.
 // The chassis, low LODs, bus and fallback meshes share this material.
@@ -176,7 +208,14 @@ function lensFinish(shader) {
       vec2 prism=vec2(lensPosition.z+abs(lensPosition.x),lensPosition.y)*vec2(115.,85.);
       float detail=1.-smoothstep(.28,1.2,length(fwidth(prism)));
       float textureGain=cos(prism.x*6.283)*cos(prism.y*6.283)*detail;
-      float lensEdge=pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),3.);
+      float lensCos=clamp(abs(dot(normalize(vNormal),normalize(vViewPosition))),0.,1.);
+      float lensEdge=pow(1.-lensCos,3.);
+      // Vertical flutes refract a broader highlight behind the fine prisms.
+      float flute=lensPosition.z*41.;
+      float lobe=sin(flute*6.283+2.7*lensCos)*(1.-smoothstep(.14,.5,fwidth(flute)));
+      float reflector=smoothstep(.065,.38,diffuseColor.r);
+      diffuseColor.rgb*=.93+.24*reflector*lobe;
+      totalEmissiveRadiance*=.91+.22*reflector*lobe;
       diffuseColor.rgb*=1.+.28*textureGain;
       diffuseColor.rgb+=vec3(.085,.105,.122)*lensEdge;
       roughnessFactor=.21+.058*textureGain;

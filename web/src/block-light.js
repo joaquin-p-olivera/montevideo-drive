@@ -126,6 +126,11 @@ const reflection = /* glsl */ `
     float glancing = pow(1.-clamp(dot(viewRay,blockNormal),0.,1.),4.);
     float visibility = (1.-smoothstep(17.,42.,length(blockEye))) * blockCoverage;
     float amount = visibility * (.39+.46*glancing) * (1.-.48*blockNight);
+    #ifdef CAR_COAT
+      // Clear coat reflects more toward the grazing shoulder. Retain
+      // more of the base paint over dull, dusty rocker panels.
+      amount*=mix(.64,1.52,glancing)*(1.-.48*smoothstep(.29,.61,roughnessFactor));
+    #endif
     // A dusty pane reflects less detail at normal incidence.
     amount*=1.-.34*roughnessFactor*(1.-glancing);
     outgoingLight = mix(outgoingLight,image,amount);
@@ -161,6 +166,7 @@ export function lightBlock(material, uniforms, kind) {
     if (kind==='matte' || kind==='leaves') return;
     const coverage = {wall:'facadeWin*.64',glass:'.62',paint:'.42',window:'.89',panel:'panelGlass*.89'}[kind];
     shader.fragmentShader = `
+      ${kind==='paint' ? '#define CAR_COAT' : ''}
       uniform samplerCube blockReflection;
       uniform vec3 blockOrigin;
     ` + shader.fragmentShader.replace('#include <opaque_fragment>',`
