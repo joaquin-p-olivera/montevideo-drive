@@ -71,18 +71,17 @@ export function impactSpeed({ other, nx, ny, shape }, heading, speed) {
 
 // Normal AI braking starts before the hard sweep, including for a player
 // stopped across the lane. Use the crosswise projection of the entire car.
-export function approachLimit(body, player) {
+export function playerAhead(body, player) {
   const shape = player.vehicleShape ?? sedan;
   const c = Math.cos(body.heading), s = Math.sin(body.heading);
   const dx = player.pos.x - body.x, dy = player.pos.y - body.y;
   const ahead = c * dx + s * dy;
-  if (ahead <= 0) return Infinity;
+  if (ahead <= 0) return null;
   const turn = player.heading - body.heading;
   const cos = Math.abs(Math.cos(turn)), sin = Math.abs(Math.sin(turn));
-  if (Math.abs(c * dy - s * dx) > body.width + shape.width * cos + shape.half * sin + 0.15) return Infinity;
-  const gap = ahead - body.half - shape.half * cos - shape.width * sin - 1;
-  // v² = 2ad, reserve 1.5 m/s² of emergency deceleration.
-  return Math.sqrt(9 * Math.max(0, gap));
+  if (Math.abs(c * dy - s * dx) > body.width + shape.width * cos + shape.half * sin + 0.15) return null;
+  const gap = ahead - body.half - shape.half * cos - shape.width * sin;
+  return { gap, speed: (player.v ?? 0) * Math.cos(turn) };
 }
 
 // Traffic moves after the player. Sweep the NPC's actual lane placement,
