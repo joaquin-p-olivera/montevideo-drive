@@ -52,8 +52,11 @@ def main():
             query += '&riveraLab='+args.lab
         if args.private:
             query += '&riveraLocal=1'
-            for asset in ('display.png', 'branch.png'):
-                page.route('**/private/'+asset, lambda r, f=asset: r.fulfill(path=args.private/f))
+            def local_file(route):
+                asset = route.request.url.split('/')[-1]
+                assert asset in ('display.png', 'branch.png')
+                route.fulfill(path=args.private/asset)
+            page.route('**/private/*.png', local_file)
         page.set_default_timeout(420000)
         page.goto(base+query, wait_until='commit')
         page.wait_for_function('window.appReady===true')

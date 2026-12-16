@@ -23,7 +23,8 @@ export function surfaces(scene, glazing) {
     map:loadTiled('clay_plaster_diff'), normalMap:loadTiled('clay_plaster_nor',false),
     normalScale:new THREE.Vector2(.45,.45),roughness:.81
   });
-  render.color.setRGB(2.45,2.94,3.55);
+  // Remove the warm cast of the raw clay scan (linear RGB mean .171, .102, .041).
+  render.color.setRGB(.53/.171,.52/.102,.48/.041);
   const alloy=new THREE.MeshStandardMaterial({color:0x59616b,metalness:.58,roughness:.36});
   const trim=new THREE.MeshStandardMaterial({color:0x27282b,metalness:.32,roughness:.52});
   const batches=new Map();

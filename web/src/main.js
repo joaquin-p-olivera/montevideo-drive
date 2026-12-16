@@ -421,9 +421,10 @@ async function main() {
   scene.add(...palms);
   scene.add(...buildHouses(pruneSolanoHouses(props.houses, surveyed, ground)));
 
+  let lab;
   if (ULTRA && params.get("riveraLab")) {
     const { riveraLab } = await import("./rivera-lab/index.js");
-    await riveraLab(scene,params);
+    lab = await riveraLab(scene,params);
   }
   const reflectRain=ULTRA && rainMirror(scene,camera,ground,
     scene.children.filter(o=>o!==sea && o!==closeSun && o!==terrainMesh));
@@ -450,6 +451,7 @@ async function main() {
   composer.addPass(gtao);
   const light=ULTRA && !params.has('direct') ? urbanLight(camera,gtao,params) : null;
   if(light) composer.addPass(light.hdr);
+  if(light && lab) lab(composer,light,ground,roadUniforms.uWet);
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.3, 0.6, 0.9);
   // A single invalid HDR sample can spread to the entire frame through
   // the bloom mip chain. Reject it at half resolution before the first blur.
