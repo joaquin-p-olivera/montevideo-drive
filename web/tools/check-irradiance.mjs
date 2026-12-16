@@ -25,6 +25,13 @@ grove.update(dir(0,-1,0));
 assert.deepEqual(pixel(grove,4,-5),[0,0,0,under[3]]);
 assert.deepEqual(pixel(grove,4,5),[0,0,0,0]);
 
+const oval=crown.clone();
+oval.setMatrixAt(0,new THREE.Matrix4().makeScale(5,3,3));
+const shade=streetIrradiance(g,[oval]);
+assert.ok(pixel(shade,2,0)[3]>pixel(shade,0,2)[3]);
+oval.setMatrixAt(0,new THREE.Matrix4().makeRotationY(Math.PI/2).scale(new THREE.Vector3(5,3,3)));
+assert.equal(pixel(streetIrradiance(g,[oval]),0,2)[3],pixel(shade,2,0)[3]);
+
 // Check all four sweep directions and an oblique sun over an isolated roof.
 g.roofTop[index(0,0)]=10;
 const city={arrays:{wall_pos:[0,-1,0,0,1,0,0,1,10],wall_bld:[0,0,0]},

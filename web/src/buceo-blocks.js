@@ -254,7 +254,11 @@ export const blocks = {
   ],
 };
 
-export const blockFronts = Object.values(blocks).flat().map(streetElevation).concat(raceFronts);
+// Second measured chord of the same corner, looking onto Solano López.
+// Keep the house counted once under its primary Mahoma elevation.
+const returnFront=streetElevation([1220, [-96.89,13.34,-90.94,13.35,8.4,8.39],
+  PLASTER,0xe5ca9e,3,'corner',[],[[1.55,2.55],[4.39,2.45]],[[1.51,1.53],[4.38,1.57]]]);
+export const blockFronts = Object.values(blocks).flat().map(streetElevation).concat(raceFronts, [returnFront]);
 const names = new Map(Object.entries(blocks).flatMap(([name,entries]) =>
   entries.map(([id]) => [id,name])));
 for (const [id] of raceFronts) names.set(id, "Rivera este");

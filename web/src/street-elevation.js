@@ -68,10 +68,12 @@ export function streetElevation([id,plane,finish,tint,levels,trim,doors,lower,up
     if(corner) {
       const red=0x873e32;
       const deck=z+pitch;
-      box(3.82,deck-.18,.6,7.55,.16,1.15,red,PLASTER);
-      box(3.82,deck,1.13,7.5,.88,.048,dark,GRILLE);
-      box(3.82,deck+.88,1.13,7.53,.061,.084,red,METAL);
-      for(const x of [.1,3.15,5.19,7.57]) box(x,z-.25,.93,.11,pitch+.13,.11,dark,METAL);
+      const span=Math.min(7.55,w);
+      const centre=span/2;
+      box(centre,deck-.18,.6,span,.16,1.15,red,PLASTER);
+      box(centre,deck,1.13,span-.05,.88,.048,dark,GRILLE);
+      box(centre,deck+.88,1.13,span-.02,.061,.084,red,METAL);
+      for(const x of [.1,...lower.slice(1).map(([x,width])=>x-width/2-.14).filter(x=>x<span-.3),span-.1]) box(x,z-.25,.93,.11,pitch+.13,.11,dark,METAL);
       for(const [x,width] of lower) {
         box(x,deck-.35,.92,width+.21,.09,1.54,red,METAL);
         box(x,deck-.55,1.65,width+.21,.21,.055,red,PLASTER);

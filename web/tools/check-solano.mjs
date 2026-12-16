@@ -68,7 +68,7 @@ assert.deepEqual(city.arrays.roof_top, roofs);
 assert.ok(ground.roofTop.some((value, i) => !roofs[i] && value));
 const [parts, glass] = meshes.slice(-2);
 const trim = meshes.find(m=>m.name==='Solano window profiles').clone();
-assert.equal(trim.count,903*4);
+assert.equal(trim.count,909*4);
 assert.ok(trim.count+parts.count+glass.count+meshes.at(-3).count+meshes.at(-4).count < 90*new Set(parts.userData.solanoAnchors).size);
 const nearCamera = new THREE.PerspectiveCamera(68,1,.1,1000);
 const trimCull = new InstanceCuller();
@@ -81,7 +81,7 @@ function visibleTrim(x,y) {
   return trim.count;
 }
 const nearby = visibleTrim(-72,169);
-assert.ok(nearby>0 && nearby<903*4);
+assert.ok(nearby>0 && nearby<909*4);
 assert.equal(visibleTrim(2500,2500),0);
 assert.equal(visibleTrim(-72,169),nearby);
 const sign = meshes.find(mesh => mesh.name === "Solano signs");
@@ -93,10 +93,10 @@ assert.equal(kinds.filter(v => v === 2).length,80);
 assert.equal(kinds.filter(v => v === 3).length,112);
 assert.equal(kinds.filter(v => v === 5).length,166);
 assert.equal(kinds.filter(v => v === 7).length,1);
-assert.equal(kinds.filter(v => v === 6).length,470);
+assert.equal(kinds.filter(v => v === 6).length,474);
 const grilles = meshes.at(-3), rails = meshes.at(-4);
 assert.equal(rails.count,139);
-assert.equal(grilles.count,183);
+assert.equal(grilles.count,184);
 const exposed = glass.geometry.attributes.exposedGlass;
 assert.equal(exposed.count,glass.count);
 assert.equal(glass.geometry.index.count,12*3);
@@ -208,7 +208,7 @@ assert.ok(pharmacy.length === 4 && pharmacy.every(h => h > 3 && h < 4.3));
 assert.ok(glass.count > 0 && parts.count + glass.count + grilles.count + rails.count < 90 * new Set(parts.userData.solanoAnchors).size);
 assert.ok(glass.instanceMatrix.array.every(Number.isFinite));
 assert.ok(parts.instanceMatrix.array.every(Number.isFinite));
-console.log(new Set(parts.userData.solanoAnchors).size, 'buildings,', parts.count + glass.count + grilles.count + rails.count, 'base instances + 903 framed openings');
+console.log(new Set(parts.userData.solanoAnchors).size, 'buildings,', parts.count + glass.count + grilles.count + rails.count, 'base instances + 909 framed openings');
 const {houses:yards, palms, bdetails, network, stops} = JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url)));
 const garden=meshes.find(m=>m.name==='Diamantis verge');
 assert.ok(garden.geometry.index.count>=240);
@@ -221,7 +221,7 @@ assert.equal(housing(608,128.65,266.66),false);
 assert.ok(housing(608,135.53,257.32));
 assert.equal(housing(980,130,245),false);
 assert.deepEqual(verdiDetails(bdetails,[]),bdetails);
-assert.equal(parts.userData.blockSegments.length,123);
+assert.equal(parts.userData.blockSegments.length,124);
 assert.equal(new Set(parts.userData.solanoAnchors).size,180);
 const pos=(s,t)=>[-33.72234-.59271852*s+.80540968*t,116.12997+.80540968*s+.59271852*t];
 // Only the reconstructed street elevations of More get the recessed glazing.
@@ -287,6 +287,8 @@ for (const [id,[s,t,end,offset],,,,,doors,lower,upper=[],gate] of Object.values(
   assert.ok(facing>.8,'wrong street normal '+id+' '+facing);
 }
 assert.equal(new Set(blockFronts.map(([id])=>id)).size,114);
+assert.equal(parts.userData.blockSegments.filter(([id])=>id===1220).length,2);
+assert.ok(housing(1220,...pos(-94,13.35)));
 assert.deepEqual(blocks.Mahoma.find(([id])=>id===1068).slice(6),[[4.2],[[6.55,2.64]],[],[1.7,2.78]]);
 const showroom=parts.userData.blockSegments.filter(([id])=>id===438);
 assert.equal(showroom.length,5);

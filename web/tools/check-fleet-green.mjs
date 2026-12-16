@@ -99,7 +99,9 @@ assert.ok(tall>6 && 22-2*tall>=4.4);
 assert.equal(crownRadiusY(11,4.6,1.24,7),2);
 for(const shape of ['column','spire','round','spreading']) {
   const near=crownGeometry(true,shape),far=crownGeometry(false,shape);
-  assert.equal(near.index.count,96*12);
+  assert.equal(near.index.count,40*12+56*6);
+  assert.equal(near.attributes.position.count,40*6+56*4);
+  assert.ok(near.attributes.color.array.every(c=>Number.isFinite(c) && c>=0));
   assert.ok(far.index.count<=40*6);
   for(let j=0;j<far.attributes.spray.count/4;j++) {
     const center=(mesh,n)=>new THREE.Vector4().fromBufferAttribute(mesh.attributes.spray,n*j);
