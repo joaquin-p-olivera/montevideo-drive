@@ -5,6 +5,30 @@
 // them at the front of the instance buffer.
 import * as THREE from 'three';
 
+// Near-only details (hedges, shutter slats, parked cars) have a hard
+// distance limit independent of altitude. Bin their source IDs by *camera*
+// cell. A cell is two radii wide, so each ID belongs to at most four cells.
+// The square conservatively encloses every possible XZ projection of the
+// distance test. No sorting, sets or neighbourhood scans during an update.
+function cameraCells(src, n, distance) {
+  if (n < 128 || !(distance > 0 && distance <= 100)) return null;
+  const span = 2 * distance, cells = new Map();
+  for (let i = 0; i < n; i++) {
+    const x = src[16*i+12], z = src[16*i+14];
+    // Keep both coordinates within the signed 16-bit cell key.
+    if (!(Math.max(Math.abs(x), Math.abs(z)) / span < 32767)) return null;
+    const right = Math.floor((x+distance)/span), bottom = Math.floor((z+distance)/span);
+    for (let j = Math.floor((z-distance)/span); j <= bottom; j++) {
+      for (let k = Math.floor((x-distance)/span); k <= right; k++) {
+        const key = k + 65536*j;
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key).push(i);
+      }
+    }
+  }
+  return { cells, span, distance };
+}
+
 export class InstanceCuller {
   constructor() {
     this.items = [];
@@ -29,14 +53,17 @@ export class InstanceCuller {
     const r = mesh.geometry.boundingSphere.radius;
     const radius = new Float32Array(n);
     for (let i = 0; i < n; i++) {
-      const e = src.subarray(i * 16, i * 16 + 16);
-      const s = Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10]));
+      const o = i*16;
+      const s = Math.max(Math.hypot(src[o], src[o+1], src[o+2]), Math.hypot(src[o+4], src[o+5], src[o+6]),
+        Math.hypot(src[o+8], src[o+9], src[o+10]));
       radius[i] = r * s;
     }
     mesh.frustumCulled = false;
     this.lastView = null;
     const packed=new Int32Array(n).fill(-1);
-    this.items.push({ mesh, n, src, col, streams, radius, margin, maxDist, fixedDistance, packed });
+    const lod = mesh.userData.instanceLOD;
+    const grid = cameraCells(src, n, lod?.near ? lod.distance : fixedDistance ? maxDist : Infinity);
+    this.items.push({ mesh, n, src, col, streams, radius, margin, maxDist, fixedDistance, packed, grid });
   }
 
   update(camera, dt, force = false) {
@@ -57,13 +84,24 @@ export class InstanceCuller {
       const dst = mesh.instanceMatrix.array, dcol = mesh.instanceColor ? mesh.instanceColor.array : null;
       const lod = mesh.userData.instanceLOD;
       const lim = it.fixedDistance ? it.maxDist : reach(it.maxDist), lim2 = lim * lim;
-      let k = 0, changed = false;
-      for (let i = 0; i < n; i++) {
+      const lod2 = lod ? lod.distance ** 2 : 0;
+      const grid = it.grid;
+      let ids, count = n;
+      // If an LOD is reconfigured at runtime, fall back to the full scan
+      // unless one of the current distance limits still fits the index.
+      if (grid && (lim2 <= grid.distance**2 || (lod?.near && lod2 <= grid.distance**2))) {
+        ids = grid.cells.get(Math.floor(cx/grid.span) + 65536*Math.floor(cz/grid.span));
+        count = ids?.length ?? 0;
+      }
+      let k = 0, first = n, end = 0;
+      for (let j = 0; j < count; j++) {
+        const i = ids ? ids[j] : j;
         const o = i * 16;
         const x = src[o + 12], y = src[o + 13], z = src[o + 14];
         const dx = x - cx, dz = z - cz;
-        if (dx * dx + dz * dz > lim2) continue;
-        if (lod && lod.near !== (dx*dx + dz*dz + (cy-y)**2 < lod.distance**2)) continue;
+        const flat = dx*dx + dz*dz;
+        if (flat > lim2) continue;
+        if (lod && lod.near !== (flat + (cy-y)**2 < lod2)) continue;
         this.sphere.center.set(x, y, z);
         this.sphere.radius = radius[i] + it.margin;
         if (!this.frustum.intersectsSphere(this.sphere)) continue;
@@ -71,10 +109,12 @@ export class InstanceCuller {
         // A shift of the frustum often leaves the same visible set. Reuse
         // matching slots, including those restored after shrinking count.
         if(it.packed[k]===i) { k++; continue; }
-        changed=true;
+        first = Math.min(first,k);
+        end = k+1;
         it.packed[k]=i;
-        dst.set(src.subarray(o, o + 16), k * 16);
-        if (col) dcol.set(col.subarray(i * 3, i * 3 + 3), k * 3);
+        // Avoid allocating one or two typed-array views per moved ID.
+        for (let a = 0; a < 16; a++) dst[k*16+a] = src[o+a];
+        if (col) for (let a = 0; a < 3; a++) dcol[k*3+a] = col[i*3+a];
         for (const {attr, source} of streams) {
           const size = attr.itemSize;
           for (let j = 0; j < size; j++) attr.array[k*size+j] = source[i*size+j];
@@ -82,16 +122,23 @@ export class InstanceCuller {
         k++;
       }
       mesh.count = k;
-      if (!k || !changed) continue;
-      uploadVisible(mesh.instanceMatrix,k);
-      if (dcol) uploadVisible(mesh.instanceColor,k);
-      for (const {attr} of streams) uploadVisible(attr,k);
+      if (!end) continue;
+      uploadChanged(mesh.instanceMatrix, first, end);
+      if (dcol) uploadChanged(mesh.instanceColor, first, end);
+      for (const {attr} of streams) uploadChanged(attr, first, end);
     }
   }
 }
 
-function uploadVisible(attribute,count) {
+// WebGL consumes and clears updateRanges on upload. Keep pending edits if
+// several culls run before the next draw, even across an empty visible set.
+function uploadChanged(attribute, first, end) {
+  let lo = first * attribute.itemSize, hi = end * attribute.itemSize;
+  for (const range of attribute.updateRanges) {
+    lo = Math.min(lo, range.start);
+    hi = Math.max(hi, range.start + range.count);
+  }
   attribute.clearUpdateRanges();
-  attribute.addUpdateRange(0,count*attribute.itemSize);
+  attribute.addUpdateRange(lo,hi-lo);
   attribute.needsUpdate=true;
 }

@@ -22,6 +22,44 @@ function torsoGeometry() {
   return g.scale(0.62, 1, 1).translate(0, HIP - 0.02, 0);
 }
 
+// These rigid pieces share one pose. A part ID selects the original tint
+// and roughness, leaving depth, shadow and ambient occlusion passes alone.
+function upperBody(torso, head, hair, count) {
+  const pieces = [torso, head, hair];
+  pieces.forEach((g, i) => {
+    const part = new Uint8Array(g.attributes.position.count).fill(i);
+    g.setAttribute('bodyPart', new THREE.BufferAttribute(part, 1));
+  });
+  const geometry = mergeGeometries(pieces);
+  for (const name of ['skinTint','hairTint']) {
+    geometry.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(3*count), 3));
+  }
+  const material = new THREE.MeshStandardMaterial({ roughness: .85 });
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = `
+      attribute float bodyPart;
+      attribute vec3 skinTint, hairTint;
+      flat varying float bodyRoughness;
+    ` + shader.vertexShader.replace('#include <color_vertex>', `
+      #include <color_vertex>
+      bodyRoughness = .85;
+      if (bodyPart == 1.) {
+        vColor.rgb = skinTint;
+        bodyRoughness = .6;
+      } else if (bodyPart == 2.) {
+        vColor.rgb = hairTint;
+        bodyRoughness = .9;
+      }
+    `);
+    shader.fragmentShader = 'flat varying float bodyRoughness;\n' + shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bodyRoughness;');
+  };
+  const body = new THREE.InstancedMesh(geometry, material, count);
+  // Keep USE_INSTANCING_COLOR defined even for ?people=0 (no setColorAt).
+  body.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3*count), 3);
+  return body;
+}
+
 function cumulative(pts) {
   const out = [0];
   for (let i = 1; i < pts.length; i++) out.push(out[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
@@ -105,7 +143,7 @@ export class Pedestrians {
       new THREE.CylinderGeometry(0.05, 0.055, 0.1, 8).translate(0, HIP + 0.65, 0),
       oval(.106, HIP+.766, 0, .021,.024,.016),
       ...[-1,1].map(side=>oval(.002, HIP+.77, side*.092,.019,.03,.011)),
-    ].map((g) => g.toNonIndexed()));
+    ]);
     const hair = new THREE.SphereGeometry(0.112, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55)
       .scale(1.0, 1.1, 0.95).rotateZ(0.35).translate(-0.01, HIP + 0.8, 0);
     const thigh = new THREE.CapsuleGeometry(0.075, THIGH - 0.1, 3, 8).translate(0, -THIGH / 2, 0);
@@ -120,12 +158,10 @@ export class Pedestrians {
       new THREE.CylinderGeometry(.044,.029,.245,8).translate(0,-.122,0),
       oval(.007,-.291,0,.043,.078,.034),
     ]);
-    const std = (opts) => new THREE.MeshStandardMaterial({ roughness: 0.85, ...opts });
-    this.torso = new THREE.InstancedMesh(torso, std({}), n);
-    this.head = new THREE.InstancedMesh(head, std({ roughness: 0.6 }), n);
-    this.hair = new THREE.InstancedMesh(hair, std({ roughness: 0.9 }), n);
+    this.torso = upperBody(torso, head, hair, n);
+    const {skinTint, hairTint} = this.torso.geometry.attributes;
     // Left/right share a draw per limb type, even with articulated elbows and shoes.
-    const pair = g => new THREE.InstancedMesh(g, std({}), 2*n);
+    const pair = g => new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: .85 }), 2*n);
     this.legs = pair(thigh);
     this.shins = pair(shin);
     this.arms = pair(arm);
@@ -136,9 +172,9 @@ export class Pedestrians {
       const shirt = SHIRTS[Math.floor(rnd() * SHIRTS.length)];
       this.torso.setColorAt(i, c.set(shirt));
       const skin = SKIN[Math.floor(rnd() * SKIN.length)];
-      this.head.setColorAt(i, c.set(skin));
+      c.set(skin).toArray(skinTint.array, 3*i);
       const pants = PANTS[Math.floor(rnd() * PANTS.length)];
-      this.hair.setColorAt(i, c.set(HAIR[Math.floor(rnd() * HAIR.length)]));
+      c.set(HAIR[Math.floor(rnd() * HAIR.length)]).toArray(hairTint.array, 3*i);
       p.shoes = SHOES[Math.floor(rnd() * SHOES.length)];
       for (let j=2*i; j<2*i+2; j++) {
         this.arms.setColorAt(j,c.set(shirt));
@@ -148,15 +184,23 @@ export class Pedestrians {
         this.feet.setColorAt(j,c.set(p.shoes));
       }
     });
-    this.meshes = [this.torso, this.head, this.hair, this.legs, this.shins, this.arms, this.forearms, this.feet];
+    this.meshes = [this.torso, this.legs, this.shins, this.arms, this.forearms, this.feet];
     for (const m of this.meshes) {
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.castShadow = true;
       m.frustumCulled = false;
     }
-    this._batches = this.meshes.map(mesh => ({
-      mesh, colors: mesh.instanceColor?.array.slice(), stride: mesh.count===n ? 1 : 2
-    }));
+    this._batches = this.meshes.map(mesh => ({mesh, stride: mesh.count===n ? 1 : 2}));
+    this._outfits = [];
+    const track = (attribute, stride) => {
+      if (!attribute) return;
+      attribute.setUsage(THREE.DynamicDrawUsage);
+      this._outfits.push({ attribute, source: attribute.array.slice(), size: stride * 3 });
+    };
+    for (const {mesh,stride} of this._batches) track(mesh.instanceColor, stride);
+    track(skinTint, 1);
+    track(hairTint, 1);
+    this._packed = Int32Array.from(this.people, (_,i) => i);
     this._clip = new THREE.Matrix4();
     this._frustum = new THREE.Frustum();
     // Keep nearby casters and reflected pedestrians just outside the main view.
@@ -168,7 +212,7 @@ export class Pedestrians {
   }
 
   update(dt, t, camera, visibleOnly = false) {
-    let visible = 0;
+    let visible = 0, changed = false;
     if (visibleOnly) {
       this._clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
       this._frustum.setFromProjectionMatrix(this._clip);
@@ -188,9 +232,12 @@ export class Pedestrians {
         if (!this._frustum.intersectsSphere(this._bounds)) return;
       }
       const i = visible++;
-      for (const {mesh,colors,stride} of this._batches) {
-        const dst = mesh.instanceColor.array, size = 3*stride;
-        for (let a=0; a<size; a++) dst[i*size+a] = colors[id*size+a];
+      if (this._packed[i] !== id) {
+        changed = true;
+        this._packed[i] = id;
+        for (const {attribute,source,size} of this._outfits) {
+          for (let a=0; a<size; a++) attribute.array[i*size+a] = source[id*size+a];
+        }
       }
       // skip animating people far from the camera (they still move)
       const far = this._p.distanceToSquared(cam) > 250 * 250;
@@ -203,8 +250,6 @@ export class Pedestrians {
       this._s.setScalar(p.scale);
       this._m.compose(this._p, this._q, this._s);
       this.torso.setMatrixAt(i, this._m);
-      this.head.setMatrixAt(i, this._m);
-      this.hair.setMatrixAt(i, this._m);
       // Solve the equal-length thigh and shin from each ankle. Lift only
       // the advancing foot and keep the supporting sole parallel to the path.
       const advance = walking ? Math.cos(phaseT) : 0;
@@ -231,7 +276,7 @@ export class Pedestrians {
       mesh.count = visible * stride;
       if (!visible) continue;
       mesh.instanceMatrix.needsUpdate = true;
-      mesh.instanceColor.needsUpdate = true;
     }
+    if (changed) for (const {attribute} of this._outfits) attribute.needsUpdate = true;
   }
 }

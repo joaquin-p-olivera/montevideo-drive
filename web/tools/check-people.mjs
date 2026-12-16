@@ -5,7 +5,8 @@ import { Pedestrians } from '../src/pedestrians.js';
 const crowd = new Pedestrians([[[0,0,0],[100,0,0]]], 4);
 const camera = new THREE.PerspectiveCamera();
 const recycled = crowd._shin, m = new THREE.Matrix4(), c = new THREE.Color();
-assert.equal(crowd.meshes.length,8);
+// One rigid upper body, five independently animated limb pairs.
+assert.equal(crowd.meshes.length,6);
 const first = crowd.people[0];
 first.s = 30;
 first.pause = 2;

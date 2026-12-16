@@ -8,6 +8,7 @@ export class UltraUpdates {
     this.view=new THREE.Matrix4();
     this.projection=new THREE.Matrix4();
     this.farCenter=new THREE.Vector3();
+    this.farEye=new THREE.Vector3();
     this.farAge=this.wetAge=this.glassAge=0;
     this.reset();
   }
@@ -20,6 +21,10 @@ export class UltraUpdates {
     const reset=!this.ready || this.environment!==environment ||
       !this.projection.equals(camera.projectionMatrix);
     const moved=reset || !this.view.equals(camera.matrixWorldInverse);
+    // The third view row is the camera's backward axis. Translation alone
+    // (including fast drone flight) never qualifies for the pan allowance.
+    const old=this.view.elements, next=camera.matrixWorldInverse.elements;
+    const turning=old[2]!==next[2] || old[6]!==next[6] || old[10]!==next[10];
     this.ready=true;
     this.environment=environment;
     this.view.copy(camera.matrixWorldInverse);
@@ -28,10 +33,17 @@ export class UltraUpdates {
     this.farAge+=dt;
     this.wetAge+=dt;
     this.glassAge+=dt;
-    this.far=reset || this.farAge>=.08 || this.farCenter.distanceToSquared(center)>16;
+    // The target leads the eye by 60 m. Even a stationary yaw of four
+    // degrees displaces it by >4 m. Reuse the world-space projection on
+    // turns for up to 8 m (under 2.4% of the map), keeping the same 4 m
+    // eye limit and 80 ms simulation cap. Refresh on settling past 4 m.
+    const limit=turning ? 8 : 4;
+    this.far=reset || this.farAge>=.08 || this.farEye.distanceToSquared(camera.position)>16 ||
+      this.farCenter.distanceToSquared(center)>limit*limit;
     if (this.far) {
       this.farAge=0;
       this.farCenter.copy(center);
+      this.farEye.copy(camera.position);
     }
     // The street mirror includes traffic. Refresh it between far-shadow
     // updates at rest. The shop layer only includes buildings, sky and streets.

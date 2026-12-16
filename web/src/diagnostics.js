@@ -40,6 +40,60 @@ export class GpuTimers {
   }
 }
 
+// Each CPU category can appear more than once in a frame. Sum its parts
+// before comparing against the window peak. Peaks need not coincide.
+const cpuRows = {
+  frame: 'Cuadro completo',
+  simulation: 'Simulación',
+  culler: 'Visibilidad',
+  world: 'Mundo',
+  reflections: 'Reflejos',
+  render: 'Envío de escena',
+  hud: 'Interfaz',
+};
+const keys = Object.keys(cpuRows);
+const zeros = () => Object.fromEntries(keys.map(k => [k, 0]));
+
+function cpuMeter() {
+  const values = zeros(), sums = zeros(), peaks = zeros();
+  let frames = 0, windowId = 0, summary = null, start, previous, lastRefresh;
+  function mark(key) {
+    const now = performance.now();
+    values[key] += now - previous;
+    previous = now;
+  }
+  return {
+    start() {
+      for (const k of keys) values[k] = 0;
+      start = previous = performance.now();
+    },
+    mark,
+    finish() {
+      mark('hud');
+      values.frame = previous - start;
+      frames++;
+      for (const k of keys) {
+        sums[k] += values[k];
+        peaks[k] = Math.max(peaks[k], values[k]);
+      }
+      if (summary && previous - lastRefresh < 500) return null;
+      lastRefresh = previous;
+      const meanMs = zeros(), peakMs = { ...peaks };
+      for (const k of keys) {
+        meanMs[k] = sums[k] / frames;
+        sums[k] = peaks[k] = 0;
+      }
+      summary = { windowId: ++windowId, frames, meanMs, peakMs };
+      frames = 0;
+      return summary;
+    },
+    snapshot() {
+      return summary && { ...summary, meanMs: { ...summary.meanMs },
+        peakMs: { ...summary.peakMs }, lastMs: { ...values } };
+    },
+  };
+}
+
 const ms=t=>Number.isFinite(t)?t.toFixed(1)+' ms':'—';
 const count=n=>n.toLocaleString('es-UY');
 export function diagnostics(renderer,quality,enabled) {
@@ -47,15 +101,18 @@ export function diagnostics(renderer,quality,enabled) {
   const panel=document.querySelector('#diagnostics');
   const rows=panel.querySelector('dl');
   const trace=panel.querySelector('canvas'), ctx=trace.getContext('2d');
-  const labels=['Resolución','Cuadro · p95','CPU · cuadro','CPU · reflejos','GPU · reflejos',
-    'GPU · escena y efectos','Dibujos · reflejos','Dibujos · total','Triángulos','Geometrías · texturas','Memoria JS'];
+  // Keep the F3 overlay narrow, with both statistics on one line per slice.
+  rows.style.rowGap='2px';
+  const labels=['Resolución','Cuadro · p95','CPU · ms',...Object.values(cpuRows),
+    'GPU · reflejos','GPU · escena y efectos','Dibujos · reflejos','Dibujos · total',
+    'Triángulos','Geometrías · texturas','Memoria JS'];
   const cells=labels.map(label=>{
     const dt=document.createElement('dt'), dd=document.createElement('dd');
     dt.textContent=label;
     rows.append(dt,dd);
     return dd;
   });
-  let timers=null, frameStart, reflectionStart, reflectionMs, calls, tick=0, last=0;
+  let timers=null, cpu=null, calls, tick=0;
   let samples=[], history=[];
   function toggle(on) {
     panel.hidden=!on;
@@ -63,7 +120,8 @@ export function diagnostics(renderer,quality,enabled) {
     if(on) timers=new GpuTimers(renderer.getContext());
     else { timers?.clear(); timers=null; }
     panel.querySelector('strong').textContent='Rendimiento · '+quality;
-    samples=[]; history=[]; tick=0; last=0;
+    samples=[]; history=[]; tick=0;
+    cpu=on ? cpuMeter() : null;
   }
   button.onclick=()=>toggle(panel.hidden);
   panel.querySelector('button').onclick=()=>toggle(false);
@@ -73,6 +131,8 @@ export function diagnostics(renderer,quality,enabled) {
   toggle(enabled);
   return {
     get enabled(){ return !!timers; },
+    cpu: () => cpu?.snapshot() ?? null,
+    mark: key => cpu.mark(key),
     start(dt) {
       timers.poll();
       if(dt>0) {
@@ -81,31 +141,34 @@ export function diagnostics(renderer,quality,enabled) {
         if(history.length>90) history.shift();
       }
       renderer.info.reset();
-      frameStart=performance.now();
+      cpu.start();
       tick++;
     },
     reflections() {
+      cpu.mark('world');
       if(tick%4===1) timers.begin('reflections');
-      reflectionStart=performance.now();
     },
     scene() {
-      reflectionMs=performance.now()-reflectionStart;
+      cpu.mark('reflections');
       calls=renderer.info.render.calls;
       timers.end();
       if(tick%4===1) timers.begin('scene');
     },
-    finish() {
+    hud() {
       timers.end();
-      const now=performance.now();
-      if (now-last<500 && tick>1) return;
-      last=now;
+      cpu.mark('render');
+    },
+    finish() {
+      const window = cpu.finish();
+      if (!window) return;
       samples.sort((a,b)=>a-b);
       const p95=samples[Math.ceil(.95*samples.length)-1];
       samples.length=0;
       const {render,memory}=renderer.info;
       const gpu=name=>timers.ext?ms(timers.last[name]):'No disponible';
       const values=[renderer.domElement.width+' × '+renderer.domElement.height,ms(p95),
-        ms(now-frameStart),ms(reflectionMs),gpu('reflections'),gpu('scene'),count(calls),
+        'Media / pico',...keys.map(k=>window.meanMs[k].toFixed(1)+' / '+window.peakMs[k].toFixed(1)),
+        gpu('reflections'),gpu('scene'),count(calls),
         count(render.calls),count(render.triangles),count(memory.geometries)+' · '+count(memory.textures),
         performance.memory ? Math.round(performance.memory.usedJSHeapSize/1048576)+' MiB':'No disponible'];
       values.forEach((v,i)=>{ cells[i].textContent=v; });
