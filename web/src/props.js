@@ -81,9 +81,13 @@ function crownGeometry(near,shape) {
     // Anchor sprays to the same primary limbs in both LODs. Unequal
     // extension and small gaps between limbs break the circular outline.
     const crownRadius = .42+.49*Math.cbrt(rnd());
+    // Taller central leaders on columnar trees, with lower, looser
+    // outer sprays on broad crowns. Use the same branches in both LODs.
+    const droop = shape==='spreading' ? .14 : shape==='round' ? .085 : 0;
     const reach = .87 + .16*Math.sin(2.1*a+.57);
     const center = dir.clone().multiplyScalar(crownRadius*reach);
-    center.y+=.09*Math.sin(arm*4.1+.2);
+    center.y+=.09*Math.sin(arm*4.1+.2)-droop*(center.x**2+center.z**2);
+    if(shape==='column') center.y+=.1*(1-spread);
     if(shape==='spreading'){
       center.y=.74*center.y+.1-.18*(center.x**2+center.z**2);
     } else if(shape==='column'){
@@ -118,7 +122,7 @@ function crownGeometry(near,shape) {
       v.addScaledVector(dir,.46).normalize();
       n.setXYZ(j,v.x,v.y,v.z);
       const open = THREE.MathUtils.smoothstep(center.length(),.22,.84);
-      const light = (.59+.6*THREE.MathUtils.smoothstep(p.getY(j),-1,.86))*(.67+.55*open);
+      const light = (.52+.69*THREE.MathUtils.smoothstep(p.getY(j),-1,.86))*(.56+.66*open);
       const sunTip=THREE.MathUtils.smoothstep(p.getY(j),.1,1);
       const hue=.97+.22*Math.sin(i*78.2);
       col.push(light*(hue+.19*sunTip),light*(.96+.11*sunTip),light*(1.06-.29*sunTip));
@@ -135,7 +139,7 @@ function trunkGeometry(near) {
   const parts = [];
   const branch=(a,b,r0,r1,sides)=>{
     const axis=b.clone().sub(a);
-    const g=new THREE.CylinderGeometry(r1,r0,axis.length(),sides,1,true);
+    const g=new THREE.CylinderGeometry(r1,r0,axis.length(),sides,sides===10?2:1,true);
     // Metre-scale mapping independent of the different vertical and
     // horizontal instance scales. Continue the trunk UV at the root flare.
     const uv=g.attributes.uv;
@@ -148,8 +152,13 @@ function trunkGeometry(near) {
       // plane. Rotating each cylinder independently exposed a wedge of sky.
       const p = g.attributes.position;
       for (let i=0; i<p.count; i++) {
-        const f = p.getY(i) > 0 ? .5 : -.5;
-        p.setXYZ(i,p.getX(i)+axis.x*f,axis.y*f,p.getZ(i)+axis.z*f);
+        // Root buttresses die out at the shared ring. The upper stem
+        // bends between its two fixed end points, below the five forks.
+        const f = .5-Math.floor(i/(sides+1))*.5;
+        const a0 = (i%(sides+1))*2*Math.PI/sides;
+        const flute=a.y===0 ? 1+(.5-f)*(.13+.23*Math.cos(5*a0+.3)) : 1;
+        const bow=a.y>0 && f===0 ? .019 : 0;
+        p.setXYZ(i,p.getX(i)*flute+axis.x*f+bow,axis.y*f,p.getZ(i)*flute+axis.z*f-bow*.48);
       }
       g.computeVertexNormals();
     } else g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP,axis.normalize()));
@@ -184,6 +193,7 @@ function trunkGeometry(near) {
     const low=point(.58,.68+i*.029,-.32);
     branch(elbow,low,.018,.006,4);
     branch(low,point(.74,.71+i*.031,-.54),.006,.0018,3);
+    branch(low,point(.7,.665+i*.031,-.17),.005,.0016,3);
     // Fork secondary limbs into finer twigs, anchored at the branch ends.
     for(const sign of [-1,1]){
       branch(tip,point(.84,.8+i*.033,.22+sign*.23),.009,.0018,3);

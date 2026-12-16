@@ -1,3 +1,4 @@
+import { hedgeSprays } from './hedge-sprays.js';
 import { boundaryFinish } from './masonry.js';
 import { Joinery } from './joinery.js';
 import { SHUTTER } from './exterior.js';
@@ -102,6 +103,7 @@ class Builder {
   hedge(a,b,za,zb,bottom,top,width) {
     const dx=b[0]-a[0], dy=b[1]-a[1], length=Math.hypot(dx,dy);
     if (length<.001) return;
+    this.segments.push([a,b,za,zb,top,width]);
     const r=width/2, bevel=width*.17;
     const section=[[-r,bottom,.42],[-r,top-bevel,.79],[-r+bevel,top,1.12],
       [r-bevel,top,1.12],[r,top-bevel,.79],[r,bottom,.42]];
@@ -146,6 +148,7 @@ export function buildHouses(h) {
   if (!h) return [];
   const joinery=new Joinery();
   const walls = new Builder(), rails = new Builder(), hedges = new Builder();
+  hedges.segments=[];
   for (const [x0, y0, z0, x1, y1, z1, kind, r, g, b, height] of h.fences) {
     const a = [x0, y0], c = [x1, y1];
     const col = [r, g, b].map((v) => Math.pow(v, 2.2));
@@ -210,5 +213,5 @@ export function buildHouses(h) {
   add(gates, new THREE.MeshStandardMaterial({ color: 0x23272a, map: barsTexture(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.6 }));
   add(garages, new THREE.MeshStandardMaterial({ map: shutterTexture(), roughness: 0.5, metalness: 0.5, side: THREE.DoubleSide }));
   console.info('[houses] fences', h.fences.length, 'gates', h.gates.length, 'garages', h.garages.length);
-  return [...out.map(m=>cullSurface(m)),...joinery.meshes()];
+  return [...out.map(m=>cullSurface(m)),...hedgeSprays(hedges.segments),...joinery.meshes()];
 }

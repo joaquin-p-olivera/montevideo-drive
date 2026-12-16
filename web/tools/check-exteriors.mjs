@@ -119,3 +119,14 @@ const [rails]=slope.meshes(),m=new Matrix4();
 rails.getMatrixAt(1,m);
 assert.ok(Math.abs(m.elements[13]-(4+1.2+.12*1.973))<1e-5);
 console.log('Shutter depth, placement, clearance and gate slope OK');
+
+// Crown shoots on a sloping clipped hedge, without filling the gate.
+const sprays=buildHouses({fences:[[0,0,1,3,0,1.3,2,1,1,1]],gates:[],garages:[]})
+  .find(m=>m.name==='hedge-sprays');
+assert.equal(sprays.userData.instanceLOD.near,true);
+assert.ok(sprays.count>10 && !sprays.castShadow);
+sprays.computeBoundingBox();
+assert.ok(sprays.boundingBox.min.x>0 && sprays.boundingBox.max.x<3);
+assert.ok(sprays.boundingBox.min.z>-.3 && sprays.boundingBox.max.z<.3);
+const heights=sprays.instanceMatrix.array;
+assert.ok(heights[16*(sprays.count-1)+13]-heights[13]>.2);
