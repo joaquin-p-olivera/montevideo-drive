@@ -1,0 +1,509 @@
+[
+  {
+    "mode": "all",
+    "pose": "display",
+    "base": {
+      "camera": [
+        -111.8,
+        183.25,
+        1.64,
+        -103.8,
+        181.45,
+        1.97
+      ],
+      "hour": 13,
+      "weather": "clear",
+      "frame": 81,
+      "calls": 731,
+      "triangles": 5006218,
+      "points": 0,
+      "lines": 3586
+    },
+    "experiment": {
+      "camera": [
+        -111.8,
+        183.25,
+        1.64,
+        -103.8,
+        181.45,
+        1.97
+      ],
+      "hour": 13,
+      "weather": "clear",
+      "frame": 83,
+      "calls": 740,
+      "triangles": 5018451,
+      "points": 0,
+      "lines": 3586
+    },
+    "meanAbsRGB": 11.654
+  },
+  {
+    "mode": "all",
+    "pose": "rivera",
+    "base": {
+      "camera": [
+        -118.095,
+        183.557,
+        1.7,
+        -104.757,
+        187.815,
+        1.7
+      ],
+      "hour": 13,
+      "weather": "clear",
+      "frame": 101,
+      "calls": 742,
+      "triangles": 4970880,
+      "points": 0,
+      "lines": 3586
+    },
+    "experiment": {
+      "camera": [
+        -118.095,
+        183.557,
+        1.7,
+        -104.757,
+        187.815,
+        1.7
+      ],
+      "hour": 13,
+      "weather": "clear",
+      "frame": 104,
+      "calls": 751,
+      "triangles": 4983113,
+      "points": 0,
+      "lines": 3586
+    },
+    "meanAbsRGB": 6.145
+  },
+  {
+    "mode": "all",
+    "pose": "corner",
+    "base": {
+      "camera": [
+        -103,
+        192,
+        1.68,
+        -95,
+        182,
+        2.55
+      ],
+      "hour": 13,
+      "weather": "clear",
+      "frame": 121,
+      "calls": 722,
+      "triangles": 3957402,
+      "points": 0,
+      "lines": 3586
+    },
+    "experiment": {
+      "camera": [
+        -103,
+        192,
+        1.68,
+        -95,
+        182,
+        2.55
+      ],
+      "hour": 13,
+      "weather": "clear",
+      "frame": 125,
+      "calls": 731,
+      "triangles": 3967715,
+      "points": 0,
+      "lines": 3586
+    },
+    "meanAbsRGB": 9.085
+  },
+  {
+    "mode": "all",
+    "pose": "canopy",
+    "base": {
+      "camera": [
+        -80,
+        179,
+        1.55,
+        -90,
+        191,
+        4.6
+      ],
+      "hour": 13,
+      "weather": "clear",
+      "frame": 140,
+      "calls": 557,
+      "triangles": 3051553,
+      "points": 0,
+      "lines": 1793
+    },
+    "experiment": {
+      "camera": [
+        -80,
+        179,
+        1.55,
+        -90,
+        191,
+        4.6
+      ],
+      "hour": 13,
+      "weather": "clear",
+      "frame": 145,
+      "calls": 566,
+      "triangles": 3062666,
+      "points": 0,
+      "lines": 1793
+    },
+    "meanAbsRGB": 6.559
+  },
+  {
+    "mode": "all",
+    "pose": "avenue",
+    "base": {
+      "camera": [
+        -103,
+        194,
+        1.75,
+        -90.9,
+        201.1,
+        3.75
+      ],
+      "hour": 13,
+      "weather": "clear",
+      "frame": 159,
+      "calls": 708,
+      "triangles": 4503369,
+      "points": 0,
+      "lines": 3586
+    },
+    "experiment": {
+      "camera": [
+        -103,
+        194,
+        1.75,
+        -90.9,
+        201.1,
+        3.75
+      ],
+      "hour": 13,
+      "weather": "clear",
+      "frame": 165,
+      "calls": 709,
+      "triangles": 4511690,
+      "points": 0,
+      "lines": 3586
+    },
+    "meanAbsRGB": 4.748
+  },
+  {
+    "mode": "all",
+    "pose": "wet",
+    "base": {
+      "camera": [
+        -96,
+        196,
+        1.6,
+        -104,
+        181,
+        2.35
+      ],
+      "hour": 13,
+      "weather": "wet",
+      "frame": 222,
+      "calls": 920,
+      "triangles": 4104793,
+      "points": 0,
+      "lines": 5379
+    },
+    "experiment": {
+      "camera": [
+        -96,
+        196,
+        1.6,
+        -104,
+        181,
+        2.35
+      ],
+      "hour": 13,
+      "weather": "wet",
+      "frame": 229,
+      "calls": 933,
+      "triangles": 4123462,
+      "points": 0,
+      "lines": 5379
+    },
+    "meanAbsRGB": 7.215
+  },
+  {
+    "mode": "all",
+    "pose": "night",
+    "base": {
+      "camera": [
+        -103,
+        192,
+        1.68,
+        -95,
+        182,
+        2.55
+      ],
+      "hour": 22,
+      "weather": "wet",
+      "frame": 298,
+      "calls": 866,
+      "triangles": 4553946,
+      "points": 0,
+      "lines": 5379
+    },
+    "experiment": {
+      "camera": [
+        -103,
+        192,
+        1.68,
+        -95,
+        182,
+        2.55
+      ],
+      "hour": 22,
+      "weather": "wet",
+      "frame": 306,
+      "calls": 879,
+      "triangles": 4567815,
+      "points": 0,
+      "lines": 5379
+    },
+    "meanAbsRGB": 10.666
+  },
+  {
+    "mode": "glass",
+    "pose": "display",
+    "base": {
+      "camera": [
+        -111.8,
+        183.25,
+        1.64,
+        -103.8,
+        181.45,
+        1.97
+      ],
+      "hour": 13,
+      "weather": "clear",
+      "frame": 81,
+      "calls": 731,
+      "triangles": 5006218,
+      "points": 0,
+      "lines": 3586
+    },
+    "experiment": {
+      "camera": [
+        -111.8,
+        183.25,
+        1.64,
+        -103.8,
+        181.45,
+        1.97
+      ],
+      "hour": 13,
+      "weather": "clear",
+      "frame": 81,
+      "calls": 731,
+      "triangles": 5006218,
+      "points": 0,
+      "lines": 3586
+    },
+    "meanAbsRGB": 1.435
+  },
+  {
+    "mode": "pbr",
+    "pose": "display",
+    "base": {
+      "camera": [
+        -111.8,
+        183.25,
+        1.64,
+        -103.8,
+        181.45,
+        1.97
+      ],
+      "hour": 13,
+      "weather": "clear",
+      "frame": 81,
+      "calls": 731,
+      "triangles": 5006218,
+      "points": 0,
+      "lines": 3586
+    },
+    "experiment": {
+      "camera": [
+        -111.8,
+        183.25,
+        1.64,
+        -103.8,
+        181.45,
+        1.97
+      ],
+      "hour": 13,
+      "weather": "clear",
+      "frame": 81,
+      "calls": 739,
+      "triangles": 5010130,
+      "points": 0,
+      "lines": 3586
+    },
+    "meanAbsRGB": 4.21
+  },
+  {
+    "mode": "trees",
+    "pose": "canopy",
+    "base": {
+      "camera": [
+        -80,
+        179,
+        1.55,
+        -90,
+        191,
+        4.6
+      ],
+      "hour": 13,
+      "weather": "clear",
+      "frame": 140,
+      "calls": 557,
+      "triangles": 3051553,
+      "points": 0,
+      "lines": 1793
+    },
+    "experiment": {
+      "camera": [
+        -80,
+        179,
+        1.55,
+        -90,
+        191,
+        4.6
+      ],
+      "hour": 13,
+      "weather": "clear",
+      "frame": 80,
+      "calls": 557,
+      "triangles": 3058753,
+      "points": 0,
+      "lines": 1793
+    },
+    "meanAbsRGB": 2.867
+  },
+  {
+    "mode": "gi",
+    "pose": "avenue",
+    "base": {
+      "camera": [
+        -103,
+        194,
+        1.75,
+        -90.9,
+        201.1,
+        3.75
+      ],
+      "hour": 13,
+      "weather": "clear",
+      "frame": 159,
+      "calls": 708,
+      "triangles": 4503369,
+      "points": 0,
+      "lines": 3586
+    },
+    "experiment": {
+      "camera": [
+        -103,
+        194,
+        1.75,
+        -90.9,
+        201.1,
+        3.75
+      ],
+      "hour": 13,
+      "weather": "clear",
+      "frame": 82,
+      "calls": 709,
+      "triangles": 4502030,
+      "points": 0,
+      "lines": 3586
+    },
+    "meanAbsRGB": 3.032
+  },
+  {
+    "mode": "ssr",
+    "pose": "wet",
+    "base": {
+      "camera": [
+        -96,
+        196,
+        1.6,
+        -104,
+        181,
+        2.35
+      ],
+      "hour": 13,
+      "weather": "wet",
+      "frame": 222,
+      "calls": 920,
+      "triangles": 4104793,
+      "points": 0,
+      "lines": 5379
+    },
+    "experiment": {
+      "camera": [
+        -96,
+        196,
+        1.6,
+        -104,
+        181,
+        2.35
+      ],
+      "hour": 13,
+      "weather": "wet",
+      "frame": 126,
+      "calls": 921,
+      "triangles": 4102918,
+      "points": 0,
+      "lines": 5379
+    },
+    "meanAbsRGB": 3.116
+  },
+  {
+    "mode": "ssr",
+    "pose": "night",
+    "base": {
+      "camera": [
+        -103,
+        192,
+        1.68,
+        -95,
+        182,
+        2.55
+      ],
+      "hour": 22,
+      "weather": "wet",
+      "frame": 298,
+      "calls": 866,
+      "triangles": 4553946,
+      "points": 0,
+      "lines": 5379
+    },
+    "experiment": {
+      "camera": [
+        -103,
+        192,
+        1.68,
+        -95,
+        182,
+        2.55
+      ],
+      "hour": 22,
+      "weather": "wet",
+      "frame": 203,
+      "calls": 867,
+      "triangles": 4552071,
+      "points": 0,
+      "lines": 5379
+    },
+    "meanAbsRGB": 2.86
+  }
+]

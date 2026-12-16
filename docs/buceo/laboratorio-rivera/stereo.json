@@ -1,0 +1,54 @@
+{
+  "shop": [
+    {
+      "focal_px": 1100,
+      "matches": 192,
+      "retained": 45,
+      "facade_region": 0,
+      "median_error_px": 0.24,
+      "median_region_depth_m": null
+    },
+    {
+      "focal_px": 1350,
+      "matches": 192,
+      "retained": 45,
+      "facade_region": 0,
+      "median_error_px": 0.165,
+      "median_region_depth_m": null
+    },
+    {
+      "focal_px": 1600,
+      "matches": 192,
+      "retained": 55,
+      "facade_region": 0,
+      "median_error_px": 0.231,
+      "median_region_depth_m": null
+    }
+  ],
+  "tower": [
+    {
+      "focal_px": 1100,
+      "matches": 412,
+      "retained": 279,
+      "facade_region": 159,
+      "median_error_px": 0.231,
+      "median_region_depth_m": 76.46
+    },
+    {
+      "focal_px": 1350,
+      "matches": 412,
+      "retained": 288,
+      "facade_region": 159,
+      "median_error_px": 0.201,
+      "median_region_depth_m": 77.16
+    },
+    {
+      "focal_px": 1600,
+      "matches": 412,
+      "retained": 290,
+      "facade_region": 159,
+      "median_error_px": 0.171,
+      "median_region_depth_m": 77.56
+    }
+  ]
+}
