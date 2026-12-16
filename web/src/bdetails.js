@@ -73,8 +73,24 @@ export function buildBuildingDetails(d) {
       ...Array.from({length:6},(_,i)=>part(.162,2.13,.012,(i-2.5)/6,1.12,.102,i%2 ? 0xf4f4f4 : 0xffffff)),
     ]);
     const woodColors = ['#5b3a24','#3d2a1d','#6e4b2e','#2f3336','#4a4f55','#7a5a3a'];
-    out.push(instanced(frame,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7}),houseDoors,atDoor));
-    out.push(instanced(leaf,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6}),houseDoors,atDoor,
+    // One transform per entrance. Instance paint affects only the timber.
+    const door = mergeGeometries([frame,leaf]);
+    const wood = new Float32Array(door.attributes.position.count);
+    wood.fill(1,frame.attributes.position.count);
+    door.setAttribute('wood',new THREE.BufferAttribute(wood,1));
+    const finish = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7});
+    finish.onBeforeCompile=shader=>{
+      shader.vertexShader='attribute float wood; varying float vWood;\n'+shader.vertexShader.replace('#include <color_vertex>',`
+        #include <color_vertex>
+        vWood=wood;
+        vColor.rgb=mix(color.rgb,vColor.rgb,wood);
+      `);
+      shader.fragmentShader='varying float vWood;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor-=.1*vWood;
+      `);
+    };
+    out.push(instanced(door,finish,houseDoors,atDoor,
       p=>woodColors[p[5]%woodColors.length]));
   }
   if (lobbyDoors.length) {
@@ -108,8 +124,14 @@ export function buildBuildingDetails(d) {
   }
   // rooftop machine rooms (stair/elevator housings)
   if (d.rooms.length) {
-    const room = new THREE.BoxGeometry(2.6, 2.5, 2.8).translate(0, 1.25, 0);
-    out.push(instanced(room, new THREE.MeshStandardMaterial({ color: 0xd6d3cc, roughness: 0.9 }), d.rooms, (p) => [p[0], p[1], p[2], p[3]]));
+    // Layer the plinth, drip edge and coping within the surveyed envelope.
+    const room = assembly([
+      part(2.54,2.36,2.74,0,1.18,0,0xd6d3cc),
+      part(2.57,.21,2.77,0,.105,0,0x88847c),
+      part(2.56,.085,2.76,0,2.345,0,0x99968e),
+      part(2.6,.12,2.8,0,2.44,0,0xe3ded4),
+    ]);
+    out.push(instanced(room, new THREE.MeshStandardMaterial({ vertexColors:true, roughness: 0.9 }), d.rooms, (p) => [p[0], p[1], p[2], p[3]]));
   }
   // water tanks: black plastic on houses, fibre-cement on buildings
   const smallT = d.tanks.filter((t) => t[3] === 0), bigT = d.tanks.filter((t) => t[3] === 1);
@@ -123,11 +145,11 @@ export function buildBuildingDetails(d) {
   }
   if (bigT.length) {
     const g = mergeGeometries([
-      new THREE.CylinderGeometry(1,1,1.7,16).translate(0,1.45,0),
+      new THREE.CylinderGeometry(1,1,1.525,16,1,true).translate(0,1.4775,0),
       new THREE.CylinderGeometry(1.045,1.045,.10,16).translate(0,2.29,0),
       new THREE.CylinderGeometry(1.035,1.035,.11,16).translate(0,.66,0),
       new THREE.BoxGeometry(1.8, 0.6, 1.8).translate(0, 0.3, 0),
-    ].map((x) => x.toNonIndexed()));
+    ]);
     out.push(instanced(g, new THREE.MeshStandardMaterial({ color: 0xb9b8b2, roughness: 0.85 }), bigT, (p) => [p[0], p[1], p[2], 0]));
   }
   // AC units hung on apartment facades
