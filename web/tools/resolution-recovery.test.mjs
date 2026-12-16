@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DynamicResolution } from '../src/frame-budget.js';
+import { DynamicResolution, FrameMeter } from '../src/frame-budget.js';
 
 function replay(initial=.55, ultra=true, max=2) {
   let ratio=initial;
@@ -80,4 +80,67 @@ test('only the fast path supersamples and non-Ultra retains its old policy', () 
   assert.equal(high.changes.length,0);
   high.run(3,60);
   assert.equal(high.scale(),.65);
+});
+
+test('one stall does not reallocate Ultra targets or disappear from F3', () => {
+  for (const before of [0,15,29]) {
+    for (const stall of [.15,2.5]) {
+      const r=replay(.6);
+      r.run(before/30,30);
+      r.budget.update(stall);
+      r.run(2,30);
+      assert.deepEqual(r.changes,[]);
+      assert.equal(r.budget.pressure,false);
+    }
+  }
+  const meter=new FrameMeter();
+  meter.sample(.025);
+  assert.equal(meter.sample(2.5).p95Ms,2500);
+});
+
+test('a stall just after recovery holds the new scale and interrupts further probes', () => {
+  const r=replay();
+  r.run(3,40);
+  const recovered=r.scale();
+  r.run(2,60);
+  r.budget.update(2.5);
+  r.run(3,60);
+  assert.equal(r.scale(),recovered);
+  assert.equal(r.changes.length,1);
+  r.run(1,60);
+  assert.ok(r.scale()>recovered);
+});
+
+test('pressure survives the floor and clears only on smooth recovery or reset', () => {
+  const r=replay(.6);
+  r.run(1,17);
+  assert.equal(r.scale(),.55);
+  assert.equal(r.budget.pressure,true);
+  r.run(3,32);
+  assert.equal(r.budget.pressure,true);
+  r.budget.update(2.5);
+  r.run(1,40);
+  assert.equal(r.budget.pressure,true);
+  r.run(2,36);
+  assert.equal(r.budget.pressure,false);
+  r.run(2,17);
+  assert.equal(r.budget.pressure,true);
+  assert.equal(r.changes.length,1);
+  r.budget.reset();
+  assert.equal(r.budget.pressure,false);
+});
+
+test('repeated stalls still reduce quality and non-Ultra keeps its old policy', () => {
+  const r=replay(1);
+  // Two slow frames amidst otherwise steady 40 FPS.
+  r.run(.25,40);
+  r.budget.update(.25);
+  r.run(.25,40);
+  r.budget.update(.25);
+  assert.ok(r.scale()<1);
+  assert.equal(r.budget.pressure,true);
+  const high=replay(1,false);
+  high.budget.update(2.5);
+  assert.equal(high.scale(),.9);
+  assert.equal(high.budget.pressure,false);
 });
