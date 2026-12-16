@@ -28,6 +28,16 @@ trees.userData.instanceLOD={near:false};
 trees.setMatrixAt(0,new THREE.Matrix4().makeTranslation(1,3,2));
 trees.setMatrixAt(1,new THREE.Matrix4().makeTranslation(250,3,2));
 trees.setColorAt(0,new THREE.Color(0x546235));
+// One remote plane, one behind the player and one across a cube
+// corner (inside the box but outside a sphere of radius 90 m).
+const windows=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial(),3);
+windows.name='glazing';
+windows.geometry.setAttribute('exposedGlass',new THREE.InstancedBufferAttribute(new Float32Array([0,1,0]),1));
+windows.geometry.setAttribute('roomLight',new THREE.InstancedBufferAttribute(new Float32Array([0,0,.75]),1));
+for(const [i,x] of [280,0,82].entries()){
+  windows.setMatrixAt(i,new THREE.Matrix4().makeTranslation(x,4,82));
+  windows.setColorAt(i,new THREE.Color(i/2,0,0));
+}
 const faces=[];
 let roofHits=0;
 const renderer = {
@@ -36,6 +46,13 @@ const renderer = {
   setRenderTarget(target,face) {this.target=target; this.face=face;},
   render(scene,camera) {
     assert.ok(camera.isPerspectiveCamera && this.target.isWebGLCubeRenderTarget);
+    const glass=scene.getObjectByName('glazing');
+    assert.equal(glass.count,camera.getWorldPosition(new THREE.Vector3()).x < -10 ? 1 : 2);
+    assert.equal(glass.geometry.attributes.exposedGlass.getX(0),1);
+    if(glass.count===2){
+      assert.equal(glass.geometry.attributes.roomLight.getX(1),.75);
+      assert.equal(glass.instanceColor.getX(1),1);
+    }
     const local=scene.getObjectByName('tree-crowns');
     assert.equal(local.count,1);
     assert.equal(local.instanceMatrix.array[12],1);
@@ -55,10 +72,12 @@ const atmosphere = {
   sun:new THREE.DirectionalLight(), hemi:new THREE.HemisphereLight(), sunDir:new THREE.Vector3(0,1,0),
 };
 const cars = {body:new THREE.MeshStandardMaterial(),glass:new THREE.MeshStandardMaterial(),paint:new THREE.MeshPhysicalMaterial()};
-const update = streetReflections(ground,atmosphere,{value:0},[roof,new THREE.Group()],[],cars,new THREE.Mesh(),[trees]);
+const update = streetReflections(ground,atmosphere,{value:0},[roof,new THREE.Group()],[windows],cars,new THREE.Mesh(),[trees]);
 // Simulate the main culler overwriting instance zero.
 trees.setMatrixAt(0,new THREE.Matrix4().makeTranslation(250,3,2));
 trees.count=0;
+windows.geometry.attributes.exposedGlass.setX(1,0);
+windows.count=0;
 const shader={...THREE.ShaderLib.standard,uniforms:{}};
 cars.glass.onBeforeCompile(shader);
 const map=shader.uniforms.blockReflection;

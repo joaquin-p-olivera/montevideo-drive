@@ -386,6 +386,44 @@ assert.equal(retained.gates.length,adjusted.gates.length+1);
 assert.equal(retained.fences.length,adjusted.fences.length+2);
 assert.deepEqual(retained.garages,adjusted.garages);
 assert.deepEqual(yards,originalYards);
+// Count only the two facade batches, per face of a stationary probe.
+// For each cube check the conservative sphere test against all transformed
+// vertices' AABBs, including parts cut by the far plane.
+{
+  const cam=new THREE.OrthographicCamera(-90,90,90,-90,-90,90);
+  const cull=new InstanceCuller();
+  const fragments=[parts,glass].map(source=>{
+    const copy=source.clone();
+    copy.geometry=source.geometry.clone();
+    copy.geometry.computeBoundingBox();
+    cull.add(copy,{margin:0,maxDist:Infinity,fixedDistance:true});
+    return [source,copy];
+  });
+  const bounds=new THREE.Box3(), m=new THREE.Matrix4();
+  const size=new THREE.Vector3(180,180,180);
+  for(const [x,y] of [[-97,198],[-8,70],[207,373],[-97,198]]){
+    cam.position.set(x,ground.heightAt(x,y)+2.6,-y);
+    cam.updateMatrixWorld();
+    cull.update(cam,0,true);
+    const cube=new THREE.Box3().setFromCenterAndSize(cam.position,size);
+    let total=0, kept=0;
+    for(const [source,copy] of fragments){
+      total+=source.count;
+      kept+=copy.count;
+      let j=0;
+      for(let i=0;i<source.count;i++){
+        source.getMatrixAt(i,m);
+        const hit=bounds.copy(copy.geometry.boundingBox).applyMatrix4(m).intersectsBox(cube);
+        const included=j<copy.count && m.equals(new THREE.Matrix4().fromArray(copy.instanceMatrix.array,j*16));
+        assert.ok(included || !hit);
+        if(included) j++;
+      }
+      assert.equal(j,copy.count);
+    }
+    assert.ok(kept>0 && kept<total);
+    console.log('probe',x,y,kept,'of',total);
+  }
+}
 // Changing views must not assign the first visible instance another
 // building's material. A scalar stream also exercises street plate IDs.
 const ids = new THREE.InstancedBufferAttribute(Uint32Array.from(kinds, (_,i) => i),1);
