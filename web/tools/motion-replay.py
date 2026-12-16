@@ -22,6 +22,16 @@ SHOTS = {
     'verdi': ('car', 16, 'wet', [-88,185.4], [-61.2,149.5], None),
 }
 
+# Compact 720p route. Short, slower movements keep close detail visible
+# within a tolerable software-rendering budget.
+SURFACE_SHOTS = {
+    'north': ('car', 13, 'clear', [-44,131.6], [-53,143.48], None),
+    'more': ('eye', 14, 'clear', [-60,144.8,1.66], [-57,147.2,1.66], [-54,150,3.5]),
+    'rivera': ('eye', 18.25, 'clear', [-82,179,1.72], [-79,181.25,1.72], [-91,191,4]),
+    'verdi': ('car', 16, 'wet', [-82,177.36], [-72.62,164.795], None),
+    'coast': ('drone', 16, 'clear', [122,-117,2.4], [130,-119,2.4], [154,-123,1.6]),
+}
+
 # Inject only into the offline bundle. A test camera normally forces an
 # immediate six-face probe at every pose, unlike a moving player.
 HOOK = """
@@ -63,10 +73,14 @@ def bundle(root):
 
 
 def capture(page, out, args, key, errors):
-    kind, hour, weather, start, end, target = SHOTS[key]
+    route = SURFACE_SHOTS if args.surface else SHOTS
+    kind, hour, weather, start, end, target = route[key]
     dx, dy = end[0]-start[0], end[1]-start[1]
     path = out/key
     path.mkdir(parents=True, exist_ok=True)
+    manifest = path/'frames.json'
+    # Never pair stale completed metadata with a partial re-recording.
+    manifest.unlink(missing_ok=True)
     stats = []
     for i in range(args.frames):
         f = i/(args.frames-1)
@@ -87,9 +101,13 @@ def capture(page, out, args, key, errors):
             assert im.size == (args.width, args.width*9//16)
             assert ImageStat.Stat(im.convert('L')).stddev[0] > 5
         stats.append(dict(pose=pose, camera=info[:2], render=info[2], submissionMs=ms))
+        (path/'partial.json').write_text(json.dumps(stats))
         print(key, i, round(time.monotonic()-t,2), info[2]['calls'], info[2]['triangles'], flush=True)
-    (path/'frames.json').write_text(json.dumps(dict(fps=args.fps, hour=hour,weather=weather,
-         width=args.width, flags=args.flags, frames=stats),indent=2)+'\n')
+    payload = dict(fps=args.fps, hour=hour,weather=weather,
+         width=args.width, flags=args.flags, frames=stats, surface=args.surface)
+    checkpoint=path/'partial.json'
+    checkpoint.write_text(json.dumps(payload,indent=2)+'\n')
+    checkpoint.replace(manifest)
     return stats
 
 
@@ -121,7 +139,8 @@ def main():
     parser.add_argument('root', type=Path)
     parser.add_argument('out',type=Path)
     parser.add_argument('--bundle',action='store_true')
-    parser.add_argument('--shots',nargs='+',choices=SHOTS,default=list(SHOTS))
+    parser.add_argument('--surface', action='store_true', help='five material comparisons at 1280x720')
+    parser.add_argument('--shots',nargs='+',choices=SHOTS)
     parser.add_argument('--frames',type=int,default=32)
     parser.add_argument('--fps',type=int,default=10)
     parser.add_argument('--width',type=int,default=640)
@@ -129,6 +148,10 @@ def main():
     parser.add_argument('--profile',action='store_true',help='capture full and seven exclusions with 12 traffic cars')
     parser.add_argument('--hardware',action='store_true',help='let Chrome choose its rendering backend')
     args = parser.parse_args()
+    if args.surface:
+        args.width, args.frames, args.fps = 1280, 14, 8
+    if not args.shots:
+        args.shots = list(SURFACE_SHOTS if args.surface else SHOTS)
     if args.frames < 2 or args.fps <= 0 or args.width <= 0:
         parser.error('use at least two frames, a positive fps and a positive width')
     if args.profile and args.flags:

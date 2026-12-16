@@ -12,6 +12,9 @@ test('production controls are independent of the explicit lab and stay off outsi
   assert.ok(Object.values(flags('')).every(Boolean));
   assert.ok(!Object.values(flags('visualOff=all')).some(Boolean));
   assert.ok(!Object.values(motionLook(new URLSearchParams(),false)).some(Boolean));
+  for(const key of ['mineral','radiance','trees','fleet','wear','water']){
+    assert.deepEqual(flags('visualOff='+key),{...flags(''),[key]:false});
+  }
   assert.equal(flags('riveraLab=pbr').shops,false);
   const {probe,sun,...others}=flags('visualOff=probe,sun');
   assert.ok(!probe && !sun && Object.values(others).every(Boolean));

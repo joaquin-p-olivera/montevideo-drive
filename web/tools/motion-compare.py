@@ -15,10 +15,19 @@ TITLES = {
     'more': 'Rivera · vereda frente a More Buceo',
     'verdi': 'More Buceo · hacia Verdi',
 }
+SURFACE_TITLES = {
+    'north': 'Solano López · desde Verdi hacia Rivera',
+    'more': 'Solano López · fachadas y vehículos estacionados',
+    'rivera': 'Rivera y Solano López · última luz sobre las copas',
+    'verdi': 'De More Buceo hacia Verdi · reflejo del cielo',
+    'coast': 'Playa Buceo · orilla del Río de la Plata',
+}
 BG, BLUE, GREEN = '#111c26', '#bdd1e3', '#68e9c8'
 
 
 def validate(a, b, key):
+    if a.get('surface',False) != b.get('surface',False):
+        raise ValueError(f'{key} differs in route')
     for field in ('hour', 'weather', 'fps', 'width'):
         if a[field] != b[field]:
             raise ValueError(f'{key} differs in {field}')
@@ -60,9 +69,15 @@ def compare(args):
     args.out.mkdir(parents=True, exist_ok=True)
     report = {}
     data = {}
-    for key in args.shots:
+    shots = args.shots or list(SURFACE_TITLES if args.surface else TITLES)
+    titles = SURFACE_TITLES if args.surface else TITLES
+    for key in shots:
         a, b = [json.loads((root/key/'frames.json').read_text()) for root in (args.before, args.after)]
         validate(a, b, key)
+        if args.surface != a.get('surface', False):
+            raise ValueError('select --surface only for matching surface captures')
+        if args.surface and (a['width'], a['fps'], len(a['frames'])) != (1280, 8, 14):
+            raise ValueError(f'incomplete or incompatible 720p capture for {key}')
         data[key] = (a, b)
     w, fps = a['width'], a['fps']
     size = w, w*9//16
@@ -75,7 +90,7 @@ def compare(args):
             if (a['width'], a['fps']) != (w, fps):
                 raise ValueError('resolution and cadence must match across shots')
             count = len(a['frames'])
-            title = f'{n:02}    {TITLES[key]}'
+            title = f'{n:02}    {titles[key]}'
             weather = 'Tras la lluvia' if a['weather']=='wet' else 'Despejado'
             time = '%02d:%02d' % divmod(round(a['hour']*60), 60)
             info = f'Buceo    /    Ultra    /    {time}    /    {weather}'
@@ -85,6 +100,8 @@ def compare(args):
                 for name in ('horizontal', 'vertical', 'antes', 'despues'):
                     shape = panels[name][0].size if name in panels else size
                     videos[name] = stack.enter_context(encoder(args.out/f'{name}.mp4', shape, fps))
+                if args.surface:
+                    videos['wipe'] = stack.enter_context(encoder(args.out/'cortina.mp4', size, fps))
             differences = []
             for i in range(count):
                 pair = []
@@ -94,6 +111,21 @@ def compare(args):
                             raise ValueError(f'bad dimensions in {key}/{i}')
                         pair.append(im.convert('RGB'))
                     videos[name](pair[-1])
+                if args.surface:
+                    # Each column comes from exactly the same camera frame.
+                    # Sweep across it without interpolating or upscaling.
+                    x=round(w*(1-i/(count-1)))
+                    wipe=pair[1].copy()
+                    wipe.paste(pair[0].crop((0,0,x,size[1])))
+                    draw=ImageDraw.Draw(wipe)
+                    if 0<x<w:
+                        draw.line((x,0,x,size[1]),fill=GREEN,width=3)
+                    if x>145:
+                        draw.text((22,18),'ANTES',font=font,fill='white',stroke_width=3,stroke_fill=BG)
+                    if x<w-145:
+                        draw.text((w-138,18),'DESPUÉS',font=font,fill=GREEN,stroke_width=3,stroke_fill=BG)
+                    draw.text((22,size[1]-44),title,font=font,fill='white',stroke_width=3,stroke_fill=BG)
+                    videos['wipe'](wipe)
                 differences.append(sum(ImageStat.Stat(ImageChops.difference(*pair)).mean)/3)
                 for name, (canvas, positions) in panels.items():
                     for image, pos in zip(pair, positions):
@@ -112,6 +144,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     for name in ('before', 'after', 'out'):
         parser.add_argument(name, type=Path)
-    parser.add_argument('--shots', nargs='+', choices=TITLES, default=list(TITLES))
+    parser.add_argument('--surface',action='store_true',help='compare the 720p material route')
+    parser.add_argument('--shots', nargs='+', choices=TITLES)
     parser.add_argument('--font', default='DejaVuSans-Bold.ttf')
     compare(parser.parse_args())
