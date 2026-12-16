@@ -21,6 +21,13 @@ for (const type of Object.keys(CAR_TYPES)) {
   const near = buildCarModel(type),
     far = buildCarModel(type, false);
   assert.ok(near.contact && !far.contact);
+  const rubberUV=near.running.wheel.attributes.rubberCoord;
+  const parked=near.body.attributes.rubberCoord;
+  assert.ok(rubberUV.normalized && parked.normalized && !far.body.attributes.rubberCoord);
+  const rubberVertices=a=>Array.from({length:a.count},(_,i)=>Math.hypot(a.getX(i),a.getY(i))).filter(d=>d>.5);
+  const ring=rubberVertices(rubberUV);
+  assert.ok(ring.length>0 && Math.max(...ring)<1.001);
+  assert.equal(rubberVertices(parked).length,4*ring.length);
   const joints=near.paint.attributes.doorJoints;
   assert.equal(joints.count,near.paint.attributes.position.count);
   assert.ok(joints.array.some(x=>x<0) && joints.array.some(x=>x>0 && x<3));
