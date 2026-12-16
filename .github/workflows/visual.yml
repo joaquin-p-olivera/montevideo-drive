@@ -73,6 +73,8 @@ jobs:
         run: |
           npm ci
           npm run build
+          node tools/check-panels.mjs
+          node tools/check-diagnostics.mjs
           node tools/check-coverage-metrics.mjs
           python tools/check-coverage.py
           node tools/check-vehicles.mjs

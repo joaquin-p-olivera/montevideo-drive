@@ -522,8 +522,8 @@ export function buildBuildings(city, ortho, uniforms, residential) {
   g.setAttribute('aStyle', new THREE.BufferAttribute(style, 4));
   g.setAttribute('aCol', new THREE.BufferAttribute(col, 4));
   g.computeVertexNormals();
-  if (city.moreAccess) {
-    const {walls}=city.moreAccess;
+  if (city.moreAccess || city.panelCuts) {
+    const walls=new Set([...(city.moreAccess?.walls || []),...(city.panelCuts || [])]);
     const indices=new Uint32Array(n-3*walls.size);
     let j=0;
     for(let i=0;i<n;i+=3) {

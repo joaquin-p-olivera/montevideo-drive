@@ -1,3 +1,5 @@
+import { diagnostics } from './diagnostics.js';
+import { loadPanels, fetchPanels } from './panels.js';
 import { useRapier } from './physics-mode.mjs';
 import { solanoWalk } from './solano-walk.js';
 import { roadSampler } from './wheel-contact.js';
@@ -320,6 +322,8 @@ async function main() {
   const uniforms = { uNight: { value: 0 } };
 
   setProgress('Cargando ciudad…', 0);
+  const panelModel=DESKTOP && params.get('panels')!=='0'
+    ? fetchPanels(withVersion(ASSETS+'/panels.bin')) : null;
   const [city, ortho, treeDetail] = await Promise.all([
     loadCity(ASSETS, (f) => setProgress('Cargando ciudad…', f), BUILD_ID),
     loadTexture(withVersion(`${ASSETS}/ortho.jpg`)),
@@ -349,7 +353,10 @@ async function main() {
   if(grass) scene.add(grass.mesh);
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
   const residential = verdiWalls(surveyed);
+  const panels=loadPanels(await panelModel,city,props.bdetails,uniforms.uNight,ULTRA);
+  if (panels) city.panelCuts=panels.walls;
   const streetscape = [...buildBuildings(city, ortho, uniforms, residential), ...buildStreets(streetCity, contact, props.network), buildBalconies(city,residential)];
+  if (panels) streetscape.push(...panels.meshes);
   scene.add(...streetscape);
   const reflectShops = ULTRA && shopReflections(scene, camera, scene.getObjectByName('Solano shop glazing'),
     [...streetscape, ...surveyed, atmosphere.sun, atmosphere.hemi, atmosphere.sky]);
@@ -382,7 +389,7 @@ async function main() {
   scene.add(...buildFurniture(signs.furniture), ...buildRoadSigns(ground, signs.posts));
   scene.add(buildMedians(props.medians, ground));
   scene.add(buildCables(props.cables));
-  scene.add(...buildBuildingDetails(verdiDetails(props.bdetails,surveyed)));
+  scene.add(...buildBuildingDetails(verdiDetails(panels?.details || props.bdetails,surveyed)));
   scene.add(...palms);
   scene.add(...buildHouses(pruneSolanoHouses(props.houses, surveyed, ground)));
 
@@ -564,7 +571,7 @@ async function main() {
   const meter = new FrameMeter();
   const updates = ULTRA && new UltraUpdates();
   if (updates) atmosphere.sun.shadow.autoUpdate=false;
-  const showTimings=params.get('stats')==='1';
+  const statsPanel=diagnostics(renderer,qualityMenu.selectedOptions[0].textContent,params.get('stats')==='1');
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -588,7 +595,9 @@ async function main() {
   if (liveClock && !TEST_MODE) setInterval(() => { if (liveClock) setHour(montevideoHour()); }, 60000);
   let elapsed = 0;
 
-  function frame(dt) {
+  function frame(dt, wallDt=dt) {
+    const timing=statsPanel.enabled;
+    if(timing) statsPanel.start(TEST_MODE?0:wallDt);
     elapsed += dt;
     canopyTime.value=elapsed;
     const player = mode === 'car' ? car : drone;
@@ -598,6 +607,7 @@ async function main() {
     const jump = camera.position.distanceTo(lastCull) > 15;
     // Fixed camera tests must not reuse the previous view between culling ticks.
     culler.update(camera, dt, jump || TEST_MODE);
+    panels?.update(camera.position);
     grass?.update(camera.position);
     if (jump) lastCull.copy(camera.position);
     sea.userData.updateVisibility?.(camera);
@@ -613,10 +623,9 @@ async function main() {
     // medium/low: skip post-processing by day (MSAA from the renderer, no AO); bloom only at night
     const usePost = !params.has('direct') && (DESKTOP || atmosphere.night > 0.3);
     // Account for the whole composer instead of only SMAA's last triangle.
-    if (TEST_MODE) {
-      renderer.info.autoReset = !usePost;
-      if (usePost) renderer.info.reset();
-    }
+    renderer.info.autoReset = !(timing || (TEST_MODE && usePost));
+    if (TEST_MODE && usePost && !timing) renderer.info.reset();
+    if (timing) statsPanel.reflections();
     if (ULTRA) {
       adaptation=exposure(ground,camera.position,atmosphere.sunDir,TEST_MODE || jump ? 10 : dt,adaptation);
       renderer.toneMappingExposure=atmosphere.baseExposure*(1+(adaptation-1)*(1-atmosphere.night)*atmosphere.climate.sun);
@@ -626,6 +635,7 @@ async function main() {
     }
     if (probe) probe(renderer,camera,scene.environment,TEST_MODE);
     if (reflectShops && updates.glass) reflectShops(renderer);
+    if(timing) statsPanel.scene();
     if (usePost) {
       if(jump) light?.reset();
       light?.begin(atmosphere);
@@ -636,6 +646,7 @@ async function main() {
     minimap(player.pos.x, player.pos.y, yaw);
     const status = mode === 'car' ? `${Math.round(car.speedKmh)} km/h` : `${Math.round(drone.pos.z - Math.max(ground.heightAt(drone.pos.x, drone.pos.y), 0))} m · vel ${Math.round(drone.speed)}`;
     if (ui.hud.textContent!==status) ui.hud.textContent=status;
+    if(timing) statsPanel.finish();
   }
 
   log('ready; tallest building index', tallest.i, 'height', tallest.h);
@@ -704,14 +715,14 @@ async function main() {
     // Resizing clears the drawing buffer. Do it before drawing the next
     // frame so the compositor never presents an empty resized canvas.
     if (dynres.update(dt)) light?.reset();
-    frame(Math.min(dt,.05));
+    frame(Math.min(dt,.05),dt);
     const stats=meter.sample(dt);
     if (stats) {
       const timing=stats.meanMs.toFixed(1)+' ms · p95 '+stats.p95Ms.toFixed(1)+' ms';
       const pixels=renderer.domElement.width+'×'+renderer.domElement.height;
-      ui.fps.title=timing+' · '+pixels;
+      ui.fps.title=timing+' · '+pixels+' · Clic o F3 para diagnóstico';
       const rate=stats.fps<1 ? '<1' : Math.round(stats.fps);
-      ui.fps.textContent=rate+' fps'+(showTimings ? ' · '+ui.fps.title : '');
+      ui.fps.textContent=rate+' fps';
     }
   });
   window.appReady = true;

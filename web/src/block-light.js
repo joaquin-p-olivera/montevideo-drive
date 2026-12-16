@@ -62,7 +62,11 @@ const ambient = /* glsl */ `
   reflectedLight.indirectDiffuse *= (.16+.84*openSky)*(1.-.36*toe);
   reflectedLight.indirectSpecular *= .27+.73*openSky;
   vec3 blockBounce=blockSun*localLight.rgb*(.064+.36*vertical);
-  blockBounce+=vec3(.058,.054,.049)*vertical*openSky*(1.-blockNight);
+  // Ground return on shaded fronts. Cooler under a canopy, warmer on
+  // sunny paving. The horizon suppresses this term in enclosed courtyards.
+  vec3 returnTint=mix(vec3(.109,.093,.075),vec3(.047,.059,.041),foliage);
+  blockBounce+=returnTint*vertical*openSky*(1.-blockNight);
+  blockBounce+=blockSun*localLight.rgb*vertical*.12*(1.-openSky);
   reflectedLight.indirectDiffuse += diffuseColor.rgb*blockBounce*groundReach*(1.-.54*toe);
 
 `;
@@ -82,6 +86,8 @@ const reflection = /* glsl */ `
     float glancing = pow(1.-clamp(dot(viewRay,blockNormal),0.,1.),4.);
     float visibility = (1.-smoothstep(17.,42.,length(blockEye))) * blockCoverage;
     float amount = visibility * (.31+.43*glancing) * (1.-.48*blockNight);
+    // A dusty pane reflects less detail at normal incidence.
+    amount*=1.-.34*roughnessFactor*(1.-glancing);
     outgoingLight = mix(outgoingLight,image,amount);
   }
 `;
@@ -118,7 +124,7 @@ export function lightBlock(material, uniforms, kind) {
       uniform vec3 blockOrigin;
     ` + shader.fragmentShader.replace('#include <opaque_fragment>',`
       float blockCoverage = ${coverage};
-      float blockBlur = ${kind==='paint' ? '2.2' : '.65'};
+      float blockBlur = ${kind==='paint' ? '2.2' : '.46 + 2.2*roughnessFactor'};
       ${kind==='glass' ? `
         // Absorb the bright sky behind the laminated pane. The local
         // reflection still contributes most at grazing incidence.

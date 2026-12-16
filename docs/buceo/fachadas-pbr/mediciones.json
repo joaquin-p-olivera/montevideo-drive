@@ -1,0 +1,233 @@
+{
+  "before": {
+    "commit": "0e9f9e6",
+    "views": {
+      "26": {
+        "control": "app.eye(-272.68,459.43,2.15,-273.88,465.93,3.34)",
+        "frame": 79,
+        "calls": 418,
+        "triangles": 3721124,
+        "points": 0,
+        "lines": 1793
+      },
+      "569": {
+        "control": "app.eye(191.48,256.65,2.15,189.38,265.31,3.6)",
+        "frame": 97,
+        "calls": 497,
+        "triangles": 4971610,
+        "points": 0,
+        "lines": 1793
+      },
+      "612": {
+        "control": "app.eye(142.1,290.47,2.15,133.7,288.79,2.7)",
+        "frame": 116,
+        "calls": 726,
+        "triangles": 8583461,
+        "points": 0,
+        "lines": 3586
+      },
+      "986": {
+        "control": "app.eye(254.44,88.37,2.15,243.32,84.71,6)",
+        "frame": 135,
+        "calls": 797,
+        "triangles": 7193223,
+        "points": 0,
+        "lines": 3586
+      },
+      "1017": {
+        "control": "app.eye(482.84,67.78,2.15,485.51,74.25,2.85)",
+        "frame": 153,
+        "calls": 406,
+        "triangles": 4282779,
+        "points": 0,
+        "lines": 1793
+      },
+      "1320": {
+        "control": "app.eye(-114.94,67.09,2.15,-113.25,60.7,3.11)",
+        "frame": 172,
+        "calls": 666,
+        "triangles": 5253049,
+        "points": 0,
+        "lines": 3586
+      },
+      "762": {
+        "control": "app.eye(-491.71,187.69,2.15,-483.72,200.81,6)",
+        "frame": 190,
+        "calls": 565,
+        "triangles": 6143905,
+        "points": 0,
+        "lines": 1793
+      },
+      "181": {
+        "control": "app.eye(-447.07,422.47,2.15,-437.9,417.25,4.4)",
+        "frame": 209,
+        "calls": 736,
+        "triangles": 8960752,
+        "points": 0,
+        "lines": 3586
+      },
+      "679": {
+        "control": "app.eye(443.38,341.76,2.15,434.04,349.3,2.97)",
+        "frame": 228,
+        "calls": 697,
+        "triangles": 7163684,
+        "points": 0,
+        "lines": 3586
+      },
+      "947": {
+        "control": "app.eye(-541.49,170.01,2.15,-544.25,155.3,6)",
+        "frame": 247,
+        "calls": 478,
+        "triangles": 5272182,
+        "points": 0,
+        "lines": 3586
+      },
+      "723": {
+        "control": "app.eye(162.52,241.38,2.15,163.2,232.86,3.01)",
+        "frame": 266,
+        "calls": 638,
+        "triangles": 6374417,
+        "points": 0,
+        "lines": 3586
+      },
+      "1329": {
+        "control": "app.eye(-519.6,-67.0,2.15,-516.75,-75.17,3.31)",
+        "frame": 285,
+        "calls": 305,
+        "triangles": 5517568,
+        "points": 0,
+        "lines": 3586
+      }
+    }
+  },
+  "after": {
+    "commit": "3249e0d",
+    "views": {
+      "26": {
+        "control": "app.eye(-272.68,459.43,2.15,-273.88,465.93,3.34)",
+        "frame": 79,
+        "calls": 448,
+        "triangles": 3730056,
+        "points": 0,
+        "lines": 1793
+      },
+      "569": {
+        "control": "app.eye(191.48,256.65,2.15,189.38,265.31,3.6)",
+        "frame": 97,
+        "calls": 531,
+        "triangles": 4985158,
+        "points": 0,
+        "lines": 1793
+      },
+      "612": {
+        "control": "app.eye(142.1,290.47,2.15,133.7,288.79,2.7)",
+        "frame": 116,
+        "calls": 767,
+        "triangles": 8599706,
+        "points": 0,
+        "lines": 3586
+      },
+      "986": {
+        "control": "app.eye(254.44,88.37,2.15,243.32,84.71,6)",
+        "frame": 135,
+        "calls": 836,
+        "triangles": 7205578,
+        "points": 0,
+        "lines": 3586
+      },
+      "1017": {
+        "control": "app.eye(482.84,67.78,2.15,485.51,74.25,2.85)",
+        "frame": 153,
+        "calls": 440,
+        "triangles": 4288887,
+        "points": 0,
+        "lines": 1793
+      },
+      "1320": {
+        "control": "app.eye(-114.94,67.09,2.15,-113.25,60.7,3.11)",
+        "frame": 172,
+        "calls": 705,
+        "triangles": 5262828,
+        "points": 0,
+        "lines": 3586
+      },
+      "762": {
+        "control": "app.eye(-491.71,187.69,2.15,-483.72,200.81,6)",
+        "frame": 190,
+        "calls": 599,
+        "triangles": 6178297,
+        "points": 0,
+        "lines": 1793
+      },
+      "181": {
+        "control": "app.eye(-447.07,422.47,2.15,-437.9,417.25,4.4)",
+        "frame": 209,
+        "calls": 777,
+        "triangles": 8981809,
+        "points": 0,
+        "lines": 3586
+      },
+      "679": {
+        "control": "app.eye(443.38,341.76,2.15,434.04,349.3,2.97)",
+        "frame": 228,
+        "calls": 736,
+        "triangles": 7185647,
+        "points": 0,
+        "lines": 3586
+      },
+      "947": {
+        "control": "app.eye(-541.49,170.01,2.15,-544.25,155.3,6)",
+        "frame": 247,
+        "calls": 517,
+        "triangles": 5302509,
+        "points": 0,
+        "lines": 3586
+      },
+      "723": {
+        "control": "app.eye(162.52,241.38,2.15,163.2,232.86,3.01)",
+        "frame": 266,
+        "calls": 679,
+        "triangles": 6391562,
+        "points": 0,
+        "lines": 3586
+      },
+      "1329": {
+        "control": "app.eye(-519.6,-67.0,2.15,-516.75,-75.17,3.31)",
+        "frame": 285,
+        "calls": 344,
+        "triangles": 5542837,
+        "points": 0,
+        "lines": 3586
+      }
+    }
+  },
+  "paintControl": {
+    "commit": "da0a52c",
+    "views": {
+      "26": {
+        "control": "app.eye(-272.68,459.43,2.15,-273.88,465.93,3.34)",
+        "frame": 79,
+        "calls": 448,
+        "triangles": 3730056,
+        "points": 0,
+        "lines": 1793
+      },
+      "569": {
+        "control": "app.eye(191.48,256.65,2.15,189.38,265.31,3.6)",
+        "frame": 97,
+        "calls": 531,
+        "triangles": 4985158,
+        "points": 0,
+        "lines": 1793
+      },
+      "612": {
+        "control": "app.eye(142.1,290.47,2.15,133.7,288.79,2.7)",
+        "frame": 116,
+        "calls": 767,
+        "triangles": 8599706,
+        "points": 0,
+        "lines": 3586
+      }
+    }
+  }
+}

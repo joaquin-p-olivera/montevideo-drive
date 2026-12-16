@@ -248,7 +248,7 @@ export function pruneTrees(trees, signals = []) {
 export function treeShape(species) {
   if(species==='Ejemplar seco') return 'bare';
   if(['Tipa','Jacaranda','Paraiso','Parasol de la China'].includes(species)) return 'spreading';
-  if(['Platano','Arce negundo'].includes(species)) return 'column';
+  if(['Platano','Arce negundo','Arce blanco','Olmo procera'].includes(species)) return 'column';
   if(['Cipres calvo','Cipres piramidal'].includes(species)) return 'spire';
   return 'round';
 }
@@ -287,6 +287,26 @@ export function buildTrees(trees, speciesColors,detail) {
   return [trunk,distant(trunk,trunkGeometry(false)),...crowns];
 }
 
+// Vertical proportions and pigment multipliers for surveyed species.
+// Preserve the measured top, horizontal radius and trunk clearance. LiDAR
+// alone supplies no species, so keep its neutral crown and hue.
+const crownsBySpecies=new Map([
+  ['Tipa', [.86,1.07,1.02,.91]],
+  ['Jacaranda', [.82,.91,1.07,1.12]],
+  ['Paraiso', [.91,1.13,1.08,.95]],
+  ['Parasol de la China', [.79,1.07,1.05,.89]],
+  ['Fresno americano', [1.18,1.08,1.09,.93]],
+  ['Fresno europeo', [1.12,.99,1.06,.96]],
+  ['Platano', [1.24,1.15,1.03,.89]],
+  ['Laurel rosa', [1.08,.81,.9,1.07]],
+  ['Cipres calvo', [1.5,.86,.96,1.1]],
+  ['Cipres piramidal', [1.65,.82,.89,1.08]],
+]);
+const neutralCrown=[1,1,1,1];
+export function crownProfile(kind) {
+  return crownsBySpecies.get(kind) || neutralCrown;
+}
+
 function treeGroup(trees, speciesColors,shape,foliage) {
   const spray=foliage?.[shape==='spire'?'pine':shape==='column'?'oak':'ash'];
   const leafMat = new THREE.MeshStandardMaterial({ map: spray || leafTexture(shape), vertexColors: true, alphaTest: 0.34,
@@ -296,7 +316,8 @@ function treeGroup(trees, speciesColors,shape,foliage) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
   trees.forEach(([x, y, z, h, r, kind, clearance = 0], i) => {
     // vertical half-size: never lower the crown below the clearance
-    const rv = Math.max(1.1, Math.min(r, h * 0.42, (h - clearance) / 2));
+    const [aspect,red,green,blue]=crownProfile(kind);
+    const rv=Math.max(.1,Math.min(Math.max(1.1,r*aspect),h*.42,(h-clearance)/2));
     const rot = (x*2.399+y*.17) % (Math.PI * 2);
     q.setFromAxisAngle(UP, rot);
     const jitter = 0.85 + ((i * 7919) % 100) / 330;
@@ -310,6 +331,7 @@ function treeGroup(trees, speciesColors,shape,foliage) {
       // The scans already carry pigment. Apply only a relative species tint.
       c.setRGB(1.04*base[0]/.12,.85*base[1]/.24,.68*base[2]/.07).multiplyScalar(v);
     }
+    c.setRGB(c.r*red,c.g*green,c.b*blue);
     crown.setColorAt(i, c);
   });
   crown.castShadow = true; crown.receiveShadow = true;

@@ -47,7 +47,10 @@ export function followSun(light,atmosphere,eye) {
   light.position.copy(target).addScaledVector(atmosphere.sunDir,360);
   light.color.copy(atmosphere.sun.color);
   light.intensity=atmosphere.sun.intensity;
-  light.shadow.radius=1.5+(atmosphere.climate?.fill ?? 0);
+  // Broader penumbra at low sun and under cloud. Keep the snapped
+  // projection and sample count stable while the camera moves.
+  const lowSun=1.-THREE.MathUtils.smoothstep(atmosphere.sunDir.y,.08,.63);
+  light.shadow.radius=1.55+.64*lowSun+1.6*(atmosphere.climate?.fill ?? 0);
 }
 
 const vertexShader=`varying vec2 vUv;

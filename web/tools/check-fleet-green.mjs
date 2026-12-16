@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {busModel} from '../src/urban-bus.js';
 import {buildGraph, riveraService, Traffic} from '../src/traffic.js';
 import {buildCarModel} from '../src/carmodels.js';
-import {pruneTrees,treeShape} from '../src/props.js';
+import {pruneTrees,treeShape,crownProfile} from '../src/props.js';
 import {gardenAt,grassHeight} from '../src/verge-grass.js';
 import {Ground,loadCity} from '../src/data.js';
 
@@ -58,6 +58,8 @@ for(const t of pruneTrees(p.trees)){
   const shape=treeShape(t[5]);
   counts[shape]=(counts[shape]||0)+1;
 }
+assert.deepEqual(crownProfile('LiDAR'),[1,1,1,1]);
+assert.ok(crownProfile('Fresno americano')[0]>crownProfile('Tipa')[0]);
 assert.equal(treeShape('LiDAR'),'round');
 assert.equal(treeShape('Ejemplar seco'),'bare');
 assert.ok(counts.spreading && counts.column && counts.round);

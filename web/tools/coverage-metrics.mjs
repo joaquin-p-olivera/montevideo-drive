@@ -13,7 +13,7 @@ export function coverageMetrics(buildings, roads) {
     streets.set(name, streets.get(name) || missingDirection || missingLimit);
   }
   return [
-    ['Mallas sin intervención registrada', buildings.filter(b=>!b.source).length, buildings.length],
+    ['Mallas sin intervención registrada', buildings.filter(b=>!b.source && !b.panel).length, buildings.length],
     ['Tramos sin nombre', unnamed, roads.length],
     ['Tramos sin sentido confirmado', unknown, roads.length],
     ['Tramos con límite por defecto', defaults, roads.length],

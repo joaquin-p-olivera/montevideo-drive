@@ -24,7 +24,16 @@
   #minimap { display: block; width: 130px; height: 286px; border-radius: 6px; cursor: crosshair; }
   #hud { right: 12px; top: 12px; text-align: right; font-variant-numeric: tabular-nums; }
   #hud-speed { font-size: 18px; font-weight: 650; }
-  #fps { color: var(--muted); font-size: 12px; }
+  #fps { color: var(--muted); font-size: 12px; background: none; border: 0; padding: 0; }
+  #fps:hover, #fps[aria-expanded=true] { color: var(--accent); }
+  #diagnostics { background: rgba(12,18,25,.95); top: 86px; right: 12px; z-index: 4;
+    width: min(302px,94vw); max-height: calc(100dvh - 98px); overflow: auto;
+    padding: 14px 16px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  #diagnostics button { float:right; padding:0 6px; }
+  #diagnostics dl { display:grid; grid-template-columns:auto 1fr; margin:12px 0; gap:5px; }
+  #diagnostics dd { margin:0; text-align:right; font-weight:600; }
+  #diagnostics dt, #diagnostics small { color: #bdcbd6; }
+  #diagnostics canvas { width:100%; display:block; margin-top:8px; background:#ffffff09; }
   #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #0c1424; z-index: 10; padding: 16px; overflow: auto; }
   #loading .box { text-align: center; color: var(--muted); max-width: 520px; width: 100%; }
   #loading strong { display: block; color: var(--text); font-size: 26px; font-weight: 700; letter-spacing: .3px; margin-bottom: 8px; }
@@ -82,7 +91,7 @@
     </section>
     <section class="keys" style="grid-column: 1 / -1">
       <h2>General</h2>
-      <p><kbd>C</kbd> cambiar entre dron y auto · <kbd>N</kbd> día / noche · clic en el minimapa para ir a un lugar</p>
+      <p><kbd>C</kbd> cambiar entre dron y auto · <kbd>N</kbd> día / noche · clic en el minimapa para ir a un lugar · <kbd>F3</kbd> rendimiento</p>
     </section>
     <section class="touch">
       <h2>Controles táctiles</h2>
@@ -107,7 +116,14 @@
   <select hidden id="weather" aria-label="Clima Ultra"><option value="clear">Despejado</option><option value="cloudy">Nublado</option><option value="wet">Tras la lluvia</option></select>
   <label><input id="time" type="range" min="0" max="23.75" step="0.25" value="18.4"> <span id="time-label">18:24</span></label>
 </div>
-<div id="hud" class="panel"><div id="hud-speed">–</div><div id="fps"></div></div>
+<div id="hud" class="panel"><div id="hud-speed">–</div><button id="fps" aria-controls="diagnostics" aria-label="Mostrar rendimiento"></button></div>
+<aside id="diagnostics" class="panel" hidden>
+  <button aria-label="Cerrar diagnóstico">×</button><strong></strong>
+  <canvas width="270" height="48" aria-label="Últimos 90 cuadros"></canvas>
+  <small>Tiempo por cuadro · amarillo &gt; 16,7 ms · rojo &gt; 33,3 ms</small>
+  <dl></dl>
+  <small>CPU incluye el envío de comandos. GPU usa muestras diferidas. La memoria JS es aproximada.</small>
+</aside>
 <div id="mapbox" class="panel"><canvas id="minimap" width="200" height="440"></canvas></div>
 <script>window.BUILD_ID = "dev";</script>
 <script src="./app.js?v=dev"></script>
