@@ -5,6 +5,7 @@ import math
 import numpy as np
 from shapely import box
 
+import regional_adaptive_exchange as exchange
 from regional_adaptive_recovery import latest, supplement
 import regional_mapillary as survey
 from regional_world import require
@@ -26,7 +27,7 @@ def inventory(bounds, token, refine):
     return images, truncated
 
 
-def choose(positions, visible, limit, initial=()):
+def pair_options(positions, visible):
     """Cover a wall only with a pair separated by >= 2 m. Reuse shared views."""
     options = defaultdict(list)
     for key in sorted(visible):
@@ -43,6 +44,14 @@ def choose(positions, visible, limit, initial=()):
             for second in ordered[i+1:]:
                 if math.dist(positions[first], positions[second]) >= 2:
                     pairs[first, second].add(wall)
+    return pairs
+
+
+def choose(positions, visible, limit, initial=()):
+    return choose_pairs(positions, pair_options(positions, visible), limit, initial)
+
+
+def choose_pairs(positions, pairs, limit, initial=()):
     chosen = set(initial)
     covered = {wall for pair, walls in pairs.items() if set(pair) <= chosen for wall in walls}
     while len(chosen) < limit:
@@ -104,7 +113,8 @@ def select(images, excluded, nearby, targets, obstacles, limit, checks=None, ret
     checks = checks or {}
     missing = {key: walls-checks.keys() for key, walls in visible.items()}
     # Reserve space for new coverage, then fill any unspent budget with pairs.
-    initial, _ = choose(positions, missing, max(0, min(limit//2, limit-3)))
+    pairs = pair_options(positions, missing)
+    initial, _ = choose_pairs(positions, pairs, max(0, min(limit//2, limit-3)))
     earliest = {k: latest(w) for k,w in checks.items()}
 
     def allocate(preferred):
@@ -112,26 +122,14 @@ def select(images, excluded, nearby, targets, obstacles, limit, checks=None, ret
         supplement(images, positions, visible, earliest, chosen, limit, preferred)
         if retry and len(chosen) < limit:
             supplement(images, positions, missing, dict.fromkeys(targets[0], ""), chosen, limit)
-        return choose(positions, missing, limit, chosen)
+        return choose_pairs(positions, pairs, limit, chosen)
 
     baseline = allocate(set())
     if not priority:
         return baseline
     preferred = {k for k,w in checks.items() if w["wallId"] in priority}
     require(trace is not None and len(preferred) == len(priority), "Invalid priority targets")
-    available = trace.coverage(earliest, preferred, inventory=True)
-    before = trace.coverage(earliest, checks, baseline[0])
-    selected, after = baseline, before
-    if available - before:
-        # Compare the two complete allocations before any downloads.
-        candidate = allocate(available)
-        covered = trace.coverage(earliest, checks, candidate[0])
-        if (candidate[1] >= baseline[1] and len(covered) >= len(before)
-                and len(covered & preferred) > len(before & preferred)):
-            selected, after = candidate, covered
-    trace.priority = {"available": len((available | before | after) & preferred),
-                      "baseline": len(before & preferred), "selected": len(after & preferred)}
-    return selected
+    return exchange.optimize(baseline, allocate, pairs, trace, earliest, preferred)
 
 
 def measure(root, tiles, buildings, sid, limit, token, prior, targets, excluded, refine):

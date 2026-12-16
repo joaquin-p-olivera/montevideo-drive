@@ -239,5 +239,6 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
              "singleViewProposals": dict(Counter(kind for group in observations.values()
                                                  for v in group for kind, _ in v.get("candidates", [])))}
     if policy.get("priority"):
+        stats["diagnostics"]["allocation"] = trace.allocation
         stats["diagnostics"]["priority"] = {**trace.priority, "expedite": policy["expedite"]}
     return {"report": stats, "walls": walls, "buildings": rows, "details": details, "colorChecks": confirmed}
