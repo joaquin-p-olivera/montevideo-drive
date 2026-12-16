@@ -1,0 +1,92 @@
+name: Regional facade AI pilot
+on:
+  pull_request:
+    paths:
+      - pipeline/regional_facade_ai*.py
+      - pipeline/facade_ai_tests/**
+      - pipeline/regional_pbr_survey.py
+      - .github/workflows/regional-facade-ai.yml
+  workflow_dispatch:
+    inputs:
+      finish_run:
+        description: Regional PBR lab run for the pinned pilot
+        default: '49684255030'
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  recognition:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      REVISION: 4caf77b4207762fb8e55f5fdc49f3ff449a0a86b8276d135b89c4d00ef3c92d1
+      HF_HUB_OFFLINE: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy scipy shapely pyproj geopandas rasterio pillow
+      - run: |
+          export PYTHONPATH=pipeline
+          python -m unittest discover -s pipeline/pbr_tests -v
+          python -m unittest discover -s pipeline/facade_ai_tests -v
+      - name: Restore world
+        id: restore
+        if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/de-facade-ai')
+        uses: actions/download-artifact@v4
+        with:
+          name: certified-world-backup
+          run-id: '49661494621'
+          github-token: ${{ github.token }}
+          path: data/backup
+      - if: steps.restore.outcome == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: regional-wall-measurements
+          run-id: '49678657894'
+          github-token: ${{ github.token }}
+          path: data/observations
+      - if: steps.restore.outcome == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: regional-facade-finish
+          run-id: ${{ inputs.finish_run || '49684255030' }}
+          github-token: ${{ github.token }}
+          path: data/input
+      - name: Prepare pinned model and certified world
+        if: steps.restore.outcome == 'success'
+        run: |
+          python pipeline/regional_archive.py restore --archive "data/backup/world-$REVISION.zip" --world data/world --revision "$REVISION"
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0+cpu
+          python -m pip install transformers==4.57.6
+          python pipeline/regional_facade_ai_model.py --install data/model
+          PYTHONPATH=pipeline python pipeline/facade_ai_tests/check_render.py data/model
+      - name: Local neural inference and multi-view comparison
+        if: steps.restore.outcome == 'success'
+        env:
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: |
+          python pipeline/regional_facade_ai.py --world data/world --model data/model --lab data/input/finish/facades.json --observations data/observations/observations.json --out data/ai.json
+      - name: Build isolated preview and validate both LODs
+        if: steps.restore.outcome == 'success'
+        run: |
+          python pipeline/regional_facade_ai_fit.py --lab data/input/finish/facades.json --survey data/ai.json --out data/preview
+          npm install --prefix data/check --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
+          NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/preview
+          npm ci --prefix web --ignore-scripts --no-audit --no-fund
+          python -m pip install playwright
+          CHROMIUM_PATH=$(command -v google-chrome) python pipeline/pbr_tests/check_lod.py data/preview
+      - if: steps.restore.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: regional-facade-ai
+          path: |
+            data/preview
+            data/ai.json
+          retention-days: 14
