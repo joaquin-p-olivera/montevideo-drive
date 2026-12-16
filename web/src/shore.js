@@ -111,11 +111,22 @@ export function scheduleSea(water,field) {
   const bounds=new THREE.Box3(new THREE.Vector3(-3001,-.3,-field.north-1),
                              new THREE.Vector3(3001,.3,3001));
   const frustum=new THREE.Frustum(), clip=new THREE.Matrix4(), saved=new THREE.Matrix4();
+  const farCorner=new THREE.Vector3();
   const reflect=water.onBeforeRender;
   let environment, last=-Infinity;
   water.userData.updateVisibility=camera=>{
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     water.visible=frustum.setFromProjectionMatrix(clip).intersectsBox(bounds);
+    // A wide, thin sea can straddle all six frustum planes separately
+    // while lying entirely behind an oblique inland view. Also test the
+    // northern edge of the water against the perspective pyramid.
+    if (water.visible && camera.isPerspectiveCamera && camera.matrixWorld.elements[14]<bounds.min.z) {
+      for(let i=0;i<4;i++) {
+        farCorner.set(i&1 ? 1 : -1,i&2 ? 1 : -1,1).unproject(camera);
+        if (farCorner.z>=bounds.min.z) return;
+      }
+      water.visible=false;
+    }
   };
   water.onBeforeRender=function(renderer,scene,camera,...rest) {
     if (scene.overrideMaterial) return;

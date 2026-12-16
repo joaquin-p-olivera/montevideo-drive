@@ -30,6 +30,20 @@ function look(z) {
   water.userData.updateVisibility(camera);
   return water.visible;
 }
+// Solano towards Rivera at 16:9 used to intersect all six frustum
+// planes despite all four far corners pointing away from the water.
+for(const aspect of [1, 16/9, 864/422]) {
+  const inland=new THREE.PerspectiveCamera(60,aspect,.3,6000);
+  inland.position.set(-80,ground.heightAt(-80,179)+1.55,-179);
+  inland.lookAt(-90,ground.heightAt(-90,191)+4.6,-191);
+  inland.updateMatrixWorld();
+  water.userData.updateVisibility(inland);
+  assert.ok(!water.visible);
+  inland.lookAt(-80,0,130);
+  inland.updateMatrixWorld();
+  water.userData.updateVisibility(inland);
+  assert.ok(water.visible);
+}
 assert.ok(!look(-300));
 assert.ok(look(200));
 const scene=new THREE.Scene(), draw=()=>water.onBeforeRender(null,scene,camera);
