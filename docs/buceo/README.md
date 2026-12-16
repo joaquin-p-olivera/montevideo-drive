@@ -1,5 +1,7 @@
 # Exteriores de Buceo
 
+[Playa Buceo, Rambla y Solano López en Ultra](costa-ultra/)
+
 [Devoto Express, galería de Diamantis, vehículos y arbolado](escala-calle/)
 
 [Barandas al atardecer y alumbrado nocturno en Solano López y Rivera](destellos/)

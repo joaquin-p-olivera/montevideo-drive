@@ -79,7 +79,7 @@ void main(){
   vec3 ray=normalize(p);
   float reach=1.-smoothstep(30.,68.,-p.z);
   vec3 indirect=vec3(0.);
-  float occlusion=0., corner=0.;
+  float occlusion=0., corner=0., tight=0.;
   if(bounce>0.){
     vec2 dir=vec2(.8,.6);
     for(int i=0;i<12;i++){
@@ -95,10 +95,14 @@ void main(){
       // Two local radii supplement the wide GTAO pass at window
       // reveals, tyres and curb edges. Reject distant silhouettes.
       corner+=visible*(.42+.58*(1.-smoothstep(.04,.54,d)));
+      tight+=visible*(1.-smoothstep(.035,.34,d));
       vec3 emit=texture2D(normals,uv).xyz*2.-1.;
-      indirect+=min(texture2D(tDiffuse,uv).rgb,vec3(2.5))*visible*max(dot(emit,-l),0.);
+      // Diffuse exchange between opposing surfaces. Limit bright glass
+      // and use the same depth taps for short-range contact shadows.
+      vec3 incident=min(texture2D(tDiffuse,uv).rgb,vec3(1.8));
+      indirect+=incident*visible*max(dot(emit,-l),0.)/(1.+.63*d*d);
     }
-    gl_FragColor.rgb*=1.-bounce*reach*min(.26,corner*.085);
+    gl_FragColor.rgb*=1.-bounce*reach*min(.39,corner*.076+tight*.127);
     // Short sun contact rays supplement the filtered map at thin joints.
     vec3 sun=mat3(transpose(world))*sunlight;
     if(dot(n,sun)>.08 && daylight>.05){
@@ -110,7 +114,7 @@ void main(){
         occlusion=max(occlusion,smoothstep(.025,.09,gap)*(1.-smoothstep(.16,.36,gap)));
       }
     }
-    gl_FragColor.rgb+=reach*bounce*(indirect*sqrt(clamp(base.rgb,0.,1.))*.15-base.rgb*occlusion*.29*daylight);
+    gl_FragColor.rgb+=reach*bounce*(indirect*sqrt(clamp(base.rgb,0.,1.))*(.155+.135*daylight)-base.rgb*occlusion*.36*daylight);
   }
   vec3 reflected=reflect(ray,n);
   float grazing=pow(1.-clamp(dot(n,-ray),0.,1.),3.);

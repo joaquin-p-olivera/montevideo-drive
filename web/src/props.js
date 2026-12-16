@@ -157,16 +157,19 @@ function trunkGeometry(near) {
       continue;
     }
     branch(fork,elbow,.042,.028,7);
+    // A branch changes direction at the fork. Overlap the two tapered
+    // sections at the joint so low viewpoints cannot see through the bend.
     const tip=point(.69,.76+i*.033,.22);
-    branch(elbow,tip,.029,.009,6);
-    const split=elbow.clone().lerp(tip,.63);
+    const split=point(.54,.697+i*.032,.12+.125*Math.sin(i*2.4));
+    branch(elbow,split.clone().lerp(tip,.045),.029,.018,5);
+    branch(split.clone().lerp(elbow,.045),tip,.019,.009,4);
     branch(split,point(.74,.84+i*.03,-.08),.014,.003,4);
     branch(split,point(.62,.93+i*.017,.46),.011,.0025,4);
     const lateral=point(.49,.82+i*.026,-.42);
-    branch(elbow,lateral,.022,.006,5);
+    branch(elbow,lateral,.022,.006,4);
     // Fork secondary limbs into finer twigs, anchored at the branch ends.
     for(const sign of [-1,1]){
-      branch(tip,point(.84,.8+i*.033,.22+sign*.23),.009,.0018,4);
+      branch(tip,point(.84,.8+i*.033,.22+sign*.23),.009,.0018,3);
       branch(lateral,point(.71,.8+i*.035,-.42+sign*.33),.006,.0014,3);
     }
   }

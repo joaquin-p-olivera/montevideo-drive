@@ -89,7 +89,7 @@ assert.ok(finish.array.every(Number.isFinite));
 const kinds = Array.from({length: parts.count}, (_,i) => finish.getX(i));
 assert.equal(kinds.filter(v => v === 2).length,74);
 assert.equal(kinds.filter(v => v === 3).length,102);
-assert.equal(kinds.filter(v => v === 5).length,146);
+assert.equal(kinds.filter(v => v === 5).length,151);
 assert.equal(kinds.filter(v => v === 7).length,1);
 assert.equal(kinds.filter(v => v === 6).length,411);
 const grilles = meshes.at(-3), rails = meshes.at(-4);

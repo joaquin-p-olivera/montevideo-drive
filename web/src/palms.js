@@ -18,10 +18,13 @@ function frondTexture(fan) {
     // fan leaf: segments radiating from the base (bottom) of the strip
     for (let i = 0; i < 22; i++) {
       const a = (i / 21 - 0.5) * 1.3;
-      g.lineWidth = 2.35;
+      g.lineWidth = 1.65+(i*31%7)*.145;
       g.beginPath();
       g.moveTo(32, 250);
-      g.lineTo(32 + Math.sin(a) * 60, 250 - Math.cos(a) * (243 - (i*17)%32));
+      const tip=32+Math.sin(a)*54;
+      const end=245-Math.cos(a)*(238-(i*17)%57);
+      g.quadraticCurveTo(32+Math.sin(a)*24,86,tip,end);
+      g.lineTo(tip+(i%3-1)*1.5,end+9);
       g.stroke();
     }
   } else {
@@ -30,9 +33,9 @@ function frondTexture(fan) {
     g.beginPath(); g.moveTo(32, 256); g.lineTo(32, 0); g.stroke();
     for (let y = 250; y > 8; y -= 7) {
       const len = 30 * Math.min(1, (256 - y) / 60 + 0.2) * Math.min(1, y / 70 + 0.3);
-      g.lineWidth = 2.2;
-      g.beginPath(); g.moveTo(32, y); g.lineTo(32 - len, y - 16); g.stroke();
-      g.beginPath(); g.moveTo(32, y); g.lineTo(32 + len, y - 16); g.stroke();
+      g.lineWidth = 1.6+(y*13%11)*.116;
+      g.beginPath(); g.moveTo(32, y); g.quadraticCurveTo(18,y-12,32-len,y-7-y%17); g.stroke();
+      g.beginPath(); g.moveTo(32, y); g.quadraticCurveTo(46,y-12,32+len,y-9-y%14); g.stroke();
     }
   }
   const t = new THREE.CanvasTexture(c);
@@ -46,9 +49,11 @@ function frondGeometry(rise, droop, width, segments = 8) {
   for (let i = 0; i <= segments; i++) {
     const t = i / segments;
     const x = t, y = rise * t - droop * t * t;
-    const w = width * Math.sin(Math.PI * Math.min(1, t * 1.1 + 0.08)) * 0.5;
+    // Fan palms have an exposed petiole, then a broad pleated blade.
+    const spread=width>.6 ? .12+.96*THREE.MathUtils.smoothstep(t,.15,.72) : Math.sin(Math.PI*(t*.93+.05));
+    const w=width*spread*.5;
     // Fold each side down from the central spine.
-    const twist=w*.17*Math.sin(4*t);
+    const twist=w*.31*Math.sin(4*t+rise*11);
     pos.push(x,y-.32*w-twist,-w, x,y,0, x,y-.32*w+twist,w);
     uv.push(0,t,.5,t,1,t);
     if (i<segments) for (let side=0;side<2;side++) {
@@ -68,15 +73,19 @@ function frondGeometry(rise, droop, width, segments = 8) {
 function crownGeometry(n, rise, droop, width, tilt) {
   const parts = [];
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + (i % 2) * 0.3;
+    const a=i*2.399963;
+    const age=(i+.5)/n;
     const g = frondGeometry(rise * (0.8 + 0.4 * ((i * 37) % 10) / 10), droop * (0.85 + 0.3 * ((i * 53) % 10) / 10), width);
-    g.rotateZ(tilt * (((i * 17) % 7) / 7 - 0.3) + (i%4===0 ? .74 : 0));
+    g.scale(.88+.17*age,1,1);
+    g.rotateZ(1.08-age*1.69+tilt*(Math.sin(i*13.)*.28));
     g.rotateY(a);
     const colors=[];
     for(let j=0;j<g.attributes.position.count;j++){
       const t=g.attributes.uv.getY(j);
       const tone=(.61+.39*t)*(.87+.26*((i*17)%11)/10);
-      colors.push(tone*(1+.24*t),tone,tone*.89);
+      const dry=THREE.MathUtils.smoothstep(age,.68,1);
+      const fold=j%3===1?1.14:.9;
+      colors.push(tone*(1+.18*t+.85*dry),tone*fold*(1-.32*dry),tone*(.79-.21*dry));
     }
     g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
     parts.push(g);
@@ -137,7 +146,7 @@ export function buildPalms(palms) {
     const trunkGeo = new THREE.CylinderGeometry(sp.tr * 0.85, sp.tr * 1.15, 1, 10, 4).translate(0, 0.5, 0);
     const trunk = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: sp.trunk, map:bark, roughness: 0.95 }), mine.length);
     const crownGeo = crownGeometry(sp.n, sp.rise, sp.droop, sp.width, 0.5);
-    const leafMat = new THREE.MeshStandardMaterial({ vertexColors:true, color: sp.leaf, map: sp.fan ? tex.fan : tex.pin, alphaTest: 0.45,
+    const leafMat = new THREE.MeshStandardMaterial({ vertexColors:true, color: sp.leaf, map: sp.fan ? tex.fan : tex.pin, alphaTest: 0.34,
       side: THREE.DoubleSide, roughness: 0.75 });
     const crown = new THREE.InstancedMesh(crownGeo, leafMat, mine.length);
     trunk.name='palm-trunks';

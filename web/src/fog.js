@@ -5,6 +5,7 @@ import * as THREE from 'three';
 export const fogUniforms = {
   uFogSunDir: { value: new THREE.Vector3(0, 1, 0) },
   uFogSunColor: { value: new THREE.Color(1, 0.85, 0.7) },
+  uMarineHaze: { value: 0 },
   uFogHeight: { value: 90 },
 };
 
@@ -24,6 +25,7 @@ THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
   varying vec3 vFogWorld;
   uniform vec3 uFogSunDir;
   uniform vec3 uFogSunColor;
+  uniform float uMarineHaze;
   uniform float uFogHeight;
   #ifdef FOG_EXP2
     uniform float fogDensity;
@@ -48,6 +50,11 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
     #else
       float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
     #endif
+    // Low coastal haze. Fade it out above the roof line and leave
+    // the foreground free of the blue cast on local streets.
+    float marine=uMarineHaze*smoothstep(70.,470.,fd)
+      *exp(-.026*max(0.,.5*(cameraPosition.y+vFogWorld.y)));
+    fogFactor+=marine*(1.-fogFactor);
     float sunAmt = pow(max(dot(fdir, uFogSunDir), 0.0), 8.0);
     vec3 fc = mix(fogColor, uFogSunColor, sunAmt * 0.55);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, clamp(fogFactor, 0.0, 1.0));

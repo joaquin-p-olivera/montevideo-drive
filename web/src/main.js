@@ -1,3 +1,4 @@
+import { solanoWalk } from './solano-walk.js';
 import { roadSampler } from './wheel-contact.js';
 import { treeTextures } from './tree-textures.js';
 import { climates, exposure, filmLUT, coastalSky } from './weather.js';
@@ -210,6 +211,7 @@ class Atmosphere {
     this.scene.fog.density = 0.0005 + (DESKTOP ? 0.00062 : 0.0003) * day;
     this.scene.fog.density*=climate.haze;
     this.sun.shadow.radius=ULTRA ? 1.85+climate.fill : 1;
+    fogUniforms.uMarineHaze.value=ULTRA ? day*.145*climate.haze : 0;
     fogUniforms.uFogSunDir.value.copy(this.sunDir);
     fogUniforms.uFogSunColor.value.copy(day > 0.02 ? new THREE.Color(0xffc488).lerp(new THREE.Color(0xfff0dc), 1 - golden) : fogColor);
     this.scene.background = day > 0.02 ? null : fogColor;
@@ -338,14 +340,15 @@ async function main() {
   const beach = beachAccess(city, ground);
   if (beach.length) scene.add(...beach);
   scene.add(...buildRamblaWall(props.rambla, ground), ...buildParador(ground));
-  const contact = ULTRA ? streetContact(city, props) : null;
+  city.rambla = props.rambla;
+  const streetCity=solanoWalk(city,ground);
+  const contact = ULTRA ? streetContact(streetCity, props) : null;
   const terrainMesh = buildTerrain(city, ground, ortho, contact);
   const grass=(DESKTOP || params.has('grass')) ? vergeGrass(ground,ortho) : null;
   if(grass) scene.add(grass.mesh);
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
-  city.rambla = props.rambla;   // promenade outline: rambla paving in buildStreets
   const residential = verdiWalls(surveyed);
-  const streetscape = [...buildBuildings(city, ortho, uniforms, residential), ...buildStreets(city, contact, props.network), buildBalconies(city,residential)];
+  const streetscape = [...buildBuildings(city, ortho, uniforms, residential), ...buildStreets(streetCity, contact, props.network), buildBalconies(city,residential)];
   scene.add(...streetscape);
   const reflectShops = ULTRA && shopReflections(scene, camera, scene.getObjectByName('Solano shop glazing'),
     [...streetscape, ...surveyed, atmosphere.sun, atmosphere.hemi, atmosphere.sky]);
@@ -354,7 +357,7 @@ async function main() {
   const clouds = buildClouds();
   scene.add(clouds);
   const closeSun=ULTRA && params.get('cascades')!=='0' && detailSun(scene);
-  const sea = buildSea(QUALITY);
+  const sea = buildSea(QUALITY,ground);
   sea.userData.noAO = true;
   scene.add(sea);
   props.trees = props.trees.concat(fillerTrees(city, ground));
@@ -577,11 +580,12 @@ async function main() {
     culler.update(camera, dt, jump || TEST_MODE);
     grass?.update(camera.position);
     if (jump) lastCull.copy(camera.position);
-    sea.userData.update(elapsed, atmosphere.sunDir, atmosphere.sun.color);
+    sea.userData.updateVisibility?.(camera);
+    sea.userData.update(elapsed, atmosphere.sunDir, atmosphere.sun.color, atmosphere.night, atmosphere.climate?.sun);
     terrainMesh.material.userData.uTime.value = elapsed;
     lights.update(elapsed);
     traffic.update(dt, elapsed, camera.position);
-    people.update(dt, elapsed, camera);
+    people.update(dt, elapsed, camera, true);
     atmosphere.follow(camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(60)));
     if(closeSun) followSun(closeSun,atmosphere,camera.position);
     if(ULTRA) atmosphere.sky.material.uniforms.time.value=elapsed;

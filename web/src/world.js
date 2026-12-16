@@ -1,3 +1,4 @@
+import {shoreField,seaGrid,coastalWater,scheduleSea,softenBeach} from './shore.js';
 import { roadWear } from './road-wear.js';
 import { pavementFinish } from './pavement.js';
 import { ramblaCorner } from './rambla-corner.js';
@@ -121,7 +122,7 @@ export function makeDetailTexture() {
   }, { srgb: false });
 }
 
-function addDetail(material, detail, repeat, strength = 1.0) {
+function roofDetail(material, detail, repeat, strength = 1.0) {
   // ortho * grain (fading out with distance), plus a small saturation boost
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uDetail = { value: detail };
@@ -129,14 +130,19 @@ function addDetail(material, detail, repeat, strength = 1.0) {
     shader.fragmentShader = 'uniform sampler2D uDetail;\nuniform vec2 uDetailRepeat;\n' + shader.fragmentShader.replace(
       '#include <map_fragment>',
       `#include <map_fragment>
+      float roofGrain;
       {
         float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
         diffuseColor.rgb = max(mix(vec3(lum), diffuseColor.rgb, 1.18), 0.0);
         float d1 = texture2D(uDetail, vMapUv * uDetailRepeat).r;
+        roofGrain=d1;
         float d2 = texture2D(uDetail, vMapUv * uDetailRepeat * 0.137).r;
         float fade = clamp(1.0 - length(vViewPosition) / 220.0, 0.0, 1.0);
         diffuseColor.rgb *= mix(1.0, (d1 * 0.7 + d2 * 0.3) * 2.0, ${strength.toFixed(2)} * fade);
-      }`);
+      }`).replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor=clamp(.73+.3*roofGrain,.66,.98);
+      `);
   };
 }
 
@@ -222,14 +228,20 @@ function addGroundDetail(material, repeat, contact) {
         c *= mix(1.0, d1 * 2.0, 0.35 * fade * (1.0 - grassMask));
         float l2 = dot(c, vec3(0.299, 0.587, 0.114));
         c = max(mix(vec3(l2), c, 1.12), 0.0);
-        // shoreline: wet, darker sand just above the water and a moving foam line at the edge
-        float wet = 1.0 - smoothstep(0.05, 0.9, vWP.y);
-        c *= mix(1.0, 0.62, wet * step(-0.3, vWP.y));
-        float wave = sin(vWP.x * 0.21 + vWP.z * 0.13 + uTime * 0.9) * 0.12 + sin(vWP.x * 0.05 - uTime * 0.35) * 0.08;
-        float edge = vWP.y - (0.12 + wave);
-        float foamN = texture2D(uGrain, vWP.xz * 0.08 + vec2(uTime * 0.02, 0.0)).r;
-        float foam = (1.0 - smoothstep(0.0, 0.16, abs(edge))) * smoothstep(0.42, 0.6, foamN + 0.15);
-        c = mix(c, vec3(0.85, 0.86, 0.84), foam * 0.85);
+        // Damp sand and thin, irregular uprush on the exposed beach.
+        if (vWP.y<3. && pav<.1) {
+          float grain=texture2D(uGrain,vWP.xz*.43).r;
+          float wave=sin(dot(vWP.xz,vec2(.164,.281))+uTime*1.71)*.105
+                    +sin(dot(vWP.xz,vec2(-.12,.37))+uTime*2.16)*.054;
+          float spray=sin(dot(vWP.xz,vec2(.69,-.37))+uTime*.77);
+          float edge=vWP.y-wave-.06+.26*(d1-.5)+.051*spray;
+          float wet=1.-smoothstep(.28,.79,vWP.y+.08*grain-.28*wave);
+          float beach=(1.-smoothstep(1.55,3.,vWP.y))*max(fade,.46);
+          vec3 bed=mix(c,vec3(.59,.43,.257)*(.48+sd*.81+.21*grain),.73);
+          bed*=mix(vec3(1.),vec3(.32,.37,.43),wet);
+          float foam=(1.-smoothstep(.008,.098,abs(edge)))*smoothstep(.39,.77,grain+.23*d1+.15*spray);
+          c=mix(c,mix(bed,vec3(.79,.81,.77),foam*.52),beach);
+        }
         ${contact ? 'c *= 1. - .78 * texture2D(uContact,vMapUv).r;' : ''}
         diffuseColor.rgb = c;
       }`);
@@ -288,6 +300,7 @@ export function buildTerrain(city, ground, ortho, contact) {
     const z = ground.height[k] - ((ground.flags[k] & 1) ? sink : 0);
     pos.set([x, z, -y], k * 3);
   }
+  if (contact) softenBeach(pos,ground);
   // Skip quads nobody can see: inside building footprints (covered by the buildings) and deep under the sea. Edges of those areas keep their ground.
   // (paved areas keep their ground: the slits between road, curb and sidewalk meshes must show earth, not sky)
   const hidden = (k) => (ground.roofTop && ground.roofTop[k] > 0) || ground.height[k] < -2.5;
@@ -451,7 +464,7 @@ export function buildBuildings(city, ortho, uniforms, residential) {
   roofsNI.setAttribute('uv', new THREE.BufferAttribute(worldUV(roofPos, city.size), 2));
   roofsNI.computeVertexNormals();
   const roofMat = new THREE.MeshStandardMaterial({ map: ortho, roughness: 0.9, color: 0xcfcfcf });
-  addDetail(roofMat, loadTiled('gravel_concrete_diff', false), [city.size[0] / 2.1, city.size[1] / 2.1], 0.55);
+  roofDetail(roofMat, loadTiled('gravel_concrete_diff', false), [city.size[0] / 2.1, city.size[1] / 2.1], 0.55);
   const roofMesh = new THREE.Mesh(roofsNI, roofMat);
 
   const wallLocal = new Float32Array(a.wall_pos.length + steep.length);
@@ -851,19 +864,26 @@ function buildMarkings(city) {
 // ---------- sea ----------
 
 // Río de la Plata: planar reflections (Water addon) on high quality, a cheaper normal-mapped plane otherwise.
-export function buildSea(quality = 'high') {
+export function buildSea(quality = 'high', ground) {
   if (quality === 'high' || quality === 'ultra') {
     const normals = new THREE.TextureLoader().load('./textures/waternormals.jpg');
     normals.wrapS = normals.wrapT = THREE.RepeatWrapping;
-    const water = new Water(new THREE.PlaneGeometry(6000, 6000), {
+    const field=ground && quality==='ultra' ? shoreField(ground) : null;
+    const geo=field ? seaGrid(ground.w,field.north,field.south) : new THREE.PlaneGeometry(6000,6000);
+    const water = new Water(geo, {
       textureWidth: 1024, textureHeight: 1024, waterNormals: normals, sunDirection: new THREE.Vector3(0.3, 0.6, 0.3),
       sunColor: 0xfff2dd, waterColor: 0x2f4640, distortionScale: 2.2, fog: true, alpha: 1.0,
     });
+    if(field) {
+      coastalWater(water,ground,field);
+      scheduleSea(water,field);
+    }
     water.rotation.x = -Math.PI / 2;
     water.position.y = -0.05;
     water.material.uniforms.size.value = 3.0;
     water.userData.noAO = true;
-    water.userData.update = (t, sunDir, sunColor) => {
+    water.userData.update = (t, sunDir, sunColor, night=0, sunlight=1) => {
+      if(field) water.material.uniforms.coastLight.value=.034+(1-night)*(.56+.41*sunlight);
       water.material.uniforms.time.value = t * 0.6;
       if (sunDir) water.material.uniforms.sunDirection.value.copy(sunDir);
       if (sunColor) water.material.uniforms.sunColor.value.copy(sunColor);

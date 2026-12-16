@@ -101,17 +101,22 @@ class Builder {
     const r=width/2, bevel=width*.17;
     const section=[[-r,bottom,.42],[-r,top-bevel,.79],[-r+bevel,top,1.12],
       [r-bevel,top,1.12],[r,top-bevel,.79],[r,bottom,.42]];
+    // Vary the clipped crown without moving the footprint or gate ends.
+    const spans=Math.ceil(length/1.4);
     const vertex = (i,end,cap=false) => {
       const [off,h,shade]=section[i];
-      const [x,y] = end ? b : a;
-      const point=toThree(x-dy*off/length,y+dx*off/length,(end?zb:za)+h);
+      const x=a[0]+dx*end, y=a[1]+dy*end;
+      const growth=Math.sin(x*1.84+y*2.37)+.55*Math.sin(x*4.23-y*3.27);
+      const lift=h===bottom || cap || end===0 || end===1 ? 0 : .034*growth;
+      const point=toThree(x-dy*off/length,y+dx*off/length,za+(zb-za)*end+h+lift);
       this.pos.push(point.x,point.y,point.z);
       this.uv.push(cap ? (off+r)*.8 : end*length*.8, (h-bottom+off*.48)*.8);
-      this.col.push(shade,shade,shade);
+      this.col.push(shade*(1+.14*growth),shade*(1+.087*growth),shade*(1-.046*growth));
     };
-    for (let i=0;i<5;i++) {
-      vertex(i,0); vertex(i,1); vertex(i+1,1);
-      vertex(i,0); vertex(i+1,1); vertex(i+1,0);
+    for (let j=0;j<spans;j++) for (let i=0;i<5;i++) {
+      const u=j/spans,v=(j+1)/spans;
+      vertex(i,u); vertex(i,v); vertex(i+1,v);
+      vertex(i,u); vertex(i+1,v); vertex(i+1,u);
     }
     for (let i=1;i<5;i++) {
       vertex(0,0,true); vertex(i,0,true); vertex(i+1,0,true);
@@ -166,7 +171,10 @@ export function buildHouses(h) {
   const add = (b, mat) => { if (!b.pos.length) return; const m = new THREE.Mesh(b.geometry(), mat); m.castShadow = true; m.receiveShadow = true; out.push(m); };
   add(walls, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
   add(rails, new THREE.MeshStandardMaterial({ color: 0x1e2124, map: barsTexture(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.6 }));
-  add(hedges, new THREE.MeshStandardMaterial({ vertexColors: true, map: hedgeTexture(), roughness: 1 }));
+  // Reuse the leaf clusters for relief without a second texture allocation.
+  const leaves=hedgeTexture();
+  add(hedges, new THREE.MeshStandardMaterial({ vertexColors: true, map: leaves,
+    bumpMap: leaves, bumpScale: .038, roughness: .92 }));
   // gates: dark metal with bars; vehicle gates wider
   const gates = new Builder(), garages = new Builder();
   for (const [x, y, z, ang, w, kind] of h.gates) {

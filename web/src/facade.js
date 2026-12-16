@@ -441,6 +441,17 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   // Break up repeated courses without horizontal stripes every two metres.
   float runoff = texture2D(map,vMapUv*vec2(2.7,.19)).r;
   wallCol *= mix(1.,clamp(.87+1.04*runoff,.86,1.14),texFade);
+  // Runoff starts at the coping and follows the wall. Keep existing
+  // party walls opaque and do not add openings to surveyed frontage.
+  float roofDrop=max(topRel-rel,0.);
+  float streak=smoothstep(.04,.23,runoff);
+  float drip=(1.-smoothstep(0.,.25+1.75*streak,roofDrop))*(.09+.19*streak);
+  float cap=1.-smoothstep(.02,.17,roofDrop);
+  wallCol*=1.-texFade*(drip+.14*cap);
+  if(front<.5) {
+    float wallPatch=texture2D(map,vMapUv*vec2(.32,.51)).r;
+    wallCol*=mix(1.,clamp(.86+1.4*wallPatch,.78,1.19),texFade*.78);
+  }
   float pitch = rel*15.;
   float slat = cos(6.283185*pitch)*(1.-smoothstep(.26,.78,fwidth(pitch)));
   float h1 = fHash(facadeCell + seed * 97.0);

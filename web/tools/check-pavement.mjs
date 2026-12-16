@@ -94,3 +94,15 @@ assert.ok(at(4,-4)<100);
 const saved=fixture.image.data.slice();
 groundContacts(fixture,isolated,[planter,duplicate]);
 assert.deepEqual(fixture.image.data,saved);
+
+const {solanoWalk}=await import('../src/solano-walk.js');
+const {Ground}=await import('../src/data.js');
+const ground=new Ground(city);
+const walk=solanoWalk(city,ground);
+assert.notEqual(walk,city);
+assert.equal(walk.arrays.road_pos,city.arrays.road_pos);
+assert.equal(solanoWalk(walk,ground),walk);
+const newSide=walk.arrays.sidewalk_idx.subarray(city.arrays.sidewalk_idx.length);
+assert.ok(newSide.length>240 && newSide.every(i=>i<walk.arrays.sidewalk_pos.length/3));
+assert.ok(walk.arrays.sidewalk_pos.subarray(city.arrays.sidewalk_pos.length).every(Number.isFinite));
+assert.ok(walk.arrays.curb_idx.subarray(idx.length).every(i=>i<walk.arrays.curb_pos.length/3));
