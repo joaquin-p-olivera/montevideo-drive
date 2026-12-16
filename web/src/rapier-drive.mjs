@@ -1,17 +1,25 @@
 import { nextCarSpeed } from './car-speed.mjs';
 
 const STEP = 1 / 120;
-const MASS = 1300; // kg
 const G = 9.81;
 const HEIGHT = 0.52; // centre of mass above road at rest, metres
-const SPRING = 38000; // N/m per wheel
-const DAMPER = 3500; // N s/m
-const REST = HEIGHT + MASS * G / (4 * SPRING);
-const angle = (steer, v) => (0.43 * steer) / (1 + (v / 8) ** 2);
+
+// Gameplay tuning, not manufacturer specifications. Mass in kg, spring and
+// damper per wheel in N/m and N s/m, steering lock in radians and rate in 1/s.
+const profiles = {
+  sedan: { mass: 1300, spring: 38000, damper: 3500, lock: 0.43, rate: 6 },
+  suv:   { mass: 1700, spring: 44000, damper: 4200, lock: 0.40, rate: 5 },
+  van:   { mass: 2050, spring: 49000, damper: 5100, lock: 0.37, rate: 4 },
+  hatch: { mass: 1050, spring: 33500, damper: 3000, lock: 0.46, rate: 7 },
+};
 
 // East, north, up. The road triangles are already indexed by the game:
 // sample them directly instead of duplicating the city in the WASM heap.
-export function createDrive(RAPIER, ground, axles = [1.3, 0.72]) {
+export function createDrive(RAPIER, ground, axles = [1.3, 0.72], vehicle = 'sedan') {
+  const profile = Object.prototype.hasOwnProperty.call(profiles, vehicle) ? profiles[vehicle] : profiles.sedan;
+  const { mass: MASS, spring: SPRING, damper: DAMPER, lock, rate } = profile;
+  const REST = HEIGHT + MASS * G / (4 * SPRING);
+  const angle = (steer, v) => (lock * steer) / (1 + (v / 8) ** 2);
   const [a, b] = axles;
   const world = new RAPIER.World({ x: 0, y: 0, z: -G });
   world.timestep = STEP;
@@ -51,7 +59,7 @@ export function createDrive(RAPIER, ground, axles = [1.3, 0.72]) {
     const { x, y, z } = body.translation();
     const q = body.rotation(), vel = body.linvel(), omega = body.angvel();
     const c = Math.cos(state.heading), s = Math.sin(state.heading);
-    const steer = state.steer + (steerIn - state.steer) * (6 * STEP);
+    const steer = state.steer + (steerIn - state.steer) * (rate * STEP);
     const wheelAngle = angle(steer, state.v);
     const patches = sample(x, y, c, s);
     const [fl, fr, rl, rr] = patches.map(p => p.z);

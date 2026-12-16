@@ -452,7 +452,20 @@ async function main() {
 
   const input = new Input(renderer.domElement);
   const drone = new Drone(ground);
-  const car = new Car(ground, scene, models.sedan);
+  const requestedVehicle = params.get('vehicle');
+  const vehicle = ['sedan', 'suv', 'van', 'hatch'].includes(requestedVehicle) && models[requestedVehicle]
+    ? requestedVehicle : 'sedan';
+  document.documentElement.dataset.vehicle = vehicle;
+  const vehicleMenu = document.getElementById('vehicle');
+  vehicleMenu.value = vehicle;
+  vehicleMenu.hidden = IS_MOBILE;
+  for (const option of vehicleMenu.options) option.disabled = !models[option.value];
+  vehicleMenu.addEventListener('change', () => {
+    const url = new URL(location.href);
+    url.searchParams.set('vehicle', vehicleMenu.value);
+    location.assign(url.href);
+  });
+  const car = new Car(ground, scene, models[vehicle], vehicle);
   let mode = 'drone';
   const tallest = city.buildings.reduce((best, b, i) => (b[1] > best.h ? { h: b[1], i } : best), { h: 0, i: 0 });
   const T = city.tallest || { x: 0, y: 250, top: 40 };
