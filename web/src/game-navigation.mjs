@@ -1,3 +1,4 @@
+import { navigationNetwork } from './navigation-network.mjs';
 import { buildPlaces } from './navigation-places.mjs';
 import { createRouter } from './navigation-router.mjs';
 import { crossingPaths } from './pedestrian-crossings.mjs';
@@ -8,7 +9,7 @@ import { createCityMap } from './city-map.mjs';
 // A drone over a parked car is only a spectator. Otherwise C will drop
 // the driver near the drone, so preview a driving route from there.
 export function gameNavigation({ ground, city, props, car, drone, foot, launch, getMode, onPick, pause }) {
-  const network = props.network ?? [];
+  const network = navigationNetwork(props.network ?? []);
   const places = buildPlaces(props, city, ground);
   const crossings = crossingPaths(props.lights ?? [], ground, city.arrays);
   const paths = [...(props.walkways ?? []), ...crossings.map(path => path.pts)];

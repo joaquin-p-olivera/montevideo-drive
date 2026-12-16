@@ -1,3 +1,4 @@
+import { navigationNetwork } from '../src/navigation-network.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -46,16 +47,34 @@ test('local anchors stay in Buceo and missing stops are omitted', () => {
 });
 
 test('Solano and Rivera approaches reach all pins on foot and the core destinations by car', () => {
-  const route = createRouter(props.network, props.walkways, ground);
-  const origins = [[-34.42, 116.59], [-166.15, 294], [127.04, 334.88], [217.62, 382.3]];
+  const route = createRouter(navigationNetwork(props.network), props.walkways, ground);
+  const origins = [[-67.6, 156.94], [-34.42, 116.59], [-166.15, 294], [127.04, 334.88], [217.62, 382.3]];
   for (const [x, y] of origins) {
     for (const destination of places) {
       const label = [x, y, destination.name].join(' ');
       assert.ok(route({ x, y }, destination, 'walk'), label);
-      // The survey omits legal connections into these three corridors.
-      if (!['parador', 'paseo', 'parada-verdi'].includes(destination.id)) {
+      // The survey omits legal connections into these two corridors.
+      if (!['parador', 'parada-verdi'].includes(destination.id)) {
         assert.ok(route({ x, y }, destination, 'car'), label);
       }
     }
+  }
+});
+
+test('direction additions require matching geometry and never override existing labels', () => {
+  const roads = props.network;
+  const updated = navigationNetwork(roads);
+  const changed = updated.flatMap((road,i) => road !== roads[i] ? [i] : []);
+  assert.deepEqual(changed, [0, 2, 7, 32, 34, 37, 38, 45, 119, 135]);
+  assert.equal(updated[34].direction, 'forward');
+  assert.equal(updated[38].direction, 'reverse');
+  for (const i of changed) {
+    assert.equal(roads[i].direction ?? 'unknown', 'unknown');
+    assert.ok(updated[i].osmWays.length);
+  }
+  for (const patch of [{ name: 'Another street' }, { direction: 'both' },
+    { pts: [...roads[0].pts].reverse() }, { pts: roads[0].pts.slice(1) }]) {
+    const changedRoad = { ...roads[0], ...patch };
+    assert.equal(navigationNetwork([changedRoad])[0], changedRoad);
   }
 });

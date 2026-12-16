@@ -39,8 +39,10 @@ def check(browser, url):
     keys.press("f")
     keys.press("c")
     assert page.evaluate("app.onFoot().mode") == "car"
+    places.filter(has_text="Paseo de la rambla").click()
+    assert nav()["status"] == "active", nav()
     # Keep the test valid as Data Engineering fills gaps in the network.
-    for name in ("Parador", "Paseo de la rambla", "Parada Verdi"):
+    for name in ("Parador", "Parada Verdi"):
         places.filter(has_text=name).click()
         if nav()["status"] == "unreachable":
             assert "Sin ruta" in modal.locator("footer p").inner_text()
