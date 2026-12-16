@@ -272,6 +272,10 @@ def frontage(segment, roads, obstacles):
         if not len(hits):
             continue
         distance = min(start.distance(ray.intersection(roads.geometries[i])) for i in hits)
+        # A collapsed road triangle can match the spatial query but intersect
+        # in an empty line. NaN cannot locate a point or prove visibility.
+        if not math.isfinite(distance):
+            continue
         path = LineString([start, ray.interpolate(distance)])
         if distance > 0 and not len(obstacles.query(path, predicate="intersects")):
             clear += 1

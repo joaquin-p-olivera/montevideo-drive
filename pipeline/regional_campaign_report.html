@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Montevideo Drive · Relevamiento de fachadas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f4ef;color:#162f39;font:16px/1.45 system-ui}
+main{margin:auto;max-width:1160px;padding:3vw}header,section,nav{display:flex;gap:16px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+h1,h2,p{margin:.3rem 0}h1{letter-spacing:-.05em;font-size:clamp(28px,4vw,46px)}
+small{color:#32676b;text-transform:uppercase;letter-spacing:.1em;font-size:.76rem;font-weight:700}
+a{border:1px solid #97abae;padding:9px 15px;border-radius:8px;text-decoration:none;color:#194e53;font-weight:600}
+section{background:#153542;color:white;padding:22px;border-radius:14px;margin:20px 0 26px}
+section b{display:block;font:600 28px system-ui;color:#9de3d0}section div{flex:1 1 175px}
+nav{margin:22px 0 10px}p{color:#45626a;max-width:91ch}
+select,input{font:inherit;color:inherit;border:1px solid #aabdc0;padding:8px;border-radius:6px;max-width:100%;background:white}
+select{margin:3px 0}input{width:175px}
+article{background:white;border-radius:9px;border:1px solid #d8e2e0;overflow:auto;margin-bottom:18px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{white-space:nowrap;text-align:right;padding:10px 15px;border-bottom:1px solid #e3e8e5}
+th{font-size:.84rem;color:#40636a}td:first-child,th:first-child{text-align:left}
+button{color:#165455;font:600 1rem system-ui;background:transparent;border:none;cursor:pointer;padding:0}
+button:hover{text-decoration:underline}tr.owner{background:#eef6f4;font-size:.89rem}
+meter{width:105px;accent-color:#15756c;margin-left:12px}
+meter::-webkit-meter-optimum-value{background:#1c8276}
+#empty{padding:1rem}.hint{font-size:.93rem}
+</style>
+<main>
+<header><div><small>Montevideo Drive &nbsp; / &nbsp; Data Engineering</small>
+<h1>Relevamiento de fachadas</h1></div><a href="index/coverage.html">Ver mapa de sectores</a></header>
+<section id="numbers"></section>
+<h2>Color estimado a partir de fotos</h2>
+<p id="before"></p><p id="quality"></p>
+<nav><b id="status"></b>
+<div><input type="search" id="search" aria-label="Buscar sector" placeholder="Buscar sector">
+<select id="show" aria-label="Filtrar sectores">
+<option value="all">Todos los sectores</option><option value="gain">Con nuevos tintes</option>
+<option value="none">Sin nuevos tintes</option><option value="limited">Inventario truncado</option>
+<option value="skips">Fotos descartadas</option><option value="old">Relevamiento previo</option>
+</select></div></nav>
+<article><table><thead><tr><th>Lote / sector</th><th>Sectores</th><th>Analizadas</th><th>Descartadas</th>
+<th>Nuevos tintes</th><th>Tramos con tinte / total</th></tr></thead><tbody id="rows"></tbody></table>
+<div id="empty" hidden>No hay sectores para este filtro.</div></article>
+<p class="hint">Abrí cada lote para consultar los sectores. Las fotos se cuentan por sector y una misma toma puede contribuir a más de uno. Los sectores previos conservan su evidencia y no consumen el presupuesto de esta pasada. El asterisco indica un inventario truncado.</p>
+<p class="hint">Un tinte es una estimación de color respaldada por varias vistas de un tramo de fachada. No verifica la posición de las puertas ni la profundidad de los balcones.</p>
+</main>
+<script>
+const data=/*DATA*/;
+const el=id=>document.getElementById(id), fmt=n=>n.toLocaleString('es-UY')
+const count=data.completed+data.retained, delta=data.after.measuredTints-data.before.measuredTints
+for(const [n,title] of [[count,'Sectores acumulados'],[data.completed,'Sectores nuevos'],[data.new.analyzed||0,'Análisis de fotos'],[delta,'Nuevos tintes']]){
+  const d=document.createElement('div'), b=document.createElement('b')
+  b.textContent=fmt(n);d.append(b,title);el('numbers').append(d)
+}
+el('before').textContent='Pasamos de '+fmt(data.before.measuredTints)+' a '+fmt(data.after.measuredTints)+' tramos con tinte entre '+fmt(data.after.fronts)+' tramos identificados.'
+el('quality').textContent='En esta pasada hubo '+data.new.truncated+' inventarios truncados y '+data.noNewTint+' sectores sin nuevos tintes. Ambos grupos pueden coincidir.'
+const opened=new Set()
+function draw(){
+  const query=el('search').value.trim().toLowerCase(), mode=el('show').value
+  const matches=t=>t.id.includes(query)&&({all:true,gain:t.gain>0,none:!t.retained&&!t.gain,limited:t.truncated,skips:t.selected>t.analyzed,old:t.retained})[mode]
+  const body=el('rows');body.replaceChildren()
+  let n=0,groups=0
+  const output=(tr,values)=>{for(const val of values)tr.insertCell().textContent=val}
+  for(const batch of data.batches){
+    const sectors=batch.sectors.filter(matches)
+    if(!sectors.length)continue
+    n+=sectors.length;groups++
+    const sum=key=>sectors.reduce((a,s)=>a+s[key],0)
+    const row=body.insertRow(), btn=document.createElement('button')
+    const expand=(mode!=='all'||query!=='')!==opened.has(batch.batch)
+    btn.textContent=(expand?'− ':'+ ')+'Lote '+String(batch.batch).padStart(2,'0')
+    btn.setAttribute('aria-expanded',String(expand))
+    btn.onclick=()=>{if(opened.has(batch.batch))opened.delete(batch.batch);else opened.add(batch.batch);draw()}
+    row.insertCell().append(btn)
+    output(row,[sectors.length,fmt(sum('analyzed')),fmt(sum('selected')-sum('analyzed')),fmt(sum('gain'))])
+    const bar=document.createElement('meter')
+    bar.max=Math.max(1,sum('fronts'));bar.value=sum('tints')
+    row.insertCell().append(fmt(bar.value)+' / '+fmt(sum('fronts')),bar)
+    if(expand)for(const t of sectors){
+      const tr=body.insertRow();tr.className='owner'
+      output(tr,[t.id+(t.truncated?' *':''),t.retained?'Previo':'Nuevo',t.analyzed,t.selected-t.analyzed,t.gain,t.tints+' / '+t.fronts])
+    }
+  }
+  el('empty').hidden=!!n
+  el('status').textContent=groups+(groups===1?' lote · ':' lotes · ')+n+(n===1?' sector':' sectores')
+}
+el('search').oninput=el('show').onchange=()=>{opened.clear();draw()};draw()
+</script></html>
