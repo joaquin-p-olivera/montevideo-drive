@@ -157,12 +157,15 @@ if __name__ == "__main__":
     parser.add_argument("--fronts", action="store_true")
     parser.add_argument("--district", action="store_true")
     args = parser.parse_args()
-    if args.fronts:
+    if args.fronts and not args.district:
         VIEWS = FRONTS
     if args.district:
         names = os.getenv("PE_VIEWS", "").split() or DISTRICT
         poses = {**{k: eye(*v) for k,v in CAMERAS.items()}, **FRONTS, **DISTRICT,
                  **ENTRANCES, **STREET_VIEWS,
-                 "altura": eye(-46, 114, 48, -101, 216, 6)}
+                 "altura": eye(-46, 114, 48, -101, 216, 6),
+                 "palmas": VIEWS["palmas"]}
+        for key in ("ladrillo", "galeria", "tata", "986"):
+            poses[key + "_wet"] = "app.weather('wet',12);" + poses[key]
         VIEWS = {name: poses[name] for name in names}
     capture(args.public, args.out, args.district)

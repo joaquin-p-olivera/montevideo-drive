@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {cullSurface,surfaceCells} from '../src/surface-cull.js';
+import {cullSurface,probeSurfaceCells,surfaceCells} from '../src/surface-cull.js';
 
 const g=new THREE.BufferGeometry();
 const vertices=[],source=[];
@@ -42,6 +42,14 @@ assert.deepEqual([...active().slice(0,3)],[3,5,4]);
 assert.equal(look(450).length,0);
 assert.deepEqual(look(125),right);
 assert.deepEqual([...original],source);
+// The main buffer no longer contains the original stream. Probe views
+// still access every cell, including ones excluded by the main camera.
+const probe=probeSurfaceCells(mesh.clone());
+probe.onBeforeRender(null,null,sun);
+assert.equal(probe.geometry.drawRange.count,4500);
+assert.notEqual(probe.geometry.index,g.index);
+assert.deepEqual(active(),right);
+assert.equal(probe.geometry.attributes.position,g.attributes.position);
 g.setIndex(null);
 assert.equal(surfaceCells(g).all.length,vertices.length/3);
 console.log('Camera, shadow, index cuts, winding, buffer reuse and conservative bounds OK');

@@ -28,6 +28,19 @@ globalThis.fetch=async url=>new Response(await readFile(new URL(url,import.meta.
 const city=await loadCity('../public/assets');
 const raw=gunzipSync(await readFile(new URL('../public/assets/sky-access.bin',import.meta.url)));
 assert.ok(city.bakedSky);
+// Rebuild the canopy plane to catch a stale props export as well as stale roofs.
+const inventory=JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url),'utf8'));
+const [width,height]=city.size;
+const check=new Uint8Array(width*height*4);
+canopy(check,width,height,inventory.trees);
+for(let i=0;i<width*height;i++) {
+  if(raw[16+3*width*height+i]!==Math.round(check[4*i+3]*63/255))
+    assert.fail('Tree canopy has changed. Run node tools/bake-sky.mjs');
+}
+const normalFetch=globalThis.fetch;
+globalThis.fetch=url=>url.includes('sky-access.bin')?new Response(null,{status:404}):normalFetch(url);
+assert.equal((await loadCity('../public/assets')).bakedSky,undefined);
+globalThis.fetch=normalFetch;
 assert.equal(unpackSky(city,raw.subarray(0,raw.length-1)),null);
 raw[12]^=1;
 assert.equal(unpackSky(city,raw),null);
