@@ -53,7 +53,7 @@ export function vegetation(scene,local,production=false) {
     // The April source contains gold highlights. Neutralise them before
     // applying summer species tints and the existing transmission shader.
     if(local) mat.color.setRGB(.68,.94,1.28);
-    else if(production) mat.color.setRGB(1.08,1.1,1.04);
+    else if(production) mat.color.setRGB(1.24,1.14,1.21);
     else mat.color.setRGB(1.48,1.33,.94);
     mat.roughness=.73;
     if(production) {

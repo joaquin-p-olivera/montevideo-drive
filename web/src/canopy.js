@@ -17,10 +17,18 @@ export function animateCrown(mesh) {
     if (!palm) {
       // Share branch density with the shadow caster, avoiding a second
       // texture lookup or alpha noise that changes as the camera moves.
-      shader.vertexShader='varying float sprayDensity;\n'+shader.vertexShader;
-      shader.fragmentShader='varying float sprayDensity;\n'+shader.fragmentShader.replace(
+      const varyings='varying float sprayDensity;\n#ifdef SOFT_FORKS\n varying vec2 leafLight;\n#endif\n';
+      shader.vertexShader=varyings+shader.vertexShader;
+      shader.fragmentShader=varyings+shader.fragmentShader.replace(
         '#include <alphatest_fragment>',`
           diffuseColor.a*=sprayDensity;
+          #ifdef SOFT_FORKS
+            // Keep the crown colour and shadow silhouettes in agreement.
+            // Stems are denser and cooler, young tips catch warmer light.
+            float lamina=1.-smoothstep(.35,.96,diffuseColor.a);
+            diffuseColor.rgb*=mix(vec3(.64,.74,.77),vec3(1.39,1.21,.92),leafLight.x);
+            diffuseColor.rgb*=1.+.22*leafLight.y+.16*lamina;
+          #endif
           #include <alphatest_fragment>
         `);
     }
@@ -43,6 +51,22 @@ export function animateCrown(mesh) {
           // sprays (6 each). Retract the extra leaves towards the branch
           // rather than losing 96 sprays at the 85 metre swap.
           float rangeToTree=length(instanceMatrix[3].xyz-canopyEye);
+          // Fan whole sprays from their common fork. The low skirt has a
+          // drooping tip, the leaders lift above it. A fixed tree seed
+          // keeps the silhouette in place across views and sun shadows.
+          float bud=sin(dot(spray.xyz,vec3(14.,7.,23.))+lean*6.);
+          float reach=length(spray.xz);
+          float edgeLeaf=smoothstep(.31,.94,reach);
+          float lift=smoothstep(-.58,.78,spray.y);
+          vec3 tip=transformed-spray.xyz;
+          transformed.xz+=spray.xz*(.13-.09*lift+.10*bud)+tip.xz*.12;
+          transformed.y+=.15*lift+.11*bud-.20*edgeLeaf*(1.-lift)
+                         -.32*dot(spray.xz,tip.xz);
+          sprayDensity*=1.07+.055*bud;
+          leafLight=vec2(clamp(.08+.45*lift+.33*edgeLeaf+.17*bud,0.,1.),bud);
+          // Lift the centre of a folded leaf cluster and curl its two
+          // edges. Use its actual UV so both depth and colour agree.
+          transformed.y+=.061*(1.-4.*(uv.x-.5)*(uv.x-.5))*(uv.y-.48);
           if(gl_VertexID>=240) {
             float start=gl_VertexID>=464 ? 27. : 53.;
             float shrink=smoothstep(start,83.,rangeToTree);
