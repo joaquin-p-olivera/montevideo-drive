@@ -57,3 +57,72 @@ NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/lab
   are linear. All patterns are procedural. Wall tint and material estimates
   trace to the Mapillary observation by wall ID. See the source IDs for
   visual review and attribution before any publication.
+
+## F1-13 · Architectural details
+
+![Inspection render of three detached facade modules](regional-pbr-details.jpg)
+
+The Blender inspection render shows the lower floors of three modules side
+by side, reoriented for comparison. From left to right these are Ciudad
+Vieja (b39c3f995dc51a54eaca1945), Centro (e288429da31811f10f7675f6) and
+Buceo (8eb9c85e754eafa9e2487235). This is a lab setup with neutral light.
+The game still uses its existing buildings.
+
+### Reproduce the pilot
+
+The second pass reads the #82 facades.json, so it also works offline
+without the world archive after exporting the base lab. Keep the
+regional-facade-lab and regional-facade-details artifacts separate.
+
+```sh
+python pipeline/regional_pbr_details.py --lab data/lab/facades.json \
+  --context pipeline/reference/regional_facade_context.json --out data/details
+PYTHONPATH=pipeline python pipeline/pbr_tests/check_details.py data/lab data/details
+NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/details
+```
+
+For other sectors or a new survey, refresh the context first and give
+the new file to --context. Context checks bind it to the world and observation
+revisions and the set of reviewed wall IDs. The source views can change.
+
+```sh
+python pipeline/regional_pbr_context.py --lab data/lab/facades.json \
+  --observations data/evidence/observations.json --out data/context.json
+```
+
+### Provenance and limits
+
+The pilot snapshot was derived on 2026-12-15 (Montevideo) from the
+[Intendencia de Montevideo WFS](https://montevideo.gub.uy/app/geoserver),
+layers mapstore-base:cb_v_mdg_accesos_puerta and
+mapstore-tematicas:ic_v_ce_permisos_construccion_geom in EPSG:5382.
+Only placement offsets and permit flags keyed to the lab survive.
+The permit view has repeated GIDs. The reader rejects incomplete batches
+and requires a smaller query area when a page is saturated.
+
+* Match on parcel among surveyed buildings. Reject shared parcels, points
+  over 3 m away and corner ties within 0.5 m. Select one access per building.
+  Preserve camera candidates. Try projecting directly, then use a free bay
+  within 1.5 m. Record both perpendicular distanceM and along-wall offsetM.
+  Of 48 matching access hints, 24 used the projected position, 23 used
+  a nearby bay and one kept its procedural placement. The measured
+  coordinate represents an address point, not a surveyed door outline.
+* A commercial destination in any permit on that parcel allows one
+  shop module, preferring a front with a door. This gives 27 display
+  windows across 18 modules. No business name or current use is inferred.
+* The three district profiles are art direction for known pilot sectors.
+  Other sectors use neutral defaults. Base tint and estimated material
+  trace to Mapillary. Rail types, ornament, roller shutters, balcony
+  stacks, grilles, canopies and cornices are deterministic design choices.
+  No extra objects are labeled photo detections.
+* The detailRevision 1 extension records architecture.cutLocal in sector
+  coordinates, lower left first, counterclockwise facing the facade.
+  Use nearRectM for the lowered display or balcony threshold when present,
+  otherwise rectM. The far proxy keeps the original window sills. Both
+  LODs share the updated entrance placement and cut outline. Validate
+  real shell contours, roof edges, adjacent projections and streaming
+  before integration. PE retains manual overrides and shell ownership.
+* The detailed pass packs linear vertex colors as normalized RGBA8
+  and uses 16-bit indices where possible. In this pilot both LODs have
+  fewer bytes than their baseline. Near triangle count rises about 9.5%.
+  File sizes cannot predict frame time or GPU memory.
