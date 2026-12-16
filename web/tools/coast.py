@@ -2,6 +2,7 @@
 import argparse
 import base64
 import json
+import math
 import os
 from pathlib import Path
 
@@ -77,6 +78,21 @@ DISTRICT = {
 
 # Additional control views, excluded from the standard circuit so that
 # the order of updates and reflection refreshes stays comparable.
+def bearing(x, y, degrees):
+    angle = math.radians(degrees)
+    return eye(x, y, 1.7, round(x + 14*math.sin(angle), 2), round(y + 14*math.cos(angle), 2), 1.7)
+
+
+# Rounded Mapillary positions in local east/north metres, looking along
+# the recorded bearing. Camera height and pitch are approximate.
+STREET_VIEWS = {
+    "1576331924183466": bearing(69, -39, 238),
+    "1660948282149690": bearing(123, -29, 56),
+    "1691680989272659": bearing(149, 6, 243),
+    "1101765722652883": bearing(-98, 201, 240),
+}
+
+
 ENTRANCES = {
     "noche_seca": "app.weather('clear',23.75);app.hour(23.75);" + eye(-89,191,2,-85,210,2.3),
     "86": eye(-493.90, 439.07, 2.1, -485.56, 443.97, 1.68),
@@ -144,6 +160,6 @@ if __name__ == "__main__":
         VIEWS = FRONTS
     if args.district:
         names = os.getenv("PE_VIEWS", "").split() or DISTRICT
-        poses = {**DISTRICT, **ENTRANCES}
+        poses = {**DISTRICT, **ENTRANCES, **STREET_VIEWS}
         VIEWS = {name: poses[name] for name in names}
     capture(args.public, args.out, args.district)
