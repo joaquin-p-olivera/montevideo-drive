@@ -8,8 +8,7 @@ import numpy as np
 from shapely import box
 
 import regional_adaptive_diagnostics as diagnostics
-import regional_adaptive_photometry as photometry
-import regional_adaptive_recovery as recovery
+import regional_adaptive_comparison as comparison
 import regional_adaptive_visibility as visibility
 import regional_facade_ai as ai
 import regional_facade_ai_rectified as rectified
@@ -143,7 +142,7 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     # Reference walls can lie beyond the 45 m target halo.
     region = box(*bounds).buffer(survey.photos.MAX_DIST+10)
     blockers = visibility.inventory(root, (t for t in tiles.values() if region.intersects(box(*t["bounds"]))))
-    light = Counter()
+    paired_colors = comparison.Comparison(focus)
     frames = {}
     skipped, observations, neural = Counter(), defaultdict(list), defaultdict(list)
     analyzed = []
@@ -159,20 +158,15 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
             continue
         key = str(meta["id"])
         analyzed.append(key)
-        day = recovery.capture_day(meta.get("captured_at"))
-        calibrated = bool(meta.get("computed_rotation"))
         hit_missing = hit_check = False
         clear = visibility.ClearView(cam, blockers)
-        for k, chroma, rel, samples, brick in photometry.measure(cam, image, scene, blockers, light):
-            if k not in focus:
-                continue
+        for k, row in paired_colors.measure(meta, cam, image, scene, blockers).items():
             wid = focus[k]
-            row = {"id": key, "xy": cam.c[:2], "chroma": chroma, "rel": rel, "samples": samples,
-                   "brick": brick, "date": day, "captured_at": meta.get("captured_at"), "rotation": calibrated}
+            day = row["date"]
             observations[k].append(row)
             hit_missing |= k not in checks
             hit_check |= k in checks
-            if k in checks or day is None or not calibrated:
+            if k in checks or day is None or not row["rotation"]:
                 continue
             wall = fronts[wid]
             patch = wall_projection(clear, wall, scene[-1])
@@ -196,9 +190,7 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
             "No usable downloads")
     confirmed, reasons = {}, {}
     for k, wall in checks.items():
-        reason, rows = recovery.assess(wall, observations.pop(k, []))
-        if reason == "insufficientSamples":
-            reason = trace.shortfall(k, wall, keys, analyzed)
+        reason, rows = comparison.check(k, wall, observations.pop(k, []), trace, keys, analyzed)
         reasons[focus[k]] = reason
         if rows:
             confirmed[focus[k]] = rows
@@ -232,9 +224,10 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     for wid, group in neural.items():
         if wid in details:
             details[wid]["streetFacingCandidates"] = ai.consensus(group)
-    missing = Counter(diagnostics.missing_reason(observations.get(k, []), wid in accepted)
-                      for k, wid in focus.items() if k not in checks)
-    stats = {"tile": sid, "diagnostics": {"photos": dict(trace.photos), "missing": dict(missing),
+    missing = {wid: diagnostics.missing_reason(observations.get(k, []), wid in accepted)
+               for k, wid in focus.items() if k not in checks}
+    comparison_data = paired_colors.finish(checks, reasons, missing, trace, keys, set(policy.get("priority", ())))
+    stats = {"tile": sid, "diagnostics": {"photos": dict(trace.photos), "missing": dict(Counter(missing.values())),
                                           "checks": reasons}, "adaptivePass": plan["passes"][sid]+1, "inventory": len(images),
              "search": coverage, "inferences": len(selected), "pairedWalls": len(paired_walls),
              "wallsWithHits": len(neural), "truncated": bool(coverage["unresolved"]), "pairedTargets": paired,
@@ -245,8 +238,9 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
              "likelyStreet": sum(w["frontage"] == "likely-street" for w in walls),
              "singleViewProposals": dict(Counter(kind for group in observations.values()
                                                  for v in group for kind, _ in v.get("candidates", [])))}
-    stats["diagnostics"]["photometry"] = dict(light)
+    stats["diagnostics"]["photometry"] = dict(paired_colors.light)
     if policy.get("priority"):
         stats["diagnostics"]["allocation"] = trace.allocation
         stats["diagnostics"]["priority"] = {**trace.priority, "expedite": policy["expedite"]}
-    return {"report": stats, "walls": walls, "buildings": rows, "details": details, "colorChecks": confirmed}
+    return {"report": stats, "walls": walls, "buildings": rows, "details": details,
+            "comparison": comparison_data, "colorChecks": confirmed}

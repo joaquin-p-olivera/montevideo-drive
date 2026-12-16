@@ -127,11 +127,13 @@ class RevisitPipeline(unittest.TestCase):
         setup(views.revisit.world_grid, "tile_id", sid)
         setup(survey, "visible_candidates", {0})
         setup(survey, "stream_images", [(r,image) for r in data])
-        def measure(cam, image, scene, blockers, stats):
+        setup(survey, "measure", [(0,np.ones(3),1.,50,.01)])
+        def measure(cam, image, scene, blockers, stats, sites):
+            sites[0] = dict(projected=50, retained=50)
             stats.update(neutralFallback=1, projected=50, retained=50)
             return [(0,np.ones(3),1.,50,.01)]
         setup(views.visibility, "inventory", None)
-        mock = patch.object(views.photometry, "measure", side_effect=measure)
+        mock = patch.object(views.comparison.photometry, "measure", side_effect=measure)
         mock.start()
         self.addCleanup(mock.stop)
         setup(survey, "road_index", None)

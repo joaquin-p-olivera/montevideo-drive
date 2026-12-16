@@ -1,5 +1,5 @@
 """Photometric estimates for new adaptive observations, in the survey's sRGB convention."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import numpy as np
 from shapely import LineString
@@ -105,7 +105,7 @@ def sample(image, uv, blocked, sky, gain, stats):
     return photos.dominant(kept), len(kept), photos.brick_fraction(raw[~shade])
 
 
-def measure(camera, image, scene, obstacles, stats):
+def measure(camera, image, scene, obstacles, stats, sites=None):
     gain, status = white_balance(image)
     stats[status] += 1
     if gain is None:
@@ -123,6 +123,9 @@ def measure(camera, image, scene, obstacles, stats):
         eligible &= -delta @ camera.fwd[:2] > .3*distance
     seen = []
     for k in np.flatnonzero(eligible):
+        track = sites is not None and distance[k] <= 45
+        if track:
+            sites[k] = {}
         points = sample_points(k, camera, scene)
         if len(points) < photos.MIN_SAMPLES:
             continue
@@ -130,7 +133,11 @@ def measure(camera, image, scene, obstacles, stats):
         if valid.sum() < photos.MIN_SAMPLES:
             continue
         blocked = obstacles.blocked(camera.c, points[valid])
-        result = sample(image, uv[valid], blocked, sky, gain, stats)
+        counts = Counter()
+        result = sample(image, uv[valid], blocked, sky, gain, counts)
+        stats.update(counts)
+        if track:
+            sites[k] = dict(+counts)
         if result is not None:
             seen.append((k,*result))
     if len(seen) < 3:

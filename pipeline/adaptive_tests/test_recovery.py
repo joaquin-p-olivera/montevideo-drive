@@ -107,7 +107,7 @@ class Replay(unittest.TestCase):
         with patch.object(fronts, "cached", return_value=(geom,True)):
             return fronts.inventory(self.scene,"w",self.path/"cache",folder,prior)[0]
 
-    def scan(self):
+    def scan(self, control=True):
         ends = np.array(self.wall["endpoints"])
         segment = (0,*ends,np.array([0.,-1.]))
         scene = ((np.array([0]),ends[:1],ends[1:],np.array([[0.,-1.]])), [], [9], [0], None)
@@ -125,11 +125,13 @@ class Replay(unittest.TestCase):
         setup(job.survey, "stream_images", return_value=[(d,np.zeros((1,1,3))) for d in data])
         setup(job.survey.photos, "Camera", side_effect=lambda meta,*_:SimpleNamespace(c=np.array(
             [float(meta["id"])*3, 0., 2.])))
-        def measure(cam, image, scene, blockers, stats):
+        setup(job.survey, "measure", return_value=[(0,np.ones(3),1.,40,.01)] if control else [])
+        def measure(cam, image, scene, blockers, stats, sites):
+            sites[0] = dict(projected=40, retained=40)
             stats.update(neutralFallback=1, projected=40, retained=40)
             return [(0,np.ones(3),1.,40,.01)]
         setup(job.views.visibility, "inventory", return_value=None)
-        setup(job.views.photometry, "measure", side_effect=measure)
+        setup(job.views.comparison.photometry, "measure", side_effect=measure)
         setup(job.survey, "road_index", return_value=None)
         result = job.views.scan(None,{self.sid:self.tile},self.owners,self.sid,self.plan,"mock",[self.wall],
                                 self.targets[self.sid],{"1","2"},{self.wid:{}},None)
@@ -196,6 +198,29 @@ class Replay(unittest.TestCase):
         self.assertEqual(details["walls"],previous["walls"])
         self.assertEqual(details["review"]["diagnostics"]["checks"],{"confirmed":1})
         self.assertEqual(details["review"]["historicalClippingReview"],[])
+        paired = read(args.out/"comparison.json")
+        self.assertEqual(paired["summary"], details["review"]["comparison"])
+        self.assertEqual(paired["summary"]["checks"]["both"], 1)
+        self.assertEqual(paired["sectors"], {self.sid:part["comparison"]})
+        self.assertEqual(paired["plan"], self.plan["revision"])
+        self.assertEqual(paired["index"], details["review"]["index"])
+        self.assertIn(self.wid, (args.out/"comparison.csv").read_text())
+        self.assertNotIn("comparison", read(args.out/"observations.json")["tiles"][0])
+
+    def test_independent_check_outcomes_and_replay(self):
+        part = self.scan(control=False)
+        target = part["comparison"]["walls"][self.wid]
+        self.assertEqual((target["legacy"], target["adaptive"]), ("insufficientSamples","confirmed"))
+        self.assertEqual(job.comparison.summarize({self.sid:part["comparison"]})["checks"]["adaptiveOnly"], 1)
+        job.collect(self.prior,self.owners,self.plan,{self.sid:part},self.targets)
+        for field, value in (("adaptive","chromaRange"), ("group","missing"), ("priority",True)):
+            bad = deepcopy(part)
+            bad["comparison"]["walls"][self.wid][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                job.collect(self.prior,self.owners,self.plan,{self.sid:bad},self.targets)
+        del part["comparison"]
+        with self.assertRaisesRegex(ValueError, "Incomplete paired"):
+            job.collect(self.prior,self.owners,self.plan,{self.sid:part},self.targets)
 
     def test_checkpoint_cannot_exceed_budget(self):
         part = self.scan()
@@ -220,6 +245,7 @@ class Replay(unittest.TestCase):
         part = self.scan()
         report = part["report"]
         job.collect(self.prior,self.owners,self.plan,{self.sid:part},self.targets)
+        self.assertEqual(job.comparison.summarize({self.sid:part["comparison"]})["priority"]["both"], 1)
         self.assertEqual(job.diagnostics.aggregate([report], self.plan["search"])["priority"],
                          dict(planned=1, available=1, baseline=1, selected=1, confirmed=1))
         for change in (dict(selected=2),dict(available=0),dict(baseline=True),dict(expedite=False)):

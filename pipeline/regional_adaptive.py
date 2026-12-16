@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 
 import regional_adaptive_diagnostics as diagnostics
+import regional_adaptive_comparison as comparison
 import regional_adaptive_recovery as recovery
 import regional_adaptive_views as views
 import regional_archive
@@ -55,8 +56,10 @@ def queue(index, prior, tiles, revision, limit, pages, ai_frames):
     rows.sort(key=order)
     scripts = [digest(Path(__file__).with_name("regional_"+name+".py").read_bytes())
                for name in ("adaptive", "adaptive_views", "adaptive_recovery", "adaptive_diagnostics", "adaptive_exchange",
-                            "adaptive_photometry", "adaptive_visibility", "revisit_audit", "facade_ai",
+                            "adaptive_photometry", "adaptive_visibility", "adaptive_comparison",
+                            "mapillary", "revisit_audit", "facade_ai",
                             "facade_ai_model", "facade_ai_rectified", "pbr_survey")]
+    scripts.extend(digest(Path(__file__).with_name(name+".py").read_bytes()) for name in ("facade_photos", "facades"))
     ids = [r["id"] for r in rows]
     plan = campaign.seal({"schemaVersion": 1, "kind": "adaptive-revisit", "worldRevision": revision,
                           "historicalClippingReview": clipped,
@@ -103,6 +106,11 @@ def validate_details(part, plan, previous):
                     and views.ai.plausible(hit["kind"], hit["rectM"]), "Unsupported detail")
 
 
+def validate_diagnostics(part, expected, targets, policy, limit):
+    diagnostics.validate(part, expected, len(targets), policy, limit)
+    comparison.validate(part, targets, policy)
+
+
 def collect(prior, owners, plan, parts, targets):
     """Replay the additive survey, keeping color corroboration separate from raw walls."""
     result = revisit.collect(prior, owners, parts, set(parts), targets, revisit.excluded_images(prior))
@@ -119,7 +127,7 @@ def collect(prior, owners, plan, parts, targets):
                 and fresh.keys() <= targets[sid] and not checks.keys() & fresh.keys(),
                 "Invalid recovery receipt")
         expected = {w["wallId"] for w in previous.get(sid, [])} & targets[sid]
-        diagnostics.validate(part, expected, len(targets[sid]), policy, plan["photoLimit"])
+        validate_diagnostics(part, expected, targets[sid], policy, plan["photoLimit"])
         recovery.validate(previous.get(sid, []), fresh, set(report["analyzedIds"]))
         checks.update(fresh)
     if checks:
@@ -149,7 +157,13 @@ def publish(args, plan, before, prior, owners, parts, targets):
         evidence = audit.audit(prior, dest)
         reports = [p["report"] for p in parts.values()]
         details = {wid: row for part in parts.values() for wid, row in part["details"].items()}
-        review = {"worldRevision": args.revision, "plan": plan["revision"], "index": after["revision"],
+        sectors = {sid: part["comparison"] for sid, part in parts.items()}
+        summary = comparison.summarize(sectors)
+        paired = campaign.seal({"schemaVersion": 1, "plan": plan["revision"], "index": after["revision"],
+                                "summary": summary, "sectors": sectors})
+        campaign.atomic(dest/"comparison.json", paired)
+        comparison.write_csv(dest/"comparison.csv", sectors)
+        review = {"comparison": summary, "worldRevision": args.revision, "plan": plan["revision"], "index": after["revision"],
                   "before": before["totals"], "after": after["totals"], "processed": len(parts),
                   "diagnostics": diagnostics.aggregate(reports, plan["search"]),
                   "historicalClippingReview": plan["historicalClippingReview"],
@@ -214,7 +228,7 @@ def run(args):
             known = {w["wallId"] for w in previous.get(sid, [])}
             if saved:
                 validate_details(saved, plan, known)
-                diagnostics.validate(saved, known & targets[sid], len(targets[sid]),
+                validate_diagnostics(saved, known & targets[sid], targets[sid],
                                      plan["search"][sid], plan["photoLimit"])
                 continue
             try:
@@ -223,7 +237,7 @@ def run(args):
                 part = campaign.seal({"campaign": plan["revision"], **data})
                 campaign.validate_part(part, plan, sid, owners)
                 validate_details(part, plan, known)
-                diagnostics.validate(part, known & targets[sid], len(targets[sid]),
+                validate_diagnostics(part, known & targets[sid], targets[sid],
                                      plan["search"][sid], plan["photoLimit"])
                 campaign.atomic(state/(sid+".json"), part)
                 logging.info("Saved %s with %d new observations", sid, part["report"]["newSegments"])
