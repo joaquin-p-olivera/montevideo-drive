@@ -215,28 +215,78 @@ export function buildFurniture(furniture) {
   return meshes;
 }
 
-// Raised median curbs between carriageways (the rambla's yellow-painted cantero), 0.18 m high.
-export function buildMedians(medians, ground) {
-  const pos = [];
-  const H = 0.18;
-  for (const ring of medians || []) {
-    const pts = ring.slice(0, -1).map(([x, y]) => new THREE.Vector2(x, y));
-    if (pts.length < 3) continue;
-    const zs = pts.map((p) => ground.heightAt(p.x, p.y) + H);
-    const tris = THREE.ShapeUtils.triangulateShape(pts, []);
-    for (const t of tris) for (const k of t) pos.push(...toThree(pts[k].x, pts[k].y, zs[k]).toArray());
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i], b = pts[(i + 1) % pts.length];
-      const za = zs[i], zb = zs[(i + 1) % pts.length];
-      const A0 = toThree(a.x, a.y, za - H - 0.05), A1 = toThree(a.x, a.y, za), B0 = toThree(b.x, b.y, zb - H - 0.05), B1 = toThree(b.x, b.y, zb);
-      pos.push(...A0.toArray(), ...B0.toArray(), ...B1.toArray(), ...A0.toArray(), ...B1.toArray(), ...A1.toArray());
+// Project joints along the principal axis of each run. Both sides of
+// the irregular survey ring then meet the same seam, even at a bend.
+function medianPaint() {
+  const size=128, data=new Uint8Array(size*size*4);
+  let seed=719;
+  for(let i=0;i<size*size;i++) {
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const grit=seed/4294967296;
+    const joint=i%size===0;
+    const tone=joint ? .33 : .82+.18*grit;
+    const rgb=grit<.038 ? [130,124,100] : [213,151,22];
+    data.set([...rgb.map(c=>c*tone),255],4*i);
+  }
+  const map=new THREE.DataTexture(data,size,size);
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  map.generateMipmaps=true;
+  map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.magFilter=THREE.LinearFilter;
+  map.colorSpace=THREE.SRGBColorSpace;
+  map.needsUpdate=true;
+  return map;
+}
+
+export function buildMedians(medians,ground) {
+  const positions=[], colors=[], uv=[];
+  for(const ring of medians || []) {
+    const pts=[];
+    for(const [x,y] of ring) {
+      const p=new THREE.Vector2(x,y);
+      if(!pts.length || p.distanceTo(pts.at(-1))>.04) pts.push(p);
+    }
+    if(pts.length && pts[0].distanceTo(pts.at(-1))<.04) pts.pop();
+    if(pts.length<3) continue;
+    if(THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
+    const n=pts.length;
+    const axis=pts.reduce((a,b)=>a.distanceToSquared(pts[0])>b.distanceToSquared(pts[0])?a:b)
+      .clone().sub(pts[0]).normalize();
+    const profiles=pts.map((p,i)=>{
+      const u=p.clone().sub(pts[(i+n-1)%n]).normalize();
+      const v=pts[(i+1)%n].clone().sub(p).normalize();
+      const inset=new THREE.Vector2(-u.y-v.y,u.x+v.x).multiplyScalar(1/Math.max(.85,1+u.dot(v)));
+      const z=ground.heightAt(p.x,p.y);
+      // Keep the surveyed footprint and 18 cm top, bevel inwards only.
+      return [[0,-.05,.26],[0,.125,.78],[.016,.164,1],[.052,.18,.91]].map(([d,h,tone])=>
+        ({p:p.clone().addScaledVector(inset,d),height:z+h,h,tone}));
+    });
+    function vertex({p,height,h,tone}) {
+      positions.push(p.x,height,-p.y);
+      colors.push(tone,tone,tone);
+      uv.push(axis.dot(p)/1.18,(axis.cross(p)+h)/.72);
+    }
+    for(const tri of THREE.ShapeUtils.triangulateShape(profiles.map(r=>r[3].p),[])) {
+      for(const k of tri) vertex(profiles[k][3]);
+    }
+    for(let i=0;i<n;i++) {
+      const a=profiles[i], b=profiles[(i+1)%n];
+      for(let k=0;k<3;k++) {
+        vertex(a[k]); vertex(b[k]); vertex(b[k+1]);
+        vertex(a[k]); vertex(b[k+1]); vertex(a[k+1]);
+      }
     }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   g.computeVertexNormals();
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xd9b23a, roughness: 0.75, side: THREE.DoubleSide }));
-  mesh.castShadow = true; mesh.receiveShadow = true;
+  const mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({
+    map:medianPaint(),vertexColors:true,roughness:.84,side:THREE.DoubleSide
+  }));
+  mesh.castShadow=true;
+  mesh.receiveShadow=true;
   return mesh;
 }
 
