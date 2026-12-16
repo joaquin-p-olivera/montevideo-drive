@@ -52,6 +52,9 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
     #endif
     // Low coastal haze. Fade it out above the roof line and leave
     // the foreground free of the blue cast on local streets.
+    // Ease in optical depth beyond the first row of buildings. Preserve
+    // the coastal horizon and the low-contrast veil at long distance.
+    fogFactor*=mix(.40,1.,smoothstep(5.,142.,fd));
     float marine=uMarineHaze*smoothstep(70.,470.,fd)
       *exp(-.026*max(0.,.5*(cameraPosition.y+vFogWorld.y)));
     fogFactor+=marine*(1.-fogFactor);

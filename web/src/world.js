@@ -1,3 +1,4 @@
+import { masonryWeather } from './masonry.js';
 import { cullSurface } from './surface-cull.js';
 import { staticSky } from './baked-sky.js';
 import { coastalCover, promenadeEdge } from './coastal-cover.js';
@@ -573,6 +574,7 @@ export function buildBuildings(city, ortho, uniforms, residential) {
   const off = new URLSearchParams(location.search).get('facadeoff');   // test switch: bars,shutter,room,bump,frame
   if (off) { wallMat.defines = wallMat.defines || {}; for (const k of off.split(',')) wallMat.defines['OFF_' + k.toUpperCase()] = 1; }
   wallMat.onBeforeCompile = (shader) => {
+    masonryWeather(shader);
     shader.uniforms.uNight = uniforms.uNight;
     shader.uniforms.uBrick = { value: brickTex };
     shader.uniforms.uBrickNor = { value: loadTiled('brick_wall_02_nor', false) };
@@ -1022,8 +1024,18 @@ export function buildBalconies(city, residential) {
     }
   }
   const slabGeo = new THREE.BoxGeometry(1, 0.18, DEPTH);
+  // In slab space -Z meets the wall. Occlude the inside corner most,
+  // opening up towards the outer lip. Shared by every balcony instance.
+  const {position,normal}=slabGeo.attributes;
+  const shade=[];
+  for(let i=0;i<position.count;i++) {
+    const recess=.5-position.getZ(i)/DEPTH;
+    const shadeAtCorner=1-recess*(normal.getY(i)<-.5?.46:.22);
+    shade.push(shadeAtCorner,shadeAtCorner,shadeAtCorner);
+  }
+  slabGeo.setAttribute('color',new THREE.Float32BufferAttribute(shade,3));
   const railGeo = new THREE.BoxGeometry(1, 1.0, 0.04).translate(0, 0.59, DEPTH / 2 - 0.02);
-  const slabMesh = new THREE.InstancedMesh(slabGeo, new THREE.MeshStandardMaterial({ color: 0xe8e6e1, roughness: 0.8 }), slabs.length);
+  const slabMesh = new THREE.InstancedMesh(slabGeo, new THREE.MeshStandardMaterial({ color: 0xe8e6e1, vertexColors:true, roughness: 0.8 }), slabs.length);
   const railMesh = new THREE.InstancedMesh(railGeo, new THREE.MeshStandardMaterial({
     color: 0x8fa3a6, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.45, depthWrite: false }), slabs.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);

@@ -60,7 +60,16 @@ const ambient = /* glsl */ `
   float down=max(0.,-blockFacing.y);
   float facingGround=.5*(1.-blockFacing.y);
   vec3 streetReturn=texture2D(blockLight,horizonUV+blockFacing.xz*2.8/blockSize).rgb;
-  float groundReach=1.-smoothstep(1.5,16.,altitude);
+  // Integrate a broader patch in front of vertical walls. At higher
+  // floors the footprint of the diffuse lobe spreads along the street.
+  if(vertical>.25 && altitude<18.) {
+    vec2 tangent=vec2(-blockFacing.z,blockFacing.x);
+    vec2 span=tangent*min(5.,2.+.3*altitude)/blockSize;
+    vec2 patchUV=horizonUV+blockFacing.xz*3.6/blockSize;
+    vec3 adjacent=texture2D(blockLight,patchUV-span).rgb+texture2D(blockLight,patchUV+span).rgb;
+    streetReturn=.46*streetReturn+.27*adjacent;
+  }
+  float groundReach=1.-smoothstep(1.5,18.,altitude);
   float toe=(1.-smoothstep(.0,1.25,altitude))*vertical;
   // Attenuate only skylight. Keep direct shadows, street lamps and
   // storefront emission independent of the indirect lighting estimate.
@@ -72,7 +81,7 @@ const ambient = /* glsl */ `
   vec3 returnTint=mix(vec3(.109,.093,.075),vec3(.047,.059,.041),foliage);
   blockBounce+=returnTint*vertical*openSky*(1.-blockNight);
   blockBounce+=blockSun*localLight.rgb*vertical*.12*(1.-openSky);
-  blockBounce+=blockSun*(.26*streetReturn+.51*returnTint*openSky)*facingGround;
+  blockBounce+=blockSun*((.39+.18*enclosure)*streetReturn+.51*returnTint*openSky)*facingGround;
   blockBounce+=returnTint*.38*down*openSky*(1.-blockNight);
   reflectedLight.indirectDiffuse += diffuseColor.rgb*blockBounce*groundReach*(1.-.54*toe);
 
