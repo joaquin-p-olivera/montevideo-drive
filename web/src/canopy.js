@@ -22,6 +22,7 @@ export function animateCrown(mesh) {
       shader.fragmentShader=varyings+shader.fragmentShader.replace(
         '#include <alphatest_fragment>',`
           diffuseColor.a*=sprayDensity;
+          #include <alphatest_fragment>
           #ifdef SOFT_FORKS
             // Keep the crown colour and shadow silhouettes in agreement.
             // Stems are denser and cooler, young tips catch warmer light.
@@ -29,7 +30,6 @@ export function animateCrown(mesh) {
             diffuseColor.rgb*=mix(vec3(.64,.74,.77),vec3(1.39,1.21,.92),leafLight.x);
             diffuseColor.rgb*=1.+.22*leafLight.y+.16*lamina;
           #endif
-          #include <alphatest_fragment>
         `);
     }
     shader.vertexShader=(palm ? '' : 'attribute vec4 spray; uniform vec3 canopyEye;\n')+'uniform float canopyTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
