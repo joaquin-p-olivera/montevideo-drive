@@ -485,6 +485,7 @@ async function main() {
   function setHour(h) {
     currentHour=h;
     atmosphere.setHour(h);
+    car.wet = atmosphere.climate.rain;
     light?.reset();
     clouds.visible=!ULTRA || atmosphere.night>.98;
     const n = atmosphere.night;
