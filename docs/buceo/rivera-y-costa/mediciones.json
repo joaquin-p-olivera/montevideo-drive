@@ -1,0 +1,349 @@
+{
+  "base": "1113d25",
+  "render": "2205fe0",
+  "Alta": {
+    "motos": {
+      "control": "app.eye(223,386,2.45,234,380,2.75)",
+      "antes": {
+        "calls": 573,
+        "triangles": 3157144
+      },
+      "ahora": {
+        "calls": 582,
+        "triangles": 3144036
+      }
+    },
+    "enfrente": {
+      "control": "app.eye(224,386,2,223,401,3.55)",
+      "antes": {
+        "calls": 478,
+        "triangles": 1107212
+      },
+      "ahora": {
+        "calls": 491,
+        "triangles": 1098286
+      }
+    },
+    "costa_obra": {
+      "control": "app.eye(223,49,1.85,202,59,5.2)",
+      "antes": {
+        "calls": 600,
+        "triangles": 4843219
+      },
+      "ahora": {
+        "calls": 600,
+        "triangles": 4845499
+      }
+    },
+    "isla": {
+      "control": "app.eye(225,42,1.48,200,26,1.32)",
+      "antes": {
+        "calls": 473,
+        "triangles": 2593032
+      },
+      "ahora": {
+        "calls": 479,
+        "triangles": 2605766
+      }
+    },
+    "arboles": {
+      "control": "app.eye(-80,179,1.55,-90,191,4.6)",
+      "antes": {
+        "calls": 556,
+        "triangles": 3582706
+      },
+      "ahora": {
+        "calls": 559,
+        "triangles": 3557656
+      }
+    },
+    "vehiculo": {
+      "control": "app.eye(-72.55,167.75,1.42,-78.49,169.62,0.86)",
+      "antes": {
+        "calls": 561,
+        "triangles": 3845827
+      },
+      "ahora": {
+        "calls": 561,
+        "triangles": 3819043
+      }
+    },
+    "auto": {
+      "control": "app.drive(113,-25,3.68,0)",
+      "antes": {
+        "calls": 488,
+        "triangles": 1988601
+      },
+      "ahora": {
+        "calls": 497,
+        "triangles": 1984649
+      }
+    },
+    "altura": {
+      "control": "app.eye(-46,114,48,-101,216,6)",
+      "antes": {
+        "calls": 489,
+        "triangles": 4549418
+      },
+      "ahora": {
+        "calls": 489,
+        "triangles": 4506098
+      }
+    },
+    "motos_night": {
+      "control": "app.hour(22);app.eye(223,386,2.45,234,380,2.75)",
+      "antes": {
+        "calls": 582,
+        "triangles": 3150700
+      },
+      "ahora": {
+        "calls": 591,
+        "triangles": 3137592
+      }
+    }
+  },
+  "Ultra": {
+    "1379657237250733": {
+      "control": "app.eye(207,373,1.7,220.07,378.02,1.7)",
+      "antes": {
+        "calls": 672,
+        "triangles": 3174472
+      },
+      "ahora": {
+        "calls": 686,
+        "triangles": 3152758
+      }
+    },
+    "1577698860336738": {
+      "control": "app.eye(197,368,1.7,209.24,374.79,1.7)",
+      "antes": {
+        "calls": 648,
+        "triangles": 2962575
+      },
+      "ahora": {
+        "calls": 662,
+        "triangles": 2938485
+      }
+    },
+    "motos": {
+      "control": "app.eye(223,386,2.45,234,380,2.75)",
+      "antes": {
+        "calls": 731,
+        "triangles": 3985797
+      },
+      "ahora": {
+        "calls": 764,
+        "triangles": 4010231
+      }
+    },
+    "motos_lado": {
+      "control": "app.eye(220,375,1.76,232,374,2.65)",
+      "antes": {
+        "calls": 709,
+        "triangles": 3485251
+      },
+      "ahora": {
+        "calls": 754,
+        "triangles": 3754972
+      }
+    },
+    "enfrente": {
+      "control": "app.eye(224,386,2,223,401,3.55)",
+      "antes": {
+        "calls": 487,
+        "triangles": 1186209
+      },
+      "ahora": {
+        "calls": 502,
+        "triangles": 1178423
+      }
+    },
+    "36371524495827848": {
+      "control": "app.eye(253,62,1.7,240.21,56.31,1.7)",
+      "antes": {
+        "calls": 746,
+        "triangles": 4131515
+      },
+      "ahora": {
+        "calls": 750,
+        "triangles": 4161965
+      }
+    },
+    "2251111972358992": {
+      "control": "app.eye(227,54,1.7,214.64,47.43,1.7)",
+      "antes": {
+        "calls": 651,
+        "triangles": 3688325
+      },
+      "ahora": {
+        "calls": 655,
+        "triangles": 3720661
+      }
+    },
+    "costa_obra": {
+      "control": "app.eye(223,49,1.85,202,59,5.2)",
+      "antes": {
+        "calls": 753,
+        "triangles": 5772818
+      },
+      "ahora": {
+        "calls": 756,
+        "triangles": 5790596
+      }
+    },
+    "costa_balcones": {
+      "control": "app.eye(195,32,1.85,185,51,8.85)",
+      "antes": {
+        "calls": 501,
+        "triangles": 4251794
+      },
+      "ahora": {
+        "calls": 504,
+        "triangles": 4269796
+      }
+    },
+    "isla": {
+      "control": "app.eye(225,42,1.48,200,26,1.32)",
+      "antes": {
+        "calls": 616,
+        "triangles": 3084752
+      },
+      "ahora": {
+        "calls": 625,
+        "triangles": 3117020
+      }
+    },
+    "arboles": {
+      "control": "app.eye(-80,179,1.55,-90,191,4.6)",
+      "antes": {
+        "calls": 592,
+        "triangles": 3750618
+      },
+      "ahora": {
+        "calls": 595,
+        "triangles": 3724478
+      }
+    },
+    "troncos": {
+      "control": "app.eye(-80,181,1.55,-82,189,3.25)",
+      "antes": {
+        "calls": 590,
+        "triangles": 3264645
+      },
+      "ahora": {
+        "calls": 592,
+        "triangles": 3241865
+      }
+    },
+    "vehiculo": {
+      "control": "app.eye(-72.55,167.75,1.42,-78.49,169.62,0.86)",
+      "antes": {
+        "calls": 743,
+        "triangles": 5129304
+      },
+      "ahora": {
+        "calls": 744,
+        "triangles": 5092014
+      }
+    },
+    "auto": {
+      "control": "app.drive(113,-25,3.68,0)",
+      "antes": {
+        "calls": 635,
+        "triangles": 2450617
+      },
+      "ahora": {
+        "calls": 649,
+        "triangles": 2460847
+      }
+    },
+    "altura": {
+      "control": "app.eye(-46,114,48,-101,216,6)",
+      "antes": {
+        "calls": 503,
+        "triangles": 4444363
+      },
+      "ahora": {
+        "calls": 503,
+        "triangles": 4399067
+      }
+    },
+    "1722182624999780": {
+      "control": "app.eye(-106,214,1.7,-115.0,224.72,1.7)",
+      "antes": {
+        "calls": 618,
+        "triangles": 3402645
+      },
+      "ahora": {
+        "calls": 621,
+        "triangles": 3378593
+      }
+    },
+    "horizonte": {
+      "control": "app.eye(145,-28,3,115,-116,9)",
+      "antes": {
+        "calls": 497,
+        "triangles": 1358148
+      },
+      "ahora": {
+        "calls": 501,
+        "triangles": 1377810
+      }
+    },
+    "tarde_costa": {
+      "control": "app.weather('clear',18.5);app.eye(239,51,2,203,31,5)",
+      "antes": {
+        "calls": 670,
+        "triangles": 3743791
+      },
+      "ahora": {
+        "calls": 674,
+        "triangles": 3775199
+      }
+    },
+    "lluvia": {
+      "control": "app.weather('wet',19);app.eye(60,-12,2,43,11,2.1)",
+      "antes": {
+        "calls": 887,
+        "triangles": 7288087
+      },
+      "ahora": {
+        "calls": 892,
+        "triangles": 7249911
+      }
+    },
+    "vidriera_mojada": {
+      "control": "app.weather('wet',22);app.eye(-103,192,1.68,-95,182,2.55)",
+      "antes": {
+        "calls": 921,
+        "triangles": 5311414
+      },
+      "ahora": {
+        "calls": 926,
+        "triangles": 5316820
+      }
+    },
+    "motos_night": {
+      "control": "app.weather('clear',22);app.eye(223,386,2.45,234,380,2.75)",
+      "antes": {
+        "calls": 737,
+        "triangles": 3982328
+      },
+      "ahora": {
+        "calls": 769,
+        "triangles": 4007356
+      }
+    },
+    "noche_seca": {
+      "control": "app.weather('clear',23.75);app.hour(23.75);app.eye(-89,191,2,-85,210,2.3)",
+      "antes": {
+        "calls": 569,
+        "triangles": 3401248
+      },
+      "ahora": {
+        "calls": 571,
+        "triangles": 3383372
+      }
+    }
+  }
+}

@@ -88,6 +88,8 @@ def bearing(x, y, degrees):
 STREET_VIEWS = {
     "1577698860336738": bearing(197, 368, 61),
     "36371524495827848": bearing(253, 62, 246),
+    "1683779086605903": bearing(237, 55, 250),
+    "1754294055637967": bearing(208, 34, 246),
     "2251111972358992": bearing(227, 54, 242),
     "motos": eye(223,386,2.45,234,380,2.75),
     "motos_lado": eye(220,375,1.76,232,374,2.65),
@@ -95,6 +97,9 @@ STREET_VIEWS = {
     "costa_obra": eye(223,49,1.85,202,59,5.2),
     "costa_balcones": eye(195,32,1.85,185,51,8.85),
     "isla": eye(225,42,1.48,200,26,1.32),
+    # The raw 2251111972358992 pose coincides with a gate. Retain it for
+    # GPS QA and check the same heading from the adjacent carriageway.
+    "obra_calzada": bearing(230, 48, 242),
     "horizonte": eye(145,-28,3,115,-116,9),
     "tarde_costa": "app.weather('clear',18.5);" + eye(239,51,2,203,31,5),
     "1722182624999780": bearing(-106, 214, 320),

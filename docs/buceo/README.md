@@ -1,5 +1,7 @@
 # Exteriores de Buceo
 
+[Rivera y Velazco, Rambla junto a Arrascaeta y rendimiento de los reflejos](rivera-y-costa/)
+
 [Detalle a nivel de calle, luces nocturnas y costo de los reflejos](detalle-a-pie/)
 
 [Luz de cielo, materiales y geometría visible en Alta y Ultra](profundidad-urbana/)
