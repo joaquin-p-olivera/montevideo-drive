@@ -90,3 +90,25 @@ node tools/check-cpu-diagnostics.mjs
 node tools/check-frame-budget.mjs
 python tools/check-compact-smaa.py
 ```
+
+## Primer paso por las vidrieras y giro hacia Rivera
+
+En una pestaña nueva, usá `?quality=ultra&stats=1&vehicle=suv&weather=clear&hour=12`. Medí por separado la espera hasta que se habilite Play y el primer recorrido por Solano, desde la Rambla hacia Verdi. Seguí hasta Rivera y doblá a la derecha. Repetí sin recargar. Anotá la mayor pausa, FPS, p95 y resolución antes de Verdi, junto a los comercios y al terminar el giro. Para comparar una opción, volvé a empezar en una pestaña nueva, agregando solo un parámetro por vez.
+
+- `&shopWarmup=0` deja la compilación de las variantes de vidrieras para el primer uso. La precarga normal prepara esos programas durante el inicio, con las luces y el formato del reflejo.
+- `&parkedLOD=0` recupera los lotes y vértices originales de vehículos estacionados lejanos.
+- `&pressure=0` mantiene el muestreo completo de oclusión y la cadencia original de sombras lejanas. Solo con `test=1`, `&pressure=1` fuerza el estado de carga alta para comparar imágenes.
+- `&surfaceCull=0` desactiva el descarte por celdas de varias superficies, incluido el terreno exterior. Para aislar solo ese terreno, usá la prueba de giro que figura abajo.
+
+En F3, **Pico reflejos · 6 s** muestra el componente dominante del peor cuadro reciente de reflejos. Pasá el puntero para ver el total y los cuatro tiempos de ese mismo cuadro. Entorno corresponde a la cámara cúbica, Vidrieras al espejo plano, Lluvia al suelo mojado y Otros a la preparación. Un bloqueo puede aparecer en la llamada siguiente al trabajo que lo causó. Los tiempos de CPU incluyen esperas y los de GPU llegan diferidos.
+
+En Ultra, una pausa aislada sigue apareciendo en F3. Para decidir si hay que bajar la resolución, el controlador descarta el peor intervalo de cada ventana. Al caer por debajo de 30 FPS sostenidos, reduce gradualmente las muestras de oclusión a distancia y permite reutilizar la sombra lejana en movimiento hasta 120 ms de simulación si hay sombra cercana. Se conservan los límites espaciales. La calidad vuelve con una ventana estable de al menos 36 FPS.
+
+Después de compilar, ejecutá desde `web/`
+
+```sh
+python tools/check-shop-warmup.py
+node --test tools/{reflection-diagnostics,shop-warmup,parked-detail,surroundings,ultra-pressure,resolution-recovery}.test.mjs
+```
+
+El control de Chromium compara programas nuevos y llamadas de dibujo de la primera vidriera en dos procesos. La prueba de terreno gira la cámara en el cruce real de Solano y Rivera, en las coordenadas locales (−97,92, 201,60). La estación Rivera del ensayo de seis vistas queda unos 50 m antes del cruce. Estas pruebas no miden FPS de juego.
