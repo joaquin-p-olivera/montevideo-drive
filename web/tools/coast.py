@@ -157,6 +157,8 @@ def capture(root, out, district=False):
                 ;return [document.querySelector('#app canvas').toDataURL(),app.info()]}""")
             if name.endswith("_night") or name == "vidriera_mojada":
                 assert float(page.locator("#time").input_value()) == 22, name
+            if errors:
+                raise RuntimeError(name, errors[:3])
             path = out / (name + ".png")
             path.write_bytes(base64.b64decode(data.split(",")[1]))
             if info["calls"] <= 1 or max(ImageStat.Stat(Image.open(path)).stddev) < 2:

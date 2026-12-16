@@ -87,10 +87,10 @@ const ambient = /* glsl */ `
   // Attenuate only skylight. Keep direct shadows, street lamps and
   // storefront emission independent of the indirect lighting estimate.
   reflectedLight.indirectDiffuse *= (.16+.84*openSky)*(1.-.36*toe-.15*toe*toe*toe);
-  float contact=1.-smoothstep(.02,.32,altitude);
-  float joint=contact*vertical*(1.-.72*blockNight);
-  reflectedLight.indirectDiffuse*=1.-.31*joint;
-  reflectedLight.indirectSpecular *= (.27+.73*openSky)*(1.-.22*joint);
+  float blockContact=1.-smoothstep(.02,.32,altitude);
+  float blockJoint=blockContact*vertical*(1.-.72*blockNight);
+  reflectedLight.indirectDiffuse*=1.-.31*blockJoint;
+  reflectedLight.indirectSpecular *= (.27+.73*openSky)*(1.-.22*blockJoint);
   vec3 blockBounce=blockSun*localLight.rgb*(.064+.36*vertical);
   // Ground return on shaded fronts. Cooler under a canopy, warmer on
   // sunny paving. The horizon suppresses this term in enclosed courtyards.
