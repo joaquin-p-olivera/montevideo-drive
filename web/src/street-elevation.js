@@ -43,6 +43,17 @@ export function streetElevation([id,plane,finish,tint,levels,trim,doors,lower,up
         box(x,z+.18+h*.76,.3,width,.058,.084,dark,METAL);
         return;
       }
+      // Keep the full-width glass and spandrel rhythm of the Verdi tower.
+      if(trim==='ribbon') {
+        const y=z+floor*pitch+(floor ? .22 : .15);
+        const h=pitch-(floor ? .51 : .45);
+        bay(x,y,width,h,.203,Math.ceil(width/1.42));
+        if(floor) {
+          box(x,y,.34,width,.89,.046,0x768486,METAL);
+          box(x,y+.89,.36,width,.047,.072,zinc,METAL);
+        }
+        return;
+      }
       const tall=floor>0 && framed;
       const sill=tall ? .28 : Math.min(.95,pitch*.32);
       const y=z+floor*pitch+sill;
@@ -59,6 +70,8 @@ export function streetElevation([id,plane,finish,tint,levels,trim,doors,lower,up
       } else {
         const roll=height*(trim==='plain' ? .16 : trim==='plinth' ? .41 : .25);
         box(x,y+height-roll,.34,width-.086,roll,.057,0xc3c1b6,SHUTTER);
+        // Folded bottom slat casts a short reveal on the glass.
+        box(x,y+height-roll-.029,.348,width-.086,.035,.075,0x807e74,METAL);
         if(!floor && (trim==='plinth' || trim==='lintel'))
           box(x,y,.414,width,height,.04,dark,GRILLE);
       }
@@ -101,6 +114,10 @@ export function streetElevation([id,plane,finish,tint,levels,trim,doors,lower,up
       if(!timber) bay(x,g+.34,.78,h-.53,.41,1);
       for(const side of [-1,1]) box(x+side*.496,g,.361,.054,h,.14,dark,METAL);
       box(x,g+h-.056,.358,1.03,.064,.13,dark,METAL);
+      if(timber) {
+        box(x,g+h-.29,.397,.86,.044,.04,0x573d30,TIMBER);
+        box(x,g+.026,.397,.86,.112,.027,0x716b60,METAL);
+      }
       const grip=timber ? .405 : .535;
       for(const y of [.92,1.17]) box(x+.316,g+y,grip,.039,.04,.104,dark,METAL);
       box(x+.316,g+.89,grip+.055,.037,.34,.041,0xb4b3ad,METAL);

@@ -1,8 +1,5 @@
 name: Buceo residential street references
 on:
-  push:
-    branches: [feature/buceo-verdi-espinosa-ramos]
-    paths: [.github/workflows/buceo-frontages.yml]
   workflow_dispatch:
     inputs:
       area:

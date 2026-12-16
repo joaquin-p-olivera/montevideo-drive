@@ -1902,11 +1902,16 @@ export function verdiDetails(details,surveyed) {
     if (ids.includes(745) && s>-15 && s<-4.5 && t>191 && t<207) return false;
     return true;
   };
-  // The two stepped walls on Arrascaeta have independent fabric
-  // awnings in the export. Neither is part of the replacement geometry.
+  // Keep the exported awnings where the new street faces only replace
+  // the openings. Restrict exceptions to their original anchor points.
+  const retainedAwnings = [
+    [617,79.18,257.07], [617,85.36,254.75],
+    [341,-328.31,344.96], [860,-201.5,188.88],
+    [537,-241.51,344.81], [544,-374.08,274.99],
+  ];
   const keepAwning=entry=>{
     const [x,y]=entry;
-    if(ids.includes(617) && (Math.hypot(x-79.18,y-257.07)<.1 || Math.hypot(x-85.36,y-254.75)<.1)) return true;
+    if(retainedAwnings.some(([id,a,b])=>ids.includes(id) && Math.hypot(x-a,y-b)<.1)) return true;
     return keep(entry);
   };
   const result={...details,doors:details.doors.filter(keep),awnings:details.awnings.filter(keepAwning)};
