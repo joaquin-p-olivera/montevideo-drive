@@ -185,7 +185,7 @@ export class Car {
     if (this.drive) {
       const move = this.drive.advance(dt, {
         x: this.pos.x, y: this.pos.y, heading: this.heading, v: this.v, steer: this.steer,
-        throttle, steerIn, brake, boost,
+        throttle, steerIn, brake, boost, handbrake: input.down('KeyX'), wet: this.wet,
       });
       nx = move.x;
       ny = move.y;
