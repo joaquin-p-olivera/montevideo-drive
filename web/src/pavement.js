@@ -140,6 +140,17 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
         float slab=aggregateHash(vec2(floor(station),.27))-.5;
         float notch=join*smoothstep(.41,.88,vCurbLevel+.42*grit);
         diffuseColor.rgb*=1.+.19*slab*closeUp-.38*join-.26*notch;
+        // Short worn red returns on Arrascaeta approaching Verdi.
+        // Coordinates in metres from the junction, towards Rivera.
+        vec2 corner=eastNorth-vec2(110.99,224.29);
+        float back=dot(corner,vec2(-.866,.5));
+        float across=dot(corner,vec2(.5,.866));
+        if(back>5. && back<25. && abs(across)<6.6){
+          float stripe=smoothstep(5.,7.,back)*(1.-smoothstep(22.,24.,back));
+          stripe*=smoothstep(2.,3.,abs(across))*(1.-smoothstep(6.,6.6,abs(across)));
+          stripe*=smoothstep(.02,.36,vCurbLevel)*(1.-smoothstep(.08,.38,wear+spall));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.036,.024)*(1.+wear-.65*join-.34*dirt),stripe*.87);
+        }
         relief -= .002*pits+.006*lip+.004*join+.005*notch;
       ` : `
         // One world-space fracture field passes through both road
@@ -178,7 +189,27 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
           float gutter=smoothstep(.035,.29,contact)*clamp(.74+.58*grit+.39*stone,0.,1.);
           film=max(film,uWet*gutter*(.75+.2*pavingPatch));
           diffuseColor.rgb*=mix(vec3(1.),vec3(.94,.84,.73),gutter);
-          relief-=.002*gutter;
+          // Sediment on the shoulder, a darker scoured channel against
+          // the curb. Keep it in the material so wheel heights stay intact.
+          float channel=gutter*smoothstep(.12,.38,contact+.07*grit);
+          relief-=.002*gutter+.005*channel;
+          roughnessFactor-=channel*(.04+.12*uWet);
+          diffuseColor.rgb*=1.-channel*(.13+.16*uWet);
+
+          // Approximate saw-cut repair visible in Mapillary 1811779449156316.
+          // Its outline follows the local road bearing, not the camera GPS.
+          vec2 corner=eastNorth-vec2(110.99,224.29);
+          if(dot(corner,corner)<900.){
+            vec2 patchUV=vec2(dot(corner,vec2(-.866,.5)),dot(corner,vec2(.5,.866)));
+            vec2 offset=abs(patchUV-vec2(18.,1.25))-vec2(2.48,1.42);
+            float cut=max(offset.x,offset.y)+.108*grit+.04*stone;
+            float fill=1.-smoothstep(-.055,.055,cut);
+            float rim=1.-smoothstep(.025,.09,abs(cut));
+            diffuseColor.rgb*=1.-fill*(.32-.18*grit)-.24*rim;
+            roughnessFactor+=.09*fill;
+            relief+=.003*fill-.006*rim;
+            crack*=1.-fill;
+          }
           float track=texture2D(uPolish,eastNorth/uStreetSize+.5).r;
           track*=clamp(.72+pavingPatch+.32*grit,.12,1.);
           diffuseColor.rgb *= (1.-.20*track)*mix(vec3(1.),vec3(1.08,.96,.84),stain*.45);
