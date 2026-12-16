@@ -454,6 +454,7 @@ async function main() {
   const drone = new Drone(ground);
   const car = new Car(ground, scene, models.sedan);
   let mode = 'drone';
+  traffic.attachPlayer(car, propSet.parked);
   const tallest = city.buildings.reduce((best, b, i) => (b[1] > best.h ? { h: b[1], i } : best), { h: 0, i: 0 });
   const T = city.tallest || { x: 0, y: 250, top: 40 };
   drone.place(T.x + 160, T.y - 520, 75, T.x, T.y, T.top * 0.5);

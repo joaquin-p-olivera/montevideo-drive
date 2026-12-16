@@ -1,3 +1,4 @@
+import { vehicleBody, approachLimit, impactSpeed, trafficContact } from './vehicle-contact.mjs';
 import { wheelPose } from './wheel-contact.js';
 import { urbanBus } from './urban-bus.js';
 // Light traffic on the real street network, plus traffic lights that cars obey.
@@ -290,6 +291,25 @@ export function riveraService(graph,stops){
 
 // ---------- moving cars ----------
 
+function lanePose(car, dt) {
+  const p = pointAt(car.edge, Math.min(car.s, car.edge.length), car.forward);
+  const pullIn=car.bus && car.boarding!==undefined ?
+    1-THREE.MathUtils.smoothstep(Math.abs(car.s-car.boarding),1,13) : 0;
+  const offset=car.bus ? 1.62+2.06*pullIn : car.edge.lane;
+  const ox=p.dy*offset, oy=-p.dx*offset; // keep right
+  // Steer along the tangent of the lateral pull-in, including the
+  // opposite steering input on departure from the stop.
+  let want = Math.atan2(p.dy, p.dx);
+  if(car.bus && car.boarding!==undefined){
+    const u=THREE.MathUtils.clamp((Math.abs(car.s-car.boarding)-1)/12,0,1);
+    want+=Math.atan(2.06*6*u*(1-u)/12)*Math.sign(car.s-car.boarding);
+  }
+  const previous = car.heading ?? want;
+  let d = want - previous;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  return { x: p.x + ox, y: p.y + oy, heading: previous + d * Math.min(1, dt * 6), d };
+}
+
 export class Traffic {
   constructor(network, models, lights, count, ground, stops=[], buses=count>0) {
     this.graph = buildGraph(network);
@@ -324,6 +344,17 @@ export class Traffic {
     console.info('[traffic] graph nodes', this.graph.nodes.length, 'edges', this.graph.edges.length, 'cars', this.cars.length);
   }
 
+  attachPlayer(player, parked = []) {
+    this.player = player;
+    player.vehicleShape = vehicleBody(0, 0, 0, player.vehicle ?? 'sedan');
+    player.vehicles = [...parked];
+    for (const car of this.cars) {
+      const { x, y, heading } = lanePose(car, 0);
+      car.body = vehicleBody(x, y, heading, car.bus ? 'bus' : car.model, car);
+      player.vehicles.push(car.body);
+    }
+  }
+
   nextEdge(car) {
     if(car.bus){
       const i=car.path.findIndex(l=>l.edge===car.edge);
@@ -339,6 +370,7 @@ export class Traffic {
   }
 
   update(dt, t, eye) {
+    const player = this.player?.mesh.visible ? this.player : null;
     for (const car of this.cars) {
       const e = car.edge;
       const remaining = e.length - car.s;
@@ -367,27 +399,39 @@ export class Traffic {
         const clearance=7+(car.bus?3.8:0)+(o.bus?3.8:0);
         if (gap > 0 && gap < clearance+12) target = Math.min(target, Math.max(0, (gap-clearance)*.9));
       }
+      if (player) target = Math.min(target, approachLimit(car.body, player));
       car.v += THREE.MathUtils.clamp(target - car.v, -6 * dt, 2.5 * dt);
+      const previousS = car.s;
       car.s += car.v * dt;
-      car.distance=(car.distance ?? 0)+car.v*dt;
-      if (car.s >= e.length) this.nextEdge(car);
-      const p = pointAt(car.edge, Math.min(car.s, car.edge.length), car.forward);
-      const pullIn=car.bus && car.boarding!==undefined ?
-        1-THREE.MathUtils.smoothstep(Math.abs(car.s-car.boarding),1,13) : 0;
-      const offset=car.bus ? 1.62+2.06*pullIn : car.edge.lane;
-      const ox=p.dy*offset, oy=-p.dx*offset; // keep right
-      // Steer along the tangent of the lateral pull-in, including the
-      // opposite steering input on departure from the stop.
-      let want = Math.atan2(p.dy, p.dx);
-      if(car.bus && car.boarding!==undefined){
-        const u=THREE.MathUtils.clamp((Math.abs(car.s-car.boarding)-1)/12,0,1);
-        want+=Math.atan(2.06*6*u*(1-u)/12)*Math.sign(car.s-car.boarding);
+      let route;
+      if (car.s >= e.length) {
+        if (player) route = { edge: e, forward: car.forward, boarding: car.boarding, served: car.served };
+        this.nextEdge(car);
       }
-      if (car.heading === null) car.heading = want;
-      let d = want - car.heading;
-      d = Math.atan2(Math.sin(d), Math.cos(d));
-      car.heading += d * Math.min(1, dt * 6);
-      const x = p.x + ox, y = p.y + oy;
+      const next = lanePose(car, dt);
+      if (player) {
+        const respawn = Boolean(route && car.bus && car.heading === null);
+        const hit = trafficContact(car.body, next, player, respawn);
+        if (hit) {
+          if (!respawn) {
+            player.v = impactSpeed(hit, player.heading, player.v);
+            player.drive?.reset();
+          }
+          // Keep both logical and rendered positions on the last safe
+          // sample. An occupied bus respawn can be retried next frame.
+          if (route) Object.assign(car, route);
+          car.s = previousS;
+          next.x = car.body.x;
+          next.y = car.body.y;
+          next.heading = car.body.heading;
+          next.d = 0;
+          car.v = 0;
+        }
+      }
+      const { x, y, d } = next;
+      car.heading = next.heading;
+      car.distance = (car.distance ?? 0) + car.v * dt;
+      if (car.body) Object.assign(car.body, { x, y, heading: next.heading });
       if(car.bus) {
         const dx=Math.cos(car.heading)*3, dy=Math.sin(car.heading)*3;
         const front=this.ground.heightAt(x+dx,y+dy), rear=this.ground.heightAt(x-dx,y-dy);

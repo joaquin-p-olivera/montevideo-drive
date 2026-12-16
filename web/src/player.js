@@ -172,7 +172,7 @@ export class Car {
   }
 
   blocked(x, y) {
-    return carBlocked(this.ground, x, y, this.heading);
+    return carBlocked(this.ground, x, y, this.heading, this.vehicles, this.vehicleShape);
   }
 
   update(dt, input) {
@@ -202,7 +202,7 @@ export class Car {
       ny = this.pos.y + Math.sin(newHeading) * this.v * dt;
     }
     const prevHeading = this.heading;
-    const move = resolveCarMove(this.ground, this.pos, prevHeading, nx, ny, newHeading, this.v);
+    const move = resolveCarMove(this.ground, this.pos, prevHeading, nx, ny, newHeading, this.v, this.vehicles, this.vehicleShape);
     if (this.wheels) this.wheelDistance += Math.sign(this.v) * move.distance;
     this.pos.set(move.x, move.y);
     this.heading = move.heading;
