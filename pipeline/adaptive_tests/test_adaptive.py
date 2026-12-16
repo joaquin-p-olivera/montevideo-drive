@@ -84,7 +84,7 @@ class Recognition(unittest.TestCase):
         self.assertFalse(views.recognize({"a":(patch[0],~patch[1])}, image, detect))
 
     def test_detail_provenance(self):
-        report = {"report": {"inferences":0, "analyzed":2, "search": {"pages":2, "unresolved":1}, "truncated":True, "newSegments":1},
+        report = {"report": {"pairedWalls":0,"wallsWithHits":0,"inferences":0, "analyzed":2, "search": {"pages":2, "unresolved":1}, "truncated":True, "newSegments":1},
                   "walls":[{"wallId":"w","estimatedMaterial":"brick","sources":[{"imageId":"1"},{"imageId":"2"}]}],
                   "details":{"w":{"material":{"status":"candidate","kind":"brick","imageIds":["1","2"]}}}}
         job.validate_details(report, {"pageLimit":4, "aiFrames":0}, set())
@@ -161,3 +161,15 @@ class RevisitPipeline(unittest.TestCase):
                                                  env=env,cwd=root,text=True).splitlines()
                 args = job.arguments(output[1:])
                 self.assertEqual((args.action, args.cache, args.ai_frames), (cmd[0],Path("data/cache"),12))
+
+    def test_budget_targets_shared_area_and_date(self):
+        def vote(k, x, day=date(2023, 1, 1)):
+            return dict(sample(k, x, day), mask=np.ones((48,48), dtype=bool))
+        views_a = [vote(1,0), vote(2,4)]
+        groups = {"one": views_a, "two":list(reversed(views_a)), "three":[vote(3,0),vote(4,3)],
+                  "old":[vote(1,0), vote(5,7,date(2018,2,4))],
+                  "same":[vote(1,0), vote(6,1)],
+                  "small":[vote(1,0), dict(vote(7,4), mask=np.eye(48,dtype=bool))]}
+        self.assertEqual(views.paired_frames(groups, 2), (["1","2"], {"one","two"}))
+        self.assertEqual(views.paired_frames(groups, 4)[1], {"one","two","three"})
+        self.assertEqual(views.paired_frames(groups, 0), ([],set()))

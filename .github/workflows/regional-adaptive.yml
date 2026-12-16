@@ -18,7 +18,7 @@ on:
         required: true
       input_run:
         description: Latest complete index and measurements
-        default: '49721699608'
+        default: '49723207284'
         required: true
       first:
         description: First batch number, starting at one
@@ -51,8 +51,8 @@ env:
   OPENBLAS_NUM_THREADS: '1'
   BASELINE: ${{ inputs.baseline_run || '49711799667' }}
   REVISION: ${{ inputs.revision || 'adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab' }}
-  INDEX_RUN: ${{ inputs.input_run || '49721699608' }}
-  PRIOR: ${{ inputs.input_run || '49721699608' }}
+  INDEX_RUN: ${{ inputs.input_run || '49723207284' }}
+  PRIOR: ${{ inputs.input_run || '49723207284' }}
   FIRST: ${{ inputs.first || '1' }}
   COUNT: ${{ inputs.count || '1' }}
   LIMIT: ${{ inputs.limit || '24' }}
@@ -86,15 +86,7 @@ jobs:
           overwrite: true
   survey:
     needs: plan
-    # One bounded owner-only pilot on the CLI fix for the original failed plan.
-    if: >-
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.live) ||
-      (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.event.number == 148 &&
-       github.event.before == 'bfbcd0c6718ba84e1923e3e68acaf73957251249' &&
-       github.event.pull_request.head.repo.full_name == github.repository &&
-       github.head_ref == 'feature/de-adaptive-views' && github.base_ref == 'main' &&
-       github.event.pull_request.user.login == github.repository_owner &&
-       github.actor == github.repository_owner)
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.live
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:

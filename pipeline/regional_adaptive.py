@@ -49,7 +49,8 @@ def load_fronts(index, sid):
 def validate_details(part, plan, previous):
     stats = part["report"]
     search = stats["search"]
-    require(0 <= stats["inferences"] <= min(plan["aiFrames"], stats["analyzed"])
+    require(0 <= stats["wallsWithHits"] <= stats["pairedWalls"] <= stats["newSegments"]
+            and 0 <= stats["inferences"] <= min(plan["aiFrames"], stats["analyzed"])
             and 1 <= search["pages"] <= plan["pageLimit"] and search["unresolved"] >= 0
             and bool(search["unresolved"]) == stats["truncated"], "Invalid inventory receipt")
     fresh = {w["wallId"]: w for w in part["walls"] if w["wallId"] not in previous}
@@ -95,6 +96,8 @@ def publish(args, plan, before, prior, owners, parts, targets):
         review = {"worldRevision": args.revision, "plan": plan["revision"], "index": after["revision"],
                   "before": before["totals"], "after": after["totals"], "processed": len(parts),
                   "inferences": sum(t["inferences"] for t in reports),
+                  "pairedWalls": sum(t["pairedWalls"] for t in reports),
+                  "wallsWithHits": sum(t["wallsWithHits"] for t in reports),
                   "pages": sum(t["search"]["pages"] for t in reports),
                   "analyzed": sum(t["analyzed"] for t in reports),
                   "distinctImages": len({key for t in reports for key in t["analyzedIds"]}),

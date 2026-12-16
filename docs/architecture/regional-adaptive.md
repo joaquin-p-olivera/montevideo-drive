@@ -2,7 +2,7 @@
 
 Use **Adaptive regional facade survey** on main with a complete index,
 observations from the same run, and the matching certified world archive.
-The defaults follow the 12-owner reference pass on the 300-sector world.
+The defaults follow the 12-owner adaptive pilot on the 300-sector world.
 The first pass over all owners must already have finished. These are
 inspection layers. Production geometry and appearance do not change.
 
@@ -56,3 +56,42 @@ canonical contrast detections. The review in details.json describes the
 current pass. Prior details are preserved. The regional-wall-measurements
 artifact contains the complete observations. Never archive image buffers,
 credentials or signed URLs.
+
+## Detector selection and controls
+
+Full-frame inference uses calibrated source pairs from accepted walls.
+Require at least one square metre of shared projected support, at least
+2 m of camera separation and at most 90 days between images. Greedily
+choose the pair covering the most additional walls per new inference.
+Reproject only the selected frames. Keep images and masks in memory for
+one sector, never in the saved receipts. A detector pass is optional.
+The pairedWalls and wallsWithHits counters distinguish sufficient camera
+coverage, a single neural hit, and independent two-view agreement.
+
+The five labeled Ciudad Vieja panels in the repository provide a small
+calibration check. At 0.5 IoU the pinned model on original photos matched
+16/20 windows, 4/5 doors and 3/3 balconies with 3, 2 and 5 false positives
+respectively. The rectified comparison gave 15, 2 and 2 matches with 3,
+4 and 6 false positives. These counts apply to single images. They do
+not establish precision across Montevideo. Reproduce with
+
+```bash
+python pipeline/regional_facade_ai_local.py --model data/model --out data/control.json
+```
+
+## First operational run
+
+[Run 49723207284](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49723207284)
+on 19e4be8 reused the observations of run 49721699608. It removed the
+truncation flag from all 12 selected inventories and produced 233 new
+street tints. The four sectors overlapping the previous pass accounted
+for 65 of the additions. The two groups have different starting coverage,
+so their totals are not a controlled comparison of algorithms.
+
+There were 122 material candidates and 111 inconclusive cases. None of
+the 100 neural inferences yielded a corroborated opening. This led to the
+paired-frame scheduling change described above. That change has unit
+coverage, including the frame budget, dates and common support. The first
+run used the previous scheduling rule. Its checkpoint files are specific
+to 19e4be8. Continue with its published index and measurements instead of
+attempting to resume its intermediate files on new code.

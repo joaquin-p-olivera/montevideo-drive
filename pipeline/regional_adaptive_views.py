@@ -92,6 +92,35 @@ def recognize(mapped, image, detector):
     return ai.assign(mapped, detections)
 
 
+def paired_frames(groups, limit):
+    """Spend inference on pairs that actually measured the same area of an accepted wall."""
+    pairs = defaultdict(set)
+    for wid, samples in groups.items():
+        for a, b in combinations(samples, 2):
+            if ai.independent(a, b) and np.count_nonzero(a["mask"] & b["mask"]) >= rectified.SCALE**2:
+                pairs[tuple(sorted((a["id"], b["id"])))].add(wid)
+    selected, covered = set(), set()
+    while len(selected) < limit:
+        choices = []
+        for pair, walls in pairs.items():
+            cost = len(set(pair)-selected)
+            gain = len(walls-covered)
+            if cost and gain and len(selected)+cost <= limit:
+                choices.append((gain/cost, gain, pair))
+        if not choices:
+            break
+        selected.update(max(choices)[2])
+        for (a, b), walls in pairs.items():
+            if a in selected and b in selected:
+                covered.update(walls)
+    return sorted(selected), covered
+
+
+def wall_projection(cam, wall, obstacles):
+    return projection(cam, {**wall, "baseLocal": [0, wall["baseM"], 0],
+                            "sizeM": [math.dist(*wall["endpoints"]), wall["heightM"]]}, obstacles)
+
+
 def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts, detector):
     tile = tiles[sid]
     ids, segments, scene = survey.context(root, tiles, owners, tile)
@@ -108,13 +137,8 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     images, coverage = inventory(bounds, token, plan["pageLimit"])
     keys, paired = revisit.select(images, excluded, nearby, (indices, a[indices], b[indices], normals[indices]),
                                   scene[-1], plan["photoLimit"])
-    neural_keys = []
-    if detector is not None:
-        neural_keys, _ = revisit.select({k: images[k] for k in keys}, excluded, nearby,
-                                        (indices, a[indices], b[indices], normals[indices]),
-                                        scene[-1], plan["aiFrames"])
+    frames = {}
     skipped, observations, neural = Counter(), defaultdict(list), defaultdict(list)
-    inferences = 0
     analyzed = []
     for result in survey.stream_images([images[key] for key in keys], token):
         if isinstance(result, str):
@@ -130,7 +154,6 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
         analyzed.append(key)
         day = capture_day(meta.get("captured_at"))
         calibrated = bool(meta.get("computed_rotation"))
-        mapped = {}
         for k, chroma, rel, samples, brick in survey.measure(cam, image, scene):
             if k not in focus:
                 continue
@@ -141,8 +164,7 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
             if day is None or not calibrated:
                 continue
             wall = fronts[wid]
-            patch = projection(cam, {**wall, "baseLocal": [0, wall["baseM"], 0],
-                                     "sizeM": [math.dist(*wall["endpoints"]), wall["heightM"]]}, scene[-1])
+            patch = wall_projection(cam, wall, scene[-1])
             if patch is None:
                 continue
             rgb, mask = rectified.rectify_rgb(image, patch)
@@ -151,12 +173,9 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
                 if wall["reverseAlong"]:
                     rect[0] = math.dist(*wall["endpoints"])-rect[0]-rect[2]
                 row["candidates"].append((kind, rect))
-            if key in neural_keys:
-                mapped[wid] = patch
-        if mapped:
-            inferences += 1
-            for wid, hits in recognize(mapped, image, detector).items():
-                neural[wid].append({"id": key, "date": day, "xy": cam.c[:2], "hits": hits})
+            if detector is not None:
+                row["mask"] = mask
+                frames[key] = (cam, image, day)
     require(not keys or analyzed or set(skipped) <= {"unsupported-camera", "calibration", "unknown-ground"},
             "No usable downloads")
     roads = survey.road_index(root, tiles, tile)
@@ -174,11 +193,24 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
                                           if ai.independent(*pair) for v in pair})
             wall["openings"] = [h for h in wall["openings"] if h["imageIds"]]
             details[wid] = {"material": material(samples, wall["estimatedMaterial"])}
+    # Use only calibrated, co-visible frames from the same time period. Reproject
+    # selected pairs instead of holding the dense UV grids for the whole sector.
+    visible = {focus[k]: [s for s in group if "mask" in s]
+               for k, group in observations.items() if focus[k] in accepted}
+    selected, paired_walls = paired_frames(visible, plan["aiFrames"])
+    for key in selected:
+        cam, image, day = frames[key]
+        mapped = {wid: wall_projection(cam, fronts[wid], scene[-1])
+                  for wid in sorted(visible) if any(v["id"] == key for v in visible[wid])}
+        for wid, hits in recognize(mapped, image, detector).items():
+            if wid in paired_walls:
+                neural[wid].append({"id": key, "date": day, "xy": cam.c[:2], "hits": hits})
     for wid, group in neural.items():
         if wid in details:
             details[wid]["streetFacingCandidates"] = ai.consensus(group)
     stats = {"tile": sid, "adaptivePass": plan["passes"][sid]+1, "inventory": len(images),
-             "search": coverage, "inferences": inferences, "truncated": bool(coverage["unresolved"]), "pairedTargets": paired,
+             "search": coverage, "inferences": len(selected), "pairedWalls": len(paired_walls),
+             "wallsWithHits": len(neural), "truncated": bool(coverage["unresolved"]), "pairedTargets": paired,
              "excluded": len(excluded.intersection(images)), "selected": len(keys), "analyzed": len(analyzed),
              "analyzedIds": sorted(analyzed), "skipped": dict(skipped), "acceptedSegments": len(walls),
              "matchedBuildings": len(rows), "baselineSegments": len(prior), "newSegments": len(accepted),
