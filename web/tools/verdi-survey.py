@@ -70,6 +70,8 @@ if __name__ == "__main__":
     parser.add_argument("--area", choices=CORRIDORS, default="verdi-mahoma")
     area = parser.parse_args().area
     selected = select(source["images"], area)
+    if not selected:
+        raise SystemExit(f"No matching cameras in {area}")
     for name, *_ in CORRIDORS[area]:
         print(name, sum(p["street"] == name for p in selected))
     path.write_text(json.dumps({"images": selected, "truncated": source["truncated"]}))

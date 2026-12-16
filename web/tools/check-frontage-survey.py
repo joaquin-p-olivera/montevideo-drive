@@ -25,3 +25,6 @@ for images in [frames, reversed(frames)]:
     assert next(item for item in selected if item["id"] == 7)["street"] == "verdi-mahoma"
 assert len(select([photo(42, x=0, y=142)])) == 1
 print("Frontage photos by date, bearing and closest segment OK")
+for key, x, y, expected in [(8,-209,4,"verdi-oeste"),(9,-219,190,"espinosa-centro"),(10,-340,285,"ramos-oeste")]:
+    frame, = select([photo(key,x,y)], "buceo-oeste")
+    assert frame["street"] == expected
