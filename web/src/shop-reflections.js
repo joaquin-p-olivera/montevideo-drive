@@ -10,6 +10,42 @@ export function planarStrength(distance,solidAngle) {
   return (1-smoothstep(distance,20,36))*(1-small*smoothstep(distance,14,21));
 }
 
+// Reflector mirrors the view horizontally. Project the reflected pane
+// corners so recessed or slightly angled neighbours sharing the texture
+// also retain every sample. Scissor only the offscreen target, leaving
+// the projection, pixel density and renderer update schedule unchanged.
+function shopCrop(target, panes, positions) {
+  const corner=new THREE.Vector3(), clip=new THREE.Vector4();
+  const {width,height}=target;
+  target.scissorTest=true;
+  return (plane,viewProjection)=>{
+    let left=width, right=0, bottom=height, top=0;
+    for(const pane of panes){
+      if(plane.normal.dot(pane.axis)<.9949) continue;
+      // At the shader angular cutoff the distance to the plane can
+      // vary by at most sin(acos(.995)) times the pane radius.
+      if(Math.abs(plane.distanceToPoint(pane.sphere.center))>.43+.101*pane.sphere.radius) continue;
+      let behind=0;
+      for(let i=pane.start;i<pane.start+4;i++){
+        corner.fromBufferAttribute(positions,i);
+        corner.addScaledVector(plane.normal,-2*plane.distanceToPoint(corner));
+        clip.set(corner.x,corner.y,corner.z,1).applyMatrix4(viewProjection);
+        if(clip.w<=.001){ behind++; continue; }
+        const x=(1-clip.x/clip.w)*.5*width;
+        const y=(1+clip.y/clip.w)*.5*height;
+        left=Math.min(left,x); right=Math.max(right,x);
+        bottom=Math.min(bottom,y); top=Math.max(top,y);
+      }
+      // A quad straddling the eye plane can extend past projected corners.
+      if(behind && behind<4) return target.scissor.set(0,0,width,height);
+    }
+    const x=Math.max(0,Math.floor(left)-2), y=Math.max(0,Math.floor(bottom)-2);
+    const w=Math.min(width,Math.ceil(right)+2)-x;
+    const h=Math.min(height,Math.ceil(top)+2)-y;
+    return w>0 && h>0 ? target.scissor.set(x,y,w,h) : null;
+  };
+}
+
 // The survey batches all windows into one mesh. Share one low-resolution
 // planar reflection across nearby panes on the same building line.
 export function shopReflections(scene, camera, glazing, surroundings) {
@@ -28,10 +64,12 @@ export function shopReflections(scene, camera, glazing, surroundings) {
     const center = new THREE.Vector3().fromBufferAttribute(position, i)
       .lerp(new THREE.Vector3().fromBufferAttribute(position, i + 3), .5);
     const radius = Math.hypot(roomSize.getX(i), roomSize.getY(i)) * .5;
-    panes.push({ area:roomSize.getX(i)*roomSize.getY(i), sphere: new THREE.Sphere(center, radius),
+    panes.push({ start:i, area:roomSize.getX(i)*roomSize.getY(i), sphere: new THREE.Sphere(center, radius),
       axis: new THREE.Vector3().fromBufferAttribute(normal, i) });
   }
 
+  const crop=shopCrop(mirror.getRenderTarget(),panes,position);
+  const surface=new THREE.Plane();
   const plane = new THREE.Vector4();
   const projection = new THREE.Matrix4();
   const strength = { value: 0 };
@@ -100,6 +138,11 @@ export function shopReflections(scene, camera, glazing, surroundings) {
     previousPane=selected;
     strength.value=visibility;
     if (!selected) return;
+    surface.setFromNormalAndCoplanarPoint(selected.axis,selected.sphere.center);
+    if (!crop(surface,matrix)) {
+      strength.value=0;
+      return;
+    }
     mirror.position.copy(selected.sphere.center);
     mirror.quaternion.setFromUnitVectors(front, selected.axis);
     mirror.updateMatrixWorld();
