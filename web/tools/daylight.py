@@ -28,6 +28,7 @@ def main():
     parser.add_argument("--scale", type=float, default=1)
     parser.add_argument("--standard", action="store_true")
     parser.add_argument("--no-detail", action="store_true")
+    parser.add_argument("--quality", choices=["ultra", "high"], default="ultra")
     parser.add_argument("--hour", type=float, default=12)
     parser.add_argument("--views", nargs="+", choices=VIEWS, default=list(VIEWS))
     args = parser.parse_args()
@@ -46,7 +47,7 @@ def main():
         page.set_default_timeout(480000)
         page.add_init_script("""let seed=42;
             Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);""")
-        query = ("?test=1&quality=ultra&weather=clear&season=summer&vehicle=suv"
+        query = (f"?test=1&quality={args.quality}&weather=clear&season=summer&vehicle=suv"
                  f"&traffic=0&people=0&fps=0&hour={args.hour}")
         if args.no_detail:
             query += "&detail=0"
@@ -55,6 +56,7 @@ def main():
         page.goto(url + query, wait_until="commit")
         page.wait_for_function("window.appReady===true")
         page.wait_for_load_state("networkidle")
+        assert page.input_value("#quality") == args.quality
         logging.info("Ready %s %s", browser.version, query)
         metrics = {}
         for name in args.views:
@@ -71,7 +73,8 @@ def main():
             gray = Image.open(path).convert("L")
             assert ImageStat.Stat(gray).stddev[0]>5
             metrics[name] = dict(pose=pose, hour=args.hour, lab=not args.standard,
-                                 width=width, height=height, **info)
+                                 width=width, height=height, quality=args.quality,
+                                 detail=not args.no_detail, **info)
             logging.info("%s %s", name, metrics[name])
         (args.out/"metrics.json").write_text(json.dumps(metrics, indent=2)+"\n")
         browser.close()

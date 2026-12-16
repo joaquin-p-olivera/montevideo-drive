@@ -204,10 +204,10 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.082,.063,.042),silt*.48);
           relief-=.002*gutter+.005*channel-.002*silt;
           roughnessFactor-=channel*(.04+.12*uWet);
-          float toe=channel*smoothstep(.30,.55,contact+.055*grit);
-          diffuseColor.rgb*=1.-channel*(.15+.16*uWet)-.19*toe;
-          roughnessFactor-=.055*toe;
-          relief-=.0025*toe;
+          float gutterToe=channel*smoothstep(.30,.55,contact+.055*grit);
+          diffuseColor.rgb*=1.-channel*(.15+.16*uWet)-.19*gutterToe;
+          roughnessFactor-=.055*gutterToe;
+          relief-=.0025*gutterToe;
 
           // Approximate saw-cut repair visible in Mapillary 1811779449156316.
           // Its outline follows the local road bearing, not the camera GPS.
