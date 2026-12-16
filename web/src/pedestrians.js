@@ -1,5 +1,6 @@
 // Pedestrians walking the sidewalks: low-poly instanced figures with swinging legs and arms.
 import * as THREE from 'three';
+import { crossingPaths, vehicleAhead } from './pedestrian-crossings.mjs';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const SHIRTS = [0x2b4c7e, 0xb33a3a, 0xe8e4da, 0x3d6b4f, 0x222222, 0xd6a03a, 0x7a4f8a, 0x8fa3b8, 0xc76b8e];
@@ -36,8 +37,45 @@ function sample(path, s) {
   return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, z: a[2] + (b[2] - a[2]) * t, h: Math.atan2(b[1] - a[1], b[0] - a[0]) };
 }
 
+function advanceWalker(p, dt, t, traffic) {
+  const path = p.path, len = path.lengths.at(-1);
+  if (p.pause > 0) {
+    p.pause -= dt;
+    return false;
+  }
+  const step = p.dir * p.speed;
+  const next = p.s + step * dt;
+  // Test the light only before entering. A late change never strands a
+  // pedestrian in the carriageway. Check both approaches from the curb.
+  if (path.dir) {
+    const gate = path.lengths[p.dir > 0 ? path.start : path.end];
+    if ((p.s - gate)*p.dir <= 0 && (next - gate)*p.dir > 0) {
+      const duration = path.length / p.speed;
+      const [x,y] = path.pts[p.dir > 0 ? path.start : path.end];
+      if (!traffic.lights.canCross(path.x, path.y, path.dir, t, duration) ||
+          vehicleAhead(traffic, x, y, path.dir[0]*step, path.dir[1]*step, duration)) {
+        p.s = gate;
+        return false;
+      }
+    }
+  }
+  if (traffic) {
+    const q = sample(path, p.s);
+    const c = Math.cos(q.h), s = Math.sin(q.h);
+    if (vehicleAhead(traffic, q.x - s*p.side, q.y + c*p.side, step*c, step*s, 1.8)) return false;
+  }
+  p.s = next;
+  if (p.s < 0 || p.s > len) {
+    p.dir *= -1;
+    p.s = THREE.MathUtils.clamp(p.s, 0, len);
+    if (Math.random() < 0.3) p.pause = 1 + Math.random() * 3;
+  }
+  return true;
+}
+
 export class Pedestrians {
-  constructor(walkways, count) {
+  constructor(walkways, count, traffic, signals = [], arrays) {
+    this.traffic = traffic;
     this.paths = walkways.map((pts) => ({ pts, lengths: cumulative(pts) })).filter((p) => p.lengths[p.lengths.length - 1] > 10);
     let seed = 7;
     const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -51,6 +89,15 @@ export class Pedestrians {
         side: (rnd() - 0.5) * 1.2, scale: 0.9 + rnd() * 0.2, phase: rnd() * 6.28, pause: 0 });
     }
     const n = this.people.length;
+    if (n && traffic && signals.length) {
+      const crossings = crossingPaths(signals, traffic.ground, arrays);
+      // Reserve one walker per surveyed midblock crossing without increasing
+      // the global crowd budget or changing the other walkers' seeded paths.
+      crossings.slice(0, n).forEach((path, i) => {
+        path.lengths = cumulative(path.pts);
+        Object.assign(this.people[n-1-i], { path, dir: 1, s: i % 2 ? 0 : 5, side: 0, speed: 1.65 });
+      });
+    }
     // torso + arms are separate so arms can swing; legs pivot at the hip
     const torso = torsoGeometry();
     const head = mergeGeometries([
@@ -128,15 +175,7 @@ export class Pedestrians {
     }
     const cam = camera.position;
     this.people.forEach((p, id) => {
-      const len = p.path.lengths[p.path.lengths.length - 1];
-      if (p.pause > 0) p.pause -= dt;
-      else {
-        p.s += p.dir * p.speed * dt;
-        if (p.s < 0 || p.s > len) { // turn around at the end of the block, sometimes after a short stop
-          p.dir *= -1; p.s = THREE.MathUtils.clamp(p.s, 0, len);
-          if (Math.random() < 0.3) p.pause = 1 + Math.random() * 3;
-        }
-      }
+      const moving = advanceWalker(p, dt, t, this.traffic);
       const q = sample(p.path, p.s);
       const heading = q.h + (p.dir < 0 ? Math.PI : 0);
       const nx = -Math.sin(q.h), ny = Math.cos(q.h); // lateral offset keeps people from walking single file
@@ -155,7 +194,7 @@ export class Pedestrians {
       }
       // skip animating people far from the camera (they still move)
       const far = this._p.distanceToSquared(cam) > 250 * 250;
-      const walking = p.pause <= 0 && !far;
+      const walking = moving && !far;
       const phaseT = t * p.speed * 5.2 + p.phase;
       const stride = walking ? Math.sin(phaseT) : 0;
       const bob = walking ? .012 - .045 * stride * stride : 0;
