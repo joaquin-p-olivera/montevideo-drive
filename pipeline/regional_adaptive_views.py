@@ -1,0 +1,220 @@
+"""Bounded dense-street inventory and multi-view facade evidence. No image persistence."""
+from collections import Counter, defaultdict, deque
+from datetime import datetime, timezone
+from itertools import combinations
+import math
+from urllib.parse import urlencode
+
+import numpy as np
+from shapely import box
+
+import regional_facade_ai as ai
+import regional_facade_ai_rectified as rectified
+import regional_mapillary as survey
+import regional_revisit_views as revisit
+from regional_pbr_survey import projection
+from regional_world import require
+
+
+def split(bounds):
+    w, s, e, n = bounds
+    x, y = (w+e)/2, (s+n)/2
+    return ((w,s,x,y), (x,s,e,y), (w,y,x,n), (x,y,e,n))
+
+
+def inventory(bounds, token, budget, depth=4):
+    """Traverse saturated leaves breadth first. Keep parent results even on exhaustion."""
+    require(1 <= budget <= 128 and 0 <= depth <= 5, "Invalid inventory limits")
+    queue = deque([(survey.INVERSE.transform_bounds(*bounds), 0)])
+    images, depths = {}, Counter()
+    pages = duplicates = unresolved = subdivided = 0
+    while queue and pages < budget:
+        window, level = queue.popleft()
+        depths[level] += 1
+        url = survey.GRAPH+"images?"+urlencode({"fields": survey.FIELDS, "limit": 200,
+                                                "bbox": ",".join(map(str, window))})
+        visited = set()
+        for _ in range(3):
+            if url in visited or pages == budget:
+                break
+            visited.add(url)
+            page = survey.fetch(url, token)
+            pages += 1
+            rows = page["data"]
+            require(isinstance(rows, list), "Invalid Graph page")
+            for row in rows:
+                key = str(row["id"])
+                require(key.isascii() and key.isdigit(), "Invalid image identifier")
+                duplicates += key in images
+                images.setdefault(key, row)
+            url = page.get("paging", {}).get("next")
+            if not url:
+                break
+        if url or len(rows) >= 200:
+            if level == depth:
+                unresolved += 1
+            else:
+                subdivided += 1
+                queue.extend((child, level+1) for child in split(window))
+    unresolved += len(queue)
+    return images, {"pages": pages, "subdivisions": subdivided, "maxDepth": max(depths),
+                    "unresolved": unresolved, "duplicates": duplicates, "uniqueImages": len(images)}
+
+
+def capture_day(stamp):
+    if type(stamp) in (float, int) and 0 < stamp < 4102444800000:
+        return datetime.fromtimestamp(stamp/1000, timezone.utc).date()
+    return None
+
+
+def material_vote(sample):
+    """Per-image cue using the same color normalization as the aggregate estimator."""
+    rgb = np.clip(sample["chroma"] * np.clip(.78 * sample["rel"], .22, .93), 0, 1)
+    brick = sample["brick"]
+    return survey.facades.from_photo((rgb, brick, 1, int(brick >= .33)), None, None)[0]
+
+
+def material(samples, estimate):
+    usable = [s for s in samples if s["rotation"] and s["date"] is not None]
+    votes = {s["id"]: material_vote(s) for s in usable}
+    pairs = [sorted((a["id"], b["id"])) for a, b in combinations(usable, 2)
+             if ai.independent(a, b) and votes[a["id"]] == votes[b["id"]] == estimate
+             and np.max(np.abs(a["chroma"]-b["chroma"])) <= .06]
+    if not pairs or sum(v == estimate for v in votes.values())*2 <= len(votes):
+        return {"status": "review", "votes": dict(Counter(votes.values()))}
+    return {"status": "candidate", "kind": estimate, "imageIds": min(pairs),
+            "votes": dict(Counter(votes.values()))}
+
+
+def recognize(mapped, image, detector):
+    """Detect on a full frame and assign each box to at most one supported plane."""
+    detections = [d for d in detector(image) if d[0] in ("window", "door", "balcony")]
+    return ai.assign(mapped, detections)
+
+
+def paired_frames(groups, limit):
+    """Spend inference on pairs that actually measured the same area of an accepted wall."""
+    pairs = defaultdict(set)
+    for wid, samples in groups.items():
+        for a, b in combinations(samples, 2):
+            if ai.independent(a, b) and np.count_nonzero(a["mask"] & b["mask"]) >= rectified.SCALE**2:
+                pairs[tuple(sorted((a["id"], b["id"])))].add(wid)
+    selected, covered = set(), set()
+    while len(selected) < limit:
+        choices = []
+        for pair, walls in pairs.items():
+            cost = len(set(pair)-selected)
+            gain = len(walls-covered)
+            if cost and gain and len(selected)+cost <= limit:
+                choices.append((gain/cost, gain, pair))
+        if not choices:
+            break
+        selected.update(max(choices)[2])
+        for (a, b), walls in pairs.items():
+            if a in selected and b in selected:
+                covered.update(walls)
+    return sorted(selected), covered
+
+
+def wall_projection(cam, wall, obstacles):
+    return projection(cam, {**wall, "baseLocal": [0, wall["baseM"], 0],
+                            "sizeM": [math.dist(*wall["endpoints"]), wall["heightM"]]}, obstacles)
+
+
+def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts, detector):
+    tile = tiles[sid]
+    ids, segments, scene = survey.context(root, tiles, owners, tile)
+    idx, a, b, normals = scene[0]
+    owned = set(tile["buildingIds"])
+    focus = {k: survey.wall_key(ids[idx[k]], segment) for k, segment in enumerate(segments)
+             if ids[idx[k]] in owned and survey.wall_key(ids[idx[k]], segment) in targets}
+    require(len(focus) == len(targets) and set(focus.values()) == targets, "Stale target geometry")
+    indices = np.array(sorted(focus), dtype=int)
+    w, s, e, n = tile["bounds"]
+    bounds = (w-45, s-45, e+45, n+45)
+    nearby = {key:t for key,t in tiles.items() if box(*bounds).intersects(box(*t["bounds"]))}
+    terrain = survey.Terrain(root, nearby.values())
+    images, coverage = inventory(bounds, token, plan["pageLimit"])
+    keys, paired = revisit.select(images, excluded, nearby, (indices, a[indices], b[indices], normals[indices]),
+                                  scene[-1], plan["photoLimit"])
+    frames = {}
+    skipped, observations, neural = Counter(), defaultdict(list), defaultdict(list)
+    analyzed = []
+    for result in survey.stream_images([images[key] for key in keys], token):
+        if isinstance(result, str):
+            skipped[result] += 1
+            continue
+        meta, image = result
+        camera = survey.Panorama if meta.get("is_pano") else survey.photos.Camera
+        cam = camera(meta, (0, 0), terrain, survey.PROJECT, image.shape[1], image.shape[0])
+        if not np.isfinite(cam.c).all():
+            skipped["unknown-ground"] += 1
+            continue
+        key = str(meta["id"])
+        analyzed.append(key)
+        day = capture_day(meta.get("captured_at"))
+        calibrated = bool(meta.get("computed_rotation"))
+        for k, chroma, rel, samples, brick in survey.measure(cam, image, scene):
+            if k not in focus:
+                continue
+            wid = focus[k]
+            row = {"id": key, "xy": cam.c[:2], "chroma": chroma, "rel": rel, "samples": samples,
+                   "brick": brick, "date": day, "captured_at": meta.get("captured_at"), "rotation": calibrated}
+            observations[k].append(row)
+            if day is None or not calibrated:
+                continue
+            wall = fronts[wid]
+            patch = wall_projection(cam, wall, scene[-1])
+            if patch is None:
+                continue
+            rgb, mask = rectified.rectify_rgb(image, patch)
+            row["candidates"] = []
+            for kind, rect in survey.openings.rectangles(rgb[::-1] @ survey.LUMA, mask[::-1], rectified.SCALE):
+                if wall["reverseAlong"]:
+                    rect[0] = math.dist(*wall["endpoints"])-rect[0]-rect[2]
+                row["candidates"].append((kind, rect))
+            if detector is not None:
+                row["mask"] = mask
+                frames[key] = (cam, image, day)
+    require(not keys or analyzed or set(skipped) <= {"unsupported-camera", "calibration", "unknown-ground"},
+            "No usable downloads")
+    roads = survey.road_index(root, tiles, tile)
+    walls, rows = survey.export_rows(ids, segments, observations, owners, roads, scene[-1], prior)
+    accepted = {wall["wallId"]: wall for wall in walls if wall["wallId"] in targets}
+    details = {}
+    for k, samples in observations.items():
+        wid = focus[k]
+        if wid in accepted:
+            wall = accepted[wid]
+            # Keep only groups with an independent pair from the same survey period.
+            for hit in wall["openings"]:
+                votes = [v for v in samples if v["id"] in hit["imageIds"]]
+                hit["imageIds"] = sorted({v["id"] for pair in combinations(votes, 2)
+                                          if ai.independent(*pair) for v in pair})
+            wall["openings"] = [h for h in wall["openings"] if h["imageIds"]]
+            details[wid] = {"material": material(samples, wall["estimatedMaterial"])}
+    # Use only calibrated, co-visible frames from the same time period. Reproject
+    # selected pairs instead of holding the dense UV grids for the whole sector.
+    visible = {focus[k]: [s for s in group if "mask" in s]
+               for k, group in observations.items() if focus[k] in accepted}
+    selected, paired_walls = paired_frames(visible, plan["aiFrames"])
+    for key in selected:
+        cam, image, day = frames[key]
+        mapped = {wid: wall_projection(cam, fronts[wid], scene[-1])
+                  for wid in sorted(visible) if any(v["id"] == key for v in visible[wid])}
+        for wid, hits in recognize(mapped, image, detector).items():
+            if wid in paired_walls:
+                neural[wid].append({"id": key, "date": day, "xy": cam.c[:2], "hits": hits})
+    for wid, group in neural.items():
+        if wid in details:
+            details[wid]["streetFacingCandidates"] = ai.consensus(group)
+    stats = {"tile": sid, "adaptivePass": plan["passes"][sid]+1, "inventory": len(images),
+             "search": coverage, "inferences": len(selected), "pairedWalls": len(paired_walls),
+             "wallsWithHits": len(neural), "truncated": bool(coverage["unresolved"]), "pairedTargets": paired,
+             "excluded": len(excluded.intersection(images)), "selected": len(keys), "analyzed": len(analyzed),
+             "analyzedIds": sorted(analyzed), "skipped": dict(skipped), "acceptedSegments": len(walls),
+             "matchedBuildings": len(rows), "baselineSegments": len(prior), "newSegments": len(accepted),
+             "likelyStreet": sum(w["frontage"] == "likely-street" for w in walls),
+             "singleViewProposals": dict(Counter(kind for group in observations.values()
+                                                 for v in group for kind, _ in v.get("candidates", [])))}
+    return {"report": stats, "walls": walls, "buildings": rows, "details": details}

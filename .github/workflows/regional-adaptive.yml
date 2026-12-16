@@ -1,0 +1,178 @@
+name: Adaptive regional facade survey
+on:
+  pull_request:
+    paths:
+      - 'pipeline/regional_adaptive*.py'
+      - 'pipeline/adaptive_tests/**'
+      - pipeline/adaptive_survey.sh
+      - '.github/workflows/regional-adaptive.yml'
+  workflow_dispatch:
+    inputs:
+      baseline_run:
+        description: Certified backup run
+        default: '49711799667'
+        required: true
+      revision:
+        description: Certified combined revision
+        default: 'adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab'
+        required: true
+      input_run:
+        description: Latest complete index and measurements
+        default: '49723207284'
+        required: true
+      first:
+        description: First batch number, starting at one
+        default: '1'
+      count:
+        description: Number of consecutive batches from the same frozen queue
+        default: '1'
+      limit:
+        description: Max image selections per sector, 2 to 48
+        default: '24'
+      pages:
+        description: Max inventory pages per sector, 1 to 128
+        default: '48'
+      frames:
+        description: Max full frames for neural recognition per sector, 0 disables
+        default: '12'
+      resume:
+        description: Optional matching run with saved sector checkpoints
+      live:
+        description: Measure missing sectors on main
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+env:
+  PYTHONPATH: pipeline
+  HF_HUB_OFFLINE: '1'
+  HF_HUB_DISABLE_TELEMETRY: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  BASELINE: ${{ inputs.baseline_run || '49711799667' }}
+  REVISION: ${{ inputs.revision || 'adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab' }}
+  INDEX_RUN: ${{ inputs.input_run || '49723207284' }}
+  PRIOR: ${{ inputs.input_run || '49723207284' }}
+  FIRST: ${{ inputs.first || '1' }}
+  COUNT: ${{ inputs.count || '1' }}
+  LIMIT: ${{ inputs.limit || '24' }}
+  PAGES: ${{ inputs.pages || '48' }}
+  FRAMES: ${{ inputs.frames || '12' }}
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      revision: ${{ steps.queue.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/photo-inputs
+        with:
+          token: ${{ github.token }}
+      - name: Verify contracts and pin owner order
+        id: queue
+        run: |
+          for suite in adaptive_tests revisit_tests campaign_tests facade_ai_tests; do
+            python -m unittest discover -s "pipeline/$suite"
+          done
+          bash pipeline/adaptive_survey.sh plan
+          echo "revision=$(jq -r .revision data/out/queue.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adaptive-plan
+          path: data/out/queue.json
+          overwrite: true
+  survey:
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.live
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/photo-inputs
+        with:
+          token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        if: inputs.resume != ''
+        with:
+          name: adaptive-checkpoints-${{ matrix.shard }}
+          run-id: ${{ inputs.resume }}
+          github-token: ${{ github.token }}
+          path: data/state
+      - name: Verify detector weights
+        if: env.FRAMES != '0'
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0+cpu
+          python -m pip install transformers==4.57.6
+          python pipeline/regional_facade_ai_model.py --install data/model
+      - name: Measure pending walls
+        env:
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+          SHARD: ${{ matrix.shard }}
+          RESUME: ${{ inputs.resume }}
+          PLAN: ${{ needs.plan.outputs.revision }}
+        run: |
+          extra=()
+          if [[ -n "$RESUME" ]]; then extra+=(--resume); fi
+          bash pipeline/adaptive_survey.sh scan --expected "$PLAN" --model data/model --shards 4 --shard "$SHARD" "${extra[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('data/state/**/*.json') != ''
+        with:
+          name: adaptive-checkpoints-${{ matrix.shard }}
+          path: data/state
+          retention-days: 30
+          overwrite: true
+  collect:
+    needs: [plan, survey]
+    if: >-
+      always() && !cancelled() && needs.plan.result == 'success' &&
+      (needs.survey.result == 'success' ||
+       (github.event_name == 'workflow_dispatch' && !inputs.live && inputs.resume != ''))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/photo-inputs
+        with:
+          token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: adaptive-checkpoints-*
+          run-id: ${{ inputs.resume && !inputs.live && inputs.resume || github.run_id }}
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: data/state
+      - name: Collect and verify offline replay
+        env:
+          PLAN: ${{ needs.plan.outputs.revision }}
+        run: |
+          bash pipeline/adaptive_survey.sh collect --expected "$PLAN"
+          OUT=data/replay bash pipeline/adaptive_survey.sh collect --expected "$PLAN"
+          diff -qr data/out data/replay
+          jq .review data/out/details.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional-wall-measurements
+          path: data/out/observations.json
+          retention-days: 90
+          overwrite: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional-street-fronts
+          path: |
+            data/out/index
+            data/out/details.json
+            data/out/evidence.json
+            data/out/queue.json
+          retention-days: 90
+          overwrite: true
