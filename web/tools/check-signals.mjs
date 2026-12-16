@@ -57,16 +57,30 @@ assert.equal(signals.items.length,30);   // only junctions with OSM or Mapillary
 assert.equal(signals.groups.size,10);
 assert.equal(signals.heads.count,34);
 assert.equal(signals.arms.count,signals.items.length);
-for (const t of [0,14,16,17,31,34,130]) {
-  signals.update(t);
-  for (const [j,l] of signals.items.entries()) {
-    const center = signals.groups.get(l.group);
-    assert.equal(signals.stateAt(center.x,center.y,[Math.cos(l.heading),Math.sin(l.heading)],t),'green');
-    const rgb = signals.lamps.map(m => m.instanceColor.getY(j));
-    if (l.group===34) assert.deepEqual(signals.lamps.map(m=>m.instanceColor.getY(l.repeater)),rgb);
-    assert.ok(rgb[0]<.02 && rgb[1]<.02 && rgb[2]>.95);
+// Check physical lamp colours and the routing API against the same
+// surveyed heads, including both all-red windows at every intersection.
+const colours = ['red','yellow','green'];
+for (const group of signals.groups.values()) {
+  for (const [local, a, b] of [
+    [0,2,0],[17.99,2,0],[18,1,0],[21,0,0],[22.99,0,0],
+    [23,0,2],[41,0,1],[44,0,0],[45.99,0,0],[46,2,0],
+  ]) {
+    const t = local + 46 - group.offset;
+    signals.update(t);
+    for (const l of group.heads) {
+      const j = signals.items.indexOf(l);
+      const dir = [Math.cos(l.heading),Math.sin(l.heading)];
+      const expected = l.axis ? b : a;
+      assert.equal(signals.stateAt(group.x,group.y,dir,t),colours[expected]);
+      const rgb = signals.lamps.map(m=>m.instanceColor.getY(j));
+      if (l.group===34) assert.deepEqual(signals.lamps.map(m=>m.instanceColor.getY(l.repeater)),rgb);
+      for (let i = 0; i < 3; i++) assert.equal(rgb[i] > .1, i === expected);
+    }
   }
 }
+const version = signals.lamps[0].instanceColor.version;
+signals.update(46 + 46 - [...signals.groups.values()].at(-1).offset);
+assert.equal(signals.lamps[0].instanceColor.version,version);
 assert.equal(signals.stateAt(10000,10000,[0,1],0),null);
 assert.deepEqual(plateLines('AV MCAL FRANCISCO SOLANO LOPEZ'),['Av. Mcal. Fco.', 'Solano López']);
 assert.deepEqual(plateLines('PSJE S/D'),[]);

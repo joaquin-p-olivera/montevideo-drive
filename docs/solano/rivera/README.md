@@ -31,7 +31,7 @@ Sobre Rivera, el borde estimado dejaba una franja de terreno sin cubrir. El piso
 
 Las [placas de Rivera y Solano](https://www.mapillary.com/app/?pKey=1403506297500113) y [Juan M. Espinosa](https://www.mapillary.com/app/?pKey=2159148661579595) orientan el color y la jerarquía tipográfica. Se conserva la dirección de los ejes y el nombre del inventario municipal, salvo ajustes de ortografía y abreviaturas. Se omiten cuatro etiquetas de vías sin denominación, la publicidad y la numeración de cuadra sin verificar. Las flechas dobles de Solano se basan en la vista de Rivera. La revisión por foto no abarca los 69 postes.
 
-Los 65 semáforos de 19 cruces se mantienen verdes para todos los sentidos. Los vehículos reciben el mismo estado. El ciclo previo queda desactivado mediante `FIXED_GREEN` en `traffic.js`. Este modo permite entradas simultáneas de tránsito transversal.
+La captura corresponde a una versión con verde fijo. En la [versión actual](../../buceo/senales/) los vehículos siguen las fases por eje y esperan a que se despeje el cruce antes de entrar.
 
 ## Reproducir
 
