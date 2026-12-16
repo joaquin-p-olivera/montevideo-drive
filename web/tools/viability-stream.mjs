@@ -38,7 +38,22 @@ export function fixture() {
 
 // Find a connected right angle, even on an irregular or disjoint catalog.
 // A minimal two-sector export can still exercise a straight round trip.
-function route(tiles) {
+function route(tiles, samples) {
+  if (samples) {
+    const path = samples.filter(s => s.sample === 'center').map(s => {
+      const t = tiles.get(s.tile);
+      assert.ok(t, 'Unknown sector ' + s.tile);
+      assert.deepEqual(s.position, t.origin.slice(0,2).map(v => v + worldGrid.tileSizeMeters / 2));
+      return t;
+    });
+    assert.ok(path.length >= 2, 'Need at least two centers');
+    for (let i = 1; i < path.length; ++i) {
+      const [x,y] = path[i].index;
+      const [u,v] = path[i-1].index;
+      assert.equal(Math.abs(x-u)+Math.abs(y-v), 1, 'Non-adjacent sectors');
+    }
+    return path.concat(path.slice(0,-1).reverse());
+  }
   let pair;
   for (const pivot of tiles.values()) {
     const [x, y] = pivot.index;
@@ -51,7 +66,7 @@ function route(tiles) {
   return pair;
 }
 
-export async function drive(catalog, { lookAheadSeconds = 3, KiBps = 1024, limits = {} } = {}) {
+export async function drive(catalog, { lookAheadSeconds = 3, KiBps = 1024, limits = {}, samples } = {}) {
   assert.ok(Number.isFinite(KiBps) && KiBps > 0);
   const queue = new Set();
   const visible = new Map();
@@ -78,7 +93,7 @@ export async function drive(catalog, { lookAheadSeconds = 3, KiBps = 1024, limit
       report.peakReservedBytes = Math.max(report.peakReservedBytes, s.residentAndReservedBytes);
     },
   }, { ...limits, lookAheadSeconds });
-  const path = route(manager.tiles);
+  const path = route(manager.tiles,samples);
   report.route = path.map(t => t.id);
   report.missingBuildingReferences = [...new Set(path)].reduce((n, t) =>
     n + t.missingBuildingReferences.length, 0);
@@ -145,10 +160,13 @@ export async function drive(catalog, { lookAheadSeconds = 3, KiBps = 1024, limit
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const file = process.env.REGIONAL_CATALOG;
   const catalog = file ? JSON.parse(readFileSync(file, 'utf8')) : fixture();
+  const samples = process.env.REGIONAL_ROUTE ?
+    JSON.parse(readFileSync(process.env.REGIONAL_ROUTE, 'utf8')) : undefined;
   console.log(JSON.stringify({
     source: file ? catalog.revision : 'synthetic', sectors: catalog.tiles.length,
-    simulated: true, predictive: await drive(catalog),
-    proximity: await drive(catalog, { lookAheadSeconds: 0 }),
-    slow: await drive(catalog, { KiBps: 640 }),
+    simulated: true, predictive: await drive(catalog, { samples }),
+    proximity: await drive(catalog, { samples, lookAheadSeconds: 0 }),
+    extended: await drive(catalog, { samples, lookAheadSeconds: 5 }),
+    slow: await drive(catalog, { samples, KiBps: 640 }),
   }, null, 2));
 }

@@ -61,3 +61,15 @@ Hay 299 sectores que permiten girar. Para cada uno se elige un vecino horizontal
 Los 176 recorridos con referencias de edificios ausentes en origen se contabilizan aparte de la disponibilidad de las capas declaradas. No hubo descartes por presupuesto. Aumentar la anticipación a cinco segundos recuperó 19 cruces y dejó 49 tardíos. El siguiente experimento debe separar la base transitable del detalle visual y medir ambas llegadas a distintas velocidades. Estos datos no justifican por sí solos cambiar los valores de producción.
 
 Como control funcional independiente en Chromium con SwiftShader, el laboratorio regional actual cargó los GLB locales de x-11_y-10, x-10_y-10 y x-10_y-9 y volvió por el mismo camino. Se esperó la carga en cada centro. Al salir del mapa, los contadores de geometrías, capas cargadas y bytes GLB reservados volvieron a cero. Queda pendiente validar conducción real a velocidad continua.
+
+## Corredor propuesto por DE para la integración
+
+El archivo `urban-route.json` del artefacto `orchestrated-world-smoke` de la misma ejecución contiene 39 centros conectados desde x-32_y-12 hasta x1_y-9. El ensayo interpola entre centros cada 1/30 s y vuelve por el mismo camino. Las muestras de borde del archivo no son paradas. Los 38 límites por sentido dan 76 cruces en 19,456 km de ida y vuelta.
+
+```sh
+REGIONAL_CATALOG=/ruta/al/world.json REGIONAL_ROUTE=/ruta/a/urban-route.json node web/tools/viability-stream.mjs
+```
+
+A 115,2 km/h con 1.024 KiB/s por solicitud, se completaron a tiempo 32 de 76 cruces sin predicción y los 76 con tres segundos de anticipación. Pasar a cinco segundos mantuvo los 76 y aumentó la reserva máxima de 16,88 a 19,78 MiB. Con tres segundos y 640 KiB/s, solo 56 de 76 estuvieron listos. La demora continua máxima fue 2,07 s en esa última variante.
+
+Hay 142 referencias ausentes declaradas en origen a lo largo de esos 39 sectores. La prueba mide disponibilidad de capas declaradas con una red simulada. Para habilitar el auto faltan alturas de calzada, datum vertical compatible, colisionadores, accesos de cordón y continuidad de carriles. Los 76 cruces listos no certifican transitabilidad.

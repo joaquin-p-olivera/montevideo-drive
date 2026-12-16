@@ -36,3 +36,14 @@ test('sparse catalogs fall back to a round trip and never bridge missing sectors
   catalog.tiles.pop();
   await assert.rejects(drive(catalog), /No adjacent sectors/);
 });
+
+test('DE urban route visits the requested centers in order and returns, rejecting gaps', async () => {
+  const catalog = fixture();
+  const samples = [0,1,2].map(i => {
+    const t = catalog.tiles.find(t => t.id === 'x' + i + '_y4');
+    return {tile:t.id, sample:'center', position:t.origin.slice(0,2).map(x => x+128)};
+  });
+  const run = await drive(catalog, {samples});
+  assert.deepEqual(run.route, ['x0_y4','x1_y4','x2_y4','x1_y4','x0_y4']);
+  await assert.rejects(drive(catalog, {samples:[samples[0], samples[2]]}), /Non-adjacent/);
+});
