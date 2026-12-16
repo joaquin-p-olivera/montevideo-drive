@@ -49,7 +49,7 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
       uniform sampler2D uDrive;
       uniform sampler2D uContact, uFractures, uPolish;
       uniform vec2 uStreetSize;
-      uniform float uWear, uWet, uMirrorWeight;
+      uniform float uWaterFinish, uWear, uWet, uMirrorWeight;
       uniform sampler2D uAggregate, uDrainage, uRoadMirror;
       uniform mat4 uRoadProjection;
       uniform vec4 uRoadPlane;
@@ -319,6 +319,12 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
       diffuseColor.rgb*=mix(vec3(1.),vec3(.53,.56,.59),uWet*${paint ? ".35" : "1."})*(1.-film*.22);
       roughnessFactor=mix(roughnessFactor,max(.09,.49-.38*film+.09*grit),uWet);
       relief*=1.-.78*film;
+      // The damp fringe still exposes the aggregate. Only pooled water
+      // covers the micro-normal and supports a sharp coherent reflection.
+      float continuousFilm=smoothstep(.23,.92,film);
+      float meniscus=uWaterFinish*uWet*film*(1.-continuousFilm);
+      roughnessFactor=mix(roughnessFactor,clamp(.57-.39*continuousFilm+.046*grit,.17,.66),uWaterFinish*uWet);
+      diffuseColor.rgb*=1.-.23*meniscus;
     `).replace('#include <normal_fragment_maps>' , /* glsl */ `
       #include <normal_fragment_maps>
       // Millimetre-scale relief, filtered out as the road recedes.
@@ -342,10 +348,22 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
         vec2 spread=vec2(.001,.006)*(1.-.88*film);
         vec3 reflected=texture2D(uRoadMirror,uv).rgb*.5+
           .25*(texture2D(uRoadMirror,uv+spread).rgb+texture2D(uRoadMirror,uv-spread).rgb);
+        // Fit reflected sky saturation to a dirty, shallow road film.
+        // Preserve vehicles, warm signs and white solar highlights.
+        float skyExcess=max(0.,reflected.b-max(reflected.r,reflected.g));
+        float blueSky=smoothstep(.045,.38,skyExcess/(.14+reflected.b));
+        float haze=uWaterFinish*blueSky;
+        float grey=dot(reflected,vec3(.2126,.7152,.0722));
+        reflected=mix(reflected,grey*vec3(.95,.98,1.04),.64*haze);
+        weight*=mix(1.,(.48+.47*continuousFilm)*(1.-.27*blueSky),uWaterFinish);
         // Limit HDR sky streaks so lane paint remains legible.
         reflected/=1.+.28*max(reflected.r,max(reflected.g,reflected.b));
+        // Reflections of the sky also arrive via the environment BRDF.
+        // Temper only its blue excess, even outside the mirror crop.
         outgoingLight=mix(outgoingLight,reflected,weight*${paint ? ".33" : "1."});
       }
+      float wetBlue=max(0.,outgoingLight.b-max(outgoingLight.r,outgoingLight.g));
+      outgoingLight+=vec3(.27,.12,-.53)*wetBlue*uWaterFinish*uWet;
       #include <opaque_fragment>
     `);
     if (kind === 'road') shader.fragmentShader = patchAsphalt(shader.fragmentShader);

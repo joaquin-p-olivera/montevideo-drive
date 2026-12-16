@@ -431,6 +431,7 @@ async function main() {
   const panels=loadPanels(await panelModel,city,props.bdetails,uniforms.uNight,ULTRA);
   if (panels) city.panelCuts=panels.walls;
   roadUniforms.uWear.value=Number(look.wear);
+  roadUniforms.uWaterFinish.value=Number(look.water);
   if (look.mineral) useMineralScan(loadTiled('gravel_concrete_diff'));
   const streetscape = [...buildBuildings(city, ortho, uniforms, residential), ...buildStreets(streetCity, contact, props.network), buildBalconies(city,residential)];
   if (panels) streetscape.push(...panels.meshes);
@@ -443,6 +444,7 @@ async function main() {
   scene.add(clouds);
   const closeSun=ULTRA && params.get('cascades')!=='0' && detailSun(scene);
   const sea = buildSea(QUALITY,ground);
+  if (sea.material.uniforms?.estuary) sea.material.uniforms.estuary.value=Number(look.water);
   sea.userData.noAO = true;
   scene.add(sea);
   props.trees = props.trees.concat(fillerTrees(city, ground));
