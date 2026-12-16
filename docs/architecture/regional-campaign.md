@@ -16,7 +16,7 @@ the coverage map. It never changes a GLB, the game or the certified world.
 | limit | 24 | Maximum selections per new owner on a pass |
 | resume_run | Optional | Earlier campaign with compatible checkpoints |
 
-The default parameters automatically restore the [first live run](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49700495752)
+The default parameters automatically restore the [completed run](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49702348535)
 to avoid repeating thousands of selections. For other parameter combinations
 use resume_run to recover an earlier attempt. Keep all input IDs fixed for a resume. For a fresh index built without
 observations, clear prior_run. A prior survey belongs to exactly one world
@@ -31,6 +31,32 @@ six stay in the report without spending the new photo budget. There are
 A selection is counted per owner sector. The same image can be useful to
 two sectors. The unique supporting image count includes only image IDs cited
 by accepted measurements, including previous measurements.
+
+## First survey results
+
+The [initial attempt](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49700495752)
+saved 190 sectors. After excluding non-finite road distances, the
+[recovery](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49702348535)
+finished the four missing sectors. The original 190 checkpoint files
+were byte-identical after recovery. Pull requests replay the completed
+checkpoints without a Mapillary credential while the input archives exist.
+
+| Metric | Result |
+| --- | ---: |
+| New analyses counted by sector | 4,453 |
+| New sectors with at least one supported tint | 183 / 194 |
+| Owner sectors with a bounded, truncated inventory this pass | 167 / 194 |
+| Street segments with tint before the campaign | 184 / 31,402 |
+| Street segments with tint after the campaign | 3,344 / 31,402 |
+| Distinct buildings with supported tints | 2,094 |
+| Distinct image IDs contributing to those tints | 2,868 |
+
+Four new sectors had no selections. Seven more had photos but gained
+no usable street tint. The other sectors may still need additional views.
+Of the 3,344 tints, 700 have higher confidence and 2,644 have limited
+confidence. The evidence is for review before material or geometry changes.
+
+![Batch review for the completed campaign](regional-campaign.png)
 
 ## Restart and recovery
 
