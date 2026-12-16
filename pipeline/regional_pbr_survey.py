@@ -2,7 +2,7 @@
 import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime, timezone
 import logging
 import math
 import os
@@ -141,7 +141,7 @@ def agree(views):
     return [pairs[k][1] for k in sorted(pairs)]
 
 
-def frames(root, lab, observations, token, stats):
+def frames(root, lab, observations, token, stats, expand=None):
     verify(lab, "regional-facade-lab")
     verify(observations, "regional-wall-observations")
     require(lab["observationRevision"] == observations["revision"]
@@ -155,13 +155,18 @@ def frames(root, lab, observations, token, stats):
     walls = {w["wallId"]:w for t in lab["tiles"] for w in t["walls"]}
     sources = defaultdict(dict)
     for w in observations["walls"]:
-        if w["wallId"] not in walls:
+        if expand is None and w["wallId"] not in walls:
             continue
         for source in w["sources"]:
             key = source["imageId"]
             require(key.isascii() and key.isdigit(), "Invalid source ID")
             if source["capturedDateUTC"]:
                 sources[key][w["wallId"]] = date.fromisoformat(source["capturedDateUTC"])
+
+    if expand is not None:
+        for key in expand(lab, walls, obstacles, set(sources), token, stats):
+            require(key.isascii() and key.isdigit(), "Invalid supplemental ID")
+            sources.setdefault(key, {})
 
     def image_for(key):
         try:
@@ -192,7 +197,17 @@ def frames(root, lab, observations, token, stats):
                     continue
                 stats["calibrated"] += 1
                 key = str(meta["id"])
-                yield key, cam, image, sources[key], walls, obstacles
+                if expand is not None:
+                    # Cross-project dated images onto all lab panels, including those
+                    # that failed the original color measurement.
+                    stamp = meta.get("captured_at")
+                    if not isinstance(stamp, (float, int)) or not 0 < stamp < 4102444800000:
+                        stats["undated"] += 1
+                        continue
+                    day = datetime.fromtimestamp(stamp/1000, timezone.utc).date()
+                    yield key, cam, image, dict.fromkeys(walls, day), walls, obstacles
+                else:
+                    yield key, cam, image, sources[key], walls, obstacles
 
 
 def survey(root, lab, observations, token):

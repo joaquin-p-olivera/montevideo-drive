@@ -137,6 +137,10 @@ def measure(root, lab, observations, token, detector):
         if stats["inferences"] % 10 == 0:
             logging.info("Analyzed %d images", stats["inferences"])
     require(stats["inferences"] and raw, "No usable neural detections")
+    return summarize(lab, observations, views, stats, raw, projected)
+
+
+def summarize(lab, observations, views, stats, raw, projected, **metadata):
     stats["wallsSampled"] = len(views)
     stats["wallsWithIndependentViews"] = sum(any(independent(a,b) for a,b in combinations(group,2))
                                             for group in views.values())
@@ -145,7 +149,7 @@ def measure(root, lab, observations, token, detector):
     report = {"kind":"regional-facade-ai", "schemaVersion":1, "crs":GRID["crs"], "labRevision":lab["revision"],
               "worldRevision":lab["worldRevision"], "observationRevision":observations["revision"],
               "model":MODEL,"modelRevision":REVISION,"prompts":PROMPTS,"minScore":MIN_SCORE,
-              "frame":"metres right and up from baseLocal", "candidates":rows,
+              "frame":"metres right and up from baseLocal", "candidates":rows, **metadata,
               "stats":{**stats,"rawQueries":dict(raw),"mappedVotes":dict(projected),
                        "consensus":dict(counts),"wallsWithConsensus":len(rows)}}
     report["revision"] = digest(encoded(report))

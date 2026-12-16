@@ -38,7 +38,7 @@ jobs:
           python -m unittest discover -s pipeline/facade_ai_tests -v
       - name: Restore world
         id: restore
-        if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/de-facade-ai')
+        if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/de-rectified-facades')
         uses: actions/download-artifact@v4
         with:
           name: certified-world-backup
@@ -67,12 +67,12 @@ jobs:
           python -m pip install transformers==4.57.6
           python pipeline/regional_facade_ai_model.py --install data/model
           PYTHONPATH=pipeline python pipeline/facade_ai_tests/check_render.py data/model
-      - name: Local neural inference and multi-view comparison
+      - name: Rectify wall views and compare independent detections
         if: steps.restore.outcome == 'success'
         env:
           MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
         run: |
-          python pipeline/regional_facade_ai.py --world data/world --model data/model --lab data/input/finish/facades.json --observations data/observations/observations.json --out data/ai.json
+          python pipeline/regional_facade_ai_rectified.py --world data/world --model data/model --lab data/input/finish/facades.json --observations data/observations/observations.json --out data/ai.json
       - name: Build isolated preview and validate both LODs
         if: steps.restore.outcome == 'success'
         run: |
