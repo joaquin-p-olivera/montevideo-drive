@@ -306,7 +306,26 @@ function distant(source, geometry) {
   return far;
 }
 
-export function buildTrees(trees, speciesColors,detail) {
+// Apply phenology only where the municipal species is known. Tree
+// position, stem and pruning clearance remain common to every season.
+const deciduous = new Set([
+  'Fresno americano','Fresno europeo','Paraiso','Parasol de la China',
+  'Arce negundo','Arce blanco','Olmo procera','Platano','Cipres calvo',
+  'Tilo moltkei','Catalpa','Ciruelo rojo','Castaño',
+]);
+export function seasonalCrown(kind,season,x,y) {
+  if (!deciduous.has(kind)) return neutralCrown;
+  if (season==='winter') return null;
+  const phase=.5+.5*Math.sin(x*1.137+y*.219);
+  if (season==='spring') return [.81+.16*phase,1.26,1.19,.87];
+  if (season==='autumn') {
+    const amber=kind.startsWith('Fresno') || kind==='Cipres calvo';
+    return [1-.16*phase,1.3+(amber?3:2)*phase,1-.26*phase,.84-.22*phase];
+  }
+  return neutralCrown;
+}
+
+export function buildTrees(trees, speciesColors,detail,season=new URLSearchParams(globalThis.location?.search).get('season')) {
   // Trunks share one geometry and two LOD batches across all species.
   const trunk=new THREE.InstancedMesh(trunkGeometry(true),barkMaterial(detail?.bark),trees.length);
   trunk.name='tree-trunks';
@@ -320,11 +339,11 @@ export function buildTrees(trees, speciesColors,detail) {
     m.compose(toThree(x,y,z-.2),q,new THREE.Vector3(girth,h,girth));
     trunk.setMatrixAt(i,m);
     const shape=treeShape(kind);
-    if(shape==='bare') continue;
+    if(shape==='bare' || (season==='winter' && deciduous.has(kind))) continue;
     if(!groups.has(shape)) groups.set(shape,[]);
     groups.get(shape).push(tree);
   }
-  const crowns=[...groups].flatMap(([shape,group])=>treeGroup(group,speciesColors,shape,detail?.foliage));
+  const crowns=[...groups].flatMap(([shape,group])=>treeGroup(group,speciesColors,shape,detail?.foliage,season));
   return [trunk,distant(trunk,trunkGeometry(false)),...crowns];
 }
 
@@ -364,7 +383,7 @@ export function crownRadiusY(h,r,aspect,clearance) {
   return Math.max(.1,Math.min(Math.max(1.1,r*aspect,forkReach),h*.42,(h-clearance)/2));
 }
 
-function treeGroup(trees, speciesColors,shape,foliage) {
+function treeGroup(trees, speciesColors,shape,foliage,season) {
   const spray=foliage?.[shape==='spire'?'pine':shape==='column'?'oak':'ash'];
   const leafMat = new THREE.MeshStandardMaterial({ map: spray || leafTexture(shape), vertexColors: true, alphaTest: 0.34,
     side: THREE.DoubleSide, roughness: 0.9 });
@@ -374,11 +393,12 @@ function treeGroup(trees, speciesColors,shape,foliage) {
   trees.forEach(([x, y, z, h, r, kind, clearance = 0], i) => {
     // vertical half-size: never lower the crown below the clearance
     const [aspect,red,green,blue]=crownProfile(kind);
-    const rv=crownRadiusY(h,r,aspect,clearance);
+    const [spread,sr,sg,sb]=seasonalCrown(kind,season,x,y);
+    const rv=crownRadiusY(h,r,aspect,clearance)*spread;
     const rot = (x*2.399+y*.17) % (Math.PI * 2);
     q.setFromAxisAngle(UP, rot);
     const jitter = 1 + .115*Math.sin(x*2.53-y*.69);
-    m.compose(toThree(x, y, z + h - rv), q, new THREE.Vector3(r * jitter, rv, r * (2 - jitter)));
+    m.compose(toThree(x, y, z + h - rv), q, new THREE.Vector3(r * spread * jitter, rv, r * spread * (2 - jitter)));
     crown.setMatrixAt(i, m);
     const base = speciesColors[kind] || speciesColors.default;
     const v = 1 + .16*Math.sin(x*.783+y*2.63);
@@ -388,7 +408,7 @@ function treeGroup(trees, speciesColors,shape,foliage) {
       // The scans already carry pigment. Apply only a relative species tint.
       c.setRGB(1.04*base[0]/.12,.85*base[1]/.24,.68*base[2]/.07).multiplyScalar(v);
     }
-    c.setRGB(c.r*red,c.g*green,c.b*blue);
+    c.setRGB(c.r*red*sr,c.g*green*sg,c.b*blue*sb);
     crown.setColorAt(i, c);
   });
   crown.castShadow = true; crown.receiveShadow = true;

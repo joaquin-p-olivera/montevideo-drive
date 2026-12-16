@@ -72,13 +72,22 @@ const ambient = /* glsl */ `
     vec4 front=texture2D(blockLight,patchUV);
     vec4 leftPatch=texture2D(blockLight,patchUV-span);
     vec4 rightPatch=texture2D(blockLight,patchUV+span);
-    streetReturn=.46*front.rgb+.27*(leftPatch.rgb+rightPatch.rgb);
+    // Weight the same three irradiance samples by the unoccluded
+    // portion of street each can see. Keep the colour of the open side.
+    vec3 weights=vec3(.46,.27,.27)*(1.-.62*vec3(front.a,leftPatch.a,rightPatch.a));
+    weights/=dot(weights,vec3(1.));
+    streetReturn=weights.x*front.rgb+weights.y*leftPatch.rgb+weights.z*rightPatch.rgb;
     // Approximate light from a sunny opening along a shaded street.
     // Keep each patch's wall colour and suppress it under intervening
     // foliage. The receiver attenuates the return at the wall foot.
     vec3 spill=max(vec3(0.),streetReturn-localLight.rgb);
     float leaves=.5*front.a+.25*(leftPatch.a+rightPatch.a);
-    crossBounce=spill*(.12+.24*enclosure)*(1.-.73*leaves);
+    crossBounce=spill*(.18+.32*enclosure)*(1.-.73*leaves);
+    // Cool reflected skylight under foliage and warm pavement return
+    // under balconies. Occlusion applies to indirect light only.
+    float shelter=foliage*vertical*(1.-smoothstep(2.,8.,altitude));
+    openSky*=1.-.21*shelter;
+    crossBounce+=vec3(.041,.052,.032)*shelter*leaves;
     // Deep eaves receive a warm return but see little overhead sky.
     openSky*=1.-down*(.31+.28*enclosure);
   }
@@ -108,7 +117,14 @@ const ambient = /* glsl */ `
 `;
 
 const reflection = /* glsl */ `
-  if (blockCoverage>.01 && length(blockEye)<42.) {
+  #ifdef ARCHITECTURAL_GLASS
+    float reflectionEnd=65.;
+    float reflectionStart=23.;
+  #else
+    float reflectionEnd=42.;
+    float reflectionStart=17.;
+  #endif
+  if (blockCoverage>.01 && length(blockEye)<reflectionEnd) {
     vec3 viewRay = normalize(blockEye);
     vec3 reflected = reflect(-viewRay,blockNormal);
     // Project onto a sphere around the capture point. A fixed ray length
@@ -124,7 +140,7 @@ const reflection = /* glsl */ `
     float footprint=smoothstep(6.,36.,length(blockEye));
     vec3 image = textureLod(blockReflection,lookup,blockBlur+.92*footprint).rgb;
     float glancing = pow(1.-clamp(dot(viewRay,blockNormal),0.,1.),4.);
-    float visibility = (1.-smoothstep(17.,42.,length(blockEye))) * blockCoverage;
+    float visibility = (1.-smoothstep(reflectionStart,reflectionEnd,length(blockEye))) * blockCoverage;
     float amount = visibility * (.39+.46*glancing) * (1.-.48*blockNight);
     #ifdef CAR_COAT
       // Clear coat reflects more toward the grazing shoulder. Retain
@@ -164,9 +180,10 @@ export function lightBlock(material, uniforms, kind) {
       return;
     }
     if (kind==='matte' || kind==='leaves') return;
-    const coverage = {wall:'facadeWin*.64',glass:'.62',paint:'.42',window:'.89',panel:'panelGlass*.89'}[kind];
+    const coverage = {shop:'(1.-planarCoverage)*.74',wall:'facadeWin*mix(.69,.88,facadeShop)',glass:'.62',paint:'.42',window:'.89',panel:'panelGlass*.89'}[kind];
     shader.fragmentShader = `
       ${kind==='paint' ? '#define CAR_COAT' : ''}
+      ${['shop','panel','window','wall'].includes(kind) ? '#define ARCHITECTURAL_GLASS' : ''}
       uniform samplerCube blockReflection;
       uniform vec3 blockOrigin;
     ` + shader.fragmentShader.replace('#include <opaque_fragment>',`

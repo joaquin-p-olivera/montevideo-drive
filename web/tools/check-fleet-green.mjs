@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {busModel} from '../src/urban-bus.js';
 import {buildGraph, riveraService, Traffic} from '../src/traffic.js';
 import {buildCarModel} from '../src/carmodels.js';
-import {pruneTrees,treeShape,crownProfile,crownGeometry,crownRadiusY} from '../src/props.js';
+import {buildTrees,seasonalCrown,pruneTrees,treeShape,crownProfile,crownGeometry,crownRadiusY} from '../src/props.js';
 import {palmTufts,gardenAt,grassHeight} from '../src/verge-grass.js';
 import {Ground,loadCity} from '../src/data.js';
 
@@ -110,3 +110,21 @@ for(const shape of ['column','spire','round','spreading']) {
 }
 const roots=palmTufts({roadAt:x=>x>200?0:undefined,heightAt:()=>3},p.palms);
 assert.ok(roots.length>40 && roots.every(([x,y,z])=>x<=200 && z===3));
+
+const trees=pruneTrees(p.trees);
+const scans={foliage:{oak:true,pine:true,ash:true}};
+const summer=buildTrees(trees,p.species,scans,'summer');
+const winter=buildTrees(trees,p.species,scans,'winter');
+const count=meshes=>meshes.filter(m=>m.name==='tree-crowns' && m.userData.instanceLOD.near)
+  .reduce((n,m)=>n+m.count,0);
+assert.deepEqual(summer[0].instanceMatrix.array,winter[0].instanceMatrix.array);
+const bare=trees.filter(([x,y,,,,kind])=>!seasonalCrown(kind,'winter',x,y));
+assert.equal(count(summer)-count(winter),bare.length);
+assert.ok(bare.some(t=>t[5]==='Fresno americano'));
+for (const season of ['winter','spring','autumn','summer']) {
+  for (const kind of ['LiDAR','Cipres piramidal','Laurel rosa'])
+    assert.deepEqual(seasonalCrown(kind,season,2,3),[1,1,1,1]);
+}
+assert.ok(seasonalCrown('Fresno europeo','autumn',2,3)[1]>1);
+assert.ok(seasonalCrown('Platano','spring',2,3)[0]<1);
+console.log('Winter deciduous stems',bare.length,'of',trees.length);

@@ -67,3 +67,25 @@ const ultra=compile();
 assert.equal(ultra.uniforms.blockSky.value,live);
 assert.ok(!ultra.fragmentShader.includes('horizonBake'));
 console.log('Sky field orientation, enclosure, tree cells, stale inputs and single shading pass OK',sheltered);
+
+// A second shop plane must retain the block reflection as the active
+// planar mirror changes, without feeding back into the probe or cars.
+const {shopGlass}=await import('../src/shop-glass.js');
+const {shopReflections}=await import('../src/shop-reflections.js');
+const shop=shopGlass([{width:3,height:2,angle:0,position:[0,1,0],tint:0xffffff}],{value:0});
+shopReflections(new THREE.Scene(),new THREE.PerspectiveCamera(),shop,[]);
+assert.ok(shop.material.userData.planarShop);
+lightBlock(shop.material,{},'shop');
+const shopShader={...THREE.ShaderLib.standard,uniforms:{}};
+shop.material.onBeforeCompile(shopShader);
+const code=shopShader.fragmentShader;
+assert.ok(code.includes('float planarCoverage=0.'));
+assert.ok(code.includes('(1.-planarCoverage)*.74'));
+assert.equal(code.split('textureLod(blockReflection').length,2);
+assert.equal(code.split('texture2D(reflectionMap').length,2);
+for(const kind of ['paint','glass','wall','panel','window']){
+  const m=new THREE.MeshStandardMaterial(), shader={...THREE.ShaderLib.standard,uniforms:{}};
+  lightBlock(m,{},kind);
+  m.onBeforeCompile(shader);
+  assert.equal(shader.fragmentShader.includes('#define ARCHITECTURAL_GLASS'),!['paint','glass'].includes(kind));
+}

@@ -194,6 +194,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   // and fade before the shift becomes smaller than a pixel.
   vec2 recess = .14*rayW.xy/max(.18,rayW.z)*(1.-smoothstep(38.,95.,dist));
   float revealLight = 1.;
+  float shutterGuide=0., shutterSeal=0., ledgeShade=0.;
   bool parapet = rel > topRel - 0.9;
 
   if (rel < gh && !parapet) {
@@ -388,7 +389,15 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
       float sh = fract(h * 5.3);
       float shutLevel = wy1 - (wy1 - wy0) * (sh < 0.35 ? 0.0 : (sh < 0.75 ? 0.25 + 0.4 * fract(h * 9.1) : 1.0));
       shutter = inner * box1(p.y,(shutLevel-wy0)*fh,size.y);
-      frame = max(frame, centreRail * (1.0-shutter));
+      // Project the edge of the bottom rail onto the glass, leaving
+      // transparent panes below it. The guides sit inside the jamb.
+      float bottom=(shutLevel-wy0)*fh;
+      float lowered=step(.001,size.y-bottom);
+      float seal=inner*lowered*box1(p.y,bottom,bottom+.052);
+      shutterSeal=seal;
+      shutterGuide=back*(1.-box1(p.x,.098,size.x-.098))*box1(p.x,.054,size.x-.054);
+      frame = max(shutterGuide,max(frame,centreRail*(1.-shutter)));
+      revealLight*=1.-.38*inner*lowered*(1.-shutter)*(1.-smoothstep(.0,.16,bottom-p.y));
       // balcony railing on balcony doors: dark bars up to 1 m
       if (door) {
         float railTop = wy0 + 1.0 / fh;
@@ -401,12 +410,20 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
       sill *= hasWin;
       wallCol *= 1.0 + .15*sill - .13*box1(fy,wy0-.073,wy0-.045)
         * box1(fx,halfW-.05,1.0-halfW+.05) * (door ? 0.0 : hasWin);
+      // The underside of a projecting sill shades the wall. Runoff
+      // accumulates along the two drip edges rather than across a storey.
+      float drop=(wy0-fy)*fh;
+      float edgeDist=abs(abs(fx-.5)-(.55-halfW))*sp;
+      float lip=hasWin*(door ? 0. : 1.)*box1(fx,halfW-.05,1.-halfW+.05);
+      ledgeShade=lip*smoothstep(.10,.16,drop)*(1.-smoothstep(.16,.37,drop));
+      wallCol*=1.-.31*ledgeShade-.19*hasWin*(door ? 0. : 1.)*
+        (1.-smoothstep(.02,.095,edgeDist))*smoothstep(.10,.18,drop)*(1.-smoothstep(.18,.36+.36*h,drop));
       // slab band on apartment blocks
       if (!house) wallCol *= 1.0 + 0.08 * (1.0 - box1(fy, 0.0, 0.94)) * step(0.5, front);
       facadeCell = vec2(cell, floorI);
       roomCell = p/size;
       roomDims = vec3(size,4.0);
-      facadeH = -0.14 * inner + 0.04 * frame + 0.05 * sill + 0.06 * bars + 0.03 * surround;
+      facadeH = .055*shutter+.033*seal+.028*shutterGuide-0.14 * inner + 0.04 * frame + 0.05 * sill + 0.06 * bars + 0.03 * surround;
       detail = clamp(1.0 - max(fwidth(x), fwidth(r)) * 2.5, 0.0, 1.0);
       frameCol = house ? (fHash(vec2(seed, 3.0)) > 0.5 ? vec3(0.92) : vec3(0.32, 0.22, 0.14)) : vec3(0.75, 0.76, 0.77);
     }
@@ -447,7 +464,12 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   float streak=smoothstep(.04,.23,runoff);
   float drip=(1.-smoothstep(0.,.25+1.75*streak,roofDrop))*(.09+.19*streak);
   float cap=1.-smoothstep(.02,.17,roofDrop);
-  wallCol*=1.-texFade*(drip+.14*cap);
+  // Coping courses and a narrow shadow on the parapet. Only the
+  // measured roof chord drives this line, including pitched walls.
+  float topEdge=box1(roofDrop,.01,.095)*texFade;
+  float shadowLine=box1(roofDrop,.095,.18)*texFade;
+  wallCol*=1.-texFade*(drip+.14*cap)+.30*topEdge-.21*shadowLine;
+  facadeH+=.046*topEdge;
   if(front<.5) {
     float wallPatch=texture2D(map,vMapUv*vec2(.32,.51)).r;
     wallCol*=mix(1.,clamp(.86+1.4*wallPatch,.78,1.19),texFade*.78);
@@ -483,12 +505,16 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   vec2 margin=min(roomCell,1.-roomCell)*roomDims.xy;
   float contact=1.-smoothstep(.015,.16,min(margin.x,margin.y));
   float seat=roomFade*(1.-smoothstep(.04,.16,fwidth(vRel)));
-  glass*=1.-.39*seat*contact;
-  glassRough+=seat*(.045*contact+.028*h1);
+  float cove=1.-smoothstep(.0,.45,(1.-roomCell.y)*roomDims.y);
+  float dust=1.-smoothstep(.0,.11,roomCell.y*roomDims.y);
+  glass*=1.-seat*(.32*contact+.26*cove);
+  glass=mix(glass,vec3(.091,.079,.056),.24*seat*dust);
+  glassRough+=seat*(.045*contact+.028*h1+.135*dust);
   float damp=facadeShop>.5 && rel<gh ? 0. : dampFinish(wallCol,vFacadePos,rel,mat==1?1.:.77);
   vec3 col = mix(wallCol, glass, glassAmt);
   col = mix(col, shutterCol*(.94+.095*slat), shutter * (facadeShop > 0.5 ? 0.0 : 1.0));
   col = mix(col, pow(frameCol, vec3(2.2)) * 0.9, frame);
+  col=mix(col,vec3(.087,.08,.072),detail*(.68*shutterSeal+.53*shutterGuide));
   col *= mix(1.,revealLight,detail);
   col = mix(col, vec3(0.03), clamp(bars, 0.0, 1.0));
   diffuseColor.rgb = col;

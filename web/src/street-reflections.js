@@ -62,6 +62,8 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
       }
       scene.add(copy);
     }
+    // Never include shop glazing in the cube that it samples.
+    if(source.name==='Solano shop glazing' && source.material.userData?.planarShop) lightBlock(source.material,uniforms,'shop');
     const terrace=source.name.startsWith('More Buceo ') || source.name==='Farmashop columns';
     if(source.userData.panel) lightBlock(source.material,uniforms,source.userData.panel);
     if (wall || pane || exterior || terrace || ['road','road_concrete','curb','sidewalk','markings'].includes(source.name))

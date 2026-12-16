@@ -82,7 +82,7 @@ console.log('PBR',panels.length,'fronts',walls.size,'wall triangles',doors.size,
 // Removing an entrance must not recolour unrelated doors elsewhere.
 const records=[[1,0,1,0,0],[2,0,1,0,0],[3,0,1,0,0]];
 const details={doors:records,acs:[],rooms:[],tanks:[],awnings:[]};
-const original=buildBuildingDetails(details)[1];
-const reduced=buildBuildingDetails({...details,panelDoors:new Set([records[0]])})[1];
+const original=buildBuildingDetails(details)[0];
+const reduced=buildBuildingDetails({...details,panelDoors:new Set([records[0]])})[0];
 assert.equal(reduced.count,2);
 assert.deepEqual(original.instanceColor.array.slice(3),reduced.instanceColor.array);

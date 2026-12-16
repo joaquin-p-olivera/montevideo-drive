@@ -1902,7 +1902,14 @@ export function verdiDetails(details,surveyed) {
     if (ids.includes(745) && s>-15 && s<-4.5 && t>191 && t<207) return false;
     return true;
   };
-  const result={...details,doors:details.doors.filter(keep),awnings:details.awnings.filter(keep)};
+  // The two stepped walls on Arrascaeta have independent fabric
+  // awnings in the export. Neither is part of the replacement geometry.
+  const keepAwning=entry=>{
+    const [x,y]=entry;
+    if(ids.includes(617) && (Math.hypot(x-79.18,y-257.07)<.1 || Math.hypot(x-85.36,y-254.75)<.1)) return true;
+    return keep(entry);
+  };
+  const result={...details,doors:details.doors.filter(keep),awnings:details.awnings.filter(keepAwning)};
   if (blocks.length && details.acs) result.acs=details.acs.filter(([x,y])=>{
     const dx=x-origin[0],dy=y-origin[1];
     return !nearFront(blocks,null,dx*north[0]+dy*north[1],dx*north[1]-dy*north[0],.35);

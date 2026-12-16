@@ -1,6 +1,11 @@
 name: Buceo residential street references
 on:
   workflow_dispatch:
+    inputs:
+      area:
+        type: choice
+        options: [arrascaeta, verdi-mahoma]
+        default: arrascaeta
 permissions:
   contents: read
 jobs:
@@ -12,15 +17,19 @@ jobs:
         with:
           persist-credentials: false
       - run: python -m pip install pyproj
-      - name: Survey Solano to Arrascaeta and select by street and bearing
+      - run: python web/tools/check-frontage-survey.py
+      - name: Survey residential corridors and select by street and bearing
         env:
+          AREA: ${{ inputs.area || 'arrascaeta' }}
           MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
         run: |
-          python -c "from pipeline import mapillary_survey as m; m.BBOX='-56.12134,-34.89756,-56.11846,-34.89540'; m.main()"
-          python web/tools/verdi-survey.py
+          export BOX='-56.12052,-34.89748,-56.11765,-34.89494'
+          if [ "$AREA" = "verdi-mahoma" ]; then export BOX='-56.12134,-34.89756,-56.11846,-34.89540'; fi
+          python -c "import os; from pipeline import mapillary_survey as m; m.BBOX=os.environ['BOX']; m.main()"
+          python web/tools/verdi-survey.py --area "$AREA"
           python pipeline/mapillary_gallery.py
       - uses: actions/upload-artifact@v4
         with:
-          name: verdi-mahoma
+          name: ${{ inputs.area || 'arrascaeta' }}
           path: mapillary-gallery/
           retention-days: 3
