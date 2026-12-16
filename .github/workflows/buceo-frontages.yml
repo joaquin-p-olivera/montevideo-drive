@@ -1,0 +1,29 @@
+name: Buceo residential street references
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/buceo-verdi-mahoma]
+    paths: [web/tools/verdi-survey.py, .github/workflows/buceo-frontages.yml]
+permissions:
+  contents: read
+jobs:
+  references:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m pip install pyproj
+      - name: Survey Solano to Arrascaeta and select by street and bearing
+        env:
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: |
+          python -c "from pipeline import mapillary_survey as m; m.BBOX='-56.12134,-34.89756,-56.11846,-34.89540'; m.main()"
+          python web/tools/verdi-survey.py
+          python pipeline/mapillary_gallery.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verdi-mahoma
+          path: mapillary-gallery/
+          retention-days: 3
