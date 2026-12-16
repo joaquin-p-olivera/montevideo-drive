@@ -792,16 +792,20 @@ async function main() {
     camera.updateMatrixWorld();
     const jump = camera.position.distanceTo(lastCull) > 15;
     // Fixed camera tests must not reuse the previous view between culling ticks.
+    if (timing) statsPanel.mark('simulation');
     culler.update(camera, dt, jump || TEST_MODE);
+    if (timing) statsPanel.mark('culler');
     panels?.update(camera.position);
     grass?.update(camera.position);
     if (jump) lastCull.copy(camera.position);
     sea.userData.updateVisibility?.(camera);
     sea.userData.update(elapsed, atmosphere.sunDir, atmosphere.sun.color, atmosphere.night, atmosphere.climate?.sun);
     terrainMesh.material.userData.uTime.value = elapsed;
+    if (timing) statsPanel.mark('world');
     lights.update(elapsed);
     traffic.update(dt, elapsed, camera.position);
     people.update(dt, elapsed, camera, true);
+    if (timing) statsPanel.mark('simulation');
     atmosphere.follow(camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(60)));
     if(closeSun) followSun(closeSun,atmosphere,camera.position);
     if(ULTRA) atmosphere.sky.material.uniforms.time.value=elapsed;
@@ -828,6 +832,7 @@ async function main() {
       composer.render(dt);
       light?.end();
     } else renderer.render(scene, camera);
+    if (timing) statsPanel.hud();
     const yaw = mode === 'walk' ? foot.camera.yaw : mode === 'car' ? car.heading : drone.yaw;
     if (navigation) navigation.refresh(dt);
     else minimap(player.pos.x, player.pos.y, yaw);
@@ -886,7 +891,7 @@ async function main() {
     },
     render() { frame(0.016); },
     info: () => renderer.info.render,
-    timings: () => ({...meter.latest,scale:renderer.getPixelRatio(),
+    timings: () => ({...meter.latest,cpu:statsPanel.cpu(),scale:renderer.getPixelRatio(),
       width:renderer.domElement.width,height:renderer.domElement.height}),
     dbg: () => { const s = atmosphere.sun; return { pos: s.position.toArray().map(Math.round), tgt: s.target.position.toArray().map(Math.round), cam: [s.shadow.camera.left, s.shadow.camera.far, s.shadow.camera.projectionMatrix.elements[0]], map: !!s.shadow.map, int: s.intensity, cast: s.castShadow, enabled: renderer.shadowMap.enabled, type: renderer.shadowMap.type }; },
   };
