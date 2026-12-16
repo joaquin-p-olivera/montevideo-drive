@@ -118,6 +118,7 @@ def capture(root, out, quality="medium", temporal=False):
                     raise RuntimeError("Ultra was not selected")
                 # Low viewpoints expose paving, road paint, curbs and wheel contact.
                 views = {
+                    "frente_pbr": [142.1, 290.47, 2.15, 133.7, 288.79, 2.7],
                     "devoto": CAMERAS["devoto"],
                     "retorno_more": CAMERAS["retorno_more"],
                     "arboles": CAMERAS["arboles"],
@@ -163,6 +164,11 @@ def capture(root, out, quality="medium", temporal=False):
                 }
                 views.update({key: [-80, 179, 1.55, -90, 191, 2.8] for key in climates})
             for name, eye in views.items():
+                if name == "frente_pbr":
+                    assert page.evaluate("""() => {
+                        const m=window.__scene.getObjectByName('PBR glass');
+                        return !!(m?.geometry.attributes._sky && m.material.normalMap);
+                    }""")
                 if name == "fresno":
                     assert page.evaluate("""() => {
                         const m=window.__scene.getObjectByName('tree-trunks').material;

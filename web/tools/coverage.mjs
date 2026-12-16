@@ -1,3 +1,4 @@
+import { panelData } from './panel-data.mjs';
 import { blockName } from '../src/buceo-blocks.js';
 import { riveraSegments } from '../src/rivera-east.js';
 import { coastalFronts } from '../src/rambla-chile.js';
@@ -11,7 +12,7 @@ import { streetRules } from '../src/street-rules.js';
 const read = path => readFile(new URL('../'+path,import.meta.url),'utf8');
 const json = async path => JSON.parse(await read(path));
 const city = decodeCity(await json('public/assets/city.json'),await read('public/assets/city.b64.txt'));
-const { network } = await json('public/assets/props.json');
+const { network,bdetails } = await json('public/assets/props.json');
 const colors = await json('../pipeline/reference/facade_colors.json');
 const { rows } = matchedElevations(city);
 const changes = new Map(rows.map(([id]) => [id,blockName(id) || ([725,606,568].includes(id)?'Rivera · Diamantis':'Solano y alrededores')]));
@@ -20,9 +21,17 @@ for (const [id,,t] of riveraSegments(rows)) changes.set(id,
   id===597 ? 'Solano, Asamblea y Pasaje 11 de Agosto' : t<190 ? 'Rivera y Arrascaeta' : 'Rivera y Asturias');
 if (ramblaCorner(city)) changes.set(1008,'Esquina de la Rambla');
 
+const inferred=new Map();
+try {
+  const {panels}=await panelData(city,bdetails,new Set(changes.keys()));
+  for(const p of panels) inferred.set(p.building,{footprint:p.footprint,access:p.door!==null});
+} catch(error) {
+  console.warn('Skipping optional PBR overlay',error.message);
+}
+
 // Preserve concavities and courtyards. Store the plan projection of each
 // roof triangle in decimetres; north points up in screen coordinates.
-const buildings = city.buildings.map(([,height],id)=>({height,source:changes.get(id),xy:[]}));
+const buildings = city.buildings.map(([,height],id)=>({height,source:changes.get(id),panel:inferred.get(id),xy:[]}));
 const {roof_pos:p,roof_idx:idx,roof_bld:ids} = city.arrays;
 for (const i of idx) buildings[ids[i]].xy.push(Math.round(p[3*i]*10),-Math.round(p[3*i+1]*10));
 
@@ -51,4 +60,4 @@ const html = template
 const out = new URL('../public/cobertura/',import.meta.url);
 await mkdir(out,{recursive:true});
 await writeFile(new URL('index.html',out),html);
-console.log('Coverage:', changes.size, 'custom meshes,', samples.filter(s=>s.accepted).length,'accepted colors,', roads.length,'segments');
+console.log('Coverage:', changes.size, 'custom meshes,',inferred.size,'inferred elevations,', samples.filter(s=>s.accepted).length,'accepted colors,', roads.length,'segments');

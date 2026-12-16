@@ -18,6 +18,7 @@ const layers = [
   ['Nombre y sentido','#73c7ff'],
   ['Sin nombre','#e29277'],
   ['Nombre sin sentido confirmado','#c5a6ff'],
+  ['Frente PBR inferido','#cc9eff'],
 ];
 const items = [];
 function addPath(item,id,layer,step) {
@@ -28,12 +29,12 @@ function addPath(item,id,layer,step) {
   }
   items.push({...item,id,layer,path});
 }
-buildings.forEach((b,i)=>addPath(b,i,b.source?0:1,6));
+buildings.forEach((b,i)=>addPath(b,i,b.panel?7:b.source?0:1,6));
 roads.forEach((r,i)=>addPath(r,i,!r.name ? 5 : r.direction==='unknown' ? 6 : 4,0));
 for (const s of samples) items.push({...s,layer:s.accepted?2:3});
 const headings = ['Mallas de edificios', 'Muestras fotográficas', 'Tramos de tráfico'];
 const checks = layers.map(([label,tone],i)=>{
-  if (i%2===0 && i<layers.length-1) {
+  if (i%2===0 && i<=4) {
     const title = document.createElement('h2');
     title.textContent = headings[i/2]+' · '+[buildings,samples,roads][i/2].length;
     $('legend').append(title);
@@ -47,7 +48,8 @@ const checks = layers.map(([label,tone],i)=>{
   const count=document.createElement('b');
   count.textContent=items.filter(a=>a.layer===i).length;
   row.append(input,label,count);
-  $('legend').append(row);
+  if(i===7) $('legend').querySelector('label').after(row);
+  else $('legend').append(row);
   return input;
 });
 
@@ -106,7 +108,7 @@ function draw() {
     const k=item.layer;
     if (!checks[k].checked) continue;
     const color=item===selected?'#fff':layers[k][1];
-    if (k<2) {
+    if (k<2 || k===7) {
       ctx.fillStyle=color;
       ctx.globalAlpha=k===1 && item!==selected ? .61 : 1;
       ctx.fill(item.path);
@@ -135,9 +137,10 @@ function select(item) {
   }
   const title=document.createElement('strong');
   let detail;
-  if (item.layer<2) {
+  if (item.layer<2 || item.layer===7) {
     title.textContent='Malla '+item.id+' · '+item.height.toFixed(1)+' m';
-    detail=item.source ? item.source+' · Intervención parcial' : 'Sin intervención registrada en los módulos de Solano y Rambla.';
+    detail=item.panel ? 'Frente inferido en Alta y Ultra · Huella '+item.panel.footprint+
+      (item.panel.access?' · Acceso municipal':'')+' · Aberturas sin verificar' : item.source ? item.source+' · Intervención parcial' : 'Sin intervención registrada en los módulos de Solano y Rambla.';
   } else if (item.layer<4) {
     title.textContent='Huella '+item.id+' · Padrón '+(item.padron??'sin dato');
     detail=item.photos+' fotos · '+(item.accepted?'Pasa el filtro de color':'Color descartado');
@@ -153,7 +156,7 @@ function pick(a,b) {
   ctx.lineWidth=10/scale();
   const hit=items.findLast(item=>{
     if (!checks[item.layer].checked) return false;
-    if (item.layer<2) return ctx.isPointInPath(item.path,u,v);
+    if (item.layer<2 || item.layer===7) return ctx.isPointInPath(item.path,u,v);
     if (item.layer>=4) return ctx.isPointInStroke(item.path,u,v);
     return Math.hypot(u-item.x,v-item.y)<7/scale();
   });

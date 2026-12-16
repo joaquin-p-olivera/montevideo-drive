@@ -12,3 +12,5 @@ roads.push({name:' VERDI ', direction:'unknown', speedSource:'street'},
            {name:'Rivera', direction:'both', speedSource:'street'}, {}, {});
 assert.deepEqual(counts(),[[2,3],[2,5],[3,5],[2,5],[1,2]]);
 console.log('Coverage totals OK · expansion, duplicate names and unnamed segments');
+buildings.push({panel:{footprint:8}});
+assert.deepEqual(counts()[0],[2,4]);

@@ -29,7 +29,10 @@ def check(browser, base, mobile, root):
         page.screenshot(path=f"{os.environ['COVERAGE_SHOTS']}/map-{mobile}.png")
     if mobile:
         page.tap("#toggle")
-    page.locator("#legend input").nth(2).uncheck()
+    assert page.evaluate("items.some(i=>i.layer===7 && i.panel && !i.source)")
+    page.locator("#legend label").filter(has_text="PBR").locator("input").uncheck()
+    assert page.evaluate("!checks[7].checked")
+    page.locator("#legend label").filter(has_text="filtro de color").locator("input").uncheck()
     assert page.locator("#metrics b").count() == 5
     if mobile and os.getenv("COVERAGE_SHOTS"):
         page.screenshot(path=f"{os.environ['COVERAGE_SHOTS']}/stats.png")
