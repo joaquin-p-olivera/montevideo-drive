@@ -38,3 +38,13 @@ class Streets(unittest.TestCase):
         tile = streets.build_tile((0,0),self.layers(),STRtree([line]),[{"reason":"outside-road-scope"}],[])
         self.assertEqual(tile["axes"],[])
         self.assertEqual(tile["metrics"]["roadM2"],0)
+
+    def test_reviewed_nodes_have_one_owner_each(self):
+        root = streets.Path(__file__).resolve().parents[1]/"reference/growth-300"
+        cells = {tuple(c) for c in streets.read(root/"target.json")["targets"]["growth-300"]["indices"]}
+        doc = streets.read(root/"nodes.json")
+        self.assertEqual(len(cells),300)
+        rows = streets.sign_index(doc, cells)
+        self.assertEqual(sum(map(len, rows.values())),1070)
+        with self.assertRaises(ValueError):
+            streets.sign_index(doc, set())

@@ -4,6 +4,7 @@ on:
     paths:
       - pipeline/regional_street_plan.py
       - pipeline/street_plan_tests/**
+      - pipeline/reference/growth-300/**
       - .github/workflows/regional-street-plan.yml
   workflow_dispatch:
     inputs:
@@ -11,8 +12,7 @@ on:
         description: Montevideo road directions run
         default: '49705520913'
       growth_run:
-        description: Regional planning and facades run
-        default: '49706405144'
+        description: Optional planning run. Leave empty for the reviewed 300-sector plan
       target:
         description: Growth target
         default: growth-300
@@ -37,11 +37,17 @@ jobs:
           python -m pip install 'shapely>=2' pyproj osmium
           python -m unittest discover -s pipeline/street_plan_tests
       - uses: actions/download-artifact@v4
+        if: inputs.growth_run != ''
         with:
           github-token: ${{ github.token }}
           name: regional-growth-and-facades
           run-id: ${{ inputs.growth_run || '49706405144' }}
           path: data/seed
+      - name: Restore the reviewed target
+        if: inputs.growth_run == ''
+        run: |
+          mkdir -p data/seed/growth
+          cp pipeline/reference/growth-300/{selection,workload,target}.json data/seed/growth/
       - uses: actions/upload-artifact@v4
         with:
           name: growth-input
@@ -56,8 +62,12 @@ jobs:
           path: data/roads
       - name: Build and replay before publishing
         run: |
-          curl --fail --location --retry 3 https://download.geofabrik.de/south-america/uruguay/uruguay-latest.osm.pbf -o data/uy.osm.pbf
-          args=(--directions data/roads/city.json --target data/seed/growth/target.json --name "$TARGET" --inputs data/wfs --pbf data/uy.osm.pbf)
+          source_args=(--signs pipeline/reference/growth-300/nodes.json)
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            curl --fail --location --retry 4 --retry-all-errors https://download.geofabrik.de/south-america/uruguay/uruguay-latest.osm.pbf -o data/uy.osm.pbf
+            source_args=(--pbf data/uy.osm.pbf)
+          fi
+          args=(--directions data/roads/city.json --target data/seed/growth/target.json --name "$TARGET" --inputs data/wfs "${source_args[@]}")
           python pipeline/regional_street_plan.py "${args[@]}" --fetch --out data/result
           python pipeline/regional_street_plan.py "${args[@]}" --out data/replay
           diff -qr data/result data/replay

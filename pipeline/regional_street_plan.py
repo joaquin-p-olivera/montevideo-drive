@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import logging
 from pathlib import Path
 import tempfile
+import time
 from urllib.request import urlopen
 
 from pyproj import Transformer
@@ -31,8 +32,15 @@ def fetch(folder, bounds):
     folder.mkdir(parents=True, exist_ok=False)
     def one(name):
         url = wfs.url_for(*wfs.LAYERS[name], bounds, 0).replace("count="+str(wfs.PAGE_SIZE), "count=50000")
-        with urlopen(url, timeout=120) as source:
-            body = source.read()
+        for attempt in range(3):
+            try:
+                with urlopen(url, timeout=120) as source:
+                    body = source.read()
+                break
+            except OSError:
+                if attempt == 2:
+                    raise
+                time.sleep(2**attempt)
         (folder/(name+".json")).write_bytes(body)
         return {"url":url, "sha256":digest(body), "retrieved":datetime.now(timezone.utc).isoformat()}
     with ThreadPoolExecutor(3) as pool:
@@ -74,6 +82,30 @@ def signals(path, cells):
                     {"traffic_sign","highway","crossing","direction","traffic_signals","stop"}}
             result.setdefault(owner, []).append({"id":n.id, "xy":xy, "tags":tags,
                                                  "date":n.timestamp.date().isoformat()})
+    return result
+
+
+def sign_snapshot(path, cells):
+    import osmium
+    with osmium.io.Reader(str(path)) as reader:
+        stamp = reader.header().get("osmosis_replication_timestamp")
+    doc = {"crs":GRID["crs"], "source":PBF, "sha256":digest(path.read_bytes()),
+           "snapshot":stamp, "attribution":"© OpenStreetMap contributors, ODbL https://www.openstreetmap.org/copyright",
+           "cells":sorted(cells), "nodes":[p for ps in signals(path,cells).values() for p in ps]}
+    doc["revision"] = digest(encoded(doc))
+    return doc
+
+
+def sign_index(doc, cells):
+    require(doc["crs"] == GRID["crs"] and {tuple(c) for c in doc["cells"]} == cells
+            and doc["revision"] == digest(encoded({k:v for k,v in doc.items() if k != "revision"})),
+            "Wrong sign snapshot or target")
+    result, seen = {}, set()
+    for row in doc["nodes"]:
+        cell = grid.tile_at(*row["xy"])
+        require(cell in cells and row["id"] not in seen, "Invalid signed node")
+        seen.add(row["id"])
+        result.setdefault(cell,[]).append(row)
     return result
 
 
@@ -159,12 +191,13 @@ def run(args):
     require(len({r["id"] for r in roads}) == len(roads) and
             all(r["direction"] in {"forward","reverse","both","unknown"} for r in roads), "Invalid axes")
     axis_tree = geo.STRtree([geo.LineString(r["pts"]) for r in roads])
-    nodes = signals(args.pbf, cells)
+    signs = sign_snapshot(args.pbf,cells) if args.pbf else read(args.signs)
+    nodes = sign_index(signs,cells)
     report = {"kind":"street-context-review", "schemaVersion":1, "crs":GRID["crs"],
               "inspectionOnly":True, "target":args.name, "targetHash":digest(encoded(target)),
               "directionHash":digest(args.directions.read_bytes()), "directions":source["sources"],
               "surfaces":meta, "attribution":source["attribution"],
-              "signals":{"source":PBF, "sha256":digest(args.pbf.read_bytes())}, "tiles":[]}
+              "signals":{k:v for k,v in signs.items() if k not in ("nodes","cells")}, "tiles":[]}
     total = Counter()
     require(not args.out.exists(), "Use a new output directory")
     args.out.parent.mkdir(parents=True,exist_ok=True)
@@ -186,8 +219,11 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for key in ("directions","target","inputs","pbf","out"):
+    for key in ("directions","target","inputs","out"):
         parser.add_argument("--"+key,type=Path,required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--pbf",type=Path)
+    source.add_argument("--signs",type=Path)
     parser.add_argument("--name",default="growth-300")
     parser.add_argument("--fetch",action="store_true")
     logging.basicConfig(level=logging.INFO)
