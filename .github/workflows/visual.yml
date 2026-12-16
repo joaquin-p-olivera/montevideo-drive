@@ -76,6 +76,8 @@ jobs:
           node tools/check-panels.mjs
           node tools/check-diagnostics.mjs
           node tools/check-coverage-metrics.mjs
+          mkdir -p ../ultra
+          node tools/check-sector-budget.mjs ../ultra/sector-budget.json
           python tools/check-coverage.py
           node tools/check-vehicles.mjs
           node tools/check-exteriors.mjs
