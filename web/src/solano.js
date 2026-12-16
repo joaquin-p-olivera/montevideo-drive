@@ -1,3 +1,4 @@
+import { Joinery } from './joinery.js';
 import { moreAccess, devoto, northReturn } from './more-access.js';
 import { cornerBalconies, moreFront, moreReturn } from './more-buceo.js';
 import { blocks as streetBlocks, blockFronts, blockName } from './buceo-blocks.js';
@@ -377,6 +378,7 @@ export function matchedElevations(city) {
 
 export function solanoDetails(city, ground, night = {value: 0}) {
   const openings = [];
+  const joinery=new Joinery();
   const profiles = [], columns = [], boxes = [], grilles = [], rails = [], panes = [], signs = [], details = [], anchors = [];
   const { rows, matches } = matchedElevations(city);
   const towers = rows.filter(row=>row[6]===diamantis);
@@ -438,12 +440,14 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     const length = Math.hypot(ex-x, ey-y);
     const dx = (ex-x)/length, dy = (ey-y)/length;
     const angle = Math.atan2(dy, dx);
+    joinery.baseline(x,y,base,dx,dy,side);
     // Dimensions use the bottom of each part and its centre in plan.
     function box(u, bottom, depth, w, h, d, color, finish, tilt = 0) {
       if (finish === undefined) {
         const wall = w > .6 && h > .55 && color !== shadow;
         finish = color === steel ? METAL : (wall ? PLASTER : 0);
       }
+      if (!tilt) joinery.front(u,bottom,depth+d/2,w,h,color,finish);
       const matrix = new THREE.Matrix4().makeRotationY(angle);
       if (tilt) matrix.multiply(new THREE.Matrix4().makeRotationZ(tilt));
       matrix.scale(new THREE.Vector3(w, h, d));
@@ -452,7 +456,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       else if (finish === ROUND) columns.push([matrix,color]);
       else if (finish === RAIL) rails.push([matrix,color]);
       else if (finish === GRILLE) grilles.push([matrix,color]);
-      else if (color === glass || color === railingGlass) panes.push([matrix,color]);
+      else if (color === glass || color === railingGlass) panes.push([matrix,color,bottom]);
       else boxes.push([matrix,color,finish,u-w/2,bottom]);
     }
     function windowBay(u, z, w, h, depth, panes, tint, display = false) {
@@ -514,6 +518,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     mesh.castShadow = mesh.receiveShadow = true;
     details.push(mesh);
   }
+  details.push(...joinery.meshes());
   if (profiles.length) {
     // Below one pixel at street distance. Keep these out of the block
     // reflection capture, where the original dark reveal already suffices.
@@ -585,20 +590,32 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     // Exposed balcony panes receive sky light all the way to the rail.
     const exposed = Float32Array.from(panes, ([,color]) => Number(color === railingGlass));
     geo.setAttribute('exposedGlass',new THREE.InstancedBufferAttribute(exposed,1));
+    // Stable occupancy for upper-floor windows. Railings, ground-level
+    // entrances, retail glass and the opaque backing never emit this light.
+    const rooms=Float32Array.from(panes, ([m,color,bottom])=>{
+      if(color!==glass || bottom<2.7 || m.elements[5]<.72) return 0;
+      const [x,y,z]=m.elements.slice(12,15);
+      const seed=Math.sin(x*41.31+y*72.7+z*19.19)*1436.28;
+      const level=seed-Math.floor(seed);
+      return level>.62 ? level : 0;
+    });
+    geo.setAttribute('roomLight',new THREE.InstancedBufferAttribute(rooms,1));
     const material = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: .14, metalness: .32, envMapIntensity: 1.1,
     });
     material.onBeforeCompile = shader => {
-      const varyings = 'varying vec2 paneEdge; varying vec3 paneSpan;\n';
-      shader.vertexShader = varyings + 'attribute float exposedGlass;\n' + shader.vertexShader.replace(
+      shader.uniforms.paneNight=night;
+      const varyings = 'varying float paneGlow; varying vec2 paneEdge; varying vec3 paneSpan;\n';
+      shader.vertexShader = varyings + 'attribute float exposedGlass, roomLight;\n' + shader.vertexShader.replace(
         '#include <color_vertex>',`
           #include <color_vertex>
           vec2 span = vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+          paneGlow = roomLight;
           paneSpan = vec3(span,exposedGlass);
           paneEdge.xy = position.xy;
           if (exposedGlass > .5) vColor.rgb = instanceColor * (.68 + .18 * position.y);
         `);
-      shader.fragmentShader = varyings + shader.fragmentShader.replace('#include <opaque_fragment>',`
+      shader.fragmentShader = 'uniform float paneNight;\n' + varyings + shader.fragmentShader.replace('#include <opaque_fragment>',`
         // Keep the reflected block visible through the centre. Dust and
         // reduced sky visibility collect at the lower seal and jambs.
         vec2 clearance = (.5-abs(paneEdge))*paneSpan.xy;
@@ -606,6 +623,11 @@ export function solanoDetails(city, ground, night = {value: 0}) {
         float head = smoothstep(0.,.36,(.5-paneEdge.y)*paneSpan.y);
         float dirt = 1.-smoothstep(.0,.085,(paneEdge.y+.5)*paneSpan.y);
         float exposed = paneSpan.z;
+        if(paneNight*paneGlow>.001){
+          float veil=.88+.12*cos(29.*paneEdge.x+paneGlow*57.);
+          vec3 tint=mix(vec3(1.,.59,.28),vec3(.83,.89,1.),step(.92,paneGlow));
+          outgoingLight+=tint*(paneGlow-.51)*paneNight*veil*(.8+.48*paneEdge.y);
+        }
         outgoingLight *= mix((.56+.44*jamb)*(.48+.52*head),.83+.17*jamb,exposed);
         outgoingLight = mix(outgoingLight,vec3(.097,.085,.069),.26*dirt);
         outgoingLight = mix(outgoingLight,vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),.29);

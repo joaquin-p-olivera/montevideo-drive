@@ -162,9 +162,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   float texFade = clamp(1.0 - dist / 220.0, 0.0, 1.0);
   vec3 wallCol = pow(vCol.rgb, vec3(2.2));
   if (mat == 1) {
-    vec3 brick = pow(texture2D(uBrick, vMapUv).rgb, vec3(2.2)) * 0.95;
-    // Retain some of the measured building colour through the brick scan.
-    brick *= mix(vec3(1.),clamp(wallCol/vec3(.36,.16,.085),.62,1.45),.36);
+    vec3 brick = firedBrick(wallCol,texture2D(uBrick,vMapUv).rgb);
     wallCol = mix(wallCol * 0.9, brick, texFade);
   } else if (mat == 2) {
     wallCol *= mix(1.0, lumDetail, 0.65 * texFade);

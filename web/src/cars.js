@@ -111,14 +111,21 @@ carMaterials.paint.onBeforeCompile=shader=>{
     seam*=1.-smoothstep(23.,42.,length(vViewPosition));
     float wash=sin(33.*panelPos.x+5.*sin(panelPos.x*11.)+panelPos.y*4.);
     float sill=1.-smoothstep(.21,.61,panelPos.y+.035*wash);
-    float spray=sill*(.15+.052*wash);
+    // Accumulated dust darkens the rocker panel more than the upper
+    // door. Filter the metallic flake grain before it becomes subpixel.
+    vec3 freq=panelPos*128.;
+    float sparkle=sin(freq.y+sin(freq.x*1.38))*sin(freq.x+freq.z);
+    float flake=sparkle*(1.-smoothstep(.36,2.,length(fwidth(freq))));
+    float spray=sill*(.18+.063*wash);
+    float contour=1.-smoothstep(.0,.045,abs(panelPos.y-.54));
+    diffuseColor.rgb*=1.+.095*flake-.062*contour*sill;
     // Darken the metallic base coat at grazing incidence.
     float side=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));
     diffuseColor.rgb *= 1.-.16*side*side;
 
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.155,.115),spray);
     diffuseColor.rgb*=1.-.86*seam;
-    roughnessFactor+=spray*1.7+.31*seam;
+    roughnessFactor+=spray*1.7+.31*seam+.07*flake;
   `).replace('#include <lights_physical_fragment>',`
     #include <lights_physical_fragment>
     #ifdef USE_CLEARCOAT
@@ -127,19 +134,62 @@ carMaterials.paint.onBeforeCompile=shader=>{
   `);
 };
 // Vertex colours distinguish polished trim and cast alloy from rubber.
+// The chassis, low LODs, bus and fallback meshes share this material.
+carMaterials.body.defaultAttributeValues={rubberCoord:[0,0,0]};
 carMaterials.body.onBeforeCompile=shader=>{
+  shader.vertexShader='attribute vec3 rubberCoord; varying vec3 vRubber;\n'+
+    shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vRubber=rubberCoord;');
+  shader.fragmentShader='varying vec3 vRubber;\n'+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
     #include <roughnessmap_fragment>
     float alloy=smoothstep(.12,.45,diffuseColor.g);
     roughnessFactor=mix(.79,.24,alloy);
+    float radius=length(vRubber.xy);
+    vec2 widthPx=fwidth(vRubber.xy);
+    if(radius>.5 && length(vViewPosition)<18.) {
+      float angle=atan(vRubber.y,vRubber.x);
+      float shoulder=abs(vRubber.z);
+      float resolved=1.-smoothstep(.026,.115,length(widthPx));
+      float zigzag=angle*52.+5.8*shoulder+.68*sin(104.*angle);
+      float tread=1.-smoothstep(.18,.48,abs(sin(zigzag*.5)));
+      float rib=smoothstep(.77,.86,radius)*(1.-smoothstep(.89,.925,radius));
+      float bead=1.-smoothstep(.006,.022,abs(radius-.79));
+      float block=tread*smoothstep(.91,.98,radius);
+      float finish=resolved*(.23*bead+.17*rib-.56*block);
+      diffuseColor.rgb*=1.+finish;
+      roughnessFactor=clamp(.81-finish*.34,.57,.98);
+    }
   `).replace('#include <metalnessmap_fragment>',`
     #include <metalnessmap_fragment>
     metalnessFactor=mix(.03,.8,alloy);
   `);
 };
 
+// Moulded reflector prisms follow the lamp in model space. Keep the
+// bright running strip and darker housing separate at night.
+function lensFinish(shader) {
+  shader.vertexShader='varying vec3 lensPosition;\n'+shader.vertexShader.replace(
+    '#include <begin_vertex>','#include <begin_vertex>\n lensPosition=position;');
+  shader.fragmentShader='varying vec3 lensPosition;\n'+shader.fragmentShader.replace(
+    '#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      vec2 prism=vec2(lensPosition.z+abs(lensPosition.x),lensPosition.y)*vec2(115.,85.);
+      float detail=1.-smoothstep(.28,1.2,length(fwidth(prism)));
+      float textureGain=cos(prism.x*6.283)*cos(prism.y*6.283)*detail;
+      float lensEdge=pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),3.);
+      diffuseColor.rgb*=1.+.28*textureGain;
+      diffuseColor.rgb+=vec3(.085,.105,.122)*lensEdge;
+      roughnessFactor=.21+.058*textureGain;
+      totalEmissiveRadiance*=.31+.69*smoothstep(.05,.85,diffuseColor.r)+.11*textureGain;
+    `);
+}
 // Parked cars share two non-emissive lens materials even after sunset.
 const parkedLenses = {front: carMaterials.front.clone(), rear: carMaterials.rear.clone()};
+
+for(const lenses of [parkedLenses,carMaterials]) {
+  lenses.front.onBeforeCompile=lensFinish;
+  lenses.rear.onBeforeCompile=lensFinish;
+}
 
 export function setCarLightsNight(f) {
   carMaterials.front.emissiveIntensity = 1.2 * f;

@@ -1,5 +1,7 @@
 # Exteriores de Buceo
 
+[Detalle a nivel de calle, luces nocturnas y costo de los reflejos](detalle-a-pie/)
+
 [Luz de cielo, materiales y geometría visible en Alta y Ultra](profundidad-urbana/)
 
 [Playa, pretil, 47 frentes residenciales nuevos y mediciones de Ultra](terreno-y-luz/)

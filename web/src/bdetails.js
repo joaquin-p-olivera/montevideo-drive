@@ -1,5 +1,6 @@
 // Small building parts placed by the pipeline on the real LoD2.2 surfaces (see export_web.building_details):
 // street doors at the IM access points, rooftop machine rooms and water tanks, AC units, shop awnings.
+import { lampUniforms } from './lamplight.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toThree } from './world.js';
@@ -89,7 +90,21 @@ export function buildBuildingDetails(d) {
     ]);
     const pane = new THREE.BoxGeometry(1.7,2.5,.04).translate(0,1.25,.1);
     out.push(instanced(frame,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.4,metalness:.55}),lobbyDoors,atDoor));
-    out.push(instanced(pane,new THREE.MeshStandardMaterial({color:0x26343b,roughness:.09,metalness:.4}),lobbyDoors,atDoor));
+    const glazing=new THREE.MeshStandardMaterial({color:0x26343b,roughness:.09,metalness:.4});
+    glazing.onBeforeCompile=shader=>{
+      shader.uniforms.lobbyNight=lampUniforms.uLampNight;
+      shader.vertexShader='varying vec3 lobby;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        lobby=vec3(position.xy,fract(dot(instanceMatrix[3].xz,vec2(.317,.413))));
+      `);
+      shader.fragmentShader='uniform float lobbyNight; varying vec3 lobby;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        vec2 d=vec2(lobby.x*.91,lobby.y*.59-1.17);
+        float pool=max(0.,1.-dot(d,d));
+        totalEmissiveRadiance+=vec3(.22,.144,.077)*pool*pool*lobbyNight*lobby.z;
+      `);
+    };
+    out.push(instanced(pane,glazing,lobbyDoors,atDoor));
   }
   // rooftop machine rooms (stair/elevator housings)
   if (d.rooms.length) {

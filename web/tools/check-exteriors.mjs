@@ -84,3 +84,49 @@ for(let j=30; j<caps; j+=30){
   assert.equal(hp.getX(j-28),hp.getX(j+5));
 }
 assert.ok(hc.getX(12)>hc.getX(0));
+
+// The extra hardware must face outward on either side of an oblique street.
+const { Joinery }=await import('../src/joinery.js');
+const { SHUTTER }=await import('../src/exterior.js');
+const { Matrix4, Vector3 }=await import('three');
+for(const side of [-1,1]) {
+  const trim=new Joinery();
+  trim.baseline(10,12,5,.8,.6,side);
+  trim.front(2,0,.14,2,2.3,0x999999,SHUTTER);
+  const [frame,folds]=trim.meshes();
+  assert.equal(folds.count,Math.round(15*2.3));
+  for(const layer of [frame,folds]){
+    assert.ok(layer.userData.instanceLOD.near);
+    const m=new Matrix4(),v=new Vector3();
+    const a=layer.geometry.attributes.position;
+    for(let i=0;i<layer.count;i++){
+      layer.getMatrixAt(i,m);
+      assert.ok(m.determinant()>0);
+      for(let k=0;k<a.count;k++){
+        v.fromBufferAttribute(a,k).applyMatrix4(m);
+        const x=v.x-10,y=-v.z-12;
+        assert.ok(Math.abs(.8*x+.6*y-2)<1.0001);
+        assert.ok(v.y>=4.999 && v.y<=7.301);
+        if(layer===folds) assert.ok(side*(-.6*x+.8*y)>.14);
+      }
+    }
+  }
+}
+const slope=new Joinery();
+slope.baseline(0,0,4,1,0,-1,.12);
+slope.fence(2,.75,1.65);
+const [rails]=slope.meshes(),m=new Matrix4();
+rails.getMatrixAt(1,m);
+assert.ok(Math.abs(m.elements[13]-(4+1.2+.12*1.973))<1e-5);
+console.log('Shutter depth, placement, clearance and gate slope OK');
+
+// Crown shoots on a sloping clipped hedge, without filling the gate.
+const sprays=buildHouses({fences:[[0,0,1,3,0,1.3,2,1,1,1]],gates:[],garages:[]})
+  .find(m=>m.name==='hedge-sprays');
+assert.equal(sprays.userData.instanceLOD.near,true);
+assert.ok(sprays.count>10 && !sprays.castShadow);
+sprays.computeBoundingBox();
+assert.ok(sprays.boundingBox.min.x>0 && sprays.boundingBox.max.x<3);
+assert.ok(sprays.boundingBox.min.z>-.3 && sprays.boundingBox.max.z<.3);
+const heights=sprays.instanceMatrix.array;
+assert.ok(heights[16*(sprays.count-1)+13]-heights[13]>.2);

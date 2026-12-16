@@ -27,7 +27,10 @@ export function shopSpill(data,nx,ny,w,h,openings) {
       // with a narrow falloff along the plane of the storefront.
       const lateral=1-THREE.MathUtils.smoothstep(side,0,.48+forward*.95);
       const edge=THREE.MathUtils.smoothstep(forward,0,.44);
-      const energy=power*edge*lateral*(1-d2/(reach*reach))**2/(1+.14*d2);
+      // Larger windows reach farther across the footway. Retain the
+      // footprint cutoff and keep the spill behind each wall at zero.
+      const spread=.14-.064*THREE.MathUtils.smoothstep(width*height,1.8,7);
+      const energy=power*edge*lateral*(1-d2/(reach*reach))**2/(1+spread*d2);
       const p=(j*nx+i)*4;
       const value=Math.min(1,energy)*255;
       // Adjacent windows can overlap at a corner. Cap the combined energy.

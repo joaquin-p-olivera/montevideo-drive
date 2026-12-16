@@ -1,3 +1,4 @@
+import { InstanceCuller } from './cull.js';
 import { probeSurfaceCells } from './surface-cull.js';
 import * as THREE from 'three';
 import { bakedSky } from './baked-sky.js';
@@ -19,12 +20,16 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
   const pavement = new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x77746d,roughness:1}));
   pavement.rotation.x=-Math.PI/2;
   scene.add(pavement);
-  const selectors = [];
+  // The union of all six 90 m clip frusta is a box, not a sphere.
+  // Pack once for a complete capture, including objects behind the viewer.
+  const far=90;
+  const bounds=new THREE.OrthographicCamera(-far,far,far,-far,-far,far);
+  const local=new InstanceCuller();
   const target = () => new THREE.WebGLCubeRenderTarget(256,{
     generateMipmaps:true, minFilter:THREE.LinearMipmapLinearFilter,
   });
   let front=target(), back=target();
-  const cube = new THREE.CubeCamera(.35,90,back);
+  const cube = new THREE.CubeCamera(.35,far,back);
   const irradiance=streetIrradiance(ground,props,city);
   const stored=bakedSky(city,true);
   const uniforms = {
@@ -53,6 +58,7 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
       } else if (source.isInstancedMesh) {
         // The instance culler reorders finishData and exposedGlass in-place.
         copy.geometry=g.clone();
+        local.add(copy,{margin:0,maxDist:Infinity,fixedDistance:true});
       }
       scene.add(copy);
     }
@@ -65,26 +71,13 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
   // of the driving camera's frustum and near/far instance reordering.
   for (const mesh of props) {
     if (!['tree-crowns','tree-trunks'].includes(mesh.name) || mesh.userData.instanceLOD?.near!==false) continue;
-    const transforms=mesh.instanceMatrix.array.slice();
-    const colors=mesh.instanceColor?.array.slice();
     const copy=mesh.clone();
     copy.material=mesh.material.clone();
     copy.material.onBeforeCompile=mesh.material.onBeforeCompile;
-    copy.frustumCulled=false;
+    // Always use the light tree LOD in the cube, even at close range.
+    delete copy.userData.instanceLOD;
+    local.add(copy,{margin:0,maxDist:42,fixedDistance:true});
     scene.add(copy);
-    selectors.push(({x,z})=>{
-      let n=0;
-      for (let i=0;i<mesh.instanceMatrix.count;i++) {
-        const start=i*16;
-        if ((transforms[start+12]-x)**2+(transforms[start+14]-z)**2>42*42) continue;
-        copy.instanceMatrix.array.set(transforms.subarray(start,start+16),n*16);
-        if (colors) copy.instanceColor.array.set(colors.subarray(i*3,i*3+3),n*3);
-        n++;
-      }
-      copy.count=n;
-      copy.instanceMatrix.needsUpdate=true;
-      if (colors) copy.instanceColor.needsUpdate=true;
-    });
   }
   // Install once per shared near/far material, after copying the
   // vegetation for the reflection probe to prevent feedback.
@@ -134,7 +127,9 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
         dome.position.copy(cube.position);
       }
       pavement.position.set(cube.position.x,base,cube.position.z);
-      for (const select of selectors) select(cube.position);
+      bounds.position.copy(cube.position);
+      bounds.updateMatrixWorld();
+      local.update(bounds,0,true);
       cube.renderTarget=back;
       cube.updateMatrixWorld();
     }

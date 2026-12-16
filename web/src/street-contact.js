@@ -38,6 +38,10 @@ export function streetContact(city, props) {
   for (const {x,y} of props.furniture.bins) stamp(x,y,.65,210);
   for (const [x,y] of props.lamps) stamp(x,y,.48,160);
   const texture=new THREE.DataTexture(field,nx,ny,THREE.RedFormat);
+  // One nearest root per 2 m cell. Relative offsets keep the same
+  // quantized centre across cell boundaries without another full-size map.
+  const rw=Math.ceil(w/2),rh=Math.ceil(h/2);
+  texture.userData.roots=new THREE.DataTexture(new Uint8Array(rw*rh*4),rw,rh);
   texture.magFilter=THREE.LinearFilter;
   texture.minFilter=THREE.LinearMipmapLinearFilter;
   texture.generateMipmaps=true;
@@ -66,6 +70,22 @@ function brush(field,nx,ny,w,h) {
 
 // Complete the static contact map after pruning and survey corrections,
 // before the first upload and before culling starts to reorder instances.
+function rootStamp(texture,x,y,r,w,h) {
+  const {width,height,data}=texture.image;
+  const u=(x+w/2)*width/w, v=(y+h/2)*height/h;
+  for(let j=Math.max(0,Math.floor(v)-1);j<=Math.min(height-1,Math.floor(v)+1);j++) {
+    for(let i=Math.max(0,Math.floor(u)-1);i<=Math.min(width-1,Math.floor(u)+1);i++) {
+      const k=4*(j*width+i);
+      const dx=Math.round((u-i-.5)*80), dy=Math.round((v-j-.5)*80);
+      if(data[k+3] && (data[k]-128)**2+(data[k+1]-128)**2<=dx*dx+dy*dy) continue;
+      data[k]=dx+128;
+      data[k+1]=dy+128;
+      data[k+2]=Math.round(255*Math.min(.76,r+.28));
+      data[k+3]=255;
+    }
+  }
+}
+
 export function groundContacts(texture,ground,meshes,stops=[]) {
   const {data,width,height} = texture.image;
   const {stamp,segment} = brush(data,width,height,ground.w,ground.h);
@@ -80,6 +100,7 @@ export function groundContacts(texture,ground,meshes,stops=[]) {
       const x=e[i+12], y=-e[i+14];
       if (trunks || palms) {
         const r=palms ? mesh.userData.rootRadius : .105*Math.hypot(e[i],e[i+2]);
+        rootStamp(texture.userData.roots,x,y,r,ground.w,ground.h);
         stamp(x,y,r*2+1.18,85);
         stamp(x,y,r*1.8+.46,239);
       } else if (column || post) {
@@ -112,5 +133,6 @@ export function groundContacts(texture,ground,meshes,stops=[]) {
     }
     segment(x-.32*c-s,y-.32*s+c,x-.32*c+s,y-.32*s-c,1.18,99);
   }
+  texture.userData.roots.needsUpdate=true;
   texture.needsUpdate=true;
 }

@@ -1,0 +1,457 @@
+{
+  "ultra": {
+    "dobles": {
+      "control": "app.eye(-67,157,1.85,-54,167,3.6)",
+      "antes": {
+        "calls": 724,
+        "triangles": 6507428
+      },
+      "ahora": {
+        "calls": 730,
+        "triangles": 5569712
+      }
+    },
+    "porton": {
+      "control": "app.eye(-62.6,155.3,1.8,-74.5,147,3.4)",
+      "antes": {
+        "calls": 786,
+        "triangles": 5828659
+      },
+      "ahora": {
+        "calls": 794,
+        "triangles": 4895448
+      }
+    },
+    "porton_verdi": {
+      "control": "app.eye(403.05,374.2,1.74,400.9,377.9,1.6)",
+      "antes": {
+        "calls": 492,
+        "triangles": 2409748
+      },
+      "ahora": {
+        "calls": 498,
+        "triangles": 1438437
+      }
+    },
+    "porton_rivera": {
+      "control": "app.eye(194.26,380.78,1.74,191.63,386.17,1.6)",
+      "antes": {
+        "calls": 485,
+        "triangles": 2368690
+      },
+      "ahora": {
+        "calls": 493,
+        "triangles": 1435679
+      }
+    },
+    "celosia": {
+      "control": "app.eye(-57,148,2.3,-69,139,6.4)",
+      "antes": {
+        "calls": 781,
+        "triangles": 5733063
+      },
+      "ahora": {
+        "calls": 789,
+        "triangles": 4797182
+      }
+    },
+    "ladrillo": {
+      "control": "app.eye(367,346,2.4,377.8,335.5,5.8)",
+      "antes": {
+        "calls": 675,
+        "triangles": 3339777
+      },
+      "ahora": {
+        "calls": 690,
+        "triangles": 2342148
+      }
+    },
+    "183": {
+      "control": "app.eye(-439.61,443.89,2.1,-433.75,434.98,3.01)",
+      "antes": {
+        "calls": 753,
+        "triangles": 8253450
+      },
+      "ahora": {
+        "calls": 744,
+        "triangles": 7118010
+      }
+    },
+    "986": {
+      "control": "app.eye(254.44,88.37,2.15,243.32,84.71,6)",
+      "antes": {
+        "calls": 812,
+        "triangles": 5814296
+      },
+      "ahora": {
+        "calls": 818,
+        "triangles": 4783620
+      }
+    },
+    "tata": {
+      "control": "app.eye(-103,192,1.68,-95,182,2.55)",
+      "antes": {
+        "calls": 762,
+        "triangles": 5538198
+      },
+      "ahora": {
+        "calls": 766,
+        "triangles": 4588882
+      }
+    },
+    "locales": {
+      "control": "app.eye(-72,169.9,2.5,-80.9,163.4,2.8)",
+      "antes": {
+        "calls": 773,
+        "triangles": 5789211
+      },
+      "ahora": {
+        "calls": 781,
+        "triangles": 4848542
+      }
+    },
+    "vehiculo": {
+      "control": "app.eye(-72.55,167.75,1.42,-78.49,169.62,0.86)",
+      "antes": {
+        "calls": 735,
+        "triangles": 6086756
+      },
+      "ahora": {
+        "calls": 743,
+        "triangles": 5129304
+      }
+    },
+    "arbol": {
+      "control": "app.eye(-81.5,180,1.55,-80.44,187.66,5.3)",
+      "antes": {
+        "calls": 564,
+        "triangles": 4212656
+      },
+      "ahora": {
+        "calls": 568,
+        "triangles": 3325608
+      }
+    },
+    "troncos": {
+      "control": "app.eye(-80,181,1.55,-82,189,3.25)",
+      "antes": {
+        "calls": 590,
+        "triangles": 4154141
+      },
+      "ahora": {
+        "calls": 590,
+        "triangles": 3264645
+      }
+    },
+    "cordon": {
+      "control": "app.eye(255,59,1.2,244,53,0.65)",
+      "antes": {
+        "calls": 702,
+        "triangles": 4863621
+      },
+      "ahora": {
+        "calls": 708,
+        "triangles": 3829725
+      }
+    },
+    "asfalto": {
+      "control": "app.eye(-79,178,1.35,-85,187,0.28)",
+      "antes": {
+        "calls": 594,
+        "triangles": 4565592
+      },
+      "ahora": {
+        "calls": 594,
+        "triangles": 3673143
+      }
+    },
+    "auto": {
+      "control": "app.drive(113,-25,3.68,0)",
+      "antes": {
+        "calls": 632,
+        "triangles": 3436678
+      },
+      "ahora": {
+        "calls": 635,
+        "triangles": 2450617
+      }
+    },
+    "altura": {
+      "control": "app.eye(-46,114,48,-101,216,6)",
+      "antes": {
+        "calls": 503,
+        "triangles": 5378844
+      },
+      "ahora": {
+        "calls": 503,
+        "triangles": 4444363
+      }
+    },
+    "1722182624999780": {
+      "control": "app.eye(-106,214,1.7,-115.0,224.72,1.7)",
+      "antes": {
+        "calls": 616,
+        "triangles": 4307413
+      },
+      "ahora": {
+        "calls": 618,
+        "triangles": 3402645
+      }
+    },
+    "944217058411599": {
+      "control": "app.eye(-97,198,1.7,-91.31,185.21,1.7)",
+      "antes": {
+        "calls": 762,
+        "triangles": 5213722
+      },
+      "ahora": {
+        "calls": 766,
+        "triangles": 4280620
+      }
+    },
+    "1379657237250733": {
+      "control": "app.eye(207,373,1.7,220.07,378.02,1.7)",
+      "antes": {
+        "calls": 663,
+        "triangles": 4171748
+      },
+      "ahora": {
+        "calls": 672,
+        "triangles": 3174472
+      }
+    },
+    "lluvia": {
+      "control": "app.weather('wet',19);app.eye(60,-12,2,43,11,2.1)",
+      "antes": {
+        "calls": 875,
+        "triangles": 8357508
+      },
+      "ahora": {
+        "calls": 887,
+        "triangles": 7288087
+      }
+    },
+    "tata_wet": {
+      "control": "app.weather('wet',12);app.eye(-103,192,1.68,-95,182,2.55)",
+      "antes": {
+        "calls": 910,
+        "triangles": 6305192
+      },
+      "ahora": {
+        "calls": 915,
+        "triangles": 5299777
+      }
+    },
+    "locales_night": {
+      "control": "app.weather('clear',22);app.eye(-72,169.9,2.5,-80.9,163.4,2.8)",
+      "antes": {
+        "calls": 780,
+        "triangles": 5799374
+      },
+      "ahora": {
+        "calls": 788,
+        "triangles": 4861440
+      }
+    },
+    "944217058411599_night": {
+      "control": "app.weather('clear',22);app.eye(-97,198,1.7,-91.31,185.21,1.7)",
+      "antes": {
+        "calls": 768,
+        "triangles": 5223343
+      },
+      "ahora": {
+        "calls": 772,
+        "triangles": 4292805
+      }
+    },
+    "porton_verdi_night": {
+      "control": "app.weather('clear',22);app.eye(403.05,374.2,1.74,400.9,377.9,1.6)",
+      "antes": {
+        "calls": 500,
+        "triangles": 2416090
+      },
+      "ahora": {
+        "calls": 506,
+        "triangles": 1445290
+      }
+    },
+    "vehiculo_night": {
+      "control": "app.weather('clear',22);app.eye(-72.55,167.75,1.42,-78.49,169.62,0.86)",
+      "antes": {
+        "calls": 742,
+        "triangles": 6096164
+      },
+      "ahora": {
+        "calls": 750,
+        "triangles": 5141381
+      }
+    },
+    "noche_seca": {
+      "control": "app.weather('clear',23.75);app.hour(23.75);app.eye(-89,191,2,-85,210,2.3)",
+      "antes": {
+        "calls": 569,
+        "triangles": 4299511
+      },
+      "ahora": {
+        "calls": 569,
+        "triangles": 3402320
+      }
+    },
+    "seto": {
+      "control": "app.eye(-8.2,70.6,1.66,-10.39,68.74,1.35)",
+      "antes": {
+        "calls": 751,
+        "triangles": 4305209
+      },
+      "ahora": {
+        "calls": 757,
+        "triangles": 3404848
+      }
+    },
+    "seto_frente": {
+      "control": "app.eye(-5.6,71.9,1.8,-10.38,68.74,2.2)",
+      "antes": {
+        "calls": 770,
+        "triangles": 4593750
+      },
+      "ahora": {
+        "calls": 779,
+        "triangles": 3692169
+      }
+    },
+    "dobles_night": {
+      "control": "app.weather('clear',22);app.eye(-67,157,1.85,-54,167,3.6)",
+      "antes": {
+        "calls": 734,
+        "triangles": 6509289
+      },
+      "ahora": {
+        "calls": 740,
+        "triangles": 5575716
+      }
+    },
+    "vidriera_mojada": {
+      "control": "app.weather('wet',22);app.eye(-103,192,1.68,-95,182,2.55)",
+      "antes": {
+        "calls": 916,
+        "triangles": 6316117
+      },
+      "ahora": {
+        "calls": 921,
+        "triangles": 5313290
+      }
+    }
+  },
+  "high": {
+    "dobles": {
+      "control": "app.eye(-67,157,1.85,-54,167,3.6)",
+      "antes": {
+        "calls": 563,
+        "triangles": 4571908
+      },
+      "ahora": {
+        "calls": 569,
+        "triangles": 4347766
+      }
+    },
+    "porton_verdi": {
+      "control": "app.eye(403.05,374.2,1.74,400.9,377.9,1.6)",
+      "antes": {
+        "calls": 475,
+        "triangles": 1612668
+      },
+      "ahora": {
+        "calls": 484,
+        "triangles": 1455605
+      }
+    },
+    "183": {
+      "control": "app.eye(-439.61,443.89,2.1,-433.75,434.98,3.01)",
+      "antes": {
+        "calls": 606,
+        "triangles": 6299202
+      },
+      "ahora": {
+        "calls": 609,
+        "triangles": 6088488
+      }
+    },
+    "vehiculo": {
+      "control": "app.eye(-72.55,167.75,1.42,-78.49,169.62,0.86)",
+      "antes": {
+        "calls": 555,
+        "triangles": 4078583
+      },
+      "ahora": {
+        "calls": 561,
+        "triangles": 3845827
+      }
+    },
+    "arbol": {
+      "control": "app.eye(-81.5,180,1.55,-80.44,187.66,5.3)",
+      "antes": {
+        "calls": 540,
+        "triangles": 3312328
+      },
+      "ahora": {
+        "calls": 546,
+        "triangles": 3083304
+      }
+    },
+    "galeria": {
+      "control": "app.eye(-133,253,2,-113,244,3)",
+      "antes": {
+        "calls": 667,
+        "triangles": 5179665
+      },
+      "ahora": {
+        "calls": 673,
+        "triangles": 4964521
+      }
+    },
+    "auto": {
+      "control": "app.drive(113,-25,3.68,0)",
+      "antes": {
+        "calls": 485,
+        "triangles": 2172868
+      },
+      "ahora": {
+        "calls": 488,
+        "triangles": 1988601
+      }
+    },
+    "altura": {
+      "control": "app.eye(-46,114,48,-101,216,6)",
+      "antes": {
+        "calls": 489,
+        "triangles": 4817251
+      },
+      "ahora": {
+        "calls": 489,
+        "triangles": 4549418
+      }
+    },
+    "locales_night": {
+      "control": "app.hour(22);app.eye(-72,169.9,2.5,-80.9,163.4,2.8)",
+      "antes": {
+        "calls": 598,
+        "triangles": 3821965
+      },
+      "ahora": {
+        "calls": 604,
+        "triangles": 3601565
+      }
+    },
+    "noche_seca": {
+      "control": "app.weather('clear',23.75);app.hour(23.75);app.eye(-89,191,2,-85,210,2.3)",
+      "antes": {
+        "calls": 558,
+        "triangles": 3601031
+      },
+      "ahora": {
+        "calls": 558,
+        "triangles": 3382422
+      }
+    }
+  }
+}

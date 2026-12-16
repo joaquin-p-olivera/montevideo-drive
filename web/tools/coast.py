@@ -86,6 +86,9 @@ def bearing(x, y, degrees):
 # Rounded Mapillary positions in local east/north metres, looking along
 # the recorded bearing. Camera height and pitch are approximate.
 STREET_VIEWS = {
+    "1722182624999780": bearing(-106, 214, 320),
+    "944217058411599": bearing(-97, 198, 156),
+    "1379657237250733": bearing(207, 373, 69),
     "1576331924183466": bearing(69, -39, 238),
     "1660948282149690": bearing(123, -29, 56),
     "1691680989272659": bearing(149, 6, 243),
@@ -94,6 +97,9 @@ STREET_VIEWS = {
 
 
 ENTRANCES = {
+    "seto": eye(-8.2,70.6,1.66,-10.39,68.74,1.35),
+    "seto_frente": eye(-5.6,71.9,1.8,-10.38,68.74,2.2),
+    "vidriera_mojada": "app.weather('wet',22);" + eye(-103,192,1.68,-95,182,2.55),
     "noche_seca": "app.weather('clear',23.75);app.hour(23.75);" + eye(-89,191,2,-85,210,2.3),
     "86": eye(-493.90, 439.07, 2.1, -485.56, 443.97, 1.68),
     "183": eye(-439.61, 443.89, 2.1, -433.75, 434.98, 3.01),
@@ -138,6 +144,8 @@ def capture(root, out, district=False):
         for name, control in VIEWS.items():
             data, info = page.evaluate("()=>{" + control + """
                 ;return [document.querySelector('#app canvas').toDataURL(),app.info()]}""")
+            if name.endswith("_night") or name == "vidriera_mojada":
+                assert float(page.locator("#time").input_value()) == 22, name
             path = out / (name + ".png")
             path.write_bytes(base64.b64decode(data.split(",")[1]))
             if info["calls"] <= 1 or max(ImageStat.Stat(Image.open(path)).stddev) < 2:
@@ -164,8 +172,12 @@ if __name__ == "__main__":
         poses = {**{k: eye(*v) for k,v in CAMERAS.items()}, **FRONTS, **DISTRICT,
                  **ENTRANCES, **STREET_VIEWS,
                  "altura": eye(-46, 114, 48, -101, 216, 6),
-                 "palmas": VIEWS["palmas"]}
+                 "cordon": VIEWS["cordon"], "palmas": VIEWS["palmas"]}
         for key in ("ladrillo", "galeria", "tata", "986"):
             poses[key + "_wet"] = "app.weather('wet',12);" + poses[key]
+        # High quality ignores weather controls, including their hour.
+        night = "app.weather('clear',22);" if os.getenv("PE_QUALITY", "ultra") == "ultra" else "app.hour(22);"
+        for key in ("locales", "porton_verdi", "tata", "944217058411599", "vehiculo", "dobles"):
+            poses[key + "_night"] = night + poses[key]
         VIEWS = {name: poses[name] for name in names}
     capture(args.public, args.out, args.district)

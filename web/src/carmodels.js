@@ -108,10 +108,31 @@ function strip(first, second, flip, color = WHITE) {
   return part(g, color);
 }
 
+// Store the same tyre coordinates on fixed and rolling wheels. The
+// tread rotates with the wheel and cannot slide along the asphalt.
+function rubberCoordinates(geometry,parts) {
+  const data=new Int16Array(geometry.attributes.position.count*3);
+  let offset=0;
+  for(const part of parts) {
+    const p=part.attributes.position, origin=part.userData.tyreOrigin;
+    if(origin) {
+      const [x,r,z,side]=origin;
+      for(let i=0;i<p.count;i++) {
+        const j=offset+3*i;
+        data[j]=Math.round((p.getX(i)-x)/r*32767);
+        data[j+1]=Math.round((p.getY(i)-r)/r*32767);
+        data[j+2]=Math.round((p.getZ(i)-z)*side*250000);
+      }
+    }
+    offset+=3*p.count;
+  }
+  geometry.setAttribute('rubberCoord',new THREE.BufferAttribute(data,3,true));
+}
+
 function wheel(body, x, z, r, side, near) {
   const disc = (radius, width, offset, color, segments = near ? 28 : 12) => {
     // Only the exposed face of a rotor or hub is visible behind the rim.
-    if(near && width<=.014) {
+    if(width<=.014) {
       const face=new THREE.CircleGeometry(radius,segments);
       if(side<0) face.rotateY(Math.PI);
       body.push(part(face.translate(x,r,z+side*(offset+width/2)),color));
@@ -129,6 +150,7 @@ function wheel(body, x, z, r, side, near) {
     const rubber=new THREE.LatheGeometry(profile.map(([f,d])=>new THREE.Vector2(r*f,d)),20);
     rubber.rotateX(side*Math.PI/2).translate(x,r,z);
     const tyre=part(rubber,[.022,.023,.024]);
+    tyre.userData.tyreOrigin=[x,r,z,side];
     const p=tyre.attributes.position;
     for(let i=0;i<p.count;i++) {
       const d=Math.abs(p.getZ(i)-z);
@@ -613,6 +635,7 @@ export function buildCarModel(type, near = true) {
     const rolling=[];
     wheel(rolling,0,0,t.r,1,true);
     const tyre=mergeGeometries(rolling).translate(0,-t.r,0);
+    rubberCoordinates(tyre,rolling);
     const chassis=mergeGeometries(body);
     roundCorners(chassis,t);
     Object.defineProperty(result,'running',{value:{wheel:tyre,chassis,radius:t.r}});
@@ -620,6 +643,7 @@ export function buildCarModel(type, near = true) {
   body.push(...fixedWheels);
   for (const [name, parts] of Object.entries({ paint, glass, body, front, rear, plate }))
     result[name] = mergeGeometries(parts);
+  if(near) rubberCoordinates(result.body,body);
   // Signed metric distances interpolate across the original curved skin.
   // Only the door panels carry seams. Give the hood and distant LOD a
   // constant outside value, without additional strips above the paint.

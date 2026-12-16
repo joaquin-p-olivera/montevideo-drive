@@ -15,8 +15,8 @@ export class InstanceCuller {
     this.t = 0;
   }
 
-  add(mesh, { margin = 15, maxDist = 380 } = {}) {
-    if (!mesh || !mesh.isInstancedMesh || (mesh.count < 32 && !mesh.userData.instanceLOD)) return;
+  add(mesh, { margin = 15, maxDist = 380, fixedDistance = false } = {}) {
+    if (!mesh || !mesh.isInstancedMesh || (mesh.count < 32 && !mesh.userData.instanceLOD && !fixedDistance)) return;
     // Custom attributes (facade finishes, sign atlas rows) follow the same
     // permutation as transforms. Preserve original order across camera moves.
     const attributes = Object.values(mesh.geometry.attributes).filter(a => a.isInstancedBufferAttribute);
@@ -36,7 +36,7 @@ export class InstanceCuller {
     mesh.frustumCulled = false;
     this.lastView = null;
     const packed=new Int32Array(n).fill(-1);
-    this.items.push({ mesh, n, src, col, streams, radius, margin, maxDist, packed });
+    this.items.push({ mesh, n, src, col, streams, radius, margin, maxDist, fixedDistance, packed });
   }
 
   update(camera, dt, force = false) {
@@ -56,7 +56,7 @@ export class InstanceCuller {
       const { mesh, n, src, col, streams, radius } = it;
       const dst = mesh.instanceMatrix.array, dcol = mesh.instanceColor ? mesh.instanceColor.array : null;
       const lod = mesh.userData.instanceLOD;
-      const lim = reach(it.maxDist), lim2 = lim * lim;
+      const lim = it.fixedDistance ? it.maxDist : reach(it.maxDist), lim2 = lim * lim;
       let k = 0, changed = false;
       for (let i = 0; i < n; i++) {
         const o = i * 16;

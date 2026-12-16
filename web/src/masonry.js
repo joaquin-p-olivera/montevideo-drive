@@ -17,6 +17,15 @@ export function masonryWeather(shader) {
       return mix(mix(wallHash(q),wallHash(q+vec2(1.,0.)),f.x),
                  mix(wallHash(q+vec2(0.,1.)),wallHash(q+1.),f.x),f.y);
     }
+    // brick_wall_02 is an sRGB texture. Three already samples it in
+    // linear light. Divide by the measured linear mean of the scan so
+    // its firing pattern can be reused with each front's own base tint.
+    vec3 firedBrick(vec3 base,vec3 scan) {
+      vec3 gain=clamp(scan/vec3(.38921,.30560,.20833),.17,2.7);
+      float lime=smoothstep(.39,.59,scan.g)*smoothstep(.22,.40,scan.b);
+      vec3 clay=mix(base,vec3(dot(base,vec3(.2126,.7152,.0722))),.14)*mix(vec3(1.),gain,.84);
+      return mix(clay,vec3(.45,.395,.327),.54*lime);
+    }
     // Height above the facade datum, in metres. Capillary moisture on
     // porous surfaces persists near grade. Rain extends unevenly up the wall.
     float dampFinish(inout vec3 albedo, vec3 point, float h, float porosity) {
@@ -34,4 +43,27 @@ export function masonryWeather(shader) {
       return saturation;
     }
   `+shader.fragmentShader;
+}
+
+// Sloped parcel walls have UV.x in metres and UV.y from footing to cap.
+// Retain the municipal colour while separating the sill and runoff zones.
+export function boundaryFinish(material) {
+  material.defines.USE_UV='';
+  material.onBeforeCompile=shader=>{
+    masonryWeather(shader);
+    shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      vec3 atWall=cameraPosition-vViewPosition*mat3(viewMatrix);
+      float speckle=wallPatchAt(vec2(vUv.x*28.,vUv.y*24.))-.5;
+      float face=1.-abs((normalize(vNormal)*mat3(viewMatrix)).y);
+      float streak=wallPatchAt(vec2(vUv.x*3.4,vUv.y*.67));
+      float run=smoothstep(.54,.92,streak)*smoothstep(.04,1.,vUv.y);
+      float top=smoothstep(.89,.98,vUv.y);
+      float local=1.-smoothstep(8.,32.,length(vViewPosition));
+      float wetness=dampFinish(diffuseColor.rgb,atWall,mix(1.,vUv.y,face),.84);
+      diffuseColor.rgb*=1.+.27*local*speckle+face*(.1*top-.32*run-.23*(1.-smoothstep(0.,.45,vUv.y)));
+      roughnessFactor=clamp(.83+.13*local*speckle-.25*wetness,.47,1.);
+    `);
+  };
+  return material;
 }

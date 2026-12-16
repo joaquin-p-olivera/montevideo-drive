@@ -113,7 +113,7 @@ uniform vec2 uLampHeight;
 uniform vec3 uLampColor;
 uniform float uLampNight;
 `;
-const FRAGMENT_BODY = `
+const fragmentBody = pavement => `
   if (uLampNight > 0.001) {
     // three.js (x, y, z) is local (x, z, -y)
     vec2 lampUv = (vec2(vLampWorld.x, -vLampWorld.z) - uLampArea.xy) / uLampArea.zw;
@@ -126,6 +126,13 @@ const FRAGMENT_BODY = `
     vec3 spill = lampTexel.b*vec3(1.,.55,.23)+lampTexel.a*vec3(.74,.83,1.);
     float shopFacing = .58+.42*max(vLampUp,0.);
     totalEmissiveRadiance += diffuseColor.rgb*spill*(1.42*spillHeight*shopFacing*uLampNight);
+    ${pavement ? `
+      // Broad wet highlights under the same openings and lamps as the
+      // diffuse spill. Reuse the road film and existing atlas lookup.
+      float grazing = 1.-clamp(roadEye.y,0.,1.);
+      float sheen = (.04*uWet+.21*film)*grazing*grazing*max(vLampUp,0.);
+      totalEmissiveRadiance += (spill+.27*uLampColor*lampTexel.r)*sheen*spillHeight*uLampNight;
+    ` : ''}
     float lampAmount = lampTexel.r * lampTexel.r * 1.8 + lampTexel.r * 0.35;
     totalEmissiveRadiance += diffuseColor.rgb * uLampColor * lampAmount * lampFall * lampFacing * uLampNight;
   }`;
@@ -147,7 +154,7 @@ export function attachLampLight(scene) {
         if (!shader.fragmentShader.includes('#include <emissivemap_fragment>')) return;
         Object.assign(shader.uniforms, lampUniforms);
         shader.vertexShader = VERTEX_DECL + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>' + VERTEX_BODY);
-        shader.fragmentShader = FRAGMENT_DECL + shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + FRAGMENT_BODY);
+        shader.fragmentShader = FRAGMENT_DECL + shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + fragmentBody(m.userData.pavement));
       };
       m.customProgramCacheKey = () => (hadKey ? hadKey() : prevKey) + '|lamp-light';
       m.needsUpdate = true;
