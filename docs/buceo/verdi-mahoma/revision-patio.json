@@ -1,0 +1,37 @@
+{
+  "render": "706a2f8",
+  "Ultra": {
+    "v_jardin": {
+      "control": "app.eye(20.45,157.24,1.7,29.39,150.16,2.9)",
+      "frame": 80,
+      "calls": 784,
+      "triangles": 3618698,
+      "points": 0,
+      "lines": 3586
+    },
+    "v_cruce": {
+      "control": "app.eye(36.35,167.7,1.7,43.9,184.43,2.9)",
+      "frame": 98,
+      "calls": 601,
+      "triangles": 3486415,
+      "points": 0,
+      "lines": 1793
+    },
+    "323513539132215": {
+      "control": "app.eye(13,149,1.7,23.24,158.55,1.7)",
+      "frame": 117,
+      "calls": 726,
+      "triangles": 5041514,
+      "points": 0,
+      "lines": 3586
+    },
+    "m_oeste": {
+      "control": "app.eye(19.71,53.64,1.7,42.93,55.83,4.5)",
+      "frame": 136,
+      "calls": 717,
+      "triangles": 4131521,
+      "points": 0,
+      "lines": 3586
+    }
+  }
+}
