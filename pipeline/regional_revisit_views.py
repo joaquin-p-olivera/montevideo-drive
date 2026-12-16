@@ -5,6 +5,7 @@ import math
 import numpy as np
 from shapely import box
 
+from regional_adaptive_recovery import latest, supplement
 import regional_mapillary as survey
 from regional_world import require
 import world_grid
@@ -25,7 +26,7 @@ def inventory(bounds, token, refine):
     return images, truncated
 
 
-def choose(positions, visible, limit):
+def choose(positions, visible, limit, initial=()):
     """Cover a wall only with a pair separated by >= 2 m. Reuse shared views."""
     options = defaultdict(list)
     for key in sorted(visible):
@@ -42,7 +43,8 @@ def choose(positions, visible, limit):
             for second in ordered[i+1:]:
                 if math.dist(positions[first], positions[second]) >= 2:
                     pairs[first, second].add(wall)
-    chosen, covered = set(), set()
+    chosen = set(initial)
+    covered = {wall for pair, walls in pairs.items() if set(pair) <= chosen for wall in walls}
     while len(chosen) < limit:
         best, rank = None, None
         for pair, walls in pairs.items():
@@ -63,8 +65,15 @@ def choose(positions, visible, limit):
     return sorted(chosen), len(covered)
 
 
-def select(images, excluded, nearby, targets, obstacles, limit):
+def select(images, excluded, nearby, targets, obstacles, limit, checks=None, retry=False):
     positions, visible = {}, {}
+    # A tree or corner can hide the midpoint of a long wall. Try both half
+    # segments after an unproductive pass. Actual 3-D sampling stays unchanged.
+    probes = [targets]
+    if retry:
+        indices, a, b, normals = targets
+        mid = (a+b)*.5
+        probes.extend([(indices, a, mid, normals), (indices, mid, b, normals)])
     for key, item in images.items():
         if key in excluded:
             continue
@@ -73,10 +82,22 @@ def select(images, excluded, nearby, targets, obstacles, limit):
         if (xy is None or world_grid.tile_id(*world_grid.tile_at(*xy)) not in nearby
                 or not isinstance(heading, (int,float)) or not math.isfinite(heading)):
             continue
-        hits = survey.visible_candidates(item, xy, targets, obstacles)
+        hits = set()
+        for probe in probes:
+            hits.update(survey.visible_candidates(item, xy, probe, obstacles))
         if hits:
             positions[key], visible[key] = xy, hits
-    return choose(positions, visible, limit)
+    if not checks and not retry:
+        return choose(positions, visible, limit)
+    checks = checks or {}
+    missing = {key: walls-checks.keys() for key, walls in visible.items()}
+    # Reserve space for new coverage, then fill any unspent budget with pairs.
+    initial, _ = choose(positions, missing, max(0, min(limit//2, limit-3)))
+    chosen = set(initial)
+    supplement(images, positions, visible, {k: latest(w) for k,w in checks.items()}, chosen, limit)
+    if retry and len(chosen) < limit:
+        supplement(images, positions, missing, dict.fromkeys(targets[0], ""), chosen, limit)
+    return choose(positions, missing, limit, chosen)
 
 
 def measure(root, tiles, buildings, sid, limit, token, prior, targets, excluded, refine):

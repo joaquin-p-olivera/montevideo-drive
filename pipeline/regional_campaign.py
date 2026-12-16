@@ -159,6 +159,9 @@ def combine(plan, prior, buildings, folder):
     result = {"kind": "regional-wall-observations", "schemaVersion": 1, "worldRevision": plan["worldRevision"],
               "crs": GRID["crs"], "source": "Mapillary", "priorRevision": plan["priorRevision"],
               "tiles": previous["tiles"] + reports}
+    for key in ("colorChecks", "revisitHistory"):
+        if key in previous:
+            result[key] = previous[key]
     for key in ("walls", "buildings"):
         result[key] = previous[key] + [row for part in parts.values() for row in part[key]]
     result = seal(result)

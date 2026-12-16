@@ -25,7 +25,7 @@ def excluded_images(prior):
             | set(prior.get("revisitHistory", [])))
 
 
-def plan(folder, prior, tiles, revision, limit, start, take):
+def plan(folder, prior, tiles, revision, limit, start, take, include_limited=False):
     index = read(folder/"index.json")
     seed = campaign.campaign(index, prior, tiles, revision, limit)
     require(2 <= limit <= 48 and all(t["surveyed"] for t in index["tiles"]), "Finish the first pass first")
@@ -44,9 +44,15 @@ def plan(folder, prior, tiles, revision, limit, start, take):
         require(len(missing) == t["missingPhotos"], "Inconsistent coverage")
         # A retained measurement on a non-street wall is never overwritten.
         targets[sid] = missing-known
+        if include_limited:
+            limited = {w["wallId"] for w in walls if w.get("appearance", {}).get("confidence") == "limited"}
+            require(limited <= known and limited.isdisjoint(prior.get("colorChecks", {})), "Stale color targets")
+            targets[sid].update(limited)
         if targets[sid]:
             owners.append({"id": sid, "targets": len(targets[sid]), "empty": not t["measuredTints"],
                            "refine": sources[sid]["truncated"]})
+            if include_limited:
+                owners[-1].update(limited=len(limited), missing=len(targets[sid])-len(limited))
     owners.sort(key=lambda r: (-r["targets"], not r["refine"], r["id"]))
     # Reserve one early slot for a zero-yield owner, then continue by remaining gaps.
     empty = next((i for i,r in enumerate(owners) if r["empty"]), None)
@@ -118,6 +124,15 @@ def review(index, folder, owners, dest):
     return stats
 
 
+def offline_plan(current, archived, expected):
+    """Verify an explicitly pinned historical plan for read-only replay, never a live resume."""
+    body = {k:v for k,v in archived.items() if k != "revision"}
+    require(archived["revision"] == expected == digest(encoded(body)), "Wrong archived plan")
+    require({**current, "scripts": archived["scripts"], "revision": expected} == archived,
+            "Archived inputs or targets changed")
+    return archived
+
+
 def run(args):
     regional_archive.verify_world(args.world, args.revision)
     world = read(args.world/"world.json")
@@ -127,12 +142,19 @@ def run(args):
     cached = survey.previous(prior, args.revision, owners)
     before, frozen, targets, selected = plan(args.index, prior, tiles, args.revision,
                                              args.limit, args.start, args.take)
+    if args.offline_plan:
+        require(not args.live and not args.plan_only, "Offline replay only")
+        require(len(args.offline_plan) == 64 and all(c in "0123456789abcdef" for c in args.offline_plan),
+                "Expected a plan digest")
+        archived = read(args.state/args.offline_plan/"plan.json")
+        frozen = offline_plan(frozen, archived, args.offline_plan)
     excluded = excluded_images(prior)
     refine = {r["id"]: r["refine"] for r in frozen["owners"]}
     state = args.state/frozen["revision"]
     require(not args.out.exists(), "Choose a fresh destination")
-    state.mkdir(parents=True, exist_ok=True)
-    campaign.atomic(state/"plan.json", frozen)
+    if not args.offline_plan:
+        state.mkdir(parents=True, exist_ok=True)
+        campaign.atomic(state/"plan.json", frozen)
     status = {"plan": frozen["revision"], "batches": len(frozen["batches"]), "selectedOwners": selected,
               "excludedImages":len(excluded), "before":before["totals"], "targets":sum(map(len, targets.values()))}
     token = os.environ.pop("MAPILLARY_ACCESS_TOKEN", None) if args.live else None
@@ -161,7 +183,8 @@ def run(args):
         if not args.plan_only:
             parts = {sid:campaign.checkpoint(state, frozen, sid, owners) for sid in selected}
             missing = [sid for sid,part in parts.items() if not part]
-            campaign.atomic(state/"missing.json", missing)
+            if not args.offline_plan:
+                campaign.atomic(state/"missing.json", missing)
             require(not missing, f"Incomplete owner receipts: {missing}")
             combined = collect(prior, owners, parts, set(selected), targets, excluded)
             folder = dest/"index"
@@ -196,6 +219,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--live", action="store_true")
     mode.add_argument("--plan-only", action="store_true")
+    mode.add_argument("--offline-plan", help="Pinned historical plan SHA-256 for read-only replay")
     run(parser.parse_args())
 
 

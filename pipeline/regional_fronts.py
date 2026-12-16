@@ -9,6 +9,7 @@ import time
 import numpy as np
 import shapely
 
+import regional_adaptive_recovery as recovery
 import regional_archive
 import regional_facades
 from regional_fronts_geometry import Scene
@@ -66,6 +67,7 @@ def plan(tiles, source):
 
 def inventory(scene, revision, cache, out, prior=None):
     measured = regional_mapillary.previous(prior, revision, scene.buildings) if prior is not None else {}
+    checks = recovery.validated_checks(prior) if prior else {}
     source = prior["revision"] if prior is not None else None
     surveyed = {t["tile"] for t in prior["tiles"]} if prior else set()
     cache.mkdir(parents=True, exist_ok=True)
@@ -98,6 +100,8 @@ def inventory(scene, revision, cache, out, prior=None):
                 require(photo["buildingId"] == row["id"] and photo["endpoints"] == front["endpoints"],
                         "Wrong wall observation")
                 front["appearance"] = {k: photo[k] for k in ("estimatedMaterial", "tintSRGB", "confidence")}
+                if wid in checks:
+                    front["appearance"]["confidence"] = "higher"
                 front["candidates"] = photo.get("openings", [])
                 candidates.update(x["kind"] for x in front["candidates"])
                 totals["measuredTints"] += 1

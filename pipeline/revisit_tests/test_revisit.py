@@ -9,6 +9,17 @@ from regional_campaign import seal, atomic, digest, encoded, GRID
 
 
 class Revisit(unittest.TestCase):
+    def test_read_only_fixture_pins_archive_and_matches_current_inputs(self):
+        old = seal(dict(scripts=["a"], seed="seed", owners=["s"]))
+        current = seal(dict(scripts=["b"], seed="seed", owners=["s"]))
+        self.assertEqual(revisit.offline_plan(current, old, old["revision"]), old)
+        for changed in (dict(seed="other"), dict(owners=["t"])):
+            with self.assertRaises(ValueError):
+                revisit.offline_plan(dict(current, **changed), old, old["revision"])
+        for bad in (current, dict(old, scripts=["tampered"])):
+            with self.assertRaises(ValueError):
+                revisit.offline_plan(current, bad, old["revision"])
+
     def test_pair_coverage_and_budget(self):
         pos = {"x":(0,0), "y":(3,0), "z":(6,0)}
         visible = {"x":{1,2}, "y":{1,2,3}, "z":{3}}

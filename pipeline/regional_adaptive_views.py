@@ -1,6 +1,5 @@
 """Bounded dense-street inventory and multi-view facade evidence. No image persistence."""
 from collections import Counter, defaultdict, deque
-from datetime import datetime, timezone
 from itertools import combinations
 import math
 from urllib.parse import urlencode
@@ -8,6 +7,7 @@ from urllib.parse import urlencode
 import numpy as np
 from shapely import box
 
+import regional_adaptive_recovery as recovery
 import regional_facade_ai as ai
 import regional_facade_ai_rectified as rectified
 import regional_mapillary as survey
@@ -59,12 +59,6 @@ def inventory(bounds, token, budget, depth=4):
     unresolved += len(queue)
     return images, {"pages": pages, "subdivisions": subdivided, "maxDepth": max(depths),
                     "unresolved": unresolved, "duplicates": duplicates, "uniqueImages": len(images)}
-
-
-def capture_day(stamp):
-    if type(stamp) in (float, int) and 0 < stamp < 4102444800000:
-        return datetime.fromtimestamp(stamp/1000, timezone.utc).date()
-    return None
 
 
 def material_vote(sample):
@@ -134,9 +128,12 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     bounds = (w-45, s-45, e+45, n+45)
     nearby = {key:t for key,t in tiles.items() if box(*bounds).intersects(box(*t["bounds"]))}
     terrain = survey.Terrain(root, nearby.values())
-    images, coverage = inventory(bounds, token, plan["pageLimit"])
+    old = {w["wallId"]: w for w in prior}
+    checks = {k: old[wid] for k, wid in focus.items() if wid in old}
+    policy = plan.get("search", {}).get(sid, {"pages": plan["pageLimit"], "depth": 4})
+    images, coverage = inventory(bounds, token, policy["pages"], policy["depth"])
     keys, paired = revisit.select(images, excluded, nearby, (indices, a[indices], b[indices], normals[indices]),
-                                  scene[-1], plan["photoLimit"])
+                                  scene[-1], plan["photoLimit"], checks, policy.get("retry", False))
     frames = {}
     skipped, observations, neural = Counter(), defaultdict(list), defaultdict(list)
     analyzed = []
@@ -152,7 +149,7 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
             continue
         key = str(meta["id"])
         analyzed.append(key)
-        day = capture_day(meta.get("captured_at"))
+        day = recovery.capture_day(meta.get("captured_at"))
         calibrated = bool(meta.get("computed_rotation"))
         for k, chroma, rel, samples, brick in survey.measure(cam, image, scene):
             if k not in focus:
@@ -161,7 +158,7 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
             row = {"id": key, "xy": cam.c[:2], "chroma": chroma, "rel": rel, "samples": samples,
                    "brick": brick, "date": day, "captured_at": meta.get("captured_at"), "rotation": calibrated}
             observations[k].append(row)
-            if day is None or not calibrated:
+            if k in checks or day is None or not calibrated:
                 continue
             wall = fronts[wid]
             patch = wall_projection(cam, wall, scene[-1])
@@ -178,9 +175,14 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
                 frames[key] = (cam, image, day)
     require(not keys or analyzed or set(skipped) <= {"unsupported-camera", "calibration", "unknown-ground"},
             "No usable downloads")
+    confirmed = {}
+    for k, wall in checks.items():
+        rows = recovery.receipt(wall, observations.pop(k, []))
+        if rows:
+            confirmed[focus[k]] = rows
     roads = survey.road_index(root, tiles, tile)
     walls, rows = survey.export_rows(ids, segments, observations, owners, roads, scene[-1], prior)
-    accepted = {wall["wallId"]: wall for wall in walls if wall["wallId"] in targets}
+    accepted = {wall["wallId"]: wall for wall in walls if wall["wallId"] in targets and wall["wallId"] not in old}
     details = {}
     for k, samples in observations.items():
         wid = focus[k]
@@ -211,10 +213,11 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     stats = {"tile": sid, "adaptivePass": plan["passes"][sid]+1, "inventory": len(images),
              "search": coverage, "inferences": len(selected), "pairedWalls": len(paired_walls),
              "wallsWithHits": len(neural), "truncated": bool(coverage["unresolved"]), "pairedTargets": paired,
+             "confirmedColors": len(confirmed), "limitedTargets": len(checks),
              "excluded": len(excluded.intersection(images)), "selected": len(keys), "analyzed": len(analyzed),
              "analyzedIds": sorted(analyzed), "skipped": dict(skipped), "acceptedSegments": len(walls),
              "matchedBuildings": len(rows), "baselineSegments": len(prior), "newSegments": len(accepted),
              "likelyStreet": sum(w["frontage"] == "likely-street" for w in walls),
              "singleViewProposals": dict(Counter(kind for group in observations.values()
                                                  for v in group for kind, _ in v.get("candidates", [])))}
-    return {"report": stats, "walls": walls, "buildings": rows, "details": details}
+    return {"report": stats, "walls": walls, "buildings": rows, "details": details, "colorChecks": confirmed}

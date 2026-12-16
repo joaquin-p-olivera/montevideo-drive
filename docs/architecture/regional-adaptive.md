@@ -2,7 +2,7 @@
 
 Use **Adaptive regional facade survey** on main with a complete index,
 observations from the same run, and the matching certified world archive.
-The defaults follow the 12-owner adaptive pilot on the 300-sector world.
+The defaults continue from [the complete 300-sector pass](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49796103108).
 The first pass over all owners must already have finished. These are
 inspection layers. Production geometry and appearance do not change.
 
@@ -12,10 +12,11 @@ inspection layers. Production geometry and appearance do not change.
    Inputs pin the world, full observation and index digests, survey code,
    page and selection budgets, and neural inference budget. Batches are
    one-based, with up to 12 owner sectors. Order favors owners with fewer
-   adaptive passes, then saturated inventories and more unmeasured walls.
+   adaptive passes, then saturated inventories, owners without any tint,
+   and more remaining targets.
 2. Select first and count on the same queue. Set live to measure. Four
    workers divide the selected owners. The defaults cap one batch at
-   288 photo selections, 576 inventory pages and 144 neural inferences.
+   288 photo selections, 1,152 inventory pages and 144 neural inferences.
    Set frames to zero for the lighter, non-neural path. For large regions
    process manageable ranges inside the job timeout.
 3. Each worker saves independent receipts. To recover an interrupted
@@ -27,12 +28,54 @@ inspection layers. Production geometry and appearance do not change.
    Archive the two outputs before expiry. Only new observations may be
    added. The old receipts do not record every historically rejected photo.
 
+## Photo recovery and color confidence
+
+The December 2026 baseline has 7,865 measured street segments out of
+47,538. Its next queue includes 39,672 missing colors and 6,518 limited
+colors. A previously measured wall without confirmed frontage stays
+protected. These counts are calculated from the inputs on every run.
+For a first live recovery on main, choose batches 1 and 2 together
+(`first=1`, `count=2`, `live=true`). They contain the 18 previously
+truncated sectors and six other owners. Compare `details.json` before and
+after. Rebuild the queue from the result before planning further work.
+
+- Ordinary searches stop at 48 pages and depth four. A previously
+  truncated inventory can use up to 96 pages by default and depth five.
+  The explicit page limit is a hard cap for both. A sector with no
+  previous gain tries both half-wall midpoints as well as the center.
+  This changes preselection only. The full projection still has to pass.
+- At a budget of two images only missing tints are targeted. Otherwise,
+  start with pairs for missing segments, using up to half the budget and
+  leaving room for a triple. Reuse those views to find triples for limited
+  tints. On retries, try triples for missing segments too. Fill any spare
+  capacity with more pairs. Dense sequences contribute at most 16
+  candidate cameras per wall to the triple search.
+- A check uses three new calibrated images, each at least two metres from
+  the others, within 90 days of each other, on or after the latest dated
+  original source. Select the first eligible triple in descending date,
+  position and ID order before testing its color. Require high confidence
+  from the existing estimator, a per-channel chromaticity range at most
+  0.06, the same material, and at most 0.06 absolute channel drift in
+  both normalized RGB and the final sRGB tint.
+- `observations.json` keeps the original walls unchanged. `colorChecks`
+  records successful checks by wall ID with sample statistics, dates,
+  image IDs and relative camera offsets. The index raises the confidence
+  only, preserving the original tint and material. `evidence.json` reports
+  the effective confidence and count of supporting check images. Checked
+  walls are excluded from subsequent searches. `details.json` separates
+  confirmed colors, sectors with no eligible selections and inconclusive
+  attempts. Keep both published artifacts together.
+- The older targeted revisit workflow tests four archived receipts on PRs
+  using their pinned original plan digest. Only read-only replay can use
+  `--offline-plan`. All non-code fields must still match. Live resumes
+  require the identical plan including program hashes.
+
 ## Evidence
 
 Mapillary queries use the same projected owner bounds and 45 m margin as
 the original survey. Inspect at most three pages per window. Split only a
 saturated window, including a full last page without a cursor. Traverse
-breadth first to depth four, retain parent IDs, count unresolved leaves
+breadth first, retain parent IDs, count unresolved leaves
 when limits or repeated cursors intervene, and deduplicate IDs per owner.
 Page counts exclude transport retries and individual image downloads.
 An untruncated response does not imply photographic coverage of every wall.
