@@ -27,6 +27,15 @@ jobs:
           MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
         run: |
           PYTHONPATH=. python web/tools/verdi-survey.py --area "$AREA" --fetch
+      - name: Make a smaller inspection copy for remote review
+        run: |
+          python -m pip install pillow
+          python web/tools/frontage-preview.py mapillary-gallery preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inspection
+          path: preview/
+          retention-days: 3
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.area || 'buceo-oeste' }}
