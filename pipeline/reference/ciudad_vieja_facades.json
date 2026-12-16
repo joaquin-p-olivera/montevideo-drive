@@ -1,0 +1,75 @@
+[
+  {
+    "file": "At_Montevideo_2023_562.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:At_Montevideo_2023_562.jpg",
+    "author": "Mike Peel (www.mikepeel.net)",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/At_Montevideo_2023_562.jpg/500px-At_Montevideo_2023_562.jpg",
+    "sha256": "f0112c747eb8cdd064f02ee4d7dee0a2c934ebd6814e0d94e3efac92ebc5f082",
+    "corners": [[79, 110], [266, 248], [265, 697], [76, 735]],
+    "size": [325, 580],
+    "boxes": {
+      "door": [[93, 490, 139, 717], [172, 503, 248, 699]],
+      "window": [[98, 242, 134, 358], [159, 277, 199, 379], [217, 311, 242, 395]],
+      "balcony": [[80, 346, 268, 455]]
+    }
+  },
+  {
+    "file": "At_Montevideo_2023_565.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:At_Montevideo_2023_565.jpg",
+    "author": "Mike Peel (www.mikepeel.net)",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/56/At_Montevideo_2023_565.jpg/500px-At_Montevideo_2023_565.jpg",
+    "sha256": "e96ebbc03b9122148ed24653313c3f5d314255498b9d37901e000ceff38996c1",
+    "corners": [[46, 55], [454, 76], [461, 298], [34, 330]],
+    "size": [410, 250],
+    "boxes": {
+      "door": [[58, 142, 134, 311]],
+      "window": [[170, 144, 231, 268], [285, 147, 338, 262], [385, 151, 435, 259]]
+    }
+  },
+  {
+    "file": "At_Montevideo_2023_603.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:At_Montevideo_2023_603.jpg",
+    "author": "Mike Peel (www.mikepeel.net)",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/At_Montevideo_2023_603.jpg/500px-At_Montevideo_2023_603.jpg",
+    "sha256": "265e272b13a6e8ca60d82393a67f4dfb391d3a79cfced735d350c230cb268a3f",
+    "corners": [[53, 59], [400, -37], [399, 332], [54, 289]],
+    "size": [480, 289],
+    "boxes": {
+      "door": [[198, 96, 245, 314]],
+      "window": [[63, 134, 90, 254], [114, 119, 154, 261], [287, 56, 389, 297]],
+      "condenser": [[138, 50, 177, 92], [221, 15, 276, 61]]
+    }
+  },
+  {
+    "file": "2016_Montevideo_Platea_Sur_en_Bartolom%C3%A9_Mitre_1488.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:2016_Montevideo_Platea_Sur_en_Bartolom%C3%A9_Mitre_1488.jpg",
+    "author": "Felipe Restrepo Acosta",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/2016_Montevideo_Platea_Sur_en_Bartolom%C3%A9_Mitre_1488.jpg/500px-2016_Montevideo_Platea_Sur_en_Bartolom%C3%A9_Mitre_1488.jpg",
+    "sha256": "ffecc6b34107f1bb23d9062fb21a202889408f08faf222361ec299976178bf13",
+    "corners": [[76, 230], [426, 48], [461, 399], [59, 469]],
+    "size": [525, 300],
+    "boxes": {
+      "window": [[88, 259, 121, 317], [138, 228, 173, 302], [190, 195, 229, 279], [262, 159, 310, 249], [342, 118, 408, 208], [87, 373, 115, 434], [137, 350, 170, 425], [190, 328, 236, 414], [268, 305, 320, 399], [353, 276, 423, 374]],
+      "balcony": [[75, 163, 425, 338], [64, 342, 455, 464]]
+    }
+  },
+  {
+    "file": "Centro_de_salud_Ciudad_Vieja.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Centro_de_salud_Ciudad_Vieja.jpg",
+    "author": "Javieleuy",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Centro_de_salud_Ciudad_Vieja.jpg/500px-Centro_de_salud_Ciudad_Vieja.jpg",
+    "sha256": "0aac7ecc4a258fb3377a296b4af167d890ebbde2964afb7c5be009716a885350",
+    "corners": [[160, 95], [403, 48], [416, 324], [153, 308]],
+    "size": [325, 280],
+    "boxes": {
+      "door": [[189, 194, 241, 311]],
+      "window": [[293, 186, 357, 246]],
+      "condenser": [[258, 145, 295, 175]]
+    }
+  }
+]

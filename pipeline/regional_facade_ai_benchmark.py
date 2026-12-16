@@ -32,9 +32,9 @@ def annotations(xml, width, height):
     return result
 
 
-def compare(targets, predictions):
+def compare(targets, predictions, classes=tuple(CLASSES.values())):
     """Per-image, score-ordered, single-use matches at IoU >= 0.5."""
-    counts = {kind: Counter(tp=0, fp=0, fn=len(targets.get(kind, []))) for kind in CLASSES.values()}
+    counts = {kind: Counter(tp=0, fp=0, fn=len(targets.get(kind, []))) for kind in classes}
     remaining = {kind: list(boxes) for kind, boxes in targets.items()}
     for kind, _, (x, y, right, bottom) in sorted(predictions, key=lambda p: -p[1]):
         if kind not in counts:

@@ -86,3 +86,24 @@ class RectifiedTests(unittest.TestCase):
         self.assertEqual(counts["door"], {"tp": 1, "fp": 1, "fn": 0})
         self.assertEqual(counts["window"]["fp"], 1)
         self.assertEqual(compare(truth, [])["door"]["fn"], 1)
+
+    def test_local_labels_and_transform(self):
+        from regional_facade_ai_local import REFERENCE, homography, project, score
+        from regional_world import read
+        samples = read(REFERENCE)
+        self.assertEqual(len(samples), 5)
+        totals = Counter()
+        for sample in samples:
+            matrix = homography(sample["size"], sample["corners"])
+            w, h = sample["size"]
+            corners = project(matrix, [(0, 0), (w, 0), (w, h), (0, h)])
+            np.testing.assert_allclose(corners, sample["corners"], atol=1e-6)
+            known = [(k, 1., box) for k, boxes in sample["boxes"].items() for box in boxes]
+            for kind, row in score(sample, known, False).items():
+                self.assertEqual(row["fp"] + row["fn"], 0)
+                totals[kind] += row["tp"]
+        self.assertEqual(totals, {"window": 20, "door": 5, "condenser": 3, "balcony": 3})
+        sample = {"size": [50, 50], "corners": [[0, 0], [100, 0], [100, 100], [0, 100]],
+                  "boxes": {"window": [[20, 40, 60, 80]]}}
+        counts = score(sample, [("window", .7, [10, 20, 30, 40])], True)
+        self.assertEqual(counts["window"], {"tp": 1, "fp": 0, "fn": 0})

@@ -123,3 +123,29 @@ multi-view fitter. It does not estimate accuracy in Montevideo.
 
 Reference: Radim Tyleček and Radim Šára, *Spatial Pattern Templates for
 Recognition of Objects with Regular Structure*, GCPR 2013.
+
+## Ciudad Vieja control
+
+Run the small local comparison separately from the regional survey.
+
+```sh
+python pipeline/regional_facade_ai_local.py --model data/model --out data/ciudad-vieja-counts.json
+```
+
+The five Wikimedia Commons references in
+`pipeline/reference/ciudad_vieja_facades.json` include credit, source,
+license and the SHA-256 digest of each 500 px thumbnail. The photographs
+are fetched in memory for this command. Review labels if a digest changes.
+Each entry contains the panel corners in clockwise order from the upper
+left, an approximate frontal raster size and manually estimated visible
+boxes [left, top, right, bottom] in the original thumbnail. The 31 labels
+cover upper glazed openings as windows, doors including one garage, projecting
+balconies as continuous spans and exterior AC units. Flush window guards
+are outside the balcony class. No shops are scored on this small sample.
+
+Compare full photographs against individually cropped and straightened
+panels using the same detector. Map predictions back to their original
+pixel bounds and score only detections centered inside the annotated panel.
+This combines changes in framing, scale and perspective. The corners are
+manually selected, with no metric depth or camera calibration. Counts are
+a local diagnostic, not evidence that an object is safe to place in 3D.
