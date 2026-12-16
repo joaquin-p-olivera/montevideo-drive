@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - pipeline/regional_mapillary.py
+      - pipeline/regional_openings.py
       - pipeline/mapillary_tests/**
       - .github/workflows/regional-mapillary.yml
   workflow_dispatch:
@@ -31,7 +32,7 @@ jobs:
       - run: python -m pip install numpy scipy shapely pyproj geopandas rasterio pillow
       - run: PYTHONPATH=pipeline python -m unittest discover -s pipeline/mapillary_tests -v
       - name: Restore pinned pilot data
-        if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/de-mapillary-regional')
+        if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/de-mapillary-v2')
         id: restore
         uses: actions/download-artifact@v4
         with:
@@ -41,11 +42,25 @@ jobs:
           path: data/backup
       - if: steps.restore.outcome == 'success'
         run: python pipeline/regional_archive.py restore --archive "data/backup/world-$REVISION.zip" --world data/world --revision "$REVISION"
+      - name: Recover the original pilot when retained
+        if: steps.restore.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          available=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/49676119920/artifacts" --jq 'any(.artifacts[]; .name=="regional-wall-measurements" and .expired==false)')
+          if [[ "$available" == true ]]; then
+            gh run download 49676119920 -n regional-wall-measurements -D data/prior
+          else
+            echo "::notice::Original pilot expired. Measuring from scratch."
+          fi
       - name: Measure walls in memory
         if: steps.restore.outcome == 'success'
         env:
           MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
-        run: python pipeline/regional_mapillary.py --world data/world --revision "$REVISION" --limit "$LIMIT" --out data/results/observations.json
+        run: |
+          extra=()
+          if [[ -f data/prior/observations.json ]]; then extra=(--prior data/prior/observations.json); fi
+          python pipeline/regional_mapillary.py "${extra[@]}" --world data/world --revision "$REVISION" --limit "$LIMIT" --out data/results/observations.json
       - name: Verify regional facade consumer
         if: steps.restore.outcome == 'success'
         run: |

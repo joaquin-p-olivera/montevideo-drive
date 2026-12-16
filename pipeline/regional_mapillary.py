@@ -22,6 +22,7 @@ from shapely import LineString, Point, STRtree, box, polygons
 
 import facade_photos as photos
 import facades
+import regional_openings as openings
 import regional_archive
 import regional_facades
 import regional_seams
@@ -107,6 +108,8 @@ def visible_candidates(item, xy, segments, obstacles):
     direction = delta / np.maximum(distance[:, None], .001)
     forward = direction @ [math.sin(heading), math.cos(heading)]
     incidence = -np.sum(direction*normals, axis=1)
+    if item.get("is_pano"):
+        forward[:] = 1
     mask = (distance > 4) & (distance <= 45) & (forward > .86) & (incidence > .25)
     result = set()
     for k in np.flatnonzero(mask):
@@ -116,8 +119,9 @@ def visible_candidates(item, xy, segments, obstacles):
     return result
 
 
-def select(images, tiles, limit, segments=None, obstacles=None):
+def select(images, tiles, limit, segments=None, obstacles=None, covered=None):
     """Prefer a second view per wall before spending the budget on dense sequences."""
+    covered = covered or set()
     groups = defaultdict(list)
     visible = {}
     for key, item in images.items():
@@ -125,10 +129,12 @@ def select(images, tiles, limit, segments=None, obstacles=None):
         angle = item.get("computed_compass_angle")
         if xy is None or world_grid.tile_id(*world_grid.tile_at(*xy)) not in tiles:
             continue
-        if item.get("is_pano") or not isinstance(angle, (float, int)) or not math.isfinite(angle):
+        if (item.get("is_pano") and segments is None) or not isinstance(angle, (float, int)) or not math.isfinite(angle):
             continue
         if segments is not None:
             visible[key] = visible_candidates(item, xy, segments, obstacles)
+            if not visible[key]:
+                continue
         cell = (math.floor(xy[0]/48), math.floor(xy[1]/48), int(angle % 360 // 90))
         groups[cell].append((-(item.get("captured_at") or 0), key, xy))
     options = []
@@ -144,7 +150,13 @@ def select(images, tiles, limit, segments=None, obstacles=None):
     selected, counts = [], Counter()
     while options and len(selected) < limit:
         def score(option):
-            return sum((3, 5, 2, 1, 0)[min(counts[k], 4)] for k in visible.get(option[3], ()))
+            key = option[3]
+            date = images[key].get("captured_at") or 0
+            # Mild recency preference, preserving strong views of missing walls.
+            weight = 1 + .3*np.clip((date-1451606400000)/315576000000, 0, 1)
+            gain = sum((3, 5, 2, 1, 0)[min(counts[k], 4)] * (.35 if k in covered else 1.)
+                       for k in visible.get(key, ()))
+            return gain*weight, date
         best = max(options, key=score)
         options.remove(best)
         key = best[3]
@@ -153,23 +165,39 @@ def select(images, tiles, limit, segments=None, obstacles=None):
     return selected
 
 
+class Panorama(photos.Camera):
+    """Full equirectangular projection in OpenSfM right/down/forward axes."""
+    def project(self, pts):
+        x, y, z = ((pts-self.c) @ self.R.T).T
+        u = (np.arctan2(x, z)/(2*np.pi)+.5)*self.w
+        v = (np.arctan2(y, np.hypot(x, z))/np.pi+.5)*self.h
+        valid = (u >= 2) & (u < self.w-2) & (v >= 2) & (v < self.h-2)
+        return np.column_stack((u, v)), valid
+
+
 def download(item, token):
     """Decode in memory. Keep failures categorical to avoid leaking signed URLs."""
     try:
-        fields = "id,camera_type,camera_parameters,computed_rotation,thumb_1024_url"
+        pano = bool(item.get("is_pano"))
+        thumbnail = "thumb_2048_url" if pano else "thumb_1024_url"
+        fields = "id,camera_type,camera_parameters,computed_rotation,"+thumbnail
         meta = fetch(GRAPH+str(item["id"])+"?"+urlencode({"fields": fields}), token)
         if str(meta["id"]) != str(item["id"]):
             return "identity"
-        if meta.get("camera_type") != "perspective":
+        if meta.get("camera_type") not in (("spherical", "equirectangular") if pano else ("perspective",)):
             return "unsupported-camera"
         params = meta.get("camera_parameters") or []
         rotation = meta.get("computed_rotation") or []
-        if not params or not .1 < params[0] < 4 or len(rotation) not in (0, 3) or not np.isfinite(params+rotation).all():
+        if not pano and (not params or not .1 < params[0] < 4):
             return "calibration"
-        raw = fetch(meta.pop("thumb_1024_url"))
+        if len(rotation) not in (0, 3) or not np.isfinite(params+rotation).all():
+            return "calibration"
+        raw = fetch(meta.pop(thumbnail))
         with Image.open(BytesIO(raw)) as image:
             if image.format != "JPEG" or image.width*image.height > 5_000_000 or min(image.size) < 128:
                 return "image-size"
+            if pano and abs(image.width/image.height-2) > .02:
+                return "unsupported-crop"
             return {**item, **meta}, np.asarray(image.convert("RGB"))
     except RuntimeError as exc:
         return str(exc)
@@ -252,7 +280,17 @@ def frontage(segment, roads, obstacles):
 
 def measure(cam, image, scene):
     """Normalize white balance and lighting against the other visible wall segments."""
-    seen = photos.sample_photo(cam, image, *scene)
+    if isinstance(cam, Panorama):
+        # sample_photo has a forward-cone prefilter. Sweep four headings
+        # without changing the projection and deduplicate overlapping cones.
+        found = {}
+        for axis in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+            cam.fwd = np.array(axis)
+            for row in photos.sample_photo(cam, image, *scene):
+                found[row[1]] = row
+        seen = list(found.values())
+    else:
+        seen = photos.sample_photo(cam, image, *scene)
     if len(seen) < 3:
         return []
     pixels = image[::8, ::8].reshape(-1, 3)
@@ -301,8 +339,34 @@ def summarize(views):
             "rotatedViews": calibrated, "sources": sources}
 
 
-def export_rows(ids, segments, observations, buildings, roads, obstacles):
-    walls, best = [], {}
+def quality(wall):
+    return (wall["confidence"] == "higher", max(s["capturedDateUTC"] or "" for s in wall["sources"]),
+            wall["photos"], -wall["spread"])
+
+
+def previous(data, revision, buildings):
+    require(data.get("kind") == "regional-wall-observations" and data.get("worldRevision") == revision
+            and data.get("crs") == GRID["crs"] and data.get("schemaVersion") == 1
+            and data.get("revision") == digest(encoded({k:v for k,v in data.items() if k != "revision"})),
+            "Incompatible previous measurements")
+    seen, result = set(), defaultdict(list)
+    for w in data["walls"]:
+        bid, key = w["buildingId"], w["wallId"]
+        require(bid in buildings and key not in seen and key == digest(encoded([bid,w["endpoints"]]))[:24],
+                "Invalid previous wall")
+        seen.add(key)
+        result[buildings[bid][0]["owner"]].append(w)
+    return result
+
+
+def wall_key(bid, segment):
+    ends = sorted(np.round(segment[1:3], 3).tolist())
+    return digest(encoded([bid, ends]))[:24]
+
+
+def export_rows(ids, segments, observations, buildings, roads, obstacles, prior=()):
+    by_id = {w["wallId"]: w for w in prior}
+    best = {}
     for k, views in sorted(observations.items()):
         stats = summarize(views)
         if not stats:
@@ -312,7 +376,18 @@ def export_rows(ids, segments, observations, buildings, roads, obstacles):
         ends = sorted(np.round([a, b], 3).tolist())
         wall_id = digest(encoded([bid, ends]))[:24]
         facing = frontage(segments[k], roads, obstacles)
-        walls.append({"buildingId": bid, "wallId": wall_id, "endpoints": ends, "frontage": facing, **stats})
+        old = by_id.get(wall_id)
+        new = {"buildingId": bid, "wallId": wall_id, "endpoints": ends, "frontage": facing,
+               "openings": openings.consensus(views), **stats}
+        if old and quality(old) > quality(new):
+            new = {**old, "openings": old.get("openings") or new["openings"]}
+        elif old and not new["openings"]:
+            new["openings"] = old.get("openings", [])
+        by_id[wall_id] = new
+    walls = list(by_id.values())
+    for wall_id, wall in sorted(by_id.items()):
+        bid, facing = wall["buildingId"], wall["frontage"]
+        stats = {k:v for k,v in wall.items() if k not in ("buildingId", "frontage", "endpoints", "openings", "wallId")}
         rank = (facing == "likely-street", stats["photos"], -stats["spread"], stats["samples"], wall_id)
         if bid not in best or rank > best[bid][0]:
             best[bid] = (rank, stats)
@@ -331,16 +406,23 @@ def stream_images(selected, token):
             yield from pool.map(lambda item: download(item, token), selected[i:i+6])
 
 
-def process(root, tiles, buildings, sid, limit, token):
+def process(root, tiles, buildings, sid, limit, token, prior=()):
     target = tiles[sid]
     ids, segments, scene = context(root, tiles, buildings, target)
-    terrain = Terrain(root, [target])
-    images, truncated = inventory(target["bounds"], token)
+    w, s, e, n = target["bounds"]
+    bounds = (w-45, s-45, e+45, n+45)
+    nearby = {key:t for key,t in tiles.items() if box(*bounds).intersects(box(*t["bounds"]))}
+    terrain = Terrain(root, nearby.values())
+    images, truncated = inventory(bounds, token)
     owned = set(target["buildingIds"])
     idx, a, b, normals = scene[0]
     eligible = np.asarray([ids[i] in owned for i in idx])
     segments_for_selection = (np.flatnonzero(eligible), a[eligible], b[eligible], normals[eligible])
-    selected = select(images, {sid}, limit, segments_for_selection, scene[-1])
+    known = {w["wallId"] for w in prior}
+    covered = {k for k in np.flatnonzero(eligible) if wall_key(ids[idx[k]], segments[k]) in known}
+    require(len(covered) == len(known), "Previous segments do not match current geometry")
+    selected = select(images, nearby, limit, segments_for_selection, scene[-1], covered)
+    neighbors = panoramas = 0
     skipped = Counter()
     observations = defaultdict(list)
     analyzed = 0
@@ -349,20 +431,30 @@ def process(root, tiles, buildings, sid, limit, token):
             skipped[result] += 1
             continue
         meta, image = result
-        cam = photos.Camera(meta, (0, 0), terrain, PROJECT, image.shape[1], image.shape[0])
+        camera = Panorama if meta.get("is_pano") else photos.Camera
+        cam = camera(meta, (0, 0), terrain, PROJECT, image.shape[1], image.shape[0])
         if not np.isfinite(cam.c).all():
             skipped["unknown-ground"] += 1
             continue
         analyzed += 1
+        neighbors += int(world_grid.tile_id(*world_grid.tile_at(*cam.c[:2])) != sid)
+        panoramas += int(isinstance(cam, Panorama))
         for k, chroma, rel, samples, brick in measure(cam, image, scene):
             if buildings[ids[segments[k][0]]][0]["owner"] == sid:
+                i = idx[k]
+                candidates = openings.detect(cam, image, segments[k], scene[3][i], scene[2][i])
                 observations[k].append({"id": str(meta["id"]), "xy": cam.c[:2], "chroma": chroma,
-                                        "rel": rel, "samples": samples, "brick": brick,
+                                        "rel": rel, "samples": samples, "brick": brick, "candidates": candidates,
                                         "captured_at": meta.get("captured_at"),
                                         "rotation": bool(meta.get("computed_rotation"))})
     roads = road_index(root, tiles, target)
-    walls, rows = export_rows(ids, segments, observations, buildings, roads, scene[-1])
+    walls, rows = export_rows(ids, segments, observations, buildings, roads, scene[-1], prior)
     report = {"tile": sid, "buildings": len(target["buildingIds"]), "inventory": len(images),
+              "neighbors": neighbors, "panoramas": panoramas, "baselineSegments": len(known),
+              "newSegments": len(walls)-len(known),
+              "singleViewProposals": dict(Counter(kind for views in observations.values()
+                                                  for v in views for kind, _ in v["candidates"])),
+              "openings": dict(Counter(o["kind"] for w in walls for o in w.get("openings", []))),
               "truncated": truncated, "selected": len(selected), "analyzed": analyzed,
               "skipped": dict(skipped), "observedSegments": len(observations),
               "acceptedSegments": len(walls), "matchedBuildings": len(rows),
@@ -379,6 +471,7 @@ def main():
     parser.add_argument("--revision", required=True)
     parser.add_argument("--tile", action="append")
     parser.add_argument("--limit", type=int, default=48)
+    parser.add_argument("--prior", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
@@ -393,8 +486,11 @@ def main():
     buildings = regional_facades.owned(world, args.world)
     result = {"kind": "regional-wall-observations", "schemaVersion": 1, "worldRevision": args.revision,
               "crs": GRID["crs"], "source": "Mapillary", "tiles": [], "walls": [], "buildings": []}
+    prior = read(args.prior) if args.prior else None
+    cached = previous(prior, args.revision, buildings) if prior is not None else {}
+    result["priorRevision"] = prior["revision"] if prior is not None else None
     for sid in selected:
-        report, walls, rows = process(args.world, tiles, buildings, sid, args.limit, token)
+        report, walls, rows = process(args.world, tiles, buildings, sid, args.limit, token, cached.get(sid, []))
         result["tiles"].append(report)
         result["walls"].extend(walls)
         result["buildings"].extend(rows)
