@@ -17,6 +17,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python -m pip install pyproj
+      - run: python web/tools/check-frontage-survey.py
       - name: Survey residential corridors and select by street and bearing
         env:
           AREA: ${{ inputs.area || 'arrascaeta' }}

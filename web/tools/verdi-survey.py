@@ -31,17 +31,26 @@ def select(images, area="verdi-mahoma"):
             continue
         e, n = project.transform(*gps["coordinates"])
         x, y = e - 580350, n - 6137950
+        # Choose the closest finite segment before checking occupancy.
+        # Otherwise an older shot in a full bin can leak into the next
+        # block through the overlap at the junction.
+        candidates = []
         for street, a, b, c, d in CORRIDORS[area]:
             length = hypot(c-a, d-b)
             u, v = (c-a)/length, (d-b)/length
             along = (x-a)*u + (y-b)*v
             offset = (y-b)*u - (x-a)*v
             if -9 <= along <= length+9 and abs(offset) < 12:
-                key = street, round(along/6), round(heading/45) % 8
-                if key not in bins and item["id"] not in seen:
-                    bins[key] = dict(item, street=street, along=round(along, 2),
-                                     offset=round(offset, 2))
-                    seen.add(item["id"])
+                distance = hypot(offset, max(0, -along, along-length))
+                candidates.append((distance, street, along, offset))
+        if not candidates or item["id"] in seen:
+            continue
+        _, street, along, offset = min(candidates)
+        key = street, round(along/6), round(heading/45) % 8
+        if key not in bins:
+            bins[key] = dict(item, street=street, along=round(along, 2),
+                             offset=round(offset, 2))
+            seen.add(item["id"])
     return list(bins.values())
 
 
