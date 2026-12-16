@@ -1,8 +1,5 @@
 name: Buceo residential street references
 on:
-  push:
-    branches: [feature/buceo-arrascaeta-materials]
-    paths: [web/tools/verdi-survey.py]
   workflow_dispatch:
     inputs:
       area:

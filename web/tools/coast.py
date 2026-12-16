@@ -93,6 +93,24 @@ def street_eye(s, t, target_s, target_t, focus=2.9, height=1.7):
 # Rounded Mapillary positions in local east/north metres, looking along
 # the recorded bearing. Camera height and pitch are approximate.
 STREET_VIEWS = {
+    "126966783444360": bearing(60.6, 248.4, 123),
+    "1811779449156316": bearing(83.9, 233.1, 127.5),
+    "3910069385749487": bearing(230.9, 54.6, 334.1),
+    "arr_calzada": bearing(84, 241, 121),
+    "arr_rivera": eye(67.88, 250.09, 2, 60, 238.5, 2.1),
+    "arr_617": eye(76.6, 245.06, 1.75, 79, 257, 3.95),
+    "arr_1099": eye(133, 195, 2, 123, 188, 3.7),
+    "arr_792": eye(121.9, 209.65, 1.8, 132, 209, 2.5),
+    "arr_790": eye(135, 192, 2, 145, 198, 2.6),
+    "arr_1085": eye(141, 183.5, 2, 129, 181, 2.6),
+    "arr_789": eye(142, 182, 1.7, 151, 191, 2.5),
+    "arr_993": eye(181.9, 128.15, 2, 194, 133, 3.9),
+    "arr_991": eye(191, 116, 1.7, 202, 123, 3.7),
+    "arr_costa": eye(179, 132, 1.8, 204, 98, 2.2),
+    "arr_humeda": "app.weather('wet',16);" + eye(131,197,1.7,145,183,2.3),
+    "arr_ocaso": "app.weather('clear',18.7);" + eye(143,182,1.7,122,203,2.7),
+    "arr_noche": "app.weather('clear',22);" + eye(131,197,2,146,184,3),
+
     "1666864650168513": bearing(22, 44, 50),
     "515934716482628": bearing(-5, 135, 46),
     "323513539132215": bearing(13, 149, 47),
@@ -180,6 +198,7 @@ def capture(root, out, district=False):
         page.add_init_script("""let seed=42;
             Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);""")
         page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("console", lambda m: print(m.text[:900], flush=True) if m.type == "error" else None)
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
         page.on("console", lambda m: errors.append(m.text) if "Using original Buceo walls" in m.text else None)
         page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
