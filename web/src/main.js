@@ -13,6 +13,9 @@ import { streetReflections } from './street-reflections.js';
 import { streetContact, groundContacts } from './street-contact.js';
 import { reflectSkyline } from './car-finishes.js';
 import { shopReflections } from './shop-reflections.js';
+import { warmShopReflections } from './shop-warmup.js';
+import { optimizeParkedCars } from './parked-detail.js';
+import { cullSurroundings } from './surface-cull.js';
 import { buildRoadSigns, resolveSigns } from './road-signs.js';
 // Buceo web demo: entry point (renderer, sky and time of day, UI, main loop).
 import * as THREE from 'three';
@@ -371,7 +374,9 @@ async function main() {
   const terrainMesh = buildTerrain(city, ground, ortho, contact);
   const grass=(DESKTOP || params.has('grass')) ? vergeGrass(ground,ortho,props.palms) : null;
   if(grass) scene.add(grass.mesh);
-  scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
+  const surroundings = buildSurroundings(city, ground);
+  if (DESKTOP && !IS_MOBILE) cullSurroundings(surroundings);
+  scene.add(terrainMesh, surroundings, buildFillerCity(city, ground));
   const residential = verdiWalls(surveyed);
   const panels=loadPanels(await panelModel,city,props.bdetails,uniforms.uNight,ULTRA);
   if (panels) city.panelCuts=panels.walls;
@@ -392,7 +397,9 @@ async function main() {
   setProgress('Cargando autos…');
   const models = await loadCarModels('./models');
   const lights = new TrafficLights(props.lights || [], city.arrays, ground);
-  const propSet = buildProps(props, ground, models, lights.items, treeDetail);
+  const parkedModels = ULTRA && !IS_MOBILE && params.get('parkedLOD') !== '0'
+    ? optimizeParkedCars(models) : models;
+  const propSet = buildProps(props, ground, parkedModels, lights.items, treeDetail);
   const palms = buildPalms(riveraPalms(surveyed,ground,props.palms));
   if (contact) groundContacts(contact,ground,[...propSet.meshes,...palms,lights.poles,...surveyed],props.stops);
   const probe = ULTRA && streetReflections(ground, atmosphere, uniforms.uNight, streetscape, surveyed, carMaterials, terrainMesh,
@@ -685,6 +692,8 @@ async function main() {
     cullShadowCasters(culler, atmosphere.sun, closeSun);
   }
   const updates = ULTRA && new UltraUpdates();
+  const adaptivePasses = !IS_MOBILE && params.get('pressure') !== '0';
+  const forcePressure = TEST_MODE && params.get('pressure') === '1';
   if (updates) atmosphere.sun.shadow.autoUpdate=false;
   const statsPanel=diagnostics(renderer,qualityMenu.selectedOptions[0].textContent,params.get('stats')==='1', { color: colorPass, gtao });
   addEventListener('resize', () => {
@@ -811,12 +820,24 @@ async function main() {
     if (ULTRA) {
       adaptation=exposure(ground,camera.position,atmosphere.sunDir,TEST_MODE || jump ? 10 : dt,adaptation);
       renderer.toneMappingExposure=atmosphere.baseExposure*(1+(adaptation-1)*(1-atmosphere.night)*atmosphere.climate.sun);
-      updates.update(camera,scene.environment,atmosphere.sun.target.position,dt);
+      const pressure = adaptivePasses && (forcePressure || !!dynres?.pressure);
+      updates.update(camera,scene.environment,atmosphere.sun.target.position,dt,pressure && !!closeSun);
+      gtao.setPressure(pressure, dt, TEST_MODE);
       atmosphere.sun.shadow.needsUpdate=updates.far;
-      if (updates.wet) reflectRain(renderer);
+      if (timing) statsPanel.mark('other');
+      if (updates.wet) {
+        reflectRain(renderer);
+        if (timing) statsPanel.mark('wet');
+      }
     }
-    if (probe) probe(renderer,camera,scene.environment,TEST_MODE);
-    if (reflectShops && updates.glass) reflectShops(renderer);
+    if (probe) {
+      probe(renderer,camera,scene.environment,TEST_MODE);
+      if (timing) statsPanel.mark('probe');
+    }
+    if (reflectShops && updates.glass) {
+      reflectShops(renderer);
+      if (timing) statsPanel.mark('shop');
+    }
     if(timing) statsPanel.scene(usePost);
     if (usePost) {
       if(jump) light?.reset();
@@ -888,6 +909,10 @@ async function main() {
     dbg: () => { const s = atmosphere.sun; return { pos: s.position.toArray().map(Math.round), tgt: s.target.position.toArray().map(Math.round), cam: [s.shadow.camera.left, s.shadow.camera.far, s.shadow.camera.projectionMatrix.elements[0]], map: !!s.shadow.map, int: s.intensity, cast: s.castShadow, enabled: renderer.shadowMap.enabled, type: renderer.shadowMap.type }; },
   };
   document.documentElement.dataset.mode = mode;
+  if (reflectShops && !IS_MOBILE && params.get('shopWarmup') !== '0') {
+    setProgress('Preparando reflejos…');
+    await warmShopReflections(renderer, scene, camera);
+  }
   if (TEST_MODE) {
     window.app.navigation = () => navigation?.state;
     window.app.taxi = (seconds = 0) => {

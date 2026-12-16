@@ -17,7 +17,7 @@ export class UltraUpdates {
     this.ready=false;
   }
 
-  update(camera, environment, center, dt) {
+  update(camera, environment, center, dt, pressure=false) {
     const reset=!this.ready || this.environment!==environment ||
       !this.projection.equals(camera.projectionMatrix);
     const moved=reset || !this.view.equals(camera.matrixWorldInverse);
@@ -36,9 +36,11 @@ export class UltraUpdates {
     // The target leads the eye by 60 m. Even a stationary yaw of four
     // degrees displaces it by >4 m. Reuse the world-space projection on
     // turns for up to 8 m (under 2.4% of the map), keeping the same 4 m
-    // eye limit and 80 ms simulation cap. Refresh on settling past 4 m.
+    // eye limit. Refresh on settling past 4 m. With live close shadows
+    // and sustained pressure, allow 40 ms more reuse only while moving.
     const limit=turning ? 8 : 4;
-    this.far=reset || this.farAge>=.08 || this.farEye.distanceToSquared(camera.position)>16 ||
+    const maxAge=pressure && moved ? .12 : .08;
+    this.far=reset || this.farAge>=maxAge || this.farEye.distanceToSquared(camera.position)>16 ||
       this.farCenter.distanceToSquared(center)>limit*limit;
     if (this.far) {
       this.farAge=0;

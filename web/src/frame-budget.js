@@ -50,32 +50,45 @@ export class DynamicResolution {
     this.n=0;
     this.fastWindows=0;
     this.steadyWindows=0;
-    this.stalled=false;
+    this.slowest=0;
+    this.pressure=false;
     this.probeWindows=0;
     this.cooldown=0;
   }
 
   update(dt) {
     if (!(dt>0) || !Number.isFinite(dt)) return false;
+    if (this.ultra) {
+      // A one-off shader or reflection stall is not sustained GPU load.
+      // Limit its share of the control window so even a multi-second pause
+      // leaves at least four samples. FrameMeter still gets the raw dt.
+      dt=Math.min(dt,.25);
+      this.slowest=Math.max(this.slowest,dt);
+    }
     this.acc+=dt;
     this.n++;
-    if (this.ultra && dt>.05) this.stalled=true;
     if (this.acc<(this.ultra ? 1 : 2)) return false;
+    // Ignore the worst interval only when deciding to cut. Keep the
+    // untrimmed rate and the existing stall veto for upward probes.
+    const stalled=this.slowest>.05;
     const fps=this.n/this.acc;
-    this.acc=this.n=0;
+    const sustained=this.ultra ? (this.n-1)/(this.acc-this.slowest) : fps;
+    this.acc=this.n=this.slowest=0;
     const scale=this.renderer.getPixelRatio();
     let next=scale;
     if (this.ultra) {
       // At a steady 40 FPS, waiting for 53 FPS strands the image at 0.55x.
       // Below CSS resolution try a smaller step. Even at the floor, a
       // pixel-bound 39 FPS would project to 35 FPS at 0.58x.
-      const smooth=!this.stalled && !this.cooldown;
+      const smooth=!stalled && !this.cooldown;
       this.fastWindows=smooth && fps>53 ? this.fastWindows+1 : 0;
       this.steadyWindows=smooth && fps>=39 && scale<1 ? this.steadyWindows+1 : 0;
-      this.stalled=false;
       if (this.cooldown) this.cooldown--;
-      if (fps<30) {
-        next=Math.max(.55,scale*Math.max(.75,Math.sqrt(fps/36)));
+      // Keep the cheaper passes enabled until there is headroom again,
+      // even if the renderer is already at its minimum pixel ratio.
+      if (sustained<30-1e-9) {
+        this.pressure=true;
+        next=Math.max(.55,scale*Math.max(.75,Math.sqrt(sustained/36)));
         // If the last increase promptly lost the frame budget, wait
         // before allocating larger targets again. Never delay a cut.
         if (this.probeWindows) this.cooldown=12;
@@ -85,6 +98,7 @@ export class DynamicResolution {
       } else if (this.steadyWindows >= (scale<=.55 ? 3 : 6)) {
         next=Math.min(this.max,1,scale+.03);
       }
+      if (!stalled && fps>=36-1e-9) this.pressure=false;
       if (this.probeWindows) this.probeWindows--;
       if (next-scale>=.001) {
         this.probeWindows=3;

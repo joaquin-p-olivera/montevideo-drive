@@ -57,8 +57,11 @@ const passRows = {
   post: '  · Otros efectos',
   direct: '  · Directo',
 };
+const reflectionRows = { probe:'Entorno', shop:'Vidrieras', wet:'Lluvia', other:'Otros' };
+const reflectionKeys = Object.keys(reflectionRows);
+const peakLabel = 'Pico reflejos · 6 s';
 const cpuKeys = Object.keys(cpuRows), passKeys = Object.keys(passRows);
-const keys = [...cpuKeys, ...passKeys];
+const keys = [...cpuKeys, ...passKeys, ...reflectionKeys];
 const zeros = (names = keys) => Object.fromEntries(names.map(k => [k, 0]));
 
 function cpuMeter(render, passes) {
@@ -84,6 +87,10 @@ function cpuMeter(render, passes) {
     restore.push(() => { if (pass.render === measured) pass.render = original; });
   }
   let frames = 0, windowId = 0, summary = null, start, previous, lastRefresh;
+  // Keep the parts of the same slow frame together. Taking the maximum
+  // of each part independently would attribute unrelated spikes to it.
+  const worst = zeros(reflectionKeys), recent = [];
+  let heldPeak = null;
   function mark(key) {
     const now = performance.now();
     values[key] += now - previous;
@@ -99,7 +106,8 @@ function cpuMeter(render, passes) {
     },
     mark,
     scene(usePost) {
-      mark('reflections');
+      mark('other');
+      values.reflections = values.probe + values.shop + values.wet + values.other;
       remainder = usePost ? 'post' : 'direct';
       startCalls = render.calls;
       startTriangles = render.triangles;
@@ -115,6 +123,11 @@ function cpuMeter(render, passes) {
     finish() {
       mark('hud');
       values.frame = previous - start;
+      if (values.reflections >= peaks.reflections || previous - worst.at > 6000) {
+        for (const k of reflectionKeys) worst[k] = values[k];
+        worst.at = previous;
+        worst.totalMs = values.reflections;
+      }
       frames++;
       for (const k of keys) {
         sums[k] += values[k];
@@ -122,6 +135,10 @@ function cpuMeter(render, passes) {
       }
       if (summary && previous - lastRefresh < 500) return null;
       lastRefresh = previous;
+      // One record per display window (at most 13), not per frame.
+      recent.push({ ...worst });
+      while (recent[0].at < previous - 6000) recent.shift();
+      heldPeak = recent.reduce((a,b) => a.totalMs > b.totalMs ? a : b);
       const meanMs = zeros(), peakMs = { ...peaks };
       for (const k of keys) {
         meanMs[k] = sums[k] / frames;
@@ -137,8 +154,10 @@ function cpuMeter(render, passes) {
       const times = names => ({ meanMs: pick(summary.meanMs, names),
         peakMs: pick(summary.peakMs, names), lastMs: pick(values, names) });
       return { ...summary, ...times(cpuKeys),
+        reflections: { ...times(reflectionKeys), heldPeak: { ...heldPeak } },
         passes: { ...times(passKeys), calls: { ...calls }, triangles: { ...triangles } } };
     },
+    get heldPeak() { return heldPeak; },
   };
 }
 
@@ -150,9 +169,14 @@ export function diagnostics(renderer,quality,enabled,passes={}) {
   const rows=panel.querySelector('dl');
   const trace=panel.querySelector('canvas'), ctx=trace.getContext('2d');
   // Keep the F3 overlay narrow, with both statistics on one line per slice.
-  rows.style.rowGap='2px';
-  const display = cpuKeys.flatMap(k => k === 'render' ? [k,...passKeys] : [k]);
-  const labels=['Resolución','Cuadro · p95','CPU · ms',...display.map(k=>cpuRows[k] ?? passRows[k]),
+  Object.assign(rows.style,{rowGap:'1px',fontSize:'12px',lineHeight:'1.3'});
+  const display = cpuKeys.flatMap(k => {
+    if (k === 'reflections') return [k,...reflectionKeys];
+    if (k === 'render') return [k,...passKeys];
+    return [k];
+  });
+  const labels=['Resolución','Cuadro · p95','CPU · ms',
+    ...display.map(k=>cpuRows[k] ?? passRows[k] ?? '  · ' + reflectionRows[k]), peakLabel,
     'GPU · reflejos','GPU · escena y efectos','Dibujos · reflejos','Dibujos · total',
     'Triángulos','Geometrías · texturas','Memoria JS'];
   const cells=labels.map(label=>{
@@ -216,8 +240,14 @@ export function diagnostics(renderer,quality,enabled,passes={}) {
       samples.length=0;
       const {render,memory}=renderer.info;
       const gpu=name=>timers.ext?ms(timers.last[name]):'No disponible';
+      const peak = cpu.heldPeak;
+      const source = reflectionKeys.reduce((a,b) => peak[a] >= peak[b] ? a : b);
+      const detail = reflectionKeys.map(k => reflectionRows[k]+' '+ms(peak[k]));
+      const row = cells[labels.indexOf(peakLabel)];
+      row.dt.title = row.dd.title = 'Total '+ms(peak.totalMs)+' · '+detail.join(' · ');
       const values=[renderer.domElement.width+' × '+renderer.domElement.height,ms(p95),
         'Media / pico',...display.map(k=>window.meanMs[k].toFixed(1)+' / '+window.peakMs[k].toFixed(1)),
+        peak.totalMs ? reflectionRows[source]+' '+ms(peak[source]) : '—',
         gpu('reflections'),gpu('scene'),count(calls),
         count(render.calls),count(render.triangles),count(memory.geometries)+' · '+count(memory.textures),
         performance.memory ? Math.round(performance.memory.usedJSHeapSize/1048576)+' MiB':'No disponible'];
