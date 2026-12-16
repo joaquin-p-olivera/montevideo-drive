@@ -12,6 +12,7 @@ import regional_archive
 import regional_facades
 import regional_seams
 from regional_pbr_trim import fittings
+import regional_pbr_utilities as utilities
 from regional_pbr_glb import PERIOD, Sector
 from regional_world import GRID, VERTICAL, digest, encoded, read, require
 
@@ -95,6 +96,9 @@ def facade(sector, item, detailed):
     n = np.cross(u, UP)
     width, height = item["sizeM"]
     surface = (item["material"], item["tintSRGB"])
+    finish = item.get("finish") if detailed else None
+    if finish:
+        sector.aged = True
 
     def front(material, x, y, w, h, d=0., sides=0.):
         if min(w, h) < .0001:
@@ -148,15 +152,32 @@ def facade(sector, item, detailed):
             for offset in np.arange(.25, h-.08, .25):
                 front(trim, x+.06, y+offset, w-.12, .025, -.10, .03)
 
+    def masonry(x, y, w, h):
+        if not finish or w < .0001:
+            front(surface, x, y, w, h)
+            return
+        wear = finish["weathering"]
+        # Extra samples only on the splash zone and at the roof. Keep bay edges
+        # continuous by evaluating the same function in wall-local metres.
+        count = max(1, int(np.ceil(w/.42))) if y < .8 or y+h > height-.7 else 1
+        for i in range(count):
+            a, b = x+w*i/count, x+w*(i+1)/count
+            corners = np.array([[a,y],[b,y],[b,y+h],[a,y+h]])
+            colors = utilities.patina(corners, height, surface[1], wear, finish["fixtures"])
+            front((surface[0], colors), a, y, b-a, h)
+
     # Partition the visible wall into horizontal bands with true openings.
     levels = sorted({0., height} | {v for _,y,_,h in holes for v in (y, y+h)})
+    if finish:
+        levels = sorted(set(levels) | {v for v in (.21,.65,height-.72) if 0 < v < height
+                                      and min(abs(z-v) for z in levels) > .015})
     for low, high in zip(levels, levels[1:]):
         cursor = 0.
         for x, y, w, h in sorted(holes):
             if y < high and y+h > low:
-                front(surface, cursor, low, x-cursor, high-low)
+                masonry(cursor, low, x-cursor, high-low)
                 cursor = x+w
-        front(surface, cursor, low, width-cursor, high-low)
+        masonry(cursor, low, width-cursor, high-low)
     if detailed:
         if design and design["profile"] != "buceo":
             # A projecting string course above the shops and clear of openings.
@@ -171,6 +192,8 @@ def facade(sector, item, detailed):
             if .12+i*.07 <= free:
                 front(SILL, 0., height-.12-i*.07, width, .12 if i == 0 else .07,
                       .09+.055*(courses-i-1), .09+.055*(courses-i-1))
+    if finish:
+        utilities.draw(front, quad, item)
 
 
 def module(wall, segment, origin, ground, info, entrance):
