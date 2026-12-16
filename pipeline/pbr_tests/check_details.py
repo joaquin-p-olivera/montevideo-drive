@@ -7,6 +7,7 @@ import numpy as np
 
 from regional_pbr import UP, conflicts
 from regional_pbr_context import verify
+from regional_pbr_utilities import overlaps, reserved
 from regional_world import glb_json, read, require
 from test_pbr import arrays
 
@@ -15,7 +16,8 @@ def check(base, root):
     before, after = (read(folder/"facades.json") for folder in (base, root))
     for doc in (before, after):
         verify(doc, "regional-facade-lab")
-    require(after["baseRevision"] == before["revision"], "Incorrect reference lab")
+    finish = after.get("finishRevision") == 1
+    require(after["detailSource" if finish else "baseRevision"] == before["revision"], "Incorrect reference lab")
     stats = Counter()
     require(len(before["tiles"]) == len(after["tiles"]), "Sector count changed")
     for t, tile in zip(before["tiles"], after["tiles"]):
@@ -23,6 +25,15 @@ def check(base, root):
         require(len(t["walls"]) == len(tile["walls"]), "Missing wall")
         if not tile["walls"]:
             continue
+        if finish:
+            require(t["lods"]["far"] == tile["lods"]["far"], "Far LOD changed")
+            for old, wall in zip(t["walls"],tile["walls"]):
+                require(old["openings"] == wall["openings"] and old["architecture"] == wall["architecture"],
+                        "Changed architectural plan")
+                occupied = list(reserved(wall))
+                for fixture in wall["finish"]["fixtures"]:
+                    require(not any(overlaps(fixture["rectM"], r) for r in occupied), "Blocked facade feature")
+                    occupied.append(fixture["rectM"])
         for lod in ("near", "far"):
             for key in ("bytes", "primitives", "triangles"):
                 stats[lod+"-"+key] += tile["lods"][lod][key]
