@@ -45,6 +45,6 @@ class Streets(unittest.TestCase):
         doc = streets.read(root/"nodes.json")
         self.assertEqual(len(cells),300)
         rows = streets.sign_index(doc, cells)
-        self.assertEqual(sum(map(len, rows.values())),1070)
+        self.assertEqual(sum(map(len, rows.values())),1071)
         with self.assertRaises(ValueError):
             streets.sign_index(doc, set())

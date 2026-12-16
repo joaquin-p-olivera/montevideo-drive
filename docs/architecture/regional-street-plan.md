@@ -1,11 +1,14 @@
 # Regional street context for growth-300
 
 The [planning run](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49706405144)
-surveyed 240 cells in the window -32 -8 -8 2. It selected 100 of 143 eligible
-cells in 13 batches against 47 frozen regions. The 300 planned cells occupy
-19.6608 km². The expansion needs 21 source sheets. The checked-in target,
-selection and workload in pipeline/reference/growth-300 are the original
-planning outputs. Use the target with regional_orchestrator.py via --spec.
+surveyed 240 cells in the window -32 -8 -8 2. Of 143 eligible cells, the
+first plan chose 100. The distributed reconstruction exposed a failed
+prop placement and conflicting frozen building references at the edge.
+Four cells moved north inside the same window. The reviewed selection
+records the exclusions and evidence. The updated 300 cells occupy
+19.6608 km² with 47 frozen regions and 15 fresh rectangles requiring
+22 source sheets. The target, selection and workload in
+pipeline/reference/growth-300 reflect this revision. Use the target with regional_orchestrator.py via --spec.
 This is a separate review layer. A valid growth plan cannot certify LiDAR
 reconstruction, building seams, render performance or playability.
 
@@ -45,8 +48,8 @@ in EPSG:5382. Points use half-open sector ownership.
 
 Sources are Intendencia de Montevideo and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 under ODbL via Geofabrik. Retain attribution and ODbL terms for the derived
-database. The reviewed node extract (2026-12-15 UTC) contains 548 traffic
-signal nodes, 259 crossings, 137 stop and 126 give-way nodes. Individual
+database. The reviewed node extract (2026-12-15 UTC) contains 552 traffic
+signal nodes, 259 crossings, 138 stop and 122 give-way nodes. Individual
 nodes can refer to different approaches of the same junction.
 
 ## Inspecting the archive
