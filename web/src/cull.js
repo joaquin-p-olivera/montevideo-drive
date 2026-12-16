@@ -35,7 +35,8 @@ export class InstanceCuller {
     }
     mesh.frustumCulled = false;
     this.lastView = null;
-    this.items.push({ mesh, n, src, col, streams, radius, margin, maxDist });
+    const packed=new Int32Array(n).fill(-1);
+    this.items.push({ mesh, n, src, col, streams, radius, margin, maxDist, packed });
   }
 
   update(camera, dt, force = false) {
@@ -56,7 +57,7 @@ export class InstanceCuller {
       const dst = mesh.instanceMatrix.array, dcol = mesh.instanceColor ? mesh.instanceColor.array : null;
       const lod = mesh.userData.instanceLOD;
       const lim = reach(it.maxDist), lim2 = lim * lim;
-      let k = 0;
+      let k = 0, changed = false;
       for (let i = 0; i < n; i++) {
         const o = i * 16;
         const x = src[o + 12], y = src[o + 13], z = src[o + 14];
@@ -66,6 +67,12 @@ export class InstanceCuller {
         this.sphere.center.set(x, y, z);
         this.sphere.radius = radius[i] + it.margin;
         if (!this.frustum.intersectsSphere(this.sphere)) continue;
+        // Static instances retain their original IDs across camera changes.
+        // A shift of the frustum often leaves the same visible set. Reuse
+        // matching slots, including those restored after shrinking count.
+        if(it.packed[k]===i) { k++; continue; }
+        changed=true;
+        it.packed[k]=i;
         dst.set(src.subarray(o, o + 16), k * 16);
         if (col) dcol.set(col.subarray(i * 3, i * 3 + 3), k * 3);
         for (const {attr, source} of streams) {
@@ -75,7 +82,7 @@ export class InstanceCuller {
         k++;
       }
       mesh.count = k;
-      if (!k) continue;
+      if (!k || !changed) continue;
       uploadVisible(mesh.instanceMatrix,k);
       if (dcol) uploadVisible(mesh.instanceColor,k);
       for (const {attr} of streams) uploadVisible(attr,k);
