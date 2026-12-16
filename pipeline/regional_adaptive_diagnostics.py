@@ -21,6 +21,7 @@ class Trace:
 
     def __init__(self):
         self.photos = Counter()
+        self.priority = {}
         self.candidates = defaultdict(list)
         self.positions = {}
         self.dates = {}
@@ -30,6 +31,18 @@ class Trace:
         self.dates[key] = recovery.capture_day(item.get("captured_at"))
         for k in walls:
             self.candidates[k].append(key)
+
+    def coverage(self, earliest, walls, selected=None, *, inventory=False):
+        """Estimate complete triples, including views acquired for other walls."""
+        chosen = set(selected) if selected is not None else None
+
+        def covered(k):
+            keys = self.candidates[k]
+            if chosen is not None:
+                keys = chosen.intersection(keys)
+            return any(recovery.triples(keys, self.positions, self.dates, earliest[k], inventory=inventory))
+
+        return {k for k in walls if covered(k)}
 
     def shortfall(self, k, wall, selected, analyzed):
         keys = self.candidates[k]
@@ -67,11 +80,22 @@ def missing_reason(samples, accepted):
     return "colorRejected"
 
 
-def validate(part, expected, total):
+def validate(part, expected, total, policy=None):
     """Reject incomplete or inconsistent counters on both resume and publication."""
     report = part["report"]
     data = report["diagnostics"]
     photos, missing, checks = (data[k] for k in ("photos", "missing", "checks"))
+    priority = (policy or {}).get("priority", [])
+    require(("priority" in data) == bool(priority), "Missing or unexpected priority diagnostics")
+    if priority:
+        stats = data["priority"]
+        # A notSelected check had a bounded candidate but no selected triple.
+        missed = sum(checks.get(wid) == "notSelected" for wid in priority)
+        require(set(priority) <= expected and stats.get("expedite") is policy["expedite"]
+                and all(type(stats.get(k)) is int for k in ("available", "baseline", "selected"))
+                and 0 <= stats["baseline"] <= stats["selected"] <= stats["available"] <= len(priority)
+                and stats["selected"] + missed <= stats["available"]
+                and (report["selected"] >= 3 or not stats["selected"]), "Invalid priority diagnostics")
     for counts, allowed in ((photos, FILTERS | ANALYZED | {"skipped"}), (missing, MISSING)):
         require(counts.keys() <= allowed and all(type(n) is int and n >= 0 for n in counts.values()),
                 "Invalid diagnostic counters")
@@ -89,10 +113,16 @@ def validate(part, expected, total):
             and len(part["colorChecks"]) == report["confirmedColors"], "Inconsistent wall diagnostics")
 
 
-def aggregate(reports):
+def aggregate(reports, policies=None):
     result = {k:Counter() for k in ("photos", "skipped", "missing", "checks")}
     for report in reports:
         data = report["diagnostics"]
+        if "priority" in data:
+            priority = policies[report["tile"]]["priority"]
+            totals = result.setdefault("priority", Counter())
+            totals.update({k:data["priority"][k] for k in ("available", "baseline", "selected")})
+            totals["planned"] += len(priority)
+            totals["confirmed"] += sum(data["checks"][wid] == "confirmed" for wid in priority)
         result["photos"].update(data["photos"])
         result["skipped"].update(report["skipped"])
         result["missing"].update(data["missing"])

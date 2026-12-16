@@ -65,7 +65,7 @@ def choose(positions, visible, limit, initial=()):
     return sorted(chosen), len(covered)
 
 
-def select(images, excluded, nearby, targets, obstacles, limit, checks=None, retry=False, trace=None):
+def select(images, excluded, nearby, targets, obstacles, limit, checks=None, retry=False, trace=None, priority=()):
     positions, visible = {}, {}
     photos = trace.photos if trace is not None else Counter()
     # A tree or corner can hide the midpoint of a long wall. Try both half
@@ -105,11 +105,33 @@ def select(images, excluded, nearby, targets, obstacles, limit, checks=None, ret
     missing = {key: walls-checks.keys() for key, walls in visible.items()}
     # Reserve space for new coverage, then fill any unspent budget with pairs.
     initial, _ = choose(positions, missing, max(0, min(limit//2, limit-3)))
-    chosen = set(initial)
-    supplement(images, positions, visible, {k: latest(w) for k,w in checks.items()}, chosen, limit)
-    if retry and len(chosen) < limit:
-        supplement(images, positions, missing, dict.fromkeys(targets[0], ""), chosen, limit)
-    return choose(positions, missing, limit, chosen)
+    earliest = {k: latest(w) for k,w in checks.items()}
+
+    def allocate(preferred):
+        chosen = set(initial)
+        supplement(images, positions, visible, earliest, chosen, limit, preferred)
+        if retry and len(chosen) < limit:
+            supplement(images, positions, missing, dict.fromkeys(targets[0], ""), chosen, limit)
+        return choose(positions, missing, limit, chosen)
+
+    baseline = allocate(set())
+    if not priority:
+        return baseline
+    preferred = {k for k,w in checks.items() if w["wallId"] in priority}
+    require(trace is not None and len(preferred) == len(priority), "Invalid priority targets")
+    available = trace.coverage(earliest, preferred, inventory=True)
+    before = trace.coverage(earliest, checks, baseline[0])
+    selected, after = baseline, before
+    if available - before:
+        # Compare the two complete allocations before any downloads.
+        candidate = allocate(available)
+        covered = trace.coverage(earliest, checks, candidate[0])
+        if (candidate[1] >= baseline[1] and len(covered) >= len(before)
+                and len(covered & preferred) > len(before & preferred)):
+            selected, after = candidate, covered
+    trace.priority = {"available": len((available | before | after) & preferred),
+                      "baseline": len(before & preferred), "selected": len(after & preferred)}
+    return selected
 
 
 def measure(root, tiles, buildings, sid, limit, token, prior, targets, excluded, refine):

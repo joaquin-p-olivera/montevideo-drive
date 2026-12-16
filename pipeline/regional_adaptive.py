@@ -27,8 +27,8 @@ def queue(index, prior, tiles, revision, limit, pages, ai_frames):
                      and recovery.clipping_hides_drift(w, checks[w["wallId"]]))
     history = {r["tile"]: r for r in prior["tiles"]}
     passes = {sid: history[sid].get("adaptivePass", 0) for sid in history}
-    rows = sorted(source["owners"], key=lambda r: (passes[r["id"]], not r["refine"],
-                                                   not r["empty"], -r["targets"], r["id"]))
+    rows = list(source["owners"])
+    measured = {w["wallId"] for w in prior["walls"]}
     search = {}
     for row in rows:
         sid = row["id"]
@@ -36,9 +36,23 @@ def queue(index, prior, tiles, revision, limit, pages, ai_frames):
         # Spend the additional query budget only where the previous search was cut short.
         search[sid] = {"pages": pages if row["refine"] else min(48, pages),
                        "depth": 5 if row["refine"] else 4}
+        last_diagnostics = last.get("diagnostics", {})
+        pending = sorted(wid for wid, reason in last_diagnostics.get("checks", {}).items()
+                         if reason == "notSelected" and wid in targets[sid] and wid in measured)
+        if pending:
+            search[sid]["priority"] = pending
+            search[sid]["expedite"] = not last_diagnostics.get("priority", {}).get("expedite", False)
         if last.get("newSegments") == 0 and not last.get("confirmedColors"):
             search[sid]["retry"] = True
             row["previousGap"] = "no-selection" if not last.get("selected") else "no-measurement"
+
+    def order(row):
+        sid = row["id"]
+        # Advance at most one pass and never on consecutive attempts.
+        boost = search[sid].get("expedite", False)
+        return (passes[sid]-boost, not boost, not row["refine"], not row["empty"], -row["targets"], sid)
+
+    rows.sort(key=order)
     scripts = [digest(Path(__file__).with_name("regional_"+name+".py").read_bytes())
                for name in ("adaptive", "adaptive_views", "adaptive_recovery", "adaptive_diagnostics",
                             "revisit_audit", "facade_ai", "facade_ai_model", "facade_ai_rectified",
@@ -105,7 +119,7 @@ def collect(prior, owners, plan, parts, targets):
                 and fresh.keys() <= targets[sid] and not checks.keys() & fresh.keys(),
                 "Invalid recovery receipt")
         expected = {w["wallId"] for w in previous.get(sid, [])} & targets[sid]
-        diagnostics.validate(part, expected, len(targets[sid]))
+        diagnostics.validate(part, expected, len(targets[sid]), policy)
         recovery.validate(previous.get(sid, []), fresh, set(report["analyzedIds"]))
         checks.update(fresh)
     if checks:
@@ -137,7 +151,7 @@ def publish(args, plan, before, prior, owners, parts, targets):
         details = {wid: row for part in parts.values() for wid, row in part["details"].items()}
         review = {"worldRevision": args.revision, "plan": plan["revision"], "index": after["revision"],
                   "before": before["totals"], "after": after["totals"], "processed": len(parts),
-                  "diagnostics": diagnostics.aggregate(reports),
+                  "diagnostics": diagnostics.aggregate(reports, plan["search"]),
                   "historicalClippingReview": plan["historicalClippingReview"],
                   "confirmedColors": sum(t["confirmedColors"] for t in reports),
                   "tintConfidence": evidence["tintConfidence"],
@@ -200,7 +214,7 @@ def run(args):
             known = {w["wallId"] for w in previous.get(sid, [])}
             if saved:
                 validate_details(saved, plan, known)
-                diagnostics.validate(saved, known & targets[sid], len(targets[sid]))
+                diagnostics.validate(saved, known & targets[sid], len(targets[sid]), plan["search"][sid])
                 continue
             try:
                 data = views.scan(args.world, tiles, owners, sid, plan, token, previous.get(sid, []),
@@ -208,7 +222,7 @@ def run(args):
                 part = campaign.seal({"campaign": plan["revision"], **data})
                 campaign.validate_part(part, plan, sid, owners)
                 validate_details(part, plan, known)
-                diagnostics.validate(part, known & targets[sid], len(targets[sid]))
+                diagnostics.validate(part, known & targets[sid], len(targets[sid]), plan["search"][sid])
                 campaign.atomic(state/(sid+".json"), part)
                 logging.info("Saved %s with %d new observations", sid, part["report"]["newSegments"])
             except (RuntimeError, OSError, ValueError, TypeError, KeyError) as exc:

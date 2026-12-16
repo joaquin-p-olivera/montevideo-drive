@@ -59,7 +59,7 @@ def no_triple(keys, dates, since):
     return "cameraSpacing"
 
 
-def supplement(images, positions, visible, earliest, chosen, limit):
+def supplement(images, positions, visible, earliest, chosen, limit, priority=frozenset()):
     """Add independent views in place. Favor groups shared by multiple walls."""
     if not earliest or len(chosen) == limit:
         return
@@ -79,11 +79,12 @@ def supplement(images, positions, visible, earliest, chosen, limit):
                 covered.update(walls)
         best = rank = None
         for group, walls in groups.items():
-            gain = len(walls-covered)
+            uncovered = walls-covered
+            gain = len(uncovered)
             cost = len(set(group)-chosen)
             if not gain or len(chosen)+cost > limit:
                 continue
-            score = (gain/cost, dates[group[-1]], group)
+            score = (len(uncovered & priority)/cost, gain/cost, dates[group[-1]], group)
             if rank is None or score > rank:
                 rank, best = score, group
         if best is None:
