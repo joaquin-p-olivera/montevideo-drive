@@ -1,3 +1,5 @@
+import { raceFronts } from '../src/velazco.js';
+import { riveraEast } from '../src/rivera-east.js';
 import { blocks, blockFronts, blockName } from '../src/buceo-blocks.js';
 import * as THREE from 'three';
 import { InstanceCuller } from '../src/cull.js';
@@ -284,6 +286,11 @@ const showroom=parts.userData.blockSegments.filter(([id])=>id===438);
 assert.equal(showroom.length,5);
 for(const [id,s,t,end,offset] of showroom) assert.ok(housing(id,...pos((s+end)/2,(t+offset)/2)));
 assert.equal(sign.userData.labels.filter(label=>label==='damero').length,3);
+// Each normal must face the public intersection, including the set-back storey.
+for(const [,s,t,end,offset,,,side] of [...raceFronts,...riveraEast.filter(([id])=>id===131)]) {
+  const [x,y]=pos(s,t),[u,v]=pos(end,offset);
+  assert.ok(side*((u-x)*(382.3-y)-(v-y)*(217.62-x))>0);
+}
 const revised=verdiDetails(bdetails,meshes);
 assert.equal(bdetails.awnings.length-revised.awnings.length,17);
 assert.deepEqual(revised.tanks,bdetails.tanks);
