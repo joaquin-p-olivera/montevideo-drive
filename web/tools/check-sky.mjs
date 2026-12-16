@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {gunzipSync} from 'node:zlib';
+import * as THREE from 'three';
+import {horizon,roofGrid,canopy} from './bake-sky.mjs';
+import {unpackSky,bakedSky,staticSky} from '../src/baked-sky.js';
+import {loadCity} from '../src/data.js';
+import {lightBlock} from '../src/block-light.js';
+
+const side=41,mid=20*side+20;
+const grid={nx:side,cell:1}, level=new Float32Array(side*side);
+const sample=roofs=>horizon(side,side,roofs,level,grid).slice(mid*4,mid*4+4);
+const roofs=level.slice();
+assert.deepEqual([...sample(roofs)],[0,0,0,0]);
+for(let y=0;y<side;y++) roofs[y*side+22]=14;
+const [down,up,sky]=sample(roofs);
+assert.ok(down>up && up>0 && !sky);
+for(let x=0;x<side;x++) roofs[22*side+x]=14;
+assert.ok(sample(roofs)[0]>down);
+const top=roofGrid({size:[4,4],arrays:{roof_pos:[-2,2,5,2,2,9,-2,-2,5],roof_idx:[0,1,2]}});
+assert.equal(top[0],5.5);
+assert.equal(top[15],0);
+const grove=new Uint8Array(side*side*4);
+canopy(grove,side,side,[[0,8,0,8,3,'Tipa'],[0,-8,0,8,3,'Ejemplar seco']]);
+assert.ok(grove[4*(mid-8*side)+3]>0);
+assert.equal(grove[4*(mid+8*side)+3],0);
+globalThis.fetch=async url=>new Response(await readFile(new URL(url,import.meta.url)));
+const city=await loadCity('../public/assets');
+const raw=gunzipSync(await readFile(new URL('../public/assets/sky-access.bin',import.meta.url)));
+assert.ok(city.bakedSky);
+assert.equal(unpackSky(city,raw.subarray(0,raw.length-1)),null);
+raw[12]^=1;
+assert.equal(unpackSky(city,raw),null);
+const stored=bakedSky(city),live=bakedSky(city,true);
+assert.equal(stored,bakedSky({...city}));
+let sheltered=0;
+for(let k=0;k<stored.image.data.length;k+=4){
+  const t=live.image.data;
+  assert.ok(t[k]>=t[k+1] && t[k+1]>=t[k+2]);
+  assert.ok(stored.image.data[k]>=t[k]);
+  if(stored.image.data[k]>t[k]) sheltered++;
+}
+assert.ok(sheltered>0);
+const mat=new THREE.MeshStandardMaterial();
+staticSky(mat,city);
+const compile=()=>{
+  const shader={...THREE.ShaderLib.standard,uniforms:{}};
+  mat.onBeforeCompile(shader);
+  return shader;
+};
+assert.equal(compile().uniforms.horizonBake.value,stored);
+lightBlock(mat,{blockSky:{value:live}},'matte');
+const ultra=compile();
+assert.equal(ultra.uniforms.blockSky.value,live);
+assert.ok(!ultra.fragmentShader.includes('horizonBake'));
+console.log('Sky field orientation, enclosure, tree cells, stale inputs and single shading pass OK',sheltered);

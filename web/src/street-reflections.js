@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakedSky } from './baked-sky.js';
 import { streetIrradiance } from './street-irradiance.js';
 import { skyObstruction, lightBlock } from './block-light.js';
 
@@ -52,9 +53,10 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
   let front=target(), back=target();
   const cube = new THREE.CubeCamera(.35,90,back);
   const irradiance=streetIrradiance(ground,props,city);
+  const stored=bakedSky(city,true);
   const uniforms = {
     blockLight:{value:irradiance.map}, blockSun:{value:new THREE.Color()},
-    blockSky:{value:skyObstruction(ground)}, blockSize:{value:new THREE.Vector2(ground.w,ground.h)},
+    blockInset:{value:stored?.86:1.4}, blockSky:{value:stored || skyObstruction(ground)}, blockSize:{value:new THREE.Vector2(ground.w,ground.h)},
     blockNight:night, blockReflection:{value:front.texture}, blockOrigin:{value:new THREE.Vector3()},
   };
   // Clone before installing the reflective shader. No mesh in this scene

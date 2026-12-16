@@ -1,3 +1,4 @@
+import { staticSky } from './baked-sky.js';
 import { coastalCover, promenadeEdge } from './coastal-cover.js';
 import {shoreField,seaGrid,coastalWater,scheduleSea,softenBeach} from './shore.js';
 import { roadWear } from './road-wear.js';
@@ -357,6 +358,7 @@ export function buildTerrain(city, ground, ortho, contact) {
   addGroundDetail(mat, [W, H], contact);
   mat.customProgramCacheKey = () => "terrain-contact:" + !!contact;
   if (location.search.includes('gdbg')) mat.defines = { GROUND_DEBUG: 1 };
+  staticSky(mat,city);
   const mesh = new THREE.Mesh(g, mat);
   mesh.receiveShadow = true;
   mesh.name = 'terrain';
@@ -494,6 +496,7 @@ export function buildBuildings(city, ortho, uniforms, residential) {
   roofsNI.computeVertexNormals();
   const roofMat = new THREE.MeshStandardMaterial({ map: ortho, roughness: 0.9, color: 0xcfcfcf });
   roofDetail(roofMat, loadTiled('gravel_concrete_diff', false), [city.size[0] / 2.1, city.size[1] / 2.1], 0.55);
+  staticSky(roofMat,city,true);
   const roofMesh = new THREE.Mesh(roofsNI, roofMat);
 
   const wallLocal = new Float32Array(a.wall_pos.length + steep.length);
@@ -579,6 +582,7 @@ export function buildBuildings(city, ortho, uniforms, residential) {
       .replace('#include <normal_fragment_maps>', FACADE_NORMAL)
       .replace('#include <emissivemap_fragment>', FACADE_EMISSIVE);
   };
+  staticSky(wallMat,city,true);
   const wallMesh = new THREE.Mesh(g, wallMat);
   for (const m of [roofMesh, wallMesh]) { m.castShadow = true; m.receiveShadow = true; }
   console.info('[world] roof tris', flat.length / 9, 'steep->wall', steep.length / 9, 'wall tris', n / 3);
@@ -843,6 +847,7 @@ export function buildStreets(city, contact = null, network = []) {
     }
     if (ultra) pavementFinish(mat, key, contact, fractures, city.size, polish);
     if (key !== 'curb') dimSkySheen(mat, ultra ? 0.52 : 0.4);
+    staticSky(mat,city);
     const m = new THREE.Mesh(g, mat);
     m.receiveShadow = true;
     m.name = key;
@@ -850,6 +855,7 @@ export function buildStreets(city, contact = null, network = []) {
   });
   const markings = buildMarkings(city);
   if (ultra && markings) pavementFinish(markings.material, 'paint', contact, fractures, city.size);
+  if(markings) staticSky(markings.material,city);
   return [...meshes.filter(Boolean), markings].filter(Boolean);
 }
 

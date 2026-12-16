@@ -9,6 +9,7 @@ import { shopGlass } from './shop-glass.js';
 // Surveyed street elevations. Coordinates are metres along Verdi -> Rivera (s)
 // and to the right of that axis (t). See pipeline/solano.md for evidence.
 import { shopSigns } from './solano-signs.js';
+import { staticSky } from './baked-sky.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -565,7 +566,9 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     const data = new Float32Array(boxes.length*3);
     boxes.forEach((item,i) => data.set(item.slice(2),i*3));
     geo.setAttribute('finishData', new THREE.InstancedBufferAttribute(data,3));
-    batch(boxes, exteriorMaterial(), geo);
+    const finish=exteriorMaterial();
+    staticSky(finish,city,true);
+    batch(boxes, finish, geo);
   }
   if (panes.length) {
     // Share the simulator's sky environment. Recessed glass is darker near
@@ -609,6 +612,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
         #include <opaque_fragment>
       `);
     };
+    staticSky(material,city,true);
     batch(panes,material,geo);
   }
   return details;

@@ -43,7 +43,7 @@ const ambient = /* glsl */ `
   vec3 blockPos = cameraPosition - blockEye;
   vec3 blockNormal = normal * mat3(viewMatrix);
   vec3 blockFacing = normalize(vNormal) * mat3(viewMatrix) * (gl_FrontFacing ? 1. : -1.);
-  vec2 horizonUV = (blockPos.xz + blockFacing.xz*1.4)/blockSize + .5;
+  vec2 horizonUV = (blockPos.xz + blockFacing.xz*blockInset)/blockSize + .5;
   vec4 horizon = texture2D(blockSky,horizonUV);
   float altitude = max(0.,blockPos.y-horizon.a*63.75);
   float enclosure = mix(horizon.r,horizon.g,clamp(altitude/8.,0.,1.));
@@ -100,6 +100,7 @@ const reflection = /* glsl */ `
 `;
 
 export function lightBlock(material, uniforms, kind) {
+  material.userData.liveSky=true;
   const previous = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
   material.customProgramCacheKey = () => key+'|block-light:'+kind;
@@ -110,7 +111,7 @@ export function lightBlock(material, uniforms, kind) {
       uniform sampler2D blockSky, blockLight;
       uniform vec3 blockSun;
       uniform vec2 blockSize;
-      uniform float blockNight;
+      uniform float blockNight, blockInset;
     ` + shader.fragmentShader.replace('#include <aomap_fragment>',ambient+'\n#include <aomap_fragment>');
     if (kind==='trunk') {
       // Use the real instance base on slopes rather than the raster height.
