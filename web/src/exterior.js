@@ -34,12 +34,20 @@ export function exteriorMaterial() {
     masonryWeather(shader);
     shader.uniforms.brickColor = {value: brick};
     shader.uniforms.brickNormal = {value: relief};
-    shader.vertexShader = 'attribute vec3 finishData; varying vec3 vFinish; varying vec2 vPanel;\n' +
+    shader.vertexShader = `
+      #ifdef STREET_SHELTER
+        attribute vec4 shelter;
+        varying vec4 vShelter;
+      #endif
+    ` + 'attribute vec3 finishData; varying vec3 vFinish; varying vec2 vPanel;\n' +
       shader.vertexShader.replace('#include <uv_vertex>', `
         #include <uv_vertex>
         vec3 sizeM = vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
         vec2 span = abs(normal.x)>.5 ? sizeM.zy : (abs(normal.y)>.5 ? sizeM.xz : sizeM.xy);
         vec2 metres = uv*span + finishData.yz;
+        #ifdef STREET_SHELTER
+          vShelter=vec4(metres.x-shelter.x,shelter.y,shelter.z-metres.y,shelter.w*abs(normal.z));
+        #endif
         vMapUv = metres*.5;
         vNormalMapUv = vMapUv;
         vFinish = vec3(finishData.x,metres.y,uv.y);
@@ -48,6 +56,9 @@ export function exteriorMaterial() {
 
       `);
     shader.fragmentShader = `
+      #ifdef STREET_SHELTER
+        varying vec4 vShelter;
+      #endif
       varying vec3 vFinish; varying vec2 vPanel;
       uniform sampler2D brickColor, brickNormal;
     ` + shader.fragmentShader.replace('#include <color_fragment>', '').replace('#include <map_fragment>', `
@@ -55,6 +66,7 @@ export function exteriorMaterial() {
       float finish = floor(vFinish.x+.5);
       vec3 bumpSample = vec3(0.,0.,1.);
       float satin = .45;
+      float shelterAO=1.;
       if (finish == 1. || finish == 2.) {
         bool masonry = finish == 2.;
         vec3 sampleRGB = masonry ? texture2D(brickColor,vMapUv).rgb : texture2D(map,vMapUv).rgb;
@@ -79,6 +91,22 @@ export function exteriorMaterial() {
         diffuseColor.rgb *= clamp(.87+.86*runoff+.51*damp,.84,1.19);
         diffuseColor.rgb *= 1.-.14*stain*(.35+.65*baseWeather);
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.113,.095,.067),tide*.23*stain);
+        #ifdef STREET_SHELTER
+          // Outer corners shed water, while porous paint beneath the
+          // projection is sheltered. Reuse both metric weathering samples.
+          float fromEnd=abs(vShelter.x)-vShelter.y;
+          float below=vShelter.z;
+          float depth=vShelter.w;
+          float edgeSoft=.055+.22*max(below,0.);
+          float under=step(.01,depth)*smoothstep(-.06,.02,below);
+          float shade=under*(1.-smoothstep(-edgeSoft,edgeSoft,fromEnd))
+                     *(1.-smoothstep(.0,1.36*depth+.16,below));
+          shelterAO=1.-.48*shade;
+          float trail=under*(1.-smoothstep(.02,.14+.22*runoff,abs(fromEnd)))
+                     *(1.-smoothstep(.08,.54+2.6*stain,below));
+          float wash=trail*stain*(.23+.18*wallWet);
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.47,.37,.28),wash);
+        #endif
         bumpSample = (masonry ? texture2D(brickNormal,vMapUv) : texture2D(normalMap,vMapUv)).xyz*2.-1.;
         bumpSample.xy *= masonry ? .96 : .74;
       } else if (finish == 3.) {
@@ -182,6 +210,9 @@ export function exteriorMaterial() {
         roughnessFactor-=.22*dampFinish(diffuseColor.rgb,point,vFinish.y,finish==2.?1.:.77);
       }
       if (finish == 3. || finish == 4. || finish == 6. || finish == 8.) roughnessFactor = satin;
+    `).replace('#include <lights_fragment_end>', `
+      #include <lights_fragment_end>
+      reflectedLight.indirectDiffuse*=shelterAO;
     `).replace('#include <metalnessmap_fragment>', `
       #include <metalnessmap_fragment>
       if (finish == 4.) metalnessFactor = .45;
