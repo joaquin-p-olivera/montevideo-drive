@@ -98,10 +98,14 @@ const reflection = /* glsl */ `
     float along = dot(offset,reflected);
     float travel = sqrt(along*along+radius*radius-dot(offset,offset))-along;
     vec3 lookup = offset+travel*reflected;
-    vec3 image = textureCube(blockReflection,lookup,blockBlur).rgb;
+    // Explicit minimum footprint in the 256 px probe. An implicit LOD
+    // bias still falls back to level zero on large flat panes and flickers
+    // as fine reflected mullions slide past the pixel centres.
+    float footprint=smoothstep(6.,36.,length(blockEye));
+    vec3 image = textureLod(blockReflection,lookup,blockBlur+.92*footprint).rgb;
     float glancing = pow(1.-clamp(dot(viewRay,blockNormal),0.,1.),4.);
     float visibility = (1.-smoothstep(17.,42.,length(blockEye))) * blockCoverage;
-    float amount = visibility * (.31+.43*glancing) * (1.-.48*blockNight);
+    float amount = visibility * (.39+.46*glancing) * (1.-.48*blockNight);
     // A dusty pane reflects less detail at normal incidence.
     amount*=1.-.34*roughnessFactor*(1.-glancing);
     outgoingLight = mix(outgoingLight,image,amount);
@@ -135,13 +139,13 @@ export function lightBlock(material, uniforms, kind) {
       return;
     }
     if (kind==='matte' || kind==='leaves') return;
-    const coverage = {wall:'facadeWin*.64',glass:'.62',paint:'.46',window:'.89',panel:'panelGlass*.89'}[kind];
+    const coverage = {wall:'facadeWin*.64',glass:'.62',paint:'.42',window:'.89',panel:'panelGlass*.89'}[kind];
     shader.fragmentShader = `
       uniform samplerCube blockReflection;
       uniform vec3 blockOrigin;
     ` + shader.fragmentShader.replace('#include <opaque_fragment>',`
       float blockCoverage = ${coverage};
-      float blockBlur = ${kind==='paint' ? '2.2' : '.46 + 2.2*roughnessFactor'};
+      float blockBlur = ${kind==='paint' ? '1.15 + 2.*roughnessFactor' : '.48 + 2.6*roughnessFactor'};
       ${kind==='glass' ? `
         // Absorb the bright sky behind the laminated pane. The local
         // reflection still contributes most at grazing incidence.

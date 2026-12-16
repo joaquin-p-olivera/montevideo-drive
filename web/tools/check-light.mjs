@@ -29,6 +29,7 @@ trees.setMatrixAt(0,new THREE.Matrix4().makeTranslation(1,3,2));
 trees.setMatrixAt(1,new THREE.Matrix4().makeTranslation(250,3,2));
 trees.setColorAt(0,new THREE.Color(0x546235));
 const faces=[];
+let roofHits=0;
 const renderer = {
   coordinateSystem:THREE.WebGLCoordinateSystem, xr:{enabled:false},
   getRenderTarget:()=>null, getActiveCubeFace:()=>0, getActiveMipmapLevel:()=>0,
@@ -38,7 +39,15 @@ const renderer = {
     const local=scene.getObjectByName('tree-crowns');
     assert.equal(local.count,1);
     assert.equal(local.instanceMatrix.array[12],1);
-    assert.equal(scene.children.find(m=>m.geometry?.attributes.position===roof.geometry.attributes.position).geometry.drawRange.count,3);
+    const surface=scene.children.find(m=>m.geometry?.attributes.position===roof.geometry.attributes.position);
+    camera.updateMatrixWorld();
+    surface.onBeforeRender(this,scene,camera);
+    // A face may see the nearby triangle or nothing, never the remote roof.
+    const {index,drawRange:{start,count}}=surface.geometry;
+    if(count>0) {
+      assert.deepEqual([...index.array.slice(start,start+count)],[0,1,2]);
+      roofHits++;
+    }
     faces.push(this.face);
   },
 };
@@ -57,6 +66,7 @@ const sky = new THREE.Texture();
 const camera = new THREE.PerspectiveCamera();
 const tick=()=>update(renderer,camera,sky,false);
 tick();
+assert.ok(roofHits>0 && roofHits<6);
 assert.deepEqual(faces,[0,1,2,3,4,5]);
 faces.length=0;
 tick();

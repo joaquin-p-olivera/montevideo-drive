@@ -42,13 +42,28 @@ export function surfaceCells(geometry, span=48) {
   return {cells:[...cells.values()],all};
 }
 
+// Share immutable bins with the matching cube-probe mesh. Each pass
+// still owns its draw range and buffer, even after the main index changes.
+const bins=new WeakMap();
+
+export function probeSurfaceCells(mesh) {
+  const source=mesh.geometry;
+  const copy=new THREE.BufferGeometry();
+  for(const [key,attribute] of Object.entries(source.attributes)) copy.setAttribute(key,attribute);
+  copy.setIndex(source.index);
+  mesh.geometry=copy;
+  if(bins.has(source)) bins.set(copy,bins.get(source));
+  return cullSurface(mesh,true);
+}
+
 // One bounded index buffer per surface. Keep recently used ranges for
 // the main camera, cascades, GTAO and mirrors, including the parked drone.
 // Selection is per pass, so an off-screen caster can still shade the road.
-export function cullSurface(mesh) {
+export function cullSurface(mesh, probe=false) {
   const g=mesh.geometry;
-  if(globalThis.location?.search.includes('surfaceCull=0') || g.attributes.position.count<5000) return mesh;
-  const {cells,all}=surfaceCells(g);
+  if(!probe && (globalThis.location?.search.includes('surfaceCull=0') || g.attributes.position.count<5000)) return mesh;
+  if(!bins.has(g)) bins.set(g,surfaceCells(g));
+  const {cells,all}=bins.get(g);
   const index=new THREE.BufferAttribute(new all.constructor(all.length),1).setUsage(THREE.DynamicDrawUsage);
   const visible=new Uint8Array(cells.length);
   const clip=new THREE.Matrix4(), frustum=new THREE.Frustum();

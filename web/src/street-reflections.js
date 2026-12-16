@@ -1,35 +1,8 @@
+import { probeSurfaceCells } from './surface-cull.js';
 import * as THREE from 'three';
 import { bakedSky } from './baked-sky.js';
 import { streetIrradiance } from './street-irradiance.js';
 import { skyObstruction, lightBlock } from './block-light.js';
-
-// The city roof/wall streams are non-indexed. Share the vertex data with
-// the main scene but submit only nearby triangles for the six cube faces.
-function localSurface(source) {
-  const geometry = new THREE.BufferGeometry();
-  for (const [key,attribute] of Object.entries(source.attributes)) geometry.setAttribute(key,attribute);
-  const p = source.attributes.position.array;
-  const active=source.index?.array;
-  const indices = new THREE.BufferAttribute(new Uint32Array(p.length/3),1).setUsage(THREE.DynamicDrawUsage);
-  geometry.setIndex(indices);
-  function select({x,z}) {
-    let n=0;
-    for (let j=0; j<(active?.length ?? p.length/3); j+=3) {
-      const i=3*(active ? active[j] : j);
-      if (Math.min(p[i],p[i+3],p[i+6])>x+90 || Math.max(p[i],p[i+3],p[i+6])<x-90 ||
-          Math.min(p[i+2],p[i+5],p[i+8])>z+90 || Math.max(p[i+2],p[i+5],p[i+8])<z-90) continue;
-      const a=i/3;
-      indices.array[n++]=a;
-      indices.array[n++]=a+1;
-      indices.array[n++]=a+2;
-    }
-    geometry.setDrawRange(0,n);
-    indices.clearUpdateRanges();
-    if (n) indices.addUpdateRange(0,n);
-    indices.needsUpdate=true;
-  }
-  return {geometry,select};
-}
 
 export function streetReflections(ground, atmosphere, night, streets, surveyed, cars, terrain, props = [], city) {
   const scene = new THREE.Scene();
@@ -56,7 +29,7 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
   const stored=bakedSky(city,true);
   const uniforms = {
     blockLight:{value:irradiance.map}, blockSun:{value:new THREE.Color()},
-    blockInset:{value:stored?.86:1.4}, blockSky:{value:stored || skyObstruction(ground)}, blockSize:{value:new THREE.Vector2(ground.w,ground.h)},
+    blockInset:{value:stored ? .86 : 1.4}, blockSky:{value:stored || skyObstruction(ground)}, blockSize:{value:new THREE.Vector2(ground.w,ground.h)},
     blockNight:night, blockReflection:{value:front.texture}, blockOrigin:{value:new THREE.Vector3()},
   };
   // Clone before installing the reflective shader. No mesh in this scene
@@ -69,20 +42,14 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
     const pane=!!g.attributes.exposedGlass;
     const exterior=!!g.attributes.finishData;
     if (source.userData.makeProbe) {
-      const copy=source.userData.makeProbe();
-      const local=localSurface(copy.geometry);
-      selectors.push(local.select);
-      copy.geometry=local.geometry;
-      scene.add(copy);
+      scene.add(probeSurfaceCells(source.userData.makeProbe()));
     }
     if (wall || roof || pane || exterior || source.name==='Solano signs') {
       const copy=source.clone();
       copy.material=source.material.clone();
       copy.material.onBeforeCompile=source.material.onBeforeCompile;
       if (wall || roof) {
-        const local=localSurface(g);
-        selectors.push(local.select);
-        copy.geometry=local.geometry;
+        probeSurfaceCells(copy);
       } else if (source.isInstancedMesh) {
         // The instance culler reorders finishData and exposedGlass in-place.
         copy.geometry=g.clone();
