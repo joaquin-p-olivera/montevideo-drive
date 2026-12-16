@@ -258,7 +258,7 @@ for (let i=0;i<pharmacyColumns.count;i++) {
   assert.ok(centers.every(p=>p.distanceTo(center)>3));
   centers.push(center);
 }
-for (const [id,[s,t,end,offset],,,,,doors,lower,upper=[],gate] of Object.values(blocks).flat()) {
+for (const [id,[s,t,end,offset,h0,h1],,,,,doors,lower,upper=[],gate] of Object.values(blocks).flat()) {
   const w=Math.hypot(s-end,t-offset);
   const entries=doors.filter(x=>!gate || Math.abs(x-gate[0])>=gate[1]/2).map(x=>[x,1.11]);
   for (const row of [[...upper],[...lower,...entries,...(gate?[gate]:[])]]) {
@@ -270,6 +270,22 @@ for (const [id,[s,t,end,offset],,,,,doors,lower,upper=[],gate] of Object.values(
   }
   const [x,y]=pos((s+end)/2,(t+offset)/2);
   assert.ok(housing(id,x,y),String(id));
+  // A flat wall below the high eave used to expose a strip of the
+  // procedural storey. Check both top corners in world coordinates.
+  if(Math.abs(h1-h0)>=.5) {
+    const wall=new THREE.Matrix4(), corner=new THREE.Vector3();
+    let covered=false;
+    for(let i=0;i<parts.count && !covered;i++) {
+      parts.getMatrixAt(i,wall);
+      if(Math.hypot(wall.elements[12]-x,wall.elements[14]+y)>.02) continue;
+      covered=[[-.5,s,t,h0],[.5,end,offset,h1]].every(([u,a,b,h])=>{
+        const [east,north]=pos(a,b);
+        corner.set(u,.5,0).applyMatrix4(wall);
+        return Math.hypot(corner.x-east,corner.z+north,corner.y-city.buildings[id][0]-h)<.025;
+      });
+    }
+    assert.ok(covered,'roof chord '+id);
+  }
   // A reversed pair of endpoints would still match LiDAR but point into the lot.
   const [ax,ay]=pos(s,t);
   let nearest=Infinity, road, facing;

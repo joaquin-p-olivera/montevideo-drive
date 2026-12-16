@@ -43,8 +43,14 @@ export function exteriorMaterial() {
       shader.vertexShader.replace('#include <uv_vertex>', `
         #include <uv_vertex>
         vec3 sizeM = vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+        // Undo the vertical shear in the UVs. Plumb walls keep level
+        // mortar courses and a common moisture datum below a sloping roof.
+        float rise=instanceMatrix[0].y;
+        bool chord=abs(instanceMatrix[1].x)+abs(instanceMatrix[1].z)<.00001;
+        if(chord) sizeM.x=length(instanceMatrix[0].xz);
         vec2 span = abs(normal.x)>.5 ? sizeM.zy : (abs(normal.y)>.5 ? sizeM.xz : sizeM.xy);
         vec2 metres = uv*span + finishData.yz;
+        if(chord && abs(normal.y)<.5) metres.y+=rise*position.x;
         #ifdef STREET_SHELTER
           vShelter=vec4(metres.x-shelter.x,shelter.y,shelter.z-metres.y,shelter.w*abs(normal.z));
         #endif

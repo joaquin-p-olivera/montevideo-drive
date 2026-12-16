@@ -16,7 +16,11 @@ export function streetElevation([id,plane,finish,tint,levels,trim,doors,lower,up
     const corner=trim==='corner';
     const shop=corner || [904,1151].includes(id);
     const framed=trim==='frame';
-    box(w/2,bottom,0,w,top-bottom-.045,2*face,tint,finish);
+    // Follow the entire chord without tilting the jambs. Extend the low
+    // side into the foundation so the higher foot still reaches grade.
+    const rise=h1-h0, mean=(h0+h1)/2;
+    const foot=bottom-Math.abs(rise)/2;
+    box(w/2,foot,0,w,mean-foot-.015,2*face,tint,finish,0,rise);
     // Extend only to the measured eave. A sloping flashing hides the
     // transition between the surveyed mesh and the rendered wall.
     if(Math.abs(h1-h0)<.5) {
