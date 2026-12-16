@@ -55,8 +55,8 @@ def queue(index, prior, tiles, revision, limit, pages, ai_frames):
     rows.sort(key=order)
     scripts = [digest(Path(__file__).with_name("regional_"+name+".py").read_bytes())
                for name in ("adaptive", "adaptive_views", "adaptive_recovery", "adaptive_diagnostics", "adaptive_exchange",
-                            "revisit_audit", "facade_ai", "facade_ai_model", "facade_ai_rectified",
-                            "pbr_survey")]
+                            "adaptive_photometry", "adaptive_visibility", "revisit_audit", "facade_ai",
+                            "facade_ai_model", "facade_ai_rectified", "pbr_survey")]
     ids = [r["id"] for r in rows]
     plan = campaign.seal({"schemaVersion": 1, "kind": "adaptive-revisit", "worldRevision": revision,
                           "historicalClippingReview": clipped,

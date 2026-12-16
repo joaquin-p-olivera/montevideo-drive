@@ -4,6 +4,7 @@ from itertools import combinations
 import math
 
 import regional_adaptive_exchange as exchange
+import regional_adaptive_photometry as photometry
 import regional_adaptive_recovery as recovery
 from regional_world import require
 
@@ -87,6 +88,7 @@ def validate(part, expected, total, policy=None, limit=48):
     report = part["report"]
     data = report["diagnostics"]
     photos, missing, checks = (data[k] for k in ("photos", "missing", "checks"))
+    photometry.validate(data.get("photometry"), report["analyzed"])
     priority = (policy or {}).get("priority", [])
     require(("priority" in data) == bool(priority), "Missing or unexpected priority diagnostics")
     require(("allocation" in data) == bool(priority), "Missing or unexpected allocation diagnostics")
@@ -118,7 +120,7 @@ def validate(part, expected, total, policy=None, limit=48):
 
 
 def aggregate(reports, policies=None):
-    result = {k:Counter() for k in ("photos", "skipped", "missing", "checks")}
+    result = {k:Counter() for k in ("photos", "skipped", "missing", "checks", "photometry")}
     for report in reports:
         data = report["diagnostics"]
         if "priority" in data:
@@ -128,6 +130,7 @@ def aggregate(reports, policies=None):
             totals.update({k:data["priority"][k] for k in ("available", "baseline", "selected")})
             totals["planned"] += len(priority)
             totals["confirmed"] += sum(data["checks"][wid] == "confirmed" for wid in priority)
+        result["photometry"].update(data["photometry"])
         result["photos"].update(data["photos"])
         result["skipped"].update(report["skipped"])
         result["missing"].update(data["missing"])

@@ -8,7 +8,9 @@ import numpy as np
 from shapely import box
 
 import regional_adaptive_diagnostics as diagnostics
+import regional_adaptive_photometry as photometry
 import regional_adaptive_recovery as recovery
+import regional_adaptive_visibility as visibility
 import regional_facade_ai as ai
 import regional_facade_ai_rectified as rectified
 import regional_mapillary as survey
@@ -138,6 +140,10 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
                                   scene[-1], plan["photoLimit"], checks, policy.get("retry", False), trace,
                                   priority=policy.get("priority", ()))
     trace.photos["notSelected"] = len(trace.positions)-len(keys)
+    # Reference walls can lie beyond the 45 m target halo.
+    region = box(*bounds).buffer(survey.photos.MAX_DIST+10)
+    blockers = visibility.inventory(root, (t for t in tiles.values() if region.intersects(box(*t["bounds"]))))
+    light = Counter()
     frames = {}
     skipped, observations, neural = Counter(), defaultdict(list), defaultdict(list)
     analyzed = []
@@ -156,7 +162,8 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
         day = recovery.capture_day(meta.get("captured_at"))
         calibrated = bool(meta.get("computed_rotation"))
         hit_missing = hit_check = False
-        for k, chroma, rel, samples, brick in survey.measure(cam, image, scene):
+        clear = visibility.ClearView(cam, blockers)
+        for k, chroma, rel, samples, brick in photometry.measure(cam, image, scene, blockers, light):
             if k not in focus:
                 continue
             wid = focus[k]
@@ -168,7 +175,7 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
             if k in checks or day is None or not calibrated:
                 continue
             wall = fronts[wid]
-            patch = wall_projection(cam, wall, scene[-1])
+            patch = wall_projection(clear, wall, scene[-1])
             if patch is None:
                 continue
             rgb, mask = rectified.rectify_rgb(image, patch)
@@ -179,7 +186,7 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
                 row["candidates"].append((kind, rect))
             if detector is not None:
                 row["mask"] = mask
-                frames[key] = (cam, image, day)
+                frames[key] = (clear, image, day)
         if hit_missing:
             trace.photos["both" if hit_check else "missingOnly"] += 1
         else:
@@ -238,6 +245,7 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
              "likelyStreet": sum(w["frontage"] == "likely-street" for w in walls),
              "singleViewProposals": dict(Counter(kind for group in observations.values()
                                                  for v in group for kind, _ in v.get("candidates", [])))}
+    stats["diagnostics"]["photometry"] = dict(light)
     if policy.get("priority"):
         stats["diagnostics"]["allocation"] = trace.allocation
         stats["diagnostics"]["priority"] = {**trace.priority, "expedite": policy["expedite"]}
