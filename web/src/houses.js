@@ -102,13 +102,18 @@ class Builder {
     const section=[[-r,bottom,.42],[-r,top-bevel,.79],[-r+bevel,top,1.12],
       [r-bevel,top,1.12],[r,top-bevel,.79],[r,bottom,.42]];
     // Vary the clipped crown without moving the footprint or gate ends.
-    const spans=Math.ceil(length/1.4);
+    const spans=Math.ceil(length/.64);
     const vertex = (i,end,cap=false) => {
       const [off,h,shade]=section[i];
       const x=a[0]+dx*end, y=a[1]+dy*end;
       const growth=Math.sin(x*1.84+y*2.37)+.55*Math.sin(x*4.23-y*3.27);
-      const lift=h===bottom || cap || end===0 || end===1 ? 0 : .034*growth;
-      const point=toThree(x-dy*off/length,y+dx*off/length,za+(zb-za)*end+h+lift);
+      const fixed=h===bottom || cap || end===0 || end===1;
+      // Cut back alternate sides of a hedge without projecting beyond
+      // its surveyed width. Both caps still share their end vertices.
+      const tuft=Math.sin(x*5.12-y*3.27+off*12.);
+      const spread=fixed?off:off*(.93+.07*tuft);
+      const lift=fixed?0:.026*growth+.011*tuft;
+      const point=toThree(x-dy*spread/length,y+dx*spread/length,za+(zb-za)*end+h+lift);
       this.pos.push(point.x,point.y,point.z);
       this.uv.push(cap ? (off+r)*.8 : end*length*.8, (h-bottom+off*.48)*.8);
       this.col.push(shade*(1+.14*growth),shade*(1+.087*growth),shade*(1-.046*growth));

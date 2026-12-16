@@ -69,7 +69,7 @@ export function vergeGrass(ground,ortho) {
       vec3 root=instanceMatrix[3].xyz;
       float gust=sin(grassTime*2.2+dot(root.xz,vec2(.85,.48)));
       transformed.x+=max(0.,position.y)*gust*.23;
-      transformed.y-=.15*smoothstep(15.,21.,distance(cameraPosition,root));
+      transformed.y-=.17*smoothstep(13.,18.,distance(cameraPosition,root));
     `);
   };
   // Only the current patch lives on the GPU. Use a stable cell hash across
@@ -93,7 +93,7 @@ export function vergeGrass(ground,ortho) {
       // Skip cells that have already faded below grade. A circular
       // working set also avoids truncating an entire side on large lawns.
       const flat=(i+.5-cx)**2+(j+.5-cy)**2;
-      if(flat>23*23 || flat+(ground.heightAt(i+.5,j+.5)-h)**2>25*25) continue;
+      if(flat>21*21 || flat+(ground.heightAt(i+.5,j+.5)-h)**2>22*22) continue;
       const border=gardenAt(i+.5,j+.5)!==null;
       if(!border && (!lawn(i+.5,j+.5) || grassHeight(ground,i+.5,j+.5)===null)) continue;
       const dune=coastalCover(i+.5,j+.5)!==null;

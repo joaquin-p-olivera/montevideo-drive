@@ -209,7 +209,7 @@ function addGroundDetail(material, repeat, contact) {
         float cover = smoothstep(.06,.74,vCoast.x);
         float turf = smoothstep(.04,.92,vCoast.y/max(.01,vCoast.x)+.19*(gl-.18));
         float dry = smoothstep(-.012,.035,blur.r-blur.g);
-        vec3 grassBase = mix(vec3(.082,.122,.035),vec3(.205,.165,.062),dry);
+        vec3 grassBase = mix(vec3(.088,.111,.036),vec3(.205,.165,.062),dry);
         vec3 lawnBase = grassBase*clamp(.62+.42*bl/.19,.65,1.38);
         lawnBase *= clamp(.48+.57*gl/.18,.54,1.68);
         vec3 beachBase = vec3(.56,.416,.257)*(.55+.92*sd);
