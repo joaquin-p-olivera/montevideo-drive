@@ -1,3 +1,4 @@
+import {coastalCover} from './coastal-cover.js';
 import * as THREE from 'three';
 import {canopyTime} from './canopy.js';
 
@@ -28,8 +29,8 @@ export function grassHeight(ground,x,y) {
     if((!garden && (flags[n]&13)) || roofTop[n] || height[n]<1) return null;
   const z=n=>height[n]-((flags[n]&1)?ground.sink:0);
   const a=u-i,b=v-j;
-  return a+b<=1 ? height[k]*(1-a-b)+a*height[k+1]+b*height[k+nx] :
-    height[k+nx+1]*(a+b-1)+(1-a)*height[k+nx]+(1-b)*height[k+1];
+  return a+b<=1 ? z(k)*(1-a-b)+a*z(k+1)+b*z(k+nx) :
+    z(k+nx+1)*(a+b-1)+(1-a)*z(k+nx)+(1-b)*z(k+1);
 }
 
 export function vergeGrass(ground,ortho) {
@@ -42,6 +43,8 @@ export function vergeGrass(ground,ortho) {
   function lawn(x,y){
     const mapped=gardenAt(x,y);
     if(mapped!==null) return mapped;
+    const natural=coastalCover(x,y);
+    if(natural!==null) return natural>.54;
     const k=4*(Math.floor(h/2-y)*canvas.width+Math.floor(x+w/2));
     const green=pixels[k+1];
     return green>58 && green>pixels[k]+9 && green>pixels[k+2]+12;
@@ -78,16 +81,25 @@ export function vergeGrass(ground,ortho) {
   mesh.receiveShadow=true;
   mesh.userData.noAO=true;
   const m=new THREE.Matrix4();
-  let lastX,lastY;
+  let lastX,lastY,lastHeight;
   function update(eye){
     const cx=Math.round(eye.x/3)*3, cy=Math.round(-eye.z/3)*3;
-    if(cx===lastX && cy===lastY) return;
+    const h=Math.round(eye.y/3)*3;
+    if(cx===lastX && cy===lastY && h===lastHeight) return;
+    lastHeight=h;
     lastX=cx; lastY=cy;
     let n=0;
     for(let j=cy-24;j<cy+24;j++) for(let i=cx-24;i<cx+24;i++){
+      // Skip cells that have already faded below grade. A circular
+      // working set also avoids truncating an entire side on large lawns.
+      const flat=(i+.5-cx)**2+(j+.5-cy)**2;
+      if(flat>23*23 || flat+(ground.heightAt(i+.5,j+.5)-h)**2>25*25) continue;
       const border=gardenAt(i+.5,j+.5)!==null;
       if(!border && (!lawn(i+.5,j+.5) || grassHeight(ground,i+.5,j+.5)===null)) continue;
-      const density=border?6:4;
+      const dune=coastalCover(i+.5,j+.5)!==null;
+      const density=border?6:dune?3:4;
+      // Broad clumps and shorter grass in the sheltered strip.
+      const scale=dune?.85+.24*Math.sin(i*.74+j*.46)*Math.sin(j*.91-i*.29):1;
       let seed=(Math.imul(i,73856093)^Math.imul(j,19349663))>>>0;
       const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
       for(let a=0;a<density;a++) for(let b=0;b<density;b++){
@@ -95,12 +107,16 @@ export function vergeGrass(ground,ortho) {
         const height=grassHeight(ground,x,y);
         if(height===null || !lawn(x,y) || n>=mesh.instanceMatrix.count) continue;
         m.makeRotationY(6.28*rnd());
-        m.elements[5]=.65+.52*rnd();
+        m.elements[5]=(.65+.52*rnd())*scale;
         mesh.setMatrixAt(n++,m.setPosition(x,height,-y));
       }
     }
     mesh.count=n;
-    mesh.instanceMatrix.needsUpdate=true;
+    mesh.instanceMatrix.clearUpdateRanges();
+    if(n) {
+      mesh.instanceMatrix.addUpdateRange(0,n*16);
+      mesh.instanceMatrix.needsUpdate=true;
+    }
   }
   return {mesh,update};
 }

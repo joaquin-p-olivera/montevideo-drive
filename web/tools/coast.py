@@ -53,7 +53,45 @@ FRONTS = {
 }
 
 
-def capture(root, out):
+DISTRICT = {
+    "duna": eye(163, -35, 1.7, 148, -42, 1.4),
+    "ladera": eye(40, -20, 1.65, 56, -42, 2),
+    "borde": eye(72, -68, 1.6, 58, -78, 1.25),
+    "parque": eye(4, -3, 1.5, 21, -21, 1.5),
+    "plaza": eye(37, 4, 9, 10, -13, 1),
+    "escalera": VIEWS["bajada"],
+    "playa": eye(160, -88, 29, 145, -29, 1),
+    "paseo": eye(127, -24, 1.65, 159, -5, 1.4),
+    "auto": "app.drive(113,-25,3.68,0)",
+    "cesped": eye(159, 16, 1.65, 158, 22, 1.1),
+    "solano": VIEWS["dia"],
+    "arbol": eye(-81.5,180,1.55,-80.44,187.66,5.3),
+    "asfalto": eye(-79,178,1.35,-85,187,.28),
+    "ladrillo": eye(*CAMERAS["verdi_ladrillo"]),
+    "hierro": FRONTS["1320"],
+    "agua": VIEWS["orilla"],
+    "lluvia": VIEWS["w"],
+    "noche": "app.hour(23.75);" + eye(-89,191,2,-85,210,2.3),
+}
+
+
+ENTRANCES = {
+    "86": eye(-493.90, 439.07, 2.1, -485.56, 443.97, 1.68),
+    "183": eye(-439.61, 443.89, 2.1, -433.75, 434.98, 3.01),
+    "239": eye(-503.48, 393.31, 2.1, -508.52, 401.84, 1.73),
+    "285": eye(7.55, 389.41, 2.1, 5.70, 396.38, 1.75),
+    "340": eye(-276.37, 332.55, 2.1, -280.08, 340.23, 2.31),
+    "348": eye(-343.93, 414.77, 2.1, -338.16, 405.76, 2.61),
+    "479": eye(-94.55, 385.37, 2.1, -103.62, 382.39, 2.96),
+    "685": eye(420.52, 226.25, 2.1, 423.84, 236.26, 3.05),
+    "764": eye(-491.46, 226.54, 2.1, -481.15, 223.98, 2.46),
+    "976": eye(-74.85, 93.44, 2.1, -77.21, 100.39, 4.05),
+    "1073": eye(109.03, 118.15, 2.1, 105.54, 125.60, 1.17),
+    "1307": eye(-76.78, 20.32, 2.1, -84.93, 17.80, 3.39),
+}
+
+
+def capture(root, out, district=False):
     out.mkdir(parents=True, exist_ok=True)
     errors, metrics = [], {}
     with serve(root) as url, sync_playwright() as pw:
@@ -67,11 +105,15 @@ def capture(root, out):
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
         page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
         page.on("requestfailed", lambda r: errors.append(f"{r.failure} {r.url}"))
-        page.goto(url + "?test=1&quality=ultra&traffic=0&people=48&hour=13&weather=clear",
+        quality = os.getenv("PE_QUALITY", "ultra")
+        options = "hour=12&vehicle=van" if district else "hour=13"
+        page.goto(url + f"?test=1&quality={quality}&traffic=0&people=48&{options}&weather=clear",
                   wait_until="commit")
         page.wait_for_function("window.appReady===true")
         page.wait_for_load_state("networkidle")
-        assert page.locator("#quality").input_value() == "ultra"
+        assert page.locator("#quality").input_value() == quality
+        if district:
+            assert page.evaluate("document.documentElement.dataset.vehicle") == "van"
         for name, control in VIEWS.items():
             data, info = page.evaluate("()=>{" + control + """
                 ;return [document.querySelector('#app canvas').toDataURL(),app.info()]}""")
@@ -92,7 +134,12 @@ if __name__ == "__main__":
     parser.add_argument("out", type=Path)
     parser.add_argument("--public", type=Path, default=Path("public"))
     parser.add_argument("--fronts", action="store_true")
+    parser.add_argument("--district", action="store_true")
     args = parser.parse_args()
     if args.fronts:
         VIEWS = FRONTS
-    capture(args.public, args.out)
+    if args.district:
+        names = os.getenv("PE_VIEWS", "").split() or DISTRICT
+        poses = {**DISTRICT, **ENTRANCES}
+        VIEWS = {name: poses[name] for name in names}
+    capture(args.public, args.out, args.district)
