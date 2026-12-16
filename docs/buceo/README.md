@@ -1,5 +1,7 @@
 # Exteriores de Buceo
 
+[Verdi y Mahoma entre Solano López y Arrascaeta, accesos y costa](verdi-mahoma/)
+
 [Rivera y Velazco, Rambla junto a Arrascaeta y rendimiento de los reflejos](rivera-y-costa/)
 
 [Detalle a nivel de calle, luces nocturnas y costo de los reflejos](detalle-a-pie/)

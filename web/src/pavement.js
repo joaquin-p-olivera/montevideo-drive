@@ -33,6 +33,7 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
     Object.assign(shader.uniforms,roadUniforms);
     // Pavement never samples the road track map. Reuse its sampler.
     shader.uniforms.uPolish = {value:sidewalk ? contact.userData.roots : polish};
+    if(sidewalk || curb) shader.uniforms.uDrive = {value:contact.userData.drives};
     shader.uniforms.uContact = {value:contact};
     shader.uniforms.uStreetSize = {value:size};
     shader.uniforms.uFractures = {value:fractures};
@@ -45,6 +46,7 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
     }
     shader.fragmentShader = /* glsl */ `
       varying vec3 vPavement;
+      uniform sampler2D uDrive;
       uniform sampler2D uContact, uFractures, uPolish;
       uniform vec2 uStreetSize;
       uniform float uWet, uMirrorWeight;
@@ -198,6 +200,26 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
 
         ` : ''}
       `}
+      ${sidewalk || curb ? `
+        vec2 entryUV=eastNorth/uStreetSize+.5;
+        vec4 entry=floor(texture2D(uDrive,entryUV)*255.+.5);
+        if(entry.w>0.) {
+          vec2 grid=vec2(textureSize(uDrive,0));
+          vec2 d=(fract(entryUV*grid)-.5)*uStreetSize/grid;
+          float angle=(entry.z/128.-1.)*3.14159265;
+          vec2 axis=vec2(cos(angle),sin(angle));
+          vec2 q=abs((entry.xy-128.)/vec2(32.,20.)+vec2(dot(d,axis),dot(d,vec2(axis.y,-axis.x))));
+          vec2 halfSpan=vec2(floor(entry.w/16.),mod(entry.w,16.))*.25;
+          float side=q.x-halfSpan.x;
+          float along=q.y-halfSpan.y;
+          float apron=(1.-smoothstep(-.05,.08,side))*(1.-smoothstep(.12,.28,along));
+          float wheel=1.-smoothstep(.07,.26,abs(q.x-.76+.035*grit));
+          float cut=(1.-smoothstep(.01,.054,abs(side+.022*grit)))*(1.-smoothstep(.08,.24,along))*closeUp;
+          diffuseColor.rgb*=1.-.26*cut-apron*(.055+wheel*(.17+.09*uWet)-.13*grit);
+          roughnessFactor-=.085*apron*wheel;
+          relief-=.006*cut+.003*apron*wheel;
+        }
+      ` : ''}
       ${solanoFinish(kind)}
       diffuseColor.rgb*=mix(vec3(1.),vec3(.53,.56,.59),uWet*${paint ? ".35" : "1."})*(1.-film*.22);
       roughnessFactor=mix(roughnessFactor,max(.09,.49-.38*film+.09*grit),uWet);

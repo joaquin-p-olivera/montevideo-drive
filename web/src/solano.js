@@ -292,6 +292,17 @@ export function pruneSolanoHouses(houses, surveyed = [], ground) {
       out.fences.push([...edge(a),...edge(b),0,.78,.74,.65]);
     out.gates.push([...edge(l+4.94),angle-Math.PI/2-.097,3.25,1]);
   }
+  if (anchors.includes(1071)) {
+    // Recessed yard east of the narrow house on Verdi. The 2020 view
+    // (1166591350420680) shows ironwork over masonry. Keep the path to
+    // the municipal entrance at t=68 clear of both fence and shrubs.
+    const edge=t=>at(-7.69+.022*(t-66.5),t);
+    for (const [a,b] of [[66.5,67.25],[68.75,78.96]])
+      out.fences.push([...edge(a),...edge(b),0,.78,.75,.69]);
+    out.gates.push([...edge(68),angle-Math.PI/2+.022,1.5,0]);
+    for (const [a,b,height] of [[69.2,71.6,1.36],[72,74.2,1.16],[74.4,75.9,1.42]])
+      out.fences.push([...at(-8.48,a),...at(-8.48,b),6,.38,.42,.28,height]);
+  }
   if (anchors.includes(1050)) {
     // Mapillary 464049454858865: vehicle gate under the canopy, central
     // low sill and a narrower gate on the opposite side.
@@ -469,7 +480,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       else if (finish === RAIL) rails.push([matrix,color]);
       else if (finish === GRILLE) grilles.push([matrix,color]);
       else if (color === glass || color === railingGlass) panes.push([matrix,color,bottom]);
-      else boxes.push([matrix,color,finish,u-w/2,bottom]);
+      else boxes.push([matrix,color,finish,u-w/2,bottom,w,h,tilt ? 0 : d,depth+d/2]);
     }
     function windowBay(u, z, w, h, depth, panes, tint, display = false) {
       box(u,z,depth,w,h,.08,shadow);
@@ -501,7 +512,26 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     // Sidewalk height relative to the row base, 0.6 m out from the facade at u (default: midpoint).
     const threshold = (u = length/2, depth = .6) =>
       ground.heightAt(x + dx*u - side*dy*depth, y + dy*u + side*dx*depth) - base;
+    const firstBox=boxes.length;
     build(box, windowBay, length, sign, threshold);
+    // Match projecting slabs to walls within this elevation only. Ignore
+    // signs, vertical jambs, tilted pieces and detail behind the wall.
+    const slabs=boxes.slice(firstBox).filter(([, , , , , w,h,d])=>w>.95 && h<=.36 && d>=.31);
+    for(let k=firstBox;k<boxes.length;k++) {
+      const item=boxes[k], [,,kind,left,baseY,width,height,,front]=item;
+      if(width<1.2 || height<1.8 || (kind!==PLASTER && kind!==BRICK)) continue;
+      let best=0;
+      for(const [,, ,x,y,w,,,edge] of slabs) {
+        const reach=edge-front;
+        if(reach<.17 || y<baseY+1.6 || y>baseY+height+.15) continue;
+        const overlap=Math.min(left+width,x+w)-Math.max(left,x);
+        const score=overlap*Math.min(1.4,reach);
+        if(score>best) {
+          item.shelter=[x+w*.5,w*.5,y,Math.min(1.4,reach)];
+          best=score;
+        }
+      }
+    }
     if (build === towerLobby && matches(id, ...point(123.6, -24.8), 75.7)) {
       details.push(...cornerBalconies(city.buildings[id],point,!!city.moreAccess));
     }
@@ -584,24 +614,20 @@ export function solanoDetails(city, ground, night = {value: 0}) {
   if (boxes.length) {
     const geo = new THREE.BoxGeometry();
     const data = new Float32Array(boxes.length*3);
-    boxes.forEach((item,i) => data.set(item.slice(2),i*3));
+    boxes.forEach((item,i) => data.set(item.slice(2,5),i*3));
     geo.setAttribute('finishData', new THREE.InstancedBufferAttribute(data,3));
+    const shelter=new Float32Array(boxes.length*4);
+    boxes.forEach(({shelter:span},i)=>{ if(span) shelter.set(span,i*4); });
+    geo.setAttribute('shelter',new THREE.InstancedBufferAttribute(shelter,4));
     const finish=exteriorMaterial();
+    finish.defines={...finish.defines, STREET_SHELTER:1};
     staticSky(finish,city,true);
     batch(boxes, finish, geo);
   }
   if (panes.length) {
     // Share the simulator's sky environment. Recessed glass is darker near
     // the lintel and sill, where the opening admits less diffuse light.
-    const geo = new THREE.BoxGeometry(1, 1, 1, 1, 6, 1);
-    const vertices = geo.attributes.position;
-    const tint = [];
-    for (let i = 0; i < vertices.count; i++) {
-      const y = Math.round((vertices.getY(i) + .5) * 6);
-      const light = [.17, .39, .53, .66, .84, .67, .2][y];
-      tint.push(light, light, light);
-    }
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+    const geo = new THREE.BoxGeometry();
     // Exposed balcony panes receive sky light all the way to the rail.
     const exposed = Float32Array.from(panes, ([,color]) => Number(color === railingGlass));
     geo.setAttribute('exposedGlass',new THREE.InstancedBufferAttribute(exposed,1));
@@ -616,7 +642,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     });
     geo.setAttribute('roomLight',new THREE.InstancedBufferAttribute(rooms,1));
     const material = new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness: .14, metalness: .32, envMapIntensity: 1.1,
+      roughness: .14, metalness: .32, envMapIntensity: 1.1,
     });
     material.onBeforeCompile = shader => {
       shader.uniforms.paneNight=night;
@@ -628,9 +654,18 @@ export function solanoDetails(city, ground, night = {value: 0}) {
           paneGlow = roomLight;
           paneSpan = vec3(span,exposedGlass);
           paneEdge.xy = position.xy;
-          if (exposedGlass > .5) vColor.rgb = instanceColor * (.68 + .18 * position.y);
+
         `);
-      shader.fragmentShader = 'uniform float paneNight;\n' + varyings + shader.fragmentShader.replace('#include <opaque_fragment>',`
+      shader.fragmentShader = 'uniform float paneNight;\n' + varyings + shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        // Same seven linear-light stops as the old six-row pane. The
+        // local coordinate also interpolates along the two narrow sides.
+        float row=clamp((paneEdge.y+.5)*6.,0.,6.);
+        vec4 a=clamp(row-vec4(0.,1.,2.,3.),0.,1.);
+        vec2 b=clamp(row-vec2(4.,5.),0.,1.);
+        float shade=.17+dot(a,vec4(.22,.14,.13,.18))-dot(b,vec2(.17,.47));
+        diffuseColor.rgb*=mix(shade,.68+.18*paneEdge.y,paneSpan.z);
+      `).replace('#include <opaque_fragment>',`
         // Keep the reflected block visible through the centre. Dust and
         // reduced sky visibility collect at the lower seal and jambs.
         vec2 clearance = (.5-abs(paneEdge))*paneSpan.xy;

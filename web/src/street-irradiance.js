@@ -13,12 +13,20 @@ function crownCover(g, meshes) {
       const x=m[i+12], z=m[i+14];
       const cx=(x+g.w/2)/g.cell-.5, cy=(z+g.h/2)/g.cell-.5;
       const h=Math.max(1,m[i+13]-g.heightAt(x,-z));
-      const r=.5*(Math.hypot(m[i],m[i+2])+Math.hypot(m[i+8],m[i+10]));
+      // Project the two surveyed crown axes onto the sky hemisphere.
+      // A low, broad crown screens more sky than a tall, narrow one.
+      const rx=Math.hypot(m[i],m[i+2]), rz=Math.hypot(m[i+8],m[i+10]);
+      if(rx<.01 || rz<.01) continue;
+      const r=Math.sqrt(rx*rz);
+      const cos=m[i]/rx, sin=m[i+2]/rx;
+      const aspect=Math.max(.55,Math.min(1.8,rz/rx));
       const spread=(r*1.45+Math.min(h*.45,4))/g.cell;
+      const bound=spread*Math.sqrt(Math.max(aspect,1/aspect));
       const density=(mesh.name==='palm-crowns' ? .52 : 1)*Math.min(.89,2.6*r*r/(r*r+h*h));
-      for (let y=Math.max(0,Math.ceil(cy-spread));y<=Math.min(g.ny-1,cy+spread);y++) {
-        for (let u=Math.max(0,Math.ceil(cx-spread));u<=Math.min(g.nx-1,cx+spread);u++) {
-          const d=Math.max(0,1-((u-cx)**2+(y-cy)**2)/(spread*spread));
+      for (let y=Math.max(0,Math.ceil(cy-bound));y<=Math.min(g.ny-1,cy+bound);y++) {
+        for (let u=Math.max(0,Math.ceil(cx-bound));u<=Math.min(g.nx-1,cx+bound);u++) {
+          const a=(u-cx)*cos+(y-cy)*sin, b=(y-cy)*cos-(u-cx)*sin;
+          const d=Math.max(0,1-(a*a*aspect+b*b/aspect)/(spread*spread));
           cover[y*g.nx+u]+=density*d*d;
         }
       }

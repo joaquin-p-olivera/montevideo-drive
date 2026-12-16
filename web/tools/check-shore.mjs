@@ -1,4 +1,4 @@
-import {coastalCover,promenadeEdge} from '../src/coastal-cover.js';
+import {coastalCover,duneCover,promenadeEdge} from '../src/coastal-cover.js';
 import {grassHeight} from '../src/verge-grass.js';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -19,6 +19,11 @@ assert.equal(coastalCover(160,-88),0);
 assert.equal(coastalCover(160,-44),.5);
 assert.equal(coastalCover(-89,191),null);
 assert.equal(coastalCover(550,-300),null);
+for(let x=90;x<180;x+=2) for(let y=-88;y<0;y+=2){
+  const w=coastalCover(x,y), dune=duneCover(x,y);
+  if(w===0 || w===1 || w===null) assert.equal(dune,w);
+  else assert.ok(dune>=0 && dune<=1 && Math.abs(dune-w)<=.25);
+}
 const {rambla}=JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url)));
 assert.equal(promenadeEdge(rambla.edge,600),null);
 assert.equal(promenadeEdge(undefined,40),null);

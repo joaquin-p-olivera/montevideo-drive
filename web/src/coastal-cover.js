@@ -68,3 +68,12 @@ export function promenadeEdge(lines,x) {
   }
   return null;
 }
+
+// Sub-grid variation only inside the six-metre transition. Keep mapped
+// beach, full lawn and paths unchanged. Terrain and grass share this edge.
+export function duneCover(x,y) {
+  const cover=coastalCover(x,y);
+  if(cover===null || cover===0 || cover===1) return cover;
+  const patches=.56*Math.sin(.57*x+.26*y)+.31*Math.cos(.93*y-.82*x)+.13*Math.sin(1.34*x+.7*y);
+  return cover+cover*(1-cover)*patches;
+}

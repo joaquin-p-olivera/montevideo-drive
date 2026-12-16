@@ -1,3 +1,4 @@
+import { drivewaySpan } from "../src/driveway-wear.js";
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Float32BufferAttribute, BoxGeometry, InstancedMesh, Matrix4, ShaderLib, MeshStandardMaterial } from 'three';
@@ -21,6 +22,13 @@ for (let i=0;i<c.length;i+=12) {
 }
 const start=performance.now();
 const contact=streetContact(city,props);
+const drives=contact.userData.drives;
+const curb=[-4,0,0,4,0,0,4,0,.15,-4,0,.15];
+assert.equal(drivewaySpan([0,3,0,0,3,1],curb).depth,3);
+for(const gate of [[0,3,0,0,3,0],[0,3,0,Math.PI,3,1],[0,8,0,0,3,1],[5,3,0,0,3,1]])
+  assert.equal(drivewaySpan(gate,curb),null);
+console.log("Vehicle gates with matched curb",drives.userData.accepted);
+assert.ok(drives.userData.accepted===37 && drives.image.data.some((v,i)=>i%4===3 && v>0));
 const {width,height,data}=contact.image;
 console.log(width,height,'R8, contact generation', Math.round(performance.now()-start),'ms');
 assert.equal(data.byteLength,width*height);
@@ -62,6 +70,7 @@ for (const kind of ['road','road_concrete','paint','curb','sidewalk']) {
   const shader = {...ShaderLib.standard,uniforms:{}};
   material.onBeforeCompile(shader);
   assert.equal(shader.uniforms.uContact.value,contact);
+  if(kind==="sidewalk" || kind==="curb") assert.equal(shader.uniforms.uDrive.value,drives);
   assert.equal(shader.fragmentShader.includes('discard;'),kind==='paint');
   if (kind==='road') for (const map of ['map','normalMap','roughnessMap'])
     assert.ok(shader.fragmentShader.includes('asphaltSample( '+map+','));

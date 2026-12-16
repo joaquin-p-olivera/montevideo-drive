@@ -98,7 +98,11 @@ export function coastalWater(water,ground,field) {
       float surf=1.-smoothstep(1.1,3.3,offshoreM+.9*ripple+chop.y);
       float breakLine=smoothstep(.69,.96,ripple)*shallows;
       float froth=smoothstep(-.21,.23,chop.x+.57*noise.y+.21*rough+salt-.5);
-      float foam=clamp((surf+.72*breakLine)*(.15+.85*froth),0.,1.);
+      // Broken trails on the landward side of each crest. Use the
+      // same noise as the wavelets so the wash follows the water.
+      float wake=shallows*smoothstep(.12,.78,ripple)*(1.-breakLine)
+                *smoothstep(.38,.81,salt+.28*rough);
+      float foam=clamp((surf+.72*breakLine)*(.11+.89*froth)+.26*wake,0.,1.);
       outgoingLight=mix(outgoingLight,vec3(1.13,1.21,1.17)*irradiance,foam);
       float opacity=1.-.58*(1.-smoothstep(.5,6.,offshoreM))*(1.-foam)*(1.-.64*reflectance);
     `).replace('vec4( outgoingLight, alpha )','vec4( outgoingLight, alpha * opacity )');

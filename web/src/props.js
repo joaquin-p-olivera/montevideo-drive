@@ -112,9 +112,12 @@ export function crownGeometry(near,shape) {
       center.z*=.84;
     }
     const size = (.36+.36*rnd())*(shape==='spire'?.74:1)*(near ? (i<farSprays?1.045:.92) : 1.14);
-    const g = new THREE.PlaneGeometry(size,size,near?2:1,1);
+    // The 40 silhouette clusters keep the folded ridges. Fill gaps with
+    // single planes in the near LOD, preserving the same seed and alpha area.
+    const folded=near && i<farSprays;
+    const g = new THREE.PlaneGeometry(size,size,folded?2:1,1);
     const p = g.attributes.position, n = g.attributes.normal;
-    if (near) for (const j of [1,4]) p.setZ(j,.12*size);
+    if (folded) for (const j of [1,4]) p.setZ(j,.12*size);
     // Face foliage away from the core with random variation. A flatter
     // inward-facing card previously cut a stripe across the crown.
     const face=new THREE.Vector3(rnd()-.5,rnd()-.5,rnd()-.5).addScaledVector(dir,.45);
@@ -133,8 +136,11 @@ export function crownGeometry(near,shape) {
       const open = THREE.MathUtils.smoothstep(center.length(),.22,.84);
       const light = (.52+.69*THREE.MathUtils.smoothstep(p.getY(j),-1,.86))*(.56+.66*open);
       const sunTip=THREE.MathUtils.smoothstep(p.getY(j),.1,1);
-      const hue=.97+.22*Math.sin(i*78.2);
-      col.push(light*(hue+.19*sunTip),light*(.96+.11*sunTip),light*(1.06-.29*sunTip));
+      // Newer tip growth collects at the end of each limb. Vary hue
+      // coherently by branch, avoiding a uniform halo around the crown.
+      const tip=THREE.MathUtils.smoothstep(center.length(),.53,.98);
+      const hue=.91+.13*Math.sin(i*78.2)+.12*Math.sin(arm*4.37)+.13*tip;
+      col.push(light*(hue+.19*sunTip),light*(.87+.12*sunTip+.14*tip),light*(1.08-.27*sunTip-.14*tip));
     }
     g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
     g.setAttribute('spray',new THREE.Float32BufferAttribute(clusters,4));

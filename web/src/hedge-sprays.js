@@ -37,9 +37,12 @@ export function hedgeSprays(segments) {
       const x=a[0]+dx*t, y=a[1]+dy*t;
       const phase=x*37.7+y*19.6+i*1.31;
       const off=(width*.5-.095)*Math.sin(phase);
-      const size=.82+.17*Math.cos(phase*3);
-      const m=new THREE.Matrix4().makeRotationY(phase).scale(new THREE.Vector3(size,size,size));
-      m.setPosition(x-dy*off/len,za+(zb-za)*t+top-.074+.021*Math.sin(phase*7),-y-dx*off/len);
+      // Alternating patches of clipped and new growth along each hedge.
+      // Vary height independently to respect the gate and lateral margins.
+      const growth=.5+.5*Math.sin(x*2.9-y*3.8+.45*Math.cos(phase));
+      const size=.72+.15*growth+.12*Math.cos(phase*3);
+      const m=new THREE.Matrix4().makeRotationY(phase).scale(new THREE.Vector3(size,.72+.58*growth,size));
+      m.setPosition(x-dy*off/len,za+(zb-za)*t+top-.058+.019*Math.sin(phase*7),-y-dx*off/len);
       matrices.push(m);
     }
   }
