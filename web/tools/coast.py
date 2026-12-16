@@ -144,6 +144,8 @@ def capture(root, out, district=False):
         for name, control in VIEWS.items():
             data, info = page.evaluate("()=>{" + control + """
                 ;return [document.querySelector('#app canvas').toDataURL(),app.info()]}""")
+            if name.endswith("_night") or name == "vidriera_mojada":
+                assert float(page.locator("#time").input_value()) == 22, name
             path = out / (name + ".png")
             path.write_bytes(base64.b64decode(data.split(",")[1]))
             if info["calls"] <= 1 or max(ImageStat.Stat(Image.open(path)).stddev) < 2:
@@ -173,7 +175,9 @@ if __name__ == "__main__":
                  "cordon": VIEWS["cordon"], "palmas": VIEWS["palmas"]}
         for key in ("ladrillo", "galeria", "tata", "986"):
             poses[key + "_wet"] = "app.weather('wet',12);" + poses[key]
+        # High quality ignores weather controls, including their hour.
+        night = "app.weather('clear',22);" if os.getenv("PE_QUALITY", "ultra") == "ultra" else "app.hour(22);"
         for key in ("locales", "porton_verdi", "tata", "944217058411599", "vehiculo", "dobles"):
-            poses[key + "_night"] = "app.weather('clear',22);" + poses[key]
+            poses[key + "_night"] = night + poses[key]
         VIEWS = {name: poses[name] for name in names}
     capture(args.public, args.out, args.district)
