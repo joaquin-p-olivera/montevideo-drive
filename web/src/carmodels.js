@@ -205,12 +205,16 @@ function fascia({t,type,l,width,shoulder,low,body,front,rear,plate,paint}) {
     // vertices sit on the door shell instead of projecting past it.
     const rows=[[low,0],[low+.065,.046],[low+.122,.062],
       [low+.26,.05],[h-.22,.023],[h-.052,.014],[h,0]];
+    // Roll the boot lid above the bumper recess. A small return at
+    // the latch catches daylight without a painted-on highlight.
+    if(!nose && h-.27>low+.26) rows.splice(4,1,[h-.27,.039],[h-.237,.022],
+      [h-.214,.032],[h-.16,.035],[h-.11,.025]);
     const contours=rows.map(([y,depth],i)=>{
       const half=y>h-.052?w-.046*(y-h+.052)/.052:w-.028*(h-.052-y)/(h-.052-low);
       return [-1,-.83,-.54,0,.54,.83,1].map(q=>{
         // Interpolate the existing five bonnet stations at the extra ribs.
         const z=Math.abs(q);
-        const rise=i===6?.025*(z>.83?(1-z)*1.83:1-.83*z):0;
+        const rise=i===rows.length-1?.025*(z>.83?(1-z)*1.83:1-.83*z):0;
         return [at(depth*(1-q**6)),y+rise,q*half];
       });
     });
@@ -246,7 +250,13 @@ function fascia({t,type,l,width,shoulder,low,body,front,rear,plate,paint}) {
       inset(body,[[-.42,a],[.42,a],[.374,b],[-.374,b]],.069,BLACK);
       for(let i=0;i<3;i++) bar(a+.018+i*.033,.77,.007,.075,smoked);
     } else {
-      bar(h-.235,w*1.26,.019,.046,TRIM);
+      bar(h-.235,w*1.26,.013,.046,TRIM);
+      bar(h-.208,w*1.18,.014,.039,chrome);
+      // Rubber loading strip and inset metal step on high bumpers.
+      if(tall || type==='wagon'){
+        bar(low+.255,w*1.41,.046,.058,TRIM);
+        bar(low+.263,w*1.19,.013,.064,smoked);
+      }
       bar(h-.116,w*.72,.018,.042,chrome);
       body.push(box(.06,.04,.15,at(.027),h-.141,0,BLACK));
       for(const side of [-1,1]){
@@ -570,6 +580,15 @@ export function buildCarModel(type, near = true) {
   join(body, rearAt(0.884), rearAt(0.94));
   join(paint, rearAt(0.94), rearAt(1));
   if (near && (type === 'suv' || type === 'wagon' || type === 'hatch')) {
+    // Mount the spindle, parked blade and arm on the actual sloped
+    // backlight rather than relying on one SUV-specific roof height.
+    const [x,y] = rearAt(.244)[2];
+    body.push(part(new THREE.CylinderGeometry(.035,.035,.077,10)
+      .rotateZ(Math.PI/2).translate(x-.042,y,0),TRIM));
+    body.push(part(new THREE.BoxGeometry(.023,.029,.36)
+      .rotateX(-.106).translate(x-.076,y+.019,.17),BLACK));
+    body.push(box(.032,.022,.438,x-.059,y+.037,.356,TRIM));
+    body.push(box(.105,.025,roofWidth*1.94,roofRear-.069,t.H-.083,0,BLACK));
     paint.push(box(0.17, 0.052, roofWidth * 2, roofRear - 0.052, t.H - 0.046, 0, WHITE));
     rear.push(box(0.026, 0.027, 0.49, roofRear - 0.14, t.H - 0.058, 0, [0.55, 0.009, 0.009]));
   }
