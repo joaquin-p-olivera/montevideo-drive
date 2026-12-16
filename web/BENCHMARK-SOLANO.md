@@ -59,3 +59,34 @@ Una pasada de `bench-traffic.mjs` en Linux con Node 24.22.3 y semilla 99 validó
 La mayor mejora procede de agrupar por carril. A 200 autos la diferencia entre versiones agrupadas fue de 0,00062 ms. A 500 autos el orden se invirtió respecto de [la medición anterior](../simulation/README.md). La prueba sintética excluye colisiones, peatones y renderizado.
 
 Mantener WASM opcional hasta verificar la igualdad de resultados y una reducción reproducible del p95 de simulación que supere la variación entre pasadas en el navegador objetivo. Comprobar también el p95 de cuadro completo y la carga inicial. Si domina el renderizado, priorizar geometría y pases de dibujo.
+
+## Sprint 9 en PC
+
+Con F3 activo, debajo de **Envío de escena** se muestra la media y el pico de CPU para cada etapa. Color y sombras incluye la pasada principal. Oclusión (GTAO) incluye el dibujo de normales y la oclusión ambiental. Otros efectos incluye el trabajo restante del compositor. Con `?direct=1&stats=1` se muestra Directo. Los tiempos pueden incluir esperas del controlador. Los máximos de las etapas pueden ocurrir en cuadros distintos.
+
+Pasá el puntero sobre cada etapa para ver las llamadas de dibujo y los triángulos del último cuadro del intervalo. En el JSON de la prueba, cada muestra con diagnóstico de esta versión incluye `passes.cpuMs`, `passes.calls` y `passes.triangles`. Los reflejos previos a la escena se cuentan aparte. Para comparar cambios individuales, usá `shadowCull=0` para desactivar el filtrado de las sombras estáticas en Ultra o `compactSmaa=0` para recuperar el formato de la máscara anterior.
+
+### Prueba con SUV
+
+Se tomó una muestra por vista en las seis posiciones anteriores a 640 × 360 con Chromium y SwiftShader, a escala fija. Las coordenadas iniciales y finales coincidieron en las tres ejecuciones. La referencia para atribuir el efecto del Sprint 9 es el segundo renglón.
+
+| Revisión | Llamadas por cuadro, media | Triángulos por cuadro, media |
+|---|---:|---:|
+| Versión del video, 74eb7a8 (#145) | 747,2 | 3.235.346 |
+| Base del sprint, 15b15a4 (#151) | 747,2 | 3.175.091 |
+| Sprint 9 | 634,3 | 2.966.955 |
+
+Frente a #151, la media bajó un 15,1 % en llamadas y un 6,56 % en triángulos. Las seis vistas mejoraron en ambas métricas. El filtrado añade matrices de instancia para las dos cámaras de sombra y comparte geometrías y materiales. La máscara de bordes de SMAA pasa de ocho a dos bytes por píxel. El ahorro se limita a ese buffer.
+
+Para comprobar fluidez en hardware, mantené el mismo tamaño de ventana y repetí el arranque desde la Rambla por Solano con la SUV en Ultra, despejado y mediodía. Anotá el p95, la resolución interna y las etapas con picos. Probá detenerte varios segundos y volver a avanzar. La recuperación de resolución requiere margen sostenido y queda desactivada en el recorrido de prueba de escala fija.
+
+### Controles
+
+Desde `web/`, después de compilar, ejecutá las pruebas de regresión. El último comando requiere Chromium con WebGL2 y Playwright.
+
+```sh
+node --test tools/{normal-pass,render-diagnostics,resolution-recovery,shadow-casters,traffic-frustum}.test.mjs
+node tools/check-cpu-diagnostics.mjs
+node tools/check-frame-budget.mjs
+python tools/check-compact-smaa.py
+```

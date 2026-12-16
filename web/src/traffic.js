@@ -430,6 +430,24 @@ function lanePose(car, dt) {
   return { x: p.x + ox, y: p.y + oy, heading: previous + d * Math.min(1, dt * 6), d };
 }
 
+// A moving batch has only a few cars, often on opposite sides of the city.
+// A cached bounding sphere would go stale when the near/far slots change.
+// Three passes each camera's own frustum here, including shadows and wet
+// mirrors, so skipping a batch for one view cannot hide it in another.
+const instancePose = new THREE.Matrix4();
+const partBounds = new THREE.Sphere();
+function intersectsTraffic(frustum) {
+  const bounds = this.geometry.boundingSphere;
+  for (let i = 0; i < this.count; i++) {
+    this.getMatrixAt(i, instancePose);
+    partBounds.copy(bounds).applyMatrix4(instancePose).applyMatrix4(this.matrixWorld);
+    // Leave a centimetre for floating-point error at the clipping planes.
+    partBounds.radius += .01;
+    if (frustum.intersectsSphere(partBounds)) return true;
+  }
+  return false;
+}
+
 export class Traffic {
   constructor(network, models, lights, count, ground, stops=[], buses=count>0) {
     this.graph = buildGraph(network);
@@ -454,6 +472,11 @@ export class Traffic {
       this.fleets.set(name, fleet);
     }
     this.meshes = [...this.fleets.values()].flatMap((f) => f.meshes);
+    for (const mesh of this.meshes) {
+      if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+      mesh.frustumCulled = true;
+      mesh.intersectsFrustum = intersectsTraffic;
+    }
     const service=buses && models.sedan?.glass && riveraService(this.graph,stops);
     if(service) {
       const {path,approach}=service;

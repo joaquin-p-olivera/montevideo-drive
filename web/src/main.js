@@ -21,7 +21,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { SceneGTAOPass } from './normal-pass.js';
+import { compactSMAA } from './compact-smaa.js';
+import { cullShadowCasters } from './shadow-casters.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { Ground, loadCity } from './data.js';
@@ -425,29 +427,14 @@ async function main() {
   scene.traverse((o) => { if (o.isInstancedMesh && !dynamic.has(o) && (o.count >= 32 || o.userData.instanceLOD)) culler.add(o); });
   const lastCull = new THREE.Vector3(1e9, 0, 0);
   const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
+  const colorPass = new RenderPass(scene, camera);
+  composer.addPass(colorPass);
   const quality = QUALITY;
-  const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight, undefined,
+  const gtao = new SceneGTAOPass(scene, camera, innerWidth, innerHeight, undefined,
     ULTRA ? { radius: 1.35, distanceExponent: 1.8, thickness: 0.55, scale: 1.05, samples: 32 } :
     { radius: 2.5, distanceExponent: 1.5, thickness: 2.0, scale: 1.2, samples: quality === 'high' ? 16 : 8 },
     ULTRA ? { samples: 24, radius: 5, rings: 3 } : undefined);
   gtao.blendIntensity = ULTRA ? 0.78 : 0.9;
-  // leaf cards (alpha-tested), clouds and sky would show up as solid shapes in the AO depth/normal pass
-  const renderOverride = gtao._renderOverride.bind(gtao);
-  gtao._renderOverride = (...args) => {
-    const hidden = [];
-    scene.traverse((o) => { if (o.userData.noAO && o.visible) { o.visible = false; hidden.push(o); } });
-    // The colour pass has already rendered both shadow maps. The GTAO
-    // normal override needs neither light nor a second caster traversal.
-    const auto=renderer.shadowMap.autoUpdate;
-    renderer.shadowMap.autoUpdate=false;
-    try {
-      renderOverride(...args);
-    } finally {
-      renderer.shadowMap.autoUpdate=auto;
-      hidden.forEach((o) => { o.visible = true; });
-    }
-  };
   gtao.enabled = quality !== 'low';
   composer.addPass(gtao);
   const light=ULTRA && !params.has('direct') ? urbanLight(camera,gtao,params) : null;
@@ -469,7 +456,7 @@ async function main() {
   if (ULTRA) grade.uniforms.uFilm.value=filmLUT();
   composer.addPass(grade);
   for(const pass of light?.passes || []) composer.addPass(pass);
-  composer.addPass(new SMAAPass());
+  composer.addPass(compactSMAA(new SMAAPass(), DESKTOP && !IS_MOBILE && params.get('compactSmaa') !== '0'));
   atmosphere.sky.userData.noAO = true;
   clouds.userData.noAO = true;
   scene.traverse((o) => {
@@ -692,9 +679,14 @@ async function main() {
   if (IS_MOBILE || navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches) setupTouch(input, () => mode);
   const dynres = TEST_MODE ? null : new DynamicResolution(renderer, composer, maxScale(), ULTRA);
   const meter = new FrameMeter();
+  // Allocate shadow-only objects after the post-processing noise textures.
+  // Three uses the same random stream for object UUIDs and GTAO noise.
+  if (closeSun && !IS_MOBILE && params.get('shadowCull') !== '0') {
+    cullShadowCasters(culler, atmosphere.sun, closeSun);
+  }
   const updates = ULTRA && new UltraUpdates();
   if (updates) atmosphere.sun.shadow.autoUpdate=false;
-  const statsPanel=diagnostics(renderer,qualityMenu.selectedOptions[0].textContent,params.get('stats')==='1');
+  const statsPanel=diagnostics(renderer,qualityMenu.selectedOptions[0].textContent,params.get('stats')==='1', { color: colorPass, gtao });
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -825,7 +817,7 @@ async function main() {
     }
     if (probe) probe(renderer,camera,scene.environment,TEST_MODE);
     if (reflectShops && updates.glass) reflectShops(renderer);
-    if(timing) statsPanel.scene();
+    if(timing) statsPanel.scene(usePost);
     if (usePost) {
       if(jump) light?.reset();
       light?.begin(atmosphere);
@@ -882,7 +874,7 @@ async function main() {
     stats() {
       const rows = [];
       scene.traverse((o) => {
-        if (!o.isMesh || !o.visible) return;
+        if (!o.isMesh || !o.visible || o.userData.shadowOnly) return;
         const g = o.geometry, tris = (g.index ? g.index.count : g.attributes.position.count) / 3;
         const n = o.isInstancedMesh ? o.count : 1;
         rows.push([o.name || o.material.type + ':' + (o.material.color ? o.material.color.getHexString() : ''), Math.round(tris), n, Math.round(tris * n), o.castShadow]);

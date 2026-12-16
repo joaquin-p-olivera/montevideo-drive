@@ -33,7 +33,10 @@ MEASURE = """({pose, frames, sim}) => {
         if (gl.isContextLost() || !(calls > 0 && triangles > 0)) throw Error('Invalid frame');
         if ((document.documentElement.dataset.trafficSim || 'js') !== sim)
             throw Error('Unexpected traffic backend');
-        samples.push({calls, triangles, submitMs, syncedMs, cpu:app.timings().cpu?.lastMs ?? null});
+        const cpu=app.timings().cpu;
+        const passes=cpu?.passes;
+        samples.push({calls, triangles, submitMs, syncedMs, cpu:cpu?.lastMs ?? null,
+            passes:passes ? {cpuMs:passes.lastMs, calls:passes.calls, triangles:passes.triangles} : null});
     }
     return {start, end: app.onFoot().car, samples};
 }"""
