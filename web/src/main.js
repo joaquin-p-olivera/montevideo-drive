@@ -251,6 +251,14 @@ class Atmosphere {
       this.hemi.intensity*=1+.11*high+.18*low;
       fogUniforms.uMarineHaze.value*=1+.38*low+.11*high;
       this.renderer.toneMappingExposure*=1-.038*high+.055*low;
+      if(look.radiance) {
+        // Keep clear air at the eye. Increase extinction along long avenues.
+        const grazing=.19*high+.36*low;
+        this.scene.fog.density*=1+grazing;
+        fogUniforms.uMarineHaze.value*=1+grazing;
+        this.sun.shadow.radius+=.38*high+.58*low;
+        this.hemi.groundColor.multiply(new THREE.Color(1+.14*low,1+.05*low,1-.07*low));
+      }
     }
     this.baseExposure=this.renderer.toneMappingExposure;
     // environment map from the sky (or a dark night color)
@@ -358,6 +366,17 @@ const GradeShader = {
         float sunlit=smoothstep(.42,.76,l)*(1.-smoothstep(.84,.99,l));
         c*=1.+shade*vec3(-.078,.005,.105)*(uSunBalance.x+.55*uSunBalance.y)
           +sunlit*vec3(.048,.012,-.073)*uSunBalance.x;
+        ${look.radiance ? `
+        // Lift the toe below middle grey and roll the highlights into
+        // warm paper white. Desaturate only high-chroma display colours.
+        float solar=clamp(uSunBalance.x+uSunBalance.y,0.,1.);
+        float tone=dot(c,vec3(.2126,.7152,.0722));
+        float chroma=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
+        float toe=smoothstep(.012,.135,tone)*(1.-smoothstep(.14,.46,tone));
+        float mid=smoothstep(.16,.62,tone)*(1.-smoothstep(.62,.96,tone));
+        c=mix(c,vec3(tone),solar*(.047+.115*smoothstep(.18,.63,chroma)));
+        c+=solar*(vec3(.026,.032,.039)*toe+vec3(.024,.013,-.002)*mid);
+        ` : ''}
         // Preserve legibility away from lamp pools without flattening signs.
         c+=vec3(.072,.086,.123)*uNight*sqrt(max(c,vec3(0.)))*(1.-smoothstep(.07,.58,l));
       }
@@ -481,7 +500,7 @@ async function main() {
   gtao.blendIntensity = ULTRA ? 0.78 : 0.9;
   gtao.enabled = quality !== 'low';
   composer.addPass(gtao);
-  const light=ULTRA && !params.has('direct') ? urbanLight(camera,gtao,params) : null;
+  const light=ULTRA && !params.has('direct') ? urbanLight(camera,gtao,params,look.radiance) : null;
   if(light) composer.addPass(light.hdr);
   if(light && lab) lab(composer,light,ground,roadUniforms.uWet);
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.3, 0.6, 0.9);

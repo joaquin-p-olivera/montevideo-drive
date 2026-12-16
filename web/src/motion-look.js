@@ -4,7 +4,7 @@ export function motionLook(params, enabled) {
   const excluded = new Set((params.get('visualOff') || '').split(','));
   const use = key => enabled && !excluded.has('all') && !excluded.has(key);
   return {
-    mineral: use('mineral'), sun: use('sun'), mirrors: use('mirrors'), probe: use('probe'),
+    radiance: use('radiance'), mineral: use('mineral'), sun: use('sun'), mirrors: use('mirrors'), probe: use('probe'),
     fleet: use('fleet'), trees: use('trees'), lod: use('lod'),
     shops: use('shops') && !params.has('riveraLab'),
   };
