@@ -50,6 +50,7 @@
     "license": "https://creativecommons.org/licenses/by-sa/4.0/",
     "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/2016_Montevideo_Platea_Sur_en_Bartolom%C3%A9_Mitre_1488.jpg/500px-2016_Montevideo_Platea_Sur_en_Bartolom%C3%A9_Mitre_1488.jpg",
     "sha256": "ffecc6b34107f1bb23d9062fb21a202889408f08faf222361ec299976178bf13",
+    "alternateSha256": "28f2e5b4a54d3e8c5a63751e5be1495808ff7f410d01b9e3f36b70d4339de583",
     "corners": [[76, 230], [426, 48], [461, 399], [59, 469]],
     "size": [525, 300],
     "boxes": {

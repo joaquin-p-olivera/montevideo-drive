@@ -107,3 +107,19 @@ class RectifiedTests(unittest.TestCase):
                   "boxes": {"window": [[20, 40, 60, 80]]}}
         counts = score(sample, [("window", .7, [10, 20, 30, 40])], True)
         self.assertEqual(counts["window"], {"tp": 1, "fp": 0, "fn": 0})
+
+    def test_local_input_hash(self):
+        from io import BytesIO
+        from PIL import Image
+        from regional_facade_ai_local import load_photo
+        image = BytesIO()
+        Image.new("RGB", (20, 30)).save(image, "JPEG")
+        data = image.getvalue()
+        sample = {"thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/example.jpg",
+                  "sha256": "unavailable", "alternateSha256": digest(data)}
+        with patch("regional_facade_ai_local.urlopen", return_value=BytesIO(data)):
+            photo, checksum = load_photo(sample)
+            self.assertEqual((photo.size, checksum), ((20, 30), digest(data)))
+        with patch("regional_facade_ai_local.urlopen", return_value=BytesIO(b"unexpected")):
+            with self.assertRaisesRegex(ValueError, "Changed thumbnail"):
+                load_photo(sample)

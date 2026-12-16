@@ -149,3 +149,7 @@ pixel bounds and score only detections centered inside the annotated panel.
 This combines changes in framing, scale and perspective. The corners are
 manually selected, with no metric depth or camera calibration. Counts are
 a local diagnostic, not evidence that an object is safe to place in 3D.
+
+Two reviewed Wikimedia encodings of the Platea Sur thumbnail differ by
+one raster row. Both are accepted. Compare inputDigests when repeating
+an experiment, as re-encoding may change borderline detections.

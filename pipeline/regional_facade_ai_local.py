@@ -23,9 +23,12 @@ def load_photo(sample):
     request = Request(url, headers={"User-Agent": "MontevideoDriveFacadeResearch/1.0 (github.com/joaquin-p-olivera/montevideo-drive)"})
     with urlopen(request, timeout=30) as response:
         data = response.read(2_000_000)
-    require(digest(data) == sample["sha256"], "Changed thumbnail, review reference labels")
+    checksum = digest(data)
+    # Wikimedia serves two reviewed encodings of Platea Sur (692 or 693 rows).
+    require(checksum in (sample["sha256"], sample.get("alternateSha256")),
+            "Changed thumbnail, review reference labels")
     with Image.open(BytesIO(data)) as photo:
-        return photo.convert("RGB")
+        return photo.convert("RGB"), checksum
 
 
 def homography(size, corners):
@@ -64,7 +67,7 @@ def evaluate(samples, detector):
     totals = {mode: defaultdict(Counter) for mode in ("raw", "rectified")}
     with ThreadPoolExecutor(max_workers=3) as pool:
         photos = list(pool.map(load_photo, samples))
-    for sample, photo in zip(samples, photos):
+    for sample, (photo, _) in zip(samples, photos):
         matrix = homography(sample["size"], sample["corners"])
         panel = photo.transform(sample["size"], Image.Transform.PERSPECTIVE, matrix.ravel()[:8],
                                 Image.Resampling.BILINEAR)
@@ -72,7 +75,8 @@ def evaluate(samples, detector):
             counts = score(sample, detector(np.asarray(image)), mode == "rectified")
             for kind, row in counts.items():
                 totals[mode][kind].update(row)
-    return {"modelRevision": REVISION, "reference": digest(encoded(samples)), "iou": .5, "counts": totals}
+    return {"modelRevision": REVISION, "reference": digest(encoded(samples)), "iou": .5,
+            "inputDigests": [checksum for _, checksum in photos], "counts": totals}
 
 
 if __name__ == "__main__":
