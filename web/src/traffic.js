@@ -8,19 +8,29 @@ import { CAR_COLORS, CAR_MODELS, MovingFleet } from './cars.js';
 import { streetRules, allowsTravel } from './street-rules.js';
 import { toThree } from './world.js';
 
-// Temporary free-flow mode. Rendering and AI must agree on the same phase.
-const FIXED_GREEN = true;
-const CYCLE = 34; // seconds: axis 0 green 14, yellow 3, all red 0; axis 1 green 14, yellow 3
+// Simulation timings in seconds. Both directions go red for clearance.
+const GREEN = 18, YELLOW = 3, CLEAR = 2;
+const HALF = GREEN + YELLOW + CLEAR, CYCLE = 2 * HALF;
 const SNAP = 3; // meters, node snapping for polyline endpoints
-const STOP_GAP = 9; // meters before the node where cars wait at a red light
+
+function localTime(t, axis) {
+  return ((t - axis * HALF) % CYCLE + CYCLE) % CYCLE;
+}
 
 function phase(t, axis) {
-  if (FIXED_GREEN) return 'green';
-  const u = ((t % CYCLE) + CYCLE) % CYCLE;
-  const local = axis === 0 ? u : (u + CYCLE / 2) % CYCLE;
-  if (local < 14) return 'green';
-  if (local < 17) return 'yellow';
-  return 'red';
+  const local = localTime(t, axis);
+  return local < GREEN ? 'green' : local < GREEN + YELLOW ? 'yellow' : 'red';
+}
+
+// Match the surveyed approaches, including diagonal streets and signals
+// installed only along one road at a pedestrian crossing.
+function axisFor(group, [dx, dy]) {
+  let best = -1, axis;
+  for (const l of group.heads) {
+    const alignment = Math.abs(dx * Math.cos(l.heading) + dy * Math.sin(l.heading));
+    if (alignment > best) { best = alignment; axis = l.axis; }
+  }
+  return best >= Math.hypot(dx, dy) * Math.SQRT1_2 ? axis : 1 - axis;
 }
 
 // ---------- traffic lights ----------
@@ -173,9 +183,9 @@ export class TrafficLights {
     this.colors = { red: new THREE.Color(1, 0.12, 0.08), yellow: new THREE.Color(1, 0.7, 0.05), green: new THREE.Color(0x00ff62), off: new THREE.Color(0x141918) };
     this.groups = new Map();
     for (const l of this.items) {
-      if (!this.groups.has(l.group)) this.groups.set(l.group, { x: 0, y: 0, n: 0, offset: l.offset });
+      if (!this.groups.has(l.group)) this.groups.set(l.group, { x: 0, y: 0, n: 0, offset: l.offset, heads: [] });
       const g = this.groups.get(l.group);
-      g.x += l.x; g.y += l.y; g.n++;
+      g.x += l.x; g.y += l.y; g.n++; g.heads.push(l);
     }
     for (const g of this.groups.values()) { g.x /= g.n; g.y /= g.n; }
     this.update(0);
@@ -183,27 +193,42 @@ export class TrafficLights {
   }
 
   update(t) {
-    if (FIXED_GREEN && this.initialized) return;
-    this.initialized = true;
+    let changed = false;
     this.items.forEach((l, i) => {
       const p = phase(t + l.offset, l.axis);
+      if (l.state === p) return;
+      l.state = p;
+      changed = true;
       this.lamps.forEach((m, k) => {
         const color = ['red','yellow','green'][k] === p ? this.colors[p] : this.colors.off;
         m.setColorAt(i,color);
         if (l.repeater !== undefined) m.setColorAt(l.repeater,color);
       });
     });
-    for (const m of this.lamps) m.instanceColor.needsUpdate = true;
+    if (changed) for (const m of this.lamps) m.instanceColor.needsUpdate = true;
   }
 
-  // State seen by a car arriving at (x, y) heading along dir (unit vector), or null if no light there.
-  stateAt(x, y, dir, t) {
+  groupAt(x, y) {
+    let nearest = null, distance = 17; // includes split nodes on divided avenues
     for (const g of this.groups.values()) {
-      if (Math.hypot(g.x - x, g.y - y) > 14) continue;
-      const axis = Math.abs(dir[0]) >= Math.abs(dir[1]) ? 0 : 1;
-      return phase(t + g.offset, axis);
+      const d = Math.hypot(g.x - x, g.y - y);
+      if (d < distance) { nearest = g; distance = d; }
     }
-    return null;
+    return nearest;
+  }
+
+  stateAt(x, y, dir, t) {
+    const g = this.groupAt(x, y);
+    return g ? phase(t + g.offset, axisFor(g, dir)) : null;
+  }
+
+  // Pedestrians travel parallel to the green axis. Require enough time
+  // to finish before yellow. Uncontrolled crossings are handled by gap checks.
+  canCross(x, y, dir, t, duration = 0) {
+    const g = this.groupAt(x, y);
+    if (!g) return null;
+    const local = localTime(t + g.offset, axisFor(g, dir));
+    return local < GREEN && local + duration <= GREEN;
   }
 }
 
@@ -228,7 +253,7 @@ export function buildGraph(network) {
     const lane = both && !r.lane ? Math.min(r.width/4,2.2) :
       (r.lane ?? (r.median > .5 ? r.median/2+r.width/2 : r.two_way ? Math.min(r.width/4,2.2) : 0));
     const speed = r.major ? 11 : 7.5;
-    const e = { rules, pts, lengths, length: lengths[lengths.length - 1], a, b, lane, speed };
+    const e = { rules, major: Boolean(r.major), pts, lengths, length: lengths[lengths.length - 1], a, b, lane, speed };
     edges.push(e);
     if (allowsTravel(rules,true) ?? true) a.out.push({ edge: e, forward: true });
     if (allowsTravel(rules,false) ?? (r.two_way || r.median > .5)) b.out.push({ edge: e, forward: false });
@@ -260,6 +285,90 @@ function pointAt(edge, s, forward) {
   dx /= len; dy /= len;
   if (!forward) { dx = -dx; dy = -dy; }
   return { x: p0[0] + (p1[0] - p0[0]) * t, y: p0[1] + (p1[1] - p0[1]) * t, z: p0[2] + (p1[2] - p0[2]) * t, dx, dy };
+}
+
+// Precompute approach vectors from the last 12 m, not the last snapped
+// vertex (e.g. the Solano approach to Rivera jogs west at the very end).
+// A split boulevard crossing has two graph nodes but just one signal group.
+function junctions(graph, lights) {
+  const gates = new Map();
+  const key = node => lights?.groupAt?.(node.x, node.y) ?? node;
+  for (const { edge, forward } of graph.routes) {
+    const end = forward ? edge.b : edge.a;
+    const from = forward ? edge.a : edge.b;
+    const start = key(from), finish = key(end);
+    const p = pointAt(edge, Math.max(0, edge.length - 12), forward);
+    const q = pointAt(edge, edge.length, forward);
+    const length = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+    const dx = (q.x - p.x) / length, dy = (q.y - p.y) / length;
+    // Use the approaching face to locate the stop line, falling back to
+    // 7 m ahead of the junction centre for an uncontrolled approach.
+    let line = 7, alignment = .75;
+    for (const l of finish.heads ?? []) {
+      const dot = -dx * Math.cos(l.heading) - dy * Math.sin(l.heading);
+      if (dot <= alignment) continue;
+      alignment = dot;
+      line = Math.max(3, (q.x - l.x) * dx + (q.y - l.y) * dy);
+    }
+    if (!gates.has(edge)) gates.set(edge, []);
+    gates.get(edge)[+forward] = { start, finish, end, from, dx, dy, line };
+  }
+  return gates;
+}
+
+// Decide from a single snapshot so update order cannot grant two drivers
+// the same junction. Through traffic already inside gets to clear first.
+// Reserve one approach at a time, since a turn is only chosen at the node.
+function crossingStops(cars, gates, lights, t) {
+  const occupied = new Set(), requests = new Map(), stops = new Map();
+  for (const car of cars) {
+    const gate = gates.get(car.edge)?.[+car.forward];
+    if (!gate) continue;
+    const { start, finish, end, dx, dy, line } = gate;
+    const half = car.body?.half ?? (car.bus ? 6 : 2.3);
+    if (car.s < half + 6 || start === finish) occupied.add(start);
+    if (start === finish) continue; // never strand traffic between medians
+    const stop = Math.min(line + half, car.edge.length * .8);
+    const gap = car.edge.length - car.s - stop;
+    if (gap < -1e-6) {
+      occupied.add(finish);
+      car.waitingAt = null;
+      car.yellowStop = false;
+      continue;
+    }
+    if (gap > 32) continue;
+    const light = lights?.stateAt(end.x, end.y, [dx, dy], t);
+    // A car that can brake on yellow must not change its mind in the
+    // last few centimetres because of discrete integration error.
+    car.yellowStop = light === 'yellow' && (car.yellowStop || gap >= car.v ** 2 / 12);
+    if (light === 'red' || car.yellowStop) {
+      stops.set(car, Math.max(0, gap));
+      continue;
+    }
+    if (gap < 1 && car.waitingAt == null) car.waitingAt = t;
+    if (!requests.has(finish)) requests.set(finish, []);
+    requests.get(finish).push({ car, gate, gap, eta: gap / Math.max(car.v, 2) });
+  }
+  for (const [node, approaching] of requests) {
+    let winner;
+    if (!occupied.has(node)) {
+      // Contenders arriving well after the first car cannot block it.
+      // An extended wait on a side street breaks a continuous major flow.
+      const first = Math.min(...approaching.map(r => r.eta));
+      let near = approaching.filter(r => r.eta <= first + 2);
+      const waiting = near.filter(r => t - (r.car.waitingAt ?? t) >= 8);
+      if (waiting.length) near = waiting;
+      else if (near.some(r => r.car.edge.major)) near = near.filter(r => r.car.edge.major);
+      // A vehicle coming from our right has a positive cross product
+      // in east/north coordinates. Break a four-way tie deterministically.
+      const clear = near.filter(a => !near.some(b =>
+        a.gate.dx * b.gate.dy - a.gate.dy * b.gate.dx > .35));
+      winner = (clear.length ? clear : near).sort((a,b) =>
+        a.gap - b.gap || a.gate.from.id.localeCompare(b.gate.from.id))[0];
+    }
+    for (const r of approaching) if (r !== winner) stops.set(r.car, Math.max(0, r.gap));
+  }
+  return stops;
 }
 
 // A pilot service on the contiguous, verified two-way section of Rivera.
@@ -313,6 +422,7 @@ function lanePose(car, dt) {
 export class Traffic {
   constructor(network, models, lights, count, ground, stops=[], buses=count>0) {
     this.graph = buildGraph(network);
+    this.gates = junctions(this.graph, lights);
     this.lights = lights;
     this.ground = ground;
     let seed = 99;
@@ -355,7 +465,7 @@ export class Traffic {
     }
   }
 
-  nextEdge(car) {
+  nextEdge(car, eye) {
     if(car.bus){
       const i=car.path.findIndex(l=>l.edge===car.edge);
       const next=car.path[(i+1)%car.path.length];
@@ -365,15 +475,33 @@ export class Traffic {
     }
     const end = car.forward ? car.edge.b : car.edge.a;
     const options = end.out.filter((o) => o.edge !== car.edge);
+    // A short median link with no legal exit (Rambla/Solano) otherwise
+    // U-turns forever inside the same crossing. Recycle a completed trip
+    // on a free legal lane, preferring positions away from the camera.
+    const gate = this.gates?.get(car.edge)?.[+car.forward];
+    if (!options.length && gate && gate.start === gate.finish) {
+      const routes = this.graph.routes;
+      const first = Math.floor(this.rnd() * routes.length);
+      for (let i = 0; i < routes.length; i++) {
+        const { edge, forward } = routes[(i + first) % routes.length];
+        if (edge.length < 80) continue;
+        const s = edge.length / 2;
+        const p = pointAt(edge, s, forward);
+        if (eye && Math.hypot(p.x - eye.x, p.y + eye.z) < 90) continue;
+        if (this.cars.some(o => o.edge === edge && o.forward === forward && Math.abs(o.s - s) < 20)) continue;
+        Object.assign(car, { edge, forward, s, heading: null, v: edge.speed });
+        return;
+      }
+    }
     const pick = options.length ? options[Math.floor(this.rnd() * options.length)] : end.out[0];
     car.edge = pick.edge; car.forward = pick.forward; car.s = 0;
   }
 
   update(dt, t, eye) {
     const player = this.player?.mesh.visible ? this.player : null;
+    const stops = crossingStops(this.cars, this.gates, this.lights, t);
     for (const car of this.cars) {
       const e = car.edge;
-      const remaining = e.length - car.s;
       let target = e.speed;
       if(car.bus){
         if(!car.served && car.boarding!==undefined) {
@@ -383,14 +511,12 @@ export class Traffic {
         }
         if(car.wait>0){ car.wait-=dt; target=0; }
       }
-      // traffic light at the end of this edge
-      if (this.lights && remaining < 30) {
-        const end = car.forward ? e.b : e.a;
-        const p = pointAt(e, Math.max(e.length - 1, 0), car.forward);
-        const state = this.lights.stateAt(end.x, end.y, [p.dx, p.dy], t);
-        if ((state === 'red' || (state === 'yellow' && remaining > 14)) && remaining > STOP_GAP - 1) {
-          target = Math.min(target, Math.max(0, (remaining - STOP_GAP) * 0.8));
-        }
+      const stopGap = stops.get(car);
+      if (stopGap !== undefined && dt > 0) {
+        // Brake at 4.5 m/s², preserving the existing 6 m/s² emergency
+        // capacity. Also cap the step for late conflicts or a large dt.
+        target = Math.min(target, Math.sqrt(9 * stopGap), stopGap / dt);
+        car.v = Math.min(car.v, stopGap / dt);
       }
       // keep distance from the car ahead on the same edge and direction
       for (const o of this.cars) {
@@ -406,11 +532,11 @@ export class Traffic {
       let route;
       if (car.s >= e.length) {
         if (player) route = { edge: e, forward: car.forward, boarding: car.boarding, served: car.served };
-        this.nextEdge(car);
+        this.nextEdge(car, eye);
       }
       const next = lanePose(car, dt);
       if (player) {
-        const respawn = Boolean(route && car.bus && car.heading === null);
+        const respawn = Boolean(route && car.heading === null);
         const hit = trafficContact(car.body, next, player, respawn);
         if (hit) {
           if (!respawn) {
@@ -418,7 +544,7 @@ export class Traffic {
             player.drive?.reset();
           }
           // Keep both logical and rendered positions on the last safe
-          // sample. An occupied bus respawn can be retried next frame.
+          // sample. An occupied respawn can be retried next frame.
           if (route) Object.assign(car, route);
           car.s = previousS;
           next.x = car.body.x;
