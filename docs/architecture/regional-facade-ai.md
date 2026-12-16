@@ -66,3 +66,60 @@ vegetation, reflective glazing, partial occlusions and the approximation
 of projecting protruding objects onto the wall can cause errors. A missed
 detection is never used to remove an opening. Validate against real photos
 before replacing hand-built assets or making claims about accuracy.
+
+## F1-16 · Rectified views
+
+The workflow now runs the rectified survey. Run the commands above with
+`regional_facade_ai_rectified.py` in place of `regional_facade_ai.py`.
+The latter still runs the original full-frame control. Use separate
+output paths for each. Both take the same #90 input and feed the same
+conservative fitter. The rectified report is an independent experiment.
+Do not combine its votes with the full-frame run, which shares source
+cameras. Keep any earlier review evidence alongside the new report.
+
+* Reuse all dated observation sources, including photos associated only
+  with other walls. Request up to 48 additional images through the regional
+  selector, using heading, sight lines and a second-view preference. Count
+  saturated inventories explicitly. Results depend on live availability.
+* Project each calibrated image onto every eligible panel within the
+  distance, incidence, occlusion and sampling limits of #90. Resample RGB
+  bilinearly at 24 pixels/m and hide invalid pixels. Count panels with any
+  projection and independent views as in #96. The more restrictive
+  wallsWithSharedArea counts pairs with at least 1 m² jointly visible.
+* Take the pair with largest shared area per wall and at most one further
+  view sharing area with one member of that pair. Run the detector on
+  sheets of up to four different panels with neutral gutters. Opposite
+  views of a single panel always go through separate calls. Reject boxes
+  crossing a crop boundary and require 85% valid pixels. Convert the
+  top-down raster back to the upward metric frame before applying the
+  existing size, time, distance, class and IoU rules.
+* Compare coverage, usable views, accepted pairs and placement decisions
+  separately. More detections may include false positives. A changed
+  near mesh is an inspection proposal only. A missed object has no effect
+  on protected details or game assets. No raw or rectified photos leave
+  memory in this survey.
+
+## Independent single-image benchmark
+
+Use the [CMP Facade Database](https://cmp.felk.cvut.cz/~tylecr1/facade/)
+base ZIP locally. The evaluator verifies the archive hash and reads the
+JPEG and object labels in memory. No dataset files belong in the repo.
+
+```sh
+curl -fSL https://cmp.felk.cvut.cz/~tylecr1/facade/CMP_facade_DB_base.zip -o data/cmp-base.zip
+python pipeline/regional_facade_ai_benchmark.py --archive data/cmp-base.zip \
+  --model data/model --split test --out data/cmp-counts.json
+```
+
+The development stride starts at 1 and advances by 32. Test images start
+at 5 and advance by 8 through 378, giving 47 disjoint photographs. CMP
+object x coordinates index rows. Compare detector boxes, highest score
+first, with the best unused same-class manual box at IoU >= 0.5. Compute
+precision as TP/(TP+FP) and recall as TP/(TP+FN). Map shop to shopfront.
+There is no condenser class. Labels describe architectural regions and
+may differ from individual display panes or glazing. This measures the
+detector on external rectified photographs, without atlas packing or the
+multi-view fitter. It does not estimate accuracy in Montevideo.
+
+Reference: Radim Tyleček and Radim Šára, *Spatial Pattern Templates for
+Recognition of Objects with Regular Structure*, GCPR 2013.
