@@ -367,7 +367,7 @@ async function main() {
   const streetCity=solanoWalk(city,ground);
   const contact = ULTRA ? streetContact(streetCity, props) : null;
   const terrainMesh = buildTerrain(city, ground, ortho, contact);
-  const grass=(DESKTOP || params.has('grass')) ? vergeGrass(ground,ortho) : null;
+  const grass=(DESKTOP || params.has('grass')) ? vergeGrass(ground,ortho,props.palms) : null;
   if(grass) scene.add(grass.mesh);
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
   const residential = verdiWalls(surveyed);

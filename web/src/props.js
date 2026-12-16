@@ -65,11 +65,13 @@ function leafTexture(shape) {
   return t;
 }
 
-function crownGeometry(near,shape) {
+// Keep all five structural forks in the silhouette at the 85 m handoff.
+const farSprays=40;
+export function crownGeometry(near,shape) {
   let seed = 17;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const cards = [];
-  for (let i=0; i<(near?96:52); i++) {
+  for (let i=0; i<(near?96:farSprays); i++) {
     // Clusters at the ends of the primary limbs. Bend the planes and use a
     // radial lighting normal so adjacent cards read as one continuous mass.
     // Follow the five forks of trunkGeometry. Keep one inner spray per
@@ -97,12 +99,19 @@ function crownGeometry(near,shape) {
       center.x*=taper; center.z*=taper;
     }
     // Reserve negative space between the five forks, especially in the
-    // broad spreading crowns. Keep the same first 52 sprays in both LODs.
+    // broad spreading crowns. Keep the same initial sprays in both LODs.
     const axis=arm*2.4;
     const lateral=.12*center.z*Math.cos(axis)-.12*center.x*Math.sin(axis);
     center.x+=lateral*Math.sin(axis);
     center.z-=lateral*Math.cos(axis);
-    const size = (.36+.36*rnd())*(shape==='spire'?.74:1)*(i<52?1.045:.92);
+    // Low secondary limbs hang below the main forks. Keep the centre
+    // clear of the trunk, with the same placement in both meshes.
+    if(i%7===1) {
+      center.y=-.55-.13*Math.sin(arm*2.4);
+      center.x*=.84;
+      center.z*=.84;
+    }
+    const size = (.36+.36*rnd())*(shape==='spire'?.74:1)*(near ? (i<farSprays?1.045:.92) : 1.14);
     const g = new THREE.PlaneGeometry(size,size,near?2:1,1);
     const p = g.attributes.position, n = g.attributes.normal;
     if (near) for (const j of [1,4]) p.setZ(j,.12*size);
@@ -342,6 +351,13 @@ export function crownProfile(kind) {
   return crownsBySpecies.get(kind) || neutralCrown;
 }
 
+// A height-independent pruning radius used to leave the lower forks
+// bare on tall street trees. Keep the measured tip and signal clearance.
+export function crownRadiusY(h,r,aspect,clearance) {
+  const forkReach=THREE.MathUtils.smoothstep(h,8,18)*.31*h;
+  return Math.max(.1,Math.min(Math.max(1.1,r*aspect,forkReach),h*.42,(h-clearance)/2));
+}
+
 function treeGroup(trees, speciesColors,shape,foliage) {
   const spray=foliage?.[shape==='spire'?'pine':shape==='column'?'oak':'ash'];
   const leafMat = new THREE.MeshStandardMaterial({ map: spray || leafTexture(shape), vertexColors: true, alphaTest: 0.34,
@@ -352,7 +368,7 @@ function treeGroup(trees, speciesColors,shape,foliage) {
   trees.forEach(([x, y, z, h, r, kind, clearance = 0], i) => {
     // vertical half-size: never lower the crown below the clearance
     const [aspect,red,green,blue]=crownProfile(kind);
-    const rv=Math.max(.1,Math.min(Math.max(1.1,r*aspect),h*.42,(h-clearance)/2));
+    const rv=crownRadiusY(h,r,aspect,clearance);
     const rot = (x*2.399+y*.17) % (Math.PI * 2);
     q.setFromAxisAngle(UP, rot);
     const jitter = 1 + .115*Math.sin(x*2.53-y*.69);

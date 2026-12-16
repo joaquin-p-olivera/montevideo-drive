@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import {busModel} from '../src/urban-bus.js';
 import {buildGraph, riveraService, Traffic} from '../src/traffic.js';
 import {buildCarModel} from '../src/carmodels.js';
-import {pruneTrees,treeShape,crownProfile} from '../src/props.js';
-import {gardenAt,grassHeight} from '../src/verge-grass.js';
+import {pruneTrees,treeShape,crownProfile,crownGeometry,crownRadiusY} from '../src/props.js';
+import {palmTufts,gardenAt,grassHeight} from '../src/verge-grass.js';
 import {Ground,loadCity} from '../src/data.js';
 
 globalThis.fetch=async path=>new Response(await readFile(new URL(path,import.meta.url)));
@@ -93,3 +93,18 @@ for (const [x,y,nearID] of [[40,90,0],[54,50,0],[70,30,1]]) {
     assert.equal(paint.getHex(),fleet.colors[id].getHex());
   }
 }
+
+const tall=crownRadiusY(22,4.6,.82,4.4);
+assert.ok(tall>6 && 22-2*tall>=4.4);
+assert.equal(crownRadiusY(11,4.6,1.24,7),2);
+for(const shape of ['column','spire','round','spreading']) {
+  const near=crownGeometry(true,shape),far=crownGeometry(false,shape);
+  assert.equal(near.index.count,96*12);
+  assert.ok(far.index.count<=40*6);
+  for(let j=0;j<far.attributes.spray.count/4;j++) {
+    const center=(mesh,n)=>new THREE.Vector4().fromBufferAttribute(mesh.attributes.spray,n*j);
+    assert.ok(center(near,6).equals(center(far,4)));
+  }
+}
+const roots=palmTufts({roadAt:x=>x>200?0:undefined,heightAt:()=>3},p.palms);
+assert.ok(roots.length>40 && roots.every(([x,y,z])=>x<=200 && z===3));

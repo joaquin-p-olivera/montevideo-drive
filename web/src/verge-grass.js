@@ -33,7 +33,25 @@ export function grassHeight(ground,x,y) {
     z(k+nx+1)*(a+b-1)+(1-a)*z(k+nx)+(1-b)*z(k+1);
 }
 
-export function vergeGrass(ground,ortho) {
+// Short grass at the foot of the inventoried Washingtonias, where
+// Mapillary 2251111972358992 shows broken edges in the paved strip.
+export function palmTufts(ground,palms) {
+  const tufts=[];
+  for(const [x,y,,,kind] of palms) {
+    if(kind!==0 || x<174 || x>245 || Math.abs(y-.61*x+89)>3) continue;
+    for(let j=0;j<21;j++) {
+      const angle=j*2.4+x;
+      const r=.34+.22*(1+Math.sin(y+12.1*j));
+      const u=x+r*Math.cos(angle),v=y+r*Math.sin(angle);
+      if(ground.roadAt(u,v)!==undefined) continue;
+      tufts.push([u,v,ground.heightAt(u,v),angle,.54+.48*Math.cos(j*.71+x)**2]);
+    }
+  }
+  return tufts;
+}
+
+export function vergeGrass(ground,ortho,palms=[]) {
+  const roots=palmTufts(ground,palms);
   const {w,h}=ground;
   const canvas=document.createElement('canvas');
   canvas.width=Math.ceil(w); canvas.height=Math.ceil(h);
@@ -89,6 +107,12 @@ export function vergeGrass(ground,ortho) {
     lastHeight=h;
     lastX=cx; lastY=cy;
     let n=0;
+    for(const [x,y,z,angle,size] of roots) {
+      if((x-cx)**2+(y-cy)**2+(z-h)**2>22*22 || n>=mesh.instanceMatrix.count) continue;
+      m.makeRotationY(angle);
+      m.elements[5]=size;
+      mesh.setMatrixAt(n++,m.setPosition(x,z,-y));
+    }
     for(let j=cy-24;j<cy+24;j++) for(let i=cx-24;i<cx+24;i++){
       // Skip cells that have already faded below grade. A circular
       // working set also avoids truncating an entire side on large lawns.
