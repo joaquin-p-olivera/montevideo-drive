@@ -31,3 +31,4 @@ web/public/cobertura/
 
 # Generated Rust traffic kernel
 /web/public/traffic.wasm
+/web/public/viability.js
