@@ -23,7 +23,7 @@ export function drivewaySpan([x,y,,angle,width,vehicle],curbs) {
 // One nearest driveway per 2 m cell. Encode the local coordinates of the
 // cell centre and the quantized tangent, so the GPU can resolve centimetres
 // without a full-resolution mask. Only sidewalk and curb materials read it.
-export function drivewayWear([w,h],curbs,gates=[]) {
+export function drivewayWear([w,h],curbs,gates=[],roadAt) {
   const nx=Math.ceil(w/2), ny=Math.ceil(h/2);
   const data=new Uint8Array(nx*ny*4);
   const texture=new THREE.DataTexture(data,nx,ny);
@@ -52,7 +52,7 @@ export function drivewayWear([w,h],curbs,gates=[]) {
     }
     accepted++;
   }
-  curbMargins(data,nx,ny,w,h,curbs);
+  curbMargins(data,nx,ny,w,h,curbs,roadAt);
   texture.userData.accepted=accepted;
   texture.needsUpdate=true;
   return texture;
@@ -62,7 +62,7 @@ export function drivewayWear([w,h],curbs,gates=[]) {
 // reserved (even the smallest gate uses at least 5 width bins). Store the
 // local normal and signed distance rather than rasterizing a 15 cm band
 // into the 25 cm contact map. Driveway entries always take precedence.
-function curbMargins(data,nx,ny,w,h,curbs) {
+function curbMargins(data,nx,ny,w,h,curbs,roadAt) {
   const sx=w/nx, sy=h/ny;
   for(let i=0;i<curbs.length;i+=12) {
     const ax=curbs[i]+w/2, ay=curbs[i+1]+h/2;
@@ -70,6 +70,13 @@ function curbMargins(data,nx,ny,w,h,curbs) {
     const dx=bx-ax, dy=by-ay, len=Math.hypot(dx,dy);
     if(len<.25) continue;
     const tx=dx/len, ty=dy/len;
+    // Sidewalk polygons also close at the lot boundary. Confirm one
+    // side actually meets road triangles before drawing a concrete lip.
+    if(roadAt) {
+      const x=(ax+bx-w)/2, y=(ay+by-h)/2;
+      if(!Number.isFinite(roadAt(x+.35*ty,y-.35*tx)) &&
+         !Number.isFinite(roadAt(x-.35*ty,y+.35*tx))) continue;
+    }
     const i0=Math.max(0,Math.floor((Math.min(ax,bx)-.25)/sx));
     const j0=Math.max(0,Math.floor((Math.min(ay,by)-.25)/sy));
     const i1=Math.min(nx-1,Math.floor((Math.max(ax,bx)+.25)/sx));

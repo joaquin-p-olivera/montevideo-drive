@@ -377,7 +377,7 @@ async function main() {
   scene.add(...buildRamblaWall(props.rambla, ground), ...buildParador(ground));
   city.rambla = props.rambla;
   const streetCity=solanoWalk(city,ground);
-  const contact = ULTRA ? streetContact(streetCity, props) : null;
+  const contact = ULTRA ? streetContact(streetCity, props, ground.roadAt) : null;
   const terrainMesh = buildTerrain(city, ground, ortho, contact);
   const grass=(DESKTOP || params.has('grass')) ? vergeGrass(ground,ortho,props.palms) : null;
   if(grass) scene.add(grass.mesh);

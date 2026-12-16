@@ -55,3 +55,11 @@ test('curb cap shares the sidewalk lookup without replacing any projected drivew
   assert.deepEqual(cell(8,4),[128,255,56,1]);
   assert.deepEqual(cell(8,7),[0,0,0,0]);
 });
+
+test('only the outer sidewalk edge gets a curb cap, including roads at sea level',()=>{
+  const outer=[-8,0,0,8,0,0,8,0,.15,-8,0,.15];
+  const inner=outer.map((v,i)=>i%3===1?v+4:v);
+  const {image}=drivewayWear([20,20],[...outer,...inner],[],(x,y)=>y<0?0:undefined);
+  assert.equal(image.data[4*(5*10+5)+3],1);
+  assert.equal(image.data[4*(7*10+5)+3],0);
+});
