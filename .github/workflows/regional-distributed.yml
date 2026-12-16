@@ -6,6 +6,7 @@ on:
       - 'pipeline/regional_distributed.py'
       - 'pipeline/regional_source_pool.py'
       - 'architecture/regional-workload-survey.json'
+      - 'architecture/growth-300/**'
       - 'pipeline/urban_tests/test_regional_source_pool.py'
       - 'pipeline/urban_tests/test_regional_distributed.py'
       - '.github/workflows/regional-distributed.yml'
@@ -13,7 +14,7 @@ on:
     inputs:
       target:
         description: Named target in architecture/regional-parallel-targets.json
-        default: inland-200
+        default: growth-300
         required: true
         type: string
       runners:
@@ -38,7 +39,7 @@ on:
         type: string
       baseline_run:
         description: Successful run containing the exact certified baseline backup
-        default: '49650720414'
+        default: '49661494621'
         required: true
         type: string
 permissions:
@@ -56,7 +57,7 @@ jobs:
       revision: ${{ steps.schedule.outputs.revision }}
       source_matrix: ${{ steps.schedule.outputs.source_matrix }}
     env:
-      TARGET: ${{ inputs.target || 'inland-200' }}
+      TARGET: ${{ inputs.target || 'growth-300' }}
       SOURCE_EPOCH: ${{ inputs.epoch || 'lidar2024-wfs-pilot-v1' }}
       RUNNERS: ${{ inputs.runners || '8' }}
     steps:
@@ -76,8 +77,14 @@ jobs:
         id: schedule
         run: |
           python pipeline/lidar_catalog.py catalog
-          python pipeline/regional_orchestrator.py plan --target "$TARGET" --spec architecture/regional-parallel-targets.json --epoch "$SOURCE_EPOCH" --out data/distributed-plan/plan.json
-          MATRIX=$(python pipeline/regional_distributed.py schedule --plan data/distributed-plan/plan.json --runners "$RUNNERS" --survey architecture/regional-workload-survey.json --shared --out data/distributed-plan/schedule.json)
+          spec=architecture/regional-parallel-targets.json
+          survey=architecture/regional-workload-survey.json
+          if [[ "$TARGET" == growth-300 ]]; then
+            spec=architecture/growth-300/target.json
+            survey=architecture/growth-300/workload.json
+          fi
+          python pipeline/regional_orchestrator.py plan --target "$TARGET" --spec "$spec" --epoch "$SOURCE_EPOCH" --out data/distributed-plan/plan.json
+          MATRIX=$(python pipeline/regional_distributed.py schedule --plan data/distributed-plan/plan.json --runners "$RUNNERS" --survey "$survey" --shared --out data/distributed-plan/schedule.json)
           echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
           SOURCE_MATRIX=$(python -c 'import json; s=json.load(open("data/distributed-plan/schedule.json")); print(json.dumps({"include":[{k:j[k] for k in ("id","key")} for j in s["sourceJobs"]]}))')
           echo "source_matrix=$SOURCE_MATRIX" >> "$GITHUB_OUTPUT"
@@ -101,7 +108,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.source_matrix) }}
     env:
       SHEET: ${{ matrix.id }}
-      PRIOR_SOURCE_RUN: ${{ inputs.prior_source_run || inputs.prior_run || (github.event_name == 'pull_request' && '49657175481') || inputs.baseline_run || '49650720414' }}
+      PRIOR_SOURCE_RUN: ${{ inputs.prior_source_run || inputs.prior_run || (github.event_name == 'pull_request' && github.head_ref == 'feature/de-growth-300' && '49708031514') || inputs.baseline_run || '49661494621' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -154,7 +161,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       SHARD: ${{ matrix.id }}
-      PRIOR_RUN: ${{ inputs.prior_run || (github.event_name == 'pull_request' && '49657175481') || '' }}
+      PRIOR_RUN: ${{ inputs.prior_run || (github.event_name == 'pull_request' && github.head_ref == 'feature/de-growth-300' && '49708031514') || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -237,7 +244,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      BASELINE_RUN: ${{ inputs.baseline_run || '49650720414' }}
+      BASELINE_RUN: ${{ inputs.baseline_run || '49661494621' }}
       BASELINE_REVISION: ${{ needs.plan.outputs.revision }}
     steps:
       - uses: actions/checkout@v4
