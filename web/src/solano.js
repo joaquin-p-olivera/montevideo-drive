@@ -3,7 +3,7 @@ import { moreAccess, devoto, northReturn } from './more-access.js';
 import { cornerBalconies, moreFront, moreReturn } from './more-buceo.js';
 import { blocks as streetBlocks, blockFronts, blockName } from './buceo-blocks.js';
 import { riveraEast, riveraSegments, nearFront } from './rivera-east.js';
-import { coastalFronts } from './rambla-chile.js';
+import { arrascaetaFronts, boundaries, coastalFronts } from './rambla-chile.js';
 import { southFronts, replacesSouthDetail } from "./solano-south.js";
 import { railingGlass, GRILLE, RAIL, loadTiled, exteriorMaterial, PLASTER, BRICK, TIMBER, METAL, STONE, SHUTTER } from './exterior.js';
 import { shopGlass } from './shop-glass.js';
@@ -223,6 +223,12 @@ export function pruneSolanoHouses(houses, surveyed = [], ground) {
     const [px,py] = point(s,t);
     return Math.hypot(x-px,y-py)<.2;
   };
+  const coast=surveyed.find(m=>m.userData.arrascaeta)?.userData.arrascaeta || [];
+  for(const {id,markers} of boundaries) {
+    if(!coast.includes(id)) continue;
+    for(const key of ['fences','gates']) out[key]=out[key].filter(([x,y])=>
+      !markers.some(([s,t])=>near(x,y,s,t)));
+  }
   const east=surveyed.find(m=>m.userData.riveraSegments)?.userData.riveraSegments || [];
   // Rivera and Asturias. Match fence starts independently on each side
   // of the corner so a missing return retains the original yard there.
@@ -405,6 +411,12 @@ export function solanoDetails(city, ground, night = {value: 0}) {
       details.push(roof,rail);
     }
   }
+  const coast=rows.filter(row=>arrascaetaFronts.includes(row));
+  for(const {id,edge:[s,t,end,offset],build} of boundaries) {
+    if(!coast.some(row=>row[0]===id)) continue;
+    const base=ground.heightAt(...point((s+end)/2,(t+offset)/2));
+    rows.push([null,s,t,end,offset,0,build,-1,0,base]);
+  }
   const replaced = [];
   for (const {front,build,start,end} of streetFronts) {
     if (!rows.some(row=>row[6] === front)) continue;
@@ -498,12 +510,14 @@ export function solanoDetails(city, ground, night = {value: 0}) {
   const rivera = rows.find(([id,,,,,,build]) => id === null && build === expressSide);
   if (rivera) details.push(...gridoDisc(rivera, ground, night));
   // Painted murals are not lit at night: keep them out of the emissive sign mesh.
-  const lit = signs.filter(p => p.text !== 'MURAL'), murals = signs.filter(p => p.text === 'MURAL');
+  const printed=new Set(['MURAL','CAT','HEATCABLE','damero']);
+  const lit = signs.filter(p => !printed.has(p.text)), murals = signs.filter(p => printed.has(p.text));
   if (lit.length) details.push(shopSigns(lit, night));
   if (murals.length) { const m = shopSigns(murals, {value: 0}); m.name = 'Solano murals'; details.push(m); }
   if (openings.length) details.push(shopGlass(openings, night));
   const segments=riveraSegments(rows);
-  const blockSegments=rows.filter(([id])=>blockName(id)).map(row=>row.slice(0,5));
+  const blockSegments=rows.filter(row=>blockName(row[0]) || coast.includes(row)).map(row=>row.slice(0,5));
+  const arrascaeta=coast.map(row=>row[0]);
   if(segments.some(([id,s])=>id===597 && s===196.32)) pavePassage(city);
   function batch(items, material, geometry) {
     const mesh = new THREE.InstancedMesh(geometry, material, items.length);
@@ -514,6 +528,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
     mesh.userData.solanoAnchors = anchors;
     mesh.userData.riveraSegments = segments;
     mesh.userData.blockSegments = blockSegments;
+    mesh.userData.arrascaeta = arrascaeta;
     mesh.userData.streetFronts = replaced;
     mesh.castShadow = mesh.receiveShadow = true;
     details.push(mesh);
@@ -1810,7 +1825,7 @@ export function verdiWalls(surveyed) {
     const dx=x-origin[0], dy=y-origin[1];
     const s=dx*north[0]+dy*north[1], t=dx*north[1]-dy*north[0];
     if (id===864) return nearFront(towerFaces,id,s,t,1.15) && 'terrace';
-    if (blockName(id)) return nearFront(blocks,id,s,t,.35);
+    if (nearFront(blocks,id,s,t,.35)) return true;
     if (id!==607 && id!==608 && id!==745) {
       if (!nearFront(segments,id,s,t,id===597 ? 1.65 : .95)) return false;
       return id===622 ? 'plaster' : true;

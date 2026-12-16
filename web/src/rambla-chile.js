@@ -1,7 +1,7 @@
 // Rambla República de Chile immediately east of Solano. The promenade
 // faces -s. Preserve each measured plane, including the adjoining front
 // halves at t=55.45. Photo references and uncertainties in docs/buceo/costa.
-import { PLASTER, METAL, GRILLE, SHUTTER, railingGlass } from './exterior.js';
+import { CORRUGATED, PLASTER, METAL, GRILLE, SHUTTER, railingGlass } from './exterior.js';
 const cream=0xc6bdab, zinc=0x637379, dark=0x383e41;
 
 export const coastalFronts = [
@@ -110,4 +110,86 @@ function whiteTerrace(box,bay,w,sign,ground) {
     box(w/2,z+.06,1.57,w,.83,.07,dark,GRILLE);
   }
   box(w/2,9.65,.44,w,.17,.99,dark);
+}
+
+// Arrascaeta. The newer hoarding does not establish the roof or floor
+// count of a replacement building. Retain the IM 2024 volumes behind it.
+export const arrascaetaFronts=[
+  [1235,-187.39,138.01,-187.52,142.89,16.18,seaBalconies,-1,16.17],
+  [1235,-184.49,137.33,-185.01,144.57,19.04,seaRear,-1,19.06],
+  [1236,-185.92,148.04,-186.46,154.87,6.85,lowApartments,-1,7.19],
+  [1237,-187.46,155.03,-188.26,163.87,6.89,lowApartments,-1,6.77],
+  [1238,-189.62,164.29,-190.92,173.08,7.05,lowApartments,-1,7.06],
+];
+coastalFronts.push(...arrascaetaFronts);
+
+// Match the fence to the garden boundary, about 15 m forward of the wall.
+// The markers are existing fence and gate starts in the same s,t system.
+export const boundaries=[
+  {id:1236,edge:[-201.81,143.92,-202.74,153.88],build:yard,
+   markers:[[-202.74,153.88],[-202.22,148.34],[-202.27,148.84]]},
+  {id:1237,edge:[-202.74,153.88,-203.65,163.75],build:works,
+   markers:[[-203.67,163.95],[-203.16,158.42],[-203.2,158.91]]},
+  {id:1238,edge:[-203.65,163.75,-204.45,173.20],build:driveway,
+   markers:[[-204.45,173.2],[-204.26,170.88],[-204.03,168.08],[-204.3,171.38],[-204.06,168.57]]},
+];
+
+function seaBalconies(box,bay,w,sign,ground) {
+  box(w/2,ground()-.45,.08,w,16.6-ground(),.2,0xd4cfc1);
+  box(w/2,ground(),.24,w*.64,2.86-ground(),.12,dark,GRILLE);
+  for(let floor=0;floor<4;floor++) {
+    const z=3.18+floor*3.19;
+    bay(w/2,z,w-.36,2.77,.21,4);
+    box(w/2,z-.23,.54,w+.15,.27,1.3,0xbab5a8);
+    box(w/2,z+.04,1.11,w,.92,.055,railingGlass);
+    box(w/2,z+.96,1.11,w,.055,.078,dark,METAL);
+    for(const f of [.015,.5,.985]) box(w*f,z+.04,1.11,.055,.95,.075,zinc,METAL);
+  }
+  box(w/2,15.77,.55,w+.15,.4,1.3,cream);
+}
+
+function seaRear(box,bay,w) {
+  box(w/2,-.28,.08,w,19.31,.22,0xd3cbba);
+  for(let i=0;i<5;i++) bay(w-.6,3.58+3.19*i,.87,1.9,.2,1);
+  bay(w*.44,16.24,w*.65,2.44,.2,4);
+  box(w/2,18.84,.27,w,.2,.64,cream);
+}
+
+function lowApartments(box,bay,w,sign,ground) {
+  box(w/2,ground()-.36,.075,w,7.11-ground(),.2,0xbfb5a1);
+  box(w/2,3.21,.38,w,.33,.96,0xe0dbce);
+  box(w/2,6.43,.34,w,.27,.91,0xd3d0c4);
+  for(const u of [w*.27,w*.73]) {
+    bay(u,ground()+.32,w*.4,2.53,.19,3);
+    bay(u,3.57,w*.4,2.54,.22,3);
+    box(u,5.41,.35,w*.4,.77,.09,0xc1bfba,SHUTTER);
+  }
+  box(w/2,3.53,.8,w,1.06,.06,zinc,GRILLE);
+}
+
+const marine=0x2c4f5a;
+function yard(box,bay,w,sign,ground) {
+  const z=ground();
+  box(w/2,z-.32,0,w,1.23,.23,0xb9b8a5,PLASTER);
+  box(w/2,z+.91,0,w,.1,.3,cream);
+  box(w/2,z+1.01,0,w,1.37,.07,marine,GRILLE);
+  box(w/2,z+2.38,0,w,.06,.08,marine,METAL);
+  for(const f of [.01,.34,.67,.99]) box(w*f,z-.15,0,.13,2.62,.15,marine,METAL);
+}
+
+function works(box,bay,w,sign,ground) {
+  const z=ground();
+  box(1,z-.26,0,2,2.83,.14,0x1c303a,METAL);
+  box(1,z+2.56,0,2,.1,.24,zinc,METAL);
+  box(1,z+1.95,.12,1.65,.42,.1,0x101718,METAL);
+  box(1+w/2,z-.32,0,w-2,3.27,.12,0x254458,CORRUGATED);
+  sign('HEATCABLE',z+1.56,.092,'#c39263','#462722',3.68,2.45,.96);
+  sign('CAT',z+1.59,.092,'#e1b92c','#18181a',6.61,1.58,1.04);
+}
+
+function driveway(box,bay,w,sign,ground) {
+  const z=ground();
+  box(1.55,z-.35,0,3.1,3.3,.12,0x26485a,CORRUGATED);
+  box((w+3.1)/2,z-.21,0,w-3.1,2.37,.09,0xbabbb1,GRILLE);
+  for(const u of [3.1,w-.1]) box(u,z-.12,0,.18,2.47,.18,0xa9a89e,METAL);
 }
