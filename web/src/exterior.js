@@ -59,19 +59,13 @@ export function exteriorMaterial() {
         bool masonry = finish == 2.;
         vec3 sampleRGB = masonry ? texture2D(brickColor,vMapUv).rgb : texture2D(map,vMapUv).rgb;
         float luma = dot(sampleRGB,vec3(.213,.715,.072));
-        float tone = masonry ? clamp(luma/.35,.22,1.65) : clamp(.13+6.9*luma,.43,1.3);
-        diffuseColor.rgb *= tone;
-        if (masonry) {
-          // Seven staggered bricks per course and twenty courses per tile.
-          // Keep mortar legible when mipmapping averages the photo texture.
-          vec2 grid = vMapUv*vec2(7.,20.);
-          vec2 pixel = max(fwidth(grid),vec2(.001));
-          grid.x += .5*mod(floor(grid.y),2.);
-          vec2 d = abs(fract(grid+.5)-.5);
-          vec2 joint = (1.-smoothstep(vec2(0.),pixel*.65+vec2(.043,.098),d))
-                     * min(vec2(1.),vec2(.11,.29)/pixel);
-          float mortar = max(joint.x,joint.y);
-          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.48,.38,.30),mortar*.68);
+        if(masonry) {
+          diffuseColor.rgb=firedBrick(diffuseColor.rgb,sampleRGB);
+        } else {
+          // Broad trowel marks run across panels. Avoid painting a second
+          // regular bond on the brick scan, which already has mortar.
+          float trowel=texture2D(map,vMapUv*vec2(.67,.85)+vec2(.28,.19)).r;
+          diffuseColor.rgb*=clamp(.13+5.6*luma+1.28*trowel,.47,1.42);
         }
         // Lower walls accumulate dirt and receive less skylight.
         float runoff = texture2D(map,vMapUv*vec2(2.7,.18)).r;
@@ -86,7 +80,7 @@ export function exteriorMaterial() {
         diffuseColor.rgb *= 1.-.14*stain*(.35+.65*baseWeather);
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.113,.095,.067),tide*.23*stain);
         bumpSample = (masonry ? texture2D(brickNormal,vMapUv) : texture2D(normalMap,vMapUv)).xyz*2.-1.;
-        bumpSample.xy *= masonry ? .95 : .55;
+        bumpSample.xy *= masonry ? .96 : .74;
       } else if (finish == 3.) {
         vec2 p = mix(vMapUv.yx,vMapUv,vPanel.y)*2.;
         float warp = texture2D(map,p*vec2(.22,1.3)).r;
@@ -96,7 +90,11 @@ export function exteriorMaterial() {
         float grain = cos(6.2831853*ring)*detail;
         float edge = min(vPanel.x,1.-vPanel.x);
         float bevel = 1.-smoothstep(0.,.052,edge);
-        float value = clamp(.52+warp+2.42*fibres+.12*grain,.57,1.36);
+        float board=p.y*6.;
+        float pitch=max(fwidth(board),.001);
+        float seam=(1.-smoothstep(0.,.015+pitch*.6,abs(fract(board+.5)-.5)))*min(1.,.035/pitch);
+        float sapwood=.93+.15*wallHash(vec2(floor(board),.6));
+        float value = mix(1.,sapwood*(1.-.65*seam),detail)*clamp(.52+warp+2.42*fibres+.12*grain,.57,1.36);
         diffuseColor.rgb *= value*(1.-.39*bevel)*vec3(1.09,1.,.91);
         float slope = .066*grain+.18*bevel*sign(vPanel.x-.5);
         bumpSample.xy = slope*vec2(1.-vPanel.y,vPanel.y);

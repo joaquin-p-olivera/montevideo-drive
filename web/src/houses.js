@@ -1,3 +1,4 @@
+import { boundaryFinish } from './masonry.js';
 import { Joinery } from './joinery.js';
 import { SHUTTER } from './exterior.js';
 import { cullSurface } from './surface-cull.js';
@@ -184,7 +185,7 @@ export function buildHouses(h) {
   }
   const out = [];
   const add = (b, mat) => { if (!b.pos.length) return; const m = new THREE.Mesh(b.geometry(), mat); m.castShadow = true; m.receiveShadow = true; out.push(m); };
-  add(walls, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
+  add(walls, boundaryFinish(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })));
   add(rails, new THREE.MeshStandardMaterial({ color: 0x1e2124, map: barsTexture(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.6 }));
   // Reuse the leaf clusters for relief without a second texture allocation.
   const leaves=hedgeTexture();

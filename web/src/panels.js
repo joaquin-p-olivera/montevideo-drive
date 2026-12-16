@@ -177,7 +177,7 @@ function batchFronts(panels,meshes,night) {
           // COLOR_0 already includes the brick tint in linear light.
           // Remove that base, retaining the baked splash and eave shading.
           vec3 scan=textureGrad(panelBrick,bond,bx,by).rgb;
-          finish=pow(scan,vec3(2.2))*vec3(.89,.84,.84)/vec3(.2633,.07324,.03968);
+          finish=firedBrick(vec3(.2633,.07324,.03968),scan)/vec3(.2633,.07324,.03968);
           orm.rg=vec2(.96,.87-.12*scan.r);
         }
         diffuseColor.rgb*=mix(vec3(1.),finish,concrete?.39:1.);
