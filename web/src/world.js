@@ -1,3 +1,4 @@
+import { coastalCover, promenadeEdge } from './coastal-cover.js';
 import {shoreField,seaGrid,coastalWater,scheduleSea,softenBeach} from './shore.js';
 import { roadWear } from './road-wear.js';
 import { pavementFinish } from './pavement.js';
@@ -160,9 +161,9 @@ function addGroundDetail(material, repeat, contact) {
     }
     Object.assign(shader.uniforms, { uGrass: { value: grass }, uSand: { value: sand }, uGrain: { value: grain }, uPave: { value: paving },
       uRepeat: { value: new THREE.Vector2(repeat[0], repeat[1]) }, uTime: material.userData.uTime });
-    shader.vertexShader = 'attribute float aPaved;\nvarying float vPaved;\nvarying vec3 vWP;\n' + shader.vertexShader.replace('#include <worldpos_vertex>',
-      '#include <worldpos_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\n vPaved = aPaved;');
-    shader.fragmentShader = 'varying float vPaved;\nuniform sampler2D uPave;\nuniform sampler2D uGrass;\nuniform sampler2D uSand;\nuniform sampler2D uGrain;\nuniform vec2 uRepeat;\nuniform float uTime;\nvarying vec3 vWP;\n' +
+    shader.vertexShader = 'attribute float aPaved; attribute vec2 aCoast;\nvarying float vPaved; varying vec2 vCoast;\nvarying vec3 vWP;\n' + shader.vertexShader.replace('#include <worldpos_vertex>',
+      '#include <worldpos_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\n vPaved = aPaved; vCoast = aCoast;');
+    shader.fragmentShader = 'varying float vPaved; varying vec2 vCoast;\nuniform sampler2D uPave;\nuniform sampler2D uGrass;\nuniform sampler2D uSand;\nuniform sampler2D uGrain;\nuniform vec2 uRepeat;\nuniform float uTime;\nvarying vec3 vWP;\n' +
       shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       {
         vec3 o = diffuseColor.rgb;
@@ -203,6 +204,19 @@ function addGroundDetail(material, repeat, contact) {
         pav = max(pav, smoothstep(1.2, 1.8, vPaved));
         vec3 plain = slab * .26 * vec3(.98,.97,.95);
         c = mix(c, plain, pav * 0.95);
+        // Colour alone misclassified dry vegetation as paving. Use the
+        // mapped cover right through the gaps between individual blades.
+        float cover = smoothstep(.06,.74,vCoast.x);
+        float turf = smoothstep(.04,.92,vCoast.y/max(.01,vCoast.x)+.19*(gl-.18));
+        float dry = smoothstep(-.012,.035,blur.r-blur.g);
+        vec3 grassBase = mix(vec3(.088,.111,.036),vec3(.205,.165,.062),dry);
+        vec3 lawnBase = grassBase*clamp(.62+.42*bl/.19,.65,1.38);
+        lawnBase *= clamp(.48+.57*gl/.18,.54,1.68);
+        vec3 beachBase = vec3(.56,.416,.257)*(.55+.92*sd);
+        vec3 coastal = mix(beachBase,lawnBase,turf);
+        c = mix(c,mix(o,coastal,smoothstep(0.,.63,fade)),cover);
+        hard*=1.-cover;
+        grassMask=mix(grassMask,turf,cover);
         // IM orthophoto: gardens and parallel concrete vehicle tracks
         // behind the landward walk on Rambla República de Chile. Work
         // in metres along the curb, preserving terrain and collision data.
@@ -216,10 +230,10 @@ function addGroundDetail(material, repeat, contact) {
           bool lawn = (lot>65.5 && lot<72.3) || (lot>75.6 && lot<80.3)
                    || (lot>92.1 && lot<94.8) || (lot>96.8 && lot<102.7)
                    || (lot>115.8 && lot<121.6);
-          vec3 turf = vec3(.062,.088,.029)*clamp(gl/.21,.38,1.45);
+          vec3 gardenTurf = vec3(.062,.088,.029)*clamp(gl/.21,.38,1.45);
           vec3 path = mix(plain,pv,.4)*vec3(.87,.82,.74);
           float apron = smoothstep(0.,.35,inland)*(1.-smoothstep(12.5,13.5,inland));
-          c = mix(c,lawn ? turf : path,apron*fade*.9);
+          c = mix(c,lawn ? gardenTurf : path,apron*fade*.9);
         }
         #ifdef GROUND_DEBUG
         c = vec3(hard, pav, grassMask);
@@ -316,11 +330,26 @@ export function buildTerrain(city, ground, ortho, contact) {
     idx[p++] = a; idx[p++] = c; idx[p++] = b; idx[p++] = b; idx[p++] = c; idx[p++] = d;
   }
   console.info('[world] terrain quads', (nx - 1) * (ny - 1) - skipped, 'skipped', skipped);
+  const coast = new Uint8Array(nx * ny * 2);
+  const edge=Array.from({length:nx},(_,i)=>promenadeEdge(city.rambla?.edge,pos[3*i]));
+  for(let k=0;k<nx*ny;k++) {
+    if(ground.roofTop[k] || ground.height[k]<0) continue;
+    const y=-pos[3*k+2];
+    const outer=edge[k%nx];
+    // Half a cell underneath the separate pavement absorbs interpolation
+    // across the last row of triangles on either side of the wall.
+    if((ground.flags[k]&13) && (outer==null || y>outer+cell*.5)) continue;
+    const weight=coastalCover(pos[3*k],y);
+    if(weight===null) continue;
+    coast[k*2]=255;
+    coast[k*2+1]=Math.round(255*weight);
+  }
   const paved = new Float32Array(nx * ny);
   for (let k = 0; k < nx * ny; k++) paved[k] = (ground.flags[k] & 8) ? 2 : (ground.flags[k] & 4) ? 1 : 0;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(worldUV(pos, city.size), 2));
+  g.setAttribute('aCoast',new THREE.BufferAttribute(coast,2,true));
   g.setAttribute('aPaved', new THREE.BufferAttribute(paved, 1));
   g.setIndex(new THREE.BufferAttribute(idx.subarray(0, p), 1));
   g.computeVertexNormals();

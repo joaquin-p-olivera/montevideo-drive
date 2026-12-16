@@ -1,5 +1,7 @@
 # Exteriores de Buceo
 
+[Playa, pretil, 47 frentes residenciales nuevos y mediciones de Ultra](terreno-y-luz/)
+
 [Frentes PBR, mapa de cobertura y diagnóstico de PC](fachadas-pbr/)
 
 [Playa Buceo, Rambla y Solano López en Ultra](costa-ultra/)

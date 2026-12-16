@@ -139,7 +139,8 @@ function select(item) {
   let detail;
   if (item.layer<2 || item.layer===7) {
     title.textContent='Malla '+item.id+' · '+item.height.toFixed(1)+' m';
-    detail=item.panel ? 'Frente inferido en Alta y Ultra · Huella '+item.panel.footprint+
+    detail=item.panel ? 'Frente inferido en Alta y Ultra'+
+      (item.panel.footprint==null?' · Geometría LiDAR':' · Huella '+item.panel.footprint)+
       (item.panel.access?' · Acceso municipal':'')+' · Aberturas sin verificar' : item.source ? item.source+' · Intervención parcial' : 'Sin intervención registrada en los módulos de Solano y Rambla.';
   } else if (item.layer<4) {
     title.textContent='Huella '+item.id+' · Padrón '+(item.padron??'sin dato');

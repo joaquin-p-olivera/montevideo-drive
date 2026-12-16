@@ -11,7 +11,12 @@ export function streetContact(city, props) {
   const {curb_pos:c,wall_pos:p,wall_bld:ids} = city.arrays;
   // Each quad starts at the two lower corners. Use that edge even
   // when the elevation change along the street exceeds the curb height.
-  for (let i=0;i<c.length;i+=12) segment(c[i],c[i+1],c[i+3],c[i+4],.55,108);
+  for (let i=0;i<c.length;i+=12) {
+    // A soft skirt and the narrower occlusion at the 15 cm step share
+    // one channel. Keep the core wider than one texel even at a diagonal.
+    segment(c[i],c[i+1],c[i+3],c[i+4],.85,77);
+    segment(c[i],c[i+1],c[i+3],c[i+4],.43,164);
+  }
   // Only ground-level edges. A setback roof or overhang must not leave
   // a second dark outline across the pavement below it.
   for (let i=0;i<ids.length;i+=3) {

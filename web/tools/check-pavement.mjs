@@ -33,6 +33,13 @@ function sample(x,y) {
 for (const [x,y] of props.containers) assert.ok(sample(x,y)>170);
 for (let i=0;i<c.length;i+=12) assert.ok(sample(c[i],c[i+1])>60);
 
+const edge=streetContact({size:[20,20],buildings:[],arrays:{
+  curb_pos:[-4,0,0,4,0,0,4,0,.15,-4,0,.15],wall_bld:[],wall_pos:[],
+}},{containers:[],lamps:[],furniture:{bins:[],benches:[]}}).image;
+const row=j=>edge.data[(40+j)*edge.width+40];
+assert.ok(row(0)>row(1) && row(1)>row(2) && row(2)>0);
+assert.equal(row(4),0);
+
 // Isolated synthetic wall, elevated ledge and rotated container. No contact
 // under the ledge, no mirroring across the north/south axis.
 const scene = {size:[20,20], buildings:[[0]], arrays:{

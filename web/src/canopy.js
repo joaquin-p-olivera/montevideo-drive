@@ -23,6 +23,11 @@ export function animateCrown(mesh) {
       float flutter=sin(dot(leafWorld,vec3(2.2,.85,.56))+canopyTime*3.6);
       float flex=smoothstep(-.95,.88,position.y);
       vec3 wind=vec3(.034*gust+.011*flutter,.006*flutter,.019*gust)*(.24+.76*flex);
+      // Limit high-frequency motion to exposed sprays. Interior leaves
+      // still follow the slower movement of the branch.
+      float exposed=smoothstep(.34,.97,length(position));
+      wind*=.61+.39*exposed;
+      wind.y+=.014*flutter*flex*exposed;
       mat3 basis=mat3(instanceMatrix);
       ${palm ? `
         // UV.y follows the rachis. Anchor the petiole and let the

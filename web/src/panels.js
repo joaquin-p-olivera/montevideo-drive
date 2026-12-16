@@ -1,7 +1,9 @@
 // Optional desktop panels baked with tools/bake-panels.py. Never modify
 // collision geometry. The original wall stays in place on any load failure.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadTiled } from './exterior.js';
 import { matchedElevations } from './solano.js';
 
 export function validateCuts(city, details, panels, protectedIds) {
@@ -77,37 +79,137 @@ function caps(city, panels) {
   return [mesh];
 }
 
-function setupMaterial(mesh,night) {
-  const m=mesh.material, glass=m.name==='glass';
-  mesh.name='PBR '+m.name;
-  mesh.castShadow=mesh.receiveShadow=true;
-  mesh.userData.panel=glass ? 'window' : 'matte';
-  m.map.anisotropy=4;
-  const concrete=m.name==='concrete';
-  if(concrete) m.normalScale.multiplyScalar(.35);
-  m.customProgramCacheKey=()=> 'baked-panel-'+m.name;
+// A separate layer per material keeps repeating metre-scale UVs and the
+// mip chains isolated. This avoids atlas seams at grazing angles.
+function textureLayers(meshes,slot) {
+  const {width,height}=meshes[0].material[slot].image;
+  const canvas=document.createElement('canvas');
+  canvas.width=width; canvas.height=height;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  const stride=width*height*4, data=new Uint8Array(stride*meshes.length);
+  meshes.forEach(({material},i)=>{
+    const image=material[slot].image;
+    if(image.width!==width || image.height!==height) throw Error('Mismatched panel texture');
+    ctx.drawImage(image,0,0);
+    data.set(ctx.getImageData(0,0,width,height).data,i*stride);
+  });
+  const map=new THREE.DataArrayTexture(data,width,height,meshes.length);
+  if(slot==='map') map.colorSpace=THREE.SRGBColorSpace;
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  map.magFilter=THREE.LinearFilter;
+  map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps=true;
+  map.anisotropy=4;
+  map.needsUpdate=true;
+  return map;
+}
+
+// Preserve original glTF ranges on disk. Runtime LODs address the merged
+// index stream, in the same primitive order as mergeGeometries.
+export function batchRanges(panels,meshes) {
+  let offset=0;
+  const starts=meshes.map(m=>{
+    const first=offset;
+    offset+=m.geometry.index.count/3;
+    return first;
+  });
+  for(const p of panels) for(const r of [...p.near,...p.far]) {
+    const first=starts[r.primitive];
+    if(first===undefined || r.firstTriangle<0 ||
+       r.firstTriangle+r.count>meshes[r.primitive].geometry.index.count/3) throw Error('Invalid panel batch');
+    r.firstTriangle+=first;
+    r.primitive=0;
+  }
+}
+
+function batchFronts(panels,meshes,night) {
+  const layers=meshes.map(m=>m.material.name);
+  const geometry=mergeGeometries(meshes.map(({geometry:g},layer)=>{
+    const sky=g.attributes._sky;
+    const values=new Uint8Array(4*sky.count);
+    for(let i=0;i<sky.count;i++) {
+      values[4*i]=Math.round(sky.getX(i)*255);
+      values[4*i+1]=sky.itemSize>1?Math.round(sky.getY(i)*255):0;
+      values[4*i+2]=layer;
+    }
+    g.setAttribute('_sky',new THREE.BufferAttribute(values,4,true));
+    return g;
+  }));
+  if(!geometry) throw Error('Incompatible panel geometry');
+  const textures={
+    panelColor:{value:textureLayers(meshes,'map')},
+    panelNormal:{value:textureLayers(meshes,'normalMap')},
+    panelOrm:{value:textureLayers(meshes,'metalnessMap')},
+    // Share the scans and two-metre courses with the adjoining city walls.
+    panelBrick:{value:loadTiled('brick_wall_02_diff')},
+    panelBrickN:{value:loadTiled('brick_wall_02_nor',false)},
+    panelNight:night,
+  };
+  batchRanges(panels,meshes);
+  const m=new THREE.MeshStandardMaterial({vertexColors:true});
+  Object.assign(m.defines,{USE_UV:'',USE_NORMALMAP_TANGENTSPACE:'',USE_TANGENT:''});
+  m.customProgramCacheKey=()=> 'fronts-'+layers.join('-');
   m.onBeforeCompile=shader=>{
-    shader.uniforms.panelNight=night;
-    shader.vertexShader=`attribute ${glass?'vec2':'float'} _sky; varying float skyAccess, warm;\n`+
+    Object.assign(shader.uniforms,textures);
+    shader.vertexShader='attribute vec4 _sky; varying vec3 panelData;\n'+
       shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
-        skyAccess=${glass?'_sky.x':'_sky'};
-        warm=${glass?'_sky.y':'0.'};`);
-    shader.fragmentShader='uniform float panelNight; varying float skyAccess, warm;\n'+
-      shader.fragmentShader.replace('#include <map_fragment>',concrete ? `
-        vec3 baseFinish=diffuseColor.rgb;
-        #include <map_fragment>
-        diffuseColor.rgb=mix(baseFinish,diffuseColor.rgb,.33);
-      ` : '#include <map_fragment>').replace('#include <aomap_fragment>',`
+        panelData=vec3(_sky.xy,_sky.z*255.);`);
+    shader.fragmentShader=`
+      uniform highp sampler2DArray panelColor, panelNormal, panelOrm;
+      uniform sampler2D panelBrick, panelBrickN;
+      uniform float panelNight;
+      varying vec3 panelData;
+    `+shader.fragmentShader
+      .replace('#include <map_fragment>',`
+        vec3 panelUV=vec3(vUv,floor(panelData.z+.5));
+        float panelGlass=float(panelUV.z==${layers.indexOf('glass')}.);
+        bool concrete=panelUV.z==${layers.indexOf('concrete')}.;
+        vec3 orm=texture(panelOrm,panelUV).rgb;
+        vec3 finish=texture(panelColor,panelUV).rgb;
+        bool brick=panelUV.z==${layers.indexOf('brick')}.;
+        vec2 bond=vUv*vec2(.5,-.5);
+        vec2 bx=dFdx(bond), by=dFdy(bond);
+        if(brick) {
+          // COLOR_0 already includes the brick tint in linear light.
+          // Remove that base, retaining the baked splash and eave shading.
+          vec3 scan=textureGrad(panelBrick,bond,bx,by).rgb;
+          finish=pow(scan,vec3(2.2))*vec3(.89,.84,.84)/vec3(.2633,.07324,.03968);
+          orm.rg=vec2(.96,.87-.12*scan.r);
+        }
+        diffuseColor.rgb*=mix(vec3(1.),finish,concrete?.39:1.);
+      `)
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=orm.g;')
+      .replace('#include <metalnessmap_fragment>','float metalnessFactor=orm.b;')
+      .replace('#include <normal_fragment_maps>',`
+        vec3 panelN=texture(panelNormal,panelUV).xyz*2.-1.;
+        if(brick) {
+          panelN=textureGrad(panelBrickN,bond,bx,by).xyz*2.-1.;
+          panelN.xy*=vec2(.86,-.86);
+        }
+        panelN.xy*=concrete?.35:1.;
+        normal=normalize(tbn*panelN);
+      `)
+      .replace('#include <aomap_fragment>',`
         #include <aomap_fragment>
+        float skyAccess=panelData.x*orm.r;
         reflectedLight.indirectDiffuse*=skyAccess;
         reflectedLight.indirectSpecular*=mix(1.,skyAccess,.58);
-        ${glass ? `
+        if(panelGlass>.5) {
           float grazing=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
           reflectedLight.indirectSpecular*=.88+.55*grazing;
-          totalEmissiveRadiance+=panelNight*vec3(.29,.197,.11)*warm*skyAccess;
-        ` : ''}`);
+          totalEmissiveRadiance+=panelNight*vec3(.29,.197,.11)*panelData.y*skyAccess;
+        }`);
   };
+  m.addEventListener('dispose',()=>{
+    for(const key of ['panelColor','panelNormal','panelOrm']) textures[key].value.dispose();
+  });
+  const mesh=new THREE.Mesh(geometry,m);
+  mesh.name='PBR fronts';
+  mesh.castShadow=mesh.receiveShadow=true;
+  mesh.userData.panel='panel';
+  mesh.userData.panelLayers=layers;
+  return mesh;
 }
 
 // Keep both LODs in one vertex stream. Change only indices at crossings,
@@ -202,12 +304,12 @@ export function loadPanels(gltf, city, details, night, ultra) {
     gltf.scene.traverse(mesh=>{
       if (!mesh.isMesh) return;
       if (!mesh.geometry.attributes._sky || !mesh.material.normalMap) throw Error('Incomplete PBR model');
-      setupMaterial(mesh,night);
       primitives[gltf.parser.associations.get(mesh).primitives]=mesh;
     });
-    const update=panelLevels(panels,primitives,ultra?84:56);
-    const meshes=[...primitives,...caps(city,panels)];
-    if(ultra) primitives[0].userData.makeProbe=()=>probeSurface(panels,primitives);
+    const batch=[batchFronts(panels,primitives,night)];
+    const update=panelLevels(panels,batch,ultra?84:56);
+    const meshes=[...batch,...caps(city,panels)];
+    if(ultra) batch[0].userData.makeProbe=()=>probeSurface(panels,batch);
     const panelDoors=new Set([...doors].map(i=>details.doors[i]));
     return {walls,meshes,panels,update,details:{...details,panelDoors}};
   } catch(error) {

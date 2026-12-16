@@ -55,11 +55,16 @@ const ambient = /* glsl */ `
   float foliage=localLight.a*(1.-smoothstep(2.,10.,altitude));
   float openSky=(1.-.75*enclosure)*(1.-.63*foliage);
   float vertical=1.-max(blockFacing.y,0.);
+  // Smooth the secondary return over the pavement in front of a facade.
+  // A horizontal soffit sees more of this patch than a vertical wall.
+  float down=max(0.,-blockFacing.y);
+  float facingGround=.5*(1.-blockFacing.y);
+  vec3 streetReturn=texture2D(blockLight,horizonUV+blockFacing.xz*2.8/blockSize).rgb;
   float groundReach=1.-smoothstep(1.5,16.,altitude);
   float toe=(1.-smoothstep(.0,1.25,altitude))*vertical;
   // Attenuate only skylight. Keep direct shadows, street lamps and
   // storefront emission independent of the indirect lighting estimate.
-  reflectedLight.indirectDiffuse *= (.16+.84*openSky)*(1.-.36*toe);
+  reflectedLight.indirectDiffuse *= (.16+.84*openSky)*(1.-.36*toe-.15*toe*toe*toe);
   reflectedLight.indirectSpecular *= .27+.73*openSky;
   vec3 blockBounce=blockSun*localLight.rgb*(.064+.36*vertical);
   // Ground return on shaded fronts. Cooler under a canopy, warmer on
@@ -67,6 +72,8 @@ const ambient = /* glsl */ `
   vec3 returnTint=mix(vec3(.109,.093,.075),vec3(.047,.059,.041),foliage);
   blockBounce+=returnTint*vertical*openSky*(1.-blockNight);
   blockBounce+=blockSun*localLight.rgb*vertical*.12*(1.-openSky);
+  blockBounce+=blockSun*(.26*streetReturn+.51*returnTint*openSky)*facingGround;
+  blockBounce+=returnTint*.38*down*openSky*(1.-blockNight);
   reflectedLight.indirectDiffuse += diffuseColor.rgb*blockBounce*groundReach*(1.-.54*toe);
 
 `;
@@ -118,7 +125,7 @@ export function lightBlock(material, uniforms, kind) {
       return;
     }
     if (kind==='matte' || kind==='leaves') return;
-    const coverage = {wall:'facadeWin*.64',glass:'.62',paint:'.46',window:'.89'}[kind];
+    const coverage = {wall:'facadeWin*.64',glass:'.62',paint:'.46',window:'.89',panel:'panelGlass*.89'}[kind];
     shader.fragmentShader = `
       uniform samplerCube blockReflection;
       uniform vec3 blockOrigin;
@@ -131,11 +138,13 @@ export function lightBlock(material, uniforms, kind) {
         outgoingLight*=vec3(.28,.25,.25);
       ` : ''}
       ${reflection}
-      ${kind==='window' ? `
+      ${kind==='window' || kind==='panel' ? `
         // Tinted architectural glazing attenuates the saturated sky probe,
         // retaining silhouettes across the street.
-        outgoingLight *= vec3(.84,.73,.75);
-        outgoingLight = mix(outgoingLight,vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),.44);
+        if(blockCoverage>.0) {
+          outgoingLight *= vec3(.84,.73,.75);
+          outgoingLight = mix(outgoingLight,vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),.44);
+        }
       ` : ''}
       ${kind==='glass' ? `
         outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),.36);

@@ -1,3 +1,5 @@
+import {coastalCover,promenadeEdge} from '../src/coastal-cover.js';
+import {grassHeight} from '../src/verge-grass.js';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {readFile} from 'node:fs/promises';
@@ -6,6 +8,25 @@ import {shoreField,seaGrid,scheduleSea,softenBeach} from '../src/shore.js';
 
 globalThis.fetch=async path=>new Response(await readFile(new URL(path,import.meta.url)));
 const ground=new Ground(await loadCity('../public/assets'));
+for(const [x,y] of [[163,-35],[40,-20],[4,-3]]) {
+  assert.equal(coastalCover(x,y),1);
+  assert.ok(Number.isFinite(grassHeight(ground,x,y)));
+}
+for(const [x,y] of [[95,-55],[72,-68],[113,-25]]) {
+  assert.equal(grassHeight(ground,x,y),null);
+}
+assert.equal(coastalCover(160,-88),0);
+assert.equal(coastalCover(160,-44),.5);
+assert.equal(coastalCover(-89,191),null);
+assert.equal(coastalCover(550,-300),null);
+const {rambla}=JSON.parse(await readFile(new URL('../public/assets/props.json',import.meta.url)));
+assert.equal(promenadeEdge(rambla.edge,600),null);
+assert.equal(promenadeEdge(undefined,40),null);
+for(const [x,y] of [[71,-71],[127,-37],[163,-15]]) {
+  assert.ok(ground.flags[ground.index(x,y)]&4);
+  assert.ok(y<promenadeEdge(rambla.edge,x));
+  assert.equal(coastalCover(x,y),1);
+}
 const field=shoreField(ground);
 const sample=(x,y)=>field.map.image.data[ground.index(x,y)];
 assert.equal(sample(129,-117),0);

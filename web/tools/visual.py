@@ -166,8 +166,9 @@ def capture(root, out, quality="medium", temporal=False):
             for name, eye in views.items():
                 if name == "frente_pbr":
                     assert page.evaluate("""() => {
-                        const m=window.__scene.getObjectByName('PBR glass');
-                        return !!(m?.geometry.attributes._sky && m.material.normalMap);
+                        const m=window.__scene.getObjectByName('PBR fronts');
+                        return !!(m?.geometry.attributes._sky.itemSize===4 &&
+                                  m.userData.panelLayers.includes('glass') && m.geometry.drawRange.count>0);
                     }""")
                 if name == "fresno":
                     assert page.evaluate("""() => {

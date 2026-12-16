@@ -69,16 +69,21 @@ function crownGeometry(near,shape) {
   let seed = 17;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const cards = [];
-  for (let i=0; i<(near?96:60); i++) {
+  for (let i=0; i<(near?96:52); i++) {
     // Clusters at the ends of the primary limbs. Bend the planes and use a
     // radial lighting normal so adjacent cards read as one continuous mass.
-    const a = (i%6)*Math.PI/3;
-    const dir = new THREE.Vector3(Math.cos(a)*.48+rnd()-.5,rnd()*1.5-.72,Math.sin(a)*.48+rnd()-.5).normalize();
+    // Follow the five forks of trunkGeometry. Keep one inner spray per
+    // group, with the others reaching toward the lateral and terminal tips.
+    const arm=i%5, a=arm*2.4+(i%3===0?-.42:.22);
+    const spread=i%4===0?.28:.64;
+    const dir = new THREE.Vector3(Math.cos(a)*spread+rnd()-.5,
+      rnd()*1.43-.83+.062*arm,Math.sin(a)*spread+rnd()-.5).normalize();
     // Anchor sprays to the same primary limbs in both LODs. Unequal
     // extension and small gaps between limbs break the circular outline.
     const crownRadius = .42+.49*Math.cbrt(rnd());
-    const reach = .88 + .12*Math.sin(2.1*a+.57);
+    const reach = .87 + .16*Math.sin(2.1*a+.57);
     const center = dir.clone().multiplyScalar(crownRadius*reach);
+    center.y+=.09*Math.sin(arm*4.1+.2);
     if(shape==='spreading'){
       center.y=.74*center.y+.1-.18*(center.x**2+center.z**2);
     } else if(shape==='column'){
@@ -87,7 +92,7 @@ function crownGeometry(near,shape) {
       const taper=.57-.44*center.y;
       center.x*=taper; center.z*=taper;
     }
-    const size = (.36+.36*rnd())*(shape==='spire'?.74:1);
+    const size = (.36+.36*rnd())*(shape==='spire'?.74:1)*(i<52?1.045:.92);
     const g = new THREE.PlaneGeometry(size,size,near?2:1,1);
     const p = g.attributes.position, n = g.attributes.normal;
     if (near) for (const j of [1,4]) p.setZ(j,.12*size);
@@ -168,6 +173,9 @@ function trunkGeometry(near) {
     branch(split,point(.62,.93+i*.017,.46),.011,.0025,4);
     const lateral=point(.49,.82+i*.026,-.42);
     branch(elbow,lateral,.022,.006,4);
+    const low=point(.58,.68+i*.029,-.32);
+    branch(elbow,low,.018,.006,4);
+    branch(low,point(.74,.71+i*.031,-.54),.006,.0018,3);
     // Fork secondary limbs into finer twigs, anchored at the branch ends.
     for(const sign of [-1,1]){
       branch(tip,point(.84,.8+i*.033,.22+sign*.23),.009,.0018,3);
