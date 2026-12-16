@@ -546,7 +546,7 @@ export function solanoDetails(city, ground, night = {value: 0}) {
   const printed=new Set(['MURAL','CAT','HEATCABLE','damero']);
   const lit = signs.filter(p => !printed.has(p.text)), murals = signs.filter(p => printed.has(p.text));
   if (lit.length) details.push(shopSigns(lit, night));
-  if (murals.length) { const m = shopSigns(murals, {value: 0}); m.name = 'Solano murals'; details.push(m); }
+  if (murals.length) { const m = shopSigns(murals, {value: 0}); m.name = 'Solano murals'; m.material.userData.noLampLight = false; details.push(m); }
   if (openings.length) details.push(shopGlass(openings, night));
   const segments=riveraSegments(rows);
   const blockSegments=rows.filter(row=>blockName(row[0]) || coast.includes(row)).map(row=>row.slice(0,5));

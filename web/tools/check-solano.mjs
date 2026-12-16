@@ -310,6 +310,8 @@ const showroom=parts.userData.blockSegments.filter(([id])=>id===438);
 assert.equal(showroom.length,5);
 for(const [id,s,t,end,offset] of showroom) assert.ok(housing(id,...pos((s+end)/2,(t+offset)/2)));
 const print=meshes.find(m=>m.name==='Solano murals');
+assert.equal(print.material.userData.noLampLight,false);
+assert.equal(meshes.find(m=>m.name==='Solano signs').material.userData.noLampLight,true);
 assert.equal(print.userData.labels.filter(label=>label==='damero').length,3);
 for(const label of ['CAT','HEATCABLE']) assert.ok(print.userData.labels.includes(label));
 // Each normal must face the public intersection, including the set-back storey.
