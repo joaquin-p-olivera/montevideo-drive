@@ -1,6 +1,6 @@
 # Rivera y Solano López en Ultra
 
-Elegí **Ultra** y usá el selector de clima. También se puede iniciar con `?quality=ultra&hour=13&weather=wet`. Los valores disponibles son `clear`, `cloudy` y `wet`. El último recrea el suelo después de una lluvia. El desenfoque por movimiento de cámara es opcional con `&blur=0.4`, admite de 0 a 1 y requiere el antialiasing temporal. No tiene en cuenta el movimiento independiente de otros vehículos.
+En PC usá el selector de clima. También se puede iniciar con `?quality=ultra&hour=13&weather=wet`. Los valores disponibles son `clear`, `cloudy` y `wet`. El último recrea el suelo después de una lluvia. El desenfoque por movimiento de cámara es opcional con `&blur=0.4`, admite de 0 a 1 y requiere el antialiasing temporal. No tiene en cuenta el movimiento independiente de otros vehículos.
 
 ## Comparaciones
 

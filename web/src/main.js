@@ -44,7 +44,7 @@ import { InstanceCuller } from './cull.js';
 import { UltraUpdates } from './ultra-updates.js';
 import { setupTouch } from './touch.js';
 import { sessionLink } from './session-report.mjs';
-import { FramePacer, setupFrameLimit } from './frame-pacer.mjs';
+import { FramePacer, GAME_FPS, gameQuality } from './frame-pacer.mjs';
 import { DynamicResolution, FrameMeter, initialScale } from './frame-budget.js';
 import { buildFurniture, buildMedians, buildCables } from './furniture.js';
 import { buildBuildingDetails } from './bdetails.js';
@@ -66,19 +66,21 @@ const BUILD_ID = window.BUILD_ID || 'dev';
 const withVersion = (url) => `${url}?v=${BUILD_ID}`;
 const params = new URLSearchParams(location.search);
 const TEST_MODE = params.has('test');
-// Quality tier: phones/tablets get 'medium' (no AO, lower resolution, lighter shadows) unless ?quality= says otherwise
 const IS_MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
 const save = IS_MOBILE || TEST_MODE ? null : createGameSave(params);
 applyPreferences(params, save?.saved);
-const qualityMenu = document.getElementById('quality');
-qualityMenu.value = params.get('quality');
-const QUALITY = qualityMenu.value || (IS_MOBILE ? 'medium' : 'high');
-qualityMenu.value = QUALITY;
-qualityMenu.addEventListener('change', () => {
-  const url = new URL(location.href);
-  url.searchParams.set('quality', qualityMenu.value);
-  location.assign(url);
-});
+const QUALITY = gameQuality(params, IS_MOBILE);
+const qualityName = {low:'Baja', medium:'Media', high:'Alta', ultra:'Ultra'}[QUALITY];
+document.documentElement.dataset.quality = QUALITY;
+document.documentElement.dataset.fpsLimit = String(GAME_FPS);
+// Existing capture tools read this field in manual test mode.
+if (TEST_MODE) {
+  const field = document.createElement('input');
+  field.type = 'hidden';
+  field.id = 'quality';
+  field.value = QUALITY;
+  document.body.append(field);
+}
 const ULTRA = QUALITY === 'ultra';
 const weatherMenu=document.getElementById('weather');
 weatherMenu.hidden=!ULTRA;
@@ -712,7 +714,7 @@ async function main() {
   if (updates) atmosphere.sun.shadow.autoUpdate=false;
   const session = !IS_MOBILE && !TEST_MODE && params.get('session') === '15'
     ? sessionLink(document.getElementById('diagnostics')) : null;
-  const statsPanel=diagnostics(renderer,qualityMenu.selectedOptions[0].textContent,!!session || params.get('stats')==='1', { color: colorPass, gtao });
+  const statsPanel=diagnostics(renderer,qualityName+' · '+GAME_FPS+' FPS máx.',!!session || params.get('stats')==='1', { color: colorPass, gtao });
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -921,7 +923,7 @@ async function main() {
     },
     render() { frame(0.016); },
     info: () => renderer.info.render,
-    timings: () => ({...meter.latest,cpu:statsPanel.cpu(),scale:renderer.getPixelRatio(),
+    timings: () => ({...meter.latest,cpu:statsPanel.cpu(),gpu:statsPanel.gpu(),scale:renderer.getPixelRatio(),
       width:renderer.domElement.width,height:renderer.domElement.height}),
     dbg: () => { const s = atmosphere.sun; return { pos: s.position.toArray().map(Math.round), tgt: s.target.position.toArray().map(Math.round), cam: [s.shadow.camera.left, s.shadow.camera.far, s.shadow.camera.projectionMatrix.elements[0]], map: !!s.shadow.map, int: s.intensity, cast: s.castShadow, enabled: renderer.shadowMap.enabled, type: renderer.shadowMap.type }; },
   };
@@ -931,6 +933,11 @@ async function main() {
     await warmShopReflections(renderer, scene, camera);
   }
   if (TEST_MODE) {
+    window.app.variants = () => ({
+      seaReuse: !!sea.userData.seaReuse,
+      terrainLod: !!terrainMesh.userData.terrainLod,
+      aoHalf: !!gtao.halfResolution,
+    });
     window.app.navigation = () => navigation?.state;
     window.app.taxi = (seconds = 0) => {
       if (!taxi || navigation.open || mode !== 'car') return null;
@@ -955,11 +962,6 @@ async function main() {
     window.appReady = true;
     return;
   }
-  if (!IS_MOBILE) setupFrameLimit(document.getElementById('fps-limit'), params, framePacer, () => {
-    session?.reset();
-    meter.reset();
-    dynres.reset();
-  });
   addEventListener('pagehide', persist);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -982,9 +984,9 @@ async function main() {
     if (dt === null) return;
     // Resizing clears the drawing buffer. Do it before drawing the next
     // frame so the compositor never presents an empty resized canvas.
-    if (dynres.update(dt, framePacer.limit)) light?.reset();
+    if (dynres.update(dt, GAME_FPS)) light?.reset();
     frame(Math.min(dt,.05),dt);
-    session?.sample(dt, renderer.domElement.width, statsPanel.shopMs, framePacer.limit);
+    session?.sample(dt, renderer.domElement.width, statsPanel.shopMs, GAME_FPS);
     const stats=meter.sample(dt);
     if (stats) {
       const timing=stats.meanMs.toFixed(1)+' ms · p95 '+stats.p95Ms.toFixed(1)+' ms';

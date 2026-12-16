@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { terrainLevels, terrainNearMeters } from './terrain-lod.js';
 
 // Group triangles in world metres, keeping whole triangles and including
 // their full bounds. These meshes never move and have a single material.
@@ -64,6 +65,15 @@ export function cullSurroundings(mesh) {
   return installSurface(mesh, 320);
 }
 
+export function cullTerrain(mesh, ground) {
+  cullSurface(mesh);
+  const data = bins.get(mesh.geometry);
+  if (data && new URLSearchParams(globalThis.location?.search).get('terrainLod') === '1') {
+    mesh.userData.terrainLod = terrainLevels(mesh.geometry, data.cells, ground);
+  }
+  return mesh;
+}
+
 // One bounded index buffer per surface. Keep recently used ranges for
 // the main camera, cascades, GTAO and mirrors, including the parked drone.
 // Selection is per pass, so an off-screen caster can still shade the road.
@@ -84,6 +94,7 @@ function installSurface(mesh, span) {
   // the last selection, so a shadow, mirror or cube face in between
   // always selects its own range. Camera identity alone is insufficient.
   const lastClip=new THREE.Matrix4();
+  const eye=new THREE.Vector3();
   const ranges=[];
   let end=0;
   function select(camera) {
@@ -91,10 +102,24 @@ function installSurface(mesh, span) {
     if(g.index===index && clip.equals(lastClip)) return;
     lastClip.copy(clip);
     frustum.setFromProjectionMatrix(clip);
+    let near=Infinity;
+    if(mesh.userData.terrainLod && camera.isPerspectiveCamera) {
+      eye.setFromMatrixPosition(camera.matrixWorld);
+      // A zoomed view needs the original mesh farther from the viewer.
+      near=terrainNearMeters*Math.max(1,camera.projectionMatrix.elements[5]/Math.sqrt(3));
+    }
     let count=0;
     for(let i=0;i<cells.length;i++) {
-      visible[i]=Number(frustum.intersectsBox(cells[i].bounds));
-      if(visible[i]) count+=cells[i].count;
+      const cell=cells[i];
+      visible[i]=0;
+      if(!frustum.intersectsBox(cell.bounds)) continue;
+      if(cell.far && cell.bounds.distanceToPoint(eye)>near) {
+        visible[i]=2;
+        count+=cell.far.length;
+      } else {
+        visible[i]=1;
+        count+=cell.count;
+      }
     }
     // Install lazily, after the reflection scene has captured the original
     // wall cuts. Never mutate the asset or a collision index.
@@ -111,8 +136,9 @@ function installSurface(mesh, span) {
     }
     const start=end;
     for(let i=0;i<cells.length;i++) if(visible[i]) {
-      index.array.set(cells[i].indices,end);
-      end+=cells[i].count;
+      const source=visible[i]===2 ? cells[i].far : cells[i].indices;
+      index.array.set(source,end);
+      end+=source.length;
     }
     if(ranges.length>=8) ranges.shift();
     ranges.push({start,count,mask:visible.slice()});

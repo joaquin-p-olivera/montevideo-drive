@@ -1,15 +1,22 @@
 import * as THREE from 'three';
 
+// High uses the same conservative shoreline envelope without allocating the
+// Ultra shore texture. The first row with a wet sample is the furthest north.
+function northernEdge({height,nx,ny,cell}) {
+  let k=0;
+  while(k<height.length && height[k]>=-.05) k++;
+  return (ny/2-Math.floor(k/nx))*cell+48;
+}
+
 // Local grid coordinates use north-positive y, Three uses south-positive z.
 // The DTM ends at a constant offshore depth. Estimate distance to dry cells,
 // not bathymetry. Relax in both directions to follow bends in the beach.
 export function shoreField({height,nx,ny,cell}) {
   const d=new Float32Array(height.length);
-  let first=ny, last=0;
+  let last=0;
   for(let k=0;k<d.length;k++) {
     if(height[k]>=-.05) continue;
     d[k]=48;
-    first=Math.min(first,Math.floor(k/nx));
   }
   for(const step of [1,-1]) {
     for(let k=step>0?0:d.length-1;k>=0 && k<d.length;k+=step) {
@@ -30,7 +37,7 @@ export function shoreField({height,nx,ny,cell}) {
   const map=new THREE.DataTexture(pixels,nx,ny,THREE.RedFormat);
   map.minFilter=map.magFilter=THREE.LinearFilter;
   map.needsUpdate=true;
-  return {map, north:(ny/2-first)*cell+48, south:(ny/2-last)*cell-68};
+  return {map, north:northernEdge({height,nx,ny,cell}), south:(ny/2-last)*cell-68};
 }
 
 // Keep the horizon, concentrating vertices where displaced breakers matter.
@@ -111,13 +118,16 @@ export function coastalWater(water,ground,field) {
 // The original plane also rendered a second copy of the city behind the
 // driver. Test the actual water envelope; keep the reflection projection
 // together with its texture and let the waves move every frame.
-export function scheduleSea(water,field) {
-  const bounds=new THREE.Box3(new THREE.Vector3(-3001,-.3,-field.north-1),
+export function scheduleSea(water,field,ground) {
+  const north=field?.north ?? northernEdge(ground);
+  const bounds=new THREE.Box3(new THREE.Vector3(-3001,-.3,-north-1),
                              new THREE.Vector3(3001,.3,3001));
   const frustum=new THREE.Frustum(), clip=new THREE.Matrix4(), saved=new THREE.Matrix4();
   const farCorner=new THREE.Vector3();
   const reflect=water.onBeforeRender;
-  let environment, last=-Infinity;
+  const origin=new THREE.Vector3(), rotation=new THREE.Quaternion(), projection=new THREE.Matrix4();
+  const turnLimit=Math.cos(THREE.MathUtils.degToRad(.8)/2);
+  let environment, last=-Infinity, capturedInland=false;
   water.userData.updateVisibility=camera=>{
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     water.visible=frustum.setFromProjectionMatrix(clip).intersectsBox(bounds);
@@ -131,13 +141,35 @@ export function scheduleSea(water,field) {
       }
       water.visible=false;
     }
+    if (!water.visible) last=-Infinity;
   };
   water.onBeforeRender=function(renderer,scene,camera,...rest) {
     if (scene.overrideMaterial) return;
     const now=this.material.uniforms.time.value;
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-    // Shader time advances at 0.6 s/s. Refresh at least every 1/6 s at rest.
-    if (environment===scene.environment && clip.equals(saved) && now>=last && now-last<.1) return;
+    // Never amortize camera motion in a coastal or aerial view. Far inland,
+    // limit reuse to sub-degree turns and short moves from the last capture.
+    // A weather/time change creates a new environment texture in Atmosphere.
+    const p=camera.position;
+    const inland=ground && p.z < -north-130 && ground.inside(p.x,-p.z) &&
+      p.y-ground.heightAt(p.x,-p.z)<6;
+    const age=now-last; // shader time advances at 0.6 s/s
+    if (environment===scene.environment && age>=0 && age<.1) {
+      const shortMove=inland && capturedInland && age<.06 && projection.equals(camera.projectionMatrix) &&
+        origin.distanceToSquared(p)<4 && Math.abs(rotation.dot(camera.quaternion))>turnLimit;
+      if (shortMove || (field && clip.equals(saved))) {
+        // Keep the captured texture and its projection paired, but let the
+        // surface shader use the live eye for highlights and distortion.
+        if (capturedInland) this.material.uniforms.eye.value.copy(p);
+        return;
+      }
+    }
+    capturedInland=inland;
+    if (inland) {
+      origin.copy(p);
+      rotation.copy(camera.quaternion);
+      projection.copy(camera.projectionMatrix);
+    }
     saved.copy(clip);
     environment=scene.environment;
     last=now;

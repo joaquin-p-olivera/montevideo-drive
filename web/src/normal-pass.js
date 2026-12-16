@@ -1,5 +1,53 @@
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 
+// Denoising already computes view-space Z. Store it in the spare alpha of
+// the half-float target so the four AO taps carry their own depth, even on
+// thin geometry. Sky pixels were cleared to white and have positive alpha.
+// Reconstruct in the existing full-size blend, with no extra scene pass.
+const guidedBlend = /* glsl */ `
+  uniform sampler2D tDiffuse, tNormal;
+  uniform highp sampler2D tDepth;
+  uniform mat4 cameraProjectionMatrixInverse;
+  uniform float intensity;
+  varying vec2 vUv;
+
+  void main() {
+    float depth = texture2D(tDepth, vUv).r;
+    gl_FragColor = vec4(1.);
+    if (depth >= 1.) return;
+    vec4 view = cameraProjectionMatrixInverse * vec4(vec3(vUv, depth) * 2. - 1., 1.);
+    vec3 p = view.xyz / view.w;
+    vec3 n = texture2D(tNormal, vUv).xyz * 2. - 1.;
+    ivec2 size = textureSize(tDiffuse, 0);
+    vec2 fullSize = vec2(textureSize(tDepth, 0));
+    vec2 coord = (vUv * fullSize - .5) * .5;
+    vec2 f = fract(coord);
+    float weight = 0., occlusion = 0.;
+    for (int i = 0; i < 4; i++) {
+      ivec2 d = ivec2(i % 2, i / 2);
+      ivec2 q = clamp(ivec2(floor(coord)) + d, ivec2(0), size - 1);
+      vec4 tap = texelFetch(tDiffuse, q, 0);
+      if (tap.a >= 0.) continue;
+
+      // Accept sloped roads using distance to the centre tangent plane.
+      // Also reject large depth jumps on grazing silhouettes.
+      vec2 uv = (vec2(q) * 2. + .5) / fullSize;
+      vec3 ray = (cameraProjectionMatrixInverse * vec4(uv * 2. - 1., 1., 1.)).xyz;
+      vec3 delta = ray * (tap.a / ray.z) - p;
+      float tolerance = .025 + .002 * abs(p.z);
+      float plane = abs(dot(delta, n)) / tolerance;
+      float edge = abs(delta.z) / (.12 + .08 * abs(p.z));
+      vec2 linear = mix(1. - f, f, vec2(d));
+      float w = linear.x * linear.y * (1. - smoothstep(.5, 2., max(plane, edge)));
+      weight += w;
+      occlusion += w * (1. - tap.r);
+    }
+    // Leave unmatched subpixel features unshadowed instead of bleeding
+    // occlusion onto a different surface. Preserve the scene alpha.
+    gl_FragColor = vec4(vec3(1. - intensity * occlusion / max(weight, .05)), 1.);
+  }
+`;
+
 // This pass must immediately follow the main RenderPass. The same camera
 // and scene have just been updated, including moving cars and pedestrians.
 // Keep the next frame and reflection cameras on their ordinary update path.
@@ -8,6 +56,30 @@ export class SceneGTAOPass extends GTAOPass {
     super(...args);
     const material = this.gtaoMaterial;
     if (material.defines.SAMPLES !== 32) return;
+
+    this.halfResolution = this.camera.isPerspectiveCamera && !!this.normalRenderTarget &&
+      new URLSearchParams(globalThis.location?.search).get('aoHalf') === '1';
+    if (this.halfResolution) {
+      // A half-sized pixel centre otherwise falls exactly between four
+      // nearest-filter depth texels at even sizes. Use one stable sample
+      // for the normal, depth and view ray, including after a resize.
+      for (const pass of [material, this.pdMaterial]) {
+        pass.fragmentShader = pass.fragmentShader
+          .replace('float depth = getDepth(vUv.xy);', `
+            vec2 centerUv = (gl_FragCoord.xy * 2. - .5) / vec2(textureSize(tDepth, 0));
+            float depth = getDepth(centerUv);`)
+          .replace('getViewNormal(vUv)', 'getViewNormal(centerUv)')
+          .replace('getViewPosition(vUv, depth)', 'getViewPosition(centerUv, depth)');
+      }
+      this.pdMaterial.defines.FRAGMENT_OUTPUT = 'vec4(denoised, viewPos.z)';
+      this.pdMaterial.uniforms.radius.value *= .5;
+      const blend = this.blendMaterial;
+      blend.fragmentShader = guidedBlend;
+      for (const key of ['tDepth', 'tNormal', 'cameraProjectionMatrixInverse']) {
+        blend.uniforms[key] = this.pdMaterial.uniforms[key];
+      }
+      this.setSize(this.width, this.height);
+    }
 
     // Three r187 Ultra uses five directions, seven pairs per direction.
     // Fade out the three outermost pairs in order, keeping the original
@@ -47,6 +119,21 @@ export class SceneGTAOPass extends GTAOPass {
           float fade = i < 16 ? 1.0 : outer;
           denoised += fade * sum;
           totalWeight += fade * weight;`);
+  }
+
+  setSize(width, height) {
+    if (!this.halfResolution) return super.setSize(width, height);
+    // Composer sizes can be fractional under dynamic resolution. Match the
+    // allocated G-buffer and keep the final row/column for odd sizes.
+    this.width = Math.max(1, Math.floor(width));
+    this.height = Math.max(1, Math.floor(height));
+    this.normalRenderTarget.setSize(this.width, this.height);
+    const w = Math.ceil(this.width / 2), h = Math.ceil(this.height / 2);
+    this.gtaoRenderTarget.setSize(w, h);
+    this.pdRenderTarget.setSize(w, h);
+    this.gtaoMaterial.uniforms.resolution.value.set(w, h);
+    this.pdMaterial.uniforms.resolution.value.set(w, h);
+    // GTAOPass.render refreshes both projection matrices before every draw.
   }
 
   setPressure(active, dt, instant=false) {

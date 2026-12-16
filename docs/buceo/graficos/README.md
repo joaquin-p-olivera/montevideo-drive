@@ -1,6 +1,6 @@
 # Iluminación, materiales, vegetación y vehículos
 
-Las comparaciones usan el mapa integrado en `0497d78`, con 160 de 1363 mallas intervenidas. Se conserva el trazado y el inventario de edificios. Se puede seleccionar **Ultra** en el menú o abrir el juego con `?quality=ultra&hour=14`.
+Las comparaciones usan el mapa integrado en `0497d78`, con 160 de 1363 mallas intervenidas. Se conserva el trazado y el inventario de edificios. En PC se inicia en **Ultra**. Usá `?hour=14` para reproducir la hora de estas capturas.
 
 ## Qué se puede observar
 

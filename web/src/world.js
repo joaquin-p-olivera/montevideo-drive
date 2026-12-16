@@ -1,5 +1,5 @@
 import { masonryWeather } from './masonry.js';
-import { cullSurface } from './surface-cull.js';
+import { cullSurface, cullTerrain } from './surface-cull.js';
 import { staticSky } from './baked-sky.js';
 import { duneCover, promenadeEdge } from './coastal-cover.js';
 import {shoreField,seaGrid,coastalWater,scheduleSea,softenBeach} from './shore.js';
@@ -374,7 +374,7 @@ export function buildTerrain(city, ground, ortho, contact) {
   const mesh = new THREE.Mesh(g, mat);
   mesh.receiveShadow = true;
   mesh.name = 'terrain';
-  return cullSurface(mesh);
+  return cullTerrain(mesh, ground);
 }
 
 // Coarse ring around the demo area so the world doesn't end in a void.
@@ -938,10 +938,10 @@ export function buildSea(quality = 'high', ground) {
       textureWidth: 1024, textureHeight: 1024, waterNormals: normals, sunDirection: new THREE.Vector3(0.3, 0.6, 0.3),
       sunColor: 0xfff2dd, waterColor: 0x2f4640, distortionScale: 2.2, fog: true, alpha: 1.0,
     });
-    if(field) {
-      coastalWater(water,ground,field);
-      scheduleSea(water,field);
-    }
+    if (field) coastalWater(water,ground,field);
+    const reuse=ground && new URLSearchParams(globalThis.location?.search).get('seaReuse')!=='0';
+    water.userData.seaReuse=!!reuse;
+    if (field || reuse) scheduleSea(water,field,reuse ? ground : null);
     water.rotation.x = -Math.PI / 2;
     water.position.y = -0.05;
     water.material.uniforms.size.value = 3.0;

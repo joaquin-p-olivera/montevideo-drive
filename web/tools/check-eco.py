@@ -13,9 +13,12 @@ with serve(Path(__file__).resolve().parents[1] / 'public') as url, sync_playwrig
     errors = []
     page.on('pageerror', lambda exc: errors.append(str(exc)))
     page.set_default_timeout(240000)
-    page.goto(url + '?quality=low&fps=30&hour=12&session=15')
+    page.add_init_script("localStorage.setItem('montevideo-drive:fps:v1','60')")
+    page.goto(url + '?quality=low&fps=0&hour=12&session=15')
     page.wait_for_function('window.appReady && app.timings().cpu')
-    assert page.locator('#fps-limit').input_value() == '30'
+    assert page.locator('#fps-limit, #quality').count() == 0
+    assert page.locator('html').get_attribute('data-quality') == 'ultra'
+    assert page.locator('html').get_attribute('data-fps-limit') == '30'
     assert page.locator('#diagnostics').is_visible()
     page.wait_for_timeout(1200)
     assert page.evaluate('app.timings().cpu.windowId') == 1
@@ -34,10 +37,6 @@ with serve(Path(__file__).resolve().parents[1] / 'public') as url, sync_playwrig
     page.wait_for_function("!!document.querySelector('#diagnostics a[href]')")
     csv = unquote(page.locator('#diagnostics a').get_attribute('href').split(',', 1)[1])
     assert csv.splitlines()[1].startswith('1,30,') and len(csv.splitlines()[1].split(',')) == 8
-    page.locator('#fps-limit').select_option('45', force=True)
-    assert 'fps=45' in page.url
-    assert page.evaluate("localStorage.getItem('montevideo-drive:fps:v1')") == '45'
-    assert page.locator('#diagnostics a').get_attribute('href') is None
     browser.close()
     assert not errors, errors
-    print('Desktop Eco, Play, pause/resume, first active minute, CSV and limit change OK')
+    print('Desktop Ultra 30, Play, pause/resume, first active minute, CSV and fixed settings OK')

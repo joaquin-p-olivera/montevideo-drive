@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DynamicResolution } from '../src/frame-budget.js';
-import { FramePacer } from '../src/frame-pacer.mjs';
+import { FramePacer, GAME_FPS } from '../src/frame-pacer.mjs';
 
 function replay(limit, ultra=true, ratio=1) {
   const changes=[];
@@ -69,21 +69,14 @@ test('one near miss uses cheaper passes first, repeated misses reduce pixels gen
 
 test('15 minutes of simulated vsync never cause resolution cuts from pacing alone', () => {
   for (const hz of [59.94,60,75,90,120,144,165]) {
-    for (const limit of [30,45,60]) {
-      const r=replay(limit,true,.98);
-      const pacer=new FramePacer(limit);
-      for (let i=0; i<15*60*hz; ++i) {
-        const dt=pacer.sample(Math.round(i*10000/hz)/10);
-        if (dt!==null) r.budget.update(dt,pacer.limit);
-      }
-      assert.equal(r.budget.pressure,false);
-      if (limit===30) assert.deepEqual(r.changes,[]);
-      if (limit===45) assert.deepEqual(r.changes,[1]);
-      if (limit===60) {
-        assert.ok(r.changes.every((v,i)=>v>(r.changes[i-1] ?? .98)));
-        assert.equal(r.changes.at(-1),2);
-      }
+    const r=replay(GAME_FPS,true,.98);
+    const pacer=new FramePacer();
+    for (let i=0; i<15*60*hz; ++i) {
+      const dt=pacer.sample(Math.round(i*10000/hz)/10);
+      if (dt!==null) r.budget.update(dt,GAME_FPS);
     }
+    assert.equal(r.budget.pressure,false);
+    assert.deepEqual(r.changes,[]);
   }
 });
 
