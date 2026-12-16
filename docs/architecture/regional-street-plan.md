@@ -6,7 +6,7 @@ first plan chose 100. The distributed reconstruction exposed a failed
 prop placement and conflicting frozen building references at the edge.
 Four cells moved north inside the same window. The reviewed selection
 records the exclusions and evidence. The updated 300 cells occupy
-19.6608 km² with 47 frozen regions and 15 fresh rectangles requiring
+19.6608 km² with 47 frozen regions and 14 fresh rectangles requiring
 22 source sheets. The target, selection and workload in
 pipeline/reference/growth-300 reflect this revision. Use the target with regional_orchestrator.py via --spec.
 This is a separate review layer. A valid growth plan cannot certify LiDAR
