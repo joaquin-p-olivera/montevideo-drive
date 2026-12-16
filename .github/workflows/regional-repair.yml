@@ -1,0 +1,106 @@
+name: Regional conflict repair
+on:
+  pull_request:
+    paths:
+      - pipeline/regional_repair.py
+      - pipeline/urban_tests/test_regional_repair.py
+      - .github/workflows/regional-repair.yml
+  workflow_dispatch:
+    inputs:
+      attempt:
+        description: Distributed run with worker packages and diagnostics
+        required: true
+      baseline:
+        description: Certified backup used by that attempt
+        required: true
+      survey:
+        description: Planning run containing the municipal survey and spare cells
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  repair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: pipeline
+      ATTEMPT: ${{ inputs.attempt || '49708031514' }}
+      BASELINE: ${{ inputs.baseline || '49661494621' }}
+      SURVEY: ${{ inputs.survey || '49706405144' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r pipeline/requirements.txt
+      - run: python -m unittest discover -s pipeline/urban_tests
+      - name: Check availability of historical replay
+        id: fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for run in "$ATTEMPT" "$BASELINE" "$SURVEY"; do
+            [[ "$run" =~ ^[0-9]+$ ]]
+            if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+              count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" --jq '[.artifacts[]|select(.expired==false and (.name|test("^(regional-worker-|certified-world-backup|regional-growth-and-facades)")))]|length')
+              if [[ "$count" == 0 ]]; then
+                echo "::warning::Historical fixtures expired. Only unit tests ran."
+                exit 0
+              fi
+            fi
+          done
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.fixture.outputs.ready == 'true'
+        with:
+          run-id: ${{ env.ATTEMPT }}
+          github-token: ${{ github.token }}
+          pattern: regional-*-shard-*
+          path: data/attempt
+      - uses: actions/download-artifact@v4
+        if: steps.fixture.outputs.ready == 'true'
+        with:
+          run-id: ${{ env.ATTEMPT }}
+          github-token: ${{ github.token }}
+          name: regional-distributed-plan
+          path: data/plan
+      - uses: actions/download-artifact@v4
+        if: steps.fixture.outputs.ready == 'true'
+        with:
+          run-id: ${{ env.BASELINE }}
+          github-token: ${{ github.token }}
+          name: certified-world-backup
+          path: data/backup
+      - uses: actions/download-artifact@v4
+        if: steps.fixture.outputs.ready == 'true'
+        with:
+          run-id: ${{ env.SURVEY }}
+          github-token: ${{ github.token }}
+          name: regional-growth-and-facades
+          path: data/growth
+      - name: Recompose validated packages and plan a retry
+        if: steps.fixture.outputs.ready == 'true'
+        run: |
+          rev=$(python -c 'import json; print(json.load(open("data/plan/plan.json"))["seedCombinedRevision"])')
+          [[ "$rev" =~ ^[a-f0-9]{64}$ ]]
+          python pipeline/regional_archive.py restore --archive "data/backup/world-$rev.zip" --world data/seed --revision "$rev"
+          python pipeline/lidar_catalog.py catalog
+          python pipeline/regional_repair.py --world data/seed --plan data/plan/plan.json --artifacts data/attempt --survey data/growth/survey.json --out data/retry
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            python - <<'PY'
+          import json
+          r = json.load(open("data/retry/repair.json"))
+          assert len(r["audit"]["ownership"]["errors"]) == 5
+          assert r["failedPlacements"] == ["x-27_y-4"] and len(r["sharedContextPairs"]) == 4
+          assert len(r["removed"]) == len(r["added"]) == 2 and not r["certified"]
+          PY
+          fi
+      - uses: actions/upload-artifact@v4
+        if: steps.fixture.outputs.ready == 'true'
+        with:
+          name: regional-retry-plan
+          path: data/retry
+          retention-days: 30

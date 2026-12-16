@@ -95,7 +95,7 @@ def choose(rows, baseline, count):
     return result
 
 
-def generate(world, surveys, catalog, count, runners, epoch):
+def generate(world, surveys, catalog, count, runners, epoch, *, rectangles=None):
     cells = {t["id"]: tuple(t["index"]) for t in world["tiles"]}
     baseline = set(cells.values())
     require(len(baseline) == len(cells) == len(world["tiles"])
@@ -104,8 +104,9 @@ def generate(world, surveys, catalog, count, runners, epoch):
     require(len(included) == len(world["regions"]) and
             {tuple(i) for batch in included.values() for i in batch} == baseline, "Incomplete baseline")
     rows = candidates(surveys, catalog, baseline)
-    fresh = choose(rows, baseline, count)
+    fresh = choose(rows, baseline, count) if rectangles is None else rectangles
     selected = {tuple(i) for batch in fresh for i in batch}
+    require(len(selected) == count and selected <= rows.keys(), "Invalid selected growth cells")
     wanted = sorted(baseline | selected)
     xs, ys = zip(*wanted)
     target = f"growth-{len(wanted)}"
