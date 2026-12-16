@@ -98,6 +98,9 @@ export class Car {
     this.ground = ground;
     this.pos = new THREE.Vector2();
     this.axles=model?.axles;
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('physics') === 'rapier') {
+      this.loadPilot();
+    }
     this.z = 0;
     this.heading = 0;
     this.v = 0;
@@ -144,9 +147,26 @@ export class Car {
     this.camInit = false;
   }
 
+  async loadPilot() {
+    const status = document.documentElement.dataset;
+    status.physics = 'loading';
+    try {
+      const url = new URL('./rapier-pilot.mjs', document.baseURI);
+      url.searchParams.set('v', window.BUILD_ID || 'dev');
+      const pilot = await import(url.href);
+      this.drive = await pilot.start(this.ground, this.axles);
+      status.physics = 'rapier';
+    } catch (error) {
+      status.physics = 'fallback';
+      console.warn('Rapier unavailable, keeping JS driving', error);
+    }
+  }
+
   place(x, y, heading) {
     this.pos.set(x, y);
     this.heading = heading;
+    this.drive?.reset();
+    this.steer = 0;
     this.v = 0;
     this.camInit = false;
   }
@@ -161,12 +181,26 @@ export class Car {
     const steerIn = input.axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']);
     const brake = input.down('Space');
     const boost = input.down('ShiftLeft', 'ShiftRight');
-    this.v = nextCarSpeed(this.v, dt, throttle, brake, boost);
-    this.steer += (steerIn - this.steer) * Math.min(1, dt * 6);
-    const turnRate = this.steer * Math.min(1, Math.abs(this.v) / 4) * (1.25 - Math.min(Math.abs(this.v) / 50, 0.6));
-    const newHeading = this.heading + turnRate * dt * Math.sign(this.v || 1);
-    const nx = this.pos.x + Math.cos(newHeading) * this.v * dt;
-    const ny = this.pos.y + Math.sin(newHeading) * this.v * dt;
+    let nx, ny, newHeading, wheelAngle;
+    if (this.drive) {
+      const move = this.drive.advance(dt, {
+        x: this.pos.x, y: this.pos.y, heading: this.heading, v: this.v, steer: this.steer,
+        throttle, steerIn, brake, boost,
+      });
+      nx = move.x;
+      ny = move.y;
+      newHeading = move.heading;
+      this.v = move.v;
+      this.steer = move.steer;
+      wheelAngle = move.wheelAngle;
+    } else {
+      this.v = nextCarSpeed(this.v, dt, throttle, brake, boost);
+      this.steer += (steerIn - this.steer) * Math.min(1, dt * 6);
+      const turnRate = this.steer * Math.min(1, Math.abs(this.v) / 4) * (1.25 - Math.min(Math.abs(this.v) / 50, 0.6));
+      newHeading = this.heading + turnRate * dt * Math.sign(this.v || 1);
+      nx = this.pos.x + Math.cos(newHeading) * this.v * dt;
+      ny = this.pos.y + Math.sin(newHeading) * this.v * dt;
+    }
     const prevHeading = this.heading;
     const move = resolveCarMove(this.ground, this.pos, prevHeading, nx, ny, newHeading, this.v);
     if (this.wheels) this.wheelDistance += Math.sign(this.v) * move.distance;
@@ -175,7 +209,7 @@ export class Car {
     this.v = move.speed;
     if (move.collided) this.drive?.reset();
     if(this.wheels) {
-      this.wheels.place(0,this.wheelDistance,this.steer*.43);
+      this.wheels.place(0,this.wheelDistance,wheelAngle ?? this.steer*.43);
       this.wheels.commit(1);
     }
     const pose=wheelPose(this.ground,this.pos.x,this.pos.y,this.heading,this.axles);
