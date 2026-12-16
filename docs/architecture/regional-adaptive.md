@@ -2,7 +2,7 @@
 
 Use **Adaptive regional facade survey** on main with a complete index,
 observations from the same run, and the matching certified world archive.
-The defaults continue from [the 300-sector archive after the priority pilot](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49852582889).
+The defaults continue from [the 300-sector archive after batch 25](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49868941288).
 The first pass over all owners must already have finished. These are
 inspection layers. Production geometry and appearance do not change.
 
@@ -32,20 +32,18 @@ inspection layers. Production geometry and appearance do not change.
 
 ## Photo recovery and color confidence
 
-Run 49852582889 added 22 measured colors to run 49833389697 and
-corroborated two existing colors. There are 9,394 measured street
-segments out of 47,538. The queue includes 38,143 missing colors and
-7,741 limited colors. A measured wall without confirmed frontage stays
-protected. Rebuild the queue from each completed run.
+Run 49868941288 added 71 street colors to run 49852582889 and
+corroborated four existing colors. Of 47,538 street segments, 9,465
+have measurements. The queue includes 38,072 missing colors and 7,792
+limited colors, including 75 priority targets. A measured wall without
+confirmed frontage stays protected. Rebuild the queue after every run.
 
-Of 17 priority walls in the pilot, 16 still had a feasible triple.
-Both allocations covered four and two were confirmed. The archive
-contains no rejected inventory, so only a fresh survey can measure
-the effect of exchanges. At the default budgets there are now 28
-eligible prior misses. Batch 1 has eight in `x-17_y-4`. Batch 25 has
-nine in `x-15_y-11` and eleven in `x-15_y-12`, including the twelve
-previously missed again. These two owners already advanced once.
-Use `count=1` and check the frozen queue before a live pilot.
+In batch 25, exchanges increased estimated priority triples from three
+to eight across two owners at the same 48 images. None of the eight
+passed verification. Five failed chromaticity range, one failed RGB
+drift and two had insufficient samples. The archive retains aggregate
+evidence without raw photos. A future live pass must measure how often
+the new sampler improves or loses coverage at the same selection budget.
 
 - Ordinary searches stop at 48 pages and depth four. A previously
   truncated inventory can use up to 96 pages by default and depth five.
@@ -107,6 +105,43 @@ Use `count=1` and check the frozen queue before a live pilot.
   `--offline-plan`. All non-code fields must still match. Live resumes
   require the identical plan including program hashes.
 
+## Adaptive photo sampling
+
+Only new adaptive samples use this path. Both sampler modules enter the
+plan digest. Keep the historical survey code and receipts pinned. Do
+not resume a partial run across versions.
+
+1. Estimate white balance in sRGB on an eight-pixel grid. Require 200
+   clean samples. Compare horizontal and vertical neighbors, keeping
+   unclipped transitions with consistent sign across all channels.
+   At least 64 edges must agree in aggregate. Refine with matching
+   midtones only when they cover most of the frame across light levels.
+   Limit gains to 0.92–1.08 and use identity for ambiguous frames.
+2. Project the established wall grid above intervening buildings. Test
+   finite camera-to-wall segments against ellipsoids for trunks, crowns
+   and lamp posts from the sector and its neighbors. Use the observed
+   canopy peak if available. LiDAR-only crowns supply no trunk location.
+   Rectified opening patches and detection support use the same geometry.
+   The inventory approximates opaque cores and can miss changes since
+   acquisition. There is no vehicle or pedestrian classifier.
+3. Reject clipped pixels, sky, vegetation, mixed 3×3 boundaries and
+   darker bands supported by brighter samples of matching chromaticity.
+   Require eight sites and 45% of all projected sites, including blocked
+   sites in the denominator. Estimate relative exposure against the
+   median of per-building medians across at least three visible wall
+   segments. The independent-view and corroboration thresholds still apply.
+
+For a manual stability check, run
+`PYTHONPATH=pipeline python pipeline/adaptive_tests/check_photometry.py`.
+It fetches the five checksum-pinned Commons thumbnails in the Ciudad Vieja
+manifest. To run offline, add `--photos DIR` with those thumbnails named
+by the manifest's `file` field. Each image receives two color casts at
+two exposures. The error is the maximum absolute channel difference
+between baseline correction and perturbed correction multiplied by the
+known gain, each normalized to unit luminance. These five images helped
+tune the estimator. The test measures sensitivity to known changes and
+cannot establish absolute paint accuracy or live corroboration rates.
+
 ## Comparing allocation strategies
 
 For owners with priority targets, read `tiles[].diagnostics.allocation`
@@ -156,9 +191,20 @@ retroactively.
 | Field | Unit and interpretation |
 |---|---|
 | `photos` | One outcome per unique inventory ID within a sector. History, location, context, heading and visibility filters come first. Visible images outside the selected set are `notSelected`. Downloads or cameras that fail are `skipped`. Analyzed frames contribute samples to missing walls, checks, both, or neither. |
+| `photometry` | Frame and projected-site counts for the adaptive sampler, described below. |
 | `skipped` | Breakdown of the skipped subset from each sector's existing `skipped` counters. Do not add these to the inventory count. |
 | `missing` | One outcome per missing target. Distinguishes no samples, a single view, insufficient separation, color rejection and successful measurement. |
 | `checks` | One outcome per limited target. Sector records map wall IDs to outcomes. The review counts outcomes across processed owners. |
+
+For photometry, `balanced`, `neutralFallback` and `poorReference` sum
+to analyzed frames. The last group is skipped for lack of a reference.
+`fewWalls` is a subset of the first two groups with fewer than three
+usable segments. Across target and exposure-reference walls,
+`projected` counts sites on grids with at least eight in-frame points.
+Each site contributes once to `obstructed`, `contaminated`, `mixedEdge`,
+`shadow` or `retained`. Retained sites include those on walls that later
+fail support or multi-view checks. Absent counters mean zero within a
+photometry report.
 
 When priority targets are present, compare `review.diagnostics.priority`
 across the same batch. `planned` counts previous misses still eligible,

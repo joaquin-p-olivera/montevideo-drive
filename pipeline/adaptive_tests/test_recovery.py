@@ -125,7 +125,11 @@ class Replay(unittest.TestCase):
         setup(job.survey, "stream_images", return_value=[(d,np.zeros((1,1,3))) for d in data])
         setup(job.survey.photos, "Camera", side_effect=lambda meta,*_:SimpleNamespace(c=np.array(
             [float(meta["id"])*3, 0., 2.])))
-        setup(job.survey, "measure", return_value=[(0,np.ones(3),1.,40,.01)])
+        def measure(cam, image, scene, blockers, stats):
+            stats.update(neutralFallback=1, projected=40, retained=40)
+            return [(0,np.ones(3),1.,40,.01)]
+        setup(job.views.visibility, "inventory", return_value=None)
+        setup(job.views.photometry, "measure", side_effect=measure)
         setup(job.survey, "road_index", return_value=None)
         result = job.views.scan(None,{self.sid:self.tile},self.owners,self.sid,self.plan,"mock",[self.wall],
                                 self.targets[self.sid],{"1","2"},{self.wid:{}},None)
