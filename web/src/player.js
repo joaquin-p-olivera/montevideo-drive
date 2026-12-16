@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { carGeometries } from './props.js';
 import { carMaterials } from './cars.js';
 import { toThree } from './world.js';
+import { carBlocked, resolveCarMove } from './car-collision.mjs';
 
 export class Input {
   constructor(dom) {
@@ -151,14 +152,7 @@ export class Car {
   }
 
   blocked(x, y) {
-    const c = Math.cos(this.heading), s = Math.sin(this.heading);
-    for (const [fx, fy] of [[2.1, 0.8], [2.1, -0.8], [-2.1, 0.8], [-2.1, -0.8], [2.2, 0]]) {
-      const px = x + c * fx - s * fy, py = y + s * fx + c * fy;
-      if (this.ground.roofAt(px, py) > 0) return true;
-      if (this.ground.heightAt(px, py) < -0.2) return true; // sea
-      if (Math.abs(px) > 1350 || Math.abs(py) > 1350) return true;
-    }
-    return false;
+    return carBlocked(this.ground, x, y, this.heading);
   }
 
   update(dt, input) {
@@ -174,12 +168,12 @@ export class Car {
     const nx = this.pos.x + Math.cos(newHeading) * this.v * dt;
     const ny = this.pos.y + Math.sin(newHeading) * this.v * dt;
     const prevHeading = this.heading;
-    this.heading = newHeading;
-    if (this.blocked(nx, ny)) { this.heading = prevHeading; this.v *= -0.25; }
-    else {
-      this.pos.set(nx,ny);
-      if(this.wheels) this.wheelDistance+=this.v*dt;
-    }
+    const move = resolveCarMove(this.ground, this.pos, prevHeading, nx, ny, newHeading, this.v);
+    if (this.wheels) this.wheelDistance += Math.sign(this.v) * move.distance;
+    this.pos.set(move.x, move.y);
+    this.heading = move.heading;
+    this.v = move.speed;
+    if (move.collided) this.drive?.reset();
     if(this.wheels) {
       this.wheels.place(0,this.wheelDistance,this.steer*.43);
       this.wheels.commit(1);
