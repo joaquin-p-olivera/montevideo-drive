@@ -59,7 +59,13 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
       *exp(-.026*max(0.,.5*(cameraPosition.y+vFogWorld.y)));
     fogFactor+=marine*(1.-fogFactor);
     float sunAmt = pow(max(dot(fdir, uFogSunDir), 0.0), 8.0);
-    vec3 fc = mix(fogColor, uFogSunColor, sunAmt * 0.55);
+    // Shorter wavelengths dominate along the clear, anti-solar
+    // horizon. Keep nearby colours and the existing night palette.
+    float air=smoothstep(65.,395.,fd)*smoothstep(.0,.27,uFogSunDir.y);
+    float lowAir=air*clamp(avgDensity,0.,1.);
+    vec3 distanceTint=fogColor*mix(vec3(1.),vec3(.84,.95,1.08),air*(1.-sunAmt));
+    vec3 fc = mix(distanceTint,uFogSunColor,sunAmt*(.55+.19*lowAir));
+    fogFactor+=lowAir*(1.-fogFactor)*(.065+.11*sunAmt);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, clamp(fogFactor, 0.0, 1.0));
   }
 #endif`;

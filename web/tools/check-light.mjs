@@ -80,6 +80,8 @@ windows.geometry.attributes.exposedGlass.setX(1,0);
 windows.count=0;
 const shader={...THREE.ShaderLib.standard,uniforms:{}};
 cars.glass.onBeforeCompile(shader);
+for(const token of ['crossBounce','float joint=','leftPatch.a','rightPatch.a'])
+  assert.ok(shader.fragmentShader.includes(token),token);
 const map=shader.uniforms.blockReflection;
 const sky = new THREE.Texture();
 const camera = new THREE.PerspectiveCamera();

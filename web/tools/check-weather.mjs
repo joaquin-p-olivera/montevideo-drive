@@ -45,5 +45,5 @@ console.log('KTX2 mip chains, LUT, adaptation, mirror exclusions and shutter OK'
 
 const sky=new Sky();
 coastalSky(sky);
-for(const token of ['mat2(1.62','float wisps','sunColor * shade * relief'])
+for(const token of ['mat2(1.62','float wisps','float cirrus','float overhang','sunColor * shade * relief'])
   assert.ok(sky.material.fragmentShader.includes(token),'Ultra cloud shader missing '+token);
