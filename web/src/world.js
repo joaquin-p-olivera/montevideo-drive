@@ -1,3 +1,4 @@
+import { cullSurface } from './surface-cull.js';
 import { staticSky } from './baked-sky.js';
 import { coastalCover, promenadeEdge } from './coastal-cover.js';
 import {shoreField,seaGrid,coastalWater,scheduleSea,softenBeach} from './shore.js';
@@ -362,7 +363,7 @@ export function buildTerrain(city, ground, ortho, contact) {
   const mesh = new THREE.Mesh(g, mat);
   mesh.receiveShadow = true;
   mesh.name = 'terrain';
-  return mesh;
+  return cullSurface(mesh);
 }
 
 // Coarse ring around the demo area so the world doesn't end in a void.
@@ -586,7 +587,7 @@ export function buildBuildings(city, ortho, uniforms, residential) {
   const wallMesh = new THREE.Mesh(g, wallMat);
   for (const m of [roofMesh, wallMesh]) { m.castShadow = true; m.receiveShadow = true; }
   console.info('[world] roof tris', flat.length / 9, 'steep->wall', steep.length / 9, 'wall tris', n / 3);
-  return [roofMesh, wallMesh];
+  return [cullSurface(roofMesh), cullSurface(wallMesh)];
 }
 
 // ---------- streets ----------
@@ -856,7 +857,7 @@ export function buildStreets(city, contact = null, network = []) {
   const markings = buildMarkings(city);
   if (ultra && markings) pavementFinish(markings.material, 'paint', contact, fractures, city.size);
   if(markings) staticSky(markings.material,city);
-  return [...meshes.filter(Boolean), markings].filter(Boolean);
+  return [...meshes.filter(Boolean), markings].filter(Boolean).map(cullSurface);
 }
 
 // Mapillary 2026 (sunny frames on Rivera): the paving reads neutral grey, while the clear-sky reflection at
