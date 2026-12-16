@@ -1,4 +1,4 @@
-import {coastalCover} from './coastal-cover.js';
+import {duneCover} from './coastal-cover.js';
 import * as THREE from 'three';
 import {canopyTime} from './canopy.js';
 
@@ -61,7 +61,7 @@ export function vergeGrass(ground,ortho,palms=[]) {
   function lawn(x,y){
     const mapped=gardenAt(x,y);
     if(mapped!==null) return mapped;
-    const natural=coastalCover(x,y);
+    const natural=duneCover(x,y);
     if(natural!==null) return natural>.54;
     const k=4*(Math.floor(h/2-y)*canvas.width+Math.floor(x+w/2));
     const green=pixels[k+1];
@@ -120,7 +120,7 @@ export function vergeGrass(ground,ortho,palms=[]) {
       if(flat>21*21 || flat+(ground.heightAt(i+.5,j+.5)-h)**2>22*22) continue;
       const border=gardenAt(i+.5,j+.5)!==null;
       if(!border && (!lawn(i+.5,j+.5) || grassHeight(ground,i+.5,j+.5)===null)) continue;
-      const dune=coastalCover(i+.5,j+.5)!==null;
+      const dune=duneCover(i+.5,j+.5)!==null;
       const density=border?6:dune?3:4;
       // Broad clumps and shorter grass in the sheltered strip.
       const scale=dune?.85+.24*Math.sin(i*.74+j*.46)*Math.sin(j*.91-i*.29):1;

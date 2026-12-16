@@ -1,9 +1,6 @@
 name: Buceo residential street references
 on:
   workflow_dispatch:
-  push:
-    branches: [feature/buceo-verdi-mahoma]
-    paths: [web/tools/verdi-survey.py, .github/workflows/buceo-frontages.yml]
 permissions:
   contents: read
 jobs:

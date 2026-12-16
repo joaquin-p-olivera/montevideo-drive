@@ -1,7 +1,7 @@
 import { masonryWeather } from './masonry.js';
 import { cullSurface } from './surface-cull.js';
 import { staticSky } from './baked-sky.js';
-import { coastalCover, promenadeEdge } from './coastal-cover.js';
+import { duneCover, promenadeEdge } from './coastal-cover.js';
 import {shoreField,seaGrid,coastalWater,scheduleSea,softenBeach} from './shore.js';
 import { roadWear } from './road-wear.js';
 import { pavementFinish } from './pavement.js';
@@ -210,13 +210,16 @@ function addGroundDetail(material, repeat, contact) {
         // Colour alone misclassified dry vegetation as paving. Use the
         // mapped cover right through the gaps between individual blades.
         float cover = smoothstep(.06,.74,vCoast.x);
-        float turf = smoothstep(.04,.92,vCoast.y/max(.01,vCoast.x)+.19*(gl-.18));
+        float margin = vCoast.y/max(.01,vCoast.x);
+        float tuft = clamp(2.6*(gl-.18)+.66*(sl-.25),-.68,.68);
+        float turf = smoothstep(.1,.91,margin+tuft*margin*(1.-margin));
         float dry = smoothstep(-.012,.035,blur.r-blur.g);
         vec3 grassBase = mix(vec3(.088,.111,.036),vec3(.205,.165,.062),dry);
         vec3 lawnBase = grassBase*clamp(.62+.42*bl/.19,.65,1.38);
         lawnBase *= clamp(.48+.57*gl/.18,.54,1.68);
         vec3 beachBase = vec3(.56,.416,.257)*(.55+.92*sd);
-        vec3 coastal = mix(beachBase,lawnBase,turf);
+        vec3 straw = mix(lawnBase,vec3(.265,.191,.074)*(.48+2.4*gl),.53);
+        vec3 coastal = mix(beachBase,mix(straw,lawnBase,smoothstep(.24,.94,margin)),turf);
         c = mix(c,mix(o,coastal,smoothstep(0.,.63,fade)),cover);
         hard*=1.-cover;
         grassMask=mix(grassMask,turf,cover);
@@ -255,9 +258,16 @@ function addGroundDetail(material, repeat, contact) {
           float wet=1.-smoothstep(.28,.79,vWP.y+.08*grain-.28*wave);
           float beach=(1.-smoothstep(1.55,3.,vWP.y))*max(fade,.46);
           vec3 bed=mix(c,vec3(.59,.43,.257)*(.48+sd*.81+.21*grain),.73);
-          bed*=mix(vec3(1.),vec3(.32,.37,.43),wet);
+          // A broken damp band behind the wash and wind combing on
+          // exposed dry sand. Filter the ridges at grazing angles.
+          float strand=dot(vWP.xz,vec2(.41,.88))+.19*spray+.125*d1;
+          float ridges=cos(strand*28.)*(1.-smoothstep(.02,.113,fwidth(strand)));
+          float wrack=1.-smoothstep(.016,.115,abs(vWP.y-.59+.13*spray+.14*(grain-.5)));
+          bed*=1.+.093*ridges*(1.-wet)-.32*wrack*smoothstep(.34,.72,grain+.28*d1);
+          bed*=mix(vec3(1.),vec3(.28,.35,.42),wet);
           float foam=(1.-smoothstep(.008,.098,abs(edge)))*smoothstep(.39,.77,grain+.23*d1+.15*spray);
-          c=mix(c,mix(bed,vec3(.79,.81,.77),foam*.52),beach);
+          float lace=(1.-smoothstep(.015,.17,abs(edge-.12)))*smoothstep(.61,.94,d1+.31*grain);
+          c=mix(c,mix(bed,vec3(.79,.81,.77),foam*.56+lace*.23),beach);
         }
         ${contact ? 'c *= 1. - .78 * texture2D(uContact,vMapUv).r;' : ''}
         diffuseColor.rgb = c;
@@ -342,7 +352,7 @@ export function buildTerrain(city, ground, ortho, contact) {
     // Half a cell underneath the separate pavement absorbs interpolation
     // across the last row of triangles on either side of the wall.
     if((ground.flags[k]&13) && (outer==null || y>outer+cell*.5)) continue;
-    const weight=coastalCover(pos[3*k],y);
+    const weight=duneCover(pos[3*k],y);
     if(weight===null) continue;
     coast[k*2]=255;
     coast[k*2+1]=Math.round(255*weight);

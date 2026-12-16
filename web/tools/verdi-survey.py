@@ -36,6 +36,8 @@ def select(images):
 if __name__ == "__main__":
     path = Path("mapillary-survey.json")
     source = json.loads(path.read_text())
+    if source["truncated"]:
+        raise SystemExit("Incomplete Mapillary coverage. Split the search area before reviewing.")
     selected = select(source["images"])
     for name in ("verdi", "mahoma"):
         print(name, sum(p["street"] == name for p in selected))
