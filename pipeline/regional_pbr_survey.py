@@ -20,8 +20,8 @@ from regional_world import GRID, digest, encoded, read, require
 SCALE = 24  # samples per metre
 
 
-def rectify(camera, image, wall, obstacles):
-    """Return luminance and valid support in metres from the viewer's left."""
+def projection(camera, wall, obstacles):
+    """Metric wall grid to source pixels, with conservative occlusion and resolution masks."""
     a, b = np.asarray(wall["endpoints"])
     if wall["reverseAlong"]:
         a, b = b, a
@@ -52,6 +52,15 @@ def rectify(camera, image, wall, obstacles):
         support &= (resolution >= .55) & (resolution <= 20)
     if support.sum() < SCALE**2:
         return None
+    return uv, support
+
+
+def rectify(camera, image, wall, obstacles):
+    """Return luminance and valid support in metres from the viewer's left."""
+    mapped = projection(camera, wall, obstacles)
+    if mapped is None:
+        return None
+    uv, support = mapped
     patch = np.zeros(support.shape)
     xx, yy = uv[support].astype(int).T
     patch[support] = image[yy,xx]@m.LUMA
@@ -132,7 +141,7 @@ def agree(views):
     return [pairs[k][1] for k in sorted(pairs)]
 
 
-def survey(root, lab, observations, token):
+def frames(root, lab, observations, token, stats):
     verify(lab, "regional-facade-lab")
     verify(observations, "regional-wall-observations")
     require(lab["observationRevision"] == observations["revision"]
@@ -163,8 +172,7 @@ def survey(root, lab, observations, token):
         except (RuntimeError, ValueError, KeyError):
             return "metadata"
 
-    views = defaultdict(list)
-    stats = Counter(requested=len(sources))
+    stats["requested"] = len(sources)
     with ThreadPoolExecutor(max_workers=4) as pool:
         # Bound decoded image memory even when a request takes several retries.
         keys = sorted(sources)
@@ -184,16 +192,23 @@ def survey(root, lab, observations, token):
                     continue
                 stats["calibrated"] += 1
                 key = str(meta["id"])
-                for wid, stamp in sources[key].items():
-                    patch = rectify(cam, image, walls[wid], obstacles)
-                    if patch is None:
-                        continue
-                    stats["patches"] += 1
-                    matches = detect(*patch)
-                    stats.update(k+"Votes" for k,_,_,_ in matches)
-                    ratio = base_ratio(*patch)
-                    stats["darkBaseVotes"] += int(ratio is not None)
-                    views[wid].append({"id":key, "xy":cam.c[:2], "date":stamp, "matches":matches, "ratio":ratio})
+                yield key, cam, image, sources[key], walls, obstacles
+
+
+def survey(root, lab, observations, token):
+    views = defaultdict(list)
+    stats = Counter()
+    for key, cam, image, sources, walls, obstacles in frames(root, lab, observations, token, stats):
+        for wid, stamp in sources.items():
+            patch = rectify(cam, image, walls[wid], obstacles)
+            if patch is None:
+                continue
+            stats["patches"] += 1
+            matches = detect(*patch)
+            stats.update(k+"Votes" for k,_,_,_ in matches)
+            ratio = base_ratio(*patch)
+            stats["darkBaseVotes"] += int(ratio is not None)
+            views[wid].append({"id":key, "xy":cam.c[:2], "date":stamp, "matches":matches, "ratio":ratio})
     require(stats["patches"] > 0, "No eligible calibrated views")
     stats["wallsSampled"] = len(views)
     cues = {wid:pair for wid, group in views.items() if (pair:=agree(group))}
