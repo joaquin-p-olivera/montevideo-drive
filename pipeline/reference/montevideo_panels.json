@@ -1,0 +1,216 @@
+[
+  {
+    "file": "2016_Uruguay_Avenida_18_de_Julio_edificio_en_el_1228.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:2016_Uruguay_Avenida_18_de_Julio_edificio_en_el_1228.jpg",
+    "author": "Felipe Restrepo Acosta",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/99/2016_Uruguay_Avenida_18_de_Julio_edificio_en_el_1228.jpg/500px-2016_Uruguay_Avenida_18_de_Julio_edificio_en_el_1228.jpg",
+    "sha256": "c2333ed712ae7dfe0020fe715b4411fedeff0be68ce2e19ce98fced6c0a2d26c",
+    "district": "Centro",
+    "corners": [[143, 98], [333, 96], [357, 402], [119, 405]],
+    "size": [330, 510],
+    "boxes": {
+      "window": [[161, 122, 185, 150], [227, 123, 251, 152], [292, 123, 314, 152], [154, 176, 183, 211], [224, 177, 253, 210], [293, 175, 321, 211], [151, 232, 180, 277], [224, 238, 251, 272], [296, 232, 324, 277], [144, 310, 175, 372], [197, 302, 218, 361], [225, 299, 251, 363], [260, 301, 281, 362], [299, 310, 335, 372]],
+      "balcony": [[189, 190, 288, 233], [189, 268, 289, 306], [124, 341, 357, 399]],
+      "condenser": [[168, 142, 181, 152], [231, 142, 245, 153], [297, 143, 312, 154]]
+    }
+  },
+  {
+    "file": "Destino26_Hostel.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Destino26_Hostel.jpg",
+    "author": "Mx. Granger",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1b/Destino26_Hostel.jpg/500px-Destino26_Hostel.jpg",
+    "sha256": "28d12fdd1553aa8699ba1266777040475455b47a62cd0a13655302223e54aa52",
+    "district": "Pocitos",
+    "corners": [[89, 52], [341, 38], [337, 266], [91, 261]],
+    "size": [361, 280],
+    "boxes": {
+      "window": [[125, 78, 157, 132], [244, 84, 282, 123], [117, 176, 156, 234], [248, 177, 317, 229]],
+      "door": [[187, 176, 231, 258]],
+      "balcony": [[100, 119, 163, 159]]
+    }
+  },
+  {
+    "file": "Vivienda_calle_Alejandro_Chucarro_%281%29.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Vivienda_calle_Alejandro_Chucarro_%281%29.jpg",
+    "author": "Zulmabm",
+    "license": "https://creativecommons.org/licenses/by-sa/3.0",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/98/Vivienda_calle_Alejandro_Chucarro_%281%29.jpg/500px-Vivienda_calle_Alejandro_Chucarro_%281%29.jpg",
+    "sha256": "ea623bb6902e090da06da4c4b8216e9142280b70f2dc1ad8136903c2e3226bbc",
+    "district": "Pocitos",
+    "corners": [[30, 91], [363, 154], [396, 547], [15, 571]],
+    "size": [316, 446],
+    "boxes": {
+      "window": [[98, 164, 148, 271], [158, 175, 202, 272], [300, 219, 339, 294], [95, 381, 149, 459], [156, 381, 211, 458]],
+      "balcony": [[56, 258, 249, 331]],
+      "door": [[282, 382, 324, 546], [323, 379, 380, 539]]
+    }
+  },
+  {
+    "file": "Jugueter%C3%ADa_calle_Mill%C3%A1n.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Jugueter%C3%ADa_calle_Mill%C3%A1n.jpg",
+    "author": "Fadesga",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/Jugueter%C3%ADa_calle_Mill%C3%A1n.jpg/500px-Jugueter%C3%ADa_calle_Mill%C3%A1n.jpg",
+    "sha256": "f0f7af86853823b1f858b54750e3e7b1099d4fb0e07432596c0745b49ab290d6",
+    "district": "Millán",
+    "corners": [[69, 194], [331, 197], [333, 562], [72, 573]],
+    "size": [260, 345],
+    "boxes": {
+      "shopfront": [[75, 209, 330, 560]]
+    }
+  },
+  {
+    "file": "Saul_cosmetica.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Saul_cosmetica.jpg",
+    "author": "Ypsilon from Finland",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/68/Saul_cosmetica.jpg/500px-Saul_cosmetica.jpg",
+    "sha256": "d4d47cf6a58ae1c0c0c70a8e9a3bdc4cf11d404047ef4c6b8397ec2195e13f63",
+    "district": "Montevideo",
+    "corners": [[237, 5], [346, 0], [345, 248], [236, 246]],
+    "size": [196, 383],
+    "boxes": {
+      "window": [[283, 40, 321, 96]],
+      "shopfront": [[238, 96, 346, 243]],
+      "condenser": [[320, 82, 347, 96]]
+    }
+  },
+  {
+    "file": "The_corner_store_%28308278789%29.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:The_corner_store_%28308278789%29.jpg",
+    "author": "Vince Alongi from Delta, B.C., Canada",
+    "license": "https://creativecommons.org/licenses/by/2.0",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e5/The_corner_store_%28308278789%29.jpg/500px-The_corner_store_%28308278789%29.jpg",
+    "sha256": "d15a2eaf821bbb631fea091490282bb9c0a216c35c9db46b689313405678984e",
+    "district": "Montevideo",
+    "corners": [[137, 18], [306, 8], [306, 214], [138, 208]],
+    "size": [286, 303],
+    "boxes": {
+      "window": [[234, 42, 276, 90], [234, 127, 268, 185]],
+      "balcony": [[225, 65, 278, 97]],
+      "shopfront": [[107, 124, 226, 209]]
+    }
+  },
+  {
+    "file": "2016_casa_calle_Cerrito_Montevideo.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:2016_casa_calle_Cerrito_Montevideo.jpg",
+    "author": "Felipe Restrepo Acosta",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/75/2016_casa_calle_Cerrito_Montevideo.jpg/500px-2016_casa_calle_Cerrito_Montevideo.jpg",
+    "sha256": "d13352f0700c9dfc3dc6d6c535fe7a42256167fb6768ace9513b0ca284bc5a0d",
+    "district": "Ciudad Vieja",
+    "corners": [[132, 78], [341, 78], [380, 604], [97, 604]],
+    "size": [260, 553],
+    "boxes": {
+      "window": [[169, 127, 196, 180], [264, 152, 302, 184], [155, 254, 190, 330], [266, 276, 302, 316], [141, 432, 256, 544]],
+      "balcony": [[135, 181, 351, 235], [112, 325, 369, 421]],
+      "door": [[298, 432, 356, 594]]
+    }
+  },
+  {
+    "file": "At_Montevideo_2023_275.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:At_Montevideo_2023_275.jpg",
+    "author": "Photograph by Mike Peel (www.mikepeel.net).",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4c/At_Montevideo_2023_275.jpg/500px-At_Montevideo_2023_275.jpg",
+    "sha256": "26a5300dd64c1df1304a4f8691926266bbc295e0f90f5ec65304276dca52c037",
+    "district": "Palermo",
+    "corners": [[360, 103], [462, 103], [466, 207], [360, 207]],
+    "size": [285, 252],
+    "boxes": {
+      "window": [[364, 120, 400, 147], [420, 120, 450, 146], [365, 164, 400, 191], [419, 164, 450, 191]]
+    }
+  },
+  {
+    "file": "Cala_di_Volpe_Boutique_Hotel.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Cala_di_Volpe_Boutique_Hotel.jpg",
+    "author": "Gobonobo",
+    "license": "https://creativecommons.org/licenses/by-sa/3.0",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/Cala_di_Volpe_Boutique_Hotel.jpg/500px-Cala_di_Volpe_Boutique_Hotel.jpg",
+    "sha256": "ee18e6869edc20b4bbc422c22c5ad53683bc8aa63676edaa1d3c55ab821c9b2f",
+    "district": "Punta Carretas",
+    "corners": [[102, 195], [153, 165], [149, 505], [69, 506]],
+    "size": [127, 570],
+    "boxes": {
+      "window": [[109, 204, 122, 220], [130, 191, 143, 209], [107, 230, 119, 248], [128, 218, 142, 235], [104, 254, 117, 273], [126, 244, 140, 262], [101, 282, 115, 301], [124, 271, 139, 290], [98, 310, 113, 329], [121, 300, 137, 320], [95, 341, 110, 360], [119, 331, 135, 351], [92, 371, 107, 391], [116, 364, 133, 383], [89, 403, 105, 424], [114, 396, 131, 418], [85, 436, 101, 459], [111, 431, 129, 452], [81, 474, 97, 495], [106, 467, 124, 490]]
+    }
+  },
+  {
+    "file": "2016_Montevideo%2C_fachada_en_la_calle_Washington_290_-_Ciudad_Vieja.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:2016_Montevideo%2C_fachada_en_la_calle_Washington_290_-_Ciudad_Vieja.jpg",
+    "author": "Felipe Restrepo Acosta",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f4/2016_Montevideo%2C_fachada_en_la_calle_Washington_290_-_Ciudad_Vieja.jpg/500px-2016_Montevideo%2C_fachada_en_la_calle_Washington_290_-_Ciudad_Vieja.jpg",
+    "sha256": "d0a7be068d8556d2c29f2181e288e2b190f672de65a8f29cb27fad022eef8d24",
+    "district": "Ciudad Vieja",
+    "corners": [[143, 80], [383, 77], [425, 604], [107, 600]],
+    "size": [300, 490],
+    "boxes": {
+      "window": [[164, 202, 210, 297], [234, 202, 295, 299], [316, 202, 365, 298]],
+      "balcony": [[125, 267, 403, 328]],
+      "door": [[131, 389, 202, 595], [238, 387, 386, 601]]
+    }
+  },
+  {
+    "file": "2016_Montevido_casa_en_la_calle_Washington_285.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:2016_Montevido_casa_en_la_calle_Washington_285.jpg",
+    "author": "Felipe Restrepo Acosta",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/23/2016_Montevido_casa_en_la_calle_Washington_285.jpg/500px-2016_Montevido_casa_en_la_calle_Washington_285.jpg",
+    "sha256": "4716fae333b4b06f139a0226d9d96ab5973e3782d53b9cd162fe7c1d7a40bbad",
+    "district": "Ciudad Vieja",
+    "corners": [[139, 72], [390, 67], [464, 617], [95, 609]],
+    "size": [320, 490],
+    "boxes": {
+      "window": [[172, 182, 246, 287], [280, 180, 356, 288], [301, 377, 368, 507]],
+      "balcony": [[150, 244, 383, 311]],
+      "door": [[128, 378, 223, 601]]
+    }
+  },
+  {
+    "file": "2016_noviembre%2C_casa_en_el_barrio_Jard%C3%ADn_Montevideo_Uruguay.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:2016_noviembre%2C_casa_en_el_barrio_Jard%C3%ADn_Montevideo_Uruguay.jpg",
+    "author": "Felipe Restrepo Acosta",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/2016_noviembre%2C_casa_en_el_barrio_Jard%C3%ADn_Montevideo_Uruguay.jpg/500px-2016_noviembre%2C_casa_en_el_barrio_Jard%C3%ADn_Montevideo_Uruguay.jpg",
+    "sha256": "c32267b6d4840b3b89dcf62e23e604c0039c327fee521d54bf1b591fad0926cb",
+    "district": "Barrio Jardín",
+    "corners": [[76, 161], [424, 158], [446, 310], [55, 312]],
+    "size": [540, 240],
+    "boxes": {
+      "window": [[163, 178, 183, 196], [243, 176, 264, 200], [324, 177, 345, 194], [89, 218, 118, 248], [158, 225, 181, 246], [244, 225, 264, 249], [285, 224, 307, 249], [327, 224, 349, 244], [389, 214, 415, 245], [102, 277, 125, 307], [155, 277, 177, 306], [226, 278, 232, 291], [244, 275, 266, 303], [292, 275, 304, 303], [332, 276, 353, 302]],
+      "balcony": [[66, 244, 198, 265], [311, 242, 444, 264]]
+    }
+  },
+  {
+    "file": "Vivienda_-_img7368.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Vivienda_-_img7368.jpg",
+    "author": "Mónica Riet",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Vivienda_-_img7368.jpg/500px-Vivienda_-_img7368.jpg",
+    "sha256": "df492bf886460f49f4b403d201e127b0beda76c1f9de53a7a03bef70f3ebe47f",
+    "district": "Montevideo",
+    "corners": [[0, 55], [499, 56], [499, 317], [0, 319]],
+    "size": [499, 263],
+    "boxes": {
+      "window": [[0, 107, 145, 231], [398, 107, 499, 229]],
+      "door": [[207, 113, 281, 312]]
+    }
+  },
+  {
+    "file": "Vivienda_en_la_rambla_de_Pocitos_%2801%29.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Vivienda_en_la_rambla_de_Pocitos_%2801%29.jpg",
+    "author": "Zulmabm",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e3/Vivienda_en_la_rambla_de_Pocitos_%2801%29.jpg/500px-Vivienda_en_la_rambla_de_Pocitos_%2801%29.jpg",
+    "sha256": "9fb3978f35393b819e0f9e173f64bb20345c990e3123e7bf5c97fb609bb0a013",
+    "district": "Pocitos",
+    "corners": [[255, 182], [460, 101], [465, 246], [256, 262]],
+    "size": [413, 165],
+    "boxes": {
+      "window": [[265, 197, 287, 237], [296, 186, 324, 230], [338, 173, 371, 221], [388, 149, 436, 217]]
+    }
+  }
+]
