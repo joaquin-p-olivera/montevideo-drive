@@ -107,7 +107,10 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
         diffuseColor.rgb *= (1.-.46*pits)*vec3(.96,.94,.92);
         float lip = smoothstep(.87,.99,vCurbLevel);
         float dirt = 1.-smoothstep(.02,.66,vCurbLevel+.24*grit);
-        diffuseColor.rgb *= 1.+.36*lip-.49*dirt;
+        float spall=lip*smoothstep(.09,.45,grain+.32*grit)*closeUp;
+        diffuseColor.rgb *= 1.+.36*lip-.49*dirt-.47*spall;
+        relief-=.004*spall;
+        roughnessFactor=mix(roughnessFactor,.93,spall);
         relief -= .002*pits+.006*lip;
       ` : `
         // One world-space fracture field passes through both road
@@ -126,13 +129,21 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
         float stain = smoothstep(.03,.39,aggregate(surface*.73)-.5+.24*grit);
         // Use the same aggregate field on the two sides of a repair.
         // Changes in the binder affect both gloss and the fracture line.
-        float binder=smoothstep(.155,.205,pavingPatch+.07*grit);
-        float seal=smoothstep(.12,.15,pavingPatch)*(1.-smoothstep(.15,.185,pavingPatch));
+        float margin=pavingPatch+(.052*grit+.027*stone)*closeUp;
+        float binder=smoothstep(.149,.183,margin);
+        float seal=smoothstep(.117,.146,margin)*(1.-smoothstep(.146,.169,margin));
+        relief+=.002*binder-.0035*seal;
         diffuseColor.rgb*=1.-.21*binder-.12*seal*closeUp;
         roughnessFactor+=.07*binder-.12*seal;
         crack*=1.-.75*binder;
         diffuseColor.rgb *= (1.-.76*crack)*(1.-.24*stain);
         ${!paint ? `
+          // Runoff follows the measured curb contact. Break up the
+          // sediment with the same aggregate as the adjacent asphalt.
+          float gutter=smoothstep(.035,.29,contact)*clamp(.74+.58*grit+.39*stone,0.,1.);
+          film=max(film,uWet*gutter*(.75+.2*pavingPatch));
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.94,.84,.73),gutter);
+          relief-=.002*gutter;
           float track=texture2D(uPolish,eastNorth/uStreetSize+.5).r;
           track*=clamp(.72+pavingPatch+.32*grit,.12,1.);
           diffuseColor.rgb *= (1.-.20*track)*mix(vec3(1.),vec3(1.08,.96,.84),stain*.45);
