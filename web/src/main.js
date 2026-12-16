@@ -43,6 +43,8 @@ import './skylight.js';
 import { InstanceCuller } from './cull.js';
 import { UltraUpdates } from './ultra-updates.js';
 import { setupTouch } from './touch.js';
+import { sessionLink } from './session-report.mjs';
+import { FramePacer, setupFrameLimit } from './frame-pacer.mjs';
 import { DynamicResolution, FrameMeter, initialScale } from './frame-budget.js';
 import { buildFurniture, buildMedians, buildCables } from './furniture.js';
 import { buildBuildingDetails } from './bdetails.js';
@@ -643,7 +645,7 @@ async function main() {
     navigation?.refresh(0);
   }
 
-  let lastTime;
+  const framePacer = new FramePacer();
   const minimap = IS_MOBILE && buildMinimap(ground, pickDrone);
   const navigation = !IS_MOBILE ? gameNavigation({
     ground, city, props, car, drone, foot, launch, getMode: () => mode, onPick: pickDrone,
@@ -651,7 +653,7 @@ async function main() {
       input.keys.clear();
       input.consumeLook();
       input.wheel = 0;
-      lastTime = undefined;
+      framePacer.reset();
       meter.reset();
       dynres?.reset();
       light?.reset();
@@ -691,11 +693,13 @@ async function main() {
   if (closeSun && !IS_MOBILE && params.get('shadowCull') !== '0') {
     cullShadowCasters(culler, atmosphere.sun, closeSun);
   }
-  const updates = ULTRA && new UltraUpdates();
+  const updates = ULTRA && new UltraUpdates(!IS_MOBILE && params.get('shopReuse') !== '0');
   const adaptivePasses = !IS_MOBILE && params.get('pressure') !== '0';
   const forcePressure = TEST_MODE && params.get('pressure') === '1';
   if (updates) atmosphere.sun.shadow.autoUpdate=false;
-  const statsPanel=diagnostics(renderer,qualityMenu.selectedOptions[0].textContent,params.get('stats')==='1', { color: colorPass, gtao });
+  const session = !IS_MOBILE && !TEST_MODE && params.get('session') === '15'
+    ? sessionLink(document.getElementById('diagnostics')) : null;
+  const statsPanel=diagnostics(renderer,qualityMenu.selectedOptions[0].textContent,!!session || params.get('stats')==='1', { color: colorPass, gtao });
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -709,7 +713,7 @@ async function main() {
       }
     }
     renderer.setSize(innerWidth, innerHeight);
-    lastTime = undefined;
+    framePacer.reset();
     composer.setSize(innerWidth, innerHeight);
     light?.reset();
   });
@@ -717,7 +721,7 @@ async function main() {
   setHour(params.has('hour') ? Number(params.get('hour')) : montevideoHour());
   log('clock', liveClock ? `Montevideo local time ${ui.timeLabel.textContent}` : `fixed at ${ui.timeLabel.textContent}`);
   // follow the real clock: re-light once a minute (the sky environment is rebuilt, so not every frame)
-  if (liveClock && !TEST_MODE) setInterval(() => { if (liveClock) setHour(montevideoHour()); }, 60000);
+  if (liveClock && !TEST_MODE) setInterval(() => { if (liveClock && !document.hidden) setHour(montevideoHour()); }, 60000);
   const sound = !IS_MOBILE && !TEST_MODE ? drivingAudio(car, input, traffic) : null;
   let elapsed = 0;
   let playing = false, nextSave = 0;
@@ -938,25 +942,36 @@ async function main() {
     window.appReady = true;
     return;
   }
-  // the scene renders behind the start screen (shaders compile while the player reads the controls); Play
-  // (or Enter) opens it
+  if (!IS_MOBILE) setupFrameLimit(document.getElementById('fps-limit'), params, framePacer, () => {
+    session?.reset();
+    meter.reset();
+    dynres.reset();
+  });
   addEventListener('pagehide', persist);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) persist();
-    lastTime=undefined;
+    if (document.hidden) {
+      persist();
+      input.keys.clear();
+      input.consumeLook();
+      input.wheel = 0;
+    }
+    framePacer.reset();
     meter.reset();
     if (updates) updates.reset();
     dynres.reset();
     light?.reset();
+    renderer.setAnimationLoop(document.hidden ? null : animate);
   });
-  renderer.setAnimationLoop(t => {
-    if (navigation?.open || (!playing && save?.saved && lastTime !== undefined)) return;
-    const dt=lastTime===undefined ? 0 : (t-lastTime)/1000;
-    lastTime=t;
+  function animate(t) {
+    // One desktop warmup frame behind the opaque start screen.
+    if (document.hidden || navigation?.open || (!IS_MOBILE && !playing && framePacer.last !== undefined)) return;
+    const dt = framePacer.sample(t);
+    if (dt === null) return;
     // Resizing clears the drawing buffer. Do it before drawing the next
     // frame so the compositor never presents an empty resized canvas.
-    if (dynres.update(dt)) light?.reset();
+    if (dynres.update(dt, framePacer.limit)) light?.reset();
     frame(Math.min(dt,.05),dt);
+    session?.sample(dt, renderer.domElement.width, statsPanel.shopMs, framePacer.limit);
     const stats=meter.sample(dt);
     if (stats) {
       const timing=stats.meanMs.toFixed(1)+' ms · p95 '+stats.p95Ms.toFixed(1)+' ms';
@@ -965,11 +980,12 @@ async function main() {
       const rate=stats.fps<1 ? '<1' : Math.round(stats.fps);
       ui.fps.textContent=rate+' fps';
     }
-  });
+  }
+  if (!document.hidden) renderer.setAnimationLoop(animate);
   window.appReady = true;
   const play = document.getElementById('play');
   const start = () => {
-    lastTime = undefined;
+    framePacer.reset();
     input.keys.clear();
     playing = true;
     sound?.start();

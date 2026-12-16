@@ -71,3 +71,30 @@ test('an interrupted normal draw restores the caller’s flags and visible cards
   assert.ok(card.visible && !off.visible);
   pass.dispose();
 });
+
+test('only Ultra shares the horizon fade with its outer eight Poisson taps', () => {
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+  for (const [samples, rings] of [[16, 3], [32, 2], [32, 3]]) {
+    const pass = new SceneGTAOPass(scene, camera, 8, 8, undefined,
+      {samples}, {samples: 24, rings, radius: 5});
+    const filter = pass.pdMaterial, version = filter.version;
+    const pressure = filter.uniforms.uHorizonPressure;
+    if (samples === 32 && rings === 3) {
+      assert.equal(pressure, pass.gtaoMaterial.uniforms.uHorizonPressure);
+      assert.match(filter.fragmentShader, /smoothstep\(18\.0, 42\.0, -viewPos\.z\)/);
+      assert.match(filter.fragmentShader, /if \(i >= 16 && outer <= 0\.0\) break;/);
+      assert.match(filter.fragmentShader, /totalWeight \+= fade \* weight;/);
+      pass.setPressure(true, .03);
+      assert.equal(pressure.value, .03);
+      pass.setPressure(true, 0, true);
+      assert.equal(pressure.value, 1);
+      pass.setPressure(false, 0, true);
+      assert.equal(pressure.value, 0);
+    } else {
+      assert.equal(pressure, undefined);
+      assert.doesNotMatch(filter.fragmentShader, /uHorizonPressure/);
+    }
+    assert.equal(filter.version, version);
+    pass.dispose();
+  }
+});

@@ -78,3 +78,58 @@ test('no mirrors, unavailable extension and compile failures leave the game play
   assert.equal(warnings.mock.callCount(), 2);
   assert.deepEqual([renderer.target, renderer.face, renderer.mip], [initial, 3, 1]);
 });
+
+test('one real mirror-layer draw primes shared buffers and leaves no live state behind', async () => {
+  const {renderer, scene, camera, street, panels, initial} = fixture();
+  street.geometry.setDrawRange(9, 90);
+  street.frustumCulled = false;
+  renderer.shadowMap = {autoUpdate: true, needsUpdate: true};
+  renderer.sortObjects = true;
+  let observed, disposed = 0, linked = false;
+  renderer.compileAsync = async () => {
+    await Promise.resolve();
+    linked = true;
+  };
+  renderer.render = function(world, view) {
+    this.target.addEventListener('dispose', () => disposed++);
+    observed = [linked, world === scene, view.layers.mask, this.target.width,
+      this.target.height, this.target.texture.type, panels.count, panels.frustumCulled,
+      {...street.geometry.drawRange}, {...this.shadowMap}, this.sortObjects];
+  };
+  const pending = warmShopReflections(renderer, scene, camera);
+  assert.equal(observed, undefined);
+  assert.equal(panels.count, 7);
+  assert.equal(await pending, 2);
+  assert.deepEqual(observed, [true, true, 4, 1, 1, THREE.HalfFloatType, 1, false,
+    {start: 9, count: 3}, {autoUpdate: false, needsUpdate: false}, false]);
+  assert.equal(disposed, 1);
+  assert.deepEqual([renderer.target, renderer.face, renderer.mip], [initial, 3, 1]);
+  assert.deepEqual(street.geometry.drawRange, {start: 9, count: 90});
+  assert.deepEqual([street.frustumCulled, panels.frustumCulled, panels.count], [false, true, 7]);
+  assert.deepEqual(renderer.shadowMap, {autoUpdate: true, needsUpdate: true});
+  assert.equal(renderer.sortObjects, true);
+});
+
+test('an interrupted first draw restores the latest target and all geometry before fallback', async t => {
+  const {renderer, scene, camera, street, panels} = fixture();
+  const warnings = t.mock.method(console, 'warn', () => {});
+  renderer.shadowMap = {autoUpdate: true, needsUpdate: false};
+  renderer.sortObjects = true;
+  renderer.compileAsync = async () => {};
+  let disposed = 0;
+  renderer.render = function() {
+    this.target.addEventListener('dispose', () => disposed++);
+    throw new Error('context lost');
+  };
+  const pending = warmShopReflections(renderer, scene, camera);
+  renderer.setRenderTarget(null);
+  assert.equal(await pending, 0);
+  assert.equal(warnings.mock.callCount(), 1);
+  assert.equal(disposed, 1);
+  assert.deepEqual([renderer.target, renderer.face, renderer.mip], [null, 0, 0]);
+  assert.equal(street.geometry.drawRange.count, Infinity);
+  assert.equal(panels.count, 7);
+  assert.equal(panels.frustumCulled, true);
+  assert.deepEqual(renderer.shadowMap, {autoUpdate: true, needsUpdate: false});
+  assert.equal(renderer.sortObjects, true);
+});

@@ -5,6 +5,29 @@
 // them at the front of the instance buffer.
 import * as THREE from 'three';
 
+// A vehicle batch changes with traffic or the static LOD packing, so a
+// cached bounding sphere can go stale. Test its live slots separately for
+// each Three camera without touching the shared colour or shadow streams.
+const instancePose = new THREE.Matrix4();
+const partBounds = new THREE.Sphere();
+function intersectsVehicles(frustum) {
+  const bounds = this.geometry.boundingSphere;
+  for (let i = 0; i < this.count; i++) {
+    this.getMatrixAt(i, instancePose);
+    partBounds.copy(bounds).applyMatrix4(instancePose).applyMatrix4(this.matrixWorld);
+    // Leave a centimetre for floating-point error at the clipping planes.
+    partBounds.radius += .01;
+    if (frustum.intersectsSphere(partBounds)) return true;
+  }
+  return false;
+}
+
+export function cullVehicleBatch(mesh) {
+  if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+  mesh.frustumCulled = true;
+  mesh.intersectsFrustum = intersectsVehicles;
+}
+
 // Near-only details (hedges, shutter slats, parked cars) have a hard
 // distance limit independent of altitude. Bin their source IDs by *camera*
 // cell. A cell is two radii wide, so each ID belongs to at most four cells.
@@ -58,7 +81,10 @@ export class InstanceCuller {
         Math.hypot(src[o+8], src[o+9], src[o+10]));
       radius[i] = r * s;
     }
-    mesh.frustumCulled = false;
+    // The packing margin keeps cars just behind the camera for shadows
+    // and mirrors. Skip their draw if this particular pass sees none.
+    if (mesh.userData.instanceLOD && mesh.name.startsWith('vehicle-')) cullVehicleBatch(mesh);
+    else mesh.frustumCulled = false;
     this.lastView = null;
     const packed=new Int32Array(n).fill(-1);
     const lod = mesh.userData.instanceLOD;
