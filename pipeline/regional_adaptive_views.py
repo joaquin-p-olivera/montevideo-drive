@@ -135,7 +135,8 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     images, coverage = inventory(bounds, token, policy["pages"], policy["depth"])
     trace = diagnostics.Trace()
     keys, paired = revisit.select(images, excluded, nearby, (indices, a[indices], b[indices], normals[indices]),
-                                  scene[-1], plan["photoLimit"], checks, policy.get("retry", False), trace)
+                                  scene[-1], plan["photoLimit"], checks, policy.get("retry", False), trace,
+                                  priority=policy.get("priority", ()))
     trace.photos["notSelected"] = len(trace.positions)-len(keys)
     frames = {}
     skipped, observations, neural = Counter(), defaultdict(list), defaultdict(list)
@@ -237,4 +238,6 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
              "likelyStreet": sum(w["frontage"] == "likely-street" for w in walls),
              "singleViewProposals": dict(Counter(kind for group in observations.values()
                                                  for v in group for kind, _ in v.get("candidates", [])))}
+    if policy.get("priority"):
+        stats["diagnostics"]["priority"] = {**trace.priority, "expedite": policy["expedite"]}
     return {"report": stats, "walls": walls, "buildings": rows, "details": details, "colorChecks": confirmed}

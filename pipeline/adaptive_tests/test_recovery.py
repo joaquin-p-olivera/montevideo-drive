@@ -198,3 +198,32 @@ class Replay(unittest.TestCase):
         part["report"]["search"]["pages"] = 97
         with self.assertRaisesRegex(ValueError,"recovery receipt"):
             job.collect(self.prior,self.owners,self.plan,{self.sid:part},self.targets)
+
+    def test_priority_is_scoped_validated_and_cannot_jump_twice(self):
+        last = self.prior["tiles"][0]
+        last["diagnostics"] = {"checks":{self.wid:"notSelected", "obsolete":"notSelected"}}
+
+        def refresh():
+            self.prior.pop("revision")
+            self.prior = job.campaign.seal(self.prior)
+            self.before = self.index(self.path/self.prior["revision"], self.prior)
+            _,self.plan,self.targets = job.queue(self.path/self.prior["revision"],self.prior,{self.sid:self.tile},"w",6,96,0)
+            return self.plan["search"][self.sid]
+
+        policy = refresh()
+        self.assertEqual(policy["priority"], [self.wid])
+        self.assertTrue(policy["expedite"])
+        part = self.scan()
+        report = part["report"]
+        job.collect(self.prior,self.owners,self.plan,{self.sid:part},self.targets)
+        self.assertEqual(job.diagnostics.aggregate([report], self.plan["search"])["priority"],
+                         dict(planned=1, available=1, baseline=1, selected=1, confirmed=1))
+        for change in (dict(selected=2),dict(available=0),dict(baseline=True),dict(expedite=False)):
+            bad = deepcopy(part)
+            bad["report"]["diagnostics"]["priority"].update(change)
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError,"priority"):
+                job.collect(self.prior,self.owners,self.plan,{self.sid:bad},self.targets)
+        last["diagnostics"]["priority"] = dict(report["diagnostics"]["priority"])
+        self.assertFalse(refresh()["expedite"])
+        last["diagnostics"]["checks"][self.wid] = "dateWindow"
+        self.assertNotIn("priority", refresh())

@@ -2,7 +2,7 @@
 
 Use **Adaptive regional facade survey** on main with a complete index,
 observations from the same run, and the matching certified world archive.
-The defaults continue from [the complete 300-sector pass](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49814511158).
+The defaults continue from [the 300-sector archive after the 12-sector pilot](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49833389697).
 The first pass over all owners must already have finished. These are
 inspection layers. Production geometry and appearance do not change.
 
@@ -13,7 +13,9 @@ inspection layers. Production geometry and appearance do not change.
    page and selection budgets, and neural inference budget. Batches are
    one-based, with up to 12 owner sectors. Order favors owners with fewer
    adaptive passes, then saturated inventories, owners without any tint,
-   and more remaining targets.
+   and more remaining targets. An owner with outstanding unselected
+   triples can advance by one pass and wins ties at that level. This
+   adjustment cannot apply on consecutive attempts for that owner.
 2. Select first and count on the same queue. Set live to measure. Four
    workers divide the selected owners. The defaults cap one batch at
    288 photo selections, 1,152 inventory pages and 144 neural inferences.
@@ -30,14 +32,19 @@ inspection layers. Production geometry and appearance do not change.
 
 ## Photo recovery and color confidence
 
-Run 49814511158 has 9,345 measured street segments out of 47,538.
-The next queue includes 38,192 missing colors and 7,703 limited colors.
-A measured wall without confirmed frontage stays protected. These counts
-are calculated from the inputs on every run. For a live diagnostic pilot
-on main, use the first batch (`first=1`, `count=1`, `live=true`). It
-includes all five previously truncated sectors. Review the results before
-committing to a larger survey. Rebuild the queue from the result before
-planning another independent pass.
+Run 49833389697 added 27 measured colors to run 49814511158, reaching
+9,372 measured street segments out of 47,538. The queue includes 38,165
+missing colors and 7,728 limited colors. A measured wall without confirmed
+frontage stays protected. These counts are calculated from the inputs
+on every run. Use the first batch on main (`first=1`, `count=1`,
+`live=true`) to test the new allocation rule. Rebuild from the result
+before planning another independent pass.
+
+The pilot recorded 17 limited walls with feasible but unselected triples.
+At the default budgets the next batch includes all three affected owners
+(`x-15_y-11` with 8, `x-15_y-12` with 7 and `x-16_y-12` with 2).
+These are opportunities. The archived survey does not contain the
+rejected inventory and some frames may now be excluded by history.
 
 - Ordinary searches stop at 48 pages and depth four. A previously
   truncated inventory can use up to 96 pages by default and depth five.
@@ -52,6 +59,15 @@ planning another independent pass.
   sampled candidates and up to 16 extra independent triples of adjacent
   captures in date and position order. This protects short bursts that
   uniform sampling might otherwise split. The download cap is unchanged.
+- Only previous `checks.notSelected` outcomes still in the limited target
+  set enter `search[owner].priority`. After history and visibility filters,
+  build the ordinary selection first. If a priority triple is still
+  available and missed, try a second allocation on the same inventory
+  and initial pairs. Rank triples by additional priority walls per new
+  frame before ordinary gain. Switch only for more priority walls with
+  no drop in either predicted missing-wall pair count or total limited-wall
+  triple count. Individual walls can change. Only the winning selection
+  is downloaded. Actual calibrated samples still decide every result.
 - A check uses three new calibrated images, each at least two metres from
   the others, within 90 days of each other, on or after the latest dated
   original source. Consider all measured frames (up to 48). Prefer
@@ -92,6 +108,16 @@ retroactively.
 | `skipped` | Breakdown of the skipped subset from each sector's existing `skipped` counters. Do not add these to the inventory count. |
 | `missing` | One outcome per missing target. Distinguishes no samples, a single view, insufficient separation, color rejection and successful measurement. |
 | `checks` | One outcome per limited target. Sector records map wall IDs to outcomes. The review counts outcomes across processed owners. |
+
+When priority targets are present, compare `review.diagnostics.priority`
+across the same batch. `planned` counts previous misses still eligible,
+`available` counts those with a triple in the bounded search or either
+retained selection, `baseline` and `selected` count estimated coverage
+before and after allocation. `confirmed` counts actual successful checks
+on the planned walls. Full 3-D sampling can find walls missed by estimated
+visibility. Only the latter measurement can raise confidence.
+
+For sectors with zero selections see the [complementary source audit](regional-photo-sources.md).
 
 For a failed check, inspect available views and dates first. If fewer
 than three samples reach a wall, use the heading and visibility estimates

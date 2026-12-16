@@ -103,3 +103,44 @@ class Funnel(unittest.TestCase):
                                 ([sample(1),sample(2)], "colorRejected")):
             self.assertEqual(diagnostics.missing_reason(samples,False), reason)
         self.assertEqual(diagnostics.missing_reason([sample(1),sample(2)],True), "measured")
+
+
+class Allocation(unittest.TestCase):
+    def select(self, *, priority=("A",), excluded=(), shared=False, stale=False, reverse=False):
+        # One missing pair and room for just one more triple. B wins the
+        # ordinary tie-break on image IDs. C can share B's entire triple.
+        images = {str(i):dict(n=i, computed_compass_angle=0,
+                              captured_at=STAMP-(DAY if i==2 and stale else 0))
+                  for i in (reversed(range(8)) if reverse else range(8))}
+        checks = {i:dict(limited(), wallId=wid) for i,wid in enumerate("ABC")}
+        trace = diagnostics.Trace()
+
+        def visible(item, *_):
+            if item["n"] < 2:
+                return {3}
+            if item["n"] < 5:
+                return {0}
+            return {1,2} if shared else {1}
+
+        with patch.object(views.survey, "location", side_effect=lambda x:(3*x["n"],0)), \
+             patch.object(views.world_grid, "tile_id", return_value="s"), \
+             patch.object(views.survey, "visible_candidates", side_effect=visible):
+            keys, pairs = views.select(images, set(excluded), {"s"}, None, None, 5, checks,
+                                       trace=trace, priority=priority)
+        self.assertEqual(pairs, 1)
+        return keys, trace.priority
+
+    def test_recover_one_triple_without_losing_the_missing_pair(self):
+        self.assertEqual(self.select(priority=())[0], list("01567"))
+        expected = (list("01234"), dict(available=1, baseline=0, selected=1))
+        self.assertEqual(self.select(), expected)
+        self.assertEqual(self.select(reverse=True), expected)
+
+    def test_history_and_date_can_erase_a_prior_opportunity(self):
+        expected = (list("01567"), dict(available=0, baseline=0, selected=0))
+        self.assertEqual(self.select(excluded=["2"]), expected)
+        self.assertEqual(self.select(stale=True), expected)
+
+    def test_no_trade_of_two_checks_for_one(self):
+        self.assertEqual(self.select(shared=True), (list("01567"), dict(available=1, baseline=0, selected=0)))
+        self.assertEqual(self.select(priority=("B",)), (list("01567"), dict(available=1, baseline=1, selected=1)))
