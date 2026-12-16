@@ -28,6 +28,7 @@ import { Ground, loadCity } from './data.js';
 import { buildBalconies, buildBuildings, buildClouds, buildFillerCity, fillerTrees, buildSea, buildStreets, buildSurroundings, buildTerrain, toThree } from './world.js';
 import { lampHeads, buildProps } from './props.js';
 import { drivingAudio } from './driving-audio.mjs';
+import { OnFoot } from './on-foot.mjs';
 import { Car, Drone, Input } from './player.js';
 import { carMaterials, loadCarModels, setCarLightsNight } from './cars.js';
 import { Traffic, TrafficLights } from './traffic.js';
@@ -269,13 +270,23 @@ function buildMinimap(ground, onPick) {
     const r = canvas.getBoundingClientRect();
     onPick(((e.clientX - r.left) / r.width - 0.5) * ground.w, (0.5 - (e.clientY - r.top) / r.height) * ground.h);
   });
-  let oldX,oldY,oldYaw;
-  return (x, y, yaw) => {
-    if (img.complete && x===oldX && y===oldY && yaw===oldYaw) return;
-    if (img.complete) { oldX=x; oldY=y; oldYaw=yaw; }
+  let oldX,oldY,oldYaw,oldParked;
+  return (x, y, yaw, parked) => {
+    if (img.complete && x===oldX && y===oldY && yaw===oldYaw && parked===oldParked) return;
+    if (img.complete) { oldX=x; oldY=y; oldYaw=yaw; oldParked=parked; }
     const W = canvas.width, H = canvas.height;
     ctx.clearRect(0, 0, W, H);
     if (img.complete) ctx.drawImage(img, 0, 0, W, H);
+    if (parked) {
+      ctx.save();
+      ctx.fillStyle = '#1689cd';
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc((parked.x / ground.w + .5) * W, (.5 - parked.y / ground.h) * H, 7, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
     const px = (x / ground.w + 0.5) * W, py = (0.5 - y / ground.h) * H;
     ctx.save();
     ctx.translate(THREE.MathUtils.clamp(px, 4, W - 4), THREE.MathUtils.clamp(py, 4, H - 4));
@@ -476,6 +487,9 @@ async function main() {
     location.assign(url.href);
   });
   const car = new Car(ground, scene, models[vehicle], vehicle);
+  const foot = IS_MOBILE ? null : new OnFoot(car, city.arrays, scene);
+  const interactionHint = document.getElementById('interaction');
+  let message = '', messageUntil = 0;
   let mode = 'drone';
   traffic.attachPlayer(car, propSet.parked);
   const tallest = city.buildings.reduce((best, b, i) => (b[1] > best.h ? { h: b[1], i } : best), { h: 0, i: 0 });
@@ -533,8 +547,33 @@ async function main() {
     ui.timeLabel.textContent = `${String(hh).padStart(2, '0')}:${String(mm % 60).padStart(2, '0')}`;
   }
 
-  function setMode(m) {
+  function selectMode(m) {
     mode = m;
+    document.documentElement.dataset.mode = mode;
+    ui.mode.textContent = mode !== 'drone' ? '🚁 Dron (C)' : car.parked ? 'A pie (C)' : '🚗 Auto (C)';
+    messageUntil = 0;
+    input.consumeLook();
+    input.wheel = 0;
+    log('mode', m);
+  }
+
+  function setMode(m) {
+    foot?.camera.cancel();
+    if (car.parked) {
+      // A drone excursion leaves the driver and the car where they were.
+      if (m === 'drone') {
+        const { pos, heading } = foot.walker;
+        drone.place(pos.x, pos.y, pos.z + 25);
+        drone.yaw = heading;
+        foot.avatar.mesh.visible = true;
+      } else {
+        foot.camera.reset(camera, foot.walker);
+        m = 'walk';
+      }
+      selectMode(m);
+      return;
+    }
+    selectMode(m);
     if (m === 'car') {
       // drop the car on the nearest road point in front of the drone
       let best = null;
@@ -551,20 +590,51 @@ async function main() {
       drone.place(car.pos.x, car.pos.y, Math.max(drone.pos.z, car.z + 25));
       drone.yaw = car.heading;
     }
-    ui.mode.textContent = m === 'car' ? '🚁 Dron (C)' : '🚗 Auto (C)';
-    log('mode', m);
+  }
+
+  function interact() {
+    if (!foot || mode === 'drone') return;
+    const entering = mode === 'walk';
+    const reason = entering ? foot.enter(camera) : foot.exit(camera, input);
+    if (reason) {
+      message = reason;
+      messageUntil = elapsed + 2;
+      return;
+    }
+    traffic.walker = entering ? null : foot.walker;
+    selectMode(entering ? 'car' : 'walk');
+    sound?.door(entering);
+  }
+
+  function updatePrompt() {
+    let text = '';
+    if (elapsed < messageUntil) text = message;
+    else if (mode === 'car' && foot.stopped) text = 'F · Bajar del auto';
+    else if (mode === 'walk') {
+      const {x,y} = foot.walker.pos;
+      const distance = Math.hypot(x-car.pos.x, y-car.pos.y);
+      if (distance > 4) text = 'Auto a ' + Math.round(distance) + ' m · Punto azul en el mapa';
+      else text = foot.canEnter() ? 'F · Subir al auto' : 'Acercate a una puerta delantera';
+    }
+    if (interactionHint.textContent !== text) interactionHint.textContent = text;
   }
 
   const minimap = buildMinimap(ground, (x, y) => {
-    if (mode === 'car') setMode('drone');
+    if (mode !== 'drone') setMode('drone');
     drone.place(x, y, Math.max(ground.heightAt(x, y), ground.roofAt(x, y), 0) + 60);
   });
 
-  ui.mode.addEventListener('click', () => setMode(mode === 'car' ? 'drone' : 'car'));
+  ui.mode.addEventListener('click', () => setMode(mode === 'drone' ? 'car' : 'drone'));
   ui.time.addEventListener('input', () => { liveClock = false; setHour(Number(ui.time.value)); });
   ui.night.addEventListener('click', () => { liveClock = false; setHour(atmosphere.night > 0.5 ? 12 : 21.5); });
   addEventListener('keydown', (e) => {
-    if (e.code === 'KeyC') setMode(mode === 'car' ? 'drone' : 'car');
+    if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input,select,textarea')) return;
+    // A toolbar click can leave its button focused. Space is jump/brake
+    // while playing, even after switching cameras with the mouse.
+    if (e.code === 'Space' && !document.getElementById('loading') && mode !== 'drone')
+      e.preventDefault();
+    if (e.code === 'KeyF' && !document.getElementById('loading')) interact();
+    if (e.code === 'KeyC') setMode(mode === 'drone' ? 'car' : 'drone');
     if (e.code === 'KeyN') ui.night.click();
   });
   // phones: on-screen joystick and buttons
@@ -603,9 +673,13 @@ async function main() {
     if(timing) statsPanel.start(TEST_MODE?0:wallDt);
     elapsed += dt;
     canopyTime.value=elapsed;
-    const player = mode === 'car' ? car : drone;
-    player.update(dt, input);
-    player.applyCamera(camera, dt);
+    const player = mode === 'walk' ? foot.walker : mode === 'car' ? car : drone;
+    if (mode === 'walk') foot.update(camera, dt, input);
+    else {
+      player.update(dt, input);
+      player.applyCamera(camera, dt);
+      if (mode === 'car') foot?.camera.blendCar(camera, car, dt);
+    }
     sound?.update(player, dt);
     camera.updateMatrixWorld();
     const jump = camera.position.distanceTo(lastCull) > 15;
@@ -646,9 +720,10 @@ async function main() {
       composer.render(dt);
       light?.end();
     } else renderer.render(scene, camera);
-    const yaw = mode === 'car' ? car.heading : drone.yaw;
-    minimap(player.pos.x, player.pos.y, yaw);
-    const status = mode === 'car' ? `${Math.round(car.speedKmh)} km/h` : `${Math.round(drone.pos.z - Math.max(ground.heightAt(drone.pos.x, drone.pos.y), 0))} m · vel ${Math.round(drone.speed)}`;
+    const yaw = mode === 'walk' ? foot.camera.yaw : mode === 'car' ? car.heading : drone.yaw;
+    minimap(player.pos.x, player.pos.y, yaw, car.parked ? car.pos : null);
+    if (foot) updatePrompt();
+    const status = mode === 'walk' ? 'A pie' : mode === 'car' ? `${Math.round(car.speedKmh)} km/h` : `${Math.round(drone.pos.z - Math.max(ground.heightAt(drone.pos.x, drone.pos.y), 0))} m · vel ${Math.round(drone.speed)}`;
     if (ui.hud.textContent!==status) ui.hud.textContent=status;
     if(timing) statsPanel.finish();
   }
@@ -702,7 +777,21 @@ async function main() {
       width:renderer.domElement.width,height:renderer.domElement.height}),
     dbg: () => { const s = atmosphere.sun; return { pos: s.position.toArray().map(Math.round), tgt: s.target.position.toArray().map(Math.round), cam: [s.shadow.camera.left, s.shadow.camera.far, s.shadow.camera.projectionMatrix.elements[0]], map: !!s.shadow.map, int: s.intensity, cast: s.castShadow, enabled: renderer.shadowMap.enabled, type: renderer.shadowMap.type }; },
   };
-  if (TEST_MODE) { document.getElementById('loading').remove(); frame(0.016); window.appReady = true; return; }
+  document.documentElement.dataset.mode = mode;
+  if (TEST_MODE) {
+    window.app.onFoot = (seconds = 0) => {
+      for (let i = 0; i < Math.round(seconds * 60) && mode === 'walk'; i++)
+        foot.update(camera, 1/60, input);
+      const w = foot?.walker;
+      return { mode, car: car.pos.toArray(), heading: car.heading, parked: !!car.parked,
+        pos: w && {...w.pos}, speed: w?.speed, grounded: w?.grounded, yaw: foot?.camera.yaw,
+        visible: !!foot?.avatar?.mesh.visible, canEnter: !!foot?.canEnter() };
+    };
+    document.getElementById('loading').remove();
+    frame(0.016);
+    window.appReady = true;
+    return;
+  }
   // the scene renders behind the start screen (shaders compile while the player reads the controls); Play
   // (or Enter) opens it
   let lastTime;

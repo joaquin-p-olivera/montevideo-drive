@@ -88,3 +88,23 @@ test('lane centre remains continuous where the road tangent changes', () => {
     assert.ok(Math.hypot(car.body.x - x, car.body.y - y) < 0.3);
   }
 });
+
+test('traffic waits for a walker while the unattended car stays parked', () => {
+  const sim = road(1);
+  sim.player.mesh.visible = true;
+  sim.player.parked = true;
+  const [car] = sim.cars;
+  sim.walker = {
+    pos: {x: 35, y: -2}, heading: 0,
+    vehicleShape: {half: .31, width: .31, radius: .44},
+  };
+  for (let i = 0; i < 300; i++) sim.update(1/30, i/30);
+  assert.equal(car.v, 0);
+  assert.ok(playerAhead(car.body, sim.walker).gap > 1.3);
+  sim.walker.pos.y = 8;
+  for (let i = 300; i < 600; i++) sim.update(1/30, i/30);
+  assert.ok(car.s > 55);
+  assert.equal(car.v, 0);
+  assert.equal(sim.player.v, 0);
+  assert.ok(playerAhead(car.body, sim.player).gap > 1.3);
+});

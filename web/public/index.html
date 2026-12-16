@@ -30,6 +30,10 @@
   #mapbox { right: 12px; bottom: 12px; padding: 6px; }
   #minimap { display: block; width: 130px; height: 286px; border-radius: 6px; cursor: crosshair; }
   #hud { right: 12px; top: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+  #interaction { left: 50%; bottom: 24px; transform: translateX(-50%); pointer-events: none;
+    color: #fff; font-size: 14px; font-weight: 600; border: 1px solid #ffffff24;
+    padding: 9px 16px; background: rgba(12,18,25,.87); text-align: center; }
+  #interaction:empty { display: none; }
   #hud-speed { font-size: 18px; font-weight: 650; }
   #fps { color: var(--muted); font-size: 12px; background: none; border: 0; padding: 0; }
   #fps:hover, #fps[aria-expanded=true] { color: var(--accent); }
@@ -98,14 +102,20 @@
       <p><kbd>H</kbd> bocina</p>
     </section>
     <section class="keys" style="grid-column: 1 / -1">
+      <h2>A pie</h2>
+      <p><kbd>F</kbd> bajar con el auto detenido o subir junto a una puerta delantera</p>
+      <p><kbd>WASD</kbd> caminar · <kbd>Shift</kbd> correr · <kbd>Espacio</kbd> saltar</p>
+      <p>Arrastrá para girar la cámara y usá la rueda para acercarte.</p>
+    </section>
+    <section class="keys" style="grid-column: 1 / -1">
       <h2>General</h2>
-      <p><kbd>C</kbd> cambiar entre dron y auto · <kbd>N</kbd> día / noche · clic en el minimapa para ir a un lugar · <kbd>F3</kbd> rendimiento</p>
+      <p><kbd>C</kbd> alternar dron y jugador · <kbd>N</kbd> día / noche · clic en el minimapa para ir a un lugar · <kbd>F3</kbd> rendimiento</p>
     </section>
     <section class="touch">
       <h2>Controles táctiles</h2>
       <p>Joystick a la izquierda para moverte; arrastrá en el resto de la pantalla para mirar.</p>
       <p>Botones a la derecha: <b>▲ ▼</b> subir y bajar el dron, <b>Freno</b> y <b>Rápido</b>.</p>
-      <p>Arriba: cambiar entre dron y auto, día / noche. Tocá el minimapa para ir a un lugar.</p>
+      <p>Arriba: alternar dron y jugador, día / noche. Tocá el minimapa para ir a un lugar.</p>
     </section>
   </div>
 </div></div>
@@ -136,6 +146,7 @@
   <dl></dl>
   <small>CPU incluye el envío de comandos. GPU usa muestras diferidas. La memoria JS es aproximada.</small>
 </aside>
+<div id="interaction" class="panel"></div>
 <div id="mapbox" class="panel"><canvas id="minimap" width="200" height="440"></canvas></div>
 <script>window.BUILD_ID = "dev";</script>
 <script src="./app.js?v=dev"></script>
