@@ -421,6 +421,10 @@ async function main() {
   scene.add(...palms);
   scene.add(...buildHouses(pruneSolanoHouses(props.houses, surveyed, ground)));
 
+  if (ULTRA && params.get("riveraLab")) {
+    const { riveraLab } = await import("./rivera-lab/index.js");
+    await riveraLab(scene,params);
+  }
   const reflectRain=ULTRA && rainMirror(scene,camera,ground,
     scene.children.filter(o=>o!==sea && o!==closeSun && o!==terrainMesh));
   attachFog(scene);
