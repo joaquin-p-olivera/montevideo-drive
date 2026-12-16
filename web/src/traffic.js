@@ -1,3 +1,4 @@
+import { createLeaderFinder } from './traffic-kernel.mjs';
 import { findLeaders, followingLimit } from './following.mjs';
 import { vehicleBody, playerAhead, impactSpeed, trafficContact } from './vehicle-contact.mjs';
 import { wheelPose } from './wheel-contact.js';
@@ -351,6 +352,7 @@ export class Traffic {
       this.meshes.push(mesh);
       this.cars.push(bus);
     }
+    this.resolveLeaders = createLeaderFinder(findLeaders);
     this.leaders = new Int32Array(this.cars.length);
     this.positions = new Float64Array(this.cars.length);
     this.speeds = new Float64Array(this.cars.length);
@@ -385,7 +387,7 @@ export class Traffic {
   update(dt, t, eye) {
     // Read a common snapshot so a leader updating first (or changing
     // edge) cannot change its follower's decision within the same frame.
-    const leaders = findLeaders(this.cars, this.leaders);
+    const leaders = this.resolveLeaders(this.cars, this.leaders);
     for (let i = 0; i < this.cars.length; i++) {
       this.positions[i] = this.cars[i].s;
       this.speeds[i] = this.cars[i].v;
