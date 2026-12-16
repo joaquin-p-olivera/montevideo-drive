@@ -1,10 +1,11 @@
-# F5-01 · Player car experiment
+# F5-01 · Desktop player physics
 
 From web/, run `npm ci && npm run build` and `npm run serve`. Open the same route
-with and without `?physics=rapier` (or append `&physics=rapier` to an existing
-query). Wait for `document.documentElement.dataset.physics` to be `rapier`.
-The default route does not request the pilot. With the option set, the
-status is `loading` during initialization and `fallback` if it fails. Block
+on a desktop browser. The game defaults to Rapier there. Use `?physics=js`
+to compare with the lightweight model or `?physics=rapier` to force the full
+model on any device. Mobile keeps its previous default. Check
+`document.documentElement.dataset.physics` for `rapier`, `js`, `loading` or
+`fallback` (failed startup or a module download taking over 10 seconds). Block
 `rapier-pilot.mjs*` in DevTools and reload to verify JS recovery. The compat
 module embeds WASM; the separate module is relative to the Pages directory
 and keyed by BUILD_ID. Rebuild it with `npm run build:pilot` after edits
@@ -23,10 +24,9 @@ flat ground at 120 Hz. Per-step p50 and p95 include JS calls into WASM.
 The JS reference has simpler dynamics. Sub-microsecond timings can be
 close to timer overhead. These numbers do not measure frame rate.
 
-Before selecting a default, repeat both modes on physical PC and Mac GPUs.
+For regression checks, repeat both modes on physical PC and Mac GPUs.
 Use the same scene, viewport, weather, traffic, inputs and camera, with
 several warm runs and a cold load. Record revision, browser, machine, load
 time, memory, frame p50/p95, FPS and input latency separately. Compare
 stopping distance, turning response, sliding, kerb recovery and idle drift.
-Keep the current default unless handling or total performance improves
-reliably without regressions.
+Compare against the established dry-road baseline before retuning the car.

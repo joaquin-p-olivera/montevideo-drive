@@ -32,7 +32,7 @@ jobs:
       - run: PYTHONPATH=pipeline python -m unittest discover -s pipeline/pbr_tests -v
       - name: Restore certified archive
         id: restore
-        if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/de-facade-details')
+        if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/de-facade-weathering')
         uses: actions/download-artifact@v4
         with:
           name: certified-world-backup
@@ -63,12 +63,38 @@ jobs:
           fi
           python pipeline/regional_pbr_details.py --lab data/lab/facades.json --context "$context" --out data/details
           PYTHONPATH=pipeline python pipeline/pbr_tests/check_details.py data/lab data/details
+      - name: Check multi-view facade cues in memory
+        if: steps.restore.outcome == 'success'
+        env:
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: |
+          python pipeline/regional_pbr_survey.py --world data/world --details data/details/facades.json --observations data/evidence/observations.json --out data/survey.json
+      - name: Fit equipment and weather the near LOD
+        if: steps.restore.outcome == 'success'
+        run: |
+          python pipeline/regional_pbr_finish.py --details data/details/facades.json --survey data/survey.json --out data/finish
+          PYTHONPATH=pipeline python pipeline/pbr_tests/check_details.py data/details data/finish
       - name: Verify every GLB and triangle range
         if: steps.restore.outcome == 'success'
         run: |
           npm install --prefix data/check --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
           NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/lab
           NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/details
+          NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/finish
+      - name: Switch LODs in Three.js and check cut outlines and thresholds
+        if: steps.restore.outcome == 'success'
+        run: |
+          npm ci --prefix web --ignore-scripts --no-audit --no-fund
+          python -m pip install playwright
+          CHROMIUM_PATH=$(command -v google-chrome) python pipeline/pbr_tests/check_lod.py data/finish
+      - if: steps.restore.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: regional-facade-finish
+          path: |
+            data/finish
+            data/survey.json
+          retention-days: 14
       - if: steps.restore.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:

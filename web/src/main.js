@@ -1,5 +1,6 @@
 import { diagnostics } from './diagnostics.js';
 import { loadPanels } from './panels.js';
+import { useRapier } from './physics-mode.mjs';
 import { solanoWalk } from './solano-walk.js';
 import { roadSampler } from './wheel-contact.js';
 import { treeTextures } from './tree-textures.js';
@@ -458,11 +459,29 @@ async function main() {
 
   const input = new Input(renderer.domElement);
   const drone = new Drone(ground);
-  const car = new Car(ground, scene, models.sedan);
+  const requestedVehicle = params.get('vehicle');
+  const vehicle = ['sedan', 'suv', 'van', 'hatch'].includes(requestedVehicle) && models[requestedVehicle]
+    ? requestedVehicle : 'sedan';
+  document.documentElement.dataset.vehicle = vehicle;
+  const vehicleMenu = document.getElementById('vehicle');
+  vehicleMenu.value = vehicle;
+  vehicleMenu.hidden = IS_MOBILE;
+  for (const option of vehicleMenu.options) option.disabled = !models[option.value];
+  vehicleMenu.addEventListener('change', () => {
+    const url = new URL(location.href);
+    url.searchParams.set('vehicle', vehicleMenu.value);
+    location.assign(url.href);
+  });
+  const car = new Car(ground, scene, models[vehicle], vehicle);
   let mode = 'drone';
+  traffic.attachPlayer(car, propSet.parked);
   const tallest = city.buildings.reduce((best, b, i) => (b[1] > best.h ? { h: b[1], i } : best), { h: 0, i: 0 });
   const T = city.tallest || { x: 0, y: 250, top: 40 };
   drone.place(T.x + 160, T.y - 520, 75, T.x, T.y, T.top * 0.5);
+
+  // Settle the controller before enabling input, including the test hooks.
+  if (useRapier(params, IS_MOBILE)) await car.loadPilot();
+  else document.documentElement.dataset.physics = 'js';
 
   const ui = {
     mode: document.getElementById('btn-mode'), time: document.getElementById('time'), timeLabel: document.getElementById('time-label'),
@@ -486,6 +505,7 @@ async function main() {
   function setHour(h) {
     currentHour=h;
     atmosphere.setHour(h);
+    car.wet = atmosphere.climate.rain;
     light?.reset();
     clouds.visible=!ULTRA || atmosphere.night>.98;
     const n = atmosphere.night;

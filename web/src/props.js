@@ -1,3 +1,4 @@
+import { vehicleBody } from './vehicle-contact.mjs';
 import { wheelPose } from './wheel-contact.js';
 import { animateCrown } from './canopy.js';
 import { orientParked, blocksBusStop } from './street-rules.js';
@@ -440,13 +441,20 @@ function buildBoxes(items, geo, mat) {
   return mesh;
 }
 
-export function buildParkedCars(cars, models, stops = [], ground) {
+export function buildParkedCars(cars, models, stops = [], ground, parked) {
   const allowed = c => clearVerdiApproach(c) && !blocksBusStop(c, stops);
   const names = CAR_MODELS.filter((n) => n !== 'taxi' && models[n]);
-  if (!names.length) return buildCars(cars.filter(allowed));
+  if (!names.length) {
+    const visible = cars.filter(allowed);
+    for (const [x, y, , heading] of visible) parked?.push(vehicleBody(x, y, heading));
+    return buildCars(visible);
+  }
   const byModel = new Map(names.map((n) => [n, []]));
   cars.forEach((c, i) => {
-    if (allowed(c)) byModel.get(names[(i * 7 + c[4]) % names.length]).push(c);
+    if (!allowed(c)) return;
+    const name = names[(i * 7 + c[4]) % names.length];
+    byModel.get(name).push(c);
+    parked?.push(vehicleBody(c[0], c[1], c[3], name));
   });
   const meshes = [];
   for (const [name, list] of byModel) {
@@ -493,13 +501,14 @@ export function buildProps(props, ground, models = {}, signals = [], detail) {
   for (const sx of [-0.7, 0.7]) for (const sz of [-0.45, 0.45]) cParts.push(tint(new THREE.CylinderGeometry(0.08, 0.08, 0.07, 10).rotateX(Math.PI / 2).translate(sx, 0.08, sz), [0.05, 0.05, 0.05]));
   const container = mergeGeometries(cParts);
   const stops = buildBusStops(props.stops);
+  const parked = [];
   const meshes = [
     ...buildTrees(pruneTrees(props.trees, signals), props.species,detail),
     ...lamps.meshes,
-    ...buildParkedCars(orientParked(props.cars,props.network || []), models, props.stops, ground),
+    ...buildParkedCars(orientParked(props.cars,props.network || []), models, props.stops, ground, parked),
     buildBoxes(props.containers, container, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.55 })),
     ...stops.meshes,
   ];
   console.info('[props] trees', props.trees.length, '(before pruning)', 'lamps', props.lamps.length, 'cars', props.cars.length);
-  return { meshes, setNight(f) { lamps.setNight(f); stops.setNight(f); carTailMat.emissiveIntensity = 0.6 * f; carLampMat.emissiveIntensity = 0.3 * f; setCarLightsNight(f); } };
+  return { meshes, parked, setNight(f) { lamps.setNight(f); stops.setNight(f); carTailMat.emissiveIntensity = 0.6 * f; carLampMat.emissiveIntensity = 0.3 * f; setCarLightsNight(f); } };
 }

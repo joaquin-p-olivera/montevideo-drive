@@ -1,17 +1,25 @@
 import { nextCarSpeed } from './car-speed.mjs';
 
 const STEP = 1 / 120;
-const MASS = 1300; // kg
 const G = 9.81;
 const HEIGHT = 0.52; // centre of mass above road at rest, metres
-const SPRING = 38000; // N/m per wheel
-const DAMPER = 3500; // N s/m
-const REST = HEIGHT + MASS * G / (4 * SPRING);
-const angle = (steer, v) => (0.43 * steer) / (1 + (v / 8) ** 2);
+
+// Gameplay tuning, not manufacturer specifications. Mass in kg, spring and
+// damper per wheel in N/m and N s/m, steering lock in radians and rate in 1/s.
+const profiles = {
+  sedan: { mass: 1300, spring: 38000, damper: 3500, lock: 0.43, rate: 6 },
+  suv:   { mass: 1700, spring: 44000, damper: 4200, lock: 0.40, rate: 5 },
+  van:   { mass: 2050, spring: 49000, damper: 5100, lock: 0.37, rate: 4 },
+  hatch: { mass: 1050, spring: 33500, damper: 3000, lock: 0.46, rate: 7 },
+};
 
 // East, north, up. The road triangles are already indexed by the game:
 // sample them directly instead of duplicating the city in the WASM heap.
-export function createDrive(RAPIER, ground, axles = [1.3, 0.72]) {
+export function createDrive(RAPIER, ground, axles = [1.3, 0.72], vehicle = 'sedan') {
+  const profile = Object.prototype.hasOwnProperty.call(profiles, vehicle) ? profiles[vehicle] : profiles.sedan;
+  const { mass: MASS, spring: SPRING, damper: DAMPER, lock, rate } = profile;
+  const REST = HEIGHT + MASS * G / (4 * SPRING);
+  const angle = (steer, v) => (lock * steer) / (1 + (v / 8) ** 2);
   const [a, b] = axles;
   const world = new RAPIER.World({ x: 0, y: 0, z: -G });
   world.timestep = STEP;
@@ -47,11 +55,11 @@ export function createDrive(RAPIER, ground, axles = [1.3, 0.72]) {
     state = { x, y, heading, v, steer, contacts: 0, suspensionZ: z, wheelAngle: angle(steer, v) };
   }
 
-  function step({ throttle, steerIn, brake, boost }) {
+  function step({ throttle, steerIn, brake, boost, handbrake = false, wet = 0 }) {
     const { x, y, z } = body.translation();
     const q = body.rotation(), vel = body.linvel(), omega = body.angvel();
     const c = Math.cos(state.heading), s = Math.sin(state.heading);
-    const steer = state.steer + (steerIn - state.steer) * (6 * STEP);
+    const steer = state.steer + (steerIn - state.steer) * (rate * STEP);
     const wheelAngle = angle(steer, state.v);
     const patches = sample(x, y, c, s);
     const [fl, fr, rl, rr] = patches.map(p => p.z);
@@ -74,7 +82,15 @@ export function createDrive(RAPIER, ground, axles = [1.3, 0.72]) {
 
     // Match the arcade drivetrain on level roads. A downhill grade assists
     // propulsion, but auto-hold and the speed governor still apply.
-    const target = nextCarSpeed(state.v, STEP, throttle, brake, boost);
+    // Rear brake pressure and grip recover over several fixed steps.
+    const previous = state.pressure ?? 0;
+    const pressure = previous + ((handbrake ? 1 : 0) - previous) * STEP * (handbrake ? 10 : 9);
+    const grip = 1 - 0.32 * Math.min(1, Math.max(0, wet));
+    // During a slide, bias grip back to the rear as the driver releases X.
+    // This opposes excess yaw without forcing heading or lateral velocity.
+    const rearSlip = Math.abs(vel.y * c - vel.x * s - omega.z * a);
+    const recovery = (1 - pressure) * Math.min(1, Math.max(0, rearSlip - 0.7) / 2);
+    const target = nextCarSpeed(state.v, STEP, handbrake ? 0 : throttle, brake, boost);
     let accel = (target - state.v) / STEP;
     if (Math.abs(state.v) > 0.05 && !brake) {
       const limit = boost ? 33 : Math.max(19, state.v - 2.5 * STEP);
@@ -88,11 +104,17 @@ export function createDrive(RAPIER, ground, axles = [1.3, 0.72]) {
       const fx = Math.cos(state.heading + turn), fy = Math.sin(state.heading + turn);
       const vx = vel.x - omega.z * p.dy, vy = vel.y + omega.z * p.dx;
       const slip = vy * fx - vx * fy;
-      // Combined tyre budget. Longitudinal grip keeps the game's strong
-      // arcade brake, lateral stiffness tapers as the wheel unloads.
-      const drive = accel * MASS / totalLoad;
-      const lateral = -slip * 2.2 - (Math.abs(state.v) > 0.05 ? bank : 0);
-      const scale = p.load / Math.max(1, Math.hypot(drive / 2.35, lateral / 1.15));
+      // A locked rear axle sheds cornering force. Let the service brake
+      // take precedence and never brake through zero into reverse.
+      const rear = p.u < 0 ? pressure : 0;
+      const drag = brake ? 0 : Math.sign(target) * Math.min(Math.abs(target) / STEP, 1.65 * G * rear);
+      const drive = (accel - drag) * MASS / totalLoad;
+      // Combined tyre budget with progressive breakaway beyond peak grip.
+      const slide = Math.max(0, Math.abs(slip) - 0.55 * grip);
+      const axleGrip = p.u < 0 ? 1 - rear * 0.6 : 1 - recovery * 0.48;
+      const cornerGrip = grip * axleGrip * (1 - 0.18 * slide / (slide + 2));
+      const lateral = -slip * 2.2 * cornerGrip - (Math.abs(state.v) > 0.05 ? bank : 0);
+      const scale = p.load / Math.max(1, Math.hypot(drive / (2.35 * grip), lateral / (1.15 * cornerGrip)));
       // Apply at the suspension roll centre to limit arcade brake dive.
       body.applyImpulseAtPoint({
         x: (drive * fx - lateral * fy) * scale * STEP,
@@ -106,7 +128,7 @@ export function createDrive(RAPIER, ground, axles = [1.3, 0.72]) {
     const diff = yaw - state.heading;
     const heading = state.heading + Math.atan2(Math.sin(diff), Math.cos(diff));
     const v = speed.x * Math.cos(heading) + speed.y * Math.sin(heading);
-    state = { x: pos.x, y: pos.y, heading, v, steer, wheelAngle, contacts, suspensionZ: pos.z };
+    state = { x: pos.x, y: pos.y, heading, v, steer, wheelAngle, contacts, pressure, suspensionZ: pos.z };
   }
 
   return {

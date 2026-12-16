@@ -15,7 +15,7 @@ ROUGHNESS = {"brick": .82, "plaster": .78, "concrete": .86, "metal": .38, "glass
 
 
 @lru_cache(maxsize=None)
-def textures(material):
+def textures(material, aged=False):
     """Generate seamless noise, running bond and grain in a one-metre square."""
     size = 256
     rng = np.random.default_rng(5382)
@@ -43,12 +43,21 @@ def textures(material):
     elif material in ("glass", "metal"):
         detail *= .1
         depth_mm *= .02
+    # Periodic fine-scale flaking and vertical wash, shared by near masonry.
+    erosion = np.zeros_like(cloud)
+    if aged and material in ("plaster","brick","concrete"):
+        streaks = gaussian_filter(grain, (17,1.5), mode="wrap")
+        streaks /= streaks.std()
+        erosion = np.clip((cloud+.58*grain+.38*streaks-1.77)*1.7, 0, 1)
+        detail -= .095*erosion + .019*np.maximum(0,streaks)
+        depth_mm -= .78*erosion
     base = np.repeat((.955+detail)[..., None], 3, axis=2)
+    base[:,:,2] -= .035*erosion
     def slope(axis):
         return (np.roll(depth_mm, 1, axis)-np.roll(depth_mm, -1, axis))*size/(2000*PERIOD)
     normal = np.stack([slope(1), slope(0), np.ones_like(cloud)], axis=2)
     normal /= np.linalg.norm(normal, axis=2, keepdims=True)
-    orm = np.stack([1-.28*joint, ROUGHNESS[material]-.45*detail,
+    orm = np.stack([1-.28*joint-.13*erosion, ROUGHNESS[material]-.45*detail+.035*erosion,
                     np.full_like(cloud, .9 if material == "metal" else 0)], axis=2)
     def png(pixels):
         out = BytesIO()
@@ -61,8 +70,11 @@ class Sector:
     """All quads for a wall are submitted together. One indexed primitive per material."""
     def __init__(self):
         self.groups = defaultdict(list)
+        self.aged = False
 
     def quad(self, wall, material, color, origin, right, up, uv):
+        if self.aged and np.shape(color) == (3,):
+            color = [color]*4
         self.groups[material].append((wall, color, origin, right, up, uv))
 
     def pack(self, compact=False):
@@ -106,7 +118,7 @@ class Sector:
 
         total = 0
         for number, (material, items) in enumerate(sorted(self.groups.items())):
-            base, normal, orm = map(texture, textures(material))
+            base, normal, orm = map(texture, textures(material, self.aged))
             doc["materials"].append({"name": material, "normalTexture": normal, "occlusionTexture": orm,
                                      "pbrMetallicRoughness": {"baseColorTexture": base, "metallicRoughnessTexture": orm}})
             ids, color, p, r, u, uv = zip(*items)
@@ -127,7 +139,7 @@ class Sector:
                 "POSITION": attribute(np.stack([p, p+r, p+r+u, p+u], axis=1).reshape(-1, 3), True),
                 "NORMAL": attribute(normals.repeat(4, axis=0)),
                 "TANGENT": attribute(np.column_stack([tangent, -np.ones(len(p))]).repeat(4, axis=0)),
-                "COLOR_0": attribute(linear.repeat(4, axis=0), color=True),
+                "COLOR_0": attribute(linear.reshape(-1,3) if self.aged else linear.repeat(4, axis=0), color=True),
                 "TEXCOORD_0": attribute(st.reshape(-1, 2)/PERIOD)}
             indices = (4*np.arange(len(p))[:, None] + [0,1,2,0,2,3]).ravel()
             primitives.append({"attributes": attrs, "indices": attribute(indices, indices=True), "material": number})

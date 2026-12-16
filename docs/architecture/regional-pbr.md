@@ -126,3 +126,69 @@ and requires a smaller query area when a page is saturated.
   and uses 16-bit indices where possible. In this pilot both LODs have
   fewer bytes than their baseline. Near triangle count rises about 9.5%.
   File sizes cannot predict frame time or GPU memory.
+
+## F1-14 · Surface wear, service equipment and photographic cues
+
+![Near modules with procedural wear and utilities](regional-pbr-finish.jpg)
+
+This Blender comparison uses the same three modules, lighting and camera
+as F1-13, with the offline procedural pass. The online pilot additionally
+checks original Mapillary views in memory. The game and its collision meshes
+are unchanged.
+
+### Reproduction
+
+Install the regional dependencies, SciPy, Pillow, Playwright, Chromium
+and the locked web dependencies. See the regional-pbr workflow for
+the hosted pilot. The first command requires MAPILLARY_ACCESS_TOKEN
+in the environment, the restored world and matching evidence.
+
+```sh
+python pipeline/regional_pbr_survey.py --world data/world --details data/details/facades.json \
+  --observations data/evidence/observations.json --out data/survey.json
+python pipeline/regional_pbr_finish.py --details data/details/facades.json \
+  --survey data/survey.json --out data/finish
+PYTHONPATH=pipeline python pipeline/pbr_tests/check_details.py data/details data/finish
+NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/finish
+CHROMIUM_PATH=$(command -v chromium) python pipeline/pbr_tests/check_lod.py data/finish
+```
+
+To work offline skip the first command and omit --survey. Save survey.json
+with the input detail manifest for reproducibility. The hosted artifact
+regional-facade-finish includes the survey and the finish directory.
+Byte-exact far regeneration requires the same generator and image encoder
+as the input lab. Generate both passes in the same environment.
+
+### Evidence and placement
+
+* Reuse source IDs from eligible walls. Require solved camera rotation,
+  terrain support and unobstructed plan-view rays. Rectify luminance
+  at 24 samples/m below 12 m, rejecting undersampled patches. Normalized
+  template matching looks for a pale case with a dark fan or a narrow
+  vertical run. A separate test compares base brightness with the band
+  above it. Shadows, traffic, architectural trim and unknown occluders
+  can all produce false positives. A dark base cannot establish moisture.
+* Keep at most one pair per cue and wall, with separate image IDs,
+  positions at least 2 m apart and dates no more than 90 days apart.
+  Condenser centers must agree within 28 cm. Vertical runs must agree
+  within 14 cm horizontally and 1.2 m vertically. Base ratios may differ
+  by at most 0.12. The survey contains candidate positions and image IDs.
+  No photo, signed URL or token is written. Use Mapillary to review
+  imagery with attribution. This pilot does not measure precision or recall.
+* Coordinates in finish.fixtures[].rectM and survey centerM are measured
+  rightward from baseLocal facing the wall, in metres. This differs from
+  the sorted-endpoint coordinates of opening.rectM. Block the detailed
+  rectangles plus room for balconies, awnings, sills and other fixtures.
+  Photo candidates can guide the location of a procedural object. A
+  vertical run is only a hint for a downpipe. The source field preserves
+  the distinction. Meters, cables, roof coping and scuppers use procedural
+  rules. Roof details stop at the edge because these panels have no surveyed
+  roof surface. Check roof and neighboring shell fit before integration.
+* Near masonry uses periodic chips and streaks in the base, normal and
+  ORM maps. Vertex colors modulate staining at the foot, below the roof
+  and along drains. The far GLB must remain byte-identical to F1-13.
+* The Chromium lab uses Three.js GLTFLoader and a 40 m test LOD threshold.
+  It checks indexed corner positions, lowered thresholds and coincident
+  endpoints of the same building. The 9/60/9 m camera sequence verifies
+  visibility and submitted triangle counts. It does not benchmark frame
+  time, inspect all sight lines or test the production streaming system.
