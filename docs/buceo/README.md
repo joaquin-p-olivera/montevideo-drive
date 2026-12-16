@@ -1,5 +1,7 @@
 # Exteriores de Buceo
 
+[Laboratorio de Rivera y Solano López, siete cámaras y seis controles aislados](laboratorio-rivera/)
+
 [Verdi, Espinosa y Ramos, 27 frentes y comparativas de Alta y Ultra](verdi-espinosa-ramos/)
 
 [Arrascaeta entre Rivera y la Rambla, arbolado estacional y presupuesto por sector](arrascaeta/)
