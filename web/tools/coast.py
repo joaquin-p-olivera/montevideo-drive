@@ -83,9 +83,43 @@ def bearing(x, y, degrees):
     return eye(x, y, 1.7, round(x + 14*math.sin(angle), 2), round(y + 14*math.cos(angle), 2), 1.7)
 
 
+def street_eye(s, t, target_s, target_t, focus=2.9, height=1.7):
+    """Facade stations in the same local frame as solano.js."""
+    def xy(a, b):
+        return round(-33.72234-.59271852*a+.80540968*b, 2), round(116.12997+.80540968*a+.59271852*b, 2)
+    return eye(*xy(s, t), height, *xy(target_s, target_t), focus)
+
+
 # Rounded Mapillary positions in local east/north metres, looking along
 # the recorded bearing. Camera height and pitch are approximate.
 STREET_VIEWS = {
+    "1666864650168513": bearing(22, 44, 50),
+    "515934716482628": bearing(-5, 135, 46),
+    "323513539132215": bearing(13, 149, 47),
+    "512257276581529": bearing(43, 171, 48),
+    "330017131977278": bearing(65, 188, 46),
+    "v_solano": street_eye(-1, 9, 0, 44),
+    "v_oeste": street_eye(.4, 31, -11, 49),
+    "v_ladrillo": street_eye(-1, 52, 14, 62),
+    "v_jardin": street_eye(1, 68, -10, 71),
+    "v_cruce": street_eye(0, 87, 9, 103),
+    "v_este": street_eye(2, 112, -11, 125),
+    "v_retorno": street_eye(1, 164, -1, 132),
+    "m_oeste": street_eye(-82, 6, -94, 26, 4.5),
+    "m_torre": street_eye(-82, 40, -98, 30, 5.8),
+    "m_porton": street_eye(-84, 90, -69, 102, 3.1),
+    "m_norte": street_eye(-84, 131, -72, 112),
+    "m_sur": street_eye(-81, 89, -94, 101),
+    "m_patio": street_eye(-81, 110, -97, 118),
+    "m_fin": street_eye(-82, 157, -90, 171),
+    "m_retorno": street_eye(-82, 145, -83, 116),
+    "costa_ladera": eye(145, -28, 3, 115, -116, 9),
+    "costa_arena": eye(95, -55, 1.8, 107, -76, 2),
+    "costa_agua": eye(109, -81, 6, 140, -138, 3),
+    "v_lluvia": "app.weather('wet',17);" + street_eye(0, 79, 7, 108),
+    "m_tarde": "app.weather('clear',18.5);" + street_eye(-82, 84, -90, 115),
+    "v_noche": "app.weather('clear',22);" + street_eye(1, 81, -6, 111),
+    "m_noche": "app.weather('clear',22);" + street_eye(-84, 102, -75, 135),
     "1577698860336738": bearing(197, 368, 61),
     "36371524495827848": bearing(253, 62, 246),
     "1683779086605903": bearing(237, 55, 250),
