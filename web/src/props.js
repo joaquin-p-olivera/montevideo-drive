@@ -1,3 +1,4 @@
+import { containerGeometry } from './street-container.js';
 import { vehicleBody } from './vehicle-contact.mjs';
 import { wheelPose } from './wheel-contact.js';
 import { animateCrown } from './canopy.js';
@@ -101,9 +102,17 @@ export function crownGeometry(near,shape) {
     // Reserve negative space between the five forks, especially in the
     // broad spreading crowns. Keep the same initial sprays in both LODs.
     const axis=arm*2.4;
-    const lateral=.12*center.z*Math.cos(axis)-.12*center.x*Math.sin(axis);
+    // Gather the outer clusters into uneven fans, leaving the core
+    // intact. Seed and placement must agree across the LOD boundary.
+    const fan = shape==='spire' ? .12 : .15+.23*THREE.MathUtils.smoothstep(crownRadius,.47,.91);
+    const lateral=fan*(center.z*Math.cos(axis)-center.x*Math.sin(axis));
     center.x+=lateral*Math.sin(axis);
     center.z-=lateral*Math.cos(axis);
+    if(shape!=='spire') {
+      center.y+=.095*Math.cos(3.77*arm+.2)*spread;
+      center.x+=.074*spread*Math.cos(axis);
+      center.z+=.074*spread*Math.sin(axis);
+    }
     // Low secondary limbs hang below the main forks. Keep the centre
     // clear of the trunk, with the same placement in both meshes.
     if(i%7===1) {
@@ -114,7 +123,7 @@ export function crownGeometry(near,shape) {
     // Preserve the supporting limb and its seed across LODs. A narrow
     // spray on an exposed fork leaves gaps for the sky between branches.
     const rim=THREE.MathUtils.smoothstep(center.length(),.49,.91);
-    const slender=shape==='spreading' ? .24 : shape==='spire' ? .08 : .17;
+    const slender=shape==='spreading' ? .30 : shape==='spire' ? .08 : .21;
     const size = (1-rim*slender)*(.36+.36*rnd())*(shape==='spire'?.74:1)*(near ? (i<farSprays?1.045:.92) : 1.14);
     // The 40 silhouette clusters keep the folded ridges. Fill gaps with
     // single planes in the near LOD, preserving the same seed and alpha area.
@@ -139,16 +148,21 @@ export function crownGeometry(near,shape) {
       p.setXYZ(j,p.getX(j)*edge,Math.max(-1,Math.min(1,p.getY(j))),p.getZ(j)*edge);
       // Blend card orientation into the crown normal to separate clusters
       // without introducing a sharp lighting seam down each folded card.
-      v.addScaledVector(dir,.46).normalize();
+      // A sun-facing fringe and darker stem on each spray give volume
+      // inside a crown even when sampled from the unlit side.
+      const fringe = new THREE.Vector3().fromBufferAttribute(p,j).sub(center).normalize();
+      v.addScaledVector(dir,.46).addScaledVector(fringe,.32).normalize();
       n.setXYZ(j,v.x,v.y,v.z);
       const open = THREE.MathUtils.smoothstep(center.length(),.22,.84);
-      const light = (.52+.69*THREE.MathUtils.smoothstep(p.getY(j),-1,.86))*(.56+.66*open);
+      const exposed=THREE.MathUtils.smoothstep(fringe.dot(dir),-.82,.82);
+      const light = (.57+.64*THREE.MathUtils.smoothstep(p.getY(j),-1,.86))*
+        (.56+.66*open)*(.68+.57*exposed);
       const sunTip=THREE.MathUtils.smoothstep(p.getY(j),.1,1);
       // Newer tip growth collects at the end of each limb. Vary hue
       // coherently by branch, avoiding a uniform halo around the crown.
       const tip=THREE.MathUtils.smoothstep(center.length(),.53,.98);
       const hue=.91+.13*Math.sin(i*78.2)+.12*Math.sin(arm*4.37)+.13*tip;
-      col.push(light*(hue+.19*sunTip),light*(.87+.12*sunTip+.14*tip),light*(1.08-.27*sunTip-.14*tip));
+      col.push(light*(hue+.105*sunTip),light*(.87+.12*sunTip+.14*tip),light*(1.18-.17*sunTip-.12*tip));
     }
     g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
     g.setAttribute('spray',new THREE.Float32BufferAttribute(clusters,4));
@@ -566,32 +580,16 @@ export function buildParkedCars(cars, models, stops = [], ground, parked) {
 
 export function buildProps(props, ground, models = {}, signals = [], detail) {
   const lamps = buildLamps(props.lamps, ground);
-  // Montevideo street container: galvanized grey body, rounded lid, red/white reflective strips on the corners
-  const tint = (g, rgb) => {
-    g = g.toNonIndexed();
-    for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k);
-    const c = new Float32Array(g.attributes.position.count * 3);
-    for (let i = 0; i < c.length; i += 3) c.set(rgb, i);
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-    return g;
-  };
-  const cParts = [
-    tint(new THREE.BoxGeometry(1.8, 1.05, 1.15).translate(0, 0.68, 0), [0.42, 0.44, 0.46]),
-    tint(new THREE.CylinderGeometry(0.6, 0.6, 1.82, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI / 2).scale(1, 0.45, 1).translate(0, 1.2, 0), [0.5, 0.52, 0.54]),
-    tint(new THREE.BoxGeometry(1.86, 0.06, 1.2).translate(0, 0.16, 0), [0.25, 0.26, 0.27]),
-  ];
-  for (const sx of [-0.91, 0.91]) for (const sz of [-0.58, 0.58]) for (let k = 0; k < 3; k++) {
-    cParts.push(tint(new THREE.BoxGeometry(0.03, 0.12, 0.12).translate(sx, 0.45 + k * 0.24, sz * 0.9), k % 2 ? [0.9, 0.9, 0.9] : [0.75, 0.06, 0.05]));
-  }
-  for (const sx of [-0.7, 0.7]) for (const sz of [-0.45, 0.45]) cParts.push(tint(new THREE.CylinderGeometry(0.08, 0.08, 0.07, 10).rotateX(Math.PI / 2).translate(sx, 0.08, sz), [0.05, 0.05, 0.05]));
-  const container = mergeGeometries(cParts);
+  const container = buildBoxes(props.containers, containerGeometry(),
+    new THREE.MeshStandardMaterial({vertexColors:true, roughness:.64, metalness:.31}));
+  container.name = 'street-containers';
   const stops = buildBusStops(props.stops);
   const parked = [];
   const meshes = [
     ...buildTrees(pruneTrees(props.trees, signals), props.species,detail),
     ...lamps.meshes,
     ...buildParkedCars(orientParked(props.cars,props.network || []), models, props.stops, ground, parked),
-    buildBoxes(props.containers, container, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.55 })),
+    container, distant(container, containerGeometry(false)),
     ...stops.meshes,
   ];
   console.info('[props] trees', props.trees.length, '(before pruning)', 'lamps', props.lamps.length, 'cars', props.cars.length);
