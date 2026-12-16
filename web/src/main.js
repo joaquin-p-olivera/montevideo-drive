@@ -422,7 +422,7 @@ async function main() {
   scene.add(sea);
   props.trees = props.trees.concat(fillerTrees(city, ground));
   setProgress('Cargando autos…');
-  const models = await loadCarModels('./models');
+  const models = await loadCarModels('./models', look.fleet);
   const lights = new TrafficLights(props.lights || [], city.arrays, ground);
   const parkedModels = ULTRA && !IS_MOBILE && params.get('parkedLOD') !== '0'
     ? optimizeParkedCars(models) : models;
