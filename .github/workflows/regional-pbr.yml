@@ -1,0 +1,63 @@
+name: Regional PBR facade lab
+on:
+  pull_request:
+    paths:
+      - pipeline/regional_pbr*.py
+      - pipeline/pbr_tests/**
+      - .github/workflows/regional-pbr.yml
+  workflow_dispatch:
+    inputs:
+      observations_run:
+        description: Regional Mapillary run for this world
+        required: true
+        default: '49678657894'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  modules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      REVISION: 4caf77b4207762fb8e55f5fdc49f3ff449a0a86b8276d135b89c4d00ef3c92d1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy scipy shapely pyproj geopandas rasterio pillow
+      - run: PYTHONPATH=pipeline python -m unittest discover -s pipeline/pbr_tests -v
+      - name: Restore certified archive
+        id: restore
+        if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/de-facade-pbr')
+        uses: actions/download-artifact@v4
+        with:
+          name: certified-world-backup
+          run-id: '49661494621'
+          github-token: ${{ github.token }}
+          path: data/backup
+      - if: steps.restore.outcome == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: regional-wall-measurements
+          run-id: ${{ inputs.observations_run || '49678657894' }}
+          github-token: ${{ github.token }}
+          path: data/evidence
+      - name: Export both levels against the certified world
+        if: steps.restore.outcome == 'success'
+        run: |
+          python pipeline/regional_archive.py restore --archive "data/backup/world-$REVISION.zip" --world data/world --revision "$REVISION"
+          python pipeline/regional_pbr.py --world data/world --revision "$REVISION" --observations data/evidence/observations.json --out data/lab
+      - name: Verify every GLB and triangle range
+        if: steps.restore.outcome == 'success'
+        run: |
+          npm install --prefix data/check --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
+          NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/lab
+      - if: steps.restore.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: regional-facade-lab
+          path: data/lab
+          retention-days: 14
