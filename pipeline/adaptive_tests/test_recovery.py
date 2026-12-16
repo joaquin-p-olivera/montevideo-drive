@@ -111,7 +111,7 @@ class Replay(unittest.TestCase):
         ends = np.array(self.wall["endpoints"])
         segment = (0,*ends,np.array([0.,-1.]))
         scene = ((np.array([0]),ends[:1],ends[1:],np.array([[0.,-1.]])), [], [9], [0], None)
-        data = [dict(id=str(i), captured_at=STAMP, computed_rotation=[0,0,1]) for i in (3,4,5)]
+        data = [dict(id=str(i), computed_compass_angle=0, captured_at=STAMP, computed_rotation=[0,0,1]) for i in (3,4,5)]
         def setup(obj, name, **kwargs):
             mock = patch.object(obj, name, **kwargs)
             self.addCleanup(mock.stop)
@@ -119,7 +119,9 @@ class Replay(unittest.TestCase):
         setup(job.survey, "context", return_value=(["b"],[segment],scene))
         setup(job.survey, "Terrain", return_value=None)
         setup(job.survey, "fetch", return_value={"data":data})
-        setup(views, "select", return_value=(["3","4","5"],0))
+        setup(job.survey, "location", side_effect=lambda item: (float(item["id"])*3, 0.))
+        setup(views.world_grid, "tile_id", return_value=self.sid)
+        setup(job.survey, "visible_candidates", return_value={0})
         setup(job.survey, "stream_images", return_value=[(d,np.zeros((1,1,3))) for d in data])
         setup(job.survey.photos, "Camera", side_effect=lambda meta,*_:SimpleNamespace(c=np.array(
             [float(meta["id"])*3, 0., 2.])))
@@ -160,6 +162,36 @@ class Replay(unittest.TestCase):
         part["colorChecks"][self.wid][0]["id"] = "9"
         with self.assertRaisesRegex(ValueError,"Unsupported color"):
             replay()
+
+    def test_diagnostic_replay_rejects_misattribution(self):
+        part = self.scan()
+        report = part["report"]
+        totals = job.diagnostics.aggregate([report,report])
+        self.assertEqual(totals["checks"], {"confirmed":2})
+        self.assertEqual(totals["photos"]["checkOnly"],6)
+        for key,value in (("checks", {self.wid:"notSelected"}), ("checks", {"unknown":"confirmed"}),
+                          ("missing", {"singleView":1}), ("photos", {"checkOnly":2}),
+                          ("photos", {"checkOnly":3,"history":-1,"notSelected":1})):
+            bad = deepcopy(part)
+            bad["report"]["diagnostics"][key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                job.collect(self.prior,self.owners,self.plan,{self.sid:bad},self.targets)
+
+    def test_publication_with_prior_details_and_diagnostics(self):
+        part = self.scan()
+        previous = job.campaign.seal({"review":{"index":self.before["revision"]},
+                                      "walls":{self.wid:{"material":{"status":"review"}}}})
+        job.campaign.atomic(self.path/"details.json",previous)
+        args = SimpleNamespace(out=self.path/"published", index=self.path/"index", world=None,
+                               cache=self.path/"cache", revision="w")
+        def build(world,revision,cache,folder,observations):
+            return self.index(folder,observations), 0
+        with patch.object(fronts,"build",side_effect=build):
+            job.publish(args,self.plan,self.before,self.prior,self.owners,{self.sid:part},self.targets)
+        details = read(args.out/"details.json")
+        self.assertEqual(details["walls"],previous["walls"])
+        self.assertEqual(details["review"]["diagnostics"]["checks"],{"confirmed":1})
+        self.assertEqual(details["review"]["historicalClippingReview"],[])
 
     def test_checkpoint_cannot_exceed_budget(self):
         part = self.scan()

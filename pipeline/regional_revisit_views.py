@@ -65,8 +65,9 @@ def choose(positions, visible, limit, initial=()):
     return sorted(chosen), len(covered)
 
 
-def select(images, excluded, nearby, targets, obstacles, limit, checks=None, retry=False):
+def select(images, excluded, nearby, targets, obstacles, limit, checks=None, retry=False, trace=None):
     positions, visible = {}, {}
+    photos = trace.photos if trace is not None else Counter()
     # A tree or corner can hide the midpoint of a long wall. Try both half
     # segments after an unproductive pass. Actual 3-D sampling stays unchanged.
     probes = [targets]
@@ -76,17 +77,28 @@ def select(images, excluded, nearby, targets, obstacles, limit, checks=None, ret
         probes.extend([(indices, a, mid, normals), (indices, mid, b, normals)])
     for key, item in images.items():
         if key in excluded:
+            photos["history"] += 1
             continue
         xy = survey.location(item)
         heading = item.get("computed_compass_angle")
-        if (xy is None or world_grid.tile_id(*world_grid.tile_at(*xy)) not in nearby
-                or not isinstance(heading, (int,float)) or not math.isfinite(heading)):
+        if xy is None:
+            photos["invalidLocation"] += 1
+            continue
+        if world_grid.tile_id(*world_grid.tile_at(*xy)) not in nearby:
+            photos["outsideContext"] += 1
+            continue
+        if not isinstance(heading, (int,float)) or not math.isfinite(heading):
+            photos["invalidHeading"] += 1
             continue
         hits = set()
         for probe in probes:
             hits.update(survey.visible_candidates(item, xy, probe, obstacles))
         if hits:
             positions[key], visible[key] = xy, hits
+            if trace is not None:
+                trace.visible(key, item, xy, hits & (checks or {}).keys())
+        else:
+            photos["noVisibleTarget"] += 1
     if not checks and not retry:
         return choose(positions, visible, limit)
     checks = checks or {}
