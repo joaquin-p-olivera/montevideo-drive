@@ -1,6 +1,8 @@
+import { masonryWeather } from './masonry.js';
 // Optional desktop panels baked with tools/bake-panels.py. Never modify
 // collision geometry. The original wall stays in place on any load failure.
 import * as THREE from 'three';
+import { staticSky } from './baked-sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { loadTiled } from './exterior.js';
@@ -150,6 +152,7 @@ function batchFronts(panels,meshes,night) {
   Object.assign(m.defines,{USE_UV:'',USE_NORMALMAP_TANGENTSPACE:'',USE_TANGENT:''});
   m.customProgramCacheKey=()=> 'fronts-'+layers.join('-');
   m.onBeforeCompile=shader=>{
+    masonryWeather(shader);
     Object.assign(shader.uniforms,textures);
     shader.vertexShader='attribute vec4 _sky; varying vec3 panelData;\n'+
       shader.vertexShader.replace('#include <begin_vertex>',`
@@ -178,6 +181,11 @@ function batchFronts(panels,meshes,night) {
           orm.rg=vec2(.96,.87-.12*scan.r);
         }
         diffuseColor.rgb*=mix(vec3(1.),finish,concrete?.39:1.);
+        // regional_pbr_glb uses metre UVs with negative Y above grade.
+        if(brick || concrete || panelUV.z==${layers.indexOf('plaster')}.) {
+          vec3 point=cameraPosition-vViewPosition*mat3(viewMatrix);
+          orm.g-=.22*dampFinish(diffuseColor.rgb,point,-vUv.y,brick?1.:.77);
+        }
       `)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=orm.g;')
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=orm.b;')
@@ -307,6 +315,7 @@ export function loadPanels(gltf, city, details, night, ultra) {
       primitives[gltf.parser.associations.get(mesh).primitives]=mesh;
     });
     const batch=[batchFronts(panels,primitives,night)];
+    staticSky(batch[0].material,city,true);
     const update=panelLevels(panels,batch,ultra?84:56);
     const meshes=[...batch,...caps(city,panels)];
     if(ultra) batch[0].userData.makeProbe=()=>probeSurface(panels,batch);

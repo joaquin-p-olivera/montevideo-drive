@@ -1,3 +1,6 @@
+import { masonryWeather } from './masonry.js';
+import { cullSurface } from './surface-cull.js';
+import { staticSky } from './baked-sky.js';
 import { coastalCover, promenadeEdge } from './coastal-cover.js';
 import {shoreField,seaGrid,coastalWater,scheduleSea,softenBeach} from './shore.js';
 import { roadWear } from './road-wear.js';
@@ -357,10 +360,11 @@ export function buildTerrain(city, ground, ortho, contact) {
   addGroundDetail(mat, [W, H], contact);
   mat.customProgramCacheKey = () => "terrain-contact:" + !!contact;
   if (location.search.includes('gdbg')) mat.defines = { GROUND_DEBUG: 1 };
+  staticSky(mat,city);
   const mesh = new THREE.Mesh(g, mat);
   mesh.receiveShadow = true;
   mesh.name = 'terrain';
-  return mesh;
+  return cullSurface(mesh);
 }
 
 // Coarse ring around the demo area so the world doesn't end in a void.
@@ -494,6 +498,7 @@ export function buildBuildings(city, ortho, uniforms, residential) {
   roofsNI.computeVertexNormals();
   const roofMat = new THREE.MeshStandardMaterial({ map: ortho, roughness: 0.9, color: 0xcfcfcf });
   roofDetail(roofMat, loadTiled('gravel_concrete_diff', false), [city.size[0] / 2.1, city.size[1] / 2.1], 0.55);
+  staticSky(roofMat,city,true);
   const roofMesh = new THREE.Mesh(roofsNI, roofMat);
 
   const wallLocal = new Float32Array(a.wall_pos.length + steep.length);
@@ -569,6 +574,7 @@ export function buildBuildings(city, ortho, uniforms, residential) {
   const off = new URLSearchParams(location.search).get('facadeoff');   // test switch: bars,shutter,room,bump,frame
   if (off) { wallMat.defines = wallMat.defines || {}; for (const k of off.split(',')) wallMat.defines['OFF_' + k.toUpperCase()] = 1; }
   wallMat.onBeforeCompile = (shader) => {
+    masonryWeather(shader);
     shader.uniforms.uNight = uniforms.uNight;
     shader.uniforms.uBrick = { value: brickTex };
     shader.uniforms.uBrickNor = { value: loadTiled('brick_wall_02_nor', false) };
@@ -579,10 +585,11 @@ export function buildBuildings(city, ortho, uniforms, residential) {
       .replace('#include <normal_fragment_maps>', FACADE_NORMAL)
       .replace('#include <emissivemap_fragment>', FACADE_EMISSIVE);
   };
+  staticSky(wallMat,city,true);
   const wallMesh = new THREE.Mesh(g, wallMat);
   for (const m of [roofMesh, wallMesh]) { m.castShadow = true; m.receiveShadow = true; }
   console.info('[world] roof tris', flat.length / 9, 'steep->wall', steep.length / 9, 'wall tris', n / 3);
-  return [roofMesh, wallMesh];
+  return [cullSurface(roofMesh), cullSurface(wallMesh)];
 }
 
 // ---------- streets ----------
@@ -843,6 +850,7 @@ export function buildStreets(city, contact = null, network = []) {
     }
     if (ultra) pavementFinish(mat, key, contact, fractures, city.size, polish);
     if (key !== 'curb') dimSkySheen(mat, ultra ? 0.52 : 0.4);
+    staticSky(mat,city);
     const m = new THREE.Mesh(g, mat);
     m.receiveShadow = true;
     m.name = key;
@@ -850,7 +858,8 @@ export function buildStreets(city, contact = null, network = []) {
   });
   const markings = buildMarkings(city);
   if (ultra && markings) pavementFinish(markings.material, 'paint', contact, fractures, city.size);
-  return [...meshes.filter(Boolean), markings].filter(Boolean);
+  if(markings) staticSky(markings.material,city);
+  return [...meshes.filter(Boolean), markings].filter(Boolean).map(cullSurface);
 }
 
 // Mapillary 2026 (sunny frames on Rivera): the paving reads neutral grey, while the clear-sky reflection at
@@ -1015,8 +1024,18 @@ export function buildBalconies(city, residential) {
     }
   }
   const slabGeo = new THREE.BoxGeometry(1, 0.18, DEPTH);
+  // In slab space -Z meets the wall. Occlude the inside corner most,
+  // opening up towards the outer lip. Shared by every balcony instance.
+  const {position,normal}=slabGeo.attributes;
+  const shade=[];
+  for(let i=0;i<position.count;i++) {
+    const recess=.5-position.getZ(i)/DEPTH;
+    const shadeAtCorner=1-recess*(normal.getY(i)<-.5?.46:.22);
+    shade.push(shadeAtCorner,shadeAtCorner,shadeAtCorner);
+  }
+  slabGeo.setAttribute('color',new THREE.Float32BufferAttribute(shade,3));
   const railGeo = new THREE.BoxGeometry(1, 1.0, 0.04).translate(0, 0.59, DEPTH / 2 - 0.02);
-  const slabMesh = new THREE.InstancedMesh(slabGeo, new THREE.MeshStandardMaterial({ color: 0xe8e6e1, roughness: 0.8 }), slabs.length);
+  const slabMesh = new THREE.InstancedMesh(slabGeo, new THREE.MeshStandardMaterial({ color: 0xe8e6e1, vertexColors:true, roughness: 0.8 }), slabs.length);
   const railMesh = new THREE.InstancedMesh(railGeo, new THREE.MeshStandardMaterial({
     color: 0x8fa3a6, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.45, depthWrite: false }), slabs.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);

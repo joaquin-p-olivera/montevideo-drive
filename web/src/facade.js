@@ -487,6 +487,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   float seat=roomFade*(1.-smoothstep(.04,.16,fwidth(vRel)));
   glass*=1.-.39*seat*contact;
   glassRough+=seat*(.045*contact+.028*h1);
+  float damp=facadeShop>.5 && rel<gh ? 0. : dampFinish(wallCol,vFacadePos,rel,mat==1?1.:.77);
   vec3 col = mix(wallCol, glass, glassAmt);
   col = mix(col, shutterCol*(.94+.095*slat), shutter * (facadeShop > 0.5 ? 0.0 : 1.0));
   col = mix(col, pow(frameCol, vec3(2.2)) * 0.9, frame);
@@ -494,7 +495,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   col = mix(col, vec3(0.03), clamp(bars, 0.0, 1.0));
   diffuseColor.rgb = col;
   float grain=texFade*(clamp(lumDetail,.4,1.6)-1.);
-  float masonry=(mat==1?.91:mat==2?.79:.85)+.11*grain+.065*texFade*(streak-.5);
+  float masonry=(mat==1?.91:mat==2?.79:.85)-.22*damp+.11*grain+.065*texFade*(streak-.5);
   float enamel=.45+.12*seed+.08*grain;
   roughnessFactor = mix(mix(masonry,enamel,frame), glassRough, glassAmt);
   metalnessFactor = mix(0.0, glassMetal, glassAmt) + 0.4 * bars;

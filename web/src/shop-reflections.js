@@ -19,7 +19,7 @@ export function shopReflections(scene, camera, glazing, surroundings) {
     const center = new THREE.Vector3().fromBufferAttribute(position, i)
       .lerp(new THREE.Vector3().fromBufferAttribute(position, i + 3), .5);
     const radius = Math.hypot(roomSize.getX(i), roomSize.getY(i)) * .5;
-    panes.push({ sphere: new THREE.Sphere(center, radius),
+    panes.push({ area:roomSize.getX(i)*roomSize.getY(i), sphere: new THREE.Sphere(center, radius),
       axis: new THREE.Vector3().fromBufferAttribute(normal, i) });
   }
 
@@ -51,7 +51,12 @@ export function shopReflections(scene, camera, glazing, surroundings) {
       if (dot(paneAxis, reflectionPlane.xyz) > .995 && reflectionStrength > 0. && gap < .42 && coord.w > 0.) {
         vec2 uv = coord.xy / coord.w;
         vec2 edgeFade = smoothstep(vec2(0.),vec2(.025),min(uv,1.-uv));
-        float fresnel = .095 + .55 * pow(1.-clamp(normalize(vRay).z,0.,1.),5.);
+        // The lower seal and jambs reflect less than clean glass.
+        vec2 seal=min(vPane,1.-vPane)*vSize;
+        float centre=smoothstep(0.,.10,min(seal.x,seal.y));
+        float incidence=clamp(normalize(vRay).z,0.,1.);
+        float fresnel = (.145 + .61 * pow(1.-incidence,5.))*(.64+.36*centre);
+        fresnel*=1.-.46*shopNight;
         float k = reflectionStrength * fresnel * edgeFade.x * edgeFade.y * (1.-smoothstep(.1,.42,gap));
         outgoingLight = mix(outgoingLight, texture2D(reflectionMap,uv).rgb, k);
       }
@@ -63,15 +68,22 @@ export function shopReflections(scene, camera, glazing, surroundings) {
   const matrix = new THREE.Matrix4();
   const eye = new THREE.Vector3();
   const front = new THREE.Vector3(0,0,1);
+  let previousPane;
   return renderer => {
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-    let selected, distance = 36;
+    let selected, distance = 36, best=0;
     for (const pane of panes) {
       eye.subVectors(camera.position, pane.sphere.center);
       if (eye.dot(pane.axis) <= .2 || !frustum.intersectsSphere(pane.sphere)) continue;
       const d = eye.length();
-      if (d < distance) { selected = pane; distance = d; }
+      if (d>=36) continue;
+      // Estimate projected area. Retain a nearly tied storefront so two
+      // neighbouring panes cannot keep stealing the mirror from each other.
+      const weight=pane.area*eye.dot(pane.axis)/(d*d*d);
+      const score=weight*(pane===previousPane?1.18:1)*(1-THREE.MathUtils.smoothstep(d,20,36));
+      if (score>best) { selected=pane; distance=d; best=score; }
     }
+    previousPane=selected;
     strength.value = 1 - THREE.MathUtils.smoothstep(distance, 20, 36);
     if (!selected) return;
     mirror.position.copy(selected.sphere.center);

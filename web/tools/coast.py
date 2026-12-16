@@ -134,6 +134,7 @@ def capture(root, out, district=False):
         assert page.locator("#quality").input_value() == quality
         if district:
             assert page.evaluate("document.documentElement.dataset.vehicle") == "van"
+        print("Chromium", browser.version, quality, flush=True)
         for name, control in VIEWS.items():
             data, info = page.evaluate("()=>{" + control + """
                 ;return [document.querySelector('#app canvas').toDataURL(),app.info()]}""")
@@ -156,10 +157,15 @@ if __name__ == "__main__":
     parser.add_argument("--fronts", action="store_true")
     parser.add_argument("--district", action="store_true")
     args = parser.parse_args()
-    if args.fronts:
+    if args.fronts and not args.district:
         VIEWS = FRONTS
     if args.district:
         names = os.getenv("PE_VIEWS", "").split() or DISTRICT
-        poses = {**DISTRICT, **ENTRANCES, **STREET_VIEWS}
+        poses = {**{k: eye(*v) for k,v in CAMERAS.items()}, **FRONTS, **DISTRICT,
+                 **ENTRANCES, **STREET_VIEWS,
+                 "altura": eye(-46, 114, 48, -101, 216, 6),
+                 "palmas": VIEWS["palmas"]}
+        for key in ("ladrillo", "galeria", "tata", "986"):
+            poses[key + "_wet"] = "app.weather('wet',12);" + poses[key]
         VIEWS = {name: poses[name] for name in names}
     capture(args.public, args.out, args.district)

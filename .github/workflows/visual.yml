@@ -85,6 +85,8 @@ jobs:
           node tools/check-shore.mjs
           node tools/check-people.mjs
           node tools/check-light.mjs
+          node tools/check-sky.mjs
+          node tools/check-surface-cull.mjs
           node tools/check-irradiance.mjs
           node tools/check-shop-spill.mjs
           node tools/check-street-light.mjs

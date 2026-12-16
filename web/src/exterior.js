@@ -1,3 +1,4 @@
+import { masonryWeather } from './masonry.js';
 import * as THREE from 'three';
 
 // Share the facade samplers with the main city. Colour and data maps must
@@ -30,6 +31,7 @@ export function exteriorMaterial() {
   const brick = loadTiled('brick_wall_02_diff');
   const relief = loadTiled('brick_wall_02_nor',false);
   mat.onBeforeCompile = shader => {
+    masonryWeather(shader);
     shader.uniforms.brickColor = {value: brick};
     shader.uniforms.brickNormal = {value: relief};
     shader.vertexShader = 'attribute vec3 finishData; varying vec3 vFinish; varying vec2 vPanel;\n' +
@@ -169,6 +171,10 @@ export function exteriorMaterial() {
       #include <roughnessmap_fragment>
       if (finish == 1. || finish == 2.)
         roughnessFactor=clamp(.89-.19*length(bumpSample.xy)-.16*(1.-smoothstep(0.,.75,vFinish.y)),.52,.96);
+      if (finish == 1. || finish == 2. || finish == 5.) {
+        vec3 point=cameraPosition-vViewPosition*mat3(viewMatrix);
+        roughnessFactor-=.22*dampFinish(diffuseColor.rgb,point,vFinish.y,finish==2.?1.:.77);
+      }
       if (finish == 3. || finish == 4. || finish == 6.) roughnessFactor = satin;
     `).replace('#include <metalnessmap_fragment>', `
       #include <metalnessmap_fragment>

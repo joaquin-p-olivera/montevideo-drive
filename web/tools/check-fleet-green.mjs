@@ -60,6 +60,8 @@ for(const t of pruneTrees(p.trees)){
 }
 assert.deepEqual(crownProfile('LiDAR'),[1,1,1,1]);
 assert.ok(crownProfile('Fresno americano')[0]>crownProfile('Tipa')[0]);
+assert.equal(treeShape('Ceibo rojo'),'spreading');
+assert.ok(crownProfile('Olmo procera')[0]>crownProfile('Anacahuita')[0]);
 assert.equal(treeShape('LiDAR'),'round');
 assert.equal(treeShape('Ejemplar seco'),'bare');
 assert.ok(counts.spreading && counts.column && counts.round);

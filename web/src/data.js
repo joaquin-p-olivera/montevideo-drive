@@ -38,12 +38,31 @@ function decodeArray(buffer, meta) {
   return new ctor(buffer, offset, count);
 }
 
+import { unpackSky } from './baked-sky.js';
+
+async function readHorizon(url) {
+  try {
+    const response=await fetch(url);
+    if(!response.ok) return null;
+    const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch {
+    return null; // Older exports and browsers retain runtime lighting.
+  }
+}
+
 export async function loadCity(base, onProgress, buildId = 'dev') {
+  const horizon=new URLSearchParams(globalThis.location?.search).get('bakedAO')==='0'
+    ? null : readHorizon(`${base}/sky-access.bin?v=${buildId}`);
   const manifest = await (await fetch(`${base}/city.json?v=${buildId}`)).json();
   // geometry ships as base64 text (the host only serves text/image/media types)
   const b64 = new TextDecoder().decode(await fetchWithProgress(`${base}/city.b64.txt?v=${buildId}`, onProgress));
   console.info('[app] build', buildId);
-  return decodeCity(manifest, b64);
+  const city=decodeCity(manifest,b64);
+  const bytes=await horizon;
+  if(bytes) city.bakedSky=unpackSky(city,bytes);
+  if(city.bakedSky) console.info('[world] using baked horizon');
+  return city;
 }
 
 export function decodeCity(manifest, b64) {

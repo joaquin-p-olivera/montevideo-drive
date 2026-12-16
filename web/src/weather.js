@@ -9,10 +9,20 @@ export const climates = {
 // Estimate direct sun visibility from the city height grid. Avoid a
 // synchronous framebuffer read and adapt more slowly entering shade.
 export function exposure(ground,eye,sun,dt,previous) {
+  // Average visibility, not heights. A single sun ray switches between
+  // full shade and full sun at a grid edge. Flank it by two nearby rays.
+  const horizontal=Math.hypot(sun.z,sun.x);
+  const dx=horizontal>1e-4?sun.z/horizontal:1;
+  const dz=horizontal>1e-4?-sun.x/horizontal:0;
   let blocked=0;
-  for (let d=2;d<=60;d+=2) {
-    const h=ground.roofAt(eye.x+d*sun.x,-eye.z-d*sun.z);
-    blocked=Math.max(blocked,THREE.MathUtils.smoothstep(h-eye.y-d*sun.y,0,3));
+  for(let ray=-1;ray<=1;ray++) {
+    let shade=0;
+    for (let d=2;d<=60 && shade<1;d+=2) {
+      const lateral=ray*(.86+.025*d);
+      const h=ground.roofAt(eye.x+d*sun.x+dx*lateral,-eye.z-d*sun.z-dz*lateral);
+      shade=Math.max(shade,THREE.MathUtils.smoothstep(h-eye.y-d*sun.y,0,3));
+    }
+    blocked+=shade*(ray===0?.5:.25);
   }
   const goal=1+.32*blocked;
   return THREE.MathUtils.damp(previous,goal,goal>previous?1.7:4,dt);

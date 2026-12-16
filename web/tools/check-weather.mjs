@@ -21,6 +21,8 @@ for(let i=1;i<17;i++) for(let k=0;k<3;k++)
   assert.ok(lut[i*neutralStep+k]>=lut[(i-1)*neutralStep+k]);
 const eye=new THREE.Vector3(0,2,0), sun=new THREE.Vector3(0,1,0);
 const shaded=exposure({roofAt:()=>20},eye,sun,.1,1);
+const edge=exposure({roofAt:x=>x>0?20:0},eye,sun,.1,1);
+assert.ok(Math.abs(edge-1-.25*(shaded-1))<1e-6);
 assert.ok(shaded>1 && shaded<1.32);
 assert.ok(exposure({roofAt:()=>0},eye,sun,.1,shaded)<shaded);
 assert.ok(climates.cloudy.sun<climates.wet.sun && climates.wet.sun<climates.clear.sun);

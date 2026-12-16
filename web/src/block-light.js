@@ -43,7 +43,7 @@ const ambient = /* glsl */ `
   vec3 blockPos = cameraPosition - blockEye;
   vec3 blockNormal = normal * mat3(viewMatrix);
   vec3 blockFacing = normalize(vNormal) * mat3(viewMatrix) * (gl_FrontFacing ? 1. : -1.);
-  vec2 horizonUV = (blockPos.xz + blockFacing.xz*1.4)/blockSize + .5;
+  vec2 horizonUV = (blockPos.xz + blockFacing.xz*blockInset)/blockSize + .5;
   vec4 horizon = texture2D(blockSky,horizonUV);
   float altitude = max(0.,blockPos.y-horizon.a*63.75);
   float enclosure = mix(horizon.r,horizon.g,clamp(altitude/8.,0.,1.));
@@ -60,7 +60,16 @@ const ambient = /* glsl */ `
   float down=max(0.,-blockFacing.y);
   float facingGround=.5*(1.-blockFacing.y);
   vec3 streetReturn=texture2D(blockLight,horizonUV+blockFacing.xz*2.8/blockSize).rgb;
-  float groundReach=1.-smoothstep(1.5,16.,altitude);
+  // Integrate a broader patch in front of vertical walls. At higher
+  // floors the footprint of the diffuse lobe spreads along the street.
+  if(vertical>.25 && altitude<18.) {
+    vec2 tangent=vec2(-blockFacing.z,blockFacing.x);
+    vec2 span=tangent*min(5.,2.+.3*altitude)/blockSize;
+    vec2 patchUV=horizonUV+blockFacing.xz*3.6/blockSize;
+    vec3 adjacent=texture2D(blockLight,patchUV-span).rgb+texture2D(blockLight,patchUV+span).rgb;
+    streetReturn=.46*streetReturn+.27*adjacent;
+  }
+  float groundReach=1.-smoothstep(1.5,18.,altitude);
   float toe=(1.-smoothstep(.0,1.25,altitude))*vertical;
   // Attenuate only skylight. Keep direct shadows, street lamps and
   // storefront emission independent of the indirect lighting estimate.
@@ -72,7 +81,7 @@ const ambient = /* glsl */ `
   vec3 returnTint=mix(vec3(.109,.093,.075),vec3(.047,.059,.041),foliage);
   blockBounce+=returnTint*vertical*openSky*(1.-blockNight);
   blockBounce+=blockSun*localLight.rgb*vertical*.12*(1.-openSky);
-  blockBounce+=blockSun*(.26*streetReturn+.51*returnTint*openSky)*facingGround;
+  blockBounce+=blockSun*((.39+.18*enclosure)*streetReturn+.51*returnTint*openSky)*facingGround;
   blockBounce+=returnTint*.38*down*openSky*(1.-blockNight);
   reflectedLight.indirectDiffuse += diffuseColor.rgb*blockBounce*groundReach*(1.-.54*toe);
 
@@ -89,10 +98,14 @@ const reflection = /* glsl */ `
     float along = dot(offset,reflected);
     float travel = sqrt(along*along+radius*radius-dot(offset,offset))-along;
     vec3 lookup = offset+travel*reflected;
-    vec3 image = textureCube(blockReflection,lookup,blockBlur).rgb;
+    // Explicit minimum footprint in the 256 px probe. An implicit LOD
+    // bias still falls back to level zero on large flat panes and flickers
+    // as fine reflected mullions slide past the pixel centres.
+    float footprint=smoothstep(6.,36.,length(blockEye));
+    vec3 image = textureLod(blockReflection,lookup,blockBlur+.92*footprint).rgb;
     float glancing = pow(1.-clamp(dot(viewRay,blockNormal),0.,1.),4.);
     float visibility = (1.-smoothstep(17.,42.,length(blockEye))) * blockCoverage;
-    float amount = visibility * (.31+.43*glancing) * (1.-.48*blockNight);
+    float amount = visibility * (.39+.46*glancing) * (1.-.48*blockNight);
     // A dusty pane reflects less detail at normal incidence.
     amount*=1.-.34*roughnessFactor*(1.-glancing);
     outgoingLight = mix(outgoingLight,image,amount);
@@ -100,6 +113,7 @@ const reflection = /* glsl */ `
 `;
 
 export function lightBlock(material, uniforms, kind) {
+  material.userData.liveSky=true;
   const previous = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
   material.customProgramCacheKey = () => key+'|block-light:'+kind;
@@ -110,7 +124,7 @@ export function lightBlock(material, uniforms, kind) {
       uniform sampler2D blockSky, blockLight;
       uniform vec3 blockSun;
       uniform vec2 blockSize;
-      uniform float blockNight;
+      uniform float blockNight, blockInset;
     ` + shader.fragmentShader.replace('#include <aomap_fragment>',ambient+'\n#include <aomap_fragment>');
     if (kind==='trunk') {
       // Use the real instance base on slopes rather than the raster height.
@@ -125,13 +139,13 @@ export function lightBlock(material, uniforms, kind) {
       return;
     }
     if (kind==='matte' || kind==='leaves') return;
-    const coverage = {wall:'facadeWin*.64',glass:'.62',paint:'.46',window:'.89',panel:'panelGlass*.89'}[kind];
+    const coverage = {wall:'facadeWin*.64',glass:'.62',paint:'.42',window:'.89',panel:'panelGlass*.89'}[kind];
     shader.fragmentShader = `
       uniform samplerCube blockReflection;
       uniform vec3 blockOrigin;
     ` + shader.fragmentShader.replace('#include <opaque_fragment>',`
       float blockCoverage = ${coverage};
-      float blockBlur = ${kind==='paint' ? '2.2' : '.46 + 2.2*roughnessFactor'};
+      float blockBlur = ${kind==='paint' ? '1.15 + 2.*roughnessFactor' : '.48 + 2.6*roughnessFactor'};
       ${kind==='glass' ? `
         // Absorb the bright sky behind the laminated pane. The local
         // reflection still contributes most at grazing incidence.

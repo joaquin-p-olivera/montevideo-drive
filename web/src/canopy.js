@@ -11,14 +11,24 @@ export function animateCrown(mesh) {
   mesh.customDepthMaterial=depth;
   function sway(shader){
     shader.uniforms.canopyTime=canopyTime;
-    shader.vertexShader='uniform float canopyTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.vertexShader=(palm ? '' : 'attribute vec4 spray;\n')+'uniform float canopyTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec3 leafWorld=(instanceMatrix*vec4(position,1.)).xyz;
       // Survey coordinates provide a stable asymmetric shape per tree,
       // shared by depth and colour, including on LOD changes.
       float lean = sin(dot(instanceMatrix[3].xz,vec2(.51,.84)));
-      transformed.xz += vec2(lean,.52*lean)*(.08*position.y);
-      transformed.y += .105*(1.-abs(position.y))*sin(position.x*5.+lean*3.+position.z*2.);
+      ${palm ? '' : `
+        // Move a whole cluster with its supporting limb. Shrink some
+        // sprays around their own centre, opening gaps at different forks
+        // on each tree without stretching the cutout across the opening.
+        float arm=sin(2.4*spray.w+lean*4.);
+        transformed=spray.xyz+(position-spray.xyz)*(.94+.095*arm);
+        transformed.xz*=.94+.13*arm;
+        transformed.xz+=vec2(lean,.52*lean)*(.09*position.y);
+        transformed.y+=.16*arm*(1.-abs(position.y))-.095*dot(spray.xz,spray.xz);
+        transformed.y=clamp(transformed.y,-1.,1.);
+        transformed.xz/=max(1.,length(transformed.xz));
+      `}
       float gust=sin(dot(leafWorld.xz,vec2(.37,.24))+canopyTime*1.47);
       float flutter=sin(dot(leafWorld,vec3(2.2,.85,.56))+canopyTime*3.6);
       float flex=smoothstep(-.95,.88,position.y);
@@ -33,7 +43,7 @@ export function animateCrown(mesh) {
         // UV.y follows the rachis. Anchor the petiole and let the
         // blade twist about its spine as the gust crosses the avenue.
         float tip=uv.y*uv.y;
-        transformed=position;
+        transformed.y+=tip*.12*sin(lean*5.+position.x*1.9+position.z*3.1);
         wind=tip*vec3(.117*gust+.026*flutter,
             .046*gust+.043*(uv.x-.5)*flutter,.073*gust);
       ` : ''}
