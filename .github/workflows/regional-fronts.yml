@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - pipeline/regional_fronts*.py
+      - pipeline/regional_fronts_report.html
       - pipeline/fronts_tests/**
       - .github/workflows/regional-fronts.yml
   workflow_dispatch:
@@ -34,7 +35,7 @@ jobs:
       OPENBLAS_NUM_THREADS: '1'
       REVISION: ${{ inputs.revision || '4caf77b4207762fb8e55f5fdc49f3ff449a0a86b8276d135b89c4d00ef3c92d1' }}
       BASELINE: ${{ inputs.baseline_run || '49661494621' }}
-      PRIOR: ${{ github.event_name == 'pull_request' && '49678657894' || inputs.observations_run }}
+      PRIOR: ${{ github.event_name == 'pull_request' && '49697890387' || inputs.observations_run }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -96,7 +97,7 @@ jobs:
           diff -qr data/initial data/replay
       - name: Survey the next two owner tiles
         id: survey
-        if: steps.archive.outcome == 'success' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.measure) || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/de-regional-fronts'))
+        if: steps.archive.outcome == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.measure
         env:
           MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
         run: |
@@ -120,6 +121,8 @@ jobs:
           readarray -t tiles < <(python -c 'import json; print(*[t for j in json.load(open("data/initial/index.json"))["surveyJobs"] for t in j["tiles"]][:2],sep="\n")')
           args=()
           for sid in "${tiles[@]}"; do if [[ -n "$sid" ]]; then args+=(--tile "$sid"); fi; done
+          # Replay the two photographed owners from the pinned observation run on PRs.
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then args=(--tile x-24_y-14 --tile x-20_y-5); fi
           python pipeline/regional_fronts_preview.py --world data/world --revision "$REVISION" --index data/index --out data/preview --limit 15 --municipal "${args[@]}"
           npm install --prefix data/check --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
           NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/preview

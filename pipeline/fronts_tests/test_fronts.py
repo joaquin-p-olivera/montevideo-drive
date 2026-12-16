@@ -96,6 +96,22 @@ class Incremental(unittest.TestCase):
             (Path(tmp)/"key.json").write_text("{")
             self.assertEqual(fronts.cached(*args), (rows, False))
 
+    def test_report_respects_tile_digest_and_frame(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            wall = {"endpoints": [[102, 218], [105, 218]], "appearance": {}}
+            body = encoded({"bounds": [100, 200, 120, 220], "buildings": [{"fronts": [wall]}]})
+            tile = {"id": "x1_y2", "sha256": digest(body), "buildings": 1, "buildingsWithFronts": 1,
+                    "measuredTints": 1, "surveyed": True}
+            (path/"x1_y2.json").write_bytes(body)
+            fronts.report(path, {"tiles": [tile]})
+            page = (path/"coverage.html").read_text()
+            self.assertIn("[2,2,5,2,1]", page)
+            self.assertNotIn("/*TILES*/", page)
+            (path/"x1_y2.json").write_bytes(b"{}")
+            with self.assertRaisesRegex(ValueError, "Changed tile"):
+                fronts.report(path, {"tiles": [tile]})
+
     def test_queue_covers_every_gap_once(self):
         entries = [{"id": str(i), "missingPhotos": i, "surveyed": i == 29} for i in range(30)]
         jobs = fronts.plan(entries, "prior")

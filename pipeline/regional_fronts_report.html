@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Montevideo Drive · Frentes de calle</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4ef;color:#142e38;font:16px system-ui}
+main{max-width:1220px;margin:auto;padding:3vw}header,section,nav,.facts{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
+header,section,nav{justify-content:space-between}h1,h2,p{margin:.3rem 0}h1{font-size:clamp(28px,4vw,48px);letter-spacing:-.05em}
+small{display:block;text-transform:uppercase;font-weight:700;letter-spacing:.1em;font-size:.75rem;color:#356271}
+.facts{gap:24px;margin:24px 0}.facts b{display:block;font:600 26px system-ui}
+section{margin-top:24px;align-items:flex-start}article,aside{background:white;border:1px solid #d6e0df;border-radius:12px;padding:1.1rem}
+article{flex:2 1 550px;min-width:0}aside{flex:1 1 290px;min-width:0}
+select{max-width:100%;padding:8px;border:1px solid #95adae;border-radius:6px;color:inherit;font:inherit}
+canvas{display:block;width:100%;margin-top:14px;border-radius:7px;background:#142e38}
+#map{cursor:crosshair}.note{color:#49616a;line-height:1.5;font-size:.92rem;margin-top:12px}
+i{display:inline-block;width:12px;height:12px;margin-right:5px;border-radius:2px}
+#legend{display:flex;flex-wrap:wrap;gap:13px;margin:14px 0;font-size:.86rem}
+</style>
+<main>
+<header><div><small>Montevideo Drive &nbsp; / &nbsp; Data Engineering</small><h1>Frentes de calle</h1></div>
+<select id="metric" aria-label="Indicador"><option>Tramos por relevar</option><option>Tintes de fotos</option><option>Edificios con frente</option></select></header>
+<div class="facts" id="facts"></div>
+<section>
+<article><nav><h2>Mapa de sectores</h2><small>Norte ↑</small></nav>
+<canvas id="map" aria-label="Grilla de sectores. Elegí uno en el selector para ver sus tramos."></canvas>
+<div id="legend"></div>
+<p class="note">Elegí un sector para ver sus frentes. Cada celda representa 256 × 256 m. Una fachada larga puede ocupar varios tramos. El borde blanco marca el sector seleccionado.</p>
+</article>
+<aside><nav><select id="tile" aria-label="Sector"></select><small id="status"></small></nav>
+<canvas id="detail" width="720" height="720" aria-label="Tramos del sector en planta"></canvas>
+<p class="note"><i style="background:#eeaf55"></i>Sin tinte fotográfico &nbsp; <i style="background:#38dac8"></i>Con tinte</p>
+<p id="summary" class="note"></p></aside>
+</section>
+<p class="note">La vista muestra tramos respaldados por la malla y orientados hacia la calle. El color estimado de una foto no verifica la forma de una puerta, un balcón o una vidriera. Los tramos se asignan al sector propietario del edificio y pueden cruzar el borde.</p>
+</main>
+<script>
+const data=/*TILES*/;
+const el=id=>document.getElementById(id), grid=el('map'), list=el('tile'), mode=el('metric')
+const id=t=>'x'+t[0]+'_y'+t[1], count=f=>data.reduce((a,t)=>a+f(t),0)
+const fmt=n=>n.toLocaleString('es-UY')
+for(const [value,label] of [[data.length,'Sectores'],[count(t=>t[2]),'Edificios'],[count(t=>t[3]),'Con frente'],[count(t=>t[7].length),'Tramos'],[count(t=>t[4]),'Con tinte de foto']]){
+  const div=document.createElement('div'), b=document.createElement('b')
+  b.textContent=fmt(value);div.append(b,label);el('facts').append(div)
+}
+const values=k=>data.map(t=>t[k]), min=k=>Math.min(...values(k)), max=k=>Math.max(...values(k))
+const px=40, left=min(0), topY=max(1)
+grid.width=(max(0)-left+1)*px+8; grid.height=(topY-min(1)+1)*px+8
+const x=t=>(t[0]-left)*px+4, y=t=>(topY-t[1])*px+4
+const get=t=>[t[7].length-t[4],t[4],t[3]][mode.selectedIndex]
+const colors=['#405462','#97baa9','#58c5b5','#f1ce7b','#ed9158']
+data.forEach((t,i)=>list.add(new Option(id(t),i)))
+list.selectedIndex=data.indexOf(data.reduce((a,b)=>get(a)>get(b)?a:b))
+function draw(){
+  const c=grid.getContext('2d'), current=data[list.selectedIndex]
+  c.clearRect(0,0,grid.width,grid.height)
+  const step=Math.max(1,Math.ceil(Math.max(...data.map(get))/4))
+  const bin=v=>Math.ceil(v/step)
+  for(const t of data){
+    c.fillStyle=colors[bin(get(t))];c.fillRect(x(t)+2,y(t)+2,px-4,px-4)
+  }
+  c.strokeStyle='white';c.lineWidth=4;c.strokeRect(x(current),y(current),px,px)
+  el('legend').replaceChildren()
+  colors.forEach((color,i)=>{
+    const span=document.createElement('span'), icon=document.createElement('i')
+    icon.style.background=color;span.append(icon,i?((i-1)*step+1)+'–'+i*step:'0');el('legend').append(span)
+  })
+  const d=el('detail').getContext('2d'), size=current[6], segments=current[7]
+  d.clearRect(0,0,720,720)
+  const extent=Math.max(size/2,...segments.flatMap(s=>s.slice(0,4).map(v=>Math.abs(v-size/2))))
+  const p=v=>360+(v-size/2)*340/extent
+  d.strokeStyle='#597280';d.lineWidth=2;d.strokeRect(p(0),p(0),p(size)-p(0),p(size)-p(0))
+  for(const [a,b,u,v,photo] of segments){
+    d.strokeStyle=photo?'#38dac8':'#eeaf55';d.lineWidth=photo?6:3
+    d.beginPath();d.moveTo(p(a),p(b));d.lineTo(p(u),p(v));d.stroke()
+  }
+  el('status').textContent=current[5]?'Relevado':'Sin relevar'
+  el('summary').textContent=current[3]+' de '+current[2]+' edificios con frente. Hay '+segments.length+' tramos y '+current[4]+' tienen tinte de foto.'
+}
+grid.onclick=e=>{
+  const a=e.offsetX*grid.width/grid.clientWidth,b=e.offsetY*grid.height/grid.clientHeight
+  const i=data.findIndex(t=>a>=x(t)&&a<x(t)+px&&b>=y(t)&&b<y(t)+px)
+  if(i>=0){list.selectedIndex=i;draw()}
+}
+list.onchange=mode.onchange=draw;draw()
+</script></html>

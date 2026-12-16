@@ -12,6 +12,7 @@ import shapely
 import regional_archive
 import regional_facades
 from regional_fronts_geometry import Scene
+from regional_fronts_report import report
 import regional_mapillary
 from regional_world import GRID, VERTICAL, digest, encoded, read, require
 from world_grid import tile_bounds
@@ -20,7 +21,7 @@ LOG = logging.getLogger(__name__)
 
 
 def geometry_recipe():
-    modules = ["regional_fronts_geometry", "regional_fronts", "facade_photos", "regional_mapillary",
+    modules = ["regional_fronts_geometry", "facade_photos", "regional_mapillary",
                "regional_pbr", "regional_seams", "regional_facades", "regional_world", "world_grid"]
     code = [digest(Path(__file__).with_name(m+".py").read_bytes()) for m in modules]
     return digest(encoded([code, shapely.__version__, shapely.geos_version_string, np.__version__]))
@@ -128,6 +129,7 @@ def build(root, revision, cache, out, prior=None):
         folder = Path(tmp)/"fronts"
         folder.mkdir()
         result, reused = inventory(scene, revision, cache, folder, prior)
+        report(folder, result)
         folder.rename(out)
     LOG.info("Reused %d/%d sectors in %.2f s. %s", reused, len(scene.tiles), time.monotonic()-start,
              result["totals"])
