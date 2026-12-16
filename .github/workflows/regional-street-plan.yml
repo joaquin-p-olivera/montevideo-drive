@@ -1,0 +1,68 @@
+name: Regional street plan
+on:
+  pull_request:
+    paths:
+      - pipeline/regional_street_plan.py
+      - pipeline/street_plan_tests/**
+      - .github/workflows/regional-street-plan.yml
+  workflow_dispatch:
+    inputs:
+      road_run:
+        description: Montevideo road directions run
+        default: '49705520913'
+      growth_run:
+        description: Regional planning and facades run
+        default: '49706405144'
+      target:
+        description: Growth target
+        default: growth-300
+permissions:
+  contents: read
+  actions: read
+jobs:
+  street-plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: pipeline
+      TARGET: ${{ inputs.target || 'growth-300' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'shapely>=2' pyproj osmium
+          python -m unittest discover -s pipeline/street_plan_tests
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          name: regional-growth-and-facades
+          run-id: ${{ inputs.growth_run || '49706405144' }}
+          path: data/seed
+      - uses: actions/upload-artifact@v4
+        with:
+          name: growth-input
+          path: data/seed/growth/
+          if-no-files-found: error
+          overwrite: true
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          name: montevideo-road-directions
+          run-id: ${{ inputs.road_run || '49705520913' }}
+          path: data/roads
+      - name: Build and replay before publishing
+        run: |
+          curl --fail --location --retry 3 https://download.geofabrik.de/south-america/uruguay/uruguay-latest.osm.pbf -o data/uy.osm.pbf
+          args=(--directions data/roads/city.json --target data/seed/growth/target.json --name "$TARGET" --inputs data/wfs --pbf data/uy.osm.pbf)
+          python pipeline/regional_street_plan.py "${args[@]}" --fetch --out data/result
+          python pipeline/regional_street_plan.py "${args[@]}" --out data/replay
+          diff -qr data/result data/replay
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional-street-plan
+          path: data/result/
+          overwrite: true
