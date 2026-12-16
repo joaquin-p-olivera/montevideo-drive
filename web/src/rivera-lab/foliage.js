@@ -50,7 +50,10 @@ export function vegetation(scene,local) {
     mat.alphaTest=mesh.customDepthMaterial.alphaTest=.31;
     // The canopy texture is linear here. Raise the midtones in the
     // original leaf scan without clipping the sunlit branch tips.
-    mat.color.setRGB(1.48,1.33,.94);
+    // The April source contains gold highlights. Neutralise them before
+    // applying summer species tints and the existing transmission shader.
+    if(local) mat.color.setRGB(.68,.94,1.28);
+    else mat.color.setRGB(1.48,1.33,.94);
     mat.roughness=.73;
   });
 }

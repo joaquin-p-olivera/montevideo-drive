@@ -34,6 +34,8 @@ def main():
     parser.add_argument('--poses', nargs='+', choices=POSES, default=list(POSES))
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
+    if args.private:
+        (args.out/".private").touch()
     with serve(args.public.resolve()) as base, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'),
             args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
