@@ -75,6 +75,10 @@ const icons = {
 const maneuvers = { left:'Izquierda', right:'Derecha', straight:'Seguí recto', uturn:'Giro en U', arrive:'Destino' };
 
 function directions(nav) {
+  if (nav.destination?.taxi) {
+    if (nav.status === 'unreachable') return ['unreachable', 'Sin ruta', 'Volvé a la calle'];
+    if (nav.status === 'arrived') return ['arrive', 'Parada de taxi', 'Frená en la marca'];
+  }
   if (nav.status === 'unreachable') return ['unreachable', 'Sin ruta', 'Elegí otro destino'];
   if (nav.status === 'arrived') return nav.walkDistance > 6 ?
     ['arrive', 'Tramo final', distance(nav.walkDistance) + ' a pie al destino'] :

@@ -262,6 +262,7 @@ export function createCityMap({ground, network, places, onDestination, onClear, 
     return best;
   }
   function choose(px,py) {
+    if (view.nav?.destination?.taxi) return;
     const place = nearest(px,py);
     const x = center.x+(px-w/2)/scale, y = center.y-(py-h/2)/scale;
     if (place) onDestination({x:place.x,y:place.y,name:place.name});
@@ -355,6 +356,7 @@ export function createCityMap({ground, network, places, onDestination, onClear, 
     }
     selected = dest;
     for (const [p,row] of entries) {
+      row.disabled = !!dest?.taxi;
       row.lastChild.textContent = metres(Math.hypot(p.x-pos.x,p.y-pos.y));
       row.setAttribute('aria-pressed',String(!!dest && (p.name===dest.name || p.x===dest.x && p.y===dest.y)));
     }
@@ -367,7 +369,8 @@ export function createCityMap({ground, network, places, onDestination, onClear, 
       nav.status==='unreachable' ? 'Sin ruta confirmada desde acá. Probá otro punto.' :
       nav.status==='arrived' ? (lastLeg ? 'Tramo final · '+lastLeg : 'Llegaste a destino.') :
       [metres(nav.remaining) + (nav.mode==='walk' ? ' a pie' : ' en auto'), lastLeg, instructions].filter(Boolean).join(' · ');
-    $('footer button').hidden = !dest;
+    if (dest?.taxi) $('footer p').textContent = 'Viaje de taxi · Cerrá el mapa y pulsá K si querés cancelar el viaje.';
+    $('footer button').hidden = !dest || !!dest.taxi;
     invalidate();
   }
   return {

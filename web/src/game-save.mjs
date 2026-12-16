@@ -1,3 +1,5 @@
+import { taxiSnapshot } from './taxi-economy.mjs';
+
 // One slot per browser origin. Namespace the key as well as the data so an
 // older build cannot overwrite a future format. Never persist live objects.
 const VERSION = 1;
@@ -16,7 +18,7 @@ const validHour = hour => Number.isFinite(hour) && hour >= 0 && hour < 24;
 
 // Validate world-space limits here. The scene resolves road, roof, object
 // and traffic clearance against the current map before placing the player.
-function snapshot(data) {
+function snapshot(data, reading = false) {
   if (!record(data) || !['car', 'walk', 'drone'].includes(data.mode)) return null;
   for (const key of Object.keys(choices)) if (!choices[key].includes(data[key])) return null;
   if (data.hour !== null && !validHour(data.hour)) return null;
@@ -45,7 +47,24 @@ function snapshot(data) {
     }
   }
   const { mode, quality, vehicle, weather, hour } = data;
-  return { mode, car, walker, drone, destination, quality, vehicle, weather, hour };
+  const state = { mode, car, walker, drone, destination, quality, vehicle, weather, hour };
+  // Older v1 saves have no ledger. Salvage the rest if the optional
+  // ledger is corrupt, but never overwrite a good save with a bad one.
+  if (data.taxi !== undefined) {
+    const taxi = taxiSnapshot(data.taxi);
+    if (taxi) state.taxi = taxi;
+    else if (!reading) return null;
+  }
+  const trip = data.taxiTrip;
+  if (mode === 'car' && state.taxi && record(trip) && trip.id === state.taxi.trips + 1 &&
+      point(trip.origin) && typeof trip.occupied === 'boolean' &&
+      [trip.pickup, trip.dropoff].every(name => typeof name === 'string' && name.length <= 120) &&
+      Number.isSafeInteger(trip.incidents) && trip.incidents >= 0 &&
+      Number.isFinite(trip.elapsed) && trip.elapsed >= 0) {
+    const {id, pickup, dropoff, occupied, elapsed, incidents} = trip;
+    state.taxiTrip = {id, pickup, dropoff, origin: {x:trip.origin.x, y:trip.origin.y}, occupied, elapsed, incidents};
+  }
+  return state;
 }
 
 // Pass a detached URLSearchParams. Explicit parameters (including empty
@@ -70,7 +89,7 @@ export function createGameSave(params, storage) {
     const raw = storage?.getItem(KEY);
     if (typeof raw === 'string' && raw.length <= 4096) {
       const data = JSON.parse(raw);
-      if (data?.version === VERSION) saved = snapshot(data);
+      if (data?.version === VERSION) saved = snapshot(data, true);
     }
   } catch { /* Blocked storage or corrupt data. A later save may still work. */ }
 

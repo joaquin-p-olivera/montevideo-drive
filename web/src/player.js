@@ -232,6 +232,7 @@ export class Car {
       this.motion.update(dt, previousSpeed, this.v, this.heading - prevHeading);
       this.chassis.rotation.set(this.motion.roll, 0, this.motion.pitch);
     }
+    return move.collided;
   }
 
   applyCamera(camera, dt) {
