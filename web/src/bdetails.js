@@ -34,7 +34,7 @@ function assembly(pieces) {
 }
 const part = (w,h,d,x,y,z,tint) => [new THREE.BoxGeometry(w,h,d).translate(x,y,z),tint];
 
-function entrances(records) {
+function entrances(records,panelDoors) {
   // Multiple street numbers may project onto exactly the same opening.
   // Keep the first colour index and leave the municipal records intact.
   const seen = new Set(), houseDoors = [], lobbyDoors = [];
@@ -42,7 +42,8 @@ function entrances(records) {
   for (const p of records) {
     const key = p.join(',');
     const paint = p[4] === 0 ? index++ : 0;
-    if (seen.has(key)) continue;
+    // Count replaced doors for the paint sequence of the remaining houses.
+    if (seen.has(key) || panelDoors?.has(p)) continue;
     seen.add(key);
     if (p[4] === 0) houseDoors.push([...p,paint]);
     else lobbyDoors.push(p);
@@ -53,7 +54,7 @@ function entrances(records) {
 export function buildBuildingDetails(d) {
   if (!d) return [];
   const out = [];
-  const {houseDoors,lobbyDoors} = entrances(d.doors);
+  const {houseDoors,lobbyDoors} = entrances(d.doors,d.panelDoors);
   const atDoor = ([x,y,z,angle]) => [x,y,z,angle];
   const trim = 0xd8d4cc, metal = 0x383d42, satin = 0xbab6ab;
   if (houseDoors.length) {

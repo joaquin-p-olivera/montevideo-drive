@@ -208,7 +208,8 @@ export function loadPanels(gltf, city, details, night, ultra) {
     const update=panelLevels(panels,primitives,ultra?84:56);
     const meshes=[...primitives,...caps(city,panels)];
     if(ultra) primitives[0].userData.makeProbe=()=>probeSurface(panels,primitives);
-    return {walls,meshes,panels,update,details:{...details,doors:details.doors.filter((_,i)=>!doors.has(i))}};
+    const panelDoors=new Set([...doors].map(i=>details.doors[i]));
+    return {walls,meshes,panels,update,details:{...details,panelDoors}};
   } catch(error) {
     console.warn('Using original Buceo walls',error);
     return null;

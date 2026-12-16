@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
+import { buildBuildingDetails } from '../src/bdetails.js';
 import { decodeCity } from '../src/data.js';
 import { validateCuts, panelLevels, capAbove } from '../src/panels.js';
 import { matchedElevations } from '../src/solano.js';
@@ -58,3 +59,11 @@ function step(dx,level){
 for(const [d,l] of [[80,'near'],[90,'near'],[100,'far'],[90,'far'],[80,'near']]) step(d,l);
 assert.equal(capAbove([new THREE.Vector3(),new THREE.Vector3(0,5,0),new THREE.Vector3(4,5,0)],3).length,4);
 console.log('PBR',panels.length,'fronts',walls.size,'wall triangles',doors.size,'entries');
+
+// Removing an entrance must not recolour unrelated doors elsewhere.
+const records=[[1,0,1,0,0],[2,0,1,0,0],[3,0,1,0,0]];
+const details={doors:records,acs:[],rooms:[],tanks:[],awnings:[]};
+const original=buildBuildingDetails(details)[1];
+const reduced=buildBuildingDetails({...details,panelDoors:new Set([records[0]])})[1];
+assert.equal(reduced.count,2);
+assert.deepEqual(original.instanceColor.array.slice(3),reduced.instanceColor.array);
