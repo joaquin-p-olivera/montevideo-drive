@@ -6,6 +6,7 @@ import math
 import os
 from pathlib import Path
 import subprocess
+from statistics import median
 import time
 
 from PIL import Image, ImageStat
@@ -73,9 +74,10 @@ def capture(page, out, args, key, errors):
         pose.extend(target or [math.atan2(dy, dx)])
         values = [kind,pose,1/args.fps,i==0,hour,weather,f*math.hypot(dx,dy)]
         t = time.monotonic()
-        data, info = page.evaluate("""a=>{
-          const s=app.replay(...a),canvas=document.querySelector('#app canvas');
-          return [canvas.toDataURL(),s];
+        data, info, ms = page.evaluate("""a=>{
+          const t=performance.now(), s=app.replay(...a), ms=performance.now()-t;
+          const canvas=document.querySelector('#app canvas');
+          return [canvas.toDataURL(),s,ms];
         }""", values)
         if errors:
             raise RuntimeError(errors[0][:1800])
@@ -84,10 +86,34 @@ def capture(page, out, args, key, errors):
         with Image.open(file) as im:
             assert im.size == (args.width, args.width*9//16)
             assert ImageStat.Stat(im.convert('L')).stddev[0] > 5
-        stats.append(dict(pose=pose, camera=info[:2], render=info[2]))
+        stats.append(dict(pose=pose, camera=info[:2], render=info[2], submissionMs=ms))
         print(key, i, round(time.monotonic()-t,2), info[2]['calls'], info[2]['triangles'], flush=True)
     (path/'frames.json').write_text(json.dumps(dict(fps=args.fps, hour=hour,weather=weather,
          width=args.width, flags=args.flags, frames=stats),indent=2)+'\n')
+    return stats
+
+
+EFFECTS = ('sun', 'trees', 'shops', 'fleet', 'mirrors', 'probe', 'lod')
+
+
+def profile(out, results):
+    # Frame zero includes the lighting cut, six probe faces and compilation.
+    # JS submission includes driver stalls. It is neither GPU time nor FPS.
+    summary = {}
+    for key, base in results['full'].items():
+        cameras = [r['camera'] for r in base]
+        summary[key] = {}
+        for effect, shots in results.items():
+            rows = shots[key]
+            if cameras != [r['camera'] for r in rows]:
+                raise ValueError(f'camera mismatch for {effect} in {key}')
+            counters = {f:median(r['render'][f] for r in rows[1:]) for f in ('calls', 'triangles')}
+            if min(counters.values()) <= 0:
+                raise ValueError('empty render')
+            counters['submissionMs'] = round(median(r['submissionMs'] for r in rows[1:]), 2)
+            summary[key][effect] = counters
+            print('motion-profile', key, effect, counters, flush=True)
+    (out/'profile.json').write_text(json.dumps(summary, indent=2)+'\n')
 
 
 def main():
@@ -100,13 +126,19 @@ def main():
     parser.add_argument('--fps',type=int,default=10)
     parser.add_argument('--width',type=int,default=640)
     parser.add_argument('--flags',default='')
+    parser.add_argument('--profile',action='store_true',help='capture full and seven exclusions with 12 traffic cars')
+    parser.add_argument('--hardware',action='store_true',help='let Chrome choose its rendering backend')
     args = parser.parse_args()
+    if args.frames < 2 or args.fps <= 0 or args.width <= 0:
+        parser.error('use at least two frames, a positive fps and a positive width')
+    if args.profile and args.flags:
+        parser.error('profile controls its own flags')
     if args.bundle:
         bundle(args.root)
     errors = []
     with serve(args.root.resolve()) as url, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'),
-            args=['--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+            args=[] if args.hardware else ['--use-angle=swiftshader','--enable-unsafe-swiftshader'])
         page = browser.new_page(screen=dict(width=1920,height=1080),
             viewport=dict(width=args.width,height=args.width*9//16))
         page.add_init_script("""let seed=42;
@@ -115,11 +147,19 @@ def main():
         page.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
         page.on('response',lambda r:errors.append(r.url) if r.status>=400 else None)
         page.set_default_timeout(420000)
-        page.goto(url+'?test=1&quality=ultra&season=summer&hour=12&traffic=0&people=0&vehicle=suv'+args.flags,wait_until='commit')
-        page.wait_for_function('window.appReady===true')
-        page.wait_for_load_state('networkidle')
-        for key in args.shots:
-            capture(page,args.out,args,key,errors)
+        results = {}
+        traffic = 12 if args.profile else 0
+        query = f'?test=1&quality=ultra&season=summer&hour=12&traffic={traffic}&people=0&vehicle=suv'
+        for effect in (('full', *EFFECTS) if args.profile else ('full',)):
+            out = args.out/effect if args.profile else args.out
+            if effect != 'full':
+                args.flags = '&visualOff='+effect
+            page.goto(url+query+args.flags,wait_until='commit')
+            page.wait_for_function('window.appReady===true')
+            page.wait_for_load_state('networkidle')
+            results[effect] = {k:capture(page,out,args,k,errors) for k in args.shots}
+        if args.profile:
+            profile(args.out,results)
         browser.close()
 
 
