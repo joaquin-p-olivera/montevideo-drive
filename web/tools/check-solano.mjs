@@ -97,9 +97,17 @@ assert.equal(rails.count,126);
 assert.equal(grilles.count,167);
 const exposed = glass.geometry.attributes.exposedGlass;
 assert.equal(exposed.count,glass.count);
+const roomLight=glass.geometry.attributes.roomLight;
+const paneShader={...THREE.ShaderLib.standard,uniforms:{}};
+glass.material.onBeforeCompile(paneShader);
+assert.equal(paneShader.uniforms.paneNight,night);
+assert.equal(roomLight.count,glass.count);
+assert.ok(roomLight.array.some(x=>x>0));
+console.log('lit upstairs panes', roomLight.array.filter(x=>x>0).length);
 const closed = [];
 for (let i=0;i<glass.count;i++) {
   if (!exposed.getX(i)) continue;
+  assert.equal(roomLight.getX(i),0);
   const m = new THREE.Matrix4();
   glass.getMatrixAt(i,m);
   if (m.elements[5] < 1.5) continue;
