@@ -57,8 +57,9 @@ export class SceneGTAOPass extends GTAOPass {
     const material = this.gtaoMaterial;
     if (material.defines.SAMPLES !== 32) return;
 
-    this.halfResolution = this.camera.isPerspectiveCamera && !!this.normalRenderTarget &&
-      new URLSearchParams(globalThis.location?.search).get('aoHalf') === '1';
+    const params = new URLSearchParams(globalThis.location?.search);
+    const internal = this.camera.isPerspectiveCamera && !!this.normalRenderTarget;
+    this.halfResolution = internal && params.get('aoHalf') === '1';
     if (this.halfResolution) {
       // A half-sized pixel centre otherwise falls exactly between four
       // nearest-filter depth texels at even sizes. Use one stable sample
@@ -82,16 +83,26 @@ export class SceneGTAOPass extends GTAOPass {
     }
 
     // Three r187 Ultra uses five directions, seven pairs per direction.
-    // Fade out the three outermost pairs in order, keeping the original
-    // sample locations. Reuse one program and the full live G-buffer.
+    // Retain at least four pairs per direction as distant taps fade out.
     const shader = material.fragmentShader;
     const loop = 'for (int j = 0; j < STEPS; ++j) {';
     const x = 'cosHorizons.x += max', y = 'cosHorizons.y += max';
     if (![loop, x, y].every(token => shader.includes(token))) return;
+    // Alternative to half-resolution AO for thin silhouettes. Changing
+    // SAMPLES would shift every contact sample. Instead fade just the last
+    // pair between 6 and 18 m, keeping all five directions. Redistribute
+    // 16 denoise taps over the same radius in two complete rings.
+    this.aoBudget = internal && !this.halfResolution && params.get('aoBudget') === '1' &&
+      this.pdSamples === 24 && this.pdRings === 3;
+    if (this.aoBudget) this.updatePdMaterial({samples:16, rings:2});
+    const pressure = 'uHorizonPressure * smoothstep(18.0, 60.0, -viewPos.z)';
+    const pairs = this.aoBudget
+      ? `float(STEPS) - smoothstep(6.0, 18.0, -viewPos.z) - 2.0 * ${pressure}`
+      : `float(STEPS) - 3.0 * ${pressure}`;
     material.uniforms.uHorizonPressure = {value: 0};
     material.fragmentShader = 'uniform float uHorizonPressure;\n' + shader
       .replace(loop, `
-        float pairs = float(STEPS) - 3.0 * uHorizonPressure * smoothstep(18.0, 60.0, -viewPos.z);
+        float pairs = ${pairs};
         for (int j = 0; j < int(ceil(pairs)); ++j) {
           float weight = min(1.0, pairs - float(j));`)
       .replace(x, 'cosHorizons.x += weight * max')

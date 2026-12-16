@@ -151,3 +151,23 @@ python tools/check-eco.py
 ```
 
 Las pruebas de Node adelantan un reloj sintético. El control de Ultra a 30 FPS usa el bucle normal de Chromium, simula la visibilidad de la pestaña y espera un minuto activo para verificar el primer informe. Los ensayos con SwiftShader sirven para contar operaciones y detectar regresiones funcionales. Los FPS y el consumo sostenidos en una Mac requieren una prueba en ese equipo.
+
+## Sprint 15 · Estabilidad en movimiento
+
+En PC se conserva Ultra a 30 FPS. Para la [prueba de 15 minutos](https://joaquin-p-olivera.github.io/montevideo-drive/?session=15&vehicle=suv&weather=clear&hour=12.25&stats=1) usá la misma ventana del navegador y compará el mismo recorrido. Revisá los cables de Av. Solano López y las líneas horizontales de los balcones del cruce con Rivera. Al girar, buscá rastros detrás de los vehículos y el semáforo. En la ladera de Av. Juana Pereyra, frená y volvé a avanzar. El pasto debería verse delante del vehículo y perder densidad gradualmente.
+
+Para aislar un cambio, agregá una opción a la URL por vez y repetí la toma.
+
+| Parámetro | Qué cambia |
+|---|---|
+| `&stableTaa=0` | Vuelve a la mezcla temporal y los reinicios de exposición e historial por distancia acumulada. |
+| `&stableLines=0` | Retira el tratamiento de líneas finas diurnas. `detail=0` sigue controlando la nitidez por separado. |
+| `&grassAhead=0` | Centra el pasto en la cámara con el alcance anterior. |
+| `&recoverScale=0` | Desactiva la recuperación de resolución a 30 FPS. Se mantiene el ajuste a la baja. |
+| `&aoBudget=1` | Ensaya 16 muestras de filtrado y menos pares de horizonte a distancia con oclusión de resolución completa. `aoHalf=1` tiene prioridad. |
+
+La [referencia](https://joaquin-p-olivera.github.io/montevideo-drive/?session=15&vehicle=suv&weather=clear&hour=12.25&stats=1&stableTaa=0&stableLines=0&grassAhead=0&recoverScale=0) desactiva los cuatro cambios en la compilación actual. Los materiales y la iluminación que se integren en otros PR se mantienen en ambas versiones.
+
+La resolución puede subir 0,025 por paso tras seis ventanas estables de alrededor de un segundo. Se exigen mediciones de GPU recientes, una media proyectada de hasta 20 ms y ningún pico medido superior a 26 ms en esas ventanas. Si la GPU no admite consultas, se conserva la política anterior. El techo de 0,70 solo se aplica a la recuperación y respeta la escala inicial. A 1600 píxeles de ancho, cada aumento recupera 40 píxeles desde el mínimo de 880 hasta un máximo de 1120. Dos ventanas con media de al menos 26 ms hacen retroceder un paso. Las caídas sostenidas de FPS siguen bajando la escala de inmediato.
+
+En F3 se aprovechan las mismas mediciones por pasada. Con el panel cerrado y a escala reducida, se consulta un cuadro completo cada cinco como máximo. Los tiempos de GPU no indican la temperatura del equipo. Compará el p95 de los intervalos, los anchos internos mínimos y máximos y la percepción de calor tras la misma duración de juego. El [ensayo de paneo](../docs/viability/stability-ride.md) permite comparar las imágenes antes de medir en la Mac.

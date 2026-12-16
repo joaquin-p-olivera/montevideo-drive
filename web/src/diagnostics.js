@@ -259,7 +259,17 @@ export function diagnostics(renderer,quality,enabled,passes={}) {
   }
   let timers=null, cpu=null, calls, tick=0;
   let samples=[], history=[];
+  // With F3 closed, sample just one full GPU interval every five frames
+  // while recovering resolution. Never run it alongside the pass timers.
+  let budget=null, consumed=0, cadence=0, age=0, due=false;
+  function resetBudget() {
+    budget?.clear();
+    consumed=0;
+    cadence=age=0;
+    due=false;
+  }
   function toggle(on) {
+    resetBudget();
     panel.hidden=!on;
     button.setAttribute('aria-expanded',String(on));
     if(on) timers=frameGpu(renderer.getContext(),passes);
@@ -277,6 +287,37 @@ export function diagnostics(renderer,quality,enabled,passes={}) {
   toggle(enabled);
   return {
     get enabled(){ return !!timers; },
+    budgetSample(dt,scale) {
+      due=false;
+      if (!(dt>0) || dt>.25 || scale>.7001) {
+        if (budget?.pending.length || cadence) resetBudget();
+        consumed=tick;
+        return null;
+      }
+      if (timers) {
+        const t=timers.last;
+        if (!t || t.frame<=consumed) return null;
+        consumed=t.frame;
+        return tick-t.frame<=5 ? t.reflections+t.scene : null;
+      }
+      budget ??= new GpuTimers(renderer.getContext());
+      if (!budget.ext) return null;
+      if (budget.pending.length) {
+        age+=dt;
+        if (age>.25) budget.clear();
+        else budget.poll();
+      }
+      due=cadence++%5===0 && !budget.pending.length;
+      const ms=budget.last.total;
+      budget.last.total=null;
+      return ms ?? null;
+    },
+    beginBudget() {
+      if (!due) return;
+      age=0;
+      budget.begin('total');
+    },
+    endBudget() { if (due) budget.end(); },
     get shopMs() { return cpu?.shopMs; },
     cpu: () => cpu?.snapshot() ?? null,
     gpu: () => timers?.last ? { ...timers.last } : null,
