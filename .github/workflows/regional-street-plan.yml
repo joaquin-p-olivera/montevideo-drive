@@ -2,7 +2,7 @@ name: Regional street plan
 on:
   pull_request:
     paths:
-      - pipeline/regional_street_plan.py
+      - pipeline/regional_street_plan*
       - pipeline/street_plan_tests/**
       - pipeline/reference/growth-300/**
       - .github/workflows/regional-street-plan.yml
@@ -71,6 +71,7 @@ jobs:
           python pipeline/regional_street_plan.py "${args[@]}" --fetch --out data/result
           python pipeline/regional_street_plan.py "${args[@]}" --out data/replay
           diff -qr data/result data/replay
+          python pipeline/regional_street_plan_report.py --folder data/result --target data/seed/growth/target.json
       - uses: actions/upload-artifact@v4
         with:
           name: regional-street-plan

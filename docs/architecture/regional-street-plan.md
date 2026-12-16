@@ -48,3 +48,17 @@ under ODbL via Geofabrik. Retain attribution and ODbL terms for the derived
 database. The reviewed node extract (2026-12-15 UTC) contains 548 traffic
 signal nodes, 259 crossings, 137 stop and 126 give-way nodes. Individual
 nodes can refer to different approaches of the same junction.
+
+## Inspecting the archive
+
+Open **streets.html** in the extracted regional-street-plan artifact.
+The overview switches between the expansion, missing directions and mapped
+nodes. Pick a cell, then a line or node to read its source identifier.
+The report simplifies polygons to 15 cm tolerance for display. Use the
+original tile JSON for engineering. Build it with
+
+```bash
+python pipeline/regional_street_plan_report.py --folder data/result --target "$ref/target.json"
+```
+
+![Street review for the expansion](regional-street-plan.png)

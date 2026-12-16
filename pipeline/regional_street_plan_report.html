@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Montevideo Drive · Red vial</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f1;color:#163740;font:16px/1.45 system-ui}
+main{max-width:1220px;margin:auto;padding:2.5vw}header,nav,footer,.key{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1,h2,p{margin:.3em 0}h1{font-size:clamp(27px,3vw,41px);letter-spacing:-.04em}h2{font-size:21px}
+small{font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:750;color:#35655e}
+section{display:grid;grid-template-columns:1.19fr 1fr;gap:18px;margin:16px 0}
+article{border:1px solid #d6e1db;border-radius:15px;padding:18px;background:white;min-width:0}
+canvas{width:100%;display:block;cursor:crosshair;margin:14px 0;border-radius:6px}
+#area{background:#eff3ee}#detail{background:#edefe6}
+select,button{border:1px solid #b1c6c5;border-radius:8px;padding:7px 10px;font:inherit;color:inherit;background:white;max-width:100%}
+button{cursor:pointer}button:hover{background:#ebf3ec}
+p,footer{color:#47646e}footer,.key,label{font-size:.88rem}.key{justify-content:flex-start;gap:14px}
+i{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:5px}
+#summary{background:#143a42;border-radius:9px;padding:12px 16px;color:#dcfff3;font-weight:600}
+#status{min-height:46px;color:#153841;font-size:.93rem}a{color:#116560}
+@media(max-width:800px){section{grid-template-columns:1fr}article{padding:12px}}
+</style>
+<main>
+<header><div><small>Montevideo Drive &nbsp; / &nbsp; Data Engineering</small><h1>Red vial por sector</h1></div><div id="summary"></div></header>
+<section>
+<article>
+<nav><h2>Plan de expansión</h2><select id="mode" aria-label="Métrica"><option value="new">Sectores nuevos</option><option value="unknown">Sentido pendiente</option><option value="nodes">Nodos señalizados</option></select></nav>
+<canvas id="area" width="1360" height="640" aria-label="Cuadrícula con el norte hacia arriba"></canvas>
+<div class="key" id="legend"></div>
+<p>Elegí una celda para inspeccionarla. Cada sector mide 256 m por lado. El norte está arriba.</p>
+<h2 id="info"></h2><p id="numbers"></p>
+<p>Los cordones son bordes estimados. Los puntos indican referencias de tránsito y pueden compartir un cruce. Las flechas indican circulación según el eje, sin confirmar marcas pintadas.</p>
+</article>
+<article>
+<nav><h2>Detalle</h2><div><button id="prev" aria-label="Anterior">‹</button>
+<select id="tile" aria-label="Sector"></select> <button id="next" aria-label="Siguiente">›</button></div></nav>
+<div class="key"><label><input type="checkbox" id="flows" checked>Sentidos</label><label><input type="checkbox" id="curbs" checked>Cordones</label><label><input type="checkbox" id="signs" checked>Señalización</label></div>
+<canvas id="detail" width="1024" height="1024" aria-label="Calzada gris, vereda beige, cordón naranja"></canvas>
+<div class="key"><span><i style="background:#126b76"></i>Sentido documentado</span><span><i style="background:#b83c54"></i>Pendiente</span><span><i style="background:#d78524"></i>Cordón</span></div>
+<p id="status" aria-live="polite"></p>
+</article>
+</section>
+<footer><span>Revisión 2D · Intendencia de Montevideo · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors, ODbL</a></span>EPSG:5382 · Geometría simplificada para inspección</footer>
+</main>
+<script>
+const {items,totals}=/*DATA*/;
+const el=id=>document.getElementById(id),fmt=v=>v.toLocaleString('es-UY')
+const area=el('area'),detail=el('detail'),select=el('tile'),mode=el('mode')
+const minX=Math.min(...items.map(t=>t.cell[0])),maxY=Math.max(...items.map(t=>t.cell[1]))
+area.width=(Math.max(...items.map(t=>t.cell[0]))-minX+1)*40
+area.height=(maxY-Math.min(...items.map(t=>t.cell[1]))+1)*40
+for(const [i,t] of items.entries()){
+ t.pending=t.axes.filter(a=>a[1]==='unknown').length
+ t.x=(t.cell[0]-minX)*40;t.y=(maxY-t.cell[1])*40
+ select.add(new Option(t.id,i))
+}
+el('summary').textContent=items.length+' sectores · '+items.filter(t=>t.fresh).length+' nuevos · '+fmt(totals.signedNodes)+' nodos'
+const kinds={traffic_signals:'Semáforo',stop:'PARE',give_way:'Ceda el paso',crossing:'Cruce',sign:'Señal'}
+const names={forward:'A favor del eje',reverse:'En contra del eje',both:'Doble vía',unknown:'Sentido pendiente'}
+function redraw(){
+ const current=items[select.selectedIndex], map=area.getContext('2d')
+ map.clearRect(0,0,area.width,area.height)
+ const fresh=mode.value==='new', gaps=mode.value==='unknown', color=gaps?'#b83c54':'#198675'
+ const legend=el('legend')
+ legend.replaceChildren()
+ for(const [tone,text] of [['#9eb9c0',fresh?'Base anterior':'Menor cantidad'],[color,fresh?'Ampliación':'Mayor cantidad'],['#173a43','Selección']]){
+  const span=document.createElement('span'),swatch=document.createElement('i')
+  swatch.style.background=tone;span.append(swatch,text);legend.append(span)
+ }
+ const value=t=>gaps?t.pending:t.nodes.length,max=Math.max(1,...items.map(value))
+ for(const t of items){
+  map.fillStyle='#9eb9c0';map.fillRect(t.x+1,t.y+1,38,38)
+  map.fillStyle=color;map.globalAlpha=fresh?Number(t.fresh):value(t)/max
+  map.fillRect(t.x+1,t.y+1,38,38);map.globalAlpha=1
+ }
+ map.lineWidth=7;map.strokeStyle='#173a43';map.strokeRect(current.x+4,current.y+4,32,32)
+ el('info').textContent=current.id+' · '+(current.fresh?'Ampliación':'Base anterior')
+ el('numbers').textContent=current.pending+' de '+current.axes.length+' tramos con sentido pendiente. '+current.nodes.length+' nodos señalizados y '+fmt(Math.round(current.curbM))+' m de posibles cordones.'
+ const c=detail.getContext('2d')
+ c.setTransform(.4,0,0,.4,0,0);c.clearRect(0,0,2560,2560)
+ function path(line){c.moveTo(...line[0]);for(const p of line.slice(1))c.lineTo(...p)}
+ for(const [polygons,fill] of [[current.road,'#c7d4d6'],[current.walk,'#f4dfb7']]){
+  c.fillStyle=fill
+  for(const rings of polygons){c.beginPath();rings.forEach(path);c.fill('evenodd')}
+ }
+ if(el('curbs').checked){c.beginPath();current.curbs.forEach(path);c.lineWidth=6;c.strokeStyle='#d78524';c.stroke()}
+ if(el('flows').checked)for(const [,dir,line] of current.axes){
+  c.strokeStyle=dir==='unknown'?'#b83c54':'#126b76';c.lineWidth=9
+  c.setLineDash(dir==='unknown'?[24,16]:[]);c.beginPath();path(line);c.stroke();c.setLineDash([])
+  if(dir==='unknown')continue
+  let target=0
+  for(let i=1;i<line.length;i++){
+   const [x,y]=line[i-1],dx=line[i][0]-x,dy=line[i][1]-y,d=Math.hypot(dx,dy)
+   if(d<=target)continue
+   target=d
+  }
+  for(let i=1;i<line.length;i++){
+   const [x,y]=line[i-1],dx=line[i][0]-x,dy=line[i][1]-y,d=Math.hypot(dx,dy)
+   if(d!==target||d<70)continue
+   c.save();c.translate(x+dx/2,y+dy/2);c.rotate(Math.atan2(dy,dx)+(dir==='reverse'?Math.PI:0))
+   for(let j=0;j<(dir==='both'?2:1);j++){c.beginPath();path([[1,-19],[30,0],[1,19]]);c.stroke();c.rotate(Math.PI)}
+   c.restore();break
+  }
+ }
+ if(el('signs').checked)for(const [,k,[x,y]] of current.nodes){
+  c.fillStyle=({traffic_signals:'#5d4397',stop:'#a82f3b',give_way:'#cf6b15',crossing:'#173a43'})[k]||'#173a43'
+  c.beginPath();c.arc(x,y,34,0,Math.PI*2);c.fill()
+  c.fillStyle='white';c.font='bold 41px system-ui';c.textAlign='center';c.fillText((kinds[k]||'Señal')[0],x,y+14)
+ }
+ el('status').textContent='Tocá un tramo o un nodo para ver su identificador y su clasificación.'
+}
+function pick(i){select.selectedIndex=(i+items.length)%items.length;redraw()}
+function point(e,canvas,n=canvas.width,m=canvas.height){const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*n/r.width,(e.clientY-r.top)*m/r.height]}
+area.onclick=e=>{
+ const [x,y]=point(e,area),i=items.findIndex(t=>x>=t.x&&x<t.x+40&&y>=t.y&&y<t.y+40)
+ if(i>=0)pick(i)
+}
+detail.onclick=e=>{
+ const [x,y]=point(e,detail,2560,2560),t=items[select.selectedIndex]
+ let best=70,text='No hay un elemento visible en este punto.'
+ if(el('flows').checked)for(const [id,dir,line] of t.axes)for(let i=1;i<line.length;i++){
+  const [a,b]=line[i-1],u=line[i][0]-a,v=line[i][1]-b,f=Math.max(0,Math.min(1,((x-a)*u+(y-b)*v)/(u*u+v*v||1)))
+  const d=Math.hypot(x-a-u*f,y-b-v*f)
+  if(d<best){best=d;text=id+' · '+names[dir]}
+ }
+ if(el('signs').checked)for(const [id,k,[a,b]] of t.nodes)if(Math.hypot(x-a,y-b)<50)text='OSM '+id+' · '+(kinds[k]||'Señal')
+ el('status').textContent=text
+}
+el('prev').onclick=()=>pick(select.selectedIndex-1);el('next').onclick=()=>pick(select.selectedIndex+1)
+for(const k of ['tile','mode','flows','curbs','signs'])el(k).onchange=redraw
+pick(Math.max(0,items.findIndex(t=>t.id==='x-15_y-4')))
+</script></html>
