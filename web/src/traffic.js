@@ -552,6 +552,9 @@ export class Traffic {
       }
       const ahead = player && playerAhead(car.body, player);
       if (ahead) target = Math.min(target, followingLimit(ahead.gap, ahead.speed));
+      const walker = player?.parked && this.walker;
+      const pedestrian = walker && playerAhead(car.body, walker);
+      if (pedestrian) target = Math.min(target, followingLimit(pedestrian.gap, 0));
       car.v += THREE.MathUtils.clamp(target - car.v, -6 * dt, 2.5 * dt);
       // Last resort for a short cut-in: never step through an NPC bumper.
       // The player still uses the existing swept contact and impulse solver.
@@ -567,8 +570,8 @@ export class Traffic {
       if (player) {
         const respawn = Boolean(route && car.heading === null);
         const hit = trafficContact(car.body, next, player, respawn);
-        if (hit) {
-          if (!respawn) {
+        if (hit || (walker && trafficContact(car.body, next, walker, respawn))) {
+          if (hit && !respawn && !player.parked) {
             player.v = impactSpeed(hit, player.heading, player.v);
             player.drive?.reset();
           }

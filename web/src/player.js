@@ -163,6 +163,7 @@ export class Car {
       const pilot = await loadPhysicsModule(() => import(url.href));
       // The module is available before any WASM world is created.
       this.drive = await pilot.start(this.ground, this.axles);
+      this.rapier = pilot.RAPIER;
       status.physics = 'rapier';
     } catch (error) {
       status.physics = 'fallback';
