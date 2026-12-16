@@ -168,6 +168,10 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   vec3 plaster = diffuseColor.rgb;
   float lumDetail = dot(plaster, vec3(0.2126, 0.7152, 0.0722)) / 0.105;
   float dist = length(vViewPosition);
+  float coatRoughness=0.;
+  #ifdef MINERAL_SCAN
+    vec2 mineral=mineralGrain(vMapUv*2.,dist);
+  #endif
   float texFade = clamp(1.0 - dist / 220.0, 0.0, 1.0);
   vec3 wallCol = pow(vCol.rgb, vec3(2.2));
   if (mat == 1) {
@@ -179,6 +183,11 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   } else {
     wallCol *= mix(1.0, lumDetail, 0.45 * texFade);
   }
+  #ifdef MINERAL_SCAN
+    if(mat!=1) {
+      coatRoughness=mineralCoat(wallCol,mineral,mat==0?.06:1.,vRel);
+    }
+  #endif
   float rel = vRel;
   facadeWin = 0.0; facadeShop = 0.0; facadeH = 0.0; facadeGlass = 0.0;
   float hide3 = 0.0;   // share of a tower opening hidden by the balconies (style 3)
@@ -553,7 +562,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   float grain=texFade*(clamp(lumDetail,.4,1.6)-1.);
   float masonry=(mat==1?.91:mat==2?.79:.85)-.22*damp+.11*grain+.065*texFade*(streak-.5);
   float enamel=.45+.12*seed+.08*grain;
-  roughnessFactor = mix(mix(masonry,enamel,frame), glassRough, glassAmt);
+  roughnessFactor = mix(mix(masonry+coatRoughness,enamel,frame), glassRough, glassAmt);
   metalnessFactor = mix(0.0, glassMetal, glassAmt) + 0.4 * bars;
   facadeWin = glassAmt;
 #ifdef OFF_DBGRAW

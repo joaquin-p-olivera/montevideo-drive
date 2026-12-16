@@ -333,7 +333,14 @@ function fascia({t,type,l,width,shoulder,low,body,front,rear,plate,paint,detail}
       inset(body,[[.452,b],[w-.1,b+.012],[w-.083,b+.117],[.49,b+.088]],.072,TRIM,side);
       body.push(box(.012,.024,.119,at(.082),b+.049,side*(w-.205),nose?chrome:red));
     }
-    bar(low+.058,w*1.48,.012,.066,tall?chrome:BLACK);
+    if(detail && !nose && (tall || type==='wagon')){
+      // Scuff plate returns under the bumper, with two stepped shoulders.
+      const edge=(height,depth)=>[-.69,-.58,-.42,0,.42,.58,.69].map(q=>
+        [at(depth-.056*q*q),low+height+Math.max(0,Math.abs(q)-.42)*.24,q*w]);
+      body.push(strip(edge(.007,.041),edge(.037,.078),false,TRIM),
+                strip(edge(.037,.078),edge(.087,.087),false,chrome),
+                strip(edge(.087,.087),edge(.102,.051),false,BLACK));
+    } else bar(low+.058,w*1.48,.012,.066,tall?chrome:BLACK);
   }
 }
 
@@ -457,7 +464,20 @@ export function buildCarModel(type, near = true, detail = false) {
       if (near) {
         const arc = stations.filter((u) => Math.abs(x - u) < t.r + 0.05);
         const lip = (height) => arc.map((u) => [u, fender(u) + height, s * (width(u) - 0.022)]);
-        body.push(strip(lip(0), lip(0.031), s < 0, TRIM));
+        if(detail && (type==='suv' || t.bed || t.box)) {
+          // Molded cladding follows the actual opening instead of a
+          // vertical offset, which disappears at both spring points.
+          const ring=(offset,out)=>Array.from({length:15},(_,j)=>{
+            const angle=Math.PI*(1-j/14);
+            const radius=t.r+.049+offset;
+            const u=x+Math.cos(angle)*radius;
+            return [u,t.r+Math.sin(angle)*radius,s*(width(u)+out)];
+          });
+          const inner=ring(0,-.024), ridge=ring(.012,.034), outer=ring(t.bed?.072:.056,.025);
+          body.push(strip(inner,ridge,s<0,BLACK),strip(ridge,outer,s<0,TRIM));
+          // Return the tapered arch to the side skin.
+          body.push(strip(outer,ring(t.bed?.079:.064,-.025),s<0,BLACK));
+        } else body.push(strip(lip(0), lip(0.031), s < 0, TRIM));
       }
     }
     if (near) body.push(box(t.wb - 2 * t.r - 0.07, 0.086, 0.062, 0, low, s * (w - 0.052), TRIM));
@@ -492,7 +512,23 @@ export function buildCarModel(type, near = true, detail = false) {
           body.push(strip(lintel, blend(0.93), s < 0, BLACK));
           paint.push(strip(blend(0.93), rim, s < 0));
         } else paint.push(strip(lintel, rim, s < 0));
-        glass.push(strip(sill, lintel, s < 0));
+        if(detail && near) {
+          // Keep a continuous curved shoulder in the side windows.
+          // A fixed divider follows the rear door on the longer cabins.
+          const bulge=blend(.47).map(([x,y,z])=>[x,y,z+s*.021]);
+          glass.push(strip(sill,bulge,s<0),strip(bulge,lintel,s<0));
+          if(i===1 && (type==='wagon' || type==='suv' || type==='sedan')){
+            const line=(offset)=>[sill,bulge,lintel].map((row,k)=>{
+              const a=row[0],b=row[row.length-1];
+              return [a[0]+(b[0]-a[0])*(.27+.038*k)+offset,
+                a[1]+(b[1]-a[1])*(.27+.038*k),a[2]+(b[2]-a[2])*(.27+.038*k)+s*.014];
+            });
+            body.push(strip(line(-.022),line(.022),s>0,BLACK));
+          }
+          // Satin lower window channel.
+          const mould=f=>blend(f).map(([x,y,z])=>[x,y,z+s*.006]);
+          body.push(strip(mould(.023),mould(.054),s<0,t.bed?TRIM:SILVER));
+        } else glass.push(strip(sill, lintel, s < 0));
       } else target.push(strip(base, rim, s < 0, target === body ? BLACK : WHITE));
     });
     if (near && t.box) {

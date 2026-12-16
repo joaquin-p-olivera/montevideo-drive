@@ -62,7 +62,7 @@ const lighting=/* glsl */`
 uniform sampler2D tDiffuse, depthBuffer, normals;
 uniform mat4 inverseP, projection, world;
 uniform vec3 sunlight;
-uniform float bounce, reflection, daylight;
+uniform float bounce, reflection, daylight, radiance;
 varying vec2 vUv;
 vec3 pointAt(vec2 uv){
   vec4 p=inverseP*vec4(uv*2.-1.,texture2D(depthBuffer,uv).r*2.-1.,1.);
@@ -84,6 +84,9 @@ void main(){
   vec3 indirect=vec3(0.);
   float occlusion=0., corner=0., tight=0.;
   if(bounce>0.){
+    vec3 groundLight=vec3(0.);
+    float solidAngle=0.;
+    vec3 upAxis=mat3(transpose(world))*vec3(0.,1.,0.);
     vec2 dir=vec2(.8,.6);
     for(int i=0;i<12;i++){
       dir=mat2(-.737,.676,-.676,-.737)*dir;
@@ -103,7 +106,14 @@ void main(){
       // Diffuse exchange between opposing surfaces. Limit bright glass
       // and use the same depth taps for short-range contact shadows.
       vec3 incident=min(texture2D(tDiffuse,uv).rgb,vec3(1.8));
-      indirect+=incident*visible*max(dot(emit,-l),0.)/(1.+.63*d*d);
+      float exchange=visible*max(dot(emit,-l),0.)/(1.+.63*d*d);
+      indirect+=incident*exchange;
+      // Reuse the twelve depth taps. Surfaces below the receiver can
+      // illuminate soffits and lower facades. Reject edge-on emitters,
+      // lights viewed through sky gaps and distant occlusion discontinuities.
+      float projected=exchange*max(0.,dot(emit,upAxis))*max(0.,-dot(l,upAxis));
+      groundLight+=min(incident,vec3(1.))*projected;
+      solidAngle+=projected;
     }
     // Reuse the same horizon samples for a denser contact core. Keep
     // skylight in broader recesses and attenuate their indirect fill.
@@ -124,6 +134,18 @@ void main(){
     vec3 albedo=sqrt(clamp(base.rgb,0.,1.));
     float openSky=1.-daylight*min(.74,contact+2.*core);
     vec3 fill=indirect*albedo*(.155+.135*daylight)*openSky;
+    if(radiance*daylight>0.){
+      float skyFacing=dot(n,upAxis);
+      float wall=1.-max(0.,skyFacing);
+      float luma=dot(base.rgb,vec3(.2126,.7152,.0722));
+      float shade=1.-smoothstep(.12,.77,luma);
+      // Irradiance is bounded independently of tap count. The sky term
+      // affects sheltered midtones only and preserves tight contact cores.
+      vec3 pavement=groundLight/(1.35+solidAngle);
+      vec3 diffuseReturn=pavement*vec3(.64,.51,.39)*wall+.086*indirect;
+      vec3 vault=vec3(.025,.038,.056)*(.52+.48*skyFacing);
+      fill+=daylight*shade*openSky*albedo*(diffuseReturn+vault);
+    }
     // Compose sun contact with ambient occlusion instead of subtracting
     // the full sun contribution again in already occluded corners.
     gl_FragColor.rgb+=reach*bounce*(fill-gl_FragColor.rgb*occlusion*.49*daylight);
@@ -214,7 +236,7 @@ void main(){
   gl_FragColor.rgb=mix(c,clipped,weight);
 }`;
 
-export function urbanLight(camera,gtao,params) {
+export function urbanLight(camera,gtao,params,radiance=false) {
   const save=new SavePass();
   const shared={
     tDiffuse:{value:null}, depthBuffer:{value:gtao.depthTexture},
@@ -222,7 +244,7 @@ export function urbanLight(camera,gtao,params) {
   };
   const enabled=k=>Number(params.get(k)!=='0');
   const hdr=new ShaderPass(new THREE.ShaderMaterial({vertexShader,fragmentShader:lighting,uniforms:{
-    ...shared,normals:{value:gtao.normalTexture},projection:{value:camera.projectionMatrix},
+    ...shared,radiance:{value:Number(radiance)},normals:{value:gtao.normalTexture},projection:{value:camera.projectionMatrix},
     bounce:{value:enabled('ssgi')},reflection:{value:enabled('ssr')},
     daylight:{value:1},sunlight:{value:new THREE.Vector3()},
   }}));

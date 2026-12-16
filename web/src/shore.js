@@ -58,11 +58,12 @@ export function coastalWater(water,ground,field) {
   const mat=water.material;
   mat.transparent=true;
   mat.uniforms.coastLight={value:1};
+  mat.uniforms.estuary={value:0};
   mat.uniforms.shoreMap={value:field.map};
   mat.uniforms.shoreSize={value:new THREE.Vector2(ground.w,ground.h)};
   const shore=`
     uniform sampler2D shoreMap;
-    uniform float coastLight;
+    uniform float coastLight, estuary;
     uniform vec2 shoreSize;
     float offshore(vec2 p){
       vec2 margin=.5*shoreSize-abs(p);
@@ -97,6 +98,13 @@ export function coastalWater(water,ground,field) {
       float shallows=1.-smoothstep(1.,24.,offshoreM);
       float swellLight=.88+.11*sin(wave)+.08*cos(second)+.18*chop.x;
       vec3 body=mix(vec3(.036,.113,.135),vec3(.17,.201,.132),shallows);
+      // Broad suspended sediment bands follow the swell. Bias the
+      // short optical path toward wet sand, retaining the reflected sky
+      // at grazing angles. Offshore distance is a proxy, not bathymetry.
+      float plume=smoothstep(-.7,.8,.63*sin(wave*.28)+.54*cos(second*.33)+.7*chop.y);
+      float shallowsMix=shallows*(.43+.57*plume);
+      vec3 sediment=mix(vec3(.077,.131,.128),vec3(.27,.226,.139),shallowsMix);
+      body=mix(body,sediment,.87*estuary);
       vec3 outgoingLight=mix(body*swellLight*irradiance,reflected,.19+.43*reflectance);
       outgoingLight+=min(specularLight,vec3(2.))*reflectance*.68*irradiance;
       float rough=sin(dot(p,vec2(1.3,-.62))+time)+.52*sin(p.y*3.65+p.x*.58-time);
@@ -110,6 +118,12 @@ export function coastalWater(water,ground,field) {
       float wake=shallows*smoothstep(.12,.78,ripple)*(1.-breakLine)
                 *smoothstep(.38,.81,salt+.28*rough);
       float foam=clamp((surf+.72*breakLine)*(.11+.89*froth)+.26*wake,0.,1.);
+      // Receding lace breaks along the wash, tied to the two travelling
+      // phases instead of noise in screen coordinates.
+      float lace=smoothstep(.62,.86,salt+.24*sin(3.2*rough)+.21*chop.x);
+      float crest=1.-smoothstep(.05,.32,abs(ripple-.58+.18*rough));
+      float retreat=1.-smoothstep(1.2,8.,offshoreM);
+      foam=mix(foam,clamp(foam*(.86+.38*lace)+retreat*lace*(.41*crest+.2*wake),0.,1.),estuary);
       outgoingLight=mix(outgoingLight,vec3(1.13,1.21,1.17)*irradiance,foam);
       float opacity=1.-.58*(1.-smoothstep(.5,6.,offshoreM))*(1.-foam)*(1.-.64*reflectance);
     `).replace('vec4( outgoingLight, alpha )','vec4( outgoingLight, alpha * opacity )');

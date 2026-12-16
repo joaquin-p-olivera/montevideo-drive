@@ -7,6 +7,7 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 const neutral = new THREE.DataTexture(new Uint8Array([128]),1,1,THREE.RedFormat);
 neutral.needsUpdate=true;
 export const roadUniforms = {
+  uWear:{value:0}, uWaterFinish:{value:0},
   uAggregate:{value:neutral}, uDrainage:{value:neutral}, uWet:{value:0},
   uRoadMirror:{value:null}, uRoadProjection:{value:new THREE.Matrix4()},
   uRoadPlane:{value:new THREE.Vector4()}, uMirrorWeight:{value:0}
