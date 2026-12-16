@@ -1,0 +1,39 @@
+name: Montevideo road directions
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 6 1 * *'
+  pull_request:
+    paths:
+      - .github/workflows/road-directions.yml
+      - pipeline/road_directions*.py
+      - pipeline/road_tests/**
+      - pipeline/reference/buceo_directions.json
+      - pipeline/street_matches.py
+permissions:
+  contents: read
+jobs:
+  directions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PYTHONPATH: pipeline
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy 'shapely>=2' pyproj osmium
+      - run: python -m unittest discover -s pipeline/road_tests -v
+      - name: Audit all municipal axes and replay the same sources
+        run: |
+          python pipeline/road_directions.py --fetch --sources data/input --out data/directions
+          python pipeline/road_directions.py --sources data/input --out data/replay
+          diff -qr data/directions data/replay
+      - uses: actions/upload-artifact@v4
+        with:
+          name: montevideo-road-directions
+          path: data/directions/
+          retention-days: 45

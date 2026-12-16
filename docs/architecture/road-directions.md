@@ -1,0 +1,63 @@
+# F4-01 · Montevideo road directions
+
+Use **Montevideo road directions** in Actions or run from the repository root
+with Python 3.12. Actions also refreshes the audit monthly. It never replaces
+the checked-in pilot or runtime assets automatically.
+
+```bash
+python -m pip install numpy 'shapely>=2' pyproj osmium
+export PYTHONPATH=pipeline
+python -m unittest discover -s pipeline/road_tests
+python pipeline/road_directions.py --fetch --sources data/input --out data/directions
+python pipeline/road_directions.py --sources data/input --out data/replay
+diff -qr data/directions data/replay
+```
+
+Use fresh directories for acquisition and output. Retain the inputs to reproduce
+a snapshot. SHA-256 checksums, retrieval dates and source URLs are in each
+output. Source links are also in pipeline/reference/buceo_directions.json.
+Municipal inputs come from Intendencia de Montevideo WFS in EPSG:5382.
+OSM via [Geofabrik](https://download.geofabrik.de/south-america/uruguay.html).
+Direction data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+under ODbL. Retain attribution and ODbL terms when redistributing the derived database.
+
+## Contract for Gameplay and graphics
+
+- city.json contains every municipal axis with geometry. IDs use the municipal
+  gid. Inventory references use arco_id because different arcs can share a gid.
+  The inventory contributes its survey date and raw doble_via value. It cannot
+  establish permitted travel relative to point order. Neither that value nor
+  the old two_way heuristic establishes a legal direction.
+- buceo.json uses the actual network in props.json. The reviewed snapshot is
+  pipeline/reference/buceo_directions.json. Check the ordered pts before
+  joining by networkIndex. The ID hashes absolute XY in canonical orientation
+  and survives reordering or reversal. Reversing points swaps forward/reverse.
+  Geometry edits require a fresh export. Add the BBOX center to local XY
+  and ignore elevation when comparing. Never apply a city axis directly to
+  the snapped network. previous is for comparison only.
+- forward follows pts, reverse runs against them, both permits either direction,
+  unknown gives no permission. previewArrow is an optional center and bearing
+  clockwise from grid north for visualization. Painted markings require separate
+  confirmation. The osm array records way IDs, edit dates, explicit oneway and
+  selected access and vehicle restrictions. Turn relations, lane rules, node
+  barriers and complete legal routing are outside this direction audit.
+- Sample at intervals up to 5 m. Require the same normalized name, tangent
+  agreement of at least 0.85 in absolute value and proximity within 5 m
+  (7 m for inventory context). Check all OSM edges within 1 m of the closest
+  candidate for agreement. On snapped Buceo lines only, one missing end
+  sample among seven or more may be tolerated. No interior gaps, ambiguous
+  transitions, restricted travel, unsupported junctions or missing oneway
+  tags qualify. Inspect reason and matchedSamples before adopting a result.
+
+## Initial audit, 2026-12-16 UTC
+
+The 33,502 municipal records include 28 without geometry listed in summary.json.
+Of 33,474 axes, 23,789 have an inventory match and 9,166 have explicit direction
+evidence (3,117 forward, 3,191 reverse and 2,858 both). Among 24,308 unknowns,
+2,989 fall outside the selected road classes, including pedestrian and planned axes.
+
+In Buceo 101 of 154 have evidence. Ten previously unknown segments gain a
+direction. Three previous labels need review at zero-based indices 62 (Solano
+López), 83 (Rivera) and 134 (Espinosa). The new audit returns unknown for all
+three. Rambla indices 0 and 38 illustrate opposite orientations. Rivera index
+8 illustrates two-way travel. The game network is unchanged.
