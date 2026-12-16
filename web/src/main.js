@@ -1,5 +1,5 @@
 import { diagnostics } from './diagnostics.js';
-import { loadPanels } from './panels.js';
+import { loadPanels, fetchPanels } from './panels.js';
 import { useRapier } from './physics-mode.mjs';
 import { solanoWalk } from './solano-walk.js';
 import { roadSampler } from './wheel-contact.js';
@@ -322,6 +322,8 @@ async function main() {
   const uniforms = { uNight: { value: 0 } };
 
   setProgress('Cargando ciudad…', 0);
+  const panelModel=DESKTOP && params.get('panels')!=='0'
+    ? fetchPanels(withVersion(ASSETS+'/panels.bin')) : null;
   const [city, ortho, treeDetail] = await Promise.all([
     loadCity(ASSETS, (f) => setProgress('Cargando ciudad…', f), BUILD_ID),
     loadTexture(withVersion(`${ASSETS}/ortho.jpg`)),
@@ -351,8 +353,7 @@ async function main() {
   if(grass) scene.add(grass.mesh);
   scene.add(terrainMesh, buildSurroundings(city, ground), buildFillerCity(city, ground));
   const residential = verdiWalls(surveyed);
-  const panels = DESKTOP && params.get('panels')!=='0'
-    ? await loadPanels(withVersion(ASSETS+'/panels.bin'),city,props.bdetails,uniforms.uNight,ULTRA) : null;
+  const panels=loadPanels(await panelModel,city,props.bdetails,uniforms.uNight,ULTRA);
   if (panels) city.panelCuts=panels.walls;
   const streetscape = [...buildBuildings(city, ortho, uniforms, residential), ...buildStreets(streetCity, contact, props.network), buildBalconies(city,residential)];
   if (panels) streetscape.push(...panels.meshes);
@@ -570,7 +571,7 @@ async function main() {
   const meter = new FrameMeter();
   const updates = ULTRA && new UltraUpdates();
   if (updates) atmosphere.sun.shadow.autoUpdate=false;
-  const statsPanel=diagnostics(renderer,quality,params.get('stats')==='1');
+  const statsPanel=diagnostics(renderer,qualityMenu.selectedOptions[0].textContent,params.get('stats')==='1');
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -596,7 +597,7 @@ async function main() {
 
   function frame(dt, wallDt=dt) {
     const timing=statsPanel.enabled;
-    if(timing) statsPanel.start(wallDt);
+    if(timing) statsPanel.start(TEST_MODE?0:wallDt);
     elapsed += dt;
     canopyTime.value=elapsed;
     const player = mode === 'car' ? car : drone;

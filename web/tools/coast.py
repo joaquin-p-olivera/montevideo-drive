@@ -36,6 +36,23 @@ VIEWS = {
 }
 
 
+# Two retained shopfronts serve as negative controls.
+FRONTS = {
+    "26": eye(-272.68, 459.43, 2.15, -273.88, 465.93, 3.34),
+    "569": eye(191.48, 256.65, 2.15, 189.38, 265.31, 3.6),
+    "612": eye(142.1, 290.47, 2.15, 133.7, 288.79, 2.7),
+    "986": eye(254.44, 88.37, 2.15, 243.32, 84.71, 6),
+    "1017": eye(482.84, 67.78, 2.15, 485.51, 74.25, 2.85),
+    "1320": eye(-114.94, 67.09, 2.15, -113.25, 60.7, 3.11),
+    "762": eye(-491.71, 187.69, 2.15, -483.72, 200.81, 6),
+    "181": eye(-447.07, 422.47, 2.15, -437.9, 417.25, 4.4),
+    "679": eye(443.38, 341.76, 2.15, 434.04, 349.3, 2.97),
+    "947": eye(-541.49, 170.01, 2.15, -544.25, 155.3, 6),
+    "723": eye(162.52, 241.38, 2.15, 163.2, 232.86, 3.01),
+    "1329": eye(-519.6, -67.0, 2.15, -516.75, -75.17, 3.31),
+}
+
+
 def capture(root, out):
     out.mkdir(parents=True, exist_ok=True)
     errors, metrics = [], {}
@@ -74,5 +91,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("out", type=Path)
     parser.add_argument("--public", type=Path, default=Path("public"))
+    parser.add_argument("--fronts", action="store_true")
     args = parser.parse_args()
+    if args.fronts:
+        VIEWS = FRONTS
     capture(args.public, args.out)

@@ -116,10 +116,12 @@ export function panelLevels(panels, meshes, limit) {
   const groups=meshes.map(mesh=>{
     const index=mesh.geometry.index;
     index.setUsage(THREE.DynamicDrawUsage);
-    return {mesh,index,all:index.array.slice()};
+    return {mesh,index,all:index.array.slice(),bounds:new THREE.Box3()};
   });
   for (const p of panels) {
     p.center=new THREE.Vector3().fromArray(p.cut[0]).lerp(new THREE.Vector3().fromArray(p.cut[2]),.5);
+    // Include the projecting slab, cornice and the skirt below grade.
+    p.bounds=new THREE.Box3().setFromPoints(p.cut.map(a=>new THREE.Vector3().fromArray(a))).expandByScalar(2);
     for (const range of [...p.near,...p.far]) {
       const group=groups[range.primitive];
       const start=3*range.firstTriangle, end=start+3*range.count;
@@ -135,13 +137,18 @@ export function panelLevels(panels, meshes, limit) {
       if (panel.active!==level) { panel.active=level; changed=true; }
     }
     if(!changed) return;
-    for(const group of groups) group.count=0;
+    for(const group of groups) {
+      group.count=0;
+      group.bounds.makeEmpty();
+    }
     for(const p of panels) for (const range of p[p.active]) {
       const g=groups[range.primitive];
+      g.bounds.union(p.bounds);
       g.index.array.set(range.indices,g.count);
       g.count+=range.indices.length;
     }
-    for (const {index,mesh,count} of groups) {
+    for (const {index,mesh,count,bounds} of groups) {
+      mesh.geometry.boundingSphere=bounds.getBoundingSphere(mesh.geometry.boundingSphere || new THREE.Sphere());
       mesh.visible=count>0;
       mesh.geometry.setDrawRange(0,count);
       index.clearUpdateRanges();
@@ -172,12 +179,21 @@ function probeSurface(panels,meshes) {
   return new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide}));
 }
 
-export async function loadPanels(url, city, details, night, ultra) {
+export async function fetchPanels(url) {
   try {
     const response=await fetch(url);
     if(!response.ok) throw Error('Facade HTTP '+response.status);
     const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-    const gltf=await new GLTFLoader().parseAsync(bytes,'');
+    return await new GLTFLoader().parseAsync(bytes,'');
+  } catch(error) {
+    console.warn('Using original Buceo walls',error);
+    return null;
+  }
+}
+
+export function loadPanels(gltf, city, details, night, ultra) {
+  if (!gltf) return null;
+  try {
     const panels=gltf.parser.json.extras.panels;
     const manual=new Set(matchedElevations(city).rows.map(row=>row[0]));
     manual.add(1008);
