@@ -13,6 +13,7 @@ from facades import trusted_colors
 from regional_pbr import module, facade
 from regional_pbr_details import decorate
 from regional_pbr_glb import Sector
+from verify_panels import verify
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT/'public/assets'
@@ -266,6 +267,7 @@ def export():
     glb = struct.pack('<4sIII4s',b'glTF',2,28+len(header)+len(blob),len(header),b'JSON')
     glb += header+struct.pack('<I4s',len(blob),b'BIN\0')+blob
     binary = gzip.compress(glb, compresslevel=6,mtime=0)
+    verify(binary, json.loads((ASSETS/'props.json').read_text())['bdetails']['doors'])
     (ASSETS/'panels.bin').write_bytes(binary)
     print(len(panels),'walls', stats, len(binary),'bytes compressed')
 
