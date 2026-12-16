@@ -86,6 +86,17 @@ def bearing(x, y, degrees):
 # Rounded Mapillary positions in local east/north metres, looking along
 # the recorded bearing. Camera height and pitch are approximate.
 STREET_VIEWS = {
+    "1577698860336738": bearing(197, 368, 61),
+    "36371524495827848": bearing(253, 62, 246),
+    "2251111972358992": bearing(227, 54, 242),
+    "motos": eye(232,387,1.75,237,380,2.55),
+    "motos_lado": eye(220,375,1.76,232,374,2.65),
+    "enfrente": eye(224,386,2,223,401,3.55),
+    "costa_obra": eye(223,49,1.85,202,59,5.2),
+    "costa_balcones": eye(195,32,1.85,185,51,8.85),
+    "isla": eye(225,42,1.48,200,26,1.32),
+    "horizonte": eye(145,-28,3,115,-116,9),
+    "tarde_costa": "app.weather('clear',18.5);" + eye(239,51,2,203,31,5),
     "1722182624999780": bearing(-106, 214, 320),
     "944217058411599": bearing(-97, 198, 156),
     "1379657237250733": bearing(207, 373, 69),
@@ -177,7 +188,7 @@ if __name__ == "__main__":
             poses[key + "_wet"] = "app.weather('wet',12);" + poses[key]
         # High quality ignores weather controls, including their hour.
         night = "app.weather('clear',22);" if os.getenv("PE_QUALITY", "ultra") == "ultra" else "app.hour(22);"
-        for key in ("locales", "porton_verdi", "tata", "944217058411599", "vehiculo", "dobles"):
+        for key in ("motos", "locales", "porton_verdi", "tata", "944217058411599", "vehiculo", "dobles"):
             poses[key + "_night"] = night + poses[key]
         VIEWS = {name: poses[name] for name in names}
     capture(args.public, args.out, args.district)
