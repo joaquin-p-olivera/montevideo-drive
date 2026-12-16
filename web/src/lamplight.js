@@ -133,6 +133,13 @@ const fragmentBody = pavement => `
       float sheen = (.04*uWet+.21*film)*grazing*grazing*max(vLampUp,0.);
       totalEmissiveRadiance += (spill+.27*uLampColor*lampTexel.r)*sheen*spillHeight*uLampNight;
     ` : ''}
+    // A weak return from the lit pavement reaches the opposite wall
+    // and soffits above doorways. Base the hue on the actual lamp and
+    // shop atlas, leaving road markings and unlit courtyards unchanged.
+    float wallReturn=(1.-smoothstep(2.,6.8,lampAbove))*smoothstep(.1,1.3,lampAbove);
+    wallReturn*=1.-smoothstep(.05,.8,vLampUp);
+    vec3 indirect=min(vec3(.119),.143*lampTexel.r*uLampColor+.24*spill);
+    totalEmissiveRadiance+=diffuseColor.rgb*indirect*wallReturn*uLampNight;
     float lampAmount = lampTexel.r * lampTexel.r * 1.8 + lampTexel.r * 0.35;
     totalEmissiveRadiance += diffuseColor.rgb * uLampColor * lampAmount * lampFall * lampFacing * uLampNight;
   }`;

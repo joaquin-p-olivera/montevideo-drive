@@ -24,7 +24,12 @@ export function masonryWeather(shader) {
       vec3 gain=clamp(scan/vec3(.38921,.30560,.20833),.17,2.7);
       float lime=smoothstep(.39,.59,scan.g)*smoothstep(.22,.40,scan.b);
       vec3 clay=mix(base,vec3(dot(base,vec3(.2126,.7152,.0722))),.14)*mix(vec3(1.),gain,.84);
-      return mix(clay,vec3(.45,.395,.327),.54*lime);
+      // Preserve recessed, pale mortar while deepening the darker
+      // fired edges. Both masks follow the scan, including half bricks.
+      float fired=1.-smoothstep(.13,.31,scan.r);
+      clay*=mix(vec3(1.),vec3(.82,.69,.62),fired);
+      vec3 joint=mix(vec3(.27,.235,.195),vec3(.48,.44,.39),lime);
+      return mix(clay,joint,.68*lime);
     }
     // Height above the facade datum, in metres. Capillary moisture on
     // porous surfaces persists near grade. Rain extends unevenly up the wall.
@@ -39,6 +44,10 @@ export function masonryWeather(shader) {
       float saturation=closeWall*porosity*(.21*foot+wallWet*
         (.12+.29*patchiness+.20*seam+.24*foot));
       albedo*=1.+closeWall*(.16*(patchiness-.5)+.09*wick*(1.-wallWet));
+      // Mineral bloom follows the evaporating edge of the same damp
+      // front. Broken patches rather than a continuous painted band.
+      float salts=closeWall*wick*smoothstep(.38,.77,seam)*(1.-wallWet);
+      albedo=mix(albedo,vec3(.53,.495,.42),.32*salts*porosity);
       albedo*=1.-vec3(.39,.42,.45)*saturation;
       return saturation;
     }

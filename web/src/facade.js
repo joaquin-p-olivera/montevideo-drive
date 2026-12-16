@@ -57,7 +57,10 @@ float reveal(vec2 p,vec2 size,float aperture,inout vec3 wall,out float light) {
   float depth = min(gap.x,gap.y);
   float back = box1(p.x,0.,size.x)*box1(p.y,0.,size.y);
   float jamb = aperture*(1.-back);
+  // Sun reaches the sill more easily than the side recess or soffit.
   float under = smoothstep(.0,.15,p.y-size.y);
+  float sillBounce = jamb*smoothstep(.0,.09,-p.y);
+  wall *= mix(vec3(1.),vec3(1.51,1.44,1.34),sillBounce);
   wall *= 1.-jamb*(.32+.38*under);
   float ao = smoothstep(0.,.19,depth)*smoothstep(0.,.32,size.y-p.y);
   light = mix(1.,.48+.52*ao,aperture);
@@ -194,6 +197,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   // and fade before the shift becomes smaller than a pixel.
   vec2 recess = .14*rayW.xy/max(.18,rayW.z)*(1.-smoothstep(38.,95.,dist));
   float revealLight = 1.;
+  float sashAO=0., railHighlight=0.;
   float shutterGuide=0., shutterSeal=0., ledgeShade=0.;
   bool parapet = rel > topRel - 0.9;
 
@@ -384,20 +388,28 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
         wallCol *= 1.0 + 0.10 * surround;
       }
       // A sill and centre rail only belong to an existing opening.
-      float centreRail = inner * box1(p.x,size.x*.5-.024,size.x*.5+.024);
+      // The overlapping leaves sit on a track in front of the glazing.
+      // A second plane keeps the meeting rail separate at oblique angles.
+      vec2 track=p-.29*recess;
+      float mid=track.x-size.x*.5;
+      float centreRail = inner*box1(mid,-.031,.031);
+      float resolved=1.-smoothstep(.015,.071,fwidth(mid));
+      railHighlight=centreRail*box1(mid,-.031,-.012)*resolved;
+      sashAO=inner*box1(mid,.031,.066)*resolved;
       // roller shutter (persiana) lowered from the top by a per-window amount
       float sh = fract(h * 5.3);
       float shutLevel = wy1 - (wy1 - wy0) * (sh < 0.35 ? 0.0 : (sh < 0.75 ? 0.25 + 0.4 * fract(h * 9.1) : 1.0));
-      shutter = inner * box1(p.y,(shutLevel-wy0)*fh,size.y);
+      shutter = inner * box1(track.y,(shutLevel-wy0)*fh,size.y);
       // Project the edge of the bottom rail onto the glass, leaving
       // transparent panes below it. The guides sit inside the jamb.
       float bottom=(shutLevel-wy0)*fh;
       float lowered=step(.001,size.y-bottom);
-      float seal=inner*lowered*box1(p.y,bottom,bottom+.052);
+      float seal=inner*lowered*box1(track.y,bottom,bottom+.052);
       shutterSeal=seal;
-      shutterGuide=back*(1.-box1(p.x,.098,size.x-.098))*box1(p.x,.054,size.x-.054);
+      shutterGuide=back*(1.-box1(track.x,.098,size.x-.098))*box1(track.x,.054,size.x-.054);
+      revealLight*=1.-.31*sashAO*(1.-shutter);
       frame = max(shutterGuide,max(frame,centreRail*(1.-shutter)));
-      revealLight*=1.-.38*inner*lowered*(1.-shutter)*(1.-smoothstep(.0,.16,bottom-p.y));
+      revealLight*=1.-.38*inner*lowered*(1.-shutter)*(1.-smoothstep(.0,.16,bottom-track.y));
       // balcony railing on balcony doors: dark bars up to 1 m
       if (door) {
         float railTop = wy0 + 1.0 / fh;
@@ -516,6 +528,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   col = mix(col, pow(frameCol, vec3(2.2)) * 0.9, frame);
   col=mix(col,vec3(.087,.08,.072),detail*(.68*shutterSeal+.53*shutterGuide));
   col *= mix(1.,revealLight,detail);
+  col += vec3(.12,.115,.102)*detail*railHighlight*(1.-shutter);
   col = mix(col, vec3(0.03), clamp(bars, 0.0, 1.0));
   diffuseColor.rgb = col;
   float grain=texFade*(clamp(lumDetail,.4,1.6)-1.);
