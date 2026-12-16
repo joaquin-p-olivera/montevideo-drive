@@ -95,6 +95,15 @@ export class Drone {
   get speedKmh() { return 0; }
 }
 
+// Player lenses need an independent night switch. Keep the fleet's lens,
+// fog and street-light shader hooks, which Material.clone() omits.
+function playerLens(material) {
+  const lens = material.clone();
+  lens.onBeforeCompile = material.onBeforeCompile;
+  lens.customProgramCacheKey = material.customProgramCacheKey.bind(material);
+  return lens;
+}
+
 export class Car {
   constructor(ground, scene, model = null, vehicle = 'sedan') {
     this.vehicle = vehicle;
@@ -105,16 +114,20 @@ export class Car {
     this.heading = 0;
     this.v = 0;
     this.steer = 0;
-    const { body, glass, wheels, lamps, tails } = carGeometries();
     this.mesh = new THREE.Group();
-    const paint = new THREE.MeshStandardMaterial({ color: 0xf2b705, roughness: 0.3, metalness: 0.4 });
-    this.mesh.add(new THREE.Mesh(body, paint), new THREE.Mesh(glass, new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.05, metalness: 0.9 })),
-      new THREE.Mesh(wheels, new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.9 })));
-    this.lampMat = new THREE.MeshStandardMaterial({ color: 0xeeeeee, emissive: 0xfff3dc, emissiveIntensity: 0.2 });
-    this.tailMat = new THREE.MeshStandardMaterial({ color: 0x7a1010, emissive: 0xff2010, emissiveIntensity: 0.2 });
-    this.mesh.add(new THREE.Mesh(lamps, this.lampMat), new THREE.Mesh(tails, this.tailMat));
-    if (model) { // share the fleet materials and keep the player paint independent
-      this.mesh.clear();
+    this.night = 0;
+    this._parked = false;
+    if (!model) {
+      const { body, glass, wheels, lamps, tails } = carGeometries();
+      const paint = new THREE.MeshStandardMaterial({ color: 0xf2b705, roughness: 0.3, metalness: 0.4 });
+      this.mesh.add(new THREE.Mesh(body, paint), new THREE.Mesh(glass, new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.05, metalness: 0.9 })),
+        new THREE.Mesh(wheels, new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.9 })));
+      this.lampMat = new THREE.MeshStandardMaterial({ color: 0xeeeeee, emissive: 0xfff3dc, emissiveIntensity: 0.2 });
+      this.tailMat = new THREE.MeshStandardMaterial({ color: 0x7a1010, emissive: 0xff2010, emissiveIntensity: 0.2 });
+      this.mesh.add(new THREE.Mesh(lamps, this.lampMat), new THREE.Mesh(tails, this.tailMat));
+    } else {
+      this.lampMat = playerLens(carMaterials.front);
+      this.tailMat = playerLens(carMaterials.rear);
       const yellow = carMaterials.paint.clone(); yellow.color.set(0xf2b705);
       yellow.onBeforeCompile = carMaterials.paint.onBeforeCompile;
       yellow.customProgramCacheKey = carMaterials.paint.customProgramCacheKey.bind(carMaterials.paint);
@@ -134,7 +147,8 @@ export class Car {
       for (const k of ['body','front','rear','glass','plate','contact']) if(model[k]){
         const part=k==='body' && model.running ? model.running.chassis : model[k];
         const parent = k === 'contact' ? this.mesh : shell;
-        parent.add(new THREE.Mesh(part,carMaterials[k]));
+        const material = k === 'front' ? this.lampMat : k === 'rear' ? this.tailMat : carMaterials[k];
+        parent.add(new THREE.Mesh(part,material));
       }
     }
     this.mesh.traverse((o) => {
@@ -142,12 +156,20 @@ export class Car {
       o.receiveShadow = o.castShadow;
       if (!o.castShadow) o.userData.noAO=true;
     });
-    const lights = new THREE.Group();
-    this.headlight = new THREE.SpotLight(0xfff1d6, 0, 60, 0.5, 0.5, 1.2);
-    this.headlight.position.set(2.0, 0.8, 0);
-    this.headlight.target.position.set(12, -0.5, 0);
-    lights.add(this.headlight, this.headlight.target);
-    this.mesh.add(lights);
+    // A source inside the bumper lights the car itself at near-zero
+    // distance. Fit the combined low beam to each model in local metres.
+    const bounds = new THREE.Box3().setFromObject(this.mesh);
+    const front = model?.front;
+    if (front && !front.boundingBox) front.computeBoundingBox();
+    const height = front ? front.boundingBox.getCenter(new THREE.Vector3()).y : .66;
+    const x = bounds.max.x + .08;
+    // A softer distance curve limits glare on the next car without
+    // losing the centre of the road beam at 15-25 metres.
+    this.headlight = new THREE.SpotLight(0xfff1d6, 0, 60, .36, .48, .28);
+    this.headlight.position.set(x, height, 0);
+    this.headlight.target.position.set(x + 10, height - 3, 0);
+    this.mesh.add(this.headlight, this.headlight.target);
+    this.setNight(0);
     this.mesh.visible = false;
     scene.add(this.mesh);
     this.camPos = new THREE.Vector3();
@@ -244,7 +266,22 @@ export class Car {
     camera.lookAt(view.aimX, view.aimZ, -view.aimY);
   }
 
-  setNight(f) { this.headlight.intensity = 400 * f; this.lampMat.emissiveIntensity = 0.2 + 3 * f; this.tailMat.emissiveIntensity = 0.3 + 1.5 * f; }
+  get parked() { return this._parked; }
+
+  set parked(value) {
+    this._parked = value;
+    this.setNight(this.night);
+  }
+
+  setNight(f) {
+    this.night = f;
+    // Keep the same light count when walking, including drone excursions
+    // and time changes. Zero output avoids a new shader variant on exit.
+    const power = this.parked ? 0 : f;
+    this.headlight.intensity = 18 * power;
+    this.lampMat.emissiveIntensity = 1.2 * power;
+    this.tailMat.emissiveIntensity = .8 * power;
+  }
 
   get speedKmh() { return Math.abs(this.v) * 3.6; }
 }
