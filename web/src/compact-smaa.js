@@ -16,19 +16,23 @@ export function compactSMAA(pass, enabled) {
 // Resolve low-contrast texture after the last anti-aliasing blend. The
 // four neighbours are already addressed by the SMAA vertex shader. Use
 // luma only and taper at silhouettes, so cables don't acquire bright rims.
-export function daylightDetail(pass, night) {
+export function daylightDetail(pass, night, { stableLines = true, detail = true } = {}) {
+  if (!stableLines && !detail) return pass;
   const mat = pass._materialBlend;
   const output = 'gl_FragColor = SMAANeighborhoodBlendingPS( vUv, vOffset, tColor, tDiffuse );';
   if (!mat.fragmentShader.includes(output)) throw Error('Unexpected SMAA output');
   const gain = { value: 0 };
+  const lineGain = { value: 0 };
   mat.uniforms.dayDetail = gain;
+  mat.uniforms.lineGain = lineGain;
   mat.onBeforeRender = renderer => {
     // Read the effective ratio, including any change made by DynamicResolution.
     const reduction = Math.min(1, Math.max(0, (1 - renderer.getPixelRatio()) / .45));
-    gain.value = (.44 + .41 * reduction) * (1 - night.value);
+    gain.value = detail ? (.44 + .41 * reduction) * (1 - night.value) : 0;
+    lineGain.value = stableLines ? (.55 + .45 * reduction) * (1 - night.value) : 0;
   };
-  mat.fragmentShader = 'uniform float dayDetail;\n' + mat.fragmentShader.replace(output, output + /* glsl */ `
-    if (dayDetail > .001) {
+  mat.fragmentShader = 'uniform float dayDetail, lineGain;\n' + mat.fragmentShader.replace(output, output + /* glsl */ `
+    if (max(dayDetail,lineGain) > .001) {
       const vec3 luma = vec3(.2126, .7152, .0722);
       vec4 taps = vec4(dot(texture2D(tColor,vOffset[0].xy).rgb,luma),
                        dot(texture2D(tColor,vOffset[0].zw).rgb,luma),
@@ -42,7 +46,17 @@ export function daylightDetail(pass, night) {
       float mask = (1.-smoothstep(.24,.65,span))*smoothstep(.025,.15,c)
                   *(1.-smoothstep(.82,.98,c));
       float detail = (c-dot(taps,vec4(.25)))*dayDetail;
-      gl_FragColor.rgb = clamp(gl_FragColor.rgb+mask*clamp(detail,-limit,limit),0.,1.);
+      float lift = mask*clamp(detail,-limit,limit);
+
+      // Left/right or up/down must both be brighter (wire) or both
+      // darker (paint). A broad edge or ramp has no such extremum.
+      // Use the weaker side to bound the correction at intersections.
+      vec2 a = taps.xy-c, b = taps.zw-c;
+      vec2 extrema = max(min(a,b),0.) + min(max(a,b),0.);
+      float ridge = abs(extrema.x)>abs(extrema.y) ? extrema.x : extrema.y;
+      float coverage = lineGain*smoothstep(.06,.18,abs(ridge));
+      lift = mix(lift,clamp(.18*ridge,-.10,.10),coverage);
+      gl_FragColor.rgb = clamp(gl_FragColor.rgb+lift,0.,1.);
     }
   `);
   return pass;

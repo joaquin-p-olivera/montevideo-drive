@@ -179,7 +179,18 @@ void main(){
   gl_FragColor=vec4(c,-p.z);
   if(valid<.5 || old.w<=0. || -p.z>350. || any(greaterThan(abs(uv-.5),vec2(.499)))) return;
   vec4 prev=texture2D(history,uv);
-  if(abs(prev.a-old.w)>.035+.012*old.w) return;
+  float tolerance=.035+.012*old.w;
+  #ifdef STABLE_TAA
+    // Bilinear alpha can put a railing halfway between the building and
+    // the street. Retry its nearest texel only on failed distant edges.
+    float confidence=1.;
+    if(abs(prev.a-old.w)>tolerance){
+      if(old.w<8.) return;
+      prev=texelFetch(history,ivec2(uv*vec2(textureSize(history,0))),0);
+      confidence=.6;
+    }
+  #endif
+  if(abs(prev.a-old.w)>tolerance) return;
   vec2 px=1./vec2(textureSize(tDiffuse,0));
   vec3 lo=c, hi=c;
   for(int i=0;i<4;i++){
@@ -187,8 +198,20 @@ void main(){
     vec3 s=texture2D(tDiffuse,vUv+(i%2==0?d:-d)).rgb;
     lo=min(lo,s);hi=max(hi,s);
   }
-  float stability=1.-smoothstep(.03,.36,length(prev.rgb-c));
-  gl_FragColor.rgb=mix(c,clamp(prev.rgb,lo,hi),.72*stability);
+  vec3 clipped=clamp(prev.rgb,lo,hi);
+  float delta=length(prev.rgb-c);
+  float weight=.72*(1.-smoothstep(.03,.36,delta));
+  #ifdef STABLE_TAA
+    // A subpixel stripe can change by much more than the ordinary colour
+    // threshold. Keep partial coverage only when today's neighbourhood
+    // still supports that colour. Reject full contrast flips and fast pans.
+    float coverage=1.-smoothstep(.28,.88,delta/max(.04,length(hi-lo)));
+    float supported=1.-smoothstep(.02,.10,length(prev.rgb-clipped));
+    float motion=1.-smoothstep(6.,18.,length((uv-vUv)/px));
+    float edge=.46*smoothstep(8.,22.,old.w)*coverage*supported*motion;
+    weight=confidence*max(weight,edge);
+  #endif
+  gl_FragColor.rgb=mix(c,clipped,weight);
 }`;
 
 export function urbanLight(camera,gtao,params) {
@@ -204,9 +227,10 @@ export function urbanLight(camera,gtao,params) {
     daylight:{value:1},sunlight:{value:new THREE.Vector3()},
   }}));
   const previousVP=new THREE.Matrix4();
+  const stableTaa=enabled('stableTaa');
   const resolve=new ShaderPass(new THREE.ShaderMaterial({vertexShader,fragmentShader:temporal,uniforms:{
     ...shared,tDiffuse:{value:null},history:{value:save.renderTarget.texture},previousVP:{value:previousVP},valid:{value:0},
-  }}));
+  },defines:stableTaa?{STABLE_TAA:1}:{}}));
   // Resolve first, then blur the display only. Never feed the shutter
   // samples back into history. Motion is camera-only and opt-in.
   const shutter=THREE.MathUtils.clamp(Number(params.get('blur'))||0,0,1);
@@ -241,6 +265,7 @@ export function urbanLight(camera,gtao,params) {
   // edges at pixel centres. While travelling, reproject the previous frame
   // with depth rejection, without feeding a four-phase offset to the display.
   const lastView = new THREE.Matrix4();
+  const relativeView = new THREE.Matrix4();
   const lastProjection = new THREE.Matrix4();
   let haveView=false, haveHistory=false, width=0, height=0;
   const taa=enabled('taa') && (!params.has('test') || params.has('taa'));
@@ -259,6 +284,13 @@ export function urbanLight(camera,gtao,params) {
         lastProjection.copy(camera.projectionMatrix);
       }
       const moving=haveView && !lastView.equals(camera.matrixWorldInverse);
+      if(stableTaa && moving && haveHistory){
+        // Reject a cut (>6 m or >30° in a single frame), independent of
+        // cumulative travel since the last visibility update. A rigid
+        // rotation's trace is 1 + 2 cos(angle), including pitch and roll.
+        const m=relativeView.multiplyMatrices(lastView,camera.matrixWorld).elements;
+        if(m[12]**2+m[13]**2+m[14]**2>36 || m[0]+m[5]+m[10]<1+Math.sqrt(3)) haveHistory=false;
+      }
       lastView.copy(camera.matrixWorldInverse);
       haveView=true;
       resolve.uniforms.valid.value=Number(moving && haveHistory);

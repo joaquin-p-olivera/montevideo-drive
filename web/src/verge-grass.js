@@ -50,7 +50,7 @@ export function palmTufts(ground,palms) {
   return tufts;
 }
 
-export function vergeGrass(ground,ortho,palms=[]) {
+export function vergeGrass(ground,ortho,palms=[],ahead=true) {
   const roots=palmTufts(ground,palms);
   const {w,h}=ground;
   const canvas=document.createElement('canvas');
@@ -67,79 +67,153 @@ export function vergeGrass(ground,ortho,palms=[]) {
     const green=pixels[k+1];
     return green>58 && green>pixels[k]+9 && green>pixels[k+2]+12;
   }
-  const pos=[],colors=[];
+  const pos=[],colors=[],wings=[];
   for(let i=0;i<14;i++){
     const a=i*2.4,dx=Math.sin(a),dz=Math.cos(a), r=.035+.12*(i%5)/4;
     const x=dx*r,z=dz*r;
     pos.push(x-.012*dz,-.024,z+.012*dx,x+.012*dz,-.024,z-.012*dx,
       x+.056*dx,.06+.058*(i%7)/6,z+.056*dz);
+    wings.push(-.012*dz,.012*dx,.012*dz,-.012*dx,0,0);
     colors.push(.026,.049,.012, .035,.054,.022, .231,.298,.072);
   }
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
   g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   g.computeVertexNormals();
+  const focus=new THREE.Vector3();
+  const budget=18000;
+  const reach=ahead ? new THREE.InstancedBufferAttribute(new Uint8Array(budget),1) : null;
+  if(ahead) {
+    g.setAttribute('grassReach',reach);
+    g.setAttribute('grassWing',new THREE.Float32BufferAttribute(wings,2));
+  }
   const material=new THREE.MeshStandardMaterial({side:THREE.DoubleSide,vertexColors:true,roughness:1});
+  material.customProgramCacheKey=()=>ahead?'grass-ahead':'grass-radial';
   material.onBeforeCompile=shader=>{
     shader.uniforms.grassTime=canopyTime;
+    if(ahead) {
+      shader.uniforms.grassFocus={value:focus};
+      // Both sides of a blade share the lawn's upward irradiance.
+      // A back face flipping to black looks like a blinking pixel.
+      shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`
+        #include <normal_fragment_begin>
+        normal *= faceDirection;
+      `);
+      shader.vertexShader='uniform vec3 grassFocus; attribute float grassReach; attribute vec2 grassWing;\n'+shader.vertexShader;
+    }
     shader.vertexShader='uniform float grassTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec3 root=instanceMatrix[3].xyz;
       float gust=sin(grassTime*2.2+dot(root.xz,vec2(.85,.48)));
       transformed.x+=max(0.,position.y)*gust*.23;
-      transformed.y-=.17*smoothstep(13.,18.,distance(cameraPosition,root));
-    `);
+    `+(ahead ? `
+      // Broaden distant blades before they become dots. Collapse to the
+      // root rather than sinking through the seaward side of steep slopes.
+      float farBlade=smoothstep(8.,28.,distance(cameraPosition,root));
+      transformed.xz+=grassWing*1.8*farBlade;
+      vNormal=normalize(viewMatrix[1].xyz + (.53-.36*farBlade)*vNormal);
+      vColor.rgb=mix(vColor.rgb,vec3(.089,.124,.028),.58*farBlade);
+      transformed*=1.-smoothstep(.62*grassReach,grassReach,distance(grassFocus,root));
+    ` : 'transformed.y-=.17*smoothstep(13.,18.,distance(cameraPosition,root));'));
   };
   // Only the current patch lives on the GPU. Use a stable cell hash across
   // updates to prevent tufts moving when the camera crosses a tile edge.
-  const mesh=new THREE.InstancedMesh(g,material,18000);
+  const mesh=new THREE.InstancedMesh(g,material,budget);
   mesh.name='verge-grass';
   mesh.count=0;
   mesh.frustumCulled=false;
   mesh.receiveShadow=true;
   mesh.userData.noAO=true;
   const m=new THREE.Matrix4();
+  // One toroidal cache just wider than the 62 m working set. A turn or
+  // a 3 m scroll only resamples new cells and cells gaining a denser tier.
+  const cache=new Array(64*64);
+  function cellAt(i,j,requested) {
+    const key=(j&63)*64+(i&63);
+    const cached=cache[key];
+    if(cached && cached.i===i && cached.j===j && cached.count>=requested) return cached;
+    const cell=cache[key]={i,j,count:requested,matrices:null};
+    const border=gardenAt(i+.5,j+.5)!==null;
+    if(!border && (!lawn(i+.5,j+.5) || grassHeight(ground,i+.5,j+.5)===null)) {
+      cell.count=36;
+      return cell;
+    }
+    const dune=duneCover(i+.5,j+.5)!==null;
+    const density=border?6:dune?3:4;
+    // Broad clumps and shorter grass in the sheltered strip.
+    const scale=dune?.85+.24*Math.sin(i*.74+j*.46)*Math.sin(j*.91-i*.29):1;
+    let seed=(Math.imul(i,73856093)^Math.imul(j,19349663))>>>0;
+    const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+    const total=density*density;
+    const count=Math.min(total,requested);
+    cell.matrices=new Float32Array(16*count);
+    const offset=(seed>>>16)%total, stride=Math.floor((total-1)/2);
+    for(let k=0;k<count;k++){
+      // A coprime stride across 3², 4² or 6² slots avoids taking only
+      // the first row in sparse cells. Keep the same seed at every LOD.
+      const slot=ahead ? (offset+k*stride)%total : k;
+      const a=Math.floor(slot/density), b=slot%density;
+      const x=i+(a+rnd())/density, y=j+(b+rnd())/density;
+      const height=grassHeight(ground,x,y);
+      if(height===null || !lawn(x,y)) continue;
+      m.makeRotationY(6.28*rnd());
+      m.elements[5]=(.65+.52*rnd())*scale;
+      m.setPosition(x,height,-y).toArray(cell.matrices,k*16);
+    }
+    return cell;
+  }
   let lastX,lastY,lastHeight;
-  function update(eye){
-    const cx=Math.round(eye.x/3)*3, cy=Math.round(-eye.z/3)*3;
+  function update(eye,forward){
+    // The chase camera sits 8.5–11 m behind the car. Follow the horizontal
+    // projection continuously, even between CPU uploads and during turns.
+    focus.copy(eye);
+    if(ahead && forward) {
+      focus.x+=10.5*forward.x;
+      focus.z+=10.5*forward.z;
+    }
+    const cx=Math.round(focus.x/3)*3, cy=Math.round(-focus.z/3)*3;
     const h=Math.round(eye.y/3)*3;
     if(cx===lastX && cy===lastY && h===lastHeight) return;
     lastHeight=h;
     lastX=cx; lastY=cy;
     let n=0;
     for(const [x,y,z,angle,size] of roots) {
-      if((x-cx)**2+(y-cy)**2+(z-h)**2>22*22 || n>=mesh.instanceMatrix.count) continue;
+      if((x-cx)**2+(y-cy)**2+(z-h)**2>22*22 || n>=budget) continue;
       m.makeRotationY(angle);
       m.elements[5]=size;
+      if(ahead) reach.array[n]=18;
       mesh.setMatrixAt(n++,m.setPosition(x,z,-y));
     }
-    for(let j=cy-24;j<cy+24;j++) for(let i=cx-24;i<cx+24;i++){
-      // Skip cells that have already faded below grade. A circular
-      // working set also avoids truncating an entire side on large lawns.
+    // 3 m padding covers the snapped centre plus the half-cell diagonal
+    // (1.5√2 + .5√2). Only fully collapsed tufts can enter or leave.
+    const radius=ahead?31:21;
+    for(let j=cy-radius;j<cy+radius;j++) for(let i=cx-radius;i<cx+radius;i++){
       const flat=(i+.5-cx)**2+(j+.5-cy)**2;
-      if(flat>21*21 || flat+(ground.heightAt(i+.5,j+.5)-h)**2>22*22) continue;
-      const border=gardenAt(i+.5,j+.5)!==null;
-      if(!border && (!lawn(i+.5,j+.5) || grassHeight(ground,i+.5,j+.5)===null)) continue;
-      const dune=duneCover(i+.5,j+.5)!==null;
-      const density=border?6:dune?3:4;
-      // Broad clumps and shorter grass in the sheltered strip.
-      const scale=dune?.85+.24*Math.sin(i*.74+j*.46)*Math.sin(j*.91-i*.29):1;
-      let seed=(Math.imul(i,73856093)^Math.imul(j,19349663))>>>0;
-      const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-      for(let a=0;a<density;a++) for(let b=0;b<density;b++){
-        const x=i+(a+rnd())/density, y=j+(b+rnd())/density;
-        const height=grassHeight(ground,x,y);
-        if(height===null || !lawn(x,y) || n>=mesh.instanceMatrix.count) continue;
-        m.makeRotationY(6.28*rnd());
-        m.elements[5]=(.65+.52*rnd())*scale;
-        mesh.setMatrixAt(n++,m.setPosition(x,height,-y));
+      if(flat>radius*radius) continue;
+      const rise=ground.heightAt(i+.5,j+.5)-h;
+      if(ahead ? Math.abs(rise)>32 : flat+rise*rise>22*22) continue;
+      // Stable nested subsets. Full lawns use 16, 4, then 2 tufts/m².
+      // Even an unbroken lawn needs only 16,232 slots plus palm roots.
+      const count=ahead ? (flat<=14*14?16:flat<=21*21?4:2) : 36;
+      const {matrices}=cellAt(i,j,count);
+      if(!matrices) continue;
+      const end=Math.min(matrices.length/16,count);
+      for(let k=0;k<end && n<budget;k++) {
+        if(!matrices[k*16+15]) continue; // rejected cell slot
+        if(ahead) reach.array[n]=k<2?28:k<4?18:11;
+        mesh.setMatrixAt(n++,m.fromArray(matrices,k*16));
       }
     }
     mesh.count=n;
     mesh.instanceMatrix.clearUpdateRanges();
+    reach?.clearUpdateRanges();
     if(n) {
       mesh.instanceMatrix.addUpdateRange(0,n*16);
       mesh.instanceMatrix.needsUpdate=true;
+      if(ahead) {
+        reach.addUpdateRange(0,n);
+        reach.needsUpdate=true;
+      }
     }
   }
   return {mesh,update};

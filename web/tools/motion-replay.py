@@ -46,10 +46,13 @@ HOOK = """
 
 def bundle(root):
     src = Path("src/main.js").read_text()
+    # S15 separates camera cuts from the 15 m culling refresh. Also
+    # support paired captures against the earlier source tree.
+    exposure_reset = 'cut' if 'TEST_MODE || cut ? 10 : dt' in src else 'jump'
     edits = [
         ('window.app = {', 'window.app = {'+HOOK),
         ('probe(renderer,camera,scene.environment,TEST_MODE', 'probe(renderer,camera,scene.environment,false'),
-        ('TEST_MODE || jump ? 10 : dt', 'jump ? 10 : dt'),
+        (f'TEST_MODE || {exposure_reset} ? 10 : dt', f'{exposure_reset} ? 10 : dt'),
         ('jump || TEST_MODE);', 'jump);'),
     ]
     for old, new in edits:

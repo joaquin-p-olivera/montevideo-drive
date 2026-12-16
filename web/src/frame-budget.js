@@ -31,7 +31,7 @@ export class FrameMeter {
 }
 
 // A high-DPI display can quadruple the initial render and post-process targets.
-// Start near 1080p on large screens. The controller can still reach native 2x.
+// Start near 1080p on large screens.
 export function initialScale(max,width,height) {
   return Math.min(max,Math.max(.55,Math.sqrt(1920*1080/Math.max(1,width*height))));
 }
@@ -55,11 +55,26 @@ export class DynamicResolution {
     this.missed=false;
     this.probeWindows=0;
     this.cooldown=0;
+    this.gpuCount=this.gpuSum=this.gpuPeak=0;
+    this.gpuAge=Infinity;
+    this.hotWindows=0;
+    this.recoveryFloor=null;
   }
 
-  update(dt, fpsLimit=0) {
+  // gpuMs is the total cost of one newly completed GPU frame, including
+  // reflections. Never repeat a previous timer result on unsampled frames.
+  update(dt, fpsLimit=0, gpuMs=null) {
     if (!(dt>0) || !Number.isFinite(dt)) return false;
     const eco=fpsLimit===30;
+    if (eco && this.ultra) {
+      this.gpuAge+=dt;
+      if (Number.isFinite(gpuMs) && gpuMs>0) {
+        this.gpuCount++;
+        this.gpuSum+=gpuMs;
+        this.gpuPeak=Math.max(this.gpuPeak,gpuMs);
+        this.gpuAge=0;
+      }
+    }
     const trim=this.ultra || fpsLimit>0;
     if (trim) {
       // A one-off shader or reflection stall is not sustained GPU load.
@@ -74,6 +89,9 @@ export class DynamicResolution {
     // Ignore the worst interval only when deciding to cut. Keep the
     // untrimmed rate and the existing stall veto for upward probes.
     const stalled=this.slowest>.05;
+    // 75 Hz screens alternate 26.7/40 ms at the cap. A missed refresh
+    // at 60 Hz takes 50 ms, even if the following frame catches up.
+    const evenPacing=this.slowest<.045;
     const fps=this.n/this.acc;
     const sustained=trim ? (this.n-1)/(this.acc-this.slowest) : fps;
     this.acc=this.n=this.slowest=0;
@@ -83,10 +101,21 @@ export class DynamicResolution {
       // At a steady 40 FPS, waiting for 53 FPS strands the image at 0.55x.
       // Below CSS resolution try a smaller step. Even at the floor, a
       // pixel-bound 39 FPS would project to 35 FPS at 0.58x.
-      // Eco reserves spare time for idle GPU cycles, not larger buffers.
       const smooth=!eco && !stalled && !this.cooldown;
       this.fastWindows=smooth && fps>53 ? this.fastWindows+1 : 0;
-      this.steadyWindows=smooth && fps>=39 && scale<1 ? this.steadyWindows+1 : 0;
+      // At 30 FPS, smooth pacing alone says nothing about spare GPU time.
+      // Budget 20 of the 33.3 ms for the projected pixel cost. Require
+      // six fresh, quiet windows and keep the extra work below 0.70x CSS.
+      const step=.025;
+      const candidate=Math.min(this.max,.70,scale+step);
+      const measured=eco && this.gpuCount>=3 && this.gpuAge<=.35;
+      const cost=measured ? this.gpuSum/this.gpuCount : Infinity;
+      const spare=measured && !this.cooldown && !this.pressure && evenPacing && fps>=29.5 &&
+        candidate-scale>=.001 && this.gpuPeak<=26 && cost*(candidate/scale)**2<=20;
+      this.hotWindows=measured && cost>=26 ? this.hotWindows+1 : 0;
+      this.gpuSum=this.gpuPeak=this.gpuCount=0;
+      const steady=eco ? spare : smooth && fps>=39 && scale<1;
+      this.steadyWindows=steady ? this.steadyWindows+1 : 0;
       if (this.cooldown) this.cooldown--;
       // Two refreshes on a 59.94 Hz display give 29.97 FPS. Give Eco
       // another frame of scheduling tolerance. For smaller misses let
@@ -103,16 +132,24 @@ export class DynamicResolution {
         // before allocating larger targets again. Never delay a cut.
         if (this.probeWindows) this.cooldown=12;
         this.probeWindows=0;
+      } else if (eco && this.hotWindows>=2 && this.recoveryFloor!==null) {
+        // Preserve thermal headroom even when the refresh cap hides load.
+        // Only give back pixels added by this controller.
+        next=Math.max(this.recoveryFloor,scale-step);
+        this.cooldown=12;
+        this.hotWindows=0;
       } else if (this.fastWindows>=3) {
         next=Math.min(this.max,scale+.05);
-      } else if (this.steadyWindows >= (scale<=.55 ? 3 : 6)) {
-        next=Math.min(this.max,1,scale+.03);
+      } else if (this.steadyWindows >= (!eco && scale<=.55 ? 3 : 6)) {
+        next=eco ? candidate : Math.min(this.max,1,scale+.03);
       }
       this.missed=slow;
       // An Eco renderer cannot reach the ordinary 36 FPS release threshold.
       if (!stalled && fps>=(eco ? 29.5 : 36)-1e-9) this.pressure=false;
       if (this.probeWindows) this.probeWindows--;
+      if (this.recoveryFloor!==null && next<=this.recoveryFloor+.001) this.recoveryFloor=null;
       if (next-scale>=.001) {
+        if (eco) this.recoveryFloor??=scale;
         this.probeWindows=3;
         this.fastWindows=this.steadyWindows=0;
       }

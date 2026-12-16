@@ -148,3 +148,51 @@ test('a dropped frame cannot leak an active query into the next frame', t => {
   assert.equal(stats.gpu(), null);
   assert.equal(gl.deleted, gl.count);
 });
+
+test('resolution feedback uses one non-blocking interval with F3 hidden and consumes it once', t => {
+  const {stats, gl, draw, toggle} = panel(t);
+  function sample(dt=1/30,scale=.55) {
+    const ms=stats.budgetSample(dt,scale);
+    stats.beginBudget();
+    stats.endBudget();
+    return ms;
+  }
+  for (let i=0;i<20;i++) assert.equal(sample(1/30,1), null);
+  assert.equal(gl.count,0);
+  assert.equal(sample(),null);
+  for(let i=0;i<5;i++) assert.equal(sample(),null);
+  assert.equal(gl.count,1); // slow query, never wait or enqueue another
+  gl.ready=1;
+  assert.equal(sample(),1);
+  for(let i=0;i<4;i++) assert.equal(sample(),null);
+  assert.equal(gl.count,2);
+  toggle(); // F3 owns the GPU timer and cancels the background query
+  assert.equal(gl.deleted,2);
+  gl.ready=20;
+  draw();
+  draw();
+  assert.equal(stats.budgetSample(1/30,.55),3+4+5+6);
+  assert.equal(stats.budgetSample(1/30,.55),null);
+  assert.equal(gl.count,6);
+  toggle();
+  assert.equal(sample(),null);
+  assert.equal(sample(0),null); // pause, reset before polling
+  assert.equal(gl.deleted,gl.count);
+  assert.equal(sample(),null);
+  gl.disjoint=true;
+  assert.equal(sample(),null);
+  assert.equal(gl.deleted,gl.count);
+});
+
+test('F3 keeps reporting after a stall but stale frames never justify more pixels', t => {
+  const {stats,gl,toggle,draw}=panel(t);
+  toggle();
+  draw();
+  assert.equal(stats.budgetSample(.4,.55),null);
+  gl.ready=10;
+  draw();
+  assert.equal(stats.gpu().scene,9);
+  assert.equal(stats.budgetSample(.033,.55),null);
+  for(let i=0;i<5;i++) draw();
+  assert.equal(stats.budgetSample(.033,.55),7+8+5+6);
+});

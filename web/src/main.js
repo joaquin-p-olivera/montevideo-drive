@@ -85,6 +85,10 @@ if (TEST_MODE) {
 }
 const ULTRA = QUALITY === 'ultra';
 const look = motionLook(params, ULTRA && !IS_MOBILE);
+const stableTaa = ULTRA && params.get('stableTaa') !== '0';
+const stableLines = ULTRA && !IS_MOBILE && params.get('stableLines') !== '0';
+const grassAhead = ULTRA && !IS_MOBILE && params.get('grassAhead') !== '0';
+const recoverScale = ULTRA && !IS_MOBILE && !TEST_MODE && params.get('recoverScale') !== '0';
 const weatherMenu=document.getElementById('weather');
 weatherMenu.hidden=!ULTRA;
 weatherMenu.value=ULTRA && Object.hasOwn(climates,params.get('weather')) ? params.get('weather') : 'clear';
@@ -401,7 +405,8 @@ async function main() {
   const streetCity=solanoWalk(city,ground);
   const contact = ULTRA ? streetContact(streetCity, props, ground.roadAt) : null;
   const terrainMesh = buildTerrain(city, ground, ortho, contact);
-  const grass=(DESKTOP || params.has('grass')) ? vergeGrass(ground,ortho,props.palms) : null;
+  const grass=(DESKTOP || params.has('grass')) ? vergeGrass(ground,ortho,props.palms,grassAhead) : null;
+  const viewDirection=new THREE.Vector3();
   if(grass) scene.add(grass.mesh);
   const surroundings = buildSurroundings(city, ground);
   if (DESKTOP && !IS_MOBILE) cullSurroundings(surroundings);
@@ -467,6 +472,7 @@ async function main() {
   const dynamic = new Set([...traffic.meshes, ...people.meshes, ...lights.meshes]);
   scene.traverse((o) => { if (o.isInstancedMesh && !dynamic.has(o) && (o.count >= 32 || o.userData.instanceLOD)) culler.add(o); });
   const lastCull = new THREE.Vector3(1e9, 0, 0);
+  const lastEye = lastCull.clone();
   const composer = new EffectComposer(renderer);
   const colorPass = new RenderPass(scene, camera);
   composer.addPass(colorPass);
@@ -499,7 +505,9 @@ async function main() {
   composer.addPass(grade);
   for(const pass of light?.passes || []) composer.addPass(pass);
   const smaa = compactSMAA(new SMAAPass(), DESKTOP && !IS_MOBILE && params.get('compactSmaa') !== '0');
-  if (ULTRA && !IS_MOBILE && params.get('detail') !== '0') daylightDetail(smaa, uniforms.uNight);
+  if (ULTRA && !IS_MOBILE) daylightDetail(smaa, uniforms.uNight, {
+    stableLines, detail: params.get('detail') !== '0',
+  });
   composer.addPass(smaa);
   atmosphere.sky.userData.noAO = true;
   clouds.userData.noAO = true;
@@ -726,7 +734,7 @@ async function main() {
   });
   // phones: on-screen joystick and buttons
   if (IS_MOBILE || navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches) setupTouch(input, () => mode);
-  const dynres = TEST_MODE ? null : new DynamicResolution(renderer, composer, maxScale(), ULTRA);
+  const dynres = TEST_MODE ? null : new DynamicResolution(renderer, composer, renderer.getPixelRatio(), ULTRA);
   const meter = new FrameMeter();
   // Allocate shadow-only objects after the post-processing noise textures.
   // Three uses the same random stream for object UUIDs and GTAO noise.
@@ -745,8 +753,8 @@ async function main() {
     camera.updateProjectionMatrix();
     if (dynres) {
       dynres.reset();
-      dynres.max=maxScale();
-      const limit=ULTRA ? initialScale(dynres.max,innerWidth,innerHeight) : dynres.max;
+      const limit=ULTRA ? initialScale(maxScale(),innerWidth,innerHeight) : maxScale();
+      dynres.max=limit;
       if (renderer.getPixelRatio()>limit) {
         renderer.setPixelRatio(limit);
         composer.setPixelRatio(limit);
@@ -842,7 +850,8 @@ async function main() {
     culler.update(camera, dt, jump || TEST_MODE);
     if (timing) statsPanel.mark('culler');
     panels?.update(camera.position);
-    grass?.update(camera.position);
+    camera.getWorldDirection(viewDirection);
+    grass?.update(camera.position,viewDirection);
     if (jump) lastCull.copy(camera.position);
     sea.userData.updateVisibility?.(camera);
     sea.userData.update(elapsed, atmosphere.sunDir, atmosphere.sun.color, atmosphere.night, atmosphere.climate?.sun);
@@ -852,7 +861,7 @@ async function main() {
     traffic.update(dt, elapsed, camera.position);
     people.update(dt, elapsed, camera, true);
     if (timing) statsPanel.mark('simulation');
-    atmosphere.follow(camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(60)));
+    atmosphere.follow(camera.position.clone().add(viewDirection.multiplyScalar(60)));
     if(closeSun) followSun(closeSun,atmosphere,camera.position);
     if(ULTRA) atmosphere.sky.material.uniforms.time.value=elapsed;
     clouds.userData.material.uniforms.uTime.value = elapsed;
@@ -862,8 +871,12 @@ async function main() {
     renderer.info.autoReset = !(timing || (TEST_MODE && usePost));
     if (TEST_MODE && usePost && !timing) renderer.info.reset();
     if (timing) statsPanel.reflections();
+    else if (recoverScale && playing) statsPanel.beginBudget();
     if (ULTRA) {
-      adaptation=exposure(ground,camera.position,atmosphere.sunDir,TEST_MODE || jump ? 10 : dt,adaptation);
+      // An ordinary culling update must not instantly snap the exposure.
+      const cut = stableTaa ? camera.position.distanceToSquared(lastEye)>36 : jump;
+      lastEye.copy(camera.position);
+      adaptation=exposure(ground,camera.position,atmosphere.sunDir,TEST_MODE || cut ? 10 : dt,adaptation);
       renderer.toneMappingExposure=atmosphere.baseExposure*(1+(adaptation-1)*(1-atmosphere.night)*atmosphere.climate.sun);
       const pressure = adaptivePasses && (forcePressure || !!dynres?.pressure);
       updates.update(camera,scene.environment,atmosphere.sun.target.position,dt,pressure && !!closeSun,
@@ -886,12 +899,15 @@ async function main() {
     }
     if(timing) statsPanel.scene(usePost);
     if (usePost) {
-      if(jump) light?.reset();
+      // The culling origin advances every 15 m even on a straight road.
+      // Stable TAA checks the actual frame-to-frame camera delta instead.
+      if(jump && !stableTaa) light?.reset();
       light?.begin(atmosphere);
       composer.render(dt);
       light?.end();
     } else renderer.render(scene, camera);
     if (timing) statsPanel.hud();
+    else if (recoverScale && playing) statsPanel.endBudget();
     const yaw = mode === 'walk' ? foot.camera.yaw : mode === 'car' ? car.heading : drone.yaw;
     if (navigation) navigation.refresh(dt);
     else minimap(player.pos.x, player.pos.y, yaw);
@@ -964,6 +980,9 @@ async function main() {
       seaReuse: !!sea.userData.seaReuse,
       terrainLod: !!terrainMesh.userData.terrainLod,
       aoHalf: !!gtao.halfResolution,
+      aoBudget: !!gtao.aoBudget,
+      stableTaa: stableTaa && params.has('taa') && params.get('taa') !== '0',
+      stableLines, grassAhead,
     });
     window.app.navigation = () => navigation?.state;
     window.app.taxi = (seconds = 0) => {
@@ -1011,7 +1030,8 @@ async function main() {
     if (dt === null) return;
     // Resizing clears the drawing buffer. Do it before drawing the next
     // frame so the compositor never presents an empty resized canvas.
-    if (dynres.update(dt, GAME_FPS)) light?.reset();
+    const cost = recoverScale ? statsPanel.budgetSample(dt,renderer.getPixelRatio()) : null;
+    if (dynres.update(dt, GAME_FPS, cost)) light?.reset();
     frame(Math.min(dt,.05),dt);
     session?.sample(dt, renderer.domElement.width, statsPanel.shopMs, GAME_FPS);
     const stats=meter.sample(dt);
