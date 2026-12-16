@@ -3,7 +3,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { createDrive } from './rapier-drive.mjs';
 
-export async function start(ground, axles) {
+export async function start(ground, axles, vehicle = globalThis.document?.documentElement.dataset.vehicle) {
   await RAPIER.init();
-  return createDrive(RAPIER, ground, axles);
+  return createDrive(RAPIER, ground, axles, vehicle);
 }

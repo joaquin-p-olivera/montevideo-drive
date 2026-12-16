@@ -96,7 +96,8 @@ export class Drone {
 }
 
 export class Car {
-  constructor(ground, scene, model = null) {
+  constructor(ground, scene, model = null, vehicle = 'sedan') {
+    this.vehicle = vehicle;
     this.ground = ground;
     this.pos = new THREE.Vector2();
     this.axles=model?.axles;
