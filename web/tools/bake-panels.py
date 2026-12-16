@@ -92,6 +92,9 @@ def sites():
         base,height,_,tower,style,material,r,g,b,fh,gh,shop = buildings[i]
         if i in manual or i not in known or tower or style>1 or material>2 or shop:
             continue
+        # Match the other shop rule in facade.js, including avenues without a permit.
+        if style>=1 and a['wall_front'][pair[0]]>1:
+            continue
         if low>base+.25 or high-low>19 or low<base-.25:
             continue
         first, last = ends
@@ -116,11 +119,11 @@ def sites():
         sight = LineString([center+1.2*normal,center+distance*normal])
         if len(roof_index.query(sight, predicate='intersects')):
             continue
-        def on_wall(points):
+        def on_wall(points, tolerance=.34):
             rel = points[:,:2]-first
-            return np.flatnonzero((abs(rel@normal)<.34) & (rel@axis>-.1) & (rel@axis<width+.1))
+            return np.flatnonzero((abs(rel@normal)<tolerance) & (rel@axis>-.1) & (rel@axis<width+.1))
         doors = on_wall(props['doors'])
-        if len(doors)>1 or len(on_wall(props['awnings'])) or len(on_wall(props['acs'])):
+        if len(doors)>1 or len(on_wall(props['awnings'],.85)) or len(on_wall(props['acs'])):
             continue
         floors = max(1,round(1+(high-low-gh)/fh))
         candidate = dict(distance=distance, building=i, triangles=pair, ends=ends.tolist(), normal=normal.tolist(),
@@ -144,7 +147,7 @@ def design(site):
     item = module(wall,segment,[0,0,0],site['bottom'],info,False)
     # Keep the municipal access on its projection. Never add a synthetic door.
     if 'access' in site:
-        x = site['access']
+        x = site['access']  # facade() already reverses the apertures when needed.
         rows = [o for o in item['openings'] if o['rectM'][1]>2.45 or
                 o['rectM'][0] > x+.73 or sum(o['rectM'][::2]) < x-.73]
         rows.append(dict(rectM=[x-.52,0,1.04,2.27], status='municipal', kind='door'))
@@ -201,11 +204,18 @@ def bake_access(sector, item):
 def export():
     output = Sector()
     access = defaultdict(list)
+    lamps = []
     panels = []
     for site in sites():
         item = design(site)
         panel = {k:site[k] for k in ('building','triangles','door','ends','footprint','photos','bottom','distance')}
         panel['cut'] = item['architecture']['cutLocal']
+        for opening in item['openings']:
+            if opening['kind']=='door':
+                along = opening['rectM'][0]+opening['rectM'][2]/2
+                if item['reverseAlong']:
+                    along = site['width']-along
+                panel['entry'] = (np.array(item['baseLocal'])+along*np.array(item['right'])).tolist()
         panel['features'] = [o.get('feature',o['kind']) for o in item['openings']]
         for level in ('near','far'):
             part = Sector()
@@ -219,6 +229,11 @@ def export():
             part.quad(item['wallId'],item['material'],item['tintSRGB'],p-[0,1.5,0],
                       u*item['sizeM'][0],np.array([0,1.5,0]),(0,1.5))
             for name,ao in bake_access(part,item):
+                if name=='glass':
+                    for _,_,origin,r,t,_ in part.groups[name]:
+                        center = origin+.5*(r+t)
+                        lit = np.linalg.norm(r)>.3 and np.linalg.norm(t)>.3 and abs(np.dot(np.round(center),[11,31,17]))%13 < 4
+                        lamps.extend([255 if lit else 0]*4)
                 access[name].append(ao if near else np.ones_like(ao))
                 output.groups[name].extend((str(site['building'])+level,*q[1:]) for q in part.groups[name])
         panels.append(panel)
@@ -239,7 +254,11 @@ def export():
         doc['accessors'].append(dict(bufferView=len(doc['bufferViews'])-1,componentType=5121,
                                      count=len(raw),type='SCALAR',normalized=True))
         prim['attributes']['_SKY'] = len(doc['accessors'])-1
-        blob.extend(np.frombuffer(raw,'u1').astype('<u4').tobytes())
+        values = np.frombuffer(raw,'u1').astype('<u4')
+        if name=='glass':
+            doc['accessors'][-1]['type'] = 'VEC2'
+            values |= np.asarray(lamps,dtype='<u4') << 8
+        blob.extend(values.tobytes())
     doc['buffers'][0]['byteLength'] = len(blob)
     doc['extras'] = {'panels':panels}
     header = json.dumps(doc,separators=(',',':')).encode()

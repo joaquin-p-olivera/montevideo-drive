@@ -8,11 +8,13 @@ function localSurface(source) {
   const geometry = new THREE.BufferGeometry();
   for (const [key,attribute] of Object.entries(source.attributes)) geometry.setAttribute(key,attribute);
   const p = source.attributes.position.array;
+  const active=source.index?.array;
   const indices = new THREE.BufferAttribute(new Uint32Array(p.length/3),1).setUsage(THREE.DynamicDrawUsage);
   geometry.setIndex(indices);
   function select({x,z}) {
     let n=0;
-    for (let i=0; i<p.length; i+=9) {
+    for (let j=0; j<(active?.length ?? p.length/3); j+=3) {
+      const i=3*(active ? active[j] : j);
       if (Math.min(p[i],p[i+3],p[i+6])>x+90 || Math.max(p[i],p[i+3],p[i+6])<x-90 ||
           Math.min(p[i+2],p[i+5],p[i+8])>z+90 || Math.max(p[i+2],p[i+5],p[i+8])<z-90) continue;
       const a=i/3;
@@ -64,6 +66,13 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
     const roof=source===streets[0];
     const pane=!!g.attributes.exposedGlass;
     const exterior=!!g.attributes.finishData;
+    if (source.userData.makeProbe) {
+      const copy=source.userData.makeProbe();
+      const local=localSurface(copy.geometry);
+      selectors.push(local.select);
+      copy.geometry=local.geometry;
+      scene.add(copy);
+    }
     if (wall || roof || pane || exterior || source.name==='Solano signs') {
       const copy=source.clone();
       copy.material=source.material.clone();
@@ -79,6 +88,7 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
       scene.add(copy);
     }
     const terrace=source.name.startsWith('More Buceo ') || source.name==='Farmashop columns';
+    if(source.userData.panel) lightBlock(source.material,uniforms,source.userData.panel);
     if (wall || pane || exterior || terrace || ['road','road_concrete','curb','sidewalk','markings'].includes(source.name))
       lightBlock(source.material,uniforms,wall ? 'wall' : pane ? 'window' : 'matte');
   }
