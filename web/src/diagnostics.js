@@ -51,11 +51,38 @@ const cpuRows = {
   render: 'Envío de escena',
   hud: 'Interfaz',
 };
-const keys = Object.keys(cpuRows);
-const zeros = () => Object.fromEntries(keys.map(k => [k, 0]));
+const passRows = {
+  color: '  · Color y sombras',
+  gtao: '  · Oclusión (GTAO)',
+  post: '  · Otros efectos',
+  direct: '  · Directo',
+};
+const cpuKeys = Object.keys(cpuRows), passKeys = Object.keys(passRows);
+const keys = [...cpuKeys, ...passKeys];
+const zeros = (names = keys) => Object.fromEntries(names.map(k => [k, 0]));
 
-function cpuMeter() {
+function cpuMeter(render, passes) {
   const values = zeros(), sums = zeros(), peaks = zeros();
+  const calls = zeros(passKeys), triangles = zeros(passKeys);
+  let startCalls, startTriangles, remainder;
+  // Only wrap the two non-overlapping composer passes while F3 is open.
+  // Three's render counters accumulate across all passes in diagnostic mode.
+  const restore = [];
+  for (const key of ['color', 'gtao']) {
+    const pass = passes[key];
+    if (!pass) continue;
+    const original = pass.render;
+    function measured(...args) {
+      const c = render.calls, t = render.triangles, before = performance.now();
+      const result = original.apply(this, args);
+      values[key] += performance.now() - before;
+      calls[key] += render.calls - c;
+      triangles[key] += render.triangles - t;
+      return result;
+    }
+    pass.render = measured;
+    restore.push(() => { if (pass.render === measured) pass.render = original; });
+  }
   let frames = 0, windowId = 0, summary = null, start, previous, lastRefresh;
   function mark(key) {
     const now = performance.now();
@@ -63,11 +90,28 @@ function cpuMeter() {
     previous = now;
   }
   return {
+    dispose() { for (const reset of restore) reset(); },
+    calls, triangles,
     start() {
       for (const k of keys) values[k] = 0;
+      for (const k of passKeys) calls[k] = triangles[k] = 0;
       start = previous = performance.now();
     },
     mark,
+    scene(usePost) {
+      mark('reflections');
+      remainder = usePost ? 'post' : 'direct';
+      startCalls = render.calls;
+      startTriangles = render.triangles;
+    },
+    hud() {
+      mark('render');
+      // Include composer setup, buffer swaps and remaining effects. This
+      // partitions the existing CPU slice, without starting GPU queries.
+      values[remainder] = Math.max(0, values.render - values.color - values.gtao);
+      calls[remainder] = render.calls - startCalls - calls.color - calls.gtao;
+      triangles[remainder] = render.triangles - startTriangles - triangles.color - triangles.gtao;
+    },
     finish() {
       mark('hud');
       values.frame = previous - start;
@@ -88,29 +132,34 @@ function cpuMeter() {
       return summary;
     },
     snapshot() {
-      return summary && { ...summary, meanMs: { ...summary.meanMs },
-        peakMs: { ...summary.peakMs }, lastMs: { ...values } };
+      if (!summary) return null;
+      const pick = (obj, names) => Object.fromEntries(names.map(k => [k, obj[k]]));
+      const times = names => ({ meanMs: pick(summary.meanMs, names),
+        peakMs: pick(summary.peakMs, names), lastMs: pick(values, names) });
+      return { ...summary, ...times(cpuKeys),
+        passes: { ...times(passKeys), calls: { ...calls }, triangles: { ...triangles } } };
     },
   };
 }
 
 const ms=t=>Number.isFinite(t)?t.toFixed(1)+' ms':'—';
 const count=n=>n.toLocaleString('es-UY');
-export function diagnostics(renderer,quality,enabled) {
+export function diagnostics(renderer,quality,enabled,passes={}) {
   const button=document.querySelector('#fps');
   const panel=document.querySelector('#diagnostics');
   const rows=panel.querySelector('dl');
   const trace=panel.querySelector('canvas'), ctx=trace.getContext('2d');
   // Keep the F3 overlay narrow, with both statistics on one line per slice.
   rows.style.rowGap='2px';
-  const labels=['Resolución','Cuadro · p95','CPU · ms',...Object.values(cpuRows),
+  const display = cpuKeys.flatMap(k => k === 'render' ? [k,...passKeys] : [k]);
+  const labels=['Resolución','Cuadro · p95','CPU · ms',...display.map(k=>cpuRows[k] ?? passRows[k]),
     'GPU · reflejos','GPU · escena y efectos','Dibujos · reflejos','Dibujos · total',
     'Triángulos','Geometrías · texturas','Memoria JS'];
   const cells=labels.map(label=>{
     const dt=document.createElement('dt'), dd=document.createElement('dd');
     dt.textContent=label;
     rows.append(dt,dd);
-    return dd;
+    return {dt,dd};
   });
   let timers=null, cpu=null, calls, tick=0;
   let samples=[], history=[];
@@ -121,7 +170,8 @@ export function diagnostics(renderer,quality,enabled) {
     else { timers?.clear(); timers=null; }
     panel.querySelector('strong').textContent='Rendimiento · '+quality;
     samples=[]; history=[]; tick=0;
-    cpu=on ? cpuMeter() : null;
+    cpu?.dispose();
+    cpu=on ? cpuMeter(renderer.info.render, passes) : null;
   }
   button.onclick=()=>toggle(panel.hidden);
   panel.querySelector('button').onclick=()=>toggle(false);
@@ -148,15 +198,15 @@ export function diagnostics(renderer,quality,enabled) {
       cpu.mark('world');
       if(tick%4===1) timers.begin('reflections');
     },
-    scene() {
-      cpu.mark('reflections');
+    scene(usePost) {
+      cpu.scene(usePost);
       calls=renderer.info.render.calls;
       timers.end();
       if(tick%4===1) timers.begin('scene');
     },
     hud() {
       timers.end();
-      cpu.mark('render');
+      cpu.hud();
     },
     finish() {
       const window = cpu.finish();
@@ -167,11 +217,17 @@ export function diagnostics(renderer,quality,enabled) {
       const {render,memory}=renderer.info;
       const gpu=name=>timers.ext?ms(timers.last[name]):'No disponible';
       const values=[renderer.domElement.width+' × '+renderer.domElement.height,ms(p95),
-        'Media / pico',...keys.map(k=>window.meanMs[k].toFixed(1)+' / '+window.peakMs[k].toFixed(1)),
+        'Media / pico',...display.map(k=>window.meanMs[k].toFixed(1)+' / '+window.peakMs[k].toFixed(1)),
         gpu('reflections'),gpu('scene'),count(calls),
         count(render.calls),count(render.triangles),count(memory.geometries)+' · '+count(memory.textures),
         performance.memory ? Math.round(performance.memory.usedJSHeapSize/1048576)+' MiB':'No disponible'];
-      values.forEach((v,i)=>{ cells[i].textContent=v; });
+      values.forEach((v,i)=>{ cells[i].dd.textContent=v; });
+      for (const k of passKeys) {
+        const {dt,dd} = cells[labels.indexOf(passRows[k])];
+        dt.hidden = dd.hidden = !cpu.calls[k] && !window.peakMs[k];
+        dt.title = dd.title = count(cpu.calls[k]) + ' dibujos · ' +
+          count(cpu.triangles[k]) + ' triángulos (último cuadro)';
+      }
       ctx.clearRect(0,0,270,48);
       history.forEach((t,i)=>{
         const height=Math.min(48,t*.8);
