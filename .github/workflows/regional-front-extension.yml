@@ -1,0 +1,132 @@
+name: Extend regional front coverage
+on:
+  pull_request:
+    paths:
+      - .github/workflows/regional-front-extension.yml
+      - pipeline/regional_front_extension.py
+      - pipeline/extension_tests/**
+  workflow_dispatch:
+    inputs:
+      previous_run:
+        description: Previous certified world run
+        default: '49661494621'
+        required: true
+      previous_revision:
+        description: Previous combined revision
+        default: '4caf77b4207762fb8e55f5fdc49f3ff449a0a86b8276d135b89c4d00ef3c92d1'
+        required: true
+      observations_run:
+        description: Last completed measurements of the previous world
+        default: '49707069530'
+        required: true
+      baseline_run:
+        description: Expanded certified world run
+        default: '49711799667'
+        required: true
+      revision:
+        description: Expanded combined revision
+        default: 'adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab'
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  extend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PREVIOUS: ${{ inputs.previous_run || '49661494621' }}
+      OLD: ${{ inputs.previous_revision || '4caf77b4207762fb8e55f5fdc49f3ff449a0a86b8276d135b89c4d00ef3c92d1' }}
+      PRIOR: ${{ inputs.observations_run || '49707069530' }}
+      BASELINE: ${{ inputs.baseline_run || '49711799667' }}
+      REVISION: ${{ inputs.revision || 'adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab' }}
+      PYTHONPATH: pipeline
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy scipy shapely pyproj geopandas rasterio pillow
+      - name: Verify migration and survey contracts
+        run: |
+          for suite in extension_tests fronts_tests campaign_tests revisit_tests; do
+            python -m unittest discover -s "pipeline/$suite"
+          done
+      - name: Check archived integration inputs
+        id: fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$OLD" =~ ^[0-9a-f]{64}$ && "$REVISION" =~ ^[0-9a-f]{64}$ ]]
+          for run in "$PREVIOUS" "$PRIOR" "$BASELINE"; do
+            [[ "$run" =~ ^[0-9]+$ ]]
+            if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+              count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" --jq '[.artifacts[]|select(.expired==false and (.name=="regional-wall-measurements" or .name=="certified-world-backup"))]|length')
+              if [[ "$count" == 0 ]]; then
+                echo "::warning::Integration fixture expired. Only unit tests ran."
+                exit 0
+              fi
+            fi
+          done
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.fixture.outputs.ready == 'true'
+        with:
+          name: certified-world-backup
+          run-id: ${{ env.PREVIOUS }}
+          github-token: ${{ github.token }}
+          path: data/previous
+      - uses: actions/download-artifact@v4
+        if: steps.fixture.outputs.ready == 'true'
+        with:
+          name: certified-world-backup
+          run-id: ${{ env.BASELINE }}
+          github-token: ${{ github.token }}
+          path: data/backup
+      - uses: actions/download-artifact@v4
+        if: steps.fixture.outputs.ready == 'true'
+        with:
+          name: regional-wall-measurements
+          run-id: ${{ env.PRIOR }}
+          github-token: ${{ github.token }}
+          path: data/prior
+      - name: Restore both certified revisions
+        if: steps.fixture.outputs.ready == 'true'
+        run: |
+          python pipeline/regional_archive.py restore --archive "data/previous/world-$OLD.zip" --world data/old --revision "$OLD"
+          python pipeline/regional_archive.py restore --archive "data/backup/world-$REVISION.zip" --world data/world --revision "$REVISION"
+      - uses: actions/cache@v4
+        if: steps.fixture.outputs.ready == 'true'
+        with:
+          path: data/cache
+          key: fronts-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            fronts-${{ runner.os }}-
+      - name: Validate evidence, rebuild index and replay
+        if: steps.fixture.outputs.ready == 'true'
+        run: |
+          for dest in result replay; do
+            python pipeline/regional_front_extension.py --previous data/old --previous-revision "$OLD" --world data/world --revision "$REVISION" --observations data/prior/observations.json --cache data/cache --out "data/$dest"
+          done
+          diff -qr data/result data/replay
+          cat data/result/extension.json >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Regional photo campaign on main: baseline_run=$BASELINE revision=$REVISION index_run=$GITHUB_RUN_ID prior_run=$GITHUB_RUN_ID limit=24" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: steps.fixture.outputs.ready == 'true'
+        with:
+          name: regional-wall-measurements
+          path: data/result/observations.json
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: steps.fixture.outputs.ready == 'true'
+        with:
+          name: regional-street-fronts
+          path: |
+            data/result/index
+            data/result/campaign.json
+            data/result/extension.json
+          retention-days: 90
