@@ -149,7 +149,7 @@ export function drivingAudio(car, input, traffic) {
   let settings = soundSettings(null);
   try { settings = soundSettings(localStorage.getItem(key)); } catch { /* private browsing */ }
   const steps = new StepClock();
-  let ctx, audio, last, gear = 0;
+  let ctx, audio, last, gear = 0, paused = false;
   function refresh() {
     const silent = settings.muted || settings.volume === 0;
     toggle.textContent = silent ? '🔇' : '🔊';
@@ -159,7 +159,7 @@ export function drivingAudio(car, input, traffic) {
     audio?.volume(silent ? 0 : settings.volume);
   }
   function start() {
-    if (settings.muted || !settings.volume) return;
+    if (paused || settings.muted || !settings.volume) return;
     try {
       if (!ctx) {
         ctx = new AudioContext();
@@ -195,7 +195,7 @@ export function drivingAudio(car, input, traffic) {
   // Trigger on key events so a short honk survives a slow render frame.
   const release = () => audio?.horn(false);
   addEventListener('keydown', e => {
-    if (e.code === 'KeyH' && !e.repeat && car.mesh.visible && !car.parked && !e.target.closest('input,select')) audio?.horn(true);
+    if (!paused && e.code === 'KeyH' && !e.repeat && car.mesh.visible && !car.parked && !e.target.closest('input,select')) audio?.horn(true);
   });
   addEventListener('keyup', e => { if (e.code === 'KeyH') release(); });
   addEventListener('blur', release);
@@ -208,6 +208,12 @@ export function drivingAudio(car, input, traffic) {
   });
   return {
     start,
+    pause(value) {
+      paused = value;
+      release();
+      if (paused) ctx?.suspend();
+      else if (!document.hidden) start();
+    },
     door(entering) {
       release();
       steps.reset();

@@ -52,6 +52,8 @@
   #play { margin: 22px auto 0; display: block; padding: 12px 44px; font-size: 18px; font-weight: 700; color: #16120a;
     background: var(--accent); border: 0; border-radius: 10px; letter-spacing: .5px; }
   #coverage { display: inline-block; margin-top: 14px; color: var(--accent); font-size: 14px; }
+  #new-game { background: transparent; color: var(--muted); border: none; margin-top: 8px; text-decoration: underline; cursor: pointer; }
+  #new-game:hover { color: var(--text); }
   #play:hover { background: #ffd84f; }
   #play:disabled { background: #3a4350; color: var(--muted); cursor: default; }
   #controls { margin-top: 24px; text-align: left; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
@@ -83,6 +85,7 @@
   <strong>Montevideo Drive <span>- Beta</span></strong>
   <span id="loading-text">Cargando…</span>
   <button id="play" disabled>Cargando…</button>
+  <div><button id="new-game" hidden>Empezar de nuevo</button></div>
   <a id="coverage" href="./cobertura/">Mapa de cobertura de Buceo →</a>
   <small>Vías © <a href="https://www.openstreetmap.org/copyright" style="color:inherit">OpenStreetMap</a> y sus colaboradores · ODbL</small>
   <div id="controls">
@@ -109,7 +112,9 @@
     </section>
     <section class="keys" style="grid-column: 1 / -1">
       <h2>General</h2>
-      <p><kbd>C</kbd> alternar dron y jugador · <kbd>N</kbd> día / noche · clic en el minimapa para ir a un lugar · <kbd>F3</kbd> rendimiento</p>
+      <p><kbd>C</kbd> alternar dron y jugador · <kbd>N</kbd> día / noche · <kbd>F3</kbd> rendimiento</p>
+      <p><kbd>M</kbd> mapa y GPS · <kbd>Esc</kbd> cerrar mapa</p>
+      <p>Clic en el minimapa para mover el dron.</p>
     </section>
     <section class="touch">
       <h2>Controles táctiles</h2>
