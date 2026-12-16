@@ -11,7 +11,8 @@
     "screenshots": "python3 tools/screenshots.py",
     "prewatch": "npm run build:pilot && node tools/transcoder.mjs",
     "build:pilot": "esbuild src/rapier-pilot.mjs --bundle --minify --format=esm --target=es2020 --outfile=public/rapier-pilot.mjs",
-    "prebuild": "npm run build:pilot"
+    "prebuild": "npm run build:pilot && node tools/build-traffic.mjs",
+    "build:traffic": "node tools/build-traffic.mjs --required"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",
