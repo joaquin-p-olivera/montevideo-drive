@@ -23,6 +23,10 @@
   #sound:not([hidden]) { display: inline-flex; align-items: center; gap: 5px; }
   #volume { width: 64px; accent-color: var(--accent); margin: 0; }
   #mute { padding: 6px; }
+  @media (min-width: 1100px) and (max-width: 1320px) {
+    #top:has(#sound:not([hidden])) { gap: 7px; }
+    #top:has(#sound:not([hidden])) #time { width: 96px; }
+  }
   #mapbox { right: 12px; bottom: 12px; padding: 6px; }
   #minimap { display: block; width: 130px; height: 286px; border-radius: 6px; cursor: crosshair; }
   #hud { right: 12px; top: 12px; text-align: right; font-variant-numeric: tabular-nums; }
