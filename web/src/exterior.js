@@ -71,6 +71,10 @@ export function exteriorMaterial() {
       #include <color_fragment>
       float finish = floor(vFinish.x+.5);
       vec3 bumpSample = vec3(0.,0.,1.);
+      float mineralRough=0.;
+      #ifdef MINERAL_SCAN
+        vec2 granular=mineralGrain(2.*vMapUv,length(vViewPosition));
+      #endif
       float satin = .45;
       float shelterAO=1.;
       if (finish == 1. || finish == 2.) {
@@ -210,13 +214,23 @@ export function exteriorMaterial() {
         diffuseColor.rgb *= mix(1.,mix(.28,tone,stone),strength);
         bumpSample.xy = slope*(.28+.9*(1.-stone))*strength;
       }
+      #ifdef MINERAL_SCAN
+        if(finish==1. || finish==5.) {
+          mineralRough=mineralCoat(diffuseColor.rgb,granular,finish==5.?1.:.13,vFinish.y);
+        } else if(finish==4. || finish==6. || finish==8.) {
+          // Broken powder coating is rougher near the ground.
+          float fleck=smoothstep(.17,.52,-granular.x)*(1.-smoothstep(.04,.7,vFinish.y));
+          diffuseColor.rgb*=1.+.16*granular.y-.29*fleck;
+          satin+=.19*fleck;
+        }
+      #endif
     `).replace('#include <roughnessmap_fragment>', `
       #include <roughnessmap_fragment>
       if (finish == 1. || finish == 2.)
         roughnessFactor=clamp(.89-.19*length(bumpSample.xy)-.16*(1.-smoothstep(0.,.75,vFinish.y)),.52,.96);
       if (finish == 1. || finish == 2. || finish == 5.) {
         vec3 point=cameraPosition-vViewPosition*mat3(viewMatrix);
-        roughnessFactor-=.22*dampFinish(diffuseColor.rgb,point,vFinish.y,finish==2.?1.:.77);
+        roughnessFactor+=mineralRough-.22*dampFinish(diffuseColor.rgb,point,vFinish.y,finish==2.?1.:.77);
       }
       if (finish == 3. || finish == 4. || finish == 6. || finish == 8.) roughnessFactor = satin;
     `).replace('#include <lights_fragment_end>', `

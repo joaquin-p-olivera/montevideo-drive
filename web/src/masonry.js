@@ -1,9 +1,42 @@
 import { roadUniforms } from './rain.js';
 
-// Same wet/dry state as the street. No additional texture units, and no
+// All wall families share the sRGB aggregate scan already used on curbs.
+// The scan is optional for previews, region tools and lower tiers.
+let aggregateScan;
+export function useMineralScan(texture) {
+  aggregateScan=texture;
+}
+
+// Same wet/dry state as the street. No
 // screen coordinates or animated noise that would crawl on a parked drone.
 export function masonryWeather(shader) {
   shader.uniforms.wallWet=roadUniforms.uWet;
+  if(aggregateScan) {
+    shader.uniforms.mineralScan={value:aggregateScan};
+    shader.fragmentShader=/* glsl */`
+      #define MINERAL_SCAN
+      uniform sampler2D mineralScan;
+      // Average Rec.709 linear luminance of Gravel Concrete is .24550.
+      // Separate exposed aggregate and painted skim coat. Keep the tint
+      // from the local survey and the metre pitch across window openings.
+      vec2 mineralGrain(vec2 m, float distanceM) {
+        vec2 uv=m/2.1;
+        vec2 wide=mat2(.48,.14,-.14,.48)*uv+vec2(.16,.31);
+        vec3 fine=texture2D(mineralScan,uv).rgb;
+        vec3 coarse=texture2D(mineralScan,wide).rgb;
+        vec3 l=vec3(.2126,.7152,.0722);
+        return clamp((vec2(dot(fine,l),dot(coarse,l))-.24550)*4.0733,-.61,.62)
+                *(1.-smoothstep(20.,77.,distanceM));
+      }
+      float mineralCoat(inout vec3 base,vec2 grain,float exposed,float heightM) {
+        float scuff=(1.-smoothstep(.04,.54,heightM))*smoothstep(.04,.45,-grain.y);
+        float pores=smoothstep(.16,.5,-grain.x+.21*grain.y);
+        float variation=dot(grain,mix(vec2(.28,.21),vec2(.75,.29),exposed));
+        base*=1.+variation-vec3(.13,.15,.17)*pores-vec3(.24,.29,.34)*scuff;
+        return .095*pores+.052*grain.y-.028*grain.x;
+      }
+    `+shader.fragmentShader;
+  }
   shader.fragmentShader=/* glsl */`
     uniform float wallWet;
     float wallHash(vec2 cell) {

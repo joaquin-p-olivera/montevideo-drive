@@ -173,6 +173,9 @@ function batchFronts(panels,meshes,night) {
         bool brick=panelUV.z==${layers.indexOf('brick')}.;
         vec2 bond=vUv*vec2(.5,-.5);
         vec2 bx=dFdx(bond), by=dFdy(bond);
+        #ifdef MINERAL_SCAN
+          vec2 mineral=mineralGrain(bond*2.,length(vViewPosition));
+        #endif
         if(brick) {
           // COLOR_0 already includes the brick tint in linear light.
           // Remove that base, retaining the baked splash and eave shading.
@@ -181,6 +184,11 @@ function batchFronts(panels,meshes,night) {
           orm.rg=vec2(.96,.87-.12*scan.r);
         }
         diffuseColor.rgb*=mix(vec3(1.),finish,concrete?.39:1.);
+        #ifdef MINERAL_SCAN
+          if(concrete || panelUV.z==${layers.indexOf('plaster')}.) {
+            orm.g=clamp(orm.g+mineralCoat(diffuseColor.rgb,mineral,concrete?1.:.08,-vUv.y),.4,1.);
+          }
+        #endif
         // regional_pbr_glb uses metre UVs with negative Y above grade.
         if(brick || concrete || panelUV.z==${layers.indexOf('plaster')}.) {
           vec3 point=cameraPosition-vViewPosition*mat3(viewMatrix);

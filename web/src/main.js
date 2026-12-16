@@ -1,3 +1,5 @@
+import { useMineralScan } from './masonry.js';
+import { loadTiled } from './exterior.js';
 import { reflectStreetLife } from './shop-reflections.js';
 import { motionLook, daylightBalance } from './motion-look.js';
 import { diagnostics } from './diagnostics.js';
@@ -409,6 +411,7 @@ async function main() {
   const residential = verdiWalls(surveyed);
   const panels=loadPanels(await panelModel,city,props.bdetails,uniforms.uNight,ULTRA);
   if (panels) city.panelCuts=panels.walls;
+  if (look.mineral) useMineralScan(loadTiled('gravel_concrete_diff'));
   const streetscape = [...buildBuildings(city, ortho, uniforms, residential), ...buildStreets(streetCity, contact, props.network), buildBalconies(city,residential)];
   if (panels) streetscape.push(...panels.meshes);
   scene.add(...streetscape);
