@@ -1,3 +1,4 @@
+import { motionLook, daylightBalance } from './motion-look.js';
 import { diagnostics } from './diagnostics.js';
 import { loadPanels, fetchPanels } from './panels.js';
 import { useRapier } from './physics-mode.mjs';
@@ -7,7 +8,7 @@ import { treeTextures } from './tree-textures.js';
 import { climates, exposure, filmLUT, coastalSky } from './weather.js';
 import { rainMirror, roadUniforms, loadDetail } from './rain.js';
 import { vergeGrass } from './verge-grass.js';
-import { canopyTime } from './canopy.js';
+import { canopyTime, canopyEye } from './canopy.js';
 import { detailSun, followSun, urbanLight } from './urban-light.js';
 import { streetReflections } from './street-reflections.js';
 import { streetContact, groundContacts } from './street-contact.js';
@@ -80,6 +81,7 @@ qualityMenu.addEventListener('change', () => {
   location.assign(url);
 });
 const ULTRA = QUALITY === 'ultra';
+const look = motionLook(params, ULTRA && !IS_MOBILE);
 const weatherMenu=document.getElementById('weather');
 weatherMenu.hidden=!ULTRA;
 weatherMenu.value=ULTRA && Object.hasOwn(climates,params.get('weather')) ? params.get('weather') : 'clear';
@@ -234,6 +236,17 @@ class Atmosphere {
     fogUniforms.uFogSunColor.value.copy(day > 0.02 ? new THREE.Color(0xffc488).lerp(new THREE.Color(0xfff0dc), 1 - golden) : fogColor);
     this.scene.background = day > 0.02 ? null : fogColor;
     this.renderer.toneMappingExposure = ULTRA ? 0.62 + .13*this.night - day * (0.078 - golden * 0.07) : 0.62;
+    if (look.sun) {
+      this.skyTint ??= this.hemi.color.clone();
+      const {high,low}=daylightBalance(this.sunDir.y,this.night,climate.sun);
+      // Preserve neutral headroom at high sun. At grazing angles let sky
+      // light stay cool and the sun warm the directly exposed surfaces.
+      this.sun.color.multiply(new THREE.Color(1+.085*low,1-.025*low,1-.14*low));
+      this.hemi.color.copy(this.skyTint).multiply(new THREE.Color(1-.10*low,1-.025*low,1+.12*low));
+      this.hemi.intensity*=1+.11*high+.18*low;
+      fogUniforms.uMarineHaze.value*=1+.38*low+.11*high;
+      this.renderer.toneMappingExposure*=1-.038*high+.055*low;
+    }
     this.baseExposure=this.renderer.toneMappingExposure;
     // environment map from the sky (or a dark night color)
     this.skyScene.clear();
@@ -315,9 +328,9 @@ function buildMinimap(ground, onPick) {
 
 // Final look: gentle contrast curve, warm highlights / cool shadows, saturation and vignette (display space).
 const GradeShader = {
-  uniforms: { uFilm:{value:null}, tDiffuse: { value: null }, uUltra: { value: Number(ULTRA) }, uWarm: { value: 1 }, uNight: { value: 0 } },
+  uniforms: { uSunBalance: { value:new THREE.Vector2() }, uFilm:{value:null}, tDiffuse: { value: null }, uUltra: { value: Number(ULTRA) }, uWarm: { value: 1 }, uNight: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform highp sampler3D uFilm; uniform sampler2D tDiffuse; uniform float uUltra; uniform float uWarm; uniform float uNight; varying vec2 vUv;
+  fragmentShader: `uniform vec2 uSunBalance; uniform highp sampler3D uFilm; uniform sampler2D tDiffuse; uniform float uUltra; uniform float uWarm; uniform float uNight; varying vec2 vUv;
     void main() {
       vec3 c = texture2D(tDiffuse, vUv).rgb;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -334,6 +347,12 @@ const GradeShader = {
         // keeping dark shop glass neutral. Leave night exposure untouched.
         float shoulder = smoothstep(.56,.93,l)*(1.-smoothstep(.93,1.,l));
         c *= 1.-daylight*.067*shoulder;
+        // Split tone by the height of the sun. Limit both ends of the
+        // curve so specular peaks and deep shadows remain neutral.
+        float shade=(1.-smoothstep(.18,.55,l))*smoothstep(.04,.18,l);
+        float sunlit=smoothstep(.42,.76,l)*(1.-smoothstep(.84,.99,l));
+        c*=1.+shade*vec3(-.078,.005,.105)*(uSunBalance.x+.55*uSunBalance.y)
+          +sunlit*vec3(.048,.012,-.073)*uSunBalance.x;
         // Preserve legibility away from lamp pools without flattening signs.
         c+=vec3(.072,.086,.123)*uNight*sqrt(max(c,vec3(0.)))*(1.-smoothstep(.07,.58,l));
       }
@@ -406,7 +425,7 @@ async function main() {
   const lights = new TrafficLights(props.lights || [], city.arrays, ground);
   const parkedModels = ULTRA && !IS_MOBILE && params.get('parkedLOD') !== '0'
     ? optimizeParkedCars(models) : models;
-  const propSet = buildProps(props, ground, parkedModels, lights.items, treeDetail);
+  const propSet = buildProps(props, ground, parkedModels, lights.items, {...treeDetail,terminal:look.trees});
   const palms = buildPalms(riveraPalms(surveyed,ground,props.palms));
   if (contact) groundContacts(contact,ground,[...propSet.meshes,...palms,lights.poles,...surveyed],props.stops);
   const probe = ULTRA && streetReflections(ground, atmosphere, uniforms.uNight, streetscape, surveyed, carMaterials, terrainMesh,
@@ -429,9 +448,9 @@ async function main() {
   scene.add(...buildHouses(pruneSolanoHouses(props.houses, surveyed, ground)));
 
   let lab;
-  if (ULTRA && params.get("riveraLab")) {
+  if (ULTRA && (params.get("riveraLab") || look.shops || look.trees)) {
     const { riveraLab } = await import("./rivera-lab/index.js");
-    lab = await riveraLab(scene,params);
+    lab = await riveraLab(scene,params,look);
   }
   const reflectRain=ULTRA && rainMirror(scene,camera,ground,
     scene.children.filter(o=>o!==sea && o!==closeSun && o!==terrainMesh));
@@ -559,6 +578,10 @@ async function main() {
     bloom.radius = 0.25;
     bloom.threshold = 0.8;
     grade.uniforms.uNight.value = n;
+    if(look.sun) {
+      const {low,high}=daylightBalance(atmosphere.sunDir.y,n,atmosphere.climate.sun);
+      grade.uniforms.uSunBalance.value.set(low,high);
+    }
     const golden = 1 - THREE.MathUtils.smoothstep(Math.asin(atmosphere.sunDir.y), 0.05, 0.6);
     grade.uniforms.uWarm.value = (0.4 + 0.6 * golden) * (1 - n);
     const cm = clouds.userData.material.uniforms;
@@ -808,6 +831,7 @@ async function main() {
     taxi?.update(dt, collided);
     sound?.update(player, dt);
     camera.updateMatrixWorld();
+    canopyEye.value.copy(camera.position);
     const jump = camera.position.distanceTo(lastCull) > 15;
     // Fixed camera tests must not reuse the previous view between culling ticks.
     if (timing) statsPanel.mark('simulation');

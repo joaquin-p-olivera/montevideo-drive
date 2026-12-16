@@ -171,7 +171,7 @@ export function crownGeometry(near,shape) {
   return mergeGeometries(cards);
 }
 
-function trunkGeometry(near) {
+function trunkGeometry(near,terminal=false) {
   // Height and girth are scaled independently by the survey instances.
   const parts = [];
   const branch=(a,b,r0,r1,sides)=>{
@@ -231,6 +231,16 @@ function trunkGeometry(near) {
     branch(elbow,low,.018,.006,4);
     branch(low,point(.74,.71+i*.031,-.54),.006,.0018,3);
     branch(low,point(.7,.665+i*.031,-.17),.005,.0016,3);
+    if(terminal) {
+      // Continue the outer limbs through a dogleg into the gaps below
+      // the crown. Both growth directions share an actual wood junction.
+      const knot=point(.68,.735+i*.028,-.35+.09*Math.sin(i*5));
+      const twig=point(.83,.815+i*.024,-.28);
+      branch(low,knot,.008,.005,4);
+      branch(knot,twig,.005,.002,3);
+      branch(knot,point(.8,.75+i*.033,-.48),.004,.0012,3);
+      branch(twig,point(.91,.84+i*.027,-.41),.002,.0008,3);
+    }
     // Fork secondary limbs into finer twigs, anchored at the branch ends.
     for(const sign of [-1,1]){
       branch(tip,point(.84,.8+i*.033,.22+sign*.23),.009,.0018,3);
@@ -349,7 +359,7 @@ export function seasonalCrown(kind,season,x,y) {
 
 export function buildTrees(trees, speciesColors,detail,season=new URLSearchParams(globalThis.location?.search).get('season')) {
   // Trunks share one geometry and two LOD batches across all species.
-  const trunk=new THREE.InstancedMesh(trunkGeometry(true),barkMaterial(detail?.bark),trees.length);
+  const trunk=new THREE.InstancedMesh(trunkGeometry(true,detail?.terminal),barkMaterial(detail?.bark),trees.length);
   trunk.name='tree-trunks';
   trunk.castShadow=trunk.receiveShadow=true;
   const q=new THREE.Quaternion(), m=new THREE.Matrix4();

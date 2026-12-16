@@ -3,6 +3,8 @@ import * as THREE from 'three';
 // Displace the same vertices in the colour and sun depth passes. Evaluate
 // phase in world metres so the near/far transition doesn't restart a gust.
 export const canopyTime={value:0};
+// Use the player eye even in depth passes, which have a light camera.
+export const canopyEye={value:new THREE.Vector3()};
 export function animateCrown(mesh) {
   const m=mesh.material;
   const palm=mesh.name==='palm-crowns';
@@ -11,6 +13,7 @@ export function animateCrown(mesh) {
   mesh.customDepthMaterial=depth;
   function sway(shader){
     shader.uniforms.canopyTime=canopyTime;
+    shader.uniforms.canopyEye=canopyEye;
     if (!palm) {
       // Share branch density with the shadow caster, avoiding a second
       // texture lookup or alpha noise that changes as the camera moves.
@@ -21,7 +24,7 @@ export function animateCrown(mesh) {
           #include <alphatest_fragment>
         `);
     }
-    shader.vertexShader=(palm ? '' : 'attribute vec4 spray;\n')+'uniform float canopyTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.vertexShader=(palm ? '' : 'attribute vec4 spray; uniform vec3 canopyEye;\n')+'uniform float canopyTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec3 leafWorld=(instanceMatrix*vec4(position,1.)).xyz;
       // Survey coordinates provide a stable asymmetric shape per tree,
@@ -35,6 +38,18 @@ export function animateCrown(mesh) {
         float outerFork=smoothstep(.38,.9,length(spray.xyz));
         sprayDensity=1.04+outerFork*(.12*arm-.19);
         transformed=spray.xyz+(position-spray.xyz)*(.94+.095*arm);
+        #ifdef SOFT_FORKS
+          // Only the near mesh has vertices after the 40 folded primary
+          // sprays (6 each). Retract the extra leaves towards the branch
+          // rather than losing 96 sprays at the 85 metre swap.
+          float rangeToTree=length(instanceMatrix[3].xyz-canopyEye);
+          if(gl_VertexID>=240) {
+            float start=gl_VertexID>=464 ? 27. : 53.;
+            float shrink=smoothstep(start,83.,rangeToTree);
+            transformed=mix(transformed,spray.xyz,shrink);
+            sprayDensity*=1.-shrink*shrink;
+          }
+        #endif
         transformed.xz*=.94+.13*arm;
         transformed.xz+=vec2(lean,.52*lean)*(.09*position.y);
         transformed.y+=.16*arm*(1.-abs(position.y))-.095*dot(spray.xz,spray.xz);
