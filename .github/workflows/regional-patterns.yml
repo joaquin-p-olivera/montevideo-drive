@@ -1,0 +1,45 @@
+name: Regional facade patterns
+on:
+  pull_request:
+    paths:
+      - pipeline/regional_patterns*.py
+      - pipeline/pattern_tests/**
+      - pipeline/reference/montevideo*.json
+      - pipeline/reference/ciudad_vieja_facades.json
+      - pipeline/regional_facade_ai*.py
+      - pipeline/regional_pbr*.py
+      - .github/workflows/regional-patterns.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PYTHONPATH: pipeline
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy scipy shapely pyproj geopandas rasterio pillow playwright
+      - run: |
+          python -m unittest discover -s pipeline/pbr_tests
+          python -m unittest discover -s pipeline/facade_ai_tests
+          python -m unittest discover -s pipeline/pattern_tests -v
+      - name: Verify both meshes and load them in Three.js
+        run: |
+          python pipeline/regional_patterns_build.py --out data/preview
+          npm install --prefix data/check --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
+          NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/preview
+          npm ci --prefix web --ignore-scripts --no-audit --no-fund
+          CHROMIUM_PATH=$(command -v google-chrome) python pipeline/pbr_tests/check_lod.py data/preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: facade-pattern-preview
+          path: data/preview
+          retention-days: 14

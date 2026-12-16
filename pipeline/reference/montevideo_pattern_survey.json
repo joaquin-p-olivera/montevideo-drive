@@ -1,0 +1,413 @@
+{
+  "inputRevision": "677069d3ce46f103f332676e3247b673f56ca72bc75614169bd9492697676d95",
+  "method": "panel-survey-v1",
+  "minScore": {"balcony": 0.28, "condenser": 0.65, "door": 0.28, "shopfront": 0.28, "window": 0.28},
+  "modelRevision": "a2bb814dd30d776dcf7e30523b00659f4f141c71",
+  "prompts": {"balcony": "balcony", "condenser": "air conditioner", "door": "door", "shopfront": "storefront", "window": "window"},
+  "records": [
+    {
+      "detections": [
+        {"kind": "door", "score": 0.5583, "view": "full", "xyxy": [18.49, 347.06, 85.32, 569.13]},
+        {"kind": "balcony", "score": 0.4273, "view": "full", "xyxy": [6.67, 168.72, 325.0, 306.81]},
+        {"kind": "window", "score": 0.3326, "view": "full", "xyxy": [117.05, 102.48, 191.69, 247.1]},
+        {"kind": "window", "score": 0.3504, "view": "full", "xyxy": [25.72, 102.6, 77.94, 254.31]},
+        {"kind": "window", "score": 0.2985, "view": "full", "xyxy": [223.55, 107.85, 272.57, 228.07]},
+        {"kind": "door", "score": 0.5913, "view": "crop", "xyxy": [20.12, 347.24, 83.94, 567.28]},
+        {"kind": "window", "score": 0.4121, "view": "crop", "xyxy": [25.4, 112.0, 76.85, 238.16]},
+        {"kind": "window", "score": 0.3207, "view": "crop", "xyxy": [225.02, 115.64, 270.72, 242.61]}
+      ],
+      "file": "At_Montevideo_2023_562.jpg",
+      "matches": [],
+      "sha256": "f0112c747eb8cdd064f02ee4d7dee0a2c934ebd6814e0d94e3efac92ebc5f082",
+      "size": [325, 580],
+      "tintSRGB": [0.486, 0.416, 0.325]
+    },
+    {
+      "detections": [
+        {"kind": "window", "score": 0.5701, "view": "full", "xyxy": [111.61, 80.29, 165.42, 202.68]},
+        {"kind": "balcony", "score": 0.4061, "view": "full", "xyxy": [322.17, 167.23, 401.97, 210.45]},
+        {"kind": "window", "score": 0.5195, "view": "full", "xyxy": [218.38, 83.04, 270.64, 196.79]},
+        {"kind": "balcony", "score": 0.4119, "view": "full", "xyxy": [213.0, 164.74, 288.63, 207.12]},
+        {"kind": "balcony", "score": 0.4018, "view": "full", "xyxy": [102.39, 163.24, 176.37, 206.66]},
+        {"kind": "door", "score": 0.373, "view": "full", "xyxy": [44.43, 81.69, 77.83, 240.0]},
+        {"kind": "window", "score": 0.3815, "view": "full", "xyxy": [324.23, 85.9, 379.54, 198.46]},
+        {"kind": "door", "score": 0.3429, "view": "full", "xyxy": [12.6, 80.72, 51.59, 239.81]},
+        {"kind": "door", "score": 0.3022, "view": "full", "xyxy": [12.41, 78.54, 77.6, 241.49]},
+        {"kind": "balcony", "score": 0.4062, "view": "crop", "xyxy": [101.98, 163.71, 176.36, 206.5]},
+        {"kind": "balcony", "score": 0.4083, "view": "crop", "xyxy": [212.78, 165.52, 288.04, 208.04]},
+        {"kind": "window", "score": 0.4909, "view": "crop", "xyxy": [218.03, 83.32, 273.19, 201.4]},
+        {"kind": "window", "score": 0.4056, "view": "crop", "xyxy": [325.58, 86.25, 378.33, 196.28]},
+        {"kind": "window", "score": 0.4676, "view": "crop", "xyxy": [111.57, 81.75, 164.85, 200.52]},
+        {"kind": "balcony", "score": 0.3752, "view": "crop", "xyxy": [321.91, 167.27, 401.75, 209.77]},
+        {"kind": "door", "score": 0.3381, "view": "crop", "xyxy": [16.01, 79.21, 77.09, 239.64]},
+        {"kind": "door", "score": 0.3327, "view": "crop", "xyxy": [46.71, 81.37, 76.7, 238.31]},
+        {"kind": "door", "score": 0.295, "view": "crop", "xyxy": [16.58, 81.34, 50.1, 237.14]}
+      ],
+      "file": "At_Montevideo_2023_565.jpg",
+      "matches": [
+        {"minCorrelation": 0.7226, "rect": [17.1, 82.1, 59.4, 122.1], "seeds": [2, 1]}
+      ],
+      "sha256": "e96ebbc03b9122148ed24653313c3f5d314255498b9d37901e000ceff38996c1",
+      "size": [410, 250],
+      "tintSRGB": [0.533, 0.522, 0.514]
+    },
+    {
+      "detections": [
+        {"kind": "door", "score": 0.669, "view": "full", "xyxy": [258.32, 80.6, 317.87, 289.0]},
+        {"kind": "condenser", "score": 0.6878, "view": "full", "xyxy": [165.1, 20.57, 229.13, 69.31]},
+        {"kind": "window", "score": 0.3224, "view": "full", "xyxy": [368.12, 59.05, 471.28, 197.75]},
+        {"kind": "window", "score": 0.3236, "view": "full", "xyxy": [382.87, 64.92, 469.83, 196.72]},
+        {"kind": "window", "score": 0.3428, "view": "full", "xyxy": [120.48, 85.65, 191.11, 196.94]},
+        {"kind": "window", "score": 0.3263, "view": "full", "xyxy": [123.45, 87.13, 189.96, 147.72]},
+        {"kind": "balcony", "score": 0.3161, "view": "full", "xyxy": [365.01, 195.11, 472.54, 271.17]},
+        {"kind": "window", "score": 0.3092, "view": "full", "xyxy": [365.56, 57.06, 472.77, 270.68]},
+        {"kind": "window", "score": 0.3094, "view": "full", "xyxy": [21.96, 93.94, 79.34, 196.09]},
+        {"kind": "condenser", "score": 0.7288, "view": "full", "xyxy": [289.55, 10.0, 356.94, 57.61]},
+        {"kind": "condenser", "score": 0.6962, "view": "crop", "xyxy": [289.41, 12.03, 356.89, 54.52]},
+        {"kind": "condenser", "score": 0.6573, "view": "crop", "xyxy": [165.26, 22.25, 229.03, 71.69]},
+        {"kind": "window", "score": 0.3346, "view": "crop", "xyxy": [117.47, 86.87, 191.14, 252.18]},
+        {"kind": "balcony", "score": 0.3159, "view": "crop", "xyxy": [366.44, 64.66, 472.94, 267.2]},
+        {"kind": "balcony", "score": 0.3907, "view": "crop", "xyxy": [364.93, 194.11, 471.74, 267.1]},
+        {"kind": "window", "score": 0.2862, "view": "crop", "xyxy": [16.44, 94.43, 79.5, 247.3]},
+        {"kind": "window", "score": 0.284, "view": "crop", "xyxy": [382.26, 71.01, 469.47, 196.37]},
+        {"kind": "window", "score": 0.3392, "view": "crop", "xyxy": [123.8, 88.5, 189.58, 146.97]},
+        {"kind": "window", "score": 0.294, "view": "crop", "xyxy": [121.31, 87.87, 190.61, 195.97]},
+        {"kind": "window", "score": 0.2812, "view": "crop", "xyxy": [369.85, 66.67, 470.88, 198.19]}
+      ],
+      "file": "At_Montevideo_2023_603.jpg",
+      "matches": [],
+      "sha256": "265e272b13a6e8ca60d82393a67f4dfb391d3a79cfced735d350c230cb268a3f",
+      "size": [480, 289],
+      "tintSRGB": [0.757, 0.757, 0.757]
+    },
+    {
+      "detections": [
+        {"kind": "balcony", "score": 0.4639, "view": "full", "xyxy": [0.0, 27.12, 509.37, 220.38]},
+        {"kind": "balcony", "score": 0.4694, "view": "full", "xyxy": [0.0, 217.83, 525.0, 300.0]},
+        {"kind": "window", "score": 0.4063, "view": "full", "xyxy": [432.03, 42.47, 491.85, 127.24]},
+        {"kind": "window", "score": 0.3944, "view": "full", "xyxy": [332.86, 46.49, 390.2, 131.02]},
+        {"kind": "window", "score": 0.3362, "view": "full", "xyxy": [430.53, 181.61, 502.55, 285.48]},
+        {"kind": "window", "score": 0.3099, "view": "full", "xyxy": [229.47, 182.19, 294.34, 279.71]},
+        {"kind": "window", "score": 0.2945, "view": "full", "xyxy": [137.5, 52.51, 197.4, 131.59]},
+        {"kind": "window", "score": 0.2993, "view": "full", "xyxy": [139.67, 192.8, 195.25, 263.29]},
+        {"kind": "balcony", "score": 0.4109, "view": "crop", "xyxy": [12.45, 95.0, 514.51, 143.56]},
+        {"kind": "shopfront", "score": 0.61, "view": "crop", "xyxy": [7.51, 1.05, 522.09, 292.52]},
+        {"kind": "window", "score": 0.5068, "view": "crop", "xyxy": [336.4, 55.39, 387.93, 125.73]},
+        {"kind": "window", "score": 0.516, "view": "crop", "xyxy": [436.12, 51.17, 490.38, 121.45]},
+        {"kind": "balcony", "score": 0.3869, "view": "crop", "xyxy": [8.96, 250.22, 520.12, 286.86]},
+        {"kind": "door", "score": 0.4234, "view": "crop", "xyxy": [336.2, 194.21, 390.88, 282.92]},
+        {"kind": "window", "score": 0.3258, "view": "crop", "xyxy": [238.58, 194.98, 290.26, 279.95]},
+        {"kind": "window", "score": 0.4248, "view": "crop", "xyxy": [142.53, 60.37, 193.58, 130.11]},
+        {"kind": "window", "score": 0.3165, "view": "crop", "xyxy": [143.68, 195.74, 193.48, 280.02]},
+        {"kind": "door", "score": 0.439, "view": "crop", "xyxy": [439.06, 192.47, 497.75, 282.93]},
+        {"kind": "window", "score": 0.3152, "view": "crop", "xyxy": [55.72, 199.03, 99.99, 256.71]},
+        {"kind": "balcony", "score": 0.3494, "view": "crop", "xyxy": [11.46, 94.75, 515.6, 168.2]}
+      ],
+      "file": "2016_Montevideo_Platea_Sur_en_Bartolom%C3%A9_Mitre_1488.jpg",
+      "matches": [],
+      "sha256": "28f2e5b4a54d3e8c5a63751e5be1495808ff7f410d01b9e3f36b70d4339de583",
+      "size": [525, 300],
+      "tintSRGB": [0.49, 0.467, 0.471]
+    },
+    {
+      "detections": [
+        {"kind": "door", "score": 0.7959, "view": "full", "xyxy": [61.9, 142.38, 128.68, 279.94]},
+        {"kind": "window", "score": 0.4908, "view": "full", "xyxy": [199.2, 143.41, 269.51, 205.15]},
+        {"kind": "shopfront", "score": 0.3271, "view": "full", "xyxy": [49.94, 75.14, 131.49, 280.0]},
+        {"kind": "window", "score": 0.5801, "view": "crop", "xyxy": [202.37, 144.28, 268.96, 205.4]}
+      ],
+      "file": "Centro_de_salud_Ciudad_Vieja.jpg",
+      "matches": [],
+      "sha256": "0aac7ecc4a258fb3377a296b4af167d890ebbde2964afb7c5be009716a885350",
+      "size": [325, 280],
+      "tintSRGB": [0.498, 0.549, 0.541]
+    },
+    {
+      "detections": [
+        {"kind": "balcony", "score": 0.3865, "view": "full", "xyxy": [0.0, 423.07, 330.0, 501.92]},
+        {"kind": "balcony", "score": 0.3084, "view": "full", "xyxy": [86.65, 176.13, 246.93, 249.03]},
+        {"kind": "window", "score": 0.2989, "view": "full", "xyxy": [143.56, 150.52, 189.87, 205.53]},
+        {"kind": "window", "score": 0.2946, "view": "full", "xyxy": [35.64, 153.38, 79.61, 212.95]},
+        {"kind": "window", "score": 0.4244, "view": "crop", "xyxy": [36.94, 50.5, 80.07, 107.53]},
+        {"kind": "door", "score": 0.4112, "view": "crop", "xyxy": [29.68, 378.0, 73.82, 466.59]},
+        {"kind": "window", "score": 0.3398, "view": "crop", "xyxy": [144.95, 52.59, 187.86, 110.44]},
+        {"kind": "balcony", "score": 0.344, "view": "crop", "xyxy": [246.51, 207.3, 306.87, 228.11]},
+        {"kind": "window", "score": 0.3383, "view": "crop", "xyxy": [143.65, 151.64, 189.29, 204.07]},
+        {"kind": "balcony", "score": 0.3452, "view": "crop", "xyxy": [20.51, 315.93, 82.79, 337.42]},
+        {"kind": "balcony", "score": 0.3394, "view": "crop", "xyxy": [247.95, 319.16, 309.94, 339.66]},
+        {"kind": "window", "score": 0.355, "view": "crop", "xyxy": [255.1, 265.06, 298.46, 329.55]},
+        {"kind": "window", "score": 0.2802, "view": "crop", "xyxy": [146.36, 358.42, 184.24, 458.02]},
+        {"kind": "window", "score": 0.2894, "view": "crop", "xyxy": [103.44, 362.32, 133.26, 449.23]},
+        {"kind": "balcony", "score": 0.3052, "view": "crop", "xyxy": [24.17, 204.33, 85.34, 226.06]},
+        {"kind": "window", "score": 0.3503, "view": "crop", "xyxy": [32.79, 262.75, 76.31, 324.41]},
+        {"kind": "window", "score": 0.2844, "view": "crop", "xyxy": [147.02, 71.12, 186.28, 108.57]},
+        {"kind": "door", "score": 0.2844, "view": "crop", "xyxy": [262.47, 408.23, 296.65, 471.16]},
+        {"kind": "window", "score": 0.3025, "view": "crop", "xyxy": [34.04, 151.52, 79.57, 213.98]}
+      ],
+      "file": "2016_Uruguay_Avenida_18_de_Julio_edificio_en_el_1228.jpg",
+      "matches": [
+        {"minCorrelation": 0.8316, "rect": [254.0, 154.0, 44.0, 62.0], "seeds": [4, 3]},
+        {"minCorrelation": 0.7577, "rect": [27.9, 378.9, 48.4, 68.2], "seeds": [4, 3]},
+        {"minCorrelation": 0.7456, "rect": [256.0, 375.0, 46.0, 54.0], "seeds": [0, 3]}
+      ],
+      "sha256": "c2333ed712ae7dfe0020fe715b4411fedeff0be68ce2e19ce98fced6c0a2d26c",
+      "size": [330, 510],
+      "tintSRGB": [0.565, 0.569, 0.569]
+    },
+    {
+      "detections": [
+        {"kind": "window", "score": 0.4636, "view": "full", "xyxy": [229.97, 50.26, 282.63, 99.52]},
+        {"kind": "balcony", "score": 0.3123, "view": "full", "xyxy": [29.42, 90.7, 109.07, 149.92]},
+        {"kind": "window", "score": 0.2982, "view": "full", "xyxy": [43.38, 165.63, 101.1, 242.8]},
+        {"kind": "window", "score": 0.332, "view": "full", "xyxy": [46.57, 36.51, 101.68, 130.81]},
+        {"kind": "balcony", "score": 0.3521, "view": "crop", "xyxy": [29.77, 89.86, 108.97, 149.91]},
+        {"kind": "window", "score": 0.3709, "view": "crop", "xyxy": [229.85, 50.77, 282.01, 98.54]},
+        {"kind": "window", "score": 0.3033, "view": "crop", "xyxy": [159.92, 99.87, 202.48, 123.01]},
+        {"kind": "window", "score": 0.2889, "view": "crop", "xyxy": [46.81, 166.64, 100.72, 242.44]}
+      ],
+      "file": "Destino26_Hostel.jpg",
+      "matches": [],
+      "sha256": "28d12fdd1553aa8699ba1266777040475455b47a62cd0a13655302223e54aa52",
+      "size": [361, 280],
+      "tintSRGB": [0.561, 0.427, 0.361]
+    },
+    {
+      "detections": [
+        {"kind": "door", "score": 0.333, "view": "full", "xyxy": [252.48, 274.13, 305.22, 431.17]},
+        {"kind": "shopfront", "score": 0.4316, "view": "full", "xyxy": [0.0, 0.0, 316.0, 446.0]},
+        {"kind": "window", "score": 0.2863, "view": "full", "xyxy": [55.13, 62.74, 99.54, 170.91]},
+        {"kind": "window", "score": 0.2925, "view": "full", "xyxy": [211.34, 61.27, 288.43, 211.05]},
+        {"kind": "balcony", "score": 0.3176, "view": "full", "xyxy": [30.76, 153.89, 199.62, 226.98]},
+        {"kind": "balcony", "score": 0.3127, "view": "full", "xyxy": [28.96, 145.55, 316.0, 249.91]},
+        {"kind": "window", "score": 0.3013, "view": "full", "xyxy": [106.06, 63.16, 151.84, 196.43]},
+        {"kind": "window", "score": 0.2981, "view": "crop", "xyxy": [55.13, 62.99, 99.92, 167.65]},
+        {"kind": "door", "score": 0.3199, "view": "crop", "xyxy": [214.94, 278.32, 248.25, 442.97]},
+        {"kind": "balcony", "score": 0.4899, "view": "crop", "xyxy": [30.91, 163.25, 196.31, 221.18]},
+        {"kind": "door", "score": 0.3333, "view": "crop", "xyxy": [215.43, 311.3, 241.19, 442.01]},
+        {"kind": "window", "score": 0.2809, "view": "crop", "xyxy": [55.25, 282.46, 96.28, 355.0]},
+        {"kind": "window", "score": 0.296, "view": "crop", "xyxy": [53.85, 59.57, 154.05, 198.5]},
+        {"kind": "window", "score": 0.2952, "view": "crop", "xyxy": [106.09, 63.78, 151.62, 195.17]}
+      ],
+      "file": "Vivienda_calle_Alejandro_Chucarro_%281%29.jpg",
+      "matches": [],
+      "sha256": "ea623bb6902e090da06da4c4b8216e9142280b70f2dc1ad8136903c2e3226bbc",
+      "size": [316, 446],
+      "tintSRGB": null
+    },
+    {
+      "detections": [
+        {"kind": "window", "score": 0.3871, "view": "full", "xyxy": [14.35, 56.5, 243.48, 330.82]},
+        {"kind": "window", "score": 0.5309, "view": "crop", "xyxy": [16.05, 57.76, 243.68, 324.9]}
+      ],
+      "file": "Jugueter%C3%ADa_calle_Mill%C3%A1n.jpg",
+      "matches": [],
+      "sha256": "f0f7af86853823b1f858b54750e3e7b1099d4fb0e07432596c0745b49ab290d6",
+      "size": [260, 345],
+      "tintSRGB": [0.353, 0.38, 0.42]
+    },
+    {
+      "detections": [
+        {"kind": "window", "score": 0.3425, "view": "full", "xyxy": [75.33, 34.21, 152.11, 147.86]},
+        {"kind": "window", "score": 0.3066, "view": "crop", "xyxy": [9.49, 258.21, 102.1, 374.82]},
+        {"kind": "window", "score": 0.3021, "view": "crop", "xyxy": [74.49, 33.81, 152.02, 146.96]}
+      ],
+      "file": "Saul_cosmetica.jpg",
+      "matches": [],
+      "sha256": "d4d47cf6a58ae1c0c0c70a8e9a3bdc4cf11d404047ef4c6b8397ec2195e13f63",
+      "size": [196, 383],
+      "tintSRGB": [0.584, 0.42, 0.376]
+    },
+    {
+      "detections": [
+        {"kind": "shopfront", "score": 0.6291, "view": "full", "xyxy": [0.0, 166.48, 161.31, 303.0]},
+        {"kind": "door", "score": 0.3002, "view": "full", "xyxy": [169.32, 174.32, 225.96, 253.45]},
+        {"kind": "window", "score": 0.3371, "view": "crop", "xyxy": [169.17, 173.59, 226.3, 253.12]},
+        {"kind": "window", "score": 0.3344, "view": "crop", "xyxy": [169.55, 43.02, 226.38, 90.24]},
+        {"kind": "balcony", "score": 0.3086, "view": "crop", "xyxy": [157.61, 78.33, 241.68, 116.84]}
+      ],
+      "file": "The_corner_store_%28308278789%29.jpg",
+      "matches": [],
+      "sha256": "d15a2eaf821bbb631fea091490282bb9c0a216c35c9db46b689313405678984e",
+      "size": [286, 303],
+      "tintSRGB": [0.608, 0.6, 0.514]
+    },
+    {
+      "detections": [
+        {"kind": "window", "score": 0.5359, "view": "full", "xyxy": [30.96, 406.08, 148.07, 508.78]},
+        {"kind": "window", "score": 0.416, "view": "full", "xyxy": [44.66, 59.71, 85.08, 135.68]},
+        {"kind": "window", "score": 0.3779, "view": "full", "xyxy": [163.46, 248.02, 202.95, 277.5]},
+        {"kind": "window", "score": 0.356, "view": "full", "xyxy": [38.83, 219.65, 80.32, 307.25]},
+        {"kind": "window", "score": 0.3173, "view": "full", "xyxy": [186.87, 406.68, 242.39, 544.07]},
+        {"kind": "shopfront", "score": 0.308, "view": "full", "xyxy": [0.0, 0.0, 260.0, 553.0]},
+        {"kind": "window", "score": 0.3826, "view": "full", "xyxy": [162.77, 99.76, 204.98, 139.17]},
+        {"kind": "window", "score": 0.6078, "view": "crop", "xyxy": [33.47, 406.47, 147.41, 510.45]},
+        {"kind": "door", "score": 0.6197, "view": "crop", "xyxy": [188.78, 406.16, 238.35, 542.88]},
+        {"kind": "window", "score": 0.3102, "view": "crop", "xyxy": [39.66, 217.99, 82.6, 306.85]},
+        {"kind": "window", "score": 0.3083, "view": "crop", "xyxy": [43.99, 57.18, 85.49, 137.3]}
+      ],
+      "file": "2016_casa_calle_Cerrito_Montevideo.jpg",
+      "matches": [],
+      "sha256": "d13352f0700c9dfc3dc6d6c535fe7a42256167fb6768ace9513b0ca284bc5a0d",
+      "size": [260, 553],
+      "tintSRGB": null
+    },
+    {
+      "detections": [
+        {"kind": "window", "score": 0.4301, "view": "full", "xyxy": [163.88, 39.86, 251.39, 108.16]},
+        {"kind": "window", "score": 0.4229, "view": "full", "xyxy": [161.43, 148.82, 246.6, 213.96]},
+        {"kind": "window", "score": 0.4295, "view": "full", "xyxy": [14.16, 43.7, 112.56, 111.67]},
+        {"kind": "window", "score": 0.3831, "view": "full", "xyxy": [13.29, 151.33, 110.5, 215.94]},
+        {"kind": "window", "score": 0.533, "view": "crop", "xyxy": [164.78, 39.59, 252.46, 108.4]},
+        {"kind": "window", "score": 0.5204, "view": "crop", "xyxy": [161.78, 148.95, 247.17, 214.43]},
+        {"kind": "window", "score": 0.5, "view": "crop", "xyxy": [14.25, 44.33, 111.55, 111.23]},
+        {"kind": "window", "score": 0.4783, "view": "crop", "xyxy": [14.04, 151.69, 110.11, 216.27]}
+      ],
+      "file": "At_Montevideo_2023_275.jpg",
+      "matches": [],
+      "sha256": "26a5300dd64c1df1304a4f8691926266bbc295e0f90f5ec65304276dca52c037",
+      "size": [285, 252],
+      "tintSRGB": [0.482, 0.49, 0.471]
+    },
+    {
+      "detections": [
+        {"kind": "window", "score": 0.2868, "view": "crop", "xyxy": [70.38, 284.16, 98.19, 323.21]},
+        {"kind": "window", "score": 0.2833, "view": "crop", "xyxy": [72.26, 168.73, 102.58, 212.48]},
+        {"kind": "window", "score": 0.2868, "view": "crop", "xyxy": [76.55, 41.41, 106.85, 87.79]},
+        {"kind": "window", "score": 0.2861, "view": "crop", "xyxy": [74.3, 105.7, 104.87, 151.73]},
+        {"kind": "window", "score": 0.2901, "view": "crop", "xyxy": [21.5, 105.99, 53.16, 151.04]},
+        {"kind": "window", "score": 0.2941, "view": "crop", "xyxy": [22.12, 39.69, 53.7, 87.3]}
+      ],
+      "file": "Cala_di_Volpe_Boutique_Hotel.jpg",
+      "matches": [
+        {"minCorrelation": 0.9263, "rect": [21.0, 284.0, 28.0, 39.0], "seeds": [2, 5]},
+        {"minCorrelation": 0.9591, "rect": [21.0, 168.0, 30.0, 44.0], "seeds": [5, 2]},
+        {"minCorrelation": 0.9171, "rect": [72.0, 229.0, 28.0, 39.0], "seeds": [2, 3]},
+        {"minCorrelation": 0.9246, "rect": [22.0, 228.0, 28.0, 39.0], "seeds": [2, 3]},
+        {"minCorrelation": 0.8588, "rect": [67.4, 387.4, 25.2, 35.1], "seeds": [2, 1]},
+        {"minCorrelation": 0.8871, "rect": [69.4, 337.4, 25.2, 35.1], "seeds": [2, 5]},
+        {"minCorrelation": 0.8145, "rect": [19.4, 437.4, 25.2, 35.1], "seeds": [2, 5]},
+        {"minCorrelation": 0.8208, "rect": [20.4, 388.4, 25.2, 35.1], "seeds": [2, 1]},
+        {"minCorrelation": 0.8094, "rect": [64.4, 436.4, 25.2, 35.1], "seeds": [2, 5]},
+        {"minCorrelation": 0.8691, "rect": [20.4, 336.4, 27.0, 39.6], "seeds": [5, 2]},
+        {"minCorrelation": 0.8379, "rect": [62.8, 527.8, 22.4, 31.2], "seeds": [2, 5]},
+        {"minCorrelation": 0.811, "rect": [63.4, 482.4, 25.2, 35.1], "seeds": [2, 5]},
+        {"minCorrelation": 0.7591, "rect": [18.4, 483.4, 25.2, 35.1], "seeds": [2, 5]}
+      ],
+      "sha256": "ee18e6869edc20b4bbc422c22c5ad53683bc8aa63676edaa1d3c55ab821c9b2f",
+      "size": [127, 570],
+      "tintSRGB": [0.439, 0.518, 0.612]
+    },
+    {
+      "detections": [
+        {"kind": "door", "score": 0.7282, "view": "full", "xyxy": [14.4, 320.87, 87.84, 487.69]},
+        {"kind": "balcony", "score": 0.3385, "view": "full", "xyxy": [0.0, 206.69, 300.0, 304.38]},
+        {"kind": "window", "score": 0.3918, "view": "full", "xyxy": [115.89, 141.9, 184.39, 239.35]},
+        {"kind": "window", "score": 0.3791, "view": "full", "xyxy": [33.94, 140.21, 90.44, 236.7]},
+        {"kind": "shopfront", "score": 0.286, "view": "full", "xyxy": [0.0, 0.0, 300.0, 490.0]},
+        {"kind": "window", "score": 0.3685, "view": "full", "xyxy": [209.24, 141.09, 266.0, 241.85]},
+        {"kind": "balcony", "score": 0.3983, "view": "full", "xyxy": [0.0, 206.92, 300.0, 268.78]},
+        {"kind": "door", "score": 0.6413, "view": "crop", "xyxy": [20.03, 320.92, 86.42, 486.6]},
+        {"kind": "window", "score": 0.4283, "view": "crop", "xyxy": [114.99, 141.45, 185.92, 241.06]},
+        {"kind": "window", "score": 0.4561, "view": "crop", "xyxy": [33.6, 140.73, 89.29, 237.58]},
+        {"kind": "window", "score": 0.4346, "view": "crop", "xyxy": [210.86, 141.06, 265.93, 242.59]}
+      ],
+      "file": "2016_Montevideo%2C_fachada_en_la_calle_Washington_290_-_Ciudad_Vieja.jpg",
+      "matches": [],
+      "sha256": "d0a7be068d8556d2c29f2181e288e2b190f672de65a8f29cb27fad022eef8d24",
+      "size": [300, 490],
+      "tintSRGB": null
+    },
+    {
+      "detections": [
+        {"kind": "balcony", "score": 0.3679, "view": "full", "xyxy": [29.59, 193.7, 287.08, 261.08]},
+        {"kind": "window", "score": 0.2913, "view": "full", "xyxy": [47.53, 127.74, 140.0, 239.1]},
+        {"kind": "window", "score": 0.3924, "view": "full", "xyxy": [173.87, 128.96, 261.29, 225.94]},
+        {"kind": "window", "score": 0.2947, "view": "full", "xyxy": [187.52, 321.9, 252.18, 418.71]},
+        {"kind": "balcony", "score": 0.3515, "view": "full", "xyxy": [30.76, 194.34, 285.58, 289.58]},
+        {"kind": "window", "score": 0.3243, "view": "full", "xyxy": [51.3, 132.18, 136.36, 227.44]},
+        {"kind": "balcony", "score": 0.4029, "view": "crop", "xyxy": [31.27, 194.12, 283.42, 255.1]},
+        {"kind": "window", "score": 0.418, "view": "crop", "xyxy": [176.64, 130.95, 260.95, 229.74]},
+        {"kind": "balcony", "score": 0.3104, "view": "crop", "xyxy": [30.78, 193.84, 284.95, 288.86]},
+        {"kind": "door", "score": 0.4446, "view": "crop", "xyxy": [27.51, 318.85, 113.31, 484.83]},
+        {"kind": "window", "score": 0.393, "view": "crop", "xyxy": [50.76, 133.48, 136.17, 233.11]},
+        {"kind": "window", "score": 0.2809, "view": "crop", "xyxy": [190.34, 322.29, 250.45, 418.37]}
+      ],
+      "file": "2016_Montevido_casa_en_la_calle_Washington_285.jpg",
+      "matches": [],
+      "sha256": "4716fae333b4b06f139a0226d9d96ab5973e3782d53b9cd162fe7c1d7a40bbad",
+      "size": [320, 490],
+      "tintSRGB": [0.557, 0.506, 0.545]
+    },
+    {
+      "detections": [
+        {"kind": "window", "score": 0.4196, "view": "full", "xyxy": [475.28, 98.09, 515.3, 142.18]},
+        {"kind": "window", "score": 0.4185, "view": "full", "xyxy": [260.34, 108.16, 291.8, 148.5]},
+        {"kind": "shopfront", "score": 0.7166, "view": "full", "xyxy": [0.0, 0.0, 540.0, 240.0]},
+        {"kind": "door", "score": 0.4736, "view": "full", "xyxy": [58.78, 188.12, 94.46, 233.14]},
+        {"kind": "window", "score": 0.4046, "view": "full", "xyxy": [321.42, 109.58, 354.9, 148.25]},
+        {"kind": "window", "score": 0.435, "view": "full", "xyxy": [33.92, 100.67, 72.64, 144.52]},
+        {"kind": "window", "score": 0.4092, "view": "full", "xyxy": [134.64, 187.63, 168.52, 229.61]},
+        {"kind": "window", "score": 0.4065, "view": "full", "xyxy": [259.7, 187.92, 292.8, 227.18]},
+        {"kind": "balcony", "score": 0.3338, "view": "full", "xyxy": [2.06, 57.12, 195.94, 94.0]},
+        {"kind": "window", "score": 0.3868, "view": "full", "xyxy": [136.28, 111.27, 170.32, 141.67]},
+        {"kind": "window", "score": 0.3891, "view": "full", "xyxy": [259.81, 29.83, 292.13, 70.12]},
+        {"kind": "window", "score": 0.3857, "view": "full", "xyxy": [138.88, 32.69, 170.59, 62.08]},
+        {"kind": "window", "score": 0.3736, "view": "full", "xyxy": [383.77, 110.16, 416.76, 140.99]},
+        {"kind": "window", "score": 0.3235, "view": "full", "xyxy": [328.86, 187.66, 346.93, 227.4]},
+        {"kind": "window", "score": 0.3767, "view": "full", "xyxy": [380.86, 30.78, 415.35, 61.15]},
+        {"kind": "balcony", "score": 0.3418, "view": "full", "xyxy": [358.93, 47.42, 540.0, 92.82]},
+        {"kind": "window", "score": 0.3518, "view": "full", "xyxy": [385.13, 187.9, 415.58, 229.82]},
+        {"kind": "door", "score": 0.3207, "view": "full", "xyxy": [440.06, 93.45, 476.98, 150.09]},
+        {"kind": "door", "score": 0.5256, "view": "crop", "xyxy": [60.84, 188.01, 93.01, 233.6]},
+        {"kind": "window", "score": 0.4667, "view": "crop", "xyxy": [35.08, 99.69, 73.23, 144.25]},
+        {"kind": "window", "score": 0.3923, "view": "crop", "xyxy": [260.43, 108.84, 292.22, 147.89]},
+        {"kind": "window", "score": 0.4491, "view": "crop", "xyxy": [476.75, 97.56, 514.66, 140.46]},
+        {"kind": "window", "score": 0.3554, "view": "crop", "xyxy": [260.17, 187.83, 293.0, 227.53]},
+        {"kind": "window", "score": 0.3411, "view": "crop", "xyxy": [381.74, 31.51, 414.96, 60.71]},
+        {"kind": "window", "score": 0.3656, "view": "crop", "xyxy": [137.08, 111.52, 169.44, 140.81]},
+        {"kind": "window", "score": 0.3421, "view": "crop", "xyxy": [138.73, 32.55, 170.28, 61.78]},
+        {"kind": "window", "score": 0.3592, "view": "crop", "xyxy": [322.0, 109.33, 354.07, 147.05]},
+        {"kind": "window", "score": 0.297, "view": "crop", "xyxy": [329.27, 187.25, 347.19, 227.44]},
+        {"kind": "window", "score": 0.3428, "view": "crop", "xyxy": [260.12, 30.36, 292.49, 69.76]},
+        {"kind": "window", "score": 0.2884, "view": "crop", "xyxy": [236.92, 190.9, 247.01, 208.13]},
+        {"kind": "window", "score": 0.3332, "view": "crop", "xyxy": [135.83, 188.12, 168.53, 230.04]},
+        {"kind": "window", "score": 0.3165, "view": "crop", "xyxy": [384.65, 110.22, 416.16, 139.77]}
+      ],
+      "file": "2016_noviembre%2C_casa_en_el_barrio_Jard%C3%ADn_Montevideo_Uruguay.jpg",
+      "matches": [
+        {"minCorrelation": 0.7775, "rect": [373.8, 209.8, 26.4, 24.0], "seeds": [7, 10]}
+      ],
+      "sha256": "c32267b6d4840b3b89dcf62e23e604c0039c327fee521d54bf1b591fad0926cb",
+      "size": [540, 240],
+      "tintSRGB": null
+    },
+    {
+      "detections": [
+        {"kind": "door", "score": 0.7454, "view": "full", "xyxy": [204.2, 53.09, 281.88, 257.99]},
+        {"kind": "door", "score": 0.7139, "view": "crop", "xyxy": [204.28, 53.12, 282.25, 257.88]}
+      ],
+      "file": "Vivienda_-_img7368.jpg",
+      "matches": [],
+      "sha256": "df492bf886460f49f4b403d201e127b0beda76c1f9de53a7a03bef70f3ebe47f",
+      "size": [499, 263],
+      "tintSRGB": [0.647, 0.518, 0.4]
+    },
+    {
+      "detections": [
+        {"kind": "window", "score": 0.3337, "view": "full", "xyxy": [307.63, 26.49, 388.4, 126.83]},
+        {"kind": "window", "score": 0.309, "view": "full", "xyxy": [233.71, 49.56, 286.53, 118.73]},
+        {"kind": "window", "score": 0.3251, "view": "full", "xyxy": [320.08, 51.9, 381.41, 123.27]},
+        {"kind": "window", "score": 0.303, "view": "full", "xyxy": [19.21, 25.81, 106.94, 122.28]},
+        {"kind": "window", "score": 0.3624, "view": "crop", "xyxy": [309.4, 35.45, 388.3, 124.3]},
+        {"kind": "window", "score": 0.3361, "view": "crop", "xyxy": [235.69, 54.34, 286.46, 118.57]},
+        {"kind": "window", "score": 0.297, "view": "crop", "xyxy": [318.98, 56.42, 382.58, 122.2]}
+      ],
+      "file": "Vivienda_en_la_rambla_de_Pocitos_%2801%29.jpg",
+      "matches": [],
+      "sha256": "9fb3978f35393b819e0f9e173f64bb20345c990e3123e7bf5c97fb609bb0a013",
+      "size": [413, 165],
+      "tintSRGB": [0.443, 0.506, 0.51]
+    }
+  ],
+  "revision": "4b5d01b3e3b6262d5bdb2b516afed281083042e39afa8bde859e5297193293c3"
+}
