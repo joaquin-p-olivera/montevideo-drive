@@ -17,7 +17,7 @@ export function containerGeometry(near = true) {
   }
   const box = (x,y,z,w,h,d,c) => add(new THREE.BoxGeometry(w,h,d).translate(x,y,z), c);
   box(0,.68,0,1.78,1.02,1.13,steel);
-  box(0,.155,0,1.84,.09,1.18,iron);
+  box(0,near ? .155 : .10,0,1.84,near ? .09 : .20,1.18,iron);
   box(0,1.175,0,1.85,.07,1.19,iron);
   // Axis along X, arc above the lip. The end caps close both ends.
   function lid(x,length,r,band,c) {
@@ -55,7 +55,7 @@ export function containerGeometry(near = true) {
         for (const end of [false,true]) {
           const stripe = new THREE.PlaneGeometry(.116,.103);
           stripe.applyMatrix4(new THREE.Matrix4().makeShear(.68*dir*side,0,0,0,0,0));
-          decal(stripe,end?.91*side:.84*dir,.53+k*.102,end?.53*dir:.60*side,k%2?red:enamel,end);
+          decal(stripe,end ? .91*side : .84*dir,.53+k*.102,end ? .53*dir : .60*side,k%2?red:enamel,end);
         }
       }
     }

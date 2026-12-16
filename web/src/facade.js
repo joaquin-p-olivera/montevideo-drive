@@ -64,6 +64,12 @@ float reveal(vec2 p,vec2 size,float aperture,inout vec3 wall,out float light) {
   wall *= 1.-jamb*(.32+.38*under);
   float ao = smoothstep(0.,.19,depth)*smoothstep(0.,.32,size.y-p.y);
   light = mix(1.,.48+.52*ao,aperture);
+  // Contact inside the existing opening. Fade narrow grooves before
+  // the sash is smaller than a pixel, including at oblique angles.
+  float resolved=1.-smoothstep(.027,.11,fwidth(depth));
+  float gasket=box1(depth,.062,.086)*resolved;
+  float overhang=1.-smoothstep(.035,.29,size.y-p.y);
+  light*=1.-aperture*back*(1.-uNight)*(.26*gasket+.23*overhang);
   return aperture*back;
 }
 float sstrip(float x, float width) {
@@ -482,9 +488,22 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   float shadowLine=box1(roofDrop,.095,.18)*texFade;
   wallCol*=1.-texFade*(drip+.14*cap)+.30*topEdge-.21*shadowLine;
   facadeH+=.046*topEdge;
-  if(front<.5) {
-    float wallPatch=texture2D(map,vMapUv*vec2(.32,.51)).r;
-    wallCol*=mix(1.,clamp(.86+1.4*wallPatch,.78,1.19),texFade*.78);
+  // Preserve the assigned colour. Reuse the scan at a larger scale
+  // to vary the absorption of pale render, especially on blind walls.
+  float patchTone=texture2D(map,vMapUv*vec2(.32,.51)).r;
+  if(front<.5) wallCol*=mix(1.,clamp(.86+1.4*patchTone,.78,1.19),texFade*.78);
+  if(mat==0 || mat==2) {
+    float lime=smoothstep(.48,.89,min(vCol.r,min(vCol.g,vCol.b)));
+    float daylightFinish=texFade*(1.-uNight)*(.35+.65*lime);
+    float porous=1.-smoothstep(.04,.18,patchTone+.019*(lumDetail-1.));
+    float wash=smoothstep(.066,.21,runoff)*(.33+.67*porous);
+    float chalk=clamp(lumDetail-1.,-.54,.48);
+    float bare=front<.5 ? 1. : .57;
+    float dampBase=1.-smoothstep(.07,.43+.53*porous+.34*wash,rel);
+    float trail=1.-smoothstep(.16,1.2+3.7*wash,roofDrop);
+    float dirt=.105*lime+.22*porous*bare+.34*wash*trail+.36*dampBase;
+    wallCol*=1.+daylightFinish*(.28*chalk-vec3(.93,.99,1.09)*dirt);
+    facadeH+=daylightFinish*(.002*chalk-.007*porous);
   }
   float pitch = rel*15.;
   float slat = cos(6.283185*pitch)*(1.-smoothstep(.26,.78,fwidth(pitch)));

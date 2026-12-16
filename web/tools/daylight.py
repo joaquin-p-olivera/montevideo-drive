@@ -27,6 +27,7 @@ def main():
     parser.add_argument("--public", type=Path, default=Path("public"))
     parser.add_argument("--scale", type=float, default=1)
     parser.add_argument("--standard", action="store_true")
+    parser.add_argument("--no-detail", action="store_true")
     parser.add_argument("--hour", type=float, default=12)
     parser.add_argument("--views", nargs="+", choices=VIEWS, default=list(VIEWS))
     args = parser.parse_args()
@@ -47,6 +48,8 @@ def main():
             Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);""")
         query = ("?test=1&quality=ultra&weather=clear&season=summer&vehicle=suv"
                  f"&traffic=0&people=0&fps=0&hour={args.hour}")
+        if args.no_detail:
+            query += "&detail=0"
         if not args.standard:
             query += "&riveraLab=all"
         page.goto(url + query, wait_until="commit")

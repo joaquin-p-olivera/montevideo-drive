@@ -204,7 +204,10 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.082,.063,.042),silt*.48);
           relief-=.002*gutter+.005*channel-.002*silt;
           roughnessFactor-=channel*(.04+.12*uWet);
-          diffuseColor.rgb*=1.-channel*(.13+.16*uWet);
+          float toe=channel*smoothstep(.30,.55,contact+.055*grit);
+          diffuseColor.rgb*=1.-channel*(.15+.16*uWet)-.19*toe;
+          roughnessFactor-=.055*toe;
+          relief-=.0025*toe;
 
           // Approximate saw-cut repair visible in Mapillary 1811779449156316.
           // Its outline follows the local road bearing, not the camera GPS.
@@ -244,7 +247,25 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
       ${sidewalk || curb ? `
         vec2 entryUV=eastNorth/uStreetSize+.5;
         vec4 entry=floor(texture2D(uDrive,entryUV)*255.+.5);
-        if(entry.w>0.) {
+        ${sidewalk ? `
+        if(entry.w==1. && vRambla<.5 && !strip) {
+          vec2 grid=vec2(textureSize(uDrive,0));
+          vec2 d=(fract(entryUV*grid)-.5)*uStreetSize/grid;
+          float fromLip=abs((entry.z-128.)/72.+dot(d,(entry.xy-128.)/127.));
+          // Require contact with the measured step so the infinite
+          // tangent does not extend the band into a crossing.
+          float margin=smoothstep(.066,.25,contact)*closeUp;
+          float joint=fromLip-.16+.019*grit;
+          float cap=margin*(1.-smoothstep(-.018,.018,joint));
+          float cut=margin*(1.-smoothstep(.003,.022,abs(joint)));
+          float bevel=1.-smoothstep(.004,.038,fromLip);
+          vec3 cement=vec3(.191,.179,.157)*(1.+wear+.20*grain+.48*bevel-.31*contact);
+          diffuseColor.rgb=mix(diffuseColor.rgb,cement,cap)*(1.-.51*cut);
+          relief=mix(relief,.002*grit-.006*bevel,cap)-.005*cut;
+          roughnessFactor=mix(roughnessFactor,.84+.08*grit,cap);
+        }
+        ` : ''}
+        if(entry.w>1.) {
           vec2 grid=vec2(textureSize(uDrive,0));
           vec2 d=(fract(entryUV*grid)-.5)*uStreetSize/grid;
           float angle=(entry.z/128.-1.)*3.14159265;
