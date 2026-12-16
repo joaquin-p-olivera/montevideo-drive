@@ -53,16 +53,18 @@ export function installDisplay(mesh, local) {
   mesh.geometry.setAttribute('labPane',attr);
   const texture=local || displayAtlas();
   texture.colorSpace=THREE.SRGBColorSpace;
-  texture.wrapS=THREE.MirroredRepeatWrapping;
+  texture.wrapS=local ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping;
   texture.anisotropy=4;
   const mat=mesh.material, compile=mat.onBeforeCompile;
   mat.onBeforeCompile=(shader,renderer)=>{
     compile.call(mat,shader,renderer);
     shader.uniforms.labDisplay={value:texture};
-    shader.uniforms.labGain={value:local ? 3.4 : 1.2};
+    // Public shelf lighting exceeded the March reference by 18 RGB
+    // levels in daylight. Keep the separate night exposure unchanged.
+    shader.uniforms.labGain={value:local ? new THREE.Vector2(3.4,3.4) : new THREE.Vector2(.45,1.2)};
     shader.vertexShader='attribute float labPane; varying float labIndex;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\n labIndex=labPane;');
-    shader.fragmentShader='uniform sampler2D labDisplay; uniform float labGain; varying float labIndex;\n'+
+    shader.fragmentShader='uniform sampler2D labDisplay; uniform vec2 labGain; varying float labIndex;\n'+
       shader.fragmentShader.replace('totalEmissiveRadiance += vLamp.rgb * light',`
       if(labIndex>.5){
         // Behind the glazing but ahead of the existing reflection mix.
@@ -70,7 +72,7 @@ export function installDisplay(mesh, local) {
         vec2 edge=min(vPane,1.-vPane)*vSize;
         vec3 goods=texture2D(labDisplay,vec2(at.x*.83+labIndex*.41,clamp(at.y,.012,.988))).rgb;
         float reveal=smoothstep(.0,.15,min(edge.x,edge.y));
-        totalEmissiveRadiance+=min(goods*labGain,vec3(1.45))*reveal*(.4+.6*facing)*(.61+.77*shopNight);
+        totalEmissiveRadiance+=min(goods*mix(labGain.x,labGain.y,shopNight),vec3(1.45))*reveal*(.4+.6*facing)*(.61+.77*shopNight);
         light*=.12;
       }
       totalEmissiveRadiance += vLamp.rgb * light`);
