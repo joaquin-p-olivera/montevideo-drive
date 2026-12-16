@@ -1,5 +1,7 @@
 # Exteriores de Buceo
 
+[Frentes PBR, mapa de cobertura y diagnóstico de PC](fachadas-pbr/)
+
 [Playa Buceo, Rambla y Solano López en Ultra](costa-ultra/)
 
 [Devoto Express, galería de Diamantis, vehículos y arbolado](escala-calle/)
