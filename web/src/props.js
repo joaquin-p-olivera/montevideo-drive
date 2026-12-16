@@ -92,6 +92,12 @@ function crownGeometry(near,shape) {
       const taper=.57-.44*center.y;
       center.x*=taper; center.z*=taper;
     }
+    // Reserve negative space between the five forks, especially in the
+    // broad spreading crowns. Keep the same first 52 sprays in both LODs.
+    const axis=arm*2.4;
+    const lateral=.12*center.z*Math.cos(axis)-.12*center.x*Math.sin(axis);
+    center.x+=lateral*Math.sin(axis);
+    center.z-=lateral*Math.cos(axis);
     const size = (.36+.36*rnd())*(shape==='spire'?.74:1)*(i<52?1.045:.92);
     const g = new THREE.PlaneGeometry(size,size,near?2:1,1);
     const p = g.attributes.position, n = g.attributes.normal;
@@ -101,8 +107,9 @@ function crownGeometry(near,shape) {
     const face=new THREE.Vector3(rnd()-.5,rnd()-.5,rnd()-.5).addScaledVector(dir,.45);
     g.lookAt(face);
     g.translate(center.x,center.y,center.z);
-    const col = [];
+    const col = [], clusters=[];
     for (let j=0; j<p.count; j++) {
+      clusters.push(center.x,center.y,center.z,arm);
       const v = new THREE.Vector3().fromBufferAttribute(p,j).normalize();
       const edge=Math.min(1,1/Math.max(.01,Math.hypot(p.getX(j),p.getZ(j))));
       p.setXYZ(j,p.getX(j)*edge,Math.max(-1,Math.min(1,p.getY(j))),p.getZ(j)*edge);
@@ -117,6 +124,7 @@ function crownGeometry(near,shape) {
       col.push(light*(hue+.19*sunTip),light*(.96+.11*sunTip),light*(1.06-.29*sunTip));
     }
     g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+    g.setAttribute('spray',new THREE.Float32BufferAttribute(clusters,4));
     cards.push(g);
   }
   return mergeGeometries(cards);
@@ -255,7 +263,7 @@ export function pruneTrees(trees, signals = []) {
 
 export function treeShape(species) {
   if(species==='Ejemplar seco') return 'bare';
-  if(['Tipa','Jacaranda','Paraiso','Parasol de la China'].includes(species)) return 'spreading';
+  if(['Tipa','Jacaranda','Paraiso','Parasol de la China','Ceibo rojo','Anacahuita'].includes(species)) return 'spreading';
   if(['Platano','Arce negundo','Arce blanco','Olmo procera'].includes(species)) return 'column';
   if(['Cipres calvo','Cipres piramidal'].includes(species)) return 'spire';
   return 'round';
@@ -305,6 +313,15 @@ const crownsBySpecies=new Map([
   ['Parasol de la China', [.79,1.07,1.05,.89]],
   ['Fresno americano', [1.18,1.08,1.09,.93]],
   ['Fresno europeo', [1.12,.99,1.06,.96]],
+  ['Arce negundo', [1.07,1.07,1.04,.94]],
+  ['Arce blanco', [1.16,.96,1.04,1.1]],
+  ['Olmo procera', [1.32,1.05,1.01,.91]],
+  ['Anacahuita', [.82,.94,1.02,.97]],
+  ['Ceibo rojo', [.85,.97,1.05,.96]],
+  ['Palo borracho rosa', [.98,1.1,1.05,.89]],
+  ['Catalpa', [.97,1.04,1.08,.91]],
+  ['Tilo moltkei', [1.13,1.08,1.04,.88]],
+  ['Rosa de la China', [1.17,.88,.94,.98]],
   ['Platano', [1.24,1.15,1.03,.89]],
   ['Laurel rosa', [1.08,.81,.9,1.07]],
   ['Cipres calvo', [1.5,.86,.96,1.1]],
@@ -328,11 +345,11 @@ function treeGroup(trees, speciesColors,shape,foliage) {
     const rv=Math.max(.1,Math.min(Math.max(1.1,r*aspect),h*.42,(h-clearance)/2));
     const rot = (x*2.399+y*.17) % (Math.PI * 2);
     q.setFromAxisAngle(UP, rot);
-    const jitter = 0.85 + ((i * 7919) % 100) / 330;
-    m.compose(toThree(x, y, z + h - rv), q, new THREE.Vector3(r * jitter, rv, r * (1.9 - jitter)));
+    const jitter = 1 + .115*Math.sin(x*2.53-y*.69);
+    m.compose(toThree(x, y, z + h - rv), q, new THREE.Vector3(r * jitter, rv, r * (2 - jitter)));
     crown.setMatrixAt(i, m);
     const base = speciesColors[kind] || speciesColors.default;
-    const v = 0.8 + ((i * 104729) % 100) / 250;
+    const v = 1 + .16*Math.sin(x*.783+y*2.63);
     // Mapillary: Buceo's street trees read dark olive (about 80,95,68 sRGB in the photos), not bright green
     c.setRGB(base[0] * v * 1.63, base[1] * v * 1.22, base[2] * v * 0.88);
     if (spray) {

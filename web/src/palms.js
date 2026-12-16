@@ -15,14 +15,19 @@ function frondTexture(fan) {
   g.strokeStyle = '#ffffff';
   g.fillStyle = '#ffffff';
   if (fan) {
-    // fan leaf: segments radiating from the base (bottom) of the strip
+    // Keep the petiole solid below a pleated fan. The varying tip
+    // lengths leave gaps at the rim instead of cutting through the stem.
+    g.lineWidth=4;
+    g.beginPath(); g.moveTo(32,256); g.lineTo(32,160); g.stroke();
     for (let i = 0; i < 22; i++) {
       const a = (i / 21 - 0.5) * 1.3;
-      g.lineWidth = 1.65+(i*31%7)*.145;
+      const tone=176+(i*31)%80;
+      g.strokeStyle='rgb('+[tone,Math.min(255,tone+9),tone-12].join(',')+')';
+      g.lineWidth = 1.8+(i*31%7)*.155;
       g.beginPath();
-      g.moveTo(32, 250);
+      g.moveTo(32, 176);
       const tip=32+Math.sin(a)*54;
-      const end=245-Math.cos(a)*(238-(i*17)%57);
+      const end=176-Math.cos(a)*(173-(i*17)%43);
       g.quadraticCurveTo(32+Math.sin(a)*24,86,tip,end);
       g.lineTo(tip+(i%3-1)*1.5,end+9);
       g.stroke();
@@ -83,7 +88,7 @@ function crownGeometry(n, rise, droop, width, tilt) {
     for(let j=0;j<g.attributes.position.count;j++){
       const t=g.attributes.uv.getY(j);
       const tone=(.61+.39*t)*(.87+.26*((i*17)%11)/10);
-      const dry=THREE.MathUtils.smoothstep(age,.68,1);
+      const dry=THREE.MathUtils.smoothstep(age,.62,.99)*(.5+.5*t);
       const fold=j%3===1?1.14:.9;
       colors.push(tone*(1+.18*t+.85*dry),tone*fold*(1-.32*dry),tone*(.79-.21*dry));
     }
