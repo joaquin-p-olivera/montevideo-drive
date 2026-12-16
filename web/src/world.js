@@ -1,4 +1,4 @@
-import { coastalCover } from './coastal-cover.js';
+import { coastalCover, promenadeEdge } from './coastal-cover.js';
 import {shoreField,seaGrid,coastalWater,scheduleSea,softenBeach} from './shore.js';
 import { roadWear } from './road-wear.js';
 import { pavementFinish } from './pavement.js';
@@ -331,9 +331,15 @@ export function buildTerrain(city, ground, ortho, contact) {
   }
   console.info('[world] terrain quads', (nx - 1) * (ny - 1) - skipped, 'skipped', skipped);
   const coast = new Uint8Array(nx * ny * 2);
+  const edge=Array.from({length:nx},(_,i)=>promenadeEdge(city.rambla?.edge,pos[3*i]));
   for(let k=0;k<nx*ny;k++) {
-    if((ground.flags[k]&13) || ground.roofTop[k] || ground.height[k]<0) continue;
-    const weight=coastalCover(pos[3*k],-pos[3*k+2]);
+    if(ground.roofTop[k] || ground.height[k]<0) continue;
+    const y=-pos[3*k+2];
+    const outer=edge[k%nx];
+    // Half a cell underneath the separate pavement absorbs interpolation
+    // across the last row of triangles on either side of the wall.
+    if((ground.flags[k]&13) && (outer==null || y>outer+cell*.5)) continue;
+    const weight=coastalCover(pos[3*k],y);
     if(weight===null) continue;
     coast[k*2]=255;
     coast[k*2+1]=Math.round(255*weight);

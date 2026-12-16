@@ -54,3 +54,17 @@ export function coastalCover(x,y) {
   if(y>b+t*(e-b)-18) return null;
   return Math.max(0,Math.min(1,.5+(y-c-t*(f-c))/6));
 }
+
+// The 2 m surface mask is dilated around the promenade to prevent terrain
+// poking through the sidewalk. The extra cells extend seaward past the
+// parapet. Continue the underlay to the surveyed IM edge, leaving the
+// separate walk and stair meshes and the original collision grid intact.
+export function promenadeEdge(lines,x) {
+  if(!lines) return null;
+  for(const line of lines) for(let j=1;j<line.length;j++) {
+    const [a,b]=line[j-1], [c,d]=line[j];
+    if(a===c || x<Math.min(a,c) || x>Math.max(a,c)) continue;
+    return b+(x-a)*(d-b)/(c-a);
+  }
+  return null;
+}
