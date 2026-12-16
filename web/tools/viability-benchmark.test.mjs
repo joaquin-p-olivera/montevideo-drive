@@ -90,3 +90,32 @@ test('abort during progress, pre-aborted signals and render failures free all re
   tick(4);
   await assert.rejects(failed, /device lost/);
 });
+
+import {plan} from '../src/viability/stages.mjs';
+
+test('progressive pairs, single comparison and one continuous 15 min run', () => {
+  const tasks = plan('all','webgpu');
+  assert.equal(tasks.length,12);
+  assert.equal(tasks.map(x=>x.stage).join(''),'AABBCCDDEEFF');
+  assert.deepEqual(tasks.slice(8,10), plan('E','webgpu'));
+  assert.deepEqual(tasks.slice(0,2).map(x=>x.backend),['webgpu','webgl']);
+  assert.deepEqual(plan('long','webgl'),[{stage:'F',backend:'webgl',laps:30}]);
+  assert.throws(()=>plan('X','webgpu'));
+});
+
+test('repeat the same path, sampling GPU after warmup and recording each lap separately', async t => {
+  const {tick} = clock(t);
+  const times = [];
+  let begin = 0, end = 0;
+  const gpu = {begin:()=>begin++, end:()=>end++};
+  const run = benchmark({render:s=>times.push(s), laps:2, gpu, onLap:()=>({sample:end})});
+  tick(0); tick(1500);
+  for (let i=0;i<=1800;i++) tick(3000+i*1000/30);
+  const result=await run;
+  assert.equal(result.fps,30);
+  assert.equal(begin,1800);
+  assert.equal(end,1800);
+  assert.equal(times[2],0);
+  assert.equal(times[902],0);
+  assert.deepEqual(result.laps.map(x=>[x.frames,x.sample]),[[900,900],[900,1800]]);
+});

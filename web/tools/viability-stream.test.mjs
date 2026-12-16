@@ -47,3 +47,19 @@ test('DE urban route visits the requested centers in order and returns, rejectin
   assert.deepEqual(run.route, ['x0_y4','x1_y4','x2_y4','x1_y4','x0_y4']);
   await assert.rejects(drive(catalog, {samples:[samples[0], samples[2]]}), /Non-adjacent/);
 });
+
+test('continuous returns keep the same manager and budget without resetting the clock', async () => {
+  const catalog = fixture();
+  const run = await drive(catalog, { laps: 3 });
+  assert.equal(run.crossings, 12);
+  assert.equal(run.readyCrossings, 12);
+  assert.equal(run.incompleteTicks, 0);
+  assert.equal(run.laps.length, 3);
+  for (const lap of run.laps) {
+    assert.equal(lap.seconds, 32);
+    assert.equal(lap.readyCrossings, 4);
+    assert.equal(lap.incompleteTicks, 0);
+    assert.ok(lap.reservedAtReturn > 0 && lap.reservedAtReturn <= run.peakReservedBytes);
+  }
+  await assert.rejects(drive(catalog, { laps: 0 }), /Invalid lap/);
+});
