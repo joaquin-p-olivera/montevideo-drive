@@ -77,21 +77,24 @@ def rectangles(a):
 def sites():
     buildings, a, manual = load()
     known = observations(a)
-    details = json.loads((ASSETS/'props.json').read_text())['bdetails']
+    inventory = json.loads((ASSETS/'props.json').read_text())
+    details = inventory['bdetails']
+    garages = np.array(inventory['houses']['garages'])
     props = {key:np.array(details[key]) for key in ('doors','awnings','acs')}
     chosen = {}
     roads = polygons(a['road_pos'][np.concatenate([a['road_idx'],a['road_concrete_idx']]).reshape(-1,3),:2])
     from shapely import STRtree
-    from shapely.geometry import LineString
+    from shapely.geometry import LineString, Point
     road_index = STRtree(roads)
     roofs = a['roof_idx'].reshape(-1,3)
+    owners = a['roof_bld'][roofs[:,0]]
     roof_index = STRtree(polygons(a['roof_pos'][roofs,:2]))
     # Keep ambiguous corners, interrupted planes and commercial imagery
     # from the corridor review on the existing representation.
     manual.update([131,462,469,791,1210,1235])
     for i, ends, pair, low, high in rectangles(a):
         base,height,_,tower,style,material,r,g,b,fh,gh,shop = buildings[i]
-        if i in manual or i not in known or tower or style>1 or material>2 or shop:
+        if i in manual or tower or style>1 or material>2 or shop:
             continue
         # Match the other shop rule in facade.js, including avenues without a permit.
         if style>=1 and a['wall_front'][pair[0]]>1:
@@ -105,15 +108,30 @@ def sites():
         axis = (last-first)/width
         normal = np.array([axis[1],-axis[0]])
         center = ends.mean(axis=0)
-        # The accepted observation is inside the roof. Orient away from it.
-        ref = known[i]
-        if (np.array([ref['x'],ref['y']])-center)@normal>0:
-            normal *= -1
+        ref = known.get(i)
+        if ref:
+            if (np.array([ref['x'],ref['y']])-center)@normal>0:
+                normal *= -1
+        else:
+            # A municipal entrance can anchor a frontage independently of a
+            # colour observation. Require a unique roof on the inward side
+            # and a clear outward strip across the width, not just the centre.
+            if not len(props['doors']) or height > 14 or width > 16:
+                continue
+            def side(sign):
+                points = [center+axis*width*v+normal*sign*.45 for v in (-.38,0,.38)]
+                return [set(owners[roof_index.query(Point(p), predicate='intersects')]) for p in points]
+            left, right = side(-1), side(1)
+            if left==[{i}]*3 and not any(right):
+                pass
+            elif right==[{i}]*3 and not any(left):
+                normal *= -1
+            else:
+                continue
         ray = LineString([center+.3*normal,center+25*normal])
         hits = road_index.query(ray, predicate='intersects')
         if not len(hits):
             continue
-        from shapely.geometry import Point
         distance = min(Point(center).distance(roads[h]) for h in hits)
         if distance < 2:
             continue
@@ -126,11 +144,19 @@ def sites():
         doors = on_wall(props['doors'])
         if len(doors)>1 or len(on_wall(props['awnings'],.85)) or len(on_wall(props['acs'])):
             continue
+        if not ref:
+            if len(doors)!=1 or len(on_wall(garages,1.1)):
+                continue
+            access = (props['doors'][doors[0],:2]-first)@axis
+            if not .72 <= access <= width-.72 or abs(props['doors'][doors[0],2]-low)>.24:
+                continue
+            if np.hypot((props['doors'][doors[0],:2]-first)@normal,props['doors'][doors[0],2]-low)>.35:
+                continue
         floors = max(1,round(1+(high-low-gh)/fh))
         candidate = dict(distance=distance, building=i, triangles=pair, ends=ends.tolist(), normal=normal.tolist(),
                          bottom=low, height=high-low, width=width, floors=floors, fh=fh, gh=gh,
                          material=['plaster','brick','concrete'][material], color=[r,g,b],
-                         footprint=ref['footprint'], photos=ref['photos'],
+                         footprint=ref['footprint'] if ref else None, photos=ref['photos'] if ref else 0,
                          door=int(doors[0]) if len(doors) else None)
         if len(doors):
             candidate['access'] = float((props['doors'][doors[0],:2]-first)@axis)
@@ -154,6 +180,13 @@ def design(site):
         rows.append(dict(rectM=[x-.52,0,1.04,2.27], status='municipal', kind='door'))
         item['openings'] = rows
     decorate(item,'buceo',False)
+    # Neutral wear at ground level and under the cornice. Do not invent
+    # survey-specific fixtures, pipes or transitions to adjacent roofs.
+    item['finish'] = dict(weathering=dict(wear=.35), fixtures=[], roofEdge=False)
+    if not site['photos']:
+        for opening in item['openings']:
+            if opening.get('feature')=='balcony':
+                del opening['feature'], opening['nearRectM']
     return item
 
 
@@ -204,6 +237,7 @@ def bake_access(sector, item):
 
 def export():
     output = Sector()
+    output.aged = True
     access = defaultdict(list)
     lamps = []
     panels = []
@@ -220,6 +254,7 @@ def export():
         panel['features'] = [o.get('feature',o['kind']) for o in item['openings']]
         for level in ('near','far'):
             part = Sector()
+            part.aged = True
             near = level=='near'
             # Keep threshold positions in both LODs.
             if not near:
@@ -235,7 +270,7 @@ def export():
                         center = origin+.5*(r+t)
                         lit = np.linalg.norm(r)>.3 and np.linalg.norm(t)>.3 and abs(np.dot(np.round(center),[11,31,17]))%13 < 4
                         lamps.extend([255 if lit else 0]*4)
-                access[name].append(ao if near else np.ones_like(ao))
+                access[name].append(ao)
                 output.groups[name].extend((str(site['building'])+level,*q[1:]) for q in part.groups[name])
         panels.append(panel)
     data, stats, ranges = output.pack(compact=True)

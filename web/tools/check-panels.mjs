@@ -22,7 +22,15 @@ const entrance=panels.find(p=>p.entry);
 assert.throws(()=>validateCuts(city,bdetails,[{...entrance,entry:[0,0,0]}],manual),/Stale/);
 for(const p of panels){
   const b=city.buildings[p.building];
-  assert.ok(!b[3] && !b[11] && p.photos>=2);
+  assert.ok(!b[3] && !b[11]);
+  if(p.photos===0) {
+    assert.equal(p.footprint,null);
+    assert.ok(Number.isInteger(p.door));
+    assert.ok(!p.features.includes('balcony'));
+    assert.ok(b[1]<=14 && p.distance>=2);
+  } else {
+    assert.ok(p.photos>=2 && p.footprint!=null);
+  }
   assert.equal(p.features.filter(f=>f==='door').length,Number(p.door!==null));
   assert.ok(p.near.length && p.far.length);
   for(const i of p.triangles) assert.ok(city.arrays.wall_front[i]<2 || b[4]<1);
