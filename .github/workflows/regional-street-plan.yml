@@ -1,0 +1,79 @@
+name: Regional street plan
+on:
+  pull_request:
+    paths:
+      - pipeline/regional_street_plan*
+      - pipeline/street_plan_tests/**
+      - pipeline/reference/growth-300/**
+      - .github/workflows/regional-street-plan.yml
+  workflow_dispatch:
+    inputs:
+      road_run:
+        description: Montevideo road directions run
+        default: '49705520913'
+      growth_run:
+        description: Optional planning run. Leave empty for the reviewed 300-sector plan
+      target:
+        description: Growth target
+        default: growth-300
+permissions:
+  contents: read
+  actions: read
+jobs:
+  street-plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: pipeline
+      TARGET: ${{ inputs.target || 'growth-300' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'shapely>=2' pyproj osmium
+          python -m unittest discover -s pipeline/street_plan_tests
+      - uses: actions/download-artifact@v4
+        if: inputs.growth_run != ''
+        with:
+          github-token: ${{ github.token }}
+          name: regional-growth-and-facades
+          run-id: ${{ inputs.growth_run || '49706405144' }}
+          path: data/seed
+      - name: Restore the reviewed target
+        if: inputs.growth_run == ''
+        run: |
+          mkdir -p data/seed/growth
+          cp pipeline/reference/growth-300/{selection,workload,target}.json data/seed/growth/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: growth-input
+          path: data/seed/growth/
+          if-no-files-found: error
+          overwrite: true
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          name: montevideo-road-directions
+          run-id: ${{ inputs.road_run || '49705520913' }}
+          path: data/roads
+      - name: Build and replay before publishing
+        run: |
+          source_args=(--signs pipeline/reference/growth-300/nodes.json)
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            curl --fail --location --retry 4 --retry-all-errors https://download.geofabrik.de/south-america/uruguay/uruguay-latest.osm.pbf -o data/uy.osm.pbf
+            source_args=(--pbf data/uy.osm.pbf)
+          fi
+          args=(--directions data/roads/city.json --target data/seed/growth/target.json --name "$TARGET" --inputs data/wfs "${source_args[@]}")
+          python pipeline/regional_street_plan.py "${args[@]}" --fetch --out data/result
+          python pipeline/regional_street_plan.py "${args[@]}" --out data/replay
+          diff -qr data/result data/replay
+          python pipeline/regional_street_plan_report.py --folder data/result --target data/seed/growth/target.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional-street-plan
+          path: data/result/
+          overwrite: true
