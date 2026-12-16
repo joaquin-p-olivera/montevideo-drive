@@ -1,0 +1,104 @@
+name: Targeted facade revisit
+on:
+  pull_request:
+    paths:
+      - .github/workflows/regional-revisit.yml
+      - pipeline/regional_revisit*.py
+      - pipeline/revisit_tests/**
+  workflow_dispatch:
+    inputs:
+      baseline_run:
+        description: Certified world backup
+        default: '49661494621'
+      revision:
+        description: World revision
+        default: '4caf77b4207762fb8e55f5fdc49f3ff449a0a86b8276d135b89c4d00ef3c92d1'
+      input_run:
+        description: Complete index and measurements from the same run
+        default: '49702348535'
+      start:
+        description: First owner offset in the frozen queue
+        default: '0'
+      take:
+        description: Number of owners, up to 12 per run
+        default: '4'
+      limit:
+        description: Selections per owner, 2 to 48
+        default: '16'
+      resume_run:
+        description: Optional same-plan checkpoint run
+      live:
+        type: boolean
+        description: Collect new views using Mapillary
+        default: false
+permissions:
+  actions: read
+  contents: read
+env:
+  BASELINE: ${{ inputs.baseline_run || '49661494621' }}
+  REVISION: ${{ inputs.revision || '4caf77b4207762fb8e55f5fdc49f3ff449a0a86b8276d135b89c4d00ef3c92d1' }}
+  INDEX_RUN: ${{ inputs.input_run || '49702348535' }}
+  PRIOR: ${{ inputs.input_run || '49702348535' }}
+  PYTHONPATH: pipeline
+  OPENBLAS_NUM_THREADS: '1'
+  START: ${{ inputs.start || '0' }}
+  TAKE: ${{ inputs.take || '4' }}
+  LIMIT: ${{ inputs.limit || '16' }}
+jobs:
+  revisit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/photo-inputs
+        with:
+          token: ${{ github.token }}
+      - name: Test and prepare all batches without photos
+        run: |
+          python -m unittest discover -s pipeline/revisit_tests -v
+          python -m unittest discover -s pipeline/campaign_tests
+          [[ "$TAKE" =~ ^([1-9]|1[012])$ ]]
+          python pipeline/regional_revisit.py --world data/world --revision "$REVISION" --index data/seed/index --observations data/prior/observations.json --state data/state --start "$START" --take "$TAKE" --limit "$LIMIT" --out data/plan --plan-only
+      - uses: actions/upload-artifact@v4
+        with:
+          name: revisit-plan
+          path: data/plan/
+          overwrite: true
+      - uses: actions/download-artifact@v4
+        if: inputs.resume_run != ''
+        with:
+          github-token: ${{ github.token }}
+          name: revisit-checkpoints
+          run-id: ${{ inputs.resume_run }}
+          path: data/state
+      - name: Survey new positions
+        id: survey
+        if: (inputs.live && github.ref == 'refs/heads/main') || (github.event.action == 'opened' && github.actor == github.repository_owner && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/de-targeted-fronts')
+        env:
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: |
+          python pipeline/regional_revisit.py --world data/world --revision "$REVISION" --index data/seed/index --observations data/prior/observations.json --state data/state --start "$START" --take "$TAKE" --limit "$LIMIT" --out data/result --live
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.survey.outcome != 'skipped' && hashFiles('data/state/**/*.json') != ''
+        with:
+          name: revisit-checkpoints
+          path: data/state/
+          overwrite: true
+      - uses: actions/upload-artifact@v4
+        if: steps.survey.outcome == 'success'
+        with:
+          name: regional-wall-measurements
+          path: data/result/observations.json
+          overwrite: true
+      - uses: actions/upload-artifact@v4
+        if: steps.survey.outcome == 'success'
+        with:
+          name: regional-street-fronts
+          path: |
+            data/result/index
+            data/result/preview
+            data/result/review.json
+            data/result/queue.json
+          overwrite: true
