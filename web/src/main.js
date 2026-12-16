@@ -50,6 +50,9 @@ import { flattenSetbacks } from './ground-repair.js';
 import { beachAccess } from './beach.js';
 import { buildRamblaWall, buildParador } from './rambla.js';
 
+import { gameNavigation } from './game-navigation.mjs';
+import { createGameSave, applyPreferences } from './game-save.mjs';
+
 const ASSETS = './assets';
 const BUILD_ID = window.BUILD_ID || 'dev';
 const withVersion = (url) => `${url}?v=${BUILD_ID}`;
@@ -57,6 +60,8 @@ const params = new URLSearchParams(location.search);
 const TEST_MODE = params.has('test');
 // Quality tier: phones/tablets get 'medium' (no AO, lower resolution, lighter shadows) unless ?quality= says otherwise
 const IS_MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
+const save = IS_MOBILE || TEST_MODE ? null : createGameSave(params);
+applyPreferences(params, save?.saved);
 const qualityMenu = document.getElementById('quality');
 qualityMenu.value = params.get('quality');
 const QUALITY = qualityMenu.value || (IS_MOBILE ? 'medium' : 'high');
@@ -496,6 +501,14 @@ async function main() {
   const T = city.tallest || { x: 0, y: 250, top: 40 };
   drone.place(T.x + 160, T.y - 520, 75, T.x, T.y, T.top * 0.5);
 
+  // The initial aerial view is over water. Use the southbound lane of
+  // Solano López for the first drive and its route preview. Once the drone
+  // moves, C keeps the usual nearest-road behaviour.
+  const aerial = { x: drone.pos.x, y: drone.pos.y };
+  const solano = { pos: { x: -67.6, y: 156.94 }, yaw: -.93 };
+  const launch = () => !IS_MOBILE && drone.pos.x === aerial.x && drone.pos.y === aerial.y
+    ? solano : drone;
+
   // Settle the controller before enabling input, including the test hooks.
   if (useRapier(params, IS_MOBILE)) await car.loadPilot();
   else document.documentElement.dataset.physics = 'js';
@@ -576,14 +589,15 @@ async function main() {
     selectMode(m);
     if (m === 'car') {
       // drop the car on the nearest road point in front of the drone
+      const { pos, yaw } = launch();
       let best = null;
       for (let r = 0; r < 200 && !best; r += 2) for (let k = 0; k < 24 && !best; k++) {
         const a = (k / 24) * Math.PI * 2;
-        const x = drone.pos.x + Math.cos(a) * r, y = drone.pos.y + Math.sin(a) * r;
-        if (ground.inside(x, y) && ground.pavedAt(x, y) && !car.blocked.call({ ...car, heading: drone.yaw, ground }, x, y)) best = [x, y];
+        const x = pos.x + Math.cos(a) * r, y = pos.y + Math.sin(a) * r;
+        if (ground.inside(x, y) && ground.pavedAt(x, y) && !car.blocked.call({ ...car, heading: yaw, ground }, x, y)) best = [x, y];
       }
-      const [x, y] = best || [drone.pos.x, drone.pos.y];
-      car.place(x, y, drone.yaw);
+      const [x, y] = best || [pos.x, pos.y];
+      car.place(x, y, yaw);
       car.mesh.visible = true;
     } else {
       car.mesh.visible = false;
@@ -619,21 +633,47 @@ async function main() {
     if (interactionHint.textContent !== text) interactionHint.textContent = text;
   }
 
-  const minimap = buildMinimap(ground, (x, y) => {
+  function pickDrone(x, y) {
     if (mode !== 'drone') setMode('drone');
     drone.place(x, y, Math.max(ground.heightAt(x, y), ground.roofAt(x, y), 0) + 60);
-  });
+    navigation?.refresh(0);
+  }
+
+  let lastTime;
+  const minimap = IS_MOBILE && buildMinimap(ground, pickDrone);
+  const navigation = !IS_MOBILE ? gameNavigation({
+    ground, city, props, car, drone, foot, launch, getMode: () => mode, onPick: pickDrone,
+    pause(paused) {
+      input.keys.clear();
+      input.consumeLook();
+      input.wheel = 0;
+      lastTime = undefined;
+      meter.reset();
+      dynres?.reset();
+      light?.reset();
+      sound?.pause(paused);
+    },
+  }) : null;
 
   ui.mode.addEventListener('click', () => setMode(mode === 'drone' ? 'car' : 'drone'));
   ui.time.addEventListener('input', () => { liveClock = false; setHour(Number(ui.time.value)); });
   ui.night.addEventListener('click', () => { liveClock = false; setHour(atmosphere.night > 0.5 ? 12 : 21.5); });
   addEventListener('keydown', (e) => {
+    if (document.getElementById('loading')) return;
+    if (navigation?.open) {
+      if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyM')) {
+        e.preventDefault();
+        navigation.close();
+      }
+      return;
+    }
     if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input,select,textarea')) return;
     // A toolbar click can leave its button focused. Space is jump/brake
     // while playing, even after switching cameras with the mouse.
-    if (e.code === 'Space' && !document.getElementById('loading') && mode !== 'drone')
+    if (e.code === 'Space' && mode !== 'drone')
       e.preventDefault();
-    if (e.code === 'KeyF' && !document.getElementById('loading')) interact();
+    if (e.code === 'KeyM') navigation?.show();
+    if (e.code === 'KeyF') interact();
     if (e.code === 'KeyC') setMode(mode === 'drone' ? 'car' : 'drone');
     if (e.code === 'KeyN') ui.night.click();
   });
@@ -657,6 +697,7 @@ async function main() {
       }
     }
     renderer.setSize(innerWidth, innerHeight);
+    lastTime = undefined;
     composer.setSize(innerWidth, innerHeight);
     light?.reset();
   });
@@ -667,6 +708,54 @@ async function main() {
   if (liveClock && !TEST_MODE) setInterval(() => { if (liveClock) setHour(montevideoHour()); }, 60000);
   const sound = !IS_MOBILE && !TEST_MODE ? drivingAudio(car, input, traffic) : null;
   let elapsed = 0;
+  let playing = false, nextSave = 0;
+
+  function persist() {
+    if (!playing || !save) return;
+    const pose = actor => ({ x: actor.pos.x, y: actor.pos.y, heading: actor.heading });
+    const nav = navigation.state;
+    save.write({
+      mode, quality: QUALITY, vehicle, weather: ULTRA ? weatherMenu.value : save.saved?.weather ?? 'clear',
+      hour: liveClock ? null : currentHour,
+      car: mode === 'car' || car.parked ? pose(car) : null,
+      walker: car.parked ? pose(foot.walker) : null,
+      drone: mode === 'drone' ? { ...drone.pos, yaw: drone.yaw, pitch: drone.pitch } : null,
+      destination: nav.status === 'arrived' && nav.walkDistance <= 6 ? null : nav.destination,
+    });
+  }
+
+  function restore(saved) {
+    const { car: c, walker: w, drone: d } = saved;
+    // Traffic, parked cars and even the city geometry may have changed.
+    // Discard a blocked pose instead of spawning inside an obstacle.
+    if (c && ground.inside(c.x,c.y)) {
+      car.place(c.x, c.y, c.heading);
+      if (!car.blocked(c.x, c.y)) {
+        car.mesh.visible = true;
+        car.update(0, input);
+        selectMode('car');
+        if (w && !foot.exit(camera, input)) {
+          if (ground.inside(w.x,w.y) && foot.physics.canStand(w.x,w.y)) {
+            foot.walker.place(w.x, w.y, undefined, w.heading);
+            foot.avatar.update(foot.walker, 0);
+            foot.camera.reset(camera, foot.walker);
+          }
+          traffic.walker = foot.walker;
+          selectMode('walk');
+        }
+      }
+    }
+    if (saved.mode === 'drone') {
+      if (!car.parked) car.mesh.visible = false;
+      drone.place(d.x, d.y, Math.max(d.z, drone.minAltitude(d.x,d.y)));
+      drone.yaw = d.yaw;
+      drone.pitch = d.pitch;
+      selectMode('drone');
+    }
+    if (saved.destination) navigation.select(saved.destination);
+  }
+
+  if (save?.saved) restore(save.saved);
 
   function frame(dt, wallDt=dt) {
     const timing=statsPanel.enabled;
@@ -721,7 +810,12 @@ async function main() {
       light?.end();
     } else renderer.render(scene, camera);
     const yaw = mode === 'walk' ? foot.camera.yaw : mode === 'car' ? car.heading : drone.yaw;
-    minimap(player.pos.x, player.pos.y, yaw, car.parked ? car.pos : null);
+    if (navigation) navigation.refresh(dt);
+    else minimap(player.pos.x, player.pos.y, yaw);
+    if (playing && save && elapsed >= nextSave) {
+      persist();
+      nextSave = elapsed + 5;
+    }
     if (foot) updatePrompt();
     const status = mode === 'walk' ? 'A pie' : mode === 'car' ? `${Math.round(car.speedKmh)} km/h` : `${Math.round(drone.pos.z - Math.max(ground.heightAt(drone.pos.x, drone.pos.y), 0))} m · vel ${Math.round(drone.speed)}`;
     if (ui.hud.textContent!==status) ui.hud.textContent=status;
@@ -779,6 +873,7 @@ async function main() {
   };
   document.documentElement.dataset.mode = mode;
   if (TEST_MODE) {
+    window.app.navigation = () => navigation?.state;
     window.app.onFoot = (seconds = 0) => {
       for (let i = 0; i < Math.round(seconds * 60) && mode === 'walk'; i++)
         foot.update(camera, 1/60, input);
@@ -794,8 +889,9 @@ async function main() {
   }
   // the scene renders behind the start screen (shaders compile while the player reads the controls); Play
   // (or Enter) opens it
-  let lastTime;
+  addEventListener('pagehide', persist);
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) persist();
     lastTime=undefined;
     meter.reset();
     if (updates) updates.reset();
@@ -803,6 +899,7 @@ async function main() {
     light?.reset();
   });
   renderer.setAnimationLoop(t => {
+    if (navigation?.open || (!playing && save?.saved && lastTime !== undefined)) return;
     const dt=lastTime===undefined ? 0 : (t-lastTime)/1000;
     lastTime=t;
     // Resizing clears the drawing buffer. Do it before drawing the next
@@ -821,16 +918,28 @@ async function main() {
   window.appReady = true;
   const play = document.getElementById('play');
   const start = () => {
+    lastTime = undefined;
+    input.keys.clear();
+    playing = true;
     sound?.start();
     removeEventListener('keydown', onEnter);
     document.getElementById('loading').remove();
     renderer.domElement.focus?.();
     log('play');
   };
-  const onEnter = (e) => { if (e.code === 'Enter') start(); };
+  const onEnter = (e) => { if (e.code === 'Enter' && !e.target.closest('a, #new-game')) start(); };
   document.getElementById('loading-text').style.visibility = 'hidden';
   play.disabled = false;
-  play.textContent = 'Play';
+  play.textContent = save?.saved ? 'Continuar' : 'Play';
+  if (save?.saved) {
+    const reset = document.getElementById('new-game');
+    reset.hidden = false;
+    reset.addEventListener('click', () => {
+      if (!confirm('¿Borrar la partida y las preferencias guardadas en este navegador?')) return;
+      if (save.clear()) location.reload();
+      else reset.textContent = 'No se pudo borrar la partida';
+    });
+  }
   play.addEventListener('click', start);
   addEventListener('keydown', onEnter);
   play.focus();
