@@ -4,6 +4,7 @@ on:
     paths:
       - pipeline/regional_pbr*.py
       - pipeline/pbr_tests/**
+      - pipeline/reference/regional_facade_context.json
       - .github/workflows/regional-pbr.yml
   workflow_dispatch:
     inputs:
@@ -31,7 +32,7 @@ jobs:
       - run: PYTHONPATH=pipeline python -m unittest discover -s pipeline/pbr_tests -v
       - name: Restore certified archive
         id: restore
-        if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/de-facade-pbr')
+        if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/de-facade-details')
         uses: actions/download-artifact@v4
         with:
           name: certified-world-backup
@@ -50,11 +51,30 @@ jobs:
         run: |
           python pipeline/regional_archive.py restore --archive "data/backup/world-$REVISION.zip" --world data/world --revision "$REVISION"
           python pipeline/regional_pbr.py --world data/world --revision "$REVISION" --observations data/evidence/observations.json --out data/lab
+      - name: Fit municipal entries and export architectural details
+        if: steps.restore.outcome == 'success'
+        env:
+          INPUT_RUN: ${{ inputs.observations_run || '49678657894' }}
+        run: |
+          context=pipeline/reference/regional_facade_context.json
+          if [[ "$INPUT_RUN" != 49678657894 ]]; then
+            context=data/context.json
+            python pipeline/regional_pbr_context.py --lab data/lab/facades.json --observations data/evidence/observations.json --out "$context"
+          fi
+          python pipeline/regional_pbr_details.py --lab data/lab/facades.json --context "$context" --out data/details
+          PYTHONPATH=pipeline python pipeline/pbr_tests/check_details.py data/lab data/details
       - name: Verify every GLB and triangle range
         if: steps.restore.outcome == 'success'
         run: |
           npm install --prefix data/check --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
           NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/lab
+          NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/details
+      - if: steps.restore.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: regional-facade-details
+          path: data/details
+          retention-days: 14
       - if: steps.restore.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:

@@ -11,6 +11,7 @@ import facade_photos
 import regional_archive
 import regional_facades
 import regional_seams
+from regional_pbr_trim import fittings
 from regional_pbr_glb import PERIOD, Sector
 from regional_world import GRID, VERTICAL, digest, encoded, read, require
 
@@ -105,28 +106,47 @@ def facade(sector, item, detailed):
             for b, v, s in ((a, z, t), (a+r, t, z), (a+t, z, r), (a, r, z)):
                 sector.quad(wid, *material, b-z, v, s, (0., 0.))
 
+    def quad(material, corner, right, up):
+        basis = np.stack([u, UP, n])
+        sector.quad(wid, *material, p+corner@basis, right@basis, up@basis, (0., 0.))
+
+    design = item.get("architecture") if detailed else None
+    trim = ("metal", design["accentSRGB"]) if design else TRIM
     holes = []
     for opening in item["openings"]:
-        x, y, w, h = opening["rectM"]
+        x, y, w, h = opening.get("nearRectM", opening["rectM"]) if design else opening["rectM"]
         if item["reverseAlong"]:
             x = width-x-w
         holes.append((x, y, w, h))
         kind = opening["kind"]
-        front(PANEL[kind], x, y, w, h, -.13 if detailed else 0., -.13 if detailed else 0.)
+        panel = ("glass", opening["paneSRGB"]) if design and "paneSRGB" in opening else PANEL[kind]
+        front(panel, x, y, w, h, -.13 if detailed else 0., -.13 if detailed else 0.)
         if not detailed:
             continue
+        # Thin face strips share the existing recessed reveal. Keep solid frame
+        # returns on the classic export, where there are no external fittings.
+        depth = 0. if design else .065
         for xx in (x, x+w-.06):
-            front(TRIM, xx, y, .06, h, -.065, .065)
+            front(trim, xx, y, .06, h, -.065, depth)
         for yy in (y, y+h-.06):
-            front(TRIM, x+.06, yy, w-.12, .06, -.065, .065)
+            front(trim, x+.06, yy, w-.12, .06, -.065, depth)
         if kind == "window":
-            front(TRIM, x+w/2-.022, y+.06, .044, h-.12, -.076, .054)
-            front(SILL, x-.075, y-.075, w+.15, .075, .105, .105)
+            front(trim, x+w/2-.022, y+.06, .044, h-.12, -.076, .054 if not design or y < 10 else 0.)
+            if not design or opening.get("feature") != "balcony":
+                front(SILL, x-.075, y-.075, w+.15, .075, .105, .105)
+            if design:
+                fittings(front, quad, opening, design, x, y, w, h, item["material"])
         elif kind == "door":
-            front(TRIM, x+w-.18, y+.86, .045, .26, -.035, .095)
+            front(trim, x+w-.18, y+.86, .045, .26, -.035, .095)
+            if design and opening["status"] == "procedural":
+                panel = ("wood", [.34, .20, .12])
+                for offset in (.16, .57, .98):
+                    front(panel, x+.13, y+offset, w-.38, .32, -.103, .027)
+                front(("glass", [.20,.27,.31]), x+.1, y+1.52, w-.2, .60, -.11, .02)
+                front(trim, x+w*.5-.016, y+1.52, .032, .60, -.085, .025)
         else:
             for offset in np.arange(.25, h-.08, .25):
-                front(TRIM, x+.06, y+offset, w-.12, .025, -.10, .03)
+                front(trim, x+.06, y+offset, w-.12, .025, -.10, .03)
 
     # Partition the visible wall into horizontal bands with true openings.
     levels = sorted({0., height} | {v for _,y,_,h in holes for v in (y, y+h)})
@@ -138,7 +158,19 @@ def facade(sector, item, detailed):
                 cursor = x+w
         front(surface, cursor, low, width-cursor, high-low)
     if detailed:
-        front(SILL, 0., height-.12, width, .12, .09, .09)
+        if design and design["profile"] != "buceo":
+            # A projecting string course above the shops and clear of openings.
+            band = 3.23
+            if height > 4 and all(y > band+.16 or y+h < band-.1 for _,y,_,h in holes):
+                front(SILL, 0., band, width, .12, .10, .10)
+                if design["profile"] == "ciudad-vieja":
+                    front(SILL, 0., band-.066, width, .066, .055, .055)
+        courses = design["corniceCourses"] if design else 1
+        free = height - max((y+h for _,y,_,h in holes), default=0.)
+        for i in range(courses):
+            if .12+i*.07 <= free:
+                front(SILL, 0., height-.12-i*.07, width, .12 if i == 0 else .07,
+                      .09+.055*(courses-i-1), .09+.055*(courses-i-1))
 
 
 def module(wall, segment, origin, ground, info, entrance):
@@ -162,7 +194,7 @@ def export_tile(folder, tile, items):
             sector = Sector()
             for item in items:
                 facade(sector, item, name == "near")
-            glb, stats, ranges = sector.pack()
+            glb, stats, ranges = sector.pack(compact=all("architecture" in item for item in items))
             for item in items:
                 item["ranges"][name] = ranges[item["wallId"]]
             path = tile["id"]+"-"+name+".glb"

@@ -41,8 +41,9 @@ def arrays(blob, doc, prim):
     def values(i):
         a = doc["accessors"][i]
         view = doc["bufferViews"][a["bufferView"]]
-        return np.frombuffer(blob, "<f4" if a["componentType"] == 5126 else "<u4",
-                             count=view["byteLength"]//4, offset=offset+view["byteOffset"]).reshape(a["count"], -1)
+        dtype = np.dtype({5126:"<f4", 5125:"<u4", 5123:"<u2", 5121:"u1"}[a["componentType"]])
+        return np.frombuffer(blob, dtype, count=view["byteLength"]//dtype.itemsize,
+                             offset=offset+view["byteOffset"]).reshape(a["count"], -1)
     return {k:values(i) for k,i in prim["attributes"].items()}, values(prim["indices"]).reshape(-1,3)
 
 

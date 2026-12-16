@@ -65,7 +65,7 @@ class Sector:
     def quad(self, wall, material, color, origin, right, up, uv):
         self.groups[material].append((wall, color, origin, right, up, uv))
 
-    def pack(self):
+    def pack(self, compact=False):
         blob = bytearray()
         primitives = []
         ranges = defaultdict(list)
@@ -81,13 +81,22 @@ class Sector:
             blob.extend(bytes(-len(blob) % 4))
             return len(doc["bufferViews"])-1
 
-        def attribute(values, position=False, indices=False):
-            array = np.asarray(values, dtype="<u4" if indices else "<f4")
+        def attribute(values, position=False, indices=False, color=False):
+            # Core glTF attributes. No quantization extensions or custom shaders.
+            component = 5126
+            if indices:
+                component = 5123 if compact and np.max(values) < 65535 else 5125
+            if color and compact:
+                # VEC4 keeps the vertex stride aligned to four bytes.
+                values = np.column_stack([np.rint(np.clip(values, 0, 1)*255), np.full(len(values), 255)])
+                component = 5121
+            array = np.asarray(values, dtype={5121:"u1", 5123:"<u2", 5125:"<u4", 5126:"<f4"}[component])
             require(np.isfinite(array).all(), "Invalid GLB data")
             bounds = {"min": array.min(0).tolist(), "max": array.max(0).tolist()} if position else {}
             doc["accessors"].append({"bufferView": store(array.tobytes(), target=34963 if indices else 34962),
                                      "type": "SCALAR" if indices else f"VEC{array.shape[1]}",
-                                     "componentType": 5125 if indices else 5126, "count": len(array), **bounds})
+                                     "componentType": component, "count": len(array), **bounds,
+                                     **({"normalized": True} if component == 5121 else {})})
             return len(doc["accessors"])-1
 
         def texture(data):
@@ -118,7 +127,7 @@ class Sector:
                 "POSITION": attribute(np.stack([p, p+r, p+r+u, p+u], axis=1).reshape(-1, 3), True),
                 "NORMAL": attribute(normals.repeat(4, axis=0)),
                 "TANGENT": attribute(np.column_stack([tangent, -np.ones(len(p))]).repeat(4, axis=0)),
-                "COLOR_0": attribute(linear.repeat(4, axis=0)),
+                "COLOR_0": attribute(linear.repeat(4, axis=0), color=True),
                 "TEXCOORD_0": attribute(st.reshape(-1, 2)/PERIOD)}
             indices = (4*np.arange(len(p))[:, None] + [0,1,2,0,2,3]).ravel()
             primitives.append({"attributes": attrs, "indices": attribute(indices, indices=True), "material": number})
