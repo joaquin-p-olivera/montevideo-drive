@@ -111,13 +111,21 @@ export function crownGeometry(near,shape) {
       center.x*=.84;
       center.z*=.84;
     }
-    const size = (.36+.36*rnd())*(shape==='spire'?.74:1)*(near ? (i<farSprays?1.045:.92) : 1.14);
+    // Preserve the supporting limb and its seed across LODs. A narrow
+    // spray on an exposed fork leaves gaps for the sky between branches.
+    const rim=THREE.MathUtils.smoothstep(center.length(),.49,.91);
+    const slender=shape==='spreading' ? .24 : shape==='spire' ? .08 : .17;
+    const size = (1-rim*slender)*(.36+.36*rnd())*(shape==='spire'?.74:1)*(near ? (i<farSprays?1.045:.92) : 1.14);
     // The 40 silhouette clusters keep the folded ridges. Fill gaps with
     // single planes in the near LOD, preserving the same seed and alpha area.
     const folded=near && i<farSprays;
-    const g = new THREE.PlaneGeometry(size,size,folded?2:1,1);
+    const g = new THREE.PlaneGeometry(size,size*(1+.09*Math.sin(arm*3.51+i)),folded?2:1,1);
     const p = g.attributes.position, n = g.attributes.normal;
-    if (folded) for (const j of [1,4]) p.setZ(j,.12*size);
+    if (folded) {
+      // Curve the blade in opposite directions at the stem and tip.
+      p.setZ(1,(.115+.068*rim)*size);
+      p.setZ(4,.052*size);
+    }
     // Face foliage away from the core with random variation. A flatter
     // inward-facing card previously cut a stripe across the crown.
     const face=new THREE.Vector3(rnd()-.5,rnd()-.5,rnd()-.5).addScaledVector(dir,.45);

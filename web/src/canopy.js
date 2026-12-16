@@ -11,6 +11,16 @@ export function animateCrown(mesh) {
   mesh.customDepthMaterial=depth;
   function sway(shader){
     shader.uniforms.canopyTime=canopyTime;
+    if (!palm) {
+      // Share branch density with the shadow caster, avoiding a second
+      // texture lookup or alpha noise that changes as the camera moves.
+      shader.vertexShader='varying float sprayDensity;\n'+shader.vertexShader;
+      shader.fragmentShader='varying float sprayDensity;\n'+shader.fragmentShader.replace(
+        '#include <alphatest_fragment>',`
+          diffuseColor.a*=sprayDensity;
+          #include <alphatest_fragment>
+        `);
+    }
     shader.vertexShader=(palm ? '' : 'attribute vec4 spray;\n')+'uniform float canopyTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec3 leafWorld=(instanceMatrix*vec4(position,1.)).xyz;
@@ -22,6 +32,8 @@ export function animateCrown(mesh) {
         // sprays around their own centre, opening gaps at different forks
         // on each tree without stretching the cutout across the opening.
         float arm=sin(2.4*spray.w+lean*4.);
+        float outerFork=smoothstep(.38,.9,length(spray.xyz));
+        sprayDensity=1.04+outerFork*(.12*arm-.19);
         transformed=spray.xyz+(position-spray.xyz)*(.94+.095*arm);
         transformed.xz*=.94+.13*arm;
         transformed.xz+=vec2(lean,.52*lean)*(.09*position.y);
