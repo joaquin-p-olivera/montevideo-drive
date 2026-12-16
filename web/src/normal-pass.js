@@ -24,6 +24,29 @@ export class SceneGTAOPass extends GTAOPass {
           float weight = min(1.0, pairs - float(j));`)
       .replace(x, 'cosHorizons.x += weight * max')
       .replace(y, 'cosHorizons.y += weight * max');
+
+    // In Ultra the Poisson filter samples three turns of eight points.
+    // Fade out only the outer turn beyond the close view. Each skipped
+    // point saves one AO, one depth and one normal lookup. Scale both
+    // the contribution and its normalization to keep flat surfaces flat.
+    const filter = this.pdMaterial;
+    const taps = 'for (int i = 0; i < SAMPLES; i++) {';
+    const apply = 'denoiseSample(center, viewNormal, viewPos, sampleUv, denoised, totalWeight);';
+    if (this.pdSamples !== 24 || this.pdRings !== 3 ||
+        ![taps, apply].every(token => filter.fragmentShader.includes(token))) return;
+    filter.uniforms.uHorizonPressure = material.uniforms.uHorizonPressure;
+    filter.fragmentShader = 'uniform float uHorizonPressure;\n' + filter.fragmentShader
+      .replace(taps, `
+        float outer = 1.0 - uHorizonPressure * smoothstep(18.0, 42.0, -viewPos.z);
+        ${taps}
+          if (i >= 16 && outer <= 0.0) break;`)
+      .replace(apply, `
+          vec3 sum = vec3(0.0);
+          float weight = 0.0;
+          denoiseSample(center, viewNormal, viewPos, sampleUv, sum, weight);
+          float fade = i < 16 ? 1.0 : outer;
+          denoised += fade * sum;
+          totalWeight += fade * weight;`);
   }
 
   setPressure(active, dt, instant=false) {

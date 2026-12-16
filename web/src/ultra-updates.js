@@ -1,14 +1,21 @@
 import * as THREE from 'three';
 
+// At 60° vertical FOV the angular allowance is <0.04 texel at the centre
+// of a 480px mirror. Quaternion dots measure the cosine of half the angle.
+const glassRotationLimit=Math.cos(THREE.MathUtils.degToRad(.005)/2);
+
 // Keep the main colour, depth and close shadows live. The far map spans
 // 340 m, so a small change of its centre can wait for the next refresh.
 // Mirror projections must stay paired with the texture that generated them.
 export class UltraUpdates {
-  constructor() {
+  constructor(reuseGlass=true) {
+    this.reuseGlass=reuseGlass;
     this.view=new THREE.Matrix4();
     this.projection=new THREE.Matrix4();
     this.farCenter=new THREE.Vector3();
     this.farEye=new THREE.Vector3();
+    this.glassEye=new THREE.Vector3();
+    this.glassRotation=new THREE.Quaternion();
     this.farAge=this.wetAge=this.glassAge=0;
     this.reset();
   }
@@ -51,9 +58,20 @@ export class UltraUpdates {
     // updates at rest. The shop layer only includes buildings, sky and streets.
     // Both mirrors run before shadows, so refresh again after a lighting cut.
     this.wet=moved || this.prime || this.wetAge>=.08 || (!this.far && this.wetAge>=.04);
-    this.glass=moved || this.prime || this.glassAge>=.5;
     if (this.wet) this.wetAge=0;
-    if (this.glass) this.glassAge=0;
+    // The chase camera eases for seconds at a stop. Compare with the last
+    // capture, not the previous frame, so even tiny steps accumulate. Keep
+    // the half-second sky refresh and the two renders around a light change.
+    const glassMoved=this.reuseGlass
+      ? this.glassEye.distanceToSquared(camera.position)>=.0005**2 ||
+        Math.abs(this.glassRotation.dot(camera.quaternion))<=glassRotationLimit
+      : moved;
+    this.glass=reset || this.prime || this.glassAge>=.5 || glassMoved;
+    if (this.glass) {
+      this.glassAge=0;
+      this.glassEye.copy(camera.position);
+      this.glassRotation.copy(camera.quaternion);
+    }
     this.prime=reset;
   }
 }

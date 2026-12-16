@@ -1,4 +1,4 @@
-"""Compare the first Solano shop mirror draw with and without shader warmup."""
+"""Compare the first Solano shop mirror draw with and without draw warmup."""
 import os
 from pathlib import Path
 
@@ -6,17 +6,28 @@ from visual import serve, sync_playwright
 
 MEASURE = """() => {
   const scene = window.__scene;
-  let start, sample;
+  let start, sample, gl;
+  const firstUse = {getUniformLocation: 0, createVertexArray: 0};
   const before = scene.onBeforeRender, after = scene.onAfterRender;
   scene.onBeforeRender = function(renderer, world, camera) {
     before.apply(this, arguments);
     if (camera.layers.mask !== 4 || sample) return;
+    // Linking alone can still leave hundreds of synchronous lookups and
+    // new vertex bindings in the first visible pass. Count, don't time.
+    gl = renderer.getContext();
+    for (const method of Object.keys(firstUse)) {
+      const original = gl[method].bind(gl);
+      gl[method] = (...args) => {
+        if (!sample) firstUse[method]++;
+        return original(...args);
+      };
+    }
     start = [renderer.info.programs.length, renderer.info.render.calls];
   };
   scene.onAfterRender = function(renderer, world, camera) {
     after.apply(this, arguments);
     if (camera.layers.mask !== 4 || sample) return;
-    sample = {programs: renderer.info.programs.length - start[0],
+    sample = {...firstUse, programs: renderer.info.programs.length - start[0],
               draws: renderer.info.render.calls - start[1]};
   };
   try {
@@ -24,6 +35,7 @@ MEASURE = """() => {
     if (!sample?.draws) throw Error('No shop mirror at Solano and Rivera');
     return sample;
   } finally {
+    if (gl) for (const method of Object.keys(firstUse)) delete gl[method];
     scene.onBeforeRender = before;
     scene.onAfterRender = after;
   }
@@ -51,3 +63,5 @@ with serve(Path(__file__).resolve().parents[1] / 'public') as url, sync_playwrig
     print('First reflected view', cold, 'after warmup', warm)
     assert cold['draws'] == warm['draws']
     assert cold['programs'] > warm['programs'] == 0
+    assert cold['getUniformLocation'] > warm['getUniformLocation'] == 0
+    assert cold['createVertexArray'] > warm['createVertexArray'] == 0
