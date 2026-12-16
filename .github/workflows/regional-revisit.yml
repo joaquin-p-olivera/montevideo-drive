@@ -67,15 +67,26 @@ jobs:
           path: data/plan/
           overwrite: true
       - uses: actions/download-artifact@v4
-        if: inputs.resume_run != ''
+        if: github.event_name == 'pull_request' || inputs.resume_run != ''
         with:
           github-token: ${{ github.token }}
           name: revisit-checkpoints
-          run-id: ${{ inputs.resume_run }}
-          path: data/state
+          run-id: ${{ inputs.resume_run || '49706246950' }}
+          path: data/restored
+      - name: Verify the restored plan before using the photo budget
+        if: github.event_name == 'pull_request' || inputs.resume_run != ''
+        run: |
+          id=$(jq -r .revision data/plan/queue.json)
+          cmp data/plan/queue.json "data/restored/$id/plan.json"
+          cp -R "data/restored/$id/." "data/state/$id/"
+      - name: Replay four owner receipts without Mapillary
+        id: replay
+        if: github.event_name == 'pull_request' || (inputs.resume_run != '' && !inputs.live)
+        run: |
+          python pipeline/regional_revisit.py --world data/world --revision "$REVISION" --index data/seed/index --observations data/prior/observations.json --state data/state --start "$START" --take "$TAKE" --limit "$LIMIT" --out data/result
       - name: Survey new positions
         id: survey
-        if: (inputs.live && github.ref == 'refs/heads/main') || (github.event.action == 'opened' && github.actor == github.repository_owner && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/de-targeted-fronts')
+        if: github.event_name == 'workflow_dispatch' && inputs.live && github.ref == 'refs/heads/main'
         env:
           MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
         run: |
@@ -86,19 +97,23 @@ jobs:
           name: revisit-checkpoints
           path: data/state/
           overwrite: true
+      - name: Audit the merged index, prior evidence and GLB materials
+        if: steps.survey.outcome == 'success' || steps.replay.outcome == 'success'
+        run: python pipeline/regional_revisit_audit.py --prior data/prior/observations.json --folder data/result
       - uses: actions/upload-artifact@v4
-        if: steps.survey.outcome == 'success'
+        if: steps.survey.outcome == 'success' || steps.replay.outcome == 'success'
         with:
           name: regional-wall-measurements
           path: data/result/observations.json
           overwrite: true
       - uses: actions/upload-artifact@v4
-        if: steps.survey.outcome == 'success'
+        if: steps.survey.outcome == 'success' || steps.replay.outcome == 'success'
         with:
           name: regional-street-fronts
           path: |
             data/result/index
             data/result/preview
+            data/result/evidence.json
             data/result/review.json
             data/result/queue.json
           overwrite: true
