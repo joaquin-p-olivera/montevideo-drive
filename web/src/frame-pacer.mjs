@@ -1,59 +1,30 @@
-// The cap is a display preference, independent of the current save and quality.
-const key = 'montevideo-drive:fps:v1';
-const choices = ['0', '30', '45', '60'];
+// The playable loop has a single budget. Old URL and browser preferences
+// cannot change it. Manual test frames and the separate lab own their clocks.
+export const GAME_FPS = 30;
+const period = 1000 / GAME_FPS;
 
-export function frameLimit(params, storage) {
-  const override = params.get('fps');
-  if (choices.includes(override)) return Number(override);
-  try {
-    const saved = (storage ?? localStorage).getItem(key);
-    if (choices.includes(saved)) return Number(saved);
-  } catch { /* Storage disabled. */ }
-  return 0;
+export function gameQuality(params, mobile) {
+  const requested = params.get('quality');
+  if (params.get('test') === '1' && ['low','medium','high','ultra'].includes(requested)) {
+    return requested;
+  }
+  return mobile ? 'medium' : 'ultra';
 }
 
 export class FramePacer {
-  constructor(limit = 0) {
-    this.reset(limit);
-  }
-
-  reset(limit = this.limit) {
-    this.limit = limit;
+  reset() {
     this.last = undefined;
     this.next = undefined;
   }
 
-  // Keep fractional deadlines across vsync boundaries (e.g. 45 FPS at 60 Hz).
-  // Dropped frames never create a catch-up queue. Simulation and F3 both get
-  // the actual interval since the previous rendered frame, in seconds.
+  // Carry fractional deadlines across refreshes. Allow for the browser's
+  // rounded timestamps, but never build a catch-up queue after a stall.
   sample(t) {
+    if (this.next !== undefined && t + 0.5 < this.next) return null;
     const dt = this.last === undefined ? 0 : (t - this.last) / 1000;
-    if (this.limit) {
-      if (t + 0.5 < this.next) return null; // allow sub-ms clock rounding
-      const period = 1000 / this.limit;
-      if (this.next === undefined || t - this.next >= period) this.next = t;
-      this.next += period;
-    }
+    if (this.next === undefined || t - this.next >= period) this.next = t;
+    this.next += period;
     this.last = t;
     return dt;
   }
-}
-
-export function setupFrameLimit(menu, params, pacer, onChange) {
-  pacer.reset(frameLimit(params));
-  menu.value = String(pacer.limit);
-  menu.hidden = false;
-  // Keyboard navigation of the control must not steer the car.
-  menu.addEventListener('keydown', e => {
-    if (e.code !== 'F3') e.stopPropagation();
-  });
-  menu.addEventListener('change', () => {
-    pacer.reset(Number(menu.value));
-    onChange();
-    try { localStorage.setItem(key, menu.value); } catch { /* Session only. */ }
-    const url = new URL(location.href);
-    url.searchParams.set('fps', menu.value);
-    history.replaceState(history.state, '', url);
-    if (!menu.matches(':focus-visible')) menu.blur();
-  });
 }

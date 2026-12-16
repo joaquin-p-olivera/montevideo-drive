@@ -113,18 +113,32 @@ node --test tools/{reflection-diagnostics,shop-warmup,parked-detail,surroundings
 
 El control de Chromium compara programas nuevos y llamadas de dibujo de la primera vidriera en dos procesos. La prueba de terreno gira la cámara en el cruce real de Solano y Rivera, en las coordenadas locales (−97,92, 201,60). La estación Rivera del ensayo de seis vistas queda unos 50 m antes del cruce. Estas pruebas no miden FPS de juego.
 
-## Sprint 11 · Energía y rendimiento sostenido en PC
+## Sprint 14 · Ultra a 30 FPS en PC
 
-El selector al lado de Calidad cambia el límite sin recargar. Arranca en **FPS libres** y guarda la elección en el navegador. Los valores de URL `fps=30` (Eco), `fps=45`, `fps=60` y `fps=0` (libres) tienen prioridad sobre la preferencia. El límite es un máximo objetivo. En una pantalla de 60 Hz, 45 FPS alterna intervalos de uno y dos refrescos. Eco evita gastar el margen en aumentos de resolución. Una pestaña oculta suspende el bucle de dibujo y descarta el tiempo transcurrido al volver.
+La partida de escritorio siempre usa Ultra con un máximo de 30 FPS. Ya no hay selectores de calidad ni de FPS. Se ignoran los parámetros antiguos de calidad y límite, además de las preferencias gráficas guardadas. El resto de la partida se conserva. La resolución interna puede bajar bajo carga y la pestaña oculta suspende el dibujo. El límite no garantiza que cada cuadro llegue en 33,3 ms.
+
+Para las capturas automatizadas, `?test=1&quality=medium` permite escoger un perfil explícito entre low, medium, high y ultra. Ese modo usa cuadros manuales, sin partida guardada. El laboratorio independiente de viabilidad conserva su propio reloj para poder medir el margen por encima de 30 FPS.
+
+El panel F3 desglosa la GPU en reflejos previos, color y sombras (incluido el espejo del agua), oclusión y otros efectos. El total de escena incluye las tres últimas filas. Son muestras diferidas de un mismo cuadro cuando el navegador admite consultas de tiempo. La falta de una lectura no equivale a cero.
+
+Para aislar un cambio en el juego, repetir el mismo tramo con una opción por vez.
+
+| Parámetro | Efecto |
+| --- | --- |
+| `seaReuse=0` | Desactiva la nueva reutilización de reflejos al avanzar lejos de la costa. Las olas siguen animadas. |
+| `aoHalf=1` | Ensaya oclusión y filtrado a media resolución por eje, con reconstrucción guiada por profundidad y normales. |
+| `terrainLod=1` | Ensaya una malla más liviana en celdas de terreno a partir de 160 m, sin tocar las colisiones. |
+
+La oclusión reducida y la simplificación del terreno quedan desactivadas por defecto hasta evaluar nitidez y estabilidad en movimiento. Ver [comparación visual](../docs/viability/ultra-comparison.md) y [prueba regional](../docs/viability/regional-browser.md).
 
 ### Comparación en la misma computadora
 
 1. Usá la misma ventana, alimentación y brillo. Dejá que la Mac vuelva a una temperatura similar entre sesiones y apoyala sobre una mesa. Mantené el mismo estado de la grabación de pantalla en ambas pruebas.
-2. Abrí `?quality=ultra&session=15&vehicle=suv&weather=clear&hour=12&fps=0`. Anotá el tiempo hasta Play. Al empezar, recorré Rivera hasta Solano López y girá hacia Verdi. Repetí el cruce, frená junto a los comercios y volvé en sentido contrario. Repetí el circuito durante 15 minutos. Para comparar la precarga usá otra pestaña nueva con `&shopWarmup=0`. Para comparar solo la reutilización, usá `&shopReuse=0`.
-3. En F3, **Descargar CSV** aparece tras el primer minuto activo. Descargá el informe antes de salir. Repetí desde el mismo punto con `fps=30`. El informe se arma en memoria y no se envía a ningún servicio. Cambiar el límite reinicia la medición. El mapa y la pestaña oculta no suman tiempo activo.
+2. Abrí `?session=15&vehicle=suv&weather=clear&hour=12`. Anotá el tiempo hasta Play. Al empezar, recorré Rivera hasta Solano López y girá hacia Verdi. Repetí el cruce, frená junto a los comercios y volvé en sentido contrario. Repetí el circuito durante 15 minutos. Para comparar la precarga usá otra pestaña nueva con `&shopWarmup=0`. Para comparar solo la reutilización, usá `&shopReuse=0`.
+3. En F3, **Descargar CSV** aparece tras el primer minuto activo. Descargá el informe antes de salir. El informe se arma en memoria y no se envía a ningún servicio. El mapa y la pestaña oculta no suman tiempo activo.
 4. Compará los primeros y últimos tres minutos. Registrá también el impacto energético del navegador en Monitor de Actividad con las demás pestañas en las mismas condiciones. Es un indicador relativo y no permite inferir la temperatura del chip.
 
-Cada fila contiene el minuto, límite (0 equivale a libre), FPS medios, p95 y máximo de los intervalos entre cuadros en ms, anchos internos mínimo y máximo en píxeles y el mayor tiempo de CPU de vidrieras en ms. Esa última celda queda vacía si F3 estuvo apagado al medir algún cuadro del minuto. El tiempo en vidrieras puede incluir esperas del controlador. Un máximo de CPU y uno de intervalo en la misma fila pueden pertenecer a cuadros distintos.
+Cada fila contiene el minuto, límite de 30 FPS, FPS medios, p95 y máximo de los intervalos entre cuadros en ms, anchos internos mínimo y máximo en píxeles y el mayor tiempo de CPU de vidrieras en ms. Esa última celda queda vacía si F3 estuvo apagado al medir algún cuadro del minuto. El tiempo en vidrieras puede incluir esperas del controlador. Un máximo de CPU y uno de intervalo en la misma fila pueden pertenecer a cuadros distintos.
 
 ### Regresión automática
 
@@ -136,4 +150,4 @@ python tools/check-shop-warmup.py
 python tools/check-eco.py
 ```
 
-Las pruebas de Node adelantan un reloj sintético. El control de Eco usa el bucle normal de Chromium, simula la visibilidad de la pestaña y espera un minuto activo para verificar el primer informe. Los ensayos con SwiftShader sirven para contar operaciones y detectar regresiones funcionales. Los FPS y el consumo sostenidos en una Mac requieren una prueba en ese equipo.
+Las pruebas de Node adelantan un reloj sintético. El control de Ultra a 30 FPS usa el bucle normal de Chromium, simula la visibilidad de la pestaña y espera un minuto activo para verificar el primer informe. Los ensayos con SwiftShader sirven para contar operaciones y detectar regresiones funcionales. Los FPS y el consumo sostenidos en una Mac requieren una prueba en ese equipo.

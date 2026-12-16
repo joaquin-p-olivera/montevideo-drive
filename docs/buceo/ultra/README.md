@@ -1,6 +1,6 @@
 # Ultra en PC
 
-Elegí **Ultra** en el menú superior o usá `?quality=ultra`. Cambiar la calidad recarga el juego y reinicia la posición. Se conservan los parámetros de la URL. Alta sigue siendo el valor predeterminado para escritorio y Media para pantallas chicas o punteros táctiles.
+En PC el juego arranca en **Ultra** con un máximo de **30 FPS**. El límite y la calidad son fijos incluso al continuar una partida antigua. Usá F3 para ver el rendimiento. Los otros perfiles de escritorio siguen disponibles para las [pruebas internas](../../../web/BENCHMARK-SOLANO.md).
 
 ## Capturas
 

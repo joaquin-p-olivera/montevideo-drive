@@ -1,6 +1,6 @@
 # Estabilidad de Ultra en modo dron
 
-En PC, seleccionar Ultra y activar `?quality=ultra&stats=1` para ver los FPS, el intervalo medio entre cuadros, el percentil 95 y el tamaño interno del renderizado. Un p95 de 40 ms indica que el 95 % de los intervalos de la muestra duró como máximo 40 ms. El HUD resume ventanas de aproximadamente medio segundo. Se puede consultar la última muestra con `app.timings()` desde la consola.
+En PC, activar `?stats=1` para ver los FPS, el intervalo medio entre cuadros, el percentil 95 y el tamaño interno del renderizado. Un p95 de 40 ms indica que el 95 % de los intervalos de la muestra duró como máximo 40 ms. El HUD resume ventanas de aproximadamente medio segundo. Se puede consultar la última muestra con `app.timings()` desde la consola.
 
 Para comparar el vuelo de la Rambla a Rivera por Solano López, fijar la misma hora en ambas ejecuciones. Probar `&weather=wet&hour=18.4` y luego `&weather=clear&hour=12.75`. Mantener el tamaño de ventana, esperar a que se estabilice la resolución y detenerse unos segundos mirando hacia Farmashop. También se puede repetir con `&taa=0` para observar las barandas en movimiento.
 
@@ -8,7 +8,7 @@ Para comparar el vuelo de la Rambla a Rivera por Solano López, fijar la misma h
 
 - La proyección queda centrada. SMAA sigue activo. El filtro temporal usa la profundidad y la cámara anterior durante el movimiento. En reposo se suspenden el filtrado y la copia del historial. Se descarta el historial al detenerse, cambiar de iluminación o resolución y después de un salto.
 - El contador y la resolución adaptativa usan los intervalos reales de la animación. El límite de 50 ms protege la simulación. Se reinicia el muestreo al volver de una pestaña oculta.
-- En pantallas densas, Ultra inicia con un presupuesto aproximado de 2,07 millones de píxeles. Puede recuperar hasta el doble de resolución por eje si se sostiene por encima de 53 FPS. Por debajo de 30 FPS puede bajar hasta 0,55 veces las dimensiones CSS de la ventana. En ese extremo se pierde nitidez.
+- En pantallas densas, Ultra inicia con un presupuesto aproximado de 2,07 millones de píxeles. El límite de 30 FPS reserva el margen de GPU disponible. Si el rendimiento cae de forma sostenida, puede bajar hasta 0,55 veces las dimensiones CSS de la ventana. En ese extremo se pierde nitidez.
 - Las sombras cercanas se actualizan por cuadro. El mapa de sombras lejanas de 4096 × 4096 se puede reutilizar hasta 80 ms de simulación si su centro se mueve menos de cuatro metros. Al mover o girar la cámara se actualizan los reflejos de vidrieras y pavimento. En reposo la calle mojada se sigue actualizando por el tráfico. El reflejo de las vidrieras toma la arquitectura estática y el cielo y se refresca al menos dos veces por segundo de simulación.
 - Las instancias estáticas visibles se conservan mientras la vista no cambie. Al moverse solo se transfiere la parte visible de cada búfer. El tráfico y los peatones se actualizan por separado.
 

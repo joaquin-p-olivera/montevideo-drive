@@ -40,6 +40,63 @@ export class GpuTimers {
   }
 }
 
+// Sample one complete frame at a time. Color includes shadows and the water
+// mirror drawn by Water.onBeforeRender. Probes, rain and shop windows run
+// before the composer and are timed separately from those nested draws.
+// Do not nest TIME_ELAPSED_EXT queries or sum results from different frames.
+function frameGpu(gl, passes) {
+  const timers = new GpuTimers(gl);
+  let active = false, frame = 0, last = null;
+  function discard() {
+    active = false;
+    timers.clear();
+    last = null;
+  }
+  function next(name) {
+    if (!active) return;
+    timers.end();
+    timers.begin(name);
+    if (!timers.active) discard(); // allocation failed, drop the partial frame
+  }
+  return {
+    get supported() { return !!timers.ext; },
+    get last() { return last; },
+    clear: discard,
+    poll() {
+      // A dropped frame (e.g. context loss during a post effect) may have
+      // skipped the normal end hook. Its partial results cannot be published.
+      if (active) return discard();
+      if (!timers.pending.length) return;
+      timers.poll();
+      if (timers.pending.length) return;
+      // A disjoint resets even a partially collected set of results.
+      const t = timers.last;
+      timers.last = {};
+      if (!Number.isFinite(t.reflections)) { last = null; return; }
+      const scene = t.direct ?? (t.color + (t.gtao ?? 0) + t.post);
+      last = Number.isFinite(scene) ? {frame, ...t, scene} : null;
+    },
+    reflections(tick) {
+      // An odd stride visits both halves of alternating workloads.
+      if (!timers.ext || tick % 5 !== 1 || timers.pending.length) return;
+      frame = tick;
+      active = true;
+      next('reflections');
+    },
+    scene(usePost) { next(usePost && passes.color ? 'color' : 'direct'); },
+    afterPass(key) {
+      if (!active) return;
+      next(key === 'color' && passes.gtao && passes.gtao.enabled !== false ? 'gtao' : 'post');
+    },
+    finish() {
+      if (!active) return;
+      if (!['direct', 'post'].includes(timers.active.name)) return discard();
+      timers.end();
+      active = false;
+    },
+  };
+}
+
 // Each CPU category can appear more than once in a frame. Sum its parts
 // before comparing against the window peak. Peaks need not coincide.
 const cpuRows = {
@@ -64,7 +121,7 @@ const cpuKeys = Object.keys(cpuRows), passKeys = Object.keys(passRows);
 const keys = [...cpuKeys, ...passKeys, ...reflectionKeys];
 const zeros = (names = keys) => Object.fromEntries(names.map(k => [k, 0]));
 
-function cpuMeter(render, passes) {
+function cpuMeter(render, passes, gpu) {
   const values = zeros(), sums = zeros(), peaks = zeros();
   const calls = zeros(passKeys), triangles = zeros(passKeys);
   let startCalls, startTriangles, remainder;
@@ -77,8 +134,15 @@ function cpuMeter(render, passes) {
     const original = pass.render;
     function measured(...args) {
       const c = render.calls, t = render.triangles, before = performance.now();
-      const result = original.apply(this, args);
+      let result;
+      try {
+        result = original.apply(this, args);
+      } catch (error) {
+        gpu.clear();
+        throw error;
+      }
       values[key] += performance.now() - before;
+      gpu.afterPass(key);
       calls[key] += render.calls - c;
       triangles[key] += render.triangles - t;
       return result;
@@ -114,8 +178,7 @@ function cpuMeter(render, passes) {
     },
     hud() {
       mark('render');
-      // Include composer setup, buffer swaps and remaining effects. This
-      // partitions the existing CPU slice, without starting GPU queries.
+      // Include composer setup, buffer swaps and remaining effects.
       values[remainder] = Math.max(0, values.render - values.color - values.gtao);
       calls[remainder] = render.calls - startCalls - calls.color - calls.gtao;
       triangles[remainder] = render.triangles - startTriangles - triangles.color - triangles.gtao;
@@ -176,9 +239,10 @@ export function diagnostics(renderer,quality,enabled,passes={}) {
     if (k === 'render') return [k,...passKeys];
     return [k];
   });
+  const gpuRows = {color:'GPU · color y sombras', gtao:'GPU · oclusión (GTAO)', post:'GPU · otros efectos'};
   const labels=['Resolución','Cuadro · p95','CPU · ms',
     ...display.map(k=>cpuRows[k] ?? passRows[k] ?? '  · ' + reflectionRows[k]), peakLabel,
-    'GPU · reflejos','GPU · escena y efectos','Dibujos · reflejos','Dibujos · total',
+    'GPU · reflejos','GPU · escena y efectos',...Object.values(gpuRows),'Dibujos · reflejos','Dibujos · total',
     'Triángulos','Geometrías · texturas','Memoria JS'];
   const cells=labels.map(label=>{
     const dt=document.createElement('dt'), dd=document.createElement('dd');
@@ -186,17 +250,24 @@ export function diagnostics(renderer,quality,enabled,passes={}) {
     rows.append(dt,dd);
     return {dt,dd};
   });
+  for (const [label, hint] of [
+    ['GPU · reflejos', 'Entorno, vidrieras y lluvia antes de la escena. El agua se incluye en color.'],
+    ['GPU · escena y efectos', 'Suma de las pasadas del mismo cuadro o tiempo de dibujo directo.'],
+  ]) {
+    const {dt,dd} = cells[labels.indexOf(label)];
+    dt.title = dd.title = hint;
+  }
   let timers=null, cpu=null, calls, tick=0;
   let samples=[], history=[];
   function toggle(on) {
     panel.hidden=!on;
     button.setAttribute('aria-expanded',String(on));
-    if(on) timers=new GpuTimers(renderer.getContext());
+    if(on) timers=frameGpu(renderer.getContext(),passes);
     else { timers?.clear(); timers=null; }
     panel.querySelector('strong').textContent='Rendimiento · '+quality;
     samples=[]; history=[]; tick=0;
     cpu?.dispose();
-    cpu=on ? cpuMeter(renderer.info.render, passes) : null;
+    cpu=on ? cpuMeter(renderer.info.render, passes, timers) : null;
   }
   button.onclick=()=>toggle(panel.hidden);
   panel.querySelector('button').onclick=()=>toggle(false);
@@ -208,6 +279,7 @@ export function diagnostics(renderer,quality,enabled,passes={}) {
     get enabled(){ return !!timers; },
     get shopMs() { return cpu?.shopMs; },
     cpu: () => cpu?.snapshot() ?? null,
+    gpu: () => timers?.last ? { ...timers.last } : null,
     mark: key => cpu.mark(key),
     start(dt) {
       timers.poll();
@@ -222,16 +294,15 @@ export function diagnostics(renderer,quality,enabled,passes={}) {
     },
     reflections() {
       cpu.mark('world');
-      if(tick%4===1) timers.begin('reflections');
+      timers.reflections(tick);
     },
     scene(usePost) {
       cpu.scene(usePost);
       calls=renderer.info.render.calls;
-      timers.end();
-      if(tick%4===1) timers.begin('scene');
+      timers.scene(usePost);
     },
     hud() {
-      timers.end();
+      timers.finish();
       cpu.hud();
     },
     finish() {
@@ -241,7 +312,7 @@ export function diagnostics(renderer,quality,enabled,passes={}) {
       const p95=samples[Math.ceil(.95*samples.length)-1];
       samples.length=0;
       const {render,memory}=renderer.info;
-      const gpu=name=>timers.ext?ms(timers.last[name]):'No disponible';
+      const gpu=name=>timers.supported?ms(timers.last?.[name]):'No disponible';
       const peak = cpu.heldPeak;
       const source = reflectionKeys.reduce((a,b) => peak[a] >= peak[b] ? a : b);
       const detail = reflectionKeys.map(k => reflectionRows[k]+' '+ms(peak[k]));
@@ -250,7 +321,7 @@ export function diagnostics(renderer,quality,enabled,passes={}) {
       const values=[renderer.domElement.width+' × '+renderer.domElement.height,ms(p95),
         'Media / pico',...display.map(k=>window.meanMs[k].toFixed(1)+' / '+window.peakMs[k].toFixed(1)),
         peak.totalMs ? reflectionRows[source]+' '+ms(peak[source]) : '—',
-        gpu('reflections'),gpu('scene'),count(calls),
+        gpu('reflections'),gpu('scene'),...Object.keys(gpuRows).map(gpu),count(calls),
         count(render.calls),count(render.triangles),count(memory.geometries)+' · '+count(memory.textures),
         performance.memory ? Math.round(performance.memory.usedJSHeapSize/1048576)+' MiB':'No disponible'];
       values.forEach((v,i)=>{ cells[i].dd.textContent=v; });
@@ -260,10 +331,17 @@ export function diagnostics(renderer,quality,enabled,passes={}) {
         dt.title = dd.title = count(cpu.calls[k]) + ' dibujos · ' +
           count(cpu.triangles[k]) + ' triángulos (último cuadro)';
       }
+      for (const [key,label] of Object.entries(gpuRows)) {
+        const {dt,dd} = cells[labels.indexOf(label)];
+        dt.hidden = dd.hidden = !timers.supported || !cpu.calls[key];
+        dt.title = dd.title = key === 'color'
+          ? 'Incluye sombras y el reflejo del agua cuando se actualizan.'
+          : 'Parte del tiempo de escena y efectos del mismo cuadro.';
+      }
       ctx.clearRect(0,0,270,48);
       history.forEach((t,i)=>{
-        const height=Math.min(48,t*.8);
-        ctx.fillStyle=t>33.34?'#ff937c':t>16.67?'#ffcf33':'#79d6c2';
+        const height=Math.min(48,t*.6);
+        ctx.fillStyle=t>=70?'#ff937c':t>35?'#ffcf33':'#79d6c2';
         ctx.fillRect(270-3*(history.length-i),48-height,2,height);
       });
     }
