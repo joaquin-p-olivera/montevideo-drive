@@ -2,7 +2,7 @@
 
 Use **Adaptive regional facade survey** on main with a complete index,
 observations from the same run, and the matching certified world archive.
-The defaults continue from [the 300-sector archive after batch 25](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49868941288).
+The defaults continue from [the 300-sector archive after batch 23](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49881604883).
 The first pass over all owners must already have finished. These are
 inspection layers. Production geometry and appearance do not change.
 
@@ -32,18 +32,17 @@ inspection layers. Production geometry and appearance do not change.
 
 ## Photo recovery and color confidence
 
-Run 49868941288 added 71 street colors to run 49852582889 and
-corroborated four existing colors. Of 47,538 street segments, 9,465
-have measurements. The queue includes 38,072 missing colors and 7,792
-limited colors, including 75 priority targets. A measured wall without
-confirmed frontage stays protected. Rebuild the queue after every run.
+Run 49881604883 added 31 street colors to run 49868941288 and
+corroborated one existing color. Of 47,538 street segments, 9,496 have
+measurements. The queue includes 38,041 missing colors and 7,817 limited
+colors. One measured wall without confirmed frontage stays protected.
+Rebuild the queue after every run.
 
-In batch 25, exchanges increased estimated priority triples from three
-to eight across two owners at the same 48 images. None of the eight
-passed verification. Five failed chromaticity range, one failed RGB
-drift and two had insufficient samples. The archive retains aggregate
-evidence without raw photos. A future live pass must measure how often
-the new sampler improves or loses coverage at the same selection budget.
+Six owners in batch 23 used 144 images in each of two successive passes.
+New colors fell from 45 to 30 and confirmations from three to one.
+Both the remaining walls and the photos changed between passes. The
+paired report below isolates sampler differences on future acquisitions.
+There are 57 priorities at the default budgets, including 33 in batch 25.
 
 - Ordinary searches stop at 48 pages and depth four. A previously
   truncated inventory can use up to 96 pages by default and depth five.
@@ -141,6 +140,62 @@ between baseline correction and perturbed correction multiplied by the
 known gain, each normalized to unit luminance. These five images helped
 tune the estimator. The test measures sensitivity to known changes and
 cannot establish absolute paint accuracy or live corroboration rates.
+
+## Comparing samplers on the same photos
+
+Each new adaptive scan runs the pre-normalization survey sampler
+(`regional_mapillary.measure`, including its original gray-world correction)
+and the adaptive sampler on the same decoded image, calibration and scene.
+The control uses a camera copy because its panorama sweep changes heading.
+It adds CPU work without additional downloads or neural passes. Only
+adaptive results contribute colors, corroborations, openings, proposals
+and future selection decisions. The comparison covers color measurement,
+not the detector. Both estimators use the same downstream acceptance rules.
+Each can retain different views or choose a different corroboration triple.
+
+A plan-only run does not acquire photos. For a pilot on the current
+default archive, choose `first=25`, `count=1`, verify the owner list,
+then enable live acquisition on main. The comparison runs automatically.
+The PR checks use synthetic images. Prior runs lack the raw images needed
+to reconstruct rejected samples. A resume uses the sealed comparison in
+each matching checkpoint. Collection validates the reports without photos.
+
+Open the current pass in the `regional-street-fronts` artifact.
+
+- In `comparison.csv`, filter `group` to `missing` for new measurements or
+  `checks` for confirmations. Filter `priority` for the subset of previously
+  missed checks. Every targeted wall has one row, including unobserved
+  walls. Join `sector` and `wallId` to `index/<sector>.json` for geometry.
+- Compare `legacyOnly` (lost acceptance) against `adaptiveOnly` (gained
+  acceptance) in `outcome`. Inspect `legacy` and `adaptive` for each final
+  decision. `both` and `neither` indicate agreement on acceptance. Agreement
+  does not establish real paint accuracy. Inspect `legacyViews`,
+  `adaptiveViews` and `sharedViews` before interpreting color differences.
+- For adaptive losses, `poorReference` counts frames without a usable
+  reference, `noGrid` counts recorded views without enough projected sites,
+  `lowSupport` counts grids below eight sites or 45% after filtering, and
+  `fewWalls` counts supported grids lost to insufficient exposure context.
+  Site counts explain what was filtered on this wall. They can include
+  multiple contributing causes per view. Zero retained samples and no
+  projected grid are different cases.
+- For individual views, open `comparison.json` and look up
+  `sectors[sector].walls[wallId].views[imageId]`. The two method counts
+  are usable samples, with zero for a missing measurement. `sites` holds
+  the adaptive projected and filtered counts before the support decision.
+  Omitted site counts are zero. `frames[imageId]` in the sector records
+  adaptive balance and exposure status. The view list is sparse. It covers
+  adaptive targets inside the sampling cone and range, control observations,
+  and analyzed preselection candidates for limited walls. Omitted pairs
+  contribute to neither method and are excluded from view counts.
+- On shared observations only, `chromaDelta` is the largest absolute
+  channel difference in unit-luminance chromaticity. `exposureDelta` is
+  the absolute difference in relative luminance. CSV medians are per wall.
+  Blank medians mean no shared observation. No pixel data is stored.
+- `review.comparison` in `details.json` and the Actions summary counts
+  outcomes per group and per recorded wall-image pair. `medianAbsoluteDelta`
+  pools shared pairs across processed sectors. The summary is also in
+  `comparison.json` with the plan and resulting index revisions. The
+  priority subset overlaps checks and must not be added to the total.
 
 ## Comparing allocation strategies
 
