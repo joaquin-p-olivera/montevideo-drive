@@ -113,3 +113,17 @@ const newSide=walk.arrays.sidewalk_idx.subarray(city.arrays.sidewalk_idx.length)
 assert.ok(newSide.length>240 && newSide.every(i=>i<walk.arrays.sidewalk_pos.length/3));
 assert.ok(walk.arrays.sidewalk_pos.subarray(city.arrays.sidewalk_pos.length).every(Number.isFinite));
 assert.ok(walk.arrays.curb_idx.subarray(idx.length).every(i=>i<walk.arrays.curb_pos.length/3));
+
+// Decode the same tree centre across a cell seam. Ignore the far LOD.
+const roots=fixture.userData.roots.image.data;
+for(const j of [2,3]){
+  const i=2,k=4*(j*10+i);
+  assert.equal(roots[k+3],255);
+  assert.equal((i+.5+(roots[k]-128)/80)*2-10,-5);
+  assert.equal((j+.5+(roots[k+1]-128)/80)*2-10,-4);
+}
+assert.equal(roots[4*37+3],0);
+const {curbStations}=await import('../src/world.js');
+const corner=[0,0,0,3,0,0,3,0,.15,0,0,.15,3,0,0,3,4,0,3,4,.15,3,0,.15];
+assert.deepEqual([...curbStations(corner,[0,1,2,3,4,5,6,7])],[0,3,3,0,3,7,7,3]);
+assert.ok(curbStations(c,idx).every(Number.isFinite));

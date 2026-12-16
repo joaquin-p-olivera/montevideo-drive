@@ -791,6 +791,21 @@ function alignSolanoTiles(material) {
   };
 }
 
+// Continue the stone joints across subdivided segments, including
+// on grades and around corners, without changing road or collision data.
+export function curbStations(p,indices) {
+  const u=new Float32Array(p.length/3);
+  let end=0;
+  for(let j=0;j<p.length;j+=12) {
+    if(!j || Math.hypot(p[j]-p[j-9],p[j+1]-p[j-8])>.025) end=0;
+    const k=j/3;
+    u[k]=u[k+3]=end;
+    end+=Math.hypot(p[j+3]-p[j],p[j+4]-p[j+1],p[j+5]-p[j+2]);
+    u[k+1]=u[k+2]=end;
+  }
+  return Float32Array.from(indices,i=>u[i]);
+}
+
 export function buildStreets(city, contact = null, network = []) {
   const polish=contact ? roadWear(city.size,network) : null;
   const ultra = !!contact;
@@ -832,6 +847,7 @@ export function buildStreets(city, contact = null, network = []) {
         // Reuse the original indices so the gradient follows sloping streets.
         const level = Float32Array.from(a.curb_idx, i => i%4 < 2 ? 0 : 1);
         g.setAttribute('curbLevel',new THREE.BufferAttribute(level,1));
+        g.setAttribute('curbMeters',new THREE.BufferAttribute(curbStations(a.curb_pos,a.curb_idx),1));
       }
     }
     if (key === 'sidewalk') {

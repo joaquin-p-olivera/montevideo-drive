@@ -31,16 +31,17 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
   material.onBeforeCompile = (shader, renderer) => {
     previous.call(material, shader, renderer);
     Object.assign(shader.uniforms,roadUniforms);
-    shader.uniforms.uPolish = {value:polish};
+    // Pavement never samples the road track map. Reuse its sampler.
+    shader.uniforms.uPolish = {value:sidewalk ? contact.userData.roots : polish};
     shader.uniforms.uContact = {value:contact};
     shader.uniforms.uStreetSize = {value:size};
     shader.uniforms.uFractures = {value:fractures};
     shader.vertexShader = 'varying vec3 vPavement;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\n vPavement = position;');
     if (curb) {
-      shader.vertexShader = 'attribute float curbLevel; varying float vCurbLevel;\n' +
-        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCurbLevel = curbLevel;');
-      shader.fragmentShader = 'varying float vCurbLevel;\n' + shader.fragmentShader;
+      shader.vertexShader = 'attribute float curbLevel, curbMeters; varying float vCurbLevel,vCurbU;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCurbLevel = curbLevel; vCurbU = curbMeters;');
+      shader.fragmentShader = 'varying float vCurbLevel,vCurbU;\n' + shader.fragmentShader;
     }
     shader.fragmentShader = /* glsl */ `
       varying vec3 vPavement;
@@ -101,6 +102,25 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
           diffuseColor.rgb *= 1.-.28*groove*chipped;
           relief -= .003*chipped*groove;
           relief -= .004*groove+.0015*scoring*nearby;
+          // Local loss of grout and a bevel where adjacent tiles meet.
+          vec2 bevel=1.-smoothstep(vec2(.018),.079+px*.5,edge);
+          float worn=max(bevel.x,bevel.y)*nearby;
+          relief-=.0028*worn;
+          diffuseColor.rgb*=1.+.13*worn-.26*groove*chipped;
+        }
+        vec2 rootGrid=vec2(textureSize(uPolish,0));
+        vec2 rootUV=eastNorth/uStreetSize+.5;
+        vec4 root=texture2D(uPolish,rootUV);
+        if(root.a>.5) {
+          vec2 delta=(fract(rootUV*rootGrid)-.5-(root.rg*255.-128.)/80.)*uStreetSize/rootGrid;
+          float radial=length(delta)+.082*grit+.034*grain;
+          float band=root.b;
+          float soil=1.-smoothstep(band-.10,band+.08,radial);
+          float edgeDust=1.-smoothstep(band,band+.32,radial);
+          vec3 earth=vec3(.084,.053,.029)*(.94+.81*grit+.6*grain)*(1.-.45*uWet);
+          diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.29*edgeDust),earth,soil);
+          roughnessFactor=mix(roughnessFactor,.94-.28*uWet,soil);
+          relief-=.018*soil;
         }
       ` : curb ? `
         float pits = smoothstep(.14,.43,grain+.3*grit);
@@ -111,7 +131,14 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
         diffuseColor.rgb *= 1.+.36*lip-.49*dirt-.47*spall;
         relief-=.004*spall;
         roughnessFactor=mix(roughnessFactor,.93,spall);
-        relief -= .002*pits+.006*lip;
+        float station=vCurbU/1.18;
+        float pixel=max(fwidth(station),.0001);
+        float edge=abs(fract(station+.5)-.5);
+        float join=(1.-smoothstep(.002,.013+.55*pixel,edge))*min(1.,.019/pixel);
+        float slab=aggregateHash(vec2(floor(station),.27))-.5;
+        float notch=join*smoothstep(.41,.88,vCurbLevel+.42*grit);
+        diffuseColor.rgb*=1.+.19*slab*closeUp-.38*join-.26*notch;
+        relief -= .002*pits+.006*lip+.004*join+.005*notch;
       ` : `
         // One world-space fracture field passes through both road
         // materials and the paint. Vary its intensity across the block.
@@ -125,6 +152,12 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
         diffuseColor.rgb*=1.+stone*.52;
         roughnessFactor+=stone*.21;
         float crack = texture2D(uFractures,surface/16.).r;
+        // Spalled aggregate follows the existing fracture, tapering out
+        // before the thin edge becomes subpixel.
+        float shoulder=texture2D(uFractures,(surface+vec2(.027,-.024))/16.).r;
+        float ravel=shoulder*(1.-crack)*closeUp;
+        diffuseColor.rgb*=1.+ravel*(.16+.46*stone);
+        relief-=.003*ravel;
         crack *= .66+.34*smoothstep(-.32,.21,pavingPatch);
         float stain = smoothstep(.03,.39,aggregate(surface*.73)-.5+.24*grit);
         // Use the same aggregate field on the two sides of a repair.
