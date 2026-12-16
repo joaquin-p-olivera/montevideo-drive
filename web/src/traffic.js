@@ -1,4 +1,5 @@
-import { vehicleBody, approachLimit, impactSpeed, trafficContact } from './vehicle-contact.mjs';
+import { findLeaders, followingLimit } from './following.mjs';
+import { vehicleBody, playerAhead, impactSpeed, trafficContact } from './vehicle-contact.mjs';
 import { wheelPose } from './wheel-contact.js';
 import { urbanBus } from './urban-bus.js';
 // Light traffic on the real street network, plus traffic lights that cars obey.
@@ -296,6 +297,15 @@ function lanePose(car, dt) {
   const pullIn=car.bus && car.boarding!==undefined ?
     1-THREE.MathUtils.smoothstep(Math.abs(car.s-car.boarding),1,13) : 0;
   const offset=car.bus ? 1.62+2.06*pullIn : car.edge.lane;
+  // A raw segment normal jumps at every polyline vertex. Use a centred
+  // tangent for both lane offset and steering. Keep the bus stop path exact.
+  if (!car.bus && car.edge.pts.length > 2) {
+    const back = pointAt(car.edge, Math.max(car.s - 2, 0), car.forward);
+    const front = pointAt(car.edge, Math.min(car.s + 2, car.edge.length), car.forward);
+    const dx = front.x - back.x, dy = front.y - back.y;
+    const len = Math.hypot(dx, dy);
+    if (len > 0.01) { p.dx = dx / len; p.dy = dy / len; }
+  }
   const ox=p.dy*offset, oy=-p.dx*offset; // keep right
   // Steer along the tangent of the lateral pull-in, including the
   // opposite steering input on departure from the stop.
@@ -341,6 +351,9 @@ export class Traffic {
       this.meshes.push(mesh);
       this.cars.push(bus);
     }
+    this.leaders = new Int32Array(this.cars.length);
+    this.positions = new Float64Array(this.cars.length);
+    this.speeds = new Float64Array(this.cars.length);
     console.info('[traffic] graph nodes', this.graph.nodes.length, 'edges', this.graph.edges.length, 'cars', this.cars.length);
   }
 
@@ -370,6 +383,14 @@ export class Traffic {
   }
 
   update(dt, t, eye) {
+    // Read a common snapshot so a leader updating first (or changing
+    // edge) cannot change its follower's decision within the same frame.
+    const leaders = findLeaders(this.cars, this.leaders);
+    for (let i = 0; i < this.cars.length; i++) {
+      this.positions[i] = this.cars[i].s;
+      this.speeds[i] = this.cars[i].v;
+    }
+    let index = 0;
     const player = this.player?.mesh.visible ? this.player : null;
     for (const car of this.cars) {
       const e = car.edge;
@@ -392,15 +413,21 @@ export class Traffic {
           target = Math.min(target, Math.max(0, (remaining - STOP_GAP) * 0.8));
         }
       }
-      // keep distance from the car ahead on the same edge and direction
-      for (const o of this.cars) {
-        if (o === car || o.edge !== e || o.forward !== car.forward) continue;
-        const gap = o.s - car.s;
-        const clearance=7+(car.bus?3.8:0)+(o.bus?3.8:0);
-        if (gap > 0 && gap < clearance+12) target = Math.min(target, Math.max(0, (gap-clearance)*.9));
+      const leader = leaders[index++];
+      let clearance = Infinity;
+      if (leader >= 0) {
+        const other = this.cars[leader];
+        const half = car.body?.half ?? (car.bus ? 6 : 2.4);
+        const otherHalf = other.body?.half ?? (other.bus ? 6 : 2.4);
+        clearance = this.positions[leader] - car.s - half - otherHalf;
+        target = Math.min(target, followingLimit(clearance, this.speeds[leader]));
       }
-      if (player) target = Math.min(target, approachLimit(car.body, player));
+      const ahead = player && playerAhead(car.body, player);
+      if (ahead) target = Math.min(target, followingLimit(ahead.gap, ahead.speed));
       car.v += THREE.MathUtils.clamp(target - car.v, -6 * dt, 2.5 * dt);
+      // Last resort for a short cut-in: never step through an NPC bumper.
+      // The player still uses the existing swept contact and impulse solver.
+      if (dt > 0) car.v = Math.min(car.v, Math.max(0, clearance - 0.1) / dt);
       const previousS = car.s;
       car.s += car.v * dt;
       let route;
