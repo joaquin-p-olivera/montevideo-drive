@@ -28,7 +28,11 @@ for (const type of ['sedan', 'suv', 'hatch', 'van', null]) {
     assert.ok(pitch - light.angle < Math.atan2(-origin.y, 2));
     assert.equal(light.intensity, 0);
     car.setNight(1);
-    assert.ok(light.intensity > 0);
+    // Bound on-axis irradiance before surface response. These targets
+    // distinguish the near-bumper glare fix from simply dimming all ranges.
+    const at = d => light.intensity * (1 - (d / light.distance) ** 4) ** 2 / d ** light.decay;
+    assert.ok(at(2) < 18);
+    assert.ok(at(25) > 6);
     car.parked = true;
     car.setNight(.8);
     assert.equal(light.intensity, 0);

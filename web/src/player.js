@@ -163,7 +163,9 @@ export class Car {
     if (front && !front.boundingBox) front.computeBoundingBox();
     const height = front ? front.boundingBox.getCenter(new THREE.Vector3()).y : .66;
     const x = bounds.max.x + .08;
-    this.headlight = new THREE.SpotLight(0xfff1d6, 0, 60, .36, .72, 1);
+    // A softer distance curve limits glare on the next car without
+    // losing the centre of the road beam at 15-25 metres.
+    this.headlight = new THREE.SpotLight(0xfff1d6, 0, 60, .36, .48, .28);
     this.headlight.position.set(x, height, 0);
     this.headlight.target.position.set(x + 10, height - 3, 0);
     this.mesh.add(this.headlight, this.headlight.target);
@@ -276,7 +278,7 @@ export class Car {
     // Keep the same light count when walking, including drone excursions
     // and time changes. Zero output avoids a new shader variant on exit.
     const power = this.parked ? 0 : f;
-    this.headlight.intensity = 170 * power;
+    this.headlight.intensity = 18 * power;
     this.lampMat.emissiveIntensity = 1.2 * power;
     this.tailMat.emissiveIntensity = .8 * power;
   }
