@@ -163,6 +163,8 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   vec3 wallCol = pow(vCol.rgb, vec3(2.2));
   if (mat == 1) {
     vec3 brick = pow(texture2D(uBrick, vMapUv).rgb, vec3(2.2)) * 0.95;
+    // Retain some of the measured building colour through the brick scan.
+    brick *= mix(vec3(1.),clamp(wallCol/vec3(.36,.16,.085),.62,1.45),.36);
     wallCol = mix(wallCol * 0.9, brick, texFade);
   } else if (mat == 2) {
     wallCol *= mix(1.0, lumDetail, 0.65 * texFade);
@@ -478,13 +480,23 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
   }
   vec3 shutterCol = fHash(vec2(seed, 9.0)) > 0.4 ? vec3(0.80, 0.78, 0.72) : vec3(0.45, 0.33, 0.22);
   shutterCol = pow(shutterCol, vec3(2.2));
+  // Diffuse contact in recessed panes. Width is in metres and the
+  // effect fades out when the jamb is narrower than a screen pixel.
+  vec2 margin=min(roomCell,1.-roomCell)*roomDims.xy;
+  float contact=1.-smoothstep(.015,.16,min(margin.x,margin.y));
+  float seat=roomFade*(1.-smoothstep(.04,.16,fwidth(vRel)));
+  glass*=1.-.39*seat*contact;
+  glassRough+=seat*(.045*contact+.028*h1);
   vec3 col = mix(wallCol, glass, glassAmt);
   col = mix(col, shutterCol*(.94+.095*slat), shutter * (facadeShop > 0.5 ? 0.0 : 1.0));
   col = mix(col, pow(frameCol, vec3(2.2)) * 0.9, frame);
   col *= mix(1.,revealLight,detail);
   col = mix(col, vec3(0.03), clamp(bars, 0.0, 1.0));
   diffuseColor.rgb = col;
-  roughnessFactor = mix(mix(0.88, 0.5, frame), glassRough, glassAmt);
+  float grain=texFade*(clamp(lumDetail,.4,1.6)-1.);
+  float masonry=(mat==1?.91:mat==2?.79:.85)+.11*grain+.065*texFade*(streak-.5);
+  float enamel=.45+.12*seed+.08*grain;
+  roughnessFactor = mix(mix(masonry,enamel,frame), glassRough, glassAmt);
   metalnessFactor = mix(0.0, glassMetal, glassAmt) + 0.4 * bars;
   facadeWin = glassAmt;
 #ifdef OFF_DBGRAW
