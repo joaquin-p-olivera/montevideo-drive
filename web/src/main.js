@@ -1,3 +1,4 @@
+import { reflectStreetLife } from './shop-reflections.js';
 import { motionLook, daylightBalance } from './motion-look.js';
 import { diagnostics } from './diagnostics.js';
 import { loadPanels, fetchPanels } from './panels.js';
@@ -429,7 +430,7 @@ async function main() {
   const palms = buildPalms(riveraPalms(surveyed,ground,props.palms));
   if (contact) groundContacts(contact,ground,[...propSet.meshes,...palms,lights.poles,...surveyed],props.stops);
   const probe = ULTRA && streetReflections(ground, atmosphere, uniforms.uNight, streetscape, surveyed, carMaterials, terrainMesh,
-    [...propSet.meshes,...palms],city);
+    [...propSet.meshes,...palms],city,look.probe);
   if (!ULTRA) reflectSkyline(carMaterials.glass,ground,uniforms.uNight);
   scene.add(...propSet.meshes);
   scene.add(...lights.meshes);
@@ -521,6 +522,7 @@ async function main() {
     location.assign(url.href);
   });
   const car = new Car(ground, scene, models[vehicle], vehicle);
+  if(look.mirrors && reflectShops) reflectStreetLife(propSet.meshes,traffic.meshes,car.mesh);
   const foot = IS_MOBILE ? null : new OnFoot(car, city.arrays, scene);
   const interactionHint = document.getElementById('interaction');
   let message = '', messageUntil = 0;
@@ -862,7 +864,8 @@ async function main() {
       adaptation=exposure(ground,camera.position,atmosphere.sunDir,TEST_MODE || jump ? 10 : dt,adaptation);
       renderer.toneMappingExposure=atmosphere.baseExposure*(1+(adaptation-1)*(1-atmosphere.night)*atmosphere.climate.sun);
       const pressure = adaptivePasses && (forcePressure || !!dynres?.pressure);
-      updates.update(camera,scene.environment,atmosphere.sun.target.position,dt,pressure && !!closeSun);
+      updates.update(camera,scene.environment,atmosphere.sun.target.position,dt,pressure && !!closeSun,
+        look.mirrors && updates.glassAge+dt>=.08 && reflectShops?.seesTraffic(traffic.cars));
       gtao.setPressure(pressure, dt, TEST_MODE);
       atmosphere.sun.shadow.needsUpdate=updates.far;
       if (timing) statsPanel.mark('other');
@@ -872,7 +875,7 @@ async function main() {
       }
     }
     if (probe) {
-      probe(renderer,camera,scene.environment,TEST_MODE);
+      probe(renderer,camera,scene.environment,TEST_MODE,dt);
       if (timing) statsPanel.mark('probe');
     }
     if (reflectShops && updates.glass) {

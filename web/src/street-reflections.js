@@ -5,7 +5,7 @@ import { bakedSky } from './baked-sky.js';
 import { streetIrradiance } from './street-irradiance.js';
 import { skyObstruction, lightBlock } from './block-light.js';
 
-export function streetReflections(ground, atmosphere, night, streets, surveyed, cars, terrain, props = [], city) {
+export function streetReflections(ground, atmosphere, night, streets, surveyed, cars, terrain, props = [], city, smooth=false) {
   const scene = new THREE.Scene();
   const sun = new THREE.DirectionalLight(), sky = new THREE.HemisphereLight();
   scene.add(sun,sky);
@@ -37,6 +37,11 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
     blockInset:{value:stored ? .86 : 1.4}, blockSky:{value:stored || skyObstruction(ground)}, blockSize:{value:new THREE.Vector2(ground.w,ground.h)},
     blockNight:night, blockReflection:{value:front.texture}, blockOrigin:{value:new THREE.Vector3()},
   };
+  if(smooth) {
+    uniforms.previousStreet={value:back.texture};
+    uniforms.previousOrigin={value:new THREE.Vector3()};
+    uniforms.streetBlend={value:1};
+  }
   // Clone before installing the reflective shader. No mesh in this scene
   // samples the cube it is writing or depends on the driver's view culling.
   for (const source of [...streets,...surveyed]) {
@@ -97,7 +102,7 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
 
   const capturedAt = new THREE.Vector3();
   let face=0, ready=false, environment;
-  return function refresh(renderer, camera, skyMap, fixedView) {
+  return function refresh(renderer, camera, skyMap, fixedView, dt=0) {
     // The sky environment changes on time/weather updates. Camera turns,
     // probe face swaps and teleports do not invalidate the solar field.
     if (!ready || environment!==skyMap) {
@@ -107,6 +112,12 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
     }
     const distance=capturedAt.distanceTo(camera.position);
     const reset=!ready || environment!==skyMap || distance>28 || (fixedView && distance>.01);
+    // While fading, the other target must remain complete. Never sample
+    // it after starting a new six-face sweep. Cuts bypass the transition.
+    if(smooth && !reset && uniforms.streetBlend.value<1) {
+      uniforms.streetBlend.value=Math.min(1,uniforms.streetBlend.value+dt/.18);
+      if(uniforms.streetBlend.value<1) return;
+    }
     if (!reset && !face && distance<8) return;
     if (!face || reset) {
       face=0;
@@ -150,6 +161,11 @@ export function streetReflections(ground, atmosphere, night, streets, surveyed, 
       if (++face<6) return;
     }
     [front,back]=[back,front];
+    if(smooth) {
+      uniforms.previousOrigin.value.copy(uniforms.blockOrigin.value);
+      uniforms.previousStreet.value=back.texture;
+      uniforms.streetBlend.value=reset ? 1 : 0;
+    }
     uniforms.blockReflection.value=front.texture;
     uniforms.blockOrigin.value.copy(cube.position);
     ready=true;

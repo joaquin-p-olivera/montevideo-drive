@@ -47,7 +47,7 @@ def bundle(root):
     src = Path("src/main.js").read_text()
     edits = [
         ('window.app = {', 'window.app = {'+HOOK),
-        ('probe(renderer,camera,scene.environment,TEST_MODE)', 'probe(renderer,camera,scene.environment,false)'),
+        ('probe(renderer,camera,scene.environment,TEST_MODE', 'probe(renderer,camera,scene.environment,false'),
         ('TEST_MODE || jump ? 10 : dt', 'jump ? 10 : dt'),
         ('jump || TEST_MODE);', 'jump);'),
     ]
