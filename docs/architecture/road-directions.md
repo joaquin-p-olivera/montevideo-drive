@@ -61,3 +61,19 @@ direction. Three previous labels need review at zero-based indices 62 (Solano
 López), 83 (Rivera) and 134 (Espinosa). The new audit returns unknown for all
 three. Rambla indices 0 and 38 illustrate opposite orientations. Rivera index
 8 illustrates two-way travel. The game network is unchanged.
+
+## Reviewing the ten additions with GE
+
+Run `python pipeline/road_directions_patch.py --out data/network-review.json`.
+This creates a separate array for routing tests. It rejects stale geometry,
+point order or previous labels. It keeps the existing 94 labels, including
+the three disputed cases, so it cannot certify them. Review those separately
+before shipping. No write to props.json occurs.
+
+With the router in #126 at 9c1a1d9, the four car origins in
+navigation-places.test.mjs each reach 15 of 17 pins with these additions,
+up from 14. The west promenade becomes reachable. The Parador and Verdi
+bus stop remain unresolved. Applying the entire strict audit instead leaves
+8, 8, 4 and 4 destinations respectively. Rambla 33 and 34 follow their own
+point order, 37 and 38 run against it. Verdi 45 follows point order.
+Arrascaeta 57 and 82 still lack explicit directions.

@@ -93,3 +93,17 @@ class DirectionTests(unittest.TestCase):
         self.assertEqual(rows[38]["direction"], "reverse")
         self.assertEqual(rows[8]["direction"], "both")
         self.assertEqual(rows[62]["direction"], "unknown")
+
+    def test_additions_preserve_existing_labels_and_refuse_reversal(self):
+        from road_directions_patch import additions
+        snapshot = json.loads((config.REPO_ROOT/"pipeline/reference/buceo_directions.json").read_bytes())
+        network = json.loads((config.WEB_ASSETS_DIR/"props.json").read_bytes())["network"]
+        patched = additions(network, snapshot)
+        self.assertEqual(sum(r != s for r, s in zip(network, patched)), 10)
+        for old, new in zip(network, patched):
+            if old.get("direction"):
+                self.assertEqual(old, new)
+        self.assertEqual(patched[34]["direction"], "forward")
+        network[34]["pts"].reverse()
+        with self.assertRaises(ValueError):
+            additions(network, snapshot)
