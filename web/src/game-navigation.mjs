@@ -13,7 +13,8 @@ export function gameNavigation({ ground, city, props, car, drone, foot, launch, 
   const places = buildPlaces(props, city, ground);
   const crossings = crossingPaths(props.lights ?? [], ground, city.arrays);
   const paths = [...(props.walkways ?? []), ...crossings.map(path => path.pts)];
-  const gps = new Navigation(createRouter(network, paths, ground));
+  const route = createRouter(network, paths, ground);
+  const gps = new Navigation(route);
   const origin = () => car.parked ? foot.walker : getMode() === 'car' ? car : launch();
   const travel = () => car.parked ? 'walk' : 'car';
   let map, open = false, previous;
@@ -66,5 +67,5 @@ export function gameNavigation({ ground, city, props, car, drone, foot, launch, 
     pause(false);
   }
 
-  return { show, close, select, refresh, get open() { return open; }, get state() { return gps.state; } };
+  return { show, close, select, refresh, route, places, get open() { return open; }, get state() { return gps.state; } };
 }

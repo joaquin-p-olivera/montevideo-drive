@@ -50,6 +50,7 @@ import { flattenSetbacks } from './ground-repair.js';
 import { beachAccess } from './beach.js';
 import { buildRamblaWall, buildParador } from './rambla.js';
 
+import { gameTaxi } from './game-taxi.mjs';
 import { gameNavigation } from './game-navigation.mjs';
 import { createGameSave, applyPreferences } from './game-save.mjs';
 
@@ -570,7 +571,15 @@ async function main() {
     log('mode', m);
   }
 
+  function taxiBusy() {
+    if (!taxi?.active) return false;
+    message = 'K · Cancelá el viaje antes de cambiar de modo';
+    messageUntil = elapsed + 2;
+    return true;
+  }
+
   function setMode(m) {
+    if (taxiBusy()) return;
     foot?.camera.cancel();
     if (car.parked) {
       // A drone excursion leaves the driver and the car where they were.
@@ -607,7 +616,7 @@ async function main() {
   }
 
   function interact() {
-    if (!foot || mode === 'drone') return;
+    if (!foot || mode === 'drone' || taxiBusy()) return;
     const entering = mode === 'walk';
     const reason = entering ? foot.enter(camera) : foot.exit(camera, input);
     if (reason) {
@@ -623,7 +632,7 @@ async function main() {
   function updatePrompt() {
     let text = '';
     if (elapsed < messageUntil) text = message;
-    else if (mode === 'car' && foot.stopped) text = 'F · Bajar del auto';
+    else if (mode === 'car' && !taxi?.active && foot.stopped) text = 'F · Bajar del auto';
     else if (mode === 'walk') {
       const {x,y} = foot.walker.pos;
       const distance = Math.hypot(x-car.pos.x, y-car.pos.y);
@@ -634,6 +643,7 @@ async function main() {
   }
 
   function pickDrone(x, y) {
+    if (taxiBusy()) return;
     if (mode !== 'drone') setMode('drone');
     drone.place(x, y, Math.max(ground.heightAt(x, y), ground.roofAt(x, y), 0) + 60);
     navigation?.refresh(0);
@@ -673,6 +683,7 @@ async function main() {
     if (e.code === 'Space' && mode !== 'drone')
       e.preventDefault();
     if (e.code === 'KeyM') navigation?.show();
+    if (e.code === 'KeyT' || e.code === 'KeyK') taxi?.key(e.code);
     if (e.code === 'KeyF') interact();
     if (e.code === 'KeyC') setMode(mode === 'drone' ? 'car' : 'drone');
     if (e.code === 'KeyN') ui.night.click();
@@ -709,6 +720,10 @@ async function main() {
   const sound = !IS_MOBILE && !TEST_MODE ? drivingAudio(car, input, traffic) : null;
   let elapsed = 0;
   let playing = false, nextSave = 0;
+  const taxi = !IS_MOBILE ? gameTaxi({
+    scene, ground, city, parked: props.cars, car, navigation, getMode: () => mode,
+    saved: save?.saved, checkpoint: persist, door: entering => sound?.door(entering),
+  }) : null;
 
   function persist() {
     if (!playing || !save) return;
@@ -720,7 +735,8 @@ async function main() {
       car: mode === 'car' || car.parked ? pose(car) : null,
       walker: car.parked ? pose(foot.walker) : null,
       drone: mode === 'drone' ? { ...drone.pos, yaw: drone.yaw, pitch: drone.pitch } : null,
-      destination: nav.status === 'arrived' && nav.walkDistance <= 6 ? null : nav.destination,
+      ...taxi.snapshot(),
+      destination: taxi.active || (nav.status === 'arrived' && nav.walkDistance <= 6) ? null : nav.destination,
     });
   }
 
@@ -752,7 +768,8 @@ async function main() {
       drone.pitch = d.pitch;
       selectMode('drone');
     }
-    if (saved.destination) navigation.select(saved.destination);
+    if (mode === 'car' && saved.taxiTrip) taxi.restore();
+    else if (saved.destination) navigation.select(saved.destination);
   }
 
   if (save?.saved) restore(save.saved);
@@ -763,12 +780,14 @@ async function main() {
     elapsed += dt;
     canopyTime.value=elapsed;
     const player = mode === 'walk' ? foot.walker : mode === 'car' ? car : drone;
+    let collided = false;
     if (mode === 'walk') foot.update(camera, dt, input);
     else {
-      player.update(dt, input);
+      collided = player.update(dt, input);
       player.applyCamera(camera, dt);
       if (mode === 'car') foot?.camera.blendCar(camera, car, dt);
     }
+    taxi?.update(dt, collided);
     sound?.update(player, dt);
     camera.updateMatrixWorld();
     const jump = camera.position.distanceTo(lastCull) > 15;
@@ -874,6 +893,16 @@ async function main() {
   document.documentElement.dataset.mode = mode;
   if (TEST_MODE) {
     window.app.navigation = () => navigation?.state;
+    window.app.taxi = (seconds = 0) => {
+      if (!taxi || navigation.open || mode !== 'car') return null;
+      for (let i = 0; i < Math.round(seconds * 60); i++) {
+        const collided = car.update(1/60, input);
+        elapsed += 1/60;
+        taxi.update(1/60, collided);
+        navigation.refresh(1/60);
+      }
+      return taxi.update(0);
+    };
     window.app.onFoot = (seconds = 0) => {
       for (let i = 0; i < Math.round(seconds * 60) && mode === 'walk'; i++)
         foot.update(camera, 1/60, input);
