@@ -2,7 +2,7 @@
 
 Use **Adaptive regional facade survey** on main with a complete index,
 observations from the same run, and the matching certified world archive.
-The defaults continue from [the 300-sector archive after batch 23](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49881604883).
+The defaults continue from [the 300-sector archive after batch 25](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49890894889).
 The first pass over all owners must already have finished. These are
 inspection layers. Production geometry and appearance do not change.
 
@@ -32,17 +32,18 @@ inspection layers. Production geometry and appearance do not change.
 
 ## Photo recovery and color confidence
 
-Run 49881604883 added 31 street colors to run 49868941288 and
-corroborated one existing color. Of 47,538 street segments, 9,496 have
-measurements. The queue includes 38,041 missing colors and 7,817 limited
+Run 49890894889 added 46 street colors to run 49881604883 and
+corroborated no existing colors. Of 47,538 street segments, 9,542 have
+measurements. The queue includes 37,995 missing colors and 7,856 limited
 colors. One measured wall without confirmed frontage stays protected.
 Rebuild the queue after every run.
 
-Six owners in batch 23 used 144 images in each of two successive passes.
-New colors fell from 45 to 30 and confirmations from three to one.
-Both the remaining walls and the photos changed between passes. The
-paired report below isolates sampler differences on future acquisitions.
-There are 57 priorities at the default budgets, including 33 in batch 25.
+On 235 shared images in batch 25, both methods measured 40 new segments,
+the previous method alone measured 21 and the adaptive method alone
+measured six. Of the 21 losses, 16 walls had fewer than two usable
+views after filtering. The denser sampling trial below tests how often
+those losses can be avoided. There are 44 priorities at the default
+budgets, including 20 in batch 25.
 
 - Ordinary searches stop at 48 pages and depth four. A previously
   truncated inventory can use up to 96 pages by default and depth five.
@@ -196,6 +197,57 @@ Open the current pass in the `regional-street-fronts` artifact.
   pools shared pairs across processed sectors. The summary is also in
   `comparison.json` with the plan and resulting index revisions. The
   priority subset overlaps checks and must not be added to the total.
+
+## Dense resampling trial
+
+The same live acquisition also runs a bounded trial. Only the original
+adaptive path contributes to the index, detector, historical observations
+and next queue. The trial adds CPU work while a frame is still in memory.
+It uses the same downloaded image, calibration, geometry and exposure
+reference. There are no extra downloads or neural passes.
+
+1. For each target wall and view, require an exposure reference from the
+   ordinary pass. Consider only grids with at least eight projected sites
+   and a deficit of one or two sites relative to the larger of eight and
+   45% of projected sites, rounded up. A successful view is never retried.
+2. Insert one midpoint per interval along both axes over the same wall
+   extent. Recheck buildings, projection and street objects. The maximum
+   is 15 × 15 sites per attempt. Collapse identical pixel centers. A
+   blocked ray masks that center even if another ray is clear. Overlapping
+   3 × 3 neighborhoods can still correlate adjacent measurements.
+3. Stop with `lowResolution` when the unique centers do not outnumber the
+   original projected sites. Otherwise reapply the same pixel, edge and
+   shadow filters. Count blocked centers in the denominator. Require
+   eight retained centers and 45% of all unique centers. Record
+   `lowSupport` or `usable` once per attempted wall-image pair.
+4. Evaluate the ordinary observations plus usable retries with the same
+   position, date, color and material rules. Each image still gets at most
+   one vote per wall. For triple ranking, scale the dense retained fraction
+   to the original projected count, rounding up with a minimum of eight.
+   The report keeps raw counts separately. A new view can change which
+   triple wins or cause a formerly accepted wall to fail.
+
+In `regional-street-fronts/resampling.csv` each row describes one attempt.
+Join to `comparison.json` by sector, wallId and imageId. The `adaptive`
+and `trial` columns give the final wall decisions and repeat across
+views. Blank filter counts mean the grid stopped at the resolution gate.
+For wall totals, read `review.resampling` in the Actions summary or
+`details.json`. The `missing` and `checks` groups count unique retried
+walls with outcomes `gained`, `lost`, `both` and `neither` relative to
+adaptive acceptance. The priority group is a subset of checks. Only
+`views` counts individual attempts. A usable view alone cannot certify
+a color. Inspect both gains and losses before changing publication.
+
+The sealed `resampling.json` links to the comparison revision and records
+per-wall trial decisions and per-view counts. Resuming requires a matching
+plan. Collection derives eligible wall and image IDs from the original
+comparison and validates the retry receipts without reacquiring pixels.
+
+To audit eligibility on the batch 25 archive, run
+`PYTHONPATH=pipeline python pipeline/adaptive_tests/check_resampling_archive.py data/seed/comparison.json`.
+Of 96 borderline views, 30 lacked exposure context. The other 66 spanned
+55 images and 60 walls, including seven priorities. These are opportunities
+only. Actual retry outcomes require a new live acquisition.
 
 ## Comparing allocation strategies
 

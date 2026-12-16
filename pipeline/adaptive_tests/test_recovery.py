@@ -126,7 +126,7 @@ class Replay(unittest.TestCase):
         setup(job.survey.photos, "Camera", side_effect=lambda meta,*_:SimpleNamespace(c=np.array(
             [float(meta["id"])*3, 0., 2.])))
         setup(job.survey, "measure", return_value=[(0,np.ones(3),1.,40,.01)] if control else [])
-        def measure(cam, image, scene, blockers, stats, sites):
+        def measure(cam, image, scene, blockers, stats, sites, *, retry):
             sites[0] = dict(projected=40, retained=40)
             stats.update(neutralFallback=1, projected=40, retained=40)
             return [(0,np.ones(3),1.,40,.01)]
@@ -199,6 +199,11 @@ class Replay(unittest.TestCase):
         self.assertEqual(details["review"]["diagnostics"]["checks"],{"confirmed":1})
         self.assertEqual(details["review"]["historicalClippingReview"],[])
         paired = read(args.out/"comparison.json")
+        retry = read(args.out/"resampling.json")
+        self.assertEqual(retry["comparison"], paired["revision"])
+        self.assertEqual(retry["summary"], details["review"]["resampling"])
+        self.assertEqual(retry["sectors"], {self.sid:{}})
+        self.assertEqual(len((args.out/"resampling.csv").read_text().splitlines()), 1)
         self.assertEqual(paired["summary"], details["review"]["comparison"])
         self.assertEqual(paired["summary"]["checks"]["both"], 1)
         self.assertEqual(paired["sectors"], {self.sid:part["comparison"]})

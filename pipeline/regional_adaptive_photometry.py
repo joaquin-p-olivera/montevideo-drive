@@ -45,7 +45,7 @@ def white_balance(image):
     return np.ones(3), "neutralFallback"
 
 
-def sample_points(k, camera, scene):
+def sample_points(k, camera, scene, *, dense=False):
     """Use the established wall grid and roof clearance before testing street objects."""
     (idx, starts, ends, normals), _, heights, grounds, tree = scene
     i, a, b, n = idx[k], starts[k], ends[k], normals[k]
@@ -55,8 +55,13 @@ def sample_points(k, camera, scene):
     top = z + min(.75*heights[i], 30. if tall else 9.)
     points = []
     if top >= bottom+.4:
-        zs = np.linspace(bottom, top, int(np.clip((top-bottom)/.7,2,8)))
-        for t in np.linspace(.1,.9,int(np.clip(np.linalg.norm(b-a),3,8))):
+        rows = int(np.clip((top-bottom)/.7,2,8))
+        columns = int(np.clip(np.linalg.norm(b-a),3,8))
+        if dense:
+            # Keep the original nodes and insert one midpoint in every interval.
+            rows, columns = 2*rows-1, 2*columns-1
+        zs = np.linspace(bottom, top, rows)
+        for t in np.linspace(.1,.9,columns):
             xy = a+(b-a)*t + .05*n
             ray = LineString([camera.c[:2], xy+.25*n])
             block = max((grounds[j]+heights[j]+.3 for j in tree.query(ray, predicate="intersects")
@@ -77,6 +82,10 @@ def shadow_mask(rgb):
     if dark.sum() >= 3 and (match & (lum >= .9*light)).sum() >= 4:
         return dark
     return np.zeros(len(rgb),dtype=bool)
+
+
+def minimum(projected):
+    return max(photos.MIN_SAMPLES, int(np.ceil(.45*projected)))
 
 
 def sample(image, uv, blocked, sky, gain, stats):
@@ -100,12 +109,14 @@ def sample(image, uv, blocked, sky, gain, stats):
     stats["shadow"] += int(shade.sum())
     kept = rgb[~shade]
     stats["retained"] += len(kept)
-    if len(kept) < photos.MIN_SAMPLES or len(kept) < .45*len(uv):
+    if len(kept) < minimum(len(uv)):
         return None
     return photos.dominant(kept), len(kept), photos.brick_fraction(raw[~shade])
 
 
-def measure(camera, image, scene, obstacles, stats, sites=None):
+def measure(camera, image, scene, obstacles, stats, sites=None, *, retry=None):
+    if retry is not None and sites is None:
+        sites = {}
     gain, status = white_balance(image)
     stats[status] += 1
     if gain is None:
@@ -148,6 +159,8 @@ def measure(camera, image, scene, obstacles, stats, sites=None):
     for k, color, _, _ in seen:
         groups[idx[k]].append(color @ LUMA)
     reference = np.median([np.median(v) for v in groups.values()])
+    if retry is not None:
+        retry.run(camera, image, scene, obstacles, sites, sky, gain, reference)
     return [(k, color/(color @ LUMA), (color @ LUMA)/reference, count, brick)
             for k,color,count,brick in seen if distance[k] <= 45]
 

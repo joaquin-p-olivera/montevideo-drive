@@ -9,6 +9,7 @@ import tempfile
 import regional_adaptive_diagnostics as diagnostics
 import regional_adaptive_comparison as comparison
 import regional_adaptive_recovery as recovery
+import regional_adaptive_resampling as resampling
 import regional_adaptive_views as views
 import regional_archive
 import regional_campaign as campaign
@@ -56,7 +57,7 @@ def queue(index, prior, tiles, revision, limit, pages, ai_frames):
     rows.sort(key=order)
     scripts = [digest(Path(__file__).with_name("regional_"+name+".py").read_bytes())
                for name in ("adaptive", "adaptive_views", "adaptive_recovery", "adaptive_diagnostics", "adaptive_exchange",
-                            "adaptive_photometry", "adaptive_visibility", "adaptive_comparison",
+                            "adaptive_photometry", "adaptive_visibility", "adaptive_comparison", "adaptive_resampling",
                             "mapillary", "revisit_audit", "facade_ai",
                             "facade_ai_model", "facade_ai_rectified", "pbr_survey")]
     scripts.extend(digest(Path(__file__).with_name(name+".py").read_bytes()) for name in ("facade_photos", "facades"))
@@ -109,6 +110,7 @@ def validate_details(part, plan, previous):
 def validate_diagnostics(part, expected, targets, policy, limit):
     diagnostics.validate(part, expected, len(targets), policy, limit)
     comparison.validate(part, targets, policy)
+    resampling.validate(part)
 
 
 def collect(prior, owners, plan, parts, targets):
@@ -163,7 +165,12 @@ def publish(args, plan, before, prior, owners, parts, targets):
                                 "summary": summary, "sectors": sectors})
         campaign.atomic(dest/"comparison.json", paired)
         comparison.write_csv(dest/"comparison.csv", sectors)
-        review = {"comparison": summary, "worldRevision": args.revision, "plan": plan["revision"], "index": after["revision"],
+        trials = {sid: part["resampling"] for sid, part in parts.items()}
+        retry_summary = resampling.report(dest/"resampling.csv", sectors, trials)
+        campaign.atomic(dest/"resampling.json", campaign.seal({
+            "schemaVersion": 1, "comparison": paired["revision"], "summary": retry_summary, "sectors": trials}))
+        review = {"comparison": summary, "resampling": retry_summary,
+                  "worldRevision": args.revision, "plan": plan["revision"], "index": after["revision"],
                   "before": before["totals"], "after": after["totals"], "processed": len(parts),
                   "diagnostics": diagnostics.aggregate(reports, plan["search"]),
                   "historicalClippingReview": plan["historicalClippingReview"],
