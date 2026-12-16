@@ -2,7 +2,7 @@
 
 Use **Adaptive regional facade survey** on main with a complete index,
 observations from the same run, and the matching certified world archive.
-The defaults continue from [the 300-sector archive after the 12-sector pilot](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49833389697).
+The defaults continue from [the 300-sector archive after the priority pilot](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49852582889).
 The first pass over all owners must already have finished. These are
 inspection layers. Production geometry and appearance do not change.
 
@@ -32,19 +32,20 @@ inspection layers. Production geometry and appearance do not change.
 
 ## Photo recovery and color confidence
 
-Run 49833389697 added 27 measured colors to run 49814511158, reaching
-9,372 measured street segments out of 47,538. The queue includes 38,165
-missing colors and 7,728 limited colors. A measured wall without confirmed
-frontage stays protected. These counts are calculated from the inputs
-on every run. Use the first batch on main (`first=1`, `count=1`,
-`live=true`) to test the new allocation rule. Rebuild from the result
-before planning another independent pass.
+Run 49852582889 added 22 measured colors to run 49833389697 and
+corroborated two existing colors. There are 9,394 measured street
+segments out of 47,538. The queue includes 38,143 missing colors and
+7,741 limited colors. A measured wall without confirmed frontage stays
+protected. Rebuild the queue from each completed run.
 
-The pilot recorded 17 limited walls with feasible but unselected triples.
-At the default budgets the next batch includes all three affected owners
-(`x-15_y-11` with 8, `x-15_y-12` with 7 and `x-16_y-12` with 2).
-These are opportunities. The archived survey does not contain the
-rejected inventory and some frames may now be excluded by history.
+Of 17 priority walls in the pilot, 16 still had a feasible triple.
+Both allocations covered four and two were confirmed. The archive
+contains no rejected inventory, so only a fresh survey can measure
+the effect of exchanges. At the default budgets there are now 28
+eligible prior misses. Batch 1 has eight in `x-17_y-4`. Batch 25 has
+nine in `x-15_y-11` and eleven in `x-15_y-12`, including the twelve
+previously missed again. These two owners already advanced once.
+Use `count=1` and check the frozen queue before a live pilot.
 
 - Ordinary searches stop at 48 pages and depth four. A previously
   truncated inventory can use up to 96 pages by default and depth five.
@@ -66,8 +67,20 @@ rejected inventory and some frames may now be excluded by history.
   and initial pairs. Rank triples by additional priority walls per new
   frame before ordinary gain. Switch only for more priority walls with
   no drop in either predicted missing-wall pair count or total limited-wall
-  triple count. Individual walls can change. Only the winning selection
-  is downloaded. Actual calibrated samples still decide every result.
+  triple count. Individual walls can change. Actual calibrated samples
+  still decide every result.
+- If priority triples remain uncovered, try exchanging one to three
+  selected views for the same number of fresh views, including cameras
+  in the initial pairs. Prefer groups completing more missed walls per
+  incoming frame. Give distinct walls a turn before trying other groups
+  for the same walls. Test up to 16 distinct additions per round, with
+  at most three rounds. For each addition, score every equal-sized
+  removal set. At 24 images this means at most 2,024 sets per addition.
+  Keep the same pair and triple count floors at each step. A winning
+  exchange must increase priority coverage. Rank eligible results by
+  priority count, then missing-wall pairs, then total triples. Preserve
+  deterministic group and image order on ties. Download only the final
+  selection. The bounded search can miss a better combination.
 - A check uses three new calibrated images, each at least two metres from
   the others, within 90 days of each other, on or after the latest dated
   original source. Consider all measured frames (up to 48). Prefer
@@ -94,6 +107,44 @@ rejected inventory and some frames may now be excluded by history.
   `--offline-plan`. All non-code fields must still match. Live resumes
   require the identical plan including program hashes.
 
+## Comparing allocation strategies
+
+For owners with priority targets, read `tiles[].diagnostics.allocation`
+in `observations.json`. The ordinary selection is `baseline`. The second
+greedy selection is `preferred`. Its decision records `unavailable`,
+`alreadyCovered`, `sameSelection`, or the first applicable score test
+below. The two selections and all exchanges use one inventory.
+
+Each exchange round records addition counts by group size and groups
+equivalent outcomes by image, pair, triple and priority counts. No
+candidate IDs or camera metadata are needed to replay the arithmetic.
+
+| Decision | Meaning |
+|---|---|
+| `pairLoss` | Fewer missing walls with a sampled pair at least two metres apart. |
+| `tripleLoss` | Fewer limited walls with a feasible triple. |
+| `noPriorityGain` | Neither coverage count fell, but priority coverage did not increase. |
+| `lowerRank` | Eligible, but another exchange scored higher. |
+| `accepted` | One selection wins. Additional instances of the same score count as `tied` in the summary. |
+
+`stop` distinguishes no usable priority triple, full estimated coverage,
+no improving exchange in a round, and reaching the round limit. Resume
+and publication check the score decisions, number of removal sets and
+winning counts against the sector receipt.
+
+Use `review.diagnostics.allocation.beforeExchange` and `afterExchange`
+in `details.json` for the incremental comparison against the selector
+from #174. Both refer to the same priority sectors and the same number of
+images. The summary also counts decisions for each strategy. For actual
+corroborations use `review.diagnostics.priority.confirmed`. The control
+is never downloaded separately.
+
+Run the offline comparison with
+`python -m unittest discover -s pipeline/adaptive_tests -p test_exchange.py`.
+The fixed seed covers 450 synthetic inventories and budgets from 3 to 48
+images. The test enumerates support in the final selections independently
+of the exchange implementation.
+
 ## Diagnosing lost coverage
 
 Read `review.diagnostics` in `details.json` or the Actions job summary
@@ -111,9 +162,10 @@ retroactively.
 
 When priority targets are present, compare `review.diagnostics.priority`
 across the same batch. `planned` counts previous misses still eligible,
-`available` counts those with a triple in the bounded search or either
-retained selection, `baseline` and `selected` count estimated coverage
-before and after allocation. `confirmed` counts actual successful checks
+`available` counts those with a triple found during inventory search or
+when scoring complete allocations. `baseline` and `selected` count
+estimated coverage before prioritization and after exchanges.
+`confirmed` counts actual successful checks
 on the planned walls. Full 3-D sampling can find walls missed by estimated
 visibility. Only the latter measurement can raise confidence.
 

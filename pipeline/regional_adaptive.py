@@ -54,7 +54,7 @@ def queue(index, prior, tiles, revision, limit, pages, ai_frames):
 
     rows.sort(key=order)
     scripts = [digest(Path(__file__).with_name("regional_"+name+".py").read_bytes())
-               for name in ("adaptive", "adaptive_views", "adaptive_recovery", "adaptive_diagnostics",
+               for name in ("adaptive", "adaptive_views", "adaptive_recovery", "adaptive_diagnostics", "adaptive_exchange",
                             "revisit_audit", "facade_ai", "facade_ai_model", "facade_ai_rectified",
                             "pbr_survey")]
     ids = [r["id"] for r in rows]
@@ -119,7 +119,7 @@ def collect(prior, owners, plan, parts, targets):
                 and fresh.keys() <= targets[sid] and not checks.keys() & fresh.keys(),
                 "Invalid recovery receipt")
         expected = {w["wallId"] for w in previous.get(sid, [])} & targets[sid]
-        diagnostics.validate(part, expected, len(targets[sid]), policy)
+        diagnostics.validate(part, expected, len(targets[sid]), policy, plan["photoLimit"])
         recovery.validate(previous.get(sid, []), fresh, set(report["analyzedIds"]))
         checks.update(fresh)
     if checks:
@@ -214,7 +214,8 @@ def run(args):
             known = {w["wallId"] for w in previous.get(sid, [])}
             if saved:
                 validate_details(saved, plan, known)
-                diagnostics.validate(saved, known & targets[sid], len(targets[sid]), plan["search"][sid])
+                diagnostics.validate(saved, known & targets[sid], len(targets[sid]),
+                                     plan["search"][sid], plan["photoLimit"])
                 continue
             try:
                 data = views.scan(args.world, tiles, owners, sid, plan, token, previous.get(sid, []),
@@ -222,7 +223,8 @@ def run(args):
                 part = campaign.seal({"campaign": plan["revision"], **data})
                 campaign.validate_part(part, plan, sid, owners)
                 validate_details(part, plan, known)
-                diagnostics.validate(part, known & targets[sid], len(targets[sid]), plan["search"][sid])
+                diagnostics.validate(part, known & targets[sid], len(targets[sid]),
+                                     plan["search"][sid], plan["photoLimit"])
                 campaign.atomic(state/(sid+".json"), part)
                 logging.info("Saved %s with %d new observations", sid, part["report"]["newSegments"])
             except (RuntimeError, OSError, ValueError, TypeError, KeyError) as exc:

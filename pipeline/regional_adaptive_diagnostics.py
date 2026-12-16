@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 from itertools import combinations
 import math
 
+import regional_adaptive_exchange as exchange
 import regional_adaptive_recovery as recovery
 from regional_world import require
 
@@ -22,6 +23,7 @@ class Trace:
     def __init__(self):
         self.photos = Counter()
         self.priority = {}
+        self.allocation = {}
         self.candidates = defaultdict(list)
         self.positions = {}
         self.dates = {}
@@ -80,13 +82,14 @@ def missing_reason(samples, accepted):
     return "colorRejected"
 
 
-def validate(part, expected, total, policy=None):
+def validate(part, expected, total, policy=None, limit=48):
     """Reject incomplete or inconsistent counters on both resume and publication."""
     report = part["report"]
     data = report["diagnostics"]
     photos, missing, checks = (data[k] for k in ("photos", "missing", "checks"))
     priority = (policy or {}).get("priority", [])
     require(("priority" in data) == bool(priority), "Missing or unexpected priority diagnostics")
+    require(("allocation" in data) == bool(priority), "Missing or unexpected allocation diagnostics")
     if priority:
         stats = data["priority"]
         # A notSelected check had a bounded candidate but no selected triple.
@@ -96,6 +99,7 @@ def validate(part, expected, total, policy=None):
                 and 0 <= stats["baseline"] <= stats["selected"] <= stats["available"] <= len(priority)
                 and stats["selected"] + missed <= stats["available"]
                 and (report["selected"] >= 3 or not stats["selected"]), "Invalid priority diagnostics")
+        exchange.validate(report, total-len(expected), len(priority), limit)
     for counts, allowed in ((photos, FILTERS | ANALYZED | {"skipped"}), (missing, MISSING)):
         require(counts.keys() <= allowed and all(type(n) is int and n >= 0 for n in counts.values()),
                 "Invalid diagnostic counters")
@@ -118,6 +122,7 @@ def aggregate(reports, policies=None):
     for report in reports:
         data = report["diagnostics"]
         if "priority" in data:
+            exchange.summarize(result.setdefault("allocation", {}), data["allocation"])
             priority = policies[report["tile"]]["priority"]
             totals = result.setdefault("priority", Counter())
             totals.update({k:data["priority"][k] for k in ("available", "baseline", "selected")})
