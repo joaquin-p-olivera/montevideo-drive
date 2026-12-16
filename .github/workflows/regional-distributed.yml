@@ -108,7 +108,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.source_matrix) }}
     env:
       SHEET: ${{ matrix.id }}
-      PRIOR_SOURCE_RUN: ${{ inputs.prior_source_run || inputs.prior_run || inputs.baseline_run || '49661494621' }}
+      PRIOR_SOURCE_RUN: ${{ inputs.prior_source_run || inputs.prior_run || (github.event_name == 'pull_request' && github.head_ref == 'feature/de-growth-300' && '49708031514') || inputs.baseline_run || '49661494621' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -161,7 +161,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       SHARD: ${{ matrix.id }}
-      PRIOR_RUN: ${{ inputs.prior_run || '' }}
+      PRIOR_RUN: ${{ inputs.prior_run || (github.event_name == 'pull_request' && github.head_ref == 'feature/de-growth-300' && '49708031514') || '' }}
     steps:
       - uses: actions/checkout@v4
         with:

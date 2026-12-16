@@ -86,7 +86,17 @@ and the [municipal selection](https://github.com/joaquin-p-olivera/montevideo-dr
 from 240 surveyed cells. The reviewed input window is -32 -8 -8 2.
 The target and workload in architecture/growth-300 preserve 47 existing
 package revisions and allocate 100 fresh cores from 143 eligible cells.
-The first plan uses 13 new rectangles and 21 distinct LAZ sources. The
+The [first run](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49708031514)
+used 13 new rectangles and 21 distinct LAZ sources. No street props
+could be placed in x-27_y-4. The adjacent x-25_y-4 also conflicted with
+frozen references in x-25_y-5. The revised boundary replaces x-27_y-3
+and x-27 through x-25 at y=-4 with x-28 and x-27 at y=0,1. All four
+replacements passed the municipal survey. Repartitioning the remaining
+conflicts at x-14, x-15, x-17 and x-22 puts both sides of those boundaries in
+the same reconstruction context. The revised plan uses 14 new rectangles
+and 22 LAZ sources. Six unchanged rectangles can reuse validated
+worker artifacts. To reproduce this recovery manually, set prior_run
+to 49708031514 while its artifacts are available. The
 combined footprint is 19.6608 km². Source receipts, publication, seam
 validation and restoration use the same distributed pipeline as inland-200.
 For older targets supply the matching baseline and source run explicitly.
