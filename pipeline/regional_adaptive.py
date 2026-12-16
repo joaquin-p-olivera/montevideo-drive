@@ -1,0 +1,183 @@
+"""Queue, scan and merge bounded Mapillary revisits of an indexed world."""
+import argparse
+from collections import Counter
+import logging
+import os
+from pathlib import Path
+import tempfile
+
+import regional_adaptive_views as views
+import regional_archive
+import regional_campaign as campaign
+import regional_facades
+import regional_fronts
+import regional_mapillary as survey
+import regional_revisit as revisit
+import regional_revisit_audit as audit
+from regional_world import digest, encoded, read, require
+
+
+def queue(index, prior, tiles, revision, limit, pages, ai_frames):
+    require(1 <= pages <= 128 and (ai_frames == 0 or 2 <= ai_frames <= min(24, limit)), "Invalid search budget")
+    before, source, targets, _ = revisit.plan(index, prior, tiles, revision, limit, 0, 1)
+    history = {r["tile"]: r for r in prior["tiles"]}
+    passes = {sid: history[sid].get("adaptivePass", 0) for sid in history}
+    rows = sorted(source["owners"], key=lambda r: (passes[r["id"]], not r["refine"],
+                                                   -r["targets"], r["id"]))
+    scripts = [digest(Path(__file__).with_name("regional_"+name+".py").read_bytes())
+               for name in ("adaptive", "adaptive_views", "facade_ai", "facade_ai_model",
+                            "facade_ai_rectified", "pbr_survey")]
+    ids = [r["id"] for r in rows]
+    plan = campaign.seal({"schemaVersion": 1, "kind": "adaptive-revisit", "worldRevision": revision,
+                          "sourcePlan": source["revision"], "scripts": scripts, "photoLimit": limit,
+                          "pageLimit": pages, "aiFrames": ai_frames, "passes": passes, "owners": rows,
+                          "batches": [ids[i:i+12] for i in range(0, len(ids), 12)]})
+    return before, plan, targets
+
+
+def select(plan, first, count):
+    batches = plan["batches"]
+    require(1 <= first <= len(batches) and 1 <= count <= len(batches)-first+1, "Invalid batch range")
+    return [sid for batch in batches[first-1:first-1+count] for sid in batch]
+
+
+def load_fronts(index, sid):
+    data = read(index/(sid+".json"))
+    return {w["wallId"]: w for b in data["buildings"] for w in b["fronts"]}
+
+
+def validate_details(part, plan, previous):
+    stats = part["report"]
+    search = stats["search"]
+    require(0 <= stats["inferences"] <= min(plan["aiFrames"], stats["analyzed"])
+            and 1 <= search["pages"] <= plan["pageLimit"] and search["unresolved"] >= 0
+            and bool(search["unresolved"]) == stats["truncated"], "Invalid inventory receipt")
+    fresh = {w["wallId"]: w for w in part["walls"] if w["wallId"] not in previous}
+    require(fresh.keys() == part["details"].keys() and stats["newSegments"] == len(fresh),
+            "Wrong detail coverage")
+    for wid, values in part["details"].items():
+        sources = {s["imageId"] for s in fresh[wid]["sources"]}
+        material = values["material"]
+        if material["status"] == "candidate":
+            require(material["kind"] == fresh[wid]["estimatedMaterial"]
+                    and len(set(material["imageIds"])) == 2 and set(material["imageIds"]) <= sources,
+                    "Unsupported material")
+        else:
+            require(material["status"] == "review", "Invalid material status")
+        for hit in values.get("streetFacingCandidates", []):
+            require(hit["kind"] in ("window", "door", "balcony") and hit["status"] == "candidate"
+                    and len(set(hit["imageIds"])) == 2 and set(hit["imageIds"]) <= sources
+                    and hit["baselineM"] >= 2 and hit["iou"] >= .45
+                    and views.ai.plausible(hit["kind"], hit["rectM"]), "Unsupported detail")
+
+
+def publish(args, plan, before, prior, owners, parts, targets):
+    old = {w["wallId"] for w in prior["walls"]}
+    for part in parts.values():
+        validate_details(part, plan, old)
+    result = revisit.collect(prior, owners, parts, set(parts), targets, revisit.excluded_images(prior))
+    require(not args.out.exists(), "Choose a new output folder")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=args.out.parent) as tmp:
+        dest = Path(tmp)/"output"
+        dest.mkdir()
+        campaign.atomic(dest/"observations.json", result)
+        after, _ = regional_fronts.build(args.world, args.revision, args.cache, dest/"index", result)
+        original = {t["id"]: t for t in before["tiles"]}
+        for tile in after["tiles"]:
+            sid = tile["id"]
+            prev = original[sid]
+            require(tile["fronts"] == prev["fronts"] and tile["measuredTints"] >= prev["measuredTints"]
+                    and (sid in parts or tile == prev), "Front regression")
+        evidence = audit.audit(prior, dest)
+        reports = [p["report"] for p in parts.values()]
+        details = {wid: row for part in parts.values() for wid, row in part["details"].items()}
+        review = {"worldRevision": args.revision, "plan": plan["revision"], "index": after["revision"],
+                  "before": before["totals"], "after": after["totals"], "processed": len(parts),
+                  "inferences": sum(t["inferences"] for t in reports),
+                  "pages": sum(t["search"]["pages"] for t in reports),
+                  "analyzed": sum(t["analyzed"] for t in reports),
+                  "distinctImages": len({key for t in reports for key in t["analyzedIds"]}),
+                  "truncated": sorted(t["tile"] for t in reports if t["truncated"]),
+                  "materialStatus": Counter(v["material"]["status"] for v in details.values()),
+                  "neuralCandidates": Counter(h["kind"] for v in details.values()
+                                              for h in v.get("streetFacingCandidates", []))}
+        campaign.atomic(dest/"evidence.json", evidence)
+        # Keep reviewed evidence from earlier passes even for revisited owners.
+        old_details = args.index.parent/"details.json"
+        if old_details.exists():
+            prior_details = read(old_details)
+            require(prior_details["revision"] == digest(encoded({
+                    k: v for k, v in prior_details.items() if k != "revision"}))
+                    and prior_details["review"]["index"] == before["revision"]
+                    and prior_details["walls"].keys() <= old
+                    and not details.keys() & prior_details["walls"].keys(), "Stale detail evidence")
+            details.update(prior_details["walls"])
+        campaign.atomic(dest/"details.json", campaign.seal({"review": review, "walls": details}))
+        campaign.atomic(dest/"queue.json", plan)
+        logging.info("Coverage %s", review)
+        dest.rename(args.out)
+
+
+def run(args):
+    regional_archive.verify_world(args.world, args.revision)
+    root = read(args.world/"world.json")
+    owners = regional_facades.owned(root, args.world)
+    tiles = {t["id"]: t for t in root["tiles"]}
+    prior = read(args.observations)
+    previous = survey.previous(prior, args.revision, owners)
+    before, plan, targets = queue(args.index, prior, tiles, args.revision, args.limit, args.pages, args.ai_frames)
+    chosen = select(plan, args.first, args.count)
+    require(not args.expected or args.expected == plan["revision"], "Plan changed between jobs")
+    state = args.state/plan["revision"]
+    if args.action == "plan":
+        campaign.atomic(args.out/"queue.json", plan)
+        return
+    if args.action == "scan":
+        require(0 <= args.shard < args.shards <= 8, "Invalid shard")
+        token = os.environ.pop("MAPILLARY_ACCESS_TOKEN", None)
+        require(token, "Missing Mapillary credential")
+        if args.resume:
+            require(state.is_dir(), "Mismatched resume plan")
+        campaign.atomic(state/"plans"/f"{args.shard}.json", plan)
+        detector = views.ai.Detector(args.model) if args.ai_frames else None
+        excluded = revisit.excluded_images(prior)
+        failures = []
+        for sid in chosen[args.shard::args.shards]:
+            saved = campaign.checkpoint(state, plan, sid, owners)
+            if saved:
+                validate_details(saved, plan, {w["wallId"] for w in previous.get(sid, [])})
+                continue
+            try:
+                data = views.scan(args.world, tiles, owners, sid, plan, token, previous.get(sid, []),
+                                  targets[sid], excluded, load_fronts(args.index, sid), detector)
+                part = campaign.seal({"campaign": plan["revision"], **data})
+                campaign.validate_part(part, plan, sid, owners)
+                validate_details(part, plan, {w["wallId"] for w in previous.get(sid, [])})
+                campaign.atomic(state/(sid+".json"), part)
+                logging.info("Saved %s with %d new observations", sid, part["report"]["newSegments"])
+            except (RuntimeError, OSError, ValueError, TypeError, KeyError) as exc:
+                logging.warning("Failed sector %s (%s)", sid, type(exc).__name__)
+                failures.append(sid)
+        require(not failures, f"Incomplete owners: {failures}")
+        return
+    parts = {sid: campaign.checkpoint(state, plan, sid, owners) for sid in chosen}
+    missing = [sid for sid, part in parts.items() if not part]
+    require(not missing, f"Incomplete checkpoints: {missing}")
+    publish(args, plan, before, prior, owners, parts, targets)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["plan", "scan", "collect"])
+    for name in ("world", "observations", "index", "state", "out"):
+        parser.add_argument("--"+name, type=Path, required=True)
+    for name, default in (("limit", 24), ("pages", 48), ("first", 1), ("count", 1),
+                          ("shard", 0), ("shards", 1), ("ai-frames", 0)):
+        parser.add_argument("--"+name, type=int, default=default)
+    parser.add_argument("--model", type=Path)
+    parser.add_argument("--revision", required=True)
+    parser.add_argument("--expected")
+    parser.add_argument("--resume", action="store_true")
+    logging.basicConfig(level=logging.INFO)
+    run(parser.parse_args())
