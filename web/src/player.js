@@ -1,3 +1,4 @@
+import { loadPhysicsModule } from './physics-mode.mjs';
 import { nextCarSpeed } from './car-speed.mjs';
 import { RollingWheels } from './rolling-wheels.js';
 import { wheelPose } from './wheel-contact.js';
@@ -98,9 +99,6 @@ export class Car {
     this.ground = ground;
     this.pos = new THREE.Vector2();
     this.axles=model?.axles;
-    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('physics') === 'rapier') {
-      this.loadPilot();
-    }
     this.z = 0;
     this.heading = 0;
     this.v = 0;
@@ -153,7 +151,8 @@ export class Car {
     try {
       const url = new URL('./rapier-pilot.mjs', document.baseURI);
       url.searchParams.set('v', window.BUILD_ID || 'dev');
-      const pilot = await import(url.href);
+      const pilot = await loadPhysicsModule(() => import(url.href));
+      // The module is available before any WASM world is created.
       this.drive = await pilot.start(this.ground, this.axles);
       status.physics = 'rapier';
     } catch (error) {

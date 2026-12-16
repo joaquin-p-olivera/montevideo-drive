@@ -1,3 +1,4 @@
+import { useRapier } from './physics-mode.mjs';
 import { solanoWalk } from './solano-walk.js';
 import { roadSampler } from './wheel-contact.js';
 import { treeTextures } from './tree-textures.js';
@@ -457,6 +458,10 @@ async function main() {
   const tallest = city.buildings.reduce((best, b, i) => (b[1] > best.h ? { h: b[1], i } : best), { h: 0, i: 0 });
   const T = city.tallest || { x: 0, y: 250, top: 40 };
   drone.place(T.x + 160, T.y - 520, 75, T.x, T.y, T.top * 0.5);
+
+  // Settle the controller before enabling input, including the test hooks.
+  if (useRapier(params, IS_MOBILE)) await car.loadPilot();
+  else document.documentElement.dataset.physics = 'js';
 
   const ui = {
     mode: document.getElementById('btn-mode'), time: document.getElementById('time'), timeLabel: document.getElementById('time-label'),
