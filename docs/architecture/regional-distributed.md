@@ -78,3 +78,20 @@ are repartitioned into seven smaller/shared-context rectangles (32 cores);
 the same twenty LAZ source sheets can be recovered from the previous run.
 No footprint, ownership or surface threshold is relaxed. The repair is
 subject to the same full composition, Chromium and archive certification.
+
+## Growth to 300 cores
+
+The growth-300 default uses the [200-sector backup](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49661494621)
+and the [municipal selection](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49706405144)
+from 240 surveyed cells. The reviewed input window is -32 -8 -8 2.
+The target and workload in architecture/growth-300 preserve 47 existing
+package revisions and allocate 100 fresh cores from 143 eligible cells.
+The first plan uses 13 new rectangles and 21 distinct LAZ sources. The
+combined footprint is 19.6608 km². Source receipts, publication, seam
+validation and restoration use the same distributed pipeline as inland-200.
+For older targets supply the matching baseline and source run explicitly.
+
+The GIS and facade review layers have their own revision checks. Do not
+relabel measurements from a 200-sector world as a 300-sector survey.
+Refresh the front index and verify ownership and wall identities first.
+Lighting, navigation, collisions and hand-built Buceo assets are unchanged.
