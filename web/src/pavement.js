@@ -49,7 +49,7 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
       uniform sampler2D uDrive;
       uniform sampler2D uContact, uFractures, uPolish;
       uniform vec2 uStreetSize;
-      uniform float uWet, uMirrorWeight;
+      uniform float uWear, uWet, uMirrorWeight;
       uniform sampler2D uAggregate, uDrainage, uRoadMirror;
       uniform mat4 uRoadProjection;
       uniform vec4 uRoadPlane;
@@ -115,6 +115,15 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.092,.077,.059),.63*bedding);
           diffuseColor.rgb*=mix(vec3(1.),vec3(.68,.73,.55),dampJoint);
           relief-=.0028*worn+.007*bedding;
+          // Replaced groups of tiles keep the original joints. A faint
+          // edge on the older side reveals the bedding, even in shade.
+          float lot=aggregateHash(floor(cell/vec2(4.,3.)));
+          float relaid=smoothstep(.73,.84,lot)*nearby*uWear;
+          float scaleLoss=nearby*smoothstep(.13,.42,grit+.37*tile)*uWear;
+          diffuseColor.rgb*=mix(vec3(1.),vec3(1.15,1.18,1.21),relaid);
+          diffuseColor.rgb*=1.-scaleLoss*(.16+.34*worn);
+          roughnessFactor=clamp(roughnessFactor+.065*scaleLoss-.12*relaid,.46,1.);
+          relief-=.0031*scaleLoss*worn;
           film=max(film,.48*uWet*dampJoint);
           diffuseColor.rgb*=1.+.13*worn-.26*groove*chipped;
         }
@@ -228,6 +237,21 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
           diffuseColor.rgb *= (1.-.20*track)*mix(vec3(1.),vec3(1.08,.96,.84),stain*.45);
           roughnessFactor-=.18*track;
           relief-=.0018*track;
+          // Older binder oxidises between tyre paths. Use the actual
+          // carriageway and travel directions, never a screen-space stripe.
+          float aged=uWear*smoothstep(-.26,.28,-margin+.12*stone);
+          float polish=uWear*smoothstep(.08,.79,track)*(1.-.66*binder);
+          float tar=uWear*clamp(seal*(.78+.46*grit)+.48*ravel,0.,1.);
+          diffuseColor.rgb*=mix(vec3(1.),vec3(1.12,1.02,.93),uWear);
+          diffuseColor.rgb*=1.+.17*aged-.29*polish-.32*tar;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.094,.084),.13*aged*(1.-track));
+          roughnessFactor+=.065*aged-.13*polish-.17*tar;
+          relief+=.0016*tar-.0011*polish;
+          // Washed-out gravel where gutter deposits meet a worn tyre
+          // track. Keep the physical road plane unchanged.
+          float gritLine=uWear*gutter*(1.-channel)*smoothstep(.09,.39,stone+.28*grain);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.27,.215,.157),.43*gritLine);
+          relief+=.0016*gritLine;
         ` : ''}
         relief -= .006*crack;
         roughnessFactor = clamp(roughnessFactor+.15*crack-.13*stain,.46,1.);
@@ -241,6 +265,9 @@ export function pavementFinish(material, kind, contact, fractures, size, polish 
         ${paint ? `
           float flake = smoothstep(.12,.41,grain+grit*.56+pavingPatch*.31);
           diffuseColor.rgb *= .87-.65*flake;
+          float thinPaint=uWear*smoothstep(.019,.31,grit+.43*pavingPatch);
+          diffuseColor.rgb*=1.-.29*thinPaint;
+          roughnessFactor+=.054*thinPaint;
 
         ` : ''}
       `}
