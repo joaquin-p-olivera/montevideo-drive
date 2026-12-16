@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 import numpy as np
 from shapely import box
 
+import regional_adaptive_diagnostics as diagnostics
 import regional_adaptive_recovery as recovery
 import regional_facade_ai as ai
 import regional_facade_ai_rectified as rectified
@@ -132,8 +133,10 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     checks = {k: old[wid] for k, wid in focus.items() if wid in old}
     policy = plan.get("search", {}).get(sid, {"pages": plan["pageLimit"], "depth": 4})
     images, coverage = inventory(bounds, token, policy["pages"], policy["depth"])
+    trace = diagnostics.Trace()
     keys, paired = revisit.select(images, excluded, nearby, (indices, a[indices], b[indices], normals[indices]),
-                                  scene[-1], plan["photoLimit"], checks, policy.get("retry", False))
+                                  scene[-1], plan["photoLimit"], checks, policy.get("retry", False), trace)
+    trace.photos["notSelected"] = len(trace.positions)-len(keys)
     frames = {}
     skipped, observations, neural = Counter(), defaultdict(list), defaultdict(list)
     analyzed = []
@@ -151,6 +154,7 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
         analyzed.append(key)
         day = recovery.capture_day(meta.get("captured_at"))
         calibrated = bool(meta.get("computed_rotation"))
+        hit_missing = hit_check = False
         for k, chroma, rel, samples, brick in survey.measure(cam, image, scene):
             if k not in focus:
                 continue
@@ -158,6 +162,8 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
             row = {"id": key, "xy": cam.c[:2], "chroma": chroma, "rel": rel, "samples": samples,
                    "brick": brick, "date": day, "captured_at": meta.get("captured_at"), "rotation": calibrated}
             observations[k].append(row)
+            hit_missing |= k not in checks
+            hit_check |= k in checks
             if k in checks or day is None or not calibrated:
                 continue
             wall = fronts[wid]
@@ -173,11 +179,19 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
             if detector is not None:
                 row["mask"] = mask
                 frames[key] = (cam, image, day)
+        if hit_missing:
+            trace.photos["both" if hit_check else "missingOnly"] += 1
+        else:
+            trace.photos["checkOnly" if hit_check else "noTargetSamples"] += 1
+    trace.photos["skipped"] = sum(skipped.values())
     require(not keys or analyzed or set(skipped) <= {"unsupported-camera", "calibration", "unknown-ground"},
             "No usable downloads")
-    confirmed = {}
+    confirmed, reasons = {}, {}
     for k, wall in checks.items():
-        rows = recovery.receipt(wall, observations.pop(k, []))
+        reason, rows = recovery.assess(wall, observations.pop(k, []))
+        if reason == "insufficientSamples":
+            reason = trace.shortfall(k, wall, keys, analyzed)
+        reasons[focus[k]] = reason
         if rows:
             confirmed[focus[k]] = rows
     roads = survey.road_index(root, tiles, tile)
@@ -210,7 +224,10 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     for wid, group in neural.items():
         if wid in details:
             details[wid]["streetFacingCandidates"] = ai.consensus(group)
-    stats = {"tile": sid, "adaptivePass": plan["passes"][sid]+1, "inventory": len(images),
+    missing = Counter(diagnostics.missing_reason(observations.get(k, []), wid in accepted)
+                      for k, wid in focus.items() if k not in checks)
+    stats = {"tile": sid, "diagnostics": {"photos": dict(trace.photos), "missing": dict(missing),
+                                          "checks": reasons}, "adaptivePass": plan["passes"][sid]+1, "inventory": len(images),
              "search": coverage, "inferences": len(selected), "pairedWalls": len(paired_walls),
              "wallsWithHits": len(neural), "truncated": bool(coverage["unresolved"]), "pairedTargets": paired,
              "confirmedColors": len(confirmed), "limitedTargets": len(checks),

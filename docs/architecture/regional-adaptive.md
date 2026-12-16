@@ -2,7 +2,7 @@
 
 Use **Adaptive regional facade survey** on main with a complete index,
 observations from the same run, and the matching certified world archive.
-The defaults continue from [the complete 300-sector pass](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49796103108).
+The defaults continue from [the complete 300-sector pass](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49814511158).
 The first pass over all owners must already have finished. These are
 inspection layers. Production geometry and appearance do not change.
 
@@ -30,14 +30,14 @@ inspection layers. Production geometry and appearance do not change.
 
 ## Photo recovery and color confidence
 
-The December 2026 baseline has 7,865 measured street segments out of
-47,538. Its next queue includes 39,672 missing colors and 6,518 limited
-colors. A previously measured wall without confirmed frontage stays
-protected. These counts are calculated from the inputs on every run.
-For a first live recovery on main, choose batches 1 and 2 together
-(`first=1`, `count=2`, `live=true`). They contain the 18 previously
-truncated sectors and six other owners. Compare `details.json` before and
-after. Rebuild the queue from the result before planning further work.
+Run 49814511158 has 9,345 measured street segments out of 47,538.
+The next queue includes 38,192 missing colors and 7,703 limited colors.
+A measured wall without confirmed frontage stays protected. These counts
+are calculated from the inputs on every run. For a live diagnostic pilot
+on main, use the first batch (`first=1`, `count=1`, `live=true`). It
+includes all five previously truncated sectors. Review the results before
+committing to a larger survey. Rebuild the queue from the result before
+planning another independent pass.
 
 - Ordinary searches stop at 48 pages and depth four. A previously
   truncated inventory can use up to 96 pages by default and depth five.
@@ -48,15 +48,23 @@ after. Rebuild the queue from the result before planning further work.
   start with pairs for missing segments, using up to half the budget and
   leaving room for a triple. Reuse those views to find triples for limited
   tints. On retries, try triples for missing segments too. Fill any spare
-  capacity with more pairs. Dense sequences contribute at most 16
-  candidate cameras per wall to the triple search.
+  capacity with more pairs. For dense inventories, retain the 16 evenly
+  sampled candidates and up to 16 extra independent triples of adjacent
+  captures in date and position order. This protects short bursts that
+  uniform sampling might otherwise split. The download cap is unchanged.
 - A check uses three new calibrated images, each at least two metres from
   the others, within 90 days of each other, on or after the latest dated
-  original source. Select the first eligible triple in descending date,
-  position and ID order before testing its color. Require high confidence
+  original source. Consider all measured frames (up to 48). Prefer
+  the latest eligible capture, then the strongest minimum clean sample
+  count and the largest total sample count. Break ties by the oldest
+  capture date in the triple and image IDs. Test color only once. Require
+  high confidence
   from the existing estimator, a per-channel chromaticity range at most
   0.06, the same material, and at most 0.06 absolute channel drift in
-  both normalized RGB and the final sRGB tint.
+  both normalized RGB and the final sRGB tint. Reject excess drift hidden
+  by clipping a channel to 1.0. List affected historical wall IDs in
+  `historicalClippingReview` in the plan and the review. Keep previously
+  published observations intact.
 - `observations.json` keeps the original walls unchanged. `colorChecks`
   records successful checks by wall ID with sample statistics, dates,
   image IDs and relative camera offsets. The index raises the confidence
@@ -69,6 +77,44 @@ after. Rebuild the queue from the result before planning further work.
   using their pinned original plan digest. Only read-only replay can use
   `--offline-plan`. All non-code fields must still match. Live resumes
   require the identical plan including program hashes.
+
+## Diagnosing lost coverage
+
+Read `review.diagnostics` in `details.json` or the Actions job summary
+for the current pass. Each sector stores its last results in
+`observations.json` under `tiles[].diagnostics`. Untouched owners keep
+their prior report. Older runs cannot provide missing rejection reasons
+retroactively.
+
+| Field | Unit and interpretation |
+|---|---|
+| `photos` | One outcome per unique inventory ID within a sector. History, location, context, heading and visibility filters come first. Visible images outside the selected set are `notSelected`. Downloads or cameras that fail are `skipped`. Analyzed frames contribute samples to missing walls, checks, both, or neither. |
+| `skipped` | Breakdown of the skipped subset from each sector's existing `skipped` counters. Do not add these to the inventory count. |
+| `missing` | One outcome per missing target. Distinguishes no samples, a single view, insufficient separation, color rejection and successful measurement. |
+| `checks` | One outcome per limited target. Sector records map wall IDs to outcomes. The review counts outcomes across processed owners. |
+
+For a failed check, inspect available views and dates first. If fewer
+than three samples reach a wall, use the heading and visibility estimates
+to distinguish too few visible frames, date or spacing constraints,
+unselected triples, failed downloads and insufficient projected samples.
+`boundedSearch` means the dense inventory search could not establish a
+triple. It cannot rule out other combinations. These are estimates and
+do not establish physical occlusion. Actual measurements take priority.
+
+With three or more samples, the first failed check identifies calibration,
+dates, camera separation, evidence validity, chromaticity range, trusted
+color, spread, material agreement or RGB/tint drift. `clippedRGB` flags
+a difference hidden by saturation. Each wall receives one outcome even
+if several tests could fail. Collection verifies counts against planned
+targets, inventory, analyzed IDs and the accepted evidence.
+
+Reproduce the PR sensitivity check without network access using
+`PYTHONPATH=pipeline python pipeline/adaptive_tests/check_color_archive.py data/prior/observations.json`.
+It evaluates each archived triple, then adds a same-day independent view
+with eight samples and a red shift, then tests a separate scenario with
+all three original views shifted. The red shift is 0.16 with green adjusted
+to preserve luminance. Synthetic samples stay in memory. This measures
+sensitivity to those perturbations, not accuracy or live survey yield.
 
 ## Evidence
 

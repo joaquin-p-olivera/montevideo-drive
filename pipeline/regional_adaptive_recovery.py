@@ -20,16 +20,43 @@ def latest(wall):
     return max(s["capturedDateUTC"] or "" for s in wall["sources"])
 
 
-def triples(keys, positions, dates, since):
-    """Bound dense sequences and prefer recent independent locations, before seeing color."""
+def independent(group, positions, dates):
+    return (dates[group[0]]-dates[group[-1]]).days <= 90 and all(
+        math.dist(positions[a], positions[b]) >= 2 for a,b in combinations(group, 2))
+
+
+def triples(keys, positions, dates, since, *, inventory=False):
+    """Keep temporal neighbors that uniform thinning can split across years."""
     ordered = sorted((k for k in keys if dates[k] and dates[k].isoformat() >= since),
                      key=lambda k: (dates[k], tuple(positions[k]), k), reverse=True)
-    if len(ordered) > 16:
-        ordered = [ordered[round(i*(len(ordered)-1)/15)] for i in range(16)]
+    if inventory and len(ordered) > 16:
+        # Keep the original spatial spread plus up to 16 recent valid runs.
+        # This is linear in the inventory after sorting, not cubic.
+        spread = [ordered[round(i*(len(ordered)-1)/15)] for i in range(16)]
+        extra = 0
+        for group in zip(ordered, ordered[1:], ordered[2:]):
+            if independent(group, positions, dates) and not all(k in spread for k in group):
+                yield group
+                extra += 1
+                if extra == 16:
+                    break
+        ordered = spread
     for group in combinations(ordered, 3):
-        if (dates[group[0]]-dates[group[-1]]).days <= 90 and all(
-                math.dist(positions[a], positions[b]) >= 2 for a,b in combinations(group, 2)):
+        if independent(group, positions, dates):
             yield group
+
+
+def no_triple(keys, dates, since):
+    """Describe the first failed time or position test after a triple search."""
+    dated = sorted(dates[k] for k in keys if dates[k])
+    if len(dated) < 3:
+        return "missingDate"
+    recent = [d for d in dated if d.isoformat() >= since]
+    if len(recent) < 3:
+        return "olderThanSource"
+    if not any((b-a).days <= 90 for a,b in zip(recent, recent[2:])):
+        return "dateWindow"
+    return "cameraSpacing"
 
 
 def supplement(images, positions, visible, earliest, chosen, limit):
@@ -43,7 +70,7 @@ def supplement(images, positions, visible, earliest, chosen, limit):
     dates = {key: capture_day(images[key].get("captured_at")) for key in positions}
     groups = defaultdict(set)
     for k, keys in options.items():
-        for group in triples(keys, positions, dates, earliest[k]):
+        for group in triples(keys, positions, dates, earliest[k], inventory=True):
             groups[group].add(k)
     covered = set()
     while len(chosen) < limit:
@@ -64,14 +91,26 @@ def supplement(images, positions, visible, earliest, chosen, limit):
         chosen.update(best)
 
 
-def receipt(wall, samples):
-    """Keep only the measurements needed to reproduce a successful check."""
-    usable = {s["id"]: s for s in samples if s["rotation"] and s["date"]}
-    positions = {k: s["xy"] for k, s in usable.items()}
-    dates = {k: s["date"] for k, s in usable.items()}
-    group = next(triples(usable, positions, dates, latest(wall)), None)
+def assess(wall, samples):
+    """Choose by date and clean sample support before testing color exactly once."""
+    measured = {s["id"]: s for s in samples}
+    if len(measured) < 3:
+        return "insufficientSamples", None
+    usable = {k:s for k,s in measured.items() if s["rotation"]}
+    if len(usable) < 3:
+        return "uncalibrated", None
+    positions = {k:s["xy"] for k,s in usable.items()}
+    dates = {k:capture_day(s["captured_at"]) for k,s in usable.items()}
+    since = latest(wall)
+
+    def rank(group):
+        support = [usable[k]["samples"] for k in group]
+        return (dates[group[0]], min(support), sum(support), dates[group[-1]], group)
+
+    # At most 48 measured frames. Do not thin these a second time.
+    group = max(triples(usable, positions, dates, since), key=rank, default=None)
     if group is None:
-        return None
+        return no_triple(usable, dates, since), None
     rows = []
     for k in group:
         s = usable[k]
@@ -79,30 +118,55 @@ def receipt(wall, samples):
                      "xy": [float(a-b) for a,b in zip(s["xy"], positions[group[0]])],
                      "chroma": list(map(float, s["chroma"])),
                      "rel": float(s["rel"]), "samples": int(s["samples"]), "brick": float(s["brick"])})
-    return rows if confirms(wall, rows) else None
+    reason = verdict(wall, rows)
+    return reason, rows if reason == "confirmed" else None
 
 
-def confirms(wall, rows):
+def receipt(wall, samples):
+    return assess(wall, samples)[1]
+
+
+def verdict(wall, rows):
     if wall["confidence"] != "limited" or wall["frontage"] != "likely-street" or len(rows) != 3:
-        return False
+        return "invalidEvidence"
     fields = {"id", "xy", "chroma", "captured_at", "rotation", "rel", "brick", "samples"}
     if any(r.keys() != fields for r in rows):
-        return False
+        return "invalidEvidence"
     positions = {r["id"]: r["xy"] for r in rows}
     dates = {r["id"]: capture_day(r["captured_at"]) for r in rows}
     if (len(positions) != 3 or any(s["imageId"] in positions for s in wall["sources"])
             or not all(r["rotation"] is True and len(r["xy"]) == 2 and len(r["chroma"]) == 3
                        and r["samples"] > 0 and 0 <= r["brick"] <= 1 and r["rel"] > 0 for r in rows)
             or not any(triples(positions, positions, dates, latest(wall)))):
-        return False
+        return "invalidEvidence"
     # A median can hide one strongly disagreeing vote. Check every pair too.
     if np.ptp([r["chroma"] for r in rows], axis=0).max() > .06:
-        return False
+        return "chromaRange"
     estimate = survey.summarize(rows)
-    return bool(estimate and estimate["confidence"] == "higher"
-                and estimate["estimatedMaterial"] == wall["estimatedMaterial"]
-                and all(max(abs(x-y) for x,y in zip(estimate[key], wall[key], strict=True)) <= .06
-                        for key in ("rgb", "tintSRGB")))
+    if not estimate:
+        return "untrustedColor"
+    if estimate["confidence"] != "higher":
+        return "colorSpread"
+    if estimate["estimatedMaterial"] != wall["estimatedMaterial"]:
+        return "materialMismatch"
+    for key, reason in (("rgb", "rgbDrift"), ("tintSRGB", "tintDrift")):
+        if max(abs(x-y) for x,y in zip(estimate[key], wall[key], strict=True)) > .06:
+            return reason
+    if clipping_hides_drift(wall, rows):
+        return "clippedRGB"
+    return "confirmed"
+
+
+def clipping_hides_drift(wall, rows):
+    # Reproduce survey.summarize before its final [0,1] channel clamp.
+    center = np.median([r["chroma"] for r in rows], axis=0)
+    exposure = np.clip(.78*np.median([r["rel"] for r in rows]), .22, .93)
+    raw = center*exposure
+    return bool(np.any((raw > 1) & (raw-np.asarray(wall["rgb"]) > .06)))
+
+
+def confirms(wall, rows):
+    return verdict(wall, rows) == "confirmed"
 
 
 def validated_checks(data):
@@ -110,12 +174,15 @@ def validated_checks(data):
     if checks:
         history = set(data.get("revisitHistory", []))
         history.update(k for t in data["tiles"] for k in t.get("analyzedIds", []))
-        validate(data["walls"], checks, history)
+        # Prior observations are immutable. Surface any historical clipping
+        # separately in the review, never bypass this check for new receipts.
+        validate(data["walls"], checks, history, archived=True)
     return checks
 
 
-def validate(walls, checks, allowed):
+def validate(walls, checks, allowed, *, archived=False):
     by_id = {w["wallId"]: w for w in walls}
     for wid, rows in checks.items():
-        require(wid in by_id and all(r["id"] in allowed for r in rows)
-                and confirms(by_id[wid], rows), "Unsupported color check")
+        require(wid in by_id and all(r["id"] in allowed for r in rows), "Unsupported color check")
+        reason = verdict(by_id[wid], rows)
+        require(reason == "confirmed" or (archived and reason == "clippedRGB"), "Unsupported color check")

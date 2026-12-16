@@ -113,7 +113,7 @@ class RevisitPipeline(unittest.TestCase):
         wid = survey.wall_key(bid, segment)
         plan = job.campaign.seal(dict(photoLimit=2, pageLimit=3, aiFrames=2, passes={sid:0}))
         front = dict(baseM=0, heightM=9, endpoints=ends.tolist(), reverseAlong=False)
-        data = [{"id":i,"captured_at":1680000000000,"computed_rotation":[0,0,1]} for i in ("1","2")]
+        data = [{"id":i,"computed_compass_angle":0,"captured_at":1680000000000,"computed_rotation":[0,0,1]} for i in ("1","2")]
         image = np.ones((256,256,3), np.uint8)*150
         y, x = np.indices((192,144))
         mapped = np.stack((x,192-y),axis=2),np.ones_like(y,dtype=bool)
@@ -124,7 +124,8 @@ class RevisitPipeline(unittest.TestCase):
         setup(survey, "context", ([bid], [segment], scene))
         setup(survey, "Terrain", None)
         setup(survey, "fetch", {"data":data})
-        setup(views.revisit, "select", (["1","2"], 1))
+        setup(views.revisit.world_grid, "tile_id", sid)
+        setup(survey, "visible_candidates", {0})
         setup(survey, "stream_images", [(r,image) for r in data])
         setup(survey, "measure", [(0,np.ones(3),1.,50,.01)])
         setup(survey, "road_index", None)
@@ -133,12 +134,15 @@ class RevisitPipeline(unittest.TestCase):
         class Camera:
             def __init__(self, meta, *args):
                 self.c = np.array([float(meta["id"])*3, -2., 2.])
-        with patch.object(survey.photos, "Camera", Camera):
+        with patch.object(survey.photos, "Camera", Camera), \
+             patch.object(survey, "location", side_effect=lambda item: (float(item["id"])*3, 0.)):
             part = views.scan(None, tiles, owners, sid, plan, "test", [], {wid}, set(), {wid:front},
                               lambda frame:[("balcony",.8,(47,70,120,94))])
         part = job.campaign.seal({"campaign":plan["revision"], **part})
         job.campaign.validate_part(part, plan, sid, owners)
         job.validate_details(part, plan, set())
+        job.diagnostics.validate(part, set(), 1)
+        self.assertEqual(part["report"]["diagnostics"]["photos"]["missingOnly"],2)
         self.assertEqual(part["details"][wid]["streetFacingCandidates"][0]["kind"], "balcony")
         self.assertEqual(part["details"][wid]["material"]["kind"], "plaster")
         self.assertEqual(part["report"]["newSegments"], 1)
