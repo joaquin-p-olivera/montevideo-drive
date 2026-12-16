@@ -205,7 +205,8 @@ def capture(root, out, district=False):
         page.on("requestfailed", lambda r: errors.append(f"{r.failure} {r.url}"))
         quality = os.getenv("PE_QUALITY", "ultra")
         options = "hour=12&vehicle=van" if district else "hour=13"
-        page.goto(url + f"?test=1&quality={quality}&traffic=0&people=48&{options}&weather=clear",
+        season = os.getenv("PE_SEASON", "summer")
+        page.goto(url + f"?season={season}&test=1&quality={quality}&traffic=0&people=48&{options}&weather=clear",
                   wait_until="commit")
         page.wait_for_function("window.appReady===true")
         page.wait_for_load_state("networkidle")
