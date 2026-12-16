@@ -86,10 +86,11 @@ jobs:
           overwrite: true
   survey:
     needs: plan
-    # One bounded pilot on the owner's original review branch. No fork or update runs.
+    # One bounded owner-only pilot on the CLI fix for the original failed plan.
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.live) ||
-      (github.event_name == 'pull_request' && github.event.action == 'opened' &&
+      (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.event.number == 148 &&
+       github.event.before == 'bfbcd0c6718ba84e1923e3e68acaf73957251249' &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        github.head_ref == 'feature/de-adaptive-views' && github.base_ref == 'main' &&
        github.event.pull_request.user.login == github.repository_owner &&

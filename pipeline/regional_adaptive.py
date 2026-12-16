@@ -167,10 +167,10 @@ def run(args):
     publish(args, plan, before, prior, owners, parts, targets)
 
 
-if __name__ == "__main__":
+def arguments(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["plan", "scan", "collect"])
-    for name in ("world", "observations", "index", "state", "out"):
+    for name in ("world", "observations", "index", "state", "out", "cache"):
         parser.add_argument("--"+name, type=Path, required=True)
     for name, default in (("limit", 24), ("pages", 48), ("first", 1), ("count", 1),
                           ("shard", 0), ("shards", 1), ("ai-frames", 0)):
@@ -179,5 +179,9 @@ if __name__ == "__main__":
     parser.add_argument("--revision", required=True)
     parser.add_argument("--expected")
     parser.add_argument("--resume", action="store_true")
+    return parser.parse_args(argv)
+
+
+if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    run(parser.parse_args())
+    run(arguments())

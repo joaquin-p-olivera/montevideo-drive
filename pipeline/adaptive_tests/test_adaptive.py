@@ -142,3 +142,22 @@ class RevisitPipeline(unittest.TestCase):
         self.assertEqual(part["details"][wid]["streetFacingCandidates"][0]["kind"], "balcony")
         self.assertEqual(part["details"][wid]["material"]["kind"], "plaster")
         self.assertEqual(part["report"]["newSegments"], 1)
+
+    def test_action_command_line(self):
+        import os
+        from pathlib import Path
+        import subprocess
+        import tempfile
+        root = Path(job.__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            shim = Path(tmp)/"python"
+            shim.write_text('#!/bin/bash\nprintf "%s\\n" "$@"\n')
+            shim.chmod(0o755)
+            env = dict(os.environ, PATH=tmp+":"+os.environ["PATH"], REVISION="a"*64, LIMIT="24",
+                       PAGES="48", FRAMES="12", FIRST="1", COUNT="2", OUT="data/out")
+            for cmd in (["plan"], ["scan","--shard","3","--shards","4","--model","data/model","--resume"],
+                        ["collect","--expected","revision"]):
+                output = subprocess.check_output(["bash","pipeline/adaptive_survey.sh",*cmd],
+                                                 env=env,cwd=root,text=True).splitlines()
+                args = job.arguments(output[1:])
+                self.assertEqual((args.action, args.cache, args.ai_frames), (cmd[0],Path("data/cache"),12))
