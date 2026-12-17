@@ -4,6 +4,7 @@ on:
     paths:
       - 'web/src/babylon/**'
       - 'web/tools/babylon/**'
+      - 'web/tools/babylon.test.mjs'
       - 'web/public/babylon.html'
       - '.github/workflows/babylon.yml'
   workflow_dispatch:
@@ -35,6 +36,7 @@ jobs:
           pip install pillow playwright==1.66.0
           python -m playwright install --with-deps chromium
       - run: npm ci && npm run build:babylon
+      - run: node --test tools/babylon.test.mjs
       - run: python tools/babylon/review.py ../comparison
       - uses: actions/upload-artifact@v4
         if: always()
