@@ -25,3 +25,36 @@ export function rainField(size=512){
   }
   return out;
 }
+
+// 12 m repeat in the municipal metre grid, shared by concrete and asphalt.
+// Local relief changes how the film breaks up around exposed aggregate.
+// The authored fracture mask is a representative detail, not a damage survey.
+export function pavementField(size,roughness,fractures){
+  const wet=rainField(size);
+  const dry=new Uint8ClampedArray(wet.length);
+  const pigment=new Uint8ClampedArray(wet.length);
+  const paint=new Uint8ClampedArray(wet.length);
+  let state=91572;
+  for(let i=0;i<wet.length;i+=4){
+    const grit=(roughness[i]-196)/65;
+    const crack=fractures[i]/255;
+    const water=Math.max(0,Math.min(1,(wet[i+2]-3)/113-.17*grit-.34*crack));
+    const cavity=252-109*crack-36*Math.max(0,grit);
+    const aggregate=199+46*grit+22*crack;
+    // Keep dry aggregate and standing water in separate specular regimes.
+    // Blue is an artistic F0 control for the reduced planar pass.
+    dry[i]=wet[i]=cavity;
+    dry[i+1]=aggregate;
+    dry[i+2]=3;
+    wet[i+1]=Math.max(20,(162+41*grit)*(1-water)+24*water);
+    wet[i+2]=7+water*86;
+    const wear=(state=Math.imul(state,1664525)+1013904223>>>0)/4294967296;
+    const tone=Math.min(255,248-142*crack-54*grit-24*wear);
+    pigment[i]=pigment[i+1]=pigment[i+2]=tone;
+    // Speckled thermoplastic fragments follow the same cracks as the road.
+    const depth=Math.min(1,crack+Math.max(0,grit)*.7+(wear>.93?.64:0));
+    paint[i]=paint[i+1]=paint[i+2]=236-142*depth-27*wear;
+    dry[i+3]=pigment[i+3]=paint[i+3]=255;
+  }
+  return {wet,dry,pigment,paint};
+}
