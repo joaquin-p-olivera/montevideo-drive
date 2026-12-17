@@ -51,7 +51,7 @@ def exercise(page, root, out):
         raise RuntimeError((actual, errors))
     page.locator('#report button').last.click()
     page.wait_for_function('study.stats().width===1280&&study.stats().height===720')
-    for name in ['ao', 'ssr', 'ao', 'ssr', 'night']:
+    for name in ['ao', 'ssr', 'ao', 'ssr', 'night', 'storm']:
         page.evaluate('s=>study.option(s)', name)
     page.keyboard.press('h')
     page.screenshot(path=out / 'night.jpg', quality=95)

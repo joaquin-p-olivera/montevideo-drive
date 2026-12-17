@@ -8,7 +8,7 @@ const $=key=>document.querySelector(key);
 const params=new URLSearchParams(location.search);
 const test=params.has('test');
 const integral=params.get('renderer')==='integral';
-const settings={...(integral?{integral,night:params.has('night'),bounce:true,ao:true,aa:true,shadows:true,bloom:true}:{}),ssr:params.get('ssr')!=='0',planar:params.get('plane')!=='0',
+const settings={...(integral?{integral,night:params.has('night'),storm:false,bounce:true,ao:true,aa:true,shadows:true,bloom:true}:{}),ssr:params.get('ssr')!=='0',planar:params.get('plane')!=='0',
   wet:params.get('wet')!=='0',graded:params.get('grade')!=='0'};
 const keys=new Set();
 const driveKeys=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space']);
@@ -35,15 +35,16 @@ async function run(){
   const {drive,engine}=sim;
   const save=results(true,integral);
   let manualLevel=1;
-  const options=['night','ao','bounce','shadows','bloom','aa'];
+  const options=['night','storm','ao','bounce','shadows','bloom','aa'];
   const apply=key=>{
     settings[key]=!settings[key];
+    if(key==='storm'&&settings.storm&&!settings.wet)engine.wet(settings.wet=true);
     engine.style(settings);
     place();
   };
   if(integral){
     $('#options').hidden=false;
-    const names=['Noche','Oclusión','Rebote solar','Sombras','Bloom','Antialiasing'];
+    const names=['Noche','Lluvia','Oclusión','Rebote solar','Sombras','Bloom','Antialiasing'];
     for(const [i,k] of options.entries()){
       const button=document.createElement('button');
       button.id=k;
@@ -77,7 +78,8 @@ async function run(){
     }
     if(integral){
       for(const k of options)$('#'+k).ariaPressed=String(settings[k]);
-      $('#bounce').disabled=settings.night;
+      $('#bounce').disabled=settings.night||settings.storm;
+      $('#wet').disabled=settings.storm;
     }
     $('#plane').disabled=!settings.wet;
     $('#play').ariaPressed=String(still<0);
@@ -236,7 +238,7 @@ async function run(){
       async option(name){
         if(name==='wet')engine.wet(settings.wet=!settings.wet);
         else if(name==='planar')engine.planar(settings.planar=!settings.planar);
-        else {settings[name]=!settings[name];engine.style(settings);}
+        else apply(name);
         await engine.present();
         return sim.stats();
       },

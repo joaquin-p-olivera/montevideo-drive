@@ -282,6 +282,6 @@ export async function createActors(scene,city,ground,props,signals,integral=fals
       near=far=0;
       for(const upload of uploads)upload(player);
     },
-    stats:()=>({cars:traffic.cars.length,people:people.people.length,near,far,visiblePeople,parked:sim.parked?.bodies.length??0,visibleParked})
+    stats:()=>({cars:traffic.cars.length,moving:traffic.cars.filter(c=>c.v>1).length,people:people.people.length,near,far,visiblePeople,parked:sim.parked?.bodies.length??0,visibleParked})
   };
 }

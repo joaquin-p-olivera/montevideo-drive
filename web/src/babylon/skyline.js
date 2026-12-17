@@ -1,3 +1,4 @@
+import {drizzle} from './drizzle.js';
 import {DefaultRenderingPipeline,Matrix,MeshBuilder,PointLight,SpotLight,StandardMaterial,Vector3} from '@babylonjs/core';
 import {indirect} from './bounce.js';
 import {grade} from './daylight.js';
@@ -22,7 +23,7 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
     Matrix.RotationY(a).setTranslationFromFloats(x+116,z+8.29-15,188-y).copyToArray(lights,16*i);
   });
   fixtures.thinInstanceSetBuffer('matrix',lights,16,true);
-  const lamp=fixtures.material=new StandardMaterial('Sodium',scene);
+  const lamp=fixtures.material=new StandardMaterial('Warm LED',scene);
   lamp.disableLighting=true;
   lamp.emissiveColor.set(3.3,2.65,1.84);
   const local=new PointLight('Street light',Vector3.Zero(),scene);
@@ -33,8 +34,10 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
   beam.intensity=56;
   beam.diffuse.set(.84,.91,1);
   const front=Vector3.Zero();
-  let dark=false;
+  const rain=drizzle(scene);
+  let dark=false,storm=false;
   function update(p,clock){
+    rain(storm,pilot.rig.center,clock);
     if(sea)sea.bumpTexture.uOffset=clock*.018;
     if(!dark)return;
     beam.direction.set(Math.cos(p.heading),p.pitch-.085,-Math.sin(p.heading)).normalize();
@@ -60,6 +63,7 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
   let attached=true;
   function apply(s){
     dark=!!s.night;
+    storm=!!s.storm;
     const image=scene.imageProcessingConfiguration;
     grade(image,s.graded);
     if(s.graded){
@@ -90,6 +94,14 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
       reflection.isEnabled=s.ssr;
       post.prepare();
     }
+    if(storm){
+      light.intensity*=.45;
+      scene.fogDensity=dark?.014:.0105;
+      if(!dark){
+        sky.albedoColor.set(.71,.64,.57);
+        scene.fogColor.set(.46,.52,.58);
+      }
+    }
     ao.totalStrength=1.38;
     shadow.filteringQuality=0;
     post.bloomEnabled=s.bloom;
@@ -102,7 +114,7 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
       if(dark)mat.emissiveColor.set(k,k*.88,k*.74);
       else mat.emissiveColor.copyFrom(base);
     }
-    set(dark,s.bounce);
+    set(dark,s.bounce&&!storm);
     update(pilot.drive.state(),0);
   }
   apply(settings);
