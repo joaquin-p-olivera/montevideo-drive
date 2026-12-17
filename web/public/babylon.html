@@ -34,9 +34,9 @@ header,footer{gap:6px}button,strong,span,a{padding:9px 11px}
 <span id="progress" role="status" hidden></span>
 <dialog id="report">
 <h2>Rendimiento en Rivera</h2>
-<table><thead><tr><th>Motor</th><th>Escena</th><th>Resolución</th><th>FPS</th><th>Mediana (ms)</th><th>P95 (ms)</th><th>Dibujos / cuadro</th></tr></thead><tbody></tbody></table>
+<table><thead><tr><th>Motor</th><th>Escena</th><th>Resolución</th><th>Cuadros</th><th>FPS</th><th>Mediana (ms)</th><th>P95 (ms)</th><th>Llamadas de dibujo / cuadro</th></tr></thead><tbody></tbody></table>
 <p>Recorrido de 2,4 m de ida y vuelta tras un segundo de calentamiento. El 95 % de los intervalos entre cuadros no supera el P95. Estos tiempos incluyen la espera del navegador y de la pantalla.</p>
-<p>Compará a igual resolución. Desactivar SSR quita su aporte visual y mantiene la pasada. Desactivar el reflejo planar sí evita dibujar la escena reflejada. Se guardan hasta 12 mediciones en este navegador.</p>
+<p>Compará a igual resolución. Con menos de 20 cuadros el P95 coincide con el peor intervalo. Desactivar SSR quita su aporte visual y mantiene la pasada. Desactivar el reflejo planar sí evita dibujar la escena reflejada. Se guardan hasta 12 mediciones en este navegador.</p>
 <form method="dialog"><button type="button">Descargar JSON</button> <button>Cerrar</button></form>
 </dialog>
 <script type="module" src="./babylon/main.js"></script></body></html>

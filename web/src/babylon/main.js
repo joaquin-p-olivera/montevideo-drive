@@ -140,6 +140,7 @@ async function start(){
       status.hidden=true;
     }catch(error){
       status.textContent=error.message;
+      setTimeout(()=>{if(!busy)status.hidden=true;},4500);
     }finally{
       window.removeEventListener('resize',cancel);
       document.removeEventListener('visibilitychange',cancel);
@@ -152,7 +153,7 @@ async function start(){
   update();
   if(test){
     window.study={
-      stats:()=>({...engine.stats(),enhanced,graded,wet,index,travel,triangles}),
+      stats:()=>({...engine.stats(),enhanced,graded:enhanced&&graded,wet,index,travel,triangles}),
       async frame(i,t,reflections=true,rain=true,plane=true,color=true){
         index=i;travel=t;
         engine.ssr(ssr=reflections);

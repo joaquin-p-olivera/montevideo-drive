@@ -58,7 +58,7 @@ export function results(){
     for(const item of records.slice(-6).reverse()){
       const tr=list.insertRow();
       const look=[item.wet?'Mojado':'Seco',item.ssr?'SSR':'',item.planar?'Plano':'',item.graded?'Color':''].filter(Boolean).join(' · ');
-      for(const value of [item.engine,look,item.width+'×'+item.height,item.fps,item.p50Ms,item.p95Ms,item.drawCallsMean])
+      for(const value of [item.engine,look,item.width+'×'+item.height,item.frames,item.fps,item.p50Ms,item.p95Ms,item.drawCallsMean])
         tr.insertCell().textContent=value;
     }
     panel.showModal();
