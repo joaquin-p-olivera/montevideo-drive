@@ -77,3 +77,5 @@ Chromium y SwiftShader, con 169.189 triángulos de entrada por motor. Los JPEG s
 En la toma de Rivera, el cambio medio absoluto de RGB en el tercio inferior al activar SSR fue de 22,26 sobre 255 para Three y 5,20 para Babylon. Con estos ajustes, Three devuelve una imagen más especular y Babylon conserva más grano del suelo. La diferencia mide cuánto varía la imagen y depende de la ganancia, el filtrado y las superficies seleccionadas. No se puede atribuir al uso de WebGPU ni traducir en una ventaja de rendimiento.
 
 Datos abiertos © Intendencia de Montevideo. Vías © [OpenStreetMap y colaboradores](https://www.openstreetmap.org/copyright), ODbL. [Créditos de texturas](../../../web/public/textures/CREDITS.md).
+
+[Prueba integral de Buceo, cinco perfiles y comparaciones](INTEGRAL.md)
