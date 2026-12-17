@@ -2,7 +2,7 @@ import { TextureUtils } from 'three';
 
 // Logical image storage. Compressed textures carry their own mip chain.
 // For regular cube textures Three stores the base separately from manual mips.
-function estimateTexture(texture) {
+export function estimateTexture(texture) {
   const image = texture.isCubeTexture ? texture.image?.[0] : texture.image;
   let width = image?.width, height = image?.height, depth = image?.depth ?? 1;
   if (![width, height, depth].every(n => Number.isSafeInteger(n) && n > 0)) return null;
