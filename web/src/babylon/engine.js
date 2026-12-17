@@ -1,14 +1,19 @@
-import { WebGPUEngine, Scene, Vector3, Color3, FreeCamera, DirectionalLight,
+import {frontFinish} from './fronts.js';
+import {carFinish} from './sedan.js';
+import { SceneInstrumentation, WebGPUEngine, Scene, Vector3, Color3, FreeCamera, DirectionalLight,
   ShadowGenerator, Texture, DynamicTexture, Mesh, VertexData, PBRMaterial,
   FxaaPostProcess, HDRCubeTexture, SSRRenderingPipeline, Constants, ImageProcessingConfiguration } from '@babylonjs/core';
+import {rainfall} from './rain.js';
+import {daylight,grade} from './daylight.js';
 import {probe,sun,surface,casts} from './look.js';
 
-export async function babylon(canvas,{groups},ssr){
+export async function babylon(canvas,{groups,center,down},ssr,{enhanced,graded,planar}={}){
   if(!navigator.gpu) throw Error('Este navegador no expone WebGPU. Usá un origen HTTPS o localhost y un navegador compatible.');
   const engine=new WebGPUEngine(canvas,{antialias:true,adaptToDeviceRatio:false});
   await engine.initAsync();
   if(!engine.isWebGPU) throw Error('WebGPU no disponible');
   const scene=new Scene(engine);
+  const instrumentation=new SceneInstrumentation(scene);
   scene.useRightHandedSystem=true;
   const camera=new FreeCamera('eye',new Vector3(0,2,8),scene);
   camera.minZ=.14;
@@ -66,6 +71,8 @@ export async function babylon(canvas,{groups},ssr){
     mat.roughness=s.roughness;
     mat.backFaceCulling=false;
     if(s.map)mat.albedoTexture=texture(s.map);
+    // Elevation and frontage are measured in storeys and bays, beyond [0,1].
+    if(s.kind==='tower')mat.albedoTexture.wrapU=mat.albedoTexture.wrapV=Texture.WRAP_ADDRESSMODE;
     if(s.kind==='contact'){
       mat.albedoTexture.hasAlpha=true;
       mat.useAlphaFromAlbedoTexture=true;
@@ -84,10 +91,20 @@ export async function babylon(canvas,{groups},ssr){
       mat.bumpTexture.level=s.street?.19:.48;
     }
     if(s.coat){mat.clearCoat.isEnabled=true;mat.clearCoat.roughness=.1;}
+    if(enhanced){
+      carFinish(mat,g.kind);
+      frontFinish(mat,g.kind);
+    }
     if(s.alpha){mat.albedoTexture.hasAlpha=true;mat.transparencyMode=1;mat.alphaCutOff=.36;}
     if(s.street)roads.push({mat,s});
     mesh.receiveShadows=true;
-    if(casts(s))shadow.addShadowCaster(mesh);
+    if(casts(s)&&g.kind!=='shop-glass')shadow.addShadowCaster(mesh);
+  }
+  const rain=enhanced?rainfall(scene,roads,center,down,texture):null;
+  let wet=true;
+  if(enhanced){
+    daylight(scene,camera,light,shadow);
+    grade(pipeline,graded);
   }
   const reflection=new SSRRenderingPipeline('Rivera',scene,[camera],false,Constants.TEXTURETYPE_HALF_FLOAT);
   if(!reflection.isSupported)throw Error('El adaptador no admite SSR');
@@ -113,23 +130,33 @@ export async function babylon(canvas,{groups},ssr){
     engine.endFrame();
   }
   return {
-    name:'Babylon.js · WebGPU',
+    name:enhanced?'Babylon v2 · WebGPU':'Babylon.js · WebGPU',
     setPose,draw,
+    calls:()=>instrumentation.drawCallsCounter.current,
+    grade:on=>grade(pipeline,on),
     resize:()=>engine.resize(),
     ssr:on=>{reflection.strength=on?1.35:0;},
     stats:()=>({webgpu:engine.isWebGPU,ssr:reflection.isReady()&&reflection.strength>0,
-      indices:scene.getActiveIndices(),width:engine.getRenderWidth(),height:engine.getRenderHeight()}),
-    wet(on){for(const {mat,s} of roads){
-      mat.roughness=on?s.roughness:.89;
-      mat.metallic=on?s.metallic:.01;
-      mat.bumpTexture.level=on?.19:.62;
-    }},
+      planar:!!(rain&&wet&&planar),indices:scene.getActiveIndices(),width:engine.getRenderWidth(),height:engine.getRenderHeight()}),
+    planar(on){planar=on;rain(wet,on);},
+    wet(on){
+      wet=on;
+      if(rain)return rain(on,planar);
+      for(const {mat,s} of roads){
+        mat.roughness=on?s.roughness:.89;
+        mat.metallic=on?s.metallic:.01;
+        mat.bumpTexture.level=on ? .19 : .62;
+      }
+    },
     async present(){
       await scene.whenReadyAsync();
       for(let k=0;k<36;k++){
         draw();
         await new Promise(r=>requestAnimationFrame(r));
-        if(k>=2&&scene.isReady()&&(!reflection.isEnabled||reflection.isReady())) return;
+        if(k>=2&&scene.isReady()&&reflection.isReady()){
+          if(enhanced)shadow.getShadowMap().refreshRate=0;
+          return;
+        }
       }
       throw Error('El motor no completó los materiales o SSR.');
     }
