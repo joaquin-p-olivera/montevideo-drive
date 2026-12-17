@@ -73,6 +73,7 @@ jobs:
         run: |
           npm ci
           npm run build
+          node --test tools/corridor-*.test.mjs
           node tools/check-panels.mjs
           node tools/check-diagnostics.mjs
           node tools/check-coverage-metrics.mjs
