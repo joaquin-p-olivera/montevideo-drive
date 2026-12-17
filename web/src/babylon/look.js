@@ -13,6 +13,10 @@ const finishes={
   mark:[.58,.02,[.83,.83,.8]],
   road:[.2,.33,[.92,.96,1],'asphalt_02'],
   road_concrete:[.16,.36,[.38,.42,.49],'gravel_concrete'],
+  plinth:[.88,0,[1,1,1],'concrete_pavement'],
+  lime:[.85,0,[1,1,1],'clay_plaster'],
+  flashing:[.32,.62],
+  trim:[.5,.32],
   display:[.17,.25,[1.5,1.5,1.5]],
   window:[.14,.35,[1,1,1]],
   store:[.105,.53,[2,2.2,2.3]],
@@ -39,7 +43,9 @@ export function surface({kind,map}) {
 export const poses=[
   ['Rivera',[-2.7,-2.65,1.48],[4.15,2.94,1.31],49],
   ['Sedán',[6.8,-2.45,1.28],[3.16,2.6,1.19],43],
-  ['Comercios',[-4,-2.6,1.13],[2.55,5,1.65],53]
+  ['Comercios',[-4,-2.6,1.13],[2.55,5,1.65],53],
+  // Same horizontal position and heading as the March 2026 Rivera photo.
+  ['Vereda',[-4.13,2.66,1.68],[9.435,6.12,1.68],56]
 ];
 export function shot(i,t=0) {
   const [,eye,aim,fov]=poses[i];

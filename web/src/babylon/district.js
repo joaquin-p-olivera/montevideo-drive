@@ -1,10 +1,12 @@
+import {retail,shopLayers} from './fronts.js';
 import {sedan} from './sedan.js';
 // CPU adapter for the current survey. No renderer is created here. Both
 // backends receive the same right-handed, metre-based triangle streams.
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {decodeCity,Ground} from '../data.js';
-import {gradeVerge,solanoDetails} from '../solano.js';
+import {buildPalms} from '../palms.js';
+import {gradeVerge,solanoDetails,riveraPalms,verdiWalls} from '../solano.js';
 import {solanoWalk} from '../solano-walk.js';
 import {flattenSetbacks} from '../ground-repair.js';
 import {roadSampler,wheelPose} from '../wheel-contact.js';
@@ -13,7 +15,7 @@ import {buildCables,buildFurniture} from '../furniture.js';
 import {TrafficLights} from '../traffic.js';
 import {buildLamps,buildTrees,pruneTrees} from '../props.js';
 import {clouds} from './clouds.js';
-import {faceUp} from '../world.js';
+import {faceUp,buildBalconies} from '../world.js';
 import {preparePlates} from '../car-finishes.js';
 import {displayAtlas,displayBays} from '../rivera-lab/display.js';
 import {treeTextures} from '../tree-textures.js';
@@ -71,7 +73,7 @@ function batcher(){
   return {add,finish};
 }
 
-function cityLayers(city,ground,add) {
+function cityLayers(city,ground,add,enhanced) {
   const a=city.arrays;
   for(const kind of ['wall','roof','sidewalk','curb','road','road_concrete','mark']){
     const g=new T.BufferGeometry();
@@ -96,6 +98,20 @@ function cityLayers(city,ground,add) {
       }
     }
     g.rotateX(-Math.PI/2).computeVertexNormals();
+    if(enhanced&&kind==='wall'){
+      // Match the facade material table used by the game. Preserve the
+      // original per-building tint and never infer windows on party walls.
+      const byFinish=new Map();
+      for(let i=0;i<pos.count;i+=3){
+        const b=city.buildings[a.wall_bld[i]];
+        const finish=['plaster','brick','wall','wall'][b[5]]||'wall';
+        if(!byFinish.has(finish))byFinish.set(finish,[]);
+        byFinish.get(finish).push(i,i+1,i+2);
+      }
+      for(const [finish,index] of byFinish)
+        add(finish,g.setIndex(index),id,white,null,165,finish==='brick'?2.7:3);
+      continue;
+    }
     add(kind,g,id,white,null,kind==='wall'||kind==='roof'?165:104,kind==='sidewalk'?1.85:3);
   }
   const {nx,ny,cell,sink}=city.grid;
@@ -106,7 +122,8 @@ function cityLayers(city,ground,add) {
   add('ground',plane,id,white,null,120,1.85);
 }
 
-function survey(parts,add){
+function survey(parts,add,enhanced){
+  if(enhanced)retail(parts,add);
   let counter=0;
   const m=new T.Matrix4(),tint=new T.Color();
   for(const mesh of parts){
@@ -115,10 +132,12 @@ function survey(parts,add){
     if(!g.attributes.normal)g.computeVertexNormals();
     const map=mat.map?.image;
     const label=mesh.name;
+    if(enhanced&&(label==='Grido disc'||label==='Grido arm'))continue;
     if(mesh.userData.instanceLOD?.near===false) continue;
     const atlas=map instanceof HTMLCanvasElement;
-    const tree=label==='tree-crowns';
+    const tree=label==='tree-crowns'||(enhanced&&mat.alphaTest>0&&!!map);
     if(label==='Solano shop glazing'){
+      if(enhanced)shopLayers(mesh.userData.shopOpenings,add);
       const windows=displayBays(mesh.userData.shopOpenings);
       const indices=[[],[]];
       for(const i of g.index.array)indices[+windows[i>>2]].push(i);
@@ -198,11 +217,15 @@ export async function district(enhanced=false){
   flattenSetbacks(city,ground);
   gradeVerge(details,ground);
   const {add,finish}=batcher();
-  cityLayers(solanoWalk(city,ground),ground,add);
+  cityLayers(solanoWalk(city,ground),ground,add,enhanced);
   const signals=new TrafficLights(props.lights,city.arrays,ground);
   signals.update(0);
   const trees=buildTrees(pruneTrees(props.trees,signals.items),props.species,{...tree,terminal:true},'summer');
-  survey([...details,...signals.meshes,...buildLamps(props.lamps,ground).meshes,...buildFurniture(props.furniture),...trees],add);
+  const context=enhanced?[
+    ...buildBalconies(city,verdiWalls(details)).children.filter(m=>m.isInstancedMesh),
+    ...buildPalms(riveraPalms(details,ground,props.palms))
+  ]:[];
+  survey([...details,...signals.meshes,...buildLamps(props.lamps,ground).meshes,...buildFurniture(props.furniture),...trees,...context],add,enhanced);
   const links=buildCables(props.cables).geometry.attributes.position;
   const rod=new T.CylinderGeometry(.017,.017,1,5);
   const u=new T.Vector3(0,1,0);

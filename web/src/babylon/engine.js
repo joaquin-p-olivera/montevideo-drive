@@ -1,3 +1,4 @@
+import {frontFinish} from './fronts.js';
 import {carFinish} from './sedan.js';
 import { WebGPUEngine, Scene, Vector3, Color3, FreeCamera, DirectionalLight,
   ShadowGenerator, Texture, DynamicTexture, Mesh, VertexData, PBRMaterial,
@@ -87,11 +88,14 @@ export async function babylon(canvas,{groups,center,down},ssr,{enhanced,graded,p
       mat.bumpTexture.level=s.street?.19:.48;
     }
     if(s.coat){mat.clearCoat.isEnabled=true;mat.clearCoat.roughness=.1;}
-    if(enhanced)carFinish(mat,g.kind);
+    if(enhanced){
+      carFinish(mat,g.kind);
+      frontFinish(mat,g.kind);
+    }
     if(s.alpha){mat.albedoTexture.hasAlpha=true;mat.transparencyMode=1;mat.alphaCutOff=.36;}
     if(s.street)roads.push({mat,s});
     mesh.receiveShadows=true;
-    if(casts(s))shadow.addShadowCaster(mesh);
+    if(casts(s)&&g.kind!=='shop-glass')shadow.addShadowCaster(mesh);
   }
   const rain=enhanced?rainfall(scene,roads,center,down,texture):null;
   let wet=true;
