@@ -13,11 +13,16 @@ export function shell(shop,type,t) {
   const bottom=x=>low+.053*(x/end)**6;
   const top=x=>(pickup&&x<0)?waist:waist-.042*x-.122*Math.max(0,x/end)**4-.063*Math.max(0,-x/end)**4
     +.021*exp(-(((x-a)/.35)**2));
-  const flank=(x,y)=>{
+  const flank=(x,y,normal=false)=>{
     const h=(y-bottom(x))/(top(x)-bottom(x));
     const d=abs(x)-a;
     const wheel=exp(-((d/.46)**2));
     const inset=.028*exp(-(((h-.29)/.17)**2))*(1-wheel);
+    if(normal) {
+      // The narrow style lines below are smaller than the spacing of
+      // normals on the street mesh. Smooth them in the reflection only.
+      return w-.085*(x/end)**10-.086*(1-h)**5-.073*h**8+.021*wheel-.33*inset;
+    }
     return w-.085*(x/end)**10-.086*(1-h)**5-.073*h**8
       +.021*wheel-.015*exp(-(((h-.767-.022*x)/.049)**2))-inset
       +.009*exp(-(((h-.185-.047*x)/.04)**2));
@@ -70,8 +75,8 @@ export function shell(shop,type,t) {
       // joining the two ends of each wheel cutout. This keeps highlights
       // smooth along the shoulder even with the cheaper street tessellation.
       if(fleet) {
-        const dx=flank(x+.001,y)-flank(x-.001,y);
-        const dy=flank(x,y+.001)-flank(x,y-.001);
+        const dx=flank(x+.001,y,true)-flank(x-.001,y,true);
+        const dy=flank(x,y+.001,true)-flank(x,y-.001,true);
         const normal=vec(-dx,-dy,s*.002).normalize();
         sheet.attributes.normal.setXYZ(i,normal.x,normal.y,normal.z);
       }
