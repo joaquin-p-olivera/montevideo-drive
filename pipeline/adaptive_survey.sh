@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ "$FIRST" == next ]]; then
+  FIRST=1
+  set -- "$@" --continue-campaign
+fi
 python pipeline/regional_adaptive.py "$@" --world data/world --revision "$REVISION" \
   --index data/seed/index --observations data/prior/observations.json \
   --state data/state --cache data/cache --out "${OUT:-data/out}" \

@@ -137,7 +137,7 @@ class PairedSampling(unittest.TestCase):
             dict(wallId=w["wallId"], endpoints=w["endpoints"])]) for w in part["walls"]]
         prior = job.campaign.seal(dict(kind="regional-wall-observations", schemaVersion=1, crs=GRID["crs"],
                                        worldRevision="w", tiles=[{"tile":"s"}], buildings=[], walls=[]))
-        plan = dict(passes={"s":0}, search={"s":{"pages":48, "depth":4}}, aiFrames=0, pageLimit=48,
+        plan = dict(batches=[["s"]], passes={"s":0}, search={"s":{"pages":48, "depth":4}}, aiFrames=0, pageLimit=48,
                     photoLimit=2, revision="p", historicalClippingReview=[])
         before = dict(tiles=[dict(id="s", fronts=4, measuredTints=0)], totals={"measuredTints":0})
 
@@ -151,6 +151,10 @@ class PairedSampling(unittest.TestCase):
             args = SimpleNamespace(out=root/"out", world=None, index=root/"index", cache=root/"cache", revision="w")
             job.publish(args, plan, before, prior, self.owners, {"s":json.loads(encoded(part))}, {"s":set(self.walls)})
             self.assertEqual(read(args.out/"index/index.json")["totals"]["measuredTints"], 4)
+            progress = review.sealed(args.out/"campaign.json")
+            self.assertEqual(progress["totals"]["new"], 4)
+            self.assertEqual(progress["pending"], [])
+            self.assertEqual(progress["revision"], read(args.out/"details.json")["review"]["campaign"])
             saved = read(args.out/"resampling.json")
             self.assertEqual(saved["schemaVersion"], 2)
             self.assertEqual(saved["summary"]["missing"]["gained"], 1)

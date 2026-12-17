@@ -153,7 +153,7 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     trace = diagnostics.Trace()
     keys, paired = revisit.select(images, excluded, nearby, (indices, a[indices], b[indices], normals[indices]),
                                   scene[-1], plan["photoLimit"], checks, policy.get("retry", False), trace,
-                                  priority=policy.get("priority", ()))
+                                  priority=policy.get("priority", ()), prefer_support=True)
     trace.photos["notSelected"] = len(trace.positions)-len(keys)
     paired_colors = comparison.Comparison(focus, checks)
     frames = {}

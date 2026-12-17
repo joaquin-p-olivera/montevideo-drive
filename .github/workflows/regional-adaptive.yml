@@ -21,13 +21,13 @@ on:
         required: true
       input_run:
         description: Latest complete index and measurements
-        default: '49960951475'
+        default: '49966303993'
         required: true
       first:
-        description: First batch number, starting at one
-        default: '1'
+        description: Use next to continue, or a batch number to start a fresh queue
+        default: next
       count:
-        description: Number of consecutive batches from the same frozen queue
+        description: Number of consecutive batches or all for the entire remaining queue
         default: '1'
       limit:
         description: Max image selections per sector, 2 to 48
@@ -54,10 +54,10 @@ env:
   OPENBLAS_NUM_THREADS: '1'
   BASELINE: ${{ inputs.baseline_run || '49711799667' }}
   REVISION: ${{ inputs.revision || 'adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab' }}
-  INDEX_RUN: ${{ inputs.input_run || '49960951475' }}
-  PRIOR: ${{ inputs.input_run || '49960951475' }}
-  FIRST: ${{ inputs.first || '1' }}
-  COUNT: ${{ inputs.count || '1' }}
+  INDEX_RUN: ${{ inputs.input_run || '49966303993' }}
+  PRIOR: ${{ inputs.input_run || '49966303993' }}
+  FIRST: ${{ inputs.first || 'next' }}
+  COUNT: ${{ github.event_name == 'pull_request' && 'all' || inputs.count || '1' }}
   LIMIT: ${{ inputs.limit || '24' }}
   PAGES: ${{ inputs.pages || '96' }}
   FRAMES: ${{ inputs.frames || '12' }}
@@ -74,6 +74,14 @@ jobs:
       - uses: ./.github/actions/photo-inputs
         with:
           token: ${{ github.token }}
+      - name: Restore plan for an explicit retry
+        if: inputs.resume != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: adaptive-plan
+          run-id: ${{ inputs.resume }}
+          github-token: ${{ github.token }}
+          path: data/expected
       - name: Verify contracts and pin owner order
         id: queue
         run: |
@@ -81,6 +89,11 @@ jobs:
             python -m unittest discover -s "pipeline/$suite"
           done
           bash pipeline/adaptive_survey.sh plan
+          if [[ -d data/expected ]]; then
+            cmp data/expected/queue.json data/out/queue.json
+            cmp data/expected/selection.json data/out/selection.json
+          fi
+          jq -r '"Batches \(.batches) · \(.sectors | length) sectors · up to \(.maxSelections) selections"' data/out/selection.json >> "$GITHUB_STEP_SUMMARY"
           echo "revision=$(jq -r .revision data/out/queue.json)" >> "$GITHUB_OUTPUT"
       - name: Check archived color evidence, simulated perturbations and street obstacles
         shell: bash
@@ -92,13 +105,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: adaptive-plan
-          path: data/out/queue.json
+          path: |
+            data/out/queue.json
+            data/out/selection.json
           overwrite: true
   survey:
     needs: plan
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.live
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 330
     strategy:
       fail-fast: false
       matrix:
@@ -113,9 +128,17 @@ jobs:
       - uses: actions/download-artifact@v4
         if: inputs.resume != ''
         with:
-          name: adaptive-checkpoints-${{ matrix.shard }}
+          pattern: adaptive-checkpoints-${{ matrix.shard }}
+          merge-multiple: true
           run-id: ${{ inputs.resume }}
           github-token: ${{ github.token }}
+          path: data/state
+      - name: Restore saved sectors when rerunning failed jobs
+        if: github.run_attempt > 1
+        uses: actions/download-artifact@v4
+        with:
+          pattern: adaptive-checkpoints-${{ matrix.shard }}
+          merge-multiple: true
           path: data/state
       - name: Verify detector weights
         if: env.FRAMES != '0'
@@ -127,12 +150,16 @@ jobs:
         env:
           MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
           SHARD: ${{ matrix.shard }}
-          RESUME: ${{ inputs.resume }}
           PLAN: ${{ needs.plan.outputs.revision }}
         run: |
           extra=()
-          if [[ -n "$RESUME" ]]; then extra+=(--resume); fi
-          bash pipeline/adaptive_survey.sh scan --expected "$PLAN" --model data/model --shards 4 --shard "$SHARD" "${extra[@]}"
+          if [[ -d data/state/$PLAN ]]; then extra+=(--resume); fi
+          scan=(bash pipeline/adaptive_survey.sh scan --expected "$PLAN" --model data/model --shards 4 --shard "$SHARD")
+          if ! "${scan[@]}" "${extra[@]}"; then
+            test -f "data/state/$PLAN/plans/$SHARD.json"
+            echo "::warning::Retrying unfinished sectors from validated checkpoints"
+            "${scan[@]}" --resume
+          fi
       - uses: actions/upload-artifact@v4
         if: always() && hashFiles('data/state/**/*.json') != ''
         with:
@@ -169,6 +196,7 @@ jobs:
           bash pipeline/adaptive_survey.sh collect --expected "$PLAN"
           OUT=data/replay bash pipeline/adaptive_survey.sh collect --expected "$PLAN"
           diff -qr data/out data/replay
+          cat data/out/campaign.md >> "$GITHUB_STEP_SUMMARY"
           jq .review data/out/details.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
@@ -181,6 +209,8 @@ jobs:
           name: regional-street-fronts
           path: |
             data/out/index
+            data/out/campaign.json
+            data/out/campaign.md
             data/out/details.json
             data/out/comparison.json
             data/out/comparison.csv

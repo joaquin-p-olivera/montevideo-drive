@@ -6,7 +6,7 @@ import numpy as np
 from shapely import box
 
 import regional_adaptive_exchange as exchange
-from regional_adaptive_recovery import latest, supplement
+from regional_adaptive_recovery import capture_day, latest, supplement
 import regional_mapillary as survey
 from regional_world import require
 import world_grid
@@ -51,7 +51,29 @@ def choose(positions, visible, limit, initial=()):
     return choose_pairs(positions, pair_options(positions, visible), limit, initial)
 
 
-def choose_pairs(positions, pairs, limit, initial=()):
+def pair_support(positions, images, pairs, targets, targets_by_key):
+    """Estimate the weaker view's angular support before downloading either photo."""
+    indices, a, b, normals = targets
+    rows = dict(zip(indices, zip((a+b)*.5, normals, np.linalg.norm(b-a, axis=1))))
+    scores, dates = {}, {}
+    for key, (x, y) in positions.items():
+        item = images[key]
+        angle = math.radians(item["computed_compass_angle"])
+        dates[key] = capture_day(item.get("captured_at"))
+        scores[key] = {}
+        for wall in targets_by_key[key]:
+            (mx, my), (nx, ny), width = rows[wall]
+            dx, dy = mx-x, my-y
+            distance = max(1., math.hypot(dx, dy))
+            incidence = max(0., -(dx*nx+dy*ny)/distance)
+            center = 1. if item.get("is_pano") else max(0., (dx*math.sin(angle)+dy*math.cos(angle))/distance)
+            scores[key][wall] = min(1., width*incidence/distance)*center
+    return {(u, v): (sum(min(scores[u][w], scores[v][w]) for w in sorted(walls))/len(walls),
+                     min(dates[u], dates[v]).toordinal() if dates[u] and dates[v] else 0)
+            for (u, v), walls in pairs.items()}
+
+
+def choose_pairs(positions, pairs, limit, initial=(), support=None):
     chosen = set(initial)
     covered = {wall for pair, walls in pairs.items() if set(pair) <= chosen for wall in walls}
     while len(chosen) < limit:
@@ -62,7 +84,7 @@ def choose_pairs(positions, pairs, limit, initial=()):
             if not gain or not cost or cost+len(chosen) > limit:
                 continue
             distance = math.dist(*(positions[k] for k in pair))
-            score = (gain/cost, gain, min(distance, 10), pair)
+            score = (gain/cost, gain, support[pair] if support else (), min(distance, 10), pair)
             if rank is None or score > rank:
                 rank, best = score, pair
         if best is None:
@@ -74,7 +96,8 @@ def choose_pairs(positions, pairs, limit, initial=()):
     return sorted(chosen), len(covered)
 
 
-def select(images, excluded, nearby, targets, obstacles, limit, checks=None, retry=False, trace=None, priority=()):
+def select(images, excluded, nearby, targets, obstacles, limit, checks=None, retry=False, trace=None, priority=(),
+           prefer_support=False):
     positions, visible = {}, {}
     photos = trace.photos if trace is not None else Counter()
     # A tree or corner can hide the midpoint of a long wall. Try both half
@@ -108,23 +131,32 @@ def select(images, excluded, nearby, targets, obstacles, limit, checks=None, ret
                 trace.visible(key, item, xy, hits & (checks or {}).keys())
         else:
             photos["noVisibleTarget"] += 1
-    if not checks and not retry:
-        return choose(positions, visible, limit)
     checks = checks or {}
     missing = {key: walls-checks.keys() for key, walls in visible.items()}
     # Reserve space for new coverage, then fill any unspent budget with pairs.
     pairs = pair_options(positions, missing)
-    initial, _ = choose_pairs(positions, pairs, max(0, min(limit//2, limit-3)))
     earliest = {k: latest(w) for k,w in checks.items()}
 
-    def allocate(preferred):
+    def allocate(preferred, support=None):
+        if not checks and not retry:
+            return choose_pairs(positions, pairs, limit, support=support)
+        initial, _ = choose_pairs(positions, pairs, max(0, min(limit//2, limit-3)), support=support)
         chosen = set(initial)
         supplement(images, positions, visible, earliest, chosen, limit, preferred)
         if retry and len(chosen) < limit:
             supplement(images, positions, missing, dict.fromkeys(targets[0], ""), chosen, limit)
-        return choose_pairs(positions, pairs, limit, chosen)
+        return choose_pairs(positions, pairs, limit, chosen, support)
 
     baseline = allocate(set())
+    # Priority exchanges have their own control. For ordinary batches compare
+    # complete allocations, since an early tie can change later pair coverage.
+    if prefer_support and not priority and pairs:
+        support = pair_support(positions, images, pairs, targets, missing)
+        candidate = allocate(set(), support)
+        if candidate[0] != baseline[0] and len(candidate[0]) <= len(baseline[0]) and candidate[1] >= baseline[1]:
+            if not checks or (trace is not None and trace.coverage(earliest, earliest, baseline[0])
+                              <= trace.coverage(earliest, earliest, candidate[0])):
+                return candidate
     if not priority:
         return baseline
     preferred = {k for k,w in checks.items() if w["wallId"] in priority}
