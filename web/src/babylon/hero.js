@@ -49,6 +49,8 @@ export function assembleHero(model,scene,pilot,shadow){
   // with v3. Remove obsolete casters before collecting the planar render list.
   const keep=new Set(['contact','cabin','seals','car-plate']);
   for(const mesh of parent.getChildMeshes()){
+    // Maintain clearance between the rear-view mirror and the lower windscreen.
+    if(mesh.name==='cabin')mesh.scaling.y=.96;
     if(keep.has(mesh.name)||mesh.isAnInstance)continue;
     shadow.removeShadowCaster(mesh);
     mesh.dispose();

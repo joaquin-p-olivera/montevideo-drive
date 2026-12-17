@@ -28,6 +28,8 @@ test('GT sedan fits the existing axles, casts and steers without extra v3 shells
     assert.equal(scene.getMeshByName('car-paint'),null);
     assert.ok(scene.getMeshByName('car-plate'));
     assert.ok(scene.getMeshByName('contact'));
+    // The mirror used by sedan.js is centred at 1.276 m under the raked glass.
+    assert.ok(scene.getMeshByName('cabin').scaling.y*(1.276+.065/2)<1.29);
     assert.equal(scene.meshes.filter(m=>m.name.startsWith('wheel')||m.name.startsWith('hub')).length,0);
     assert.ok(casters.has(scene.getMeshByName('GT paint')));
     assert.ok(!casters.has(scene.getMeshByName('GT glass')));
