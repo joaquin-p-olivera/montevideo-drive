@@ -61,7 +61,9 @@ function templates(scene,instances,texture){
         count++;
       }
       mesh.setEnabled(count>0);
-      mesh.thinInstanceCount=count;
+      // Scene.isReady checks disabled meshes too. Keep the instance shader
+      // layout when a bucket empties. setEnabled(false) suppresses the draw.
+      mesh.thinInstanceCount=Math.max(1,count);
       if(count){
         mesh.thinInstanceBufferUpdated('matrix');
         if(tint)mesh.thinInstanceBufferUpdated('color');

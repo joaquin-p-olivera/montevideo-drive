@@ -42,6 +42,9 @@ test('WebGPU actors use the local GLBs, walkways, signals and directed traffic',
   assert.equal(loaded.length,3);
   for(const level of [0,1,2]){
     actors.update(0,player,level);
+    // Even empty batches must retain the instanced shader variant when
+    // scene readiness is rechecked after changing the population.
+    for(const mesh of scene.meshes)assert.ok(mesh.hasThinInstances,mesh.name);
     const stats=actors.stats();
     assert.equal(stats.cars,[4,8,14][level]);
     assert.equal(stats.people,[8,20,40][level]);

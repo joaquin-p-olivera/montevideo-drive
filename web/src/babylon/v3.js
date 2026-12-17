@@ -179,6 +179,12 @@ async function run(){
         engine.draw();await next();await next();
         return sim.stats();
       },
+      async load(level){
+        sim.reset(level);
+        engine.setPose(drive.pose());
+        await engine.present();
+        return sim.stats();
+      },
       async keyframe(seconds){
         sim.step(seconds,keys);
         place();engine.draw();await next();

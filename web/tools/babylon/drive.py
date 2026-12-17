@@ -53,6 +53,11 @@ def review(page, root, out, steps, level):
         capture(f'drive-{i:03}', data)
     if rows[-1]['player']['distance'] < 106 or rows[-1]['player']['y'] > 130:
         raise RuntimeError("The route did not reach Verdi")
+    if not steps:
+        for load in (0, 2):
+            stats = page.evaluate('level=>study.load(level)', load)
+            if stats['level'] != load or stats['cars'] != [4, 8, 14][load] or errors:
+                raise RuntimeError(errors or stats)
     page.evaluate('study.frame(-1,0)')
     page.keyboard.down('w')
     moved = page.evaluate('study.keyframe(.65)')
