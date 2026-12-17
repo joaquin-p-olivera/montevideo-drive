@@ -188,6 +188,7 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     trace.photos["skipped"] = sum(skipped.values())
     require(not keys or analyzed or set(skipped) <= {"unsupported-camera", "calibration", "unknown-ground"},
             "No usable downloads")
+    trials = paired_colors.evaluate_retries(observations, checks, trace, keys)
     confirmed, reasons = {}, {}
     for k, wall in checks.items():
         reason, rows = comparison.check(k, wall, observations.pop(k, []), trace, keys, analyzed)
@@ -243,4 +244,4 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
         stats["diagnostics"]["allocation"] = trace.allocation
         stats["diagnostics"]["priority"] = {**trace.priority, "expedite": policy["expedite"]}
     return {"report": stats, "walls": walls, "buildings": rows, "details": details,
-            "comparison": comparison_data, "colorChecks": confirmed}
+            "comparison": comparison_data, "resampling": trials, "colorChecks": confirmed}

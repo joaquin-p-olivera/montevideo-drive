@@ -9,6 +9,7 @@ import numpy as np
 import regional_adaptive_diagnostics as diagnostics
 import regional_adaptive_photometry as photometry
 import regional_adaptive_recovery as recovery
+import regional_adaptive_resampling as resampling
 import regional_mapillary as survey
 from regional_world import require
 
@@ -37,6 +38,8 @@ class Comparison:
         self.views = defaultdict(dict)
         self.frames = {}
         self.light = Counter()
+        self.attempts = defaultdict(dict)
+        self.extra = defaultdict(list)
 
     def measure(self, meta, camera, image, scene, blockers):
         key = str(meta["id"])
@@ -45,9 +48,14 @@ class Comparison:
         control = {k: observation(meta, camera, values)
                    for k, *values in survey.measure(copy(camera), image, scene) if k in self.focus}
         sites, stats = {}, Counter()
+        retry = resampling.Frame(self.focus)
         current = {k: observation(meta, camera, values)
-                   for k, *values in photometry.measure(camera, image, scene, blockers, stats, sites)
+                   for k, *values in photometry.measure(camera, image, scene, blockers, stats, sites, retry=retry)
                    if k in self.focus}
+        for k, record in retry.attempts.items():
+            self.attempts[k][key] = record
+        for k, measurement in retry.usable.items():
+            self.extra[k].append(observation(meta, camera, measurement))
         self.light.update(stats)
         self.frames[key] = {"balance": next(name for name in photometry.FRAMES if stats[name]),
                             "fewWalls": bool(stats["fewWalls"])}
@@ -62,6 +70,18 @@ class Comparison:
                 view["exposureDelta"] = round(float(abs(old["rel"]-new["rel"])), 6)
             self.views[k][key] = view
         return current
+
+    def evaluate_retries(self, observations, checks, trace, selected):
+        """Apply the same multi-view gates, without changing the published samples."""
+        result = {}
+        for k, records in self.attempts.items():
+            combined = [*observations.get(k, ()), *self.extra.get(k, ())]
+            if k in checks:
+                reason, _ = check(k, checks[k], combined, trace, selected, self.frames)
+            else:
+                reason = diagnostics.missing_reason(combined, survey.summarize(combined) is not None)
+            result[self.focus[k]] = {"views": records, "decision": reason}
+        return result
 
     def finish(self, checks, reasons, missing, trace, selected, priority):
         walls = {}
@@ -110,7 +130,7 @@ def stage(view, frame):
 
 def supported(sites):
     kept = sites.get("retained", 0)
-    return kept >= survey.photos.MIN_SAMPLES and kept >= .45*sites["projected"]
+    return kept >= photometry.minimum(sites.get("projected", 0))
 
 
 def write_csv(path, sectors):

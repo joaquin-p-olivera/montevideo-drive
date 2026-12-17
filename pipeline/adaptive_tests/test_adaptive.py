@@ -128,7 +128,7 @@ class RevisitPipeline(unittest.TestCase):
         setup(survey, "visible_candidates", {0})
         setup(survey, "stream_images", [(r,image) for r in data])
         setup(survey, "measure", [(0,np.ones(3),1.,50,.01)])
-        def measure(cam, image, scene, blockers, stats, sites):
+        def measure(cam, image, scene, blockers, stats, sites, *, retry):
             sites[0] = dict(projected=50, retained=50)
             stats.update(neutralFallback=1, projected=50, retained=50)
             return [(0,np.ones(3),1.,50,.01)]
