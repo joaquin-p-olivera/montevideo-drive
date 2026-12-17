@@ -1,3 +1,4 @@
+import {loadCoachwork} from './coachwork.js';
 import { RollingWheels } from './rolling-wheels.js';
 // Car models (original by default, Kenney CC0 with ?kenney) split into instanced material groups.
 import { preparePlates, contactShade } from './car-finishes.js';
@@ -61,15 +62,19 @@ function splitModel(root) {
 // Montevideo-like fleet built procedurally (carmodels.js); the Kenney models remain as a fallback.
 const PROCEDURAL = { sedan: 'sedan', suv: 'suv', van: 'van', truck: 'pickup', taxi: 'hatch', hatch: 'hatch', wagon: 'wagon' };
 
-export async function loadCarModels(base = './models', detail = false) {
+export async function loadCarModels(base = './models', detail = false, coachwork = null) {
   if (!location.search.includes('kenney')) {
     const models = {};
     preparePlates(carMaterials.plate);
+    const shapes=coachwork ? await loadCoachwork(base,coachwork.type,coachwork.version) : {};
     for (const name of CAR_MODELS) {
-      models[name] = buildCarModel(PROCEDURAL[name], true, detail);
-      models[name].far = buildCarModel(PROCEDURAL[name], false, detail);
+      const type=PROCEDURAL[name];
+      models[name] = shapes[type] ?? buildCarModel(type, true, detail);
+      // Taxi and hatch share the street GLB but have independent instanced colours.
+      models[name].far ??= buildCarModel(type, false, detail);
     }
-    console.info('[cars] procedural models', Object.keys(models).join(', '));
+    if(shapes.player) Object.defineProperty(models[coachwork.type],'player',{value:shapes.player});
+    console.info('[cars] GLB shapes', Object.keys(shapes).join(', '));
     return models;
   }
   const loader = new GLTFLoader();
