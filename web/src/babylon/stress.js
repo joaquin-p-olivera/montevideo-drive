@@ -1,3 +1,4 @@
+import {profiles,checkProfile,diagnostics} from './profiles.js';
 import {summarize} from './measurement.js';
 
 // Same input at the same simulation tick, independent of monitor frequency.
@@ -29,9 +30,15 @@ export async function benchmark(sim,level,settings,progress,signal){
     if(signal.aborted||document.hidden)throw Error('Medición cancelada. Mantené la ventana visible y sin cambiar el tamaño.');
   };
   check();
+  const {integral,fixed}=settings;
+  const duration=integral&&fixed?24000:8000;
+  const memory=()=>performance.memory?.usedJSHeapSize??null;
+  const heapStart=memory(),prepare=performance.now();
   sim.reset(level);
   engine.setPose(sim.drive.pose());
   await engine.present();
+  if(integral&&fixed)checkProfile(level,sim.stats());
+  const prepareMs=Math.round(performance.now()-prepare);
   const gpu=engine.gpu(true);
   try{
     const warm=await frame();
@@ -41,15 +48,22 @@ export async function benchmark(sim,level,settings,progress,signal){
       engine.draw();
       t=await frame();
     }while(t-warm<1000);
-    const start=t,advance=route(sim);
+    const start=t,distances=[];
+    let lap=0,advance=route(sim);
     let reads=gpu?.count;
     const intervals=[],cpu=[],gpuMs=[],calls=[];
-    while(t-start<8000){
+    while(t-start<duration){
       check();
       const elapsed=(t-start)/1000;
-      progress(level,Math.ceil(8-elapsed));
+      progress(level,Math.ceil(duration/1000-elapsed));
       const begin=performance.now();
-      advance(elapsed);
+      if(Math.floor(elapsed/8)>lap){
+        distances.push(sim.drive.state().distance);
+        sim.reset(level);
+        advance=route(sim);
+        lap=Math.floor(elapsed/8);
+      }
+      advance(elapsed-8*lap);
       engine.draw();
       cpu.push(performance.now()-begin);
       calls.push(engine.calls());
@@ -64,9 +78,15 @@ export async function benchmark(sim,level,settings,progress,signal){
       }
     }
     check();
-    const {width,height,webgpu,triangles,player,cars,people,activeTiles}=sim.stats();
+    const state=sim.stats();
+    const {width,height,webgpu,triangles,player,cars,people,activeTiles}=state;
+    if(integral&&fixed)checkProfile(level,state);
+    distances.push(player.distance);
+    const extra=integral?{...diagnostics(intervals,distances),
+      prepareMs,heapStart,heapEnd:memory(),endState:state}:{};
     return {...settings,engine:engine.name,webgpu,width,height,userAgent:navigator.userAgent,
-      date:new Date().toISOString(),route:'Rivera → Solano López · 8 s',level,load:levels[level],
+      date:new Date().toISOString(),route:duration>8000?'Rivera → Solano López · 3 × 8 s':'Rivera → Solano López · 8 s',
+      level,load:integral?profiles[level].name:levels[level],...extra,
       triangles,cars,people,activeTiles,distanceM:+player.distance.toFixed(2),
       ...summarize(intervals),cpu:timing(cpu),gpu:timing(gpuMs),
       drawCallsMean:Math.round(calls.reduce((a,b)=>a+b,0)/calls.length),intervalsMs:intervals};
