@@ -1,3 +1,4 @@
+import { foregroundCars, storefront } from './foreground.js';
 import { airPass, printPass } from './air.js';
 import { transferPass } from '../rivera-lab/transfer.js';
 import { treeStudy } from './trees.js';
@@ -10,6 +11,8 @@ export async function prepare(context) {
   const enabled=name=>!base && !skip.has(name);
   if(enabled('materials')) await materialStudy(context);
   if(enabled('trees')) await treeStudy(context);
+  if(enabled('shops')) storefront(context.scene);
+  if(enabled('cars')) await foregroundCars(context);
   document.documentElement.dataset.sceneStudy=base?'base':'head';
   return {
     lighting({composer,light,gtao,wet}){
@@ -37,6 +40,13 @@ export async function prepare(context) {
       const pose=[-118.095,183.557,1.70,-104.757,187.815,1.70];
       const [x,y,h,lx,ly,lh]=pose;
       drone.place(x,y,ground.heightAt(x,y)+h,lx,ly,ground.heightAt(lx,ly)+lh);
+      const saved=params.get('view')?.split(',').map(Number);
+      if(saved?.length===5 && saved.every(Number.isFinite) &&
+          ground.inside(saved[0],saved[1]) && Math.abs(saved[2])<=600){
+        drone.place(...saved.slice(0,3));
+        drone.yaw=saved[3];
+        drone.pitch=saved[4];
+      }
       if(testFrame){
         window.sceneFrame=(x,y,h,lx,ly,lh)=>{
           drone.place(x,y,ground.heightAt(x,y)+h,lx,ly,ground.heightAt(lx,ly)+lh);
@@ -51,6 +61,9 @@ export async function prepare(context) {
       button.onclick=()=>{
         const url=new URL(location.href);
         url.searchParams.set('baseline',base?'0':'1');
+        url.searchParams.set('hour',document.getElementById('time').value);
+        if(document.documentElement.dataset.mode==='drone')
+          url.searchParams.set('view',[...drone.pos.toArray(),drone.yaw,drone.pitch].join(','));
         location.assign(url);
       };
       document.body.append(button);

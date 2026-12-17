@@ -30,7 +30,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: Stamp build id (cache busting)
-        run: sed -i "s/BUILD_ID = \"dev\"/BUILD_ID = \"${GITHUB_SHA::8}\"/; s/\(app\|corredor\|escena\).js?v=dev/\1.js?v=${GITHUB_SHA::8}/" public/index.html public/corredor.html public/escena.html public/rivera-gpu.html
+        run: sed -i "s/BUILD_ID = \"dev\"/BUILD_ID = \"${GITHUB_SHA::8}\"/; s/\(app\|corredor\|escena\|rivera-gpu\).js?v=dev/\1.js?v=${GITHUB_SHA::8}/" public/index.html public/corredor.html public/escena.html public/rivera-gpu.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/public

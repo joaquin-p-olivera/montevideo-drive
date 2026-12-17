@@ -139,6 +139,10 @@ export class InstanceCuller {
         const flat = dx*dx + dz*dz;
         if (flat > lim2) continue;
         if (lod && lod.near !== ((x-eye.x)**2+(z-eye.z)**2+(eye.y-y)**2 < lod2)) continue;
+        // The Rivera lab can split the near range into two disjoint
+        // tiers. Use the same stabilised eye and tie-break as above.
+        if (typeof __SCENE_LAB__ !== 'undefined' && __SCENE_LAB__ && lod?.minDistance &&
+            (x-eye.x)**2+(z-eye.z)**2+(eye.y-y)**2 < lod.minDistance**2) continue;
         this.sphere.center.set(x, y, z);
         this.sphere.radius = radius[i] + it.margin;
         if (!this.frustum.intersectsSphere(this.sphere)) continue;

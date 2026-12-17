@@ -495,9 +495,9 @@ async function main() {
     lab = await riveraLab(scene,params,look);
   }
   let study;
-  if (sceneLab && ULTRA) {
+  if (typeof __SCENE_LAB__ !== 'undefined' && __SCENE_LAB__ && ULTRA) {
     const { prepare } = await import('./scene-lab/index.js');
-    study = await prepare({scene, ground, renderer, params, city, night: uniforms.uNight});
+    study = await prepare({scene, ground, renderer, params, city, parkedModels, version: BUILD_ID, night: uniforms.uNight});
   }
   const reflectRain=ULTRA && rainMirror(scene,camera,ground,
     scene.children.filter(o=>o!==sea && o!==closeSun && o!==terrainMesh));
