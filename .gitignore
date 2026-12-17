@@ -5,6 +5,7 @@ data/
 
 # Generated web build (assets in web/public/assets are committed so GitHub Pages can serve them)
 web/public/app.js
+/web/public/babylon/
 web/shots/
 web/node_modules/
 
@@ -33,4 +34,3 @@ web/public/cobertura/
 /web/public/traffic.wasm
 /web/public/viability.js
 /web/public/corredor.js
-/web/public/babylon/
