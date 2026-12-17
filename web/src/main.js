@@ -454,7 +454,11 @@ async function main() {
   scene.add(sea);
   props.trees = props.trees.concat(fillerTrees(city, ground));
   setProgress('Cargando autos…');
-  const models = await loadCarModels('./models', look.fleet);
+  const requestedVehicle = params.get('vehicle');
+  const selected = ['sedan','suv','van','hatch'].includes(requestedVehicle) ? requestedVehicle : 'sedan';
+  const coachwork = DESKTOP && !IS_MOBILE && params.get('coachwork')!=='0' &&
+    !(params.get('visualOff')||'').split(',').some(k=>k==='all'||k==='fleet');
+  const models = await loadCarModels('./models', look.fleet, coachwork ? {type:selected,version:BUILD_ID} : null);
   const lights = new TrafficLights(props.lights || [], city.arrays, ground);
   const parkedModels = ULTRA && !IS_MOBILE && params.get('parkedLOD') !== '0'
     ? optimizeParkedCars(models) : models;
@@ -543,9 +547,7 @@ async function main() {
 
   const input = new Input(renderer.domElement);
   const drone = new Drone(ground);
-  const requestedVehicle = params.get('vehicle');
-  const vehicle = ['sedan', 'suv', 'van', 'hatch'].includes(requestedVehicle) && models[requestedVehicle]
-    ? requestedVehicle : 'sedan';
+  const vehicle = models[selected] ? selected : 'sedan';
   document.documentElement.dataset.vehicle = vehicle;
   const vehicleMenu = document.getElementById('vehicle');
   vehicleMenu.value = vehicle;
@@ -556,7 +558,7 @@ async function main() {
     url.searchParams.set('vehicle', vehicleMenu.value);
     location.assign(url.href);
   });
-  const car = new Car(ground, scene, models[vehicle], vehicle);
+  const car = new Car(ground, scene, models[vehicle]?.player ?? models[vehicle], vehicle);
   if(look.mirrors && reflectShops) reflectStreetLife(propSet.meshes,traffic.meshes,car.mesh);
   const foot = IS_MOBILE ? null : new OnFoot(car, city.arrays, scene);
   const interactionHint = document.getElementById('interaction');

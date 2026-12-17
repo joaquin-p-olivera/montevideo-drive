@@ -1,3 +1,4 @@
+import {loadCoachwork} from './coachwork.js';
 import { RollingWheels } from './rolling-wheels.js';
 // Car models (original by default, Kenney CC0 with ?kenney) split into instanced material groups.
 import { preparePlates, contactShade } from './car-finishes.js';
@@ -61,15 +62,19 @@ function splitModel(root) {
 // Montevideo-like fleet built procedurally (carmodels.js); the Kenney models remain as a fallback.
 const PROCEDURAL = { sedan: 'sedan', suv: 'suv', van: 'van', truck: 'pickup', taxi: 'hatch', hatch: 'hatch', wagon: 'wagon' };
 
-export async function loadCarModels(base = './models', detail = false) {
+export async function loadCarModels(base = './models', detail = false, coachwork = null) {
   if (!location.search.includes('kenney')) {
     const models = {};
     preparePlates(carMaterials.plate);
+    const shapes=coachwork ? await loadCoachwork(base,coachwork.type,coachwork.version) : {};
     for (const name of CAR_MODELS) {
-      models[name] = buildCarModel(PROCEDURAL[name], true, detail);
-      models[name].far = buildCarModel(PROCEDURAL[name], false, detail);
+      const type=PROCEDURAL[name];
+      models[name] = shapes[type] ?? buildCarModel(type, true, detail);
+      // Taxi and hatch share the street GLB but have independent instanced colours.
+      models[name].far ??= buildCarModel(type, false, detail);
     }
-    console.info('[cars] procedural models', Object.keys(models).join(', '));
+    if(shapes.player) Object.defineProperty(models[coachwork.type],'player',{value:shapes.player});
+    console.info('[cars] GLB shapes', Object.keys(shapes).join(', '));
     return models;
   }
   const loader = new GLTFLoader();
@@ -113,12 +118,12 @@ carMaterials.paint.onBeforeCompile=shader=>{
     float sill=1.-smoothstep(.21,.61,panelPos.y+.035*wash);
     // Accumulated dust darkens the rocker panel more than the upper
     // door. Filter the metallic flake grain before it becomes subpixel.
-    vec3 freq=panelPos*128.;
+    vec3 freq=panelPos*495.;
     float sparkle=sin(freq.y+sin(freq.x*1.38))*sin(freq.x+freq.z);
     float flake=sparkle*(1.-smoothstep(.36,2.,length(fwidth(freq))));
     float spray=sill*(.18+.063*wash);
     float contour=1.-smoothstep(.0,.045,abs(panelPos.y-.54));
-    diffuseColor.rgb*=1.+.095*flake-.062*contour*sill;
+    diffuseColor.rgb*=1.+.026*flake-.062*contour*sill;
     // Darken the metallic base coat at grazing incidence.
     float side=1.-clamp(abs(dot(normalize(vNormal),normalize(vViewPosition))),0.,1.);
     // At the belt the panel turns in under the glazing. Retain a
@@ -130,7 +135,7 @@ carMaterials.paint.onBeforeCompile=shader=>{
 
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.155,.115),spray);
     diffuseColor.rgb*=1.-.86*seam;
-    roughnessFactor+=spray*1.7+.31*seam+.07*flake;
+    roughnessFactor+=spray*1.7+.31*seam+.035*flake;
   `).replace('#include <clearcoat_normal_fragment_maps>',`
     #include <clearcoat_normal_fragment_maps>
     #ifdef USE_CLEARCOAT

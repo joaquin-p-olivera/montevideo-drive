@@ -793,19 +793,24 @@ export function buildCarModel(type, near = true, detail = false) {
     panes.color.setXYZ(i,.95-.5*f,1.-.39*f,1.-.32*f);
   }
   for (const geometry of Object.values(result)) roundCorners(geometry, t);
-  if (near) {
-    result.contact = new THREE.PlaneGeometry(t.L * 1.12, t.W * 1.28).rotateX(-Math.PI / 2).translate(0, 0.018, 0);
-    // Distances from the centre to each tyre patch, in local metres.
-    const contact = result.contact;
-    const xy = contact.attributes.position;
-    const patch = new Float32Array(xy.count*2);
-    for (let i=0;i<xy.count;i++) {
-      patch[2*i] = t.wb/2;
-      patch[2*i+1] = width(t.wb/2)-.132;
-    }
-    contact.setAttribute('tyreCenter',new THREE.BufferAttribute(patch,2));
-  }
+  const placement=near ? carContact(t) : null;
+  if (near) result.contact=placement.contact;
   // Keep placement metadata out of the enumerable geometry groups.
-  Object.defineProperty(result,'axles',{value:[t.wb/2,width(t.wb/2)-.132]});
+  Object.defineProperty(result,'axles',{value:placement?.axles ?? carAxles(t)});
   return result;
+}
+
+
+// Keep static decals and moving tyres on the same track for every mesh.
+function carAxles(t) {
+  return [t.wb/2,t.W/2*(1-.105*(t.wb/t.L)**10)-.132];
+}
+
+export function carContact(t) {
+  const axles=carAxles(t);
+  const contact=new THREE.PlaneGeometry(t.L*1.12,t.W*1.28).rotateX(-Math.PI/2).translate(0,.018,0);
+  const patch=new Float32Array(contact.attributes.position.count*2);
+  for(let i=0;i<patch.length;i+=2) patch.set(axles,i);
+  contact.setAttribute('tyreCenter',new THREE.BufferAttribute(patch,2));
+  return {contact,axles};
 }
