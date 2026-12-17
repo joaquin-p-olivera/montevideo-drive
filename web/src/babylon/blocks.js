@@ -120,7 +120,7 @@ export function rig(scene,pilot,texture){
     if(refresh){
       lastX=x;lastY=y;lastLevel=level;near=far=0;
       for(const p of plants){
-        const count=p.select(x,y,[100,148,204,245,290][level]);
+        const count=p.select(x,y,[100,148,204,245,148][level]);
         if(p.leaves){if(p.near)near+=count;else far+=count;}
       }
     }

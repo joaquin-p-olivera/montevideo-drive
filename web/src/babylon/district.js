@@ -1,3 +1,6 @@
+import {coastalTerrain} from './terrain.js';
+import {beachAccess} from '../beach.js';
+import {buildParador,buildRamblaWall} from '../rambla.js';
 import {retail,shopLayers,towerBands} from './fronts.js';
 import {sedan} from './sedan.js';
 // CPU adapter for the current survey. No renderer is created here. Both
@@ -28,15 +31,41 @@ export function roadPoint(u,v,h) {
 }
 const id=new T.Matrix4(), white=new T.Color(0xffffff);
 const p=new T.Vector3(),n=new T.Vector3(),c=new T.Color(),rotation=new T.Matrix3();
-function batcher(tiled=false){
+// Keep the many material/cell buckets in typed buffers during full-map
+// construction. Release spare capacity before retaining CPU descriptors.
+class Channel {
+  constructor(Type){
+    this.values=new Type(128);
+    this.length=0;
+  }
+  push(a,b,c,d){
+    const i=this.length,n=arguments.length;
+    if(i+n>this.values.length){
+      const next=new this.values.constructor(this.values.length*2);
+      next.set(this.values);
+      this.values=next;
+    }
+    this.values[i]=a;
+    if(n>1)this.values[i+1]=b;
+    if(n>2)this.values[i+2]=c;
+    if(n>3)this.values[i+3]=d;
+    this.length+=n;
+  }
+  finish(){return this.values.slice(0,this.length);}
+}
+
+function batcher(tiled=false,integral=false){
   const groups=new Map();
   function add(kind,g,m=id,tint=white,map=null,r=0,tile=0) {
     // Bucket triangles by their first vertex. Keep long edges intact and
     // let Babylon bound the real geometry rather than assuming a cell size.
-    const split=tiled&&kind!=='sky'&&!kind.startsWith('atlas');
+    const split=tiled&&kind!=='sky'&&(integral||!kind.startsWith('atlas'));
     const batches=new Map();
     function batch(key){
-      if(!groups.has(key))groups.set(key,{kind,map,positions:[],normals:[],colors:[],uv:[],indices:[]});
+      if(!groups.has(key)){
+        const channel=(Type=Float32Array)=>integral?new Channel(Type):[];
+        groups.set(key,{kind,map,positions:channel(),normals:channel(),colors:channel(),uv:channel(),indices:channel(Uint32Array)});
+      }
       const entry={b:groups.get(key),ids:new Map()};
       batches.set(key,entry);
       return entry;
@@ -48,7 +77,7 @@ function batcher(tiled=false){
     rotation.getNormalMatrix(m);
     for(let j=0;j<count;j+=3){
       const first=index?index[j]:j;
-      if(r && !inside(position.getX(first),position.getZ(first),r)) continue;
+      if(!integral && r && !inside(position.getX(first),position.getZ(first),r)) continue;
       let key=kind;
       if(split){
         p.fromBufferAttribute(position,first).applyMatrix4(m);
@@ -79,8 +108,10 @@ function batcher(tiled=false){
   }
   function finish(){
     return [...groups.values()].filter(b=>b.indices.length).map(b=>{
-      for(const key of ['positions','normals','uv','colors']) b[key]=Float32Array.from(b[key]);
-      b.indices=Uint32Array.from(b.indices);
+      for(const key of ['positions','normals','uv','colors','indices']){
+        const Type=key==='indices'?Uint32Array:Float32Array;
+        b[key]=integral?b[key].finish():Type.from(b[key]);
+      }
       return b;
     });
   }
@@ -140,6 +171,7 @@ function cityLayers(city,ground,add,enhanced,pilot) {
   const plane=new T.PlaneGeometry((nx-1)*cell,(ny-1)*cell,nx-1,ny-1).rotateX(-Math.PI/2);
   const pos=plane.attributes.position;
   for(let i=0;i<pos.count;i++) pos.setY(i,ground.height[i]-(ground.flags[i]&1?sink:0)-.015);
+  if(pilot?.integral)return coastalTerrain(plane,ground,add);
   plane.computeVertexNormals();
   add('ground',plane,id,white,null,pilot?248:120,1.85);
 }
@@ -178,7 +210,7 @@ function survey(parts,add,enhanced,pilot){
     for(let i=0;i<mesh.count;i++){
       mesh.getMatrixAt(i,m);
       const [x,,z]=m.elements.slice(12,15);
-      if(!inside(x,z,pilot?212:64))continue;
+      if(!pilot?.integral&&!inside(x,z,pilot?212:64))continue;
       tint.copy(mat.color||white);
       if(mesh.instanceColor) mesh.getColorAt(i,tint);
       const finish=g.attributes.finishData?.getX(i);
@@ -245,15 +277,22 @@ export async function district(enhanced=false,pilot=null){
   const details=solanoDetails(city,ground);
   flattenSetbacks(city,ground);
   gradeVerge(details,ground);
-  const {add,finish}=batcher(!!pilot);
-  if(pilot)pilot.facades=pilot.neighborhood(city,ground,details,add,280);
+  const integral=!!pilot?.integral;
+  const {add,finish}=batcher(!!pilot,integral);
+  const coast=[];
+  if(integral){
+    city.rambla=props.rambla;
+    coast.push(...beachAccess(city,ground),...buildRamblaWall(city.rambla,ground),...buildParador(ground));
+    pilot.palms=riveraPalms(details,ground,props.palms);
+    pilot.facades=pilot.neighborhood(city,ground,details,add,Infinity,true);
+  }else if(pilot)pilot.facades=pilot.neighborhood(city,ground,details,add,280);
   cityLayers(solanoWalk(city,ground),ground,add,enhanced,pilot);
   const signals=new TrafficLights(props.lights,city.arrays,ground);
   signals.update(0);
   const trees=buildTrees(pruneTrees(props.trees,signals.items),props.species,{...tree,terminal:true},'summer');
   const context=enhanced?[
     ...buildBalconies(city,verdiWalls(details)).children.filter(m=>m.isInstancedMesh),
-    ...buildPalms(riveraPalms(details,ground,props.palms))
+    ...(integral?coast:buildPalms(riveraPalms(details,ground,props.palms)))
   ]:[];
   const parts=[...details,...signals.meshes,...buildLamps(props.lamps,ground).meshes,...buildFurniture(props.furniture),...trees,...context];
   if(pilot){
@@ -267,7 +306,7 @@ export async function district(enhanced=false,pilot=null){
   const rod=new T.CylinderGeometry(.017,.017,1,5);
   const u=new T.Vector3(0,1,0);
   for(let i=0;i<links.count;i+=2){
-    if(!inside(links.getX(i),links.getZ(i),pilot?199:58))continue;
+    if(!integral&&!inside(links.getX(i),links.getZ(i),pilot?199:58))continue;
     const a=new T.Vector3().fromBufferAttribute(links,i), b=new T.Vector3().fromBufferAttribute(links,i+1);
     const len=a.distanceTo(b);
     const q=new T.Quaternion().setFromUnitVectors(u,b.clone().sub(a).normalize());

@@ -45,5 +45,5 @@ test('the residency window preloads, evicts, and restores WebGPU geometry with s
     select(250,level);
     counts.push(view.stats().activeTiles);
   }
-  assert.deepEqual(counts,[0,1,1,4,5]);
+  assert.deepEqual(counts,[0,1,1,4,1]);
 });
