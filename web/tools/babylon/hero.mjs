@@ -39,11 +39,14 @@ for(const s of [-1,1]){
     }else{
       strip('trim',seal,0,.907,.024,.182,.022,.032,-.04);
       strip('trim',dark,0,.506,.298,.56,.014,.002,.10);
-      strip('trim',seal,0,.997,.632,.735,.021,.088);
-      strip('rear',0xff3540,0,.95,.679,.704,.025,.088);
+      strip('trim',seal,0,.416,.652,.716,.021,.009);
+      strip('chrome',chrome,0,.415,.663,.685,.025,.009);
       strip('rear',0xcb1317,.72,.895,.236,.269,.023,.036);
-      shop.tube('trim',seal,.004,steps(24).map(v=>
-        face(-1,side*(.7-.151*sin(PI*v)),.246+.749*v,.005)));
+      if(side===1){
+        const crest=face(-1,0,.764,.016);
+        shop.oval('chrome',chrome,crest,.019,.045,.058,0,20);
+        shop.oval('trim',dark,crest.add(vec(-.007,0,0)),.017,.034,.043,0,20);
+      }
       // Elliptical polished exhaust sleeves with recessed inner walls.
       for(const k of [.635,.786]){
         const p=face(-1,k*side,.099,.038);
@@ -59,18 +62,21 @@ for(const s of [-1,1]){
       }
     }
     // The running light connects to the return moulded into the fender.
-    const low=nose?.56:.589,hi=nose?.746:.824;
     const lens=(key,color,left,right,y0,y1,lift)=>{
       shop.patch(key,color,22,3,[s,0,0],(u,v)=>{
         const t=mix(left,right,u);
-        return face(s,side*mix(nose?.396:.343,1,t),
-          mix(low,hi,v)+.087*t-.058*t*v-.013*sin(t*PI),lift);
+        // Map each LED into its own sub-band. At the quarter panel match
+        // the sweep, height, thickness and offset of the original side lens.
+        const band=mix(y0,y1,v);
+        const rise=(nose?.66:.70)+(nose?.084:.108)*t-.022*sin(t*PI);
+        const depth=(.75+.36*sin(t*PI))*.84*(nose?.202:.229);
+        return face(s,side*mix(nose?.396:.376,1,t),rise+(band-.52)*depth,lift);
       });
     };
-    lens('trim',seal,0,1,0,1,.026);
-    lens('trim',nose?0x253044:0x550918,.017,.983,.065,.924,.030);
+    lens('trim',seal,0,1,0,1,.016);
+    lens('trim',nose?0x253044:0x550918,.017,.983,.065,.924,.022);
     const key=nose?'front':'rear';
-    lens(key,nose?white:0xff271a,.033,1,.71,.845,.037);
+    lens(key,nose?white:0xff271a,.033,1,.65,.79,.031);
     lens(key,nose?0xb8dcff:0xea1418,.045,.089,.19,.734,.038);
     if(nose){
       for(let i=0;i<3;i++){
@@ -81,7 +87,9 @@ for(const s of [-1,1]){
       }
       lens('trim',0xe69848,.853,.945,.277,.614,.039);
     }else{
-      for(let i=0;i<7;i++)lens('rear',0xea1e24,.146+i*.107,.212+i*.107,.172,.477,.038);
+      lens('trim',0xe4d4b3,.805,.945,.234,.53,.033);
+      lens('chrome',chrome,.05,.92,.82,.861,.031);
+      for(let i=0;i<5;i++)lens('rear',0xea1e24,.146+i*.126,.221+i*.126,.17,.408,.035);
     }
     const plate=face(s,0,nose?.438:.453,nose?.035:.021);
     if(side===1)shop.add('trim',new T.BoxGeometry(.017,.148,.536).translate(plate.x,plate.y,0),seal);
@@ -117,6 +125,11 @@ shop.patch('roof',0x16202b,36,32,[0,1,0],(u,v)=>{
     car.H-.194*(u-.55)**2-.052*f*f+.004,(car.W/2-.24)*f);
 });
 for(const s of [-1,1]){
+  // Rolled end caps close the rocker against the two arch liners.
+  for(const axle of [-1,1]){
+    const lip=vec(axle*(car.wb/2-car.r-.054),car.r,s*.876);
+    shop.tube('trim',carbon,.019,[lip,vec(axle*.934,.239,s*.844),vec(axle*.928,.182,s*.8)]);
+  }
   shop.tube('trim',carbon,.019,steps(20).map(u=>vec(mix(-.95,.95,u),.184+.009*cos(2*PI*u),s*(.794+.031*sin(PI*u)))));
   shop.tube('chrome',satin,.004,steps(20).map(u=>vec(mix(-.95,.95,u),.196+.009*cos(2*PI*u),s*(.81+.031*sin(PI*u)))));
 }
