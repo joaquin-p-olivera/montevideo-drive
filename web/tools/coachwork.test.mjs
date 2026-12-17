@@ -15,10 +15,12 @@ const files={
 };
 const tris=g=>g.index.count/3;
 
-for(const type of ['hatch','sedan','suv']) test(type+' GLBs fit the existing rolling and parked fleet',async()=>{
+for(const type of ['hatch','sedan','suv','van','pickup','wagon']) test(type+' GLBs fit the existing rolling and parked fleet',async()=>{
   const family=await loadCoachwork('models',type,'test',files);
   const old=buildCarModel(type),street=family[type],player=family.player;
-  for(const car of [player,street]) {
+  assert.ok(street);
+  assert.equal(!!player,!['pickup','wagon'].includes(type));
+  for(const car of [player,street].filter(Boolean)) {
     assert.deepEqual(car.axles,old.axles);
     assert.deepEqual(car.contact.attributes.tyreCenter.array,old.contact.attributes.tyreCenter.array);
     const {wheel,radius}=car.running;
@@ -65,7 +67,7 @@ test('one failed file leaves the other shapes and the street fallback available'
     paths.push(path);
     return path.includes('player') ? Promise.reject(Error('Unavailable')) : files.loadAsync(path);
   }});
-  assert.equal(paths.length,4);
+  assert.equal(paths.length,7);
   assert.ok(paths.every(p=>p.endsWith('?v=cache')));
   assert.equal(warn.mock.callCount(),1);
   assert.equal(models.player,undefined);

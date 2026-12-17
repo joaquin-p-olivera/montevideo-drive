@@ -1,3 +1,4 @@
+import {distantCar} from './distant-cars.js';
 import {loadCoachwork} from './coachwork.js';
 import { RollingWheels } from './rolling-wheels.js';
 // Car models (original by default, Kenney CC0 with ?kenney) split into instanced material groups.
@@ -71,7 +72,7 @@ export async function loadCarModels(base = './models', detail = false, coachwork
       const type=PROCEDURAL[name];
       models[name] = shapes[type] ?? buildCarModel(type, true, detail);
       // Taxi and hatch share the street GLB but have independent instanced colours.
-      models[name].far ??= buildCarModel(type, false, detail);
+      models[name].far ??= shapes[type] ? distantCar(type, detail) : buildCarModel(type, false, detail);
     }
     if(shapes.player) Object.defineProperty(models[coachwork.type],'player',{value:shapes.player});
     console.info('[cars] GLB shapes', Object.keys(shapes).join(', '));

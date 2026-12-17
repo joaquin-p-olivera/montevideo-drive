@@ -3,7 +3,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {deinterleaveGeometry,mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {CAR_TYPES, carContact} from './carmodels.js';
 
-const shapes=['suv','sedan','hatch'];
+const playable=['suv','sedan','hatch','van'];
+const shapes=[...playable,'pickup','wagon'];
 
 // Original GLBs are in metres, +X forward. Reuse the fleet's shader and
 // instance layout instead of inserting a separate scene graph for each car.
@@ -78,7 +79,7 @@ export async function loadCoachwork(base,selected,version,loader=new GLTFLoader(
     }
   }
   const downloads=shapes.map(type=>load(type,'street'));
-  if(shapes.includes(selected)) downloads.push(load(selected,'player'));
+  if(playable.includes(selected)) downloads.push(load(selected,'player'));
   await Promise.all(downloads);
   return models;
 }
