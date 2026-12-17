@@ -13,10 +13,30 @@ a:hover,button:hover{background:#34616b}button[aria-pressed=true]{background:#98
 #status{top:40%;justify-content:center}#status span{max-width:38em;padding:24px;font-size:17px}
 #poses{display:flex;gap:4px}#engine{color:#a3f9de}footer span{margin-left:auto;font-size:12px}
 #status[hidden],body.clean header,body.clean footer{display:none}
+
+dialog{border:1px solid #ffffff35;border-radius:18px;background:#111e27;color:white;padding:24px;max-width:92vw}
+dialog::backdrop{background:#010b13a6}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}
+th,td{padding:10px;border-bottom:1px solid #ffffff25;text-align:left}
+th{color:#a3f9de}dialog p{max-width:80ch;line-height:1.5;color:#c1d3dc}
+#progress{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#101c26;z-index:3}
+button:disabled{cursor:default;opacity:.5}
+#measure{border-color:#98f4d9}
+header,footer{gap:6px}button,strong,span,a{padding:9px 11px}
+@media(max-width:1150px){footer span{display:none}header small{font-size:10px}}
 </style></head>
 <body><canvas aria-label="Escena en Rivera y Solano López"></canvas>
 <header><strong>Montevideo Drive · Buceo</strong><span id="engine">Iniciando…</span><a id="variant">Ver Babylon v2</a><a id="switch">Cambiar motor</a>
+<button id="measure" disabled>Medir 8 s</button><button id="history" hidden>Resultados</button>
 <small>Datos © Intendencia de Montevideo · Vías © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap y colaboradores</a> · ODbL</small></header>
 <div id="status"><span>Preparando la esquina…</span></div>
 <footer><button id="play">Recorrer</button><div id="poses"></div><button id="ssr">Reflejos SSR</button><button id="plane" hidden>Reflejo planar</button><button id="grade" hidden>Color</button><button id="wet">Tras la lluvia</button><span>Arrastrá para girar · Rueda para acercar · H para ocultar</span></footer>
+<span id="progress" role="status" hidden></span>
+<dialog id="report">
+<h2>Rendimiento en Rivera</h2>
+<table><thead><tr><th>Motor</th><th>Escena</th><th>Resolución</th><th>FPS</th><th>Mediana (ms)</th><th>P95 (ms)</th><th>Dibujos / cuadro</th></tr></thead><tbody></tbody></table>
+<p>Recorrido de 2,4 m de ida y vuelta tras un segundo de calentamiento. El 95 % de los intervalos entre cuadros no supera el P95. Estos tiempos incluyen la espera del navegador y de la pantalla.</p>
+<p>Compará a igual resolución. Desactivar SSR quita su aporte visual y mantiene la pasada. Desactivar el reflejo planar sí evita dibujar la escena reflejada. Se guardan hasta 12 mediciones en este navegador.</p>
+<form method="dialog"><button type="button">Descargar JSON</button> <button>Cerrar</button></form>
+</dialog>
 <script type="module" src="./babylon/main.js"></script></body></html>

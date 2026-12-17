@@ -1,6 +1,6 @@
 import {frontFinish} from './fronts.js';
 import {carFinish} from './sedan.js';
-import { WebGPUEngine, Scene, Vector3, Color3, FreeCamera, DirectionalLight,
+import { SceneInstrumentation, WebGPUEngine, Scene, Vector3, Color3, FreeCamera, DirectionalLight,
   ShadowGenerator, Texture, DynamicTexture, Mesh, VertexData, PBRMaterial,
   FxaaPostProcess, HDRCubeTexture, SSRRenderingPipeline, Constants, ImageProcessingConfiguration } from '@babylonjs/core';
 import {rainfall} from './rain.js';
@@ -13,6 +13,7 @@ export async function babylon(canvas,{groups,center,down},ssr,{enhanced,graded,p
   await engine.initAsync();
   if(!engine.isWebGPU) throw Error('WebGPU no disponible');
   const scene=new Scene(engine);
+  const instrumentation=new SceneInstrumentation(scene);
   scene.useRightHandedSystem=true;
   const camera=new FreeCamera('eye',new Vector3(0,2,8),scene);
   camera.minZ=.14;
@@ -129,6 +130,7 @@ export async function babylon(canvas,{groups,center,down},ssr,{enhanced,graded,p
   return {
     name:enhanced?'Babylon v2 · WebGPU':'Babylon.js · WebGPU',
     setPose,draw,
+    calls:()=>instrumentation.drawCallsCounter.current,
     grade:on=>grade(pipeline,on),
     resize:()=>engine.resize(),
     ssr:on=>{reflection.strength=on?1.35:0;},
@@ -139,10 +141,11 @@ export async function babylon(canvas,{groups,center,down},ssr,{enhanced,graded,p
       wet=on;
       if(rain)return rain(on,planar);
       for(const {mat,s} of roads){
-      mat.roughness=on?s.roughness:.89;
-      mat.metallic=on?s.metallic:.01;
-      mat.bumpTexture.level=on?.19:.62;
-    }},
+        mat.roughness=on?s.roughness:.89;
+        mat.metallic=on?s.metallic:.01;
+        mat.bumpTexture.level=on ? .19 : .62;
+      }
+    },
     async present(){
       await scene.whenReadyAsync();
       for(let k=0;k<36;k++){

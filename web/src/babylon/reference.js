@@ -78,9 +78,11 @@ export async function three(canvas,{groups},ssr){
   composer.addPass(pass);
   composer.addPass(new OutputPass());
   composer.addPass(aa);
-  const draw=()=>composer.render();
+  renderer.info.autoReset=false;
+  const draw=()=>{renderer.info.reset();composer.render();};
   return {
     name:'Three.js · WebGL 2',draw,
+    calls:()=>renderer.info.render.calls,
     stats:()=>({webgpu:false,ssr:pass.opacity>0,width:canvas.width,height:canvas.height}),
     setPose({eye,aim,fov}){
       camera.position.fromArray(eye);

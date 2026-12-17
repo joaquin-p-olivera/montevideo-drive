@@ -1,3 +1,4 @@
+import {measure,results} from './measurement.js';
 import {district} from './district.js';
 import {babylon} from './engine.js';
 import {three} from './reference.js';
@@ -13,6 +14,7 @@ const test=params.has('test');
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 const number=(key,min,max,fallback=0)=>clamp(Number(params.get(key)??fallback)||0,min,max);
 let index=Math.trunc(number('i',0,poses.length-1)),travel=number('t',-1.5,1.5);
+let busy=false;
 let wet=params.get('wet')!=='0',ssr=params.get('ssr')!=='0',playing=false;
 let yaw=number('yaw',-Math.PI,Math.PI),zoom=number('zoom',.7,1.5,1);
 function update(){
@@ -60,10 +62,11 @@ async function start(){
   await engine.present();
   let phase=Math.asin(travel/1.5),last=0,queued=false;
   function schedule(){
-    if(queued)return;
+    if(queued||busy)return;
     queued=true;
     requestAnimationFrame(now=>{
       queued=false;
+      if(busy)return;
       if(playing){
         if(last)phase+=(now-last)*.00055;
         travel=1.5*Math.sin(phase);
@@ -85,9 +88,27 @@ async function start(){
     $('#poses').append(button);
   });
   $('#play').onclick=()=>{playing=!playing;last=0;schedule();};
-  $('#wet').onclick=()=>{engine.wet(wet=!wet);schedule();};
-  $('#plane').onclick=()=>{engine.planar(planar=!planar);schedule();};
-  $('#grade').onclick=()=>{engine.grade(graded=!graded);schedule();};
+  // A change of material defines may compile new pipelines asynchronously.
+  // Keep the previous camera and wait for the complete frame, even at rest.
+  function lock(value){
+    busy=value;
+    for(const node of document.querySelectorAll('header,footer,canvas'))node.inert=value;
+  }
+  async function change(apply){
+    lock(true);
+    try{
+      apply();
+      update();
+      await engine.present();
+    }finally{
+      lock(false);
+      last=0;
+      schedule();
+    }
+  }
+  $('#wet').onclick=()=>change(()=>engine.wet(wet=!wet));
+  $('#plane').onclick=()=>change(()=>engine.planar(planar=!planar));
+  $('#grade').onclick=()=>change(()=>engine.grade(graded=!graded));
   $('#ssr').onclick=()=>{engine.ssr(ssr=!ssr);schedule();};
   canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
   canvas.onpointermove=e=>{
@@ -99,16 +120,47 @@ async function start(){
   canvas.onwheel=e=>{zoom=clamp(zoom*Math.exp(e.deltaY*.001),.7,1.5);schedule();};
   window.addEventListener('keydown',e=>{if(e.code==='KeyH')document.body.classList.toggle('clean');});
   window.addEventListener('resize',()=>{engine.resize();schedule();});
+  const save=results();
+  const triangles=data.groups.reduce((sum,g)=>sum+g.indices.length/3,0);
+  $('#measure').disabled=false;
+  $('#measure').onclick=async()=>{
+    playing=false;
+    lock(true);
+    const controller=new AbortController();
+    const cancel=()=>controller.abort();
+    window.addEventListener('resize',cancel);
+    document.addEventListener('visibilitychange',cancel);
+    const status=$('#progress');
+    status.hidden=false;
+    status.textContent='Preparando el recorrido…';
+    try{
+      const row=await measure(engine,shot,{wet,ssr,planar:enhanced&&wet&&planar,graded:enhanced&&graded,triangles},
+        t=>{const label='Midiendo · '+t+' s';if(label!==status.textContent)status.textContent=label;},controller.signal);
+      save(row);
+      status.hidden=true;
+    }catch(error){
+      status.textContent=error.message;
+    }finally{
+      window.removeEventListener('resize',cancel);
+      document.removeEventListener('visibilitychange',cancel);
+      lock(false);
+      last=0;
+      schedule();
+    }
+  };
   $('#status').hidden=true;
   update();
   if(test){
     window.study={
-      stats:()=>({...engine.stats(),enhanced,graded,wet,index,travel,triangles:data.groups.reduce((sum,g)=>sum+g.indices.length/3,0)}),
-      async frame(i,t,reflections=true,rain=true){
+      stats:()=>({...engine.stats(),enhanced,graded,wet,index,travel,triangles}),
+      async frame(i,t,reflections=true,rain=true,plane=true,color=true){
         index=i;travel=t;
         engine.ssr(ssr=reflections);
-        engine.wet(wet=rain);
-        render();
+        const reload=enhanced&&(rain!==wet||plane!==planar||color!==graded);
+        if(enhanced&&plane!==planar)engine.planar(planar=plane);
+        if(enhanced&&color!==graded)engine.grade(graded=color);
+        if(wet!==rain)engine.wet(wet=rain);
+        if(reload){pose();await engine.present();}else render();
         await next();
         await next();
         return this.stats();
