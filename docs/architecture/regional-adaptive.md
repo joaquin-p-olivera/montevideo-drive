@@ -2,7 +2,7 @@
 
 Use **Adaptive regional facade survey** on main with a complete index,
 observations from the same run, and the matching certified world archive.
-The defaults continue from [the 300-sector archive after batch 24](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49946492253).
+The defaults continue from [the 300-sector archive after batch 23](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49960951475).
 The first pass over all owners must already have finished. These are
 inspection layers. Production geometry and appearance do not change.
 
@@ -13,7 +13,7 @@ inspection layers. Production geometry and appearance do not change.
    page and selection budgets, and neural inference budget. Batches are
    one-based, with up to 12 owner sectors. Order favors owners with fewer
    adaptive passes, then saturated inventories, owners without any tint,
-   and more remaining targets. An owner with outstanding unselected
+   and productive sectors with coverage gaps. An owner with outstanding unselected
    triples can advance by one pass and wins ties at that level. This
    adjustment cannot apply on consecutive attempts for that owner.
 2. Select first and count on the same queue. Set live to measure. Four
@@ -30,14 +30,73 @@ inspection layers. Production geometry and appearance do not change.
    Archive the two outputs before expiry. Only new observations may be
    added. The old receipts do not record every historically rejected photo.
 
+## Recovering historical colors
+
+**Recover historical facade colors** starts from a complete survey
+(default 49960951475). Supply the latest complete base when continuing
+later. The approved source runs are 49944692613 and 49946492253. Their
+pinned resampling digests bind the paired comparisons and source images.
+Reviews 49962062877 and 49962067226 rechecked all seven gains. These older
+archives lack color votes, so a favorable verdict alone cannot supply paint.
+
+1. Run on main with live off to check the archives, owner targets and
+   history. Known walls are skipped. An already complete input needs no
+   publication. A missing archive, unrecognized photo or mismatched
+   geometry blocks recovery.
+2. With live on, remeasure the remaining targets on their original
+   anchors and marginal views (19 images across six sectors on the default
+   base). The workflow requires the same coarse and dense support and
+   passing color checks for every target. Any failure blocks the batch.
+   Images and URLs stay out of the artifacts.
+3. The workflow reconstructs the index twice offline from numerical
+   receipts and compares the outputs before upload. The audit preserves
+   previous measurements, checks and image history. Last-pass diagnostics
+   stay attached to their original survey. Recovery updates the cumulative
+   wall and building counts without charging a new adaptive pass.
+4. Use the successful **recovery run ID** as `input_run` for **Adaptive
+   regional facade survey**. The survey default still points to the base
+   before recovery. Inspect `regional-street-fronts/queue.json` and run
+   batch 1 on that same base and budget. Keep `regional-wall-measurements`
+   and `regional-street-fronts` together. The recovery artifact includes
+   `recovery.json` with source hashes, base revision and votes. Per-wall
+   provenance also persists under `details.json` → `walls[id].recovery`.
+   Ordinary adaptive campaigns and the read-only review remain separate.
+
+PR validation runs a synthetic publication on the certified geometry in
+a temporary directory. It cannot publish survey artifacts or access the
+Mapillary credential. Historical source archives must still be available
+when acquiring the original views. No remeasurement is needed for these
+walls once the new base is in use.
+
+## Scheduling coverage
+
+Each owner in `queue.json` has an `opportunity` record with the previous
+selection count, new measurements, open street targets and total fronts.
+After rotation, the existing one-pass priority boost, clipped inventory
+and empty-sector preferences, defer owners whose last pass selected no
+photos. Keep them in the queue. Within each group, sort by decreasing
+
+`min(previousNew, open) × open / fronts`
+
+using exact fractions. Break ties by more open segments, then more total
+targets, then ascending sector ID. Missing selection history is treated
+as untested. Only eligible missing colors count toward the gap. Limited
+colors remain eligible for corroboration. The score measures prior yield
+weighted by remaining coverage, without predicting how many usable photos
+will remain after history exclusion. Selection budgets stay fixed.
+
+On the batch 23 base, the previous first group of twelve sectors recorded
+81 additions on their last passes and had 2,875 open targets. The new first
+group recorded 173 additions and has 2,093 open targets. Both figures refer
+to past observations. Validate new gains on a live acquisition.
+
 ## Photo recovery and color confidence
 
-Run 49946492253 added 15 street colors to run 49944692613 and
-corroborated one. Of 47,538 street segments, 9,577 have measurements.
-The queue includes 37,960 missing colors and 7,883 limited colors.
-One measured wall without confirmed frontage stays protected. There
-are 80 priorities at the default budgets, including 41 in batch 23.
-Rebuild the queue after every run.
+Run 49960951475 added 19 street colors to run 49946492253. Of 47,538
+street segments, 9,596 have measurements. The queue includes 37,941
+missing colors and 7,898 limited colors. One measured wall without
+confirmed frontage stays protected. There are 72 priorities at the
+default budgets. Rebuild the queue after every run.
 
 - Ordinary searches stop at 48 pages and depth four. A previously
   truncated inventory can use up to 96 pages by default and depth five.
@@ -149,7 +208,7 @@ not the detector. Both estimators use the same downstream acceptance rules.
 Each can retain different views or choose a different corroboration triple.
 
 A plan-only run does not acquire photos. For a pilot on the current
-default archive, choose `first=23`, `count=1`, verify the owner list,
+default archive, choose `first=1`, `count=1`, verify the owner list,
 then enable live acquisition on main. The comparison runs automatically.
 The PR checks use synthetic images. Prior runs lack the raw images needed
 to reconstruct rejected samples. A resume uses the sealed comparison in

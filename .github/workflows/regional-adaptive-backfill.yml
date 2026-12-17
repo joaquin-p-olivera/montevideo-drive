@@ -1,0 +1,89 @@
+name: Recover historical facade colors
+on:
+  pull_request:
+    paths:
+      - .github/workflows/regional-adaptive-backfill.yml
+      - pipeline/regional_adaptive*.py
+      - pipeline/adaptive_tests/check_backfill.py
+      - pipeline/adaptive_backfill.sh
+  workflow_dispatch:
+    inputs:
+      input_run:
+        description: Latest complete adaptive index and measurements
+        default: '49960951475'
+        required: true
+      live:
+        description: Reacquire approved photos and publish a new survey base
+        type: boolean
+        default: false
+permissions:
+  actions: read
+  contents: read
+jobs:
+  backfill:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PYTHONPATH: pipeline
+      OPENBLAS_NUM_THREADS: '1'
+      BASELINE: '49711799667'
+      REVISION: adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab
+      INDEX_RUN: ${{ inputs.input_run || '49960951475' }}
+      PRIOR: ${{ inputs.input_run || '49960951475' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/photo-inputs
+        with:
+          token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49944692613'
+          name: regional-street-fronts
+          path: data/archives/49944692613
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49946492253'
+          name: regional-street-fronts
+          path: data/archives/49946492253
+      - name: Exercise publication with synthetic votes only
+        if: github.event_name == 'pull_request'
+        run: python pipeline/adaptive_tests/check_backfill.py
+      - name: Verify recovery inputs
+        if: github.event_name == 'workflow_dispatch' && !inputs.live
+        run: bash pipeline/adaptive_backfill.sh plan
+      - name: Measure historical targets once
+        if: github.event_name == 'workflow_dispatch' && inputs.live
+        env:
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: bash pipeline/adaptive_backfill.sh acquire
+      - name: Verify two identical offline publications
+        if: github.event_name == 'workflow_dispatch' && inputs.live
+        run: |
+          bash pipeline/adaptive_backfill.sh publish
+          OUT=data/replay bash pipeline/adaptive_backfill.sh publish
+          diff -qr data/out data/replay
+          jq .review data/out/details.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.live
+        with:
+          name: regional-wall-measurements
+          path: data/out/observations.json
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.live
+        with:
+          name: regional-street-fronts
+          path: |
+            data/out/index
+            data/out/details.json
+            data/out/evidence.json
+            data/out/recovery.json
+            data/out/queue.json
+          if-no-files-found: error
+          retention-days: 90
