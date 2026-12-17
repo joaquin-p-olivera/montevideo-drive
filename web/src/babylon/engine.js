@@ -71,6 +71,8 @@ export async function babylon(canvas,{groups,center,down},ssr,{enhanced,graded,p
     mat.roughness=s.roughness;
     mat.backFaceCulling=false;
     if(s.map)mat.albedoTexture=texture(s.map);
+    // Elevation and frontage are measured in storeys and bays, beyond [0,1].
+    if(s.kind==='tower')mat.albedoTexture.wrapU=mat.albedoTexture.wrapV=Texture.WRAP_ADDRESSMODE;
     if(s.kind==='contact'){
       mat.albedoTexture.hasAlpha=true;
       mat.useAlphaFromAlbedoTexture=true;
