@@ -1,3 +1,5 @@
+import {streaming} from './streaming.js';
+import {grove} from './grove.js';
 import {Mesh,VertexData,PBRMaterial,Color3,TransformNode,Quaternion,Vector3,Plane} from '@babylonjs/core';
 import {Quaternion as Rotor,Euler} from 'three';
 
@@ -78,7 +80,9 @@ function templates(scene,instances,texture){
 
 export function rig(scene,pilot,texture){
   const {instances,start}=pilot;
-  const plants=templates(scene,instances,texture);
+  const plants=pilot.integral
+    ? [...templates(scene,instances.filter(m=>!m.name.startsWith('tree-')),texture),...grove(scene,pilot,texture)]
+    : templates(scene,instances,texture);
   const chassis=new TransformNode('Player',scene);
   const rotation=new Rotor(),angles=new Euler();
   chassis.rotationQuaternion=Quaternion.Identity();
@@ -116,12 +120,13 @@ export function rig(scene,pilot,texture){
     if(refresh){
       lastX=x;lastY=y;lastLevel=level;near=far=0;
       for(const p of plants){
-        const count=p.select(x,y,[100,148,204][level]);
+        const count=p.select(x,y,[100,148,204,245,290][level]);
         if(p.leaves){if(p.near)near+=count;else far+=count;}
       }
     }
     for(let i=0;i<plants.length;i++){
       const p=plants[i];
+      if(p.sway){p.sway(clock);continue;}
       if(p.leaves){
         const phase=Math.floor(i/2)*2.3;
         p.mesh.position.x=.042*Math.sin(clock*1.4+phase)+.015*Math.sin(clock*3.6+phase);
@@ -133,7 +138,8 @@ export function rig(scene,pilot,texture){
   return {place,parent,floor,center:chassis.position,stats:()=>({nearTrees:near,farTrees:far})};
 }
 
-export function visibility(scene,staticMeshes,shadow,mirror){
+export function visibility(scene,staticMeshes,shadow,mirror,integral=false){
+  if(integral)return streaming(scene,staticMeshes,shadow,mirror);
   const tiles=staticMeshes.map(mesh=>{
     mesh.freezeWorldMatrix();
     return {mesh,box:mesh.getBoundingInfo().boundingBox};
