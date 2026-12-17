@@ -27,7 +27,15 @@ function population(props,models,signals,ground,arrays){
   const cars=traffic.cars.slice();
   cars.forEach((car,i)=>{
     const {edge,forward}=lanes[i];
-    const along=edge.rules.name===rivera ? (forward ? .82 : .55) : .36+.1*(i%4);
+    // Stagger departures at the two turns on the 520-tick filmed route.
+    // The same traffic, signals and collision solver run under manual input.
+    let along=.36+.1*(i%4);
+    if(edge.rules.name===rivera)along=forward ? .69 : .18;
+    if(edge.rules.name.includes('SOLANO LOPEZ')){
+      if(Math.hypot(edge.a.x+97.92,edge.a.y-201.6)<1 && edge.b.y<edge.a.y)
+        along=forward ? .90 : .29;
+      if(Math.hypot(edge.a.x+34.42,edge.a.y-116.59)<1 && !forward)along=.75;
+    }
     Object.assign(car,{edge,forward,s:edge.length*along,v:edge.speed});
   });
   const player={mesh:{visible:true},pos:{x:0,y:0}};
