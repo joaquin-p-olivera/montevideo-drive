@@ -6,9 +6,9 @@ import {neighborhood} from './neighborhood.js';
 import {babylon} from './engine.js';
 
 export async function buceo(canvas,settings){
-  const pilot={createRig:rig,createActors,visibility,neighborhood};
+  const pilot={integral:!!settings.integral,createRig:rig,createActors,visibility,neighborhood};
   const data=await district(true,pilot);
-  const drive=pilot.drive=createDrive(pilot.city,pilot.ground,pilot.start);
+  const drive=pilot.drive=createDrive(pilot.city,pilot.ground,pilot.start,pilot.integral);
   let clock=0,level=1;
   pilot.update=(dt)=>{
     clock+=dt;
@@ -24,6 +24,7 @@ export async function buceo(canvas,settings){
       position.z+=Math.round(center.z);
       position.y+=Math.round(center.y);
     }
+    pilot.sky?.update(player,clock);
   };
   const engine=await babylon(canvas,data,settings.ssr,{...settings,enhanced:true});
   engine.wet(settings.wet);
