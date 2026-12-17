@@ -4,6 +4,8 @@ import * as T from 'three';
 import {matchedElevations,verdiWalls} from '../solano.js';
 import {moreFront,moreReturn} from '../more-buceo.js';
 import {towerBands} from './fronts.js';
+import {cellUV,shopSheet,residenceSheet,towerSheet} from './facade-atlas.js';
+import {shopRecesses} from './facade-shops.js';
 
 const tower=new T.Color(.79,.79,.77);
 const frame=new T.Color(0x434545), reveal=new T.Color(0x595751);
@@ -12,7 +14,15 @@ const glazing=[0x394b58,0x536370,0x41545b,0x475565].map(v=>new T.Color(v));
 
 // A single stream per finish. Faces share the same PBR textures as the
 // original district. Unique vertices at creases preserve the flat normals.
-function facadeStreams(add){
+function facadeStreams(add,integral){
+  const sheets={};
+  function map(kind){
+    if(kind==='tower')return sheets.tower??=integral?towerSheet():towerBands();
+    if(kind==='residential-pane')return sheets.residential??=residenceSheet();
+    if(kind==='shop-recess')return sheets.shop??=shopSheet();
+    return null;
+  }
+  let faceCount=0;
   const streams=new Map();
   const equal=(a,b)=>a[0]===b[0]&&a[1]===b[1]&&a[2]===b[2];
   function face(kind,shade,...vertices){
@@ -20,6 +30,9 @@ function facadeStreams(add){
     // Reject coincident endpoints before computing the PBR normals.
     const [a,b,c]=vertices;
     if(vertices.length===3&&(equal(a,b)||equal(a,c)||equal(b,c)))return;
+    // Release staging arrays regularly while processing the complete map.
+    if(integral&&faceCount>=16384)flush();
+    faceCount++;
     if(!streams.has(kind))streams.set(kind,{xyz:[],uv:[],rgb:[],index:[]});
     const {xyz,uv,rgb,index}=streams.get(kind);
     const i=xyz.length/3;
@@ -39,8 +52,10 @@ function facadeStreams(add){
       g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
       g.setIndex(index);
       g.computeVertexNormals();
-      add(kind,g,undefined,undefined,kind==='tower'?towerBands():null);
+      add(kind,g,undefined,undefined,map(kind));
     }
+    streams.clear();
+    faceCount=0;
   }
   return {face,flush};
 }
@@ -57,17 +72,26 @@ function strip(a,i){
   return Math.min(p[j+2],p[j+5])-Math.max(p[j+8],p[j+17])>2.4;
 }
 
-function bays(face,kind,tint,b,left,right,start,end,front,distance){
+const windowTint=new T.Color(.84,.86,.87);
+function paneVertex(p,cell,u,v){
+  [p[3],p[4]]=cellUV(cell,u,v);
+  return p;
+}
+
+function bays(face,kind,tint,b,left,right,start,end,front,distance,integral){
   const [x,y,top,u]=left,[X,Y,other,U]=right;
   const length=Math.hypot(X-x,Y-y);
   const dx=(X-x)/length,dy=(Y-y)/length;
   const [base,,seed]=b, floor=b[9],ground=b[10];
-  const pitch=kind==='brick'?2.7:2.2;
+  const pitch=integral?2:kind==='brick'?2.7:2.2;
   const vertex=(s,h,d=0)=>[x+dx*s-dy*d,y+dy*s+dx*d,h,(u+(U-u)*s/length)/pitch,(h-base)/pitch];
   const rect=(mat,col,s,t,z,h,d=0)=>face(mat,col,vertex(s,z,d),vertex(s,h,d),vertex(t,h,d),vertex(t,z,d));
-  const opening=(s,t,z,h,glass,detail)=>{
+  const opening=(s,t,z,h,glass,detail,cell)=>{
     const depth=detail?-.135:-.07;
-    rect('window',glass,s,t,z,h,depth);
+    if(integral){
+      const at=(u,v)=>paneVertex(vertex(s+(t-s)*u,z+(h-z)*v,depth),cell,u,v);
+      face('residential-pane',windowTint,at(0,0),at(0,1),at(1,1),at(1,0));
+    }else rect('window',glass,s,t,z,h,depth);
     // Reveal returns close the cut on all four sides, including the
     // reduced-detail tier. The outside of the wall stays on the footprint.
     face('trim',reveal,vertex(s,z),vertex(s,h),vertex(s,h,depth),vertex(s,z,depth));
@@ -101,7 +125,7 @@ function bays(face,kind,tint,b,left,right,start,end,front,distance){
       rect(kind,tint,k*bay,s,low,high);
       rect(kind,tint,t,(k+1)*bay,low,high);
       const pane=(Math.floor(seed*495)+k+3*level)%glazing.length;
-      opening(s,t,low,high,glazing[pane],distance<190&&level<5);
+      opening(s,t,low,high,glazing[pane],(integral||distance<190)&&level<5,(pane+3*level+k)%8);
       n++;
     }
     previous=high;
@@ -113,7 +137,7 @@ function bays(face,kind,tint,b,left,right,start,end,front,distance){
 // Use the same measured chords and deck elevations as the curved balcony
 // assembly. The 1.36 m sliding panel spacing is the style-4 estimate from
 // facade.js, not a window inventory. Never draw over the pharmacy below.
-function slidingDoors(face,city,decks){
+function slidingDoors(face,city,decks,integral){
   if(!decks)return 0;
   const segments=decks.userData.moreReturn?[...moreFront,...moreReturn]:moreFront;
   const floor=city.buildings[864][9];
@@ -134,7 +158,10 @@ function slidingDoors(face,city,decks){
       panel('trim',charcoal,0,length,z+.04,top,.14);
       for(let j=0;j<count;j++){
         const left=pitch*j;
-        panel('window',glazing[(j+i)%glazing.length],left+.04,left+pitch-.04,z+.13,top-.09,.155);
+        if(integral){
+          const at=(u,v)=>paneVertex(point(left+.04+(pitch-.08)*u,z+.13+(top-z-.22)*v,.155),(j+5*i)%8,u,v);
+          face('residential-pane',windowTint,at(0,0),at(1,0),at(1,1),at(0,1));
+        }else panel('window',glazing[(j+i)%glazing.length],left+.04,left+pitch-.04,z+.13,top-.09,.155);
         if(i<6)panel('trim',frame,left,left+.045,z+.08,top,.21);
         total++;
       }
@@ -143,12 +170,34 @@ function slidingDoors(face,city,decks){
   return total;
 }
 
-export function neighborhood(city,ground,details,add,radius=280){
+// Diamantis has a cream fascia below the glass and a deep shadow under
+// each slab. Add a narrow physical lip only on complete wall chords. Keep
+// fragmented setbacks on the same world-height grid via the tower atlas.
+function slabEdges(face,A,B,start,end,floor){
+  const [x,y,h]=A,[X,Y,H]=B;
+  const length=Math.hypot(X-x,Y-y);
+  if(length<1.75||Math.min(h,H)-Math.max(start,end)<24)return 0;
+  const dx=(X-x)/length,dy=(Y-y)/length;
+  const at=(s,z,d)=>[x+dx*s-dy*d,y+dy*s+dx*d,z,s,z];
+  const high=Math.min(h,H)-.6;
+  let count=0;
+  for(let z=Math.ceil((Math.max(start,end)+5.5)/floor)*floor;z<high;z+=floor){
+    const low=z-.15*floor;
+    face('trim',limestone,at(0,low,.19),at(0,z,.19),at(length,z,.19),at(length,low,.19));
+    face('trim',reveal,at(0,low,0),at(0,low,.19),at(length,low,.19),at(length,low,0));
+    face('trim',limestone,at(0,z,.19),at(0,z,0),at(length,z,0),at(length,z,.19));
+    count++;
+  }
+  return count;
+}
+
+export function neighborhood(city,ground,details,add,radius=280,integral=false){
   const a=city.arrays,p=a.wall_pos;
   const covered=new Set(matchedElevations(city).rows.map(([id])=>id));
   const replaced=verdiWalls(details);
-  const {face,flush}=facadeStreams(add);
+  const {face,flush}=facadeStreams(add,integral);
   const stats={openings:0,recessedFronts:0,terraceTriangles:0};
+  if(integral)stats.slabEdges=0;
   const tint=new T.Color();
   for(let i=0;i<a.wall_bld.length;i+=3){
     if(city.moreAccess?.walls.has(i))continue;
@@ -174,14 +223,16 @@ export function neighborhood(city,ground,details,add,radius=280){
       continue;
     }
     if(kind==='tower'){
-      const band=([x,y,z,u])=>[x,y,z,u/6,z/b[9]];
+      if(integral&&strip(a,i)&&!city.moreAccess?.walls.has(i+3))
+        stats.slabEdges+=slabEdges(face,A,B,point(5)[2],C[2],b[9]);
+      const band=([x,y,z,u])=>[x,y,z,u/(integral?24:6),z/(b[9]*(integral?2:1))];
       face(kind,tower,band(A),band(B),band(C));
       continue;
     }
     const length=Math.hypot(B[0]-A[0],B[1]-A[1]);
     if(!special&&!covered.has(id)&&front&&a.wall_front[i+3]===front&&
-       distance<235&&length>1.72&&strip(a,i)&&!city.moreAccess?.walls.has(i+3)){
-      const count=bays(face,kind,tint,b,A,B,point(5)[2],C[2],front,distance);
+       (integral||distance<235)&&length>1.72&&strip(a,i)&&!city.moreAccess?.walls.has(i+3)){
+      const count=bays(face,kind,tint,b,A,B,point(5)[2],C[2],front,distance,integral);
       if(count){
         stats.recessedFronts++;
         stats.openings+=count;
@@ -189,11 +240,12 @@ export function neighborhood(city,ground,details,add,radius=280){
         continue;
       }
     }
-    const pitch=kind==='brick'?2.7:2.2;
+    const pitch=integral?2:kind==='brick'?2.7:2.2;
     const stone=([x,y,z,u])=>[x,y,z,u/pitch,(z-b[0])/pitch];
     face(kind,tint,stone(A),stone(B),stone(C));
   }
-  stats.slidingDoors=slidingDoors(face,city,details.find(m=>m.name==='More Buceo decks'));
+  stats.slidingDoors=slidingDoors(face,city,details.find(m=>m.name==='More Buceo decks'),integral);
+  if(integral)stats.shopBays=shopRecesses(face,details);
   flush();
   return stats;
 }
