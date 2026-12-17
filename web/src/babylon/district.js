@@ -180,7 +180,7 @@ async function car(add,ground){
   const uv=model.plate.attributes.uv;
   for(let i=0;i<uv.count;i++)uv.setXY(i,(.018+.964*uv.getX(i))/8,(15.018+.964*uv.getY(i))/16);
   add('car-plate',model.plate,m,white,atlas.map.image);
-  return [dx,z-origin[1],dz];
+  return {center:[dx,z-origin[1],dz],down:new T.Vector3(0,-1,0).transformDirection(m).toArray()};
 }
 
 export async function district(){
@@ -211,8 +211,8 @@ export async function district(){
     const q=new T.Quaternion().setFromUnitVectors(u,b.clone().sub(a).normalize());
     add('wire',rod,new T.Matrix4().compose(a.lerp(b,.5),q,new T.Vector3(1,len,1)));
   }
-  const center=await car(add,ground);
+  const {center,down}=await car(add,ground);
   const dome=new T.SphereGeometry(275,64,32);
   add('sky',dome,new T.Matrix4().makeTranslation(...origin),white,clouds());
-  return {groups:finish(),center};
+  return {groups:finish(),center,down};
 }

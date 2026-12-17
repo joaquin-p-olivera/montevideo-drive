@@ -7,6 +7,7 @@ const $=query=>document.querySelector(query);
 const params=new URLSearchParams(location.search);
 const reference=params.get('renderer')==='three';
 const enhanced=params.get('renderer')==='v2';
+let planar=params.get('plane')!=='0';
 let graded=params.get('grade')!=='0';
 const test=params.has('test');
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
@@ -16,7 +17,7 @@ let wet=params.get('wet')!=='0',ssr=params.get('ssr')!=='0',playing=false;
 let yaw=number('yaw',-Math.PI,Math.PI),zoom=number('zoom',.7,1.5,1);
 function update(){
   const url=new URL(location.href);
-  for(const [key,value] of Object.entries({wet:+wet,ssr:+ssr,grade:+graded,i:index,t:travel,yaw,zoom}))
+  for(const [key,value] of Object.entries({wet:+wet,ssr:+ssr,plane:+planar,grade:+graded,i:index,t:travel,yaw,zoom}))
     url.searchParams.set(key,value);
   url.searchParams.set('renderer',reference?'babylon':'three');
   $('#switch').href=url.href;
@@ -24,6 +25,9 @@ function update(){
   url.searchParams.set('renderer',enhanced?'babylon':'v2');
   $('#variant').href=url.href;
   $('#variant').textContent=enhanced?'Ver Babylon original':'Ver Babylon v2';
+  $('#plane').hidden=!enhanced;
+  $('#plane').disabled=!wet;
+  $('#plane').ariaPressed=String(planar&&wet);
   $('#grade').hidden=!enhanced;
   $('#grade').ariaPressed=String(graded);
   $('#ssr').ariaPressed=String(ssr);
@@ -37,7 +41,7 @@ async function start(){
   if(test)document.body.classList.add('clean');
   if(!reference&&!navigator.gpu)throw Error('WebGPU no disponible. Usá HTTPS o localhost en un navegador compatible.');
   const canvas=$('canvas'),data=await district(enhanced);
-  const engine=await (reference?three:babylon)(canvas,data,ssr,{enhanced,graded});
+  const engine=await (reference?three:babylon)(canvas,data,ssr,{enhanced,graded,planar});
   $('#engine').textContent=engine.name;
   function pose(){
     const p=shot(index,travel);
@@ -82,6 +86,7 @@ async function start(){
   });
   $('#play').onclick=()=>{playing=!playing;last=0;schedule();};
   $('#wet').onclick=()=>{engine.wet(wet=!wet);schedule();};
+  $('#plane').onclick=()=>{engine.planar(planar=!planar);schedule();};
   $('#grade').onclick=()=>{engine.grade(graded=!graded);schedule();};
   $('#ssr').onclick=()=>{engine.ssr(ssr=!ssr);schedule();};
   canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
