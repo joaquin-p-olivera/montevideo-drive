@@ -259,9 +259,12 @@ the additional gates offline.
 For a separate live check, run **Review recovered facade colors** from
 main with one `input_run` at a time. It fetches just the anchor and
 attempted views for previously successful single-view recoveries. The
-job summary reports the current decision per wall, `changedSupport` for
+job summary and log show the same report as the downloadable
+`facade-review-<input_run>` artifact. It contains `facade-review.md`
+with the source run number and one result per wall. A result can be
+the current decision, `changedSupport` for
 a different sampling result or `changedVotes` for differing schema 2
-votes. Missing photos fail the review. A schema 1 match shows that the
+votes. Missing photos fail the review before upload. A schema 1 match shows that the
 current measurements pass with the same sample counts. It cannot establish
 the original RGB or ground-truth paint color. Review never writes to the
 index and its run ID cannot serve as the next survey base.
