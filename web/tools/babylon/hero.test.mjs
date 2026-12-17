@@ -49,9 +49,11 @@ test('GT sedan fits the existing axles, casts and steers without extra v3 shells
       assert.equal(axle.rotation.y,expected);
     }
     assert.ok(tyres.every(t=>Math.abs(t.parent.rotation.z)>3));
+    const rear=scene.getMeshByName('GT rear').material.emissiveColor;
+    const day=rear.r;
     car.night(true);
-    assert.ok(scene.getMeshByName('GT rear').material.emissiveColor.r>1);
+    assert.ok(rear.r>4*day&&rear.r<=1);
     car.night(false);
-    assert.ok(scene.getMeshByName('GT rear').material.emissiveColor.r<1);
+    assert.equal(rear.r,day);
   }finally{engine.dispose();}
 });
