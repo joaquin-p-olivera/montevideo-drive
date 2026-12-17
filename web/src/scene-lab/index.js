@@ -1,5 +1,5 @@
 import { foregroundCars, storefront } from './foreground.js';
-import { airPass, printPass } from './air.js';
+import { airPass, printPass, cloudRelief } from './air.js';
 import { transferPass } from '../rivera-lab/transfer.js';
 import { treeStudy } from './trees.js';
 import { materialStudy } from './materials.js';
@@ -9,6 +9,7 @@ export async function prepare(context) {
   const base=params.get('baseline')==='1';
   const skip=new Set((params.get('omit') || '').split(','));
   const enabled=name=>!base && !skip.has(name);
+  if(enabled('sky')) cloudRelief(context.sky);
   if(enabled('materials')) await materialStudy(context);
   if(enabled('trees')) await treeStudy(context);
   if(enabled('shops')) storefront(context.scene);

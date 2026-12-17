@@ -132,3 +132,28 @@ export function printPass(night) {
       }`
   }));
 }
+
+// Reuse the moving cloud layer. Evaluate two extra frequencies in its
+// tangent plane and estimate optical depth toward the sun, so a thin
+// sunlit fringe and a thicker, cooler underside can coexist.
+export function cloudRelief(sky){
+  const mat=sky.material;
+  const marker='float threshold =';
+  if(!mat.fragmentShader.includes(marker)) throw Error('Unexpected sky density field');
+  mat.fragmentShader=mat.fragmentShader
+    .replace(marker, /* glsl */ `
+      vec2 windWarp=vec2(wisps,mass)*.29;
+      float lobes=noise(bank*7.2+windWarp+evolve*.62);
+      float fibres=noise(bank*29.+windWarp*2.+evolve);
+      cloudNoise+=detail*(.15*lobes+.064*fibres);
+      float threshold =`)
+    .replace('cloudColor += sunColor * silver', /* glsl */ `
+      float cap=noise((bank+sunward*.12)*7.2+windWarp+evolve*.62);
+      float lightPath=clamp((cap-lobes)*.72+.52*depth,-.45,.75);
+      cloudColor*=1.-detail*lightPath;
+      cloudColor += sunColor * silver`)
+    .replace('float altitude=smoothstep', `
+      polarizer*=mix(vec3(.96),vec3(.61,.78,1.04),smoothstep(.08,.37,direction.y)*(1.-bankCover));
+      float altitude=smoothstep`);
+  mat.needsUpdate=true;
+}

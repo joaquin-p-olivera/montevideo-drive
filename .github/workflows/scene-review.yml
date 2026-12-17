@@ -4,6 +4,7 @@ on:
     paths:
       - 'web/src/scene-lab/**'
       - 'web/tools/scene-lab/**'
+      - 'web/tools/scene-lab.test.mjs'
       - '.github/workflows/scene-review.yml'
   workflow_dispatch:
 permissions:
@@ -36,6 +37,7 @@ jobs:
         run: |
           npm ci
           npm run build
+          node tools/scene-lab.test.mjs
           pip install pillow playwright==1.66.0
           python -m playwright install --with-deps chromium
           PYTHONPATH=tools python tools/scene-lab/route.py ../review ${{ matrix.route }} ${{ matrix.version }}
