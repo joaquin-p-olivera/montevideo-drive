@@ -10,11 +10,17 @@ const local = (x, y, z) => [x + 116, z - 15, 188 - y];
 
 // Keep the production controller on the CPU. No Three renderer or listeners
 // are created. The WebGPU scene receives only the car and camera transforms.
-export function createDrive(city, ground, start) {
+export function createDrive(city, ground, start, integral = false) {
   // The edge acts as a solid in GE's swept collision test. Don't alter the
   // survey raster shared with traffic or block the camera boom at the edge.
   const bounded = Object.create(ground);
-  bounded.roofAt = (x, y) => radius2(x, y) >= 168 ** 2 ? Infinity : ground.roofAt(x, y);
+  // Keep room for the chase camera and the last terrain cell. The footprint
+  // and its outer corners, not just the vehicle pivot, must stay on the map.
+  const inside = integral
+    ? (x, y, margin) => Math.abs(x) < city.size[0] / 2 - 16 - margin &&
+                       Math.abs(y) < city.size[1] / 2 - 16 - margin
+    : (x, y, margin) => radius2(x, y) < (168 - margin) ** 2;
+  bounded.roofAt = (x, y) => inside(x, y, 0) ? ground.roofAt(x, y) : Infinity;
   bounded.roadAt = ground.roadAt ?? roadSampler(city.arrays);
   const car = new Car(bounded, new Scene());
   car.axles = start.axles ?? carContact(CAR_TYPES.sedan).axles;
@@ -56,7 +62,7 @@ export function createDrive(city, ground, start) {
     const {x, y} = car.pos;
     return {x, y, z: car.z, heading: car.heading, speed: car.v, steer: car.steer,
       pitch: car.mesh.rotation.z, roll: car.mesh.rotation.x, distance, collided,
-      edge: radius2(x, y) > 153 ** 2};
+      edge: !inside(x, y, 15)};
   }
   function pose() {
     return {eye: local(camera.eyeX, camera.eyeY, camera.eyeZ),
