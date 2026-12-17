@@ -25,3 +25,7 @@ The files in `trees/` are unmodified from [@dgreenheck/ez-tree 1.1.0](https://ww
 
 - `ash_color.png`, `oak_color.png`, `pine_color.png` by Daniel Greenheck, [MIT license](trees/LICENSE). See [texture attribution](https://github.com/dgreenheck/ez-tree/blob/dcf309bd86bd521083d9c70f01f2de45fdc7c457/src/app/public/textures/LICENSE.md).
 - `willow_*_1k.jpg` from [Poly Haven, Bark Willow 02](https://polyhaven.com/a/bark_willow_02), CC0. The scan is used as a bark material. The texture choices are visual approximations and do not change the municipal species inventory.
+
+## Rivera lighting trial
+
+`quarry_01_1k.hdr` · [Quarry 01](https://polyhaven.com/a/quarry_01), Poly Haven, CC0. [Original file mirrored in the Three.js examples](https://github.com/mrdoob/three.js/blob/dev/examples/textures/equirectangular/quarry_01_1k.hdr). Used as a light probe.

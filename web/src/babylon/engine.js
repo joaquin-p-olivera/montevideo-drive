@@ -1,0 +1,137 @@
+import { WebGPUEngine, Scene, Vector3, Color3, FreeCamera, DirectionalLight,
+  ShadowGenerator, Texture, DynamicTexture, Mesh, VertexData, PBRMaterial,
+  FxaaPostProcess, HDRCubeTexture, SSRRenderingPipeline, Constants, ImageProcessingConfiguration } from '@babylonjs/core';
+import {probe,sun,surface,casts} from './look.js';
+
+export async function babylon(canvas,{groups},ssr){
+  if(!navigator.gpu) throw Error('Este navegador no expone WebGPU. Usá un origen HTTPS o localhost y un navegador compatible.');
+  const engine=new WebGPUEngine(canvas,{antialias:true,adaptToDeviceRatio:false});
+  await engine.initAsync();
+  if(!engine.isWebGPU) throw Error('WebGPU no disponible');
+  const scene=new Scene(engine);
+  scene.useRightHandedSystem=true;
+  const camera=new FreeCamera('eye',new Vector3(0,2,8),scene);
+  camera.minZ=.14;
+  camera.maxZ=380;
+  scene.activeCamera=camera;
+  scene.fogMode=Scene.FOGMODE_EXP2;
+  scene.fogDensity=.004;
+  scene.fogColor=new Color3(.66,.78,.9);
+  const pipeline=scene.imageProcessingConfiguration;
+  pipeline.toneMappingEnabled=true;
+  pipeline.toneMappingType=ImageProcessingConfiguration.TONEMAPPING_ACES;
+  pipeline.exposure=1;
+  const env=new HDRCubeTexture(probe,scene,128,false,true,false,true);
+  scene.environmentTexture=env;
+  scene.environmentIntensity=.68;
+
+  const light=new DirectionalLight('sun',Vector3.FromArray(sun).normalize().scale(-1),scene);
+  light.position=light.direction.scale(-105);
+  light.intensity=3.6;
+  light.diffuse=new Color3(1,.93,.83);
+  light.shadowFrustumSize=60;
+  light.shadowMinZ=1;
+  light.shadowMaxZ=210;
+  const shadow=new ShadowGenerator(2048,light);
+  shadow.usePercentageCloserFiltering=true;
+  shadow.bias=.00013;
+  shadow.normalBias=.014;
+  const cache=new Map();
+  function texture(src){
+    if(!cache.has(src)){
+      let tex;
+      if(typeof src==='string') tex=new Texture(src,scene,false,true);
+      else {
+        tex=new DynamicTexture('atlas',{width:src.width,height:src.height},scene,true);
+        tex.getContext().drawImage(src,0,0);
+        tex.update(true);
+      }
+      tex.anisotropicFilteringLevel=8;
+      cache.set(src,tex);
+    }
+    return cache.get(src);
+  }
+  const roads=[];
+  for(const g of groups){
+    const s=surface(g);
+    const mesh=new Mesh(g.kind,scene);
+    const data=new VertexData();
+    data.positions=g.positions;data.indices=g.indices;data.normals=g.normals;
+    data.uvs=g.uv;data.colors=g.colors;
+    data.applyToMesh(mesh);
+    const mat=new PBRMaterial(g.kind,scene);
+    mesh.material=mat;
+    mat.albedoColor=Color3.FromArray(s.tint);
+    mat.metallic=s.metallic;
+    mat.roughness=s.roughness;
+    mat.backFaceCulling=false;
+    if(s.map)mat.albedoTexture=texture(s.map);
+    if(s.kind==='contact'){
+      mat.albedoTexture.hasAlpha=true;
+      mat.useAlphaFromAlbedoTexture=true;
+      mat.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      mat.unlit=true;
+      continue;
+    }
+    if(s.kind.startsWith('atlas'))mat.zOffset=-1;
+    if(s.kind==='sky'){
+      mesh.applyFog=false;
+      mat.unlit=true;
+      continue;
+    }
+    if(s.normal){
+      mat.bumpTexture=texture(s.normal);
+      mat.bumpTexture.level=s.street?.19:.48;
+    }
+    if(s.coat){mat.clearCoat.isEnabled=true;mat.clearCoat.roughness=.1;}
+    if(s.alpha){mat.albedoTexture.hasAlpha=true;mat.transparencyMode=1;mat.alphaCutOff=.36;}
+    if(s.street)roads.push({mat,s});
+    mesh.receiveShadows=true;
+    if(casts(s))shadow.addShadowCaster(mesh);
+  }
+  const reflection=new SSRRenderingPipeline('Rivera',scene,[camera],false,Constants.TEXTURETYPE_HALF_FLOAT);
+  if(!reflection.isSupported)throw Error('El adaptador no admite SSR');
+  reflection.maxDistance=65;
+  reflection.maxSteps=220;
+  reflection.step=3;
+  reflection.thickness=.26;
+  reflection.enableSmoothReflections=true;
+  reflection.reflectivityThreshold=.045;
+  reflection.strength=ssr?1.35:0;
+  reflection.useFresnel=true;
+  reflection.blurDispersionStrength=.019;
+  reflection.reflectionSpecularFalloffExponent=.82;
+  new FxaaPostProcess('AA',1,camera);
+  function setPose({eye,aim,fov}){
+    camera.position.copyFromFloats(...eye);
+    camera.setTarget(Vector3.FromArray(aim));
+    camera.fov=fov;
+  }
+  function draw(){
+    engine.beginFrame();
+    scene.render();
+    engine.endFrame();
+  }
+  return {
+    name:'Babylon.js · WebGPU',
+    setPose,draw,
+    resize:()=>engine.resize(),
+    ssr:on=>{reflection.strength=on?1.35:0;},
+    stats:()=>({webgpu:engine.isWebGPU,ssr:reflection.isReady()&&reflection.strength>0,
+      indices:scene.getActiveIndices(),width:engine.getRenderWidth(),height:engine.getRenderHeight()}),
+    wet(on){for(const {mat,s} of roads){
+      mat.roughness=on?s.roughness:.89;
+      mat.metallic=on?s.metallic:.01;
+      mat.bumpTexture.level=on?.19:.62;
+    }},
+    async present(){
+      await scene.whenReadyAsync();
+      for(let k=0;k<36;k++){
+        draw();
+        await new Promise(r=>requestAnimationFrame(r));
+        if(k>=2&&scene.isReady()&&(!reflection.isEnabled||reflection.isReady())) return;
+      }
+      throw Error('El motor no completó los materiales o SSR.');
+    }
+  };
+}

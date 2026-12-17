@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Normalised bands measured on the rectified Rivera pane. This public
 // proxy uses only the shelf layout, not pixels from the private survey.
-function displayAtlas() {
+export function displayAtlas() {
   const canvas=document.createElement('canvas');
   canvas.width=1024;
   canvas.height=512;
