@@ -3,15 +3,61 @@
 import {Traffic} from '../traffic.js';
 import {MovingFleet,CAR_COLORS} from '../cars.js';
 
+import {vehicleContact} from '../vehicle-contact.mjs';
+import {wheelPose} from '../wheel-contact.js';
 import {profiles} from './profiles.js';
 
 export const vehiclesByLoad=profiles.map(p=>p.cars);
 export const peopleByLoad=profiles.map(p=>p.people);
 
+// Crossing guards in Traffic cover connected lanes. Some adjacent GIS
+// endpoints belong to different nodes, though, so the dense trial benefits
+// from a final rectangle reservation at the point of committing each pose.
+// Earlier cars already own their new space. Later cars still own their old
+// space. These paired tests let any rejected driver keep its last safe pose.
+class BuceoTraffic extends Traffic {
+  update(dt,time,eye){
+    for(const car of this.cars){
+      const previous=car.previous??={};
+      previous.x=car.body.x;
+      previous.y=car.body.y;
+      previous.heading=car.body.heading;
+      previous.edge=car.edge;
+      previous.forward=car.forward;
+      previous.s=car.s;
+      previous.distance=car.distance??0;
+    }
+    super.update(dt,time,eye);
+  }
+}
+
+class BuceoFleet extends MovingFleet {
+  setPose(id,x,y,z,heading,eye,pitch,roll,distance,steering){
+    const car=this.drivers[id];
+    for(const other of this.traffic.cars){
+      if(other===car || Math.abs(other.body.x-x)>6 || Math.abs(other.body.y-y)>6)continue;
+      if(!vehicleContact(x,y,heading,other.body,car.body))continue;
+      const prev=car.previous;
+      car.s=prev.s;
+      car.v=0;
+      car.edge=prev.edge;
+      car.forward=prev.forward;
+      car.distance=distance=prev.distance;
+      car.body.x=x=prev.x;
+      car.body.y=y=prev.y;
+      car.body.heading=car.heading=heading=prev.heading;
+      ({z,pitch,roll}=wheelPose(this.traffic.ground,x,y,heading,this.axles));
+      steering=0;
+      break;
+    }
+    super.setPose(id,x,y,z,heading,eye,pitch,roll,distance,steering);
+  }
+}
+
 export function buceoTraffic(network,models,signals,ground){
   // Traffic normally caps the population at one car per usable direction.
   // Larger scenes need multiple longitudinal slots on the longer roads.
-  const traffic=new Traffic(network,models,signals,0,ground,[],false);
+  const traffic=new BuceoTraffic(network,models,signals,0,ground,[],false);
   const candidates=[], corridor=[];
   let seed=108;
   const random=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
@@ -53,7 +99,9 @@ export function buceoTraffic(network,models,signals,ground){
   if(traffic.cars.length<capacity)throw Error('Insufficient directed lane capacity in Buceo');
   for(const name of names){
     const mine=traffic.cars.filter(c=>c.model===name);
-    const fleet=new MovingFleet(models[name],mine.map((_,k)=>CAR_COLORS[(k*3+name.length)%CAR_COLORS.length]));
+    const fleet=new BuceoFleet(models[name],mine.map((_,k)=>CAR_COLORS[(k*3+name.length)%CAR_COLORS.length]));
+    fleet.traffic=traffic;
+    fleet.drivers=mine;
     traffic.fleets.set(name,fleet);
     mine.forEach((car,slot)=>Object.assign(car,{fleet,slot}));
   }

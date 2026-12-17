@@ -138,6 +138,7 @@ test('full Buceo populations, parked LODs and an unobstructed filmed run in all 
       }
     }
     assert.ok(roads.size>=6);
+    let tick=0;
     const advance=route({
       drive,
       engine:{setPose(){}},
@@ -145,6 +146,16 @@ test('full Buceo populations, parked LODs and an unobstructed filmed run in all 
         drive.step(dt,keys);
         assert.ok(!drive.state().collided);
         actors.update(dt,drive.state(),level);
+        if(++tick%60===0||tick===520){
+          for(let j=0;j<cars;j++){
+            const body=vehicles[j];
+            for(let k=j+1;k<vehicles.length;k++){
+              const other=vehicles[k];
+              if(Math.abs(other.x-body.x)<6&&Math.abs(other.y-body.y)<6)
+                assert.ok(!vehicleContact(body.x,body.y,body.heading,other,body),'Traffic overlap at tick '+tick);
+            }
+          }
+        }
       }
     });
     advance(520/60);
