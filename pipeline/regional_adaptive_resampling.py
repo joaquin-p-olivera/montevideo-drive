@@ -139,6 +139,19 @@ def validate_votes(rows, support, anchor):
                 "Invalid retry color vote")
 
 
+def vote_support(wall, records):
+    support = {key:v["adaptive"] for key,v in wall["views"].items() if v["adaptive"]}
+    require(len(support) == 1, "Retry needs one original view")
+    anchor = next(iter(support))
+    for key, record in records.items():
+        original = wall["views"][key]["sites"]
+        validate_record(record, original)
+        if status(record, original) == "usable":
+            counts = record["sites"]
+            support[key] = equivalent_support(counts["retained"], counts["projected"], original["projected"])
+    return support, anchor
+
+
 def validate(part):
     sector = part["comparison"]
     expected = dict(candidates(sector))
@@ -150,15 +163,7 @@ def validate(part):
         require(isinstance(row, dict) and row.keys() == {"views", "decision", "votes"}
                 and isinstance(row["views"], dict) and row["views"].keys() == expected[wid],
                 "Invalid retry decision or views")
-        support = {key:v["adaptive"] for key,v in wall["views"].items() if v["adaptive"]}
-        require(len(support) == 1, "Retry needs one original view")
-        anchor = next(iter(support))
-        for key, record in row["views"].items():
-            original = wall["views"][key]["sites"]
-            validate_record(record, original)
-            if status(record, original) == "usable":
-                counts = record["sites"]
-                support[key] = equivalent_support(counts["retained"], counts["projected"], original["projected"])
+        support, anchor = vote_support(wall, row["views"])
         validate_votes(row["votes"], support, anchor)
         decision, estimate = assess(row["votes"])
         require(decision == row["decision"] and (wid in published) == (estimate is not None),

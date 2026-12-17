@@ -51,7 +51,7 @@ def metadata(key, token):
     return item
 
 
-def review_sector(root, tiles, owners, sid, selected, sector, archived, token):
+def remeasure(root, tiles, owners, sid, selected, sector, archived, token):
     _, _, scene, focus, _, _, terrain, blockers = views.sampling_context(root, tiles, owners, sid, set(selected))
     sampler = comparison.Comparison(focus)
     observations = defaultdict(list)
@@ -80,6 +80,11 @@ def review_sector(root, tiles, owners, sid, selected, sector, archived, token):
             results[wid] = "changedVotes"
         else:
             results[wid] = row["decision"]
+    return results, recovered
+
+
+def review_sector(root, tiles, owners, sid, selected, sector, archived, token):
+    results, _ = remeasure(root, tiles, owners, sid, selected, sector, archived, token)
     return results
 
 

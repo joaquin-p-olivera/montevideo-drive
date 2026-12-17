@@ -1,6 +1,7 @@
 """Queue, scan and merge bounded Mapillary revisits of an indexed world."""
 import argparse
 from collections import Counter
+from fractions import Fraction
 import logging
 import os
 from pathlib import Path
@@ -21,6 +22,31 @@ import regional_revisit_audit as audit
 from regional_world import digest, encoded, read, require
 
 
+def opportunity(row, last, fronts):
+    """Rank within a pass using prior yield and the share still open to measurement."""
+    missing = row.get("missing", row["targets"])
+    added = last.get("newSegments", 0)
+    if added and missing:
+        signal = "productive"
+    elif last.get("confirmedColors") or last.get("selected") or "selected" not in last:
+        signal = "other"
+    else:
+        signal = "no-selection"
+    return {"signal": signal, "previousNew": added, "previousSelected": last.get("selected"),
+            "open": missing, "fronts": fronts}
+
+
+def rank(row, passes, search):
+    sid = row["id"]
+    boost = search[sid].get("expedite", False)
+    evidence = row["opportunity"]
+    gap = Fraction(evidence["open"], evidence["fronts"])
+    score = min(evidence["previousNew"], evidence["open"]) * gap
+    # Expedite once at most. Preserve a turn for cut-off inventories and unseen areas.
+    return (passes[sid]-boost, not boost, not row["refine"], not row["empty"],
+            evidence["signal"] == "no-selection", -score, -evidence["open"], -row["targets"], sid)
+
+
 def queue(index, prior, tiles, revision, limit, pages, ai_frames):
     require(1 <= pages <= 128 and (ai_frames == 0 or 2 <= ai_frames <= min(24, limit)), "Invalid search budget")
     before, source, targets, _ = revisit.plan(index, prior, tiles, revision, limit, 0, 1, include_limited=limit >= 3)
@@ -31,10 +57,12 @@ def queue(index, prior, tiles, revision, limit, pages, ai_frames):
     passes = {sid: history[sid].get("adaptivePass", 0) for sid in history}
     rows = list(source["owners"])
     measured = {w["wallId"] for w in prior["walls"]}
+    fronts = {t["id"]: t["fronts"] for t in before["tiles"]}
     search = {}
     for row in rows:
         sid = row["id"]
         last = history[sid]
+        row["opportunity"] = opportunity(row, last, fronts[sid])
         # Spend the additional query budget only where the previous search was cut short.
         search[sid] = {"pages": pages if row["refine"] else min(48, pages),
                        "depth": 5 if row["refine"] else 4}
@@ -48,13 +76,7 @@ def queue(index, prior, tiles, revision, limit, pages, ai_frames):
             search[sid]["retry"] = True
             row["previousGap"] = "no-selection" if not last.get("selected") else "no-measurement"
 
-    def order(row):
-        sid = row["id"]
-        # Advance at most one pass and never on consecutive attempts.
-        boost = search[sid].get("expedite", False)
-        return (passes[sid]-boost, not boost, not row["refine"], not row["empty"], -row["targets"], sid)
-
-    rows.sort(key=order)
+    rows.sort(key=lambda row: rank(row, passes, search))
     scripts = [digest(Path(__file__).with_name("regional_"+name+".py").read_bytes())
                for name in ("adaptive", "adaptive_views", "adaptive_recovery", "adaptive_diagnostics", "adaptive_exchange",
                             "adaptive_photometry", "adaptive_visibility", "adaptive_comparison", "adaptive_resampling",
