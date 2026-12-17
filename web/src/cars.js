@@ -118,12 +118,12 @@ carMaterials.paint.onBeforeCompile=shader=>{
     float sill=1.-smoothstep(.21,.61,panelPos.y+.035*wash);
     // Accumulated dust darkens the rocker panel more than the upper
     // door. Filter the metallic flake grain before it becomes subpixel.
-    vec3 freq=panelPos*128.;
+    vec3 freq=panelPos*495.;
     float sparkle=sin(freq.y+sin(freq.x*1.38))*sin(freq.x+freq.z);
     float flake=sparkle*(1.-smoothstep(.36,2.,length(fwidth(freq))));
     float spray=sill*(.18+.063*wash);
     float contour=1.-smoothstep(.0,.045,abs(panelPos.y-.54));
-    diffuseColor.rgb*=1.+.095*flake-.062*contour*sill;
+    diffuseColor.rgb*=1.+.026*flake-.062*contour*sill;
     // Darken the metallic base coat at grazing incidence.
     float side=1.-clamp(abs(dot(normalize(vNormal),normalize(vViewPosition))),0.,1.);
     // At the belt the panel turns in under the glazing. Retain a
@@ -135,7 +135,7 @@ carMaterials.paint.onBeforeCompile=shader=>{
 
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.155,.115),spray);
     diffuseColor.rgb*=1.-.86*seam;
-    roughnessFactor+=spray*1.7+.31*seam+.07*flake;
+    roughnessFactor+=spray*1.7+.31*seam+.035*flake;
   `).replace('#include <clearcoat_normal_fragment_maps>',`
     #include <clearcoat_normal_fragment_maps>
     #ifdef USE_CLEARCOAT
