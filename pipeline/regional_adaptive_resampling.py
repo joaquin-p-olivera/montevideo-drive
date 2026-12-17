@@ -1,11 +1,13 @@
-"""One denser pass on borderline views, isolated from the published adaptive survey."""
+"""Selective second pass and replayable color evidence for single-view street walls."""
 from collections import Counter
 import csv
+import math
 
 import numpy as np
 
 import regional_adaptive_diagnostics as diagnostics
 import regional_adaptive_photometry as light
+import regional_adaptive_recovery as recovery
 from regional_world import require
 
 
@@ -21,6 +23,8 @@ def borderline(sites):
 def candidates(sector):
     """Derive eligible attempts from the original receipt alone, including on replay."""
     for wid, wall in sector["walls"].items():
+        if wall["group"] != "missing" or wall["adaptive"] != "singleView":
+            continue
         keys = {key for key, view in wall["views"].items()
                 if borderline(view["sites"]) and not sector["frames"][key]["fewWalls"]}
         if keys:
@@ -36,7 +40,7 @@ def unique_centers(uv, blocked):
 
 
 def equivalent_support(retained, unique, original):
-    # Triple selection ranks views by support. A denser grid must not win on size alone.
+    # A denser grid must not increase a building representative's rank on size alone.
     return max(light.photos.MIN_SAMPLES, (retained*original + unique-1)//unique)
 
 
@@ -94,31 +98,73 @@ def validate_record(record, original):
                 "Inconsistent retry sites")
 
 
+def evidence(samples):
+    """Retain one color vote per image and offsets from the original camera, never pixels."""
+    origin = samples[0]["xy"]
+    return [{"id": s["id"], "xy": [float(a-b) for a,b in zip(s["xy"], origin, strict=True)],
+             "chroma": list(map(float, s["chroma"])), "rel": float(s["rel"]),
+             "brick": float(s["brick"]), "samples": int(s["samples"]),
+             "rotation": s["rotation"], "captured_at": s["captured_at"]} for s in samples]
+
+
+def assess(rows):
+    """Use the normal estimator and veto a color outlier hidden by a majority."""
+    estimate = light.survey.summarize(rows)
+    if estimate is None:
+        return diagnostics.missing_reason(rows, False), None
+    chroma = np.asarray([r["chroma"] for r in rows])
+    if (np.max(np.abs(chroma - np.median(chroma, axis=0))) > .06
+            or recovery.clipping_hides_drift(estimate, rows)):
+        return "colorRejected", None
+    return "measured", estimate
+
+
+def validate_votes(rows, support, anchor):
+    def finite(n):
+        return type(n) in (int, float) and math.isfinite(n)
+
+    fields = {"id", "xy", "chroma", "rel", "samples", "brick", "rotation", "captured_at"}
+    require(isinstance(rows, list) and len(rows) == len(support)
+            and all(isinstance(r, dict) and r.keys() == fields for r in rows)
+            and {r["id"] for r in rows} == support.keys()
+            and rows[0]["id"] == anchor and rows[0]["xy"] == [0, 0], "Invalid retry sources")
+    for r in rows:
+        chroma = r["chroma"]
+        require(type(r["samples"]) is int and r["samples"] == support[r["id"]]
+                and type(r["rotation"]) is bool and (r["captured_at"] is None or finite(r["captured_at"]))
+                and isinstance(r["xy"], list) and len(r["xy"]) == 2 and all(map(finite, r["xy"]))
+                and isinstance(chroma, list) and len(chroma) == 3 and all(finite(c) and c > 0 for c in chroma)
+                and abs(chroma @ light.LUMA - 1) < 1e-6
+                and finite(r["rel"]) and r["rel"] > 0 and finite(r["brick"]) and 0 <= r["brick"] <= 1,
+                "Invalid retry color vote")
+
+
 def validate(part):
     sector = part["comparison"]
     expected = dict(candidates(sector))
-    trials = part.get("resampling")
-    require(isinstance(trials, dict) and trials.keys() == expected.keys(), "Incomplete retry coverage")
-    for wid, row in trials.items():
+    retries = part.get("resampling")
+    require(isinstance(retries, dict) and retries.keys() == expected.keys(), "Incomplete retry coverage")
+    published = {w["wallId"]: w for w in part["walls"]}
+    for wid, row in retries.items():
         wall = sector["walls"][wid]
-        checking = wall["group"] == "checks"
-        require(isinstance(row, dict) and row.keys() == {"views", "decision"}
-                and isinstance(row["views"], dict) and row["views"].keys() == expected[wid]
-                and row["decision"] in (diagnostics.CHECKS if checking else diagnostics.MISSING),
+        require(isinstance(row, dict) and row.keys() == {"views", "decision", "votes"}
+                and isinstance(row["views"], dict) and row["views"].keys() == expected[wid],
                 "Invalid retry decision or views")
-        added = 0
+        support = {key:v["adaptive"] for key,v in wall["views"].items() if v["adaptive"]}
+        require(len(support) == 1, "Retry needs one original view")
+        anchor = next(iter(support))
         for key, record in row["views"].items():
             original = wall["views"][key]["sites"]
             validate_record(record, original)
-            added += status(record, original) == "usable"
-        n = added + sum(v["adaptive"] > 0 for v in wall["views"].values())
-        decision = row["decision"]
-        require(added or decision == wall["adaptive"], "Decision changed without new support")
-        if checking:
-            require(decision != "confirmed" or n >= 3, "Unsupported retry confirmation")
-        else:
-            require((decision == "noSamples") == (n == 0) and (decision == "singleView") == (n == 1),
-                    "Unsupported retry measurement")
+            if status(record, original) == "usable":
+                counts = record["sites"]
+                support[key] = equivalent_support(counts["retained"], counts["projected"], original["projected"])
+        validate_votes(row["votes"], support, anchor)
+        decision, estimate = assess(row["votes"])
+        require(decision == row["decision"] and (wid in published) == (estimate is not None),
+                "Inconsistent retry verdict")
+        if estimate is not None:
+            require(all(published[wid].get(k) == v for k,v in estimate.items()), "Unverified retry color")
 
 
 def transition(wall, decision):
@@ -128,7 +174,7 @@ def transition(wall, decision):
     return "gained" if decision == success else "neither"
 
 
-def report(path, sectors, trials):
+def report(path, sectors, retries):
     """View-level rows repeat the final wall decision. Summaries count each wall once."""
     totals = {group: Counter(dict.fromkeys(("both", "gained", "lost", "neither"), 0))
               for group in ("missing", "checks", "priority")}
@@ -136,10 +182,10 @@ def report(path, sectors, trials):
     fields = sorted(light.SAMPLES)
     with path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.writer(stream)
-        writer.writerow(["sector", "wallId", "group", "priority", "adaptive", "trial", "transition",
+        writer.writerow(["sector", "wallId", "group", "priority", "adaptive", "published", "transition",
                          "imageId", "status", "originalProjected", "originalRetained", "deficit",
                          "duplicates", "uniqueCenters", "equivalentSupport", *fields])
-        for sid, rows in sorted(trials.items()):
+        for sid, rows in sorted(retries.items()):
             for wid, row in sorted(rows.items()):
                 wall = sectors[sid]["walls"][wid]
                 change = transition(wall, row["decision"])

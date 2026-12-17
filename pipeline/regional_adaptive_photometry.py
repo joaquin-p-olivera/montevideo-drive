@@ -160,7 +160,7 @@ def measure(camera, image, scene, obstacles, stats, sites=None, *, retry=None):
         groups[idx[k]].append(color @ LUMA)
     reference = np.median([np.median(v) for v in groups.values()])
     if retry is not None:
-        retry.run(camera, image, scene, obstacles, sites, sky, gain, reference)
+        retry(sky, gain, reference)
     return [(k, color/(color @ LUMA), (color @ LUMA)/reference, count, brick)
             for k,color,count,brick in seen if distance[k] <= 45]
 

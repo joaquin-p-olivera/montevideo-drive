@@ -1,8 +1,10 @@
 """Exercise both real samplers on the same pixels, without network access."""
 from copy import deepcopy
 import csv
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -11,13 +13,14 @@ from shapely import STRtree, box
 
 import regional_adaptive as job
 import regional_adaptive_comparison as paired
+import regional_adaptive_review as review
 from regional_adaptive_views import survey, visibility
-from regional_world import encoded
+from regional_world import GRID, encoded, read
 from test_photometry import camera, render, scene, tree
 
 
 class PairedSampling(unittest.TestCase):
-    def scan(self, backgrounds=None, objects=(), empty=False, marginal=False):
+    def scan(self, backgrounds=None, objects=(), empty=False, marginal=(), spacing=3):
         world = scene()
         ids = ["left", "center", "right"]
         if marginal:
@@ -36,11 +39,11 @@ class PairedSampling(unittest.TestCase):
         cameras, frames = {}, []
         for i in range(0 if empty else 2):
             cam = camera()
-            cam.c[0] = i*3-1.5
+            cam.c[0] = i*spacing-1.5
             if marginal:
                 image = np.full((512,512,3), 105, np.uint8)
                 uv, _ = cam.project(paired.photometry.sample_points(1, cam, world))
-                for x,y in uv[21:].astype(int):
+                for x,y in uv[21 if i in marginal else 48:].astype(int):
                     image[y-1:y+2, x-1:x+2] = 255
             else:
                 image = render(cam, world, obstruction=blockers)
@@ -57,10 +60,11 @@ class PairedSampling(unittest.TestCase):
         setup(survey, "context", return_value=(ids,segments,world))
         setup(survey, "Terrain", return_value=None)
         setup(survey, "fetch", return_value={"data":[meta for meta,img in frames]})
-        setup(survey, "location", side_effect=lambda item: tuple(cameras[item["id"]].c[:2]))
+        setup(survey, "location", side_effect=lambda item: (float(item["id"])*3, -16.))
         setup(job.views.revisit.world_grid, "tile_id", return_value="s")
         setup(survey, "visible_candidates", return_value=set(range(len(ids))))
-        stream = setup(survey, "stream_images", return_value=iter(frames))
+        self.tile, self.owners = tile, owners
+        stream = setup(survey, "stream_images", side_effect=lambda items, token: iter(frames))
         setup(survey.photos, "Camera", side_effect=lambda meta,*args: cameras[meta["id"]])
         setup(survey, "road_index", return_value=None)
         setup(survey, "frontage", return_value="likely-street")
@@ -79,37 +83,135 @@ class PairedSampling(unittest.TestCase):
         self.assertNotIn(b"private-url", encoded(part))
         return part
 
-    def test_dense_trial_only_measures_borderline_wall_without_publishing_it(self):
-        part = self.scan(marginal=True)
-        wid = self.walls[1]
-        self.assertEqual(set(part["resampling"]), {wid})
-        trial = part["resampling"][wid]
-        self.assertEqual(trial["decision"], "measured")
-        original = part["comparison"]["walls"][wid]
-        self.assertEqual(original["adaptive"], "noSamples")
+    def test_no_anchor_skips_the_dense_grid_entirely(self):
+        with patch.object(job.resampling.Frame, "run") as run:
+            part = self.scan(marginal=(0,1))
+        run.assert_not_called()
+        self.assertEqual(part["resampling"], {})
         self.assertEqual(part["report"]["newSegments"], 3)
-        self.assertNotIn(wid, part["details"])
-        self.assertNotIn(wid, {w["wallId"] for w in part["walls"]})
-        for key in ("0","1"):
-            self.assertEqual(original["views"][key]["sites"]["retained"], 21)
-            self.assertEqual(original["views"][key]["sites"]["projected"], 48)
-            self.assertEqual(trial["views"][key]["sites"]["projected"], 165)
-            self.assertEqual(trial["views"][key]["sites"]["retained"], 138)
+        self.assertNotIn(self.walls[1], part["details"])
+
+    def test_retry_before_or_after_anchor_replays_and_publishes_once(self):
+        for index in (0, 1):
+            with self.subTest(index=index):
+                part = self.scan(marginal=(index,))
+                wid, key = self.walls[1], str(index)
+                self.assertEqual(set(part["resampling"]), {wid})
+                trial = part["resampling"][wid]
+                self.assertEqual(trial["decision"], "measured")
+                self.assertEqual(set(trial["views"]), {key})
+                original = part["comparison"]["walls"][wid]
+                self.assertEqual(original["adaptive"], "singleView")
+                self.assertEqual(part["report"]["newSegments"], 4)
+                self.assertIn(wid, part["details"])
+                wall = next(w for w in part["walls"] if w["wallId"] == wid)
+                self.assertEqual(wall["photos"], 2)
+                self.assertEqual(wall["samples"], 48 + 41)
+                self.assertEqual(wall["rgb"], [.78]*3)
+                self.assertEqual(original["views"][key]["sites"]["retained"], 21)
+                self.assertEqual(trial["views"][key]["sites"]["projected"], 165)
+                self.assertEqual(trial["views"][key]["sites"]["retained"], 138)
+                job.validate_diagnostics(json.loads(encoded(part)), set(), set(self.walls), {}, 2)
+                self.doCleanups()
         with TemporaryDirectory() as tmp:
             path = Path(tmp)/"resampling.csv"
-            totals = job.resampling.report(path, {"s":part["comparison"]}, {"s":part["resampling"]})
+            sectors, retries = {"s":part["comparison"]}, {"s":part["resampling"]}
+            totals = job.resampling.report(path, sectors, retries)
             with path.open() as stream:
                 rows = list(csv.DictReader(stream))
-        self.assertEqual(totals["views"]["usable"], 2)
+            paired.write_csv(path, sectors, retries)
+            with path.open() as stream:
+                target = next(r for r in csv.DictReader(stream) if r["wallId"] == wid)
+        self.assertEqual(totals["views"]["usable"], 1)
         self.assertEqual(totals["missing"]["gained"], 1)
-        self.assertEqual([r["deficit"] for r in rows], ["1","1"])
+        self.assertEqual([r["deficit"] for r in rows], ["1"])
+        for row in (target, rows[0]):
+            self.assertEqual((row["adaptive"], row["published"]), ("singleView", "measured"))
+
+    def test_recovered_color_survives_offline_publication(self):
+        part = self.scan(marginal=(0,))
+        bounds = job.regional_fronts.tile_bounds(0,0)
+        tile = dict(id="s", index=[0,0], bounds=bounds, origin=[*bounds[:2], 0])
+        scene = SimpleNamespace(tiles=[tile], buildings=self.owners)
+        geometry = [dict(id=w["buildingId"], excluded={}, fronts=[
+            dict(wallId=w["wallId"], endpoints=w["endpoints"])]) for w in part["walls"]]
+        prior = job.campaign.seal(dict(kind="regional-wall-observations", schemaVersion=1, crs=GRID["crs"],
+                                       worldRevision="w", tiles=[{"tile":"s"}], buildings=[], walls=[]))
+        plan = dict(passes={"s":0}, search={"s":{"pages":48, "depth":4}}, aiFrames=0, pageLimit=48,
+                    photoLimit=2, revision="p", historicalClippingReview=[])
+        before = dict(tiles=[dict(id="s", fronts=4, measuredTints=0)], totals={"measuredTints":0})
+
+        def build(world, revision, cache, output, observations):
+            output.mkdir()
+            with patch.object(job.regional_fronts, "cached", return_value=(deepcopy(geometry), True)):
+                return job.regional_fronts.inventory(scene, revision, cache, output, observations)
+
+        with TemporaryDirectory() as tmp, patch.object(job.regional_fronts, "build", side_effect=build):
+            root = Path(tmp)
+            args = SimpleNamespace(out=root/"out", world=None, index=root/"index", cache=root/"cache", revision="w")
+            job.publish(args, plan, before, prior, self.owners, {"s":json.loads(encoded(part))}, {"s":set(self.walls)})
+            self.assertEqual(read(args.out/"index/index.json")["totals"]["measuredTints"], 4)
+            saved = read(args.out/"resampling.json")
+            self.assertEqual(saved["schemaVersion"], 2)
+            self.assertEqual(saved["summary"]["missing"]["gained"], 1)
+            self.assertEqual(saved["sectors"]["s"], part["resampling"])
+            self.assertEqual(read(args.out/"observations.json")["walls"], part["walls"])
+
+    def test_read_only_review_of_old_support_and_new_color_receipts(self):
+        part = self.scan(marginal=(0,))
+        wid = self.walls[1]
+        paired = {"revision": "p", "sectors": {"s": part["comparison"]}}
+        trials = {"schemaVersion": 2, "comparison": "p", "sectors": {"s": part["resampling"]}}
+        targets = review.gains(paired, trials)
+        self.assertEqual(targets, {"s": {wid: {"0", "1"}}})
+
+        def recheck():
+            return review.review_sector(None, {"s":self.tile}, self.owners, "s", targets["s"],
+                                        part["comparison"], part["resampling"], "test")[wid]
+
+        with patch.object(review, "metadata", side_effect=lambda key, token: {"id":key}):
+            self.assertEqual(recheck(), "measured")
+            trial = part["resampling"][wid]
+            trial["votes"][0]["rel"] += .1
+            self.assertEqual(recheck(), "changedVotes")
+            trials["schemaVersion"] = 1
+            del trial["votes"]
+            self.assertEqual(review.gains(paired, trials), targets)
+            self.assertEqual(recheck(), "measured")
+            trial["views"]["0"]["duplicates"] += 1
+            self.assertEqual(recheck(), "changedSupport")
+            with patch.object(survey, "stream_images", return_value=["unavailable"]), self.assertRaises(ValueError):
+                recheck()
+        with self.assertRaises(ValueError):
+            review.gains(paired, dict(trials, comparison="other"))
+
+    def test_close_camera_stays_unpublished(self):
+        part = self.scan(marginal=(0,), spacing=1)
+        self.assertEqual(part["resampling"][self.walls[1]]["decision"], "cameraSpacing")
+        self.assertFalse(part["details"])
+        self.assertFalse(part["walls"])
+
+    def test_reject_tampered_retry_votes_sources_and_output(self):
+        part = self.scan(marginal=(0,))
+        wid = self.walls[1]
         for change in ({"duplicates":100}, {"sites":{"projected":165,"retained":165}},
                        {"duplicates":False}):
             bad = deepcopy(part)
             bad["resampling"][wid]["views"]["0"].update(change)
             with self.assertRaises(ValueError):
                 job.validate_diagnostics(bad, set(), set(self.walls), {}, 2)
-        del trial["views"]["0"]
+        for change in ({"samples": 138}, {"chroma": [1,2,3]}, {"brick": float("nan")},
+                       {"rel": 0.5}, {"xy": [0,0]}, {"id": "1"}, {"url": "private"}):
+            bad = deepcopy(part)
+            bad["resampling"][wid]["votes"][1].update(change)
+            with self.assertRaises(ValueError):
+                job.validate_diagnostics(bad, set(), set(self.walls), {}, 2)
+        for field in ("rgb", "tintSRGB", "confidence", "sources", "samples"):
+            bad = deepcopy(part)
+            next(w for w in bad["walls"] if w["wallId"] == wid)[field] = None
+            with self.assertRaises(ValueError):
+                job.validate_diagnostics(bad, set(), set(self.walls), {}, 2)
+        del part["resampling"][wid]["views"]["0"]
         with self.assertRaises(ValueError):
             job.validate_diagnostics(part, set(), set(self.walls), {}, 2)
 

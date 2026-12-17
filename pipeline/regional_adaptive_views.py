@@ -117,19 +117,35 @@ def wall_projection(cam, wall, obstacles):
                             "sizeM": [math.dist(*wall["endpoints"]), wall["heightM"]]}, obstacles)
 
 
-def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts, detector):
+def sampling_context(root, tiles, owners, sid, targets):
+    """Use identical geometry, terrain and blockers when rechecking archived views."""
     tile = tiles[sid]
     ids, segments, scene = survey.context(root, tiles, owners, tile)
-    idx, a, b, normals = scene[0]
+    idx = scene[0][0]
     owned = set(tile["buildingIds"])
     focus = {k: survey.wall_key(ids[idx[k]], segment) for k, segment in enumerate(segments)
              if ids[idx[k]] in owned and survey.wall_key(ids[idx[k]], segment) in targets}
     require(len(focus) == len(targets) and set(focus.values()) == targets, "Stale target geometry")
-    indices = np.array(sorted(focus), dtype=int)
     w, s, e, n = tile["bounds"]
     bounds = (w-45, s-45, e+45, n+45)
     nearby = {key:t for key,t in tiles.items() if box(*bounds).intersects(box(*t["bounds"]))}
     terrain = survey.Terrain(root, nearby.values())
+    # Reference walls can lie beyond the 45 m target halo.
+    region = box(*bounds).buffer(survey.photos.MAX_DIST+10)
+    blockers = visibility.inventory(root, (t for t in tiles.values() if region.intersects(box(*t["bounds"]))))
+    return ids, segments, scene, focus, bounds, nearby, terrain, blockers
+
+
+def camera_for(meta, image, terrain):
+    camera = survey.Panorama if meta.get("is_pano") else survey.photos.Camera
+    return camera(meta, (0, 0), terrain, survey.PROJECT, image.shape[1], image.shape[0])
+
+
+def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts, detector):
+    tile = tiles[sid]
+    ids, segments, scene, focus, bounds, nearby, terrain, blockers = sampling_context(root, tiles, owners, sid, targets)
+    _, a, b, normals = scene[0]
+    indices = np.array(sorted(focus), dtype=int)
     old = {w["wallId"]: w for w in prior}
     checks = {k: old[wid] for k, wid in focus.items() if wid in old}
     policy = plan.get("search", {}).get(sid, {"pages": plan["pageLimit"], "depth": 4})
@@ -139,10 +155,7 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
                                   scene[-1], plan["photoLimit"], checks, policy.get("retry", False), trace,
                                   priority=policy.get("priority", ()))
     trace.photos["notSelected"] = len(trace.positions)-len(keys)
-    # Reference walls can lie beyond the 45 m target halo.
-    region = box(*bounds).buffer(survey.photos.MAX_DIST+10)
-    blockers = visibility.inventory(root, (t for t in tiles.values() if region.intersects(box(*t["bounds"]))))
-    paired_colors = comparison.Comparison(focus)
+    paired_colors = comparison.Comparison(focus, checks)
     frames = {}
     skipped, observations, neural = Counter(), defaultdict(list), defaultdict(list)
     analyzed = []
@@ -151,8 +164,7 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
             skipped[result] += 1
             continue
         meta, image = result
-        camera = survey.Panorama if meta.get("is_pano") else survey.photos.Camera
-        cam = camera(meta, (0, 0), terrain, survey.PROJECT, image.shape[1], image.shape[0])
+        cam = camera_for(meta, image, terrain)
         if not np.isfinite(cam.c).all():
             skipped["unknown-ground"] += 1
             continue
@@ -188,7 +200,7 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     trace.photos["skipped"] = sum(skipped.values())
     require(not keys or analyzed or set(skipped) <= {"unsupported-camera", "calibration", "unknown-ground"},
             "No usable downloads")
-    trials = paired_colors.evaluate_retries(observations, checks, trace, keys)
+    retries = paired_colors.recover(observations, scene, blockers)
     confirmed, reasons = {}, {}
     for k, wall in checks.items():
         reason, rows = comparison.check(k, wall, observations.pop(k, []), trace, keys, analyzed)
@@ -225,9 +237,10 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     for wid, group in neural.items():
         if wid in details:
             details[wid]["streetFacingCandidates"] = ai.consensus(group)
-    missing = {wid: diagnostics.missing_reason(observations.get(k, []), wid in accepted)
+    missing = {wid: "singleView" if wid in retries else diagnostics.missing_reason(observations.get(k, []), wid in accepted)
                for k, wid in focus.items() if k not in checks}
     comparison_data = paired_colors.finish(checks, reasons, missing, trace, keys, set(policy.get("priority", ())))
+    missing.update({wid: r["decision"] for wid, r in retries.items()})
     stats = {"tile": sid, "diagnostics": {"photos": dict(trace.photos), "missing": dict(Counter(missing.values())),
                                           "checks": reasons}, "adaptivePass": plan["passes"][sid]+1, "inventory": len(images),
              "search": coverage, "inferences": len(selected), "pairedWalls": len(paired_walls),
@@ -244,4 +257,4 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
         stats["diagnostics"]["allocation"] = trace.allocation
         stats["diagnostics"]["priority"] = {**trace.priority, "expedite": policy["expedite"]}
     return {"report": stats, "walls": walls, "buildings": rows, "details": details,
-            "comparison": comparison_data, "resampling": trials, "colorChecks": confirmed}
+            "comparison": comparison_data, "resampling": retries, "colorChecks": confirmed}
