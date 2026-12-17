@@ -10,6 +10,7 @@ from shapely import box
 import regional_adaptive_diagnostics as diagnostics
 import regional_adaptive_comparison as comparison
 import regional_adaptive_visibility as visibility
+import regional_adaptive_selection as selection
 import regional_facade_ai as ai
 import regional_facade_ai_rectified as rectified
 import regional_mapillary as survey
@@ -151,9 +152,10 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     policy = plan.get("search", {}).get(sid, {"pages": plan["pageLimit"], "depth": 4})
     images, coverage = inventory(bounds, token, policy["pages"], policy["depth"])
     trace = diagnostics.Trace()
+    screen = selection.Screen(images, terrain, scene, blockers) if policy.get("preflight") else None
     keys, paired = revisit.select(images, excluded, nearby, (indices, a[indices], b[indices], normals[indices]),
                                   scene[-1], plan["photoLimit"], checks, policy.get("retry", False), trace,
-                                  priority=policy.get("priority", ()), prefer_support=True)
+                                  priority=policy.get("priority", ()), prefer_support=True, preflight=screen)
     trace.photos["notSelected"] = len(trace.positions)-len(keys)
     paired_colors = comparison.Comparison(focus, checks)
     frames = {}
@@ -200,6 +202,9 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     trace.photos["skipped"] = sum(skipped.values())
     require(not keys or analyzed or set(skipped) <= {"unsupported-camera", "calibration", "unknown-ground"},
             "No usable downloads")
+    if screen is not None:
+        useful = {v["id"] for group in observations.values() for v in group}
+        screening = screen.summary(set(analyzed), useful)
     retries = paired_colors.recover(observations, scene, blockers)
     confirmed, reasons = {}, {}
     for k, wall in checks.items():
@@ -253,6 +258,8 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
              "singleViewProposals": dict(Counter(kind for group in observations.values()
                                                  for v in group for kind, _ in v.get("candidates", [])))}
     stats["diagnostics"]["photometry"] = dict(paired_colors.light)
+    if screen is not None:
+        stats["diagnostics"]["preflight"] = screening
     if policy.get("priority"):
         stats["diagnostics"]["allocation"] = trace.allocation
         stats["diagnostics"]["priority"] = {**trace.priority, "expedite": policy["expedite"]}

@@ -141,7 +141,7 @@ class Replay(unittest.TestCase):
         return part
 
     def test_only_limited_wall_replayed_once_without_overwrite(self):
-        self.assertEqual(self.plan["search"][self.sid], dict(depth=5,pages=96,retry=True))
+        self.assertEqual(self.plan["search"][self.sid], dict(depth=5,pages=96,retry=True,preflight=True))
         self.assertEqual(self.plan["owners"][0]["previousGap"], "no-selection")
         part = self.scan()
         self.assertEqual(part["report"]["newSegments"],0)
@@ -182,6 +182,22 @@ class Replay(unittest.TestCase):
             bad["report"]["diagnostics"][key] = value
             with self.subTest(key=key), self.assertRaises(ValueError):
                 job.collect(self.prior,self.owners,self.plan,{self.sid:bad},self.targets)
+
+    def test_replay_checks_replacement_samples_against_paired_views(self):
+        part = self.scan()
+        report = part["report"]
+        report["inventory"] += 1
+        report["search"]["uniqueImages"] += 1
+        report["diagnostics"]["photos"]["notSelected"] = 1
+        data = dict(tested=1, weak=1, alternatives=1, replaced=1, analyzed=1, analyzedIds=["3"], withSamples=1)
+        report["diagnostics"]["preflight"] = data
+        job.validate_diagnostics(part, {self.wid}, {self.wid}, self.plan["search"][self.sid], 6)
+        totals = job.diagnostics.aggregate([report, report])["preflight"]
+        self.assertEqual(totals["withSamples"], 2)
+        self.assertNotIn("analyzedIds", totals)
+        data["withSamples"] = 0
+        with self.assertRaisesRegex(ValueError, "preflight outcomes"):
+            job.validate_diagnostics(part, {self.wid}, {self.wid}, self.plan["search"][self.sid], 6)
 
     def test_publication_with_prior_details_and_diagnostics(self):
         part = self.scan()
@@ -247,6 +263,7 @@ class Replay(unittest.TestCase):
         policy = refresh()
         self.assertEqual(policy["priority"], [self.wid])
         self.assertTrue(policy["expedite"])
+        self.assertNotIn("preflight", policy)
         part = self.scan()
         report = part["report"]
         job.collect(self.prior,self.owners,self.plan,{self.sid:part},self.targets)

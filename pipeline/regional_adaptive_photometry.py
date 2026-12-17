@@ -8,6 +8,7 @@ import regional_mapillary as survey
 from regional_world import require
 
 
+MIN_WALLS = 3
 photos = survey.photos
 LUMA = survey.LUMA
 FRAMES = {"balanced", "neutralFallback", "poorReference"}
@@ -114,6 +115,17 @@ def sample(image, uv, blocked, sky, gain, stats):
     return photos.dominant(kept), len(kept), photos.brick_fraction(raw[~shade])
 
 
+def candidates(camera, scene):
+    idx, a, b, normals = scene[0]
+    delta = camera.c[:2] - (a+b)/2
+    distance = np.linalg.norm(delta,axis=1)
+    eligible = ((distance > 3) & (distance < photos.MAX_DIST)
+                & (np.einsum("ij,ij->i",delta,normals) > np.cos(photos.MAX_INCIDENCE)*distance))
+    if not isinstance(camera, survey.Panorama):
+        eligible &= -delta @ camera.fwd[:2] > .3*distance
+    return distance, eligible
+
+
 def measure(camera, image, scene, obstacles, stats, sites=None, *, retry=None):
     if retry is not None and sites is None:
         sites = {}
@@ -125,13 +137,8 @@ def measure(camera, image, scene, obstacles, stats, sites=None, *, retry=None):
     light = top @ LUMA
     bright = top[light >= np.percentile(light,60)]
     sky = np.median(bright,axis=0) if len(bright)>20 and np.median(light)>110 else None
-    idx, a, b, normals = scene[0]
-    delta = camera.c[:2] - (a+b)/2
-    distance = np.linalg.norm(delta,axis=1)
-    eligible = ((distance > 3) & (distance < photos.MAX_DIST)
-                & (np.einsum("ij,ij->i",delta,normals) > np.cos(photos.MAX_INCIDENCE)*distance))
-    if not isinstance(camera, survey.Panorama):
-        eligible &= -delta @ camera.fwd[:2] > .3*distance
+    idx = scene[0][0]
+    distance, eligible = candidates(camera, scene)
     seen = []
     for k in np.flatnonzero(eligible):
         track = sites is not None and distance[k] <= 45
@@ -151,7 +158,7 @@ def measure(camera, image, scene, obstacles, stats, sites=None, *, retry=None):
             sites[k] = dict(+counts)
         if result is not None:
             seen.append((k,*result))
-    if len(seen) < 3:
+    if len(seen) < MIN_WALLS:
         stats["fewWalls"] += 1
         return []
     # Equal weight per building prevents a long segmented facade dominating exposure.
