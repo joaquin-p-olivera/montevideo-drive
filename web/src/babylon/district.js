@@ -1,4 +1,4 @@
-import {coastalTerrain} from './terrain.js';
+import {coastalTerrain,coastBodies} from './terrain.js';
 import {beachAccess} from '../beach.js';
 import {buildParador,buildRamblaWall} from '../rambla.js';
 import {retail,shopLayers,towerBands} from './fronts.js';
@@ -283,6 +283,7 @@ export async function district(enhanced=false,pilot=null){
   if(integral){
     city.rambla=props.rambla;
     coast.push(...beachAccess(city,ground),...buildRamblaWall(city.rambla,ground),...buildParador(ground));
+    city.coastBodies=coastBodies(coast);
     pilot.palms=riveraPalms(details,ground,props.palms);
     pilot.facades=pilot.neighborhood(city,ground,details,add,Infinity,true);
   }else if(pilot)pilot.facades=pilot.neighborhood(city,ground,details,add,280);

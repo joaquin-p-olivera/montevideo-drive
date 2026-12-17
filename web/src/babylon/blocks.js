@@ -101,12 +101,17 @@ export function rig(scene,pilot,texture){
       });
     }else mesh.parent=chassis;
   }
-  let lastX=Infinity,lastY=Infinity,lastLevel,near,far;
+  let lastX=Infinity,lastY=Infinity,lastLevel,near,far,sky;
   const up=new Vector3();
   const floor=Plane.FromPositionAndNormal(Vector3.Zero(),Vector3.Down());
   function place(player,clock,level){
     const {x,y,z,roll,heading,pitch,steer,distance}=player;
     chassis.position.set(x+116,z-15,188-y);
+    // The dome follows continuously, independently of the 3 m tile updates.
+    if(pilot.integral){
+      sky??=scene.getMeshByName('sky');
+      sky?.position.copyFrom(chassis.position);
+    }
     rotation.setFromEuler(angles.set(roll,heading,pitch,'YZX'));
     chassis.rotationQuaternion.set(rotation.x,rotation.y,rotation.z,rotation.w);
     for(const {node,side,axle} of wheels){

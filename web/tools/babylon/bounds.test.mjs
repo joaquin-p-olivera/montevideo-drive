@@ -33,3 +33,19 @@ test('the swept footprint stops at all four survey limits and can reverse away',
     assert.ok(drive.state().speed<0 && !drive.state().collided);
   }
 });
+
+test('the promenade wall remains solid when traffic resets',async()=>{
+  const {coastBodies}=await import('../../src/babylon/terrain.js');
+  const flat={roadAt:()=>12,heightAt:()=>12,roofAt:()=>0};
+  const coast=coastBodies([{name:'rambla-wall',count:1,getMatrixAt(i,m){
+    m.makeScale(12,.55,.36).setPosition(25,12,30);
+  }}]);
+  const drive=createDrive({...city,coastBodies:coast},flat,{x:25,y:-20,heading:-Math.PI/2},true);
+  const actors=[];
+  drive.setVehicles(actors);
+  drive.step(1,gas);
+  drive.step(1,gas);
+  const {collided,y}=drive.state();
+  assert.ok(collided&&y> -27.6&&y< -27.4);
+  assert.equal(actors.length,0);
+});

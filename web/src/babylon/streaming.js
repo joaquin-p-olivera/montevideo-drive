@@ -43,11 +43,9 @@ export function streaming(scene,sources,shadow,mirror){
     &&!m.name.startsWith('npc-lamp')&&!m.name.startsWith('hub'));
   const shadowMap=shadow.getShadowMap();
   const dynamicCasters=shadowMap.renderList.slice();
-  const sky=scene.getMeshByName('sky');
   let activeTiles=0,residentTiles=0,uploadedTiles=0,evictedTiles=0,residentBytes=0,residentTriangles=0;
   function select(center,level){
     const {x,z}=center;
-    sky?.position.copyFrom(center);
     const range=reach[level],mirrorRange=reflectionReach[level];
     const reflect=dynamicReflection.slice(),casters=dynamicCasters.slice();
     activeTiles=0;

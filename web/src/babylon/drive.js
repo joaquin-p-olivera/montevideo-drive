@@ -31,6 +31,16 @@ export function createDrive(city, ground, start, integral = false) {
     axis: Input.prototype.axis,
   };
 
+  // Keep the contact list independent from the traffic population. The
+  // actor system can replace the contents of its array on every reset.
+  const coast = integral && city.coastBodies?.length ? city.coastBodies : null;
+  let traffic = [];
+  if (coast) car.vehicles = coast.slice();
+  function setVehicles(bodies) {
+    if (coast) traffic = bodies;
+    else car.vehicles = bodies;
+  }
+
   let camera, elapsed, distance, collided;
   function follow(dt) {
     camera = drivingCamera({pos: car.pos, z: car.z, heading: car.heading,
@@ -46,6 +56,10 @@ export function createDrive(city, ground, start, integral = false) {
     follow(0);
   }
   function step(dt, keys) {
+    if (coast) {
+      car.vehicles.length = coast.length;
+      car.vehicles.push(...traffic);
+    }
     input.keys = keys;
     collided = false;
     elapsed += Math.min(1, Math.max(0, dt));
@@ -69,5 +83,5 @@ export function createDrive(city, ground, start, integral = false) {
       aim: local(camera.aimX, camera.aimY, camera.aimZ), fov: Math.PI / 3};
   }
   reset();
-  return {step, reset, state, pose, setVehicles(bodies) { car.vehicles = bodies; }};
+  return {step, reset, state, pose, setVehicles};
 }

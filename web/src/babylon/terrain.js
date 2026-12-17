@@ -51,3 +51,24 @@ export function coastalTerrain(plane,ground,add){
   sea.setAttribute('color',tint);
   add('sea',sea,undefined,undefined,null,0,14);
 }
+
+// These low structures are absent from the municipal building raster.
+// Reuse the oriented unit-box instances supplied by the main game. Ignore
+// the roof over the porch and the decorative caps. One stair tread blocks
+// the descent without closing the whole sidewalk in front of the steps.
+export function coastBodies(parts){
+  const bodies=[];
+  const matrix=new T.Matrix4();
+  for(const part of parts){
+    if(!['rambla-wall','parador','beach-access'].includes(part.name))continue;
+    const count=part.name==='beach-access'?Math.min(part.count,1):part.count;
+    for(let i=0;i<count;i++){
+      part.getMatrixAt(i,matrix);
+      const m=matrix.elements;
+      const half=Math.hypot(m[0],m[2])/2,width=Math.hypot(m[8],m[10])/2;
+      bodies.push({x:m[12],y:-m[14],heading:Math.atan2(-m[2],m[0]),
+        half,width,radius:Math.hypot(half,width),driver:null});
+    }
+  }
+  return bodies;
+}

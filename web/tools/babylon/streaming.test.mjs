@@ -31,7 +31,7 @@ test('the residency window preloads, evicts, and restores WebGPU geometry with s
   assert.equal(view.stats().evictedTiles,0);
   select(500);
   assert.ok(mesh.isDisposed());
-  assert.equal(sky.position.x,500);
+  assert.ok(mirror.renderList.includes(sky));
   assert.equal(view.stats().residentTiles,1);
   assert.equal(view.stats().evictedTiles,4);
   assert.ok(!mirror.renderList.includes(mesh)&&!shadowMap.renderList.includes(mesh));
