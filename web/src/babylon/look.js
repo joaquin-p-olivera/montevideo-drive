@@ -13,6 +13,7 @@ const finishes={
   mark:[.58,.02,[.83,.83,.8]],
   road:[.2,.33,[.92,.96,1],'asphalt_02'],
   road_concrete:[.16,.36,[.38,.42,.49],'gravel_concrete'],
+  tower:[.48,.07,[1.23,1.18,1.1]],
   plinth:[.88,0,[1,1,1],'concrete_pavement'],
   lime:[.85,0,[1,1,1],'clay_plaster'],
   flashing:[.32,.62],

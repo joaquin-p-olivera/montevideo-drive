@@ -80,3 +80,34 @@ export function frontFinish(mat,kind){
     mat.metallic=.22;
   }
 }
+
+// Match the style-3 bands in facade.js at district scale. The projected
+// frontage is a proxy, registered by elevation across adjacent LiDAR parts.
+export function towerBands(){
+  const canvas=document.createElement('canvas');
+  canvas.width=512;
+  canvas.height=256;
+  const c=canvas.getContext('2d');
+  function rect(color,x,y,w,h){
+    c.fillStyle=color;
+    c.fillRect(x,y,w,h);
+  }
+  rect('#242b33',0,0,512,256);
+  for(let i=0;i<4;i++){
+    const x=i*128;
+    rect(['#43535f','#374b5a','#39434b','#58646d'][i],x+2,55,124,118);
+    rect('#899ba0',x+2,173,124,78);
+    rect('#c2cbcc',x+2,176,124,3);
+    rect('#29313a',x+2,186,124,6);
+    rect('#536164',x+2,234,124,17);
+  }
+  rect('#d1c8af',0,0,18,256);
+  rect('#dfd5bf',494,0,18,256);
+  rect('#f1e8cc',0,0,512,41);
+  rect('#837e71',0,41,512,6);
+  const shade=c.createLinearGradient(0,47,0,166);
+  shade.addColorStop(0,'#141820dc');
+  shade.addColorStop(1,'#161f2300');
+  rect(shade,0,47,512,119);
+  return canvas;
+}

@@ -1,4 +1,4 @@
-import {retail,shopLayers} from './fronts.js';
+import {retail,shopLayers,towerBands} from './fronts.js';
 import {sedan} from './sedan.js';
 // CPU adapter for the current survey. No renderer is created here. Both
 // backends receive the same right-handed, metre-based triangle streams.
@@ -102,14 +102,20 @@ function cityLayers(city,ground,add,enhanced) {
       // Match the facade material table used by the game. Preserve the
       // original per-building tint and never infer windows on party walls.
       const byFinish=new Map();
+      const uv=new T.BufferAttribute(new Float32Array(pos.count*2),2);
+      g.setAttribute('uv',uv);
       for(let i=0;i<pos.count;i+=3){
         const b=city.buildings[a.wall_bld[i]];
-        const finish=['plaster','brick','wall','wall'][b[5]]||'wall';
+        const finish=b[4]===3?'tower':['plaster','brick','wall','wall'][b[5]]||'wall';
+        if(finish==='tower')for(let j=i;j<i+3;j++)
+          uv.setXY(j,a.wall_u[j]/6,pos.getY(j)/(b[9]||3));
         if(!byFinish.has(finish))byFinish.set(finish,[]);
         byFinish.get(finish).push(i,i+1,i+2);
       }
-      for(const [finish,index] of byFinish)
-        add(finish,g.setIndex(index),id,white,null,165,finish==='brick'?2.7:3);
+      for(const [finish,index] of byFinish){
+        const bands=finish==='tower';
+        add(finish,g.setIndex(index),id,white,bands?towerBands():null,165,bands?0:finish==='brick'?2.7:3);
+      }
       continue;
     }
     add(kind,g,id,white,null,kind==='wall'||kind==='roof'?165:104,kind==='sidewalk'?1.85:3);
