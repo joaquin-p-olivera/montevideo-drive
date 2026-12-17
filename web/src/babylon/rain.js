@@ -1,7 +1,7 @@
 import {MirrorTexture,Plane,Texture,Vector3} from '@babylonjs/core';
 import {rainField} from './rain-field.js';
 
-export function rainfall(scene,roads,center,down,texture,pilot){
+function legacyMask(texture){
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=512;
   canvas.getContext('2d').putImageData(new ImageData(rainField(),512,512),0,0);
@@ -9,9 +9,15 @@ export function rainfall(scene,roads,center,down,texture,pilot){
   mask.gammaSpace=false;
   mask.uScale=mask.vScale=.33;
   mask.wrapU=mask.wrapV=Texture.WRAP_ADDRESSMODE;
+  return mask;
+}
+
+export function rainfall(scene,roads,center,down,texture,pilot){
+  const integral=pilot?.integral===true;
+  const mask=integral?null:legacyMask(texture);
   // A single reduced-size planar pass supplements SSR when objects leave
   // the viewport. Fit a local plane at the sedan, not the entire city.
-  const mirror=new MirrorTexture('Rivera',{width:640,height:360},scene,true);
+  const mirror=new MirrorTexture('Rivera',integral?{width:1280,height:720}:{width:640,height:360},scene,true);
   mirror.mirrorPlane=Plane.FromPositionAndNormal(Vector3.FromArray(center),Vector3.FromArray(down));
   mirror.level=pilot ? .84:.92;
   if(pilot){
@@ -26,8 +32,16 @@ export function rainfall(scene,roads,center,down,texture,pilot){
   }
   return (wet,planar)=>{
     for(const {mat,s} of roads){
-      mat.metallicTexture=wet?mask:null;
       mat.reflectionTexture=wet&&planar?mirror:null;
+      if(integral){
+        const maps=mat.metadata.pavement;
+        mat.metallicTexture=wet?maps.wet:maps.dry;
+        mat.roughness=mat.metallic=1;
+        mat.albedoColor.copyFromFloats(...s.tint).scaleInPlace(wet ? .83:1.07);
+        mat.bumpTexture.level=wet ? .18:.65;
+        continue;
+      }
+      mat.metallicTexture=wet?mask:null;
       mat.roughness=wet?1:.89;
       mat.metallic=wet?1:.01;
       mat.albedoColor.copyFromFloats(...s.tint).scaleInPlace(wet ? .79 : 1);
