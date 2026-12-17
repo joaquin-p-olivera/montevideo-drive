@@ -35,3 +35,18 @@ python tools/babylon/review.py ../comparison
 ```
 
 El flujo de GitHub Actions genera `rivera-ssr-720p` con catorce PNG y un JSON. Se comprueban el backend, la resolución, los errores de carga y render, el total de triángulos y la diferencia absoluta media de RGB en el tercio inferior de la imagen. Esa diferencia detecta un control sin efecto y no puntúa realismo. Se puede agregar `--steps 18` para capturar un desplazamiento de 2,4 m con las mismas posiciones en ambos motores. SwiftShader sirve para reproducibilidad visual. El rendimiento requiere una GPU física.
+
+## Capturas locales a 1280 × 720
+
+Chromium y SwiftShader, con 169.189 triángulos de entrada por motor. Los JPEG se obtienen de los PNG del revisor sin retocar la imagen. Para aislar SSR, comparar primero las dos primeras filas de una misma columna. Hay diferencias de luminosidad y de sombreado entre columnas incluso sin SSR.
+
+| Toma | Three.js · WebGL 2 | Babylon.js · WebGPU |
+|---|---|---|
+| Rivera sin SSR | ![Control Three](three-0-off.jpg) | ![Control Babylon](babylon-0-off.jpg) |
+| Rivera con SSR | ![Rivera Three](three-0-on.jpg) | ![Rivera Babylon](babylon-0-on.jpg) |
+| Sedán con SSR | ![Frente Three](three-1-on.jpg) | ![Frente Babylon](babylon-1-on.jpg) |
+| Comercios con SSR | ![Comercios Three](three-2-on.jpg) | ![Comercios Babylon](babylon-2-on.jpg) |
+
+En la toma de Rivera, el cambio medio absoluto de RGB en el tercio inferior al activar SSR fue de 22,26 sobre 255 para Three y 5,20 para Babylon. Con estos ajustes, Three devuelve una imagen más especular y Babylon conserva más grano del suelo. La diferencia mide cuánto varía la imagen y depende de la ganancia, el filtrado y las superficies seleccionadas. No se puede atribuir al uso de WebGPU ni traducir en una ventaja de rendimiento.
+
+Datos abiertos © Intendencia de Montevideo. Vías © [OpenStreetMap y colaboradores](https://www.openstreetmap.org/copyright), ODbL. [Créditos de texturas](../../../web/public/textures/CREDITS.md).
