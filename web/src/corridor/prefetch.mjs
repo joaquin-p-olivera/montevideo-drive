@@ -7,7 +7,8 @@ const turn = Math.cos(20 * Math.PI / 180);
 // Only adjust the forward horizon and update cadence. StreamManager owns
 // spatial selection, limits, dependencies, cancellation and disposal.
 export class CorridorPrefetch {
-  constructor(manager) {
+  constructor(manager, stabilize=false) {
+    this.stabilize = stabilize;
     this.manager = manager;
     const o = manager.options;
     this.seconds = o.lookAheadSeconds ?? 8;
@@ -37,8 +38,19 @@ export class CorridorPrefetch {
     const speed = Math.hypot(...velocity);
     const [vx, vy] = speed < stopped ? [0, 0] : velocity;
     const moving = speed >= stopped;
-    const horizon = Math.min(this.seconds, 3 + this.latency * this.waves);
+    let horizon = Math.min(this.seconds, 3 + this.latency * this.waves);
     const p = this.last;
+    // One slow layer can be followed by a burst of cache hits. Do not
+    // retract the forward edge across pending work in that burst. Only
+    // preserve the previous physical distance, less actual displacement.
+    // Turns, a hard brake, a teleport or a clock reset always win.
+    if (this.stabilize && manager.pending.size && p?.moving && moving &&
+        nowMs >= p.at && nowMs-p.at < 500 &&
+        Math.abs(speed-p.speed)<4 && vx*p.vx+vy*p.vy >= turn*speed*p.speed) {
+      const moved = Math.hypot(east-p.east,north-p.north);
+      const prior = Math.min(this.meters,p.horizon*p.speed);
+      horizon = Math.min(this.seconds,Math.max(horizon,(prior-moved)/speed));
+    }
     if (p && p.ix === ix && p.iy === iy && nowMs >= p.at) {
       const moved = Math.hypot(east - p.east, north - p.north);
       // A crossing, a sudden turn/reversal, braking or a jump in position

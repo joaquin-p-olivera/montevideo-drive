@@ -131,6 +131,36 @@ def traverse(page, args):
                             pending=len(after['pending']), bytes=after['memory']['bytes']))
 
 
+def rehearsal(page):
+    """Accelerate the guided clock, exercising both directions and layer churn."""
+    page.wait_for_function('!!window.corridor')
+    try:
+        for _ in range(27001):
+            result = page.evaluate("""async () => {
+                await new Promise(requestAnimationFrame);
+                return corridor.simulate();
+            }""")
+            if result['stream']['errors'] or not result['stream']['driveReady']:
+                raise RuntimeError(('Missing layer during rehearsal', result['stream']['errors']))
+            if result['finished']:
+                break
+        m = result['metrics']
+        if (not result['finished'] or not 900 <= m['seconds'] < 900.04
+                or m['lap'] < 5 or m['crossings'] != m['driveReadyCrossings']
+                or m['crossings'] < 36):
+            raise RuntimeError(('Incomplete rehearsal', m))
+        raw = page.evaluate('corridor.csv()')
+        rows = list(csv.DictReader(StringIO(raw)))
+        if {row['regreso'] for row in rows} != {'0','1'} or rows[-1]['prueba_15_min'] != '1':
+            raise RuntimeError('Missing guided direction or duration in report')
+        return dict(simulatedSeconds=m['seconds'], legs=m['lap'], crossings=m['crossings'],
+                    complete=m['readyCrossings'], held=m['blocks'], peakLayerBytes=m['peakMemoryBytes'])
+    finally:
+        state = page.evaluate('async () => { await corridor.close(); return corridor.snapshot().stream; }')
+        if state['loaded'] or state['pending'] or state['memory']['bytes']:
+            raise RuntimeError('Layers retained after rehearsal')
+
+
 def play(page):
     # Real game loop, outside the controlled camera API.
     page.locator('#play').click()
@@ -177,10 +207,10 @@ def run(args):
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
         page.on('response', lambda r: errors.append(f'{r.status} {r.url}') if r.status >= 400 else None)
-        url += 'corredor.html'
+        url += 'corredor.html?stage='+args.stage
         try:
-            page.goto(url+'?test=1')
-            report = traverse(page, args)
+            page.goto(url+'&test=1')
+            report = rehearsal(page) if args.rehearse else traverse(page, args)
             if args.play:
                 page.set_viewport_size(dict(width=1280, height=720))
                 page.goto(url)
@@ -196,6 +226,8 @@ def run(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--public', type=Path, default=PUBLIC)
+    parser.add_argument('--stage', choices=['S16','S17-carga','S17-luz','S17-fachadas','S17-calles','S17'], default='S17')
+    parser.add_argument('--rehearse', action='store_true', help='simulate 900 s of guided driving without drawing each frame')
     parser.add_argument('--step', type=float, default=24, help='maximum metres per step')
     parser.add_argument('--width', type=int, default=640)
     parser.add_argument('--render-every', type=int, default=1, help='render only every N simulation steps')

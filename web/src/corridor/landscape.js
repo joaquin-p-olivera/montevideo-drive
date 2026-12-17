@@ -75,7 +75,7 @@ function paving(mesh,texture,scale) {
   mesh.material.color.set(0xffffff);
 }
 
-export async function landscape(scene,renderer) {
+export async function landscape(scene,renderer,materialsOnly=false) {
   const loader=new THREE.TextureLoader().setPath('./textures/');
   const [road,walk,grass]=await Promise.all(['asphalt_02','concrete_tiles','leafy_grass'].map(async name=>{
     const map=await loader.loadAsync(name+'_diff_1k.jpg');
@@ -84,31 +84,7 @@ export async function landscape(scene,renderer) {
     map.colorSpace=THREE.SRGBColorSpace;
     return map;
   }));
-  scene.background=new THREE.Color(0xd4e6ee);
-  scene.fog=new THREE.Fog(0xd4e6ee,60,195);
-  const sky=new THREE.Mesh(new THREE.SphereGeometry(365,32,16),new THREE.ShaderMaterial({
-    side:THREE.BackSide,depthWrite:false,
-    vertexShader:`varying vec3 direction;
-    void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec3 direction;
-    void main(){
-      float y=smoothstep(0.,.64,normalize(direction).y);
-      gl_FragColor=vec4(mix(vec3(.66,.79,.86),vec3(.082,.34,.64),sqrt(y)),1.);
-      #include <colorspace_fragment>
-    }`
-  }));
-  const sun=new THREE.DirectionalLight(0xffedcf,2.45);
-  scene.add(sky,sun,sun.target,new THREE.HemisphereLight(0xd9edff,0xffdfc1,1.75));
-  renderer.shadowMap.enabled=true;
-  renderer.shadowMap.type=THREE.PCFShadowMap;
-  sun.castShadow=true;
-  Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:1,far:175});
-  sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.mapSize.set(1024,1024);
-  sun.shadow.normalBias=.065;
-  sun.shadow.bias=-.00025;
-  const offset=new THREE.Vector3(36,78,-44);
-  return {
+  const materials={
     style(group,{layer}) {
       if (layer==='props') trees(group);
       group.traverse(mesh=>{
@@ -134,6 +110,33 @@ export async function landscape(scene,renderer) {
         }
       });
     },
+  };
+  if (materialsOnly) return materials;
+  scene.background=new THREE.Color(0xd4e6ee);
+  scene.fog=new THREE.Fog(0xd4e6ee,60,195);
+  const sky=new THREE.Mesh(new THREE.SphereGeometry(365,32,16),new THREE.ShaderMaterial({
+    side:THREE.BackSide,depthWrite:false,
+    vertexShader:`varying vec3 direction;
+    void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec3 direction;
+    void main(){
+      float y=smoothstep(0.,.64,normalize(direction).y);
+      gl_FragColor=vec4(mix(vec3(.66,.79,.86),vec3(.082,.34,.64),sqrt(y)),1.);
+      #include <colorspace_fragment>
+    }`
+  }));
+  const sun=new THREE.DirectionalLight(0xffedcf,2.45);
+  scene.add(sky,sun,sun.target,new THREE.HemisphereLight(0xd9edff,0xffdfc1,1.75));
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFShadowMap;
+  sun.castShadow=true;
+  Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:1,far:175});
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.normalBias=.065;
+  sun.shadow.bias=-.00025;
+  const offset=new THREE.Vector3(36,78,-44);
+  return { ...materials,
     follow(p) {
       sky.position.copy(p);
       sun.target.position.copy(p);

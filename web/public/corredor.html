@@ -9,7 +9,7 @@
 body{margin:0;font:14px system-ui;color:white;background:#132331;overflow:hidden;font-variant-numeric:tabular-nums}
 #view{display:block;width:100vw;height:100vh}
 .panel{position:absolute;background:#091921e8;border-radius:16px;box-shadow:0 6px 24px #08131935;border:1px solid #ffffff20;padding:16px 20px}
-header{left:24px;top:24px;max-width:440px}
+header{left:24px;top:24px;max-width:407px}
 h1{font-size:20px;margin:4px 0 10px;letter-spacing:-.6px}
 small{font-weight:700;color:#7aebd6;letter-spacing:1.6px;font-size:11px}
 p{margin:8px 0 14px;color:#c9d7de;line-height:1.5}
@@ -17,6 +17,8 @@ button{background:#ffffff16;border:1px solid #ffffff24;border-radius:9px;font:60
 button:hover{filter:brightness(1.2);border-color:#fff}
 button:disabled{opacity:.48;cursor:wait}
 #play,#retry,#guide[aria-pressed=true]{background:#ffce4e;color:#12191e}
+#timer{font-weight:650;color:#ffda79;margin-bottom:5px}
+#guide,#trial,#play{padding:9px 11px}
 #meter{right:24px;top:24px;text-align:right}
 #speed{font-size:32px;line-height:1;font-weight:750;letter-spacing:-1px}
 #fps{color:#7aebd6;font-weight:650;margin-top:6px}
@@ -26,7 +28,7 @@ button:disabled{opacity:.48;cursor:wait}
 #bar{height:4px;background:#ffffff22}
 #progress{height:100%;background:#ffce4e}
 aside{right:24px;bottom:30px;text-align:right}
-pre{font:13px/1.65 ui-monospace,monospace;text-align:left;margin:0 0 10px}
+pre{max-height:calc(100vh - 235px);overflow:auto;font:12px/1.5 ui-monospace,monospace;text-align:left;margin:0 0 10px}
 footer{position:absolute;bottom:5px;left:24px;font-size:11px;text-shadow:0 0 3px black;background:#09192199;padding:2px 6px;border-radius:5px}
 a{color:inherit}
 #notice{bottom:15%;left:50%;transform:translateX(-50%);color:#ffda79;font-weight:bold}
@@ -40,11 +42,13 @@ a{color:inherit}
 </style>
 <canvas id="view"></canvas>
 <header class="panel">
-  <small>MONTEVIDEO DRIVE　 /　 S16</small>
+  <small>MONTEVIDEO DRIVE　 /　 <span id="variant">S17</span></small>
   <h1>Corredor experimental</h1>
+  <div id="timer" hidden></div>
   <p id="intro">Preparando el primer sector…</p>
   <button id="play" disabled>Manejar</button>
   <button id="guide" disabled>Recorrido guiado · G</button>
+  <button id="trial" disabled>15 min</button>
   <button id="retry" hidden>Reintentar</button>
 </header>
 <div class="panel" id="meter"><span id="speed">0</span> km/h<div id="fps">30 FPS máx.</div></div>
@@ -58,7 +62,7 @@ a{color:inherit}
   <button id="csv" disabled>Descargar CSV</button>
 </aside>
 <div class="panel" id="notice" role="status" hidden></div>
-<footer>Datos abiertos · Intendencia de Montevideo　© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors　·　Tránsito ilustrativo</footer>
+<footer>Datos abiertos · Intendencia de Montevideo　© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors　·　Ensayo técnico · Tránsito y sentidos ilustrativos</footer>
 <script>window.BUILD_ID = "dev"</script>
 <script type="module" src="corredor.js?v=dev"></script>
 </html>

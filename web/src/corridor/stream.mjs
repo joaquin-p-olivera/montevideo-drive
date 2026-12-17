@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { StreamManager } from '../world/streaming.mjs';
 import { tileAt, tileId, toRenderPosition } from '../world/grid.mjs';
 import { createLayerMemory } from './memory.mjs';
+import { decodePacked, frameSlots, packedBatch } from './stream17.mjs';
 import { CorridorPrefetch } from './prefetch.mjs';
 
 const nameOf = node => node.userData.name || node.name;
@@ -26,7 +27,7 @@ function instanceProps(group) {
     const first = nodes[0];
     const mesh = new InstancedMesh(first.geometry,first.material,nodes.length);
     mesh.name = first.name;
-    mesh.userData.prototype = first.parent?.userData.prototype;
+    mesh.userData.prototype = first.userData.prototype ?? first.parent?.userData.prototype;
     nodes.forEach((node,i) => mesh.setMatrixAt(i,node.matrixWorld));
     group.add(mesh);
   }
@@ -38,12 +39,15 @@ function instanceProps(group) {
 function batchBuildings(layer) {
   const {group} = layer, nodes = group.children;
   const material = nodes[0]?.material;
-  if (!material?.isMeshStandardMaterial || material.map || nodes.length < 2 ||
+  // A textured facade is safe only when the entire layer shares the
+  // very same shader, textures and uniforms.
+  const compatible = m => m===material || (!material.map && m?.isMeshStandardMaterial && !m.map &&
+    m.color.equals(material.color) && m.side===material.side &&
+    m.roughness===material.roughness && m.metalness===material.metalness);
+  if (!material?.isMeshStandardMaterial || nodes.length < 2 ||
       !nodes.every(n => n.isMesh && !n.children.length && n.matrix.equals(identity) &&
-        n.geometry.index && n.material?.isMeshStandardMaterial && !n.material.map &&
-        n.material.color.equals(material.color) && n.material.side === material.side &&
-        n.material.roughness === material.roughness && n.material.metalness === material.metalness)) return;
-  const geometry = mergeGeometries(nodes.map(n => n.geometry));
+        n.geometry.index && compatible(n.material))) return;
+  const geometry = (layer.packed ? packedBatch : mergeGeometries)(nodes.map(n => n.geometry));
   if (!geometry) return;
   const batch = new Mesh(geometry,material);
   batch.position.copy(group.position);
@@ -96,67 +100,116 @@ async function readLayer(url, compressed, signal) {
   return response.arrayBuffer();
 }
 
-export function createStream({catalog,url,scene,origin,ground,options={},onAttach,onDetach}) {
+export function createStream({catalog,url,scene,origin,ground,options={},onAttach,onDetach,
+    ultra=false,onMounted,onTiming}) {
   const base = new URL(url,globalThis.location?.href);
   const loader = new GLTFLoader();
   const memory = createLayerMemory();
   const compressed = catalog.compression === 'gzip';
   let downloadedFiles = 0, downloadedBytes = 0;
+  const slot=frameSlots(task=>{
+    const owner=manager.tiles.get(manager.selection.owner);
+    if (task.tile===owner && task.layer!=='props') return 0;
+    if (task.layer==='buildings' && owner?.buildingDependencies.some(d=>d.tile===task.tile.id)) return 0;
+    if (task.tile===owner) return 1;
+    return task.layer==='props'?3:2;
+  });
+  function timed(task,phase,fn) {
+    if (!onTiming) return fn();
+    const at=performance.now();
+    try { return fn(); }
+    finally { onTiming(phase,performance.now()-at,task); }
+  }
+  function style(layer,task) {
+    const {group} = layer;
+    group.name = task.key;
+    group.userData.origin = task.tile.origin;
+    if (task.layer === 'terrain') group.traverse(n => {
+      if (n.isMesh) n.material.color.set(0x8f967e);
+    });
+    if (task.layer === 'props' && !layer.packed) instanceProps(group);
+    group.position.fromArray(toRenderPosition(...task.tile.origin,origin));
+    group.updateMatrixWorld(true);
+    if (task.layer === 'buildings') {
+      const names = new Set(group.children.map(nameOf));
+      if (!task.tile.buildingIds.every(id => names.has(id))) throw Error('Faltan edificios del catálogo');
+    }
+    layer.task = task;
+    onAttach?.(group,task);
+  }
   const manager = new StreamManager(catalog,{
     async load(task,signal) {
       const start = performance.now();
       const src = new URL(task.asset.path + (compressed ? '.gz' : ''),base);
       const bytes = await readLayer(src,compressed,signal);
+      onTiming?.('fetch',performance.now()-start,task);
       downloadedFiles++;
       downloadedBytes += bytes.byteLength;
       signal.throwIfAborted();
       if (bytes.byteLength !== task.asset.bytes) throw Error('Tamaño de GLB incorrecto');
+      const hashing=performance.now();
       const sha = await crypto.subtle.digest('SHA-256',bytes);
       if (Array.from(new Uint8Array(sha),b => b.toString(16).padStart(2,'0')).join('') !== task.asset.sha256)
         throw Error('SHA-256 de GLB incorrecto');
+      onTiming?.('hash',performance.now()-hashing,task);
+      if (ultra) await slot(task,signal);
       signal.throwIfAborted();
-      const {scene:group} = await loader.parseAsync(bytes,'');
-      // Parsing is not abortable. Return even stale scenes to StreamManager
-      // so it runs dispose without ever installing them into the world.
+      const decoding=performance.now();
+      const packed=ultra && decodePacked(bytes,catalog.revision,task.layer);
+      const group=packed || (await loader.parseAsync(bytes,'')).scene;
+      onTiming?.('decode',performance.now()-decoding,task);
+      const layer={group,root:group,source:task,packed:!!packed};
+      // Once decoded, always return cancelled work to the manager for
+      // disposal. Do not expose partial layers to collision or rendering.
       if (!signal.aborted) prefetch.observe(performance.now()-start);
-      return {group,root:group};
+      if (ultra) {
+        try {
+          await slot(task,signal);
+          if (signal.aborted) return layer;
+          timed(task,'style',()=>style(layer,task));
+          if (task.layer==='buildings') {
+            await slot(task,signal);
+            if (signal.aborted) return layer;
+            timed(task,'batch',()=>batchBuildings(layer));
+          }
+          await slot(task,signal);
+        } catch (error) {
+          manager.release(layer);
+          throw error;
+        }
+      }
+      return layer;
     },
     attach(layer,task) {
-      const {group} = layer;
-      group.name = task.key;
-      group.userData.origin = task.tile.origin;
-      if (task.layer === 'terrain') group.traverse(n => {
-        if (n.isMesh) n.material.color.set(0x8f967e);
-      });
-      if (task.layer === 'props') instanceProps(group);
-      group.position.fromArray(toRenderPosition(...task.tile.origin,origin));
-      group.updateMatrixWorld(true);
-      if (task.layer === 'buildings') {
-        const names = new Set(group.children.map(nameOf));
-        if (!task.tile.buildingIds.every(id => names.has(id))) throw Error('Faltan edificios del catálogo');
+      const {group}=layer;
+      if (!ultra) {
+        timed(task,'style',()=>style(layer,task));
+        if (task.layer==='buildings') timed(task,'batch',()=>batchBuildings(layer));
       }
-      layer.task = task;
-      onAttach?.(group,task);
-      if (task.layer === 'buildings') batchBuildings(layer);
       visibility(layer,task);
-      ground?.attach(group,task);
-      memory.retain(layer.root);
-      scene.add(layer.root);
+      timed(task,'ground',()=>ground?.attach(group,task));
+      timed(task,'mount',()=>{
+        onMounted?.(layer.root,task);
+        memory.retain(layer.root);
+        scene.add(layer.root);
+      });
     },
     visibility,
-    dispose({group,root,task}) {
-      try {
-        if (task) {
-          ground?.detach(group,task);
-          onDetach?.(group,task);
+    dispose({group,root,task,source}) {
+      timed(source,'dispose',()=>{
+        try {
+          if (task) {
+            ground?.detach(group,task);
+            onDetach?.(group,task);
+          }
+        } finally {
+          // Idempotent retain also covers aborted parses and attach failures.
+          memory.release(memory.retain(root));
         }
-      } finally {
-        // Idempotent retain also covers aborted parses and attach failures.
-        memory.release(memory.retain(root));
-      }
+      });
     }
   },{radius:145,...options});
-  const prefetch = new CorridorPrefetch(manager);
+  const prefetch = new CorridorPrefetch(manager,ultra);
 
   function groundReady(id) {
     return manager.loaded.has(id+'/terrain') && manager.loaded.has(id+'/streets');
