@@ -11,7 +11,7 @@ const settings={ssr:params.get('ssr')!=='0',planar:params.get('plane')!=='0',
 const keys=new Set();
 const driveKeys=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space']);
 const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
-const more={eye:[12,2.4,9],aim:[-11,8.2,-16],fov:1.12};
+const more={eye:[18,1.78,-3],aim:[-6,9,-13],fov:1.12};
 const names=[...poses.map(p=>p[0]),'More'];
 
 async function run(){
