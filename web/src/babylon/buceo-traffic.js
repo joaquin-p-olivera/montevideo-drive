@@ -3,8 +3,10 @@
 import {Traffic} from '../traffic.js';
 import {MovingFleet,CAR_COLORS} from '../cars.js';
 
-export const vehiclesByLoad=[30,60,100,150,60];
-export const peopleByLoad=[50,100,200,300,100];
+import {profiles} from './profiles.js';
+
+export const vehiclesByLoad=profiles.map(p=>p.cars);
+export const peopleByLoad=profiles.map(p=>p.people);
 
 export function buceoTraffic(network,models,signals,ground){
   // Traffic normally caps the population at one car per usable direction.

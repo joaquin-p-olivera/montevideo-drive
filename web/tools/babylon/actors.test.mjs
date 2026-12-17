@@ -4,6 +4,8 @@ import {readFile} from 'node:fs/promises';
 import {Mesh,Scene,NullEngine} from '@babylonjs/core';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {createDrive} from '../../src/babylon/drive.js';
+import {profiles} from '../../src/babylon/profiles.js';
+import {route} from '../../src/babylon/stress.js';
 import {createActors} from '../../src/babylon/actors.js';
 import {decodeCity,Ground} from '../../src/data.js';
 import {TrafficLights} from '../../src/traffic.js';
@@ -13,7 +15,7 @@ import {roadSampler} from '../../src/wheel-contact.js';
 const file=path=>readFile(new URL('../../public/'+path,import.meta.url));
 const asset=async name=>JSON.parse(await file('assets/'+name+'.json'));
 
-test('WebGPU actors use the local GLBs, walkways, signals and directed traffic',async t=>{
+async function district(t,integral=false){
   const loaded=[];
   t.mock.method(GLTFLoader.prototype,'loadAsync',async function(path){
     const bytes=await file(path);
@@ -32,14 +34,19 @@ test('WebGPU actors use the local GLBs, walkways, signals and directed traffic',
   // Babylon caches the matrices returned by thinInstanceGetWorldMatrices.
   // Inspect the live upload buffer instead, just as the backend does.
   const instanceBuffers=t.mock.method(Mesh.prototype,'thinInstanceSetBuffer');
-  const actors=await createActors(scene,city,ground,props,lights);
+  const actors=await createActors(scene,city,ground,props,lights,integral);
+  assert.equal(loaded.length,3);
+  return {scene,city,ground,actors,lights,instanceBuffers};
+}
+
+test('WebGPU actors use the local GLBs, walkways, signals and directed traffic',async t=>{
+  const {scene,city,ground,actors,lights,instanceBuffers}=await district(t);
   const player={x:-113.4,y:187.66,z:15,heading:.559,speed:0};
   const {vehicles}=actors;
   const poses=()=>vehicles.map(({x,y,heading})=>[x,y,heading]);
   const person=scene.getMeshByName('npc-person');
   const posesBuffer=instanceBuffers.mock.calls.find(call=>call.this===person&&call.arguments[0]==='matrix').arguments[1];
   const position=()=>posesBuffer.slice(12,15);
-  assert.equal(loaded.length,3);
   for(const level of [0,1,2]){
     actors.update(0,player,level);
     // Even empty batches must retain the instanced shader variant when
@@ -93,5 +100,57 @@ test('WebGPU actors use the local GLBs, walkways, signals and directed traffic',
     assert.ok(mesh.getVerticesData('position').every(Number.isFinite));
     assert.ok(mesh.getVerticesData('color').every(Number.isFinite));
     assert.ok(mesh.getIndices().every(i=>i<mesh.getTotalVertices()));
+  }
+});
+
+test('full Buceo populations, parked LODs and an unobstructed filmed run in all five profiles',async t=>{
+  const {scene,city,ground,actors}=await district(t,true);
+  const start={x:-113.429369435,y:187.6618306634,heading:.559};
+  const drive=createDrive(city,ground,start,true);
+  const {vehicles}=actors;
+  drive.setVehicles(vehicles);
+  const paint=scene.meshes.filter(mesh=>mesh.name==='npc-paint');
+  assert.equal(paint.length,6,'three shared models, two LODs');
+  for(const [level,{cars,people}] of profiles.entries()){
+    actors.reset();
+    drive.reset();
+    actors.update(0,drive.state(),level);
+    const stats=actors.stats();
+    assert.equal(stats.cars,cars);
+    assert.equal(stats.people,people);
+    assert.ok(stats.parked>400 && stats.visibleParked>10 && stats.visibleParked<stats.parked);
+    assert.equal(vehicles.filter(v=>v.driver).length,cars);
+    assert.equal(vehicles.length,cars+stats.parked);
+    assert.equal(paint.reduce((sum,m)=>sum+(m.isEnabled()?m.thinInstanceCount:0),0),
+      stats.near+stats.far+stats.visibleParked);
+    const roads=new Set();
+    for(const [j,body] of vehicles.entries()){
+      const npc=body.driver;
+      if(npc){
+        const {name,direction}=npc.edge.rules;
+        if(direction==='forward'||direction==='reverse')assert.equal(npc.forward,direction==='forward');
+        roads.add(name);
+      }
+      for(let k=0;k<j;k++){
+        const other=vehicles[k];
+        if(Math.abs(other.x-body.x)<6&&Math.abs(other.y-body.y)<6)
+          assert.ok(!vehicleContact(body.x,body.y,body.heading,other,body),'Overlapping initial positions');
+      }
+    }
+    assert.ok(roads.size>=6);
+    const advance=route({
+      drive,
+      engine:{setPose(){}},
+      step(dt,keys){
+        drive.step(dt,keys);
+        assert.ok(!drive.state().collided);
+        actors.update(dt,drive.state(),level);
+      }
+    });
+    advance(520/60);
+    assert.ok(Math.hypot(drive.state().x+34.42,drive.state().y-116.59)<2);
+    const sampled=vehicles.find(v=>v.driver&&Math.hypot(v.x+108,v.y-191)>320);
+    actors.update(0,{...drive.state(),x:sampled.x,y:sampled.y},level);
+    assert.ok(actors.stats().near>0,'vehicles visible beyond the pilot bounds');
   }
 });
