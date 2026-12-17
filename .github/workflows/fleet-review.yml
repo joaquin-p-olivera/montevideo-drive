@@ -69,9 +69,23 @@ jobs:
             for route in north rivera; do mv "captures/fleet-$side-$route" "$side/$route"; done
           done
           python web/tools/motion-compare.py base head videos --shots north rivera
-          cp -r base head videos/
-          find videos -name '*.png' -delete
+          mkdir -p review
+          cp videos/comparison.json review/
+          for side in base head; do
+            for route in north rivera; do cp "$side/$route/frames.json" "review/$side-$route.json"; done
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: buceo-fleet-720p
-          path: videos/
+          path: |
+            review/
+            videos/antes.mp4
+            videos/despues.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: buceo-fleet-side-by-side
+          path: videos/horizontal.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: buceo-fleet-stacked
+          path: videos/vertical.mp4
