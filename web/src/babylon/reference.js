@@ -21,6 +21,7 @@ export async function three(canvas,{groups},ssr){
   scene.environment=await new HDRLoader().loadAsync(probe);
   scene.environment.mapping=T.EquirectangularReflectionMapping;
   scene.environmentIntensity=.68;
+  scene.environmentRotation.y=Math.PI;
   const light=new T.DirectionalLight(new T.Color(1,.93,.83),3.6);
   light.position.fromArray(sun).normalize().multiplyScalar(105);
   light.castShadow=true;
@@ -49,6 +50,8 @@ export async function three(canvas,{groups},ssr){
       geometry.setAttribute(key,new T.BufferAttribute(values,size));
     geometry.setIndex(new T.BufferAttribute(g.indices,1));
     const base={vertexColors:true,side:T.DoubleSide,color:new T.Color(...s.tint),map:s.map?await texture(s.map):null};
+    if(g.kind==='contact')return new T.Mesh(geometry,new T.MeshBasicMaterial({...base,transparent:true,depthWrite:false}));
+    if(g.kind.startsWith('atlas'))Object.assign(base,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
     if(g.kind==='sky')return new T.Mesh(geometry,new T.MeshBasicMaterial({...base,fog:false}));
     const mat=new T.MeshPhysicalMaterial({...base,roughness:s.roughness,metalness:s.metallic,
       clearcoat:s.coat?1:0,clearcoatRoughness:.1,alphaTest:s.alpha?.36:0});

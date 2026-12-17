@@ -468,7 +468,7 @@ export function lampHeads(lamps, ground, arm = 1.8) {
   });
 }
 
-function buildLamps(lamps, ground) {
+export function buildLamps(lamps, ground) {
   const ARM = 1.8, POLE_H = 8.5;
   const poleGeo = mergeGeometries([
     new THREE.CylinderGeometry(0.07, 0.11, POLE_H, 8).translate(0, POLE_H / 2, 0),

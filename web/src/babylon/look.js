@@ -38,7 +38,7 @@ export function surface({kind,map}) {
 
 export const poses=[
   ['Rivera',[-2.7,-2.65,1.48],[4.15,2.94,1.31],49],
-  ['Sedán',[6.8,-2.45,1.28],[2.6,2.48,1.26],43],
+  ['Sedán',[6.8,-2.45,1.28],[3.16,2.6,1.19],43],
   ['Comercios',[-4,-2.6,1.13],[2.55,5,1.65],53]
 ];
 export function shot(i,t=0) {
@@ -47,4 +47,4 @@ export function shot(i,t=0) {
 }
 
 export const reflectors=s=>s.street||s.coat||['car-glass','store','window','display'].includes(s.kind);
-export const casts=s=>!s.street&&!['ground','mark','sky'].includes(s.kind);
+export const casts=s=>!s.street&&!['ground','mark','sky','contact'].includes(s.kind);

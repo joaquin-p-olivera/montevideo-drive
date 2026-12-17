@@ -66,6 +66,14 @@ export async function babylon(canvas,{groups},ssr){
     mat.roughness=s.roughness;
     mat.backFaceCulling=false;
     if(s.map)mat.albedoTexture=texture(s.map);
+    if(s.kind==='contact'){
+      mat.albedoTexture.hasAlpha=true;
+      mat.useAlphaFromAlbedoTexture=true;
+      mat.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      mat.unlit=true;
+      continue;
+    }
+    if(s.kind.startsWith('atlas'))mat.zOffset=-1;
     if(s.kind==='sky'){
       mesh.applyFog=false;
       mat.unlit=true;

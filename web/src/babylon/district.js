@@ -10,7 +10,7 @@ import {roadSampler,wheelPose} from '../wheel-contact.js';
 import {unpackCar} from '../coachwork.js';
 import {buildCables,buildFurniture} from '../furniture.js';
 import {TrafficLights} from '../traffic.js';
-import {buildTrees,pruneTrees} from '../props.js';
+import {buildLamps,buildTrees,pruneTrees} from '../props.js';
 import {clouds} from './clouds.js';
 import {faceUp} from '../world.js';
 import {preparePlates} from '../car-finishes.js';
@@ -147,6 +147,25 @@ function survey(parts,add){
     if(tree)counter++;
   }
 }
+// Equivalent to the fleet's tyre and underbody contact mask. Bake once
+// onto the same metric quad, so neither backend needs a custom shader.
+function contactMask({contact,axles}){
+  const canvas=document.createElement('canvas');
+  canvas.width=256;
+  canvas.height=128;
+  const ctx=canvas.getContext('2d'),image=ctx.createImageData(256,128);
+  const {width,height}=contact.parameters;
+  const fade=d=>1-T.MathUtils.smoothstep(d,0,1);
+  for(let y=0;y<128;y++)for(let x=0;x<256;x++){
+    const u=Math.abs((x+.5)/128-1),v=Math.abs((y+.5)/64-1);
+    const dx=(u*width/2-axles[0])/.35,dz=(v*height/2-axles[1])/.24;
+    const body=.68*fade((u-.5)*2)*fade((v-.52)/.48);
+    image.data[4*(256*y+x)+3]=255*(body+(.95-body)*fade(dx*dx+dz*dz));
+  }
+  ctx.putImageData(image,0,0);
+  return canvas;
+}
+
 async function car(add,ground){
   const gltf=await new GLTFLoader().loadAsync('./models/buceo/sedan-player.glb');
   const model=unpackCar(gltf.scene,'sedan',false);
@@ -155,6 +174,7 @@ async function car(add,ground){
   const {pitch,roll,z}=wheelPose(ground,x,y,.559,model.axles);
   const m=new T.Matrix4().makeRotationFromEuler(new T.Euler(roll,.559,pitch,'YZX')).setPosition(x,z,-y);
   for(const key of ['paint','body','front','rear','glass'])add('car-'+key,model[key],m);
+  add('contact',model.contact,m,white,contactMask(model));
   const atlas={};
   preparePlates(atlas);
   const uv=model.plate.attributes.uv;
@@ -180,7 +200,7 @@ export async function district(){
   const signals=new TrafficLights(props.lights,city.arrays,ground);
   signals.update(0);
   const trees=buildTrees(pruneTrees(props.trees,signals.items),props.species,{...tree,terminal:true},'summer');
-  survey([...details,...signals.meshes,...buildFurniture(props.furniture),...trees],add);
+  survey([...details,...signals.meshes,...buildLamps(props.lamps,ground).meshes,...buildFurniture(props.furniture),...trees],add);
   const links=buildCables(props.cables).geometry.attributes.position;
   const rod=new T.CylinderGeometry(.017,.017,1,5);
   const u=new T.Vector3(0,1,0);
