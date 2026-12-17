@@ -1,0 +1,7 @@
+import {build} from 'esbuild';
+await build({
+  entryPoints:['src/babylon/main.js'],outdir:'public/babylon',
+  entryNames:'[name]',chunkNames:'chunks/[name]-[hash]',
+  format:'esm',target:'es2022',splitting:false,bundle:true,minify:true,
+  define:{'import.meta.url':'location.href'},
+});
