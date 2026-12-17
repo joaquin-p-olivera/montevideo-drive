@@ -1,0 +1,194 @@
+// Static facade geometry for the WebGPU driving slice. Inputs remain in the
+// survey's east, north, elevation frame until vertices enter the renderer.
+import * as T from 'three';
+import {matchedElevations,verdiWalls} from '../solano.js';
+import {moreFront,moreReturn} from '../more-buceo.js';
+import {towerBands} from './fronts.js';
+
+const tower=new T.Color(.79,.79,.77);
+const frame=new T.Color(0x434545), reveal=new T.Color(0x595751);
+const limestone=new T.Color(0xc1bdb0), charcoal=new T.Color(0x25272c);
+const glazing=[0x394b58,0x536370,0x41545b,0x475565].map(v=>new T.Color(v));
+
+// A single stream per finish. Faces share the same PBR textures as the
+// original district. Unique vertices at creases preserve the flat normals.
+function facadeStreams(add){
+  const streams=new Map();
+  function face(kind,shade,...vertices){
+    if(!streams.has(kind))streams.set(kind,{xyz:[],uv:[],rgb:[],index:[]});
+    const {xyz,uv,rgb,index}=streams.get(kind);
+    const i=xyz.length/3;
+    for(const [x,y,z,u,v] of vertices){
+      xyz.push(x,z,-y);
+      uv.push(u,v);
+      rgb.push(shade.r,shade.g,shade.b);
+    }
+    index.push(i,i+1,i+2);
+    if(vertices.length===4)index.push(i,i+2,i+3);
+  }
+  function flush(){
+    for(const [kind,{xyz,uv,rgb,index}] of streams){
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+      g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+      g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      g.setIndex(index);
+      g.computeVertexNormals();
+      add(kind,g,undefined,undefined,kind==='tower'?towerBands():null);
+    }
+  }
+  return {face,flush};
+}
+
+// Only cut complete two-triangle wall strips. Any roof step, missing
+// triangle or altered triangulation keeps its original municipal mesh.
+function strip(a,i){
+  const p=a.wall_pos,j=3*i;
+  if(a.wall_bld[i]!==a.wall_bld[i+3])return false;
+  for(let k=0;k<3;k++){
+    if(p[j+k]!==p[j+9+k]||p[j+6+k]!==p[j+12+k])return false;
+    if(k<2&&(p[j+k]!==p[j+15+k]||p[j+3+k]!==p[j+6+k]))return false;
+  }
+  return Math.min(p[j+2],p[j+5])-Math.max(p[j+8],p[j+17])>2.4;
+}
+
+function bays(face,kind,tint,b,left,right,start,end,front,distance){
+  const [x,y,top,u]=left,[X,Y,other,U]=right;
+  const length=Math.hypot(X-x,Y-y);
+  const dx=(X-x)/length,dy=(Y-y)/length;
+  const [base,,seed]=b, floor=b[9],ground=b[10];
+  const pitch=kind==='brick'?2.7:2.2;
+  const vertex=(s,h,d=0)=>[x+dx*s-dy*d,y+dy*s+dx*d,h,(u+(U-u)*s/length)/pitch,(h-base)/pitch];
+  const rect=(mat,col,s,t,z,h,d=0)=>face(mat,col,vertex(s,z,d),vertex(s,h,d),vertex(t,h,d),vertex(t,z,d));
+  const opening=(s,t,z,h,glass,detail)=>{
+    const depth=detail?-.135:-.07;
+    rect('window',glass,s,t,z,h,depth);
+    // Reveal returns close the cut on all four sides, including the
+    // reduced-detail tier. The outside of the wall stays on the footprint.
+    face('trim',reveal,vertex(s,z),vertex(s,h),vertex(s,h,depth),vertex(s,z,depth));
+    face('trim',reveal,vertex(t,z,depth),vertex(t,h,depth),vertex(t,h),vertex(t,z));
+    face('trim',charcoal,vertex(s,h),vertex(t,h),vertex(t,h,depth),vertex(s,h,depth));
+    face('trim',limestone,vertex(s,z,depth),vertex(t,z,depth),vertex(t,z),vertex(s,z));
+    if(!detail)return;
+    const mid=(s+t)*.5;
+    rect('trim',frame,mid-.028,mid+.028,z,h,depth+.045);
+    rect('trim',frame,s,t,h-.075,h,depth+.065);
+    const lip=.105;
+    face('trim',limestone,vertex(s,z),vertex(t,z),vertex(t,z,lip),vertex(s,z,lip));
+    rect('trim',limestone,s,t,z-.08,z,lip);
+  };
+  let n=0,previous=Math.max(start,end);
+  const ceiling=Math.min(top,other);
+  for(let level=0;level<=1+Math.floor((ceiling-base-ground)/floor);level++){
+    const apartment=b[4]>0;
+    const shop=!level&&(b[11]||(front===2&&apartment));
+    const doors=level&&b[4]===2;
+    const datum=level?base+ground+(level-1)*floor:base;
+    const low=datum+(shop?.35:doors?.28:.95);
+    const high=datum+(level?floor*.88:shop?ground-.97:Math.min(ground-.5,2.45));
+    if(low<previous+.11||high>ceiling-.18||high-low<.7)continue;
+    const count=Math.max(1,Math.round(length/(shop?4.5:apartment?3.3:3.4)));
+    const bay=length/count;
+    const margin=bay*(shop?.07:doors?.11:apartment?.19:.23);
+    face(kind,tint,vertex(0,n?previous:start),vertex(0,low),vertex(length,low),vertex(length,n?previous:end));
+    for(let k=0;k<count;k++){
+      const s=k*bay+margin,t=(k+1)*bay-margin;
+      rect(kind,tint,k*bay,s,low,high);
+      rect(kind,tint,t,(k+1)*bay,low,high);
+      const pane=(Math.floor(seed*495)+k+3*level)%glazing.length;
+      opening(s,t,low,high,glazing[pane],distance<190&&level<5);
+      n++;
+    }
+    previous=high;
+  }
+  if(n)face(kind,tint,vertex(0,previous),vertex(0,top),vertex(length,other),vertex(length,previous));
+  return n;
+}
+
+// Use the same measured chords and deck elevations as the curved balcony
+// assembly. The 1.36 m sliding panel spacing is the style-4 estimate from
+// facade.js, not a window inventory. Never draw over the pharmacy below.
+function slidingDoors(face,city,decks){
+  if(!decks)return 0;
+  const segments=decks.userData.moreReturn?[...moreFront,...moreReturn]:moreFront;
+  const floor=city.buildings[864][9];
+  const at=(s,t)=>[-33.72234-s*.59271852+t*.80540968,116.12997+s*.80540968+t*.59271852];
+  const matrix=new T.Matrix4();
+  let total=0;
+  for(const [,s,t,e,f] of segments){
+    const [x,y]=at(s,t),[X,Y]=at(e,f);
+    const length=Math.hypot(X-x,Y-y),dx=(X-x)/length,dy=(Y-y)/length;
+    const count=Math.round(length/1.36),pitch=length/count;
+    const point=(u,z,d)=>[x+dx*u+dy*d,y+dy*u-dx*d,z,u,z];
+    function panel(kind,color,a,b,z,h,d){
+      face(kind,color,point(a,z,d),point(b,z,d),point(b,h,d),point(a,h,d));
+    }
+    for(let i=0;i<decks.count;i++){
+      decks.getMatrixAt(i,matrix);
+      const z=matrix.elements[13],top=z+floor-.22;
+      panel('trim',charcoal,0,length,z+.04,top,.14);
+      for(let j=0;j<count;j++){
+        const left=pitch*j;
+        panel('window',glazing[(j+i)%glazing.length],left+.04,left+pitch-.04,z+.13,top-.09,.155);
+        if(i<6)panel('trim',frame,left,left+.045,z+.08,top,.21);
+        total++;
+      }
+    }
+  }
+  return total;
+}
+
+export function neighborhood(city,ground,details,add,radius=280){
+  const a=city.arrays,p=a.wall_pos;
+  const covered=new Set(matchedElevations(city).rows.map(([id])=>id));
+  const replaced=verdiWalls(details);
+  const {face,flush}=facadeStreams(add);
+  const stats={openings:0,recessedFronts:0,terraceTriangles:0};
+  const tint=new T.Color();
+  for(let i=0;i<a.wall_bld.length;i+=3){
+    if(city.moreAccess?.walls.has(i))continue;
+    const id=a.wall_bld[i],b=city.buildings[id];
+    const x=p[3*i],y=p[3*i+1],distance=Math.hypot(x+108,y-191);
+    if(distance>radius)continue;
+    const point=k=>{
+      const j=i+k,h=p[j*3+2];
+      return [p[j*3],p[j*3+1],h<b[0]+.05?b[0]-1.5:h,a.wall_u[j]];
+    };
+    const A=point(0),B=point(1),C=point(2);
+    const special=replaced(id,(A[0]+B[0]+C[0])/3,(A[1]+B[1]+C[1])/3);
+    const front=a.wall_front[i];
+    const kind=special==='plaster'?'plaster':b[4]===3?'tower':(['plaster','brick'][b[5]]||'wall');
+    tint.setRGB(b[6],b[7],b[8],T.SRGBColorSpace);
+    if(special==='plaster')tint.set(0xd1d1ca);
+    if(special==='terrace'){
+      // More Buceo already has surveyed 3D balconies. Keep the backing
+      // dark and place glazing on the deck datum instead of doubling rails.
+      const back=([x,y,z,u])=>[x,y,z,u,z];
+      face('trim',charcoal,back(A),back(B),back(C));
+      stats.terraceTriangles++;
+      continue;
+    }
+    if(kind==='tower'){
+      const band=([x,y,z,u])=>[x,y,z,u/6,z/b[9]];
+      face(kind,tower,band(A),band(B),band(C));
+      continue;
+    }
+    const length=Math.hypot(B[0]-A[0],B[1]-A[1]);
+    if(!special&&!covered.has(id)&&front&&a.wall_front[i+3]===front&&
+       distance<235&&length>1.72&&strip(a,i)&&!city.moreAccess?.walls.has(i+3)){
+      const count=bays(face,kind,tint,b,A,B,point(5)[2],C[2],front,distance);
+      if(count){
+        stats.recessedFronts++;
+        stats.openings+=count;
+        i+=3;
+        continue;
+      }
+    }
+    const pitch=kind==='brick'?2.7:2.2;
+    const stone=([x,y,z,u])=>[x,y,z,u/pitch,(z-b[0])/pitch];
+    face(kind,tint,stone(A),stone(B),stone(C));
+  }
+  stats.slidingDoors=slidingDoors(face,city,details.find(m=>m.name==='More Buceo decks'));
+  flush();
+  return stats;
+}
