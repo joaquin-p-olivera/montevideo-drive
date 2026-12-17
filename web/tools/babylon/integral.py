@@ -1,0 +1,77 @@
+"""Exercise the production WebGPU benchmark and compare fixed driver poses."""
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+
+from playwright.sync_api import sync_playwright
+
+TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(TOOLS))
+from visual import serve
+
+LOADS = [(1920, 1080, 30, 50), (1920, 1080, 60, 100), (1920, 1080, 100, 200),
+         (2560, 1440, 150, 300), (3840, 2160, 60, 100)]
+
+
+def exercise(page, root, out):
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: errors.append(m.text[:500]) if m.type == "error" else None)
+    page.on("requestfailed", lambda r: errors.append(r.url[:180]))
+    page.on("response", lambda r: errors.append(r.url[:180]) if not r.ok else None)
+    page.set_default_timeout(1500000)
+    page.goto(root + 'babylon.html?renderer=integral&test', wait_until='commit')
+    page.wait_for_function('window.ready||window.failed')
+    if page.evaluate('window.failed') or errors:
+        raise RuntimeError(errors)
+    start = page.evaluate('study.stats()')
+    if not (start['residentTiles'] < start['tiles'] and start['heroTriangles'] > 1000):
+        raise RuntimeError(start)
+    page.screenshot(path=out / 'start.jpg', quality=95)
+    page.keyboard.press('h')
+    page.screenshot(path=out / 'controls.jpg', quality=95)
+    page.on('console', lambda m: print(m.text, flush=True) if m.text.startswith("level ") else None)
+    page.evaluate("""new MutationObserver(() => {
+        const s=document.querySelector('#progress').textContent
+        if(s.includes('Preparando')) console.log('level '+s)
+    }).observe(document.querySelector('#progress'),{childList:true})""")
+    page.click('#stress')
+    page.wait_for_function("document.querySelector('dialog').open || !document.body.classList.contains('testing')")
+    if not page.locator('dialog').is_visible():
+        raise RuntimeError(errors or page.locator('#progress').text_content())
+    with page.expect_download() as download:
+        page.locator('#report button').first.click()
+    path = out / 'software.json'
+    download.value.save_as(path)
+    data = json.loads(path.read_text())
+    actual = [(r['width'], r['height'], r['cars'], r['people']) for r in data]
+    if actual != LOADS or any(not r['webgpu'] or not r['frames'] for r in data):
+        raise RuntimeError((actual, errors))
+    page.locator('#report button').last.click()
+    page.wait_for_function('study.stats().width===1280&&study.stats().height===720')
+    for name in ['ao', 'ssr', 'ao', 'ssr', 'night']:
+        page.evaluate('s=>study.option(s)', name)
+    page.keyboard.press('h')
+    page.screenshot(path=out / 'night.jpg', quality=95)
+    for t in (0, 520 / 60):
+        state = page.evaluate('t=>study.frame(-1,t,1)', t)
+    page.screenshot(path=out / 'verdi.jpg', quality=95)
+    if state['player']['distance'] < 115 or state['evictedTiles'] == 0 or errors:
+        raise RuntimeError(errors or state)
+    print('Verified five extents, JSON, night, SSR, AO, Verdi and buffer eviction')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('out', type=Path)
+    args = parser.parse_args()
+    args.out.mkdir(exist_ok=True, parents=True)
+    with serve(TOOLS.parent / 'public') as url, sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'), args=[
+            '--enable-unsafe-webgpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+            '--enable-features=Vulkan', '--use-vulkan=swiftshader',
+        ])
+        exercise(browser.new_page(viewport={'width': 1280, 'height': 720}), url, args.out)
+        browser.close()
