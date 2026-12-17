@@ -1,0 +1,34 @@
+name: Review recovered facade colors
+on:
+  workflow_dispatch:
+    inputs:
+      input_run:
+        description: Adaptive run with a single batch of archived gains
+        required: true
+        default: '49946492253'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: pipeline
+      OPENBLAS_NUM_THREADS: '1'
+      BASELINE: '49711799667'
+      REVISION: adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab
+      INDEX_RUN: ${{ inputs.input_run }}
+      PRIOR: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/photo-inputs
+        with:
+          token: ${{ github.token }}
+      - name: Recheck archived gains without updating observations
+        env:
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: python pipeline/regional_adaptive_review.py data/seed data/world >> "$GITHUB_STEP_SUMMARY"

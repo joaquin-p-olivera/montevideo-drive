@@ -32,14 +32,14 @@ def observation(meta, camera, measurement):
 class Comparison:
     """Keep only scalar differences, support and categorical diagnostics in receipts."""
 
-    def __init__(self, focus):
+    def __init__(self, focus, checks=()):
         self.focus = focus
         self.legacy = defaultdict(list)
         self.views = defaultdict(dict)
         self.frames = {}
         self.light = Counter()
-        self.attempts = defaultdict(dict)
-        self.extra = defaultdict(list)
+        self.missing = focus.keys() - set(checks)
+        self.pending = {}
 
     def measure(self, meta, camera, image, scene, blockers):
         key = str(meta["id"])
@@ -48,14 +48,16 @@ class Comparison:
         control = {k: observation(meta, camera, values)
                    for k, *values in survey.measure(copy(camera), image, scene) if k in self.focus}
         sites, stats = {}, Counter()
-        retry = resampling.Frame(self.focus)
+
+        def defer(sky, gain, reference):
+            # The number of usable views is known only after the last frame.
+            marginal = {k: v for k,v in sites.items() if k in self.missing and resampling.borderline(v)}
+            if marginal:
+                self.pending[key] = (meta, camera, image, marginal, sky, gain, reference)
+
         current = {k: observation(meta, camera, values)
-                   for k, *values in photometry.measure(camera, image, scene, blockers, stats, sites, retry=retry)
+                   for k, *values in photometry.measure(camera, image, scene, blockers, stats, sites, retry=defer)
                    if k in self.focus}
-        for k, record in retry.attempts.items():
-            self.attempts[k][key] = record
-        for k, measurement in retry.usable.items():
-            self.extra[k].append(observation(meta, camera, measurement))
         self.light.update(stats)
         self.frames[key] = {"balance": next(name for name in photometry.FRAMES if stats[name]),
                             "fewWalls": bool(stats["fewWalls"])}
@@ -71,16 +73,28 @@ class Comparison:
             self.views[k][key] = view
         return current
 
-    def evaluate_retries(self, observations, checks, trace, selected):
-        """Apply the same multi-view gates, without changing the published samples."""
+    def recover(self, observations, scene, blockers):
+        """Freeze the eligible set before any extra view can change the decision."""
+        eligible = {k for k in self.missing if len(observations.get(k, ())) == 1}
+        attempts, extra = defaultdict(dict), defaultdict(list)
+        while self.pending:
+            key, (meta, camera, image, sites, sky, gain, reference) = self.pending.popitem()
+            if eligible.isdisjoint(sites):
+                continue
+            retry = resampling.Frame(eligible)
+            retry.run(camera, image, scene, blockers, sites, sky, gain, reference)
+            for k, record in retry.attempts.items():
+                attempts[k][key] = record
+            for k, measurement in retry.usable.items():
+                extra[k].append(observation(meta, camera, measurement))
         result = {}
-        for k, records in self.attempts.items():
-            combined = [*observations.get(k, ()), *self.extra.get(k, ())]
-            if k in checks:
-                reason, _ = check(k, checks[k], combined, trace, selected, self.frames)
-            else:
-                reason = diagnostics.missing_reason(combined, survey.summarize(combined) is not None)
-            result[self.focus[k]] = {"views": records, "decision": reason}
+        for k, records in attempts.items():
+            combined = observations[k] + sorted(extra[k], key=lambda s: s["id"])
+            votes = resampling.evidence(combined)
+            reason, estimate = resampling.assess(votes)
+            if estimate is not None:
+                observations[k] = combined
+            result[self.focus[k]] = {"views": records, "decision": reason, "votes": votes}
         return result
 
     def finish(self, checks, reasons, missing, trace, selected, priority):
@@ -133,13 +147,13 @@ def supported(sites):
     return kept >= photometry.minimum(sites.get("projected", 0))
 
 
-def write_csv(path, sectors):
+def write_csv(path, sectors, retries=None):
     """One sortable row per target, including zero-view walls. Never include photo URLs."""
     stages = ("poorReference", "noGrid", "lowSupport", "fewWalls")
     counts = ("projected", *sorted(photometry.SAMPLES))
     with path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.writer(stream)
-        writer.writerow(["sector", "wallId", "group", "priority", "outcome", "legacy", "adaptive",
+        writer.writerow(["sector", "wallId", "group", "priority", "outcome", "legacy", "adaptive", "published",
                          "legacyViews", "adaptiveViews", "sharedViews", "medianChromaDelta",
                          "medianExposureDelta", *stages, *counts])
         for sid, sector in sorted(sectors.items()):
@@ -152,8 +166,9 @@ def write_csv(path, sectors):
                 sites = Counter()
                 for view in views.values():
                     sites.update(view["sites"])
+                published = (retries or {}).get(sid, {}).get(wid, {}).get("decision", row["adaptive"])
                 writer.writerow([sid, wid, row["group"], row["priority"], wall_outcome(row),
-                                 row["legacy"], row["adaptive"], sum(v["legacy"] > 0 for v in views.values()),
+                                 row["legacy"], row["adaptive"], published, sum(v["legacy"] > 0 for v in views.values()),
                                  losses["used"], len(shared), *medians, *(losses[k] for k in stages),
                                  *(sites[k] for k in counts)])
 
@@ -215,6 +230,9 @@ def validate(part, targets, policy):
     require(all(balances[k] == light.get(k, 0) for k in photometry.FRAMES)
             and sum(frame["fewWalls"] for frame in frames.values()) == light.get("fewWalls", 0),
             "Inconsistent paired frames")
+    retries = part.get("resampling")
+    require(isinstance(retries, dict) and all(isinstance(r, dict) and r.get("decision") in diagnostics.MISSING
+            for r in retries.values()), "Invalid retry decisions")
     priority = set(policy.get("priority", []))
     missing, sites = Counter(), Counter()
     hits = {"checks": set(), "missing": set()}
@@ -229,14 +247,15 @@ def validate(part, targets, policy):
         if is_check:
             require(row["adaptive"] == diag["checks"][wid], "Mismatched paired check")
         else:
-            missing[row["adaptive"]] += 1
-            require((wid in part["details"]) == (row["adaptive"] == "measured"), "Mismatched paired measurement")
+            final = retries.get(wid, {}).get("decision", row["adaptive"])
+            missing[final] += 1
+            require((wid in part["details"]) == (final == "measured"), "Mismatched paired measurement")
         for key, view in row["views"].items():
             validate_view(view, frames[key])
             sites.update(view["sites"])
         used = {key for key,view in row["views"].items() if view["adaptive"]}
         hits[row["group"]].update(used)
-        if wid in measured:
+        if wid in measured and wid not in retries:
             require(used == {source["imageId"] for source in measured[wid]["sources"]},
                     "Unpaired measurement sources")
         if wid in part["colorChecks"]:

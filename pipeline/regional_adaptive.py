@@ -164,11 +164,11 @@ def publish(args, plan, before, prior, owners, parts, targets):
         paired = campaign.seal({"schemaVersion": 1, "plan": plan["revision"], "index": after["revision"],
                                 "summary": summary, "sectors": sectors})
         campaign.atomic(dest/"comparison.json", paired)
-        comparison.write_csv(dest/"comparison.csv", sectors)
-        trials = {sid: part["resampling"] for sid, part in parts.items()}
-        retry_summary = resampling.report(dest/"resampling.csv", sectors, trials)
+        retries = {sid: part["resampling"] for sid, part in parts.items()}
+        comparison.write_csv(dest/"comparison.csv", sectors, retries)
+        retry_summary = resampling.report(dest/"resampling.csv", sectors, retries)
         campaign.atomic(dest/"resampling.json", campaign.seal({
-            "schemaVersion": 1, "comparison": paired["revision"], "summary": retry_summary, "sectors": trials}))
+            "schemaVersion": 2, "comparison": paired["revision"], "summary": retry_summary, "sectors": retries}))
         review = {"comparison": summary, "resampling": retry_summary,
                   "worldRevision": args.revision, "plan": plan["revision"], "index": after["revision"],
                   "before": before["totals"], "after": after["totals"], "processed": len(parts),

@@ -4,13 +4,13 @@ from pathlib import Path
 import sys
 
 import regional_adaptive_resampling as retry
-from regional_world import digest, encoded, read, require
+import regional_adaptive_review as review
+from regional_world import require
 
 
 def audit(path):
-    data = read(path)
-    revision = data.pop("revision")
-    require(revision == digest(encoded(data)) and data["schemaVersion"] == 1, "Invalid comparison archive")
+    data = review.sealed(path)
+    require(data["schemaVersion"] == 1, "Invalid comparison archive")
     counts = Counter()
     images = set()
     for sector in data["sectors"].values():
@@ -25,6 +25,12 @@ def audit(path):
             images.update(keys)
         counts["borderline"] += sum(retry.borderline(v["sites"]) for wall in sector["walls"].values()
                                     for v in wall["views"].values())
+    archive = path.with_name("resampling.json")
+    if archive.exists():
+        saved = review.sealed(archive)
+        selected = review.gains(data, saved)
+        counts["archivedGains"] = sum(map(len, selected.values()))
+        counts["reviewImages"] = sum(len(set.union(*group.values())) for group in selected.values())
     return dict(counts, images=len(images))
 
 

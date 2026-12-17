@@ -21,7 +21,7 @@ on:
         required: true
       input_run:
         description: Latest complete index and measurements
-        default: '49890894889'
+        default: '49946492253'
         required: true
       first:
         description: First batch number, starting at one
@@ -54,8 +54,8 @@ env:
   OPENBLAS_NUM_THREADS: '1'
   BASELINE: ${{ inputs.baseline_run || '49711799667' }}
   REVISION: ${{ inputs.revision || 'adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab' }}
-  INDEX_RUN: ${{ inputs.input_run || '49890894889' }}
-  PRIOR: ${{ inputs.input_run || '49890894889' }}
+  INDEX_RUN: ${{ inputs.input_run || '49946492253' }}
+  PRIOR: ${{ inputs.input_run || '49946492253' }}
   FIRST: ${{ inputs.first || '1' }}
   COUNT: ${{ inputs.count || '1' }}
   LIMIT: ${{ inputs.limit || '24' }}
