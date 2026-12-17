@@ -296,7 +296,7 @@ function localToThreeArray(src) {
   return out;
 }
 
-function faceUp(posLocal, index) {
+export function faceUp(posLocal, index) {
   // local coords are z-up: flip any triangle whose normal points down
   const idx = index.slice();
   for (let t = 0; t < idx.length; t += 3) {

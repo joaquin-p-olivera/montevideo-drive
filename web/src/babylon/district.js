@@ -11,6 +11,10 @@ import {unpackCar} from '../coachwork.js';
 import {buildCables,buildFurniture} from '../furniture.js';
 import {TrafficLights} from '../traffic.js';
 import {buildTrees,pruneTrees} from '../props.js';
+import {clouds} from './clouds.js';
+import {faceUp} from '../world.js';
+import {preparePlates} from '../car-finishes.js';
+import {displayAtlas,displayBays} from '../rivera-lab/display.js';
 import {treeTextures} from '../tree-textures.js';
 
 const inside=(x,z,r)=> (x+108)**2+(z+191)**2<r*r;
@@ -66,14 +70,15 @@ function batcher(){
   return {add,finish};
 }
 
-function cityLayers(city,add) {
+function cityLayers(city,ground,add) {
   const a=city.arrays;
   for(const kind of ['wall','roof','sidewalk','curb','road','road_concrete','mark']){
     const g=new T.BufferGeometry();
     const src=kind==='road_concrete'?'road':kind;
     const pos=new T.BufferAttribute(a[src+'_pos'].slice(),3);
     g.setAttribute('position',pos);
-    if(a[kind+'_idx'])g.setIndex(new T.BufferAttribute(a[kind+'_idx'],1));
+    const index=a[kind+'_idx'];
+    if(index)g.setIndex(new T.BufferAttribute(['curb','wall','roof'].includes(kind)?index:faceUp(pos.array,index),1));
     if(kind==='wall'||kind==='mark'){
       const color=new T.Float32BufferAttribute(new Float32Array(pos.count*3),3);
       g.setAttribute('color',color);
@@ -95,7 +100,7 @@ function cityLayers(city,add) {
   const {nx,ny,cell,sink}=city.grid;
   const plane=new T.PlaneGeometry((nx-1)*cell,(ny-1)*cell,nx-1,ny-1).rotateX(-Math.PI/2);
   const pos=plane.attributes.position;
-  for(let i=0;i<pos.count;i++) pos.setY(i,a.height[i]-(a.flags[i]&1?sink:0)-.015);
+  for(let i=0;i<pos.count;i++) pos.setY(i,ground.height[i]-(ground.flags[i]&1?sink:0)-.015);
   plane.computeVertexNormals();
   add('ground',plane,id,white,null,120,1.85);
 }
@@ -112,7 +117,16 @@ function survey(parts,add){
     if(mesh.userData.instanceLOD?.near===false) continue;
     const atlas=map instanceof HTMLCanvasElement;
     const tree=label==='tree-crowns';
-    const category=atlas?'atlas'+counter++:label==='Solano shop glazing'?'store':
+    if(label==='Solano shop glazing'){
+      const windows=displayBays(mesh.userData.shopOpenings);
+      const indices=[[],[]];
+      for(const i of g.index.array)indices[+windows[i>>2]].push(i);
+      const pane=g.clone();
+      add('store',pane.setIndex(indices[0]),mesh.matrix,mat.color,null,85);
+      add('display',pane.setIndex(indices[1]),mesh.matrix,white,displayAtlas().image,85);
+      continue;
+    }
+    const category=atlas?'atlas'+counter++:
       label==='Farmashop columns'?'columns':g.attributes.exposedGlass?'window':
       mat.transparent && mat.opacity<.6?'window':mat.metalness>.25?'metal':'paint';
     if(!mesh.isInstancedMesh){
@@ -122,14 +136,15 @@ function survey(parts,add){
     for(let i=0;i<mesh.count;i++){
       mesh.getMatrixAt(i,m);
       const [x,,z]=m.elements.slice(12,15);
-      if(!inside(x,z,tree?49:72))continue;
+      if(!inside(x,z,64))continue;
       tint.copy(mat.color||white);
       if(mesh.instanceColor) mesh.getColorAt(i,tint);
       const finish=g.attributes.finishData?.getX(i);
-      const kind=tree?'leaves':finish===1?'plaster':finish===2?'brick':finish===4?'metal':category;
+      const kind=tree?'leaves'+counter:label==='tree-trunks'?'bark':finish===1?'plaster':finish===2?'brick':finish===4?'metal':category;
       const scale=kind==='brick'?2.7:kind==='plaster'?1.8:0;
-      add(kind,g,m,tint,tree?map:atlas?map:null,0,scale);
+      add(kind,g,m,tint,tree||atlas||kind==='bark'?map:null,0,scale);
     }
+    if(tree)counter++;
   }
 }
 async function car(add,ground){
@@ -139,7 +154,12 @@ async function car(add,ground){
   const x=origin[0]+dx,y=-origin[2]-dz;
   const {pitch,roll,z}=wheelPose(ground,x,y,.559,model.axles);
   const m=new T.Matrix4().makeRotationFromEuler(new T.Euler(roll,.559,pitch,'YZX')).setPosition(x,z,-y);
-  for(const key of ['paint','body','front','rear','glass','plate'])add('car-'+key,model[key],m);
+  for(const key of ['paint','body','front','rear','glass'])add('car-'+key,model[key],m);
+  const atlas={};
+  preparePlates(atlas);
+  const uv=model.plate.attributes.uv;
+  for(let i=0;i<uv.count;i++)uv.setXY(i,(.018+.964*uv.getX(i))/8,(15.018+.964*uv.getY(i))/16);
+  add('car-plate',model.plate,m,white,atlas.map.image);
   return [dx,z-origin[1],dz];
 }
 
@@ -156,7 +176,7 @@ export async function district(){
   flattenSetbacks(city,ground);
   gradeVerge(details,ground);
   const {add,finish}=batcher();
-  cityLayers(solanoWalk(city,ground),add);
+  cityLayers(solanoWalk(city,ground),ground,add);
   const signals=new TrafficLights(props.lights,city.arrays,ground);
   signals.update(0);
   const trees=buildTrees(pruneTrees(props.trees,signals.items),props.species,{...tree,terminal:true},'summer');
@@ -172,5 +192,7 @@ export async function district(){
     add('wire',rod,new T.Matrix4().compose(a.lerp(b,.5),q,new T.Vector3(1,len,1)));
   }
   const center=await car(add,ground);
+  const dome=new T.SphereGeometry(275,64,32);
+  add('sky',dome,new T.Matrix4().makeTranslation(...origin),white,clouds());
   return {groups:finish(),center};
 }
