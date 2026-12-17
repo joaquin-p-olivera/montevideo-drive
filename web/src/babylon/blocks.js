@@ -1,3 +1,5 @@
+import {streaming} from './streaming.js';
+import {grove} from './grove.js';
 import {Mesh,VertexData,PBRMaterial,Color3,TransformNode,Quaternion,Vector3,Plane} from '@babylonjs/core';
 import {Quaternion as Rotor,Euler} from 'three';
 
@@ -78,7 +80,9 @@ function templates(scene,instances,texture){
 
 export function rig(scene,pilot,texture){
   const {instances,start}=pilot;
-  const plants=templates(scene,instances,texture);
+  const plants=pilot.integral
+    ? [...templates(scene,instances.filter(m=>!m.name.startsWith('tree-')),texture),...grove(scene,pilot,texture)]
+    : templates(scene,instances,texture);
   const chassis=new TransformNode('Player',scene);
   const rotation=new Rotor(),angles=new Euler();
   chassis.rotationQuaternion=Quaternion.Identity();
@@ -97,12 +101,17 @@ export function rig(scene,pilot,texture){
       });
     }else mesh.parent=chassis;
   }
-  let lastX=Infinity,lastY=Infinity,lastLevel,near,far;
+  let lastX=Infinity,lastY=Infinity,lastLevel,near,far,sky;
   const up=new Vector3();
   const floor=Plane.FromPositionAndNormal(Vector3.Zero(),Vector3.Down());
   function place(player,clock,level){
     const {x,y,z,roll,heading,pitch,steer,distance}=player;
     chassis.position.set(x+116,z-15,188-y);
+    // The dome follows continuously, independently of the 3 m tile updates.
+    if(pilot.integral){
+      sky??=scene.getMeshByName('sky');
+      sky?.position.copyFrom(chassis.position);
+    }
     rotation.setFromEuler(angles.set(roll,heading,pitch,'YZX'));
     chassis.rotationQuaternion.set(rotation.x,rotation.y,rotation.z,rotation.w);
     for(const {node,side,axle} of wheels){
@@ -116,12 +125,13 @@ export function rig(scene,pilot,texture){
     if(refresh){
       lastX=x;lastY=y;lastLevel=level;near=far=0;
       for(const p of plants){
-        const count=p.select(x,y,[100,148,204][level]);
+        const count=p.select(x,y,[100,148,204,245,148][level]);
         if(p.leaves){if(p.near)near+=count;else far+=count;}
       }
     }
     for(let i=0;i<plants.length;i++){
       const p=plants[i];
+      if(p.sway){p.sway(clock);continue;}
       if(p.leaves){
         const phase=Math.floor(i/2)*2.3;
         p.mesh.position.x=.042*Math.sin(clock*1.4+phase)+.015*Math.sin(clock*3.6+phase);
@@ -133,7 +143,8 @@ export function rig(scene,pilot,texture){
   return {place,parent,floor,center:chassis.position,stats:()=>({nearTrees:near,farTrees:far})};
 }
 
-export function visibility(scene,staticMeshes,shadow,mirror){
+export function visibility(scene,staticMeshes,shadow,mirror,integral=false){
+  if(integral)return streaming(scene,staticMeshes,shadow,mirror);
   const tiles=staticMeshes.map(mesh=>{
     mesh.freezeWorldMatrix();
     return {mesh,box:mesh.getBoundingInfo().boundingBox};

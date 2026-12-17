@@ -6,6 +6,7 @@ on:
       - 'web/tools/babylon/**'
       - 'web/tools/babylon.test.mjs'
       - 'web/public/babylon.html'
+      - 'web/public/models/hero-sedan.glb'
       - '.github/workflows/babylon.yml'
   workflow_dispatch:
 permissions:
@@ -16,7 +17,11 @@ concurrency:
 jobs:
   compare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [reference, integral]
     defaults:
       run:
         working-directory: web
@@ -37,10 +42,14 @@ jobs:
           python -m playwright install --with-deps chromium
       - run: npm ci && npm run build:babylon
       - run: node --test tools/babylon.test.mjs tools/babylon/*.test.mjs
-      - run: python tools/babylon/review.py ../comparison
-      - run: python tools/babylon/drive.py ../comparison/v3
+      - if: matrix.suite == 'reference'
+        run: |
+          python tools/babylon/review.py ../comparison
+          python tools/babylon/drive.py ../comparison/v3
+      - if: matrix.suite == 'integral'
+        run: python tools/babylon/integral.py ../comparison/integral
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rivera-ssr-720p
+          name: ${{ matrix.suite == 'reference' && 'rivera-ssr-720p' || 'buceo-integral-software' }}
           path: comparison/

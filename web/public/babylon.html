@@ -31,13 +31,35 @@ dialog{overflow:auto}
 @media(max-width:1050px){#lab{top:122px}#poses{flex-wrap:wrap}}
 header,footer{gap:6px}button,strong,span,a{padding:9px 11px}
 @media(max-width:1150px){footer span{display:none}footer #help{display:block}header small{font-size:10px}}
+
+#options{position:fixed;right:20px;top:140px;padding:14px;background:#0c1d29f2;border:1px solid #ffffff36;border-radius:14px;max-width:360px}
+#options summary{cursor:pointer;font-weight:600}
+#options select{color:white;background:#182c3b;padding:8px;border:1px solid #ffffff36;border-radius:8px}
+#options section{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}
+#options label{display:grid;gap:6px;font-size:12px;color:#acc8d2;margin-top:16px}
+#options button{font-size:13px}
+body.clean #options,#options[hidden],body.testing header,body.testing footer,body.testing #lab,body.testing #options{display:none}
+body.integral header{gap:6px}
+body.integral footer{right:auto;max-width:calc(100vw - 40px)}
+body.integral footer span{margin-left:0}
+body.integral small{position:fixed;right:20px;bottom:72px;background:#07141f9e}
+body.integral #progress{min-width:270px;text-align:center}
+#options p{color:#b7d2dd;font-size:12px;line-height:1.45;margin:12px 0 0}
+#report button:first-child{background:#a4f4da;color:#112a32}
+@media(max-height:700px){#options{max-height:54vh;overflow:auto}}
 </style></head>
 <body><canvas aria-label="Escena en Rivera y Solano López"></canvas>
 <header><strong>Montevideo Drive · Buceo</strong><span id="engine">Iniciando…</span><a id="variant">Ver Babylon v2</a><a id="switch">Cambiar motor</a>
-<a id="driveLink" href="?renderer=v3">Conducir en v3</a>
+<a id="driveLink" href="?renderer=integral">Prueba integral</a>
 <button id="measure" disabled>Medir 8 s</button><button id="history" hidden>Resultados</button>
 <small>Datos © Intendencia de Montevideo · Vías © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap y colaboradores</a> · ODbL</small></header>
 <aside id="lab" hidden><button id="stress">Estrés 1080p · 3 × 8 s</button><button id="pause">Pausar</button><button id="reset">Reiniciar</button><span id="speed">0 km/h</span></aside>
+<details id="options" hidden>
+<summary>Escena y efectos</summary>
+<label>Carga al conducir<select id="population"></select></label>
+<section id="effects"></section>
+<p>La prueba completa repite la misma ruta tres veces por carga, de 1080p a 4K. Mantené la pestaña visible. Esc cancela.</p>
+</details>
 <div id="status"><span>Preparando la esquina…</span></div>
 <footer><button id="play">Recorrer</button><div id="poses"></div><button id="ssr">Reflejos SSR</button><button id="plane" hidden>Reflejo planar</button><button id="grade" hidden>Color</button><button id="wet">Tras la lluvia</button><span id="help">Arrastrá para girar · Rueda para acercar · H para ocultar</span></footer>
 <span id="progress" role="status" hidden></span>
@@ -48,4 +70,4 @@ header,footer{gap:6px}button,strong,span,a{padding:9px 11px}
 <p>Compará a igual resolución. Con menos de 20 cuadros el P95 coincide con el peor intervalo. Desactivar SSR quita su aporte visual y mantiene la pasada. Desactivar el reflejo planar sí evita dibujar la escena reflejada. Se guardan hasta 12 mediciones en este navegador.</p>
 <form method="dialog"><button type="button">Descargar JSON</button> <button>Cerrar</button></form>
 </dialog>
-<script type="module">import(new URLSearchParams(location.search).get("renderer")==="v3"?"./babylon/v3.js":"./babylon/main.js");</script></body></html>
+<script type="module">import(["v3","integral"].includes(new URLSearchParams(location.search).get("renderer"))?"./babylon/v3.js":"./babylon/main.js");</script></body></html>

@@ -46,8 +46,8 @@ export async function measure(engine,pose,config,progress,signal){
     drawCallsMean:Math.round(calls.reduce((a,b)=>a+b,0)/calls.length),intervalsMs:intervals};
 }
 
-export function results(driving=false){
-  const key=driving?'rivera-buceo-v3':'rivera-lab-measurements-v2';
+export function results(driving=false,integral=false){
+  const key=integral?'buceo-integral':driving?'rivera-buceo-v3':'rivera-lab-measurements-v2';
   let records=[];
   try{records=JSON.parse(localStorage.getItem(key)||'[]');}catch{/* Private mode. */}
   if(!Array.isArray(records))records=[];
@@ -60,6 +60,12 @@ export function results(driving=false){
     a.textContent='Tiempos en ms. CPU mide el tiempo de simulación y envío desde JavaScript. GPU usa las muestras de WebGPU disponibles. Un guion indica que no hubo datos del adaptador.';
     b.textContent='Cada nivel reinicia el mismo recorrido con más tráfico, peatones y distancia visible. Se muestran las últimas 6 mediciones y se exportan hasta 12. El JSON incluye los datos del navegador.';
   }
+  if(integral){
+    panel.querySelector('h2').textContent='Buceo · Prueba integral';
+    const [a,b]=panel.querySelectorAll('p');
+    a.textContent='Tiempos en ms. CPU mide simulación y envío. GPU muestra las muestras disponibles del adaptador. Un guion indica que no hubo datos.';
+    b.textContent='El asterisco marca una prueba completa que no alcanzó los 100 m en alguna vuelta. El JSON guarda hasta 12 resultados, incluidos los de pruebas anteriores.';
+  }
   function display(){
     const list=panel.querySelector('tbody');
     list.replaceChildren();
@@ -68,6 +74,10 @@ export function results(driving=false){
       const look=[item.wet?'Mojado':'Seco',item.ssr?'SSR':'',item.planar?'Plano':'',item.graded?'Color':''].filter(Boolean).join(' · ');
       const values=[driving?item.load:item.engine,look,item.width+'×'+item.height,item.frames,item.fps,item.p50Ms,item.p95Ms,item.drawCallsMean];
       if(driving)for(const sample of [item.cpu,item.gpu])values.push(sample?sample.p50Ms+' / '+sample.p95Ms:'—');
+      if(integral){
+        if(item.fixed&&!item.completed)values[0]+=' *';
+        values[1]=(item.night?'Noche · ':'Día · ')+look;
+      }
       for(const value of values)
         tr.insertCell().textContent=value;
     }
@@ -80,7 +90,7 @@ export function results(driving=false){
     const url=URL.createObjectURL(new Blob([JSON.stringify(records,null,2)],{type:'application/json'}));
     const a=document.createElement('a');
     a.href=url;
-    a.download=driving?'buceo-v3.json':'rivera-mediciones.json';
+    a.download=integral?'buceo-integral.json':driving?'buceo-v3.json':'rivera-mediciones.json';
     a.click();
     setTimeout(()=>URL.revokeObjectURL(url),5000);
   };

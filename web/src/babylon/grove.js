@@ -1,0 +1,250 @@
+import {Color3,Mesh,PBRMaterial,VertexData} from '@babylonjs/core';
+import {Vector3} from 'three';
+import {buildPalms} from '../palms.js';
+
+// Extend the low bifurcations in props.trunkGeometry to the outer sprays:
+// one shared tapered mesh for the entire set of near stems. Positions are
+// in the trunk's anisotropic space (typical scale 2.2 x 10 x 2.2 m).
+function shoots(data){
+  const point=(a,r,h)=>new Vector3(Math.cos(a)*r,h,Math.sin(a)*r);
+  function twig(start,end,r){
+    const dir=end.clone().sub(start).normalize();
+    const side=new Vector3(-dir.z,0,dir.x).normalize();
+    const up=dir.clone().cross(side);
+    const first=data.positions.length/3;
+    for(let i=0;i<=4;i++){
+      const angle=Math.PI*.5*i;
+      const n=side.clone().multiplyScalar(Math.cos(angle)).addScaledVector(up,Math.sin(angle));
+      for(const t of [0,1]){
+        const p=start.clone().lerp(end,t).addScaledVector(n,t ? r*.43 : r);
+        data.positions.push(p.x,p.y,p.z);
+        data.normals.push(n.x,n.y,n.z);
+        data.uvs.push(.25*i,t*.5);
+      }
+      const j=first+2*i;
+      if(i<4)data.indices.push(j,j+2,j+1,j+1,j+2,j+3);
+    }
+  }
+  for(let arm=0;arm<5;arm++){
+    const a=arm*2.4;
+    for(const side of [-1,1]){
+      const h=.71+arm*.031;
+      const angle=a+(side<0?-.54:-.17);
+      const base=point(angle,side<0 ? .74 : .70,side<0?h:h-.045);
+      const fork=point(angle+.09*Math.sin(arm),.89,h+.022*side);
+      twig(base,fork,.0054);
+      twig(fork,point(angle-.15,1.04,h+.064),.003);
+      twig(fork,point(angle+.19,1.10,h-.009),.0027);
+    }
+  }
+}
+
+// Follow each of the source crown's forks in both LODs. Split the exposed
+// tufts into a pair of folded sprays with a shared stem and diverging tips.
+// Preserve the survey's clearance, LiDAR apex and elliptical footprint.
+function foliage(data,spray,near){
+  const p=data.positions, col=data.colors;
+  function constrain(j){
+    const scale=Math.max(1,Math.hypot(p[j],p[j+2]));
+    p[j]/=scale;
+    p[j+2]/=scale;
+    p[j+1]=Math.min(1,Math.max(-1,p[j+1]));
+  }
+  for(let i=0;i<spray.count;i++){
+    const x=spray.getX(i),y=spray.getY(i),z=spray.getZ(i);
+    const r=Math.hypot(x,z), bud=Math.sin(13*x+11*z+7*y);
+    const j=3*i;
+    p[j]+=.09*x*bud;
+    p[j+2]+=.09*z*bud;
+    p[j+1]+=.10*bud-.11*r*r-.27*(x*(p[j]-x)+z*(p[j+2]-z));
+    constrain(j);
+    const tip=.5+.5*p[j+1];
+    const light=.75+.23*tip+.11*r+.08*bud;
+    col[i*4]*=light*(1.04+.21*tip);
+    col[i*4+1]*=light;
+    col[i*4+2]*=light*(1.12-.07*tip);
+    if(!near||r<.46||i&&spray.getX(i-1)===x&&spray.getZ(i-1)===z)continue;
+    const first=p.length/3;
+    const h=y+.10*bud-.11*r*r;
+    const size=.14+.045*bud;
+    const normal=new Vector3(x,h+.32,z).normalize();
+    // A curved ridge lifts the outer fan, exposing the warm tips. Local
+    // lighting normals follow the branch, avoiding flat, dark undersides.
+    for(const u of [-1,0,1]){
+      for(const v of [-1,1]){
+        const reach=1+.09*bud+size*(v+.51)/r;
+        const lift=size*(.47-.54*Math.abs(u)+.22*u*bud-.52*v);
+        p.push(x*reach-u*z*size/r,h+lift,z*reach+u*x*size/r);
+        constrain(p.length-3);
+        data.normals.push(normal.x,normal.y,normal.z);
+        data.uvs.push(.5+.5*u,.5+.5*v);
+        const tint=light*(1+.19*v);
+        col.push(tint*1.21,tint,tint*.84,1);
+      }
+      const j=first+(u+1)*2;
+      if(u<1)data.indices.push(j,j+1,j+2,j+1,j+3,j+2);
+    }
+  }
+}
+
+// The folded fronds in palms.js have a spine and two sides per station.
+// Distant palms retain every rachis, but sample fewer stations along it.
+function palmLod(data){
+  const count=data.positions.length/3;
+  for(let i=0;i<count;i+=27){
+    for(let j=0;j<3;j++){
+      for(let k=0;k<2;k++){
+        const a=i+9*j+k;
+        data.indices.push(a,a+1,a+9,a+1,a+10,a+9);
+      }
+    }
+  }
+}
+
+export function plantData(source,near){
+  const geo=source.geometry;
+  const {position,normal,uv,color,spray}=geo.attributes;
+  const data=new VertexData();
+  data.positions=Array.from(position.array);
+  data.normals=Array.from(normal.array);
+  data.uvs=Array.from(uv.array);
+  if(source.name==='palm-crowns'&&!near&&position.count%27===0){
+    data.indices=[];
+    palmLod(data);
+  }else data.indices=Array.from(geo.index.array);
+  if(color){
+    data.colors=[];
+    for(let i=0;i<position.count;i++)data.colors.push(color.getX(i),color.getY(i),color.getZ(i),1);
+  }
+  if(source.name==='tree-trunks'&&near)shoots(data);
+  if(spray)foliage(data,spray,near);
+  for(const field of ['positions','normals','uvs','colors']){
+    if(data[field])data[field]=Float32Array.from(data[field]);
+  }
+  data.indices=Uint32Array.from(data.indices);
+  return data;
+}
+
+// Move one shared near prototype per shape, not every stem instance. Both
+// passes and the planar reflection then see the same swaying branch tips.
+// Precompute the spatial sine coefficients for a gust and a faster flutter.
+function wind(mesh,data,palm,phase){
+  const rest=data.positions.slice(), current=data.positions;
+  const waves=new Float32Array(rest.length/3*4);
+  for(let j=0,i=0;j<rest.length;j+=3,i++){
+    const x=rest[j],y=rest[j+1],z=rest[j+2];
+    const exposure=Math.min(1,Math.hypot(x,y,z));
+    const flex=palm ? data.uvs[2*i+1]**2 : (.49+.46*y)*exposure;
+    const a=phase+.94*x+.4*y+.73*z;
+    const b=phase+3.4*x-1.95*y+2.6*z;
+    const amplitude=flex*(palm ? .039 : .019);
+    waves.set([Math.sin(a)*amplitude,Math.cos(a)*amplitude,
+      Math.sin(b)*amplitude*.29,Math.cos(b)*amplitude*.29],4*i);
+  }
+  let last;
+  return clock=>{
+    if(!mesh.isEnabled()||last===clock)return;
+    last=clock;
+    const c=Math.cos(1.44*clock),s=Math.sin(1.44*clock);
+    const fastC=Math.cos(3.67*clock),fastS=Math.sin(3.67*clock);
+    for(let j=0,k=0;j<rest.length;j+=3,k+=4){
+      const gust=waves[k]*c+waves[k+1]*s;
+      const pulse=waves[k+2]*fastC+waves[k+3]*fastS;
+      current[j]=rest[j]+gust+pulse;
+      current[j+1]=rest[j+1]+.39*gust-pulse;
+      current[j+2]=rest[j+2]+.41*gust+.5*pulse;
+    }
+    mesh.updateVerticesData('position',current);
+  };
+}
+
+function finish(source,scene,texture,near){
+  const mat=new PBRMaterial(source.name||'palm-skirt',scene);
+  const m=source.material;
+  mat.albedoColor=new Color3(m.color.r,m.color.g,m.color.b);
+  mat.backFaceCulling=false;
+  mat.roughness=m.roughness;
+  mat.metallic=0;
+  if(m.map)mat.albedoTexture=texture(m.map.image);
+  if(m.alphaTest){
+    mat.albedoTexture.hasAlpha=true;
+    mat.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHATEST;
+    mat.alphaCutOff=near ? m.alphaTest : .28;
+    mat.metallicF0Factor=.56;
+  }
+  if(source.name==='palm-trunks')mat.albedoTexture.vScale=m.map.repeat.y;
+  if(source.name==='tree-trunks'&&near&&m.normalMap){
+    mat.bumpTexture=texture(m.normalMap.image);
+    mat.bumpTexture.gammaSpace=false;
+    mat.bumpTexture.level=.61;
+    if(m.aoMap){
+      mat.ambientTexture=texture(m.aoMap.image);
+      mat.ambientTexture.gammaSpace=false;
+      mat.ambientTextureStrength=.74;
+    }
+    if(m.roughnessMap){
+      mat.metallicTexture=texture(m.roughnessMap.image);
+      mat.metallicTexture.gammaSpace=false;
+      mat.useRoughnessFromMetallicTextureAlpha=false;
+      mat.useRoughnessFromMetallicTextureGreen=true;
+    }
+  }
+  return mat;
+}
+
+function batch(scene,source,texture,near,phase){
+  const leaves=source.name.endsWith('crowns');
+  const palm=source.name==='palm-crowns';
+  const data=plantData(source,near);
+  const mesh=new Mesh(source.name||'palm-skirt',scene);
+  data.applyToMesh(mesh,leaves&&near);
+  mesh.material=finish(source,scene,texture,near);
+  mesh.receiveShadows=true;
+  const sway=leaves&&near ? wind(mesh,data,palm,phase) : ()=>{};
+  const matrices=new Float32Array(source.count*16);
+  const colors=source.instanceColor&&new Float32Array(source.count*4);
+  mesh.thinInstanceSetBuffer('matrix',matrices,16,false);
+  if(colors)mesh.thinInstanceSetBuffer('color',colors,4,false);
+  const src=source.instanceMatrix.array;
+  const split=source.userData.instanceLOD?.distance??(palm?85:null);
+  function select(x,y,reach){
+    let count=0;
+    for(let j=0,i=0;j<src.length;j+=16,i++){
+      const d2=(src[j+12]-x)**2+(src[j+14]+y)**2;
+      if(d2>reach*reach||split!==null&&(d2<split*split)!==near)continue;
+      const offset=16*count;
+      matrices.set(src.subarray(j,j+16),offset);
+      matrices[offset+12]+=116;
+      matrices[offset+13]-=15;
+      matrices[offset+14]+=188;
+      if(colors){
+        colors.set(source.instanceColor.array.subarray(3*i,3*i+3),count*4);
+        colors[4*count+3]=1;
+      }
+      count++;
+    }
+    // Keep Babylon's instance defines when an off-screen batch empties.
+    mesh.setEnabled(count>0);
+    mesh.thinInstanceCount=Math.max(1,count);
+    if(count){
+      mesh.thinInstanceBufferUpdated('matrix');
+      if(colors)mesh.thinInstanceBufferUpdated('color');
+      mesh.thinInstanceRefreshBoundingInfo();
+    }
+    return count;
+  }
+  return {mesh,leaves,near,sway,select};
+}
+
+export function grove(scene,pilot,texture){
+  const batches=[];
+  const add=(src,near=true)=>batches.push(batch(scene,src,texture,near,batches.length*2.4));
+  for(const src of pilot.instances){
+    if(src.name.startsWith('tree-')&&src.count)add(src,src.userData.instanceLOD.near);
+  }
+  for(const src of buildPalms(pilot.palms)){
+    add(src);
+    if(src.name==='palm-crowns')add(src,false);
+  }
+  return batches;
+}
