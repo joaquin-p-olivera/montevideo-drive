@@ -10,3 +10,5 @@ await build({entryPoints:['src/main.js'],bundle:true,minify:true,target:'es2020'
   outfile:'public/escena.js'});
 await writeFile('public/escena.html',html.replace('./app.js?v=dev','./escena.js?v=dev')
   .replace('<title>', '<title>Laboratorio Rivera · '));
+await build({entryPoints:['src/scene-lab/gpu/main.js'],bundle:true,minify:true,
+  target:'es2022',format:'esm',outfile:'public/rivera-gpu.js'});

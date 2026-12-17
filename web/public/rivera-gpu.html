@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rivera y Solano López · Luz indirecta en WebGPU</title>
+<link rel="icon" href="data:,">
+<style>
+  body{color:#e8edf6;background:#0c141d;font:16px/1.55 system-ui;margin:2% auto;width:min(96%,1280px)}
+  h1{font-size:clamp(1.2rem,3vw,2rem);margin:.2em 0}
+  a,small{color:#7be2d6} p{color:#bdc9d7}
+  figure{position:relative;aspect-ratio:16/9;margin:0;background:#182635}
+  canvas{width:100%;position:absolute;inset:0;display:block}
+  [hidden]{display:none}
+  #base{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+  #line{position:absolute;left:var(--split);inset-block:0;width:2px;background:white;box-shadow:0 0 4px #122}
+  label{display:flex;align-items:center;margin:1em 0;gap:1em}
+  input{flex:1;accent-color:#7be2d6;cursor:ew-resize}
+</style>
+<small>MONTEVIDEO DRIVE &nbsp; / &nbsp; BUCEO &nbsp; / &nbsp; WEBGPU</small>
+<h1>Rivera y Solano López · Luz indirecta</h1>
+<p id="status" role="status">Preparando el ensayo en WebGPU…</p>
+<figure style="--split:50%">
+  <canvas id="result" width="1280" height="720" aria-label="Oclusión y luz indirecta"></canvas>
+  <canvas id="ao" width="1280" height="720" aria-label="Solo oclusión" hidden></canvas>
+  <canvas id="base" width="1280" height="720" aria-label="Escena de referencia"></canvas>
+  <span id="line" hidden></span>
+</figure>
+<label>Base <input id="split" type="range" min="0" max="100" value="50" disabled aria-label="Porcentaje de la imagen base"> Con SSGI</label>
+<label><input style="flex:0" type="checkbox" id="toggle" checked disabled> Incluir rebote de luz a la derecha del separador. Desmarcá para aislar la oclusión.</label>
+<p>Esta prueba usa un fotograma fijo de la etapa D de viabilidad con las fachadas relevadas, materiales simplificados, sombras y tráfico. El juego en Ultra usa otros materiales y efectos. El experimento estima la oclusión y el rebote de luz usando solo las superficies visibles. La iluminación puede perderse en los bordes y detrás de objetos.</p>
+<a href="./">Volver al juego</a>
+<script type="module" src="./rivera-gpu.js?v=dev"></script>
+</html>
