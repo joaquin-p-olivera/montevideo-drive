@@ -1,4 +1,4 @@
-// Sprint 12: drive the real regional scheduler on a virtual clock.
+// Sprints 12–13: drive the real regional scheduler on a virtual clock.
 // No assets are fetched. A resolved task represents a GLB becoming attachable.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -66,7 +66,8 @@ function route(tiles, samples) {
   return pair;
 }
 
-export async function drive(catalog, { lookAheadSeconds = 3, KiBps = 1024, limits = {}, samples } = {}) {
+export async function drive(catalog, { lookAheadSeconds = 3, KiBps = 1024, limits = {}, samples, laps = 1 } = {}) {
+  assert.ok(Number.isInteger(laps) && laps >= 1 && laps <= 30, 'Invalid lap count');
   assert.ok(Number.isFinite(KiBps) && KiBps > 0);
   const queue = new Set();
   const visible = new Map();
@@ -113,36 +114,48 @@ export async function drive(catalog, { lookAheadSeconds = 3, KiBps = 1024, limit
   report.startupTicks = clock;
   let owner = path[0].id;
   let gap = 0;
-  for (let i = 1; i < path.length; i++) {
-    const a = center(path[i - 1]), b = center(path[i]);
-    const velocity = b.map((end, k) => Math.sign(end - a[k]) * speed);
-    for (let j = 0; j < legTicks; j++) {
-      const p = a.map((x, k) => x + velocity[k] * j / hz);
-      manager.update(...p, velocity);
-      const { selection } = manager;
-      const tile = manager.tiles.get(selection.owner);
-      assert.ok(tile, 'Route left the catalog');
-      // Include every cross-border building referenced by this sector.
-      const ready = LAYERS.every(layer => visible.get(tile.id + '/' + layer) === null) &&
-        tile.buildingDependencies.every(dep => {
-          const ids = visible.get(dep.tile + '/buildings');
-          return ids === null || dep.ids.every(id => ids?.includes(id));
-        });
-      if (tile.id !== owner) {
-        report.crossings++;
-        if (ready) report.readyCrossings++;
-        owner = tile.id;
+  // Keep in-flight requests, visibility and the same budget at reversals.
+  report.laps = [];
+  for (let lap = 0; lap < laps; lap++) {
+    const { readyCrossings, incompleteTicks } = report;
+    const start = clock;
+    for (let i = 1; i < path.length; i++) {
+      const a = center(path[i - 1]), b = center(path[i]);
+      const velocity = b.map((end, k) => Math.sign(end - a[k]) * speed);
+      for (let j = 0; j < legTicks; j++) {
+        const p = a.map((x, k) => x + velocity[k] * j / hz);
+        manager.update(...p, velocity);
+        const { selection } = manager;
+        const tile = manager.tiles.get(selection.owner);
+        assert.ok(tile, 'Route left the catalog');
+        // Include every cross-border building referenced by this sector.
+        const ready = LAYERS.every(layer => visible.get(tile.id + '/' + layer) === null) &&
+          tile.buildingDependencies.every(dep => {
+            const ids = visible.get(dep.tile + '/buildings');
+            return ids === null || dep.ids.every(id => ids?.includes(id));
+          });
+        if (tile.id !== owner) {
+          report.crossings++;
+          if (ready) report.readyCrossings++;
+          owner = tile.id;
+        }
+        if (!ready) report.incompleteTicks++;
+        if (selection.skipped.length) report.skippedTicks++;
+        gap = ready ? 0 : gap + 1;
+        report.maxGapTicks = Math.max(report.maxGapTicks, gap);
+        await tick();
       }
-      if (!ready) report.incompleteTicks++;
-      if (selection.skipped.length) report.skippedTicks++;
-      gap = ready ? 0 : gap + 1;
-      report.maxGapTicks = Math.max(report.maxGapTicks, gap);
-      await tick();
     }
+    assert.equal(owner, path[0].id);
+    report.laps.push({
+      seconds: (clock - start) / hz,
+      readyCrossings: report.readyCrossings - readyCrossings,
+      incompleteTicks: report.incompleteTicks - incompleteTicks,
+      reservedAtReturn: manager.snapshot().residentAndReservedBytes,
+    });
   }
   manager.update(...center(path.at(-1)));
-  assert.equal(owner, path[0].id);
-  assert.equal(report.crossings, path.length - 1);
+  assert.equal(report.crossings, laps * (path.length - 1));
   assert.deepEqual(manager.snapshot().errors, {});
   report.cancelledBeforeClose = manager.metrics.cancelled;
   manager.close();
@@ -162,11 +175,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const catalog = file ? JSON.parse(readFileSync(file, 'utf8')) : fixture();
   const samples = process.env.REGIONAL_ROUTE ?
     JSON.parse(readFileSync(process.env.REGIONAL_ROUTE, 'utf8')) : undefined;
+  const laps = Number(process.env.REGIONAL_LAPS ?? 1);
   console.log(JSON.stringify({
     source: file ? catalog.revision : 'synthetic', sectors: catalog.tiles.length,
-    simulated: true, predictive: await drive(catalog, { samples }),
-    proximity: await drive(catalog, { samples, lookAheadSeconds: 0 }),
-    extended: await drive(catalog, { samples, lookAheadSeconds: 5 }),
-    slow: await drive(catalog, { samples, KiBps: 640 }),
+    simulated: true, predictive: await drive(catalog, { laps, samples }),
+    proximity: await drive(catalog, { laps, samples, lookAheadSeconds: 0 }),
+    extended: await drive(catalog, { laps, samples, lookAheadSeconds: 5 }),
+    slow: await drive(catalog, { laps, samples, KiBps: 640 }),
   }, null, 2));
 }

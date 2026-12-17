@@ -73,3 +73,20 @@ REGIONAL_CATALOG=/ruta/al/world.json REGIONAL_ROUTE=/ruta/a/urban-route.json nod
 A 115,2 km/h con 1.024 KiB/s por solicitud, se completaron a tiempo 32 de 76 cruces sin predicción y los 76 con tres segundos de anticipación. Pasar a cinco segundos mantuvo los 76 y aumentó la reserva máxima de 16,88 a 19,78 MiB. Con tres segundos y 640 KiB/s, solo 56 de 76 estuvieron listos. La demora continua máxima fue 2,07 s en esa última variante.
 
 Hay 142 referencias ausentes declaradas en origen a lo largo de esos 39 sectores. La prueba mide disponibilidad de capas declaradas con una red simulada. Para habilitar el auto faltan alturas de calzada, datum vertical compatible, colisionadores, accesos de cordón y continuidad de carriles. Los 76 cruces listos no certifican transitabilidad.
+
+## Sprint 13 · Tres idas y vueltas sin reiniciar el gestor
+
+Con el catálogo y el corredor anteriores se hicieron 228 cruces en 58,368 km y 30 min 24 s de reloj virtual. Cada variante mantuvo el mismo gestor, las solicitudes pendientes y los recursos residentes entre vueltas.
+
+```sh
+REGIONAL_LAPS=3 REGIONAL_CATALOG=/ruta/al/world.json REGIONAL_ROUTE=/ruta/a/urban-route.json node web/tools/viability-stream.mjs
+```
+
+| Anticipación | KiB/s por solicitud | Cruces listos | Pico de GLB residentes y reservados |
+| --- | ---: | ---: | ---: |
+| 0 s | 1.024 | 96/228 | 15,03 MiB |
+| 3 s | 1.024 | 228/228 | 16,88 MiB |
+| 5 s | 1.024 | 228/228 | 19,78 MiB |
+| 3 s | 640 | 168/228 | 16,88 MiB |
+
+En cada regreso el gestor registró 5.279.120 bytes residentes y reservados. Tras el cierre quedaron cero. Las tres vueltas reprodujeron los mismos resultados porque la velocidad y la latencia son fijas. Los 60 cruces tardíos con el caudal bajo justifican probar una capa mínima de calzada y colisiones antes del detalle. Sigue pendiente medir descargas, decodificación y continuidad física en el navegador.

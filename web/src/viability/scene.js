@@ -1,5 +1,10 @@
-// A common, static subset of Buceo. No production shader hooks, post passes,
-// dynamic resolution or gameplay. Both renderers consume exactly this scene.
+// Both renderers use the same route, fixed resolution and cumulative layers.
+import {facades} from './facades.js';
+import {street} from './street.js';
+import {lighting} from './lighting.js';
+import {effects} from './effects.js';
+import {sectors} from './sectors.js';
+import {stages} from './stages.mjs';
 import * as THREE from 'three';
 import { WebGPURenderer } from 'three/webgpu';
 import { decodeCity, fetchWithProgress } from '../data.js';
@@ -124,21 +129,30 @@ export function populate(scene, city, trees, maps) {
   grove(scene, trees);
 }
 
-export async function createScene({canvas, backend, onProgress = () => {}}) {
+export async function createScene({canvas, backend, stage = 'A', signal, onProgress = () => {}}) {
+  const level = stages.findIndex(([id]) => id === stage);
+  if (level < 0) throw Error('Etapa desconocida');
   const options = {canvas, antialias:false, alpha:false};
   if (backend !== 'webgl' && backend !== 'webgpu') throw Error('Motor desconocido.');
   if (backend === 'webgpu' && !globalThis.navigator?.gpu) throw Error('WebGPU no disponible en este navegador.');
   const renderer = backend === 'webgpu' ? new WebGPURenderer(options) : new THREE.WebGLRenderer(options);
   const scene = new THREE.Scene();
   const maps = {};
+  const layers = [];
   async function dispose() {
+    for (const layer of layers.reverse()) layer.dispose?.();
+    const resources = new Set(Object.values(maps));
     scene.traverse(o => {
-      if (o.isInstancedMesh) o.dispose();
-      o.geometry?.dispose();
-      o.material?.dispose();
+      if (o.isInstancedMesh) resources.add(o);
+      if (o.geometry) resources.add(o.geometry);
+      if (!o.material) return;
+      for (const m of [o.material].flat()) {
+        resources.add(m);
+        if (m.map) resources.add(m.map);
+      }
     });
     scene.clear();
-    for (const texture of Object.values(maps)) texture.dispose();
+    for (const obj of resources) obj.dispose();
     await renderer.dispose();
   }
 
@@ -148,6 +162,7 @@ export async function createScene({canvas, backend, onProgress = () => {}}) {
       // Three can transparently fall back to WebGL 2, invalidating the A/B.
       if (!renderer.backend.isWebGPUBackend) throw Error('WebGPU no disponible. Three.js intentó usar WebGL 2.');
     }
+    signal?.throwIfAborted();
     renderer.setSize(canvas.width, canvas.height, false);
     const camera = new THREE.PerspectiveCamera(60, canvas.width / canvas.height, .3, 1200);
     const bytes = name => fetchWithProgress('./assets/' + name);
@@ -165,15 +180,29 @@ export async function createScene({canvas, backend, onProgress = () => {}}) {
     }
     const decode = b => new TextDecoder().decode(b);
     onProgress(.8);
-    populate(scene, decodeCity(JSON.parse(decode(manifest)), decode(encoded)), JSON.parse(decode(props)).trees, maps);
+    signal?.throwIfAborted();
+    const city = decodeCity(JSON.parse(decode(manifest)), decode(encoded));
+    const detail = JSON.parse(decode(props));
+    populate(scene, city, detail.trees, maps);
     setPose(camera, 0);
+    const context = {scene,city,props:detail,maps,camera,renderer,backend};
+    for (const install of [facades,street,lighting,effects,sectors].slice(0,level)) {
+      const layer = await install(context) ?? {};
+      layers.push(layer);
+      signal?.throwIfAborted();
+      layer.update?.(0);
+    }
     await renderer.compileAsync(scene, camera);
+    const draw = layers.find(layer => layer.render) ?? renderer;
+    const streaming = layers.find(layer => layer.stats);
     onProgress(1);
     function render(seconds) {
       setPose(camera, seconds);
-      renderer.render(scene, camera);
+      for (const layer of layers) layer.update?.(seconds);
+      if (draw === renderer) renderer.render(scene, camera);
+      else draw.render(seconds);
     }
-    return {render, dispose, renderer, scene, camera, backend};
+    return {render, dispose, renderer, scene, camera, backend, stats:()=>streaming?.stats()};
   } catch (error) {
     await dispose().catch(() => {});
     throw error;

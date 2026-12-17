@@ -1,62 +1,92 @@
 <!doctype html>
 <html lang="es">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Comparación gráfica de Buceo · Montevideo Drive</title>
+<title>Laboratorio gráfico de Buceo · Montevideo Drive</title>
 <style>
 *{box-sizing:border-box}
-body{background:#0c151c;color:#f3f6f6;margin:0;font:16px/1.45 system-ui,sans-serif}
-main{max-width:1230px;margin:auto;padding:24px 4%}
-header,footer,.bar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
-header{border-bottom:1px solid #344149;padding-bottom:18px}
-header b{letter-spacing:-.03em;font-size:20px}
-a{color:#a9efe4}
-h1{font-size:clamp(26px,3vw,36px);letter-spacing:-.045em;line-height:1.1;margin:26px 0 10px}
-p{color:#bdcdd4;margin:8px 0 18px}
-.layout{display:grid;grid-template-columns:1.55fr 1fr;gap:24px}
+body{background:#0a141d;color:#f1f5f7;margin:0;font:15px/1.45 system-ui,sans-serif}
+main{max-width:1360px;margin:auto;padding:20px 3.6%}
+header,.bar,.control,.title{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #31414b;padding-bottom:15px}
+header b{letter-spacing:-.035em;font-size:20px}
+a,summary{color:#94e4d4}
+h1{font-size:clamp(26px,3vw,36px);letter-spacing:-.045em;line-height:1.15;margin:0}
+.title{margin:24px 0 10px}
+.title span,#view strong{font:600 13px monospace;letter-spacing:.08em;color:#bbd7dc}
+p{color:#beccd4;margin:8px 0 14px}
+.layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(466px,1fr);gap:24px;align-items:start}
 #view{display:grid;background:linear-gradient(0deg,#081b29c9,#05182377),url(assets/ortho_small.jpg) center/cover;aspect-ratio:16/9;border-radius:10px;overflow:hidden;place-items:center}
 #view>*{grid-area:1/1}
-#view strong{font-size:15px;letter-spacing:.14em}
+#view strong{font-size:16px;letter-spacing:.14em;color:white}
 canvas{width:100%;display:block}
 progress{width:100%;accent-color:#7ce0d6;height:10px}
-button,select{font:inherit;font-weight:600;border-radius:7px;cursor:pointer;padding:9px 15px;border:1px solid #516976;background:#1a2b36;color:inherit}
+button,select{font:inherit;font-weight:600;border-radius:7px;cursor:pointer;padding:9px 13px;border:1px solid #516976;background:#1a2b36;color:inherit}
 button:disabled,select:disabled{opacity:.55;cursor:default}
-#start{background:#ffd255;color:#10212a;border-color:transparent}
-#status{min-height:1.6em;margin:4px 0 13px;color:#d8e6ec}
-aside{background:#152530;padding:18px;border-radius:10px}
+#start{background:#ffd259;color:#10212a;border-color:transparent;min-width:118px}
+#status{min-height:1.6em;margin:4px 0 12px;color:#d8e6ec}
+.control{justify-content:flex-start;margin:17px 0}
+.control button{margin-left:auto}
+aside{background:#142530;padding:16px 18px;border-radius:10px}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
-th,td{text-align:right;padding:9px 0;border-bottom:1px solid #33444f}
-th:first-child{text-align:left;font-weight:400;color:#c8d6dc}
-thead th{color:#8be3d8}
-small,aside p,footer,#inventory{font-size:14px;color:#afc3cd}
-footer{border-top:1px solid #344149;margin-top:22px;padding-top:16px}
-textarea{width:100%;height:110px;background:#12242e;color:white;margin-top:12px}
-@media(max-width:920px){.layout{grid-template-columns:1fr}}
+th,td{text-align:right;padding:9px 5px;border-bottom:1px solid #344651}
+th:first-child{text-align:left;font-weight:500}
+thead th{color:#8be3d8;padding:4px 5px}
+thead tr:nth-child(2) th{font-size:13px;color:#bfd1da}
+thead tr:first-child th:not(:first-child){text-align:center}
+thead tr:nth-child(2) th:first-child{text-align:right}
+td:nth-child(4),thead tr:first-child th:last-child,thead tr:nth-child(2) th:nth-child(3){border-left:1px solid #344651}
+tr.current{background:#233e49;color:#ffda71}
+#details{font-size:14px;min-height:3em;color:#d2e3ed}
+#inventory,footer,#hint,.bar span{font-size:14px;color:#afc3cd}
+#hint{margin:0 0 12px}
+footer{border-top:1px solid #344149;margin-top:18px;padding-top:14px}
+summary{cursor:pointer}
+textarea{width:100%;height:115px;background:#12242e;color:white;margin-top:12px}
+@media(max-width:960px){.layout{grid-template-columns:1fr}}
+@media(max-width:530px){table{font-size:12px}th,td{padding:7px 2px}aside{padding:12px}}
 </style>
+</head>
+<body>
 <main>
 <header><b>Montevideo Drive</b><a href="./">Volver al juego</a></header>
-<h1>Dos motores gráficos en Buceo</h1>
-<p>El mismo trayecto por Solano López a 1280 × 720. Dejá la pestaña visible durante las dos pasadas de 33 segundos, más la carga inicial.</p>
+<div class="title"><h1>¿Cuánto cuesta cada efecto?</h1><span>BUCEO &nbsp; / &nbsp; 1280 × 720 &nbsp; / &nbsp; S13</span></div>
+<p>Cada etapa suma detalle al recorrido por Solano López. Mantené la pestaña visible y cerrá otras aplicaciones 3D.</p>
+<div class="control">
+<select id="mode" aria-label="Prueba">
+<option value="all">Comparación completa</option>
+<option value="long">Estabilidad · 15 min</option>
+</select>
+<select id="order" aria-label="Orden de motores"></select>
+<button id="start" disabled>Comparar</button><button id="cancel" hidden>Cancelar</button>
+</div>
 <div class="layout">
 <section>
 <div id="view"><strong>RAMBLA → ASAMBLEA</strong></div>
 <progress aria-label="Avance de la comparación" value="0" max="1"></progress>
 <p id="status" role="status">Preparando la prueba…</p>
-<div class="bar">
-<select id="order" aria-label="Orden de la prueba"><option value="webgl">WebGL 2 primero</option><option value="webgpu">WebGPU primero</option></select>
-<button id="start" disabled>Comparar</button><button id="cancel" hidden>Cancelar</button>
-</div>
 <p id="inventory"></p>
 </section>
 <aside>
-<table aria-label="Resultados por motor"><thead><tr><th>Medición</th><th>WebGL 2</th><th>WebGPU</th></tr></thead>
-<tbody></tbody></table>
-<p>Para sostener 30 FPS, cada cuadro tiene 33,3 ms. El p95 indica cuánto tardó como máximo el 95 % de los cuadros. Menos es mejor.</p>
-<button id="copy" disabled>Copiar resultados</button>
+<table aria-label="Resultados acumulativos por motor">
+<thead><tr><th rowspan="2">Etapa</th><th colspan="2">WebGL 2</th><th colspan="2">WebGPU</th></tr>
+<tr><th>FPS</th><th>p95 ms</th><th>FPS</th><th>p95 ms</th></tr></thead>
+<tbody></tbody>
+</table>
+<p id="details"></p>
+<div class="bar"><button id="copy" disabled>Copiar resultados</button><span id="count"></span></div>
 <textarea hidden readonly aria-label="Resultados para copiar"></textarea>
 </aside>
 </div>
-<footer>Escena simplificada sin tránsito, sombras ni efectos de Ultra. Mide intervalos del navegador sin límite de FPS. No mide temperatura, consumo ni tiempo exclusivo de GPU. Los resultados quedan en esta pestaña.</footer>
+<footer>
+<p id="hint">Para sostener 30 FPS hay 33,3 ms por cuadro. El p95 muestra cuánto tardó como máximo el 95 % de los cuadros. Un valor menor indica mayor fluidez.</p>
+<details><summary>Qué mide el laboratorio</summary>
+<p>Los intervalos entre cuadros incluyen el refresco de pantalla y el trabajo del navegador. El informe agrega consultas de GPU cuando están disponibles. WebGL mide tiempo transcurrido y WebGPU suma pasadas de renderizado. Compará esos tiempos entre etapas del mismo motor.</p>
+<p>La etapa A usa la escena simplificada del Sprint 12. Las siguientes incorporan fachadas, actores con movimiento programado, sombras, oclusión de contacto, reflejos y posprocesado. F activa mobiliario por proximidad con datos locales. La estimación de memoria excluye buffers internos, sombras y posprocesado.</p>
+<p>Es una prueba gráfica sin el límite Eco. No reproduce todo Ultra ni mide temperatura, consumo o descarga de barrios. Los resultados quedan en esta pestaña.</p></details>
+</footer>
 </main>
-<script type="module" src="./viability.js"></script>
+<script type="module" src="./viability.js?v=13"></script>
+</body>
 </html>
