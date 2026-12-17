@@ -66,6 +66,15 @@ export function shell(shop,type,t) {
     const pos=sheet.attributes.position;
     for(let i=0;i<pos.count;i++){
       const x=pos.getX(i), y=pos.getY(i);
+      // Sample the continuous panel normal, not the thin diagonal facets
+      // joining the two ends of each wheel cutout. This keeps highlights
+      // smooth along the shoulder even with the cheaper street tessellation.
+      if(fleet) {
+        const dx=flank(x+.001,y)-flank(x-.001,y);
+        const dy=flank(x,y+.001)-flank(x,y-.001);
+        const normal=vec(-dx,-dy,s*.002).normalize();
+        sheet.attributes.normal.setXYZ(i,normal.x,normal.y,normal.z);
+      }
       const rear=pickup?x-foot[0]:van?(s>0?x+1.184:10):x+a+.023-.30*(1-y)**2;
       joints.push(x-post+.033*(1-y),rear,x-foot[1]+.103+.082*(1-y));
     }
@@ -211,7 +220,7 @@ export function shell(shop,type,t) {
     }
     if(fleet&&!hero&&k) {
       for(const f of [.096,.904]) shop.tube('body',dark,.004,steps(7).map(v=>deck(f,v)));
-      for(const f of [-.989,.989]) shop.tube('body',seal,.012,steps(6).map(v=>wind(k,f,v)));
+      for(const f of [-.989,.989]) shop.tube('body',seal,.012,steps(6).map(v=>wind(k,f,.986*v)));
     }
     if(hero) {
       for(const f of [.099,.901]) {
