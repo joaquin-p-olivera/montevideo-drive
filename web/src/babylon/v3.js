@@ -1,0 +1,203 @@
+import {buceo} from './pilot.js';
+import {poses,shot} from './look.js';
+import {benchmark,levels,route} from './stress.js';
+import {results} from './measurement.js';
+
+const $=key=>document.querySelector(key);
+const params=new URLSearchParams(location.search);
+const test=params.has('test');
+const settings={ssr:params.get('ssr')!=='0',planar:params.get('plane')!=='0',
+  wet:params.get('wet')!=='0',graded:params.get('grade')!=='0'};
+const keys=new Set();
+const driveKeys=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space']);
+const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+const more={eye:[18,1.78,-3],aim:[-6,9,-13],fov:1.12};
+const names=[...poses.map(p=>p[0]),'More'];
+
+async function run(){
+  if(test)document.body.classList.add('clean');
+  $('#variant').href='?renderer=v2';
+  $('#variant').textContent='Ver Babylon v2';
+  $('#switch').href='?renderer=three';
+  $('#switch').textContent='Ver Three.js';
+  $('#driveLink').hidden=true;
+  $('#status span').textContent='Preparando Buceo y el tráfico…';
+  const sim=await buceo($('canvas'),settings);
+  const {drive,engine}=sim;
+  const save=results(true);
+  let still=names[params.get('i')]!==undefined?Number(params.get('i')):-1;
+  let busy=false,last=0,queued=false,paused=false,frames=0,mark=0;
+  $('#engine').textContent=engine.name;
+  $('#lab').hidden=false;
+  $('#help').textContent='WASD o flechas · Espacio frena · R reinicia · H oculta';
+  $('#play').textContent='Conducir';
+  $('#plane').hidden=$('#grade').hidden=false;
+  function place(){
+    engine.setPose(still<0?drive.pose():still===4?more:shot(still));
+  }
+  function controls(){
+    for(const [id,k] of [['wet','wet'],['plane','planar'],['grade','graded'],['ssr','ssr']]){
+      $('#'+id).ariaPressed=String(settings[k]&&(id!=='plane'||settings.wet));
+    }
+    $('#plane').disabled=!settings.wet;
+    $('#play').ariaPressed=String(still<0);
+    Array.from($('#poses').children,(b,i)=>{b.ariaPressed=String(still===i);});
+    $('#pause').textContent=paused?'Continuar':'Pausar';
+    const url=new URL(location.href);
+    for(const [key,val] of Object.entries({wet:settings.wet,ssr:settings.ssr,grade:settings.graded,plane:settings.planar}))
+      url.searchParams.set(key,+val);
+    url.searchParams.set('renderer','v2');
+    url.searchParams.set('i',still>=0&&still<4?still:0);
+    $('#variant').href=url.href;
+  }
+  function draw(now){
+    queued=false;
+    if(busy||document.hidden)return;
+    const dt=last?Math.min((now-last)/1000,.1):0;
+    last=now;
+    if(!paused)sim.step(dt,keys);
+    place();
+    engine.draw();
+    const p=drive.state();
+    frames++;
+    if(now-mark>=500){
+      $('#speed').textContent=Math.round(Math.abs(p.speed)*3.6)+' km/h · '+Math.round(frames*1000/(now-mark))+' FPS'+(p.edge?' · Límite del piloto':'');
+      frames=0;
+      mark=now;
+    }
+    if(!paused)schedule();
+  }
+  function schedule(){
+    if(!test&&!queued&&!busy){queued=true;requestAnimationFrame(draw);}
+  }
+  function resume(){
+    last=frames=0;
+    mark=performance.now();
+    controls();
+    schedule();
+  }
+  function lock(value){
+    busy=value;
+    keys.clear();
+    for(const n of document.querySelectorAll('header,footer,#lab'))n.inert=value;
+  }
+  async function change(fn){
+    if(busy)return;
+    lock(true);
+    try{
+      fn();
+      place();
+      await engine.present();
+    }finally{lock(false);resume();}
+  }
+  function reset(view=-1){
+    keys.clear();
+    still=view;
+    sim.reset();
+    paused=false;
+    resume();
+  }
+  function pause(){keys.clear();paused=!paused;resume();}
+  $('#play').onclick=()=>reset();
+  $('#reset').onclick=()=>reset();
+  $('#pause').onclick=pause;
+  for(const [i,name] of names.entries()){
+    const b=document.createElement('button');
+    b.textContent=name;
+    b.onclick=()=>reset(i);
+    $('#poses').append(b);
+  }
+  $('#wet').onclick=()=>change(()=>engine.wet(settings.wet=!settings.wet));
+  $('#plane').onclick=()=>change(()=>engine.planar(settings.planar=!settings.planar));
+  $('#grade').onclick=()=>change(()=>engine.grade(settings.graded=!settings.graded));
+  $('#ssr').onclick=()=>{engine.ssr(settings.ssr=!settings.ssr);controls();schedule();};
+  document.addEventListener('keydown',e=>{
+    if(busy||$('dialog').open||e.metaKey||e.ctrlKey||e.altKey)return;
+    if(e.code==='KeyH'&&!e.repeat)document.body.classList.toggle('clean');
+    if(e.code==='KeyP'&&!e.repeat)pause();
+    if(e.code==='KeyR'&&!e.repeat)reset();
+    if(!driveKeys.has(e.code))return;
+    e.preventDefault();
+    if(still>=0){still=-1;controls();}
+    if(!paused)keys.add(e.code);
+  });
+  window.addEventListener('keyup',e=>keys.delete(e.code));
+  window.addEventListener('blur',()=>keys.clear());
+  document.addEventListener('visibilitychange',()=>{keys.clear();if(!busy)resume();});
+  window.addEventListener('resize',()=>{if(!busy){engine.resize();schedule();}});
+  const progress=$('#progress');
+  async function measure(fixed){
+    if(busy)return;
+    lock(true);
+    const controller=new AbortController();
+    const cancel=()=>controller.abort();
+    const escape=e=>{if(e.code==='Escape')cancel();};
+    window.addEventListener('resize',cancel);
+    document.addEventListener('visibilitychange',cancel);
+    document.addEventListener('keydown',escape);
+    progress.hidden=false;
+    const rows=[];
+    try{
+      if(fixed)engine.resolution(true);
+      for(const level of fixed?[0,1,2]:[1]){
+        progress.textContent=levels[level]+' · Preparando…';
+        const row=await benchmark(sim,level,{...settings,planar:settings.planar&&settings.wet},
+          (i,t)=>{progress.textContent=levels[i]+' · '+t+' s · Esc cancela';},controller.signal);
+        rows.push(row);
+      }
+      save(rows);
+      progress.hidden=true;
+    }catch(error){
+      progress.textContent=error.message;
+      setTimeout(()=>{if(!busy)progress.hidden=true;},5200);
+    }finally{
+      window.removeEventListener('resize',cancel);
+      document.removeEventListener('visibilitychange',cancel);
+      document.removeEventListener('keydown',escape);
+      if(fixed)engine.resolution(false);
+      lock(false);
+      sim.reset(1);
+      resume();
+    }
+    return rows;
+  }
+  place();
+  await engine.present();
+  $('#status').hidden=true;
+  $('#measure').disabled=false;
+  $('#measure').onclick=()=>measure(false);
+  $('#stress').onclick=()=>measure(true);
+  resume();
+  if(test){
+    let advance=route(sim);
+    window.study={stats:sim.stats,measure,
+      async frame(i,t=0,level=1){
+        if(i<0){
+          if(!t){sim.reset(level);advance=route(sim);}
+          advance(t);
+        }else engine.setPose(i===4?more:shot(i,t));
+        engine.draw();await next();await next();
+        return sim.stats();
+      },
+      async load(level){
+        sim.reset(level);
+        engine.setPose(drive.pose());
+        await engine.present();
+        return sim.stats();
+      },
+      async keyframe(seconds){
+        sim.step(seconds,keys);
+        place();engine.draw();await next();
+        return sim.stats();
+      }
+    };
+    console.log('ready',JSON.stringify(sim.stats()));
+    window.ready=true;
+  }
+}
+run().catch(error=>{
+  console.error(error.stack||error);
+  $('#status span').textContent=error.message+' Podés volver a v2 o a Three.js.';
+  document.body.classList.remove('clean');
+  if(test)window.failed=true;
+});

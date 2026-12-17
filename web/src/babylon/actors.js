@@ -1,0 +1,258 @@
+// This adapter only consumes the production simulation's poses. Three runs
+// on the CPU, Babylon owns all rendering and the dynamic instance buffers.
+import {Vector3 as Eye} from 'three';
+import {Mesh, VertexData, PBRMaterial} from '@babylonjs/core';
+import {Traffic} from '../traffic.js';
+import {Pedestrians} from '../pedestrians.js';
+import {loadCoachwork} from '../coachwork.js';
+import {buildCarModel} from '../carmodels.js';
+import {roadSampler} from '../wheel-contact.js';
+import {vehicleContact} from '../vehicle-contact.mjs';
+
+const density=[4,8,14], walkers=[8,20,40];
+const range=([x,y])=>Math.hypot(x+108,y-191);
+const rivera='AV GRAL RIVERA';
+
+// Keep an extra road beyond the pilot so the routes can turn back out of
+// view. Only use directed routes supported by the current street survey.
+function population(props,models,signals,ground,arrays){
+  const network=props.network.filter(r=>r.direction && r.pts.some(p=>range(p)<210));
+  const traffic=new Traffic(network,models,signals,density.at(-1),ground,[],false);
+  const lanes=traffic.graph.routes.filter(({edge})=>edge.length>25);
+  const proximity=({edge:{a,b,rules}})=>Math.hypot((a.x+b.x)/2+108,(a.y+b.y)/2-191)
+    -(rules.name===rivera ? 60 : 0);
+  lanes.sort((a,b)=>proximity(a)-proximity(b));
+  // Alternate approaches, reserving the two nearest Rivera lanes for
+  // oncoming traffic and a leader well ahead of the player's start.
+  const cars=traffic.cars.slice();
+  cars.forEach((car,i)=>{
+    const {edge,forward}=lanes[i];
+    // Stagger departures at the two turns on the 520-tick filmed route.
+    // The same traffic, signals and collision solver run under manual input.
+    let along=.36+.1*(i%4);
+    if(edge.rules.name===rivera)along=forward ? .69 : .18;
+    if(edge.rules.name.includes('SOLANO LOPEZ')){
+      if(Math.hypot(edge.a.x+97.92,edge.a.y-201.6)<1 && edge.b.y<edge.a.y)
+        along=forward ? .90 : .29;
+      if(Math.hypot(edge.a.x+34.42,edge.a.y-116.59)<1 && !forward)along=.75;
+    }
+    Object.assign(car,{edge,forward,s:edge.length*along,v:edge.speed});
+  });
+  const player={mesh:{visible:true},pos:{x:0,y:0}};
+  traffic.attachPlayer(player);
+  const paths=props.walkways.filter(pts=>pts.some(p=>range(p)<170));
+  // Registered walkways can span a whole block with just two samples.
+  // Densify against the repaired pavement once. Reject residual roof hits.
+  const pavement=roadSampler({road_pos:arrays.sidewalk_pos,road_idx:arrays.sidewalk_idx});
+  const detailed=paths.map(pts=>{
+    const result=[];
+    for(let i=1;i<pts.length;i++){
+      const [x,y,z]=pts[i-1], [dx,dy,dz]=pts[i].map((v,k)=>v-pts[i-1][k]);
+      const count=Math.max(1,Math.ceil(Math.hypot(dx,dy)/1.5));
+      for(let j=0;j<count;j++){
+        const t=j/count, u=x+t*dx,v=y+t*dy,h=z+t*dz;
+        const surface=pavement(u,v);
+        result.push([u,v,Math.abs(surface-h)<.9?surface:h]);
+      }
+    }
+    return [...result,pts.at(-1)];
+  });
+  const people=new Pedestrians(detailed,walkers.at(-1),traffic);
+  // Use the recorded sidewalk from the TaTa corner towards Espinosa.
+  const storefront=people.paths.find(({pts:[a,b]})=>Math.hypot(a[0]+99.81,a[1]-191.65)<1 && b[0]<a[0]);
+  if(storefront)Object.assign(people.people[0],{path:storefront,s:11,dir:-1,side:0});
+  const crowd=people.people.slice();
+  const starts=cars.map(c=>({...c,body:{...c.body}}));
+  const seeds=crowd.map(p=>({...p}));
+  const vehicles=[];
+  const camera={position:new Eye()};
+  // Start during the green window for the initial Rivera approach.
+  let initial=0;
+  while(initial<46 && signals.stateAt(-97.92,201.6,[.85,.53],initial)!=='green')initial++;
+  let time,active;
+  function reset(){
+    active=-1;
+    time=initial;
+    vehicles.length=0;
+    let seed=99;
+    traffic.rnd=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
+    for(const fleet of traffic.fleets.values())fleet.distant.fill(0);
+    for(const [i,car] of cars.entries()){
+      const {body,...state}=starts[i];
+      Object.assign(car,state,{waitingAt:null,yellowStop:false,distance:0});
+      Object.assign(car.body,body);
+    }
+    crowd.forEach((p,i)=>Object.assign(p,seeds[i]));
+  }
+  reset();
+  function update(dt,state,level=1){
+    player.pos.x=state.x;
+    player.pos.y=state.y;
+    player.heading=state.heading;
+    player.v=state.speed;
+    camera.position.set(state.x,state.z,-state.y);
+    if(level!==active){
+      reset();
+      active=level;
+      traffic.cars=cars.slice(0,density[level]).filter(c=>!vehicleContact(state.x,state.y,state.heading,c.body));
+      people.people=crowd.slice(0,walkers[level]);
+      vehicles.push(...traffic.cars.map(c=>c.body));
+    }
+    // Limit advancement per traffic snapshot even on a slow software GPU.
+    const steps=Math.max(1,Math.ceil(dt*30));
+    for(let i=0;i<steps;i++){
+      time+=dt/steps;
+      traffic.update(dt/steps,time,camera.position);
+      people.update(dt/steps,time,camera);
+    }
+    signals.update(time);
+  }
+  return {traffic,people,vehicles,update,reset};
+}
+
+// Merge pieces with identical finishes once, decoding normalized GLB
+// attributes via Three. Keep shader-selected body parts on separate tints.
+function geometry(parts){
+  const data=new VertexData();
+  const positions=[],normals=[],indices=[],colors=[];
+  for(const [g,tint=[1,1,1],part] of parts){
+    const {position:p,normal:n,color:c,bodyPart}=g.attributes;
+    const base=positions.length/3;
+    for(let i=0;i<p.count;i++){
+      positions.push(p.getX(i),p.getY(i),p.getZ(i));
+      normals.push(n.getX(i),n.getY(i),n.getZ(i));
+      colors.push((c?.getX(i)??1)*tint[0],(c?.getY(i)??1)*tint[1],(c?.getZ(i)??1)*tint[2],1);
+    }
+    for(let k=0;k<(g.index?.count??p.count);k++){
+      const i=g.index?.getX(k)??k;
+      if(part===undefined||bodyPart.getX(i)===part)indices.push(base+i);
+    }
+  }
+  Object.assign(data,{positions,normals,colors,indices});
+  return data;
+}
+
+// Soft contact under the chassis. Offset in the vehicle's tilted frame.
+function contact(){
+  const data=new VertexData();
+  const positions=[],normals=[],colors=[],indices=[];
+  for(const [scale,alpha] of [[0,.84],[.74,.68],[1,0]]){
+    for(let i=0;i<24;i++){
+      const a=i*Math.PI/12;
+      const round=x=>Math.sign(x)*Math.sqrt(Math.abs(x));
+      const k=positions.length/3;
+      positions.push(2.43*scale*round(Math.cos(a)),.034,1.07*scale*round(Math.sin(a)));
+      normals.push(0,1,0);
+      colors.push(.01,.01,.01,alpha);
+      const next=i===23?k-23:k+1;
+      if(scale>0)indices.push(k-24,next,k,k-24,next-24,next);
+    }
+  }
+  Object.assign(data,{positions,normals,colors,indices});
+  return data;
+}
+
+function batch(scene,name,data,source,colors,radius){
+  const mesh=new Mesh('npc-'+name,scene);
+  data.applyToMesh(mesh);
+  const mat=mesh.material=new PBRMaterial(mesh.name,scene);
+  mat.backFaceCulling=false;
+  mat.metallic=name==='paint' ? .48 : name==='trim' ? .19 : 0;
+  mat.roughness=name==='paint' ? .24 : name==='glass' ? .12 : name==='person' ? .84 : .53;
+  mat.unlit=name==='lamp'||name==='contact';
+  mesh.receiveShadows=!mat.unlit;
+  if(name==='contact'){
+    mesh.hasVertexAlpha=true;
+    mat.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHABLEND;
+  }
+  const matrix=new Float32Array(source.instanceMatrix.array.length);
+  const tint=colors?new Float32Array(matrix.length/4).fill(1):null;
+  mesh.doNotSyncBoundingInfo=true;
+  mesh.alwaysSelectAsActiveMesh=true;
+  mesh.thinInstanceSetBuffer('matrix',matrix,16,false);
+  if(tint)mesh.thinInstanceSetBuffer('color',tint,4,false);
+  return player=>{
+    let count=0;
+    const poses=source.instanceMatrix.array;
+    for(let i=0;i<source.count;i++){
+      const offset=i*16;
+      const x=poses[offset+12],z=poses[offset+14];
+      if((x-player.x)**2+(z+player.y)**2>radius**2 || (x+108)**2+(z+191)**2>196**2)continue;
+      const dest=count*16;
+      for(let k=0;k<16;k++)matrix[dest+k]=poses[offset+k];
+      matrix[dest+12]+=116;
+      matrix[dest+13]-=15;
+      matrix[dest+14]+=188;
+      if(tint){
+        tint[count*4]=colors.getX(i);
+        tint[count*4+1]=colors.getY(i);
+        tint[count*4+2]=colors.getZ(i);
+      }
+      count++;
+    }
+    mesh.setEnabled(count>0);
+    // Scene.isReady checks disabled meshes too. Keep the instance shader
+    // layout when a bucket empties. setEnabled(false) suppresses the draw.
+    mesh.thinInstanceCount=Math.max(1,count);
+    if(count){
+      mesh.thinInstanceBufferUpdated('matrix');
+      if(tint)mesh.thinInstanceBufferUpdated('color');
+    }
+    return count;
+  };
+}
+
+export async function createActors(scene,city,ground,props,signals){
+  const models=await loadCoachwork('./models',null,'v3');
+  for(const type of ['sedan','suv','hatch']){
+    const model=models[type]??=buildCarModel(type);
+    model.far=buildCarModel(type,false);
+  }
+  const sim=population(props,models,signals,ground,city.arrays);
+  const {people,traffic}=sim;
+  const uploads=[];
+  let near=0,far=0,visiblePeople=0;
+  const shadow=contact();
+  for(const group of traffic.fleets.values()){
+    for(const {fleet} of group.batches){
+      const distant=fleet!==group.batches[0].fleet;
+      const piece=key=>fleet.meshes.find(m=>m.name==='vehicle-'+key)?.geometry;
+      const paint=fleet.paint;
+      const colors=batch(scene,'paint',geometry([[paint.geometry]]),paint,paint.instanceColor,156);
+      uploads.push(player=>{
+        const n=colors(player);
+        if(distant)far+=n;
+        else near+=n;
+      });
+      const body=[[piece('body')],[piece('rear'),[1,.045,.045]],[piece('front')],[piece('plate'),[.78,.79,.8]]];
+      const panes=[[piece('glass'),[.046,.08,.107]]];
+      if(distant)body.push(...panes);
+      else uploads.push(batch(scene,'glass',geometry(panes),paint,null,156));
+      uploads.push(batch(scene,'trim',geometry(body),paint,null,156));
+      if(!distant)uploads.push(batch(scene,'contact',shadow,paint,null,60));
+    }
+    const wheels=group.wheels.mesh;
+    uploads.push(batch(scene,'wheels',geometry([[wheels.geometry]]),wheels,null,64));
+  }
+  const torso=people.torso;
+  const {skinTint,hairTint}=torso.geometry.attributes;
+  [torso.instanceColor,skinTint,hairTint].forEach((attribute,i)=>{
+    const upload=batch(scene,'person',geometry([[torso.geometry,undefined,i]]),torso,attribute,105);
+    uploads.push(player=>{visiblePeople=upload(player);});
+  });
+  for(const part of people.meshes.slice(1))
+    uploads.push(batch(scene,'person',geometry([[part.geometry]]),part,part.instanceColor,105));
+  for(const lamp of signals.lamps)
+    uploads.push(batch(scene,'lamp',geometry([[lamp.geometry]]),lamp,lamp.instanceColor,190));
+
+  return {
+    vehicles:sim.vehicles,
+    reset:sim.reset,
+    update(dt,player,level=1){
+      sim.update(dt,player,level);
+      near=far=0;
+      for(const upload of uploads)upload(player);
+    },
+    stats:()=>({cars:traffic.cars.length,people:people.people.length,near,far,visiblePeople})
+  };
+}

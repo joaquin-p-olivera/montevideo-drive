@@ -7,7 +7,7 @@ import {rainfall} from './rain.js';
 import {daylight,grade} from './daylight.js';
 import {probe,sun,surface,casts} from './look.js';
 
-export async function babylon(canvas,{groups,center,down},ssr,{enhanced,graded,planar}={}){
+export async function babylon(canvas,{groups,center,down,pilot},ssr,{enhanced,graded,planar}={}){
   if(!navigator.gpu) throw Error('Este navegador no expone WebGPU. Usá un origen HTTPS o localhost y un navegador compatible.');
   const engine=new WebGPUEngine(canvas,{antialias:true,adaptToDeviceRatio:false});
   await engine.initAsync();
@@ -56,7 +56,15 @@ export async function babylon(canvas,{groups,center,down},ssr,{enhanced,graded,p
     }
     return cache.get(src);
   }
-  const roads=[];
+  const roads=[],tiles=[],materials=new Map();
+  if(pilot){
+    pilot.rig=pilot.createRig(scene,pilot,texture);
+    pilot.actors=await pilot.createActors(scene,pilot.city,pilot.ground,pilot.props,pilot.signals);
+    pilot.drive.setVehicles(pilot.actors.vehicles);
+    for(const mesh of scene.meshes){
+      if(!['More Buceo panels','npc-contact','npc-lamp'].includes(mesh.name))shadow.addShadowCaster(mesh);
+    }
+  }
   for(const g of groups){
     const s=surface(g);
     const mesh=new Mesh(g.kind,scene);
@@ -64,7 +72,18 @@ export async function babylon(canvas,{groups,center,down},ssr,{enhanced,graded,p
     data.positions=g.positions;data.indices=g.indices;data.normals=g.normals;
     data.uvs=g.uv;data.colors=g.colors;
     data.applyToMesh(mesh);
+    if(pilot){
+      if(g.player)pilot.rig.parent(mesh);
+      else if(g.kind!=='sky')tiles.push(mesh);
+      if(materials.has(g.kind)){
+        mesh.material=materials.get(g.kind);
+        mesh.receiveShadows=true;
+        if(casts(s)&&g.kind!=='shop-glass')shadow.addShadowCaster(mesh);
+        continue;
+      }
+    }
     const mat=new PBRMaterial(g.kind,scene);
+    materials.set(g.kind,mat);
     mesh.material=mat;
     mat.albedoColor=Color3.FromArray(s.tint);
     mat.metallic=s.metallic;
@@ -92,24 +111,43 @@ export async function babylon(canvas,{groups,center,down},ssr,{enhanced,graded,p
     }
     if(s.coat){mat.clearCoat.isEnabled=true;mat.clearCoat.roughness=.1;}
     if(enhanced){
-      carFinish(mat,g.kind);
+      carFinish(mat,g.kind==='hub'?'alloy':g.kind);
+      if(pilot&&g.kind==='window'){
+        mat.roughness=.18;
+        mat.metallic=.44;
+      }
       frontFinish(mat,g.kind);
     }
     if(s.alpha){mat.albedoTexture.hasAlpha=true;mat.transparencyMode=1;mat.alphaCutOff=.36;}
-    if(s.street)roads.push({mat,s});
+    if(s.street){
+      if(pilot)mat.directIntensity=.69;
+      roads.push({mat,s});
+    }
     mesh.receiveShadows=true;
     if(casts(s)&&g.kind!=='shop-glass')shadow.addShadowCaster(mesh);
   }
-  const rain=enhanced?rainfall(scene,roads,center,down,texture):null;
+  const rain=enhanced?rainfall(scene,roads,center,down,texture,pilot):null;
   let wet=true;
   if(enhanced){
     daylight(scene,camera,light,shadow);
     grade(pipeline,graded);
   }
+  if(pilot){
+    scene.fogDensity=.0048;
+    light.shadowFrustumSize=63;
+    light.intensity=4.65;
+    shadow.normalBias=.014;
+    shadow.bias=.00011;
+    shadow.filteringQuality=ShadowGenerator.QUALITY_MEDIUM;
+    scene.environmentIntensity=.82;
+    pilot.view=pilot.visibility(scene,tiles,shadow,pilot.mirror);
+    pilot.light=light;
+    pilot.update(0);
+  }
   const reflection=new SSRRenderingPipeline('Rivera',scene,[camera],false,Constants.TEXTURETYPE_HALF_FLOAT);
   if(!reflection.isSupported)throw Error('El adaptador no admite SSR');
   reflection.maxDistance=65;
-  reflection.maxSteps=220;
+  reflection.maxSteps=pilot?146:220;
   reflection.step=3;
   reflection.thickness=.26;
   reflection.enableSmoothReflections=true;
@@ -130,7 +168,16 @@ export async function babylon(canvas,{groups,center,down},ssr,{enhanced,graded,p
     engine.endFrame();
   }
   return {
-    name:enhanced?'Babylon v2 · WebGPU':'Babylon.js · WebGPU',
+    gpu(value){
+      if(!engine.getCaps().timerQuery)return null;
+      engine.captureGPUFrameTime(value);
+      return value?engine.getGPUFrameTimeCounter():null;
+    },
+    resolution(fixed){
+      if(fixed)engine.setSize(1920,1080);
+      else engine.resize();
+    },
+    name:pilot?'Babylon v3 · WebGPU':enhanced?'Babylon v2 · WebGPU':'Babylon.js · WebGPU',
     setPose,draw,
     calls:()=>instrumentation.drawCallsCounter.current,
     grade:on=>grade(pipeline,on),
@@ -154,7 +201,7 @@ export async function babylon(canvas,{groups,center,down},ssr,{enhanced,graded,p
         draw();
         await new Promise(r=>requestAnimationFrame(r));
         if(k>=2&&scene.isReady()&&reflection.isReady()){
-          if(enhanced)shadow.getShadowMap().refreshRate=0;
+          if(enhanced&&!pilot)shadow.getShadowMap().refreshRate=0;
           return;
         }
       }

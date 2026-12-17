@@ -1,5 +1,7 @@
 # Rivera y Solano López · Tres versiones de la misma esquina
 
+[Babylon v3 · Conducir por Buceo y medir a 1080p](DRIVING.md)
+
 El laboratorio permite comparar dos controles con una tercera versión que modifica materiales, geometría e iluminación. También permite aislar el aporte visual de los reflejos en espacio de pantalla (SSR). El [hilo de Babylon](https://forum.babylonjs.com/t/screen-space-reflection-ssr-overhaul/39089) es una referencia visual aportada por Joaquín. La escena, el sedán y los valores de los materiales proceden de esta prueba. Los parámetros de la demostración del foro no se verificaron.
 
 ## Reproducción

@@ -25,7 +25,7 @@ export function panelGaps(geometry){
   return segments;
 }
 
-export function sedan(model,add,m){
+export function sedan(model,add,m,moving=false){
   const put=(kind,g,color)=>add(kind,g,m,new T.Color(color));
   const pad=(x,y,z,w,h,d,r,color,tilt=0)=>put('cabin',
     new RoundedBoxGeometry(w,h,d,2,r).rotateZ(tilt).translate(x,y,z),color);
@@ -44,6 +44,7 @@ export function sedan(model,add,m){
     pad(-.87,1.08,z,.18,.18,.27,.057,0x383737,.12);
     pad(.19,.48,z,.52,.16,.49,.053,0x282b30);
     for(const x of [-wheelbase,wheelbase]){
+      if(moving)continue; // Wheel details follow the hubs below.
       const oz=side*track;
       for(const [scale,depth] of [[.875,.1005],[.842,.102],[.781,.098]])
         ring(x,r,oz+side*depth,r*scale,.00185,0x292b2d,'rubber');
@@ -58,6 +59,14 @@ export function sedan(model,add,m){
         .translate(x-.14,r,oz+side*.05),0x8c3024);
     }
     pad(-.04,.64,side*.711,2.16,.46,.071,.03,0x1f2324);
+  }
+  if(moving){
+    ring(0,0,.091,r*.682,.0048,0xc6cfd5,'hub');
+    for(let i=0;i<5;i++){
+      const a=i*2*Math.PI/5;
+      put('hub',new T.CylinderGeometry(.007,.007,.009,6).rotateX(Math.PI/2)
+        .translate(Math.cos(a)*r*.137,Math.sin(a)*r*.137,.103),0xb2b2b2);
+    }
   }
   pad(-.92,.714,0,.205,.64,1.35,.09,0x292629,.22);
   pad(.866,.797,0,.43,.16,1.342,.065,0x1b1d22);
