@@ -3,6 +3,7 @@
 import {Vector3 as Eye,OrthographicCamera} from 'three';
 import {buceoTraffic,vehiclesByLoad,peopleByLoad} from './buceo-traffic.js';
 import {Mesh, VertexData, PBRMaterial} from '@babylonjs/core';
+import {parking} from './parking.js';
 import {Traffic} from '../traffic.js';
 import {Pedestrians} from '../pedestrians.js';
 import {loadCoachwork} from '../coachwork.js';
@@ -41,6 +42,7 @@ function population(props,models,signals,ground,arrays,integral){
     Object.assign(car,{edge,forward,s:edge.length*along,v:edge.speed});
   });
   const player={mesh:{visible:true},pos:{x:0,y:0}};
+  const parked=integral ? parking(props,traffic.graph,models,ground) : null;
   traffic.attachPlayer(player);
   const paths=integral?props.walkways:props.walkways.filter(pts=>pts.some(p=>range(p)<170));
   // Registered walkways can span a whole block with just two samples.
@@ -86,6 +88,7 @@ function population(props,models,signals,ground,arrays,integral){
     active=-1;
     time=initial;
     vehicles.length=0;
+    parked?.reset();
     let seed=99;
     traffic.rnd=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
     for(const fleet of traffic.fleets.values())fleet.distant.fill(0);
@@ -114,6 +117,7 @@ function population(props,models,signals,ground,arrays,integral){
       traffic.cars=pool.filter(c=>!vehicleContact(state.x,state.y,state.heading,c.body)).slice(0,density[level]);
       people.people=crowd.slice(0,walkers[level]);
       vehicles.push(...traffic.cars.map(c=>c.body));
+      if(parked)vehicles.push(...parked.bodies);
     }
     // Limit advancement per traffic snapshot even on a slow software GPU.
     const steps=Math.max(1,Math.ceil(dt*30));
@@ -124,7 +128,7 @@ function population(props,models,signals,ground,arrays,integral){
     }
     signals.update(time);
   }
-  return {traffic,people,vehicles,update,reset};
+  return {traffic,people,vehicles,update,reset,parked};
 }
 
 // Merge pieces with identical finishes once, decoding normalized GLB
@@ -169,7 +173,7 @@ function contact(){
   return data;
 }
 
-function batch(scene,name,data,source,colors,radius,integral){
+function batch(scene,name,data,source,colors,radius,integral,parked){
   const mesh=new Mesh('npc-'+name,scene);
   data.applyToMesh(mesh);
   const mat=mesh.material=new PBRMaterial(mesh.name,scene);
@@ -182,16 +186,15 @@ function batch(scene,name,data,source,colors,radius,integral){
     mesh.hasVertexAlpha=true;
     mat.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHABLEND;
   }
-  const matrix=new Float32Array(source.instanceMatrix.array.length);
+  const matrix=new Float32Array(source.instanceMatrix.array.length+(parked?.instanceMatrix.array.length??0));
   const tint=colors?new Float32Array(matrix.length/4).fill(1):null;
   mesh.doNotSyncBoundingInfo=true;
   mesh.alwaysSelectAsActiveMesh=true;
   mesh.thinInstanceSetBuffer('matrix',matrix,16,false);
   if(tint)mesh.thinInstanceSetBuffer('color',tint,4,false);
-  return player=>{
-    let count=0;
-    const poses=source.instanceMatrix.array;
-    for(let i=0;i<source.count;i++){
+  function pack(input,attributes,player,count){
+    const poses=input.instanceMatrix.array;
+    for(let i=0;i<input.count;i++){
       const offset=i*16;
       const x=poses[offset+12],z=poses[offset+14];
       if((x-player.x)**2+(z+player.y)**2>radius**2 || (!integral && (x+108)**2+(z+191)**2>196**2))continue;
@@ -201,12 +204,17 @@ function batch(scene,name,data,source,colors,radius,integral){
       matrix[dest+13]-=15;
       matrix[dest+14]+=188;
       if(tint){
-        tint[count*4]=colors.getX(i);
-        tint[count*4+1]=colors.getY(i);
-        tint[count*4+2]=colors.getZ(i);
+        tint[count*4]=attributes.getX(i);
+        tint[count*4+1]=attributes.getY(i);
+        tint[count*4+2]=attributes.getZ(i);
       }
       count++;
     }
+    return count;
+  }
+  return player=>{
+    const moving=pack(source,colors,player,0);
+    const count=parked?pack(parked,parked.instanceColor,player,moving):moving;
     mesh.setEnabled(count>0);
     // Scene.isReady checks disabled meshes too. Keep the instance shader
     // layout when a bucket empties. setEnabled(false) suppresses the draw.
@@ -215,7 +223,7 @@ function batch(scene,name,data,source,colors,radius,integral){
       mesh.thinInstanceBufferUpdated('matrix');
       if(tint)mesh.thinInstanceBufferUpdated('color');
     }
-    return count;
+    return moving;
   };
 }
 
@@ -228,15 +236,17 @@ export async function createActors(scene,city,ground,props,signals,integral=fals
   const sim=population(props,models,signals,ground,city.arrays,integral);
   const {people,traffic}=sim;
   const uploads=[];
-  const draw=(kind,data,source,colors,radius)=>batch(scene,kind,data,source,colors,radius,integral);
-  let near=0,far=0,visiblePeople=0;
+  const draw=(kind,data,source,colors,radius,parked)=>batch(scene,kind,data,source,colors,radius,integral,parked);
+  let near=0,far=0,visiblePeople=0,visibleParked=0;
   const shadow=contact();
-  for(const group of traffic.fleets.values()){
+  for(const [type,group] of traffic.fleets){
+    const stationary=sim.parked?.groups.get(type).fleet;
     for(const {fleet} of group.batches){
       const distant=fleet!==group.batches[0].fleet;
       const piece=key=>fleet.meshes.find(m=>m.name==='vehicle-'+key)?.geometry;
       const paint=fleet.paint;
-      const colors=draw('paint',geometry([[paint.geometry]]),paint,paint.instanceColor,156);
+      const parked=stationary?.batches[+distant].fleet.paint;
+      const colors=draw('paint',geometry([[paint.geometry]]),paint,paint.instanceColor,156,parked);
       uploads.push(player=>{
         const n=colors(player);
         if(distant)far+=n;
@@ -245,12 +255,12 @@ export async function createActors(scene,city,ground,props,signals,integral=fals
       const body=[[piece('body')],[piece('rear'),[1,.045,.045]],[piece('front')],[piece('plate'),[.78,.79,.8]]];
       const panes=[[piece('glass'),[.046,.08,.107]]];
       if(distant)body.push(...panes);
-      else uploads.push(draw('glass',geometry(panes),paint,null,156));
-      uploads.push(draw('trim',geometry(body),paint,null,156));
-      if(!distant)uploads.push(draw('contact',shadow,paint,null,60));
+      else uploads.push(draw('glass',geometry(panes),paint,null,156,parked));
+      uploads.push(draw('trim',geometry(body),paint,null,156,parked));
+      if(!distant)uploads.push(draw('contact',shadow,paint,null,60,parked));
     }
     const wheels=group.wheels.mesh;
-    uploads.push(draw('wheels',geometry([[wheels.geometry]]),wheels,null,64));
+    uploads.push(draw('wheels',geometry([[wheels.geometry]]),wheels,null,64,stationary?.wheels.mesh));
   }
   const torso=people.torso;
   const {skinTint,hairTint}=torso.geometry.attributes;
@@ -268,9 +278,10 @@ export async function createActors(scene,city,ground,props,signals,integral=fals
     reset:sim.reset,
     update(dt,player,level=1){
       sim.update(dt,player,level);
+      visibleParked=sim.parked?.select(player)??0;
       near=far=0;
       for(const upload of uploads)upload(player);
     },
-    stats:()=>({cars:traffic.cars.length,people:people.people.length,near,far,visiblePeople})
+    stats:()=>({cars:traffic.cars.length,people:people.people.length,near,far,visiblePeople,parked:sim.parked?.bodies.length??0,visibleParked})
   };
 }
