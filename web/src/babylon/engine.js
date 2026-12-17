@@ -1,9 +1,10 @@
 import { WebGPUEngine, Scene, Vector3, Color3, FreeCamera, DirectionalLight,
   ShadowGenerator, Texture, DynamicTexture, Mesh, VertexData, PBRMaterial,
   FxaaPostProcess, HDRCubeTexture, SSRRenderingPipeline, Constants, ImageProcessingConfiguration } from '@babylonjs/core';
+import {daylight,grade} from './daylight.js';
 import {probe,sun,surface,casts} from './look.js';
 
-export async function babylon(canvas,{groups},ssr){
+export async function babylon(canvas,{groups},ssr,{enhanced,graded}={}){
   if(!navigator.gpu) throw Error('Este navegador no expone WebGPU. Usá un origen HTTPS o localhost y un navegador compatible.');
   const engine=new WebGPUEngine(canvas,{antialias:true,adaptToDeviceRatio:false});
   await engine.initAsync();
@@ -89,6 +90,10 @@ export async function babylon(canvas,{groups},ssr){
     mesh.receiveShadows=true;
     if(casts(s))shadow.addShadowCaster(mesh);
   }
+  if(enhanced){
+    daylight(scene,camera,light,shadow);
+    grade(pipeline,graded);
+  }
   const reflection=new SSRRenderingPipeline('Rivera',scene,[camera],false,Constants.TEXTURETYPE_HALF_FLOAT);
   if(!reflection.isSupported)throw Error('El adaptador no admite SSR');
   reflection.maxDistance=65;
@@ -113,8 +118,9 @@ export async function babylon(canvas,{groups},ssr){
     engine.endFrame();
   }
   return {
-    name:'Babylon.js · WebGPU',
+    name:enhanced?'Babylon v2 · WebGPU':'Babylon.js · WebGPU',
     setPose,draw,
+    grade:on=>grade(pipeline,on),
     resize:()=>engine.resize(),
     ssr:on=>{reflection.strength=on?1.35:0;},
     stats:()=>({webgpu:engine.isWebGPU,ssr:reflection.isReady()&&reflection.strength>0,
@@ -129,7 +135,10 @@ export async function babylon(canvas,{groups},ssr){
       for(let k=0;k<36;k++){
         draw();
         await new Promise(r=>requestAnimationFrame(r));
-        if(k>=2&&scene.isReady()&&(!reflection.isEnabled||reflection.isReady())) return;
+        if(k>=2&&scene.isReady()&&reflection.isReady()){
+          if(enhanced)shadow.getShadowMap().refreshRate=0;
+          return;
+        }
       }
       throw Error('El motor no completó los materiales o SSR.');
     }
