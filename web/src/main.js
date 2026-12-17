@@ -610,7 +610,7 @@ async function main() {
     uniforms.uNight.value = n;
     lampUniforms.uLampNight.value = n*(ULTRA ? 1.12 : 1);
     propSet.setNight(n);
-    setCarLightsNight(n);
+    setCarLightsNight(n,car.wet);
     car.setNight(n);
     bloom.enabled = n > 0.3;
     bloom.strength = 0.35 * n;

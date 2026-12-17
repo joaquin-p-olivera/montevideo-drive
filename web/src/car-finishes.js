@@ -65,10 +65,20 @@ export function contactShade() {
         '#include <opaque_fragment>',
         `
       vec2 d = abs(contactUV*2.-1.);
-      vec2 offset = (abs(wheelPatch.xy)-wheelPatch.zw)/vec2(.35,.24);
+      // The soft floor shadow and the four tyre footprints live on one
+      // quad. Use metres for the tight lobe so longer cars do not stretch it.
+      vec2 metres = abs(wheelPatch.xy)-wheelPatch.zw;
+      float wheelScale = clamp(.77+.23*wheelPatch.z,1.,1.47);
+      vec2 offset = metres/(vec2(.37,.27)*wheelScale);
       float tyre = 1.-smoothstep(.1,1.,dot(offset,offset));
-      float underbody = .68 * (1.-smoothstep(.5,1.,d.x)) * (1.-smoothstep(.52,1.,d.y));
-      diffuseColor.a *= mix(underbody,.95,tyre);
+      vec2 footprint = metres / (vec2(.141,.119)*wheelScale + .45*fwidth(metres));
+      float core = 1.-smoothstep(.20,1.,dot(footprint,footprint));
+      vec2 corner = max(d-vec2(.54,.32),0.) / vec2(.46,.68);
+      float belly = 1.-smoothstep(.025,1.,dot(corner,corner));
+      float sill = (1.-smoothstep(.60,.94,d.y))*(1.-smoothstep(.70,1.,d.x));
+      float underbody = .53*belly + .23*sill;
+      float occlusion = mix(underbody,.88,tyre);
+      diffuseColor.a *= mix(occlusion,.985,core);
       #include <opaque_fragment>
     `,
       );
