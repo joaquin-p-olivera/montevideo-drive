@@ -1,0 +1,83 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {decodeCity,Ground} from '../../src/data.js';
+import {solanoDetails} from '../../src/solano.js';
+import {neighborhood} from '../../src/babylon/neighborhood.js';
+import {finishFacade} from '../../src/babylon/facade-pbr.js';
+import {shopType} from '../../src/babylon/facade-shops.js';
+import {displayBays} from '../../src/rivera-lab/display.js';
+import {cellUV} from '../../src/babylon/facade-atlas.js';
+
+test('The integral facade pass preserves the registered shops and extends real wall cuts across Buceo',()=>{
+  const read=file=>readFileSync(new URL('../../public/assets/'+file,import.meta.url),'utf8');
+  const city=decodeCity(JSON.parse(read('city.json')),read('city.b64.txt'));
+  const ground=new Ground(city);
+  const original=city.arrays.wall_pos.slice();
+  const document=globalThis.document,Path2D=globalThis.Path2D;
+  // Canvas pixels are checked by the WebGPU captures. Inspect the geometry
+  // and atlas coordinates here, without loading any renderer or photos.
+  const context={measureText:text=>({width:text.length*48}),createLinearGradient:()=>({addColorStop(){}})};
+  globalThis.Path2D=class{};
+  globalThis.document={
+    createElementNS:()=>({addEventListener(){}}),
+    createElement:()=>({getContext:()=>new Proxy({...context},{get:(c,k)=>c[k]??(()=>{})})})
+  };
+  try{
+    const details=solanoDetails(city,ground);
+    const shops=details.find(m=>m.userData.shopOpenings).userData.shopOpenings;
+    const shelving=displayBays(shops),types={};
+    for(const [i,shop] of shops.entries()){
+      const type=shelving[i]?'groceries':shopType(shop);
+      if(type)types[type]=(types[type]||0)+1;
+    }
+    assert.deepEqual(types,{pharmacy:5,groceries:6,frost:2,express:1,grido:1});
+    const maps=new Map();
+    let triangles=0,bays=0;
+    const stats=neighborhood(city,ground,details,(kind,geo,m,tint,map)=>{
+      const {normal,position,uv}=geo.attributes;
+      triangles+=geo.index.count/3;
+      assert.ok(position.count<=65536);
+      for(const attribute of Object.values(geo.attributes))assert.ok(attribute.array.every(Number.isFinite));
+      const n=normal.array;
+      for(let i=0;i<n.length;i+=3)assert.ok(Math.hypot(n[i],n[i+1],n[i+2])>.999);
+      if(!map)return;
+      // Each staging block must reuse the same texture for this material.
+      if(maps.has(kind))assert.equal(map,maps.get(kind));
+      maps.set(kind,map);
+      if(kind==='tower')return;
+      assert.ok(uv.array.every(x=>x>0&&x<1));
+      if(kind==='residential-pane')bays+=position.count/4;
+    },Infinity,true);
+    assert.equal(stats.shopBays,15);
+    assert.equal(maps.size,3);
+    assert.ok(stats.recessedFronts>900&&stats.openings>2300&&stats.slabEdges>400);
+    assert.equal(bays,stats.openings+stats.slidingDoors);
+    assert.ok(triangles<225000);
+    assert.deepEqual(city.arrays.wall_pos,original);
+  }finally{
+    if(document===undefined)delete globalThis.document;
+    else globalThis.document=document;
+    if(Path2D===undefined)delete globalThis.Path2D;
+    else globalThis.Path2D=Path2D;
+  }
+});
+
+test('Atlas gutters, linear roughness, and PBR isolation',()=>{
+  const centers=new Set();
+  for(let cell=0;cell<8;cell++){
+    const [x,y]=cellUV(cell,0,0),[X,Y]=cellUV(cell,1,1);
+    assert.ok(x>0&&y>0&&X<1&&Y<1&&X-x<.25&&Y-y<.5);
+    centers.add(cellUV(cell,.5,.5).join(','));
+  }
+  assert.equal(centers.size,8);
+  const texture=path=>({path,gammaSpace:true});
+  const road={},wall={};
+  finishFacade(road,'road',texture);
+  assert.deepEqual(road,{});
+  finishFacade(wall,'wall',texture);
+  assert.equal(wall.metallicTexture.gammaSpace,false);
+  assert.equal(wall.useRoughnessFromMetallicTextureGreen,true);
+  assert.equal(wall.useRoughnessFromMetallicTextureAlpha,false);
+  assert.ok(readFileSync(new URL('../../public/'+wall.metallicTexture.path,import.meta.url)).length>0);
+});
