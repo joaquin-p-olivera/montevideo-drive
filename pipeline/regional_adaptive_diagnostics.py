@@ -4,6 +4,7 @@ from itertools import combinations
 import math
 
 import regional_adaptive_exchange as exchange
+import regional_adaptive_selection as selection
 import regional_adaptive_photometry as photometry
 import regional_adaptive_recovery as recovery
 from regional_world import require
@@ -90,6 +91,9 @@ def validate(part, expected, total, policy=None, limit=48):
     photos, missing, checks = (data[k] for k in ("photos", "missing", "checks"))
     photometry.validate(data.get("photometry"), report["analyzed"])
     priority = (policy or {}).get("priority", [])
+    require(("preflight" in data) == bool((policy or {}).get("preflight")), "Missing or unexpected preflight")
+    if "preflight" in data:
+        selection.validate(report, limit)
     require(("priority" in data) == bool(priority), "Missing or unexpected priority diagnostics")
     require(("allocation" in data) == bool(priority), "Missing or unexpected allocation diagnostics")
     if priority:
@@ -123,6 +127,9 @@ def aggregate(reports, policies=None):
     result = {k:Counter() for k in ("photos", "skipped", "missing", "checks", "photometry")}
     for report in reports:
         data = report["diagnostics"]
+        if "preflight" in data:
+            counts = {k: v for k, v in data["preflight"].items() if k != "analyzedIds"}
+            result.setdefault("preflight", Counter()).update(counts)
         if "priority" in data:
             exchange.summarize(result.setdefault("allocation", {}), data["allocation"])
             priority = policies[report["tile"]]["priority"]

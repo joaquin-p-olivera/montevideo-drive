@@ -73,6 +73,8 @@ def queue(index, prior, tiles, revision, limit, pages, ai_frames):
         if pending:
             search[sid]["priority"] = pending
             search[sid]["expedite"] = not last_diagnostics.get("priority", {}).get("expedite", False)
+        else:
+            search[sid]["preflight"] = True
         if last.get("newSegments") == 0 and not last.get("confirmedColors"):
             search[sid]["retry"] = True
             row["previousGap"] = "no-selection" if not last.get("selected") else "no-measurement"
@@ -80,7 +82,7 @@ def queue(index, prior, tiles, revision, limit, pages, ai_frames):
     rows.sort(key=lambda row: rank(row, passes, search))
     scripts = [digest(Path(__file__).with_name("regional_"+name+".py").read_bytes())
                for name in ("adaptive", "adaptive_campaign", "adaptive_views", "adaptive_recovery", "adaptive_diagnostics", "adaptive_exchange",
-                            "adaptive_photometry", "adaptive_visibility", "adaptive_comparison", "adaptive_resampling",
+                            "adaptive_photometry", "adaptive_visibility", "adaptive_selection", "adaptive_comparison", "adaptive_resampling",
                             "mapillary", "revisit_audit", "facade_ai",
                             "facade_ai_model", "facade_ai_rectified", "pbr_survey")]
     scripts.extend(digest(Path(__file__).with_name(name+".py").read_bytes()) for name in ("facade_photos", "facades"))

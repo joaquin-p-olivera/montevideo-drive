@@ -269,6 +269,10 @@ def validate(part, targets, policy):
                 require((row[method] == "noSamples") == (n == 0)
                         and (row[method] == "singleView") == (n == 1), "Unsupported paired measurement")
     checks, fresh = hits["checks"], hits["missing"]
+    if "preflight" in diag:
+        screen = diag["preflight"]
+        require(screen["withSamples"] == len(set(screen["analyzedIds"]) & (fresh | checks)),
+                "Inconsistent preflight outcomes")
     outcomes = {"checkOnly": len(checks-fresh), "missingOnly": len(fresh-checks),
                 "both": len(checks & fresh), "noTargetSamples": len(frames.keys() - checks - fresh)}
     require(all(diag["photos"].get(k, 0) == n for k,n in outcomes.items()), "Unpaired image outcomes")

@@ -2,15 +2,15 @@
 
 Use **Adaptive regional facade survey** on main with a complete index,
 observations from the same run, and the matching certified world archive.
-The defaults continue from [batch 1 after historical recovery](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49966303993).
+The defaults continue from [the completed seventh batch](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50045846916).
 These are inspection layers. Production geometry and appearance stay unchanged.
 
 ## Running a survey
 
 | Goal | input_run | first | count | live |
 |---|---|---|---|---|
-| Inspect the remaining 24 batches | 49966303993 | next | all | false |
-| Measure original batches 2 and 3 together | 49966303993 | next | 2 | true |
+| Inspect the remaining 18 batches | 50045846916 | next | all | false |
+| Measure original batches 8 through 11 together | 50045846916 | next | 4 | true |
 | Finish the remaining campaign in one run | Latest completed survey | next | all | true |
 | Start a new pass with updated priorities | Latest completed survey | 1 | 1 | true |
 
@@ -29,7 +29,7 @@ These are inspection layers. Production geometry and appearance stay unchanged.
 3. Four workers split the selected range. One default batch allows at
    most 288 photo selections, 1,152 pages and 144 neural inferences.
    Set frames to zero to skip neural recognition. The full remainder on
-   the example base allows up to 6,912 selections. For a smaller budget,
+   the example base allows up to 5,184 selections. For a smaller budget,
    give a finite count. After publication pass the new run ID as
    `input_run` with `first=next`. Reusing the old base repeats its work.
 4. A failed scan retries once from saved sector receipts. The collector
@@ -56,9 +56,42 @@ range, penalize off-center headings for non-panoramas, then prefer the
 newer minimum capture date. Compare complete selections before download.
 Keep the control when the alternative needs more photos, covers fewer
 pairs or loses any planned corroboration triple. Priority sectors retain
-their existing exchange search. This is a geometric estimate. Check
-photos without target samples, new measurements and corroborations on
-real runs before inferring any improvement in photographic yield.
+their existing exchange search.
+
+In batches 1–7, 573 of 679 analyses without target samples had fewer
+than three usable walls for exposure. After allocation, ordinary sectors
+now check the planned views against terrain, roof clearance, trees and
+lamps. The preview uses inventory heading, a nominal 1024 × 768 camera
+or a 2048 × 1024 panorama, and the photometry grid. It requires an
+unblocked sample budget on each intended wall and three viable walls
+in total. Surrounding walls out to 80 m can also supply exposure.
+
+For a weak view with alternatives, try at most four unused cameras
+from the filtered inventory. Prefer more visible targets, then newer
+dates and stable image IDs. A replacement must pass the preview for the
+original targets, keep or improve a known date and preserve the sets of
+paired targets, pairs within 90 days and feasible corroboration triples.
+Otherwise retain the original. This costs no extra requests or photos.
+The final calibrated projection, exposure, sampling and acceptance
+tests still run on the actual image.
+
+Inspect `review.diagnostics.preflight` in `details.json`. The counters
+track planned views with alternatives tested, weak views, alternatives
+considered, replacements, replacements analyzed and those with target
+samples before dense retries. Only the sector receipts retain the
+analyzed replacement IDs. Compare overall sample misses, new walls and
+corroborations across live runs. The rejected alternatives have no
+observed color outcomes.
+
+Run the offline geometry comparison with `PYTHONPATH=pipeline`.
+Pass the survey folder followed by a restored world or disjoint packages.
+It uses simulated cameras on road triangles and neutral pixels with
+different optics to compare changed views. Missing neighbors at package
+boundaries can affect the results.
+
+```bash
+python pipeline/adaptive_tests/check_selection.py data/seed data/world
+```
 
 ## Recovering historical colors
 

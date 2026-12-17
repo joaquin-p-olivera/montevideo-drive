@@ -97,7 +97,7 @@ def choose_pairs(positions, pairs, limit, initial=(), support=None):
 
 
 def select(images, excluded, nearby, targets, obstacles, limit, checks=None, retry=False, trace=None, priority=(),
-           prefer_support=False):
+           prefer_support=False, preflight=None):
     positions, visible = {}, {}
     photos = trace.photos if trace is not None else Counter()
     # A tree or corner can hide the midpoint of a long wall. Try both half
@@ -156,8 +156,10 @@ def select(images, excluded, nearby, targets, obstacles, limit, checks=None, ret
         if candidate[0] != baseline[0] and len(candidate[0]) <= len(baseline[0]) and candidate[1] >= baseline[1]:
             if not checks or (trace is not None and trace.coverage(earliest, earliest, baseline[0])
                               <= trace.coverage(earliest, earliest, candidate[0])):
-                return candidate
+                baseline = candidate
     if not priority:
+        if preflight is not None:
+            return preflight(baseline, visible, pairs, earliest, trace)
         return baseline
     preferred = {k for k,w in checks.items() if w["wallId"] in priority}
     require(trace is not None and len(preferred) == len(priority), "Invalid priority targets")

@@ -21,7 +21,7 @@ on:
         required: true
       input_run:
         description: Latest complete index and measurements
-        default: '49966303993'
+        default: '50045846916'
         required: true
       first:
         description: Use next to continue, or a batch number to start a fresh queue
@@ -54,8 +54,8 @@ env:
   OPENBLAS_NUM_THREADS: '1'
   BASELINE: ${{ inputs.baseline_run || '49711799667' }}
   REVISION: ${{ inputs.revision || 'adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab' }}
-  INDEX_RUN: ${{ inputs.input_run || '49966303993' }}
-  PRIOR: ${{ inputs.input_run || '49966303993' }}
+  INDEX_RUN: ${{ inputs.input_run || '50045846916' }}
+  PRIOR: ${{ inputs.input_run || '50045846916' }}
   FIRST: ${{ inputs.first || 'next' }}
   COUNT: ${{ github.event_name == 'pull_request' && 'all' || inputs.count || '1' }}
   LIMIT: ${{ inputs.limit || '24' }}
