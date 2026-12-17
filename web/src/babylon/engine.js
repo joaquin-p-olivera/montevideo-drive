@@ -1,3 +1,4 @@
+import {carFinish} from './sedan.js';
 import { WebGPUEngine, Scene, Vector3, Color3, FreeCamera, DirectionalLight,
   ShadowGenerator, Texture, DynamicTexture, Mesh, VertexData, PBRMaterial,
   FxaaPostProcess, HDRCubeTexture, SSRRenderingPipeline, Constants, ImageProcessingConfiguration } from '@babylonjs/core';
@@ -86,6 +87,7 @@ export async function babylon(canvas,{groups,center,down},ssr,{enhanced,graded,p
       mat.bumpTexture.level=s.street?.19:.48;
     }
     if(s.coat){mat.clearCoat.isEnabled=true;mat.clearCoat.roughness=.1;}
+    if(enhanced)carFinish(mat,g.kind);
     if(s.alpha){mat.albedoTexture.hasAlpha=true;mat.transparencyMode=1;mat.alphaCutOff=.36;}
     if(s.street)roads.push({mat,s});
     mesh.receiveShadows=true;

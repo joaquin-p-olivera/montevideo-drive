@@ -1,3 +1,4 @@
+import {sedan} from './sedan.js';
 // CPU adapter for the current survey. No renderer is created here. Both
 // backends receive the same right-handed, metre-based triangle streams.
 import * as T from 'three';
@@ -166,7 +167,7 @@ function contactMask({contact,axles}){
   return canvas;
 }
 
-async function car(add,ground){
+async function car(add,ground,enhanced){
   const gltf=await new GLTFLoader().loadAsync('./models/buceo/sedan-player.glb');
   const model=unpackCar(gltf.scene,'sedan',false);
   const [dx,,dz]=roadPoint(2,1.65,0);
@@ -175,6 +176,7 @@ async function car(add,ground){
   const m=new T.Matrix4().makeRotationFromEuler(new T.Euler(roll,.559,pitch,'YZX')).setPosition(x,z,-y);
   for(const key of ['paint','body','front','rear','glass'])add('car-'+key,model[key],m);
   add('contact',model.contact,m,white,contactMask(model));
+  if(enhanced)sedan(model,add,m);
   const atlas={};
   preparePlates(atlas);
   const uv=model.plate.attributes.uv;
@@ -183,7 +185,7 @@ async function car(add,ground){
   return {center:[dx,z-origin[1],dz],down:new T.Vector3(0,-1,0).transformDirection(m).toArray()};
 }
 
-export async function district(){
+export async function district(enhanced=false){
   const read=async (name,json=true)=>{
     const response=await fetch('./assets/'+name);
     if(!response.ok) throw Error(name);
@@ -211,7 +213,7 @@ export async function district(){
     const q=new T.Quaternion().setFromUnitVectors(u,b.clone().sub(a).normalize());
     add('wire',rod,new T.Matrix4().compose(a.lerp(b,.5),q,new T.Vector3(1,len,1)));
   }
-  const {center,down}=await car(add,ground);
+  const {center,down}=await car(add,ground,enhanced);
   const dome=new T.SphereGeometry(275,64,32);
   add('sky',dome,new T.Matrix4().makeTranslation(...origin),white,clouds());
   return {groups:finish(),center,down};
