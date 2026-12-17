@@ -14,7 +14,12 @@ const glazing=[0x394b58,0x536370,0x41545b,0x475565].map(v=>new T.Color(v));
 // original district. Unique vertices at creases preserve the flat normals.
 function facadeStreams(add){
   const streams=new Map();
+  const equal=(a,b)=>a[0]===b[0]&&a[1]===b[1]&&a[2]===b[2];
   function face(kind,shade,...vertices){
+    // Extending the wall skirt can collapse very short surveyed steps.
+    // Reject coincident endpoints before computing the PBR normals.
+    const [a,b,c]=vertices;
+    if(vertices.length===3&&(equal(a,b)||equal(a,c)||equal(b,c)))return;
     if(!streams.has(kind))streams.set(kind,{xyz:[],uv:[],rgb:[],index:[]});
     const {xyz,uv,rgb,index}=streams.get(kind);
     const i=xyz.length/3;
@@ -84,12 +89,12 @@ function bays(face,kind,tint,b,left,right,start,end,front,distance){
     const shop=!level&&(b[11]||(front===2&&apartment));
     const doors=level&&b[4]===2;
     const datum=level?base+ground+(level-1)*floor:base;
-    const low=datum+(shop?.35:doors?.28:.95);
+    const low=datum+(shop ? .35 : doors ? .28 : .95);
     const high=datum+(level?floor*.88:shop?ground-.97:Math.min(ground-.5,2.45));
     if(low<previous+.11||high>ceiling-.18||high-low<.7)continue;
     const count=Math.max(1,Math.round(length/(shop?4.5:apartment?3.3:3.4)));
     const bay=length/count;
-    const margin=bay*(shop?.07:doors?.11:apartment?.19:.23);
+    const margin=bay*(shop ? .07 : doors ? .11 : apartment ? .19 : .23);
     face(kind,tint,vertex(0,n?previous:start),vertex(0,low),vertex(length,low),vertex(length,n?previous:end));
     for(let k=0;k<count;k++){
       const s=k*bay+margin,t=(k+1)*bay-margin;

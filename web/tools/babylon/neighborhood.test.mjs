@@ -51,6 +51,8 @@ test('Buceo keeps its source walls and aligns More glazing with surveyed balcony
     const result=neighborhood(city,ground,parts,(_,g)=>{
       triangles+=g.index.count/3;
       for(const attribute of Object.values(g.attributes))assert.ok(attribute.array.every(Number.isFinite));
+      const n=g.attributes.normal.array;
+      for(let i=0;i<n.length;i+=3)assert.ok(Math.hypot(n[i],n[i+1],n[i+2])>.999);
     });
     assert.ok(result.recessedFronts>100&&result.openings>300);
     assert.ok(result.terraceTriangles>0);
