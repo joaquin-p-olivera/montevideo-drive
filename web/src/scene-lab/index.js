@@ -18,7 +18,7 @@ export async function prepare(context) {
       if(!params.has('riveraLab') && (enabled('gi') || enabled('ssr')))
         composer.addPass(transferPass(light,ground,wet,enabled('gi'),enabled('ssr')));
       if(enabled('air') || enabled('contact') || enabled('sun'))
-        composer.addPass(airPass(light,ground,enabled));
+        composer.insertPass(airPass(composer,light,ground,enabled),1);
     },
     finish(composer){
       if(enabled('print')) composer.addPass(printPass(night));

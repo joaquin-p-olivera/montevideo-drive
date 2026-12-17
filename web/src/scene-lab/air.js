@@ -18,7 +18,7 @@ export function roofField(ground) {
 const vertexShader='varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const fragmentShader=/* glsl */`
 varying vec2 vUv;
-uniform sampler2D tDiffuse, depthBuffer, normals, roofs;
+uniform sampler2D tDiffuse, depthBuffer, roofs;
 uniform mat4 inverseP, world;
 uniform vec3 sunlight;
 uniform float daylight, air, contact, solar;
@@ -52,7 +52,8 @@ void main(){
   float sky=smoothstep(650.,950.,d);
   float horizon=1.-smoothstep(.0,.44,dir.y);
   float phase=pow(max(0.,dot(dir,sunlight)),8.);
-  vec3 n=mat3(world)*(texture2D(normals,vUv).rgb*2.-1.);
+  vec3 normal=cross(dFdx(p),dFdy(p));
+  vec3 n=normal*inversesqrt(max(dot(normal,normal),1e-14));
   // Sidewalk against a wall, recessed entries and the lower storeys
   // lose diffuse skylight. Trace from outside the surface to prevent
   // a facade from shadowing itself. Keep highlights and glass visible.
@@ -80,9 +81,9 @@ void main(){
       column+=density;
       illuminated+=density*sunlit(sampleP);
     }
-    float extinction=1.-exp(-.00345*path*column/9.);
-    vec3 inscatter=vec3(.24,.34,.48)+vec3(.58,.50,.38)*
-      (.53+1.9*phase)*illuminated/max(column,.001);
+    float extinction=1.-exp(-.00215*path*column/9.);
+    vec3 inscatter=vec3(.16,.22,.31)+vec3(.58,.50,.38)*
+      (.37+1.7*phase)*illuminated/max(column,.001);
     c=mix(c,inscatter,extinction*(1.-sky*(1.-horizon)));
   }
   // Preserve cloud separation when compressing the bright sky.
@@ -90,10 +91,22 @@ void main(){
   gl_FragColor.rgb=mix(src.rgb,c,clamp(daylight,0.,1.));
 }`;
 
-export function airPass(light, ground, enabled){
-  return new ShaderPass(new THREE.ShaderMaterial({
+// Use the colour pass depth. The normal prepass deliberately excludes
+// leaf cards, so using that depth here paints distant haze over the trees.
+// Composer ping-pongs even across frames. Bind the current input every time.
+class AirPass extends ShaderPass {
+  render(renderer,output,input){
+    this.uniforms.depthBuffer.value=input.depthTexture;
+    super.render(renderer,output,input);
+  }
+}
+
+export function airPass(composer, light, ground, enabled){
+  for(const target of [composer.renderTarget1,composer.renderTarget2])
+    target.depthTexture=new THREE.DepthTexture(target.width,target.height);
+  return new AirPass(new THREE.ShaderMaterial({
     vertexShader,fragmentShader,depthTest:false,depthWrite:false,
-    uniforms:{...light.hdr.uniforms,tDiffuse:{value:null},roofs:{value:roofField(ground)},
+    uniforms:{...light.hdr.uniforms,depthBuffer:{value:null},tDiffuse:{value:null},roofs:{value:roofField(ground)},
       air:{value:+enabled('air')},contact:{value:+enabled('contact')},solar:{value:+enabled('sun')}}
   }));
 }
@@ -112,9 +125,9 @@ export function printPass(night) {
         float l=dot(src.rgb,vec3(.2126,.7152,.0722));
         float shadow=1.-smoothstep(.08,.55,l);
         float shoulder=smoothstep(.56,.98,l);
-        float y=l+.038*shadow-.052*shoulder;
-        vec3 tint=mix(vec3(-.014,.002,.024),vec3(.033,.009,-.029),smoothstep(.19,.74,l));
-        vec3 c=vec3(y)+(src.rgb-l)*(.80-.14*shoulder)+tint*smoothstep(.0,.19,l);
+        float y=l+.018*shadow-.026*shoulder;
+        vec3 tint=mix(vec3(-.008,.003,.013),vec3(.023,.008,-.019),smoothstep(.19,.74,l));
+        vec3 c=vec3(y)+(src.rgb-l)*(.87-.1*shoulder)+tint*smoothstep(.0,.19,l);
         gl_FragColor=vec4(mix(c,src.rgb,night),src.a);
       }`
   }));
