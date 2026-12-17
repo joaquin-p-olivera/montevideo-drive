@@ -2,33 +2,63 @@
 
 Use **Adaptive regional facade survey** on main with a complete index,
 observations from the same run, and the matching certified world archive.
-The defaults continue from [the 300-sector archive after batch 23](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49960951475).
-The first pass over all owners must already have finished. These are
-inspection layers. Production geometry and appearance do not change.
+The defaults continue from [batch 1 after historical recovery](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49966303993).
+These are inspection layers. Production geometry and appearance stay unchanged.
 
 ## Running a survey
 
-1. Run without live acquisition to inspect adaptive-plan/queue.json.
-   Inputs pin the world, full observation and index digests, survey code,
-   page and selection budgets, and neural inference budget. Batches are
-   one-based, with up to 12 owner sectors. Order favors owners with fewer
-   adaptive passes, then saturated inventories, owners without any tint,
-   and productive sectors with coverage gaps. An owner with outstanding unselected
-   triples can advance by one pass and wins ties at that level. This
-   adjustment cannot apply on consecutive attempts for that owner.
-2. Select first and count on the same queue. Set live to measure. Four
-   workers divide the selected owners. The defaults cap one batch at
-   288 photo selections, 1,152 inventory pages and 144 neural inferences.
-   Set frames to zero for the lighter, non-neural path. For large regions
-   process manageable ranges inside the job timeout.
-3. Each worker saves independent receipts. To recover an interrupted
-   measurement, retain the exact inputs and set resume to the run ID.
-   A live run fills missing receipts. With live off, resume only replays
-   the selected receipts. Never change the source index during a retry.
-4. For the next pass supply the completed run as input_run and start again
-   at batch 1. The queue updates deterministically as gaps are filled.
-   Archive the two outputs before expiry. Only new observations may be
-   added. The old receipts do not record every historically rejected photo.
+| Goal | input_run | first | count | live |
+|---|---|---|---|---|
+| Inspect the remaining 24 batches | 49966303993 | next | all | false |
+| Measure original batches 2 and 3 together | 49966303993 | next | 2 | true |
+| Finish the remaining campaign in one run | Latest completed survey | next | all | true |
+| Start a new pass with updated priorities | Latest completed survey | 1 | 1 | true |
+
+1. Inspect `adaptive-plan/selection.json` and `queue.json` without live
+   acquisition. The selection lists original batch numbers, sectors and
+   the photo cap. The plan pins source digests, survey code and budgets.
+   Live dispatch defaults to one batch. A PR plans the full remainder
+   without the Mapillary secret.
+2. Use `first=next` to continue. The original groups of up to 12 sectors
+   stay in order. Each completed group has advanced one pass in every
+   sector. Partial groups, repeated passes and conflicting reports stop
+   the run. New priorities in completed sectors wait for the next cycle.
+   A numeric first is a one-based position in a **freshly ranked** queue
+   and can revisit sectors. Use numeric first for a recovery or initial
+   input that has no adaptive survey history.
+3. Four workers split the selected range. One default batch allows at
+   most 288 photo selections, 1,152 pages and 144 neural inferences.
+   Set frames to zero to skip neural recognition. The full remainder on
+   the example base allows up to 6,912 selections. For a smaller budget,
+   give a finite count. After publication pass the new run ID as
+   `input_run` with `first=next`. Reusing the old base repeats its work.
+4. A failed scan retries once from saved sector receipts. The collector
+   requires all selected sectors and compares two offline publications.
+   For a runner loss, rerun failed jobs to restore uploaded checkpoints.
+   For a separate retry use the same inputs and set `resume` to the
+   interrupted run ID. Both plan and selection must match. With live off,
+   resume only replays saved sectors. A lost worker with no uploaded
+   checkpoints must measure its unfinished shard again in live mode.
+5. Retain both output artifacts before expiry. The sealed `campaign.json`
+   and human-readable `campaign.md` summarize completed batches across
+   runs. Analyzed counts are per sector, distinct images are deduplicated
+   across completed sectors. Rejected colors count missing targets.
+   Coverage includes measurements from before the cycle. Only the latest
+   pass per owner is needed, so previously completed sectors must stay
+   untouched until the end of the cycle.
+
+## Choosing camera pairs
+
+For ordinary adaptive sectors, compare the existing allocation with one
+that breaks equal coverage and cost ties by the weaker view of each
+shared wall. Estimate apparent width from segment width, incidence and
+range, penalize off-center headings for non-panoramas, then prefer the
+newer minimum capture date. Compare complete selections before download.
+Keep the control when the alternative needs more photos, covers fewer
+pairs or loses any planned corroboration triple. Priority sectors retain
+their existing exchange search. This is a geometric estimate. Check
+photos without target samples, new measurements and corroborations on
+real runs before inferring any improvement in photographic yield.
 
 ## Recovering historical colors
 
@@ -54,8 +84,7 @@ archives lack color votes, so a favorable verdict alone cannot supply paint.
    stay attached to their original survey. Recovery updates the cumulative
    wall and building counts without charging a new adaptive pass.
 4. Use the successful **recovery run ID** as `input_run` for **Adaptive
-   regional facade survey**. The survey default still points to the base
-   before recovery. Inspect `regional-street-fronts/queue.json` and run
+   regional facade survey**. For a fresh recovery use numeric `first=1`. Inspect `regional-street-fronts/queue.json` and run
    batch 1 on that same base and budget. Keep `regional-wall-measurements`
    and `regional-street-fronts` together. The recovery artifact includes
    `recovery.json` with source hashes, base revision and votes. Per-wall

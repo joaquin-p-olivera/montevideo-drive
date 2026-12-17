@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import tempfile
 
+import regional_adaptive_campaign as series
 import regional_adaptive_diagnostics as diagnostics
 import regional_adaptive_comparison as comparison
 import regional_adaptive_recovery as recovery
@@ -78,7 +79,7 @@ def queue(index, prior, tiles, revision, limit, pages, ai_frames):
 
     rows.sort(key=lambda row: rank(row, passes, search))
     scripts = [digest(Path(__file__).with_name("regional_"+name+".py").read_bytes())
-               for name in ("adaptive", "adaptive_views", "adaptive_recovery", "adaptive_diagnostics", "adaptive_exchange",
+               for name in ("adaptive", "adaptive_campaign", "adaptive_views", "adaptive_recovery", "adaptive_diagnostics", "adaptive_exchange",
                             "adaptive_photometry", "adaptive_visibility", "adaptive_comparison", "adaptive_resampling",
                             "mapillary", "revisit_audit", "facade_ai",
                             "facade_ai_model", "facade_ai_rectified", "pbr_survey")]
@@ -94,6 +95,8 @@ def queue(index, prior, tiles, revision, limit, pages, ai_frames):
 
 def select(plan, first, count):
     batches = plan["batches"]
+    if count == "all":
+        count = len(batches)-first+1
     require(1 <= first <= len(batches) and 1 <= count <= len(batches)-first+1, "Invalid batch range")
     return [sid for batch in batches[first-1:first-1+count] for sid in batch]
 
@@ -222,6 +225,10 @@ def publish(args, plan, before, prior, owners, parts, targets):
                     and prior_details["walls"].keys() <= old
                     and not details.keys() & prior_details["walls"].keys(), "Stale detail evidence")
             details.update(prior_details["walls"])
+        progress = series.report(plan, result, after)
+        review["campaign"] = progress["revision"]
+        campaign.atomic(dest/"campaign.json", progress)
+        (dest/"campaign.md").write_text(series.markdown(progress), encoding="utf-8")
         campaign.atomic(dest/"details.json", campaign.seal({"review": review, "walls": details}))
         campaign.atomic(dest/"queue.json", plan)
         logging.info("Coverage %s", review)
@@ -236,11 +243,18 @@ def run(args):
     prior = read(args.observations)
     previous = survey.previous(prior, args.revision, owners)
     before, plan, targets = queue(args.index, prior, tiles, args.revision, args.limit, args.pages, args.ai_frames)
+    if args.continue_campaign:
+        plan = series.resume(args.index.parent, plan, prior, before)
     chosen = select(plan, args.first, args.count)
     require(not args.expected or args.expected == plan["revision"], "Plan changed between jobs")
     state = args.state/plan["revision"]
     if args.action == "plan":
         campaign.atomic(args.out/"queue.json", plan)
+        numbers = plan.get("batchNumbers", list(range(1, len(plan["batches"])+1)))
+        selected = [n for n, batch in zip(numbers, plan["batches"]) if batch[0] in chosen]
+        logging.info("Original batches %s, %s sectors", selected, len(chosen))
+        campaign.atomic(args.out/"selection.json", {"plan": plan["revision"], "batches": selected,
+                                                   "sectors": chosen, "maxSelections": args.limit*len(chosen)})
         return
     if args.action == "scan":
         require(0 <= args.shard < args.shards <= 8, "Invalid shard")
@@ -286,9 +300,11 @@ def arguments(argv=None):
     parser.add_argument("action", choices=["plan", "scan", "collect"])
     for name in ("world", "observations", "index", "state", "out", "cache"):
         parser.add_argument("--"+name, type=Path, required=True)
-    for name, default in (("limit", 24), ("pages", 48), ("first", 1), ("count", 1),
+    for name, default in (("limit", 24), ("pages", 48), ("first", 1),
                           ("shard", 0), ("shards", 1), ("ai-frames", 0)):
         parser.add_argument("--"+name, type=int, default=default)
+    parser.add_argument("--continue-campaign", action="store_true")
+    parser.add_argument("--count", type=lambda v: v if v == "all" else int(v), default=1)
     parser.add_argument("--model", type=Path)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--expected")
