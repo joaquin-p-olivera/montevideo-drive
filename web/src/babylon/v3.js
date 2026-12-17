@@ -1,3 +1,4 @@
+import {profiles} from './profiles.js';
 import {buceo} from './pilot.js';
 import {poses,shot} from './look.js';
 import {benchmark,levels,route} from './stress.js';
@@ -6,7 +7,8 @@ import {results} from './measurement.js';
 const $=key=>document.querySelector(key);
 const params=new URLSearchParams(location.search);
 const test=params.has('test');
-const settings={ssr:params.get('ssr')!=='0',planar:params.get('plane')!=='0',
+const integral=params.get('renderer')==='integral';
+const settings={...(integral?{integral,night:params.has('night'),bounce:true,ao:true,aa:true,shadows:true,bloom:true}:{}),ssr:params.get('ssr')!=='0',planar:params.get('plane')!=='0',
   wet:params.get('wet')!=='0',graded:params.get('grade')!=='0'};
 const keys=new Set();
 const driveKeys=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space']);
@@ -20,11 +22,45 @@ async function run(){
   $('#variant').textContent='Ver Babylon v2';
   $('#switch').href='?renderer=three';
   $('#switch').textContent='Ver Three.js';
-  $('#driveLink').hidden=true;
+  if(integral){
+    document.body.classList.add('integral');
+    $('#variant').textContent='Comparar con v3';
+    $('#switch').hidden=true;
+    $('#driveLink').hidden=true;
+    $('#stress').textContent='Prueba completa · 2 min';
+  }
   $('#status span').textContent='Preparando Buceo y el tráfico…';
+  const start=performance.now();
   const sim=await buceo($('canvas'),settings);
   const {drive,engine}=sim;
-  const save=results(true);
+  const save=results(true,integral);
+  let manualLevel=1;
+  const options=['night','ao','bounce','shadows','bloom','aa'];
+  const apply=key=>{
+    settings[key]=!settings[key];
+    engine.style(settings);
+    place();
+  };
+  if(integral){
+    $('#options').hidden=false;
+    const names=['Noche','Oclusión','Rebote solar','Sombras','Bloom','Antialiasing'];
+    for(const [i,k] of options.entries()){
+      const button=document.createElement('button');
+      button.id=k;
+      button.textContent=names[i];
+      button.onclick=()=>change(()=>apply(k));
+      $('#effects').append(button);
+    }
+    for(const id of ['wet','plane','grade','ssr'])$('#effects').append($('#'+id));
+    for(const [i,p] of profiles.slice(0,4).entries()){
+      $('#population').add(new Option(p.name+' · '+p.cars+' autos · '+p.people+' peatones',i));
+    }
+    $('#population').value=manualLevel;
+    $('#population').onchange=e=>change(()=>{
+      manualLevel=Number(e.target.value);
+      sim.reset(manualLevel);
+    });
+  }
   let still=names[params.get('i')]!==undefined?Number(params.get('i')):-1;
   let busy=false,last=0,queued=false,paused=false,frames=0,mark=0;
   $('#engine').textContent=engine.name;
@@ -39,6 +75,10 @@ async function run(){
     for(const [id,k] of [['wet','wet'],['plane','planar'],['grade','graded'],['ssr','ssr']]){
       $('#'+id).ariaPressed=String(settings[k]&&(id!=='plane'||settings.wet));
     }
+    if(integral){
+      for(const k of options)$('#'+k).ariaPressed=String(settings[k]);
+      $('#bounce').disabled=settings.night;
+    }
     $('#plane').disabled=!settings.wet;
     $('#play').ariaPressed=String(still<0);
     Array.from($('#poses').children,(b,i)=>{b.ariaPressed=String(still===i);});
@@ -46,8 +86,13 @@ async function run(){
     const url=new URL(location.href);
     for(const [key,val] of Object.entries({wet:settings.wet,ssr:settings.ssr,grade:settings.graded,plane:settings.planar}))
       url.searchParams.set(key,+val);
-    url.searchParams.set('renderer','v2');
+    url.searchParams.set('renderer',integral?'v3':'v2');
     url.searchParams.set('i',still>=0&&still<4?still:0);
+    if(integral){
+      url.searchParams.delete('night');
+      if(still===4)url.searchParams.set('i','4');
+      if(still<0)url.searchParams.delete('i');
+    }
     $('#variant').href=url.href;
   }
   function draw(now){
@@ -79,7 +124,7 @@ async function run(){
   function lock(value){
     busy=value;
     keys.clear();
-    for(const n of document.querySelectorAll('header,footer,#lab'))n.inert=value;
+    for(const n of document.querySelectorAll('header,footer,#lab,#options'))n.inert=value;
   }
   async function change(fn){
     if(busy)return;
@@ -109,11 +154,12 @@ async function run(){
   }
   $('#wet').onclick=()=>change(()=>engine.wet(settings.wet=!settings.wet));
   $('#plane').onclick=()=>change(()=>engine.planar(settings.planar=!settings.planar));
-  $('#grade').onclick=()=>change(()=>engine.grade(settings.graded=!settings.graded));
-  $('#ssr').onclick=()=>{engine.ssr(settings.ssr=!settings.ssr);controls();schedule();};
+  $('#grade').onclick=()=>change(()=>integral?apply('graded'):engine.grade(settings.graded=!settings.graded));
+  $('#ssr').onclick=()=>{if(integral)return change(()=>apply('ssr'));engine.ssr(settings.ssr=!settings.ssr);controls();schedule();};
   document.addEventListener('keydown',e=>{
     if(busy||$('dialog').open||e.metaKey||e.ctrlKey||e.altKey)return;
     if(e.code==='KeyH'&&!e.repeat)document.body.classList.toggle('clean');
+    if(integral&&e.code==='KeyN'&&!e.repeat)change(()=>apply('night'));
     if(e.code==='KeyP'&&!e.repeat)pause();
     if(e.code==='KeyR'&&!e.repeat)reset();
     if(!driveKeys.has(e.code))return;
@@ -135,19 +181,25 @@ async function run(){
     window.addEventListener('resize',cancel);
     document.addEventListener('visibilitychange',cancel);
     document.addEventListener('keydown',escape);
+    if(integral)document.body.classList.add('testing');
     progress.hidden=false;
     const rows=[];
     try{
-      if(fixed)engine.resolution(true);
-      for(const level of fixed?[0,1,2]:[1]){
-        progress.textContent=levels[level]+' · Preparando…';
-        const row=await benchmark(sim,level,{...settings,planar:settings.planar&&settings.wet},
-          (i,t)=>{progress.textContent=levels[i]+' · '+t+' s · Esc cancela';},controller.signal);
+      const sequence=fixed?(integral?[0,1,2,3,4]:[0,1,2]):[manualLevel];
+      for(const level of sequence){
+        const profile=profiles[level];
+        const label=integral?profile.name+(fixed?' · '+profile.height+'p':''):levels[level];
+        progress.textContent=label+' · Preparando…';
+        if(fixed)engine.resolution(true,profile.width,profile.height);
+        const row=await benchmark(sim,level,{...settings,...(integral?{fixed,loadMs}:{}),
+          planar:settings.planar&&settings.wet},
+          (i,t)=>{progress.textContent=label+' · '+t+' s · Esc cancela';},controller.signal);
         rows.push(row);
       }
       save(rows);
       progress.hidden=true;
     }catch(error){
+      if(integral&&rows.length)save(rows);
       progress.textContent=error.message;
       setTimeout(()=>{if(!busy)progress.hidden=true;},5200);
     }finally{
@@ -156,13 +208,15 @@ async function run(){
       document.removeEventListener('keydown',escape);
       if(fixed)engine.resolution(false);
       lock(false);
-      sim.reset(1);
+      document.body.classList.remove('testing');
+      sim.reset(manualLevel);
       resume();
     }
     return rows;
   }
   place();
   await engine.present();
+  const loadMs=Math.round(performance.now()-start);
   $('#status').hidden=true;
   $('#measure').disabled=false;
   $('#measure').onclick=()=>measure(false);
@@ -177,6 +231,13 @@ async function run(){
           advance(t);
         }else engine.setPose(i===4?more:shot(i,t));
         engine.draw();await next();await next();
+        return sim.stats();
+      },
+      async option(name){
+        if(name==='wet')engine.wet(settings.wet=!settings.wet);
+        else if(name==='planar')engine.planar(settings.planar=!settings.planar);
+        else {settings[name]=!settings[name];engine.style(settings);}
+        await engine.present();
         return sim.stats();
       },
       async load(level){
