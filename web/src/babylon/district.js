@@ -246,7 +246,7 @@ export async function district(enhanced=false,pilot=null){
   flattenSetbacks(city,ground);
   gradeVerge(details,ground);
   const {add,finish}=batcher(!!pilot);
-  if(pilot)pilot.neighborhood(city,ground,details,add,280);
+  if(pilot)pilot.facades=pilot.neighborhood(city,ground,details,add,280);
   cityLayers(solanoWalk(city,ground),ground,add,enhanced,pilot);
   const signals=new TrafficLights(props.lights,city.arrays,ground);
   signals.update(0);

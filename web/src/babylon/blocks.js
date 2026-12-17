@@ -1,0 +1,159 @@
+import {Mesh,VertexData,PBRMaterial,Color3,TransformNode,Quaternion,Vector3,Plane} from '@babylonjs/core';
+import {Quaternion as Rotor,Euler} from 'three';
+
+// The surveyed geometry uses Three's column-major right handed transforms.
+// A single copy of each crown, trunk and floor is shared across all its sites.
+function templates(scene,instances,texture){
+  const groups=[];
+  for(const source of instances){
+    const tree=source.name.startsWith('tree-'), leaves=source.name==='tree-crowns';
+    const glass=source.name==='More Buceo panels';
+    const geo=source.geometry;
+    const mesh=new Mesh(source.name,scene);
+    const data=new VertexData();
+    const {position,normal,uv,color}=geo.attributes;
+    data.positions=position.array;
+    data.normals=normal.array;
+    data.indices=geo.index?.array??Uint32Array.from({length:position.count},(_,i)=>i);
+    if(uv)data.uvs=uv.array;
+    if(color){
+      const rgba=new Float32Array(position.count*4);
+      for(let i=0;i<position.count;i++)rgba.set([color.getX(i),color.getY(i),color.getZ(i),1],4*i);
+      data.colors=rgba;
+    }
+    data.applyToMesh(mesh);
+    const mat=mesh.material=new PBRMaterial(source.name,scene);
+    const c=source.material.color;
+    mat.albedoColor=new Color3(c.r,c.g,c.b);
+    mat.metallic=source.material.metalness??0;
+    mat.roughness=source.material.roughness??.8;
+    mat.backFaceCulling=false;
+    if(source.material.map)mat.albedoTexture=texture(source.material.map.image);
+    if(leaves){
+      mat.albedoTexture.hasAlpha=true;
+      mat.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHATEST;
+      mat.alphaCutOff=.36;
+    }
+    if(glass){mat.alpha=.52;mat.needDepthPrePass=true;}
+    mesh.receiveShadows=true;
+    const matrices=new Float32Array(source.count*16);
+    const tint=source.instanceColor&&new Float32Array(source.count*4);
+    mesh.thinInstanceSetBuffer('matrix',matrices,16,false);
+    if(tint)mesh.thinInstanceSetBuffer('color',tint,4,false);
+    const lod=source.userData.instanceLOD;
+    function select(x,y,reach){
+      const src=source.instanceMatrix.array;
+      let count=0;
+      for(let i=0;i<source.count;i++){
+        const j=16*i;
+        if(tree){
+          const d2=(src[j+12]-x)**2+(-src[j+14]-y)**2;
+          if(d2>reach**2||lod.near!==(d2<lod.distance**2))continue;
+        }
+        matrices.set(src.subarray(j,j+16),16*count);
+        matrices[count*16+12]+=116;
+        matrices[count*16+13]-=15;
+        matrices[count*16+14]+=188;
+        if(tint){
+          tint.set(source.instanceColor.array.subarray(i*3,i*3+3),count*4);
+          tint[count*4+3]=1;
+        }
+        count++;
+      }
+      mesh.setEnabled(count>0);
+      mesh.thinInstanceCount=count;
+      if(count){
+        mesh.thinInstanceBufferUpdated('matrix');
+        if(tint)mesh.thinInstanceBufferUpdated('color');
+        mesh.thinInstanceRefreshBoundingInfo();
+      }
+      return count;
+    }
+    groups.push({mesh,tree,leaves,select,near:lod?.near});
+  }
+  return groups;
+}
+
+export function rig(scene,pilot,texture){
+  const {instances,start}=pilot;
+  const plants=templates(scene,instances,texture);
+  const chassis=new TransformNode('Player',scene);
+  const rotation=new Rotor(),angles=new Euler();
+  chassis.rotationQuaternion=Quaternion.Identity();
+  const wheels=[];
+  for(const axle of [-1,1])for(const side of [-1,1]){
+    const node=new TransformNode('Axle',scene);
+    node.parent=chassis;
+    node.position.set(axle*start.axles[0],start.radius,side*start.axles[1]);
+    wheels.push({node,axle,side});
+  }
+  function parent(mesh){
+    if(mesh.name==='wheel'||mesh.name==='hub'){
+      wheels.forEach(({node},i)=>{
+        const part=i?mesh.createInstance(mesh.name+i):mesh;
+        part.parent=node;
+      });
+    }else mesh.parent=chassis;
+  }
+  let lastX=Infinity,lastY=Infinity,lastLevel,near,far;
+  const up=new Vector3();
+  const floor=Plane.FromPositionAndNormal(Vector3.Zero(),Vector3.Down());
+  function place(player,clock,level){
+    const {x,y,z,roll,heading,pitch,steer,distance}=player;
+    chassis.position.set(x+116,z-15,188-y);
+    rotation.setFromEuler(angles.set(roll,heading,pitch,'YZX'));
+    chassis.rotationQuaternion.set(rotation.x,rotation.y,rotation.z,rotation.w);
+    for(const {node,side,axle} of wheels){
+      node.rotation.y=(axle>0?steer*.43:0)+(side<0?Math.PI:0);
+      node.rotation.z=-side*distance/start.radius;
+    }
+    Vector3.Down().rotateByQuaternionToRef(chassis.rotationQuaternion,up);
+    floor.normal.copyFrom(up);
+    floor.d=-Vector3.Dot(up,chassis.position);
+    const refresh=lastLevel!==level||(x-lastX)**2+(y-lastY)**2>=9;
+    if(refresh){
+      lastX=x;lastY=y;lastLevel=level;near=far=0;
+      for(const p of plants){
+        const count=p.select(x,y,[100,148,204][level]);
+        if(p.leaves){if(p.near)near+=count;else far+=count;}
+      }
+    }
+    for(let i=0;i<plants.length;i++){
+      const p=plants[i];
+      if(p.leaves){
+        const phase=Math.floor(i/2)*2.3;
+        p.mesh.position.x=.042*Math.sin(clock*1.4+phase)+.015*Math.sin(clock*3.6+phase);
+        p.mesh.position.z=.026*Math.cos(clock*1.71+phase);
+      }
+    }
+    return refresh;
+  }
+  return {place,parent,floor,center:chassis.position,stats:()=>({nearTrees:near,farTrees:far})};
+}
+
+export function visibility(scene,staticMeshes,shadow,mirror){
+  const tiles=staticMeshes.map(mesh=>{
+    mesh.freezeWorldMatrix();
+    return {mesh,box:mesh.getBoundingInfo().boundingBox};
+  });
+  const reflection=scene.meshes.filter(m=>!['ground','road','road_concrete','contact','mark','npc-contact'].includes(m.name)
+    &&!m.name.startsWith('npc-lamp')&&!m.name.startsWith('hub'));
+  const casters=shadow.getShadowMap().renderList.slice();
+  const byMesh=new Map(tiles.map(t=>[t.mesh,t.box]));
+  const distance=(box,x,z)=>Math.hypot(Math.max(0,box.minimumWorld.x-x,x-box.maximumWorld.x),
+    Math.max(0,box.minimumWorld.z-z,z-box.maximumWorld.z));
+  let active=0;
+  function select(center,level){
+    const range=[105,157,218][level],{x,z}=center;
+    active=0;
+    for(const {mesh,box} of tiles){
+      const d=distance(box,x,z);
+      mesh.setEnabled(d<=range);
+      if(d<=range)active++;
+    }
+    const local=(mesh,r)=>!byMesh.has(mesh)||distance(byMesh.get(mesh),x,z)<r;
+    shadow.getShadowMap().renderList=casters.filter(m=>local(m,52));
+    mirror.renderList=reflection.filter(m=>local(m,[39,63,95][level]));
+  }
+  return {select,stats:()=>({tiles:tiles.length,activeTiles:active})};
+}

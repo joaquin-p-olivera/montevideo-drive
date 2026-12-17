@@ -1,7 +1,7 @@
 import {MirrorTexture,Plane,Texture,Vector3} from '@babylonjs/core';
 import {rainField} from './rain-field.js';
 
-export function rainfall(scene,roads,center,down,texture){
+export function rainfall(scene,roads,center,down,texture,pilot){
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=512;
   canvas.getContext('2d').putImageData(new ImageData(rainField(),512,512),0,0);
@@ -13,7 +13,11 @@ export function rainfall(scene,roads,center,down,texture){
   // the viewport. Fit a local plane at the sedan, not the entire city.
   const mirror=new MirrorTexture('Rivera',{width:640,height:360},scene,true);
   mirror.mirrorPlane=Plane.FromPositionAndNormal(Vector3.FromArray(center),Vector3.FromArray(down));
-  mirror.level=.92;
+  mirror.level=pilot ? .84:.92;
+  if(pilot){
+    pilot.mirror=mirror;
+    mirror.mirrorPlane=pilot.rig.floor;
+  }
   mirror.renderList=scene.meshes.filter(m=>!['road','road_concrete','ground','contact','mark'].includes(m.name));
   for(const {mat} of roads){
     mat.useRoughnessFromMetallicTextureAlpha=false;
