@@ -4,9 +4,9 @@
   "private": true,
   "description": "Browser viewer for the Montevideo Drive city model (three.js)",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --format=iife --define:import.meta.url=location.href --target=es2020 --outfile=public/app.js",
-    "postbuild": "node tools/coverage.mjs && node tools/transcoder.mjs && npm run build:viability && npm run build:corredor",
-    "watch": "esbuild src/main.js --bundle --format=iife --define:import.meta.url=location.href --target=es2020 --outfile=public/app.js --watch",
+    "build": "esbuild src/main.js --define:__SCENE_LAB__=false --bundle --minify --format=iife --define:import.meta.url=location.href --target=es2020 --outfile=public/app.js",
+    "postbuild": "node tools/coverage.mjs && node tools/transcoder.mjs && npm run build:viability && npm run build:corredor && npm run build:scene",
+    "watch": "esbuild src/main.js --define:__SCENE_LAB__=false --bundle --format=iife --define:import.meta.url=location.href --target=es2020 --outfile=public/app.js --watch",
     "serve": "python3 -m http.server 8765 --directory public",
     "screenshots": "python3 tools/screenshots.py",
     "prewatch": "npm run build:pilot && node tools/transcoder.mjs",
@@ -15,7 +15,8 @@
     "build:babylon": "node tools/babylon/build.mjs",
     "build:traffic": "node tools/build-traffic.mjs --required",
     "build:viability": "esbuild src/viability/main.js --bundle --minify --format=esm --target=es2020 --outfile=public/viability.js",
-    "build:corredor": "esbuild src/corridor/main.js --bundle --minify --format=esm --define:import.meta.url=location.href --target=es2022 --outfile=public/corredor.js"
+    "build:corredor": "esbuild src/corridor/main.js --bundle --minify --format=esm --define:import.meta.url=location.href --target=es2022 --outfile=public/corredor.js",
+    "build:scene": "node tools/scene-lab/build.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "9.40.0",

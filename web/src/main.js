@@ -69,9 +69,14 @@ const ASSETS = './assets';
 const BUILD_ID = window.BUILD_ID || 'dev';
 const withVersion = (url) => `${url}?v=${BUILD_ID}`;
 const params = new URLSearchParams(location.search);
+const sceneLab = typeof __SCENE_LAB__ !== 'undefined' && __SCENE_LAB__;
+if (sceneLab) {
+  params.set('quality','ultra');
+  if (!params.has('hour')) params.set('hour','16');
+}
 const TEST_MODE = params.has('test');
 const IS_MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
-const save = IS_MOBILE || TEST_MODE ? null : createGameSave(params);
+const save = sceneLab || IS_MOBILE || TEST_MODE ? null : createGameSave(params);
 applyPreferences(params, save?.saved);
 const QUALITY = gameQuality(params, IS_MOBILE);
 const qualityName = {low:'Baja', medium:'Media', high:'Alta', ultra:'Ultra'}[QUALITY];
@@ -489,6 +494,11 @@ async function main() {
     const { riveraLab } = await import("./rivera-lab/index.js");
     lab = await riveraLab(scene,params,look);
   }
+  let study;
+  if (typeof __SCENE_LAB__ !== 'undefined' && __SCENE_LAB__ && ULTRA) {
+    const { prepare } = await import('./scene-lab/index.js');
+    study = await prepare({scene, ground, renderer, params, sky: atmosphere.sky, parkedModels, version: BUILD_ID, night: uniforms.uNight});
+  }
   const reflectRain=ULTRA && rainMirror(scene,camera,ground,
     scene.children.filter(o=>o!==sea && o!==closeSun && o!==terrainMesh));
   attachFog(scene);
@@ -516,6 +526,7 @@ async function main() {
   const light=ULTRA && !params.has('direct') ? urbanLight(camera,gtao,params,look.radiance) : null;
   if(light) composer.addPass(light.hdr);
   if(light && lab) lab(composer,light,ground,roadUniforms.uWet);
+  study?.lighting({composer, light, gtao, wet:roadUniforms.uWet});
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.3, 0.6, 0.9);
   // A single invalid HDR sample can spread to the entire frame through
   // the bloom mip chain. Reject it at half resolution before the first blur.
@@ -532,6 +543,7 @@ async function main() {
   const grade = new ShaderPass(GradeShader);
   if (ULTRA) grade.uniforms.uFilm.value=filmLUT();
   composer.addPass(grade);
+  study?.finish(composer);
   for(const pass of light?.passes || []) composer.addPass(pass);
   const smaa = compactSMAA(new SMAAPass(), DESKTOP && !IS_MOBILE && params.get('compactSmaa') !== '0');
   if (ULTRA && !IS_MOBILE) daylightDetail(smaa, uniforms.uNight, {
@@ -603,6 +615,7 @@ async function main() {
   function setHour(h) {
     currentHour=h;
     atmosphere.setHour(h);
+    study?.sun(atmosphere);
     car.wet = atmosphere.climate.rain;
     light?.reset();
     clouds.visible=!ULTRA || atmosphere.night>.98;
@@ -853,6 +866,7 @@ async function main() {
   }
 
   if (save?.saved) restore(save.saved);
+  study?.start(drone, camera, TEST_MODE ? frame : null);
 
   function frame(dt, wallDt=dt) {
     const timing=statsPanel.enabled;

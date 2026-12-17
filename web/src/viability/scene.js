@@ -129,7 +129,7 @@ export function populate(scene, city, trees, maps) {
   grove(scene, trees);
 }
 
-export async function createScene({canvas, backend, stage = 'A', signal, onProgress = () => {}}) {
+export async function createScene({canvas, backend, stage = 'A', signal, onProgress = () => {}, prepare}) {
   const level = stages.findIndex(([id]) => id === stage);
   if (level < 0) throw Error('Etapa desconocida');
   const options = {canvas, antialias:false, alpha:false};
@@ -183,6 +183,7 @@ export async function createScene({canvas, backend, stage = 'A', signal, onProgr
     signal?.throwIfAborted();
     const city = decodeCity(JSON.parse(decode(manifest)), decode(encoded));
     const detail = JSON.parse(decode(props));
+    prepare?.({scene,city,camera});
     populate(scene, city, detail.trees, maps);
     setPose(camera, 0);
     const context = {scene,city,props:detail,maps,camera,renderer,backend};
