@@ -28,19 +28,33 @@ export function roadPoint(u,v,h) {
 }
 const id=new T.Matrix4(), white=new T.Color(0xffffff);
 const p=new T.Vector3(),n=new T.Vector3(),c=new T.Color(),rotation=new T.Matrix3();
-function batcher(){
+function batcher(tiled=false){
   const groups=new Map();
   function add(kind,g,m=id,tint=white,map=null,r=0,tile=0) {
-    if(!groups.has(kind)) groups.set(kind,{kind,map,positions:[],normals:[],colors:[],uv:[],indices:[]});
-    const b=groups.get(kind);
+    // Bucket triangles by their first vertex. Keep long edges intact and
+    // let Babylon bound the real geometry rather than assuming a cell size.
+    const split=tiled&&kind!=='sky'&&!kind.startsWith('atlas');
+    const batches=new Map();
+    function batch(key){
+      if(!groups.has(key))groups.set(key,{kind,map,positions:[],normals:[],colors:[],uv:[],indices:[]});
+      const entry={b:groups.get(key),ids:new Map()};
+      batches.set(key,entry);
+      return entry;
+    }
     const {position,normal,color,uv}=g.attributes;
     const index=g.index?.array;
     const count=index?.length??position.count;
-    const ids=new Map();
+
     rotation.getNormalMatrix(m);
     for(let j=0;j<count;j+=3){
       const first=index?index[j]:j;
       if(r && !inside(position.getX(first),position.getZ(first),r)) continue;
+      let key=kind;
+      if(split){
+        p.fromBufferAttribute(position,first).applyMatrix4(m);
+        key+=':'+Math.round((p.x+108)/84)+':'+Math.round((p.z+191)/84);
+      }
+      const {b,ids}=batches.get(key)||batch(key);
       for(let k=0;k<3;k++){
         const i=index?index[j+k]:j+k;
         let out=ids.get(i);
@@ -73,14 +87,16 @@ function batcher(){
   return {add,finish};
 }
 
-function cityLayers(city,ground,add,enhanced) {
+function cityLayers(city,ground,add,enhanced,pilot) {
   const a=city.arrays;
   for(const kind of ['wall','roof','sidewalk','curb','road','road_concrete','mark']){
+    if(pilot&&kind==='wall')continue;
     const g=new T.BufferGeometry();
     const src=kind==='road_concrete'?'road':kind;
     const pos=new T.BufferAttribute(a[src+'_pos'].slice(),3);
     g.setAttribute('position',pos);
-    const index=a[kind+'_idx'];
+    let index=a[kind+'_idx'];
+    if(pilot&&kind==='roof'&&city.moreAccess)index=index.filter((_,i)=>!city.moreAccess.roofs.has(i-i%3));
     if(index)g.setIndex(new T.BufferAttribute(['curb','wall','roof'].includes(kind)?index:faceUp(pos.array,index),1));
     if(kind==='wall'||kind==='mark'){
       const color=new T.Float32BufferAttribute(new Float32Array(pos.count*3),3);
@@ -118,17 +134,17 @@ function cityLayers(city,ground,add,enhanced) {
       }
       continue;
     }
-    add(kind,g,id,white,null,kind==='wall'||kind==='roof'?165:104,kind==='sidewalk'?1.85:3);
+    add(kind,g,id,white,null,pilot?(kind==='roof'?280:240):kind==='wall'||kind==='roof'?165:104,kind==='sidewalk'?1.85:3);
   }
   const {nx,ny,cell,sink}=city.grid;
   const plane=new T.PlaneGeometry((nx-1)*cell,(ny-1)*cell,nx-1,ny-1).rotateX(-Math.PI/2);
   const pos=plane.attributes.position;
   for(let i=0;i<pos.count;i++) pos.setY(i,ground.height[i]-(ground.flags[i]&1?sink:0)-.015);
   plane.computeVertexNormals();
-  add('ground',plane,id,white,null,120,1.85);
+  add('ground',plane,id,white,null,pilot?248:120,1.85);
 }
 
-function survey(parts,add,enhanced){
+function survey(parts,add,enhanced,pilot){
   if(enhanced)retail(parts,add);
   let counter=0;
   const m=new T.Matrix4(),tint=new T.Color();
@@ -156,13 +172,13 @@ function survey(parts,add,enhanced){
       label==='Farmashop columns'?'columns':g.attributes.exposedGlass?'window':
       mat.transparent && mat.opacity<.6?'window':mat.metalness>.25?'metal':'paint';
     if(!mesh.isInstancedMesh){
-      add(category,g,mesh.matrix,mat.color||white,atlas?map:null,85);
+      add(category,g,mesh.matrix,mat.color||white,atlas?map:null,pilot?218:85);
       continue;
     }
     for(let i=0;i<mesh.count;i++){
       mesh.getMatrixAt(i,m);
       const [x,,z]=m.elements.slice(12,15);
-      if(!inside(x,z,64))continue;
+      if(!inside(x,z,pilot?212:64))continue;
       tint.copy(mat.color||white);
       if(mesh.instanceColor) mesh.getColorAt(i,tint);
       const finish=g.attributes.finishData?.getX(i);
@@ -192,25 +208,32 @@ function contactMask({contact,axles}){
   return canvas;
 }
 
-async function car(add,ground,enhanced){
+async function car(add,ground,enhanced,pilot){
   const gltf=await new GLTFLoader().loadAsync('./models/buceo/sedan-player.glb');
-  const model=unpackCar(gltf.scene,'sedan',false);
+  const model=unpackCar(gltf.scene,'sedan',!!pilot);
   const [dx,,dz]=roadPoint(2,1.65,0);
   const x=origin[0]+dx,y=-origin[2]-dz;
   const {pitch,roll,z}=wheelPose(ground,x,y,.559,model.axles);
   const m=new T.Matrix4().makeRotationFromEuler(new T.Euler(roll,.559,pitch,'YZX')).setPosition(x,z,-y);
+  const down=new T.Vector3(0,-1,0).transformDirection(m).toArray();
+  if(pilot){
+    // Keep the car in model space. Its parent and four hubs move independently.
+    m.makeTranslation(...origin);
+    add('wheel',model.running.wheel,m);
+    pilot.start={x,y,heading:.559,axles:model.axles,radius:model.running.radius};
+  }
   for(const key of ['paint','body','front','rear','glass'])add('car-'+key,model[key],m);
   add('contact',model.contact,m,white,contactMask(model));
-  if(enhanced)sedan(model,add,m);
+  if(enhanced)sedan(model,add,m,!!pilot);
   const atlas={};
   preparePlates(atlas);
   const uv=model.plate.attributes.uv;
   for(let i=0;i<uv.count;i++)uv.setXY(i,(.018+.964*uv.getX(i))/8,(15.018+.964*uv.getY(i))/16);
   add('car-plate',model.plate,m,white,atlas.map.image);
-  return {center:[dx,z-origin[1],dz],down:new T.Vector3(0,-1,0).transformDirection(m).toArray()};
+  return {center:[dx,z-origin[1],dz],down};
 }
 
-export async function district(enhanced=false){
+export async function district(enhanced=false,pilot=null){
   const read=async (name,json=true)=>{
     const response=await fetch('./assets/'+name);
     if(!response.ok) throw Error(name);
@@ -222,8 +245,9 @@ export async function district(enhanced=false){
   const details=solanoDetails(city,ground);
   flattenSetbacks(city,ground);
   gradeVerge(details,ground);
-  const {add,finish}=batcher();
-  cityLayers(solanoWalk(city,ground),ground,add,enhanced);
+  const {add,finish}=batcher(!!pilot);
+  if(pilot)pilot.neighborhood(city,ground,details,add,280);
+  cityLayers(solanoWalk(city,ground),ground,add,enhanced,pilot);
   const signals=new TrafficLights(props.lights,city.arrays,ground);
   signals.update(0);
   const trees=buildTrees(pruneTrees(props.trees,signals.items),props.species,{...tree,terminal:true},'summer');
@@ -231,19 +255,29 @@ export async function district(enhanced=false){
     ...buildBalconies(city,verdiWalls(details)).children.filter(m=>m.isInstancedMesh),
     ...buildPalms(riveraPalms(details,ground,props.palms))
   ]:[];
-  survey([...details,...signals.meshes,...buildLamps(props.lamps,ground).meshes,...buildFurniture(props.furniture),...trees,...context],add,enhanced);
+  const parts=[...details,...signals.meshes,...buildLamps(props.lamps,ground).meshes,...buildFurniture(props.furniture),...trees,...context];
+  if(pilot){
+    Object.assign(pilot,{city,ground,props,signals,instances:[]});
+    for(const mesh of parts){
+      if(mesh.name.startsWith('More Buceo ')||trees.includes(mesh))pilot.instances.push(mesh);
+    }
+  }
+  survey(pilot?parts.filter(m=>!signals.lamps.includes(m)&&!pilot.instances.includes(m)):parts,add,enhanced,pilot);
   const links=buildCables(props.cables).geometry.attributes.position;
   const rod=new T.CylinderGeometry(.017,.017,1,5);
   const u=new T.Vector3(0,1,0);
   for(let i=0;i<links.count;i+=2){
-    if(!inside(links.getX(i),links.getZ(i),58))continue;
+    if(!inside(links.getX(i),links.getZ(i),pilot?199:58))continue;
     const a=new T.Vector3().fromBufferAttribute(links,i), b=new T.Vector3().fromBufferAttribute(links,i+1);
     const len=a.distanceTo(b);
     const q=new T.Quaternion().setFromUnitVectors(u,b.clone().sub(a).normalize());
     add('wire',rod,new T.Matrix4().compose(a.lerp(b,.5),q,new T.Vector3(1,len,1)));
   }
-  const {center,down}=await car(add,ground,enhanced);
+  const vehicle=pilot?batcher():{add};
+  const {center,down}=await car(vehicle.add,ground,enhanced,pilot);
   const dome=new T.SphereGeometry(275,64,32);
   add('sky',dome,new T.Matrix4().makeTranslation(...origin),white,clouds());
-  return {groups:finish(),center,down};
+  const groups=finish();
+  if(pilot)for(const g of vehicle.finish())groups.push({...g,player:true});
+  return {groups,center,down,pilot};
 }
