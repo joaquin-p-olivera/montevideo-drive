@@ -1,3 +1,4 @@
+import {Texture} from '@babylonjs/core';
 import {pavementField} from './rain-field.js';
 
 // The Babylon adapter projects streets in 3 m UVs and sidewalks in 1.85 m.
@@ -30,6 +31,7 @@ function upload(texture,ctx,scale,linear){
   const map=texture(ctx.canvas);
   ctx.canvas.width=0;
   map.gammaSpace=!linear;
+  map.wrapU=map.wrapV=Texture.WRAP_ADDRESSMODE;
   map.uScale=map.vScale=scale;
   return map;
 }

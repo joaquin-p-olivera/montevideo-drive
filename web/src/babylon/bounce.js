@@ -57,7 +57,7 @@ export function indirect(scene,pilot,materials){
   const surfaces=[...receivers].map(k=>materials.get(k)).filter(Boolean);
   function set(dark,enabled){
     const tex=dark?night:day;
-    tex.level=dark?.215:enabled?.074:0;
+    tex.level=dark?.10:enabled?.038:0;
     for(const mat of surfaces)mat.lightmapTexture=tex;
   }
   return {set,heads};

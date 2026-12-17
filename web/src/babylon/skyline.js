@@ -54,7 +54,7 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
     if(['display','shop-recess','tower','residential-pane'].includes(kind)||kind.startsWith('atlas')){
       if(!mat.albedoTexture)continue;
       mat.emissiveTexture=mat.albedoTexture;
-      windows.push([mat,mat.emissiveColor.clone(),kind==='tower'?.056:kind==='residential-pane'?.11:.66]);
+      windows.push([mat,mat.emissiveColor.clone(),kind==='tower'?.056:kind==='residential-pane'?.15:.76]);
     }
   }
   let attached=true;
@@ -69,13 +69,13 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
     }
     image.vignetteEnabled=s.graded;
     scene.shadowsEnabled=s.shadows;
-    scene.environmentIntensity=dark?.145:.78;
+    scene.environmentIntensity=dark?.21:.78;
     scene.fogColor.set(...(dark?[.028,.046,.095]:[.60,.697,.794]));
     scene.fogDensity=dark?.0086:.00445;
     sky.albedoColor.set(...(dark?[.009,.019,.058]:[.86,.93,1.04]));
-    light.intensity=dark?.21:5.12;
+    light.intensity=dark?.27:5.12;
     light.diffuse.set(...(dark?[.45,.58,1]:[1,.917,.806]));
-    fill.intensity=dark?.16:.47;
+    fill.intensity=dark?.22:.47;
     fill.groundColor.set(...(dark?[.15,.2,.32]:[.52,.385,.27]));
     // Attaching a pass appends it to the camera chain. Invalidate the
     // downstream passes as well to keep AO → SSR → lens ordering.

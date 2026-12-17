@@ -90,7 +90,7 @@ export function assembleHero(model,scene,pilot,shadow){
   });
   function night(on){
     lights.front.emissiveColor.set(...(on?[1.34,1.55,1.8]:[.23,.255,.29]));
-    lights.rear.emissiveColor.set(...(on?[1.48,.019,.004]:[.56,.006,.003]));
+    lights.rear.emissiveColor.set(...(on?[.91,.013,.003]:[.17,.003,.002]));
   }
   night(false);
   pilot.hero={night,triangles};
