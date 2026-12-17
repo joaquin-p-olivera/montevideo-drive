@@ -49,12 +49,29 @@ export function unpackCar(scene,type,player=false) {
   return model;
 }
 
+// Static hosting may serve GLBs without transport compression. The deploy
+// publishes lossless sidecars. A missing/corrupt sidecar must never hide a car.
+async function readModel(base,name,version,loader) {
+  const packed=globalThis.FLEET_FILES?.[name];
+  if(packed && typeof DecompressionStream!=='undefined') {
+    try {
+      const response=await fetch(base+'/buceo/'+packed);
+      if(!response.ok) throw Error('HTTP '+response.status);
+      const bytes=response.body.pipeThrough(new DecompressionStream('gzip'));
+      return await loader.parseAsync(await new Response(bytes).arrayBuffer(),'');
+    } catch(error) {
+      console.warn('[cars] retrying uncompressed',name,error);
+    }
+  }
+  return loader.loadAsync(base+'/buceo/'+name+'?v='+encodeURIComponent(version));
+}
+
 export async function loadCoachwork(base,selected,version,loader=new GLTFLoader()) {
   const models={};
   async function load(type,level) {
-    const file=base+'/buceo/'+type+'-'+level+'.glb?v='+encodeURIComponent(version);
+    const file=type+'-'+level+'.glb';
     try {
-      const gltf=await loader.loadAsync(file);
+      const gltf=await readModel(base,file,version,loader);
       models[level==='player'?'player':type]=unpackCar(gltf.scene,type,level==='player');
     } catch(error) {
       console.warn('[cars] reverting to lower detail',file,error);
