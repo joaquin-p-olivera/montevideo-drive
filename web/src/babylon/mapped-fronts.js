@@ -2,7 +2,8 @@
 // their complete near streams before removing any original wall or door.
 import * as T from 'three';
 import {capAbove,fetchPanels,validateCuts} from '../panels.js';
-import {matchedElevations,verdiDetails} from '../solano.js';
+import {accessDetails} from './access-details.js';
+import {matchedElevations} from '../solano.js';
 import {panelTextures} from './facade-pbr.js';
 
 function roofReturns(city,panels){
@@ -87,7 +88,6 @@ export async function mappedFronts(city,ground,details,props,add){
   }
   if(baked)for(const stream of baked.streams)add(...stream);
   city.panelCuts=baked?.walls;
-  const records=verdiDetails(props.bdetails,details);
-  if(records)records.panelDoors=baked?.doors;
-  return {mappedPanels:baked?.count??0,panelTrianglesReplaced:baked?.walls.size??0};
+  const accesses=accessDetails(city,ground,details,props,add,baked?.doors);
+  return {...accesses,mappedPanels:baked?.count??0,panelTrianglesReplaced:baked?.walls.size??0};
 }

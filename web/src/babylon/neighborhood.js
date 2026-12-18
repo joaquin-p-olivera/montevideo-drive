@@ -78,7 +78,7 @@ function paneVertex(p,cell,u,v){
   return p;
 }
 
-function bays(face,kind,tint,b,left,right,start,end,front,distance,integral){
+function bays(face,kind,tint,b,left,right,start,end,front,distance,integral,accessMask){
   const [x,y,top,u]=left,[X,Y,other,U]=right;
   const length=Math.hypot(X-x,Y-y);
   const dx=(X-x)/length,dy=(Y-y)/length;
@@ -106,7 +106,7 @@ function bays(face,kind,tint,b,left,right,start,end,front,distance,integral){
     face('trim',limestone,vertex(s,z),vertex(t,z),vertex(t,z,lip),vertex(s,z,lip));
     rect('trim',limestone,s,t,z-.08,z,lip);
   };
-  let n=0,previous=Math.max(start,end);
+  let n=0,rows=0,previous=Math.max(start,end);
   const ceiling=Math.min(top,other);
   for(let level=0;level<=1+Math.floor((ceiling-base-ground)/floor);level++){
     const apartment=b[4]>0;
@@ -119,19 +119,25 @@ function bays(face,kind,tint,b,left,right,start,end,front,distance,integral){
     const count=Math.max(1,Math.round(length/(shop?4.5:apartment?3.3:3.4)));
     const bay=length/count;
     const margin=bay*(shop ? .07 : doors ? .11 : apartment ? .19 : .23);
-    face(kind,tint,vertex(0,n?previous:start),vertex(0,low),vertex(length,low),vertex(length,n?previous:end));
+    face(kind,tint,vertex(0,rows?previous:start),vertex(0,low),vertex(length,low),vertex(length,rows?previous:end));
     for(let k=0;k<count;k++){
       const s=k*bay+margin,t=(k+1)*bay-margin;
       rect(kind,tint,k*bay,s,low,high);
       rect(kind,tint,t,(k+1)*bay,low,high);
+      const mid=(s+t)*.5;
+      if(level===0&&accessMask?.(x+dx*mid,y+dy*mid,dx,dy,t-s,low,high)){
+        rect(kind,tint,s,t,low,high);
+        continue;
+      }
       const pane=(Math.floor(seed*495)+k+3*level)%glazing.length;
       opening(s,t,low,high,glazing[pane],(integral||distance<190)&&level<5,(pane+3*level+k)%8);
       n++;
     }
+    rows++;
     previous=high;
   }
-  if(n)face(kind,tint,vertex(0,previous),vertex(0,top),vertex(length,other),vertex(length,previous));
-  return n;
+  if(rows)face(kind,tint,vertex(0,previous),vertex(0,top),vertex(length,other),vertex(length,previous));
+  return {n,rows};
 }
 
 // Use the same measured chords and deck elevations as the curved balcony
@@ -232,10 +238,10 @@ export function neighborhood(city,ground,details,add,radius=280,integral=false){
     const length=Math.hypot(B[0]-A[0],B[1]-A[1]);
     if(!special&&!covered.has(id)&&front&&a.wall_front[i+3]===front&&
        (integral||distance<235)&&length>1.72&&strip(a,i)&&!city.moreAccess?.walls.has(i+3)&&!city.panelCuts?.has(i+3)){
-      const count=bays(face,kind,tint,b,A,B,point(5)[2],C[2],front,distance,integral);
-      if(count){
-        stats.recessedFronts++;
-        stats.openings+=count;
+      const {n,rows}=bays(face,kind,tint,b,A,B,point(5)[2],C[2],front,distance,integral,city.accessMask);
+      if(rows){
+        if(n)stats.recessedFronts++;
+        stats.openings+=n;
         i+=3;
         continue;
       }

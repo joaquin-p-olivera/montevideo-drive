@@ -18,7 +18,18 @@ export function finishFacade(mat,kind,texture,image){
     mat.metallic=mat.roughness=1;
     return;
   }
-  if(kind==='plinth'||kind==='wall'){
+  if(kind==='gate-bars'){
+    mat.albedoTexture.hasAlpha=true;
+    mat.transparencyMode=1;
+    mat.alphaCutOff=.5;
+    mat.metallic=.52;
+    mat.roughness=.48;
+  }else if(kind==='garage'){
+    mat.roughness=.54;
+    mat.metallic=.38;
+  }else if(kind==='hedge'||kind==='boundary'){
+    mat.roughness=.92;
+  }else if(kind==='plinth'||kind==='wall'){
     mat.metallicTexture=texture('./textures/concrete_pavement_rough_1k.jpg');
     mat.metallicTexture.gammaSpace=false;
     mat.useRoughnessFromMetallicTextureAlpha=false;
