@@ -1,3 +1,4 @@
+import {comparisons} from './effects.js';
 import {preferences,persist,driveSize} from './preferences.js';
 import {cadence} from './cadence.js';
 import {profiles} from './profiles.js';
@@ -35,7 +36,8 @@ async function run(){
   if(integral){
     document.body.classList.add('integral');
     $('#variant').textContent='Comparar con v3';
-    $('#switch').hidden=true;
+    $('#switch').href='./';
+    $('#switch').textContent='Juego estable';
     $('#driveLink').hidden=true;
     $('#stress').textContent='Prueba completa · 2 min';
   }
@@ -219,7 +221,7 @@ async function run(){
   document.addEventListener('visibilitychange',()=>{keys.clear();if(!busy)resume();});
   window.addEventListener('resize',()=>{if(!busy){resize();schedule();}});
   const progress=$('#progress');
-  async function measure(fixed,quality=false){
+  async function measure(fixed,quality=false,compare=false){
     if(busy)return;
     lock(true);
     const controller=new AbortController();
@@ -232,15 +234,32 @@ async function run(){
     progress.hidden=false;
     const rows=[];
     try{
-      const sequence=quality?[manualLevel]:fixed?(integral?[0,1,2,3,4]:[0,1,2]):[manualLevel];
-      for(const level of sequence){
+      const levelsToRun=fixed&&!quality?(integral?[0,1,2,3,4]:[0,1,2]):[manualLevel];
+      const sequence=compare?comparisons(settings).map(c=>({...c,level:manualLevel})):
+        levelsToRun.map(level=>({level,style:settings}));
+      const batch=Date.now();
+      if(quality||compare)engine.resolution(true,1920,1080);
+      for(const {level,style,name} of sequence){
         const profile=profiles[level];
-        const label=quality?profile.name+' · 1080p · 30 FPS':integral?profile.name+(fixed?' · '+profile.height+'p':''):levels[level];
+        let label=integral?profile.name:levels[level];
+        if(compare){
+          label=name+' · 1080p';
+          engine.planar(style.planar);
+          engine.style(style);
+        }else if(quality)label+=' · 1080p · 30 FPS';
+        else if(fixed){
+          label+=' · '+profile.height+'p';
+          engine.resolution(true,profile.width,profile.height);
+        }
         progress.textContent=label+' · Preparando…';
-        if(quality)engine.resolution(true,1920,1080);
-        else if(fixed)engine.resolution(true,profile.width,profile.height);
-        const row=await benchmark(sim,level,{...settings,...(integral?{fixed,loadMs,...(quality||!fixed?{population:{...population}}:{}),...(quality?{targetFps:30}:{})}:{}),
-          planar:settings.planar&&settings.wet},
+        const config={...style,planar:style.planar&&style.wet};
+        if(integral){
+          Object.assign(config,{fixed,loadMs,batch});
+          if(quality||!fixed)config.population={...population};
+          if(quality)config.targetFps=30;
+          if(compare)config.comparison=name;
+        }
+        const row=await benchmark(sim,level,config,
           (i,t)=>{progress.textContent=label+' · '+t+' s · Esc cancela';},controller.signal);
         rows.push(row);
       }
@@ -254,6 +273,10 @@ async function run(){
       window.removeEventListener('resize',cancel);
       document.removeEventListener('visibilitychange',cancel);
       document.removeEventListener('keydown',escape);
+      if(compare){
+        engine.planar(settings.planar);
+        engine.style(settings);
+      }
       resize();
       lock(false);
       document.body.classList.remove('testing');
@@ -273,6 +296,7 @@ async function run(){
   $('#measure').disabled=false;
   $('#measure').onclick=()=>measure(false);
   $('#stress').onclick=()=>measure(true);
+  if(integral)$('#effectTest').onclick=()=>measure(false,false,true);
   if(integral)$('#qualityTest').onclick=()=>measure(true,true);
   resume();
   if(test){
@@ -311,7 +335,7 @@ async function run(){
 }
 run().catch(error=>{
   console.error(error.stack||error);
-  $('#status span').textContent=error.message+' Podés volver a v2 o a Three.js.';
+  $('#status span').textContent=error.message+' Podés volver al juego estable.';
   document.body.classList.remove('clean');
   if(test)window.failed=true;
 });
