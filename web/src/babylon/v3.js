@@ -1,3 +1,6 @@
+import {comparisons} from './effects.js';
+import {preferences,persist,driveSize} from './preferences.js';
+import {cadence} from './cadence.js';
 import {profiles} from './profiles.js';
 import {buceo} from './pilot.js';
 import {poses,shot} from './look.js';
@@ -8,8 +11,16 @@ const $=key=>document.querySelector(key);
 const params=new URLSearchParams(location.search);
 const test=params.has('test');
 const integral=params.get('renderer')==='integral';
-const settings={...(integral?{integral,night:params.has('night'),storm:false,bounce:true,ao:true,aa:true,shadows:true,bloom:true}:{}),ssr:params.get('ssr')!=='0',planar:params.get('plane')!=='0',
+const settings={...(integral?{integral,night:params.has('night'),storm:false,bounce:true,ao:true,aa:true,shadows:true,bloom:true}:{}),ssr:integral?params.get('ssr')==='1':params.get('ssr')!=='0',planar:params.get('plane')!=='0',
   wet:params.get('wet')!=='0',graded:params.get('grade')!=='0'};
+const storage=()=>localStorage;
+const {cap:initialCap,height:initialHeight,level:initialLevel,cars,people,...effects}=preferences(integral&&!test?storage:()=>null);
+if(integral){
+  for(const [key,value] of Object.entries(effects)){
+    const param={graded:'grade',planar:'plane'}[key]??key;
+    if(!params.has(param))settings[key]=value;
+  }
+}
 const keys=new Set();
 const driveKeys=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space']);
 const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
@@ -25,7 +36,8 @@ async function run(){
   if(integral){
     document.body.classList.add('integral');
     $('#variant').textContent='Comparar con v3';
-    $('#switch').hidden=true;
+    $('#switch').href='./';
+    $('#switch').textContent='Juego estable';
     $('#driveLink').hidden=true;
     $('#stress').textContent='Prueba completa · 2 min';
   }
@@ -34,7 +46,18 @@ async function run(){
   const sim=await buceo($('canvas'),settings);
   const {drive,engine}=sim;
   const save=results(true,integral);
-  let manualLevel=1;
+  let manualLevel=initialLevel,height=initialHeight;
+  const limiter=cadence();
+  const population={cars,people};
+  let cap=integral?initialCap:0;
+  function remember(){
+    if(integral&&!test)persist(storage,{...settings,...population,level:manualLevel,height,cap});
+  }
+  function resize(){
+    if(!integral||!height){engine.resize();return;}
+    const canvas=$('canvas');
+    engine.resolution(true,...driveSize(canvas.clientWidth,canvas.clientHeight,height));
+  }
   const options=['night','storm','ao','bounce','shadows','bloom','aa'];
   const apply=key=>{
     settings[key]=!settings[key];
@@ -44,6 +67,17 @@ async function run(){
   };
   if(integral){
     $('#options').hidden=false;
+    $('#resolution').value=height;
+    $('#resolution').onchange=e=>change(()=>{
+      height=Number(e.target.value);
+      resize();
+    });
+    $('#cap').value=cap;
+    $('#cap').onchange=e=>{
+      cap=Number(e.target.value);
+      remember();
+      limiter.reset();
+    };
     const names=['Noche','Lluvia','Oclusión','Rebote solar','Sombras','Bloom','Antialiasing'];
     for(const [i,k] of options.entries()){
       const button=document.createElement('button');
@@ -53,13 +87,23 @@ async function run(){
       $('#effects').append(button);
     }
     for(const id of ['wet','plane','grade','ssr'])$('#effects').append($('#'+id));
+    for(const kind of ['cars','people']){
+      const select=$('#'+kind);
+      select.add(new Option('Según nivel',''));
+      for(const profile of profiles.slice(0,4))select.add(new Option(profile[kind],profile[kind]));
+      select.value=population[kind]??'';
+      select.onchange=()=>change(()=>{
+        population[kind]=Number(select.value)||undefined;
+        sim.reset(manualLevel,population);
+      });
+    }
     for(const [i,p] of profiles.slice(0,4).entries()){
-      $('#population').add(new Option(p.name+' · '+p.cars+' autos · '+p.people+' peatones',i));
+      $('#population').add(new Option(p.name+' · '+[105,157,218,260][i]+' m',i));
     }
     $('#population').value=manualLevel;
     $('#population').onchange=e=>change(()=>{
       manualLevel=Number(e.target.value);
-      sim.reset(manualLevel);
+      sim.reset(manualLevel,population);
     });
   }
   let still=names[params.get('i')]!==undefined?Number(params.get('i')):-1;
@@ -100,6 +144,7 @@ async function run(){
   function draw(now){
     queued=false;
     if(busy||document.hidden)return;
+    if(!paused&&!limiter.ready(now,cap)){schedule();return;}
     const dt=last?Math.min((now-last)/1000,.1):0;
     last=now;
     if(!paused)sim.step(dt,keys);
@@ -118,6 +163,7 @@ async function run(){
     if(!test&&!queued&&!busy){queued=true;requestAnimationFrame(draw);}
   }
   function resume(){
+    limiter.reset();
     last=frames=0;
     mark=performance.now();
     controls();
@@ -135,12 +181,13 @@ async function run(){
       fn();
       place();
       await engine.present();
+      remember();
     }finally{lock(false);resume();}
   }
   function reset(view=-1){
     keys.clear();
     still=view;
-    sim.reset();
+    sim.reset(manualLevel,population);
     paused=false;
     resume();
   }
@@ -164,7 +211,7 @@ async function run(){
     if(integral&&e.code==='KeyN'&&!e.repeat)change(()=>apply('night'));
     if(e.code==='KeyP'&&!e.repeat)pause();
     if(e.code==='KeyR'&&!e.repeat)reset();
-    if(!driveKeys.has(e.code))return;
+    if(!driveKeys.has(e.code)||(e.target.matches?.('select')&&e.code.startsWith('Arrow')))return;
     e.preventDefault();
     if(still>=0){still=-1;controls();}
     if(!paused)keys.add(e.code);
@@ -172,9 +219,9 @@ async function run(){
   window.addEventListener('keyup',e=>keys.delete(e.code));
   window.addEventListener('blur',()=>keys.clear());
   document.addEventListener('visibilitychange',()=>{keys.clear();if(!busy)resume();});
-  window.addEventListener('resize',()=>{if(!busy){engine.resize();schedule();}});
+  window.addEventListener('resize',()=>{if(!busy){resize();schedule();}});
   const progress=$('#progress');
-  async function measure(fixed){
+  async function measure(fixed,quality=false,compare=false){
     if(busy)return;
     lock(true);
     const controller=new AbortController();
@@ -187,14 +234,32 @@ async function run(){
     progress.hidden=false;
     const rows=[];
     try{
-      const sequence=fixed?(integral?[0,1,2,3,4]:[0,1,2]):[manualLevel];
-      for(const level of sequence){
+      const levelsToRun=fixed&&!quality?(integral?[0,1,2,3,4]:[0,1,2]):[manualLevel];
+      const sequence=compare?comparisons(settings).map(c=>({...c,level:manualLevel})):
+        levelsToRun.map(level=>({level,style:settings}));
+      const batch=Date.now();
+      if(quality||compare)engine.resolution(true,1920,1080);
+      for(const {level,style,name} of sequence){
         const profile=profiles[level];
-        const label=integral?profile.name+(fixed?' · '+profile.height+'p':''):levels[level];
+        let label=integral?profile.name:levels[level];
+        if(compare){
+          label=name+' · 1080p';
+          engine.planar(style.planar);
+          engine.style(style);
+        }else if(quality)label+=' · 1080p · 30 FPS';
+        else if(fixed){
+          label+=' · '+profile.height+'p';
+          engine.resolution(true,profile.width,profile.height);
+        }
         progress.textContent=label+' · Preparando…';
-        if(fixed)engine.resolution(true,profile.width,profile.height);
-        const row=await benchmark(sim,level,{...settings,...(integral?{fixed,loadMs}:{}),
-          planar:settings.planar&&settings.wet},
+        const config={...style,planar:style.planar&&style.wet};
+        if(integral){
+          Object.assign(config,{fixed,loadMs,batch});
+          if(quality||!fixed)config.population={...population};
+          if(quality)config.targetFps=30;
+          if(compare)config.comparison=name;
+        }
+        const row=await benchmark(sim,level,config,
           (i,t)=>{progress.textContent=label+' · '+t+' s · Esc cancela';},controller.signal);
         rows.push(row);
       }
@@ -208,13 +273,21 @@ async function run(){
       window.removeEventListener('resize',cancel);
       document.removeEventListener('visibilitychange',cancel);
       document.removeEventListener('keydown',escape);
-      if(fixed)engine.resolution(false);
+      if(compare){
+        engine.planar(settings.planar);
+        engine.style(settings);
+      }
+      resize();
       lock(false);
       document.body.classList.remove('testing');
-      sim.reset(manualLevel);
+      sim.reset(manualLevel,population);
       resume();
     }
     return rows;
+  }
+  if(integral){
+    resize();
+    if(manualLevel!==1||cars||people)sim.reset(manualLevel,population);
   }
   place();
   await engine.present();
@@ -223,6 +296,8 @@ async function run(){
   $('#measure').disabled=false;
   $('#measure').onclick=()=>measure(false);
   $('#stress').onclick=()=>measure(true);
+  if(integral)$('#effectTest').onclick=()=>measure(false,false,true);
+  if(integral)$('#qualityTest').onclick=()=>measure(true,true);
   resume();
   if(test){
     let advance=route(sim);
@@ -260,7 +335,7 @@ async function run(){
 }
 run().catch(error=>{
   console.error(error.stack||error);
-  $('#status span').textContent=error.message+' Podés volver a v2 o a Three.js.';
+  $('#status span').textContent=error.message+' Podés volver al juego estable.';
   document.body.classList.remove('clean');
   if(test)window.failed=true;
 });

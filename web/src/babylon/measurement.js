@@ -62,6 +62,7 @@ export function results(driving=false,integral=false){
   }
   if(integral){
     panel.querySelector('h2').textContent='Buceo · Prueba integral';
+    panel.querySelector('thead tr').insertAdjacentHTML('beforeend','<th>Máx. ms</th><th>&gt;50 ms</th>');
     const [a,b]=panel.querySelectorAll('p');
     a.textContent='Tiempos en ms. CPU mide simulación y envío. GPU muestra las muestras disponibles del adaptador. Un guion indica que no hubo datos.';
     b.textContent='El asterisco marca una prueba completa que no alcanzó los 100 m en alguna vuelta. El JSON guarda hasta 12 resultados, incluidos los de pruebas anteriores.';
@@ -69,12 +70,16 @@ export function results(driving=false,integral=false){
   function display(){
     const list=panel.querySelector('tbody');
     list.replaceChildren();
-    for(const item of records.slice(-6).reverse()){
+    for(const item of records.slice(integral?-12:-6).reverse()){
       const tr=list.insertRow();
       const look=[item.wet?'Mojado':'Seco',item.ssr?'SSR':'',item.planar?'Plano':'',item.graded?'Color':''].filter(Boolean).join(' · ');
       const values=[driving?item.load:item.engine,look,item.width+'×'+item.height,item.frames,item.fps,item.p50Ms,item.p95Ms,item.drawCallsMean];
       if(driving)for(const sample of [item.cpu,item.gpu])values.push(sample?sample.p50Ms+' / '+sample.p95Ms:'—');
       if(integral){
+        values.push(item.maxMs??'—',item.over50Ms??'—');
+        if(item.comparison)values[0]=item.comparison;
+        else if(item.population)values[0]+=' · '+item.cars+' autos / '+item.people+' peatones';
+        if(item.targetFps)values[0]+=' · '+item.targetFps+' FPS';
         if(item.fixed&&!item.completed)values[0]+=' *';
         values[1]=(item.night?'Noche · ':'Día · ')+look;
       }

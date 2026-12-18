@@ -19,7 +19,7 @@ export function rainfall(scene,roads,center,down,texture,pilot){
   // the viewport. Fit a local plane at the sedan, not the entire city.
   const mirror=new MirrorTexture('Rivera',integral?{width:1280,height:720}:{width:640,height:360},scene,true);
   mirror.mirrorPlane=Plane.FromPositionAndNormal(Vector3.FromArray(center),Vector3.FromArray(down));
-  mirror.level=pilot ? .84:.92;
+  mirror.level=integral ? .66 : pilot ? .84:.92;
   if(pilot){
     pilot.mirror=mirror;
     mirror.mirrorPlane=pilot.rig.floor;

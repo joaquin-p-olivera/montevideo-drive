@@ -17,6 +17,7 @@ test('pavement keeps one physical wear field for road, markings and reflection m
     if(a.wet[i+1]>145)exposed++;
   }
   assert.ok(Math.min(puddles,exposed)>.1*size*size);
+  assert.ok(puddles < .36*size*size);
   const b=pavementField(size,roughness,cracks.fill(255));
   for(const key of ['wet','dry','pigment','paint']){
     assert.ok(b[key][0]<a[key][0]);
@@ -40,6 +41,7 @@ test('integral rain toggles the planar pass independently of exposure and surfac
   const toggle=rainfall(scene,roads,[0,0,0],[0,-1,0],null,pilot);
   const {width,height}=pilot.mirror.getSize();
   assert.deepEqual([width,height],[1280,720]);
+  assert.equal(pilot.mirror.level,.66);
   assert.equal(pilot.mirror.mirrorPlane,pilot.rig.floor);
   const before=scene.textures.length;
   for(const [wet,planar] of [[true,true],[true,false],[false,false],[false,true],[true,true]]){

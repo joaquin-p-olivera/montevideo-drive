@@ -1,3 +1,4 @@
+import {distantCar} from '../distant-cars.js';
 // This adapter only consumes the production simulation's poses. Three runs
 // on the CPU, Babylon owns all rendering and the dynamic instance buffers.
 import {Vector3 as Eye,OrthographicCamera} from 'three';
@@ -100,7 +101,7 @@ function population(props,models,signals,ground,arrays,integral){
     crowd.forEach((p,i)=>Object.assign(p,seeds[i]));
   }
   reset();
-  function update(dt,state,level=1){
+  function update(dt,state,level=1,population){
     player.pos.x=state.x;
     player.pos.y=state.y;
     player.heading=state.heading;
@@ -114,8 +115,8 @@ function population(props,models,signals,ground,arrays,integral){
       reset();
       active=level;
       const pool=integral?cars:cars.slice(0,density[level]);
-      traffic.cars=pool.filter(c=>!vehicleContact(state.x,state.y,state.heading,c.body)).slice(0,density[level]);
-      people.people=crowd.slice(0,walkers[level]);
+      traffic.cars=pool.filter(c=>!vehicleContact(state.x,state.y,state.heading,c.body)).slice(0,population?.cars??density[level]);
+      people.people=crowd.slice(0,population?.people??walkers[level]);
       vehicles.push(...traffic.cars.map(c=>c.body));
       if(parked)vehicles.push(...parked.bodies);
     }
@@ -228,10 +229,15 @@ function batch(scene,name,data,source,colors,radius,integral,parked){
 }
 
 export async function createActors(scene,city,ground,props,signals,integral=false){
-  const models=await loadCoachwork('./models',null,'v3');
-  for(const type of ['sedan','suv','hatch']){
-    const model=models[type]??=buildCarModel(type);
-    model.far=buildCarModel(type,false);
+  const loaded=await loadCoachwork('./models',null,'v3');
+  // Keep the reference camera run on its original fleet. Each active type
+  // needs both batches for the moving and parked instance streams.
+  const types=['sedan','suv','hatch'];
+  if(integral)types.push('van','pickup','wagon');
+  const models={};
+  for(const type of types){
+    const model=models[type]=loaded[type]??buildCarModel(type);
+    model.far=integral&&loaded[type]?distantCar(type):buildCarModel(type,false);
   }
   const sim=population(props,models,signals,ground,city.arrays,integral);
   const {people,traffic}=sim;
@@ -276,8 +282,8 @@ export async function createActors(scene,city,ground,props,signals,integral=fals
   return {
     vehicles:sim.vehicles,
     reset:sim.reset,
-    update(dt,player,level=1){
-      sim.update(dt,player,level);
+    update(dt,player,level=1,population){
+      sim.update(dt,player,level,population);
       visibleParked=sim.parked?.select(player)??0;
       near=far=0;
       for(const upload of uploads)upload(player);

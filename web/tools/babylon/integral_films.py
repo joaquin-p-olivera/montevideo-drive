@@ -26,7 +26,7 @@ def capture(browser, root, output, renderer, motion):
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text[:500]) if m.type == "error" else None)
     page.on("requestfailed", lambda r: errors.append(r.url[:180]))
-    page.goto(root + 'babylon.html?renderer=' + renderer + '&test', wait_until='commit')
+    page.goto(root + 'babylon.html?renderer=' + renderer + '&test&ssr=1', wait_until='commit')
     page.wait_for_function("window.ready||window.failed")
     if page.evaluate('window.failed'):
         raise RuntimeError(errors)

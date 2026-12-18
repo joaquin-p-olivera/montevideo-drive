@@ -32,7 +32,7 @@ dialog{overflow:auto}
 header,footer{gap:6px}button,strong,span,a{padding:9px 11px}
 @media(max-width:1150px){footer span{display:none}footer #help{display:block}header small{font-size:10px}}
 
-#options{position:fixed;right:20px;top:140px;padding:14px;background:#0c1d29f2;border:1px solid #ffffff36;border-radius:14px;max-width:360px}
+#options{position:fixed;right:20px;top:140px;padding:14px;background:#0c1d29f2;border:1px solid #ffffff36;border-radius:14px;max-width:360px;max-height:calc(100vh - 260px);overflow:auto}
 #options summary{cursor:pointer;font-weight:600}
 #options select{color:white;background:#182c3b;padding:8px;border:1px solid #ffffff36;border-radius:8px}
 #options section{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}
@@ -55,8 +55,13 @@ body.integral #progress{min-width:270px;text-align:center}
 <small>Datos © Intendencia de Montevideo · Vías © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap y colaboradores</a> · ODbL</small></header>
 <aside id="lab" hidden><button id="stress">Estrés 1080p · 3 × 8 s</button><button id="pause">Pausar</button><button id="reset">Reiniciar</button><span id="speed">0 km/h</span></aside>
 <details id="options" hidden>
-<summary>Escena y efectos</summary>
-<label>Carga al conducir<select id="population"></select></label>
+<summary>Calidad y efectos</summary>
+<p>Calidad mide tu configuración a 1080p y 30 FPS. Las otras mediciones se ejecutan sin límite.</p>
+<section><button id="qualityTest">Calidad · 24 s</button><button id="effectTest" title="Compara una opción por vuelta, a 1080p sin límite de FPS">Comparar efectos</button></section>
+<label>FPS al conducir<select id="cap"><option value="30">30 FPS · Calidad</option><option value="60">60 FPS</option><option value="0">Sin límite</option></select></label>
+<label>Resolución máxima<select id="resolution"><option value="1080">1080p · 1920 × 1080</option><option value="900">900p · 1600 × 900</option><option value="720">720p · 1280 × 720</option><option value="0">Tamaño de ventana</option></select></label>
+<label>Detalle y distancia<select id="population"></select></label>
+<section><label>Autos<select id="cars"></select></label><label>Peatones<select id="people"></select></label></section>
 <section id="effects"></section>
 <p>La prueba completa repite la misma ruta tres veces por carga, de 1080p a 4K. Mantené la pestaña visible. Esc cancela.</p>
 </details>

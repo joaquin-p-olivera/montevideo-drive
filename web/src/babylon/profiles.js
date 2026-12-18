@@ -8,8 +8,8 @@ export const profiles=[
   ['4K',3840,2160,60,100]
 ].map(([name,width,height,cars,people])=>({name,width,height,cars,people}));
 
-export function checkProfile(level,state){
-  const profile=profiles[level];
+export function checkProfile(level,state,resolution={}){
+  const profile={...profiles[level],...resolution};
   for(const key of ['width','height','cars','people']){
     if(state[key]!==profile[key])throw Error(profile.name+' · '+key+' '+state[key]+' ≠ '+profile[key]);
   }

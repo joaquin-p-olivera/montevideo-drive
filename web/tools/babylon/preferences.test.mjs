@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {driveSize,persist,preferences} from '../../src/babylon/preferences.js';
+
+test('quality fits inside the selected box without stretching or upscaling',()=>{
+  assert.deepEqual(driveSize(2560,1440,1080),[1920,1080]);
+  assert.deepEqual(driveSize(3440,1440,1080),[1920,804]);
+  assert.deepEqual(driveSize(1600,783,1080),[1600,783]);
+  assert.deepEqual(driveSize(2560,1440,0),[2560,1440]);
+});
+test('remember graphics only, validate settings, tolerate blocked storage',()=>{
+  let data='broken';
+  const storage=()=>({setItem:(_,v)=>data=v,getItem:()=>data});
+  const defaults={cap:30,height:1080,level:1};
+  assert.deepEqual(preferences(storage),defaults);
+  persist(storage,{height:720,level:3,cap:0,ssr:false,night:true,storm:true});
+  assert.deepEqual(preferences(storage),{height:720,level:3,cap:0,ssr:false});
+  persist(storage,{height:2,level:98,cap:'60',ao:0});
+  assert.deepEqual(preferences(storage),defaults);
+  const blocked=()=>{throw Error('blocked');};
+  persist(blocked,defaults);
+  assert.deepEqual(preferences(blocked),defaults);
+});
