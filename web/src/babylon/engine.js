@@ -181,14 +181,19 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={})
   reflection.thickness=.26;
   reflection.enableSmoothReflections=true;
   reflection.reflectivityThreshold=.045;
-  reflection.strength=ssr?1.35:0;
+  // Keep the planar road pass dominant. Restrict screen-space hits to
+  // higher reflectance surfaces to avoid tracing the paint into the lane.
+  const gain=integral?.46:1.35;
+  reflection.strength=ssr?gain:0;
   reflection.useFresnel=true;
   reflection.blurDispersionStrength=.019;
   reflection.reflectionSpecularFalloffExponent=.82;
   if(integral){
-    reflection.maxSteps=208;
+    reflection.maxSteps=128;
+    reflection.reflectivityThreshold=.10;
+    reflection.thickness=.11;
     reflection.step=2;
-    reflection.blurDispersionStrength=.026;
+    reflection.blurDispersionStrength=.013;
     pilot.sky=atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao,reflection);
   }else new FxaaPostProcess('AA',1,camera);
   function setPose({eye,aim,fov}){
@@ -212,7 +217,7 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={})
       else engine.resize();
     },
     style(options){
-      reflection.strength=options.ssr?1.35:0;
+      reflection.strength=options.ssr?gain:0;
       pilot.sky.apply(options);
     },
     name:integral?'Babylon integral · WebGPU':pilot?'Babylon v3 · WebGPU':enhanced?'Babylon v2 · WebGPU':'Babylon.js · WebGPU',
@@ -220,7 +225,7 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={})
     calls:()=>instrumentation.drawCallsCounter.current,
     grade:on=>grade(pipeline,on),
     resize:()=>engine.resize(),
-    ssr:on=>{reflection.strength=on?1.35:0;},
+    ssr:on=>{reflection.strength=on?gain:0;},
     stats:()=>({...(integral?{heroTriangles:pilot.hero.triangles,meshCount:scene.meshes.length,
       textures:scene.textures.length,lights:scene.lights.length}:{}),webgpu:engine.isWebGPU,ssr:reflection.isReady()&&reflection.strength>0,
       planar:!!(rain&&wet&&planar),indices:scene.getActiveIndices(),width:engine.getRenderWidth(),height:engine.getRenderHeight()}),

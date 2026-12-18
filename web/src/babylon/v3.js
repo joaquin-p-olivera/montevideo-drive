@@ -10,7 +10,7 @@ const $=key=>document.querySelector(key);
 const params=new URLSearchParams(location.search);
 const test=params.has('test');
 const integral=params.get('renderer')==='integral';
-const settings={...(integral?{integral,night:params.has('night'),storm:false,bounce:true,ao:true,aa:true,shadows:true,bloom:true}:{}),ssr:params.get('ssr')!=='0',planar:params.get('plane')!=='0',
+const settings={...(integral?{integral,night:params.has('night'),storm:false,bounce:true,ao:true,aa:true,shadows:true,bloom:true}:{}),ssr:integral?params.get('ssr')==='1':params.get('ssr')!=='0',planar:params.get('plane')!=='0',
   wet:params.get('wet')!=='0',graded:params.get('grade')!=='0'};
 const storage=()=>localStorage;
 const {cap:initialCap,height:initialHeight,level:initialLevel,...effects}=preferences(integral&&!test?storage:()=>null);

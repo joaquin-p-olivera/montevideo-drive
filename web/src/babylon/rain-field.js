@@ -1,6 +1,6 @@
 // Tileable low frequency depressions and broken edges. The mask describes
 // surface water after rain, not surveyed drainage. G = roughness, B = F0 proxy.
-export function rainField(size=512){
+export function rainField(size=512,threshold=.46){
   let state=721;
   const noise=Float32Array.from({length:256**2},()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296));
   const fade=t=>t*t*(3-2*t);
@@ -16,7 +16,7 @@ export function rainField(size=512){
     const u=x/size,v=y/size;
     const h=.44*octave(u,v,4)+.28*octave(u,v,8)+.15*octave(u,v,16)+
       .08*octave(u,v,32)+.04*octave(u,v,64)+.01*octave(u,v,128);
-    const water=fade(Math.max(0,Math.min(1,(h-.46)/.094)));
+    const water=fade(Math.max(0,Math.min(1,(h-threshold)/.094)));
     const i=(x+y*size)*4;
     out[i]=255;
     out[i+1]=Math.round(217-193*water);
@@ -30,7 +30,7 @@ export function rainField(size=512){
 // Local relief changes how the film breaks up around exposed aggregate.
 // The authored fracture mask is a representative detail, not a damage survey.
 export function pavementField(size,roughness,fractures){
-  const wet=rainField(size);
+  const wet=rainField(size,.505);
   const dry=new Uint8ClampedArray(wet.length);
   const pigment=new Uint8ClampedArray(wet.length);
   const paint=new Uint8ClampedArray(wet.length);
@@ -47,7 +47,7 @@ export function pavementField(size,roughness,fractures){
     dry[i+1]=aggregate;
     dry[i+2]=3;
     wet[i+1]=Math.max(20,(162+41*grit)*(1-water)+24*water);
-    wet[i+2]=7+water*86;
+    wet[i+2]=5+water*49;
     const wear=(state=Math.imul(state,1664525)+1013904223>>>0)/4294967296;
     const tone=Math.min(255,248-142*crack-54*grit-24*wear);
     pigment[i]=pigment[i+1]=pigment[i+2]=tone;
