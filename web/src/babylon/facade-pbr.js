@@ -1,6 +1,23 @@
 // Integral-only surface response. Texture inputs are the CC0 scans already
 // credited in public/textures/CREDITS.md. Keep roughness in linear space.
-export function finishFacade(mat,kind,texture){
+export const panelTextures=new WeakMap();
+
+export function finishFacade(mat,kind,texture,image){
+  if(kind.startsWith('panel-')){
+    const layers=panelTextures.get(image);
+    if(!layers)return;
+    mat.bumpTexture=texture(layers.normal);
+    mat.bumpTexture.gammaSpace=false;
+    mat.invertNormalMapY=true;
+    mat.metallicTexture=texture(layers.orm);
+    mat.metallicTexture.gammaSpace=false;
+    mat.useRoughnessFromMetallicTextureAlpha=false;
+    mat.useRoughnessFromMetallicTextureGreen=true;
+    mat.useMetallnessFromMetallicTextureBlue=true;
+    mat.useAmbientOcclusionFromMetallicTextureRed=true;
+    mat.metallic=mat.roughness=1;
+    return;
+  }
   if(kind==='plinth'||kind==='wall'){
     mat.metallicTexture=texture('./textures/concrete_pavement_rough_1k.jpg');
     mat.metallicTexture.gammaSpace=false;

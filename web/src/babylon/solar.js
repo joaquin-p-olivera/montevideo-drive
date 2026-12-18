@@ -1,0 +1,29 @@
+// East, up, south in Babylon. Use a representative summer day in Buceo
+// (34.9° S, 56.1° W, UTC-3). The scene has a clock but no calendar date.
+const rad=Math.PI/180;
+const lat=-34.9*rad,declination=-20*rad;
+const noon=12+(56.1-45)/15;
+const curve=t=>{
+  const x=Math.min(1,Math.max(0,t));
+  return x*x*(3-2*x);
+};
+const mix=(a,b,t)=>a+(b-a)*t;
+export function solar(hour,storm=false){
+  const local=((hour%24)+24)%24;
+  const angle=(local-noon)*15*rad;
+  const x=-Math.sin(angle)*Math.cos(declination);
+  const y=Math.sin(lat)*Math.sin(declination)+Math.cos(lat)*Math.cos(declination)*Math.cos(angle);
+  const z=Math.sin(lat)*Math.cos(declination)*Math.cos(angle)-Math.cos(lat)*Math.sin(declination);
+  const day=curve((y+.11)/.31),beam=curve((y+.015)/.19);
+  const dusk=(1-curve(Math.abs(y-.06)/.35))*(storm?.35:1);
+  const lamps=1-curve((y+.06)/.15);
+  // A faint high fill after sunset keeps the ground readable. Fade out
+  // grazing shadows rather than aiming a directional light through the DTM.
+  const up=Math.max(.12,y)+.44*(1-day);
+  const n=Math.hypot(x,up,z);
+  return {hour:local,elevation:y,day,lamps,dusk,
+    direction:[-x/n,-up/n,-z/n],
+    sun:(.23*(1-day)+beam*(2.2+3.1*Math.max(0,y)))*(storm?.44:1),
+    sky:mix(.19,.78,day)*(storm?.85:1),
+    density:storm?mix(.014,.0105,day):mix(.0086,.00445,day)+dusk*.001};
+}

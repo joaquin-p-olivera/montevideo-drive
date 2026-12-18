@@ -200,7 +200,7 @@ export function neighborhood(city,ground,details,add,radius=280,integral=false){
   if(integral)stats.slabEdges=0;
   const tint=new T.Color();
   for(let i=0;i<a.wall_bld.length;i+=3){
-    if(city.moreAccess?.walls.has(i))continue;
+    if(city.moreAccess?.walls.has(i)||city.panelCuts?.has(i))continue;
     const id=a.wall_bld[i],b=city.buildings[id];
     const x=p[3*i],y=p[3*i+1],distance=Math.hypot(x+108,y-191);
     if(distance>radius)continue;
@@ -223,7 +223,7 @@ export function neighborhood(city,ground,details,add,radius=280,integral=false){
       continue;
     }
     if(kind==='tower'){
-      if(integral&&strip(a,i)&&!city.moreAccess?.walls.has(i+3))
+      if(integral&&strip(a,i)&&!city.moreAccess?.walls.has(i+3)&&!city.panelCuts?.has(i+3))
         stats.slabEdges+=slabEdges(face,A,B,point(5)[2],C[2],b[9]);
       const band=([x,y,z,u])=>[x,y,z,u/(integral?24:6),z/(b[9]*(integral?2:1))];
       face(kind,tower,band(A),band(B),band(C));
@@ -231,7 +231,7 @@ export function neighborhood(city,ground,details,add,radius=280,integral=false){
     }
     const length=Math.hypot(B[0]-A[0],B[1]-A[1]);
     if(!special&&!covered.has(id)&&front&&a.wall_front[i+3]===front&&
-       (integral||distance<235)&&length>1.72&&strip(a,i)&&!city.moreAccess?.walls.has(i+3)){
+       (integral||distance<235)&&length>1.72&&strip(a,i)&&!city.moreAccess?.walls.has(i+3)&&!city.panelCuts?.has(i+3)){
       const count=bays(face,kind,tint,b,A,B,point(5)[2],C[2],front,distance,integral);
       if(count){
         stats.recessedFronts++;
