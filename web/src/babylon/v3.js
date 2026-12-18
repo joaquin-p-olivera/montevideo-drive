@@ -1,3 +1,4 @@
+import {preferences,persist,driveSize} from './preferences.js';
 import {cadence} from './cadence.js';
 import {profiles} from './profiles.js';
 import {buceo} from './pilot.js';
@@ -11,6 +12,14 @@ const test=params.has('test');
 const integral=params.get('renderer')==='integral';
 const settings={...(integral?{integral,night:params.has('night'),storm:false,bounce:true,ao:true,aa:true,shadows:true,bloom:true}:{}),ssr:params.get('ssr')!=='0',planar:params.get('plane')!=='0',
   wet:params.get('wet')!=='0',graded:params.get('grade')!=='0'};
+const storage=()=>localStorage;
+const {cap:initialCap,height:initialHeight,level:initialLevel,...effects}=preferences(integral&&!test?storage:()=>null);
+if(integral){
+  for(const [key,value] of Object.entries(effects)){
+    const param={graded:'grade',planar:'plane'}[key]??key;
+    if(!params.has(param))settings[key]=value;
+  }
+}
 const keys=new Set();
 const driveKeys=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space']);
 const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
@@ -35,9 +44,17 @@ async function run(){
   const sim=await buceo($('canvas'),settings);
   const {drive,engine}=sim;
   const save=results(true,integral);
-  let manualLevel=1;
+  let manualLevel=initialLevel,height=initialHeight;
   const limiter=cadence();
-  let cap=integral?30:0;
+  let cap=integral?initialCap:0;
+  function remember(){
+    if(integral&&!test)persist(storage,{...settings,level:manualLevel,height,cap});
+  }
+  function resize(){
+    if(!integral||!height){engine.resize();return;}
+    const canvas=$('canvas');
+    engine.resolution(true,...driveSize(canvas.clientWidth,canvas.clientHeight,height));
+  }
   const options=['night','storm','ao','bounce','shadows','bloom','aa'];
   const apply=key=>{
     settings[key]=!settings[key];
@@ -47,8 +64,15 @@ async function run(){
   };
   if(integral){
     $('#options').hidden=false;
+    $('#resolution').value=height;
+    $('#resolution').onchange=e=>change(()=>{
+      height=Number(e.target.value);
+      resize();
+    });
+    $('#cap').value=cap;
     $('#cap').onchange=e=>{
       cap=Number(e.target.value);
+      remember();
       limiter.reset();
     };
     const names=['Noche','Lluvia','Oclusión','Rebote solar','Sombras','Bloom','Antialiasing'];
@@ -144,6 +168,7 @@ async function run(){
       fn();
       place();
       await engine.present();
+      remember();
     }finally{lock(false);resume();}
   }
   function reset(view=-1){
@@ -173,7 +198,7 @@ async function run(){
     if(integral&&e.code==='KeyN'&&!e.repeat)change(()=>apply('night'));
     if(e.code==='KeyP'&&!e.repeat)pause();
     if(e.code==='KeyR'&&!e.repeat)reset();
-    if(!driveKeys.has(e.code))return;
+    if(!driveKeys.has(e.code)||(e.target.matches?.('select')&&e.code.startsWith('Arrow')))return;
     e.preventDefault();
     if(still>=0){still=-1;controls();}
     if(!paused)keys.add(e.code);
@@ -181,7 +206,7 @@ async function run(){
   window.addEventListener('keyup',e=>keys.delete(e.code));
   window.addEventListener('blur',()=>keys.clear());
   document.addEventListener('visibilitychange',()=>{keys.clear();if(!busy)resume();});
-  window.addEventListener('resize',()=>{if(!busy){engine.resize();schedule();}});
+  window.addEventListener('resize',()=>{if(!busy){resize();schedule();}});
   const progress=$('#progress');
   async function measure(fixed){
     if(busy)return;
@@ -217,13 +242,17 @@ async function run(){
       window.removeEventListener('resize',cancel);
       document.removeEventListener('visibilitychange',cancel);
       document.removeEventListener('keydown',escape);
-      if(fixed)engine.resolution(false);
+      resize();
       lock(false);
       document.body.classList.remove('testing');
       sim.reset(manualLevel);
       resume();
     }
     return rows;
+  }
+  if(integral){
+    resize();
+    if(manualLevel!==1)sim.reset(manualLevel);
   }
   place();
   await engine.present();
