@@ -208,7 +208,7 @@ async function run(){
   document.addEventListener('visibilitychange',()=>{keys.clear();if(!busy)resume();});
   window.addEventListener('resize',()=>{if(!busy){resize();schedule();}});
   const progress=$('#progress');
-  async function measure(fixed){
+  async function measure(fixed,quality=false){
     if(busy)return;
     lock(true);
     const controller=new AbortController();
@@ -221,13 +221,14 @@ async function run(){
     progress.hidden=false;
     const rows=[];
     try{
-      const sequence=fixed?(integral?[0,1,2,3,4]:[0,1,2]):[manualLevel];
+      const sequence=quality?[manualLevel]:fixed?(integral?[0,1,2,3,4]:[0,1,2]):[manualLevel];
       for(const level of sequence){
         const profile=profiles[level];
-        const label=integral?profile.name+(fixed?' · '+profile.height+'p':''):levels[level];
+        const label=quality?profile.name+' · 1080p · 30 FPS':integral?profile.name+(fixed?' · '+profile.height+'p':''):levels[level];
         progress.textContent=label+' · Preparando…';
-        if(fixed)engine.resolution(true,profile.width,profile.height);
-        const row=await benchmark(sim,level,{...settings,...(integral?{fixed,loadMs}:{}),
+        if(quality)engine.resolution(true,1920,1080);
+        else if(fixed)engine.resolution(true,profile.width,profile.height);
+        const row=await benchmark(sim,level,{...settings,...(integral?{fixed,loadMs,...(quality?{targetFps:30}:{})}:{}),
           planar:settings.planar&&settings.wet},
           (i,t)=>{progress.textContent=label+' · '+t+' s · Esc cancela';},controller.signal);
         rows.push(row);
@@ -261,6 +262,7 @@ async function run(){
   $('#measure').disabled=false;
   $('#measure').onclick=()=>measure(false);
   $('#stress').onclick=()=>measure(true);
+  if(integral)$('#qualityTest').onclick=()=>measure(true,true);
   resume();
   if(test){
     let advance=route(sim);

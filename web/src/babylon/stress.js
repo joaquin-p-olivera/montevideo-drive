@@ -1,3 +1,4 @@
+import {cadence} from './cadence.js';
 import {profiles,checkProfile,diagnostics} from './profiles.js';
 import {summarize} from './measurement.js';
 
@@ -30,14 +31,24 @@ export async function benchmark(sim,level,settings,progress,signal){
     if(signal.aborted||document.hidden)throw Error('Medición cancelada. Mantené la ventana visible y sin cambiar el tamaño.');
   };
   check();
-  const {integral,fixed}=settings;
+  const {integral,fixed,targetFps=0}=settings;
+  const limiter=cadence();
+  async function nextPresentation(){
+    let stamp;
+    do{
+      stamp=await frame();
+      check();
+    }while(!limiter.ready(stamp,targetFps));
+    return stamp;
+  }
+  const verify=state=>checkProfile(level,state,targetFps?{width:1920,height:1080}:{});
   const duration=integral&&fixed?24000:8000;
   const memory=()=>performance.memory?.usedJSHeapSize??null;
   const heapStart=memory(),prepare=performance.now();
   sim.reset(level);
   engine.setPose(sim.drive.pose());
   await engine.present();
-  if(integral&&fixed)checkProfile(level,sim.stats());
+  if(integral&&fixed)verify(sim.stats());
   const prepareMs=Math.round(performance.now()-prepare);
   const gpu=engine.gpu(true);
   try{
@@ -48,7 +59,8 @@ export async function benchmark(sim,level,settings,progress,signal){
       engine.draw();
       t=await frame();
     }while(t-warm<1000);
-    const start=t,distances=[];
+    const start=t,distances=[],stalls=[];
+    limiter.ready(start,targetFps);
     let lap=0,advance=route(sim);
     let reads=gpu?.count;
     const intervals=[],cpu=[],gpuMs=[],calls=[];
@@ -57,7 +69,8 @@ export async function benchmark(sim,level,settings,progress,signal){
       const elapsed=(t-start)/1000;
       progress(level,Math.ceil(duration/1000-elapsed));
       const begin=performance.now();
-      if(Math.floor(elapsed/8)>lap){
+      const restarting=Math.floor(elapsed/8)>lap;
+      if(restarting){
         distances.push(sim.drive.state().distance);
         sim.reset(level);
         advance=route(sim);
@@ -67,7 +80,14 @@ export async function benchmark(sim,level,settings,progress,signal){
       engine.draw();
       cpu.push(performance.now()-begin);
       calls.push(engine.calls());
-      const next=await frame();
+      const next=targetFps?await nextPresentation():await frame();
+      // Keep raw timestamps and separate the reset frame from the interval
+      // that crossed a lap boundary. A long RAF gap alone cannot identify GPU cost.
+      if(integral&&next-t>50){
+        stalls.push({startMs:Math.round(t-start),gapMs:+(next-t).toFixed(2),
+          cpuMs:+cpu.at(-1).toFixed(2),calls:calls.at(-1),lap:lap+1,restarting,
+          distanceM:+sim.drive.state().distance.toFixed(2)});
+      }
       if(next>t)intervals.push(next-t);
       t=next;
       // Babylon resolves timestamp queries asynchronously in nanoseconds.
@@ -80,10 +100,10 @@ export async function benchmark(sim,level,settings,progress,signal){
     check();
     const state=sim.stats();
     const {width,height,webgpu,triangles,player,cars,people,activeTiles}=state;
-    if(integral&&fixed)checkProfile(level,state);
+    if(integral&&fixed)verify(state);
     distances.push(player.distance);
     const extra=integral?{...diagnostics(intervals,distances),
-      prepareMs,heapStart,heapEnd:memory(),endState:state}:{};
+      targetFps,stalls,prepareMs,heapStart,heapEnd:memory(),endState:state}:{};
     return {...settings,engine:engine.name,webgpu,width,height,userAgent:navigator.userAgent,
       date:new Date().toISOString(),route:duration>8000?'Rivera → Solano López · 3 × 8 s':'Rivera → Solano López · 8 s',
       level,load:integral?profiles[level].name:levels[level],...extra,
