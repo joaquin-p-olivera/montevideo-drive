@@ -1,6 +1,8 @@
 import { Scene } from 'three';
 import { Car, Input } from '../player.js';
 import { CAR_TYPES, carContact } from '../carmodels.js';
+import { vehicleBody } from '../vehicle-contact.mjs';
+import { vehicleShape } from './vehicles.js';
 import { drivingCamera } from '../driving-camera.mjs';
 import { roadSampler } from '../wheel-contact.js';
 
@@ -22,8 +24,10 @@ export function createDrive(city, ground, start, integral = false) {
     : (x, y, margin) => radius2(x, y) < (168 - margin) ** 2;
   bounded.roofAt = (x, y) => inside(x, y, 0) ? ground.roofAt(x, y) : Infinity;
   bounded.roadAt = ground.roadAt ?? roadSampler(city.arrays);
-  const car = new Car(bounded, new Scene());
-  car.axles = start.axles ?? carContact(CAR_TYPES.sedan).axles;
+  const shape = integral ? vehicleShape(start.shape) : 'sedan';
+  const car = new Car(bounded, new Scene(), null, shape);
+  car.axles = start.axles ?? carContact(CAR_TYPES[shape]).axles;
+  car.vehicleShape = vehicleBody(0, 0, 0, shape);
   const input = {
     keys: new Set(),
     consumeLook() {},
@@ -83,5 +87,5 @@ export function createDrive(city, ground, start, integral = false) {
       aim: local(camera.aimX, camera.aimY, camera.aimZ), fov: Math.PI / 3};
   }
   reset();
-  return {step, reset, state, pose, setVehicles};
+  return {car, step, reset, state, pose, setVehicles};
 }
