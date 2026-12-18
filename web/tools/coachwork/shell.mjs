@@ -1,27 +1,28 @@
 import {mix,steps,vec,PI,sin,cos,abs,exp,dark,seal,chrome,satin} from './mesh.mjs';
-
-// Lower and upper daylight openings are independently laid out for each
-// silhouette. In particular a sedan has a separate deck behind the backlight.
-const designs={
-  suv:   {foot:[-1.96,1.11],crown:[-1.58,.26],post:-.26,slope:.094,rake:.18,waist:1.047},
-  sedan: {foot:[-1.60,1.18],crown:[-.79,.27],post:-.21,slope:.078,rake:.24,waist:.918},
-  hatch: {foot:[-1.731,1.025],crown:[-1.205,.154],post:-.29,slope:.115,rake:.20,waist:.887},
-};
+import {openBed,cargoSide,cargoDoors,slider} from './utility.mjs';
+import {profiles as designs} from '../../src/distant-cars.js';
 
 export function shell(shop,type,t) {
   const {hero}=shop, {foot,crown,post,slope,rake,waist}=designs[type];
-  const suv=type==='suv', sedan=type==='sedan';
-  const l=t.L/2, w=t.W/2, a=t.wb/2, r=t.r, low=suv?.238:.173;
+  const pickup=type==='pickup', van=type==='van', wagon=type==='wagon';
+  const fleet=pickup||van||wagon;
+  const suv=type==='suv'||pickup, sedan=type==='sedan';
+  const l=t.L/2, w=t.W/2, a=t.wb/2, r=t.r, low=designs[type].low;
   const end=l-.165;
   const arch=r+(suv?.062:.054);
   const bottom=x=>low+.053*(x/end)**6;
-  const top=x=>waist-.042*x-.122*Math.max(0,x/end)**4-.063*Math.max(0,-x/end)**4
+  const top=x=>(pickup&&x<0)?waist:waist-.042*x-.122*Math.max(0,x/end)**4-.063*Math.max(0,-x/end)**4
     +.021*exp(-(((x-a)/.35)**2));
-  const flank=(x,y)=>{
+  const flank=(x,y,normal=false)=>{
     const h=(y-bottom(x))/(top(x)-bottom(x));
     const d=abs(x)-a;
     const wheel=exp(-((d/.46)**2));
     const inset=.028*exp(-(((h-.29)/.17)**2))*(1-wheel);
+    if(normal) {
+      // The narrow style lines below are smaller than the spacing of
+      // normals on the street mesh. Smooth them in the reflection only.
+      return w-.085*(x/end)**10-.086*(1-h)**5-.073*h**8+.021*wheel-.33*inset;
+    }
     return w-.085*(x/end)**10-.086*(1-h)**5-.073*h**8
       +.021*wheel-.015*exp(-(((h-.767-.022*x)/.049)**2))-inset
       +.009*exp(-(((h-.185-.047*x)/.04)**2));
@@ -56,7 +57,10 @@ export function shell(shop,type,t) {
     const X=xs.flatMap(x=>{
       const d=abs(x)-a;
       if(abs(abs(d)-arch)>.00001) return [[x,false]];
-      return [[x,d*x>0],[x,d*x<0]];
+      // Ease the arch down to the rocker across a short bevel, not a
+      // pair of overlapping columns of vertices on a single lateral plane.
+      const stop=fleet?x+Math.sign(d*x)*.016:x;
+      return d*x>0?[[stop,true],[x,false]]:[[x,false],[stop,true]];
     });
     const samples=X.map((_,i)=>i/(X.length-1));
     const sheet=shop.patch('paint',paint,samples,hero?22:8,s<0,(u,v)=>{
@@ -67,7 +71,17 @@ export function shell(shop,type,t) {
     const pos=sheet.attributes.position;
     for(let i=0;i<pos.count;i++){
       const x=pos.getX(i), y=pos.getY(i);
-      joints.push(x-post+.033*(1-y),x+a+.023-.30*(1-y)**2,x-foot[1]+.103+.082*(1-y));
+      // Sample the continuous panel normal, not the thin diagonal facets
+      // joining the two ends of each wheel cutout. This keeps highlights
+      // smooth along the shoulder even with the cheaper street tessellation.
+      if(fleet) {
+        const dx=flank(x+.001,y,true)-flank(x-.001,y,true);
+        const dy=flank(x,y+.001,true)-flank(x,y-.001,true);
+        const normal=vec(-dx,-dy,s*.002).normalize();
+        sheet.attributes.normal.setXYZ(i,normal.x,normal.y,normal.z);
+      }
+      const rear=pickup?x-foot[0]:van?(s>0?x+1.184:10):x+a+.023-.30*(1-y)**2;
+      joints.push(x-post+.033*(1-y),rear,x-foot[1]+.103+.082*(1-y));
     }
     sheet.userData.joints=joints;
     for(const axle of [-a,a]){
@@ -78,8 +92,18 @@ export function shell(shop,type,t) {
         p.z+=s*(.010+.012*sin(PI*v));
         return p;
       };
+      if(pickup) for(const edge of [0,1]){
+        const direction=edge?-1:1;
+        shop.patch('body',0x26282c,2,2,[0,0,s],(u,v)=>{
+          const p=lip(edge,u);
+          const x=p.x+direction*(1-v)*.014;
+          const q=side(x,mix(bottom(x),p.y,v),s);
+          q.z+=s*(.01+.012*sin(PI*u));
+          return q;
+        });
+      }
       const n=hero?40:16;
-      shop.patch(suv?'body':'paint',suv?0x26282c:paint,n,hero?5:1,[0,0,s],lip);
+      shop.patch(suv?'body':'paint',suv?0x26282c:paint,n,hero?5:pickup?2:1,[0,0,s],lip);
       shop.patch('body',dark,n,1,[0,-1,0],(u,v)=>{
         const p=lip(u,0);p.z-=s*.36*v;return p;
       });
@@ -135,26 +159,30 @@ export function shell(shop,type,t) {
         p.z+=s*.021;return p;
       }));
     }
-    for(const x of [post+.16,-a+.24]){
+    if(van) slider(shop,s,side,top,post);
+    const handles=van?(s>0?[post+.16,post-.16]:[post+.16]):[post+.16,pickup?foot[0]+.17:-a+.24];
+    for(const x of handles){
       const y=top(x)-.125,p=side(x,y,s);
       shop.oval('body',dark,p,.092,.022,.014,-.04,hero?16:6);
       p.z+=s*.016;
-      shop.oval('paint',paint,p,.084,.014,.019,-.04,hero?16:6);
+      shop.oval(van?'body':'paint',van?0x363a3f:paint,p,.084,.014,.019,-.04,hero?16:6);
     }
   }
   shop.patch('body',dark,2,2,[0,-1,0],(u,v)=>vec(end*(2*u-1),low,w*(2*v-1)*.87));
   // Each edge is shared by the roof, side daylight opening and windshield.
-  const edge=(k,v)=>mix(foot[k],crown[k],v)+(k?1:-1)*.060*sin(PI*v);
+  const edge=(k,v)=>mix(foot[k],crown[k],v)+(k?1:-1)*(!k&&(pickup||van)?.013:.060)*sin(PI*v);
   const cabin=(u,v)=>{
     const x=mix(edge(0,v),edge(1,v),u);
-    const edgeHeight=t.H-.052-(sedan?.194:suv?.106:.176)*(u-.55)**2;
+    const edgeHeight=t.H-.052-(van?.066:sedan?.194:suv?.106:.176)*(u-.55)**2;
     const y=mix(top(x),edgeHeight,v)+.036*sin(PI*v);
-    const z=mix(flank(x,top(x)),w-rake,v)+.036*sin(PI*v);
+    // Round the roof shoulder over the last centimetres of the pillars.
+    const z=mix(flank(x,top(x)),w-rake,v)+.036*sin(PI*v)-(fleet?.047*v**16:0);
     return vec(x,y,z);
   };
   const wind=(k,f,v)=>{
     const p=cabin(k,v);
     p.x+=(k?1:-1)*(.118-.056*v)*(1-f*f);
+    if(fleet) p.x+=(k?1:-1)*.037*(v-v**14)*(1-f*f);
     p.z*=f;
     p.y+=mix(crownLift,.052,v)*(1-f*f);
     return p;
@@ -164,6 +192,18 @@ export function shell(shop,type,t) {
     p.x+=(2*u-1)*.062*(1-f*f);
     p.z*=f;p.y+=.052*(1-f*f);return p;
   });
+  if(van&&hero) {
+    // Stiffening ribs pressed into the long cargo roof.
+    for(const f of [-.68,-.34,0,.34,.68]) {
+      shop.patch('paint',paint,16,6,[0,1,0],(u,v)=>{
+        const z=f+.061*(2*v-1);
+        const p=cabin(.041+.716*u,1);
+        p.z*=z;
+        p.y+=.052*(1-z*z)+.011*sin(PI*v)*Math.min(1,16*u,16*(1-u));
+        return p;
+      });
+    }
+  }
   for(const k of [0,1]){
     const s=k?1:-1;
     const seg=hero?36:12;
@@ -177,7 +217,16 @@ export function shell(shop,type,t) {
       p.z+=f*(flank(x,top(x))-mix(flank(foot[k],top(foot[k])),flank(s*end,top(s*end)),v));
       return p;
     };
-    shop.patch('paint',paint,seg,hero?14:6,[0,1,0],deck);
+    if(pickup&&!k) openBed(shop,deck);
+    else shop.patch('paint',paint,seg,hero?14:6,[0,1,0],deck);
+    if(!k&&van){
+      cargoDoors(shop,wind,face,deck);
+      continue;
+    }
+    if(fleet&&!hero&&k) {
+      for(const f of [.096,.904]) shop.tube('body',dark,.004,steps(7).map(v=>deck(f,v)));
+      for(const f of [-.989,.989]) shop.tube('body',seal,.012,steps(6).map(v=>wind(k,f,.986*v)));
+    }
     if(hero) {
       for(const f of [.099,.901]) {
         shop.tube('body',dark,.003,steps(18).map(v=>deck(f,v)));
@@ -201,7 +250,7 @@ export function shell(shop,type,t) {
       shop.patch(key,key==='paint'?paint:key==='glass'?0xb1bec6:seal,hero?24:10,j===2?(hero?14:6):1,[s,1,0],
         (u,v)=>wind(k,2*u-1,mix(panes[j],panes[j+1],v)));
     }
-    if(!k&&!sedan){
+    if(!k&&!sedan&&!pickup){
       const foil=(u,v)=>{
         const f=(2*u-1)*.99;
         const p=wind(0,f,.95+.043*v);
@@ -224,45 +273,51 @@ export function shell(shop,type,t) {
   }
   for(const s of [-1,1]){
     const along=(u,v)=>{const p=cabin(u,v);p.z*=s;return p;};
-    const bands=[0,.055,.103,.89,.94,1];
-    for(let j=0;j<5;j++){
-      // The centre band is divided at the B-post in metric space.
-      const divisions=j===2?['paint','body','glass','body','glass','body','paint']:
-        [j===0||j===4?'paint':'body'];
-      divisions.forEach((key,i)=>{
-        const color=key==='paint'?paint:key==='glass'?0xb9c7cb:j===1?chrome:seal;
-        shop.patch(key,color,hero?16:j===2?4:9,j===2?(hero?14:6):1,[0,0,s],(u,q)=>{
-          const v=mix(bands[j],bands[j+1],q);
-          if(j!==2) return along(u,v);
-          const length=edge(1,v)-edge(0,v);
-          const middle=(post-.056*v-edge(0,v))/length;
-          const back=(suv?.068:sedan?.116:.159)+.054*(1-v)+slope*(1-v)**4;
-          const b=[0,back-.023,back,middle-.058/length,middle+.058/length,.93,.95,1];
-          return along(mix(b[i],b[i+1],u),v);
-        });
-      });
-    }
-    if(suv) {
-      shop.patch('body',seal,3,hero?16:4,[0,0,s],(u,v)=>{
-        const p=along(.226+.056*v+.018*u,.102+.79*v);
-        p.z+=s*.014;
-        return p;
-      });
-    }
-    if(hero) {
-      shop.tube('body',seal,.010,steps(22).map(u=>along(u,.892)));
-      shop.tube('body',dark,.004,steps(22).map(u=>along(u,.04)));
-    }
-    const mirror=along(.856,.155);
+    if(van) cargoSide(shop,s,along,edge,post);
+    else sideWindows(shop,s,along,edge,{suv,sedan,wagon,pickup,slope,post});
+    const mirror=along(van?.905:.856,.155);
     mirror.z+=s*.154;
-    shop.tube('body',dark,.029,[along(.83,.08),mirror.clone().add(vec(.019,-.032,0))]);
+    shop.tube('body',dark,.029,[along(van?.899:.83,.08),mirror.clone().add(vec(.019,-.032,0))]);
     shop.oval('body',dark,mirror,.082,.066,.128);
     shop.oval('paint',paint,mirror.clone().add(vec(.016,.019,0)),.081,.053,.127);
     shop.oval('glass',chrome,mirror.clone().add(vec(-.054,.004,0)),.034,.048,.099);
-    if(suv) shop.tube('body',satin,.022,steps(hero?22:6).map(u=>{
+    if((suv&&!pickup)||wagon) shop.tube('body',satin,wagon?.016:.022,steps(hero?22:6).map(u=>{
       const p=along(.04+.92*u,1);
-      p.z-=s*.055;p.y+=.021+.043*sin(PI*u);return p;
+      p.z-=s*.055;p.y+=wagon?.017+.027*sin(PI*u):.021+.043*sin(PI*u);return p;
     }));
   }
   return face;
+}
+
+function sideWindows(shop,s,along,edge,{suv,sedan,wagon,pickup,slope,post}) {
+  const {hero}=shop,paint=0xffffff;
+  const bands=[0,.055,.103,.89,.94,1];
+  for(let j=0;j<5;j++){
+    // The centre band is divided at the B-post in metric space.
+    const divisions=j===2?['paint','body','glass','body','glass','body','paint']:
+      [j===0||j===4?'paint':'body'];
+    divisions.forEach((key,i)=>{
+      const color=key==='paint'?paint:key==='glass'?0xb9c7cb:j===1?chrome:seal;
+      shop.patch(key,color,hero?16:j===2?4:9,j===2?(hero?14:6):(j===4&&(pickup||wagon)?2:1),[0,0,s],(u,q)=>{
+        const v=mix(bands[j],bands[j+1],q);
+        if(j!==2) return along(u,v);
+        const length=edge(1,v)-edge(0,v);
+        const middle=(post-.056*v-edge(0,v))/length;
+        const back=(wagon?.063:suv?.068:sedan?.116:.159)+.054*(1-v)+slope*(1-v)**4;
+        const b=[0,back-.023,back,middle-.058/length,middle+.058/length,.93,.95,1];
+        return along(mix(b[i],b[i+1],u),v);
+      });
+    });
+  }
+  if((suv&&!pickup)||wagon) {
+    shop.patch('body',seal,3,hero?16:4,[0,0,s],(u,v)=>{
+      const p=along((wagon?.215:.226)+.056*v+.018*u,.102+.79*v);
+      p.z+=s*.014;
+      return p;
+    });
+  }
+  if(hero) {
+    shop.tube('body',seal,.010,steps(22).map(u=>along(u,.892)));
+    shop.tube('body',dark,.004,steps(22).map(u=>along(u,.04)));
+  }
 }

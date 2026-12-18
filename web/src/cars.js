@@ -1,3 +1,4 @@
+import {distantCar} from './distant-cars.js';
 import {loadCoachwork} from './coachwork.js';
 import { RollingWheels } from './rolling-wheels.js';
 // Car models (original by default, Kenney CC0 with ?kenney) split into instanced material groups.
@@ -71,7 +72,7 @@ export async function loadCarModels(base = './models', detail = false, coachwork
       const type=PROCEDURAL[name];
       models[name] = shapes[type] ?? buildCarModel(type, true, detail);
       // Taxi and hatch share the street GLB but have independent instanced colours.
-      models[name].far ??= buildCarModel(type, false, detail);
+      models[name].far ??= shapes[type] ? distantCar(type, detail) : buildCarModel(type, false, detail);
     }
     if(shapes.player) Object.defineProperty(models[coachwork.type],'player',{value:shapes.player});
     console.info('[cars] GLB shapes', Object.keys(shapes).join(', '));
@@ -101,8 +102,17 @@ export const carMaterials = {
   rear: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: 0xff2010, emissiveIntensity: 0 }),
 };
 
+// Shared across clones (including the player) and both lens states. No
+// shader recompilation, extra texture lookup or per-frame random seed.
+const roadFilm={value:0};
+function bindFilm(shader) {
+  shader.uniforms.roadFilm=roadFilm;
+  shader.fragmentShader='uniform float roadFilm;\n'+shader.fragmentShader;
+}
+
 // Local coordinates follow the car across all instances and LODs.
 carMaterials.paint.onBeforeCompile=shader=>{
+  bindFilm(shader);
   shader.vertexShader='attribute vec3 doorJoints; varying vec3 vJoints; varying vec3 panelPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
     '#include <begin_vertex>\n panelPos=position; vJoints=doorJoints;');
   shader.fragmentShader='varying vec3 vJoints; varying vec3 panelPos;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
@@ -121,7 +131,17 @@ carMaterials.paint.onBeforeCompile=shader=>{
     vec3 freq=panelPos*495.;
     float sparkle=sin(freq.y+sin(freq.x*1.38))*sin(freq.x+freq.z);
     float flake=sparkle*(1.-smoothstep(.36,2.,length(fwidth(freq))));
-    float spray=sill*(.18+.063*wash);
+    // Use the base paint as a stable variation key. Packed instance IDs
+    // change when a vehicle enters another LOD or leaves the frustum.
+    float wear=fract(dot(diffuseColor.rgb,vec3(3.41,6.34,9.77)));
+    float closePanel=1.-smoothstep(13.,34.,length(vViewPosition));
+    float band=panelPos.x*13.+abs(panelPos.z)*9.+wear*12.;
+    float run=sin(band+2.4*sin(3.7*band)+panelPos.y*1.6);
+    float streak=run*run*run*(1.-smoothstep(.11,.7,fwidth(band)));
+    float spray=sill*(.13+.106*wear+.05*wash+.046*streak*closePanel);
+    float film=roadFilm*(.69+.19*streak*closePanel+.10*smoothstep(.48,.91,abs(panelPos.z)));
+    float scuff=(1.-smoothstep(.002,.008,abs(panelPos.y-.377-.005*sin(band))))
+      *(1.-smoothstep(.002,.012,fwidth(panelPos.y)))*smoothstep(.3,.91,run)*wear;
     float contour=1.-smoothstep(.0,.045,abs(panelPos.y-.54));
     diffuseColor.rgb*=1.+.026*flake-.062*contour*sill;
     // Darken the metallic base coat at grazing incidence.
@@ -133,9 +153,15 @@ carMaterials.paint.onBeforeCompile=shader=>{
     diffuseColor.rgb *= (1.-.16*side*side)*(1.-pearl*(.15-.095*bodyRoll));
     roughnessFactor+=.035*pearl*(1.-bodyRoll);
 
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.155,.115),spray);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.155,.115),spray*(1.-.45*film));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.39,.38,.35),.42*scuff);
+    diffuseColor.rgb*=1.-film*(.044+.17*sill);
     diffuseColor.rgb*=1.-.86*seam;
-    roughnessFactor+=spray*1.7+.31*seam+.035*flake;
+    roughnessFactor=clamp(roughnessFactor+spray*1.48+.31*seam+.035*flake
+       +.14*scuff-.118*film+.04*wear,.105,.94);
+  `).replace('#include <metalnessmap_fragment>',`
+    #include <metalnessmap_fragment>
+    metalnessFactor=clamp(.47-.59*spray-.21*seam+.052*side,.10,.53);
   `).replace('#include <clearcoat_normal_fragment_maps>',`
     #include <clearcoat_normal_fragment_maps>
     #ifdef USE_CLEARCOAT
@@ -150,13 +176,14 @@ carMaterials.paint.onBeforeCompile=shader=>{
   `).replace('#include <lights_physical_fragment>',`
     #include <lights_physical_fragment>
     #ifdef USE_CLEARCOAT
-      material.clearcoatRoughness = min(1.,material.clearcoatRoughness+.29*spray+.35*seam);
+      material.clearcoatRoughness = clamp(material.clearcoatRoughness+.29*spray+.35*seam+.035*wear-.083*film,.046,1.);
     #endif
   `);
 };
 // Local Y follows the suspension. The model tint encodes the glass
 // height, while the mirror faces keep their original neutral coating.
 carMaterials.glass.onBeforeCompile=shader=>{
+  bindFilm(shader);
   shader.vertexShader='varying vec2 paneBand;\n'+shader.vertexShader.replace(
     '#include <begin_vertex>','#include <begin_vertex>\n paneBand=vec2(position.y,-normal.x);');
   shader.fragmentShader='varying vec2 paneBand;\n'+shader.fragmentShader.replace(
@@ -175,7 +202,9 @@ carMaterials.glass.onBeforeCompile=shader=>{
         // sky reflections. Colour encodes height independently per model.
         float upperSeal=(1.-smoothstep(.49,.535,vColor.r))*smoothstep(.49,.80,paneBand.y);
         diffuseColor.rgb*=1.-.68*upperSeal;
-        roughnessFactor+=.14*trace+.035*topTint+.24*upperSeal;
+        float edge=1.-clamp(abs(dot(normalize(vNormal),normalize(vViewPosition))),0.,1.);
+        diffuseColor.rgb+=vec3(.018,.039,.052)*edge*edge*windshield;
+        roughnessFactor+=.14*trace+.035*topTint+.24*upperSeal-.052*roadFilm*windshield;
       #endif
     `);
 };
@@ -183,13 +212,18 @@ carMaterials.glass.onBeforeCompile=shader=>{
 // The chassis, low LODs, bus and fallback meshes share this material.
 carMaterials.body.defaultAttributeValues={rubberCoord:[0,0,0]};
 carMaterials.body.onBeforeCompile=shader=>{
+  bindFilm(shader);
   shader.vertexShader='attribute vec3 rubberCoord; varying vec3 vRubber;\n'+
     shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vRubber=rubberCoord;');
   shader.fragmentShader='varying vec3 vRubber;\n'+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
     #include <roughnessmap_fragment>
-    float alloy=smoothstep(.12,.45,diffuseColor.g);
-    roughnessFactor=mix(.79,.24,alloy);
+    // Colored body panels on the bus should not take the chrome finish.
+    float neutral=1.-smoothstep(.046,.19,max(abs(diffuseColor.r-diffuseColor.g),
+                                             abs(diffuseColor.g-diffuseColor.b)));
+    float alloy=smoothstep(.12,.45,diffuseColor.g)*neutral;
+    float chrome=smoothstep(.44,.66,diffuseColor.g)*alloy;
+    roughnessFactor=mix(.72,.29,alloy)-.14*chrome-.094*roadFilm;
     float radius=length(vRubber.xy);
     vec2 widthPx=fwidth(vRubber.xy);
     if(radius>.5 && length(vViewPosition)<18.) {
@@ -203,17 +237,19 @@ carMaterials.body.onBeforeCompile=shader=>{
       float block=tread*smoothstep(.91,.98,radius);
       float finish=resolved*(.23*bead+.17*rib-.56*block);
       diffuseColor.rgb*=1.+finish;
-      roughnessFactor=clamp(.81-finish*.34,.57,.98);
+      diffuseColor.rgb*=1.-roadFilm*(.11+.13*block);
+      roughnessFactor=clamp(.81-finish*.34-roadFilm*(.20+.11*shoulder),.35,.98);
     }
   `).replace('#include <metalnessmap_fragment>',`
     #include <metalnessmap_fragment>
-    metalnessFactor=mix(.03,.8,alloy);
+    metalnessFactor=mix(.03,.72,alloy)+.18*chrome;
   `);
 };
 
 // Moulded reflector prisms follow the lamp in model space. Keep the
 // bright running strip and darker housing separate at night.
 function lensFinish(shader) {
+  bindFilm(shader);
   shader.vertexShader='varying vec3 lensPosition;\n'+shader.vertexShader.replace(
     '#include <begin_vertex>','#include <begin_vertex>\n lensPosition=position;');
   shader.fragmentShader='varying vec3 lensPosition;\n'+shader.fragmentShader.replace(
@@ -232,7 +268,9 @@ function lensFinish(shader) {
       totalEmissiveRadiance*=.91+.22*reflector*lobe;
       diffuseColor.rgb*=1.+.28*textureGain;
       diffuseColor.rgb+=vec3(.085,.105,.122)*lensEdge;
-      roughnessFactor=.21+.058*textureGain;
+      float lip=smoothstep(.19,.87,lensEdge);
+      diffuseColor.rgb+=vec3(.075,.080,.086)*lip*reflector;
+      roughnessFactor=.216+.058*textureGain-.059*roadFilm-.046*lip;
       totalEmissiveRadiance*=.31+.69*smoothstep(.05,.85,diffuseColor.r)+.11*textureGain;
     `);
 }
@@ -244,7 +282,8 @@ for(const lenses of [parkedLenses,carMaterials]) {
   lenses.rear.onBeforeCompile=lensFinish;
 }
 
-export function setCarLightsNight(f) {
+export function setCarLightsNight(f, rain=0) {
+  roadFilm.value=rain;
   carMaterials.front.emissiveIntensity = 1.2 * f;
   carMaterials.rear.emissiveIntensity = 0.8 * f;
 }

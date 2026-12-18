@@ -16,7 +16,10 @@ globalThis.FileReader ??= class {
 
 const dir=process.argv[2] || 'public/models/buceo';
 await mkdir(dir,{recursive:true});
-for(const type of ['hatch','sedan','suv']) for(const detail of ['street','player']) {
+// Only playable models use a second high-detail asset.
+const playable=['hatch','sedan','suv','van'];
+for(const type of [...playable,'pickup','wagon']) for(const detail of ['street','player']) {
+  if(detail==='player' && !playable.includes(type)) continue;
   const shop=new Workshop(detail==='player'), t=CAR_TYPES[type];
   fascia(shop,type,shell(shop,type,t));
   wheel(shop,type,t.r);
