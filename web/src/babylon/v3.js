@@ -1,3 +1,4 @@
+import {cadence} from './cadence.js';
 import {profiles} from './profiles.js';
 import {buceo} from './pilot.js';
 import {poses,shot} from './look.js';
@@ -35,6 +36,8 @@ async function run(){
   const {drive,engine}=sim;
   const save=results(true,integral);
   let manualLevel=1;
+  const limiter=cadence();
+  let cap=integral?30:0;
   const options=['night','storm','ao','bounce','shadows','bloom','aa'];
   const apply=key=>{
     settings[key]=!settings[key];
@@ -44,6 +47,10 @@ async function run(){
   };
   if(integral){
     $('#options').hidden=false;
+    $('#cap').onchange=e=>{
+      cap=Number(e.target.value);
+      limiter.reset();
+    };
     const names=['Noche','Lluvia','Oclusión','Rebote solar','Sombras','Bloom','Antialiasing'];
     for(const [i,k] of options.entries()){
       const button=document.createElement('button');
@@ -100,6 +107,7 @@ async function run(){
   function draw(now){
     queued=false;
     if(busy||document.hidden)return;
+    if(!paused&&!limiter.ready(now,cap)){schedule();return;}
     const dt=last?Math.min((now-last)/1000,.1):0;
     last=now;
     if(!paused)sim.step(dt,keys);
@@ -118,6 +126,7 @@ async function run(){
     if(!test&&!queued&&!busy){queued=true;requestAnimationFrame(draw);}
   }
   function resume(){
+    limiter.reset();
     last=frames=0;
     mark=performance.now();
     controls();
