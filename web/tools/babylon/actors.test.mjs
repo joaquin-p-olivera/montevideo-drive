@@ -35,7 +35,7 @@ async function district(t,integral=false){
   // Inspect the live upload buffer instead, just as the backend does.
   const instanceBuffers=t.mock.method(Mesh.prototype,'thinInstanceSetBuffer');
   const actors=await createActors(scene,city,ground,props,lights,integral);
-  assert.equal(loaded.length,3);
+  assert.equal(loaded.length,6);
   return {scene,city,ground,actors,lights,instanceBuffers};
 }
 
@@ -110,7 +110,7 @@ test('full Buceo populations, parked LODs and an unobstructed filmed run in all 
   const {vehicles}=actors;
   drive.setVehicles(vehicles);
   const paint=scene.meshes.filter(mesh=>mesh.name==='npc-paint');
-  assert.equal(paint.length,6,'three shared models, two LODs');
+  assert.equal(paint.length,12,'six shared models, two LODs');
   actors.reset();
   actors.update(0,drive.state(),1,{cars:30,people:200});
   assert.equal(actors.stats().cars,30);

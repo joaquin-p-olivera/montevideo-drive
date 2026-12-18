@@ -1,3 +1,4 @@
+import {distantCar} from '../distant-cars.js';
 // This adapter only consumes the production simulation's poses. Three runs
 // on the CPU, Babylon owns all rendering and the dynamic instance buffers.
 import {Vector3 as Eye,OrthographicCamera} from 'three';
@@ -228,10 +229,15 @@ function batch(scene,name,data,source,colors,radius,integral,parked){
 }
 
 export async function createActors(scene,city,ground,props,signals,integral=false){
-  const models=await loadCoachwork('./models',null,'v3');
-  for(const type of ['sedan','suv','hatch']){
-    const model=models[type]??=buildCarModel(type);
-    model.far=buildCarModel(type,false);
+  const loaded=await loadCoachwork('./models',null,'v3');
+  // Keep the reference camera run on its original fleet. Each active type
+  // needs both batches for the moving and parked instance streams.
+  const types=['sedan','suv','hatch'];
+  if(integral)types.push('van','pickup','wagon');
+  const models={};
+  for(const type of types){
+    const model=models[type]=loaded[type]??buildCarModel(type);
+    model.far=integral&&loaded[type]?distantCar(type):buildCarModel(type,false);
   }
   const sim=population(props,models,signals,ground,city.arrays,integral);
   const {people,traffic}=sim;
