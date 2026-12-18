@@ -595,6 +595,7 @@ export class Traffic {
       if(car.bus) {
         const dx=Math.cos(car.heading)*3, dy=Math.sin(car.heading)*3;
         const front=this.ground.heightAt(x+dx,y+dy), rear=this.ground.heightAt(x-dx,y-dy);
+        car.mesh.userData.roll?.(car.distance);
         car.mesh.position.set(x,(front+rear)/2+.02,-y);
         car.mesh.rotation.set(0,car.heading,Math.atan2(front-rear,6),'YZX');
         continue;

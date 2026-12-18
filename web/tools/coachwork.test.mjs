@@ -15,10 +15,12 @@ const files={
 };
 const tris=g=>g.index.count/3;
 
-for(const type of ['hatch','sedan','suv']) test(type+' GLBs fit the existing rolling and parked fleet',async()=>{
+for(const type of ['hatch','sedan','suv','van','pickup','wagon']) test(type+' GLBs fit the existing rolling and parked fleet',async()=>{
   const family=await loadCoachwork('models',type,'test',files);
   const old=buildCarModel(type),street=family[type],player=family.player;
-  for(const car of [player,street]) {
+  assert.ok(street);
+  assert.equal(!!player,!['pickup','wagon'].includes(type));
+  for(const car of [player,street].filter(Boolean)) {
     assert.deepEqual(car.axles,old.axles);
     assert.deepEqual(car.contact.attributes.tyreCenter.array,old.contact.attributes.tyreCenter.array);
     const {wheel,radius}=car.running;
@@ -65,9 +67,37 @@ test('one failed file leaves the other shapes and the street fallback available'
     paths.push(path);
     return path.includes('player') ? Promise.reject(Error('Unavailable')) : files.loadAsync(path);
   }});
-  assert.equal(paths.length,4);
+  assert.equal(paths.length,7);
   assert.ok(paths.every(p=>p.endsWith('?v=cache')));
   assert.equal(warn.mock.callCount(),1);
   assert.equal(models.player,undefined);
   assert.ok(models.sedan && models.suv && models.hatch);
+});
+
+test('a corrupt compressed mesh retries only its raw GLB and keeps all street meshes',async t=>{
+  const previous=globalThis.FLEET_FILES;
+  t.after(()=>{
+    if(previous===undefined) delete globalThis.FLEET_FILES;
+    else globalThis.FLEET_FILES=previous;
+  });
+  globalThis.FLEET_FILES={'van-player.glb':'bad.bin','van-street.glb':'valid.bin'};
+  const {gzipSync}=await import('node:zlib');
+  const source=await readFile(new URL('../public/models/buceo/van-street.glb',import.meta.url));
+  const requests=[];
+  t.mock.method(globalThis,'fetch',async path=>{
+    requests.push(path);
+    return new Response(path.endsWith('valid.bin')?gzipSync(source):'corrupt');
+  });
+  const warn=t.mock.method(console,'warn',()=>{});
+  const raw=[],parser=new GLTFLoader();
+  const fleet=await loadCoachwork('models','van','review',{
+    parseAsync:(...args)=>parser.parseAsync(...args),
+    loadAsync(path){raw.push(path);return files.loadAsync(path);},
+  });
+  assert.equal(warn.mock.callCount(),1);
+  assert.equal(raw.length,6);
+  assert.ok(raw.includes('models/buceo/van-player.glb?v=review'));
+  assert.ok(!raw.some(p=>p.includes('van-street')));
+  assert.deepEqual(requests.sort(),['models/buceo/bad.bin','models/buceo/valid.bin']);
+  assert.ok(fleet.player && fleet.van && fleet.pickup && fleet.wagon);
 });

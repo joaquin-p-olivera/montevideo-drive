@@ -3,6 +3,7 @@ import {mix,steps,vec,PI,sin,cos,dark,seal,chrome,satin} from './mesh.mjs';
 
 export function fascia(shop,type,face) {
   const {hero}=shop, suv=type==='suv', sedan=type==='sedan';
+  const pickup=type==='pickup', van=type==='van', wagon=type==='wagon';
   for(const s of [-1,1]) {
     const nose=s>0;
     // Outline a trapezoid on the actual bumper, including the return on
@@ -11,7 +12,7 @@ export function fascia(shop,type,face) {
       shop.patch(key,color,n,m,[s,0,0],(u,v)=>
         face(s,mix(x0,x1,u)*(1+lean*(v-.5)),mix(y0,y1,v)+u*sweep,depth));
     }
-    panel('body',dark,-1,1,.002,suv?.212:.134,.015,0,0,hero?44:18,5);
+    panel('body',dark,-1,1,.002,(suv||pickup)?.212:.134,.015,0,0,hero?44:18,5);
     panel('body',satin,-.55,.55,.028,.064,.024,.068);
     if(nose) {
       const grille=(y0,y1,bottom,top,count)=>{
@@ -23,13 +24,45 @@ export function fascia(shop,type,face) {
           panel('body',j===count-1?chrome:0x42464c,-reach,reach,y,y+.014,.024,0,0,hero?16:6,1);
         }
       };
-      if(suv) grille(.19,.818,.377,.563,hero?12:5);
+      if(pickup) {
+        grille(.257,.863,.477,.527,5);
+        // Deep-slotted radiator with a satin lower guard and tow openings.
+        for(let i=-4;i<=4;i++) {
+          const x=i*.089;
+          panel('body',0x494d50,x-.012,x+.012,.536,.826,.028,0,0,1,3);
+        }
+        panel('body',satin,-.634,.634,.047,.195,.029,.202);
+        for(const f of [-.45,.45]) panel('body',seal,f-.07,f+.07,.089,.14,.038,0,0,3,1);
+        panel('body',chrome,-.508,.508,.659,.711,.03);
+        for(const f of [-.49,.49]) panel('body',chrome,f-.028,f+.028,.257,.863,.027,.098);
+      } else if(van) {
+        grille(.195,.531,.598,.533,hero?8:3);
+        grille(.621,.748,.439,.493,2);
+      } else if(wagon) {
+        grille(.165,.364,.57,.52,3);
+        grille(.531,.801,.315,.485,4);
+      } else if(suv) grille(.19,.818,.377,.563,hero?12:5);
       else if(sedan) {
         grille(.162,.406,.58,.493,hero?5:2);
         grille(.614,.81,.347,.479,hero?4:2);
       } else {
         grille(.122,.556,.431,.587,hero?7:4);
         grille(.686,.753,.47,.5,1);
+      }
+    } else if(van||pickup) {
+      const split=van?.705:.753;
+      panel('body',seal,-split,split,.259,.27,.016);
+      for(const side of [-1,1]) {
+        panel('body',seal,side*split,side*(split+.016),.26,1,.016,0,0,1,hero?15:6);
+      }
+      if(van) {
+        panel('body',dark,-.416,-.272,.47,.561,.022);
+        for(const y of [.53,.894]) for(const f of [-.715,.715])
+          panel('body',satin,f-.049,f+.049,y,y+.043,.024);
+      } else {
+        panel('body',dark,-.171,.171,.816,.887,.024);
+        panel('body',satin,-.119,.119,.859,.878,.029);
+        panel('body',satin,-.90,.90,.118,.176,.032);
       }
     } else {
       panel('body',seal,-.68,.68,.268,.282,.014);
@@ -52,7 +85,17 @@ export function fascia(shop,type,face) {
       }
     }
     for(const sign of [-1,1]){
-      const lo=nose?(suv?.536:sedan?.426:.49):sedan?.376:.455;
+      if(!nose&&(pickup||van)) {
+        // Stacked tail lamps leave room for a full-width tailgate.
+        const tail=(key,c,y,h,d)=>panel(key,c,.787*sign,.991*sign,y,y+h,d,0,0,hero?12:5,hero?8:3);
+        tail('body',seal,.455,.465,.017);
+        tail('body',0x7c1015,.473,.426,.021);
+        tail('rear',0xf32922,.677,.171,.031);
+        tail('body',0xebe7d6,.588,.064,.031);
+        tail('rear',0xdc291c,.496,.07,.031);
+        continue;
+      }
+      const lo=nose?((suv||pickup)?.536:sedan?.426:.49):sedan?.376:.455;
       const sweep=nose?.084:suv?.072:.108;
       const lobe=(key,c,l,r,y0,y1,d,n=hero?22:6,m=2)=>{
         shop.patch(key,c,n,m,[s,0,0],(u,v)=>{
@@ -68,6 +111,10 @@ export function fascia(shop,type,face) {
       lobe(key,nose?0xf1faff:0xf61c19,.055,1,.65,.79,.031);
       lobe(key,nose?0xbacedd:0xcb0719,.17,.854,.165,.274,.030);
       lobe('body',nose?0xf89c34:0xe4d4b3,.805,.945,.234,.53,.033,hero?10:3,1);
+      if(!hero&&(pickup||wagon||van)&&nose) {
+        const p=face(1,sign*mix(lo,1,.44),.663,.03);
+        shop.oval('front',0xfff2de,p,.017,.028,.048,0,8);
+      }
       if(hero) {
         for(const u of [.29,.565]){
           const p=face(s,sign*mix(lo,1,u),(nose?.626:.663)+sweep*u-.022*sin(u*PI),.023);
@@ -93,12 +140,12 @@ export function fascia(shop,type,face) {
         }
       }
     }
-    const badge=face(s,0,nose?.714:.754,.026);
+    const badge=face(s,0,nose?.714:pickup?.643:.754,.026);
     shop.oval('body',chrome,badge,.019,.044,.060,0,hero?22:8);
     shop.oval('body',dark,badge.add(vec(.007*s,0,0)),.016,.032,.046,0,hero?16:8);
-    const p=face(s,0,nose?.438:.453,nose?.035:.021);
-    shop.add('body',new T.BoxGeometry(.017,.148,.536).translate(p.x,p.y,0),seal);
-    shop.add('plate',new T.PlaneGeometry(.511,.12).rotateY(s*PI/2).translate(p.x+s*.009,p.y,0));
+    const p=face(s,van&&!nose?.258:0,nose?.438:.453,nose||van?.035:.021);
+    shop.add('body',new T.BoxGeometry(.017,.148,.536).translate(p.x,p.y,p.z),seal);
+    shop.add('plate',new T.PlaneGeometry(.511,.12).rotateY(s*PI/2).translate(p.x+s*.009,p.y,p.z));
   }
 }
 
@@ -106,8 +153,8 @@ export function fascia(shop,type,face) {
 // rotor are concentric so the contact patch stays at the simulation radius.
 export function wheel(shop,type,r) {
   const {hero}=shop;
-  const width=type==='suv'?.112:.103;
-  const alloy=type==='sedan'?.696:type==='hatch'?.656:.684;
+  const width=type==='pickup'?.117:type==='suv'?.112:.103;
+  const alloy=type==='sedan'?.696:type==='hatch'?.656:type==='pickup'?.596:type==='van'?.634:.684;
   function ring(color,a,b,count=hero?80:24) {
     const out=[a[1]-b[1],0,a[0]-b[0]];
     shop.patch('wheel',color,count,1,out,(u,v)=>{
@@ -125,7 +172,8 @@ export function wheel(shop,type,r) {
   ring(chrome,[alloy,.865],[alloy-.047,.91]);
   ring(0x474b50,[alloy-.047,.91],[alloy-.047,.36]);
   rotor(alloy,.38,0x292a2e);
-  rotor(.532,.42,satin);
+  const utility=type==='pickup'||type==='wagon';
+  rotor(.532,.42,utility?0x343b41:satin);
   if(hero) {
     ring(0x969b9f,[.471,.431],[.467,.431]);
     ring(0x484c50,[.395,.431],[.388,.431]);
@@ -135,13 +183,26 @@ export function wheel(shop,type,r) {
       shop.add('wheel',new T.CircleGeometry(.004,6).translate(.438*r*cos(theta),.438*r*sin(theta),width*.44),dark);
     }
   }
-  const count=type==='hatch'?6:5;
+  if(type==='van') {
+    // Pressed-steel disc with vent holes and a projecting centre cap.
+    ring(0x9c9fa4,[alloy-.046,.53],[.39,.86]);
+    rotor(.394,.866,0xb2b6bd);
+    rotor(.215,.882,dark);
+    rotor(.145,.894,satin);
+    for(let i=0;i<12;i++) {
+      const theta=i*PI/6;
+      shop.add('wheel',new T.CircleGeometry(.016,hero?16:6)
+        .translate(.487*r*cos(theta),.487*r*sin(theta),.835*width),dark);
+    }
+    return;
+  }
+  const count=type==='hatch'||type==='pickup'?6:type==='wagon'?8:5;
   for(let i=0;i<count;i++) {
     const angle=i*2*PI/count;
     for(const sign of hero?[-1,1]:[0]) {
       const point=(u,v,depth)=>{
         const rad=r*mix(.116,alloy-.028,u);
-        const theta=angle+sign*(.10+.128*u)+(v-.5)*mix(hero?.45:.515,hero?.104:.181,u)+u*.095;
+        const theta=angle+sign*(.10+.128*u)+(v-.5)*mix(hero?.45:.515,hero?.104:type==='pickup'?.274:.181,u)+u*.095;
         return vec(rad*cos(theta),rad*sin(theta),width*(.93-.25*sin(PI*u)+depth));
       };
       shop.patch('wheel',chrome,hero?6:1,1,[0,0,1],(u,v)=>point(u,v,0));
@@ -149,6 +210,9 @@ export function wheel(shop,type,r) {
         const normal=angle+(edge?1:-1)*PI/2;
         shop.patch('wheel',0x454c55,6,1,[cos(normal),sin(normal),0],(u,v)=>point(u,edge,-.21*v));
       }
+    }
+    if(utility){
+      shop.add('wheel',new T.CircleGeometry(.012,6).translate(.138*r*cos(angle),.138*r*sin(angle),.975*width),dark);
     }
     if(hero) shop.oval('wheel',dark,vec(.137*r*cos(angle),.137*r*sin(angle),width*.962),.008,.008,.005,0,8);
   }
