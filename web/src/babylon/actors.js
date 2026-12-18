@@ -100,7 +100,7 @@ function population(props,models,signals,ground,arrays,integral){
     crowd.forEach((p,i)=>Object.assign(p,seeds[i]));
   }
   reset();
-  function update(dt,state,level=1){
+  function update(dt,state,level=1,population){
     player.pos.x=state.x;
     player.pos.y=state.y;
     player.heading=state.heading;
@@ -114,8 +114,8 @@ function population(props,models,signals,ground,arrays,integral){
       reset();
       active=level;
       const pool=integral?cars:cars.slice(0,density[level]);
-      traffic.cars=pool.filter(c=>!vehicleContact(state.x,state.y,state.heading,c.body)).slice(0,density[level]);
-      people.people=crowd.slice(0,walkers[level]);
+      traffic.cars=pool.filter(c=>!vehicleContact(state.x,state.y,state.heading,c.body)).slice(0,population?.cars??density[level]);
+      people.people=crowd.slice(0,population?.people??walkers[level]);
       vehicles.push(...traffic.cars.map(c=>c.body));
       if(parked)vehicles.push(...parked.bodies);
     }
@@ -276,8 +276,8 @@ export async function createActors(scene,city,ground,props,signals,integral=fals
   return {
     vehicles:sim.vehicles,
     reset:sim.reset,
-    update(dt,player,level=1){
-      sim.update(dt,player,level);
+    update(dt,player,level=1,population){
+      sim.update(dt,player,level,population);
       visibleParked=sim.parked?.select(player)??0;
       near=far=0;
       for(const upload of uploads)upload(player);

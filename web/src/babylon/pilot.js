@@ -9,11 +9,11 @@ export async function buceo(canvas,settings){
   const pilot={integral:!!settings.integral,createRig:rig,createActors,visibility,neighborhood};
   const data=await district(true,pilot);
   const drive=pilot.drive=createDrive(pilot.city,pilot.ground,pilot.start,pilot.integral);
-  let clock=0,level=1;
+  let clock=0,level=1,population;
   pilot.update=(dt)=>{
     clock+=dt;
     const player=drive.state();
-    pilot.actors.update(dt,player,level);
+    pilot.actors.update(dt,player,level,population);
     if(pilot.rig.place(player,clock,level)){
       const center=pilot.rig.center;
       pilot.view.select(center,level);
@@ -31,7 +31,8 @@ export async function buceo(canvas,settings){
   const triangles=data.groups.reduce((n,g)=>n+g.indices.length/3,0);
   const stats=()=>({...engine.stats(),level,triangles,player:drive.state(),clock,
     ...pilot.view.stats(),...pilot.rig.stats(),...pilot.actors.stats(),facades:pilot.facades});
-  const reset=(load=level)=>{
+  const reset=(load=level,counts)=>{
+    population=counts;
     level=load;
     clock=0;
     drive.reset();

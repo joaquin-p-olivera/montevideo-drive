@@ -41,11 +41,12 @@ export async function benchmark(sim,level,settings,progress,signal){
     }while(!limiter.ready(stamp,targetFps));
     return stamp;
   }
-  const verify=state=>checkProfile(level,state,targetFps?{width:1920,height:1080}:{});
+  const verify=state=>checkProfile(level,state,targetFps?{width:1920,height:1080,cars:settings.population?.cars??profiles[level].cars,
+    people:settings.population?.people??profiles[level].people}:{});
   const duration=integral&&fixed?24000:8000;
   const memory=()=>performance.memory?.usedJSHeapSize??null;
   const heapStart=memory(),prepare=performance.now();
-  sim.reset(level);
+  sim.reset(level,settings.population);
   engine.setPose(sim.drive.pose());
   await engine.present();
   if(integral&&fixed)verify(sim.stats());
@@ -72,7 +73,7 @@ export async function benchmark(sim,level,settings,progress,signal){
       const restarting=Math.floor(elapsed/8)>lap;
       if(restarting){
         distances.push(sim.drive.state().distance);
-        sim.reset(level);
+        sim.reset(level,settings.population);
         advance=route(sim);
         lap=Math.floor(elapsed/8);
       }

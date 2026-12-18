@@ -77,6 +77,7 @@ export function results(driving=false,integral=false){
       if(driving)for(const sample of [item.cpu,item.gpu])values.push(sample?sample.p50Ms+' / '+sample.p95Ms:'—');
       if(integral){
         values.push(item.maxMs??'—',item.over50Ms??'—');
+        if(item.population)values[0]+=' · '+item.cars+' autos / '+item.people+' peatones';
         if(item.targetFps)values[0]+=' · '+item.targetFps+' FPS';
         if(item.fixed&&!item.completed)values[0]+=' *';
         values[1]=(item.night?'Noche · ':'Día · ')+look;

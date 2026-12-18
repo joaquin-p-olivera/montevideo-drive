@@ -13,7 +13,7 @@ const integral=params.get('renderer')==='integral';
 const settings={...(integral?{integral,night:params.has('night'),storm:false,bounce:true,ao:true,aa:true,shadows:true,bloom:true}:{}),ssr:integral?params.get('ssr')==='1':params.get('ssr')!=='0',planar:params.get('plane')!=='0',
   wet:params.get('wet')!=='0',graded:params.get('grade')!=='0'};
 const storage=()=>localStorage;
-const {cap:initialCap,height:initialHeight,level:initialLevel,...effects}=preferences(integral&&!test?storage:()=>null);
+const {cap:initialCap,height:initialHeight,level:initialLevel,cars,people,...effects}=preferences(integral&&!test?storage:()=>null);
 if(integral){
   for(const [key,value] of Object.entries(effects)){
     const param={graded:'grade',planar:'plane'}[key]??key;
@@ -46,9 +46,10 @@ async function run(){
   const save=results(true,integral);
   let manualLevel=initialLevel,height=initialHeight;
   const limiter=cadence();
+  const population={cars,people};
   let cap=integral?initialCap:0;
   function remember(){
-    if(integral&&!test)persist(storage,{...settings,level:manualLevel,height,cap});
+    if(integral&&!test)persist(storage,{...settings,...population,level:manualLevel,height,cap});
   }
   function resize(){
     if(!integral||!height){engine.resize();return;}
@@ -84,13 +85,23 @@ async function run(){
       $('#effects').append(button);
     }
     for(const id of ['wet','plane','grade','ssr'])$('#effects').append($('#'+id));
+    for(const kind of ['cars','people']){
+      const select=$('#'+kind);
+      select.add(new Option('Según nivel',''));
+      for(const profile of profiles.slice(0,4))select.add(new Option(profile[kind],profile[kind]));
+      select.value=population[kind]??'';
+      select.onchange=()=>change(()=>{
+        population[kind]=Number(select.value)||undefined;
+        sim.reset(manualLevel,population);
+      });
+    }
     for(const [i,p] of profiles.slice(0,4).entries()){
-      $('#population').add(new Option(p.name+' · '+p.cars+' autos · '+p.people+' peatones',i));
+      $('#population').add(new Option(p.name+' · '+[105,157,218,260][i]+' m',i));
     }
     $('#population').value=manualLevel;
     $('#population').onchange=e=>change(()=>{
       manualLevel=Number(e.target.value);
-      sim.reset(manualLevel);
+      sim.reset(manualLevel,population);
     });
   }
   let still=names[params.get('i')]!==undefined?Number(params.get('i')):-1;
@@ -174,7 +185,7 @@ async function run(){
   function reset(view=-1){
     keys.clear();
     still=view;
-    sim.reset();
+    sim.reset(manualLevel,population);
     paused=false;
     resume();
   }
@@ -228,7 +239,7 @@ async function run(){
         progress.textContent=label+' · Preparando…';
         if(quality)engine.resolution(true,1920,1080);
         else if(fixed)engine.resolution(true,profile.width,profile.height);
-        const row=await benchmark(sim,level,{...settings,...(integral?{fixed,loadMs,...(quality?{targetFps:30}:{})}:{}),
+        const row=await benchmark(sim,level,{...settings,...(integral?{fixed,loadMs,...(quality||!fixed?{population:{...population}}:{}),...(quality?{targetFps:30}:{})}:{}),
           planar:settings.planar&&settings.wet},
           (i,t)=>{progress.textContent=label+' · '+t+' s · Esc cancela';},controller.signal);
         rows.push(row);
@@ -246,14 +257,14 @@ async function run(){
       resize();
       lock(false);
       document.body.classList.remove('testing');
-      sim.reset(manualLevel);
+      sim.reset(manualLevel,population);
       resume();
     }
     return rows;
   }
   if(integral){
     resize();
-    if(manualLevel!==1)sim.reset(manualLevel);
+    if(manualLevel!==1||cars||people)sim.reset(manualLevel,population);
   }
   place();
   await engine.present();

@@ -111,6 +111,11 @@ test('full Buceo populations, parked LODs and an unobstructed filmed run in all 
   drive.setVehicles(vehicles);
   const paint=scene.meshes.filter(mesh=>mesh.name==='npc-paint');
   assert.equal(paint.length,6,'three shared models, two LODs');
+  actors.reset();
+  actors.update(0,drive.state(),1,{cars:30,people:200});
+  assert.equal(actors.stats().cars,30);
+  assert.equal(actors.stats().people,200);
+  assert.equal(vehicles.filter(v=>v.driver).length,30);
   for(const [level,{cars,people}] of profiles.entries()){
     actors.reset();
     drive.reset();
