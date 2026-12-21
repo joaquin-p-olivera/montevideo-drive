@@ -4,8 +4,10 @@ import globals from 'globals';
 export default [
   {
     ignores: [
-      'web/public/*',
-      '!web/public/launch.mjs',
+      // Ignore generated bundles and the vendored Basis transcoder.
+      'web/public/{app,viability,corredor,escena,rivera-gpu}.js',
+      'web/public/rapier-pilot.mjs',
+      'web/public/{babylon,basis,cobertura}/**',
       '**/target/**',
       '**/.venv/**',
       '**/venv/**',
@@ -17,7 +19,7 @@ export default [
     files: [
       'web/src/**/*.{js,mjs}',
       'web/coverage/**/*.js',
-      'web/public/launch.mjs',
+      'web/public/**/*.{js,mjs}',
       'web/tools/coachwork/studio.mjs',
       'web/tools/lab.js',
       'pipeline/pbr_tests/check_lod.js',
