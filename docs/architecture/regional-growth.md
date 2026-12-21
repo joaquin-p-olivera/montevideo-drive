@@ -1,5 +1,7 @@
 # Regional planning and facades
 
+For department-wide coverage and prioritized survey windows, start with the [Montevideo territorial plan](regional-territory.md).
+
 Use **Regional planning and facades** in Actions with a certified backup run ID,
 its approved combined revision, a survey window and the number of cells to add.
 The window uses west, south, east and north grid indices with exclusive upper

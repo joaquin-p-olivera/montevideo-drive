@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <link rel="icon" href="data:," />
+  <title>Montevideo Drive · Plan territorial</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #182f37;
+      background: #f6f6f0;
+      font:
+        15px/1.45 system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 1400px;
+      padding: 24px 4vw;
+      margin: auto;
+    }
+    header,
+    .row,
+    nav,
+    .buttons {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header,
+    .row {
+      justify-content: space-between;
+    }
+    header {
+      padding-bottom: 15px;
+      border-bottom: 1px solid #cdd7d4;
+    }
+    .label,
+    header {
+      font-size: 11px;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: 1.55px;
+      color: #176760;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(27px, 3.6vw, 44px);
+      letter-spacing: -1.6px;
+    }
+    h2 {
+      font-size: 23px;
+      letter-spacing: -0.7px;
+    }
+    .row {
+      margin: 19px 0;
+    }
+    select,
+    input,
+    button {
+      border: 1px solid #ccd6d4;
+      background: white;
+      color: inherit;
+      border-radius: 8px;
+      padding: 10px;
+      font: 600 14px system-ui;
+      max-width: 100%;
+    }
+    select {
+      max-width: min(245px, 100%);
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover {
+      background: #e7f3f0;
+    }
+    input {
+      width: 120px;
+    }
+    button.go {
+      background: #00685f;
+      color: white;
+      border-color: #00685f;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: 20px 0;
+    }
+    .stats div {
+      border-left: 2px solid #16867d;
+      padding-left: 13px;
+      font-size: 14px;
+    }
+    .stats b {
+      display: block;
+      font-size: 28px;
+      letter-spacing: -1px;
+      font-variant-numeric: tabular-nums;
+    }
+    small,
+    .muted,
+    footer {
+      font-size: 13px;
+      color: #48636b;
+    }
+    small {
+      display: block;
+    }
+    section {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 325px;
+      border-radius: 16px;
+      border: 1px solid #cdd7d4;
+      overflow: hidden;
+      background: white;
+    }
+    .map {
+      position: relative;
+      background: #dfecee;
+      height: clamp(470px, 45vw, 680px);
+      overflow: hidden;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .buttons {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      gap: 5px;
+    }
+    .buttons button {
+      min-width: 38px;
+    }
+    #north {
+      position: absolute;
+      right: 18px;
+      top: 19px;
+      font-weight: bold;
+      color: #315462;
+    }
+    #hover {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      background: #173740e6;
+      color: white;
+      border-radius: 6px;
+      padding: 6px 10px;
+      pointer-events: none;
+      font-size: 12px;
+    }
+    aside {
+      padding: 21px;
+      overflow-wrap: anywhere;
+    }
+    aside h2 {
+      margin: 7px 0;
+    }
+    aside p {
+      margin: 9px 0;
+    }
+    dl {
+      margin: 12px 0;
+    }
+    dl div {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px solid #e2e8e7;
+      padding: 8px 0;
+      gap: 8px;
+    }
+    dt {
+      color: #45616b;
+    }
+    dd {
+      margin: 0;
+      text-align: right;
+      font-weight: 650;
+    }
+    #flag {
+      padding: 4px 8px;
+      border-radius: 5px;
+      background: #e4f1ee;
+      color: #00685f;
+      display: inline-block;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    #legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px 18px;
+      margin: 15px 0;
+      font-size: 13px;
+    }
+    #legend i {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      margin-right: 6px;
+      border-radius: 2px;
+      vertical-align: -1px;
+    }
+    footer {
+      padding: 16px 0;
+      border-top: 1px solid #cdd7d4;
+      margin-top: 18px;
+    }
+    footer p {
+      margin: 6px 0;
+    }
+    #error {
+      color: #973e2b;
+    }
+    a {
+      color: #00685f;
+    }
+    @media (max-width: 900px) {
+      section {
+        grid-template-columns: 1fr;
+      }
+      .map {
+        height: 60vw;
+        min-height: 350px;
+      }
+      .stats {
+        grid-template-columns: 1fr 1fr;
+      }
+      .stats b {
+        font-size: 23px;
+      }
+      .row,
+      nav {
+        align-items: stretch;
+      }
+      .row {
+        flex-direction: column;
+      }
+      main {
+        padding: 16px;
+      }
+      select {
+        width: 100%;
+        max-width: 100%;
+      }
+      nav {
+        display: grid;
+        grid-template-columns: 1fr;
+      }
+      #hover {
+        font-size: 11px;
+      }
+      header {
+        letter-spacing: 1px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <span>Montevideo Drive</span>
+      <span>Datos territoriales · Planificación</span>
+    </header>
+    <div class="row">
+      <h1>Mapa de cobertura</h1>
+      <nav>
+        <select id="scope" aria-label="Filtrar por zona">
+          <option value="all">Todo el departamento</option>
+        </select>
+        <form id="search">
+          <input aria-label="Código de sector" id="code" placeholder="x-23_y-12" required />
+          <button class="go">Buscar</button>
+        </form>
+      </nav>
+    </div>
+    <p id="error" role="alert"></p>
+    <div class="stats">
+      <div>
+        <b id="area"></b>
+        Superficie de la zona
+        <small id="covered"></small>
+      </div>
+      <div>
+        <b id="total"></b>
+        Sectores en la zona
+        <small>Grilla de 256 × 256 m</small>
+      </div>
+      <div>
+        <b id="done"></b>
+        Sectores certificados
+        <small id="percent"></small>
+      </div>
+      <div>
+        <b id="left"></b>
+        Sectores pendientes
+        <small id="remaining"></small>
+      </div>
+    </div>
+    <section>
+      <div class="map">
+        <canvas
+          aria-label="Mapa de sectores de Montevideo. También podés buscar un código con el formulario."
+        ></canvas>
+        <div class="buttons">
+          <button id="plus" aria-label="Acercar">+</button>
+          <button id="minus" aria-label="Alejar">−</button>
+          <button id="reset">Encuadrar</button>
+        </div>
+        <span id="north">N ↑</span>
+        <span id="hover">Elegí un sector · Arrastrá para mover</span>
+      </div>
+      <aside>
+        <div class="label">Detalle del sector</div>
+        <div id="detail" aria-live="polite"></div>
+      </aside>
+    </section>
+    <div id="legend"></div>
+    <p class="muted">
+      El mapa muestra celdas completas. Las superficies se recortan al límite oficial. Cada sector puede tocar
+      varios barrios y categorías de suelo. El color indica su estado o, si falta relevarlo, el suelo
+      predominante.
+    </p>
+    <footer>
+      <p id="notes"></p>
+      <p>
+        La certificación corresponde a la reconstrucción regional. La publicación en el juego y la calidad
+        final de las fachadas se evalúan por separado. La cobertura LiDAR se estima con los límites de las
+        hojas y un margen de 60 m.
+      </p>
+      <p>
+        Datos de la Intendencia de Montevideo · EPSG 5382 · LiDAR 2024 ·
+        <span id="version"></span>
+      </p>
+    </footer>
+  </main>
+  <script id="plan" type="application/json">
+    PLAN_DATA
+  </script>
+  <script>
+    const el = (id) => document.getElementById(id);
+    const plan = JSON.parse(el('plan').textContent);
+    const number = (n, d = 0) => n.toLocaleString('es-UY', { maximumFractionDigits: d });
+    const km = (n) => number(n / 1e6, 3) + ' km²';
+    const zones = {
+      urban: 'Urbano',
+      suburban: 'Suburbano',
+      rural: 'Rural',
+      review: 'Requiere análisis',
+      conflict: 'Superposición',
+      unclassified: 'Sin clasificar',
+    };
+    const statusNames = {
+      certified: 'Certificado',
+      survey: 'Relevamiento pendiente',
+      candidate: 'Candidato a reconstrucción',
+      'prior-repair': 'Revisar empalme o mobiliario',
+      'check-lidar': 'Revisar LiDAR',
+      'check-vectors': 'Revisar capas viales',
+    };
+    const palette = {
+      certified: ['#00655d', 'Certificado'],
+      urban: ['#edab44', 'Urbano pendiente'],
+      suburban: ['#ac8aba', 'Suburbano pendiente'],
+      rural: ['#91ae86', 'Rural pendiente'],
+      other: ['#d66b58', 'Revisar'],
+      candidate: ['#246baa', 'Candidato'],
+    };
+    const sourceNames = {
+      'partial-envelope': 'Cobertura parcial',
+      'source-url-missing': 'Falta enlace',
+      'no-index-overlap': 'Sin hojas',
+      'envelope-covered': 'Extensión cubierta',
+    };
+    const layers = {
+      parcels: 'Parcelas',
+      streets: 'Calles',
+      sidewalks: 'Veredas',
+      trees: 'Árboles',
+      lamps: 'Luminarias',
+    };
+    const tiles = new Map(plan.tiles.map((t) => [t.id, t]));
+    const cells = new Map(plan.tiles.map((t) => [t.index.join(), t]));
+    const canvas = document.querySelector('canvas'),
+      ctx = canvas.getContext('2d');
+    let scale, cx, cy, w, h, active, selected, drag;
+    function node(parent, tag, text) {
+      const n = document.createElement(tag);
+      n.textContent = text;
+      parent.appendChild(n);
+      return n;
+    }
+    function addGroup(label, items) {
+      const group = node(el('scope'), 'optgroup', '');
+      group.label = label;
+      for (const [key, value] of items) group.append(new Option(value, key));
+    }
+    addGroup('Suelo', Object.entries(zones));
+    addGroup(
+      'Barrios',
+      Object.entries(plan.neighborhoods)
+        .map(([k, v]) => [k, v.name])
+        .sort((a, b) => a[1].localeCompare(b[1], 'es'))
+    );
+    for (const [key, [color, label]] of Object.entries(palette)) {
+      if (key === 'candidate' && !plan.workload.status.candidate) continue;
+      const symbol = node(el('legend'), 'span', '');
+      node(symbol, 'i', '').style.background = color;
+      symbol.append(label);
+    }
+    el('version').textContent = 'Plan ' + plan.revision.slice(0, 12);
+    el('notes').textContent =
+      'Departamento · ' +
+      plan.workload.surveyJobs +
+      ' zonas de relevamiento · ' +
+      number(plan.workload.adjacent) +
+      ' sectores pendientes contiguos a la base y con cobertura de hojas · ' +
+      number(plan.workload.pendingSheets) +
+      ' hojas LiDAR con intersección en los sectores pendientes.';
+    function details(t) {
+      selected = t;
+      const box = el('detail');
+      box.replaceChildren();
+      if (!t) {
+        node(box, 'p', 'Sin sectores para este filtro.');
+        return;
+      }
+      node(box, 'h2', t.id);
+      node(box, 'span', statusNames[t.status]).id = 'flag';
+      node(
+        box,
+        'p',
+        Object.keys(t.neighborhoodsM2)
+          .map((k) => plan.neighborhoods[k].name)
+          .join(' · ') || 'Sin barrio asignado'
+      );
+      const list = node(box, 'dl', '');
+      function pair(k, v) {
+        const r = node(list, 'div', '');
+        node(r, 'dt', k);
+        node(r, 'dd', v);
+      }
+      pair('Dentro del límite', number(t.areaM2, 2) + ' m²');
+      for (const [k, v] of Object.entries(t.zonesM2))
+        pair(zones[k], v < 0.01 ? '< 0,01 m²' : number(v, 2) + ' m²');
+      pair('LiDAR', sourceNames[t.lidar]);
+      if (t.missingUrls) node(box, 'p', 'Sin enlace · ' + t.missingUrls.join(' · '));
+      if (t.fronts) {
+        pair('Edificios', number(t.fronts.buildings));
+        pair('Tramos con color medido', number(t.fronts.measuredTints) + ' / ' + number(t.fronts.fronts));
+        pair('Sin color medido', number(t.fronts.missingPhotos));
+      } else {
+        pair('Saltos por la grilla', t.edgeSteps ?? 'Sin conexión prevista');
+        if (t.surveyJob) pair('Zona de relevamiento', t.surveyJob);
+        if (t.evidence) for (const [k, label] of Object.entries(layers)) pair(label, t.evidence[k].features);
+        else
+          node(box, 'p', 'Faltan comprobar las parcelas, calles, veredas, árboles y luminarias.').className =
+            'muted';
+      }
+      if (t.surveyJob)
+        node(
+          box,
+          'p',
+          'Índices para regional_survey.py · ' + plan.surveyJobs[t.surveyJob - 1].indices.join(' ')
+        ).className = 'muted';
+      node(box, 'p', 'Hojas · ' + (t.sourceSheets.join(' · ') || 'Ninguna')).className = 'muted';
+    }
+    function color(t) {
+      if (t.status !== 'survey') return palette[t.status]?.[0] || palette.other[0];
+      const main = Object.keys(t.zonesM2).sort((a, b) => t.zonesM2[b] - t.zonesM2[a])[0];
+      return palette[main]?.[0] || palette.other[0];
+    }
+    const colors = new Map(plan.tiles.map((t) => [t, color(t)]));
+    function draw() {
+      ctx.clearRect(0, 0, w, h);
+      for (const t of plan.tiles) {
+        const x = w / 2 + (t.index[0] - cx) * scale,
+          y = h / 2 + (cy - t.index[1] - 1) * scale;
+        if (x > w || x + scale < 0 || y > h || y + scale < 0) continue;
+        ctx.globalAlpha = active.has(t) ? 1 : 0.13;
+        ctx.fillStyle = colors.get(t);
+        const gap = scale > 8 ? 1 : 0.25;
+        ctx.fillRect(x, y, scale - gap, scale - gap);
+      }
+      ctx.globalAlpha = 1;
+      if (selected) {
+        const x = w / 2 + (selected.index[0] - cx) * scale,
+          y = h / 2 + (cy - selected.index[1] - 1) * scale;
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#fff';
+        ctx.strokeRect(x, y, scale, scale);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#122f36';
+        ctx.strokeRect(x - 2, y - 2, scale + 4, scale + 4);
+      }
+    }
+    function fit() {
+      if (!active.size) {
+        draw();
+        return;
+      }
+      const xs = [...active].map((t) => t.index[0]),
+        ys = [...active].map((t) => t.index[1]);
+      const left = Math.min(...xs),
+        bottom = Math.min(...ys),
+        right = Math.max(...xs) + 1,
+        top = Math.max(...ys) + 1;
+      cx = (left + right) / 2;
+      cy = (top + bottom) / 2;
+      scale = Math.min(80, (w - 30) / (right - left), (h - 86) / (top - bottom));
+      draw();
+    }
+    function update() {
+      const key = el('scope').value;
+      const info = key === 'all' ? plan.department : plan.zones[key] || plan.neighborhoods[key];
+      active = new Set(plan.tiles.filter((t) => key === 'all' || t.zonesM2[key] || t.neighborhoodsM2[key]));
+      el('area').textContent = km(info.areaM2);
+      el('covered').textContent = km(info.certifiedM2) + ' certificados';
+      el('total').textContent = number(info.sectors);
+      el('left').textContent = number(info.pending);
+      el('done').textContent = number(info.certified);
+      el('percent').textContent = info.areaM2
+        ? number((100 * info.certifiedM2) / info.areaM2, 2) + ' % de la superficie'
+        : 'Sin superficie';
+      el('remaining').textContent = km(info.areaM2 - info.certifiedM2) + ' por cubrir';
+      el('error').textContent = '';
+      details(active.has(selected) ? selected : [...active].find((t) => t.edgeSteps === 1) || [...active][0]);
+      fit();
+    }
+    function resize() {
+      const ratio = Math.min(devicePixelRatio, 2);
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      canvas.width = w * ratio;
+      canvas.height = h * ratio;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      fit();
+    }
+    function zoom(r, x = w / 2, y = h / 2) {
+      const next = Math.min(115, Math.max(1, scale * r));
+      cx += (x - w / 2) * (1 / scale - 1 / next);
+      cy -= (y - h / 2) * (1 / scale - 1 / next);
+      scale = next;
+      draw();
+    }
+    function at(e) {
+      const rect = canvas.getBoundingClientRect();
+      return cells.get(
+        [
+          Math.floor(cx + (e.clientX - rect.left - w / 2) / scale),
+          Math.floor(cy - (e.clientY - rect.top - h / 2) / scale),
+        ].join()
+      );
+    }
+    canvas.onwheel = (e) => {
+      e.preventDefault();
+      zoom(e.deltaY < 0 ? 1.25 : 0.8, e.offsetX, e.offsetY);
+    };
+    canvas.onpointerdown = (e) => {
+      canvas.setPointerCapture(e.pointerId);
+      drag = { x: e.clientX, y: e.clientY, cx, cy };
+    };
+    canvas.onpointermove = (e) => {
+      if (drag) {
+        cx = drag.cx - (e.clientX - drag.x) / scale;
+        cy = drag.cy + (e.clientY - drag.y) / scale;
+        draw();
+      }
+      const t = at(e);
+      el('hover').textContent = active.has(t)
+        ? t.id + ' · ' + statusNames[t.status]
+        : 'Elegí un sector · Arrastrá para mover';
+    };
+    canvas.onpointerup = (e) => {
+      const t = at(e);
+      if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5 && active.has(t)) {
+        details(t);
+        draw();
+      }
+      drag = null;
+    };
+    canvas.onpointercancel = () => {
+      drag = null;
+    };
+    el('search').onsubmit = (e) => {
+      e.preventDefault();
+      const t = tiles.get(el('code').value.trim().toLowerCase());
+      if (!t) {
+        el('error').textContent = 'No se encontró ese sector en el departamento.';
+        return;
+      }
+      if (!active.has(t)) {
+        el('scope').value = 'all';
+        update();
+      }
+      el('error').textContent = '';
+      details(t);
+      cx = t.index[0] + 0.5;
+      cy = t.index[1] + 0.5;
+      scale = 32;
+      draw();
+    };
+    el('scope').onchange = update;
+    el('plus').onclick = () => zoom(1.5);
+    el('minus').onclick = () => zoom(1 / 1.5);
+    el('reset').onclick = fit;
+    selected = tiles.get('x-23_y-12');
+    w = canvas.clientWidth;
+    h = canvas.clientHeight;
+    update();
+    new ResizeObserver(resize).observe(canvas);
+  </script>
+</html>
