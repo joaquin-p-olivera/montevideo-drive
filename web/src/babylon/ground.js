@@ -123,13 +123,14 @@ export function ageSidewalk(p, orm, field, size) {
       const deposit = (field[i + 2] - 3) / 113;
       const tile = 0.98 + 0.046 * Math.sin(73 * Math.floor(u) + 17 * Math.floor(v));
       const chip = Math.max(0, (111 - p[i]) / 111);
-      const dirt = 0.075 * rim + deposit * (0.145 + 0.205 * rim);
+      const dirt = 0.102 * rim + deposit * (0.183 + 0.224 * rim);
       const value = (p[i] * 0.36 + p[i + 1] * 0.5 + p[i + 2] * 0.14) * tile * (1 - dirt) * (1 - 0.47 * joint);
       p[i] = value * (1.014 + 0.04 * deposit);
       p[i + 1] = value;
       p[i + 2] = value * (0.98 - 0.08 * deposit);
       orm[i] = 250 - 84 * joint - 60 * chip - 31 * deposit;
-      orm[i + 1] += 23 * joint + 16 * rim - 53 * deposit;
+      // Rough, chipped edges stay matte even in the wet preset.
+      orm[i + 1] = Math.max(142, orm[i + 1] + 34 * joint + 26 * rim + 13 * chip - 44 * deposit);
       orm[i + 2] = 0;
       orm[i + 3] = 255;
     }
@@ -155,8 +156,8 @@ export function dampPaving(materials, wet) {
     const mat = materials.get(kind);
     if (!mat) continue;
     const path = kind === 'beach-path';
-    mat.albedoColor.set(...(wet ? [0.59, 0.66, 0.75] : [0.91, 0.94, 0.98]));
-    mat.roughness = wet ? (path ? 0.51 : 0.57) : 0.88;
+    mat.albedoColor.set(...(wet ? [0.46, 0.57, 0.72] : [0.82, 0.89, 0.98]));
+    mat.roughness = wet ? (path ? 0.56 : 0.73) : 0.94;
     mat.metallic = 0;
   }
 }
