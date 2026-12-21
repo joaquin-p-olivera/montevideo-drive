@@ -1,19 +1,19 @@
 import { Group } from 'three';
 import { gameNavigation } from '../game-navigation.mjs';
 import { gameTaxi } from '../game-taxi.mjs';
-import { navigationSave,navigationState } from './navigation-state.js';
+import { navigationSave, navigationState } from './navigation-state.js';
 import { renderTaxi } from './taxi-render.js';
 import { vehicleShape } from './vehicles.js';
 
-function mount(){
-  const box=document.createElement('section');
-  box.id='mapbox';
-  box.setAttribute('aria-label','Navegación');
-  box.innerHTML='<canvas id="minimap"></canvas>';
+function mount() {
+  const box = document.createElement('section');
+  box.id = 'mapbox';
+  box.setAttribute('aria-label', 'Navegación');
+  box.innerHTML = '<canvas id="minimap"></canvas>';
   document.body.append(box);
-  const style=document.createElement('style');
+  const style = document.createElement('style');
   // Isolate the navigation and taxi widgets from babylon.html's lab chrome.
-  style.textContent=`
+  style.textContent = `
     body.integral #mapbox {position:fixed;right:20px;bottom:108px}
     #mapbox canvas {cursor:crosshair}
     #mapbox span,#taxi-hud span,#taxi-hud strong,#city-map span,#city-map small,
@@ -33,93 +33,137 @@ function mount(){
     }
   `;
   document.head.append(style);
-  const header=document.querySelector('body > header');
-  if(header)header.id='top';
+  const header = document.querySelector('body > header');
+  if (header) header.id = 'top';
 }
 
-export function createNavigator({pilot,scene,drive,explore}){
-  const {city,ground,props}=pilot;
-  const params=new URLSearchParams(location.search);
-  const save=pilot.session?.save??navigationSave(params);
-  const state=navigationState({pilot,drive,explore});
-  const {car,getMode}=state;
+export function createNavigator({ pilot, scene, drive, explore }) {
+  const { city, ground, props } = pilot;
+  const params = new URLSearchParams(location.search);
+  const save = pilot.session?.save ?? navigationSave(params);
+  const state = navigationState({ pilot, drive, explore });
+  const { car, getMode } = state;
   mount();
 
-  let taxi,suspended=false,render,lastDestination;
-  const stage=new Group();
-  const navigation=gameNavigation({
-    ...state,city,ground,props,
-    onPick(x,y){
-      if(!taxi.active&&!suspended)explore.pick(x,y);
+  let taxi,
+    suspended = false,
+    render,
+    lastDestination;
+  const stage = new Group();
+  const navigation = gameNavigation({
+    ...state,
+    city,
+    ground,
+    props,
+    onPick(x, y) {
+      if (!taxi.active && !suspended) explore.pick(x, y);
     },
     // The host stops physics while navigation.open, even if already paused.
-    pause(on){pilot.session?.pause?.(on);if(!on)checkpoint();}
+    pause(on) {
+      pilot.session?.pause?.(on);
+      if (!on) checkpoint();
+    },
   });
 
-  function checkpoint(){
-    if(suspended||!taxi||(pilot.session&&!pilot.session.started))return;
-    const destination=navigation.state.destination;
+  function checkpoint() {
+    if (suspended || !taxi || (pilot.session && !pilot.session.started)) return;
+    const destination = navigation.state.destination;
     state.sample();
-    const stored=save.write({
-      mode:'car',car:{...car.pos,heading:car.heading},vehicle:vehicleShape(pilot.start.shape),
-      hour:null,quality:'high',weather:'wet',
-      ...(pilot.session?{...explore.snapshot(),hour:pilot.session.hour,
-        weather:pilot.session.weather,quality:pilot.session.quality}:{}),
-      destination:taxi.active?null:destination,...taxi.snapshot()
+    const stored = save.write({
+      mode: 'car',
+      car: { ...car.pos, heading: car.heading },
+      vehicle: vehicleShape(pilot.start.shape),
+      hour: null,
+      quality: 'high',
+      weather: 'wet',
+      ...(pilot.session
+        ? {
+            ...explore.snapshot(),
+            hour: pilot.session.hour,
+            weather: pilot.session.weather,
+            quality: pilot.session.quality,
+          }
+        : {}),
+      destination: taxi.active ? null : destination,
+      ...taxi.snapshot(),
     });
-    lastDestination=destination;
+    lastDestination = destination;
     return stored;
   }
-  taxi=gameTaxi({scene:stage,city,ground,car,parked:props.cars,navigation,
-    getMode,saved:save.saved,checkpoint,door:entering=>pilot.session?.sound?.door(entering)});
-  if(save.saved?.taxiTrip)taxi.restore();
-  else if(save.saved?.destination)navigation.select(save.saved.destination);
+  taxi = gameTaxi({
+    scene: stage,
+    city,
+    ground,
+    car,
+    parked: props.cars,
+    navigation,
+    getMode,
+    saved: save.saved,
+    checkpoint,
+    door: (entering) => pilot.session?.sound?.door(entering),
+  });
+  if (save.saved?.taxiTrip) taxi.restore();
+  else if (save.saved?.destination) navigation.select(save.saved.destination);
 
-  function update(dt){
-    if(suspended||navigation.open)return;
-    const collision=state.sample();
+  function update(dt) {
+    if (suspended || navigation.open) return;
+    const collision = state.sample();
     navigation.refresh(dt);
-    taxi.update(dt,collision);
-    if(!render&&stage.children.length)render=renderTaxi(scene,stage);
+    taxi.update(dt, collision);
+    if (!render && stage.children.length) render = renderTaxi(scene, stage);
     render?.();
-    if(lastDestination!==navigation.state.destination)checkpoint();
+    if (lastDestination !== navigation.state.destination) checkpoint();
   }
 
-  function reset(){
-    if(suspended)return;
+  function reset() {
+    if (suspended) return;
     state.sample();
-    if(navigation.state.destination)navigation.select(navigation.state.destination);
+    if (navigation.state.destination) navigation.select(navigation.state.destination);
     update(0);
   }
 
-  function key(e){
-    if(suspended||e.altKey||e.ctrlKey||e.metaKey)return false;
-    const {code}=e;
-    if(navigation.open){
-      if(!e.repeat&&(code==='KeyM'||code==='Escape')){
+  function key(e) {
+    if (suspended || e.altKey || e.ctrlKey || e.metaKey) return false;
+    const { code } = e;
+    if (navigation.open) {
+      if (!e.repeat && (code === 'KeyM' || code === 'Escape')) {
         e.preventDefault();
         navigation.close();
       }
       // Leave default pan, zoom, tab and button activation to the dialog.
       return true;
     }
-    if(document.querySelector('#report')?.open)return false;
-    if(taxi.active&&(code==='KeyF'||code==='KeyC'))return true;
-    if(!['KeyM','KeyT','KeyK'].includes(code))return false;
-    if(!e.repeat){
+    if (document.querySelector('#report')?.open) return false;
+    if (taxi.active && (code === 'KeyF' || code === 'KeyC')) return true;
+    if (!['KeyM', 'KeyT', 'KeyK'].includes(code)) return false;
+    if (!e.repeat) {
       state.sample();
-      if(code==='KeyM')navigation.show();
+      if (code === 'KeyM') navigation.show();
       else taxi.key(code);
     }
     return true;
   }
 
-  function suspend(on){
-    suspended=on;
-    if(on)render?.(true);
+  function suspend(on) {
+    suspended = on;
+    if (on) render?.(true);
     else reset();
   }
   update(0);
-  return {key,update,reset,suspend,checkpoint,get active(){return taxi.active;},
-    get open(){return navigation.open;},get state(){return navigation.state;}};
+  return {
+    key,
+    update,
+    reset,
+    suspend,
+    checkpoint,
+    get active() {
+      return taxi.active;
+    },
+    get open() {
+      return navigation.open;
+    },
+    get state() {
+      return navigation.state;
+    },
+  };
 }

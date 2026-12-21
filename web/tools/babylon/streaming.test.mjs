@@ -1,54 +1,68 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Mesh,NullEngine,Scene,StandardMaterial,Vector3,VertexBuffer} from '@babylonjs/core';
-import {streaming} from '../../src/babylon/streaming.js';
+import { Mesh, NullEngine, Scene, StandardMaterial, Vector3, VertexBuffer } from '@babylonjs/core';
+import { streaming } from '../../src/babylon/streaming.js';
 
-test('the residency window preloads, evicts, and restores WebGPU geometry with shared materials',t=>{
-  const engine=new NullEngine(),scene=new Scene(engine);
-  t.after(()=>engine.dispose());
-  const player=new Mesh('player',scene),sky=new Mesh('sky',scene);
-  const shadowMap={renderList:[player]},mirror={renderList:[]};
-  const materials=new Map([['wall',new StandardMaterial('wall',scene)],['sea',new StandardMaterial('sea',scene)]]);
-  const tile=(x,kind='wall',width=2)=>({materials,g:{kind,
-    positions:Float32Array.of(x,0,0,x+width,0,0,x,1,0),
-    indices:Uint32Array.of(0,1,2),normals:new Float32Array(9),
-    uv:new Float32Array(6),colors:new Float32Array(12),uv2:new Float32Array(6)}});
-  const sources=[tile(0),tile(115),tile(500),tile(0,'sea'),tile(-200,'wall',180)];
-  const view=streaming(scene,sources,{getShadowMap:()=>shadowMap},mirror);
-  const select=(x,level=0)=>view.select(new Vector3(x,0,0),level);
-  assert.equal(scene.meshes.length,2);
+test('the residency window preloads, evicts, and restores WebGPU geometry with shared materials', (t) => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  t.after(() => engine.dispose());
+  const player = new Mesh('player', scene),
+    sky = new Mesh('sky', scene);
+  const shadowMap = { renderList: [player] },
+    mirror = { renderList: [] };
+  const materials = new Map([
+    ['wall', new StandardMaterial('wall', scene)],
+    ['sea', new StandardMaterial('sea', scene)],
+  ]);
+  const tile = (x, kind = 'wall', width = 2) => ({
+    materials,
+    g: {
+      kind,
+      positions: Float32Array.of(x, 0, 0, x + width, 0, 0, x, 1, 0),
+      indices: Uint32Array.of(0, 1, 2),
+      normals: new Float32Array(9),
+      uv: new Float32Array(6),
+      colors: new Float32Array(12),
+      uv2: new Float32Array(6),
+    },
+  });
+  const sources = [tile(0), tile(115), tile(500), tile(0, 'sea'), tile(-200, 'wall', 180)];
+  const view = streaming(scene, sources, { getShadowMap: () => shadowMap }, mirror);
+  const select = (x, level = 0) => view.select(new Vector3(x, 0, 0), level);
+  assert.equal(scene.meshes.length, 2);
   select(0);
-  const initial=view.stats();
-  assert.equal(initial.activeTiles,3);
-  assert.equal(initial.residentTiles,4);
-  assert.equal(initial.residentBytes,4*(9+3+9+6+12+6)*4);
-  assert.equal(shadowMap.renderList.length,3);
-  assert.equal(mirror.renderList.length,4);
-  const mesh=scene.getMeshByName('wall');
+  const initial = view.stats();
+  assert.equal(initial.activeTiles, 3);
+  assert.equal(initial.residentTiles, 4);
+  assert.equal(initial.residentBytes, 4 * (9 + 3 + 9 + 6 + 12 + 6) * 4);
+  assert.equal(shadowMap.renderList.length, 3);
+  assert.equal(mirror.renderList.length, 4);
+  const mesh = scene.getMeshByName('wall');
   assert.ok(mesh.isVerticesDataPresent(VertexBuffer.UV2Kind));
-  assert.equal(mesh.material,materials.get('wall'));
+  assert.equal(mesh.material, materials.get('wall'));
   select(-25);
-  assert.equal(view.stats().evictedTiles,0);
+  assert.equal(view.stats().evictedTiles, 0);
   select(500);
   assert.ok(mesh.isDisposed());
   assert.ok(mirror.renderList.includes(sky));
-  assert.equal(view.stats().residentTiles,1);
-  assert.equal(view.stats().evictedTiles,4);
-  assert.ok(!mirror.renderList.includes(mesh)&&!shadowMap.renderList.includes(mesh));
-  assert.ok(mirror.renderList.includes(player)&&shadowMap.renderList.includes(player));
+  assert.equal(view.stats().residentTiles, 1);
+  assert.equal(view.stats().evictedTiles, 4);
+  assert.ok(!mirror.renderList.includes(mesh) && !shadowMap.renderList.includes(mesh));
+  assert.ok(mirror.renderList.includes(player) && shadowMap.renderList.includes(player));
   select(0);
-  assert.equal(view.stats().residentBytes,initial.residentBytes);
-  assert.equal(view.stats().residentTriangles,initial.residentTriangles);
-  assert.equal(scene.getMeshByName('wall').material,materials.get('wall'));
-  const counts=[];
-  for(let level=0;level<5;level++){
-    select(250,level);
+  assert.equal(view.stats().residentBytes, initial.residentBytes);
+  assert.equal(view.stats().residentTriangles, initial.residentTriangles);
+  assert.equal(scene.getMeshByName('wall').material, materials.get('wall'));
+  const counts = [];
+  for (let level = 0; level < 5; level++) {
+    select(250, level);
     counts.push(view.stats().activeTiles);
   }
   // Water reaches the sky at all quality levels, unlike urban geometry.
-  assert.deepEqual(counts,[1,2,2,4,2]);
+  assert.deepEqual(counts, [1, 2, 2, 4, 2]);
   select(278);
   assert.ok(scene.getMeshByName('sea').isEnabled());
   select(360);
-  assert.equal(scene.getMeshByName('sea'),null);
+  assert.equal(scene.getMeshByName('sea'), null);
 });

@@ -1,85 +1,119 @@
-import {createNavigator} from './navigator.js';
-import {createDrive} from './drive.js';
-import {createActors} from './actors.js';
-import {rig,visibility} from './blocks.js';
-import {district} from './district.js';
-import {neighborhood} from './neighborhood.js';
-import {babylon,prepareGPU} from './engine.js';
+import { createNavigator } from './navigator.js';
+import { createDrive } from './drive.js';
+import { createActors } from './actors.js';
+import { rig, visibility } from './blocks.js';
+import { district } from './district.js';
+import { neighborhood } from './neighborhood.js';
+import { babylon, prepareGPU } from './engine.js';
 
-export async function buceo(canvas,settings){
-  const pilot={session:settings.session,vehicle:settings.integral?settings.vehicle:'gt',integral:!!settings.integral,createRig:rig,createActors,visibility,neighborhood};
+export async function buceo(canvas, settings) {
+  const pilot = {
+    session: settings.session,
+    vehicle: settings.integral ? settings.vehicle : 'gt',
+    integral: !!settings.integral,
+    createRig: rig,
+    createActors,
+    visibility,
+    neighborhood,
+  };
   // Let the browser acquire the device during transfer of the common grid.
-  const [data,device]=await Promise.all([district(true,pilot),prepareGPU(canvas,pilot.integral)]);
-  const drive=pilot.drive=createDrive(pilot.city,pilot.ground,pilot.start,pilot.integral);
-  let clock=0,level=settings.session?.level??1,population=settings.session?.population;
-  pilot.update=(dt)=>{
-    clock+=dt;
-    const player=drive.state();
-    const observer=pilot.explore?.state();
-    pilot.actors.update(dt,player,level,population,observer,pilot.explore?.walker());
-    if(pilot.rig.place(player,clock,level,observer)){
-      const center=pilot.rig.focus;
-      pilot.view.select(center,level);
+  const [data, device] = await Promise.all([district(true, pilot), prepareGPU(canvas, pilot.integral)]);
+  const drive = (pilot.drive = createDrive(pilot.city, pilot.ground, pilot.start, pilot.integral));
+  let clock = 0,
+    level = settings.session?.level ?? 1,
+    population = settings.session?.population;
+  pilot.update = (dt) => {
+    clock += dt;
+    const player = drive.state();
+    const observer = pilot.explore?.state();
+    pilot.actors.update(dt, player, level, population, observer, pilot.explore?.walker());
+    if (pilot.rig.place(player, clock, level, observer)) {
+      const center = pilot.rig.focus;
+      pilot.view.select(center, level);
       // Follow the observer with a quantized light origin.
-      const {position,direction}=pilot.light;
+      const { position, direction } = pilot.light;
       position.copyFrom(direction).scaleInPlace(-105);
-      position.x+=Math.round(center.x);
-      position.z+=Math.round(center.z);
-      position.y+=Math.round(center.y);
+      position.x += Math.round(center.x);
+      position.z += Math.round(center.z);
+      position.y += Math.round(center.y);
     }
-    pilot.sky?.update(player,clock);
+    pilot.sky?.update(player, clock);
     pilot.hero?.brake?.(player.braking);
   };
-  const engine=await babylon(canvas,data,settings.ssr,{...settings,enhanced:true},device);
+  const engine = await babylon(canvas, data, settings.ssr, { ...settings, enhanced: true }, device);
   engine.wet(settings.wet);
-  const triangles=data.groups.reduce((n,g)=>n+g.indices.length/3,0)+
-    (pilot.city.tiles??[]).reduce((n,g)=>n+(g.roof+g.mark)/3,0);
-  const stats=()=>({...engine.stats(),level,triangles,player:drive.state(),clock,
-    ...pilot.view.stats(),...pilot.rig.stats(),...pilot.actors.stats(),facades:pilot.facades});
-  const reset=(load=level,counts)=>{
-    population=counts;
-    level=load;
-    clock=0;
+  const triangles =
+    data.groups.reduce((n, g) => n + g.indices.length / 3, 0) +
+    (pilot.city.tiles ?? []).reduce((n, g) => n + (g.roof + g.mark) / 3, 0);
+  const stats = () => ({
+    ...engine.stats(),
+    level,
+    triangles,
+    player: drive.state(),
+    clock,
+    ...pilot.view.stats(),
+    ...pilot.rig.stats(),
+    ...pilot.actors.stats(),
+    facades: pilot.facades,
+  });
+  const reset = (load = level, counts) => {
+    population = counts;
+    level = load;
+    clock = 0;
     drive.reset();
     pilot.explore?.reset();
     pilot.actors.reset();
     pilot.update(0);
   };
-  function step(dt,keys){
-    (pilot.explore??drive).step(dt,keys);
+  function step(dt, keys) {
+    (pilot.explore ?? drive).step(dt, keys);
     pilot.update(dt);
   }
-  async function view([x,y,z,lx,ly,lz]){
-    const position=(x,y,z)=>[x+116,z-15,188-y];
-    const eye=position(x,y,z);
-    const observer={...drive.state(),mode:'drone',x,y,z};
-    pilot.rig.place(drive.state(),clock,level,observer);
-    pilot.actors.update(0,drive.state(),level,population,observer,null);
-    pilot.view.select(pilot.rig.focus,level);
+  async function view([x, y, z, lx, ly, lz]) {
+    const position = (x, y, z) => [x + 116, z - 15, 188 - y];
+    const eye = position(x, y, z);
+    const observer = { ...drive.state(), mode: 'drone', x, y, z };
+    pilot.rig.place(drive.state(), clock, level, observer);
+    pilot.actors.update(0, drive.state(), level, population, observer, null);
+    pilot.view.select(pilot.rig.focus, level);
     await pilot.view.ready?.();
-    const light=pilot.light;
+    const light = pilot.light;
     light.position.copyFrom(light.direction).scaleInPlace(-105);
     light.position.addInPlaceFromFloats(...eye);
-    engine.setPose({eye,aim:position(lx,ly,lz),fov:Math.PI/3});
-    if(pilot.scene?.isReady()){
+    engine.setPose({ eye, aim: position(lx, ly, lz), fov: Math.PI / 3 });
+    if (pilot.scene?.isReady()) {
       engine.draw();
-      await new Promise(resolve=>requestAnimationFrame(resolve));
-    }else await engine.present();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    } else await engine.present();
     return stats();
   }
-  const saved=pilot.session?.save.saved;
-  if(saved&&drive.restore(saved.car)){
+  const saved = pilot.session?.save.saved;
+  if (saved && drive.restore(saved.car)) {
     pilot.explore.restore(saved);
     pilot.update(0);
     await pilot.view.ready();
   }
-  const nav=pilot.integral?createNavigator({pilot,scene:pilot.scene,drive,explore:pilot.explore}):null;
-  function density(load,counts){
-    level=load;
-    population=counts;
+  const nav = pilot.integral
+    ? createNavigator({ pilot, scene: pilot.scene, drive, explore: pilot.explore })
+    : null;
+  function density(load, counts) {
+    level = load;
+    population = counts;
     pilot.actors.reset();
     pilot.update(0);
     nav?.reset();
   }
-  return {engine,drive,stats,reset,step,view,density,traffic:pilot.actors.traffic,ready:()=>pilot.view.ready?.(),explore:pilot.explore,nav};
+  return {
+    engine,
+    drive,
+    stats,
+    reset,
+    step,
+    view,
+    density,
+    traffic: pilot.actors.traffic,
+    ready: () => pilot.view.ready?.(),
+    explore: pilot.explore,
+    nav,
+  };
 }

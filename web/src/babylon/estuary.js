@@ -1,34 +1,41 @@
-import {MaterialPluginBase,ShaderLanguage} from '@babylonjs/core';
+import { MaterialPluginBase, ShaderLanguage } from '@babylonjs/core';
 
 // Keep Babylon PBR lighting, aerial perspective and the reflection probe.
 // Coordinates in every batch are in the same local metres. No per-cell
 // time or UV restart when the stream loads adjacent cells.
 export class Estuary extends MaterialPluginBase {
-  constructor(mat){
-    super(mat,'Buceo surf',180,{},true,true);
-    this.time=0;
-    this.energy=1;
-    mat.metallic=.085;
-    mat.roughness=.175;
+  constructor(mat) {
+    super(mat, 'Buceo surf', 180, {}, true, true);
+    this.time = 0;
+    this.energy = 1;
+    mat.metallic = 0.085;
+    mat.roughness = 0.175;
   }
-  getClassName(){return 'BuceoEstuary';}
-  isCompatible(language){return language===ShaderLanguage.WGSL;}
-  getUniforms(){return {ubo:[{name:'surfTime',size:2,type:'vec2'}]};}
-  bindForSubMesh(buffer){
-    buffer.updateFloat2('surfTime',this.time,this.energy);
+  getClassName() {
+    return 'BuceoEstuary';
   }
-  update(clock,rain){
-    this.time=clock;
-    this.energy=rain?1.38:1;
-    const bump=this._material.bumpTexture;
-    if(bump){
-      bump.uOffset=clock*.013;
-      bump.vOffset=-clock*.021;
+  isCompatible(language) {
+    return language === ShaderLanguage.WGSL;
+  }
+  getUniforms() {
+    return { ubo: [{ name: 'surfTime', size: 2, type: 'vec2' }] };
+  }
+  bindForSubMesh(buffer) {
+    buffer.updateFloat2('surfTime', this.time, this.energy);
+  }
+  update(clock, rain) {
+    this.time = clock;
+    this.energy = rain ? 1.38 : 1;
+    const bump = this._material.bumpTexture;
+    if (bump) {
+      bump.uOffset = clock * 0.013;
+      bump.vOffset = -clock * 0.021;
     }
   }
-  getCustomCode(stage){
-    if(stage==='vertex')return {
-      CUSTOM_VERTEX_UPDATE_POSITION:`
+  getCustomCode(stage) {
+    if (stage === 'vertex')
+      return {
+        CUSTOM_VERTEX_UPDATE_POSITION: `
         let estuaryP=positionUpdated.xz;
         let swell=dot(estuaryP,vec2f(.164,.281))+uniforms.surfTime.x*2.85;
         let windRoll=dot(estuaryP,vec2f(-.12,.37))+uniforms.surfTime.x*3.6;
@@ -36,10 +43,10 @@ export class Estuary extends MaterialPluginBase {
         positionUpdated.y+=h*(.105*sin(swell)+.054*sin(windRoll));
         let tilt=(.105*cos(swell)*vec2f(.164,.281)+.054*cos(windRoll)*vec2f(-.12,.37))*h;
         normalUpdated=normalize(vec3f(-tilt.x,1.,-tilt.y));
-      `
-    };
+      `,
+      };
     return {
-      CUSTOM_FRAGMENT_BEFORE_LIGHTS:`
+      CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
         let estuaryP=fragmentInputs.vPositionW.xz;
         let seconds=uniforms.surfTime.x;
         // Interpolated distance to dry cells in the 2 m DTM. This is a
@@ -62,7 +69,7 @@ export class Estuary extends MaterialPluginBase {
         let sediment=.5+.24*sin(dot(estuaryP,vec2f(.05,.081))+seconds*.47)+.22*cos(eddy);
         let colour=mix(vec3f(.021,.076,.099),vec3f(.17,.155,.093),shallows*(.39+.61*sediment));
         surfaceAlbedo=mix(colour,vec3f(.88,.92,.87),foam);
-      `
+      `,
     };
   }
 }
