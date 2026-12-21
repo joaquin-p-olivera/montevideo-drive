@@ -1,10 +1,11 @@
+import {lawnAt} from './yards.js';
 import * as T from 'three';
 import {duneCover,promenadeEdge} from '../coastal-cover.js';
 import {shoreField,softenBeach} from '../shore.js';
 
 // Reuse the 2 m DTM and the promenade / dune transitions traced for Buceo.
 // Keep the transparent gaps between the street and walkway backed by ground.
-export function coastalTerrain(plane,ground,add,edges){
+export function coastalTerrain(plane,ground,add,edges,yards){
   const {height,flags,nx,ny,cell,w,h}=ground;
   const {position}=plane.attributes;
   softenBeach(position.array,ground);
@@ -23,7 +24,7 @@ export function coastalTerrain(plane,ground,add,edges){
     const lawn=paved||ground.roofTop[k]?null:duneCover(x,y);
     cover[k]=+(z<1.5||lawn!==null);
     coast.setXYZ(k,lawn??0,.58+.53*T.MathUtils.smoothstep(z,.02,1),1);
-    colors.setXYZ(k,1,1,1);
+    colors.setXYZ(k,1,1,yards&&lawnAt(x,y,flags[k],ground.roofTop[k],yards,k)?0:1);
   }
   const source=plane.index.array;
   const groups=[[],[]];

@@ -49,7 +49,7 @@ function templates(scene,instances,texture){
       let count=0;
       for(let i=0;i<source.count;i++){
         const j=16*i;
-        if(tree){
+        if(lod){
           const d2=(src[j+12]-x)**2+(-src[j+14]-y)**2;
           if(d2>reach**2||lod.near!==(d2<lod.distance**2))continue;
         }

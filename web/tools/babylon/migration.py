@@ -21,6 +21,16 @@ STILLS = {
     'playa': (129,-118,3.6,154,-119,2.4),
     'rambla': (75,-53,18,132,-103,2),
 }
+# Use a separate folder from the generic weather and motion review.
+STREETSCAPE = {
+    'rambla': ('Rambla · Edificio 1008', (312,66,11,339,96,24)),
+    'stop': ('Rivera · Refugio de madera', (-81,211,15.65,-82,219,14.95)),
+    'metal': ('Solano López · Refugio metálico', (-117,223,15.1,-125,223.5,14.7)),
+    'more': ('More Buceo · Contenedor', (-113,191,16.65,-115,199,15.8)),
+    'verdi': ('Verdi · Ceda el paso', (-53,104,17.98,-43,110,16.9)),
+    'median': ('Rambla · Separador central', (92,-51,12,105,-34,7)),
+    'speed': ('Velocidad máxima', (365,64,10.25,373,62,10.6)),
+}
 TRACKS = {
     'centro': ((-121,187,19,-91,196,18),(-95,201,19,-77,172,17)),
     'costa': ((62,-74,25,120,-118,1),(146,-112,7,193,-97,3)),
@@ -37,7 +47,7 @@ def cameras(moving, steps=18):
 CONDITIONS = {'day': ('more', 'verdi', 'rambla'), 'night': ('rivera', 'verdi')}
 
 
-def capture(browser, root, folder, engine, moving, lighting=False):
+def capture(browser, root, folder, engine, moving, lighting=False, streetscape=False):
     w,h=(1280,720) if moving else (1920,1080)
     page=browser.new_page(viewport={'width':w,'height':h})
     page.set_default_timeout(480000)
@@ -61,7 +71,7 @@ def capture(browser, root, folder, engine, moving, lighting=False):
     else:
         page.add_style_tag(content='body>*:not(#app), #app>*:not(canvas){display:none!important}')
     folder.mkdir(exist_ok=True,parents=True)
-    samples = dict(cameras(moving))
+    samples = {key:pose for key,(_,pose) in STREETSCAPE.items()} if streetscape else dict(cameras(moving))
     if lighting:
         if moving:
             raise ValueError('Use fixed views to compare lighting')
@@ -115,12 +125,14 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('output',type=Path)
     parser.add_argument('engine',choices=['three','babylon'])
-    parser.add_argument('--motion',action='store_true')
-    parser.add_argument('--lighting',action='store_true')
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--streetscape',action='store_true')
+    mode.add_argument('--motion',action='store_true')
+    mode.add_argument('--lighting',action='store_true')
     args=parser.parse_args()
     with serve(WEB/'public') as root,sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=[
             '--enable-unsafe-webgpu','--use-angle=swiftshader','--enable-unsafe-swiftshader',
             '--enable-features=Vulkan','--use-vulkan=swiftshader'])
-        capture(browser,root,args.output/args.engine,args.engine,args.motion,args.lighting)
+        capture(browser,root,args.output/args.engine,args.engine,args.motion,args.lighting,args.streetscape)
         browser.close()

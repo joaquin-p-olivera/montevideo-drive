@@ -33,7 +33,7 @@ test('The integral facade pass preserves the registered shops and extends real w
     }
     assert.deepEqual(types,{pharmacy:5,groceries:6,frost:2,express:1,grido:1});
     const maps=new Map();
-    let triangles=0,bays=0;
+    let triangles=0,paneVertices=0,paneTriangles=0;
     const stats=neighborhood(city,ground,details,(kind,geo,m,tint,map)=>{
       const {normal,position,uv}=geo.attributes;
       triangles+=geo.index.count/3;
@@ -47,12 +47,19 @@ test('The integral facade pass preserves the registered shops and extends real w
       maps.set(kind,map);
       if(kind==='tower')return;
       assert.ok(uv.array.every(x=>x>0&&x<1));
-      if(kind==='residential-pane')bays+=position.count/4;
+      if(kind==='residential-pane'){
+        paneVertices+=position.count;
+        paneTriangles+=geo.index.count/3;
+      }
     },Infinity,true);
     assert.equal(stats.shopBays,15);
     assert.equal(maps.size,3);
     assert.ok(stats.recessedFronts>900&&stats.openings>2300&&stats.slabEdges>400);
-    assert.equal(bays,stats.openings+stats.slidingDoors);
+    const quads=stats.openings+stats.slidingDoors;
+    assert.ok(stats.upperPaneTriangles>0);
+    assert.equal(paneVertices,4*quads+3*stats.upperPaneTriangles);
+    assert.equal(paneTriangles,2*quads+stats.upperPaneTriangles);
+    console.info("Buceo facade triangles",triangles,"including upper panes",stats.upperPaneTriangles);
     assert.ok(triangles<225000);
     assert.deepEqual(city.arrays.wall_pos,original);
   }finally{

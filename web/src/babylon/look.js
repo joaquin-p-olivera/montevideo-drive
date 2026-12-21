@@ -8,6 +8,7 @@ const finishes={
   'distant-city':[.9,0,[.87,.92,1]],
   'distant-land':[.96,0,[.16,.17,.14]],
   'open-water':[.32,.055,[.025,.093,.113]],
+  verge:[1,0,[1,1,1],'leafy_grass'],
   ground:[.93,0,[.78,.8,.82],'concrete_tiles'],
   wall:[.85,0,[1.8,1.9,2.1],'concrete_pavement'],
   roof:[.92,0,[.32,.33,.34]],
@@ -41,7 +42,7 @@ export function surface({kind,map}) {
   const street=kind==='road'||kind==='road_concrete';
   return {kind,roughness,metallic,tint,street,coat:kind==='car-paint',
     map:map||(scan&&diffuse(scan)),alpha:kind.startsWith('leaves'),
-    normal:street?normal('asphalt_02'):scan&&scan!=='gravel_concrete'?normal(scan):null};
+    normal:street?normal('asphalt_02'):scan&&scan!=='gravel_concrete'&&scan!=='leafy_grass'?normal(scan):null};
 }
 
 export const poses=[

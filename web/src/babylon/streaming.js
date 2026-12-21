@@ -4,7 +4,7 @@ import {Mesh,VertexData} from '@babylonjs/core';
 
 const reach=[105,157,218,260,157];
 const reflectionReach=[39,63,95,115,63];
-const skipShadow=new Set(['ground','sea','sand','grass','road','road_concrete','mark','shop-glass']);
+const skipShadow=new Set(['ground','sea','sand','grass','road','road_concrete','mark','shop-glass','balcony-rail','shelter-pane']);
 const skipReflection=new Set(['ground','sea','sand','grass','road','road_concrete','contact','mark','npc-contact']);
 
 // The common grid and downloaded groups share residency rules. Create

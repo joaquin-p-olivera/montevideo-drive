@@ -1,3 +1,5 @@
+import {parcelColors} from './yards.js';
+import {panelUV} from './survey-finish.js';
 import {promenade} from './promenade.js';
 import {loadCore} from './sectors.js';
 import {mappedFronts} from './mapped-fronts.js';
@@ -20,7 +22,8 @@ import {roadSampler,wheelPose} from '../wheel-contact.js';
 import {unpackCar} from '../coachwork.js';
 import {buildCables,buildFurniture} from '../furniture.js';
 import {TrafficLights} from '../traffic.js';
-import {buildLamps,buildTrees,pruneTrees} from '../props.js';
+import {buildContainers,buildLamps,buildTrees,pruneTrees} from '../props.js';
+import {buildingLayers,streetLayers} from './streetscape.js';
 import {distantCity} from './horizon.js';
 import {clouds} from './clouds.js';
 import {faceUp,buildBalconies} from '../world.js';
@@ -128,7 +131,7 @@ function batcher(tiled=false,integral=false){
   return {add,finish};
 }
 
-function cityLayers(city,ground,add,enhanced,pilot) {
+function cityLayers(city,ground,add,enhanced,pilot,yards) {
   const a=city.arrays;
   for(const kind of ['wall','roof','sidewalk','curb','road','road_concrete','mark']){
     if(pilot&&kind==='wall'||kind==='mark'&&city.tiles)continue;
@@ -175,6 +178,13 @@ function cityLayers(city,ground,add,enhanced,pilot) {
       }
       continue;
     }
+    if(pilot?.integral&&kind==='curb'&&city.rambla?.walk){
+      // Select the same granite curb faces as WebGL without tinting the
+      // opposite sidewalk or splitting the entire district into flat faces.
+      for(const [name,part] of promenade(g,city.rambla,[0,0]))
+        add(kind,part,id,name==='promenade'?new T.Color(.95,.62,.55):white,null,0,3);
+      continue;
+    }
     if(pilot?.integral&&kind==='sidewalk'&&city.rambla?.walk){
       for(const [name,part] of promenade(g,city.rambla,pilot.pathRange))
         add(name,part,id,white,null,0,name==='sidewalk'?1.85:0);
@@ -186,7 +196,7 @@ function cityLayers(city,ground,add,enhanced,pilot) {
   const plane=new T.PlaneGeometry((nx-1)*cell,(ny-1)*cell,nx-1,ny-1).rotateX(-Math.PI/2);
   const pos=plane.attributes.position;
   for(let i=0;i<pos.count;i++) pos.setY(i,ground.height[i]-(ground.flags[i]&1?sink:0)-.015);
-  if(pilot?.integral)return coastalTerrain(plane,ground,add,city.rambla?.edge);
+  if(pilot?.integral)return coastalTerrain(plane,ground,add,city.rambla?.edge,yards);
   plane.computeVertexNormals();
   add('ground',plane,id,white,null,pilot?248:120,1.85);
 }
@@ -215,11 +225,13 @@ function survey(parts,add,enhanced,pilot){
       add('display',pane.setIndex(indices[1]),mesh.matrix,white,displayAtlas().image,85);
       continue;
     }
-    const category=atlas?'atlas'+counter++:
+    const category=mesh.userData.surface??(
+      pilot?.integral&&label==='Diamantis verge'?'verge':
+      pilot?.integral&&label==='Solano murals'?'mural':atlas?'atlas'+counter++:
       label==='Farmashop columns'?'columns':g.attributes.exposedGlass?'window':
-      mat.transparent && mat.opacity<.6?'window':mat.metalness>.25?'metal':'paint';
+      mat.transparent && mat.opacity<.6?'window':mat.metalness>.25?'metal':'paint');
     if(!mesh.isInstancedMesh){
-      add(category,g,mesh.matrix,mat.color||white,atlas?map:null,pilot?218:85);
+      add(category,g,mesh.matrix,mat.color||white,atlas||category==='median'?map:null,pilot?218:85);
       continue;
     }
     // Three applies aRow inside onBeforeCompile. Bake that selection into
@@ -227,6 +239,7 @@ function survey(parts,add,enhanced,pilot){
     const rows=pilot?.integral&&label==='street-name-plates'?g.attributes.aRow:null;
     const atlasRows=rows?new Set(rows.array).size:0;
     const plate=rows?g.clone():null;
+    const panel=pilot?.integral&&g.attributes.finishData?g.clone():null;
     for(let i=0;i<mesh.count;i++){
       mesh.getMatrixAt(i,m);
       const [x,,z]=m.elements.slice(12,15);
@@ -234,6 +247,17 @@ function survey(parts,add,enhanced,pilot){
       tint.copy(mat.color||white);
       if(mesh.instanceColor) mesh.getColorAt(i,tint);
       const finish=g.attributes.finishData?.getX(i);
+      if(panel){
+        add(panelUV(panel,m,i,g.attributes.uv)??category,panel,m,tint);
+        continue;
+      }
+      if(pilot?.integral&&g.attributes.roomLight){
+        const glow=g.attributes.roomLight.getX(i);
+        const surface=g.attributes.exposedGlass.getX(i)?'balcony-rail':
+          glow>.92?'cool-room':glow>0?'warm-room':'window';
+        add(surface,g,m,tint);
+        continue;
+      }
       const kind=tree?'leaves'+counter:label==='tree-trunks'?'bark':finish===1?'plaster':finish===2?'brick':finish===4?'metal':category;
       const scale=kind==='brick'?2.7:kind==='plaster'?1.8:0;
       if(plate){
@@ -320,17 +344,22 @@ export async function district(enhanced=false,pilot=null){
     pilot.facades=pilot.neighborhood(city,ground,details,add,Infinity,true);
     Object.assign(pilot.facades,surveyed);
   }else if(pilot)pilot.facades=pilot.neighborhood(city,ground,details,add,280);
-  cityLayers(solanoWalk(city,ground),ground,add,enhanced,pilot);
+  cityLayers(solanoWalk(city,ground),ground,add,enhanced,pilot,integral?await parcelColors(ground):null);
   const signals=new TrafficLights(props.lights,city.arrays,ground);
   signals.update(0);
   const trees=buildTrees(pruneTrees(props.trees,signals.items),props.species,{...tree,terminal:true},'summer');
+  const buildings=integral?buildingLayers(city,ground,details):null;
+  if(buildings)Object.assign(pilot.facades,buildings.stats);
   const context=enhanced?[
-    ...buildBalconies(city,verdiWalls(details)).children.filter(m=>m.isInstancedMesh),
+    ...(buildings?.parts??buildBalconies(city,verdiWalls(details)).children.filter(m=>m.isInstancedMesh)),
     ...(integral?coast:buildPalms(riveraPalms(details,ground,props.palms)))
   ]:[];
-  const parts=[...details,...signals.meshes,...buildLamps(props.lamps,ground).meshes,...buildFurniture(props.furniture),...trees,...context];
+  const streets=integral?streetLayers(props,ground):null;
+  if(streets)Object.assign(pilot.facades,streets.stats);
+  const parts=[...details,...signals.meshes,...buildLamps(props.lamps,ground).meshes,...(streets?.parts??buildFurniture(props.furniture)),...trees,...context];
   if(pilot){
     Object.assign(pilot,{city,ground,props,signals,instances:[]});
+    if(integral)pilot.instances.push(...buildContainers(props.containers));
     for(const mesh of parts){
       if(mesh.name.startsWith('More Buceo ')||trees.includes(mesh))pilot.instances.push(mesh);
     }

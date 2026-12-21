@@ -62,9 +62,10 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
   }
   const windows=[];
   for(const [kind,mat] of materials){
-    if(['display','shop-recess','tower','residential-pane'].includes(kind)||kind.startsWith('atlas')){
+    if(['display','shelter-display','shop-recess','tower','residential-pane'].includes(kind)||kind.startsWith('atlas')){
       if(!mat.albedoTexture)continue;
       mat.emissiveTexture??=mat.albedoTexture;
+      if(kind==='shelter-display')mat.emissiveColor.set(.15,.15,.15);
       windows.push([mat,mat.emissiveColor.clone(),kind==='tower'?.55:kind==='residential-pane'?.15:.76]);
     }
   }
@@ -108,6 +109,9 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
       style.initialized=true;
     }
     pilot.hero.night(night);
+    // Preserve the source occupancy mask. Glass railings never emit light.
+    materials.get('warm-room')?.emissiveColor.set(.24*lamps,.14*lamps,.067*lamps);
+    materials.get('cool-room')?.emissiveColor.set(.32*lamps,.35*lamps,.39*lamps);
     for(const [mat,base,k] of windows){
       mat.emissiveColor.set(base.r*(1-lamps)+lamps*k,base.g*(1-lamps)+lamps*k*.88,base.b*(1-lamps)+lamps*k*.74);
     }
