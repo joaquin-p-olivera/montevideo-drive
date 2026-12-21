@@ -119,6 +119,50 @@
       font-size: 20px;
       letter-spacing: -0.4px;
     }
+    .heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 21px 0 12px;
+    }
+    .heading h1 {
+      margin: 0;
+    }
+    #versions {
+      padding: 4px;
+      display: flex;
+      gap: 3px;
+      background: #e1e8e5;
+      border-radius: 11px;
+    }
+    #versions button {
+      border: 0;
+      background: transparent;
+      padding: 10px 13px;
+    }
+    #versions button[aria-pressed='true'] {
+      background: #006861;
+      color: #fff;
+    }
+    .chips small {
+      display: block;
+      color: #506665;
+      font-size: 12px;
+    }
+    #votes .pair {
+      background: #e6f6ef;
+    }
+    #stage {
+      background: #006861;
+    }
+    #sources {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-bottom: 8px;
+    }
     .chips {
       margin: 20px 0;
       display: grid;
@@ -151,7 +195,7 @@
     }
     #view {
       position: relative;
-      min-height: 510px;
+      min-height: 640px;
       background: linear-gradient(#aec9d5, #e8eee9 65%, #c9d1cf);
       overflow: hidden;
     }
@@ -286,6 +330,15 @@
     #legend {
       margin: 12px 0 0;
     }
+    @media (max-width: 1050px) {
+      table {
+        font-size: 11px;
+      }
+      th,
+      td {
+        padding: 6px 2px;
+      }
+    }
     @media (max-width: 850px) {
       .panel,
       .notes {
@@ -330,24 +383,34 @@
       <a href="../../">Montevideo Drive</a>
       <nav aria-label="Lotes del Centro">BATCH_LINKS</nav>
     </header>
-    <h1>Centro · Lote BATCH_ID</h1>
+    <div class="heading">
+      <h1>Centro · Lote BATCH_ID</h1>
+      <div id="versions" role="group" aria-label="Comparar relevamientos" inert>
+        <button id="original" aria-pressed="false">Original</button>
+        <button id="updated" aria-pressed="true">Con fotos complementarias</button>
+      </div>
+    </div>
     <p id="intro"></p>
     <div class="chips">
       <div>
         <b id="photos"></b>
         fotos utilizables
+        <small id="photos-before"></small>
       </div>
       <div>
         <b id="comparable"></b>
         tramos con vistas comparables
+        <small id="comparable-before"></small>
       </div>
       <div>
         <b id="matches"></b>
-        ventanas con dos vistas
+        <span id="match-label"></span>
+        <small id="matches-before"></small>
       </div>
       <div>
-        <b>0</b>
-        ajustes aplicados
+        <b id="edits"></b>
+        <span id="edit-label"></span>
+        <small id="edits-before"></small>
       </div>
     </div>
     <section class="panel">
@@ -360,6 +423,7 @@
         </div>
         <div id="status" role="status">Cargando geometría…</div>
         <div class="hint">
+          <span id="stage"></span>
           <span id="count"></span>
           <span>Arrastrá para girar · Rueda o dos dedos para acercar</span>
         </div>
@@ -384,7 +448,7 @@
           <span class="key"></span>
           Fotos
           <span class="key model"></span>
-          Modelo 3D
+          Modelo original
           <p id="metric"></p>
         </div>
         <div class="label" id="date"></div>
@@ -393,7 +457,8 @@
             <tr>
               <th>Foto</th>
               <th>Área útil</th>
-              <th>Primera opción</th>
+              <th>Origen</th>
+              <th>1.ª opción</th>
               <th>Det.</th>
             </tr>
           </thead>
@@ -401,7 +466,8 @@
         </table>
         <p id="legend" class="muted">
           El marco naranja delimita la franja analizada. El área útil indica cuánto de esa franja se pudo
-          proyectar. El guion marca una vista descartada. «Det.» indica detecciones por foto.
+          proyectar. «Det.» indica detecciones por foto. El guion marca una toma sin evaluar. Las filas verdes
+          identifican el par que respalda la ventana.
         </p>
       </aside>
     </section>
@@ -414,21 +480,18 @@
       </article>
       <article>
         <div class="label">Control geométrico</div>
-        <h2>Ambos archivos 3D quedaron iguales</h2>
-        <p>
-          La reconstrucción previa y el resultado coinciden byte por byte en los dos niveles de detalle. Los
-          archivos GLB pasaron la validación sin errores ni advertencias.
-        </p>
-        <p>
-          No hubo ajustes para medir su precisión. Para evaluar la exactitud de la fachada hace falta una
-          referencia independiente con posiciones y dimensiones verificadas.
-        </p>
+        <h2 id="outcome"></h2>
+        <p id="geometry"></p>
+        <p id="accuracy"></p>
       </article>
     </div>
     <footer class="muted">
-      <a id="source">Ejecución de GitHub Actions</a>
-      · Datos de la Intendencia de Montevideo · Fotografías de colaboradores de Mapillary · Inspección
-      separada del juego.
+      <div id="sources">
+        <a id="source">Ejecución original</a>
+        <a id="refresh">Ejecución con búsqueda complementaria</a>
+      </div>
+      Datos de la Intendencia de Montevideo · Fotografías de colaboradores de Mapillary · Inspección separada
+      del juego.
       <details>
         <summary>Licencia de Three.js</summary>
         <pre>THREE_LICENSE</pre>

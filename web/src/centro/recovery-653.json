@@ -1,0 +1,228 @@
+{
+  "batch": 653,
+  "run": 50878909233,
+  "originalRevision": "a8f5cab411b21488123fb1be516de937ecdb8817ebacf29b3a847677a0f4ab5f",
+  "revision": "eda3ec9e34105675604e3730d0320b359fdf1844d81ad8544432855d6cbb7d71",
+  "counts": {
+    "batchViews": 1,
+    "calibrated": 18,
+    "indexed-window": 1,
+    "indexedViews": 9,
+    "insufficient-views": 4,
+    "inventoryViews": 2,
+    "requested": 18,
+    "saturatedInventories": 0,
+    "supplementalRequested": 4,
+    "uncertain": 4,
+    "usableImages": 12
+  },
+  "budget": 16,
+  "walls": {
+    "0ab96b0b7caa5aecfdeb5cd7": {
+      "status": "uncertain",
+      "views": [
+        {
+          "imageId": "1050995176894934",
+          "origin": "indexed",
+          "date": "2025-05-06",
+          "coverage": 0.5234,
+          "first": "obstructed",
+          "localized": 0
+        },
+        {
+          "imageId": "1156772933131349",
+          "origin": "indexed",
+          "date": "2025-05-06",
+          "coverage": 0.5703,
+          "first": "obstructed",
+          "localized": 0
+        },
+        {
+          "imageId": "1040186748029922",
+          "origin": "batch",
+          "date": "2025-05-06",
+          "coverage": 1.0,
+          "first": "obstructed",
+          "localized": 0
+        }
+      ],
+      "details": []
+    },
+    "134b82f5f588daab97ec2bae": {
+      "status": "uncertain",
+      "views": [
+        {
+          "imageId": "1050995176894934",
+          "origin": "indexed",
+          "date": "2025-05-06",
+          "coverage": 1.0,
+          "first": "obstructed",
+          "localized": 0
+        },
+        {
+          "imageId": "692923463319047",
+          "origin": "indexed",
+          "date": "2025-05-06",
+          "coverage": 1.0,
+          "first": "obstructed",
+          "localized": 0
+        },
+        {
+          "imageId": "9738367116218355",
+          "origin": "inventory",
+          "date": "2025-05-06",
+          "coverage": 1.0,
+          "first": "obstructed",
+          "localized": 0
+        },
+        {
+          "imageId": "1198026575511649",
+          "origin": "inventory",
+          "date": "2025-05-06",
+          "coverage": 1.0,
+          "first": "obstructed",
+          "localized": 0
+        }
+      ],
+      "details": []
+    },
+    "8a29a252d81d0cb443e88d23": {
+      "status": "insufficient-views",
+      "views": [],
+      "details": []
+    },
+    "38f0e5d07700436a955afe5f": {
+      "status": "uncertain",
+      "views": [
+        {
+          "imageId": "1072855258047589",
+          "origin": "indexed",
+          "date": "2025-05-06",
+          "coverage": 1.0,
+          "first": "obstructed",
+          "localized": 1
+        },
+        {
+          "imageId": "1248803353629374",
+          "origin": "indexed",
+          "date": "2025-05-06",
+          "coverage": 1.0,
+          "first": "obstructed",
+          "localized": 1
+        }
+      ],
+      "details": [
+        {
+          "action": "repositioned",
+          "baselineM": 5.77,
+          "centerShiftM": 1.239,
+          "dates": ["2025-05-06", "2025-05-06"],
+          "imageIds": ["1072855258047589", "1248803353629374"],
+          "iou": 0.6501,
+          "kind": "window",
+          "minScore": 0.3107,
+          "nearRectM": [1.692, 7.841, 1.754, 1.921],
+          "previousRectM": [0.7198, 7.41, 1.65, 1.39],
+          "priorIoU": 0.1296,
+          "rectM": [2.733, 7.841, 1.754, 1.921],
+          "sharedCoverage": 1.0,
+          "status": "candidate"
+        }
+      ]
+    },
+    "99a47a826e1b154ce7194c49": {
+      "status": "uncertain",
+      "views": [
+        {
+          "imageId": "1072855258047589",
+          "origin": "indexed",
+          "date": "2025-05-06",
+          "coverage": 0.8635,
+          "first": "obstructed",
+          "localized": 0
+        },
+        {
+          "imageId": "571551932184514",
+          "origin": "indexed",
+          "date": "2025-05-06",
+          "coverage": 1.0,
+          "first": "obstructed",
+          "localized": 0
+        },
+        {
+          "imageId": "1248803353629374",
+          "origin": "indexed",
+          "date": "2025-05-06",
+          "coverage": 0.6091,
+          "first": "obstructed",
+          "localized": 1
+        }
+      ],
+      "details": []
+    },
+    "16fb6b917e1f8c92b74cff89": {
+      "status": "insufficient-views",
+      "views": [],
+      "details": []
+    },
+    "b56b10099cc084695608194a": {
+      "status": "insufficient-views",
+      "views": [],
+      "details": []
+    },
+    "9e7b0fefb06f424c0d28ed93": {
+      "status": "insufficient-views",
+      "views": [],
+      "details": []
+    }
+  },
+  "near": {
+    "bytes": 2525948,
+    "path": "x-24_y-10-recovery-a40f96c1cdb5.glb",
+    "primitives": 6,
+    "sha256": "a40f96c1cdb57beced8a1f28acac1e229bafb522e8cf128c634c5c3b16d8b52d",
+    "triangles": 12662
+  },
+  "ranges": {
+    "A": [
+      [0, 0],
+      [0, 330],
+      [0, 70],
+      [0, 1160],
+      [0, 388],
+      [0, 40]
+    ],
+    "B": [
+      [0, 0],
+      [330, 130],
+      [70, 40],
+      [1160, 944],
+      [388, 248],
+      [40, 40]
+    ],
+    "C": [
+      [0, 544],
+      [460, 1130],
+      [110, 360],
+      [2104, 3886],
+      [636, 272],
+      [80, 40]
+    ],
+    "D": [
+      [0, 0],
+      [1590, 600],
+      [470, 160],
+      [5990, 966],
+      [908, 248],
+      [120, 40]
+    ],
+    "E": [
+      [0, 0],
+      [2190, 100],
+      [630, 60],
+      [6956, 666],
+      [1156, 160],
+      [160, 40]
+    ]
+  }
+}
