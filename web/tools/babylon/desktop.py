@@ -60,6 +60,43 @@ def play(browser, root, out):
     page.close()
 
 
+def resume(browser, root, out):
+    """Exercise the production launcher, clock, audio tick and storage without test hooks."""
+    page = browser.new_page(viewport={'width': 1280, 'height': 720})
+    page.set_default_timeout(360000)
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(root, wait_until='commit')
+    page.wait_for_url('**/play.html')
+    page.wait_for_selector('#start:enabled')
+    assert page.evaluate('typeof window.study') == 'undefined'
+    assert page.locator('#start').inner_text() == 'Jugar'
+    page.locator('#start').click()
+    page.wait_for_function('document.querySelector("#speed small").textContent.includes("FPS")')
+    page.keyboard.press('c')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('#options[open]')
+    page.select_option('#cap', '60')
+    snapshot = 'JSON.parse(localStorage.getItem("montevideo.babylon.game.v1"))'
+    saved = page.evaluate(snapshot)
+    assert saved and saved['mode'] == 'drone' and saved['drone']['z'] > 0, saved
+    assert page.evaluate('localStorage.getItem("montevideo-drive:game:v1")') is None
+    page.reload(wait_until='commit')
+    page.wait_for_selector('#start:enabled')
+    assert page.evaluate(snapshot) == saved
+    assert page.locator('#start').inner_text() == 'Continuar'
+    assert page.input_value('#cap') == '60'
+    page.screenshot(path=out/'continue.jpg')
+    page.locator('#start').click()
+    assert page.locator('#speed strong').inner_text() == 'Dron'
+    page.keyboard.press('c')
+    page.keyboard.press('Escape')
+    assert page.evaluate(snapshot)['mode'] == 'car'
+    assert not errors, errors
+    print('Verified root launch, live clock, saved drone and return to car', flush=True)
+    page.close()
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('out', type=Path)
@@ -74,4 +111,5 @@ if __name__ == '__main__':
         redirects(browser, url)
         if not args.routing_only:
             play(browser, url, args.out)
+            resume(browser, url, args.out)
         browser.close()

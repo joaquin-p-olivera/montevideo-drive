@@ -48,6 +48,7 @@ jobs:
       - if: matrix.suite == 'desktop'
         run: |
           node --test tools/game-save.test.mjs tools/driving-audio.test.mjs tools/taxi-*.test.mjs tools/navigation*.test.mjs
+          node tools/babylon/verify-sectors.mjs
           python tools/babylon/desktop.py ../comparison/desktop
       - if: matrix.suite == 'reference'
         run: |
