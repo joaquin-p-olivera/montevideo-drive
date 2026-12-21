@@ -147,7 +147,16 @@ export function shopSheet() {
       }
       if (i === 5) fade(0, 0, 512, 512, '#314451', '#707979');
     }
-    fade(0, 0, 512, 512, '#00041262', '#01070b43');
+    // Recessed shelf rails cast downwards. Keep the frost film and
+    // entrances independent of the merchandise layout.
+    if (i < 3 || i === 6) {
+      const levels = i === 6 ? [250, 308, 366, 424, 482] : [237, 355, 428, 501];
+      for (const bottom of levels) {
+        fade(0, bottom + 7, 512, 19, '#080914bd', '#0b111500');
+        box('#efe8cf97', 0, bottom, 512, 2);
+      }
+    }
+    fade(0, 0, 512, 512, '#00041237', '#01070b32');
     fade(0, 0, 61, 512, '#06101bc8', '#06101b00', true);
     fade(454, 0, 58, 512, '#04091a00', '#050913bc', true);
     fade(0, 0, 512, 130, '#0a0e16d9', '#00030a00');

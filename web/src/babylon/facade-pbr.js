@@ -93,16 +93,19 @@ export function finishFacade(mat, kind, texture, image) {
     if (kind === 'window') mat.albedoColor.set(1.58, 1.77, 1.98);
     if (kind === 'residential-pane') mat.albedoColor.set(1.31, 1.42, 1.57);
   } else if (kind === 'shop-glass') {
-    mat.alpha = 0.32;
-    mat.roughness = 0.135;
-    mat.metallic = 0.36;
+    // Preserve shelf contrast at normal incidence. StreetLight adds the
+    // reflected street to the outer pane, independently of the cards.
+    mat.alpha = 0.43;
+    mat.roughness = 0.105;
+    mat.metallic = 0.26;
+    mat.albedoColor.set(0.74, 0.93, 1.12);
   } else if (kind === 'shop-recess') {
     // A diffuse back plane receives muted light from inside; the surveyed
     // glass, ironwork and cards sit in front as separate physical layers.
     mat.roughness = 0.8;
     mat.metallic = 0;
     mat.emissiveTexture = mat.albedoTexture;
-    mat.emissiveColor.set(0.33, 0.32, 0.3);
+    mat.emissiveColor.set(0.49, 0.49, 0.44);
     mat.directIntensity = 0.57;
   }
 }
