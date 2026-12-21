@@ -1,3 +1,4 @@
+import { streetLight } from './street-light.js';
 import { Yards } from './yards.js';
 import { SignBack } from './sign-back.js';
 import { Dunes } from './dunes.js';
@@ -228,6 +229,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     if (casts(s) && g.kind !== 'shop-glass') shadow.addShadowCaster(mesh);
   }
   if (integral) await installHero(scene, pilot, shadow);
+  const local = integral ? streetLight(scene, pilot) : null;
   const rain = enhanced ? rainfall(scene, roads, center, down, texture, pilot) : null;
   let wet = true,
     ao;
@@ -337,6 +339,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       ...(integral
         ? {
             heroTriangles: pilot.hero.triangles,
+            localLightUpdates: local.updates,
             meshCount: scene.meshes.length,
             textures: scene.textures.length,
             lights: scene.lights.length,
