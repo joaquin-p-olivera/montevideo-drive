@@ -7,10 +7,10 @@ import {neighborhood} from './neighborhood.js';
 import {babylon} from './engine.js';
 
 export async function buceo(canvas,settings){
-  const pilot={vehicle:settings.integral?settings.vehicle:'gt',integral:!!settings.integral,createRig:rig,createActors,visibility,neighborhood};
+  const pilot={session:settings.session,vehicle:settings.integral?settings.vehicle:'gt',integral:!!settings.integral,createRig:rig,createActors,visibility,neighborhood};
   const data=await district(true,pilot);
   const drive=pilot.drive=createDrive(pilot.city,pilot.ground,pilot.start,pilot.integral);
-  let clock=0,level=1,population;
+  let clock=0,level=settings.session?.level??1,population=settings.session?.population;
   pilot.update=(dt)=>{
     clock+=dt;
     const player=drive.state();
@@ -66,6 +66,19 @@ export async function buceo(canvas,settings){
     }else await engine.present();
     return stats();
   }
+  const saved=pilot.session?.save.saved;
+  if(saved&&drive.restore(saved.car)){
+    pilot.explore.restore(saved);
+    pilot.update(0);
+    await pilot.view.ready();
+  }
   const nav=pilot.integral?createNavigator({pilot,scene:pilot.scene,drive,explore:pilot.explore}):null;
-  return {engine,drive,stats,reset,step,view,ready:()=>pilot.view.ready?.(),explore:pilot.explore,nav};
+  function density(load,counts){
+    level=load;
+    population=counts;
+    pilot.actors.reset();
+    pilot.update(0);
+    nav?.reset();
+  }
+  return {engine,drive,stats,reset,step,view,density,traffic:pilot.actors.traffic,ready:()=>pilot.view.ready?.(),explore:pilot.explore,nav};
 }

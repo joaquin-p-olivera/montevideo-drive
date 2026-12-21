@@ -40,3 +40,27 @@ test('independent WebGPU ledger round-trips validated trips without touching Thr
   assert.equal(navigationSave(new URLSearchParams('test'),storage).saved,null);
   assert.equal(navigationSave(params,()=>{throw Error()}).write(snapshot),false);
 });
+
+test('desktop saves are isolated from the lab and keep GT, weather, view and destination',async()=>{
+  const {gameSession}=await import('../../src/babylon/session.js');
+  const memory=new Map();
+  const storage=()=>({getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)});
+  const launch=query=>gameSession(new URLSearchParams(query),storage);
+  const {session}=launch('vehicle=gt&weather=rain&hour=19.5&quality=ultra');
+  session.remember();
+  const data={mode:'drone',car:{x:12,y:28,heading:.25},walker:{x:10,y:29,heading:0},
+    drone:{x:85,y:42,z:58,yaw:0,pitch:-.3},destination:{x:11,y:2},vehicle:'sedan',
+    quality:session.quality,weather:session.weather,hour:session.hour};
+  assert.ok(session.save.write(data));
+  const {session:again,settings}=launch('');
+  assert.deepEqual(again.save.saved,data);
+  assert.equal(settings.storm,true);
+  assert.equal(settings.hour,19.5);
+  assert.equal(settings.vehicle,'gt');
+  assert.equal(again.level,2);
+  assert.equal(launch('weather=clear').settings.wet,false);
+  assert.equal(launch('test').session.save.saved,null);
+  assert.equal(navigationSave(new URLSearchParams(),storage).saved,null);
+  assert.equal(again.save.write({...data,drone:{}}),false);
+  assert.deepEqual(launch('').session.save.saved,data);
+});
