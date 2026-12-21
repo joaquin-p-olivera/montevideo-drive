@@ -1,11 +1,14 @@
 """Drive one bounded territorial expansion from a certified world and its facade evidence."""
 import argparse
+from contextlib import contextmanager
 import logging
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
 import lidar_catalog as lidar
 import regional_archive as archive
+from regional_campaign import atomic, campaign as photo_campaign
 import regional_completion as completion
 import regional_front_extension as extension
 import regional_fronts_preview as preview
@@ -24,10 +27,17 @@ def validate_inputs(world, index, observations, revision):
     cells = territory.baseline(index, revision)
     require(world["revision"] == revision and len(world["tiles"]) == len(cells)
             and {t["id"] for t in world["tiles"]} == cells.keys(), "World and index coverage differ")
-    require(index["observationRevision"] == observations["revision"]
-            and observations["worldRevision"] == revision
-            and builder.fingerprint({k:v for k,v in observations.items() if k != "revision"}) == observations["revision"],
-            "Wrong observation revision")
+    photo_campaign(index, observations, {t["id"]: t for t in world["tiles"]}, revision, 24)
+
+
+def check_catalog(data, catalog, selected):
+    # A sheet can move without changing its ID or its intersection with a cell.
+    # Check the same envelope the planner used to certify full halo coverage.
+    needed = {sid for t in selected for sid in t["sourceSheets"]}
+    pinned = {s["id"]: s["bounds"] for s in data["sheets"] if s["available"]}
+    live = {s["id"]: s["bounds"] for s in catalog["sheets"] if s["url"]}
+    require(needed and all(sid in pinned and pinned[sid] == live.get(sid) for sid in needed),
+            "Selected LiDAR envelopes differ from the municipal snapshot")
 
 
 def select(plan, report, targets, world, catalog, count):
@@ -43,23 +53,25 @@ def select(plan, report, targets, world, catalog, count):
 
 
 def prepare(args, world, index, data, districts):
+    out = args.out/"planning"
+    out.mkdir(parents=True)
     catalog = lidar.read_catalog(args.catalog) if args.catalog else lidar.fetch_catalog()
     if args.job:
         initial = territory.build(data, districts, index, args.revision)
         require(args.job <= len(initial["surveyJobs"]), "Unknown survey job")
         job = initial["surveyJobs"][args.job-1]
         require(job["edgeSteps"] == 1, "Survey window does not touch the certified world")
+        atomic(out/"job.json", dict(job, rank=args.job, territoryRevision=initial["revision"]))
         targets = set(job["targets"])
         report = survey.survey(catalog, job["indices"])
     else:
         report = read(args.survey)
         targets = {t["id"] for t in report["tiles"]}
-    out = args.out/"planning"
-    out.mkdir()
     (out/"survey.json").write_bytes(encoded(report))
     plan = territory.build(data, districts, index, args.revision, [report])
     (out/"territory.json").write_bytes(encoded(plan))
     result = select(plan, report, targets, world, catalog, args.count)
+    check_catalog(data, catalog, result["selection"]["selected"])
     for name, value in result.items():
         (out/(name+".json")).write_bytes(encoded(value))
     return report, result
@@ -88,6 +100,7 @@ def enrich(args, revision, added):
     styles.write_bytes(encoded(architecture.build(index)))
     details = preview.preview(city, revision, index, args.out/"preview", requested=added,
                               estimates=estimates, architecture=styles)
+    require({t["id"] for t in details["tiles"]} == set(added), "Incomplete preview")
     return report, details
 
 
@@ -95,24 +108,51 @@ def run(args):
     require(2 <= args.count <= 12 and args.job >= 0, "Choose 2–12 sectors and a nonnegative job")
     args.out = args.out.resolve()
     args.out.mkdir(parents=True)
-    archive.verify_world(args.world, args.revision)
-    world = read(args.world/"world.json")
-    index = read(args.index)
-    validate_inputs(world, index, read(args.observations), args.revision)
-    data = sources.load(sources.SOURCE)
-    districts = neighborhoods.Geography(read(neighborhoods.REFERENCE))
-    survey_data, campaign = prepare(args, world, index, data, districts)
-    added = sorted(t["id"] for t in campaign["selection"]["selected"])
-    logging.info("Selected %s", added)
+    journal = dict(baseline=args.revision, count=args.count, job=args.job, planOnly=args.plan_only, steps=[])
+
+    @contextmanager
+    def step(name):
+        logging.info("Starting %s", name)
+        record = dict(name=name, status="running")
+        journal["steps"].append(record)
+        start = time.monotonic()
+        atomic(args.out/"progress.json", journal)
+        try:
+            yield
+        except Exception as error:
+            record.update(status="failed", error=str(error))
+            raise
+        else:
+            record.update(status="passed")
+        finally:
+            record.update(seconds=round(time.monotonic()-start, 2))
+            atomic(args.out/"progress.json", journal)
+
+    with step("inputs"):
+        archive.verify_world(args.world, args.revision)
+        world = read(args.world/"world.json")
+        index = read(args.index)
+        validate_inputs(world, index, read(args.observations), args.revision)
+        data = sources.load(sources.SOURCE)
+        districts = neighborhoods.Geography(read(neighborhoods.REFERENCE))
+    with step("planning"):
+        survey_data, campaign = prepare(args, world, index, data, districts)
+        added = sorted(t["id"] for t in campaign["selection"]["selected"])
+        logging.info("Selected %s", added)
     if args.plan_only:
         return
-    revision = build(args, campaign["plan"])
-    report, details = enrich(args, revision, added)
-    updated = read(args.out/"extension/index/index.json")
-    next_plan = territory.build(data, districts, updated, revision, [survey_data])
-    dest = args.out/"territory"
-    dest.mkdir()
-    export(dest, next_plan)
+    with step("reconstruction"):
+        revision = build(args, campaign["plan"])
+    with step("facades"):
+        report, details = enrich(args, revision, added)
+    with step("coverage"):
+        updated = read(args.out/"extension/index/index.json")
+        next_plan = territory.build(data, districts, updated, revision, [survey_data])
+        expected = {t["id"] for t in world["tiles"]} | set(added)
+        require({t["id"] for t in updated["tiles"]} == expected, "Wrong updated index coverage")
+        dest = args.out/"territory"
+        dest.mkdir()
+        export(dest, next_plan)
     summary = dict(baseline=args.revision, worldRevision=revision, added=added, sectors=len(updated["tiles"]),
                    extension=report, preview=details["stats"], territoryRevision=next_plan["revision"])
     (args.out/"summary.json").write_bytes(encoded(summary))

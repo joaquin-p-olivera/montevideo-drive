@@ -57,6 +57,8 @@ jobs:
       - name: Verify boundaries and generate the plan twice
         run: |
           python -m unittest discover -s pipeline/territory_tests -v
+          python -m unittest discover -s pipeline/extension_tests
+          python -m unittest discover -s pipeline/urban_tests -p test_regional_growth.py
           for name in territory replay; do
             python pipeline/regional_territory.py --survey pipeline/reference/territory/edge-survey.json --out "data/$name"
           done
@@ -127,7 +129,22 @@ jobs:
           python pipeline/regional_archive.py pack --world data/run/city --revision "$next" --archive "data/archive/world-$next.zip"
           python pipeline/regional_archive.py restore --archive "data/archive/world-$next.zip" --world data/restored --revision "$next"
           cmp data/run/city/world.json data/restored/world.json
-          echo "Validated $COUNT new sectors. World revision `$next`." >> "$GITHUB_STEP_SUMMARY"
+          python - >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, os
+          with open("data/run/summary.json") as stream:
+              result = json.load(stream)
+          with open("data/checks.json") as stream:
+              checks = json.load(stream)
+          print("## Verified regional expansion")
+          print(f"{result['sectors']} sectors including {', '.join(result['added'])}.")
+          print(f"Added {checks['addedBuildings']} buildings and {checks['addedProps']} props.")
+          print(f"Retained {result['extension']['observationsRetained']} wall measurements.")
+          print(f"Queued {result['extension']['newPending']} new sectors for photography.")
+          print("\nAfter reviewing the artifacts, use these inputs for the next expansion.\n")
+          print(f"- `baseline_run` and `input_run` both use `{os.environ['GITHUB_RUN_ID']}`")
+          print(f"- `world_revision` uses `{result['worldRevision']}`")
+          print("- Set `survey_job` to 1 for the highest-ranked live window.")
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -139,6 +156,7 @@ jobs:
             data/run/state/work/**/status.json
             data/run/state/work/**/*.log
             data/run/summary.json
+            data/run/progress.json
             data/smoke/smoke-report.json
             data/checks.json
       - uses: actions/upload-artifact@v4
