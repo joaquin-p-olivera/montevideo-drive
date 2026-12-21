@@ -6,20 +6,33 @@ const RETRY_DELAY = 1.5;
 
 function empty(mode, destination = null) {
   return {
-    status: destination ? 'unreachable' : 'idle', destination, mode,
-    points: [], remaining: 0, turn: 'straight', turnDistance: 0, street: '', walkDistance: 0,
+    status: destination ? 'unreachable' : 'idle',
+    destination,
+    mode,
+    points: [],
+    remaining: 0,
+    turn: 'straight',
+    turnDistance: 0,
+    street: '',
+    walkDistance: 0,
   };
 }
 
 function turnAngle(a, b, c, d) {
-  const ux = b.x - a.x, uy = b.y - a.y, vx = d.x - c.x, vy = d.y - c.y;
-  return Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy) * 180 / Math.PI;
+  const ux = b.x - a.x,
+    uy = b.y - a.y,
+    vx = d.x - c.x,
+    vy = d.y - c.y;
+  return (Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy) * 180) / Math.PI;
 }
 
 // Compute lengths and manoeuvres once, discarding zero-length joins while
 // keeping the street name of each surviving directed segment.
 function prepare(route) {
-  const path = [point(route.points[0])], lengths = [0], streets = [], turns = [];
+  const path = [point(route.points[0])],
+    lengths = [0],
+    streets = [],
+    turns = [];
   for (let i = 1; i < route.points.length; i++) {
     const p = route.points[i];
     const len = distance(path.at(-1), p);
@@ -41,20 +54,21 @@ function prepare(route) {
     else bends.push({ start: i, end: i });
   }
   for (const { start, end } of bends) {
-    let before = start - 1, after = end + 1;
+    let before = start - 1,
+      after = end + 1;
     const sameStreet = streets[before] === streets[end];
     // A short kink in a sampled centreline is not necessarily a turn.
     // On the same street, compare both bearings over a longer baseline.
     if (sameStreet) {
-      while (before > 0 && lengths[start] - lengths[before] < 10 &&
-             streets[before - 1] === streets[end]) before--;
-      while (after < path.length - 1 && lengths[after] - lengths[end] < 10 &&
-             streets[after] === streets[end]) after++;
+      while (before > 0 && lengths[start] - lengths[before] < 10 && streets[before - 1] === streets[end])
+        before--;
+      while (after < path.length - 1 && lengths[after] - lengths[end] < 10 && streets[after] === streets[end])
+        after++;
     }
     const angle = turnAngle(path[before], path[start], path[end], path[after]);
     if (sameStreet && Math.abs(angle) < 45) continue;
-    const turn = Math.abs(angle) >= 155 ? 'uturn' : Math.abs(angle) < 30 ? 'straight' :
-      angle > 0 ? 'left' : 'right';
+    const turn =
+      Math.abs(angle) >= 155 ? 'uturn' : Math.abs(angle) < 30 ? 'straight' : angle > 0 ? 'left' : 'right';
     turns.push({ at: lengths[end], turn, street: streets[end] });
   }
   turns.push({ at: lengths.at(-1), turn: 'arrive', street: streets.at(-1) ?? '' });
@@ -129,14 +143,20 @@ export class Navigation {
     // jumping to a much later segment when two streets cross.
     const { path, lengths } = this.plan;
     const head = state.points[0];
-    let best = distance(pos, head), at = this.index, progress = this.progress;
+    let best = distance(pos, head),
+      at = this.index,
+      progress = this.progress;
     for (let i = this.index; i < path.length - 1 && i < this.index + 32; i++) {
       if (lengths[i] > this.progress + 45) break;
-      const a = path[i], b = path[i + 1], dx = b.x - a.x, dy = b.y - a.y;
+      const a = path[i],
+        b = path[i + 1],
+        dx = b.x - a.x,
+        dy = b.y - a.y;
       const t = Math.min(1, Math.max(0, ((pos.x - a.x) * dx + (pos.y - a.y) * dy) / (dx * dx + dy * dy)));
       const along = lengths[i] + t * (lengths[i + 1] - lengths[i]);
       if (along < this.progress) continue;
-      const x = a.x + t * dx, y = a.y + t * dy;
+      const x = a.x + t * dx,
+        y = a.y + t * dy;
       const offset = Math.hypot(pos.x - x, pos.y - y);
       if (offset + 1e-6 >= best) continue;
       best = offset;

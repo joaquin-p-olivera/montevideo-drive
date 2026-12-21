@@ -7,11 +7,15 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // Work back from the legal GPS approach. Sample every two metres even if
 // the network stores a whole block as a single segment.
 function* approaches(points) {
-  let next = 0, travelled = 0;
+  let next = 0,
+    travelled = 0;
   for (let i = points.length - 1; i > 0 && next <= 26; i--) {
-    const a = points[i - 1], b = points[i], len = distance(a, b);
+    const a = points[i - 1],
+      b = points[i],
+      len = distance(a, b);
     if (!len) continue;
-    const dx = (b.x - a.x) / len, dy = (b.y - a.y) / len;
+    const dx = (b.x - a.x) / len,
+      dy = (b.y - a.y) / len;
     while (next <= 26 && next <= travelled + len) {
       const back = next - travelled;
       yield { x: b.x - dx * back, y: b.y - dy * back, dx, dy };
@@ -49,8 +53,10 @@ export function createTaxiRoutes({ ground, places, route, parked = [] }) {
           let clear = true;
           for (let t = -4; t <= 4; t += 0.5) {
             const q = at(t, offset);
-            if (!Number.isFinite(ground.roadAt(q.x, q.y)) ||
-                carBlocked(ground, q.x, q.y, heading, nearby, taxi)) {
+            if (
+              !Number.isFinite(ground.roadAt(q.x, q.y)) ||
+              carBlocked(ground, q.x, q.y, heading, nearby, taxi)
+            ) {
               clear = false;
               break;
             }
@@ -86,8 +92,9 @@ export function createTaxiRoutes({ ground, places, route, parked = [] }) {
 
   const destinations = [...places].sort((a, b) => Number(b.id === 'playa') - Number(a.id === 'playa'));
   function choose(from, index = 0) {
-    const pickups = places.map(place => ({ place, path: route(from, place, 'car') }))
-      .filter(p => p.path && p.path.distance >= 24)
+    const pickups = places
+      .map((place) => ({ place, path: route(from, place, 'car') }))
+      .filter((p) => p.path && p.path.distance >= 24)
       .sort((a, b) => Math.abs(a.path.distance - 70) - Math.abs(b.path.distance - 70));
     for (const { place, path } of pickups) {
       const first = stop(from, place, path);
@@ -105,8 +112,8 @@ export function createTaxiRoutes({ ground, places, route, parked = [] }) {
   // Resolve against current geometry rather than accepting saved poses.
   // The approach determines which side of a two-way street is reachable.
   choose.restore = (pickupName, dropoffName, origin) => {
-    const pickup = places.find(p => p.name === pickupName);
-    const target = places.find(p => p.name === dropoffName);
+    const pickup = places.find((p) => p.name === pickupName);
+    const target = places.find((p) => p.name === dropoffName);
     if (!pickup || !target || pickup === target) return null;
     const origins = origin ? [origin] : places;
     for (const from of origins) {

@@ -32,14 +32,22 @@ const places = [
 export function buildPlaces(props, city, ground) {
   // Other districts also use local coordinates. Require the surveyed
   // Solano / Verdi junction before applying Buceo's local anchors.
-  const buceo = props.furniture?.names?.some(({ a, b, x, y }) =>
-    [a, b].includes('AV MCAL FRANCISCO SOLANO LOPEZ') && [a, b].includes('VERDI') &&
-    Math.hypot(x + 35.8, y - 108.1) < 5);
+  const buceo = props.furniture?.names?.some(
+    ({ a, b, x, y }) =>
+      [a, b].includes('AV MCAL FRANCISCO SOLANO LOPEZ') &&
+      [a, b].includes('VERDI') &&
+      Math.hypot(x + 35.8, y - 108.1) < 5
+  );
   if (!buceo) return [];
   const [width, height] = city.size;
   return places.flatMap(([id, name, category, x, y]) => {
-    if (Math.abs(x) >= width / 2 || Math.abs(y) >= height / 2 ||
-        ground.roofAt(x, y) || !(ground.heightAt(x, y) >= 0)) return [];
+    if (
+      Math.abs(x) >= width / 2 ||
+      Math.abs(y) >= height / 2 ||
+      ground.roofAt(x, y) ||
+      !(ground.heightAt(x, y) >= 0)
+    )
+      return [];
     if (category === 'Paradas' && !props.stops?.some(([u, v]) => Math.hypot(x - u, y - v) < 3)) return [];
     return [{ id, name, category, x, y }];
   });

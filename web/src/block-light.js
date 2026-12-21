@@ -6,33 +6,42 @@ import * as THREE from 'three';
 export function skyObstruction({ nx, ny, cell, height, roofTop }) {
   const data = new Uint8Array(nx * ny * 4);
   const directions = [];
-  for (let j=0; j<8; j++) {
-    const dx = Math.round(Math.cos(j*Math.PI/4)), dy = Math.round(Math.sin(j*Math.PI/4));
-    directions.push([dx,dy,cell*cell*(dx*dx+dy*dy)]);
+  for (let j = 0; j < 8; j++) {
+    const dx = Math.round(Math.cos((j * Math.PI) / 4)),
+      dy = Math.round(Math.sin((j * Math.PI) / 4));
+    directions.push([dx, dy, cell * cell * (dx * dx + dy * dy)]);
   }
-  for (let y=0; y<ny; y++) for (let x=0; x<nx; x++) {
-    const i = y*nx+x;
-    let low=0, middle=0, high=0;
-    for (const [dx,dy,step2] of directions) {
-      let a=0, b=0, c=0;
-      for (let k=1; k<=16; k+=k<4 ? 1 : 2) {
-        const u=x+dx*k, v=y+dy*k;
-        if (u<0 || v<0 || u>=nx || v>=ny) break;
-        const h = roofTop[v*nx+u]-height[i];
-        if (h<=0) continue;
-        const d2 = k*k*step2;
-        a = Math.max(a,h*h/d2);
-        if (h>8) b = Math.max(b,(h-8)**2/d2);
-        if (h>24) c = Math.max(c,(h-24)**2/d2);
+  for (let y = 0; y < ny; y++)
+    for (let x = 0; x < nx; x++) {
+      const i = y * nx + x;
+      let low = 0,
+        middle = 0,
+        high = 0;
+      for (const [dx, dy, step2] of directions) {
+        let a = 0,
+          b = 0,
+          c = 0;
+        for (let k = 1; k <= 16; k += k < 4 ? 1 : 2) {
+          const u = x + dx * k,
+            v = y + dy * k;
+          if (u < 0 || v < 0 || u >= nx || v >= ny) break;
+          const h = roofTop[v * nx + u] - height[i];
+          if (h <= 0) continue;
+          const d2 = k * k * step2;
+          a = Math.max(a, (h * h) / d2);
+          if (h > 8) b = Math.max(b, (h - 8) ** 2 / d2);
+          if (h > 24) c = Math.max(c, (h - 24) ** 2 / d2);
+        }
+        low += a / (1 + a);
+        middle += b / (1 + b);
+        high += c / (1 + c);
       }
-      low+=a/(1+a); middle+=b/(1+b); high+=c/(1+c);
+      data[4 * i] = Math.round((low * 255) / 8);
+      data[4 * i + 1] = Math.round((middle * 255) / 8);
+      data[4 * i + 2] = Math.round((high * 255) / 8);
+      data[4 * i + 3] = THREE.MathUtils.clamp(Math.round(height[i] * 4), 0, 255);
     }
-    data[4*i]=Math.round(low*255/8);
-    data[4*i+1]=Math.round(middle*255/8);
-    data[4*i+2]=Math.round(high*255/8);
-    data[4*i+3]=THREE.MathUtils.clamp(Math.round(height[i]*4),0,255);
-  }
-  const texture = new THREE.DataTexture(data,nx,ny);
+  const texture = new THREE.DataTexture(data, nx, ny);
   texture.minFilter = texture.magFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
   return texture;
@@ -166,65 +175,100 @@ const reflection = /* glsl */ `
 `;
 
 export function lightBlock(material, uniforms, kind) {
-  material.userData.liveSky=true;
+  material.userData.liveSky = true;
   const previous = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
   // Restrict the second sampler to materials with room on WebGL2.
-  const blend=!!uniforms.streetBlend && ['glass','paint','window'].includes(kind);
-  material.customProgramCacheKey = () => key+'|block-light:'+kind+':'+blend;
+  const blend = !!uniforms.streetBlend && ['glass', 'paint', 'window'].includes(kind);
+  material.customProgramCacheKey = () => key + '|block-light:' + kind + ':' + blend;
   material.onBeforeCompile = (shader, renderer) => {
     previous.call(material, shader, renderer);
-    Object.assign(shader.uniforms,uniforms);
-    shader.fragmentShader = `
+    Object.assign(shader.uniforms, uniforms);
+    shader.fragmentShader =
+      `
       uniform sampler2D blockSky, blockLight;
       uniform vec3 blockSun;
       uniform vec2 blockSize;
       uniform float blockNight, blockInset;
-    ` + shader.fragmentShader.replace('#include <aomap_fragment>',ambient+'\n#include <aomap_fragment>');
-    if (kind==='trunk') {
+    ` + shader.fragmentShader.replace('#include <aomap_fragment>', ambient + '\n#include <aomap_fragment>');
+    if (kind === 'trunk') {
       // Use the real instance base on slopes rather than the raster height.
-      shader.vertexShader='varying float aboveRoot;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.vertexShader =
+        'varying float aboveRoot;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
         #include <begin_vertex>
         aboveRoot = position.y*length(instanceMatrix[1].xyz)-.2;
-      `);
-      shader.fragmentShader='varying float aboveRoot;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      `
+        );
+      shader.fragmentShader =
+        'varying float aboveRoot;\n' +
+        shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `
         #include <color_fragment>
         diffuseColor.rgb*=mix(vec3(.52,.46,.38),vec3(1.),smoothstep(.04,.95,aboveRoot));
-      `);
+      `
+        );
       return;
     }
-    if (kind==='matte' || kind==='leaves') return;
-    const coverage = {shop:'(1.-planarCoverage)*.74',wall:'facadeWin*mix(.69,.88,facadeShop)',glass:'.62',paint:'.42',window:'.89',panel:'panelGlass*.89'}[kind];
-    shader.fragmentShader = `
-      ${kind==='paint' ? '#define CAR_COAT' : ''}
-      ${['shop','panel','window','wall'].includes(kind) ? '#define ARCHITECTURAL_GLASS' : ''}
+    if (kind === 'matte' || kind === 'leaves') return;
+    const coverage = {
+      shop: '(1.-planarCoverage)*.74',
+      wall: 'facadeWin*mix(.69,.88,facadeShop)',
+      glass: '.62',
+      paint: '.42',
+      window: '.89',
+      panel: 'panelGlass*.89',
+    }[kind];
+    shader.fragmentShader =
+      `
+      ${kind === 'paint' ? '#define CAR_COAT' : ''}
+      ${['shop', 'panel', 'window', 'wall'].includes(kind) ? '#define ARCHITECTURAL_GLASS' : ''}
       ${blend ? '#define BLEND_STREET\n uniform samplerCube previousStreet; uniform vec3 previousOrigin; uniform float streetBlend;' : ''}
       uniform samplerCube blockReflection;
       uniform vec3 blockOrigin;
-    ` + shader.fragmentShader.replace('#include <opaque_fragment>',`
+    ` +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
       float blockCoverage = ${coverage};
-      float blockBlur = ${kind==='paint' ? '1.15 + 2.*roughnessFactor' : '.48 + 2.6*roughnessFactor'};
-      ${kind==='glass' ? `
+      float blockBlur = ${kind === 'paint' ? '1.15 + 2.*roughnessFactor' : '.48 + 2.6*roughnessFactor'};
+      ${
+        kind === 'glass'
+          ? `
         // Absorb the bright sky behind the laminated pane. The local
         // reflection still contributes most at grazing incidence.
         outgoingLight*=vec3(.28,.25,.25);
-      ` : ''}
+      `
+          : ''
+      }
       ${reflection}
-      ${kind==='window' || kind==='panel' ? `
+      ${
+        kind === 'window' || kind === 'panel'
+          ? `
         // Tinted architectural glazing attenuates the saturated sky probe,
         // retaining silhouettes across the street.
         if(blockCoverage>.0) {
           outgoingLight *= vec3(.84,.73,.75);
           outgoingLight = mix(outgoingLight,vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),.44);
         }
-      ` : ''}
-      ${kind==='glass' ? `
+      `
+          : ''
+      }
+      ${
+        kind === 'glass'
+          ? `
         outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),.36);
         #ifdef USE_COLOR
           outgoingLight*=mix(vColor.rgb,vec3(1.),.24);
         #endif
-      ` : ''}
+      `
+          : ''
+      }
       #include <opaque_fragment>
-    `);
+    `
+      );
   };
 }

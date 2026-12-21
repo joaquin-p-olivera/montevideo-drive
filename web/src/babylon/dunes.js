@@ -1,27 +1,39 @@
-import {MaterialPluginBase,ShaderLanguage} from '@babylonjs/core';
+import { MaterialPluginBase, ShaderLanguage } from '@babylonjs/core';
 
 // R carries the mapped grass weight, G the wet sand tint. Interpolate the
 // weights across the 2 m triangles before choosing the final surface.
 export class Dunes extends MaterialPluginBase {
-  constructor(mat,texture){
-    super(mat,'Buceo dunes',181,{},true,true);
-    this.grass=texture('./textures/leafy_grass_diff_1k.jpg');
-    mat.roughness=.94;
+  constructor(mat, texture) {
+    super(mat, 'Buceo dunes', 181, {}, true, true);
+    this.grass = texture('./textures/leafy_grass_diff_1k.jpg');
+    mat.roughness = 0.94;
   }
-  getClassName(){return 'BuceoDunes';}
-  isCompatible(language){return language===ShaderLanguage.WGSL;}
-  getSamplers(list){list.push('duneGrass');}
-  getActiveTextures(list){list.push(this.grass);}
-  isReadyForSubMesh(){return this.grass.isReady();}
-  bindForSubMesh(buffer){buffer.setTexture('duneGrass',this.grass);}
-  getCustomCode(stage){
-    if(stage!=='fragment')return null;
+  getClassName() {
+    return 'BuceoDunes';
+  }
+  isCompatible(language) {
+    return language === ShaderLanguage.WGSL;
+  }
+  getSamplers(list) {
+    list.push('duneGrass');
+  }
+  getActiveTextures(list) {
+    list.push(this.grass);
+  }
+  isReadyForSubMesh() {
+    return this.grass.isReady();
+  }
+  bindForSubMesh(buffer) {
+    buffer.setTexture('duneGrass', this.grass);
+  }
+  getCustomCode(stage) {
+    if (stage !== 'fragment') return null;
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS:`
+      CUSTOM_FRAGMENT_DEFINITIONS: `
         var duneGrassSampler: sampler;
         var duneGrass: texture_2d<f32>;
       `,
-      CUSTOM_FRAGMENT_BEFORE_LIGHTS:`
+      CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
         let beachP=fragmentInputs.vPositionW.xz;
         let lawn=fragmentInputs.vColor.r;
         let grains=textureSample(albedoSampler,albedoSamplerSampler,vec2f(
@@ -43,7 +55,7 @@ export class Dunes extends MaterialPluginBase {
           *mix(vec3f(1.),vec3f(.41,.48,.53),moist);
         normalW=normalize(normalW+vec3f(grains.r-.5,0.,grains.g-.5)*(.19-.14*moist));
         surfaceAlbedo=mix(sediment,turf,cover);
-      `
+      `,
     };
   }
 }

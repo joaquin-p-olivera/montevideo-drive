@@ -1,6 +1,6 @@
 // The caller supplies proximity to the current stop and controls the clock.
 // Both stops require an uninterrupted stationary interval, in seconds.
-const HOLD = .5;
+const HOLD = 0.5;
 const TRANSFER = 2.5;
 const EPSILON = 1e-9;
 

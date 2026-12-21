@@ -1,7 +1,8 @@
 // East/north in metres, z at the soles. Camera yaw is independent of the
 // body's heading, so strafing does not steer the next frame's input.
 const STEP = 1 / 120;
-const WALK = 1.65, RUN = 5.4;
+const WALK = 1.65,
+  RUN = 5.4;
 const TURN = 1 - Math.exp(-13 * STEP);
 
 export class Walker {
@@ -35,7 +36,8 @@ export class Walker {
     const magnitude = Math.hypot(forward, right);
     const pace = input.down('ShiftLeft', 'ShiftRight') ? RUN : WALK;
     const scale = pace / Math.max(1, magnitude);
-    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw);
     const tx = (c * forward + s * right) * scale;
     const ty = (s * forward - c * right) * scale;
     const facing = Math.atan2(ty, tx);
@@ -51,8 +53,9 @@ export class Walker {
       // Limit the velocity change as a vector, including on diagonals.
       // Take-off preserves momentum, with less steering authority in air.
       const acceleration = this.grounded ? (magnitude ? 13 : 19) : 3;
-      const dx = tx - this.vx, dy = ty - this.vy;
-      const blend = Math.min(1, acceleration * STEP / (Math.hypot(dx, dy) || 1));
+      const dx = tx - this.vx,
+        dy = ty - this.vy;
+      const blend = Math.min(1, (acceleration * STEP) / (Math.hypot(dx, dy) || 1));
       this.vx += dx * blend;
       this.vy += dy * blend;
       const { x, y } = this.pos;

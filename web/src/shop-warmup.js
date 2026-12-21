@@ -6,11 +6,12 @@ export async function warmShopReflections(renderer, scene, camera) {
   if (!renderer.compileAsync) return 0;
   const view = camera.clone(false);
   view.layers.set(2);
-  const batch = new THREE.Group(), sources = [];
+  const batch = new THREE.Group(),
+    sources = [];
   // compileAsync filters lights by layer but visits *all* mesh materials.
   // Supply just the reflected geometry, without reparenting live objects
   // or copying their instance buffers.
-  scene.traverseVisible(o => {
+  scene.traverseVisible((o) => {
     if (!o.isMesh || !view.layers.test(o.layers) || o.material.visible === false) return;
     const mesh = o.isInstancedMesh
       ? new THREE.InstancedMesh(o.geometry, o.material, 0)
@@ -24,9 +25,10 @@ export async function warmShopReflections(renderer, scene, camera) {
   });
   if (!batch.children.length) return 0;
 
-  const target = new THREE.WebGLRenderTarget(1, 1, {type: THREE.HalfFloatType});
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   const previous = renderer.getRenderTarget();
-  const face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
+  const face = renderer.getActiveCubeFace(),
+    mip = renderer.getActiveMipmapLevel();
   try {
     let ready;
     try {
@@ -58,13 +60,14 @@ export async function warmShopReflections(renderer, scene, camera) {
 // layer, lighting, instance buffers and materials as the actual mirror.
 // Never select a pane or advance its history. No readback or GPU wait.
 function primeShopDraw(renderer, scene, view, sources) {
-  const target = new THREE.WebGLRenderTarget(1, 1, {type: THREE.HalfFloatType});
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   const previous = renderer.getRenderTarget();
-  const face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
-  const {autoUpdate, needsUpdate} = renderer.shadowMap;
-  const {sortObjects} = renderer;
+  const face = renderer.getActiveCubeFace(),
+    mip = renderer.getActiveMipmapLevel();
+  const { autoUpdate, needsUpdate } = renderer.shadowMap;
+  const { sortObjects } = renderer;
   const ranges = new Map();
-  const saved = sources.map(o => [o, o.frustumCulled, o.count]);
+  const saved = sources.map((o) => [o, o.frustumCulled, o.count]);
   try {
     // Sorting would cache a bounding sphere for just the first instance.
     renderer.sortObjects = false;
@@ -85,7 +88,7 @@ function primeShopDraw(renderer, scene, view, sources) {
     }
     for (const [range, count] of ranges) range.count = count;
     renderer.sortObjects = sortObjects;
-    Object.assign(renderer.shadowMap, {autoUpdate, needsUpdate});
+    Object.assign(renderer.shadowMap, { autoUpdate, needsUpdate });
     renderer.setRenderTarget(previous, face, mip);
     target.dispose();
   }

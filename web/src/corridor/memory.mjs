@@ -28,7 +28,7 @@ function inventory(root) {
       else texture(value);
     }
   }
-  root.traverse(obj => {
+  root.traverse((obj) => {
     const g = obj.geometry;
     if (g && !items.has(g)) {
       items.set(g, 'geometry');
@@ -53,10 +53,19 @@ function inventory(root) {
 // StreamManager separately budgets GLB transfer sizes. Neither value is
 // total VRAM. Update counters on ownership changes, never on camera ticks.
 export function createLayerMemory() {
-  const layers = new Map(), refs = new Map();
-  const live = {layers:0, geometries:0, materials:0, textures:0,
-    geometryBytes:0, textureBytes:0, unknownTextures:0, bytes:0};
-  const peak = {...live};
+  const layers = new Map(),
+    refs = new Map();
+  const live = {
+    layers: 0,
+    geometries: 0,
+    materials: 0,
+    textures: 0,
+    geometryBytes: 0,
+    textureBytes: 0,
+    unknownTextures: 0,
+    bytes: 0,
+  };
+  const peak = { ...live };
 
   function retain(root) {
     if (layers.has(root)) return root;
@@ -65,8 +74,11 @@ export function createLayerMemory() {
     live.layers++;
     for (const [item, kind] of items) {
       const entry = refs.get(item);
-      if (entry) { entry.uses++; continue; }
-      const first = {uses:1, bytes:0};
+      if (entry) {
+        entry.uses++;
+        continue;
+      }
+      const first = { uses: 1, bytes: 0 };
       refs.set(item, first);
       if (kind === 'geometry') live.geometries++;
       if (kind === 'material') live.materials++;
@@ -103,12 +115,13 @@ export function createLayerMemory() {
         if (entry.bytes === null) live.unknownTextures--;
         else live.textureBytes -= entry.bytes;
       }
-      if (kind === 'buffer') live.geometryBytes -= entry.bytes; // freed by geometry/instance
+      if (kind === 'buffer')
+        live.geometryBytes -= entry.bytes; // freed by geometry/instance
       else if (kind === 'bitmap') item.close();
       else item.dispose();
     }
     live.bytes = live.geometryBytes + live.textureBytes;
   }
 
-  return {retain, release, snapshot: () => ({...live, peak:{...peak}})};
+  return { retain, release, snapshot: () => ({ ...live, peak: { ...peak } }) };
 }

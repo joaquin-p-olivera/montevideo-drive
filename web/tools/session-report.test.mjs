@@ -20,7 +20,7 @@ test('15 active minutes at 30 FPS, blank CPU readings if F3 was closed', () => {
 test('a stall is kept in the maximum without replacing p95 or leaking into the next minute', () => {
   const report = new SessionReport();
   for (let i = 0; i < 1775; i++) report.sample(1 / 30, 1281, 2, 0);
-  report.sample(.85, 1138, 847.3, 0);
+  report.sample(0.85, 1138, 847.3, 0);
   assert.deepEqual(report.rows[0].slice(3), ['33.3', '850.0', 1138, 1281, '847.3']);
   for (let i = 0; i < 3600; i++) report.sample(1 / 60, 840, 1.3, 0);
   assert.deepEqual(report.rows[1].slice(3), ['16.7', '16.7', 840, 840, '1.3']);

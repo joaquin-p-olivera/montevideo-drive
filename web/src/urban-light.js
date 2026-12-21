@@ -6,11 +6,14 @@ import { SavePass } from 'three/addons/postprocessing/SavePass.js';
 // two shadow-casting suns. The store reflection and probe use one or none.
 // Three orders shadow casters stably, in scene traversal order.
 export function detailSun(scene) {
-  const chunks=THREE.ShaderChunk;
-  const marker='directionalLightShadow = directionalLightShadows[ i ];';
+  const chunks = THREE.ShaderChunk;
+  const marker = 'directionalLightShadow = directionalLightShadows[ i ];';
   if (!chunks.lights_fragment_begin.includes(marker)) throw Error('Unexpected Three light loop');
   if (!chunks.lights_fragment_begin.includes('cascadeEdge')) {
-    chunks.lights_fragment_begin=chunks.lights_fragment_begin.replace(marker, marker+ /* glsl */ `
+    chunks.lights_fragment_begin = chunks.lights_fragment_begin.replace(
+      marker,
+      marker +
+        /* glsl */ `
       #if NUM_DIR_LIGHT_SHADOWS == 2
         {
         vec2 cascadeEdge = abs(vDirectionalShadowCoord[1].xy - .5);
@@ -22,43 +25,44 @@ export function detailSun(scene) {
         #endif
         }
       #endif
-    `);
+    `
+    );
   }
-  const light=new THREE.DirectionalLight();
-  light.castShadow=true;
-  const s=light.shadow;
-  Object.assign(s.camera,{left:-42,right:42,bottom:-42,top:42,near:1,far:800});
+  const light = new THREE.DirectionalLight();
+  light.castShadow = true;
+  const s = light.shadow;
+  Object.assign(s.camera, { left: -42, right: 42, bottom: -42, top: 42, near: 1, far: 800 });
   s.camera.updateProjectionMatrix();
   s.mapSize.setScalar(2048);
-  s.normalBias=.012;
-  s.bias=-.000025;
-  s.radius=1.35;
-  scene.add(light,light.target);
+  s.normalBias = 0.012;
+  s.bias = -0.000025;
+  s.radius = 1.35;
+  scene.add(light, light.target);
   return light;
 }
 
-export function followSun(light,atmosphere,eye) {
-  const target=light.target.position.copy(eye);
-  const unit=84/light.shadow.mapSize.x;
-  for (const axis of [atmosphere.right,atmosphere.up]) {
-    const d=target.dot(axis);
-    target.addScaledVector(axis, Math.round(d/unit)*unit-d);
+export function followSun(light, atmosphere, eye) {
+  const target = light.target.position.copy(eye);
+  const unit = 84 / light.shadow.mapSize.x;
+  for (const axis of [atmosphere.right, atmosphere.up]) {
+    const d = target.dot(axis);
+    target.addScaledVector(axis, Math.round(d / unit) * unit - d);
   }
-  light.position.copy(target).addScaledVector(atmosphere.sunDir,360);
+  light.position.copy(target).addScaledVector(atmosphere.sunDir, 360);
   light.color.copy(atmosphere.sun.color);
-  light.intensity=atmosphere.sun.intensity;
+  light.intensity = atmosphere.sun.intensity;
   // Broader penumbra at low sun and under cloud. Keep the snapped
   // projection and sample count stable while the camera moves.
-  const lowSun=1.-THREE.MathUtils.smoothstep(atmosphere.sunDir.y,.08,.63);
-  light.shadow.radius=1.55+.64*lowSun+1.6*(atmosphere.climate?.fill ?? 0);
+  const lowSun = 1 - THREE.MathUtils.smoothstep(atmosphere.sunDir.y, 0.08, 0.63);
+  light.shadow.radius = 1.55 + 0.64 * lowSun + 1.6 * (atmosphere.climate?.fill ?? 0);
 }
 
-const vertexShader=`varying vec2 vUv;
+const vertexShader = `varying vec2 vUv;
 void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`;
 
 // HDR pass. Gather diffuse radiance from a small neighbourhood and trace
 // short reflections at grazing angles. Misses retain the existing probes.
-const lighting=/* glsl */`
+const lighting = /* glsl */ `
 uniform sampler2D tDiffuse, depthBuffer, normals;
 uniform mat4 inverseP, projection, world;
 uniform vec3 sunlight;
@@ -187,7 +191,7 @@ void main(){
 
 // Resolve display-space samples against reprojected history. Alpha stores
 // view distance in the half-float history, before the final SMAA resolve.
-const temporal=/* glsl */`
+const temporal = /* glsl */ `
 uniform sampler2D tDiffuse, depthBuffer, history;
 uniform mat4 inverseP, world, previousVP;
 uniform float valid;
@@ -236,29 +240,60 @@ void main(){
   gl_FragColor.rgb=mix(c,clipped,weight);
 }`;
 
-export function urbanLight(camera,gtao,params,radiance=false) {
-  const save=new SavePass();
-  const shared={
-    tDiffuse:{value:null}, depthBuffer:{value:gtao.depthTexture},
-    inverseP:{value:camera.projectionMatrixInverse}, world:{value:camera.matrixWorld},
+export function urbanLight(camera, gtao, params, radiance = false) {
+  const save = new SavePass();
+  const shared = {
+    tDiffuse: { value: null },
+    depthBuffer: { value: gtao.depthTexture },
+    inverseP: { value: camera.projectionMatrixInverse },
+    world: { value: camera.matrixWorld },
   };
-  const enabled=k=>Number(params.get(k)!=='0');
-  const hdr=new ShaderPass(new THREE.ShaderMaterial({vertexShader,fragmentShader:lighting,uniforms:{
-    ...shared,radiance:{value:Number(radiance)},normals:{value:gtao.normalTexture},projection:{value:camera.projectionMatrix},
-    bounce:{value:enabled('ssgi')},reflection:{value:enabled('ssr')},
-    daylight:{value:1},sunlight:{value:new THREE.Vector3()},
-  }}));
-  const previousVP=new THREE.Matrix4();
-  const stableTaa=enabled('stableTaa');
-  const resolve=new ShaderPass(new THREE.ShaderMaterial({vertexShader,fragmentShader:temporal,uniforms:{
-    ...shared,tDiffuse:{value:null},history:{value:save.renderTarget.texture},previousVP:{value:previousVP},valid:{value:0},
-  },defines:stableTaa?{STABLE_TAA:1}:{}}));
+  const enabled = (k) => Number(params.get(k) !== '0');
+  const hdr = new ShaderPass(
+    new THREE.ShaderMaterial({
+      vertexShader,
+      fragmentShader: lighting,
+      uniforms: {
+        ...shared,
+        radiance: { value: Number(radiance) },
+        normals: { value: gtao.normalTexture },
+        projection: { value: camera.projectionMatrix },
+        bounce: { value: enabled('ssgi') },
+        reflection: { value: enabled('ssr') },
+        daylight: { value: 1 },
+        sunlight: { value: new THREE.Vector3() },
+      },
+    })
+  );
+  const previousVP = new THREE.Matrix4();
+  const stableTaa = enabled('stableTaa');
+  const resolve = new ShaderPass(
+    new THREE.ShaderMaterial({
+      vertexShader,
+      fragmentShader: temporal,
+      uniforms: {
+        ...shared,
+        tDiffuse: { value: null },
+        history: { value: save.renderTarget.texture },
+        previousVP: { value: previousVP },
+        valid: { value: 0 },
+      },
+      defines: stableTaa ? { STABLE_TAA: 1 } : {},
+    })
+  );
   // Resolve first, then blur the display only. Never feed the shutter
   // samples back into history. Motion is camera-only and opt-in.
-  const shutter=THREE.MathUtils.clamp(Number(params.get('blur'))||0,0,1);
-  const motion=new ShaderPass(new THREE.ShaderMaterial({vertexShader,uniforms:{
-    ...shared, previousVP:{value:previousVP}, valid:resolve.uniforms.valid, shutter:{value:shutter}
-  },fragmentShader:`
+  const shutter = THREE.MathUtils.clamp(Number(params.get('blur')) || 0, 0, 1);
+  const motion = new ShaderPass(
+    new THREE.ShaderMaterial({
+      vertexShader,
+      uniforms: {
+        ...shared,
+        previousVP: { value: previousVP },
+        valid: resolve.uniforms.valid,
+        shutter: { value: shutter },
+      },
+      fragmentShader: `
     uniform sampler2D tDiffuse,depthBuffer;
     uniform mat4 previousVP,world,inverseP;
     uniform float valid,shutter;
@@ -282,49 +317,62 @@ export function urbanLight(camera,gtao,params,radiance=false) {
         total+=w;
       }
       gl_FragColor.rgb/=total;
-    }`}));
+    }`,
+    })
+  );
   // Never move the projection to antialias a stationary view. SMAA handles
   // edges at pixel centres. While travelling, reproject the previous frame
   // with depth rejection, without feeding a four-phase offset to the display.
   const lastView = new THREE.Matrix4();
   const relativeView = new THREE.Matrix4();
   const lastProjection = new THREE.Matrix4();
-  let haveView=false, haveHistory=false, width=0, height=0;
-  const taa=enabled('taa') && (!params.has('test') || params.has('taa'));
+  let haveView = false,
+    haveHistory = false,
+    width = 0,
+    height = 0;
+  const taa = enabled('taa') && (!params.has('test') || params.has('taa'));
   return {
-    hdr, passes:taa?[resolve,save,...(shutter?[motion]:[])]:[],
-    reset(){haveView=haveHistory=false;},
-    begin(atmosphere){
-      hdr.uniforms.daylight.value=(1-atmosphere.night)*(atmosphere.climate?.sun ?? 1);
+    hdr,
+    passes: taa ? [resolve, save, ...(shutter ? [motion] : [])] : [],
+    reset() {
+      haveView = haveHistory = false;
+    },
+    begin(atmosphere) {
+      hdr.uniforms.daylight.value = (1 - atmosphere.night) * (atmosphere.climate?.sun ?? 1);
       hdr.uniforms.sunlight.value.copy(atmosphere.sunDir);
-      if(!taa) return;
-      const target=save.renderTarget;
-      if(width!==target.width || height!==target.height || !lastProjection.equals(camera.projectionMatrix)) {
-        haveView=haveHistory=false;
-        width=target.width;
-        height=target.height;
+      if (!taa) return;
+      const target = save.renderTarget;
+      if (
+        width !== target.width ||
+        height !== target.height ||
+        !lastProjection.equals(camera.projectionMatrix)
+      ) {
+        haveView = haveHistory = false;
+        width = target.width;
+        height = target.height;
         lastProjection.copy(camera.projectionMatrix);
       }
-      const moving=haveView && !lastView.equals(camera.matrixWorldInverse);
-      if(stableTaa && moving && haveHistory){
+      const moving = haveView && !lastView.equals(camera.matrixWorldInverse);
+      if (stableTaa && moving && haveHistory) {
         // Reject a cut (>6 m or >30° in a single frame), independent of
         // cumulative travel since the last visibility update. A rigid
         // rotation's trace is 1 + 2 cos(angle), including pitch and roll.
-        const m=relativeView.multiplyMatrices(lastView,camera.matrixWorld).elements;
-        if(m[12]**2+m[13]**2+m[14]**2>36 || m[0]+m[5]+m[10]<1+Math.sqrt(3)) haveHistory=false;
+        const m = relativeView.multiplyMatrices(lastView, camera.matrixWorld).elements;
+        if (m[12] ** 2 + m[13] ** 2 + m[14] ** 2 > 36 || m[0] + m[5] + m[10] < 1 + Math.sqrt(3))
+          haveHistory = false;
       }
       lastView.copy(camera.matrixWorldInverse);
-      haveView=true;
-      resolve.uniforms.valid.value=Number(moving && haveHistory);
+      haveView = true;
+      resolve.uniforms.valid.value = Number(moving && haveHistory);
       // Skip both full-screen passes at rest. The first frame after a
       // stop or cut must seed a fresh history before blending again.
-      resolve.enabled=save.enabled=moving;
-      motion.enabled=moving && haveHistory;
+      resolve.enabled = save.enabled = moving;
+      motion.enabled = moving && haveHistory;
     },
-    end(){
-      if(!taa) return;
-      haveHistory=save.enabled;
-      if(haveHistory) previousVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-    }
+    end() {
+      if (!taa) return;
+      haveHistory = save.enabled;
+      if (haveHistory) previousVP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    },
   };
 }

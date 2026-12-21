@@ -42,7 +42,7 @@ export function preparePlates(material) {
         tile = mod(plateIndex,128.);
       #endif
       vMapUv = (vec2(mod(tile,8.),15.-floor(tile/8.)) + mix(vec2(.018),vec2(.982),uv)) / vec2(8.,16.);
-    `,
+    `
       );
   };
 }
@@ -58,7 +58,10 @@ export function contactShade() {
   material.onBeforeCompile = (shader) => {
     shader.vertexShader =
       'attribute vec2 tyreCenter; varying vec2 contactUV; varying vec4 wheelPatch;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n contactUV = uv; wheelPatch = vec4(position.xz,tyreCenter);');
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n contactUV = uv; wheelPatch = vec4(position.xz,tyreCenter);'
+      );
     shader.fragmentShader =
       'varying vec2 contactUV; varying vec4 wheelPatch;\n' +
       shader.fragmentShader.replace(
@@ -80,7 +83,7 @@ export function contactShade() {
       float occlusion = mix(underbody,.88,tyre);
       diffuseColor.a *= mix(occlusion,.985,core);
       #include <opaque_fragment>
-    `,
+    `
       );
   };
   return material;
@@ -92,9 +95,9 @@ export function reflectSkyline(material, ground, night) {
   if (!ground.roofTop) return;
   const roofs = new THREE.DataTexture(ground.roofTop, ground.nx, ground.ny, THREE.RedFormat);
   roofs.needsUpdate = true;
-  const previous=material.onBeforeCompile;
-  material.onBeforeCompile = (shader,renderer) => {
-    previous.call(material,shader,renderer);
+  const previous = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    previous.call(material, shader, renderer);
     Object.assign(shader.uniforms, {
       streetRoofs: { value: roofs },
       streetSize: { value: new THREE.Vector2(ground.w, ground.h) },
@@ -133,7 +136,7 @@ export function reflectSkyline(material, ground, night) {
       tint = mix(tint,vec3(.025,.029,.036),facade);
       outgoingLight = mix(outgoingLight,tint,nearGlass*.47*(1.-glassNight));
       #include <opaque_fragment>
-    `,
+    `
       );
   };
 }

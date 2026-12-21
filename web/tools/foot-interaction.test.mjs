@@ -13,14 +13,14 @@ import { orientParked } from '../src/street-rules.js';
 function makeCar(vehicle = 'sedan', x = 0, y = 0, heading = 0) {
   return { pos: { x, y }, v: 0, vehicle, heading, vehicleShape: vehicleBody(x, y, heading, vehicle) };
 }
-const walkerAt = pos => ({ pos, grounded: true });
+const walkerAt = (pos) => ({ pos, grounded: true });
 const clear = { canStand: () => true, floorAt: () => 2 };
 
 test('driver exits on the left, or through the opposite door when obstructed', () => {
   const car = makeCar('van', 3, 4, Math.PI / 2);
   const left = findExit(car, clear);
   assert.ok(left.x < 3 - car.vehicleShape.width && left.y > 4);
-  const blocked = { ...clear, canStand: x => x > 3 };
+  const blocked = { ...clear, canStand: (x) => x > 3 };
   const right = findExit(car, blocked);
   assert.ok(right.x > 3 + car.vehicleShape.width);
   assert.equal(canEnter(car, walkerAt(right), blocked), true);
@@ -38,7 +38,7 @@ test('an obstruction between the walker and the door blocks passage in both dire
 
 test('a curb is allowed, a large drop or missing ground is not', () => {
   const car = makeCar();
-  const floor = h => ({ ...clear, floorAt: (x, y) => y === 0 ? 2 : h });
+  const floor = (h) => ({ ...clear, floorAt: (x, y) => (y === 0 ? 2 : h) });
   assert.equal(findExit(car, floor(2.16)).z, 2.16);
   for (const h of [0, 3, NaN, undefined]) assert.equal(findExit(car, floor(h)), null);
 });
@@ -51,21 +51,28 @@ test('only grounded players beside a stopped car can get in', () => {
     assert.equal(canEnter({ ...car, v }, walkerAt(exit), clear), false);
   }
   assert.equal(canEnter(car, { pos: exit, grounded: false }, clear), false);
-  for (const pos of [{ ...exit, z: 3 }, { ...exit, x: 3 }, { ...exit, y: 3 }, { ...exit, y: 0 }]) {
+  for (const pos of [
+    { ...exit, z: 3 },
+    { ...exit, x: 3 },
+    { ...exit, y: 3 },
+    { ...exit, y: 0 },
+  ]) {
     assert.equal(canEnter(car, walkerAt(pos), clear), false);
   }
 });
 
 test('all four selectable cars support round trips on three surveyed Buceo streets', async () => {
   await RAPIER.init();
-  const load = name => readFile(new URL('../public/assets/' + name, import.meta.url), 'utf8');
+  const load = (name) => readFile(new URL('../public/assets/' + name, import.meta.url), 'utf8');
   const city = decodeCity(JSON.parse(await load('city.json')), await load('city.b64.txt'));
   const ground = new Ground(city);
   ground.roadAt = roadSampler(city.arrays);
   const props = JSON.parse(await load('props.json'));
-  const parked = orientParked(props.cars, props.network).map(([x, y, , heading]) => vehicleBody(x, y, heading));
+  const parked = orientParked(props.cars, props.network).map(([x, y, , heading]) =>
+    vehicleBody(x, y, heading)
+  );
   const sites = [
-    ['Rivera', 322.00, 439.34, -2.662],
+    ['Rivera', 322.0, 439.34, -2.662],
     ['Solano López', -131.23, 249.74, 2.186],
     ['Rambla República de Chile', -236.54, -300.98, 0.822],
   ];
@@ -85,7 +92,8 @@ test('all four selectable cars support round trips on three surveyed Buceo stree
           assert.equal(canEnter(car, walker, physics), true);
           // Walk away one metre, then return to the car.
           for (const direction of [1, -1]) {
-            const vx = -Math.sin(heading) * direction, vy = Math.cos(heading) * direction;
+            const vx = -Math.sin(heading) * direction,
+              vy = Math.cos(heading) * direction;
             for (let i = 0; i < 30; i++) {
               walker.grounded = physics.step(walker.pos, vx, vy, false, 1 / 30).grounded;
             }

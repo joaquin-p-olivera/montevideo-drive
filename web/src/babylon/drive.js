@@ -20,10 +20,10 @@ export function createDrive(city, ground, start, integral = false) {
   // Keep room for the chase camera and the last terrain cell. The footprint
   // and its outer corners, not just the vehicle pivot, must stay on the map.
   const inside = integral
-    ? (x, y, margin) => Math.abs(x) < city.size[0] / 2 - 16 - margin &&
-                       Math.abs(y) < city.size[1] / 2 - 16 - margin
+    ? (x, y, margin) =>
+        Math.abs(x) < city.size[0] / 2 - 16 - margin && Math.abs(y) < city.size[1] / 2 - 16 - margin
     : (x, y, margin) => radius2(x, y) < (168 - margin) ** 2;
-  bounded.roofAt = (x, y) => inside(x, y, 0) ? ground.roofAt(x, y) : Infinity;
+  bounded.roofAt = (x, y) => (inside(x, y, 0) ? ground.roofAt(x, y) : Infinity);
   bounded.roadAt = ground.roadAt ?? roadSampler(city.arrays);
   const shape = integral ? vehicleShape(start.shape) : 'sedan';
   const car = new Car(bounded, new Scene(), null, shape);
@@ -49,8 +49,11 @@ export function createDrive(city, ground, start, integral = false) {
 
   let camera, elapsed, distance, collided, braking;
   function follow(dt) {
-    camera = drivingCamera({pos: car.pos, z: car.z, heading: car.heading,
-      v: car.v, steer: car.steer, ground}, dt, camera);
+    camera = drivingCamera(
+      { pos: car.pos, z: car.z, heading: car.heading, v: car.v, steer: car.steer, ground },
+      dt,
+      camera
+    );
   }
   function reset() {
     elapsed = distance = 0;
@@ -69,46 +72,65 @@ export function createDrive(city, ground, start, integral = false) {
       car.vehicles.push(...traffic);
     }
     input.keys = keys;
-    braking = keys.has('Space') || (car.drive && keys.has('KeyX')) ||
-      (car.v > .2 && (keys.has('KeyS') || keys.has('ArrowDown'))) ||
-      (car.v < -.2 && (keys.has('KeyW') || keys.has('ArrowUp')));
+    braking =
+      keys.has('Space') ||
+      (car.drive && keys.has('KeyX')) ||
+      (car.v > 0.2 && (keys.has('KeyS') || keys.has('ArrowDown'))) ||
+      (car.v < -0.2 && (keys.has('KeyW') || keys.has('ArrowUp')));
     collided = false;
     elapsed += Math.min(1, Math.max(0, dt));
     while (elapsed + 1e-9 >= tick) {
-      const {x, y} = car.pos;
-      const speed = car.v, heading = car.heading;
+      const { x, y } = car.pos;
+      const speed = car.v,
+        heading = car.heading;
       collided = car.update(tick, input) || collided;
-      suspension.update(tick, speed, car.v, car.heading-heading);
+      suspension.update(tick, speed, car.v, car.heading - heading);
       distance += Math.sign(car.v || speed) * Math.hypot(car.pos.x - x, car.pos.y - y);
       follow(tick);
       elapsed -= tick;
     }
   }
   function state() {
-    const {x, y} = car.pos;
-    return {x, y, z: car.z, heading: car.heading, speed: car.v, steer: car.steer,
-      pitch: car.mesh.rotation.z, roll: car.mesh.rotation.x, distance, collided, braking,
-      bodyPitch: suspension.pitch, bodyRoll: suspension.roll,
-      edge: !inside(x, y, 15)};
+    const { x, y } = car.pos;
+    return {
+      x,
+      y,
+      z: car.z,
+      heading: car.heading,
+      speed: car.v,
+      steer: car.steer,
+      pitch: car.mesh.rotation.z,
+      roll: car.mesh.rotation.x,
+      distance,
+      collided,
+      braking,
+      bodyPitch: suspension.pitch,
+      bodyRoll: suspension.roll,
+      edge: !inside(x, y, 15),
+    };
   }
   function pose() {
-    return {eye: local(camera.eyeX, camera.eyeY, camera.eyeZ),
-      aim: local(camera.aimX, camera.aimY, camera.aimZ), fov: Math.PI / 3};
+    return {
+      eye: local(camera.eyeX, camera.eyeY, camera.eyeZ),
+      aim: local(camera.aimX, camera.aimY, camera.aimZ),
+      fov: Math.PI / 3,
+    };
   }
-  function restore(p){
-    if(!p||!inside(p.x,p.y,0)||!Number.isFinite(p.heading))return false;
-    step(0,new Set());
-    const {x,y}=car.pos,heading=car.heading;
-    car.place(p.x,p.y,p.heading);
-    if(car.blocked(p.x,p.y)){
-      car.place(x,y,heading);
+  function restore(p) {
+    if (!p || !inside(p.x, p.y, 0) || !Number.isFinite(p.heading)) return false;
+    step(0, new Set());
+    const { x, y } = car.pos,
+      heading = car.heading;
+    car.place(p.x, p.y, p.heading);
+    if (car.blocked(p.x, p.y)) {
+      car.place(x, y, heading);
       return false;
     }
-    camera=undefined;
-    car.update(0,input);
+    camera = undefined;
+    car.update(0, input);
     follow(0);
     return true;
   }
   reset();
-  return {car, input, step, reset, restore, state, pose, setVehicles};
+  return { car, input, step, reset, restore, state, pose, setVehicles };
 }

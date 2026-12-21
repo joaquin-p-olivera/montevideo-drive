@@ -5,7 +5,7 @@ const period = 1000 / GAME_FPS;
 
 export function gameQuality(params, mobile) {
   const requested = params.get('quality');
-  if (params.get('test') === '1' && ['low','medium','high','ultra'].includes(requested)) {
+  if (params.get('test') === '1' && ['low', 'medium', 'high', 'ultra'].includes(requested)) {
     return requested;
   }
   return mobile ? 'medium' : 'ultra';

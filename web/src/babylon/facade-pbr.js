@@ -1,102 +1,107 @@
-import {relief} from './survey-finish.js';
-import {towerLights} from './facade-atlas.js';
+import { relief } from './survey-finish.js';
+import { towerLights } from './facade-atlas.js';
 // Integral-only surface response. Texture inputs are the CC0 scans already
 // credited in public/textures/CREDITS.md. Keep roughness in linear space.
-export const panelTextures=new WeakMap();
+export const panelTextures = new WeakMap();
 
-export function finishFacade(mat,kind,texture,image){
-  if(kind.startsWith('panel-')){
-    const layers=panelTextures.get(image);
-    if(!layers)return;
-    mat.bumpTexture=texture(layers.normal);
-    mat.bumpTexture.gammaSpace=false;
-    mat.invertNormalMapY=true;
-    mat.metallicTexture=texture(layers.orm);
-    mat.metallicTexture.gammaSpace=false;
-    mat.useRoughnessFromMetallicTextureAlpha=false;
-    mat.useRoughnessFromMetallicTextureGreen=true;
-    mat.useMetallnessFromMetallicTextureBlue=true;
-    mat.useAmbientOcclusionFromMetallicTextureRed=true;
-    mat.metallic=mat.roughness=1;
+export function finishFacade(mat, kind, texture, image) {
+  if (kind.startsWith('panel-')) {
+    const layers = panelTextures.get(image);
+    if (!layers) return;
+    mat.bumpTexture = texture(layers.normal);
+    mat.bumpTexture.gammaSpace = false;
+    mat.invertNormalMapY = true;
+    mat.metallicTexture = texture(layers.orm);
+    mat.metallicTexture.gammaSpace = false;
+    mat.useRoughnessFromMetallicTextureAlpha = false;
+    mat.useRoughnessFromMetallicTextureGreen = true;
+    mat.useMetallnessFromMetallicTextureBlue = true;
+    mat.useAmbientOcclusionFromMetallicTextureRed = true;
+    mat.metallic = mat.roughness = 1;
     return;
   }
-  const finish=relief(kind);
-  if(finish){
-    mat.albedoTexture=texture(finish.albedo);
-    mat.bumpTexture=texture(finish.normal);
-    mat.bumpTexture.gammaSpace=false;
-    mat.roughness=.78;
-    if(kind==='roller'||kind==='ribs'){
-      mat.metallic=.37;
-      mat.roughness=.54;
+  const finish = relief(kind);
+  if (finish) {
+    mat.albedoTexture = texture(finish.albedo);
+    mat.bumpTexture = texture(finish.normal);
+    mat.bumpTexture.gammaSpace = false;
+    mat.roughness = 0.78;
+    if (kind === 'roller' || kind === 'ribs') {
+      mat.metallic = 0.37;
+      mat.roughness = 0.54;
     }
     return;
   }
-  if(kind==='balcony-rail'||kind==='shelter-pane'){
-    mat.roughness=.13;
-    mat.metallic=.18;
-    mat.alpha=kind==='balcony-rail'?.47:.28;
-    mat.needDepthPrePass=true;
-  }else if(kind==='gate-bars'){
-    mat.albedoTexture.hasAlpha=true;
-    mat.transparencyMode=1;
-    mat.alphaCutOff=.5;
-    mat.metallic=.52;
-    mat.roughness=.48;
-  }else if(kind==='garage'){
-    mat.roughness=.54;
-    mat.metallic=.38;
-  }else if(kind==='hedge'||kind==='boundary'){
-    mat.roughness=.92;
-  }else if(kind==='plinth'||kind==='wall'){
-    mat.metallicTexture=texture('./textures/concrete_pavement_rough_1k.jpg');
-    mat.metallicTexture.gammaSpace=false;
-    mat.useRoughnessFromMetallicTextureAlpha=false;
-    mat.useRoughnessFromMetallicTextureGreen=true;
-    mat.metallic=0;
-    mat.roughness=1;
-  }else if(kind==='roof'){
-    mat.albedoTexture=texture('./textures/gravel_concrete_diff_1k.jpg');
-    mat.albedoColor.set(1.26,1.18,1.12);
-  }else if(kind==='brick'){
-    mat.albedoColor.set(3.4,4.1,4.4);
-    mat.roughness=.87;
-    mat.bumpTexture.level=.79;
-  }else if(kind==='plaster'){
+  if (kind === 'balcony-rail' || kind === 'shelter-pane') {
+    mat.roughness = 0.13;
+    mat.metallic = 0.18;
+    mat.alpha = kind === 'balcony-rail' ? 0.47 : 0.28;
+    mat.needDepthPrePass = true;
+  } else if (kind === 'gate-bars') {
+    mat.albedoTexture.hasAlpha = true;
+    mat.transparencyMode = 1;
+    mat.alphaCutOff = 0.5;
+    mat.metallic = 0.52;
+    mat.roughness = 0.48;
+  } else if (kind === 'garage') {
+    mat.roughness = 0.54;
+    mat.metallic = 0.38;
+  } else if (kind === 'hedge' || kind === 'boundary') {
+    mat.roughness = 0.92;
+  } else if (kind === 'plinth' || kind === 'wall') {
+    mat.metallicTexture = texture('./textures/concrete_pavement_rough_1k.jpg');
+    mat.metallicTexture.gammaSpace = false;
+    mat.useRoughnessFromMetallicTextureAlpha = false;
+    mat.useRoughnessFromMetallicTextureGreen = true;
+    mat.metallic = 0;
+    mat.roughness = 1;
+  } else if (kind === 'roof') {
+    mat.albedoTexture = texture('./textures/gravel_concrete_diff_1k.jpg');
+    mat.albedoColor.set(1.26, 1.18, 1.12);
+  } else if (kind === 'brick') {
+    mat.albedoColor.set(3.4, 4.1, 4.4);
+    mat.roughness = 0.87;
+    mat.bumpTexture.level = 0.79;
+  } else if (kind === 'plaster') {
     // Neutralise the warm clay wall scan while retaining its surface grain.
-    mat.albedoColor.set(4.76,7.52,17.5);
-    mat.bumpTexture.level=.58;
-  }else if(kind==='columns'){
-    mat.albedoColor.set(1.48,1.44,1.39);
-    mat.roughness=.86;
-  }else if(kind==='tower'){
-    const mask=texture(towerLights());
-    mat.emissiveTexture=mask;
-    mask.uScale=.5;
-    mask.vScale=1/16;
-    mask.wrapU=mat.albedoTexture.wrapU;
-    mask.wrapV=mat.albedoTexture.wrapV;
-    mat.roughness=.43;
-    mat.metallic=.09;
-    mat.albedoColor.set(1.08,1.07,1.06);
-  }else if(kind==='window'||kind==='residential-pane'||kind==='warm-room'||kind==='cool-room'){
+    mat.albedoColor.set(4.76, 7.52, 17.5);
+    mat.bumpTexture.level = 0.58;
+  } else if (kind === 'columns') {
+    mat.albedoColor.set(1.48, 1.44, 1.39);
+    mat.roughness = 0.86;
+  } else if (kind === 'tower') {
+    const mask = texture(towerLights());
+    mat.emissiveTexture = mask;
+    mask.uScale = 0.5;
+    mask.vScale = 1 / 16;
+    mask.wrapU = mat.albedoTexture.wrapU;
+    mask.wrapV = mat.albedoTexture.wrapV;
+    mat.roughness = 0.43;
+    mat.metallic = 0.09;
+    mat.albedoColor.set(1.08, 1.07, 1.06);
+  } else if (
+    kind === 'window' ||
+    kind === 'residential-pane' ||
+    kind === 'warm-room' ||
+    kind === 'cool-room'
+  ) {
     // Broad rather than point-like glints on the terrace doors.
-    mat.roughness=.205;
-    mat.metallic=.17;
-    mat.specularIntensity=.79;
-    mat.environmentIntensity=1.05;
-    if(kind==='residential-pane')mat.albedoColor.set(1.18,1.23,1.31);
-  }else if(kind==='shop-glass'){
-    mat.alpha=.32;
-    mat.roughness=.135;
-    mat.metallic=.36;
-  }else if(kind==='shop-recess'){
+    mat.roughness = 0.205;
+    mat.metallic = 0.17;
+    mat.specularIntensity = 0.79;
+    mat.environmentIntensity = 1.05;
+    if (kind === 'residential-pane') mat.albedoColor.set(1.18, 1.23, 1.31);
+  } else if (kind === 'shop-glass') {
+    mat.alpha = 0.32;
+    mat.roughness = 0.135;
+    mat.metallic = 0.36;
+  } else if (kind === 'shop-recess') {
     // A diffuse back plane receives muted light from inside; the surveyed
     // glass, ironwork and cards sit in front as separate physical layers.
-    mat.roughness=.8;
-    mat.metallic=0;
-    mat.emissiveTexture=mat.albedoTexture;
-    mat.emissiveColor.set(.33,.32,.30);
-    mat.directIntensity=.57;
+    mat.roughness = 0.8;
+    mat.metallic = 0;
+    mat.emissiveTexture = mat.albedoTexture;
+    mat.emissiveColor.set(0.33, 0.32, 0.3);
+    mat.directIntensity = 0.57;
   }
 }

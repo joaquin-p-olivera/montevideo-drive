@@ -15,8 +15,8 @@ for (const type of ['sedan', 'suv', 'hatch', 'van', null]) {
     const origin = light.position;
     const target = light.target.position;
     const pitch = Math.atan2(target.y - origin.y, target.x - origin.x);
-    assert.ok(origin.y > .5 && origin.y < 1);
-    car.mesh.traverse(o => {
+    assert.ok(origin.y > 0.5 && origin.y < 1);
+    car.mesh.traverse((o) => {
       if (!o.isMesh || o.material === carMaterials.contact) return;
       o.geometry.computeBoundingBox();
       assert.ok(o.geometry.boundingBox.max.x < origin.x);
@@ -30,11 +30,11 @@ for (const type of ['sedan', 'suv', 'hatch', 'van', null]) {
     car.setNight(1);
     // Bound on-axis irradiance before surface response. These targets
     // distinguish the near-bumper glare fix from simply dimming all ranges.
-    const at = d => light.intensity * (1 - (d / light.distance) ** 4) ** 2 / d ** light.decay;
+    const at = (d) => (light.intensity * (1 - (d / light.distance) ** 4) ** 2) / d ** light.decay;
     assert.ok(at(2) < 18);
     assert.ok(at(25) > 6);
     car.parked = true;
-    car.setNight(.8);
+    car.setNight(0.8);
     assert.equal(light.intensity, 0);
     assert.equal(car.lampMat.emissiveIntensity, 0);
     assert.equal(car.tailMat.emissiveIntensity, 0);
@@ -45,14 +45,15 @@ for (const type of ['sedan', 'suv', 'hatch', 'van', null]) {
 }
 
 test('only a successful exit turns the player lights off, independently of traffic', () => {
-  const scene = new Scene(), camera = new PerspectiveCamera();
-  const ground = {heightAt: () => 2, roofAt: () => 0};
+  const scene = new Scene(),
+    camera = new PerspectiveCamera();
+  const ground = { heightAt: () => 2, roofAt: () => 0 };
   const car = new Car(ground, scene, buildCarModel('suv'), 'suv');
   car.vehicleShape = vehicleBody(0, 0, 0);
   car.vehicles = [];
   car.z = 2;
   const foot = new OnFoot(car, {}, scene);
-  const input = {down: () => false};
+  const input = { down: () => false };
   setCarLightsNight(1);
   car.setNight(1);
   const power = car.headlight.intensity;
@@ -65,7 +66,7 @@ test('only a successful exit turns the player lights off, independently of traff
   assert.ok(carMaterials.front.emissiveIntensity > 0 && carMaterials.rear.emissiveIntensity > 0);
   assert.equal(car.lampMat.onBeforeCompile, carMaterials.front.onBeforeCompile);
   assert.equal(car.lampMat.customProgramCacheKey(), carMaterials.front.customProgramCacheKey());
-  car.setNight(.5);
+  car.setNight(0.5);
   assert.equal(foot.enter(camera), null);
   assert.equal(car.headlight.intensity, power / 2);
   assert.ok(car.lampMat.emissiveIntensity > 0 && car.tailMat.emissiveIntensity > 0);

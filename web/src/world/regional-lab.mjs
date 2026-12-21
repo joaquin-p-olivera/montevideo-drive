@@ -19,8 +19,10 @@ const canvasContainer = document.querySelector('#view');
 function disposeTree(root) {
   root.removeFromParent();
   groups.delete(root);
-  const geometries = new Set(), materials = new Set(), textures = new Set();
-  root.traverse(obj => {
+  const geometries = new Set(),
+    materials = new Set(),
+    textures = new Set();
+  root.traverse((obj) => {
     if (obj.geometry) geometries.add(obj.geometry);
     for (const material of [obj.material].flat().filter(Boolean)) {
       materials.add(material);
@@ -46,25 +48,36 @@ function positionCamera() {
   const p = toRenderPosition(east, north, altitude, origin);
   camera.position.fromArray(p);
   camera.lookAt(p[0] + Math.sin(heading) * 70, p[1] - 55, p[2] - Math.cos(heading) * 70);
-  output.textContent = Math.round(east) + ' E · ' + Math.round(north) + ' N · ' + Math.round(altitude) + ' m Z';
+  output.textContent =
+    Math.round(east) + ' E · ' + Math.round(north) + ' N · ' + Math.round(altitude) + ' m Z';
 }
-function move(x, y, velocity = [0,0]) {
-  east = x; north = y;
+function move(x, y, velocity = [0, 0]) {
+  east = x;
+  north = y;
   positionCamera();
   manager.update(east, north, velocity);
 }
 function show(s) {
-  const ready = s.loaded.length === s.desired.length && s.pending.length === 0 && !Object.keys(s.errors).length;
+  const ready =
+    s.loaded.length === s.desired.length && s.pending.length === 0 && !Object.keys(s.errors).length;
   status.textContent = [
     s.missing ? 'Sin sector disponible en esta posición' : 'Sector: ' + s.owner,
-    'Sectores activos: ' + s.active.length + ' · Capas: ' + s.loaded.length + '/' + s.desired.length +
-      ' · Cargando: ' + s.pending.length,
+    'Sectores activos: ' +
+      s.active.length +
+      ' · Capas: ' +
+      s.loaded.length +
+      '/' +
+      s.desired.length +
+      ' · Cargando: ' +
+      s.pending.length,
     s.predicted.length ? 'Precarga por movimiento: ' + s.predicted.join(', ') : '',
     'GLB residentes/reservados: ' + (s.residentAndReservedBytes / 1048576).toFixed(2) + ' MiB',
     s.skipped.length ? 'Sectores fuera del presupuesto: ' + s.skipped.join(', ') : '',
     ...Object.entries(s.errors).map(([key, error]) => key + ': ' + error),
-    ready ? 'Carga finalizada' : ''
-  ].filter(Boolean).join('\n');
+    ready ? 'Carga finalizada' : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
   for (const b of buttons.querySelectorAll('button[data-id]'))
     b.setAttribute('aria-pressed', String(s.active.includes(b.dataset.id)));
 }
@@ -88,98 +101,139 @@ async function start() {
   sun.position.set(-100, 150, 80);
   scene.add(sun);
   const loader = new GLTFLoader();
-  manager = new StreamManager(catalog, {
-    async load(task, signal) {
-      const assetUrl = new URL(task.asset.path, url);
-      const r = await fetch(assetUrl, { signal });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const bytes = await r.arrayBuffer();
-      if (bytes.byteLength !== task.asset.bytes) throw new Error('Tamaño inesperado');
-      const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
-        x => x.toString(16).padStart(2, '0')).join('');
-      if (sha !== task.asset.sha256) throw new Error('Checksum incorrecto');
-      signal.throwIfAborted();
-      const gltf = await loader.parseAsync(bytes, '');
-      const group = gltf.scene;
-      group.name = task.key;
-      group.userData.origin = task.tile.origin;
-      if (task.layer === 'terrain') group.traverse(obj => {
-        if (obj.isMesh) obj.material.color.set(0x8f967e);
-      });
-      return group; // even if aborted during parse, the manager disposes the stale result.
+  manager = new StreamManager(
+    catalog,
+    {
+      async load(task, signal) {
+        const assetUrl = new URL(task.asset.path, url);
+        const r = await fetch(assetUrl, { signal });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const bytes = await r.arrayBuffer();
+        if (bytes.byteLength !== task.asset.bytes) throw new Error('Tamaño inesperado');
+        const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (x) =>
+          x.toString(16).padStart(2, '0')
+        ).join('');
+        if (sha !== task.asset.sha256) throw new Error('Checksum incorrecto');
+        signal.throwIfAborted();
+        const gltf = await loader.parseAsync(bytes, '');
+        const group = gltf.scene;
+        group.name = task.key;
+        group.userData.origin = task.tile.origin;
+        if (task.layer === 'terrain')
+          group.traverse((obj) => {
+            if (obj.isMesh) obj.material.color.set(0x8f967e);
+          });
+        return group; // even if aborted during parse, the manager disposes the stale result.
+      },
+      attach(group) {
+        group.position.fromArray(toRenderPosition(...group.userData.origin, origin));
+        scene.add(group);
+        groups.add(group);
+      },
+      visibility(group, task) {
+        if (task.layer !== 'buildings') return;
+        const filter = task.ids === null ? null : new Set(task.ids);
+        // Our regional GLBs use named top-level nodes for each building.
+        for (const node of group.children)
+          node.visible = !filter || filter.has(node.userData.name || node.name);
+      },
+      dispose: disposeTree,
+      change: show,
     },
-    attach(group) {
-      group.position.fromArray(toRenderPosition(...group.userData.origin, origin));
-      scene.add(group); groups.add(group);
-    },
-    visibility(group, task) {
-      if (task.layer !== 'buildings') return;
-      const filter = task.ids === null ? null : new Set(task.ids);
-      // Our regional GLBs use named top-level nodes for each building.
-      for (const node of group.children)
-        node.visible = !filter || filter.has(node.userData.name || node.name);
-    },
-    dispose: disposeTree,
-    change: show
-  }, { radius });
+    { radius }
+  );
   const first = catalog.tiles[0];
   origin = [...first.origin];
   for (const tile of catalog.tiles) {
     const b = document.createElement('button');
-    b.type = 'button'; b.dataset.id = tile.id; b.textContent = tile.id;
-    b.addEventListener('click', () => move((tile.bounds[0] + tile.bounds[2]) / 2,
-      (tile.bounds[1] + tile.bounds[3]) / 2));
+    b.type = 'button';
+    b.dataset.id = tile.id;
+    b.textContent = tile.id;
+    b.addEventListener('click', () =>
+      move((tile.bounds[0] + tile.bounds[2]) / 2, (tile.bounds[1] + tile.bounds[3]) / 2)
+    );
     buttons.append(b);
   }
   document.querySelector('#retry').addEventListener('click', () => manager.retry());
-  document.querySelector('#away').addEventListener('click', () => move(first.bounds[0] - 2500, first.bounds[1] - 2500));
+  document
+    .querySelector('#away')
+    .addEventListener('click', () => move(first.bounds[0] - 2500, first.bounds[1] - 2500));
   window.addEventListener('resize', resize);
-  window.addEventListener('keydown', event => {
-    if (['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowLeft','ArrowRight'].includes(event.code)) {
-      keys.add(event.code); event.preventDefault();
+  window.addEventListener('keydown', (event) => {
+    if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowLeft', 'ArrowRight'].includes(event.code)) {
+      keys.add(event.code);
+      event.preventDefault();
     }
   });
-  window.addEventListener('keyup', event => keys.delete(event.code));
+  window.addEventListener('keyup', (event) => keys.delete(event.code));
   window.addEventListener('blur', () => keys.clear());
-  window.addEventListener('pagehide', () => { manager.close(); renderer.dispose(); });
-  window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+  window.addEventListener('pagehide', () => {
+    manager.close();
+    renderer.dispose();
+  });
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) location.reload();
+  });
   resize();
   move((first.bounds[0] + first.bounds[2]) / 2, (first.bounds[1] + first.bounds[3]) / 2);
   document.querySelector('#revision').textContent = revision.slice(0, 12);
-  let prev = performance.now(), wasMoving = false;
+  let prev = performance.now(),
+    wasMoving = false;
   function frame(now) {
-    const delta = Math.min((now - prev) / 1000, 0.1); prev = now;
+    const delta = Math.min((now - prev) / 1000, 0.1);
+    prev = now;
     const f = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
     const s = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
     heading += (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * delta;
-    altitude = Math.max(25, Math.min(300, altitude +
-      (Number(keys.has('KeyE')) - Number(keys.has('KeyQ'))) * delta * 45));
+    altitude = Math.max(
+      25,
+      Math.min(300, altitude + (Number(keys.has('KeyE')) - Number(keys.has('KeyQ'))) * delta * 45)
+    );
     if (f || s) {
-      const vx = (Math.sin(heading)*f+Math.cos(heading)*s)*65;
-      const vy = (Math.cos(heading)*f-Math.sin(heading)*s)*65;
-      move(east+vx*delta,north+vy*delta,[vx,vy]);
+      const vx = (Math.sin(heading) * f + Math.cos(heading) * s) * 65;
+      const vy = (Math.cos(heading) * f - Math.sin(heading) * s) * 65;
+      move(east + vx * delta, north + vy * delta, [vx, vy]);
       wasMoving = true;
     } else {
-      if (wasMoving) move(east,north); else positionCamera();
+      if (wasMoving) move(east, north);
+      else positionCamera();
       wasMoving = false;
     }
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  if (params.has('test')) window.regionalLab = {
-    move, snapshot: () => ({ ...manager.snapshot(),
-      worldPosition: [east, north, altitude], renderOrigin: [...origin],
-      cameraRenderPosition: camera.position.toArray(),
-      layerTransforms: Object.fromEntries([...groups].map(g => [g.name, {
-        origin: g.userData.origin, position: g.position.toArray()
-      }])),
-      geometries: renderer.info.memory.geometries,
-      triangles: renderer.info.render.triangles, drawCalls: renderer.info.render.calls,
-      visibleBuildingIds: [...groups].filter(g => g.name.endsWith('/buildings'))
-        .flatMap(g => g.children.filter(n => n.visible).map(n => n.userData.name || n.name)) }),
-    retry: () => manager.retry(), close: () => manager.close(),
-    revision, catalog
-  };
+  if (params.has('test'))
+    window.regionalLab = {
+      move,
+      snapshot: () => ({
+        ...manager.snapshot(),
+        worldPosition: [east, north, altitude],
+        renderOrigin: [...origin],
+        cameraRenderPosition: camera.position.toArray(),
+        layerTransforms: Object.fromEntries(
+          [...groups].map((g) => [
+            g.name,
+            {
+              origin: g.userData.origin,
+              position: g.position.toArray(),
+            },
+          ])
+        ),
+        geometries: renderer.info.memory.geometries,
+        triangles: renderer.info.render.triangles,
+        drawCalls: renderer.info.render.calls,
+        visibleBuildingIds: [...groups]
+          .filter((g) => g.name.endsWith('/buildings'))
+          .flatMap((g) => g.children.filter((n) => n.visible).map((n) => n.userData.name || n.name)),
+      }),
+      retry: () => manager.retry(),
+      close: () => manager.close(),
+      revision,
+      catalog,
+    };
 }
-start().catch(error => { status.textContent = 'Error: ' + error.message; console.error(error); });
+start().catch((error) => {
+  status.textContent = 'Error: ' + error.message;
+  console.error(error);
+});

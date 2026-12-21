@@ -1,311 +1,370 @@
-import {distantCar} from '../distant-cars.js';
+import { distantCar } from '../distant-cars.js';
 // This adapter only consumes the production simulation's poses. Three runs
 // on the CPU, Babylon owns all rendering and the dynamic instance buffers.
-import {Vector3 as Eye,OrthographicCamera} from 'three';
-import {buceoTraffic,vehiclesByLoad,peopleByLoad} from './buceo-traffic.js';
-import {Mesh, VertexData, PBRMaterial} from '@babylonjs/core';
-import {parking} from './parking.js';
-import {Traffic} from '../traffic.js';
-import {Pedestrians} from '../pedestrians.js';
-import {loadCoachwork} from '../coachwork.js';
-import {buildCarModel} from '../carmodels.js';
-import {roadSampler} from '../wheel-contact.js';
-import {vehicleContact} from '../vehicle-contact.mjs';
+import { Vector3 as Eye, OrthographicCamera } from 'three';
+import { buceoTraffic, vehiclesByLoad, peopleByLoad } from './buceo-traffic.js';
+import { Mesh, VertexData, PBRMaterial } from '@babylonjs/core';
+import { parking } from './parking.js';
+import { Traffic } from '../traffic.js';
+import { Pedestrians } from '../pedestrians.js';
+import { loadCoachwork } from '../coachwork.js';
+import { buildCarModel } from '../carmodels.js';
+import { roadSampler } from '../wheel-contact.js';
+import { vehicleContact } from '../vehicle-contact.mjs';
 
-const pilotVehicles=[4,8,14], pilotPeople=[8,20,40];
-const range=([x,y])=>Math.hypot(x+108,y-191);
-const rivera='AV GRAL RIVERA';
+const pilotVehicles = [4, 8, 14],
+  pilotPeople = [8, 20, 40];
+const range = ([x, y]) => Math.hypot(x + 108, y - 191);
+const rivera = 'AV GRAL RIVERA';
 
 // Keep an extra road beyond the pilot so the routes can turn back out of
 // view. Only use directed routes supported by the current street survey.
-function population(props,models,signals,ground,arrays,integral,shape){
-  const density=integral?vehiclesByLoad:pilotVehicles,walkers=integral?peopleByLoad:pilotPeople;
-  const network=props.network.filter(r=>r.direction && r.pts.some(p=>range(p)<210));
-  const traffic=integral?buceoTraffic(props.network,models,signals,ground):new Traffic(network,models,signals,density.at(-1),ground,[],false);
-  const lanes=traffic.graph.routes.filter(({edge})=>edge.length>25);
-  const proximity=({edge:{a,b,rules}})=>Math.hypot((a.x+b.x)/2+108,(a.y+b.y)/2-191)
-    -(rules.name===rivera ? 60 : 0);
-  lanes.sort((a,b)=>proximity(a)-proximity(b));
+function population(props, models, signals, ground, arrays, integral, shape) {
+  const density = integral ? vehiclesByLoad : pilotVehicles,
+    walkers = integral ? peopleByLoad : pilotPeople;
+  const network = props.network.filter((r) => r.direction && r.pts.some((p) => range(p) < 210));
+  const traffic = integral
+    ? buceoTraffic(props.network, models, signals, ground)
+    : new Traffic(network, models, signals, density.at(-1), ground, [], false);
+  const lanes = traffic.graph.routes.filter(({ edge }) => edge.length > 25);
+  const proximity = ({ edge: { a, b, rules } }) =>
+    Math.hypot((a.x + b.x) / 2 + 108, (a.y + b.y) / 2 - 191) - (rules.name === rivera ? 60 : 0);
+  lanes.sort((a, b) => proximity(a) - proximity(b));
   // Alternate approaches, reserving the two nearest Rivera lanes for
   // oncoming traffic and a leader well ahead of the player's start.
-  const cars=traffic.cars.slice();
-  if(!integral)cars.forEach((car,i)=>{
-    const {edge,forward}=lanes[i];
-    // Stagger departures at the two turns on the 520-tick filmed route.
-    // The same traffic, signals and collision solver run under manual input.
-    let along=.36+.1*(i%4);
-    if(edge.rules.name===rivera)along=forward ? .69 : .18;
-    if(edge.rules.name.includes('SOLANO LOPEZ')){
-      if(Math.hypot(edge.a.x+97.92,edge.a.y-201.6)<1 && edge.b.y<edge.a.y)
-        along=forward ? .90 : .29;
-      if(Math.hypot(edge.a.x+34.42,edge.a.y-116.59)<1 && !forward)along=.75;
-    }
-    Object.assign(car,{edge,forward,s:edge.length*along,v:edge.speed});
-  });
-  const player={vehicle:shape,mesh:{visible:true},pos:{x:0,y:0}};
-  const parked=integral ? parking(props,traffic.graph,models,ground) : null;
+  const cars = traffic.cars.slice();
+  if (!integral)
+    cars.forEach((car, i) => {
+      const { edge, forward } = lanes[i];
+      // Stagger departures at the two turns on the 520-tick filmed route.
+      // The same traffic, signals and collision solver run under manual input.
+      let along = 0.36 + 0.1 * (i % 4);
+      if (edge.rules.name === rivera) along = forward ? 0.69 : 0.18;
+      if (edge.rules.name.includes('SOLANO LOPEZ')) {
+        if (Math.hypot(edge.a.x + 97.92, edge.a.y - 201.6) < 1 && edge.b.y < edge.a.y)
+          along = forward ? 0.9 : 0.29;
+        if (Math.hypot(edge.a.x + 34.42, edge.a.y - 116.59) < 1 && !forward) along = 0.75;
+      }
+      Object.assign(car, { edge, forward, s: edge.length * along, v: edge.speed });
+    });
+  const player = { vehicle: shape, mesh: { visible: true }, pos: { x: 0, y: 0 } };
+  const parked = integral ? parking(props, traffic.graph, models, ground) : null;
   traffic.attachPlayer(player);
-  const paths=integral?props.walkways:props.walkways.filter(pts=>pts.some(p=>range(p)<170));
+  const paths = integral ? props.walkways : props.walkways.filter((pts) => pts.some((p) => range(p) < 170));
   // Registered walkways can span a whole block with just two samples.
   // Densify against the repaired pavement once. Reject residual roof hits.
-  const pavement=roadSampler({road_pos:arrays.sidewalk_pos,road_idx:arrays.sidewalk_idx});
-  const detailed=paths.map(pts=>{
-    const result=[];
-    for(let i=1;i<pts.length;i++){
-      const [x,y,z]=pts[i-1], [dx,dy,dz]=pts[i].map((v,k)=>v-pts[i-1][k]);
-      const count=Math.max(1,Math.ceil(Math.hypot(dx,dy)/1.5));
-      for(let j=0;j<count;j++){
-        const t=j/count, u=x+t*dx,v=y+t*dy,h=z+t*dz;
-        const surface=pavement(u,v);
-        result.push([u,v,Math.abs(surface-h)<.9?surface:h]);
+  const pavement = roadSampler({ road_pos: arrays.sidewalk_pos, road_idx: arrays.sidewalk_idx });
+  const detailed = paths.map((pts) => {
+    const result = [];
+    for (let i = 1; i < pts.length; i++) {
+      const [x, y, z] = pts[i - 1],
+        [dx, dy, dz] = pts[i].map((v, k) => v - pts[i - 1][k]);
+      const count = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 1.5));
+      for (let j = 0; j < count; j++) {
+        const t = j / count,
+          u = x + t * dx,
+          v = y + t * dy,
+          h = z + t * dz;
+        const surface = pavement(u, v);
+        result.push([u, v, Math.abs(surface - h) < 0.9 ? surface : h]);
       }
     }
-    return [...result,pts.at(-1)];
+    return [...result, pts.at(-1)];
   });
-  const people=new Pedestrians(detailed,Math.max(...walkers),traffic);
+  const people = new Pedestrians(detailed, Math.max(...walkers), traffic);
   // Advance the complete crowd, but only solve articulated poses within a
   // top-down window around the driver, including a margin for reflections.
-  const local=integral?new OrthographicCamera(-70,70,70,-70,.1,160):null;
-  if(local){
-    local.rotation.x=-Math.PI/2;
-    for(const p of people.people){
-      const len=p.path.lengths.at(-1);
-      if(len>30)p.s=Math.max(14,Math.min(len-14,p.s));
+  const local = integral ? new OrthographicCamera(-70, 70, 70, -70, 0.1, 160) : null;
+  if (local) {
+    local.rotation.x = -Math.PI / 2;
+    for (const p of people.people) {
+      const len = p.path.lengths.at(-1);
+      if (len > 30) p.s = Math.max(14, Math.min(len - 14, p.s));
     }
   }
   // Use the recorded sidewalk from the TaTa corner towards Espinosa.
-  const storefront=people.paths.find(({pts:[a,b]})=>Math.hypot(a[0]+99.81,a[1]-191.65)<1 && b[0]<a[0]);
-  if(storefront)Object.assign(people.people[0],{path:storefront,s:11,dir:-1,side:0});
-  const crowd=people.people.slice();
-  const starts=cars.map(c=>({...c,body:{...c.body}}));
-  const seeds=crowd.map(p=>({...p}));
-  const vehicles=[];
-  const camera={position:new Eye()};
+  const storefront = people.paths.find(
+    ({ pts: [a, b] }) => Math.hypot(a[0] + 99.81, a[1] - 191.65) < 1 && b[0] < a[0]
+  );
+  if (storefront) Object.assign(people.people[0], { path: storefront, s: 11, dir: -1, side: 0 });
+  const crowd = people.people.slice();
+  const starts = cars.map((c) => ({ ...c, body: { ...c.body } }));
+  const seeds = crowd.map((p) => ({ ...p }));
+  const vehicles = [];
+  const camera = { position: new Eye() };
   // Start during the green window for the initial Rivera approach.
-  let initial=0;
-  while(initial<46 && signals.stateAt(-97.92,201.6,[.85,.53],initial)!=='green')initial++;
-  let time,active;
-  function reset(){
-    active=-1;
-    time=initial;
-    vehicles.length=0;
+  let initial = 0;
+  while (initial < 46 && signals.stateAt(-97.92, 201.6, [0.85, 0.53], initial) !== 'green') initial++;
+  let time, active;
+  function reset() {
+    active = -1;
+    time = initial;
+    vehicles.length = 0;
     parked?.reset();
-    let seed=99;
-    traffic.rnd=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
-    for(const fleet of traffic.fleets.values())fleet.distant.fill(0);
-    for(const [i,car] of cars.entries()){
-      const {body,...state}=starts[i];
-      Object.assign(car,state,{waitingAt:null,yellowStop:false,distance:0});
-      Object.assign(car.body,body);
+    let seed = 99;
+    traffic.rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+    for (const fleet of traffic.fleets.values()) fleet.distant.fill(0);
+    for (const [i, car] of cars.entries()) {
+      const { body, ...state } = starts[i];
+      Object.assign(car, state, { waitingAt: null, yellowStop: false, distance: 0 });
+      Object.assign(car.body, body);
     }
-    crowd.forEach((p,i)=>Object.assign(p,seeds[i]));
+    crowd.forEach((p, i) => Object.assign(p, seeds[i]));
   }
   reset();
-  function update(dt,state,level=1,population,observer=state,walker){
-    player.pos.x=state.x;
-    player.pos.y=state.y;
-    player.heading=state.heading;
-    player.v=state.speed;
-    player.parked=!!walker;
-    traffic.walker=walker;
-    camera.position.set(observer.x,observer.z,-observer.y);
-    if(local){
-      local.position.set(observer.x,ground.heightAt(observer.x,observer.y)+80,-observer.y);
+  function update(dt, state, level = 1, population, observer = state, walker) {
+    player.pos.x = state.x;
+    player.pos.y = state.y;
+    player.heading = state.heading;
+    player.v = state.speed;
+    player.parked = !!walker;
+    traffic.walker = walker;
+    camera.position.set(observer.x, observer.z, -observer.y);
+    if (local) {
+      local.position.set(observer.x, ground.heightAt(observer.x, observer.y) + 80, -observer.y);
       local.updateMatrixWorld();
     }
-    if(level!==active){
+    if (level !== active) {
       reset();
-      active=level;
-      const pool=integral?cars:cars.slice(0,density[level]);
-      traffic.cars=pool.filter(c=>!vehicleContact(state.x,state.y,state.heading,c.body,player.vehicleShape)).slice(0,population?.cars??density[level]);
-      people.people=crowd.slice(0,population?.people??walkers[level]);
-      vehicles.push(...traffic.cars.map(c=>c.body));
-      if(parked)vehicles.push(...parked.bodies);
+      active = level;
+      const pool = integral ? cars : cars.slice(0, density[level]);
+      traffic.cars = pool
+        .filter((c) => !vehicleContact(state.x, state.y, state.heading, c.body, player.vehicleShape))
+        .slice(0, population?.cars ?? density[level]);
+      people.people = crowd.slice(0, population?.people ?? walkers[level]);
+      vehicles.push(...traffic.cars.map((c) => c.body));
+      if (parked) vehicles.push(...parked.bodies);
     }
     // Limit advancement per traffic snapshot even on a slow software GPU.
-    const steps=Math.max(1,Math.ceil(dt*30));
-    for(let i=0;i<steps;i++){
-      time+=dt/steps;
-      traffic.update(dt/steps,time,camera.position);
-      people.update(dt/steps,time,local??camera,!!local);
+    const steps = Math.max(1, Math.ceil(dt * 30));
+    for (let i = 0; i < steps; i++) {
+      time += dt / steps;
+      traffic.update(dt / steps, time, camera.position);
+      people.update(dt / steps, time, local ?? camera, !!local);
     }
     signals.update(time);
   }
-  return {traffic,people,vehicles,update,reset,parked};
+  return { traffic, people, vehicles, update, reset, parked };
 }
 
 // Merge pieces with identical finishes once, decoding normalized GLB
 // attributes via Three. Keep shader-selected body parts on separate tints.
-function geometry(parts){
-  const data=new VertexData();
-  const positions=[],normals=[],indices=[],colors=[];
-  for(const [g,tint=[1,1,1],part] of parts){
-    const {position:p,normal:n,color:c,bodyPart}=g.attributes;
-    const base=positions.length/3;
-    for(let i=0;i<p.count;i++){
-      positions.push(p.getX(i),p.getY(i),p.getZ(i));
-      normals.push(n.getX(i),n.getY(i),n.getZ(i));
-      colors.push((c?.getX(i)??1)*tint[0],(c?.getY(i)??1)*tint[1],(c?.getZ(i)??1)*tint[2],1);
+function geometry(parts) {
+  const data = new VertexData();
+  const positions = [],
+    normals = [],
+    indices = [],
+    colors = [];
+  for (const [g, tint = [1, 1, 1], part] of parts) {
+    const { position: p, normal: n, color: c, bodyPart } = g.attributes;
+    const base = positions.length / 3;
+    for (let i = 0; i < p.count; i++) {
+      positions.push(p.getX(i), p.getY(i), p.getZ(i));
+      normals.push(n.getX(i), n.getY(i), n.getZ(i));
+      colors.push((c?.getX(i) ?? 1) * tint[0], (c?.getY(i) ?? 1) * tint[1], (c?.getZ(i) ?? 1) * tint[2], 1);
     }
-    for(let k=0;k<(g.index?.count??p.count);k++){
-      const i=g.index?.getX(k)??k;
-      if(part===undefined||bodyPart.getX(i)===part)indices.push(base+i);
+    for (let k = 0; k < (g.index?.count ?? p.count); k++) {
+      const i = g.index?.getX(k) ?? k;
+      if (part === undefined || bodyPart.getX(i) === part) indices.push(base + i);
     }
   }
-  Object.assign(data,{positions,normals,colors,indices});
+  Object.assign(data, { positions, normals, colors, indices });
   return data;
 }
 
 // Soft contact under the chassis. Offset in the vehicle's tilted frame.
-function contact(){
-  const data=new VertexData();
-  const positions=[],normals=[],colors=[],indices=[];
-  for(const [scale,alpha] of [[0,.84],[.74,.68],[1,0]]){
-    for(let i=0;i<24;i++){
-      const a=i*Math.PI/12;
-      const round=x=>Math.sign(x)*Math.sqrt(Math.abs(x));
-      const k=positions.length/3;
-      positions.push(2.43*scale*round(Math.cos(a)),.034,1.07*scale*round(Math.sin(a)));
-      normals.push(0,1,0);
-      colors.push(.01,.01,.01,alpha);
-      const next=i===23?k-23:k+1;
-      if(scale>0)indices.push(k-24,next,k,k-24,next-24,next);
+function contact() {
+  const data = new VertexData();
+  const positions = [],
+    normals = [],
+    colors = [],
+    indices = [];
+  for (const [scale, alpha] of [
+    [0, 0.84],
+    [0.74, 0.68],
+    [1, 0],
+  ]) {
+    for (let i = 0; i < 24; i++) {
+      const a = (i * Math.PI) / 12;
+      const round = (x) => Math.sign(x) * Math.sqrt(Math.abs(x));
+      const k = positions.length / 3;
+      positions.push(2.43 * scale * round(Math.cos(a)), 0.034, 1.07 * scale * round(Math.sin(a)));
+      normals.push(0, 1, 0);
+      colors.push(0.01, 0.01, 0.01, alpha);
+      const next = i === 23 ? k - 23 : k + 1;
+      if (scale > 0) indices.push(k - 24, next, k, k - 24, next - 24, next);
     }
   }
-  Object.assign(data,{positions,normals,colors,indices});
+  Object.assign(data, { positions, normals, colors, indices });
   return data;
 }
 
-function batch(scene,name,data,source,colors,radius,integral,parked,close){
-  const mesh=new Mesh('npc-'+name,scene);
+function batch(scene, name, data, source, colors, radius, integral, parked, close) {
+  const mesh = new Mesh('npc-' + name, scene);
   data.applyToMesh(mesh);
-  const mat=mesh.material=new PBRMaterial(mesh.name,scene);
-  mat.backFaceCulling=false;
-  mat.metallic=name==='paint' ? .48 : name==='trim' ? .19 : 0;
-  mat.roughness=name==='paint' ? .24 : name==='glass' ? .12 : name==='person' ? .84 : .53;
+  const mat = (mesh.material = new PBRMaterial(mesh.name, scene));
+  mat.backFaceCulling = false;
+  mat.metallic = name === 'paint' ? 0.48 : name === 'trim' ? 0.19 : 0;
+  mat.roughness = name === 'paint' ? 0.24 : name === 'glass' ? 0.12 : name === 'person' ? 0.84 : 0.53;
   // Thin-instance paint shares a single coat per batch. Keep the far
   // fleet inexpensive and preserve the existing trim and tyre materials.
-  if(integral&&name==='paint'){
-    mat.metallic=.32;
-    mat.roughness=.30;
-    if(close){
-      mat.clearCoat.isEnabled=true;
-      mat.clearCoat.intensity=.73;
-      mat.clearCoat.roughness=.15;
+  if (integral && name === 'paint') {
+    mat.metallic = 0.32;
+    mat.roughness = 0.3;
+    if (close) {
+      mat.clearCoat.isEnabled = true;
+      mat.clearCoat.intensity = 0.73;
+      mat.clearCoat.roughness = 0.15;
     }
   }
-  if(integral&&name==='glass'){
-    mat.metallic=.36;
-    mat.roughness=.175;
-    mat.environmentIntensity=.76;
+  if (integral && name === 'glass') {
+    mat.metallic = 0.36;
+    mat.roughness = 0.175;
+    mat.environmentIntensity = 0.76;
   }
-  mat.unlit=name==='lamp'||name==='contact';
-  mesh.receiveShadows=!mat.unlit;
-  if(name==='contact'){
-    mesh.hasVertexAlpha=true;
-    mat.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHABLEND;
+  mat.unlit = name === 'lamp' || name === 'contact';
+  mesh.receiveShadows = !mat.unlit;
+  if (name === 'contact') {
+    mesh.hasVertexAlpha = true;
+    mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
   }
-  const matrix=new Float32Array(source.instanceMatrix.array.length+(parked?.instanceMatrix.array.length??0));
-  const tint=colors?new Float32Array(matrix.length/4).fill(1):null;
-  mesh.doNotSyncBoundingInfo=true;
-  mesh.alwaysSelectAsActiveMesh=true;
-  mesh.thinInstanceSetBuffer('matrix',matrix,16,false);
-  if(tint)mesh.thinInstanceSetBuffer('color',tint,4,false);
-  function pack(input,attributes,player,count){
-    const poses=input.instanceMatrix.array;
-    for(let i=0;i<input.count;i++){
-      const offset=i*16;
-      const x=poses[offset+12],z=poses[offset+14];
-      if((x-player.x)**2+(z+player.y)**2>radius**2 || (!integral && (x+108)**2+(z+191)**2>196**2))continue;
-      const dest=count*16;
-      for(let k=0;k<16;k++)matrix[dest+k]=poses[offset+k];
-      matrix[dest+12]+=116;
-      matrix[dest+13]-=15;
-      matrix[dest+14]+=188;
-      if(tint){
-        tint[count*4]=attributes.getX(i);
-        tint[count*4+1]=attributes.getY(i);
-        tint[count*4+2]=attributes.getZ(i);
+  const matrix = new Float32Array(
+    source.instanceMatrix.array.length + (parked?.instanceMatrix.array.length ?? 0)
+  );
+  const tint = colors ? new Float32Array(matrix.length / 4).fill(1) : null;
+  mesh.doNotSyncBoundingInfo = true;
+  mesh.alwaysSelectAsActiveMesh = true;
+  mesh.thinInstanceSetBuffer('matrix', matrix, 16, false);
+  if (tint) mesh.thinInstanceSetBuffer('color', tint, 4, false);
+  function pack(input, attributes, player, count) {
+    const poses = input.instanceMatrix.array;
+    for (let i = 0; i < input.count; i++) {
+      const offset = i * 16;
+      const x = poses[offset + 12],
+        z = poses[offset + 14];
+      if (
+        (x - player.x) ** 2 + (z + player.y) ** 2 > radius ** 2 ||
+        (!integral && (x + 108) ** 2 + (z + 191) ** 2 > 196 ** 2)
+      )
+        continue;
+      const dest = count * 16;
+      for (let k = 0; k < 16; k++) matrix[dest + k] = poses[offset + k];
+      matrix[dest + 12] += 116;
+      matrix[dest + 13] -= 15;
+      matrix[dest + 14] += 188;
+      if (tint) {
+        tint[count * 4] = attributes.getX(i);
+        tint[count * 4 + 1] = attributes.getY(i);
+        tint[count * 4 + 2] = attributes.getZ(i);
       }
       count++;
     }
     return count;
   }
-  return player=>{
-    const moving=pack(source,colors,player,0);
-    const count=parked?pack(parked,parked.instanceColor,player,moving):moving;
-    mesh.setEnabled(count>0);
+  return (player) => {
+    const moving = pack(source, colors, player, 0);
+    const count = parked ? pack(parked, parked.instanceColor, player, moving) : moving;
+    mesh.setEnabled(count > 0);
     // Scene.isReady checks disabled meshes too. Keep the instance shader
     // layout when a bucket empties. setEnabled(false) suppresses the draw.
-    mesh.thinInstanceCount=Math.max(1,count);
-    if(count){
+    mesh.thinInstanceCount = Math.max(1, count);
+    if (count) {
       mesh.thinInstanceBufferUpdated('matrix');
-      if(tint)mesh.thinInstanceBufferUpdated('color');
+      if (tint) mesh.thinInstanceBufferUpdated('color');
     }
     return moving;
   };
 }
 
-export async function createActors(scene,city,ground,props,signals,integral=false,shape='sedan'){
-  const loaded=await loadCoachwork('./models',null,'v3');
+export async function createActors(scene, city, ground, props, signals, integral = false, shape = 'sedan') {
+  const loaded = await loadCoachwork('./models', null, 'v3');
   // Keep the reference camera run on its original fleet. Each active type
   // needs both batches for the moving and parked instance streams.
-  const types=['sedan','suv','hatch'];
-  if(integral)types.push('van','pickup','wagon');
-  const models={};
-  for(const type of types){
-    const model=models[type]=loaded[type]??buildCarModel(type);
-    model.far=integral&&loaded[type]?distantCar(type):buildCarModel(type,false);
+  const types = ['sedan', 'suv', 'hatch'];
+  if (integral) types.push('van', 'pickup', 'wagon');
+  const models = {};
+  for (const type of types) {
+    const model = (models[type] = loaded[type] ?? buildCarModel(type));
+    model.far = integral && loaded[type] ? distantCar(type) : buildCarModel(type, false);
   }
-  const sim=population(props,models,signals,ground,city.arrays,integral,shape);
-  const {people,traffic}=sim;
-  const uploads=[];
-  const draw=(kind,data,source,colors,radius,parked,close)=>batch(scene,kind,data,source,colors,radius,integral,parked,close);
-  let near=0,far=0,visiblePeople=0,visibleParked=0;
-  const shadow=contact();
-  for(const [type,group] of traffic.fleets){
-    const stationary=sim.parked?.groups.get(type).fleet;
-    for(const {fleet} of group.batches){
-      const distant=fleet!==group.batches[0].fleet;
-      const piece=key=>fleet.meshes.find(m=>m.name==='vehicle-'+key)?.geometry;
-      const paint=fleet.paint;
-      const parked=stationary?.batches[+distant].fleet.paint;
-      const colors=draw('paint',geometry([[paint.geometry]]),paint,paint.instanceColor,156,parked,!distant);
-      uploads.push(player=>{
-        const n=colors(player);
-        if(distant)far+=n;
-        else near+=n;
+  const sim = population(props, models, signals, ground, city.arrays, integral, shape);
+  const { people, traffic } = sim;
+  const uploads = [];
+  const draw = (kind, data, source, colors, radius, parked, close) =>
+    batch(scene, kind, data, source, colors, radius, integral, parked, close);
+  let near = 0,
+    far = 0,
+    visiblePeople = 0,
+    visibleParked = 0;
+  const shadow = contact();
+  for (const [type, group] of traffic.fleets) {
+    const stationary = sim.parked?.groups.get(type).fleet;
+    for (const { fleet } of group.batches) {
+      const distant = fleet !== group.batches[0].fleet;
+      const piece = (key) => fleet.meshes.find((m) => m.name === 'vehicle-' + key)?.geometry;
+      const paint = fleet.paint;
+      const parked = stationary?.batches[+distant].fleet.paint;
+      const colors = draw(
+        'paint',
+        geometry([[paint.geometry]]),
+        paint,
+        paint.instanceColor,
+        156,
+        parked,
+        !distant
+      );
+      uploads.push((player) => {
+        const n = colors(player);
+        if (distant) far += n;
+        else near += n;
       });
-      const body=[[piece('body')],[piece('rear'),[1,.045,.045]],[piece('front')],[piece('plate'),[.78,.79,.8]]];
-      const panes=[[piece('glass'),[.046,.08,.107]]];
-      if(distant)body.push(...panes);
-      else uploads.push(draw('glass',geometry(panes),paint,null,156,parked));
-      uploads.push(draw('trim',geometry(body),paint,null,156,parked));
-      if(!distant)uploads.push(draw('contact',shadow,paint,null,60,parked));
+      const body = [
+        [piece('body')],
+        [piece('rear'), [1, 0.045, 0.045]],
+        [piece('front')],
+        [piece('plate'), [0.78, 0.79, 0.8]],
+      ];
+      const panes = [[piece('glass'), [0.046, 0.08, 0.107]]];
+      if (distant) body.push(...panes);
+      else uploads.push(draw('glass', geometry(panes), paint, null, 156, parked));
+      uploads.push(draw('trim', geometry(body), paint, null, 156, parked));
+      if (!distant) uploads.push(draw('contact', shadow, paint, null, 60, parked));
     }
-    const wheels=group.wheels.mesh;
-    uploads.push(draw('wheels',geometry([[wheels.geometry]]),wheels,null,64,stationary?.wheels.mesh));
+    const wheels = group.wheels.mesh;
+    uploads.push(draw('wheels', geometry([[wheels.geometry]]), wheels, null, 64, stationary?.wheels.mesh));
   }
-  const torso=people.torso;
-  const {skinTint,hairTint}=torso.geometry.attributes;
-  [torso.instanceColor,skinTint,hairTint].forEach((attribute,i)=>{
-    const upload=draw('person',geometry([[torso.geometry,undefined,i]]),torso,attribute,105);
-    uploads.push(player=>{visiblePeople=upload(player);});
+  const torso = people.torso;
+  const { skinTint, hairTint } = torso.geometry.attributes;
+  [torso.instanceColor, skinTint, hairTint].forEach((attribute, i) => {
+    const upload = draw('person', geometry([[torso.geometry, undefined, i]]), torso, attribute, 105);
+    uploads.push((player) => {
+      visiblePeople = upload(player);
+    });
   });
-  for(const part of people.meshes.slice(1))
-    uploads.push(draw('person',geometry([[part.geometry]]),part,part.instanceColor,105));
-  for(const lamp of signals.lamps)
-    uploads.push(draw('lamp',geometry([[lamp.geometry]]),lamp,lamp.instanceColor,190));
+  for (const part of people.meshes.slice(1))
+    uploads.push(draw('person', geometry([[part.geometry]]), part, part.instanceColor, 105));
+  for (const lamp of signals.lamps)
+    uploads.push(draw('lamp', geometry([[lamp.geometry]]), lamp, lamp.instanceColor, 190));
 
   return {
-    traffic,vehicles:sim.vehicles,
-    reset:sim.reset,
-    update(dt,player,level=1,population,observer=player,walker){
-      sim.update(dt,player,level,population,observer,walker);
-      visibleParked=sim.parked?.select(observer)??0;
-      near=far=0;
-      for(const upload of uploads)upload(observer);
+    traffic,
+    vehicles: sim.vehicles,
+    reset: sim.reset,
+    update(dt, player, level = 1, population, observer = player, walker) {
+      sim.update(dt, player, level, population, observer, walker);
+      visibleParked = sim.parked?.select(observer) ?? 0;
+      near = far = 0;
+      for (const upload of uploads) upload(observer);
     },
-    stats:()=>({cars:traffic.cars.length,moving:traffic.cars.filter(c=>c.v>1).length,people:people.people.length,near,far,visiblePeople,parked:sim.parked?.bodies.length??0,visibleParked})
+    stats: () => ({
+      cars: traffic.cars.length,
+      moving: traffic.cars.filter((c) => c.v > 1).length,
+      people: people.people.length,
+      near,
+      far,
+      visiblePeople,
+      parked: sim.parked?.bodies.length ?? 0,
+      visibleParked,
+    }),
   };
 }

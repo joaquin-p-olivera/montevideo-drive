@@ -16,7 +16,12 @@
     "build:traffic": "node tools/build-traffic.mjs --required",
     "build:viability": "esbuild src/viability/main.js --bundle --minify --format=esm --target=es2020 --outfile=public/viability.js",
     "build:corredor": "esbuild src/corridor/main.js --bundle --minify --format=esm --define:import.meta.url=location.href --target=es2022 --outfile=public/corredor.js",
-    "build:scene": "node tools/scene-lab/build.mjs"
+    "build:scene": "node tools/scene-lab/build.mjs",
+    "lint:js": "cd .. && eslint --config web/eslint.config.mjs --max-warnings 0 .",
+    "format:check": "cd .. && prettier \"**/*.{js,mjs,cjs}\" --check",
+    "format": "cd .. && prettier \"**/*.{js,mjs,cjs}\" --write",
+    "lint": "npm run lint:js && npm run format:check",
+    "lint:fix": "npm run format && npm run lint:js -- --fix"
   },
   "dependencies": {
     "@babylonjs/core": "9.40.0",
@@ -24,6 +29,10 @@
     "three": "0.187.0"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "@eslint/js": "10.0.1",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.3"
   }
 }

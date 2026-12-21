@@ -2,7 +2,7 @@ import { Mission } from './mission.mjs';
 import { TaxiEconomy } from './taxi-economy.mjs';
 import { MAX_SPEED } from './foot-interaction.mjs';
 
-const distance = (a, b) => Math.hypot(a.x-b.x, a.y-b.y);
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const NO_TRIP = 'Acercate a una calle con ruta confirmada y volvé a intentar.';
 
 // Only persist the names and origin used to resolve the trip. Never accept
@@ -16,8 +16,17 @@ export class TaxiService {
     this.mission = new Mission();
     this.economy = new TaxiEconomy(saved?.taxi);
     this.account = this.economy.snapshot();
-    this.view = { ...this.account, mode: 'drone', phase: 'idle', job: null,
-      error: '', quote: 0, reward: 0, index: this.account.trips, incidents: 0 };
+    this.view = {
+      ...this.account,
+      mode: 'drone',
+      phase: 'idle',
+      job: null,
+      error: '',
+      quote: 0,
+      reward: 0,
+      index: this.account.trips,
+      incidents: 0,
+    };
   }
 
   get active() {
@@ -32,15 +41,22 @@ export class TaxiService {
   snapshot() {
     const data = { taxi: this.account };
     if (this.active) {
-      const {job, elapsed} = this.mission;
-      data.taxiTrip = { id: this.view.index + 1, pickup: job.pickup.name, dropoff: job.dropoff.name,
-        origin: job.origin, occupied: this.occupied, incidents: this.view.incidents, elapsed };
+      const { job, elapsed } = this.mission;
+      data.taxiTrip = {
+        id: this.view.index + 1,
+        pickup: job.pickup.name,
+        dropoff: job.dropoff.name,
+        origin: job.origin,
+        occupied: this.occupied,
+        incidents: this.view.incidents,
+        elapsed,
+      };
     }
     return data;
   }
 
   guide() {
-    const {job} = this.mission;
+    const { job } = this.mission;
     const stop = this.occupied ? job.dropoff : job.pickup;
     this.navigate({ x: stop.x, y: stop.y, name: stop.name, taxi: true });
   }
@@ -54,8 +70,13 @@ export class TaxiService {
       this.mission.phase = 'ride';
       this.mission.elapsed = trip.elapsed;
     }
-    Object.assign(this.view, { error: '', reward: 0, quote: this.economy.quote(job.distance),
-      index: this.account.trips, incidents: trip?.incidents ?? 0 });
+    Object.assign(this.view, {
+      error: '',
+      reward: 0,
+      quote: this.economy.quote(job.distance),
+      index: this.account.trips,
+      incidents: trip?.incidents ?? 0,
+    });
     this.contact = false;
     this.guide();
     return true;
@@ -85,7 +106,8 @@ export class TaxiService {
   }
 
   update(mode, car, dt, collided, nav) {
-    const m = this.mission, view = this.view;
+    const m = this.mission,
+      view = this.view;
     const stopped = Math.abs(car.v) <= MAX_SPEED;
     let near = false;
     if (this.active && mode === 'car') {
@@ -97,8 +119,12 @@ export class TaxiService {
       const previous = m.phase;
       m.update(dt, { near, stopped });
       if (m.phase === 'complete') {
-        view.reward = this.economy.settle({ id: view.index + 1, distance: m.job.distance,
-          elapsed: m.elapsed, incidents: view.incidents });
+        view.reward = this.economy.settle({
+          id: view.index + 1,
+          distance: m.job.distance,
+          elapsed: m.elapsed,
+          incidents: view.incidents,
+        });
         this.account = this.economy.snapshot();
         Object.assign(view, this.account);
         this.navigate(null);
@@ -113,8 +139,8 @@ export class TaxiService {
         // Passing a stop at speed must not leave the driver with a stale pin.
         this.guide();
       }
-      view.error = !near && this.active && nav.status === 'unreachable'
-        ? 'Volvé a una calle con ruta confirmada.' : '';
+      view.error =
+        !near && this.active && nav.status === 'unreachable' ? 'Volvé a una calle con ruta confirmada.' : '';
     }
     Object.assign(view, { mode, phase: m.phase, job: m.job, near, stopped, progress: m.progress });
     return view;

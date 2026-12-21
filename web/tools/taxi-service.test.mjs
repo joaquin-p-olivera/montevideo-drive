@@ -3,61 +3,90 @@ import assert from 'node:assert/strict';
 import { TaxiService } from '../src/taxi-service.mjs';
 import { createGameSave } from '../src/game-save.mjs';
 
-const job = { origin:{x:0,y:0}, pickup:{name:'Café',x:20,y:2}, dropoff:{name:'Plaza',x:200,y:0}, distance:180 };
+const job = {
+  origin: { x: 0, y: 0 },
+  pickup: { name: 'Café', x: 20, y: 2 },
+  dropoff: { name: 'Plaza', x: 200, y: 0 },
+  distance: 180,
+};
 function session(storage) {
   const save = createGameSave(new URLSearchParams(), storage);
-  const car = {pos:job.origin, v:0};
-  const state = {doors:[], goal:null};
+  const car = { pos: job.origin, v: 0 };
+  const state = { doors: [], goal: null };
   function checkpoint() {
-    assert.ok(save.write({ mode:'car', vehicle:'sedan', quality:'high', weather:'clear',
-      hour:null, car:{...car.pos,heading:0}, ...service.snapshot() }));
+    assert.ok(
+      save.write({
+        mode: 'car',
+        vehicle: 'sedan',
+        quality: 'high',
+        weather: 'clear',
+        hour: null,
+        car: { ...car.pos, heading: 0 },
+        ...service.snapshot(),
+      })
+    );
   }
   const selector = () => job;
-  selector.restore = (a,b,origin) => {
-    assert.deepEqual([a,b,origin], ['Café','Plaza',job.origin]);
+  selector.restore = (a, b, origin) => {
+    assert.deepEqual([a, b, origin], ['Café', 'Plaza', job.origin]);
     return job;
   };
-  const service = new TaxiService({ saved:save.saved, routes:()=>selector,
-    navigate:goal=>state.goal=goal, door:enter=>state.doors.push(enter), checkpoint });
+  const service = new TaxiService({
+    saved: save.saved,
+    routes: () => selector,
+    navigate: (goal) => (state.goal = goal),
+    door: (enter) => state.doors.push(enter),
+    checkpoint,
+  });
   service.restore(save.saved?.taxiTrip);
-  return Object.assign(state,{ service, car, checkpoint,
-    command:key=>service.action(key,car.pos),
-    tick:(seconds,hit=false)=>service.update('car',car,seconds,hit,{status:'active'}),
+  return Object.assign(state, {
+    service,
+    car,
+    checkpoint,
+    command: (key) => service.action(key, car.pos),
+    tick: (seconds, hit = false) => service.update('car', car, seconds, hit, { status: 'active' }),
   });
 }
 
 function slot() {
-  return { getItem() { return this.data; }, setItem(key,data) { this.data=data; } };
+  return {
+    getItem() {
+      return this.data;
+    },
+    setItem(key, data) {
+      this.data = data;
+    },
+  };
 }
 
 test('reload on both legs, pay once after unloading and keep the receipt in the ledger', () => {
   const storage = slot();
   let s = session(storage);
   s.command('start');
-  assert.equal(s.goal.name,'Café');
+  assert.equal(s.goal.name, 'Café');
   s = session(storage);
-  assert.equal(s.tick(1).phase,'pickup');
+  assert.equal(s.tick(1).phase, 'pickup');
   s.car.pos = job.pickup;
-  assert.equal(s.tick(3).phase,'ride');
-  assert.deepEqual(s.doors,[true]);
-  assert.equal(s.goal.name,'Plaza');
+  assert.equal(s.tick(3).phase, 'ride');
+  assert.deepEqual(s.doors, [true]);
+  assert.equal(s.goal.name, 'Plaza');
   s.tick(10);
   s.checkpoint();
   s = session(storage);
-  assert.equal(s.goal.name,'Plaza');
-  assert.equal(s.service.mission.elapsed,10);
+  assert.equal(s.goal.name, 'Plaza');
+  assert.equal(s.service.mission.elapsed, 10);
   s.tick(10);
   s.car.pos = job.dropoff;
-  assert.equal(s.tick(1).phase,'exiting');
-  assert.equal(s.tick(2).phase,'complete');
-  assert.deepEqual(s.doors,[false]);
-  assert.equal(s.goal,null);
-  assert.equal(s.tick(20).balance,90);
+  assert.equal(s.tick(1).phase, 'exiting');
+  assert.equal(s.tick(2).phase, 'complete');
+  assert.deepEqual(s.doors, [false]);
+  assert.equal(s.goal, null);
+  assert.equal(s.tick(20).balance, 90);
   s = session(storage);
-  assert.equal(s.tick(1).phase,'idle');
-  assert.equal(s.tick(1).trips,1);
-  assert.equal(s.tick(1).balance,90);
-  assert.equal(s.goal,null);
+  assert.equal(s.tick(1).phase, 'idle');
+  assert.equal(s.tick(1).trips, 1);
+  assert.equal(s.tick(1).balance, 90);
+  assert.equal(s.goal, null);
 });
 
 test('cancel during transfer, retry, interrupt boarding, keep collision count through reload', () => {
@@ -67,32 +96,40 @@ test('cancel during transfer, retry, interrupt boarding, keep collision count th
   s.car.pos = job.pickup;
   s.tick(1);
   s.command('cancel');
-  assert.equal(s.goal,null);
-  assert.equal(s.tick(1).balance,0);
+  assert.equal(s.goal, null);
+  assert.equal(s.tick(1).balance, 0);
   s.command('retry');
-  assert.equal(s.tick(1).phase,'boarding');
+  assert.equal(s.tick(1).phase, 'boarding');
   s.car.v = 2;
-  assert.equal(s.tick(1).phase,'pickup');
+  assert.equal(s.tick(1).phase, 'pickup');
   s.car.v = 0;
-  assert.equal(s.tick(3).phase,'ride');
-  s.tick(.2,true);
-  assert.equal(s.tick(.2,true).incidents,1);
+  assert.equal(s.tick(3).phase, 'ride');
+  s.tick(0.2, true);
+  assert.equal(s.tick(0.2, true).incidents, 1);
   s.checkpoint();
   s = session(storage);
-  assert.equal(s.tick(22).incidents,1);
+  assert.equal(s.tick(22).incidents, 1);
   s.car.pos = job.dropoff;
-  assert.equal(s.tick(3).balance,75);
-  assert.equal(s.tick(1).trips,1);
+  assert.equal(s.tick(3).balance, 75);
+  assert.equal(s.tick(1).trips, 1);
 });
 
 test('discard an invalid or stale trip without losing progress or paying it again', () => {
-  const storage = slot(), s = session(storage);
+  const storage = slot(),
+    s = session(storage);
   s.command('start');
   const raw = JSON.parse(storage.data);
-  for (const patch of [{id:0},{id:2},{elapsed:-10},{origin:null},{incidents:'0'},{occupied:1}]) {
-    storage.data = JSON.stringify({...raw,taxiTrip:{...raw.taxiTrip,...patch}});
+  for (const patch of [
+    { id: 0 },
+    { id: 2 },
+    { elapsed: -10 },
+    { origin: null },
+    { incidents: '0' },
+    { occupied: 1 },
+  ]) {
+    storage.data = JSON.stringify({ ...raw, taxiTrip: { ...raw.taxiTrip, ...patch } });
     const next = session(storage);
-    assert.equal(next.tick(1).phase,'idle');
-    assert.equal(next.service.account.balance,0);
+    assert.equal(next.tick(1).phase, 'idle');
+    assert.equal(next.service.account.balance, 0);
   }
 });

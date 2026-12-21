@@ -18,7 +18,10 @@ export async function fetchWithProgress(url, onProgress) {
   }
   const out = new Uint8Array(received);
   let offset = 0;
-  for (const c of chunks) { out.set(c, offset); offset += c.length; }
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.length;
+  }
   console.info('[data] fetched', url, received, 'bytes');
   return out;
 }
@@ -42,9 +45,9 @@ import { unpackSky } from './baked-sky.js';
 
 async function readHorizon(url) {
   try {
-    const response=await fetch(url);
-    if(!response.ok) return null;
-    const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
     return new Uint8Array(await new Response(stream).arrayBuffer());
   } catch {
     return null; // Older exports and browsers retain runtime lighting.
@@ -52,16 +55,20 @@ async function readHorizon(url) {
 }
 
 export async function loadCity(base, onProgress, buildId = 'dev') {
-  const horizon=new URLSearchParams(globalThis.location?.search).get('bakedAO')==='0'
-    ? null : readHorizon(`${base}/sky-access.bin?v=${buildId}`);
+  const horizon =
+    new URLSearchParams(globalThis.location?.search).get('bakedAO') === '0'
+      ? null
+      : readHorizon(`${base}/sky-access.bin?v=${buildId}`);
   const manifest = await (await fetch(`${base}/city.json?v=${buildId}`)).json();
   // geometry ships as base64 text (the host only serves text/image/media types)
-  const b64 = new TextDecoder().decode(await fetchWithProgress(`${base}/city.b64.txt?v=${buildId}`, onProgress));
+  const b64 = new TextDecoder().decode(
+    await fetchWithProgress(`${base}/city.b64.txt?v=${buildId}`, onProgress)
+  );
   console.info('[app] build', buildId);
-  const city=decodeCity(manifest,b64);
-  const bytes=await horizon;
-  if(bytes) city.bakedSky=unpackSky(city,bytes);
-  if(city.bakedSky) console.info('[world] using baked horizon');
+  const city = decodeCity(manifest, b64);
+  const bytes = await horizon;
+  if (bytes) city.bakedSky = unpackSky(city, bytes);
+  if (city.bakedSky) console.info('[world] using baked horizon');
   return city;
 }
 
@@ -70,10 +77,10 @@ export function decodeCity(manifest, b64) {
   const buffer = new ArrayBuffer(bin.length);
   const view = new Uint8Array(buffer);
   for (let i = 0; i < bin.length; i++) view[i] = bin.charCodeAt(i);
-  return decodeCityBuffer(manifest,buffer);
+  return decodeCityBuffer(manifest, buffer);
 }
 
-export function decodeCityBuffer(manifest,buffer) {
+export function decodeCityBuffer(manifest, buffer) {
   const arrays = {};
   for (const [name, meta] of Object.entries(manifest.arrays)) arrays[name] = decodeArray(buffer, meta);
   console.info('[data] city arrays', Object.keys(arrays).length, 'buildings', manifest.buildings.length);
@@ -107,9 +114,16 @@ export class Ground {
   heightAt(x, y) {
     const fi = Math.min(Math.max((x + this.w / 2) / this.cell - 0.5, 0), this.nx - 1.001);
     const fj = Math.min(Math.max((this.h / 2 - y) / this.cell - 0.5, 0), this.ny - 1.001);
-    const i = Math.floor(fi), j = Math.floor(fj), tx = fi - i, ty = fj - j;
-    const H = this.height, n = this.nx;
-    const a = H[j * n + i], b = H[j * n + i + 1], c = H[(j + 1) * n + i], d = H[(j + 1) * n + i + 1];
+    const i = Math.floor(fi),
+      j = Math.floor(fj),
+      tx = fi - i,
+      ty = fj - j;
+    const H = this.height,
+      n = this.nx;
+    const a = H[j * n + i],
+      b = H[j * n + i + 1],
+      c = H[(j + 1) * n + i],
+      d = H[(j + 1) * n + i + 1];
     return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
   }
 

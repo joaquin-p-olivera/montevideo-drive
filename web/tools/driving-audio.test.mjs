@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { drivetrain, soundSettings, trafficLevel } from '../src/driving-audio.mjs';
 
 test('audio preferences survive reload, clamp volume and ignore malformed data', () => {
-  const settings = { volume: .23, muted: true };
+  const settings = { volume: 0.23, muted: true };
   assert.deepEqual(soundSettings(JSON.stringify(settings)), settings);
   assert.deepEqual(soundSettings('{"volume":0}'), { volume: 0, muted: false });
   assert.equal(soundSettings('{"volume":2}').volume, 1);
   assert.equal(soundSettings('{"volume":-5}').volume, 0);
   for (const value of [null, 'oops', '{"volume":"50"}', '[]']) {
-    assert.deepEqual(soundSettings(value), { volume: .45, muted: false });
+    assert.deepEqual(soundSettings(value), { volume: 0.45, muted: false });
   }
 });
 
@@ -31,7 +31,7 @@ test('brake and tyre sounds distinguish reversal, sliding and driving in reverse
   assert.ok(drivetrain(-6, 1, false, false, 0).brake > 0);
   assert.ok(drivetrain(11, -1, false, false, 0).brake > 0);
   assert.ok(drivetrain(11, 0, true, false, 0).brake > 0);
-  assert.equal(drivetrain(11, 0, false, false, .3).skid, 0);
+  assert.equal(drivetrain(11, 0, false, false, 0.3).skid, 0);
   assert.equal(drivetrain(11, 0, false, false, -2).skid, drivetrain(11, 0, false, false, 2).skid);
   assert.ok(drivetrain(11, 0, false, true, 0).skid > 0);
   const still = drivetrain(0, 1, true, true, 10);

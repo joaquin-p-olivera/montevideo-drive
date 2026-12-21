@@ -1,60 +1,72 @@
 // Tileable low frequency depressions and broken edges. The mask describes
 // surface water after rain, not surveyed drainage. G = roughness, B = F0 proxy.
-export function rainField(size=512,threshold=.46){
-  let state=721;
-  const noise=Float32Array.from({length:256**2},()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296));
-  const fade=t=>t*t*(3-2*t);
-  const mix=(a,b,t)=>a+(b-a)*t;
-  function octave(u,v,n){
-    const x=Math.floor(u*n),y=Math.floor(v*n);
-    const get=(i,j)=>noise[(i%n)+256*(j%n)];
-    const fx=fade(u*n-x),fy=fade(v*n-y);
-    return mix(mix(get(x,y),get(x+1,y),fx),mix(get(x,y+1),get(x+1,y+1),fx),fy);
+export function rainField(size = 512, threshold = 0.46) {
+  let state = 721;
+  const noise = Float32Array.from(
+    { length: 256 ** 2 },
+    () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296
+  );
+  const fade = (t) => t * t * (3 - 2 * t);
+  const mix = (a, b, t) => a + (b - a) * t;
+  function octave(u, v, n) {
+    const x = Math.floor(u * n),
+      y = Math.floor(v * n);
+    const get = (i, j) => noise[(i % n) + 256 * (j % n)];
+    const fx = fade(u * n - x),
+      fy = fade(v * n - y);
+    return mix(mix(get(x, y), get(x + 1, y), fx), mix(get(x, y + 1), get(x + 1, y + 1), fx), fy);
   }
-  const out=new Uint8ClampedArray(size*size*4);
-  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-    const u=x/size,v=y/size;
-    const h=.44*octave(u,v,4)+.28*octave(u,v,8)+.15*octave(u,v,16)+
-      .08*octave(u,v,32)+.04*octave(u,v,64)+.01*octave(u,v,128);
-    const water=fade(Math.max(0,Math.min(1,(h-threshold)/.094)));
-    const i=(x+y*size)*4;
-    out[i]=255;
-    out[i+1]=Math.round(217-193*water);
-    out[i+2]=Math.round(3+113*water);
-    out[i+3]=255;
-  }
+  const out = new Uint8ClampedArray(size * size * 4);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const u = x / size,
+        v = y / size;
+      const h =
+        0.44 * octave(u, v, 4) +
+        0.28 * octave(u, v, 8) +
+        0.15 * octave(u, v, 16) +
+        0.08 * octave(u, v, 32) +
+        0.04 * octave(u, v, 64) +
+        0.01 * octave(u, v, 128);
+      const water = fade(Math.max(0, Math.min(1, (h - threshold) / 0.094)));
+      const i = (x + y * size) * 4;
+      out[i] = 255;
+      out[i + 1] = Math.round(217 - 193 * water);
+      out[i + 2] = Math.round(3 + 113 * water);
+      out[i + 3] = 255;
+    }
   return out;
 }
 
 // 12 m repeat in the municipal metre grid, shared by concrete and asphalt.
 // Local relief changes how the film breaks up around exposed aggregate.
 // The authored fracture mask is a representative detail, not a damage survey.
-export function pavementField(size,roughness,fractures){
-  const wet=rainField(size,.505);
-  const dry=new Uint8ClampedArray(wet.length);
-  const pigment=new Uint8ClampedArray(wet.length);
-  const paint=new Uint8ClampedArray(wet.length);
-  let state=91572;
-  for(let i=0;i<wet.length;i+=4){
-    const grit=(roughness[i]-196)/65;
-    const crack=fractures[i]/255;
-    const water=Math.max(0,Math.min(1,(wet[i+2]-3)/113-.17*grit-.34*crack));
-    const cavity=252-109*crack-36*Math.max(0,grit);
-    const aggregate=199+46*grit+22*crack;
+export function pavementField(size, roughness, fractures) {
+  const wet = rainField(size, 0.505);
+  const dry = new Uint8ClampedArray(wet.length);
+  const pigment = new Uint8ClampedArray(wet.length);
+  const paint = new Uint8ClampedArray(wet.length);
+  let state = 91572;
+  for (let i = 0; i < wet.length; i += 4) {
+    const grit = (roughness[i] - 196) / 65;
+    const crack = fractures[i] / 255;
+    const water = Math.max(0, Math.min(1, (wet[i + 2] - 3) / 113 - 0.17 * grit - 0.34 * crack));
+    const cavity = 252 - 109 * crack - 36 * Math.max(0, grit);
+    const aggregate = 199 + 46 * grit + 22 * crack;
     // Keep dry aggregate and standing water in separate specular regimes.
     // Blue is an artistic F0 control for the reduced planar pass.
-    dry[i]=wet[i]=cavity;
-    dry[i+1]=aggregate;
-    dry[i+2]=3;
-    wet[i+1]=Math.max(20,(162+41*grit)*(1-water)+24*water);
-    wet[i+2]=5+water*39;
-    const wear=(state=Math.imul(state,1664525)+1013904223>>>0)/4294967296;
-    const tone=Math.min(255,244-111*crack-49*grit-25*wear-12*water);
-    pigment[i]=pigment[i+1]=pigment[i+2]=tone;
+    dry[i] = wet[i] = cavity;
+    dry[i + 1] = aggregate;
+    dry[i + 2] = 3;
+    wet[i + 1] = Math.max(20, (162 + 41 * grit) * (1 - water) + 24 * water);
+    wet[i + 2] = 5 + water * 39;
+    const wear = (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
+    const tone = Math.min(255, 244 - 111 * crack - 49 * grit - 25 * wear - 12 * water);
+    pigment[i] = pigment[i + 1] = pigment[i + 2] = tone;
     // Speckled thermoplastic fragments follow the same cracks as the road.
-    const depth=Math.min(1,crack+Math.max(0,grit)*.7+(wear>.93 ? .64 : 0));
-    paint[i]=paint[i+1]=paint[i+2]=236-142*depth-27*wear;
-    dry[i+3]=pigment[i+3]=paint[i+3]=255;
+    const depth = Math.min(1, crack + Math.max(0, grit) * 0.7 + (wear > 0.93 ? 0.64 : 0));
+    paint[i] = paint[i + 1] = paint[i + 2] = 236 - 142 * depth - 27 * wear;
+    dry[i + 3] = pigment[i + 3] = paint[i + 3] = 255;
   }
-  return {wet,dry,pigment,paint};
+  return { wet, dry, pigment, paint };
 }

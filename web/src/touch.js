@@ -30,44 +30,77 @@ export function setupTouch(input, getMode) {
       <button data-key="ShiftLeft" data-show="car drone">Rápido</button>
     </div>`;
   document.body.appendChild(root);
-  const stick = root.querySelector('.stick'), knob = root.querySelector('.knob');
+  const stick = root.querySelector('.stick'),
+    knob = root.querySelector('.knob');
   const held = new Set();
   const press = (code, on) => {
-    if (on && !held.has(code)) { held.add(code); input.keys.add(code); }
-    if (!on && held.has(code)) { held.delete(code); input.keys.delete(code); }
+    if (on && !held.has(code)) {
+      held.add(code);
+      input.keys.add(code);
+    }
+    if (!on && held.has(code)) {
+      held.delete(code);
+      input.keys.delete(code);
+    }
   };
   // joystick: forward/back and left/right, pressed beyond a third of the radius
   let id = null;
   const R = 52;
   const move = (e) => {
     const r = stick.getBoundingClientRect();
-    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    let dx = e.clientX - (r.left + r.width / 2),
+      dy = e.clientY - (r.top + r.height / 2);
     const d = Math.hypot(dx, dy);
-    if (d > R) { dx *= R / d; dy *= R / d; }
+    if (d > R) {
+      dx *= R / d;
+      dy *= R / d;
+    }
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
     const t = R * 0.33;
-    press('KeyW', dy < -t); press('KeyS', dy > t);
-    press('KeyA', dx < -t); press('KeyD', dx > t);
+    press('KeyW', dy < -t);
+    press('KeyS', dy > t);
+    press('KeyA', dx < -t);
+    press('KeyD', dx > t);
   };
   const release = () => {
     id = null;
     knob.style.transform = '';
     for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD']) press(k, false);
   };
-  stick.addEventListener('pointerdown', (e) => { id = e.pointerId; stick.setPointerCapture(id); move(e); e.stopPropagation(); e.preventDefault(); });
-  stick.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
+  stick.addEventListener('pointerdown', (e) => {
+    id = e.pointerId;
+    stick.setPointerCapture(id);
+    move(e);
+    e.stopPropagation();
+    e.preventDefault();
+  });
+  stick.addEventListener('pointermove', (e) => {
+    if (e.pointerId === id) move(e);
+  });
   stick.addEventListener('pointerup', release);
   stick.addEventListener('pointercancel', release);
   for (const b of root.querySelectorAll('button')) {
     const code = b.dataset.key;
-    const on = (e) => { press(code, true); b.classList.add('on'); b.setPointerCapture(e.pointerId); e.stopPropagation(); e.preventDefault(); };
-    const off = () => { press(code, false); b.classList.remove('on'); };
+    const on = (e) => {
+      press(code, true);
+      b.classList.add('on');
+      b.setPointerCapture(e.pointerId);
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    const off = () => {
+      press(code, false);
+      b.classList.remove('on');
+    };
     b.addEventListener('pointerdown', on);
     b.addEventListener('pointerup', off);
     b.addEventListener('pointercancel', off);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   }
-  const sync = () => { root.dataset.mode = getMode(); requestAnimationFrame(sync); };
+  const sync = () => {
+    root.dataset.mode = getMode();
+    requestAnimationFrame(sync);
+  };
   sync();
   return root;
 }

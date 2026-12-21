@@ -1,287 +1,379 @@
-import {Yards} from './yards.js';
-import {SignBack} from './sign-back.js';
-import {Dunes} from './dunes.js';
-import {createExplore} from './explore.js';
-import {finishFacade} from './facade-pbr.js';
-import {finishGround,dampPaving} from './ground.js';
-import {installHero} from './hero.js';
-import {groundCoords} from './bounce.js';
-import {atmosphere} from './skyline.js';
-import {frontFinish} from './fronts.js';
-import {carFinish} from './sedan.js';
-import { SceneInstrumentation, WebGPUEngine, Scene, Vector3, Color3, FreeCamera, DirectionalLight,
-  ShadowGenerator, Texture, RawTexture, DynamicTexture, Mesh, VertexData, PBRMaterial,
-  FxaaPostProcess, HDRCubeTexture, SSRRenderingPipeline, Constants, ImageProcessingConfiguration } from '@babylonjs/core';
-import {rainfall} from './rain.js';
-import {daylight,grade} from './daylight.js';
-import {probe,sun,surface,casts} from './look.js';
+import { Yards } from './yards.js';
+import { SignBack } from './sign-back.js';
+import { Dunes } from './dunes.js';
+import { createExplore } from './explore.js';
+import { finishFacade } from './facade-pbr.js';
+import { finishGround, dampPaving } from './ground.js';
+import { installHero } from './hero.js';
+import { groundCoords } from './bounce.js';
+import { atmosphere } from './skyline.js';
+import { frontFinish } from './fronts.js';
+import { carFinish } from './sedan.js';
+import {
+  SceneInstrumentation,
+  WebGPUEngine,
+  Scene,
+  Vector3,
+  Color3,
+  FreeCamera,
+  DirectionalLight,
+  ShadowGenerator,
+  Texture,
+  RawTexture,
+  DynamicTexture,
+  Mesh,
+  VertexData,
+  PBRMaterial,
+  FxaaPostProcess,
+  HDRCubeTexture,
+  SSRRenderingPipeline,
+  Constants,
+  ImageProcessingConfiguration,
+} from '@babylonjs/core';
+import { rainfall } from './rain.js';
+import { daylight, grade } from './daylight.js';
+import { probe, sun, surface, casts } from './look.js';
 
-export async function prepareGPU(canvas,integral){
-  if(!navigator.gpu) throw Error('Este navegador no expone WebGPU. Usá un origen HTTPS o localhost y un navegador compatible.');
-  const engine=new WebGPUEngine(canvas,{antialias:true,adaptToDeviceRatio:false,
+export async function prepareGPU(canvas, integral) {
+  if (!navigator.gpu)
+    throw Error(
+      'Este navegador no expone WebGPU. Usá un origen HTTPS o localhost y un navegador compatible.'
+    );
+  const engine = new WebGPUEngine(canvas, {
+    antialias: true,
+    adaptToDeviceRatio: false,
     // Babylon filters requested features against the selected adapter.
-    ...(integral?{deviceDescriptor:{requiredFeatures:['timestamp-query']}}:{})});
+    ...(integral ? { deviceDescriptor: { requiredFeatures: ['timestamp-query'] } } : {}),
+  });
   await engine.initAsync();
-  if(!engine.isWebGPU) throw Error('WebGPU no disponible');
+  if (!engine.isWebGPU) throw Error('WebGPU no disponible');
   return engine;
 }
 
-export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={},prepared){
-  let {enhanced,graded,planar,integral}=settings;
-  const engine=prepared??await prepareGPU(canvas,integral);
-  const scene=new Scene(engine);
-  const instrumentation=new SceneInstrumentation(scene);
-  scene.useRightHandedSystem=true;
-  const camera=new FreeCamera('eye',new Vector3(0,2,8),scene);
-  camera.minZ=.14;
-  camera.maxZ=integral?950:380;
-  scene.activeCamera=camera;
-  scene.fogMode=Scene.FOGMODE_EXP2;
-  scene.fogDensity=.004;
-  scene.fogColor=new Color3(.66,.78,.9);
-  const pipeline=scene.imageProcessingConfiguration;
-  pipeline.toneMappingEnabled=true;
-  pipeline.toneMappingType=ImageProcessingConfiguration.TONEMAPPING_ACES;
-  pipeline.exposure=1;
-  const env=new HDRCubeTexture(probe,scene,128,false,true,false,true);
-  scene.environmentTexture=env;
-  scene.environmentIntensity=.68;
+export async function babylon(canvas, { groups, center, down, pilot }, ssr, settings = {}, prepared) {
+  let { enhanced, graded, planar, integral } = settings;
+  const engine = prepared ?? (await prepareGPU(canvas, integral));
+  const scene = new Scene(engine);
+  const instrumentation = new SceneInstrumentation(scene);
+  scene.useRightHandedSystem = true;
+  const camera = new FreeCamera('eye', new Vector3(0, 2, 8), scene);
+  camera.minZ = 0.14;
+  camera.maxZ = integral ? 950 : 380;
+  scene.activeCamera = camera;
+  scene.fogMode = Scene.FOGMODE_EXP2;
+  scene.fogDensity = 0.004;
+  scene.fogColor = new Color3(0.66, 0.78, 0.9);
+  const pipeline = scene.imageProcessingConfiguration;
+  pipeline.toneMappingEnabled = true;
+  pipeline.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+  pipeline.exposure = 1;
+  const env = new HDRCubeTexture(probe, scene, 128, false, true, false, true);
+  scene.environmentTexture = env;
+  scene.environmentIntensity = 0.68;
 
-  const light=new DirectionalLight('sun',Vector3.FromArray(sun).normalize().scale(-1),scene);
-  light.position=light.direction.scale(-105);
-  light.intensity=3.6;
-  light.diffuse=new Color3(1,.93,.83);
-  light.shadowFrustumSize=60;
-  light.shadowMinZ=1;
-  light.shadowMaxZ=210;
-  const shadow=new ShadowGenerator(2048,light);
-  shadow.usePercentageCloserFiltering=true;
-  shadow.bias=.00013;
-  shadow.normalBias=.014;
-  const cache=new Map();
-  function texture(src){
-    if(!cache.has(src)){
+  const light = new DirectionalLight('sun', Vector3.FromArray(sun).normalize().scale(-1), scene);
+  light.position = light.direction.scale(-105);
+  light.intensity = 3.6;
+  light.diffuse = new Color3(1, 0.93, 0.83);
+  light.shadowFrustumSize = 60;
+  light.shadowMinZ = 1;
+  light.shadowMaxZ = 210;
+  const shadow = new ShadowGenerator(2048, light);
+  shadow.usePercentageCloserFiltering = true;
+  shadow.bias = 0.00013;
+  shadow.normalBias = 0.014;
+  const cache = new Map();
+  function texture(src) {
+    if (!cache.has(src)) {
       let tex;
-      if(typeof src==='string') tex=new Texture(src,scene,false,true);
-      else if(src.data instanceof Uint8Array){
+      if (typeof src === 'string') tex = new Texture(src, scene, false, true);
+      else if (src.data instanceof Uint8Array) {
         // Preserve the exported RGBA bytes, orientation and tiled median UVs.
-        tex=RawTexture.CreateRGBATexture(src.data,src.width,src.height,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);
-        tex.gammaSpace=true;
-        tex.wrapU=tex.wrapV=Texture.WRAP_ADDRESSMODE;
-      }else {
-        tex=new DynamicTexture('atlas',{width:src.width,height:src.height},scene,true);
-        tex.getContext().drawImage(src,0,0);
+        tex = RawTexture.CreateRGBATexture(
+          src.data,
+          src.width,
+          src.height,
+          scene,
+          true,
+          false,
+          Texture.TRILINEAR_SAMPLINGMODE
+        );
+        tex.gammaSpace = true;
+        tex.wrapU = tex.wrapV = Texture.WRAP_ADDRESSMODE;
+      } else {
+        tex = new DynamicTexture('atlas', { width: src.width, height: src.height }, scene, true);
+        tex.getContext().drawImage(src, 0, 0);
         tex.update(true);
       }
-      tex.anisotropicFilteringLevel=8;
-      cache.set(src,tex);
+      tex.anisotropicFilteringLevel = 8;
+      cache.set(src, tex);
     }
     return cache.get(src);
   }
-  const roads=[],tiles=[],materials=new Map();
-  if(pilot){
-    pilot.rig=pilot.createRig(scene,pilot,texture);
-    pilot.actors=await pilot.createActors(scene,pilot.city,pilot.ground,pilot.props,pilot.signals,integral,pilot.start.shape);
+  const roads = [],
+    tiles = [],
+    materials = new Map();
+  if (pilot) {
+    pilot.rig = pilot.createRig(scene, pilot, texture);
+    pilot.actors = await pilot.createActors(
+      scene,
+      pilot.city,
+      pilot.ground,
+      pilot.props,
+      pilot.signals,
+      integral,
+      pilot.start.shape
+    );
     pilot.drive.setVehicles(pilot.actors.vehicles);
-    for(const mesh of scene.meshes){
-      if(!['More Buceo panels','npc-contact','npc-lamp'].includes(mesh.name))shadow.addShadowCaster(mesh);
+    for (const mesh of scene.meshes) {
+      if (!['More Buceo panels', 'npc-contact', 'npc-lamp'].includes(mesh.name)) shadow.addShadowCaster(mesh);
     }
   }
-  for(const g of groups){
-    const s=surface(g);
-    const streamed=integral&&!g.player&&g.kind!=='sky';
-    if(streamed){
-      if(!g.remoteOnly){
-        groundCoords(g,pilot.ground);
-        tiles.push({g,materials});
+  for (const g of groups) {
+    const s = surface(g);
+    const streamed = integral && !g.player && g.kind !== 'sky';
+    if (streamed) {
+      if (!g.remoteOnly) {
+        groundCoords(g, pilot.ground);
+        tiles.push({ g, materials });
       }
-      if(materials.has(g.kind))continue;
+      if (materials.has(g.kind)) continue;
     }
-    const mesh=streamed?null:new Mesh(g.kind,scene);
-    if(mesh){
-      const data=new VertexData();
-      data.positions=g.positions;data.indices=g.indices;data.normals=g.normals;
-      data.uvs=g.uv;data.colors=g.colors;
+    const mesh = streamed ? null : new Mesh(g.kind, scene);
+    if (mesh) {
+      const data = new VertexData();
+      data.positions = g.positions;
+      data.indices = g.indices;
+      data.normals = g.normals;
+      data.uvs = g.uv;
+      data.colors = g.colors;
       data.applyToMesh(mesh);
-      if(pilot){
-        if(g.player)pilot.rig.parent(mesh);
-        else if(g.kind!=='sky')tiles.push(mesh);
-        if(materials.has(g.kind)){
-          mesh.material=materials.get(g.kind);
-          mesh.receiveShadows=true;
-          if(casts(s)&&g.kind!=='shop-glass')shadow.addShadowCaster(mesh);
+      if (pilot) {
+        if (g.player) pilot.rig.parent(mesh);
+        else if (g.kind !== 'sky') tiles.push(mesh);
+        if (materials.has(g.kind)) {
+          mesh.material = materials.get(g.kind);
+          mesh.receiveShadows = true;
+          if (casts(s) && g.kind !== 'shop-glass') shadow.addShadowCaster(mesh);
           continue;
         }
       }
     }
-    const mat=new PBRMaterial(g.kind,scene);
-    materials.set(g.kind,mat);
-    if(mesh)mesh.material=mat;
-    mat.albedoColor=Color3.FromArray(s.tint);
-    mat.metallic=s.metallic;
-    mat.roughness=s.roughness;
-    mat.backFaceCulling=false;
-    if(g.kind==='distant-city')mat.zOffset=5;
+    const mat = new PBRMaterial(g.kind, scene);
+    materials.set(g.kind, mat);
+    if (mesh) mesh.material = mat;
+    mat.albedoColor = Color3.FromArray(s.tint);
+    mat.metallic = s.metallic;
+    mat.roughness = s.roughness;
+    mat.backFaceCulling = false;
+    if (g.kind === 'distant-city') mat.zOffset = 5;
     // Baked street albedo replaces the source scans entirely.
-    if(s.map&&!(integral&&(s.street||g.kind==='sidewalk')))mat.albedoTexture=texture(s.map);
+    if (s.map && !(integral && (s.street || g.kind === 'sidewalk'))) mat.albedoTexture = texture(s.map);
     // Elevation and frontage are measured in storeys and bays, beyond [0,1].
-    if(s.kind==='tower')mat.albedoTexture.wrapU=mat.albedoTexture.wrapV=Texture.WRAP_ADDRESSMODE;
-    if(s.kind==='contact'){
-      mat.albedoTexture.hasAlpha=true;
-      mat.useAlphaFromAlbedoTexture=true;
-      mat.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHABLEND;
-      mat.unlit=true;
+    if (s.kind === 'tower') mat.albedoTexture.wrapU = mat.albedoTexture.wrapV = Texture.WRAP_ADDRESSMODE;
+    if (s.kind === 'contact') {
+      mat.albedoTexture.hasAlpha = true;
+      mat.useAlphaFromAlbedoTexture = true;
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      mat.unlit = true;
       continue;
     }
-    if(s.kind.startsWith('atlas'))mat.zOffset=-1;
-    if(s.kind==='sky'){
-      mesh.applyFog=false;
-      mat.unlit=true;
+    if (s.kind.startsWith('atlas')) mat.zOffset = -1;
+    if (s.kind === 'sky') {
+      mesh.applyFog = false;
+      mat.unlit = true;
       continue;
     }
-    if(s.normal){
-      mat.bumpTexture=texture(s.normal);
-      mat.bumpTexture.level=s.street?.19:.48;
+    if (s.normal) {
+      mat.bumpTexture = texture(s.normal);
+      mat.bumpTexture.level = s.street ? 0.19 : 0.48;
     }
-    if(s.coat){mat.clearCoat.isEnabled=true;mat.clearCoat.roughness=.1;}
-    if(enhanced){
-      carFinish(mat,g.kind==='hub'?'alloy':g.kind);
-      if(pilot&&g.kind==='window'){
-        mat.roughness=.18;
-        mat.metallic=.44;
+    if (s.coat) {
+      mat.clearCoat.isEnabled = true;
+      mat.clearCoat.roughness = 0.1;
+    }
+    if (enhanced) {
+      carFinish(mat, g.kind === 'hub' ? 'alloy' : g.kind);
+      if (pilot && g.kind === 'window') {
+        mat.roughness = 0.18;
+        mat.metallic = 0.44;
       }
-      frontFinish(mat,g.kind);
+      frontFinish(mat, g.kind);
     }
-    if(s.alpha){mat.albedoTexture.hasAlpha=true;mat.transparencyMode=1;mat.alphaCutOff=.36;}
-    if(integral){
-      finishFacade(mat,g.kind,texture,g.map);
-      await finishGround(mat,g.kind,texture);
-      if(g.kind==='road-signs'||g.kind==='stop-plates')new SignBack(mat);
-      if(g.kind==='ground')new Yards(mat,texture);
-      if(g.kind==='sand')new Dunes(mat,texture);
-      if(g.kind==='sea'){
-        mat.albedoColor.set(.055,.156,.19);
-        mat.bumpTexture=texture('./textures/waternormals.jpg');
-        mat.bumpTexture.level=.24;
-        mat.roughness=.21;
-        mat.metallic=.32;
+    if (s.alpha) {
+      mat.albedoTexture.hasAlpha = true;
+      mat.transparencyMode = 1;
+      mat.alphaCutOff = 0.36;
+    }
+    if (integral) {
+      finishFacade(mat, g.kind, texture, g.map);
+      await finishGround(mat, g.kind, texture);
+      if (g.kind === 'road-signs' || g.kind === 'stop-plates') new SignBack(mat);
+      if (g.kind === 'ground') new Yards(mat, texture);
+      if (g.kind === 'sand') new Dunes(mat, texture);
+      if (g.kind === 'sea') {
+        mat.albedoColor.set(0.055, 0.156, 0.19);
+        mat.bumpTexture = texture('./textures/waternormals.jpg');
+        mat.bumpTexture.level = 0.24;
+        mat.roughness = 0.21;
+        mat.metallic = 0.32;
       }
     }
-    if(s.street){
-      if(pilot)mat.directIntensity=.69;
-      roads.push({mat,s});
+    if (s.street) {
+      if (pilot) mat.directIntensity = 0.69;
+      roads.push({ mat, s });
     }
-    if(streamed)continue;
-    mesh.receiveShadows=true;
-    if(casts(s)&&g.kind!=='shop-glass')shadow.addShadowCaster(mesh);
+    if (streamed) continue;
+    mesh.receiveShadows = true;
+    if (casts(s) && g.kind !== 'shop-glass') shadow.addShadowCaster(mesh);
   }
-  if(integral)await installHero(scene,pilot,shadow);
-  const rain=enhanced?rainfall(scene,roads,center,down,texture,pilot):null;
-  let wet=true,ao;
-  if(enhanced){
-    ao=daylight(scene,camera,light,shadow,integral);
-    grade(pipeline,graded);
+  if (integral) await installHero(scene, pilot, shadow);
+  const rain = enhanced ? rainfall(scene, roads, center, down, texture, pilot) : null;
+  let wet = true,
+    ao;
+  if (enhanced) {
+    ao = daylight(scene, camera, light, shadow, integral);
+    grade(pipeline, graded);
   }
-  if(pilot){
-    scene.fogDensity=.0048;
-    light.shadowFrustumSize=63;
-    light.intensity=4.65;
-    shadow.normalBias=.014;
-    shadow.bias=.00011;
-    shadow.filteringQuality=ShadowGenerator.QUALITY_MEDIUM;
-    scene.environmentIntensity=.82;
-    if(integral){
-      pilot.scene=scene;
-      pilot.explore=createExplore({scene,drive:pilot.drive,ground:pilot.ground,city:pilot.city,canvas,shadow});
+  if (pilot) {
+    scene.fogDensity = 0.0048;
+    light.shadowFrustumSize = 63;
+    light.intensity = 4.65;
+    shadow.normalBias = 0.014;
+    shadow.bias = 0.00011;
+    shadow.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
+    scene.environmentIntensity = 0.82;
+    if (integral) {
+      pilot.scene = scene;
+      pilot.explore = createExplore({
+        scene,
+        drive: pilot.drive,
+        ground: pilot.ground,
+        city: pilot.city,
+        canvas,
+        shadow,
+      });
     }
-    pilot.view=pilot.visibility(scene,tiles,shadow,pilot.mirror,integral);
-    if(pilot.city.tiles)pilot.view.connect(pilot.city.tiles,g=>{
-      groundCoords(g,pilot.ground);
-      return {g,materials};
-    });
-    pilot.light=light;
+    pilot.view = pilot.visibility(scene, tiles, shadow, pilot.mirror, integral);
+    if (pilot.city.tiles)
+      pilot.view.connect(pilot.city.tiles, (g) => {
+        groundCoords(g, pilot.ground);
+        return { g, materials };
+      });
+    pilot.light = light;
     pilot.update(0);
     await pilot.view.ready?.();
   }
-  const reflection=new SSRRenderingPipeline('Rivera',scene,[camera],false,Constants.TEXTURETYPE_HALF_FLOAT);
-  if(!reflection.isSupported)throw Error('El adaptador no admite SSR');
-  reflection.maxDistance=65;
-  reflection.maxSteps=pilot?146:220;
-  reflection.step=3;
-  reflection.thickness=.26;
-  reflection.enableSmoothReflections=true;
-  reflection.reflectivityThreshold=.045;
+  const reflection = new SSRRenderingPipeline(
+    'Rivera',
+    scene,
+    [camera],
+    false,
+    Constants.TEXTURETYPE_HALF_FLOAT
+  );
+  if (!reflection.isSupported) throw Error('El adaptador no admite SSR');
+  reflection.maxDistance = 65;
+  reflection.maxSteps = pilot ? 146 : 220;
+  reflection.step = 3;
+  reflection.thickness = 0.26;
+  reflection.enableSmoothReflections = true;
+  reflection.reflectivityThreshold = 0.045;
   // Keep the planar road pass dominant. Restrict screen-space hits to
   // higher reflectance surfaces to avoid tracing the paint into the lane.
-  const gain=integral?.31:1.35;
-  reflection.strength=ssr?gain:0;
-  reflection.useFresnel=true;
-  reflection.blurDispersionStrength=.019;
-  reflection.reflectionSpecularFalloffExponent=.82;
-  if(integral){
-    reflection.maxSteps=128;
-    reflection.reflectivityThreshold=.145;
-    reflection.thickness=.082;
-    reflection.step=2;
-    reflection.blurDispersionStrength=.013;
-    pilot.sky=atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao,reflection);
-  }else new FxaaPostProcess('AA',1,camera);
-  function setPose({eye,aim,fov}){
+  const gain = integral ? 0.31 : 1.35;
+  reflection.strength = ssr ? gain : 0;
+  reflection.useFresnel = true;
+  reflection.blurDispersionStrength = 0.019;
+  reflection.reflectionSpecularFalloffExponent = 0.82;
+  if (integral) {
+    reflection.maxSteps = 128;
+    reflection.reflectivityThreshold = 0.145;
+    reflection.thickness = 0.082;
+    reflection.step = 2;
+    reflection.blurDispersionStrength = 0.013;
+    pilot.sky = atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection);
+  } else new FxaaPostProcess('AA', 1, camera);
+  function setPose({ eye, aim, fov }) {
     camera.position.copyFromFloats(...eye);
     camera.setTarget(Vector3.FromArray(aim));
-    camera.fov=fov;
+    camera.fov = fov;
   }
-  function draw(){
+  function draw() {
     engine.beginFrame();
     scene.render();
     engine.endFrame();
   }
   return {
-    hour:h=>pilot.sky?.hour(h),
-    gpu(value){
-      if(!engine.getCaps().timerQuery)return null;
+    hour: (h) => pilot.sky?.hour(h),
+    gpu(value) {
+      if (!engine.getCaps().timerQuery) return null;
       engine.captureGPUFrameTime(value);
-      return value?engine.getGPUFrameTimeCounter():null;
+      return value ? engine.getGPUFrameTimeCounter() : null;
     },
-    resolution(fixed,w=1920,h=1080){
-      if(fixed)engine.setSize(w,h);
+    resolution(fixed, w = 1920, h = 1080) {
+      if (fixed) engine.setSize(w, h);
       else engine.resize();
     },
-    style(options){
-      reflection.strength=options.ssr?gain:0;
+    style(options) {
+      reflection.strength = options.ssr ? gain : 0;
       pilot.sky.apply(options);
     },
-    name:integral?'Babylon integral · WebGPU':pilot?'Babylon v3 · WebGPU':enhanced?'Babylon v2 · WebGPU':'Babylon.js · WebGPU',
-    setPose,draw,
-    calls:()=>instrumentation.drawCallsCounter.current,
-    grade:on=>grade(pipeline,on),
-    resize:()=>engine.resize(),
-    ssr:on=>{reflection.strength=on?gain:0;},
-    stats:()=>({...(integral?{heroTriangles:pilot.hero.triangles,meshCount:scene.meshes.length,
-      textures:scene.textures.length,lights:scene.lights.length}:{}),webgpu:engine.isWebGPU,ssr:reflection.isReady()&&reflection.strength>0,
-      planar:!!(rain&&wet&&planar),indices:scene.getActiveIndices(),width:engine.getRenderWidth(),height:engine.getRenderHeight()}),
-    planar(on){planar=on;rain(wet,on);},
-    wet(on){
-      wet=on;
-      if(integral)dampPaving(materials,on);
-      if(rain)return rain(on,planar);
-      for(const {mat,s} of roads){
-        mat.roughness=on?s.roughness:.89;
-        mat.metallic=on?s.metallic:.01;
-        mat.bumpTexture.level=on ? .19 : .62;
+    name: integral
+      ? 'Babylon integral · WebGPU'
+      : pilot
+        ? 'Babylon v3 · WebGPU'
+        : enhanced
+          ? 'Babylon v2 · WebGPU'
+          : 'Babylon.js · WebGPU',
+    setPose,
+    draw,
+    calls: () => instrumentation.drawCallsCounter.current,
+    grade: (on) => grade(pipeline, on),
+    resize: () => engine.resize(),
+    ssr: (on) => {
+      reflection.strength = on ? gain : 0;
+    },
+    stats: () => ({
+      ...(integral
+        ? {
+            heroTriangles: pilot.hero.triangles,
+            meshCount: scene.meshes.length,
+            textures: scene.textures.length,
+            lights: scene.lights.length,
+          }
+        : {}),
+      webgpu: engine.isWebGPU,
+      ssr: reflection.isReady() && reflection.strength > 0,
+      planar: !!(rain && wet && planar),
+      indices: scene.getActiveIndices(),
+      width: engine.getRenderWidth(),
+      height: engine.getRenderHeight(),
+    }),
+    planar(on) {
+      planar = on;
+      rain(wet, on);
+    },
+    wet(on) {
+      wet = on;
+      if (integral) dampPaving(materials, on);
+      if (rain) return rain(on, planar);
+      for (const { mat, s } of roads) {
+        mat.roughness = on ? s.roughness : 0.89;
+        mat.metallic = on ? s.metallic : 0.01;
+        mat.bumpTexture.level = on ? 0.19 : 0.62;
       }
     },
-    async present(){
+    async present() {
       await scene.whenReadyAsync();
-      for(let k=0;k<36;k++){
+      for (let k = 0; k < 36; k++) {
         draw();
-        await new Promise(r=>requestAnimationFrame(r));
-        if(k>=2&&scene.isReady()&&(!reflection.isEnabled||reflection.isReady())){
-          if(enhanced&&!pilot)shadow.getShadowMap().refreshRate=0;
+        await new Promise((r) => requestAnimationFrame(r));
+        if (k >= 2 && scene.isReady() && (!reflection.isEnabled || reflection.isReady())) {
+          if (enhanced && !pilot) shadow.getShadowMap().refreshRate = 0;
           return;
         }
       }
       throw Error('El motor no completó los materiales o SSR.');
-    }
+    },
   };
 }

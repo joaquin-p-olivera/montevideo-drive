@@ -7,7 +7,7 @@ import { createDrive } from '../src/rapier-drive.mjs';
 await RAPIER.init();
 
 const vehicles = ['van', 'suv', 'sedan', 'hatch'];
-const axles = new Map(vehicles.map(name => [name, buildCarModel(name).axles]));
+const axles = new Map(vehicles.map((name) => [name, buildCarModel(name).axles]));
 function run(vehicle, steerIn, ground = { heightAt: () => 0 }, fps = 60) {
   const drive = createDrive(RAPIER, ground, axles.get(vehicle) ?? axles.get('sedan'), vehicle);
   let state = { x: 0, y: 0, heading: 0, v: 6, steer: 0 };
@@ -45,7 +45,7 @@ test('steering response and turn increase from van to hatch at any frame rate', 
 test('different suspensions return to the same ride height after a step', () => {
   const heights = new Set();
   for (const vehicle of vehicles) {
-    const frames = run(vehicle, 0, { heightAt: x => x >= 4 ? 0.1 : 0 });
+    const frames = run(vehicle, 0, { heightAt: (x) => (x >= 4 ? 0.1 : 0) });
     heights.add(frames[30].suspensionZ);
     const end = frames.at(-1);
     assert.equal(end.contacts, 4);

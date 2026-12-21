@@ -4,13 +4,17 @@ import { TextureUtils } from 'three';
 // For regular cube textures Three stores the base separately from manual mips.
 export function estimateTexture(texture) {
   const image = texture.isCubeTexture ? texture.image?.[0] : texture.image;
-  let width = image?.width, height = image?.height, depth = image?.depth ?? 1;
-  if (![width, height, depth].every(n => Number.isSafeInteger(n) && n > 0)) return null;
+  let width = image?.width,
+    height = image?.height,
+    depth = image?.depth ?? 1;
+  if (![width, height, depth].every((n) => Number.isSafeInteger(n) && n > 0)) return null;
   const faces = texture.isCubeTexture ? 6 : 1;
   const manual = texture.isCompressedCubeTexture ? image.mipmaps : texture.mipmaps;
   const levels = manual.length
     ? manual.length + (texture.isCubeTexture && !texture.isCompressedCubeTexture ? 1 : 0)
-    : texture.generateMipmaps ? 1 + Math.floor(Math.log2(Math.max(width, height))) : 1;
+    : texture.generateMipmaps
+      ? 1 + Math.floor(Math.log2(Math.max(width, height)))
+      : 1;
 
   let bytes = 0;
   try {
@@ -30,8 +34,14 @@ export function estimateTexture(texture) {
 // Single inventory snapshot, not a per-frame GPU allocation measurement.
 // Include offscreen meshes because hiding objects does not release their storage.
 export function sceneBudget(scene) {
-  const geometries = new Set(), buffers = new Set(), textures = new Set(), materials = new Set();
-  let geometryBytes = 0, textureBytes = 0, triangles = 0, unknownTextures = 0;
+  const geometries = new Set(),
+    buffers = new Set(),
+    textures = new Set(),
+    materials = new Set();
+  let geometryBytes = 0,
+    textureBytes = 0,
+    triangles = 0,
+    unknownTextures = 0;
   function buffer(attribute) {
     const storage = attribute?.isInterleavedBufferAttribute ? attribute.data : attribute;
     if (!storage?.array || buffers.has(storage)) return;
@@ -56,7 +66,7 @@ export function sceneBudget(scene) {
   }
   texture(scene.environment);
   texture(scene.background);
-  scene.traverse(object => {
+  scene.traverse((object) => {
     const geometry = object.geometry;
     if (geometry && !geometries.has(geometry)) {
       geometries.add(geometry);
@@ -75,6 +85,12 @@ export function sceneBudget(scene) {
     if (Array.isArray(object.material)) object.material.forEach(material);
     else material(object.material);
   });
-  return { geometryBytes, textureBytes, triangles, unknownTextures,
-    geometries: geometries.size, textures: textures.size };
+  return {
+    geometryBytes,
+    textureBytes,
+    triangles,
+    unknownTextures,
+    geometries: geometries.size,
+    textures: textures.size,
+  };
 }

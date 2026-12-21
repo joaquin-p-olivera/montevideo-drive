@@ -1,7 +1,9 @@
 // Each graph edge gets a stable integer. Its low bit encodes travel direction.
 // No object identity crosses the WASM boundary.
 export async function wasmLeaders(bytes) {
-  const { instance: { exports: api } } = await WebAssembly.instantiate(bytes);
+  const {
+    instance: { exports: api },
+  } = await WebAssembly.instantiate(bytes);
   const capacity = api.capacity();
   const memory = api.memory.buffer;
   const lanes = new Uint32Array(memory, api.lanes(), capacity);

@@ -7,17 +7,25 @@ import { SceneGTAOPass } from '../src/normal-pass.js';
 // Exercise the installed GTAOPass, with just the transform part of the
 // WebGLRenderer contract. Ignore its four screen-space quad draws.
 function fixture(Pass, draw) {
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
-  const group = new THREE.Group(), child = new THREE.Object3D();
-  const card = new THREE.Object3D(), off = new THREE.Object3D();
+  const scene = new THREE.Scene(),
+    camera = new THREE.PerspectiveCamera();
+  const group = new THREE.Group(),
+    child = new THREE.Object3D();
+  const card = new THREE.Object3D(),
+    off = new THREE.Object3D();
   card.userData.noAO = off.userData.noAO = true;
   off.visible = false;
   scene.add(group, card, off);
   group.add(child);
   const pass = new Pass(scene, camera, 8, 8);
   const renderer = {
-    getClearColor() {}, getClearAlpha() {}, setClearColor() {}, setClearAlpha() {},
-    setRenderTarget() {}, clear() {}, shadowMap: { autoUpdate: true },
+    getClearColor() {},
+    getClearAlpha() {},
+    setClearColor() {},
+    setClearAlpha() {},
+    setRenderTarget() {},
+    clear() {},
+    shadowMap: { autoUpdate: true },
     render(object, view) {
       if (object !== scene) return;
       if (object.matrixWorldAutoUpdate) object.updateMatrixWorld();
@@ -25,13 +33,13 @@ function fixture(Pass, draw) {
       if (object.overrideMaterial === pass.normalMaterial) draw();
     },
   };
-  return {scene, camera, group, child, card, off, pass, renderer};
+  return { scene, camera, group, child, card, off, pass, renderer };
 }
 
-test('normals keep the current moving transforms with one graph and camera update per frame', t => {
+test('normals keep the current moving transforms with one graph and camera update per frame', (t) => {
   for (const Pass of [GTAOPass, SceneGTAOPass]) {
     const normalViews = [];
-    const {scene, camera, group, child, card, off, pass, renderer} = fixture(Pass, () => {
+    const { scene, camera, group, child, card, off, pass, renderer } = fixture(Pass, () => {
       normalViews.push([child.matrixWorld.elements[12], camera.matrixWorldInverse.elements[13]]);
       if (Pass === SceneGTAOPass) {
         assert.equal(card.visible, false);
@@ -49,7 +57,11 @@ test('normals keep the current moving transforms with one graph and camera updat
       pass.render(renderer, {}, {});
       assert.ok(card.visible && !off.visible && renderer.shadowMap.autoUpdate);
     }
-    assert.deepEqual(normalViews, [[3,-5],[6,-10],[9,-15]]);
+    assert.deepEqual(normalViews, [
+      [3, -5],
+      [6, -10],
+      [9, -15],
+    ]);
     for (const method of [graph, eye]) {
       assert.equal(method.mock.callCount(), Pass === SceneGTAOPass ? 3 : 6);
     }
@@ -58,7 +70,7 @@ test('normals keep the current moving transforms with one graph and camera updat
 });
 
 test('an interrupted normal draw restores the caller’s flags and visible cards', () => {
-  const {scene, camera, card, off, pass, renderer} = fixture(SceneGTAOPass, () => {
+  const { scene, camera, card, off, pass, renderer } = fixture(SceneGTAOPass, () => {
     throw new Error('draw interrupted');
   });
   camera.matrixWorldAutoUpdate = false;
@@ -73,19 +85,32 @@ test('an interrupted normal draw restores the caller’s flags and visible cards
 });
 
 test('only Ultra shares the horizon fade with its outer eight Poisson taps', () => {
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
-  for (const [samples, rings] of [[16, 3], [32, 2], [32, 3]]) {
-    const pass = new SceneGTAOPass(scene, camera, 8, 8, undefined,
-      {samples}, {samples: 24, rings, radius: 5});
-    const filter = pass.pdMaterial, version = filter.version;
+  const scene = new THREE.Scene(),
+    camera = new THREE.PerspectiveCamera();
+  for (const [samples, rings] of [
+    [16, 3],
+    [32, 2],
+    [32, 3],
+  ]) {
+    const pass = new SceneGTAOPass(
+      scene,
+      camera,
+      8,
+      8,
+      undefined,
+      { samples },
+      { samples: 24, rings, radius: 5 }
+    );
+    const filter = pass.pdMaterial,
+      version = filter.version;
     const pressure = filter.uniforms.uHorizonPressure;
     if (samples === 32 && rings === 3) {
       assert.equal(pressure, pass.gtaoMaterial.uniforms.uHorizonPressure);
       assert.match(filter.fragmentShader, /smoothstep\(18\.0, 42\.0, -viewPos\.z\)/);
       assert.match(filter.fragmentShader, /if \(i >= 16 && outer <= 0\.0\) break;/);
       assert.match(filter.fragmentShader, /totalWeight \+= fade \* weight;/);
-      pass.setPressure(true, .03);
-      assert.equal(pressure.value, .03);
+      pass.setPressure(true, 0.03);
+      assert.equal(pressure.value, 0.03);
       pass.setPressure(true, 0, true);
       assert.equal(pressure.value, 1);
       pass.setPressure(false, 0, true);

@@ -1,7 +1,7 @@
 // The inventory and both LODs already agree on the five fork IDs and the
 // centre of each leaf spray. Shape the crown around those limbs instead of
 // rounding everything off at the surveyed radius. No new meshes or passes.
-const scaffold = /* glsl */`
+const scaffold = /* glsl */ `
   // Use the same root phase as canopy.js. Open a gap on the shorter side
   // of each fork. Keep the lower leaders clear of the street even on a
   // heavily pruned tree. Do this *before* adding the world-space wind.
@@ -36,14 +36,14 @@ const scaffold = /* glsl */`
   transformed.xz /= max(1.,length(transformed.xz));
 `;
 
-const sprayNormals = /* glsl */`
+const sprayNormals = /* glsl */ `
   #include <beginnormal_vertex>
   // Light each spray as a little volume. Its lower leaves turn down and
   // the upper leaves face the sky, independent of the card's orientation.
   objectNormal = normalize(.7*objectNormal+1.85*(position-spray.xyz)+vec3(0.,.17,0.));
 `;
 
-const pigment = /* glsl */`
+const pigment = /* glsl */ `
   #include <roughnessmap_fragment>
   // Scan colour x inventory tint x fork colour can push summer foliage
   // almost to pure green. Keep some blue skylight in the dark waxy leaves.
@@ -54,38 +54,41 @@ const pigment = /* glsl */`
 `;
 
 function grow(material, depth) {
-  const previous=material.onBeforeCompile;
-  const key=material.customProgramCacheKey();
-  material.customProgramCacheKey=()=>key+'|scene-forks';
-  material.onBeforeCompile=(shader,renderer)=>{
-    previous.call(material,shader,renderer);
-    const wind='float gust=';
-    if(!shader.vertexShader.includes(wind)) throw Error('Missing canopy wind stage');
-    shader.vertexShader=shader.vertexShader.replace(wind,scaffold+'\n'+wind);
-    if(depth) return;
-    shader.vertexShader=shader.vertexShader.replace('#include <beginnormal_vertex>',sprayNormals);
+  const previous = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => key + '|scene-forks';
+  material.onBeforeCompile = (shader, renderer) => {
+    previous.call(material, shader, renderer);
+    const wind = 'float gust=';
+    if (!shader.vertexShader.includes(wind)) throw Error('Missing canopy wind stage');
+    shader.vertexShader = shader.vertexShader.replace(wind, scaffold + '\n' + wind);
+    if (depth) return;
+    shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', sprayNormals);
     // A card's winding has no relation to the radial leaf normals.
     // Keep the outward normal on both faces for the existing shadowed
     // transmission term. Avoid a lighting pop when the camera crosses it.
-    shader.fragmentShader=shader.fragmentShader
-      .replace('#include <normal_fragment_maps>',`
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <normal_fragment_maps>',
+        `
         #include <normal_fragment_maps>
         #ifdef DOUBLE_SIDED
           normal*=faceDirection;
         #endif
-      `)
-      .replace('#include <roughnessmap_fragment>',pigment);
+      `
+      )
+      .replace('#include <roughnessmap_fragment>', pigment);
   };
-  material.needsUpdate=true;
+  material.needsUpdate = true;
 }
 
-export async function treeStudy({scene}) {
-  const seen=new Set();
-  scene.traverse(mesh=>{
-    if(mesh.name!=='tree-crowns' || !mesh.userData.instanceLOD?.near) return;
-    if(seen.has(mesh.material)) return;
+export async function treeStudy({ scene }) {
+  const seen = new Set();
+  scene.traverse((mesh) => {
+    if (mesh.name !== 'tree-crowns' || !mesh.userData.instanceLOD?.near) return;
+    if (seen.has(mesh.material)) return;
     seen.add(mesh.material);
-    grow(mesh.material,false);
-    grow(mesh.customDepthMaterial,true);
+    grow(mesh.material, false);
+    grow(mesh.customDepthMaterial, true);
   });
 }

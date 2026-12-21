@@ -11,11 +11,7 @@ const gpu = mode.startsWith('gpu');
 async function run() {
   const r = new Renderer({ antialias: false });
   if (r.init) await r.init();
-  const backend = r.backend?.isWebGPUBackend
-    ? 'WebGPU'
-    : r.isWebGLRenderer
-      ? 'WebGLRenderer'
-      : 'fallback';
+  const backend = r.backend?.isWebGPUBackend ? 'WebGPU' : r.isWebGLRenderer ? 'WebGLRenderer' : 'fallback';
   const cam = new T.PerspectiveCamera(60, 640 / 360, 0.3, 1500);
   cam.position.set(-80, 19, -179);
   cam.lookAt(-90, 20, -191);
@@ -26,9 +22,10 @@ async function run() {
   const sun = new T.DirectionalLight(0xfff6ea, 2.4);
   sun.position.set(2, 3, -1);
   scene.add(sun, new T.HemisphereLight(0xfffffe, 0x968678, 1.5));
-  const city=await loadCity('./assets');
-  const ground=new Ground(city),a=city.arrays;
-  ground.roadAt=roadSampler(a);
+  const city = await loadCity('./assets');
+  const ground = new Ground(city),
+    a = city.arrays;
+  ground.roadAt = roadSampler(a);
   let tris = 0,
     patched = 0;
   for (let [key, idx, tex, color] of [
@@ -56,13 +53,11 @@ async function run() {
       if (tex && mode.endsWith('-patch'))
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <map_fragment>',
-          '#include <map_fragment>\n diffuseColor.rgb *= vec3(.56,.77,.95);',
+          '#include <map_fragment>\n diffuseColor.rgb *= vec3(.56,.77,.95);'
         );
     };
     if (tex) {
-      const t = await new T.TextureLoader().loadAsync(
-        './textures/' + tex + '_diff_1k.jpg',
-      );
+      const t = await new T.TextureLoader().loadAsync('./textures/' + tex + '_diff_1k.jpg');
       t.colorSpace = T.SRGBColorSpace;
       t.wrapS = t.wrapT = T.RepeatWrapping;
       m.map = t;
@@ -76,31 +71,44 @@ async function run() {
   // Compare the same local transforms and actual fleet/crown geometry.
   // Keep both paths on stock materials. The wind, plate atlas and contact
   // shader need a separate TSL port, so omit those parts on both sides.
-  const props=await (await fetch('./assets/props.json')).json();
-  const nearby=([x,y])=>Math.hypot(x-cam.position.x,y+cam.position.z)<70;
-  const cars=orientParked(props.cars,props.network).filter(nearby);
-  const trees=pruneTrees(props.trees).filter(nearby);
-  const detail=await treeTextures();
-  if(!detail.bark?.normalMap || !detail.foliage.ash) throw Error('Missing street tree textures');
-  const groups=[
-    ...buildTrees(trees,props.species,detail),
-    ...buildParkedCars(cars,await loadCarModels(),props.stops,ground)
+  const props = await (await fetch('./assets/props.json')).json();
+  const nearby = ([x, y]) => Math.hypot(x - cam.position.x, y + cam.position.z) < 70;
+  const cars = orientParked(props.cars, props.network).filter(nearby);
+  const trees = pruneTrees(props.trees).filter(nearby);
+  const detail = await treeTextures();
+  if (!detail.bark?.normalMap || !detail.foliage.ash) throw Error('Missing street tree textures');
+  const groups = [
+    ...buildTrees(trees, props.species, detail),
+    ...buildParkedCars(cars, await loadCarModels(), props.stops, ground),
   ];
   for (const source of groups) {
-    const m=source.material;
-    if (!source.userData.instanceLOD?.near || !source.count ||
-        m===carMaterials.plate || m===carMaterials.contact) continue;
-    const material=new Material({
-      normalMap:m.normalMap, roughnessMap:m.roughnessMap, aoMap:m.aoMap,
-      normalScale:m.normalScale, aoMapIntensity:m.aoMapIntensity,
-      map:m.map, color:m.color, vertexColors:m.vertexColors, side:m.side,
-      alphaTest:m.alphaTest, metalness:m.metalness, roughness:m.roughness,
+    const m = source.material;
+    if (
+      !source.userData.instanceLOD?.near ||
+      !source.count ||
+      m === carMaterials.plate ||
+      m === carMaterials.contact
+    )
+      continue;
+    const material = new Material({
+      normalMap: m.normalMap,
+      roughnessMap: m.roughnessMap,
+      aoMap: m.aoMap,
+      normalScale: m.normalScale,
+      aoMapIntensity: m.aoMapIntensity,
+      map: m.map,
+      color: m.color,
+      vertexColors: m.vertexColors,
+      side: m.side,
+      alphaTest: m.alphaTest,
+      metalness: m.metalness,
+      roughness: m.roughness,
     });
-    const mesh=new T.InstancedMesh(source.geometry,material,source.count);
+    const mesh = new T.InstancedMesh(source.geometry, material, source.count);
     mesh.instanceMatrix.copy(source.instanceMatrix);
-    mesh.instanceColor=source.instanceColor?.clone() ?? null;
-    const g=source.geometry;
-    tris+=source.count*(g.index?.count ?? g.attributes.position.count)/3;
+    mesh.instanceColor = source.instanceColor?.clone() ?? null;
+    const g = source.geometry;
+    tris += (source.count * (g.index?.count ?? g.attributes.position.count)) / 3;
     scene.add(mesh);
   }
   const rt = new Target(640, 360, {
@@ -115,7 +123,9 @@ async function run() {
     : await r.readRenderTargetPixelsAsync(rt, 0, 0, 640, 360);
   window.result = {
     backend,
-    tris, trees:trees.length, cars:cars.length,
+    tris,
+    trees: trees.length,
+    cars: cars.length,
     patched,
     adapter: r.backend?.device?.adapterInfo?.architecture,
   };

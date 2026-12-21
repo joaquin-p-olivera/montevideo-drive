@@ -6,12 +6,16 @@ const ROUTE_MS = 30000;
 function summarize(intervals, seconds) {
   intervals.sort((a, b) => a - b);
   const frames = intervals.length;
-  const percentile = p => intervals[Math.ceil(p * frames) - 1];
+  const percentile = (p) => intervals[Math.ceil(p * frames) - 1];
   return {
-    fps: frames / seconds, frames, seconds,
-    p95Ms: percentile(.95), p99Ms: percentile(.99), maxMs: intervals.at(-1),
-    over35Pct: 100 * intervals.filter(ms => ms > 35).length / frames,
-    stalls70: intervals.filter(ms => ms >= 70).length,
+    fps: frames / seconds,
+    frames,
+    seconds,
+    p95Ms: percentile(0.95),
+    p99Ms: percentile(0.99),
+    maxMs: intervals.at(-1),
+    over35Pct: (100 * intervals.filter((ms) => ms > 35).length) / frames,
+    stalls70: intervals.filter((ms) => ms >= 70).length,
   };
 }
 
@@ -21,9 +25,15 @@ export async function benchmark({ render, signal, laps = 1, onLap, gpu, onProgre
   if (!Number.isInteger(laps) || laps < 1 || laps > 30) throw RangeError('Cantidad de vueltas inválida');
   const duration = ROUTE_MS * laps;
   return new Promise((resolve, reject) => {
-    const intervals = [], splits = [];
-    let firstFrame = 0, lapStart = 0;
-    let warmupStart, start, previous, request, done = false;
+    const intervals = [],
+      splits = [];
+    let firstFrame = 0,
+      lapStart = 0;
+    let warmupStart,
+      start,
+      previous,
+      request,
+      done = false;
 
     function cleanup() {
       done = true;
@@ -46,7 +56,7 @@ export async function benchmark({ render, signal, laps = 1, onLap, gpu, onProgre
         warmupStart ??= now;
         const warmup = now - warmupStart;
         if (warmup < WARMUP_MS) {
-          render(warmup / WARMUP_MS * ROUTE_MS / 1000);
+          render(((warmup / WARMUP_MS) * ROUTE_MS) / 1000);
           onProgress(warmup / (WARMUP_MS + duration));
         } else {
           start ??= now;
@@ -56,8 +66,10 @@ export async function benchmark({ render, signal, laps = 1, onLap, gpu, onProgre
           // Include the entire interval that crosses the finish, even if it
           // contains a stall. Don't render a frame with no following sample.
           if (laps > 1 && elapsed >= (splits.length + 1) * ROUTE_MS) {
-            splits.push({...summarize(intervals.slice(firstFrame), (elapsed-lapStart)/1000),
-              ...onLap?.()});
+            splits.push({
+              ...summarize(intervals.slice(firstFrame), (elapsed - lapStart) / 1000),
+              ...onLap?.(),
+            });
             firstFrame = intervals.length;
             lapStart = elapsed;
           }
@@ -70,8 +82,11 @@ export async function benchmark({ render, signal, laps = 1, onLap, gpu, onProgre
             return;
           }
           gpu?.begin();
-          try { render((elapsed % ROUTE_MS) / 1000); }
-          finally { gpu?.end(); }
+          try {
+            render((elapsed % ROUTE_MS) / 1000);
+          } finally {
+            gpu?.end();
+          }
           onProgress((WARMUP_MS + elapsed) / (WARMUP_MS + duration));
         }
         if (!done) request = requestAnimationFrame(tick);

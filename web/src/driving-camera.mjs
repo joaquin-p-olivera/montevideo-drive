@@ -4,14 +4,17 @@
 function safeDistance(ground, x, y, z, c, s, distance, height) {
   const steps = Math.ceil(distance / 0.25);
   for (let i = 1; i <= steps; i++) {
-    const d = distance * i / steps;
-    const px = x - c * d, py = y - s * d;
-    const ray = z + 1.2 + (height - 1.2) * d / distance;
+    const d = (distance * i) / steps;
+    const px = x - c * d,
+      py = y - s * d;
+    const ray = z + 1.2 + ((height - 1.2) * d) / distance;
     // Leave room for the near plane alongside a wall and at corners.
-    if (ground.roofAt(px, py) > ray - 0.4 ||
-        ground.roofAt(px - 0.4 * s, py + 0.4 * c) > ray - 0.4 ||
-        ground.roofAt(px + 0.4 * s, py - 0.4 * c) > ray - 0.4 ||
-        ground.heightAt(px, py) > ray - 0.5) {
+    if (
+      ground.roofAt(px, py) > ray - 0.4 ||
+      ground.roofAt(px - 0.4 * s, py + 0.4 * c) > ray - 0.4 ||
+      ground.roofAt(px + 0.4 * s, py - 0.4 * c) > ray - 0.4 ||
+      ground.heightAt(px, py) > ray - 0.5
+    ) {
       return Math.max(0, d - 0.6);
     }
   }
@@ -22,8 +25,16 @@ function safeDistance(ground, x, y, z, c, s, distance, height) {
 // to the car, so the chase distance doesn't grow with frame latency.
 export function drivingCamera({ pos: { x, y }, z, heading, v, steer, ground }, dt, state) {
   const speed = Math.min(1, Math.abs(v) / 33);
-  state ??= { yaw: heading, pace: speed, turn: 0, distance: 8.5 + 2.5 * speed,
-    reverseTime: 0, reverse: false, orbit: 0, eyeZ: z + 3.2 + speed * 0.6 };
+  state ??= {
+    yaw: heading,
+    pace: speed,
+    turn: 0,
+    distance: 8.5 + 2.5 * speed,
+    reverseTime: 0,
+    reverse: false,
+    orbit: 0,
+    eyeZ: z + 3.2 + speed * 0.6,
+  };
   const follow = 1 - Math.exp(-8 * dt);
   state.pace += (speed - state.pace) * (1 - Math.exp(-4 * dt));
   state.yaw += (heading - state.yaw) * follow;
@@ -36,7 +47,9 @@ export function drivingCamera({ pos: { x, y }, z, heading, v, steer, ground }, d
   if (v > 0.5) state.reverse = false;
   state.orbit = Math.max(0, Math.min(1, state.orbit + (state.reverse ? dt : -dt)));
   const angle = Math.PI * state.orbit ** 2 * (3 - 2 * state.orbit);
-  const yaw = state.yaw + angle, c = Math.cos(yaw), s = Math.sin(yaw);
+  const yaw = state.yaw + angle,
+    c = Math.cos(yaw),
+    s = Math.sin(yaw);
   const height = 3.2 + state.pace * 0.6;
   const desired = 8.5 + 2.5 * state.pace;
   const reach = state.distance + (desired - state.distance) * (1 - Math.exp(-5 * dt));

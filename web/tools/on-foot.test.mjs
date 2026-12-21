@@ -6,18 +6,26 @@ import { vehicleBody } from '../src/vehicle-contact.mjs';
 
 function fixture() {
   const ground = { heightAt: () => 2, roofAt: () => 0 };
-  const car = { ground, pos: {x: 0, y: 0}, z: 2, heading: 0,
-    vehicle: 'sedan', v: 0, vehicleShape: vehicleBody(0, 0, 0), vehicles: [] };
-  const camera = new THREE.PerspectiveCamera(60, 16/9, .3, 6000);
+  const car = {
+    ground,
+    pos: { x: 0, y: 0 },
+    z: 2,
+    heading: 0,
+    vehicle: 'sedan',
+    v: 0,
+    vehicleShape: vehicleBody(0, 0, 0),
+    vehicles: [],
+  };
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.3, 6000);
   camera.position.set(-6, 4, 0);
   const scene = new THREE.Scene();
   const foot = new OnFoot(car, {}, scene);
-  const input = { down: code => code === 'Space', axis: () => 0, consumeLook: () => ({dx:0,dy:0}) };
+  const input = { down: (code) => code === 'Space', axis: () => 0, consumeLook: () => ({ dx: 0, dy: 0 }) };
   return { car, camera, scene, foot, input };
 }
 
 test('holding the service brake while exiting does not jump; repeated trips reuse the avatar', () => {
-  const {car, camera, scene, foot, input} = fixture();
+  const { car, camera, scene, foot, input } = fixture();
   car.v = 8;
   assert.ok(foot.exit(camera, input));
   assert.equal(scene.children.length, 0);
@@ -26,7 +34,7 @@ test('holding the service brake while exiting does not jump; repeated trips reus
     car.pos.x = x;
     assert.equal(foot.exit(camera, input), null);
     assert.ok(car.parked && foot.avatar.mesh.visible);
-    foot.update(camera, 1/30, input);
+    foot.update(camera, 1 / 30, input);
     assert.equal(foot.walker.grounded, true);
     assert.equal(foot.enter(camera), null);
     assert.equal(car.pos.x, x);
@@ -36,7 +44,7 @@ test('holding the service brake while exiting does not jump; repeated trips reus
 });
 
 test('a vehicle arriving after the driver gets out can obstruct the door', () => {
-  const {car, camera, foot, input} = fixture();
+  const { car, camera, foot, input } = fixture();
   const passing = vehicleBody(10, 2, 0);
   car.vehicles.push(passing);
   assert.equal(foot.exit(camera, input), null);

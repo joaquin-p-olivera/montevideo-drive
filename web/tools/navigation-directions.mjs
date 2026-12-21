@@ -21,5 +21,8 @@ for (const [i, original] of network.entries()) {
   additions[i] = { name, direction, osmWays, pts: row.pts.map(([x, y]) => [x, y]) };
 }
 const rows = Object.entries(additions).map(([i, row]) => '  "' + i + '": ' + JSON.stringify(row));
-writeFileSync(new URL('../src/navigation-directions.json', import.meta.url), '{\n' + rows.join(',\n') + '\n}\n');
+writeFileSync(
+  new URL('../src/navigation-directions.json', import.meta.url),
+  '{\n' + rows.join(',\n') + '\n}\n'
+);
 console.log('Reviewed navigation additions:', rows.length);

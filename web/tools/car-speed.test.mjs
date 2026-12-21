@@ -8,7 +8,7 @@ for (const fps of [30, 60, 120]) {
       let speed = 33;
       for (let frame = 1; frame <= 6 * fps; frame++) {
         speed = nextCarSpeed(speed, 1 / fps, throttle, false, false);
-        const expected = Math.max(throttle ? 19 : 0, 33 - 2.5 * frame / fps);
+        const expected = Math.max(throttle ? 19 : 0, 33 - (2.5 * frame) / fps);
         assert.ok(Math.abs(speed - expected) < 1e-9);
       }
     }

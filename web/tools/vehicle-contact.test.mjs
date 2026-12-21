@@ -13,11 +13,15 @@ import { Traffic } from '../src/traffic.js';
 const flat = { heightAt: () => 1, roofAt: () => 0 };
 const sedan = buildCarModel('sedan');
 const origin = { x: 0, y: 0 };
-const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.001, `${actual} vs ${expected}`);
+const close = (actual, expected) =>
+  assert.ok(Math.abs(actual - expected) < 0.001, `${actual} vs ${expected}`);
 
 test('the parking filter and both visual LODs produce a single collider per visible car', () => {
   const bodies = [];
-  const cars = [[2, 0, 1, Math.PI / 2, 0], [12, 0, 1, Math.PI / 2, 1]];
+  const cars = [
+    [2, 0, 1, Math.PI / 2, 0],
+    [12, 0, 1, Math.PI / 2, 1],
+  ];
   const models = { sedan: { ...sedan, far: buildCarModel('sedan', false) } };
   buildParkedCars(cars, models, [[0, 0, 1, 0]], flat, bodies);
   assert.equal(bodies.length, 1);
@@ -85,7 +89,17 @@ test('crossing sweeps include the side of a moving bus, excluding respawn jumps'
 });
 
 function street(x, heading = 0) {
-  const network = [{ pts: [[0, 0, 1], [100, 0, 1]], width: 6, direction: 'both', lane: 2 }];
+  const network = [
+    {
+      pts: [
+        [0, 0, 1],
+        [100, 0, 1],
+      ],
+      width: 6,
+      direction: 'both',
+      lane: 2,
+    },
+  ];
   const sim = new Traffic(network, { sedan }, null, 1, flat);
   const car = sim.cars[0];
   Object.assign(car, { s: 10, v: 7.5, forward: true });
@@ -123,8 +137,10 @@ test('an unexpected player in the braking zone receives an impulse without NPC p
 test('each selectable vehicle uses its own model dimensions and mass in both sweeps', () => {
   const sim = new Traffic([], {}, null, 0, flat);
   for (const [vehicle, length, width, mass] of [
-    ['sedan', 4.45, 1.74, 1300], ['suv', 4.3, 1.79, 1700],
-    ['van', 4.4, 1.76, 2050], ['hatch', 3.95, 1.7, 1050],
+    ['sedan', 4.45, 1.74, 1300],
+    ['suv', 4.3, 1.79, 1700],
+    ['van', 4.4, 1.76, 2050],
+    ['hatch', 3.95, 1.7, 1050],
   ]) {
     const npc = vehicleBody(8, 0, 0, 'sedan', { v: 3 });
     const player = { vehicle, pos: origin, heading: 0 };
@@ -148,12 +164,12 @@ for (const pilot of ['JS', 'Rapier']) {
     try {
       car.vehicles = [vehicleBody(10, 0, 0)];
       car.place(0, 0, 0);
-      const input = { consumeLook() {}, down: () => false, axis: keys => keys[0] === 'KeyS' ? 1 : 0 };
+      const input = { consumeLook() {}, down: () => false, axis: (keys) => (keys[0] === 'KeyS' ? 1 : 0) };
       for (let i = 0; i < 150; i++) car.update(1 / 60, input);
       close(car.pos.x, 5.41);
       close(car.v, 0);
       assert.equal(car.blocked(car.pos.x, car.pos.y), false);
-      input.axis = keys => keys[0] === 'KeyS' ? -1 : 0;
+      input.axis = (keys) => (keys[0] === 'KeyS' ? -1 : 0);
       for (let i = 0; i < 60; i++) car.update(1 / 60, input);
       assert.ok(car.v < -3 && car.pos.x < 4);
     } finally {

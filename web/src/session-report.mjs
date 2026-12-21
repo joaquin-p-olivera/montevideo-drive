@@ -20,9 +20,16 @@ export class SessionReport {
     else if (this.shopPeak != null) this.shopPeak = Math.max(this.shopPeak, shopMs);
     if (this.elapsed + 1e-7 < 60 * (this.rows.length + 1)) return false;
     const times = this.intervals.sort((a, b) => a - b);
-    this.rows.push([this.rows.length + 1, limit, (times.length / this.seconds).toFixed(2),
-      times[Math.ceil(.95 * times.length) - 1].toFixed(1), times.at(-1).toFixed(1),
-      this.minWidth, this.maxWidth, this.shopPeak?.toFixed(1) ?? '']);
+    this.rows.push([
+      this.rows.length + 1,
+      limit,
+      (times.length / this.seconds).toFixed(2),
+      times[Math.ceil(0.95 * times.length) - 1].toFixed(1),
+      times.at(-1).toFixed(1),
+      this.minWidth,
+      this.maxWidth,
+      this.shopPeak?.toFixed(1) ?? '',
+    ]);
     this.seconds = this.maxWidth = this.shopPeak = times.length = 0;
     this.minWidth = Infinity;
     return true;
@@ -46,7 +53,7 @@ export function sessionLink(panel) {
     sample(dt, width, shopMs, limit) {
       if (!report.sample(dt, width, shopMs, limit)) return;
       const header = 'minuto,limite_fps,fps,p95_ms,max_ms,ancho_min_px,ancho_max_px,vidrieras_cpu_max_ms';
-      const csv = [header, ...report.rows.map(row => row.join(','))].join('\r\n');
+      const csv = [header, ...report.rows.map((row) => row.join(','))].join('\r\n');
       link.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
       link.textContent = 'Descargar CSV · ' + report.rows.length + '/15 min';
     },

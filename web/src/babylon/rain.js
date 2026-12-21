@@ -1,56 +1,63 @@
-import {MirrorTexture,Plane,Texture,Vector3} from '@babylonjs/core';
-import {rainField} from './rain-field.js';
+import { MirrorTexture, Plane, Texture, Vector3 } from '@babylonjs/core';
+import { rainField } from './rain-field.js';
 
-function legacyMask(texture){
-  const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=512;
-  canvas.getContext('2d').putImageData(new ImageData(rainField(),512,512),0,0);
-  const mask=texture(canvas);
-  mask.gammaSpace=false;
-  mask.uScale=mask.vScale=.33;
-  mask.wrapU=mask.wrapV=Texture.WRAP_ADDRESSMODE;
+function legacyMask(texture) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  canvas.getContext('2d').putImageData(new ImageData(rainField(), 512, 512), 0, 0);
+  const mask = texture(canvas);
+  mask.gammaSpace = false;
+  mask.uScale = mask.vScale = 0.33;
+  mask.wrapU = mask.wrapV = Texture.WRAP_ADDRESSMODE;
   return mask;
 }
 
-export function rainfall(scene,roads,center,down,texture,pilot){
-  const integral=pilot?.integral===true;
-  const mask=integral?null:legacyMask(texture);
+export function rainfall(scene, roads, center, down, texture, pilot) {
+  const integral = pilot?.integral === true;
+  const mask = integral ? null : legacyMask(texture);
   // A single reduced-size planar pass supplements SSR when objects leave
   // the viewport. Fit a local plane at the sedan, not the entire city.
-  const mirror=new MirrorTexture('Rivera',integral?{width:1280,height:720}:{width:640,height:360},scene,true);
-  mirror.mirrorPlane=Plane.FromPositionAndNormal(Vector3.FromArray(center),Vector3.FromArray(down));
-  mirror.level=integral ? .66 : pilot ? .84:.92;
-  if(pilot){
-    pilot.mirror=mirror;
-    mirror.mirrorPlane=pilot.rig.floor;
+  const mirror = new MirrorTexture(
+    'Rivera',
+    integral ? { width: 1280, height: 720 } : { width: 640, height: 360 },
+    scene,
+    true
+  );
+  mirror.mirrorPlane = Plane.FromPositionAndNormal(Vector3.FromArray(center), Vector3.FromArray(down));
+  mirror.level = integral ? 0.66 : pilot ? 0.84 : 0.92;
+  if (pilot) {
+    pilot.mirror = mirror;
+    mirror.mirrorPlane = pilot.rig.floor;
   }
-  mirror.renderList=scene.meshes.filter(m=>!['road','road_concrete','ground','contact','mark'].includes(m.name));
-  for(const {mat} of roads){
-    mat.useRoughnessFromMetallicTextureAlpha=false;
-    mat.useRoughnessFromMetallicTextureGreen=true;
-    mat.useMetallnessFromMetallicTextureBlue=true;
+  mirror.renderList = scene.meshes.filter(
+    (m) => !['road', 'road_concrete', 'ground', 'contact', 'mark'].includes(m.name)
+  );
+  for (const { mat } of roads) {
+    mat.useRoughnessFromMetallicTextureAlpha = false;
+    mat.useRoughnessFromMetallicTextureGreen = true;
+    mat.useMetallnessFromMetallicTextureBlue = true;
   }
-  return (wet,planar)=>{
-    for(const {mat,s} of roads){
-      mat.reflectionTexture=wet&&planar?mirror:null;
-      if(integral){
-        const maps=mat.metadata.pavement;
-        mat.metallicTexture=wet?maps.wet:maps.dry;
-        mat.roughness=mat.metallic=1;
-        mat.albedoColor.copyFromFloats(...s.tint).scaleInPlace(wet ? .83:1.07);
+  return (wet, planar) => {
+    for (const { mat, s } of roads) {
+      mat.reflectionTexture = wet && planar ? mirror : null;
+      if (integral) {
+        const maps = mat.metadata.pavement;
+        mat.metallicTexture = wet ? maps.wet : maps.dry;
+        mat.roughness = mat.metallic = 1;
+        mat.albedoColor.copyFromFloats(...s.tint).scaleInPlace(wet ? 0.83 : 1.07);
         // Counter the brown cast of the concrete scan in broad daylight.
-        if(s.kind==='road_concrete'){
-          mat.albedoColor.g*=1.13;
-          mat.albedoColor.b*=1.38;
+        if (s.kind === 'road_concrete') {
+          mat.albedoColor.g *= 1.13;
+          mat.albedoColor.b *= 1.38;
         }
-        mat.bumpTexture.level=wet ? .18:.65;
+        mat.bumpTexture.level = wet ? 0.18 : 0.65;
         continue;
       }
-      mat.metallicTexture=wet?mask:null;
-      mat.roughness=wet?1:.89;
-      mat.metallic=wet?1:.01;
-      mat.albedoColor.copyFromFloats(...s.tint).scaleInPlace(wet ? .79 : 1);
-      mat.bumpTexture.level=wet ? .16 : .62;
+      mat.metallicTexture = wet ? mask : null;
+      mat.roughness = wet ? 1 : 0.89;
+      mat.metallic = wet ? 1 : 0.01;
+      mat.albedoColor.copyFromFloats(...s.tint).scaleInPlace(wet ? 0.79 : 1);
+      mat.bumpTexture.level = wet ? 0.16 : 0.62;
     }
   };
 }

@@ -5,12 +5,17 @@ import { Navigation } from '../src/navigation.mjs';
 const p = (x, y = 0) => ({ x, y });
 const start = p(0);
 const goal = { x: 100, y: 0, name: 'Plaza' };
-const direct = (a, b) => ({ points: [a, b], streets: ['Rivera'], distance: Math.hypot(a.x - b.x, a.y - b.y) });
+const direct = (a, b) => ({
+  points: [a, b],
+  streets: ['Rivera'],
+  distance: Math.hypot(a.x - b.x, a.y - b.y),
+});
 
 test('idle, named destination, left/right, final approach, arrival and clear', () => {
   const route = {
     points: [start, p(25), p(25), p(25, 30), p(75, 30)],
-    streets: ['Rivera', '', 'Solano López', 'Solano López'], distance: 105,
+    streets: ['Rivera', '', 'Solano López', 'Solano López'],
+    distance: 105,
   };
   const nav = new Navigation(() => route);
   assert.equal(nav.state.status, 'idle');
@@ -48,7 +53,9 @@ test('idle, named destination, left/right, final approach, arrival and clear', (
 
 test('a straight street change and a U-turn have distinct prompts', () => {
   const nav = new Navigation(() => ({
-    points: [start, p(25), p(60), p(30)], streets: ['A', 'B', 'B'], distance: 90,
+    points: [start, p(25), p(60), p(30)],
+    streets: ['A', 'B', 'B'],
+    distance: 90,
   }));
   nav.setDestination(p(30), start, 'car');
   assert.equal(nav.state.turn, 'straight');
@@ -83,7 +90,10 @@ test('car arrives at the projected endpoint; walking recalculates the final leg 
 
 test('a short deviation is ignored, a sustained one recalculates once', () => {
   let calls = 0;
-  const nav = new Navigation((a, b) => { calls++; return direct(a, b); });
+  const nav = new Navigation((a, b) => {
+    calls++;
+    return direct(a, b);
+  });
   nav.setDestination(goal, start, 'walk');
   for (let i = 0; i < 200; i++) nav.update(p(10), 'walk', 1 / 60);
   nav.update(p(10, 8), 'walk', 0.5);
@@ -96,7 +106,10 @@ test('a short deviation is ignored, a sustained one recalculates once', () => {
 
 test('unreachable routes retry only after enough movement or a mode change', () => {
   let calls = 0;
-  const nav = new Navigation((a, b, mode) => { calls++; return mode === 'car' ? null : direct(a, b); });
+  const nav = new Navigation((a, b, mode) => {
+    calls++;
+    return mode === 'car' ? null : direct(a, b);
+  });
   nav.setDestination(goal, start, 'car');
   assert.equal(nav.state.status, 'unreachable');
   assert.deepEqual(nav.state.points, []);
@@ -121,7 +134,9 @@ test('a one-point route at the current position is already complete', () => {
 test('the short connector between Solano López and Rivera gives a single right turn', () => {
   const points = [p(-94.9, 199.1), p(-95.65, 201.11), p(-97.92, 201.6), p(-75, 215.3)];
   const nav = new Navigation(() => ({
-    points, streets: ['Solano López', 'Solano López', 'Rivera'], distance: 31,
+    points,
+    streets: ['Solano López', 'Solano López', 'Rivera'],
+    distance: 31,
   }));
   nav.setDestination(points.at(-1), points[0], 'car');
   assert.equal(nav.state.turn, 'right');

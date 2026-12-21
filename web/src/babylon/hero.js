@@ -1,157 +1,163 @@
-import {Mesh,VertexData,PBRMaterial,Color3,TransformNode,Vector3} from '@babylonjs/core';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {selectedVehicle} from './vehicles.js';
+import { Mesh, VertexData, PBRMaterial, Color3, TransformNode, Vector3 } from '@babylonjs/core';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { selectedVehicle } from './vehicles.js';
 
 // Use the same loader as the rest of the fleet, then move only the model's
 // buffers into Babylon. No extra scene, render loop or animation skeleton.
-const finishes={
-  paint:  [0xc64819,.58,.245,.095],
-  roof:   [0xb3c8de,.51,.115,.066],
-  glass:  [0x506975,.31,.13,.072],
-  chrome: [0xffffff,.79,.215],
-  alloy:  [0xffffff,.69,.255],
-  trim:   [0xffffff,.24,.46],
-  body:   [0xffffff,.24,.415],
-  tyre:   [0xf2f3f4,.02,.73],
-  front:  [0xffffff,.24,.16,.08],
-  rear:   [0xffffff,.24,.16,.078],
+const finishes = {
+  paint: [0xc64819, 0.58, 0.245, 0.095],
+  roof: [0xb3c8de, 0.51, 0.115, 0.066],
+  glass: [0x506975, 0.31, 0.13, 0.072],
+  chrome: [0xffffff, 0.79, 0.215],
+  alloy: [0xffffff, 0.69, 0.255],
+  trim: [0xffffff, 0.24, 0.46],
+  body: [0xffffff, 0.24, 0.415],
+  tyre: [0xf2f3f4, 0.02, 0.73],
+  front: [0xffffff, 0.24, 0.16, 0.08],
+  rear: [0xffffff, 0.24, 0.16, 0.078],
 };
 
-function finish(scene,key){
-  const [color,metallic,roughness,coat]=finishes[key];
-  const mat=new PBRMaterial('GT '+key,scene);
-  mat.albedoColor=Color3.FromInts(color>>16,color>>8&255,color&255).toLinearSpace();
-  mat.metallic=metallic;
-  mat.roughness=roughness;
+function finish(scene, key) {
+  const [color, metallic, roughness, coat] = finishes[key];
+  const mat = new PBRMaterial('GT ' + key, scene);
+  mat.albedoColor = Color3.FromInts(color >> 16, (color >> 8) & 255, color & 255).toLinearSpace();
+  mat.metallic = metallic;
+  mat.roughness = roughness;
   // Trim and spokes are open surfaces with hard edges.
-  mat.backFaceCulling=key==='glass';
-  if(coat){
-    mat.clearCoat.isEnabled=true;
-    mat.clearCoat.intensity=.98;
-    mat.clearCoat.roughness=coat;
+  mat.backFaceCulling = key === 'glass';
+  if (coat) {
+    mat.clearCoat.isEnabled = true;
+    mat.clearCoat.intensity = 0.98;
+    mat.clearCoat.roughness = coat;
   }
-  if(key==='glass'){
+  if (key === 'glass') {
     glazing(mat);
   }
   return mat;
 }
 
-function glazing(mat){
+function glazing(mat) {
   // Keep a readable cabin at normal incidence and let the clear coat
   // reflect the sky at glancing angles on the windscreen and door glass.
-  mat.clearCoat.isEnabled=true;
-  mat.clearCoat.intensity=.85;
-  mat.clearCoat.roughness=.072;
-  mat.clearCoat.indexOfRefraction=1.52;
-  mat.alpha=.71;
-  mat.needDepthPrePass=true;
-  mat.backFaceCulling=true;
+  mat.clearCoat.isEnabled = true;
+  mat.clearCoat.intensity = 0.85;
+  mat.clearCoat.roughness = 0.072;
+  mat.clearCoat.indexOfRefraction = 1.52;
+  mat.alpha = 0.71;
+  mat.needDepthPrePass = true;
+  mat.backFaceCulling = true;
 }
 
-function mount(pilot,root,triangles,front,rear){
+function mount(pilot, root, triangles, front, rear) {
   // Only the sprung body pivots at hub height. Wheel transforms and the
   // underbody contact remain in the unsprung, road-aligned local frame.
-  const shell=new TransformNode('Suspension',root.getScene());
-  shell.setPivotPoint(new Vector3(0,pilot.start.radius,0));
-  for(const part of root.getChildMeshes(true)){
-    if(part.name!=='contact')part.parent=shell;
+  const shell = new TransformNode('Suspension', root.getScene());
+  shell.setPivotPoint(new Vector3(0, pilot.start.radius, 0));
+  for (const part of root.getChildMeshes(true)) {
+    if (part.name !== 'contact') part.parent = shell;
   }
-  shell.parent=root;
-  function suspend(player){
-    shell.rotation.set(player.bodyRoll??0,0,player.bodyPitch??0);
+  shell.parent = root;
+  function suspend(player) {
+    shell.rotation.set(player.bodyRoll ?? 0, 0, player.bodyPitch ?? 0);
     brake(player.braking);
   }
-  let dark=false,stopping=false;
-  function update(){
-    front.emissiveColor.set(...(dark?[1.34,1.55,1.8]:[.23,.255,.29]));
-    rear.emissiveColor.set(...(stopping?[1.24,.018,.007]:dark?[.91,.013,.003]:[.17,.003,.002]));
+  let dark = false,
+    stopping = false;
+  function update() {
+    front.emissiveColor.set(...(dark ? [1.34, 1.55, 1.8] : [0.23, 0.255, 0.29]));
+    rear.emissiveColor.set(
+      ...(stopping ? [1.24, 0.018, 0.007] : dark ? [0.91, 0.013, 0.003] : [0.17, 0.003, 0.002])
+    );
   }
-  function night(on){dark=on;update();}
-  function brake(on){
-    if(stopping===!!on)return;
-    stopping=!!on;
+  function night(on) {
+    dark = on;
+    update();
+  }
+  function brake(on) {
+    if (stopping === !!on) return;
+    stopping = !!on;
     update();
   }
   update();
-  pilot.hero={night,brake,suspend,triangles};
+  pilot.hero = { night, brake, suspend, triangles };
   return pilot.hero;
 }
 
-const paint={sedan:0x547699,hatch:0x9e3836,suv:0x415861,van:0xd4d5ce};
+const paint = { sedan: 0x547699, hatch: 0x9e3836, suv: 0x415861, van: 0xd4d5ce };
 
-export function finishPlayer(scene,pilot,shadow,vehicle){
+export function finishPlayer(scene, pilot, shadow, vehicle) {
   // The district adapter already batched the original player GLB, including
   // wheel instances, plate UVs and panel cuts. Keep its exact local frame.
-  const root=scene.getTransformNodeByName('Player');
-  const parts=root.getChildMeshes();
-  const material=kind=>parts.find(m=>m.name==='car-'+kind).material;
-  const body=material('paint');
-  const rgb=paint[vehicle];
-  body.albedoColor=Color3.FromInts(rgb>>16,rgb>>8&255,rgb&255).toLinearSpace();
-  body.metallic=vehicle==='van' ? .26 : .52;
-  body.roughness=.285;
-  body.clearCoat.isEnabled=true;
-  body.clearCoat.intensity=.95;
-  body.clearCoat.roughness=.135;
+  const root = scene.getTransformNodeByName('Player');
+  const parts = root.getChildMeshes();
+  const material = (kind) => parts.find((m) => m.name === 'car-' + kind).material;
+  const body = material('paint');
+  const rgb = paint[vehicle];
+  body.albedoColor = Color3.FromInts(rgb >> 16, (rgb >> 8) & 255, rgb & 255).toLinearSpace();
+  body.metallic = vehicle === 'van' ? 0.26 : 0.52;
+  body.roughness = 0.285;
+  body.clearCoat.isEnabled = true;
+  body.clearCoat.intensity = 0.95;
+  body.clearCoat.roughness = 0.135;
   glazing(material('glass'));
-  shadow.removeShadowCaster(parts.find(m=>m.name==='car-glass'));
-  const triangles=parts.reduce((sum,mesh)=>sum+mesh.getTotalIndices()/3,0);
-  return mount(pilot,root,triangles,material('front'),material('rear'));
+  shadow.removeShadowCaster(parts.find((m) => m.name === 'car-glass'));
+  const triangles = parts.reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0);
+  return mount(pilot, root, triangles, material('front'), material('rear'));
 }
 
-export async function installHero(scene,pilot,shadow){
-  const vehicle=selectedVehicle(pilot.vehicle);
-  if(vehicle!=='gt')return finishPlayer(scene,pilot,shadow,vehicle);
-  const gltf=await new GLTFLoader().loadAsync('./models/hero-sedan.glb');
-  return assembleHero(gltf.scene,scene,pilot,shadow);
+export async function installHero(scene, pilot, shadow) {
+  const vehicle = selectedVehicle(pilot.vehicle);
+  if (vehicle !== 'gt') return finishPlayer(scene, pilot, shadow, vehicle);
+  const gltf = await new GLTFLoader().loadAsync('./models/hero-sedan.glb');
+  return assembleHero(gltf.scene, scene, pilot, shadow);
 }
 
-export function assembleHero(model,scene,pilot,shadow){
-  const parent=scene.getTransformNodeByName('Player');
-  const axles=parent.getChildren(n=>n.name==='Axle');
-  if(axles.length!==4)throw Error('GT sedan requires four independent wheel transforms');
+export function assembleHero(model, scene, pilot, shadow) {
+  const parent = scene.getTransformNodeByName('Player');
+  const axles = parent.getChildren((n) => n.name === 'Axle');
+  if (axles.length !== 4) throw Error('GT sedan requires four independent wheel transforms');
   // The plate UVs, underbody occlusion, seats and cut panel joints are shared
   // with v3. Remove obsolete casters before collecting the planar render list.
-  const keep=new Set(['contact','cabin','seals','car-plate']);
-  for(const mesh of parent.getChildMeshes()){
+  const keep = new Set(['contact', 'cabin', 'seals', 'car-plate']);
+  for (const mesh of parent.getChildMeshes()) {
     // Maintain clearance between the rear-view mirror and the lower windscreen.
-    if(mesh.name==='cabin')mesh.scaling.y=.96;
-    if(keep.has(mesh.name)||mesh.isAnInstance)continue;
+    if (mesh.name === 'cabin') mesh.scaling.y = 0.96;
+    if (keep.has(mesh.name) || mesh.isAnInstance) continue;
     shadow.removeShadowCaster(mesh);
     mesh.dispose();
   }
-  let triangles=0;
-  const lights={};
-  model.traverse(({name,geometry})=>{
-    if(!geometry)return;
-    const {position,normal,color}=geometry.attributes;
-    const mesh=new Mesh('GT '+name,scene);
-    const data=new VertexData();
-    data.positions=position.array;
-    data.normals=normal.array;
-    data.indices=geometry.index.array;
-    const rgba=data.colors=new Float32Array(position.count*4);
-    for(let i=0;i<position.count;i++){
-      rgba[4*i]=color.getX(i);
-      rgba[4*i+1]=color.getY(i);
-      rgba[4*i+2]=color.getZ(i);
-      rgba[4*i+3]=1;
+  let triangles = 0;
+  const lights = {};
+  model.traverse(({ name, geometry }) => {
+    if (!geometry) return;
+    const { position, normal, color } = geometry.attributes;
+    const mesh = new Mesh('GT ' + name, scene);
+    const data = new VertexData();
+    data.positions = position.array;
+    data.normals = normal.array;
+    data.indices = geometry.index.array;
+    const rgba = (data.colors = new Float32Array(position.count * 4));
+    for (let i = 0; i < position.count; i++) {
+      rgba[4 * i] = color.getX(i);
+      rgba[4 * i + 1] = color.getY(i);
+      rgba[4 * i + 2] = color.getZ(i);
+      rgba[4 * i + 3] = 1;
     }
     data.applyToMesh(mesh);
-    mesh.material=finish(scene,name);
-    mesh.receiveShadows=true;
-    if(name==='tyre'||name==='alloy'){
-      axles.forEach((axle,i)=>{
-        const part=i?mesh.createInstance(mesh.name+i):mesh;
-        part.parent=axle;
+    mesh.material = finish(scene, name);
+    mesh.receiveShadows = true;
+    if (name === 'tyre' || name === 'alloy') {
+      axles.forEach((axle, i) => {
+        const part = i ? mesh.createInstance(mesh.name + i) : mesh;
+        part.parent = axle;
       });
-      triangles+=4*data.indices.length/3;
-    }else{
-      mesh.parent=parent;
-      triangles+=data.indices.length/3;
+      triangles += (4 * data.indices.length) / 3;
+    } else {
+      mesh.parent = parent;
+      triangles += data.indices.length / 3;
     }
-    if(name==='front'||name==='rear')lights[name]=mesh.material;
-    if(name!=='glass')shadow.addShadowCaster(mesh);
+    if (name === 'front' || name === 'rear') lights[name] = mesh.material;
+    if (name !== 'glass') shadow.addShadowCaster(mesh);
   });
-  return mount(pilot,parent,triangles,lights.front,lights.rear);
+  return mount(pilot, parent, triangles, lights.front, lights.rear);
 }

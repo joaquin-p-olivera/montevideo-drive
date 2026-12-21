@@ -1,13 +1,17 @@
 import * as THREE from 'three';
 import { masonryWeather } from '../masonry.js';
 import {
-  FACADE_VERTEX, FACADE_FRAGMENT_PARS, FACADE_FRAGMENT_MAIN, FACADE_NORMAL, FACADE_EMISSIVE
+  FACADE_VERTEX,
+  FACADE_FRAGMENT_PARS,
+  FACADE_FRAGMENT_MAIN,
+  FACADE_NORMAL,
+  FACADE_EMISSIVE,
 } from '../facade.js';
 
 // Regional GLBs carry heights, stable IDs and normals but no surveyed wall
 // frontage, finish or shop permit. Feed the Buceo material illustrative
 // attributes without splitting roofs and walls into separate draw calls.
-const vertex = /* glsl */`
+const vertex = /* glsl */ `
   #include <begin_vertex>
   float base = (aInfo.x - 16384.) * .01;
   float heightM = aInfo.y * .01;
@@ -46,11 +50,13 @@ const vertex = /* glsl */`
 
 function compile(shader) {
   masonryWeather(shader);
-  Object.assign(shader.uniforms,this.uniforms);
-  shader.vertexShader = FACADE_VERTEX + shader.vertexShader.replace('#include <begin_vertex>',vertex);
+  Object.assign(shader.uniforms, this.uniforms);
+  shader.vertexShader = FACADE_VERTEX + shader.vertexShader.replace('#include <begin_vertex>', vertex);
   // Keep Three's metalnessFactor in scope for the lighting chunks. A roof
   // uses a matte coat and never contributes to the window reflection mask.
-  const wall = FACADE_FRAGMENT_MAIN.replace('#include <metalnessmap_fragment>',`
+  const wall = FACADE_FRAGMENT_MAIN.replace(
+    '#include <metalnessmap_fragment>',
+    `
     #include <metalnessmap_fragment>
     bool isFacade = vCol.w >= 0.;
     facadeWin = 0.;
@@ -59,79 +65,89 @@ function compile(shader) {
       diffuseColor.rgb *= mix(vec3(.85,.91,1.),vec3(1.7,1.42,1.16),vInfo.z);
       roughnessFactor = .92;
     } else
-  `);
-  shader.fragmentShader = FACADE_FRAGMENT_PARS + shader.fragmentShader
-    .replace('#include <metalnessmap_fragment>',wall)
-    .replace('#include <normal_fragment_maps>',`if (isFacade) { ${FACADE_NORMAL} }`)
-    .replace('#include <emissivemap_fragment>',`if (isFacade) { ${FACADE_EMISSIVE} }`);
+  `
+  );
+  shader.fragmentShader =
+    FACADE_FRAGMENT_PARS +
+    shader.fragmentShader
+      .replace('#include <metalnessmap_fragment>', wall)
+      .replace('#include <normal_fragment_maps>', `if (isFacade) { ${FACADE_NORMAL} }`)
+      .replace('#include <emissivemap_fragment>', `if (isFacade) { ${FACADE_EMISSIVE} }`);
 }
 
 // A nearby point on the survey route approximates which wall faces the
 // street. Do not infer shops far from the trace or reuse Buceo addresses.
-function bearing(points,x,y) {
-  let best=35*35, angle=0;
+function bearing(points, x, y) {
+  let best = 35 * 35,
+    angle = 0;
   for (const point of points) {
-    const dx=point[0]-x, dz=y-point[1];
-    const d=dx*dx+dz*dz;
-    if (d<best) {
-      best=d;
-      angle=32768+Math.round(10000*Math.atan2(dz,dx));
+    const dx = point[0] - x,
+      dz = y - point[1];
+    const d = dx * dx + dz * dz;
+    if (d < best) {
+      best = d;
+      angle = 32768 + Math.round(10000 * Math.atan2(dz, dx));
     }
   }
   return angle;
 }
 
-function describe(mesh,points,[east,north]) {
-  const g=mesh.geometry;
+function describe(mesh, points, [east, north]) {
+  const g = mesh.geometry;
   if (!g.boundingBox) g.computeBoundingBox();
-  const {min,max}=g.boundingBox;
-  const x=east+(min.x+max.x)/2, y=north-(min.z+max.z)/2;
-  const id=mesh.userData.name || mesh.name;
-  const seed=parseInt(id.slice(-3),16) & 4095;
+  const { min, max } = g.boundingBox;
+  const x = east + (min.x + max.x) / 2,
+    y = north - (min.z + max.z) / 2;
+  const id = mesh.userData.name || mesh.name;
+  const seed = parseInt(id.slice(-3), 16) & 4095;
   // Eight bytes per vertex, matching S16's two floats. The corridor has
   // centimetre resolution here. Positions and normals are never edited.
-  const data=new Uint16Array(g.attributes.position.count*4);
-  const base=16384+Math.round(100*min.y);
-  const height=Math.round(100*(max.y-min.y));
-  const angle=bearing(points,x,y);
-  for (let i=0;i<data.length;i+=4) {
-    data[i]=base;
-    data[i+1]=height;
-    data[i+2]=seed;
-    data[i+3]=angle;
+  const data = new Uint16Array(g.attributes.position.count * 4);
+  const base = 16384 + Math.round(100 * min.y);
+  const height = Math.round(100 * (max.y - min.y));
+  const angle = bearing(points, x, y);
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = base;
+    data[i + 1] = height;
+    data[i + 2] = seed;
+    data[i + 3] = angle;
   }
-  g.setAttribute('aInfo',new THREE.BufferAttribute(data,4));
+  g.setAttribute('aInfo', new THREE.BufferAttribute(data, 4));
 }
 
-export async function facades17({renderer,route}) {
-  const points=route?.points.filter((_,i)=>i%3===0) ?? [];
-  const loader=new THREE.TextureLoader().setPath('./textures/');
-  const maps=await Promise.all(['clay_plaster_diff','clay_plaster_nor','brick_wall_02_diff','brick_wall_02_nor']
-    .map(async name=>{
-      const t=await loader.loadAsync(name+'_1k.jpg');
-      t.wrapS=t.wrapT=THREE.RepeatWrapping;
-      t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-      if (name.endsWith('_diff')) t.colorSpace=THREE.SRGBColorSpace;
+export async function facades17({ renderer, route }) {
+  const points = route?.points.filter((_, i) => i % 3 === 0) ?? [];
+  const loader = new THREE.TextureLoader().setPath('./textures/');
+  const maps = await Promise.all(
+    ['clay_plaster_diff', 'clay_plaster_nor', 'brick_wall_02_diff', 'brick_wall_02_nor'].map(async (name) => {
+      const t = await loader.loadAsync(name + '_1k.jpg');
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      if (name.endsWith('_diff')) t.colorSpace = THREE.SRGBColorSpace;
       return t;
-    }));
-  const [map,plaster,brick,brickNormal]=maps;
-  const material=new THREE.MeshStandardMaterial({map,roughness:.85,side:THREE.DoubleSide});
+    })
+  );
+  const [map, plaster, brick, brickNormal] = maps;
+  const material = new THREE.MeshStandardMaterial({ map, roughness: 0.85, side: THREE.DoubleSide });
   // Expose the extra samplers to the stream's reference-counted inventory.
-  material.uniforms={
-    uNight:{value:0},uBrick:{value:brick},uBrickNor:{value:brickNormal},uPlasterNor:{value:plaster}
+  material.uniforms = {
+    uNight: { value: 0 },
+    uBrick: { value: brick },
+    uBrickNor: { value: brickNormal },
+    uPlasterNor: { value: plaster },
   };
-  material.userData.corridorGlass='facadeWin';
-  material.onBeforeCompile=compile;
-  let attached=false;
+  material.userData.corridorGlass = 'facadeWin';
+  material.onBeforeCompile = compile;
+  let attached = false;
   return {
-    style(group,task) {
-      if (task.layer!=='buildings') return;
-      group.traverse(mesh=>{
+    style(group, task) {
+      if (task.layer !== 'buildings') return;
+      group.traverse((mesh) => {
         if (!mesh.isMesh || mesh.material.map) return;
-        describe(mesh,points,task.tile.origin);
-        mesh.castShadow=mesh.receiveShadow=true;
-        mesh.material=material;
-        attached=true;
+        describe(mesh, points, task.tile.origin);
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.material = material;
+        attached = true;
       });
     },
     dispose() {
@@ -140,6 +156,6 @@ export async function facades17({renderer,route}) {
         material.dispose();
         for (const map of maps) map.dispose();
       }
-    }
+    },
   };
 }

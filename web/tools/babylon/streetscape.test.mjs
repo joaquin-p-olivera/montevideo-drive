@@ -1,91 +1,110 @@
-import {test} from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {Matrix4,BoxGeometry,InstancedBufferAttribute} from 'three';
-import {decodeCity,Ground} from '../../src/data.js';
-import {buildingLayers,streetLayers} from '../../src/babylon/streetscape.js';
-import {buildContainers} from '../../src/props.js';
-import {matchedElevations,solanoDetails,gradeVerge} from '../../src/solano.js';
-import {flattenSetbacks} from '../../src/ground-repair.js';
-import {panelUV,relief} from '../../src/babylon/survey-finish.js';
-import {CORRUGATED,TIMBER} from '../../src/exterior.js';
-import {resolveSigns} from '../../src/road-signs.js';
+import { readFileSync } from 'node:fs';
+import { Matrix4, BoxGeometry, InstancedBufferAttribute } from 'three';
+import { decodeCity, Ground } from '../../src/data.js';
+import { buildingLayers, streetLayers } from '../../src/babylon/streetscape.js';
+import { buildContainers } from '../../src/props.js';
+import { matchedElevations, solanoDetails, gradeVerge } from '../../src/solano.js';
+import { flattenSetbacks } from '../../src/ground-repair.js';
+import { panelUV, relief } from '../../src/babylon/survey-finish.js';
+import { CORRUGATED, TIMBER } from '../../src/exterior.js';
+import { resolveSigns } from '../../src/road-signs.js';
 
-const file=name=>readFileSync(new URL('../../public/assets/'+name,import.meta.url),'utf8');
-const props=JSON.parse(file('props.json'));
-const city=decodeCity(JSON.parse(file('city.json')),file('city.b64.txt'));
-const ground=new Ground(city);
+const file = (name) => readFileSync(new URL('../../public/assets/' + name, import.meta.url), 'utf8');
+const props = JSON.parse(file('props.json'));
+const city = decodeCity(JSON.parse(file('city.json')), file('city.b64.txt'));
+const ground = new Ground(city);
 
-function canvas(t){
-  const previous=globalThis.document,path=globalThis.Path2D;
-  t.after(()=>{
-    if(previous)globalThis.document=previous;else delete globalThis.document;
-    if(path)globalThis.Path2D=path;else delete globalThis.Path2D;
+function canvas(t) {
+  const previous = globalThis.document,
+    path = globalThis.Path2D;
+  t.after(() => {
+    if (previous) globalThis.document = previous;
+    else delete globalThis.document;
+    if (path) globalThis.Path2D = path;
+    else delete globalThis.Path2D;
   });
-  globalThis.Path2D=class{};
-  const ctx={measureText:text=>({width:text.length*48}),createLinearGradient:()=>({addColorStop(){}})};
-  globalThis.document={createElementNS:()=>({addEventListener(){}}),
-    createElement:()=>({getContext:()=>new Proxy({...ctx},{get:(c,k)=>c[k]??(()=>{})})})};
+  globalThis.Path2D = class {};
+  const ctx = {
+    measureText: (text) => ({ width: text.length * 48 }),
+    createLinearGradient: () => ({ addColorStop() {} }),
+  };
+  globalThis.document = {
+    createElementNS: () => ({ addEventListener() {} }),
+    createElement: () => ({ getContext: () => new Proxy({ ...ctx }, { get: (c, k) => c[k] ?? (() => {}) }) }),
+  };
 }
 
-test('every matched elevation and the nested Rambla corner survive district assembly',t=>{
+test('every matched elevation and the nested Rambla corner survive district assembly', (t) => {
   canvas(t);
-  const ids=new Set(matchedElevations(city).rows.map(([id])=>id));
-  const details=solanoDetails(city,ground);
-  const survey=details.find(m=>m.userData.solanoAnchors);
-  assert.deepEqual(new Set(survey.userData.solanoAnchors),ids);
-  assert.equal(ids.size,216);
-  flattenSetbacks(city,ground);
-  gradeVerge(details,ground);
-  const {parts,stats}=buildingLayers(city,ground,details);
-  const corner=parts.filter(m=>m.parent?.name==='Rambla 1008');
-  assert.deepEqual(corner.map(m=>m.count),[206,2,20]);
-  assert.equal(corner[2].userData.surface,'balcony-rail');
-  assert.equal(corner[1].userData.surface,'window');
-  assert.equal(stats.cornerElements,228);
-  assert.ok(stats.retainingSegments>250);
-  assert.ok(stats.balconySlabs>1000);
-  for(const mesh of parts)assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
+  const ids = new Set(matchedElevations(city).rows.map(([id]) => id));
+  const details = solanoDetails(city, ground);
+  const survey = details.find((m) => m.userData.solanoAnchors);
+  assert.deepEqual(new Set(survey.userData.solanoAnchors), ids);
+  assert.equal(ids.size, 216);
+  flattenSetbacks(city, ground);
+  gradeVerge(details, ground);
+  const { parts, stats } = buildingLayers(city, ground, details);
+  const corner = parts.filter((m) => m.parent?.name === 'Rambla 1008');
+  assert.deepEqual(
+    corner.map((m) => m.count),
+    [206, 2, 20]
+  );
+  assert.equal(corner[2].userData.surface, 'balcony-rail');
+  assert.equal(corner[1].userData.surface, 'window');
+  assert.equal(stats.cornerElements, 228);
+  assert.ok(stats.retainingSegments > 250);
+  assert.ok(stats.balconySlabs > 1000);
+  for (const mesh of parts) assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
 });
 
-test('reviewed signs replace inferred stops and every exported bus stop has one base',t=>{
+test('reviewed signs replace inferred stops and every exported bus stop has one base', (t) => {
   canvas(t);
-  const {parts,stats}=streetLayers(props,ground);
-  const bySurface=name=>parts.find(m=>m.userData.surface===name);
-  const {posts,furniture}=resolveSigns(props.furniture);
-  assert.equal(bySurface('stop-plates').count,furniture.stops.length);
-  assert.equal(stats.stopSigns,29);
-  assert.equal(stats.reviewedPosts,posts.length);
-  assert.ok(bySurface('road-signs').geometry.index.count>0);
-  assert.equal(stats.streetPlates,134);
-  assert.ok(bySurface('median').geometry.attributes.position.count>0);
-  assert.ok(parts.some(m=>m.name==='verdi-bump'));
-  const paneCount=props.stops.filter(s=>s[4]>=2).length;
-  assert.equal(bySurface('shelter-pane').count,paneCount);
-  const shelters=parts.filter(m=>m.userData.busStop);
-  const positions=shelters.flatMap(m=>Array.from({length:m.count},(_,i)=>m.instanceMatrix.array.slice(i*16+12,i*16+15)));
-  assert.equal(positions.length,props.stops.length);
-  for(const [x,y,z] of props.stops)assert.ok(positions.some(([u,h,v])=>Math.hypot(x-u,y+v,z-h)<.001));
-  const [near,far]=buildContainers(props.containers);
-  assert.equal(near.count,props.containers.length);
-  assert.deepEqual(near.instanceMatrix.array,far.instanceMatrix.array);
-  assert.notEqual(near.userData.instanceLOD.near,far.userData.instanceLOD.near);
+  const { parts, stats } = streetLayers(props, ground);
+  const bySurface = (name) => parts.find((m) => m.userData.surface === name);
+  const { posts, furniture } = resolveSigns(props.furniture);
+  assert.equal(bySurface('stop-plates').count, furniture.stops.length);
+  assert.equal(stats.stopSigns, 29);
+  assert.equal(stats.reviewedPosts, posts.length);
+  assert.ok(bySurface('road-signs').geometry.index.count > 0);
+  assert.equal(stats.streetPlates, 134);
+  assert.ok(bySurface('median').geometry.attributes.position.count > 0);
+  assert.ok(parts.some((m) => m.name === 'verdi-bump'));
+  const paneCount = props.stops.filter((s) => s[4] >= 2).length;
+  assert.equal(bySurface('shelter-pane').count, paneCount);
+  const shelters = parts.filter((m) => m.userData.busStop);
+  const positions = shelters.flatMap((m) =>
+    Array.from({ length: m.count }, (_, i) => m.instanceMatrix.array.slice(i * 16 + 12, i * 16 + 15))
+  );
+  assert.equal(positions.length, props.stops.length);
+  for (const [x, y, z] of props.stops)
+    assert.ok(positions.some(([u, h, v]) => Math.hypot(x - u, y + v, z - h) < 0.001));
+  const [near, far] = buildContainers(props.containers);
+  assert.equal(near.count, props.containers.length);
+  assert.deepEqual(near.instanceMatrix.array, far.instanceMatrix.array);
+  assert.notEqual(near.userData.instanceLOD.near, far.userData.instanceLOD.near);
 });
 
-test('facade courses keep their metric size and distinct relief through a sheared panel',()=>{
-  const g=new BoxGeometry(),uv=g.attributes.uv.clone();
-  const m=new Matrix4().makeScale(6,3,.2);
-  m.elements[1]=1;
-  g.setAttribute('finishData',new InstancedBufferAttribute(new Float32Array([CORRUGATED,2,4,TIMBER,1,2]),3));
-  assert.equal(panelUV(g,m,0,uv),'ribs');
-  for(let k=0;k<uv.count;k++)if(g.attributes.normal.getZ(k)>.5){
-    assert.equal(g.attributes.uv.getX(k),1+3*uv.getX(k));
-    assert.equal(g.attributes.uv.getY(k),2+1.5*uv.getY(k)+.5*g.attributes.position.getX(k));
-  }
-  assert.equal(panelUV(g,m,1,uv),'boards');
-  for(const kind of ['fieldstone','roller','slips','boards','ribs']){
-    const {albedo,normal}=relief(kind);
-    assert.ok(new Set(albedo.data).size>2);
-    assert.ok(new Set(normal.data).size>3);
+test('facade courses keep their metric size and distinct relief through a sheared panel', () => {
+  const g = new BoxGeometry(),
+    uv = g.attributes.uv.clone();
+  const m = new Matrix4().makeScale(6, 3, 0.2);
+  m.elements[1] = 1;
+  g.setAttribute(
+    'finishData',
+    new InstancedBufferAttribute(new Float32Array([CORRUGATED, 2, 4, TIMBER, 1, 2]), 3)
+  );
+  assert.equal(panelUV(g, m, 0, uv), 'ribs');
+  for (let k = 0; k < uv.count; k++)
+    if (g.attributes.normal.getZ(k) > 0.5) {
+      assert.equal(g.attributes.uv.getX(k), 1 + 3 * uv.getX(k));
+      assert.equal(g.attributes.uv.getY(k), 2 + 1.5 * uv.getY(k) + 0.5 * g.attributes.position.getX(k));
+    }
+  assert.equal(panelUV(g, m, 1, uv), 'boards');
+  for (const kind of ['fieldstone', 'roller', 'slips', 'boards', 'ribs']) {
+    const { albedo, normal } = relief(kind);
+    assert.ok(new Set(albedo.data).size > 2);
+    assert.ok(new Set(normal.data).size > 3);
   }
 });

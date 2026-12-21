@@ -8,13 +8,13 @@ import { orientParked } from '../src/street-rules.js';
 
 // Triangles per distant model before the LOD reduction (1113d25).
 const baseline = { hatch: 1384, wagon: 1384, sedan: 1356, suv: 1376, pickup: 1348, van: 1260 };
-const triangles = g => (g.index ?? g.attributes.position).count / 3;
-const models = Object.fromEntries(Object.keys(CAR_TYPES).map(type => [type, buildCarModel(type, false)]));
+const triangles = (g) => (g.index ?? g.attributes.position).count / 3;
+const models = Object.fromEntries(Object.keys(CAR_TYPES).map((type) => [type, buildCarModel(type, false)]));
 
 test('distant cars preserve the roof, wheel contact, axle centres and both lamp faces', () => {
   for (const [type, model] of Object.entries(models)) {
     const { H, wb } = CAR_TYPES[type];
-    const parts = Object.values(model).map(g => new THREE.Mesh(g));
+    const parts = Object.values(model).map((g) => new THREE.Mesh(g));
     const bounds = new THREE.Box3();
     for (const mesh of parts) bounds.expandByObject(mesh);
     assert.ok(Math.abs(bounds.max.y - H) < 1e-5, type);
@@ -23,7 +23,7 @@ test('distant cars preserve the roof, wheel contact, axle centres and both lamp 
     for (const sign of [-1, 1]) {
       const touches = new Set();
       for (let i = 0; i < p.count; i++) {
-        if (Math.abs(p.getY(i)) < 1e-5 && Math.abs(p.getX(i) - sign * wb / 2) < 1e-5)
+        if (Math.abs(p.getY(i)) < 1e-5 && Math.abs(p.getX(i) - (sign * wb) / 2) < 1e-5)
           touches.add(Math.sign(p.getZ(i)));
       }
       assert.equal(touches.size, 2, type);
@@ -34,7 +34,8 @@ test('distant cars preserve the roof, wheel contact, axle centres and both lamp 
       const visible = new Set();
       for (let i = 0; i < vertices.count; i += 3) {
         const centre = new THREE.Vector3();
-        for (let j = i; j < i + 3; j++) centre.addScaledVector(new THREE.Vector3().fromBufferAttribute(vertices, j), 1/3);
+        for (let j = i; j < i + 3; j++)
+          centre.addScaledVector(new THREE.Vector3().fromBufferAttribute(vertices, j), 1 / 3);
         centre.x += sign;
         const ray = new THREE.Raycaster(centre, new THREE.Vector3(-sign, 0, 0));
         assert.equal(ray.intersectObjects(parts)[0]?.object.geometry, lens, type);
@@ -45,20 +46,22 @@ test('distant cars preserve the roof, wheel contact, axle centres and both lamp 
   }
 });
 
-test('distant geometry cuts at least a third of the Buceo parking triangle budget', t => {
+test('distant geometry cuts at least a third of the Buceo parking triangle budget', (t) => {
   const props = JSON.parse(readFileSync(new URL('../public/assets/props.json', import.meta.url)));
   const fleet = { ...models, truck: models.pickup };
   const cars = orientParked(props.cars, props.network);
   const meshes = buildParkedCars(cars, fleet, props.stops);
-  let before = 0, after = 0, count = 0;
+  let before = 0,
+    after = 0,
+    count = 0;
   for (const mesh of meshes) {
     after += mesh.count * triangles(mesh.geometry);
     if (mesh.name !== 'vehicle-paint') continue;
-    const type = Object.keys(models).find(k => models[k].paint === mesh.geometry);
+    const type = Object.keys(models).find((k) => models[k].paint === mesh.geometry);
     count += mesh.count;
     before += mesh.count * baseline[type];
   }
   t.diagnostic(JSON.stringify({ count, before, after, reduction: 1 - after / before }));
   assert.ok(count > 700);
-  assert.ok(after < before * 2 / 3);
+  assert.ok(after < (before * 2) / 3);
 });

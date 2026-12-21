@@ -23,6 +23,18 @@ if (!existsSync(source) && !required) {
   console.log('Using JS traffic. For WASM, install Rust and run rustup target add ' + target);
 } else {
   if (!hasTarget() && ci) run('rustup', ['target', 'add', target]);
-  run('rustc', [source, '--edition=2021', '--crate-type=cdylib', '--target', target,
-    '-O', '-C', 'panic=abort', '-C', 'strip=symbols', '-o', output]);
+  run('rustc', [
+    source,
+    '--edition=2021',
+    '--crate-type=cdylib',
+    '--target',
+    target,
+    '-O',
+    '-C',
+    'panic=abort',
+    '-C',
+    'strip=symbols',
+    '-o',
+    output,
+  ]);
 }

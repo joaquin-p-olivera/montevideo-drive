@@ -7,14 +7,16 @@ import { roadSampler, wheelPose } from '../../src/wheel-contact.js';
 import { vehicleBody } from '../../src/vehicle-contact.mjs';
 import { CAR_TYPES, carContact } from '../../src/carmodels.js';
 
-const asset = name => readFileSync(new URL('../../public/assets/' + name, import.meta.url), 'utf8');
+const asset = (name) => readFileSync(new URL('../../public/assets/' + name, import.meta.url), 'utf8');
 const city = decodeCity(JSON.parse(asset('city.json')), asset('city.b64.txt'));
 const ground = new Ground(city);
 ground.roadAt = roadSampler(city.arrays);
-const {axles} = carContact(CAR_TYPES.sedan);
-const start = {x: -113.4, y: 187.66, heading: .559, axles};
-const up = new Set(['ArrowUp']), gas = new Set(['KeyW']);
-const right = new Set(['KeyD']), brake = new Set(['Space']);
+const { axles } = carContact(CAR_TYPES.sedan);
+const start = { x: -113.4, y: 187.66, heading: 0.559, axles };
+const up = new Set(['ArrowUp']),
+  gas = new Set(['KeyW']);
+const right = new Set(['KeyD']),
+  brake = new Set(['Space']);
 const reverse = new Set(['KeyS']);
 
 test('Rivera to Verdi on the real road triangles with the production car and camera', () => {
@@ -22,19 +24,19 @@ test('Rivera to Verdi on the real road triangles with the production car and cam
   const initial = drive.pose();
   for (let i = 0; i < 520; i++) {
     drive.step(1 / 60, i < 104 ? gas : i < 188 ? right : gas);
-    const {x, y, z, heading, pitch, roll, collided} = drive.state();
+    const { x, y, z, heading, pitch, roll, collided } = drive.state();
     assert.equal(collided, false);
     assert.ok(Number.isFinite(ground.roadAt(x, y)), 'off road at tick ' + i);
-    assert.deepEqual({z, pitch, roll}, wheelPose(ground, x, y, heading, axles));
-    const {eye, aim, fov} = drive.pose();
+    assert.deepEqual({ z, pitch, roll }, wheelPose(ground, x, y, heading, axles));
+    const { eye, aim, fov } = drive.pose();
     assert.equal(fov, Math.PI / 3);
     assert.ok(eye.every(Number.isFinite) && aim.every(Number.isFinite));
     assert.ok(eye[1] + 15 > z + 2);
-    assert.ok(Math.abs(aim[1] + 15 - z - 1.2) < .001);
+    assert.ok(Math.abs(aim[1] + 15 - z - 1.2) < 0.001);
   }
-  const {x, y, heading, distance} = drive.state();
+  const { x, y, heading, distance } = drive.state();
   assert.ok(Math.hypot(x + 33.72234, y - 116.12997) < 3);
-  assert.ok(Math.abs(heading + .931) < .02 && distance > 115);
+  assert.ok(Math.abs(heading + 0.931) < 0.02 && distance > 115);
   drive.step(1, brake);
   assert.equal(drive.state().speed, 0);
   drive.reset();
@@ -43,13 +45,14 @@ test('Rivera to Verdi on the real road triangles with the production car and cam
 });
 
 test('input aliases and frame rates reproduce the same state and respect the district edge', () => {
-  const first = createDrive(city, ground, start), second = createDrive(city, ground, start);
+  const first = createDrive(city, ground, start),
+    second = createDrive(city, ground, start);
   for (let i = 0; i < 120; i++) first.step(1 / 30, up);
   for (let i = 0; i < 480; i++) second.step(1 / 120, gas);
   assert.deepEqual(first.state(), second.state());
   assert.deepEqual(first.pose(), second.pose());
   for (let i = 0; i < 8; i++) first.step(1, up);
-  const {x, y, speed, edge, collided} = first.state();
+  const { x, y, speed, edge, collided } = first.state();
   assert.ok(edge && collided && Math.hypot(x + 108, y - 191) < 168);
   assert.equal(speed, 0);
   first.step(1, reverse);
@@ -57,8 +60,8 @@ test('input aliases and frame rates reproduce the same state and respect the dis
 });
 
 test('swept contacts stop the player at buildings and live vehicle positions', () => {
-  const flat = {roadAt: () => 3, heightAt: () => 3, roofAt: x => x >= -90 ? 15 : 0};
-  const drive = createDrive(city, flat, {x: -108, y: 191, heading: 0, axles});
+  const flat = { roadAt: () => 3, heightAt: () => 3, roofAt: (x) => (x >= -90 ? 15 : 0) };
+  const drive = createDrive(city, flat, { x: -108, y: 191, heading: 0, axles });
   const body = vehicleBody(-98, 191, 0);
   drive.setVehicles([body]);
   drive.step(1, gas);
@@ -67,7 +70,7 @@ test('swept contacts stop the player at buildings and live vehicle positions', (
   body.y += 10;
   drive.step(1, gas);
   drive.step(1, gas);
-  const {x, speed, collided} = drive.state();
-  assert.ok(collided && Math.abs(x + 92.2) < .001);
+  const { x, speed, collided } = drive.state();
+  assert.ok(collided && Math.abs(x + 92.2) < 0.001);
   assert.equal(speed, 0);
 });

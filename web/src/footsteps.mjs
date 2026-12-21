@@ -2,7 +2,7 @@
 // One full cycle contains two contacts, at phases 0.25 and 0.75.
 export function stepRate(speed) {
   const v = Math.abs(speed);
-  if (v < .12) return 0;
+  if (v < 0.12) return 0;
   if (v <= 1.65) return 2.05 * Math.sqrt(v / 1.65);
   return 2.05 + 1.1 * Math.min(1, (v - 1.65) / 3.75);
 }
@@ -38,10 +38,10 @@ export class StepClock {
     const fall = this.fall;
     this.fall = 0;
     const rate = stepRate(player.speed);
-    this.phase = rate ? this.phase + Math.min(dt, .1) * rate : 0;
-    if (fall > 1.8) return 1 + Math.min(fall / 12, .6);
-    if (this.phase < .5) return 0;
+    this.phase = rate ? this.phase + Math.min(dt, 0.1) * rate : 0;
+    if (fall > 1.8) return 1 + Math.min(fall / 12, 0.6);
+    if (this.phase < 0.5) return 0;
     this.phase -= 1;
-    return .45 + .55 * Math.min(1, Math.abs(player.speed) / 5.4);
+    return 0.45 + 0.55 * Math.min(1, Math.abs(player.speed) / 5.4);
   }
 }

@@ -12,13 +12,23 @@ test('PC defaults to Rapier while explicit choices work across devices', () => {
 });
 
 test('the selected controller cannot switch when a download finishes too late', async () => {
-  let resolve, started = false;
-  const pending = new Promise(done => { resolve = done; });
-  const load = loadPhysicsModule(() => pending, 5).then(module => module.start());
+  let resolve,
+    started = false;
+  const pending = new Promise((done) => {
+    resolve = done;
+  });
+  const load = loadPhysicsModule(() => pending, 5).then((module) => module.start());
   await assert.rejects(load, /timed out/);
-  resolve({ start: () => { started = true; } });
+  resolve({
+    start: () => {
+      started = true;
+    },
+  });
   await pending;
   assert.equal(started, false);
-  await assert.rejects(loadPhysicsModule(() => Promise.reject(new Error('offline'))), /offline/);
+  await assert.rejects(
+    loadPhysicsModule(() => Promise.reject(new Error('offline'))),
+    /offline/
+  );
   assert.equal(await loadPhysicsModule(async () => 'ready'), 'ready');
 });
