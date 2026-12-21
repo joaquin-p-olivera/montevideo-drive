@@ -33,19 +33,44 @@ function occupiesLane(body,spans){
   return false;
 }
 
+// A surveyed centre can be too close to the directed lane. Search for a
+// small lateral correction, keeping every wheel and bumper on the road.
+// A move must clear the same lane envelope as an untouched export car.
+export function fitSpace(body,spans,roadAt){
+  if(!occupiesLane(body,spans))return body;
+  if(!roadAt)return null;
+  const c=Math.cos(body.heading),s=Math.sin(body.heading);
+  for(const offset of [.24,-.24,.48,-.48,.72,-.72]){
+    const x=body.x+s*offset,y=body.y-c*offset;
+    const candidate={...body,x,y};
+    if(occupiesLane(candidate,spans))continue;
+    let clear=true;
+    for(const a of [-body.half,0,body.half]){
+      for(const b of [-body.width,body.width]){
+        if(!Number.isFinite(roadAt(x+c*a+s*b,y+s*a-c*b)))clear=false;
+      }
+    }
+    if(clear)return candidate;
+  }
+  return null;
+}
+
 export function parking(props,graph,models,ground){
   const spans=laneSegments(graph);
   const bodies=[],groups=new Map();
   const names=Object.keys(models).sort();
   for(const name of names)groups.set(name,{spaces:[]});
   for(const [i,row] of orientParked(props.cars,props.network).entries()){
-    const [x,y,,heading,color]=row;
+    const [px,py,z,heading,color]=row;
+    const name=names[(i*7+color)%names.length];
+    const body=fitSpace(vehicleBody(px,py,heading,name),spans,ground.roadAt);
+    if(!body)continue;
+    const {x,y}=body;
+    const spot=[x,y,z,heading];
+    if(!clearVerdiApproach(spot)||blocksBusStop(spot,props.stops))continue;
     if(!clearVerdiApproach(row)||blocksBusStop(row,props.stops))continue;
     if(Math.hypot(x+113.43,y-187.66)<6)continue;
     if(graph.nodes.some(n=>(n.x-x)**2+(n.y-y)**2<9**2))continue;
-    const name=names[(i*7+color)%names.length];
-    const body=vehicleBody(x,y,heading,name);
-    if(occupiesLane(body,spans))continue;
     if(bodies.some(b=>(b.x-x)**2+(b.y-y)**2<6**2&&vehicleContact(x,y,heading,b,body)))continue;
     bodies.push(body);
     const pose=wheelPose(ground,x,y,heading,models[name].axles);

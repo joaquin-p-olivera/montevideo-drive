@@ -47,9 +47,9 @@ export function pavementField(size,roughness,fractures){
     dry[i+1]=aggregate;
     dry[i+2]=3;
     wet[i+1]=Math.max(20,(162+41*grit)*(1-water)+24*water);
-    wet[i+2]=5+water*49;
+    wet[i+2]=5+water*39;
     const wear=(state=Math.imul(state,1664525)+1013904223>>>0)/4294967296;
-    const tone=Math.min(255,248-142*crack-54*grit-24*wear);
+    const tone=Math.min(255,244-111*crack-49*grit-25*wear-12*water);
     pigment[i]=pigment[i+1]=pigment[i+2]=tone;
     // Speckled thermoplastic fragments follow the same cracks as the road.
     const depth=Math.min(1,crack+Math.max(0,grit)*.7+(wear>.93 ? .64 : 0));

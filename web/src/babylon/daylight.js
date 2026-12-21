@@ -14,15 +14,15 @@ export function daylight(scene,camera,light,shadow,integral=false){
   fill.groundColor=new Color3(.47,.406,.35);
   fill.specular.set(0,0,0);
   scene.environmentIntensity=.76;
-  const ao=new SSAO2RenderingPipeline('Contact',scene,{ssaoRatio:integral?1:.65,blurRatio:1},[camera]);
+  const ao=new SSAO2RenderingPipeline('Contact',scene,{ssaoRatio:integral?.8:.65,blurRatio:1},[camera]);
   ao.radius=.67;
   ao.totalStrength=1.14;
   ao.base=.045;
-  ao.samples=integral?24:16;
+  ao.samples=16;
   if(integral){
     ao.expensiveBlur=true;
-    ao.radius=.86;
-    ao.bilateralSamples=12;
+    ao.radius=.72;
+    ao.bilateralSamples=10;
   }
   ao.maxZ=42;
   ao.minZAspect=.09;

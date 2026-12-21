@@ -6,7 +6,7 @@ figure{position:relative;overflow:hidden;margin:0;border-radius:10px;aspect-rati
 i{width:2px;height:100%;background:var(--teal);box-shadow:0 0 7px #0006}i:after{content:'↔';display:grid;place-items:center;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:32px;aspect-ratio:1;border-radius:50%;background:var(--teal);color:#13272a;font:22px system-ui}
 button,select{cursor:pointer;color:inherit;font:inherit;border:1px solid var(--line);background:#13202a;padding:9px 14px;border-radius:8px}button:hover,select:hover{border-color:var(--teal)}input{flex:1;accent-color:var(--teal);min-width:150px}footer{margin-top:1.5vh;font-size:14px}p{margin:10px 0;color:#aabdc6;font-size:13px}a{color:var(--teal)}[hidden]{display:none!important}
 </style>
-<header><div><span>MONTEVIDEO DRIVE &nbsp;/&nbsp; BUCEO</span><h1>Three.js y Babylon</h1></div><nav><button id="prev" aria-label="Anterior">←</button><select id="scene" aria-label="Vista"></select><button id="next" aria-label="Siguiente">→</button></nav></header>
+<header><div><span>MONTEVIDEO DRIVE &nbsp;/&nbsp; BUCEO</span><h1>Three.js y Babylon</h1></div><nav><select id="source" aria-label="Referencia izquierda" hidden><option value="1">Antes · Babylon</option><option value="3">Three.js · WebGL</option></select><button id="prev" aria-label="Anterior">←</button><select id="scene" aria-label="Vista"></select><button id="next" aria-label="Siguiente">→</button></nav></header>
 <figure id="view"><img id="before" alt="Three.js"><img id="after" alt="Babylon"><i id="bar"></i><b id="L">Three.js · WebGL</b><b id="R">Babylon · WebGPU</b></figure>
 <footer id="slider"><button id="a">Solo Three.js</button><input type="range" id="split" min="0" max="100" value="50" aria-label="División de las capturas"><button id="b">Solo Babylon</button><button id="half">50 / 50</button></footer>
 <p>1920 × 1080 · Arrastrá la división para comparar. Usá ← y → para cambiar de cámara. &nbsp; <a id="ref">Abrir Three.js</a> &nbsp; <a id="plus">Abrir Babylon</a></p>
@@ -14,6 +14,15 @@ button,select{cursor:pointer;color:inherit;font:inherit;border:1px solid var(--l
 <script>
 const rows=SCENES_HERE
 const el=id=>document.getElementById(id), pick=el('scene'), s=el('split'), f=el('view')
+const source=el('source')
+source.hidden=!rows[0][3]
+if(!source.hidden){
+ document.querySelector('h1').textContent='Buceo · Antes y después'
+ el('R').textContent='Babylon · Nuevo'
+ el('b').textContent='Solo nuevo'
+ el('plus').textContent='Descargar nueva'
+}
+source.onchange=()=>show(+pick.value)
 rows.forEach((r,i)=>pick.add(new Option((i+1)+'  /  '+r[0],i)))
 function slide(n){
  s.value=n
@@ -26,7 +35,15 @@ function slide(n){
 }
 function show(i){
  pick.value=(i+rows.length)%rows.length
- const [title,a,b]=rows[pick.value]
+ const row=rows[pick.value], a=row[+source.value], b=row[2]
+ if(!source.hidden){
+   const legacy=source.value==='3'
+   el('L').textContent=legacy?'Three.js · WebGL':'Babylon · Anterior'
+   el('a').textContent=legacy?'Solo Three.js':'Solo anterior'
+   el('ref').textContent='Descargar referencia'
+   el('ref').download=(legacy?'three':'anterior')+'-'+pick.value+'.jpg'
+   el('plus').download='nuevo-'+pick.value+'.jpg'
+ }
  el('after').src=el('plus').href=b
  el('before').src=el('ref').href=a||b
  el('slider').hidden=el('ref').hidden=!a

@@ -1,3 +1,4 @@
+import {distant} from './horizon.js';
 import {sectorCache} from './sectors.js';
 import {Mesh,VertexData} from '@babylonjs/core';
 
@@ -19,7 +20,7 @@ function describe({g,materials}){
   }
   const bytes=p.byteLength+g.normals.byteLength+g.indices.byteLength+
     g.uv.byteLength+g.colors.byteLength+(g.uv2?.byteLength??0);
-  return {left,right,top,bottom,g,materials,bytes,mesh:null};
+  return {left,right,top,bottom,g,materials,bytes,mesh:null,backdrop:distant(g.kind)};
 }
 
 function upload(scene,{g,materials}){
@@ -33,7 +34,7 @@ function upload(scene,{g,materials}){
   data.colors=g.colors;
   data.applyToMesh(mesh);
   mesh.material=materials.get(g.kind);
-  mesh.receiveShadows=true;
+  mesh.receiveShadows=!distant(g.kind);
   mesh.freezeWorldMatrix();
   return mesh;
 }
@@ -45,7 +46,7 @@ export function streaming(scene,sources,shadow,mirror){
   const shadowMap=shadow.getShadowMap();
   const dynamicCasters=shadowMap.renderList.slice();
   let activeTiles=0,residentTiles=0,uploadedTiles=0,evictedTiles=0,residentBytes=0,residentTriangles=0;
-  let remote,focus,compactIndexBytesSaved=0;
+  let remote,focus,compactIndexBytesSaved=0,backdropTiles=0;
   function release(tile){
     if(!tile.mesh)return;
     tile.mesh.dispose(false,false);
@@ -87,13 +88,11 @@ export function streaming(scene,sources,shadow,mirror){
     const {x,z}=center;
     const mirrorRange=reflectionReach[level];
     const reflect=dynamicReflection.slice(),casters=dynamicCasters.slice();
-    activeTiles=0;
+    activeTiles=backdropTiles=0;
     for(const tile of tiles){
       const d2=Math.max(0,tile.left-x,x-tile.right)**2+Math.max(0,tile.top-z,z-tile.bottom)**2;
-      const {g,bytes}=tile;
-      // The dome is 275 m away. Cutting open water by the urban radius
-      // exposes rectangular tile edges against the sky from the Rambla.
-      const range=(g.kind==='sea'||g.kind==='sand')?285:reach[level];
+      const {g,bytes,backdrop}=tile;
+      const range=backdrop?685:(g.kind==='sea'||g.kind==='sand')?285:reach[level];
       // A short prefetch ring ahead of reveal, plus hysteresis so backing
       // up or turning near a threshold doesn't churn the same GPU buffers.
       if(!tile.mesh){
@@ -108,16 +107,18 @@ export function streaming(scene,sources,shadow,mirror){
         release(tile);
         continue;
       }
-      const active=d2<=range**2;
+      // Stop drawing each shell as its detailed facade cell arrives.
+      const active=d2<=range**2&&(g.kind!=='distant-city'||d2>(reach[level]-18)**2);
       tile.mesh.setEnabled(active);
       if(!active)continue;
       activeTiles++;
+      if(backdrop){backdropTiles++;continue;}
       if(d2<52**2&&!skipShadow.has(g.kind))casters.push(tile.mesh);
       if(d2<mirrorRange**2&&!skipReflection.has(g.kind))reflect.push(tile.mesh);
     }
     shadowMap.renderList=casters;
     mirror.renderList=reflect;
   }
-  return {select,connect,ready:()=>remote?.ready(),stats:()=>({network:remote?.stats(),tiles:tiles.length,activeTiles,residentTiles,uploadedTiles,
+  return {select,connect,ready:()=>remote?.ready(),stats:()=>({network:remote?.stats(),tiles:tiles.length,activeTiles,backdropTiles,residentTiles,uploadedTiles,
     evictedTiles,residentBytes,residentTriangles,compactIndexBytesSaved})};
 }

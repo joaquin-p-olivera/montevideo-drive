@@ -34,7 +34,10 @@ def cameras(moving, steps=18):
             for key,(a,b) in TRACKS.items() for i in range(steps)}
 
 
-def capture(browser, root, folder, engine, moving):
+CONDITIONS = {'day': ('more', 'verdi', 'rambla'), 'night': ('rivera', 'verdi')}
+
+
+def capture(browser, root, folder, engine, moving, lighting=False):
     w,h=(1280,720) if moving else (1920,1080)
     page=browser.new_page(viewport={'width':w,'height':h})
     page.set_default_timeout(480000)
@@ -58,10 +61,35 @@ def capture(browser, root, folder, engine, moving):
     else:
         page.add_style_tag(content='body>*:not(#app), #app>*:not(canvas){display:none!important}')
     folder.mkdir(exist_ok=True,parents=True)
-    for name,pose in cameras(moving).items():
+    samples = dict(cameras(moving))
+    if lighting:
+        if moving:
+            raise ValueError('Use fixed views to compare lighting')
+        for period, names in CONDITIONS.items():
+            for key in names:
+                samples[period+'-'+key] = STILLS[key]
+    last = 'wet'
+    for name,pose in samples.items():
         path=folder/(name+'.jpg')
         if path.exists() and path.with_suffix('.json').exists():
             continue
+        period = name.split('-')[0] if '-' in name and not moving else 'wet'
+        if period != last:
+            hour = 16 if period == 'day' else 22
+            if babylon:
+                page.evaluate("""hour => {
+                    const weather = document.querySelector('#weather');
+                    if (weather.value !== 'clear') {
+                        weather.value = 'clear';
+                        weather.dispatchEvent(new Event('change'));
+                    }
+                    const slider = document.querySelector('#hour');
+                    slider.value = hour * 60;
+                    slider.dispatchEvent(new Event('input'));
+                }""", hour)
+            else:
+                page.evaluate("hour => { app.weather('clear'); app.hour(hour); }", hour)
+            last = period
         if babylon:
             state=page.evaluate('a=>study.view(a)',pose)
         else:
@@ -88,10 +116,11 @@ if __name__=='__main__':
     parser.add_argument('output',type=Path)
     parser.add_argument('engine',choices=['three','babylon'])
     parser.add_argument('--motion',action='store_true')
+    parser.add_argument('--lighting',action='store_true')
     args=parser.parse_args()
     with serve(WEB/'public') as root,sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=[
             '--enable-unsafe-webgpu','--use-angle=swiftshader','--enable-unsafe-swiftshader',
             '--enable-features=Vulkan','--use-vulkan=swiftshader'])
-        capture(browser,root,args.output/args.engine,args.engine,args.motion)
+        capture(browser,root,args.output/args.engine,args.engine,args.motion,args.lighting)
         browser.close()

@@ -176,13 +176,29 @@ function contact(){
   return data;
 }
 
-function batch(scene,name,data,source,colors,radius,integral,parked){
+function batch(scene,name,data,source,colors,radius,integral,parked,close){
   const mesh=new Mesh('npc-'+name,scene);
   data.applyToMesh(mesh);
   const mat=mesh.material=new PBRMaterial(mesh.name,scene);
   mat.backFaceCulling=false;
   mat.metallic=name==='paint' ? .48 : name==='trim' ? .19 : 0;
   mat.roughness=name==='paint' ? .24 : name==='glass' ? .12 : name==='person' ? .84 : .53;
+  // Thin-instance paint shares a single coat per batch. Keep the far
+  // fleet inexpensive and preserve the existing trim and tyre materials.
+  if(integral&&name==='paint'){
+    mat.metallic=.32;
+    mat.roughness=.30;
+    if(close){
+      mat.clearCoat.isEnabled=true;
+      mat.clearCoat.intensity=.73;
+      mat.clearCoat.roughness=.15;
+    }
+  }
+  if(integral&&name==='glass'){
+    mat.metallic=.36;
+    mat.roughness=.175;
+    mat.environmentIntensity=.76;
+  }
   mat.unlit=name==='lamp'||name==='contact';
   mesh.receiveShadows=!mat.unlit;
   if(name==='contact'){
@@ -244,7 +260,7 @@ export async function createActors(scene,city,ground,props,signals,integral=fals
   const sim=population(props,models,signals,ground,city.arrays,integral,shape);
   const {people,traffic}=sim;
   const uploads=[];
-  const draw=(kind,data,source,colors,radius,parked)=>batch(scene,kind,data,source,colors,radius,integral,parked);
+  const draw=(kind,data,source,colors,radius,parked,close)=>batch(scene,kind,data,source,colors,radius,integral,parked,close);
   let near=0,far=0,visiblePeople=0,visibleParked=0;
   const shadow=contact();
   for(const [type,group] of traffic.fleets){
@@ -254,7 +270,7 @@ export async function createActors(scene,city,ground,props,signals,integral=fals
       const piece=key=>fleet.meshes.find(m=>m.name==='vehicle-'+key)?.geometry;
       const paint=fleet.paint;
       const parked=stationary?.batches[+distant].fleet.paint;
-      const colors=draw('paint',geometry([[paint.geometry]]),paint,paint.instanceColor,156,parked);
+      const colors=draw('paint',geometry([[paint.geometry]]),paint,paint.instanceColor,156,parked,!distant);
       uploads.push(player=>{
         const n=colors(player);
         if(distant)far+=n;

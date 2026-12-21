@@ -9,7 +9,7 @@ export class Estuary extends MaterialPluginBase {
     this.time=0;
     this.energy=1;
     mat.metallic=.085;
-    mat.roughness=.215;
+    mat.roughness=.175;
   }
   isCompatible(language){return language===ShaderLanguage.WGSL;}
   getUniforms(){return {ubo:[{name:'surfTime',size:2,type:'vec2'}]};}
@@ -45,13 +45,21 @@ export class Estuary extends MaterialPluginBase {
         // shoreline mask, not a bathymetric survey.
         let metres=clamp((1.79-fragmentInputs.vColor.r)*(48./.79),0.,48.);
         let shallows=1.-smoothstep(1.,26.,metres);
-        let ripple=sin(.85*metres+3.9*seconds+.68*sin(dot(estuaryP,vec2f(.26,.11)))+2.8*normalW.x);
+        // Slow, oblique wave sets advance toward the sampled dry edge.
+        // Suppress subpixel ripples in the distance, retaining the swell.
+        let visibility=1.-smoothstep(.08,.61,fwidth(metres));
+        let crossSea=dot(estuaryP,vec2f(-.187,.087))+.63*seconds;
+        let waveSet=dot(estuaryP,vec2f(.14,.34))+1.7*seconds;
+        let lift=sin(waveSet+.52*cos(crossSea));
+        normalW=normalize(normalW+vec3f(.045*cos(crossSea),0.,.073*lift)*uniforms.surfTime.y);
+        let ripple=sin(.91*metres+2.47*seconds+.88*sin(crossSea)+.39*lift+2.45*normalW.x);
         let eddy=sin(dot(estuaryP,vec2f(1.3,-.62))+seconds)+.52*sin(dot(estuaryP,vec2f(.58,3.65))-seconds);
         let wash=1.-smoothstep(.6,3.,metres+.84*ripple+.3*eddy);
-        let crest=smoothstep(.70,.97,ripple)*shallows;
-        let foam=clamp((wash+.65*crest)*(.18+.82*smoothstep(-.21,.23,normalW.x+normalW.z+.22*eddy)),0.,1.);
+        let crest=smoothstep(.54,.94,ripple)*shallows*visibility;
+        let froth=smoothstep(.48,.93,ripple+.24*eddy)*shallows*.26;
+        let foam=clamp((wash+.87*crest+froth)*(.23+.77*smoothstep(-.21,.23,normalW.x+normalW.z+.22*eddy)),0.,1.);
         let sediment=.5+.24*sin(dot(estuaryP,vec2f(.05,.081))+seconds*.47)+.22*cos(eddy);
-        let colour=mix(vec3f(.058,.131,.143),vec3f(.27,.226,.139),shallows*(.39+.61*sediment));
+        let colour=mix(vec3f(.021,.076,.099),vec3f(.17,.155,.093),shallows*(.39+.61*sediment));
         surfaceAlbedo=mix(colour,vec3f(.88,.92,.87),foam);
       `
     };

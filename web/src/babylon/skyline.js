@@ -64,8 +64,8 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
   for(const [kind,mat] of materials){
     if(['display','shop-recess','tower','residential-pane'].includes(kind)||kind.startsWith('atlas')){
       if(!mat.albedoTexture)continue;
-      mat.emissiveTexture=mat.albedoTexture;
-      windows.push([mat,mat.emissiveColor.clone(),kind==='tower'?.056:kind==='residential-pane'?.15:.76]);
+      mat.emissiveTexture??=mat.albedoTexture;
+      windows.push([mat,mat.emissiveColor.clone(),kind==='tower'?.55:kind==='residential-pane'?.15:.76]);
     }
   }
   let attached=true;
@@ -78,9 +78,9 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
     nightLevel=lamps;
     const image=scene.imageProcessingConfiguration;
     if(style.graded){
-      image.contrast=1.015+day*.11;
-      image.exposure=1.24-.16*day+.05*dusk;
-      image.vignetteWeight=.61;
+      image.contrast=1.028+day*.076;
+      image.exposure=1.27-.10*day+.065*dusk;
+      image.vignetteWeight=.38;
     }
     scene.environmentIntensity=sun.sky;
     scene.fogColor.set(.028+day*(storm?.432:.572)+dusk*.19,
@@ -95,9 +95,10 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
     light.position.y+=Math.round(center.y);
     light.position.z+=Math.round(center.z);
     light.intensity=sun.sun;
-    light.diffuse.set(.45+.55*day+.22*dusk,.58+.337*day-.19*dusk,1-.194*day-.45*dusk);
-    fill.intensity=.22+.25*day;
-    fill.groundColor.set(.15+.37*day,.2+.185*day,.32-.05*day);
+    light.diffuse.set(.45+.55*day+.22*dusk,.58+.39*day-.19*dusk,1-.084*day-.45*dusk);
+    fill.intensity=.26+.40*day;
+    fill.diffuse.set(.64+.12*day,.76+.13*day,1);
+    fill.groundColor.set(.18+.29*day,.23+.19*day,.34+.035*day);
     lamp.emissiveColor.set(3.3*lamps,2.65*lamps,1.84*lamps);
     beam.intensity=56*lamps;
     if(old!==dark||!style.initialized){
@@ -110,7 +111,7 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
     for(const [mat,base,k] of windows){
       mat.emissiveColor.set(base.r*(1-lamps)+lamps*k,base.g*(1-lamps)+lamps*k*.88,base.b*(1-lamps)+lamps*k*.74);
     }
-    set(night,style.bounce&&!storm);
+    set(night,style.bounce&&!storm,sun.hour);
     update(pilot.drive.state(),time);
     return night;
   }
@@ -134,7 +135,7 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
       reflection.isEnabled=s.ssr;
       post.prepare();
     }
-    ao.totalStrength=1.38;
+    ao.totalStrength=1.52;
     shadow.filteringQuality=0;
     post.bloomEnabled=s.bloom;
     post.fxaaEnabled=s.aa;

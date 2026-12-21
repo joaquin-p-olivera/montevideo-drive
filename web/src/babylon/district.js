@@ -21,6 +21,7 @@ import {unpackCar} from '../coachwork.js';
 import {buildCables,buildFurniture} from '../furniture.js';
 import {TrafficLights} from '../traffic.js';
 import {buildLamps,buildTrees,pruneTrees} from '../props.js';
+import {distantCity} from './horizon.js';
 import {clouds} from './clouds.js';
 import {faceUp,buildBalconies} from '../world.js';
 import {preparePlates} from '../car-finishes.js';
@@ -66,7 +67,9 @@ function batcher(tiled=false,integral=false){
   function add(kind,g,m=id,tint=white,map=null,r=0,tile=0) {
     // Bucket triangles by their first vertex. Keep long edges intact and
     // let Babylon bound the real geometry rather than assuming a cell size.
-    const split=tiled&&kind!=='sky'&&(integral||!kind.startsWith('atlas'));
+    // The 10 m DTM uses a single indexed draw behind the entire district.
+    const split=tiled&&kind!=='sky'&&kind!=='distant-land'&&kind!=='open-water'&&
+      (integral||!kind.startsWith('atlas'));
     const batches=new Map();
     function batch(key){
       if(!groups.has(key)){
@@ -345,7 +348,8 @@ export async function district(enhanced=false,pilot=null){
   }
   const vehicle=pilot?batcher():{add};
   const {center,down}=await car(vehicle.add,ground,enhanced,pilot);
-  const dome=new T.SphereGeometry(275,64,32);
+  if(pilot?.integral)distantCity(city,ground,add);
+  const dome=new T.SphereGeometry(pilot?.integral?810:275,64,32);
   add('sky',dome,new T.Matrix4().makeTranslation(...origin),white,clouds());
   const groups=finish();
   if(city.tiles)for(const kind of ['roof','mark']){

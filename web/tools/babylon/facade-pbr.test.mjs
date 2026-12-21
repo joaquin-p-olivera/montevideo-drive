@@ -81,3 +81,36 @@ test('Atlas gutters, linear roughness, and PBR isolation',()=>{
   assert.equal(wall.useRoughnessFromMetallicTextureAlpha,false);
   assert.ok(readFileSync(new URL('../../public/'+wall.metallicTexture.path,import.meta.url)).length>0);
 });
+
+test('tower lighting stays inside existing glazing and repeats over 32 storeys',()=>{
+  const previous=globalThis.document;
+  function mask(){
+    const rectangles=[];
+    const ctx={fillRect(x,y,w,h){rectangles.push([this.fillStyle,x,y,w,h]);}};
+    globalThis.document={createElement:()=>({getContext:()=>ctx})};
+    const mat={albedoColor:{set(){}},albedoTexture:{wrapU:1,wrapV:1}};
+    finishFacade(mat,'tower',canvas=>({canvas}));
+    const texture=mat.emissiveTexture;
+    assert.equal(texture.wrapU,1);
+    assert.equal(texture.wrapV,1);
+    assert.equal(16/texture.uScale,32);
+    assert.equal(2/texture.vScale,32);
+    assert.equal(texture.canvas.width,256);
+    assert.equal(texture.canvas.height,512);
+    return rectangles;
+  }
+  try{
+    const records=mask();
+    assert.deepEqual(records,mask());
+    assert.deepEqual(records.shift(),['#000000',0,0,256,512]);
+    const panes=records.filter(r=>r[4]===6);
+    assert.ok(panes.length>100&&panes.length<350);
+    for(const [,x,y,w,h] of records){
+      assert.ok(x%8>=1&&x%8+w<=7);
+      assert.ok(y%16>=4&&y%16+h<=11);
+    }
+  }finally{
+    if(previous===undefined)delete globalThis.document;
+    else globalThis.document=previous;
+  }
+});

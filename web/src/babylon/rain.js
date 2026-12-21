@@ -38,6 +38,11 @@ export function rainfall(scene,roads,center,down,texture,pilot){
         mat.metallicTexture=wet?maps.wet:maps.dry;
         mat.roughness=mat.metallic=1;
         mat.albedoColor.copyFromFloats(...s.tint).scaleInPlace(wet ? .83:1.07);
+        // Counter the brown cast of the concrete scan in broad daylight.
+        if(s.kind==='road_concrete'){
+          mat.albedoColor.g*=1.13;
+          mat.albedoColor.b*=1.38;
+        }
         mat.bumpTexture.level=wet ? .18:.65;
         continue;
       }

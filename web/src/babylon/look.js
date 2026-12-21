@@ -5,6 +5,9 @@ export const probe='./textures/quarry_01_1k.hdr';
 const diffuse=key=>'./textures/'+key+'_diff_1k.jpg';
 const normal=key=>'./textures/'+key+'_nor_1k.jpg';
 const finishes={
+  'distant-city':[.9,0,[.87,.92,1]],
+  'distant-land':[.96,0,[.16,.17,.14]],
+  'open-water':[.32,.055,[.025,.093,.113]],
   ground:[.93,0,[.78,.8,.82],'concrete_tiles'],
   wall:[.85,0,[1.8,1.9,2.1],'concrete_pavement'],
   roof:[.92,0,[.32,.33,.34]],

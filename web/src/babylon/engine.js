@@ -1,7 +1,7 @@
 import {Dunes} from './dunes.js';
 import {createExplore} from './explore.js';
 import {finishFacade} from './facade-pbr.js';
-import {finishGround} from './ground.js';
+import {finishGround,dampPaving} from './ground.js';
 import {installHero} from './hero.js';
 import {groundCoords} from './bounce.js';
 import {atmosphere} from './skyline.js';
@@ -32,7 +32,7 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={},
   scene.useRightHandedSystem=true;
   const camera=new FreeCamera('eye',new Vector3(0,2,8),scene);
   camera.minZ=.14;
-  camera.maxZ=380;
+  camera.maxZ=integral?950:380;
   scene.activeCamera=camera;
   scene.fogMode=Scene.FOGMODE_EXP2;
   scene.fogDensity=.004;
@@ -114,6 +114,7 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={},
     mat.metallic=s.metallic;
     mat.roughness=s.roughness;
     mat.backFaceCulling=false;
+    if(g.kind==='distant-city')mat.zOffset=5;
     // Baked street albedo replaces the source scans entirely.
     if(s.map&&!(integral&&(s.street||g.kind==='sidewalk')))mat.albedoTexture=texture(s.map);
     // Elevation and frontage are measured in storeys and bays, beyond [0,1].
@@ -203,15 +204,15 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={},
   reflection.reflectivityThreshold=.045;
   // Keep the planar road pass dominant. Restrict screen-space hits to
   // higher reflectance surfaces to avoid tracing the paint into the lane.
-  const gain=integral?.46:1.35;
+  const gain=integral?.31:1.35;
   reflection.strength=ssr?gain:0;
   reflection.useFresnel=true;
   reflection.blurDispersionStrength=.019;
   reflection.reflectionSpecularFalloffExponent=.82;
   if(integral){
     reflection.maxSteps=128;
-    reflection.reflectivityThreshold=.10;
-    reflection.thickness=.11;
+    reflection.reflectivityThreshold=.145;
+    reflection.thickness=.082;
     reflection.step=2;
     reflection.blurDispersionStrength=.013;
     pilot.sky=atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao,reflection);
@@ -253,6 +254,7 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={},
     planar(on){planar=on;rain(wet,on);},
     wet(on){
       wet=on;
+      if(integral)dampPaving(materials,on);
       if(rain)return rain(on,planar);
       for(const {mat,s} of roads){
         mat.roughness=on?s.roughness:.89;
