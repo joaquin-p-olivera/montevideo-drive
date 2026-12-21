@@ -1,5 +1,7 @@
 # Complementary street imagery for Montevideo
 
+Use the [resumable catalog review](regional-facade-completion.md) to scan all flagged owners and export a deduplicated summary and per-sector review links.
+
 ## Decision after the 12-sector pilot
 
 Keep the automated color check on Mapillary. Use Commons for manual

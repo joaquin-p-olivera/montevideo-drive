@@ -9,6 +9,8 @@ import numpy as np
 
 import facade_photos
 import regional_archive
+import regional_completion as completion
+from regional_completion import common_heights
 import regional_facades
 import regional_mapillary
 import regional_pbr
@@ -19,23 +21,7 @@ from regional_fronts import geometry_recipe
 from regional_world import GRID, VERTICAL, digest, encoded, read, require
 
 
-def common_heights(fronts):
-    """Join continuous panels at the lowest supported eave to avoid stepped shared edges."""
-    by_end = {}
-    for front in fronts:
-        group = {front["wallId"]}
-        for xy in front["endpoints"]:
-            group.update(by_end.get(tuple(xy), ()))
-        for key, members in by_end.items():
-            if group.intersection(members):
-                by_end[key] = group
-        for xy in front["endpoints"]:
-            by_end[tuple(xy)] = group
-    heights = {f["wallId"]: f["heightM"] for f in fronts}
-    return {f["wallId"]: min(heights[k] for k in by_end[tuple(f["endpoints"][0])]) for f in fronts}
-
-
-def modules(row, origin, building):
+def modules(row, origin, building, estimates=None):
     record, polygon = building
     bid, fronts = row["id"], row["fronts"]
     segments = {regional_mapillary.wall_key(bid, s): s[1:] for s in facade_photos.walls([polygon])}
@@ -54,6 +40,14 @@ def modules(row, origin, building):
         item = regional_pbr.module(source, segments[wid], origin, front["baseM"], info, not entered)
         require(item["reverseAlong"] == front["reverseAlong"], "Mismatched orientation")
         item["appearanceSource"] = "mapillary" if "appearance" in front else "procedural"
+        if estimates is not None and "appearance" not in front:
+            estimate = estimates[wid]
+            # Preserve the original one-entry policy and all measured candidates.
+            entrance = any(o["kind"] == "door" for o in item["openings"])
+            if not front.get("candidates"):
+                item["openings"] = completion.openings(estimate["layout"], *item["sizeM"], entrance)
+            item.update(material=estimate["material"], tintSRGB=estimate["tintSRGB"],
+                        estimate={k: estimate[k] for k in ("basis", "references", "layout")})
         item["planeErrorM"] = front["planeErrorM"]
         entered |= any(o["kind"] == "door" for o in item["openings"])
         walls.append(item)
@@ -92,7 +86,8 @@ def prepare(tiles, buildings, municipal):
     return dict(stats)
 
 
-def select(folder, index, buildings, requested, limit):
+def select(folder, index, buildings, requested, limit, estimates=None):
+    layer = completion.manifest(estimates, index) if estimates else None
     entries = {t["id"]: t for t in index["tiles"]}
     if not requested:
         ranked = sorted(entries.values(), key=lambda t: (-t["missingPhotos"], t["id"]))
@@ -106,25 +101,26 @@ def select(folder, index, buildings, requested, limit):
         require(digest(path.read_bytes()) == entries[sid]["sha256"], "Damaged front index")
         data = read(path)
         require(data["id"] == sid, "Wrong owner tile")
+        values = completion.estimates_for(estimates, layer, data) if layer else None
         rows = [r for r in data.pop("buildings") if r["fronts"]]
         data["walls"] = []
         for row in rows[:limit]:
             building = buildings[row["id"]]
             require(building[0]["owner"] == sid, "Wrong building owner")
-            data["walls"].extend(modules(row, data["origin"], building))
+            data["walls"].extend(modules(row, data["origin"], building, values))
         selected.append(data)
     require(any(t["walls"] for t in selected), "No supported fronts")
     return selected
 
 
-def preview(root, revision, folder, out, requested=None, limit=None, municipal=False):
+def preview(root, revision, folder, out, requested=None, limit=None, municipal=False, estimates=None):
     require(not out.exists(), "Use a new output directory")
     regional_archive.verify_world(root, revision)
     index = read(folder/"index.json")
     context.verify(index, "regional-front-index")
     require(index["worldRevision"] == revision and index["recipe"] == geometry_recipe(), "Stale front index")
     buildings = regional_facades.owned(read(root/"world.json"), root)
-    tiles = select(folder, index, buildings, requested, limit)
+    tiles = select(folder, index, buildings, requested, limit, estimates)
     stats = prepare(tiles, buildings, municipal)
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
@@ -135,6 +131,8 @@ def preview(root, revision, folder, out, requested=None, limit=None, municipal=F
                   "indexRevision": index["revision"], "municipal": municipal,
                   "inspectionOnly": True, "stats": stats,
                   "tiles": [regional_pbr.export_tile(dest, t, t["walls"]) for t in tiles]}
+        if estimates:
+            result["completionRevision"] = completion.manifest(estimates, index)["revision"]
         result["revision"] = digest(encoded(result))
         (dest/"facades.json").write_bytes(encoded(result))
         dest.rename(out)
@@ -146,10 +144,11 @@ if __name__ == "__main__":
     for name in ("world", "index", "out"):
         parser.add_argument("--"+name, type=Path, required=True)
     parser.add_argument("--revision", required=True)
+    parser.add_argument("--estimates", type=Path, help="Matching detached procedural layer")
     parser.add_argument("--tile", action="append")
     parser.add_argument("--limit", type=int, help="Maximum owner buildings per sector")
     parser.add_argument("--municipal", action="store_true")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    result = preview(args.world, args.revision, args.index, args.out, args.tile, args.limit, args.municipal)
+    result = preview(args.world, args.revision, args.index, args.out, args.tile, args.limit, args.municipal, args.estimates)
     logging.info("Preview %s: %s", [t["id"] for t in result["tiles"]], result["stats"])
