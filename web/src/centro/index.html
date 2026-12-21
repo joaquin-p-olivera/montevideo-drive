@@ -3,7 +3,7 @@
   <meta charset="utf-8" />
   <link rel="icon" href="data:," />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Montevideo Drive · Centro · Lote 01</title>
+  <title>Montevideo Drive · Centro · Lote BATCH_ID</title>
   <style>
     * {
       box-sizing: border-box;
@@ -41,9 +41,65 @@
       letter-spacing: 1.6px;
       text-transform: uppercase;
     }
-    header b {
-      color: #036e66;
+    nav {
+      display: flex;
+      gap: 6px;
+      letter-spacing: 0.5px;
     }
+    nav a {
+      padding: 8px;
+      border-radius: 5px;
+      text-decoration: none;
+    }
+    nav a:hover {
+      background: #e5f5ee;
+    }
+    nav [aria-current] {
+      color: white;
+      background: #006861;
+    }
+    #comparison {
+      background: #f0f5f6;
+      border-radius: 8px;
+      padding: 10px;
+      margin: 8px 0 12px;
+    }
+    #comparison label {
+      display: block;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .key {
+      display: inline-block;
+      border: 3px solid #008196;
+      vertical-align: middle;
+      width: 14px;
+      height: 14px;
+      margin: 0 5px 0 2px;
+    }
+    .key.model {
+      border-color: #c02368;
+      margin-left: 14px;
+    }
+    #metric {
+      margin: 5px 0 0;
+    }
+    #status {
+      z-index: 2;
+    }
+    #evidence {
+      text-align: left;
+      padding: 0;
+      margin: 0 0 12px;
+      color: #006861;
+      text-decoration: underline;
+      background: transparent;
+      border: 0;
+    }
+    #source {
+      font-weight: 700;
+    }
+
     header a,
     a {
       color: #006861;
@@ -272,29 +328,26 @@
   <main>
     <header>
       <a href="../../">Montevideo Drive</a>
-      <a href="https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50867604059">Ejecución</a>
+      <nav aria-label="Lotes del Centro">BATCH_LINKS</nav>
     </header>
-    <h1>Centro · Lote 01</h1>
-    <p>
-      El análisis conservó los modelos de ambos edificios. Ningún detalle obtuvo el respaldo de dos fotos que
-      exige el sistema para modificar el modelo.
-    </p>
+    <h1>Centro · Lote BATCH_ID</h1>
+    <p id="intro"></p>
     <div class="chips">
       <div>
-        <b>4 de 4</b>
-        fotos calibradas
+        <b id="photos"></b>
+        fotos utilizables
       </div>
       <div>
-        <b>3 de 8</b>
+        <b id="comparable"></b>
         tramos con vistas comparables
       </div>
       <div>
-        <b>0 de 3</b>
-        detecciones corroboradas
+        <b id="matches"></b>
+        ventanas con dos vistas
       </div>
       <div>
-        <b>Sin estimar</b>
-        precisión de los ajustes
+        <b>0</b>
+        ajustes aplicados
       </div>
     </div>
     <section class="panel">
@@ -318,11 +371,23 @@
           <select id="pick" aria-label="Tramo"></select>
           <button id="next" aria-label="Siguiente">→</button>
         </div>
+        <button id="evidence" hidden></button>
         <h2 id="title"></h2>
         <div class="muted" id="dim"></div>
         <div id="badge" aria-live="polite"></div>
         <p id="summary" class="small"></p>
-        <div class="label">Mapillary　·　01 jul 2019</div>
+        <div id="comparison" class="small" hidden>
+          <label>
+            <input type="checkbox" id="show" checked />
+            Comparar contornos
+          </label>
+          <span class="key"></span>
+          Fotos
+          <span class="key model"></span>
+          Modelo 3D
+          <p id="metric"></p>
+        </div>
+        <div class="label" id="date"></div>
         <table>
           <thead>
             <tr>
@@ -335,24 +400,17 @@
           <tbody id="votes"></tbody>
         </table>
         <p id="legend" class="muted">
-          El marco naranja señala los primeros 12 m del tramo. El porcentaje mide qué parte de esa franja se
-          pudo analizar en cada vista seleccionada. El guion indica que la vista quedó fuera de la
-          comparación.
+          El marco naranja delimita la franja analizada. El área útil indica cuánto de esa franja se pudo
+          proyectar. El guion marca una vista descartada. «Det.» indica detecciones por foto.
         </p>
       </aside>
     </section>
     <div class="notes">
       <article>
         <div class="label">Alcance</div>
-        <h2>El límite de altura importa</h2>
-        <p>
-          Los 8 tramos suman 45,64 m lineales. El análisis alcanza como máximo el 51,5 % de la altura del
-          bloque y el 41,5 % de la torre. Los tramos con vistas comparables suman 16,78 m lineales.
-        </p>
-        <p>
-          La vista general muestra los 15 tramos de fachada de ambos edificios. Al encuadrar un tramo se aísla
-          su edificio para despejar la vista. Las tipologías y las aberturas son procedurales.
-        </p>
+        <h2 id="coverage"></h2>
+        <p id="limits"></p>
+        <p id="context"></p>
       </article>
       <article>
         <div class="label">Control geométrico</div>
@@ -362,20 +420,24 @@
           archivos GLB pasaron la validación sin errores ni advertencias.
         </p>
         <p>
-          No hubo cambios para contrastar con medidas reales. Para evaluar precisión hace falta una referencia
-          independiente con posiciones y dimensiones verificadas.
+          No hubo ajustes para medir su precisión. Para evaluar la exactitud de la fachada hace falta una
+          referencia independiente con posiciones y dimensiones verificadas.
         </p>
       </article>
     </div>
     <footer class="muted">
-      Datos de la Intendencia de Montevideo · Fotografías de colaboradores de Mapillary · Sector
-      x-23_y-12　·　Inspección separada del juego　·　Las fotos se abren en Mapillary con conexión a internet.
+      <a id="source">Ejecución de GitHub Actions</a>
+      · Datos de la Intendencia de Montevideo · Fotografías de colaboradores de Mapillary · Inspección
+      separada del juego.
       <details>
         <summary>Licencia de Three.js</summary>
         <pre>THREE_LICENSE</pre>
       </details>
     </footer>
   </main>
+  <script type="application/json" id="review">
+    REVIEW_DATA
+  </script>
   <script>
     /* VIEWER_BUNDLE */
   </script>

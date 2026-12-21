@@ -5,25 +5,57 @@ F1-62 builds on [neighborhood treatments](regional-neighborhoods.md) and
 inspection sample. The certified archive, web assets, regional observation
 confidence and original neighborhood assignments are unchanged.
 
-## Centro batch 1 on Pages
+## Centro reviews on Pages
 
-Open [Centro 3D](https://joaquin-p-olivera.github.io/montevideo-drive/centro/lote-1/)
-directly or from either game launcher. This is a fixed inspection of
-[run 50867604059](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50867604059).
-Three of eight spans had comparable views. No detail was corroborated,
-so the two inspection meshes still show the prior procedural treatment.
-The orange outline marks the 12 m projection limit. Photo links open
-the original Mapillary viewer with attribution.
+The game launchers open [batch 1](https://joaquin-p-olivera.github.io/montevideo-drive/centro/lote-1/).
+Switch between the two batches in the viewer or open
+[batch 653](https://joaquin-p-olivera.github.io/montevideo-drive/centro/lote-653/)
+directly. Each route loads its own inspection meshes. Photo links open the original
+Mapillary viewer. A subsequent survey does not overwrite either reviewed snapshot.
 
-The web build checks both GLBs from the run's `preview/` against their
-SHA-256 digests. The small `web/src/centro/review.json` snapshot combines
-the first job's source IDs, selected votes from `recognition.json`, and
-wall transforms and contiguous per-owner triangle ranges from
-`preview/facades.json`. Only this page loads the inspection models.
-Running another survey does not update the published snapshot.
+| Run | Date of photos | Calibrated | Usable | Comparable spans | Corroborated windows | Applied adjustments |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| [1](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50867604059) | 2019-07-01 | 4 | 4 | 3/8 | 0 | 0 |
+| [653](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50874194333) | 2025-05-06 | 14 | 10 | 3/8 | 1 | 0 |
+
+### Batch 653 assessment
+
+Sector `x-24_y-10` contains five sampled owners. Of the 48.02 m of targeted
+frontage, 17.99 m passed the pair checks. A1 failed shared support checks.
+B1, D1, D2 and E1 lacked eligible pairs. A2, C1 and C2 had comparable views
+without a conclusive family. The orange frame shows the projection limit
+of 90% of the modeled height, capped at 12 m. Continuous panels share the
+lowest indexed eave. For example, A1 is 5.05 m high in the mesh despite a
+local indexed height of 11.10 m. This predates recognition.
+
+C1 (`38f0e5d07700436a955afe5f`) had a window candidate supported by
+[one view](https://www.mapillary.com/app/?pKey=1072855258047589&focus=photo)
+and [another](https://www.mapillary.com/app/?pKey=1248803353629374&focus=photo)
+5.77 m apart. Their intersection over union (IoU) was 0.6501. The mean box
+was 1.754 m wide and 1.921 m high. Its best overlap with the five modeled
+windows was 0.1296, below the 0.25 matching threshold. The two centers
+were 1.239 m apart. The cyan and pink contours display these boxes solely
+as review overlays. The nearby C2 span already had a different candidate
+before this run. It shares source images and cannot independently validate C1.
+
+Both GLBs matched the reconstructed procedural baseline byte for byte
+(12,654 near and 478 far triangles). There are no applied changes to score.
+A surveyed reference or independently annotated imagery is required to
+estimate positional accuracy. Neither IoU is a probability of correctness.
+
+### Snapshot and checks
+
+The build checks the SHA-256 digest of each original GLB in `preview/`.
+Each `web/src/centro/review-<batch>.json` contains a subset of the job's
+source IDs, votes from `recognition.json`, and wall transforms and contiguous
+per-owner triangle ranges from `preview/facades.json`. Missing primitive
+ranges have zero length. The C1 comparison uses opening coordinates in the
+rendered wall frame. Convert stored opening x coordinates on reversed walls
+with `width - x - openingWidth` before comparison. Rectified detections
+already use this frame.
 
 From `web/`, run `npm run build` and `python tools/check-centro.py`
-with Playwright, Chromium and Pillow to exercise the project subpath.
+with Playwright, Chromium and Pillow to exercise both routes and the overlay.
 Set `CHROMIUM_PATH` to use a system Chromium executable.
 
 ## Evidence and interpretation
