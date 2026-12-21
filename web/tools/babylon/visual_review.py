@@ -1,0 +1,111 @@
+"""Compare WebGL, the previous WebGPU desktop and a candidate build offline."""
+import argparse
+from base64 import b64encode
+import json
+from math import cos, pi
+from pathlib import Path
+from zipfile import ZipFile
+
+from PIL import ImageDraw
+
+from films import RATE, MINT, SMALL, label, writer
+from integral_films import HD, FULL, picture
+from migration import cameras, CONDITIONS
+from migration_films import NAMES
+
+ENGINES = ('three', 'before', 'after')
+LABELS = ('Three.js  /  WebGL', 'Babylon  /  Anterior', 'Babylon  /  Nuevo')
+VIEWS = dict(NAMES)
+for period, names in CONDITIONS.items():
+    for key in names:
+        VIEWS[period+'-'+key] = NAMES[key]
+TRACKS = {
+    'centro': ['rivera', 'more', 'day-more', 'solano', 'day-verdi', 'verdi', 'night-verdi', 'night-rivera'],
+    'costa': ['day-rambla', 'rambla', 'playa'],
+}
+
+
+def title(key):
+    condition = {'night': '22 h · Despejado', 'day': '16 h · Despejado'}.get(key.split('-')[0], '12 h · Tras la lluvia')
+    return VIEWS[key]+'   /   '+condition
+
+
+def sources(root, key, motion=False):
+    expected = cameras(motion)[key if motion else key.split('-')[-1]]
+    size = HD if motion else FULL
+    paths = [root/'before/three'/key, root/'before/babylon'/key, root/'after/babylon'/key]
+    for i, path in enumerate(paths):
+        row = json.loads(path.with_suffix('.json').read_text())
+        state = row['state']
+        if tuple(row['camera']) != tuple(expected) or (state['width'], state['height']) != size:
+            raise ValueError(path)
+        if i and (not state['webgpu'] or state['network']['errors'] or state['network']['pending']):
+            raise ValueError(path)
+    return paths
+
+
+def album(root, output):
+    template = Path(__file__).with_name('migration.html').read_text()
+    rows, inline = [], []
+    with ZipFile(output/'Buceo-1080p.zip', 'w') as bundle:
+        for key in VIEWS:
+            files, embedded = [], []
+            for name, path in zip(ENGINES, sources(root, key)):
+                image = path.with_suffix('.jpg')
+                picture(image, FULL)
+                files.append(name+'/'+image.name)
+                bundle.write(image, files[-1])
+                bundle.write(path.with_suffix('.json'), name+'/'+key+'.json')
+                embedded.append('data:image/jpeg;base64,'+b64encode(image.read_bytes()).decode())
+            for row, values in [(rows, files), (inline, embedded)]:
+                row.append([title(key), values[1], values[2], values[0]])
+        bundle.writestr('index.html', template.replace('SCENES_HERE', json.dumps(rows)))
+    (output/'Buceo-comparador.html').write_text(template.replace('SCENES_HERE', json.dumps(inline)))
+
+
+def sweep(write, images, caption):
+    for a, b in [(0, 1), (1, 2)]:
+        for k in range(3*RATE):
+            t = min(1, max(0, (k/RATE-.66)/1.68))
+            x = round(640*(1+cos(pi*t)))
+            frame = images[b].copy()
+            if x:
+                frame.paste(images[a].crop((0, 0, x, 720)), (0, 0))
+            if 0 < x < 1280:
+                ImageDraw.Draw(frame).line((x, 0, x, 720), fill=MINT, width=3)
+            if x > 265:
+                label(frame, LABELS[a])
+            if x < 1015:
+                label(frame, LABELS[b], right=True)
+            label(frame, caption, y=654, font=SMALL)
+            write(frame)
+
+
+def film(root, output, track):
+    with writer(output/('Buceo-'+track+'-720p.mp4')) as write:
+        for key in TRACKS[track]:
+            sweep(write, [picture(p.with_suffix('.jpg'), FULL) for p in sources(root, key)], title(key))
+        keys = [k for k in cameras(True) if k.startswith(track+'-')]
+        for side, name in enumerate(LABELS):
+            for i, key in enumerate(keys):
+                path = sources(root, key, True)[side]
+                frame = picture(path.with_suffix('.jpg'), HD)
+                label(frame, name, right=side == 2)
+                label(frame, f'Misma cámara   /   Capturas por pasos   ·   {i+1:02} de {len(keys)}', y=654, font=SMALL)
+                write(frame, RATE if i in (0, len(keys)-1) else 6)
+        label(frame, '© Intendencia de Montevideo · © OpenStreetMap y colaboradores, ODbL', y=598, font=SMALL)
+        write(frame, 2*RATE)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('root', type=Path)
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--only', choices=['album', *TRACKS])
+    args = parser.parse_args()
+    args.output.mkdir(exist_ok=True, parents=True)
+    if args.only in (None, 'album'):
+        album(args.root, args.output)
+    for route in TRACKS:
+        if args.only in (None, route):
+            film(args.root, args.output, route)
