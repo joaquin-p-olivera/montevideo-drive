@@ -160,3 +160,35 @@ export function towerSheet(){
     for(const x of [0,494])fade(x,95,18,416,'#716c65','#bebbb0',true);
   });
 }
+
+// Simulated occupancy for the existing glass bands. The albedo repeats
+// every 16 panes and two storeys. Extend emission over 32 of each to keep
+// dark gaps between apartments, without adding lights or geometry.
+export function towerLights(){
+  const mask=document.createElement('canvas');
+  mask.width=256;
+  mask.height=512;
+  const ctx=mask.getContext('2d');
+  ctx.fillStyle='#000000';
+  ctx.fillRect(0,0,256,512);
+  let seed=71423;
+  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  const shades=['#ffddac','#dfd8c4','#b49a7a','#c5d0d4','#a99373'];
+  for(let floor=0;floor<32;floor++){
+    for(let pair=0;pair<16;pair++){
+      if(random()>.25)continue;
+      const first=random()<.5?0:1;
+      const color=shades[Math.floor(random()*shades.length)];
+      for(let j=0;j<2;j++){
+        if(j!==first&&random()<.48)continue;
+        const x=16*pair+8*j,y=16*floor;
+        // The fascia, columns and parapet must remain unlit.
+        ctx.fillStyle=color;
+        ctx.fillRect(x+1,y+4,6,6);
+        ctx.fillStyle='#352c25';
+        ctx.fillRect(x+1,y+10,6,1);
+      }
+    }
+  }
+  return mask;
+}

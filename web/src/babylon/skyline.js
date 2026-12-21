@@ -64,8 +64,8 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
   for(const [kind,mat] of materials){
     if(['display','shop-recess','tower','residential-pane'].includes(kind)||kind.startsWith('atlas')){
       if(!mat.albedoTexture)continue;
-      mat.emissiveTexture=mat.albedoTexture;
-      windows.push([mat,mat.emissiveColor.clone(),kind==='tower'?.056:kind==='residential-pane'?.15:.76]);
+      mat.emissiveTexture??=mat.albedoTexture;
+      windows.push([mat,mat.emissiveColor.clone(),kind==='tower'?.55:kind==='residential-pane'?.15:.76]);
     }
   }
   let attached=true;
