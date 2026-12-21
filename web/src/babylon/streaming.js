@@ -45,7 +45,7 @@ export function streaming(scene,sources,shadow,mirror){
   const shadowMap=shadow.getShadowMap();
   const dynamicCasters=shadowMap.renderList.slice();
   let activeTiles=0,residentTiles=0,uploadedTiles=0,evictedTiles=0,residentBytes=0,residentTriangles=0;
-  let remote,focus;
+  let remote,focus,compactIndexBytesSaved=0;
   function release(tile){
     if(!tile.mesh)return;
     tile.mesh.dispose(false,false);
@@ -53,6 +53,7 @@ export function streaming(scene,sources,shadow,mirror){
     evictedTiles++;
     residentTiles--;
     residentBytes-=tile.bytes;
+    if(tile.g.indices.BYTES_PER_ELEMENT===2)compactIndexBytesSaved-=tile.g.indices.byteLength;
     residentTriangles-=tile.g.indices.length/3;
   }
   function connect(index,source){
@@ -101,6 +102,7 @@ export function streaming(scene,sources,shadow,mirror){
         uploadedTiles++;
         residentTiles++;
         residentBytes+=bytes;
+        if(g.indices.BYTES_PER_ELEMENT===2)compactIndexBytesSaved+=g.indices.byteLength;
         residentTriangles+=g.indices.length/3;
       }else if(d2>(range+48)**2){
         release(tile);
@@ -117,5 +119,5 @@ export function streaming(scene,sources,shadow,mirror){
     mirror.renderList=reflect;
   }
   return {select,connect,ready:()=>remote?.ready(),stats:()=>({network:remote?.stats(),tiles:tiles.length,activeTiles,residentTiles,uploadedTiles,
-    evictedTiles,residentBytes,residentTriangles})};
+    evictedTiles,residentBytes,residentTriangles,compactIndexBytesSaved})};
 }

@@ -26,7 +26,7 @@ export function geometry(tile,buffer){
     if(!count)continue;
     const positions=new Float32Array(count*3),normals=new Float32Array(count*3);
     const uv=new Float32Array(count*2),colors=new Float32Array(count*4);
-    const indices=new Uint32Array(count);
+    const indices=count<=65535?new Uint16Array(count):new Uint32Array(count);
     for(let j=0;j<count;j++,k+=7){
       const x=raw[k],y=raw[k+1],z=raw[k+2]+(kind==='mark'?.008:0);
       positions[j*3]=x+116; positions[j*3+1]=z-15; positions[j*3+2]=188-y;

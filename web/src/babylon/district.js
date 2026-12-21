@@ -55,7 +55,10 @@ class Channel {
     if(n>3)this.values[i+3]=d;
     this.length+=n;
   }
-  finish(){return this.values.slice(0,this.length);}
+  finish(compact=false){
+    if(compact)return Uint16Array.from(this.values.subarray(0,this.length));
+    return this.values.slice(0,this.length);
+  }
 }
 
 function batcher(tiled=false,integral=false){
@@ -114,7 +117,7 @@ function batcher(tiled=false,integral=false){
     return [...groups.values()].filter(b=>b.indices.length).map(b=>{
       for(const key of ['positions','normals','uv','colors','indices']){
         const Type=key==='indices'?Uint32Array:Float32Array;
-        b[key]=integral?b[key].finish():Type.from(b[key]);
+        b[key]=integral?b[key].finish(key==='indices'&&b.positions.length/3<=65535):Type.from(b[key]);
       }
       return b;
     });

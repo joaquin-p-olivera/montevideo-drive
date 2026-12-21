@@ -4,11 +4,12 @@ import {createActors} from './actors.js';
 import {rig,visibility} from './blocks.js';
 import {district} from './district.js';
 import {neighborhood} from './neighborhood.js';
-import {babylon} from './engine.js';
+import {babylon,prepareGPU} from './engine.js';
 
 export async function buceo(canvas,settings){
   const pilot={session:settings.session,vehicle:settings.integral?settings.vehicle:'gt',integral:!!settings.integral,createRig:rig,createActors,visibility,neighborhood};
-  const data=await district(true,pilot);
+  // Let the browser acquire the device during transfer of the common grid.
+  const [data,device]=await Promise.all([district(true,pilot),prepareGPU(canvas,pilot.integral)]);
   const drive=pilot.drive=createDrive(pilot.city,pilot.ground,pilot.start,pilot.integral);
   let clock=0,level=settings.session?.level??1,population=settings.session?.population;
   pilot.update=(dt)=>{
@@ -29,7 +30,7 @@ export async function buceo(canvas,settings){
     pilot.sky?.update(player,clock);
     pilot.hero?.brake?.(player.braking);
   };
-  const engine=await babylon(canvas,data,settings.ssr,{...settings,enhanced:true});
+  const engine=await babylon(canvas,data,settings.ssr,{...settings,enhanced:true},device);
   engine.wet(settings.wet);
   const triangles=data.groups.reduce((n,g)=>n+g.indices.length/3,0)+
     (pilot.city.tiles??[]).reduce((n,g)=>n+(g.roof+g.mark)/3,0);
