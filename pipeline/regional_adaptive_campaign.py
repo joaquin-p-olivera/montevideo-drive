@@ -57,7 +57,7 @@ def report(plan, observations, index):
                               completed=rows, pending=pending, totals=dict(totals), distinctImages=len(images)))
 
 
-def resume(folder, current, prior, index):
+def verified_progress(folder, current, prior, index):
     old = sealed(folder/"queue.json")
     review = sealed(folder/"details.json")["review"]
     require(old["kind"] == "adaptive-revisit" and old["worldRevision"] == current["worldRevision"]
@@ -73,15 +73,23 @@ def resume(folder, current, prior, index):
         require(sealed(folder/"campaign.json") == progress and review["campaign"] == progress["revision"],
                 "Inconsistent campaign report")
     pending = progress["pending"]
-    require(pending, "Campaign complete. Start a fresh queue for revisits")
     require(set(pending) < set(remaining) and
             sum(len(cycle["batches"][i-1]) for i in set(remaining)-set(pending)) == review["processed"],
             "Invalid campaign progress")
+    return old, pending
+
+
+def resume(folder, current, prior, index):
+    old, pending = verified_progress(folder, current, prior, index)
+    require(pending, "Campaign complete. Start a fresh queue for revisits")
+    cycle = origin(old)
     batches = [cycle["batches"][i-1] for i in pending]
     owners = {r["id"]: r for r in current["owners"]}
     ids = [sid for group in batches for sid in group]
     require(set(ids) <= owners.keys(), "Missing campaign targets")
     data = {k: v for k, v in current.items() if k != "revision"}
+    if old.get("recovery"):
+        data["recovery"] = True
     return campaign.seal(dict(data, cycle=cycle, batches=batches, batchNumbers=pending,
                               owners=[owners[s] for s in ids], search={s: current["search"][s] for s in ids}))
 
