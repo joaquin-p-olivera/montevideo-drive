@@ -2,25 +2,32 @@ import * as THREE from 'three';
 
 // Displace the same vertices in the colour and sun depth passes. Evaluate
 // phase in world metres so the near/far transition doesn't restart a gust.
-export const canopyTime={value:0};
+export const canopyTime = { value: 0 };
 // Use the player eye even in depth passes, which have a light camera.
-export const canopyEye={value:new THREE.Vector3()};
+export const canopyEye = { value: new THREE.Vector3() };
 export function animateCrown(mesh) {
-  const m=mesh.material;
-  const palm=mesh.name==='palm-crowns';
-  const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:m.map,
-    alphaTest:m.alphaTest,side:THREE.DoubleSide});
-  mesh.customDepthMaterial=depth;
-  function sway(shader){
-    shader.uniforms.canopyTime=canopyTime;
-    shader.uniforms.canopyEye=canopyEye;
+  const m = mesh.material;
+  const palm = mesh.name === 'palm-crowns';
+  const depth = new THREE.MeshDepthMaterial({
+    depthPacking: THREE.RGBADepthPacking,
+    map: m.map,
+    alphaTest: m.alphaTest,
+    side: THREE.DoubleSide,
+  });
+  mesh.customDepthMaterial = depth;
+  function sway(shader) {
+    shader.uniforms.canopyTime = canopyTime;
+    shader.uniforms.canopyEye = canopyEye;
     if (!palm) {
       // Share branch density with the shadow caster, avoiding a second
       // texture lookup or alpha noise that changes as the camera moves.
-      const varyings='varying float sprayDensity;\n#ifdef SOFT_FORKS\n varying vec2 leafLight;\n#endif\n';
-      shader.vertexShader=varyings+shader.vertexShader;
-      shader.fragmentShader=varyings+shader.fragmentShader.replace(
-        '#include <alphatest_fragment>',`
+      const varyings = 'varying float sprayDensity;\n#ifdef SOFT_FORKS\n varying vec2 leafLight;\n#endif\n';
+      shader.vertexShader = varyings + shader.vertexShader;
+      shader.fragmentShader =
+        varyings +
+        shader.fragmentShader.replace(
+          '#include <alphatest_fragment>',
+          `
           diffuseColor.a*=sprayDensity;
           #include <alphatest_fragment>
           #ifdef SOFT_FORKS
@@ -30,15 +37,24 @@ export function animateCrown(mesh) {
             diffuseColor.rgb*=mix(vec3(.64,.74,.77),vec3(1.39,1.21,.92),leafLight.x);
             diffuseColor.rgb*=1.+.22*leafLight.y+.16*lamina;
           #endif
-        `);
+        `
+        );
     }
-    shader.vertexShader=(palm ? '' : 'attribute vec4 spray; uniform vec3 canopyEye;\n')+'uniform float canopyTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.vertexShader =
+      (palm ? '' : 'attribute vec4 spray; uniform vec3 canopyEye;\n') +
+      'uniform float canopyTime;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
       #include <begin_vertex>
       vec3 leafWorld=(instanceMatrix*vec4(position,1.)).xyz;
       // Survey coordinates provide a stable asymmetric shape per tree,
       // shared by depth and colour, including on LOD changes.
       float lean = sin(dot(instanceMatrix[3].xz,vec2(.51,.84)));
-      ${palm ? '' : `
+      ${
+        palm
+          ? ''
+          : `
         // Move a whole cluster with its supporting limb. Shrink some
         // sprays around their own centre, opening gaps at different forks
         // on each tree without stretching the cutout across the opening.
@@ -79,7 +95,8 @@ export function animateCrown(mesh) {
         transformed.y+=.16*arm*(1.-abs(position.y))-.095*dot(spray.xz,spray.xz);
         transformed.y=clamp(transformed.y,-1.,1.);
         transformed.xz/=max(1.,length(transformed.xz));
-      `}
+      `
+      }
       float gust=sin(dot(leafWorld.xz,vec2(.37,.24))+canopyTime*1.47);
       float flutter=sin(dot(leafWorld,vec3(2.2,.85,.56))+canopyTime*3.6);
       float flex=smoothstep(-.95,.88,position.y);
@@ -90,30 +107,35 @@ export function animateCrown(mesh) {
       wind*=.61+.39*exposed;
       wind.y+=.014*flutter*flex*exposed;
       mat3 basis=mat3(instanceMatrix);
-      ${palm ? `
+      ${
+        palm
+          ? `
         // UV.y follows the rachis. Anchor the petiole and let the
         // blade twist about its spine as the gust crosses the avenue.
         float tip=uv.y*uv.y;
         transformed.y+=tip*.12*sin(lean*5.+position.x*1.9+position.z*3.1);
         wind=tip*vec3(.117*gust+.026*flutter,
             .046*gust+.043*(uv.x-.5)*flutter,.073*gust);
-      ` : ''}
+      `
+          : ''
+      }
       transformed+=transpose(basis)*wind/vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
-    `);
+    `
+      );
   }
   // Shader source contains a palm-specific displacement in both passes.
-  depth.customProgramCacheKey=()=> 'foliage-depth-'+palm;
-  m.customProgramCacheKey=()=> 'foliage-colour-'+palm;
-  depth.onBeforeCompile=sway;
-  m.onBeforeCompile=shader=>{
+  depth.customProgramCacheKey = () => 'foliage-depth-' + palm;
+  m.customProgramCacheKey = () => 'foliage-colour-' + palm;
+  depth.onBeforeCompile = sway;
+  m.onBeforeCompile = (shader) => {
     sway(shader);
     // Tap the existing directional light after cascade blending and shadow
     // comparison. The unshadowed sun colour made leaves glow inside shade.
-    const loop=THREE.ShaderChunk.lights_fragment_begin;
-    const start=loop.indexOf('getDirectionalLightInfo(');
-    const direct=loop.indexOf('RE_Direct( directLight,',start);
-    if (start<0 || direct<0) throw Error('Missing directional light for foliage');
-    const transmission=/* glsl */`
+    const loop = THREE.ShaderChunk.lights_fragment_begin;
+    const start = loop.indexOf('getDirectionalLightInfo(');
+    const direct = loop.indexOf('RE_Direct( directLight,', start);
+    if (start < 0 || direct < 0) throw Error('Missing directional light for foliage');
+    const transmission = /* glsl */ `
       {
         float forwardScatter=pow(max(dot(-geometryViewDir,directLight.direction),0.),4.);
         float backlit=max(-dot(geometryNormal,directLight.direction),0.);
@@ -124,7 +146,9 @@ export function animateCrown(mesh) {
           (.052*wrap+.16*backlit+.34*forwardScatter*(.26+.74*backlit))*(1.34-.34*veins);
       }
     `;
-    shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',
-      loop.slice(0,direct)+transmission+loop.slice(direct));
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <lights_fragment_begin>',
+      loop.slice(0, direct) + transmission + loop.slice(direct)
+    );
   };
 }

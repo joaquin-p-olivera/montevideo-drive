@@ -2,14 +2,17 @@ import { impactSpeed, nearbyVehicles, vehicleContact } from './vehicle-contact.m
 
 // Local east/north metres. Keep the same footprint for spawning and driving.
 // Ground.roofAt uses a 2 m raster. Include the sides and rear for turns and reverse.
-const footprint = [[2.2, 0], [-2.1, 0], [0, 0]];
+const footprint = [
+  [2.2, 0],
+  [-2.1, 0],
+  [0, 0],
+];
 for (const side of [-0.8, 0.8]) {
   for (const along of [-2.1, -1.05, 0, 1.05, 2.1]) footprint.push([along, side]);
 }
 
 function solid(ground, x, y) {
-  return Math.abs(x) > 1350 || Math.abs(y) > 1350 ||
-    ground.roofAt(x, y) > 0 || ground.heightAt(x, y) < -0.2;
+  return Math.abs(x) > 1350 || Math.abs(y) > 1350 || ground.roofAt(x, y) > 0 || ground.heightAt(x, y) < -0.2;
 }
 
 function contact(ground, x, y, heading, vehicles, shape) {
@@ -19,9 +22,11 @@ function contact(ground, x, y, heading, vehicles, shape) {
       if (hit) return hit;
     }
   }
-  const c = Math.cos(heading), s = Math.sin(heading);
+  const c = Math.cos(heading),
+    s = Math.sin(heading);
   for (const [along, side] of footprint) {
-    const px = x + c * along - s * side, py = y + s * along + c * side;
+    const px = x + c * along - s * side,
+      py = y + s * along + c * side;
     if (solid(ground, px, py)) return { x: px, y: py };
   }
   return null;
@@ -35,15 +40,19 @@ export function carBlocked(ground, x, y, heading, vehicles, shape) {
 // Refine the first blocked interval to < 1 mm. Never accept its blocked end.
 function sweep(ground, x, y, heading, dx, dy, turn, vehicles, shape) {
   const steps = Math.ceil((Math.hypot(dx, dy) + Math.max(2.5, shape?.radius ?? 0) * Math.abs(turn)) / 0.2);
-  const at = t => contact(ground, x + dx * t, y + dy * t, heading + turn * t, vehicles, shape);
+  const at = (t) => contact(ground, x + dx * t, y + dy * t, heading + turn * t, vehicles, shape);
   for (let i = 1; i <= steps; i++) {
-    let hi = i / steps, hit = at(hi);
+    let hi = i / steps,
+      hit = at(hi);
     if (!hit) continue;
     let lo = (i - 1) / steps;
     for (let j = 0; j < 8; j++) {
-      const mid = (lo + hi) / 2, sample = at(mid);
-      if (sample) { hi = mid; hit = sample; }
-      else lo = mid;
+      const mid = (lo + hi) / 2,
+        sample = at(mid);
+      if (sample) {
+        hi = mid;
+        hit = sample;
+      } else lo = mid;
     }
     return { t: lo, hit };
   }
@@ -57,7 +66,8 @@ function tangent(ground, hit, dx, dy) {
     const into = Math.max(0, dx * hit.nx + dy * hit.ny);
     return [dx - into * hit.nx, dy - into * hit.ny];
   }
-  let nx = 0, ny = 0;
+  let nx = 0,
+    ny = 0;
   for (let i = -1; i <= 1; i++) {
     for (let j = -1; j <= 1; j++) {
       if (solid(ground, hit.x + i * 0.05, hit.y + j * 0.05)) {
@@ -75,24 +85,33 @@ function tangent(ground, hit, dx, dy) {
 // Accept a proposed pose from either integrator. Keep signed speed, discard
 // inward motion and stop at a second obstruction instead of ricocheting.
 export function resolveCarMove(ground, pos, heading, nx, ny, newHeading, speed, vehicles, shape) {
-  const dx = nx - pos.x, dy = ny - pos.y;
+  const dx = nx - pos.x,
+    dy = ny - pos.y;
   const turn = Math.atan2(Math.sin(newHeading - heading), Math.cos(newHeading - heading));
   const length = Math.hypot(dx, dy);
   const nearby = nearbyVehicles(vehicles, pos.x, pos.y, length, shape);
   const { t, hit } = sweep(ground, pos.x, pos.y, heading, dx, dy, turn, nearby, shape);
   if (!hit) return { x: nx, y: ny, heading: newHeading, speed, distance: length, collided: false };
 
-  const x = pos.x + dx * t, y = pos.y + dy * t, angle = heading + turn * t;
+  const x = pos.x + dx * t,
+    y = pos.y + dy * t,
+    angle = heading + turn * t;
   const [tx, ty] = tangent(ground, hit, dx, dy);
   const slide = sweep(ground, x, y, angle, tx * (1 - t), ty * (1 - t), 0, nearby, shape);
   const fraction = (1 - t) * slide.t;
   const along = Math.hypot(tx, ty);
-  const after = hit.other ? impactSpeed(hit, angle, speed) :
-    (!length || along < 1e-9 ? 0 : speed * Math.min(1, along / length));
+  const after = hit.other
+    ? impactSpeed(hit, angle, speed)
+    : !length || along < 1e-9
+      ? 0
+      : speed * Math.min(1, along / length);
   if (slide.hit?.other) impactSpeed(slide.hit, angle, after);
   return {
-    x: x + tx * fraction, y: y + ty * fraction, heading: angle,
+    x: x + tx * fraction,
+    y: y + ty * fraction,
+    heading: angle,
     speed: slide.hit ? 0 : after,
-    distance: length * t + along * fraction, collided: true,
+    distance: length * t + along * fraction,
+    collided: true,
   };
 }

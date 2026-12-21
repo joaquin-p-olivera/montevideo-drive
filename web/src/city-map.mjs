@@ -1,12 +1,22 @@
 import { buildTerrainLayer, streetName } from './navigation-hud.mjs';
 
 // North-up map. One screen scale for both axes, always in metres.
-const colors = { Costa: '#69dfc9', Comercios: '#ffb782', Cruces: '#dbe7f4', Paradas: '#94bfff', Referencias: '#ccadff' };
-const yellow = '#ffcf33', blue = '#68cbff';
+const colors = {
+  Costa: '#69dfc9',
+  Comercios: '#ffb782',
+  Cruces: '#dbe7f4',
+  Paradas: '#94bfff',
+  Referencias: '#ccadff',
+};
+const yellow = '#ffcf33',
+  blue = '#68cbff';
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
-const metres = n => n < 1000 ? Math.round(n) + ' m' : (n / 1000).toFixed(1).replace('.', ',') + ' km';
-const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${d}"/></svg>`;
-const pin = icon('M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0 M14.5 10a2.5 2.5 0 1 1 -5 0a2.5 2.5 0 1 1 5 0');
+const metres = (n) => (n < 1000 ? Math.round(n) + ' m' : (n / 1000).toFixed(1).replace('.', ',') + ' km');
+const icon = (d) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const pin = icon(
+  'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0 M14.5 10a2.5 2.5 0 1 1 -5 0a2.5 2.5 0 1 1 5 0'
+);
 const markup = `
 <style>
 #city-map { width:min(94vw,1290px); height:min(92dvh,910px); max-width:none; max-height:none;
@@ -73,19 +83,21 @@ const markup = `
 <div class="legend"><div class="scale"></div><span>Tu ubicación</span><span>Destino</span></div>
 </div>`;
 
-export function createCityMap({ground, network, places, onDestination, onClear, onClose}) {
+export function createCityMap({ ground, network, places, onDestination, onClear, onClose }) {
   const dialog = document.createElement('dialog');
   dialog.id = 'city-map';
-  dialog.setAttribute('aria-labelledby','map-title');
+  dialog.setAttribute('aria-labelledby', 'map-title');
   dialog.innerHTML = markup;
   document.body.append(dialog);
-  const $ = selector => dialog.querySelector(selector);
-  const canvas = $('canvas'), ctx = canvas.getContext('2d');
-  const entries = new Map(), labels = [];
+  const $ = (selector) => dialog.querySelector(selector);
+  const canvas = $('canvas'),
+    ctx = canvas.getContext('2d');
+  const entries = new Map(),
+    labels = [];
   let view, base, w, h, scale, minScale, drag, hover, frame, selected;
-  const center = {x:0,y:0};
-  const X = x => w/2 + (x-center.x)*scale;
-  const Y = y => h/2 - (y-center.y)*scale;
+  const center = { x: 0, y: 0 };
+  const X = (x) => w / 2 + (x - center.x) * scale;
+  const Y = (y) => h / 2 - (y - center.y) * scale;
   function invalidate() {
     if (dialog.open && !frame) frame = requestAnimationFrame(draw);
   }
@@ -94,156 +106,263 @@ export function createCityMap({ground, network, places, onDestination, onClear, 
     center.x = center.y = 0;
     invalidate();
   }
-  function pan(x,y) {
-    center.x = clamp(x,-ground.w/2,ground.w/2);
-    center.y = clamp(y,-ground.h/2,ground.h/2);
+  function pan(x, y) {
+    center.x = clamp(x, -ground.w / 2, ground.w / 2);
+    center.y = clamp(y, -ground.h / 2, ground.h / 2);
     invalidate();
   }
-  function zoom(factor, px = w/2, py = h/2) {
+  function zoom(factor, px = w / 2, py = h / 2) {
     const before = scale;
-    scale = clamp(scale*factor,minScale,minScale*8);
-    const offset = 1/before - 1/scale;
-    pan(center.x + (px-w/2)*offset, center.y - (py-h/2)*offset);
+    scale = clamp(scale * factor, minScale, minScale * 8);
+    const offset = 1 / before - 1 / scale;
+    pan(center.x + (px - w / 2) * offset, center.y - (py - h / 2) * offset);
   }
   function resize() {
     if (!dialog.open) return;
-    const ratio = Math.min(2,window.devicePixelRatio);
-    w = canvas.clientWidth; h = canvas.clientHeight;
-    canvas.width = Math.round(w*ratio); canvas.height = Math.round(h*ratio);
-    ctx.setTransform(ratio,0,0,ratio,0,0);
+    const ratio = Math.min(2, window.devicePixelRatio);
+    w = canvas.clientWidth;
+    h = canvas.clientHeight;
+    canvas.width = Math.round(w * ratio);
+    canvas.height = Math.round(h * ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const fraction = scale / minScale || 1;
-    minScale = Math.min((w-24)/ground.w,(h-24)/ground.h);
+    minScale = Math.min((w - 24) / ground.w, (h - 24) / ground.h);
     scale = fraction * minScale;
     invalidate();
   }
-  function dot(x,y,r,fill,stroke,width = 2) {
-    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
-    ctx.fillStyle = fill; ctx.fill();
-    if (stroke) { ctx.lineWidth = width; ctx.strokeStyle = stroke; ctx.stroke(); }
+  function dot(x, y, r, fill, stroke, width = 2) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+    }
   }
-  function reserve(x,y,rx,ry) {
-    labels.push({x,y,rx,ry});
+  function reserve(x, y, rx, ry) {
+    labels.push({ x, y, rx, ry });
   }
-  function label(text,x,y,angle,color,font) {
-    ctx.font = font+'px system-ui';
-    const half = ctx.measureText(text).width/2;
-    const rx = Math.abs(Math.cos(angle))*half+9, ry = Math.abs(Math.sin(angle))*half+9;
-    if (x-rx<4 || x+rx>w-4 || y-ry<4 || y+ry>h-4 ||
-        labels.some(l => Math.abs(l.x-x)<l.rx+rx && Math.abs(l.y-y)<l.ry+ry)) return false;
-    reserve(x,y,rx,ry);
-    ctx.save(); ctx.translate(x,y); ctx.rotate(angle);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.strokeStyle = '#152535'; ctx.lineWidth = 3.5; ctx.strokeText(text,0,0);
-    ctx.fillStyle = color; ctx.fillText(text,0,0);
+  function label(text, x, y, angle, color, font) {
+    ctx.font = font + 'px system-ui';
+    const half = ctx.measureText(text).width / 2;
+    const rx = Math.abs(Math.cos(angle)) * half + 9,
+      ry = Math.abs(Math.sin(angle)) * half + 9;
+    if (
+      x - rx < 4 ||
+      x + rx > w - 4 ||
+      y - ry < 4 ||
+      y + ry > h - 4 ||
+      labels.some((l) => Math.abs(l.x - x) < l.rx + rx && Math.abs(l.y - y) < l.ry + ry)
+    )
+      return false;
+    reserve(x, y, rx, ry);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.strokeStyle = '#152535';
+    ctx.lineWidth = 3.5;
+    ctx.strokeText(text, 0, 0);
+    ctx.fillStyle = color;
+    ctx.fillText(text, 0, 0);
     ctx.restore();
     return true;
   }
 
-  const roads = network.filter(r=>r.pts.length>1).map(({pts,name,major,width,direction})=>{
-    const [x,y] = pts[0], [endX,endY] = pts.at(-1);
-    const length = Math.hypot(endX-x,endY-y);
-    const mid = Math.floor(pts.length/2), a = pts[mid-1], b = pts[Math.min(mid+1,pts.length-1)];
-    let angle = Math.atan2(a[1]-b[1], b[0]-a[0]);
-    if (Math.abs(angle)>Math.PI/2) angle -= Math.sign(angle)*Math.PI;
-    return {pts,direction,name:name && streetName(name),major,width,length,angle,mx:(a[0]+b[0])/2,my:(a[1]+b[1])/2};
-  }).sort((a,b)=>Number(b.major)-Number(a.major) || b.length-a.length);
+  const roads = network
+    .filter((r) => r.pts.length > 1)
+    .map(({ pts, name, major, width, direction }) => {
+      const [x, y] = pts[0],
+        [endX, endY] = pts.at(-1);
+      const length = Math.hypot(endX - x, endY - y);
+      const mid = Math.floor(pts.length / 2),
+        a = pts[mid - 1],
+        b = pts[Math.min(mid + 1, pts.length - 1)];
+      let angle = Math.atan2(a[1] - b[1], b[0] - a[0]);
+      if (Math.abs(angle) > Math.PI / 2) angle -= Math.sign(angle) * Math.PI;
+      return {
+        pts,
+        direction,
+        name: name && streetName(name),
+        major,
+        width,
+        length,
+        angle,
+        mx: (a[0] + b[0]) / 2,
+        my: (a[1] + b[1]) / 2,
+      };
+    })
+    .sort((a, b) => Number(b.major) - Number(a.major) || b.length - a.length);
 
   function draw() {
     frame = null;
     if (!dialog.open) return;
     labels.length = 0;
-    ctx.clearRect(0,0,w,h);
+    ctx.clearRect(0, 0, w, h);
     ctx.lineCap = ctx.lineJoin = 'round';
-    const x0 = X(-ground.w/2), y0 = Y(ground.h/2);
-    ctx.drawImage(base,x0,y0,ground.w*scale,ground.h*scale);
-    ctx.strokeStyle = '#91afbe33'; ctx.lineWidth=1;
-    ctx.strokeRect(x0,y0,ground.w*scale,ground.h*scale);
-    for (const major of [false,true]) for (const road of roads) {
-      if (!!road.major!==major) continue;
-      ctx.beginPath();
-      for (const [x,y] of road.pts) ctx.lineTo(X(x),Y(y));
-      ctx.lineWidth = Math.max(major ? 3.5 : 1.7, Math.min(18,(road.width || 6)*scale*.63));
-      ctx.strokeStyle = major ? '#9cb0bc' : '#627584'; ctx.stroke();
-    }
+    const x0 = X(-ground.w / 2),
+      y0 = Y(ground.h / 2);
+    ctx.drawImage(base, x0, y0, ground.w * scale, ground.h * scale);
+    ctx.strokeStyle = '#91afbe33';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x0, y0, ground.w * scale, ground.h * scale);
+    for (const major of [false, true])
+      for (const road of roads) {
+        if (!!road.major !== major) continue;
+        ctx.beginPath();
+        for (const [x, y] of road.pts) ctx.lineTo(X(x), Y(y));
+        ctx.lineWidth = Math.max(major ? 3.5 : 1.7, Math.min(18, (road.width || 6) * scale * 0.63));
+        ctx.strokeStyle = major ? '#9cb0bc' : '#627584';
+        ctx.stroke();
+      }
     // Follow the original point order, independently of label rotation.
     // An unverified segment stays unmarked even if two_way is false.
-    if (scale >= 1.4) for (const { pts, direction, major } of roads) {
-      if (direction !== 'forward' && direction !== 'reverse') continue;
-      let until = 32;
-      for (let i = 1; i < pts.length; i++) {
-        const [x, y] = pts[i-1], dx = pts[i][0] - x, dy = pts[i][1] - y;
-        const len = Math.hypot(dx, dy) * scale;
-        for (; until < len; until += 112) {
-          ctx.save();
-          ctx.translate(X(x + dx*until/len), Y(y + dy*until/len));
-          ctx.rotate(Math.atan2(-dy, dx) + (direction === 'reverse' ? Math.PI : 0));
-          ctx.strokeStyle = major ? '#354958' : '#d1e1ec';
-          ctx.lineWidth = 1.8;
-          ctx.beginPath(); ctx.moveTo(-4,0); ctx.lineTo(4,0);
-          ctx.moveTo(.5,-3.5); ctx.lineTo(4,0); ctx.lineTo(.5,3.5); ctx.stroke();
-          ctx.restore();
+    if (scale >= 1.4)
+      for (const { pts, direction, major } of roads) {
+        if (direction !== 'forward' && direction !== 'reverse') continue;
+        let until = 32;
+        for (let i = 1; i < pts.length; i++) {
+          const [x, y] = pts[i - 1],
+            dx = pts[i][0] - x,
+            dy = pts[i][1] - y;
+          const len = Math.hypot(dx, dy) * scale;
+          for (; until < len; until += 112) {
+            ctx.save();
+            ctx.translate(X(x + (dx * until) / len), Y(y + (dy * until) / len));
+            ctx.rotate(Math.atan2(-dy, dx) + (direction === 'reverse' ? Math.PI : 0));
+            ctx.strokeStyle = major ? '#354958' : '#d1e1ec';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(-4, 0);
+            ctx.lineTo(4, 0);
+            ctx.moveTo(0.5, -3.5);
+            ctx.lineTo(4, 0);
+            ctx.lineTo(0.5, 3.5);
+            ctx.stroke();
+            ctx.restore();
+          }
+          until -= len;
         }
-        until -= len;
       }
-    }
-    const {pos,yaw,parked,nav} = view, dest = nav?.destination;
+    const { pos, yaw, parked, nav } = view,
+      dest = nav?.destination;
     if (nav?.points?.length > 1) {
       // Last walking leg is a distance hint, not a computed foot route.
       if (dest && nav.walkDistance > 6) {
         const last = nav.points.at(-1);
-        ctx.beginPath(); ctx.moveTo(X(last.x),Y(last.y)); ctx.lineTo(X(dest.x),Y(dest.y));
-        ctx.lineWidth = 3; ctx.setLineDash([1,6]); ctx.strokeStyle = yellow; ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(X(last.x), Y(last.y));
+        ctx.lineTo(X(dest.x), Y(dest.y));
+        ctx.lineWidth = 3;
+        ctx.setLineDash([1, 6]);
+        ctx.strokeStyle = yellow;
+        ctx.stroke();
         ctx.setLineDash([]);
       }
       ctx.beginPath();
-      for (const p of nav.points) ctx.lineTo(X(p.x),Y(p.y));
-      ctx.lineWidth = 8; ctx.strokeStyle = '#13202c'; ctx.stroke();
-      ctx.lineWidth = 4.5; ctx.strokeStyle = yellow; ctx.stroke();
+      for (const p of nav.points) ctx.lineTo(X(p.x), Y(p.y));
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#13202c';
+      ctx.stroke();
+      ctx.lineWidth = 4.5;
+      ctx.strokeStyle = yellow;
+      ctx.stroke();
     }
-    reserve(25,35,32,39); reserve(w-50,35,60,28); reserve(w-34,h-94,26,100); reserve(160,h-32,170,26);
-    reserve(X(pos.x),Y(pos.y),17,17);
-    if (dest) reserve(X(dest.x),Y(dest.y)-14,16,18);
-    if (parked) reserve(X(parked.x),Y(parked.y),14,14);
+    reserve(25, 35, 32, 39);
+    reserve(w - 50, 35, 60, 28);
+    reserve(w - 34, h - 94, 26, 100);
+    reserve(160, h - 32, 170, 26);
+    reserve(X(pos.x), Y(pos.y), 17, 17);
+    if (dest) reserve(X(dest.x), Y(dest.y) - 14, 16, 18);
+    if (parked) reserve(X(parked.x), Y(parked.y), 14, 14);
     for (const p of entries.keys()) {
-      const x = X(p.x), y = Y(p.y), color = colors[p.category] || '#dedfff';
-      reserve(x,y,8,8);
-      if (p === hover) dot(x,y,16,color+'44');
-      dot(x,y,p===hover?8:5.5,color,'#0d1b2a',2);
+      const x = X(p.x),
+        y = Y(p.y),
+        color = colors[p.category] || '#dedfff';
+      reserve(x, y, 8, 8);
+      if (p === hover) dot(x, y, 16, color + '44');
+      dot(x, y, p === hover ? 8 : 5.5, color, '#0d1b2a', 2);
     }
     const used = new Set();
     for (const r of roads) {
-      if (!r.name || used.has(r.name) || r.length*scale < (r.major ? 54 : 100)) continue;
-      if (label(r.name,X(r.mx),Y(r.my),r.angle,r.major ? '#f9fbff':'#c3d2de',r.major?'600 12':'500 11')) used.add(r.name);
+      if (!r.name || used.has(r.name) || r.length * scale < (r.major ? 54 : 100)) continue;
+      if (
+        label(
+          r.name,
+          X(r.mx),
+          Y(r.my),
+          r.angle,
+          r.major ? '#f9fbff' : '#c3d2de',
+          r.major ? '600 12' : '500 11'
+        )
+      )
+        used.add(r.name);
     }
-    label('RÍO DE LA PLATA',X(240),Y(-270),0,'#79aaba','600 13');
+    label('RÍO DE LA PLATA', X(240), Y(-270), 0, '#79aaba', '600 13');
     if (parked) {
-      const x = X(parked.x), y = Y(parked.y);
-      dot(x,y,11,'#22466b','#b0d9ff');
-      ctx.font = 'bold 14px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle='white'; ctx.fillText('P',x,y);
+      const x = X(parked.x),
+        y = Y(parked.y);
+      dot(x, y, 11, '#22466b', '#b0d9ff');
+      ctx.font = 'bold 14px system-ui';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'white';
+      ctx.fillText('P', x, y);
     }
     if (dest) {
-      const x = X(dest.x), y = Y(dest.y);
-      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-9,y-13); ctx.arc(x,y-19,11,2.55,Math.PI*2+.59); ctx.closePath();
-      ctx.fillStyle = yellow; ctx.strokeStyle = '#17202b'; ctx.lineWidth = 2; ctx.stroke(); ctx.fill();
-      dot(x,y-19,4,'#152535');
+      const x = X(dest.x),
+        y = Y(dest.y);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 9, y - 13);
+      ctx.arc(x, y - 19, 11, 2.55, Math.PI * 2 + 0.59);
+      ctx.closePath();
+      ctx.fillStyle = yellow;
+      ctx.strokeStyle = '#17202b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fill();
+      dot(x, y - 19, 4, '#152535');
     }
-    ctx.save(); ctx.translate(X(pos.x),Y(pos.y)); ctx.rotate(-yaw);
-    dot(0,0,18,'#68cbff33');
-    ctx.beginPath(); ctx.moveTo(13,0); ctx.lineTo(-9,-9); ctx.lineTo(-5,0); ctx.lineTo(-9,9); ctx.closePath();
-    ctx.fillStyle = blue; ctx.fill(); ctx.strokeStyle = 'white'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.save();
+    ctx.translate(X(pos.x), Y(pos.y));
+    ctx.rotate(-yaw);
+    dot(0, 0, 18, '#68cbff33');
+    ctx.beginPath();
+    ctx.moveTo(13, 0);
+    ctx.lineTo(-9, -9);
+    ctx.lineTo(-5, 0);
+    ctx.lineTo(-9, 9);
+    ctx.closePath();
+    ctx.fillStyle = blue;
+    ctx.fill();
+    ctx.strokeStyle = 'white';
+    ctx.lineWidth = 2;
+    ctx.stroke();
     ctx.restore();
-    if (hover && X(hover.x)>=0 && X(hover.x)<w && Y(hover.y)>=0 && Y(hover.y)<h) {
+    if (hover && X(hover.x) >= 0 && X(hover.x) < w && Y(hover.y) >= 0 && Y(hover.y) < h) {
       ctx.font = '600 13px system-ui';
-      const half = ctx.measureText(hover.name).width/2+12;
-      const x = clamp(X(hover.x),half+5,w-half-5), y = Y(hover.y)<50 ? Y(hover.y)+30 : Y(hover.y)-32;
-      ctx.fillStyle = '#0d1928'; ctx.beginPath(); ctx.roundRect(x-half,y-15,half*2,30,7); ctx.fill();
-      ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle='#fff'; ctx.fillText(hover.name,x,y);
+      const half = ctx.measureText(hover.name).width / 2 + 12;
+      const x = clamp(X(hover.x), half + 5, w - half - 5),
+        y = Y(hover.y) < 50 ? Y(hover.y) + 30 : Y(hover.y) - 32;
+      ctx.fillStyle = '#0d1928';
+      ctx.beginPath();
+      ctx.roundRect(x - half, y - 15, half * 2, 30, 7);
+      ctx.fill();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fff';
+      ctx.fillText(hover.name, x, y);
     }
     if (canvas.matches(':focus-visible')) {
-      dot(w/2,h/2,5,'#ffffff88','#142433');
+      dot(w / 2, h / 2, 5, '#ffffff88', '#142433');
     }
-    const length = [10,20,50,100,200,500].find(n=>n*scale>=45) || 500;
-    $('.scale').textContent = length+' m'; $('.scale').style.width = length*scale+'px';
+    const length = [10, 20, 50, 100, 200, 500].find((n) => n * scale >= 45) || 500;
+    $('.scale').textContent = length + ' m';
+    $('.scale').style.width = length * scale + 'px';
   }
 
   function highlight(place) {
@@ -253,123 +372,183 @@ export function createCityMap({ground, network, places, onDestination, onClear, 
     entries.get(place)?.classList.add('hover');
     invalidate();
   }
-  function nearest(px,py) {
-    let best, d=13;
+  function nearest(px, py) {
+    let best,
+      d = 13;
     for (const p of entries.keys()) {
-      const q = Math.hypot(X(p.x)-px,Y(p.y)-py);
-      if (q < d) { best=p; d=q; }
+      const q = Math.hypot(X(p.x) - px, Y(p.y) - py);
+      if (q < d) {
+        best = p;
+        d = q;
+      }
     }
     return best;
   }
-  function choose(px,py) {
+  function choose(px, py) {
     if (view.nav?.destination?.taxi) return;
-    const place = nearest(px,py);
-    const x = center.x+(px-w/2)/scale, y = center.y-(py-h/2)/scale;
-    if (place) onDestination({x:place.x,y:place.y,name:place.name});
-    else if (Math.abs(x)<ground.w/2 && Math.abs(y)<ground.h/2) onDestination({x,y});
+    const place = nearest(px, py);
+    const x = center.x + (px - w / 2) / scale,
+      y = center.y - (py - h / 2) / scale;
+    if (place) onDestination({ x: place.x, y: place.y, name: place.name });
+    else if (Math.abs(x) < ground.w / 2 && Math.abs(y) < ground.h / 2) onDestination({ x, y });
   }
 
   const list = $('.places');
-  for (const category of new Set(places.map(p=>p.category))) {
+  for (const category of new Set(places.map((p) => p.category))) {
     const title = document.createElement('h3');
-    title.textContent = category; title.style.setProperty('--dot',colors[category] || '#eee');
+    title.textContent = category;
+    title.style.setProperty('--dot', colors[category] || '#eee');
     list.append(title);
-    for (const p of places.filter(p=>p.category===category)) {
+    for (const p of places.filter((p) => p.category === category)) {
       const row = document.createElement('button');
-      row.type = 'button'; row.innerHTML = '<span></span><em></em>';
+      row.type = 'button';
+      row.innerHTML = '<span></span><em></em>';
       row.firstChild.textContent = p.name;
       row.lastChild.title = 'Distancia en línea recta';
-      row.onclick = () => onDestination({x:p.x,y:p.y,name:p.name});
+      row.onclick = () => onDestination({ x: p.x, y: p.y, name: p.name });
       row.onpointerenter = row.onfocus = () => highlight(p);
       row.onpointerleave = row.onblur = () => highlight();
-      entries.set(p,row); list.append(row);
+      entries.set(p, row);
+      list.append(row);
     }
   }
 
-  canvas.onpointerdown = e => {
-    if (e.button!==0) return;
+  canvas.onpointerdown = (e) => {
+    if (e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
-    drag = {x:e.clientX,y:e.clientY,fromX:center.x,fromY:center.y};
+    drag = { x: e.clientX, y: e.clientY, fromX: center.x, fromY: center.y };
   };
-  canvas.onpointermove = e => {
+  canvas.onpointermove = (e) => {
     if (!drag) {
-      highlight(nearest(e.offsetX,e.offsetY));
+      highlight(nearest(e.offsetX, e.offsetY));
       canvas.style.cursor = hover ? 'pointer' : '';
       return;
     }
-    const dx = e.clientX-drag.x, dy = e.clientY-drag.y;
-    if (Math.hypot(dx,dy)>4) drag.moved = true;
+    const dx = e.clientX - drag.x,
+      dy = e.clientY - drag.y;
+    if (Math.hypot(dx, dy) > 4) drag.moved = true;
     if (drag.moved) {
-      highlight(); canvas.style.cursor = 'grabbing';
-      pan(drag.fromX-dx/scale,drag.fromY+dy/scale);
+      highlight();
+      canvas.style.cursor = 'grabbing';
+      pan(drag.fromX - dx / scale, drag.fromY + dy / scale);
     }
   };
-  canvas.onpointerup = e => {
-    if (drag && !drag.moved) choose(e.offsetX,e.offsetY);
-    drag = null; canvas.style.cursor = '';
+  canvas.onpointerup = (e) => {
+    if (drag && !drag.moved) choose(e.offsetX, e.offsetY);
+    drag = null;
+    canvas.style.cursor = '';
   };
-  canvas.onlostpointercapture = () => {drag = null;};
+  canvas.onlostpointercapture = () => {
+    drag = null;
+  };
   canvas.onpointerleave = () => highlight();
-  canvas.onwheel = e => {
-    e.preventDefault(); highlight();
-    zoom(e.deltaY>0 ? 1/1.18 : 1.18,e.offsetX,e.offsetY);
+  canvas.onwheel = (e) => {
+    e.preventDefault();
+    highlight();
+    zoom(e.deltaY > 0 ? 1 / 1.18 : 1.18, e.offsetX, e.offsetY);
   };
   canvas.onfocus = canvas.onblur = invalidate;
-  canvas.onkeydown = e => {
-    const step = 42/scale;
+  canvas.onkeydown = (e) => {
+    const step = 42 / scale;
     switch (e.key) {
-      case 'ArrowUp': pan(center.x,center.y+step); break;
-      case 'ArrowDown': pan(center.x,center.y-step); break;
-      case 'ArrowLeft': pan(center.x-step,center.y); break;
-      case 'ArrowRight': pan(center.x+step,center.y); break;
-      case '=': case '+': zoom(1.4); break;
-      case '-': zoom(1/1.4); break;
-      case 'Enter': choose(w/2,h/2); break;
-      default: return;
+      case 'ArrowUp':
+        pan(center.x, center.y + step);
+        break;
+      case 'ArrowDown':
+        pan(center.x, center.y - step);
+        break;
+      case 'ArrowLeft':
+        pan(center.x - step, center.y);
+        break;
+      case 'ArrowRight':
+        pan(center.x + step, center.y);
+        break;
+      case '=':
+      case '+':
+        zoom(1.4);
+        break;
+      case '-':
+        zoom(1 / 1.4);
+        break;
+      case 'Enter':
+        choose(w / 2, h / 2);
+        break;
+      default:
+        return;
     }
-    e.preventDefault(); highlight();
+    e.preventDefault();
+    highlight();
   };
-  const [plus,minus,locate,overview] = dialog.querySelectorAll('.controls button');
+  const [plus, minus, locate, overview] = dialog.querySelectorAll('.controls button');
   plus.onclick = () => zoom(1.4);
-  minus.onclick = () => zoom(1/1.4);
+  minus.onclick = () => zoom(1 / 1.4);
   locate.onclick = () => {
-    scale = Math.max(scale,minScale*2);
-    pan(view.pos.x,view.pos.y);
+    scale = Math.max(scale, minScale * 2);
+    pan(view.pos.x, view.pos.y);
   };
   overview.onclick = fit;
   $('.close').onclick = () => onClose();
   $('footer button').onclick = () => onClear();
-  dialog.oncancel = e => {e.preventDefault(); onClose();};
+  dialog.oncancel = (e) => {
+    e.preventDefault();
+    onClose();
+  };
   const observer = new ResizeObserver(resize);
 
   function update(next) {
     if (!dialog.open) return;
     view = next;
-    const {nav,pos} = view, dest = nav?.destination;
-    if (dest && (dest.x!==selected?.x || dest.y!==selected?.y)) {
-      const xs = [pos.x,dest.x], ys = [pos.y,dest.y];
-      for (const p of nav.points || []) {xs.push(p.x);ys.push(p.y);}
-      const left=Math.min(...xs), right=Math.max(...xs), bottom=Math.min(...ys), top=Math.max(...ys);
-      scale = clamp(Math.min((w-154)/Math.max(1,right-left),(h-142)/Math.max(1,top-bottom)), minScale, minScale*3.5);
-      pan((left+right)/2,(bottom+top)/2);
+    const { nav, pos } = view,
+      dest = nav?.destination;
+    if (dest && (dest.x !== selected?.x || dest.y !== selected?.y)) {
+      const xs = [pos.x, dest.x],
+        ys = [pos.y, dest.y];
+      for (const p of nav.points || []) {
+        xs.push(p.x);
+        ys.push(p.y);
+      }
+      const left = Math.min(...xs),
+        right = Math.max(...xs),
+        bottom = Math.min(...ys),
+        top = Math.max(...ys);
+      scale = clamp(
+        Math.min((w - 154) / Math.max(1, right - left), (h - 142) / Math.max(1, top - bottom)),
+        minScale,
+        minScale * 3.5
+      );
+      pan((left + right) / 2, (bottom + top) / 2);
       highlight();
     }
     selected = dest;
-    for (const [p,row] of entries) {
+    for (const [p, row] of entries) {
       row.disabled = !!dest?.taxi;
-      row.lastChild.textContent = metres(Math.hypot(p.x-pos.x,p.y-pos.y));
-      row.setAttribute('aria-pressed',String(!!dest && (p.name===dest.name || p.x===dest.x && p.y===dest.y)));
+      row.lastChild.textContent = metres(Math.hypot(p.x - pos.x, p.y - pos.y));
+      row.setAttribute(
+        'aria-pressed',
+        String(!!dest && (p.name === dest.name || (p.x === dest.x && p.y === dest.y)))
+      );
     }
     $('footer span').textContent = dest ? dest.name || 'Destino marcado' : 'Elegí un destino';
-    const lastLeg = nav?.walkDistance > 6 ? metres(nav.walkDistance)+' a pie' : '';
-    const instructions = view.mode==='drone'
-      ? (nav.mode==='walk' ? 'Cerrá el mapa y pulsá C para volver a pie.' : 'Cerrá el mapa y pulsá C para conducir.')
-      : 'Cerrá el mapa para seguir.';
-    $('footer p').textContent = !dest ? 'Hacé clic en el mapa o elegí un lugar de la lista.' :
-      nav.status==='unreachable' ? 'Sin ruta confirmada desde acá. Probá otro punto.' :
-      nav.status==='arrived' ? (lastLeg ? 'Tramo final · '+lastLeg : 'Llegaste a destino.') :
-      [metres(nav.remaining) + (nav.mode==='walk' ? ' a pie' : ' en auto'), lastLeg, instructions].filter(Boolean).join(' · ');
-    if (dest?.taxi) $('footer p').textContent = 'Viaje de taxi · Cerrá el mapa y pulsá K si querés cancelar el viaje.';
+    const lastLeg = nav?.walkDistance > 6 ? metres(nav.walkDistance) + ' a pie' : '';
+    const instructions =
+      view.mode === 'drone'
+        ? nav.mode === 'walk'
+          ? 'Cerrá el mapa y pulsá C para volver a pie.'
+          : 'Cerrá el mapa y pulsá C para conducir.'
+        : 'Cerrá el mapa para seguir.';
+    $('footer p').textContent = !dest
+      ? 'Hacé clic en el mapa o elegí un lugar de la lista.'
+      : nav.status === 'unreachable'
+        ? 'Sin ruta confirmada desde acá. Probá otro punto.'
+        : nav.status === 'arrived'
+          ? lastLeg
+            ? 'Tramo final · ' + lastLeg
+            : 'Llegaste a destino.'
+          : [metres(nav.remaining) + (nav.mode === 'walk' ? ' a pie' : ' en auto'), lastLeg, instructions]
+              .filter(Boolean)
+              .join(' · ');
+    if (dest?.taxi)
+      $('footer p').textContent = 'Viaje de taxi · Cerrá el mapa y pulsá K si querés cancelar el viaje.';
     $('footer button').hidden = !dest || !!dest.taxi;
     invalidate();
   }
@@ -377,14 +556,18 @@ export function createCityMap({ground, network, places, onDestination, onClear, 
     open(next) {
       base ??= buildTerrainLayer(ground);
       if (!dialog.open) dialog.showModal();
-      resize(); fit();
+      resize();
+      fit();
       observer.observe(canvas);
       selected = null;
       update(next);
     },
     update,
     close() {
-      observer.disconnect(); dialog.close(); drag = null; highlight();
-    }
+      observer.disconnect();
+      dialog.close();
+      drag = null;
+      highlight();
+    },
   };
 }

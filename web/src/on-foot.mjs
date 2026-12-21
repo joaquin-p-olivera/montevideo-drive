@@ -15,7 +15,9 @@ export class OnFoot {
     this.camera = new FootCamera(car.ground, car);
   }
 
-  get stopped() { return Math.abs(this.car.v) <= MAX_SPEED; }
+  get stopped() {
+    return Math.abs(this.car.v) <= MAX_SPEED;
+  }
 
   exit(camera, input) {
     const { car } = this;
@@ -23,14 +25,15 @@ export class OnFoot {
     if (!this.physics) {
       const { ground } = car;
       ground.sidewalkAt = roadSampler({
-        road_pos: this.arrays.sidewalk_pos, road_idx: this.arrays.sidewalk_idx,
+        road_pos: this.arrays.sidewalk_pos,
+        road_idx: this.arrays.sidewalk_idx,
       });
       const bodies = [car.vehicleShape, ...car.vehicles];
       this.physics = createFootPhysics({ ground, RAPIER: car.rapier, obstacles: () => bodies });
       this.walker = new Walker(this.physics);
       this.walker.onFoot = true;
       // Conservative horizontal envelope for cars yielding to a walker.
-      this.walker.vehicleShape = { half: .31, width: .31, radius: Math.SQRT2 * .31 };
+      this.walker.vehicleShape = { half: 0.31, width: 0.31, radius: Math.SQRT2 * 0.31 };
     }
     Object.assign(car.vehicleShape, { x: car.pos.x, y: car.pos.y, heading: car.heading });
     const exit = findExit(car, this.physics);
@@ -69,7 +72,7 @@ export class OnFoot {
     this.walker.update(dt, input, this.camera.yaw);
     this.camera.apply(camera, this.walker, dt);
     this.walker.floorZ = this.physics.floorAt(this.walker.pos.x, this.walker.pos.y);
-    this.avatar.mesh.visible = this.camera.distance >= .65;
+    this.avatar.mesh.visible = this.camera.distance >= 0.65;
     this.avatar.update(this.walker, dt);
   }
 }

@@ -5,7 +5,7 @@
 // Windows carry frames, sills, roller shutters (persianas), bars on ground floors, balcony railings, shopfronts
 // with sign bands, and a bump term so reveals catch light and shadow. Rooms behind the glass use interior mapping.
 
-export const FACADE_VERTEX = /* glsl */`
+export const FACADE_VERTEX = /* glsl */ `
 attribute float aU;
 attribute vec4 aInfo;   // base z, height, seed, tower flag
 attribute vec4 aStyle;  // style, material, floor height, ground-floor height
@@ -18,7 +18,7 @@ varying vec4 vCol;
 varying vec3 vFacadePos;
 `;
 
-export const FACADE_VERTEX_MAIN = /* glsl */`
+export const FACADE_VERTEX_MAIN = /* glsl */ `
 #include <begin_vertex>
 #ifdef OFF_PUSH
 transformed += normalize(objectNormal) * floor(fract(aInfo.z * 7.31) * 7.0) * 0.03;
@@ -26,7 +26,7 @@ transformed += normalize(objectNormal) * floor(fract(aInfo.z * 7.31) * 7.0) * 0.
 vU = aU; vInfo = aInfo; vStyle = aStyle; vCol = aCol; vRel = position.y - aInfo.x; vFacadePos = position;
 `;
 
-export const FACADE_FRAGMENT_PARS = /* glsl */`
+export const FACADE_FRAGMENT_PARS = /* glsl */ `
 uniform float uNight;
 uniform sampler2D uBrick;
 uniform sampler2D uBrickNor;
@@ -151,7 +151,7 @@ float facadeH;       // relief height (m) for the bump term: wall 0, reveals/gla
 float facadeDetail;
 `;
 
-export const FACADE_FRAGMENT_MAIN = /* glsl */`
+export const FACADE_FRAGMENT_MAIN = /* glsl */ `
 #include <metalnessmap_fragment>
 {
   float seed = floor(vInfo.z * 4096.0 + 0.5) / 4096.0;   // varyings of a constant still wobble by an ulp
@@ -584,7 +584,7 @@ export const FACADE_FRAGMENT_MAIN = /* glsl */`
 `;
 
 // relief: tilt the normal by the screen-space gradient of the facade height so reveals, sills and slabs are shaded
-export const FACADE_NORMAL = /* glsl */`
+export const FACADE_NORMAL = /* glsl */ `
 #include <normal_fragment_maps>
 {
   float k = facadeDetail * facadeDetail * (1.0 - smoothstep(25.0, 70.0, length(vViewPosition)));
@@ -618,7 +618,7 @@ export const FACADE_NORMAL = /* glsl */`
 }
 `;
 
-export const FACADE_EMISSIVE = /* glsl */`
+export const FACADE_EMISSIVE = /* glsl */ `
 #include <emissivemap_fragment>
 {
   float h2 = fHash(facadeCell * 1.37 + floor(vInfo.z * 4096.0 + 0.5) / 4096.0 * 53.0);

@@ -54,8 +54,8 @@ const taxi = `<svg viewBox="0 0 32 26" aria-hidden="true" fill="none" stroke="cu
   <path d="M13 15h2v2h-2zm2 2h2v2h-2zm2-2h2v2h-2z" fill="currentColor" stroke="none"/>
 </svg>`;
 
-const amount = new Intl.NumberFormat('es-UY', { maximumFractionDigits:0 });
-const money = n => '$ ' + amount.format(n || 0);
+const amount = new Intl.NumberFormat('es-UY', { maximumFractionDigits: 0 });
+const money = (n) => '$ ' + amount.format(n || 0);
 
 export function createTaxiHud({ onAction }) {
   const style = document.createElement('style');
@@ -87,15 +87,22 @@ export function createTaxiHud({ onAction }) {
   // The top bar wraps after resizing or switching quality. Measure only
   // when it changes size, never in the driving loop.
   const top = document.getElementById('top');
-  if (top) new ResizeObserver(() => {
-    hud.style.setProperty('--taxi-top', Math.ceil(top.getBoundingClientRect().bottom)+10+'px');
-  }).observe(top);
-  const get = name => hud.querySelector('.tx-'+name);
-  const launch = get('launch'), card = get('card'), balance = get('balance b');
-  const step = get('step'), goal = get('goal'), hint = get('hint');
-  const meter = get('meter'), fare = get('fare');
-  const primary = get('primary'), secondary = get('secondary');
-  hud.addEventListener('click', event => {
+  if (top)
+    new ResizeObserver(() => {
+      hud.style.setProperty('--taxi-top', Math.ceil(top.getBoundingClientRect().bottom) + 10 + 'px');
+    }).observe(top);
+  const get = (name) => hud.querySelector('.tx-' + name);
+  const launch = get('launch'),
+    card = get('card'),
+    balance = get('balance b');
+  const step = get('step'),
+    goal = get('goal'),
+    hint = get('hint');
+  const meter = get('meter'),
+    fare = get('fare');
+  const primary = get('primary'),
+    secondary = get('secondary');
+  hud.addEventListener('click', (event) => {
     const button = event.target.closest('button');
     if (!button || button.hidden || hud.hidden) return;
     button.blur();
@@ -109,27 +116,39 @@ export function createTaxiHud({ onAction }) {
       return;
     }
     if (hud.hidden) hud.hidden = false;
-    const {phase,job,error,near,stopped,passenger,balance:cash,quote,reward,trips} = view;
+    const { phase, job, error, near, stopped, passenger, balance: cash, quote, reward, trips } = view;
     const waiting = phase === 'boarding' || phase === 'exiting';
     if (waiting) {
-      const progress = Math.round(Math.max(0,Math.min(1,view.progress || 0))*100);
+      const progress = Math.round(Math.max(0, Math.min(1, view.progress || 0)) * 100);
       if (progress !== percent) {
         percent = progress;
-        meter.firstElementChild.style.transform = 'scaleX(' + progress/100 + ')';
+        meter.firstElementChild.style.transform = 'scaleX(' + progress / 100 + ')';
       }
     }
     // Snapshot primitive state rather than retaining the mutable mission.
-    if (last && last.phase===phase && last.job===job && last.near===near &&
-        last.stopped===stopped && last.error===error && last.passenger===passenger &&
-        last.cash===cash && last.quote===quote && last.reward===reward && last.trips===trips) return;
-    last = {phase,job,near,stopped,error,passenger,cash,quote,reward,trips};
+    if (
+      last &&
+      last.phase === phase &&
+      last.job === job &&
+      last.near === near &&
+      last.stopped === stopped &&
+      last.error === error &&
+      last.passenger === passenger &&
+      last.cash === cash &&
+      last.quote === quote &&
+      last.reward === reward &&
+      last.trips === trips
+    )
+      return;
+    last = { phase, job, near, stopped, error, passenger, cash, quote, reward, trips };
     hud.dataset.phase = phase;
     const idle = phase === 'idle' && !error;
     launch.hidden = !idle;
     card.hidden = idle;
     if (idle) return;
 
-    const done = phase === 'complete', cancelled = phase === 'cancelled';
+    const done = phase === 'complete',
+      cancelled = phase === 'cancelled';
     const ended = done || cancelled || phase === 'idle';
     const pickup = phase === 'pickup' || phase === 'boarding';
     const person = passenger || 'tu pasajero';
@@ -142,22 +161,33 @@ export function createTaxiHud({ onAction }) {
     primary.lastElementChild.textContent = done ? 'Siguiente' : 'Reintentar';
     secondary.dataset.action = ended ? 'dismiss' : 'cancel';
     secondary.lastElementChild.textContent = ended ? 'Cerrar' : 'Cancelar';
-    hint.classList.toggle('tx-error',!!error);
+    hint.classList.toggle('tx-error', !!error);
     if (done) {
       step.textContent = 'Viaje ' + trips + ' completado';
       goal.textContent = '+ ' + money(reward);
-      hint.textContent = error || (reward > quote ? 'Tarifa ' + money(quote) + ' · Extra ' + money(reward - quote) : 'Tarifa sin bonificación');
+      hint.textContent =
+        error ||
+        (reward > quote
+          ? 'Tarifa ' + money(quote) + ' · Extra ' + money(reward - quote)
+          : 'Tarifa sin bonificación');
     } else if (ended) {
       step.textContent = 'Servicio de taxi';
       goal.textContent = cancelled ? 'Viaje cancelado' : 'Viaje no disponible';
       hint.textContent = error || 'Podés volver a intentarlo.';
     } else {
-      step.textContent = pickup ? '1 de 2 · Recogé a '+person : '2 de 2 · Llevá a '+person;
+      step.textContent = pickup ? '1 de 2 · Recogé a ' + person : '2 de 2 · Llevá a ' + person;
       goal.textContent = (pickup ? job.pickup : job.dropoff).name;
-      hint.textContent = error || (waiting ?
-        (pickup ? 'Subiendo' : 'Bajando') + ' · Mantené el auto quieto' :
-        near ? (stopped ? 'Mantené el auto quieto' : 'Frená hasta detenerte') :
-        (pickup ? 'Detenete en el punto de recogida' : 'Detenete en el destino'));
+      hint.textContent =
+        error ||
+        (waiting
+          ? (pickup ? 'Subiendo' : 'Bajando') + ' · Mantené el auto quieto'
+          : near
+            ? stopped
+              ? 'Mantené el auto quieto'
+              : 'Frená hasta detenerte'
+            : pickup
+              ? 'Detenete en el punto de recogida'
+              : 'Detenete en el destino');
     }
   }
   return { update };

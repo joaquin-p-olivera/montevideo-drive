@@ -4,18 +4,21 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Virtual rooms stay behind the glazing even when the LiDAR wall is solid.
 // Dimensions and light tint are per opening. No photographic pixels are used.
 export function shopGlass(openings, night) {
-  const planes = openings.map(({width, height, angle, position, tint, display}) => {
+  const planes = openings.map(({ width, height, angle, position, tint, display }) => {
     const plane = new THREE.PlaneGeometry(width, height);
     plane.rotateY(angle);
     plane.translate(...position);
     const color = new THREE.Color(tint);
-    const repeat = values => new THREE.Float32BufferAttribute(Array(4).fill(values).flat(), values.length);
-    plane.setAttribute('roomSize', repeat([width,height]));
-    plane.setAttribute('lamp', repeat([...color.toArray(),display ? 1 : 0]));
+    const repeat = (values) => new THREE.Float32BufferAttribute(Array(4).fill(values).flat(), values.length);
+    plane.setAttribute('roomSize', repeat([width, height]));
+    plane.setAttribute('lamp', repeat([...color.toArray(), display ? 1 : 0]));
     return plane;
   });
   const material = new THREE.MeshStandardMaterial({
-    color: 0x24313a, roughness: .25, metalness: .24, envMapIntensity: .75,
+    color: 0x24313a,
+    roughness: 0.25,
+    metalness: 0.24,
+    envMapIntensity: 0.75,
   });
   const varyings = `
     varying vec2 vSize;
@@ -23,12 +26,17 @@ export function shopGlass(openings, night) {
     varying vec3 vRay;
     varying vec4 vLamp;
   `;
-  material.onBeforeCompile = shader => {
+  material.onBeforeCompile = (shader) => {
     shader.uniforms.shopNight = night;
-    shader.vertexShader = varyings + `
+    shader.vertexShader =
+      varyings +
+      `
       attribute vec2 roomSize;
       attribute vec4 lamp;
-    ` + shader.vertexShader.replace('#include <begin_vertex>', `
+    ` +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
       #include <begin_vertex>
       vSize = roomSize;
       vPane = uv;
@@ -36,14 +44,20 @@ export function shopGlass(openings, night) {
       vec3 eye = cameraPosition - (modelMatrix * vec4(position,1.)).xyz;
       vec3 axis = mat3(modelMatrix) * normal;
       vRay = vec3(dot(eye, cross(vec3(0.,1.,0.),axis)), eye.y, dot(axis,eye));
-    `);
-    shader.fragmentShader = varyings + `
+    `
+      );
+    shader.fragmentShader =
+      varyings +
+      `
       uniform float shopNight;
       float strip(float x, float width) {
         float aa = max(.002, fwidth(x));
         return 1. - smoothstep(width-aa,width+aa,abs(x));
       }
-    ` + shader.fragmentShader.replace('#include <emissivemap_fragment>', `
+    ` +
+      shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `
       #include <emissivemap_fragment>
       // Intersect the view ray with the side, ceiling, floor or rear wall.
       vec2 slope = -vRay.xy / max(vRay.z,.05);
@@ -85,9 +99,10 @@ export function shopGlass(openings, night) {
       float shade = smoothstep(0.,.13,1.-vPane.y);
       totalEmissiveRadiance += vLamp.rgb * light * facing * (.4+.6*shade)
                              * mix(.38,1.15,shopNight);
-    `);
+    `
+      );
   };
-  const mesh = new THREE.Mesh(mergeGeometries(planes),material);
+  const mesh = new THREE.Mesh(mergeGeometries(planes), material);
   mesh.name = 'Solano shop glazing';
   mesh.userData.shopOpenings = openings;
   return mesh;

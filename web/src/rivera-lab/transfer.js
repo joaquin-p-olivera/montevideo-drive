@@ -6,38 +6,47 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 // Precompute once, not as the camera moves. A roof is an occluder,
 // never a source of illumination below the street.
 export function bakeTransfer(ground) {
-  const size=128, data=new Uint8Array(size*size*4);
-  const directions=Array.from({length:16},(_,i)=>[Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)]);
-  for(let row=0;row<size;row++) for(let col=0;col<size;col++){
-    const x=col+.5-160, y=row+.5+128, z=ground.heightAt(x,y);
-    let sky=0, wall=0;
-    for(const [dx,dy] of directions){
-      let horizon=0, close=0;
-      for(const d of [2,4,7,11,16,23,32]){
-        const roof=ground.roofAt(x+d*dx,y+d*dy);
-        const rise=Math.max(0,roof-z-1.5);
-        const blocked=rise*rise/(d*d+rise*rise);
-        if(blocked>horizon){
-          close+=(blocked-horizon)/(1+d*.065);
-          horizon=blocked;
+  const size = 128,
+    data = new Uint8Array(size * size * 4);
+  const directions = Array.from({ length: 16 }, (_, i) => [
+    Math.cos((i * Math.PI) / 8),
+    Math.sin((i * Math.PI) / 8),
+  ]);
+  for (let row = 0; row < size; row++)
+    for (let col = 0; col < size; col++) {
+      const x = col + 0.5 - 160,
+        y = row + 0.5 + 128,
+        z = ground.heightAt(x, y);
+      let sky = 0,
+        wall = 0;
+      for (const [dx, dy] of directions) {
+        let horizon = 0,
+          close = 0;
+        for (const d of [2, 4, 7, 11, 16, 23, 32]) {
+          const roof = ground.roofAt(x + d * dx, y + d * dy);
+          const rise = Math.max(0, roof - z - 1.5);
+          const blocked = (rise * rise) / (d * d + rise * rise);
+          if (blocked > horizon) {
+            close += (blocked - horizon) / (1 + d * 0.065);
+            horizon = blocked;
+          }
         }
+        sky += 1 - horizon;
+        wall += close;
       }
-      sky+=1-horizon;
-      wall+=close;
+      const i = (row * size + col) * 4;
+      data[i] = Math.round((sky * 255) / 16);
+      data[i + 1] = Math.round((wall * 255) / 16);
+      data[i + 2] = Math.max(0, Math.min(255, Math.round(z * 6)));
+      data[i + 3] = ground.roofAt(x, y) > z + 2 ? 0 : 255;
     }
-    const i=(row*size+col)*4;
-    data[i]=Math.round(sky*255/16);
-    data[i+1]=Math.round(wall*255/16);
-    data[i+2]=Math.max(0,Math.min(255,Math.round(z*6)));
-    data[i+3]=ground.roofAt(x,y)>z+2 ? 0 : 255;
-  }
-  const texture=new THREE.DataTexture(data,size,size);
-  texture.minFilter=texture.magFilter=THREE.LinearFilter;
-  texture.needsUpdate=true;
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
   return texture;
 }
 
-const fragmentShader=/* glsl */`
+const fragmentShader = /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D tDiffuse, depthBuffer, normals, transfer;
 uniform mat4 projection, inverseP, world;
@@ -154,13 +163,21 @@ void main(){
   #endif
 }`;
 
-export function transferPass(light,ground,wet,gi,ssr) {
-  const pass=new ShaderPass(new THREE.ShaderMaterial({
-    defines:{...(gi?{EXTENDED_GI:1}:{}),...(ssr?{WET_SSR:1}:{})},
-    vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader,
-    uniforms:{...light.hdr.uniforms,tDiffuse:{value:null},wet,transfer:{value:bakeTransfer(ground)}},
-    depthTest:false,depthWrite:false
-  }));
+export function transferPass(light, ground, wet, gi, ssr) {
+  const pass = new ShaderPass(
+    new THREE.ShaderMaterial({
+      defines: { ...(gi ? { EXTENDED_GI: 1 } : {}), ...(ssr ? { WET_SSR: 1 } : {}) },
+      vertexShader: 'varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader,
+      uniforms: {
+        ...light.hdr.uniforms,
+        tDiffuse: { value: null },
+        wet,
+        transfer: { value: bakeTransfer(ground) },
+      },
+      depthTest: false,
+      depthWrite: false,
+    })
+  );
   return pass;
 }

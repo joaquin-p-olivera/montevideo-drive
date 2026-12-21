@@ -7,40 +7,54 @@ const tiles = new Map();
 export function loadTiled(name, srgb = true) {
   const key = name + ':' + srgb;
   if (!tiles.has(key)) {
-    const t = new THREE.TextureLoader().load(`./textures/${name}_1k.jpg`, undefined, undefined,
-      () => console.warn('[world] texture missing', name));
+    const t = new THREE.TextureLoader().load(`./textures/${name}_1k.jpg`, undefined, undefined, () =>
+      console.warn('[world] texture missing', name)
+    );
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 8;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    tiles.set(key,t);
+    tiles.set(key, t);
   }
   return tiles.get(key);
 }
 
 export const railingGlass = 0xb9c3cf;
-export const GRILLE = Symbol("vertical grille"), RAIL = Symbol("horizontal rail");
-export const PLASTER = 1, BRICK = 2, TIMBER = 3, METAL = 4, STONE = 5, SHUTTER = 6, SLIP_TILE = 7, CORRUGATED = 8;
+export const GRILLE = Symbol('vertical grille'),
+  RAIL = Symbol('horizontal rail');
+export const PLASTER = 1,
+  BRICK = 2,
+  TIMBER = 3,
+  METAL = 4,
+  STONE = 5,
+  SHUTTER = 6,
+  SLIP_TILE = 7,
+  CORRUGATED = 8;
 
 // Keep a single draw for all opaque details. Surface data per instance is
 // (finish, horizontal origin in metres, bottom height above local datum).
 export function exteriorMaterial() {
   const mat = new THREE.MeshStandardMaterial({
-    map: loadTiled('clay_plaster_diff'), normalMap: loadTiled('clay_plaster_nor',false),
-    roughness: .88,
+    map: loadTiled('clay_plaster_diff'),
+    normalMap: loadTiled('clay_plaster_nor', false),
+    roughness: 0.88,
   });
   const brick = loadTiled('brick_wall_02_diff');
-  const relief = loadTiled('brick_wall_02_nor',false);
-  mat.onBeforeCompile = shader => {
+  const relief = loadTiled('brick_wall_02_nor', false);
+  mat.onBeforeCompile = (shader) => {
     masonryWeather(shader);
-    shader.uniforms.brickColor = {value: brick};
-    shader.uniforms.brickNormal = {value: relief};
-    shader.vertexShader = `
+    shader.uniforms.brickColor = { value: brick };
+    shader.uniforms.brickNormal = { value: relief };
+    shader.vertexShader =
+      `
       #ifdef STREET_SHELTER
         attribute vec4 shelter;
         varying vec4 vShelter;
       #endif
-    ` + 'attribute vec3 finishData; varying vec3 vFinish; varying vec2 vPanel;\n' +
-      shader.vertexShader.replace('#include <uv_vertex>', `
+    ` +
+      'attribute vec3 finishData; varying vec3 vFinish; varying vec2 vPanel;\n' +
+      shader.vertexShader.replace(
+        '#include <uv_vertex>',
+        `
         #include <uv_vertex>
         vec3 sizeM = vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
         // Undo the vertical shear in the UVs. Plumb walls keep level
@@ -60,14 +74,21 @@ export function exteriorMaterial() {
         // Keep the long axis of the boards parallel to the grain.
         vPanel = span.x>span.y ? vec2(uv.y,1.) : vec2(uv.x,0.);
 
-      `);
-    shader.fragmentShader = `
+      `
+      );
+    shader.fragmentShader =
+      `
       #ifdef STREET_SHELTER
         varying vec4 vShelter;
       #endif
       varying vec3 vFinish; varying vec2 vPanel;
       uniform sampler2D brickColor, brickNormal;
-    ` + shader.fragmentShader.replace('#include <color_fragment>', '').replace('#include <map_fragment>', `
+    ` +
+      shader.fragmentShader
+        .replace('#include <color_fragment>', '')
+        .replace(
+          '#include <map_fragment>',
+          `
       #include <color_fragment>
       float finish = floor(vFinish.x+.5);
       vec3 bumpSample = vec3(0.,0.,1.);
@@ -224,7 +245,11 @@ export function exteriorMaterial() {
           satin+=.19*fleck;
         }
       #endif
-    `).replace('#include <roughnessmap_fragment>', `
+    `
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `
       #include <roughnessmap_fragment>
       if (finish == 1. || finish == 2.)
         roughnessFactor=clamp(.89-.19*length(bumpSample.xy)-.16*(1.-smoothstep(0.,.75,vFinish.y)),.52,.96);
@@ -233,16 +258,29 @@ export function exteriorMaterial() {
         roughnessFactor+=mineralRough-.22*dampFinish(diffuseColor.rgb,point,vFinish.y,finish==2.?1.:.77);
       }
       if (finish == 3. || finish == 4. || finish == 6. || finish == 8.) roughnessFactor = satin;
-    `).replace('#include <lights_fragment_end>', `
+    `
+        )
+        .replace(
+          '#include <lights_fragment_end>',
+          `
       #include <lights_fragment_end>
       reflectedLight.indirectDiffuse*=shelterAO;
-    `).replace('#include <metalnessmap_fragment>', `
+    `
+        )
+        .replace(
+          '#include <metalnessmap_fragment>',
+          `
       #include <metalnessmap_fragment>
       if (finish == 4.) metalnessFactor = .45;
       if (finish == 6. || finish == 8.) metalnessFactor = .24;
-    `).replace('#include <normal_fragment_maps>', `
+    `
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
       normal = normalize(tbn * bumpSample);
-    `);
+    `
+        );
   };
   return mat;
 }

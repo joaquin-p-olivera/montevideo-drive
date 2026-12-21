@@ -2,7 +2,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 
 // Index the complete vertex tuple so hard edges, paint seams and glass tints
 // survive. Only the distant, stationary fleet can share one non-emissive lens batch.
-const indexed = geometry => mergeVertices(geometry, Number.EPSILON);
+const indexed = (geometry) => mergeVertices(geometry, Number.EPSILON);
 
 export function optimizeParkedCars(models) {
   const parked = { ...models };

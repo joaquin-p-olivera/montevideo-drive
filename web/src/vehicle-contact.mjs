@@ -9,15 +9,17 @@ export function vehicleBody(x, y, heading, model = 'sedan', driver = null) {
   const type = model === 'truck' ? 'pickup' : model === 'taxi' ? 'hatch' : model;
   const { L, W } = type === 'bus' ? bus : CAR_TYPES[type];
   // Include bumper overhang, omit mirrors.
-  const half = L / 2 + 0.07, width = W / 2 + 0.02;
+  const half = L / 2 + 0.07,
+    width = W / 2 + 0.02;
   return { x, y, heading, half, width, radius: Math.hypot(half, width), driver, mass: masses[type] };
 }
 const sedan = vehicleBody(0, 0, 0);
 
 // Keep the whole reachable disc for this frame, including any deflected slide.
 export function nearbyVehicles(vehicles, x, y, travel = 0, shape = sedan) {
-  return vehicles?.filter(body => {
-    const dx = body.x - x, dy = body.y - y;
+  return vehicles?.filter((body) => {
+    const dx = body.x - x,
+      dy = body.y - y;
     return dx * dx + dy * dy <= (travel + body.radius + shape.radius) ** 2;
   });
 }
@@ -25,11 +27,17 @@ export function nearbyVehicles(vehicles, x, y, travel = 0, shape = sedan) {
 // Separating axis test for two oriented rectangles. The least penetration
 // axis gives the contact normal pointing from the player into the other body.
 export function vehicleContact(x, y, heading, other, shape = sedan) {
-  const dx = other.x - x, dy = other.y - y;
-  const c = Math.cos(heading), s = Math.sin(heading);
-  const u = Math.cos(other.heading), v = Math.sin(other.heading);
-  const cos = Math.abs(c * u + s * v), sin = Math.abs(c * v - s * u);
-  let depth = Infinity, nx, ny;
+  const dx = other.x - x,
+    dy = other.y - y;
+  const c = Math.cos(heading),
+    s = Math.sin(heading);
+  const u = Math.cos(other.heading),
+    v = Math.sin(other.heading);
+  const cos = Math.abs(c * u + s * v),
+    sin = Math.abs(c * v - s * u);
+  let depth = Infinity,
+    nx,
+    ny;
   function axis(ax, ay, reach) {
     const d = dx * ax + dy * ay;
     const overlap = reach - Math.abs(d);
@@ -41,10 +49,12 @@ export function vehicleContact(x, y, heading, other, shape = sedan) {
     }
     return true;
   }
-  if (axis(c, s, shape.half + other.half * cos + other.width * sin) &&
-      axis(-s, c, shape.width + other.width * cos + other.half * sin) &&
-      axis(u, v, other.half + shape.half * cos + shape.width * sin) &&
-      axis(-v, u, other.width + shape.width * cos + shape.half * sin)) {
+  if (
+    axis(c, s, shape.half + other.half * cos + other.width * sin) &&
+    axis(-s, c, shape.width + other.width * cos + other.half * sin) &&
+    axis(u, v, other.half + shape.half * cos + shape.width * sin) &&
+    axis(-v, u, other.width + shape.width * cos + shape.half * sin)
+  ) {
     return { other, nx, ny, shape };
   }
   return null;
@@ -60,8 +70,8 @@ export function impactSpeed({ other, nx, ny, shape }, heading, speed) {
   const closing = speed * a - (npc?.v ?? 0) * b;
   if (closing <= 0) return speed;
   const movable = npc && !(npc.wait > 0);
-  const impulse = closing / (1 / shape.mass + (movable ? b * b / other.mass : 0));
-  if (movable) npc.v = Math.max(0, npc.v + b * impulse / other.mass);
+  const impulse = closing / (1 / shape.mass + (movable ? (b * b) / other.mass : 0));
+  if (movable) npc.v = Math.max(0, npc.v + (b * impulse) / other.mass);
   // If the lane constraint absorbed some of the impulse, do not keep
   // driving through an oncoming car that is now stopped.
   const delta = Math.max(impulse / shape.mass, speed * a - (npc?.v ?? 0) * b);
@@ -73,12 +83,15 @@ export function impactSpeed({ other, nx, ny, shape }, heading, speed) {
 // stopped across the lane. Use the crosswise projection of the entire car.
 export function playerAhead(body, player) {
   const shape = player.vehicleShape ?? sedan;
-  const c = Math.cos(body.heading), s = Math.sin(body.heading);
-  const dx = player.pos.x - body.x, dy = player.pos.y - body.y;
+  const c = Math.cos(body.heading),
+    s = Math.sin(body.heading);
+  const dx = player.pos.x - body.x,
+    dy = player.pos.y - body.y;
   const ahead = c * dx + s * dy;
   if (ahead <= 0) return null;
   const turn = player.heading - body.heading;
-  const cos = Math.abs(Math.cos(turn)), sin = Math.abs(Math.sin(turn));
+  const cos = Math.abs(Math.cos(turn)),
+    sin = Math.abs(Math.sin(turn));
   if (Math.abs(c * dy - s * dx) > body.width + shape.width * cos + shape.half * sin + 0.15) return null;
   const gap = ahead - body.half - shape.half * cos - shape.width * sin;
   return { gap, speed: (player.v ?? 0) * Math.cos(turn) };
@@ -89,12 +102,15 @@ export function playerAhead(body, player) {
 // At a route respawn only test the destination, never the span across town.
 export function trafficContact(body, next, player, respawn) {
   const shape = player.vehicleShape ?? sedan;
-  const dx = next.x - body.x, dy = next.y - body.y;
+  const dx = next.x - body.x,
+    dy = next.y - body.y;
   const delta = next.heading - body.heading;
   const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
   const reach = shape.radius + body.radius + (respawn ? 0 : Math.hypot(dx, dy));
   if (Math.abs(next.x - player.pos.x) > reach || Math.abs(next.y - player.pos.y) > reach) return null;
-  const steps = respawn ? 1 : Math.max(1, Math.ceil((Math.hypot(dx, dy) + Math.abs(turn) * body.radius) / 0.2));
+  const steps = respawn
+    ? 1
+    : Math.max(1, Math.ceil((Math.hypot(dx, dy) + Math.abs(turn) * body.radius) / 0.2));
   const sample = { ...body };
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;

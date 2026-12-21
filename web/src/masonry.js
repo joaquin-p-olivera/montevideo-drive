@@ -4,16 +4,17 @@ import { roadUniforms } from './rain.js';
 // The scan is optional for previews, region tools and lower tiers.
 let aggregateScan;
 export function useMineralScan(texture) {
-  aggregateScan=texture;
+  aggregateScan = texture;
 }
 
 // Same wet/dry state as the street. No
 // screen coordinates or animated noise that would crawl on a parked drone.
 export function masonryWeather(shader) {
-  shader.uniforms.wallWet=roadUniforms.uWet;
-  if(aggregateScan) {
-    shader.uniforms.mineralScan={value:aggregateScan};
-    shader.fragmentShader=/* glsl */`
+  shader.uniforms.wallWet = roadUniforms.uWet;
+  if (aggregateScan) {
+    shader.uniforms.mineralScan = { value: aggregateScan };
+    shader.fragmentShader =
+      /* glsl */ `
       #define MINERAL_SCAN
       uniform sampler2D mineralScan;
       // Average Rec.709 linear luminance of Gravel Concrete is .24550.
@@ -35,9 +36,10 @@ export function masonryWeather(shader) {
         base*=1.+variation-vec3(.13,.15,.17)*pores-vec3(.24,.29,.34)*scuff;
         return .095*pores+.052*grain.y-.028*grain.x;
       }
-    `+shader.fragmentShader;
+    ` + shader.fragmentShader;
   }
-  shader.fragmentShader=/* glsl */`
+  shader.fragmentShader =
+    /* glsl */ `
     uniform float wallWet;
     float wallHash(vec2 cell) {
       vec3 p=fract(cell.xyx*vec3(.1031,.11369,.13787));
@@ -84,16 +86,18 @@ export function masonryWeather(shader) {
       albedo*=1.-vec3(.39,.42,.45)*saturation;
       return saturation;
     }
-  `+shader.fragmentShader;
+  ` + shader.fragmentShader;
 }
 
 // Sloped parcel walls have UV.x in metres and UV.y from footing to cap.
 // Retain the municipal colour while separating the sill and runoff zones.
 export function boundaryFinish(material) {
-  material.defines.USE_UV='';
-  material.onBeforeCompile=shader=>{
+  material.defines.USE_UV = '';
+  material.onBeforeCompile = (shader) => {
     masonryWeather(shader);
-    shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <roughnessmap_fragment>',
+      `
       #include <roughnessmap_fragment>
       vec3 atWall=cameraPosition-vViewPosition*mat3(viewMatrix);
       float speckle=wallPatchAt(vec2(vUv.x*28.,vUv.y*24.))-.5;
@@ -105,7 +109,8 @@ export function boundaryFinish(material) {
       float wetness=dampFinish(diffuseColor.rgb,atWall,mix(1.,vUv.y,face),.84);
       diffuseColor.rgb*=1.+.27*local*speckle+face*(.1*top-.32*run-.23*(1.-smoothstep(0.,.45,vUv.y)));
       roughnessFactor=clamp(.83+.13*local*speckle-.25*wetness,.47,1.);
-    `);
+    `
+    );
   };
   return material;
 }

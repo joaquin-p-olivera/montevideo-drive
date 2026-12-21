@@ -1,22 +1,47 @@
 // Same six appearances, in order, as the passenger model.
 const passengers = [
-  ['Lucía', place => `Buenas, ¿me llevás hasta ${place}?`,
-    'Acá está bárbaro. ¡Muchas gracias!', 'Acá me bajo. ¡Qué susto me pegué!'],
-  ['Nico', place => `¿Me dejás en ${place}? Me esperan ahí.`,
-    'Llegué justo. ¡Gracias, che!', 'Ta, llegamos. La próxima, más tranqui.'],
-  ['Marta', place => `Voy hasta ${place}, por favor.`,
-    'Qué lindo viaje. Que tengas buen turno.', 'Por acá está bien. Andá con cuidado, ¿sí?'],
-  ['Andrés', place => `¿Vamos hasta ${place}? Voy medio justo de hora.`,
-    'Acá nomás, gracias. ¡Que andes bien!', 'Era por acá. Mejor llegar un poco tarde, ¿no?'],
-  ['Vale', place => `Hola, ¿me arrimás hasta ${place}?`,
-    '¡Ahí está mi amiga! Me bajo acá, gracias.', 'Acá me quedo. Preciso un poco de aire.'],
-  ['Bruno', place => `Gracias por parar. Voy hasta ${place}.`,
-    'Impecable, de acá sigo a pie. ¡Gracias!', 'Pa, qué viaje movido. Me bajo por acá.'],
+  [
+    'Lucía',
+    (place) => `Buenas, ¿me llevás hasta ${place}?`,
+    'Acá está bárbaro. ¡Muchas gracias!',
+    'Acá me bajo. ¡Qué susto me pegué!',
+  ],
+  [
+    'Nico',
+    (place) => `¿Me dejás en ${place}? Me esperan ahí.`,
+    'Llegué justo. ¡Gracias, che!',
+    'Ta, llegamos. La próxima, más tranqui.',
+  ],
+  [
+    'Marta',
+    (place) => `Voy hasta ${place}, por favor.`,
+    'Qué lindo viaje. Que tengas buen turno.',
+    'Por acá está bien. Andá con cuidado, ¿sí?',
+  ],
+  [
+    'Andrés',
+    (place) => `¿Vamos hasta ${place}? Voy medio justo de hora.`,
+    'Acá nomás, gracias. ¡Que andes bien!',
+    'Era por acá. Mejor llegar un poco tarde, ¿no?',
+  ],
+  [
+    'Vale',
+    (place) => `Hola, ¿me arrimás hasta ${place}?`,
+    '¡Ahí está mi amiga! Me bajo acá, gracias.',
+    'Acá me quedo. Preciso un poco de aire.',
+  ],
+  [
+    'Bruno',
+    (place) => `Gracias por parar. Voy hasta ${place}.`,
+    'Impecable, de acá sigo a pie. ¡Gracias!',
+    'Pa, qué viaje movido. Me bajo por acá.',
+  ],
 ];
 
 function spokenPlace(name) {
-  return name.replace(/^(Playa|Plaza|Panadería|Heladería|Galería|Parada)\b/, word => 'la ' + word.toLowerCase())
-    .replace(/^(Parador|Paseo)\b/, word => 'el ' + word.toLowerCase());
+  return name
+    .replace(/^(Playa|Plaza|Panadería|Heladería|Galería|Parada)\b/, (word) => 'la ' + word.toLowerCase())
+    .replace(/^(Parador|Paseo)\b/, (word) => 'el ' + word.toLowerCase());
 }
 
 const CSS = `
@@ -52,9 +77,10 @@ function createCaption() {
 
   // Keep clear of a multi-line interaction prompt without measuring each frame.
   const hint = document.getElementById('interaction');
-  if (hint) new ResizeObserver(() => {
-    caption.style.bottom = Math.max(80, 36 + hint.offsetHeight) + 'px';
-  }).observe(hint);
+  if (hint)
+    new ResizeObserver(() => {
+      caption.style.bottom = Math.max(80, 36 + hint.offsetHeight) + 'px';
+    }).observe(hint);
 
   return (name, text) => {
     caption.hidden = !text;
@@ -64,7 +90,10 @@ function createCaption() {
 }
 
 export function createTaxiDialogue(render = createCaption()) {
-  let passenger, previous, trip, remaining = 0;
+  let passenger,
+    previous,
+    trip,
+    remaining = 0;
   function clear() {
     if (remaining > 0) render('', '');
     remaining = 0;
@@ -75,7 +104,9 @@ export function createTaxiDialogue(render = createCaption()) {
   }
 
   return {
-    get name() { return passenger?.[0] ?? ''; },
+    get name() {
+      return passenger?.[0] ?? '';
+    },
     update({ phase, job, index, incidents, mode }, dt) {
       passenger = job ? passengers[index % passengers.length] : null;
       if (trip !== index) {

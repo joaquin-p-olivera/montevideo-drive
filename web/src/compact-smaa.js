@@ -5,8 +5,12 @@ import { HalfFloatType, RGBAFormat, RGFormat, UnsignedByteType } from 'three';
 // Leave both the floating-point blend weights and the scene color untouched.
 export function compactSMAA(pass, enabled) {
   const edges = pass._edgesRT?.texture;
-  if (enabled && edges?.format === RGBAFormat && edges.type === HalfFloatType &&
-      pass._uniformsWeights?.tDiffuse?.value === edges) {
+  if (
+    enabled &&
+    edges?.format === RGBAFormat &&
+    edges.type === HalfFloatType &&
+    pass._uniformsWeights?.tDiffuse?.value === edges
+  ) {
     edges.format = RGFormat;
     edges.type = UnsignedByteType;
   }
@@ -25,13 +29,18 @@ export function daylightDetail(pass, night, { stableLines = true, detail = true 
   const lineGain = { value: 0 };
   mat.uniforms.dayDetail = gain;
   mat.uniforms.lineGain = lineGain;
-  mat.onBeforeRender = renderer => {
+  mat.onBeforeRender = (renderer) => {
     // Read the effective ratio, including any change made by DynamicResolution.
-    const reduction = Math.min(1, Math.max(0, (1 - renderer.getPixelRatio()) / .45));
-    gain.value = detail ? (.44 + .41 * reduction) * (1 - night.value) : 0;
-    lineGain.value = stableLines ? (.55 + .45 * reduction) * (1 - night.value) : 0;
+    const reduction = Math.min(1, Math.max(0, (1 - renderer.getPixelRatio()) / 0.45));
+    gain.value = detail ? (0.44 + 0.41 * reduction) * (1 - night.value) : 0;
+    lineGain.value = stableLines ? (0.55 + 0.45 * reduction) * (1 - night.value) : 0;
   };
-  mat.fragmentShader = 'uniform float dayDetail, lineGain;\n' + mat.fragmentShader.replace(output, output + /* glsl */ `
+  mat.fragmentShader =
+    'uniform float dayDetail, lineGain;\n' +
+    mat.fragmentShader.replace(
+      output,
+      output +
+        /* glsl */ `
     if (max(dayDetail,lineGain) > .001) {
       const vec3 luma = vec3(.2126, .7152, .0722);
       vec4 taps = vec4(dot(texture2D(tColor,vOffset[0].xy).rgb,luma),
@@ -58,6 +67,7 @@ export function daylightDetail(pass, night, { stableLines = true, detail = true 
       lift = mix(lift,clamp(.18*ridge,-.10,.10),coverage);
       gl_FragColor.rgb = clamp(gl_FragColor.rgb+lift,0.,1.);
     }
-  `);
+  `
+    );
   return pass;
 }

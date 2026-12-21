@@ -7,8 +7,7 @@ export function findLeaders(cars, out) {
     out[i] = -1;
     for (let j = 0; j < cars.length; j++) {
       const other = cars[j];
-      if (other.edge === car.edge && other.forward === car.forward &&
-          other.s > car.s && other.s < best) {
+      if (other.edge === car.edge && other.forward === car.forward && other.s > car.s && other.s < best) {
         best = other.s;
         out[i] = j;
       }

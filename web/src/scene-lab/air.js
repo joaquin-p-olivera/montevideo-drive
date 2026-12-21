@@ -4,19 +4,20 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 // Metres in the simulator frame (east, -north). Do not use the screen
 // depth as a shadow map: a tower behind the viewer can still block light.
 export function roofField(ground) {
-  const data=new Uint8Array(256*256);
-  for(let row=0;row<256;row++) for(let x=0;x<256;x++) {
-    const roof=ground.roofAt(x-223.5,319.5-row);
-    data[row*256+x]=Math.round(Math.min(255,Math.max(0,roof*2)));
-  }
-  const tex=new THREE.DataTexture(data,256,256,THREE.RedFormat);
-  tex.minFilter=tex.magFilter=THREE.LinearFilter;
-  tex.needsUpdate=true;
+  const data = new Uint8Array(256 * 256);
+  for (let row = 0; row < 256; row++)
+    for (let x = 0; x < 256; x++) {
+      const roof = ground.roofAt(x - 223.5, 319.5 - row);
+      data[row * 256 + x] = Math.round(Math.min(255, Math.max(0, roof * 2)));
+    }
+  const tex = new THREE.DataTexture(data, 256, 256, THREE.RedFormat);
+  tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
   return tex;
 }
 
-const vertexShader='varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
-const fragmentShader=/* glsl */`
+const vertexShader = 'varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
+const fragmentShader = /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D tDiffuse, depthBuffer, roofs;
 uniform mat4 inverseP, world;
@@ -95,28 +96,44 @@ void main(){
 // leaf cards, so using that depth here paints distant haze over the trees.
 // Composer ping-pongs even across frames. Bind the current input every time.
 class AirPass extends ShaderPass {
-  render(renderer,output,input){
-    this.uniforms.depthBuffer.value=input.depthTexture;
-    super.render(renderer,output,input);
+  render(renderer, output, input) {
+    this.uniforms.depthBuffer.value = input.depthTexture;
+    super.render(renderer, output, input);
   }
 }
 
-export function airPass(composer, light, ground, enabled){
-  for(const target of [composer.renderTarget1,composer.renderTarget2])
-    target.depthTexture=new THREE.DepthTexture(target.width,target.height);
-  return new AirPass(new THREE.ShaderMaterial({
-    vertexShader,fragmentShader,depthTest:false,depthWrite:false,
-    uniforms:{...light.hdr.uniforms,depthBuffer:{value:null},tDiffuse:{value:null},roofs:{value:roofField(ground)},
-      air:{value:+enabled('air')},contact:{value:+enabled('contact')},solar:{value:+enabled('sun')}}
-  }));
+export function airPass(composer, light, ground, enabled) {
+  for (const target of [composer.renderTarget1, composer.renderTarget2])
+    target.depthTexture = new THREE.DepthTexture(target.width, target.height);
+  return new AirPass(
+    new THREE.ShaderMaterial({
+      vertexShader,
+      fragmentShader,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        ...light.hdr.uniforms,
+        depthBuffer: { value: null },
+        tDiffuse: { value: null },
+        roofs: { value: roofField(ground) },
+        air: { value: +enabled('air') },
+        contact: { value: +enabled('contact') },
+        solar: { value: +enabled('sun') },
+      },
+    })
+  );
 }
 
 // Display-referred curve after the game's output transform. Preserve
 // colour ratios near black and reduce chroma in the upper midtones.
 export function printPass(night) {
-  return new ShaderPass(new THREE.ShaderMaterial({
-    vertexShader,depthTest:false,depthWrite:false,uniforms:{tDiffuse:{value:null},night},
-    fragmentShader:/* glsl */`
+  return new ShaderPass(
+    new THREE.ShaderMaterial({
+      vertexShader,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: { tDiffuse: { value: null }, night },
+      fragmentShader: /* glsl */ `
       varying vec2 vUv;
       uniform sampler2D tDiffuse;
       uniform float night;
@@ -129,31 +146,41 @@ export function printPass(night) {
         vec3 tint=mix(vec3(-.008,.003,.013),vec3(.023,.008,-.019),smoothstep(.19,.74,l));
         vec3 c=vec3(y)+(src.rgb-l)*(.87-.1*shoulder)+tint*smoothstep(.0,.19,l);
         gl_FragColor=vec4(mix(c,src.rgb,night),src.a);
-      }`
-  }));
+      }`,
+    })
+  );
 }
 
 // Reuse the moving cloud layer. Evaluate two extra frequencies in its
 // tangent plane and estimate optical depth toward the sun, so a thin
 // sunlit fringe and a thicker, cooler underside can coexist.
-export function cloudRelief(sky){
-  const mat=sky.material;
-  const marker='float threshold =';
-  if(!mat.fragmentShader.includes(marker)) throw Error('Unexpected sky density field');
-  mat.fragmentShader=mat.fragmentShader
-    .replace(marker, /* glsl */ `
+export function cloudRelief(sky) {
+  const mat = sky.material;
+  const marker = 'float threshold =';
+  if (!mat.fragmentShader.includes(marker)) throw Error('Unexpected sky density field');
+  mat.fragmentShader = mat.fragmentShader
+    .replace(
+      marker,
+      /* glsl */ `
       vec2 windWarp=vec2(wisps,mass)*.29;
       float lobes=noise(bank*7.2+windWarp+evolve*.62);
       float fibres=noise(bank*29.+windWarp*2.+evolve);
       cloudNoise+=detail*(.15*lobes+.064*fibres);
-      float threshold =`)
-    .replace('cloudColor += sunColor * silver', /* glsl */ `
+      float threshold =`
+    )
+    .replace(
+      'cloudColor += sunColor * silver',
+      /* glsl */ `
       float cap=noise((bank+sunward*.12)*7.2+windWarp+evolve*.62);
       float lightPath=clamp((cap-lobes)*.72+.52*depth,-.45,.75);
       cloudColor*=1.-detail*lightPath;
-      cloudColor += sunColor * silver`)
-    .replace('float altitude=smoothstep', `
+      cloudColor += sunColor * silver`
+    )
+    .replace(
+      'float altitude=smoothstep',
+      `
       polarizer*=mix(vec3(.96),vec3(.61,.78,1.04),smoothstep(.08,.37,direction.y)*(1.-bankCover));
-      float altitude=smoothstep`);
-  mat.needsUpdate=true;
+      float altitude=smoothstep`
+    );
+  mat.needsUpdate = true;
 }

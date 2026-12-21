@@ -80,7 +80,10 @@ export function attachFog(scene) {
       seen.add(m);
       const prev = m.onBeforeCompile;
       const prevKey = prev ? prev.toString() : '';
-      const hadKey = m.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : null;
+      const hadKey =
+        m.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey
+          ? m.customProgramCacheKey.bind(m)
+          : null;
       m.onBeforeCompile = (shader, renderer) => {
         if (prev) prev.call(m, shader, renderer);
         Object.assign(shader.uniforms, fogUniforms);

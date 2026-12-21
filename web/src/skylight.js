@@ -8,7 +8,9 @@ export const SKY_BALANCE = new THREE.Vector3(1.0, 0.84, 0.64);
 
 const chunk = THREE.ShaderChunk.lights_fragment_maps;
 if (!chunk.includes('SKY_BALANCE')) {
-  const k = SKY_BALANCE.toArray().map((v) => v.toFixed(3)).join(', ');
+  const k = SKY_BALANCE.toArray()
+    .map((v) => v.toFixed(3))
+    .join(', ');
   THREE.ShaderChunk.lights_fragment_maps = `${chunk}
   // SKY_BALANCE (skylight.js)
   iblIrradiance *= vec3(${k});

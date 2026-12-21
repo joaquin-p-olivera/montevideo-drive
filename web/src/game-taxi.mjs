@@ -10,7 +10,8 @@ export function gameTaxi({ scene, ground, city, parked, car, navigation, getMode
   function routes() {
     if (!selector) {
       ground.sidewalkAt ??= roadSampler({
-        road_pos: city.arrays.sidewalk_pos, road_idx: city.arrays.sidewalk_idx,
+        road_pos: city.arrays.sidewalk_pos,
+        road_idx: city.arrays.sidewalk_idx,
       });
       selector = createTaxiRoutes({ ground, parked, route: navigation.route, places: navigation.places });
     }
@@ -22,7 +23,7 @@ export function gameTaxi({ scene, ground, city, parked, car, navigation, getMode
 
   function update(dt, collided = false) {
     const view = taxi.update(getMode(), car, dt, collided, navigation.state);
-    if (view.job && !actor) actor = createTaxiPassenger({scene, ground, car});
+    if (view.job && !actor) actor = createTaxiPassenger({ scene, ground, car });
     actor?.update(view, dt);
     dialogue.update(view, dt);
     view.passenger = dialogue.name;
@@ -41,6 +42,13 @@ export function gameTaxi({ scene, ground, city, parked, car, navigation, getMode
     if (code === 'KeyT') action(taxi.mission.phase === 'cancelled' ? 'retry' : 'start');
   }
 
-  return { key, update, get active() { return taxi.active; },
-    snapshot: () => taxi.snapshot(), restore: () => taxi.restore(saved?.taxiTrip) };
+  return {
+    key,
+    update,
+    get active() {
+      return taxi.active;
+    },
+    snapshot: () => taxi.snapshot(),
+    restore: () => taxi.restore(saved?.taxiTrip),
+  };
 }

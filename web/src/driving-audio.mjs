@@ -1,7 +1,7 @@
 import { StepClock, stepSurface } from './footsteps.mjs';
 
 // Local synthesis. No external recordings, downloads or audio work on the physics step.
-const clip = x => Math.max(0, Math.min(1, x));
+const clip = (x) => Math.max(0, Math.min(1, x));
 const key = 'montevideo-drive.sound';
 export function soundSettings(raw) {
   try {
@@ -9,8 +9,10 @@ export function soundSettings(raw) {
     if (Number.isFinite(saved?.volume)) {
       return { volume: clip(saved.volume), muted: saved.muted === true };
     }
-  } catch { /* malformed or obsolete preference */ }
-  return { volume: .45, muted: false };
+  } catch {
+    /* malformed or obsolete preference */
+  }
+  return { volume: 0.45, muted: false };
 }
 
 // The controller supplies signed metres/second, not engine telemetry. Model a
@@ -25,26 +27,34 @@ export function drivetrain(v, throttle, brake, handbrake, slip, previousGear = 0
   const braking = brake || v * throttle < 0;
   const load = !braking && !handbrake && throttle !== 0;
   const rpm = 810 + speed * ratios[gear] + (load ? 390 : 0);
-  const rolling = clip((speed - .3) / 11);
-  return { gear, rpm, load, rolling, brake: braking ? rolling : 0,
-    skid: rolling * (handbrake ? 1 : clip((Math.abs(slip) - .8) / 3)) };
+  const rolling = clip((speed - 0.3) / 11);
+  return {
+    gear,
+    rpm,
+    load,
+    rolling,
+    brake: braking ? rolling : 0,
+    skid: rolling * (handbrake ? 1 : clip((Math.abs(slip) - 0.8) / 3)),
+  };
 }
 
 // A single street bed follows local traffic rather than allocating a voice per car.
 export function trafficLevel(pos, cars) {
   let level = 0;
-  for (const {body, v, bus} of cars) {
+  for (const { body, v, bus } of cars) {
     if (!body) continue;
     const distanceSq = (pos.x - body.x) ** 2 + (pos.y - body.y) ** 2 + (pos.z ?? 0) ** 2;
-    level += (.12 + clip(v / 11)) * (bus ? 1.5 : 1) / (1 + distanceSq / 140);
+    level += ((0.12 + clip(v / 11)) * (bus ? 1.5 : 1)) / (1 + distanceSq / 140);
   }
   return clip(level);
 }
 
 // Sole resonance (Hz), friction band (Hz), friction duration (s).
 const surfaces = {
-  road: [136, 1550, .085], paving: [190, 2900, .06],
-  grass: [90, 4200, .18], sand: [80, 970, .24],
+  road: [136, 1550, 0.085],
+  paving: [190, 2900, 0.06],
+  grass: [90, 4200, 0.18],
+  sand: [80, 970, 0.24],
 };
 
 function synth(ctx) {
@@ -92,52 +102,60 @@ function synth(ctx) {
       src.connect(out);
     } else {
       src.frequency.setValueAtTime(hz, t);
-      src.frequency.exponentialRampToValueAtTime(hz * .5, t + length);
+      src.frequency.exponentialRampToValueAtTime(hz * 0.5, t + length);
     }
     const gain = voice(out);
     gain.setValueAtTime(0, t);
-    gain.linearRampToValueAtTime(peak, t + .004);
-    gain.exponentialRampToValueAtTime(.0001, t + length);
+    gain.linearRampToValueAtTime(peak, t + 0.004);
+    gain.exponentialRampToValueAtTime(0.0001, t + length);
     if (friction) src.start(t, Math.random() * (noise.buffer.duration - length));
     else src.start(t);
     src.stop(t + length);
   }
-  const city = band(245, .55), road = band(890, .65), tyres = band(2040, 2.7);
+  const city = band(245, 0.55),
+    road = band(890, 0.65),
+    tyres = band(2040, 2.7);
   noise.start();
-  const exhaust = tone('triangle', 55), engine = tone('triangle', 110);
-  const brakes = tone('sine', 1650), squeal = tone('sine', 900);
+  const exhaust = tone('triangle', 55),
+    engine = tone('triangle', 110);
+  const brakes = tone('sine', 1650),
+    squeal = tone('sine', 900);
   const horns = [tone('triangle', 405), tone('triangle', 510)];
-  const ramp = (param, value, seconds = .05) => param.setTargetAtTime(value, ctx.currentTime, seconds);
+  const ramp = (param, value, seconds = 0.05) => param.setTargetAtTime(value, ctx.currentTime, seconds);
   return {
-    volume(value) { ramp(master.gain, value, .01); },
-    horn(on) { for (const note of horns) ramp(note.level, on ? .095 : 0, .009); },
+    volume(value) {
+      ramp(master.gain, value, 0.01);
+    },
+    horn(on) {
+      for (const note of horns) ramp(note.level, on ? 0.095 : 0, 0.009);
+    },
     footstep(surface, strength) {
       const [sole, scuff, length] = surfaces[surface];
-      hit(sole, .13 * strength, strength > 1 ? .17 : .1);
-      hit(scuff, .26 * strength, length, .012, true);
+      hit(sole, 0.13 * strength, strength > 1 ? 0.17 : 0.1);
+      hit(scuff, 0.26 * strength, length, 0.012, true);
     },
     door(entering) {
       // Latch click, then panel thump and short metallic catch. The cabin
       // muffles the higher frequencies when closing the door from inside.
-      hit(3600, .27, .065, 0, true);
-      hit(entering ? 111 : 145, .23, .24, .23);
-      hit(entering ? 720 : 2150, .32, .105, .245, true);
+      hit(3600, 0.27, 0.065, 0, true);
+      hit(entering ? 111 : 145, 0.23, 0.24, 0.23);
+      hit(entering ? 720 : 2150, 0.32, 0.105, 0.245, true);
     },
     mix(motor, traffic) {
       // Four cylinders, two firings per crank revolution.
       const hz = (motor?.rpm ?? 810) / 30;
-      ramp(exhaust.hz, hz, .09);
-      ramp(engine.hz, hz * 2.01, .09);
-      ramp(exhaust.level, motor ? (motor.load ? .16 : .09) : 0);
-      ramp(engine.level, motor ? (motor.load ? .065 : .032) : 0);
+      ramp(exhaust.hz, hz, 0.09);
+      ramp(engine.hz, hz * 2.01, 0.09);
+      ramp(exhaust.level, motor ? (motor.load ? 0.16 : 0.09) : 0);
+      ramp(engine.level, motor ? (motor.load ? 0.065 : 0.032) : 0);
       const skid = motor?.skid ?? 0;
-      ramp(brakes.level, (motor?.brake ?? 0) * .013);
+      ramp(brakes.level, (motor?.brake ?? 0) * 0.013);
       ramp(squeal.hz, 840 + 260 * skid);
-      ramp(squeal.level, .026 * skid);
-      ramp(tyres, .22 * skid + .09 * (motor?.brake ?? 0));
-      ramp(road, .16 * (motor?.rolling ?? 0) + .12 * traffic);
-      ramp(city, .09 + .2 * traffic, .23);
-    }
+      ramp(squeal.level, 0.026 * skid);
+      ramp(tyres, 0.22 * skid + 0.09 * (motor?.brake ?? 0));
+      ramp(road, 0.16 * (motor?.rolling ?? 0) + 0.12 * traffic);
+      ramp(city, 0.09 + 0.2 * traffic, 0.23);
+    },
   };
 }
 
@@ -147,9 +165,17 @@ export function drivingAudio(car, input, traffic) {
   const toggle = document.getElementById('mute');
   const slider = document.getElementById('volume');
   let settings = soundSettings(null);
-  try { settings = soundSettings(localStorage.getItem(key)); } catch { /* private browsing */ }
+  try {
+    settings = soundSettings(localStorage.getItem(key));
+  } catch {
+    /* private browsing */
+  }
   const steps = new StepClock();
-  let ctx, audio, last, gear = 0, paused = false;
+  let ctx,
+    audio,
+    last,
+    gear = 0,
+    paused = false;
   function refresh() {
     const silent = settings.muted || settings.volume === 0;
     toggle.textContent = silent ? '🔇' : '🔊';
@@ -166,22 +192,29 @@ export function drivingAudio(car, input, traffic) {
         audio = synth(ctx);
         refresh();
       }
-      ctx.resume().catch(() => { settings.muted = true; refresh(); });
+      ctx.resume().catch(() => {
+        settings.muted = true;
+        refresh();
+      });
     } catch {
       ui.hidden = true;
       ctx?.close();
     }
   }
   function save() {
-    try { localStorage.setItem(key, JSON.stringify(settings)); } catch { /* session only */ }
+    try {
+      localStorage.setItem(key, JSON.stringify(settings));
+    } catch {
+      /* session only */
+    }
     refresh();
     if (!ctx || ctx.state !== 'running') start();
   }
   refresh();
   ui.hidden = false;
-  toggle.addEventListener('click', event => {
+  toggle.addEventListener('click', (event) => {
     settings.muted = settings.volume > 0 && !settings.muted;
-    if (!settings.volume) settings.volume = .45;
+    if (!settings.volume) settings.volume = 0.45;
     save();
     if (event.detail) toggle.blur();
   });
@@ -194,10 +227,20 @@ export function drivingAudio(car, input, traffic) {
 
   // Trigger on key events so a short honk survives a slow render frame.
   const release = () => audio?.horn(false);
-  addEventListener('keydown', e => {
-    if (!paused && e.code === 'KeyH' && !e.repeat && car.mesh.visible && !car.parked && !e.target.closest('input,select')) audio?.horn(true);
+  addEventListener('keydown', (e) => {
+    if (
+      !paused &&
+      e.code === 'KeyH' &&
+      !e.repeat &&
+      car.mesh.visible &&
+      !car.parked &&
+      !e.target.closest('input,select')
+    )
+      audio?.horn(true);
   });
-  addEventListener('keyup', e => { if (e.code === 'KeyH') release(); });
+  addEventListener('keyup', (e) => {
+    if (e.code === 'KeyH') release();
+  });
   addEventListener('blur', release);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -225,13 +268,22 @@ export function drivingAudio(car, input, traffic) {
       if (!audio || ctx.state !== 'running' || document.hidden) return;
       let motor;
       if (player === car) {
-        const {x, y} = car.pos;
-        const slip = last && dt > 0
-          ? ((y - last.y) * Math.cos(car.heading) - (x - last.x) * Math.sin(car.heading)) / dt : 0;
+        const { x, y } = car.pos;
+        const slip =
+          last && dt > 0
+            ? ((y - last.y) * Math.cos(car.heading) - (x - last.x) * Math.sin(car.heading)) / dt
+            : 0;
         const throttle = input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']);
-        motor = drivetrain(car.v, throttle, input.down('Space'), !!car.drive && input.down('KeyX'), slip, gear);
+        motor = drivetrain(
+          car.v,
+          throttle,
+          input.down('Space'),
+          !!car.drive && input.down('KeyX'),
+          slip,
+          gear
+        );
         gear = motor.gear;
-        last = {x, y};
+        last = { x, y };
       } else if (last) {
         release();
         last = undefined;
@@ -242,6 +294,6 @@ export function drivingAudio(car, input, traffic) {
         audio.footstep(stepSurface(car.ground, player.pos), strength);
       }
       audio.mix(motor, trafficLevel(player.pos, traffic.cars));
-    }
+    },
   };
 }

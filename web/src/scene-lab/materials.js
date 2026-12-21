@@ -3,7 +3,9 @@
 // linear light, before the BRDF. No new textures or render passes.
 const streets = new Map([
   // Mean green channel of the decoded 1k maps, before material tint.
-  ['road', .111], ['road_concrete', .236], ['sidewalk', .102],
+  ['road', 0.111],
+  ['road_concrete', 0.236],
+  ['sidewalk', 0.102],
 ]);
 
 function paving(kind) {
@@ -18,7 +20,9 @@ function paving(kind) {
       float scaleMask = 1.-smoothstep(.06,.32,footprint);
       float pores = minerals*scaleMask;
       float low = 1.-smoothstep(.26,.68,pool+.16*pavingPatch);
-      ${walk ? `
+      ${
+        walk
+          ? `
         // Each batch of pavers ages together. Anchor to the existing
         // 30.8 cm grid and keep the surveyed boardwalk colours.
         float lotTone = aggregateHash(floor(cell/vec2(5.,4.)))-.5;
@@ -30,7 +34,8 @@ function paving(kind) {
         diffuseColor.rgb *= mix(vec3(1.),clamp(gain,.48,1.3),load);
         roughnessFactor = mix(roughnessFactor,clamp(.84+.12*slab-.14*pores-.11*soil,.63,.96),.68*load);
         relief += load*.0017*pores;
-      ` : `
+      `
+          : `
         // Pressure polishes aggregate while rubber lowers reflectance.
         // Follow the per-lane tyre traces, keeping contrast on the worn
         // concrete even where the high-frequency normal has mipmapped out.
@@ -43,7 +48,8 @@ function paving(kind) {
         float matte = .85+.06*exposed-.16*trafficWear-.095*low-.1*pores-.13*tar;
         roughnessFactor = mix(roughnessFactor,clamp(matte,.53,.96),.65*dry);
         relief += dry*(.0018*pores-.001*trafficWear);
-      `}
+      `
+      }
     }
   `;
 }
@@ -53,12 +59,11 @@ function paving(kind) {
 function masonry(mesh) {
   const a = mesh.geometry.attributes;
   if (a.aStyle && a.aInfo && a.aU)
-    return ['facade','vRel','facadeWall*smoothstep(.59,.76,roughnessFactor)'];
-  if (a.finishData)
-    return ['exterior','vFinish.y','float(finish==1. || finish==2. || finish==5.)'];
+    return ['facade', 'vRel', 'facadeWall*smoothstep(.59,.76,roughnessFactor)'];
+  if (a.finishData) return ['exterior', 'vFinish.y', 'float(finish==1. || finish==2. || finish==5.)'];
   if (mesh.userData.panel === 'panel' && mesh.userData.panelLayers) {
     const layer = mesh.userData.panelLayers.indexOf('plaster');
-    return ['panels'+layer,'-vUv.y',`float(concrete || brick || panelUV.z==${layer}.)`];
+    return ['panels' + layer, '-vUv.y', `float(concrete || brick || panelUV.z==${layer}.)`];
   }
   return null;
 }
@@ -97,7 +102,7 @@ function wall(height, mask) {
 // Solano's columns use 2.66 repeats at full height, the opposite shop
 // uses a 1.8 m plaster repeat. Stop at the measured canopy and plinth.
 function shopPier(column) {
-  const mean = column ? .236 : .103;
+  const mean = column ? 0.236 : 0.103;
   return /* glsl */ `
     {
       float load = (1.-studyNight)*(1.-smoothstep(30.,90.,length(vViewPosition)));
@@ -112,28 +117,30 @@ function shopPier(column) {
   `;
 }
 
-export async function materialStudy({scene, night}) {
+export async function materialStudy({ scene, night }) {
   const installed = new Set();
-  scene.traverse(mesh => {
+  scene.traverse((mesh) => {
     const m = mesh.material;
     if (!mesh.isMesh || !m?.isMeshStandardMaterial || installed.has(m)) return;
     const street = m.userData.pavement && streets.has(mesh.name);
     const column = mesh.name === 'Farmashop columns';
-    const pier = m.map && (column || (mesh.parent?.name === 'Rivera lab · exterior finishes'
-      && m.normalMap && !m.roughnessMap));
+    const pier =
+      m.map &&
+      (column || (mesh.parent?.name === 'Rivera lab · exterior finishes' && m.normalMap && !m.roughnessMap));
     const family = street || pier ? null : masonry(mesh);
     if (!street && !pier && !family) return;
     installed.add(m);
     const previous = m.onBeforeCompile;
     const key = m.customProgramCacheKey();
-    const code = street ? paving(mesh.name) : pier ? shopPier(column) : wall(family[1],family[2]);
-    const kind = street ? mesh.name : pier ? 'pier'+column : family[0];
-    m.customProgramCacheKey = () => key+'|study:'+kind;
-    m.onBeforeCompile = (shader,renderer) => {
-      previous.call(m,shader,renderer);
+    const code = street ? paving(mesh.name) : pier ? shopPier(column) : wall(family[1], family[2]);
+    const kind = street ? mesh.name : pier ? 'pier' + column : family[0];
+    m.customProgramCacheKey = () => key + '|study:' + kind;
+    m.onBeforeCompile = (shader, renderer) => {
+      previous.call(m, shader, renderer);
       shader.uniforms.studyNight = night;
       const anchor = '#include <normal_fragment_begin>';
-      shader.fragmentShader = 'uniform float studyNight;\n'+shader.fragmentShader.replace(anchor,code+'\n'+anchor);
+      shader.fragmentShader =
+        'uniform float studyNight;\n' + shader.fragmentShader.replace(anchor, code + '\n' + anchor);
     };
     m.needsUpdate = true;
   });

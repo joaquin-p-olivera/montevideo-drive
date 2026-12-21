@@ -66,14 +66,17 @@ export class SceneGTAOPass extends GTAOPass {
       // for the normal, depth and view ray, including after a resize.
       for (const pass of [material, this.pdMaterial]) {
         pass.fragmentShader = pass.fragmentShader
-          .replace('float depth = getDepth(vUv.xy);', `
+          .replace(
+            'float depth = getDepth(vUv.xy);',
+            `
             vec2 centerUv = (gl_FragCoord.xy * 2. - .5) / vec2(textureSize(tDepth, 0));
-            float depth = getDepth(centerUv);`)
+            float depth = getDepth(centerUv);`
+          )
           .replace('getViewNormal(vUv)', 'getViewNormal(centerUv)')
           .replace('getViewPosition(vUv, depth)', 'getViewPosition(centerUv, depth)');
       }
       this.pdMaterial.defines.FRAGMENT_OUTPUT = 'vec4(denoised, viewPos.z)';
-      this.pdMaterial.uniforms.radius.value *= .5;
+      this.pdMaterial.uniforms.radius.value *= 0.5;
       const blend = this.blendMaterial;
       blend.fragmentShader = guidedBlend;
       for (const key of ['tDepth', 'tNormal', 'cameraProjectionMatrixInverse']) {
@@ -86,27 +89,37 @@ export class SceneGTAOPass extends GTAOPass {
     // Retain at least four pairs per direction as distant taps fade out.
     const shader = material.fragmentShader;
     const loop = 'for (int j = 0; j < STEPS; ++j) {';
-    const x = 'cosHorizons.x += max', y = 'cosHorizons.y += max';
-    if (![loop, x, y].every(token => shader.includes(token))) return;
+    const x = 'cosHorizons.x += max',
+      y = 'cosHorizons.y += max';
+    if (![loop, x, y].every((token) => shader.includes(token))) return;
     // Alternative to half-resolution AO for thin silhouettes. Changing
     // SAMPLES would shift every contact sample. Instead fade just the last
     // pair between 6 and 18 m, keeping all five directions. Redistribute
     // 16 denoise taps over the same radius in two complete rings.
-    this.aoBudget = internal && !this.halfResolution && params.get('aoBudget') === '1' &&
-      this.pdSamples === 24 && this.pdRings === 3;
-    if (this.aoBudget) this.updatePdMaterial({samples:16, rings:2});
+    this.aoBudget =
+      internal &&
+      !this.halfResolution &&
+      params.get('aoBudget') === '1' &&
+      this.pdSamples === 24 &&
+      this.pdRings === 3;
+    if (this.aoBudget) this.updatePdMaterial({ samples: 16, rings: 2 });
     const pressure = 'uHorizonPressure * smoothstep(18.0, 60.0, -viewPos.z)';
     const pairs = this.aoBudget
       ? `float(STEPS) - smoothstep(6.0, 18.0, -viewPos.z) - 2.0 * ${pressure}`
       : `float(STEPS) - 3.0 * ${pressure}`;
-    material.uniforms.uHorizonPressure = {value: 0};
-    material.fragmentShader = 'uniform float uHorizonPressure;\n' + shader
-      .replace(loop, `
+    material.uniforms.uHorizonPressure = { value: 0 };
+    material.fragmentShader =
+      'uniform float uHorizonPressure;\n' +
+      shader
+        .replace(
+          loop,
+          `
         float pairs = ${pairs};
         for (int j = 0; j < int(ceil(pairs)); ++j) {
-          float weight = min(1.0, pairs - float(j));`)
-      .replace(x, 'cosHorizons.x += weight * max')
-      .replace(y, 'cosHorizons.y += weight * max');
+          float weight = min(1.0, pairs - float(j));`
+        )
+        .replace(x, 'cosHorizons.x += weight * max')
+        .replace(y, 'cosHorizons.y += weight * max');
 
     // In Ultra the Poisson filter samples three turns of eight points.
     // Fade out only the outer turn beyond the close view. Each skipped
@@ -115,21 +128,33 @@ export class SceneGTAOPass extends GTAOPass {
     const filter = this.pdMaterial;
     const taps = 'for (int i = 0; i < SAMPLES; i++) {';
     const apply = 'denoiseSample(center, viewNormal, viewPos, sampleUv, denoised, totalWeight);';
-    if (this.pdSamples !== 24 || this.pdRings !== 3 ||
-        ![taps, apply].every(token => filter.fragmentShader.includes(token))) return;
+    if (
+      this.pdSamples !== 24 ||
+      this.pdRings !== 3 ||
+      ![taps, apply].every((token) => filter.fragmentShader.includes(token))
+    )
+      return;
     filter.uniforms.uHorizonPressure = material.uniforms.uHorizonPressure;
-    filter.fragmentShader = 'uniform float uHorizonPressure;\n' + filter.fragmentShader
-      .replace(taps, `
+    filter.fragmentShader =
+      'uniform float uHorizonPressure;\n' +
+      filter.fragmentShader
+        .replace(
+          taps,
+          `
         float outer = 1.0 - uHorizonPressure * smoothstep(18.0, 42.0, -viewPos.z);
         ${taps}
-          if (i >= 16 && outer <= 0.0) break;`)
-      .replace(apply, `
+          if (i >= 16 && outer <= 0.0) break;`
+        )
+        .replace(
+          apply,
+          `
           vec3 sum = vec3(0.0);
           float weight = 0.0;
           denoiseSample(center, viewNormal, viewPos, sampleUv, sum, weight);
           float fade = i < 16 ? 1.0 : outer;
           denoised += fade * sum;
-          totalWeight += fade * weight;`);
+          totalWeight += fade * weight;`
+        );
   }
 
   setSize(width, height) {
@@ -139,7 +164,8 @@ export class SceneGTAOPass extends GTAOPass {
     this.width = Math.max(1, Math.floor(width));
     this.height = Math.max(1, Math.floor(height));
     this.normalRenderTarget.setSize(this.width, this.height);
-    const w = Math.ceil(this.width / 2), h = Math.ceil(this.height / 2);
+    const w = Math.ceil(this.width / 2),
+      h = Math.ceil(this.height / 2);
     this.gtaoRenderTarget.setSize(w, h);
     this.pdRenderTarget.setSize(w, h);
     this.gtaoMaterial.uniforms.resolution.value.set(w, h);
@@ -147,16 +173,19 @@ export class SceneGTAOPass extends GTAOPass {
     // GTAOPass.render refreshes both projection matrices before every draw.
   }
 
-  setPressure(active, dt, instant=false) {
+  setPressure(active, dt, instant = false) {
     const amount = this.gtaoMaterial.uniforms.uHorizonPressure;
     if (!amount) return;
-    const step = Math.min(dt, .05);
-    amount.value = instant ? (active ? 1 : 0) :
-      Math.max(0, Math.min(1, amount.value + (active ? step : -step)));
+    const step = Math.min(dt, 0.05);
+    amount.value = instant
+      ? active
+        ? 1
+        : 0
+      : Math.max(0, Math.min(1, amount.value + (active ? step : -step)));
   }
 
   #hidden = [];
-  #exclude = object => {
+  #exclude = (object) => {
     // Transparent cards and contact patches would become solid occluders.
     if (object.userData.noAO) {
       this.#hidden.push(object);
@@ -165,7 +194,7 @@ export class SceneGTAOPass extends GTAOPass {
   };
 
   render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
-    const {scene, camera} = this;
+    const { scene, camera } = this;
     const autoScene = scene.matrixWorldAutoUpdate;
     const autoCamera = camera.matrixWorldAutoUpdate;
     const shadows = renderer.shadowMap.autoUpdate;
