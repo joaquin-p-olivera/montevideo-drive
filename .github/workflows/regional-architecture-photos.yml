@@ -7,6 +7,7 @@ on:
       - 'pipeline/reference/architecture_*.json'
       - pipeline/regional_neighborhoods.py
       - pipeline/regional_fronts_preview.py
+      - pipeline/regional_facade_ai_fit.py
       - pipeline/regional_facade_ai_rectified.py
       - pipeline/regional_facade_ai_model.py
       - .github/workflows/regional-architecture-photos.yml
@@ -20,6 +21,11 @@ on:
       batch:
         description: One-based Mapillary batch from queue.json
         default: '1'
+      extra_frames:
+        description: Additional camera budget per batch (0 disables cross-projection and search)
+        type: choice
+        options: ['0', '4', '8', '16']
+        default: '16'
       baseline_run:
         description: Certified backup run
         default: '49711799667'
@@ -102,9 +108,10 @@ jobs:
         env:
           MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
           BATCH: ${{ inputs.batch }}
+          EXTRA_FRAMES: ${{ inputs.extra_frames }}
         run: |
           python pipeline/regional_architecture_survey.py --index data/seed/index --observations data/prior/observations.json \
-            --world data/world --clip data/clip --dino data/dino --batch "$BATCH" --out data/recognition.json
+            --world data/world --clip data/clip --dino data/dino --batch "$BATCH" --extra-frames "$EXTRA_FRAMES" --out data/recognition.json
       - name: Check both inspection levels
         if: inputs.operation == 'mapillary' && github.ref == 'refs/heads/main'
         run: |

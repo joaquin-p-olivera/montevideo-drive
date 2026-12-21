@@ -71,7 +71,11 @@ def fit(wall, cue):
             candidates.append(opening)
     if len(candidates) != 1:
         return "ambiguous" if candidates else "unmatched"
-    o = candidates[0]
+    return place_opening(wall, candidates[0], rect, cue)
+
+
+def place_opening(wall, o, rect, cue):
+    """Commit a matched near-only rectangle if it preserves all protected geometry."""
     if (o["status"] != "procedural" or "placement" in o or "nearRectM" in o
             or o.get("feature") in ("shopfront","balcony")):
         return "protected"

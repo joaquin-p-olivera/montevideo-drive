@@ -8,9 +8,8 @@ import math
 import os
 from pathlib import Path
 
-import numpy as np
-
 import regional_architecture_model as clip
+import regional_architecture_views as recovery
 import regional_completion
 import regional_facade_ai as ai
 import regional_facade_ai_rectified as rectified
@@ -118,10 +117,10 @@ def scope(folder, queue, job):
     return lab, subset
 
 
-def fuse(group, classifier, detector):
+def fuse(group, classifier, detector, anchors=None):
     """A single crop or a second crop of the same image cannot corroborate a facade."""
     candidates = [v for v in group if v["mask"].mean() >= .5 and min(v["mask"].shape) >= 48]
-    views = rectified.choose_views(candidates)
+    views = rectified.choose_views(candidates) if anchors is None else recovery.choose(candidates, anchors)
     if not views:
         return dict(status="insufficient-views", views=[], details=[])
     votes = []
@@ -135,18 +134,24 @@ def fuse(group, classifier, detector):
     pairs = []
     for i, j in combinations(range(len(views)), 2):
         a, b = views[i], views[j]
-        shared = a["mask"] & b["mask"]
-        overlap = float(np.mean(shared))
-        if not ai.independent(a,b) or overlap < .5 or np.array_equal(a["rgb"][shared], b["rgb"][shared]):
+        if anchors is not None and not {a["id"], b["id"]}.intersection(anchors):
             continue
-        pairs.append((overlap, i, j))
+        overlap = recovery.shared_area(a, b)
+        if overlap:
+            pairs.append((overlap, i, j))
     result = dict(status="insufficient-overlap", views=votes, details=[])
     if not pairs:
         return result
     # Keep pair-specific support for localized features, even if the family is ambiguous.
     details = [dict(hit, sharedCoverage=round(overlap, 4))
                for overlap, i, j in pairs for hit in ai.consensus([views[i], views[j]])]
-    for hit in sorted(details, key=lambda h: (-h["iou"]*h["minScore"], h["imageIds"])):
+    # Extra cameras can fill gaps but must not suppress a scheduled detection
+    # or break the existing link between a window and its family vote.
+    def priority(hit):
+        supplemental = anchors is not None and not set(hit["imageIds"]) <= anchors.keys()
+        return supplemental, -hit["iou"]*hit["minScore"], hit["imageIds"]
+
+    for hit in sorted(details, key=priority):
         if not any(ai.iou(hit["rectM"], other["rectM"]) > .35 for other in result["details"]):
             result["details"].append(hit)
     families = {v["classification"]["family"] for v in votes} - {None}
@@ -155,6 +160,9 @@ def fuse(group, classifier, detector):
         return result
     family, = families
     for overlap, i, j in sorted(pairs, reverse=True):
+        # Complementary views can corroborate openings, but cannot establish a new family.
+        if anchors is not None and not {views[i]["id"], views[j]["id"]} <= anchors.keys():
+            continue
         if all(votes[k]["classification"]["family"] == family and views[k]["mask"].mean() >= .70 for k in (i,j)):
             result.update(status="candidate", family=family, imageIds=[views[k]["id"] for k in (i,j)],
                           overlap=round(overlap, 4), baselineM=round(math.dist(views[i]["xy"], views[j]["xy"]), 3))
@@ -162,20 +170,48 @@ def fuse(group, classifier, detector):
     return result
 
 
-def run(root, folder, queue, number, token, classifier, detector):
+def run(root, folder, queue, number, token, classifier, detector, extra=recovery.MAX_EXTRA):
     require(1 <= number <= len(queue["jobs"]), "Invalid batch")
+    require(type(extra) is int and 0 <= extra <= recovery.MAX_EXTRA, "Invalid complementary image budget")
     job = queue["jobs"][number-1]
     lab, sources = scope(folder, queue, job)
     counts = Counter()
-    stream = frames(root, lab, sources, token, counts)
-    groups = rectified.collect(stream, counts)
+    indexed = recovery.scheduled(job)
+    targets = {row["wallId"]: row["sources"] for row in job["walls"]}
+    additional = {}
+
+    def expand(lab, walls, obstacles, existing, token, stats):
+        additional.update(recovery.search(walls, obstacles, existing, token, stats, targets, extra))
+        stats["supplementalRequested"] = len(additional)
+        return additional
+
+    def stream():
+        for key, cam, image, dates, walls, obstacles in frames(
+                root, lab, sources, token, counts, expand=expand if extra else None):
+            # A changed capture date breaks the link to the index or inventory.
+            expected = indexed.get(key, additional.get(key))
+            if not expected or any(stamp.isoformat() != expected for stamp in dates.values()):
+                counts["dateMismatch"] += 1
+                continue
+            yield key, cam, image, dates, walls, obstacles
+
+    groups = rectified.collect(stream(), counts)
     results = {}
     for row in job["walls"]:
-        wid = row["wallId"]
-        results[wid] = dict(fuse(groups.get(wid, []), classifier, detector), buildingId=row["buildingId"])
+        wid, anchors = row["wallId"], row["sources"]
+        result = fuse(groups.get(wid, []), classifier, detector, anchors if extra else None)
+        for view in result["views"]:
+            key = view["imageId"]
+            origin = "indexed" if key in anchors else "batch" if key in indexed else "inventory"
+            counts[origin+"Views"] += 1
+        for hit in result["details"]:
+            source = "indexed" if set(hit["imageIds"]) <= anchors.keys() else "complementary"
+            counts[source+"-"+hit["kind"]] += 1
+        results[wid] = dict(result, buildingId=row["buildingId"])
     counts.update(r["status"] for r in results.values())
     return seal(dict(kind="architecture-observations", schemaVersion=1, crs=GRID["crs"],
                      inspectionOnly=True, queueRevision=queue["revision"], batch=number, tile=job["tile"],
+                     recovery=dict(budget=extra, inventory=additional),
                      configuration=configuration(), counts=counts, walls=results))
 
 
@@ -185,6 +221,8 @@ if __name__ == "__main__":
         parser.add_argument("--"+name, type=Path, required=True)
     for name in ("clip", "dino", "world"):
         parser.add_argument("--"+name, type=Path)
+    parser.add_argument("--extra-frames", type=int, default=recovery.MAX_EXTRA,
+                        help="Additional Mapillary image budget (0 disables cross-projection and search)")
     parser.add_argument("--batch", type=int, help="One-based queue position. Omit for offline planning.")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
@@ -197,6 +235,7 @@ if __name__ == "__main__":
         token = os.environ.pop("MAPILLARY_ACCESS_TOKEN", "")
         require(1 <= args.batch <= len(queue["jobs"]), "Invalid batch")
         require(token and args.world and args.clip and args.dino, "Live recognition requires both models, world and token")
-        result = run(args.world, args.index, queue, args.batch, token, clip.Classifier(args.clip), ai.Detector(args.dino))
+        result = run(args.world, args.index, queue, args.batch, token, clip.Classifier(args.clip),
+                     ai.Detector(args.dino), args.extra_frames)
         atomic(args.out, result)
         logging.info("Batch %d %s", args.batch, result["counts"])

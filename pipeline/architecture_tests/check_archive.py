@@ -1,4 +1,5 @@
 """Exercise the real archive path without network, credentials or invented observations."""
+import logging
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -29,6 +30,25 @@ def check(root):
                                queue, result, Path(tmp)/"empty")
         require(all(d["action"] == "keep" for d in sample["familyReview"].values()), "Changed unobserved facade")
 
+    # Keep the recorded job tied to its original queue. A later campaign may reuse
+    # the number 653 for an entirely different set of walls.
+    receipt = read(Path(__file__).resolve().parents[1]/"reference/architecture_observations_653.json")
+    if receipt["queueRevision"] != queue["revision"]:
+        logging.warning("Skipping Centro replay for another queue revision")
+        return
+    with TemporaryDirectory() as tmp:
+        replay = preview.build(root/"world", index, root/"neighborhoods.json", root/"completion",
+                               queue, receipt, Path(tmp)/"replay")
+        require(replay["detailActions"] == {"window-repositioned": 1}, "Unexpected Centro edits")
+        tile, = replay["tiles"]
+        changes = [(w["wallId"], o) for w in tile["walls"] for o in w["openings"]
+                   if o.get("nearPlacement") == "ai-candidate"]
+        require(len(changes) == 1 and changes[0][0] == "38f0e5d07700436a955afe5f"
+                and changes[0][1]["nearRectM"] == [1.692, 7.841, 1.754, 1.921],
+                "Wrong Centro opening")
+        logging.info("Centro batch 653 replay passed: %s", tile["lods"])
+
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     check(Path(sys.argv[1]))

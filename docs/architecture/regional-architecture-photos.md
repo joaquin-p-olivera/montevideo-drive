@@ -159,6 +159,64 @@ appearance. Availability, calibration, image quality and actual detections
 are unknown until live processing. A missing detection never removes an
 existing feature.
 
+## Complementary opening recovery
+
+The published batches above are fixed snapshots from before this change.
+For a new **mapillary** run, choose `extra_frames` (0, 4, 8 or 16, default
+16). Zero restricts recognition to each wall's original assignments. The
+geometry checks below apply to either mode. The queue revision and batch
+numbers are independent of the extra camera budget.
+
+With recovery enabled, project the scheduled frames onto all eight or
+fewer target walls. Query the inventory up to 45 m around the wall
+midpoints, including across tile boundaries. Screen out scheduled IDs,
+incompatible dates, bad headings and blocked sight lines before requesting
+additional images. Favor cameras covering multiple undersampled walls,
+space new positions at least 2 m apart and cap the job at 24 scheduled
+plus 16 additional downloads. An unavailable inventory falls back to the
+scheduled images. The numeric report records inventory failures and
+saturation separately.
+
+Retain scheduled pairs first and evaluate up to five crops per wall.
+A complementary detail still needs one scheduled image **of that wall**
+and a second calibrated view with distinct pixels, a compatible date and
+at least half the wall grid in common. Additional views cannot establish
+a new family by themselves or displace a corroborated original detection.
+The report records the extra budget and inventory IDs with UTC dates.
+`indexedViews`, `batchViews` and `inventoryViews` count selected crops.
+Counters such as `indexed-window` and `complementary-window` distinguish
+detail pairs after deduplication. Repeated use across walls does not
+increase the number of downloaded images.
+
+### Displaced procedural windows
+
+The standard match still requires at least 25% IoU with exactly one opening.
+Only a clean miss can use the following additional inspection rule.
+
+* Require a window at least 0.7 m wide and 1 m high, two captures within
+  30 days, a baseline of at least 4 m, 80% shared coverage, 60% inter-view
+  IoU and a minimum detector score of 0.30.
+* Require one plausible bay with at least 10% overlap. Both dimensions must
+  remain between two thirds and 1.5 times the prior dimensions. Limit the
+  center shift to 1.5 m, 75% of prior width horizontally and 60% of prior
+  height vertically. Reject competing window evidence and family conflicts.
+* Keep previously measured or adjusted openings, balconies and shopfronts
+  fixed. Recheck wall margins, neighboring openings and fixtures before
+  committing the near rectangle. A rejected edit leaves no partial changes.
+  Doors and balconies still provide review evidence only.
+* Inspect `photoReview` for the action and rejection reason. On a
+  `repositioned` action, `previousRectM` and `nearRectM` use the stored
+  endpoint axis. The detected `rectM` uses the street-facing axis.
+  `priorIoU` and `centerShiftM` measure the discrepancy before adjustment.
+
+The [sealed batch 653 receipt](../../pipeline/reference/architecture_observations_653.json)
+is a regression case from the original run. The new rule moves C1 by
+1.239 m in the inspection preview. Its near mesh changes from 12,654 to
+12,662 triangles. The 478-triangle distant mesh stays byte-identical.
+Both C1 appearance votes ranked obstruction first. This is a proposal for
+human review. The thresholds are heuristics and this replay cannot
+establish real-world accuracy or the yield of a new camera search.
+
 ## Local reproduction
 
 Use Python 3.12 and the dependencies from the photo-inputs action.
@@ -187,3 +245,8 @@ python pipeline/regional_architecture_preview.py --index data/seed/index --world
   --architecture data/neighborhoods.json --estimates data/completion --queue data/queue.json \
   --report data/recognition.json --out data/preview
 ```
+
+With the original queue and world available, substitute
+`pipeline/reference/architecture_observations_653.json` for the preview
+report to reproduce C1 without provider requests or model weights. The
+archive check runs this replay only when the queue revision matches.
