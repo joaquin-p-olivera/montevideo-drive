@@ -29,6 +29,17 @@ def observation(meta, camera, measurement):
             "captured_at": stamp, "rotation": bool(meta.get("computed_rotation"))}
 
 
+def frame(stats):
+    return {"balance": next(name for name in photometry.FRAMES if stats[name]),
+            "fewWalls": bool(stats["fewWalls"])}
+
+
+def validate_frame(frame):
+    require(isinstance(frame, dict) and frame.keys() == {"balance", "fewWalls"}
+            and frame["balance"] in photometry.FRAMES and type(frame["fewWalls"]) is bool
+            and not (frame["fewWalls"] and frame["balance"] == "poorReference"), "Invalid paired frame")
+
+
 class Comparison:
     """Keep only scalar differences, support and categorical diagnostics in receipts."""
 
@@ -59,8 +70,7 @@ class Comparison:
                    for k, *values in photometry.measure(camera, image, scene, blockers, stats, sites, retry=defer)
                    if k in self.focus}
         self.light.update(stats)
-        self.frames[key] = {"balance": next(name for name in photometry.FRAMES if stats[name]),
-                            "fewWalls": bool(stats["fewWalls"])}
+        self.frames[key] = frame(stats)
         for k in (sites.keys() & self.focus.keys()) | control.keys() | current.keys():
             old, new = control.get(k), current.get(k)
             if old:
@@ -223,9 +233,7 @@ def validate(part, targets, policy):
             and len(data["frames"]) == report["analyzed"], "Incomplete paired diagnostics")
     frames = data["frames"]
     for frame in frames.values():
-        require(frame.keys() == {"balance", "fewWalls"} and frame["balance"] in photometry.FRAMES
-                and type(frame["fewWalls"]) is bool and not (frame["fewWalls"] and frame["balance"] == "poorReference"),
-                "Invalid paired frame")
+        validate_frame(frame)
     balances = Counter(frame["balance"] for frame in frames.values())
     require(all(balances[k] == light.get(k, 0) for k in photometry.FRAMES)
             and sum(frame["fewWalls"] for frame in frames.values()) == light.get("fewWalls", 0),

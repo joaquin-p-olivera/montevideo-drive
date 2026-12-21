@@ -10,6 +10,7 @@ import tempfile
 import regional_adaptive_campaign as series
 import regional_adaptive_diagnostics as diagnostics
 import regional_adaptive_comparison as comparison
+import regional_adaptive_controls as controls
 import regional_adaptive_recovery as recovery
 import regional_adaptive_resampling as resampling
 import regional_adaptive_views as views
@@ -48,7 +49,8 @@ def rank(row, passes, search):
             evidence["signal"] == "no-selection", -score, -evidence["open"], -row["targets"], sid)
 
 
-def queue(index, prior, tiles, revision, limit, pages, ai_frames):
+def queue(index, prior, tiles, revision, limit, pages, ai_frames, control_limit=0):
+    require(type(control_limit) is int and 0 <= control_limit <= 48, "Invalid control budget")
     require(1 <= pages <= 128 and (ai_frames == 0 or 2 <= ai_frames <= min(24, limit)), "Invalid search budget")
     before, source, targets, _ = revisit.plan(index, prior, tiles, revision, limit, 0, 1, include_limited=limit >= 3)
     checks = recovery.validated_checks(prior)
@@ -75,6 +77,8 @@ def queue(index, prior, tiles, revision, limit, pages, ai_frames):
             search[sid]["expedite"] = not last_diagnostics.get("priority", {}).get("expedite", False)
         else:
             search[sid]["preflight"] = True
+            if control_limit:
+                search[sid]["controlLimit"] = min(control_limit, limit)
         if last.get("newSegments") == 0 and not last.get("confirmedColors"):
             search[sid]["retry"] = True
             row["previousGap"] = "no-selection" if not last.get("selected") else "no-measurement"
@@ -83,14 +87,15 @@ def queue(index, prior, tiles, revision, limit, pages, ai_frames):
     scripts = [digest(Path(__file__).with_name("regional_"+name+".py").read_bytes())
                for name in ("adaptive", "adaptive_campaign", "adaptive_views", "adaptive_recovery", "adaptive_diagnostics", "adaptive_exchange",
                             "adaptive_photometry", "adaptive_visibility", "adaptive_selection", "adaptive_comparison", "adaptive_resampling",
-                            "mapillary", "revisit_audit", "facade_ai",
+                            "adaptive_controls", "mapillary", "revisit_audit", "facade_ai",
                             "facade_ai_model", "facade_ai_rectified", "pbr_survey")]
     scripts.extend(digest(Path(__file__).with_name(name+".py").read_bytes()) for name in ("facade_photos", "facades"))
     ids = [r["id"] for r in rows]
     plan = campaign.seal({"schemaVersion": 1, "kind": "adaptive-revisit", "worldRevision": revision,
                           "historicalClippingReview": clipped,
                           "sourcePlan": source["revision"], "scripts": scripts, "photoLimit": limit,
-                          "pageLimit": pages, "search": search, "aiFrames": ai_frames, "passes": passes, "owners": rows,
+                          "controlLimit": control_limit, "pageLimit": pages, "search": search, "aiFrames": ai_frames,
+                          "passes": passes, "owners": rows,
                           "batches": [ids[i:i+12] for i in range(0, len(ids), 12)]})
     return before, plan, targets
 
@@ -134,15 +139,17 @@ def validate_details(part, plan, previous):
                     and views.ai.plausible(hit["kind"], hit["rectM"]), "Unsupported detail")
 
 
-def validate_diagnostics(part, expected, targets, policy, limit):
+def validate_diagnostics(part, expected, targets, policy, limit, excluded=frozenset()):
     diagnostics.validate(part, expected, len(targets), policy, limit)
     comparison.validate(part, targets, policy)
     resampling.validate(part)
+    controls.validate(part, policy, excluded)
 
 
 def collect(prior, owners, plan, parts, targets):
     """Replay the additive survey, keeping color corroboration separate from raw walls."""
-    result = revisit.collect(prior, owners, parts, set(parts), targets, revisit.excluded_images(prior))
+    excluded = revisit.excluded_images(prior)
+    result = revisit.collect(prior, owners, parts, set(parts), targets, excluded)
     previous = survey.previous(prior, prior["worldRevision"], owners)
     checks = dict(prior.get("colorChecks", {}))
     for sid, part in parts.items():
@@ -156,7 +163,7 @@ def collect(prior, owners, plan, parts, targets):
                 and fresh.keys() <= targets[sid] and not checks.keys() & fresh.keys(),
                 "Invalid recovery receipt")
         expected = {w["wallId"] for w in previous.get(sid, [])} & targets[sid]
-        validate_diagnostics(part, expected, targets[sid], policy, plan["photoLimit"])
+        validate_diagnostics(part, expected, targets[sid], policy, plan["photoLimit"], excluded)
         recovery.validate(previous.get(sid, []), fresh, set(report["analyzedIds"]))
         checks.update(fresh)
     if checks:
@@ -196,7 +203,8 @@ def publish(args, plan, before, prior, owners, parts, targets):
         retry_summary = resampling.report(dest/"resampling.csv", sectors, retries)
         campaign.atomic(dest/"resampling.json", campaign.seal({
             "schemaVersion": 2, "comparison": paired["revision"], "summary": retry_summary, "sectors": retries}))
-        review = {"comparison": summary, "resampling": retry_summary,
+        review = {"controls": controls.publish(dest, parts, paired["revision"]),
+                  "comparison": summary, "resampling": retry_summary,
                   "worldRevision": args.revision, "plan": plan["revision"], "index": after["revision"],
                   "before": before["totals"], "after": after["totals"], "processed": len(parts),
                   "diagnostics": diagnostics.aggregate(reports, plan["search"]),
@@ -244,7 +252,8 @@ def run(args):
     tiles = {t["id"]: t for t in root["tiles"]}
     prior = read(args.observations)
     previous = survey.previous(prior, args.revision, owners)
-    before, plan, targets = queue(args.index, prior, tiles, args.revision, args.limit, args.pages, args.ai_frames)
+    before, plan, targets = queue(args.index, prior, tiles, args.revision, args.limit,
+                                  args.pages, args.ai_frames, args.controls)
     if args.continue_campaign:
         plan = series.resume(args.index.parent, plan, prior, before)
     chosen = select(plan, args.first, args.count)
@@ -256,7 +265,9 @@ def run(args):
         selected = [n for n, batch in zip(numbers, plan["batches"]) if batch[0] in chosen]
         logging.info("Original batches %s, %s sectors", selected, len(chosen))
         campaign.atomic(args.out/"selection.json", {"plan": plan["revision"], "batches": selected,
-                                                   "sectors": chosen, "maxSelections": args.limit*len(chosen)})
+                                                   "sectors": chosen, "maxSelections": args.limit*len(chosen),
+                                                   "maxControls": sum(plan["search"][s].get("controlLimit", 0)
+                                                                      for s in chosen)})
         return
     if args.action == "scan":
         require(0 <= args.shard < args.shards <= 8, "Invalid shard")
@@ -274,7 +285,7 @@ def run(args):
             if saved:
                 validate_details(saved, plan, known)
                 validate_diagnostics(saved, known & targets[sid], targets[sid],
-                                     plan["search"][sid], plan["photoLimit"])
+                                     plan["search"][sid], plan["photoLimit"], excluded)
                 continue
             try:
                 data = views.scan(args.world, tiles, owners, sid, plan, token, previous.get(sid, []),
@@ -283,7 +294,7 @@ def run(args):
                 campaign.validate_part(part, plan, sid, owners)
                 validate_details(part, plan, known)
                 validate_diagnostics(part, known & targets[sid], targets[sid],
-                                     plan["search"][sid], plan["photoLimit"])
+                                     plan["search"][sid], plan["photoLimit"], excluded)
                 campaign.atomic(state/(sid+".json"), part)
                 logging.info("Saved %s with %d new observations", sid, part["report"]["newSegments"])
             except (RuntimeError, OSError, ValueError, TypeError, KeyError) as exc:
@@ -303,7 +314,7 @@ def arguments(argv=None):
     for name in ("world", "observations", "index", "state", "out", "cache"):
         parser.add_argument("--"+name, type=Path, required=True)
     for name, default in (("limit", 24), ("pages", 48), ("first", 1),
-                          ("shard", 0), ("shards", 1), ("ai-frames", 0)):
+                          ("shard", 0), ("shards", 1), ("ai-frames", 0), ("controls", 4)):
         parser.add_argument("--"+name, type=int, default=default)
     parser.add_argument("--continue-campaign", action="store_true")
     parser.add_argument("--count", type=lambda v: v if v == "all" else int(v), default=1)

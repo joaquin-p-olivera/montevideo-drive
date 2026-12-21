@@ -2,21 +2,21 @@
 
 Use **Adaptive regional facade survey** on main with a complete index,
 observations from the same run, and the matching certified world archive.
-The defaults continue from [the completed seventh batch](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50045846916).
+The defaults continue from [the completed eleventh batch](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50810510678).
 These are inspection layers. Production geometry and appearance stay unchanged.
 
 ## Running a survey
 
 | Goal | input_run | first | count | live |
 |---|---|---|---|---|
-| Inspect the remaining 18 batches | 50045846916 | next | all | false |
-| Measure original batches 8 through 11 together | 50045846916 | next | 4 | true |
+| Inspect the remaining 14 batches | 50810510678 | next | all | false |
+| Measure original batches 12 through 15 together | 50810510678 | next | 4 | true |
 | Finish the remaining campaign in one run | Latest completed survey | next | all | true |
 | Start a new pass with updated priorities | Latest completed survey | 1 | 1 | true |
 
 1. Inspect `adaptive-plan/selection.json` and `queue.json` without live
    acquisition. The selection lists original batch numbers, sectors and
-   the photo cap. The plan pins source digests, survey code and budgets.
+   the separate photo caps (`maxSelections` and `maxControls`). The plan pins source digests, survey code and budgets.
    Live dispatch defaults to one batch. A PR plans the full remainder
    without the Mapillary secret.
 2. Use `first=next` to continue. The original groups of up to 12 sectors
@@ -27,9 +27,10 @@ These are inspection layers. Production geometry and appearance stay unchanged.
    and can revisit sectors. Use numeric first for a recovery or initial
    input that has no adaptive survey history.
 3. Four workers split the selected range. One default batch allows at
-   most 288 photo selections, 1,152 pages and 144 neural inferences.
+   most 288 selections, 48 extra originals, 1,152 pages and 144 neural inferences.
    Set frames to zero to skip neural recognition. The full remainder on
-   the example base allows up to 5,184 selections. For a smaller budget,
+   the example base allows up to 4,032 selections and 640 extra originals.
+   For a smaller budget,
    give a finite count. After publication pass the new run ID as
    `input_run` with `first=next`. Reusing the old base repeats its work.
 4. A failed scan retries once from saved sector receipts. The collector
@@ -71,17 +72,56 @@ from the filtered inventory. Prefer more visible targets, then newer
 dates and stable image IDs. A replacement must pass the preview for the
 original targets, keep or improve a known date and preserve the sets of
 paired targets, pairs within 90 days and feasible corroboration triples.
-Otherwise retain the original. This costs no extra requests or photos.
+Otherwise retain the original. The preview uses only local data.
 The final calibrated projection, exposure, sampling and acceptance
 tests still run on the actual image.
 
 Inspect `review.diagnostics.preflight` in `details.json`. The counters
 track planned views with alternatives tested, weak views, alternatives
 considered, replacements, replacements analyzed and those with target
-samples before dense retries. Only the sector receipts retain the
-analyzed replacement IDs. Compare overall sample misses, new walls and
-corroborations across live runs. The rejected alternatives have no
-observed color outcomes.
+samples before dense retries. Batches 8–11 had 31 replacements, at most
+four per sector. They did not retain the displaced originals, so the
+following paired audit applies only to new surveys.
+
+### Comparing displaced originals with their replacements
+
+The workflow input `controls` (CLI `--controls`) defaults to four extra
+originals per sector. Use zero to disable or an integer up to 48, capped
+at the selection limit. The direct Python queue builder defaults to zero
+for callers that have no control budget. Batches 12–15 allow 1,152 normal
+selections plus up to 192 originals. Priority exchanges have no preview
+swaps and spend nothing here. Changing the budget changes the plan digest.
+
+For each swap, keep the original camera's intended wall IDs. Reuse the
+replacement's normal adaptive samples. When its frame is available, fetch
+the original through the same calibrated image path. Order pairs by a
+hash of the two IDs before applying the cap, independent of sample counts.
+A failed original uses one attempt. Controls use the same scene, obstacles
+and exposure references. They never enter image history, neural recognition,
+material or opening votes, dense retries or published wall measurements.
+The workflow saves scalar evidence and relative camera offsets without
+image pixels or signed URLs.
+
+In `regional-street-fronts`, join `controls.json` to `comparison.json`
+by revision. Filter `controls.csv` by sector, original, replacement and
+wall ID. Each row describes one intended target for one swap. Compare
+sample counts and rejection stages, then compare the decisions with the
+other selected cameras held fixed. Both sides use ordinary adaptive
+sampling before dense retries. New colors use the standard estimator,
+while corroborations use the prior wall and the same three-view test.
+An insufficient number of samples is reported directly for this test.
+
+The Actions summary and `details.json` expose `review.controls`.
+
+- `pairs` separates `compared` from unavailable originals or replacements,
+  unknown original ground and pairs over budget. Only compared pairs
+  contribute outcomes. Other CSV rows leave measurement fields blank.
+- `photos` counts pairs with support on any intended wall. `support`
+  compares usable samples per pair and wall.
+- `missing` and `checks` count acceptance per pair and wall. Each metric
+  distinguishes `both`, `originalOnly`, `replacementOnly` and `neither`.
+  A wall can occur in several swaps. These counts measure individual
+  substitutions and cannot be summed as net new map coverage.
 
 Run the offline geometry comparison with `PYTHONPATH=pipeline`.
 Pass the survey folder followed by a restored world or disjoint packages.

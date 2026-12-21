@@ -20,7 +20,7 @@ from test_photometry import camera, render, scene, tree
 
 
 class PairedSampling(unittest.TestCase):
-    def scan(self, backgrounds=None, objects=(), empty=False, marginal=(), spacing=3):
+    def scan(self, backgrounds=None, objects=(), empty=False, marginal=(), spacing=3, controls=None):
         world = scene()
         ids = ["left", "center", "right"]
         if marginal:
@@ -57,14 +57,24 @@ class PairedSampling(unittest.TestCase):
             self.addCleanup(mock.stop)
             return mock.start()
 
+        policy = {"pages": 48, "depth": 4}
+        if controls is not None:
+            # Equal preview position, higher tie-break ID. Only the original
+            # fails the preview. Its actual frame has no usable exposure.
+            cameras["9"] = cameras["0"]
+            frames.append((dict(frames[0][0], id="9"), np.zeros_like(frames[0][1])))
+            policy.update(preflight=True, controlLimit=controls)
+            plan["search"] = {"s": policy}
+            setup(job.views.selection, "viable", side_effect=lambda item, *_: item["id"] != "9")
+        by_id = {meta["id"]: (meta, image) for meta, image in frames}
         setup(survey, "context", return_value=(ids,segments,world))
         setup(survey, "Terrain", return_value=None)
         setup(survey, "fetch", return_value={"data":[meta for meta,img in frames]})
-        setup(survey, "location", side_effect=lambda item: (float(item["id"])*3, -16.))
+        setup(survey, "location", side_effect=lambda item: ((3. if item["id"] == "1" else 0.), -16.))
         setup(job.views.revisit.world_grid, "tile_id", return_value="s")
         setup(survey, "visible_candidates", return_value=set(range(len(ids))))
         self.tile, self.owners = tile, owners
-        stream = setup(survey, "stream_images", side_effect=lambda items, token: iter(frames))
+        stream = setup(survey, "stream_images", side_effect=lambda items, token: (by_id[item["id"]] for item in items))
         setup(survey.photos, "Camera", side_effect=lambda meta,*args: cameras[meta["id"]])
         setup(survey, "road_index", return_value=None)
         setup(survey, "frontage", return_value="likely-street")
@@ -72,14 +82,15 @@ class PairedSampling(unittest.TestCase):
         legacy = setup(survey, "measure", wraps=survey.measure)
         adaptive = setup(paired.photometry, "measure", wraps=paired.photometry.measure)
         part = job.views.scan(None, {"s":tile}, owners, "s", plan, "test", [], set(self.walls), set(), {}, None)
-        stream.assert_called_once()
-        self.assertEqual(len(stream.call_args.args[0]), len(frames))
-        self.assertEqual(legacy.call_count, len(frames))
-        self.assertEqual(adaptive.call_count, len(frames))
+        expected = [] if empty else ["0", "1"]
+        self.assertEqual([[m["id"] for m in call.args[0]] for call in stream.call_args_list],
+                         [expected, ["9"]] if controls else [expected])
+        self.assertEqual(legacy.call_count, len(expected))
+        self.assertEqual(adaptive.call_count, len(expected) + bool(controls))
         for old,new in zip(legacy.call_args_list, adaptive.call_args_list):
             self.assertIs(old.args[1], new.args[1])
             self.assertIs(old.args[2], new.args[2])
-        job.validate_diagnostics(part, set(), set(self.walls), {}, 2)
+        job.validate_diagnostics(part, set(), set(self.walls), policy, 2)
         self.assertNotIn(b"private-url", encoded(part))
         return part
 
@@ -128,8 +139,20 @@ class PairedSampling(unittest.TestCase):
         for row in (target, rows[0]):
             self.assertEqual((row["adaptive"], row["published"]), ("singleView", "measured"))
 
+    def test_control_images_do_not_change_production_or_retry_evidence(self):
+        base = self.scan(marginal=(0,), controls=0)
+        self.doCleanups()
+        part = self.scan(marginal=(0,), controls=1)
+        pairs = part.pop("controls")
+        self.assertEqual(encoded(base), encoded(part))
+        self.assertEqual(len(pairs), 1)
+        pair = pairs[0]
+        self.assertEqual((pair["original"], pair["replacement"]), ("9", "0"))
+        self.assertEqual(pair["targets"], sorted(self.walls))
+        self.assertEqual(pair["frame"]["balance"], "poorReference")
+
     def test_recovered_color_survives_offline_publication(self):
-        part = self.scan(marginal=(0,))
+        part = self.scan(marginal=(0,), controls=1)
         bounds = job.regional_fronts.tile_bounds(0,0)
         tile = dict(id="s", index=[0,0], bounds=bounds, origin=[*bounds[:2], 0])
         scene = SimpleNamespace(tiles=[tile], buildings=self.owners)
@@ -137,7 +160,7 @@ class PairedSampling(unittest.TestCase):
             dict(wallId=w["wallId"], endpoints=w["endpoints"])]) for w in part["walls"]]
         prior = job.campaign.seal(dict(kind="regional-wall-observations", schemaVersion=1, crs=GRID["crs"],
                                        worldRevision="w", tiles=[{"tile":"s"}], buildings=[], walls=[]))
-        plan = dict(batches=[["s"]], passes={"s":0}, search={"s":{"pages":48, "depth":4}}, aiFrames=0, pageLimit=48,
+        plan = dict(batches=[["s"]], passes={"s":0}, search={"s":{"pages":48, "depth":4, "preflight":True, "controlLimit":1}}, aiFrames=0, pageLimit=48,
                     photoLimit=2, revision="p", historicalClippingReview=[])
         before = dict(tiles=[dict(id="s", fronts=4, measuredTints=0)], totals={"measuredTints":0})
 
@@ -155,6 +178,17 @@ class PairedSampling(unittest.TestCase):
             self.assertEqual(progress["totals"]["new"], 4)
             self.assertEqual(progress["pending"], [])
             self.assertEqual(progress["revision"], read(args.out/"details.json")["review"]["campaign"])
+            audit = review.sealed(args.out/"controls.json")
+            self.assertEqual(audit["comparison"], review.sealed(args.out/"comparison.json")["revision"])
+            self.assertEqual(audit["summary"], read(args.out/"details.json")["review"]["controls"])
+            self.assertEqual(audit["summary"]["missing"]["replacementOnly"], 3)
+            self.assertEqual(audit["summary"]["missing"]["neither"], 1)
+            with (args.out/"controls.csv").open() as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertEqual(len(rows), 4)
+            target = next(r for r in rows if r["wallId"] == self.walls[1])
+            self.assertEqual(target["replacementDecision"], "singleView")
+            self.assertEqual(target["originalStage"], "poorReference")
             saved = read(args.out/"resampling.json")
             self.assertEqual(saved["schemaVersion"], 2)
             self.assertEqual(saved["summary"]["missing"]["gained"], 1)

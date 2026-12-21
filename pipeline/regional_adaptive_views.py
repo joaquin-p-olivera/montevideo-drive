@@ -9,6 +9,7 @@ from shapely import box
 
 import regional_adaptive_diagnostics as diagnostics
 import regional_adaptive_comparison as comparison
+import regional_adaptive_controls as controls
 import regional_adaptive_visibility as visibility
 import regional_adaptive_selection as selection
 import regional_facade_ai as ai
@@ -205,6 +206,10 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     if screen is not None:
         useful = {v["id"] for group in observations.values() for v in group}
         screening = screen.summary(set(analyzed), useful)
+    extra = {}
+    if policy.get("controlLimit"):
+        extra["controls"] = controls.acquire(screen, focus, observations, set(analyzed),
+                                             policy["controlLimit"], token, camera_for)
     retries = paired_colors.recover(observations, scene, blockers)
     confirmed, reasons = {}, {}
     for k, wall in checks.items():
@@ -264,4 +269,4 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
         stats["diagnostics"]["allocation"] = trace.allocation
         stats["diagnostics"]["priority"] = {**trace.priority, "expedite": policy["expedite"]}
     return {"report": stats, "walls": walls, "buildings": rows, "details": details,
-            "comparison": comparison_data, "resampling": retries, "colorChecks": confirmed}
+            "comparison": comparison_data, "resampling": retries, "colorChecks": confirmed, **extra}
