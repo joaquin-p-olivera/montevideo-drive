@@ -89,10 +89,10 @@ export function finishPlayer(scene,pilot,shadow,vehicle){
   const rgb=paint[vehicle];
   body.albedoColor=Color3.FromInts(rgb>>16,rgb>>8&255,rgb&255).toLinearSpace();
   body.metallic=vehicle==='van' ? .26 : .52;
-  body.roughness=.235;
+  body.roughness=.285;
   body.clearCoat.isEnabled=true;
   body.clearCoat.intensity=.95;
-  body.clearCoat.roughness=.09;
+  body.clearCoat.roughness=.135;
   glazing(material('glass'));
   shadow.removeShadowCaster(parts.find(m=>m.name==='car-glass'));
   const triangles=parts.reduce((sum,mesh)=>sum+mesh.getTotalIndices()/3,0);
