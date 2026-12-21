@@ -6,11 +6,11 @@ import { clipRoadMirror } from './rain.js';
 export function panes(openings) {
   return openings
     .filter(({ position: [x, , z] }) => Math.hypot(x + 110, z + 187) <= 35)
-    .map(({ position: [x, y, z], angle, width }) => {
+    .map(({ position: [x, y, z], angle, width, height = 3 }) => {
       const nx = Math.sin(angle),
         nz = Math.cos(angle);
       const center = new Vector3(x + 116 + nx * 0.062, y - 15, z + 188 + nz * 0.062);
-      return { center, width, plane: Plane.FromPositionAndNormal(center, new Vector3(-nx, 0, -nz)) };
+      return { center, width, height, plane: Plane.FromPositionAndNormal(center, new Vector3(-nx, 0, -nz)) };
     });
 }
 export function dominant(panels, eye, forward, current) {
@@ -34,11 +34,55 @@ export function dominant(panels, eye, forward, current) {
   return best;
 }
 
+// Bound the reflected view by the union of the coplanar shop windows.
+// A full reflected camera frustum can submit an entire block even when
+// the visible portion of the storefront is only a few metres across.
+export function aperture(panels, active, eye) {
+  const { plane, center } = active;
+  const n = plane.normal;
+  const side = new Vector3(n.z, 0, -n.x);
+  const reflected = eye.subtract(n.scale(2 * plane.signedDistanceTo(eye)));
+  let left = Infinity,
+    right = -Infinity,
+    top = -Infinity,
+    bottom = Infinity;
+  for (const pane of panels) {
+    if (
+      Math.abs(plane.signedDistanceTo(pane.center)) > 0.06 ||
+      Math.abs(Vector3.Dot(n, pane.plane.normal)) < 0.99
+    )
+      continue;
+    const u = Vector3.Dot(pane.center.subtract(center), side);
+    left = Math.min(left, u - pane.width / 2);
+    right = Math.max(right, u + pane.width / 2);
+    top = Math.max(top, pane.center.y + pane.height / 2);
+    bottom = Math.min(bottom, pane.center.y - pane.height / 2);
+  }
+  const point = (u, v) => new Vector3(center.x + side.x * u, v, center.z + side.z * u);
+  const corners = [point(left, bottom), point(right, bottom), point(right, top), point(left, top)];
+  return corners.map((v, i) => {
+    const cut = Plane.FromPoints(reflected, v, corners[(i + 1) % 4]);
+    if (cut.signedDistanceTo(center) < 0) {
+      cut.normal.scaleInPlace(-1);
+      cut.d *= -1;
+    }
+    // Allow for slightly stepped frames and the width of a filtered texel.
+    cut.d += 0.18;
+    return cut;
+  });
+}
+export function throughGlass(box, cuts) {
+  return cuts.every((cut) => box.vectorsWorld.some((p) => cut.signedDistanceTo(p) >= 0));
+}
+
 export function shopMirror(scene, pilot, mat, enabled) {
   if (!mat || !pilot.shopOpenings) return;
   const panels = panes(pilot.shopOpenings);
   const target = new MirrorTexture('Storefront', { width: 512, height: 288 }, scene, false);
-  const stats = clipRoadMirror(scene, target);
+  let cuts = [];
+  const stats = clipRoadMirror(scene, target, (mesh) =>
+    throughGlass(mesh.getBoundingInfo().boundingBox, cuts)
+  );
   const shader = new ShopReflection(mat, target);
   let active = null,
     previous = null;
@@ -57,6 +101,7 @@ export function shopMirror(scene, pilot, mat, enabled) {
     shader.panel = active;
     if (!active) return;
     target.mirrorPlane = active.plane;
+    cuts = aperture(panels, active, eye.position);
     // Never sample the render target while writing to it. The road pass
     // already supplies the streamed buildings, crowd and both fleet LODs.
     if (previous !== pilot.mirror.renderList) {
