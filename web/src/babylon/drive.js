@@ -110,5 +110,5 @@ export function createDrive(city, ground, start, integral = false) {
     return true;
   }
   reset();
-  return {car, step, reset, restore, state, pose, setVehicles};
+  return {car, input, step, reset, restore, state, pose, setVehicles};
 }

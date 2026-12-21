@@ -1,0 +1,213 @@
+import {buceo} from './pilot.js';
+import {cadence} from './cadence.js';
+import {driveSize} from './preferences.js';
+import {profiles} from './profiles.js';
+import {vehicles} from './vehicles.js';
+import {gameSession} from './session.js';
+import {drivingAudio} from '../driving-audio.mjs';
+
+const el=id=>document.getElementById(id);
+const effects={ao:'Oclusión',bounce:'Rebote solar',aa:'Antialiasing',bloom:'Bloom',
+  shadows:'Sombras',graded:'Color',planar:'Reflejo planar',ssr:'Reflejos SSR'};
+const time=h=>[Math.floor(h),Math.round(h*60)%60].map(v=>String(v).padStart(2,'0')).join(':');
+
+export async function startGame(){
+  const params=new URLSearchParams(location.search);
+  const test=params.has('test');
+  const {settings,session}=gameSession(params);
+  const {save}=session;
+  const world=el('world'),menu=el('options');
+  const sim=await buceo(world,settings);
+  const {drive,explore,engine,nav}=sim;
+  const keys=new Set(),limiter=cadence();
+  const sound=session.sound=drivingAudio(drive.car,drive.input,sim.traffic);
+  let playing=false,queued=false,last,mark,frames=0,elapsed=0;
+  const paused=()=>!playing||document.hidden||menu.open||nav.open;
+  function checkpoint(){
+    if(!playing)return;
+    session.remember();
+    el('saveState').textContent=nav.checkpoint()?'Partida guardada en este navegador.':'No se pudo guardar la partida.';
+  }
+  function resize(){
+    engine.resolution(true,...driveSize(world.clientWidth,world.clientHeight,session.height));
+  }
+  function present(){
+    engine.setPose(explore.pose());
+    engine.draw();
+  }
+  function schedule(){
+    if(!paused()&&!queued&&!test){
+      queued=true;
+      requestAnimationFrame(draw);
+    }
+  }
+  function sync(){
+    keys.clear();
+    limiter.reset();
+    last=mark=undefined;
+    frames=0;
+    sound?.pause(paused());
+    schedule();
+  }
+  session.pause=on=>{
+    keys.clear();
+    sound?.pause(on||!playing||menu.open);
+    if(!on)requestAnimationFrame(sync);
+  };
+  function hud(){
+    const p=explore.state();
+    el('speed').firstElementChild.textContent=p.mode==='walk'?'A pie':p.mode==='drone'?'Dron':Math.round(Math.abs(p.speed)*3.6)+' km/h';
+    el('camera').textContent=p.mode==='drone'?'Volver · C':'Dron · C';
+    el('hint').textContent=p.message||(p.edge?'Límite de Buceo':nav.active?'K · Cancelar viaje':
+      p.mode==='drone'?'Q / E · Altura   ·   C para volver':p.mode==='walk'?'F · Subir al auto':
+      Math.abs(p.speed)<.4?'F · Bajar del auto   ·   M · Mapa':'M · Mapa');
+  }
+  function advance(dt){
+    sim.step(dt,keys);
+    nav.update(dt);
+    sound?.update(explore.listener(),dt);
+    elapsed+=dt;
+    if(elapsed>=5){checkpoint();elapsed=0;}
+  }
+  function draw(now){
+    queued=false;
+    if(paused())return;
+    if(!limiter.ready(now,session.cap)){schedule();return;}
+    const dt=last===undefined?0:Math.min(.1,(now-last)/1000);
+    last=now;
+    advance(dt);
+    present();
+    mark??=now;
+    frames++;
+    if(now-mark>=500){
+      el('speed').lastElementChild.textContent=Math.round((frames-1)*1000/(now-mark))+' FPS';
+      mark=now;frames=1;
+      hud();
+    }
+    schedule();
+  }
+  function updateTime(hour){
+    settings.hour=hour;
+    settings.night=engine.hour(hour);
+    el('clock').textContent=el('hourLabel').textContent=time(hour);
+    el('hour').value=Math.round(hour*60);
+    el('night').textContent=settings.night?'Día · N':'Noche · N';
+  }
+  function select(id,choices,value,onChange){
+    const control=el(id);
+    for(const [key,name] of choices)control.add(new Option(name,key));
+    control.value=value;
+    control.onchange=()=>{onChange(control.value);session.remember();present();};
+  }
+  function reset(){
+    if(nav.active)return;
+    sim.reset(session.level,session.population);
+    nav.reset();
+    hud();checkpoint();present();
+  }
+  function pauseMenu(){
+    if(!playing||nav.open)return;
+    if(menu.open){menu.close();return;}
+    el('reset').disabled=el('vehicle').disabled=nav.active;
+    menu.showModal();
+    checkpoint();sync();
+  }
+  function toggle(code){
+    if(nav.active)return;
+    keys.clear();
+    if(explore.toggle(code)){
+      if(code==='KeyF')sound?.door(explore.state().mode==='drive');
+      sim.step(0,keys);
+      nav.update(0);
+      checkpoint();
+    }
+    hud();
+  }
+  const density=()=>sim.density(session.level,session.population);
+  select('population',profiles.slice(0,4).map((p,i)=>[i,p.name]),session.level,v=>{session.level=+v;density();});
+  for(const key of ['people','cars']){
+    select(key,[['','Según nivel'],...profiles.slice(0,4).map(p=>[p[key],p[key]])],session.population[key]??'',v=>{
+      session.population[key]=v?Number(v):undefined;
+      density();
+    });
+  }
+  select('vehicle',Object.entries(vehicles),settings.vehicle,v=>{
+    checkpoint();
+    const url=new URL(location.href);
+    url.searchParams.set('vehicle',v);
+    location.replace(url);
+  });
+  select('resolution',[],session.height,v=>{session.height=+v;resize();});
+  select('cap',[],session.cap,v=>{session.cap=+v;});
+  select('weather',[],settings.storm?'rain':session.weather,v=>{
+    settings.storm=v==='rain';
+    settings.wet=v!=='clear';
+    engine.wet(settings.wet);
+    engine.style(settings);
+    updateTime(settings.hour);
+  });
+  for(const [key,name] of Object.entries(effects)){
+    const button=document.createElement('button');
+    button.textContent=name;
+    button.ariaPressed=String(settings[key]);
+    button.onclick=()=>{
+      settings[key]=!settings[key];
+      button.ariaPressed=String(settings[key]);
+      if(key==='planar')engine.planar(settings.planar);
+      else engine.style(settings);
+      session.remember();present();
+    };
+    el('effects').append(button);
+  }
+  el('hour').oninput=()=>{updateTime(Number(el('hour').value)/60);present();};
+  el('night').onclick=()=>updateTime(settings.night?12:22);
+  el('camera').onclick=()=>toggle('KeyC');
+  el('reset').onclick=()=>{reset();menu.close();};
+  el('menu').onclick=pauseMenu;
+  el('resume').onclick=()=>menu.close();
+  menu.onclose=()=>{checkpoint();sync();world.focus();};
+  addEventListener('keydown',e=>{
+    if(!playing||menu.open||e.ctrlKey||e.altKey||e.metaKey)return;
+    if(nav.key(e)){keys.clear();return;}
+    if(e.target.matches('input,select')||e.repeat)return;
+    if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();pauseMenu();return;}
+    if(e.code==='KeyF'||e.code==='KeyC')toggle(e.code);
+    if(e.code==='KeyR')reset();
+    if(e.code==='KeyN')el('night').click();
+    if(e.code==='KeyV')document.body.classList.toggle('clean');
+    if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
+    keys.add(e.code);
+  });
+  addEventListener('keyup',e=>keys.delete(e.code));
+  addEventListener('blur',()=>keys.clear());
+  addEventListener('resize',()=>{resize();if(paused())present();});
+  addEventListener('pagehide',checkpoint);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint();sync();});
+
+  resize();
+  updateTime(settings.hour);
+  engine.setPose(explore.pose());
+  el('status').textContent='Preparando la primera vista…';
+  await engine.present();
+  hud();
+  const continuing=!!save.saved;
+  el('start').disabled=false;
+  el('start').textContent=continuing?'Continuar':'Jugar';
+  el('status').textContent=continuing?'Tu partida en Buceo':'WASD o flechas para conducir · Esc para configurar';
+  el('fresh').hidden=!continuing;
+  el('fresh').onclick=()=>{save.clear();location.reload();};
+  el('start').onclick=()=>{
+    playing=true;
+    el('loading').remove();
+    document.body.classList.remove('starting');
+    drive.car.mesh.visible=true;
+    sync();checkpoint();
+    world.focus();
+  };
+  el('start').focus();
+  if(test){
+    window.study={view:sim.view,stats:sim.stats,observer:explore.state,
+      async keyframe(dt){if(!paused())advance(dt);present();hud();return sim.stats();}};
+    window.ready=true;
+  }
+}
