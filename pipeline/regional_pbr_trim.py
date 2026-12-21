@@ -2,11 +2,45 @@
 import numpy as np
 
 
+def inset(front, quad, kind, metal, stone, x, y, w, h):
+    """Keep the trim inside the reveal and in front of the original mullion."""
+    top = y+h
+    if kind in ("fanlight", "transom", "panel"):
+        bar = top-.31
+        front(metal, x+.05, bar, w-.10, .044, -.045, .029)
+        if kind == "fanlight":
+            for scale in (-.34, -.17, .17, .34):
+                # The packer derives unit normals from perpendicular quad axes.
+                dx, dy = scale*w, .21
+                strip = .022/np.hypot(dx, dy)
+                quad(metal, (x+w/2-dy*strip/2, bar+.044+dx*strip/2, -.059),
+                     (dy*strip,-dx*strip,0), (dx,dy,0))
+        if kind == "panel":
+            front(stone, x+.06, bar+.05, w-.12, .20, -.051, .022)
+            front(metal, x+.10, bar+.08, w-.20, .14, -.026, .025)
+    elif kind == "stepped":
+        for level in range(3):
+            offset = .03 + level*w*.115
+            front(stone, x+offset, top-.075*(level+1), w-2*offset, .075,
+                  -.015-.015*level, .07-.015*level)
+    elif kind in ("steel", "divided"):
+        for ratio in (.33, .66):
+            front(metal, x+.05, y+ratio*h, w-.10, .027, -.062)
+        if kind == "steel":
+            for ratio in (.25, .75):
+                front(metal, x+w*ratio-.013, y+.05, .026, h-.10, -.068)
+    elif kind == "fin":
+        for offset in (.055, w-.105):
+            front(stone, x+offset, y+.06, .05, h-.12, .012, .076)
+
+
 def fittings(front, quad, opening, design, x, y, w, h, substrate):
     accent = design["accentSRGB"]
     metal = ("metal", accent)
     stone = ("concrete", [.78,.75,.67])
     feature = opening.get("feature")
+    if "inset" in opening:
+        inset(front, quad, opening["inset"], metal, stone, x, y, w, h)
 
     def bar(x0, y0, width, height, start, end):
         front(metal, x0, y0, width, height, end, end-start)

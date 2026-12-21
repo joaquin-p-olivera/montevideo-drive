@@ -9,6 +9,8 @@ sector, scores masked buildings and exports two sample sectors at both LODs.
 The artifact is `regional-facade-completion`. Neither step modifies the
 certified world, the photo queue, observation confidence or web assets.
 
+See [neighborhood architecture](regional-neighborhoods.md) for the optional local details, spatial lookup and matched preview comparison.
+
 ## Inspect complementary sources
 
 Enable `live_sources` to create a separate `regional-source-review` artifact.

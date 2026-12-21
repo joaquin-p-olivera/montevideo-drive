@@ -70,16 +70,21 @@ def relocate(walls, access):
     return False
 
 
-def decorate(wall, zone, shop):
+def decorate(wall, zone, shop, *, treatment=None):
     """Assign deterministic features by building and bay. Keep the far proxy simple."""
     bid = wall["buildingId"]
     width, height = wall["sizeM"]
     courses, balconies, shutters, palette = PROFILES[zone]
+    iron = .58 if zone == "ciudad-vieja" else .24
+    if treatment:
+        zone, courses, iron = treatment.trim, treatment.cornices, treatment.iron
+        balconies, shutters = treatment.balcony, treatment.shutter
+        palette = [[round(v/255, 4) for v in bytes.fromhex(code)] for code in treatment.palette]
     accent = palette[int(fraction(bid, "paint")*len(palette))]
     p, u = np.asarray(wall["baseLocal"]), np.asarray(wall["right"])
     wall["architecture"] = {"profile": zone, "source": "procedural", "accentSRGB": accent,
-                            "balustrade": "iron" if fraction(bid, "rail") < (.58 if zone == "ciudad-vieja" else .24)
-                            else "parapet", "corniceCourses": courses, "shopBasis": "parcel-permit" if shop else None,
+                            "balustrade": "iron" if fraction(bid, "rail") < iron else "parapet",
+                            "corniceCourses": courses, "shopBasis": "parcel-permit" if shop else None,
                             "cutLocal": [v.tolist() for v in (p, p+width*u, p+width*u+height*UP, p+height*UP)]}
     rows = wall["openings"]
     for index, o in enumerate(rows):
@@ -93,11 +98,15 @@ def decorate(wall, zone, shop):
         if y < 1 and shop and height > 3.3:
             feature = "shopfront"
         elif y < 1:
-            feature = "grille"
+            if not treatment or fraction(bid, "grilles") < treatment.grille:
+                feature = "grille"
+            elif fraction(bid, "blinds") < shutters:
+                feature = "shutter"
         elif y < 18 and min(x, width-x-w) >= .24 and fraction(bid, "stack", round(x, 1)) < balconies:
             feature = "balcony"
         elif y < 24 and fraction(wall["wallId"], index, "shutter") < shutters:
             feature = "shutter"
+        if feature == "shutter":
             o["closedFraction"] = round(.24+.49*fraction(bid, index, "drop"), 3)
         if feature in ("shopfront", "balcony"):
             # Lower the detailed opening to a display plinth or balcony threshold.
@@ -106,6 +115,8 @@ def decorate(wall, zone, shop):
             if any(conflicts(rect, other.get("nearRectM", other["rectM"])) for other in rows if other is not o):
                 continue
             o["nearRectM"] = rect
+        if treatment and feature not in ("shopfront", "shutter") and y < 12 and w >= .7 and h >= 1:
+            o["inset"] = treatment.inset
         if feature:
             o["feature"] = feature
     if shop and not any(o.get("feature") == "shopfront" for o in rows):

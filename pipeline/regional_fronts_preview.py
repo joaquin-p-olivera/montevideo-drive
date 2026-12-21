@@ -13,6 +13,7 @@ import regional_completion as completion
 from regional_completion import common_heights
 import regional_facades
 import regional_mapillary
+import regional_neighborhoods as neighborhoods
 import regional_pbr
 import regional_pbr_context as context
 import regional_pbr_details as details
@@ -54,7 +55,7 @@ def modules(row, origin, building, estimates=None):
     return walls
 
 
-def prepare(tiles, buildings, municipal):
+def prepare(tiles, buildings, municipal, plans=None):
     hints = {}
     if municipal:
         parcels = {k: str(r["parcel"]) if r["parcel"] else None for k, (r, _) in buildings.items()}
@@ -66,21 +67,30 @@ def prepare(tiles, buildings, municipal):
             groups.setdefault(wall["buildingId"], []).append(wall)
         for bid, walls in groups.items():
             row = hints.get(bid, {})
+            plan = plans[bid] if plans is not None else None
+            treatment = neighborhoods.TREATMENTS[plan["typology"]] if plan else None
+            if plan:
+                stats["typology-"+plan["typology"]] += 1
             stats["buildings"] += 1
             stats["municipalEntries"] += details.relocate(walls, row.get("access"))
             shop = next((w for w in walls if w["sizeM"][1] > 3.3 and any(
                 o["kind"] == "window" and o["status"] == "procedural" and o["rectM"][1] < 1.
                 for o in w["openings"])), None) if row.get("commercePermit") else None
             for wall in walls:
-                details.decorate(wall, details.ZONES.get(tile["id"], "neutral"), wall is shop)
-                plan = utilities.fit(wall, [], wall is walls[0], details.fraction)
-                plan["weathering"] = {"wear": round(.20+.65*details.fraction(bid, "age"), 3),
-                                      "baseSource": "procedural"}
-                wall["finish"] = plan
+                zone = "neutral" if treatment else details.ZONES.get(tile["id"], "neutral")
+                details.decorate(wall, zone, wall is shop, treatment=treatment)
+                if plan:
+                    wall["architecture"].update(plan)
+                finish = utilities.fit(wall, [], wall is walls[0], details.fraction)
+                finish["weathering"] = {"wear": round(.20+.65*details.fraction(bid, "age"), 3),
+                                        "baseSource": "procedural"}
+                wall["finish"] = finish
                 stats["walls"] += 1
                 stats[wall["appearanceSource"]+"Tint"] += 1
                 for o in wall["openings"]:
                     stats[o["status"]+"-"+o["kind"]] += 1
+                    if "inset" in o:
+                        stats["inset-"+o["inset"]] += 1
                     if "feature" in o:
                         stats["procedural-"+o["feature"]] += 1
     return dict(stats)
@@ -113,7 +123,7 @@ def select(folder, index, buildings, requested, limit, estimates=None):
     return selected
 
 
-def preview(root, revision, folder, out, requested=None, limit=None, municipal=False, estimates=None):
+def preview(root, revision, folder, out, requested=None, limit=None, municipal=False, estimates=None, architecture=None):
     require(not out.exists(), "Use a new output directory")
     regional_archive.verify_world(root, revision)
     index = read(folder/"index.json")
@@ -121,7 +131,8 @@ def preview(root, revision, folder, out, requested=None, limit=None, municipal=F
     require(index["worldRevision"] == revision and index["recipe"] == geometry_recipe(), "Stale front index")
     buildings = regional_facades.owned(read(root/"world.json"), root)
     tiles = select(folder, index, buildings, requested, limit, estimates)
-    stats = prepare(tiles, buildings, municipal)
+    report = neighborhoods.checked(architecture, index) if architecture else None
+    stats = prepare(tiles, buildings, municipal, report["buildings"] if report else None)
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         dest = Path(tmp)/"preview"
@@ -131,6 +142,8 @@ def preview(root, revision, folder, out, requested=None, limit=None, municipal=F
                   "indexRevision": index["revision"], "municipal": municipal,
                   "inspectionOnly": True, "stats": stats,
                   "tiles": [regional_pbr.export_tile(dest, t, t["walls"]) for t in tiles]}
+        if report:
+            result["architectureRevision"] = report["revision"]
         if estimates:
             result["completionRevision"] = completion.manifest(estimates, index)["revision"]
         result["revision"] = digest(encoded(result))
@@ -145,10 +158,12 @@ if __name__ == "__main__":
         parser.add_argument("--"+name, type=Path, required=True)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--estimates", type=Path, help="Matching detached procedural layer")
+    parser.add_argument("--architecture", type=Path, help="Matching neighborhood architecture report")
     parser.add_argument("--tile", action="append")
     parser.add_argument("--limit", type=int, help="Maximum owner buildings per sector")
     parser.add_argument("--municipal", action="store_true")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    result = preview(args.world, args.revision, args.index, args.out, args.tile, args.limit, args.municipal, args.estimates)
+    result = preview(args.world, args.revision, args.index, args.out, args.tile, args.limit, args.municipal,
+                     args.estimates, args.architecture)
     logging.info("Preview %s: %s", [t["id"] for t in result["tiles"]], result["stats"])
