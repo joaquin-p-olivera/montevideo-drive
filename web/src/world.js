@@ -5,6 +5,7 @@ import { duneCover, promenadeEdge } from './coastal-cover.js';
 import { shoreField, seaGrid, coastalWater, scheduleSea, softenBeach } from './shore.js';
 import { roadWear } from './road-wear.js';
 import { pavementFinish } from './pavement.js';
+import { balconySupport } from './balcony-support.js';
 import { ramblaCorner } from './rambla-corner.js';
 import { loadTiled } from './exterior.js';
 // Static world: terrain, buildings with procedural facades, streets, sea, surrounding filler city.
@@ -1379,6 +1380,7 @@ function towerOutlineSegments(city) {
 
 export function buildBalconies(city, residential) {
   const segs = towerOutlineSegments(city);
+  const support = balconySupport(city.arrays, segs);
   const corner = ramblaCorner(city);
   const slabs = [],
     DEPTH = 1.1,
@@ -1395,13 +1397,19 @@ export function buildBalconies(city, residential) {
     const everyOther = seed > 0.7;
     for (let z = base + gh + fh, k = 0; z < base + height - 2.5; z += fh, k++) {
       if (everyOther && k % 2) continue;
-      slabs.push({
-        cx: (s.ax + s.bx) / 2 + (s.nx * DEPTH) / 2,
-        cy: (s.ay + s.by) / 2 + (s.ny * DEPTH) / 2,
-        z: z - 0.09,
-        len,
-        angle: Math.atan2(s.nx, -s.ny),
-      });
+      // Keep the same minimum run as towerOutlineSegments. Cut back the
+      // slab and railing together if this floor has a shorter footprint.
+      for (const [start, end] of support(s, z - 0.09)) {
+        if (end - start < 2.5) continue;
+        const mid = (start + end) / (2 * len);
+        slabs.push({
+          cx: s.ax + mid * (s.bx - s.ax) + (s.nx * DEPTH) / 2,
+          cy: s.ay + mid * (s.by - s.ay) + (s.ny * DEPTH) / 2,
+          z: z - 0.09,
+          len: end - start,
+          angle: Math.atan2(s.nx, -s.ny),
+        });
+      }
     }
   }
   const slabGeo = new THREE.BoxGeometry(1, 0.18, DEPTH);
