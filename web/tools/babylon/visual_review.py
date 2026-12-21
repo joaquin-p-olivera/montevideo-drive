@@ -10,7 +10,7 @@ from PIL import ImageDraw
 
 from films import RATE, MINT, SMALL, label, writer
 from integral_films import HD, FULL, picture
-from migration import cameras, CONDITIONS
+from migration import cameras, CONDITIONS, STREETSCAPE
 from migration_films import NAMES
 
 ENGINES = ('three', 'before', 'after')
@@ -30,8 +30,8 @@ def title(key):
     return VIEWS[key]+'   /   '+condition
 
 
-def sources(root, key, motion=False):
-    expected = cameras(motion)[key if motion else key.split('-')[-1]]
+def sources(root, key, motion=False, streetscape=False):
+    expected = STREETSCAPE[key][1] if streetscape else cameras(motion)[key if motion else key.split('-')[-1]]
     size = HD if motion else FULL
     paths = [root/'before/three'/key, root/'before/babylon'/key, root/'after/babylon'/key]
     for i, path in enumerate(paths):
@@ -44,13 +44,13 @@ def sources(root, key, motion=False):
     return paths
 
 
-def album(root, output):
+def album(root, output, streetscape=False):
     template = Path(__file__).with_name('migration.html').read_text()
     rows, inline = [], []
     with ZipFile(output/'Buceo-1080p.zip', 'w') as bundle:
-        for key in VIEWS:
+        for key in (STREETSCAPE if streetscape else VIEWS):
             files, embedded = [], []
-            for name, path in zip(ENGINES, sources(root, key)):
+            for name, path in zip(ENGINES, sources(root, key, streetscape=streetscape)):
                 image = path.with_suffix('.jpg')
                 picture(image, FULL)
                 files.append(name+'/'+image.name)
@@ -58,7 +58,7 @@ def album(root, output):
                 bundle.write(path.with_suffix('.json'), name+'/'+key+'.json')
                 embedded.append('data:image/jpeg;base64,'+b64encode(image.read_bytes()).decode())
             for row, values in [(rows, files), (inline, embedded)]:
-                row.append([title(key), values[1], values[2], values[0]])
+                row.append([STREETSCAPE[key][0] if streetscape else title(key), values[1], values[2], values[0]])
         bundle.writestr('index.html', template.replace('SCENES_HERE', json.dumps(rows)))
     (output/'Buceo-comparador.html').write_text(template.replace('SCENES_HERE', json.dumps(inline)))
 
@@ -101,9 +101,18 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('root', type=Path)
     parser.add_argument('output', type=Path)
-    parser.add_argument('--only', choices=['album', *TRACKS])
+    parser.add_argument('--only', choices=['album', 'streetscape', *TRACKS])
     args = parser.parse_args()
     args.output.mkdir(exist_ok=True, parents=True)
+    if args.only == 'streetscape':
+        album(args.root,args.output,True)
+        with writer(args.output/'Buceo-streetscape-720p.mp4') as write:
+            for key,(caption,_) in STREETSCAPE.items():
+                paths=sources(args.root,key,streetscape=True)
+                frames=[picture(p.with_suffix('.jpg'),FULL) for p in paths]
+                sweep(write,frames,caption)
+            label(frames[-1],'© Intendencia de Montevideo · © OpenStreetMap y colaboradores, ODbL',y=654,font=SMALL)
+            write(frames[-1],2*RATE)
     if args.only in (None, 'album'):
         album(args.root, args.output)
     for route in TRACKS:
