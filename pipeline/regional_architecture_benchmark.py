@@ -64,7 +64,7 @@ def unlabeled():
     return [{k:v for k,v in p.items() if k not in ("family", "boxes", "split")} for p in catalog()]
 
 
-def details(sample, detections):
+def projected_boxes(sample, detections):
     # Compare to the existing annotations in the original pixel frame.
     matrix = homography(sample["size"], sample["corners"])
     predictions = []
@@ -73,6 +73,11 @@ def details(sample, detections):
         quad = project(matrix, [(x,y), (r,y), (r,b), (x,b)])
         predictions.append((kind, score, [*quad.min(axis=0), *quad.max(axis=0)]))
     targets = {key: [(x,y,r-x,b-y) for x,y,r,b in boxes] for key, boxes in sample["boxes"].items()}
+    return targets, predictions
+
+
+def details(sample, detections):
+    targets, predictions = projected_boxes(sample, detections)
     return compare(targets, predictions, classes=dino.PROMPTS)
 
 
