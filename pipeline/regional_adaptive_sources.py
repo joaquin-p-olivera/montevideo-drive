@@ -18,6 +18,7 @@ COMMONS = "https://commons.wikimedia.org/w/api.php"
 PANORAMAX = "https://api.panoramax.xyz/api/search"
 AGENT = "MontevideoDriveFacadeResearch/1.0 (https://github.com/joaquin-p-olivera/montevideo-drive)"
 LIMIT = 50
+LABELS = {"CC-BY-SA-3.0", "CC-BY-SA-4.0", "CC-BY-4.0", "CC0-1.0", "PUBLIC-DOMAIN"}
 
 
 def fetch(endpoint, **params):
@@ -36,7 +37,7 @@ def inside(bounds, lon, lat):
     return w <= x <= e and s <= y <= n
 
 
-def commons(bounds, bbox):
+def commons(bounds, bbox, *, references=False):
     w, s, e, n = bbox
     result = fetch(COMMONS, action="query", list="geosearch", gsnamespace=6,
                    gsbbox=f"{n}|{w}|{s}|{e}", gslimit=LIMIT, format="json")
@@ -55,10 +56,10 @@ def commons(bounds, bbox):
             license_name = extra.get("LicenseShortName", {}).get("value", "unknown")
             heading = tags.get("GPSImgDirection", extra.get("GPSImgDirection", {}).get("value"))
             photos[key] = (license_name, heading)
-    return summary(photos, len(rows) >= LIMIT or "continue" in result, len(ids)-len(photos))
+    return summary(photos, len(rows) >= LIMIT or "continue" in result, len(ids)-len(photos), references)
 
 
-def panoramax(bounds, bbox):
+def panoramax(bounds, bbox, *, references=False):
     result = fetch(PANORAMAX, bbox=",".join(map(str, bbox)), limit=LIMIT)
     rows = result["features"]
     photos = {}
@@ -69,18 +70,27 @@ def panoramax(bounds, bbox):
             props = item["properties"]
             photos[item["id"]] = (props.get("license"), props.get("view:azimuth"))
     more = any(link.get("rel") == "next" for link in result["links"])
-    return summary(photos, len(rows) >= LIMIT or more, 0)
+    return summary(photos, len(rows) >= LIMIT or more, 0, references)
 
 
-def summary(photos, capped, ignored):
+def summary(photos, capped, ignored, references=False):
     # Provider labels are hints, never a rights or camera clearance.
     licenses = Counter()
-    for label, _ in photos.values():
+    records = []
+    for key, (label, heading) in photos.items():
         label = (label or "unknown").upper().replace(" ", "-")
-        licenses[label if label in {"CC-BY-SA-3.0", "CC-BY-SA-4.0", "CC-BY-4.0", "CC0-1.0",
-                                    "PUBLIC-DOMAIN"} else "otherOrUnknown"] += 1
-    return {"status":"capped" if capped else "ok", "photos":len(photos), "otherFiles":ignored,
+        tag = label if label in LABELS else "otherOrUnknown"
+        licenses[tag] += 1
+        if references:
+            identifier = str(key)
+            require(identifier and len(identifier) <= 128 and identifier.isascii()
+                    and identifier.replace("-", "").replace("_", "").isalnum(), "Invalid catalog identifier")
+            records.append(dict(id=identifier, licenseLabel=tag, headingTag=heading not in (None, "")))
+    result = {"status":"capped" if capped else "ok", "photos":len(photos), "otherFiles":ignored,
             "headingTags":sum(angle not in (None, "") for _,angle in photos.values()), "labels":licenses}
+    if references:
+        result["references"] = sorted(records, key=lambda r: r["id"])
+    return result
 
 
 def audit(sid):

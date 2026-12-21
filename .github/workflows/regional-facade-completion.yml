@@ -1,0 +1,109 @@
+name: Regional facade completion
+on:
+  pull_request:
+    paths:
+      - 'pipeline/regional_completion*.py'
+      - pipeline/regional_fronts_preview.py
+      - pipeline/regional_adaptive_sources.py
+      - 'pipeline/completion_tests/**'
+      - .github/workflows/regional-facade-completion.yml
+  workflow_dispatch:
+    inputs:
+      baseline_run:
+        description: Certified world backup run
+        default: '49711799667'
+        required: true
+      revision:
+        description: Certified world revision
+        default: 'adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab'
+        required: true
+      input_run:
+        description: Recovery run with matching regional street fronts and gaps
+        default: '50851294792'
+        required: true
+      live_sources:
+        description: Query public catalogs for flagged sectors on main
+        type: boolean
+        default: false
+      resume:
+        description: Optional previous source review run for this same survey
+permissions:
+  contents: read
+  actions: read
+env:
+  PYTHONPATH: pipeline
+  OPENBLAS_NUM_THREADS: '1'
+  BASELINE: ${{ inputs.baseline_run || '49711799667' }}
+  REVISION: ${{ inputs.revision || 'adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab' }}
+  INDEX_RUN: ${{ inputs.input_run || '50851294792' }}
+  PRIOR: ''
+jobs:
+  completion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Offline regression tests
+        run: |
+          python -m pip install numpy scipy shapely pyproj geopandas rasterio pillow
+          python -m unittest discover -s pipeline/completion_tests -v
+          python -m unittest discover -s pipeline/fronts_tests
+      - name: Check retained fixtures
+        id: fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            for pair in "$BASELINE:certified-world-backup" "$INDEX_RUN:regional-street-fronts"; do
+              available=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${pair%:*}/artifacts?per_page=100" \
+                --jq "any(.artifacts[]; .name==\"${pair#*:}\" and .expired==false)")
+              if [[ "$available" != true ]]; then
+                echo "::warning::Expired fixture $pair. Only offline tests ran."
+                exit 0
+              fi
+            done
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/photo-inputs
+        if: steps.fixture.outputs.ready == 'true'
+        with:
+          token: ${{ github.token }}
+      - name: Check reproducibility, mask measured buildings and export PBR samples
+        if: steps.fixture.outputs.ready == 'true'
+        run: |
+          python pipeline/regional_completion.py --index data/seed/index --out data/completion
+          python pipeline/regional_completion.py --index data/seed/index --out data/replay
+          diff -qr data/completion data/replay
+          python pipeline/regional_completion_check.py --index data/seed/index --estimates data/completion | tee data/quality.json
+          python pipeline/regional_fronts_preview.py --world data/world --revision "$REVISION" \
+            --index data/seed/index --estimates data/completion --out data/preview
+      - uses: actions/upload-artifact@v4
+        if: steps.fixture.outputs.ready == 'true'
+        with:
+          name: regional-facade-completion
+          path: |
+            data/completion
+            data/quality.json
+            data/preview
+          if-no-files-found: error
+      - uses: actions/download-artifact@v4
+        if: inputs.live_sources && github.ref == 'refs/heads/main' && inputs.resume != ''
+        with:
+          name: regional-source-review
+          run-id: ${{ inputs.resume }}
+          github-token: ${{ github.token }}
+          path: data/catalog
+      - name: Review flagged catalog areas
+        if: inputs.live_sources && github.ref == 'refs/heads/main'
+        run: python pipeline/regional_completion_sources.py --seed data/seed --out data/catalog
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.live_sources && github.ref == 'refs/heads/main'
+        with:
+          name: regional-source-review
+          path: data/catalog
+          if-no-files-found: warn
