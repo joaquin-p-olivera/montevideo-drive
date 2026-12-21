@@ -37,3 +37,6 @@ web/public/cobertura/
 /web/public/escena.html
 /web/public/escena.js
 /web/public/rivera-gpu.js
+
+# Standalone Centro inspection page
+/web/public/centro/lote-1/index.html
