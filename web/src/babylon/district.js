@@ -1,3 +1,5 @@
+import {mappedFronts} from './mapped-fronts.js';
+import {vehicleShape} from './vehicles.js';
 import {coastalTerrain,coastBodies} from './terrain.js';
 import {beachAccess} from '../beach.js';
 import {buildParador,buildRamblaWall} from '../rambla.js';
@@ -241,8 +243,9 @@ function contactMask({contact,axles}){
 }
 
 async function car(add,ground,enhanced,pilot){
-  const gltf=await new GLTFLoader().loadAsync('./models/buceo/sedan-player.glb');
-  const model=unpackCar(gltf.scene,'sedan',!!pilot);
+  const shape=vehicleShape(pilot?.vehicle);
+  const gltf=await new GLTFLoader().loadAsync('./models/buceo/'+shape+'-player.glb');
+  const model=unpackCar(gltf.scene,shape,!!pilot);
   const [dx,,dz]=roadPoint(2,1.65,0);
   const x=origin[0]+dx,y=-origin[2]-dz;
   const {pitch,roll,z}=wheelPose(ground,x,y,.559,model.axles);
@@ -252,11 +255,11 @@ async function car(add,ground,enhanced,pilot){
     // Keep the car in model space. Its parent and four hubs move independently.
     m.makeTranslation(...origin);
     add('wheel',model.running.wheel,m);
-    pilot.start={x,y,heading:.559,axles:model.axles,radius:model.running.radius};
+    pilot.start={shape,x,y,heading:.559,axles:model.axles,radius:model.running.radius};
   }
   for(const key of ['paint','body','front','rear','glass'])add('car-'+key,model[key],m);
   add('contact',model.contact,m,white,contactMask(model));
-  if(enhanced)sedan(model,add,m,!!pilot);
+  if(enhanced)sedan(model,add,m,!!pilot,shape);
   const atlas={};
   preparePlates(atlas);
   const uv=model.plate.attributes.uv;
@@ -285,7 +288,9 @@ export async function district(enhanced=false,pilot=null){
     coast.push(...beachAccess(city,ground),...buildRamblaWall(city.rambla,ground),...buildParador(ground));
     city.coastBodies=coastBodies(coast);
     pilot.palms=riveraPalms(details,ground,props.palms);
+    const surveyed=await mappedFronts(city,ground,details,props,add);
     pilot.facades=pilot.neighborhood(city,ground,details,add,Infinity,true);
+    Object.assign(pilot.facades,surveyed);
   }else if(pilot)pilot.facades=pilot.neighborhood(city,ground,details,add,280);
   cityLayers(solanoWalk(city,ground),ground,add,enhanced,pilot);
   const signals=new TrafficLights(props.lights,city.arrays,ground);

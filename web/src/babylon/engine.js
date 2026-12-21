@@ -1,3 +1,4 @@
+import {createExplore} from './explore.js';
 import {finishFacade} from './facade-pbr.js';
 import {finishGround} from './ground.js';
 import {installHero} from './hero.js';
@@ -67,7 +68,7 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={})
   const roads=[],tiles=[],materials=new Map();
   if(pilot){
     pilot.rig=pilot.createRig(scene,pilot,texture);
-    pilot.actors=await pilot.createActors(scene,pilot.city,pilot.ground,pilot.props,pilot.signals,integral);
+    pilot.actors=await pilot.createActors(scene,pilot.city,pilot.ground,pilot.props,pilot.signals,integral,pilot.start.shape);
     pilot.drive.setVehicles(pilot.actors.vehicles);
     for(const mesh of scene.meshes){
       if(!['More Buceo panels','npc-contact','npc-lamp'].includes(mesh.name))shadow.addShadowCaster(mesh);
@@ -136,7 +137,7 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={})
     }
     if(s.alpha){mat.albedoTexture.hasAlpha=true;mat.transparencyMode=1;mat.alphaCutOff=.36;}
     if(integral){
-      finishFacade(mat,g.kind,texture);
+      finishFacade(mat,g.kind,texture,g.map);
       await finishGround(mat,g.kind,texture);
       if(g.kind==='sea'){
         mat.albedoColor.set(.055,.156,.19);
@@ -169,6 +170,10 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={})
     shadow.bias=.00011;
     shadow.filteringQuality=ShadowGenerator.QUALITY_MEDIUM;
     scene.environmentIntensity=.82;
+    if(integral){
+      pilot.scene=scene;
+      pilot.explore=createExplore({scene,drive:pilot.drive,ground:pilot.ground,city:pilot.city,canvas,shadow});
+    }
     pilot.view=pilot.visibility(scene,tiles,shadow,pilot.mirror,integral);
     pilot.light=light;
     pilot.update(0);
@@ -207,6 +212,7 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={})
     engine.endFrame();
   }
   return {
+    hour:h=>pilot.sky?.hour(h),
     gpu(value){
       if(!engine.getCaps().timerQuery)return null;
       engine.captureGPUFrameTime(value);
