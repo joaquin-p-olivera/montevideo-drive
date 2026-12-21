@@ -9,11 +9,29 @@ const START = [95.4, -54.6];           // outer edge of the rambla sidewalk, loc
 const DIR = [0.491, -0.871];           // towards the beach, square to the rambla
 const WIDTH = 5.4, PATH = 8.6, RUN = 7.4, RISE = 0.17;
 
-// The rambla parapet opens where the path leaves the promenade.
-export function inBeachGap(x, y) {
-  const dx = x - START[0], dy = y - START[1];
-  const t = dx * DIR[0] + dy * DIR[1], o = dx * -DIR[1] + dy * DIR[0];
-  return t > -3 && t < PATH + 1 && Math.abs(o) < WIDTH / 2 + 0.3;
+// Clip each IM segment against the entrance in path coordinates. A single
+// segment may span the entire opening with neither endpoint nor midpoint in it.
+export function parapetSegments(a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  let enter = 0, exit = 1;
+  const half = WIDTH / 2 + 0.3;
+  for (const [ux, uy, lo, hi] of [[...DIR, -3, PATH + 1], [-DIR[1], DIR[0], -half, half]]) {
+    const start = (a[0] - START[0]) * ux + (a[1] - START[1]) * uy;
+    const delta = dx * ux + dy * uy;
+    if (Math.abs(delta) < 1e-8) {
+      if (start <= lo || start >= hi) return [[a, b]];
+      continue;
+    }
+    const t0 = (lo - start) / delta, t1 = (hi - start) / delta;
+    enter = Math.max(enter, Math.min(t0, t1));
+    exit = Math.min(exit, Math.max(t0, t1));
+    if (enter >= exit) return [[a, b]];
+  }
+  const at = t => [a[0] + dx * t, a[1] + dy * t];
+  const kept = [];
+  if (enter > 0) kept.push([a, at(enter)]);
+  if (exit < 1) kept.push([at(exit), b]);
+  return kept;
 }
 
 export function beachAccess(city, ground) {

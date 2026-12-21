@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {BufferAttribute,BufferGeometry,PlaneGeometry,Texture,TextureLoader} from 'three';
 import {decodeCity,Ground} from '../../src/data.js';
-import {beachAccess} from '../../src/beach.js';
+import {beachAccess,parapetSegments} from '../../src/beach.js';
 import {promenade} from '../../src/babylon/promenade.js';
-import {coastalTerrain} from '../../src/babylon/terrain.js';
+import {buildRamblaWall} from '../../src/rambla.js';
+import {coastalTerrain,coastBodies} from '../../src/babylon/terrain.js';
 
 const asset=name=>readFileSync(new URL('../../public/assets/'+name,import.meta.url),'utf8');
 const city=decodeCity(JSON.parse(asset('city.json')),asset('city.b64.txt'));
@@ -57,4 +58,32 @@ test('the overlap at the IM edge stays grassy under the wall and fades to bare s
   },rambla.edge);
   assert.deepEqual(ground.flags,flags);
   assert.ok(edge>0&&mixed>0&&sand>0,JSON.stringify({edge,mixed,sand}));
+});
+
+test('the parapet and its colliders leave the beach entrance open on the long IM edge',t=>{
+  t.mock.method(TextureLoader.prototype,'load',()=>new Texture());
+  const ground=new Ground(city);
+  const [wall,cap]=buildRamblaWall(rambla,ground);
+  assert.equal(wall.count,cap.count);
+  const bodies=coastBodies([wall]);
+  function blocked(offset){
+    const x=95.4+.871*offset,y=-54.6+.491*offset;
+    return bodies.some(b=>{
+      const dx=x-b.x,dy=y-b.y,c=Math.cos(b.heading),s=Math.sin(b.heading);
+      return Math.abs(dx*c+dy*s)<=b.half&&Math.abs(dy*c-dx*s)<=b.width+.35;
+    });
+  }
+  for(let i=-27;i<=27;i++)assert.equal(blocked(i/10),false);
+  assert.ok(blocked(-3.4)&&blocked(3.4));
+});
+
+test('parapet clips partial, reversed and interior segments but leaves distant edges intact',()=>{
+  const a=[95.4,-54.6],b=[104.11,-49.69],c=[113,-30];
+  assert.deepEqual(parapetSegments(a,[96,-54]),[]);
+  assert.deepEqual(parapetSegments(b,c),[[b,c]]);
+  const [[cut,end]]=parapetSegments(a,b);
+  assert.deepEqual(end,b);
+  assert.ok(Math.abs(Math.hypot(cut[0]-a[0],cut[1]-a[1])-3)<.01);
+  assert.deepEqual(parapetSegments(b,a).flat().map(v=>v.map(x=>x.toFixed(5))),
+    [b,cut].map(v=>v.map(x=>x.toFixed(5))));
 });
