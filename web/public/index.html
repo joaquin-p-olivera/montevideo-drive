@@ -87,7 +87,7 @@
   <span id="loading-text">Cargando…</span>
   <button id="play" disabled>Cargando…</button>
   <div><button id="new-game" hidden>Empezar de nuevo</button></div>
-  <a id="webgpu" href="./babylon.html?renderer=integral">Probar conducción en Babylon WebGPU · Buceo</a>
+  <a id="webgpu" href="./play.html">Abrir Babylon WebGPU</a>
   <a id="coverage" href="./cobertura/">Mapa de cobertura de Buceo →</a>
   <small>Vías © <a href="https://www.openstreetmap.org/copyright" style="color:inherit">OpenStreetMap</a> y sus colaboradores · ODbL</small>
   <div id="controls">
@@ -153,6 +153,6 @@
 <div id="interaction" class="panel"></div>
 <div id="mapbox" class="panel"><canvas id="minimap" width="200" height="440"></canvas></div>
 <script>window.BUILD_ID = "dev";</script>
-<script src="./app.js?v=dev"></script>
+<script type="module" src="./launch.mjs" data-legacy="./app.js?v=dev"></script>
 </body>
 </html>

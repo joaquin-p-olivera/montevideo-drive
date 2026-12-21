@@ -16,7 +16,7 @@ def check(browser, base, mobile, root):
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     # Isolate the map from the 3D renderer.
     page.route("**/app.js*", lambda route: route.fulfill(body=""))
-    page.goto(base)
+    page.goto(base + "?renderer=three")
     page.locator("#coverage").click(timeout=4000)
     assert page.url == base + "cobertura/"
     page.wait_for_function("typeof unit === 'number'", timeout=4000)

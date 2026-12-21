@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Montevideo Drive · Buceo</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="./play.css">
+</head>
+<body class="starting">
+<canvas id="world" aria-label="Montevideo Drive"></canvas>
+<section id="loading">
+  <div class="intro">
+    <div class="eyebrow">MONTEVIDEO DRIVE &nbsp; / &nbsp; BUCEO</div>
+    <h1>Montevideo<span> Drive</span></h1>
+    <p id="status" role="status">Preparando la ciudad…</p>
+    <button id="start" disabled>Jugar</button>
+    <button id="fresh" hidden>Empezar de nuevo</button>
+    <div class="links"><a href="./cobertura/">Cobertura</a><a href="./?renderer=three">Versión WebGL</a></div>
+  </div>
+</section>
+<header id="top" class="hud">
+  <button id="menu" aria-haspopup="dialog">Menú &nbsp; Esc</button>
+  <button id="camera">Dron · C</button>
+  <button id="night">Noche · N</button>
+  <time id="clock"></time>
+  <div id="sound" hidden><button id="mute" aria-label="Silenciar"></button><input type="range" id="volume" min="0" max="100" aria-label="Volumen"></div>
+</header>
+<div id="speed" class="hud"><strong></strong><small></small></div>
+<div id="hint" class="hud"></div>
+<dialog id="options" aria-labelledby="heading">
+  <div class="eyebrow">BUCEO &nbsp; / &nbsp; WEBGPU</div>
+  <h2 id="heading">Partida en pausa</h2>
+  <div class="actions"><button id="resume">Continuar</button><button id="reset">Volver a Rivera</button></div>
+  <div class="fields">
+    <label>Vehículo<select id="vehicle"></select></label>
+    <label>Clima<select id="weather"><option value="clear">Despejado</option><option value="wet">Tras la lluvia</option><option value="rain">Lluvia</option></select></label>
+    <label class="wide">Hora local <output for="hour" id="hourLabel"></output><input type="range" min="0" max="1439" id="hour"></label>
+    <label>Detalle y distancia<select id="population"></select></label>
+    <label>Resolución máxima<select id="resolution"><option value="720">720p</option><option value="900">900p</option><option value="1080">1080p</option><option value="0">Tamaño de ventana</option></select></label>
+    <label>Fotogramas<select id="cap"><option value="30">30 FPS</option><option value="60">60 FPS</option><option value="0">Sin límite</option></select></label>
+    <label>Vehículos en tránsito<select id="cars"></select></label>
+    <label>Peatones<select id="people"></select></label>
+  </div>
+  <div id="effects"></div>
+  <p>WASD o flechas para moverte · Espacio frena · H bocina · F entrar o salir · C dron · Q y E altura · Arrastrá para mirar · M mapa · T taxi · K cancelar · V ocultar interfaz</p>
+  <p id="saveState" role="status"></p>
+  <div class="links"><a href="./?renderer=three">Jugar en WebGL</a><a href="./babylon.html?renderer=integral">Laboratorio</a><a href="./cobertura/">Cobertura</a></div>
+</dialog>
+<div id="credits">© Intendencia de Montevideo · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap y colaboradores</a> · ODbL</div>
+<script type="module">
+  import {gameURL} from './launch.mjs';
+  const fallback=error=>{
+    console.warn('WebGPU startup failed',error);
+    location.replace(gameURL(location,false));
+  };
+  if(!navigator.gpu)fallback('unavailable');
+  else import('./babylon/game.js?v=dev').then(m=>m.startGame()).catch(fallback);
+</script>
+</body></html>
