@@ -1,3 +1,4 @@
+import {distant} from './horizon.js';
 import {sectorCache} from './sectors.js';
 import {Mesh,VertexData} from '@babylonjs/core';
 
@@ -91,9 +92,8 @@ export function streaming(scene,sources,shadow,mirror){
     for(const tile of tiles){
       const d2=Math.max(0,tile.left-x,x-tile.right)**2+Math.max(0,tile.top-z,z-tile.bottom)**2;
       const {g,bytes}=tile;
-      // The dome is 275 m away. Cutting open water by the urban radius
-      // exposes rectangular tile edges against the sky from the Rambla.
-      const range=(g.kind==='sea'||g.kind==='sand')?285:reach[level];
+      const backdrop=distant(g.kind);
+      const range=backdrop?685:(g.kind==='sea'||g.kind==='sand')?285:reach[level];
       // A short prefetch ring ahead of reveal, plus hysteresis so backing
       // up or turning near a threshold doesn't churn the same GPU buffers.
       if(!tile.mesh){
@@ -108,10 +108,12 @@ export function streaming(scene,sources,shadow,mirror){
         release(tile);
         continue;
       }
-      const active=d2<=range**2;
+      // Stop drawing each shell as its detailed facade cell arrives.
+      const active=d2<=range**2&&(g.kind!=='distant-city'||d2>(reach[level]-18)**2);
       tile.mesh.setEnabled(active);
       if(!active)continue;
       activeTiles++;
+      if(backdrop)continue;
       if(d2<52**2&&!skipShadow.has(g.kind))casters.push(tile.mesh);
       if(d2<mirrorRange**2&&!skipReflection.has(g.kind))reflect.push(tile.mesh);
     }

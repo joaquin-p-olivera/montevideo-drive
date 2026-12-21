@@ -21,6 +21,7 @@ import {unpackCar} from '../coachwork.js';
 import {buildCables,buildFurniture} from '../furniture.js';
 import {TrafficLights} from '../traffic.js';
 import {buildLamps,buildTrees,pruneTrees} from '../props.js';
+import {distantCity} from './horizon.js';
 import {clouds} from './clouds.js';
 import {faceUp,buildBalconies} from '../world.js';
 import {preparePlates} from '../car-finishes.js';
@@ -345,7 +346,8 @@ export async function district(enhanced=false,pilot=null){
   }
   const vehicle=pilot?batcher():{add};
   const {center,down}=await car(vehicle.add,ground,enhanced,pilot);
-  const dome=new T.SphereGeometry(275,64,32);
+  if(pilot?.integral)distantCity(city,ground,add);
+  const dome=new T.SphereGeometry(pilot?.integral?810:275,64,32);
   add('sky',dome,new T.Matrix4().makeTranslation(...origin),white,clouds());
   const groups=finish();
   if(city.tiles)for(const kind of ['roof','mark']){

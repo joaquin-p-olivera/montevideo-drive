@@ -32,7 +32,7 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={},
   scene.useRightHandedSystem=true;
   const camera=new FreeCamera('eye',new Vector3(0,2,8),scene);
   camera.minZ=.14;
-  camera.maxZ=380;
+  camera.maxZ=integral?950:380;
   scene.activeCamera=camera;
   scene.fogMode=Scene.FOGMODE_EXP2;
   scene.fogDensity=.004;
@@ -114,6 +114,7 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={},
     mat.metallic=s.metallic;
     mat.roughness=s.roughness;
     mat.backFaceCulling=false;
+    if(g.kind==='distant-city')mat.zOffset=5;
     // Baked street albedo replaces the source scans entirely.
     if(s.map&&!(integral&&(s.street||g.kind==='sidewalk')))mat.albedoTexture=texture(s.map);
     // Elevation and frontage are measured in storeys and bays, beyond [0,1].

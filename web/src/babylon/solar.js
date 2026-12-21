@@ -25,5 +25,5 @@ export function solar(hour,storm=false){
     direction:[-x/n,-up/n,-z/n],
     sun:(.23*(1-day)+beam*(2.2+3.1*Math.max(0,y)))*(storm?.44:1),
     sky:mix(.19,.78,day)*(storm?.85:1),
-    density:storm?mix(.014,.0105,day):mix(.0086,.00445,day)+dusk*.001};
+    density:storm?mix(.014,.0105,day):mix(.0068,.00242,day)+dusk*.001};
 }

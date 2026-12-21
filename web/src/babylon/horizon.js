@@ -1,0 +1,39 @@
+import {BufferGeometry, BufferAttribute, Color, PlaneGeometry, SRGBColorSpace} from 'three';
+
+// Distant silhouettes use the actual wall survey, including setbacks. Keep
+// only tall buildings beyond the street envelope. No remote roof downloads,
+// fabricated towers, windows or additional collision bodies.
+export function distantCity(city, ground, add) {
+  const {wall_pos:p, wall_bld:ids} = city.arrays;
+  const position=[], colors=[], tint=new Color();
+  for (let i=0; i<ids.length; i+=3) {
+    const b=city.buildings[ids[i]];
+    if (b[1]<12) continue;
+    tint.setRGB(b[6], b[7], b[8], SRGBColorSpace);
+    for (let j=3*i; j<3*i+9; j+=3) {
+      const z=p[j+2];
+      position.push(p[j], z<=b[0]+.05 ? b[0]-2 : z, -p[j+1]);
+      colors.push(tint.r, tint.g, tint.b);
+    }
+  }
+  if (position.length) {
+    const shell=new BufferGeometry();
+    shell.setAttribute('position',new BufferAttribute(Float32Array.from(position),3));
+    shell.setAttribute('color',new BufferAttribute(Float32Array.from(colors),3));
+    shell.computeVertexNormals();
+    add('distant-city',shell);
+  }
+
+  // Lower the coarse surface below the near DTM to hide the change in pitch.
+  const {w,h}=ground;
+  const land=new PlaneGeometry(w,h,Math.ceil(w/10),Math.ceil(h/10)).rotateX(-Math.PI/2);
+  const vertices=land.attributes.position;
+  for(let i=0;i<vertices.count;i++){
+    vertices.setY(i,ground.heightAt(vertices.getX(i),-vertices.getZ(i))-.95);
+  }
+  land.computeVertexNormals();
+  add('distant-land',land);
+  add('open-water',new PlaneGeometry(w+1700,h+1700).rotateX(-Math.PI/2).translate(0,-.38,0));
+}
+
+export const distant = kind => kind==='distant-city'||kind==='distant-land'||kind==='open-water';
