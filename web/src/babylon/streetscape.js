@@ -1,3 +1,5 @@
+import {buildFurniture,buildMedians} from '../furniture.js';
+import {buildRoadSigns,resolveSigns} from '../road-signs.js';
 import {buildBalconies} from '../world.js';
 import {verdiWalls} from '../solano.js';
 import {retainingWalls} from '../retaining.js';
@@ -28,4 +30,24 @@ export function buildingLayers(city,ground,details){
       retainingSegments:walls[0]?.count??0,
     }
   };
+}
+
+// Keep the reviewed signs and the residual municipal points together so
+// a yield or rejected candidate cannot also produce a procedural stop.
+export function streetLayers(props,ground){
+  const {furniture,posts}=resolveSigns(props.furniture);
+  const parts=[...buildFurniture(furniture),...buildRoadSigns(ground,posts)];
+  for(const mesh of parts){
+    if(mesh.name==='road-signs'||mesh.name==='stop-plates'||mesh.name==='street-name-plates')
+      mesh.userData.surface=mesh.name;
+  }
+  if(props.medians?.length){
+    const median=buildMedians(props.medians,ground);
+    median.userData.surface='median';
+    parts.push(median);
+  }
+  return {parts,stats:{
+    reviewedPosts:posts.length,stopSigns:furniture.stops.length,medians:props.medians?.length??0,
+    streetPlates:parts.find(m=>m.name==='street-name-plates')?.count??0
+  }};
 }

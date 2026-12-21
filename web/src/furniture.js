@@ -172,7 +172,9 @@ export function buildFurniture(furniture) {
         if (!gl_FrontFacing) diffuseColor = vec4(.31,.33,.34,1.);
       `);
     };
-    meshes.push(place(new THREE.InstancedMesh(face, faceMat, stops.length), stops, (s) => [s.x, s.y, s.z, s.heading + Math.PI]));
+    const plates=place(new THREE.InstancedMesh(face, faceMat, stops.length), stops, (s) => [s.x, s.y, s.z, s.heading + Math.PI]);
+    plates.name='stop-plates';
+    meshes.push(plates);
   }
   if (benches.length) {
     const wood = new THREE.MeshStandardMaterial({ color: 0x8a6142, roughness: 0.8 });

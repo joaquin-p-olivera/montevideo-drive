@@ -21,7 +21,7 @@ import {unpackCar} from '../coachwork.js';
 import {buildCables,buildFurniture} from '../furniture.js';
 import {TrafficLights} from '../traffic.js';
 import {buildLamps,buildTrees,pruneTrees} from '../props.js';
-import {buildingLayers} from './streetscape.js';
+import {buildingLayers,streetLayers} from './streetscape.js';
 import {distantCity} from './horizon.js';
 import {clouds} from './clouds.js';
 import {faceUp,buildBalconies} from '../world.js';
@@ -220,7 +220,7 @@ function survey(parts,add,enhanced,pilot){
       label==='Farmashop columns'?'columns':g.attributes.exposedGlass?'window':
       mat.transparent && mat.opacity<.6?'window':mat.metalness>.25?'metal':'paint');
     if(!mesh.isInstancedMesh){
-      add(category,g,mesh.matrix,mat.color||white,atlas?map:null,pilot?218:85);
+      add(category,g,mesh.matrix,mat.color||white,atlas||category==='median'?map:null,pilot?218:85);
       continue;
     }
     // Three applies aRow inside onBeforeCompile. Bake that selection into
@@ -331,7 +331,9 @@ export async function district(enhanced=false,pilot=null){
     ...(buildings?.parts??buildBalconies(city,verdiWalls(details)).children.filter(m=>m.isInstancedMesh)),
     ...(integral?coast:buildPalms(riveraPalms(details,ground,props.palms)))
   ]:[];
-  const parts=[...details,...signals.meshes,...buildLamps(props.lamps,ground).meshes,...buildFurniture(props.furniture),...trees,...context];
+  const streets=integral?streetLayers(props,ground):null;
+  if(streets)Object.assign(pilot.facades,streets.stats);
+  const parts=[...details,...signals.meshes,...buildLamps(props.lamps,ground).meshes,...(streets?.parts??buildFurniture(props.furniture)),...trees,...context];
   if(pilot){
     Object.assign(pilot,{city,ground,props,signals,instances:[]});
     for(const mesh of parts){

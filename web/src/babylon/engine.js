@@ -1,3 +1,4 @@
+import {SignBack} from './sign-back.js';
 import {Dunes} from './dunes.js';
 import {createExplore} from './explore.js';
 import {finishFacade} from './facade-pbr.js';
@@ -8,7 +9,7 @@ import {atmosphere} from './skyline.js';
 import {frontFinish} from './fronts.js';
 import {carFinish} from './sedan.js';
 import { SceneInstrumentation, WebGPUEngine, Scene, Vector3, Color3, FreeCamera, DirectionalLight,
-  ShadowGenerator, Texture, DynamicTexture, Mesh, VertexData, PBRMaterial,
+  ShadowGenerator, Texture, RawTexture, DynamicTexture, Mesh, VertexData, PBRMaterial,
   FxaaPostProcess, HDRCubeTexture, SSRRenderingPipeline, Constants, ImageProcessingConfiguration } from '@babylonjs/core';
 import {rainfall} from './rain.js';
 import {daylight,grade} from './daylight.js';
@@ -61,7 +62,12 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={},
     if(!cache.has(src)){
       let tex;
       if(typeof src==='string') tex=new Texture(src,scene,false,true);
-      else {
+      else if(src.data instanceof Uint8Array){
+        // Preserve the exported RGBA bytes, orientation and tiled median UVs.
+        tex=RawTexture.CreateRGBATexture(src.data,src.width,src.height,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);
+        tex.gammaSpace=true;
+        tex.wrapU=tex.wrapV=Texture.WRAP_ADDRESSMODE;
+      }else {
         tex=new DynamicTexture('atlas',{width:src.width,height:src.height},scene,true);
         tex.getContext().drawImage(src,0,0);
         tex.update(true);
@@ -149,6 +155,7 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={},
     if(integral){
       finishFacade(mat,g.kind,texture,g.map);
       await finishGround(mat,g.kind,texture);
+      if(g.kind==='road-signs'||g.kind==='stop-plates')new SignBack(mat);
       if(g.kind==='sand')new Dunes(mat,texture);
       if(g.kind==='sea'){
         mat.albedoColor.set(.055,.156,.19);
