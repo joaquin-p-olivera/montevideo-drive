@@ -282,7 +282,7 @@ export async function createActors(scene,city,ground,props,signals,integral=fals
     uploads.push(draw('lamp',geometry([[lamp.geometry]]),lamp,lamp.instanceColor,190));
 
   return {
-    vehicles:sim.vehicles,
+    traffic,vehicles:sim.vehicles,
     reset:sim.reset,
     update(dt,player,level=1,population,observer=player,walker){
       sim.update(dt,player,level,population,observer,walker);

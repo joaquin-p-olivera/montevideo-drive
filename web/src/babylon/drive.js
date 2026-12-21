@@ -95,6 +95,20 @@ export function createDrive(city, ground, start, integral = false) {
     return {eye: local(camera.eyeX, camera.eyeY, camera.eyeZ),
       aim: local(camera.aimX, camera.aimY, camera.aimZ), fov: Math.PI / 3};
   }
+  function restore(p){
+    if(!p||!inside(p.x,p.y,0)||!Number.isFinite(p.heading))return false;
+    step(0,new Set());
+    const {x,y}=car.pos,heading=car.heading;
+    car.place(p.x,p.y,p.heading);
+    if(car.blocked(p.x,p.y)){
+      car.place(x,y,heading);
+      return false;
+    }
+    camera=undefined;
+    car.update(0,input);
+    follow(0);
+    return true;
+  }
   reset();
-  return {car, step, reset, state, pose, setVehicles};
+  return {car, input, step, reset, restore, state, pose, setVehicles};
 }

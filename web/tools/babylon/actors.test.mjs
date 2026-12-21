@@ -170,3 +170,28 @@ test('full Buceo populations, parked LODs and an unobstructed filmed run in all 
     assert.ok(actors.stats().near>0,'vehicles visible beyond the pilot bounds');
   }
 });
+
+test('five simulated minutes of traffic across the district keep valid actors and camera poses',async t=>{
+  const {city,ground,actors}=await district(t,true);
+  const drive=createDrive(city,ground,{x:-113.42937,y:187.66183,heading:.559},true);
+  drive.setVehicles(actors.vehicles);
+  const brake=new Set(['Space']),gas=new Set(['KeyW']),turn=new Set(['KeyD']);
+  const visited=new Set();
+  for(let tick=0;tick<9000;tick++){
+    const phase=tick%900;
+    if(!phase)drive.reset();
+    const input=phase<52?gas:phase<94?turn:phase<255?gas:brake;
+    drive.step(1/30,input);
+    const p=drive.state(),level=tick<4500?1:2;
+    actors.update(1/30,p,level);
+    if(tick%30)continue;
+    assert.ok(drive.pose().eye.every(Number.isFinite));
+    assert.equal(actors.stats().cars,profiles[level].cars);
+    assert.equal(actors.stats().people,profiles[level].people);
+    for(const body of actors.vehicles){
+      assert.ok(Number.isFinite(body.x+body.y+body.heading));
+      if(body.driver)visited.add(body.driver.edge);
+    }
+  }
+  assert.ok(visited.size>10);
+});

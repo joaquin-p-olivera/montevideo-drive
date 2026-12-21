@@ -94,3 +94,27 @@ test('walker hits walls, moving cars block doors and drone preserves the person 
   assert.equal(explore.toggle('KeyF'),false);
   assert.match(explore.state().message,/Frená/);
 });
+
+test('resume a drone over a parked driver and reject invalid or newly obstructed car poses',t=>{
+  const ground={...flat,inside:(x,y)=>Math.abs(x)<100&&Math.abs(y)<100};
+  const {drive,explore,obstacles,move}=setup(t,ground);
+  assert.ok(drive.restore({x:15,y:1,heading:.25}));
+  assert.ok(explore.toggle('KeyF'));
+  move(none,5);
+  assert.ok(explore.toggle('KeyC'));
+  move(gas,8);
+  const before=explore.snapshot();
+  assert.ok(before.walker&&before.drone);
+  explore.reset();
+  drive.reset();
+  assert.ok(drive.restore({x:15,y:1,heading:.25}));
+  explore.restore(before);
+  assert.deepEqual(explore.snapshot(),before);
+  assert.ok(explore.toggle('KeyC'));
+  assert.equal(explore.state().mode,'walk');
+  explore.reset();
+  assert.ok(!drive.restore({x:110,y:0,heading:0}));
+  obstacles.push(vehicleBody(30,1,0,'sedan'));
+  assert.ok(!drive.restore({x:30,y:1,heading:0}));
+  assert.equal(drive.state().x,15);
+});

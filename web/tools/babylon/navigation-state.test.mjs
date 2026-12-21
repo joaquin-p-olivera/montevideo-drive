@@ -40,3 +40,64 @@ test('independent WebGPU ledger round-trips validated trips without touching Thr
   assert.equal(navigationSave(new URLSearchParams('test'),storage).saved,null);
   assert.equal(navigationSave(params,()=>{throw Error()}).write(snapshot),false);
 });
+
+test('desktop saves are isolated from the lab and keep GT, weather, view and destination',async()=>{
+  const {gameSession}=await import('../../src/babylon/session.js');
+  const memory=new Map();
+  const storage=()=>({getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)});
+  const launch=query=>gameSession(new URLSearchParams(query),storage);
+  const {session}=launch('vehicle=gt&weather=rain&hour=19.5&quality=ultra');
+  session.remember();
+  const data={mode:'drone',car:{x:12,y:28,heading:.25},walker:{x:10,y:29,heading:0},
+    drone:{x:85,y:42,z:58,yaw:0,pitch:-.3},destination:{x:11,y:2},vehicle:'sedan',
+    quality:session.quality,weather:session.weather,hour:session.hour};
+  assert.ok(session.save.write(data));
+  const {session:again,settings}=launch('');
+  assert.deepEqual(again.save.saved,data);
+  assert.equal(settings.storm,true);
+  assert.equal(settings.hour,19.5);
+  assert.equal(settings.vehicle,'gt');
+  assert.equal(again.level,2);
+  const {preferences}=await import('../../src/babylon/preferences.js');
+  assert.equal(preferences(storage).level,1);
+  assert.equal(launch('weather=clear').settings.wet,false);
+  assert.equal(launch('test').session.save.saved,null);
+  assert.equal(navigationSave(new URLSearchParams(),storage).saved,null);
+  assert.equal(again.save.write({...data,drone:{}}),false);
+  assert.deepEqual(launch('').session.save.saved,data);
+});
+
+test('ten taxi fares across mid-ride reloads never settle twice',async()=>{
+  const {TaxiService}=await import('../../src/taxi-service.mjs');
+  const {gameSession}=await import('../../src/babylon/session.js');
+  const memory=new Map();
+  const storage=()=>({getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)});
+  const job={origin:{x:0,y:0},pickup:{x:10,y:0,name:'A'},dropoff:{x:110,y:0,name:'B'},distance:100};
+  const selector=()=>job;
+  selector.restore=()=>job;
+  const car={pos:job.origin,v:0};
+  function reload(){
+    const {save}=gameSession(new URLSearchParams(),storage).session;
+    const checkpoint=()=>assert.ok(save.write({mode:'car',vehicle:'sedan',quality:'high',weather:'clear',
+      hour:12,car:{...car.pos,heading:0},...service.snapshot()}));
+    const service=new TaxiService({routes:()=>selector,saved:save.saved,navigate(){},door(){},checkpoint});
+    service.restore(save.saved?.taxiTrip);
+    return {service,checkpoint,tick:dt=>service.update('car',car,dt,false,{})};
+  }
+  for(let i=1;i<=10;i++){
+    let run=reload();
+    run.service.action('start',car.pos);
+    car.pos=job.pickup;
+    run.tick(1);run.tick(3);
+    assert.ok(run.service.occupied);
+    run.tick(45);run.checkpoint();
+    run=reload();
+    assert.ok(run.service.occupied);
+    car.pos=job.dropoff;
+    run.tick(1);run.tick(3);
+    const total=run.service.account.balance;
+    assert.ok(total>0);
+    assert.equal(run.service.account.trips,i);
+    assert.equal(reload().tick(3).balance,total);
+  }
+});

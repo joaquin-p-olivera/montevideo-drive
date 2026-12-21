@@ -14,14 +14,19 @@ import {rainfall} from './rain.js';
 import {daylight,grade} from './daylight.js';
 import {probe,sun,surface,casts} from './look.js';
 
-export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={}){
-  let {enhanced,graded,planar,integral}=settings;
+export async function prepareGPU(canvas,integral){
   if(!navigator.gpu) throw Error('Este navegador no expone WebGPU. Usá un origen HTTPS o localhost y un navegador compatible.');
   const engine=new WebGPUEngine(canvas,{antialias:true,adaptToDeviceRatio:false,
     // Babylon filters requested features against the selected adapter.
     ...(integral?{deviceDescriptor:{requiredFeatures:['timestamp-query']}}:{})});
   await engine.initAsync();
   if(!engine.isWebGPU) throw Error('WebGPU no disponible');
+  return engine;
+}
+
+export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={},prepared){
+  let {enhanced,graded,planar,integral}=settings;
+  const engine=prepared??await prepareGPU(canvas,integral);
   const scene=new Scene(engine);
   const instrumentation=new SceneInstrumentation(scene);
   scene.useRightHandedSystem=true;
@@ -109,7 +114,8 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={})
     mat.metallic=s.metallic;
     mat.roughness=s.roughness;
     mat.backFaceCulling=false;
-    if(s.map)mat.albedoTexture=texture(s.map);
+    // Baked street albedo replaces the source scans entirely.
+    if(s.map&&!(integral&&(s.street||g.kind==='sidewalk')))mat.albedoTexture=texture(s.map);
     // Elevation and frontage are measured in storeys and bays, beyond [0,1].
     if(s.kind==='tower')mat.albedoTexture.wrapU=mat.albedoTexture.wrapV=Texture.WRAP_ADDRESSMODE;
     if(s.kind==='contact'){

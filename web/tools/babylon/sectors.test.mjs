@@ -48,3 +48,12 @@ test('a late sector reply cannot repopulate an abandoned view',async()=>{
   assert.equal(mounted.size,1);
   assert.throws(()=>geometry(index[0],new ArrayBuffer(4)),/incompleto/);
 });
+
+test('sector indices stay lossless on both sides of the WebGPU 16-bit boundary',async()=>{
+  const {geometry}=await import('../../src/babylon/sectors.js');
+  for(const count of [6,65535,65538]){
+    const [mesh]=geometry({roof:count,mark:0},new Float32Array(7*count).buffer);
+    assert.equal(mesh.indices.at(-1),count-1);
+    assert.equal(mesh.indices.byteLength,count*(count>65535?4:2));
+  }
+});

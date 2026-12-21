@@ -249,5 +249,28 @@ export function createExplore({scene,drive,ground,city,canvas,shadow}){
     foot.physics?.dispose();
     foot.physics=undefined;
   }
-  return {step,state,pose,toggle,pick,reset,walker:()=>car.parked?foot.walker:null};
+  function snapshot(){
+    const walker=car.parked?{...foot.walker.pos,heading:foot.walker.heading}:null;
+    const view=mode==='drone'?{...drone.pos,yaw:drone.yaw,pitch:drone.pitch}:null;
+    return {mode:mode==='drive'?'car':mode,walker,drone:view};
+  }
+  function restore(saved){
+    const {walker:w,drone:d}=saved;
+    if(w&&toggle('KeyF')&&ground.inside(w.x,w.y)&&foot.physics.canStand(w.x,w.y)){
+      foot.walker.place(w.x,w.y,undefined,w.heading);
+      foot.avatar.update(foot.walker,0);
+      foot.camera.reset(camera,foot.walker);
+      foot.camera.apply(camera,foot.walker,0);
+      render();
+    }
+    if(saved.mode==='drone'&&d&&ground.inside(d.x,d.y)){
+      pick(d.x,d.y);
+      drone.pos.z=Math.max(d.z,drone.minAltitude(drone.pos.x,drone.pos.y));
+      drone.yaw=d.yaw;
+      drone.pitch=d.pitch;
+      drone.applyCamera(camera);
+    }
+  }
+  return {step,state,pose,toggle,pick,reset,snapshot,restore,
+    listener:()=>mode==='walk'?foot.walker:mode==='drone'?drone:car,walker:()=>car.parked?foot.walker:null};
 }

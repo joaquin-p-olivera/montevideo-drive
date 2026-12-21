@@ -1,0 +1,47 @@
+import {createGameSave} from '../game-save.mjs';
+import {selectedVehicle} from './vehicles.js';
+import {preferences,persist} from './preferences.js';
+
+const slot='montevideo.babylon.game.v1';
+const optionsKey=slot+'.options';
+
+// Separate the game, measurement lab and legacy saves. The common GE
+// validator owns player poses, destinations, fares and in-flight trips.
+export function gameSession(params,storage=()=>localStorage){
+  const testing=params.has('test');
+  const save=createGameSave(params,{
+    getItem:()=>storage().getItem(slot),
+    setItem:(_,value)=>storage().setItem(slot,value),
+    removeItem:()=>storage().removeItem(slot)
+  });
+  let options;
+  try{if(!testing)options=JSON.parse(storage().getItem(optionsKey));}catch{}
+  const graphics=()=>({
+    getItem:()=>storage().getItem(slot+'.graphics'),
+    setItem:(_,value)=>storage().setItem(slot+'.graphics',value)
+  });
+  const prefs=preferences(testing?()=>null:graphics);
+  const {level,cap,height,cars,people,...effects}=prefs;
+  const hour=params.has('hour')?Number(params.get('hour')):save.saved?.hour;
+  const weather=params.get('weather')??(save.saved&&options?.rain?'rain':save.saved?.weather);
+  const quality=params.get('quality');
+  const session={
+    save,level:quality==='ultra'?2:quality==='high'?1:level,
+    cap:params.get('fps')==='60'?60:params.get('fps')==='30'?30:cap,
+    height,population:{cars,people},
+    get quality(){return ['medium','high','ultra','ultra'][this.level];},
+    get weather(){return settings.wet?'wet':'clear';},
+    get hour(){return settings.hour;},
+    remember(){
+      if(testing)return;
+      persist(graphics,{...settings,...this.population,level:this.level,height:this.height,cap:this.cap});
+      try{storage().setItem(optionsKey,JSON.stringify({vehicle:settings.vehicle,rain:settings.storm}));}catch{}
+    }
+  };
+  const settings={integral:true,session,
+    vehicle:selectedVehicle(params.get('vehicle')??options?.vehicle??save.saved?.vehicle),
+    hour:Number.isFinite(hour)&&hour>=0&&hour<24?hour:12,
+    storm:weather==='rain',wet:weather==='rain'||weather==='wet',
+    ao:true,aa:true,bounce:true,shadows:true,bloom:true,graded:true,planar:true,ssr:false,...effects};
+  return {session,settings};
+}

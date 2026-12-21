@@ -40,7 +40,7 @@ function mount(){
 export function createNavigator({pilot,scene,drive,explore}){
   const {city,ground,props}=pilot;
   const params=new URLSearchParams(location.search);
-  const save=navigationSave(params);
+  const save=pilot.session?.save??navigationSave(params);
   const state=navigationState({pilot,drive,explore});
   const {car,getMode}=state;
   mount();
@@ -53,21 +53,25 @@ export function createNavigator({pilot,scene,drive,explore}){
       if(!taxi.active&&!suspended)explore.pick(x,y);
     },
     // The host stops physics while navigation.open, even if already paused.
-    pause(on){if(!on)checkpoint();}
+    pause(on){pilot.session?.pause?.(on);if(!on)checkpoint();}
   });
 
   function checkpoint(){
-    if(suspended||!taxi)return;
+    if(suspended||!taxi||(pilot.session&&!pilot.session.started))return;
     const destination=navigation.state.destination;
-    save.write({
+    state.sample();
+    const stored=save.write({
       mode:'car',car:{...car.pos,heading:car.heading},vehicle:vehicleShape(pilot.start.shape),
       hour:null,quality:'high',weather:'wet',
+      ...(pilot.session?{...explore.snapshot(),hour:pilot.session.hour,
+        weather:pilot.session.weather,quality:pilot.session.quality}:{}),
       destination:taxi.active?null:destination,...taxi.snapshot()
     });
     lastDestination=destination;
+    return stored;
   }
   taxi=gameTaxi({scene:stage,city,ground,car,parked:props.cars,navigation,
-    getMode,saved:save.saved,checkpoint,door(){}});
+    getMode,saved:save.saved,checkpoint,door:entering=>pilot.session?.sound?.door(entering)});
   if(save.saved?.taxiTrip)taxi.restore();
   else if(save.saved?.destination)navigation.select(save.saved.destination);
 
@@ -99,7 +103,7 @@ export function createNavigator({pilot,scene,drive,explore}){
       // Leave default pan, zoom, tab and button activation to the dialog.
       return true;
     }
-    if(document.querySelector('#report').open)return false;
+    if(document.querySelector('#report')?.open)return false;
     if(taxi.active&&(code==='KeyF'||code==='KeyC'))return true;
     if(!['KeyM','KeyT','KeyK'].includes(code))return false;
     if(!e.repeat){
@@ -116,6 +120,6 @@ export function createNavigator({pilot,scene,drive,explore}){
     else reset();
   }
   update(0);
-  return {key,update,reset,suspend,get active(){return taxi.active;},
+  return {key,update,reset,suspend,checkpoint,get active(){return taxi.active;},
     get open(){return navigation.open;},get state(){return navigation.state;}};
 }
