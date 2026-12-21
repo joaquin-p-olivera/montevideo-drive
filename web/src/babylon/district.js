@@ -247,7 +247,7 @@ function cityLayers(city, ground, add, enhanced, pilot, yards) {
   add('ground', plane, id, white, null, pilot ? 248 : 120, 1.85);
 }
 
-function survey(parts, add, enhanced, pilot) {
+export function survey(parts, add, enhanced, pilot) {
   if (enhanced) retail(parts, add);
   let counter = 0;
   const m = new T.Matrix4(),
