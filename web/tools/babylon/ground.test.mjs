@@ -96,3 +96,24 @@ test('coastal paving keeps the bands, exposed grain and darker sediment along jo
   assert.ok(worn(60) > 0.85 * clean(60) && worn(60) < clean(60));
   assert.ok(path(60) < worn(60) / 2 && path(60, 2) > path(60));
 });
+
+test('only frozen cells outside the reflected frustum are dropped from wet roads', async () => {
+  const { Matrix, Vector3, BoundingInfo } = await import('@babylonjs/core');
+  const { clipRoadMirror } = await import('../../src/babylon/rain.js');
+  const mirror = { mirrorPlane: {} };
+  const scene = { getTransformMatrix: () => Matrix.Identity() };
+  const stats = clipRoadMirror(scene, mirror);
+  function box(x) {
+    const b = new BoundingInfo(new Vector3(x, -0.5, 0.1), new Vector3(x + 0.5, 0.5, 0.6));
+    return { isWorldMatrixFrozen: true, isInFrustum: (planes) => b.isInFrustum(planes) };
+  }
+  const near = box(0.9),
+    hidden = box(-20),
+    moving = { isWorldMatrixFrozen: false };
+  const list = [near, hidden, moving, hidden];
+  assert.equal(mirror.getCustomRenderList(0, list, 3), null);
+  scene.clipPlane = mirror.mirrorPlane;
+  assert.deepEqual(mirror.getCustomRenderList(0, list, 3), [near, moving]);
+  assert.deepEqual(stats, { candidates: 3, submitted: 2 });
+  assert.equal(list.length, 4);
+});

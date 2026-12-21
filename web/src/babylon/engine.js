@@ -340,6 +340,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         ? {
             heroTriangles: pilot.hero.triangles,
             localLightUpdates: local.updates,
+            mirrorMeshes: wet && planar ? { ...pilot.mirrorStats } : null,
             meshCount: scene.meshes.length,
             textures: scene.textures.length,
             lights: scene.lights.length,
