@@ -166,7 +166,8 @@ def validate(part):
         support, anchor = vote_support(wall, row["views"])
         validate_votes(row["votes"], support, anchor)
         decision, estimate = assess(row["votes"])
-        require(decision == row["decision"] and (wid in published) == (estimate is not None),
+        gained = part.get("partners", {}).get("walls", {}).get(wid, {}).get("status") == "measured"
+        require(decision == row["decision"] and (wid in published) == (estimate is not None or gained),
                 "Inconsistent retry verdict")
         if estimate is not None:
             require(all(published[wid].get(k) == v for k,v in estimate.items()), "Unverified retry color")
@@ -179,7 +180,7 @@ def transition(wall, decision):
     return "gained" if decision == success else "neither"
 
 
-def report(path, sectors, retries):
+def report(path, sectors, retries, decisions=None):
     """View-level rows repeat the final wall decision. Summaries count each wall once."""
     totals = {group: Counter(dict.fromkeys(("both", "gained", "lost", "neither"), 0))
               for group in ("missing", "checks", "priority")}
@@ -187,7 +188,7 @@ def report(path, sectors, retries):
     fields = sorted(light.SAMPLES)
     with path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.writer(stream)
-        writer.writerow(["sector", "wallId", "group", "priority", "adaptive", "published", "transition",
+        writer.writerow(["sector", "wallId", "group", "priority", "adaptive", "published", "transition", "afterRetry",
                          "imageId", "status", "originalProjected", "originalRetained", "deficit",
                          "duplicates", "uniqueCenters", "equivalentSupport", *fields])
         for sid, rows in sorted(retries.items()):
@@ -206,6 +207,7 @@ def report(path, sectors, retries):
                     score = (equivalent_support(counts["retained"], counts["projected"], n)
                              if result == "usable" else "")
                     writer.writerow([sid, wid, wall["group"], wall["priority"], wall["adaptive"],
-                                     row["decision"], change, key, result, n, kept, light.minimum(n)-kept,
+                                     (decisions or {}).get(sid, {}).get(wid, row["decision"]), change,
+                                     row["decision"], key, result, n, kept, light.minimum(n)-kept,
                                      record["duplicates"], counts["projected"], score, *(counts.get(k, "") for k in fields)])
     return {**totals, "views": views}

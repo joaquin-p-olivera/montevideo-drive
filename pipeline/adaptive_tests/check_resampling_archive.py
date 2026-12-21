@@ -3,6 +3,7 @@ from collections import Counter
 from pathlib import Path
 import sys
 
+import regional_adaptive_partners as partners
 import regional_adaptive_resampling as retry
 import regional_adaptive_review as review
 from regional_world import require
@@ -29,6 +30,10 @@ def audit(path):
     if archive.exists():
         saved = review.sealed(archive)
         selected = review.gains(data, saved)
+        for sid, sector in data["sectors"].items():
+            targets = partners.eligible(sector, saved["sectors"][sid])
+            counts["singleViewsAfterRetry"] += len(targets)
+            counts["sectorsWithSingleViews"] += bool(targets)
         counts["archivedGains"] = sum(map(len, selected.values()))
         counts["reviewImages"] = sum(len(set.union(*group.values())) for group in selected.values())
     return dict(counts, images=len(images))

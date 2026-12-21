@@ -10,6 +10,7 @@ from shapely import box
 import regional_adaptive_diagnostics as diagnostics
 import regional_adaptive_comparison as comparison
 import regional_adaptive_controls as controls
+import regional_adaptive_partners as partners
 import regional_adaptive_visibility as visibility
 import regional_adaptive_selection as selection
 import regional_facade_ai as ai
@@ -154,9 +155,11 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     images, coverage = inventory(bounds, token, policy["pages"], policy["depth"])
     trace = diagnostics.Trace()
     screen = selection.Screen(images, terrain, scene, blockers) if policy.get("preflight") else None
+    visible_missing = {}
     keys, paired = revisit.select(images, excluded, nearby, (indices, a[indices], b[indices], normals[indices]),
-                                  scene[-1], plan["photoLimit"], checks, policy.get("retry", False), trace,
-                                  priority=policy.get("priority", ()), prefer_support=True, preflight=screen)
+                                  scene[-1], plan.get("initialLimit", plan["photoLimit"]), checks, policy.get("retry", False), trace,
+                                  priority=policy.get("priority", ()), prefer_support=True, preflight=screen,
+                                  missing_views=visible_missing)
     trace.photos["notSelected"] = len(trace.positions)-len(keys)
     paired_colors = comparison.Comparison(focus, checks)
     frames = {}
@@ -217,6 +220,24 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
         reasons[focus[k]] = reason
         if rows:
             confirmed[focus[k]] = rows
+    partner_rows = {}
+    if policy.get("partnerLimit"):
+        blocked = set(keys)
+        if screen is not None:
+            blocked.update(old_key for old_key, _ in screen.swaps.values())
+        missing_focus = {k: wid for k,wid in focus.items() if k not in checks}
+        partner_data = partners.acquire(missing_focus, observations, retries, visible_missing, trace, images,
+                                        (terrain, scene, blockers), blocked, policy["partnerLimit"], token,
+                                        camera_for, paired_colors.light)
+        extra["partners"] = partner_data
+        partner_rows = partner_data["walls"]
+        trace.photos["notSelected"] -= len(partner_data["frames"])
+        for key, frame in partner_data["frames"].items():
+            if frame is None:
+                skipped["partner-unavailable"] += 1
+                trace.photos["skipped"] += 1
+            else:
+                analyzed.append(key)
     roads = survey.road_index(root, tiles, tile)
     walls, rows = survey.export_rows(ids, segments, observations, owners, roads, scene[-1], prior)
     accepted = {wall["wallId"]: wall for wall in walls if wall["wallId"] in targets and wall["wallId"] not in old}
@@ -247,16 +268,18 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     for wid, group in neural.items():
         if wid in details:
             details[wid]["streetFacingCandidates"] = ai.consensus(group)
-    missing = {wid: "singleView" if wid in retries else diagnostics.missing_reason(observations.get(k, []), wid in accepted)
+    missing = {wid: "singleView" if wid in retries or wid in partner_rows else diagnostics.missing_reason(observations.get(k, []), wid in accepted)
                for k, wid in focus.items() if k not in checks}
     comparison_data = paired_colors.finish(checks, reasons, missing, trace, keys, set(policy.get("priority", ())))
     missing.update({wid: r["decision"] for wid, r in retries.items()})
+    missing.update(partners.decisions(extra.get("partners", {})))
     stats = {"tile": sid, "diagnostics": {"photos": dict(trace.photos), "missing": dict(Counter(missing.values())),
                                           "checks": reasons}, "adaptivePass": plan["passes"][sid]+1, "inventory": len(images),
              "search": coverage, "inferences": len(selected), "pairedWalls": len(paired_walls),
              "wallsWithHits": len(neural), "truncated": bool(coverage["unresolved"]), "pairedTargets": paired,
              "confirmedColors": len(confirmed), "limitedTargets": len(checks),
-             "excluded": len(excluded.intersection(images)), "selected": len(keys), "analyzed": len(analyzed),
+             "excluded": len(excluded.intersection(images)), "selected": len(analyzed) + sum(skipped.values()),
+             "analyzed": len(analyzed),
              "analyzedIds": sorted(analyzed), "skipped": dict(skipped), "acceptedSegments": len(walls),
              "matchedBuildings": len(rows), "baselineSegments": len(prior), "newSegments": len(accepted),
              "likelyStreet": sum(w["frontage"] == "likely-street" for w in walls),
