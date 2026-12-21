@@ -1,3 +1,4 @@
+import {parcelColors} from './yards.js';
 import {panelUV} from './survey-finish.js';
 import {promenade} from './promenade.js';
 import {loadCore} from './sectors.js';
@@ -130,7 +131,7 @@ function batcher(tiled=false,integral=false){
   return {add,finish};
 }
 
-function cityLayers(city,ground,add,enhanced,pilot) {
+function cityLayers(city,ground,add,enhanced,pilot,yards) {
   const a=city.arrays;
   for(const kind of ['wall','roof','sidewalk','curb','road','road_concrete','mark']){
     if(pilot&&kind==='wall'||kind==='mark'&&city.tiles)continue;
@@ -177,6 +178,13 @@ function cityLayers(city,ground,add,enhanced,pilot) {
       }
       continue;
     }
+    if(pilot?.integral&&kind==='curb'&&city.rambla?.walk){
+      // Select the same granite curb faces as WebGL without tinting the
+      // opposite sidewalk or splitting the entire district into flat faces.
+      for(const [name,part] of promenade(g,city.rambla,[0,0]))
+        add(kind,part,id,name==='promenade'?new T.Color(.95,.62,.55):white,null,0,3);
+      continue;
+    }
     if(pilot?.integral&&kind==='sidewalk'&&city.rambla?.walk){
       for(const [name,part] of promenade(g,city.rambla,pilot.pathRange))
         add(name,part,id,white,null,0,name==='sidewalk'?1.85:0);
@@ -188,7 +196,7 @@ function cityLayers(city,ground,add,enhanced,pilot) {
   const plane=new T.PlaneGeometry((nx-1)*cell,(ny-1)*cell,nx-1,ny-1).rotateX(-Math.PI/2);
   const pos=plane.attributes.position;
   for(let i=0;i<pos.count;i++) pos.setY(i,ground.height[i]-(ground.flags[i]&1?sink:0)-.015);
-  if(pilot?.integral)return coastalTerrain(plane,ground,add,city.rambla?.edge);
+  if(pilot?.integral)return coastalTerrain(plane,ground,add,city.rambla?.edge,yards);
   plane.computeVertexNormals();
   add('ground',plane,id,white,null,pilot?248:120,1.85);
 }
@@ -336,7 +344,7 @@ export async function district(enhanced=false,pilot=null){
     pilot.facades=pilot.neighborhood(city,ground,details,add,Infinity,true);
     Object.assign(pilot.facades,surveyed);
   }else if(pilot)pilot.facades=pilot.neighborhood(city,ground,details,add,280);
-  cityLayers(solanoWalk(city,ground),ground,add,enhanced,pilot);
+  cityLayers(solanoWalk(city,ground),ground,add,enhanced,pilot,integral?await parcelColors(ground):null);
   const signals=new TrafficLights(props.lights,city.arrays,ground);
   signals.update(0);
   const trees=buildTrees(pruneTrees(props.trees,signals.items),props.species,{...tree,terminal:true},'summer');

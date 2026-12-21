@@ -1,3 +1,4 @@
+import {Yards} from './yards.js';
 import {SignBack} from './sign-back.js';
 import {Dunes} from './dunes.js';
 import {createExplore} from './explore.js';
@@ -156,6 +157,7 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={},
       finishFacade(mat,g.kind,texture,g.map);
       await finishGround(mat,g.kind,texture);
       if(g.kind==='road-signs'||g.kind==='stop-plates')new SignBack(mat);
+      if(g.kind==='ground')new Yards(mat,texture);
       if(g.kind==='sand')new Dunes(mat,texture);
       if(g.kind==='sea'){
         mat.albedoColor.set(.055,.156,.19);
