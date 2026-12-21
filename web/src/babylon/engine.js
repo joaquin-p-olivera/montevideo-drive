@@ -1,3 +1,4 @@
+import { exposure } from './exposure.js';
 import { streetLight } from './street-light.js';
 import { Yards } from './yards.js';
 import { SignBack } from './sign-back.js';
@@ -228,6 +229,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     mesh.receiveShadows = true;
     if (casts(s) && g.kind !== 'shop-glass') shadow.addShadowCaster(mesh);
   }
+  if (integral) exposure(scene, materials, pilot);
   if (integral) await installHero(scene, pilot, shadow);
   const local = integral ? streetLight(scene, pilot) : null;
   const rain = enhanced ? rainfall(scene, roads, center, down, texture, pilot) : null;

@@ -1,3 +1,4 @@
+import { streetMask } from './exposure.js';
 import { parcelColors } from './yards.js';
 import { panelUV } from './survey-finish.js';
 import { promenade } from './promenade.js';
@@ -480,6 +481,7 @@ export async function district(enhanced = false, pilot = null) {
   ];
   if (pilot) {
     Object.assign(pilot, { city, ground, props, signals, instances: [] });
+    if (integral) pilot.streetMask = streetMask(city, ground, props, parts);
     if (integral) pilot.instances.push(...buildContainers(props.containers));
     for (const mesh of parts) {
       if (mesh.name.startsWith('More Buceo ') || trees.includes(mesh)) pilot.instances.push(mesh);

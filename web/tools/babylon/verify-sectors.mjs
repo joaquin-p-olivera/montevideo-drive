@@ -25,6 +25,8 @@ for (const [name, values] of Object.entries(source.arrays)) {
   if (!['roof_pos', 'roof_idx', 'roof_bld', 'mark_pos', 'mark_col'].includes(name))
     assert.deepEqual(city.arrays[name], values, name);
 }
+assert.ok(manifest.horizon, 'Missing or stale sky-access field');
+assert.equal((await read(manifest.horizon)).byteLength, 4 * city.size[0] * city.size[1]);
 const walls = new Set(city.arrays.wall_bld);
 const surveyed = new Set(matchedElevations(city).rows.map(([id]) => id));
 const glb = gunzipSync(await asset('panels.bin'));

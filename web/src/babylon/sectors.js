@@ -11,7 +11,13 @@ export async function loadCore() {
   const r = await fetch(base + 'index.json', { cache: 'no-cache' });
   if (!r.ok) throw Error('Falta el índice de Buceo');
   const manifest = await r.json();
-  return decodeCityBuffer(manifest, await binary(manifest.core));
+  const [core, field] = await Promise.all([
+    binary(manifest.core),
+    manifest.horizon ? binary(manifest.horizon).catch(() => null) : null,
+  ]);
+  const city = decodeCityBuffer(manifest, core);
+  if (field?.byteLength === 4 * city.size[0] * city.size[1]) city.horizonBytes = new Uint8Array(field);
+  return city;
 }
 
 // Positions and normals are stored in east/north/up metres. The adapter is
