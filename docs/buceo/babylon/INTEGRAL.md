@@ -4,9 +4,26 @@ Abrir [la prueba en Pages](https://joaquin-p-olivera.github.io/montevideo-drive/
 
 ## Conducir e inspeccionar
 
-WASD o flechas para moverse, Espacio para frenar, P para pausar, R para volver a Rivera, H para ocultar los controles, N para alternar día y noche. **Escena y efectos** permite variar la carga, oclusión, rebote, bloom, suavizado, sombras, reflejos, color y clima. La lluvia activa el suelo mojado. Al detenerla, la calle permanece húmeda hasta desactivar **Tras la lluvia**.
+WASD o flechas para moverse, Espacio para frenar, P para pausar, R para volver a Rivera, H para ocultar los controles, N para alternar día y noche. **Conducción y gráficos** permite variar la carga, oclusión, rebote, bloom, suavizado, sombras, reflejos, color y clima. La lluvia activa el suelo mojado. Al detenerla, la calle permanece húmeda hasta desactivar **Tras la lluvia**.
 
-La geometría se obtiene de la exportación municipal de Buceo. Abarca el recorte actual con un margen de 16 m en los límites, más la huella del vehículo. La conducción usa los controles y la cámara de GE, con carga de mallas por cercanía y contactos con tráfico, vehículos estacionados y elementos costeros. Las mallas estáticas se agrupan por material y celda de 84 m. Los límites reales del conjunto determinan la visibilidad. Una banda de 22 m adelanta la subida de buffers, con liberación a 48 m más allá del radio activo. El cliente todavía descarga y conserva el conjunto de datos en CPU. Pendientes la descarga por teselas, la continuidad entre barrios y la validación a escala de toda la ciudad.
+| Acción | Control |
+|---|---|
+| Bajar del auto detenido o volver a subir junto a él | F |
+| Caminar o volar, girar la vista | WASD y arrastre del mouse |
+| Entrar o salir del dron, cambiar altura | C, Q y E |
+| Abrir el mapa, elegir destino y volver | M, clic y Escape |
+| Pedir un viaje de taxi o cancelarlo | T y K |
+| Cambiar hora o vehículo | Conducción y gráficos |
+
+Desde la salida en Rivera avanzá hasta Solano López para probar el taxi. El GPS de GE sólo planifica sobre vías con sentido confirmado y puede rechazar el origen de la prueba. Durante el viaje, C y F quedan bloqueadas. El taxi y el destino usan un espacio de almacenamiento distinto del juego estable. La selección de vehículo reinicia la escena. Se puede abrir con `&vehicle=gt`, `sedan`, `suv`, `hatch` o `van`. El GT comparte huella con el sedán.
+
+Babylon WebGPU presenta los cuadros. Los adaptadores siguen usando Three.js en CPU para leer GLB, geometrías, personajes y transformaciones de GE. La [portada](https://joaquin-p-olivera.github.io/montevideo-drive/) mantiene el juego WebGL para equipos sin WebGPU. Faltan la paridad completa de la presentación y validar los viajes y la persistencia en partidas largas.
+
+## Carga geográfica
+
+La geometría se obtiene de la exportación municipal de Buceo. Abarca el recorte actual con un margen de 16 m en los límites, más la huella del vehículo. La conducción usa los controles y la cámara de GE, con carga de mallas por cercanía y contactos con tráfico, vehículos estacionados y elementos costeros. Las mallas estáticas se agrupan por material y celda de 84 m. Los límites reales del conjunto determinan la visibilidad. Una banda de 22 m adelanta la subida de buffers, con liberación a 48 m más allá del radio activo. En la versión integral, el build genera además un índice de sectores de 128 m y archivos comprimidos con nombre derivado del contenido. Los techos y las demarcaciones viajan por HTTP según la posición del auto, caminante o dron. Se preservan los triángulos que cruzan límites y se calculan las normales antes de dividirlos. El acceso de More conserva el recorte local. La descarga se anticipa 36 m y el cliente libera los sectores al alejarse más de 65 m del radio. El estado `network` registra cargas, liberaciones, pendientes y errores. Sin DecompressionStream se usa la exportación completa.
+
+La base común conserva el terreno, colisiones, vías, paredes y demás capas necesarias para los sistemas de GE, además de los recursos de fachadas y tráfico. Sigue pendiente dividir esas capas, cruzar entre barrios y medir a escala urbana. La cobertura de los 79 paneles relevados se refiere al catálogo actual, una fracción de los edificios de Buceo.
 
 ## Medir y descargar
 
@@ -49,5 +66,20 @@ python tools/babylon/integral_films.py ../comparaciones
 ```
 
 El primer script valida el flujo de estrés y descarga. El segundo produce imágenes de 1920 × 1080 y dos MP4 a 1280 × 720. Se verifican las 37 posiciones del recorrido con la misma cámara y dirección. Las secuencias por pasos tienen tiempos de presentación independientes de los FPS medidos. La toma nocturna adicional se entrega fuera de la comparación diurna.
+
+### Comparación con el juego estable
+
+Con el juego WebGL ya compilado y los mismos assets locales, ejecutar desde `web` en un entorno con WebGPU. Para usar un Chromium instalado se puede definir `CHROMIUM`. Cada directorio de salida debe corresponder a un solo build de cada motor.
+
+```sh
+npm run build:babylon
+python tools/babylon/migration.py ../tomas three
+python tools/babylon/migration.py ../tomas babylon
+python tools/babylon/migration.py ../tomas three --motion
+python tools/babylon/migration.py ../tomas babylon --motion
+python tools/babylon/migration_films.py ../tomas ../entrega
+```
+
+El ZIP contiene 12 capturas originales a 1080p, sus estados JSON y un comparador local. Descomprimir y abrir `index.html`. Los dos videos usan barridos sobre estas vistas y recorridos de cámara por pasos a 720p. El generador coteja posición, objetivo y resolución interna en cada muestra. Las escenas muestran las diferencias entre Three.js Ultra con suelo mojado y Babylon integral con reflejo planar sin SSR. Los actores, los materiales y la simulación de cada versión difieren. Los tiempos de reproducción son editoriales.
 
 Datos abiertos © Intendencia de Montevideo. Vías © [OpenStreetMap y colaboradores](https://www.openstreetmap.org/copyright), ODbL.
