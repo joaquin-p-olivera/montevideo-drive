@@ -1,10 +1,10 @@
 import * as T from 'three';
-import {duneCover} from '../coastal-cover.js';
+import {duneCover,promenadeEdge} from '../coastal-cover.js';
 import {shoreField,softenBeach} from '../shore.js';
 
 // Reuse the 2 m DTM and the promenade / dune transitions traced for Buceo.
 // Keep the transparent gaps between the street and walkway backed by ground.
-export function coastalTerrain(plane,ground,add){
+export function coastalTerrain(plane,ground,add,edges){
   const {height,flags,nx,ny,cell,w,h}=ground;
   const {position}=plane.attributes;
   softenBeach(position.array,ground);
@@ -12,26 +12,31 @@ export function coastalTerrain(plane,ground,add){
   const colors=new T.BufferAttribute(new Float32Array(position.count*3),3);
   plane.setAttribute('color',colors);
   const cover=new Uint8Array(position.count);
+  const coast=new T.BufferAttribute(new Float32Array(position.count*3),3);
+  const edge=Array.from({length:nx},(_,i)=>promenadeEdge(edges,position.getX(i)));
   for(let k=0;k<position.count;k++){
-    const z=position.getY(k);
-    const lawn=(flags[k]&13)||ground.roofTop[k]?null:duneCover(position.getX(k),-position.getZ(k));
-    const sand=z<1.5||lawn!==null&&lawn<.5;
-    cover[k]=sand?1:lawn!==null?2:0;
-    const tint=sand ? .58+.53*T.MathUtils.smoothstep(z,.02,1):1;
-    colors.setXYZ(k,tint,tint,tint);
+    const x=position.getX(k),y=-position.getZ(k),z=position.getY(k);
+    const limit=edge[k%nx];
+    // Keep the coast underneath the parapet, including the half-cell
+    // overlap shared with the WebGL renderer. Never change collision flags.
+    const paved=(flags[k]&13)&&(limit==null||y>limit+cell*.5);
+    const lawn=paved||ground.roofTop[k]?null:duneCover(x,y);
+    cover[k]=+(z<1.5||lawn!==null);
+    coast.setXYZ(k,lawn??0,.58+.53*T.MathUtils.smoothstep(z,.02,1),1);
+    colors.setXYZ(k,1,1,1);
   }
   const source=plane.index.array;
-  const groups=[[],[],[]];
+  const groups=[[],[]];
   for(let i=0;i<source.length;i+=3){
     const a=source[i],b=source[i+1],c=source[i+2];
     if(height[a]<-1&&height[b]<-1&&height[c]<-1)continue;
     const kind=cover[a]===cover[b]||cover[a]===cover[c]?cover[a]:cover[b];
     groups[kind].push(a,b,c);
   }
-  for(const [i,kind] of ['ground','sand','grass'].entries()){
-    if(!groups[i].length)continue;
-    const map=[null,'./textures/coast_sand_01_diff_1k.jpg','./textures/leafy_grass_diff_1k.jpg'][i];
-    add(kind,plane.setIndex(groups[i]),undefined,undefined,map,0,i?3.4:1.85);
+  add('ground',plane.setIndex(groups[0]),undefined,undefined,null,0,1.85);
+  if(groups[1].length){
+    plane.setAttribute('color',coast);
+    add('sand',plane.setIndex(groups[1]),undefined,undefined,'./textures/coast_sand_01_diff_1k.jpg',0,3.4);
   }
 
   // Follow the measured coastline. Extend open water beyond the municipal

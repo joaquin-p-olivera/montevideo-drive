@@ -180,7 +180,7 @@ function cityLayers(city,ground,add,enhanced,pilot) {
   const plane=new T.PlaneGeometry((nx-1)*cell,(ny-1)*cell,nx-1,ny-1).rotateX(-Math.PI/2);
   const pos=plane.attributes.position;
   for(let i=0;i<pos.count;i++) pos.setY(i,ground.height[i]-(ground.flags[i]&1?sink:0)-.015);
-  if(pilot?.integral)return coastalTerrain(plane,ground,add);
+  if(pilot?.integral)return coastalTerrain(plane,ground,add,city.rambla?.edge);
   plane.computeVertexNormals();
   add('ground',plane,id,white,null,pilot?248:120,1.85);
 }

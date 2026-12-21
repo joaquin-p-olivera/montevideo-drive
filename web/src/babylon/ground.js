@@ -138,7 +138,7 @@ function coastalPaving(texture,source,path){
 
 export async function finishGround(mat,kind,texture){
   if(kind==='promenade'||kind==='beach-path'){
-    const source=await scan('./textures/concrete_pavement_diff_1k.jpg');
+    const source=await scan('concrete_pavement_diff_1k.jpg');
     mat.albedoTexture=coastalPaving(texture,source,kind==='beach-path');
     mat.roughness=.84;
     return;
