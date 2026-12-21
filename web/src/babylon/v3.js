@@ -345,6 +345,8 @@ async function run(){
           if(!t){sim.reset(level);advance=route(sim);}
           advance(t);
         }else engine.setPose(i===4?more:shot(i,t));
+        await sim.ready();
+        sim.nav?.update(0);
         engine.draw();await next();await next();
         return sim.stats();
       },

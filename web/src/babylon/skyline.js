@@ -43,7 +43,7 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
   const surf=sea&&new Estuary(sea);
   function update(p,clock){
     time=clock;
-    rain(storm,pilot.rig.center,clock);
+    rain(storm,pilot.rig.focus,clock);
     sky.albedoTexture.uOffset=(clock*(storm?.00063:.00021))%1;
     surf?.update(clock,storm);
     if(!dark)return;
@@ -51,9 +51,10 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
     beam.direction.scaleToRef(2.22,front);
     beam.position.copyFrom(pilot.rig.center).addInPlace(front);
     beam.position.y+=.86;
+    const {x,z}=pilot.rig.focus;
     let nearest=Infinity,head;
     for(const item of heads){
-      const d=(item[0]-p.x)**2+(item[1]-p.y)**2;
+      const d=(item[0]+116-x)**2+(188-item[1]-z)**2;
       if(d<nearest){nearest=d;head=item;}
     }
     if(head)local.position.set(head[0]+116,head[2]-6.8,188-head[1]);
@@ -88,7 +89,7 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
     sky.albedoColor.set(.009+(storm?.701:.851)*day+.34*dusk,
       .019+(storm?.621:.911)*day+.055*dusk,.058+(storm?.512:.982)*day-.03*dusk);
     light.direction.set(...sun.direction);
-    const center=pilot.rig.center;
+    const center=pilot.rig.focus;
     light.direction.scaleToRef(-105,light.position);
     light.position.x+=Math.round(center.x);
     light.position.y+=Math.round(center.y);

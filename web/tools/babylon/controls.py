@@ -24,14 +24,18 @@ def controls(page, out):
     key('Escape', 'drive')
     if page.evaluate('document.querySelector("#city-map").open'):
         raise RuntimeError('El mapa quedó abierto')
+    # The start of the benchmark lies on a segment with unconfirmed
+    # direction. Follow the production route onto Solano before requesting.
+    page.evaluate('study.frame(-1,4.7,1)')
     key('t', 'drive')
     phase = page.locator('#taxi-hud').get_attribute('data-phase')
     if phase not in ('pickup', 'boarding'):
-        raise RuntimeError(phase)
+        raise RuntimeError((phase,page.locator("#taxi-hud").inner_text()))
     snapshot('taxi')
     key('c', 'drive')
     key('k', 'drive')
     key('k', 'drive')
+    key('r', 'drive')
     key('f', 'walk')
     page.evaluate('study.keyframe(.05)')
     snapshot('walk')

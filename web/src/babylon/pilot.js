@@ -17,10 +17,9 @@ export async function buceo(canvas,settings){
     const observer=pilot.explore?.state();
     pilot.actors.update(dt,player,level,population,observer,pilot.explore?.walker());
     if(pilot.rig.place(player,clock,level,observer)){
-      const center=observer&&observer.mode!=='drive'?
-        {x:observer.x+116,y:observer.z-15,z:188-observer.y}:pilot.rig.center;
+      const center=pilot.rig.focus;
       pilot.view.select(center,level);
-      // Follow the vehicle with a quantized light origin.
+      // Follow the observer with a quantized light origin.
       const {position,direction}=pilot.light;
       position.copyFrom(direction).scaleInPlace(-105);
       position.x+=Math.round(center.x);
@@ -55,8 +54,7 @@ export async function buceo(canvas,settings){
     const observer={...drive.state(),mode:'drone',x,y,z};
     pilot.rig.place(drive.state(),clock,level,observer);
     pilot.actors.update(0,drive.state(),level,population,observer,null);
-    const center={x:eye[0],y:eye[1],z:eye[2]};
-    pilot.view.select(center,level);
+    pilot.view.select(pilot.rig.focus,level);
     await pilot.view.ready?.();
     const light=pilot.light;
     light.position.copyFrom(light.direction).scaleInPlace(-105);
@@ -69,5 +67,5 @@ export async function buceo(canvas,settings){
     return stats();
   }
   const nav=pilot.integral?createNavigator({pilot,scene:pilot.scene,drive,explore:pilot.explore}):null;
-  return {engine,drive,stats,reset,step,view,explore:pilot.explore,nav};
+  return {engine,drive,stats,reset,step,view,ready:()=>pilot.view.ready?.(),explore:pilot.explore,nav};
 }

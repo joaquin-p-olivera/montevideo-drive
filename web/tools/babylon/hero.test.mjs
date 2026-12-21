@@ -57,3 +57,22 @@ test('GT sedan fits the existing axles, casts and steers without extra v3 shells
     assert.equal(rear.r,day);
   }finally{engine.dispose();}
 });
+
+test('drone and pedestrian reflections follow the surveyed slope below them, independent of parked car',t=>{
+  const engine=new NullEngine(),scene=new Scene(engine);
+  t.after(()=>engine.dispose());
+  const ground={heightAt:(x,y)=>5+.02*x-.035*y};
+  const model=rig(scene,{instances:[],start:{axles:[1,.7],radius:.3},ground});
+  const driver={x:20,y:70,z:10,roll:0,pitch:0,heading:1,steer:0,distance:0};
+  for(const mode of ['drone','walk']){
+    model.place(driver,0,1,{mode,x:-12,y:100,z:60});
+    assert.equal(model.focus.y,45);
+    assert.equal(model.center.y,-5);
+    for(const [x,y] of [[-12,100],[-5,101],[-20,112]]){
+      const sample=model.center.clone().set(x+116,ground.heightAt(x,y)-15,188-y);
+      assert.ok(Math.abs(model.floor.signedDistanceTo(sample))<1e-6);
+    }
+  }
+  model.place(driver,0,1);
+  assert.ok(Math.abs(model.floor.signedDistanceTo(model.center))<1e-6);
+});
