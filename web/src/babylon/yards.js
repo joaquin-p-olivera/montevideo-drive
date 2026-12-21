@@ -31,6 +31,7 @@ export class Yards extends MaterialPluginBase {
     super(mat,'Buceo yards',183,{},true,true);
     this.turf=texture('./textures/leafy_grass_diff_1k.jpg');
   }
+  getClassName(){return 'BuceoYards';}
   isCompatible(language){return language===ShaderLanguage.WGSL;}
   getSamplers(list){list.push('yardGrass');}
   getActiveTextures(list){list.push(this.turf);}
@@ -39,7 +40,10 @@ export class Yards extends MaterialPluginBase {
   getCustomCode(stage){
     if(stage!=='fragment')return null;
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS:'var yardGrassSampler: sampler; var yardGrass: texture_2d<f32>;',
+      CUSTOM_FRAGMENT_DEFINITIONS:`
+        var yardGrassSampler: sampler;
+        var yardGrass: texture_2d<f32>;
+      `,
       CUSTOM_FRAGMENT_BEFORE_LIGHTS:`
         let turf=textureSample(yardGrass,yardGrassSampler,fragmentInputs.vPositionW.xz*.43).rgb;
         let yard=smoothstep(.12,.78,1.-fragmentInputs.vColor.b+(turf.g-.5)*.22);

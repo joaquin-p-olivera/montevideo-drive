@@ -8,6 +8,7 @@ export class Dunes extends MaterialPluginBase {
     this.grass=texture('./textures/leafy_grass_diff_1k.jpg');
     mat.roughness=.94;
   }
+  getClassName(){return 'BuceoDunes';}
   isCompatible(language){return language===ShaderLanguage.WGSL;}
   getSamplers(list){list.push('duneGrass');}
   getActiveTextures(list){list.push(this.grass);}

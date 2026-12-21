@@ -4,6 +4,9 @@ import {PlaneGeometry} from 'three';
 import {ShaderLanguage} from '@babylonjs/core';
 import {coastalTerrain} from '../../src/babylon/terrain.js';
 import {Estuary} from '../../src/babylon/estuary.js';
+import {Yards} from '../../src/babylon/yards.js';
+import {Dunes} from '../../src/babylon/dunes.js';
+import {SignBack} from '../../src/babylon/sign-back.js';
 
 test('coast carries a continuous distance mask across sloped shoreline and leaves DTM untouched',()=>{
   const nx=51,ny=51,w=100,h=100,cell=2;
@@ -45,4 +48,12 @@ test('surf uses world position and a shared, deterministic WebGPU clock for each
   surf.update(0,false);
   assert.deepEqual(frame(),['surfTime',0,1]);
   assert.equal(surf._material.bumpTexture.uOffset,0);
+});
+
+test('WGSL plugins expose distinct stable class names for the Babylon effect cache',()=>{
+  // MaterialPluginManager builds a shader define from getClassName().
+  // A shared key can bind duneGrass to a yard material after a sector change.
+  const keys=[Yards,Dunes,SignBack,Estuary].map(plugin=>plugin.prototype.getClassName());
+  assert.equal(new Set(keys).size,keys.length);
+  for(const key of keys)assert.match(key,/^Buceo/);
 });

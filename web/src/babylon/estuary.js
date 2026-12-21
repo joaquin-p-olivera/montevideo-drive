@@ -11,6 +11,7 @@ export class Estuary extends MaterialPluginBase {
     mat.metallic=.085;
     mat.roughness=.175;
   }
+  getClassName(){return 'BuceoEstuary';}
   isCompatible(language){return language===ShaderLanguage.WGSL;}
   getUniforms(){return {ubo:[{name:'surfTime',size:2,type:'vec2'}]};}
   bindForSubMesh(buffer){

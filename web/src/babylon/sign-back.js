@@ -4,6 +4,7 @@ import {MaterialPluginBase,ShaderLanguage} from '@babylonjs/core';
 // separate box meshes with intentionally legible lettering on both sides.
 export class SignBack extends MaterialPluginBase {
   constructor(material){super(material,'Sign backing',182,{},true,true);}
+  getClassName(){return 'BuceoSignBack';}
   isCompatible(language){return language===ShaderLanguage.WGSL;}
   getCustomCode(stage){
     if(stage!=='fragment')return null;
