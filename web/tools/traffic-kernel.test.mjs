@@ -5,7 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { findLeaders } from '../src/following.mjs';
 import { createLeaderFinder, wasmLeaders } from '../src/traffic-kernel.mjs';
 
-const bytes = await readFile(new URL('../public/traffic.wasm', import.meta.url)).catch(error => {
+const bytes = await readFile(new URL('../public/traffic.wasm', import.meta.url)).catch((error) => {
   if (error.code !== 'ENOENT') throw error;
 });
 const needsWasm = { skip: bytes ? false : 'Run npm run build:traffic first' };
@@ -19,7 +19,7 @@ async function ready(doc) {
   return doc.documentElement.dataset.trafficSim;
 }
 
-test('default is JS and failure to load keeps the JS backend', async t => {
+test('default is JS and failure to load keeps the JS backend', async (t) => {
   t.mock.method(console, 'warn', () => {});
   const doc = page();
   assert.equal(createLeaderFinder(findLeaders, { URL: doc.baseURI }), findLeaders);
@@ -31,24 +31,30 @@ test('default is JS and failure to load keeps the JS backend', async t => {
 
 test('WASM handles ties, direction, repeated snapshots and colliding lane hashes', needsWasm, async () => {
   const wasm = await wasmLeaders(bytes);
-  const edge = {}, other = {};
+  const edge = {},
+    other = {};
   const cars = [1, 3, 3, 1, 2, 2].map((s, i) => ({ edge: i === 4 ? other : edge, forward: i !== 5, s }));
   assert.deepEqual(wasm(cars, new Int32Array(6)), Int32Array.of(1, -1, -1, 1, -1, -1));
   const edges = Array.from({ length: 600 }, () => ({}));
   for (const n of [4096, 500, 200, 50, 1, 0]) {
     const batch = Array.from({ length: n }, (_, i) => ({
-      edge: edges[i % edges.length], forward: i % 7 !== 0, s: (i * 13) % 137,
+      edge: edges[i % edges.length],
+      forward: i % 7 !== 0,
+      s: (i * 13) % 137,
     }));
     assert.deepEqual(wasm(batch, new Int32Array(n)), findLeaders(batch, new Int32Array(n)));
   }
 });
 
-test('Pages subdirectory loads, JS serves pending frames and recovers on overflow', needsWasm, async t => {
+test('Pages subdirectory loads, JS serves pending frames and recovers on overflow', needsWasm, async (t) => {
   t.mock.method(console, 'warn', () => {});
   const doc = page();
   let calls = 0;
-  const js = (_, out) => { calls++; return out; };
-  const resolve = createLeaderFinder(js, doc, async url => {
+  const js = (_, out) => {
+    calls++;
+    return out;
+  };
+  const resolve = createLeaderFinder(js, doc, async (url) => {
     assert.equal(url.pathname, '/montevideo-drive/traffic.wasm');
     return new Response(bytes);
   });

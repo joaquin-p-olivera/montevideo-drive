@@ -13,8 +13,14 @@ test('a shared indexed mesh and interleaved storage count once, instances multip
   const batch = new T.InstancedMesh(g, new T.MeshBasicMaterial(), 5);
   batch.count = 3;
   scene.add(new T.Mesh(g), batch);
-  assert.deepEqual(sceneBudget(scene), { geometryBytes: 80 + 12 + 5 * 64,
-    textureBytes: 0, triangles: 8, unknownTextures: 0, geometries: 1, textures: 0 });
+  assert.deepEqual(sceneBudget(scene), {
+    geometryBytes: 80 + 12 + 5 * 64,
+    textureBytes: 0,
+    triangles: 8,
+    unknownTextures: 0,
+    geometries: 1,
+    textures: 0,
+  });
   g.setDrawRange(3, Infinity);
   assert.equal(sceneBudget(scene).triangles, 4);
   scene.remove(batch);
@@ -26,8 +32,10 @@ test('shared texture in uniforms, multiple materials and background uses exact N
   const map = new T.Texture({ width: 7, height: 3 });
   scene.background = map;
   const uniforms = { maps: { value: [map, new T.Texture()] } };
-  const mesh = new T.Mesh(new T.PlaneGeometry().toNonIndexed(),
-    [new T.MeshBasicMaterial({ map }), new T.ShaderMaterial({ uniforms })]);
+  const mesh = new T.Mesh(new T.PlaneGeometry().toNonIndexed(), [
+    new T.MeshBasicMaterial({ map }),
+    new T.ShaderMaterial({ uniforms }),
+  ]);
   mesh.visible = false;
   scene.add(mesh);
   const budget = sceneBudget(scene);
@@ -43,9 +51,15 @@ test('manual compressed mips, cube faces, and Buceo ortho dimensions', () => {
   const scene = new T.Scene();
   scene.background = new T.Texture({ width: 4096, height: 3724 });
   assert.equal(sceneBudget(scene).textureBytes, 81349916);
-  scene.background = new T.CompressedTexture([
-    { width: 8, height: 8 }, { width: 4, height: 4 }
-  ], 8, 8, T.RGBA_S3TC_DXT5_Format);
+  scene.background = new T.CompressedTexture(
+    [
+      { width: 8, height: 8 },
+      { width: 4, height: 4 },
+    ],
+    8,
+    8,
+    T.RGBA_S3TC_DXT5_Format
+  );
   scene.environment = new T.CubeTexture(Array.from({ length: 6 }, () => ({ width: 2, height: 2 })));
   assert.equal(sceneBudget(scene).textureBytes, (4 + 1) * 16 + 6 * (4 + 1) * 4);
 });

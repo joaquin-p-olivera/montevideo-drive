@@ -3,12 +3,19 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { SceneGTAOPass } from '../src/normal-pass.js';
 
-function make(t, search, samples=32, camera=new THREE.PerspectiveCamera()) {
+function make(t, search, samples = 32, camera = new THREE.PerspectiveCamera()) {
   const previous = globalThis.location;
   try {
-    globalThis.location = {search};
-    const pass = new SceneGTAOPass(new THREE.Scene(), camera, 880, 430,
-      undefined, {samples, radius:1.35}, {samples:24, radius:5, rings:3});
+    globalThis.location = { search };
+    const pass = new SceneGTAOPass(
+      new THREE.Scene(),
+      camera,
+      880,
+      430,
+      undefined,
+      { samples, radius: 1.35 },
+      { samples: 24, radius: 5, rings: 3 }
+    );
     t.after(() => pass.dispose());
     return pass;
   } finally {
@@ -17,9 +24,15 @@ function make(t, search, samples=32, camera=new THREE.PerspectiveCamera()) {
   }
 }
 
-test('only explicit full-size Ultra can use the sample budget', t => {
-  for (const args of [[''], ['?aoBudget=0'], ['?aoBudget=11'], ['?aoBudget=1',16],
-    ['?aoBudget=1',32,new THREE.OrthographicCamera()], ['?aoBudget=1&aoHalf=1']]) {
+test('only explicit full-size Ultra can use the sample budget', (t) => {
+  for (const args of [
+    [''],
+    ['?aoBudget=0'],
+    ['?aoBudget=11'],
+    ['?aoBudget=1', 16],
+    ['?aoBudget=1', 32, new THREE.OrthographicCamera()],
+    ['?aoBudget=1&aoHalf=1'],
+  ]) {
     const pass = make(t, ...args);
     assert.ok(!pass.aoBudget);
     assert.equal(pass.pdSamples, 24);
@@ -29,9 +42,9 @@ test('only explicit full-size Ultra can use the sample budget', t => {
   }
 });
 
-test('budget retains the original horizon positions and full radii at normal resolution', t => {
+test('budget retains the original horizon positions and full radii at normal resolution', (t) => {
   const pass = make(t, '?stats=1&aoBudget=1');
-  const {gtaoMaterial: horizon, pdMaterial: filter, depthTexture, normalTexture} = pass;
+  const { gtaoMaterial: horizon, pdMaterial: filter, depthTexture, normalTexture } = pass;
   assert.equal(pass.aoBudget, true);
   assert.equal(horizon.defines.SAMPLES, 32);
   assert.equal(horizon.uniforms.radius.value, 1.35);
@@ -40,8 +53,9 @@ test('budget retains the original horizon positions and full radii at normal res
   assert.equal(filter.defines.SAMPLES, 16);
   assert.equal(filter.uniforms.radius.value, 5);
   assert.equal(pass.pdRings, 2);
-  const taps = [...filter.defines.SAMPLE_VECTORS.matchAll(/vec3\(([^)]+)\)/g)]
-    .map(m => m[1].split(',').map(Number));
+  const taps = [...filter.defines.SAMPLE_VECTORS.matchAll(/vec3\(([^)]+)\)/g)].map((m) =>
+    m[1].split(',').map(Number)
+  );
   assert.equal(taps.length, 16);
   assert.equal(taps[0][2], 0);
   assert.equal(taps.at(-1)[2], 1);

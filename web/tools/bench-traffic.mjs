@@ -10,13 +10,19 @@ const wasm = await wasmLeaders(await readFile(new URL('../public/traffic.wasm', 
 function groupedJS() {
   const ids = new WeakMap();
   let nextId = 0;
-  const lane = new Uint32Array(4096), s = new Float64Array(4096);
-  const head = new Int32Array(1024), next = new Int32Array(4096), result = new Int32Array(4096);
+  const lane = new Uint32Array(4096),
+    s = new Float64Array(4096);
+  const head = new Int32Array(1024),
+    next = new Int32Array(4096),
+    result = new Int32Array(4096);
   return (cars, out) => {
     for (let i = 0; i < cars.length; i++) {
       const car = cars[i];
       let id = ids.get(car.edge);
-      if (id === undefined) { id = nextId++; ids.set(car.edge, id); }
+      if (id === undefined) {
+        id = nextId++;
+        ids.set(car.edge, id);
+      }
       lane[i] = id * 2 + Number(car.forward);
       s[i] = car.s;
     }
@@ -44,10 +50,12 @@ const grouped = groupedJS();
 
 function snapshot(count) {
   let seed = 99;
-  const rnd = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
+  const rnd = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296;
   const edges = Array.from({ length: 32 }, () => ({}));
   return Array.from({ length: count }, () => ({
-    edge: edges[Math.floor(rnd() * edges.length)], forward: rnd() < .5, s: rnd() * 100,
+    edge: edges[Math.floor(rnd() * edges.length)],
+    forward: rnd() < 0.5,
+    s: rnd() * 100,
   }));
 }
 
@@ -69,5 +77,11 @@ for (const count of [50, 200, 500]) {
   const expected = findLeaders(cars, new Int32Array(count));
   assert.deepEqual(wasm(cars, new Int32Array(count)), expected);
   assert.deepEqual(grouped(cars, new Int32Array(count)), expected);
-  console.log({ count, seed: 99, js: measure(findLeaders, cars), groupedJS: measure(grouped, cars), wasm: measure(wasm, cars) });
+  console.log({
+    count,
+    seed: 99,
+    js: measure(findLeaders, cars),
+    groupedJS: measure(grouped, cars),
+    wasm: measure(wasm, cars),
+  });
 }

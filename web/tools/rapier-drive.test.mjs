@@ -24,10 +24,15 @@ function run(seconds, controls, { fps = 60, ground = flat, initial = start, obse
 
 test('flat acceleration, stopping distance and reverse match JS at the same fixed step', () => {
   for (const [v0, throttle, brake, boost, seconds] of [
-    [0, 1, false, false, 3], [0, 1, false, true, 6], [33, 0, true, false, 2],
-    [0, -1, false, false, 3], [33, 1, false, false, 1], [33, 0, false, false, 1],
+    [0, 1, false, false, 3],
+    [0, 1, false, true, 6],
+    [33, 0, true, false, 2],
+    [0, -1, false, false, 3],
+    [33, 1, false, false, 1],
+    [33, 0, false, false, 1],
   ]) {
-    let x = 0, v = v0;
+    let x = 0,
+      v = v0;
     for (let i = 0; i < seconds * 120; i++) {
       v = nextCarSpeed(v, 1 / 120, throttle, brake, boost);
       x += v / 120;
@@ -52,14 +57,16 @@ test('turns are invariant across frame rates and steering tapers with speed', ()
 
 test('wheel contacts use road triangles, grade affects propulsion, suspension recovers from kerbs', () => {
   const drive = { throttle: 1 };
-  const slope = run(2, drive, { ground: { roadAt: x => 0.1 * x, heightAt: () => assert.fail() } });
+  const slope = run(2, drive, { ground: { roadAt: (x) => 0.1 * x, heightAt: () => assert.fail() } });
   const level = run(2, drive);
   assert.ok(slope.v < level.v && slope.suspensionZ > level.suspensionZ);
   for (const kerb of [0.16, -0.16]) {
     let minimum = 4;
     const final = run(3, drive, {
-      ground: { heightAt: x => x >= 8 ? kerb : 0 },
-      observe: state => { minimum = Math.min(minimum, state.contacts); },
+      ground: { heightAt: (x) => (x >= 8 ? kerb : 0) },
+      observe: (state) => {
+        minimum = Math.min(minimum, state.contacts);
+      },
     });
     assert.ok(final.x > 20 && Math.abs(final.suspensionZ - level.suspensionZ - kerb) < 0.005);
     if (kerb < 0) assert.equal(minimum, 2);

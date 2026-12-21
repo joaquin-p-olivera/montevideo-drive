@@ -8,9 +8,20 @@ import { playerAhead } from '../src/vehicle-contact.mjs';
 const flat = { heightAt: () => 1 };
 const sedan = buildCarModel('sedan');
 
-function road(count = 2, pts = [[0, 0, 1], [200, 0, 1]]) {
-  const sim = new Traffic([{ pts, width: 7, major: true, direction: 'both', lane: 2 }],
-    { sedan }, null, count, flat);
+function road(
+  count = 2,
+  pts = [
+    [0, 0, 1],
+    [200, 0, 1],
+  ]
+) {
+  const sim = new Traffic(
+    [{ pts, width: 7, major: true, direction: 'both', lane: 2 }],
+    { sedan },
+    null,
+    count,
+    flat
+  );
   sim.cars.forEach((car, i) => Object.assign(car, { s: 10 + 22 * i, v: 11, forward: true }));
   sim.attachPlayer({ mesh: { visible: false }, pos: { x: 66, y: -2 }, heading: 0, v: 0 });
   return sim;
@@ -35,7 +46,8 @@ test('a queue brakes progressively for the player and restarts at different fram
     const sim = road();
     const [rear, front] = sim.cars;
     sim.player.mesh.visible = true;
-    let peakBrake = 0, finalBrake = 0;
+    let peakBrake = 0,
+      finalBrake = 0;
     for (let i = 0; i < 10 * fps; i++) {
       const v = front.v;
       sim.update(1 / fps, i / fps);
@@ -56,13 +68,14 @@ test('a queue brakes progressively for the player and restarts at different fram
 });
 
 test('decisions use one snapshot, independent of update order', () => {
-  const a = road(), b = road();
+  const a = road(),
+    b = road();
   b.cars.reverse();
   for (const sim of [a, b]) {
     sim.player.mesh.visible = true;
     for (let i = 0; i < 150; i++) sim.update(1 / 30, i / 30);
   }
-  const state = car => [car.s, car.v];
+  const state = (car) => [car.s, car.v];
   assert.deepEqual(a.cars.map(state), b.cars.reverse().map(state));
 });
 
@@ -80,7 +93,11 @@ test('a player in another lane does not brake the queue and signed speed is proj
 });
 
 test('lane centre remains continuous where the road tangent changes', () => {
-  const sim = road(1, [[0, 0, 1], [11, 0, 1], [140, 60, 1]]);
+  const sim = road(1, [
+    [0, 0, 1],
+    [11, 0, 1],
+    [140, 60, 1],
+  ]);
   const car = sim.cars[0];
   for (let i = 0; i < 16; i++) {
     const { x, y } = car.body;
@@ -95,14 +112,15 @@ test('traffic waits for a walker while the unattended car stays parked', () => {
   sim.player.parked = true;
   const [car] = sim.cars;
   sim.walker = {
-    pos: {x: 35, y: -2}, heading: 0,
-    vehicleShape: {half: .31, width: .31, radius: .44},
+    pos: { x: 35, y: -2 },
+    heading: 0,
+    vehicleShape: { half: 0.31, width: 0.31, radius: 0.44 },
   };
-  for (let i = 0; i < 300; i++) sim.update(1/30, i/30);
+  for (let i = 0; i < 300; i++) sim.update(1 / 30, i / 30);
   assert.equal(car.v, 0);
   assert.ok(playerAhead(car.body, sim.walker).gap > 1.3);
   sim.walker.pos.y = 8;
-  for (let i = 300; i < 600; i++) sim.update(1/30, i/30);
+  for (let i = 300; i < 600; i++) sim.update(1 / 30, i / 30);
   assert.ok(car.s > 55);
   assert.equal(car.v, 0);
   assert.equal(sim.player.v, 0);

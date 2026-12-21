@@ -23,7 +23,7 @@ test('pitch follows signed acceleration and roll follows lateral acceleration, i
 });
 
 test('constant acceleration gives the same result at 30, 60 and 120 Hz', () => {
-  const samples = [30, 60, 120].map(fps => {
+  const samples = [30, 60, 120].map((fps) => {
     const body = new ChassisMotion(model.axles);
     for (let i = 0; i < fps / 2; i++) body.update(1 / fps, 10, 10 + 6 / fps, 6 / (10 * fps + 3));
     return body;
@@ -62,12 +62,12 @@ test('on a slope only the body tilts, preserving wheel and ground shadow transfo
   assert.equal(car.mesh.rotation.x, pose.roll);
   assert.equal(car.mesh.rotation.z, pose.pitch);
   assert.equal(car.mesh.position.y, pose.z);
-  const contact = car.mesh.children.find(m => m.material === carMaterials.contact);
+  const contact = car.mesh.children.find((m) => m.material === carMaterials.contact);
   assert.equal(contact.castShadow, false);
   assert.ok(contact.matrixWorld.equals(car.mesh.matrixWorld));
   assert.ok(car.wheels.mesh.matrixWorld.equals(car.mesh.matrixWorld));
-  assert.ok(car.chassis.children.some(m => m.geometry === model.running.chassis));
-  assert.ok(car.chassis.children.every(m => m.castShadow));
+  assert.ok(car.chassis.children.some((m) => m.geometry === model.running.chassis));
+  assert.ok(car.chassis.children.every((m) => m.castShadow));
   for (let i = 0; i < 4; i++) {
     const wheel = new THREE.Matrix4();
     car.wheels.mesh.getMatrixAt(i, wheel);

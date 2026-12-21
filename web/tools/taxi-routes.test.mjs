@@ -11,7 +11,7 @@ import { navigationNetwork } from '../src/navigation-network.mjs';
 import { createRouter } from '../src/navigation-router.mjs';
 import { createTaxiRoutes } from '../src/taxi-routes.mjs';
 
-const asset = name => readFileSync(new URL('../public/assets/' + name, import.meta.url), 'utf8');
+const asset = (name) => readFileSync(new URL('../public/assets/' + name, import.meta.url), 'utf8');
 const props = JSON.parse(asset('props.json'));
 const city = decodeCity(JSON.parse(asset('city.json')), asset('city.b64.txt'));
 const ground = new Ground(city);
@@ -22,33 +22,41 @@ const route = createRouter(navigationNetwork(props.network), props.walkways, gro
 const options = { ground, places, route, parked: props.cars };
 const start = { x: -67.6, y: 156.94 };
 const bodies = props.cars.map(([x, y, , h]) => vehicleBody(x, y, h, 'pickup'));
-const distance = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 function verifyLeg(origin, stop, foot) {
   const path = route(origin, stop, 'car');
   assert.ok(path && distance(stop, path.points.at(-1)) < 5, stop.name);
   const { x, y, heading, curb } = stop;
-  assert.ok(distance(stop, places.find(p => p.name === stop.name)) <= 30);
+  assert.ok(
+    distance(
+      stop,
+      places.find((p) => p.name === stop.name)
+    ) <= 30
+  );
   assert.ok(Number.isFinite(ground.sidewalkAt(curb.x, curb.y)));
-  const c = Math.cos(heading), s = Math.sin(heading);
+  const c = Math.cos(heading),
+    s = Math.sin(heading);
   for (let t = -4; t <= 4; t += 0.5) {
-    assert.equal(carBlocked(ground, x + t*c, y + t*s, heading, bodies), false, stop.name);
+    assert.equal(carBlocked(ground, x + t * c, y + t * s, heading, bodies), false, stop.name);
   }
-  const side = Math.sign((curb.x - x)*s - (curb.y - y)*c);
+  const side = Math.sign((curb.x - x) * s - (curb.y - y) * c);
   for (const model of ['sedan', 'van', 'hatch', 'suv']) {
     const { half, width } = vehicleBody(x, y, heading, model);
-    const along = -0.27 * half, across = (width + 0.36) * side;
-    const door = { x: x + along*c + across*s, y: y + along*s - across*c };
+    const along = -0.27 * half,
+      across = (width + 0.36) * side;
+    const door = { x: x + along * c + across * s, y: y + along * s - across * c };
     assert.ok(distance(door, curb) < 3.5);
     for (let k = 0; k <= 32; k++) {
-      const px = door.x + (curb.x - door.x)*k/32, py = door.y + (curb.y - door.y)*k/32;
+      const px = door.x + ((curb.x - door.x) * k) / 32,
+        py = door.y + ((curb.y - door.y) * k) / 32;
       assert.ok(foot.canStand(px, py), stop.name + ' ' + model);
     }
   }
   return path.distance;
 }
 
-test('first fare leads along Solano to Playa del Buceo, with clear access to both doors', t => {
+test('first fare leads along Solano to Playa del Buceo, with clear access to both doors', (t) => {
   const foot = createFootPhysics({ ground, obstacles: () => bodies });
   t.after(() => foot.dispose());
   const select = createTaxiRoutes(options);
@@ -61,7 +69,7 @@ test('first fare leads along Solano to Playa del Buceo, with clear access to bot
   assert.ok(job.distance > 150 && job.distance < 200);
 });
 
-test('consecutive fares use legal GPS legs and can be restored from their original approach', t => {
+test('consecutive fares use legal GPS legs and can be restored from their original approach', (t) => {
   const select = createTaxiRoutes(options);
   const foot = createFootPhysics({ ground, obstacles: () => bodies });
   t.after(() => foot.dispose());

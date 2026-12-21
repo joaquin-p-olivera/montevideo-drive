@@ -15,8 +15,9 @@ function simulate(controls, { fps = 60, seconds = 3, v = 19 } = {}) {
       state = drive.advance(1 / fps, { ...state, throttle: 0, steerIn: 0, ...controls(frame / fps) });
       // Measure sideways travel in the car's reference frame, independent
       // of the tyre model and the signed longitudinal speed in the HUD.
-      const side = fps * ((state.y - previous.y) * Math.cos(state.heading) -
-        (state.x - previous.x) * Math.sin(state.heading));
+      const side =
+        fps *
+        ((state.y - previous.y) * Math.cos(state.heading) - (state.x - previous.x) * Math.sin(state.heading));
       samples.push({ ...state, side });
     }
     return samples;
@@ -26,9 +27,9 @@ function simulate(controls, { fps = 60, seconds = 3, v = 19 } = {}) {
 }
 
 test('Space stops sooner than X and rain extends the braking distance', () => {
-  const stop = controls => {
+  const stop = (controls) => {
     const result = simulate(() => controls);
-    assert.ok(result.every(p => p.v > -0.001));
+    assert.ok(result.every((p) => p.v > -0.001));
     assert.ok(Math.abs(result.at(-1).v) < 0.001);
     return result.at(-1).x;
   };
@@ -43,9 +44,9 @@ test('Space stops sooner than X and rain extends the braking distance', () => {
 
 test('X breaks rear grip progressively, then the car straightens after release', () => {
   for (const wet of [0, 1]) {
-    const turn = t => ({ steerIn: t < 1 ? 1 : 0, wet });
+    const turn = (t) => ({ steerIn: t < 1 ? 1 : 0, wet });
     const normal = simulate(turn);
-    const slide = simulate(t => ({ ...turn(t), handbrake: t < 0.5 }));
+    const slide = simulate((t) => ({ ...turn(t), handbrake: t < 0.5 }));
     assert.ok(slide[0].pressure > 0 && slide[0].pressure < slide[29].pressure);
     assert.ok(slide[29].pressure > slide[30].pressure && slide[30].pressure > 0);
     assert.ok(slide[59].heading > normal[59].heading);
@@ -55,8 +56,8 @@ test('X breaks rear grip progressively, then the car straightens after release',
 });
 
 test('wet slide and recovery are independent of render frequency', () => {
-  const controls = t => ({ handbrake: t < 0.5, steerIn: t < 1 ? 1 : 0, wet: 1 });
-  const final = fps => {
+  const controls = (t) => ({ handbrake: t < 0.5, steerIn: t < 1 ? 1 : 0, wet: 1 });
+  const final = (fps) => {
     const { x, y, heading, v } = simulate(controls, { fps }).at(-1);
     return { x, y, heading, v };
   };
@@ -66,7 +67,7 @@ test('wet slide and recovery are independent of render frequency', () => {
 test('X holds the car stationary and brings reverse to rest', () => {
   for (const v of [0, -7]) {
     const result = simulate(() => ({ throttle: 1, handbrake: true }), { v });
-    assert.ok(result.every(p => p.v < 0.001));
+    assert.ok(result.every((p) => p.v < 0.001));
     assert.ok(Math.abs(result.at(-1).v) < 0.001);
   }
 });

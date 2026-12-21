@@ -3,14 +3,25 @@ import test from 'node:test';
 import { diagnostics } from '../src/diagnostics.js';
 
 // Use the panel itself, not a second implementation of the sampler.
-test('F3 measures complete frames, independent peaks and split CPU categories', t => {
-  let now = 0, clockReads = 0, contexts = 0, keydown;
-  t.mock.method(performance, 'now', () => { clockReads++; return now; });
+test('F3 measures complete frames, independent peaks and split CPU categories', (t) => {
+  let now = 0,
+    clockReads = 0,
+    contexts = 0,
+    keydown;
+  t.mock.method(performance, 'now', () => {
+    clockReads++;
+    return now;
+  });
   const cells = new Map();
-  const rows = { style: {}, append(label, value) { cells.set(label.textContent, value); } };
+  const rows = {
+    style: {},
+    append(label, value) {
+      cells.set(label.textContent, value);
+    },
+  };
   const button = { setAttribute() {} };
   const canvas = { getContext: () => ({ clearRect() {}, fillRect() {} }) };
-  const panel = { querySelector: selector => ({ dl: rows, canvas })[selector] ?? {} };
+  const panel = { querySelector: (selector) => ({ dl: rows, canvas })[selector] ?? {} };
   const saved = { document: globalThis.document, addEventListener: globalThis.addEventListener };
   t.after(() => {
     for (const [key, value] of Object.entries(saved)) {
@@ -19,12 +30,17 @@ test('F3 measures complete frames, independent peaks and split CPU categories', 
     }
   });
   globalThis.document = {
-    querySelector: selector => selector === '#fps' ? button : panel,
+    querySelector: (selector) => (selector === '#fps' ? button : panel),
     createElement: () => ({}),
   };
-  globalThis.addEventListener = (type, handler) => { if (type === 'keydown') keydown = handler; };
+  globalThis.addEventListener = (type, handler) => {
+    if (type === 'keydown') keydown = handler;
+  };
   const renderer = {
-    getContext() { contexts++; return { getExtension: () => null }; },
+    getContext() {
+      contexts++;
+      return { getExtension: () => null };
+    },
     domElement: { width: 1280, height: 720 },
     info: { reset() {}, render: { calls: 6, triangles: 400 }, memory: { geometries: 3, textures: 4 } },
   };
@@ -32,15 +48,23 @@ test('F3 measures complete frames, independent peaks and split CPU categories', 
   const toggle = () => keydown({ code: 'F3', preventDefault() {} });
   function frame(sim, cull, render) {
     if (!stats.enabled) return;
-    stats.start(.016);
-    now += sim; stats.mark('simulation');
-    now += cull; stats.mark('culler');
-    now += 1; stats.mark('world');
-    now += 2; stats.mark('simulation');
-    now += 3; stats.reflections();
-    now += 1; stats.scene();
-    now += render; stats.hud();
-    now += 1; stats.finish();
+    stats.start(0.016);
+    now += sim;
+    stats.mark('simulation');
+    now += cull;
+    stats.mark('culler');
+    now += 1;
+    stats.mark('world');
+    now += 2;
+    stats.mark('simulation');
+    now += 3;
+    stats.reflections();
+    now += 1;
+    stats.scene();
+    now += render;
+    stats.hud();
+    now += 1;
+    stats.finish();
   }
 
   frame(1, 1, 2);
@@ -60,10 +84,22 @@ test('F3 measures complete frames, independent peaks and split CPU categories', 
   assert.equal(report.windowId, 2);
   assert.equal(report.frames, 3);
   assert.deepEqual(report.peakMs, {
-    frame: 41, simulation: 27, culler: 3, world: 4, reflections: 1, render: 30, hud: 1,
+    frame: 41,
+    simulation: 27,
+    culler: 3,
+    world: 4,
+    reflections: 1,
+    render: 30,
+    hud: 1,
   });
   assert.deepEqual(report.meanMs, {
-    frame: 30, simulation: 11, culler: 2, world: 4, reflections: 1, render: 11, hud: 1,
+    frame: 30,
+    simulation: 11,
+    culler: 2,
+    world: 4,
+    reflections: 1,
+    render: 11,
+    hud: 1,
   });
   assert.equal(report.lastMs.frame, 11);
   assert.equal(cells.get('Simulación').textContent, '11.0 / 27.0');

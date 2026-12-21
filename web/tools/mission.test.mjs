@@ -14,37 +14,43 @@ test('pickup and drop-off each require a half-second hold and 2.5 seconds of tra
   assert.equal(m.job, null);
   assert.equal(m.start(job), true);
   assert.equal(m.update(8, moving), 'pickup');
-  assert.equal(m.update(.49, waiting), 'pickup');
-  assert.equal(m.update(.01, waiting), 'boarding');
+  assert.equal(m.update(0.49, waiting), 'pickup');
+  assert.equal(m.update(0.01, waiting), 'boarding');
   assert.equal(m.progress, 0);
   assert.equal(m.update(1.25, waiting), 'boarding');
-  close(m.progress, .5);
+  close(m.progress, 0.5);
   assert.equal(m.update(1.25, waiting), 'ride');
   assert.equal(m.progress, 0);
   assert.equal(m.elapsed, 0);
   assert.equal(m.update(16, away), 'ride');
-  assert.equal(m.update(.5, waiting), 'exiting');
+  assert.equal(m.update(0.5, waiting), 'exiting');
   assert.equal(m.update(1.25, waiting), 'exiting');
-  close(m.progress, .5);
+  close(m.progress, 0.5);
   assert.equal(m.update(1.25, waiting), 'complete');
   assert.equal(m.progress, 1);
   assert.equal(m.elapsed, 16.5);
   assert.equal(m.job, job);
 });
 
-for (const [reason, input] of [['leaving the stop', away], ['moving', moving]]) {
+for (const [reason, input] of [
+  ['leaving the stop', away],
+  ['moving', moving],
+]) {
   test(reason + ' breaks the hold and rewinds an unfinished transfer at either stop', () => {
     const m = new Mission();
     m.start(job);
-    for (const [before, during, after] of [['pickup','boarding','ride'], ['ride','exiting','complete']]) {
-      m.update(.4, waiting);
-      m.update(.1, input);
-      assert.equal(m.update(.4, waiting), before);
+    for (const [before, during, after] of [
+      ['pickup', 'boarding', 'ride'],
+      ['ride', 'exiting', 'complete'],
+    ]) {
+      m.update(0.4, waiting);
+      m.update(0.1, input);
+      assert.equal(m.update(0.4, waiting), before);
       assert.equal(m.update(2.5, waiting), during);
-      close(m.progress, .96);
-      assert.equal(m.update(.1, input), before);
+      close(m.progress, 0.96);
+      assert.equal(m.update(0.1, input), before);
       assert.equal(m.progress, 0);
-      assert.equal(m.update(.49, waiting), before);
+      assert.equal(m.update(0.49, waiting), before);
       assert.equal(m.update(2.51, waiting), after);
     }
   });
@@ -109,8 +115,8 @@ test('a long frame cannot confirm two different stops and invalid deltas are ign
   assert.equal(m.update(8, waiting), 'ride');
   assert.equal(m.elapsed, 5);
   for (const dt of [0, -1, NaN, Infinity]) assert.equal(m.update(dt, waiting), 'ride');
-  assert.equal(m.update(.75, waiting), 'exiting');
-  close(m.progress, .1);
+  assert.equal(m.update(0.75, waiting), 'exiting');
+  close(m.progress, 0.1);
   assert.equal(m.elapsed, 5.5);
   assert.equal(m.update(9, waiting), 'complete');
   assert.equal(m.elapsed, 5.5);

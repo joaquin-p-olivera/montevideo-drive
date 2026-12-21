@@ -102,7 +102,7 @@ for (const model of Object.values(models)) {
   }
   assert.equal(
     model.body.attributes.position.count,
-    model.running.chassis.attributes.position.count + model.running.wheel.attributes.position.count * 4,
+    model.running.chassis.attributes.position.count + model.running.wheel.attributes.position.count * 4
   );
   const fleet = new MovingFleet(model, [0xff0000, 0x00ff00]);
   const eye = new THREE.Vector3();

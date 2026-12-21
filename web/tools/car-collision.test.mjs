@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { carBlocked, resolveCarMove } from '../src/car-collision.mjs';
 
 const ground = (building = () => false, heightAt = () => 1) => ({
-  roofAt: (x, y) => building(x, y) ? 10 : 0,
+  roofAt: (x, y) => (building(x, y) ? 10 : 0),
   heightAt,
 });
 const origin = { x: 0, y: 0 };
-const wall = ground(x => x >= 5);
+const wall = ground((x) => x >= 5);
 function close(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 0.001, `${actual} vs ${expected}`);
 }
@@ -22,7 +22,7 @@ test('free travel keeps the proposed pose, signed speed and wheel distance', () 
 });
 
 test('frontal sweep stops at a thin obstacle even with a clear destination', () => {
-  const map = ground(x => x >= 5 && x < 5.25);
+  const map = ground((x) => x >= 5 && x < 5.25);
   const move = resolveCarMove(map, origin, 0, 12, 0, 0, 33);
   checkHit(map, move);
   close(move.x, 2.8);
@@ -46,7 +46,7 @@ test('continued throttle against wall does not bounce, then reverse escapes', ()
 test('glancing contacts slide along wall with signed tangential speed', () => {
   for (const sign of [-1, 1]) {
     const angle = Math.atan2(4, 3);
-    const map = ground(x => sign * x >= 4);
+    const map = ground((x) => sign * x >= 4);
     const move = resolveCarMove(map, origin, angle, 6 * sign, 8 * sign, angle, 5 * sign);
     checkHit(map, move);
     close(move.x, sign * (4 - 2.1 * 0.6 - 0.8 * 0.8));
@@ -66,7 +66,7 @@ test('two perpendicular walls stop the slide at the corner', () => {
 });
 
 test('reverse stops before entering the sea', () => {
-  const map = ground(undefined, x => x < -5 ? -0.3 : -0.2);
+  const map = ground(undefined, (x) => (x < -5 ? -0.3 : -0.2));
   const move = resolveCarMove(map, origin, 0, -7, 0, 0, -7);
   checkHit(map, move);
   close(move.x, -2.9);
@@ -76,7 +76,8 @@ test('reverse stops before entering the sea', () => {
 test('world boundary applies to the bumper on all four sides', () => {
   const map = ground();
   for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-    const c = Math.cos(angle), s = Math.sin(angle);
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
     const move = resolveCarMove(map, { x: 1345 * c, y: 1345 * s }, angle, 1351 * c, 1351 * s, angle, 15);
     checkHit(map, move);
     close(Math.hypot(move.x, move.y), 1347.8);
@@ -85,7 +86,7 @@ test('world boundary applies to the bumper on all four sides', () => {
 });
 
 test('swept rotation detects a corner even with both endpoints clear', () => {
-  const map = ground(x => x >= 2.23);
+  const map = ground((x) => x >= 2.23);
   assert.equal(carBlocked(map, 0, 0, 0), false);
   assert.equal(carBlocked(map, 0, 0, Math.PI / 2), false);
   const move = resolveCarMove(map, origin, 0, 0, 0, Math.PI / 2, 0);

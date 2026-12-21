@@ -3,8 +3,14 @@ import assert from 'node:assert/strict';
 import { drivingCamera } from '../src/driving-camera.mjs';
 
 function car() {
-  return { pos: { x: 0, y: 0 }, heading: 0, z: 0, steer: 0, v: 0,
-    ground: { roofAt: () => 0, heightAt: () => 0 } };
+  return {
+    pos: { x: 0, y: 0 },
+    heading: 0,
+    z: 0,
+    steer: 0,
+    v: 0,
+    ground: { roofAt: () => 0, heightAt: () => 0 },
+  };
 }
 
 function advance(vehicle, view, seconds, fps = 60) {
@@ -17,8 +23,10 @@ function advance(vehicle, view, seconds, fps = 60) {
 test('stationary framing is preserved and a new placement forgets previous motion', () => {
   const vehicle = car();
   const start = drivingCamera(vehicle, 0);
-  assert.deepEqual([start.eyeX, start.eyeY, start.eyeZ, start.aimX, start.aimY, start.aimZ],
-    [-8.5, 0, 3.2, 3, 0, 1.2]);
+  assert.deepEqual(
+    [start.eyeX, start.eyeY, start.eyeZ, start.aimX, start.aimY, start.aimZ],
+    [-8.5, 0, 3.2, 3, 0, 1.2]
+  );
   vehicle.v = -7;
   advance(vehicle, start, 2);
   vehicle.pos = { x: 120, y: 250 };
@@ -69,7 +77,7 @@ for (const fps of [30, 60, 120]) {
 test('an intervening building retracts immediately, then recovery is gradual', () => {
   const vehicle = car();
   const view = drivingCamera(vehicle, 0);
-  vehicle.ground.roofAt = x => x < -4 && x > -5 ? 12 : 0;
+  vehicle.ground.roofAt = (x) => (x < -4 && x > -5 ? 12 : 0);
   drivingCamera(vehicle, 1 / 60, view);
   assert.ok(view.eyeX > -4 && view.eyeX < -3);
   vehicle.ground.roofAt = () => 0;
@@ -81,10 +89,10 @@ test('an intervening building retracts immediately, then recovery is gradual', (
 
 test('terrain never intersects the camera, including at an intermediate crest', () => {
   const vehicle = car();
-  vehicle.ground.heightAt = x => -0.28 * x;
+  vehicle.ground.heightAt = (x) => -0.28 * x;
   const view = drivingCamera(vehicle, 0);
   assert.ok(view.eyeZ >= vehicle.ground.heightAt(view.eyeX) + 1.2);
-  vehicle.ground.heightAt = x => x < -5 && x > -6 ? 7 : 0;
+  vehicle.ground.heightAt = (x) => (x < -5 && x > -6 ? 7 : 0);
   drivingCamera(vehicle, 1 / 60, view);
   assert.ok(view.eyeX > -5);
 });

@@ -9,7 +9,10 @@ const dt = 1 / 120;
 const initial = { x: 0, y: 0, heading: 0, v: 0, steer: 0 };
 const drive = await start({ heightAt: () => 0 });
 const trace = Array.from({ length: 600 }, (_, i) => ({
-  throttle: i < 360 ? 1 : 0, boost: false, steerIn: i >= 240 && i < 420 ? 0.6 : 0, brake: i >= 360,
+  throttle: i < 360 ? 1 : 0,
+  boost: false,
+  steerIn: i >= 240 && i < 420 ? 0.6 : 0,
+  brake: i >= 360,
 }));
 
 // Reproduce the default player integrator without loading Three.js.
@@ -22,7 +25,10 @@ function arcade(dt, s) {
 }
 
 console.log(process.version, os.arch(), os.cpus()[0].model);
-for (const [name, advance] of [['JS', arcade], ['Rapier', drive.advance]]) {
+for (const [name, advance] of [
+  ['JS', arcade],
+  ['Rapier', drive.advance],
+]) {
   const timings = [];
   let state;
   for (let run = -5; run < 30; run++) {
@@ -36,8 +42,8 @@ for (const [name, advance] of [['JS', arcade], ['Rapier', drive.advance]]) {
       if (run >= 0) timings.push(ms);
     }
   }
-  timings.sort((a,b) => a - b);
-  const quantile = p => timings[Math.floor(timings.length * p)];
-  console.log(name, { steps: timings.length, p50ms: quantile(0.50), p95ms: quantile(0.95), final: state });
+  timings.sort((a, b) => a - b);
+  const quantile = (p) => timings[Math.floor(timings.length * p)];
+  console.log(name, { steps: timings.length, p50ms: quantile(0.5), p95ms: quantile(0.95), final: state });
 }
 drive.dispose();

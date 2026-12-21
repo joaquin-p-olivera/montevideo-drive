@@ -22,7 +22,7 @@ test('six passenger names repeat with the avatars, each requesting the selected 
     assert.equal(lines.at(-1).name, name);
     assert.match(lines.at(-1).text, /Rivera y Arrascaeta/);
   }
-  assert.equal(new Set(lines.filter(line => line.text).map(line => line.text)).size, 6);
+  assert.equal(new Set(lines.filter((line) => line.text).map((line) => line.text)).size, 6);
 });
 
 test('one request and one goodbye across transfer phases at different frame rates', () => {
