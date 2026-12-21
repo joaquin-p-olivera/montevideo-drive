@@ -5,6 +5,27 @@ F1-62 builds on [neighborhood treatments](regional-neighborhoods.md) and
 inspection sample. The certified archive, web assets, regional observation
 confidence and original neighborhood assignments are unchanged.
 
+## Centro batch 1 on Pages
+
+Open [Centro 3D](https://joaquin-p-olivera.github.io/montevideo-drive/centro/lote-1/)
+directly or from either game launcher. This is a fixed inspection of
+[run 50867604059](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50867604059).
+Three of eight spans had comparable views. No detail was corroborated,
+so the two inspection meshes still show the prior procedural treatment.
+The orange outline marks the 12 m projection limit. Photo links open
+the original Mapillary viewer with attribution.
+
+The web build checks both GLBs from the run's `preview/` against their
+SHA-256 digests. The small `web/src/centro/review.json` snapshot combines
+the first job's source IDs, selected votes from `recognition.json`, and
+wall transforms and contiguous per-owner triangle ranges from
+`preview/facades.json`. Only this page loads the inspection models.
+Running another survey does not update the published snapshot.
+
+From `web/`, run `npm run build` and `python tools/check-centro.py`
+with Playwright, Chromium and Pillow to exercise the project subpath.
+Set `CHROMIUM_PATH` to use a system Chromium executable.
+
 ## Evidence and interpretation
 
 The CPU pipeline uses two separate models.
