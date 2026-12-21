@@ -103,6 +103,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     const old = dark;
     dark = lamps > 0.001;
     nightLevel = lamps;
+    if (pilot.actors?.finish) pilot.actors.finish.lights = lamps;
     const image = scene.imageProcessingConfiguration;
     if (style.graded) {
       image.contrast = 1.028 + day * 0.05;
