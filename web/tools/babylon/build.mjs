@@ -5,3 +5,7 @@ await build({
   format:'esm',target:'es2022',splitting:false,bundle:true,minify:true,
   define:{'import.meta.url':'location.href'},
 });
+
+// The stable game and v3 continue using the original export.
+const {publish}=await import('./sectors.mjs');
+await publish();
