@@ -50,7 +50,7 @@ export async function startGame() {
       'Medición interrumpida. Volvé a iniciarla para obtener 10 segundos seguidos.';
     el('menu').textContent = 'Menú · Esc';
   }
-  el('measure').onclick = () => {
+  el('recordPerformance').onclick = () => {
     if (download.href) URL.revokeObjectURL(download.href);
     download.hidden = true;
     initial = snapshot(sim, settings);

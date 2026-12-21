@@ -107,6 +107,18 @@ def resume(browser, root, out):
     page.keyboard.press('c')
     page.keyboard.press('Escape')
     assert page.evaluate(snapshot)['mode'] == 'car'
+    # The game measures regular RAF frames without invoking the lab runner.
+    page.locator('#recordPerformance').click()
+    page.wait_for_function("document.querySelector('#download').hasAttribute('href')")
+    page.keyboard.press('Escape')
+    with page.expect_download() as event:
+        page.locator('#download').click()
+    report = json.loads(event.value.path().read_text())
+    assert report['initial']['webgpu'] and report['elapsedMs'] >= 10000, report
+    assert report['frameMs']['count'] > 0 and report['drawCalls']['max'] > 0, report
+    assert report['simulationAndSubmitMs']['count'] == report['frameMs']['count'] + 1, report
+    assert 'session' not in report['initial']['graphics']
+    print('Verified live diagnostic download', flush=True)
     assert not errors, errors
     print('Verified root launch, live clock, saved drone and return to car', flush=True)
     page.close()
