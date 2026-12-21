@@ -58,6 +58,8 @@ test('desktop saves are isolated from the lab and keep GT, weather, view and des
   assert.equal(settings.hour,19.5);
   assert.equal(settings.vehicle,'gt');
   assert.equal(again.level,2);
+  const {preferences}=await import('../../src/babylon/preferences.js');
+  assert.equal(preferences(storage).level,1);
   assert.equal(launch('weather=clear').settings.wet,false);
   assert.equal(launch('test').session.save.saved,null);
   assert.equal(navigationSave(new URLSearchParams(),storage).saved,null);

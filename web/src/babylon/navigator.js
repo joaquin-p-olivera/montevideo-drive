@@ -57,7 +57,7 @@ export function createNavigator({pilot,scene,drive,explore}){
   });
 
   function checkpoint(){
-    if(suspended||!taxi)return;
+    if(suspended||!taxi||(pilot.session&&!pilot.session.started))return;
     const destination=navigation.state.destination;
     state.sample();
     const stored=save.write({

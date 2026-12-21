@@ -16,7 +16,11 @@ export function gameSession(params,storage=()=>localStorage){
   });
   let options;
   try{if(!testing)options=JSON.parse(storage().getItem(optionsKey));}catch{}
-  const prefs=preferences(testing?()=>null:storage);
+  const graphics=()=>({
+    getItem:()=>storage().getItem(slot+'.graphics'),
+    setItem:(_,value)=>storage().setItem(slot+'.graphics',value)
+  });
+  const prefs=preferences(testing?()=>null:graphics);
   const {level,cap,height,cars,people,...effects}=prefs;
   const hour=params.has('hour')?Number(params.get('hour')):save.saved?.hour;
   const weather=params.get('weather')??(save.saved&&options?.rain?'rain':save.saved?.weather);
@@ -30,7 +34,7 @@ export function gameSession(params,storage=()=>localStorage){
     get hour(){return settings.hour;},
     remember(){
       if(testing)return;
-      persist(storage,{...settings,...this.population,level:this.level,height:this.height,cap:this.cap});
+      persist(graphics,{...settings,...this.population,level:this.level,height:this.height,cap:this.cap});
       try{storage().setItem(optionsKey,JSON.stringify({vehicle:settings.vehicle,rain:settings.storm}));}catch{}
     }
   };

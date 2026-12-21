@@ -56,6 +56,8 @@ export async function startGame(){
   };
   function hud(){
     const p=explore.state();
+    // The CPU car is the audio source. Babylon renders the parked body separately.
+    drive.car.mesh.visible=p.mode==='drive';
     el('speed').firstElementChild.textContent=p.mode==='walk'?'A pie':p.mode==='drone'?'Dron':Math.round(Math.abs(p.speed)*3.6)+' km/h';
     el('camera').textContent=p.mode==='drone'?'Volver · C':'Dron · C';
     el('hint').textContent=p.message||(p.edge?'Límite de Buceo':nav.active?'K · Cancelar viaje':
@@ -197,10 +199,9 @@ export async function startGame(){
   el('fresh').hidden=!continuing;
   el('fresh').onclick=()=>{save.clear();location.reload();};
   el('start').onclick=()=>{
-    playing=true;
+    playing=session.started=true;
     el('loading').remove();
     document.body.classList.remove('starting');
-    drive.car.mesh.visible=true;
     sync();checkpoint();
     world.focus();
   };
