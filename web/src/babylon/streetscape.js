@@ -46,6 +46,7 @@ export function streetLayers(props,ground){
   for(const mesh of stops.meshes){
     if(mesh.material.transparent)mesh.userData.surface='shelter-pane';
     else if(mesh.material.emissiveMap)mesh.userData.surface='shelter-display';
+    else mesh.userData.busStop=true;
     parts.push(mesh);
   }
   if(props.medians?.length){
