@@ -4,7 +4,7 @@ import {lampHeads} from '../props.js';
 import {lampProfile,lampLevel} from '../lamplight.js';
 import {sun} from './look.js';
 
-const receivers=new Set(['road','road_concrete','sidewalk','curb','mark','ground']);
+const receivers=new Set(['road','road_concrete','sidewalk','promenade','beach-path','curb','mark','ground']);
 
 // The heat maps are north-first and sampled in metres. Use UV2 so the
 // orientation/scale of the PBR tiling in UV1 has no bearing on illumination.

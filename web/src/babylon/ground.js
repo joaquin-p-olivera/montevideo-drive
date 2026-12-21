@@ -116,7 +116,33 @@ function sidewalk(texture,tiles,rough){
   return {color:upload(texture,color,1,false),orm:upload(texture,material,1,true)};
 }
 
+// The same 1.20 m rose band cadence and 40 cm tile grid as the surveyed
+// Rambla in world.js. Bake joints into mipmaps for oblique driving views.
+function coastalPaving(texture,source,path){
+  const size=768,scan=pixels(source,size),p=scan.data;
+  const color=layer(size);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=(y*size+x)*4;
+    const u=x*6/size,v=y*6/size;
+    const grout=Math.min(Math.abs(u-Math.round(u)),Math.abs(v-Math.round(v)));
+    const band=(u%3)<.51;
+    const tone=(.8+.34*p[i]/255+.038*Math.sin(9*Math.floor(u)+31*Math.floor(v)))*
+      (.62+.38*Math.min(1,grout/.026));
+    p[i]=tone*(path?72:band?157:188);
+    p[i+1]=tone*(path?79:band?110:178);
+    p[i+2]=tone*(path?91:band?106:161);
+  }
+  color.putImageData(scan,0,0);
+  return upload(texture,color,1,false);
+}
+
 export async function finishGround(mat,kind,texture){
+  if(kind==='promenade'||kind==='beach-path'){
+    const source=await scan('./textures/concrete_pavement_diff_1k.jpg');
+    mat.albedoTexture=coastalPaving(texture,source,kind==='beach-path');
+    mat.roughness=.84;
+    return;
+  }
   if(!['road','road_concrete','mark','sidewalk','curb'].includes(kind))return;
   if(kind==='curb'){
     mat.metallicTexture=texture('./textures/concrete_pavement_rough_1k.jpg');
