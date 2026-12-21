@@ -1,3 +1,4 @@
+import { recording, snapshot } from './diagnostics.js';
 import { buceo } from './pilot.js';
 import { adaptiveScale, cadence } from './cadence.js';
 import { driveSize } from './preferences.js';
@@ -39,6 +40,37 @@ export async function startGame() {
     mark,
     frames = 0,
     elapsed = 0;
+  let run, initial;
+  const download = el('download');
+  function cancelRecording() {
+    if (!run) return;
+    run.stop();
+    run = null;
+    el('measurement').textContent =
+      'Medición interrumpida. Volvé a iniciarla para obtener 10 segundos seguidos.';
+    el('menu').textContent = 'Menú · Esc';
+  }
+  el('measure').onclick = () => {
+    if (download.href) URL.revokeObjectURL(download.href);
+    download.hidden = true;
+    initial = snapshot(sim, settings);
+    run = recording(engine, session.cap);
+    el('menu').textContent = 'Midiendo…';
+    menu.close();
+  };
+  function measure(now, submitMs) {
+    const result = run.sample(now, submitMs);
+    if (!result) return;
+    run.stop();
+    run = null;
+    const report = { version: 1, initial, final: snapshot(sim, settings), ...result };
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
+    download.href = URL.createObjectURL(blob);
+    download.hidden = false;
+    el('measurement').textContent =
+      Math.round(result.fps) + ' FPS · p95 ' + result.frameMs.p95.toFixed(1) + ' ms por cuadro';
+    el('menu').textContent = 'JSON listo · Esc';
+  }
   const paused = () => !playing || document.hidden || menu.open || nav.open;
   function checkpoint() {
     if (!playing) return;
@@ -71,11 +103,13 @@ export async function startGame() {
     limiter.reset();
     last = mark = undefined;
     frames = 0;
+    if (paused()) cancelRecording();
     sound?.pause(paused());
     schedule();
   }
   session.pause = (on) => {
     keys.clear();
+    if (on) cancelRecording();
     sound?.pause(on || !playing || menu.open);
     if (!on) requestAnimationFrame(sync);
   };
@@ -121,11 +155,13 @@ export async function startGame() {
       schedule();
       return;
     }
+    const start = run ? performance.now() : 0;
     const dt = last === undefined ? 0 : Math.min(0.1, (now - last) / 1000);
     if (settings.adaptive && scale.update((now - last) / 1000, session.cap)) resize();
     last = now;
     advance(dt);
     present();
+    if (run) measure(now, performance.now() - start);
     mark ??= now;
     frames++;
     if (now - mark >= 500) {

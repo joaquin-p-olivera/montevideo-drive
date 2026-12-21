@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { recording, snapshot } from '../../src/babylon/diagnostics.js';
+
+test('diagnostics use actual frame intervals and count each asynchronous GPU read once', () => {
+  const gpu = { count: 3, current: 2e6 };
+  const events = [];
+  const run = recording(
+    {
+      gpu: (on) => {
+        events.push(on);
+        return gpu;
+      },
+      calls: () => 19,
+    },
+    30,
+    100
+  );
+  assert.equal(run.sample(200, 3), null);
+  gpu.count++;
+  assert.equal(run.sample(233, 4), null);
+  const result = run.sample(300, 2);
+  run.stop();
+  assert.deepEqual(events, [true, false]);
+  assert.equal(result.gpuMs.count, 1);
+  assert.equal(result.gpuMs.p50, 2);
+  assert.equal(result.frameMs.p95, 67);
+  assert.equal(result.fps, 20);
+  assert.equal(result.overBudget, 1);
+  assert.equal(result.simulationAndSubmitMs.p50, 3);
+  assert.equal(result.drawCalls.max, 19);
+});
+test('unsupported GPU counters are unavailable and reports exclude save data', () => {
+  const run = recording({ gpu: () => null, calls: () => 1 }, 0, 10);
+  run.sample(1, 1);
+  const result = run.sample(11, 1);
+  assert.equal(result.gpuMs, null);
+  assert.equal(result.overBudget, null);
+  const data = snapshot(
+    {
+      stats: () => ({ residentBytes: 100, player: { x: 8 } }),
+      explore: { state: () => ({ mode: 'drive' }) },
+    },
+    { session: { save: { x: 1 }, cap: 30 }, ao: true }
+  );
+  assert.deepEqual(data.graphics, { ao: true });
+  assert.equal(data.residentSectorBytes, 100);
+  assert.equal(data.player, undefined);
+});
