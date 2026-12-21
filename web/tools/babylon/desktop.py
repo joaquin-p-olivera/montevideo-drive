@@ -1,5 +1,6 @@
 """Open the shipped game with software WebGPU. Check behavior, not frame rate."""
 import argparse
+import json
 import os
 from pathlib import Path
 import sys
@@ -10,6 +11,7 @@ TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 from visual import serve
 from controls import controls
+from migration import STREETSCAPE
 
 
 def redirects(browser, root):
@@ -56,6 +58,19 @@ def play(browser, root, out):
     page.keyboard.press('h')
     assert page.locator('#top').is_visible()
     controls(page, out)
+    # A single startup frame misses effects reused across different sector
+    # materials. Visit the coast, switch to shelters, then return inland.
+    props = json.loads((TOOLS.parent / 'public/assets/props.json').read_text())
+    for key in ('rambla', 'stop', 'metal', 'verdi'):
+        state = page.evaluate('pose => study.view(pose)', STREETSCAPE[key][1])
+        network, layers = state['network'], state['facades']
+        assert state['webgpu'] and network['loaded'] and not network['errors'] and not network['pending'], state
+        assert layers['cornerElements'] == 228 and layers['mappedPanels'] > 0, layers
+        for field, source in [('busStops', 'stops'), ('containers', 'containers'), ('medians', 'medians')]:
+            assert layers[field] == len(props[source]), layers
+        page.screenshot(path=out / (key+'.jpg'), quality=92)
+        assert not errors, errors
+    print('Verified Buceo streetscape across sector and material changes', layers, flush=True)
     assert not errors, errors
     page.close()
 

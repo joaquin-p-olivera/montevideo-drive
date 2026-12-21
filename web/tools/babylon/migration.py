@@ -29,7 +29,7 @@ STREETSCAPE = {
     'more': ('More Buceo · Contenedor', (-113,191,16.65,-115,199,15.8)),
     'verdi': ('Verdi · Ceda el paso', (-53,104,17.98,-43,110,16.9)),
     'median': ('Rambla · Separador central', (92,-51,12,105,-34,7)),
-    'speed': ('Velocidad máxima', (372,52,10.5,373,62,10.45)),
+    'speed': ('Velocidad máxima', (365,64,10.25,373,62,10.6)),
 }
 TRACKS = {
     'centro': ((-121,187,19,-91,196,18),(-95,201,19,-77,172,17)),
