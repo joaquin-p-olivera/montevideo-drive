@@ -1,3 +1,4 @@
+import {panelUV} from './survey-finish.js';
 import {promenade} from './promenade.js';
 import {loadCore} from './sectors.js';
 import {mappedFronts} from './mapped-fronts.js';
@@ -216,7 +217,9 @@ function survey(parts,add,enhanced,pilot){
       add('display',pane.setIndex(indices[1]),mesh.matrix,white,displayAtlas().image,85);
       continue;
     }
-    const category=mesh.userData.surface??(atlas?'atlas'+counter++:
+    const category=mesh.userData.surface??(
+      pilot?.integral&&label==='Diamantis verge'?'verge':
+      pilot?.integral&&label==='Solano murals'?'mural':atlas?'atlas'+counter++:
       label==='Farmashop columns'?'columns':g.attributes.exposedGlass?'window':
       mat.transparent && mat.opacity<.6?'window':mat.metalness>.25?'metal':'paint');
     if(!mesh.isInstancedMesh){
@@ -228,6 +231,7 @@ function survey(parts,add,enhanced,pilot){
     const rows=pilot?.integral&&label==='street-name-plates'?g.attributes.aRow:null;
     const atlasRows=rows?new Set(rows.array).size:0;
     const plate=rows?g.clone():null;
+    const panel=pilot?.integral&&g.attributes.finishData?g.clone():null;
     for(let i=0;i<mesh.count;i++){
       mesh.getMatrixAt(i,m);
       const [x,,z]=m.elements.slice(12,15);
@@ -235,6 +239,17 @@ function survey(parts,add,enhanced,pilot){
       tint.copy(mat.color||white);
       if(mesh.instanceColor) mesh.getColorAt(i,tint);
       const finish=g.attributes.finishData?.getX(i);
+      if(panel){
+        add(panelUV(panel,m,i,g.attributes.uv)??category,panel,m,tint);
+        continue;
+      }
+      if(pilot?.integral&&g.attributes.roomLight){
+        const glow=g.attributes.roomLight.getX(i);
+        const surface=g.attributes.exposedGlass.getX(i)?'balcony-rail':
+          glow>.92?'cool-room':glow>0?'warm-room':'window';
+        add(surface,g,m,tint);
+        continue;
+      }
       const kind=tree?'leaves'+counter:label==='tree-trunks'?'bark':finish===1?'plaster':finish===2?'brick':finish===4?'metal':category;
       const scale=kind==='brick'?2.7:kind==='plaster'?1.8:0;
       if(plate){

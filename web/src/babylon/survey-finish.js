@@ -1,0 +1,75 @@
+import {PLASTER,BRICK,TIMBER,METAL,STONE,SHUTTER,SLIP_TILE,CORRUGATED} from '../exterior.js';
+
+const surfaces=new Map([
+  [PLASTER,'plaster'],[BRICK,'brick'],[TIMBER,'boards'],[METAL,'metal'],
+  [STONE,'fieldstone'],[SHUTTER,'roller'],[SLIP_TILE,'slips'],[CORRUGATED,'ribs']
+]);
+
+// Reconstruct the original per-instance UVs before batching. Global X/Z
+// projection compresses courses on diagonals and breaks sloping lintels.
+export function panelUV(g,m,i,sourceUV){
+  const {position,normal,uv,finishData}=g.attributes;
+  const e=m.elements;
+  const chord=Math.abs(e[4])+Math.abs(e[6])<.00001;
+  const w=Math.hypot(e[0],chord?0:e[1],e[2]);
+  const h=Math.hypot(e[4],e[5],e[6]),d=Math.hypot(e[8],e[9],e[10]);
+  const kind=surfaces.get(finishData.getX(i));
+  for(let k=0;k<position.count;k++){
+    const top=Math.abs(normal.getY(k))>.5;
+    const width=Math.abs(normal.getX(k))>.5?d:w;
+    const height=top?d:h;
+    const s=sourceUV.getX(k)*width+finishData.getY(i);
+    const t=sourceUV.getY(k)*height+finishData.getZ(i)+(chord&&!top?e[1]*position.getX(k):0);
+    if(kind==='boards'&&height>width)uv.setXY(k,t*.5,s*.5);
+    else uv.setXY(k,s*.5,t*.5);
+  }
+  return kind;
+}
+
+const grain=(x,y)=>{const s=Math.sin(x*17.1+y*73.77)*8237.1;return s-Math.floor(s);};
+const seam=x=>Math.abs(x-Math.round(x));
+function stone(u,v){
+  // Periodic Voronoi mortar on the same eight by eleven fieldstone grid.
+  let a=9,b=9,tint=1;
+  const x=u*8,y=v*11;
+  for(let j=Math.floor(y)-1;j<=Math.floor(y)+1;j++){
+    for(let i=Math.floor(x)-1;i<=Math.floor(x)+1;i++){
+      const s=(i+8)%8,t=(j+11)%11;
+      const distance=(x-i-grain(s,t))**2+(y-j-grain(t,s+10))**2;
+      if(distance<a){b=a;a=distance;tint=.74+.26*grain(s+12,t);}
+      else b=Math.min(b,distance);
+    }
+  }
+  return b-a<.055?.48:tint;
+}
+const profiles={
+  fieldstone:stone,
+  roller:(u,v)=>seam(30*v)<.085?.55:.92+.06*Math.sin(60*Math.PI*v),
+  ribs:u=>.82+.18*Math.cos(24*Math.PI*u),
+  slips:(u,v)=>seam(16*u)<.048||seam(6*v)<.019?.47:.74+.26*grain(Math.floor(u*16),Math.floor(v*6)),
+  boards:(u,v)=>seam(v*12)<.024?.48:.78+.09*Math.sin(2*Math.PI*(v*144+.4*Math.sin(u*12.566)))+.12*grain(3,Math.floor(v*12))
+};
+
+// One small mipmapped pair per finish, shared across blocks. The original
+// per-instance tint remains in the vertex stream.
+export function relief(kind,size=256){
+  const profile=profiles[kind];
+  if(!profile)return null;
+  const height=new Float32Array(size*size);
+  const color=new Uint8Array(size*size*4),normal=new Uint8Array(color.length);
+  for(let i=0;i<height.length;i++){
+    const x=i%size,y=Math.floor(i/size);
+    height[i]=profile((x+.5)/size,(y+.5)/size);
+    const value=Math.round(255*Math.sqrt(height[i]));
+    color.set([value,value,value,255],i*4);
+  }
+  const sample=(x,y)=>height[(y+size)%size*size+(x+size)%size];
+  for(let i=0;i<height.length;i++){
+    const x=i%size,y=Math.floor(i/size);
+    const a=sample(x-1,y)-sample(x+1,y),b=sample(x,y-1)-sample(x,y+1);
+    const scale=127/Math.hypot(a,b,1);
+    normal.set([128+scale*a,128+scale*b,128+scale,255],i*4);
+  }
+  const image=data=>({data,width:size,height:size});
+  return {albedo:image(color),normal:image(normal)};
+}

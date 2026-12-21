@@ -109,6 +109,9 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
       style.initialized=true;
     }
     pilot.hero.night(night);
+    // Preserve the source occupancy mask. Glass railings never emit light.
+    materials.get('warm-room')?.emissiveColor.set(.24*lamps,.14*lamps,.067*lamps);
+    materials.get('cool-room')?.emissiveColor.set(.32*lamps,.35*lamps,.39*lamps);
     for(const [mat,base,k] of windows){
       mat.emissiveColor.set(base.r*(1-lamps)+lamps*k,base.g*(1-lamps)+lamps*k*.88,base.b*(1-lamps)+lamps*k*.74);
     }

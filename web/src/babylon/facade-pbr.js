@@ -1,3 +1,4 @@
+import {relief} from './survey-finish.js';
 import {towerLights} from './facade-atlas.js';
 // Integral-only surface response. Texture inputs are the CC0 scans already
 // credited in public/textures/CREDITS.md. Keep roughness in linear space.
@@ -17,6 +18,18 @@ export function finishFacade(mat,kind,texture,image){
     mat.useMetallnessFromMetallicTextureBlue=true;
     mat.useAmbientOcclusionFromMetallicTextureRed=true;
     mat.metallic=mat.roughness=1;
+    return;
+  }
+  const finish=relief(kind);
+  if(finish){
+    mat.albedoTexture=texture(finish.albedo);
+    mat.bumpTexture=texture(finish.normal);
+    mat.bumpTexture.gammaSpace=false;
+    mat.roughness=.78;
+    if(kind==='roller'||kind==='ribs'){
+      mat.metallic=.37;
+      mat.roughness=.54;
+    }
     return;
   }
   if(kind==='balcony-rail'||kind==='shelter-pane'){
@@ -66,7 +79,7 @@ export function finishFacade(mat,kind,texture,image){
     mat.roughness=.43;
     mat.metallic=.09;
     mat.albedoColor.set(1.08,1.07,1.06);
-  }else if(kind==='window'||kind==='residential-pane'){
+  }else if(kind==='window'||kind==='residential-pane'||kind==='warm-room'||kind==='cool-room'){
     // Broad rather than point-like glints on the terrace doors.
     mat.roughness=.205;
     mat.metallic=.17;
