@@ -32,12 +32,18 @@ def check(browser, base, mobile):
     assert page.locator("#count").inner_text() == "29.572 triángulos"
     if os.getenv("CENTRO_SHOTS"):
         page.screenshot(path=f"{os.environ['CENTRO_SHOTS']}/centro-{mobile}.png", full_page=True)
+    assert page.locator("#photos").inner_text() == "9 de 9"
+    assert page.locator("#edits").inner_text() == "0"
+    assert "incompleta" in page.locator("#limits").inner_text()
+    page.locator("#original").click()
+    assert page.locator("#photos").inner_text() == "4 de 4"
+    page.locator("#updated").click()
     page.locator("#far").click()
     assert page.locator("#count").inner_text() == "1.700 triángulos"
     page.locator("#near").click()
     for i in range(8):
         page.select_option("#pick", index=i)
-        assert page.locator("#votes a[href^='https://www.mapillary.com/app/']").count() == 3
+        assert page.locator("#votes a[href^='https://www.mapillary.com/app/']").count() == [3, 3, 4, 3, 3, 3, 3, 6][i]
         assert page.locator("#count").inner_text() == ("10.138" if i < 5 else "19.434") + " triángulos"
     page.locator("#next").click()
     assert page.locator("#pick").input_value() == "0"
@@ -48,10 +54,10 @@ def check(browser, base, mobile):
     page.wait_for_selector("#status", state="detached", timeout=20000)
     assert page.url == base + "centro/lote-653/"
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
-    assert page.locator("#photos").inner_text() == "10 de 14"
-    assert page.locator("#comparable").inner_text() == "3 de 8"
+    assert page.locator("#photos").inner_text() == "12 de 18"
+    assert page.locator("#comparable").inner_text() == "4 de 8"
     assert page.locator("#pick").input_value() == "3"
-    assert page.locator("#count").inner_text() == "6.224 triángulos"
+    assert page.locator("#count").inner_text() == "6.232 triángulos"
     assert "65 %" in page.locator("#summary").inner_text()
     metric = page.locator("#metric").inner_text()
     assert "13 %" in metric and "1,24 m" in metric
@@ -60,12 +66,24 @@ def check(browser, base, mobile):
     with_overlay = page.locator("#view").screenshot()
     page.locator("#show").uncheck()
     assert with_overlay != page.locator("#view").screenshot()
+    proposed = page.locator("canvas").screenshot()
+    assert page.locator("#votes .pair").count() == 2
+    assert page.locator("#edits").inner_text() == "1"
+    page.locator("#original").click()
+    assert page.locator("#photos").inner_text() == "10 de 14"
+    assert page.locator("#comparable").inner_text() == "3 de 8"
+    assert page.locator("#pick").input_value() == "3"
+    assert page.locator("#count").inner_text() == "6.224 triángulos"
+    assert page.locator("#edits").inner_text() == "0"
+    assert proposed != page.locator("canvas").screenshot()
+    page.locator("#updated").click()
+    assert proposed == page.locator("canvas").screenshot()
     page.locator("#show").check()
-    for i, expected in enumerate(["1.988", "1.988", "1.402", "6.224", "6.224", "2.014", "2.014", "1.026"]):
+    for i, expected in enumerate(["1.988", "1.988", "1.402", "6.232", "6.232", "2.014", "2.014", "1.026"]):
         page.select_option("#pick", index=i)
         assert page.locator("#comparison").is_visible() == (i == 3)
         assert page.locator("#count").inner_text() == expected + " triángulos"
-        assert page.locator("#votes a[href^='https://www.mapillary.com/app/']").count() == 3
+        assert page.locator("#votes a[href^='https://www.mapillary.com/app/']").count() == [4, 5, 3, 3, 3, 3, 3, 3][i]
     page.locator("#evidence").click()
     assert page.locator("#comparison").is_visible()
     page.locator("#far").click()
@@ -73,10 +91,12 @@ def check(browser, base, mobile):
     page.locator("#reset").click()
     assert page.locator("#count").inner_text() == "478 triángulos"
     page.locator("#near").click()
+    assert page.locator("#count").inner_text() == "12.662 triángulos"
+    page.locator("#original").click()
     assert page.locator("#count").inner_text() == "12.654 triángulos"
     if os.getenv("CENTRO_SHOTS"):
         page.locator("#view").screenshot(path=f"{os.environ['CENTRO_SHOTS']}/all653-{mobile}.png")
-    assert len([url for url in requests if url.endswith(".glb")]) == 4
+    assert len([url for url in requests if url.endswith(".glb")]) == 5
     page.locator('nav a[href="../lote-1/"]').click()
     assert page.url == base + "centro/lote-1/"
     page.wait_for_selector("#status", state="detached", timeout=20000)

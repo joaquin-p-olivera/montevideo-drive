@@ -2,7 +2,7 @@
 
 F1-62 builds on [neighborhood treatments](regional-neighborhoods.md) and
 [calibrated wall projections](regional-facade-ai.md). It generates a detached
-inspection sample. The certified archive, web assets, regional observation
+inspection sample. The certified archive, gameplay assets, regional observation
 confidence and original neighborhood assignments are unchanged.
 
 ## Centro reviews on Pages
@@ -11,14 +11,42 @@ The game launchers open [batch 1](https://joaquin-p-olivera.github.io/montevideo
 Switch between the two batches in the viewer or open
 [batch 653](https://joaquin-p-olivera.github.io/montevideo-drive/centro/lote-653/)
 directly. Each route loads its own inspection meshes. Photo links open the original
-Mapillary viewer. A subsequent survey does not overwrite either reviewed snapshot.
+Mapillary viewer. Select **Original** or **Con fotos complementarias** to
+compare the two surveys without resetting the camera, span or detail level.
+Turn off **Comparar contornos** on C1 to inspect the actual mesh change.
 
 | Run | Date of photos | Calibrated | Usable | Comparable spans | Corroborated windows | Applied adjustments |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| [1](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50867604059) | 2019-07-01 | 4 | 4 | 3/8 | 0 | 0 |
-| [653](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50874194333) | 2025-05-06 | 14 | 10 | 3/8 | 1 | 0 |
+| [1 original](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50867604059) | 2019-07-01 | 4 | 4 | 3/8 | 0 | 0 |
+| [1 expanded](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50878896311) | 2019-07-01 | 9 | 9 | 3/8 | 0 | 0 |
+| [653 original](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50874194333) | 2025-05-06 | 14 | 10 | 3/8 | 1 | 0 |
+| [653 expanded](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50878909233) | 2025-05-06 | 18 | 12 | 4/8 | 1 | 1 |
 
-### Batch 653 assessment
+### Complementary search on the same 16 spans
+
+Both runs used commit `abac261`, baseline run `49711799667`, input run
+`50851294792` and a ceiling of 16 extra requests each. The queues, world,
+front index, completion and architectural revisions matched the originals.
+
+* Batch 1 requested five extra frames. Three new crops and one reused
+  batch crop raised the number of evaluated wall views from 8 to 12.
+  Individual detections rose from 3 to 7. None had independent support.
+  One inventory hit its cap, so the search may be incomplete. Both GLBs
+  are byte-identical to the original ones.
+* Batch 653 requested four extra frames. Two new crops and one reused batch
+  crop raised evaluated views from 9 to 12. A1 now passes the pair checks,
+  bringing comparable frontage to 24.60 m. The three individual detections
+  and sole corroborated window are unchanged. All seven building treatments
+  across both batches were retained.
+* C1 uses exactly the same two images and box as before. The new fitting
+  rule accounts for the sole edit. In the near mesh the center moves
+  1.239 m and the opening changes from 1.65 × 1.39 m to 1.754 × 1.921 m.
+  Replaying the edit on the original walls reproduced every vertex position
+  and index of the live result. Twelve normal components differed by less
+  than 1e-18 across runners. The distant GLB is byte-identical. Both source
+  views ranked obstruction first. Independent verification is still needed.
+
+### Original batch 653 assessment
 
 Sector `x-24_y-10` contains five sampled owners. Of the 48.02 m of targeted
 frontage, 17.99 m passed the pair checks. A1 failed shared support checks.
@@ -45,7 +73,23 @@ estimate positional accuracy. Neither IoU is a probability of correctness.
 
 ### Snapshot and checks
 
-The build checks the SHA-256 digest of each original GLB in `preview/`.
+The build checks the SHA-256 digest of every included GLB. The expanded
+reviews use `recovery-<batch>.json` plus a separate near GLB only for batch
+653. The importer expects the two specific comparisons above and rejects
+changes to the reviewed pair or additional openings that need new overlays.
+To refresh from the extracted `regional-architecture-review` artifacts with
+the same index and Python environment as the workflow, run from the root
+
+```sh
+export PYTHONPATH=pipeline
+python web/tools/import-centro.py --artifact data/run-1 --index data/seed/index --run 50878896311
+python web/tools/import-centro.py --artifact data/run-653 --index data/seed/index --run 50878909233
+(cd web && npx prettier --write src/centro/recovery-*.json)
+```
+
+Only source IDs and derived records are published alongside the meshes.
+The viewer loads no imagery or model weights.
+
 Each `web/src/centro/review-<batch>.json` contains a subset of the job's
 source IDs, votes from `recognition.json`, and wall transforms and contiguous
 per-owner triangle ranges from `preview/facades.json`. Missing primitive

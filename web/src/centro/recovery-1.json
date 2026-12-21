@@ -1,0 +1,160 @@
+{
+  "batch": 1,
+  "run": 50878896311,
+  "originalRevision": "5afe0e2ed785f960eed57eba058dd9c9cc0cbb9667adf82da28e1a3cda050e06",
+  "revision": "e4e150f7754cd4d303843367ee5dfd3155cb1fe53435d76c5ca5ad9bbf3746a0",
+  "counts": {
+    "batchViews": 1,
+    "calibrated": 9,
+    "indexedViews": 8,
+    "insufficient-views": 5,
+    "inventoryViews": 3,
+    "requested": 9,
+    "saturatedInventories": 1,
+    "supplementalRequested": 5,
+    "uncertain": 3,
+    "usableImages": 9
+  },
+  "budget": 16,
+  "walls": {
+    "8d795c63c29ec85301749e72": {
+      "status": "uncertain",
+      "views": [
+        {
+          "imageId": "526997074981816",
+          "origin": "indexed",
+          "date": "2019-07-01",
+          "coverage": 1.0,
+          "first": "shopfront",
+          "localized": 0
+        },
+        {
+          "imageId": "841966756530032",
+          "origin": "indexed",
+          "date": "2019-07-01",
+          "coverage": 1.0,
+          "first": "obstructed",
+          "localized": 0
+        },
+        {
+          "imageId": "801946557107154",
+          "origin": "indexed",
+          "date": "2019-07-01",
+          "coverage": 0.835,
+          "first": "modern",
+          "localized": 0
+        }
+      ],
+      "details": []
+    },
+    "a93a86a475c15141ce482540": {
+      "status": "insufficient-views",
+      "views": [],
+      "details": []
+    },
+    "d471e2323e7cd8136411826b": {
+      "status": "uncertain",
+      "views": [
+        {
+          "imageId": "471841820707119",
+          "origin": "indexed",
+          "date": "2019-07-01",
+          "coverage": 0.7548,
+          "first": "shopfront",
+          "localized": 1
+        },
+        {
+          "imageId": "801946557107154",
+          "origin": "indexed",
+          "date": "2019-07-01",
+          "coverage": 0.7277,
+          "first": "modern",
+          "localized": 2
+        },
+        {
+          "imageId": "841966756530032",
+          "origin": "indexed",
+          "date": "2019-07-01",
+          "coverage": 0.5522,
+          "first": "obstructed",
+          "localized": 0
+        },
+        {
+          "imageId": "558389668461295",
+          "origin": "inventory",
+          "date": "2019-07-01",
+          "coverage": 0.6338,
+          "first": "modern",
+          "localized": 2
+        }
+      ],
+      "details": []
+    },
+    "2bfe30d5749d2eb40de589e1": {
+      "status": "insufficient-views",
+      "views": [],
+      "details": []
+    },
+    "f479e94bb5a712ebb5232dd9": {
+      "status": "insufficient-views",
+      "views": [],
+      "details": []
+    },
+    "06e0ea0515a613ba8f8f57c8": {
+      "status": "insufficient-views",
+      "views": [],
+      "details": []
+    },
+    "3db82d319aab28efe7249284": {
+      "status": "insufficient-views",
+      "views": [],
+      "details": []
+    },
+    "3f023748db32af2fd6cbaecf": {
+      "status": "uncertain",
+      "views": [
+        {
+          "imageId": "801946557107154",
+          "origin": "indexed",
+          "date": "2019-07-01",
+          "coverage": 1.0,
+          "first": "modern",
+          "localized": 0
+        },
+        {
+          "imageId": "841966756530032",
+          "origin": "indexed",
+          "date": "2019-07-01",
+          "coverage": 1.0,
+          "first": "shopfront",
+          "localized": 0
+        },
+        {
+          "imageId": "558389668461295",
+          "origin": "inventory",
+          "date": "2019-07-01",
+          "coverage": 1.0,
+          "first": "obstructed",
+          "localized": 0
+        },
+        {
+          "imageId": "471841820707119",
+          "origin": "batch",
+          "date": "2019-07-01",
+          "coverage": 1.0,
+          "first": "shopfront",
+          "localized": 2
+        },
+        {
+          "imageId": "525432088616716",
+          "origin": "inventory",
+          "date": "2019-07-01",
+          "coverage": 0.6951,
+          "first": "obstructed",
+          "localized": 0
+        }
+      ],
+      "details": []
+    }
+  }
+}

@@ -17,9 +17,19 @@ const license = await readFile('node_modules/three/LICENSE', 'utf8');
 for (const batch of batches) {
   const target = 'public/centro/lote-' + batch;
   const review = JSON.parse(await readFile(source + '/review-' + batch + '.json', 'utf8'));
-  if (review.batch !== batch) throw Error('Wrong Centro batch');
-  for (const level of ['near', 'far']) {
-    const { path, sha256 } = review.lods[level];
+  const recovery = JSON.parse(await readFile(source + '/recovery-' + batch + '.json', 'utf8'));
+  if (
+    review.batch !== batch ||
+    recovery.batch !== batch ||
+    recovery.originalRevision !== review.revision ||
+    Object.keys(recovery.walls).length !== review.walls.length ||
+    review.walls.some((wall) => !recovery.walls[wall.wallId])
+  )
+    throw Error('Mismatched Centro comparison');
+  review.recovery = recovery;
+  const assets = Object.values(review.lods);
+  if (recovery.near) assets.push(recovery.near);
+  for (const { path, sha256 } of assets) {
     const bytes = await readFile(target + '/' + path);
     if (createHash('sha256').update(bytes).digest('hex') !== sha256)
       throw Error('Unexpected inspection mesh: ' + path);
