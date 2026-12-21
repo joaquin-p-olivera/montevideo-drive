@@ -512,7 +512,7 @@ export async function district(enhanced = false, pilot = null) {
   const { center, down } = await car(vehicle.add, ground, enhanced, pilot);
   if (pilot?.integral) distantCity(city, ground, add);
   const dome = new T.SphereGeometry(pilot?.integral ? 810 : 275, 64, 32);
-  add('sky', dome, new T.Matrix4().makeTranslation(...origin), white, clouds());
+  add('sky', dome, new T.Matrix4().makeTranslation(...origin), white, clouds(integral));
   const groups = finish();
   if (city.tiles)
     for (const kind of ['roof', 'mark']) {

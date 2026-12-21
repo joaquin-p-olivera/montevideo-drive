@@ -26,6 +26,7 @@ export function solar(hour, storm = false) {
   return {
     hour: local,
     elevation: y,
+    axis: [x, y, z],
     day,
     lamps,
     dusk,

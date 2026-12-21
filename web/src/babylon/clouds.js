@@ -1,6 +1,6 @@
 // Bake a continuous sky dome once for both cameras. Keep the lighting probe
 // separate so distant hills in the HDR don't turn into Buceo's skyline.
-export function clouds() {
+export function clouds(atmospheric = false) {
   const canvas = document.createElement('canvas');
   canvas.width = 2048;
   canvas.height = 1024;
@@ -42,6 +42,15 @@ export function clouds() {
       const cloud = smooth(clamp((density - 0.46) * 5)) * clamp(height * 10);
       const shade = clamp((density - 0.62) * 5);
       const i = (y * canvas.width + x) * 4;
+      if (atmospheric) {
+        // Coverage, optical thickness and thin edges share one texture fetch.
+        const cover = clamp((density - 0.36) * 3.64);
+        pixels.data[i] = 255 * cover;
+        pixels.data[i + 1] = 255 * clamp((density - 0.52) * 4.2);
+        pixels.data[i + 2] = 255 * 4 * cover * (1 - cover);
+        pixels.data[i + 3] = 255;
+        continue;
+      }
       pixels.data[i] = mix(211 - 165 * blue, 251 - 46 * shade, cloud);
       pixels.data[i + 1] = mix(225 - 114 * blue, 251 - 40 * shade, cloud);
       pixels.data[i + 2] = mix(239 - 55 * blue, 253 - 28 * shade, cloud);
