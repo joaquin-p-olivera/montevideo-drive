@@ -33,6 +33,21 @@ class UrbanTests(unittest.TestCase):
         self.assertEqual(r["geometry"].area,p.area)
         self.assertEqual(u.footprint_record(p,"other",m)["id"],r["id"])
 
+    def test_owner_survives_precision_model_loss_at_sector_edge(self):
+        from shapely.geometry import mapping, shape
+        from regional_seams import canonical_footprint
+
+        x,y=grid.ANCHOR
+        areas={grid.tile_id(i,0):area(i,0) for i in (-1,0)}
+        # The interior point is 5 mm west of the boundary. The fixed
+        # precision model used to move it east to the next sector.
+        for east,expected in ((5.99,"x-1_y0"), (6,"x0_y0"), (6.01,"x0_y0")):
+            record=u.footprint_record(box(x-6,y+1,x+east,y+8),"123",areas)
+            restored=shape(json.loads(json.dumps(mapping(record["geometry"]))))
+            point=canonical_footprint(restored,record["id"]).representative_point()
+            self.assertEqual(record["owner"],expected)
+            self.assertEqual(record["owner"],grid.tile_id(*grid.tile_at(point.x,point.y)))
+
     def test_street_drape_actual_seam_and_holes(self):
         a,b=area(0,0),area(1,0)
         x,y=grid.ANCHOR

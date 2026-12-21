@@ -161,12 +161,16 @@ def footprint_record(p,parcel_key,areas):
     """One stable, geometry-derived ID; ownership is not the processing tile."""
     p=shapely.normalize(shapely.set_precision(p,.01))
     if p.is_empty or p.area<MIN_FOOTPRINT: return None
-    point=p.representative_point()
+    # GeoJSON drops the fixed precision model. Compute the interior point
+    # on the same coordinates the seam auditor reads, without rounding
+    # the point itself across a half-open sector boundary.
+    geometry_bytes=p.wkb
+    point=shapely.from_wkb(geometry_bytes).representative_point()
     owner=grid.tile_id(*grid.tile_at(point.x,point.y))
     references=sorted(sid for sid,a in areas.items()
                       if p.intersection(box(*a["meta"]["bounds"])).area>.01)
     if not references: return None
-    digest=hashlib.sha256(p.wkb).hexdigest()[:24]
+    digest=hashlib.sha256(geometry_bytes).hexdigest()[:24]
     return {"id":"mvd-"+digest,"parcel":str(parcel_key),"owner":owner,
             "references":references,"geometry":p}
 
