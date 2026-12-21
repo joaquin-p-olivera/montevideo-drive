@@ -123,27 +123,30 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
     rect('trim', frame, mid - 0.028, mid + 0.028, z, h, depth + 0.045);
     rect('trim', frame, s, t, h - 0.075, h, depth + 0.065);
     if (integral) {
+      // Only wide street-level bays expose the side faces at driving height.
+      if (t - s > 2 && z - base < 3) {
+        // Close the projecting mullion on both sides. Its narrow shadow
+        // follows the sun, independently of the dark gasket in the atlas.
+        const l = mid - 0.028,
+          r = mid + 0.028;
+        face(
+          'trim',
+          charcoal,
+          vertex(l, z, depth),
+          vertex(l, h, depth),
+          vertex(l, h, depth + 0.045),
+          vertex(l, z, depth + 0.045)
+        );
+        face(
+          'trim',
+          frame,
+          vertex(r, z, depth + 0.045),
+          vertex(r, h, depth + 0.045),
+          vertex(r, h, depth),
+          vertex(r, z, depth)
+        );
+      }
       // Set both vertical stiles ahead of the glazing but inside the reveal.
-      // Close the projecting mullion on both sides. Its narrow shadow
-      // follows the sun, independently of the dark gasket in the atlas.
-      const l = mid - 0.028,
-        r = mid + 0.028;
-      face(
-        'trim',
-        charcoal,
-        vertex(l, z, depth),
-        vertex(l, h, depth),
-        vertex(l, h, depth + 0.045),
-        vertex(l, z, depth + 0.045)
-      );
-      face(
-        'trim',
-        frame,
-        vertex(r, z, depth + 0.045),
-        vertex(r, h, depth + 0.045),
-        vertex(r, h, depth),
-        vertex(r, z, depth)
-      );
       const frameDepth = depth + 0.048;
       rect('trim', frame, s, s + 0.044, z, h, frameDepth);
       rect('trim', frame, t - 0.044, t, z, h, frameDepth);
