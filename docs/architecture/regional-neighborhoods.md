@@ -5,6 +5,8 @@ It varies the near geometry of synthetic details. The world archive, evidence
 queue, measured tints and materials, candidate openings, shell heights and
 far meshes remain unchanged. The browser game does not load these previews.
 
+See [photographic architecture review](regional-architecture-photos.md) for the optional image classifier, object localization and paired-view inspection.
+
 ## Geography and provenance
 
 © Intendencia de Montevideo, open municipal data, retrieved 2026-12-21

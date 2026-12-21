@@ -1,0 +1,280 @@
+{
+  "development": {
+    "At_Montevideo_2023_562.jpg": "ornamented",
+    "At_Montevideo_2023_565.jpg": "ornamented",
+    "At_Montevideo_2023_603.jpg": "ornamented",
+    "2016_Montevideo_Platea_Sur_en_Bartolom%C3%A9_Mitre_1488.jpg": "ornamented",
+    "Centro_de_salud_Ciudad_Vieja.jpg": "ornamented",
+    "2016_Uruguay_Avenida_18_de_Julio_edificio_en_el_1228.jpg": "ornamented",
+    "Destino26_Hostel.jpg": "ornamented",
+    "Vivienda_calle_Alejandro_Chucarro_%281%29.jpg": "ornamented",
+    "Jugueter%C3%ADa_calle_Mill%C3%A1n.jpg": "shopfront",
+    "Saul_cosmetica.jpg": "shopfront",
+    "The_corner_store_%28308278789%29.jpg": "shopfront",
+    "2016_casa_calle_Cerrito_Montevideo.jpg": "modern",
+    "At_Montevideo_2023_275.jpg": "modern",
+    "Cala_di_Volpe_Boutique_Hotel.jpg": "modern",
+    "2016_Montevideo%2C_fachada_en_la_calle_Washington_290_-_Ciudad_Vieja.jpg": "ornamented",
+    "2016_Montevido_casa_en_la_calle_Washington_285.jpg": "ornamented",
+    "2016_noviembre%2C_casa_en_el_barrio_Jard%C3%ADn_Montevideo_Uruguay.jpg": "modern",
+    "Vivienda_-_img7368.jpg": "house",
+    "Vivienda_en_la_rambla_de_Pocitos_%2801%29.jpg": "modern"
+  },
+  "holdout": [
+    {
+      "file": "At_Montevideo_2023_334.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:At_Montevideo_2023_334.jpg",
+      "author": "Photograph by Mike Peel (www.mikepeel.net).",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0",
+      "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/90/At_Montevideo_2023_334.jpg/500px-At_Montevideo_2023_334.jpg",
+      "sha256": "9c2cba9081a0f105b29c7704c5b1e85a1f69b0d457f5ef07bc607ea01023638f",
+      "rectPx": [
+        100,
+        17,
+        440,
+        313
+      ],
+      "family": "ornamented"
+    },
+    {
+      "file": "Casa_calle_Jose_Marti_3368.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:Casa_calle_Jose_Marti_3368.jpg",
+      "author": "Estudiante1969",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0",
+      "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/46/Casa_calle_Jose_Marti_3368.jpg/500px-Casa_calle_Jose_Marti_3368.jpg",
+      "sha256": "5f0e9a435c0042605fad9977a3a23c9a18e72f86cba824bbee5f4d17e1a97a73",
+      "rectPx": [
+        100,
+        28,
+        385,
+        361
+      ],
+      "family": "ornamented"
+    },
+    {
+      "file": "2016_Librer%C3%ADa_Feria_del_Libro%2C_av_18_de_Julio_de_Montevideo.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:2016_Librer%C3%ADa_Feria_del_Libro%2C_av_18_de_Julio_de_Montevideo.jpg",
+      "author": "Felipe Restrepo Acosta",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0",
+      "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/75/2016_Librer%C3%ADa_Feria_del_Libro%2C_av_18_de_Julio_de_Montevideo.jpg/500px-2016_Librer%C3%ADa_Feria_del_Libro%2C_av_18_de_Julio_de_Montevideo.jpg",
+      "sha256": "25672f02883bea88a60c37f7daf4f66cc7557be0e11b468544708d4b7fffae92",
+      "rectPx": [
+        85,
+        101,
+        400,
+        534
+      ],
+      "family": "ornamented"
+    },
+    {
+      "file": "2016_Montevideo_fachada_en_el_pasaje_Sarand%C3%AD.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:2016_Montevideo_fachada_en_el_pasaje_Sarand%C3%AD.jpg",
+      "author": "Felipe Restrepo Acosta",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0",
+      "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/58/2016_Montevideo_fachada_en_el_pasaje_Sarand%C3%AD.jpg/500px-2016_Montevideo_fachada_en_el_pasaje_Sarand%C3%AD.jpg",
+      "sha256": "d33eaf987bd98481eb57f4f1c959a5f0d0406b342df14a0c9f969b3b89c02d6d",
+      "rectPx": [
+        70,
+        90,
+        445,
+        368
+      ],
+      "family": "ornamented"
+    },
+    {
+      "file": "2016_Uruguay_Montevideo_fachada_en_Washington_278.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:2016_Uruguay_Montevideo_fachada_en_Washington_278.jpg",
+      "author": "Felipe Restrepo Acosta",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0",
+      "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/38/2016_Uruguay_Montevideo_fachada_en_Washington_278.jpg/500px-2016_Uruguay_Montevideo_fachada_en_Washington_278.jpg",
+      "sha256": "6820fe38dbbee144bcc9d4e76df89e0ece324957434e3e423e5398e2141572de",
+      "rectPx": [
+        105,
+        45,
+        400,
+        315
+      ],
+      "family": "ornamented"
+    },
+    {
+      "file": "Fachadas_viviendas_-_mg2431.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:Fachadas_viviendas_-_mg2431.jpg",
+      "author": "Mónica Riet",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0",
+      "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/97/Fachadas_viviendas_-_mg2431.jpg/500px-Fachadas_viviendas_-_mg2431.jpg",
+      "sha256": "94cf310f60ebeaf5db45d47c1a662717196ba50ec45dfd3b1293438ca2e9b80f",
+      "rectPx": [
+        0,
+        0,
+        500,
+        333
+      ],
+      "family": "house"
+    },
+    {
+      "file": "Vivienda_-_img7437.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:Vivienda_-_img7437.jpg",
+      "author": "Mónica Riet",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0",
+      "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/Vivienda_-_img7437.jpg/500px-Vivienda_-_img7437.jpg",
+      "sha256": "41c0fa98b5261bb78add976e403215f8269ea6de975a19728f4bb3a15f6a65b4",
+      "rectPx": [
+        0,
+        3,
+        500,
+        333
+      ],
+      "family": "house"
+    },
+    {
+      "file": "Vivienda_en_la_rambla_de_Pocitos_%2802%29.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:Vivienda_en_la_rambla_de_Pocitos_%2802%29.jpg",
+      "author": "Zulmabm",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0",
+      "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Vivienda_en_la_rambla_de_Pocitos_%2802%29.jpg/500px-Vivienda_en_la_rambla_de_Pocitos_%2802%29.jpg",
+      "sha256": "a11a4e14390620af94c7f092c387cce8cf9e5ab1921b30990032f0c4c24f4dda",
+      "rectPx": [
+        0,
+        81,
+        350,
+        620
+      ],
+      "family": "house"
+    },
+    {
+      "file": "2016_esquina_de_las_calles_Isla_de_Flores_y_Gaboto_-_Barrio_Palermo_de_Montevideo_-_Uruguay.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:2016_esquina_de_las_calles_Isla_de_Flores_y_Gaboto_-_Barrio_Palermo_de_Montevideo_-_Uruguay.jpg",
+      "author": "Felipe Restrepo Acosta",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0",
+      "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/2016_esquina_de_las_calles_Isla_de_Flores_y_Gaboto_-_Barrio_Palermo_de_Montevideo_-_Uruguay.jpg/500px-2016_esquina_de_las_calles_Isla_de_Flores_y_Gaboto_-_Barrio_Palermo_de_Montevideo_-_Uruguay.jpg",
+      "sha256": "6f817efe06e733e80bb077ab06af9a33e0be135ac3f1f77eddce6930afaf78ac",
+      "rectPx": [
+        135,
+        93,
+        390,
+        280
+      ],
+      "family": "modern"
+    },
+    {
+      "file": "2016_Uruguay_Montevideo_edificio_verde_en_la_esquina_de_las_calles_Isla_Flores_y_Doctor_Javier_Barrios_Amor%C3%ADn.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:2016_Uruguay_Montevideo_edificio_verde_en_la_esquina_de_las_calles_Isla_Flores_y_Doctor_Javier_Barrios_Amor%C3%ADn.jpg",
+      "author": "Felipe Restrepo Acosta",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0",
+      "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d6/2016_Uruguay_Montevideo_edificio_verde_en_la_esquina_de_las_calles_Isla_Flores_y_Doctor_Javier_Barrios_Amor%C3%ADn.jpg/500px-2016_Uruguay_Montevideo_edificio_verde_en_la_esquina_de_las_calles_Isla_Flores_y_Doctor_Javier_Barrios_Amor%C3%ADn.jpg",
+      "sha256": "a5e1fb29b81158388b8303fcf1c98407ead7d10902fbfbf00602eaefd28aed69",
+      "rectPx": [
+        110,
+        71,
+        410,
+        311
+      ],
+      "family": "modern"
+    },
+    {
+      "file": "At_Montevideo_2023_229.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:At_Montevideo_2023_229.jpg",
+      "author": "Photograph by Mike Peel (www.mikepeel.net).",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0",
+      "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/37/At_Montevideo_2023_229.jpg/500px-At_Montevideo_2023_229.jpg",
+      "sha256": "7a6fc3d867cb63f3ec45888f9d20e11c6e806d2c5f5ffff1c72c39b5c1f11655",
+      "rectPx": [
+        50,
+        80,
+        450,
+        216
+      ],
+      "family": "modern"
+    },
+    {
+      "file": "At_Montevideo_2023_231.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:At_Montevideo_2023_231.jpg",
+      "author": "Photograph by Mike Peel (www.mikepeel.net).",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0",
+      "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/At_Montevideo_2023_231.jpg/500px-At_Montevideo_2023_231.jpg",
+      "sha256": "2f0139aa6b0353ade227a444b9a28aa5a3642ad73ab51b053c4b8baa7b49ddf5",
+      "rectPx": [
+        145,
+        98,
+        400,
+        630
+      ],
+      "family": "modern"
+    },
+    {
+      "file": "At_Montevideo_2023_311.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:At_Montevideo_2023_311.jpg",
+      "author": "Photograph by Mike Peel (www.mikepeel.net).",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0",
+      "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/At_Montevideo_2023_311.jpg/500px-At_Montevideo_2023_311.jpg",
+      "sha256": "3218525367bbad9402c1d518ea2609be549685340fbb9ca83b5a9c8d7cff470d",
+      "rectPx": [
+        125,
+        45,
+        450,
+        660
+      ],
+      "family": "modern"
+    },
+    {
+      "file": "FM_oc%C3%A9ano_2.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:FM_oc%C3%A9ano_2.jpg",
+      "author": "Fedaro",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0",
+      "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/07/FM_oc%C3%A9ano_2.jpg/500px-FM_oc%C3%A9ano_2.jpg",
+      "sha256": "bfd08df1ea65634c412fecf900e4ab92b8c5d88ad66d256cc6b193da4c325f8c",
+      "rectPx": [
+        135,
+        22,
+        375,
+        166
+      ],
+      "family": "modern"
+    },
+    {
+      "file": "Banco_Santander_visto_desde_Calle_26_de_Marzo_-_panoramio.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:Banco_Santander_visto_desde_Calle_26_de_Marzo_-_panoramio.jpg",
+      "author": "Andrés Franchi Ugart…",
+      "license": "https://creativecommons.org/licenses/by-sa/3.0",
+      "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/20/Banco_Santander_visto_desde_Calle_26_de_Marzo_-_panoramio.jpg/500px-Banco_Santander_visto_desde_Calle_26_de_Marzo_-_panoramio.jpg",
+      "sha256": "aa311bf596181770e0f654711143690d43316e80f1151a9f0d4644eb8c22db18",
+      "rectPx": [
+        40,
+        110,
+        280,
+        247
+      ],
+      "family": "shopfront"
+    },
+    {
+      "file": "BolsoShop_2.JPG",
+      "source": "https://commons.wikimedia.org/wiki/File:BolsoShop_2.JPG",
+      "author": "Fedebolso",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0",
+      "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/BolsoShop_2.JPG/500px-BolsoShop_2.JPG",
+      "sha256": "55da7ab447c76ce253b007e8157a38160006db10b949bc9bef73823b050b7151",
+      "rectPx": [
+        0,
+        0,
+        500,
+        317
+      ],
+      "family": "shopfront"
+    },
+    {
+      "file": "La_casa_del_Carpintero_en_calle_Avenida_Daniel_Fernandez_Crespo_esquina_Miguelete_-_panoramio.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:La_casa_del_Carpintero_en_calle_Avenida_Daniel_Fernandez_Crespo_esquina_Miguelete_-_panoramio.jpg",
+      "author": "Andrés Franchi Ugart…",
+      "license": "https://creativecommons.org/licenses/by-sa/3.0",
+      "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c8/La_casa_del_Carpintero_en_calle_Avenida_Daniel_Fernandez_Crespo_esquina_Miguelete_-_panoramio.jpg/500px-La_casa_del_Carpintero_en_calle_Avenida_Daniel_Fernandez_Crespo_esquina_Miguelete_-_panoramio.jpg",
+      "sha256": "9779886b2139bf3ecdbecb5e30a0966109f3f0802d2805242c9736e638f184d1",
+      "rectPx": [
+        10,
+        106,
+        375,
+        309
+      ],
+      "family": "shopfront"
+    }
+  ]
+}

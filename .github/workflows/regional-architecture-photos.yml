@@ -1,0 +1,127 @@
+name: Regional photographic architecture
+on:
+  pull_request:
+    paths:
+      - 'pipeline/regional_architecture*.py'
+      - 'pipeline/architecture_tests/**'
+      - 'pipeline/reference/architecture_*.json'
+      - pipeline/regional_neighborhoods.py
+      - pipeline/regional_fronts_preview.py
+      - pipeline/regional_facade_ai_rectified.py
+      - pipeline/regional_facade_ai_model.py
+      - .github/workflows/regional-architecture-photos.yml
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Plan offline, refresh Commons controls or inspect one live Mapillary batch
+        type: choice
+        options: [plan, commons, mapillary]
+        default: plan
+      batch:
+        description: One-based Mapillary batch from queue.json
+        default: '1'
+      baseline_run:
+        description: Certified backup run
+        default: '49711799667'
+      revision:
+        description: Certified combined revision
+        default: 'adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab'
+      input_run:
+        description: Recovery run with both index and measurements
+        default: '50851294792'
+permissions:
+  contents: read
+  actions: read
+env:
+  PYTHONPATH: pipeline
+  OPENBLAS_NUM_THREADS: '1'
+  HF_HUB_OFFLINE: '1'
+  HF_HUB_DISABLE_TELEMETRY: '1'
+  BASELINE: ${{ inputs.baseline_run || '49711799667' }}
+  REVISION: ${{ inputs.revision || 'adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab' }}
+  INDEX_RUN: ${{ inputs.input_run || '50851294792' }}
+  PRIOR: ${{ inputs.input_run || '50851294792' }}
+jobs:
+  recognition:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check photo controls and offline geometry
+        run: |
+          python -m pip install numpy scipy shapely pyproj geopandas rasterio pillow
+          python -m unittest discover -s pipeline/architecture_tests -v
+          python -m unittest discover -s pipeline/facade_ai_tests
+          python -m unittest discover -s pipeline/completion_tests
+          python pipeline/regional_architecture_benchmark.py --out data/control
+      - name: Check retained fixtures
+        if: inputs.operation != 'commons'
+        id: fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            for pair in "$BASELINE:certified-world-backup" "$INDEX_RUN:regional-street-fronts" "$PRIOR:regional-wall-measurements"; do
+              available=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${pair%:*}/artifacts?per_page=100" \
+                --jq "any(.artifacts[]; .name==\"${pair#*:}\" and .expired==false)")
+              if [[ "$available" != true ]]; then
+                echo "::warning::Expired fixture $pair. Only offline controls ran."
+                exit 0
+              fi
+            done
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/photo-inputs
+        if: steps.fixture.outputs.ready == 'true'
+        with:
+          token: ${{ github.token }}
+      - name: Plan independent views and build the procedural baseline
+        if: steps.fixture.outputs.ready == 'true'
+        run: |
+          python pipeline/regional_architecture_survey.py --index data/seed/index --observations data/prior/observations.json --out data/queue.json
+          python pipeline/regional_completion.py --index data/seed/index --out data/completion
+          python pipeline/regional_neighborhoods.py --index data/seed/index --out data/neighborhoods.json
+          python pipeline/architecture_tests/check_archive.py data
+      - name: Install and verify pinned CPU models
+        if: github.event_name == 'workflow_dispatch' && inputs.operation != 'plan'
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0+cpu
+          python -m pip install transformers==4.57.6 tokenizers==0.22.1 onnxruntime==1.23.2
+          python pipeline/regional_architecture_model.py --install data/clip
+          python pipeline/regional_facade_ai_model.py --install data/dino
+      - name: Repeat recognition on public evaluation panels
+        if: inputs.operation == 'commons'
+        run: python pipeline/regional_architecture_benchmark.py --clip data/clip --dino data/dino --out data/fresh
+      - name: Measure one bounded Mapillary batch
+        if: github.event_name == 'workflow_dispatch' && inputs.operation == 'mapillary' && github.ref == 'refs/heads/main'
+        env:
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+          BATCH: ${{ inputs.batch }}
+        run: |
+          python pipeline/regional_architecture_survey.py --index data/seed/index --observations data/prior/observations.json \
+            --world data/world --clip data/clip --dino data/dino --batch "$BATCH" --out data/recognition.json
+      - name: Check both inspection levels
+        if: inputs.operation == 'mapillary' && github.ref == 'refs/heads/main'
+        run: |
+          python pipeline/regional_architecture_preview.py --index data/seed/index --world data/world --architecture data/neighborhoods.json \
+            --estimates data/completion --queue data/queue.json --report data/recognition.json --out data/preview
+          npm install --prefix data/check --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
+          NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/preview
+          python -m pip install playwright
+          npm ci --prefix web --ignore-scripts --no-audit --no-fund
+          CHROMIUM_PATH=$(command -v google-chrome) python pipeline/pbr_tests/check_lod.py data/preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional-architecture-review
+          path: |
+            data/control
+            data/queue.json
+            data/fresh
+            data/recognition.json
+            data/preview
+          if-no-files-found: error
