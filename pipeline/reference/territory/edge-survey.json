@@ -1,0 +1,213 @@
+{
+  "kind": "regional-urban-survey",
+  "grid": {
+    "schemaVersion": 1,
+    "crs": "EPSG:5382",
+    "anchor": [
+      580000,
+      6140000
+    ],
+    "tileSizeMeters": 256,
+    "processingHaloMeters": 60
+  },
+  "bounds": [
+    573088,
+    6140512,
+    574112,
+    6140768
+  ],
+  "candidateTiles": 4,
+  "layers": {
+    "parcels": 549,
+    "streets": 53,
+    "sidewalks": 24,
+    "trees": 376,
+    "lamps": 150
+  },
+  "tiles": [
+    {
+      "id": "x-27_y2",
+      "index": [
+        -27,
+        2
+      ],
+      "bounds": [
+        573088,
+        6140512,
+        573344,
+        6140768
+      ],
+      "sourceStatus": "sources-planned",
+      "sourceSheets": [
+        "K-29-D-3-O-8",
+        "K-29-D-3-O-9",
+        "K-29-D-6-M-2",
+        "K-29-D-6-M-3"
+      ],
+      "evidence": {
+        "parcels": {
+          "features": 103,
+          "areaM2": 50846.16,
+          "lengthM": 9534.57
+        },
+        "streets": {
+          "features": 11,
+          "areaM2": 0.0,
+          "lengthM": 792.11
+        },
+        "sidewalks": {
+          "features": 5,
+          "areaM2": 5999.08,
+          "lengthM": 2902.88
+        },
+        "trees": {
+          "features": 60,
+          "areaM2": 0.0,
+          "lengthM": 0.0
+        },
+        "lamps": {
+          "features": 29,
+          "areaM2": 0.0,
+          "lengthM": 0.0
+        }
+      }
+    },
+    {
+      "id": "x-26_y2",
+      "index": [
+        -26,
+        2
+      ],
+      "bounds": [
+        573344,
+        6140512,
+        573600,
+        6140768
+      ],
+      "sourceStatus": "sources-planned",
+      "sourceSheets": [
+        "K-29-D-3-O-9",
+        "K-29-D-6-M-3"
+      ],
+      "evidence": {
+        "parcels": {
+          "features": 84,
+          "areaM2": 49606.44,
+          "lengthM": 7643.46
+        },
+        "streets": {
+          "features": 13,
+          "areaM2": 0.0,
+          "lengthM": 833.51
+        },
+        "sidewalks": {
+          "features": 8,
+          "areaM2": 7862.54,
+          "lengthM": 2922.43
+        },
+        "trees": {
+          "features": 61,
+          "areaM2": 0.0,
+          "lengthM": 0.0
+        },
+        "lamps": {
+          "features": 28,
+          "areaM2": 0.0,
+          "lengthM": 0.0
+        }
+      }
+    },
+    {
+      "id": "x-25_y2",
+      "index": [
+        -25,
+        2
+      ],
+      "bounds": [
+        573600,
+        6140512,
+        573856,
+        6140768
+      ],
+      "sourceStatus": "sources-planned",
+      "sourceSheets": [
+        "K-29-D-3-O-9",
+        "K-29-D-6-M-3"
+      ],
+      "evidence": {
+        "parcels": {
+          "features": 194,
+          "areaM2": 44749.41,
+          "lengthM": 12299.34
+        },
+        "streets": {
+          "features": 22,
+          "areaM2": 0.0,
+          "lengthM": 1420.14
+        },
+        "sidewalks": {
+          "features": 12,
+          "areaM2": 8885.96,
+          "lengthM": 4872.67
+        },
+        "trees": {
+          "features": 166,
+          "areaM2": 0.0,
+          "lengthM": 0.0
+        },
+        "lamps": {
+          "features": 52,
+          "areaM2": 0.0,
+          "lengthM": 0.0
+        }
+      }
+    },
+    {
+      "id": "x-24_y2",
+      "index": [
+        -24,
+        2
+      ],
+      "bounds": [
+        573856,
+        6140512,
+        574112,
+        6140768
+      ],
+      "sourceStatus": "sources-planned",
+      "sourceSheets": [
+        "K-29-D-3-O-9",
+        "K-29-D-3-P-7",
+        "K-29-D-6-M-3",
+        "K-29-D-6-N-1"
+      ],
+      "evidence": {
+        "parcels": {
+          "features": 205,
+          "areaM2": 48818.77,
+          "lengthM": 14133.76
+        },
+        "streets": {
+          "features": 14,
+          "areaM2": 0.0,
+          "lengthM": 1037.33
+        },
+        "sidewalks": {
+          "features": 9,
+          "areaM2": 7763.57,
+          "lengthM": 3741.34
+        },
+        "trees": {
+          "features": 88,
+          "areaM2": 0.0,
+          "lengthM": 0.0
+        },
+        "lamps": {
+          "features": 40,
+          "areaM2": 0.0,
+          "lengthM": 0.0
+        }
+      }
+    }
+  ]
+}

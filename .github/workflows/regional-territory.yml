@@ -1,0 +1,43 @@
+name: Montevideo territorial plan
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'pipeline/regional_territory*'
+      - 'pipeline/territory_tests/**'
+      - 'pipeline/reference/territory/**'
+      - 'pipeline/reference/regional_neighborhoods.json'
+      - 'pipeline/reference/growth-300/**'
+      - 'pipeline/world_grid.py'
+      - 'architecture/world-grid.json'
+      - '.github/workflows/regional-territory.yml'
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: pipeline
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install GIS and browser checks
+        run: python -m pip install numpy scipy shapely==2.2.0 pyproj geopandas rasterio pillow playwright
+      - name: Verify boundaries and generate the plan twice
+        run: |
+          python -m unittest discover -s pipeline/territory_tests -v
+          for name in territory replay; do
+            python pipeline/regional_territory.py --survey pipeline/reference/territory/edge-survey.json --out "data/$name"
+          done
+          diff -qr data/territory data/replay
+          CHROMIUM_PATH=$(command -v google-chrome) python pipeline/territory_tests/check_plan.py data/territory
+      - uses: actions/upload-artifact@v4
+        with:
+          name: montevideo-territory
+          path: data/territory
+          if-no-files-found: error
