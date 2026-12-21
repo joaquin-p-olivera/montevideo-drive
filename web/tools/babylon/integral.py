@@ -33,6 +33,16 @@ def exercise(page, root, out):
     page.screenshot(path=out / 'start.jpg', quality=95)
     page.keyboard.press('h')
     page.screenshot(path=out / 'controls.jpg', quality=95)
+    # Compile the coastal materials on a real WebGPU pass. The benchmark
+    # route stays inland and can miss shader errors in streamed meshes.
+    from migration import STILLS
+    page.keyboard.press('h')
+    coast = page.evaluate('pose=>study.view(pose)', STILLS['rambla'])
+    page.screenshot(path=out / 'rambla.jpg', quality=95)
+    if coast['network']['errors'] or not coast['network']['released'] or errors:
+        raise RuntimeError(errors or coast)
+    page.keyboard.press('h')
+    page.evaluate('study.frame(-1,0,1)')
     controls(page, out)
     page.on('console', lambda m: print(m.text, flush=True) if m.text.startswith("level ") else None)
     page.evaluate("""new MutationObserver(() => {

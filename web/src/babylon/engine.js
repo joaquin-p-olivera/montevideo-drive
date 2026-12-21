@@ -1,3 +1,4 @@
+import {Dunes} from './dunes.js';
 import {createExplore} from './explore.js';
 import {finishFacade} from './facade-pbr.js';
 import {finishGround} from './ground.js';
@@ -141,6 +142,7 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={})
     if(integral){
       finishFacade(mat,g.kind,texture,g.map);
       await finishGround(mat,g.kind,texture);
+      if(g.kind==='sand')new Dunes(mat,texture);
       if(g.kind==='sea'){
         mat.albedoColor.set(.055,.156,.19);
         mat.bumpTexture=texture('./textures/waternormals.jpg');

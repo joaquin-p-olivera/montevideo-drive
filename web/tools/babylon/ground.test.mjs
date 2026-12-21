@@ -55,3 +55,27 @@ test('integral rain toggles the planar pass independently of exposure and surfac
   }
   assert.equal(scene.textures.length,before);
 });
+
+test('coastal paving keeps the bands, exposed grain and darker sediment along joints',async()=>{
+  const {weatherPaving}=await import('../../src/babylon/ground.js');
+  const size=240;
+  function render(path,deposit){
+    const pixels=new Uint8ClampedArray(size*size*4).fill(148);
+    const field=new Uint8ClampedArray(pixels.length).fill(deposit?116:3);
+    const patch=4*(20*size+60);
+    pixels[patch-4]=120;
+    pixels[patch+4]=164;
+    weatherPaving(pixels,size,path,field);
+    return (x,channel=0)=>pixels[4*(size*20+x)+channel];
+  }
+  const clean=render(false,false),worn=render(false,true),path=render(true,true);
+  for(const x of [10,130]){
+    assert.ok(worn(x,1)<worn(x)*.75);
+    assert.ok(worn(x+20,1)>worn(x+20)*.9);
+  }
+  assert.ok(worn(59)<worn(60)&&worn(60)<worn(61));
+  assert.ok(worn(40)<worn(42)&&worn(42)<worn(60));
+  assert.ok(worn(42)/clean(42)<worn(60)/clean(60));
+  assert.ok(worn(60)>.85*clean(60)&&worn(60)<clean(60));
+  assert.ok(path(60)<worn(60)/2&&path(60,2)>path(60));
+});

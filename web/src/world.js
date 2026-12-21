@@ -663,7 +663,7 @@ function curbDirections(a) {
 
 // Non-indexed three.js positions -> uv in a frame turned with the nearest curb (per triangle, so
 // neighbouring triangles along one street share a continuous tiling).
-function streetAlignedUV(pos, dirs, scale, rambla = null, edges = []) {
+export function streetAlignedUV(pos, dirs, scale, rambla = null, edges = []) {
   const n = pos.length / 3, uv = new Float32Array(n * 2);
   const edgeDir = (x, y) => {
     let best = Infinity, ang = 0;
@@ -691,7 +691,7 @@ function streetAlignedUV(pos, dirs, scale, rambla = null, edges = []) {
 }
 
 // 1 for sidewalk triangles on the Rambla promenade (IM cb_AceraRambla outline exported in props.rambla)
-function ramblaMask(pos, rambla) {
+export function ramblaMask(pos, rambla) {
   const n = pos.length / 3, out = new Float32Array(n);
   const rings = (rambla && rambla.walk) || [];
   if (!rings.length) return out;

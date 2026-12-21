@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { toThree } from './world.js';
 import { loadTiled, exteriorMaterial, PLASTER } from './exterior.js';
-import { inBeachGap } from './beach.js';
+import { parapetSegments } from './beach.js';
 
 function insideAny(rings, x, y) {
   let c = false;
@@ -16,17 +16,19 @@ function insideAny(rings, x, y) {
   return c;
 }
 
+function* wallSections(line) {
+  for (let i = 1; i < line.length; i++) yield* parapetSegments(line[i - 1], line[i]);
+}
+
 export function buildRamblaWall(rambla, ground) {
   if (!rambla || !rambla.edge || !rambla.edge.length) return [];
   const rings = rambla.walk || [];
   const parts = [];
   for (const line of rambla.edge) {
-    for (let i = 1; i < line.length; i++) {
-      const [ax, ay] = line[i - 1], [bx, by] = line[i];
+    for (const [[ax, ay], [bx, by]] of wallSections(line)) {
       const len = Math.hypot(bx - ax, by - ay);
       if (len < 0.3) continue;
       const mx = (ax + bx) / 2, my = (ay + by) / 2, nx = -(by - ay) / len, ny = (bx - ax) / len;
-      if (inBeachGap(mx, my)) continue;
       // promenade side: the normal that points into the cb_AceraRambla polygon
       const side = insideAny(rings, mx + nx * 0.8, my + ny * 0.8) ? 1 : -1;
       const zProm = ground.heightAt(mx + nx * side * 1.2, my + ny * side * 1.2);

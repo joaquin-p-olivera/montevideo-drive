@@ -1,3 +1,4 @@
+import {promenade} from './promenade.js';
 import {loadCore} from './sectors.js';
 import {mappedFronts} from './mapped-fronts.js';
 import {vehicleShape} from './vehicles.js';
@@ -168,13 +169,18 @@ function cityLayers(city,ground,add,enhanced,pilot) {
       }
       continue;
     }
+    if(pilot?.integral&&kind==='sidewalk'&&city.rambla?.walk){
+      for(const [name,part] of promenade(g,city.rambla,pilot.pathRange))
+        add(name,part,id,white,null,0,name==='sidewalk'?1.85:0);
+      continue;
+    }
     add(kind,g,id,white,null,pilot?(kind==='roof'?280:240):kind==='wall'||kind==='roof'?165:104,kind==='sidewalk'?1.85:3);
   }
   const {nx,ny,cell,sink}=city.grid;
   const plane=new T.PlaneGeometry((nx-1)*cell,(ny-1)*cell,nx-1,ny-1).rotateX(-Math.PI/2);
   const pos=plane.attributes.position;
   for(let i=0;i<pos.count;i++) pos.setY(i,ground.height[i]-(ground.flags[i]&1?sink:0)-.015);
-  if(pilot?.integral)return coastalTerrain(plane,ground,add);
+  if(pilot?.integral)return coastalTerrain(plane,ground,add,city.rambla?.edge);
   plane.computeVertexNormals();
   add('ground',plane,id,white,null,pilot?248:120,1.85);
 }
@@ -299,7 +305,9 @@ export async function district(enhanced=false,pilot=null){
   const coast=[];
   if(integral){
     city.rambla=props.rambla;
+    const start=city.arrays.sidewalk_pos.length/3;
     coast.push(...beachAccess(city,ground),...buildRamblaWall(city.rambla,ground),...buildParador(ground));
+    pilot.pathRange=[start,city.arrays.sidewalk_pos.length/3];
     city.coastBodies=coastBodies(coast);
     pilot.palms=riveraPalms(details,ground,props.palms);
     const surveyed=await mappedFronts(city,ground,details,props,add);

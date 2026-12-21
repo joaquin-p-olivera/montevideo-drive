@@ -1,5 +1,5 @@
 import {Texture} from '@babylonjs/core';
-import {pavementField} from './rain-field.js';
+import {pavementField,rainField} from './rain-field.js';
 
 // The Babylon adapter projects streets in 3 m UVs and sidewalks in 1.85 m.
 // Composite locally from the CC0 scans in public/textures/CREDITS.md. A
@@ -116,7 +116,51 @@ function sidewalk(texture,tiles,rough){
   return {color:upload(texture,color,1,false),orm:upload(texture,material,1,true)};
 }
 
+// The same 1.20 m rose band cadence and 40 cm tile grid as the surveyed
+// Rambla in world.js. Bake joints into mipmaps for oblique driving views.
+export function weatherPaving(p,size,path,field){
+  // The concrete scan has no pre-existing grid. Its red channel averages
+  // 148 in sRGB. Preserve pits and aggregate under both paving colours.
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=(y*size+x)*4;
+    const u=x*6/size,v=y*6/size;
+    const grout=Math.min(Math.abs(u-Math.round(u)),Math.abs(v-Math.round(v)));
+    const band=(u%3)<.51;
+    const grain=Math.max(-.36,Math.min(.21,(p[i]-148)/144));
+    // Reuse the periodic depression field as a dry sediment mask. Dirt
+    // collects along joints, with a wider dusty margin in the low spots.
+    const deposit=(field[i+2]-3)/113;
+    const joint=Math.max(0,1-grout/.03);
+    const margin=Math.max(0,1-grout/.13);
+    const tile=.945+.048*Math.sin(9*Math.floor(u)+31*Math.floor(v));
+    const dirt=deposit*(.09+.16*margin)+.07*margin;
+    const tone=(tile+grain)*(1-.42*joint)*(1-dirt);
+    p[i]=tone*(path?72:band?157:188);
+    p[i+1]=tone*(path?79:band?110:178);
+    p[i+2]=tone*(path?91:band?106:161);
+  }
+}
+
+function coastalPaving(texture,source,path){
+  const size=768,scan=pixels(source,size),color=layer(size);
+  // Dirt varies over centimetres. Upsample just the mask so the aggregate
+  // and the thin grout lines retain the full 320 texels per metre.
+  const n=size/4,mask=layer(n);
+  mask.putImageData(new ImageData(rainField(n,.48),n,n),0,0);
+  const field=pixels(mask.canvas,size);
+  mask.canvas.width=0;
+  weatherPaving(scan.data,size,path,field.data);
+  color.putImageData(scan,0,0);
+  return upload(texture,color,1,false);
+}
+
 export async function finishGround(mat,kind,texture){
+  if(kind==='promenade'||kind==='beach-path'){
+    const source=await scan('gravel_concrete_diff_1k.jpg');
+    mat.albedoTexture=coastalPaving(texture,source,kind==='beach-path');
+    mat.roughness=.84;
+    return;
+  }
   if(!['road','road_concrete','mark','sidewalk','curb'].includes(kind))return;
   if(kind==='curb'){
     mat.metallicTexture=texture('./textures/concrete_pavement_rough_1k.jpg');
