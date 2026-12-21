@@ -67,7 +67,9 @@ function batcher(tiled=false,integral=false){
   function add(kind,g,m=id,tint=white,map=null,r=0,tile=0) {
     // Bucket triangles by their first vertex. Keep long edges intact and
     // let Babylon bound the real geometry rather than assuming a cell size.
-    const split=tiled&&kind!=='sky'&&(integral||!kind.startsWith('atlas'));
+    // The 10 m DTM uses a single indexed draw behind the entire district.
+    const split=tiled&&kind!=='sky'&&kind!=='distant-land'&&kind!=='open-water'&&
+      (integral||!kind.startsWith('atlas'));
     const batches=new Map();
     function batch(key){
       if(!groups.has(key)){

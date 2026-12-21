@@ -9,6 +9,11 @@ export function distantCity(city, ground, add) {
   for (let i=0; i<ids.length; i+=3) {
     const b=city.buildings[ids[i]];
     if (b[1]<12) continue;
+    // Skip small roof steps that have less than a pixel of area at range.
+    const a=i*3;
+    const ux=p[a+3]-p[a],uy=p[a+4]-p[a+1],uz=p[a+5]-p[a+2];
+    const vx=p[a+6]-p[a],vy=p[a+7]-p[a+1],vz=p[a+8]-p[a+2];
+    if ((uy*vz-uz*vy)**2+(uz*vx-ux*vz)**2+(ux*vy-uy*vx)**2<.04) continue;
     tint.setRGB(b[6], b[7], b[8], SRGBColorSpace);
     for (let j=3*i; j<3*i+9; j+=3) {
       const z=p[j+2];
