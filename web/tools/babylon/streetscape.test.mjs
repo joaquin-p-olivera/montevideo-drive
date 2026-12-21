@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Matrix4, BoxGeometry, InstancedBufferAttribute } from 'three';
+import { Triangle, Vector3, Matrix4, BoxGeometry, InstancedBufferAttribute } from 'three';
 import { decodeCity, Ground } from '../../src/data.js';
 import { buildingLayers, streetLayers } from '../../src/babylon/streetscape.js';
 import { buildContainers } from '../../src/props.js';
@@ -36,6 +36,43 @@ function canvas(t) {
   };
 }
 
+// Independent of the floor slicing code. Sample the inner edge of each
+// finished slab in world coordinates against the original LiDAR triangles.
+function verifyDecks(city, slabs, rails) {
+  const { wall_bld: ids, wall_pos: p } = city.arrays;
+  assert.deepEqual(slabs.instanceMatrix.array, rails.instanceMatrix.array);
+  const faces = [];
+  const point = (i) => new Vector3(p[i * 3], p[i * 3 + 2], -p[i * 3 + 1]);
+  for (let i = 0; i < ids.length; i += 3) {
+    if (!city.buildings[ids[i]][3]) continue;
+    const face = new Triangle(point(i), point(i + 1), point(i + 2));
+    const { a, b, c } = face;
+    faces.push({ face, left: Math.min(a.x, b.x, c.x) - 0.03, right: Math.max(a.x, b.x, c.x) + 0.03 });
+  }
+  const m = new Matrix4(),
+    sample = new Vector3(),
+    nearest = new Vector3();
+  const misses = [];
+  for (let i = 0; i < slabs.count; i++) {
+    slabs.getMatrixAt(i, m);
+    for (const x of [-0.5, -0.25, 0, 0.25, 0.5]) {
+      sample.set(x, 0, -slabs.geometry.parameters.depth / 2).applyMatrix4(m);
+      if (
+        !faces.some(
+          ({ face, left, right }) =>
+            sample.x >= left &&
+            sample.x <= right &&
+            face.closestPointToPoint(sample, nearest).distanceToSquared(sample) <= 0.03 ** 2
+        )
+      ) {
+        misses.push(i);
+        break;
+      }
+    }
+  }
+  assert.equal(misses.length, 0, 'Unsupported slabs: ' + misses.length);
+}
+
 test('every matched elevation and the nested Rambla corner survive district assembly', (t) => {
   canvas(t);
   const ids = new Set(matchedElevations(city).rows.map(([id]) => id));
@@ -56,6 +93,7 @@ test('every matched elevation and the nested Rambla corner survive district asse
   assert.equal(stats.cornerElements, 228);
   assert.ok(stats.retainingSegments > 250);
   assert.ok(stats.balconySlabs > 1000);
+  verifyDecks(city, parts[0], parts[1]);
   for (const mesh of parts) assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
 });
 
