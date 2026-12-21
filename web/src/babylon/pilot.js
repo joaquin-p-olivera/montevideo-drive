@@ -1,3 +1,4 @@
+import {createNavigator} from './navigator.js';
 import {createDrive} from './drive.js';
 import {createActors} from './actors.js';
 import {rig,visibility} from './blocks.js';
@@ -62,5 +63,6 @@ export async function buceo(canvas,settings){
     await engine.present();
     return stats();
   }
-  return {engine,drive,stats,reset,step,view,explore:pilot.explore};
+  const nav=pilot.integral?createNavigator({pilot,scene:pilot.scene,drive,explore:pilot.explore}):null;
+  return {engine,drive,stats,reset,step,view,explore:pilot.explore,nav};
 }

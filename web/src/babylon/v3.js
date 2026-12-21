@@ -1,3 +1,4 @@
+import {vehicles,selectedVehicle} from './vehicles.js';
 import {comparisons} from './effects.js';
 import {preferences,persist,driveSize} from './preferences.js';
 import {cadence} from './cadence.js';
@@ -16,6 +17,8 @@ const settings={...(integral?{integral,night:params.has('night'),storm:false,bou
 const storage=()=>localStorage;
 const {cap:initialCap,height:initialHeight,level:initialLevel,cars,people,...effects}=preferences(integral&&!test?storage:()=>null);
 if(integral){
+  settings.vehicle=selectedVehicle(params.get('vehicle'));
+  settings.hour=settings.night?22:12;
   for(const [key,value] of Object.entries(effects)){
     const param={graded:'grade',planar:'plane'}[key]??key;
     if(!params.has(param))settings[key]=value;
@@ -23,6 +26,7 @@ if(integral){
 }
 const keys=new Set();
 const driveKeys=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space']);
+if(integral)for(const k of ['KeyQ','KeyE','ShiftLeft','ShiftRight'])driveKeys.add(k);
 const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 const more={eye:[18,1.78,-3],aim:[-6,9,-13],fov:1.12};
 const names=[...poses.map(p=>p[0]),'More'];
@@ -61,12 +65,26 @@ async function run(){
   const options=['night','storm','ao','bounce','shadows','bloom','aa'];
   const apply=key=>{
     settings[key]=!settings[key];
+    if(key==='night')settings.hour=settings.night?22:12;
     if(key==='storm'&&settings.storm&&!settings.wet)engine.wet(settings.wet=true);
     engine.style(settings);
     place();
   };
   if(integral){
     $('#options').hidden=false;
+    for(const [value,name] of Object.entries(vehicles))$('#vehicle').add(new Option(name,value));
+    $('#vehicle').value=settings.vehicle;
+    $('#vehicle').onchange=e=>{
+      const url=new URL(location.href);
+      url.searchParams.set('vehicle',e.target.value);
+      location.assign(url.href);
+    };
+    $('#hour').oninput=e=>{
+      settings.hour=Number(e.target.value)/60;
+      settings.night=engine.hour(settings.hour);
+      controls();
+      schedule();
+    };
     $('#resolution').value=height;
     $('#resolution').onchange=e=>change(()=>{
       height=Number(e.target.value);
@@ -112,15 +130,19 @@ async function run(){
   $('#lab').hidden=false;
   $('#help').textContent='WASD o flechas · Espacio frena · R reinicia · H oculta';
   $('#play').textContent='Conducir';
+  if(integral)$('#help').textContent='F · A pie   C · Dron   M · Mapa   T · Taxi   H · Ocultar';
   $('#plane').hidden=$('#grade').hidden=false;
   function place(){
-    engine.setPose(still<0?drive.pose():still===4?more:shot(still));
+    engine.setPose(still<0?(sim.explore??drive).pose():still===4?more:shot(still));
   }
   function controls(){
     for(const [id,k] of [['wet','wet'],['plane','planar'],['grade','graded'],['ssr','ssr']]){
       $('#'+id).ariaPressed=String(settings[k]&&(id!=='plane'||settings.wet));
     }
     if(integral){
+      const minutes=Math.round(settings.hour*60);
+      $('#hour').value=minutes;
+      $('#timeLabel').textContent=[Math.floor(minutes/60),minutes%60].map(v=>String(v).padStart(2,'0')).join(':');
       for(const k of options)$('#'+k).ariaPressed=String(settings[k]);
       $('#bounce').disabled=settings.night||settings.storm;
       $('#wet').disabled=settings.storm;
@@ -144,16 +166,19 @@ async function run(){
   function draw(now){
     queued=false;
     if(busy||document.hidden)return;
+    if(sim.nav?.open){last=frames=0;mark=now;keys.clear();schedule();return;}
     if(!paused&&!limiter.ready(now,cap)){schedule();return;}
     const dt=last?Math.min((now-last)/1000,.1):0;
     last=now;
     if(!paused)sim.step(dt,keys);
+    sim.nav?.update(paused?0:dt);
     place();
     engine.draw();
-    const p=drive.state();
+    const p=(sim.explore??drive).state();
     frames++;
     if(now-mark>=500){
-      $('#speed').textContent=Math.round(Math.abs(p.speed)*3.6)+' km/h · '+Math.round(frames*1000/(now-mark))+' FPS'+(p.edge?' · Límite del piloto':'');
+      const label=p.message||(p.mode==='walk'?'A pie':p.mode==='drone'?'Dron':Math.round(Math.abs(p.speed)*3.6)+' km/h');
+      $('#speed').textContent=label+' · '+Math.round(frames*1000/(now-mark))+' FPS'+(p.edge?' · Límite del piloto':'');
       frames=0;
       mark=now;
     }
@@ -188,6 +213,7 @@ async function run(){
     keys.clear();
     still=view;
     sim.reset(manualLevel,population);
+    sim.nav?.reset();
     paused=false;
     resume();
   }
@@ -206,12 +232,22 @@ async function run(){
   $('#grade').onclick=()=>change(()=>integral?apply('graded'):engine.grade(settings.graded=!settings.graded));
   $('#ssr').onclick=()=>{if(integral)return change(()=>apply('ssr'));engine.ssr(settings.ssr=!settings.ssr);controls();schedule();};
   document.addEventListener('keydown',e=>{
-    if(busy||$('dialog').open||e.metaKey||e.ctrlKey||e.altKey)return;
+    if(busy||e.metaKey||e.ctrlKey||e.altKey)return;
+    if(sim.nav?.key(e)){keys.clear();if(!sim.nav.open)resume();return;}
+    if($('#report').open)return;
+    if(integral&&!e.repeat&&['KeyC','KeyF'].includes(e.code)){
+      keys.clear();
+      still=-1;
+      sim.explore.toggle(e.code);
+      sim.step(0,keys);
+      resume();
+      return;
+    }
     if(e.code==='KeyH'&&!e.repeat)document.body.classList.toggle('clean');
     if(integral&&e.code==='KeyN'&&!e.repeat)change(()=>apply('night'));
     if(e.code==='KeyP'&&!e.repeat)pause();
     if(e.code==='KeyR'&&!e.repeat)reset();
-    if(!driveKeys.has(e.code)||(e.target.matches?.('select')&&e.code.startsWith('Arrow')))return;
+    if(!driveKeys.has(e.code)||(e.target.matches?.('select,input')&&e.code.startsWith('Arrow')))return;
     e.preventDefault();
     if(still>=0){still=-1;controls();}
     if(!paused)keys.add(e.code);
@@ -224,6 +260,7 @@ async function run(){
   async function measure(fixed,quality=false,compare=false){
     if(busy)return;
     lock(true);
+    sim.nav?.suspend(true);
     const controller=new AbortController();
     const cancel=()=>controller.abort();
     const escape=e=>{if(e.code==='Escape')cancel();};
@@ -281,6 +318,7 @@ async function run(){
       lock(false);
       document.body.classList.remove('testing');
       sim.reset(manualLevel,population);
+      sim.nav?.suspend(false);
       resume();
     }
     return rows;
@@ -301,7 +339,7 @@ async function run(){
   resume();
   if(test){
     let advance=route(sim);
-    window.study={stats:sim.stats,measure,
+    window.study={stats:sim.stats,measure,view:sim.view,observer:()=>sim.explore?.state(),
       async frame(i,t=0,level=1){
         if(i<0){
           if(!t){sim.reset(level);advance=route(sim);}
