@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from '@babylonjs/core';
+import { dominant, panes } from '../../src/babylon/shop-mirror.js';
+test('only visible, front-facing storefronts near the observer request a capture', () => {
+  const list = panes([
+    { position: [-110, 16, -187], angle: 0, width: 3 },
+    { position: [250, 20, -300], angle: 0, width: 4 },
+  ]);
+  assert.equal(list.length, 1);
+  const eye = new Vector3(6, 1, 8);
+  const direction = new Vector3(0, 0, -1);
+  assert.equal(dominant(list, eye, direction), list[0]);
+  assert.equal(dominant(list, eye, direction.negate()), null);
+  assert.equal(dominant(list, new Vector3(6, 1, -5), direction.negate()), null);
+  assert.equal(dominant(list, new Vector3(6, 1, 40), direction), null);
+  assert.ok(Math.abs(list[0].center.z - 1.062) < 1e-5);
+});

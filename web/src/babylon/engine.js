@@ -1,3 +1,4 @@
+import { shopMirror } from './shop-mirror.js';
 import { exposure } from './exposure.js';
 import { streetLight } from './street-light.js';
 import { Yards } from './yards.js';
@@ -233,6 +234,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   if (integral) await installHero(scene, pilot, shadow);
   const local = integral ? streetLight(scene, pilot) : null;
   const rain = enhanced ? rainfall(scene, roads, center, down, texture, pilot) : null;
+  const paneStats = integral ? shopMirror(scene, pilot, materials.get('shop-glass'), () => planar) : null;
   let wet = true,
     ao;
   if (enhanced) {
@@ -340,6 +342,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     stats: () => ({
       ...(integral
         ? {
+            shopReflection: paneStats?.(),
             heroTriangles: pilot.hero.triangles,
             localLightUpdates: local.updates,
             mirrorMeshes: wet && planar ? { ...pilot.mirrorStats } : null,
