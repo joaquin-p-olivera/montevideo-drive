@@ -104,13 +104,14 @@ export function rig(scene,pilot,texture){
   let lastX=Infinity,lastY=Infinity,lastLevel,near,far,sky;
   const up=new Vector3();
   const floor=Plane.FromPositionAndNormal(Vector3.Zero(),Vector3.Down());
-  function place(player,clock,level){
+  function place(player,clock,level,observer=player){
     const {x,y,z,roll,heading,pitch,steer,distance}=player;
     chassis.position.set(x+116,z-15,188-y);
+    pilot.hero?.suspend?.(player);
     // The dome follows continuously, independently of the 3 m tile updates.
     if(pilot.integral){
       sky??=scene.getMeshByName('sky');
-      sky?.position.copyFrom(chassis.position);
+      sky?.position.set(observer.x+116,observer.z-15,188-observer.y);
     }
     rotation.setFromEuler(angles.set(roll,heading,pitch,'YZX'));
     chassis.rotationQuaternion.set(rotation.x,rotation.y,rotation.z,rotation.w);
@@ -121,11 +122,11 @@ export function rig(scene,pilot,texture){
     Vector3.Down().rotateByQuaternionToRef(chassis.rotationQuaternion,up);
     floor.normal.copyFrom(up);
     floor.d=-Vector3.Dot(up,chassis.position);
-    const refresh=lastLevel!==level||(x-lastX)**2+(y-lastY)**2>=9;
+    const refresh=lastLevel!==level||(observer.x-lastX)**2+(observer.y-lastY)**2>=9;
     if(refresh){
-      lastX=x;lastY=y;lastLevel=level;near=far=0;
+      lastX=observer.x;lastY=observer.y;lastLevel=level;near=far=0;
       for(const p of plants){
-        const count=p.select(x,y,[100,148,204,245,148][level]);
+        const count=p.select(observer.x,observer.y,[100,148,204,245,148][level]);
         if(p.leaves){if(p.near)near+=count;else far+=count;}
       }
     }

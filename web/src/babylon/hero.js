@@ -1,12 +1,13 @@
-import {Mesh,VertexData,PBRMaterial,Color3} from '@babylonjs/core';
+import {Mesh,VertexData,PBRMaterial,Color3,TransformNode,Vector3} from '@babylonjs/core';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {selectedVehicle} from './vehicles.js';
 
 // Use the same loader as the rest of the fleet, then move only the model's
 // buffers into Babylon. No extra scene, render loop or animation skeleton.
 const finishes={
   paint:  [0xc64819,.58,.245,.095],
   roof:   [0xb3c8de,.51,.115,.066],
-  glass:  [0x486170,.42,.106,.085],
+  glass:  [0x506975,.31,.13,.072],
   chrome: [0xffffff,.79,.215],
   alloy:  [0xffffff,.69,.255],
   trim:   [0xffffff,.24,.46],
@@ -30,13 +31,77 @@ function finish(scene,key){
     mat.clearCoat.roughness=coat;
   }
   if(key==='glass'){
-    mat.alpha=.76;
-    mat.needDepthPrePass=true;
+    glazing(mat);
   }
   return mat;
 }
 
+function glazing(mat){
+  // Keep a readable cabin at normal incidence and let the clear coat
+  // reflect the sky at glancing angles on the windscreen and door glass.
+  mat.clearCoat.isEnabled=true;
+  mat.clearCoat.intensity=.85;
+  mat.clearCoat.roughness=.072;
+  mat.clearCoat.indexOfRefraction=1.52;
+  mat.alpha=.71;
+  mat.needDepthPrePass=true;
+  mat.backFaceCulling=true;
+}
+
+function mount(pilot,root,triangles,front,rear){
+  // Only the sprung body pivots at hub height. Wheel transforms and the
+  // underbody contact remain in the unsprung, road-aligned local frame.
+  const shell=new TransformNode('Suspension',root.getScene());
+  shell.setPivotPoint(new Vector3(0,pilot.start.radius,0));
+  for(const part of root.getChildMeshes(true)){
+    if(part.name!=='contact')part.parent=shell;
+  }
+  shell.parent=root;
+  function suspend(player){
+    shell.rotation.set(player.bodyRoll??0,0,player.bodyPitch??0);
+    brake(player.braking);
+  }
+  let dark=false,stopping=false;
+  function update(){
+    front.emissiveColor.set(...(dark?[1.34,1.55,1.8]:[.23,.255,.29]));
+    rear.emissiveColor.set(...(stopping?[1.24,.018,.007]:dark?[.91,.013,.003]:[.17,.003,.002]));
+  }
+  function night(on){dark=on;update();}
+  function brake(on){
+    if(stopping===!!on)return;
+    stopping=!!on;
+    update();
+  }
+  update();
+  pilot.hero={night,brake,suspend,triangles};
+  return pilot.hero;
+}
+
+const paint={sedan:0x547699,hatch:0x9e3836,suv:0x415861,van:0xd4d5ce};
+
+export function finishPlayer(scene,pilot,shadow,vehicle){
+  // The district adapter already batched the original player GLB, including
+  // wheel instances, plate UVs and panel cuts. Keep its exact local frame.
+  const root=scene.getTransformNodeByName('Player');
+  const parts=root.getChildMeshes();
+  const material=kind=>parts.find(m=>m.name==='car-'+kind).material;
+  const body=material('paint');
+  const rgb=paint[vehicle];
+  body.albedoColor=Color3.FromInts(rgb>>16,rgb>>8&255,rgb&255).toLinearSpace();
+  body.metallic=vehicle==='van' ? .26 : .52;
+  body.roughness=.235;
+  body.clearCoat.isEnabled=true;
+  body.clearCoat.intensity=.95;
+  body.clearCoat.roughness=.09;
+  glazing(material('glass'));
+  shadow.removeShadowCaster(parts.find(m=>m.name==='car-glass'));
+  const triangles=parts.reduce((sum,mesh)=>sum+mesh.getTotalIndices()/3,0);
+  return mount(pilot,root,triangles,material('front'),material('rear'));
+}
+
 export async function installHero(scene,pilot,shadow){
+  const vehicle=selectedVehicle(pilot.vehicle);
+  if(vehicle!=='gt')return finishPlayer(scene,pilot,shadow,vehicle);
   const gltf=await new GLTFLoader().loadAsync('./models/hero-sedan.glb');
   return assembleHero(gltf.scene,scene,pilot,shadow);
 }
@@ -88,11 +153,5 @@ export function assembleHero(model,scene,pilot,shadow){
     if(name==='front'||name==='rear')lights[name]=mesh.material;
     if(name!=='glass')shadow.addShadowCaster(mesh);
   });
-  function night(on){
-    lights.front.emissiveColor.set(...(on?[1.34,1.55,1.8]:[.23,.255,.29]));
-    lights.rear.emissiveColor.set(...(on?[.91,.013,.003]:[.17,.003,.002]));
-  }
-  night(false);
-  pilot.hero={night,triangles};
-  return pilot.hero;
+  return mount(pilot,parent,triangles,lights.front,lights.rear);
 }

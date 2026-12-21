@@ -31,3 +31,17 @@ test('each selectable vehicle uses its own axle spacing and swept traffic contac
     assert.ok(Math.abs(drive.state().x-(8-obstacle.half-player.half))<.001,key);
   }
 });
+
+test('suspension follows fixed simulation ticks while braking and resets with the vehicle',()=>{
+  const ground={roadAt:()=>2,heightAt:()=>2,roofAt:()=>0};
+  const drive=createDrive({size:[1100,1000]},ground,{x:0,y:0,heading:0,shape:'suv'},true);
+  const gas=new Set(['KeyW']);
+  drive.step(.75,gas);
+  assert.ok(drive.state().bodyPitch>0);
+  drive.step(.2,new Set(['Space']));
+  assert.ok(drive.state().bodyPitch<0);
+  assert.equal(drive.state().braking,true);
+  drive.reset();
+  assert.equal(drive.state().bodyPitch,0);
+  assert.equal(drive.state().braking,false);
+});
