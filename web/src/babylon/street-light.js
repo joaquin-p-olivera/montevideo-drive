@@ -90,6 +90,7 @@ export function streetLight(scene, pilot) {
         'shop-glass',
         'store',
         'balcony-rail',
+        'More Buceo panels',
         'shelter-pane',
       ].includes(name)
     )

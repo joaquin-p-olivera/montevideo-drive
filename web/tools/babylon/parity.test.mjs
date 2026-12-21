@@ -1,3 +1,7 @@
+import { NullEngine, Scene, Quaternion } from '@babylonjs/core';
+import { Quaternion as Reference, Euler } from 'three';
+import { gridoSign } from '../../src/babylon/fronts.js';
+import { templates, vehicleRotation } from '../../src/babylon/blocks.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4 } from 'three';
@@ -84,4 +88,59 @@ test('survey adapter preserves individual transforms, vertices and triangle coun
   }
   t.diagnostic(count + ' individual survey transforms checked');
   assert.ok(count > 2000);
+});
+
+test('native rotation retains YZX poses on sloped streets', () => {
+  for (const heading of [-3, -0.6, 0, 1.9, Math.PI]) {
+    const expected = new Reference().setFromEuler(new Euler(0.23, heading, -0.37, 'YZX'));
+    const actual = vehicleRotation(Quaternion.Identity(), 0.23, heading, -0.37);
+    for (const key of ['x', 'y', 'z', 'w']) assert.ok(Math.abs(actual[key] - expected[key]) < 1e-7);
+  }
+});
+
+test('More Buceo levels and both faces of the Grido sign survive their dedicated paths', (t) => {
+  canvas(t);
+  const file = (name) => readFileSync(new URL('../../public/assets/' + name, import.meta.url), 'utf8');
+  const city = decodeCity(JSON.parse(file('city.json')), file('city.b64.txt'));
+  const parts = solanoDetails(city, new Ground(city));
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  t.after(() => engine.dispose());
+  const more = parts.filter((m) => m.name.startsWith('More Buceo '));
+  assert.deepEqual(
+    more.map((m) => m.name),
+    ['More Buceo decks', 'More Buceo frames', 'More Buceo panels']
+  );
+  const groups = templates(scene, more);
+  for (const [i, source] of more.entries()) {
+    const { mesh, select } = groups[i];
+    assert.equal(select(-110, 187, 150), source.count);
+    assert.equal(source.count, more[0].count);
+    assert.equal(mesh.getTotalVertices(), source.geometry.attributes.position.count);
+    assert.equal(
+      mesh.getTotalIndices(),
+      source.geometry.index?.count ?? source.geometry.attributes.position.count
+    );
+    const matrices = mesh.thinInstanceGetWorldMatrices();
+    assert.equal(matrices.length, source.count);
+    for (let j = 0; j < source.count; j++) {
+      const expected = source.instanceMatrix.array.slice(16 * j, 16 * j + 16);
+      expected[12] += 116;
+      expected[13] -= 15;
+      expected[14] += 188;
+      assert.deepEqual(Array.from(matrices[j].m), Array.from(expected));
+    }
+  }
+  const disc = parts.find((m) => m.name === 'Grido disc');
+  const batches = [];
+  gridoSign(parts, (kind, g, m) => batches.push({ kind, g, m }));
+  assert.deepEqual(
+    batches.map((b) => b.kind),
+    ['roundel', 'roundel', 'flashing', 'trim']
+  );
+  assert.deepEqual(
+    batches.slice(0, 3).flatMap((b) => Array.from(b.g.index.array)),
+    Array.from({ length: disc.geometry.attributes.position.count }, (_, i) => i)
+  );
+  for (const batch of batches) assert.ok(batch.m.equals(disc.matrix));
 });

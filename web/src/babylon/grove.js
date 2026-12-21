@@ -1,5 +1,5 @@
 import { Color3, Mesh, PBRMaterial, VertexData } from '@babylonjs/core';
-import { Vector3 } from 'three';
+import { Vector3 } from '@babylonjs/core';
 import { buildPalms } from '../palms.js';
 
 // Extend the low bifurcations in props.trunkGeometry to the outer sprays:
@@ -8,18 +8,15 @@ import { buildPalms } from '../palms.js';
 function shoots(data) {
   const point = (a, r, h) => new Vector3(Math.cos(a) * r, h, Math.sin(a) * r);
   function twig(start, end, r) {
-    const dir = end.clone().sub(start).normalize();
+    const dir = end.subtract(start).normalize();
     const side = new Vector3(-dir.z, 0, dir.x).normalize();
-    const up = dir.clone().cross(side);
+    const up = Vector3.Cross(dir, side);
     const first = data.positions.length / 3;
     for (let i = 0; i <= 4; i++) {
       const angle = Math.PI * 0.5 * i;
-      const n = side.clone().multiplyScalar(Math.cos(angle)).addScaledVector(up, Math.sin(angle));
+      const n = side.scale(Math.cos(angle)).add(up.scale(Math.sin(angle)));
       for (const t of [0, 1]) {
-        const p = start
-          .clone()
-          .lerp(end, t)
-          .addScaledVector(n, t ? r * 0.43 : r);
+        const p = Vector3.Lerp(start, end, t).add(n.scale(t ? r * 0.43 : r));
         data.positions.push(p.x, p.y, p.z);
         data.normals.push(n.x, n.y, n.z);
         data.uvs.push(0.25 * i, t * 0.5);
@@ -68,26 +65,29 @@ function foliage(data, spray, near) {
     const tip = 0.5 + 0.5 * p[j + 1];
     // Shield inner sprays without flattening the sunlit perimeter.
     const exposure = Math.min(1, 0.75 * r + 0.65 * tip);
-    const light = 0.51 + 0.36 * tip + 0.31 * exposure + 0.095 * bud;
+    const light = 0.395 + 0.432 * tip + 0.425 * exposure + 0.12 * bud;
     col[i * 4] *= light * (1.04 + 0.21 * tip);
     col[i * 4 + 1] *= light;
     col[i * 4 + 2] *= light * (1.12 - 0.07 * tip);
     if (!near || r < 0.35 || (i && spray.getX(i - 1) === x && spray.getZ(i - 1) === z)) continue;
     const first = p.length / 3;
     const h = y + 0.1 * bud - 0.11 * r * r;
-    const size = 0.17 + 0.057 * bud;
+    // Grow along the fork instead of rounding every cluster to the
+    // same radius. Keep small gaps between adjacent outer fans.
+    const size = 0.164 + 0.064 * bud + 0.032 * Math.sin(9 * z - 6 * x);
+    const curl = 0.062 * Math.sin(17 * y - 8 * x + 9 * z);
     const normal = new Vector3(x, h + 0.32, z).normalize();
     // A curved ridge lifts the outer fan, exposing the warm tips. Local
     // lighting normals follow the branch, avoiding flat, dark undersides.
     for (const u of [-1, 0, 1]) {
       for (const v of [-1, 1]) {
         const reach = 1 + 0.09 * bud + (size * (v + 0.51)) / r;
-        const lift = size * (0.6 - 0.73 * Math.abs(u) + 0.22 * u * bud - 0.52 * v);
+        const lift = size * (0.6 - 0.73 * Math.abs(u) + 0.22 * u * bud - 0.52 * v + u * curl * 4);
         p.push(x * reach - (u * z * size) / r, h + lift, z * reach + (u * x * size) / r);
         constrain(p.length - 3);
         data.normals.push(normal.x, normal.y, normal.z);
         data.uvs.push(0.5 + 0.5 * u, 0.5 + 0.5 * v);
-        const tint = light * (1 + 0.19 * v);
+        const tint = light * (1 + 0.23 * v + curl);
         col.push(tint * 1.21, tint, tint * 0.84, 1);
       }
       const j = first + (u + 1) * 2;
@@ -194,7 +194,7 @@ function finish(source, scene, texture, near) {
     mat.metallicF0Factor = 0.46;
     mat.twoSidedLighting = true;
     // Balance the diffuse tint of both sides of the leaf cards.
-    mat.albedoColor.multiplyInPlace(new Color3(1.11, 1.21, 1.06));
+    mat.albedoColor.multiplyInPlace(new Color3(1.18, 1.17, 0.972));
   }
   if (source.name === 'palm-trunks') mat.albedoTexture.vScale = m.map.repeat.y;
   if (source.name === 'tree-trunks' && near && m.normalMap) {

@@ -11,11 +11,21 @@ import {
   Vector3,
   Plane,
 } from '@babylonjs/core';
-import { Quaternion as Rotor, Euler } from 'three';
+// The shared vehicle poses use intrinsic YZX angles. Babylon's built-in
+// yaw/pitch/roll helper uses a different order on banked roads.
+export function vehicleRotation(out, roll, heading, pitch) {
+  const x = Math.sin(roll / 2),
+    y = Math.sin(heading / 2),
+    z = Math.sin(pitch / 2);
+  const a = Math.cos(roll / 2),
+    b = Math.cos(heading / 2),
+    c = Math.cos(pitch / 2);
+  return out.set(x * b * c + a * y * z, a * y * c + x * b * z, a * b * z - x * y * c, a * b * c - x * y * z);
+}
 
 // The surveyed geometry uses Three's column-major right handed transforms.
 // A single copy of each crown, trunk and floor is shared across all its sites.
-function templates(scene, instances, texture) {
+export function templates(scene, instances, texture) {
   const groups = [];
   for (const source of instances) {
     const tree = source.name.startsWith('tree-'),
@@ -108,8 +118,6 @@ export function rig(scene, pilot, texture) {
       ]
     : templates(scene, instances, texture);
   const chassis = new TransformNode('Player', scene);
-  const rotation = new Rotor(),
-    angles = new Euler();
   chassis.rotationQuaternion = Quaternion.Identity();
   const wheels = [];
   for (const axle of [-1, 1])
@@ -145,8 +153,7 @@ export function rig(scene, pilot, texture) {
       sky ??= scene.getMeshByName('sky');
       sky?.position.set(observer.x + 116, observer.z - 15, 188 - observer.y);
     }
-    rotation.setFromEuler(angles.set(roll, heading, pitch, 'YZX'));
-    chassis.rotationQuaternion.set(rotation.x, rotation.y, rotation.z, rotation.w);
+    vehicleRotation(chassis.rotationQuaternion, roll, heading, pitch);
     for (const { node, side, axle } of wheels) {
       node.rotation.y = (axle > 0 ? steer * 0.43 : 0) + (side < 0 ? Math.PI : 0);
       node.rotation.z = (-side * distance) / start.radius;
