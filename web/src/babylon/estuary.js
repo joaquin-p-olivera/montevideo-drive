@@ -68,7 +68,16 @@ export class Estuary extends MaterialPluginBase {
         let foam=clamp((wash+.87*crest+froth)*(.23+.77*smoothstep(-.21,.23,normalW.x+normalW.z+.22*eddy)),0.,1.);
         let sediment=.5+.24*sin(dot(estuaryP,vec2f(.05,.081))+seconds*.47)+.22*cos(eddy);
         let colour=mix(vec3f(.021,.076,.099),vec3f(.17,.155,.093),shallows*(.39+.61*sediment));
-        surfaceAlbedo=mix(colour,vec3f(.88,.92,.87),foam);
+        let breakLine=smoothstep(.77,.99,lift+.14*eddy)*visibility*shallows*uniforms.surfTime.y;
+        let spume=clamp(foam+.23*breakLine,0.,1.);
+        let sandThrough=(1.-smoothstep(0.,6.,metres))*(.38+.09*eddy);
+        surfaceAlbedo=mix(mix(colour,vec3f(.28,.226,.142),sandThrough),vec3f(.88,.92,.87),spume);
+      `,
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+        #ifdef REFLECTION
+        let grazing=pow(1.-abs(dot(normalW,viewDirectionW)),4.);
+        finalRadianceScaled*=(.64+.72*grazing)*(1.-.73*spume);
+        #endif
       `,
     };
   }

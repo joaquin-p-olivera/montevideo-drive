@@ -50,11 +50,17 @@ export class Dunes extends MaterialPluginBase {
         // Fade into saturated sand at the tide line using the measured
         // ground elevation. The extra grain breaks up the 2 m raster edge.
         let height=fragmentInputs.vPositionW.y+15.+.11*(grains.g-.5);
-        let moist=1.-smoothstep(.04,.64,height);
+        let runnel=sin(dot(beachP,vec2f(.86,1.35))+.87*sin(beachP.x*.64));
+        let moist=1.-smoothstep(.04,.74,height+.053*runnel);
         let sediment=pow(drySand,vec3f(2.2))*vec3f(1.18,1.045,.86)*fragmentInputs.vColor.g
           *mix(vec3f(1.),vec3f(.41,.48,.53),moist);
         normalW=normalize(normalW+vec3f(grains.r-.5,0.,grains.g-.5)*(.19-.14*moist));
-        surfaceAlbedo=mix(sediment,turf,cover);
+        surfaceAlbedo=mix(sediment*(1.+.042*runnel*moist),turf,cover);
+      `,
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+        #ifdef REFLECTION
+        finalRadianceScaled*=.69+1.43*moist*(1.-cover);
+        #endif
       `,
     };
   }

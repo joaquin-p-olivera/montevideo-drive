@@ -90,7 +90,23 @@ class Exposure extends MaterialPluginBase {
  let contact=footprint.r*localFade*(1.-urbanGrid.z);
  let tracks=footprint.g*localFade*urbanGrid.w;
  let grit=sin(localMetres.x*1.2+sin(localMetres.y*.35))*sin(localMetres.y*1.7);
- let grime=1.-contact*(.34+.08*grit)-tracks*(.14+.04*grit);
+ // Sparse cutbacks and oily deposits. Vary size and orientation by
+ // block, with a broken bitumen seam. These are visual wear, not GIS.
+ var deposit=0.;
+ if(urbanGrid.w>.5 && localFade>0.){
+  let patchCell=floor(localMetres/7.);
+  let seed=fract(vec3f(dot(patchCell,vec2f(.318,.571)),dot(patchCell,vec2f(.432,.187)),dot(patchCell,vec2f(.212,.913))));
+  let salt=fract((seed+dot(seed,seed.yzx+vec3f(17.)))*seed.zxy);
+  let offset=localMetres-7.*(patchCell+.32+.36*salt.xy);
+  let axis=select(vec2f(.825,-.565),vec2f(.565,.825),salt.x>.47);
+  let along=dot(offset,axis);
+  let across=dot(offset,vec2f(-axis.y,axis.x));
+  let seam=max(abs(along)-.52-.92*salt.y,abs(across)-.34-.45*salt.x)+.027*grit+.018*sin(17.*along+13.*across);
+  let repair=(1.-smoothstep(-.04,.04,seam))*(.19+.035*grit)+.13*(1.-smoothstep(.01,.072,abs(seam)));
+  let stain=.19*(1.-smoothstep(.02,.69,dot(offset,offset)+.12*grit));
+  deposit=localFade*select(stain,repair,salt.z>.82);
+ }
+ let grime=1.-deposit-contact*(.34+.08*grit)-tracks*(.14+.04*grit);
  finalDiffuse*=grime;
  #ifdef REFLECTION
  finalIrradiance*=grime*(1.-.52*cover);
