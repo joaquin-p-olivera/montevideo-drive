@@ -21,7 +21,7 @@ on:
         required: true
       input_run:
         description: Latest complete index and measurements
-        default: '50810510678'
+        default: '50822452040'
         required: true
       first:
         description: Use next to continue, or a batch number to start a fresh queue
@@ -32,6 +32,9 @@ on:
       limit:
         description: Max image selections per sector, 2 to 48
         default: '24'
+      partners:
+        description: Additional second cameras for single-view walls per sector, 0 disables (max 8)
+        default: '4'
       controls:
         description: Extra displaced originals per sector for comparison only, 0 disables (max 48)
         default: '4'
@@ -57,11 +60,12 @@ env:
   OPENBLAS_NUM_THREADS: '1'
   BASELINE: ${{ inputs.baseline_run || '49711799667' }}
   REVISION: ${{ inputs.revision || 'adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab' }}
-  INDEX_RUN: ${{ inputs.input_run || '50810510678' }}
-  PRIOR: ${{ inputs.input_run || '50810510678' }}
+  INDEX_RUN: ${{ inputs.input_run || '50822452040' }}
+  PRIOR: ${{ inputs.input_run || '50822452040' }}
   FIRST: ${{ inputs.first || 'next' }}
   COUNT: ${{ github.event_name == 'pull_request' && 'all' || inputs.count || '1' }}
   LIMIT: ${{ inputs.limit || '24' }}
+  PARTNERS: ${{ inputs.partners || '4' }}
   CONTROLS: ${{ inputs.controls || '4' }}
   PAGES: ${{ inputs.pages || '96' }}
   FRAMES: ${{ inputs.frames || '12' }}
@@ -97,7 +101,7 @@ jobs:
             cmp data/expected/queue.json data/out/queue.json
             cmp data/expected/selection.json data/out/selection.json
           fi
-          jq -r '"Batches \(.batches) · \(.sectors | length) sectors · up to \(.maxSelections) selections + \(.maxControls) control photos"' data/out/selection.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"Batches \(.batches) · \(.sectors | length) sectors · up to \(.maxSelections) selections + \(.maxPartners) second cameras + \(.maxControls) control photos"' data/out/selection.json >> "$GITHUB_STEP_SUMMARY"
           echo "revision=$(jq -r .revision data/out/queue.json)" >> "$GITHUB_OUTPUT"
       - name: Check archived color evidence, simulated perturbations and street obstacles
         shell: bash
@@ -220,6 +224,8 @@ jobs:
             data/out/comparison.csv
             data/out/controls.json
             data/out/controls.csv
+            data/out/partners.json
+            data/out/partners.csv
             data/out/resampling.csv
             data/out/resampling.json
             data/out/evidence.json

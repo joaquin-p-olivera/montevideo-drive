@@ -2,21 +2,22 @@
 
 Use **Adaptive regional facade survey** on main with a complete index,
 observations from the same run, and the matching certified world archive.
-The defaults continue from [the completed eleventh batch](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50810510678).
+The defaults continue from [the completed fifteenth batch](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50822452040).
 These are inspection layers. Production geometry and appearance stay unchanged.
 
 ## Running a survey
 
 | Goal | input_run | first | count | live |
 |---|---|---|---|---|
-| Inspect the remaining 14 batches | 50810510678 | next | all | false |
-| Measure original batches 12 through 15 together | 50810510678 | next | 4 | true |
+| Inspect the remaining 10 batches | 50822452040 | next | all | false |
+| Measure original batches 16 through 19 together | 50822452040 | next | 4 | true |
 | Finish the remaining campaign in one run | Latest completed survey | next | all | true |
 | Start a new pass with updated priorities | Latest completed survey | 1 | 1 | true |
 
 1. Inspect `adaptive-plan/selection.json` and `queue.json` without live
    acquisition. The selection lists original batch numbers, sectors and
-   the separate photo caps (`maxSelections` and `maxControls`). The plan pins source digests, survey code and budgets.
+   the separate photo caps (`maxSelections`, `maxPartners`, `maxControls`).
+   The plan pins source digests, survey code and budgets.
    Live dispatch defaults to one batch. A PR plans the full remainder
    without the Mapillary secret.
 2. Use `first=next` to continue. The original groups of up to 12 sectors
@@ -27,11 +28,11 @@ These are inspection layers. Production geometry and appearance stay unchanged.
    and can revisit sectors. Use numeric first for a recovery or initial
    input that has no adaptive survey history.
 3. Four workers split the selected range. One default batch allows at
-   most 288 selections, 48 extra originals, 1,152 pages and 144 neural inferences.
+   most 288 initial selections, 48 second cameras, 48 control originals,
+   1,152 pages and 144 neural inferences.
    Set frames to zero to skip neural recognition. The full remainder on
-   the example base allows up to 4,032 selections and 640 extra originals.
-   For a smaller budget,
-   give a finite count. After publication pass the new run ID as
+   the example base allows up to 2,880 initial selections, 480 second
+   cameras and 448 control originals. Give a finite count to reduce cost. After publication pass the new run ID as
    `input_run` with `first=next`. Reusing the old base repeats its work.
 4. A failed scan retries once from saved sector receipts. The collector
    requires all selected sectors and compares two offline publications.
@@ -88,8 +89,8 @@ following paired audit applies only to new surveys.
 The workflow input `controls` (CLI `--controls`) defaults to four extra
 originals per sector. Use zero to disable or an integer up to 48, capped
 at the selection limit. The direct Python queue builder defaults to zero
-for callers that have no control budget. Batches 12–15 allow 1,152 normal
-selections plus up to 192 originals. Priority exchanges have no preview
+for callers that have no control budget. Batches 16–19 allow 1,152 initial
+selections plus up to 192 second cameras and 192 control originals. Priority exchanges have no preview
 swaps and spend nothing here. Changing the budget changes the plan digest.
 
 For each swap, keep the original camera's intended wall IDs. Reuse the
@@ -132,6 +133,51 @@ boundaries can affect the results.
 ```bash
 python pipeline/adaptive_tests/check_selection.py data/seed data/world
 ```
+
+### Automatic second-camera search
+
+On the batch 15 base, 233 walls across 42 sectors had just one usable
+view after dense retries. Archived diagnostics identify these walls but
+cannot reconstruct the unused inventory. The new search runs during
+subsequent live scans. It needs no extra inventory pages or neural
+inferences and uses the same algorithm in ordinary and priority sectors.
+
+1. Finish the initial selection, control audit, dense retries and color
+   checks. Freeze accepted walls and rejected multi-view estimates.
+   Consider only missing colors with exactly one remaining usable view.
+2. Reuse the per-image target sets from the visibility pass. Exclude
+   historical images, every initial selection (including failed transfers)
+   and displaced originals even with controls disabled. Require a known
+   date on both images, at most 90 days apart, and at least 2 m of separation.
+3. Rank cameras by shared eligible targets, smaller total capture gap,
+   larger summed baselines capped at 10 m each, then stable image ID.
+   Check the 3-D preview separately for each intended wall. Recompute
+   remaining coverage after each selection. Limit preview work to 16
+   camera-wall tests per budget slot. Fix at most one attempt per wall
+   before downloading. A camera can support several walls.
+4. Reproject each downloaded frame using its actual camera and apply
+   the ordinary obstacle, exposure and photometry filters. Check spacing
+   and dates again and apply the dense retry color verdict to the two
+   independent votes. Only a passing pair enters the index. These colors
+   start at limited confidence. No new opening detections run on this pass.
+
+The workflow input `partners` (CLI `--partners`) defaults to four extra
+cameras per sector, accepts 0–8 and uses zero to disable. Direct Python
+queue callers opt in with `partner_limit`. The initial selection keeps its
+own `initialLimit`. The production `photoLimit` is the sum of these two
+budgets, excluding control images. Changing a budget invalidates old
+checkpoints. An unavailable partner consumes a slot. Every successfully
+analyzed second image enters history, including one without usable samples.
+Sector analysis, image-hit and photometry totals include this pass.
+
+Inspect `review.partners` for attempted and analyzed images and the outcome
+counts per eligible wall. The sealed `partners.json` references the retry
+revision. It stores frame diagnostics, sample counts, relative offsets
+and numerical votes without pixels or signed URLs. Join `partners.csv` on
+sector and wall ID. The outcomes distinguish undated anchors, no candidate,
+preview failure, budget exhaustion, unavailable transfers, no usable support,
+incompatible geometry or dates, rejected color and accepted measurements
+(`measured`). Replaying the evidence never fetches a photo.
 
 ## Recovering historical colors
 
@@ -324,7 +370,7 @@ Open the current pass in the `regional-street-fronts` artifact.
   walls. Join `sector` and `wallId` to `index/<sector>.json` for geometry.
 - Compare `legacyOnly` (lost acceptance) against `adaptiveOnly` (gained
   acceptance) in `outcome`. Inspect `legacy` and `adaptive` for each final
-  decision before retries. The `published` column includes selective retries.
+  decision before retries. The `published` column includes dense retries and second cameras.
   `both` and `neither` indicate agreement on acceptance. Agreement
   does not establish real paint accuracy. Inspect `legacyViews`,
   `adaptiveViews` and `sharedViews` before interpreting color differences.
@@ -389,11 +435,12 @@ only. It supplies no opening candidates or neural masks.
    group enters the observation export.
 
 In `regional-street-fronts/resampling.csv`, each row describes an attempt.
-Join by sector, wallId and imageId. The `adaptive` and `published` columns
-repeat the wall decisions before and after retries. Blank filter counts
-indicate insufficient resolution. The paired comparison, image hit counts
-and photometry counters describe the first pass. The final missing-wall
-histogram, new segment count and index include accepted retries.
+Join by sector, wallId and imageId. The `adaptive` and `afterRetry` columns
+show the decisions before and after dense retries. The `transition` field
+compares those two decisions. The `published` column also includes any
+later second camera. Blank filter counts indicate insufficient resolution.
+The paired comparison describes the initial selection. The final missing-wall
+histogram, new segment count and index include both recovery stages.
 `review.resampling.missing.gained` counts recovered walls once. The
 `views` counts are individual attempts.
 

@@ -87,13 +87,15 @@ def missing_reason(samples, accepted):
 def validate(part, expected, total, policy=None, limit=48):
     """Reject incomplete or inconsistent counters on both resume and publication."""
     report = part["report"]
+    # Allocation and preflight describe the initial selection only.
+    initial = dict(report, selected=report["selected"] - len(part.get("partners", {}).get("frames", {})))
     data = report["diagnostics"]
     photos, missing, checks = (data[k] for k in ("photos", "missing", "checks"))
     photometry.validate(data.get("photometry"), report["analyzed"])
     priority = (policy or {}).get("priority", [])
     require(("preflight" in data) == bool((policy or {}).get("preflight")), "Missing or unexpected preflight")
     if "preflight" in data:
-        selection.validate(report, limit)
+        selection.validate(initial, limit)
     require(("priority" in data) == bool(priority), "Missing or unexpected priority diagnostics")
     require(("allocation" in data) == bool(priority), "Missing or unexpected allocation diagnostics")
     if priority:
@@ -104,8 +106,8 @@ def validate(part, expected, total, policy=None, limit=48):
                 and all(type(stats.get(k)) is int for k in ("available", "baseline", "selected"))
                 and 0 <= stats["baseline"] <= stats["selected"] <= stats["available"] <= len(priority)
                 and stats["selected"] + missed <= stats["available"]
-                and (report["selected"] >= 3 or not stats["selected"]), "Invalid priority diagnostics")
-        exchange.validate(report, total-len(expected), len(priority), limit)
+                and (initial["selected"] >= 3 or not stats["selected"]), "Invalid priority diagnostics")
+        exchange.validate(initial, total-len(expected), len(priority), limit)
     for counts, allowed in ((photos, FILTERS | ANALYZED | {"skipped"}), (missing, MISSING)):
         require(counts.keys() <= allowed and all(type(n) is int and n >= 0 for n in counts.values()),
                 "Invalid diagnostic counters")

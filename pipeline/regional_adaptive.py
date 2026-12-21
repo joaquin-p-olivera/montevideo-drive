@@ -11,6 +11,7 @@ import regional_adaptive_campaign as series
 import regional_adaptive_diagnostics as diagnostics
 import regional_adaptive_comparison as comparison
 import regional_adaptive_controls as controls
+import regional_adaptive_partners as partners
 import regional_adaptive_recovery as recovery
 import regional_adaptive_resampling as resampling
 import regional_adaptive_views as views
@@ -49,7 +50,8 @@ def rank(row, passes, search):
             evidence["signal"] == "no-selection", -score, -evidence["open"], -row["targets"], sid)
 
 
-def queue(index, prior, tiles, revision, limit, pages, ai_frames, control_limit=0):
+def queue(index, prior, tiles, revision, limit, pages, ai_frames, control_limit=0, partner_limit=0):
+    require(type(partner_limit) is int and 0 <= partner_limit <= 8, "Invalid partner budget")
     require(type(control_limit) is int and 0 <= control_limit <= 48, "Invalid control budget")
     require(1 <= pages <= 128 and (ai_frames == 0 or 2 <= ai_frames <= min(24, limit)), "Invalid search budget")
     before, source, targets, _ = revisit.plan(index, prior, tiles, revision, limit, 0, 1, include_limited=limit >= 3)
@@ -69,6 +71,8 @@ def queue(index, prior, tiles, revision, limit, pages, ai_frames, control_limit=
         # Spend the additional query budget only where the previous search was cut short.
         search[sid] = {"pages": pages if row["refine"] else min(48, pages),
                        "depth": 5 if row["refine"] else 4}
+        if partner_limit:
+            search[sid]["partnerLimit"] = partner_limit
         last_diagnostics = last.get("diagnostics", {})
         pending = sorted(wid for wid, reason in last_diagnostics.get("checks", {}).items()
                          if reason == "notSelected" and wid in targets[sid] and wid in measured)
@@ -87,13 +91,14 @@ def queue(index, prior, tiles, revision, limit, pages, ai_frames, control_limit=
     scripts = [digest(Path(__file__).with_name("regional_"+name+".py").read_bytes())
                for name in ("adaptive", "adaptive_campaign", "adaptive_views", "adaptive_recovery", "adaptive_diagnostics", "adaptive_exchange",
                             "adaptive_photometry", "adaptive_visibility", "adaptive_selection", "adaptive_comparison", "adaptive_resampling",
-                            "adaptive_controls", "mapillary", "revisit_audit", "facade_ai",
+                            "adaptive_controls", "adaptive_partners", "mapillary", "revisit_audit", "facade_ai",
                             "facade_ai_model", "facade_ai_rectified", "pbr_survey")]
     scripts.extend(digest(Path(__file__).with_name(name+".py").read_bytes()) for name in ("facade_photos", "facades"))
     ids = [r["id"] for r in rows]
     plan = campaign.seal({"schemaVersion": 1, "kind": "adaptive-revisit", "worldRevision": revision,
                           "historicalClippingReview": clipped,
-                          "sourcePlan": source["revision"], "scripts": scripts, "photoLimit": limit,
+                          "sourcePlan": source["revision"], "scripts": scripts,
+                          "initialLimit": limit, "photoLimit": limit + partner_limit,
                           "controlLimit": control_limit, "pageLimit": pages, "search": search, "aiFrames": ai_frames,
                           "passes": passes, "owners": rows,
                           "batches": [ids[i:i+12] for i in range(0, len(ids), 12)]})
@@ -140,7 +145,8 @@ def validate_details(part, plan, previous):
 
 
 def validate_diagnostics(part, expected, targets, policy, limit, excluded=frozenset()):
-    diagnostics.validate(part, expected, len(targets), policy, limit)
+    partners.validate(part, policy, limit, excluded)
+    diagnostics.validate(part, expected, len(targets), policy, limit - policy.get("partnerLimit", 0))
     comparison.validate(part, targets, policy)
     resampling.validate(part)
     controls.validate(part, policy, excluded)
@@ -199,11 +205,14 @@ def publish(args, plan, before, prior, owners, parts, targets):
                                 "summary": summary, "sectors": sectors})
         campaign.atomic(dest/"comparison.json", paired)
         retries = {sid: part["resampling"] for sid, part in parts.items()}
-        comparison.write_csv(dest/"comparison.csv", sectors, retries)
-        retry_summary = resampling.report(dest/"resampling.csv", sectors, retries)
-        campaign.atomic(dest/"resampling.json", campaign.seal({
-            "schemaVersion": 2, "comparison": paired["revision"], "summary": retry_summary, "sectors": retries}))
-        review = {"controls": controls.publish(dest, parts, paired["revision"]),
+        decisions = {sid: partners.decisions(part.get("partners", {})) for sid,part in parts.items()}
+        comparison.write_csv(dest/"comparison.csv", sectors, retries, decisions)
+        retry_summary = resampling.report(dest/"resampling.csv", sectors, retries, decisions)
+        dense = campaign.seal({"schemaVersion": 2, "comparison": paired["revision"],
+                               "summary": retry_summary, "sectors": retries})
+        campaign.atomic(dest/"resampling.json", dense)
+        review = {"partners": partners.publish(dest, parts, dense["revision"]),
+                  "controls": controls.publish(dest, parts, paired["revision"]),
                   "comparison": summary, "resampling": retry_summary,
                   "worldRevision": args.revision, "plan": plan["revision"], "index": after["revision"],
                   "before": before["totals"], "after": after["totals"], "processed": len(parts),
@@ -253,7 +262,7 @@ def run(args):
     prior = read(args.observations)
     previous = survey.previous(prior, args.revision, owners)
     before, plan, targets = queue(args.index, prior, tiles, args.revision, args.limit,
-                                  args.pages, args.ai_frames, args.controls)
+                                  args.pages, args.ai_frames, args.controls, args.partners)
     if args.continue_campaign:
         plan = series.resume(args.index.parent, plan, prior, before)
     chosen = select(plan, args.first, args.count)
@@ -266,6 +275,7 @@ def run(args):
         logging.info("Original batches %s, %s sectors", selected, len(chosen))
         campaign.atomic(args.out/"selection.json", {"plan": plan["revision"], "batches": selected,
                                                    "sectors": chosen, "maxSelections": args.limit*len(chosen),
+                                                   "maxPartners": args.partners*len(chosen),
                                                    "maxControls": sum(plan["search"][s].get("controlLimit", 0)
                                                                       for s in chosen)})
         return
@@ -314,7 +324,7 @@ def arguments(argv=None):
     for name in ("world", "observations", "index", "state", "out", "cache"):
         parser.add_argument("--"+name, type=Path, required=True)
     for name, default in (("limit", 24), ("pages", 48), ("first", 1),
-                          ("shard", 0), ("shards", 1), ("ai-frames", 0), ("controls", 4)):
+                          ("shard", 0), ("shards", 1), ("ai-frames", 0), ("controls", 4), ("partners", 4)):
         parser.add_argument("--"+name, type=int, default=default)
     parser.add_argument("--continue-campaign", action="store_true")
     parser.add_argument("--count", type=lambda v: v if v == "all" else int(v), default=1)

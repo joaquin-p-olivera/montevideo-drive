@@ -157,7 +157,7 @@ def supported(sites):
     return kept >= photometry.minimum(sites.get("projected", 0))
 
 
-def write_csv(path, sectors, retries=None):
+def write_csv(path, sectors, retries=None, decisions=None):
     """One sortable row per target, including zero-view walls. Never include photo URLs."""
     stages = ("poorReference", "noGrid", "lowSupport", "fewWalls")
     counts = ("projected", *sorted(photometry.SAMPLES))
@@ -177,6 +177,7 @@ def write_csv(path, sectors, retries=None):
                 for view in views.values():
                     sites.update(view["sites"])
                 published = (retries or {}).get(sid, {}).get(wid, {}).get("decision", row["adaptive"])
+                published = (decisions or {}).get(sid, {}).get(wid, published)
                 writer.writerow([sid, wid, row["group"], row["priority"], wall_outcome(row),
                                  row["legacy"], row["adaptive"], published, sum(v["legacy"] > 0 for v in views.values()),
                                  losses["used"], len(shared), *medians, *(losses[k] for k in stages),
@@ -228,15 +229,18 @@ def validate(part, targets, policy):
     report = part["report"]
     diag = report["diagnostics"]
     light = diag["photometry"]
+    extra = part.get("partners", {})
+    additional = {key:f for key,f in extra.get("frames", {}).items() if f is not None}
     require(isinstance(data, dict) and data.keys() == {"frames", "walls"}
-            and data["walls"].keys() == targets and data["frames"].keys() == set(report["analyzedIds"])
-            and len(data["frames"]) == report["analyzed"], "Incomplete paired diagnostics")
+            and data["walls"].keys() == targets and data["frames"].keys() | additional.keys() == set(report["analyzedIds"])
+            and len(data["frames"]) + len(additional) == report["analyzed"], "Incomplete paired diagnostics")
     frames = data["frames"]
-    for frame in frames.values():
+    all_frames = {**frames, **additional}
+    for frame in all_frames.values():
         validate_frame(frame)
-    balances = Counter(frame["balance"] for frame in frames.values())
+    balances = Counter(frame["balance"] for frame in all_frames.values())
     require(all(balances[k] == light.get(k, 0) for k in photometry.FRAMES)
-            and sum(frame["fewWalls"] for frame in frames.values()) == light.get("fewWalls", 0),
+            and sum(frame["fewWalls"] for frame in all_frames.values()) == light.get("fewWalls", 0),
             "Inconsistent paired frames")
     retries = part.get("resampling")
     require(isinstance(retries, dict) and all(isinstance(r, dict) and r.get("decision") in diagnostics.MISSING
@@ -246,6 +250,7 @@ def validate(part, targets, policy):
     hits = {"checks": set(), "missing": set()}
     measured = {w["wallId"]: w for w in part["walls"] if w["wallId"] in part["details"]}
     for wid, row in data["walls"].items():
+        partner = extra.get("walls", {}).get(wid, {})
         is_check = wid in diag["checks"]
         allowed = diagnostics.CHECKS if is_check else diagnostics.MISSING
         require(row.keys() == {"group", "priority", "views", "legacy", "adaptive"}
@@ -256,6 +261,8 @@ def validate(part, targets, policy):
             require(row["adaptive"] == diag["checks"][wid], "Mismatched paired check")
         else:
             final = retries.get(wid, {}).get("decision", row["adaptive"])
+            if partner.get("status") in ("measured", "colorRejected"):
+                final = partner["status"]
             missing[final] += 1
             require((wid in part["details"]) == (final == "measured"), "Mismatched paired measurement")
         for key, view in row["views"].items():
@@ -263,7 +270,10 @@ def validate(part, targets, policy):
             sites.update(view["sites"])
         used = {key for key,view in row["views"].items() if view["adaptive"]}
         hits[row["group"]].update(used)
-        if wid in measured and wid not in retries:
+        if partner.get("votes"):
+            hits["missing"].add(partner["partner"])
+        sites.update(partner.get("sites", {}))
+        if wid in measured and wid not in retries and not partner:
             require(used == {source["imageId"] for source in measured[wid]["sources"]},
                     "Unpaired measurement sources")
         if wid in part["colorChecks"]:
@@ -282,7 +292,7 @@ def validate(part, targets, policy):
         require(screen["withSamples"] == len(set(screen["analyzedIds"]) & (fresh | checks)),
                 "Inconsistent preflight outcomes")
     outcomes = {"checkOnly": len(checks-fresh), "missingOnly": len(fresh-checks),
-                "both": len(checks & fresh), "noTargetSamples": len(frames.keys() - checks - fresh)}
+                "both": len(checks & fresh), "noTargetSamples": len(all_frames.keys() - checks - fresh)}
     require(all(diag["photos"].get(k, 0) == n for k,n in outcomes.items()), "Unpaired image outcomes")
     require(missing == diag["missing"] and all(n <= light.get(k, 0) for k,n in sites.items()),
             "Inconsistent paired counters")
