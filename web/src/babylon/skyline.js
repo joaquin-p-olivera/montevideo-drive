@@ -1,3 +1,4 @@
+import {Estuary} from './estuary.js';
 import {drizzle} from './drizzle.js';
 import {DefaultRenderingPipeline,Matrix,MeshBuilder,PointLight,SpotLight,StandardMaterial,Vector3} from '@babylonjs/core';
 import {indirect} from './bounce.js';
@@ -38,12 +39,13 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
   const rain=drizzle(scene);
   let dark=false,storm=false,nightLevel=0,time=0,style;
   const dome=scene.getMeshByName('sky');
-  if(dome)dome.infiniteDistance=true;
+  if(dome)scene.onBeforeRenderObservable.add(()=>dome.position.copyFrom(camera.position));
+  const surf=sea&&new Estuary(sea);
   function update(p,clock){
     time=clock;
     rain(storm,pilot.rig.center,clock);
     sky.albedoTexture.uOffset=(clock*(storm?.00063:.00021))%1;
-    if(sea)sea.bumpTexture.uOffset=clock*.018;
+    surf?.update(clock,storm);
     if(!dark)return;
     beam.direction.set(Math.cos(p.heading),p.pitch-.085,-Math.sin(p.heading)).normalize();
     beam.direction.scaleToRef(2.22,front);
