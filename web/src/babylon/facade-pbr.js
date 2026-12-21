@@ -19,7 +19,12 @@ export function finishFacade(mat,kind,texture,image){
     mat.metallic=mat.roughness=1;
     return;
   }
-  if(kind==='gate-bars'){
+  if(kind==='balcony-rail'||kind==='shelter-pane'){
+    mat.roughness=.13;
+    mat.metallic=.18;
+    mat.alpha=kind==='balcony-rail'?.47:.28;
+    mat.needDepthPrePass=true;
+  }else if(kind==='gate-bars'){
     mat.albedoTexture.hasAlpha=true;
     mat.transparencyMode=1;
     mat.alphaCutOff=.5;

@@ -21,6 +21,7 @@ import {unpackCar} from '../coachwork.js';
 import {buildCables,buildFurniture} from '../furniture.js';
 import {TrafficLights} from '../traffic.js';
 import {buildLamps,buildTrees,pruneTrees} from '../props.js';
+import {buildingLayers} from './streetscape.js';
 import {distantCity} from './horizon.js';
 import {clouds} from './clouds.js';
 import {faceUp,buildBalconies} from '../world.js';
@@ -215,9 +216,9 @@ function survey(parts,add,enhanced,pilot){
       add('display',pane.setIndex(indices[1]),mesh.matrix,white,displayAtlas().image,85);
       continue;
     }
-    const category=atlas?'atlas'+counter++:
+    const category=mesh.userData.surface??(atlas?'atlas'+counter++:
       label==='Farmashop columns'?'columns':g.attributes.exposedGlass?'window':
-      mat.transparent && mat.opacity<.6?'window':mat.metalness>.25?'metal':'paint';
+      mat.transparent && mat.opacity<.6?'window':mat.metalness>.25?'metal':'paint');
     if(!mesh.isInstancedMesh){
       add(category,g,mesh.matrix,mat.color||white,atlas?map:null,pilot?218:85);
       continue;
@@ -324,8 +325,10 @@ export async function district(enhanced=false,pilot=null){
   const signals=new TrafficLights(props.lights,city.arrays,ground);
   signals.update(0);
   const trees=buildTrees(pruneTrees(props.trees,signals.items),props.species,{...tree,terminal:true},'summer');
+  const buildings=integral?buildingLayers(city,ground,details):null;
+  if(buildings)Object.assign(pilot.facades,buildings.stats);
   const context=enhanced?[
-    ...buildBalconies(city,verdiWalls(details)).children.filter(m=>m.isInstancedMesh),
+    ...(buildings?.parts??buildBalconies(city,verdiWalls(details)).children.filter(m=>m.isInstancedMesh)),
     ...(integral?coast:buildPalms(riveraPalms(details,ground,props.palms)))
   ]:[];
   const parts=[...details,...signals.meshes,...buildLamps(props.lamps,ground).meshes,...buildFurniture(props.furniture),...trees,...context];
