@@ -257,13 +257,14 @@ class Replay(unittest.TestCase):
             self.prior.pop("revision")
             self.prior = job.campaign.seal(self.prior)
             self.before = self.index(self.path/self.prior["revision"], self.prior)
-            _,self.plan,self.targets = job.queue(self.path/self.prior["revision"],self.prior,{self.sid:self.tile},"w",6,96,0)
+            _,self.plan,self.targets = job.queue(self.path/self.prior["revision"],self.prior,{self.sid:self.tile},"w",6,96,0,8)
             return self.plan["search"][self.sid]
 
         policy = refresh()
         self.assertEqual(policy["priority"], [self.wid])
         self.assertTrue(policy["expedite"])
         self.assertNotIn("preflight", policy)
+        self.assertNotIn("controlLimit", policy)
         part = self.scan()
         report = part["report"]
         job.collect(self.prior,self.owners,self.plan,{self.sid:part},self.targets)
@@ -278,4 +279,6 @@ class Replay(unittest.TestCase):
         last["diagnostics"]["priority"] = dict(report["diagnostics"]["priority"])
         self.assertFalse(refresh()["expedite"])
         last["diagnostics"]["checks"][self.wid] = "dateWindow"
-        self.assertNotIn("priority", refresh())
+        policy = refresh()
+        self.assertNotIn("priority", policy)
+        self.assertEqual(policy["controlLimit"], 6)

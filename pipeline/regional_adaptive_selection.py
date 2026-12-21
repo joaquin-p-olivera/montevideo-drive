@@ -53,7 +53,7 @@ class Screen:
     def __init__(self, images, terrain, scene, blockers):
         self.images = images
         self.context = terrain, scene, blockers
-        self.changed = set()
+        self.swaps = {}
         self.tested = self.weak = self.alternatives = 0
 
     def __call__(self, control, visible, pairs, earliest, trace):
@@ -105,9 +105,13 @@ class Screen:
                     continue
                 chosen, paired, coherent = trial, trial_pairs, trial_coherent
                 reserve.remove(new)
-                self.changed.add(new)
+                self.swaps[new] = (old, frozenset(targets))
                 break
         return sorted(chosen), len(paired)
+
+    @property
+    def changed(self):
+        return self.swaps.keys()
 
     def summary(self, analyzed, useful):
         ids = sorted(self.changed & analyzed)
