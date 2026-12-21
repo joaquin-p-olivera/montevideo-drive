@@ -1,7 +1,8 @@
 // Publish metric, rendering-engine independent buffers. The driving grid,
 // including roof_top (collisions), always travels with the common data.
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
-import { gzipSync } from 'node:zlib';
+import { unpackSky, bakedSky } from '../../src/baked-sky.js';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { BufferGeometry, BufferAttribute } from 'three';
 import { decodeCity } from '../../src/data.js';
@@ -73,7 +74,8 @@ export async function publish() {
   await mkdir(out, { recursive: true });
   const manifest = JSON.parse(await readFile(new URL('city.json', assets)));
   const raw = await readFile(new URL('city.b64.txt', assets), 'utf8');
-  const { arrays } = decodeCity(manifest, raw);
+  const city = decodeCity(manifest, raw);
+  const { arrays } = city;
   const { sectors, retained } = partition(arrays);
   const bytes = Buffer.from(raw, 'base64');
   const common = [],
@@ -107,6 +109,9 @@ export async function publish() {
     tiles.push({ file, bounds, roof: roof.length / 7, mark: mark.length / 7 });
   }
   const index = { ...manifest, arrays: meta, core, tiles };
+  // Validate against the complete export before the sector split changes the roof hash.
+  city.bakedSky = unpackSky(city, gunzipSync(await readFile(new URL('sky-access.bin', assets))));
+  if (city.bakedSky) index.horizon = await write(out, 'horizon', bakedSky(city, true).image.data);
   await writeFile(new URL('index.json', out), JSON.stringify(index));
   console.log('Published', tiles.length, 'Buceo sectors');
 }

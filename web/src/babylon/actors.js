@@ -1,3 +1,5 @@
+import { FleetFinish } from './fleet-finish.js';
+import { preparePlates } from '../car-finishes.js';
 import { distantCar } from '../distant-cars.js';
 // This adapter only consumes the production simulation's poses. Three runs
 // on the CPU, Babylon owns all rendering and the dynamic instance buffers.
@@ -149,19 +151,38 @@ function population(props, models, signals, ground, arrays, integral, shape) {
 
 // Merge pieces with identical finishes once, decoding normalized GLB
 // attributes via Three. Keep shader-selected body parts on separate tints.
-function geometry(parts) {
+function geometry(parts, finish) {
+  const detail = [];
   const data = new VertexData();
   const positions = [],
     normals = [],
     indices = [],
     colors = [];
-  for (const [g, tint = [1, 1, 1], part] of parts) {
+  for (const [kind, [g, tint = [1, 1, 1], part]] of parts.entries()) {
     const { position: p, normal: n, color: c, bodyPart } = g.attributes;
     const base = positions.length / 3;
     for (let i = 0; i < p.count; i++) {
       positions.push(p.getX(i), p.getY(i), p.getZ(i));
       normals.push(n.getX(i), n.getY(i), n.getZ(i));
-      colors.push((c?.getX(i) ?? 1) * tint[0], (c?.getY(i) ?? 1) * tint[1], (c?.getZ(i) ?? 1) * tint[2], 1);
+      let value = 1;
+      if (finish === 'trim') {
+        const uv = g.attributes.uv;
+        detail.push(uv?.getX(i) ?? 0, uv?.getY(i) ?? 0, kind);
+      } else if (finish === 'paint') {
+        // Road film collects on rocker panels and behind the wheel arches.
+        const dirt = Math.max(0, 1 - p.getY(i) / 0.66);
+        value -= dirt * (0.32 + 0.14 * Math.sin(13 * p.getX(i) + 4 * p.getZ(i)));
+      } else if (finish === 'wheels') {
+        const r = g.attributes.rubberCoord;
+        if (r && Math.hypot(r.getX(i), r.getY(i)) > 0.69)
+          value = 0.69 + 0.18 * Math.cos(85 * Math.hypot(r.getX(i), r.getY(i)));
+      }
+      colors.push(
+        (c?.getX(i) ?? 1) * tint[0] * value,
+        (c?.getY(i) ?? 1) * tint[1] * value,
+        (c?.getZ(i) ?? 1) * tint[2] * value,
+        1
+      );
     }
     for (let k = 0; k < (g.index?.count ?? p.count); k++) {
       const i = g.index?.getX(k) ?? k;
@@ -169,6 +190,7 @@ function geometry(parts) {
     }
   }
   Object.assign(data, { positions, normals, colors, indices });
+  if (detail.length) data.finishDetail = detail;
   return data;
 }
 
@@ -231,6 +253,17 @@ function batch(scene, name, data, source, colors, radius, integral, parked, clos
   const matrix = new Float32Array(
     source.instanceMatrix.array.length + (parked?.instanceMatrix.array.length ?? 0)
   );
+  let labels;
+  if (data.finishDetail) {
+    labels = new Float32Array(matrix.length / 16);
+    mesh.setVerticesData('fleetPart', data.finishDetail, false, 3);
+    mesh.thinInstanceSetBuffer('fleetSerial', labels, 1, false);
+    new FleetFinish(mat, close.finish);
+  }
+  if (integral && name === 'wheels') {
+    mat.roughness = 0.74;
+    mat.metallic = 0.09;
+  }
   const tint = colors ? new Float32Array(matrix.length / 4).fill(1) : null;
   if (integral && name === 'paint' && tint) mesh.metadata = { reflectionBatch: { matrix, tint } };
   mesh.doNotSyncBoundingInfo = true;
@@ -248,6 +281,10 @@ function batch(scene, name, data, source, colors, radius, integral, parked, clos
         (!integral && (x + 108) ** 2 + (z + 191) ** 2 > 196 ** 2)
       )
         continue;
+      if (labels) {
+        const tile = (input === source ? close.moving : close.parked)?.getX(i) ?? i;
+        labels[count] = (input === source ? 1 : -1) * (1 + (tile % 128));
+      }
       const dest = count * 16;
       for (let k = 0; k < 16; k++) matrix[dest + k] = poses[offset + k];
       matrix[dest + 12] += 116;
@@ -272,12 +309,28 @@ function batch(scene, name, data, source, colors, radius, integral, parked, clos
     if (count) {
       mesh.thinInstanceBufferUpdated('matrix');
       if (tint) mesh.thinInstanceBufferUpdated('color');
+      if (labels) mesh.thinInstanceBufferUpdated('fleetSerial');
     }
     return moving;
   };
 }
 
-export async function createActors(scene, city, ground, props, signals, integral = false, shape = 'sedan') {
+export async function createActors(
+  scene,
+  city,
+  ground,
+  props,
+  signals,
+  integral = false,
+  shape = 'sedan',
+  texture
+) {
+  const finish = { lights: 0 };
+  if (integral && texture) {
+    const plates = {};
+    preparePlates(plates);
+    finish.atlas = texture(plates.map.image);
+  }
   const loaded = await loadCoachwork('./models', null, 'v3');
   // Keep the reference camera run on its original fleet. Each active type
   // needs both batches for the moving and parked instance streams.
@@ -307,7 +360,7 @@ export async function createActors(scene, city, ground, props, signals, integral
       const parked = stationary?.batches[+distant].fleet.paint;
       const colors = draw(
         'paint',
-        geometry([[paint.geometry]]),
+        geometry([[paint.geometry]], integral && !distant ? 'paint' : null),
         paint,
         paint.instanceColor,
         156,
@@ -328,11 +381,24 @@ export async function createActors(scene, city, ground, props, signals, integral
       const panes = [[piece('glass'), [0.046, 0.08, 0.107]]];
       if (distant) body.push(...panes);
       else uploads.push(draw('glass', geometry(panes), paint, null, 156, parked));
-      uploads.push(draw('trim', geometry(body), paint, null, 156, parked));
+      const labels =
+        finish.atlas && !distant
+          ? { finish, moving: group.batches[0].plate, parked: stationary?.batches[0].plate }
+          : null;
+      uploads.push(draw('trim', geometry(body, labels ? 'trim' : null), paint, null, 156, parked, labels));
       if (!distant) uploads.push(draw('contact', shadow, paint, null, 60, parked));
     }
     const wheels = group.wheels.mesh;
-    uploads.push(draw('wheels', geometry([[wheels.geometry]]), wheels, null, 64, stationary?.wheels.mesh));
+    uploads.push(
+      draw(
+        'wheels',
+        geometry([[wheels.geometry]], integral ? 'wheels' : null),
+        wheels,
+        null,
+        64,
+        stationary?.wheels.mesh
+      )
+    );
   }
   const torso = people.torso;
   const { skinTint, hairTint } = torso.geometry.attributes;
@@ -350,6 +416,7 @@ export async function createActors(scene, city, ground, props, signals, integral
   return {
     traffic,
     vehicles: sim.vehicles,
+    finish,
     reset: sim.reset,
     update(dt, player, level = 1, population, observer = player, walker) {
       sim.update(dt, player, level, population, observer, walker);

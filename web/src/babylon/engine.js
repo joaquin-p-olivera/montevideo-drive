@@ -1,3 +1,5 @@
+import { shopMirror } from './shop-mirror.js';
+import { exposure } from './exposure.js';
 import { streetLight } from './street-light.js';
 import { Yards } from './yards.js';
 import { SignBack } from './sign-back.js';
@@ -123,11 +125,15 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       pilot.props,
       pilot.signals,
       integral,
-      pilot.start.shape
+      pilot.start.shape,
+      texture
     );
     pilot.drive.setVehicles(pilot.actors.vehicles);
     for (const mesh of scene.meshes) {
-      if (!['More Buceo panels', 'npc-contact', 'npc-lamp'].includes(mesh.name)) shadow.addShadowCaster(mesh);
+      if (
+        !['verge-grass', 'hedge-sprays', 'More Buceo panels', 'npc-contact', 'npc-lamp'].includes(mesh.name)
+      )
+        shadow.addShadowCaster(mesh);
     }
   }
   for (const g of groups) {
@@ -228,9 +234,11 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     mesh.receiveShadows = true;
     if (casts(s) && g.kind !== 'shop-glass') shadow.addShadowCaster(mesh);
   }
+  if (integral) exposure(scene, materials, pilot);
   if (integral) await installHero(scene, pilot, shadow);
   const local = integral ? streetLight(scene, pilot) : null;
   const rain = enhanced ? rainfall(scene, roads, center, down, texture, pilot) : null;
+  const paneStats = integral ? shopMirror(scene, pilot, materials.get('shop-glass'), () => planar) : null;
   let wet = true,
     ao;
   if (enhanced) {
@@ -338,6 +346,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     stats: () => ({
       ...(integral
         ? {
+            shopReflection: paneStats?.(),
             heroTriangles: pilot.hero.triangles,
             localLightUpdates: local.updates,
             mirrorMeshes: wet && planar ? { ...pilot.mirrorStats } : null,

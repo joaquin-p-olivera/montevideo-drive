@@ -1,0 +1,119 @@
+import { MaterialPluginBase, RawTexture, ShaderLanguage, Texture, Constants } from '@babylonjs/core';
+import { streetContact, groundContacts } from '../street-contact.js';
+import { roadWear } from '../road-wear.js';
+import { wallKinds } from './wall-bounce.js';
+
+// The surveyed sky field starts in the north. Contact and tire masks start
+// in the south. Leave both in their native orientation and flip V once.
+export function streetMask(city, ground, props, parts) {
+  const contacts = streetContact(city, props, ground.roadAt);
+  groundContacts(contacts, ground, parts, props.stops);
+  const { width: w, height: h, data } = contacts.image;
+  const { width, height, data: wear } = roadWear(city.size, props.network).image;
+  const bytes = new Uint8Array(width * height * 2);
+  for (let y = 0, i = 0; y < height; y++) {
+    const row = Math.floor(((y + 0.5) * h) / height) * w;
+    for (let x = 0; x < width; x++, i++) {
+      bytes[2 * i] = data[row + Math.floor(((x + 0.5) * w) / width)];
+      bytes[2 * i + 1] = wear[i];
+    }
+  }
+  return { width, height, bytes };
+}
+
+export function exposure(scene, materials, pilot) {
+  const { city, streetMask: mask } = pilot;
+  function texture(bytes, w, h, format) {
+    const map = new RawTexture(bytes, w, h, format, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
+    map.wrapU = map.wrapV = Texture.CLAMP_ADDRESSMODE;
+    map.gammaSpace = false;
+    return map;
+  }
+  const [w, h] = city.size;
+  const sky = city.horizonBytes
+    ? texture(city.horizonBytes, w, h, Constants.TEXTUREFORMAT_RGBA)
+    : texture(new Uint8Array(4), 1, 1, Constants.TEXTUREFORMAT_RGBA);
+  const road = texture(mask.bytes, mask.width, mask.height, Constants.TEXTUREFORMAT_RG);
+  pilot.streetMask = null;
+  for (const [kind, mat] of materials) {
+    const wall = wallKinds.has(kind) || kind.startsWith('panel-');
+    const traffic = kind === 'road' || kind === 'road_concrete';
+    if (wall || traffic || ['promenade', 'beach-path', 'sidewalk', 'curb', 'ground', 'mark'].includes(kind))
+      new Exposure(mat, { w, h, sky, road, wall, traffic });
+  }
+}
+class Exposure extends MaterialPluginBase {
+  constructor(mat, field) {
+    super(mat, 'Urban sky access', 189, {}, true, true);
+    this.field = field;
+  }
+  getClassName() {
+    return 'BuceoExposure';
+  }
+  isCompatible(language) {
+    return language === ShaderLanguage.WGSL;
+  }
+  getSamplers(list) {
+    list.push('skyAccess', 'roadContact');
+  }
+  getActiveTextures(list) {
+    list.push(this.field.sky, this.field.road);
+  }
+  getUniforms() {
+    return { ubo: [{ name: 'exposureGrid', size: 4, type: 'vec4' }] };
+  }
+  bindForSubMesh(buffer) {
+    const { sky, road, w, h, wall, traffic } = this.field;
+    buffer.setTexture('skyAccess', sky);
+    buffer.setTexture('roadContact', road);
+    buffer.updateFloat4('exposureGrid', 1 / w, 1 / h, +wall, +traffic);
+  }
+  getCustomCode(stage) {
+    if (stage !== 'fragment') return null;
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: `
+ var skyAccessSampler: sampler;
+ var skyAccess: texture_2d<f32>;
+ var roadContactSampler: sampler;
+ var roadContact: texture_2d<f32>;`,
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+{
+ let urbanGrid=uniforms.exposureGrid;
+ let localMetres=fragmentInputs.vPositionW.xz-vec2f(116.,188.);
+ let urbanUV=vec2f(.5)+localMetres*urbanGrid.xy;
+ let obstruction=textureSampleLevel(skyAccess,skyAccessSampler,urbanUV+.82*urbanGrid.z*normalW.xz*urbanGrid.xy,0.);
+ let elevation=max(0.,fragmentInputs.vPositionW.y+15.-63.75*obstruction.a);
+ let lower=mix(obstruction.r,obstruction.g,smoothstep(0.,8.,elevation));
+ let cover=mix(lower,obstruction.b,smoothstep(8.,24.,elevation))*(1.-smoothstep(24.,54.,elevation));
+ let footprint=textureSampleLevel(roadContact,roadContactSampler,vec2f(urbanUV.x,1.-urbanUV.y),0.).rg;
+ let localFade=1.-smoothstep(38.,95.,length(scene.vEyePosition.xyz-fragmentInputs.vPositionW));
+ let contact=footprint.r*localFade*(1.-urbanGrid.z);
+ let tracks=footprint.g*localFade*urbanGrid.w;
+ let grit=sin(localMetres.x*1.2+sin(localMetres.y*.35))*sin(localMetres.y*1.7);
+ // Sparse cutbacks and oily deposits. Vary size and orientation by
+ // block, with a broken bitumen seam. These are visual wear, not GIS.
+ var deposit=0.;
+ if(urbanGrid.w>.5 && localFade>0.){
+  let patchCell=floor(localMetres/7.);
+  let seed=fract(vec3f(dot(patchCell,vec2f(.318,.571)),dot(patchCell,vec2f(.432,.187)),dot(patchCell,vec2f(.212,.913))));
+  let salt=fract((seed+dot(seed,seed.yzx+vec3f(17.)))*seed.zxy);
+  let offset=localMetres-7.*(patchCell+.32+.36*salt.xy);
+  let axis=select(vec2f(.825,-.565),vec2f(.565,.825),salt.x>.47);
+  let along=dot(offset,axis);
+  let across=dot(offset,vec2f(-axis.y,axis.x));
+  let seam=max(abs(along)-.52-.92*salt.y,abs(across)-.34-.45*salt.x)+.027*grit+.018*sin(17.*along+13.*across);
+  let repair=(1.-smoothstep(-.04,.04,seam))*(.19+.035*grit)+.13*(1.-smoothstep(.01,.072,abs(seam)));
+  let stain=.19*(1.-smoothstep(.02,.69,dot(offset,offset)+.12*grit));
+  deposit=localFade*select(stain,repair,salt.z>.82);
+ }
+ let grime=1.-deposit-contact*(.34+.08*grit)-tracks*(.14+.04*grit);
+ finalDiffuse*=grime;
+ #ifdef REFLECTION
+ finalIrradiance*=grime*(1.-.52*cover);
+ finalRadianceScaled*=(1.-.24*cover)*(1.-.39*contact+.14*tracks);
+ #endif
+}
+ `,
+    };
+  }
+}

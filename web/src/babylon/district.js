@@ -1,3 +1,4 @@
+import { streetMask } from './exposure.js';
 import { parcelColors } from './yards.js';
 import { panelUV } from './survey-finish.js';
 import { promenade } from './promenade.js';
@@ -247,7 +248,7 @@ function cityLayers(city, ground, add, enhanced, pilot, yards) {
   add('ground', plane, id, white, null, pilot ? 248 : 120, 1.85);
 }
 
-function survey(parts, add, enhanced, pilot) {
+export function survey(parts, add, enhanced, pilot) {
   if (enhanced) retail(parts, add);
   let counter = 0;
   const m = new T.Matrix4(),
@@ -449,7 +450,7 @@ export async function district(enhanced = false, pilot = null) {
     add,
     enhanced,
     pilot,
-    integral ? await parcelColors(ground) : null
+    integral ? await parcelColors(ground, pilot) : null
   );
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
@@ -480,6 +481,11 @@ export async function district(enhanced = false, pilot = null) {
   ];
   if (pilot) {
     Object.assign(pilot, { city, ground, props, signals, instances: [] });
+    if (integral) pilot.streetMask = streetMask(city, ground, props, parts);
+    if (integral) {
+      pilot.instances.push(pilot.grass.mesh);
+      if (city.hedgeSprays) pilot.instances.push(city.hedgeSprays);
+    }
     if (integral) pilot.instances.push(...buildContainers(props.containers));
     for (const mesh of parts) {
       if (mesh.name.startsWith('More Buceo ') || trees.includes(mesh)) pilot.instances.push(mesh);

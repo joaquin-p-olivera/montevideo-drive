@@ -17,6 +17,8 @@ const skipShadow = new Set([
   'shelter-pane',
 ]);
 const skipReflection = new Set([
+  'verge-grass',
+  'hedge-sprays',
   'ground',
   'sea',
   'sand',

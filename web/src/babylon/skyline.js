@@ -25,6 +25,8 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   post.bloomScale = 0.5;
   post.bloomEnabled = settings.bloom;
   post.fxaaEnabled = settings.aa;
+  post.sharpen.edgeAmount = 0.117;
+  post.sharpenEnabled = !!settings.sharp;
   post.prepare();
   post.automaticBuild = true;
 
@@ -103,6 +105,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     const old = dark;
     dark = lamps > 0.001;
     nightLevel = lamps;
+    if (pilot.actors?.finish) pilot.actors.finish.lights = lamps;
     const image = scene.imageProcessingConfiguration;
     if (style.graded) {
       image.contrast = 1.028 + day * 0.05;
@@ -188,6 +191,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     shadow.filteringQuality = 0;
     post.bloomEnabled = s.bloom;
     post.fxaaEnabled = s.aa;
+    post.sharpenEnabled = !!s.sharp;
     hour(Number.isFinite(s.hour) ? s.hour : s.night ? 22 : 12);
   }
   apply(settings);

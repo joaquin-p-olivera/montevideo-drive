@@ -72,17 +72,17 @@ function foliage(data, spray, near) {
     col[i * 4] *= light * (1.04 + 0.21 * tip);
     col[i * 4 + 1] *= light;
     col[i * 4 + 2] *= light * (1.12 - 0.07 * tip);
-    if (!near || r < 0.46 || (i && spray.getX(i - 1) === x && spray.getZ(i - 1) === z)) continue;
+    if (!near || r < 0.35 || (i && spray.getX(i - 1) === x && spray.getZ(i - 1) === z)) continue;
     const first = p.length / 3;
     const h = y + 0.1 * bud - 0.11 * r * r;
-    const size = 0.14 + 0.045 * bud;
+    const size = 0.17 + 0.057 * bud;
     const normal = new Vector3(x, h + 0.32, z).normalize();
     // A curved ridge lifts the outer fan, exposing the warm tips. Local
     // lighting normals follow the branch, avoiding flat, dark undersides.
     for (const u of [-1, 0, 1]) {
       for (const v of [-1, 1]) {
         const reach = 1 + 0.09 * bud + (size * (v + 0.51)) / r;
-        const lift = size * (0.47 - 0.54 * Math.abs(u) + 0.22 * u * bud - 0.52 * v);
+        const lift = size * (0.6 - 0.73 * Math.abs(u) + 0.22 * u * bud - 0.52 * v);
         p.push(x * reach - (u * z * size) / r, h + lift, z * reach + (u * x * size) / r);
         constrain(p.length - 3);
         data.normals.push(normal.x, normal.y, normal.z);

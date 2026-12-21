@@ -44,7 +44,6 @@ function batches(mesh, add) {
   }
   // Keep the clipped boundary profile. Do not expand the individual
   // leaf sprays into static per-vertex buffers for the whole district.
-  if (mesh.name === 'hedge-sprays') return;
   const matrix = new T.Matrix4(),
     tint = new T.Color();
   const kind = mat.roughness < 0.15 ? 'window' : mat.metalness > 0.1 ? 'metal' : 'paint';
@@ -93,7 +92,11 @@ export function accessDetails(city, ground, surveyed, props, add, panelDoors) {
     }
     for (const mesh of buildBuildingDetails(records)) batches(mesh, add);
   }
-  if (houses) for (const mesh of buildHouses(houses)) batches(mesh, add);
+  if (houses)
+    for (const mesh of buildHouses(houses)) {
+      if (mesh.name === 'hedge-sprays') city.hedgeSprays = mesh;
+      else batches(mesh, add);
+    }
   city.accessMask = accessMask(entrances.values(), houses?.garages ?? []);
   return {
     entrances: entrances.size,
