@@ -1,3 +1,4 @@
+import { wallKinds, wallField, WallBounce } from './wall-bounce.js';
 import { RawTexture, Texture } from '@babylonjs/core';
 import { streetIrradiance } from '../street-irradiance.js';
 import { lampHeads } from '../props.js';
@@ -74,7 +75,14 @@ export function indirect(scene, pilot, materials) {
     return tex;
   }
   const day = map(bounce.map.image.data, 'Street bounce');
-  const night = map(streetPools(heads, ground), 'Municipal luminaires');
+  const lamps = streetPools(heads, ground);
+  const night = map(lamps, 'Municipal luminaires');
+  const bytes = new Uint8Array(lamps.length);
+  const walls = { texture: map(bytes, 'Vertical bounce'), ground, gain: 0 };
+  for (const [kind, mat] of materials) {
+    if (wallKinds.has(kind)) new WallBounce(mat, walls);
+  }
+  let wallSource;
   const surfaces = [...receivers].map((k) => materials.get(k)).filter(Boolean);
   function set(dark, enabled, hour) {
     // The exported field uses a sun vector pointing out of the scene.
@@ -84,8 +92,15 @@ export function indirect(scene, pilot, materials) {
       const [x, y, z] = solar(quarter / 4).direction;
       bounce.update({ x: -x, y: -y, z: -z });
       day.update(bounce.map.image.data);
+      wallSource = undefined;
       lastQuarter = quarter;
     }
+    const source = dark ? lamps : bounce.map.image.data;
+    if (source !== wallSource) {
+      walls.texture.update(wallField(bytes, source, ground.height));
+      wallSource = source;
+    }
+    walls.gain = dark ? 0.28 : enabled ? 0.39 : 0;
     const tex = dark ? night : day;
     tex.level = dark ? 0.125 : enabled ? 0.064 : 0;
     for (const mat of surfaces) mat.lightmapTexture = tex;

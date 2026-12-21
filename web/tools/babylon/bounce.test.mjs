@@ -13,3 +13,12 @@ test('north-first irradiance, projected from the Babylon render origin', () => {
   assert.ok(data[head] > data[head + 20]);
   assert.equal(data[(35 * 50 + 34) * 4], 0);
 });
+
+import { wallField } from '../../src/babylon/wall-bounce.js';
+
+test('facade bounce keeps canopy coverage intact and packs terrain in quarter metres', () => {
+  const street = Uint8Array.of(24, 20, 18, 77, 13, 12, 7, 42);
+  const out = wallField(new Uint8Array(8), street, [15.5, 16.25]);
+  assert.deepEqual([...out], [24, 20, 18, 62, 13, 12, 7, 65]);
+  assert.equal(street[3], 77);
+});
