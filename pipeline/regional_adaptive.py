@@ -8,6 +8,7 @@ from pathlib import Path
 import tempfile
 
 import regional_adaptive_campaign as series
+import regional_adaptive_gaps as gaps
 import regional_adaptive_diagnostics as diagnostics
 import regional_adaptive_comparison as comparison
 import regional_adaptive_controls as controls
@@ -89,7 +90,8 @@ def queue(index, prior, tiles, revision, limit, pages, ai_frames, control_limit=
 
     rows.sort(key=lambda row: rank(row, passes, search))
     scripts = [digest(Path(__file__).with_name("regional_"+name+".py").read_bytes())
-               for name in ("adaptive", "adaptive_campaign", "adaptive_views", "adaptive_recovery", "adaptive_diagnostics", "adaptive_exchange",
+               for name in ("adaptive", "adaptive_campaign", "adaptive_gaps", "revisit_views", "adaptive_views",
+                            "adaptive_recovery", "adaptive_diagnostics", "adaptive_exchange",
                             "adaptive_photometry", "adaptive_visibility", "adaptive_selection", "adaptive_comparison", "adaptive_resampling",
                             "adaptive_controls", "adaptive_partners", "mapillary", "revisit_audit", "facade_ai",
                             "facade_ai_model", "facade_ai_rectified", "pbr_survey")]
@@ -145,6 +147,12 @@ def validate_details(part, plan, previous):
 
 
 def validate_diagnostics(part, expected, targets, policy, limit, excluded=frozenset()):
+    search = part["report"]["search"]
+    gaps.validate_paths(search["frontier"], search["unresolved"], policy.get("depth", 4))
+    roots = policy.get("windows", [""])
+    require(all(any(path.startswith(root) for root in roots) for path in search["frontier"])
+            and search.get("partialScope", False) == (roots not in ([""], list("0123"))),
+            "Inventory outside planned windows")
     partners.validate(part, policy, limit, excluded)
     diagnostics.validate(part, expected, len(targets), policy, limit - policy.get("partnerLimit", 0))
     comparison.validate(part, targets, policy)
@@ -246,6 +254,8 @@ def publish(args, plan, before, prior, owners, parts, targets):
             details.update(prior_details["walls"])
         progress = series.report(plan, result, after)
         review["campaign"] = progress["revision"]
+        if plan.get("recovery"):
+            review["gaps"] = gaps.export(dest, plan, after, result)
         campaign.atomic(dest/"campaign.json", progress)
         (dest/"campaign.md").write_text(series.markdown(progress), encoding="utf-8")
         campaign.atomic(dest/"details.json", campaign.seal({"review": review, "walls": details}))
@@ -263,13 +273,21 @@ def run(args):
     previous = survey.previous(prior, args.revision, owners)
     before, plan, targets = queue(args.index, prior, tiles, args.revision, args.limit,
                                   args.pages, args.ai_frames, args.controls, args.partners)
-    if args.continue_campaign:
+    if args.recover_gaps:
+        _, pending = series.verified_progress(args.index.parent, plan, prior, before)
+        require(not pending, "Finish the active campaign before starting recovery")
+        plan = gaps.restrict(plan, before, prior)
+    elif args.continue_campaign:
         plan = series.resume(args.index.parent, plan, prior, before)
+        if plan.get("recovery"):
+            plan = gaps.restrict(plan, before, prior, continuing=True)
     chosen = select(plan, args.first, args.count)
     require(not args.expected or args.expected == plan["revision"], "Plan changed between jobs")
     state = args.state/plan["revision"]
     if args.action == "plan":
         campaign.atomic(args.out/"queue.json", plan)
+        if plan.get("recovery"):
+            gaps.export(args.out, plan, before, prior)
         numbers = plan.get("batchNumbers", list(range(1, len(plan["batches"])+1)))
         selected = [n for n, batch in zip(numbers, plan["batches"]) if batch[0] in chosen]
         logging.info("Original batches %s, %s sectors", selected, len(chosen))
@@ -326,7 +344,9 @@ def arguments(argv=None):
     for name, default in (("limit", 24), ("pages", 48), ("first", 1),
                           ("shard", 0), ("shards", 1), ("ai-frames", 0), ("controls", 4), ("partners", 4)):
         parser.add_argument("--"+name, type=int, default=default)
-    parser.add_argument("--continue-campaign", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--continue-campaign", action="store_true")
+    mode.add_argument("--recover-gaps", action="store_true")
     parser.add_argument("--count", type=lambda v: v if v == "all" else int(v), default=1)
     parser.add_argument("--model", type=Path)
     parser.add_argument("--revision", required=True)

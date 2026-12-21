@@ -97,7 +97,7 @@ def choose_pairs(positions, pairs, limit, initial=(), support=None):
 
 
 def select(images, excluded, nearby, targets, obstacles, limit, checks=None, retry=False, trace=None, priority=(),
-           prefer_support=False, preflight=None, missing_views=None):
+           prefer_support=False, preflight=None, missing_views=None, missed=None):
     positions, visible = {}, {}
     photos = trace.photos if trace is not None else Counter()
     # A tree or corner can hide the midpoint of a long wall. Try both half
@@ -131,6 +131,8 @@ def select(images, excluded, nearby, targets, obstacles, limit, checks=None, ret
                 trace.visible(key, item, xy, hits & (checks or {}).keys())
         else:
             photos["noVisibleTarget"] += 1
+            if missed is not None:
+                missed[key] = xy
     checks = checks or {}
     missing = {key: walls-checks.keys() for key, walls in visible.items()}
     # Reserve space for new coverage, then fill any unspent budget with pairs.

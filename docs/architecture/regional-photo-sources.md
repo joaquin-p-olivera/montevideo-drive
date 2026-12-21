@@ -34,6 +34,24 @@ and [Hospital Pereira Rossell in 2010](https://commons.wikimedia.org/?curid=5423
 Check the construction date and contemporary appearance before using a
 reference. Never infer a current tint from a filename or a nearby point.
 
+## Review recovery candidates
+
+The recovery plan and the published report flag `reviewSources` when a
+complete search found no inventory, no visible target, only historical
+images or too few usable views to select a group. These flags prioritize
+a metadata review. They cannot establish that a provider has no coverage.
+Partial searches, invalid camera context, failed transfers and analyzed
+frames without useful samples go to recovery first. Use the latest report
+after recovery to avoid reviewing gaps that have since been filled.
+
+The audit accepts the sealed gap report directly and follows its priority
+order. The sector polygons describe ownership. Metadata probes still use
+the 45 m search margin.
+
+```bash
+python pipeline/regional_adaptive_sources.py --details data/seed/gaps.json --out data/source-audit.json
+```
+
 ## Reproduce from a published survey
 
 Use the regional pipeline environment and the `details.json` in

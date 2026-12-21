@@ -20,7 +20,7 @@ from test_photometry import camera, render, scene, tree
 
 
 class PairedSampling(unittest.TestCase):
-    def scan(self, backgrounds=None, objects=(), empty=False, marginal=(), spacing=3, controls=None):
+    def scan(self, backgrounds=None, objects=(), empty=False, marginal=(), spacing=3, controls=None, rescue=False):
         world = scene()
         ids = ["left", "center", "right"]
         if marginal:
@@ -58,6 +58,11 @@ class PairedSampling(unittest.TestCase):
             return mock.start()
 
         policy = {"pages": 48, "depth": 4}
+        if rescue:
+            policy.update(preflight=True, recovery="noVisibleTarget", retry=True)
+            plan.update(initialLimit=2, search={"s":policy})
+            for meta, _ in frames:
+                meta["captured_at"] = 1680000000000
         if controls is not None:
             # Equal preview position, higher tie-break ID. Only the original
             # fails the preview. Its actual frame has no usable exposure.
@@ -72,7 +77,7 @@ class PairedSampling(unittest.TestCase):
         setup(survey, "fetch", return_value={"data":[meta for meta,img in frames]})
         setup(survey, "location", side_effect=lambda item: ((3. if item["id"] == "1" else 0.), -16.))
         setup(job.views.revisit.world_grid, "tile_id", return_value="s")
-        setup(survey, "visible_candidates", return_value=set(range(len(ids))))
+        setup(survey, "visible_candidates", return_value=set() if rescue else set(range(len(ids))))
         self.tile, self.owners = tile, owners
         stream = setup(survey, "stream_images", side_effect=lambda items, token: (by_id[item["id"]] for item in items))
         setup(survey.photos, "Camera", side_effect=lambda meta,*args: cameras[meta["id"]])
@@ -93,6 +98,19 @@ class PairedSampling(unittest.TestCase):
         job.validate_diagnostics(part, set(), set(self.walls), policy, 2)
         self.assertNotIn(b"private-url", encoded(part))
         return part
+
+    def test_rescue_uses_the_same_samplers_and_validates_replayed_frames(self):
+        part = self.scan(rescue=True)
+        stats = part["report"]["diagnostics"]["rescue"]
+        self.assertEqual(stats["analyzedIds"], ["0", "1"])
+        self.assertEqual(part["report"]["newSegments"], 3)
+        self.assertEqual(part["report"]["diagnostics"]["photos"]["noVisibleTarget"], 0)
+        policy = dict(preflight=True, recovery="noVisibleTarget", retry=True)
+        for change in (dict(tested=97), dict(selected=3), dict(extraPairs=3), dict(analyzedIds=["0","9"])):
+            altered = deepcopy(part)
+            altered["report"]["diagnostics"]["rescue"].update(change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                job.validate_diagnostics(altered, set(), set(self.walls), policy, 2)
 
     def test_no_anchor_skips_the_dense_grid_entirely(self):
         with patch.object(job.resampling.Frame, "run") as run:

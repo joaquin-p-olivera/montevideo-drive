@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ "$FIRST" == next ]]; then
+if [[ "$FIRST" == recover ]]; then
+  FIRST=1
+  set -- "$@" --recover-gaps
+elif [[ "$FIRST" == next ]]; then
   FIRST=1
   set -- "$@" --continue-campaign
 fi

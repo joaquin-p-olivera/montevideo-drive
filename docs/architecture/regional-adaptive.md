@@ -2,15 +2,16 @@
 
 Use **Adaptive regional facade survey** on main with a complete index,
 observations from the same run, and the matching certified world archive.
-The defaults continue from [the completed fifteenth batch](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50822452040).
+The defaults plan recovery from [the completed 25-batch cycle](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50832926428).
 These are inspection layers. Production geometry and appearance stay unchanged.
 
 ## Running a survey
 
 | Goal | input_run | first | count | live |
 |---|---|---|---|---|
-| Inspect the remaining 10 batches | 50822452040 | next | all | false |
-| Measure original batches 16 through 19 together | 50822452040 | next | 4 | true |
+| Inspect the five recovery batches | 50832926428 | recover | all | false |
+| Measure the first recovery batch | 50832926428 | recover | 1 | true |
+| Measure all five recovery batches together | 50832926428 | recover | all | true |
 | Finish the remaining campaign in one run | Latest completed survey | next | all | true |
 | Start a new pass with updated priorities | Latest completed survey | 1 | 1 | true |
 
@@ -25,14 +26,14 @@ These are inspection layers. Production geometry and appearance stay unchanged.
    sector. Partial groups, repeated passes and conflicting reports stop
    the run. New priorities in completed sectors wait for the next cycle.
    A numeric first is a one-based position in a **freshly ranked** queue
-   and can revisit sectors. Use numeric first for a recovery or initial
-   input that has no adaptive survey history.
+   and can revisit sectors. Use numeric first for an initial input
+   that has no adaptive survey history.
 3. Four workers split the selected range. One default batch allows at
    most 288 initial selections, 48 second cameras, 48 control originals,
    1,152 pages and 144 neural inferences.
    Set frames to zero to skip neural recognition. The full remainder on
-   the example base allows up to 2,880 initial selections, 480 second
-   cameras and 448 control originals. Give a finite count to reduce cost. After publication pass the new run ID as
+   the example base allows up to 1,368 initial selections, 228 second
+   cameras and 204 control originals. Give a finite count to reduce cost. After publication pass the new run ID as
    `input_run` with `first=next`. Reusing the old base repeats its work.
 4. A failed scan retries once from saved sector receipts. The collector
    requires all selected sectors and compares two offline publications.
@@ -48,6 +49,51 @@ These are inspection layers. Production geometry and appearance stay unchanged.
    Coverage includes measurements from before the cycle. Only the latest
    pass per owner is needed, so previously completed sectors must stay
    untouched until the end of the cycle.
+
+## Recovering gaps
+
+Use `first=recover` only after the previous campaign has finished. Locally,
+pass `--recover-gaps` to the plan, scan and collect commands. Recovery
+starts its own cycle with the current pass counters. It puts incomplete
+searches first, then empty sectors and the largest missing counts within
+each group. Use `first=next` on the latest recovery output to continue.
+A new recovery cycle requires an explicit dispatch. Failed attempts never
+automatically start another cycle.
+
+For run 50832926428 the plan selects 57 of 300 sectors (5,166 unmeasured
+street segments and 739 possible checks). It includes 18 incomplete
+inventories, 27 sectors without selections and 12 with no useful target
+samples. The 14 sectors without any street color overlap these groups.
+These are opportunities for measurement. There is no predicted color gain.
+
+The old inventory counted 65 unresolved areas without storing their locations.
+Recovery starts those 18 owners at the four quadrants of their original
+search box and allows seven subdivision levels. New receipts store disjoint
+quadtree paths in `search.frontier` (0 SW, 1 SE, 2 NW, 3 NE), never URLs or
+cursor tokens. Subsequent recovery cycles query only those outstanding
+windows, with queued siblings first. The per-sector page cap still applies.
+A saturated leaf stays unresolved even at the maximum depth. A search
+restricted to part of a box cannot establish an empty sector.
+
+The plan and published index include `gaps.json`, `gaps.csv` and
+`gaps.geojson`. They describe the latest state across all owners, including
+sectors waiting for another batch. The sealed JSON binds the report to the
+plan, observations and index. The CSV includes geographic bounds and the
+GeoJSON uses sector polygons in longitude/latitude. See
+[complementary imagery](regional-photo-sources.md) for the review flags.
+Use `campaign.json` for unfinished batch numbers.
+
+Ordinary recovery sectors may try up to four further spatially distinct
+alternatives after the original four substitutions fail. With spare initial
+slots, try pairs that include a camera rejected by the plan-view ray test.
+A low building can obscure a ray while leaving upper floors visible.
+Rank by slot reuse, angular support and date, with at most 16 distinct
+positions per target and 96 additional camera-wall previews per sector.
+Both cameras must pass terrain, roof clearance, projected sample, blocker
+and exposure checks, be at least 2 m apart and within 90 days. Historical
+images, displaced controls and priority allocations remain protected.
+`diagnostics.rescue.extraPairs` counts geometric proposals. Actual colors
+still require the usual calibrated sampling and evidence checks.
 
 ## Choosing camera pairs
 
