@@ -54,12 +54,18 @@ def capture(browser, root, folder, engine, moving):
     folder.mkdir(exist_ok=True,parents=True)
     for name,pose in cameras(moving).items():
         path=folder/(name+'.jpg')
-        if path.exists():
+        if path.exists() and path.with_suffix('.json').exists():
             continue
         if babylon:
             state=page.evaluate('a=>study.view(a)',pose)
         else:
             state=page.evaluate('a=>{app.view(...a);return app.timings()}',pose)
+        if babylon:
+            network=state.get('network',{})
+            if not state['webgpu'] or network.get('errors') or not network.get('loaded'):
+                raise RuntimeError(state)
+        if (state['width'],state['height'])!=(w,h):
+            raise RuntimeError(state)
         if errors:
             raise RuntimeError(errors)
         page.screenshot(path=path,quality=95)

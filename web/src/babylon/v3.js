@@ -363,6 +363,7 @@ async function run(){
       },
       async keyframe(seconds){
         sim.step(seconds,keys);
+        sim.nav?.update(seconds);
         place();engine.draw();await next();
         return sim.stats();
       }

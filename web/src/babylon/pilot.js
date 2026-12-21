@@ -62,7 +62,10 @@ export async function buceo(canvas,settings){
     light.position.copyFrom(light.direction).scaleInPlace(-105);
     light.position.addInPlaceFromFloats(...eye);
     engine.setPose({eye,aim:position(lx,ly,lz),fov:Math.PI/3});
-    await engine.present();
+    if(pilot.scene?.isReady()){
+      engine.draw();
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+    }else await engine.present();
     return stats();
   }
   const nav=pilot.integral?createNavigator({pilot,scene:pilot.scene,drive,explore:pilot.explore}):null;

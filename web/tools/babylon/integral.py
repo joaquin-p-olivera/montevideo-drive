@@ -1,5 +1,6 @@
 """Exercise the production WebGPU benchmark and compare fixed driver poses."""
 import argparse
+from controls import controls
 import json
 import os
 from pathlib import Path
@@ -32,6 +33,7 @@ def exercise(page, root, out):
     page.screenshot(path=out / 'start.jpg', quality=95)
     page.keyboard.press('h')
     page.screenshot(path=out / 'controls.jpg', quality=95)
+    controls(page, out)
     page.on('console', lambda m: print(m.text, flush=True) if m.text.startswith("level ") else None)
     page.evaluate("""new MutationObserver(() => {
         const s=document.querySelector('#progress').textContent

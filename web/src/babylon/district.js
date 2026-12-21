@@ -210,6 +210,11 @@ function survey(parts,add,enhanced,pilot){
       add(category,g,mesh.matrix,mat.color||white,atlas?map:null,pilot?218:85);
       continue;
     }
+    // Three applies aRow inside onBeforeCompile. Bake that selection into
+    // the batch, preserving the frame UVs and the plate's reverse side.
+    const rows=pilot?.integral&&label==='street-name-plates'?g.attributes.aRow:null;
+    const atlasRows=rows?new Set(rows.array).size:0;
+    const plate=rows?g.clone():null;
     for(let i=0;i<mesh.count;i++){
       mesh.getMatrixAt(i,m);
       const [x,,z]=m.elements.slice(12,15);
@@ -219,7 +224,11 @@ function survey(parts,add,enhanced,pilot){
       const finish=g.attributes.finishData?.getX(i);
       const kind=tree?'leaves'+counter:label==='tree-trunks'?'bark':finish===1?'plaster':finish===2?'brick':finish===4?'metal':category;
       const scale=kind==='brick'?2.7:kind==='plaster'?1.8:0;
-      add(kind,g,m,tint,tree||atlas||kind==='bark'?map:null,0,scale);
+      if(plate){
+        const uv=g.attributes.uv,row=rows.getX(i);
+        for(let v=0;v<uv.count;v++)plate.attributes.uv.setY(v,1-(row+.985-.97*uv.getY(v))/atlasRows);
+      }
+      add(kind,plate??g,m,tint,tree||atlas||kind==='bark'?map:null,0,scale);
     }
     if(tree)counter++;
   }
