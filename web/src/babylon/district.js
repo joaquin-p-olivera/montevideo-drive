@@ -1,3 +1,4 @@
+import {loadCore} from './sectors.js';
 import {mappedFronts} from './mapped-fronts.js';
 import {vehicleShape} from './vehicles.js';
 import {coastalTerrain,coastBodies} from './terrain.js';
@@ -123,7 +124,7 @@ function batcher(tiled=false,integral=false){
 function cityLayers(city,ground,add,enhanced,pilot) {
   const a=city.arrays;
   for(const kind of ['wall','roof','sidewalk','curb','road','road_concrete','mark']){
-    if(pilot&&kind==='wall')continue;
+    if(pilot&&kind==='wall'||kind==='mark'&&city.tiles)continue;
     const g=new T.BufferGeometry();
     const src=kind==='road_concrete'?'road':kind;
     const pos=new T.BufferAttribute(a[src+'_pos'].slice(),3);
@@ -274,8 +275,12 @@ export async function district(enhanced=false,pilot=null){
     if(!response.ok) throw Error(name);
     return json?response.json():response.text();
   };
-  const [manifest,raw,props,tree]=await Promise.all([read('city.json'),read('city.b64.txt',false),read('props.json'),treeTextures()]);
-  const city=decodeCity(manifest,raw),ground=new Ground(city);
+  const legacy=()=>Promise.all([read('city.json'),read('city.b64.txt',false)]).then(([m,r])=>decodeCity(m,r));
+  const [city,props,tree]=await Promise.all([
+    pilot?.integral&&typeof DecompressionStream!=='undefined'?loadCore():legacy(),
+    read('props.json'),treeTextures()
+  ]);
+  const ground=new Ground(city);
   ground.roadAt=roadSampler(city.arrays);
   const details=solanoDetails(city,ground);
   flattenSetbacks(city,ground);
@@ -323,6 +328,9 @@ export async function district(enhanced=false,pilot=null){
   const dome=new T.SphereGeometry(275,64,32);
   add('sky',dome,new T.Matrix4().makeTranslation(...origin),white,clouds());
   const groups=finish();
+  if(city.tiles)for(const kind of ['roof','mark']){
+    if(!groups.some(g=>g.kind===kind))groups.push({kind,remoteOnly:true,indices:[]});
+  }
   if(pilot)for(const g of vehicle.finish())groups.push({...g,player:true});
   return {groups,center,down,pilot};
 }

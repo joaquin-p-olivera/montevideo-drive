@@ -32,7 +32,8 @@ export async function buceo(canvas,settings){
   };
   const engine=await babylon(canvas,data,settings.ssr,{...settings,enhanced:true});
   engine.wet(settings.wet);
-  const triangles=data.groups.reduce((n,g)=>n+g.indices.length/3,0);
+  const triangles=data.groups.reduce((n,g)=>n+g.indices.length/3,0)+
+    (pilot.city.tiles??[]).reduce((n,g)=>n+(g.roof+g.mark)/3,0);
   const stats=()=>({...engine.stats(),level,triangles,player:drive.state(),clock,
     ...pilot.view.stats(),...pilot.rig.stats(),...pilot.actors.stats(),facades:pilot.facades});
   const reset=(load=level,counts)=>{
@@ -56,6 +57,7 @@ export async function buceo(canvas,settings){
     pilot.actors.update(0,drive.state(),level,population,observer,null);
     const center={x:eye[0],y:eye[1],z:eye[2]};
     pilot.view.select(center,level);
+    await pilot.view.ready?.();
     const light=pilot.light;
     light.position.copyFrom(light.direction).scaleInPlace(-105);
     light.position.addInPlaceFromFloats(...eye);

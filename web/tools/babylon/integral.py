@@ -38,8 +38,8 @@ def exercise(page, root, out):
         if(s.includes('Preparando')) console.log('level '+s)
     }).observe(document.querySelector('#progress'),{childList:true})""")
     page.click('#stress')
-    page.wait_for_function("document.querySelector('dialog').open || !document.body.classList.contains('testing')")
-    if not page.locator('dialog').is_visible():
+    page.wait_for_function("document.querySelector('#report').open || !document.body.classList.contains('testing')")
+    if not page.locator('#report').is_visible():
         raise RuntimeError(errors or page.locator('#progress').text_content())
     with page.expect_download() as download:
         page.locator('#report button').first.click()

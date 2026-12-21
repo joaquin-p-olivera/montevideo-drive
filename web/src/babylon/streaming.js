@@ -1,3 +1,4 @@
+import {sectorCache} from './sectors.js';
 import {Mesh,VertexData} from '@babylonjs/core';
 
 const reach=[105,157,218,260,157];
@@ -5,7 +6,7 @@ const reflectionReach=[39,63,95,115,63];
 const skipShadow=new Set(['ground','sea','sand','grass','road','road_concrete','mark','shop-glass']);
 const skipReflection=new Set(['ground','sea','sand','grass','road','road_concrete','contact','mark','npc-contact']);
 
-// City data is fetched once. Keep the CPU streams addressable, but create
+// The common grid and downloaded groups share residency rules. Create
 // Babylon meshes (and thus GPU buffers) only within the residency envelope.
 // Cell ownership is by first vertex, visibility by the actual bounds so a
 // long roof / road triangle cannot disappear halfway across a cell edge.
@@ -44,7 +45,44 @@ export function streaming(scene,sources,shadow,mirror){
   const shadowMap=shadow.getShadowMap();
   const dynamicCasters=shadowMap.renderList.slice();
   let activeTiles=0,residentTiles=0,uploadedTiles=0,evictedTiles=0,residentBytes=0,residentTriangles=0;
+  let remote,focus;
+  function release(tile){
+    if(!tile.mesh)return;
+    tile.mesh.dispose(false,false);
+    tile.mesh=null;
+    evictedTiles++;
+    residentTiles--;
+    residentBytes-=tile.bytes;
+    residentTriangles-=tile.g.indices.length/3;
+  }
+  function connect(index,source){
+    let scheduled=false;
+    function refresh(){
+      if(scheduled)return;
+      scheduled=true;
+      queueMicrotask(()=>{
+        scheduled=false;
+        if(!scene.isDisposed)render(focus.center,focus.level);
+      });
+    }
+    remote=sectorCache(index,groups=>{
+      const batch=groups.map(g=>describe(source(g)));
+      tiles.push(...batch);
+      refresh();
+      return batch;
+    },batch=>{
+      for(const tile of batch){
+        release(tile);
+        tiles.splice(tiles.indexOf(tile),1);
+      }
+    });
+  }
   function select(center,level){
+    focus={center:{x:center.x,z:center.z},level};
+    remote?.select(center,reach[level]);
+    render(center,level);
+  }
+  function render(center,level){
     const {x,z}=center;
     const range=reach[level],mirrorRange=reflectionReach[level];
     const reflect=dynamicReflection.slice(),casters=dynamicCasters.slice();
@@ -62,12 +100,7 @@ export function streaming(scene,sources,shadow,mirror){
         residentBytes+=bytes;
         residentTriangles+=g.indices.length/3;
       }else if(d2>(range+48)**2){
-        tile.mesh.dispose(false,false);
-        tile.mesh=null;
-        evictedTiles++;
-        residentTiles--;
-        residentBytes-=bytes;
-        residentTriangles-=g.indices.length/3;
+        release(tile);
         continue;
       }
       const active=d2<=range**2;
@@ -80,6 +113,6 @@ export function streaming(scene,sources,shadow,mirror){
     shadowMap.renderList=casters;
     mirror.renderList=reflect;
   }
-  return {select,stats:()=>({tiles:tiles.length,activeTiles,residentTiles,uploadedTiles,
+  return {select,connect,ready:()=>remote?.ready(),stats:()=>({network:remote?.stats(),tiles:tiles.length,activeTiles,residentTiles,uploadedTiles,
     evictedTiles,residentBytes,residentTriangles})};
 }

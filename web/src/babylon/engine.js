@@ -78,8 +78,10 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={})
     const s=surface(g);
     const streamed=integral&&!g.player&&g.kind!=='sky';
     if(streamed){
-      groundCoords(g,pilot.ground);
-      tiles.push({g,materials});
+      if(!g.remoteOnly){
+        groundCoords(g,pilot.ground);
+        tiles.push({g,materials});
+      }
       if(materials.has(g.kind))continue;
     }
     const mesh=streamed?null:new Mesh(g.kind,scene);
@@ -175,8 +177,13 @@ export async function babylon(canvas,{groups,center,down,pilot},ssr,settings={})
       pilot.explore=createExplore({scene,drive:pilot.drive,ground:pilot.ground,city:pilot.city,canvas,shadow});
     }
     pilot.view=pilot.visibility(scene,tiles,shadow,pilot.mirror,integral);
+    if(pilot.city.tiles)pilot.view.connect(pilot.city.tiles,g=>{
+      groundCoords(g,pilot.ground);
+      return {g,materials};
+    });
     pilot.light=light;
     pilot.update(0);
+    await pilot.view.ready?.();
   }
   const reflection=new SSRRenderingPipeline('Rivera',scene,[camera],false,Constants.TEXTURETYPE_HALF_FLOAT);
   if(!reflection.isSupported)throw Error('El adaptador no admite SSR');
