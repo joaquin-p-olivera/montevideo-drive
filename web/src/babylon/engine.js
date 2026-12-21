@@ -1,3 +1,4 @@
+import { backdrop } from './backdrop.js';
 import { shopMirror } from './shop-mirror.js';
 import { exposure } from './exposure.js';
 import { streetLight } from './street-light.js';
@@ -265,6 +266,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       });
     }
     pilot.view = pilot.visibility(scene, tiles, shadow, pilot.mirror, integral);
+    if (integral && pilot.city.perimeter) {
+      backdrop(scene, pilot.city.perimeter);
+      pilot.city.perimeter = null;
+    }
     if (pilot.city.tiles)
       pilot.view.connect(pilot.city.tiles, (g) => {
         groundCoords(g, pilot.ground);

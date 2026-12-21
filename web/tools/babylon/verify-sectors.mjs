@@ -1,3 +1,4 @@
+import { unpackBackdrop } from '../../src/babylon/backdrop.js';
 // Run after build:babylon. Read the same gzip files that Pages serves,
 // including sectors outside the two matched camera routes.
 import assert from 'node:assert/strict';
@@ -99,3 +100,13 @@ for (const tile of manifest.tiles) {
 assert.equal(expected.size, 0, 'Missing roof or marking triangles');
 assert.ok(seen.size && triangles);
 console.log('Verified', seen.size, 'published sectors and', triangles, 'roof and marking triangles');
+
+const belt = new Float32Array(await read(manifest.backdrop));
+const { terrain, buildings, trees } = unpackBackdrop(belt);
+assert.ok(terrain.length && buildings.length && trees.length && belt.every(Number.isFinite));
+assert.throws(() => unpackBackdrop(belt.subarray(0, belt.length - 1)));
+const [w, h] = city.size;
+const outside = (x, z) => Math.abs(x - 116) >= w / 2 || Math.abs(z - 188) >= h / 2;
+for (let i = 0; i < buildings.length; i += 20) assert.ok(outside(buildings[i + 12], buildings[i + 14]));
+for (let i = 0; i < trees.length; i += 5) assert.ok(outside(trees[i], trees[i + 2]));
+console.log('External scenery only', buildings.length / 20, 'buildings and', trees.length / 5, 'trees');
