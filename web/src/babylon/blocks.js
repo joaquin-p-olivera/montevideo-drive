@@ -53,7 +53,9 @@ function templates(scene, instances, texture) {
       mat.needDepthPrePass = true;
     }
     mesh.receiveShadows = true;
-    const matrices = new Float32Array(source.count * 16);
+    const grass = source.name === 'verge-grass';
+    if (grass) mesh.alwaysSelectAsActiveMesh = true;
+    const matrices = new Float32Array(source.instanceMatrix.array.length);
     const tint = source.instanceColor && new Float32Array(source.count * 4);
     mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
     if (tint) mesh.thinInstanceSetBuffer('color', tint, 4, false);
@@ -84,7 +86,7 @@ function templates(scene, instances, texture) {
       if (count) {
         mesh.thinInstanceBufferUpdated('matrix');
         if (tint) mesh.thinInstanceBufferUpdated('color');
-        mesh.thinInstanceRefreshBoundingInfo();
+        if (!grass) mesh.thinInstanceRefreshBoundingInfo();
       }
       return count;
     }
@@ -168,6 +170,7 @@ export function rig(scene, pilot, texture) {
       lastX = observer.x;
       lastY = observer.y;
       lastLevel = level;
+      pilot.grass?.update({ x: observer.x, y: observer.z, z: -observer.y });
       near = far = 0;
       for (const p of plants) {
         const count = p.select(observer.x, observer.y, [100, 148, 204, 245, 148][level]);

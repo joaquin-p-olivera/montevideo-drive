@@ -450,7 +450,7 @@ export async function district(enhanced = false, pilot = null) {
     add,
     enhanced,
     pilot,
-    integral ? await parcelColors(ground) : null
+    integral ? await parcelColors(ground, pilot) : null
   );
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
@@ -482,6 +482,10 @@ export async function district(enhanced = false, pilot = null) {
   if (pilot) {
     Object.assign(pilot, { city, ground, props, signals, instances: [] });
     if (integral) pilot.streetMask = streetMask(city, ground, props, parts);
+    if (integral) {
+      pilot.instances.push(pilot.grass.mesh);
+      if (city.hedgeSprays) pilot.instances.push(city.hedgeSprays);
+    }
     if (integral) pilot.instances.push(...buildContainers(props.containers));
     for (const mesh of parts) {
       if (mesh.name.startsWith('More Buceo ') || trees.includes(mesh)) pilot.instances.push(mesh);

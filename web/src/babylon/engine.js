@@ -130,7 +130,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     );
     pilot.drive.setVehicles(pilot.actors.vehicles);
     for (const mesh of scene.meshes) {
-      if (!['More Buceo panels', 'npc-contact', 'npc-lamp'].includes(mesh.name)) shadow.addShadowCaster(mesh);
+      if (
+        !['verge-grass', 'hedge-sprays', 'More Buceo panels', 'npc-contact', 'npc-lamp'].includes(mesh.name)
+      )
+        shadow.addShadowCaster(mesh);
     }
   }
   for (const g of groups) {
