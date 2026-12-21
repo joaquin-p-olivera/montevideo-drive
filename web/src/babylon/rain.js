@@ -1,4 +1,4 @@
-import { MirrorTexture, Plane, Texture, Vector3 } from '@babylonjs/core';
+import { Frustum, MirrorTexture, Plane, Texture, Vector3 } from '@babylonjs/core';
 import { rainField } from './rain-field.js';
 
 function legacyMask(texture) {
@@ -10,6 +10,28 @@ function legacyMask(texture) {
   mask.uScale = mask.vScale = 0.33;
   mask.wrapU = mask.wrapV = Texture.WRAP_ADDRESSMODE;
   return mask;
+}
+
+// RenderTargetTexture normally dispatches the entire explicit list.
+// MirrorTexture installs its own reflected view before this callback.
+// Only frozen sector bounds are reliable here: keep every moving batch.
+export function clipRoadMirror(scene, mirror) {
+  const visible = [];
+  const planes = Frustum.GetPlanes(scene.getTransformMatrix());
+  const stats = { candidates: 0, submitted: 0 };
+  mirror.getCustomRenderList = (pass, list, length) => {
+    if (scene.clipPlane !== mirror.mirrorPlane) return null;
+    Frustum.GetPlanesToRef(scene.getTransformMatrix(), planes);
+    visible.length = 0;
+    for (let i = 0; i < length; i++) {
+      const m = list[i];
+      if (!m.isWorldMatrixFrozen || m.isInFrustum(planes)) visible.push(m);
+    }
+    stats.candidates = length;
+    stats.submitted = visible.length;
+    return visible;
+  };
+  return stats;
 }
 
 export function rainfall(scene, roads, center, down, texture, pilot) {
@@ -27,6 +49,7 @@ export function rainfall(scene, roads, center, down, texture, pilot) {
   mirror.level = integral ? 0.66 : pilot ? 0.84 : 0.92;
   if (pilot) {
     pilot.mirror = mirror;
+    if (integral) pilot.mirrorStats = clipRoadMirror(scene, mirror);
     mirror.mirrorPlane = pilot.rig.floor;
   }
   mirror.renderList = scene.meshes.filter(

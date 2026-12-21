@@ -13,3 +13,32 @@ test('north-first irradiance, projected from the Babylon render origin', () => {
   assert.ok(data[head] > data[head + 20]);
   assert.equal(data[(35 * 50 + 34) * 4], 0);
 });
+
+import { wallField } from '../../src/babylon/wall-bounce.js';
+
+test('facade bounce keeps canopy coverage intact and packs terrain in quarter metres', () => {
+  const street = Uint8Array.of(24, 20, 18, 77, 13, 12, 7, 42);
+  const out = wallField(new Uint8Array(8), street, [15.5, 16.25]);
+  assert.deepEqual([...out], [24, 20, 18, 62, 13, 12, 7, 65]);
+  assert.equal(street[3], 77);
+});
+
+test('shop spill follows the front side of each registered bay and saturates without wraparound', () => {
+  const grid = { nx: 16, ny: 16, w: 16, h: 16, cell: 1 };
+  const bay = { position: [0, 0, 0], angle: 0, width: 3, height: 2.7, tint: 0xffb073, display: true };
+  const out = streetPools([], grid, [bay]);
+  const at = (x, z) => 4 * (x + 8 + (z + 8) * 16);
+  assert.ok(out[at(0, 1)] > out[at(0, 1) + 2]);
+  assert.equal(out[at(0, -1)], 0);
+  assert.equal(out[at(0, 6)], 0);
+  const full = streetPools(
+    [
+      [0, 0],
+      [0, 0],
+    ],
+    grid,
+    [bay, bay]
+  );
+  assert.equal(full[at(0, 1)], 255);
+  assert.equal(streetPools([], grid, [{ ...bay, angle: Math.PI }])[at(0, 1)], 0);
+});

@@ -264,6 +264,7 @@ function survey(parts, add, enhanced, pilot) {
     const atlas = map instanceof HTMLCanvasElement;
     const tree = label === 'tree-crowns' || (enhanced && mat.alphaTest > 0 && !!map);
     if (label === 'Solano shop glazing') {
+      if (pilot?.integral) pilot.shopOpenings = mesh.userData.shopOpenings;
       if (enhanced) shopLayers(mesh.userData.shopOpenings, add);
       const windows = displayBays(mesh.userData.shopOpenings);
       const indices = [[], []];

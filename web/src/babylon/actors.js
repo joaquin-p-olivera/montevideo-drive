@@ -232,6 +232,7 @@ function batch(scene, name, data, source, colors, radius, integral, parked, clos
     source.instanceMatrix.array.length + (parked?.instanceMatrix.array.length ?? 0)
   );
   const tint = colors ? new Float32Array(matrix.length / 4).fill(1) : null;
+  if (integral && name === 'paint' && tint) mesh.metadata = { reflectionBatch: { matrix, tint } };
   mesh.doNotSyncBoundingInfo = true;
   mesh.alwaysSelectAsActiveMesh = true;
   mesh.thinInstanceSetBuffer('matrix', matrix, 16, false);

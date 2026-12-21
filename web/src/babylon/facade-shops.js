@@ -73,6 +73,10 @@ export function shopRecesses(face, details) {
       const y = type === 'pharmacy' ? h * 0.78 : h - 0.22;
       rect('trim', rubber, 0, w, y, y + 0.043, 0.072);
       rect('trim', alloy, 0, w, 0.025, 0.06, 0.074);
+      // Recessed lower track and its two end returns stay within the
+      // surveyed width, including the narrow corner door.
+      rect('trim', rubber, 0, w, 0, 0.025, 0.07);
+      for (const u of [0, w - 0.022]) rect('trim', alloy, u, u + 0.022, 0.06, y, 0.074);
     }
     count++;
   }

@@ -1,7 +1,9 @@
-import { RawTexture, Texture } from '@babylonjs/core';
+import { wallKinds, wallField, WallBounce } from './wall-bounce.js';
+import { MaterialPluginBase, RawTexture, ShaderLanguage, Texture } from '@babylonjs/core';
 import { streetIrradiance } from '../street-irradiance.js';
 import { lampHeads } from '../props.js';
 import { lampProfile, lampLevel } from '../lamplight.js';
+import { shopSpill } from '../shop-spill.js';
 import { solar } from './solar.js';
 
 const receivers = new Set([
@@ -27,7 +29,7 @@ export function groundCoords(group, ground) {
   }
 }
 
-export function streetPools(heads, { nx, ny, w, h, cell }) {
+export function streetPools(heads, { nx, ny, w, h, cell }, openings = []) {
   const direct = new Float32Array(nx * ny),
     scattered = new Float32Array(nx * ny);
   for (const [x, y] of heads) {
@@ -44,17 +46,25 @@ export function streetPools(heads, { nx, ny, w, h, cell }) {
     }
   }
   const out = new Uint8Array(nx * ny * 4);
+  // Reuse the WebGL aperture projection. Its warm and cool channels
+  // are temporary, so no extra map or draw is needed at night.
+  shopSpill(out, nx, ny, w, h, openings);
   for (let i = 0; i < nx * ny; i++) {
     const t = Math.min(240, lampLevel(direct[i], scattered[i]));
-    out.set([t, t * 0.776, t * 0.51, 255], 4 * i);
+    const warm = out[4 * i + 2],
+      cool = out[4 * i + 3];
+    out[4 * i] = Math.min(255, t + 0.94 * warm + 0.73 * cool);
+    out[4 * i + 1] = Math.min(255, 0.81 * t + 0.75 * warm + 0.82 * cool);
+    out[4 * i + 2] = Math.min(255, 0.59 * t + 0.49 * warm + 0.97 * cool);
+    out[4 * i + 3] = 255;
   }
   return out;
 }
 
 export function indirect(scene, pilot, materials) {
-  const { ground, props, instances, city } = pilot;
+  const { ground, props, crowns, city } = pilot;
   const { nx, ny } = ground;
-  const bounce = streetIrradiance(ground, instances, city);
+  const bounce = streetIrradiance(ground, crowns, city);
   let lastQuarter;
   const heads = lampHeads(props.lamps, ground);
   function map(bytes, name) {
@@ -74,8 +84,17 @@ export function indirect(scene, pilot, materials) {
     return tex;
   }
   const day = map(bounce.map.image.data, 'Street bounce');
-  const night = map(streetPools(heads, ground), 'Municipal luminaires');
+  const lamps = streetPools(heads, ground, pilot.shopOpenings);
+  for (let i = 3; i < lamps.length; i += 4) lamps[i] = bounce.map.image.data[i];
+  const night = map(lamps, 'Municipal luminaires');
+  const bytes = new Uint8Array(lamps.length);
+  const walls = { texture: map(bytes, 'Vertical bounce'), ground, gain: 0 };
+  for (const [kind, mat] of materials) {
+    if (wallKinds.has(kind)) new WallBounce(mat, walls);
+  }
+  let wallSource;
   const surfaces = [...receivers].map((k) => materials.get(k)).filter(Boolean);
+  for (const mat of surfaces) new CrownShade(mat);
   function set(dark, enabled, hour) {
     // The exported field uses a sun vector pointing out of the scene.
     // Only rebuild it on a clock change, never on the frame loop.
@@ -84,11 +103,43 @@ export function indirect(scene, pilot, materials) {
       const [x, y, z] = solar(quarter / 4).direction;
       bounce.update({ x: -x, y: -y, z: -z });
       day.update(bounce.map.image.data);
+      wallSource = undefined;
       lastQuarter = quarter;
     }
+    const source = dark ? lamps : bounce.map.image.data;
+    if (source !== wallSource) {
+      walls.texture.update(wallField(bytes, source, ground.height));
+      wallSource = source;
+    }
+    walls.gain = dark ? 0.28 : enabled ? 0.39 : 0;
     const tex = dark ? night : day;
-    tex.level = dark ? 0.125 : enabled ? 0.064 : 0;
+    tex.level = dark ? 0.185 : enabled ? 0.064 : 0;
     for (const mat of surfaces) mat.lightmapTexture = tex;
   }
   return { set, heads };
+}
+
+// The irradiance field already carries sky coverage in alpha. Use this
+// for broad ambient attenuation beyond the dynamic sun shadow frustum.
+// Direct light, street markings and specular puddles keep their own terms.
+class CrownShade extends MaterialPluginBase {
+  constructor(mat) {
+    super(mat, 'Canopy cover', 187, {}, true, true);
+  }
+  getClassName() {
+    return 'BuceoCrownShade';
+  }
+  isCompatible(language) {
+    return language === ShaderLanguage.WGSL;
+  }
+  getCustomCode(stage) {
+    if (stage !== 'fragment') return null;
+    return {
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+        #if defined(LIGHTMAP) && defined(REFLECTION)
+          finalIrradiance *= 1. - .56*lightmapColor.a;
+        #endif
+      `,
+    };
+  }
 }

@@ -43,6 +43,8 @@ export function rainField(size = 512, threshold = 0.46) {
 // The authored fracture mask is a representative detail, not a damage survey.
 export function pavementField(size, roughness, fractures) {
   const wet = rainField(size, 0.505);
+  const deposits = new Uint8Array(size * size);
+  for (let i = 0; i < deposits.length; i++) deposits[i] = wet[4 * i + 2];
   const dry = new Uint8ClampedArray(wet.length);
   const pigment = new Uint8ClampedArray(wet.length);
   const paint = new Uint8ClampedArray(wet.length);
@@ -51,18 +53,23 @@ export function pavementField(size, roughness, fractures) {
     const grit = (roughness[i] - 196) / 65;
     const crack = fractures[i] / 255;
     const water = Math.max(0, Math.min(1, (wet[i + 2] - 3) / 113 - 0.17 * grit - 0.34 * crack));
+    // Sample the periodic field across the grain to vary old bitumen
+    // and sediment independently of the current puddles. No extra map.
+    const sediment = (deposits[((i / 4) % size) * size + Math.floor(i / (4 * size))] - 3) / 113;
     const cavity = 252 - 109 * crack - 36 * Math.max(0, grit);
-    const aggregate = 199 + 46 * grit + 22 * crack;
+    const aggregate = 209 + 41 * grit + 22 * crack - 17 * sediment;
     // Keep dry aggregate and standing water in separate specular regimes.
     // Blue is an artistic F0 control for the reduced planar pass.
     dry[i] = wet[i] = cavity;
     dry[i + 1] = aggregate;
     dry[i + 2] = 3;
     wet[i + 1] = Math.max(20, (162 + 41 * grit) * (1 - water) + 24 * water);
-    wet[i + 2] = 5 + water * 39;
+    wet[i + 2] = 5 + water * 47;
     const wear = (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
     const tone = Math.min(255, 244 - 111 * crack - 49 * grit - 25 * wear - 12 * water);
-    pigment[i] = pigment[i + 1] = pigment[i + 2] = tone;
+    pigment[i] = tone * (0.93 - 0.09 * sediment);
+    pigment[i + 1] = tone * (0.97 - 0.12 * sediment);
+    pigment[i + 2] = tone * (1.015 - 0.16 * sediment);
     // Speckled thermoplastic fragments follow the same cracks as the road.
     const depth = Math.min(1, crack + Math.max(0, grit) * 0.7 + (wear > 0.93 ? 0.64 : 0));
     paint[i] = paint[i + 1] = paint[i + 2] = 236 - 142 * depth - 27 * wear;

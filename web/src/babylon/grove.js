@@ -66,7 +66,9 @@ function foliage(data, spray, near) {
     p[j + 1] += 0.1 * bud - 0.11 * r * r - 0.27 * (x * (p[j] - x) + z * (p[j + 2] - z));
     constrain(j);
     const tip = 0.5 + 0.5 * p[j + 1];
-    const light = 0.75 + 0.23 * tip + 0.11 * r + 0.08 * bud;
+    // Shield inner sprays without flattening the sunlit perimeter.
+    const exposure = Math.min(1, 0.75 * r + 0.65 * tip);
+    const light = 0.51 + 0.36 * tip + 0.31 * exposure + 0.095 * bud;
     col[i * 4] *= light * (1.04 + 0.21 * tip);
     col[i * 4 + 1] *= light;
     col[i * 4 + 2] *= light * (1.12 - 0.07 * tip);
@@ -189,7 +191,10 @@ function finish(source, scene, texture, near) {
     mat.albedoTexture.hasAlpha = true;
     mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
     mat.alphaCutOff = near ? m.alphaTest : 0.28;
-    mat.metallicF0Factor = 0.56;
+    mat.metallicF0Factor = 0.46;
+    mat.twoSidedLighting = true;
+    // Balance the diffuse tint of both sides of the leaf cards.
+    mat.albedoColor.multiplyInPlace(new Color3(1.11, 1.21, 1.06));
   }
   if (source.name === 'palm-trunks') mat.albedoTexture.vScale = m.map.repeat.y;
   if (source.name === 'tree-trunks' && near && m.normalMap) {
@@ -257,13 +262,23 @@ function batch(scene, source, texture, near, phase) {
 
 export function grove(scene, pilot, texture) {
   const batches = [];
+  pilot.crowns = pilot.instances.filter((m) => m.name === 'tree-crowns');
   const add = (src, near = true) => batches.push(batch(scene, src, texture, near, batches.length * 2.4));
   for (const src of pilot.instances) {
     if (src.name.startsWith('tree-') && src.count) add(src, src.userData.instanceLOD.near);
   }
   for (const src of buildPalms(pilot.palms)) {
     add(src);
-    if (src.name === 'palm-crowns') add(src, false);
+    if (src.name === 'palm-crowns') {
+      add(src, false);
+      // Only retain the source transforms for the two district fields.
+      pilot.crowns.push({
+        name: src.name,
+        userData: {},
+        count: src.count,
+        instanceMatrix: src.instanceMatrix,
+      });
+    }
   }
   return batches;
 }
