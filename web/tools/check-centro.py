@@ -9,6 +9,12 @@ from playwright.sync_api import sync_playwright
 from visual import serve
 
 
+def rendered_model(page):
+    # Let the viewer finish its queued render and the browser composite the new frame.
+    page.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))")
+    return page.locator("canvas").screenshot(style="#tools, .hint { visibility: hidden !important }")
+
+
 def check(browser, base, mobile):
     page = browser.new_page(viewport={"width": 390 if mobile else 1280, "height": 920},
                             has_touch=mobile, is_mobile=mobile)
@@ -63,10 +69,10 @@ def check(browser, base, mobile):
     assert "13 %" in metric and "1,24 m" in metric
     if os.getenv("CENTRO_SHOTS"):
         page.screenshot(path=f"{os.environ['CENTRO_SHOTS']}/centro653-{mobile}.png", full_page=True)
-    with_overlay = page.locator("#view").screenshot()
+    with_overlay = rendered_model(page)
     page.locator("#show").uncheck()
-    assert with_overlay != page.locator("#view").screenshot()
-    proposed = page.locator("canvas").screenshot()
+    proposed = rendered_model(page)
+    assert with_overlay != proposed
     assert page.locator("#votes .pair").count() == 2
     assert page.locator("#edits").inner_text() == "1"
     page.locator("#original").click()
@@ -75,9 +81,9 @@ def check(browser, base, mobile):
     assert page.locator("#pick").input_value() == "3"
     assert page.locator("#count").inner_text() == "6.224 triángulos"
     assert page.locator("#edits").inner_text() == "0"
-    assert proposed != page.locator("canvas").screenshot()
+    assert proposed != rendered_model(page)
     page.locator("#updated").click()
-    assert proposed == page.locator("canvas").screenshot()
+    assert proposed == rendered_model(page)
     page.locator("#show").check()
     for i, expected in enumerate(["1.988", "1.988", "1.402", "6.232", "6.232", "2.014", "2.014", "1.026"]):
         page.select_option("#pick", index=i)
