@@ -8,6 +8,7 @@ import numpy as np
 from shapely import box
 
 import regional_adaptive_diagnostics as diagnostics
+import regional_adaptive_gaps as gaps
 import regional_adaptive_comparison as comparison
 import regional_adaptive_controls as controls
 import regional_adaptive_partners as partners
@@ -27,19 +28,30 @@ def split(bounds):
     return ((w,s,x,y), (x,s,e,y), (w,y,x,n), (x,y,e,n))
 
 
-def inventory(bounds, token, budget, depth=4):
+def inventory(bounds, token, budget, depth=4, windows=None):
     """Traverse saturated leaves breadth first. Keep parent results even on exhaustion."""
-    require(1 <= budget <= 128 and 0 <= depth <= 5, "Invalid inventory limits")
-    queue = deque([(survey.INVERSE.transform_bounds(*bounds), 0)])
+    require(1 <= budget <= 128 and 0 <= depth <= gaps.MAX_DEPTH, "Invalid inventory limits")
+    root = survey.INVERSE.transform_bounds(*bounds)
+    queue = deque()
+    if windows is not None:
+        require(windows, "Empty inventory frontier")
+        gaps.validate_paths(windows, len(windows), depth)
+    for path in windows or [""]:
+        window = root
+        for digit in path:
+            window = split(window)[int(digit)]
+        queue.append((window, path))
+    saturated = []
     images, depths = {}, Counter()
-    pages = duplicates = unresolved = subdivided = 0
+    pages = duplicates = subdivided = 0
     while queue and pages < budget:
-        window, level = queue.popleft()
+        window, path = queue.popleft()
+        level = len(path)
         depths[level] += 1
         url = survey.GRAPH+"images?"+urlencode({"fields": survey.FIELDS, "limit": 200,
                                                 "bbox": ",".join(map(str, window))})
         visited = set()
-        for _ in range(3):
+        for _ in range(8 if windows and level == depth else 3):
             if url in visited or pages == budget:
                 break
             visited.add(url)
@@ -57,13 +69,15 @@ def inventory(bounds, token, budget, depth=4):
                 break
         if url or len(rows) >= 200:
             if level == depth:
-                unresolved += 1
+                saturated.append(path)
             else:
                 subdivided += 1
-                queue.extend((child, level+1) for child in split(window))
-    unresolved += len(queue)
+                queue.extend((child, path+str(i)) for i, child in enumerate(split(window)))
+    # Keep untouched siblings ahead of leaves that exhausted the depth cap.
+    frontier = [path for _, path in queue] + saturated
     return images, {"pages": pages, "subdivisions": subdivided, "maxDepth": max(depths),
-                    "unresolved": unresolved, "duplicates": duplicates, "uniqueImages": len(images)}
+                    "unresolved": len(frontier), "frontier": frontier,
+                    "duplicates": duplicates, "uniqueImages": len(images)}
 
 
 def material_vote(sample):
@@ -152,14 +166,23 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     old = {w["wallId"]: w for w in prior}
     checks = {k: old[wid] for k, wid in focus.items() if wid in old}
     policy = plan.get("search", {}).get(sid, {"pages": plan["pageLimit"], "depth": 4})
-    images, coverage = inventory(bounds, token, policy["pages"], policy["depth"])
+    images, coverage = inventory(bounds, token, policy["pages"], policy["depth"], policy.get("windows"))
+    if policy.get("windows") and policy["windows"] != list("0123"):
+        coverage["partialScope"] = True
     trace = diagnostics.Trace()
-    screen = selection.Screen(images, terrain, scene, blockers) if policy.get("preflight") else None
+    screen = (selection.Screen(images, terrain, scene, blockers, recovery=bool(policy.get("recovery")))
+              if policy.get("preflight") else None)
     visible_missing = {}
+    missed = {} if policy.get("recovery") and screen is not None else None
     keys, paired = revisit.select(images, excluded, nearby, (indices, a[indices], b[indices], normals[indices]),
                                   scene[-1], plan.get("initialLimit", plan["photoLimit"]), checks, policy.get("retry", False), trace,
                                   priority=policy.get("priority", ()), prefer_support=True, preflight=screen,
-                                  missing_views=visible_missing)
+                                  missing_views=visible_missing, missed=missed)
+    if missed is not None:
+        original = set(keys)
+        keys, gained, tests = selection.rescue_pairs(screen, missed, visible_missing, trace, keys,
+                                                     focus.keys() - checks.keys(), plan["initialLimit"])
+        paired += gained
     trace.photos["notSelected"] = len(trace.positions)-len(keys)
     paired_colors = comparison.Comparison(focus, checks)
     frames = {}
@@ -288,6 +311,10 @@ def scan(root, tiles, owners, sid, plan, token, prior, targets, excluded, fronts
     stats["diagnostics"]["photometry"] = dict(paired_colors.light)
     if screen is not None:
         stats["diagnostics"]["preflight"] = screening
+    if missed is not None:
+        added = set(keys) - original
+        stats["diagnostics"]["rescue"] = dict(tested=tests, extraPairs=gained, selected=len(added),
+                                              analyzedIds=sorted(added & set(analyzed)))
     if policy.get("priority"):
         stats["diagnostics"]["allocation"] = trace.allocation
         stats["diagnostics"]["priority"] = {**trace.priority, "expedite": policy["expedite"]}

@@ -1,4 +1,4 @@
-"""Manual metadata-only audit for empty adaptive searches. Never fetch assets."""
+"""Metadata-only audit for adaptive imagery gaps. Never fetch assets."""
 import argparse
 from collections import Counter
 from datetime import datetime, timezone
@@ -97,16 +97,22 @@ def audit(sid):
     return report
 
 
+def candidates(report):
+    if report.get("kind") == "photo-gaps":
+        return [row["sector"] for row in report["sectors"] if row["reviewSources"]]
+    return sorted(set(report["review"]["noSelections"]))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--details", type=Path, required=True)
+    parser.add_argument("--details", type=Path, required=True, help="Sealed gaps.json or legacy details.json")
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     details = read(args.details)
     revision = details.pop("revision")
     require(revision == digest(encoded(details)), "Damaged survey details")
-    gaps = sorted(set(details["review"]["noSelections"]))
+    gaps = candidates(details)
     require(0 <= args.offset < len(gaps), "No empty sectors at this offset")
     rows = {sid:audit(sid) for sid in gaps[args.offset:args.offset+12]}
     args.out.write_bytes(encoded({"survey":revision, "checkedUTC":datetime.now(timezone.utc).isoformat(),

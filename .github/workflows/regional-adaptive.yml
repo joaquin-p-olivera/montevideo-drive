@@ -21,11 +21,11 @@ on:
         required: true
       input_run:
         description: Latest complete index and measurements
-        default: '50822452040'
+        default: '50832926428'
         required: true
       first:
-        description: Use next to continue, or a batch number to start a fresh queue
-        default: next
+        description: Use recover after a complete cycle, next to continue or a number to restart
+        default: recover
       count:
         description: Number of consecutive batches or all for the entire remaining queue
         default: '1'
@@ -60,9 +60,9 @@ env:
   OPENBLAS_NUM_THREADS: '1'
   BASELINE: ${{ inputs.baseline_run || '49711799667' }}
   REVISION: ${{ inputs.revision || 'adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab' }}
-  INDEX_RUN: ${{ inputs.input_run || '50822452040' }}
-  PRIOR: ${{ inputs.input_run || '50822452040' }}
-  FIRST: ${{ inputs.first || 'next' }}
+  INDEX_RUN: ${{ inputs.input_run || '50832926428' }}
+  PRIOR: ${{ inputs.input_run || '50832926428' }}
+  FIRST: ${{ inputs.first || 'recover' }}
   COUNT: ${{ github.event_name == 'pull_request' && 'all' || inputs.count || '1' }}
   LIMIT: ${{ inputs.limit || '24' }}
   PARTNERS: ${{ inputs.partners || '4' }}
@@ -97,6 +97,9 @@ jobs:
             python -m unittest discover -s "pipeline/$suite"
           done
           bash pipeline/adaptive_survey.sh plan
+          if [[ -f data/out/gaps.json ]]; then
+            jq .summary data/out/gaps.json >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [[ -d data/expected ]]; then
             cmp data/expected/queue.json data/out/queue.json
             cmp data/expected/selection.json data/out/selection.json
@@ -116,6 +119,7 @@ jobs:
           path: |
             data/out/queue.json
             data/out/selection.json
+            data/out/gaps.*
           overwrite: true
   survey:
     needs: plan
@@ -219,6 +223,7 @@ jobs:
             data/out/index
             data/out/campaign.json
             data/out/campaign.md
+            data/out/gaps.*
             data/out/details.json
             data/out/comparison.json
             data/out/comparison.csv

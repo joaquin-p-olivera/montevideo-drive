@@ -93,9 +93,24 @@ def validate(part, expected, total, policy=None, limit=48):
     photos, missing, checks = (data[k] for k in ("photos", "missing", "checks"))
     photometry.validate(data.get("photometry"), report["analyzed"])
     priority = (policy or {}).get("priority", [])
+    rescue = bool((policy or {}).get("recovery") and (policy or {}).get("preflight"))
+    require(("rescue" in data) == rescue, "Missing or unexpected recovery diagnostics")
+    if rescue:
+        stats = data["rescue"]
+        ids = stats["analyzedIds"]
+        require(stats.keys() == {"tested", "extraPairs", "selected", "analyzedIds"}
+                and all(type(stats[k]) is int for k in ("tested", "extraPairs", "selected"))
+                and 0 <= stats["tested"] <= selection.MAX_PREVIEWS
+                and 0 <= stats["extraPairs"] <= min(initial["pairedTargets"], total-len(expected), stats["tested"]//2)
+                and 0 <= len(ids) <= stats["selected"] <= min(2*stats["extraPairs"], initial["selected"], limit)
+                and bool(stats["extraPairs"]) == bool(stats["selected"])
+                and ids == sorted(set(ids)) and set(ids) <= part["comparison"]["frames"].keys()
+                and set(ids).isdisjoint(data["preflight"]["analyzedIds"])
+                and stats["selected"]-len(ids) <= photos.get("skipped", 0),
+                "Invalid recovery preview diagnostics")
     require(("preflight" in data) == bool((policy or {}).get("preflight")), "Missing or unexpected preflight")
     if "preflight" in data:
-        selection.validate(initial, limit)
+        selection.validate(initial, limit, recovery=rescue)
     require(("priority" in data) == bool(priority), "Missing or unexpected priority diagnostics")
     require(("allocation" in data) == bool(priority), "Missing or unexpected allocation diagnostics")
     if priority:
@@ -132,6 +147,11 @@ def aggregate(reports, policies=None):
         if "preflight" in data:
             counts = {k: v for k, v in data["preflight"].items() if k != "analyzedIds"}
             result.setdefault("preflight", Counter()).update(counts)
+        if "rescue" in data:
+            stats = data["rescue"]
+            result.setdefault("rescue", Counter()).update(dict(
+                tested=stats["tested"], extraPairs=stats["extraPairs"], selected=stats["selected"],
+                analyzed=len(stats["analyzedIds"])))
         if "priority" in data:
             exchange.summarize(result.setdefault("allocation", {}), data["allocation"])
             priority = policies[report["tile"]]["priority"]
