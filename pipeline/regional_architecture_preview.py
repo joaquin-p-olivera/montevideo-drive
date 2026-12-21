@@ -7,9 +7,10 @@ import logging
 from pathlib import Path
 import tempfile
 
+import regional_architecture_geometry as geometry
 import regional_architecture_model as clip
+import regional_architecture_views as recovery
 import regional_facade_ai as ai
-import regional_facade_ai_fit as fitting
 import regional_archive
 import regional_completion
 import regional_facades
@@ -33,27 +34,41 @@ def validate(report, queue, index):
     index_of(job["tile"])
     require(report["tile"] == job["tile"] and report["walls"].keys() == {w["wallId"] for w in job["walls"]},
             "Wrong batch")
+    expansion = report.get("recovery", dict(budget=0, inventory={}))
+    budget, inventory = expansion["budget"], expansion["inventory"]
+    indexed = recovery.scheduled(job)
+    require(type(budget) is int and len(inventory) <= budget <= recovery.MAX_EXTRA
+            and not inventory.keys() & indexed.keys()
+            and all(key.isascii() and key.isdigit() and recovery.anchored(date.fromisoformat(day), indexed)
+                    for key, day in inventory.items()), "Invalid complementary inventory")
     for target in job["walls"]:
         record = report["walls"][target["wallId"]]
         views = {v["imageId"]:v for v in record["views"]}
-        require(record["buildingId"] == target["buildingId"] and len(views) == len(record["views"])
-                and all(target["sources"].get(k) == v["date"] and 0 <= v["coverage"] <= 1
+        allowed = {**indexed, **inventory} if budget else target["sources"]
+        require(len(views) <= (recovery.MAX_VIEWS if budget else 3)
+                and record["buildingId"] == target["buildingId"] and len(views) == len(record["views"])
+                and all(k in allowed and allowed[k] == v["date"] and .5 <= v["coverage"] <= 1
+                        and recovery.anchored(date.fromisoformat(v["date"]), target["sources"])
                         and v["classification"] == clip.rank(v["classification"]["scores"])
                         for k,v in views.items()), "Unknown photo evidence")
         for vote in record["details"] + ([record] if record["status"] == "candidate" else []):
             ids = vote["imageIds"]
             require(len(ids) == len(set(ids)) == 2 and set(ids) <= views.keys()
+                    and set(ids).intersection(target["sources"])
                     and 2 <= vote["baselineM"] <= 90.001, "Invalid camera pair")
             days = [views[k]["date"] for k in ids]
             require(abs((date.fromisoformat(days[0])-date.fromisoformat(days[1])).days) <= 90,
                     "Inconsistent capture dates")
             if vote is not record:
-                require(vote["dates"] == days and vote["status"] == "candidate"
+                require(record["status"] in ("candidate", "conflict", "uncertain")
+                        and vote["dates"] == days and vote["status"] == "candidate"
+                        and all(views[k]["localized"] > 0 for k in ids)
                         and vote["kind"] in ai.LIMITS and ai.plausible(vote["kind"], vote["rectM"])
                         and ai.MIN_SCORE[vote["kind"]] <= vote["minScore"] <= 1 and .45 <= vote["iou"] <= 1
-                        and .50 <= vote["sharedCoverage"] <= 1, "Invalid detail support")
+                        and .50 <= vote["sharedCoverage"] <= min(views[k]["coverage"] for k in ids),
+                        "Invalid detail support")
                 continue
-            require(.50 <= vote["overlap"] <= 1 and vote["family"] is not None
+            require(set(ids) <= target["sources"].keys() and .50 <= vote["overlap"] <= 1 and vote["family"] is not None
                     and all(views[k]["coverage"] >= .70 and views[k]["classification"]["family"] == vote["family"]
                             for k in ids)
                     and all(v["classification"]["family"] in (None, vote["family"]) for v in views.values()),
@@ -111,14 +126,12 @@ def decorate(tiles, plans, report):
             require(record["buildingId"] == wall["buildingId"], "Mismatched building")
             wall["photoReview"] = []
             for detail in record["details"]:
-                # Only windows have sufficient localization support in the local controls.
-                action = "review"
-                if detail["kind"] == "window" and record["status"] != "conflict":
-                    _, _, width, height = detail["rectM"]
-                    if width >= .7 and height >= 1:
-                        action = fitting.fit(wall, detail)
-                actions[detail["kind"]+"-"+action] += 1
-                wall["photoReview"].append(dict(detail, action=action))
+                if record["status"] == "conflict" or decisions[wall["buildingId"]]["action"] == "conflict":
+                    review = dict(detail, action="review", reason="family-conflict")
+                else:
+                    review = geometry.review(wall, detail, record["details"])
+                actions[detail["kind"]+"-"+review["action"]] += 1
+                wall["photoReview"].append(review)
     return dict(stats=stats, familyReview=decisions, detailActions=actions)
 
 
