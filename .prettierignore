@@ -1,0 +1,3 @@
+**/target/
+# Legacy Three.js capture hooks patch exact source strings in this entry point.
+web/src/main.js
