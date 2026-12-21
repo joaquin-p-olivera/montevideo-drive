@@ -23,3 +23,26 @@ test('remember graphics only, validate settings, tolerate blocked storage', () =
   persist(blocked, defaults);
   assert.deepEqual(preferences(blocked), defaults);
 });
+
+test('adaptive resolution respects sustained load, pauses and the configured ceiling', async () => {
+  const { adaptiveScale } = await import('../../src/babylon/cadence.js');
+  const s = adaptiveScale();
+  function run(seconds, fps) {
+    for (let i = 0; i < seconds * fps; i++) s.update(1 / fps, 30);
+  }
+  run(5, 30);
+  assert.equal(s.ratio, 1);
+  s.update(2, 30);
+  run(1, 20);
+  assert.equal(s.ratio, 1);
+  run(2, 20);
+  assert.equal(s.ratio, 0.9);
+  run(12, 15);
+  assert.equal(s.ratio, 0.7);
+  run(5, 30);
+  assert.equal(s.ratio, 0.7);
+  run(6, 30);
+  assert.equal(s.ratio, 0.8);
+  s.reset();
+  assert.equal(s.ratio, 1);
+});

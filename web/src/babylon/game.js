@@ -1,5 +1,5 @@
 import { buceo } from './pilot.js';
-import { cadence } from './cadence.js';
+import { adaptiveScale, cadence } from './cadence.js';
 import { driveSize } from './preferences.js';
 import { profiles } from './profiles.js';
 import { vehicles } from './vehicles.js';
@@ -11,6 +11,8 @@ const effects = {
   ao: 'Oclusión',
   bounce: 'Rebote solar',
   aa: 'Antialiasing',
+  sharp: 'Nitidez',
+  adaptive: 'Resolución dinámica',
   bloom: 'Bloom',
   shadows: 'Sombras',
   graded: 'Color',
@@ -45,8 +47,14 @@ export async function startGame() {
       ? 'Partida guardada en este navegador.'
       : 'No se pudo guardar la partida.';
   }
+  const scale = adaptiveScale();
   function resize() {
-    engine.resolution(true, ...driveSize(world.clientWidth, world.clientHeight, session.height));
+    engine.resolution(
+      true,
+      ...driveSize(world.clientWidth, world.clientHeight, session.height).map((n) =>
+        Math.max(1, Math.round(n * scale.ratio))
+      )
+    );
   }
   function present() {
     engine.setPose(explore.pose());
@@ -114,6 +122,7 @@ export async function startGame() {
       return;
     }
     const dt = last === undefined ? 0 : Math.min(0.1, (now - last) / 1000);
+    if (settings.adaptive && scale.update((now - last) / 1000, session.cap)) resize();
     last = now;
     advance(dt);
     present();
@@ -202,11 +211,14 @@ export async function startGame() {
     location.replace(url);
   });
   select('resolution', [], session.height, (v) => {
+    scale.reset();
     session.height = +v;
     resize();
   });
   select('cap', [], session.cap, (v) => {
     session.cap = +v;
+    scale.reset();
+    resize();
   });
   select('weather', [], settings.storm ? 'rain' : session.weather, (v) => {
     settings.storm = v === 'rain';
@@ -223,7 +235,10 @@ export async function startGame() {
       settings[key] = !settings[key];
       button.ariaPressed = String(settings[key]);
       if (key === 'planar') engine.planar(settings.planar);
-      else engine.style(settings);
+      else if (key === 'adaptive') {
+        scale.reset();
+        resize();
+      } else engine.style(settings);
       session.remember();
       present();
     };
