@@ -87,4 +87,6 @@ test('fragmented upper bays use a continuous grid, preserve the parapet and stay
   for(const split of [[[a,b1,c],[a,c,d]],[[a,b1,d],[b1,c,d]]])
     assert.ok(Math.abs(area(split)-expected)<1e-6);
   assert.equal(area([[a,a,b1]]),0);
+  assert.equal(area([[a,[1,0,14,1],d]]),0);
+  assert.equal(area([[[0,0,10,0],[3.3,0,10,3.3],[0,0,9.3,0]]]),0);
 });

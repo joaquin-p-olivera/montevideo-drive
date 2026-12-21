@@ -30,6 +30,10 @@ export function upperPanes(triangle,building,front,emit){
   const minZ=Math.min(a[2],b[2],c[2]),maxZ=Math.max(a[2],b[2],c[2]);
   const first=base+gh,top=base+height-.9;
   if(maxZ<=first||minZ>=top)return 0;
+  // Narrow returns, downstands and parapet fragments cannot host a
+  // window. Keep them solid instead of producing tiny slices of glass.
+  const span=Math.max(a[3],b[3],c[3])-Math.min(a[3],b[3],c[3]);
+  if(span<1.2||maxZ-minZ<1.1)return 0;
   const nx=(b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1]);
   const ny=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);
   const norm=Math.hypot(nx,ny);
