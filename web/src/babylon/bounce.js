@@ -3,6 +3,7 @@ import { MaterialPluginBase, RawTexture, ShaderLanguage, Texture } from '@babylo
 import { streetIrradiance } from '../street-irradiance.js';
 import { lampHeads } from '../props.js';
 import { lampProfile, lampLevel } from '../lamplight.js';
+import { shopSpill } from '../shop-spill.js';
 import { solar } from './solar.js';
 
 const receivers = new Set([
@@ -28,7 +29,7 @@ export function groundCoords(group, ground) {
   }
 }
 
-export function streetPools(heads, { nx, ny, w, h, cell }) {
+export function streetPools(heads, { nx, ny, w, h, cell }, openings = []) {
   const direct = new Float32Array(nx * ny),
     scattered = new Float32Array(nx * ny);
   for (const [x, y] of heads) {
@@ -45,9 +46,17 @@ export function streetPools(heads, { nx, ny, w, h, cell }) {
     }
   }
   const out = new Uint8Array(nx * ny * 4);
+  // Reuse the WebGL aperture projection. Its warm and cool channels
+  // are temporary, so no extra map or draw is needed at night.
+  shopSpill(out, nx, ny, w, h, openings);
   for (let i = 0; i < nx * ny; i++) {
     const t = Math.min(240, lampLevel(direct[i], scattered[i]));
-    out.set([t, t * 0.776, t * 0.51, 255], 4 * i);
+    const warm = out[4 * i + 2],
+      cool = out[4 * i + 3];
+    out[4 * i] = Math.min(255, t + 0.94 * warm + 0.73 * cool);
+    out[4 * i + 1] = Math.min(255, 0.81 * t + 0.75 * warm + 0.82 * cool);
+    out[4 * i + 2] = Math.min(255, 0.59 * t + 0.49 * warm + 0.97 * cool);
+    out[4 * i + 3] = 255;
   }
   return out;
 }
@@ -75,7 +84,7 @@ export function indirect(scene, pilot, materials) {
     return tex;
   }
   const day = map(bounce.map.image.data, 'Street bounce');
-  const lamps = streetPools(heads, ground);
+  const lamps = streetPools(heads, ground, pilot.shopOpenings);
   for (let i = 3; i < lamps.length; i += 4) lamps[i] = bounce.map.image.data[i];
   const night = map(lamps, 'Municipal luminaires');
   const bytes = new Uint8Array(lamps.length);
@@ -104,7 +113,7 @@ export function indirect(scene, pilot, materials) {
     }
     walls.gain = dark ? 0.28 : enabled ? 0.39 : 0;
     const tex = dark ? night : day;
-    tex.level = dark ? 0.125 : enabled ? 0.064 : 0;
+    tex.level = dark ? 0.185 : enabled ? 0.064 : 0;
     for (const mat of surfaces) mat.lightmapTexture = tex;
   }
   return { set, heads };

@@ -91,7 +91,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       windows.push([
         mat,
         mat.emissiveColor.clone(),
-        kind === 'tower' ? 0.55 : kind === 'residential-pane' ? 0.15 : 0.76,
+        kind === 'tower' ? 0.55 : kind === 'residential-pane' ? 0.15 : kind === 'shop-recess' ? 1.42 : 0.76,
       ]);
     }
   }
