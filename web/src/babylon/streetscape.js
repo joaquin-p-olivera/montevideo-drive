@@ -1,3 +1,4 @@
+import {buildBusStops} from '../busstops.js';
 import {buildFurniture,buildMedians} from '../furniture.js';
 import {buildRoadSigns,resolveSigns} from '../road-signs.js';
 import {buildBalconies} from '../world.js';
@@ -41,12 +42,19 @@ export function streetLayers(props,ground){
     if(mesh.name==='road-signs'||mesh.name==='stop-plates'||mesh.name==='street-name-plates')
       mesh.userData.surface=mesh.name;
   }
+  const stops=buildBusStops(props.stops);
+  for(const mesh of stops.meshes){
+    if(mesh.material.transparent)mesh.userData.surface='shelter-pane';
+    else if(mesh.material.emissiveMap)mesh.userData.surface='shelter-display';
+    parts.push(mesh);
+  }
   if(props.medians?.length){
     const median=buildMedians(props.medians,ground);
     median.userData.surface='median';
     parts.push(median);
   }
   return {parts,stats:{
+    busStops:props.stops.length,containers:props.containers.length,
     reviewedPosts:posts.length,stopSigns:furniture.stops.length,medians:props.medians?.length??0,
     streetPlates:parts.find(m=>m.name==='street-name-plates')?.count??0
   }};

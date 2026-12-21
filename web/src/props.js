@@ -588,18 +588,22 @@ export function buildParkedCars(cars, models, stops = [], ground, parked) {
   return meshes;
 }
 
-export function buildProps(props, ground, models = {}, signals = [], detail) {
-  const lamps = buildLamps(props.lamps, ground);
-  const container = buildBoxes(props.containers, containerGeometry(),
+export function buildContainers(items) {
+  const container = buildBoxes(items, containerGeometry(),
     new THREE.MeshStandardMaterial({vertexColors:true, roughness:.64, metalness:.31}));
   container.name = 'street-containers';
+  return [container, distant(container, containerGeometry(false))];
+}
+
+export function buildProps(props, ground, models = {}, signals = [], detail) {
+  const lamps = buildLamps(props.lamps, ground);
   const stops = buildBusStops(props.stops);
   const parked = [];
   const meshes = [
     ...buildTrees(pruneTrees(props.trees, signals), props.species,detail),
     ...lamps.meshes,
     ...buildParkedCars(orientParked(props.cars,props.network || []), models, props.stops, ground, parked),
-    container, distant(container, containerGeometry(false)),
+    ...buildContainers(props.containers),
     ...stops.meshes,
   ];
   console.info('[props] trees', props.trees.length, '(before pruning)', 'lamps', props.lamps.length, 'cars', props.cars.length);

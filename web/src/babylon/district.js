@@ -20,7 +20,7 @@ import {roadSampler,wheelPose} from '../wheel-contact.js';
 import {unpackCar} from '../coachwork.js';
 import {buildCables,buildFurniture} from '../furniture.js';
 import {TrafficLights} from '../traffic.js';
-import {buildLamps,buildTrees,pruneTrees} from '../props.js';
+import {buildContainers,buildLamps,buildTrees,pruneTrees} from '../props.js';
 import {buildingLayers,streetLayers} from './streetscape.js';
 import {distantCity} from './horizon.js';
 import {clouds} from './clouds.js';
@@ -336,6 +336,7 @@ export async function district(enhanced=false,pilot=null){
   const parts=[...details,...signals.meshes,...buildLamps(props.lamps,ground).meshes,...(streets?.parts??buildFurniture(props.furniture)),...trees,...context];
   if(pilot){
     Object.assign(pilot,{city,ground,props,signals,instances:[]});
+    if(integral)pilot.instances.push(...buildContainers(props.containers));
     for(const mesh of parts){
       if(mesh.name.startsWith('More Buceo ')||trees.includes(mesh))pilot.instances.push(mesh);
     }
