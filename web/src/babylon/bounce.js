@@ -2,7 +2,7 @@ import {RawTexture, Texture} from '@babylonjs/core';
 import {streetIrradiance} from '../street-irradiance.js';
 import {lampHeads} from '../props.js';
 import {lampProfile,lampLevel} from '../lamplight.js';
-import {sun} from './look.js';
+import {solar} from './solar.js';
 
 const receivers=new Set(['road','road_concrete','sidewalk','promenade','beach-path','curb','mark','ground']);
 
@@ -42,7 +42,7 @@ export function indirect(scene,pilot,materials){
   const {ground,props,instances,city}=pilot;
   const {nx,ny}=ground;
   const bounce=streetIrradiance(ground,instances,city);
-  bounce.update({x:sun[0],y:sun[1],z:sun[2]});
+  let lastQuarter;
   const heads=lampHeads(props.lamps,ground);
   function map(bytes,name){
     const tex=RawTexture.CreateRGBATexture(bytes,nx,ny,scene,false,false,Texture.BILINEAR_SAMPLINGMODE);
@@ -55,9 +55,18 @@ export function indirect(scene,pilot,materials){
   const day=map(bounce.map.image.data,'Street bounce');
   const night=map(streetPools(heads,ground),'Municipal luminaires');
   const surfaces=[...receivers].map(k=>materials.get(k)).filter(Boolean);
-  function set(dark,enabled){
+  function set(dark,enabled,hour){
+    // The exported field uses a sun vector pointing out of the scene.
+    // Only rebuild it on a clock change, never on the frame loop.
+    const quarter=Math.round(hour*4);
+    if(!dark&&enabled&&quarter!==lastQuarter){
+      const [x,y,z]=solar(quarter/4).direction;
+      bounce.update({x:-x,y:-y,z:-z});
+      day.update(bounce.map.image.data);
+      lastQuarter=quarter;
+    }
     const tex=dark?night:day;
-    tex.level=dark?.10:enabled?.038:0;
+    tex.level=dark?.125:enabled?.064:0;
     for(const mat of surfaces)mat.lightmapTexture=tex;
   }
   return {set,heads};
