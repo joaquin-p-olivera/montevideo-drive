@@ -51,18 +51,18 @@ export function finishFacade(mat,kind,texture,image){
     mat.albedoColor.set(1.48,1.44,1.39);
     mat.roughness=.86;
   }else if(kind==='tower'){
-    mat.roughness=.57;
+    mat.roughness=.43;
     mat.metallic=.09;
     mat.albedoColor.set(1.08,1.07,1.06);
   }else if(kind==='window'||kind==='residential-pane'){
     // Broad rather than point-like glints on the terrace doors.
-    mat.roughness=.265;
-    mat.metallic=.26;
-    mat.specularIntensity=.65;
-    mat.environmentIntensity=.89;
-    if(kind==='residential-pane')mat.albedoColor.set(1.04,1.07,1.1);
+    mat.roughness=.205;
+    mat.metallic=.17;
+    mat.specularIntensity=.79;
+    mat.environmentIntensity=1.05;
+    if(kind==='residential-pane')mat.albedoColor.set(1.18,1.23,1.31);
   }else if(kind==='shop-glass'){
-    mat.alpha=.26;
+    mat.alpha=.32;
     mat.roughness=.135;
     mat.metallic=.36;
   }else if(kind==='shop-recess'){
@@ -71,7 +71,7 @@ export function finishFacade(mat,kind,texture,image){
     mat.roughness=.8;
     mat.metallic=0;
     mat.emissiveTexture=mat.albedoTexture;
-    mat.emissiveColor.set(.27,.26,.24);
+    mat.emissiveColor.set(.33,.32,.30);
     mat.directIntensity=.57;
   }
 }

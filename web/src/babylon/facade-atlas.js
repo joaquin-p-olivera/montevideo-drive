@@ -55,7 +55,13 @@ export function residenceSheet(){
       box('#5f5e59',0,y+9,512,2);
     }
     fade(0,drop,512,38,'#0e0d0ce5','#17141100');
-    fade(0,0,512,467,'#000408a8','#07112316');
+    fade(0,0,512,467,'#00040891','#07112316');
+    // Seal shadows and a secondary reflection sit inside the mullions.
+    fade(0,0,512,92,'#08121cc9','#11192300');
+    for(const x of [18,260]){
+      fade(x,0,32,512,'#030a1782','#18212e00',true);
+      fade(x,462,235,37,'#08111700','#07101e99');
+    }
     for(const x of [1,245,493]){
       box('#282d31',x,0,19,512);
       box('#8b928c',x+1,0,3,512);

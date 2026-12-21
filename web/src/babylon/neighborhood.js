@@ -39,7 +39,12 @@ function facadeStreams(add,integral){
     for(const [x,y,z,u,v] of vertices){
       xyz.push(x,z,-y);
       uv.push(u,v);
-      rgb.push(shade.r,shade.g,shade.b);
+      // Stone and bay UVs use the building datum. Darken at the foot
+      // of each wall without projecting a continuous band across slopes.
+      const masonry=integral&&(kind==='brick'||kind==='plaster'||kind==='wall');
+      const damp=masonry?Math.max(0,Math.min(1,1-v*2.2)):0;
+      const value=1-damp*(.21+.06*Math.cos(3*u));
+      rgb.push(shade.r*value,shade.g*value,shade.b*value);
     }
     index.push(i,i+1,i+2);
     if(vertices.length===4)index.push(i,i+2,i+3);
@@ -87,7 +92,7 @@ function bays(face,kind,tint,b,left,right,start,end,front,distance,integral,acce
   const vertex=(s,h,d=0)=>[x+dx*s-dy*d,y+dy*s+dx*d,h,(u+(U-u)*s/length)/pitch,(h-base)/pitch];
   const rect=(mat,col,s,t,z,h,d=0)=>face(mat,col,vertex(s,z,d),vertex(s,h,d),vertex(t,h,d),vertex(t,z,d));
   const opening=(s,t,z,h,glass,detail,cell)=>{
-    const depth=detail?-.135:-.07;
+    const depth=integral?(detail?-.195:-.105):(detail?-.135:-.07);
     if(integral){
       const at=(u,v)=>paneVertex(vertex(s+(t-s)*u,z+(h-z)*v,depth),cell,u,v);
       face('residential-pane',windowTint,at(0,0),at(0,1),at(1,1),at(1,0));
@@ -102,7 +107,13 @@ function bays(face,kind,tint,b,left,right,start,end,front,distance,integral,acce
     const mid=(s+t)*.5;
     rect('trim',frame,mid-.028,mid+.028,z,h,depth+.045);
     rect('trim',frame,s,t,h-.075,h,depth+.065);
-    const lip=.105;
+    if(integral){
+      // Set both vertical stiles ahead of the glazing but inside the reveal.
+      const frameDepth=depth+.048;
+      rect('trim',frame,s,s+.044,z,h,frameDepth);
+      rect('trim',frame,t-.044,t,z,h,frameDepth);
+    }
+    const lip=integral?.135:.105;
     face('trim',limestone,vertex(s,z),vertex(t,z),vertex(t,z,lip),vertex(s,z,lip));
     rect('trim',limestone,s,t,z-.08,z,lip);
   };
