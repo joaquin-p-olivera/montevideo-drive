@@ -26,10 +26,10 @@ export class Dunes extends MaterialPluginBase {
         let grains=textureSample(albedoSampler,albedoSamplerSampler,vec2f(
           dot(beachP,vec2f(.093,.072)),dot(beachP,vec2f(-.072,.093)))).rgb;
         let blades=textureSample(duneGrass,duneGrassSampler,beachP*.31).rgb;
-        let patch=textureSample(duneGrass,duneGrassSampler,vec2f(
+        let dunePatch=textureSample(duneGrass,duneGrassSampler,vec2f(
           dot(beachP,vec2f(.026,-.033)),dot(beachP,vec2f(.033,.026)))).rgb;
-        let coarse=dot(patch,vec3f(.25,.6,.15));
-        let straw=smoothstep(.41,.66,coarse+.16*(patch.r-patch.g));
+        let coarse=dot(dunePatch,vec3f(.25,.6,.15));
+        let straw=smoothstep(.41,.66,coarse+.16*(dunePatch.r-dunePatch.g));
         let grassBase=mix(vec3f(.051,.106,.024),vec3f(.195,.157,.048),straw);
         let cover=smoothstep(.08,.94,lawn+1.65*(blades.g-.5)*lawn*(1.-lawn));
         let turf=grassBase*clamp(.22+1.5*blades.g,.48,1.48);
