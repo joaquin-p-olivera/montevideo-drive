@@ -1,5 +1,5 @@
 import { wallKinds, wallField, WallBounce } from './wall-bounce.js';
-import { RawTexture, Texture } from '@babylonjs/core';
+import { MaterialPluginBase, RawTexture, ShaderLanguage, Texture } from '@babylonjs/core';
 import { streetIrradiance } from '../street-irradiance.js';
 import { lampHeads } from '../props.js';
 import { lampProfile, lampLevel } from '../lamplight.js';
@@ -53,9 +53,9 @@ export function streetPools(heads, { nx, ny, w, h, cell }) {
 }
 
 export function indirect(scene, pilot, materials) {
-  const { ground, props, instances, city } = pilot;
+  const { ground, props, crowns, city } = pilot;
   const { nx, ny } = ground;
-  const bounce = streetIrradiance(ground, instances, city);
+  const bounce = streetIrradiance(ground, crowns, city);
   let lastQuarter;
   const heads = lampHeads(props.lamps, ground);
   function map(bytes, name) {
@@ -76,6 +76,7 @@ export function indirect(scene, pilot, materials) {
   }
   const day = map(bounce.map.image.data, 'Street bounce');
   const lamps = streetPools(heads, ground);
+  for (let i = 3; i < lamps.length; i += 4) lamps[i] = bounce.map.image.data[i];
   const night = map(lamps, 'Municipal luminaires');
   const bytes = new Uint8Array(lamps.length);
   const walls = { texture: map(bytes, 'Vertical bounce'), ground, gain: 0 };
@@ -84,6 +85,7 @@ export function indirect(scene, pilot, materials) {
   }
   let wallSource;
   const surfaces = [...receivers].map((k) => materials.get(k)).filter(Boolean);
+  for (const mat of surfaces) new CrownShade(mat);
   function set(dark, enabled, hour) {
     // The exported field uses a sun vector pointing out of the scene.
     // Only rebuild it on a clock change, never on the frame loop.
@@ -106,4 +108,29 @@ export function indirect(scene, pilot, materials) {
     for (const mat of surfaces) mat.lightmapTexture = tex;
   }
   return { set, heads };
+}
+
+// The irradiance field already carries sky coverage in alpha. Use this
+// for broad ambient attenuation beyond the dynamic sun shadow frustum.
+// Direct light, street markings and specular puddles keep their own terms.
+class CrownShade extends MaterialPluginBase {
+  constructor(mat) {
+    super(mat, 'Canopy cover', 187, {}, true, true);
+  }
+  getClassName() {
+    return 'BuceoCrownShade';
+  }
+  isCompatible(language) {
+    return language === ShaderLanguage.WGSL;
+  }
+  getCustomCode(stage) {
+    if (stage !== 'fragment') return null;
+    return {
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+        #if defined(LIGHTMAP) && defined(REFLECTION)
+          finalIrradiance *= 1. - .56*lightmapColor.a;
+        #endif
+      `,
+    };
+  }
 }

@@ -17,10 +17,10 @@ function field(scene, bytes, width, height) {
 }
 
 export function streetLight(scene, pilot) {
-  const { ground, instances } = pilot;
+  const { ground, crowns } = pilot;
   const bytes = new Uint8Array(side * side * 4);
   const local = {
-    district: field(scene, columns(ground, instances), ground.nx, ground.ny),
+    district: field(scene, columns(ground, crowns), ground.nx, ground.ny),
     traffic: field(scene, bytes, side, side),
     ground,
     left: 0,
