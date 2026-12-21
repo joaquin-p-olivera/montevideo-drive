@@ -261,6 +261,92 @@ Both C1 appearance votes ranked obstruction first. This is a proposal for
 human review. The thresholds are heuristics and this replay cannot
 establish real-world accuracy or the yield of a new camera search.
 
+## Geometric audit of the 17 original batches
+
+[Open the campaign report and live runs](regional-architecture-audit.md).
+The original [partition](../../pipeline/reference/architecture_campaign_17.json)
+pins 194 new and six retained sectors. Only membership is reused from that
+200-sector snapshot. The observations and geometry come from the current
+300-sector index. The 17 survey batches map to 844 architecture jobs. Job
+numbers like 1 and 653 in the Centro viewer belong to that separate queue.
+
+The census checks every indexed opening on those 200 sectors. It runs the
+opening layout twice per affected building, with and without photographic
+inputs, preserving the entry policy and shared eave height in each run.
+The 67 photographic candidates occupy 54 spans. Four windows fail the layout
+constraints. A match against a withheld candidate measures agreement with a
+prior detector. These incomplete labels cannot establish field accuracy.
+
+The live sample selects one job per original batch before recognition.
+Priority is descending wall count, window candidates with at least two
+other scheduled images, window candidate count, spans with three images
+and distinct owner count. Fewer frames and the lower job number break ties.
+This favors existing evidence. Do not extrapolate the observed yield to
+all 6,065 eligible spans. Five windows, a balcony and a door used a
+complementary image in their supporting pair. Four windows matched
+protected openings using the same photos as the original candidates.
+None of the 14 paired details qualified for a new edit.
+
+Two high-agreement pairs fell outside a plausible procedural bay. Check
+these against independent measurements before changing placement rules.
+
+| Batch | Sector | Camera separation | Pair IoU | Highest original IoU | Mapillary |
+| ---: | --- | ---: | ---: | ---: | --- |
+| 7 | `x-23_y-12` | 8.737 m | 0.7261 | 0.1438 | [A](https://www.mapillary.com/app/?pKey=288777096242241&focus=photo) · [B](https://www.mapillary.com/app/?pKey=4384185338271803&focus=photo) |
+| 11 | `x-15_y-6` | 9.754 m | 0.8535 | 0 | [A](https://www.mapillary.com/app/?pKey=314876150212416&focus=photo) · [B](https://www.mapillary.com/app/?pKey=809647083312020&focus=photo) |
+
+### Reproduction and interpretation
+
+Use the Python environment below. The live runs used commit `75192eb`,
+baseline run `49711799667`, input run `50851294792`, and 16 extra frames
+at most per job. The planning pass requires only the front index and a
+matching architecture queue. A different partition can be supplied with
+`--partition` using the sealed regional campaign format.
+
+```sh
+export PYTHONPATH=pipeline OPENBLAS_NUM_THREADS=1 HF_HUB_OFFLINE=1
+python pipeline/regional_architecture_audit.py --index data/seed/index \
+  --queue data/queue.json --out data/planned
+```
+
+For each selected `job` in `plan.json`, use the Mapillary workflow below
+with that architecture batch number. To replay existing results, extract
+each linked run's `regional-architecture-review` artifact into
+`data/runs/<numeric-run-id>/`. Keep the original folder structure.
+All receipts must use the same queue, completion, budget and architecture
+revisions. A missing or extra job fails the audit.
+
+```sh
+python pipeline/regional_architecture_audit.py --index data/seed/index \
+  --queue data/queue.json --artifacts data/runs --out data/review
+```
+
+The output contains the sealed plan, `audit.json` and a Markdown report.
+The audit replays the opening decisions in the stored endpoint axis,
+checks camera overlap with earlier evidence, rebuilds both GLBs and
+verifies SHA-256 digests. A placement delta measures a change to the model.
+Fit to the same photos measures consistency. Neither is a surveyed error.
+
+The annotated development control projects detections into the original
+image, matches in descending score order at IoU ≥ 0.50 and uses each label
+once. Location and absolute size errors are medians over matches only.
+Missing denominators or empty match sets yield null. The 19 labeled
+images provide pixel errors and cannot calibrate these walls in metres.
+
+For an independent window survey, add `--survey path/to/measurements.json`.
+Use a field-measured source with `method` set to `field-survey`, a nonempty
+`surveyId`, the current `indexRevision`, `frame` set to
+`sorted-endpoints-up-m`, and a `walls` array. Each record must contain
+`buildingId`, `wallId`, the exact indexed `endpoints`, `complete` set to
+true, and every measured window as a rectangle in `windows`. Rectangles
+use horizontal offset from the first sorted endpoint, height above the
+wall base, width and height in metres. An empty list means a confirmed
+blank span. Verify independence and completeness before supplying data.
+The software checks identity and geometry but cannot authenticate the
+surveyor. Each modeled window in export order can use one unmatched
+reference at IoU ≥ 0.50. The output includes before and after scores
+per surveyed span. Without this input `fieldMeasurements` stays null.
+
 ## Local reproduction
 
 Use Python 3.12 and the dependencies from the photo-inputs action.

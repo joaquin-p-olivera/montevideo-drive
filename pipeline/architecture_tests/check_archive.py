@@ -5,6 +5,7 @@ import sys
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+import regional_architecture_audit as audit
 import regional_architecture_preview as preview
 import regional_architecture_survey as survey
 from regional_world import read, require
@@ -36,6 +37,9 @@ def check(root):
     if receipt["queueRevision"] != queue["revision"]:
         logging.warning("Skipping Centro replay for another queue revision")
         return
+    campaign = audit.plan(index, read(index/"index.json"), queue, read(audit.PARTITION))
+    require(len(campaign["batches"]) == 17 and sum(len(b["sample"]) for b in campaign["batches"]) == 135,
+            "Unexpected campaign sample")
     with TemporaryDirectory() as tmp:
         replay = preview.build(root/"world", index, root/"neighborhoods.json", root/"completion",
                                queue, receipt, Path(tmp)/"replay")
@@ -46,6 +50,10 @@ def check(root):
         require(len(changes) == 1 and changes[0][0] == "38f0e5d07700436a955afe5f"
                 and changes[0][1]["nearRectM"] == [1.692, 7.841, 1.754, 1.921],
                 "Wrong Centro opening")
+        wall, = [w for w in tile["walls"] if w["wallId"] == changes[0][0]]
+        change, = audit.inspect_wall(wall, receipt["walls"][wall["wallId"]])["details"]
+        require(abs(change["change"]["center"]-1.239) < .001, "Wrong placement delta")
+        require(audit.meshes(Path(tmp)/"replay", tile)["nearTriangleDelta"] == 8, "Unexpected mesh delta")
         logging.info("Centro batch 653 replay passed: %s", tile["lods"])
 
 
