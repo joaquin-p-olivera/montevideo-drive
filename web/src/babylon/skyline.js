@@ -105,19 +105,23 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     nightLevel = lamps;
     const image = scene.imageProcessingConfiguration;
     if (style.graded) {
-      image.contrast = 1.028 + day * 0.076;
-      image.exposure = 1.27 - 0.1 * day + 0.065 * dusk;
-      image.vignetteWeight = 0.38;
+      image.contrast = 1.028 + day * 0.05;
+      image.exposure = 1.27 - 0.024 * day + 0.05 * dusk;
+      image.vignetteWeight = 0.38 - 0.16 * day;
+      // Keep sunlit plaster below the shoulder and recover cool open shade.
+      image.colorCurves.shadowsExposure = 6 + 8 * day;
+      image.colorCurves.highlightsExposure = -14 - 6 * day;
+      image.colorCurves.globalSaturation = -6 + 7 * day;
     }
     scene.environmentIntensity = sun.sky;
     scene.fogColor.set(
-      0.028 + day * (storm ? 0.432 : 0.572) + dusk * 0.19,
-      0.046 + day * (storm ? 0.474 : 0.651) + dusk * 0.046,
-      0.095 + day * (storm ? 0.485 : 0.699) - dusk * 0.04
+      0.028 + day * (storm ? 0.432 : 0.517) + dusk * 0.19,
+      0.046 + day * (storm ? 0.474 : 0.635) + dusk * 0.046,
+      0.095 + day * (storm ? 0.485 : 0.717) - dusk * 0.04
     );
     scene.fogDensity = sun.density;
     sky.albedoColor.set(
-      0.009 + (storm ? 0.701 : 0.851) * day + 0.34 * dusk,
+      0.009 + (storm ? 0.701 : 0.971) * day + 0.34 * dusk,
       0.019 + (storm ? 0.621 : 0.911) * day + 0.055 * dusk,
       0.058 + (storm ? 0.512 : 0.982) * day - 0.03 * dusk
     );
@@ -133,9 +137,10 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       0.58 + 0.39 * day - 0.19 * dusk,
       1 - 0.084 * day - 0.45 * dusk
     );
-    fill.intensity = 0.26 + 0.4 * day;
+    // A cooler hemisphere counterbalances the warm HDR ground.
+    fill.intensity = 0.26 + (storm ? 0.5 : 0.69) * day;
     fill.diffuse.set(0.64 + 0.12 * day, 0.76 + 0.13 * day, 1);
-    fill.groundColor.set(0.18 + 0.29 * day, 0.23 + 0.19 * day, 0.34 + 0.035 * day);
+    fill.groundColor.set(0.18 + 0.22 * day, 0.23 + 0.205 * day, 0.34 + 0.145 * day);
     lamp.emissiveColor.set(3.3 * lamps, 2.65 * lamps, 1.84 * lamps);
     beam.intensity = 56 * lamps;
     if (old !== dark || !style.initialized) {
