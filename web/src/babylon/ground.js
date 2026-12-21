@@ -93,27 +93,52 @@ async function roads(texture){
     dry:packed(texture,dry),wet:packed(texture,wet)};
 }
 
-function sidewalk(texture,tiles,rough){
-  const size=1024;
-  const image=pixels(tiles,size),p=image.data,orm=pixels(rough,size);
-  // Subtle grout bevel and bedding in the joints of 6 × 6 paving tiles.
-  // Filtering the baked masks with the albedo prevents moiré at a distance.
+// Three repeats of the original 1.85 m survey scale. Distinct tile tint,
+// sediment and worn edges share the same texels in the colour and ORM maps.
+export function ageSidewalk(p,orm,field,size){
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const i=(y*size+x)*4;
-    const u=x*6/size,v=y*6/size;
+    const u=x*18/size,v=y*18/size;
     const edge=Math.min(Math.abs(u-Math.round(u)),Math.abs(v-Math.round(v)));
-    const grout=Math.max(0,1-edge/.023);
-    const tone=.98+.085*Math.cos(42*Math.floor(u)+15*Math.floor(v))-.39*grout;
-    const chip=Math.max(0,(95-p[i])/95);
-    p[i]*=tone;p[i+1]*=tone;p[i+2]*=tone;
-    orm.data[i]=251-98*grout-52*chip;
-    orm.data[i+1]+=25*grout+38*(tone-1);
-    orm.data[i+2]=0;
+    const joint=Math.max(0,1-edge/.036);
+    const rim=Math.max(0,1-edge/.175);
+    const deposit=(field[i+2]-3)/113;
+    const tile=.98+.046*Math.sin(73*Math.floor(u)+17*Math.floor(v));
+    const chip=Math.max(0,(111-p[i])/111);
+    const dirt=.075*rim+deposit*(.145+.205*rim);
+    const value=(p[i]*.36+p[i+1]*.5+p[i+2]*.14)*tile*(1-dirt)*(1-.47*joint);
+    p[i]=value*(1.014+.04*deposit);
+    p[i+1]=value;
+    p[i+2]=value*(.98-.08*deposit);
+    orm[i]=250-84*joint-60*chip-31*deposit;
+    orm[i+1]+=23*joint+16*rim-53*deposit;
+    orm[i+2]=0;
+    orm[i+3]=255;
   }
+}
+
+function sidewalk(texture,tiles,rough){
+  const size=1024;
+  const image=pixels(tiles,size,3),orm=pixels(rough,size,3);
+  const mask=layer(256);
+  mask.putImageData(new ImageData(rainField(256,.45),256,256),0,0);
+  ageSidewalk(image.data,orm.data,pixels(mask.canvas,size).data,size);
+  mask.canvas.width=0;
   const color=layer(size),material=layer(size);
   color.putImageData(image,0,0);
   material.putImageData(orm,0,0);
-  return {color:upload(texture,color,1,false),orm:upload(texture,material,1,true)};
+  return {color:upload(texture,color,1/3,false),orm:upload(texture,material,1/3,true)};
+}
+
+export function dampPaving(materials,wet){
+  for(const kind of ['sidewalk','promenade','beach-path','curb']){
+    const mat=materials.get(kind);
+    if(!mat)continue;
+    const path=kind==='beach-path';
+    mat.albedoColor.set(...(wet?[.59,.66,.75]:[.91,.94,.98]));
+    mat.roughness=wet?(path?.51:.57):.88;
+    mat.metallic=0;
+  }
 }
 
 // The same 1.20 m rose band cadence and 40 cm tile grid as the surveyed
