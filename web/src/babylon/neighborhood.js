@@ -5,6 +5,7 @@ import {matchedElevations,verdiWalls} from '../solano.js';
 import {moreFront,moreReturn} from '../more-buceo.js';
 import {towerBands} from './fronts.js';
 import {cellUV,shopSheet,residenceSheet,towerSheet} from './facade-atlas.js';
+import {upperPanes} from './upper-panes.js';
 import {shopRecesses} from './facade-shops.js';
 
 const tower=new T.Color(.79,.79,.77);
@@ -214,7 +215,9 @@ export function neighborhood(city,ground,details,add,radius=280,integral=false){
   const replaced=verdiWalls(details);
   const {face,flush}=facadeStreams(add,integral);
   const stats={openings:0,recessedFronts:0,terraceTriangles:0};
-  if(integral)stats.slabEdges=0;
+  if(integral)Object.assign(stats,{slabEdges:0,upperPaneTriangles:0});
+  const infill=(cell,...triangle)=>face('residential-pane',windowTint,
+    ...triangle.map(p=>paneVertex(p,cell,p[3],p[4])));
   const tint=new T.Color();
   for(let i=0;i<a.wall_bld.length;i+=3){
     if(city.moreAccess?.walls.has(i)||city.panelCuts?.has(i))continue;
@@ -260,6 +263,10 @@ export function neighborhood(city,ground,details,add,radius=280,integral=false){
     const pitch=integral?2:kind==='brick'?2.7:2.2;
     const stone=([x,y,z,u])=>[x,y,z,u/pitch,(z-b[0])/pitch];
     face(kind,tint,stone(A),stone(B),stone(C));
+    // Do not superimpose fallback glass on surveyed panels or on blank
+    // ground floors. Only a tower has exposed side bays above its podium.
+    if(integral&&!special&&!covered.has(id)&&(front||b[4]===2))
+      stats.upperPaneTriangles+=upperPanes([A,B,C],b,front,infill);
   }
   stats.slidingDoors=slidingDoors(face,city,details.find(m=>m.name==='More Buceo decks'),integral);
   if(integral)stats.shopBays=shopRecesses(face,details);

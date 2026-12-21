@@ -1,3 +1,4 @@
+import {upperPanes} from '../../src/babylon/upper-panes.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -63,4 +64,27 @@ test('Buceo keeps its source walls and aligns More glazing with surveyed balcony
     if(previous===undefined)delete globalThis.document;
     else globalThis.document=previous;
   }
+});
+
+test('fragmented upper bays use a continuous grid, preserve the parapet and stay off the ground floor',()=>{
+  const b=[4,10,0,1,2,0,.8,.7,.6,3,3,0];
+  const a=[0,0,14,0],b1=[3.3,0,14,3.3],c=[3.3,0,4,3.3],d=[0,0,4,0];
+  const area=triangles=>{
+    let total=0;
+    const pane=(cell,p,q,r)=>{
+      assert.ok(cell>=0&&cell<8);
+      for(const [x,y,z,u,v] of [p,q,r]){
+        assert.ok(x>=.29&&x<=3.01&&Math.abs(y-.025)<1e-6);
+        assert.ok(z>=7.3-1e-6&&z<=13.1);
+        assert.ok(u>=-1e-6&&u<=1.000001&&v>=-1e-6&&v<=1.000001);
+      }
+      total+=Math.abs((q[0]-p[0])*(r[2]-p[2])-(q[2]-p[2])*(r[0]-p[0]))/2;
+    };
+    for(const t of triangles)upperPanes(t,b,2,pane);
+    return total;
+  };
+  const expected=2*3.3*.82*3*.83;
+  for(const split of [[[a,b1,c],[a,c,d]],[[a,b1,d],[b1,c,d]]])
+    assert.ok(Math.abs(area(split)-expected)<1e-6);
+  assert.equal(area([[a,a,b1]]),0);
 });
