@@ -42,6 +42,7 @@ function snapshot(data, reading = false) {
     destination = {x:goal.x, y:goal.y};
     if (typeof goal.name === 'string') {
       // Keep a short display label only. The HUD must render it as text.
+      // eslint-disable-next-line no-control-regex -- Remove control characters from saved labels.
       const name = goal.name.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120);
       if (name) destination.name = name;
     }

@@ -50,7 +50,7 @@ for(const s of [-1,1]){
       // Elliptical polished exhaust sleeves with recessed inner walls.
       for(const k of [.635,.786]){
         const p=face(-1,k*side,.099,.038);
-        for(const [r,color,lift] of [[1,chrome],[.83,seal]]){
+        for(const [r,color] of [[1,chrome],[.83,seal]]){
           shop.add('chrome',new T.CylinderGeometry(r,r,.083,32,1)
             .rotateZ(PI/2).scale(1,.042,.052).translate(p.x-(r===1?0:.002),p.y,p.z),color);
         }
@@ -133,7 +133,7 @@ for(const s of [-1,1]){
   shop.tube('trim',carbon,.019,steps(20).map(u=>vec(mix(-.95,.95,u),.184+.009*cos(2*PI*u),s*(.794+.031*sin(PI*u)))));
   shop.tube('chrome',satin,.004,steps(20).map(u=>vec(mix(-.95,.95,u),.196+.009*cos(2*PI*u),s*(.81+.031*sin(PI*u)))));
 }
-for(const [key,parts] of shop.parts){
+for(const parts of shop.parts.values()){
   for(const g of parts){
     const p=g.attributes.position;
     for(let i=0;i<p.count;i++){

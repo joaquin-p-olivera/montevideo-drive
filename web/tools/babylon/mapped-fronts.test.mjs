@@ -30,7 +30,7 @@ test('Babylon uses one LOD of every registered GLB panel and rejects stale cuts 
   assert.equal(baked.length,6);
   assert.equal(baked.reduce((n,[,g])=>n+g.index.count/3,0),
     panels.flatMap(p=>p.near).reduce((n,r)=>n+r.count,0));
-  for(const [,,m,tint,img] of baked)assert.ok(panelTextures.has(img));
+  for(const [,,,,img] of baked)assert.ok(panelTextures.has(img));
   for(const [,geometry] of streams)for(const attr of Object.values(geometry.attributes))
     assert.ok(attr.array.every(Number.isFinite));
   const first=panels[0];

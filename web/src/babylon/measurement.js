@@ -20,7 +20,7 @@ export async function measure(engine,pose,config,progress,signal){
   // One second to warm up. Same time-based orbit on all devices.
   const intervals=[],calls=[];
   const warm=await frame();
-  let t=warm;
+  let t;
   do {
     check();
     engine.setPose(pose(0,-1.2));

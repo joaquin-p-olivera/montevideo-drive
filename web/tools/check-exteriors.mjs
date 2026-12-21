@@ -30,7 +30,7 @@ for (const key of ['gates','garages']) {
   const items = props.houses[key];
   const [mesh] = buildHouses({fences:[],gates:[],garages:[],[key]:items});
   const pos = mesh.geometry.attributes.position;
-  items.forEach(([x,y,z,angle,w],i)=>{
+  items.forEach(([x,y,,angle,w],i)=>{
     // pipeline/houses.py encodes the outward normal as (sin a, -cos a).
     for (const j of [6*i,6*i+1]) {
       const dx=pos.getX(j)-x, dy=-pos.getZ(j)-y;

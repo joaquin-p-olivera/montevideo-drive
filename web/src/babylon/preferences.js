@@ -4,7 +4,7 @@ const counts={cars:[30,60,100,150],people:[50,100,200,300]};
 const effects=['aa','ao','bloom','bounce','shadows','ssr','planar','graded'];
 export function preferences(storage){
   let saved;
-  try{saved=JSON.parse(storage().getItem(key));}catch{}
+  try{saved=JSON.parse(storage().getItem(key));}catch{ /* Use defaults when storage is inaccessible or malformed. */ }
   const prefs={};
   for(const [k,allowed] of Object.entries(choices))
     prefs[k]=allowed.includes(saved?.[k])?saved[k]:allowed[0];
@@ -15,7 +15,7 @@ export function preferences(storage){
 }
 export function persist(storage,options){
   const fields=[...Object.keys(choices),...Object.keys(counts),...effects];
-  try{storage().setItem(key,JSON.stringify(Object.fromEntries(fields.map(k=>[k,options[k]]))));}catch{}
+  try{storage().setItem(key,JSON.stringify(Object.fromEntries(fields.map(k=>[k,options[k]]))));}catch{ /* Continue with in-memory settings if storage is unavailable. */ }
 }
 
 // Preserve the viewport aspect and avoid supersampling small windows.

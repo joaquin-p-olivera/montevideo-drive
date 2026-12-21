@@ -487,7 +487,6 @@ export function buildCarModel(type, near = true, detail = false) {
       frontTop = [roofFront, t.H - 0.05, s * roofWidth];
 
     const sidePoint = (x, top) => [x, top ? t.H - 0.05 : shoulder(x), s * (top ? roofWidth : width(x) - 0.046)];
-    const lower = cabin.map((x) => sidePoint(x, false));
     const upper = [
       rearTop,
       sidePoint(roofRear + 0.19, true),

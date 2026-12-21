@@ -109,7 +109,7 @@ for(const shape of ['column','spire','round','spreading']) {
   }
 }
 const roots=palmTufts({roadAt:x=>x>200?0:undefined,heightAt:()=>3},p.palms);
-assert.ok(roots.length>40 && roots.every(([x,y,z])=>x<=200 && z===3));
+assert.ok(roots.length>40 && roots.every(([x,,z])=>x<=200 && z===3));
 
 const trees=pruneTrees(p.trees);
 const scans={foliage:{oak:true,pine:true,ash:true}};

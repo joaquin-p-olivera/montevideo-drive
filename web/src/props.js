@@ -13,10 +13,6 @@ import { CAR_COLORS as MODEL_COLORS, CAR_MODELS, CarFleet, setCarLightsNight } f
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-function noise3(x, y, z) {
-  return Math.sin(x * 2.1 + y * 1.3) * Math.cos(y * 1.7 - z * 2.3) * Math.sin(z * 1.9 + x * 0.7);
-}
-
 // One reusable spray of leaves. Fine stems connect the outer leaves rather
 // than leaving a solid disc in the centre of every foliage card.
 function leafTexture(shape) {

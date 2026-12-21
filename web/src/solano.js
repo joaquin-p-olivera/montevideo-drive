@@ -118,7 +118,7 @@ function addRetailCorner(city, ground, rows) {
     ground.roofTop = ground.roofTop.slice();
     ground.flags = ground.flags.slice();
     const inInfill = new Set(infill);
-    const targets = correction.map(([k,s,t]) => grade(s,t));   // sample before editing the DTM
+    const targets = correction.map(([,s,t]) => grade(s,t));   // sample before editing the DTM
     correction.forEach(([k,s,t], j) => {
       if (t <= -38 && s < 92) return;                            // beyond the corner block: Rivera strip only
       if (!ground.roofTop[k]) ground.height[k] = Math.min(ground.height[k], targets[j]);
@@ -1117,7 +1117,7 @@ function carlotta(face) {
 }
 
 function assemblyCorner(face) {
-  return (box, bay, w, sign, threshold) => {
+  return (box, bay, w) => {
     // Smooth the sawtooth LiDAR wall within its observed outer envelope.
     const door = face === 'door', along = face === 'solano';
     const depth = along ? .88 : door ? .12 : .34;
@@ -1379,7 +1379,7 @@ function tataFront(box, bay, w, sign, threshold, openings, corner, start = 0) {
   }
   for (let u = start + .12; u < w + wrap; u += .28) box(u, 3.76, .17, .07, 2.05, .06, tataRib, METAL);
   // "24 HS" cards hang inside the first window of each kind that carries one.
-  for (const [u0, u1, kind, card] of openings) if (card) sign('24 HS', sill + 1.45, .13, '#1b1b1d', '#ffffff', (u0+u1)/2, .5, .56);
+  for (const [u0, u1, , card] of openings) if (card) sign('24 HS', sill + 1.45, .13, '#1b1b1d', '#ffffff', (u0+u1)/2, .5, .56);
 }
 
 function expressPanel(box,sign,x,width) {

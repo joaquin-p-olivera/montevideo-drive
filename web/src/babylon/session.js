@@ -15,7 +15,7 @@ export function gameSession(params,storage=()=>localStorage){
     removeItem:()=>storage().removeItem(slot)
   });
   let options;
-  try{if(!testing)options=JSON.parse(storage().getItem(optionsKey));}catch{}
+  try{if(!testing)options=JSON.parse(storage().getItem(optionsKey));}catch{ /* Use defaults when storage is inaccessible or malformed. */ }
   const graphics=()=>({
     getItem:()=>storage().getItem(slot+'.graphics'),
     setItem:(_,value)=>storage().setItem(slot+'.graphics',value)
@@ -35,7 +35,7 @@ export function gameSession(params,storage=()=>localStorage){
     remember(){
       if(testing)return;
       persist(graphics,{...settings,...this.population,level:this.level,height:this.height,cap:this.cap});
-      try{storage().setItem(optionsKey,JSON.stringify({vehicle:settings.vehicle,rain:settings.storm}));}catch{}
+      try{storage().setItem(optionsKey,JSON.stringify({vehicle:settings.vehicle,rain:settings.storm}));}catch{ /* Continue with in-memory settings if storage is unavailable. */ }
     }
   };
   const settings={integral:true,session,

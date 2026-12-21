@@ -25,7 +25,7 @@ export default [
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ['web/src/main.js'],
+    files: ['web/src/main.js', 'web/src/cull.js'],
     languageOptions: { globals: { __SCENE_LAB__: 'readonly' } },
   },
   {

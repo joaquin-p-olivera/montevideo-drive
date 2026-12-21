@@ -980,7 +980,7 @@ async function main() {
     hour(h) { setHour(h); frame(0.016); },
     nearPerson(i = 0) {
       for (let t = 0; t < 2; t += 1 / 15) people.update(1 / 15, t, camera);
-      const p = people.people[i % people.people.length], q = people.torso;
+      const q = people.torso;
       const m = new THREE.Matrix4(); q.getMatrixAt(i % people.people.length, m);
       const pos = new THREE.Vector3().setFromMatrixPosition(m);
       setMode('drone'); drone.place(pos.x + 4, -pos.z - 3, pos.y + 1.6, pos.x, -pos.z, pos.y + 1.0); frame(0.016);
