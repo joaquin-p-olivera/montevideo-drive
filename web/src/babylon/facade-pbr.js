@@ -28,7 +28,7 @@ export function finishFacade(mat, kind, texture, image) {
     mat.roughness = 0.78;
     if (kind === 'roller' || kind === 'ribs') {
       mat.metallic = 0.37;
-      mat.roughness = 0.54;
+      mat.roughness = kind === 'roller' ? 0.46 : 0.54;
     }
     return;
   }
@@ -89,8 +89,9 @@ export function finishFacade(mat, kind, texture, image) {
     mat.roughness = 0.205;
     mat.metallic = 0.17;
     mat.specularIntensity = 0.79;
-    mat.environmentIntensity = 1.05;
-    if (kind === 'residential-pane') mat.albedoColor.set(1.18, 1.23, 1.31);
+    mat.environmentIntensity = 1.16;
+    if (kind === 'window') mat.albedoColor.set(1.58, 1.77, 1.98);
+    if (kind === 'residential-pane') mat.albedoColor.set(1.31, 1.42, 1.57);
   } else if (kind === 'shop-glass') {
     mat.alpha = 0.32;
     mat.roughness = 0.135;

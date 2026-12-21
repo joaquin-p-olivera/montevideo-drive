@@ -61,7 +61,12 @@ function stone(u, v) {
 }
 const profiles = {
   fieldstone: stone,
-  roller: (u, v) => (seam(30 * v) < 0.085 ? 0.55 : 0.92 + 0.06 * Math.sin(60 * Math.PI * v)),
+  roller: (u, v) => {
+    // A folded upper lip catches direct sun above a recessed slat seam.
+    const phase = 30 * v - Math.floor(30 * v);
+    const patina = 0.965 + 0.035 * grain(Math.floor(30 * v), 2);
+    return patina * (phase < 0.105 ? 0.42 : phase < 0.26 ? 0.99 : 0.94 - 0.22 * (phase - 0.26));
+  },
   ribs: (u) => 0.82 + 0.18 * Math.cos(24 * Math.PI * u),
   slips: (u, v) =>
     seam(16 * u) < 0.048 || seam(6 * v) < 0.019
