@@ -64,3 +64,38 @@ test('desktop saves are isolated from the lab and keep GT, weather, view and des
   assert.equal(again.save.write({...data,drone:{}}),false);
   assert.deepEqual(launch('').session.save.saved,data);
 });
+
+test('ten taxi fares across mid-ride reloads never settle twice',async()=>{
+  const {TaxiService}=await import('../../src/taxi-service.mjs');
+  const {gameSession}=await import('../../src/babylon/session.js');
+  const memory=new Map();
+  const storage=()=>({getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)});
+  const job={origin:{x:0,y:0},pickup:{x:10,y:0,name:'A'},dropoff:{x:110,y:0,name:'B'},distance:100};
+  const selector=()=>job;
+  selector.restore=()=>job;
+  const car={pos:job.origin,v:0};
+  function reload(){
+    const {save}=gameSession(new URLSearchParams(),storage).session;
+    const checkpoint=()=>assert.ok(save.write({mode:'car',vehicle:'sedan',quality:'high',weather:'clear',
+      hour:12,car:{...car.pos,heading:0},...service.snapshot()}));
+    const service=new TaxiService({routes:()=>selector,saved:save.saved,navigate(){},door(){},checkpoint});
+    service.restore(save.saved?.taxiTrip);
+    return {service,checkpoint,tick:dt=>service.update('car',car,dt,false,{})};
+  }
+  for(let i=1;i<=10;i++){
+    let run=reload();
+    run.service.action('start',car.pos);
+    car.pos=job.pickup;
+    run.tick(1);run.tick(3);
+    assert.ok(run.service.occupied);
+    run.tick(45);run.checkpoint();
+    run=reload();
+    assert.ok(run.service.occupied);
+    car.pos=job.dropoff;
+    run.tick(1);run.tick(3);
+    const total=run.service.account.balance;
+    assert.ok(total>0);
+    assert.equal(run.service.account.trips,i);
+    assert.equal(reload().tick(3).balance,total);
+  }
+});

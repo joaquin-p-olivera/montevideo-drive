@@ -206,7 +206,19 @@ export async function startGame(){
   };
   el('start').focus();
   if(test){
-    window.study={view:sim.view,stats:sim.stats,observer:explore.state,
+    // Drive the same Rivera input sequence used by the lab without
+    // importing its measurement or reporting UI into the game.
+    window.study={async frame(index,seconds,level){
+      if(index!==-1)throw Error('Expected a driving sample');
+      sim.reset(level);
+      const turn=new Set(['KeyD']),forward=new Set(['KeyW']);
+      for(let i=0;i<Math.round(seconds*60);i++)
+        sim.step(1/60,i>=104&&i<188?turn:forward);
+      nav.update(0);
+      await sim.ready();
+      present();hud();
+      return sim.stats();
+    },view:sim.view,stats:sim.stats,observer:explore.state,
       async keyframe(dt){if(!paused())advance(dt);present();hud();return sim.stats();}};
     window.ready=true;
   }

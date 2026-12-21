@@ -44,12 +44,18 @@ def capture(browser, root, folder, engine, moving):
     page.on('response',lambda r:errors.append([r.url,r.status]) if not r.ok else None)
     page.on('requestfailed',lambda r:errors.append(r.url))
     babylon=engine=='babylon'
-    url='babylon.html?renderer=integral&test' if babylon else '?test=1&quality=ultra&weather=wet&hour=12&traffic=60&people=100'
+    url='play.html?test=1&weather=wet&hour=12' if babylon else '?test=1&quality=ultra&weather=wet&hour=12&traffic=60&people=100'
+    if babylon:
+        page.on('console',lambda m:errors.append(m.text[:400]) if 'WebGPU startup failed' in m.text else None)
     page.goto(root+url,wait_until='commit')
-    page.wait_for_function('window.ready||window.failed' if babylon else 'window.appReady')
+    page.wait_for_function('window.ready||window.failed||window.appReady' if babylon else 'window.appReady')
     if page.evaluate('window.failed') or errors:
         raise RuntimeError(errors)
-    if not babylon:
+    if babylon:
+        if not page.evaluate('window.ready===true'):
+            raise RuntimeError('Desktop renderer fell back to WebGL')
+        page.add_style_tag(content='body>*:not(#world){display:none!important}')
+    else:
         page.add_style_tag(content='body>*:not(#app), #app>*:not(canvas){display:none!important}')
     folder.mkdir(exist_ok=True,parents=True)
     for name,pose in cameras(moving).items():
