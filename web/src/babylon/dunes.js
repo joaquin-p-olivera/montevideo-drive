@@ -29,12 +29,18 @@ export class Dunes extends MaterialPluginBase {
         let dunePatch=textureSample(duneGrass,duneGrassSampler,vec2f(
           dot(beachP,vec2f(.026,-.033)),dot(beachP,vec2f(.033,.026)))).rgb;
         let coarse=dot(dunePatch,vec3f(.25,.6,.15));
-        let straw=smoothstep(.41,.66,coarse+.16*(dunePatch.r-dunePatch.g));
-        let grassBase=mix(vec3f(.051,.106,.024),vec3f(.195,.157,.048),straw);
+        let straw=smoothstep(.43,.58,coarse+.30*(dunePatch.r-dunePatch.g));
+        let grassBase=mix(vec3f(.032,.095,.024),vec3f(.255,.199,.064),straw);
         let cover=smoothstep(.08,.94,lawn+1.65*(blades.g-.5)*lawn*(1.-lawn));
         let turf=grassBase*clamp(.22+1.5*blades.g,.48,1.48);
         let drySand=mix(albedoTexture.rgb,grains,.43);
-        let sediment=pow(drySand,vec3f(2.2))*vec3f(1.14,1.02,.9)*fragmentInputs.vColor.g;
+        // Fade into saturated sand at the tide line using the measured
+        // ground elevation. The extra grain breaks up the 2 m raster edge.
+        let height=fragmentInputs.vPositionW.y+15.+.11*(grains.g-.5);
+        let moist=1.-smoothstep(.04,.64,height);
+        let sediment=pow(drySand,vec3f(2.2))*vec3f(1.18,1.045,.86)*fragmentInputs.vColor.g
+          *mix(vec3f(1.),vec3f(.41,.48,.53),moist);
+        normalW=normalize(normalW+vec3f(grains.r-.5,0.,grains.g-.5)*(.19-.14*moist));
         surfaceAlbedo=mix(sediment,turf,cover);
       `
     };
