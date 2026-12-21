@@ -70,6 +70,10 @@ export function decodeCity(manifest, b64) {
   const buffer = new ArrayBuffer(bin.length);
   const view = new Uint8Array(buffer);
   for (let i = 0; i < bin.length; i++) view[i] = bin.charCodeAt(i);
+  return decodeCityBuffer(manifest,buffer);
+}
+
+export function decodeCityBuffer(manifest,buffer) {
   const arrays = {};
   for (const [name, meta] of Object.entries(manifest.arrays)) arrays[name] = decodeArray(buffer, meta);
   console.info('[data] city arrays', Object.keys(arrays).length, 'buildings', manifest.buildings.length);

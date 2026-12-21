@@ -1,3 +1,4 @@
+import {createNavigator} from './navigator.js';
 import {createDrive} from './drive.js';
 import {createActors} from './actors.js';
 import {rig,visibility} from './blocks.js';
@@ -6,18 +7,19 @@ import {neighborhood} from './neighborhood.js';
 import {babylon} from './engine.js';
 
 export async function buceo(canvas,settings){
-  const pilot={integral:!!settings.integral,createRig:rig,createActors,visibility,neighborhood};
+  const pilot={vehicle:settings.integral?settings.vehicle:'gt',integral:!!settings.integral,createRig:rig,createActors,visibility,neighborhood};
   const data=await district(true,pilot);
   const drive=pilot.drive=createDrive(pilot.city,pilot.ground,pilot.start,pilot.integral);
   let clock=0,level=1,population;
   pilot.update=(dt)=>{
     clock+=dt;
     const player=drive.state();
-    pilot.actors.update(dt,player,level,population);
-    if(pilot.rig.place(player,clock,level)){
-      const center=pilot.rig.center;
+    const observer=pilot.explore?.state();
+    pilot.actors.update(dt,player,level,population,observer,pilot.explore?.walker());
+    if(pilot.rig.place(player,clock,level,observer)){
+      const center=pilot.rig.focus;
       pilot.view.select(center,level);
-      // Follow the vehicle with a quantized light origin.
+      // Follow the observer with a quantized light origin.
       const {position,direction}=pilot.light;
       position.copyFrom(direction).scaleInPlace(-105);
       position.x+=Math.round(center.x);
@@ -25,10 +27,12 @@ export async function buceo(canvas,settings){
       position.y+=Math.round(center.y);
     }
     pilot.sky?.update(player,clock);
+    pilot.hero?.brake?.(player.braking);
   };
   const engine=await babylon(canvas,data,settings.ssr,{...settings,enhanced:true});
   engine.wet(settings.wet);
-  const triangles=data.groups.reduce((n,g)=>n+g.indices.length/3,0);
+  const triangles=data.groups.reduce((n,g)=>n+g.indices.length/3,0)+
+    (pilot.city.tiles??[]).reduce((n,g)=>n+(g.roof+g.mark)/3,0);
   const stats=()=>({...engine.stats(),level,triangles,player:drive.state(),clock,
     ...pilot.view.stats(),...pilot.rig.stats(),...pilot.actors.stats(),facades:pilot.facades});
   const reset=(load=level,counts)=>{
@@ -36,12 +40,32 @@ export async function buceo(canvas,settings){
     level=load;
     clock=0;
     drive.reset();
+    pilot.explore?.reset();
     pilot.actors.reset();
     pilot.update(0);
   };
   function step(dt,keys){
-    drive.step(dt,keys);
+    (pilot.explore??drive).step(dt,keys);
     pilot.update(dt);
   }
-  return {engine,drive,stats,reset,step};
+  async function view([x,y,z,lx,ly,lz]){
+    const position=(x,y,z)=>[x+116,z-15,188-y];
+    const eye=position(x,y,z);
+    const observer={...drive.state(),mode:'drone',x,y,z};
+    pilot.rig.place(drive.state(),clock,level,observer);
+    pilot.actors.update(0,drive.state(),level,population,observer,null);
+    pilot.view.select(pilot.rig.focus,level);
+    await pilot.view.ready?.();
+    const light=pilot.light;
+    light.position.copyFrom(light.direction).scaleInPlace(-105);
+    light.position.addInPlaceFromFloats(...eye);
+    engine.setPose({eye,aim:position(lx,ly,lz),fov:Math.PI/3});
+    if(pilot.scene?.isReady()){
+      engine.draw();
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+    }else await engine.present();
+    return stats();
+  }
+  const nav=pilot.integral?createNavigator({pilot,scene:pilot.scene,drive,explore:pilot.explore}):null;
+  return {engine,drive,stats,reset,step,view,ready:()=>pilot.view.ready?.(),explore:pilot.explore,nav};
 }

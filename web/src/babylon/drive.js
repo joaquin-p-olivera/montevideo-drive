@@ -1,6 +1,9 @@
 import { Scene } from 'three';
 import { Car, Input } from '../player.js';
 import { CAR_TYPES, carContact } from '../carmodels.js';
+import { vehicleBody } from '../vehicle-contact.mjs';
+import { ChassisMotion } from '../chassis-motion.mjs';
+import { vehicleShape } from './vehicles.js';
 import { drivingCamera } from '../driving-camera.mjs';
 import { roadSampler } from '../wheel-contact.js';
 
@@ -22,8 +25,11 @@ export function createDrive(city, ground, start, integral = false) {
     : (x, y, margin) => radius2(x, y) < (168 - margin) ** 2;
   bounded.roofAt = (x, y) => inside(x, y, 0) ? ground.roofAt(x, y) : Infinity;
   bounded.roadAt = ground.roadAt ?? roadSampler(city.arrays);
-  const car = new Car(bounded, new Scene());
-  car.axles = start.axles ?? carContact(CAR_TYPES.sedan).axles;
+  const shape = integral ? vehicleShape(start.shape) : 'sedan';
+  const car = new Car(bounded, new Scene(), null, shape);
+  car.axles = start.axles ?? carContact(CAR_TYPES[shape]).axles;
+  car.vehicleShape = vehicleBody(0, 0, 0, shape);
+  const suspension = new ChassisMotion(car.axles);
   const input = {
     keys: new Set(),
     consumeLook() {},
@@ -41,7 +47,7 @@ export function createDrive(city, ground, start, integral = false) {
     else car.vehicles = bodies;
   }
 
-  let camera, elapsed, distance, collided;
+  let camera, elapsed, distance, collided, braking;
   function follow(dt) {
     camera = drivingCamera({pos: car.pos, z: car.z, heading: car.heading,
       v: car.v, steer: car.steer, ground}, dt, camera);
@@ -49,6 +55,8 @@ export function createDrive(city, ground, start, integral = false) {
   function reset() {
     elapsed = distance = 0;
     collided = false;
+    braking = false;
+    suspension.reset();
     camera = undefined;
     car.place(start.x, start.y, start.heading);
     // Initialize height and wheel angles even before the first input frame.
@@ -61,12 +69,16 @@ export function createDrive(city, ground, start, integral = false) {
       car.vehicles.push(...traffic);
     }
     input.keys = keys;
+    braking = keys.has('Space') || (car.drive && keys.has('KeyX')) ||
+      (car.v > .2 && (keys.has('KeyS') || keys.has('ArrowDown'))) ||
+      (car.v < -.2 && (keys.has('KeyW') || keys.has('ArrowUp')));
     collided = false;
     elapsed += Math.min(1, Math.max(0, dt));
     while (elapsed + 1e-9 >= tick) {
       const {x, y} = car.pos;
-      const speed = car.v;
+      const speed = car.v, heading = car.heading;
       collided = car.update(tick, input) || collided;
+      suspension.update(tick, speed, car.v, car.heading-heading);
       distance += Math.sign(car.v || speed) * Math.hypot(car.pos.x - x, car.pos.y - y);
       follow(tick);
       elapsed -= tick;
@@ -75,7 +87,8 @@ export function createDrive(city, ground, start, integral = false) {
   function state() {
     const {x, y} = car.pos;
     return {x, y, z: car.z, heading: car.heading, speed: car.v, steer: car.steer,
-      pitch: car.mesh.rotation.z, roll: car.mesh.rotation.x, distance, collided,
+      pitch: car.mesh.rotation.z, roll: car.mesh.rotation.x, distance, collided, braking,
+      bodyPitch: suspension.pitch, bodyRoll: suspension.roll,
       edge: !inside(x, y, 15)};
   }
   function pose() {
@@ -83,5 +96,5 @@ export function createDrive(city, ground, start, integral = false) {
       aim: local(camera.aimX, camera.aimY, camera.aimZ), fov: Math.PI / 3};
   }
   reset();
-  return {step, reset, state, pose, setVehicles};
+  return {car, step, reset, state, pose, setVehicles};
 }

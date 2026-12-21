@@ -1,0 +1,91 @@
+"""Matched, fixed world-space camera samples. Never infer FPS from the films."""
+import argparse
+import json
+from pathlib import Path
+import sys
+import os
+
+from PIL import Image, ImageStat
+from playwright.sync_api import sync_playwright
+
+WEB = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(WEB/'tools'))
+from visual import serve
+
+# East, north, elevation in municipal local metres. Both cameras have 60° vertical FOV.
+STILLS = {
+    'rivera': (-103,192,16.6,-95,182,17.6),
+    'more': (-98,191,16.8,-122,201,23),
+    'solano': (-67,157,17.6,-54,167,19.8),
+    'verdi': (-47,136,17.7,-55,150,18.2),
+    'playa': (129,-118,3.6,154,-119,2.4),
+    'rambla': (75,-53,18,132,-103,2),
+}
+TRACKS = {
+    'centro': ((-121,187,19,-91,196,18),(-95,201,19,-77,172,17)),
+    'costa': ((62,-74,25,120,-118,1),(146,-112,7,193,-97,3)),
+}
+
+
+def cameras(moving, steps=18):
+    if not moving:
+        return STILLS
+    return {f'{key}-{i:03}':[x+(y-x)*i/(steps-1) for x,y in zip(a,b)]
+            for key,(a,b) in TRACKS.items() for i in range(steps)}
+
+
+def capture(browser, root, folder, engine, moving):
+    w,h=(1280,720) if moving else (1920,1080)
+    page=browser.new_page(viewport={'width':w,'height':h})
+    page.set_default_timeout(480000)
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.on('console',lambda m:errors.append(m.text[:400]) if m.type=='error' else None)
+    page.on('response',lambda r:errors.append([r.url,r.status]) if not r.ok else None)
+    page.on('requestfailed',lambda r:errors.append(r.url))
+    babylon=engine=='babylon'
+    url='babylon.html?renderer=integral&test' if babylon else '?test=1&quality=ultra&weather=wet&hour=12&traffic=60&people=100'
+    page.goto(root+url,wait_until='commit')
+    page.wait_for_function('window.ready||window.failed' if babylon else 'window.appReady')
+    if page.evaluate('window.failed') or errors:
+        raise RuntimeError(errors)
+    if not babylon:
+        page.add_style_tag(content='body>*:not(#app), #app>*:not(canvas){display:none!important}')
+    folder.mkdir(exist_ok=True,parents=True)
+    for name,pose in cameras(moving).items():
+        path=folder/(name+'.jpg')
+        if path.exists() and path.with_suffix('.json').exists():
+            continue
+        if babylon:
+            state=page.evaluate('a=>study.view(a)',pose)
+        else:
+            state=page.evaluate('a=>{app.view(...a);return app.timings()}',pose)
+        if babylon:
+            network=state.get('network',{})
+            if not state['webgpu'] or network.get('errors') or not network.get('loaded'):
+                raise RuntimeError(state)
+        if (state['width'],state['height'])!=(w,h):
+            raise RuntimeError(state)
+        if errors:
+            raise RuntimeError(errors)
+        page.screenshot(path=path,quality=95)
+        with Image.open(path) as im:
+            if im.size!=(w,h) or ImageStat.Stat(im.convert('L')).stddev[0]<10:
+                raise RuntimeError(path)
+        path.with_suffix('.json').write_text(json.dumps(dict(camera=pose,state=state)))
+        print(engine,name,state.get('width'),state.get('height'),flush=True)
+    page.close()
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('output',type=Path)
+    parser.add_argument('engine',choices=['three','babylon'])
+    parser.add_argument('--motion',action='store_true')
+    args=parser.parse_args()
+    with serve(WEB/'public') as root,sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=[
+            '--enable-unsafe-webgpu','--use-angle=swiftshader','--enable-unsafe-swiftshader',
+            '--enable-features=Vulkan','--use-vulkan=swiftshader'])
+        capture(browser,root,args.output/args.engine,args.engine,args.motion)
+        browser.close()

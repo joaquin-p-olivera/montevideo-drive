@@ -18,7 +18,7 @@ const rivera='AV GRAL RIVERA';
 
 // Keep an extra road beyond the pilot so the routes can turn back out of
 // view. Only use directed routes supported by the current street survey.
-function population(props,models,signals,ground,arrays,integral){
+function population(props,models,signals,ground,arrays,integral,shape){
   const density=integral?vehiclesByLoad:pilotVehicles,walkers=integral?peopleByLoad:pilotPeople;
   const network=props.network.filter(r=>r.direction && r.pts.some(p=>range(p)<210));
   const traffic=integral?buceoTraffic(props.network,models,signals,ground):new Traffic(network,models,signals,density.at(-1),ground,[],false);
@@ -42,7 +42,7 @@ function population(props,models,signals,ground,arrays,integral){
     }
     Object.assign(car,{edge,forward,s:edge.length*along,v:edge.speed});
   });
-  const player={mesh:{visible:true},pos:{x:0,y:0}};
+  const player={vehicle:shape,mesh:{visible:true},pos:{x:0,y:0}};
   const parked=integral ? parking(props,traffic.graph,models,ground) : null;
   traffic.attachPlayer(player);
   const paths=integral?props.walkways:props.walkways.filter(pts=>pts.some(p=>range(p)<170));
@@ -101,21 +101,23 @@ function population(props,models,signals,ground,arrays,integral){
     crowd.forEach((p,i)=>Object.assign(p,seeds[i]));
   }
   reset();
-  function update(dt,state,level=1,population){
+  function update(dt,state,level=1,population,observer=state,walker){
     player.pos.x=state.x;
     player.pos.y=state.y;
     player.heading=state.heading;
     player.v=state.speed;
-    camera.position.set(state.x,state.z,-state.y);
+    player.parked=!!walker;
+    traffic.walker=walker;
+    camera.position.set(observer.x,observer.z,-observer.y);
     if(local){
-      local.position.set(state.x,state.z+80,-state.y);
+      local.position.set(observer.x,ground.heightAt(observer.x,observer.y)+80,-observer.y);
       local.updateMatrixWorld();
     }
     if(level!==active){
       reset();
       active=level;
       const pool=integral?cars:cars.slice(0,density[level]);
-      traffic.cars=pool.filter(c=>!vehicleContact(state.x,state.y,state.heading,c.body)).slice(0,population?.cars??density[level]);
+      traffic.cars=pool.filter(c=>!vehicleContact(state.x,state.y,state.heading,c.body,player.vehicleShape)).slice(0,population?.cars??density[level]);
       people.people=crowd.slice(0,population?.people??walkers[level]);
       vehicles.push(...traffic.cars.map(c=>c.body));
       if(parked)vehicles.push(...parked.bodies);
@@ -228,7 +230,7 @@ function batch(scene,name,data,source,colors,radius,integral,parked){
   };
 }
 
-export async function createActors(scene,city,ground,props,signals,integral=false){
+export async function createActors(scene,city,ground,props,signals,integral=false,shape='sedan'){
   const loaded=await loadCoachwork('./models',null,'v3');
   // Keep the reference camera run on its original fleet. Each active type
   // needs both batches for the moving and parked instance streams.
@@ -239,7 +241,7 @@ export async function createActors(scene,city,ground,props,signals,integral=fals
     const model=models[type]=loaded[type]??buildCarModel(type);
     model.far=integral&&loaded[type]?distantCar(type):buildCarModel(type,false);
   }
-  const sim=population(props,models,signals,ground,city.arrays,integral);
+  const sim=population(props,models,signals,ground,city.arrays,integral,shape);
   const {people,traffic}=sim;
   const uploads=[];
   const draw=(kind,data,source,colors,radius,parked)=>batch(scene,kind,data,source,colors,radius,integral,parked);
@@ -282,11 +284,11 @@ export async function createActors(scene,city,ground,props,signals,integral=fals
   return {
     vehicles:sim.vehicles,
     reset:sim.reset,
-    update(dt,player,level=1,population){
-      sim.update(dt,player,level,population);
-      visibleParked=sim.parked?.select(player)??0;
+    update(dt,player,level=1,population,observer=player,walker){
+      sim.update(dt,player,level,population,observer,walker);
+      visibleParked=sim.parked?.select(observer)??0;
       near=far=0;
-      for(const upload of uploads)upload(player);
+      for(const upload of uploads)upload(observer);
     },
     stats:()=>({cars:traffic.cars.length,moving:traffic.cars.filter(c=>c.v>1).length,people:people.people.length,near,far,visiblePeople,parked:sim.parked?.bodies.length??0,visibleParked})
   };

@@ -1,5 +1,6 @@
 """Exercise the production WebGPU benchmark and compare fixed driver poses."""
 import argparse
+from controls import controls
 import json
 import os
 from pathlib import Path
@@ -32,14 +33,15 @@ def exercise(page, root, out):
     page.screenshot(path=out / 'start.jpg', quality=95)
     page.keyboard.press('h')
     page.screenshot(path=out / 'controls.jpg', quality=95)
+    controls(page, out)
     page.on('console', lambda m: print(m.text, flush=True) if m.text.startswith("level ") else None)
     page.evaluate("""new MutationObserver(() => {
         const s=document.querySelector('#progress').textContent
         if(s.includes('Preparando')) console.log('level '+s)
     }).observe(document.querySelector('#progress'),{childList:true})""")
     page.click('#stress')
-    page.wait_for_function("document.querySelector('dialog').open || !document.body.classList.contains('testing')")
-    if not page.locator('dialog').is_visible():
+    page.wait_for_function("document.querySelector('#report').open || !document.body.classList.contains('testing')")
+    if not page.locator('#report').is_visible():
         raise RuntimeError(errors or page.locator('#progress').text_content())
     with page.expect_download() as download:
         page.locator('#report button').first.click()

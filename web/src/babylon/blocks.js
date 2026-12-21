@@ -1,3 +1,4 @@
+import {wheelPose} from '../wheel-contact.js';
 import {streaming} from './streaming.js';
 import {grove} from './grove.js';
 import {Mesh,VertexData,PBRMaterial,Color3,TransformNode,Quaternion,Vector3,Plane} from '@babylonjs/core';
@@ -102,15 +103,16 @@ export function rig(scene,pilot,texture){
     }else mesh.parent=chassis;
   }
   let lastX=Infinity,lastY=Infinity,lastLevel,near,far,sky;
-  const up=new Vector3();
+  const up=new Vector3(),focus=new Vector3();
   const floor=Plane.FromPositionAndNormal(Vector3.Zero(),Vector3.Down());
-  function place(player,clock,level){
+  function place(player,clock,level,observer=player){
     const {x,y,z,roll,heading,pitch,steer,distance}=player;
     chassis.position.set(x+116,z-15,188-y);
+    pilot.hero?.suspend?.(player);
     // The dome follows continuously, independently of the 3 m tile updates.
     if(pilot.integral){
       sky??=scene.getMeshByName('sky');
-      sky?.position.copyFrom(chassis.position);
+      sky?.position.set(observer.x+116,observer.z-15,188-observer.y);
     }
     rotation.setFromEuler(angles.set(roll,heading,pitch,'YZX'));
     chassis.rotationQuaternion.set(rotation.x,rotation.y,rotation.z,rotation.w);
@@ -119,13 +121,24 @@ export function rig(scene,pilot,texture){
       node.rotation.z=-side*distance/start.radius;
     }
     Vector3.Down().rotateByQuaternionToRef(chassis.rotationQuaternion,up);
-    floor.normal.copyFrom(up);
-    floor.d=-Vector3.Dot(up,chassis.position);
-    const refresh=lastLevel!==level||(x-lastX)**2+(y-lastY)**2>=9;
+    focus.set(observer.x+116,observer.z-15,188-observer.y);
+    if(observer.mode==='walk'||observer.mode==='drone'){
+      // Use the terrain beneath the observer, never the altitude of the
+      // camera or the pitch of an abandoned vehicle across the district.
+      const surface=wheelPose(pilot.ground,observer.x,observer.y,0);
+      const east=Math.tan(surface.pitch);
+      const south=-Math.tan(surface.roll)/Math.cos(surface.pitch);
+      floor.normal.set(east,-1,south).normalize();
+      floor.d=-(floor.normal.x*focus.x+floor.normal.y*(surface.z-15)+floor.normal.z*focus.z);
+    }else{
+      floor.normal.copyFrom(up);
+      floor.d=-Vector3.Dot(up,chassis.position);
+    }
+    const refresh=lastLevel!==level||(observer.x-lastX)**2+(observer.y-lastY)**2>=9;
     if(refresh){
-      lastX=x;lastY=y;lastLevel=level;near=far=0;
+      lastX=observer.x;lastY=observer.y;lastLevel=level;near=far=0;
       for(const p of plants){
-        const count=p.select(x,y,[100,148,204,245,148][level]);
+        const count=p.select(observer.x,observer.y,[100,148,204,245,148][level]);
         if(p.leaves){if(p.near)near+=count;else far+=count;}
       }
     }
@@ -140,7 +153,7 @@ export function rig(scene,pilot,texture){
     }
     return refresh;
   }
-  return {place,parent,floor,center:chassis.position,stats:()=>({nearTrees:near,farTrees:far})};
+  return {place,parent,floor,focus,center:chassis.position,stats:()=>({nearTrees:near,farTrees:far})};
 }
 
 export function visibility(scene,staticMeshes,shadow,mirror,integral=false){

@@ -1,3 +1,6 @@
+import {loadCore} from './sectors.js';
+import {mappedFronts} from './mapped-fronts.js';
+import {vehicleShape} from './vehicles.js';
 import {coastalTerrain,coastBodies} from './terrain.js';
 import {beachAccess} from '../beach.js';
 import {buildParador,buildRamblaWall} from '../rambla.js';
@@ -121,7 +124,7 @@ function batcher(tiled=false,integral=false){
 function cityLayers(city,ground,add,enhanced,pilot) {
   const a=city.arrays;
   for(const kind of ['wall','roof','sidewalk','curb','road','road_concrete','mark']){
-    if(pilot&&kind==='wall')continue;
+    if(pilot&&kind==='wall'||kind==='mark'&&city.tiles)continue;
     const g=new T.BufferGeometry();
     const src=kind==='road_concrete'?'road':kind;
     const pos=new T.BufferAttribute(a[src+'_pos'].slice(),3);
@@ -207,6 +210,11 @@ function survey(parts,add,enhanced,pilot){
       add(category,g,mesh.matrix,mat.color||white,atlas?map:null,pilot?218:85);
       continue;
     }
+    // Three applies aRow inside onBeforeCompile. Bake that selection into
+    // the batch, preserving the frame UVs and the plate's reverse side.
+    const rows=pilot?.integral&&label==='street-name-plates'?g.attributes.aRow:null;
+    const atlasRows=rows?new Set(rows.array).size:0;
+    const plate=rows?g.clone():null;
     for(let i=0;i<mesh.count;i++){
       mesh.getMatrixAt(i,m);
       const [x,,z]=m.elements.slice(12,15);
@@ -216,7 +224,11 @@ function survey(parts,add,enhanced,pilot){
       const finish=g.attributes.finishData?.getX(i);
       const kind=tree?'leaves'+counter:label==='tree-trunks'?'bark':finish===1?'plaster':finish===2?'brick':finish===4?'metal':category;
       const scale=kind==='brick'?2.7:kind==='plaster'?1.8:0;
-      add(kind,g,m,tint,tree||atlas||kind==='bark'?map:null,0,scale);
+      if(plate){
+        const uv=g.attributes.uv,row=rows.getX(i);
+        for(let v=0;v<uv.count;v++)plate.attributes.uv.setY(v,1-(row+.985-.97*uv.getY(v))/atlasRows);
+      }
+      add(kind,plate??g,m,tint,tree||atlas||kind==='bark'?map:null,0,scale);
     }
     if(tree)counter++;
   }
@@ -241,8 +253,9 @@ function contactMask({contact,axles}){
 }
 
 async function car(add,ground,enhanced,pilot){
-  const gltf=await new GLTFLoader().loadAsync('./models/buceo/sedan-player.glb');
-  const model=unpackCar(gltf.scene,'sedan',!!pilot);
+  const shape=vehicleShape(pilot?.vehicle);
+  const gltf=await new GLTFLoader().loadAsync('./models/buceo/'+shape+'-player.glb');
+  const model=unpackCar(gltf.scene,shape,!!pilot);
   const [dx,,dz]=roadPoint(2,1.65,0);
   const x=origin[0]+dx,y=-origin[2]-dz;
   const {pitch,roll,z}=wheelPose(ground,x,y,.559,model.axles);
@@ -252,11 +265,11 @@ async function car(add,ground,enhanced,pilot){
     // Keep the car in model space. Its parent and four hubs move independently.
     m.makeTranslation(...origin);
     add('wheel',model.running.wheel,m);
-    pilot.start={x,y,heading:.559,axles:model.axles,radius:model.running.radius};
+    pilot.start={shape,x,y,heading:.559,axles:model.axles,radius:model.running.radius};
   }
   for(const key of ['paint','body','front','rear','glass'])add('car-'+key,model[key],m);
   add('contact',model.contact,m,white,contactMask(model));
-  if(enhanced)sedan(model,add,m,!!pilot);
+  if(enhanced)sedan(model,add,m,!!pilot,shape);
   const atlas={};
   preparePlates(atlas);
   const uv=model.plate.attributes.uv;
@@ -271,8 +284,12 @@ export async function district(enhanced=false,pilot=null){
     if(!response.ok) throw Error(name);
     return json?response.json():response.text();
   };
-  const [manifest,raw,props,tree]=await Promise.all([read('city.json'),read('city.b64.txt',false),read('props.json'),treeTextures()]);
-  const city=decodeCity(manifest,raw),ground=new Ground(city);
+  const legacy=()=>Promise.all([read('city.json'),read('city.b64.txt',false)]).then(([m,r])=>decodeCity(m,r));
+  const [city,props,tree]=await Promise.all([
+    pilot?.integral&&typeof DecompressionStream!=='undefined'?loadCore():legacy(),
+    read('props.json'),treeTextures()
+  ]);
+  const ground=new Ground(city);
   ground.roadAt=roadSampler(city.arrays);
   const details=solanoDetails(city,ground);
   flattenSetbacks(city,ground);
@@ -285,7 +302,9 @@ export async function district(enhanced=false,pilot=null){
     coast.push(...beachAccess(city,ground),...buildRamblaWall(city.rambla,ground),...buildParador(ground));
     city.coastBodies=coastBodies(coast);
     pilot.palms=riveraPalms(details,ground,props.palms);
+    const surveyed=await mappedFronts(city,ground,details,props,add);
     pilot.facades=pilot.neighborhood(city,ground,details,add,Infinity,true);
+    Object.assign(pilot.facades,surveyed);
   }else if(pilot)pilot.facades=pilot.neighborhood(city,ground,details,add,280);
   cityLayers(solanoWalk(city,ground),ground,add,enhanced,pilot);
   const signals=new TrafficLights(props.lights,city.arrays,ground);
@@ -318,6 +337,9 @@ export async function district(enhanced=false,pilot=null){
   const dome=new T.SphereGeometry(275,64,32);
   add('sky',dome,new T.Matrix4().makeTranslation(...origin),white,clouds());
   const groups=finish();
+  if(city.tiles)for(const kind of ['roof','mark']){
+    if(!groups.some(g=>g.kind===kind))groups.push({kind,remoteOnly:true,indices:[]});
+  }
   if(pilot)for(const g of vehicle.finish())groups.push({...g,player:true});
   return {groups,center,down,pilot};
 }

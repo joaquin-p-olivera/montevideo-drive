@@ -1,0 +1,47 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Buceo · Montevideo Drive</title><style>
+:root{color-scheme:dark;--teal:#79e1c8;--line:#30414a}*{box-sizing:border-box}
+body{background:#0a1219;color:#f5f6f7;font:15px system-ui;margin:0 auto;width:min(96vw,158vh,1920px);padding:1.8vh 0}
+header,nav,footer,section{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;margin:1vh 0 2vh}h1{font-size:clamp(18px,2.2vw,30px);line-height:1.15;letter-spacing:-.6px;margin:5px 0}span{font-size:12px;letter-spacing:2px;color:var(--teal);font-weight:700}
+figure{position:relative;overflow:hidden;margin:0;border-radius:10px;aspect-ratio:16/9;background:#18232b;cursor:ew-resize;touch-action:pan-y}figure>*{position:absolute;pointer-events:none;user-select:none}img{width:100%;height:100%;inset:0}b{top:14px;background:#111e28ea;padding:8px 14px;border-radius:6px;letter-spacing:.3px;font-size:13px;font-weight:600}#L{left:14px}#R{right:14px;color:var(--teal)}
+i{width:2px;height:100%;background:var(--teal);box-shadow:0 0 7px #0006}i:after{content:'↔';display:grid;place-items:center;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:32px;aspect-ratio:1;border-radius:50%;background:var(--teal);color:#13272a;font:22px system-ui}
+button,select{cursor:pointer;color:inherit;font:inherit;border:1px solid var(--line);background:#13202a;padding:9px 14px;border-radius:8px}button:hover,select:hover{border-color:var(--teal)}input{flex:1;accent-color:var(--teal);min-width:150px}footer{margin-top:1.5vh;font-size:14px}p{margin:10px 0;color:#aabdc6;font-size:13px}a{color:var(--teal)}[hidden]{display:none!important}
+</style>
+<header><div><span>MONTEVIDEO DRIVE &nbsp;/&nbsp; BUCEO</span><h1>Three.js y Babylon</h1></div><nav><button id="prev" aria-label="Anterior">←</button><select id="scene" aria-label="Vista"></select><button id="next" aria-label="Siguiente">→</button></nav></header>
+<figure id="view"><img id="before" alt="Three.js"><img id="after" alt="Babylon"><i id="bar"></i><b id="L">Three.js · WebGL</b><b id="R">Babylon · WebGPU</b></figure>
+<footer id="slider"><button id="a">Solo Three.js</button><input type="range" id="split" min="0" max="100" value="50" aria-label="División de las capturas"><button id="b">Solo Babylon</button><button id="half">50 / 50</button></footer>
+<p>1920 × 1080 · Arrastrá la división para comparar. Usá ← y → para cambiar de cámara. &nbsp; <a id="ref">Abrir Three.js</a> &nbsp; <a id="plus">Abrir Babylon</a></p>
+<p>Las capturas muestran escenas con distinta población. Ambos motores usan la misma posición, objetivo y campo visual. Los JSON incluyen la cámara y el estado de cada toma. Datos © Intendencia de Montevideo y © OpenStreetMap y colaboradores, ODbL.</p>
+<script>
+const rows=SCENES_HERE
+const el=id=>document.getElementById(id), pick=el('scene'), s=el('split'), f=el('view')
+rows.forEach((r,i)=>pick.add(new Option((i+1)+'  /  '+r[0],i)))
+function slide(n){
+ s.value=n
+ const x=el('slider').hidden?0:+s.value
+ el('after').style.clipPath='inset(0 0 0 '+x+'%)'
+ el('bar').style.left=x+'%'
+ el('bar').hidden=x===0||x===100
+ el('L').hidden=x<16
+ el('R').hidden=x>80
+}
+function show(i){
+ pick.value=(i+rows.length)%rows.length
+ const [title,a,b]=rows[pick.value]
+ el('after').src=el('plus').href=b
+ el('before').src=el('ref').href=a||b
+ el('slider').hidden=el('ref').hidden=!a
+ slide(50)
+}
+function drag(e){slide(100*(e.clientX-f.getBoundingClientRect().left)/f.clientWidth)}
+f.onpointerdown=e=>{f.setPointerCapture(e.pointerId);drag(e)}
+f.onpointermove=e=>{if(f.hasPointerCapture(e.pointerId))drag(e)}
+pick.onchange=()=>show(+pick.value)
+el('prev').onclick=()=>show(+pick.value-1)
+el('next').onclick=()=>show(+pick.value+1)
+document.onkeydown=e=>{if(!['INPUT','SELECT'].includes(e.target.tagName)&&['ArrowLeft','ArrowRight'].includes(e.key))show(+pick.value+(e.key==='ArrowLeft'?-1:1))}
+s.oninput=()=>slide(s.value)
+el('a').onclick=()=>slide(100)
+el('b').onclick=()=>slide(0)
+el('half').onclick=()=>slide(50)
+show(0)
+</script></html>

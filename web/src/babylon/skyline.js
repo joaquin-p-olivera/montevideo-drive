@@ -1,6 +1,8 @@
+import {Estuary} from './estuary.js';
 import {drizzle} from './drizzle.js';
 import {DefaultRenderingPipeline,Matrix,MeshBuilder,PointLight,SpotLight,StandardMaterial,Vector3} from '@babylonjs/core';
 import {indirect} from './bounce.js';
+import {solar} from './solar.js';
 import {grade} from './daylight.js';
 
 export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao,reflection){
@@ -35,22 +37,28 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
   beam.diffuse.set(.84,.91,1);
   const front=Vector3.Zero();
   const rain=drizzle(scene);
-  let dark=false,storm=false;
+  let dark=false,storm=false,nightLevel=0,time=0,style;
+  const dome=scene.getMeshByName('sky');
+  if(dome)scene.onBeforeRenderObservable.add(()=>dome.position.copyFrom(camera.position));
+  const surf=sea&&new Estuary(sea);
   function update(p,clock){
-    rain(storm,pilot.rig.center,clock);
-    if(sea)sea.bumpTexture.uOffset=clock*.018;
+    time=clock;
+    rain(storm,pilot.rig.focus,clock);
+    sky.albedoTexture.uOffset=(clock*(storm?.00063:.00021))%1;
+    surf?.update(clock,storm);
     if(!dark)return;
     beam.direction.set(Math.cos(p.heading),p.pitch-.085,-Math.sin(p.heading)).normalize();
     beam.direction.scaleToRef(2.22,front);
     beam.position.copyFrom(pilot.rig.center).addInPlace(front);
     beam.position.y+=.86;
+    const {x,z}=pilot.rig.focus;
     let nearest=Infinity,head;
     for(const item of heads){
-      const d=(item[0]-p.x)**2+(item[1]-p.y)**2;
+      const d=(item[0]+116-x)**2+(188-item[1]-z)**2;
       if(d<nearest){nearest=d;head=item;}
     }
     if(head)local.position.set(head[0]+116,head[2]-6.8,188-head[1]);
-    local.intensity=36*Math.max(0,1-nearest/560);
+    local.intensity=36*nightLevel*Math.max(0,1-nearest/560);
   }
   const windows=[];
   for(const [kind,mat] of materials){
@@ -61,26 +69,58 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
     }
   }
   let attached=true;
+  function hour(h){
+    const sun=solar(h,storm);
+    const {day,lamps,dusk}=sun;
+    const night=lamps>.5;
+    const old=dark;
+    dark=lamps>.001;
+    nightLevel=lamps;
+    const image=scene.imageProcessingConfiguration;
+    if(style.graded){
+      image.contrast=1.015+day*.11;
+      image.exposure=1.24-.16*day+.05*dusk;
+      image.vignetteWeight=.61;
+    }
+    scene.environmentIntensity=sun.sky;
+    scene.fogColor.set(.028+day*(storm?.432:.572)+dusk*.19,
+      .046+day*(storm?.474:.651)+dusk*.046,.095+day*(storm?.485:.699)-dusk*.04);
+    scene.fogDensity=sun.density;
+    sky.albedoColor.set(.009+(storm?.701:.851)*day+.34*dusk,
+      .019+(storm?.621:.911)*day+.055*dusk,.058+(storm?.512:.982)*day-.03*dusk);
+    light.direction.set(...sun.direction);
+    const center=pilot.rig.focus;
+    light.direction.scaleToRef(-105,light.position);
+    light.position.x+=Math.round(center.x);
+    light.position.y+=Math.round(center.y);
+    light.position.z+=Math.round(center.z);
+    light.intensity=sun.sun;
+    light.diffuse.set(.45+.55*day+.22*dusk,.58+.337*day-.19*dusk,1-.194*day-.45*dusk);
+    fill.intensity=.22+.25*day;
+    fill.groundColor.set(.15+.37*day,.2+.185*day,.32-.05*day);
+    lamp.emissiveColor.set(3.3*lamps,2.65*lamps,1.84*lamps);
+    beam.intensity=56*lamps;
+    if(old!==dark||!style.initialized){
+      fixtures.setEnabled(dark);
+      beam.setEnabled(dark);
+      local.setEnabled(dark);
+      style.initialized=true;
+    }
+    pilot.hero.night(night);
+    for(const [mat,base,k] of windows){
+      mat.emissiveColor.set(base.r*(1-lamps)+lamps*k,base.g*(1-lamps)+lamps*k*.88,base.b*(1-lamps)+lamps*k*.74);
+    }
+    set(night,style.bounce&&!storm);
+    update(pilot.drive.state(),time);
+    return night;
+  }
   function apply(s){
-    dark=!!s.night;
+    style={...s};
     storm=!!s.storm;
     const image=scene.imageProcessingConfiguration;
     grade(image,s.graded);
-    if(s.graded){
-      image.contrast=dark?1.015:1.125;
-      image.exposure=dark?1.24:1.08;
-      image.vignetteWeight=.61;
-    }
     image.vignetteEnabled=s.graded;
     scene.shadowsEnabled=s.shadows;
-    scene.environmentIntensity=dark?.21:.78;
-    scene.fogColor.set(...(dark?[.028,.046,.095]:[.60,.697,.794]));
-    scene.fogDensity=dark?.0086:.00445;
-    sky.albedoColor.set(...(dark?[.009,.019,.058]:[.86,.93,1.04]));
-    light.intensity=dark?.27:5.12;
-    light.diffuse.set(...(dark?[.45,.58,1]:[1,.917,.806]));
-    fill.intensity=dark?.22:.47;
-    fill.groundColor.set(...(dark?[.15,.2,.32]:[.52,.385,.27]));
     // Attaching a pass appends it to the camera chain. Invalidate the
     // downstream passes as well to keep AO → SSR → lens ordering.
     if(attached!==s.ao||reflection.isEnabled!==s.ssr){
@@ -94,29 +134,12 @@ export function atmosphere(scene,camera,light,shadow,materials,pilot,settings,ao
       reflection.isEnabled=s.ssr;
       post.prepare();
     }
-    if(storm){
-      light.intensity*=.45;
-      scene.fogDensity=dark?.014:.0105;
-      if(!dark){
-        sky.albedoColor.set(.71,.64,.57);
-        scene.fogColor.set(.46,.52,.58);
-      }
-    }
     ao.totalStrength=1.38;
     shadow.filteringQuality=0;
     post.bloomEnabled=s.bloom;
     post.fxaaEnabled=s.aa;
-    fixtures.setEnabled(dark);
-    beam.setEnabled(dark);
-    local.setEnabled(dark);
-    pilot.hero.night(dark);
-    for(const [mat,base,k] of windows){
-      if(dark)mat.emissiveColor.set(k,k*.88,k*.74);
-      else mat.emissiveColor.copyFrom(base);
-    }
-    set(dark,s.bounce&&!storm);
-    update(pilot.drive.state(),0);
+    hour(Number.isFinite(s.hour)?s.hour:s.night?22:12);
   }
   apply(settings);
-  return {apply,update};
+  return {apply,update,hour};
 }

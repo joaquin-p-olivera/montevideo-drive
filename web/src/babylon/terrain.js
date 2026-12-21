@@ -39,7 +39,7 @@ export function coastalTerrain(plane,ground,add){
   const shore=shoreField(ground);
   const depth=shore.map.image.data;
   const length=shore.north+h/2+380;
-  const sea=new T.PlaneGeometry(w+760,length,Math.ceil((w+760)/6),Math.ceil(length/6))
+  const sea=new T.PlaneGeometry(w+760,length,Math.ceil((w+760)/4),Math.ceil(length/3))
     .rotateX(-Math.PI/2).translate(0,-.05,length/2-shore.north);
   const p=sea.attributes.position;
   const tint=new T.BufferAttribute(new Float32Array(p.count*3),3);

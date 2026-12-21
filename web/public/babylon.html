@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rivera después de la lluvia · Montevideo Drive</title>
+<title>Buceo · WebGPU · Montevideo Drive</title>
 <link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#11191f;color:#fff;font:14px system-ui}
-canvas{display:block;width:100vw;height:100dvh;touch-action:none}
+body>canvas{display:block;width:100vw;height:100dvh;touch-action:none}
 header,footer,#status{position:fixed;left:20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;right:20px;pointer-events:none}
 header{top:18px}small{font-size:11px;background:#101c26da;padding:5px 9px;border-radius:6px;margin-left:auto}
 small a{padding:0;border:none;text-decoration:underline;background:none}footer{bottom:18px}strong,span,a,button{background:#101c26e8;border:1px solid #fff3;border-radius:9px;padding:10px 15px;color:white;font:inherit}
@@ -44,7 +44,7 @@ body.integral footer{right:auto;max-width:calc(100vw - 40px)}
 body.integral footer span{margin-left:0}
 body.integral small{position:fixed;right:20px;bottom:72px;background:#07141f9e}
 body.integral #progress{min-width:270px;text-align:center}
-#options p{color:#b7d2dd;font-size:12px;line-height:1.45;margin:12px 0 0}
+#hour{width:100%;accent-color:#98f4d9}#options p{color:#b7d2dd;font-size:12px;line-height:1.45;margin:12px 0 0}
 #report button:first-child{background:#a4f4da;color:#112a32}
 @media(max-height:700px){#options{max-height:54vh;overflow:auto}}
 </style></head>
@@ -55,7 +55,10 @@ body.integral #progress{min-width:270px;text-align:center}
 <small>Datos © Intendencia de Montevideo · Vías © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap y colaboradores</a> · ODbL</small></header>
 <aside id="lab" hidden><button id="stress">Estrés 1080p · 3 × 8 s</button><button id="pause">Pausar</button><button id="reset">Reiniciar</button><span id="speed">0 km/h</span></aside>
 <details id="options" hidden>
-<summary>Calidad y efectos</summary>
+<summary>Conducción y gráficos</summary>
+<label>Vehículo · reinicia la conducción<select id="vehicle"></select></label>
+<label>Hora local <output id="timeLabel" for="hour"></output><input type="range" id="hour" min="0" max="1439" value="720"></label>
+<p>WASD o flechas para moverte. F para bajar o subir, C para volar, Q y E para cambiar altura. Arrastrá para mirar. M abre el mapa. Para probar el taxi desde Rivera, avanzá hasta Solano López. T solicita un viaje y K lo cancela.</p>
 <p>Calidad mide tu configuración a 1080p y 30 FPS. Las otras mediciones se ejecutan sin límite.</p>
 <section><button id="qualityTest">Calidad · 24 s</button><button id="effectTest" title="Compara una opción por vuelta, a 1080p sin límite de FPS">Comparar efectos</button></section>
 <label>FPS al conducir<select id="cap"><option value="30">30 FPS · Calidad</option><option value="60">60 FPS</option><option value="0">Sin límite</option></select></label>

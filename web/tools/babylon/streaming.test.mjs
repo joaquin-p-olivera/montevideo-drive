@@ -45,5 +45,10 @@ test('the residency window preloads, evicts, and restores WebGPU geometry with s
     select(250,level);
     counts.push(view.stats().activeTiles);
   }
-  assert.deepEqual(counts,[0,1,1,4,1]);
+  // Water reaches the sky at all quality levels, unlike urban geometry.
+  assert.deepEqual(counts,[1,2,2,4,2]);
+  select(278);
+  assert.ok(scene.getMeshByName('sea').isEnabled());
+  select(360);
+  assert.equal(scene.getMeshByName('sea'),null);
 });

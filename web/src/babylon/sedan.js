@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {CAR_TYPES} from '../carmodels.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // Cut the three signed joint fields in the GLB at zero. The resulting
@@ -25,8 +26,17 @@ export function panelGaps(geometry){
   return segments;
 }
 
-export function sedan(model,add,m,moving=false){
-  const put=(kind,g,color)=>add(kind,g,m,new T.Color(color));
+export function sedan(model,add,m,moving=false,shape='sedan'){
+  const size=CAR_TYPES[shape];
+  const van=shape==='van';
+  // Match the seat line and dashboard to the belt and windshield of the
+  // selected body. Never rescale the chassis, seams, wheel centres or plate.
+  const put=(kind,g,color)=>{
+    if(kind==='cabin'&&shape!=='sedan'){
+      g.scale(size.L/4.45,1,size.W/1.74).translate(van?.34:0,size.belt-.93,0);
+    }
+    add(kind,g,m,new T.Color(color));
+  };
   const pad=(x,y,z,w,h,d,r,color,tilt=0)=>put('cabin',
     new RoundedBoxGeometry(w,h,d,2,r).rotateZ(tilt).translate(x,y,z),color);
   const ring=(x,y,z,r,t,color,kind='alloy')=>put(kind,
@@ -41,7 +51,7 @@ export function sedan(model,add,m,moving=false){
     const z=side*.38;
     pad(.08,.777,z,.185,.65,.51,.072,0x302f2c,.18);
     pad(.01,1.16,z,.165,.218,.284,.068,0x454442,.12);
-    pad(-.87,1.08,z,.18,.18,.27,.057,0x383737,.12);
+    if(!van)pad(-.87,1.08,z,.18,.18,.27,.057,0x383737,.12);
     pad(.19,.48,z,.52,.16,.49,.053,0x282b30);
     for(const x of [-wheelbase,wheelbase]){
       if(moving)continue; // Wheel details follow the hubs below.
@@ -68,13 +78,14 @@ export function sedan(model,add,m,moving=false){
         .translate(Math.cos(a)*r*.137,Math.sin(a)*r*.137,.103),0xb2b2b2);
     }
   }
-  pad(-.92,.714,0,.205,.64,1.35,.09,0x292629,.22);
+  if(van)pad(-.43,1.05,0,.05,1.14,1.48,.018,0x434747);
+  else pad(-.92,.714,0,.205,.64,1.35,.09,0x292629,.22);
   pad(.866,.797,0,.43,.16,1.342,.065,0x1b1d22);
-  pad(-1.32,.912,0,.8,.071,1.422,.023,0x222324);
+  if(!van)pad(-1.32,.912,0,.8,.071,1.422,.023,0x222324);
   put('cabin',new T.TorusGeometry(.163,.019,8,32).rotateY(Math.PI/2).rotateZ(-.43)
     .translate(.503,.902,-.382),0x18191a);
   pad(.507,.9,-.382,.084,.114,.18,.038,0x262725);
-  pad(.543,1.276,0,.05,.065,.213,.02,0x1c2025);
+  pad(shape==='sedan'?.543:.48,shape==='hatch'?1.23:1.276,0,.05,.065,.213,.02,0x1c2025);
 }
 
 export function carFinish(mat,kind){
