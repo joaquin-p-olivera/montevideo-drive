@@ -70,6 +70,7 @@ export function gameSession(params, storage = () => localStorage) {
     wet: weather === 'rain' || weather === 'wet',
     ao: true,
     aa: true,
+    msaa: false,
     sharp: true,
     adaptive: false,
     bounce: true,

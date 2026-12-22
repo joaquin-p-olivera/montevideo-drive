@@ -201,6 +201,15 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     post.bloomEnabled = s.bloom;
     post.fxaaEnabled = s.aa;
     post.sharpenEnabled = !!s.sharp;
+    // Multisample only the geometry pass. The prepass owns the depth
+    // attachment when AO or SSR is active. Never jitter the driving camera.
+    const samples = s.msaa ? 4 : 1;
+    const prepass = s.ao || s.ssr;
+    const lensSamples = prepass ? 1 : samples;
+    if (post.samples !== lensSamples) post.samples = lensSamples;
+    if (ao.textureSamples !== samples) ao.textureSamples = samples;
+    if (scene.prePassRenderer && scene.prePassRenderer.samples !== samples)
+      scene.prePassRenderer.samples = samples;
     hour(Number.isFinite(s.hour) ? s.hour : s.night ? 22 : 12);
   }
   apply(settings);

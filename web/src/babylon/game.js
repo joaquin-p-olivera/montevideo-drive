@@ -11,7 +11,8 @@ const el = (id) => document.getElementById(id);
 const effects = {
   ao: 'Oclusión',
   bounce: 'Rebote solar',
-  aa: 'Antialiasing',
+  aa: 'FXAA',
+  msaa: 'MSAA 4×',
   sharp: 'Nitidez',
   adaptive: 'Resolución dinámica',
   bloom: 'Bloom',
