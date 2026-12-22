@@ -196,7 +196,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       reflection.isEnabled = s.ssr;
       post.prepare();
     }
-    ao.totalStrength = 1.52;
+    ao.totalStrength = 1.68;
     shadow.filteringQuality = 0;
     post.bloomEnabled = s.bloom;
     post.fxaaEnabled = s.aa;

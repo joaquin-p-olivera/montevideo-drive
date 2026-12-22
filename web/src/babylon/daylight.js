@@ -26,10 +26,12 @@ export function daylight(scene, camera, light, shadow, integral = false) {
   ao.samples = 16;
   if (integral) {
     ao.expensiveBlur = true;
-    ao.radius = 0.72;
+    // Keep the contact kernel local to sills, tyres and slab edges.
+    ao.radius = 0.56;
+    ao.base = 0.025;
     ao.bilateralSamples = 10;
   }
-  ao.maxZ = 42;
+  ao.maxZ = integral ? 55 : 42;
   ao.minZAspect = 0.09;
   return ao;
 }
