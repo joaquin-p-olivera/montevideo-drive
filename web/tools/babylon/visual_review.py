@@ -114,8 +114,10 @@ def film(root, output, track, paired=False, desktop=False, triple=False):
             paths = sources(root, key, paired=desktop and not triple)
             frames = [picture(p.with_suffix('.jpg'), FULL) for p in paths]
             if desktop:
-                frames.insert(0, None)
-                for name, path in zip(ENGINES[1:], paths):
+                if not triple:
+                    frames.insert(0, None)
+                engines = ENGINES if triple else ENGINES[1:]
+                for name, path in zip(engines, paths, strict=True):
                     folder = output/'stills'/name
                     folder.mkdir(parents=True, exist_ok=True)
                     for suffix in ('.jpg', '.json'):
