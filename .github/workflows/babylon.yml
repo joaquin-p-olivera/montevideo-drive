@@ -77,6 +77,17 @@ jobs:
         with:
           ref: ${{ matrix.version == 'before' && github.event.pull_request.base.sha || github.event.pull_request.head.sha }}
           persist-credentials: false
+      # Use the same camera harness on both revisions, including new viewpoints.
+      - uses: actions/checkout@v4
+        if: matrix.version == 'before'
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          path: harness
+          sparse-checkout: web/tools/babylon/migration.py
+          sparse-checkout-cone-mode: false
+      - if: matrix.version == 'before'
+        run: cp harness/web/tools/babylon/migration.py web/tools/babylon/migration.py
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -91,7 +102,13 @@ jobs:
           cd web
           npm ci
           npm run build:babylon
-          python tools/babylon/migration.py ../shots babylon --${{ matrix.mode }}
+          if [ "${{ matrix.mode }}" = lighting ]; then
+            extra=()
+            if [ "${{ matrix.version }}" = after ]; then extra+=(--options); fi
+            python tools/babylon/migration.py ../shots babylon --lighting --residential "${extra[@]}"
+          else
+            python tools/babylon/migration.py ../shots babylon --motion
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: evidence-${{ matrix.version }}-${{ matrix.mode }}
