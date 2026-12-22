@@ -573,14 +573,14 @@ def core_layers_valid(report):
         for v in report["surfaces"].values())
 
 
-def run(area_path,out,roofer,jobs):
+def run(area_path,out,roofer,jobs, *, acquire=None):
     areas,core,bounds=load_areas(area_path)
     if out.exists(): raise FileExistsError("Choose a fresh output directory")
     out.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=out.name+".",dir=out.parent) as tmp:
         batch=Path(tmp)/"batch"; batch.mkdir()
         wfs=batch/"wfs"
-        sources=rw.acquire(bounds,wfs)
+        sources=(acquire or rw.acquire)(bounds,wfs)
         ground,roof,tr,points=merge_context(areas,bounds,batch/"context.laz")
         footprints,external,fp_stats=build_footprints(wfs,ground,roof,tr,bounds,areas,batch)
         roofer_out=batch/"roofer"
