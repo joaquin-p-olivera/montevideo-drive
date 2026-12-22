@@ -13,6 +13,12 @@ export function paint(hex) {
 export function channel(array, stride) {
   return {
     array,
+    itemSize: stride,
+    getComponent: (i, k) => array[i * stride + k],
+    setXY: (i, x, y) => {
+      array[i * stride] = x;
+      array[i * stride + 1] = y;
+    },
     count: array.length / stride,
     getX: (i) => array[stride * i],
     getY: (i) => array[stride * i + 1],

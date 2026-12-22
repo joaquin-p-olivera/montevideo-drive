@@ -13,14 +13,14 @@ import { sedan } from './sedan.js';
 // CPU adapter for the current survey. No renderer is created here. Both
 // backends receive the same right-handed, metre-based triangle streams.
 import * as T from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { assetBytes } from './asset-streams.js';
 import { decodeCity, Ground } from '../data.js';
 import { buildPalms } from '../palms.js';
 import { gradeVerge, solanoDetails, riveraPalms, verdiWalls } from '../solano.js';
 import { solanoWalk } from '../solano-walk.js';
 import { flattenSetbacks } from '../ground-repair.js';
 import { roadSampler, wheelPose } from '../wheel-contact.js';
-import { unpackCar } from '../coachwork.js';
+import { playerModel } from './vehicle-streams.js';
 import { buildCables, buildFurniture } from '../furniture.js';
 import { TrafficLights } from '../traffic.js';
 import { buildContainers, buildLamps, buildTrees, pruneTrees } from '../props.js';
@@ -380,8 +380,8 @@ function contactMask({ contact, axles }) {
 
 async function car(add, ground, enhanced, pilot) {
   const shape = vehicleShape(pilot?.vehicle);
-  const gltf = await new GLTFLoader().loadAsync('./models/buceo/' + shape + '-player.glb');
-  const model = unpackCar(gltf.scene, shape, !!pilot);
+  const bytes = await assetBytes('./models/buceo/' + shape + '-player.glb');
+  const model = playerModel(bytes, shape, !!pilot);
   const [dx, , dz] = roadPoint(2, 1.65, 0);
   const x = origin[0] + dx,
     y = -origin[2] - dz;

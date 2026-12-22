@@ -1,5 +1,5 @@
 import { Mesh, VertexData, PBRMaterial, Color3, TransformNode, Vector3 } from '@babylonjs/core';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { assetStreams, assetBytes } from './asset-streams.js';
 import { selectedVehicle } from './vehicles.js';
 
 // Use the same loader as the rest of the fleet, then move only the model's
@@ -108,8 +108,8 @@ export function finishPlayer(scene, pilot, shadow, vehicle) {
 export async function installHero(scene, pilot, shadow) {
   const vehicle = selectedVehicle(pilot.vehicle);
   if (vehicle !== 'gt') return finishPlayer(scene, pilot, shadow, vehicle);
-  const gltf = await new GLTFLoader().loadAsync('./models/hero-sedan.glb');
-  return assembleHero(gltf.scene, scene, pilot, shadow);
+  const { parts } = assetStreams(await assetBytes('./models/hero-sedan.glb'));
+  return assembleHero(parts, scene, pilot, shadow);
 }
 
 export function assembleHero(model, scene, pilot, shadow) {
@@ -128,7 +128,7 @@ export function assembleHero(model, scene, pilot, shadow) {
   }
   let triangles = 0;
   const lights = {};
-  model.traverse(({ name, geometry }) => {
+  model.forEach(({ name, geometry }) => {
     if (!geometry) return;
     const { position, normal, color } = geometry.attributes;
     const mesh = new Mesh('GT ' + name, scene);
