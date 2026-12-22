@@ -33,3 +33,11 @@ test('native streams match every original vehicle primitive, including padded no
     assert.throws(() => assetStreams(bytes.slice(0, -1)), /Invalid GLB/);
   }
 });
+
+test('reject an out-of-bounds triangle before any mesh is uploaded', () => {
+  const bytes = Uint8Array.from(readFileSync(new URL('hero-sedan.glb', models))).buffer;
+  const { geometry } = assetStreams(bytes).parts[0];
+  assert.ok(geometry.attributes.position.count < 65535);
+  geometry.index.array[geometry.index.count - 1] = 65535;
+  assert.throws(() => assetStreams(bytes), /Invalid triangle stream/);
+});

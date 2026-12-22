@@ -52,6 +52,7 @@ jobs:
           mkdir -p ../comparison
           DESIGN_REPORT=../comparison/designs.json node tools/babylon/parity.test.mjs
           node tools/babylon/bundle-report.mjs ../comparison/bundle.json
+          node tools/babylon/decode-benchmark.mjs > ../comparison/decode.json
           python tools/babylon/desktop.py ../comparison/desktop
       - if: matrix.suite == 'reference'
         run: |

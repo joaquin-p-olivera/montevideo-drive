@@ -75,7 +75,7 @@ export function assetStreams(buffer) {
         index.itemSize !== 1 ||
         !(index.array instanceof Uint16Array || index.array instanceof Uint32Array) ||
         Object.values(attributes).some((a) => a.count !== attributes.position.count) ||
-        index.array.some((i) => i >= attributes.position.count)
+        invalidIndices(index.array, attributes.position.count)
       )
         throw Error('Invalid triangle stream');
       parts.push({
@@ -94,4 +94,8 @@ export async function assetBytes(url, packed = false) {
   return packed
     ? new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
     : response.arrayBuffer();
+}
+function invalidIndices(indices, limit) {
+  for (let k = 0; k < indices.length; k++) if (indices[k] >= limit) return true;
+  return false;
 }
