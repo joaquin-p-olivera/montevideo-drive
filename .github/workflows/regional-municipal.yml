@@ -1,0 +1,92 @@
+name: Regional municipal changes
+on:
+  schedule:
+    - cron: '27 7 * * 1'
+  workflow_dispatch:
+    inputs:
+      reset:
+        description: Start a new baseline without comparing to the last successful scan
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - '.github/workflows/regional-municipal.yml'
+      - 'pipeline/regional_municipal*.py'
+      - 'pipeline/municipal_tests/**'
+      - 'pipeline/regional_wfs.py'
+      - 'pipeline/lidar_catalog.py'
+      - 'pipeline/regional_pbr_context.py'
+      - 'pipeline/reference/territory/*.json'
+      - 'architecture/world-grid.json'
+
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: regional-municipal-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26' 'shapely>=2.0'
+      - name: Check source integrity and change attribution
+        run: PYTHONPATH=pipeline python -m unittest discover -s pipeline/municipal_tests -v
+      - name: Sample four sectors twice on internal pull requests
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          python pipeline/regional_municipal.py --tiles x-27_y2 x-26_y2 x-25_y2 x-24_y2 --out sample
+          python pipeline/regional_municipal.py --tiles x-27_y2 x-26_y2 x-25_y2 x-24_y2 --previous sample/snapshot.json --out result
+      - name: Locate the last successful main scan
+        id: prior
+        if: github.event_name != 'pull_request' && !inputs.reset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate 'repos/{owner}/{repo}/actions/workflows/regional-municipal.yml/runs?branch=main&status=success&per_page=100' \
+            | jq -s -r '"run=" + ([.[].workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch") | .id] | max // "" | tostring)' >> "$GITHUB_OUTPUT"
+      - name: Restore the previous snapshot or fail if it has expired
+        if: steps.prior.outputs.run != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: municipal-monitor
+          path: prior
+          run-id: ${{ steps.prior.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Check all pilot sectors
+        if: github.event_name != 'pull_request'
+        env:
+          PREVIOUS: ${{ steps.prior.outputs.run }}
+        run: |
+          args=()
+          if [[ -n "$PREVIOUS" ]]; then
+            args+=(--previous prior/snapshot.json)
+          fi
+          python pipeline/regional_municipal.py "${args[@]}" --out result
+      - name: Summarize coverage, differences and review workload
+        if: hashFiles('result/queue.json') != ''
+        run: |
+          {
+            echo '## Municipal source scan'
+            echo '~~~json'
+            jq 'del(.changes)' result/changes.json
+            jq '{sectors,contextOnly,batches:(.batches|length)}' result/queue.json
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: municipal-monitor
+          path: result/
+          if-no-files-found: error
+          retention-days: 90
