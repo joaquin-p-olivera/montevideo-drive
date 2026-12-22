@@ -123,7 +123,25 @@ def select(folder, index, buildings, requested, limit, estimates=None):
     return selected
 
 
-def preview(root, revision, folder, out, requested=None, limit=None, municipal=False, estimates=None, architecture=None):
+def export_cached(dest, tiles, buildings, plans, generation):
+    stats = Counter()
+    products = []
+
+    def render(tile):
+        counts = prepare([tile], buildings, False, plans)
+        return dict(stats=counts, tile=regional_pbr.export_tile(dest, tile, tile["walls"]))
+
+    for tile in tiles:
+        assignments = {w["buildingId"]: plans[w["buildingId"]] for w in tile["walls"]} if plans else {}
+        keys = dict(modules=digest(encoded(tile)), assignments=digest(encoded(assignments)))
+        product = generation.resolve("meshes", tile["id"], keys, lambda: render(tile), meshes=dest)
+        stats.update(product["stats"])
+        products.append(product["tile"])
+    return dict(stats), products
+
+
+def preview(root, revision, folder, out, requested=None, limit=None, municipal=False, estimates=None,
+            architecture=None, *, generation=None):
     require(not out.exists(), "Use a new output directory")
     regional_archive.verify_world(root, revision)
     index = read(folder/"index.json")
@@ -132,16 +150,22 @@ def preview(root, revision, folder, out, requested=None, limit=None, municipal=F
     buildings = regional_facades.owned(read(root/"world.json"), root)
     tiles = select(folder, index, buildings, requested, limit, estimates)
     report = neighborhoods.checked(architecture, index) if architecture else None
-    stats = prepare(tiles, buildings, municipal, report["buildings"] if report else None)
+    plans = report["buildings"] if report else None
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         dest = Path(tmp)/"preview"
         dest.mkdir()
+        if generation:
+            require(not municipal, "Live permit hints cannot use a cached preview")
+            stats, products = export_cached(dest, tiles, buildings, plans, generation)
+        else:
+            stats = prepare(tiles, buildings, municipal, plans)
+            products = [regional_pbr.export_tile(dest, t, t["walls"]) for t in tiles]
         result = {"kind": "regional-front-preview", "schemaVersion": 1, "worldRevision": revision,
                   "crs": GRID["crs"], "verticalReference": VERTICAL, "axes": ["east", "up", "south"],
                   "indexRevision": index["revision"], "municipal": municipal,
                   "inspectionOnly": True, "stats": stats,
-                  "tiles": [regional_pbr.export_tile(dest, t, t["walls"]) for t in tiles]}
+                  "tiles": products}
         if report:
             result["architectureRevision"] = report["revision"]
         if estimates:

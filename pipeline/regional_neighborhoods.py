@@ -132,11 +132,28 @@ def assign(owner, fronts, geography):
                 location="unique" if code else ("boundary" if zones else "outside"))
 
 
-def build(folder, reference=REFERENCE):
+def build(folder, reference=REFERENCE, *, generation=None):
+    return from_inventory(regional_completion.load(folder), reference, generation=generation)
+
+
+def from_inventory(inventory, reference=REFERENCE, *, generation=None):
     geography = Geography(read(reference))
-    index, owners, tiles = regional_completion.load(folder)
-    plans = {row["id"]: assign(owners[row["id"]], row["fronts"], geography)
-             for rows in tiles.values() for row in rows}
+    index, owners, tiles = inventory
+
+    def assignments(rows):
+        return {row["id"]: assign(owners[row["id"]], row["fronts"], geography) for row in rows}
+
+    plans = {}
+    for sid, rows in tiles.items():
+        if generation:
+            # Location, span and typology do not depend on photographic colors or openings.
+            inputs = [(r["id"], owners[r["id"]].style, owners[r["id"]].height,
+                       [f["endpoints"] for f in r["fronts"]]) for r in rows]
+            plans.update(generation.resolve("architecture", sid,
+                         dict(frontage=digest(encoded(inputs)), geography=geography.revision),
+                         lambda: assignments(rows)))
+        else:
+            plans.update(assignments(rows))
     summary = defaultdict(Counter)
     for plan in plans.values():
         summary[plan["neighborhood"] or "unassigned"][plan["typology"]] += 1
