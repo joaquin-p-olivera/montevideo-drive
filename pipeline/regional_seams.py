@@ -213,7 +213,9 @@ def reconcile(tiles, owners, urban, props, evidence):
             seen.add(bid)
             norm=canonical_footprint(g,bid)
             rep=norm.representative_point()
-            require(p["owner"]==tile_id(*tile_at(rep.x,rep.y)), "Noncanonical footprint owner")
+            expected_owner=tile_id(*tile_at(rep.x,rep.y))
+            require(p["owner"]==expected_owner,
+                    f"Noncanonical footprint owner for {name}/{bid}: {p['owner']} vs {expected_owner}")
             observed[(name,bid)]=(p,g)
             if owners.get(p["owner"])==name:
                 require(bid not in actual,"Duplicate owned footprint")

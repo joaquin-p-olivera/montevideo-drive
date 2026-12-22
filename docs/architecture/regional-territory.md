@@ -1,10 +1,11 @@
 # Montevideo territorial plan
 
-Run **Montevideo territorial plan** in Actions and open `index.html` in the
+Run **Montevideo territorial plan** with the default `plan` operation in Actions and open `index.html` in the
 extracted `montevideo-territory` artifact. Use the selector to inspect a
 land category or any of the 62 neighborhoods. Click a sector or enter a
 grid ID such as `x-27_y2`. The offline map loads no external resources.
-There is no game deployment, LAZ download or automatic reconstruction.
+This mode uses no LAZ downloads. For reconstruction, see the
+[expansion workflow](regional-expansion.md).
 
 ## Reviewed footprint
 
