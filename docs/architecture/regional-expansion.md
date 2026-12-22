@@ -165,3 +165,90 @@ inputs when municipal data changes. New urban reconstruction and prop
 placement still run at package granularity. Frozen world packages remain
 immutable. The changes report compares their published asset hashes
 and does not authorize replacing them.
+
+## Municipal change monitoring
+
+[Regional municipal changes](../../.github/workflows/regional-municipal.yml)
+checks the 304 pilot sectors on Mondays at 07:27 UTC. The coverage is the
+300 reference sectors plus the four edge survey sectors, checked against
+the sector IDs in [the 304-sector front index](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50905139356).
+The first successful run on main establishes a baseline. It cannot tell
+when existing municipal records changed relative to the certified meshes.
+
+To run a comparison immediately after merge, dispatch the workflow on main.
+Every successful scheduled or manual scan becomes the next comparison point.
+The workflow ignores PR samples and failed runs. A missing artifact on a
+known prior run stops the scan. Use the manual **reset** option only for an
+intentional new series, for example after artifact expiration or a scope
+change. Keep a copy of each delta needed for a later review. Artifacts
+expire after at most 90 days.
+
+### Reading the municipal-monitor artifact
+
+- `snapshot.json` records the grid, sectors, source names, property
+  selection, LiDAR mode, content fingerprints, spatial dependencies and
+  pending absences. The digest checks integrity. Use only trusted snapshots.
+- `changes.json` distinguishes initial coverage, actual additions,
+  modifications and confirmed removals. It links both revisions and lists
+  old and new dependencies. Compare `geometry`, `attributes` or grouped
+  `assignment` fingerprints to distinguish shape and record changes.
+  A move outside the monitored footprint appears as an absence. A source
+  that renumbers stable IDs can produce additions and pending removals.
+- `queue.json` groups the union of affected old and new sectors into
+  review batches of at most 12. Each sector lists direct layers, additional
+  layers within the 60 m processing halo and candidate processing stages.
+  Batches are for review and can be disconnected. They are not construction
+  package boundaries. No queue entry implies a verified change on the ground.
+
+Review the affected sources before refreshing regional inputs. Rebuild and
+certify affected packages with fresh data before using the incremental
+regeneration workflow. Its own dependency checks determine downstream reuse,
+including more distant color dependencies. A new observation snapshot alone
+cannot refresh a cached LAZ file or rebuild a building. The monitor never
+publishes meshes, changes the game or promotes an archive.
+
+### Coverage and failure handling
+
+The monitor queries the Intendencia de Montevideo in EPSG:5382. It reads
+the 15 regional WFS layers, entrances, construction permits, department
+boundary, zoning, neighborhoods, special planning areas and the LiDAR
+catalog. See [the field list](../../pipeline/regional_municipal_sources.py).
+The Rambla sidewalk view is geometry-only. Address text, tax fields,
+contractors, raw geometry and download URLs are excluded from artifacts.
+The vector counts describe selected records after spatial filtering and
+deduplication. Permit counts refer to groups by municipal ID and parcel.
+Planning counts refer to sectors intersecting each layer.
+
+Vector queries use windows of at most 4 × 4 sectors plus context. The two
+keyless views use explicit ordering and split oversized windows. Conflicting
+overlaps, unknown totals, truncated pages or unavailable sources stop
+publication. A missing record must be absent in two consecutive successful
+scans to enter the removal queue. A returning record is compared with its
+last observed value. Polygon winding and page order do not trigger work.
+Planning polygons are compared per clipped sector so an edit elsewhere in
+a neighborhood does not invalidate the entire neighborhood.
+
+Every selected LiDAR sheet requires coverage and a municipal download URL.
+The scheduled scan checks the envelope, link, file size and SHA-256 of the
+first 375 bytes via HTTP range requests. It can miss changes farther into
+a file with an unchanged size and header. For full byte verification start
+a separate series with `--lidar full` on **both** runs. This streams all
+selected sheets on every pass and can transfer several gigabytes.
+
+### Local comparison
+
+Use Python 3.12 with NumPy and Shapely 2. Run from the repository root.
+
+```sh
+python pipeline/regional_municipal.py --tiles x-27_y2 x-26_y2 x-25_y2 x-24_y2 --out first
+python pipeline/regional_municipal.py --tiles x-27_y2 x-26_y2 x-25_y2 x-24_y2 \
+  --previous first/snapshot.json --out second
+PYTHONPATH=pipeline python -m unittest discover -s pipeline/municipal_tests -v
+```
+
+Omit `--tiles` for the pilot. Use `--index` with a sealed front index or
+territory plan for a separate coverage series. For large inventories,
+select bounded groups with `--tiles` and keep each group's history separate.
+Include only sectors with LiDAR coverage. A run requires a fresh output
+directory and identical coverage, source definitions, grid and LiDAR mode
+across comparisons.
