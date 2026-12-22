@@ -1,4 +1,4 @@
-import {retailStrips} from './strips.js';
+import { retailStrips } from './strips.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadTiled } from '../exterior.js';
@@ -49,7 +49,7 @@ export function surfaces(scene, glazing) {
     if (!batches.has(material)) batches.set(material, []);
     batches.get(material).push(g);
   }
-  retailStrips(strip,{render,concrete,alloy,trim});
+  retailStrips(strip, { render, concrete, alloy, trim });
   for (const [mat, list] of batches) {
     const mesh = new THREE.Mesh(mergeGeometries(list), mat);
     mesh.receiveShadow = true;

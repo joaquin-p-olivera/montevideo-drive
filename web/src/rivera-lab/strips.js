@@ -1,5 +1,5 @@
 // Shared dimensions of the measured Rivera storefront. Coordinates are local metres.
-export function retailStrips(strip,{render,concrete,alloy,trim}){
+export function retailStrips(strip, { render, concrete, alloy, trim }) {
   // On the side the coordinate starts at the corner and runs toward Verdi.
   for (const side of [false, true]) {
     const face = (...args) => strip(side, ...args);
