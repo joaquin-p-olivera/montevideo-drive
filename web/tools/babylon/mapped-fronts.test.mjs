@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { decodeCity } from '../../src/data.js';
-import { panelStreams } from '../../src/babylon/mapped-fronts.js';
+import { panelStreams, panelModel } from '../../src/babylon/mapped-fronts.js';
 import { panelTextures } from '../../src/babylon/facade-pbr.js';
 
 const file = (name) => readFileSync(new URL('../../public/assets/' + name, import.meta.url));
@@ -21,8 +21,22 @@ test('Babylon uses one LOD of every registered GLB panel and rejects stale cuts 
     loadTexture: (i) => Promise.resolve(new Texture({ index: i })),
   }));
   const bytes = gunzipSync(file('panels.bin'));
-  const model = await loader.parseAsync(Uint8Array.from(bytes).buffer, '');
-  const panels = model.parser.json.extras.panels;
+  const reference = await loader.parseAsync(Uint8Array.from(bytes).buffer, '');
+  const model = await panelModel(Uint8Array.from(bytes).buffer, async (blob) => ({ size: blob.size }));
+  const { panels } = model;
+  assert.deepEqual(panels, reference.parser.json.extras.panels);
+  reference.scene.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    const { geometry, layers } = model.parts[reference.parser.associations.get(mesh).primitives];
+    for (const image of Object.values(layers)) assert.ok(image.size);
+    assert.deepEqual(geometry.index.array, mesh.geometry.index.array);
+    for (const [key, attr] of Object.entries(geometry.attributes)) {
+      const source = mesh.geometry.attributes[key];
+      for (let i = 0; i < attr.count; i++)
+        for (let k = 0; k < attr.itemSize; k++)
+          assert.ok(Math.abs(attr.getComponent(i, k) - source.getComponent(i, k)) < 1e-6);
+    }
+  });
   const { streams, walls, doors, count } = panelStreams(model, city, props.bdetails);
   assert.equal(count, panels.length);
   assert.ok(count > 70);
