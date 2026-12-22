@@ -7,6 +7,14 @@ const optionsKey = slot + '.options';
 
 // Separate the game, measurement lab and legacy saves. The common GE
 // validator owns player poses, destinations, fares and in-flight trips.
+export function weatherFlags(weather) {
+  return {
+    cloudy: weather === 'cloudy',
+    storm: weather === 'rain',
+    wet: weather === 'rain' || weather === 'wet',
+  };
+}
+
 export function gameSession(params, storage = () => localStorage) {
   const testing = params.has('test');
   const save = createGameSave(params, {
@@ -65,9 +73,7 @@ export function gameSession(params, storage = () => localStorage) {
     session,
     vehicle: selectedVehicle(params.get('vehicle') ?? options?.vehicle ?? save.saved?.vehicle),
     hour: Number.isFinite(hour) && hour >= 0 && hour < 24 ? hour : 12,
-    cloudy: weather === 'cloudy',
-    storm: weather === 'rain',
-    wet: weather === 'rain' || weather === 'wet',
+    ...weatherFlags(weather),
     ao: true,
     aa: true,
     msaa: false,
