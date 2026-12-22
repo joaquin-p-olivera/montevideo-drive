@@ -33,7 +33,12 @@ function shoots(data) {
       const base = point(angle, side < 0 ? 0.74 : 0.7, side < 0 ? h : h - 0.045);
       const fork = point(angle + 0.09 * Math.sin(arm), 0.89, h + 0.022 * side);
       twig(base, fork, 0.0054);
-      twig(fork, point(angle - 0.15, 1.04, h + 0.064), 0.003);
+      const leader = point(angle - 0.15, 1.04, h + 0.064);
+      twig(fork, leader, 0.003);
+      // Fine side branches split off the outer leader, leaving the
+      // interior of the fork open. Only the near prototype pays for them.
+      twig(Vector3.Lerp(fork, leader, 0.47), point(angle - 0.27, 1.01, h + 0.041), 0.0021);
+      twig(leader, point(angle - 0.12, 1.12, h + 0.093), 0.0019);
       twig(fork, point(angle + 0.19, 1.1, h - 0.009), 0.0027);
     }
   }
@@ -65,7 +70,13 @@ function foliage(data, spray, near) {
     const tip = 0.5 + 0.5 * p[j + 1];
     // Shield inner sprays without flattening the sunlit perimeter.
     const exposure = Math.min(1, 0.75 * r + 0.65 * tip);
-    const light = 0.395 + 0.432 * tip + 0.425 * exposure + 0.12 * bud;
+    const sunward = Math.sin(5.2 * x - 3.6 * z + 2.1 * y);
+    const light = 0.34 + 0.48 * tip + 0.55 * exposure + 0.14 * bud + 0.11 * sunward;
+    // Blend card normals toward the envelope so clustered sprays share a
+    // diffuse gradient without losing their folded highlights.
+    const envelope = new Vector3(x, y + 0.32, z).normalize();
+    const n = Vector3.Lerp(Vector3.FromArray(data.normals, j), envelope, 0.37).normalize();
+    n.toArray(data.normals, j);
     col[i * 4] *= light * (1.04 + 0.21 * tip);
     col[i * 4 + 1] *= light;
     col[i * 4 + 2] *= light * (1.12 - 0.07 * tip);
@@ -74,7 +85,7 @@ function foliage(data, spray, near) {
     const h = y + 0.1 * bud - 0.11 * r * r;
     // Grow along the fork instead of rounding every cluster to the
     // same radius. Keep small gaps between adjacent outer fans.
-    const size = 0.164 + 0.064 * bud + 0.032 * Math.sin(9 * z - 6 * x);
+    const size = 0.178 + 0.058 * bud + 0.047 * Math.sin(9 * z - 6 * x);
     const curl = 0.062 * Math.sin(17 * y - 8 * x + 9 * z);
     const normal = new Vector3(x, h + 0.32, z).normalize();
     // A curved ridge lifts the outer fan, exposing the warm tips. Local
@@ -85,7 +96,12 @@ function foliage(data, spray, near) {
         const lift = size * (0.6 - 0.73 * Math.abs(u) + 0.22 * u * bud - 0.52 * v + u * curl * 4);
         p.push(x * reach - (u * z * size) / r, h + lift, z * reach + (u * x * size) / r);
         constrain(p.length - 3);
-        data.normals.push(normal.x, normal.y, normal.z);
+        const folded = new Vector3(
+          normal.x - (0.39 * u * z) / r,
+          normal.y + 0.23 * v,
+          normal.z + (0.39 * u * x) / r
+        ).normalize();
+        data.normals.push(folded.x, folded.y, folded.z);
         data.uvs.push(0.5 + 0.5 * u, 0.5 + 0.5 * v);
         const tint = light * (1 + 0.23 * v + curl);
         col.push(tint * 1.21, tint, tint * 0.84, 1);
@@ -149,7 +165,7 @@ function wind(mesh, data, palm, phase) {
     const flex = palm ? data.uvs[2 * i + 1] ** 2 : (0.49 + 0.46 * y) * exposure;
     const a = phase + 0.94 * x + 0.4 * y + 0.73 * z;
     const b = phase + 3.4 * x - 1.95 * y + 2.6 * z;
-    const amplitude = flex * (palm ? 0.039 : 0.019);
+    const amplitude = flex * (palm ? 0.041 : 0.023);
     waves.set(
       [
         Math.sin(a) * amplitude,
@@ -164,12 +180,13 @@ function wind(mesh, data, palm, phase) {
   return (clock) => {
     if (!mesh.isEnabled() || last === clock) return;
     last = clock;
+    const surge = 0.81 + 0.26 * Math.sin(0.63 * clock + phase) + 0.16 * Math.sin(0.31 * clock);
     const c = Math.cos(1.44 * clock),
       s = Math.sin(1.44 * clock);
     const fastC = Math.cos(3.67 * clock),
       fastS = Math.sin(3.67 * clock);
     for (let j = 0, k = 0; j < rest.length; j += 3, k += 4) {
-      const gust = waves[k] * c + waves[k + 1] * s;
+      const gust = surge * (waves[k] * c + waves[k + 1] * s);
       const pulse = waves[k + 2] * fastC + waves[k + 3] * fastS;
       current[j] = rest[j] + gust + pulse;
       current[j + 1] = rest[j + 1] + 0.39 * gust - pulse;
@@ -190,7 +207,7 @@ function finish(source, scene, texture, near) {
   if (m.alphaTest) {
     mat.albedoTexture.hasAlpha = true;
     mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
-    mat.alphaCutOff = near ? m.alphaTest : 0.28;
+    mat.alphaCutOff = near ? Math.max(0.26, m.alphaTest * 0.88) : 0.28;
     mat.metallicF0Factor = 0.46;
     mat.twoSidedLighting = true;
     // Balance the diffuse tint of both sides of the leaf cards.
