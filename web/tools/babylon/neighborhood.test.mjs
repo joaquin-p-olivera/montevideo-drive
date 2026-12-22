@@ -24,10 +24,12 @@ test('Recesses keep the wall footprint and triangulation guards protect party wa
   const city = strip(1);
   assert.equal(neighborhood(city, null, [], add).openings, 2);
   for (const [kind, g] of result) {
-    g.computeBoundingBox();
-    assert.equal(g.boundingBox.min.x >= -108 && g.boundingBox.max.x <= -104, true);
-    if (kind === 'brick') assert.equal(g.boundingBox.min.z, g.boundingBox.max.z);
-    if (kind === 'window') assert.ok(Math.abs(g.boundingBox.min.z + 190.865) < 1e-4);
+    const points = g.attributes.position.array;
+    const x = points.filter((_, i) => i % 3 === 0);
+    const z = points.filter((_, i) => i % 3 === 2);
+    assert.equal(Math.min(...x) >= -108 && Math.max(...x) <= -104, true);
+    if (kind === 'brick') assert.equal(Math.min(...z), Math.max(...z));
+    if (kind === 'window') assert.ok(Math.abs(Math.min(...z) + 190.865) < 1e-4);
   }
   for (const altered of [strip(0), strip(1), strip(2)]) {
     if (altered.arrays.wall_front[0] === 1) altered.arrays.wall_pos[9] -= 0.15;

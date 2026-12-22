@@ -1,7 +1,7 @@
 // Columns in the same north-first order as the DTM. R and G hold absolute
 // roof and ground heights in metres. BA delimit the free-standing canopy,
 // so rays can travel under a tree without treating its trunk as a wall.
-export function columns({ nx, ny, cell, w, h, roofTop, height }, instances) {
+export function columns({ nx, ny, cell, w, h, roofTop, height }, instances, walls) {
   const data = new Uint8ClampedArray(nx * ny * 4);
   for (let j = 0; j < nx * ny; j++) {
     data[4 * j] = roofTop[j];
@@ -28,6 +28,14 @@ export function columns({ nx, ny, cell, w, h, roofTop, height }, instances) {
       }
     }
   }
+  // Reuse BA for occupied columns only. Leave canopy and free ground intact.
+  if (walls)
+    for (let i = 0; i < nx * ny; i++) {
+      if (walls[2 * i + 1] >= 128 && !data[4 * i + 3]) {
+        data[4 * i + 2] = walls[2 * i];
+        data[4 * i + 3] = walls[2 * i + 1];
+      }
+    }
   return new Uint8Array(data.buffer);
 }
 

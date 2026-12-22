@@ -34,3 +34,24 @@ test('traffic proxies rotate in world space, have lower bonnets and clip at the 
   assert.equal(at(0, 64)[3], 70);
   assert.equal(at(side - 1, 63)[3], 0);
 });
+
+import { wallField } from './wall-field.mjs';
+test('reflected walls retain survey tint, floor pitch and orientation without painting the road', () => {
+  const grid = {
+    nx: 4,
+    ny: 3,
+    w: 4,
+    h: 3,
+    cell: 1,
+    roofTop: new Float32Array(12),
+    height: new Float32Array(12),
+  };
+  grid.roofTop[1] = 8;
+  const city = {
+    buildings: [[0, 8, 0, 0, 0, 0, 1, 0, 0.4, 3]],
+    arrays: { wall_pos: [-2, 1, 0, 1, 1, 0, -2, 1, 8], wall_bld: [0, 0, 0], wall_front: [1, 1, 1] },
+  };
+  const field = wallField(city, grid);
+  assert.deepEqual(Array.from(field.slice(0, 6)), [0, 0, 240, 198, 0, 0]);
+  assert.deepEqual(Array.from(columns(grid, [], field).slice(4, 8)), [8, 0, 240, 198]);
+});

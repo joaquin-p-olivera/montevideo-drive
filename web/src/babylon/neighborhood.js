@@ -1,6 +1,6 @@
 // Static facade geometry for the WebGPU driving slice. Inputs remain in the
 // survey's east, north, elevation frame until vertices enter the renderer.
-import * as T from 'three';
+import { linear, triangles, paint } from './surface-data.js';
 import { matchedElevations, verdiWalls } from '../solano.js';
 import { moreFront, moreReturn } from '../more-buceo.js';
 import { towerBands } from './fronts.js';
@@ -8,12 +8,12 @@ import { cellUV, shopSheet, residenceSheet, towerSheet } from './facade-atlas.js
 import { upperPanes } from './upper-panes.js';
 import { shopRecesses } from './facade-shops.js';
 
-const tower = new T.Color(0.79, 0.79, 0.77);
-const frame = new T.Color(0x434545),
-  reveal = new T.Color(0x595751);
-const limestone = new T.Color(0xc1bdb0),
-  charcoal = new T.Color(0x25272c);
-const glazing = [0x394b58, 0x536370, 0x41545b, 0x475565].map((v) => new T.Color(v));
+const tower = { r: 0.79, g: 0.79, b: 0.77 };
+const frame = paint(0x434545),
+  reveal = paint(0x595751);
+const limestone = paint(0xc1bdb0),
+  charcoal = paint(0x25272c);
+const glazing = [0x394b58, 0x536370, 0x41545b, 0x475565].map((v) => paint(v));
 
 // A single stream per finish. Faces share the same PBR textures as the
 // original district. Unique vertices at creases preserve the flat normals.
@@ -54,12 +54,7 @@ function facadeStreams(add, integral) {
   }
   function flush() {
     for (const [kind, { xyz, uv, rgb, index }] of streams) {
-      const g = new T.BufferGeometry();
-      g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
-      g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3));
-      g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
-      g.setIndex(index);
-      g.computeVertexNormals();
+      const g = triangles(xyz, index, rgb, uv);
       add(kind, g, undefined, undefined, map(kind));
     }
     streams.clear();
@@ -81,7 +76,7 @@ function strip(a, i) {
   return Math.min(p[j + 2], p[j + 5]) - Math.max(p[j + 8], p[j + 17]) > 2.4;
 }
 
-const windowTint = new T.Color(0.84, 0.86, 0.87);
+const windowTint = { r: 0.84, g: 0.86, b: 0.87 };
 function paneVertex(p, cell, u, v) {
   [p[3], p[4]] = cellUV(cell, u, v);
   return p;
@@ -219,7 +214,7 @@ function slidingDoors(face, city, decks, integral) {
     -33.72234 - s * 0.59271852 + t * 0.80540968,
     116.12997 + s * 0.80540968 + t * 0.59271852,
   ];
-  const matrix = new T.Matrix4();
+
   let total = 0;
   for (const [, s, t, e, f] of segments) {
     const [x, y] = at(s, t),
@@ -234,8 +229,7 @@ function slidingDoors(face, city, decks, integral) {
       face(kind, color, point(a, z, d), point(b, z, d), point(b, h, d), point(a, h, d));
     }
     for (let i = 0; i < decks.count; i++) {
-      decks.getMatrixAt(i, matrix);
-      const z = matrix.elements[13],
+      const z = decks.instanceMatrix.array[16 * i + 13],
         top = z + floor - 0.22;
       panel('trim', charcoal, 0, length, z + 0.04, top, 0.14);
       for (let j = 0; j < count; j++) {
@@ -300,7 +294,7 @@ export function neighborhood(city, ground, details, add, radius = 280, integral 
   if (integral) Object.assign(stats, { slabEdges: 0, upperPaneTriangles: 0 });
   const infill = (cell, ...triangle) =>
     face('residential-pane', windowTint, ...triangle.map((p) => paneVertex(p, cell, p[3], p[4])));
-  const tint = new T.Color();
+
   for (let i = 0; i < a.wall_bld.length; i += 3) {
     if (city.moreAccess?.walls.has(i) || city.panelCuts?.has(i)) continue;
     const id = a.wall_bld[i],
@@ -321,8 +315,8 @@ export function neighborhood(city, ground, details, add, radius = 280, integral 
     const front = a.wall_front[i];
     const kind =
       special === 'plaster' ? 'plaster' : b[4] === 3 ? 'tower' : ['plaster', 'brick'][b[5]] || 'wall';
-    tint.setRGB(b[6], b[7], b[8], T.SRGBColorSpace);
-    if (special === 'plaster') tint.set(0xd1d1ca);
+    const tint =
+      special === 'plaster' ? paint(0xd1d1ca) : { r: linear(b[6]), g: linear(b[7]), b: linear(b[8]) };
     if (special === 'terrace') {
       // More Buceo already has surveyed 3D balconies. Keep the backing
       // dark and place glazing on the deck datum instead of doubling rails.

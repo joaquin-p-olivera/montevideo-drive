@@ -61,11 +61,11 @@ export function finishFacade(mat, kind, texture, image) {
   } else if (kind === 'brick') {
     mat.albedoColor.set(3.4, 4.1, 4.4);
     mat.roughness = 0.87;
-    mat.bumpTexture.level = 0.79;
+    mat.bumpTexture.level = 1.04;
   } else if (kind === 'plaster') {
     // Neutralise the warm clay wall scan while retaining its surface grain.
     mat.albedoColor.set(4.76, 7.52, 17.5);
-    mat.bumpTexture.level = 0.58;
+    mat.bumpTexture.level = 0.74;
   } else if (kind === 'columns') {
     mat.albedoColor.set(1.48, 1.44, 1.39);
     mat.roughness = 0.86;

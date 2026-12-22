@@ -21,6 +21,15 @@ STILLS = {
     'playa': (129,-118,3.6,154,-119,2.4),
     'rambla': (75,-53,18,132,-103,2),
 }
+# Residential reference poses in absolute municipal elevations. Keep these
+# outside STILLS so the legacy three-engine gallery remains reproducible.
+RESIDENTIAL = {
+    'verdi-east': (367, 346, 15.03, 377.8, 335.5, 18.43),
+    'asturias': (149, 348, 11.14, 133, 319, 14.14),
+    'asamblea': (-155.6, 283.4, 13.57, -170, 303, 14.17),
+    'ramos': (-398, 242, 23.05, -420, 209, 24.35),
+    'solano-south': (36.4, 17.5, 13.94, 49.3, 27, 16.14),
+}
 # Use a separate folder from the generic weather and motion review.
 STREETSCAPE = {
     'rambla': ('Rambla · Edificio 1008', (312,66,11,339,96,24)),
@@ -47,7 +56,7 @@ def cameras(moving, steps=18):
 CONDITIONS = {'day': ('more', 'verdi', 'rambla'), 'night': ('rivera', 'verdi')}
 
 
-def capture(browser, root, folder, engine, moving, lighting=False, streetscape=False):
+def capture(browser, root, folder, engine, moving, lighting=False, streetscape=False, residential=False, options=False):
     w,h=(1280,720) if moving else (1920,1080)
     page=browser.new_page(viewport={'width':w,'height':h})
     page.set_default_timeout(480000)
@@ -78,6 +87,8 @@ def capture(browser, root, folder, engine, moving, lighting=False, streetscape=F
         for period, names in CONDITIONS.items():
             for key in names:
                 samples[period+'-'+key] = STILLS[key]
+    if residential:
+        samples.update({'day-'+k: v for k, v in RESIDENTIAL.items()})
     last = 'wet'
     for name,pose in samples.items():
         path=folder/(name+'.jpg')
@@ -118,6 +129,27 @@ def capture(browser, root, folder, engine, moving, lighting=False, streetscape=F
                 raise RuntimeError(path)
         path.with_suffix('.json').write_text(json.dumps(dict(camera=pose,state=state)))
         print(engine,name,state.get('width'),state.get('height'),flush=True)
+    if options:
+        # Change the real menu controls in the same running session.
+        page.evaluate("""() => {
+            const select = document.querySelector('#weather');
+            select.value = 'cloudy';
+            select.dispatchEvent(new Event('change'));
+        }""")
+        for variant in ('cloudy', 'cloudy-msaa'):
+            if variant.endswith('msaa'):
+                page.evaluate("""() => {
+                    const controls = Array.from(document.querySelectorAll('#effects button'));
+                    for (const caption of ['FXAA', 'MSAA 4×'])
+                        controls.find(el => el.textContent === caption).click();
+                }""")
+            state = page.evaluate('a => study.view(a)', STILLS['more'])
+            if state['planar'] or state['prePassSamples'] != (4 if variant.endswith('msaa') else 1):
+                raise RuntimeError((variant, state))
+            page.screenshot(path=folder/(variant+'.jpg'), quality=95)
+            (folder/(variant+'.json')).write_text(json.dumps(dict(camera=STILLS['more'], state=state)))
+            if errors:
+                raise RuntimeError(errors)
     page.close()
 
 
@@ -129,10 +161,16 @@ if __name__=='__main__':
     mode.add_argument('--streetscape',action='store_true')
     mode.add_argument('--motion',action='store_true')
     mode.add_argument('--lighting',action='store_true')
+    parser.add_argument('--residential', action='store_true')
+    parser.add_argument('--options', action='store_true')
     args=parser.parse_args()
+    if args.options and (not args.lighting or args.engine != 'babylon'):
+        parser.error('--options requires babylon --lighting')
+    if args.residential and not args.lighting:
+        parser.error('--residential requires --lighting')
     with serve(WEB/'public') as root,sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=[
             '--enable-unsafe-webgpu','--use-angle=swiftshader','--enable-unsafe-swiftshader',
             '--enable-features=Vulkan','--use-vulkan=swiftshader'])
-        capture(browser,root,args.output/args.engine,args.engine,args.motion,args.lighting,args.streetscape)
+        capture(browser,root,args.output/args.engine,args.engine,args.motion,args.lighting,args.streetscape,args.residential,args.options)
         browser.close()

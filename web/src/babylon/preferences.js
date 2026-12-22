@@ -1,7 +1,19 @@
 const key = 'montevideo.babylon.drive.v1';
 const choices = { cap: [30, 60, 0], height: [1080, 900, 720, 0], level: [1, 0, 2, 3] };
 const counts = { cars: [30, 60, 100, 150], people: [50, 100, 200, 300] };
-const effects = ['aa', 'ao', 'bloom', 'bounce', 'shadows', 'ssr', 'planar', 'graded', 'sharp', 'adaptive'];
+const effects = [
+  'aa',
+  'msaa',
+  'ao',
+  'bloom',
+  'bounce',
+  'shadows',
+  'ssr',
+  'planar',
+  'graded',
+  'sharp',
+  'adaptive',
+];
 export function preferences(storage) {
   let saved;
   try {

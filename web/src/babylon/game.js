@@ -4,14 +4,15 @@ import { adaptiveScale, cadence } from './cadence.js';
 import { driveSize } from './preferences.js';
 import { profiles } from './profiles.js';
 import { vehicles } from './vehicles.js';
-import { gameSession } from './session.js';
+import { gameSession, weatherFlags } from './session.js';
 import { drivingAudio } from '../driving-audio.mjs';
 
 const el = (id) => document.getElementById(id);
 const effects = {
   ao: 'Oclusión',
   bounce: 'Rebote solar',
-  aa: 'Antialiasing',
+  aa: 'FXAA',
+  msaa: 'MSAA 4×',
   sharp: 'Nitidez',
   adaptive: 'Resolución dinámica',
   bloom: 'Bloom',
@@ -257,8 +258,7 @@ export async function startGame() {
     resize();
   });
   select('weather', [], settings.storm ? 'rain' : session.weather, (v) => {
-    settings.storm = v === 'rain';
-    settings.wet = v !== 'clear';
+    Object.assign(settings, weatherFlags(v));
     engine.wet(settings.wet);
     engine.style(settings);
     updateTime(settings.hour);

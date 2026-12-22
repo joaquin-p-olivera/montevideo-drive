@@ -46,3 +46,12 @@ test('adaptive resolution respects sustained load, pauses and the configured cei
   s.reset();
   assert.equal(s.ratio, 1);
 });
+
+test('spatial AA is opt-in and can run independently of FXAA', () => {
+  let data;
+  const storage = () => ({ setItem: (_, v) => (data = v), getItem: () => data });
+  assert.equal(preferences(storage).msaa, undefined);
+  persist(storage, { aa: false, msaa: true });
+  assert.equal(preferences(storage).aa, false);
+  assert.equal(preferences(storage).msaa, true);
+});

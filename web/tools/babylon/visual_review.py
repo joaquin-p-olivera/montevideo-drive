@@ -11,7 +11,8 @@ from PIL import ImageDraw
 
 from films import RATE, MINT, SMALL, label, writer
 from integral_films import HD, FULL, picture
-from migration import cameras, CONDITIONS, STREETSCAPE
+from migration import cameras, CONDITIONS, STREETSCAPE, RESIDENTIAL
+from facade_audit import audit
 from migration_films import NAMES
 
 ENGINES = ('three', 'before', 'after')
@@ -20,6 +21,8 @@ VIEWS = dict(NAMES)
 for period, names in CONDITIONS.items():
     for key in names:
         VIEWS[period+'-'+key] = NAMES[key]
+HOMES = {'day-'+k: title for k, title in zip(RESIDENTIAL, [
+    'Verdi · Fachada de ladrillo', 'Asturias', 'Asamblea', 'Ramos', 'Solano López · Sur'])}
 TRACKS = {
     'centro': ['rivera', 'more', 'day-more', 'solano', 'day-verdi', 'verdi', 'night-verdi', 'night-rivera'],
     'costa': ['day-rambla', 'rambla', 'playa'],
@@ -28,11 +31,14 @@ TRACKS = {
 
 def title(key):
     condition = {'night': '22 h · Despejado', 'day': '16 h · Despejado'}.get(key.split('-')[0], '12 h · Tras la lluvia')
-    return VIEWS[key]+'   /   '+condition
+    return (HOMES[key] if key in HOMES else VIEWS[key])+'   /   '+condition
 
 
 def sources(root, key, motion=False, streetscape=False, paired=False):
-    expected = STREETSCAPE[key][1] if streetscape else cameras(motion)[key if motion else key.split('-')[-1]]
+    if key in HOMES:
+        expected = RESIDENTIAL[key[4:]]
+    else:
+        expected = STREETSCAPE[key][1] if streetscape else cameras(motion)[key if motion else key.split('-')[-1]]
     size = HD if motion else FULL
     paths = [root/'before/three'/key, root/'before/babylon'/key, root/'after/babylon'/key]
     if paired:
@@ -104,7 +110,7 @@ def paired_route(root, keys, write):
 
 def film(root, output, track, paired=False, desktop=False):
     with writer(output/('Buceo-'+track+'-720p.mp4')) as write:
-        for key in TRACKS[track]:
+        for key in TRACKS[track] + (list(HOMES) if desktop and track == "centro" else []):
             paths = sources(root, key, paired=desktop)
             frames = [picture(p.with_suffix('.jpg'), FULL) for p in paths]
             if desktop:
@@ -147,6 +153,14 @@ if __name__ == '__main__':
         for track in TRACKS:
             if not args.only or args.only == track:
                 film(args.root, args.output, track, paired=True, desktop=True)
+        if not args.only:
+            audit(args.output/'stills')
+            for key in ('cloudy', 'cloudy-msaa'):
+                path = args.root/'after'/'babylon'/key
+                if path.with_suffix('.jpg').exists():
+                    picture(path.with_suffix('.jpg'), FULL)
+                    for ext in ('.jpg', '.json'):
+                        copyfile(path.with_suffix(ext), args.output/'stills'/'after'/(key+ext))
         raise SystemExit(0)
     if args.only == 'streetscape':
         album(args.root,args.output,True)

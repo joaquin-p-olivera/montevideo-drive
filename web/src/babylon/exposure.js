@@ -39,7 +39,14 @@ export function exposure(scene, materials, pilot) {
     const wall = wallKinds.has(kind) || kind.startsWith('panel-');
     const traffic = kind === 'road' || kind === 'road_concrete';
     if (wall || traffic || ['promenade', 'beach-path', 'sidewalk', 'curb', 'ground', 'mark'].includes(kind))
-      new Exposure(mat, { w, h, sky, road, wall, traffic });
+      new Exposure(mat, {
+        w,
+        h,
+        sky,
+        road,
+        wall,
+        traffic,
+      });
   }
 }
 class Exposure extends MaterialPluginBase {
@@ -70,7 +77,29 @@ class Exposure extends MaterialPluginBase {
   }
   getCustomCode(stage) {
     if (stage !== 'fragment') return null;
+    // Use the existing linear material scan for roughness variation. Keep
+    // the authored ORM channels on mapped panels and glass untouched.
+    // Babylon discovers injection points inside the base constructor.
+    const masonry = [
+      'brick',
+      'plaster',
+      'lime',
+      'plinth',
+      'wall',
+      'boundary',
+      'columns',
+      'fieldstone',
+    ].includes(this._material.name);
+    const grain = masonry
+      ? {
+          CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: `
+        let poreLuma=dot(surfaceAlbedo,vec3f(.2126,.7152,.0722));
+        metallicRoughness.g=clamp(metallicRoughness.g+.105-.25*poreLuma,.54,.98);
+      `,
+        }
+      : {};
     return {
+      ...grain,
       CUSTOM_FRAGMENT_DEFINITIONS: `
  var skyAccessSampler: sampler;
  var skyAccess: texture_2d<f32>;
@@ -106,10 +135,28 @@ class Exposure extends MaterialPluginBase {
   let stain=.19*(1.-smoothstep(.02,.69,dot(offset,offset)+.12*grit));
   deposit=localFade*select(stain,repair,salt.z>.82);
  }
- let grime=1.-deposit-contact*(.34+.08*grit)-tracks*(.14+.04*grit);
+ var grime=1.-deposit-contact*(.43+.08*grit)-tracks*(.14+.04*grit);
+ // Ground-relative capillary darkening and runoff in metres. Discard
+ // horizontal caps and distant detail to keep the pattern stable in motion.
+ ${
+   masonry
+     ? `
+ let faceWeight=localFade*(1.-smoothstep(.4,.86,abs(normalW.y)));
+ let drift=dot(localMetres,vec2f(.83,1.27));
+ let veins=sin(7.1*drift+1.8*grit)+.54*sin(21.2*drift+.73*elevation);
+ let damp=1.-smoothstep(.04,.61+.13*grit+.066*veins,elevation);
+ let dust=1.-smoothstep(.18,2.4+.48*grit,elevation);
+ let streak=.5+.5*sin(1.92*drift+.17*elevation+veins*.32);
+ let ageing=.28*damp+.11*dust+.065*streak*streak+.033*grit;
+ grime*=1.-faceWeight*ageing;
+ `
+     : ''
+ }
+ let footing=urbanGrid.z*(1.-smoothstep(.03,.34,elevation))*localFade;
+ grime*=1.-.26*footing;
  finalDiffuse*=grime;
  #ifdef REFLECTION
- finalIrradiance*=grime*(1.-.52*cover);
+ finalIrradiance*=grime*(1.-.61*cover);
  finalRadianceScaled*=(1.-.24*cover)*(1.-.39*contact+.14*tracks);
  #endif
 }
