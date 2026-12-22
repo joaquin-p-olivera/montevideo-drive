@@ -28,6 +28,18 @@ def geometry_recipe():
     return digest(encoded([code, shapely.__version__, shapely.geos_version_string, np.__version__]))
 
 
+def compatible_geometry(recipe):
+    current = geometry_recipe()
+    # The only detector dependency changed between the certified 300- and
+    # 304-sector builds was the error message in regional_seams.reconcile
+    # (#281). Pin both complete recipes, including the numerical libraries.
+    # Any later recipe change requires an exact match or a fresh index.
+    return current == recipe or (current, recipe) == (
+        "7e94689bec3e391c163653b7a0b51f17f5672cbdae137a451a00985d60ba8daa",
+        "9a39eb3d4459f29b06316e6312f3764495e9e230ac5fae5ee680d4eecb500f2d",
+    )
+
+
 def cached(scene, tile, recipe, cache, generation=None):
     key, nearby = scene.dependencies(tile, recipe)
     if generation:

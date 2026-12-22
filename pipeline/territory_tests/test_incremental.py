@@ -8,6 +8,7 @@ from unittest.mock import patch
 from shapely.geometry import box
 
 import regional_campaign as campaign
+import regional_fronts as fronts
 from regional_fronts_geometry import Scene
 import regional_incremental as incremental
 from regional_world import GRID, digest, encoded, read
@@ -80,7 +81,8 @@ class Incremental(unittest.TestCase):
         self.assert_output_equal("update", "cold")
         self.assertEqual(read(self.root/"original/index/index.json")["totals"]["measuredTints"], 3)
         self.assertEqual(read(self.root/"update/index/index.json")["totals"]["measuredTints"], 2)
-        replay = self.generate("replay", "update")
+        with patch("regional_fronts_preview.modules", side_effect=AssertionError("unexpected mesh preparation")):
+            replay = self.generate("replay", "update")
         self.assertTrue(all(v["rebuilt"] == 0 for v in replay["layers"].values()))
         self.assert_output_equal("update", "replay")
 
@@ -121,6 +123,15 @@ class Incremental(unittest.TestCase):
         self.assertEqual(report["layers"]["geometry"]["reused"], 4)
         with self.assertRaisesRegex(ValueError, "distinct"):
             self.generate("duplicate", "old", [self.ids[0]]*2)
+
+    def test_archived_diagnostic_compatibility_is_exactly_scoped(self):
+        previous = read(Path(fronts.__file__).parent/"reference/territory/front-index.json")["recipe"]
+        with patch.object(fronts, "geometry_recipe", return_value="7e94689bec3e391c163653b7a0b51f17f5672cbdae137a451a00985d60ba8daa"):
+            self.assertTrue(fronts.compatible_geometry(previous))
+            self.assertFalse(fronts.compatible_geometry("f"*64))
+        with patch.object(fronts, "geometry_recipe", return_value="future"):
+            self.assertTrue(fronts.compatible_geometry("future"))
+            self.assertFalse(fronts.compatible_geometry(previous))
 
     def test_added_sector_only_affects_its_neighbors(self):
         extra = self.tiles.pop()

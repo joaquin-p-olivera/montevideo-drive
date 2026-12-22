@@ -119,9 +119,16 @@ unseen preview still needs both meshes.
 | Front geometry | Owner mesh, urban metadata, footprint or a road or blocker within the visibility search envelope. Extended footprints are included. |
 | Finishes | A wall needing an estimate, its geometry or the same-building or nearby measured samples that can influence it. The search uses matching building styles at 120 m and then 320 m if needed. |
 | Architecture | Frontage geometry, height, style or the municipal neighborhood reference. A changed map revision invalidates all assignments. |
-| Meshes | Selected wall modules, openings, appearance or architectural assignments. A damaged near or far mesh rebuilds the pair for that sector. |
+| Meshes | Selected walls, owner records, footprints, estimates or architectural assignments. A damaged near or far mesh rebuilds the pair for that sector. |
 
 Each layer also pins the relevant generator code and library versions.
+Preview reuse compares exact source coordinates before computing wall
+normals, which can differ slightly between CPUs. The only historical
+geometry compatibility exception is the exact pair of detector recipes
+from the 300- and 304-sector campaigns. Their detector dependencies
+differ only in the text of a seam validation error. Other recipe changes
+require fresh front geometry.
+
 The snapshot contains geometric evidence before photo overlays. Every
 run reapplies the current observations and reassembles the global
 manifests. A world revision change alone does not invalidate every local
