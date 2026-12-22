@@ -20,13 +20,14 @@ export function streetLight(scene, pilot) {
   const { ground, crowns } = pilot;
   const bytes = new Uint8Array(side * side * 4);
   const local = {
-    district: field(scene, columns(ground, crowns), ground.nx, ground.ny),
+    district: field(scene, columns(ground, crowns, pilot.city.reflectance), ground.nx, ground.ny),
     traffic: field(scene, bytes, side, side),
     ground,
     left: 0,
     top: 0,
     updates: 0,
   };
+  pilot.city.reflectance = null;
   const fleet = scene.meshes.filter((m) => m.metadata?.reflectionBatch);
   const player = scene.getTransformNodeByName('Player');
   const paint = player.getChildMeshes().find((m) => m.name === 'GT paint' || m.name === 'car-paint')
@@ -96,7 +97,7 @@ export function streetLight(scene, pilot) {
     )
       new StreetLight(material, local, 1);
     if (['GT glass', 'GT roof', 'GT paint', 'npc-glass', 'car-glass', 'car-paint'].includes(name))
-      new StreetLight(material, local, name.endsWith('paint') ? 0.4 : 0.8);
+      new StreetLight(material, local, name.endsWith('paint') ? 0.61 : 0.9);
   }
   return local;
 }
@@ -171,9 +172,20 @@ class StreetLight extends MaterialPluginBase {
             let lift = h - cell.g;
             var bounce = vec3f(0.);
             if (h < cell.r && cell.r > cell.g && lift > 0.) {
-              let slab = smoothstep(.28,.48,abs(fract(lift/3.)-.5));
-              bounce = vec3f(.54,.51,.46) * (.48+.52*slab);
-            } else if (cell.a > 0. && h > cell.b && h < cell.a) {
+              bounce = vec3f(.41,.395,.36);
+              if (cell.a >= 127.5) {
+                let packed = round(cell.ba);
+                let band = floor((packed.y-128.)/16.);
+                let rg = floor(packed.x/16.);
+                let tint = vec3f(rg,packed.x-rg*16.,packed.y-128.-16.*band)/15.;
+                bounce = vec3f(.04) + .87*tint*tint;
+                if (band > 0.) {
+                  let seam = abs(fract(lift/(2.+.25*band))-.5);
+                  let glazing = (1.-smoothstep(.20,.39,seam))*(1.-smoothstep(16.,40.,distanceM));
+                  bounce = mix(bounce,vec3f(.056,.097,.14),.58*glazing);
+                }
+              }
+            } else if (cell.a < 127.5 && cell.a > 0. && h > cell.b && h < cell.a) {
               bounce = vec3f(.06,.126,.044);
             } else if (lift < .05) {
               bounce = vec3f(.106,.101,.095);
@@ -188,7 +200,7 @@ class StreetLight extends MaterialPluginBase {
             }
             if (bounce.g > 0.) {
               let fade = (1.-smoothstep(24.,52.,streetRange))*(1.-smoothstep(23.,42.,distanceM));
-              let gain = .21 + .5*fresnel*fresnel;
+              let gain = .28 + .64*fresnel*fresnel;
               finalRadianceScaled = mix(finalRadianceScaled,bounce*origin.z*gain,fade*origin.w*.8);
               break;
             }

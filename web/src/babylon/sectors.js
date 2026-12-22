@@ -11,12 +11,15 @@ export async function loadCore() {
   const r = await fetch(base + 'index.json', { cache: 'no-cache' });
   if (!r.ok) throw Error('Falta el índice de Buceo');
   const manifest = await r.json();
-  const [core, outer, field] = await Promise.all([
+  const [core, outer, field, reflectance] = await Promise.all([
     binary(manifest.core),
     manifest.backdrop ? binary(manifest.backdrop).catch(() => null) : null,
     manifest.horizon ? binary(manifest.horizon).catch(() => null) : null,
+    manifest.reflectance ? binary(manifest.reflectance).catch(() => null) : null,
   ]);
   const city = decodeCityBuffer(manifest, core);
+  if (reflectance?.byteLength === 2 * city.arrays.height.length)
+    city.reflectance = new Uint8Array(reflectance);
   if (outer) city.perimeter = new Float32Array(outer);
   if (field?.byteLength === 4 * city.size[0] * city.size[1]) city.horizonBytes = new Uint8Array(field);
   return city;

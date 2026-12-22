@@ -1,3 +1,4 @@
+import { wallField } from './wall-field.mjs';
 import { bakeBackdrop } from './backdrop.mjs';
 // Publish metric, rendering-engine independent buffers. The driving grid,
 // including roof_top (collisions), always travels with the common data.
@@ -6,7 +7,7 @@ import { unpackSky, bakedSky } from '../../src/baked-sky.js';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { BufferGeometry, BufferAttribute } from 'three';
-import { decodeCity } from '../../src/data.js';
+import { decodeCity, Ground } from '../../src/data.js';
 
 const write = async (root, stem, bytes) => {
   const data = gzipSync(bytes);
@@ -110,6 +111,7 @@ export async function publish() {
     tiles.push({ file, bounds, roof: roof.length / 7, mark: mark.length / 7 });
   }
   const index = { ...manifest, arrays: meta, core, tiles };
+  index.reflectance = await write(out, 'reflectance', wallField(city, new Ground(city)));
   index.backdrop = await write(out, 'backdrop', Buffer.from(bakeBackdrop(city).buffer));
   // Validate against the complete export before the sector split changes the roof hash.
   city.bakedSky = unpackSky(city, gunzipSync(await readFile(new URL('sky-access.bin', assets))));
