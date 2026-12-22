@@ -46,9 +46,6 @@ export function exposure(scene, materials, pilot) {
         road,
         wall,
         traffic,
-        masonry: ['brick', 'plaster', 'lime', 'plinth', 'wall', 'boundary', 'columns', 'fieldstone'].includes(
-          kind
-        ),
       });
   }
 }
@@ -82,7 +79,18 @@ class Exposure extends MaterialPluginBase {
     if (stage !== 'fragment') return null;
     // Use the existing linear material scan for roughness variation. Keep
     // the authored ORM channels on mapped panels and glass untouched.
-    const grain = this.field.masonry
+    // Babylon discovers injection points inside the base constructor.
+    const masonry = [
+      'brick',
+      'plaster',
+      'lime',
+      'plinth',
+      'wall',
+      'boundary',
+      'columns',
+      'fieldstone',
+    ].includes(this._material.name);
+    const grain = masonry
       ? {
           CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: `
         let poreLuma=dot(surfaceAlbedo,vec3f(.2126,.7152,.0722));
@@ -131,7 +139,7 @@ class Exposure extends MaterialPluginBase {
  // Ground-relative capillary darkening and runoff in metres. Discard
  // horizontal caps and distant detail to keep the pattern stable in motion.
  ${
-   this.field.masonry
+   masonry
      ? `
  let faceWeight=localFade*(1.-smoothstep(.4,.86,abs(normalW.y)));
  let drift=dot(localMetres,vec2f(.83,1.27));
