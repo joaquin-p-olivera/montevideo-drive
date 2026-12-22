@@ -15,7 +15,7 @@ function legacyMask(texture) {
 // RenderTargetTexture normally dispatches the entire explicit list.
 // MirrorTexture installs its own reflected view before this callback.
 // Only frozen sector bounds are reliable here: keep every moving batch.
-export function clipRoadMirror(scene, mirror) {
+export function clipRoadMirror(scene, mirror, accepts = null) {
   const visible = [];
   const planes = Frustum.GetPlanes(scene.getTransformMatrix());
   const stats = { candidates: 0, submitted: 0 };
@@ -25,7 +25,7 @@ export function clipRoadMirror(scene, mirror) {
     visible.length = 0;
     for (let i = 0; i < length; i++) {
       const m = list[i];
-      if (!m.isWorldMatrixFrozen || m.isInFrustum(planes)) visible.push(m);
+      if (!m.isWorldMatrixFrozen || (m.isInFrustum(planes) && (!accepts || accepts(m)))) visible.push(m);
     }
     stats.candidates = length;
     stats.submitted = visible.length;

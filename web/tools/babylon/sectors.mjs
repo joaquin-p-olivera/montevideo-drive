@@ -1,3 +1,4 @@
+import { bakeBackdrop } from './backdrop.mjs';
 // Publish metric, rendering-engine independent buffers. The driving grid,
 // including roof_top (collisions), always travels with the common data.
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -109,6 +110,7 @@ export async function publish() {
     tiles.push({ file, bounds, roof: roof.length / 7, mark: mark.length / 7 });
   }
   const index = { ...manifest, arrays: meta, core, tiles };
+  index.backdrop = await write(out, 'backdrop', Buffer.from(bakeBackdrop(city).buffer));
   // Validate against the complete export before the sector split changes the roof hash.
   city.bakedSky = unpackSky(city, gunzipSync(await readFile(new URL('sky-access.bin', assets))));
   if (city.bakedSky) index.horizon = await write(out, 'horizon', bakedSky(city, true).image.data);

@@ -2,6 +2,7 @@
 import argparse
 from base64 import b64encode
 import json
+from shutil import copyfile
 from math import cos, pi
 from pathlib import Path
 from zipfile import ZipFile
@@ -67,6 +68,8 @@ def album(root, output, streetscape=False):
 
 def sweep(write, images, caption):
     for a, b in [(0, 1), (1, 2)]:
+        if images[a] is None:
+            continue
         for k in range(3*RATE):
             t = min(1, max(0, (k/RATE-.66)/1.68))
             x = round(640*(1+cos(pi*t)))
@@ -99,10 +102,19 @@ def paired_route(root, keys, write):
     return frame
 
 
-def film(root, output, track, paired=False):
+def film(root, output, track, paired=False, desktop=False):
     with writer(output/('Buceo-'+track+'-720p.mp4')) as write:
         for key in TRACKS[track]:
-            sweep(write, [picture(p.with_suffix('.jpg'), FULL) for p in sources(root, key)], title(key))
+            paths = sources(root, key, paired=desktop)
+            frames = [picture(p.with_suffix('.jpg'), FULL) for p in paths]
+            if desktop:
+                frames.insert(0, None)
+                for name, path in zip(ENGINES[1:], paths):
+                    folder = output/'stills'/name
+                    folder.mkdir(parents=True, exist_ok=True)
+                    for suffix in ('.jpg', '.json'):
+                        copyfile(path.with_suffix(suffix), folder/(key+suffix))
+            sweep(write, frames, title(key))
         keys = [k for k in cameras(True) if k.startswith(track+'-')]
         if paired:
             frame = paired_route(root, keys, write)
@@ -125,8 +137,17 @@ if __name__ == '__main__':
     parser.add_argument('--only', choices=['album', 'streetscape', *TRACKS])
     parser.add_argument('--paired-travel', action='store_true',
                         help='Use synchronized Babylon travel and keep all three fixed references')
+    parser.add_argument('--desktop-only', action='store_true',
+                        help='Package matched WebGPU base and head captures without a WebGL baseline')
     args = parser.parse_args()
     args.output.mkdir(exist_ok=True, parents=True)
+    if args.desktop_only:
+        if args.only and args.only not in TRACKS:
+            parser.error('--desktop-only requires a route or both routes')
+        for track in TRACKS:
+            if not args.only or args.only == track:
+                film(args.root, args.output, track, paired=True, desktop=True)
+        raise SystemExit(0)
     if args.only == 'streetscape':
         album(args.root,args.output,True)
         with writer(args.output/'Buceo-streetscape-720p.mp4') as write:

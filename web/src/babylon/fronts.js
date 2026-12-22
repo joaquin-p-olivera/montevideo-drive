@@ -15,6 +15,10 @@ export function retail(parts, add) {
     const kind = mat.roughnessMap ? 'plinth' : mat.map ? 'lime' : mat.metalness > 0.5 ? 'flashing' : 'trim';
     add(kind, node.geometry, node.matrixWorld, mat.color);
   });
+  gridoSign(parts, add);
+}
+
+export function gridoSign(parts, add) {
   // The round sign has two painted faces and an unprinted metal rim.
   for (const mesh of parts.filter((m) => m.name === 'Grido disc' || m.name === 'Grido arm')) {
     mesh.updateMatrix();

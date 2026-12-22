@@ -41,6 +41,11 @@
   </div>
   <div id="effects"></div>
   <p>WASD o flechas para moverte · Espacio frena · H bocina · F entrar o salir · C dron · Q y E altura · Arrastrá para mirar · M mapa · T taxi · K cancelar · V ocultar interfaz</p>
+  <div class="actions">
+    <button id="recordPerformance">Medir 10 s de juego</button>
+    <a id="download" download="buceo-rendimiento.json" hidden>Descargar JSON</a>
+  </div>
+  <p id="measurement" role="status">Jugá durante 10 segundos y volvé al menú para descargar el diagnóstico.</p>
   <p id="saveState" role="status"></p>
   <div class="links"><a href="./?renderer=three">Jugar en WebGL</a><a href="./babylon.html?renderer=integral">Laboratorio</a><a href="./cobertura/">Cobertura</a></div>
 </dialog>

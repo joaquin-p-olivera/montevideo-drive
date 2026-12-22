@@ -25,3 +25,13 @@ test('sun and fill remain continuous over midnight, twilight and rain', () => {
   assert.ok(solar(12, true).sun < solar(12).sun);
   assert.ok(solar(12, true).density > solar(12).density);
 });
+
+test('visible sun follows the true local horizon, even under grazing shadow clamping', () => {
+  for (let minute = 0; minute < 1440; minute++) {
+    const { axis, elevation, direction } = solar(minute / 60);
+    assert.ok(Math.abs(Math.hypot(...axis) - 1) < 1e-6);
+    assert.equal(axis[1], elevation);
+    if (elevation > 0.35) assert.ok(axis.every((c, i) => Math.abs(c + direction[i]) < 1e-6));
+  }
+  assert.ok(solar(23).axis[1] < 0);
+});
