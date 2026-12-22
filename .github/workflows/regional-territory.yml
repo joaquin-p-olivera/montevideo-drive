@@ -25,7 +25,7 @@ on:
         description: Matching street fronts and wall measurements run
         default: '50851294792'
       cache_run:
-        description: Optional run with a verified regional-generation-cache
+        description: Override the generation cache run (defaults to input_run when available)
         type: string
       preview_tiles:
         description: Space-separated preview sectors for regeneration (1–12)
@@ -107,11 +107,19 @@ jobs:
       - uses: ./.github/actions/photo-inputs
         with:
           token: ${{ github.token }}
+      - name: Discover the input campaign's generation snapshot
+        if: inputs.cache_run == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          available=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$INDEX_RUN/artifacts?per_page=100" \
+            --jq 'any(.artifacts[]; .name == "regional-generation-cache" and .expired == false)')
+          if [[ "$available" == true ]]; then echo "CACHE_RUN=$INDEX_RUN" >> "$GITHUB_ENV"; fi
       - uses: actions/download-artifact@v4
-        if: inputs.cache_run != ''
+        if: env.CACHE_RUN != ''
         with:
           name: regional-generation-cache
-          run-id: ${{ inputs.cache_run }}
+          run-id: ${{ env.CACHE_RUN }}
           github-token: ${{ github.token }}
           path: data/reuse
       - run: python -m pip install 'laspy[lazrs]>=2.5' 'mapbox_earcut>=1.0' shapely==2.2.0 playwright
@@ -130,7 +138,14 @@ jobs:
           SH
           chmod +x "$RUNNER_TEMP/roofer-launch"
           "$RUNNER_TEMP/roofer-launch" --version
+      - uses: actions/cache@v4
+        if: inputs.operation == 'expand'
+        with:
+          path: data/terrain-cache
+          key: terrain-${{ runner.os }}-${{ inputs.world_revision }}-${{ inputs.survey_job }}-${{ inputs.count }}-${{ hashFiles('pipeline/regional_area.py', 'pipeline/world_grid.py') }}
       - name: Plan, reconstruct, extend facade evidence and produce neighborhood details
+        env:
+          REGIONAL_TERRAIN_CACHE: ${{ github.workspace }}/data/terrain-cache
         if: inputs.operation == 'expand'
         run: |
           args=()
