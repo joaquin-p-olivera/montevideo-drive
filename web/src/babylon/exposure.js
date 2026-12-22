@@ -152,6 +152,22 @@ class Exposure extends MaterialPluginBase {
  `
      : ''
  }
+ ${
+   this._material.name === 'curb'
+     ? `
+ #ifdef ALBEDO
+ // Metre-aligned joints, an exposed upper edge and sediment at the gutter.
+ let kerb=fragmentInputs.vAlbedoUV*vec2f(1.8,12.);
+ let jointDist=abs(fract(kerb.x+.5)-.5);
+ let aa=min(.08,max(.002,fwidth(kerb.x)));
+ let groove=1.-smoothstep(.004,.009+aa,jointDist);
+ let lip=smoothstep(.78,1.,kerb.y);
+ let soil=1.-smoothstep(.02,.63+.13*grit,kerb.y);
+ grime*=1.+localFade*(.15*lip-.38*soil-.55*groove*.009/(.009+aa));
+ #endif
+ `
+     : ''
+ }
  let footing=urbanGrid.z*(1.-smoothstep(.03,.34,elevation))*localFade;
  grime*=1.-.26*footing;
  finalDiffuse*=grime;

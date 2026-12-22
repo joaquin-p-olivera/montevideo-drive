@@ -112,7 +112,8 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
     face('trim', reveal, vertex(s, z), vertex(s, h), vertex(s, h, depth), vertex(s, z, depth));
     face('trim', reveal, vertex(t, z, depth), vertex(t, h, depth), vertex(t, h), vertex(t, z));
     face('trim', charcoal, vertex(s, h), vertex(t, h), vertex(t, h, depth), vertex(s, h, depth));
-    face('trim', limestone, vertex(s, z, depth), vertex(t, z, depth), vertex(t, z), vertex(s, z));
+    const lip = detail ? (integral ? 0.135 : 0.105) : 0;
+    face('trim', limestone, vertex(s, z, depth), vertex(t, z, depth), vertex(t, z, lip), vertex(s, z, lip));
     if (!detail) return;
     const mid = (s + t) * 0.5;
     rect('trim', frame, mid - 0.028, mid + 0.028, z, h, depth + 0.045);
@@ -146,9 +147,28 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
       rect('trim', frame, s, s + 0.044, z, h, frameDepth);
       rect('trim', frame, t - 0.044, t, z, h, frameDepth);
     }
-    const lip = integral ? 0.135 : 0.105;
-    face('trim', limestone, vertex(s, z), vertex(t, z), vertex(t, z, lip), vertex(s, z, lip));
+
     rect('trim', limestone, s, t, z - 0.08, z, lip);
+    if (integral && z - base < 3 && t - s > 1.35) {
+      // Close the projecting sill viewed from below and from either jamb.
+      face(
+        'trim',
+        charcoal,
+        vertex(s, z - 0.08),
+        vertex(t, z - 0.08),
+        vertex(t, z - 0.08, lip),
+        vertex(s, z - 0.08, lip)
+      );
+      for (const side of [s, t]) {
+        const corners = [
+          vertex(side, z),
+          vertex(side, z, lip),
+          vertex(side, z - 0.08, lip),
+          vertex(side, z - 0.08),
+        ];
+        face('trim', limestone, ...(side === s ? corners : corners.reverse()));
+      }
+    }
   };
   let n = 0,
     rows = 0,
@@ -176,8 +196,10 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
     for (let k = 0; k < count; k++) {
       const s = k * bay + margin,
         t = (k + 1) * bay - margin;
-      rect(kind, tint, k * bay, s, low, high);
-      rect(kind, tint, t, (k + 1) * bay, low, high);
+      // Adjacent jambs share a plane and continuous survey UVs. Emit the
+      // whole pier once and spend the saved triangles on visible sill ends.
+      rect(kind, tint, k === 0 ? 0 : k * bay - margin, s, low, high);
+      if (k === count - 1) rect(kind, tint, t, length, low, high);
       const mid = (s + t) * 0.5;
       if (level === 0 && accessMask?.(x + dx * mid, y + dy * mid, dx, dy, t - s, low, high)) {
         rect(kind, tint, s, t, low, high);
