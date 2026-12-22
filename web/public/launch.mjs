@@ -9,7 +9,7 @@ export function chooseGame(params, gpu, mobile) {
     !renderer &&
     [...params.keys()].every((key) => supported.has(key)) &&
     (!params.has('quality') || ['high', 'ultra'].includes(params.get('quality'))) &&
-    (!params.has('weather') || ['clear', 'wet', 'rain'].includes(params.get('weather')))
+    (!params.has('weather') || ['clear', 'cloudy', 'wet', 'rain'].includes(params.get('weather')))
   );
 }
 

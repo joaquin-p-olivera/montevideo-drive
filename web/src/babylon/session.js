@@ -39,7 +39,7 @@ export function gameSession(params, storage = () => localStorage) {
       return ['medium', 'high', 'ultra', 'ultra'][this.level];
     },
     get weather() {
-      return settings.wet ? 'wet' : 'clear';
+      return settings.wet ? 'wet' : settings.cloudy ? 'cloudy' : 'clear';
     },
     get hour() {
       return settings.hour;
@@ -65,6 +65,7 @@ export function gameSession(params, storage = () => localStorage) {
     session,
     vehicle: selectedVehicle(params.get('vehicle') ?? options?.vehicle ?? save.saved?.vehicle),
     hour: Number.isFinite(hour) && hour >= 0 && hour < 24 ? hour : 12,
+    cloudy: weather === 'cloudy',
     storm: weather === 'rain',
     wet: weather === 'rain' || weather === 'wet',
     ao: true,

@@ -13,6 +13,7 @@ test('desktop uses WebGPU and explicit fallback cannot loop on Pages', () => {
   assert.equal(fallback.pathname, '/montevideo-drive/');
   assert.equal(fallback.searchParams.get('weather'), 'wet');
   assert.ok(!chooseGame(fallback.searchParams, true, false));
-  for (const query of ['test=1', 'riveraLab=all', 'renderer=three', 'quality=low', 'weather=cloudy'])
+  assert.ok(chooseGame(new URLSearchParams('weather=cloudy'), true, false));
+  for (const query of ['test=1', 'riveraLab=all', 'renderer=three', 'quality=low', 'weather=unknown'])
     assert.ok(!chooseGame(new URLSearchParams(query), true, false));
 });

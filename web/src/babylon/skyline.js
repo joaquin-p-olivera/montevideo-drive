@@ -1,3 +1,4 @@
+import { eyeResponse } from './eye-light.js';
 import { AtmosphericSky } from './atmospheric-sky.js';
 import { Estuary } from './estuary.js';
 import { drizzle } from './drizzle.js';
@@ -57,6 +58,13 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     nightLevel = 0,
     time = 0,
     style;
+  const response = eyeResponse(pilot.ground);
+  let currentSun, baseExposure;
+  scene.onBeforeRenderObservable.add(() => {
+    if (style?.graded && currentSun)
+      scene.imageProcessingConfiguration.exposure =
+        baseExposure * response(camera.position, currentSun, time, atmosphereMap.storm);
+  });
   const dome = scene.getMeshByName('sky');
   if (dome) scene.onBeforeRenderObservable.add(() => dome.position.copyFrom(camera.position));
   const surf = sea && new Estuary(sea);
@@ -101,7 +109,8 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   }
   let attached = true;
   function hour(h) {
-    const sun = solar(h, storm);
+    const cloudy = !!style.cloudy && !storm;
+    const sun = (currentSun = solar(h, storm, cloudy));
     const { day, lamps, dusk } = sun;
     const night = lamps > 0.5;
     const old = dark;
@@ -111,7 +120,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     const image = scene.imageProcessingConfiguration;
     if (style.graded) {
       image.contrast = 1.026 + day * 0.092;
-      image.exposure = 1.29 - 0.127 * day + 0.08 * dusk;
+      image.exposure = baseExposure = 1.29 - 0.127 * day + 0.08 * dusk;
       image.vignetteWeight = 0.38 - 0.16 * day;
       // Keep sunlit plaster below the shoulder and recover cool open shade.
       image.colorCurves.shadowsExposure = 7 + 11 * day;
@@ -120,11 +129,11 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     }
     scene.environmentIntensity = sun.sky;
     atmosphereMap.sun = sun;
-    atmosphereMap.storm = storm;
+    atmosphereMap.storm = storm ? 1 : cloudy ? 0.93 : 0;
     scene.fogColor.set(
-      0.026 + day * (storm ? 0.368 : 0.422) + dusk * 0.16,
-      0.041 + day * (storm ? 0.408 : 0.53) + dusk * 0.06,
-      0.082 + day * (storm ? 0.432 : 0.654) - dusk * 0.022
+      0.026 + day * (storm || cloudy ? 0.368 : 0.422) + dusk * 0.16,
+      0.041 + day * (storm || cloudy ? 0.408 : 0.53) + dusk * 0.06,
+      0.082 + day * (storm || cloudy ? 0.432 : 0.654) - dusk * 0.022
     );
     scene.fogDensity = sun.density;
     light.direction.set(...sun.direction);
@@ -134,14 +143,14 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     light.position.y += Math.round(center.y);
     light.position.z += Math.round(center.z);
     light.intensity = sun.sun * (1 + 0.085 * day);
-    shadow.setDarkness(0.065 + 0.09 * (1 - day) + (storm ? 0.16 : 0));
+    shadow.setDarkness(0.065 + 0.09 * (1 - day) + (storm ? 0.16 : cloudy ? 0.53 : 0));
     light.diffuse.set(
       0.45 + 0.55 * day + 0.22 * dusk,
       0.58 + 0.39 * day - 0.19 * dusk,
       1 - 0.084 * day - 0.45 * dusk
     );
     // A cooler hemisphere counterbalances the warm HDR ground.
-    fill.intensity = 0.285 + (storm ? 0.56 : 0.57) * day;
+    fill.intensity = 0.285 + (cloudy ? 1.09 : storm ? 0.56 : 0.57) * day;
     fill.diffuse.set(0.64 + 0.12 * day, 0.76 + 0.13 * day, 1);
     fill.groundColor.set(0.18 + 0.22 * day, 0.23 + 0.205 * day, 0.34 + 0.145 * day);
     lamp.emissiveColor.set(3.3 * lamps, 2.65 * lamps, 1.84 * lamps);
@@ -163,7 +172,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
         base.b * (1 - lamps) + lamps * k * 0.74
       );
     }
-    set(night, style.bounce && !storm, sun.hour);
+    set(night, style.bounce && !storm && !cloudy, sun.hour);
     update(pilot.drive.state(), time);
     return night;
   }

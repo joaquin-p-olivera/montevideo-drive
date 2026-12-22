@@ -257,6 +257,7 @@ export async function startGame() {
     resize();
   });
   select('weather', [], settings.storm ? 'rain' : session.weather, (v) => {
+    settings.cloudy = v === 'cloudy';
     settings.storm = v === 'rain';
     settings.wet = v !== 'clear';
     engine.wet(settings.wet);
