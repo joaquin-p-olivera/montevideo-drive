@@ -618,7 +618,7 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
         -y - dy * u - side * dx * depth
       );
       // Optional test provenance. Do not allocate an ID stream at runtime.
-      auditOwners?.set(matrix,id);
+      auditOwners?.set(matrix, id);
       if (finish === PROFILE) profiles.push([matrix, color]);
       else if (finish === ROUND) columns.push([matrix, color]);
       else if (finish === RAIL) rails.push([matrix, color]);
@@ -725,7 +725,11 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
       mesh.setMatrixAt(i, matrix);
       mesh.setColorAt(i, new THREE.Color(color));
     });
-    if (auditOwners) auditOwners.set(mesh,items.map(([matrix])=>auditOwners.get(matrix)));
+    if (auditOwners)
+      auditOwners.set(
+        mesh,
+        items.map(([matrix]) => auditOwners.get(matrix))
+      );
     mesh.userData.solanoAnchors = anchors;
     mesh.userData.riveraSegments = segments;
     mesh.userData.blockSegments = blockSegments;

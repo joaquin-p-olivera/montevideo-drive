@@ -73,6 +73,7 @@ def capture(browser, root, folder, engine, moving, lighting=False, streetscape=F
     page.wait_for_function('window.ready||window.failed||window.appReady' if babylon else 'window.appReady')
     if page.evaluate('window.failed') or errors:
         raise RuntimeError(errors)
+    startup = page.evaluate("performance.now()")
     if babylon:
         if not page.evaluate('window.ready===true'):
             raise RuntimeError('Desktop renderer fell back to WebGL')
@@ -127,7 +128,9 @@ def capture(browser, root, folder, engine, moving, lighting=False, streetscape=F
         with Image.open(path) as im:
             if im.size!=(w,h) or ImageStat.Stat(im.convert('L')).stddev[0]<10:
                 raise RuntimeError(path)
-        path.with_suffix('.json').write_text(json.dumps(dict(camera=pose,state=state)))
+        heap = page.evaluate('performance.memory?.usedJSHeapSize ?? null')
+        path.with_suffix('.json').write_text(json.dumps(dict(
+            camera=pose, state=state, readyMs=startup, jsHeapBytes=heap)))
         print(engine,name,state.get('width'),state.get('height'),flush=True)
     if options:
         # Change the real menu controls in the same running session.
@@ -150,6 +153,19 @@ def capture(browser, root, folder, engine, moving, lighting=False, streetscape=F
             (folder/(variant+'.json')).write_text(json.dumps(dict(camera=STILLS['more'], state=state)))
             if errors:
                 raise RuntimeError(errors)
+        page.evaluate('''() => {
+            const controls = Array.from(document.querySelectorAll('#effects button'));
+            for (const caption of ['FXAA', 'MSAA 4×'])
+                controls.find(el => el.textContent === caption).click();
+            const select = document.querySelector('#weather');
+            select.value = 'rain';
+            select.dispatchEvent(new Event('change'));
+        }''')
+        state = page.evaluate('a => study.view(a)', STILLS['rivera'])
+        if errors or not state['webgpu'] or state['prePassSamples'] != 1:
+            raise RuntimeError((errors, state))
+        page.screenshot(path=folder/'rain.jpg', quality=95)
+        (folder/'rain.json').write_text(json.dumps(dict(camera=STILLS['rivera'], state=state)))
     page.close()
 
 
