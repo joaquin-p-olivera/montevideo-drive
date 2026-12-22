@@ -141,7 +141,7 @@ def build(root, folder, architecture, estimates, queue, report, out):
     verify(index, "regional-front-index")
     validate(report, queue, index)
     regional_archive.verify_world(root, index["worldRevision"])
-    require(index["recipe"] == fronts.geometry_recipe(), "Stale front geometry")
+    require(fronts.compatible_geometry(index["recipe"]), "Stale front geometry")
     context = regional_neighborhoods.checked(architecture, index)
     buildings = regional_facades.owned(read(root/"world.json"), root)
     tile, = fronts.select(folder, index, buildings, [report["tile"]], None, estimates)

@@ -50,7 +50,11 @@ jobs:
         run: python pipeline/lidar_catalog.py download --tile 0 -9 --tile 1 -9 --out data/catalog/staged-buceo.json
       - name: Build distinct sector terrain and validate the seam
         run: |
-          python pipeline/regional_area.py --plan data/catalog/staged-buceo.json --out data/regional/buceo-adjacent --write-cloud --assume-missing-crs --require-seams
+          for name in buceo-adjacent replay; do
+            python pipeline/regional_area.py --plan data/catalog/staged-buceo.json --out "data/regional/$name" \
+              --terrain-cache data/terrain-cache --write-cloud --assume-missing-crs --require-seams
+          done
+          diff -qr data/regional/buceo-adjacent data/regional/replay
           cat data/regional/buceo-adjacent/report.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()

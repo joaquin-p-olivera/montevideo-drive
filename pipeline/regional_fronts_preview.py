@@ -18,7 +18,7 @@ import regional_pbr
 import regional_pbr_context as context
 import regional_pbr_details as details
 import regional_pbr_utilities as utilities
-from regional_fronts import geometry_recipe
+from regional_fronts import compatible_geometry
 from regional_world import GRID, VERTICAL, digest, encoded, read, require
 
 
@@ -96,7 +96,7 @@ def prepare(tiles, buildings, municipal, plans=None):
     return dict(stats)
 
 
-def select(folder, index, buildings, requested, limit, estimates=None):
+def sources(folder, index, buildings, requested, limit, estimates):
     layer = completion.manifest(estimates, index) if estimates else None
     entries = {t["id"]: t for t in index["tiles"]}
     if not requested:
@@ -112,36 +112,74 @@ def select(folder, index, buildings, requested, limit, estimates=None):
         data = read(path)
         require(data["id"] == sid, "Wrong owner tile")
         values = completion.estimates_for(estimates, layer, data) if layer else None
-        rows = [r for r in data.pop("buildings") if r["fronts"]]
-        data["walls"] = []
-        for row in rows[:limit]:
-            building = buildings[row["id"]]
-            require(building[0]["owner"] == sid, "Wrong building owner")
-            data["walls"].extend(modules(row, data["origin"], building, values))
-        selected.append(data)
-    require(any(t["walls"] for t in selected), "No supported fronts")
+        rows = [r for r in data.pop("buildings") if r["fronts"]][:limit]
+        require(all(buildings[r["id"]][0]["owner"] == sid for r in rows), "Wrong building owner")
+        selected.append((data, rows, values))
+    require(any(rows for _, rows, _ in selected), "No supported fronts")
     return selected
 
 
-def preview(root, revision, folder, out, requested=None, limit=None, municipal=False, estimates=None, architecture=None):
+def assemble(data, rows, values, buildings):
+    walls = [wall for row in rows for wall in modules(row, data["origin"], buildings[row["id"]], values)]
+    return dict(data, walls=walls)
+
+
+def select(folder, index, buildings, requested, limit, estimates=None):
+    return [assemble(*source, buildings)
+            for source in sources(folder, index, buildings, requested, limit, estimates)]
+
+
+def export_cached(dest, selected, buildings, plans, generation):
+    stats = Counter()
+    products = []
+
+    def render(data, rows, values):
+        tile = assemble(data, rows, values, buildings)
+        counts = prepare([tile], buildings, False, plans)
+        return dict(stats=counts, tile=regional_pbr.export_tile(dest, tile, tile["walls"]))
+
+    for data, rows, values in selected:
+        # Key the original measurements and polygons. Derived floating-point
+        # normals can differ by one ULP across runners for identical inputs.
+        ids = [r["id"] for r in rows]
+        owners = [(buildings[bid][0], digest(buildings[bid][1].wkb)) for bid in ids]
+        assignments = {bid: plans[bid] for bid in ids} if plans else {}
+        keys = dict(fronts=digest(encoded([data, rows])), owners=digest(encoded(owners)),
+                    finishes=digest(encoded(values)), assignments=digest(encoded(assignments)))
+        product = generation.resolve("meshes", data["id"], keys,
+                                     lambda: render(data, rows, values), meshes=dest)
+        stats.update(product["stats"])
+        products.append(product["tile"])
+    return dict(stats), products
+
+
+def preview(root, revision, folder, out, requested=None, limit=None, municipal=False, estimates=None,
+            architecture=None, *, generation=None):
     require(not out.exists(), "Use a new output directory")
     regional_archive.verify_world(root, revision)
     index = read(folder/"index.json")
     context.verify(index, "regional-front-index")
-    require(index["worldRevision"] == revision and index["recipe"] == geometry_recipe(), "Stale front index")
+    require(index["worldRevision"] == revision and compatible_geometry(index["recipe"]), "Stale front index")
     buildings = regional_facades.owned(read(root/"world.json"), root)
-    tiles = select(folder, index, buildings, requested, limit, estimates)
     report = neighborhoods.checked(architecture, index) if architecture else None
-    stats = prepare(tiles, buildings, municipal, report["buildings"] if report else None)
+    plans = report["buildings"] if report else None
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         dest = Path(tmp)/"preview"
         dest.mkdir()
+        if generation:
+            require(not municipal, "Live permit hints cannot use a cached preview")
+            selected = sources(folder, index, buildings, requested, limit, estimates)
+            stats, products = export_cached(dest, selected, buildings, plans, generation)
+        else:
+            tiles = select(folder, index, buildings, requested, limit, estimates)
+            stats = prepare(tiles, buildings, municipal, plans)
+            products = [regional_pbr.export_tile(dest, t, t["walls"]) for t in tiles]
         result = {"kind": "regional-front-preview", "schemaVersion": 1, "worldRevision": revision,
                   "crs": GRID["crs"], "verticalReference": VERTICAL, "axes": ["east", "up", "south"],
                   "indexRevision": index["revision"], "municipal": municipal,
                   "inspectionOnly": True, "stats": stats,
-                  "tiles": [regional_pbr.export_tile(dest, t, t["walls"]) for t in tiles]}
+                  "tiles": products}
         if report:
             result["architectureRevision"] = report["revision"]
         if estimates:

@@ -73,7 +73,8 @@ def extend(args):
     with tempfile.TemporaryDirectory(dir=args.out.parent) as temp:
         folder = Path(temp)/"extension"
         folder.mkdir()
-        index, reused = regional_fronts.build(args.world, args.revision, args.cache, folder/"index", migrated)
+        index, reused = regional_fronts.build(args.world, args.revision, args.cache, folder/"index", migrated,
+                                               generation=getattr(args, "generation", None))
         tiles = {t["id"]: t for t in new["tiles"]}
         plan = campaign.campaign(index, migrated, tiles, args.revision, args.limit)
         pending = campaign.pending(plan)

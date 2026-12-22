@@ -9,12 +9,10 @@ from types import SimpleNamespace
 import lidar_catalog as lidar
 import regional_archive as archive
 from regional_campaign import atomic, campaign as photo_campaign
-import regional_completion as completion
 import regional_front_extension as extension
-import regional_fronts_preview as preview
 import regional_growth as growth
+from regional_incremental import Generation, details
 import regional_neighborhood_map as neighborhoods
-import regional_neighborhoods as architecture
 import regional_orchestrator as builder
 import regional_survey as survey
 import regional_territory as territory
@@ -85,23 +83,16 @@ def build(args, plan):
     return result["worldRevision"]
 
 
-def enrich(args, revision, added):
+def enrich(args, revision, added, generation):
     folder = args.out/"extension"
     index = folder/"index"
     city = args.out/"city"
     extension.extend(SimpleNamespace(previous=args.world, previous_revision=args.revision, world=city,
                                      revision=revision, observations=args.observations, cache=args.out/"cache",
-                                     out=folder, limit=24))
+                                     out=folder, limit=24, generation=generation))
     report = read(folder/"extension.json")
     require(set(report["source"]["newTiles"]) == set(added), "Unexpected extension coverage")
-    estimates = args.out/"estimates"
-    completion.build(index, estimates)
-    styles = args.out/"architecture.json"
-    styles.write_bytes(encoded(architecture.build(index)))
-    details = preview.preview(city, revision, index, args.out/"preview", requested=added,
-                              estimates=estimates, architecture=styles)
-    require({t["id"] for t in details["tiles"]} == set(added), "Incomplete preview")
-    return report, details
+    return report, details(city, revision, index, args.out, added, generation)
 
 
 def run(args):
@@ -141,10 +132,11 @@ def run(args):
         logging.info("Selected %s", added)
     if args.plan_only:
         return
+    generation = Generation(args.out/"incremental", getattr(args, "reuse", None))
     with step("reconstruction"):
         revision = build(args, campaign["plan"])
     with step("facades"):
-        report, details = enrich(args, revision, added)
+        report, preview_data = enrich(args, revision, added, generation)
     with step("coverage"):
         updated = read(args.out/"extension/index/index.json")
         next_plan = territory.build(data, districts, updated, revision, [survey_data])
@@ -153,8 +145,9 @@ def run(args):
         dest = args.out/"territory"
         dest.mkdir()
         export(dest, next_plan)
+    generation.finish(read(args.out/"city/world.json"), updated)
     summary = dict(baseline=args.revision, worldRevision=revision, added=added, sectors=len(updated["tiles"]),
-                   extension=report, preview=details["stats"], territoryRevision=next_plan["revision"])
+                   extension=report, preview=preview_data["stats"], territoryRevision=next_plan["revision"])
     (args.out/"summary.json").write_bytes(encoded(summary))
     logging.info("Expansion summary %s", summary)
 
@@ -166,6 +159,7 @@ if __name__ == "__main__":
     parser.add_argument("--revision", required=True)
     parser.add_argument("--count", type=int, default=4)
     parser.add_argument("--catalog", type=Path)
+    parser.add_argument("--reuse", type=Path, help="Prior verified incremental snapshot")
     parser.add_argument("--roofer", default="roofer")
     parser.add_argument("--plan-only", action="store_true")
     group = parser.add_mutually_exclusive_group()

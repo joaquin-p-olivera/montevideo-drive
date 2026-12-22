@@ -3,6 +3,7 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -92,6 +93,60 @@ class RegionalTerrainTests(unittest.TestCase):
 
 
 class RealLasTests(unittest.TestCase):
+    def test_incremental_laz_change_rebuilds_only_consumers_and_rechecks_seams(self):
+        try:
+            import laspy
+            from pyproj import CRS
+        except ImportError:
+            self.skipTest("LAS and projection dependencies are tested in CI")
+        x, y = grid.ANCHOR
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cache = root/"terrain"
+            tiles = grid.plan([x, y, x+512, y+256])["tiles"]
+            for tile, sheet in zip(tiles, ("west", "east")):
+                tile.update(sourceSheets=[sheet, "shared"], status="sources-planned")
+            plan = dict(kind="lidar-source-plan", schemaVersion=1, grid=grid.GRID, tiles=tiles,
+                        sources=[dict(id=s, filename=ra.lc.filename(s)) for s in ("west", "east", "shared")])
+
+            def write(sheet, offset, elevation):
+                header = laspy.LasHeader(point_format=3, version="1.2")
+                header.offsets = np.array([x, y, 0.])
+                header.add_crs(CRS.from_epsg(5382))
+                cloud = laspy.LasData(header)
+                cloud.x = np.array([x+offset, x+offset+2, x+offset], dtype=float)
+                cloud.y = np.array([y+10, y+10, y+12], dtype=float)
+                cloud.z = np.full(3, float(elevation))
+                cloud.classification = np.full(3, 2, dtype=np.uint8)
+                cloud.write(root/ra.lc.filename(sheet))
+
+            write("west", 50, 5)
+            write("east", 450, 6)
+            write("shared", 256, 7)
+            original = ra.run(plan, root, root/"first", True, terrain_cache=cache)
+            with patch.object(ra, "scan_sources", side_effect=AssertionError("unnecessary scan")):
+                self.assertEqual(ra.run(plan, root, root/"same", True, terrain_cache=cache), original)
+            write("west", 50, 15)
+            with patch.object(ra, "scan_sources", wraps=ra.scan_sources) as scan:
+                changed = ra.run(plan, root, root/"changed", True, terrain_cache=cache)
+                self.assertEqual(set(scan.call_args.args[1]), {"west", "shared"})
+                self.assertEqual([s.id for s in scan.call_args.args[0]], ["x0_y0"])
+            self.assertTrue(changed["seams"][0]["passed"])
+            self.assertEqual(changed, ra.run(plan, root, root/"cold", True))
+            for sector in ("x0_y0", "x1_y0"):
+                for name in ("terrain.glb", "area.json", "area.npz", "context.laz"):
+                    self.assertEqual((root/"changed"/sector/name).read_bytes(), (root/"cold"/sector/name).read_bytes())
+            self.assertNotEqual((root/"first/x0_y0/terrain.glb").read_bytes(),
+                                (root/"changed/x0_y0/terrain.glb").read_bytes())
+            (cache/"x1_y0/context.laz").write_bytes(b"truncated")
+            with patch.object(ra, "scan_sources", wraps=ra.scan_sources) as scan:
+                ra.run(plan, root, root/"repair", True, terrain_cache=cache)
+                self.assertEqual(set(scan.call_args.args[1]), {"east", "shared"})
+            write("shared", 256, 9)
+            with patch.object(ra, "scan_sources", wraps=ra.scan_sources) as scan:
+                ra.run(plan, root, root/"shared", True, terrain_cache=cache)
+                self.assertEqual(len(scan.call_args.args[0]), 2)
+
     def test_different_offsets_preserved_and_context_written(self):
         try:
             import laspy

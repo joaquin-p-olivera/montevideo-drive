@@ -82,3 +82,86 @@ a live window. For local reconstruction, omit `--plan-only`, set `--roofer`
 to a Roofer 1.0.0 launcher and use a fresh output directory. Local Python
 outputs remain provisional until the workflow's independent mesh,
 browser and archive checks pass.
+
+## Incremental regeneration
+
+The `regenerate` operation runs on an already certified world. It checks
+the archive and its wall observations, refreshes the full front index,
+photo queue, estimates and neighborhood report, and exports both levels
+of detail for 1–12 requested sectors. This path does not run Roofer, fetch
+new imagery, or change terrain, streets, building shells or props.
+
+For the 304-sector pilot, use the following command while the input
+artifacts are retained.
+
+```sh
+gh workflow run regional-territory.yml -f operation=regenerate \
+  -f baseline_run=50905139356 -f input_run=50905139356 \
+  -f world_revision=b8c45740b7cd4f58c8e039b5c526abdfc4e03c934f25432bae38bcc8bbd8b3ef \
+  -f preview_tiles='x-24_y2 x-25_y2 x-26_y2 x-27_y2' -f verify_replay=true
+```
+
+Both `expand` and `regenerate` publish `regional-generation-cache`. The
+next run looks for this artifact on `input_run`. If absent or expired,
+it starts cold. Set `cache_run` to an earlier successful run to reuse
+products after a separate photo campaign. An explicit unavailable run
+fails. Use trusted runs from this repository. Hashes detect changes and
+damage but do not authenticate an artifact's producer.
+
+A regeneration publishes an updated `regional-street-fronts` and matching
+`regional-wall-measurements`. Keep the original `baseline_run` and world
+revision, and use the regeneration run as `input_run`. A later expansion
+can use the same snapshot. Its previews cover the new sectors, so an
+unseen preview still needs both meshes.
+
+| Product | What triggers work |
+| --- | --- |
+| Front geometry | Owner mesh, urban metadata, footprint or a road or blocker within the visibility search envelope. Extended footprints are included. |
+| Finishes | A wall needing an estimate, its geometry or the same-building or nearby measured samples that can influence it. The search uses matching building styles at 120 m and then 320 m if needed. |
+| Architecture | Frontage geometry, height, style or the municipal neighborhood reference. A changed map revision invalidates all assignments. |
+| Meshes | Selected walls, owner records, footprints, estimates or architectural assignments. A damaged near or far mesh rebuilds the pair for that sector. |
+
+Each layer also pins the relevant generator code and library versions.
+Preview reuse compares exact source coordinates before computing wall
+normals, which can differ slightly between CPUs. The only historical
+geometry compatibility exception is the exact pair of detector recipes
+from the 300- and 304-sector campaigns. Their detector dependencies
+differ only in the text of a seam validation error. Other recipe changes
+require fresh front geometry.
+
+The snapshot contains geometric evidence before photo overlays. Every
+run reapplies the current observations and reassembles the global
+manifests. A world revision change alone does not invalidate every local
+product. New and removed sectors are reported separately from changed
+world assets. A failed manifest integrity check stops reuse. Missing or
+damaged individual products are rebuilt. Inspect `changes.json` in the
+snapshot for counts and per-sector reasons.
+
+For a local run, use a new output folder each time. Omit `--reuse` on
+the first run. To verify a warm run in Actions, enable `verify_replay`
+with `regenerate`. It repeats the same request, compares every file except
+the change reports, and requires zero rebuilt products.
+
+```sh
+python pipeline/regional_incremental.py --world data/world --revision "$REVISION" \
+  --observations data/prior/observations.json --tile x-24_y2 \
+  --reuse data/previous/incremental --out data/updated
+```
+
+### LiDAR inputs
+
+Terrain preparation uses a separate, disposable cache. The expansion
+workflow enables it with `REGIONAL_TERRAIN_CACHE`. For a local staged
+plan, pass `--terrain-cache data/terrain-cache` to `regional_area.py`.
+Use a dedicated directory, separate from previous build outputs.
+
+Every run hashes the staged LAZ bytes for each sector including its
+processing halo, plus the grid, processing options and terrain recipe.
+A hit restores the verified height grid, GLB, metadata and optional
+context cloud. Only sheets needed by a cache miss are decompressed.
+Seams are always evaluated across all adjacent sectors. The cache
+does not monitor remote files with unchanged URLs. Refresh the staged
+inputs when municipal data changes. New urban reconstruction and prop
+placement still run at package granularity. Frozen world packages remain
+immutable. The changes report compares their published asset hashes
+and does not authorize replacing them.

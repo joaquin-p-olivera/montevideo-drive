@@ -4,8 +4,8 @@ on:
     inputs:
       operation:
         type: choice
-        description: Plan coverage or build an isolated expansion
-        options: [plan, expand]
+        description: Plan coverage, expand the world or regenerate details
+        options: [plan, expand, regenerate]
         default: plan
       count:
         description: Exact number of new sectors (2–12)
@@ -24,9 +24,23 @@ on:
       input_run:
         description: Matching street fronts and wall measurements run
         default: '50851294792'
+      cache_run:
+        description: Override the generation cache run (defaults to input_run when available)
+        type: string
+      preview_tiles:
+        description: Space-separated preview sectors for regeneration (1–12)
+        default: 'x-24_y-12'
+      verify_replay:
+        description: Regenerate twice and compare every output for an unchanged world
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'pipeline/regional_expansion.py'
+      - 'pipeline/regional_incremental.py'
+      - 'pipeline/regional_completion.py'
+      - 'pipeline/regional_neighborhoods.py'
+      - 'pipeline/regional_front*.py'
       - 'pipeline/regional_territory*'
       - 'pipeline/territory_tests/**'
       - 'pipeline/reference/territory/**'
@@ -40,7 +54,7 @@ permissions:
   actions: read
 jobs:
   plan:
-    if: inputs.operation != 'expand'
+    if: github.event_name == 'pull_request' || inputs.operation == 'plan'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -58,6 +72,8 @@ jobs:
         run: |
           python -m unittest discover -s pipeline/territory_tests -v
           python -m unittest discover -s pipeline/extension_tests
+          python -m unittest discover -s pipeline/fronts_tests
+          python -m unittest discover -s pipeline/completion_tests
           python -m unittest discover -s pipeline/urban_tests -p test_regional_growth.py
           for name in territory replay; do
             python pipeline/regional_territory.py --survey pipeline/reference/territory/edge-survey.json --out "data/$name"
@@ -71,7 +87,7 @@ jobs:
           if-no-files-found: error
 
   expand:
-    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'expand'
+    if: github.event_name == 'workflow_dispatch' && (inputs.operation == 'expand' || inputs.operation == 'regenerate')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -79,6 +95,8 @@ jobs:
       REVISION: ${{ inputs.world_revision }}
       INDEX_RUN: ${{ inputs.input_run }}
       PRIOR: ${{ inputs.input_run }}
+      CACHE_RUN: ${{ inputs.cache_run }}
+      PREVIEW_TILES: ${{ inputs.preview_tiles }}
       COUNT: ${{ inputs.count }}
       SURVEY_JOB: ${{ inputs.survey_job }}
       OPENBLAS_NUM_THREADS: '1'
@@ -89,8 +107,24 @@ jobs:
       - uses: ./.github/actions/photo-inputs
         with:
           token: ${{ github.token }}
+      - name: Discover the input campaign's generation snapshot
+        if: inputs.cache_run == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          available=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$INDEX_RUN/artifacts?per_page=100" \
+            --jq 'any(.artifacts[]; .name == "regional-generation-cache" and .expired == false)')
+          if [[ "$available" == true ]]; then echo "CACHE_RUN=$INDEX_RUN" >> "$GITHUB_ENV"; fi
+      - uses: actions/download-artifact@v4
+        if: env.CACHE_RUN != ''
+        with:
+          name: regional-generation-cache
+          run-id: ${{ env.CACHE_RUN }}
+          github-token: ${{ github.token }}
+          path: data/reuse
       - run: python -m pip install 'laspy[lazrs]>=2.5' 'mapbox_earcut>=1.0' shapely==2.2.0 playwright
       - name: Install pinned Roofer 1.0.0
+        if: inputs.operation == 'expand'
         run: |
           mkdir -p "$RUNNER_TEMP/roofer"
           curl --retry 3 -fsSL https://github.com/3DBAG/roofer/releases/download/v1.0.0/roofer-linux-x86_64-v1.0.0.tar.gz -o "$RUNNER_TEMP/roofer.tar.gz"
@@ -104,18 +138,60 @@ jobs:
           SH
           chmod +x "$RUNNER_TEMP/roofer-launch"
           "$RUNNER_TEMP/roofer-launch" --version
+      - uses: actions/cache@v4
+        if: inputs.operation == 'expand'
+        with:
+          path: data/terrain-cache
+          key: terrain-${{ runner.os }}-${{ inputs.world_revision }}-${{ inputs.survey_job }}-${{ inputs.count }}-${{ hashFiles('pipeline/regional_area.py', 'pipeline/world_grid.py') }}
       - name: Plan, reconstruct, extend facade evidence and produce neighborhood details
+        env:
+          REGIONAL_TERRAIN_CACHE: ${{ github.workspace }}/data/terrain-cache
+        if: inputs.operation == 'expand'
         run: |
-          python pipeline/regional_expansion.py --world data/world --revision "$REVISION" \
+          args=()
+          if [[ -n "$CACHE_RUN" ]]; then args+=(--reuse data/reuse); fi
+          python pipeline/regional_expansion.py "${args[@]}" --world data/world --revision "$REVISION" \
             --index data/seed/index/index.json --observations data/prior/observations.json \
             --job "$SURVEY_JOB" --count "$COUNT" --roofer "$RUNNER_TEMP/roofer-launch" --out data/run
+      - name: Regenerate selected details from a certified world
+        if: inputs.operation == 'regenerate'
+        run: |
+          read -ra tiles <<< "$PREVIEW_TILES"
+          args=(--world data/world --revision "$REVISION" --observations data/prior/observations.json)
+          for tile in "${tiles[@]}"; do args+=(--tile "$tile"); done
+          reuse=()
+          if [[ -n "$CACHE_RUN" ]]; then reuse+=(--reuse data/reuse); fi
+          python pipeline/regional_incremental.py "${args[@]}" "${reuse[@]}" --out data/run
+          if [[ "${{ inputs.verify_replay }}" == true ]]; then
+            python pipeline/regional_incremental.py "${args[@]}" --reuse data/run/incremental --out data/replay
+            diff -qr --exclude=changes.json data/run data/replay
+            python - <<'PY'
+          import json
+          with open("data/replay/incremental/changes.json") as stream:
+              layers = json.load(stream)["layers"]
+          assert all(item["rebuilt"] == 0 for item in layers.values()), layers
+          PY
+          fi
+      - name: Report changed sector products
+        run: |
+          python - >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json
+          with open("data/run/incremental/changes.json") as stream:
+              report = json.load(stream)
+          print("## Sector generation\n\n| Layer | Rebuilt | Reused |\n|---|---:|---:|")
+          for name, layer in report["layers"].items():
+              print(f"| {name} | {layer['rebuilt']} | {layer['reused']} |")
+          PY
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Validate facade meshes and traverse the expanded world
+      - name: Validate facade meshes
         run: |
           npm install --prefix data/check --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
           NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/run/preview
+      - name: Traverse the expanded world
+        if: inputs.operation == 'expand'
+        run: |
           REGIONAL_CATALOG=data/run/city/world.json node --test web/tools/test-regional-streaming.mjs
           npm ci --prefix web --ignore-scripts --no-audit --no-fund
           web/node_modules/.bin/esbuild web/src/world/regional-lab.mjs --bundle --format=esm --target=es2022 --outfile=data/run/city/lab.js
@@ -124,6 +200,7 @@ jobs:
           python pipeline/regional_expansion_check.py --previous data/world/world.json --current data/run/city/world.json \
             --plan data/run/planning/plan.json --result data/run/state/result.json --smoke data/smoke/smoke-report.json --out data/checks.json
       - name: Verify archive round trip
+        if: inputs.operation == 'expand'
         run: |
           next=$(python -c 'import json; print(json.load(open("data/run/summary.json"))["worldRevision"])')
           python pipeline/regional_archive.py pack --world data/run/city --revision "$next" --archive "data/archive/world-$next.zip"
@@ -157,6 +234,8 @@ jobs:
             data/run/state/work/**/*.log
             data/run/summary.json
             data/run/progress.json
+            data/run/incremental/changes.json
+            data/replay/incremental/changes.json
             data/smoke/smoke-report.json
             data/checks.json
       - uses: actions/upload-artifact@v4
@@ -169,10 +248,31 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
+          name: regional-generation-cache
+          path: data/run/incremental
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: inputs.operation == 'regenerate'
+        with:
+          name: regional-street-fronts
+          path: |
+            data/run/index/
+            data/run/campaign.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: inputs.operation == 'regenerate'
+        with:
+          name: regional-wall-measurements
+          path: data/prior/observations.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: inputs.operation == 'expand'
+        with:
           name: montevideo-territory
           path: data/run/territory
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: inputs.operation == 'expand'
         with:
           name: regional-street-fronts
           path: |
@@ -181,11 +281,13 @@ jobs:
             data/run/extension/extension.json
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: inputs.operation == 'expand'
         with:
           name: regional-wall-measurements
           path: data/run/extension/observations.json
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: inputs.operation == 'expand'
         with:
           name: certified-world-backup
           path: data/archive/

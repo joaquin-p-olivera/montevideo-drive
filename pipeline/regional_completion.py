@@ -72,6 +72,9 @@ def palette(target):
     return dict(basis="palette", references=[], material=info["material"], tintSRGB=info["colorSRGB"])
 
 
+RADII = (120, 320)
+
+
 class Neighborhood:
     """Only original measured walls enter the tree. Never feed estimates back into it."""
 
@@ -87,7 +90,7 @@ class Neighborhood:
         if self.tree is None:
             return palette(target)
         votes = []
-        for radius in (120, 320):
+        for radius in RADII:
             votes = []
             for i in self.tree.query_ball_point(target.xy, radius):
                 other = self.samples[i]
@@ -216,10 +219,59 @@ def estimates_for(folder, layer, tile):
     return values
 
 
-def build(folder, out):
+def estimate_sector(rows, owners, model):
+    estimates = {}
+    for row in rows:
+        owner = owners[row["id"]]
+        missing = [f for f in row["fronts"] if "appearance" not in f]
+        if not missing:
+            continue
+        appearance = model.estimate(owner)
+        heights = common_heights(row["fronts"])
+        for front in missing:
+            wid = front["wallId"]
+            plan = design(owner, width(front), heights[wid])
+            estimates[wid] = dict(buildingId=owner.bid, source="procedural", layout=plan, **appearance)
+    return estimates
+
+
+def dependencies(rows, owners, model, samples):
+    # Track candidate votes, not just the winners of the last run. New,
+    # removed and displaced samples can all change the nearest neighbors.
+    local, nearby = [], set()
+    for row in rows:
+        fronts = row["fronts"]
+        if all("appearance" in f for f in fronts):
+            continue
+        owner = owners[row["id"]]
+        local.append((owner.bid, owner.style, owner.height, owner.width, owner.xy,
+                      [(f["wallId"], f["endpoints"], f["heightM"], "appearance" in f) for f in fronts],
+                      sample_key(owner) if owner.sample else None))
+        if owner.sample or model.tree is None:
+            continue
+        for radius in RADII:
+            voting = [i for i in model.tree.query_ball_point(owner.xy, radius)
+                      if model.samples[i].style == owner.style]
+            if len(voting) >= 3:
+                nearby.update(voting)
+                break
+    return dict(local=digest(encoded(local)), neighbors=digest(encoded([samples[i] for i in sorted(nearby)])))
+
+
+def sample_key(owner):
+    return digest(encoded([owner.bid, owner.style, owner.xy, owner.width, owner.height,
+                           owner.sample["wallId"], owner.sample["appearance"]]))
+
+
+def build(folder, out, *, generation=None):
+    return from_inventory(load(folder), out, generation=generation)
+
+
+def from_inventory(inventory, out, *, generation=None):
     require(not out.exists(), "Choose a new completion directory")
-    index, owners, tiles = load(folder)
+    index, owners, tiles = inventory
     model = Neighborhood(owners.values())
+    samples = [sample_key(b) for b in model.samples] if generation else []
     totals = Counter()
     entries = {}
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -227,19 +279,12 @@ def build(folder, out):
         dest = Path(tmp)/"completion"
         dest.mkdir()
         for sid, rows in tiles.items():
-            estimates = {}
-            for row in rows:
-                owner = owners[row["id"]]
-                missing = [f for f in row["fronts"] if "appearance" not in f]
-                if not missing:
-                    continue
-                appearance = model.estimate(owner)
-                heights = common_heights(row["fronts"])
-                for front in missing:
-                    wid = front["wallId"]
-                    plan = design(owner, width(front), heights[wid])
-                    estimates[wid] = dict(buildingId=owner.bid, source="procedural", layout=plan, **appearance)
-                    totals[appearance["basis"]] += 1
+            if generation:
+                inputs = dependencies(rows, owners, model, samples)
+                estimates = generation.resolve("finishes", sid, inputs, lambda: estimate_sector(rows, owners, model))
+            else:
+                estimates = estimate_sector(rows, owners, model)
+            totals.update(v["basis"] for v in estimates.values())
             body = encoded(dict(id=sid, estimates=estimates))
             (dest/(sid+".json")).write_bytes(body)
             entries[sid] = dict(sha256=digest(body), estimated=len(estimates))

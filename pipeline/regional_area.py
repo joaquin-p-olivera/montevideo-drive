@@ -6,8 +6,12 @@ shared LAZ cache can feed multiple accumulators. No legacy assets are changed.
 """
 import argparse
 from copy import deepcopy
+import hashlib
+from importlib.metadata import version
 import json
 import logging
+import os
+import shutil
 from pathlib import Path
 import struct
 import tempfile
@@ -279,7 +283,65 @@ def export_sector(s, height, out, source_meta, cloud):
     return manifest
 
 
-def run(plan, cache_dir, out, write_cloud=False, assume_missing=False):
+def checksum(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def terrain_keys(sectors, sources, cache_dir, cloud, assume_missing):
+    # Include every sheet contributing to the processing halo. A URL, tile
+    # name or file size alone cannot detect corrected municipal point data.
+    hashes = {sid: checksum(cache_dir/src["filename"]) for sid, src in sources.items()}
+    recipe = [checksum(Path(__file__)), checksum(Path(grid.__file__)), grid.GRID, cloud, assume_missing,
+              [version(lib) for lib in ("numpy", "scipy", "laspy", "lazrs", "pyproj")]]
+    result = {}
+    for sector in sectors:
+        inputs = [recipe, sector.id, sector.context, [(sid, hashes[sid]) for sid in sorted(sector.sheets)]]
+        result[sector.id] = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+    return result
+
+
+def restore_terrain(cache, key, sector, destination, cloud):
+    source = cache/sector.id
+    try:
+        receipt = json.loads((source/"receipt.json").read_text())
+        if receipt["key"] != key:
+            return False
+        expected = {"area.json", "area.npz", "terrain.glb"}
+        if cloud:
+            expected.add("context.laz")
+        if set(receipt["files"]) != expected:
+            return False
+        for name in expected:
+            path = source/name
+            if path.is_symlink() or checksum(path) != receipt["files"][name]:
+                return False
+        meta = json.loads((source/"area.json").read_text())
+        if meta["id"] != sector.id or meta["grid"] != grid.GRID or meta["status"] != "terrain-prepared":
+            return False
+    except (OSError, KeyError, TypeError, ValueError):
+        return False
+    for name in expected:
+        shutil.copyfile(source/name, destination/name)
+    return True
+
+
+def save_terrain(cache, key, sector, source):
+    dest = cache/sector.id
+    dest.mkdir(parents=True, exist_ok=True)
+    # Readers only accept a complete receipt. Replace files instead of
+    # updating them in place so earlier outputs are never modified.
+    with tempfile.TemporaryDirectory(dir=dest) as tmp:
+        files = {}
+        for path in source.iterdir():
+            pending = Path(tmp)/path.name
+            shutil.copyfile(path, pending)
+            files[path.name] = checksum(pending)
+            pending.replace(dest/path.name)
+        lc.write_json(dest/"receipt.json", {"key": key, "files": files})
+
+
+def run(plan, cache_dir, out, write_cloud=False, assume_missing=False, *, terrain_cache=None):
     sectors, sources = check_plan(plan)
     # Publish a whole run only after successful processing; no stale mesh from
     # a failed run. Existing output is never overwritten implicitly.
@@ -292,9 +354,25 @@ def run(plan, cache_dir, out, write_cloud=False, assume_missing=False):
         batch.mkdir()
         for s in sectors:
             (batch/s.id).mkdir()
-        source_meta = scan_sources(sectors,sources,cache_dir,batch,write_cloud,assume_missing)
-        heights = {s.id:s.heights() for s in sectors}
-        reports = [export_sector(s,heights[s.id],batch/s.id,source_meta,write_cloud) for s in sectors]
+        keys = terrain_keys(sectors, sources, cache_dir, write_cloud, assume_missing) if terrain_cache else {}
+        pending, heights, manifests = [], {}, {}
+        for s in sectors:
+            if terrain_cache and restore_terrain(terrain_cache, keys[s.id], s, batch/s.id, write_cloud):
+                manifests[s.id] = json.loads((batch/s.id/"area.json").read_text())
+                with np.load(batch/s.id/"area.npz", allow_pickle=False) as data:
+                    heights[s.id] = data["height"]
+            else:
+                pending.append(s)
+        sheets = {sid: sources[sid] for s in pending for sid in s.sheets}
+        if terrain_cache:
+            LOG.info("Terrain reused %d/%d, rebuilding %s, scanning %d/%d sheets",
+                     len(heights), len(sectors), [s.id for s in pending], len(sheets), len(sources))
+        if pending:
+            meta = scan_sources(pending, sheets, cache_dir, batch, write_cloud, assume_missing)
+            for s in pending:
+                heights[s.id] = s.heights()
+                manifests[s.id] = export_sector(s, heights[s.id], batch/s.id, meta, write_cloud)
+        reports = [manifests[s.id] for s in sectors]
         seams = [r for i,a in enumerate(sectors) for b in sectors[i+1:]
                  if (r:=seam(a,heights[a.id],b,heights[b.id])) is not None]
         summary = {"kind":"regional-area-report","schemaVersion":VERSION,
@@ -302,6 +380,10 @@ def run(plan, cache_dir, out, write_cloud=False, assume_missing=False):
                                "meshTriangles":m["terrain"]["triangles"],"knownVertices":m["terrain"]["knownVertices"],
                                "totalVertices":m["terrain"]["totalVertices"]} for m in reports],
                    "seams":seams}
+        if terrain_cache and all(edge["passed"] for edge in seams):
+            for s in pending:
+                if manifests[s.id]["status"] == "terrain-prepared":
+                    save_terrain(terrain_cache, keys[s.id], s, batch/s.id)
         lc.write_json(batch/"report.json",summary)
         batch.rename(out)
     return summary
@@ -313,6 +395,8 @@ def main():
     parser.add_argument("--plan",type=Path,required=True)
     parser.add_argument("--cache-dir",type=Path,default=lc.DEFAULT_CACHE)
     parser.add_argument("--out",type=Path,required=True)
+    parser.add_argument("--terrain-cache", type=Path, default=os.getenv("REGIONAL_TERRAIN_CACHE"),
+                        help="Dedicated directory for reusable, per-sector terrain and context clouds")
     parser.add_argument("--write-cloud",action="store_true",help="write contextual LAZ for later Roofer analysis")
     parser.add_argument("--assume-missing-crs",action="store_true",
                         help="explicitly assume EPSG:5382 for missing horizontal CRS metadata")
@@ -320,7 +404,8 @@ def main():
                         help="fail if no adjacent pair or an evaluated seam fails")
     args = parser.parse_args()
     plan = json.loads(args.plan.read_text())
-    report = run(plan,args.cache_dir,args.out,args.write_cloud,args.assume_missing_crs)
+    report = run(plan,args.cache_dir,args.out,args.write_cloud,args.assume_missing_crs,
+                 terrain_cache=args.terrain_cache)
     print(json.dumps(report,indent=2))
     if args.require_seams and (not report["seams"] or not all(s["passed"] for s in report["seams"])):
         raise SystemExit("Adjacent terrain seam validation failed")

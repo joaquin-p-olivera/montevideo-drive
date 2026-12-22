@@ -28,8 +28,25 @@ def geometry_recipe():
     return digest(encoded([code, shapely.__version__, shapely.geos_version_string, np.__version__]))
 
 
-def cached(scene, tile, recipe, cache):
+def compatible_geometry(recipe):
+    current = geometry_recipe()
+    # The only detector dependency changed between the certified 300- and
+    # 304-sector builds was the error message in regional_seams.reconcile
+    # (#281). Pin both complete recipes, including the numerical libraries.
+    # Any later recipe change requires an exact match or a fresh index.
+    return current == recipe or (current, recipe) == (
+        "7e94689bec3e391c163653b7a0b51f17f5672cbdae137a451a00985d60ba8daa",
+        "9a39eb3d4459f29b06316e6312f3764495e9e230ac5fae5ee680d4eecb500f2d",
+    )
+
+
+def cached(scene, tile, recipe, cache, generation=None):
     key, nearby = scene.dependencies(tile, recipe)
+    if generation:
+        sid = tile["id"]
+        rows = generation.resolve("geometry", sid, {"scene": key}, lambda: scene.inspect(tile, nearby))
+        require([r["id"] for r in rows] == sorted(tile["buildingIds"]), "Invalid cached ownership")
+        return rows, sid not in generation.changes["geometry"]
     path = cache/(key+".json")
     if path.is_file():
         try:
@@ -65,7 +82,7 @@ def plan(tiles, source):
     return jobs
 
 
-def inventory(scene, revision, cache, out, prior=None):
+def inventory(scene, revision, cache, out, prior=None, generation=None):
     measured = regional_mapillary.previous(prior, revision, scene.buildings) if prior is not None else {}
     checks = recovery.validated_checks(prior) if prior else {}
     source = prior["revision"] if prior is not None else None
@@ -80,7 +97,7 @@ def inventory(scene, revision, cache, out, prior=None):
         sid = tile["id"]
         bounds = tile_bounds(*tile["index"])
         require(tile["bounds"] == bounds and tile["origin"] == [*bounds[:2], 0], "Invalid sector frame")
-        rows, hit = cached(scene, tile, recipe, cache)
+        rows, hit = cached(scene, tile, recipe, cache, generation)
         reused += hit
         observations = {w["wallId"]: w for w in measured.get(sid, []) if w["frontage"] == "likely-street"}
         totals = Counter(buildings=len(rows), buildingsWithFronts=0, fronts=0, measuredTints=0, missingPhotos=0)
@@ -122,7 +139,7 @@ def inventory(scene, revision, cache, out, prior=None):
     return result, reused
 
 
-def build(root, revision, cache, out, prior=None):
+def build(root, revision, cache, out, prior=None, *, generation=None):
     start = time.monotonic()
     require(not out.exists(), "Choose a new output directory")
     regional_archive.verify_world(root, revision)
@@ -132,7 +149,7 @@ def build(root, revision, cache, out, prior=None):
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         folder = Path(tmp)/"fronts"
         folder.mkdir()
-        result, reused = inventory(scene, revision, cache, folder, prior)
+        result, reused = inventory(scene, revision, cache, folder, prior, generation)
         report(folder, result)
         folder.rename(out)
     LOG.info("Reused %d/%d sectors in %.2f s. %s", reused, len(scene.tiles), time.monotonic()-start,

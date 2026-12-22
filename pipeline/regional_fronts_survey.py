@@ -7,7 +7,7 @@ from pathlib import Path
 import regional_archive
 import regional_facades
 import regional_mapillary as survey
-from regional_fronts import geometry_recipe
+from regional_fronts import compatible_geometry
 from regional_pbr_context import verify
 from regional_world import GRID, digest, encoded, read, require
 
@@ -15,7 +15,7 @@ from regional_world import GRID, digest, encoded, read, require
 def run(root, revision, index, prior, token, job=0, take=2, limit=24):
     verify(index, "regional-front-index")
     source = prior["revision"] if prior is not None else None
-    require(index["worldRevision"] == revision and index["recipe"] == geometry_recipe()
+    require(index["worldRevision"] == revision and compatible_geometry(index["recipe"])
             and index["observationRevision"] == source, "Stale survey queue")
     require(0 <= job < len(index["surveyJobs"]) and 1 <= take <= 12 and 1 <= limit <= 100, "Invalid job")
     selected = index["surveyJobs"][job]["tiles"][:take]
