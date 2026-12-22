@@ -1,4 +1,4 @@
-import * as T from 'three';
+import { paint } from './surface-data.js';
 import { displayBays } from '../rivera-lab/display.js';
 import { cellUV } from './facade-atlas.js';
 
@@ -17,9 +17,9 @@ export function shopType({ position: [x, , z], width, height, tint, display }) {
   return null;
 }
 
-const rubber = new T.Color(0x1f2021);
-const alloy = new T.Color(0xa9abad);
-const white = new T.Color(0xffffff);
+const rubber = paint(0x1f2021);
+const alloy = paint(0xa9abad);
+const white = paint(0xffffff);
 
 export function shopRecesses(face, details) {
   const openings = details.find((m) => m.userData.shopOpenings)?.userData.shopOpenings;
