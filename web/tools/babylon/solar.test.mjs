@@ -43,5 +43,6 @@ test('clear afternoon sun warms and thickens the distant air independently of su
   assert.equal(solar(16, false, true).oblique, 0);
   assert.equal(solar(16, true).oblique, 0);
   assert.equal(solar(23).oblique, 0);
+  assert.ok(Math.exp(-((afternoon.density * 400) ** 2)) > 0.3);
   assert.ok(Math.exp(-((afternoon.density * 40) ** 2)) > 0.95);
 });

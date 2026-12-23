@@ -41,6 +41,6 @@ export function solar(hour, storm = false, cloudy = false) {
       ? mix(0.009, 0.0058, day)
       : storm
         ? mix(0.014, 0.0105, day)
-        : mix(0.0068, 0.00316, day) + dusk * 0.001 + oblique * 0.00112,
+        : mix(0.0068, 0.00253, day) + dusk * 0.001 + oblique * 0.00034,
   };
 }
