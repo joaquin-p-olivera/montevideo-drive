@@ -51,14 +51,14 @@ def neighbors(cell):
     return ((x-1, y), (x+1, y), (x, y-1), (x, y+1))
 
 
-def choose(rows, baseline, count):
+def choose(rows, baseline, count, *, max_block=8):
     """Prefer compact blocks up to eight cores. Backtrack to avoid stranded singletons."""
     require(2 <= count <= min(256, len(rows)), "Need 2–256 eligible new cells within the survey")
     blocks = []
     for x, y in sorted(rows):
         for w in range(1, 5):
             for h in range(1, 5):
-                if not 2 <= w*h <= min(8, count):
+                if not 2 <= w*h <= min(8, max_block, count):
                     continue
                 block = frozenset(orch.rectangle(x, y, w, h))
                 if block <= rows.keys():

@@ -36,7 +36,9 @@ on:
         default: false
   pull_request:
     paths:
-      - 'pipeline/regional_expansion.py'
+      - 'pipeline/regional_expansion*.py'
+      - 'pipeline/regional_campaign*.py'
+      - 'pipeline/regional_growth.py'
       - 'pipeline/regional_incremental.py'
       - 'pipeline/regional_completion.py'
       - 'pipeline/regional_neighborhoods.py'

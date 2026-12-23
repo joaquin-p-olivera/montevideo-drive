@@ -1,0 +1,174 @@
+name: Territorial expansion campaign
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        description: Preview the connected plan or build certified packages
+        options: [campaign-plan, campaign]
+        default: campaign-plan
+      area:
+        description: Campaign neighborhood name or four half-open grid bounds
+        default: 'Pocitos'
+      campaign_source:
+        type: choice
+        description: Use the 304 pilot, 300 reference or a verified checkpoint
+        options: [pilot-304, reference-300, resume, next]
+        default: pilot-304
+      checkpoint_run:
+        description: Previous campaign run for resume or next
+      certificate:
+        description: Approved campaign certificate digest for resume or next
+      batch_size:
+        description: Maximum new sectors per campaign batch (2–12)
+        type: number
+        default: 12
+      max_batches:
+        description: Stop at a checkpoint after this many batches (0 for all)
+        type: number
+        default: 0
+      photo_limit:
+        description: Maximum Mapillary photographs per new owner (0 queues instead)
+        type: number
+        default: 4
+      count:
+        description: New sectors (2–256)
+        type: number
+        default: 4
+  pull_request:
+    paths:
+      - .github/workflows/regional-territorial-campaign.yml
+      - pipeline/regional_expansion_campaign.py
+      - pipeline/regional_campaign_*.py
+      - pipeline/territory_tests/**
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    env:
+      PYTHONPATH: pipeline
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy scipy geopandas rasterio pillow shapely==2.2.0
+      - run: python -m unittest discover -s pipeline/territory_tests -v
+  campaign:
+    if: github.event_name == 'workflow_dispatch' && (inputs.operation == 'campaign' || inputs.operation == 'campaign-plan')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      PYTHONPATH: pipeline
+      OPENBLAS_NUM_THREADS: '1'
+      BASELINE: ${{ inputs.campaign_source == 'pilot-304' && '50905139356' || '49711799667' }}
+      REVISION: ${{ inputs.campaign_source == 'pilot-304' && 'b8c45740b7cd4f58c8e039b5c526abdfc4e03c934f25432bae38bcc8bbd8b3ef' || 'adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab' }}
+      INDEX_RUN: ${{ inputs.campaign_source == 'pilot-304' && '50905139356' || '50851294792' }}
+      PRIOR: ${{ inputs.campaign_source == 'pilot-304' && '50905139356' || '50851294792' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/photo-inputs
+        if: inputs.campaign_source == 'pilot-304' || inputs.campaign_source == 'reference-300'
+        with:
+          token: ${{ github.token }}
+      - uses: actions/setup-python@v5
+        if: inputs.campaign_source == 'resume' || inputs.campaign_source == 'next'
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        if: inputs.campaign_source == 'resume' || inputs.campaign_source == 'next'
+        with:
+          run-id: ${{ inputs.checkpoint_run }}
+          github-token: ${{ github.token }}
+          name: territorial-checkpoint
+          path: data/previous
+      - run: python -m pip install numpy scipy geopandas rasterio pillow 'laspy[lazrs]>=2.5' 'mapbox_earcut>=1.0' shapely==2.2.0 playwright
+      - name: Install pinned Roofer 1.0.0
+        if: inputs.operation == 'campaign'
+        run: |
+          mkdir -p "$RUNNER_TEMP/roofer"
+          curl --retry 3 -fsSL https://github.com/3DBAG/roofer/releases/download/v1.0.0/roofer-linux-x86_64-v1.0.0.tar.gz -o "$RUNNER_TEMP/roofer.tar.gz"
+          tar -xzf "$RUNNER_TEMP/roofer.tar.gz" -C "$RUNNER_TEMP/roofer"
+          chmod +x "$RUNNER_TEMP/roofer/bin/roofer"
+          cat > "$RUNNER_TEMP/roofer-launch" <<'SH'
+          #!/bin/sh
+          export GDAL_DATA="$RUNNER_TEMP/roofer/share/gdal"
+          export PROJ_DATA="$RUNNER_TEMP/roofer/share/proj"
+          exec "$RUNNER_TEMP/roofer/bin/roofer" "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/roofer-launch"
+          "$RUNNER_TEMP/roofer-launch" --version
+      - uses: actions/setup-node@v4
+        if: inputs.operation == 'campaign'
+        with:
+          node-version: '22'
+      - name: Install mesh and streaming checks
+        if: inputs.operation == 'campaign'
+        run: |
+          npm ci --prefix web --ignore-scripts --no-audit --no-fund
+          npm install --prefix data/check --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
+      - name: Run the connected campaign
+        env:
+          AREA: ${{ inputs.area }}
+          SOURCE: ${{ inputs.campaign_source }}
+          MODE: ${{ inputs.operation }}
+          COUNT: ${{ inputs.count }}
+          SIZE: ${{ inputs.batch_size }}
+          LIMIT: ${{ inputs.max_batches }}
+          PHOTOS: ${{ inputs.photo_limit }}
+          CERTIFICATE: ${{ inputs.certificate }}
+          MAPILLARY_ACCESS_TOKEN: ${{ inputs.operation == 'campaign' && secrets.MAPILLARY_ACCESS_TOKEN || '' }}
+          NODE_PATH: ${{ github.workspace }}/data/check/node_modules
+        run: |
+          export CHROMIUM_PATH
+          CHROMIUM_PATH=$(command -v google-chrome)
+          args=(--out data/series --roofer "$RUNNER_TEMP/roofer-launch" --max-batches "$LIMIT")
+          if [[ "$SOURCE" == resume || "$SOURCE" == next ]]; then
+            args+=(--checkpoint data/previous --certificate "$CERTIFICATE")
+          else
+            args+=(--world data/world --revision "$REVISION" --index data/seed/index/index.json --observations data/prior/observations.json)
+          fi
+          if [[ "$SOURCE" == resume ]]; then
+            args+=(--resume)
+          else
+            args+=(--count "$COUNT" --batch-size "$SIZE" --photo-limit "$PHOTOS")
+            if [[ "$AREA" =~ ^-?[0-9]+([[:space:]]+-?[0-9]+){3}$ ]]; then
+              read -ra bounds <<< "$AREA"
+              args+=(--bounds "${bounds[@]}")
+            else
+              args+=(--neighborhood "$AREA")
+            fi
+          fi
+          if [[ "$MODE" == campaign-plan ]]; then args+=(--plan-only); fi
+          python pipeline/regional_expansion_campaign.py "${args[@]}"
+      - name: Summarize the selected area
+        if: always() && hashFiles('data/series/plan.json') != ''
+        run: |
+          jq -r '"## Territorial campaign", "Selected \(.selected | length) of \(.eligible) eligible sectors in \(.groups | length) batches.", "", "| Batch | New sectors |", "| --- | --- |", (.groups | to_entries[] | "| \(.key + 1) | \(.value | map(length) | add) |")' data/series/plan.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Locate the last certified checkpoint even after a later failure
+        id: checkpoint
+        if: always() && hashFiles('data/series/latest.json') != ''
+        run: |
+          echo "directory=$(jq -r .directory data/series/latest.json)" >> "$GITHUB_OUTPUT"
+          cat data/series/latest.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.checkpoint.outputs.directory != ''
+        with:
+          name: territorial-checkpoint
+          path: data/series/${{ steps.checkpoint.outputs.directory }}/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: territorial-campaign-plan
+          path: |
+            data/series/plan.json
+            data/series/latest.json
+            data/series/diagnostics/
