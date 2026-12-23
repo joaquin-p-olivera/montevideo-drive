@@ -140,3 +140,18 @@ test('one click runs two sessions and consumes the temporary report once', async
   assert.equal(data.studio.ticks, 520);
   assert.equal(data.baseline.frameMs.count, 260);
 });
+
+test('the whole block requires both shop and lighting changes on the candidate only', () => {
+  const run = (enabled) => {
+    const snapshot = () => ({
+      graphics: { riveraBlock: enabled, frontage: enabled, riveraTrial: enabled, wet: false },
+    });
+    return { route: 'rivera', ticks: 520, initial: snapshot(), final: snapshot() };
+  };
+  const a = run(false),
+    b = run(true);
+  assert.equal(compareRoutes(a, b).studio, b);
+  assert.equal(compareRoutes(b, a).baseline, a);
+  b.final.graphics.frontage = false;
+  assert.throws(() => compareRoutes(a, b), /Incomplete block/);
+});

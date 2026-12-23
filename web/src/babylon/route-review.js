@@ -72,6 +72,7 @@ const handoff = 'montevideo.rivera.comparison.v1';
 export function compareRoutes(first, second) {
   const [baseline, studio] = first.initial.graphics.riveraTrial ? [second, first] : [first, second];
   const reference = baseline.initial;
+  const block = !!studio.initial.graphics.riveraBlock;
   for (const run of [baseline, studio]) {
     if (run.ticks !== 520 || run.route !== 'rivera') throw Error('Incomplete Rivera route');
     for (const frame of [run.initial, run.final]) {
@@ -79,7 +80,13 @@ export function compareRoutes(first, second) {
       for (const key of ['cap', 'width', 'height', 'level', 'webgpu', 'cars', 'people']) {
         if (frame[key] !== reference[key]) throw Error('Mismatched route parameter ' + key);
       }
+      if (
+        block &&
+        (frame.graphics.riveraBlock !== (run === studio) || frame.graphics.frontage !== (run === studio))
+      )
+        throw Error('Incomplete block profile');
       for (const key of Object.keys(reference.graphics)) {
+        if (block && ['frontage', 'riveraBlock'].includes(key)) continue;
         if (key !== 'riveraTrial' && frame.graphics[key] !== reference.graphics[key])
           throw Error('Mismatched effect ' + key);
       }
@@ -98,7 +105,9 @@ export function reviewButton(sim, settings) {
   const loading = document.getElementById('loading');
   const download = document.getElementById('download');
   const url = new URL(location.href);
-  const paired = url.searchParams.get('pair') === '1';
+  const block = settings.riveraBlock || url.searchParams.get('pair') === 'block';
+  const paired = ['1', 'block'].includes(url.searchParams.get('pair'));
+  if (block && paired) url.searchParams.set('pair', 'block');
   const next = paired && url.searchParams.has('resumePair');
   url.searchParams.delete('resumePair');
   if (next) history.replaceState(null, '', url);
@@ -127,7 +136,8 @@ export function reviewButton(sim, settings) {
       if (paired && !resuming) {
         sessionStorage.setItem(handoff, JSON.stringify(current));
         if (settings.riveraTrial) url.searchParams.delete('rivera');
-        else url.searchParams.set('rivera', 'studio');
+        else url.searchParams.set('rivera', block ? 'block' : 'studio');
+        if (block) url.searchParams.delete('frontage');
         url.searchParams.set('resumePair', '1');
         status.textContent = 'Primera pasada lista. Cargando la otra versión…';
         location.replace(url);
@@ -139,7 +149,10 @@ export function reviewButton(sim, settings) {
       download.download = paired ? 'rivera-comparacion.json' : 'buceo-rivera.json';
       download.hidden = false;
       const result = paired
-        ? 'Base · ' + describe(report.baseline) + ' / Studio · ' + describe(report.studio)
+        ? 'Base · ' +
+          describe(report.baseline) +
+          (block ? ' / Cuadra · ' : ' / Studio · ') +
+          describe(report.studio)
         : describe(current);
       status.textContent = result + ' · ' + current.final.width + ' × ' + current.final.height;
     } catch (error) {
