@@ -247,6 +247,20 @@ function batch(scene, source, texture, near, phase) {
   mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
   if (colors) mesh.thinInstanceSetBuffer('color', colors, 4, false);
   const src = source.instanceMatrix.array;
+  // Bias the upper sprays towards one side, compensating the radius
+  // on that axis. Retain the surveyed height, centre and clearance.
+  // The same local deformation is used on both sides of the LOD cut.
+  const asymmetric = leaves && !palm ? src.slice() : src;
+  if (asymmetric !== src) {
+    for (let j = 0; j < src.length; j += 16) {
+      const lean = 0.22 * Math.sin(0.39 * src[j + 12] - 0.93 * src[j + 14]);
+      const shrink = Math.sqrt(1 - lean * lean);
+      for (const axis of [0, 2]) {
+        asymmetric[j + 4 + axis] += lean * src[j + axis];
+        asymmetric[j + axis] *= shrink;
+      }
+    }
+  }
   const split = source.userData.instanceLOD?.distance ?? (palm ? 85 : null);
   function select(x, y, reach) {
     let count = 0;
@@ -254,7 +268,7 @@ function batch(scene, source, texture, near, phase) {
       const d2 = (src[j + 12] - x) ** 2 + (src[j + 14] + y) ** 2;
       if (d2 > reach * reach || (split !== null && d2 < split * split !== near)) continue;
       const offset = 16 * count;
-      matrices.set(src.subarray(j, j + 16), offset);
+      matrices.set(asymmetric.subarray(j, j + 16), offset);
       matrices[offset + 12] += 116;
       matrices[offset + 13] -= 15;
       matrices[offset + 14] += 188;
@@ -262,8 +276,8 @@ function batch(scene, source, texture, near, phase) {
         // Stable crown variation across both LODs, independent of batch order.
         const warmth = leaves ? Math.sin(src[j + 12] * 0.81 + src[j + 14] * 0.54) : 0;
         const rgb = source.instanceColor.array;
-        colors[4 * count] = rgb[3 * i] * (1 + 0.19 * warmth);
-        colors[4 * count + 1] = rgb[3 * i + 1] * (1 + 0.073 * warmth);
+        colors[4 * count] = rgb[3 * i] * (leaves ? 0.9 + 0.14 * warmth : 1);
+        colors[4 * count + 1] = rgb[3 * i + 1] * (leaves ? 0.94 + 0.06 * warmth : 1);
         colors[4 * count + 2] = rgb[3 * i + 2] * (1 - 0.08 * warmth);
         colors[4 * count + 3] = 1;
       }

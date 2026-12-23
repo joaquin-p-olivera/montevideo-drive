@@ -17,15 +17,11 @@ test('Back the sloped verge up to the street while keeping surveyed paths and ro
   );
 });
 test('Roof occlusion is local and preserves red tile chroma', () => {
-  const field = { nx: 3, ny: 1, w: 3, h: 1, cell: 1, roofTop: [6, 14, 14], flags: [0, 0, 0] };
-  const { data } = surfaceField(
-    field,
-    [180, 100, 78, 255, 180, 100, 78, 255, 180, 100, 78, 255],
-    new Uint8Array(12)
-  );
-  assert.ok(data[0] < data[4]);
+  const field = { nx: 4, ny: 1, w: 4, h: 1, cell: 1, roofTop: [6, 6, 14, 14], flags: [0, 0, 0, 0] };
+  const { data } = surfaceField(field, Array(4).fill([180, 100, 78, 255]).flat(), new Uint8Array(16));
+  assert.ok(data[4] < data[0]);
   assert.ok(data[0] > 1.5 * data[1]);
-  assert.equal(data[4], data[8]);
+  assert.equal(data[8], data[12]);
 });
 
 test('A lone rust-coloured pixel cannot recolor a neutral slab', () => {

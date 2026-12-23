@@ -62,8 +62,12 @@ export function pavementField(size, roughness, fractures) {
     dry[i] = wet[i] = cavity;
     dry[i + 1] = aggregate;
     dry[i + 2] = 3;
-    wet[i + 1] = Math.max(20, (162 + 41 * grit) * (1 - water) + 24 * water);
-    wet[i + 2] = 5 + water * 59;
+    // A thin continuous sheen connects deeper puddles. Compress the
+    // high-frequency roughness response so aggregate cannot cut holes
+    // in the reflection. Leave the dry channels entirely unchanged.
+    const filmDepth = water + 0.44 * water * (1 - water);
+    wet[i + 1] = (149 + 24 * grit) * (1 - filmDepth) + 24 * filmDepth;
+    wet[i + 2] = 9 + filmDepth * 51;
     const wear = (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
     const tone = Math.min(255, 244 - 111 * crack - 49 * grit - 25 * wear - 12 * water);
     // Store the linear attenuation in the otherwise unused ORM alpha.
