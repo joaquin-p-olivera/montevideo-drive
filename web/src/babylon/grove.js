@@ -47,7 +47,7 @@ function shoots(data) {
 // Follow each of the source crown's forks in both LODs. Split the exposed
 // tufts into a pair of folded sprays with a shared stem and diverging tips.
 // Preserve the survey's clearance, LiDAR apex and elliptical footprint.
-function foliage(data, spray, near) {
+function foliage(data, spray, near, study) {
   const p = data.positions,
     col = data.colors;
   function constrain(j) {
@@ -81,6 +81,31 @@ function foliage(data, spray, near) {
     col[i * 4 + 1] *= light;
     col[i * 4 + 2] *= light * (1.12 - 0.07 * tip);
     if (!near || r < 0.35 || (i && spray.getX(i - 1) === x && spray.getZ(i - 1) === z)) continue;
+    // Curl a hanging cluster below exposed tips. Sample one in three
+    // fans, leaving holes between boughs. Share the original leaf atlas,
+    // wind deformation and measured crown bounds.
+    if (study && r > 0.59 && bud > 0.5) {
+      const start = p.length / 3;
+      const span = 0.18 + 0.064 * Math.cos(18 * z);
+      for (const u of [-1, 0, 1]) {
+        for (const v of [0, 1]) {
+          const reach = 0.91 + 0.15 * v - 0.063 * u * u;
+          p.push(
+            x * reach - (z / r) * span * u,
+            p[j + 1] + 0.05 - v * (0.31 + 0.09 * bud) + u * 0.08,
+            z * reach + (x / r) * span * u
+          );
+          constrain(p.length - 3);
+          const axis = new Vector3(x - 0.41 * u * z, 0.45 - 0.32 * v, z + 0.41 * u * x).normalize();
+          data.normals.push(axis.x, axis.y, axis.z);
+          data.uvs.push(0.5 + 0.5 * u, 1 - v);
+          const tone = light * (1.14 - 0.35 * v);
+          col.push(tone * 1.15, tone, tone * 0.9, 1);
+        }
+        const k = start + 2 * (u + 1);
+        if (u < 1) data.indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+      }
+    }
     const first = p.length / 3;
     const h = y + 0.1 * bud - 0.11 * r * r;
     // Grow along the fork instead of rounding every cluster to the
@@ -126,7 +151,7 @@ function palmLod(data) {
   }
 }
 
-export function plantData(source, near) {
+export function plantData(source, near, study = false) {
   const geo = source.geometry;
   const { position, normal, uv, color, spray } = geo.attributes;
   const data = new VertexData();
@@ -142,7 +167,7 @@ export function plantData(source, near) {
     for (let i = 0; i < position.count; i++) data.colors.push(color.getX(i), color.getY(i), color.getZ(i), 1);
   }
   if (source.name === 'tree-trunks' && near) shoots(data);
-  if (spray) foliage(data, spray, near);
+  if (spray) foliage(data, spray, near, study);
   for (const field of ['positions', 'normals', 'uvs', 'colors']) {
     if (data[field]) data[field] = Float32Array.from(data[field]);
   }
@@ -233,13 +258,17 @@ function finish(source, scene, texture, near) {
   return mat;
 }
 
-function batch(scene, source, texture, near, phase) {
+function batch(scene, source, texture, near, phase, study) {
   const leaves = source.name.endsWith('crowns');
   const palm = source.name === 'palm-crowns';
-  const data = plantData(source, near);
+  const data = plantData(source, near, study);
   const mesh = new Mesh(source.name || 'palm-skirt', scene);
   data.applyToMesh(mesh, leaves && near);
   mesh.material = finish(source, scene, texture, near);
+  if (study && leaves && !palm) {
+    mesh.material.albedoColor.multiplyInPlace(new Color3(1.27, 1.22, 1.31));
+    mesh.material.alphaCutOff *= 0.9;
+  }
   mesh.receiveShadows = true;
   const sway = leaves && near ? wind(mesh, data, palm, phase) : () => {};
   const matrices = new Float32Array(source.count * 16);
@@ -299,7 +328,8 @@ function batch(scene, source, texture, near, phase) {
 export function grove(scene, pilot, texture) {
   const batches = [];
   pilot.crowns = pilot.instances.filter((m) => m.name === 'tree-crowns');
-  const add = (src, near = true) => batches.push(batch(scene, src, texture, near, batches.length * 2.4));
+  const add = (src, near = true) =>
+    batches.push(batch(scene, src, texture, near, batches.length * 2.4, pilot.riveraTrial));
   for (const src of pilot.instances) {
     if (src.name.startsWith('tree-') && src.count) add(src, src.userData.instanceLOD.near);
   }
