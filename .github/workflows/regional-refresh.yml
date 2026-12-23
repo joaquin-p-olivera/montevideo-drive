@@ -30,6 +30,9 @@ on:
 permissions:
   contents: read
   actions: read
+concurrency:
+  group: regional-refresh-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   refresh:
     if: >-
@@ -77,11 +80,44 @@ jobs:
           path: data/monitor
           run-id: ${{ env.MONITOR }}
           github-token: ${{ github.token }}
-      - name: Skip the world download for baseline, unchanged or reference-only scans
+      - name: Locate the last complete checkpoint on main
+        if: github.event_name != 'pull_request'
+        id: checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/regional-refresh.yml/runs?branch=main&status=success&per_page=100" |
+            jq -sr --arg repo "$GITHUB_REPOSITORY" '
+              [.[].workflow_runs[] | select((.event == "workflow_run" or .event == "workflow_dispatch") and
+                .head_repository.full_name == $repo and .head_branch == "main")]
+              | "run=" + ((max_by(.updated_at).id // "") | tostring)' >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.checkpoint.outputs.run != ''
+        with:
+          name: municipal-refresh-checkpoint
+          path: data/previous
+          run-id: ${{ steps.checkpoint.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Identify the required candidate
+        if: steps.checkpoint.outputs.run != ''
+        id: prior
+        run: jq -r '"candidate=" + (.candidate.revision // "")' data/previous/backlog.json >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.prior.outputs.candidate != '' && steps.prior.outputs.candidate != env.REVISION
+        with:
+          name: municipal-world-candidate
+          path: data/previous
+          run-id: ${{ steps.checkpoint.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Merge prior work and inspect the current scan
         id: plan
         if: github.event_name != 'pull_request'
         run: |
-          python pipeline/regional_refresh.py --monitor data/monitor --out data/plan --inspect --revision "$REVISION"
+          args=()
+          if [[ -d data/previous ]]; then args+=(--previous data/previous); fi
+          python pipeline/regional_refresh.py --monitor data/monitor --out data/plan --inspect \
+            --revision "$REVISION" --scan "$MONITOR" "${args[@]}"
           jq -r '"state=" + .state' data/plan/refresh.json >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         if: steps.plan.outputs.state == 'needs-world'
@@ -90,10 +126,13 @@ jobs:
           path: data/backup
           run-id: ${{ env.BASELINE }}
           github-token: ${{ github.token }}
-      - name: Restore the pinned world and install Roofer 1.0.0
+      - name: Restore the pinned world on a cold start
         if: steps.plan.outputs.state == 'needs-world'
         run: |
           python pipeline/regional_archive.py restore --archive "data/backup/world-$REVISION.zip" --world data/world --revision "$REVISION"
+      - name: Install Roofer 1.0.0 when work is pending
+        if: startsWith(steps.plan.outputs.state, 'needs-')
+        run: |
           mkdir -p "$RUNNER_TEMP/roofer"
           curl --retry 3 -fsSL https://github.com/3DBAG/roofer/releases/download/v1.0.0/roofer-linux-x86_64-v1.0.0.tar.gz -o "$RUNNER_TEMP/roofer.tar.gz"
           echo "85834b289467b0e583e2b9c59a725c97ef39dc03c0c0a12417a8a0666e1aa0a1  $RUNNER_TEMP/roofer.tar.gz" | sha256sum -c -
@@ -107,33 +146,53 @@ jobs:
           SH
           chmod +x "$RUNNER_TEMP/roofer-launch"
           "$RUNNER_TEMP/roofer-launch" --version
-      - name: Rebuild complete packages, check geometry and compare revisions
-        if: steps.plan.outputs.state == 'needs-world'
+      - name: Process the backlog and checkpoint partial progress
+        if: github.event_name != 'pull_request'
+        id: result
         run: |
+          args=()
+          if [[ -d data/previous ]]; then args+=(--previous data/previous); fi
           python pipeline/regional_refresh.py --monitor data/monitor --out data/result --world data/world \
-            --revision "$REVISION" --roofer "$RUNNER_TEMP/roofer-launch" --limit "$LIMIT"
-      - name: Summarize the refresh and any held work
-        if: always() && steps.plan.outcome == 'success'
+            --revision "$REVISION" --roofer "$RUNNER_TEMP/roofer-launch" --limit "$LIMIT" \
+            --scan "$MONITOR" "${args[@]}"
+          if [[ -f data/result/candidate.zip ]]; then echo "candidate=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Summarize work and flag packages for retry
+        if: steps.result.outcome == 'success'
         run: |
-          report=data/result/refresh.json
-          if [[ ! -f "$report" ]]; then report=data/plan/refresh.json; fi
           {
             echo '## Municipal package refresh'
             echo '~~~json'
-            jq '{state,baseline,snapshot,affected:(.selected|length),deferred:(.deferred|length),sectors,reusedPackages,candidate}' "$report"
+            jq '{state,cycle,source,baseline,inputRevision,snapshot,affected:(.selected|length),
+              deferred:(.deferred|length),remaining:(.remaining|length),sectors,reusedPackages,
+              jobs:(.jobs|map_values(.status)),candidate}' data/result/refresh.json
             echo '~~~'
           } >> "$GITHUB_STEP_SUMMARY"
+          if jq -e 'any(.jobs[]; .status == "failed")' data/result/refresh.json; then
+            echo "::warning::Failed packages are queued for retry. Check the refresh report."
+          fi
       - uses: actions/upload-artifact@v4
         if: always() && steps.plan.outcome == 'success'
         with:
           name: municipal-refresh-report
           path: |
             data/plan/refresh.json
-            data/result/*.json
+            data/result/refresh.json
+            data/result/*/*.json
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: success() && steps.plan.outputs.state == 'needs-world'
+        if: steps.result.outputs.candidate == 'true'
         with:
           name: municipal-world-candidate
           path: data/result/candidate.zip
+          compression-level: 0
+          retention-days: 90
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: steps.result.outcome == 'success'
+        with:
+          name: municipal-refresh-checkpoint
+          path: |
+            data/result/backlog.json
+            data/result/snapshot.json
+          retention-days: 90
           if-no-files-found: error

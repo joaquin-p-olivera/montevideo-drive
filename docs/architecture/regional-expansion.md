@@ -257,8 +257,8 @@ across comparisons.
 
 [Regional package refresh](../../.github/workflows/regional-refresh.yml)
 follows successful scheduled and manual monitor runs on main. The workflow
-checks the run origin, snapshot, change report and derived queue. A baseline,
-an unchanged scan or only deferred layers needs no world download.
+checks the run origin, snapshot, change report and derived queue. A first baseline with no pending work skips the world download. Subsequent
+runs check the backlog even when the latest scan has no changes.
 The initial approved input is the 304-sector backup from run `50905139356`.
 The workflow has read-only repository permissions. Its output is a candidate
 for review, with no changes to the approved backup, facade campaigns or game.
@@ -282,50 +282,88 @@ The actual downloaded WFS inputs must agree with the monitored geometry,
 selected properties and sector membership. The LAZ checks use the same
 mode as the monitor, including its header-only limitation. The comparison
 records the full SHA-256 of each staged sheet. A pending absence in a
-required layer within a selected package stops the refresh. Recheck the
-municipal sources before retrying if evidence has changed.
+required layer holds only the package containing its core or halo.
+Other packages can proceed.
 
-### Reviewing and retrying
+### Persistent queue and scheduling
 
-The **municipal-refresh-report** artifact includes the plan and, when a
-build runs, its result. Check `refresh.json` for held layers, expanded
-targets and source revisions. Inspect `seams.json` for inter-package
-terrain, street, sidewalk, corner and ownership tests. Use `comparison.json`
-to review per-sector coverage, changed GLBs, building IDs, height differences
-for shared buildings, prop counts by type, movements and roof fit summaries.
-These deltas compare current inputs to the approved world. They can include
-differences that predate the first monitor scan.
+The workflow serializes runs on main. It restores the latest successful main
+refresh checkpoint and its isolated candidate when present. The approved
+world is the starting point for the first build. A later refresh uses the
+last verified candidate, preserving previous successful packages without
+promoting them. An unchanged scan still retries outstanding work. Replaying
+a scan cannot enqueue its completed changes again. Older run IDs and
+conflicting snapshots for the same ID are rejected.
 
-The comparison rejects changes to unrelated packages, sector frames or
-membership, lost terrain coverage, newly empty layers, more dropped surface
-triangles due to missing terrain, additional rejected building models and
-non-prop mesh changes on the prop-only path. Existing package validators
-and composition checks must also pass. Height differences and fit statistics
-are diagnostics for review. Passing does not establish real-world accuracy.
+The queue combines each sector's pending direct and halo layers. Direct
+evidence takes precedence when both mention one layer. Deferred reference
+updates remain visible for separate handling. When a refresh missed an
+intermediate scan, the next run compares the last checkpoint inventory
+with the current one to recover net changes. This cannot reconstruct
+intermediate edits that already reverted. The monitor retains records on
+their first absence, so the same deletion safeguard applies during recovery.
 
-Only a passing build produces **municipal-world-candidate** with
-`candidate.zip`. Restore with the candidate revision in the report. Keep
-the candidate separate until approved. Each weekly delta is relative to
-the previous scan and every rebuild starts from the pinned world. Unmerged
-candidates and failed updates are not accumulated. Preserve the reports
-and their monitor artifacts for follow-up. When adopting a new baseline,
-update both the backup run and revision together.
+Within the default 12-sector budget the scheduler uses the following order.
 
-For a retry, dispatch `regional-refresh.yml` on main with the original
-`monitor_run` while it is retained. The automatic budget is 12 sectors.
-If complete packages exceed the budget, review the reported targets and
-choose an explicit larger `limit` only when the runner can accommodate them.
-The workflow refuses partial replacements. If the pinned backup expired,
-supply the run and revision of an approved replacement.
+1. Longest wait since arrival or last attempt. A failed attempt goes behind
+   older unserved work on the next cycle.
+2. Highest impact per estimated cost. Each direct sector-layer pair scores
+   two points and each halo-only pair scores one. Cost is one unit per
+   sector for props alone and two for a full rebuild. These relative weights estimate work.
+3. Package ID for reproducible ties.
 
-To reproduce a scan locally on Linux, use a restored world, a monitor
-artifact, the GIS dependencies from the workflow and a Roofer 1.0.0 launcher.
+The budget counts attempted sectors. A package that cannot fit waits intact
+while smaller packages remain eligible. A failed download or rebuild leaves
+that package queued. The validator first tries all successful builds together
+to allow coordinated seam changes. If that fails, it checks additions in
+priority order against the last passing combination, reusing staged builds.
+A rejected addition stays queued. This fallback can postpone groups that
+require simultaneous changes. No package is cleared until the accepted
+combination has passed geometry checks and been archived.
+
+### Reading and resuming a refresh
+
+- **municipal-refresh-report** contains `refresh.json` with package status,
+  priority, blocked sectors, failures, remaining work and the candidate
+  revision. Follow each validated job's `report` to `combined/` or
+  `trial-N/` for its `seams.json` and `comparison.json`. A checkpoint can
+  succeed with work remaining. Check `partial` and `pending` outcomes.
+- **municipal-refresh-checkpoint** contains the sealed `backlog.json` and
+  matching `snapshot.json`. The sector history includes scan and cycle,
+  observed layers, holds, attempts and the validated asset and object
+  differences. Inspect a sector with
+  `jq '.history["x-21_y-7"]' backlog.json`.
+- **municipal-world-candidate** contains `candidate.zip` whenever the
+  checkpoint has a candidate, including when that candidate is unchanged.
+  Check the report before treating it as newly generated. It stays separate
+  from the approved world, game and deployment.
+
+The comparison rejects unrelated package edits, frame or membership changes,
+lost terrain coverage, newly empty layers, additional dropped surface triangles
+or rejected buildings and non-prop mesh changes on a prop-only path. Height
+and fit statistics are diagnostics for review. Differences against the
+input world can predate the current scan.
+
+Automatic retries use the next monitor run. For an earlier retry, dispatch
+`regional-refresh.yml` on main with the latest monitor run ID. A larger
+`limit` can process packages over the previous budget. The workflow
+publishes the checkpoint last and restores only successful runs. Missing
+or corrupted artifacts on a known prior run stop processing. Retain copies
+of both artifacts together before expiration (at most 90 days). For a
+deliberate promotion, update the pinned backup run and revision together
+to the exact validated candidate. Unrelated baseline changes and monitor
+resets require a reviewed new series.
+
+To reproduce two cycles locally on Linux, use the GIS dependencies from
+the workflow, a Roofer 1.0.0 launcher, a restored certified world and two
+monitor artifact directories. Use a fresh output directory per attempt.
+For a checkpoint downloaded from Actions place `candidate.zip`, if present,
+beside its `backlog.json` and `snapshot.json`.
 
 ```sh
-python pipeline/regional_refresh.py --monitor data/monitor --inspect --out data/plan
-python pipeline/regional_refresh.py --monitor data/monitor --world data/world \
-  --revision "$REVISION" --roofer "$ROOFER" --out data/result
-python pipeline/regional_archive.py restore --archive data/result/candidate.zip \
-  --revision "$(jq -r .candidate.revision data/result/refresh.json)" --world data/review
+python pipeline/regional_refresh.py --monitor data/first --scan 1 --world data/world \
+  --revision "$REVISION" --roofer "$ROOFER" --out data/a
+python pipeline/regional_refresh.py --monitor data/second --scan 2 --previous data/a \
+  --revision "$REVISION" --world data/world --roofer "$ROOFER" --out data/b
 PYTHONPATH=pipeline python -m unittest discover -s pipeline/refresh_tests -v
 ```
