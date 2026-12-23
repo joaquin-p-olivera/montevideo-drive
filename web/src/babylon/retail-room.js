@@ -19,10 +19,10 @@ export function retailRoom(face, point, rect, type, cell, w, h, index) {
   function deck(l, r, y, near, far, color) {
     skin(room, color, [l, y, near], [r, y, near], [r, y, far], [l, y, far]);
   }
-  function box(l, r, b, t, d, thickness, color, edge) {
+  function box(l, r, b, t, d, thickness, color, edge, seated = false) {
     rect(room, paint(color), l, r, b, t, d);
     deck(l, r, t, d, d - thickness, edge);
-    deck(l, r, b, d, d - thickness, 0x262527);
+    if (!seated) deck(l, r, b, d, d - thickness, 0x262527);
     for (const x of [l, r]) side(x, b, t, d, d - thickness, edge);
   }
   const rear = -depth;
@@ -60,13 +60,13 @@ export function retailRoom(face, point, rect, type, cell, w, h, index) {
         box(0.04, w - 0.04, y, y + 0.028, d + 0.034, depth * (1 - inset), 0xa7a696, 0x585756);
         for (let x = 0.055; x < stop - 0.13;) {
           const color = palette[Math.floor(rand() * palette.length)];
-          const width = 0.061 + rand() * 0.049;
+          const width = 0.059 + rand() * 0.039;
           const height = 0.112 + row * 0.009 + rand() * 0.068;
           for (let n = 0; n < 4 && x < stop - width; n++) {
             const base = y + 0.029;
             const far = d - 0.02 - rand() * 0.02;
-            const right = x + width - 0.005;
-            box(x, right, base, base + height, far, 0.065, color, 0x503931);
+            const right = x + width - 0.008;
+            box(x, right, base, base + height, far, 0.065, color, 0x503931, true);
             rect(
               room,
               paint(n % 3 === 1 ? 0xcab78f : 0xd5d1bb),
@@ -76,16 +76,30 @@ export function retailRoom(face, point, rect, type, cell, w, h, index) {
               base + height * 0.49,
               far + 0.002
             );
-            if (row > 1)
+            if (row > 1) {
+              const top = base + height,
+                neck = x + width * 0.31,
+                lip = x + width * 0.6;
+              skin(
+                room,
+                color,
+                [x, top, far],
+                [right, top, far],
+                [lip, top + 0.026, far - 0.012],
+                [neck, top + 0.026, far - 0.012]
+              );
+              rect(room, paint(color), neck, lip, top + 0.026, top + 0.056, far - 0.012);
               rect(
                 room,
-                paint(color),
-                x + width * 0.28,
-                x + width * 0.69,
-                base + height,
-                base + height + 0.037,
-                far - 0.018
+                paint(n % 2 ? 0xc6ad80 : 0x672724),
+                neck - 0.002,
+                lip + 0.002,
+                top + 0.056,
+                top + 0.065,
+                far - 0.012
               );
+              rect(room, paint(0xc6bd9e), x + 0.008, x + 0.013, base + 0.012, top - 0.012, far + 0.004);
+            }
             x += width;
           }
           x += rand() * 0.065;

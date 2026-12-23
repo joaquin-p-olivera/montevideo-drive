@@ -86,7 +86,7 @@ def review(browser, root, folder, backend, views, trial=False, frontage=False):
     page.close()
 
 
-def compare(before, after, views, backend, trial=False):
+def compare(before, after, views, backend, trial=False, frontage=False):
     """Reject mismatched shots before using counters or publishing a pair."""
     for name in views:
         pose, hour, weather = VIEWS[name]

@@ -1607,10 +1607,11 @@ function tataFront(box, bay, w, sign, threshold, openings, corner, start = 0, re
   box(mid, 3.74, 0.71, span, 0.032, 0.046, 0xb6b7b5, METAL);
   box(mid, 3.76, 0.08, span, 2.05, 0.14, tataParapet, METAL);
   box(mid, 5.8, 0.1, span, 0.055, 0.24, 0x8a8e90, METAL);
-  for (let u = start + 0.86; u < w; u += 1.85) {
-    box(u, 2.835, 0.48, 0.196, 0.029, 0.196, 0x6c6b69, METAL);
-    box(u, 2.83, 0.48, 0.145, 0.013, 0.145, 0xfffaeb);
-  }
+  if (!recessed)
+    for (let u = start + 0.86; u < w; u += 1.85) {
+      box(u, 2.835, 0.48, 0.196, 0.029, 0.196, 0x6c6b69, METAL);
+      box(u, 2.83, 0.48, 0.145, 0.013, 0.145, 0xfffaeb);
+    }
   if (!recessed)
     for (let u = start + 0.12; u < w + wrap; u += 0.28) box(u, 3.76, 0.17, 0.07, 2.05, 0.06, tataRib, METAL);
   // "24 HS" cards hang inside the first window of each kind that carries one.

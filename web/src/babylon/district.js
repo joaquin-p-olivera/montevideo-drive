@@ -11,7 +11,7 @@ import { vehicleShape } from './vehicles.js';
 import { coastalTerrain, coastBodies } from './terrain.js';
 import { beachAccess } from '../beach.js';
 import { buildParador, buildRamblaWall } from '../rambla.js';
-import { retail, retailPaving, shopLayers, towerBands } from './fronts.js';
+import { bedPaving, retail, retailPaving, shopLayers, towerBands } from './fronts.js';
 import { sedan } from './sedan.js';
 // CPU adapter for the current survey. No renderer is created here. Both
 // backends receive the same right-handed, metre-based triangle streams.
@@ -195,6 +195,7 @@ function batcher(tiled = false, integral = false) {
 }
 
 function cityLayers(city, ground, add, enhanced, pilot) {
+  let frontage;
   const a = city.arrays;
   for (const kind of ['wall', 'roof', 'sidewalk', 'curb', 'road', 'road_concrete', 'mark']) {
     if ((pilot && kind === 'wall') || (kind === 'mark' && city.tiles)) continue;
@@ -261,7 +262,7 @@ function cityLayers(city, ground, add, enhanced, pilot) {
     if (pilot?.integral && kind === 'sidewalk' && city.rambla?.walk) {
       for (const [name, part] of promenade(g, city.rambla, pilot.pathRange)) {
         if (name === 'sidewalk') {
-          if (pilot.frontage) retailPaving(part, add);
+          if (pilot.frontage) frontage = retailPaving(part, add);
           pereyraTiles(part, add);
         }
         add(name, part, id, white, null, 0, name === 'sidewalk' ? 1.85 : 0);
@@ -287,6 +288,7 @@ function cityLayers(city, ground, add, enhanced, pilot) {
     ny,
     (i) => ground.height[i] - (ground.flags[i] & 1 ? sink : 0) - 0.015
   );
+  if (frontage) bedPaving(plane, city.grid, frontage);
   if (pilot?.integral) return coastalTerrain(plane, ground, add, city.rambla?.edge);
   add(
     'ground',

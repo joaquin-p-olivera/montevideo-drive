@@ -97,8 +97,10 @@ export function retailPaving(part, add) {
     }
     for (const i of [a, b, c]) {
       const [s, t] = station(i);
-      const edge = Math.min(1, Math.max(0, s - 94, t + 11));
-      const tone = 0.6 + 0.4 * edge;
+      // Shade the wall foot and worn outer joint on the original grid.
+      const distance = Math.max(0, s - 94, t + 11);
+      const edge = Math.max(0, Math.min(1, distance, 2.48 - distance, t + 29.5, s - 83.9));
+      const tone = (0.38 + 0.62 * edge) * (0.91 + 0.09 * Math.sin(s * 2.1 + t * 1.65));
       positions.push(p.getX(i), p.getY(i), p.getZ(i));
       indices.push(indices.length);
       colors.push(tone, tone, tone);
@@ -107,7 +109,50 @@ export function retailPaving(part, add) {
   }
   if (!indices.length) return;
   part.index = channel(Uint32Array.from(rest), 1);
-  add('retail-paving', triangles(positions, indices, colors, uv));
+  const paving = triangles(positions, indices, colors, uv);
+  add('retail-paving', paving);
+  return paving;
+}
+
+// Sidewalk heights use bilinear DTM samples. The GPU instead draws two
+// flat triangles per 2 m cell. Only lower the render vertices where that
+// diagonal would break through the slab. Leave physics and curb heights alone.
+export function bedPaving(plane, { nx, ny, cell }, paving) {
+  const surface = plane.attributes.position,
+    slab = paving.attributes.position;
+  const recess = new Map();
+  function sample(x, y, z) {
+    const u = x / cell + (nx - 1) / 2,
+      v = z / cell + (ny - 1) / 2;
+    const col = Math.floor(u),
+      row = Math.floor(v);
+    if (col < 0 || col >= nx - 1 || row < 0 || row >= ny - 1) return;
+    const k = row * nx + col;
+    const dx = u - col,
+      dz = v - row;
+    const a = surface.getY(k),
+      b = surface.getY(k + 1),
+      c = surface.getY(k + nx),
+      d = surface.getY(k + nx + 1);
+    const height =
+      dx + dz <= 1 ? a + (b - a) * dx + (c - a) * dz : d + (c - d) * (1 - dx) + (b - d) * (1 - dz);
+    const difference = height - y + 0.017;
+    if (difference <= 0) return;
+    for (const i of [k, k + 1, k + nx, k + nx + 1]) recess.set(i, Math.max(recess.get(i) ?? 0, difference));
+  }
+  for (let i = 0; i < slab.count; i += 3) {
+    let x = 0,
+      y = 0,
+      z = 0;
+    for (let k = i; k < i + 3; k++) {
+      sample(slab.getX(k), slab.getY(k), slab.getZ(k));
+      x += slab.getX(k);
+      y += slab.getY(k);
+      z += slab.getZ(k);
+    }
+    sample(x / 3, y / 3, z / 3);
+  }
+  for (const [i, depth] of recess) surface.array[i * 3 + 1] -= depth;
 }
 
 export function retail(parts, add, study = false, frontage = false) {
@@ -189,7 +234,7 @@ export function retail(parts, add, study = false, frontage = false) {
           0.034,
           side ? -Math.PI / 2 : 0
         );
-        add('trim', box, matrix, paint([0x989996, 0x969795, 0x9a9b98][i % 3]));
+        add('trim', box, matrix, paint([0x767c7d, 0x747a7b, 0x787e7f][i % 3]));
       }
     }
   }
@@ -255,8 +300,8 @@ export function gridoSign(parts, add) {
   }
 }
 
-// The solid backs of the surveyed apertures are 3 cm behind the panes.
-// Keep the backing and build the layered display outward to the frame.
+// All openings retain the outer pane. Only shallow bays need the
+// original shelf overlay in front of their solid back.
 export function shopLayers(openings, add, study = false) {
   const shelves = displayBays(openings);
 
