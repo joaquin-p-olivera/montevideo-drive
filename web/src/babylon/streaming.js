@@ -3,6 +3,28 @@ import { sectorCache } from './sectors.js';
 import { Mesh, VertexData } from '@babylonjs/core';
 
 const reach = [105, 157, 218, 260, 157];
+// One 2048 shadow map. Keep thin trim near the observer, then spend
+// the outer ring only on large occluders. High drone views use a wider
+// footprint without increasing the number of shadow passes.
+const massing = new Set([
+  'wall',
+  'brick',
+  'plaster',
+  'tower',
+  'roof',
+  'columns',
+  'plinth',
+  'lime',
+  'boundary',
+  'fieldstone',
+  'concrete',
+  'balcony-slab',
+]);
+export function sunlightRange(level, altitude) {
+  const width = [63, 78, 94, 106, 78][level] + (level > 0 && altitude > 14 ? 30 : 0);
+  return { width, reach: Math.max(52, Math.ceil(width * 0.74)) };
+}
+
 const reflectionReach = [39, 63, 95, 115, 63];
 const skipShadow = new Set([
   'ground',
@@ -93,6 +115,7 @@ export function streaming(scene, sources, shadow, mirror) {
     if (!tile.mesh) return;
     tile.mesh.dispose(false, false);
     tile.mesh = null;
+    tile.enabled = undefined;
     evictedTiles++;
     residentTiles--;
     residentBytes -= tile.bytes;
@@ -125,8 +148,11 @@ export function streaming(scene, sources, shadow, mirror) {
       }
     );
   }
-  function select(center, level) {
-    focus = { center: { x: center.x, z: center.z }, level };
+  function select(center, level, altitude = 0) {
+    const span = sunlightRange(level, altitude);
+    const light = shadow.getLight?.();
+    if (light && light.shadowFrustumSize !== span.width) light.shadowFrustumSize = span.width;
+    focus = { center: { x: center.x, z: center.z }, level, span };
     remote?.select(center, reach[level]);
     render(center, level);
   }
@@ -157,14 +183,22 @@ export function streaming(scene, sources, shadow, mirror) {
       }
       // Stop drawing each shell as its detailed facade cell arrives.
       const active = d2 <= range ** 2 && (g.kind !== 'distant-city' || d2 > (reach[level] - 18) ** 2);
-      tile.mesh.setEnabled(active);
+      if (tile.enabled !== active) {
+        tile.mesh.setEnabled(active);
+        tile.enabled = active;
+      }
       if (!active) continue;
       activeTiles++;
       if (backdrop) {
         backdropTiles++;
         continue;
       }
-      if (d2 < 52 ** 2 && !skipShadow.has(g.kind)) casters.push(tile.mesh);
+      if (
+        d2 < 52 ** 2
+          ? !skipShadow.has(g.kind)
+          : d2 < focus.span.reach ** 2 && (massing.has(g.kind) || g.kind.startsWith('panel-'))
+      )
+        casters.push(tile.mesh);
       if (d2 < mirrorRange ** 2 && !skipReflection.has(g.kind)) reflect.push(tile.mesh);
     }
     shadowMap.renderList = casters;

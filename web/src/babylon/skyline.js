@@ -153,7 +153,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     );
     scene.fogDensity = sun.density;
     light.direction.set(...sun.direction);
-    const center = pilot.rig.focus;
+    const center = pilot.rig.shadowFocus;
     light.direction.scaleToRef(-105, light.position);
     light.position.x += Math.round(center.x);
     light.position.y += Math.round(center.y);
@@ -166,9 +166,9 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       1 - 0.128 * day - 0.45 * dusk - 0.24 * oblique
     );
     // A cooler hemisphere counterbalances the warm HDR ground.
-    fill.intensity = 0.3 + (cloudy ? 1.05 : storm ? 0.53 : 0.42) * day;
+    fill.intensity = 0.3 + (cloudy ? 1.05 : storm ? 0.53 : 0.32) * day;
     fill.diffuse.set(0.64 + 0.12 * day, 0.76 + 0.13 * day, 1);
-    fill.groundColor.set(0.18 + 0.37 * day, 0.23 + 0.21 * day, 0.34 + 0.016 * day);
+    fill.groundColor.set(0.18 + 0.43 * day, 0.23 + 0.25 * day, 0.34 + 0.04 * day);
     lamp.emissiveColor.set(3.3 * lamps, 2.65 * lamps, 1.84 * lamps);
     beam.intensity = 56 * lamps;
     if (old !== dark || !style.initialized) {

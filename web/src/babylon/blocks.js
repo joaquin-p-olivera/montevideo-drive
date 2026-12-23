@@ -153,9 +153,11 @@ export function rig(scene, pilot, texture) {
   let lastX = Infinity,
     lastY = Infinity,
     lastLevel,
+    highView,
     near,
     far,
     sky;
+  const shadowFocus = new Vector3();
   const up = new Vector3(),
     focus = new Vector3();
   const floor = Plane.FromPositionAndNormal(Vector3.Zero(), Vector3.Down());
@@ -175,10 +177,12 @@ export function rig(scene, pilot, texture) {
     }
     Vector3.Down().rotateByQuaternionToRef(chassis.rotationQuaternion, up);
     focus.set(observer.x + 116, observer.z - 15, 188 - observer.y);
+    shadowFocus.copyFrom(focus);
     if (observer.mode === 'walk' || observer.mode === 'drone') {
       // Use the terrain beneath the observer, never the altitude of the
       // camera or the pitch of an abandoned vehicle across the district.
       const surface = wheelPose(pilot.ground, observer.x, observer.y, 0);
+      shadowFocus.y = surface.z - 15;
       const east = Math.tan(surface.pitch);
       const south = -Math.tan(surface.roll) / Math.cos(surface.pitch);
       floor.normal.set(east, -1, south).normalize();
@@ -187,8 +191,11 @@ export function rig(scene, pilot, texture) {
       floor.normal.copyFrom(up);
       floor.d = -Vector3.Dot(up, chassis.position);
     }
-    const refresh = lastLevel !== level || (observer.x - lastX) ** 2 + (observer.y - lastY) ** 2 >= 9;
+    const above = focus.y - shadowFocus.y > 14;
+    const refresh =
+      above !== highView || lastLevel !== level || (observer.x - lastX) ** 2 + (observer.y - lastY) ** 2 >= 9;
     if (refresh) {
+      highView = above;
       lastX = observer.x;
       lastY = observer.y;
       lastLevel = level;
@@ -221,6 +228,7 @@ export function rig(scene, pilot, texture) {
     parent,
     floor,
     focus,
+    shadowFocus,
     center: chassis.position,
     stats: () => ({ nearTrees: near, farTrees: far }),
   };

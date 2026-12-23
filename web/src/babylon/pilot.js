@@ -32,13 +32,13 @@ export async function buceo(canvas, settings) {
     pilot.actors.update(dt, player, level, population, observer, pilot.explore?.walker());
     if (pilot.rig.place(player, clock, level, observer)) {
       const center = pilot.rig.focus;
-      pilot.view.select(center, level);
+      pilot.view.select(center, level, center.y - pilot.rig.shadowFocus.y);
       // Follow the observer with a quantized light origin.
       const { position, direction } = pilot.light;
       position.copyFrom(direction).scaleInPlace(-105);
       position.x += Math.round(center.x);
       position.z += Math.round(center.z);
-      position.y += Math.round(center.y);
+      position.y += Math.round(pilot.rig.shadowFocus.y);
     }
     pilot.sky?.update(player, clock);
     pilot.hero?.brake?.(player.braking);
@@ -78,11 +78,11 @@ export async function buceo(canvas, settings) {
     const observer = { ...drive.state(), mode: 'drone', x, y, z };
     pilot.rig.place(drive.state(), clock, level, observer);
     pilot.actors.update(0, drive.state(), level, population, observer, null);
-    pilot.view.select(pilot.rig.focus, level);
+    pilot.view.select(pilot.rig.focus, level, pilot.rig.focus.y - pilot.rig.shadowFocus.y);
     await pilot.view.ready?.();
     const light = pilot.light;
     light.position.copyFrom(light.direction).scaleInPlace(-105);
-    light.position.addInPlaceFromFloats(...eye);
+    light.position.addInPlace(pilot.rig.shadowFocus);
     engine.setPose({ eye, aim: position(lx, ly, lz), fov: Math.PI / 3 });
     if (pilot.scene?.isReady()) {
       engine.draw();
