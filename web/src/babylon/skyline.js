@@ -1,3 +1,4 @@
+import { LampReflections, nearestLights } from './lamp-reflections.js';
 import { eyeResponse } from './eye-light.js';
 import { AtmosphericSky } from './atmospheric-sky.js';
 import { Estuary } from './estuary.js';
@@ -17,6 +18,11 @@ import { grade } from './daylight.js';
 
 export function atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection) {
   const { heads, set } = indirect(scene, pilot, materials);
+  const glints = { lights: [], level: 0 };
+  for (const kind of ['road', 'road_concrete']) {
+    const mat = materials.get(kind);
+    if (mat) new LampReflections(mat, glints);
+  }
   const sky = materials.get('sky'),
     sea = materials.get('sea');
   const atmosphereMap = new AtmosphericSky(sky);
@@ -58,6 +64,15 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     nightLevel = 0,
     time = 0,
     style;
+  let previousX, previousZ;
+  scene.onBeforeRenderObservable.add(() => {
+    if (!glints.level) return;
+    const { x, z } = camera.position;
+    if (x === previousX && z === previousZ) return;
+    previousX = x;
+    previousZ = z;
+    glints.lights = nearestLights(heads, x, z);
+  });
   const response = eyeResponse(pilot.ground);
   let currentSun, baseExposure;
   scene.onBeforeRenderObservable.add(() => {
@@ -111,29 +126,30 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   function hour(h) {
     const cloudy = !!style.cloudy && !storm;
     const sun = (currentSun = solar(h, storm, cloudy));
-    const { day, lamps, dusk } = sun;
+    const { day, lamps, dusk, oblique } = sun;
     const night = lamps > 0.5;
     const old = dark;
     dark = lamps > 0.001;
     nightLevel = lamps;
+    glints.level = style.wet && style.planar ? lamps : 0;
     if (pilot.actors?.finish) pilot.actors.finish.lights = lamps;
     const image = scene.imageProcessingConfiguration;
     if (style.graded) {
-      image.contrast = 1.026 + day * 0.092;
-      image.exposure = baseExposure = 1.29 - 0.127 * day + 0.08 * dusk;
+      image.contrast = 1.022 + day * 0.119;
+      image.exposure = baseExposure = 1.33 - 0.234 * day + 0.08 * dusk;
       image.vignetteWeight = 0.38 - 0.16 * day;
       // Keep sunlit plaster below the shoulder and recover cool open shade.
-      image.colorCurves.shadowsExposure = 7 + 11 * day;
+      image.colorCurves.shadowsExposure = 9 + 3 * day;
       image.colorCurves.highlightsExposure = -14 - 12 * day;
-      image.colorCurves.globalSaturation = -6 + 10 * day;
+      image.colorCurves.globalSaturation = -6 - 3 * day;
     }
     scene.environmentIntensity = sun.sky;
     atmosphereMap.sun = sun;
     atmosphereMap.storm = storm ? 1 : cloudy ? 0.93 : 0;
     scene.fogColor.set(
-      0.026 + day * (storm || cloudy ? 0.368 : 0.422) + dusk * 0.16,
-      0.041 + day * (storm || cloudy ? 0.408 : 0.53) + dusk * 0.06,
-      0.082 + day * (storm || cloudy ? 0.432 : 0.654) - dusk * 0.022
+      0.026 + day * (storm || cloudy ? 0.368 : 0.505) + oblique * 0.114 + dusk * 0.16,
+      0.041 + day * (storm || cloudy ? 0.408 : 0.576) + oblique * 0.043 + dusk * 0.06,
+      0.082 + day * (storm || cloudy ? 0.432 : 0.652) - oblique * 0.041 - dusk * 0.022
     );
     scene.fogDensity = sun.density;
     light.direction.set(...sun.direction);
@@ -145,14 +161,14 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     light.intensity = sun.sun * (1 + 0.085 * day);
     shadow.setDarkness(0.065 + 0.09 * (1 - day) + (storm ? 0.16 : cloudy ? 0.53 : 0));
     light.diffuse.set(
-      0.45 + 0.55 * day + 0.22 * dusk,
-      0.58 + 0.39 * day - 0.19 * dusk,
-      1 - 0.084 * day - 0.45 * dusk
+      0.45 + 0.55 * day + 0.22 * dusk + 0.12 * oblique,
+      0.58 + 0.376 * day - 0.19 * dusk - 0.028 * oblique,
+      1 - 0.128 * day - 0.45 * dusk - 0.24 * oblique
     );
     // A cooler hemisphere counterbalances the warm HDR ground.
-    fill.intensity = 0.285 + (cloudy ? 1.09 : storm ? 0.56 : 0.57) * day;
+    fill.intensity = 0.3 + (cloudy ? 1.05 : storm ? 0.53 : 0.42) * day;
     fill.diffuse.set(0.64 + 0.12 * day, 0.76 + 0.13 * day, 1);
-    fill.groundColor.set(0.18 + 0.22 * day, 0.23 + 0.205 * day, 0.34 + 0.145 * day);
+    fill.groundColor.set(0.18 + 0.37 * day, 0.23 + 0.21 * day, 0.34 + 0.016 * day);
     lamp.emissiveColor.set(3.3 * lamps, 2.65 * lamps, 1.84 * lamps);
     beam.intensity = 56 * lamps;
     if (old !== dark || !style.initialized) {
@@ -196,7 +212,10 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       reflection.isEnabled = s.ssr;
       post.prepare();
     }
-    ao.totalStrength = 1.68;
+    // A shorter, denser kernel keeps silhouettes clean against the sky.
+    ao.radius = 0.43;
+    ao.totalStrength = 1.85;
+    ao.samples = 12;
     shadow.filteringQuality = 0;
     post.bloomEnabled = s.bloom;
     post.fxaaEnabled = s.aa;

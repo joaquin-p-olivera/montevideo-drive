@@ -156,7 +156,7 @@ class ShopReflection extends CityMaterial {
   let reflected: vec3f =textureSampleLevel(shopCapture,shopCaptureSampler,screen,0.).rgb;
   let edge: f32 =1.-abs(dot(normalW,viewDirectionW));
   let fade: f32 =1.-smoothstep(18.,28.,length(scene.vEyePosition.xyz-worldPane));
-  finalRadianceScaled=mix(finalRadianceScaled,reflected*(.54+.46*edge),.9*fade);
+  finalRadianceScaled=mix(finalRadianceScaled,reflected*(.32+.74*edge*edge),.91*fade);
  }
  }
  #endif

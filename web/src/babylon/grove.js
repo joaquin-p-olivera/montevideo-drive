@@ -211,7 +211,7 @@ function finish(source, scene, texture, near) {
     mat.metallicF0Factor = 0.46;
     mat.twoSidedLighting = true;
     // Balance the diffuse tint of both sides of the leaf cards.
-    mat.albedoColor.multiplyInPlace(new Color3(1.18, 1.17, 0.972));
+    mat.albedoColor.multiplyInPlace(new Color3(1.26, 1.09, 0.95));
   }
   if (source.name === 'palm-trunks') mat.albedoTexture.vScale = m.map.repeat.y;
   if (source.name === 'tree-trunks' && near && m.normalMap) {
@@ -259,7 +259,12 @@ function batch(scene, source, texture, near, phase) {
       matrices[offset + 13] -= 15;
       matrices[offset + 14] += 188;
       if (colors) {
-        colors.set(source.instanceColor.array.subarray(3 * i, 3 * i + 3), count * 4);
+        // Stable crown variation across both LODs, independent of batch order.
+        const warmth = leaves ? Math.sin(src[j + 12] * 0.81 + src[j + 14] * 0.54) : 0;
+        const rgb = source.instanceColor.array;
+        colors[4 * count] = rgb[3 * i] * (1 + 0.19 * warmth);
+        colors[4 * count + 1] = rgb[3 * i + 1] * (1 + 0.073 * warmth);
+        colors[4 * count + 2] = rgb[3 * i + 2] * (1 - 0.08 * warmth);
         colors[4 * count + 3] = 1;
       }
       count++;

@@ -156,7 +156,8 @@ class StreetLight extends CityMaterial {
         let streetRange: f32 = length(scene.vEyePosition.xyz - streetP);
         if (streetRange < 52.) {
           let dir: vec3f = reflect(-viewDirectionW,normalW);
-          let fresnel: f32 = 1. - abs(dot(normalW,viewDirectionW));
+          let fresnel: f32 = 1. - clamp(abs(dot(normalW,viewDirectionW)),0.,1.);
+
           let origin: vec4f = uniforms.streetOrigin;
           let grid: vec4f = uniforms.streetGrid;
           for (var stepIndex: i32 = 0; stepIndex < 14; stepIndex++) {
@@ -198,8 +199,11 @@ class StreetLight extends CityMaterial {
             }
             if (bounce.g > 0.) {
               let fade: f32 = (1.-smoothstep(24.,52.,streetRange))*(1.-smoothstep(23.,42.,distanceM));
-              let gain: f32 = .28 + .64*fresnel*fresnel;
-              finalRadianceScaled = mix(finalRadianceScaled,bounce*origin.z*gain,fade*origin.w*.8);
+              // Preserve sky and paint at grazing angles. Dark glazing
+              // reflects more of the opposite street than painted metal.
+              let gain: f32 = .19 + .53*fresnel*fresnel;
+              let reflectionWeight: f32 =fade*origin.w*(.92-.47*fresnel*fresnel);
+              finalRadianceScaled = mix(finalRadianceScaled,bounce*origin.z*gain,reflectionWeight);
               break;
             }
           }

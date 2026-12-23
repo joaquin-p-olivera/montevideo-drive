@@ -23,7 +23,11 @@ export function solar(hour, storm = false, cloudy = false) {
   // grazing shadows rather than aiming a directional light through the DTM.
   const up = Math.max(0.12, y) + 0.44 * (1 - day);
   const n = Math.hypot(x, up, z);
+  // The longer optical path reddens direct light before the short sunset
+  // interval. Preserve white diffuse skies in overcast weather.
+  const oblique = day * (1 - curve((y - 0.16) / 0.79)) * (cloudy || storm ? 0 : 1);
   return {
+    oblique,
     hour: local,
     elevation: y,
     axis: [x, y, z],
@@ -37,6 +41,6 @@ export function solar(hour, storm = false, cloudy = false) {
       ? mix(0.009, 0.0058, day)
       : storm
         ? mix(0.014, 0.0105, day)
-        : mix(0.0068, 0.00229, day) + dusk * 0.001,
+        : mix(0.0068, 0.00253, day) + dusk * 0.001 + oblique * 0.00034,
   };
 }

@@ -112,9 +112,9 @@ export function indirect(scene, pilot, materials) {
       walls.texture.update(wallField(bytes, source, ground.height));
       wallSource = source;
     }
-    walls.gain = dark ? 0.28 : enabled ? 0.39 : 0;
+    walls.gain = dark ? 0.35 : enabled ? 0.54 : 0;
     const tex = dark ? night : day;
-    tex.level = dark ? 0.185 : enabled ? 0.064 : 0;
+    tex.level = dark ? 0.205 : enabled ? 0.077 : 0;
     for (const mat of surfaces) mat.lightmapTexture = tex;
   }
   return { set, heads };

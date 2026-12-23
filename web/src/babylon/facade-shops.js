@@ -63,6 +63,19 @@ export function shopRecesses(face, details) {
       if (type === 'pharmacy') cell = k % 4 === 0 ? 7 : k % 4 === 1 ? 3 : 6;
       rect('shop-recess', white, (w * k) / parts, (w * (k + 1)) / parts, 0, h, 0.008, cell);
     }
+    // Expose the frame depth between the shelf card and the outer glass,
+    // particularly at oblique angles along Rivera. Keep the aperture clear.
+    for (const edge of [0, w])
+      face(
+        'trim',
+        rubber,
+        point(edge, 0, 0.008),
+        point(edge, h, 0.008),
+        point(edge, h, 0.07),
+        point(edge, 0, 0.07)
+      );
+    face('trim', alloy, point(0, 0, 0.008), point(w, 0, 0.008), point(w, 0, 0.07), point(0, 0, 0.07));
+    face('trim', rubber, point(0, h, 0.008), point(0, h, 0.07), point(w, h, 0.07), point(w, h, 0.008));
     if (type === 'pharmacy' || type === 'express' || type === 'grido') {
       const leaves = type === 'pharmacy' ? parts : type === 'express' ? 2 : 3;
       for (let j = 1; j < leaves; j++) {

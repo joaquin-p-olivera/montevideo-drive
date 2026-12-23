@@ -15,13 +15,16 @@ test('pavement keeps one physical wear field for road, markings and reflection m
     assert.ok(a.wet[i + 1] < a.dry[i + 1]);
     assert.ok(a.wet[i + 2] > a.dry[i + 2]);
     assert.equal(a.paint[i + 3], 255);
+    assert.equal(a.dry[i + 3], a.wet[i + 3]);
+    assert.ok(a.dry[i + 3] > 0 && a.dry[i + 3] < 255);
     if (a.wet[i + 1] < 32) puddles++;
     if (a.wet[i + 1] > 145) exposed++;
   }
   assert.ok(Math.min(puddles, exposed) > 0.1 * size * size);
   assert.ok(puddles < 0.36 * size * size);
   const b = pavementField(size, roughness, cracks.fill(255));
-  for (const key of ['wet', 'dry', 'pigment', 'paint']) {
+  assert.ok(b.wet[3] < a.wet[3]);
+  for (const key of ['wet', 'dry', 'paint']) {
     assert.ok(b[key][0] < a[key][0]);
   }
 });

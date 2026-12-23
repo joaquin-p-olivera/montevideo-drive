@@ -97,7 +97,7 @@ export function finishFacade(mat, kind, texture, image) {
   } else if (kind === 'shop-glass') {
     // Preserve shelf contrast at normal incidence. StreetLight adds the
     // reflected street to the outer pane, independently of the cards.
-    mat.alpha = 0.43;
+    mat.alpha = 0.49;
     mat.roughness = 0.105;
     mat.metallic = 0.26;
     mat.albedoColor.set(0.74, 0.93, 1.12);
@@ -107,7 +107,7 @@ export function finishFacade(mat, kind, texture, image) {
     mat.roughness = 0.8;
     mat.metallic = 0;
     mat.emissiveTexture = mat.albedoTexture;
-    mat.emissiveColor.set(0.49, 0.49, 0.44);
-    mat.directIntensity = 0.57;
+    mat.emissiveColor.set(0.29, 0.3, 0.28);
+    mat.directIntensity = 0.46;
   }
 }

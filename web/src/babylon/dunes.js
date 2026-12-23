@@ -39,10 +39,13 @@ export class Dunes extends CityMaterial {
         let dunePatch: vec3f =textureSample(duneGrass,duneGrassSampler,vec2f(
           dot(beachP,vec2f(.026,-.033)),dot(beachP,vec2f(.033,.026)))).rgb;
         let coarse: f32 =dot(dunePatch,vec3f(.25,.6,.15));
-        let straw: f32 =smoothstep(.43,.58,coarse+.30*(dunePatch.r-dunePatch.g));
-        let grassBase: vec3f =mix(vec3f(.032,.095,.024),vec3f(.255,.199,.064),straw);
-        let cover: f32 =smoothstep(.08,.94,lawn+1.65*(blades.g-.5)*lawn*(1.-lawn));
-        let turf: vec3f =grassBase*clamp(.22+1.5*blades.g,.48,1.48);
+        // Same humidity bands as grass.js, anchored in survey metres.
+        let metre: vec2f =beachP-vec2f(116.,188.);
+        let swale: f32 =.5+.29*sin(dot(metre,vec2f(.34,.19)))+.21*sin(dot(metre,vec2f(-.23,.61)));
+        let straw: f32 =smoothstep(.19,.87,swale+.87*(coarse-.57));
+        let grassBase: vec3f =mix(vec3f(.044,.099,.029),vec3f(.164,.153,.056),straw);
+        let cover: f32 =smoothstep(.035,.92,lawn+2.1*(blades.g-.55)*lawn*(1.-lawn));
+        let turf: vec3f =grassBase*clamp(.08+1.55*blades.g,.52,1.48);
         let drySand: vec3f =mix(albedoTexture.rgb,grains,.43);
         // Fade into saturated sand at the tide line using the measured
         // ground elevation. The extra grain breaks up the 2 m raster edge.
