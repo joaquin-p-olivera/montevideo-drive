@@ -8,6 +8,7 @@ on:
       - pipeline/reference/road-paint-samples.json.gz
       - pipeline/reference/road-corridor-scan.json.gz
       - pipeline/reference/road-photo-validation.json.gz
+      - pipeline/reference/road-photo-comparison.json.gz
       - pipeline/reference/signals.json
       - .github/workflows/regional-road-campaign.yml
   workflow_dispatch:
@@ -57,6 +58,9 @@ jobs:
         run: |
           python -m pip install 'shapely>=2' pyproj numpy scipy pillow 'laspy[lazrs]>=2.5' mapbox-vector-tile==2.2.0
           python -m unittest discover -s pipeline/road_survey_tests -v
+      - name: Check pinned comparison and follow-up options
+        if: (inputs.photo_compare || inputs.photo_follow_up) && (inputs.seed_run != '' || inputs.photo_limit == '0' || (inputs.photo_compare && inputs.photo_follow_up))
+        run: echo 'Choose one photo mode with a positive budget and no new seed' && exit 1
       - name: Require the original seed for a new batch
         if: inputs.seed_run == '' && (inputs.resume_run != '' || inputs.sign_run != '' || inputs.world_run != '')
         run: echo 'Supply the seed run to collect new observations' && exit 1
@@ -159,6 +163,12 @@ jobs:
           path: data/review/
           if-no-files-found: error
 
+      - name: Replay both detectors from paired observations without camera access
+        if: inputs.seed_run == '' && (inputs.photo_limit == '' || inputs.photo_limit == '0')
+        run: |
+          python pipeline/regional_road_photo_benchmark.py --refined data/refined --corridors data/corridors \
+            --report pipeline/reference/road-photo-validation.json.gz \
+            --comparison pipeline/reference/road-photo-comparison.json.gz --out data/paired
       - name: Install camera dependencies for manual collection
         if: github.event_name == 'workflow_dispatch' && inputs.photo_limit != '' && inputs.photo_limit != '0'
         run: python -m pip install geopandas rasterio
@@ -174,8 +184,9 @@ jobs:
             python pipeline/regional_road_photo_benchmark.py --refined data/refined --corridors data/corridors \
               --report pipeline/reference/road-photo-validation.json.gz --limit "$PHOTO_LIMIT" --out data/photo-checks
           elif [[ "$FOLLOW_UP" == "true" ]]; then
-            python pipeline/regional_road_photo_review.py --refined data/refined --corridors data/corridors \
-              --report pipeline/reference/road-photo-validation.json.gz --follow-up "$PHOTO_LIMIT" --out data/photo-checks
+            python pipeline/regional_road_photo_benchmark.py --refined data/refined --corridors data/corridors \
+              --report pipeline/reference/road-photo-validation.json.gz \
+              --comparison pipeline/reference/road-photo-comparison.json.gz --follow-up "$PHOTO_LIMIT" --out data/photo-checks
           else
             python pipeline/regional_road_photos.py --refined data/refined --corridors data/corridors \
               --limit "$PHOTO_LIMIT" --out data/photo-checks/report.json
@@ -183,12 +194,15 @@ jobs:
       - name: Verify camera evidence against the exact active paths
         if: inputs.seed_run == '' || (inputs.photo_limit != '' && inputs.photo_limit != '0')
         run: |
-          report=pipeline/reference/road-photo-validation.json.gz
-          if [[ -f data/photo-checks/report.json ]]; then report=data/photo-checks/report.json; fi
+          source=data/paired
+          if [[ -f data/photo-checks/report.json ]]; then source=data/photo-checks; fi
           python pipeline/regional_road_photo_review.py --refined data/refined --corridors data/corridors \
-            --report "$report" --out data/verified-photos
-          if [[ -f data/photo-checks/comparison.json ]]; then
-            cp data/photo-checks/comparison.json data/verified-photos/
+            --report "$source/report.json" --out data/verified-photos
+          if [[ -f "$source/comparison.json" ]]; then
+            cp "$source/comparison.json" data/verified-photos/
+          fi
+          if [[ -f "$source/additional.json" ]]; then
+            cp "$source/additional.json" data/verified-photos/
           fi
       - uses: actions/upload-artifact@v4
         if: inputs.seed_run == '' || (inputs.photo_limit != '' && inputs.photo_limit != '0')

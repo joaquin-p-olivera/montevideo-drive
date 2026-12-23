@@ -11,7 +11,7 @@ import re
 
 import numpy as np
 
-from regional_road_photo_match import HEIGHTS, MODEL, decide, samples
+from regional_road_photo_match import HEIGHTS, MODEL, decide, enough_paint, samples
 from regional_road_photos import collect, publish, targets
 from regional_world import digest, encoded, require
 from world_grid import GRID
@@ -20,7 +20,7 @@ FRAME = {"photo", "sequence", "xy", "capturedAt", "panoramic"}
 MEASUREMENTS = {"samples", "hits", "fraction", "heightM", "offsetM"}
 
 
-def check_view(view, model=None):
+def check_view(view, kind, model=None):
     response = view["status"] == "response"
     require(view["status"] in ("response", "low-contrast", "ambiguous-peak", "not-visible")
             and set(view) == FRAME | {"status"} | (MEASUREMENTS if response else set())
@@ -32,7 +32,8 @@ def check_view(view, model=None):
     if response:
         heights = ((2., 2.5) if view["panoramic"] else (1.45, 1.85))
         step = 8 if model == MODEL else 4
-        require(0 < view["hits"] <= view["samples"]
+        require(type(view["hits"]) is int and type(view["samples"]) is int
+                and enough_paint(kind, view["hits"], view["samples"])
                 and round(view["hits"]/view["samples"], 4) == view["fraction"]
                 and view["offsetM"]*step in range(-12, 13) and abs(view["offsetM"]) <= 1.5
                 and view["heightM"] in (HEIGHTS[view["panoramic"]] if model == MODEL else heights),
@@ -54,7 +55,7 @@ def verify(report, rows, source):
         views = item["views"]
         require(len({v["photo"] for v in views}) == len(views), "Duplicate camera vote")
         for view in views:
-            check_view(view, model)
+            check_view(view, row["kind"], model)
             pose = {k: view[k] for k in FRAME}
             require(cameras.setdefault(view["photo"], pose) == pose, "Conflicting camera metadata")
         decision = decide(views)
@@ -92,10 +93,12 @@ def follow_up(rows, report, token, limit, out):
     """Seek independent support for single-source targets in a verified report."""
     views = {t["id"]: t["views"].copy() for t in report["targets"]}
     focus = {t["id"]: rows[t["id"]] for t in report["targets"] if t["decision"] == "single-source"}
-    metrics, extra = collect(focus, token, limit, prior=views)
+    model = report["metrics"].get("model")
+    metrics, extra = collect(focus, token, limit, prior=views, model=model)
+    require(metrics.get("model") == model, "Mixed measurement models")
     for key, observations in extra.items():
         views[key].extend(observations)
-    combined = dict(analyzed=report["metrics"].get("analyzed", 0)+metrics.get("analyzed", 0),
+    combined = dict(model=model, analyzed=report["metrics"].get("analyzed", 0)+metrics.get("analyzed", 0),
                     priorRevision=report["revision"], prior=report["metrics"], followUp=metrics)
     publish(rows, report["source"], combined, views, out)
 

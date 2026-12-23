@@ -1,4 +1,4 @@
-# Street-level road validation · stage 10.4
+# Street-level road validation · stages 10.4 and 10.5
 
 Use this check to compare the [corridor supplements](regional-road-corridors.md)
 and the underlying [paint review](regional-road-campaign.md) against
@@ -9,7 +9,7 @@ contributors under CC BY-SA 4.0.
 ## Run the check
 
 A normal PR or a manual **Regional road campaign** run with default
-inputs verifies the bundled measurements offline. The verification
+inputs verifies both sets of bundled measurements offline. The verification
 recomputes decisions from stored camera measurements. It cannot recreate
 the pixel measurements without fresh access to the original imagery.
 
@@ -20,8 +20,17 @@ download. Inventory queries, metadata requests and transport retries are
 separate. A new street batch with the photo budget disabled skips this
 step to avoid attaching old evidence to new geometry.
 
+Enable `photo_compare` with a budget of at least 1,317 and no seed to
+repeat the [paired campaign](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51380164066).
+The command reserves one slot for each distinct recorded photo before
+making requests. Both detectors share the same decoded pixels, image IDs,
+capture dates, camera locations rounded to millimetres and assignments.
+They use the current camera intrinsics and rotation. An unavailable photo
+is omitted from both sides. `historicalDecisionChanges` compares the
+rerun of the original detector with the recorded stage 10.4 decisions.
+
 Enable `photo_follow_up` with a positive budget and no new seed to
-look for additional views of single-source markings. This pass skips
+look for additional views of single-source markings after calibration. This pass skips
 all photographs already analyzed anywhere in the pinned report.
 It requires a different sequence and at least 4 m of separation from
 a responding camera. Up to eight rounds share the budget between
@@ -33,11 +42,21 @@ For local replay, use the matching `road-refinement-for-pe` and
 `road-corridors-for-pe` directories. No camera service is needed.
 
 ```sh
-python pipeline/regional_road_photo_review.py \
+python pipeline/regional_road_photo_benchmark.py \
   --refined data/refined --corridors data/corridors \
   --report pipeline/reference/road-photo-validation.json.gz \
-  --out data/verified-photos
+  --comparison pipeline/reference/road-photo-comparison.json.gz \
+  --out data/paired
+
+python pipeline/regional_road_photo_review.py \
+  --refined data/refined --corridors data/corridors \
+  --report data/paired/report.json --out data/verified-photos
 ```
+
+To refresh the comparison, replace `--comparison` and its filename with
+`--limit 1317` and use a fresh output directory. For a historical replay
+of stage 10.4 alone, pass `pipeline/reference/road-photo-validation.json.gz`
+directly to the review command.
 
 For live collection install the camera dependencies from the workflow.
 Use an environment variable for the access token. Supply the resulting
@@ -62,7 +81,20 @@ vertices, so a very long marking can extend outside the camera view.
 
 The scorer requires a calibrated perspective or panoramic projection
 and a computed rotation. It projects strokes and flanks on a local
-road plane, testing two plausible camera heights per camera type.
+road plane. The original detector tests two heights per camera type.
+The calibrated detector rotates the projected grid into the local
+east/north frame and tests six perspective heights (1.25 to 2.25 m)
+or five panorama heights (1.75 to 2.75 m). The best height is a fit
+per marking and view. A straight line alone may not distinguish
+height error from a lateral shift. Treat this as a local projection
+estimate, never as a measured physical camera height.
+
+The new detector interpolates pixels bilinearly and samples every
+6.25 cm across the marking. Each candidate centre can use one sample
+on either side, without bridging a gap along the path. For white paint
+the required contrast is 22% of the brighter flank, bounded to 15–30
+intensity levels. Yellow continues to require red and green separation
+from blue. Both versions use the same hit ratios and consensus rules.
 It compares brightness and colour with both sides of each stroke,
 ignoring underexposed flanks, saturated paint and insufficient image
 resolution. Dashed markings need support on several strokes and dark
@@ -70,7 +102,7 @@ gaps. Paired boundaries need both sides. A zebra needs four visible
 stripes. Competing peaks within a frame are withheld.
 
 A camera can respond at a lateral offset from −1.5 to +1.5 m in
-25 cm steps. At least two responses must come from separate sequences
+12.5 cm steps (25 cm in the original detector). At least two responses must come from separate sequences
 with camera positions at least 4 m apart. All responding views must
 agree within 50 cm. An offset beyond the tested range cannot be measured.
 Residual error can reflect slope, camera height, localization, occlusion,
@@ -104,7 +136,15 @@ the existing vertices along the measured normal. Check the road footprint,
 surrounding paint and camera dates before accepting any proposal. No
 changes are made to the source geometry, signal matches or simulation.
 
-## 300-sector replay on 23 December 2026
+For a paired replay, `comparison.json` records the legacy, calibrated and
+translated-path observations by photo ID and target ID. The control
+translates each marking by 5.5 m along its normal, with a deterministic
+sign from its ID. The shift exceeds the search radius. Other actual
+markings, different occlusions or less visible pavement can occur there.
+This diagnostic cannot measure the false-positive rate. Only calibrated
+observations of the original paths reach `pe.json`.
+
+## Stage 10.4 · 300-sector replay on 23 December 2026
 
 The [first pass](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51374480425)
 analyzed 1,200 distinct photographs. The 300 sectors had 1,282 active
@@ -115,7 +155,7 @@ a next page in 187 sectors. Missing evidence is not a coverage survey.
 The initial measurements produced 51 single-source responses and one
 disagreement. The [follow-up](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51376588406)
 selected 117 additional photographs for 36 of those 51 targets, within
-a budget of 300. The bundled report combines both passes. The first
+a budget of 300. The stage 10.4 baseline combines both passes. The first
 pass alone is available at commit `8ffb4a5`.
 
 | Final decision | Retained from #311 | Corridor additions and replacements | Total |

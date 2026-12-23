@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 import numpy as np
 from scipy.spatial import cKDTree
 
-from regional_road_photo_match import decide, match, samples
+from regional_road_photo_match import MODEL, decide, grid_camera, match, samples
 from regional_road_survey import checked
 from regional_world import digest, encoded, index_of, require
 from world_grid import GRID, tile_bounds
@@ -137,7 +137,7 @@ class RoadPlane:
         return 0.
 
 
-def observe(frame, keys, rows, traces, token):
+def observe(frame, keys, rows, traces, token, model):
     import regional_mapillary as api
     download = api.download(frame, token)
     if isinstance(download, str):
@@ -148,12 +148,15 @@ def observe(frame, keys, rows, traces, token):
     camera = api.Panorama if meta["is_pano"] else api.photos.Camera
     cam = camera(meta, (0, 0), RoadPlane(), api.PROJECT, rgb.shape[1], rgb.shape[0])
     cam.panoramic = bool(meta["is_pano"])
+    if model == MODEL:
+        cam = grid_camera(cam, api.PROJECT, *meta["computed_geometry"]["coordinates"][:2])
     info = dict(photo=frame["id"], sequence=frame["sequence"], xy=[round(c, 3) for c in frame["xy"]],
                 capturedAt=frame["captured_at"], panoramic=cam.panoramic)
-    return {key: dict(info, **match(rows[key], cam, rgb, traces[key])) for key in keys}
+    return {key: dict(info, **match(rows[key], cam, rgb, traces[key], fine=model == MODEL)) for key in keys}
 
 
-def collect(rows, token, limit, prior=None):
+def collect(rows, token, limit, prior=None, model=MODEL, observer=observe):
+    require(model in (None, MODEL), "Unsupported measurement model")
     require(token and 0 < limit <= 4000, "Missing Mapillary access or invalid frame limit")
     images, views = {}, defaultdict(list)
     metrics = Counter()
@@ -181,7 +184,7 @@ def collect(rows, token, limit, prior=None):
         traces = {k: samples(rows[k]) for k in {key for _, keys in selected for key in keys}}
 
         def task(job):
-            return observe(*job, rows, traces, token)
+            return observer(*job, rows, traces, token, model)
 
         for i, result in enumerate(pool.map(task, selected), 1):
             if isinstance(result, str):
@@ -193,7 +196,7 @@ def collect(rows, token, limit, prior=None):
             if i % 100 == 0:
                 logging.info("Processed %d of %d camera requests", i, len(selected))
     require(metrics["analyzed"] or not rows or (prior is not None and not selected), "No usable calibrated photographs")
-    return dict(metrics), views
+    return dict(metrics, model=model), views
 
 
 def publish(rows, source, metrics, views, out):

@@ -90,6 +90,11 @@ def pixels(camera, rgb, xy, normal, height, fine=False):
     return centers, contrast, valid
 
 
+def enough_paint(kind, count, n):
+    required = .4 if kind in ("dashed", "paired") else .48
+    return MINIMUM[kind] <= count <= n and count >= required*n
+
+
 def score(row, groups, valid, hits):
     kind = row["kind"]
     ink = groups >= 0
@@ -98,12 +103,10 @@ def score(row, groups, valid, hits):
     n, count = int(observed.sum()), int(matched.sum())
     if n < MINIMUM[kind] or n < .25*ink.sum():
         return None
-    required = .48
     if kind == "dashed":
         gaps = valid & ~ink
         if gaps.sum() < 2 or (hits & gaps).sum() > .25*gaps.sum():
             return None
-        required = .4
     if kind in ("dashed", "zebra"):
         strokes = np.bincount(groups[matched])
         if (strokes >= 2).sum() < (3 if kind == "dashed" else 4):
@@ -112,8 +115,7 @@ def score(row, groups, valid, hits):
         first = groups < row["boundarySplit"]
         if min((matched & first).sum(), (matched & ~first).sum()) < 3:
             return None
-        required = .4
-    if count < MINIMUM[kind] or count < required*n:
+    if not enough_paint(kind, count, n):
         return None
     return dict(samples=n, hits=count, fraction=round(count/n, 4))
 
@@ -131,12 +133,12 @@ def match(row, camera, rgb, trace, *, fine=False):
         if row.get("color") == "yellow":
             hits = (r-b >= 42) & (g-b >= 18) & (contrast >= 9)
         else:
-            hits = (np.ptp(colors, axis=2) <= 55) & (contrast >= 24)
+            threshold = 24
             if fine:
                 # Weber contrast recovers faded paint in shadow while retaining a noise floor.
                 background = colors.mean(axis=2)-contrast
                 threshold = np.clip(.22*background, 15, 30)
-                hits = (np.ptp(colors, axis=2) <= 55) & (contrast >= threshold)
+            hits = (np.ptp(colors, axis=2) <= 55) & (contrast >= threshold)
         if fine:
             # Allow a six-centimetre deviation either side of a stroke. Never pool across gaps.
             support = hits & valid
