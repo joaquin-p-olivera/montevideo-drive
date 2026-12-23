@@ -1,4 +1,4 @@
-// Pure streaming planner/scheduler, independent of THREE and the legacy world.
+// Pure streaming planner/scheduler, independent of rendering and the legacy world.
 import { worldGrid, tileAt, tileId, tileBounds } from './grid.mjs';
 
 export const LAYERS = Object.freeze(['terrain', 'streets', 'buildings', 'props']);
@@ -302,8 +302,7 @@ export class StreamManager {
     } catch (error) {
       if (resource !== undefined) this.release(resource);
       if (!this.closed && !controller.signal.aborted && this.selection.tasks.has(key))
-        if (globalThis.location?.search.includes('test=1')) console.error(error.stack);
-      this.errors.set(key, String(error?.message || error));
+        this.errors.set(key, String(error?.message || error));
     } finally {
       this.pending.delete(key);
       this.pump();

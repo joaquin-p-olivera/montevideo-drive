@@ -215,3 +215,31 @@ if (process.env.REGIONAL_CATALOG)
       assert.equal(plan.tasks.size, 4 + t.buildingDependencies.length);
     }
   });
+
+test('a rejected fetch on a fast sector change does not poison a later revisit', async () => {
+  const manager = new StreamManager(
+    fixture(),
+    {
+      async load(task, signal) {
+        await tick();
+        signal.throwIfAborted();
+        return task.key;
+      },
+      attach() {},
+      dispose() {},
+    },
+    { radius: 0 }
+  );
+  manager.update(...A);
+  assert.ok(manager.pending.size > 0);
+  manager.update(...B);
+  await settled(manager);
+  assert.ok(manager.metrics.cancelled > 0);
+  assert.deepEqual(manager.snapshot().errors, {});
+  manager.update(...A);
+  await settled(manager);
+  const { loaded, desired, errors } = manager.snapshot();
+  assert.deepEqual(errors, {});
+  assert.deepEqual(loaded.sort(), desired.sort());
+  manager.close();
+});
