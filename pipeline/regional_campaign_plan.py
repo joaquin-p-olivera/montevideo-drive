@@ -56,8 +56,8 @@ def members(group):
     return sorted(tile_id(*cell) for block in group for cell in block)
 
 
-def prepare(request, index, data, districts, catalog, saved):
-    revision = request["baseline"]
+def prospects(request, index, data, districts, catalog, saved):
+    revision = index["worldRevision"]
     initial = territory.build(data, districts, index, revision)
     targets = scope(initial, request["neighborhood"], request["bounds"])
     require(targets, "The selected area does not intersect Montevideo")
@@ -70,6 +70,12 @@ def prepare(request, index, data, districts, catalog, saved):
                 and t["edgeSteps"] is not None}
     candidates = growth.candidates(surveys, catalog, certified)
     rows = {cell: row for cell, row in candidates.items() if row["id"] in eligible}
+    return plan, surveys, certified, rows
+
+
+def prepare(request, index, data, districts, catalog, saved):
+    require(request["baseline"] == index["worldRevision"], "Wrong initial revision")
+    plan, surveys, certified, rows = prospects(request, index, data, districts, catalog, saved)
     groups = batches(rows, certified, request["count"], request["batchSize"])
     selected = [rows[tuple(cell)] for group in groups for block in group for cell in block]
     expansion.check_catalog(data, catalog, selected)
