@@ -102,7 +102,7 @@ export function createNavigator({ pilot, scene, drive, explore }) {
     city,
     ground,
     car,
-    parked: props.cars,
+    parked: pilot.actors.parkedBodies.map(({ x, y, heading }) => [x, y, ground.heightAt(x, y), heading]),
     navigation,
     getMode,
     saved: save.saved,

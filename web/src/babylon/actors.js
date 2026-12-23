@@ -421,6 +421,7 @@ export async function createActors(
   return {
     traffic,
     vehicles: sim.vehicles,
+    parkedBodies: sim.parked?.bodies ?? [],
     finish,
     reset: sim.reset,
     update(dt, player, level = 1, population, observer = player, walker) {

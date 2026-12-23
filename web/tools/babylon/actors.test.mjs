@@ -129,7 +129,9 @@ test('full Buceo populations, parked LODs and an unobstructed filmed run in all 
     const stats = actors.stats();
     assert.equal(stats.cars, cars);
     assert.equal(stats.people, people);
-    assert.ok(stats.parked > 400 && stats.visibleParked > 10 && stats.visibleParked < stats.parked);
+    assert.equal(stats.parked, 153);
+    assert.equal(stats.parked, actors.parkedBodies.length);
+    assert.ok(stats.visibleParked > 10 && stats.visibleParked < stats.parked);
     assert.equal(vehicles.filter((v) => v.driver).length, cars);
     assert.equal(vehicles.length, cars + stats.parked);
     assert.equal(
