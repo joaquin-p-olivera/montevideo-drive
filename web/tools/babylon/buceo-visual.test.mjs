@@ -15,7 +15,19 @@ test('distant geometry follows the wall survey and leaves the collision raster i
   const heights = ground.height.slice();
   const walls = city.arrays.wall_pos.slice();
   const layers = new Map();
-  distantCity(city, ground, (key, mesh) => layers.set(key, mesh));
+  let sheet;
+  distantCity(city, ground, (key, mesh, matrix, tint, map) => {
+    layers.set(key, mesh);
+    if (key === 'distant-city') sheet = map;
+  });
+  assert.equal(sheet.data.length, 128 * 128 * 4);
+  assert.ok(sheet.data.some((v) => v < 100));
+  const uv = layers.get('distant-city').attributes.uv;
+  assert.ok(uv.array.every(Number.isFinite));
+  assert.ok(uv.array.some((v) => v > 1));
+  assert.ok(
+    uv.array.some((v, i) => i % 6 === 0 && v === 0 && uv.array.subarray(i, i + 6).every((n) => n === 0))
+  );
   const shell = layers.get('distant-city').attributes.position;
   assert.ok(shell.count > 0 && shell.count < walls.length / 9);
   const xy = new Set();
