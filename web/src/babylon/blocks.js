@@ -1,3 +1,4 @@
+import { grassTint } from './grass.js';
 import { wheelPose } from '../wheel-contact.js';
 import { streaming } from './streaming.js';
 import { grove } from './grove.js';
@@ -66,7 +67,13 @@ export function templates(scene, instances, texture) {
     const grass = source.name === 'verge-grass';
     if (grass) mesh.alwaysSelectAsActiveMesh = true;
     const matrices = new Float32Array(source.instanceMatrix.array.length);
-    const tint = source.instanceColor && new Float32Array(source.count * 4);
+    if (grass) {
+      mat.twoSidedLighting = true;
+      mat.metallic = 0;
+      mat.roughness = 0.96;
+      mat.metallicF0Factor = 0.28;
+    }
+    const tint = (grass || source.instanceColor) && new Float32Array(matrices.length / 4);
     mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
     if (tint) mesh.thinInstanceSetBuffer('color', tint, 4, false);
     const lod = source.userData.instanceLOD;
@@ -75,6 +82,12 @@ export function templates(scene, instances, texture) {
       let count = 0;
       for (let i = 0; i < source.count; i++) {
         const j = 16 * i;
+        // The source packs nested subsets for three distance bands. Do
+        // not upload all 18,000 slots out to the largest radius.
+        if (grass) {
+          const limit = geo.attributes.grassReach.array[i] + 2;
+          if ((src[j + 12] - x) ** 2 + (src[j + 14] + y) ** 2 > limit * limit) continue;
+        }
         if (lod) {
           const d2 = (src[j + 12] - x) ** 2 + (-src[j + 14] - y) ** 2;
           if (d2 > reach ** 2 || lod.near !== d2 < lod.distance ** 2) continue;
@@ -83,7 +96,9 @@ export function templates(scene, instances, texture) {
         matrices[count * 16 + 12] += 116;
         matrices[count * 16 + 13] -= 15;
         matrices[count * 16 + 14] += 188;
-        if (tint) {
+        if (grass) {
+          grassTint(tint, count * 4, src[j + 12], src[j + 14]);
+        } else if (tint) {
           tint.set(source.instanceColor.array.subarray(i * 3, i * 3 + 3), count * 4);
           tint[count * 4 + 3] = 1;
         }
