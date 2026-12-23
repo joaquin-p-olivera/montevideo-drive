@@ -22,16 +22,3 @@ export async function boot(current, gpu, load, redirect, fail) {
     fail(error);
   }
 }
-
-if (typeof document !== 'undefined') {
-  const entry = document.querySelector('script[data-legacy]');
-  if (entry) {
-    const params = new URLSearchParams(location.search);
-    // Local regression builds also contain the historical camera harness.
-    if (params.has('test') || location.pathname.endsWith('/escena.html') || params.has('riveraLab')) {
-      const script = document.createElement('script');
-      script.src = entry.dataset.legacy;
-      document.body.append(script);
-    } else location.replace(gameURL(location.href, navigator.gpu));
-  }
-}

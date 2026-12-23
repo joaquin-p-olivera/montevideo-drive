@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rivera · Montevideo Drive</title>
+<a href="./babylon.html">Abrir el comparador de Rivera</a>
+<script>
+  const url = new URL('./babylon.html', location.href);
+  url.search = location.search;
+  url.searchParams.set('renderer', navigator.gpu ? 'v2' : 'webgl');
+  url.hash = location.hash;
+  location.replace(url.href);
+</script>
+</html>

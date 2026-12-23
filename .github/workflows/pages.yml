@@ -35,7 +35,7 @@ jobs:
       - name: Publish compressed and individually cached vehicle meshes
         run: node tools/coachwork/pack.mjs ../site
       - name: Stamp build id (cache busting)
-        run: sed -i "s/launch.mjs?v=dev/launch.mjs?v=${GITHUB_SHA::8}/; s/BUILD_ID = \"dev\"/BUILD_ID = \"${GITHUB_SHA::8}\"/; s/\(game\|corredor\|rivera-gpu\).js?v=dev/\1.js?v=${GITHUB_SHA::8}/" ../site/index.html ../site/play.html ../site/corredor.html ../site/rivera-gpu.html
+        run: sed -i "s/launch.mjs?v=dev/launch.mjs?v=${GITHUB_SHA::8}/; s/BUILD_ID = \"dev\"/BUILD_ID = \"${GITHUB_SHA::8}\"/; s/\(game\|corredor\).js?v=dev/\1.js?v=${GITHUB_SHA::8}/" ../site/index.html ../site/play.html ../site/corredor.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

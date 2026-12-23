@@ -154,6 +154,15 @@
 <div id="interaction" class="panel"></div>
 <div id="mapbox" class="panel"><canvas id="minimap" width="200" height="440"></canvas></div>
 <script>window.BUILD_ID = "dev";</script>
-<script type="module" src="./launch.mjs" data-legacy="./app.js?v=dev"></script>
+<script type="module">
+  import { gameURL } from './launch.mjs';
+  // This historical camera harness only runs in local regression builds.
+  const params = new URLSearchParams(location.search);
+  if (params.has('test') || location.pathname.endsWith('/escena.html') || params.has('riveraLab')) {
+    const script = document.createElement('script');
+    script.src = './app.js?v=dev';
+    document.body.append(script);
+  } else location.replace(gameURL(location.href, navigator.gpu));
+</script>
 </body>
 </html>
