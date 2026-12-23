@@ -32,9 +32,9 @@ function shoots(data) {
       const angle = a + (side < 0 ? -0.54 : -0.17);
       const base = point(angle, side < 0 ? 0.74 : 0.7, side < 0 ? h : h - 0.045);
       const fork = point(angle + 0.09 * Math.sin(arm), 0.89, h + 0.022 * side);
-      twig(base, fork, 0.0054);
+      twig(base, fork, 0.0072);
       const leader = point(angle - 0.15, 1.04, h + 0.064);
-      twig(fork, leader, 0.003);
+      twig(fork, leader, 0.0042);
       // Fine side branches split off the outer leader, leaving the
       // interior of the fork open. Only the near prototype pays for them.
       twig(Vector3.Lerp(fork, leader, 0.47), point(angle - 0.27, 1.01, h + 0.041), 0.0021);
@@ -63,6 +63,11 @@ function foliage(data, spray, near) {
     const r = Math.hypot(x, z),
       bud = Math.sin(13 * x + 11 * z + 7 * y);
     const j = 3 * i;
+    // Widen around each branch pivot, inside the surveyed crown envelope.
+    const spread = 1.16 + 0.07 * bud;
+    p[j] = x + (p[j] - x) * spread;
+    p[j + 2] = z + (p[j + 2] - z) * spread;
+    p[j + 1] = y + (p[j + 1] - y) * 1.09;
     p[j] += 0.09 * x * bud;
     p[j + 2] += 0.09 * z * bud;
     p[j + 1] += 0.1 * bud - 0.11 * r * r - 0.27 * (x * (p[j] - x) + z * (p[j + 2] - z));
@@ -71,7 +76,7 @@ function foliage(data, spray, near) {
     // Shield inner sprays without flattening the sunlit perimeter.
     const exposure = Math.min(1, 0.75 * r + 0.65 * tip);
     const sunward = Math.sin(5.2 * x - 3.6 * z + 2.1 * y);
-    const light = 0.34 + 0.48 * tip + 0.55 * exposure + 0.14 * bud + 0.11 * sunward;
+    const light = 0.41 + 0.45 * tip + 0.43 * exposure + 0.11 * bud + 0.11 * sunward;
     // Blend card normals toward the envelope so clustered sprays share a
     // diffuse gradient without losing their folded highlights.
     const envelope = new Vector3(x, y + 0.32, z).normalize();
@@ -85,7 +90,7 @@ function foliage(data, spray, near) {
     const h = y + 0.1 * bud - 0.11 * r * r;
     // Grow along the fork instead of rounding every cluster to the
     // same radius. Keep small gaps between adjacent outer fans.
-    const size = 0.178 + 0.058 * bud + 0.047 * Math.sin(9 * z - 6 * x);
+    const size = 0.202 + 0.05 * bud + 0.047 * Math.sin(9 * z - 6 * x);
     const curl = 0.062 * Math.sin(17 * y - 8 * x + 9 * z);
     const normal = new Vector3(x, h + 0.32, z).normalize();
     // A curved ridge lifts the outer fan, exposing the warm tips. Local
@@ -211,7 +216,7 @@ function finish(source, scene, texture, near) {
     mat.metallicF0Factor = 0.46;
     mat.twoSidedLighting = true;
     // Balance the diffuse tint of both sides of the leaf cards.
-    mat.albedoColor.multiplyInPlace(new Color3(1.26, 1.09, 0.95));
+    mat.albedoColor.multiplyInPlace(new Color3(1.13, 1.04, 1.12));
   }
   if (source.name === 'palm-trunks') mat.albedoTexture.vScale = m.map.repeat.y;
   if (source.name === 'tree-trunks' && near && m.normalMap) {
@@ -262,11 +267,22 @@ function batch(scene, source, texture, near, phase) {
     }
   }
   const split = source.userData.instanceLOD?.distance ?? (palm ? 85 : null);
+  // Source transforms are immutable. Wind updates the prototype itself.
+  // Skip unchanged slots and upload only when the visible set changes.
+  const selected = new Uint32Array(source.count);
+  let previousCount = -1;
   function select(x, y, reach) {
+    let changed = false;
     let count = 0;
     for (let j = 0, i = 0; j < src.length; j += 16, i++) {
       const d2 = (src[j + 12] - x) ** 2 + (src[j + 14] + y) ** 2;
       if (d2 > reach * reach || (split !== null && d2 < split * split !== near)) continue;
+      if (count < previousCount && selected[count] === i) {
+        count++;
+        continue;
+      }
+      changed = true;
+      selected[count] = i;
       const offset = 16 * count;
       matrices.set(asymmetric.subarray(j, j + 16), offset);
       matrices[offset + 12] += 116;
@@ -283,6 +299,8 @@ function batch(scene, source, texture, near, phase) {
       }
       count++;
     }
+    if (!changed && count === previousCount) return count;
+    previousCount = count;
     // Keep Babylon's instance defines when an off-screen batch empties.
     mesh.setEnabled(count > 0);
     mesh.thinInstanceCount = Math.max(1, count);
