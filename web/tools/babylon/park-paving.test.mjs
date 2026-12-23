@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { Ground, decodeCity } from '../../src/data.js';
+import survey from '../../src/babylon/park-walks.json' with { type: 'json' };
+import { roadSampler } from '../../src/wheel-contact.js';
 import { parkPaving } from '../../src/babylon/park-paving.js';
 
 test('Park paths and curbs follow the Buceo DTM without modifying navigation or the street meshes', () => {
@@ -12,7 +14,7 @@ test('Park paths and curbs follow the Buceo DTM without modifying navigation or 
     height = ground.height.slice();
   const layers = new Map();
   parkPaving(ground, (name, g) => layers.set(name, g));
-  assert.deepEqual([...layers.keys()], ['sidewalk', 'curb']);
+  assert.deepEqual([...layers.keys()], ['sidewalk', 'ground', 'curb']);
   assert.deepEqual(ground.height, height);
   assert.deepEqual(ground.flags, flags);
   const top = layers.get('sidewalk');
@@ -20,7 +22,7 @@ test('Park paths and curbs follow the Buceo DTM without modifying navigation or 
   const lookup = new Map();
   for (let i = 0; i < p.length; i += 3) {
     const [x, z, y] = p.subarray(i, i + 3);
-    assert.ok(Math.abs(z - ground.heightAt(x, -y) - 0.15) < 0.001);
+    assert.ok(Math.abs(z - ground.heightAt(x, -y) - 0.125) < 0.001);
     lookup.set(x + ',' + y, z);
   }
   const checks = [
@@ -47,6 +49,22 @@ test('Park paths and curbs follow the Buceo DTM without modifying navigation or 
   assert.ok(total > 6600 && total < 6650);
   assert.ok(totals.slice(0, 4).every((v) => v > 90));
   assert.equal(totals[4], 0);
+  const slope = layers.get('ground').attributes.position.array;
+  const road = roadSampler(city.arrays);
+  let contacts = 0;
+  for (let i = 0; i < slope.length; i += 3) {
+    const x = slope[i],
+      y = -slope[i + 2];
+    assert.equal(road(x, y), undefined, 'turf must stop at the road edge');
+    const rise = slope[i + 1] - ground.heightAt(x, y);
+    const d = survey.shoulders.distance[i / 3];
+    if (d < 3) {
+      assert.ok(Math.abs(0.125 - rise - 0.02) < 0.001);
+      contacts++;
+    }
+    if (d >= 220) assert.ok(rise < -0.015);
+  }
+  assert.ok(contacts > 1000);
   const side = layers.get('curb').attributes.position.array;
   for (let i = 0; i < side.length; i += 6) {
     assert.equal(lookup.get(side[i] + ',' + side[i + 2]), side[i + 1]);

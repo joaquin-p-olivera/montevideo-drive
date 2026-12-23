@@ -43,6 +43,8 @@ PATHS = [
     (1.65, [(590,135),(604,126)]),
     (1.65, [(582,121),(570,93)]),
     (2.7, [(5,121),(30,103),(68,83),(102,63),(117,56),(103,40),(94,27),(92,51),(97,68)]),
+    # Seaward landing and switchback behind the Pereyra roundabout.
+    (2.8, [(355,289),(370,281),(388,270),(402,263)]),
     (2.1, [(115,139),(151,191),(188,250),(221,306)]),
     (2.0, [(342,279),(352,272),(380,250),(395,245)]),
 ]
@@ -114,6 +116,27 @@ def supplement(road, walk):
     return patch
 
 
+def shoulders(patch, road, walk):
+    # Tie the grass to the back of the curb. Keep the road side free even
+    # along the narrow island rims. The small inset hides rounding cracks.
+    blocked = road.buffer(.105).union(walk)
+    apron = patch.buffer(2.2, quad_segs=3).difference(patch.buffer(-.035, quad_segs=2))
+    apron = apron.difference(blocked).intersection(sh.box(-550,-500,550,500))
+    apron = sh.set_precision(apron.simplify(.018), .01)
+    apron = sh.union_all([p for p in sh.get_parts(apron) if p.area > .05])
+    mesh = encode(apron)
+    del mesh["rings"]
+    xy = np.array(mesh["xy"]).reshape(-1, 2) / 100
+    tree = sh.STRtree(sh.get_parts(patch))
+    pairs, distance = tree.query_nearest(sh.points(xy), return_distance=True, all_matches=False)
+    # query_nearest returns index pairs. Store a centimetre distance in
+    # vertex order even when GEOS traverses the components out of order.
+    fade = np.zeros(len(xy), dtype=int)
+    fade[pairs[0]] = np.rint(distance * 100).astype(int)
+    mesh["distance"] = fade.tolist()
+    return mesh
+
+
 def encode(patch):
     # Share vertices at centimetre precision. Edges keep their cyclic order
     # for the curb walls. No physical collision data is modified.
@@ -136,7 +159,9 @@ def encode(patch):
 
 
 if __name__ == "__main__":
-    patch = supplement(*decode())
+    road, walk = decode()
+    patch = supplement(road, walk)
     mesh = encode(patch)
+    mesh["shoulders"] = shoulders(patch, road, walk)
     OUTPUT.write_text(json.dumps(mesh, separators=(",", ":"))+"\n")
     print("Added", round(patch.area), "m2,", len(mesh["indices"])//3, "triangles")

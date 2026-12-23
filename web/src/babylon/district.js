@@ -1,4 +1,4 @@
-import { parkPaving } from './park-paving.js';
+import { parkPaving, pereyraTiles } from './park-paving.js';
 import { installDisplay } from './facade-atlas.js';
 import { streetMask } from './exposure.js';
 import { parcelColors } from './yards.js';
@@ -257,8 +257,10 @@ function cityLayers(city, ground, add, enhanced, pilot) {
       continue;
     }
     if (pilot?.integral && kind === 'sidewalk' && city.rambla?.walk) {
-      for (const [name, part] of promenade(g, city.rambla, pilot.pathRange))
+      for (const [name, part] of promenade(g, city.rambla, pilot.pathRange)) {
+        if (name === 'sidewalk') pereyraTiles(part);
         add(name, part, id, white, null, 0, name === 'sidewalk' ? 1.85 : 0);
+      }
       continue;
     }
     add(
