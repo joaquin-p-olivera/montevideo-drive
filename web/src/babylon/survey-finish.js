@@ -1,3 +1,4 @@
+import { channel } from './surface-data.js';
 import { PLASTER, BRICK, TIMBER, METAL, STONE, SHUTTER, SLIP_TILE, CORRUGATED } from '../exterior.js';
 
 const surfaces = new Map([
@@ -87,7 +88,8 @@ export function relief(kind, size = 256) {
   if (!profile) return null;
   const height = new Float32Array(size * size);
   const color = new Uint8Array(size * size * 4),
-    normal = new Uint8Array(color.length);
+    normal = new Uint8Array(color.length),
+    orm = new Uint8Array(color.length);
   for (let i = 0; i < height.length; i++) {
     const x = i % size,
       y = Math.floor(i / size);
@@ -101,9 +103,46 @@ export function relief(kind, size = 256) {
       y = Math.floor(i / size);
     const a = sample(x - 1, y) - sample(x + 1, y),
       b = sample(x, y - 1) - sample(x, y + 1);
+    // Pits accumulate grime. The ridges of folded sheet metal stay smoother
+    // than the recessed paint, and bare joint lines stay nonmetallic.
+    const metal = kind === 'roller' || kind === 'ribs';
+    const pit = Math.max(0, Math.min(1, (0.92 - height[i]) * 2));
+    const tooth = Math.min(1, Math.hypot(a, b) * 2);
+    const rough = metal ? 0.43 + 0.22 * pit + 0.08 * tooth : 0.73 + 0.15 * pit + 0.09 * tooth;
+    orm.set(
+      [251 - 65 * pit - 29 * tooth, Math.round(255 * rough), metal ? Math.round(102 * (1 - pit)) : 0, 255],
+      4 * i
+    );
     const scale = 127 / Math.hypot(a, b, 1);
     normal.set([128 + scale * a, 128 + scale * b, 128 + scale, 255], i * 4);
   }
   const image = (data) => ({ data, width: size, height: size });
-  return { albedo: image(color), normal: image(normal) };
+  return { albedo: image(color), normal: image(normal), orm: image(orm) };
+}
+
+// Use the actual slab overlap recorded by the survey, in facade metres.
+// Bake soft occlusion into the existing corner colors, without extra draws.
+export function shelterTint(g, m, i) {
+  const { position, normal, finishData, shelter } = g.attributes;
+  const reach = shelter?.getW(i);
+  if (!reach) return g;
+  const e = m.elements,
+    w = Math.hypot(e[0], e[2]),
+    h = e[5];
+  const tint = new Float32Array(position.count * 3).fill(1);
+  for (let k = 0; k < position.count; k++) {
+    if (Math.abs(normal.getZ(k)) < 0.9) continue;
+    const u = position.getX(k),
+      v = position.getY(k);
+    const horizontal = finishData.getY(i) + w * (u + 0.5);
+    const below = shelter.getZ(i) - (finishData.getZ(i) + h * (v + 0.5) + e[1] * u);
+    if (below < -0.06) continue;
+    const outside = Math.abs(horizontal - shelter.getX(i)) - shelter.getY(i);
+    const edge = 0.055 + 0.22 * Math.max(0, below);
+    const shade =
+      Math.min(1, Math.max(0, 0.5 - outside / (2 * edge))) *
+      Math.max(0, 1 - Math.max(0, below) / (1.36 * reach + 0.16));
+    tint.set([1 - 0.39 * shade, 1 - 0.36 * shade, 1 - 0.3 * shade], 3 * k);
+  }
+  return { index: g.index, attributes: { ...g.attributes, color: channel(tint, 3) } };
 }

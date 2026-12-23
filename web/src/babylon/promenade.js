@@ -1,9 +1,9 @@
 import { channel, triangles } from './surface-data.js';
-import { ramblaMask, streetAlignedUV } from '../world.js';
+import { curbStations, ramblaMask, streetAlignedUV } from '../world.js';
 
 // Split only the render copy. beachAccess appends its path to the IM
 // sidewalk before solanoWalk can append other, unrelated pavement.
-export function promenade(g, rambla, [start, end]) {
+export function promenade(g, rambla, [start, end], curbs) {
   const pos = g.attributes.position,
     idx = g.index.array;
   const bounds = [Infinity, Infinity, -Infinity, -Infinity];
@@ -38,11 +38,23 @@ export function promenade(g, rambla, [start, end]) {
   const mask = ramblaMask(points, rambla),
     walk = [];
   for (let i = 0; i < near.length; i += 3) (mask[i] ? walk : city).push(near[i], near[i + 1], near[i + 2]);
+  // Use the unsplit source indices so granite and ordinary concrete have
+  // the same station at the boundary. Vertical v covers a 15 cm curb face.
+  let curbUV;
+  if (curbs) {
+    const station = curbStations(curbs, idx);
+    const data = new Float32Array(pos.count * 2);
+    idx.forEach((i, k) => {
+      data[2 * i] = station[k] / 1.8;
+      data[2 * i + 1] = i % 4 < 2 ? 0 : 1 / 12;
+    });
+    curbUV = channel(data, 2);
+  }
   const output = [
     [
       'sidewalk',
       {
-        attributes: { position: pos, normal: g.attributes.normal },
+        attributes: { position: pos, normal: g.attributes.normal, uv: curbUV },
         index: channel(Uint32Array.from(city), 1),
       },
     ],
@@ -63,7 +75,9 @@ export function promenade(g, rambla, [start, end]) {
       return out;
     };
     const xyz = expand(pos);
-    const uv = streetAlignedUV(xyz, { near: () => 0 }, 2.4, new Uint8Array(list.length).fill(1), rambla.edge);
+    const uv = curbUV
+      ? Float32Array.from({ length: 2 * list.length }, (_, i) => curbUV.array[2 * list[i >> 1] + (i % 2)])
+      : streetAlignedUV(xyz, { near: () => 0 }, 2.4, new Uint8Array(list.length).fill(1), rambla.edge);
     output.push([kind, triangles(xyz, null, null, uv, expand(g.attributes.normal))]);
   }
   return output;

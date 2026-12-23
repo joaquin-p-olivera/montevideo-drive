@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { Mesh, Scene, NullEngine } from '@babylonjs/core';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createDrive } from '../../src/babylon/drive.js';
 import { profiles } from '../../src/babylon/profiles.js';
 import { route } from '../../src/babylon/stress.js';
@@ -17,11 +16,13 @@ const asset = async (name) => JSON.parse(await file('assets/' + name + '.json'))
 
 async function district(t, integral = false) {
   const loaded = [];
-  t.mock.method(GLTFLoader.prototype, 'loadAsync', async function (path) {
+  // Stub only transport so a failed native decode or a fallback cannot
+  // silently turn this into a test of the procedural models.
+  const warnings = t.mock.method(console, 'warn', () => {});
+  t.mock.method(globalThis, 'fetch', async (path) => {
     const bytes = await file(path);
-    const gltf = await this.parseAsync(Uint8Array.from(bytes).buffer, '');
     loaded.push(path);
-    return gltf;
+    return new Response(bytes);
   });
   const engine = new NullEngine();
   t.after(() => engine.dispose());
@@ -35,7 +36,8 @@ async function district(t, integral = false) {
   // Inspect the live upload buffer instead, just as the backend does.
   const instanceBuffers = t.mock.method(Mesh.prototype, 'thinInstanceSetBuffer');
   const actors = await createActors(scene, city, ground, props, lights, integral);
-  assert.equal(loaded.length, 6);
+  assert.equal(new Set(loaded).size, 6);
+  assert.ok(!warnings.mock.calls.some((c) => c.arguments[0] === 'Using lower detail vehicle'));
   return { scene, city, ground, actors, lights, instanceBuffers };
 }
 

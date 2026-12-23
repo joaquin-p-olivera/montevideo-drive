@@ -1,23 +1,97 @@
-import * as T from 'three';
-import { surfaces } from '../rivera-lab/surfaces.js';
+import { retailStrips } from '../rivera-lab/strips.js';
+import { paint, triangles } from './surface-data.js';
 import { displayBays } from '../rivera-lab/display.js';
 
-// Use the existing surveyed canopy, revised jambs, joints and sills.
-// These meshes are local to the commercial corner, not world-space.
+// Four independent corners per face keep joints, normals and metre UVs crisp.
+function unit(box) {
+  const pos = [],
+    indices = [],
+    uv = [];
+  for (const [axis, sign] of box
+    ? [
+        [0, 1],
+        [0, -1],
+        [1, 1],
+        [1, -1],
+        [2, 1],
+        [2, -1],
+      ]
+    : [[2, 1]]) {
+    const start = pos.length / 3;
+    for (const [u, v] of [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ]) {
+      const point = [0, 0, 0];
+      point[axis] = box ? sign * 0.5 : 0;
+      point[axis === 0 ? 2 : 0] = (u - 0.5) * (axis === 0 ? -sign : axis === 2 ? sign : 1);
+      point[axis === 1 ? 2 : 1] = (v - 0.5) * (axis === 1 ? -sign : 1);
+      pos.push(...point);
+      uv.push(u, v);
+    }
+    indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
+  }
+  return triangles(pos, indices, null, uv);
+}
+const pane = unit(false),
+  box = unit(true);
+function place([x, y, z], angle, u, v, out, w, h, d = 1, turn = 0) {
+  const a = Math.cos(angle),
+    b = Math.sin(angle),
+    c = Math.cos(angle + turn),
+    s = Math.sin(angle + turn);
+  return {
+    elements: [
+      w * c,
+      0,
+      -w * s,
+      0,
+      0,
+      h,
+      0,
+      0,
+      d * s,
+      0,
+      d * c,
+      0,
+      x + a * u + b * out,
+      y + v,
+      z - b * u + a * out,
+      1,
+    ],
+  };
+}
 export function retail(parts, add) {
-  const shop = parts.find((m) => m.userData.shopOpenings);
-  const frame = new T.Group();
-  surfaces(frame, shop);
-  frame.updateMatrixWorld(true);
-  frame.traverse((node) => {
-    if (!node.isMesh) return;
-    const mat = node.material;
-    const kind = mat.roughnessMap ? 'plinth' : mat.map ? 'lime' : mat.metalness > 0.5 ? 'flashing' : 'trim';
-    add(kind, node.geometry, node.matrixWorld, mat.color);
-  });
+  const openings = parts.find((m) => m.userData.shopOpenings).userData.shopOpenings;
+  const anchor = openings[displayBays(openings).indexOf(true)];
+  if (!anchor) throw Error('Missing Solano display datum');
+  const origin = [
+    -33.72234 - 0.59271852 * 94 - 0.80540968 * 29,
+    anchor.position[1] - 1.65,
+    -116.12997 - 0.80540968 * 94 + 0.59271852 * 29,
+  ];
+  const angle = Math.atan2(0.59271852, 0.80540968);
+  const colors = {
+    plinth: paint(0x989895),
+    lime: { r: 0.53 / 0.171, g: 0.52 / 0.102, b: 0.48 / 0.041 },
+    flashing: paint(0x59616b),
+    trim: paint(0x27282b),
+  };
+  const g = unit(true);
+  retailStrips(
+    (side, kind, x, y, z, w, h, d) => {
+      const m = place(origin, angle, side ? 18 + z : x, y, side ? x : -z, w, h, d, side ? -Math.PI / 2 : 0);
+      const uv = box.attributes.uv;
+      for (let i = 0; i < uv.count; i++)
+        g.attributes.uv.setXY(i, (x + w * uv.getX(i)) / 1.8, (y + h * uv.getY(i)) / 1.8);
+      add(kind, g, m, colors[kind]);
+    },
+    { render: 'lime', concrete: 'plinth', alloy: 'flashing', trim: 'trim' }
+  );
   gridoSign(parts, add);
 }
-
 export function gridoSign(parts, add) {
   // The round sign has two painted faces and an unprinted metal rim.
   for (const mesh of parts.filter((m) => m.name === 'Grido disc' || m.name === 'Grido arm')) {
@@ -39,16 +113,14 @@ export function gridoSign(parts, add) {
 // Keep the backing and build the layered display outward to the frame.
 export function shopLayers(openings, add) {
   const shelves = displayBays(openings);
-  const pane = new T.PlaneGeometry(1, 1);
-  const box = new T.BoxGeometry();
+
   openings.forEach(({ position, angle, width: w, height: h, display }, i) => {
     const [x, , z] = position;
     if ((x + 110) ** 2 + (z + 187) ** 2 > 35 ** 2) return;
-    const frame = new T.Matrix4().makeRotationY(angle).setPosition(...position);
+
     function part(kind, color, u, y, out, a, b, d) {
       const g = d ? box : pane;
-      const local = new T.Matrix4().makeScale(a, b, d || 1).setPosition(u, y, out);
-      add(kind, g, frame.clone().multiply(local), new T.Color(color));
+      add(kind, g, place(position, angle, u, y, out, a, b, d), paint(color));
     }
     part('shop-glass', 0x586f7c, 0, 0, 0.062, w - 0.015, h - 0.015);
     for (const side of [-1, 1]) {

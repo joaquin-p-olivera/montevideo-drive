@@ -108,14 +108,16 @@ def paired_route(root, keys, write):
     return frame
 
 
-def film(root, output, track, paired=False, desktop=False):
+def film(root, output, track, paired=False, desktop=False, triple=False):
     with writer(output/('Buceo-'+track+'-720p.mp4')) as write:
         for key in TRACKS[track] + (list(HOMES) if desktop and track == "centro" else []):
-            paths = sources(root, key, paired=desktop)
+            paths = sources(root, key, paired=desktop and not triple)
             frames = [picture(p.with_suffix('.jpg'), FULL) for p in paths]
             if desktop:
-                frames.insert(0, None)
-                for name, path in zip(ENGINES[1:], paths):
+                if not triple:
+                    frames.insert(0, None)
+                engines = ENGINES if triple else ENGINES[1:]
+                for name, path in zip(engines, paths, strict=True):
                     folder = output/'stills'/name
                     folder.mkdir(parents=True, exist_ok=True)
                     for suffix in ('.jpg', '.json'):
@@ -145,17 +147,26 @@ if __name__ == '__main__':
                         help='Use synchronized Babylon travel and keep all three fixed references')
     parser.add_argument('--desktop-only', action='store_true',
                         help='Package matched WebGPU base and head captures without a WebGL baseline')
+    parser.add_argument('--triple', action='store_true',
+                        help='Prepend the matched legacy WebGL reference to the WebGPU wipes')
     args = parser.parse_args()
+    if args.triple and not args.desktop_only:
+        parser.error('--triple requires --desktop-only')
     args.output.mkdir(exist_ok=True, parents=True)
     if args.desktop_only:
         if args.only and args.only not in TRACKS:
             parser.error('--desktop-only requires a route or both routes')
         for track in TRACKS:
             if not args.only or args.only == track:
-                film(args.root, args.output, track, paired=True, desktop=True)
+                film(args.root, args.output, track, paired=True, desktop=True, triple=args.triple)
         if not args.only:
             audit(args.output/'stills')
-            for key in ('cloudy', 'cloudy-msaa'):
+            if args.triple:
+                template = Path(__file__).with_name('migration.html').read_text()
+                rows = [[title(key), *(f'{version}/{key}.jpg' for version in ('before','after','three'))]
+                        for key in [*VIEWS, *HOMES]]
+                (args.output/'stills/index.html').write_text(template.replace('SCENES_HERE', json.dumps(rows)))
+            for key in ('cloudy', 'cloudy-msaa', 'rain'):
                 path = args.root/'after'/'babylon'/key
                 if path.with_suffix('.jpg').exists():
                     picture(path.with_suffix('.jpg'), FULL)

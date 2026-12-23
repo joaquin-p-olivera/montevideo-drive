@@ -1,6 +1,6 @@
 import { streetMask } from './exposure.js';
 import { parcelColors } from './yards.js';
-import { panelUV } from './survey-finish.js';
+import { panelUV, shelterTint } from './survey-finish.js';
 import { promenade } from './promenade.js';
 import { loadCore } from './sectors.js';
 import { mappedFronts } from './mapped-fronts.js';
@@ -13,14 +13,14 @@ import { sedan } from './sedan.js';
 // CPU adapter for the current survey. No renderer is created here. Both
 // backends receive the same right-handed, metre-based triangle streams.
 import * as T from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { assetBytes } from './asset-streams.js';
 import { decodeCity, Ground } from '../data.js';
 import { buildPalms } from '../palms.js';
 import { gradeVerge, solanoDetails, riveraPalms, verdiWalls } from '../solano.js';
 import { solanoWalk } from '../solano-walk.js';
 import { flattenSetbacks } from '../ground-repair.js';
 import { roadSampler, wheelPose } from '../wheel-contact.js';
-import { unpackCar } from '../coachwork.js';
+import { playerModel } from './vehicle-streams.js';
 import { buildCables, buildFurniture } from '../furniture.js';
 import { TrafficLights } from '../traffic.js';
 import { buildContainers, buildLamps, buildTrees, pruneTrees } from '../props.js';
@@ -219,8 +219,8 @@ function cityLayers(city, ground, add, enhanced, pilot, yards) {
     if (pilot?.integral && kind === 'curb' && city.rambla?.walk) {
       // Select the same granite curb faces as WebGL without tinting the
       // opposite sidewalk or splitting the entire district into flat faces.
-      for (const [name, part] of promenade(g, city.rambla, [0, 0]))
-        add(kind, part, id, name === 'promenade' ? new T.Color(0.95, 0.62, 0.55) : white, null, 0, 3);
+      for (const [name, part] of promenade(g, city.rambla, [0, 0], a.curb_pos))
+        add(kind, part, id, name === 'promenade' ? new T.Color(0.95, 0.62, 0.55) : white);
       continue;
     }
     if (pilot?.integral && kind === 'sidewalk' && city.rambla?.walk) {
@@ -317,7 +317,7 @@ export function survey(parts, add, enhanced, pilot) {
       if (mesh.instanceColor) mesh.getColorAt(i, tint);
       const finish = g.attributes.finishData?.getX(i);
       if (panel) {
-        add(panelUV(panel, m, i, g.attributes.uv) ?? category, panel, m, tint);
+        add(panelUV(panel, m, i, g.attributes.uv) ?? category, shelterTint(panel, m, i), m, tint);
         continue;
       }
       if (pilot?.integral && g.attributes.roomLight) {
@@ -380,8 +380,8 @@ function contactMask({ contact, axles }) {
 
 async function car(add, ground, enhanced, pilot) {
   const shape = vehicleShape(pilot?.vehicle);
-  const gltf = await new GLTFLoader().loadAsync('./models/buceo/' + shape + '-player.glb');
-  const model = unpackCar(gltf.scene, shape, !!pilot);
+  const bytes = await assetBytes('./models/buceo/' + shape + '-player.glb');
+  const model = playerModel(bytes, shape, !!pilot);
   const [dx, , dz] = roadPoint(2, 1.65, 0);
   const x = origin[0] + dx,
     y = -origin[2] - dz;

@@ -1,6 +1,6 @@
 // Inferred windows may fill an otherwise blank facade, but cannot take
 // precedence over an exported entrance, garage or panel.
-import * as T from 'three';
+import { channel } from './surface-data.js';
 import { buildBuildingDetails } from '../bdetails.js';
 import { buildHouses } from '../houses.js';
 import { pruneSolanoHouses, verdiDetails } from '../solano.js';
@@ -44,32 +44,33 @@ function batches(mesh, add) {
   }
   // Keep the clipped boundary profile. Do not expand the individual
   // leaf sprays into static per-vertex buffers for the whole district.
-  const matrix = new T.Matrix4(),
-    tint = new T.Color();
+
   const kind = mat.roughness < 0.15 ? 'window' : mat.metalness > 0.1 ? 'metal' : 'paint';
   const { wood, color } = g.attributes;
   const variants = new Map();
   for (let i = 0; i < mesh.count; i++) {
-    mesh.getMatrixAt(i, matrix);
-    if (mesh.instanceColor) mesh.getColorAt(i, tint);
-    else tint.copy(mat.color);
+    const matrix = { elements: mesh.instanceMatrix.array.subarray(16 * i, 16 * i + 16) };
+    const rgb = mesh.instanceColor;
+    const tint = rgb ? { r: rgb.getX(i), g: rgb.getY(i), b: rgb.getZ(i) } : mat.color;
     if (!wood) {
       add(kind, g, matrix, tint);
       continue;
     }
     // Only the door leaf receives the wood stain. Reuse one tinted
     // geometry per paint colour, leaving trim, hinges and pulls intact.
-    const key = tint.getHex();
+    const key = [tint.r, tint.g, tint.b].join();
     if (!variants.has(key)) {
-      const variant = g.clone();
+      const data = color.array.slice();
       for (let j = 0; j < wood.count; j++)
-        if (wood.getX(j))
-          variant.attributes.color.setXYZ(
-            j,
-            color.getX(j) * tint.r,
-            color.getY(j) * tint.g,
-            color.getZ(j) * tint.b
-          );
+        if (wood.getX(j)) {
+          data[j * color.itemSize] *= tint.r;
+          data[j * color.itemSize + 1] *= tint.g;
+          data[j * color.itemSize + 2] *= tint.b;
+        }
+      const variant = {
+        index: g.index,
+        attributes: { ...g.attributes, color: channel(data, color.itemSize) },
+      };
       variants.set(key, variant);
     }
     add(kind, variants.get(key), matrix);

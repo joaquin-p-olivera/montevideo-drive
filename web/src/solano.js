@@ -500,7 +500,7 @@ export function matchedElevations(city) {
   return { rows, matches };
 }
 
-export function solanoDetails(city, ground, night = { value: 0 }) {
+export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
   const openings = [];
   const joinery = new Joinery();
   const profiles = [],
@@ -617,6 +617,8 @@ export function solanoDetails(city, ground, night = { value: 0 }) {
         base + bottom + h / 2,
         -y - dy * u - side * dx * depth
       );
+      // Optional test provenance. Do not allocate an ID stream at runtime.
+      auditOwners?.set(matrix, id);
       if (finish === PROFILE) profiles.push([matrix, color]);
       else if (finish === ROUND) columns.push([matrix, color]);
       else if (finish === RAIL) rails.push([matrix, color]);
@@ -723,6 +725,11 @@ export function solanoDetails(city, ground, night = { value: 0 }) {
       mesh.setMatrixAt(i, matrix);
       mesh.setColorAt(i, new THREE.Color(color));
     });
+    if (auditOwners)
+      auditOwners.set(
+        mesh,
+        items.map(([matrix]) => auditOwners.get(matrix))
+      );
     mesh.userData.solanoAnchors = anchors;
     mesh.userData.riveraSegments = segments;
     mesh.userData.blockSegments = blockSegments;

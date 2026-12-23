@@ -25,17 +25,19 @@ export function finishFacade(mat, kind, texture, image) {
     mat.albedoTexture = texture(finish.albedo);
     mat.bumpTexture = texture(finish.normal);
     mat.bumpTexture.gammaSpace = false;
-    mat.roughness = 0.78;
-    if (kind === 'roller' || kind === 'ribs') {
-      mat.metallic = 0.37;
-      mat.roughness = kind === 'roller' ? 0.46 : 0.54;
-    }
+    mat.metallicTexture = texture(finish.orm);
+    mat.metallicTexture.gammaSpace = false;
+    mat.useRoughnessFromMetallicTextureAlpha = false;
+    mat.useRoughnessFromMetallicTextureGreen = true;
+    mat.useMetallnessFromMetallicTextureBlue = true;
+    mat.useAmbientOcclusionFromMetallicTextureRed = true;
+    mat.metallic = mat.roughness = 1;
     return;
   }
   if (kind === 'balcony-rail' || kind === 'shelter-pane') {
-    mat.roughness = 0.13;
+    mat.roughness = 0.105;
     mat.metallic = 0.18;
-    mat.alpha = kind === 'balcony-rail' ? 0.47 : 0.28;
+    mat.alpha = kind === 'balcony-rail' ? 0.39 : 0.28;
     mat.needDepthPrePass = true;
   } else if (kind === 'gate-bars') {
     mat.albedoTexture.hasAlpha = true;

@@ -9,7 +9,7 @@ import { Mesh, VertexData, PBRMaterial } from '@babylonjs/core';
 import { parking } from './parking.js';
 import { Traffic } from '../traffic.js';
 import { Pedestrians } from '../pedestrians.js';
-import { loadCoachwork } from '../coachwork.js';
+import { streetModels } from './vehicle-streams.js';
 import { buildCarModel } from '../carmodels.js';
 import { roadSampler } from '../wheel-contact.js';
 import { vehicleContact } from '../vehicle-contact.mjs';
@@ -235,14 +235,15 @@ function batch(scene, name, data, source, colors, radius, integral, parked, clos
     mat.roughness = 0.3;
     if (close) {
       mat.clearCoat.isEnabled = true;
-      mat.clearCoat.intensity = 0.73;
-      mat.clearCoat.roughness = 0.15;
+      mat.clearCoat.intensity = 0.88;
+      mat.clearCoat.indexOfRefraction = 1.5;
+      mat.clearCoat.roughness = 0.115;
     }
   }
   if (integral && name === 'glass') {
-    mat.metallic = 0.36;
-    mat.roughness = 0.175;
-    mat.environmentIntensity = 0.76;
+    mat.metallic = 0.18;
+    mat.roughness = close ? 0.115 : 0.175;
+    mat.environmentIntensity = close ? 0.91 : 0.76;
   }
   mat.unlit = name === 'lamp' || name === 'contact';
   mesh.receiveShadows = !mat.unlit;
@@ -331,7 +332,7 @@ export async function createActors(
     preparePlates(plates);
     finish.atlas = texture(plates.map.image);
   }
-  const loaded = await loadCoachwork('./models', null, 'v3');
+  const loaded = await streetModels();
   // Keep the reference camera run on its original fleet. Each active type
   // needs both batches for the moving and parked instance streams.
   const types = ['sedan', 'suv', 'hatch'];

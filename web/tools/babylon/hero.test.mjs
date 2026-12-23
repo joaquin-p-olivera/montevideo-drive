@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { assetStreams } from '../../src/babylon/asset-streams.js';
 import { NullEngine, Scene, Mesh } from '@babylonjs/core';
 import { CAR_TYPES, carContact } from '../../src/carmodels.js';
 import { rig } from '../../src/babylon/blocks.js';
@@ -9,10 +9,7 @@ import { assembleHero } from '../../src/babylon/hero.js';
 
 test('GT sedan fits the existing axles, casts and steers without extra v3 shells', async () => {
   const data = await readFile(new URL('../../public/models/hero-sedan.glb', import.meta.url));
-  const { scene: model } = await new GLTFLoader().parseAsync(
-    data.buffer.slice(data.byteOffset, data.byteOffset + data.length),
-    ''
-  );
+  const { parts: model } = assetStreams(data.buffer.slice(data.byteOffset, data.byteOffset + data.length));
   const engine = new NullEngine(),
     scene = new Scene(engine);
   try {

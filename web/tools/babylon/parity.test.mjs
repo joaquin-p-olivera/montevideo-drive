@@ -5,7 +5,10 @@ import { templates, vehicleRotation } from '../../src/babylon/blocks.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4 } from 'three';
-import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { panelModel, panelStreams } from '../../src/babylon/mapped-fronts.js';
+import { matchedElevations } from '../../src/solano.js';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { decodeCity, Ground } from '../../src/data.js';
 import { solanoDetails, gradeVerge } from '../../src/solano.js';
 import { flattenSetbacks } from '../../src/ground-repair.js';
@@ -34,7 +37,7 @@ function canvas(t) {
 
 // Check each input separately so equal counts cannot hide a lost instance
 // behind a duplicate on a different lot. Compare before tile rebasing.
-test('survey adapter preserves individual transforms, vertices and triangle counts', (t) => {
+test('survey adapter preserves individual transforms, vertices and triangle counts', async (t) => {
   canvas(t);
   globalThis.HTMLCanvasElement = class {};
   t.after(() => delete globalThis.HTMLCanvasElement);
@@ -42,7 +45,12 @@ test('survey adapter preserves individual transforms, vertices and triangle coun
   const city = decodeCity(JSON.parse(file('city.json')), file('city.b64.txt'));
   const props = JSON.parse(file('props.json'));
   const ground = new Ground(city);
-  const details = solanoDetails(city, ground);
+  const owners = new WeakMap();
+  const details = solanoDetails(city, ground, undefined, owners);
+  const designs = new Map(
+    matchedElevations(city).rows.map(([id]) => [id, { source: 'survey', instances: 0, materials: {} }])
+  );
+  const finishes = ['paint', 'plaster', 'brick', 'boards', 'metal', 'fieldstone', 'roller', 'slips', 'ribs'];
   flattenSetbacks(city, ground);
   gradeVerge(details, ground);
   const meshes = [
@@ -64,10 +72,44 @@ test('survey adapter preserves individual transforms, vertices and triangle coun
       continue;
     const source = mesh.geometry;
     const matrices = [];
+    const ids = owners.get(mesh);
+    const corner = mesh.parent?.name === 'Rambla 1008';
+    if (corner && !designs.has(1008)) designs.set(1008, { source: 'corner', instances: 0, materials: {} });
     let triangles = 0;
     survey(
       [mesh],
-      (kind, g, m) => {
+      (kind, g, m, tint) => {
+        const i = matrices.length;
+        const id = corner ? 1008 : ids?.[i];
+        if (id != null) {
+          const row = designs.get(id);
+          assert.ok(row, 'Missing owner ' + id);
+          const { finishData, exposedGlass, roomLight } = source.attributes;
+          if (finishData) assert.equal(kind, finishes[finishData.getX(i)], 'Finish on ' + id);
+          if (exposedGlass) {
+            const level = roomLight.getX(i);
+            assert.equal(
+              kind,
+              exposedGlass.getX(i)
+                ? 'balcony-rail'
+                : level > 0.92
+                  ? 'cool-room'
+                  : level > 0
+                    ? 'warm-room'
+                    : 'window',
+              'Glazing on ' + id
+            );
+          }
+          const rgb = mesh.instanceColor;
+          if (rgb)
+            assert.deepEqual(
+              [tint.r, tint.g, tint.b],
+              [rgb.getX(i), rgb.getY(i), rgb.getZ(i)],
+              'Tint on ' + id
+            );
+          row.instances++;
+          row.materials[kind] = (row.materials[kind] ?? 0) + 1;
+        }
         assert.deepEqual(g.attributes.position.array, source.attributes.position.array, mesh.name);
         triangles += (g.index?.count ?? g.attributes.position.count) / 3;
         if (kind !== 'display') matrices.push(m.clone());
@@ -88,6 +130,34 @@ test('survey adapter preserves individual transforms, vertices and triangle coun
   }
   t.diagnostic(count + ' individual survey transforms checked');
   assert.ok(count > 2000);
+  for (const [id, row] of designs) assert.ok(row.instances > 0, 'Missing instances for ' + id);
+  const bytes = gunzipSync(readFileSync(new URL('../../public/assets/panels.bin', import.meta.url)));
+  const model = await panelModel(Uint8Array.from(bytes).buffer, async (blob) => ({ size: blob.size }));
+  const { streams, doors } = panelStreams(model, city, props.bdetails);
+  const offsets = model.parts.map(() => 0);
+  for (const { building, near, door } of model.panels) {
+    assert.ok(!designs.has(building), 'Conflicting panel ' + building);
+    const row = { source: 'panel', triangles: 0, materials: {}, entry: door };
+    if (door !== null) assert.ok(doors.has(props.bdetails.doors[door]));
+    for (const { primitive: k, firstTriangle, count } of near) {
+      const [kind, geometry] = streams[k],
+        part = model.parts[k];
+      assert.equal(kind, 'panel-' + part.material.name);
+      const source = part.geometry.index.array.subarray(3 * firstTriangle, 3 * (firstTriangle + count));
+      const emitted = geometry.index.array.subarray(offsets[k], offsets[k] + 3 * count);
+      assert.deepEqual(emitted, source, 'Panel indices on ' + building);
+      offsets[k] += 3 * count;
+      row.triangles += count;
+      row.materials[kind] = (row.materials[kind] ?? 0) + count;
+    }
+    designs.set(building, row);
+  }
+  assert.ok(designs.get(1008)?.instances);
+  const walls = new Set(city.arrays.wall_bld);
+  for (const id of designs.keys()) assert.ok(walls.has(id), 'Unknown owner ' + id);
+  t.diagnostic(designs.size + ' authored buildings checked');
+  if (process.env.DESIGN_REPORT)
+    writeFileSync(process.env.DESIGN_REPORT, JSON.stringify(Object.fromEntries(designs), null, 2));
 });
 
 test('native rotation retains YZX poses on sloped streets', () => {
