@@ -1,0 +1,120 @@
+name: Regional road campaign
+on:
+  pull_request:
+    paths:
+      - pipeline/regional_road_*.py
+      - pipeline/road_survey_tests/**
+      - pipeline/reference/road-review.json.gz
+      - .github/workflows/regional-road-campaign.yml
+  workflow_dispatch:
+    inputs:
+      seed_run:
+        description: Regional street plan run. Leave empty to unpack the bundled campaign without new collection
+      resume_run:
+        description: Previous regional road campaign run with checkpoints from that seed
+      sign_run:
+        description: Optional street plan run with independent Mapillary sign detections
+      world_run:
+        description: Certified world backup if pending sectors include pedestrian links
+      limit:
+        description: Number of pending sectors to process (0 for all)
+        default: '12'
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  campaign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      PYTHONPATH: pipeline
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify campaign and review contracts
+        run: |
+          python -m pip install 'shapely>=2' pyproj numpy scipy pillow 'laspy[lazrs]>=2.5' mapbox-vector-tile==2.2.0
+          python -m unittest discover -s pipeline/road_survey_tests -v
+      - name: Require the original seed for a new batch
+        if: inputs.seed_run == '' && (inputs.resume_run != '' || inputs.sign_run != '' || inputs.world_run != '')
+        run: echo 'Supply the seed run to collect new observations' && exit 1
+      - name: Unpack the bundled survey for inspection
+        if: inputs.seed_run == ''
+        run: python pipeline/regional_road_campaign.py unpack --pack pipeline/reference/road-review.json.gz --out data/review
+      - uses: actions/download-artifact@v4
+        if: inputs.seed_run != ''
+        with:
+          name: regional-street-plan
+          run-id: ${{ inputs.seed_run }}
+          github-token: ${{ github.token }}
+          path: data/streets
+      - uses: actions/download-artifact@v4
+        if: inputs.seed_run != ''
+        with:
+          name: regional-road-survey
+          run-id: ${{ inputs.seed_run }}
+          github-token: ${{ github.token }}
+          path: data/seed
+      - uses: actions/download-artifact@v4
+        if: inputs.resume_run != ''
+        with:
+          name: road-checkpoints
+          run-id: ${{ inputs.resume_run }}
+          github-token: ${{ github.token }}
+          path: data/state
+      - uses: actions/download-artifact@v4
+        if: inputs.sign_run != ''
+        with:
+          name: regional-road-survey
+          run-id: ${{ inputs.sign_run }}
+          github-token: ${{ github.token }}
+          path: data/signs
+      - uses: actions/download-artifact@v4
+        if: inputs.world_run != ''
+        with:
+          name: certified-world-backup
+          run-id: ${{ inputs.world_run }}
+          github-token: ${{ github.token }}
+          path: data/backup
+      - name: Process pending sectors and compare with offline replay
+        if: inputs.seed_run != ''
+        env:
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          args=(--streets data/streets --base data/seed --state data/state)
+          if [[ -d data/signs ]]; then args+=(--signs data/signs); fi
+          if [[ -d data/backup ]]; then
+            rev=$(python -c 'import json; print(json.load(open("data/seed/survey.json"))["sources"]["worldRevision"])')
+            python pipeline/regional_archive.py restore --archive "data/backup/world-$rev.zip" --world data/world --revision "$rev"
+            args+=(--world data/world)
+          fi
+          batch=(--limit "$LIMIT")
+          if [[ "$LIMIT" == 0 ]]; then batch=(--all); fi
+          python pipeline/regional_road_campaign.py run "${args[@]}" "${batch[@]}" --out data/result
+          python pipeline/regional_road_campaign.py run "${args[@]}" --offline --out data/replay
+          diff -qr data/result data/replay
+          python pipeline/regional_road_campaign.py unpack --pack data/result/review.json.gz --out data/review
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.seed_run != ''
+        with:
+          name: road-checkpoints
+          path: data/state/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: inputs.seed_run != ''
+        with:
+          name: regional-road-campaign
+          path: data/result/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: road-review-for-pe
+          path: data/review/
+          if-no-files-found: error
