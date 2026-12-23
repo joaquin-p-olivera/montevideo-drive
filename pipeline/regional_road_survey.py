@@ -189,8 +189,12 @@ def survey(tile, neighbors, image, edges, features, zebras, lanes):
         lines = longitudinal(image, interior, geo.LineString(entry["pts"])) if image else []
         sections.append(dict(axis=axis, part=part, direction=entry["direction"], laneEvidence=lane,
                              longitudinalCandidates=lines))
-    return dict(id=tile["id"], image=image.source if image else None, axes=sections, controls=sites,
-                mapillary=features, reviewedZebras=markings, crossings=routes)
+    result = dict(id=tile["id"], image=image.source if image else None, axes=sections, controls=sites,
+                  mapillary=features, reviewedZebras=markings, crossings=routes)
+    if image:
+        from regional_road_corridor_scan import measure
+        result["corridor"] = measure(tile, neighbors, image, edges, road, interior)
+    return result
 
 
 def metrics(tile):
