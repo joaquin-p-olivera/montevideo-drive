@@ -32,6 +32,14 @@ export function clouds(atmospheric = false) {
       let u = -distance * Math.cos(phi),
         v = distance * Math.sin(phi),
         density = 0;
+      // Distort the base of the cloud deck before adding finer octaves.
+      // Bake the wind shear once, leaving the moving dome on a single read.
+      if (height > 0 && atmospheric) {
+        const drift = noise(0.53 * u + 31, 0.64 * v - 16) - 0.5;
+        const lift = noise(0.68 * u - 9, 0.51 * v + 7) - 0.5;
+        u = 1.18 * u + 0.85 * drift + 0.54 * lift;
+        v = 0.83 * v + 0.72 * lift - 0.35 * drift;
+      }
       if (height > 0)
         for (let k = 0, weight = 0.5; k < 7; k++, weight *= 0.52) {
           density += weight * noise(u, v);
@@ -44,9 +52,9 @@ export function clouds(atmospheric = false) {
       const i = (y * canvas.width + x) * 4;
       if (atmospheric) {
         // Coverage, optical thickness and thin edges share one texture fetch.
-        const cover = clamp((density - 0.36) * 3.64);
+        const cover = clamp((density - 0.39) * 3.46);
         pixels.data[i] = 255 * cover;
-        pixels.data[i + 1] = 255 * clamp((density - 0.52) * 4.2);
+        pixels.data[i + 1] = 255 * clamp((density - 0.5) * 3.25);
         pixels.data[i + 2] = 255 * 4 * cover * (1 - cover);
         pixels.data[i + 3] = 255;
         continue;
