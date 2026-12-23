@@ -80,6 +80,7 @@ jobs:
           mkdir -p ../ultra
           node tools/check-sector-budget.mjs ../ultra/sector-budget.json
           python tools/check-coverage.py
+          CENTRO_SHOTS=../ultra python tools/check-centro.py
           node tools/check-vehicles.mjs
           node --test tools/coachwork.test.mjs tools/distant-cars.test.mjs tools/urban-bus-model.test.mjs
           node tools/check-exteriors.mjs

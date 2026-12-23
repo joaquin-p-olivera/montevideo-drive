@@ -13,7 +13,7 @@ const { outputFiles } = await build({
   write: false,
 });
 const template = await readFile(source + '/index.html', 'utf8');
-const license = await readFile('node_modules/three/LICENSE', 'utf8');
+const license = await readFile('node_modules/@babylonjs/core/license.md', 'utf8');
 for (const batch of batches) {
   const target = 'public/centro/lote-' + batch;
   const review = JSON.parse(await readFile(source + '/review-' + batch + '.json', 'utf8'));
@@ -43,7 +43,7 @@ for (const batch of batches) {
       .replaceAll('BATCH_ID', String(batch))
       .replace('BATCH_LINKS', () => links.join(' '))
       .replace('REVIEW_DATA', () => JSON.stringify(review).replaceAll('<', '\\u003c'))
-      .replace('THREE_LICENSE', () => license)
+      .replace('BABYLON_LICENSE', () => license)
       .replace('/* VIEWER_BUNDLE */', () => outputFiles[0].text)
   );
 }

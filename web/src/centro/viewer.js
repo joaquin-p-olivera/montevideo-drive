@@ -1,6 +1,16 @@
-import * as T from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { Engine } from '@babylonjs/core/Engines/engine.js';
+import { Scene } from '@babylonjs/core/scene.js';
+import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader.js';
+import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera.js';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color.js';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+import '@babylonjs/loaders/glTF/glTFFileLoader.js';
+import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 const info = JSON.parse(document.getElementById('review').textContent);
 const types = {
   'historic-block': 'Edificio historicista',
@@ -212,95 +222,97 @@ $('prev').onclick = () => choose(current - 1);
 $('next').onclick = () => choose(current + 1);
 choose(current, Boolean(info.walls[current].window));
 async function main() {
-  const view = $('view'),
-    renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
-  view.append(renderer.domElement);
-  const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(36, 1, 0.1, 1400);
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.minDistance = 3;
-  controls.maxDistance = 1000;
-  controls.maxPolarAngle = Math.PI * 0.55;
-  const sun = new T.DirectionalLight(0xfff0db, 2.3);
-  sun.position.set(-5, 12, 10);
-  scene.add(sun, new T.HemisphereLight(0xf3faff, 0xffebd6, 1.8));
-  const loader = new GLTFLoader();
+  const view = $('view');
+  const canvas = document.createElement('canvas');
+  view.append(canvas);
+  const engine = new Engine(canvas, true, { alpha: true, preserveDrawingBuffer: true });
+  engine.setHardwareScalingLevel(1 / Math.min(2, devicePixelRatio));
+  const scene = new Scene(engine);
+  // Preserve the exported metre coordinates, primitive order and wall normals.
+  scene.useRightHandedSystem = true;
+  scene.clearColor = new Color4(0, 0, 0, 0);
+  const camera = new ArcRotateCamera('inspection', 0, Math.PI / 2, 100, Vector3.Zero(), scene);
+  camera.fov = Math.PI / 5;
+  camera.minZ = 0.1;
+  camera.maxZ = 1400;
+  camera.lowerRadiusLimit = 3;
+  camera.upperRadiusLimit = 1000;
+  camera.upperBetaLimit = Math.PI * 0.55;
+  camera.wheelDeltaPercentage = 0.09;
+  camera.attachControl(canvas, false);
+  const sun = new DirectionalLight('afternoon', new Vector3(5, -12, -10).normalize(), scene);
+  sun.diffuse = new Color3(1, 0.87, 0.71);
+  sun.intensity = 2.3;
+  const skylight = new HemisphericLight('sky', Vector3.Up(), scene);
+  skylight.diffuse = new Color3(0.9, 0.96, 1);
+  skylight.groundColor = new Color3(1, 0.84, 0.68);
+  skylight.intensity = 1.8;
   await Promise.all(
     Object.entries(recovery.near ? { ...info.lods, proposal: recovery.near } : info.lods).map(
       async ([level, asset]) => {
-        const gltf = await loader.loadAsync('./' + asset.path);
-        models[level] = gltf.scene;
-        scene.add(gltf.scene);
+        const { meshes } = await ImportMeshAsync('./' + asset.path, scene);
+        models[level] = meshes.filter((mesh) => mesh.getTotalIndices() > 0);
       }
     )
   );
-  const marker = new T.Mesh(
-    new T.PlaneGeometry(1, 1),
-    new T.MeshBasicMaterial({
-      color: 0xff7800,
-      transparent: true,
-      opacity: 0.13,
-      depthTest: false,
-      side: T.DoubleSide,
-    })
-  );
-  const border = new T.LineSegments(
-    new T.EdgesGeometry(marker.geometry),
-    new T.LineBasicMaterial({ color: 0xff6800, transparent: true, depthTest: false })
-  );
-  marker.add(border);
-  border.renderOrder = 3;
-  marker.renderOrder = 2;
-  scene.add(marker);
-  // These outlines are an inspection overlay. Never modify the loaded GLBs.
-  const outlines = new T.Group();
-  scene.add(outlines);
-  function outline(color) {
-    const ring = new T.Shape();
-    ring.moveTo(0, 0);
-    ring.lineTo(0, 1);
-    ring.lineTo(1, 1);
-    ring.lineTo(1, 0);
-    ring.closePath();
-    const cutout = new T.Path();
-    cutout.moveTo(0.045, 0.045);
-    cutout.lineTo(0.955, 0.045);
-    cutout.lineTo(0.955, 0.955);
-    cutout.lineTo(0.045, 0.955);
-    cutout.closePath();
-    ring.holes.push(cutout);
-    const mesh = new T.Mesh(
-      new T.ShapeGeometry(ring),
-      new T.MeshBasicMaterial({ color, depthTest: false, transparent: true, side: T.DoubleSide })
-    );
-    mesh.renderOrder = 4;
-    outlines.add(mesh);
+  // Draw independent rings above the survey without editing the GLBs.
+  // Plane coordinates start at the wall's lower left corner.
+  function overlay(name, color, inset, order) {
+    const mesh = new Mesh(name, scene);
+    const geometry = new VertexData();
+    geometry.positions = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0];
+    geometry.indices = [];
+    if (inset) {
+      const high = 1 - inset;
+      geometry.positions.push(inset, inset, 0, high, inset, 0, high, high, 0, inset, high, 0);
+      for (let i = 0; i < 4; i++) {
+        const next = (i + 1) % 4;
+        geometry.indices.push(i, next, next + 4, i, next + 4, i + 4);
+      }
+    } else geometry.indices.push(0, 1, 2, 0, 2, 3);
+    geometry.applyToMesh(mesh);
+    const material = new StandardMaterial(name, scene);
+    material.disableLighting = true;
+    material.emissiveColor = Color3.FromHexString(color);
+    material.backFaceCulling = false;
+    material.disableDepthWrite = true;
+    material.depthFunction = Engine.ALWAYS;
+    material.alpha = inset ? 1 : 0.13;
+    material.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
+    mesh.alphaIndex = order;
+    mesh.material = material;
+    mesh.renderingGroupId = 1;
+    mesh.isPickable = false;
     return mesh;
   }
-  const observed = outline(0x00e8ff);
-  const modeled = outline(0xff3384);
+  const marker = overlay('wall', '#ff7800', 0, 0);
+  const border = overlay('boundary', '#ff6800', 0.006, 1);
+  const observed = overlay('observed', '#00e8ff', 0.045, 2);
+  const modeled = overlay('modeled', '#ff3384', 0.045, 3);
   function place(mesh, wall, axis, rect) {
     const [x, y, width, height] = rect;
-    mesh.position.set(...wall.baseLocal).addScaledVector(axis, x);
+    mesh.position.copyFrom(Vector3.FromArray(wall.baseLocal).add(axis.scale(x)));
     mesh.position.y += y;
-    mesh.rotation.y = marker.rotation.y;
-    mesh.scale.set(width, height, 1);
+    mesh.rotation.y = Math.atan2(-axis.z, axis.x);
+    mesh.scaling.set(width, height, 1);
   }
   $('show').onchange = () => {
-    outlines.visible = $('show').checked;
+    updateOutlines();
     draw();
   };
-  // Coalesce camera and geometry updates without a continuous render loop.
+  // Redraw only for input, inertia, resizing or a changed selection.
   let pending = false;
   function draw() {
     if (pending) return;
     pending = true;
     requestAnimationFrame(() => {
       pending = false;
-      renderer.render(scene, camera);
+      scene.render();
     });
   }
+  camera.onViewMatrixChangedObservable.add(draw);
+  scene.onPointerObservable.add(draw);
+  canvas.addEventListener('keydown', draw);
   let level = 'near';
   function mode(k) {
     level = k;
@@ -311,16 +323,28 @@ async function main() {
     const ranges = proposal ? recovery.ranges[code] : info.buildings[code].ranges[k];
     $('stage').textContent =
       k === 'far' ? 'Lejano sin cambios' : proposal ? 'Propuesta' : enhanced ? 'Sin cambios' : 'Original';
-    let primitive = 0,
-      triangles = 0;
-    models[key].traverse((mesh) => {
-      if (!mesh.isMesh) return;
-      const [first, count] = focused ? ranges[primitive] : [0, mesh.geometry.index.count / 3];
-      mesh.geometry.setDrawRange(3 * first, 3 * count);
-      triangles += count;
-      primitive++;
-    });
-    for (const n in models) models[n].visible = n === key;
+    let triangles = 0;
+    for (const [id, meshes] of Object.entries(models)) {
+      meshes.forEach((mesh, primitive) => {
+        if (id !== key) {
+          mesh.setEnabled(false);
+          return;
+        }
+        const [first, count] = focused ? ranges[primitive] : [0, mesh.getTotalIndices() / 3];
+        if (
+          mesh.subMeshes.length !== 1 ||
+          first < 0 ||
+          count < 0 ||
+          3 * (first + count) > mesh.getTotalIndices()
+        ) {
+          throw Error('Invalid inspection range for ' + key);
+        }
+        mesh.subMeshes[0].indexStart = 3 * first;
+        mesh.subMeshes[0].indexCount = 3 * count;
+        mesh.setEnabled(count > 0);
+        triangles += count;
+      });
+    }
     for (const n of ['near', 'far']) {
       $(n).classList.toggle('active', n === k);
       $(n).setAttribute('aria-pressed', String(n === k));
@@ -331,9 +355,9 @@ async function main() {
   function updateOutlines() {
     const w = (enhanced ? updated : original)[current];
     const detail = w.details.find((d) => d.kind === 'window');
-    outlines.visible = Boolean(detail) && $('show').checked;
+    observed.isVisible = modeled.isVisible = Boolean(detail) && $('show').checked;
     if (detail) {
-      const axis = new T.Vector3(...w.right);
+      const axis = Vector3.FromArray(w.right);
       place(observed, w, axis, detail.rectM);
       place(modeled, w, axis, compare(w, detail).rect);
     }
@@ -343,56 +367,47 @@ async function main() {
     mode(level);
   };
   function resize() {
-    renderer.setSize(view.clientWidth, view.clientHeight, false);
-    camera.aspect = view.clientWidth / view.clientHeight;
-    camera.updateProjectionMatrix();
+    engine.resize();
     draw();
   }
   let focused = false;
   frame = (zoom) => {
     const w = info.walls[current],
-      axis = new T.Vector3(...w.right),
-      normal = new T.Vector3(-axis.z, 0, axis.x);
-    marker.position
-      .set(...w.baseLocal)
-      .addScaledVector(axis, w.sizeM[0] / 2)
-      .addScaledVector(normal, 0.12);
+      axis = Vector3.FromArray(w.right),
+      normal = new Vector3(-axis.z, 0, axis.x);
     const limit = Math.min(12, 0.9 * w.sizeM[1]);
-    marker.position.y += limit / 2;
-    marker.rotation.y = Math.atan2(normal.x, normal.z);
-    marker.scale.set(w.sizeM[0], limit, 1);
+    for (const mesh of [marker, border]) {
+      place(mesh, w, axis, [0, 0, w.sizeM[0], limit]);
+      mesh.position.addInPlace(normal.scale(0.12));
+    }
     updateOutlines();
     focused = zoom;
     mode(level);
+    const aspect = view.clientWidth / view.clientHeight;
+    let target, offset;
     if (zoom) {
-      controls.target.copy(marker.position);
-      camera.position
-        .copy(controls.target)
-        .addScaledVector(
-          normal,
-          Math.max(limit * (view.clientWidth < 450 ? 3.35 : 2.53), (2.1 * w.sizeM[0]) / camera.aspect)
-        );
-      camera.position.y += 1;
+      target = marker.position.add(axis.scale(w.sizeM[0] / 2));
+      target.y += limit / 2;
+      offset = normal.scale(
+        Math.max(limit * (view.clientWidth < 450 ? 3.35 : 2.53), (2.1 * w.sizeM[0]) / aspect)
+      );
+      offset.y += 1;
     } else if (info.batch === 653) {
-      // The five buildings span more than 200 metres along a north-south street.
-      controls.target.set(186, 24, -102);
-      camera.position
-        .copy(controls.target)
-        .addScaledVector(new T.Vector3(1, 0.22, 0), Math.max(150, 397 / camera.aspect));
+      target = new Vector3(186, 24, -102);
+      offset = new Vector3(1, 0.22, 0).scale(Math.max(150, 397 / aspect));
     } else {
-      controls.target.set(170, 46, -217);
-      camera.position
-        .copy(controls.target)
-        .addScaledVector(new T.Vector3(0.035, 0.22, 1), Math.max(68, 105 / camera.aspect));
+      target = new Vector3(170, 46, -217);
+      offset = new Vector3(0.035, 0.22, 1).scale(Math.max(68, 105 / aspect));
     }
-    controls.update();
+    camera.setTarget(target);
+    camera.setPosition(target.add(offset));
     draw();
   };
   $('near').onclick = () => mode('near');
   $('far').onclick = () => mode('far');
   $('focus').onclick = () => frame(true);
   $('reset').onclick = () => frame(false);
-  controls.addEventListener('change', draw);
+  await scene.whenReadyAsync();
   resize();
   frame(Boolean(info.walls[current].window) || current !== 0);
   let width = view.clientWidth;
