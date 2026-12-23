@@ -1,3 +1,7 @@
+import { toModel as toThree } from './model-space.js';
+import { faceUp, streetAlignedUV, ramblaMask, curbStations } from './street-projection.mjs';
+export { toThree, faceUp, streetAlignedUV, ramblaMask, curbStations };
+export { buildBalconies } from './balcony-instances.js';
 import { masonryWeather } from './masonry.js';
 import { cullSurface, cullTerrain } from './surface-cull.js';
 import { staticSky } from './baked-sky.js';
@@ -5,8 +9,6 @@ import { duneCover, promenadeEdge } from './coastal-cover.js';
 import { shoreField, seaGrid, coastalWater, scheduleSea, softenBeach } from './shore.js';
 import { roadWear } from './road-wear.js';
 import { pavementFinish } from './pavement.js';
-import { balconySupport } from './balcony-support.js';
-import { ramblaCorner } from './rambla-corner.js';
 import { loadTiled } from './exterior.js';
 // Static world: terrain, buildings with procedural facades, streets, sea, surrounding filler city.
 import * as THREE from 'three';
@@ -19,9 +21,6 @@ import {
   FACADE_EMISSIVE,
 } from './facade.js';
 import { Water } from 'three/addons/objects/Water.js';
-
-// Local (x east, y north, z up) -> three.js (x, z, -y)
-export const toThree = (x, y, z) => new THREE.Vector3(x, z, -y);
 
 // ---------- procedural canvas textures ----------
 
@@ -373,26 +372,6 @@ function localToThreeArray(src) {
     out[i + 2] = -src[i + 1];
   }
   return out;
-}
-
-export function faceUp(posLocal, index) {
-  // local coords are z-up: flip any triangle whose normal points down
-  const idx = index.slice();
-  for (let t = 0; t < idx.length; t += 3) {
-    const a = idx[t] * 3,
-      b = idx[t + 1] * 3,
-      c = idx[t + 2] * 3;
-    const ux = posLocal[b] - posLocal[a],
-      uy = posLocal[b + 1] - posLocal[a + 1];
-    const vx = posLocal[c] - posLocal[a],
-      vy = posLocal[c + 1] - posLocal[a + 1];
-    if (ux * vy - uy * vx < 0) {
-      const tmp = idx[t + 1];
-      idx[t + 1] = idx[t + 2];
-      idx[t + 2] = tmp;
-    }
-  }
-  return idx;
 }
 
 function indexedGeometry(posLocal, index) {
@@ -882,80 +861,6 @@ function curbDirections(a) {
   };
 }
 
-// Non-indexed three.js positions -> uv in a frame turned with the nearest curb (per triangle, so
-// neighbouring triangles along one street share a continuous tiling).
-export function streetAlignedUV(pos, dirs, scale, rambla = null, edges = []) {
-  const n = pos.length / 3,
-    uv = new Float32Array(n * 2);
-  const edgeDir = (x, y) => {
-    let best = Infinity,
-      ang = 0;
-    for (const line of edges)
-      for (let i = 1; i < line.length; i++) {
-        const [ax, ay] = line[i - 1],
-          [bx, by] = line[i];
-        const dx = bx - ax,
-          dy = by - ay,
-          l2 = dx * dx + dy * dy || 1;
-        const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
-        const d = (ax + u * dx - x) ** 2 + (ay + u * dy - y) ** 2;
-        if (d < best) {
-          best = d;
-          ang = Math.atan2(dy, dx);
-        }
-      }
-    return ang;
-  };
-  for (let t = 0; t < n; t += 3) {
-    let cx = 0,
-      cy = 0;
-    for (let k = 0; k < 3; k++) {
-      cx += pos[(t + k) * 3];
-      cy += -pos[(t + k) * 3 + 2];
-    }
-    const a = rambla && rambla[t] > 0.5 && edges.length ? edgeDir(cx / 3, cy / 3) : dirs.near(cx / 3, cy / 3);
-    const c = Math.cos(a),
-      s = Math.sin(a);
-    for (let k = 0; k < 3; k++) {
-      const x = pos[(t + k) * 3],
-        y = -pos[(t + k) * 3 + 2];
-      uv[(t + k) * 2] = (x * c + y * s) / scale;
-      uv[(t + k) * 2 + 1] = (-x * s + y * c) / scale;
-    }
-  }
-  return uv;
-}
-
-// 1 for sidewalk triangles on the Rambla promenade (IM cb_AceraRambla outline exported in props.rambla)
-export function ramblaMask(pos, rambla) {
-  const n = pos.length / 3,
-    out = new Float32Array(n);
-  const rings = (rambla && rambla.walk) || [];
-  if (!rings.length) return out;
-  const inside = (x, y) => {
-    let c = false;
-    for (const ring of rings) {
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [xi, yi] = ring[i],
-          [xj, yj] = ring[j];
-        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
-      }
-    }
-    return c;
-  };
-  for (let t = 0; t < n; t += 3) {
-    let cx = 0,
-      cy = 0;
-    for (let k = 0; k < 3; k++) {
-      cx += pos[(t + k) * 3];
-      cy += -pos[(t + k) * 3 + 2];
-    }
-    const v = inside(cx / 3, cy / 3) ? 1 : 0;
-    out[t] = out[t + 1] = out[t + 2] = v;
-  }
-  return out;
-}
-
 function localXY(pos) {
   const n = pos.length / 3,
     out = new Float32Array(n * 2);
@@ -1062,21 +967,6 @@ function alignSolanoTiles(material) {
       }`
         );
   };
-}
-
-// Continue the stone joints across subdivided segments, including
-// on grades and around corners, without changing road or collision data.
-export function curbStations(p, indices) {
-  const u = new Float32Array(p.length / 3);
-  let end = 0;
-  for (let j = 0; j < p.length; j += 12) {
-    if (!j || Math.hypot(p[j] - p[j - 9], p[j + 1] - p[j - 8]) > 0.025) end = 0;
-    const k = j / 3;
-    u[k] = u[k + 3] = end;
-    end += Math.hypot(p[j + 3] - p[j], p[j + 4] - p[j + 1], p[j + 5] - p[j + 2]);
-    u[k + 1] = u[k + 2] = end;
-  }
-  return Float32Array.from(indices, (i) => u[i]);
 }
 
 export function buildStreets(city, contact = null, network = []) {
@@ -1320,144 +1210,6 @@ export function buildClouds() {
   mesh.renderOrder = -1;
   mesh.userData.material = mat;
   return mesh;
-}
-
-// ---------- tower balconies ----------
-
-// Segments of each tower's outline, taken from its full-height wall triangles (local coords).
-function towerOutlineSegments(city) {
-  const a = city.arrays,
-    segs = new Map();
-  for (let t = 0; t < a.wall_bld.length; t += 3) {
-    const b = city.buildings[a.wall_bld[t]];
-    if (!b[3]) continue;
-    const p = [0, 1, 2].map((k) => [
-      a.wall_pos[(t + k) * 3],
-      a.wall_pos[(t + k) * 3 + 1],
-      a.wall_pos[(t + k) * 3 + 2],
-    ]);
-    const zs = p.map((v) => v[2]);
-    if (Math.max(...zs) - Math.min(...zs) < b[1] * 0.6) continue; // only walls spanning most of the tower height
-    // the two vertices farthest apart in plan form the wall segment
-    let best = null;
-    for (const [i, j] of [
-      [0, 1],
-      [0, 2],
-      [1, 2],
-    ]) {
-      const d = Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]);
-      if (!best || d > best.d) best = { d, i, j };
-    }
-    if (best.d < 2.5) continue;
-    const e1 = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]],
-      e2 = [p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]];
-    const nx = e1[1] * e2[2] - e1[2] * e2[1],
-      ny = e1[2] * e2[0] - e1[0] * e2[2];
-    const nl = Math.hypot(nx, ny) || 1;
-    const A = p[best.i],
-      B = p[best.j];
-    const key =
-      [A[0], A[1], B[0], B[1]]
-        .map((v) => Math.round(v * 2))
-        .sort()
-        .join(',') +
-      ':' +
-      a.wall_bld[t];
-    if (!segs.has(key))
-      segs.set(key, {
-        ax: A[0],
-        ay: A[1],
-        bx: B[0],
-        by: B[1],
-        nx: nx / nl,
-        ny: ny / nl,
-        b,
-        id: a.wall_bld[t],
-      });
-  }
-  return [...segs.values()];
-}
-
-export function buildBalconies(city, residential) {
-  const segs = towerOutlineSegments(city);
-  const support = balconySupport(city.arrays, segs);
-  const corner = ramblaCorner(city);
-  const slabs = [],
-    DEPTH = 1.1,
-    FLOOR = 3.0;
-  for (const s of segs) {
-    if (corner?.replaces(s) || residential?.(s.id, (s.ax + s.bx) / 2, (s.ay + s.by) / 2)) continue;
-    const len = Math.hypot(s.bx - s.ax, s.by - s.ay);
-    const [base, height, seed] = s.b;
-    // balconies face the view (south/east/west) on banded towers; slabs line up with the facade's floor bands
-    if (s.ny > 0.35 || len > 28) continue;
-    if (s.b.length >= 12 && s.b[4] !== 2) continue; // glass curtain walls have no balconies
-    const fh = s.b.length >= 12 ? s.b[9] : FLOOR,
-      gh = s.b.length >= 12 ? s.b[10] : 3.6;
-    const everyOther = seed > 0.7;
-    for (let z = base + gh + fh, k = 0; z < base + height - 2.5; z += fh, k++) {
-      if (everyOther && k % 2) continue;
-      // Keep the same minimum run as towerOutlineSegments. Cut back the
-      // slab and railing together if this floor has a shorter footprint.
-      for (const [start, end] of support(s, z - 0.09)) {
-        if (end - start < 2.5) continue;
-        const mid = (start + end) / (2 * len);
-        slabs.push({
-          cx: s.ax + mid * (s.bx - s.ax) + (s.nx * DEPTH) / 2,
-          cy: s.ay + mid * (s.by - s.ay) + (s.ny * DEPTH) / 2,
-          z: z - 0.09,
-          len: end - start,
-          angle: Math.atan2(s.nx, -s.ny),
-        });
-      }
-    }
-  }
-  const slabGeo = new THREE.BoxGeometry(1, 0.18, DEPTH);
-  // In slab space -Z meets the wall. Occlude the inside corner most,
-  // opening up towards the outer lip. Shared by every balcony instance.
-  const { position, normal } = slabGeo.attributes;
-  const shade = [];
-  for (let i = 0; i < position.count; i++) {
-    const recess = 0.5 - position.getZ(i) / DEPTH;
-    const shadeAtCorner = 1 - recess * (normal.getY(i) < -0.5 ? 0.46 : 0.22);
-    shade.push(shadeAtCorner, shadeAtCorner, shadeAtCorner);
-  }
-  slabGeo.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
-  const railGeo = new THREE.BoxGeometry(1, 1.0, 0.04).translate(0, 0.59, DEPTH / 2 - 0.02);
-  const slabMesh = new THREE.InstancedMesh(
-    slabGeo,
-    new THREE.MeshStandardMaterial({ color: 0xe8e6e1, vertexColors: true, roughness: 0.8 }),
-    slabs.length
-  );
-  const railMesh = new THREE.InstancedMesh(
-    railGeo,
-    new THREE.MeshStandardMaterial({
-      color: 0x8fa3a6,
-      roughness: 0.1,
-      metalness: 0.3,
-      transparent: true,
-      opacity: 0.45,
-      depthWrite: false,
-    }),
-    slabs.length
-  );
-  const m = new THREE.Matrix4(),
-    q = new THREE.Quaternion(),
-    up = new THREE.Vector3(0, 1, 0);
-  slabs.forEach((sl, i) => {
-    q.setFromAxisAngle(up, sl.angle);
-    m.compose(toThree(sl.cx, sl.cy, sl.z), q, new THREE.Vector3(Math.max(sl.len - 0.3, 0.5), 1, 1));
-    slabMesh.setMatrixAt(i, m);
-    railMesh.setMatrixAt(i, m);
-  });
-  slabMesh.castShadow = true;
-  slabMesh.receiveShadow = true;
-  railMesh.userData.noAO = true;
-  const group = new THREE.Group();
-  group.add(slabMesh, railMesh);
-  if (corner) group.add(corner.group);
-  console.info('[world] balcony segments', segs.length, 'slabs', slabs.length);
-  return group;
 }
 
 // Scattered trees on the surrounding land so the outskirts don't read as bare slopes.

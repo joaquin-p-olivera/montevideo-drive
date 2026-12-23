@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAR_COLORS, CAR_MODELS, MovingFleet } from './cars.js';
 import { streetRules, allowsTravel } from './street-rules.js';
-import { toThree } from './world.js';
+import { toModel } from './model-space.js';
 
 // Simulation timings in seconds. Both directions go red for clearance.
 const GREEN = 18,
@@ -194,9 +194,9 @@ export class TrafficLights {
       const dir = new THREE.Vector3(Math.cos(l.heading), 0, -Math.sin(l.heading)); // face the approaching traffic
       q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
       const poleH = l.arm ? 5.8 : 4.2;
-      mtx.compose(toThree(l.x, l.y, l.z), q, new THREE.Vector3(1, poleH, 1));
+      mtx.compose(toModel(l.x, l.y, l.z), q, new THREE.Vector3(1, poleH, 1));
       this.poles.setMatrixAt(i, mtx);
-      mtx.compose(toThree(l.hx, l.hy, l.hz), q, one);
+      mtx.compose(toModel(l.hx, l.hy, l.hz), q, one);
       this.heads.setMatrixAt(i, mtx);
       // Ochre casings on the Rambla (Mapillary 1564504251822543, 1997817994231226)
       // and at Rivera / Solano (March 2025 street reference).
@@ -205,7 +205,7 @@ export class TrafficLights {
       for (const m of this.lamps) m.setMatrixAt(i, mtx);
       if (l.group === 34) {
         l.repeater = nextFace++;
-        const pos = toThree(l.x, l.y, l.z + 3.05).addScaledVector(dir, 0.23);
+        const pos = toModel(l.x, l.y, l.z + 3.05).addScaledVector(dir, 0.23);
         mtx.compose(pos, q, one);
         this.heads.setMatrixAt(l.repeater, mtx);
         this.heads.setColorAt(l.repeater, new THREE.Color(0xd69743));
@@ -214,7 +214,7 @@ export class TrafficLights {
       if (l.arm) {
         const ang = Math.atan2(l.hy - l.y, l.hx - l.x);
         const qa = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang);
-        mtx.compose(toThree(l.x, l.y, l.z + 5.7), qa, new THREE.Vector3(l.arm, 1, 1));
+        mtx.compose(toModel(l.x, l.y, l.z + 5.7), qa, new THREE.Vector3(l.arm, 1, 1));
         this.arms.setMatrixAt(a++, mtx);
       }
     });

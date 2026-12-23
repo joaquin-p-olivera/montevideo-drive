@@ -3,7 +3,7 @@
 // of approaching drivers, not the normal of the plate.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { toThree } from './world.js';
+import { toModel } from './model-space.js';
 
 // Verdi approaching Solano from the west. Mapillary 125459289567060,
 // 800777767538814 and 3756388364488034. Locations fitted to the IM curbs.
@@ -201,7 +201,7 @@ export function buildRoadSigns(ground, posts) {
     ctx.translate(256, 0);
   }
   for (const { x, y, travel, panels, lamp } of posts) {
-    const base = toThree(x, y, ground.heightAt(x, y));
+    const base = toModel(x, y, ground.heightAt(x, y));
     const height = 2.12 + 0.77 * (panels.length - 1);
     if (!lamp)
       poles.push(
@@ -251,7 +251,7 @@ export function buildRoadSigns(ground, posts) {
       .rotateZ(Math.PI / 2)
       .scale(1, 0.39, 1)
       .rotateY(verdi.travel - Math.PI / 2)
-      .translate(...toThree(x, y, ground.heightAt(x, y) + Math.min(0.074, 0.058 - 0.006 * i)).toArray());
+      .translate(...toModel(x, y, ground.heightAt(x, y) + Math.min(0.074, 0.058 - 0.006 * i)).toArray());
     const color = new THREE.Color(i % 2 ? 0x282729 : 0xd89c29);
     const colors = new Float32Array(seg.attributes.position.count * 3);
     for (let k = 0; k < colors.length; k += 3) color.toArray(colors, k);

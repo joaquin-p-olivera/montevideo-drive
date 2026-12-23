@@ -1,6 +1,6 @@
 import { duneCover } from './coastal-cover.js';
 import * as THREE from 'three';
-import { canopyTime } from './canopy.js';
+import { canopyTime } from './canopy-time.mjs';
 
 // The same yard strips that the terrain shader paints on Rambla de Chile.
 // In this strip the concrete driveway bands override aerial colour.

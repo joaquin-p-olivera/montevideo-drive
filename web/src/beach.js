@@ -2,7 +2,7 @@
 // path leaves the rambla sidewalk towards the sea and ends in a short flight of red tiled steps
 // between low white walls, down to the sand. The DTM has only a smeared dune slope there.
 import * as THREE from 'three';
-import { toThree } from './world.js';
+import { toModel } from './model-space.js';
 import { exteriorMaterial, PLASTER } from './exterior.js';
 
 const START = [95.4, -54.6]; // outer edge of the rambla sidewalk, local metres
@@ -127,7 +127,7 @@ export function beachAccess(city, ground) {
   const finish = [];
   const place = (mesh, i, t0, t1, o, zb, zt, width) => {
     const [x, y] = at((t0 + t1) / 2, o);
-    m.compose(toThree(x, y, zb), q, new THREE.Vector3(t1 - t0, zt - zb, width));
+    m.compose(toModel(x, y, zb), q, new THREE.Vector3(t1 - t0, zt - zb, width));
     mesh.setMatrixAt(i, m);
   };
   for (let s = 0; s < steps; s++) {

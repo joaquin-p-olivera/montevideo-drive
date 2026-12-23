@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { carGeometries } from './props.js';
 import { carMaterials } from './cars.js';
 import { ChassisMotion } from './chassis-motion.mjs';
-import { toThree } from './world.js';
+import { toModel } from './model-space.js';
 
 import { DrivingState } from './controllers.mjs';
 export { Input, Drone } from './controllers.mjs';
@@ -108,7 +108,7 @@ export class Car extends DrivingState {
       this.wheels.place(0, this.wheelDistance, wheelAngle ?? this.steer * 0.43);
       this.wheels.commit(1);
     }
-    this.mesh.position.copy(toThree(this.pos.x, this.pos.y, this.z));
+    this.mesh.position.copy(toModel(this.pos.x, this.pos.y, this.z));
     this.mesh.rotation.set(this.roll, this.heading, this.pitch, 'YZX');
     if (this.motion) {
       this.motion.update(dt, previousSpeed, this.v, this.heading - prevHeading);

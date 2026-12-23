@@ -1,4 +1,4 @@
-import { roadUniforms } from './rain.js';
+import { roadUniforms } from './road-uniforms.js';
 
 // All wall families share the sRGB aggregate scan already used on curbs.
 // The scan is optional for previews, region tools and lower tiers.

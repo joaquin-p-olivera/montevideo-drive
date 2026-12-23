@@ -41,6 +41,7 @@ def fallback(browser, root, out):
     page.goto(root+'play.html?test=1&weather=wet', wait_until='commit')
     page.wait_for_function('window.ready || window.failed')
     assert page.evaluate('window.ready === true'), errors
+    page.locator('#start').click()
     for key in ('rambla', 'verdi'):
         state = page.evaluate('pose => study.view(pose)', STREETSCAPE[key][1])
         assert not state['webgpu'] and state['facades']['mappedPanels'] > 0, state

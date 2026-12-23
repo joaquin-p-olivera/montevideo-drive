@@ -6,7 +6,7 @@
 // Local frame of every stop: +x points to the street (the heading the pipeline stores), z runs along the curb.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { toThree } from './world.js';
+import { toModel } from './model-space.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const lin = (rgb) => rgb.map((v) => Math.pow(v, 2.2));
@@ -169,7 +169,7 @@ function instanced(geo, mat, items, castShadow = true) {
     one = new THREE.Vector3(1, 1, 1);
   items.forEach(([x, y, z, heading], i) => {
     q.setFromAxisAngle(UP, heading);
-    m.compose(toThree(x, y, z), q, one);
+    m.compose(toModel(x, y, z), q, one);
     mesh.setMatrixAt(i, m);
   });
   mesh.castShadow = castShadow;

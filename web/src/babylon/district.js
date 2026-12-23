@@ -19,7 +19,7 @@ import { cylinder, dome, segmentMatrix } from './primitives.js';
 import { vehicleRotation } from './blocks.js';
 import { assetBytes } from './asset-streams.js';
 import { decodeCity, Ground } from '../data.js';
-import { buildPalms } from '../palms.js';
+import { palmInstances } from '../palm-instances.js';
 import { gradeVerge, solanoDetails, riveraPalms, verdiWalls } from '../solano.js';
 import { solanoWalk } from '../solano-walk.js';
 import { flattenSetbacks } from '../ground-repair.js';
@@ -27,11 +27,12 @@ import { roadSampler, wheelPose } from '../wheel-contact.js';
 import { playerModel } from './vehicle-streams.js';
 import { buildCables, buildFurniture } from '../furniture.js';
 import { TrafficLights } from '../traffic.js';
-import { buildContainers, buildLamps, buildTrees, pruneTrees } from '../props.js';
+import { buildContainers, buildLamps, treeInstances, pruneTrees } from '../prop-instances.js';
 import { buildingLayers, streetLayers } from './streetscape.js';
 import { distantCity } from './horizon.js';
 import { clouds } from './clouds.js';
-import { faceUp, buildBalconies } from '../world.js';
+import { faceUp } from '../street-projection.mjs';
+import { buildBalconies } from '../balcony-instances.js';
 import { preparePlates } from '../car-finishes.js';
 import { displayAtlas, displayBays } from '../rivera-lab/display.js';
 import { treeTextures } from '../tree-textures.js';
@@ -479,7 +480,7 @@ export async function district(enhanced = false, pilot = null) {
   );
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
-  const trees = buildTrees(
+  const trees = treeInstances(
     pruneTrees(props.trees, signals.items),
     props.species,
     { ...tree, terminal: true },
@@ -491,7 +492,7 @@ export async function district(enhanced = false, pilot = null) {
     ? [
         ...(buildings?.parts ??
           buildBalconies(city, verdiWalls(details)).children.filter((m) => m.isInstancedMesh)),
-        ...(integral ? coast : buildPalms(riveraPalms(details, ground, props.palms))),
+        ...(integral ? coast : palmInstances(riveraPalms(details, ground, props.palms))),
       ]
     : [];
   const streets = integral ? streetLayers(props, ground) : null;

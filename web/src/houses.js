@@ -6,7 +6,7 @@ import { cullSurface } from './surface-cull.js';
 // Front yards (pipeline/houses.py): fences along the parcel line where the house stands back, hedges where the
 // photo shows greenery, gates at the street doors and driveways, roller garage doors on the facades.
 import * as THREE from 'three';
-import { toThree } from './world.js';
+import { toModel } from './model-space.js';
 
 function barsTexture() {
   const c = document.createElement('canvas');
@@ -96,10 +96,10 @@ class Builder {
     this.col = [];
   }
   quad(a, b, za, zb, h0, h1, u1, color, off = [0, 0]) {
-    const A0 = toThree(a[0] + off[0], a[1] + off[1], za + h0),
-      A1 = toThree(a[0] + off[0], a[1] + off[1], za + h1);
-    const B0 = toThree(b[0] + off[0], b[1] + off[1], zb + h0),
-      B1 = toThree(b[0] + off[0], b[1] + off[1], zb + h1);
+    const A0 = toModel(a[0] + off[0], a[1] + off[1], za + h0),
+      A1 = toModel(a[0] + off[0], a[1] + off[1], za + h1);
+    const B0 = toModel(b[0] + off[0], b[1] + off[1], zb + h0),
+      B1 = toModel(b[0] + off[0], b[1] + off[1], zb + h1);
     const P = [A0, B0, B1, A0, B1, A1],
       U = [
         [0, 0],
@@ -135,7 +135,7 @@ class Builder {
       [a[0] - nx, a[1] - ny, za + h1],
     ];
     for (const k of [0, 2, 1, 0, 3, 2]) {
-      const p = toThree(...T[k]);
+      const p = toModel(...T[k]);
       this.pos.push(p.x, p.y, p.z);
       this.uv.push(k === 1 || k === 2 ? L * uScale : 0, k >= 2 ? t : 0);
       this.col.push(...color);
@@ -172,7 +172,7 @@ class Builder {
       const tuft = Math.sin(x * 5.12 - y * 3.27 + off * 12);
       const spread = fixed ? off : off * (0.93 + 0.07 * tuft);
       const lift = fixed ? 0 : 0.026 * growth + 0.011 * tuft;
-      const point = toThree(
+      const point = toModel(
         x - (dy * spread) / length,
         y + (dx * spread) / length,
         za + (zb - za) * end + h + lift

@@ -3,7 +3,7 @@
 import { lampUniforms } from './lamplight.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { toThree } from './world.js';
+import { toModel } from './model-space.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -17,7 +17,7 @@ function instanced(geo, mat, items, place, colors) {
     const [x, y, z, angle, sx = 1] = place(it);
     q.setFromAxisAngle(UP, angle);
     s.set(sx, 1, 1);
-    m.compose(toThree(x, y, z), q, s);
+    m.compose(toModel(x, y, z), q, s);
     mesh.setMatrixAt(i, m);
     if (colors) mesh.setColorAt(i, c.set(colors(it, i)));
   });

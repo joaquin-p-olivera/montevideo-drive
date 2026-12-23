@@ -2,7 +2,7 @@ import { CityMaterial } from './city-material.js';
 import { wallKinds, wallField, WallBounce } from './wall-bounce.js';
 import { RawTexture, Texture } from '@babylonjs/core';
 import { irradianceField } from '../irradiance-field.mjs';
-import { lampHeads } from '../props.js';
+import { lampHeads } from '../prop-instances.js';
 import { lampProfile, lampLevel } from '../light-profile.mjs';
 import { shopSpill } from '../shop-spill.js';
 import { solar } from './solar.js';

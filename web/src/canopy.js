@@ -2,7 +2,8 @@ import * as THREE from 'three';
 
 // Displace the same vertices in the colour and sun depth passes. Evaluate
 // phase in world metres so the near/far transition doesn't restart a gust.
-export const canopyTime = { value: 0 };
+import { canopyTime } from './canopy-time.mjs';
+export { canopyTime };
 // Use the player eye even in depth passes, which have a light camera.
 export const canopyEye = { value: new THREE.Vector3() };
 export function animateCrown(mesh) {

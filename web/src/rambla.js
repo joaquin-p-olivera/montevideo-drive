@@ -1,7 +1,7 @@
 // Low rubble-stone parapet along the seaward edge of the Rambla promenade (Mapillary photos of the
 // Rambla Republica de Chile: grey stone wall ~0.55 m above the paving with a concrete coping).
 import * as THREE from 'three';
-import { toThree } from './world.js';
+import { toModel } from './model-space.js';
 import { loadTiled, exteriorMaterial, PLASTER } from './exterior.js';
 import { parapetSegments } from './beach.js';
 
@@ -79,9 +79,9 @@ export function buildRamblaWall(rambla, ground) {
     UP = new THREE.Vector3(0, 1, 0);
   parts.forEach(([x, y, b, t, len, a], i) => {
     q.setFromAxisAngle(UP, a);
-    m.compose(toThree(x, y, b), q, new THREE.Vector3(len, t - b, 0.36));
+    m.compose(toModel(x, y, b), q, new THREE.Vector3(len, t - b, 0.36));
     wall.setMatrixAt(i, m);
-    m.compose(toThree(x, y, t), q, new THREE.Vector3(len, 0.07, 0.44));
+    m.compose(toModel(x, y, t), q, new THREE.Vector3(len, 0.07, 0.44));
     cap.setMatrixAt(i, m);
   });
   for (const mesh of [wall, cap]) {
@@ -142,7 +142,7 @@ export function buildParador(ground) {
         v = (v0 + v1) / 2;
       const x = center[0] + dir[0] * u + across[0] * v,
         y = center[1] + dir[1] * u + across[1] * v;
-      m.compose(toThree(x, y, z0 + zb), q, new THREE.Vector3(u1 - u0, zt - zb, v1 - v0));
+      m.compose(toModel(x, y, z0 + zb), q, new THREE.Vector3(u1 - u0, zt - zb, v1 - v0));
       mesh.setMatrixAt(i, m);
     });
     if (kind === 'wall')

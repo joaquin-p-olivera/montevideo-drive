@@ -1,3 +1,4 @@
+import { geometryOnly } from './geometry-only.mjs';
 import { build } from 'esbuild';
 await build({
   entryPoints: ['src/babylon/main.js', 'src/babylon/v3.js', 'src/babylon/game.js'],
@@ -8,6 +9,8 @@ await build({
   target: 'es2022',
   splitting: false,
   bundle: true,
+  plugins: [geometryOnly],
+  logOverride: { 'import-is-undefined': 'error' },
   minify: true,
   define: { 'import.meta.url': 'location.href' },
 });

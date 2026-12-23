@@ -2,7 +2,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 // Street furniture: street-name signs (real names), PARE signs, rambla benches, bins and bike racks.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { toThree } from './world.js';
+import { toModel } from './model-space.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const PLATE_W = 1.38,
@@ -116,7 +116,7 @@ function place(mesh, items, fn) {
   items.forEach((it, i) => {
     const [x, y, z, heading] = fn(it);
     q.setFromAxisAngle(UP, heading);
-    m.compose(toThree(x, y, z), q, one);
+    m.compose(toModel(x, y, z), q, one);
     mesh.setMatrixAt(i, m);
   });
   mesh.castShadow = true;
@@ -435,7 +435,7 @@ export function buildCables(cables) {
       let prev = null;
       for (let k = 0; k <= n; k++) {
         const t = k / n;
-        const p = toThree(
+        const p = toModel(
           ax + (bx - ax) * t,
           ay + (by - ay) * t,
           az + (bz - az) * t + H - sag * 4 * t * (1 - t)

@@ -6,7 +6,7 @@
 // ground there is clearly higher and not a building, a plastered wall with a cap follows the edge
 // up to that level, hiding the ramp behind it.
 import * as THREE from 'three';
-import { toThree } from './world.js';
+import { toModel } from './model-space.js';
 import { exteriorMaterial, PLASTER } from './exterior.js';
 
 const MIN_RISE = 0.8,
@@ -85,9 +85,9 @@ export function retainingWalls(city, ground) {
     UP = new THREE.Vector3(0, 1, 0);
   walls.forEach(([x, y, z, len, h, a], i) => {
     q.setFromAxisAngle(UP, a);
-    m.compose(toThree(x, y, z), q, new THREE.Vector3(len, h, 0.3));
+    m.compose(toModel(x, y, z), q, new THREE.Vector3(len, h, 0.3));
     body.setMatrixAt(i, m);
-    m.compose(toThree(x, y, z + h), q, new THREE.Vector3(len, 1, 0.26));
+    m.compose(toModel(x, y, z + h), q, new THREE.Vector3(len, 1, 0.26));
     caps.setMatrixAt(i, m);
   });
   // plastered finish with grime near the foot (exterior.js reads finish, u origin, bottom)
