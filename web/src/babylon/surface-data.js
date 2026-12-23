@@ -15,6 +15,14 @@ export function channel(array, stride) {
     array,
     itemSize: stride,
     getComponent: (i, k) => array[i * stride + k],
+    setXYZ(i, x, y, z) {
+      array[stride * i] = x;
+      array[stride * i + 1] = y;
+      array[stride * i + 2] = z;
+    },
+    setZ(i, z) {
+      array[stride * i + 2] = z;
+    },
     setXY: (i, x, y) => {
       array[i * stride] = x;
       array[i * stride + 1] = y;

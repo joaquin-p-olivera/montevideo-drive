@@ -112,7 +112,7 @@ test('survey adapter preserves individual transforms, vertices and triangle coun
         }
         assert.deepEqual(g.attributes.position.array, source.attributes.position.array, mesh.name);
         triangles += (g.index?.count ?? g.attributes.position.count) / 3;
-        if (kind !== 'display') matrices.push(m.clone());
+        if (kind !== 'display') matrices.push(Array.from(m.elements));
       },
       false,
       { integral: true }
@@ -124,7 +124,7 @@ test('survey adapter preserves individual transforms, vertices and triangle coun
       const m = new Matrix4();
       if (mesh.isInstancedMesh) mesh.getMatrixAt(i, m);
       else m.copy(mesh.matrix);
-      assert.ok(matrices[i].equals(m), mesh.name + ' #' + i);
+      assert.deepEqual(matrices[i], m.elements, mesh.name + ' #' + i);
     }
     count += n;
   }
