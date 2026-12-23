@@ -180,3 +180,28 @@ test('the low separator follows asphalt and the four solid posts stand beyond it
   });
   assert.ok(vertices > 300);
 });
+
+test('one minute of mixed traffic stays on the paved approaches', () => {
+  const models = Object.fromEntries(
+    ['sedan', 'suv', 'hatch', 'pickup', 'wagon', 'van'].map((name) => [name, { axles: [1.4, 0.8] }])
+  );
+  const traffic = buceoTraffic(network, models, null, ground);
+  traffic.cars.length = 60;
+  traffic.attachPlayer({ mesh: { visible: false } });
+  const seen = new Set();
+  let samples = 0;
+  for (let i = 0; i < 3600; i++) {
+    traffic.update(1 / 60, i / 60);
+    for (const car of traffic.cars) {
+      const { x, y, heading } = car.body;
+      if (Math.hypot(x - center[0], y - center[1]) > 22) continue;
+      seen.add(car);
+      samples++;
+      assert.equal(splitterContact(x, y, heading, car.body), null);
+      assert.ok(Number.isFinite(ground.roadAt(x, y)));
+      assert.ok(Math.hypot(x - car.previous.x, y - car.previous.y) < 0.21);
+    }
+  }
+  console.log(seen.size, 'vehicles and', samples, 'poses near the splitter');
+  assert.ok(seen.size && samples > 100);
+});
