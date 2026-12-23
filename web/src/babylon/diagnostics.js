@@ -23,7 +23,7 @@ export function recording(engine, cap, duration = 10000) {
     calls = [];
   return {
     stop: () => engine.gpu(false),
-    sample(now, submitMs) {
+    sample(now, submitMs, finish = false) {
       if (first === undefined) first = now;
       if (last !== undefined) intervals.push(now - last);
       last = now;
@@ -34,7 +34,7 @@ export function recording(engine, cap, duration = 10000) {
         if (Number.isFinite(gpu.current) && gpu.current > 0) times.push(gpu.current / 1e6);
       }
       const elapsedMs = now - first;
-      if (elapsedMs < duration) return null;
+      if (!finish && elapsedMs < duration) return null;
       return {
         elapsedMs,
         fps: (1000 * intervals.length) / elapsedMs,

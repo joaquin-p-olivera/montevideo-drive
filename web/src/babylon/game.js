@@ -1,3 +1,4 @@
+import { driveReview, reviewButton } from './route-review.js';
 import { recording, snapshot } from './diagnostics.js';
 import { buceo } from './pilot.js';
 import { adaptiveScale, cadence } from './cadence.js';
@@ -359,6 +360,7 @@ export async function startGame(webgl = false) {
     // Drive the same Rivera input sequence used by the lab without
     // importing its measurement or reporting UI into the game.
     window.study = {
+      driveReview: (ticks) => driveReview(sim, settings, ticks),
       async frame(index, seconds, level) {
         if (index !== -1) throw Error('Expected a driving sample');
         sim.reset(level);
@@ -382,6 +384,7 @@ export async function startGame(webgl = false) {
         return sim.stats();
       },
     };
+    if (params.get('route') === 'rivera') reviewButton(sim, settings);
     window.ready = true;
   }
 }
