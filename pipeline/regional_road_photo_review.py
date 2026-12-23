@@ -11,7 +11,7 @@ import re
 
 import numpy as np
 
-from regional_road_photo_match import decide, samples
+from regional_road_photo_match import HEIGHTS, MODEL, decide, samples
 from regional_road_photos import collect, publish, targets
 from regional_world import digest, encoded, require
 from world_grid import GRID
@@ -20,7 +20,7 @@ FRAME = {"photo", "sequence", "xy", "capturedAt", "panoramic"}
 MEASUREMENTS = {"samples", "hits", "fraction", "heightM", "offsetM"}
 
 
-def check_view(view):
+def check_view(view, model=None):
     response = view["status"] == "response"
     require(view["status"] in ("response", "low-contrast", "ambiguous-peak", "not-visible")
             and set(view) == FRAME | {"status"} | (MEASUREMENTS if response else set())
@@ -30,10 +30,12 @@ def check_view(view):
             and type(view["capturedAt"]) is int and type(view["panoramic"]) is bool,
             "Unexpected camera observation")
     if response:
+        heights = ((2., 2.5) if view["panoramic"] else (1.45, 1.85))
+        step = 8 if model == MODEL else 4
         require(0 < view["hits"] <= view["samples"]
                 and round(view["hits"]/view["samples"], 4) == view["fraction"]
-                and view["offsetM"]*4 in range(-6, 7)
-                and view["heightM"] in ((2., 2.5) if view["panoramic"] else (1.45, 1.85)),
+                and view["offsetM"]*step in range(-12, 13) and abs(view["offsetM"]) <= 1.5
+                and view["heightM"] in (HEIGHTS[view["panoramic"]] if model == MODEL else heights),
                 "Invalid response measurements")
 
 
@@ -42,6 +44,8 @@ def verify(report, rows, source):
             and report["inspectionOnly"] is True and report["crs"] == GRID["crs"]
             and report["revision"] == digest(encoded({k: v for k, v in report.items() if k != "revision"}))
             and report["source"] == source, "Mismatched photo report or geometry")
+    model = report["metrics"].get("model")
+    require(model in (None, MODEL), "Unsupported measurement model")
     cameras, counts = {}, Counter()
     for key, item in zip(sorted(rows), report["targets"], strict=True):
         row = rows[key]
@@ -50,7 +54,7 @@ def verify(report, rows, source):
         views = item["views"]
         require(len({v["photo"] for v in views}) == len(views), "Duplicate camera vote")
         for view in views:
-            check_view(view)
+            check_view(view, model)
             pose = {k: view[k] for k in FRAME}
             require(cameras.setdefault(view["photo"], pose) == pose, "Conflicting camera metadata")
         decision = decide(views)

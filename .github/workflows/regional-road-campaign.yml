@@ -15,6 +15,10 @@ on:
       photo_limit:
         description: Maximum live Mapillary images for marking checks (0 disables acquisition)
         default: '0'
+      photo_compare:
+        type: boolean
+        description: Compare both detectors on pinned photographs within the image budget
+        default: false
       photo_follow_up:
         type: boolean
         description: Use the image budget for independent views of bundled single-source targets only
@@ -161,11 +165,15 @@ jobs:
       - name: Compare paint with calibrated street photos in memory
         if: github.event_name == 'workflow_dispatch' && inputs.photo_limit != '' && inputs.photo_limit != '0'
         env:
+          COMPARE: ${{ inputs.photo_compare }}
           FOLLOW_UP: ${{ inputs.photo_follow_up }}
           PHOTO_LIMIT: ${{ inputs.photo_limit }}
           MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
         run: |
-          if [[ "$FOLLOW_UP" == "true" ]]; then
+          if [[ "$COMPARE" == "true" ]]; then
+            python pipeline/regional_road_photo_benchmark.py --refined data/refined --corridors data/corridors \
+              --report pipeline/reference/road-photo-validation.json.gz --limit "$PHOTO_LIMIT" --out data/photo-checks
+          elif [[ "$FOLLOW_UP" == "true" ]]; then
             python pipeline/regional_road_photo_review.py --refined data/refined --corridors data/corridors \
               --report pipeline/reference/road-photo-validation.json.gz --follow-up "$PHOTO_LIMIT" --out data/photo-checks
           else
@@ -179,6 +187,9 @@ jobs:
           if [[ -f data/photo-checks/report.json ]]; then report=data/photo-checks/report.json; fi
           python pipeline/regional_road_photo_review.py --refined data/refined --corridors data/corridors \
             --report "$report" --out data/verified-photos
+          if [[ -f data/photo-checks/comparison.json ]]; then
+            cp data/photo-checks/comparison.json data/verified-photos/
+          fi
       - uses: actions/upload-artifact@v4
         if: inputs.seed_run == '' || (inputs.photo_limit != '' && inputs.photo_limit != '0')
         with:
