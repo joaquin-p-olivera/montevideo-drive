@@ -87,7 +87,8 @@ def compare(before, after, views, backend):
                     raise ValueError(f'{folder}/{name} has incorrect dimensions or insufficient contrast')
             pair.append(state)
         a, b = pair
-        for key in ('level', 'cars', 'people', 'parked', 'heroTriangles', 'facades', 'ssr', 'planar'):
+        for key in ('level', 'cars', 'people', 'parked', 'heroTriangles', 'facades', 'ssr', 'planar',
+                    'residentTiles', 'network'):
             if a[key] != b[key]:
                 raise ValueError(f'{name} has mismatched {key}')
         print(name, {key: b[key] - a[key] for key in ('residentBytes', 'meshCount', 'textures', 'indices')})
