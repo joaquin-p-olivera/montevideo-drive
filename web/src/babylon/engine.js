@@ -2,7 +2,7 @@ import { backdrop } from './backdrop.js';
 import { shopMirror } from './shop-mirror.js';
 import { exposure } from './exposure.js';
 import { streetLight } from './street-light.js';
-import { Yards } from './yards.js';
+import { LandCover } from './yards.js';
 import { SignBack } from './sign-back.js';
 import { Dunes } from './dunes.js';
 import { createExplore } from './explore.js';
@@ -198,6 +198,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     if (s.kind.startsWith('atlas')) mat.zOffset = -1;
     if (s.kind === 'sky') {
+      // The wind advances longitude. A clamped texture stretches the
+      // final texel into a visible vertical band as the clock advances.
+      mat.albedoTexture.wrapU = Texture.WRAP_ADDRESSMODE;
+      mat.albedoTexture.wrapV = Texture.CLAMP_ADDRESSMODE;
       mesh.applyFog = false;
       mat.unlit = true;
       continue;
@@ -227,7 +231,12 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       finishFacade(mat, g.kind, texture, g.map);
       await finishGround(mat, g.kind, texture);
       if (g.kind === 'road-signs' || g.kind === 'stop-plates') new SignBack(mat);
-      if (g.kind === 'ground') new Yards(mat, texture);
+      if ((g.kind === 'ground' || g.kind === 'roof') && pilot.cover) {
+        const field = texture(pilot.cover);
+        field.gammaSpace = false;
+        field.wrapU = field.wrapV = Texture.CLAMP_ADDRESSMODE;
+        new LandCover(mat, field, g.kind === 'ground' ? texture('./textures/leafy_grass_diff_1k.jpg') : null);
+      }
       if (g.kind === 'sand') new Dunes(mat, texture);
       if (g.kind === 'sea') {
         mat.albedoColor.set(0.055, 0.156, 0.19);
