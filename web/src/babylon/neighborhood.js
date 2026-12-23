@@ -119,7 +119,8 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
     if (!detail) return;
     const mid = (s + t) * 0.5;
     // Recess the glazing behind a continuous dark seal at pedestrian height.
-    if (integral && z - base < 6.5) {
+    const wide = integral && z - base < 3 && t - s > 2;
+    if (wide) {
       const inner = depth + 0.065;
       face(
         'trim',
@@ -133,31 +134,29 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
     }
     rect('trim', frame, mid - 0.028, mid + 0.028, z, h, depth + 0.045);
     rect('trim', frame, s, t, h - 0.075, h, depth + 0.065);
-    if (integral) {
-      // Only wide street-level bays expose the side faces at driving height.
-      if (t - s > 2 && z - base < 3) {
-        // Close the projecting mullion on both sides. Its narrow shadow
-        // follows the sun, independently of the dark gasket in the atlas.
-        const l = mid - 0.028,
-          r = mid + 0.028;
-        face(
-          'trim',
-          charcoal,
-          vertex(l, z, depth),
-          vertex(l, h, depth),
-          vertex(l, h, depth + 0.045),
-          vertex(l, z, depth + 0.045)
-        );
-        face(
-          'trim',
-          frame,
-          vertex(r, z, depth + 0.045),
-          vertex(r, h, depth + 0.045),
-          vertex(r, h, depth),
-          vertex(r, z, depth)
-        );
-      }
-      // Set both vertical stiles ahead of the glazing but inside the reveal.
+    if (wide) {
+      // Close the projecting mullion on both sides. Its narrow shadow
+      // follows the sun, independently of the dark gasket in the atlas.
+      const l = mid - 0.028,
+        r = mid + 0.028;
+      face(
+        'trim',
+        charcoal,
+        vertex(l, z, depth),
+        vertex(l, h, depth),
+        vertex(l, h, depth + 0.045),
+        vertex(l, z, depth + 0.045)
+      );
+      face(
+        'trim',
+        frame,
+        vertex(r, z, depth + 0.045),
+        vertex(r, h, depth + 0.045),
+        vertex(r, h, depth),
+        vertex(r, z, depth)
+      );
+      // The residential sheet already carries stiles and seal shadows.
+      // Reserve projecting jambs for wide shop windows seen at eye level.
       const frameDepth = depth + 0.048;
       rect('trim', frame, s, s + 0.044, z, h, frameDepth);
       rect('trim', frame, t - 0.044, t, z, h, frameDepth);
@@ -221,27 +220,20 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
         continue;
       }
       const pane = (Math.floor(seed * 495) + k + 3 * level) % glazing.length;
-      opening(
-        s,
-        t,
-        low,
-        high,
-        glazing[pane],
-        (integral || distance < 190) && level < 5,
-        (pane + 3 * level + k) % 8
-      );
+      const cell = (pane + 3 * level + k) % 8;
+      opening(s, t, low, high, glazing[pane], (integral || distance < 190) && level < 5, cell);
       if (integral && !shop && level < 3) {
         // A few partially lowered roller blinds, set behind the lintel.
         // Keep every shutter inside the measured strip and clear of doors.
         const drop = (seed * 37 + k * 0.73 + level * 0.41) % 1;
-        if (!doors && drop > 0.61) {
+        if (!doors && drop > 0.61 && cell !== 2) {
           const bottom = high - (high - low) * (drop - 0.5);
           rect('trim', seed < 0.5 ? limestone : reveal, s, t, bottom, high, -0.08);
           rect('trim', frame, s, t, bottom, bottom + 0.045, -0.067);
         }
         // Shallow French balconies on selected apartment bays. The separate
         // surveyed decks, retail fronts and blank party walls never enter here.
-        if (level && b[4] === 1 && !b[3] && k === Math.floor(seed * count)) {
+        if (level && b[4] === 1 && seed < 0.5 && !b[3] && k === Math.floor(2 * seed * count)) {
           const a = s - 0.08,
             bEnd = t + 0.08,
             rail = low + 0.45;
