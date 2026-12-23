@@ -237,3 +237,40 @@ export async function finishGround(mat, kind, texture, block = false) {
   mat.useRoughnessFromMetallicTextureGreen = true;
   mat.useMetallnessFromMetallicTextureBlue = true;
 }
+
+// Reuse the registered brick and plaster scans, including the matching
+// normal UVs. Modulate the diffuse texture with vertical mineral runoff
+// and concrete pores once at load time, with no extra sampler per pixel.
+export function mineralWash(pixels, grit, size) {
+  const mean = new Float32Array(size);
+  let sum = 0;
+  for (let i = 0; i < size * size; i++) {
+    const v = grit[4 * i + 1];
+    sum += v;
+    mean[i % size] += v / size;
+  }
+  sum /= size * size;
+  for (let x = 0; x < size; x++) {
+    const streak = Math.min(0.16, Math.max(0, (sum - mean[x]) / 85));
+    for (let y = 0; y < size; y++) {
+      const j = 4 * (x + size * y);
+      const porous = (grit[j + 1] - sum) / 340;
+      const runoff = streak * (0.55 + 0.45 * Math.cos((2 * Math.PI * y) / size));
+      const tint = 0.967 + Math.min(0.13, Math.max(-0.2, porous)) - runoff;
+      for (let c = 0; c < 3; c++) pixels[j + c] *= tint - c * 0.065 * runoff;
+    }
+  }
+}
+
+export async function masonry(texture, source) {
+  const size = 1024;
+  const [finish, pores] = await Promise.all([
+    scan(source.split('/').pop()),
+    scan('gravel_concrete_diff_1k.jpg'),
+  ]);
+  const color = pixels(finish, size);
+  mineralWash(color.data, pixels(pores, size, 2).data, size);
+  const ctx = layer(size);
+  ctx.putImageData(color, 0, 0);
+  return upload(texture, ctx, 1, false);
+}

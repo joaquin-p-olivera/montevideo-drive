@@ -7,7 +7,7 @@ import { SignBack } from './sign-back.js';
 import { Dunes } from './dunes.js';
 import { createExplore } from './explore.js';
 import { finishFacade } from './facade-pbr.js';
-import { finishGround, dampPaving } from './ground.js';
+import { finishGround, dampPaving, masonry } from './ground.js';
 import { installHero } from './hero.js';
 import { groundCoords } from './bounce.js';
 import { atmosphere } from './skyline.js';
@@ -187,7 +187,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     mat.backFaceCulling = false;
     if (g.kind === 'distant-city') mat.zOffset = 5;
     // Baked street albedo replaces the source scans entirely.
-    if (s.map && !(integral && (s.street || g.kind === 'sidewalk'))) mat.albedoTexture = texture(s.map);
+    if (integral && pilot.riveraBlock && ['brick', 'plaster'].includes(g.kind) && typeof s.map === 'string')
+      mat.albedoTexture = await masonry(texture, s.map);
+    else if (s.map && !(integral && (s.street || g.kind === 'sidewalk'))) mat.albedoTexture = texture(s.map);
     // Elevation and frontage are measured in storeys and bays, beyond [0,1].
     if (s.kind === 'tower') mat.albedoTexture.wrapU = mat.albedoTexture.wrapV = Texture.WRAP_ADDRESSMODE;
     if (s.kind === 'contact') {
