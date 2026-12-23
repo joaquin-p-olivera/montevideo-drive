@@ -1,3 +1,4 @@
+import { pereyraNetwork } from '../../src/pereyra-network.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -71,7 +72,7 @@ test('Buceo keeps the three avenues clear and a continuous paved corridor on occ
   const models = Object.fromEntries(
     ['sedan', 'suv', 'hatch', 'pickup', 'wagon', 'van'].map((k) => [k, { axles: [1.4, 0.8] }])
   );
-  const { groups, bodies } = parking(props, buildGraph(props.network), models, ground);
+  const { groups, bodies } = parking(props, buildGraph(pereyraNetwork(props.network)), models, ground);
   const paths = navigationNetwork(props.network);
   const segments = [];
   for (const street of paths) {

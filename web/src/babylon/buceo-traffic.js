@@ -1,3 +1,4 @@
+import { pereyraNetwork } from '../pereyra-network.mjs';
 // Seeding is specific to the full-map experiment. Following, turns, lights,
 // collision response and wheel poses stay in the game's Traffic controller.
 import { Traffic } from '../traffic.js';
@@ -58,7 +59,7 @@ class BuceoFleet extends MovingFleet {
 export function buceoTraffic(network, models, signals, ground) {
   // Traffic normally caps the population at one car per usable direction.
   // Larger scenes need multiple longitudinal slots on the longer roads.
-  const traffic = new BuceoTraffic(network, models, signals, 0, ground, [], false);
+  const traffic = new BuceoTraffic(pereyraNetwork(network), models, signals, 0, ground, [], false);
   const candidates = [],
     corridor = [];
   let seed = 108;
