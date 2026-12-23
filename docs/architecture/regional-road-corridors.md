@@ -167,3 +167,6 @@ The observations use the detector's own municipal imagery and a small
 stratified sample. They do not measure citywide precision, recall, exact
 geometry or current street-level conditions. Retain the observation
 IDs and the revision when comparing a later run.
+
+See [street-level validation](regional-road-photos.md) for the independent
+Mapillary campaign and its coverage limits.

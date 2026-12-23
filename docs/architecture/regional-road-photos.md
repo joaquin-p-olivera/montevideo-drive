@@ -103,3 +103,46 @@ or render a replacement beside its original. An offset proposal translates
 the existing vertices along the measured normal. Check the road footprint,
 surrounding paint and camera dates before accepting any proposal. No
 changes are made to the source geometry, signal matches or simulation.
+
+## 300-sector replay on 23 December 2026
+
+The [first pass](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51374480425)
+analyzed 1,200 distinct photographs. The 300 sectors had 1,282 active
+targets across 264 sectors. Of these, 895 targets across 222 sectors
+had an assigned camera. The inventory reached its page limit or reported
+a next page in 187 sectors. Missing evidence is not a coverage survey.
+
+The initial measurements produced 51 single-source responses and one
+disagreement. The [follow-up](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51376588406)
+selected 117 additional photographs for 36 of those 51 targets, within
+a budget of 300. The bundled report combines both passes. The first
+pass alone is available at commit `8ffb4a5`.
+
+| Final decision | Retained from #311 | Corridor additions and replacements | Total |
+| --- | ---: | ---: | ---: |
+| Corroborated | 1 | 1 | 2 |
+| Offset for review | 0 | 2 | 2 |
+| Conflicting views | 7 | 2 | 9 |
+| Borderline | 0 | 1 | 1 |
+| Single source | 23 | 15 | 38 |
+| Inconclusive | 478 | 365 | 843 |
+| Unobserved | 287 | 100 | 387 |
+| Total | 796 | 486 | 1,282 |
+
+All four paths below are white solid lines. Offsets are signed metres
+along the path normal. The proposed translation is the median of the
+responses. It does not imply millimetre accuracy.
+
+| Sector and target | Image dates | Responses | Handoff |
+| --- | --- | --- | --- |
+| x-22_y-11 · `4ce58ce8f68e2fefb7a72461` | Nov 2016, Jul 2025 | +0.25, +0.50 | Retain for inspection |
+| x-26_y0 · `fc5fb25dc98c05cf8db0f127` | Apr and Aug 2026 | +0.25, +0.50 | Retain for inspection |
+| x-21_y-11 · `80da1be5ea26130cd0e6d635` | May and Jul 2025 | +0.75, +0.75 | Review +0.75 |
+| x-26_y0 · `876162644224a185014c3f0f` | Apr and Aug 2026 | +1.25, +1.50 | Review +1.375 |
+
+The two x-26_y0 targets share a camera pair. Inspect them together.
+One proposed offset reaches the search boundary. Both proposed paths
+remain more than 1.2 m from other active paint paths, but still require
+roadside checks. Photographs span 2016–2026. The targeted follow-up
+and limited number of independent responses do not establish a general
+precision rate. Never use these results to delete unobserved markings.

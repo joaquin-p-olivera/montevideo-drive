@@ -133,3 +133,26 @@ class PhotoReviewTests(unittest.TestCase):
                   frame("3", 0, -5), frame("4", 0, -2, sequence="b"), frame("5", 0, -6, sequence="c"))}
         jobs = plan({"path": row}, images, 10, prior)
         self.assertEqual([(f["id"], keys) for f, keys in jobs], [("5", ["path"])])
+
+    def test_follow_up_keeps_prior_evidence_and_unrelated_targets(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from regional_road_photo_review import follow_up, verify
+        from regional_road_photos import publish
+        from regional_world import read
+        rows, report = self.fixture()
+        first, second = report["targets"][0]["views"]
+        rows["other"] = dict(rows["path"], id="other")
+        with TemporaryDirectory() as folder:
+            base, out = Path(folder)/"base.json", Path(folder)/"out.json"
+            publish(rows, report["source"], {"analyzed": 1}, {"path": [first]}, base)
+            original = read(base)
+            with patch("regional_road_photo_review.collect",
+                       return_value=({"analyzed": 1}, {"path": [second]})) as collect_new:
+                follow_up(rows, original, "fixture", 1, out)
+            self.assertEqual(set(collect_new.call_args.args[0]), {"path"})
+            merged = read(out)
+            verify(merged, rows, report["source"])
+            self.assertEqual(original, read(base))
+            self.assertEqual(merged["metrics"]["priorRevision"], original["revision"])
+            self.assertEqual(merged["totals"], {"unobserved": 1, "corroborated": 1})
