@@ -18,6 +18,7 @@ VIEWS = {
     'solano': (STILLS['solano'], 16, 'clear'),
     'rambla': (STILLS['rambla'], 16, 'clear'),
     'night': (STILLS['verdi'], 22, 'wet'),
+    'grido': ((-115, 193, 18.6, -106, 180, 17.8), 12, 'wet'),
 }
 
 
