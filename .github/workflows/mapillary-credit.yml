@@ -1,8 +1,7 @@
 name: Check Mapillary photo credit
 on:
   workflow_dispatch:
-  push:
-    branches: [feature/buceo-aerial-ground-and-reflections]
+  pull_request:
     paths: [".github/workflows/mapillary-credit.yml"]
 permissions: {}
 jobs:
