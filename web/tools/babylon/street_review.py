@@ -11,6 +11,8 @@ from migration import STILLS, WEB, serve
 
 # Same municipal camera and fixed simulation clock on both revisions.
 VIEWS = {
+    'donizetti': ((-202.76,114.33,23.33,-181,79,22.45),12,'clear'),
+    'espinosa': ((-109.79,78.11,23.22,-131,112,20.2),12,'clear'),
     'approach': ((-233,-208,22.12,-212,-176,22.47),12,'clear'),
     'bluff': ((-188,-163,22.68,-148,-139,19.65),12,'clear'),
     'display': ((-105, 190, 17, -102, 182.5, 16.65), 16, 'clear'),
