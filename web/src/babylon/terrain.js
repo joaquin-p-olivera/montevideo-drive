@@ -1,4 +1,3 @@
-import { lawnAt } from './yards.js';
 import { channel, triangles } from './surface-data.js';
 import { duneCover, promenadeEdge } from '../coastal-cover.js';
 import { shorePixels, softenBeach } from '../coast-field.js';
@@ -34,13 +33,11 @@ export function groundGrid(width, length, nx, ny, height, offset = 0) {
 
 // Reuse the 2 m DTM and the promenade / dune transitions traced for Buceo.
 // Keep the transparent gaps between the street and walkway backed by ground.
-export function coastalTerrain(plane, ground, add, edges, yards) {
+export function coastalTerrain(plane, ground, add, edges) {
   const { height, flags, nx, ny, cell, w, h } = ground;
   const { position } = plane.attributes;
   softenBeach(position.array, ground);
   const surface = triangles(position.array, plane.index.array);
-  const colors = channel(new Float32Array(position.count * 3), 3);
-  surface.attributes.color = colors;
   const cover = new Uint8Array(position.count);
   const coast = channel(new Float32Array(position.count * 3), 3);
   const edge = Array.from({ length: nx }, (_, i) => promenadeEdge(edges, position.getX(i)));
@@ -52,10 +49,11 @@ export function coastalTerrain(plane, ground, add, edges, yards) {
     // Keep the coast underneath the parapet, including the half-cell
     // overlap shared with the WebGL renderer. Never change collision flags.
     const paved = flags[k] & 13 && (limit == null || y > limit + cell * 0.5);
-    const lawn = paved || ground.roofTop[k] ? null : duneCover(x, y);
+    // Only the actual beach belongs in the sand pass. Inland park
+    // edges are resolved per pixel by the shared land-cover field.
+    const lawn = paved || ground.roofTop[k] ? null : duneCover(x, y, false);
     cover[k] = +(z < 1.5 || lawn !== null);
     coast.setXYZ(k, lawn ?? 0, 0.58 + 0.53 * smooth((z - 0.02) / 0.98), 1);
-    colors.setXYZ(k, 1, 1, yards && lawnAt(x, y, flags[k], ground.roofTop[k], yards, k) ? 0 : 1);
   }
   const source = plane.index.array;
   const groups = [[], []];

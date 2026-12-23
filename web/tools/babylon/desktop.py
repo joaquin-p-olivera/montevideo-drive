@@ -94,6 +94,13 @@ def play(browser, root, out):
         page.screenshot(path=out / (key+'.jpg'), quality=92)
         assert not errors, errors
     print('Verified Buceo streetscape across sector and material changes', layers, flush=True)
+    # Prove the real engine, timing and counter paths work on a short run.
+    # Never gate on software renderer throughput.
+    review = page.evaluate('() => study.driveReview(4)')
+    assert review['frameMs']['count'] == (4 if review['initial']['cap'] == 60 else 2), review
+    assert review['sampledPeak']['residentSectorBytes'] > 0 and review['final']['webgpu'], review
+    assert review['drawCalls']['max'] > 0, review
+    (out / 'route-smoke.json').write_text(json.dumps(review, indent=2))
     assert not errors, errors
     page.close()
 

@@ -1,3 +1,4 @@
+import { photoBay } from './facade-shops.js';
 import { retailStrips } from '../rivera-lab/strips.js';
 import { paint, triangles } from './surface-data.js';
 import { displayBays } from '../rivera-lab/display.js';
@@ -115,9 +116,6 @@ export function shopLayers(openings, add) {
   const shelves = displayBays(openings);
 
   openings.forEach(({ position, angle, width: w, height: h, display }, i) => {
-    const [x, , z] = position;
-    if ((x + 110) ** 2 + (z + 187) ** 2 > 35 ** 2) return;
-
     function part(kind, color, u, y, out, a, b, d) {
       const g = d ? box : pane;
       add(kind, g, place(position, angle, u, y, out, a, b, d), paint(color));
@@ -127,6 +125,7 @@ export function shopLayers(openings, add) {
       part('trim', 0x333735, side * (w / 2 - 0.009), 0, 0.038, 0.023, h, 0.081);
       part('flashing', 0x7a8084, 0, side * (h / 2 - 0.009), 0.034, w, 0.022, 0.081);
     }
+    if (shelves[i] && photoBay(openings[i])) return;
     if (shelves[i]) {
       // Horizontal shelf edges and the two light strips in the Rivera survey.
       for (const v of [237, 355, 428, 501])

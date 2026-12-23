@@ -1,3 +1,6 @@
+import { pereyraIsland } from './pereyra-island.js';
+import { parkPaving, pereyraTiles } from './park-paving.js';
+import { installDisplay } from './facade-atlas.js';
 import { streetMask } from './exposure.js';
 import { parcelColors } from './yards.js';
 import { panelUV, shelterTint } from './survey-finish.js';
@@ -117,6 +120,25 @@ function batcher(tiled = false, integral = false) {
 
     Matrix.FromArrayToRef(m.elements ?? m.m, 0, world);
     world.toNormalMatrix(rotation);
+    // Surveyed shop shells also carry their own flat caps. Split only
+    // broad upward box faces, preserving all four walls and the soffit.
+    if (
+      integral &&
+      index?.length === 36 &&
+      !map &&
+      ['paint', 'plaster', 'brick', 'lime', 'plinth'].includes(kind) &&
+      Math.abs(world.m[0] * world.m[10] - world.m[2] * world.m[8]) > 9 &&
+      world.m[5] > 0 &&
+      Math.abs(world.m[1]) + Math.abs(world.m[9]) < 0.001
+    ) {
+      const cap = index.filter((i) => normal.getY(i) > 0.999);
+      if (cap.length === 6) {
+        const part = (array) => ({ attributes: g.attributes, index: { array } });
+        add('roof', part(cap), m, white, null, 0, 3);
+        add(kind, part(index.filter((i) => normal.getY(i) <= 0.999)), m, tint, map, r, tile);
+        return;
+      }
+    }
     for (let j = 0; j < count; j += 3) {
       const first = index ? index[j] : j;
       if (!integral && r && !inside(position.getX(first), position.getZ(first), r)) continue;
@@ -171,7 +193,7 @@ function batcher(tiled = false, integral = false) {
   return { add, finish };
 }
 
-function cityLayers(city, ground, add, enhanced, pilot, yards) {
+function cityLayers(city, ground, add, enhanced, pilot) {
   const a = city.arrays;
   for (const kind of ['wall', 'roof', 'sidewalk', 'curb', 'road', 'road_concrete', 'mark']) {
     if ((pilot && kind === 'wall') || (kind === 'mark' && city.tiles)) continue;
@@ -236,8 +258,10 @@ function cityLayers(city, ground, add, enhanced, pilot, yards) {
       continue;
     }
     if (pilot?.integral && kind === 'sidewalk' && city.rambla?.walk) {
-      for (const [name, part] of promenade(g, city.rambla, pilot.pathRange))
+      for (const [name, part] of promenade(g, city.rambla, pilot.pathRange)) {
+        if (name === 'sidewalk') pereyraTiles(part, add);
         add(name, part, id, white, null, 0, name === 'sidewalk' ? 1.85 : 0);
+      }
       continue;
     }
     add(
@@ -259,7 +283,7 @@ function cityLayers(city, ground, add, enhanced, pilot, yards) {
     ny,
     (i) => ground.height[i] - (ground.flags[i] & 1 ? sink : 0) - 0.015
   );
-  if (pilot?.integral) return coastalTerrain(plane, ground, add, city.rambla?.edge, yards);
+  if (pilot?.integral) return coastalTerrain(plane, ground, add, city.rambla?.edge);
   add(
     'ground',
     triangles(plane.attributes.position.array, plane.index.array),
@@ -418,6 +442,7 @@ async function car(add, ground, enhanced, pilot) {
   const down = Vector3.TransformNormal(Vector3.Down(), worldPose).normalize().asArray();
   const m = pilot ? Matrix.Translation(...origin) : worldPose;
   if (pilot) {
+    if (pilot.integral) pilot.detailBody = model;
     add('wheel', model.running.wheel, m);
     pilot.start = { shape, x, y, heading: 0.559, axles: model.axles, radius: model.running.radius };
   }
@@ -470,14 +495,12 @@ export async function district(enhanced = false, pilot = null) {
     pilot.facades = pilot.neighborhood(city, ground, details, add, Infinity, true);
     Object.assign(pilot.facades, surveyed);
   } else if (pilot) pilot.facades = pilot.neighborhood(city, ground, details, add, 280);
-  cityLayers(
-    solanoWalk(city, ground),
-    ground,
-    add,
-    enhanced,
-    pilot,
-    integral ? await parcelColors(ground, pilot) : null
-  );
+  if (integral) await parcelColors(ground, pilot);
+  cityLayers(solanoWalk(city, ground), ground, add, enhanced, pilot);
+  if (integral) {
+    parkPaving(ground, add);
+    pereyraIsland(ground, add);
+  }
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
   const trees = treeInstances(
@@ -536,6 +559,7 @@ export async function district(enhanced = false, pilot = null) {
   if (pilot?.integral) distantCity(city, ground, add);
   add('sky', dome(pilot?.integral ? 810 : 275), Matrix.Translation(...origin), white, clouds(integral));
   const groups = finish();
+  if (integral) await installDisplay(groups);
   if (city.tiles)
     for (const kind of ['roof', 'mark']) {
       if (!groups.some((g) => g.kind === kind)) groups.push({ kind, remoteOnly: true, indices: [] });

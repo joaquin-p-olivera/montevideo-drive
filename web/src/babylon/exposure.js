@@ -168,7 +168,13 @@ class Exposure extends CityMaterial {
  let dust: f32 =1.-smoothstep(.15,2.7,elevation);
  let drip: f32 =smoothstep(.51,.86,wash.g)*smoothstep(.35,.68,wash.r);
  let ageing: f32 =.34*damp+.12*dust+.22*drip+.41*(wash.r-.5);
- grime*=1.-faceWeight*ageing;
+ // Broad party walls still need sky shielding beyond the
+ // close-up grime fade. Keep openings and glass independent.
+ let shield: f32 =smoothstep(.06,.72,cover)*(1.-smoothstep(.36,.88,abs(geometricNormalW.y)));
+ grime*=(1.-faceWeight*ageing)*(1.-.28*shield);
+ #ifdef REFLECTION
+ finalIrradiance*=vec3f(1.)+vec3f(.088,.042,.009)*shield;
+ #endif
  finalDiffuse*=mix(vec3f(1.),vec3f(.97,.90,.78),faceWeight*dust*wash.r);
  `
      : ''

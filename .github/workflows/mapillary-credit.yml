@@ -1,0 +1,26 @@
+name: Check Mapillary photo credit
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  credit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify the Rivera display credit
+        env:
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from urllib.request import Request, urlopen
+
+          image = '1632134304603562'
+          fields = 'id,creator,captured_at'
+          request = Request(f'https://graph.mapillary.com/{image}?fields={fields}',
+                            headers={'Authorization': 'OAuth ' + os.environ['MAPILLARY_ACCESS_TOKEN']})
+          with urlopen(request, timeout=25) as response:
+              data = json.load(response)
+          print('Photo credit', json.dumps([data['id'], data['creator']['username'], data['captured_at']]))
+          PY

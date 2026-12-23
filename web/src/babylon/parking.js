@@ -1,3 +1,5 @@
+import { navigationNetwork } from '../navigation-network.mjs';
+import { curbPolicy } from './curb-parking.js';
 import { Fleet as MovingFleet } from './fleet.js';
 import { CAR_COLORS } from '../cars.js';
 import { wheelPose } from '../wheel-contact.js';
@@ -65,15 +67,19 @@ export function fitSpace(body, spans, roadAt) {
 
 export function parking(props, graph, models, ground) {
   const spans = laneSegments(graph);
+  // Read the reviewed direction snapshot only for matching static bays.
+  // Do not modify the traffic graph or the raw municipal data.
+  const streets = navigationNetwork(props.network);
+  const allowed = curbPolicy(streets);
   const bodies = [],
     groups = new Map();
   const names = Object.keys(models).sort();
   for (const name of names) groups.set(name, { spaces: [] });
-  for (const [i, row] of orientParked(props.cars, props.network).entries()) {
+  for (const [i, row] of orientParked(props.cars, streets).entries()) {
     const [px, py, z, heading, color] = row;
     const name = names[(i * 7 + color) % names.length];
     const body = fitSpace(vehicleBody(px, py, heading, name), spans, ground.roadAt);
-    if (!body) continue;
+    if (!body || !allowed(body, bodies, ground.roadAt)) continue;
     const { x, y } = body;
     const spot = [x, y, z, heading];
     if (!clearVerdiApproach(spot) || blocksBusStop(spot, props.stops)) continue;

@@ -15,6 +15,13 @@ def rendered_model(page):
     return page.locator("canvas").screenshot(style="#tools, .hint { visibility: hidden !important }")
 
 
+def wait_for_lot(page, target):
+    # A detached loading message is also true before the document exists.
+    # Wait for the target DOM before polling the viewer's loading state.
+    page.wait_for_url(target, wait_until="domcontentloaded", timeout=20000)
+    page.wait_for_selector("#status", state="detached", timeout=20000)
+
+
 def check(browser, base, mobile):
     page = browser.new_page(viewport={"width": 390 if mobile else 1280, "height": 920},
                             has_touch=mobile, is_mobile=mobile)
@@ -29,8 +36,7 @@ def check(browser, base, mobile):
     page.goto(base + ("?renderer=webgl" if mobile else "play.html"))
     assert not any("/centro/" in url for url in requests)
     page.locator('a[href="./centro/lote-1/"]').click(timeout=5000)
-    assert page.url == base + "centro/lote-1/"
-    page.wait_for_selector("#status", state="detached", timeout=20000)
+    wait_for_lot(page, base + "centro/lote-1/")
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     assert page.locator("canvas").is_visible()
     assert page.locator("#pick option").count() == 8
@@ -56,8 +62,7 @@ def check(browser, base, mobile):
     assert page.locator("#count").inner_text() == "29.572 triángulos"
     assert len([url for url in requests if url.endswith(".glb")]) == 2
     page.locator('nav a[href="../lote-653/"]').click()
-    page.wait_for_selector("#status", state="detached", timeout=20000)
-    assert page.url == base + "centro/lote-653/"
+    wait_for_lot(page, base + "centro/lote-653/")
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     assert page.locator("#photos").inner_text() == "12 de 18"
     assert page.locator("#comparable").inner_text() == "4 de 8"
@@ -103,8 +108,7 @@ def check(browser, base, mobile):
         page.locator("#view").screenshot(path=f"{os.environ['CENTRO_SHOTS']}/all653-{mobile}.png")
     assert len([url for url in requests if url.endswith(".glb")]) == 5
     page.locator('nav a[href="../lote-1/"]').click()
-    assert page.url == base + "centro/lote-1/"
-    page.wait_for_selector("#status", state="detached", timeout=20000)
+    wait_for_lot(page, base + "centro/lote-1/")
     assert page.locator("#count").inner_text() == "29.572 triángulos"
     assert all(url.startswith(base) for url in requests)
     assert not errors, errors

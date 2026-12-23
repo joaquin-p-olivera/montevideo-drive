@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { ShaderLanguage } from '@babylonjs/core';
 import { coastalTerrain } from '../../src/babylon/terrain.js';
 import { Estuary } from '../../src/babylon/estuary.js';
-import { Yards } from '../../src/babylon/yards.js';
+import { LandCover } from '../../src/babylon/yards.js';
 import { Dunes } from '../../src/babylon/dunes.js';
 import { SignBack } from '../../src/babylon/sign-back.js';
 
@@ -69,7 +69,7 @@ test('surf uses world position and a shared, deterministic WebGPU clock for each
 test('WGSL plugins expose distinct stable class names for the Babylon effect cache', () => {
   // MaterialPluginManager builds a shader define from getClassName().
   // A shared key can bind duneGrass to a yard material after a sector change.
-  const keys = [Yards, Dunes, SignBack, Estuary].map((plugin) => plugin.prototype.getClassName());
+  const keys = [LandCover, Dunes, SignBack, Estuary].map((plugin) => plugin.prototype.getClassName());
   assert.equal(new Set(keys).size, keys.length);
   for (const key of keys) assert.match(key, /^Buceo/);
 });

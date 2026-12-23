@@ -326,7 +326,8 @@ export async function createActors(
   signals,
   integral = false,
   shape = 'sedan',
-  texture
+  texture,
+  detailBody
 ) {
   const finish = { lights: 0 };
   if (integral && texture) {
@@ -335,8 +336,9 @@ export async function createActors(
     finish.atlas = texture(plates.map.image);
   }
   const loaded = await streetModels();
-  // Keep the reference camera run on its original fleet. Each active type
-  // needs both batches for the moving and parked instance streams.
+  // Reuse the already decoded hero GLB for matching parked and moving
+  // vehicles. Loading all four high-resolution models would add 6 MB.
+  if (integral && loaded[shape] && detailBody) loaded[shape].detail = detailBody;
   const types = ['sedan', 'suv', 'hatch'];
   if (integral) types.push('van', 'pickup', 'wagon');
   const models = {};
@@ -358,7 +360,7 @@ export async function createActors(
     const stationary = sim.parked?.groups.get(type).fleet;
 
     for (const [lod, { parts, body: paint }] of group.batches.entries()) {
-      const distant = lod !== 0;
+      const distant = lod === 1;
       const piece = (key) => (key === 'body' && parts.running ? parts.running.chassis : parts[key]);
       const parked = stationary?.batches[lod].body;
       const colors = draw(
@@ -386,7 +388,7 @@ export async function createActors(
       else uploads.push(draw('glass', geometry(panes), paint, null, 156, parked));
       const labels =
         finish.atlas && !distant
-          ? { finish, moving: group.batches[0].plate, parked: stationary?.batches[0].plate }
+          ? { finish, moving: group.batches[lod].plate, parked: stationary?.batches[lod].plate }
           : null;
       uploads.push(draw('trim', geometry(body, labels ? 'trim' : null), paint, null, 156, parked, labels));
       if (!distant) uploads.push(draw('contact', shadow, paint, null, 60, parked));
@@ -419,6 +421,7 @@ export async function createActors(
   return {
     traffic,
     vehicles: sim.vehicles,
+    parkedBodies: sim.parked?.bodies ?? [],
     finish,
     reset: sim.reset,
     update(dt, player, level = 1, population, observer = player, walker) {
