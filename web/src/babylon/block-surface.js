@@ -72,7 +72,7 @@ export function streetField(city, props) {
     ctx.strokeStyle = tint;
     ctx.stroke();
   }
-  for (const [x, y, , h, r] of props.trees) {
+  for (const [x, y, , , r] of props.trees) {
     const [s, t] = solanoStation(x, y);
     if (s < 28 || s > 164 || t < -60 || t > 44) continue;
     stain(s, t, Math.min(5.8, r * 0.64), 1, 0.39);
@@ -163,13 +163,32 @@ export function streetField(city, props) {
   }
   carriageway(106.8, 0, 1.65, -55, 38, [-4.15, -1.52, 1.54, 4.08]);
   carriageway(106, -0.74, 0, -73, 53, [-2.6, 0, 2.6]);
-  const bytes = ctx.getImageData(0, 0, width, height).data;
+  // Drain spacing is illustrative. Bake slots at the same resolution as
+  // the gutter, so the far view filters them away without decal aliasing.
+  for (const [s, t, angle] of [
+    [103.96, -20, 1.65],
+    [85, -5.32, 0],
+    [64, 4.35, 0],
+  ]) {
+    ctx.save();
+    ctx.translate(s, t);
+    ctx.rotate(angle);
+    ctx.fillStyle = '#564e41';
+    ctx.fillRect(-0.54, -0.22, 1.08, 0.44);
+    ctx.fillStyle = '#0e0c0b';
+    for (let i = -0.45; i <= 0.46; i += 0.15) ctx.fillRect(i, -0.17, 0.085, 0.34);
+    ctx.restore();
+  }
+  const rgba = ctx.getImageData(0, 0, width, height).data;
   canvas.width = 0;
-  return { bytes: new Uint8Array(bytes.buffer), width, height };
+  // The wear field only needs transmission. R8 keeps the mip chain at 4 MiB.
+  const bytes = new Uint8Array(width * height);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = rgba[i * 4 + 1];
+  return { bytes, width, height };
 }
 export function blockSurface(scene, pilot) {
   const { bytes, width, height } = streetField(pilot.city, pilot.props);
-  const texture = RawTexture.CreateRGBATexture(
+  const texture = RawTexture.CreateRTexture(
     bytes,
     width,
     height,
@@ -190,7 +209,7 @@ export const blockWear = `
  let blockUV: vec2f = (blockMetres-vec2f(32.,-56.))/vec2f(128.,96.);
  let edgeDistance: vec2f = min(blockUV,vec2f(1.)-blockUV);
  let patchWeight: f32 = smoothstep(0.,.07,min(edgeDistance.x,edgeDistance.y));
- let roadBed: vec3f = textureSample(blockWearMap,blockWearMapSampler,blockUV).rgb;
+ let roadBed: vec3f = vec3f(textureSample(blockWearMap,blockWearMapSampler,blockUV).r);
  let bedTint: vec3f = mix(vec3f(1.),roadBed,patchWeight);
  finalDiffuse *= bedTint;
  #ifdef REFLECTION

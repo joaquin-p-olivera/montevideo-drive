@@ -258,10 +258,27 @@ function finish(source, scene, texture, near) {
   return mat;
 }
 
-function batch(scene, source, texture, near, phase, study) {
+// Smooth each cluster against its ellipsoidal envelope. The prototypes
+// share local space in both LODs, so the transmitted tint does not pop.
+export function lightCrown({ positions, normals, colors }) {
+  for (let j = 0, i = 0; j < positions.length; j += 3, i += 4) {
+    const x = positions[j],
+      y = positions[j + 1],
+      z = positions[j + 2];
+    const sky = Math.min(1, Math.max(0, 0.52 + 0.47 * y + 0.15 * Math.sin(4 * x - 3 * z + 2 * y)));
+    const envelope = new Vector3(x, y * 0.66 + 0.62, z).normalize();
+    Vector3.Lerp(Vector3.FromArray(normals, j), envelope, 0.56).normalize().toArray(normals, j);
+    if (!colors) continue;
+    colors[i] *= 0.67 + 0.71 * sky;
+    colors[i + 1] *= 0.84 + 0.46 * sky;
+    colors[i + 2] *= 1.23 - 0.38 * sky;
+  }
+}
+function batch(scene, source, texture, near, phase, study, block) {
   const leaves = source.name.endsWith('crowns');
   const palm = source.name === 'palm-crowns';
   const data = plantData(source, near, study);
+  if (block && leaves && !palm) lightCrown(data);
   const mesh = new Mesh(source.name || 'palm-skirt', scene);
   data.applyToMesh(mesh, leaves && near);
   mesh.material = finish(source, scene, texture, near);
@@ -329,7 +346,9 @@ export function grove(scene, pilot, texture) {
   const batches = [];
   pilot.crowns = pilot.instances.filter((m) => m.name === 'tree-crowns');
   const add = (src, near = true) =>
-    batches.push(batch(scene, src, texture, near, batches.length * 2.4, pilot.riveraTrial));
+    batches.push(
+      batch(scene, src, texture, near, batches.length * 2.4, pilot.riveraTrial, pilot.riveraBlock)
+    );
   for (const src of pilot.instances) {
     if (src.name.startsWith('tree-') && src.count) add(src, src.userData.instanceLOD.near);
   }

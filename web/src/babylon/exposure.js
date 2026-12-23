@@ -216,6 +216,20 @@ class Exposure extends CityMaterial {
      : ''
  }
  ${this.field?.block ? blockWear : ''}
+ ${
+   this.field?.block && this._material.name === 'curb'
+     ? `
+ // Short worn paint return in front of Ta-Ta, visible in the street survey.
+ let paintRun: f32 = (1.-smoothstep(1.1,1.6,abs(blockMetres.x-102.8))) * (1.-smoothstep(5.2,5.5,abs(blockMetres.y+17.)));
+ let paintLoss: f32 = smoothstep(.12,.53,grit);
+ let curbRed: vec3f = mix(vec3f(1.),vec3f(.86,.19,.15),paintRun*(.62+.38*paintLoss));
+ finalDiffuse *= curbRed;
+ #ifdef REFLECTION
+ finalIrradiance *= curbRed;
+ #endif
+ `
+     : ''
+ }
  finalDiffuse*=grime;
  #ifdef REFLECTION
  finalIrradiance*=grime*(1.-.75*cover)*(1.-.16*contact);

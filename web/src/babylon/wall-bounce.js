@@ -61,7 +61,20 @@ export class WallBounce extends CityMaterial {
         let groundY: f32 = textureSampleLevel(wallField,wallFieldSampler,baseUV,0.).a*63.75;
         let wallH: f32 = max(0.,fragmentInputs.vPositionW.y+15.-groundY);
         let streetDir: vec3f = select(-normalW,normalW,dot(normalW,viewDirectionW)>0.);
-        let reflected: vec3f = textureSampleLevel(wallField,wallFieldSampler,baseUV + 2.3*streetDir.xz*grid.xy,0.).rgb;
+        var reflected: vec3f = textureSampleLevel(wallField,wallFieldSampler,baseUV + 2.3*streetDir.xz*grid.xy,0.).rgb;
+        ${
+          this.state?.block
+            ? `
+        // Widen the reflected footprint with height. A three-point lobe
+        // keeps the shop lights local at grade and softens them upstairs.
+        let sideStep: vec2f = vec2f(-streetDir.z,streetDir.x)*(1.45+min(wallH,8.)*.48);
+        let farStep: vec2f = 4.3*streetDir.xz;
+        let sideA: vec3f = textureSampleLevel(wallField,wallFieldSampler,baseUV+(farStep-sideStep)*grid.xy,0.).rgb;
+        let sideB: vec3f = textureSampleLevel(wallField,wallFieldSampler,baseUV+(farStep+sideStep)*grid.xy,0.).rgb;
+        reflected = .63*reflected+.32*(sideA+sideB);
+        `
+            : ''
+        }
         // Conserve skylight on exposed faces and darken the wall/pavement joint.
         let contact: f32 = .42+.38*smoothstep(0.,.24,wallH)+.20*smoothstep(.12,1.45,wallH);
         let falloff: f32 = (1.-smoothstep(.1,8.,wallH))*(1.-abs(normalW.y));
