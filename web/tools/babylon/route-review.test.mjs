@@ -55,7 +55,7 @@ test('Interruption rejects the sample and releases GPU queries', async (t) => {
   const { sim, settings, capture } = harness(t, 30);
   await assert.rejects(
     driveReview(sim, settings, 6, () => {
-      window.dispatchEvent(new Event('resize'));
+      globalThis.window.dispatchEvent(new Event('resize'));
       return 0;
     }),
     /Interrupted/
