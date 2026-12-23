@@ -11,6 +11,9 @@ on:
       - .github/workflows/regional-road-campaign.yml
   workflow_dispatch:
     inputs:
+      photo_limit:
+        description: Maximum live Mapillary images for marking checks (0 disables acquisition)
+        default: '0'
       seed_run:
         description: Regional street plan run. Leave empty to unpack the bundled campaign without new collection
       resume_run:
@@ -145,4 +148,22 @@ jobs:
         with:
           name: road-review-for-pe
           path: data/review/
+          if-no-files-found: error
+
+      - name: Install camera dependencies for manual collection
+        if: github.event_name == 'workflow_dispatch' && inputs.photo_limit != '' && inputs.photo_limit != '0'
+        run: python -m pip install geopandas rasterio
+      - name: Compare paint with calibrated street photos in memory
+        if: github.event_name == 'workflow_dispatch' && inputs.photo_limit != '' && inputs.photo_limit != '0'
+        env:
+          PHOTO_LIMIT: ${{ inputs.photo_limit }}
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: |
+          python pipeline/regional_road_photos.py --refined data/refined --corridors data/corridors \
+            --limit "$PHOTO_LIMIT" --out data/photo-checks/report.json
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.photo_limit != '' && inputs.photo_limit != '0'
+        with:
+          name: road-photo-checks
+          path: data/photo-checks/report.json
           if-no-files-found: error
