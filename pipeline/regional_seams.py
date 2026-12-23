@@ -303,22 +303,31 @@ def reconcile(tiles, owners, urban, props, evidence):
                 unresolved+=1
         t["buildingDependencies"]=[{"tile":k,"ids":sorted(v)} for k,v in sorted(deps.items())]
         t["missingBuildingReferences"]=missing
-    # Cross-boundary near-duplicates, using exactly the existing prop allocator
-    # distances (trunks 0.95 m, same-kind furniture 0.35 m).
-    placed=[(t["id"],p) for t in tiles for p in props[t["id"]]["instances"]]
+    # Preserve the historical duplicate gate for untouched packages. Check
+    # full ground clearance when either side has been rebuilt with radii.
+    from regional_props_spatial import MAX_RADIUS, VEGETATION, radius, separation
     from shapely.geometry import Point
+    placed=[(t["id"],p) for t in tiles for p in props[t["id"]]["instances"]]
     points=[Point(*p["worldPosition"][:2]) for _,p in placed]
     prop_tree=shapely.STRtree(points)
+    checked={owners[sid] for sid,p in placed if "placementRadiusM" in p}
     for i,(sid,p) in enumerate(placed):
-        for j in prop_tree.query(points[i].buffer(.95),predicate="intersects"):
+        if checked:
+            for j in tree.query(points[i],predicate="dwithin",distance=max(.15,radius(p))-1e-6):
+                bid,(record,_)=items[j]
+                neighbor=owners[record["owner"]]
+                if neighbor!=owners[sid] and (owners[sid] in checked or neighbor in checked):
+                    errors.append({"type":"cross-batch-prop-building","ids":[p["id"],bid]})
+        for j in prop_tree.query(points[i],predicate="dwithin",distance=2*MAX_RADIUS):
             if j<=i: continue
             other,q=placed[j]
             if owners[sid]==owners[other]: continue
-            veg=p["kind"] in ("tree","palm") and q["kind"] in ("tree","palm")
-            if not veg and p["kind"]!=q["kind"]: continue
+            veg=p["kind"] in VEGETATION and q["kind"] in VEGETATION
             distance=points[i].distance(points[j])
-            if distance<(.95 if veg else .35):
+            if (veg or p["kind"]==q["kind"]) and distance<(.95 if veg else .35):
                 errors.append({"type":"cross-batch-prop-duplicate","ids":[p["id"],q["id"]],"distanceM":distance})
+            elif ("placementRadiusM" in p or "placementRadiusM" in q) and distance<separation(p,q):
+                errors.append({"type":"cross-batch-prop-overlap","ids":[p["id"],q["id"]],"distanceM":distance})
     return {"promotedReferences":promoted,"rejectedOwnerReferences":unresolved,
             "crossOwnerOverlapM2":overlap,"unreconciledOverlapM2":residual,
             "footprintQuantizationM":FOOTPRINT_GRID_M,

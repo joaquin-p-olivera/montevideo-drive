@@ -1,6 +1,6 @@
 # Regional vegetation and street furniture
 
-Generates georeferenced object instances, reusable illustrative GLB proxies and an inspection queue for the same two validated Buceo sectors. It does not change the current viewer, rich existing prop models, photos, traffic simulation or Codex's visual overrides.
+Generates georeferenced object instances, reusable illustrative GLB proxies and an inspection queue for regional batches across Montevideo. It does not change the current viewer, rich existing prop models, photos, traffic simulation or Codex's visual overrides.
 
 ## Inputs and placements
 
@@ -8,6 +8,53 @@ Generates georeferenced object instances, reusable illustrative GLB proxies and 
 - Shared contextual LAZ from regional urban processing, classified vegetation (3/4/5) and class-2 ground. A 0.5 m canopy-height raster uses nearby measured ground with a bounded 32 m radius; crowns are sampled within a small circle at the municipal tree/palm position, with estimated radius. Municipal-only plants are retained with a clearly indicated height estimate or supplied inventory height and flagged for review if LiDAR cannot corroborate them. The 2024 cloud and municipal inventory may have different dates. Additional canopy-only maxima are inferred candidates, not surveyed trunks or species. Suppress near municipal vegetation (including palms) and other inferred peaks.
 - Whole footprint geometry and municipal road/sidewalk polygons from the same regional batch. Positions inside buildings and canopy peaks inferred on roads are not drawn. Confirmed point sources can be snapped onto an actual sidewalk within a small per-type limit; both original position and shift are recorded. Containers may sit near the roadway edge, not in the interior of a carriageway. Never place a prop over an undefined terrain height. Surface-aware Z adds the same road/sidewalk offsets as the earlier meshes.
 - Assign each point to exactly one sector after placement using the canonical half-open grid. Halo objects can suppress duplicate vegetation across the shared edge. No duplicate source IDs or coalescing same-type points after placement. Stable IDs are hashes of layer plus source feature ID; for transient GeoServer IDs the source coordinate is hashed instead. These are **not official permanent municipal asset IDs**; changed datasets may require migration.
+
+## Spatial conflict resolution
+
+The regional builder and municipal refresh use the same placement policy.
+Run the command below on a validated urban batch. The regional recipe
+fingerprint includes `regional_props_spatial.py`, so changing the policy
+invalidates stale build caches. Certified packages remain immutable.
+
+1. Reserve the valid inventory, including obstacles in the processing halo.
+   Municipal vegetation gets priority over movable furniture. Within a
+   group, stable IDs break ties. Consider inferred canopy peaks last.
+2. Check ground footprints using conservative circles around the preview
+   models, independent of yaw. A container needs a 0.98 m radius, a shelter
+   1.58 m, a rack 0.39 m, a stop sign 0.16 m and a lamp post 0.10 m.
+   Trees and palms reserve the scaled trunk radius with a 0.15 m minimum.
+   The existing 0.95 m trunk spacing, 0.35 m same-kind spacing and 0.15 m
+   building clearance still apply as minima. Overhead arms and foliage
+   are outside this ground-level check.
+3. For municipal furniture colliding with a building, another object or
+   the road, search the nearby sidewalk polygons. Inset by at least 0.20 m
+   or the footprint radius, whichever is larger. Subtract buffered buildings,
+   roads and reserved positions. Evaluate the closest point on each remaining
+   component. A move may leave its initial obstacle but cannot cross another
+   building or roadway, change sector, exceed 2.5 m (3.5 m for a stop), or
+   land on missing terrain. Existing curbside container positions are allowed
+   up to 3 m inside the road. Deep road placements remain excluded.
+4. Reject possible duplicates and unsupported moves. Distinct viable
+   components within 0.10 m of the shortest shift are ambiguous. If a shelter
+   cannot fit, try the smaller stop marker and preserve the reported shelter
+   with `shelterWithheld` and a review flag. No new furniture is inferred from
+   canopy peaks or the legacy container fallback.
+5. Validate the final placement and recompute the shift independently.
+   Composition also checks ground clearance against neighboring packages,
+   including frozen neighbors. Pairs of legacy packages retain their original
+   duplicate checks.
+
+Inspect `report.json` for correction and failure counts. In `review.json`,
+`spatialCorrections` lists inferred adjustments, `unplaced` gives the original
+conflict and any repair failure, and `placedRequiringReview` includes adjusted
+containers and withheld shelters. `sourcePosition` and historical `positionXY`
+hold the inventory coordinates. Use `worldPosition` for the rendered point
+and `sourceShiftM` for its displacement. Refresh comparisons use rendered XY,
+so a height-only change is excluded from the moved count.
+
+These radii and limits are preview assumptions. A geometric fit does not
+establish the surveyed location, pedestrian clearance, accessibility, or
+vehicle clearance. Review the candidate before promotion.
 
 ## Evidence vs geometry
 
@@ -40,11 +87,10 @@ batch. The 15 cm building clearance is buffered once, road and sidewalk
 surfaces use prepared GEOS predicates, and the 20 cm sidewalk inset / 20 cm
 building clearance / 10 cm road clearance intersection is constructed lazily
 only when a candidate needs to move. Curb boundary geometry is also lazy.
-No source position, snapping threshold, duplicate rule, terrain sample,
-heading, or preview mesh policy is intentionally changed.
+The local repair pass also uses a spatial index of reserved positions.
 
 The regression test in `pipeline/urban_tests/test_regional_props.py` uses the
-previous per-candidate placement algorithm as a reference, comparing exact
+previous per-candidate geometry queries as a reference, comparing exact
 positions, reasons, ownership, and all allocated instance records on a
 deterministic synthetic dense block. It prints `PROPS_PLACEMENT_BENCHMARK`
 for comparison in CI; timings are informative, not a correctness threshold

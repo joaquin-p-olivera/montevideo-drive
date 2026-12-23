@@ -191,10 +191,13 @@ class Geometry(unittest.TestCase):
                 folder.mkdir()
                 (folder/"urban").write_bytes(encoded(dict(ownedBuildings=[dict(id="b1", heightM=height)])))
                 (folder/"props").write_bytes(encoded(dict(instances=[
-                    dict(id="p", kind="tree", positionXY=[height, 0]), *added])))
+                    dict(id="p", kind="tree", positionXY=[height, 0]),
+                    dict(id="snap", kind="lamp", positionXY=[4, 0], worldPosition=[height, 0, 0]),
+                    dict(id="fixed", kind="lamp", positionXY=[height, 0], worldPosition=[4, 0, height]),
+                    *added])))
             delta = refresh.object_delta(before, tile, after, tile)
             self.assertEqual(delta, dict(sharedBuildings=1, maxHeightDifferenceM=1.5,
-                                         addedProps={"lamp": 1}, removedProps={}, movedProps=1))
+                                         addedProps={"lamp": 1}, removedProps={}, movedProps=2))
 
     def test_frozen_revision_and_package_bounds(self):
         base = dict(regions=[dict(id="west", revision="a", tileIds=IDS)], tiles=[])

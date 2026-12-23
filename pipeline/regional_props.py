@@ -26,13 +26,14 @@ import regional_area as ra
 import regional_urban as u
 import regional_wfs as rw
 import regional_props_mesh as mesh
+import regional_props_spatial as spatial
 import world_grid as grid
 
 LOG=logging.getLogger(__name__)
 CELL=.5
 LAYERS={"trees":"tree","palms":"palm","lamps":"lamp","containers":"container",
         "bus_stops":"bus_stop","bike_racks":"bike_rack"}
-MAX_MOVE={"tree":2.5,"palm":2.5,"lamp":2.5,"bus_stop":3.5,"bike_rack":2.5}
+MAX_MOVE=spatial.MAX_MOVE
 REF=Path(__file__).parent/"reference"
 MAX_CANOPY_HEIGHT=30.
 MIN_CANOPY_HEIGHT=2.5
@@ -253,8 +254,12 @@ class PlacementGeometry:
         self.buildings=buildings
         self.building_clearance=buildings.buffer(.15)
         # Prepared GEOS predicates retain contains/covers boundary semantics.
-        for geometry in (self.road,self.walks,self.building_clearance):
+        for geometry in (self.road,self.walks,self.buildings,self.building_clearance):
             shapely.prepare(geometry)
+
+    @cached_property
+    def walk_boundary(self):
+        return self.walks.boundary
 
     @cached_property
     def road_boundary(self):
@@ -307,52 +312,130 @@ def prototype_for(item):
     if kind in ("tree","palm"):
         return kind,[item["radiusM"],item["heightM"],item["radiusM"]]
     if kind=="lamp": return kind,[1.,item["heightM"],1.]
-    if kind=="bus_stop": return ("bus_shelter" if item["shelter"] else "bus_stop"),[1.,1.,1.]
+    if kind=="bus_stop":
+        shelter=item["shelter"] and not item.get("shelterWithheld")
+        return ("bus_shelter" if shelter else "bus_stop"),[1.,1.,1.]
     return kind,[1.,1.,1.]
+
+
+def placement_order(item):
+    return (item["evidence"]=="inferred-lidar-canopy",item["kind"]!="palm",item["id"])
 
 
 def allocate(items,areas,road,walks,buildings,lines,*,geometry=None):
     g=geometry if geometry is not None else PlacementGeometry(road,walks,buildings)
     road,walks=g.road,g.walks
-    instances={sid:[] for sid in areas}; unplaced=[]; outside=0; seen=set(); placed=[]
-    for item in sorted(items,key=lambda x:(x["evidence"]=="inferred-lidar-canopy",x["kind"]!="palm",x["id"])):
-        if item["id"] in seen:
-            unplaced.append({**item,"reason":"duplicate-source-identity"});continue
-        seen.add(item["id"])
-        # Halo candidates also participate in vegetation suppression. Only
-        # publish unplaced issues in the selected cores.
-        src=Point(*item["sourcePosition"])
-        q,reason=position_candidate(item,road,walks,buildings,geometry=g)
-        if reason:
-            if owned_position(src,areas): unplaced.append({**item,"reason":reason})
-            else: outside+=1
-            continue
+    instances={sid:[] for sid in areas}
+    unplaced=[]
+    outside=0
+    seen=set()
+    occupied=spatial.Occupancy()
+    repairs=[]
+    inferred=[]
+
+    def reject(item,reason,**details):
+        nonlocal outside
+        if owned_position(Point(item["sourcePosition"]),areas):
+            unplaced.append({**item,"reason":reason,**details})
+        else:
+            outside+=1
+
+    def place(item,q,correction=None):
+        nonlocal outside
         owner=owned_position(q,areas)
-        if owner is None: outside+=1;continue
-        # Prevent a curb adjustment from coalescing multiple posts/trunks,
-        # including candidates whose original locations were in different tiles.
-        veg=item["kind"] in ("tree","palm")
-        duplicate=next((r for r in placed if (r["kind"]==item["kind"] or veg and r["kind"] in ("tree","palm"))
-                        and math.dist([q.x,q.y],r["worldPosition"][:2])<(.95 if veg else .35)),None)
-        if duplicate:
-            unplaced.append({**item,"reason":"duplicate-after-placement","duplicateOf":duplicate["id"]});continue
-        a=areas[owner];origin=a["meta"]["origin"]
+        if owner is None:
+            occupied.add(item,q)
+            outside+=1
+            return
+        a=areas[owner]
+        origin=a["meta"]["origin"]
         z=float(u.sample_height(a,np.array([[q.x,q.y]]))[0])
         if not math.isfinite(z):
-            unplaced.append({**item,"reason":"missing-native-terrain"});continue
+            reject(item,"missing-native-terrain",spatialCorrection=correction)
+            return
         surface="sidewalk" if walks.covers(q) else "road" if road.covers(q) else "ground"
         z+=u.WALK_Z if surface=="sidewalk" else u.ROAD_Z if surface=="road" else 0.
         heading,heading_src=heading_to_street(q,lines)
-        if item["kind"] in ("tree","palm"):
+        if item["kind"] in spatial.VEGETATION:
             # Deterministic decorative yaw, not an observed orientation.
-            heading=int(item["id"][-8:],16)/2**32*2*math.pi;heading_src="deterministic-preview-yaw"
+            heading=int(item["id"][-8:],16)/2**32*2*math.pi
+            heading_src="deterministic-preview-yaw"
         proto,scale=prototype_for(item)
-        shift=float(src.distance(q))
+        shift=float(Point(item["sourcePosition"]).distance(q))
         instance={**item,"owner":owner,"worldPosition":[q.x,q.y,z],
                   "localPosition":[q.x-origin[0],q.y-origin[1],z-origin[2]],
                   "surface":surface,"sourceShiftM":shift,"placement":"sidewalk-adjusted" if shift>1e-6 else "source-position",
-                  "headingRad":heading,"headingSource":heading_src,"prototype":proto,"previewScale":scale}
-        instances[owner].append(instance);placed.append(instance)
+                  "headingRad":heading,"headingSource":heading_src,"prototype":proto,"previewScale":scale,
+                  "placementRadiusM":spatial.radius(item)}
+        if correction:
+            instance["spatialCorrection"]=correction
+            if item["kind"]=="container":
+                instance["reviewReason"]="verify-pedestrian-clearance"
+        instances[owner].append(instance)
+        occupied.add(item,q)
+
+    # Reserve valid inventory first. A correction must not displace another
+    # surveyed object. Inferred crowns have the lowest evidence priority.
+    for item in sorted(items,key=lambda i: (i["kind"] not in spatial.VEGETATION,placement_order(i))):
+        if item["id"] in seen:
+            reject(item,"duplicate-source-identity")
+            continue
+        seen.add(item["id"])
+        if item["evidence"]=="inferred-lidar-canopy":
+            inferred.append(item)
+            continue
+        q,reason=position_candidate(item,road,walks,buildings,geometry=g)
+        src=Point(item["sourcePosition"])
+        movable=item["kind"] in spatial.RADII and item["evidence"]=="municipal-inventory"
+        if q is not None and spatial.building_conflict(g,item,q):
+            reason="building-overlap"
+        if q is not None and movable and not q.equals(src):
+            reason="road-conflict"
+        other=occupied.conflict(item,q) if reason is None else None
+        details={}
+        if other:
+            same_source=(item["kind"]==other["kind"]
+                         and math.dist(item["sourcePosition"],other["sourcePosition"])<.35)
+            if same_source or (item["kind"] in spatial.VEGETATION and other["kind"] in spatial.VEGETATION):
+                reject(item,"duplicate-after-placement",duplicateOf=other["id"])
+                continue
+            reason="prop-overlap"
+            details["obstacleId"]=other["id"]
+        if not reason:
+            place(item,q)
+        elif movable and reason in ("building-overlap","prop-overlap","road-conflict"):
+            repairs.append((item,src,reason,details))
+        else:
+            reject(item,reason,**details)
+
+    for item,src,reason,details in repairs:
+        q,failure=spatial.repair(item,src,g,occupied)
+        if failure and item["kind"]=="bus_stop" and item.get("shelter"):
+            # Retain the inventory evidence even if only a stop marker fits.
+            marker=dict(item,shelterWithheld=failure,reviewReason="verify-shelter-footprint")
+            if spatial.clear_sidewalk(g,marker,src) and not occupied.conflict(marker,src):
+                place(marker,src)
+                continue
+            q,failure=spatial.repair(marker,src,g,occupied)
+            if not failure:
+                item=marker
+        if failure:
+            reject(item,reason,repairFailure=failure,**details)
+        else:
+            place(item,q,dict(reason=reason,method="nearest-clear-sidewalk",**details))
+
+    for item in inferred:
+        q,reason=position_candidate(item,road,walks,buildings,geometry=g)
+        if reason:
+            reject(item,reason)
+        elif spatial.building_conflict(g,item,q):
+            reject(item,"building-overlap")
+        elif other:=occupied.conflict(item,q):
+            reject(item,"prop-overlap",obstacleId=other["id"])
+        else:
+            place(item,q)
+    for rows in instances.values():
+        rows.sort(key=placement_order)
     return instances,unplaced,outside
 
 
@@ -387,6 +470,7 @@ def validate(instances,areas,road,walks,buildings,candidate_counts=None,*,geomet
     g=geometry if geometry is not None else PlacementGeometry(road,walks,buildings)
     road,walks=g.road,g.walks
     ids=[]; failures=[]; shifts=[]; heights=[]
+    occupied=spatial.Occupancy()
     for owner,items in instances.items():
         a=areas[owner];origin=a["meta"]["origin"]
         for i in items:
@@ -395,7 +479,20 @@ def validate(instances,areas,road,walks,buildings,candidate_counts=None,*,geomet
             if not np.isfinite(pos).all() or not np.isfinite(local).all():
                 failures.append([i["id"],"non-finite"]);continue
             if owned_position(p,areas)!=owner: failures.append([i["id"],"incorrect-owner"])
-            if g.building_clearance.covers(p): failures.append([i["id"],"building-overlap"])
+            if i.get("placementRadiusM")!=spatial.radius(i) or i["prototype"]!=prototype_for(i)[0]:
+                failures.append([i["id"],"incorrect-footprint"])
+            if spatial.building_conflict(g,i,p): failures.append([i["id"],"building-overlap"])
+            if occupied.conflict(i,p): failures.append([i["id"],"prop-overlap"])
+            occupied.add(i,p)
+            src=Point(i["sourcePosition"])
+            shift=p.distance(src)
+            if not math.isfinite(i["sourceShiftM"]) or abs(shift-i["sourceShiftM"])>1e-6:
+                failures.append([i["id"],"incorrect-source-shift"])
+            if i["kind"] in spatial.RADII and shift>1e-6:
+                if (not i.get("spatialCorrection") or owned_position(src,areas)!=owner
+                        or not spatial.clear_sidewalk(g,i,p)
+                        or not spatial.unobstructed(src,p,g.buildings,road)):
+                    failures.append([i["id"],"unsafe-spatial-correction"])
             if road.contains(p) and i["kind"]!="container": failures.append([i["id"],"road-overlap"])
             if i["kind"]=="container" and road.contains(p) and g.road_boundary.distance(p)>3.:
                 failures.append([i["id"],"container-deep-in-road"])
@@ -405,7 +502,7 @@ def validate(instances,areas,road,walks,buildings,candidate_counts=None,*,geomet
             dz=abs(z-pos[2])
             if not math.isfinite(dz) or dz>1e-6: failures.append([i["id"],"incorrect-height"])
             heights.append(dz);shifts.append(i["sourceShiftM"])
-            if i["sourceShiftM"]>MAX_MOVE.get(i["kind"],0.)+1e-6:
+            if shift>MAX_MOVE.get(i["kind"],0.)+1e-6:
                 failures.append([i["id"],"excessive-source-shift"])
             if not all(math.isfinite(x) and x>0 for x in i["previewScale"]):
                 failures.append([i["id"],"invalid-scale"])
@@ -463,13 +560,17 @@ def run(area_path,urban,out):
                             "sites":len(evidence[sid]),"preview":preview,"sourceCandidatesInCore":candidate_counts[sid]})
         rejected_core=[i for i in rejected+suppressed if "sourcePosition" in i and owned_position(Point(*i["sourcePosition"]),areas)]
         unresolved=rejected_core+unplaced
+        corrected=[i for items in instances.values() for i in items if i.get("spatialCorrection")]
         lc.write_json(batch/"review.json",{"unplaced":unresolved,
+                     "spatialCorrections":corrected,
                      "placedRequiringReview":[i for items in instances.values() for i in items if i.get("reviewReason")],
                      "evidenceSites":[i for items in evidence.values() for i in items]})
         report={"kind":"regional-props-validation","schemaVersion":1,"sources":sources,
                 "canopy":canopy_stats,"municipalCandidatesInContext":len(candidates),
                 "inferredCanopyCandidatesInContext":sum(i["evidence"]=="inferred-lidar-canopy" for i in ordered),
                 "outsideCore":outside,"unsupportedGeometryOrMissing":sum(i["reason"]=="unsupported-or-missing-point" for i in rejected),
+                "spatialCorrections":dict(Counter(i["spatialCorrection"]["reason"] for i in corrected)),
+                "repairFailures":dict(Counter(i["repairFailure"] for i in unresolved if i.get("repairFailure"))),
                 "unplacedInCore":dict(Counter(i["reason"] for i in unresolved)),
                 "placedRequiringReview":sum(bool(i.get("reviewReason")) for items in instances.values() for i in items),
                 "sectors":reports,"validation":validation,"passed":validation["passed"]}

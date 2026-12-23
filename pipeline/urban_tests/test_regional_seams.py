@@ -78,6 +78,20 @@ class SeamTest(unittest.TestCase):
         self.assertTrue(result["passed"],result)
         self.assertEqual({r["type"] for r in result["referenceRepairs"]},{"centimeter-equivalent-reference","owner-footprint-outside-neighbor-halo"})
         self.assertEqual(set(tiles[1]["buildingDependencies"][0]["ids"]),{whole["id"],normal["id"]})
+        # A frozen neighbor and a rebuilt package must agree on clearance
+        # even when the props are different kinds and have distinct IDs.
+        left = dict(id="pole", kind="lamp", worldPosition=[580255.8,6137750,0])
+        right = dict(id="bin", kind="container", worldPosition=[580256.5,6137750,0])
+        props[a]["instances"] = [left]
+        props[b]["instances"] = [right]
+        self.assertTrue(reconcile(tiles,{a:"left",b:"right"},urban,props,evidence)["passed"])
+        right["placementRadiusM"] = .98
+        result = reconcile(tiles,{a:"left",b:"right"},urban,props,evidence)
+        self.assertEqual(result["errors"][0]["type"], "cross-batch-prop-overlap")
+        right["worldPosition"] = [580260.5,6137805,0]
+        result = reconcile(tiles,{a:"left",b:"right"},urban,props,evidence)
+        self.assertEqual(result["errors"][0]["type"], "cross-batch-prop-building")
+        props={a:{"instances":[]},b:{"instances":[]}}
         # The small building lies inside the neighbor halo: absent any
         # equivalent evidence its missing reference must NOT be invented.
         urban[b]["buildingReferences"]=[]

@@ -28,7 +28,8 @@ RECIPE_FILES = (
     "architecture/world-grid.json",
     "pipeline/config.py", "pipeline/world_grid.py", "pipeline/lidar_catalog.py",
     "pipeline/regional_area.py", "pipeline/regional_urban.py", "pipeline/regional_wfs.py",
-    "pipeline/regional_props.py", "pipeline/regional_props_mesh.py", "pipeline/regional_world.py", "pipeline/regional_seams.py",
+    "pipeline/regional_props.py", "pipeline/regional_props_mesh.py", "pipeline/regional_props_spatial.py",
+    "pipeline/regional_world.py", "pipeline/regional_seams.py",
 )
 STAGES = ("area", "urban", "props", "world")
 HASH = re.compile(r"[a-f0-9]{64}")
