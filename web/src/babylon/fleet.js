@@ -13,7 +13,8 @@ export class Fleet {
     this.colors = colors.map(paint);
     const n = colors.length;
     this.distant = new Uint8Array(n);
-    this.batches = [model, model.far].filter(Boolean).map((parts) => {
+    this.wheelCount = 0;
+    this.batches = [model, model.far, model.far && model.detail].filter(Boolean).map((parts) => {
       const body = poses(parts.paint, n);
       body.instanceColor = channel(new Float32Array(3 * n), 3);
       return { parts, body, plate: channel(new Float32Array(n), 1), used: 0 };
@@ -30,11 +31,11 @@ export class Fleet {
     this.center = Vector3.Zero();
   }
   setPose(id, x, y, z, heading, eye, pitch = 0, roll = 0, distance = 0, steering = 0) {
-    const far =
-      this.batches.length > 1 &&
-      eye &&
-      (x - eye.x) ** 2 + (y + eye.z) ** 2 + (z - eye.y) ** 2 > (this.distant[id] ? 48 : 55) ** 2;
-    const batch = this.batches[(this.distant[id] = far ? 1 : 0)];
+    const previous = this.distant[id];
+    const d2 = eye ? (x - eye.x) ** 2 + (y + eye.z) ** 2 + (z - eye.y) ** 2 : 0;
+    const far = this.batches.length > 1 && d2 > (previous === 1 ? 48 : 55) ** 2;
+    const close = eye && this.batches.length > 2 && d2 < (previous === 2 ? 13 : 10) ** 2;
+    const batch = this.batches[(this.distant[id] = far ? 1 : close ? 2 : 0)];
     const slot = batch.used++,
       c = this.colors[id];
     batch.body.instanceColor.setXYZ(slot, c.r, c.g, c.b);
@@ -44,7 +45,9 @@ export class Fleet {
     this.pose.copyToArray(batch.body.instanceMatrix.array, slot * 16);
     if (far || !this.wheels) return;
     const [a, b] = this.axles;
-    let k = slot * 4;
+    // Two body batches can have slot zero. Pack their wheels together.
+    let k = this.wheelCount;
+    this.wheelCount += 4;
     for (const dx of [-a, a])
       for (const side of [-1, 1]) {
         const yaw = (dx > 0 ? steering : 0) + (side < 0 ? Math.PI : 0);
@@ -55,7 +58,8 @@ export class Fleet {
       }
   }
   commit() {
-    if (this.wheels) this.wheels.count = this.batches[0].used * 4;
+    if (this.wheels) this.wheels.count = this.wheelCount;
+    this.wheelCount = 0;
     for (const batch of this.batches) {
       batch.body.count = batch.used;
       batch.used = 0;

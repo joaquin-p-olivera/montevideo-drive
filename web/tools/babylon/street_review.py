@@ -11,6 +11,7 @@ from migration import STILLS, WEB, serve
 
 # Same municipal camera and fixed simulation clock on both revisions.
 VIEWS = {
+    'display': ((-105, 190, 17, -102, 182.5, 16.65), 16, 'clear'),
     'roofs': ((-109, 217, 43, -64, 152, 20), 12, 'clear'),
     'fork': ((-18, -80, 22, -90, -115, 7), 12, 'clear'),
     'split': ((-322, -349, 21, -287, -269, 6), 12, 'clear'),

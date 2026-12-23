@@ -213,3 +213,31 @@ test('five simulated minutes of traffic across the district keep valid actors an
   }
   assert.ok(visited.size > 10);
 });
+
+test('hero, street and distant vehicles keep independent slots and share rolling wheels', async () => {
+  const { Fleet } = await import('../../src/babylon/fleet.js');
+  const { playerModel } = await import('../../src/babylon/vehicle-streams.js');
+  const load = async (lod) =>
+    playerModel(
+      await new Response(await file('models/buceo/sedan-' + lod + '.glb')).arrayBuffer(),
+      'sedan',
+      true
+    );
+  const model = await load('street');
+  model.detail = await load('player');
+  model.far = { paint: model.paint };
+  const fleet = new Fleet(model, [0xff0000, 0xffffff, 0xcc0000]);
+  assert.ok(model.detail.paint.attributes.position.count > model.paint.attributes.position.count);
+  const place = (xs) => {
+    xs.forEach((x, i) => fleet.setPose(i, x, 0, 0, 0, { x: 0, y: 0, z: 0 }));
+    fleet.commit();
+    return fleet.batches.map((b) => b.body.count);
+  };
+  assert.deepEqual(place([6, 16, 80]), [1, 1, 1]);
+  assert.equal(fleet.wheels.count, 8);
+  assert.notEqual(fleet.batches[0].plate.array[0], fleet.batches[2].plate.array[0]);
+  assert.ok(fleet.wheels.instanceMatrix.array[12] < 10 && fleet.wheels.instanceMatrix.array[76] > 10);
+  assert.deepEqual(place([12, 12, 51]), [1, 1, 1]);
+  assert.deepEqual(place([14, 8, 46]), [2, 0, 1]);
+  assert.equal(fleet.wheels.count, 12);
+});

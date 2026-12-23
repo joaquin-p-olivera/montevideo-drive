@@ -419,6 +419,7 @@ async function car(add, ground, enhanced, pilot) {
   const down = Vector3.TransformNormal(Vector3.Down(), worldPose).normalize().asArray();
   const m = pilot ? Matrix.Translation(...origin) : worldPose;
   if (pilot) {
+    if (pilot.integral) pilot.detailBody = model;
     add('wheel', model.running.wheel, m);
     pilot.start = { shape, x, y, heading: 0.559, axles: model.axles, radius: model.running.radius };
   }
