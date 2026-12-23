@@ -29,6 +29,7 @@ export async function startGame(webgl = false) {
   const test = params.has('test');
   const { settings, session } = gameSession(params);
   settings.webgl = webgl;
+  settings.riveraTrial = params.get('rivera') === 'studio';
   const { save } = session;
   const world = el('world'),
     menu = el('options');

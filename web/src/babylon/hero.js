@@ -108,6 +108,10 @@ export function finishPlayer(scene, pilot, shadow, vehicle) {
 export async function installHero(scene, pilot, shadow) {
   const vehicle = selectedVehicle(pilot.vehicle);
   if (vehicle !== 'gt') return finishPlayer(scene, pilot, shadow, vehicle);
+  if (pilot.riveraTrial) {
+    const bytes = await assetBytes('./models/buceo/concept.glb.gz', true);
+    return assembleHero(assetStreams(bytes).parts, scene, pilot, shadow);
+  }
   const { parts } = assetStreams(await assetBytes('./models/hero-sedan.glb'));
   return assembleHero(parts, scene, pilot, shadow);
 }
@@ -118,7 +122,7 @@ export function assembleHero(model, scene, pilot, shadow) {
   if (axles.length !== 4) throw Error('GT sedan requires four independent wheel transforms');
   // The plate UVs, underbody occlusion, seats and cut panel joints are shared
   // with v3. Remove obsolete casters before collecting the planar render list.
-  const keep = new Set(['contact', 'cabin', 'seals', 'car-plate']);
+  const keep = new Set(pilot.riveraTrial ? ['contact'] : ['contact', 'cabin', 'seals', 'car-plate']);
   for (const mesh of parent.getChildMeshes()) {
     // Maintain clearance between the rear-view mirror and the lower windscreen.
     if (mesh.name === 'cabin') mesh.scaling.y = 0.96;
@@ -145,11 +149,18 @@ export function assembleHero(model, scene, pilot, shadow) {
     }
     data.applyToMesh(mesh);
     mesh.material = finish(scene, name);
+    if (pilot.riveraTrial && name === 'paint') {
+      mesh.material.albedoColor = Color3.FromHexString('#b62616').toLinearSpace();
+      mesh.material.roughness = 0.22;
+      mesh.material.metallic = 0.39;
+    }
     mesh.receiveShadows = true;
     if (name === 'tyre' || name === 'alloy') {
       axles.forEach((axle, i) => {
         const part = i ? mesh.createInstance(mesh.name + i) : mesh;
         part.parent = axle;
+        // The study exports the left wheel only, with the rim facing -Z.
+        if (pilot.riveraTrial && axle.position.z > 0) part.rotation.y = Math.PI;
       });
       triangles += (4 * data.indices.length) / 3;
     } else {
