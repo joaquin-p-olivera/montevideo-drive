@@ -1,5 +1,4 @@
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as Geo from './geometry/index.js';
 
 // Wall vertices from the municipal mesh in the local Solano frame. Only
 // replace the painted balconies where the 3D assembly is actually present.
@@ -21,7 +20,7 @@ export const moreReturn = [
 
 export function cornerBalconies(building, point, extend = false) {
   const [base, , , , , , , , , floor, groundFloor] = building;
-  const curve = new THREE.CatmullRomCurve3(plan.map(([s, t]) => new THREE.Vector3(s, t, 0)));
+  const curve = new Geo.Path(plan.map(([s, t]) => new Geo.Point(s, t, 0)));
   const path = curve.getSpacedPoints(26);
   const normals = path.map((_, i) => curve.getTangentAt(i / (path.length - 1)));
   const curvedCount = path.length;
@@ -30,14 +29,14 @@ export function cornerBalconies(building, point, extend = false) {
   // measured wall chords without resampling the curved corner or its inset.
   if (extend) {
     for (const [, s, t, x, y] of moreReturn) {
-      path.push(new THREE.Vector3(x, y, 0));
-      normals.push(new THREE.Vector3(x - s, y - t, 0).normalize());
+      path.push(new Geo.Point(x, y, 0));
+      normals.push(new Geo.Point(x - s, y - t, 0).normalize());
     }
   }
   function at(i, d) {
     const p = path[i],
       n = normals[i];
-    return new THREE.Vector2(...point(p.x - d * n.y, p.y + d * n.x));
+    return new Geo.UV(...point(p.x - d * n.y, p.y + d * n.x));
   }
   // Short straight return either side of the recessed centre bay.
   const outline = path.flatMap((_, i) => {
@@ -56,18 +55,18 @@ export function cornerBalconies(building, point, extend = false) {
   });
   // Subdivide straight runs for glazing only. Collinear slab vertices
   // produced slivers with zero normals after conversion to float32.
-  const slab = new THREE.Shape([
+  const slab = new Geo.Outline([
     ...path.map((_, i) => at(i, -0.68)),
     ...outline.map(([i, d]) => at(i, d)).reverse(),
   ]);
-  const deck = new THREE.ExtrudeGeometry(slab, { depth: 0.24, bevelEnabled: false });
+  const deck = Geo.extrude(slab, { depth: 0.24, bevelEnabled: false });
   deck.rotateX(-Math.PI / 2).translate(0, -0.2, 0);
   // Occlusion under the overhang increases towards the wall. Keep the
   // fascia pale even when the sky lights the soffit only indirectly.
   const { position, normal } = deck.attributes;
-  const shade = new THREE.BufferAttribute(new Float32Array(position.count * 3), 3);
+  const shade = new Geo.Attribute(new Float32Array(position.count * 3), 3);
   for (let i = 0; i < position.count; i++) {
-    const p = new THREE.Vector2(position.getX(i), -position.getZ(i));
+    const p = new Geo.UV(position.getX(i), -position.getZ(i));
     let light = 1;
     if (normal.getY(i) < -0.9) {
       const outer = outline.some(([j, d]) => at(j, d).distanceToSquared(p) < 0.001);
@@ -79,8 +78,8 @@ export function cornerBalconies(building, point, extend = false) {
   const metal = [],
     panels = [];
   function frame(geometry, tint = 0x24252b) {
-    const color = new THREE.Color(tint);
-    const values = new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count * 3), 3);
+    const color = new Geo.Pigment(tint);
+    const values = new Geo.Attribute(new Float32Array(geometry.attributes.position.count * 3), 3);
     for (let i = 0; i < values.count; i++) values.setXYZ(i, color.r, color.g, color.b);
     geometry.setAttribute('color', values);
     metal.push(geometry);
@@ -88,7 +87,7 @@ export function cornerBalconies(building, point, extend = false) {
   function beam(a, b, h, height, width, tint) {
     const p = a.clone().lerp(b, 0.5);
     frame(
-      new THREE.BoxGeometry(a.distanceTo(b) + 0.018, height, width)
+      Geo.box(a.distanceTo(b) + 0.018, height, width)
         .rotateY(Math.atan2(b.y - a.y, b.x - a.x))
         .translate(p.x, h + height / 2, -p.y),
       tint
@@ -106,7 +105,7 @@ export function cornerBalconies(building, point, extend = false) {
   edge.unshift(at(0, 0));
   edge.push(at(path.length - 1, 0));
   edge.forEach((p, i) => {
-    frame(new THREE.BoxGeometry(0.048, 1.02, 0.048).translate(p.x, 0.55, -p.y));
+    frame(Geo.box(0.048, 1.02, 0.048).translate(p.x, 0.55, -p.y));
     if (!i) return;
     const prev = edge[i - 1];
     beam(prev, p, 0.04, 0.062, 0.075);
@@ -115,7 +114,7 @@ export function cornerBalconies(building, point, extend = false) {
     const a = prev.clone().lerp(p, 0.012),
       b = p.clone().lerp(prev, 0.012);
     panels.push(
-      new THREE.PlaneGeometry(a.distanceTo(b), 0.9)
+      Geo.quad(a.distanceTo(b), 0.9)
         .rotateY(Math.atan2(b.y - a.y, b.x - a.x))
         .translate((a.x + b.x) / 2, 0.55, -(a.y + b.y) / 2)
     );
@@ -128,25 +127,25 @@ export function cornerBalconies(building, point, extend = false) {
   const levels = [];
   for (let h = groundFloor + floor; h < 75.7 - 1.6; h += floor) levels.push(base + h);
   function layer(name, geo, options) {
-    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial(options), levels.length);
+    const mesh = new Geo.Batch(geo, new Geo.Finish(options), levels.length);
     mesh.name = 'More Buceo ' + name;
     mesh.userData.moreReturn = extend;
-    levels.forEach((z, i) => mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(0, z, 0)));
+    levels.forEach((z, i) => mesh.setMatrixAt(i, new Geo.Pose().makeTranslation(0, z, 0)));
     mesh.castShadow = !options.transparent;
     mesh.receiveShadow = true;
     return mesh;
   }
   return [
     layer('decks', deck, { color: 0xdad6ce, roughness: 0.84, vertexColors: true }),
-    layer('frames', mergeGeometries(metal), { vertexColors: true, roughness: 0.46, metalness: 0.32 }),
-    layer('panels', mergeGeometries(panels), {
+    layer('frames', Geo.combine(metal), { vertexColors: true, roughness: 0.46, metalness: 0.32 }),
+    layer('panels', Geo.combine(panels), {
       color: 0x637a89,
       metalness: 0.19,
       roughness: 0.13,
       transparent: true,
       opacity: 0.52,
       depthWrite: false,
-      side: THREE.DoubleSide,
+      side: Geo.doubleSide,
       forceSinglePass: true,
     }),
   ];

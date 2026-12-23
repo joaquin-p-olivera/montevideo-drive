@@ -1,4 +1,3 @@
-import { geometryOnly } from './geometry-only.mjs';
 // Audit the production game separately from experiments and historical screenshots.
 import { build } from 'esbuild';
 import { gzipSync } from 'node:zlib';
@@ -10,7 +9,6 @@ const {
   entryPoints: ['src/babylon/game.js'],
   write: false,
   bundle: true,
-  plugins: [geometryOnly],
   logOverride: { 'import-is-undefined': 'error' },
   minify: true,
   target: 'es2022',
@@ -42,6 +40,8 @@ const report = {
 console.log(JSON.stringify(report, null, 2));
 if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(report, null, 2));
 if (
+  report.threeBytes ||
+  report.sharedImporters.length ||
   report.directImports.length ||
   report.legacyLoaders.length ||
   modules.includes('src/main.js') ||

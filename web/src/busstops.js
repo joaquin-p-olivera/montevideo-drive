@@ -1,14 +1,13 @@
+import * as Geo from './geometry/index.js';
 // Bus stops by their real type (IM paradas layer, checked against Mapillary 2026 on Rivera and the Rambla):
 //   0  sign pole only ("Sin refugio")
 //   1  the old wooden shelter: four posts, slatted back, bench and a pitched sheet roof ("Madera")
 //   2  the modern metal shelter: flat roof on back posts, glass back pane, bench ("Basico", "Chapa", "Otros")
 //   3  the modern shelter with a lit advertising panel at one end
 // Local frame of every stop: +x points to the street (the heading the pipeline stores), z runs along the curb.
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toModel } from './model-space.js';
 
-const UP = new THREE.Vector3(0, 1, 0);
+const UP = new Geo.Point(0, 1, 0);
 const lin = (rgb) => rgb.map((v) => Math.pow(v, 2.2));
 
 function part(geo, rgb) {
@@ -17,11 +16,11 @@ function part(geo, rgb) {
   const c = new Float32Array(g.attributes.position.count * 3);
   const l = lin(rgb);
   for (let i = 0; i < c.length; i += 3) c.set(l, i);
-  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  g.setAttribute('color', new Geo.Attribute(c, 3));
   return g;
 }
 
-const box = (sx, sy, sz, x, y, z, rgb) => part(new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z), rgb);
+const box = (sx, sy, sz, x, y, z, rgb) => part(Geo.box(sx, sy, sz).translate(x, y, z), rgb);
 
 // Stop sign: grey pole with a white plate, blue band on top, facing along the street so buses see it.
 function signPole(x, z) {
@@ -29,7 +28,7 @@ function signPole(x, z) {
     white = [0.92, 0.93, 0.92];
   // The two faces are perpendicular to the curb. No invented route numbers.
   const parts = [
-    part(new THREE.CylinderGeometry(0.032, 0.042, 2.7, 10).translate(x, 1.35, z), [0.4, 0.42, 0.44]),
+    part(Geo.cylinder(0.032, 0.042, 2.7, 10).translate(x, 1.35, z), [0.4, 0.42, 0.44]),
     box(0.4, 0.51, 0.07, x, 2.45, z, white),
     box(0.376, 0.485, 0.076, x, 2.45, z, blue),
     box(0.217, 0.228, 0.083, x, 2.46, z, white),
@@ -85,29 +84,29 @@ function woodenShelter(roofRgb, open = false) {
     w = Math.hypot(run, rise),
     a = Math.atan2(rise, run);
   for (const s of [-1, 1]) {
-    const slab = new THREE.BoxGeometry(w, 0.04, L + 0.5)
+    const slab = Geo.box(w, 0.04, L + 0.5)
       .rotateZ(-s * a)
       .translate((s * run) / 2, H + rise / 2 + 0.02, 0);
     parts.push(part(slab, roofRgb));
     if (open) {
       for (let i = -15; i <= 15; i++) {
-        const seam = new THREE.BoxGeometry(w, 0.024, 0.034)
+        const seam = Geo.box(w, 0.024, 0.034)
           .rotateZ(-s * a)
           .translate((s * run) / 2, H + rise / 2 + 0.05, i * 0.12);
         parts.push(part(seam, roofRgb));
       }
     }
   }
-  if (open) return mergeGeometries(parts);
+  if (open) return Geo.combine(parts);
   // gable boards closing the roof ends
-  const tri = new THREE.BufferGeometry();
+  const tri = new Geo.Streams();
   const ends = [];
   for (const z of [-L / 2 - 0.02, L / 2 + 0.02])
     ends.push(-run, H, z, run, H, z, 0, H + rise, z, run, H, z, -run, H, z, 0, H + rise, z);
-  tri.setAttribute('position', new THREE.Float32BufferAttribute(ends, 3));
+  tri.setAttribute('position', new Geo.Floats(ends, 3));
   tri.computeVertexNormals();
   parts.push(part(tri, wood));
-  return mergeGeometries(parts);
+  return Geo.combine(parts);
 }
 
 function metalShelter(withAd) {
@@ -123,22 +122,22 @@ function metalShelter(withAd) {
   parts.push(box(0.055, 0.11, L + 0.21, 0.82, H, 0, steel));
   parts.push(...bench(-0.35, 1.8, steel, steel));
   if (withAd) parts.push(box(1.25, 1.9, 0.16, -0.05, 1.15, L / 2 + 0.12, [0.2, 0.21, 0.22]));
-  return mergeGeometries(parts);
+  return Geo.combine(parts);
 }
 
 function glassPane() {
-  return new THREE.BoxGeometry(0.02, 2.1, 3.3).translate(-0.6, 1.25, 0);
+  return Geo.box(0.02, 2.1, 3.3).translate(-0.6, 1.25, 0);
 }
 
 function adFaces() {
   const g = [];
   for (const s of [-1, 1])
     g.push(
-      new THREE.PlaneGeometry(1.05, 1.65)
+      Geo.quad(1.05, 1.65)
         .rotateY(s > 0 ? 0 : Math.PI)
         .translate(-0.05, 1.18, 1.92 + s * 0.085)
     );
-  return mergeGeometries(g);
+  return Geo.combine(g);
 }
 
 function adTexture() {
@@ -156,17 +155,17 @@ function adTexture() {
   x.fillRect(12, 18, 104, 30);
   x.fillStyle = '#1b2733';
   for (let i = 0; i < 4; i++) x.fillRect(16, 120 + i * 14, 96 - i * 18, 6);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
+  const t = new Geo.Raster(c);
+  t.colorSpace = Geo.srgb;
   return t;
 }
 
 function instanced(geo, mat, items, castShadow = true) {
-  const mesh = new THREE.InstancedMesh(geo, mat, Math.max(items.length, 1));
+  const mesh = new Geo.Batch(geo, mat, Math.max(items.length, 1));
   mesh.count = items.length;
-  const m = new THREE.Matrix4(),
-    q = new THREE.Quaternion(),
-    one = new THREE.Vector3(1, 1, 1);
+  const m = new Geo.Pose(),
+    q = new Geo.Rotation(),
+    one = new Geo.Point(1, 1, 1);
   items.forEach(([x, y, z, heading], i) => {
     q.setFromAxisAngle(UP, heading);
     m.compose(toModel(x, y, z), q, one);
@@ -180,9 +179,9 @@ function instanced(geo, mat, items, castShadow = true) {
 export function buildBusStops(stops) {
   const byKind = [[], [], [], []];
   for (const s of stops || []) byKind[s.length > 4 ? s[4] : 2].push(s);
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 });
-  const metalMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.55 });
-  const glassMat = new THREE.MeshStandardMaterial({
+  const mat = new Geo.Finish({ vertexColors: true, roughness: 0.55, metalness: 0.15 });
+  const metalMat = new Geo.Finish({ vertexColors: true, roughness: 0.35, metalness: 0.55 });
+  const glassMat = new Geo.Finish({
     color: 0xc9d6dc,
     roughness: 0.08,
     metalness: 0.1,
@@ -190,7 +189,7 @@ export function buildBusStops(stops) {
     opacity: 0.28,
     depthWrite: false,
   });
-  const adMat = new THREE.MeshStandardMaterial({
+  const adMat = new Geo.Finish({
     map: adTexture(),
     roughness: 0.3,
     emissive: 0xffffff,
@@ -206,16 +205,12 @@ export function buildBusStops(stops) {
   }
   const metal = [...byKind[2], ...byKind[3]];
   const meshes = [
-    instanced(mergeGeometries(signPole(0, 0)), metalMat, byKind[0]),
-    instanced(mergeGeometries([woodenShelter([0.16, 0.3, 0.22]), ...signPole(1.0, 2.1)]), mat, wood[0]),
-    instanced(mergeGeometries([woodenShelter([0.3, 0.19, 0.11]), ...signPole(1.0, 2.1)]), mat, wood[1]),
-    instanced(
-      mergeGeometries([woodenShelter([0.28, 0.32, 0.21], true), ...signPole(0.92, 2.1)]),
-      mat,
-      wood[2]
-    ),
-    instanced(mergeGeometries([metalShelter(false), ...signPole(1.0, -2.3)]), metalMat, byKind[2]),
-    instanced(mergeGeometries([metalShelter(true), ...signPole(1.0, -2.3)]), metalMat, byKind[3]),
+    instanced(Geo.combine(signPole(0, 0)), metalMat, byKind[0]),
+    instanced(Geo.combine([woodenShelter([0.16, 0.3, 0.22]), ...signPole(1.0, 2.1)]), mat, wood[0]),
+    instanced(Geo.combine([woodenShelter([0.3, 0.19, 0.11]), ...signPole(1.0, 2.1)]), mat, wood[1]),
+    instanced(Geo.combine([woodenShelter([0.28, 0.32, 0.21], true), ...signPole(0.92, 2.1)]), mat, wood[2]),
+    instanced(Geo.combine([metalShelter(false), ...signPole(1.0, -2.3)]), metalMat, byKind[2]),
+    instanced(Geo.combine([metalShelter(true), ...signPole(1.0, -2.3)]), metalMat, byKind[3]),
     instanced(glassPane(), glassMat, metal, false),
     instanced(adFaces(), adMat, byKind[3], false),
   ].filter((m) => m.count > 0);

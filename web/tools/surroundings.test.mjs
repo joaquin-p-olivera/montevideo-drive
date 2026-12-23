@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { decodeCity, Ground } from '../src/data.js';
-import { buildSurroundings } from '../src/world.js';
+import { buildSurroundings } from '../src/surroundings.js';
 import { cullSurroundings } from '../src/surface-cull.js';
 
 const asset = (path) => readFileSync(new URL('../public/assets/' + path, import.meta.url), 'utf8');

@@ -1,18 +1,18 @@
-import * as THREE from 'three';
+import * as Geo from './geometry/index.js';
 
 // One instanced wheel mesh per nearby moving vehicle type. Both the
 // shadow and normal passes see the same transformations as the camera.
 export class RollingWheels {
   constructor(model, material, count) {
-    this.mesh = new THREE.InstancedMesh(model.running.wheel, material, 4 * count);
+    this.mesh = new Geo.Batch(model.running.wheel, material, 4 * count);
     this.mesh.name = 'rolling-wheels';
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.instanceMatrix.setUsage(Geo.dynamic);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.axles = model.axles;
     this.radius = model.running.radius;
-    this.local = new THREE.Matrix4();
-    this.rotation = new THREE.Euler(0, 0, 0, 'YXZ');
+    this.local = new Geo.Pose();
+    this.rotation = new Geo.Angles(0, 0, 0, 'YXZ');
   }
 
   place(slot, distance, steering, parent) {

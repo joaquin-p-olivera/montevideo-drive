@@ -1,8 +1,7 @@
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as Geo from './geometry/index.js';
 import { createAvatar } from './foot-avatar.mjs';
 
-const { smoothstep, lerp } = THREE.MathUtils;
+const { smoothstep, lerp } = Geo.scalar;
 const { sin, cos, atan2, hypot } = Math;
 const floorAt = (g, x, y) => g.sidewalkAt?.(x, y) ?? g.roadAt?.(x, y) ?? g.heightAt(x, y);
 
@@ -37,7 +36,7 @@ function passenger() {
     [0xb76b46, 3],
   ]);
   const fabric = [];
-  const color = new THREE.Color();
+  const color = new Geo.Pigment();
   mesh.traverse((part) => {
     if (!part.isMesh || part.name === 'foot-contact') return;
     const attr = part.geometry.attributes.color,
@@ -49,21 +48,21 @@ function passenger() {
     if (indices.length) fabric.push({ attr, indices });
   });
 
-  const cap = new THREE.Mesh(
-    mergeGeometries([
-      new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2)
+  const cap = new Geo.Part(
+    Geo.combine([
+      Geo.globe(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2)
         .scale(0.138, 0.116, 0.12)
         .translate(-0.012, 0.174, 0),
-      new THREE.SphereGeometry(1, 14, 6).scale(0.094, 0.009, 0.1).translate(0.112, 0.18, 0),
+      Geo.globe(1, 14, 6).scale(0.094, 0.009, 0.1).translate(0.112, 0.18, 0),
     ]),
-    new THREE.MeshStandardMaterial({ roughness: 0.87 })
+    new Geo.Finish({ roughness: 0.87 })
   );
   cap.name = 'passenger-cap';
   cap.castShadow = cap.receiveShadow = true;
   head.add(cap);
   function dress(index) {
     const look = looks[index % looks.length];
-    const palette = look.slice(0, 4).map((hex) => new THREE.Color(hex));
+    const palette = look.slice(0, 4).map((hex) => new Geo.Pigment(hex));
     for (const { attr, indices } of fabric) {
       for (let i = 0; i < indices.length; i += 2) {
         const c = palette[indices[i + 1]];
@@ -129,19 +128,19 @@ function pinTexture(pickup) {
       data.set(edge < 3 || glyph ? ink : accent, k);
       data[k + 3] = Math.round(Math.min(1, edge) * 255);
     }
-  const map = new THREE.DataTexture(data, size, size);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.magFilter = map.minFilter = THREE.LinearFilter;
+  const map = new Geo.Raster(data, size, size);
+  map.colorSpace = Geo.srgb;
+  map.magFilter = map.minFilter = Geo.smooth;
   map.needsUpdate = true;
   return map;
 }
 
 function stopMarker(ground) {
-  const mesh = new THREE.Group();
+  const mesh = new Geo.Assembly();
   mesh.name = 'taxi-stop';
   const pins = [true, false].map((pickup) => {
-    const pin = new THREE.Sprite(
-      new THREE.SpriteMaterial({
+    const pin = new Geo.Billboard(
+      new Geo.Finish({
         map: pinTexture(pickup),
         depthWrite: false,
         toneMapped: false,
@@ -177,17 +176,17 @@ function stopMarker(ground) {
         corners.push([a * f, b * r]);
       }
     }
-  const geometry = new THREE.BufferGeometry();
-  const points = new THREE.BufferAttribute(new Float32Array(corners.length * 3), 3);
+  const geometry = new Geo.Streams();
+  const points = new Geo.Attribute(new Float32Array(corners.length * 3), 3);
   geometry.setAttribute('position', points);
-  const outline = new THREE.Mesh(
+  const outline = new Geo.Part(
     geometry,
-    new THREE.MeshBasicMaterial({
+    new Geo.Finish({
       transparent: true,
       opacity: 0.87,
       depthWrite: false,
       toneMapped: false,
-      side: THREE.DoubleSide,
+      side: Geo.doubleSide,
       polygonOffset: true,
       polygonOffsetFactor: -2,
     })
@@ -315,7 +314,7 @@ export function createTaxiPassenger({ scene, ground, car }) {
       const dx = doorX - x,
         dy = doorY - y;
       const enter = phase === 'boarding';
-      const u = THREE.MathUtils.clamp(enter ? progress : 1 - progress, 0, 1);
+      const u = Geo.scalar.clamp(enter ? progress : 1 - progress, 0, 1);
       if (enter) wave = lastWave * (1 - smoothstep(u, 0, 0.16));
       const t = Math.min(1, u / 0.65);
       const approach = t * t * (3 - 2 * t);

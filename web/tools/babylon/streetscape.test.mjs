@@ -1,7 +1,7 @@
+import * as Geo from '../../src/geometry/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Triangle, Vector3, Matrix4, BoxGeometry, InstancedBufferAttribute } from 'three';
 import { decodeCity, Ground } from '../../src/data.js';
 import { buildingLayers, streetLayers } from '../../src/babylon/streetscape.js';
 import { buildContainers } from '../../src/props.js';
@@ -42,16 +42,16 @@ function verifyDecks(city, slabs, rails) {
   const { wall_bld: ids, wall_pos: p } = city.arrays;
   assert.deepEqual(slabs.instanceMatrix.array, rails.instanceMatrix.array);
   const faces = [];
-  const point = (i) => new Vector3(p[i * 3], p[i * 3 + 2], -p[i * 3 + 1]);
+  const point = (i) => new Geo.Point(p[i * 3], p[i * 3 + 2], -p[i * 3 + 1]);
   for (let i = 0; i < ids.length; i += 3) {
     if (!city.buildings[ids[i]][3]) continue;
-    const face = new Triangle(point(i), point(i + 1), point(i + 2));
+    const face = new Geo.Triangle(point(i), point(i + 1), point(i + 2));
     const { a, b, c } = face;
     faces.push({ face, left: Math.min(a.x, b.x, c.x) - 0.03, right: Math.max(a.x, b.x, c.x) + 0.03 });
   }
-  const m = new Matrix4(),
-    sample = new Vector3(),
-    nearest = new Vector3();
+  const m = new Geo.Pose(),
+    sample = new Geo.Point(),
+    nearest = new Geo.Point();
   const misses = [];
   for (let i = 0; i < slabs.count; i++) {
     slabs.getMatrixAt(i, m);
@@ -125,14 +125,11 @@ test('reviewed signs replace inferred stops and every exported bus stop has one 
 });
 
 test('facade courses keep their metric size and distinct relief through a sheared panel', () => {
-  const g = new BoxGeometry(),
+  const g = Geo.box(),
     uv = g.attributes.uv.clone();
-  const m = new Matrix4().makeScale(6, 3, 0.2);
+  const m = new Geo.Pose().makeScale(6, 3, 0.2);
   m.elements[1] = 1;
-  g.setAttribute(
-    'finishData',
-    new InstancedBufferAttribute(new Float32Array([CORRUGATED, 2, 4, TIMBER, 1, 2]), 3)
-  );
+  g.setAttribute('finishData', new Geo.Attribute(new Float32Array([CORRUGATED, 2, 4, TIMBER, 1, 2]), 3));
   assert.equal(panelUV(g, m, 0, uv), 'ribs');
   for (let k = 0; k < uv.count; k++)
     if (g.attributes.normal.getZ(k) > 0.5) {

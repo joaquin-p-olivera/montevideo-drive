@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as Geo from '../geometry/index.js';
 
 // Normalised bands measured on the rectified Rivera pane. This public
 // proxy uses only the shelf layout, not pixels from the private survey.
@@ -40,7 +40,7 @@ export function displayAtlas() {
     c.fillStyle = '#747164';
     c.fillRect(0, bottom, 1024, bottom === 237 ? 47 : 6);
   }
-  return new THREE.CanvasTexture(canvas);
+  return new Geo.Raster(canvas);
 }
 
 export function displayBays(openings) {
@@ -58,14 +58,14 @@ export function displayBays(openings) {
 export function installDisplay(mesh, local) {
   const panes = displayBays(mesh.userData.shopOpenings);
   if (panes.filter(Boolean).length !== 6) throw Error('Rivera glazing changed, recheck the six panes');
-  const attr = new THREE.Float32BufferAttribute(
+  const attr = new Geo.Floats(
     panes.flatMap((hit, i) => Array(4).fill(hit ? 1 + (i % 3) : 0)),
     1
   );
   mesh.geometry.setAttribute('labPane', attr);
   const texture = local || displayAtlas();
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = local ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping;
+  texture.colorSpace = Geo.srgb;
+  texture.wrapS = local ? Geo.mirror : Geo.repeat;
   texture.anisotropy = 4;
   const mat = mesh.material,
     compile = mat.onBeforeCompile;
@@ -74,7 +74,7 @@ export function installDisplay(mesh, local) {
     shader.uniforms.labDisplay = { value: texture };
     // Public shelf lighting exceeded the March reference by 18 RGB
     // levels in daylight. Keep the separate night exposure unchanged.
-    shader.uniforms.labGain = { value: local ? new THREE.Vector2(3.4, 3.4) : new THREE.Vector2(0.45, 1.2) };
+    shader.uniforms.labGain = { value: local ? new Geo.UV(3.4, 3.4) : new Geo.UV(0.45, 1.2) };
     shader.vertexShader =
       'attribute float labPane; varying float labIndex;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n labIndex=labPane;');

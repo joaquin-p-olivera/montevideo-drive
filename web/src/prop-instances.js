@@ -1,16 +1,15 @@
+import * as Geo from './geometry/index.js';
 import { containerGeometry } from './street-container.js';
 import { vehicleBody } from './vehicle-contact.mjs';
 import { wheelPose } from './wheel-contact.js';
 import { orientParked, blocksBusStop } from './street-rules.js';
 // Instanced street props: trees, street lamps (+ night light pools), parked cars, containers, bus stops (busstops.js).
 import { clearVerdiApproach } from './road-signs.js';
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toModel } from './model-space.js';
 import { buildBusStops } from './busstops.js';
 import { CAR_COLORS as MODEL_COLORS, CAR_MODELS, CarFleet, setCarLightsNight } from './cars.js';
 
-const UP = new THREE.Vector3(0, 1, 0);
+const UP = new Geo.Point(0, 1, 0);
 
 // One reusable spray of leaves. Fine stems connect the outer leaves rather
 // than leaving a solid disc in the centre of every foliage card.
@@ -83,8 +82,8 @@ function leafTexture(shape) {
     }
     ctx.restore();
   }
-  const t = new THREE.CanvasTexture(canvas);
-  t.colorSpace = THREE.SRGBColorSpace;
+  const t = new Geo.Raster(canvas);
+  t.colorSpace = Geo.srgb;
   t.anisotropy = 4;
   return t;
 }
@@ -103,7 +102,7 @@ export function crownGeometry(near, shape) {
     const arm = i % 5,
       a = arm * 2.4 + (i % 3 === 0 ? -0.42 : 0.22);
     const spread = i % 4 === 0 ? 0.28 : 0.64;
-    const dir = new THREE.Vector3(
+    const dir = new Geo.Point(
       Math.cos(a) * spread + rnd() - 0.5,
       rnd() * 1.43 - 0.83 + 0.062 * arm,
       Math.sin(a) * spread + rnd() - 0.5
@@ -133,7 +132,7 @@ export function crownGeometry(near, shape) {
     const axis = arm * 2.4;
     // Gather the outer clusters into uneven fans, leaving the core
     // intact. Seed and placement must agree across the LOD boundary.
-    const fan = shape === 'spire' ? 0.12 : 0.15 + 0.23 * THREE.MathUtils.smoothstep(crownRadius, 0.47, 0.91);
+    const fan = shape === 'spire' ? 0.12 : 0.15 + 0.23 * Geo.scalar.smoothstep(crownRadius, 0.47, 0.91);
     const lateral = fan * (center.z * Math.cos(axis) - center.x * Math.sin(axis));
     center.x += lateral * Math.sin(axis);
     center.z -= lateral * Math.cos(axis);
@@ -151,7 +150,7 @@ export function crownGeometry(near, shape) {
     }
     // Preserve the supporting limb and its seed across LODs. A narrow
     // spray on an exposed fork leaves gaps for the sky between branches.
-    const rim = THREE.MathUtils.smoothstep(center.length(), 0.49, 0.91);
+    const rim = Geo.scalar.smoothstep(center.length(), 0.49, 0.91);
     const slender = shape === 'spreading' ? 0.3 : shape === 'spire' ? 0.08 : 0.21;
     const size =
       (1 - rim * slender) *
@@ -161,7 +160,7 @@ export function crownGeometry(near, shape) {
     // The 40 silhouette clusters keep the folded ridges. Fill gaps with
     // single planes in the near LOD, preserving the same seed and alpha area.
     const folded = near && i < farSprays;
-    const g = new THREE.PlaneGeometry(size, size * (1 + 0.09 * Math.sin(arm * 3.51 + i)), folded ? 2 : 1, 1);
+    const g = Geo.quad(size, size * (1 + 0.09 * Math.sin(arm * 3.51 + i)), folded ? 2 : 1, 1);
     const p = g.attributes.position,
       n = g.attributes.normal;
     if (folded) {
@@ -171,33 +170,33 @@ export function crownGeometry(near, shape) {
     }
     // Face foliage away from the core with random variation. A flatter
     // inward-facing card previously cut a stripe across the crown.
-    const face = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).addScaledVector(dir, 0.45);
+    const face = new Geo.Point(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).addScaledVector(dir, 0.45);
     g.lookAt(face);
     g.translate(center.x, center.y, center.z);
     const col = [],
       clusters = [];
     for (let j = 0; j < p.count; j++) {
       clusters.push(center.x, center.y, center.z, arm);
-      const v = new THREE.Vector3().fromBufferAttribute(p, j).normalize();
+      const v = new Geo.Point().fromBufferAttribute(p, j).normalize();
       const edge = Math.min(1, 1 / Math.max(0.01, Math.hypot(p.getX(j), p.getZ(j))));
       p.setXYZ(j, p.getX(j) * edge, Math.max(-1, Math.min(1, p.getY(j))), p.getZ(j) * edge);
       // Blend card orientation into the crown normal to separate clusters
       // without introducing a sharp lighting seam down each folded card.
       // A sun-facing fringe and darker stem on each spray give volume
       // inside a crown even when sampled from the unlit side.
-      const fringe = new THREE.Vector3().fromBufferAttribute(p, j).sub(center).normalize();
+      const fringe = new Geo.Point().fromBufferAttribute(p, j).sub(center).normalize();
       v.addScaledVector(dir, 0.46).addScaledVector(fringe, 0.32).normalize();
       n.setXYZ(j, v.x, v.y, v.z);
-      const open = THREE.MathUtils.smoothstep(center.length(), 0.22, 0.84);
-      const exposed = THREE.MathUtils.smoothstep(fringe.dot(dir), -0.82, 0.82);
+      const open = Geo.scalar.smoothstep(center.length(), 0.22, 0.84);
+      const exposed = Geo.scalar.smoothstep(fringe.dot(dir), -0.82, 0.82);
       const light =
-        (0.57 + 0.64 * THREE.MathUtils.smoothstep(p.getY(j), -1, 0.86)) *
+        (0.57 + 0.64 * Geo.scalar.smoothstep(p.getY(j), -1, 0.86)) *
         (0.56 + 0.66 * open) *
         (0.68 + 0.57 * exposed);
-      const sunTip = THREE.MathUtils.smoothstep(p.getY(j), 0.1, 1);
+      const sunTip = Geo.scalar.smoothstep(p.getY(j), 0.1, 1);
       // Newer tip growth collects at the end of each limb. Vary hue
       // coherently by branch, avoiding a uniform halo around the crown.
-      const tip = THREE.MathUtils.smoothstep(center.length(), 0.53, 0.98);
+      const tip = Geo.scalar.smoothstep(center.length(), 0.53, 0.98);
       const hue = 0.91 + 0.13 * Math.sin(i * 78.2) + 0.12 * Math.sin(arm * 4.37) + 0.13 * tip;
       col.push(
         light * (hue + 0.105 * sunTip),
@@ -205,11 +204,11 @@ export function crownGeometry(near, shape) {
         light * (1.18 - 0.17 * sunTip - 0.12 * tip)
       );
     }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.setAttribute('spray', new THREE.Float32BufferAttribute(clusters, 4));
+    g.setAttribute('color', new Geo.Floats(col, 3));
+    g.setAttribute('spray', new Geo.Floats(clusters, 4));
     cards.push(g);
   }
-  return mergeGeometries(cards);
+  return Geo.combine(cards);
 }
 
 function trunkGeometry(near, terminal = false) {
@@ -217,7 +216,7 @@ function trunkGeometry(near, terminal = false) {
   const parts = [];
   const branch = (a, b, r0, r1, sides) => {
     const axis = b.clone().sub(a);
-    const g = new THREE.CylinderGeometry(r1, r0, axis.length(), sides, sides === 10 ? 2 : 1, true);
+    const g = Geo.cylinder(r1, r0, axis.length(), sides, sides === 10 ? 2 : 1, true);
     // Metre-scale mapping independent of the different vertical and
     // horizontal instance scales. Continue the trunk UV at the root flare.
     const uv = g.attributes.uv;
@@ -244,21 +243,20 @@ function trunkGeometry(near, terminal = false) {
         );
       }
       g.computeVertexNormals();
-    } else g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, axis.normalize()));
+    } else g.applyQuaternion(new Geo.Rotation().setFromUnitVectors(UP, axis.normalize()));
     const mid = a.clone().lerp(b, 0.5);
     parts.push(g.translate(mid.x, mid.y, mid.z));
   };
-  const root = new THREE.Vector3(),
-    base = new THREE.Vector3(0.014, 0.065, 0);
-  const fork = new THREE.Vector3(-0.035, 0.48, 0.028);
+  const root = new Geo.Point(),
+    base = new Geo.Point(0.014, 0.065, 0);
+  const fork = new Geo.Point(-0.035, 0.48, 0.028);
   if (near) {
     branch(root, base, 0.105, 0.067, 10);
     branch(base, fork, 0.067, 0.049, 10);
   } else branch(root, fork, 0.07, 0.049, 6);
   for (let i = 0; i < 5; i++) {
     const a = i * 2.4;
-    const point = (d, h, offset = 0) =>
-      new THREE.Vector3(d * Math.cos(a + offset), h, d * Math.sin(a + offset));
+    const point = (d, h, offset = 0) => new Geo.Point(d * Math.cos(a + offset), h, d * Math.sin(a + offset));
     const elbow = point(0.26, 0.61 + i * 0.032);
     if (!near) {
       branch(fork, point(0.56, 0.76 + i * 0.033, 0.22), 0.04, 0.009, 4);
@@ -295,20 +293,20 @@ function trunkGeometry(near, terminal = false) {
       branch(lateral, point(0.71, 0.8 + i * 0.035, -0.42 + sign * 0.33), 0.006, 0.0014, 3);
     }
   }
-  return mergeGeometries(parts);
+  return Geo.combine(parts);
 }
 
 function barkMaterial(scan) {
   if (scan)
-    return new THREE.MeshStandardMaterial({
+    return new Geo.Finish({
       ...scan,
       color: 0xe1d6c8,
-      normalScale: new THREE.Vector2(0.85, 0.85),
+      normalScale: new Geo.UV(0.85, 0.85),
       roughness: 0.94,
       aoMapIntensity: 0.63,
     });
   // Vertical, irregular fissures at two scales. Fade before they alias.
-  const mat = new THREE.MeshStandardMaterial({ color: 0x645444, roughness: 0.96 });
+  const mat = new Geo.Finish({ color: 0x645444, roughness: 0.96 });
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader =
       'varying vec2 barkUV;\n' +
@@ -395,7 +393,7 @@ export function treeShape(species) {
 }
 
 function distant(source, geometry) {
-  const far = new THREE.InstancedMesh(geometry, source.material, source.count);
+  const far = new Geo.Batch(geometry, source.material, source.count);
   far.customDepthMaterial = source.customDepthMaterial;
   far.instanceMatrix.copy(source.instanceMatrix);
   far.instanceColor = source.instanceColor?.clone() ?? null;
@@ -443,21 +441,21 @@ export function treeInstances(
   decorate
 ) {
   // Trunks share one geometry and two LOD batches across all species.
-  const trunk = new THREE.InstancedMesh(
+  const trunk = new Geo.Batch(
     trunkGeometry(true, detail?.terminal),
     barkMaterial(detail?.bark),
     trees.length
   );
   trunk.name = 'tree-trunks';
   trunk.castShadow = trunk.receiveShadow = true;
-  const q = new THREE.Quaternion(),
-    m = new THREE.Matrix4();
+  const q = new Geo.Rotation(),
+    m = new Geo.Pose();
   const groups = new Map();
   for (const [i, tree] of trees.entries()) {
     const [x, y, z, h, r, kind] = tree;
     const girth = Math.min(0.9 + h * 0.13, r * 1.1);
     q.setFromAxisAngle(UP, (x * 2.399 + y * 0.17) % (Math.PI * 2));
-    m.compose(toModel(x, y, z - 0.2), q, new THREE.Vector3(girth, h, girth));
+    m.compose(toModel(x, y, z - 0.2), q, new Geo.Point(girth, h, girth));
     trunk.setMatrixAt(i, m);
     const shape = treeShape(kind);
     if (shape === 'bare' || (season === 'winter' && deciduous.has(kind))) continue;
@@ -502,24 +500,24 @@ export function crownProfile(kind) {
 // A height-independent pruning radius used to leave the lower forks
 // bare on tall street trees. Keep the measured tip and signal clearance.
 export function crownRadiusY(h, r, aspect, clearance) {
-  const forkReach = THREE.MathUtils.smoothstep(h, 8, 18) * 0.31 * h;
+  const forkReach = Geo.scalar.smoothstep(h, 8, 18) * 0.31 * h;
   return Math.max(0.1, Math.min(Math.max(1.1, r * aspect, forkReach), h * 0.42, (h - clearance) / 2));
 }
 
 function treeGroup(trees, speciesColors, shape, foliage, season, decorate) {
   const spray = foliage?.[shape === 'spire' ? 'pine' : shape === 'column' ? 'oak' : 'ash'];
-  const leafMat = new THREE.MeshStandardMaterial({
+  const leafMat = new Geo.Finish({
     map: spray || leafTexture(shape),
     vertexColors: true,
     alphaTest: 0.34,
-    side: THREE.DoubleSide,
+    side: Geo.doubleSide,
     roughness: 0.9,
   });
-  const crown = new THREE.InstancedMesh(crownGeometry(true, shape), leafMat, trees.length);
+  const crown = new Geo.Batch(crownGeometry(true, shape), leafMat, trees.length);
   decorate?.(crown);
-  const m = new THREE.Matrix4(),
-    q = new THREE.Quaternion(),
-    c = new THREE.Color();
+  const m = new Geo.Pose(),
+    q = new Geo.Rotation(),
+    c = new Geo.Pigment();
   trees.forEach(([x, y, z, h, r, kind, clearance = 0], i) => {
     // vertical half-size: never lower the crown below the clearance
     const [aspect, red, green, blue] = crownProfile(kind);
@@ -531,7 +529,7 @@ function treeGroup(trees, speciesColors, shape, foliage, season, decorate) {
     m.compose(
       toModel(x, y, z + h - rv),
       q,
-      new THREE.Vector3(r * spread * jitter, rv, r * spread * (2 - jitter))
+      new Geo.Point(r * spread * jitter, rv, r * spread * (2 - jitter))
     );
     crown.setMatrixAt(i, m);
     const base = speciesColors[kind] || speciesColors.default;
@@ -579,34 +577,34 @@ export function lampHeads(lamps, ground, arm = 1.8) {
 export function buildLamps(lamps, ground) {
   const ARM = 1.8,
     POLE_H = 8.5;
-  const poleGeo = mergeGeometries([
-    new THREE.CylinderGeometry(0.07, 0.11, POLE_H, 8).translate(0, POLE_H / 2, 0),
-    new THREE.BoxGeometry(ARM, 0.08, 0.08).translate(ARM / 2, POLE_H - 0.05, 0),
+  const poleGeo = Geo.combine([
+    Geo.cylinder(0.07, 0.11, POLE_H, 8).translate(0, POLE_H / 2, 0),
+    Geo.box(ARM, 0.08, 0.08).translate(ARM / 2, POLE_H - 0.05, 0),
   ]);
-  const poles = new THREE.InstancedMesh(
+  const poles = new Geo.Batch(
     poleGeo,
-    new THREE.MeshStandardMaterial({ color: 0x55585c, roughness: 0.6, metalness: 0.4 }),
+    new Geo.Finish({ color: 0x55585c, roughness: 0.6, metalness: 0.4 }),
     lamps.length
   );
   // The light itself is baked into the night light map (lamplight.js); the heads only glow.
-  const headMat = new THREE.MeshStandardMaterial({
+  const headMat = new Geo.Finish({
     color: 0x9fa3a6,
     roughness: 0.4,
     emissive: 0xffe0b8,
     emissiveIntensity: 0,
   });
   headMat.userData.noLampLight = true;
-  const heads = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.7, 0.14, 0.32).translate(ARM, POLE_H - 0.12, 0),
+  const heads = new Geo.Batch(
+    Geo.box(0.7, 0.14, 0.32).translate(ARM, POLE_H - 0.12, 0),
     headMat,
     lamps.length
   );
-  const m = new THREE.Matrix4(),
-    q = new THREE.Quaternion();
+  const m = new Geo.Pose(),
+    q = new Geo.Rotation();
   lampHeads(lamps, ground, ARM).forEach(([, , , a], i) => {
     const [x, y, z] = lamps[i];
     q.setFromAxisAngle(UP, a);
-    m.compose(toModel(x, y, z), q, new THREE.Vector3(1, 1, 1));
+    m.compose(toModel(x, y, z), q, new Geo.Point(1, 1, 1));
     poles.setMatrixAt(i, m);
     heads.setMatrixAt(i, m);
   });
@@ -621,8 +619,8 @@ export function buildLamps(lamps, ground) {
 
 export function carGeometries() {
   const extrude = (pts, depth, bevel) => {
-    const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
-    return new THREE.ExtrudeGeometry(shape, {
+    const shape = new Geo.Outline(pts.map(([x, y]) => new Geo.UV(x, y)));
+    return Geo.extrude(shape, {
       depth,
       bevelEnabled: true,
       bevelSize: bevel,
@@ -630,7 +628,7 @@ export function carGeometries() {
       bevelSegments: 2,
     }).translate(0, 0, -depth / 2);
   };
-  const body = mergeGeometries(
+  const body = Geo.combine(
     [
       extrude(
         [
@@ -644,7 +642,7 @@ export function carGeometries() {
         1.62,
         0.06
       ),
-      new THREE.BoxGeometry(1.45, 0.06, 1.42).translate(-0.42, 1.4, 0),
+      Geo.box(1.45, 0.06, 1.42).translate(-0.42, 1.4, 0),
     ].map((g) => (g.index ? g.toNonIndexed() : g))
   );
   const glass = extrude(
@@ -657,14 +655,12 @@ export function carGeometries() {
     1.48,
     0.03
   );
-  const lamps = mergeGeometries([
-    ...[0.55, -0.55].map((z) => new THREE.BoxGeometry(0.06, 0.12, 0.32).translate(2.13, 0.66, z)),
+  const lamps = Geo.combine([
+    ...[0.55, -0.55].map((z) => Geo.box(0.06, 0.12, 0.32).translate(2.13, 0.66, z)),
   ]);
-  const tails = mergeGeometries([
-    ...[0.6, -0.6].map((z) => new THREE.BoxGeometry(0.06, 0.12, 0.3).translate(-2.14, 0.78, z)),
-  ]);
-  const wheel = new THREE.CylinderGeometry(0.32, 0.32, 0.22, 14).rotateX(Math.PI / 2);
-  const wheels = mergeGeometries(
+  const tails = Geo.combine([...[0.6, -0.6].map((z) => Geo.box(0.06, 0.12, 0.3).translate(-2.14, 0.78, z))]);
+  const wheel = Geo.cylinder(0.32, 0.32, 0.22, 14).rotateX(Math.PI / 2);
+  const wheels = Geo.combine(
     [
       [1.32, 0.78],
       [1.32, -0.78],
@@ -677,13 +673,13 @@ export function carGeometries() {
 
 export const CAR_COLORS = [0xe9e9e6, 0xb4b7ba, 0x16181b, 0x4b4e53, 0x9e1b1b, 0x1d3f75, 0xc9b99a, 0x2f4a3a];
 
-const carLampMat = new THREE.MeshStandardMaterial({
+const carLampMat = new Geo.Finish({
   color: 0xdedede,
   emissive: 0xfff3dc,
   emissiveIntensity: 0,
   roughness: 0.2,
 });
-const carTailMat = new THREE.MeshStandardMaterial({
+const carTailMat = new Geo.Finish({
   color: 0x7a1010,
   emissive: 0xff2010,
   emissiveIntensity: 0,
@@ -692,29 +688,21 @@ const carTailMat = new THREE.MeshStandardMaterial({
 
 function buildCars(cars) {
   const { body, glass, wheels, lamps, tails } = carGeometries();
-  const bodyMesh = new THREE.InstancedMesh(
-    body,
-    new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.5 }),
-    cars.length
-  );
-  const glassMesh = new THREE.InstancedMesh(
+  const bodyMesh = new Geo.Batch(body, new Geo.Finish({ roughness: 0.35, metalness: 0.5 }), cars.length);
+  const glassMesh = new Geo.Batch(
     glass,
-    new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.05, metalness: 0.9 }),
+    new Geo.Finish({ color: 0x0b0e12, roughness: 0.05, metalness: 0.9 }),
     cars.length
   );
-  const wheelMesh = new THREE.InstancedMesh(
-    wheels,
-    new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.9 }),
-    cars.length
-  );
-  const lampMesh = new THREE.InstancedMesh(lamps, carLampMat, cars.length);
-  const tailMesh = new THREE.InstancedMesh(tails, carTailMat, cars.length);
-  const m = new THREE.Matrix4(),
-    q = new THREE.Quaternion(),
-    c = new THREE.Color();
+  const wheelMesh = new Geo.Batch(wheels, new Geo.Finish({ color: 0x151515, roughness: 0.9 }), cars.length);
+  const lampMesh = new Geo.Batch(lamps, carLampMat, cars.length);
+  const tailMesh = new Geo.Batch(tails, carTailMat, cars.length);
+  const m = new Geo.Pose(),
+    q = new Geo.Rotation(),
+    c = new Geo.Pigment();
   cars.forEach(([x, y, z, heading, colorIdx], i) => {
     q.setFromAxisAngle(UP, heading);
-    m.compose(toModel(x, y, z), q, new THREE.Vector3(1, 1, 1));
+    m.compose(toModel(x, y, z), q, new Geo.Point(1, 1, 1));
     for (const mesh of [bodyMesh, glassMesh, wheelMesh, lampMesh, tailMesh]) mesh.setMatrixAt(i, m);
     bodyMesh.setColorAt(i, c.set(CAR_COLORS[colorIdx % CAR_COLORS.length]));
   });
@@ -726,12 +714,12 @@ function buildCars(cars) {
 }
 
 function buildBoxes(items, geo, mat) {
-  const mesh = new THREE.InstancedMesh(geo, mat, items.length);
-  const m = new THREE.Matrix4(),
-    q = new THREE.Quaternion();
+  const mesh = new Geo.Batch(geo, mat, items.length);
+  const m = new Geo.Pose(),
+    q = new Geo.Rotation();
   items.forEach(([x, y, z, heading], i) => {
     q.setFromAxisAngle(UP, heading);
-    m.compose(toModel(x, y, z), q, new THREE.Vector3(1, 1, 1));
+    m.compose(toModel(x, y, z), q, new Geo.Point(1, 1, 1));
     mesh.setMatrixAt(i, m);
   });
   mesh.castShadow = true;
@@ -781,7 +769,7 @@ export function buildContainers(items) {
   const container = buildBoxes(
     items,
     containerGeometry(),
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.64, metalness: 0.31 })
+    new Geo.Finish({ vertexColors: true, roughness: 0.64, metalness: 0.31 })
   );
   container.name = 'street-containers';
   return [container, distant(container, containerGeometry(false))];

@@ -1,7 +1,6 @@
+import * as Geo from './geometry/index.js';
 // Pedestrians walking the sidewalks: low-poly instanced figures with swinging legs and arms.
-import * as THREE from 'three';
 import { crossingPaths, vehicleAhead } from './pedestrian-crossings.mjs';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const SHIRTS = [0x2b4c7e, 0xb33a3a, 0xe8e4da, 0x3d6b4f, 0x222222, 0xd6a03a, 0x7a4f8a, 0x8fa3b8, 0xc76b8e];
 const PANTS = [0x2c3e5c, 0x1e1e1e, 0x5a5048, 0x3b4a5a, 0x8a7d6b];
@@ -14,7 +13,7 @@ const THIGH = 0.44,
   SLEEVE = 0.3;
 
 function oval(x, y, z, rx, ry, rz) {
-  return new THREE.SphereGeometry(1, 8, 6).scale(rx, ry, rz).translate(x, y, z);
+  return Geo.globe(1, 8, 6).scale(rx, ry, rz).translate(x, y, z);
 }
 
 // torso: a lathe with shoulders wider than the waist, flattened front-to-back
@@ -33,8 +32,8 @@ function torsoGeometry() {
     [0.08, 0.65],
     [0.0, 0.65],
   ];
-  const g = new THREE.LatheGeometry(
-    prof.map(([r, y]) => new THREE.Vector2(r, y)),
+  const g = Geo.lathe(
+    prof.map(([r, y]) => new Geo.UV(r, y)),
     14
   );
   return g.scale(0.62, 1, 1).translate(0, HIP - 0.02, 0);
@@ -46,13 +45,13 @@ function upperBody(torso, head, hair, count) {
   const pieces = [torso, head, hair];
   pieces.forEach((g, i) => {
     const part = new Uint8Array(g.attributes.position.count).fill(i);
-    g.setAttribute('bodyPart', new THREE.BufferAttribute(part, 1));
+    g.setAttribute('bodyPart', new Geo.Attribute(part, 1));
   });
-  const geometry = mergeGeometries(pieces);
+  const geometry = Geo.combine(pieces);
   for (const name of ['skinTint', 'hairTint']) {
-    geometry.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(3 * count), 3));
+    geometry.setAttribute(name, new Geo.Attribute(new Float32Array(3 * count), 3));
   }
-  const material = new THREE.MeshStandardMaterial({ roughness: 0.85 });
+  const material = new Geo.Finish({ roughness: 0.85 });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader =
       `
@@ -81,9 +80,9 @@ function upperBody(torso, head, hair, count) {
         'float roughnessFactor = bodyRoughness;'
       );
   };
-  const body = new THREE.InstancedMesh(geometry, material, count);
+  const body = new Geo.Batch(geometry, material, count);
   // Keep USE_INSTANCING_COLOR defined even for ?people=0 (no setColorAt).
-  body.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * count), 3);
+  body.instanceColor = new Geo.Attribute(new Float32Array(3 * count), 3);
   return body;
 }
 
@@ -144,7 +143,7 @@ function advanceWalker(p, dt, t, traffic) {
   p.s = next;
   if (p.s < 0 || p.s > len) {
     p.dir *= -1;
-    p.s = THREE.MathUtils.clamp(p.s, 0, len);
+    p.s = Geo.scalar.clamp(p.s, 0, len);
     if (Math.random() < 0.3) p.pause = 1 + Math.random() * 3;
   }
   return true;
@@ -194,39 +193,40 @@ export class Pedestrians {
     }
     // torso + arms are separate so arms can swing; legs pivot at the hip
     const torso = torsoGeometry();
-    const head = mergeGeometries([
-      new THREE.SphereGeometry(0.105, 14, 10).scale(0.95, 1.15, 0.9).translate(0.01, HIP + 0.78, 0),
-      new THREE.CylinderGeometry(0.05, 0.055, 0.1, 8).translate(0, HIP + 0.65, 0),
+    const head = Geo.combine([
+      Geo.globe(0.105, 14, 10)
+        .scale(0.95, 1.15, 0.9)
+        .translate(0.01, HIP + 0.78, 0),
+      Geo.cylinder(0.05, 0.055, 0.1, 8).translate(0, HIP + 0.65, 0),
       oval(0.106, HIP + 0.766, 0, 0.021, 0.024, 0.016),
       ...[-1, 1].map((side) => oval(0.002, HIP + 0.77, side * 0.092, 0.019, 0.03, 0.011)),
     ]);
-    const hair = new THREE.SphereGeometry(0.112, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55)
+    const hair = Geo.globe(0.112, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55)
       .scale(1.0, 1.1, 0.95)
       .rotateZ(0.35)
       .translate(-0.01, HIP + 0.8, 0);
-    const thigh = new THREE.CapsuleGeometry(0.075, THIGH - 0.1, 3, 8).translate(0, -THIGH / 2, 0);
-    const shin = new THREE.CapsuleGeometry(0.061, SHIN - 0.09, 3, 8).translate(0, -SHIN / 2, 0);
-    const shoe = mergeGeometries([
-      new THREE.BoxGeometry(0.244, 0.026, 0.104).translate(0.044, -0.068, 0),
+    const thigh = Geo.capsule(0.075, THIGH - 0.1, 3, 8).translate(0, -THIGH / 2, 0);
+    const shin = Geo.capsule(0.061, SHIN - 0.09, 3, 8).translate(0, -SHIN / 2, 0);
+    const shoe = Geo.combine([
+      Geo.box(0.244, 0.026, 0.104).translate(0.044, -0.068, 0),
       oval(0.05, -0.032, 0, 0.124, 0.056, 0.057),
       oval(-0.012, -0.008, 0, 0.069, 0.059, 0.056),
     ]);
-    const arm = new THREE.CapsuleGeometry(0.059, SLEEVE - 0.039, 3, 8).translate(0, -SLEEVE / 2, 0);
-    const forearm = mergeGeometries([
-      new THREE.CylinderGeometry(0.044, 0.029, 0.245, 8).translate(0, -0.122, 0),
+    const arm = Geo.capsule(0.059, SLEEVE - 0.039, 3, 8).translate(0, -SLEEVE / 2, 0);
+    const forearm = Geo.combine([
+      Geo.cylinder(0.044, 0.029, 0.245, 8).translate(0, -0.122, 0),
       oval(0.007, -0.291, 0, 0.043, 0.078, 0.034),
     ]);
     this.torso = upperBody(torso, head, hair, n);
     const { skinTint, hairTint } = this.torso.geometry.attributes;
     // Left/right share a draw per limb type, even with articulated elbows and shoes.
-    const pair = (g) =>
-      new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: 0.85 }), 2 * n);
+    const pair = (g) => new Geo.Batch(g, new Geo.Finish({ roughness: 0.85 }), 2 * n);
     this.legs = pair(thigh);
     this.shins = pair(shin);
     this.arms = pair(arm);
     this.forearms = pair(forearm);
     this.feet = pair(shoe);
-    const c = new THREE.Color();
+    const c = new Geo.Pigment();
     this.people.forEach((p, i) => {
       const shirt = SHIRTS[Math.floor(rnd() * SHIRTS.length)];
       this.torso.setColorAt(i, c.set(shirt));
@@ -245,7 +245,7 @@ export class Pedestrians {
     });
     this.meshes = [this.torso, this.legs, this.shins, this.arms, this.forearms, this.feet];
     for (const m of this.meshes) {
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.instanceMatrix.setUsage(Geo.dynamic);
       m.castShadow = true;
       m.frustumCulled = false;
     }
@@ -253,24 +253,24 @@ export class Pedestrians {
     this._outfits = [];
     const track = (attribute, stride) => {
       if (!attribute) return;
-      attribute.setUsage(THREE.DynamicDrawUsage);
+      attribute.setUsage(Geo.dynamic);
       this._outfits.push({ attribute, source: attribute.array.slice(), size: stride * 3 });
     };
     for (const { mesh, stride } of this._batches) track(mesh.instanceColor, stride);
     track(skinTint, 1);
     track(hairTint, 1);
     this._packed = Int32Array.from(this.people, (_, i) => i);
-    this._clip = new THREE.Matrix4();
-    this._frustum = new THREE.Frustum();
+    this._clip = new Geo.Pose();
+    this._frustum = new Geo.Volume();
     // Keep nearby casters and reflected pedestrians just outside the main view.
-    this._bounds = new THREE.Sphere(new THREE.Vector3(), 48);
-    this._m = new THREE.Matrix4();
-    this._l = new THREE.Matrix4();
-    this._q = new THREE.Quaternion();
-    this._p = new THREE.Vector3();
-    this._s = new THREE.Vector3();
-    this._up = new THREE.Vector3(0, 1, 0);
-    this._shin = new THREE.Matrix4();
+    this._bounds = new Geo.Ball(new Geo.Point(), 48);
+    this._m = new Geo.Pose();
+    this._l = new Geo.Pose();
+    this._q = new Geo.Rotation();
+    this._p = new Geo.Point();
+    this._s = new Geo.Point();
+    this._up = new Geo.Point(0, 1, 0);
+    this._shin = new Geo.Pose();
     console.info('[pedestrians]', n, 'on', this.paths.length, 'walkways');
   }
 

@@ -1,7 +1,7 @@
+import * as Geo from '../../src/geometry/index.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { assetStreams } from '../../src/babylon/asset-streams.js';
 import { playerModel } from '../../src/babylon/vehicle-streams.js';
 const models = new URL('../../public/models/', import.meta.url);
@@ -14,7 +14,7 @@ test('native streams match every original vehicle primitive, including padded no
   ]) {
     const bytes = Uint8Array.from(readFileSync(new URL(file, models))).buffer;
     const { parts } = assetStreams(bytes);
-    const old = await new GLTFLoader().parseAsync(bytes, '');
+    const old = await new Geo.AssetReader().parseAsync(bytes, '');
     for (const { name, geometry: g } of parts) {
       const ref = old.scene.getObjectByName(name).geometry;
       assert.deepEqual(g.index.array, ref.index.array);

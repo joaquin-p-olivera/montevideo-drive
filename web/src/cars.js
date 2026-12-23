@@ -1,11 +1,9 @@
+import * as Geo from './geometry/index.js';
 import { distantCar } from './distant-cars.js';
 import { loadCoachwork } from './coachwork.js';
 import { RollingWheels } from './rolling-wheels.js';
 // Car models (original by default, Kenney CC0 with ?kenney) split into instanced material groups.
 import { preparePlates, contactShade } from './car-finishes.js';
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildCarModel } from './carmodels.js';
 
 export const CAR_MODELS = ['sedan', 'suv', 'van', 'truck', 'taxi', 'hatch', 'wagon'];
@@ -13,9 +11,9 @@ export const CAR_COLORS = [0xe9e9e6, 0xb4b7ba, 0x16181b, 0x4b4e53, 0x9e1b1b, 0x1
 const PART_KEYS = ['paint', 'body', 'front', 'rear', 'glass', 'plate', 'contact'];
 
 // Kenney cars face -Z, are ~2.5 units long and sit on y = 0: turn them to face +X and scale to real size.
-const NORMALIZE = new THREE.Matrix4()
+const NORMALIZE = new Geo.Pose()
   .makeScale(1.75, 1.35, 1.2)
-  .multiply(new THREE.Matrix4().makeRotationY(-Math.PI / 2));
+  .multiply(new Geo.Pose().makeRotationY(-Math.PI / 2));
 
 function partOf(materialName) {
   if (materialName.startsWith('paint')) return 'paint';
@@ -36,20 +34,17 @@ function splitModel(root) {
       : [{ start: 0, count: src.attributes.position.count, materialIndex: 0 }];
     for (const g of groups) {
       const mat = mats[g.materialIndex] || mats[0];
-      const piece = new THREE.BufferGeometry();
+      const piece = new Geo.Streams();
       for (const name of ['position', 'normal']) {
         const a = src.attributes[name];
         piece.setAttribute(
           name,
-          new THREE.BufferAttribute(
-            a.array.slice(g.start * a.itemSize, (g.start + g.count) * a.itemSize),
-            a.itemSize
-          )
+          new Geo.Attribute(a.array.slice(g.start * a.itemSize, (g.start + g.count) * a.itemSize), a.itemSize)
         );
       }
       piece.applyMatrix4(o.matrixWorld).applyMatrix4(NORMALIZE);
       // bake the material color into vertex colors so one material can draw every body part
-      const c = mat.color || new THREE.Color(1, 1, 1);
+      const c = mat.color || new Geo.Pigment(1, 1, 1);
       const isWindow = mat.name === 'window';
       const col = new Float32Array(piece.attributes.position.count * 3);
       for (let i = 0; i < col.length; i += 3) {
@@ -58,16 +53,16 @@ function splitModel(root) {
         col[i + 2] = c.b;
       }
       if (isWindow) col.fill(0.03);
-      piece.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      piece.setAttribute('color', new Geo.Attribute(col, 3));
       parts[partOf(mat.name)].push(piece);
     }
   });
   const out = {};
-  for (const k of PART_KEYS) out[k] = parts[k]?.length ? mergeGeometries(parts[k]) : null;
+  for (const k of PART_KEYS) out[k] = parts[k]?.length ? Geo.combine(parts[k]) : null;
   if (out.paint) {
     out.paint.getAttribute('color').array.fill(1);
     const joints = new Float32Array(out.paint.attributes.position.count * 3).fill(10);
-    out.paint.setAttribute('doorJoints', new THREE.BufferAttribute(joints, 3));
+    out.paint.setAttribute('doorJoints', new Geo.Attribute(joints, 3));
   }
   return out;
 }
@@ -98,7 +93,7 @@ export async function loadCarModels(base = './models', detail = false, coachwork
     console.info('[cars] GLB shapes', Object.keys(shapes).join(', '));
     return models;
   }
-  const loader = new GLTFLoader();
+  const loader = new Geo.AssetReader();
   const models = {};
   await Promise.all(
     CAR_MODELS.filter((name) => !['hatch', 'wagon'].includes(name)).map(async (name) => {
@@ -115,29 +110,29 @@ export async function loadCarModels(base = './models', detail = false, coachwork
 }
 
 export const carMaterials = {
-  paint: new THREE.MeshPhysicalMaterial({
+  paint: new Geo.Finish({
     vertexColors: true,
     roughness: 0.255,
     metalness: 0.38,
     clearcoat: 0.96,
     clearcoatRoughness: 0.085,
   }),
-  glass: new THREE.MeshStandardMaterial({
+  glass: new Geo.Finish({
     color: 0x1d2c37,
     vertexColors: true,
     roughness: 0.145,
     metalness: 0.29,
   }),
   contact: contactShade(),
-  plate: new THREE.MeshStandardMaterial({ roughness: 0.45 }),
-  body: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.15 }),
-  front: new THREE.MeshStandardMaterial({
+  plate: new Geo.Finish({ roughness: 0.45 }),
+  body: new Geo.Finish({ vertexColors: true, roughness: 0.6, metalness: 0.15 }),
+  front: new Geo.Finish({
     vertexColors: true,
     roughness: 0.3,
     emissive: 0xfff1d6,
     emissiveIntensity: 0,
   }),
-  rear: new THREE.MeshStandardMaterial({
+  rear: new Geo.Finish({
     vertexColors: true,
     roughness: 0.3,
     emissive: 0xff2010,
@@ -389,27 +384,27 @@ export class CarFleet {
       if (k === 'plate')
         geometry.setAttribute(
           'plateIndex',
-          new THREE.InstancedBufferAttribute(
+          new Geo.Attribute(
             Float32Array.from({ length: count }, (_, i) => 1 + ((i * 23 + count) % 127)),
             1
           )
         );
-      const m = new THREE.InstancedMesh(geometry, (parked && parkedLenses[k]) || carMaterials[k], count);
+      const m = new Geo.Batch(geometry, (parked && parkedLenses[k]) || carMaterials[k], count);
       m.name = 'vehicle-' + k;
       m.castShadow = ['paint', 'glass', 'body'].includes(k);
       m.receiveShadow = k !== 'contact';
       if (k === 'contact') m.userData.noAO = true;
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.instanceMatrix.setUsage(Geo.dynamic);
       m.frustumCulled = false;
       if (k === 'paint') this.paint = m;
       this.meshes.push(m);
     }
-    if (this.paint && colors) colors.forEach((c, i) => this.paint.setColorAt(i, new THREE.Color(c)));
-    this._m = new THREE.Matrix4();
-    this._q = new THREE.Quaternion();
-    this._e = new THREE.Euler(0, 0, 0, 'YZX');
-    this._p = new THREE.Vector3();
-    this._s = new THREE.Vector3(1, 1, 1);
+    if (this.paint && colors) colors.forEach((c, i) => this.paint.setColorAt(i, new Geo.Pigment(c)));
+    this._m = new Geo.Pose();
+    this._q = new Geo.Rotation();
+    this._e = new Geo.Angles(0, 0, 0, 'YZX');
+    this._p = new Geo.Point();
+    this._s = new Geo.Point(1, 1, 1);
   }
 
   setPose(i, x, y, z, heading, pitch = 0, roll = 0) {
@@ -432,7 +427,7 @@ export class MovingFleet {
   constructor(model, colors) {
     this.axles = model.axles;
     if (model.running) this.wheels = new RollingWheels(model, carMaterials.body, colors.length);
-    this.colors = colors.map((c) => new THREE.Color(c));
+    this.colors = colors.map((c) => new Geo.Pigment(c));
     this.batches = [model, model.far].filter(Boolean).map((geometry) => {
       const parts = geometry.running ? { ...geometry, body: geometry.running.chassis } : geometry;
       const fleet = new CarFleet(parts, colors.length, { colors });

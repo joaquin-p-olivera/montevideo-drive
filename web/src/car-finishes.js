@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as Geo from './geometry/index.js';
 
 // Synthetic Montevideo series for the simulator. No observed plates are copied.
 const count = 128;
@@ -27,8 +27,8 @@ export function preparePlates(material) {
     const serial = String(1000 + ((i * 4133 + 731) % 9000));
     ctx.fillText('SMD ' + serial, x + 128, y + 57, 226);
   }
-  material.map = new THREE.CanvasTexture(canvas);
-  material.map.colorSpace = THREE.SRGBColorSpace;
+  material.map = new Geo.Raster(canvas);
+  material.map.colorSpace = Geo.srgb;
   material.map.anisotropy = 4;
   material.onBeforeCompile = (shader) => {
     shader.vertexShader =
@@ -48,7 +48,7 @@ export function preparePlates(material) {
 }
 
 export function contactShade() {
-  const material = new THREE.MeshBasicMaterial({
+  const material = new Geo.Finish({
     color: 0x070708,
     transparent: true,
     depthWrite: false,
@@ -93,14 +93,14 @@ export function contactShade() {
 // the local skyline in automotive glass without rendering one cube per car.
 export function reflectSkyline(material, ground, night) {
   if (!ground.roofTop) return;
-  const roofs = new THREE.DataTexture(ground.roofTop, ground.nx, ground.ny, THREE.RedFormat);
+  const roofs = new Geo.Raster(ground.roofTop, ground.nx, ground.ny, Geo.red);
   roofs.needsUpdate = true;
   const previous = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     previous.call(material, shader, renderer);
     Object.assign(shader.uniforms, {
       streetRoofs: { value: roofs },
-      streetSize: { value: new THREE.Vector2(ground.w, ground.h) },
+      streetSize: { value: new Geo.UV(ground.w, ground.h) },
       glassNight: night,
     });
     shader.fragmentShader =

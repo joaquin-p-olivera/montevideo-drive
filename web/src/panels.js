@@ -1,10 +1,8 @@
+import * as Geo from './geometry/index.js';
 import { masonryWeather } from './masonry.js';
 // Optional desktop panels baked with tools/bake-panels.py. Never modify
 // collision geometry. The original wall stays in place on any load failure.
-import * as THREE from 'three';
 import { staticSky } from './baked-sky.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { loadTiled } from './exterior.js';
 import { matchedElevations } from './solano.js';
 
@@ -63,14 +61,14 @@ export function capAbove(triangle, y) {
 function caps(city, panels) {
   const pos = [],
     colors = [],
-    color = new THREE.Color();
+    color = new Geo.Pigment();
   for (const { building, triangles, cut } of panels) {
-    color.setRGB(...city.buildings[building].slice(6, 9), THREE.SRGBColorSpace);
+    color.setRGB(...city.buildings[building].slice(6, 9), Geo.srgb);
     for (const i of triangles) {
       const triangle = [0, 1, 2].map((j) => {
         const p = city.arrays.wall_pos,
           k = 3 * (i + j);
-        return new THREE.Vector3(p[k], p[k + 2], -p[k + 1]);
+        return new Geo.Point(p[k], p[k + 2], -p[k + 1]);
       });
       const polygon = capAbove(triangle, cut[2][1]);
       for (let j = 2; j < polygon.length; j++)
@@ -81,14 +79,11 @@ function caps(city, panels) {
     }
   }
   if (!pos.length) return [];
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const geometry = new Geo.Streams();
+  geometry.setAttribute('position', new Geo.Floats(pos, 3));
+  geometry.setAttribute('color', new Geo.Floats(colors, 3));
   geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(
-    geometry,
-    new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide })
-  );
+  const mesh = new Geo.Part(geometry, new Geo.Finish({ vertexColors: true, side: Geo.doubleSide }));
   mesh.name = 'Roof returns';
   mesh.castShadow = mesh.receiveShadow = true;
   return [mesh];
@@ -110,11 +105,11 @@ function textureLayers(meshes, slot) {
     ctx.drawImage(image, 0, 0);
     data.set(ctx.getImageData(0, 0, width, height).data, i * stride);
   });
-  const map = new THREE.DataArrayTexture(data, width, height, meshes.length);
-  if (slot === 'map') map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.magFilter = THREE.LinearFilter;
-  map.minFilter = THREE.LinearMipmapLinearFilter;
+  const map = new Geo.LayerMap(data, width, height, meshes.length);
+  if (slot === 'map') map.colorSpace = Geo.srgb;
+  map.wrapS = map.wrapT = Geo.repeat;
+  map.magFilter = Geo.smooth;
+  map.minFilter = Geo.mipmap;
   map.generateMipmaps = true;
   map.anisotropy = 4;
   map.needsUpdate = true;
@@ -122,7 +117,7 @@ function textureLayers(meshes, slot) {
 }
 
 // Preserve original glTF ranges on disk. Runtime LODs address the merged
-// index stream, in the same primitive order as mergeGeometries.
+// index stream, in the same primitive order as Geo.combine.
 export function batchRanges(panels, meshes) {
   let offset = 0;
   const starts = meshes.map((m) => {
@@ -146,7 +141,7 @@ export function batchRanges(panels, meshes) {
 
 function batchFronts(panels, meshes, night) {
   const layers = meshes.map((m) => m.material.name);
-  const geometry = mergeGeometries(
+  const geometry = Geo.combine(
     meshes.map(({ geometry: g }, layer) => {
       const sky = g.attributes._sky;
       const values = new Uint8Array(4 * sky.count);
@@ -155,7 +150,7 @@ function batchFronts(panels, meshes, night) {
         values[4 * i + 1] = sky.itemSize > 1 ? Math.round(sky.getY(i) * 255) : 0;
         values[4 * i + 2] = layer;
       }
-      g.setAttribute('_sky', new THREE.BufferAttribute(values, 4, true));
+      g.setAttribute('_sky', new Geo.Attribute(values, 4, true));
       return g;
     })
   );
@@ -170,7 +165,7 @@ function batchFronts(panels, meshes, night) {
     panelNight: night,
   };
   batchRanges(panels, meshes);
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true });
+  const m = new Geo.Finish({ vertexColors: true });
   Object.assign(m.defines, { USE_UV: '', USE_NORMALMAP_TANGENTSPACE: '', USE_TANGENT: '' });
   m.customProgramCacheKey = () => 'fronts-' + layers.join('-');
   m.onBeforeCompile = (shader) => {
@@ -257,7 +252,7 @@ function batchFronts(panels, meshes, night) {
   m.addEventListener('dispose', () => {
     for (const key of ['panelColor', 'panelNormal', 'panelOrm']) textures[key].value.dispose();
   });
-  const mesh = new THREE.Mesh(geometry, m);
+  const mesh = new Geo.Part(geometry, m);
   mesh.name = 'PBR fronts';
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.userData.panel = 'panel';
@@ -270,14 +265,14 @@ function batchFronts(panels, meshes, night) {
 export function panelLevels(panels, meshes, limit) {
   const groups = meshes.map((mesh) => {
     const index = mesh.geometry.index;
-    index.setUsage(THREE.DynamicDrawUsage);
-    return { mesh, index, all: index.array.slice(), bounds: new THREE.Box3() };
+    index.setUsage(Geo.dynamic);
+    return { mesh, index, all: index.array.slice(), bounds: new Geo.Bounds() };
   });
   for (const p of panels) {
-    p.center = new THREE.Vector3().fromArray(p.cut[0]).lerp(new THREE.Vector3().fromArray(p.cut[2]), 0.5);
+    p.center = new Geo.Point().fromArray(p.cut[0]).lerp(new Geo.Point().fromArray(p.cut[2]), 0.5);
     // Include the projecting slab, cornice and the skirt below grade.
-    p.bounds = new THREE.Box3()
-      .setFromPoints(p.cut.map((a) => new THREE.Vector3().fromArray(a)))
+    p.bounds = new Geo.Bounds()
+      .setFromPoints(p.cut.map((a) => new Geo.Point().fromArray(a)))
       .expandByScalar(2);
     for (const range of [...p.near, ...p.far]) {
       const group = groups[range.primitive];
@@ -311,9 +306,7 @@ export function panelLevels(panels, meshes, limit) {
         g.count += range.indices.length;
       }
     for (const { index, mesh, count, bounds } of groups) {
-      mesh.geometry.boundingSphere = bounds.getBoundingSphere(
-        mesh.geometry.boundingSphere || new THREE.Sphere()
-      );
+      mesh.geometry.boundingSphere = bounds.getBoundingSphere(mesh.geometry.boundingSphere || new Geo.Ball());
       mesh.visible = count > 0;
       mesh.geometry.setDrawRange(0, count);
       index.clearUpdateRanges();
@@ -328,7 +321,7 @@ export function panelLevels(panels, meshes, limit) {
 function probeSurface(panels, meshes) {
   const positions = [],
     colors = [];
-  const color = new THREE.Color();
+  const color = new Geo.Pigment();
   for (const p of panels)
     for (const r of p.far) {
       const { geometry, material } = meshes[r.primitive];
@@ -336,14 +329,14 @@ function probeSurface(panels, meshes) {
       for (const i of r.indices) {
         positions.push(position.getX(i), position.getY(i), position.getZ(i));
         color.copy(material.color);
-        if (tint) color.multiply(new THREE.Color().fromBufferAttribute(tint, i));
+        if (tint) color.multiply(new Geo.Pigment().fromBufferAttribute(tint, i));
         colors.push(color.r, color.g, color.b);
       }
     }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  const g = new Geo.Streams();
+  g.setAttribute('position', new Geo.Floats(positions, 3));
+  g.setAttribute('color', new Geo.Floats(colors, 3));
+  return new Geo.Part(g, new Geo.Finish({ vertexColors: true, side: Geo.doubleSide }));
 }
 
 export async function fetchPanels(url) {
@@ -353,7 +346,7 @@ export async function fetchPanels(url) {
     const bytes = await new Response(
       response.body.pipeThrough(new DecompressionStream('gzip'))
     ).arrayBuffer();
-    return await new GLTFLoader().parseAsync(bytes, '');
+    return await new Geo.AssetReader().parseAsync(bytes, '');
   } catch (error) {
     console.warn('Using original Buceo walls', error);
     return null;

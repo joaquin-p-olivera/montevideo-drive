@@ -1,5 +1,5 @@
+import * as Geo from './geometry/index.js';
 import { masonryWeather } from './masonry.js';
-import * as THREE from 'three';
 
 // Share the facade samplers with the main city. Colour and data maps must
 // never share a colour space, even if they reference the same source image.
@@ -7,12 +7,12 @@ const tiles = new Map();
 export function loadTiled(name, srgb = true) {
   const key = name + ':' + srgb;
   if (!tiles.has(key)) {
-    const t = new THREE.TextureLoader().load(`./textures/${name}_1k.jpg`, undefined, undefined, () =>
+    const t = new Geo.ImageSource().load(`./textures/${name}_1k.jpg`, undefined, undefined, () =>
       console.warn('[world] texture missing', name)
     );
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.wrapS = t.wrapT = Geo.repeat;
     t.anisotropy = 8;
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    if (srgb) t.colorSpace = Geo.srgb;
     tiles.set(key, t);
   }
   return tiles.get(key);
@@ -33,7 +33,7 @@ export const PLASTER = 1,
 // Keep a single draw for all opaque details. Surface data per instance is
 // (finish, horizontal origin in metres, bottom height above local datum).
 export function exteriorMaterial() {
-  const mat = new THREE.MeshStandardMaterial({
+  const mat = new Geo.Finish({
     map: loadTiled('clay_plaster_diff'),
     normalMap: loadTiled('clay_plaster_nor', false),
     roughness: 0.88,

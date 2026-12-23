@@ -1,7 +1,7 @@
+import * as Geo from '../../src/geometry/index.js';
 // Run with Node from web/. Measure process CPU consumed by static GLB
 // parsing. Network, GPU uploads and simulation initialization are excluded.
 import { readFileSync, readdirSync } from 'node:fs';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { assetStreams } from '../../src/babylon/asset-streams.js';
 
 const root = new URL('../../public/models/', import.meta.url);
@@ -19,7 +19,7 @@ async function pass(native) {
     if (native) {
       for (const p of assetStreams(bytes).parts) triangles += p.geometry.index.count / 3;
     } else {
-      const old = await new GLTFLoader().parseAsync(bytes, '');
+      const old = await new Geo.AssetReader().parseAsync(bytes, '');
       old.scene.traverse((p) => {
         if (p.geometry) triangles += p.geometry.index.count / 3;
       });

@@ -1,10 +1,10 @@
+import * as Geo from './geometry/index.js';
 // Small fittings for existing openings only. Anchor to the builder's local
 // baseline, with positive depth facing the street regardless of block side.
-import * as THREE from 'three';
 import { SHUTTER, TIMBER } from './exterior.js';
 
 function foldedLath() {
-  const g = new THREE.BufferGeometry(),
+  const g = new Geo.Streams(),
     xyz = [],
     colors = [];
   // Lower return, rolled face and hooked upper edge of one 67 mm course.
@@ -28,8 +28,8 @@ function foldedLath() {
       xyz.push(x, y - 0.5, z);
       colors.push(c, c, c);
     }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.setAttribute('position', new Geo.Floats(xyz, 3));
+  g.setAttribute('color', new Geo.Floats(colors, 3));
   g.computeVertexNormals();
   return g;
 }
@@ -40,24 +40,7 @@ export class Joinery {
 
   // The length axis can slope with the ground, but uprights stay vertical.
   baseline(x, y, z, dx, dy, side, slope = 0) {
-    this.pose = new THREE.Matrix4().set(
-      dx,
-      0,
-      -side * dy,
-      x,
-      slope,
-      1,
-      0,
-      z,
-      -dy,
-      0,
-      -side * dx,
-      -y,
-      0,
-      0,
-      0,
-      1
-    );
+    this.pose = new Geo.Pose().set(dx, 0, -side * dy, x, slope, 1, 0, z, -dy, 0, -side * dx, -y, 0, 0, 0, 1);
   }
 
   piece(u, bottom, depth, w, h, d, color, batch = this.frames) {
@@ -65,7 +48,7 @@ export class Joinery {
     // Changing street side reverses the local basis. Reverse the symmetric
     // width too, keeping the outward face and positive instance determinant.
     const width = this.pose.determinant() < 0 ? -w : w;
-    const local = new THREE.Matrix4().makeScale(width, h, d).setPosition(u, bottom + h * 0.5, depth);
+    const local = new Geo.Pose().makeScale(width, h, d).setPosition(u, bottom + h * 0.5, depth);
     batch.push([local.premultiply(this.pose), color]);
   }
 
@@ -105,20 +88,20 @@ export class Joinery {
     for (const batch of [this.frames, this.laths]) {
       if (!batch.length) continue;
       const slat = batch === this.laths;
-      const geo = slat ? foldedLath() : new THREE.BoxGeometry();
-      const mat = new THREE.MeshStandardMaterial({
+      const geo = slat ? foldedLath() : Geo.box();
+      const mat = new Geo.Finish({
         vertexColors: slat,
         roughness: slat ? 0.57 : 0.5,
         metalness: slat ? 0.25 : 0.16,
       });
-      const mesh = new THREE.InstancedMesh(geo, mat, batch.length);
+      const mesh = new Geo.Batch(geo, mat, batch.length);
       mesh.name = slat ? 'Rolled shutter profiles' : 'Entrance trim';
       mesh.userData.instanceLOD = { near: true, distance: slat ? 23 : 48 };
       // The original gate/shutter already casts its complete silhouette.
       mesh.receiveShadow = true;
       batch.forEach(([m, c], i) => {
         mesh.setMatrixAt(i, m);
-        mesh.setColorAt(i, new THREE.Color(c));
+        mesh.setColorAt(i, new Geo.Pigment(c));
       });
       out.push(mesh);
     }

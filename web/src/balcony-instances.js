@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as Geo from './geometry/index.js';
 import { toModel } from './model-space.js';
 import { balconySupport } from './balcony-support.js';
 import { ramblaCorner } from './rambla-corner.js';
@@ -92,7 +92,7 @@ export function buildBalconies(city, residential) {
       }
     }
   }
-  const slabGeo = new THREE.BoxGeometry(1, 0.18, DEPTH);
+  const slabGeo = Geo.box(1, 0.18, DEPTH);
   // In slab space -Z meets the wall. Occlude the inside corner most,
   // opening up towards the outer lip. Shared by every balcony instance.
   const { position, normal } = slabGeo.attributes;
@@ -102,16 +102,16 @@ export function buildBalconies(city, residential) {
     const shadeAtCorner = 1 - recess * (normal.getY(i) < -0.5 ? 0.46 : 0.22);
     shade.push(shadeAtCorner, shadeAtCorner, shadeAtCorner);
   }
-  slabGeo.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
-  const railGeo = new THREE.BoxGeometry(1, 1.0, 0.04).translate(0, 0.59, DEPTH / 2 - 0.02);
-  const slabMesh = new THREE.InstancedMesh(
+  slabGeo.setAttribute('color', new Geo.Floats(shade, 3));
+  const railGeo = Geo.box(1, 1.0, 0.04).translate(0, 0.59, DEPTH / 2 - 0.02);
+  const slabMesh = new Geo.Batch(
     slabGeo,
-    new THREE.MeshStandardMaterial({ color: 0xe8e6e1, vertexColors: true, roughness: 0.8 }),
+    new Geo.Finish({ color: 0xe8e6e1, vertexColors: true, roughness: 0.8 }),
     slabs.length
   );
-  const railMesh = new THREE.InstancedMesh(
+  const railMesh = new Geo.Batch(
     railGeo,
-    new THREE.MeshStandardMaterial({
+    new Geo.Finish({
       color: 0x8fa3a6,
       roughness: 0.1,
       metalness: 0.3,
@@ -121,19 +121,19 @@ export function buildBalconies(city, residential) {
     }),
     slabs.length
   );
-  const m = new THREE.Matrix4(),
-    q = new THREE.Quaternion(),
-    up = new THREE.Vector3(0, 1, 0);
+  const m = new Geo.Pose(),
+    q = new Geo.Rotation(),
+    up = new Geo.Point(0, 1, 0);
   slabs.forEach((sl, i) => {
     q.setFromAxisAngle(up, sl.angle);
-    m.compose(toModel(sl.cx, sl.cy, sl.z), q, new THREE.Vector3(Math.max(sl.len - 0.3, 0.5), 1, 1));
+    m.compose(toModel(sl.cx, sl.cy, sl.z), q, new Geo.Point(Math.max(sl.len - 0.3, 0.5), 1, 1));
     slabMesh.setMatrixAt(i, m);
     railMesh.setMatrixAt(i, m);
   });
   slabMesh.castShadow = true;
   slabMesh.receiveShadow = true;
   railMesh.userData.noAO = true;
-  const group = new THREE.Group();
+  const group = new Geo.Assembly();
   group.add(slabMesh, railMesh);
   if (corner) group.add(corner.group);
   console.info('[world] balcony segments', segs.length, 'slabs', slabs.length);

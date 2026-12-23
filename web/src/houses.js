@@ -1,3 +1,4 @@
+import * as Geo from './geometry/index.js';
 import { hedgeSprays } from './hedge-sprays.js';
 import { boundaryFinish } from './masonry.js';
 import { Joinery } from './joinery.js';
@@ -5,7 +6,6 @@ import { SHUTTER } from './exterior.js';
 import { cullSurface } from './surface-cull.js';
 // Front yards (pipeline/houses.py): fences along the parcel line where the house stands back, hedges where the
 // photo shows greenery, gates at the street doors and driveways, roller garage doors on the facades.
-import * as THREE from 'three';
 import { toModel } from './model-space.js';
 
 function barsTexture() {
@@ -18,9 +18,9 @@ function barsTexture() {
   for (let x = 4; x < 64; x += 16) g.fillRect(x, 0, 4, 128); // 4 bars per tile (tile = 0.5 m)
   g.fillRect(0, 0, 64, 6); // top rail
   g.fillRect(0, 122, 64, 6); // bottom rail
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
+  const t = new Geo.Raster(c);
+  t.wrapS = Geo.repeat;
+  t.colorSpace = Geo.srgb;
   return t;
 }
 
@@ -52,8 +52,8 @@ function shutterTexture() {
   g.fillRect(0, 0, 512, 512);
   g.fillStyle = '#525051';
   g.fillRect(0, 501, 512, 11);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
+  const t = new Geo.Raster(c);
+  t.colorSpace = Geo.srgb;
   return t;
 }
 
@@ -82,9 +82,9 @@ function hedgeTexture() {
         g.fill();
       }
   }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
+  const t = new Geo.Raster(c);
+  t.wrapS = t.wrapT = Geo.repeat;
+  t.colorSpace = Geo.srgb;
   return t;
 }
 
@@ -202,10 +202,10 @@ class Builder {
     }
   }
   geometry() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    const g = new Geo.Streams();
+    g.setAttribute('position', new Geo.Floats(this.pos, 3));
+    g.setAttribute('uv', new Geo.Floats(this.uv, 2));
+    g.setAttribute('color', new Geo.Floats(this.col, 3));
     g.computeVertexNormals();
     return g;
   }
@@ -217,8 +217,8 @@ export function buildHouses(h) {
   const walls = new Builder(),
     rails = new Builder(),
     hedges = new Builder();
-  const railingTint = new THREE.Color(0x1e2124).toArray();
-  const gateTint = new THREE.Color(0x23272a).toArray();
+  const railingTint = new Geo.Pigment(0x1e2124).toArray();
+  const gateTint = new Geo.Pigment(0x23272a).toArray();
   hedges.segments = [];
   for (const [x0, y0, z0, x1, y1, z1, kind, r, g, b, height] of h.fences) {
     const a = [x0, y0],
@@ -263,17 +263,17 @@ export function buildHouses(h) {
   const out = [];
   const add = (b, mat) => {
     if (!b.pos.length) return;
-    const m = new THREE.Mesh(b.geometry(), mat);
+    const m = new Geo.Part(b.geometry(), mat);
     m.castShadow = true;
     m.receiveShadow = true;
     out.push(m);
   };
-  add(walls, boundaryFinish(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })));
+  add(walls, boundaryFinish(new Geo.Finish({ vertexColors: true, roughness: 0.9 })));
   // Reuse the leaf clusters for relief without a second texture allocation.
   const leaves = hedgeTexture();
   add(
     hedges,
-    new THREE.MeshStandardMaterial({
+    new Geo.Finish({
       vertexColors: true,
       map: leaves,
       bumpMap: leaves,
@@ -303,22 +303,22 @@ export function buildHouses(h) {
   }
   add(
     rails,
-    new THREE.MeshStandardMaterial({
+    new Geo.Finish({
       vertexColors: true,
       map: barsTexture(),
       alphaTest: 0.5,
-      side: THREE.DoubleSide,
+      side: Geo.doubleSide,
       roughness: 0.5,
       metalness: 0.6,
     })
   );
   add(
     garages,
-    new THREE.MeshStandardMaterial({
+    new Geo.Finish({
       map: shutterTexture(),
       roughness: 0.5,
       metalness: 0.5,
-      side: THREE.DoubleSide,
+      side: Geo.doubleSide,
     })
   );
   console.info('[houses] fences', h.fences.length, 'gates', h.gates.length, 'garages', h.garages.length);

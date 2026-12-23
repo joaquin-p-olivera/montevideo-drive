@@ -1,6 +1,4 @@
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as Geo from './geometry/index.js';
 import { RollingWheels } from './rolling-wheels.js';
 import { carMaterials } from './cars.js';
 
@@ -19,7 +17,7 @@ const sideEnd = 5.5,
   axle = 3,
   track = 1.09,
   tyre = 0.48;
-const lerp = THREE.MathUtils.lerp;
+const lerp = Geo.scalar.lerp;
 
 // A raked front, shallower rear and rolled gutter. The windscreen, sign,
 // headlamps and wipers all follow the same bowed surface as the shell.
@@ -48,12 +46,12 @@ export function busModel(near) {
   // Merge by finish, including the small fittings. Glass vertex values
   // encode a darker upper band for the fleet's shared reflection shader.
   function shade(key, y) {
-    return key === 'glass' ? THREE.MathUtils.clamp(1.25 - y * 0.304, 0.43, 0.94) : 1;
+    return key === 'glass' ? Geo.scalar.clamp(1.25 - y * 0.304, 0.43, 0.94) : 1;
   }
   function add(g, tint, key = 'body') {
-    const color = new THREE.Color(tint);
+    const color = new Geo.Pigment(tint);
     const p = g.attributes.position;
-    const c = new THREE.Float32BufferAttribute(new Float32Array(p.count * 3), 3);
+    const c = new Geo.Floats(new Float32Array(p.count * 3), 3);
     for (let i = 0; i < p.count; i++) {
       const f = shade(key, p.getY(i));
       c.setXYZ(i, color.r * f, color.g * f, color.b * f);
@@ -63,13 +61,13 @@ export function busModel(near) {
     sections[key].push(g.index ? g.toNonIndexed() : g);
   }
   function box(x, y, z, w, h, d, tint, r = 0, key = 'body') {
-    const g = near && r ? new RoundedBoxGeometry(w, h, d, 1, r) : new THREE.BoxGeometry(w, h, d);
+    const g = near && r ? Geo.bevel(w, h, d, 1, r) : Geo.box(w, h, d);
     add(g.translate(x, y, z), tint, key);
   }
   // Collect the grids by finish. Compute normals once per batch but
   // keep distinct samples across hard edges and colour boundaries.
   const grids = {};
-  const ink = new THREE.Color();
+  const ink = new Geo.Pigment();
   function patch(us, vs, point, reverse, tint, key = 'body') {
     const { points, indices, colors } = (grids[key] ??= { points: [], indices: [], colors: [] });
     const start = points.length / 3,
@@ -94,15 +92,12 @@ export function busModel(near) {
   }
   function batch(key) {
     const { points, indices, colors } = grids[key];
-    const g = new THREE.BufferGeometry().setAttribute(
-      'position',
-      new THREE.Float32BufferAttribute(points, 3)
-    );
-    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    const g = new Geo.Streams().setAttribute('position', new Geo.Floats(points, 3));
+    g.setAttribute('color', new Geo.Floats(colors, 3));
     g.setIndex(indices);
     g.computeVertexNormals();
     const solid = g.toNonIndexed();
-    return sections[key].length ? mergeGeometries([...sections[key], solid]) : solid;
+    return sections[key].length ? Geo.combine([...sections[key], solid]) : solid;
   }
   const unit = [0, 1];
   const bands = [0.31, 0.51, 1.06, 1.09, 1.16, 2.65, 2.78, 2.9, 3, 3.04];
@@ -144,7 +139,7 @@ export function busModel(near) {
       const [a, b] = end > 0 ? [i, i - 1] : [i - 1, i];
       fan.push(end * sideEnd, 3.04, 0, ...points[a], ...points[b]);
     }
-    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(fan, 3));
+    const g = new Geo.Streams().setAttribute('position', new Geo.Floats(fan, 3));
     g.computeVertexNormals();
     add(g, ivory);
   }
@@ -192,7 +187,7 @@ export function busModel(near) {
       patch(angles, unit, (a, t) => point(a, lerp(r, r2, t), lerp(z, z2, t)), false, color, 'wheel');
     }
     function disc(cx, cy, z, r, color, count) {
-      const g = new THREE.CircleGeometry(r, count);
+      const g = Geo.disc(r, count);
       add(g.translate(cx, cy, z - track), color, 'wheel');
     }
     const [r, z] = profile.at(-1);
@@ -209,7 +204,7 @@ export function busModel(near) {
     const wheel = batch('wheel');
     if (near) {
       const p = wheel.attributes.position;
-      const rubber = new THREE.Int16BufferAttribute(new Int16Array(3 * p.count), 3, true);
+      const rubber = new Geo.Shorts(new Int16Array(3 * p.count), 3, true);
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i) / tyre,
           y = p.getY(i) / tyre;
@@ -414,13 +409,13 @@ export function busModel(near) {
     }
   }
 
-  const model = new THREE.Group();
+  const model = new Geo.Assembly();
   const wheels = wheelSet();
   model.add(wheels.mesh);
   model.userData.roll = bindWheels(wheels);
   model.userData.roll(0);
   for (const key of Object.keys(sections)) {
-    const mesh = new THREE.Mesh(batch(key), carMaterials[key]);
+    const mesh = new Geo.Part(batch(key), carMaterials[key]);
     mesh.name = 'bus-' + key;
     mesh.castShadow = key === 'body';
     mesh.receiveShadow = true;
@@ -442,24 +437,23 @@ function destination() {
   ctx.font = 'bold 53px monospace';
   ctx.fillStyle = '#ffba42';
   ctx.fillText('RIVERA', 192, 52);
-  const map = new THREE.CanvasTexture(c);
-  map.colorSpace = THREE.SRGBColorSpace;
-  const g = new THREE.PlaneGeometry(1.79, 0.323, 12);
+  const map = new Geo.Raster(c);
+  map.colorSpace = Geo.srgb;
+  const g = Geo.quad(1.79, 0.323, 12);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) p.setXYZ(i, ...face(1, -p.getX(i), 2.63 + p.getY(i), 0.023));
   g.computeVertexNormals();
-  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map }));
+  return new Geo.Part(g, new Geo.Finish({ map }));
 }
 
 export function urbanBus() {
-  const bus = new THREE.LOD();
+  const bus = new Geo.Levels();
   bus.name = 'urban-bus';
-  const patch = new THREE.PlaneGeometry(12.4, 3.16).rotateX(-Math.PI / 2).translate(0, 0.025, 0);
-  patch.setAttribute(
-    'tyreCenter',
-    new THREE.Float32BufferAttribute([axle, track, axle, track, axle, track, axle, track], 2)
-  );
-  const contact = new THREE.Mesh(patch, carMaterials.contact);
+  const patch = Geo.quad(12.4, 3.16)
+    .rotateX(-Math.PI / 2)
+    .translate(0, 0.025, 0);
+  patch.setAttribute('tyreCenter', new Geo.Floats([axle, track, axle, track, axle, track, axle, track], 2));
+  const contact = new Geo.Part(patch, carMaterials.contact);
   contact.userData.noAO = true;
   bus.add(contact);
   const close = busModel(true),

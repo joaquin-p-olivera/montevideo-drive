@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { balconySupport } from '../../src/balcony-support.js';
-import { buildBalconies } from '../../src/world.js';
+import { buildBalconies } from '../../src/balcony-instances.js';
 
 function terraces() {
   const arrays = { wall_pos: [], wall_bld: [] };

@@ -1,5 +1,4 @@
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as Geo from './geometry/index.js';
 import { stepRate } from './footsteps.mjs';
 
 // Local metres: +X faces forward, +Y is up and +Z is the runner's right.
@@ -23,17 +22,19 @@ const leg = 0.455,
   ankle = 0.09,
   tau = Math.PI * 2;
 const { sin, cos, min, max, abs, hypot } = Math;
-const { lerp, smoothstep } = THREE.MathUtils;
+const { lerp, smoothstep } = Geo.scalar;
 
 function oval(x, y, z, a, b, c, n = 10) {
-  return new THREE.SphereGeometry(1, n, Math.max(5, n / 2)).scale(a, b, c).translate(x, y, z);
+  return Geo.globe(1, n, Math.max(5, n / 2))
+    .scale(a, b, c)
+    .translate(x, y, z);
 }
 function block(x, y, z, a, b, c) {
-  return new THREE.BoxGeometry(a, b, c).translate(x, y, z);
+  return Geo.box(a, b, c).translate(x, y, z);
 }
 function piping(radius, ...points) {
-  const path = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
-  return new THREE.TubeGeometry(path, points.length * 2, radius, 5, false);
+  const path = new Geo.Path(points.map((p) => new Geo.Point(...p)));
+  return Geo.tube(path, points.length * 2, radius, 5, false);
 }
 
 // Tailored sections from bottom to top: height, fore/aft and lateral radii,
@@ -52,8 +53,8 @@ function loft(rings, n = 16) {
   });
   const last = (rings.length - 1) * n;
   for (let i = 1; i < n - 1; i++) index.push(0, i, i + 1, last, last + i + 1, last + i);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
+  const g = new Geo.Streams();
+  g.setAttribute('position', new Geo.Floats(xyz, 3));
   g.setIndex(index);
   g.computeVertexNormals();
   return g;
@@ -61,16 +62,16 @@ function loft(rings, n = 16) {
 
 function part(parent, name, x, y, z, pieces) {
   const geometries = pieces.map(([hex, g]) => {
-    const c = new THREE.Color(hex);
+    const c = new Geo.Pigment(hex);
     const values = new Float32Array(g.attributes.position.count * 3);
     for (let i = 0; i < values.length; i += 3) c.toArray(values, i);
-    g.setAttribute('color', new THREE.BufferAttribute(values, 3));
+    g.setAttribute('color', new Geo.Attribute(values, 3));
     g.deleteAttribute('uv');
     return g;
   });
-  const mesh = new THREE.Mesh(
-    mergeGeometries(geometries),
-    parent.material ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 })
+  const mesh = new Geo.Part(
+    Geo.combine(geometries),
+    parent.material ?? new Geo.Finish({ vertexColors: true, roughness: 0.84 })
   );
   mesh.position.set(x, y, z);
   mesh.name = name;
@@ -253,7 +254,7 @@ function portrait(torso) {
   for (const d of [-1, 1]) {
     pieces.push(
       [skin, oval(0.001, 0.092, d * 0.093, 0.019, 0.034, 0.015)],
-      [gold, new THREE.TorusGeometry(0.012, 0.003, 5, 12).translate(0.01, 0.066, d * 0.105)],
+      [gold, Geo.hoop(0.012, 0.003, 5, 12).translate(0.01, 0.066, d * 0.105)],
       [hair, oval(0.105, 0.109, d * 0.039, 0.006, 0.008, 0.014)],
       [ivory, oval(0.11, 0.111, d * 0.037, 0.002, 0.002, 0.002, 6)],
       [hair, piping(0.004, [0.111, 0.13, d * 0.022], [0.104, 0.137, d * 0.044], [0.087, 0.133, d * 0.063])],
@@ -480,14 +481,14 @@ function limbs(hips, torso, d) {
 
 // A vertex-alpha gradient needs no texture fetch, canvas or extra render pass.
 function contactShadow() {
-  const g = new THREE.CircleGeometry(1, 24);
+  const g = Geo.disc(1, 24);
   const colors = new Float32Array(g.attributes.position.count * 4);
   colors[3] = 1;
-  g.setAttribute('color', new THREE.BufferAttribute(colors, 4));
+  g.setAttribute('color', new Geo.Attribute(colors, 4));
   g.rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(
+  const m = new Geo.Part(
     g,
-    new THREE.MeshBasicMaterial({
+    new Geo.Finish({
       transparent: true,
       vertexColors: true,
       depthWrite: false,
@@ -531,7 +532,7 @@ function articulate(limb, hipY, run, flight, breath) {
 }
 
 export function createAvatar() {
-  const mesh = new THREE.Group();
+  const mesh = new Geo.Assembly();
   mesh.name = 'rambla-runner';
   const hips = part(mesh, 'hips', 0, 0.986, 0, [[pants, oval(-0.013, 0, 0, 0.126, 0.12, 0.185, 16)]]);
   const torso = jacket(hips);

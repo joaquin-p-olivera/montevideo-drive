@@ -1,7 +1,7 @@
+import * as Geo from '../src/geometry/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { unpackCar } from '../src/coachwork.js';
 import { panelGaps, sedan } from '../src/babylon/sedan.js';
 import { summarize } from '../src/babylon/measurement.js';
@@ -44,7 +44,7 @@ test('water mask repeats at the tile boundary and smooths flooded spots', () => 
 
 test('sedan trim follows the GLB skins on both sides without changing the fleet', async () => {
   const glb = await readFile(new URL('../public/models/buceo/sedan-player.glb', import.meta.url));
-  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(glb).buffer, '');
+  const { scene } = await new Geo.AssetReader().parseAsync(Uint8Array.from(glb).buffer, '');
   const model = unpackCar(scene, 'sedan', false);
   const before = model.paint.attributes.position.array.slice();
   const gaps = panelGaps(model.paint);

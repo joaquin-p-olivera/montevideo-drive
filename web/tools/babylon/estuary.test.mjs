@@ -1,6 +1,6 @@
+import * as Geo from '../../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PlaneGeometry } from 'three';
 import { ShaderLanguage } from '@babylonjs/core';
 import { coastalTerrain } from '../../src/babylon/terrain.js';
 import { Estuary } from '../../src/babylon/estuary.js';
@@ -27,7 +27,7 @@ test('coast carries a continuous distance mask across sloped shoreline and leave
     ),
   };
   const original = ground.height.slice();
-  const plane = new PlaneGeometry(w, h, nx - 1, ny - 1).rotateX(-Math.PI / 2);
+  const plane = Geo.quad(w, h, nx - 1, ny - 1).rotateX(-Math.PI / 2);
   original.forEach((z, i) => plane.attributes.position.setY(i, z));
   const layers = new Map();
   coastalTerrain(plane, ground, (name, g) => layers.set(name, g));

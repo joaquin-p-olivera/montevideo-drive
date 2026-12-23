@@ -1,14 +1,14 @@
+import * as Geo from '../../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NullEngine, Scene } from '@babylonjs/core';
-import { Texture } from 'three';
 import { buildTrees } from '../../src/props.js';
 import { grove, plantData } from '../../src/babylon/grove.js';
 
 function plants() {
   const types = ['Tipa', 'Arce blanco', 'Cipres calvo', 'Fresno americano'];
   const trees = types.map((kind, i) => [-116 + i * 25, 188, 15, 8, 3, kind, 3.4]);
-  const map = () => new Texture({});
+  const map = () => new Geo.Raster({});
   return buildTrees(
     trees,
     { default: [0.12, 0.24, 0.07] },

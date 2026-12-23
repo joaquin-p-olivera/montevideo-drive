@@ -1,5 +1,4 @@
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as Geo from './geometry/index.js';
 import { CAR_TYPES, carContact } from './carmodels.js';
 
 // Screen and roof endpoints, B-pillars, tumblehome and belt in metres.
@@ -62,7 +61,7 @@ export const profiles = {
 };
 
 const { cos, sin, PI } = Math;
-const mix = THREE.MathUtils.lerp;
+const mix = Geo.scalar.lerp;
 const white = [1, 1, 1],
   trim = [0.014, 0.017, 0.022],
   dark = [0.005, 0.007, 0.009];
@@ -115,9 +114,9 @@ class Sheet {
   }
 
   geometry() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.xyz, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.rgb, 3));
+    const g = new Geo.Streams();
+    g.setAttribute('position', new Geo.Floats(this.xyz, 3));
+    g.setAttribute('color', new Geo.Floats(this.rgb, 3));
     g.setIndex(this.indices);
     g.computeVertexNormals();
     return g;
@@ -373,7 +372,11 @@ export function distantCar(type, detail = false) {
       );
     }
     const [x, y] = face(0, 0.447, 0.043);
-    plates.push(new THREE.PlaneGeometry(0.511, 0.12).rotateY((s * PI) / 2).translate(x, y, 0));
+    plates.push(
+      Geo.quad(0.511, 0.12)
+        .rotateY((s * PI) / 2)
+        .translate(x, y, 0)
+    );
   }
   const model = {
     paint: paint.geometry(),
@@ -381,10 +384,10 @@ export function distantCar(type, detail = false) {
     glass: panes.geometry(),
     front: front.geometry(),
     rear: rear.geometry(),
-    plate: mergeGeometries(plates),
+    plate: Geo.combine(plates),
   };
   const seams = new Float32Array(paint.xyz.length).fill(10);
-  model.paint.setAttribute('doorJoints', new THREE.BufferAttribute(seams, 3));
+  model.paint.setAttribute('doorJoints', new Geo.Attribute(seams, 3));
   Object.defineProperty(model, 'axles', { value: axles });
   return model;
 }

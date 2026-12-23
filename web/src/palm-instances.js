@@ -1,9 +1,8 @@
+import * as Geo from './geometry/index.js';
 // Palms from the IM palm inventory (species and position), height from the LiDAR canopy model.
 // Species: 0 Washingtonia robusta (tall slim trunk, small fan crown, dry-frond skirt), 1 Phoenix canariensis
 // (thick trunk, big arching pinnate crown), 2 Trachycarpus fortunei (small fan palm), 3 Syagrus romanzoffiana
 // (slender grey trunk, drooping feathery fronds), 4 Butia odorata (short, blue-green recurved fronds).
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toModel } from './model-space.js';
 
 function frondTexture(fan) {
@@ -55,8 +54,8 @@ function frondTexture(fan) {
       g.stroke();
     }
   }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
+  const t = new Geo.Raster(c);
+  t.colorSpace = Geo.srgb;
   return t;
 }
 
@@ -72,7 +71,7 @@ function frondGeometry(rise, droop, width, segments = 8) {
     // Fan palms have an exposed petiole, then a broad pleated blade.
     const spread =
       width > 0.6
-        ? 0.12 + 0.96 * THREE.MathUtils.smoothstep(t, 0.15, 0.72)
+        ? 0.12 + 0.96 * Geo.scalar.smoothstep(t, 0.15, 0.72)
         : Math.sin(Math.PI * (t * 0.93 + 0.05));
     const w = width * spread * 0.5;
     // Fold each side down from the central spine.
@@ -85,9 +84,9 @@ function frondGeometry(rise, droop, width, segments = 8) {
         idx.push(k, k + 1, k + 3, k + 1, k + 4, k + 3);
       }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const g = new Geo.Streams();
+  g.setAttribute('position', new Geo.Floats(pos, 3));
+  g.setAttribute('uv', new Geo.Floats(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
@@ -111,7 +110,7 @@ function crownGeometry(n, rise, droop, width, tilt) {
     for (let j = 0; j < g.attributes.position.count; j++) {
       const t = g.attributes.uv.getY(j);
       const tone = (0.61 + 0.39 * t) * (0.87 + (0.26 * ((i * 17) % 11)) / 10);
-      const dry = THREE.MathUtils.smoothstep(age, 0.62, 0.99) * (0.5 + 0.5 * t);
+      const dry = Geo.scalar.smoothstep(age, 0.62, 0.99) * (0.5 + 0.5 * t);
       const fold = j % 3 === 1 ? 1.14 : 0.9;
       colors.push(
         tone * (1 + 0.18 * t + 0.85 * dry),
@@ -119,10 +118,10 @@ function crownGeometry(n, rise, droop, width, tilt) {
         tone * (0.79 - 0.21 * dry)
       );
     }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    g.setAttribute('color', new Geo.Floats(colors, 3));
     parts.push(g);
   }
-  return mergeGeometries(parts);
+  return Geo.combine(parts);
 }
 
 const SPECIES = [
@@ -214,9 +213,9 @@ function barkTexture(skirt) {
       }
     }
   }
-  const map = new THREE.CanvasTexture(c);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  const map = new Geo.Raster(c);
+  map.colorSpace = Geo.srgb;
+  map.wrapS = map.wrapT = Geo.repeat;
   map.repeat.set(skirt ? 3 : 1, skirt ? 1 : 5);
   return map;
 }
@@ -227,15 +226,15 @@ export function palmInstances(palms, decorate) {
   const bark = barkTexture(false),
     dry = barkTexture(true);
   const tex = { fan: frondTexture(true), pin: frondTexture(false) };
-  const m = new THREE.Matrix4(),
-    q = new THREE.Quaternion(),
-    s = new THREE.Vector3(),
-    up = new THREE.Vector3(0, 1, 0);
+  const m = new Geo.Pose(),
+    q = new Geo.Rotation(),
+    s = new Geo.Point(),
+    up = new Geo.Point(0, 1, 0);
   SPECIES.forEach((sp, k) => {
     const mine = palms.filter((p) => p[4] === k);
     if (!mine.length) return;
     // trunk: unit height, slightly flared base; scaled per palm to its height
-    const trunkGeo = new THREE.CylinderGeometry(sp.tr * 0.85, sp.tr * 1.15, 1, 10, 4).translate(0, 0.5, 0);
+    const trunkGeo = Geo.cylinder(sp.tr * 0.85, sp.tr * 1.15, 1, 10, 4).translate(0, 0.5, 0);
     // Keep the same triangle budget. Compress the bottom ring interval
     // to put the root flare at the pavement, not halfway up the shaft.
     const shaft = trunkGeo.attributes.position;
@@ -246,21 +245,21 @@ export function palmInstances(palms, decorate) {
       shaft.setXYZ(i, shaft.getX(i) * flare, h === 0.25 ? 0.055 : h, shaft.getZ(i) * flare);
     }
     trunkGeo.computeVertexNormals();
-    const trunk = new THREE.InstancedMesh(
+    const trunk = new Geo.Batch(
       trunkGeo,
-      new THREE.MeshStandardMaterial({ color: sp.trunk, map: bark, roughness: 0.95 }),
+      new Geo.Finish({ color: sp.trunk, map: bark, roughness: 0.95 }),
       mine.length
     );
     const crownGeo = crownGeometry(sp.n, sp.rise, sp.droop, sp.width, 0.5);
-    const leafMat = new THREE.MeshStandardMaterial({
+    const leafMat = new Geo.Finish({
       vertexColors: true,
       color: sp.leaf,
       map: sp.fan ? tex.fan : tex.pin,
       alphaTest: 0.34,
-      side: THREE.DoubleSide,
+      side: Geo.doubleSide,
       roughness: 0.75,
     });
-    const crown = new THREE.InstancedMesh(crownGeo, leafMat, mine.length);
+    const crown = new Geo.Batch(crownGeo, leafMat, mine.length);
     trunk.name = 'palm-trunks';
     trunk.userData.rootRadius = sp.tr;
     crown.name = 'palm-crowns';
@@ -269,21 +268,21 @@ export function palmInstances(palms, decorate) {
     let skirt = null;
     if (sp.skirt) {
       // dry fronds hanging under the crown (Washingtonia "petticoat")
-      const sg = new THREE.CylinderGeometry(sp.tr * 2.2, sp.tr * 2.7, 1, 12, 1, true).translate(0, -0.5, 0);
+      const sg = Geo.cylinder(sp.tr * 2.2, sp.tr * 2.7, 1, 12, 1, true).translate(0, -0.5, 0);
       const tips = sg.attributes.position;
       for (let j = 0; j < tips.count; j++) {
         const a = Math.atan2(tips.getZ(j), tips.getX(j));
         if (tips.getY(j) < -0.5) tips.setY(j, -0.83 + 0.16 * Math.sin(a * 5) + 0.12 * Math.cos(a * 3));
       }
       sg.computeVertexNormals();
-      skirt = new THREE.InstancedMesh(
+      skirt = new Geo.Batch(
         sg,
-        new THREE.MeshStandardMaterial({
+        new Geo.Finish({
           color: 0x93714b,
           map: dry,
           alphaTest: 0.5,
           roughness: 1,
-          side: THREE.DoubleSide,
+          side: Geo.doubleSide,
         }),
         mine.length
       );
@@ -291,11 +290,11 @@ export function palmInstances(palms, decorate) {
     mine.forEach(([x, y, z, h], i) => {
       const crownH = h - sp.cr * 0.25;
       const lean = (((i * 29) % 11) / 11 - 0.5) * 0.06;
-      q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), lean);
+      q.setFromAxisAngle(new Geo.Point(1, 0, 0), lean);
       m.compose(toModel(x, y, z - 0.2), q, s.set(1, Math.max(crownH, 1) + 0.2, 1));
       trunk.setMatrixAt(i, m);
       // The crown must meet the top of the leaning shaft.
-      const top = toModel(x, y, z - 0.2).add(new THREE.Vector3(0, crownH + 0.2, 0).applyQuaternion(q));
+      const top = toModel(x, y, z - 0.2).add(new Geo.Point(0, crownH + 0.2, 0).applyQuaternion(q));
       q.setFromAxisAngle(up, (i * 2.399) % (Math.PI * 2));
       m.compose(top, q, s.set(sp.cr, sp.cr, sp.cr));
       crown.setMatrixAt(i, m);

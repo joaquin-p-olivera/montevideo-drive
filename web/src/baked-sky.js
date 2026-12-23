@@ -1,6 +1,6 @@
+import * as Geo from './geometry/index.js';
 // Local horizon field. RGB stores obstruction at 0, 8 and 24 m above
 // grade. The fourth byte on disk stores the surveyed tree canopy.
-import * as THREE from 'three';
 
 export function geometryKey(city) {
   // A stale file after a map update must never shade the wrong street.
@@ -50,11 +50,11 @@ export function bakedSky(city, liveCanopy = false) {
       // In Ultra streetIrradiance uses the actual pruned tree transforms.
       // Include the stored fallback only for tiers without that pass.
       if (!liveCanopy) texels[k] += Math.round(((255 - texels[k]) * 0.78 * values[k + 3]) / 255);
-      texels[k + 3] = THREE.MathUtils.clamp(Math.round(4 * ground[row + Math.floor(i / cell)]), 0, 255);
+      texels[k + 3] = Geo.scalar.clamp(Math.round(4 * ground[row + Math.floor(i / cell)]), 0, 255);
     }
   }
-  const t = new THREE.DataTexture(texels, width, height);
-  t.minFilter = t.magFilter = THREE.LinearFilter;
+  const t = new Geo.Raster(texels, width, height);
+  t.minFilter = t.magFilter = Geo.smooth;
   t.needsUpdate = true;
   both[liveCanopy] = t;
   return t;
@@ -71,7 +71,7 @@ export function staticSky(material, city, vertical = false) {
     previous.call(this, shader, renderer);
     if (material.userData.liveSky) return;
     shader.uniforms.horizonBake = { value: bakedSky(city) };
-    shader.uniforms.horizonSize = { value: new THREE.Vector2(...city.size) };
+    shader.uniforms.horizonSize = { value: new Geo.UV(...city.size) };
     shader.fragmentShader =
       'uniform sampler2D horizonBake; uniform vec2 horizonSize;\n' +
       shader.fragmentShader.replace(

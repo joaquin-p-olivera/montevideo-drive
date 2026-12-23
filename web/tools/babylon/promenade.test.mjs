@@ -1,7 +1,7 @@
+import * as Geo from '../../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BufferAttribute, BufferGeometry, PlaneGeometry, Texture, TextureLoader } from 'three';
 import { decodeCity, Ground } from '../../src/data.js';
 import { beachAccess, parapetSegments } from '../../src/beach.js';
 import { promenade } from '../../src/babylon/promenade.js';
@@ -13,14 +13,14 @@ const city = decodeCity(JSON.parse(asset('city.json')), asset('city.b64.txt'));
 const { rambla } = JSON.parse(asset('props.json'));
 
 test('IM sidewalk, promenade and path retain every face and the original physical scale', (t) => {
-  t.mock.method(TextureLoader.prototype, 'load', () => new Texture());
+  t.mock.method(Geo.ImageSource.prototype, 'load', () => new Geo.Raster());
   const ground = new Ground(city),
     a = city.arrays,
     start = a.sidewalk_pos.length / 3;
   beachAccess(city, ground);
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(a.sidewalk_pos.slice(), 3));
-  g.setIndex(new BufferAttribute(a.sidewalk_idx, 1));
+  const g = new Geo.Streams();
+  g.setAttribute('position', new Geo.Attribute(a.sidewalk_pos.slice(), 3));
+  g.setIndex(new Geo.Attribute(a.sidewalk_idx, 1));
   g.rotateX(-Math.PI / 2).computeVertexNormals();
   const before = g.index.array.slice();
   const layers = new Map(promenade(g, rambla, [start, g.attributes.position.count]));
@@ -43,7 +43,7 @@ test('IM sidewalk, promenade and path retain every face and the original physica
 test('the overlap at the IM edge stays grassy under the wall and fades to bare sand', () => {
   const { nx, ny, cell } = city.grid,
     ground = new Ground(city);
-  const plane = new PlaneGeometry((nx - 1) * cell, (ny - 1) * cell, nx - 1, ny - 1).rotateX(-Math.PI / 2);
+  const plane = Geo.quad((nx - 1) * cell, (ny - 1) * cell, nx - 1, ny - 1).rotateX(-Math.PI / 2);
   const p = plane.attributes.position;
   for (let i = 0; i < p.count; i++) p.setY(i, ground.height[i]);
   const flags = ground.flags.slice();
@@ -74,7 +74,7 @@ test('the overlap at the IM edge stays grassy under the wall and fades to bare s
 });
 
 test('the parapet and its colliders leave the beach entrance open on the long IM edge', (t) => {
-  t.mock.method(TextureLoader.prototype, 'load', () => new Texture());
+  t.mock.method(Geo.ImageSource.prototype, 'load', () => new Geo.Raster());
   const ground = new Ground(city);
   const [wall, cap] = buildRamblaWall(rambla, ground);
   assert.equal(wall.count, cap.count);

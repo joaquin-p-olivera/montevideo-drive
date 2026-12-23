@@ -1,7 +1,7 @@
+import * as Geo from './geometry/index.js';
 // Bajada a la playa at the foot of Av. Solano Lopez, across the Rambla (IM 2024 orthophoto): a tiled
 // path leaves the rambla sidewalk towards the sea and ends in a short flight of red tiled steps
 // between low white walls, down to the sand. The DTM has only a smeared dune slope there.
-import * as THREE from 'three';
 import { toModel } from './model-space.js';
 import { exteriorMaterial, PLASTER } from './exterior.js';
 
@@ -108,26 +108,18 @@ export function beachAccess(city, ground) {
 
   // steps (red tiles), nosings, and the stepped side walls
   const angle = Math.atan2(DIR[1], DIR[0]);
-  const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), angle);
-  const m = new THREE.Matrix4();
-  const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-  const treads = new THREE.InstancedMesh(
-    box,
-    new THREE.MeshStandardMaterial({ color: 0x9c5f50, roughness: 0.88 }),
-    steps
-  );
-  const noses = new THREE.InstancedMesh(
-    box,
-    new THREE.MeshStandardMaterial({ color: 0xc9b9a8, roughness: 0.7 }),
-    steps
-  );
+  const q = new Geo.Rotation().setFromAxisAngle(new Geo.Point(0, 1, 0), angle);
+  const m = new Geo.Pose();
+  const box = Geo.box(1, 1, 1).translate(0, 0.5, 0);
+  const treads = new Geo.Batch(box, new Geo.Finish({ color: 0x9c5f50, roughness: 0.88 }), steps);
+  const noses = new Geo.Batch(box, new Geo.Finish({ color: 0xc9b9a8, roughness: 0.7 }), steps);
   const wallMat = exteriorMaterial();
   wallMat.color.set(0xe6e2d8);
-  const walls = new THREE.InstancedMesh(box, wallMat, 2 * (steps + 1));
+  const walls = new Geo.Batch(box, wallMat, 2 * (steps + 1));
   const finish = [];
   const place = (mesh, i, t0, t1, o, zb, zt, width) => {
     const [x, y] = at((t0 + t1) / 2, o);
-    m.compose(toModel(x, y, zb), q, new THREE.Vector3(t1 - t0, zt - zb, width));
+    m.compose(toModel(x, y, zb), q, new Geo.Point(t1 - t0, zt - zb, width));
     mesh.setMatrixAt(i, m);
   };
   for (let s = 0; s < steps; s++) {
@@ -151,7 +143,7 @@ export function beachAccess(city, ground) {
     }
   }
   walls.geometry = walls.geometry.clone();
-  walls.geometry.setAttribute('finishData', new THREE.InstancedBufferAttribute(Float32Array.from(finish), 3));
+  walls.geometry.setAttribute('finishData', new Geo.Attribute(Float32Array.from(finish), 3));
   for (const mesh of [treads, noses, walls]) {
     mesh.castShadow = mesh.receiveShadow = true;
   }

@@ -1,3 +1,4 @@
+import * as Geo from './geometry/index.js';
 // Street-lamp light for night scenes, baked into one top-down light map.
 //
 // The red channel holds how much lamp light reaches each point of the map (soft pools under every
@@ -5,18 +6,17 @@
 // far above the street it is: walls get light on their lower floors only, roofs and treetops none.
 // Every standard material in the scene samples the map once and adds the light to its emissive
 // term, modulated by its own albedo, so asphalt, tiles, walls and cars are all lit consistently.
-import * as THREE from 'three';
 import { shopSpill } from './shop-spill.js';
 
 const SIZE = 2048;
 import { DIRECT, REACH, lampProfile, lampLevel } from './light-profile.mjs';
 export { lampProfile, lampLevel };
-const LAMP_COLOR = new THREE.Color(1.0, 0.86, 0.68); // warm-white LED (IM has replaced sodium lamps)
+const LAMP_COLOR = new Geo.Pigment(1.0, 0.86, 0.68); // warm-white LED (IM has replaced sodium lamps)
 
 export const lampUniforms = {
   uLampMap: { value: null },
-  uLampArea: { value: new THREE.Vector4() }, // x0, y0, width, height in local metres
-  uLampHeight: { value: new THREE.Vector2() }, // min, range of the encoded ground height
+  uLampArea: { value: new Geo.Tuple() }, // x0, y0, width, height in local metres
+  uLampHeight: { value: new Geo.UV() }, // min, range of the encoded ground height
   uLampColor: { value: LAMP_COLOR.clone().multiplyScalar(2.2) },
   uLampNight: { value: 0 },
 };
@@ -74,11 +74,11 @@ export function buildLampMap(heads, ground, openings = []) {
   // height data. The north-first raster is sampled directly, without flipY.
   const data = new Uint8Array(img.data.buffer);
   shopSpill(data, SIZE, SIZE, w, h, openings);
-  const tex = new THREE.DataTexture(data, SIZE, SIZE);
+  const tex = new Geo.Raster(data, SIZE, SIZE);
   tex.needsUpdate = true;
-  tex.colorSpace = THREE.NoColorSpace;
+  tex.colorSpace = Geo.linearSpace;
   tex.generateMipmaps = false;
-  tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = tex.magFilter = Geo.smooth;
   lampUniforms.uLampMap.value = tex;
   lampUniforms.uLampArea.value.set(-w / 2, -h / 2, w, h);
   lampUniforms.uLampHeight.value.set(lo, range);
@@ -158,7 +158,7 @@ export function attachLampLight(scene) {
       const prev = m.onBeforeCompile;
       const prevKey = prev ? prev.toString() : '';
       const hadKey =
-        m.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey
+        m.customProgramCacheKey !== Geo.Finish.prototype.customProgramCacheKey
           ? m.customProgramCacheKey.bind(m)
           : null;
       m.onBeforeCompile = (shader, renderer) => {

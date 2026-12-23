@@ -1,5 +1,5 @@
+import * as Geo from './geometry/index.js';
 import { duneCover } from './coastal-cover.js';
-import * as THREE from 'three';
 import { canopyTime } from './canopy-time.mjs';
 
 // The same yard strips that the terrain shader paints on Rambla de Chile.
@@ -107,19 +107,19 @@ export function vergeGrass(ground, ortho, palms = [], ahead = true) {
     wings.push(-0.012 * dz, 0.012 * dx, 0.012 * dz, -0.012 * dx, 0, 0);
     colors.push(0.026, 0.049, 0.012, 0.035, 0.054, 0.022, 0.231, 0.298, 0.072);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const g = new Geo.Streams();
+  g.setAttribute('position', new Geo.Floats(pos, 3));
+  g.setAttribute('color', new Geo.Floats(colors, 3));
   g.computeVertexNormals();
-  const focus = new THREE.Vector3();
+  const focus = new Geo.Point();
   const budget = 18000;
-  const reach = ahead ? new THREE.InstancedBufferAttribute(new Uint8Array(budget), 1) : null;
+  const reach = ahead ? new Geo.Attribute(new Uint8Array(budget), 1) : null;
   if (ahead) {
     g.setAttribute('grassReach', reach);
-    g.setAttribute('grassWing', new THREE.Float32BufferAttribute(wings, 2));
+    g.setAttribute('grassWing', new Geo.Floats(wings, 2));
   }
-  const material = new THREE.MeshStandardMaterial({
-    side: THREE.DoubleSide,
+  const material = new Geo.Finish({
+    side: Geo.doubleSide,
     vertexColors: true,
     roughness: 1,
   });
@@ -166,13 +166,13 @@ export function vergeGrass(ground, ortho, palms = [], ahead = true) {
   };
   // Only the current patch lives on the GPU. Use a stable cell hash across
   // updates to prevent tufts moving when the camera crosses a tile edge.
-  const mesh = new THREE.InstancedMesh(g, material, budget);
+  const mesh = new Geo.Batch(g, material, budget);
   mesh.name = 'verge-grass';
   mesh.count = 0;
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;
   mesh.userData.noAO = true;
-  const m = new THREE.Matrix4();
+  const m = new Geo.Pose();
   // One toroidal cache just wider than the 62 m working set. A turn or
   // a 3 m scroll only resamples new cells and cells gaining a denser tier.
   const cache = new Array(64 * 64);
