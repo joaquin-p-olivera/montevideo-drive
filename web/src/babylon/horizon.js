@@ -22,6 +22,36 @@ function elevationSheet() {
   return { width: size, height: size, data };
 }
 
+// The 10 m backdrop stays loaded underneath the streamed 2 m terrain.
+// On steep banks a constant offset cuts through the lawn. Align the two
+// grids and lower only the corners of faces that breach the fine surface.
+function clearGround(xyz, nx, ny, ground, stride) {
+  const { height, flags, sink, nx: cols, ny: rows } = ground;
+  const lower = new Float32Array((nx + 1) * (ny + 1));
+  for (let j = 0; j < rows; j++) {
+    const row = Math.min(ny - 1, Math.floor(j / stride));
+    const v = (j - row * stride) / Math.min(stride, rows - 1 - row * stride);
+    for (let i = 0; i < cols; i++) {
+      const col = Math.min(nx - 1, Math.floor(i / stride));
+      const u = (i - col * stride) / Math.min(stride, cols - 1 - col * stride);
+      const a = row * (nx + 1) + col,
+        b = a + nx + 1;
+      const corner = u + v <= 1 ? a : b + 1;
+      const y =
+        xyz[3 * corner + 1] * Math.abs(1 - u - v) +
+        xyz[3 * b + 1] * Math.min(v, 1 - u) +
+        xyz[3 * (a + 1) + 1] * Math.min(u, 1 - v);
+      const k = j * cols + i;
+      const drop = y - height[k] + (flags[k] & 1 ? sink : 0) + 0.15;
+      if (drop <= 0) continue;
+      lower[corner] = Math.max(lower[corner], drop);
+      lower[b] = Math.max(lower[b], drop);
+      lower[a + 1] = Math.max(lower[a + 1], drop);
+    }
+  }
+  for (let i = 0; i < lower.length; i++) xyz[3 * i + 1] -= lower[i];
+}
+
 // Preserve every setback in the wall survey. Only street faces and
 // curtain-wall towers carry a suggested rhythm of bays at long range.
 export function distantCity(city, ground, add) {
@@ -62,14 +92,19 @@ export function distantCity(city, ground, add) {
   }
   if (position.length)
     add('distant-city', triangles(position, null, colors, facadeUV), undefined, undefined, elevationSheet());
+  const step = Math.max(1, Math.round(10 / ground.cell));
   function terrain(width, height, nx, ny, level) {
     const xyz = [],
       idx = [],
       uv = [];
+    const axis = (i, count, span, samples) =>
+      level == null
+        ? (Math.min(i * step, samples - 1) - (samples - 1) / 2) * ground.cell
+        : span * (i / count - 0.5);
     for (let j = 0; j <= ny; j++) {
       for (let i = 0; i <= nx; i++) {
-        const x = Math.fround(width * (i / nx - 0.5)),
-          z = Math.fround(height * (j / ny - 0.5));
+        const x = Math.fround(axis(i, nx, width, ground.nx)),
+          z = Math.fround(axis(j, ny, height, ground.ny));
         xyz.push(x, level ?? ground.heightAt(x, -z) - 0.95, z);
         uv.push(i / nx, 1 - j / ny);
         const a = j * (nx + 1) + i,
@@ -77,10 +112,12 @@ export function distantCity(city, ground, add) {
         if (i < nx && j < ny) idx.push(a, b, a + 1, b, b + 1, a + 1);
       }
     }
+    if (level == null) clearGround(xyz, nx, ny, ground, step);
     return triangles(xyz, idx, null, uv);
   }
   const { w, h } = ground;
-  add('distant-land', terrain(w, h, Math.ceil(w / 10), Math.ceil(h / 10)));
+  const count = (n) => Math.ceil((n - 1) / step);
+  add('distant-land', terrain(w, h, count(ground.nx), count(ground.ny)));
   add('open-water', terrain(w + 1700, h + 1700, 1, 1, -0.38));
 }
 
