@@ -9,8 +9,8 @@ import * as THREE from 'three';
 import { shopSpill } from './shop-spill.js';
 
 const SIZE = 2048;
-const DIRECT = 17; // radius of the original direct pool
-const REACH = 38; // outer limit of scattered street light
+import { DIRECT, REACH, lampProfile, lampLevel } from './light-profile.mjs';
+export { lampProfile, lampLevel };
 const LAMP_COLOR = new THREE.Color(1.0, 0.86, 0.68); // warm-white LED (IM has replaced sodium lamps)
 
 export const lampUniforms = {
@@ -20,21 +20,6 @@ export const lampUniforms = {
   uLampColor: { value: LAMP_COLOR.clone().multiplyScalar(2.2) },
   uLampNight: { value: 0 },
 };
-
-// Accumulate the direct pool and a broad, weak skirt separately in RG.
-// G is scratch space until we encode elevation. A single red value then
-// drives the existing shader, without extra per-frame light samples.
-export function lampProfile(distance) {
-  const direct = Math.max(0, 1 - (distance / DIRECT) ** 2) * (1 + (distance / 8.5) ** 2) ** -1.5;
-  const scattered = Math.max(0, 1 - (distance / REACH) ** 2) ** 2;
-  return [Math.round(170 * direct), Math.round(29 * scattered)];
-}
-
-export function lampLevel(direct, scattered) {
-  // Only fill the gaps. Do not increase the peak under a lamp or let
-  // several distant lamps make an intersection as bright as a lamp head.
-  return Math.round(direct + Math.min(scattered, 42) * Math.max(0, 1 - direct / 84));
-}
 
 export function buildLampMap(heads, ground, openings = []) {
   const w = ground.w,

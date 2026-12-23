@@ -1,16 +1,16 @@
 import { CityMaterial } from './city-material.js';
 import { RawTexture, Texture, Constants } from '@babylonjs/core';
-import { streetContact, groundContacts } from '../street-contact.js';
-import { roadWear } from '../road-wear.js';
+import { contactField, stampContacts } from '../contact-field.mjs';
+import { roadField } from '../road-field.mjs';
 import { wallKinds } from './wall-bounce.js';
 
 // The surveyed sky field starts in the north. Contact and tire masks start
 // in the south. Leave both in their native orientation and flip V once.
 export function streetMask(city, ground, props, parts) {
-  const contacts = streetContact(city, props, ground.roadAt);
-  groundContacts(contacts, ground, parts, props.stops);
-  const { width: w, height: h, data } = contacts.image;
-  const { width, height, data: wear } = roadWear(city.size, props.network).image;
+  const contacts = contactField(city, props);
+  stampContacts(contacts, ground, parts, props.stops);
+  const { width: w, height: h, data } = contacts;
+  const { width, height, data: wear } = roadField(city.size, props.network);
   const bytes = new Uint8Array(width * height * 2);
   for (let y = 0, i = 0; y < height; y++) {
     const row = Math.floor(((y + 0.5) * h) / height) * w;

@@ -1,4 +1,3 @@
-import { Vector3 } from 'three';
 import { CAR_TYPES } from './carmodels.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -50,7 +49,7 @@ export class FootCamera {
     this.range = 3.65;
     this.yaw = 0;
     this.pitch = 0.21;
-    this.direction = new Vector3();
+    this.direction = null;
     this.cancel();
   }
 
@@ -67,7 +66,7 @@ export class FootCamera {
     const distance = Math.hypot(dx, dy);
     const dz = camera.position.y - z;
     if (distance > 13 || Math.abs(dz) > 6) return; // drone teleport
-    const f = camera.getWorldDirection(this.direction);
+    const f = camera.getWorldDirection((this.direction ??= camera.position.clone()));
     this.transition = {
       kind,
       time: 0,
@@ -121,7 +120,7 @@ export class FootCamera {
       focus = car.z + 1.2;
     const dx = x - camera.position.x,
       dy = y + camera.position.z;
-    const f = camera.getWorldDirection(this.direction);
+    const f = camera.getWorldDirection((this.direction ??= camera.position.clone()));
     this.place(
       camera,
       x,
