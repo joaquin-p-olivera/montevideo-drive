@@ -1,0 +1,24 @@
+name: Audit Buceo sidewalk coverage
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/buceo-walks.yml'
+      - 'pipeline/audit_buceo_walks.py'
+permissions:
+  contents: read
+jobs:
+  inspect-walks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m pip install shapely
+      - run: python pipeline/audit_buceo_walks.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: buceo-walks
+          path: data/wfs/*.geojson
+          retention-days: 5
