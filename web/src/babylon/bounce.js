@@ -1,5 +1,6 @@
+import { CityMaterial } from './city-material.js';
 import { wallKinds, wallField, WallBounce } from './wall-bounce.js';
-import { MaterialPluginBase, RawTexture, ShaderLanguage, Texture } from '@babylonjs/core';
+import { RawTexture, Texture } from '@babylonjs/core';
 import { streetIrradiance } from '../street-irradiance.js';
 import { lampHeads } from '../props.js';
 import { lampProfile, lampLevel } from '../lamplight.js';
@@ -122,17 +123,14 @@ export function indirect(scene, pilot, materials) {
 // The irradiance field already carries sky coverage in alpha. Use this
 // for broad ambient attenuation beyond the dynamic sun shadow frustum.
 // Direct light, street markings and specular puddles keep their own terms.
-class CrownShade extends MaterialPluginBase {
+class CrownShade extends CityMaterial {
   constructor(mat) {
     super(mat, 'Canopy cover', 187, {}, true, true);
   }
   getClassName() {
     return 'BuceoCrownShade';
   }
-  isCompatible(language) {
-    return language === ShaderLanguage.WGSL;
-  }
-  getCustomCode(stage) {
+  chunks(stage) {
     if (stage !== 'fragment') return null;
     return {
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `

@@ -16,6 +16,7 @@ import { carFinish } from './sedan.js';
 import {
   SceneInstrumentation,
   WebGPUEngine,
+  Engine,
   Scene,
   Vector3,
   Color3,
@@ -38,7 +39,16 @@ import { rainfall } from './rain.js';
 import { daylight, grade } from './daylight.js';
 import { probe, sun, surface, casts } from './look.js';
 
-export async function prepareGPU(canvas, integral) {
+export async function prepareGPU(canvas, integral, webgl = false) {
+  if (webgl) {
+    const engine = new Engine(canvas, true, { disableWebGL2Support: false }, false);
+    if (engine.webGLVersion < 2) {
+      engine.dispose();
+      throw Error('Se requiere WebGL 2');
+    }
+    return engine;
+  }
+
   if (!navigator.gpu)
     throw Error(
       'Este navegador no expone WebGPU. Usá un origen HTTPS o localhost y un navegador compatible.'
@@ -56,7 +66,7 @@ export async function prepareGPU(canvas, integral) {
 
 export async function babylon(canvas, { groups, center, down, pilot }, ssr, settings = {}, prepared) {
   let { enhanced, graded, planar, integral } = settings;
-  const engine = prepared ?? (await prepareGPU(canvas, integral));
+  const engine = prepared ?? (await prepareGPU(canvas, integral, settings.webgl));
   const scene = new Scene(engine);
   const instrumentation = new SceneInstrumentation(scene);
   scene.useRightHandedSystem = true;
@@ -333,13 +343,15 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       reflection.strength = options.ssr ? gain : 0;
       pilot.sky.apply(options);
     },
-    name: integral
-      ? 'Babylon integral · WebGPU'
-      : pilot
-        ? 'Babylon v3 · WebGPU'
-        : enhanced
-          ? 'Babylon v2 · WebGPU'
-          : 'Babylon.js · WebGPU',
+    name: !engine.isWebGPU
+      ? 'Babylon · WebGL 2'
+      : integral
+        ? 'Babylon integral · WebGPU'
+        : pilot
+          ? 'Babylon v3 · WebGPU'
+          : enhanced
+            ? 'Babylon v2 · WebGPU'
+            : 'Babylon.js · WebGPU',
     setPose,
     draw,
     calls: () => instrumentation.drawCallsCounter.current,

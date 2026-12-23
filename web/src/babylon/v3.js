@@ -68,8 +68,8 @@ async function run() {
   if (test) document.body.classList.add('clean');
   $('#variant').href = '?renderer=v2';
   $('#variant').textContent = 'Ver Babylon v2';
-  $('#switch').href = '?renderer=three';
-  $('#switch').textContent = 'Ver Three.js';
+  $('#switch').href = '?renderer=webgl';
+  $('#switch').textContent = 'Babylon · WebGL 2';
   if (integral) {
     document.body.classList.add('integral');
     $('#variant').textContent = 'Comparar con v3';

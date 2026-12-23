@@ -1,4 +1,4 @@
-import { MaterialPluginBase, ShaderLanguage } from '@babylonjs/core';
+import { CityMaterial } from './city-material.js';
 
 export const wallKinds = new Set([
   'wall',
@@ -26,16 +26,13 @@ export function wallField(out, source, height) {
   return out;
 }
 
-export class WallBounce extends MaterialPluginBase {
+export class WallBounce extends CityMaterial {
   constructor(mat, state) {
     super(mat, 'Pavement bounce', 186, {}, true, true);
     this.state = state;
   }
   getClassName() {
     return 'BuceoWallBounce';
-  }
-  isCompatible(language) {
-    return language === ShaderLanguage.WGSL;
   }
   getSamplers(list) {
     list.push('wallField');
@@ -51,7 +48,7 @@ export class WallBounce extends MaterialPluginBase {
     buffer.setTexture('wallField', texture);
     buffer.updateFloat4('wallGrid', 1 / ground.w, 1 / ground.h, gain, 0);
   }
-  getCustomCode(stage) {
+  chunks(stage) {
     if (stage !== 'fragment') return null;
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `
@@ -59,14 +56,14 @@ export class WallBounce extends MaterialPluginBase {
         var wallField: texture_2d<f32>;
       `,
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
-        let grid = uniforms.wallGrid;
-        let baseUV = vec2f(.5) + (fragmentInputs.vPositionW.xz - vec2f(116.,188.))*grid.xy;
-        let groundY = textureSampleLevel(wallField,wallFieldSampler,baseUV,0.).a*63.75;
-        let wallH = max(0.,fragmentInputs.vPositionW.y+15.-groundY);
-        let streetDir = select(-normalW,normalW,dot(normalW,viewDirectionW)>0.);
-        let reflected = textureSampleLevel(wallField,wallFieldSampler,baseUV + 2.3*streetDir.xz*grid.xy,0.).rgb;
-        let contact = mix(.56,1.,smoothstep(0.,.74,wallH));
-        let falloff = (1.-smoothstep(.1,8.,wallH))*(1.-abs(normalW.y));
+        let grid: vec4f = uniforms.wallGrid;
+        let baseUV: vec2f = vec2f(.5) + (fragmentInputs.vPositionW.xz - vec2f(116.,188.))*grid.xy;
+        let groundY: f32 = textureSampleLevel(wallField,wallFieldSampler,baseUV,0.).a*63.75;
+        let wallH: f32 = max(0.,fragmentInputs.vPositionW.y+15.-groundY);
+        let streetDir: vec3f = select(-normalW,normalW,dot(normalW,viewDirectionW)>0.);
+        let reflected: vec3f = textureSampleLevel(wallField,wallFieldSampler,baseUV + 2.3*streetDir.xz*grid.xy,0.).rgb;
+        let contact: f32 = mix(.56,1.,smoothstep(0.,.74,wallH));
+        let falloff: f32 = (1.-smoothstep(.1,8.,wallH))*(1.-abs(normalW.y));
         finalDiffuse = (finalDiffuse + reflected*grid.z*surfaceAlbedo*falloff)*contact;
         #ifdef REFLECTION
           finalIrradiance *= contact;

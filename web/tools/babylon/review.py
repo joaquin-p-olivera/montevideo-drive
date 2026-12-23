@@ -30,7 +30,7 @@ def capture(browser, url, backend, folder, steps):
     def frame(name, index, t=0, ssr=True, wet=True, initial=False, plane=True, grade=True):
         stats = (page.evaluate("study.stats()") if initial else
                  page.evaluate("args => study.frame(...args)", [index, t, ssr, wet, plane, grade]))
-        if (stats["webgpu"] != (backend != "three") or stats["ssr"] != ssr
+        if (stats["webgpu"] != (backend != "webgl") or stats["ssr"] != ssr
                 or stats["enhanced"] != (backend == "v2")
                 or (backend == "v2" and (stats["planar"] != (plane and wet) or stats["graded"] != grade))
                 or stats["wet"] != wet or stats["index"] != index
@@ -76,7 +76,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("out", type=Path)
     parser.add_argument("--steps", type=int, default=0)
-    parser.add_argument("--backend", choices=("babylon", "three", "v2"))
+    parser.add_argument("--backend", choices=("babylon", "webgl", "v2"))
     args = parser.parse_args()
     args.out.mkdir(exist_ok=True, parents=True)
     with serve(TOOLS.parent / "public") as root, sync_playwright() as pw:
@@ -85,10 +85,10 @@ if __name__ == "__main__":
             "--enable-features=Vulkan", "--use-vulkan=swiftshader",
         ])
         report = {}
-        for engine in ([args.backend] if args.backend else ["v2", "babylon", "three"]):
+        for engine in ([args.backend] if args.backend else ["v2", "babylon", "webgl"]):
             report[engine] = capture(browser, root, engine, args.out, args.steps)
             (args.out / "captures.json").write_text(json.dumps(report, indent=2))
-        if not args.backend and report["babylon"][0]["triangles"] != report["three"][0]["triangles"]:
+        if not args.backend and report["babylon"][0]["triangles"] != report["webgl"][0]["triangles"]:
             raise RuntimeError("Different geometry")
         if not args.backend and report["v2"][0]["triangles"] <= report["babylon"][0]["triangles"]:
             raise RuntimeError("The enhanced geometry is missing")

@@ -1,4 +1,5 @@
-import { MirrorTexture, Plane, MaterialPluginBase, ShaderLanguage, Vector3 } from '@babylonjs/core';
+import { CityMaterial } from './city-material.js';
+import { MirrorTexture, Plane, Vector3 } from '@babylonjs/core';
 import { clipRoadMirror } from './rain.js';
 
 // Only the outer glazing layer from shopLayers can receive the planar pass.
@@ -112,16 +113,13 @@ export function shopMirror(scene, pilot, mat, enabled) {
   return () => (active ? { ...stats } : null);
 }
 
-class ShopReflection extends MaterialPluginBase {
+class ShopReflection extends CityMaterial {
   constructor(mat, target) {
     super(mat, 'Storefront planar capture', 191, {}, true, true);
     this.target = target;
   }
   getClassName() {
     return 'BuceoShopReflection';
-  }
-  isCompatible(language) {
-    return language === ShaderLanguage.WGSL;
   }
   getSamplers(list) {
     list.push('shopCapture');
@@ -140,7 +138,7 @@ class ShopReflection extends MaterialPluginBase {
       plane ? 1 : 0
     );
   }
-  getCustomCode(stage) {
+  chunks(stage) {
     if (stage !== 'fragment') return null;
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `
@@ -149,15 +147,15 @@ class ShopReflection extends MaterialPluginBase {
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
  #ifdef REFLECTION
  {
- let eq=uniforms.panePlane;
- let worldPane=fragmentInputs.vPositionW;
- let separation=abs(dot(eq.xy,worldPane.xz)+eq.z);
+ let eq: vec4f =uniforms.panePlane;
+ let worldPane: vec3f =fragmentInputs.vPositionW;
+ let separation: f32 =abs(dot(eq.xy,worldPane.xz)+eq.z);
  if(eq.w>.5 && separation<.055 && abs(dot(normalW.xz,eq.xy))>.99){
-  let clip=scene.viewProjection*vec4f(worldPane,1.);
-  let screen=vec2f(.5)+vec2f(.5,-.5)*clip.xy/clip.w;
-  let reflected=textureSampleLevel(shopCapture,shopCaptureSampler,screen,0.).rgb;
-  let edge=1.-abs(dot(normalW,viewDirectionW));
-  let fade=1.-smoothstep(18.,28.,length(scene.vEyePosition.xyz-worldPane));
+  let clip: vec4f =scene.viewProjection*vec4f(worldPane,1.);
+  let screen: vec2f =vec2f(.5)+vec2f(.5,-.5)*clip.xy/clip.w;
+  let reflected: vec3f =textureSampleLevel(shopCapture,shopCaptureSampler,screen,0.).rgb;
+  let edge: f32 =1.-abs(dot(normalW,viewDirectionW));
+  let fade: f32 =1.-smoothstep(18.,28.,length(scene.vEyePosition.xyz-worldPane));
   finalRadianceScaled=mix(finalRadianceScaled,reflected*(.54+.46*edge),.9*fade);
  }
  }
