@@ -208,3 +208,33 @@ test('Rivera study opens only eight surveyed bays and reuses the grade under the
   bedPaving(grid, sample.grid, paving);
   assert.ok(data.every((v, i) => Math.abs(v - once[i]) < 0.00001));
 });
+
+test('Whole-block detailing keeps the surveyed anchors, rooms and street network', (t) => {
+  canvas(t);
+  function read(block) {
+    const sample = decodeCity(JSON.parse(file('city.json')), file('city.b64.txt'));
+    const details = solanoDetails(sample, new Ground(sample), undefined, undefined, true, block);
+    let points = 0;
+    for (const mesh of details) {
+      const p = mesh.geometry?.attributes.position;
+      if (!p) continue;
+      assert.ok(p.array.every(Number.isFinite));
+      points += p.array.length / 3;
+    }
+    return {
+      points,
+      anchors: details.find((m) => m.userData.solanoAnchors).userData.solanoAnchors,
+      rooms: details.find((m) => m.userData.shopOpenings).userData.shopOpenings.filter((o) => o.recessed)
+        .length,
+      streets: sample.arrays.road_pos,
+    };
+  }
+  const a = read(false),
+    b = read(true);
+  assert.ok(b.points > a.points);
+  assert.ok(b.anchors.includes(879));
+  assert.deepEqual(b.anchors, [...a.anchors, 879]);
+  assert.equal(b.rooms, 8);
+  assert.ok(b.streets.length);
+  assert.deepEqual(b.streets, a.streets);
+});
