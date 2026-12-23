@@ -108,3 +108,32 @@ Retain attribution to Intendencia de Montevideo, © [OpenStreetMap
 contributors](https://www.openstreetmap.org/copyright) under ODbL and
 [Mapillary](https://www.mapillary.com/) contributors. Preserve source
 and feature IDs when reviewing the data.
+
+## Bundled run, 23 December 2026
+
+The portable review for growth-300 combines the [300-sector street
+snapshot](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49711840260)
+used by the local #307 pilot, the municipal 2024 RGB survey and
+[Mapillary detections collected on 23 December](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51352840920).
+The stage 9 network comes from local world revision
+`d455af0302d8692543a2e706f7a4f77cac2a7d8001416eb279e565202819c97b`.
+Four sectors of that world were outside the street plan.
+
+The seed had 14 image sectors. Its 286 pending sectors used 50 distinct
+municipal sheets, with 794,989 supported road samples out of 795,705.
+The counts measure coverage, not classification accuracy. Each of the
+300 sectors now has a survey, including partially imaged coastal sectors.
+The two reviewed Buceo zebras still conflict with the road model.
+
+The review has 5,459 longitudinal fragments and 299 transverse line
+observations. Compare 203 potentially overlapping observations before
+using them. The 135 possible stop lines are probe classifications.
+Of 5,775 traffic sign features plus 39 existing light observations,
+19 stop signs and 22 yield signs have a unique same-class OSM match.
+There are 50 ambiguous associations and 11 stop versus yield conflicts.
+Do not interpret unmatched or historical observations as current signage.
+
+The packed file SHA-256 is
+`30e0033657f9e8248dc9210157ec963db308f7d617c22f1e6578f804c508cbb4`.
+It contains derived observations and the sector provenance needed for
+inspection. It does not replace campaign checkpoints for resuming work.
