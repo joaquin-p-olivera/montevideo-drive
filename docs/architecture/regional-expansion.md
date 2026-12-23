@@ -36,7 +36,9 @@ gh workflow run regional-territory.yml -f operation=expand -f count=4 -f survey_
    eligible cells stops the run without relaxing exclusions.
 2. Import all frozen packages. Stage the LAZ sheets for new packages,
    reconstruct terrain, streets, buildings and props, then audit seams
-   and ownership before composing the world.
+   and ownership before composing the world. Composition joins available
+   [sidewalk meshes and conditional crossings](regional-props.md#combined-pedestrian-network)
+   and reports older sectors that still need navigation data.
 3. Verify the original sectors and transfer wall measurements by footprint.
    Rebuild the front index, queue missing photos, compute provisional
    finishes and neighborhood typologies, and export near and far GLBs for

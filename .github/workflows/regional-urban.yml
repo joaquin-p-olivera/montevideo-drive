@@ -6,6 +6,8 @@ on:
       - 'pipeline/regional_world.py'
       - 'pipeline/regional_batch.py'
       - 'pipeline/regional_compose.py'
+      - 'pipeline/regional_pedestrian*.py'
+      - 'pipeline/urban_tests/test_regional_pedestrian*.py'
       - 'pipeline/regional_seams.py'
       - 'pipeline/urban_tests/test_regional_seams.py'
       - 'pipeline/urban_tests/test_regional_compose.py'
@@ -197,6 +199,16 @@ jobs:
       - name: Compose and certify independent shared boundaries
         run: |
           python pipeline/regional_compose.py --region buceo data/packages/buceo --region centro data/packages/centro --region centro-east data/packages/centro-east --out data/city --audit data/cross-batch-audit.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("data/city")
+          descriptor = json.loads((root/"world.json").read_text())["pedestrianNetwork"]
+          stats = json.loads((root/descriptor["path"]).read_text())["stats"]
+          print("Pedestrian network", stats)
+          assert stats["sectors"] == 8 and stats["crossPackagePortals"] > 0
+          assert stats["simulationComponents"] < stats["sidewalkComponents"]
+          PY
           cmp data/packages/buceo/lab.js data/packages/centro/lab.js
           cmp data/packages/buceo/index.html data/packages/centro/index.html
           cmp data/packages/centro-east/lab.js data/packages/centro/lab.js

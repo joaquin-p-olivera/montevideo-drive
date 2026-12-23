@@ -43,7 +43,7 @@ def verify_world(root, expected):
                     and set(t["metadata"])=={"area","urban","props"}, "Incomplete layers")
             for entry in list(t["assets"].values())+list(t["metadata"].values()): record(entry)
         for entry in c["reports"].values(): record(entry)
-        for key in ("footprints","review","crossBatchValidation"):
+        for key in ("footprints","review","crossBatchValidation","pedestrianNetwork"):
             if key in c: record(c[key])
     c=read(root/"world.json")
     require((root/"world.json").read_bytes()==encoded(c), "Noncanonical world catalog")
