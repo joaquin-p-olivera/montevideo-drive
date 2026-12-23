@@ -138,7 +138,7 @@ class Exposure extends CityMaterial {
  var deposit: f32 =0.;
  ${
    road
-     ? `if(localFade>0.){ 
+     ? `if(localFade>0.){
   let patchCell: vec2f =floor(localMetres/7.);
   let seed: vec3f =fract(vec3f(dot(patchCell,vec2f(.318,.571)),dot(patchCell,vec2f(.432,.187)),dot(patchCell,vec2f(.212,.913))));
   let salt: vec3f =fract((seed+dot(seed,seed.yzx+vec3f(17.)))*seed.zxy);

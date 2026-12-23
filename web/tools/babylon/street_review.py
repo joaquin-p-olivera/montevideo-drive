@@ -19,10 +19,13 @@ VIEWS = {
     'rambla': (STILLS['rambla'], 16, 'clear'),
     'night': (STILLS['verdi'], 22, 'wet'),
     'grido': ((-115, 193, 18.6, -106, 180, 17.8), 12, 'wet'),
+    'drive': ((-121.4, 182.1, 17.7, -98, 196, 16.8), 12, 'wet'),
+    'sunset': ((-121.4, 182.1, 17.7, -98, 196, 16.8), 19.25, 'wet'),
+    'avenue': ((-119, 181, 17.1, -107, 183.5, 17.4), 18, 'wet'),
 }
 
 
-def review(browser, root, folder, backend):
+def review(browser, root, folder, backend, views):
     page = browser.new_page(viewport={'width': 1920, 'height': 1080})
     page.set_default_timeout(720000)
     errors = []
@@ -36,7 +39,8 @@ def review(browser, root, folder, backend):
         raise RuntimeError(errors)
     page.add_style_tag(content='body>*:not(#world){display:none!important}')
     folder.mkdir(parents=True, exist_ok=True)
-    for name, (pose, hour, weather) in VIEWS.items():
+    for name in views:
+        pose, hour, weather = VIEWS[name]
         state = page.evaluate("""async ([pose, hour, weather]) => {
             for (const [id, value, event] of [['weather', weather, 'change'], ['hour', hour*60, 'input']]) {
                 const control = document.getElementById(id);
@@ -68,10 +72,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('folder', type=Path)
     parser.add_argument('--backend', choices=['webgpu', 'webgl'], default='webgpu')
+    parser.add_argument('--view', action='append', choices=VIEWS, help='Repeat to select specific views')
     args = parser.parse_args()
     with serve(WEB / 'public') as url, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'), args=[
             '--enable-unsafe-webgpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
             '--enable-features=Vulkan', '--use-vulkan=swiftshader'])
-        review(browser, url, args.folder, args.backend)
+        review(browser, url, args.folder, args.backend, args.view or VIEWS)
         browser.close()
