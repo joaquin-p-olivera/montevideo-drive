@@ -70,6 +70,10 @@ def object_delta(root, before, candidate, after):
         manifest = read(folder/tile["metadata"][layer]["path"])
         return {item["id"]: item for item in manifest[field]}
 
+    def placed_xy(item):
+        # Historical positionXY is the source point even after a sidewalk snap.
+        return item["worldPosition"][:2] if "worldPosition" in item else item["positionXY"]
+
     a = inventory(root, before, "urban", "ownedBuildings")
     b = inventory(candidate, after, "urban", "ownedBuildings")
     shared = set(before["buildingIds"]) & set(after["buildingIds"])
@@ -79,7 +83,7 @@ def object_delta(root, before, candidate, after):
     return dict(sharedBuildings=len(shared), maxHeightDifferenceM=max(heights, default=None),
                 addedProps=dict(Counter(new[k]["kind"] for k in new.keys()-old.keys())),
                 removedProps=dict(Counter(old[k]["kind"] for k in old.keys()-new.keys())),
-                movedProps=sum(old[k]["positionXY"] != new[k]["positionXY"] for k in old.keys() & new.keys()))
+                movedProps=sum(placed_xy(old[k]) != placed_xy(new[k]) for k in old.keys() & new.keys()))
 
 
 def compare(root, world, candidate, updated, targets, selected=None):

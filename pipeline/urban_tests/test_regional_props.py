@@ -1,5 +1,6 @@
 """Contract tests for furniture, vegetation evidence and shared mesh proxies."""
 import json
+import math
 import struct
 import tempfile
 from time import perf_counter
@@ -252,6 +253,125 @@ class MeshTests(unittest.TestCase):
                 self.assertLess(int(f.max()),len(v))
                 area=np.linalg.norm(np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]),axis=1)
                 self.assertTrue((area>1e-10).all(),key)
+
+
+class SpatialRepairs(unittest.TestCase):
+    def setUp(self):
+        self.areas = {"x0_y0": areas()["x0_y0"]}
+        self.empty = GeometryCollection()
+        self.building = box(X+5, Y+4, X+10, Y+26)
+        self.walk = box(X+10, Y, X+14, Y+30)
+
+    def batch(self, items, *, walk=None, buildings=None, road=None):
+        road = self.empty if road is None else road
+        walk = self.walk if walk is None else walk
+        buildings = self.building if buildings is None else buildings
+        return rp.allocate(items, self.areas, road, walk, buildings, self.empty)
+
+    def test_container_inside_building_keeps_evidence_and_fits_narrow_walk(self):
+        # Similar to the 0.85 m intrusion and 1.97 m sidewalk in x-21_y-7.
+        walk = box(X+10.115, Y, X+12.085, Y+30)
+        road = box(X+12.085, Y, X+25, Y+30)
+        item = candidate("container", X+9.15, Y+10)
+        instances, rejected, _ = self.batch([item], walk=walk, road=road)
+        self.assertFalse(rejected)
+        obj, = instances["x0_y0"]
+        self.assertEqual(obj["sourcePosition"], item["sourcePosition"])
+        self.assertEqual(obj["spatialCorrection"]["reason"], "building-overlap")
+        self.assertAlmostEqual(obj["sourceShiftM"], 1.945, places=5)
+        self.assertTrue(walk.covers(Point(obj["worldPosition"][:2]).buffer(.97999)))
+        self.assertTrue(rp.validate(instances, self.areas, road, walk, self.building)["passed"])
+        obj["sourceShiftM"] = 0
+        failures = rp.validate(instances, self.areas, road, walk, self.building)["failures"]
+        self.assertIn([obj["id"], "incorrect-source-shift"], failures)
+
+    def test_overlapping_edge_is_repaired_even_if_center_is_clear(self):
+        item = candidate("container", X+10.5, Y+12)
+        instances, rejected, _ = self.batch([item])
+        self.assertFalse(rejected)
+        obj, = instances["x0_y0"]
+        self.assertGreaterEqual(obj["sourceShiftM"], .4799)
+
+    def test_limits_ambiguity_and_obstacles_fail_closed(self):
+        cases = [
+            (candidate("lamp", X+6, Y+10), self.walk, self.empty, "no-nearby-sidewalk"),
+            (candidate("container", X+9.5, Y+10), box(X+10,Y,X+11.95,Y+30), self.empty,
+             "no-safe-local-placement"),
+            (candidate("lamp", X+9.8, Y+10), box(X+11,Y,X+14,Y+30), box(X+10,Y,X+11,Y+30),
+             "no-safe-local-placement"),
+            (candidate("lamp", X+9.8, Y+10),
+             unary_union([box(X+10,Y,X+14,Y+9.5),box(X+10,Y+10.5,X+14,Y+20)]),
+             self.empty, "ambiguous-sidewalk"),
+        ]
+        for item, walk, road, failure in cases:
+            with self.subTest(failure=failure):
+                instances, rejected, _ = self.batch([item], walk=walk, road=road)
+                self.assertFalse(instances["x0_y0"])
+                self.assertEqual(rejected[0]["repairFailure"], failure)
+
+    def test_deterministic_mixed_footprints_and_validation(self):
+        items = [candidate("lamp", X+12, Y+10, "lamp"),
+                 candidate("container", X+12, Y+10.5, "bin")]
+        result = self.batch(items)
+        self.assertEqual(result, self.batch(items[::-1]))
+        instances, rejected, _ = result
+        self.assertFalse(rejected)
+        a, b = instances["x0_y0"]
+        self.assertEqual(b["spatialCorrection"]["obstacleId"], a["id"])
+        self.assertGreaterEqual(math.dist(a["worldPosition"][:2], b["worldPosition"][:2]), 1.08)
+        b["worldPosition"] = a["worldPosition"]
+        failures = rp.validate(instances, self.areas, self.empty, self.walk, self.building)["failures"]
+        self.assertIn([b["id"], "prop-overlap"], failures)
+
+    def test_reserves_fixed_inventory_before_repair_and_inferred_crowns_last(self):
+        lamp = candidate("lamp", X+9.8, Y+10, "post")
+        tree = candidate("tree", X+10.2, Y+10, "tree")
+        inferred = candidate("tree", X+10.2, Y+10, "peak", "inferred-lidar-canopy")
+        instances, rejected, _ = self.batch([lamp, tree])
+        self.assertFalse(rejected)
+        placed = {o["kind"]: o for o in instances["x0_y0"]}
+        self.assertEqual(placed["tree"]["sourceShiftM"], 0)
+        self.assertGreater(placed["lamp"]["sourceShiftM"], .4)
+        instances, rejected, _ = self.batch([inferred, lamp])
+        self.assertEqual(rejected[0]["id"], inferred["id"])
+        self.assertEqual(instances["x0_y0"][0]["kind"], "lamp")
+
+    def test_near_duplicate_rejected_even_when_both_sources_need_repair(self):
+        items = [candidate("lamp", X+9.8, Y+10, "one"), candidate("lamp", X+9.7, Y+10, "two")]
+        instances, rejected, _ = self.batch(items)
+        self.assertEqual(len(instances["x0_y0"]), 1)
+        self.assertEqual(rejected[0]["repairFailure"], "possible-duplicate-source")
+
+    def test_coincident_objects_have_no_supported_direction(self):
+        items = [candidate("lamp", X+12, Y+10, "one"), candidate("bike_rack", X+12, Y+10, "two")]
+        instances, rejected, _ = self.batch(items)
+        self.assertEqual(len(instances["x0_y0"]), 1)
+        self.assertEqual(rejected[0]["repairFailure"], "ambiguous-coincident-props")
+
+    def test_halo_obstacle_and_cross_sector_repair(self):
+        lamp = candidate("lamp", X+255.95, Y+5, "lamp")
+        halo = candidate("tree", X+256.05, Y+5, "tree")
+        walk = box(X+256, Y, X+260, Y+12)
+        instances, rejected, outside = self.batch([lamp, halo], walk=walk)
+        self.assertEqual(outside, 1)
+        self.assertFalse(instances["x0_y0"])
+        self.assertEqual(rejected[0]["obstacleId"], halo["id"])
+        self.assertEqual(rejected[0]["repairFailure"], "no-safe-local-placement")
+
+    def test_when_shelter_does_not_fit_keep_stop_evidence(self):
+        item = dict(candidate("bus_stop", X+9.9, Y+10), shelter=True)
+        instances, rejected, _ = self.batch([item], walk=box(X+10,Y,X+12,Y+30))
+        self.assertFalse(rejected)
+        obj, = instances["x0_y0"]
+        self.assertTrue(obj["shelter"])
+        self.assertTrue(obj["shelterWithheld"])
+        self.assertEqual(obj["prototype"], "bus_stop")
+
+    def test_legacy_and_inferred_evidence_cannot_trigger_repairs(self):
+        for kind, source in [("container","legacy-municipal-derived"),("tree","inferred-lidar-canopy")]:
+            instances, rejected, _ = self.batch([candidate(kind, X+9.8, Y+10, evidence=source)])
+            self.assertFalse(instances["x0_y0"])
+            self.assertEqual(rejected[0]["reason"], "building-overlap")
 
 
 if __name__=="__main__":
