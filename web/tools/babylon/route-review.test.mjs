@@ -121,7 +121,7 @@ test('one click runs two sessions and consumes the temporary report once', async
   mock('location', page);
   mock('history', { replaceState: (_, unused, url) => page.replace(url) });
   const elements = { start: { after() {} }, status: {}, loading: { style: {} }, download: { style: {} } };
-  document.getElementById = (id) => elements[id];
+  globalThis.document.getElementById = (id) => elements[id];
   settings.riveraTrial = false;
   reviewButton(sim, settings);
   await elements.start.onclick();
