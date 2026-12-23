@@ -36,6 +36,9 @@ jobs:
       - run: node --test tools/*.test.mjs
       - run: |
           node tools/check-diagnostics.mjs
+          for check in cpu-diagnostics panels exteriors vehicles people wheel-contact fleet-green instance-cull surface-cull irradiance shop-spill street-light signals streets solano; do
+            node "tools/check-$check.mjs"
+          done
           node tools/check-coverage-metrics.mjs
           python tools/check-coverage.py
           CENTRO_SHOTS=../ultra python tools/check-centro.py

@@ -152,7 +152,7 @@ function population(props, models, signals, ground, arrays, integral, shape) {
 }
 
 // Merge pieces with identical finishes once, decoding normalized GLB
-// attributes via Three. Keep shader-selected body parts on separate tints.
+// attributes from the survey streams. Keep shader-selected body parts on separate tints.
 function geometry(parts, finish) {
   const detail = [];
   const data = new VertexData();

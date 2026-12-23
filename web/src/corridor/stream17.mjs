@@ -41,7 +41,7 @@ export function frameSlots(priority) {
 
 // Only for the SHA-verified S16 package. Its buildings and props use flat,
 // indexed FLOAT VEC3 + UINT triangles, no sparse data, textures or hierarchy.
-// New catalogs, terrain and streets stay on the generic GLTFLoader path.
+// New catalogs, terrain and streets stay on the generic asset path.
 const packedRevision = '8b6d5be85ee3012a5be6bb6c740869dcdbc1bd40c959b70b3b5e5193f7d506bc';
 export function decodePacked(bytes, revision, layer) {
   if (revision !== packedRevision || (layer !== 'buildings' && layer !== 'props')) return;
@@ -86,7 +86,7 @@ export function decodePacked(bytes, revision, layer) {
       group.add(mesh);
     }
   } else {
-    // Instance at decode time. GLTFLoader would first construct hundreds of
+    // Instance at decode time. The generic reader would first construct hundreds of
     // temporary Object3D hierarchies and clone their child meshes.
     const byMesh = new Map();
     for (const node of doc.nodes) {

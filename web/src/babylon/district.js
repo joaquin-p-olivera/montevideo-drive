@@ -325,7 +325,7 @@ export function survey(parts, add, enhanced, pilot) {
       );
       continue;
     }
-    // Three applies aRow inside onBeforeCompile. Bake that selection into
+    // Bake the aRow atlas selection into
     // the batch, preserving the frame UVs and the plate's reverse side.
     const rows = pilot?.integral && label === 'street-name-plates' ? g.attributes.aRow : null;
     const atlasRows = rows ? new Set(rows.array).size : 0;

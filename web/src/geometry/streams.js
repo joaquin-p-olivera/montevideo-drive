@@ -118,6 +118,14 @@ export class Ball {
   }
 }
 export class Bounds {
+  setFromCenterAndSize(p, size) {
+    this.min.copy(p).addScaledVector(size, -0.5);
+    this.max.copy(p).addScaledVector(size, 0.5);
+    return this;
+  }
+  intersectsBox(b) {
+    return ['x', 'y', 'z'].every((k) => this.min[k] <= b.max[k] && this.max[k] >= b.min[k]);
+  }
   setFromPoints(points) {
     this.makeEmpty();
     for (const p of points) this.expandByPoint(p);

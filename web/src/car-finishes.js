@@ -36,6 +36,7 @@ export function contactShade() {
   const material = new Geo.Finish({
     color: 0x070708,
     transparent: true,
+    opacity: 0.28,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,

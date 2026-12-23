@@ -390,6 +390,9 @@ async function boot() {
     record(started ? delta : 0, true);
     if (test) {
       cancelAnimationFrame(raf);
+      renderer.scene.executeWhenReady(() => {
+        if (!closed) draw(0);
+      });
       // Rehearse the timed state machine without waiting 15 minutes in CI.
       // No drawing or real-time FPS claims in these synthetic steps.
       function simulate() {

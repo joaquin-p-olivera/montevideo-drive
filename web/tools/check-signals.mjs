@@ -52,7 +52,7 @@ for (const [i, l] of signals.items.entries()) {
   signals.heads.getMatrixAt(i, matrix);
   const head = new Geo.Point().setFromMatrixPosition(matrix);
   const normal = new Geo.Point(0, 0, 1).transformDirection(matrix);
-  // Camera looks along -normal. Its right vector in Three is (nz,0,-nx).
+  // Camera looks along -normal. Its right vector in render space is (nz,0,-nx).
   const right = new Geo.Point(normal.z, 0, -normal.x);
   assert.ok(pole.clone().sub(head).dot(right) > 1, 'post on driver left ' + i);
   if (l.group === 34) {

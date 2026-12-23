@@ -74,9 +74,9 @@ Abrí [el juego local](http://localhost:8765/play.html). Usa WebGPU cuando está
 - `src/babylon/game.js` conecta los controles, el audio, la partida y la presentación. `src/babylon/engine.js` gestiona ambos motores gráficos de Babylon.
 - `src/babylon/district.js` reúne el terreno, los edificios, la vegetación y el mobiliario. `src/babylon/vehicle-streams.js` prepara los vehículos a partir de modelos GLB.
 - `src/centro/viewer.js` permite revisar lotes de Centro en Babylon sin modificar los datos de origen.
-- `node tools/babylon/bundle-report.mjs` enumera las dependencias de Three.js que aún llegan al juego desde generadores de geometría y materiales compartidos. La compilación del juego excluye el renderizador de Three.js.
+- `node tools/babylon/bundle-report.mjs` mide el paquete de producción y falla si se vuelve a incorporar el motor retirado, incluso por una dependencia indirecta.
 
-GitHub Pages arma el sitio en un directorio separado. Las direcciones antiguas de los laboratorios de Rivera abren el comparador de Babylon. Los experimentos de viabilidad y corredor conservan sus propios motores. Para ejecutar también la referencia histórica de Three.js en local, usá `npm run build` y abrí `/?test=1`. El juego publicado no incluye ese visor.
+GitHub Pages arma el sitio en un directorio separado. Tanto `npm run build` como `npm run build:pages` generan la misma versión. El juego y los laboratorios de Rivera, viabilidad, corredor y Centro usan Babylon. La selección entre WebGPU y WebGL 2 cambia la API gráfica. Para reproducir las capturas locales, ejecutá `npm run screenshots` desde `web/` con Playwright, Chromium y Pillow instalados.
 
 ## Estado
 

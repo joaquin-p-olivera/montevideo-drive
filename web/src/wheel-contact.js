@@ -52,7 +52,7 @@ export function roadSampler({ road_pos: p, road_idx, road_concrete_idx }) {
 }
 
 // Least-squares fit to the four contact patches. Heading rotates about
-// Three Y, pitch about local Z and roll about the resulting forward axis.
+// World Y, pitch about local Z and roll about the resulting forward axis.
 export function wheelPose(ground, x, y, heading, axles = [1.3, 0.72]) {
   const [a, b] = axles,
     c = Math.cos(heading),

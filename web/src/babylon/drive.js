@@ -10,7 +10,7 @@ const tick = 1 / 60;
 const radius2 = (x, y) => (x + 108) ** 2 + (y - 191) ** 2;
 const local = (x, y, z) => [x + 116, z - 15, 188 - y];
 
-// Keep the production controller on the CPU. No Three renderer or listeners
+// Keep the production controller on the CPU. No renderer or listeners
 // are created. The WebGPU scene receives only the car and camera transforms.
 export function createDrive(city, ground, start, integral = false) {
   // The edge acts as a solid in GE's swept collision test. Don't alter the

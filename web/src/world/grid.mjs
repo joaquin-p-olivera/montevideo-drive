@@ -1,4 +1,4 @@
-// Shared geospatial grid, independent of Three.js and of the legacy Buceo
+// Shared geospatial grid, independent of the renderer and of the legacy Buceo
 // origin. All public coordinates are EPSG:5382 metres (east, north).
 import grid from '../../../architecture/world-grid.json' with { type: 'json' };
 

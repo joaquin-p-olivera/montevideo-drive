@@ -53,6 +53,7 @@ export async function facades17({ renderer, route }) {
   const [map, plaster, brick, brickNormal] = maps;
   const material = new Geo.Finish({
     map: frontage(map),
+    color: 0xf8f4eb,
     normalMap: plaster,
     roughness: 0.85,
     side: Geo.doubleSide,

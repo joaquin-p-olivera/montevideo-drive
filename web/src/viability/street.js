@@ -39,7 +39,7 @@ function vegetation(scene, props, detail) {
       batch.dispose();
       continue;
     }
-    // Remove production GLSL wind hooks in both the colour and depth passes.
+    // Isolate the experiment from shared prototype materials.
     const original = batch.material;
     batch.material = original.clone();
     original.dispose();
@@ -120,7 +120,7 @@ function vehicles(scene, city, props) {
   };
 }
 
-// The game colours the head and hair via onBeforeCompile. Draw those
+// Preserve separate head and hair colours. Draw those
 // triangles separately with the same torso transform and native instance tints.
 function splitTorso(scene, torso) {
   const source = torso.geometry;

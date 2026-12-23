@@ -45,7 +45,7 @@ window.ready = (async () => {
   return true;
 })();
 
-window.draw = ({ type, level, angle = 36, height = 1.59, matte = false }) => {
+window.draw = async ({ type, level, angle = 36, height = 1.59, matte = false }) => {
   for (const car of cars.values()) car.mesh.visible = false;
   const car = cars.get(type + level);
   car.mesh.visible = true;
@@ -58,6 +58,7 @@ window.draw = ({ type, level, angle = 36, height = 1.59, matte = false }) => {
   const yaw = (angle * Math.PI) / 180;
   camera.position.set(5.94 * Math.cos(yaw), height, 5.94 * Math.sin(yaw));
   camera.lookAt(0, 0.78, 0);
+  await renderer.warm(scene, camera);
   renderer.render(scene, camera);
   return renderer.domElement.toDataURL('image/png');
 };

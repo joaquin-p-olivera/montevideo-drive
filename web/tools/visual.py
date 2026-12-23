@@ -2,12 +2,8 @@
 from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-import json
-import os
-from pathlib import Path
 from threading import Thread
 
-from PIL import Image, ImageChops, ImageStat
 from playwright.sync_api import sync_playwright
 
 class Handler(SimpleHTTPRequestHandler):

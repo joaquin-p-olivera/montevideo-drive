@@ -1,13 +1,13 @@
 import * as Geo from './geometry/index.js';
 // Per-instance culling for big InstancedMeshes (trees, parked cars, palms, building details).
-// three.js culls an InstancedMesh as a whole, so every instance of a city-wide mesh is drawn (twice with
+// The renderer culls each instance batch as a whole, so every instance of a city-wide mesh is drawn (twice with
 // shadows). Every few frames this keeps only the instances inside the view frustum (with a margin, so shadows
 // from just outside still fall in view) and within a distance that grows with the camera height, and packs
 // them at the front of the instance buffer.
 
 // A vehicle batch changes with traffic or the static LOD packing, so a
 // cached bounding sphere can go stale. Test its live slots separately for
-// each Three camera without touching the shared colour or shadow streams.
+// each camera without touching the shared colour or shadow streams.
 const instancePose = new Geo.Pose();
 const partBounds = new Geo.Ball();
 function intersectsVehicles(frustum) {

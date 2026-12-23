@@ -315,7 +315,11 @@ for (const layer of towerLayers) {
 const panels = towerLayers.find((m) => m.name.endsWith('panels'));
 assert.ok(panels.material.transparent && !panels.material.depthWrite);
 const pharmacyColumns = meshes.find((m) => m.name === 'Farmashop columns');
-assert.equal(pharmacyColumns.geometry.type, 'CylinderGeometry');
+const column = pharmacyColumns.geometry.attributes.position;
+const radii = new Set();
+for (let i = 0; i < column.count; i++)
+  radii.add(Math.round(1000 * Math.hypot(column.getX(i), column.getZ(i))));
+assert.ok(radii.size <= 2 && Math.max(...radii) > 100);
 assert.equal(pharmacyColumns.count, 7);
 const centers = [];
 for (let i = 0; i < pharmacyColumns.count; i++) {

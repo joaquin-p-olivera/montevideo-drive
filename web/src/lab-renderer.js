@@ -41,6 +41,7 @@ export async function labRenderer({ canvas, backend = 'webgl', antialias, preser
   const sky = new HemisphericLight('sky', Vector3.Up(), scene);
   sky.groundColor = new Color3(0.63, 0.57, 0.5);
   sky.intensity = 1.25;
+  const revisions = new WeakMap();
   const meshes = new Map(),
     materials = new Map(),
     textures = new Map();
@@ -82,13 +83,17 @@ export async function labRenderer({ canvas, backend = 'webgl', antialias, preser
     if (materials.has(m)) return materials.get(m);
     const mat = new PBRMaterial(m.name || 'finish', scene);
     mat.albedoColor = color(m.color);
+    mat.directIntensity = 1.25;
     mat.albedoTexture = texture(m.map);
     mat.bumpTexture = texture(m.normalMap);
     mat.ambientTexture = texture(m.aoMap);
     if (mat.ambientTexture) mat.ambientTexture.coordinatesIndex = 1;
     mat.metallic = m.metalness;
     mat.roughness = m.roughness;
-    if (m.transparent) mat.alpha = m.opacity;
+    if (m.transparent) {
+      mat.alpha = m.opacity;
+      mat.disableDepthWrite = m.depthWrite === false;
+    }
     mat.backFaceCulling = false;
     mat.twoSidedLighting = true;
     if (m.alphaTest) {
@@ -132,6 +137,13 @@ export async function labRenderer({ canvas, backend = 'webgl', antialias, preser
     if (a.uv1) data.uvs2 = a.uv1.array;
     if (a.color) data.colors = a.color.array;
     data.applyToMesh(mesh);
+    // Only the active cross-boundary dependencies are present in the draw range.
+    if (g.index && Number.isFinite(g.drawRange.count)) {
+      const { start, count } = g.drawRange;
+      mesh.setIndices(g.index.array.subarray(start, start + count));
+      revisions.set(mesh, g.index.version);
+    }
+
     mesh.receiveShadows = !!o.receiveShadow;
     mesh.rotationQuaternion = Quaternion.Identity();
     if (o.castShadow) shadows?.addShadowCaster(mesh);
@@ -145,6 +157,9 @@ export async function labRenderer({ canvas, backend = 'webgl', antialias, preser
       images = new Set();
     function visit(o, parentVisible = true) {
       const visible = parentVisible && o.visible;
+      // Hidden sector sources back the collision index, not a second set of draw calls.
+      if (!visible && !meshes.has(o)) return;
+
       if (o.isMesh || o instanceof Beam) {
         if (!meshes.has(o)) {
           meshes.set(
@@ -158,11 +173,19 @@ export async function labRenderer({ canvas, backend = 'webgl', antialias, preser
         used.add(o);
         mesh.setEnabled(visible && (!o.isInstancedMesh || o.count > 0));
         if (o instanceof Beam) {
-          mesh.position.copyFromFloats(...o.getWorldPosition(o.position.clone()));
-          mesh.setDirectionToTarget(new Vector3(...o.target.getWorldPosition(o.position.clone())));
+          mesh.position.copyFromFloats(...o.position.clone().setFromMatrixPosition(o.matrixWorld));
+          mesh.setDirectionToTarget(
+            new Vector3(...o.position.clone().setFromMatrixPosition(o.target.matrixWorld))
+          );
           mesh.intensity = o.intensity;
           mesh.range = o.distance;
           return;
+        }
+        const g = o.geometry;
+        if (g.index && Number.isFinite(g.drawRange.count) && revisions.get(mesh) !== g.index.version) {
+          const { start, count } = g.drawRange;
+          mesh.setIndices(g.index.array.subarray(start, start + count));
+          revisions.set(mesh, g.index.version);
         }
         const m = Array.isArray(o.material) ? o.material[0] : o.material;
         surfaces.add(m);
@@ -179,7 +202,10 @@ export async function labRenderer({ canvas, backend = 'webgl', antialias, preser
             mesh.thinInstanceSetBuffer('matrix', o.instanceMatrix.array, 16, false);
             if (o.instanceColor) mesh.thinInstanceSetBuffer('color', o.instanceColor.array, 3, false);
             mesh.metadata = o.instanceMatrix.array;
-          } else mesh.thinInstanceBufferUpdated('matrix');
+          } else {
+            mesh.thinInstanceBufferUpdated('matrix');
+            if (o.instanceColor) mesh.thinInstanceBufferUpdated('color');
+          }
           mesh.thinInstanceCount = o.count;
           mesh.thinInstanceRefreshBoundingInfo();
         }
@@ -194,6 +220,10 @@ export async function labRenderer({ canvas, backend = 'webgl', antialias, preser
     ])
       for (const [key, obj] of map)
         if (!keep.has(key)) {
+          if (probe && map === meshes) {
+            const i = probe.renderList.indexOf(obj);
+            if (i >= 0) probe.renderList.splice(i, 1);
+          }
           obj.dispose();
           map.delete(key);
         }
@@ -229,8 +259,18 @@ export async function labRenderer({ canvas, backend = 'webgl', antialias, preser
       pipe.fxaaEnabled = aa;
       pipe.sharpenEnabled = detail;
       pipe.imageProcessingEnabled = grade;
-      if (grade) pipe.imageProcessing.contrast = 1.08;
-      if (ao) new SSAO2RenderingPipeline('contact', scene, { ssaoRatio: 0.5, blurRatio: 1 }, [camera]);
+      if (grade) {
+        pipe.imageProcessing.contrast = 1.03;
+        pipe.imageProcessing.exposure = 1.32;
+      }
+      if (ao) {
+        const contact = new SSAO2RenderingPipeline('contact', scene, { ssaoRatio: 0.5, blurRatio: 1 }, [
+          camera,
+        ]);
+        contact.radius = 1.1;
+        contact.totalStrength = 0.55;
+        contact.base = 0.24;
+      }
       if (ssr) new SSRRenderingPipeline('street', scene, [camera], false, Constants.TEXTURETYPE_HALF_FLOAT);
       if (reflect) {
         probe = new ReflectionProbe('street', 128, scene);

@@ -69,6 +69,7 @@ def review(out, video):
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
         page.goto(url)
+        page.wait_for_function('window.ready !== undefined')
         assert page.evaluate('window.ready')
         for model in TYPES:
             for matte, angle in [(True, 90), (True, 35), (False, 35), (False, 145)]:
