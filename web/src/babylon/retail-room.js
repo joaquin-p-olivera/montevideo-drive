@@ -30,7 +30,7 @@ export function retailRoom(face, point, rect, type, cell, w, h, index) {
     side(x, 0, h, 0.058, rear, 0x756e60);
     for (let j = 0; j < 3; j++) {
       const f = (j + 1) / 4;
-      side(x, 0.18, h - 0.14, -depth * f, -depth * f - 0.018, 0x433d3b);
+      side(x === 0 ? 0.002 : w - 0.002, 0.18, h - 0.14, -depth * f, -depth * f - 0.018, 0x433d3b);
     }
   }
   deck(0, w, 0, 0.058, rear, 0x858277);

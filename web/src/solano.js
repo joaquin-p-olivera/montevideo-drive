@@ -30,6 +30,12 @@ function point(s, t) {
   return [origin[0] + s * north[0] + t * north[1], origin[1] + s * north[1] - t * north[0]];
 }
 
+export function solanoStation(x, y) {
+  const dx = x - origin[0],
+    dy = y - origin[1];
+  return [dx * north[0] + dy * north[1], dx * north[1] - dy * north[0]];
+}
+
 const concrete = 0x998679,
   ivory = 0xd4cec0,
   shadow = 0x292729;
@@ -500,6 +506,7 @@ export function matchedElevations(city) {
 
 export function solanoDetails(city, ground, night = { value: 0 }, auditOwners, frontage = false) {
   const openings = [];
+  const lettering = [];
   const joinery = new Joinery();
   const profiles = [],
     columns = [],
@@ -661,9 +668,10 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners, f
       if (!tint) box(u, z + 0.02, depth + 0.084, w - 0.1, 0.032, 0.095, 0x797b7b, PROFILE);
     }
     function sign(text, z, depth, background, ink, u = length / 2, width = length, height = 0.86) {
-      signs.push({
+      const logo = openShop && text === 'TaTa';
+      (logo ? lettering : signs).push({
         text,
-        background,
+        background: logo ? 'transparent' : background,
         ink,
         width,
         height,
@@ -677,6 +685,31 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners, f
     const firstBox = boxes.length;
     if (openShop) build(box, windowBay, length, sign, threshold, true);
     else build(box, windowBay, length, sign, threshold);
+    if (openShop && build === expressSide) {
+      // Small red blade under the Rivera canopy, visible along the pavement.
+      box(17.72, 2.32, 0.424, 0.084, 0.31, 0.49, tataRed, METAL);
+      box(17.72, 2.58, 0.26, 0.056, 0.29, 0.06, steel, METAL);
+      for (const signSide of [-1, 1]) {
+        sign('TaTa', 2.476, 0.424, '#b30a21', '#ffffff', 17.72 + signSide * 0.044, 0.47, 0.305);
+        const blade = lettering.at(-1);
+        blade.angle = angle + (signSide * Math.PI) / 2;
+        blade.background = '#bc0c24';
+      }
+      // Split the contact shadow, frame and drainage slot at the actual
+      // door threshold. The only projection onto the walk is the sill.
+      for (const [u, width] of [
+        [1.8, 3.1],
+        [5.05, 1.91],
+      ]) {
+        const level = threshold(u);
+        box(u, level - 0.1, 0.108, width, 0.133, 0.29, 0x777977, METAL);
+        box(u, level + 0.033, 0.192, width, 0.012, 0.04, 0x272a2d, METAL);
+      }
+      const litter = threshold(3.51, 0.4);
+      box(3.51, litter, 0.41, 0.359, 0.734, 0.347, 0x333b3d, METAL);
+      box(3.51, litter + 0.73, 0.41, 0.396, 0.091, 0.385, 0x4f5352, METAL);
+      box(3.51, litter + 0.622, 0.593, 0.268, 0.089, 0.02, 0x171b1d, METAL);
+    }
     // Match projecting slabs to walls within this elevation only. Ignore
     // signs, vertical jambs, tilted pieces and detail behind the wall.
     const slabs = boxes.slice(firstBox).filter(([, , , , , w, h, d]) => w > 0.95 && h <= 0.36 && d >= 0.31);
@@ -708,6 +741,11 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners, f
   const lit = signs.filter((p) => !printed.has(p.text)),
     murals = signs.filter((p) => printed.has(p.text));
   if (lit.length) details.push(shopSigns(lit, night));
+  if (lettering.length) {
+    const logo = shopSigns(lettering, night);
+    logo.userData.surface = 'retail-logo';
+    details.push(logo);
+  }
   if (murals.length) {
     const m = shopSigns(murals, { value: 0 });
     m.name = 'Solano murals';
@@ -1573,7 +1611,8 @@ function tataFront(box, bay, w, sign, threshold, openings, corner, start = 0, re
     box(u, 2.835, 0.48, 0.196, 0.029, 0.196, 0x6c6b69, METAL);
     box(u, 2.83, 0.48, 0.145, 0.013, 0.145, 0xfffaeb);
   }
-  for (let u = start + 0.12; u < w + wrap; u += 0.28) box(u, 3.76, 0.17, 0.07, 2.05, 0.06, tataRib, METAL);
+  if (!recessed)
+    for (let u = start + 0.12; u < w + wrap; u += 0.28) box(u, 3.76, 0.17, 0.07, 2.05, 0.06, tataRib, METAL);
   // "24 HS" cards hang inside the first window of each kind that carries one.
   for (const [u0, u1, , card] of openings)
     if (card) sign('24 HS', sill + 1.45, 0.13, '#1b1b1d', '#ffffff', (u0 + u1) / 2, 0.5, 0.56);
@@ -1606,10 +1645,12 @@ function express(box, bay, w, sign, threshold, recessed = false) {
       [5.85, 7.55, 'window'],
       [8.1, 9.45, 'window'],
     ],
-    true
+    true,
+    0,
+    recessed
   );
   expressPanel(box, sign, 1.75, 2.3);
-  sign('TaTa', 3.33, 0.73, '#8e9398', '#ffffff', w - 3.4, 2.7, 0.8);
+  sign('TaTa', 3.33, recessed ? 0.78 : 0.73, '#8e9398', '#ffffff', w - 3.4, 2.7, 0.8);
 }
 
 function expressSide(box, bay, w, sign, threshold, recessed = false) {
@@ -1640,7 +1681,7 @@ function expressSide(box, bay, w, sign, threshold, recessed = false) {
     recessed
   );
   expressPanel(box, sign, 5.05, 2.4);
-  sign('TaTa', 3.33, 0.73, '#8e9398', '#ffffff', 12.4, 3.0, 0.8);
+  sign('TaTa', 3.33, recessed ? 0.78 : 0.73, '#8e9398', '#ffffff', 12.4, 3.0, 0.8);
 }
 
 function muralHouse(box, bay, w, sign, threshold) {

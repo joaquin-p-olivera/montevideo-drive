@@ -11,7 +11,7 @@ import { vehicleShape } from './vehicles.js';
 import { coastalTerrain, coastBodies } from './terrain.js';
 import { beachAccess } from '../beach.js';
 import { buildParador, buildRamblaWall } from '../rambla.js';
-import { retail, shopLayers, towerBands } from './fronts.js';
+import { retail, retailPaving, shopLayers, towerBands } from './fronts.js';
 import { sedan } from './sedan.js';
 // CPU adapter for the current survey. No renderer is created here. Both
 // backends receive the same right-handed, metre-based triangle streams.
@@ -260,7 +260,10 @@ function cityLayers(city, ground, add, enhanced, pilot) {
     }
     if (pilot?.integral && kind === 'sidewalk' && city.rambla?.walk) {
       for (const [name, part] of promenade(g, city.rambla, pilot.pathRange)) {
-        if (name === 'sidewalk') pereyraTiles(part, add);
+        if (name === 'sidewalk') {
+          if (pilot.frontage) retailPaving(part, add);
+          pereyraTiles(part, add);
+        }
         add(name, part, id, white, null, 0, name === 'sidewalk' ? 1.85 : 0);
       }
       continue;
@@ -297,7 +300,7 @@ function cityLayers(city, ground, add, enhanced, pilot) {
 }
 
 export function survey(parts, add, enhanced, pilot) {
-  if (enhanced) retail(parts, add, pilot?.riveraTrial);
+  if (enhanced) retail(parts, add, pilot?.riveraTrial, pilot?.frontage);
   let counter = 0;
   const tint = {};
   for (const mesh of parts) {

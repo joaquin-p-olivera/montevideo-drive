@@ -1,6 +1,7 @@
 import { photoBay } from './facade-shops.js';
 import { retailStrips } from '../rivera-lab/strips.js';
-import { paint, triangles } from './surface-data.js';
+import { solanoStation } from '../solano.js';
+import { channel, paint, triangles } from './surface-data.js';
 import { displayBays } from '../rivera-lab/display.js';
 
 // Four independent corners per face keep joints, normals and metre UVs crisp.
@@ -64,7 +65,52 @@ function place([x, y, z], angle, u, v, out, w, h, d = 1, turn = 0) {
     ],
   };
 }
-export function retail(parts, add, study = false) {
+// Reassign existing triangles along both shop faces. Keep the original
+// grade, curb and walkable surface, including the corner between strips.
+export function retailPaving(part, add) {
+  const p = part.attributes.position,
+    src = part.index.array;
+  const rest = [],
+    positions = [],
+    colors = [],
+    uv = [],
+    indices = [];
+  const station = (i) => solanoStation(p.getX(i), -p.getZ(i));
+  const inside = ([s, t]) =>
+    (s >= 93.85 && s <= 96.5 && t >= -29.5 && t <= -8.55) ||
+    (s >= 83.93 && s <= 96.5 && t >= -11.05 && t <= -8.55);
+  for (let k = 0; k < src.length; k += 3) {
+    const a = src[k],
+      b = src[k + 1],
+      c = src[k + 2];
+    if (
+      p.getX(a) < -116 ||
+      p.getX(a) > -88 ||
+      p.getZ(a) < -192 ||
+      p.getZ(a) > -172 ||
+      !inside(station(a)) ||
+      !inside(station(b)) ||
+      !inside(station(c))
+    ) {
+      rest.push(a, b, c);
+      continue;
+    }
+    for (const i of [a, b, c]) {
+      const [s, t] = station(i);
+      const edge = Math.min(1, Math.max(0, s - 94, t + 11));
+      const tone = 0.6 + 0.4 * edge;
+      positions.push(p.getX(i), p.getY(i), p.getZ(i));
+      indices.push(indices.length);
+      colors.push(tone, tone, tone);
+      uv.push(t / 2.4, s / 2.4);
+    }
+  }
+  if (!indices.length) return;
+  part.index = channel(Uint32Array.from(rest), 1);
+  add('retail-paving', triangles(positions, indices, colors, uv));
+}
+
+export function retail(parts, add, study = false, frontage = false) {
   const openings = parts.find((m) => m.userData.shopOpenings).userData.shopOpenings;
   const anchor = openings[displayBays(openings).indexOf(true)];
   if (!anchor) throw Error('Missing Solano display datum');
@@ -83,6 +129,7 @@ export function retail(parts, add, study = false) {
   const g = unit(true);
   retailStrips(
     (side, kind, x, y, z, w, h, d) => {
+      if (frontage && y > 4) return;
       const m = place(origin, angle, side ? 18 + z : x, y, side ? x : -z, w, h, d, side ? -Math.PI / 2 : 0);
       const uv = box.attributes.uv;
       for (let i = 0; i < uv.count; i++)
@@ -91,7 +138,62 @@ export function retail(parts, add, study = false) {
     },
     { render: 'lime', concrete: 'plinth', alloy: 'flashing', trim: 'trim' }
   );
-  if (study) {
+  if (frontage) {
+    // Follow the photographed folded metal parapet. Share vertices only
+    // along a fold, keeping the different specular response of each facet.
+    for (const side of [false, true]) {
+      const from = side ? -0.72 : 3.6,
+        end = side ? 10 : 18.72;
+      const count = Math.round((end - from) / 0.19);
+      const pitch = (end - from) / count;
+      const at = (u, offset) =>
+        place(origin, angle, side ? 18 + offset : u, 0, side ? u : -offset, 1, 1, 1, side ? -Math.PI / 2 : 0);
+      const positions = [],
+        indices = [],
+        rgb = [];
+      for (let i = 0; i < count; i++) {
+        const u = from + i * pitch;
+        const folds = [
+          [0, 0.16],
+          [0.49, 0.16],
+          [0.62, 0.212],
+          [0.88, 0.212],
+          [1, 0.16],
+        ];
+        for (let k = 1; k < folds.length; k++) {
+          const start = positions.length / 3;
+          const tone = [0, 0.44, 0.63, 0.87, 0.51][k] * (0.93 + 0.07 * Math.cos(1.67 * i));
+          for (const [fraction, out] of [folds[k - 1], folds[k]]) {
+            for (const y of [3.765, 5.802]) {
+              positions.push(u + fraction * pitch, y, -out);
+              const v = tone * (y > 5 ? 1 : 0.75);
+              rgb.push(0.208 * v, 0.245 * v, 0.285 * v);
+            }
+          }
+          indices.push(start, start + 1, start + 2, start + 2, start + 1, start + 3);
+        }
+      }
+      add('flashing', triangles(positions, indices, rgb), at(0, 0));
+      const panels = Math.ceil((end - from) / 1.8);
+      const width = (end - from) / panels;
+      for (let i = 0; i < panels; i++) {
+        const u = from + (i + 0.5) * width;
+        const matrix = place(
+          origin,
+          angle,
+          side ? 18.738 : u,
+          3.335,
+          side ? u : -0.738,
+          width - 0.008,
+          0.784,
+          0.034,
+          side ? -Math.PI / 2 : 0
+        );
+        add('trim', box, matrix, paint([0x989996, 0x969795, 0x9a9b98][i % 3]));
+      }
+    }
+  }
+  if (study || frontage) {
     // Match the two canopy returns, folded top cap and downlights in the
     // street survey. Reuse the metal and lamp batches across both faces.
     for (const side of [false, true]) {
@@ -124,9 +226,10 @@ export function retail(parts, add, study = false) {
         detail('flashing', 0x676f73, u, 4.79, 0.195, 0.078, 2.04, 0.065);
       }
     }
-    for (const u of [4.01, 5.86]) {
-      detailHandle(u);
-    }
+    if (!frontage)
+      for (const u of [4.01, 5.86]) {
+        detailHandle(u);
+      }
     function detailHandle(u) {
       add('flashing', box, place(origin, angle, u, 1.46, -0.227, 0.031, 0.61, 0.034), paint(0xb1b3af));
       for (const y of [1.2, 1.72])
@@ -192,7 +295,13 @@ export function shopLayers(openings, add, study = false) {
 }
 
 export function frontFinish(mat, kind) {
-  if (kind === 'retail-room') {
+  if (kind === 'retail-logo') {
+    mat.albedoTexture.hasAlpha = true;
+    mat.transparencyMode = 1;
+    mat.alphaCutOff = 0.41;
+    mat.emissiveTexture = mat.albedoTexture;
+    mat.emissiveColor.set(0.36, 0.36, 0.34);
+  } else if (kind === 'retail-room') {
     // Interior bakes use vertex radiance behind the reflective outer pane.
     mat.unlit = true;
   } else if (kind === 'shop-glass') {
