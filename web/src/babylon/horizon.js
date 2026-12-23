@@ -1,11 +1,34 @@
 import { linear, triangles } from './surface-data.js';
-// Distant silhouettes use the actual wall survey, including setbacks. Keep
-// towers and broad mid-rise facades beyond the street envelope. No remote roof downloads,
-// fabricated towers, windows or additional collision bodies.
+// A single mipmapped sheet carries four bays and four storeys across
+// the low-detail tier. Blank walls sample plain render at the origin.
+function elevationSheet() {
+  const size = 128,
+    data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x % 32,
+        v = y % 32;
+      const id = (x >> 5) + 4 * (y >> 5);
+      const shade = (13 * id + 3) % 17;
+      const pane = u >= 6 && u < 26 && v >= 8 && v < 26;
+      let value = v === 3 ? 203 : 248;
+      if (pane) {
+        value = u === 15 || v === 25 ? 66 : v === 8 ? 225 : 70 + 4 * shade + v;
+        if (shade < 5 && v > 12 + shade * 2) value = 190;
+      }
+      data.set([value, pane ? value + 9 : value, pane ? value + 16 : value, 255], 4 * (x + size * y));
+    }
+  }
+  return { width: size, height: size, data };
+}
+
+// Preserve every setback in the wall survey. Only street faces and
+// curtain-wall towers carry a suggested rhythm of bays at long range.
 export function distantCity(city, ground, add) {
   const { wall_pos: p, wall_bld: ids } = city.arrays;
   const position = [],
-    colors = [];
+    colors = [],
+    facadeUV = [];
   for (let i = 0; i < ids.length; i += 3) {
     const b = city.buildings[ids[i]];
     if (b[1] < 7) continue;
@@ -25,13 +48,20 @@ export function distantCity(city, ground, add) {
     const r = linear(b[6]),
       g = linear(b[7]),
       blue = linear(b[8]);
+    const glazed = city.arrays.wall_front[i] || b[4] === 3;
     for (let j = 3 * i; j < 3 * i + 9; j += 3) {
       const z = p[j + 2];
       position.push(p[j], z <= b[0] + 0.05 ? b[0] - 2 : z, -p[j + 1]);
       colors.push(r, g, blue);
+      if (glazed) {
+        const u = city.arrays.wall_u[j / 3] / (4 * 3.3);
+        const v = (z - b[0] - b[10]) / (4 * b[9]);
+        facadeUV.push(u, v);
+      } else facadeUV.push(0, 0);
     }
   }
-  if (position.length) add('distant-city', triangles(position, null, colors));
+  if (position.length)
+    add('distant-city', triangles(position, null, colors, facadeUV), undefined, undefined, elevationSheet());
   function terrain(width, height, nx, ny, level) {
     const xyz = [],
       idx = [],
