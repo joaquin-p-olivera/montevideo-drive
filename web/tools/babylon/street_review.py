@@ -1,0 +1,76 @@
+"""Capture deterministic Ultra stills from the playable client, including sector counts."""
+import argparse
+import json
+import os
+from pathlib import Path
+
+from PIL import Image, ImageStat
+from playwright.sync_api import sync_playwright
+
+from migration import STILLS, WEB, serve
+
+# Same municipal camera and fixed simulation clock on both revisions.
+VIEWS = {
+    'rivera': (STILLS['rivera'], 12, 'wet'),
+    'more': (STILLS['more'], 16, 'clear'),
+    'shops': ((-94, 188, 17.2, -91, 175, 17.9), 16, 'clear'),
+    'verdi': (STILLS['verdi'], 16, 'clear'),
+    'solano': (STILLS['solano'], 16, 'clear'),
+    'rambla': (STILLS['rambla'], 16, 'clear'),
+    'night': (STILLS['verdi'], 22, 'wet'),
+}
+
+
+def review(browser, root, folder, backend):
+    page = browser.new_page(viewport={'width': 1920, 'height': 1080})
+    page.set_default_timeout(720000)
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('console', lambda msg: errors.append(msg.text[:1200]) if msg.type == 'error' else None)
+    page.on('response', lambda res: errors.append(res.url) if res.status >= 400 else None)
+    page.goto(root + 'play.html?test=1&quality=ultra&hour=12&weather=wet&renderer=' + backend,
+              wait_until='commit')
+    page.wait_for_function('window.ready || window.failed')
+    if errors or page.evaluate('!!window.failed'):
+        raise RuntimeError(errors)
+    page.add_style_tag(content='body>*:not(#world){display:none!important}')
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, (pose, hour, weather) in VIEWS.items():
+        state = page.evaluate("""async ([pose, hour, weather]) => {
+            for (const [id, value, event] of [['weather', weather, 'change'], ['hour', hour*60, 'input']]) {
+                const control = document.getElementById(id);
+                if (control.value !== String(value)) {
+                    control.value = value;
+                    control.dispatchEvent(new Event(event));
+                }
+            }
+            return study.view(pose);
+        }""", [pose, hour, weather])
+        net = state['network']
+        if (state['webgpu'] != (backend == 'webgpu') or net['errors'] or net['pending']
+                or not net['loaded'] or (state['width'], state['height']) != (1920, 1080)):
+            raise RuntimeError(state)
+        path = folder / (name + '.jpg')
+        page.screenshot(path=path, quality=95)
+        with Image.open(path) as image:
+            if image.size != (1920, 1080) or ImageStat.Stat(image.convert('L')).stddev[0] < 10:
+                raise RuntimeError(path)
+        if errors:
+            raise RuntimeError(errors)
+        path.with_suffix('.json').write_text(json.dumps(dict(
+            camera=pose, hour=hour, weather=weather, state=state), indent=2))
+        print(name, net, flush=True)
+    page.close()
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('folder', type=Path)
+    parser.add_argument('--backend', choices=['webgpu', 'webgl'], default='webgpu')
+    args = parser.parse_args()
+    with serve(WEB / 'public') as url, sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'), args=[
+            '--enable-unsafe-webgpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+            '--enable-features=Vulkan', '--use-vulkan=swiftshader'])
+        review(browser, url, args.folder, args.backend)
+        browser.close()
