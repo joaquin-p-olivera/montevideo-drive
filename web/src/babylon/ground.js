@@ -118,13 +118,25 @@ export function ageSidewalk(p, orm, field, size) {
     }
 }
 
-function sidewalk(texture, tiles, rough) {
+function sidewalk(texture, tiles, rough, stone) {
   const size = 1024;
   const image = pixels(tiles, size, 3),
     orm = pixels(rough, size, 3);
   const mask = layer(256);
   mask.putImageData(new ImageData(rainField(256, 0.45), 256, 256), 0, 0);
   ageSidewalk(image.data, orm.data, pixels(mask.canvas, size).data, size);
+  if (stone) {
+    // Light aggregate remains visible through the worn cement. Avoid
+    // black joints turning the shaded pavement into a grid at distance.
+    const grain = pixels(stone, size, 2).data;
+    for (let i = 0; i < image.data.length; i += 4) {
+      const grey = 0.57 * image.data[i + 1] + 0.42 * grain[i];
+      image.data[i] = grey * 1.043;
+      image.data[i + 1] = grey * 1.012;
+      image.data[i + 2] = grey * 0.948;
+      orm.data[i] = 0.63 * orm.data[i] + 84;
+    }
+  }
   mask.canvas.width = 0;
   const color = layer(size),
     material = layer(size);
@@ -187,7 +199,7 @@ function coastalPaving(texture, source, path) {
   return upload(texture, color, 1, false);
 }
 
-export async function finishGround(mat, kind, texture) {
+export async function finishGround(mat, kind, texture, block = false) {
   if (kind === 'promenade' || kind === 'beach-path') {
     const source = await scan('gravel_concrete_diff_1k.jpg');
     mat.albedoTexture = coastalPaving(texture, source, kind === 'beach-path');
@@ -204,7 +216,7 @@ export async function finishGround(mat, kind, texture) {
     const [tiles, rough] = await Promise.all(
       ['concrete_tiles_diff_1k.jpg', 'concrete_tiles_rough_1k.jpg'].map(scan)
     );
-    const maps = sidewalk(texture, tiles, rough);
+    const maps = sidewalk(texture, tiles, rough, block && (await scan('concrete_pavement_diff_1k.jpg')));
     mat.albedoTexture = maps.color;
     mat.metallicTexture = maps.orm;
     mat.useAmbientOcclusionFromMetallicTextureRed = true;

@@ -1,3 +1,4 @@
+import { blockSurface, blockWear } from './block-surface.js';
 import { mineralWash } from './mineral.js';
 import { CityMaterial } from './city-material.js';
 import { RawTexture, Texture, Constants } from '@babylonjs/core';
@@ -50,6 +51,7 @@ export function exposure(scene, materials, pilot) {
   mineral.wrapU = mineral.wrapV = Texture.WRAP_ADDRESSMODE;
   mineral.gammaSpace = false;
   pilot.streetMask = null;
+  const block = pilot.riveraBlock ? blockSurface(scene, pilot) : null;
   for (const [kind, mat] of materials) {
     const wall = wallKinds.has(kind) || kind.startsWith('panel-');
     const traffic = kind === 'road' || kind === 'road_concrete';
@@ -61,6 +63,7 @@ export function exposure(scene, materials, pilot) {
         road: wall ? mineral : road,
         wall,
         traffic,
+        block: traffic || kind === 'curb' || kind === 'sidewalk' ? block : null,
       });
   }
 }
@@ -74,15 +77,18 @@ class Exposure extends CityMaterial {
   }
   getSamplers(list) {
     list.push('skyAccess', 'roadContact');
+    if (this.field?.block) list.push('blockWearMap');
   }
   getActiveTextures(list) {
     list.push(this.field.sky, this.field.road);
+    if (this.field.block) list.push(this.field.block);
   }
   getUniforms() {
     return { ubo: [{ name: 'exposureGrid', size: 4, type: 'vec4' }] };
   }
   bindForSubMesh(buffer) {
     const { sky, road, w, h, wall, traffic } = this.field;
+    if (this.field.block) buffer.setTexture('blockWearMap', this.field.block);
     buffer.setTexture('skyAccess', sky);
     buffer.setTexture('roadContact', road);
     buffer.updateFloat4('exposureGrid', 1 / w, 1 / h, +wall, +traffic);
@@ -115,6 +121,7 @@ class Exposure extends CityMaterial {
     return {
       ...grain,
       CUSTOM_FRAGMENT_DEFINITIONS: `
+ ${this.field?.block ? 'var blockWearMapSampler: sampler; var blockWearMap: texture_2d<f32>;' : ''}
  var skyAccessSampler: sampler;
  var skyAccess: texture_2d<f32>;
  var roadContactSampler: sampler;
@@ -208,6 +215,7 @@ class Exposure extends CityMaterial {
  `
      : ''
  }
+ ${this.field?.block ? blockWear : ''}
  finalDiffuse*=grime;
  #ifdef REFLECTION
  finalIrradiance*=grime*(1.-.75*cover)*(1.-.16*contact);
