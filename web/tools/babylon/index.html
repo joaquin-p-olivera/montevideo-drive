@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Montevideo Drive</title>
+<a href="./play.html">Abrir Montevideo Drive</a>
+<script type="module">
+  import { gameURL } from './launch.mjs?v=dev';
+  location.replace(gameURL(location.href, navigator.gpu));
+</script>
+</html>

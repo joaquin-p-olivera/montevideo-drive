@@ -13,7 +13,7 @@
     <p id="status" role="status">Preparando la ciudad…</p>
     <button id="start" disabled>Jugar</button>
     <button id="fresh" hidden>Empezar de nuevo</button>
-    <div class="links"><a href="./cobertura/">Cobertura</a><a href="./centro/lote-1/">Centro 3D</a><a href="./?renderer=three">Versión WebGL</a></div>
+    <div class="links"><a href="./cobertura/">Cobertura</a><a href="./centro/lote-1/">Centro 3D</a><a href="./play.html?renderer=webgl">Babylon WebGL 2</a></div>
   </div>
 </section>
 <header id="top" class="hud">
@@ -47,16 +47,18 @@
   </div>
   <p id="measurement" role="status">Jugá durante 10 segundos y volvé al menú para descargar el diagnóstico.</p>
   <p id="saveState" role="status"></p>
-  <div class="links"><a href="./?renderer=three">Jugar en WebGL</a><a href="./babylon.html?renderer=integral">Laboratorio</a><a href="./cobertura/">Cobertura</a></div>
+  <div class="links"><a href="./play.html?renderer=webgl">Jugar en WebGL 2</a><a href="./babylon.html?renderer=integral">Laboratorio</a><a href="./cobertura/">Cobertura</a></div>
 </dialog>
 <div id="credits">© Intendencia de Montevideo · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap y colaboradores</a> · ODbL</div>
+<script>window.BUILD_ID = "dev";</script>
 <script type="module">
-  import {gameURL} from './launch.mjs';
-  const fallback=error=>{
-    console.warn('WebGPU startup failed',error);
-    location.replace(gameURL(location,false));
-  };
-  if(!navigator.gpu)fallback('unavailable');
-  else import('./babylon/game.js?v=dev').then(m=>m.startGame()).catch(fallback);
+  import {boot} from './launch.mjs?v=dev';
+  boot(location.href, navigator.gpu, () => import('./babylon/game.js?v=dev'),
+    url => location.replace(url), error => {
+      window.failed = true;
+      console.error('Babylon startup failed', error);
+      document.getElementById('status').textContent =
+        'No se pudo iniciar el juego. Revisá tu conexión y la aceleración gráfica de WebGL 2 o WebGPU.';
+    });
 </script>
 </body></html>

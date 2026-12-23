@@ -17,16 +17,38 @@ from migration import STREETSCAPE
 def redirects(browser, root):
     for missing in (True, False):
         page = browser.new_page()
-        # Simulate a browser without WebGPU and a failed module download.
         page.add_init_script("Object.defineProperty(navigator, 'gpu', {value: " +
                              ("undefined" if missing else "{}") + "})")
-        page.route('**/app.js*', lambda route: route.fulfill(
-            content_type='text/javascript', body='window.legacy = true'))
-        page.route('**/babylon/game.js*', lambda route: route.abort())
-        page.goto(root, wait_until='commit')
-        page.wait_for_function('window.legacy === true')
-        assert ('renderer=three' in page.url) == (not missing), page.url
+        page.route('**/babylon/game.js*', lambda route: route.fulfill(
+            content_type='text/javascript', body="""export function startGame(webgl) {
+            if (!webgl) throw Error('Adapter unavailable');
+            window.startedGL = true;
+        }"""))
+        page.goto(root + '?quality=ultra', wait_until='commit')
+        page.wait_for_function('window.startedGL === true')
+        assert 'play.html' in page.url and 'quality=ultra' in page.url and 'renderer=webgl' in page.url
         page.close()
+
+
+def fallback(browser, root, out):
+    page = browser.new_page(viewport={'width': 1920, 'height': 1080})
+    page.set_default_timeout(600000)
+    errors = []
+    page.add_init_script("Object.defineProperty(navigator, 'gpu', {value: undefined})")
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: errors.append(m.text[:400]) if m.type == 'error' else None)
+    page.on('response', lambda r: errors.append(r.url) if not r.ok or '/app.js' in r.url else None)
+    page.goto(root+'play.html?test=1&weather=wet', wait_until='commit')
+    page.wait_for_function('window.ready || window.failed')
+    assert page.evaluate('window.ready === true'), errors
+    for key in ('rambla', 'verdi'):
+        state = page.evaluate('pose => study.view(pose)', STREETSCAPE[key][1])
+        assert not state['webgpu'] and state['facades']['mappedPanels'] > 0, state
+        assert state['network']['loaded'] and not state['network']['errors'], state
+        page.screenshot(path=out/f'webgl-{key}.jpg')
+    assert not errors, errors
+    print('Verified Babylon WebGL 2 without navigator.gpu', flush=True)
+    page.close()
 
 
 def play(browser, root, out):
@@ -139,4 +161,5 @@ if __name__ == '__main__':
         if not args.routing_only:
             play(browser, url, args.out)
             resume(browser, url, args.out)
+            fallback(browser, url, args.out)
         browser.close()

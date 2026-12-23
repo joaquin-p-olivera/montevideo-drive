@@ -2,8 +2,9 @@
   "name": "montevideo-drive-web",
   "version": "0.1.0",
   "private": true,
-  "description": "Browser viewer for the Montevideo Drive city model (three.js)",
+  "description": "Montevideo Drive browser game powered by Babylon.js",
   "scripts": {
+    "build:pages": "npm run prebuild && node tools/coverage.mjs && node tools/transcoder.mjs && npm run build:viability && npm run build:corredor && node tools/build-centro.mjs",
     "build": "esbuild src/main.js --define:__SCENE_LAB__=false --bundle --minify --format=iife --define:import.meta.url=location.href --target=es2020 --outfile=public/app.js",
     "postbuild": "node tools/coverage.mjs && node tools/transcoder.mjs && npm run build:viability && npm run build:corredor && npm run build:scene && node tools/build-centro.mjs",
     "watch": "esbuild src/main.js --define:__SCENE_LAB__=false --bundle --format=iife --define:import.meta.url=location.href --target=es2020 --outfile=public/app.js --watch",

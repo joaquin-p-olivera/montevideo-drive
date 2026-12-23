@@ -1,36 +1,37 @@
-// Keep diagnostics, archived experiments and test URLs on the legacy entry.
-const supported = new Set(['vehicle', 'weather', 'quality', 'hour', 'renderer', 'fps']);
-export function chooseGame(params, gpu, mobile) {
-  const renderer = params.get('renderer');
-  if (!gpu || params.has('test') || renderer === 'three' || renderer === 'webgl') return false;
-  if (renderer === 'babylon') return true;
-  return (
-    !mobile &&
-    !renderer &&
-    [...params.keys()].every((key) => supported.has(key)) &&
-    (!params.has('quality') || ['high', 'ultra'].includes(params.get('quality'))) &&
-    (!params.has('weather') || ['clear', 'cloudy', 'wet', 'rain'].includes(params.get('weather')))
-  );
+// Reloading on a different backend gives Babylon a fresh canvas. A canvas
+// that has already accepted a WebGPU context cannot switch to WebGL.
+export function gameURL(current, gpu) {
+  const url = new URL(current);
+  url.pathname = new URL('./play.html', url).pathname;
+  const forced = ['webgl', 'three'].includes(url.searchParams.get('renderer'));
+  if (forced || !gpu) url.searchParams.set('renderer', 'webgl');
+  else url.searchParams.delete('renderer');
+  return url.href;
 }
 
-export function gameURL(current, babylon) {
-  const next = new URL(babylon ? './play.html' : './', current);
-  next.search = current.search;
-  if (babylon) next.searchParams.delete('renderer');
-  else next.searchParams.set('renderer', 'three');
-  return next.href;
+export async function boot(current, gpu, load, redirect, fail) {
+  const useGPU = !!gpu && !['webgl', 'three'].includes(new URL(current).searchParams.get('renderer'));
+  try {
+    const game = await load();
+    await game.startGame(!useGPU);
+  } catch (error) {
+    if (useGPU) {
+      console.warn('WebGPU startup failed', error);
+      return redirect(gameURL(current, false));
+    }
+    fail(error);
+  }
 }
 
 if (typeof document !== 'undefined') {
-  const legacy = document.querySelector('script[data-legacy]');
-  if (legacy) {
-    const mobile = matchMedia('(pointer: coarse)').matches;
-    if (chooseGame(new URLSearchParams(location.search), navigator.gpu, mobile)) {
-      location.replace(gameURL(location, true));
-    } else {
+  const entry = document.querySelector('script[data-legacy]');
+  if (entry) {
+    const params = new URLSearchParams(location.search);
+    // Local regression builds also contain the historical camera harness.
+    if (params.has('test') || location.pathname.endsWith('/escena.html') || params.has('riveraLab')) {
       const script = document.createElement('script');
-      script.src = legacy.dataset.legacy;
+      script.src = entry.dataset.legacy;
       document.body.append(script);
-    }
+    } else location.replace(gameURL(location.href, navigator.gpu));
   }
 }

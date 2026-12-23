@@ -1,4 +1,4 @@
-name: Rivera · Babylon WebGPU y Three WebGL
+name: Buceo · Babylon WebGPU and WebGL 2
 on:
   pull_request:
     paths:

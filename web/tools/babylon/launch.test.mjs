@@ -1,19 +1,42 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseGame, gameURL } from '../../public/launch.mjs';
-
-test('desktop uses WebGPU and explicit fallback cannot loop on Pages', () => {
-  const origin = new URL('https://example.org/montevideo-drive/?quality=ultra&weather=wet');
-  assert.ok(chooseGame(origin.searchParams, true, false));
-  assert.ok(!chooseGame(origin.searchParams, false, false));
-  assert.ok(!chooseGame(origin.searchParams, true, true));
-  const play = new URL(gameURL(origin, true));
+import { boot, gameURL } from '../../public/launch.mjs';
+const root = 'https://example.org/montevideo-drive/?quality=ultra&weather=wet&hour=20#camera';
+test('the game preserves Pages subpaths and bookmarks on both Babylon backends', () => {
+  const play = new URL(gameURL(root, true));
   assert.equal(play.pathname, '/montevideo-drive/play.html');
-  const fallback = new URL(gameURL(play, false));
-  assert.equal(fallback.pathname, '/montevideo-drive/');
-  assert.equal(fallback.searchParams.get('weather'), 'wet');
-  assert.ok(!chooseGame(fallback.searchParams, true, false));
-  assert.ok(chooseGame(new URLSearchParams('weather=cloudy'), true, false));
-  for (const query of ['test=1', 'riveraLab=all', 'renderer=three', 'quality=low', 'weather=unknown'])
-    assert.ok(!chooseGame(new URLSearchParams(query), true, false));
+  assert.equal(play.searchParams.get('weather'), 'wet');
+  assert.equal(play.hash, '#camera');
+  assert.ok(!play.searchParams.has('renderer'));
+  for (const renderer of ['webgl', 'three']) {
+    play.searchParams.set('renderer', renderer);
+    assert.equal(gameURL(play, true), gameURL(root, false));
+  }
+});
+test('missing WebGPU and failed startup each choose WebGL 2 at most once', async () => {
+  for (const [gpu, ok, sequence] of [
+    [true, true, [false]],
+    [true, false, [false, true]],
+    [false, false, [true]],
+    [false, true, [true]],
+  ]) {
+    const seen = [],
+      errors = [];
+    const visit = (url) =>
+      boot(
+        url,
+        gpu,
+        async () => ({
+          startGame(gl) {
+            seen.push(gl);
+            if (!ok) throw Error('startup');
+          },
+        }),
+        visit,
+        (e) => errors.push(e)
+      );
+    await visit(gameURL(root, gpu));
+    assert.deepEqual(seen, sequence);
+    assert.equal(errors.length, +!ok);
+  }
 });
