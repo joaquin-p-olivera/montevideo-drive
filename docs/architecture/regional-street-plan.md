@@ -134,3 +134,6 @@ unspecific transverse paint and 93 were inconclusive. Both reviewed Buceo
 zebras conflicted with the road footprint. These are candidate counts,
 not precision estimates. Check the orthophoto and independent street-level
 views before using paint or sign geometry in production.
+
+For resumable city-scale collection and geometry exports, see the
+[cumulative road inspection workflow](regional-road-campaign.md).
