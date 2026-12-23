@@ -1,6 +1,6 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import { busModel, urbanBus } from '../src/urban-bus.js';
 import { carMaterials } from '../src/cars.js';
 
@@ -13,7 +13,7 @@ for (const near of [true, false])
       const g = mesh.geometry;
       triangles += ((g.index?.count ?? g.attributes.position.count) / 3) * (mesh.count ?? 1);
       assert.equal(g.attributes.color.count, g.attributes.position.count);
-      const normal = new THREE.Vector3();
+      const normal = new Geo.Point();
       for (let i = 0; i < g.attributes.normal.count; i++) {
         assert.ok(Math.abs(normal.fromBufferAttribute(g.attributes.normal, i).lengthSq() - 1) < 1e-5);
       }
@@ -26,7 +26,7 @@ for (const near of [true, false])
     const p = model.getObjectByName('bus-glass').geometry.attributes.position;
     const front = [];
     for (let i = 0; i < p.count; i++) {
-      if (p.getX(i) > 5.6) front.push(new THREE.Vector3().fromBufferAttribute(p, i));
+      if (p.getX(i) > 5.6) front.push(new Geo.Point().fromBufferAttribute(p, i));
     }
     const band = (y) => front.filter((v) => Math.abs(v.y - y) < 0.001).map((v) => v.x);
     const bottom = band(1.19),
@@ -64,13 +64,13 @@ test('Rolling bus tyres follow the same contact patch on both sides of the LOD s
     const revision = wheels.instanceMatrix.version;
     bus.userData.roll(d);
     assert.equal(wheels.instanceMatrix.version, revision);
-    const transform = new THREE.Matrix4();
+    const transform = new Geo.Pose();
     for (let i = 0; i < 4; i++) {
       wheels.getMatrixAt(i, transform);
-      const center = new THREE.Vector3().setFromMatrixPosition(transform);
+      const center = new Geo.Point().setFromMatrixPosition(transform);
       assert.ok(Math.abs(Math.abs(center.x) - patch.getX(i)) < 1e-5);
       assert.ok(Math.abs(Math.abs(center.z) - patch.getY(i)) < 1e-5);
-      const marker = new THREE.Vector3(0, -0.48, 0).applyMatrix4(transform);
+      const marker = new Geo.Point(0, -0.48, 0).applyMatrix4(transform);
       assert.ok(Math.abs(marker.x - center.x + 0.48) < 1e-5);
       assert.ok(Math.abs(marker.y - 0.48) < 1e-5);
     }

@@ -1,6 +1,6 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene, Box3, Vector3 } from 'three';
 import { createTaxiPassenger } from '../src/taxi-passenger.mjs';
 
 const pickup = { x: 10, y: 20, heading: 0, curb: { x: 9.4, y: 17 } };
@@ -12,7 +12,7 @@ const ground = {
   roadAt: (x, y) => (ground.sidewalkAt(x, y) == null ? 2 : undefined),
 };
 function setup() {
-  const scene = new Scene();
+  const scene = new Geo.Assembly();
   const car = { pos: { x: 10.3, y: 19.8 }, heading: 0, vehicleShape: { half: 2.3, width: 0.89 } };
   const npc = createTaxiPassenger({ scene, ground, car });
   const get = (name) => scene.getObjectByName(name);
@@ -32,7 +32,7 @@ test('a waiting passenger stands on the pavement, waves and has a pickup bay on 
   const person = tick('pickup');
   assert.deepEqual(person.position.toArray(), [9.4, 2.15, -17]);
   const hand = get('right-forearm');
-  const tip = () => new Vector3(0, -0.35, 0).applyMatrix4(hand.matrixWorld);
+  const tip = () => new Geo.Point(0, -0.35, 0).applyMatrix4(hand.matrixWorld);
   const raised = tip();
   assert.ok(raised.y > person.position.y + 1.7);
   for (let i = 0; i < 160; i++) tick('pickup');
@@ -40,7 +40,7 @@ test('a waiting passenger stands on the pavement, waves and has a pickup bay on 
   const marker = get('taxi-stop');
   assert.ok(marker.visible && get('taxi-pickup').visible && !get('taxi-dropoff').visible);
   const bay = marker.children.find((o) => o.isMesh);
-  const bounds = new Box3().setFromObject(bay).getCenter(new Vector3());
+  const bounds = new Geo.Bounds().setFromObject(bay).getCenter(new Geo.Point());
   close(bounds.x, pickup.x);
   close(bounds.y, 2.045);
   close(bounds.z, -pickup.y);
@@ -61,7 +61,7 @@ test('boarding follows the stopped taxi, articulates the legs, ducks and disappe
   assert.equal(get('taxi-stop').visible, false);
   for (let i = 100; i <= 150; i++) tick('boarding', i / 150);
   assert.ok(get('hips').position.y < 0.6);
-  assert.ok(new Box3().setFromObject(person, true).max.y < 2 + 1.4);
+  assert.ok(new Geo.Bounds().setFromObject(person, true).max.y < 2 + 1.4);
   assert.ok(Math.abs(-person.position.z - car.pos.y) < car.vehicleShape.width);
   tick('ride');
   assert.ok(!person.visible && get('taxi-stop').visible && get('taxi-dropoff').visible);

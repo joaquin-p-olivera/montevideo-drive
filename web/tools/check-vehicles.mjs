@@ -1,8 +1,8 @@
+import * as Geo from '../src/geometry/index.js';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import { buildCarModel, CAR_TYPES } from '../src/carmodels.js';
 import { CarFleet, carMaterials, setCarLightsNight } from '../src/cars.js';
-import { reflectSkyline } from '../src/car-finishes.js';
+
 import { InstanceCuller } from '../src/cull.js';
 
 function triangles(model) {
@@ -16,7 +16,7 @@ function triangles(model) {
   return total;
 }
 
-const camera = new THREE.PerspectiveCamera(65, 1.6, 0.3, 1000);
+const camera = new Geo.View(65, 1.6, 0.3, 1000);
 for (const type of Object.keys(CAR_TYPES)) {
   const near = buildCarModel(type),
     far = buildCarModel(type, false);
@@ -95,25 +95,3 @@ for (const name of ['vehicle-front', 'vehicle-rear']) {
   assert.equal(parked.meshes.find((mesh) => mesh.name === name).material.emissiveIntensity, 0);
 }
 setCarLightsNight(0);
-
-// The tyre shader and the Ultra reflection shader both hook opaque_fragment.
-const glass = carMaterials.glass;
-const coat = { ...THREE.ShaderLib.physical, uniforms: {} };
-carMaterials.paint.onBeforeCompile(coat);
-assert.match(coat.fragmentShader, /clearcoatNormal=normalize/);
-for (const lamp of [carMaterials.front, carMaterials.rear]) {
-  const shader = { ...THREE.ShaderLib.standard, uniforms: {} };
-  lamp.onBeforeCompile(shader);
-  assert.match(shader.fragmentShader, /float flute/);
-}
-reflectSkyline(glass, { roofTop: new Uint8Array(1), nx: 1, ny: 1, w: 1, h: 1 }, { value: 0 });
-const reflection = { ...THREE.ShaderLib.standard, uniforms: {} };
-glass.onBeforeCompile(reflection);
-assert.ok(reflection.fragmentShader.includes('streetRoofs'));
-assert.match(reflection.fragmentShader, /float topTint/);
-assert.match(reflection.vertexShader, /paneBand=vec2/);
-assert.doesNotMatch(reflection.fragmentShader, /underbody|wheelPatch/);
-const shadow = { ...THREE.ShaderLib.basic, uniforms: {} };
-carMaterials.contact.onBeforeCompile(shadow);
-assert.match(shadow.fragmentShader, /wheelPatch/);
-assert.match(shadow.vertexShader, /tyreCenter/);

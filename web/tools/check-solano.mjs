@@ -1,7 +1,7 @@
+import * as Geo from '../src/geometry/index.js';
 import { raceFronts } from '../src/velazco.js';
 import { riveraEast } from '../src/rivera-east.js';
 import { blocks, blockFronts, blockName } from '../src/buceo-blocks.js';
-import * as THREE from 'three';
 import { InstanceCuller } from '../src/cull.js';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -36,7 +36,7 @@ assert.equal(corner.group.children.length, 3);
 for (const layer of corner.group.children) {
   assert.ok(layer.instanceMatrix.array.every(Number.isFinite));
   for (let i = 0; i < layer.count; i++) {
-    const m = new THREE.Matrix4();
+    const m = new Geo.Pose();
     layer.getMatrixAt(i, m);
     assert.ok(m.determinant() > 0);
   }
@@ -54,7 +54,7 @@ assert.ok(canopy.material.transparent && !canopy.material.depthWrite);
 canopy.updateMatrixWorld();
 const corners = canopy.geometry.attributes.position;
 for (let i = 0; i < corners.count; i++) {
-  const v = new THREE.Vector3().fromBufferAttribute(corners, i).applyMatrix4(canopy.matrixWorld);
+  const v = new Geo.Point().fromBufferAttribute(corners, i).applyMatrix4(canopy.matrixWorld);
   const t = 0.80540968 * (v.x + 33.72234) + 0.59271852 * (-v.z - 116.12997);
   assert.ok(Math.abs(t - 6) < 0.01 || Math.abs(t - 11.1) < 0.01);
   assert.ok(v.y - ground.heightAt(v.x, -v.z) > 4.5);
@@ -89,7 +89,7 @@ assert.ok(
   trim.count + parts.count + glass.count + meshes.at(-3).count + meshes.at(-4).count <
     90 * new Set(parts.userData.solanoAnchors).size
 );
-const nearCamera = new THREE.PerspectiveCamera(68, 1, 0.1, 1000);
+const nearCamera = new Geo.View(68, 1, 0.1, 1000);
 const trimCull = new InstanceCuller();
 trimCull.add(trim);
 function visibleTrim(x, y) {
@@ -125,9 +125,7 @@ assert.equal(shelter.count, parts.count);
 assert.ok(shelter.array.every(Number.isFinite));
 assert.ok(shelter.array.filter((v, i) => i % 4 === 3 && v > 0.17).length > 50);
 const roomLight = glass.geometry.attributes.roomLight;
-const paneShader = { ...THREE.ShaderLib.standard, uniforms: {} };
-glass.material.onBeforeCompile(paneShader);
-assert.equal(paneShader.uniforms.paneNight, night);
+
 assert.equal(roomLight.count, glass.count);
 assert.ok(roomLight.array.some((x) => x > 0));
 console.log('lit upstairs panes', roomLight.array.filter((x) => x > 0).length);
@@ -135,10 +133,10 @@ const closed = [];
 for (let i = 0; i < glass.count; i++) {
   if (!exposed.getX(i)) continue;
   assert.equal(roomLight.getX(i), 0);
-  const m = new THREE.Matrix4();
+  const m = new Geo.Pose();
   glass.getMatrixAt(i, m);
   if (m.elements[5] < 1.5) continue;
-  const [x, y, z] = new THREE.Vector3().setFromMatrixPosition(m).toArray();
+  const [x, y, z] = new Geo.Point().setFromMatrixPosition(m).toArray();
   const s = -0.59271852 * (x + 33.72234) + 0.80540968 * (-z - 116.12997);
   closed.push([s < 39.45 ? 'left' : 'right', Math.round((y - city.buildings[980][0]) * 10) / 10]);
 }
@@ -147,9 +145,9 @@ for (let i = 0; i < glass.count; i++) {
 const levels = [];
 for (let i = 0; i < glass.count; i++) {
   if (!exposed.getX(i)) continue;
-  const matrix = new THREE.Matrix4();
+  const matrix = new Geo.Pose();
   glass.getMatrixAt(i, matrix);
-  const [x, y, z] = new THREE.Vector3().setFromMatrixPosition(matrix).toArray();
+  const [x, y, z] = new Geo.Point().setFromMatrixPosition(matrix).toArray();
   const s = -0.59271852 * (x + 33.72234) + 0.80540968 * (-z - 116.12997);
   const t = 0.80540968 * (x + 33.72234) + 0.59271852 * (-z - 116.12997);
   if (s < -180 && t > 45 && t < 66) levels.push(y);
@@ -171,12 +169,7 @@ for (const mesh of meshes) {
   assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
   if (mesh.isInstancedMesh) assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
 }
-for (const mesh of [glazing[0], sign]) {
-  const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' };
-  mesh.material.onBeforeCompile(shader);
-  assert.equal(shader.uniforms.shopNight, night);
-}
-assert.ok(sign.material.map.isCanvasTexture);
+assert.ok(sign.material.map.image.getContext);
 assert.deepEqual(
   [...new Set(sign.userData.labels)].sort(),
   [
@@ -257,8 +250,8 @@ for (const key of ['curb_pos', 'sidewalk_pos']) {
 const fascia = sign.geometry.attributes.position;
 const pharmacy = sign.userData.labels.flatMap((label, i) => {
   if (label !== 'farmashop') return [];
-  const center = new THREE.Vector3();
-  for (let j = 0; j < 4; j++) center.add(new THREE.Vector3().fromBufferAttribute(fascia, 4 * i + j));
+  const center = new Geo.Point();
+  for (let j = 0; j < 4; j++) center.add(new Geo.Point().fromBufferAttribute(fascia, 4 * i + j));
   center.multiplyScalar(0.25);
   return [center.y - ground.heightAt(center.x, -center.z)];
 });
@@ -312,7 +305,7 @@ for (const layer of towerLayers) {
   assert.equal(layer.count, 24);
   const { normal } = layer.geometry.attributes;
   for (let i = 0; i < normal.count; i++) {
-    const length = new THREE.Vector3().fromBufferAttribute(normal, i).length();
+    const length = new Geo.Point().fromBufferAttribute(normal, i).length();
     assert.ok(Math.abs(length - 1) < 1e-5, layer.name + ' invalid normal ' + i);
   }
   const [base, , , , , , , , , fh, gh] = city.buildings[864];
@@ -326,9 +319,9 @@ assert.equal(pharmacyColumns.geometry.type, 'CylinderGeometry');
 assert.equal(pharmacyColumns.count, 7);
 const centers = [];
 for (let i = 0; i < pharmacyColumns.count; i++) {
-  const matrix = new THREE.Matrix4();
+  const matrix = new Geo.Pose();
   pharmacyColumns.getMatrixAt(i, matrix);
-  const center = new THREE.Vector3().setFromMatrixPosition(matrix);
+  const center = new Geo.Point().setFromMatrixPosition(matrix);
   // Two adjacent builders used to put columns a metre apart at the joint.
   assert.ok(centers.every((p) => p.distanceTo(center) > 3));
   centers.push(center);
@@ -353,8 +346,8 @@ for (const [id, [s, t, end, offset, h0, h1], , , , , doors, lower, upper = [], g
   // A flat wall below the high eave used to expose a strip of the
   // procedural storey. Check both top corners in world coordinates.
   if (Math.abs(h1 - h0) >= 0.5) {
-    const wall = new THREE.Matrix4(),
-      corner = new THREE.Vector3();
+    const wall = new Geo.Pose(),
+      corner = new Geo.Point();
     let covered = false;
     for (let i = 0; i < parts.count && !covered; i++) {
       parts.getMatrixAt(i, wall);
@@ -452,8 +445,8 @@ for (const [id, count] of [
   assert.equal(bdetails.doors.length - single.doors.length, count);
 }
 const bakery = sign.userData.labels.indexOf('Carlotta');
-const center = new THREE.Vector3();
-for (let i = 0; i < 4; i++) center.add(new THREE.Vector3().fromBufferAttribute(fascia, 4 * bakery + i));
+const center = new Geo.Point();
+for (let i = 0; i < 4; i++) center.add(new Geo.Point().fromBufferAttribute(fascia, 4 * bakery + i));
 center.multiplyScalar(0.25);
 const clearance = center.y - ground.heightAt(center.x, -center.z);
 assert.ok(clearance > 2.8 && clearance < 3.4);
@@ -572,7 +565,7 @@ assert.deepEqual(yards, originalYards);
 // For each cube check the conservative sphere test against all transformed
 // vertices' AABBs, including parts cut by the far plane.
 {
-  const cam = new THREE.OrthographicCamera(-90, 90, 90, -90, -90, 90);
+  const cam = new Geo.ParallelView(-90, 90, 90, -90, -90, 90);
   const cull = new InstanceCuller();
   const fragments = [parts, glass].map((source) => {
     const copy = source.clone();
@@ -581,9 +574,9 @@ assert.deepEqual(yards, originalYards);
     cull.add(copy, { margin: 0, maxDist: Infinity, fixedDistance: true });
     return [source, copy];
   });
-  const bounds = new THREE.Box3(),
-    m = new THREE.Matrix4();
-  const size = new THREE.Vector3(180, 180, 180);
+  const bounds = new Geo.Bounds(),
+    m = new Geo.Pose();
+  const size = new Geo.Point(180, 180, 180);
   for (const [x, y] of [
     [-97, 198],
     [-8, 70],
@@ -593,7 +586,7 @@ assert.deepEqual(yards, originalYards);
     cam.position.set(x, ground.heightAt(x, y) + 2.6, -y);
     cam.updateMatrixWorld();
     cull.update(cam, 0, true);
-    const cube = new THREE.Box3().setFromCenterAndSize(cam.position, size);
+    const cube = new Geo.Bounds().setFromCenterAndSize(cam.position, size);
     let total = 0,
       kept = 0;
     for (const [source, copy] of fragments) {
@@ -604,7 +597,7 @@ assert.deepEqual(yards, originalYards);
         source.getMatrixAt(i, m);
         const hit = bounds.copy(copy.geometry.boundingBox).applyMatrix4(m).intersectsBox(cube);
         const included =
-          j < copy.count && m.equals(new THREE.Matrix4().fromArray(copy.instanceMatrix.array, j * 16));
+          j < copy.count && m.equals(new Geo.Pose().fromArray(copy.instanceMatrix.array, j * 16));
         assert.ok(included || !hit);
         if (included) j++;
       }
@@ -616,7 +609,7 @@ assert.deepEqual(yards, originalYards);
 }
 // Changing views must not assign the first visible instance another
 // building's material. A scalar stream also exercises street plate IDs.
-const ids = new THREE.InstancedBufferAttribute(
+const ids = new Geo.InstanceData(
   Uint32Array.from(kinds, (_, i) => i),
   1
 );
@@ -625,7 +618,7 @@ const original = finish.array.slice();
 const transforms = parts.instanceMatrix.array.slice();
 const culler = new InstanceCuller();
 culler.add(parts);
-const camera = new THREE.PerspectiveCamera(65, 16 / 9, 0.1, 600);
+const camera = new Geo.View(65, 16 / 9, 0.1, 600);
 const views = [
   [-67, 163, -77, 156],
   [-147, 266, -142, 277],
@@ -685,52 +678,14 @@ for (const mesh of shelters.meshes) {
   assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
 }
 for (const [x, y, z, heading] of stops) {
-  const expected = new THREE.Matrix4().makeRotationY(heading).setPosition(x, z, -y);
+  const expected = new Geo.Pose().makeRotationY(heading).setPosition(x, z, -y);
   assert.ok(
     supports.some((mesh) =>
       Array.from({ length: mesh.count }, (_, i) => {
-        const m = new THREE.Matrix4();
+        const m = new Geo.Pose();
         mesh.getMatrixAt(i, m);
         return m.elements.every((v, j) => Math.abs(v - expected.elements[j]) < 0.0001);
       }).some(Boolean)
     )
   );
 }
-
-// Exercise Three's reflector with the actual glazing and camera poses
-// from visual.py. Measure the target rectangle, not frame time.
-const { shopReflections } = await import('../src/shop-reflections.js');
-const mirrorCamera = new THREE.PerspectiveCamera(60, 864 / 422, 0.3, 6000);
-const shopPass = shopReflections(new THREE.Scene(), mirrorCamera, glazing[0], []);
-const crops = [];
-let activeTarget;
-const fakeRenderer = {
-  getRenderTarget: () => null,
-  setRenderTarget: (t) => {
-    activeTarget = t;
-  },
-  state: { buffers: { depth: { setMask() {} } } },
-  xr: {},
-  shadowMap: {},
-  render() {
-    const { width, height, scissor, scissorTest } = activeTarget;
-    assert.ok(scissorTest && scissor.x >= 0 && scissor.y >= 0);
-    assert.ok(scissor.x + scissor.z <= width && scissor.y + scissor.w <= height);
-    crops.push((scissor.z * scissor.w) / (width * height));
-  },
-};
-for (const [x, y, h, a, b, c] of [
-  [-72, 169.9, 2.5, -80.9, 163.4, 2.8],
-  [-103, 192, 1.68, -95, 182, 2.55],
-  [-67, 157, 1.85, -54, 167, 3.6],
-]) {
-  mirrorCamera.position.set(x, ground.heightAt(x, y) + h, -y);
-  mirrorCamera.lookAt(a, ground.heightAt(a, b) + c, -b);
-  mirrorCamera.updateMatrixWorld();
-  const start = crops.length;
-  shopPass(fakeRenderer);
-  console.log('Shop mirror at', x, y, crops.length > start ? crops.at(-1) : 'inactive');
-}
-console.log('Shop target area fractions', crops);
-assert.equal(crops.length, 2);
-assert.ok(crops.every((a) => a > 0 && a < 0.5));

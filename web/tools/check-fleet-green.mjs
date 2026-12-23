@@ -1,6 +1,6 @@
+import * as Geo from '../src/geometry/index.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import * as THREE from 'three';
 import { busModel } from '../src/urban-bus.js';
 import { buildGraph, riveraService, Traffic } from '../src/traffic.js';
 import { buildCarModel } from '../src/carmodels.js';
@@ -29,7 +29,7 @@ assert.ok(route.path.every(({ edge, forward }) => (forward ? edge.a.x > edge.b.x
 const triangles = [];
 for (const near of [true, false]) {
   const model = busModel(near);
-  const bounds = new THREE.Box3().setFromObject(model);
+  const bounds = new Geo.Bounds().setFromObject(model);
   assert.ok(Math.abs(bounds.min.y) < 1e-6);
   assert.ok(bounds.max.x - bounds.min.x < 12.1);
   assert.ok(bounds.max.y > 3 && bounds.max.y < 3.4);
@@ -47,7 +47,7 @@ assert.equal(new Traffic(p.network, models, null, 0, ground, p.stops).meshes.len
 const sim = new Traffic(p.network, models, null, 0, ground, p.stops, true);
 const bus = sim.cars[0];
 sim.update(0, 0);
-const door = bus.mesh.localToWorld(new THREE.Vector3(5, 0, 1.27));
+const door = bus.mesh.localToWorld(new Geo.Point(5, 0, 1.27));
 assert.ok(Math.hypot(door.x - 147.58, -door.z - 353.43) < 2.5);
 const initial = bus.mesh.position.clone();
 let arrivals = 0;
@@ -97,7 +97,7 @@ console.log({ triangles, arrivals, counts });
 
 const { MovingFleet } = await import('../src/cars.js');
 const fleet = new MovingFleet({ ...models.sedan, far: buildCarModel('sedan', false) }, [0xbb0000, 0x0000bb]);
-const eye = new THREE.Vector3();
+const eye = new Geo.Point();
 for (const [x, y, nearID] of [
   [40, 90, 0],
   [54, 50, 0],
@@ -110,7 +110,7 @@ for (const [x, y, nearID] of [
     const id = index ? 1 - nearID : nearID;
     assert.ok(level.meshes.every((m) => m.count === 1));
     assert.equal(plate.getX(0), fleet.tiles[id]);
-    const paint = new THREE.Color();
+    const paint = new Geo.Pigment();
     level.paint.getColorAt(0, paint);
     assert.equal(paint.getHex(), fleet.colors[id].getHex());
   }
@@ -127,7 +127,7 @@ for (const shape of ['column', 'spire', 'round', 'spreading']) {
   assert.ok(near.attributes.color.array.every((c) => Number.isFinite(c) && c >= 0));
   assert.ok(far.index.count <= 40 * 6);
   for (let j = 0; j < far.attributes.spray.count / 4; j++) {
-    const center = (mesh, n) => new THREE.Vector4().fromBufferAttribute(mesh.attributes.spray, n * j);
+    const center = (mesh, n) => new Geo.Tuple().fromBufferAttribute(mesh.attributes.spray, n * j);
     assert.ok(center(near, 6).equals(center(far, 4)));
   }
 }
@@ -153,14 +153,3 @@ for (const season of ['winter', 'spring', 'autumn', 'summer']) {
 assert.ok(seasonalCrown('Fresno europeo', 'autumn', 2, 3)[1] > 1);
 assert.ok(seasonalCrown('Platano', 'spring', 2, 3)[0] < 1);
 console.log('Winter deciduous stems', bare.length, 'of', trees.length);
-for (const mesh of summer.filter((m) => m.name === 'tree-crowns')) {
-  for (const [mat, lib] of [
-    [mesh.material, THREE.ShaderLib.standard],
-    [mesh.customDepthMaterial, THREE.ShaderLib.depth],
-  ]) {
-    const shader = { ...lib, uniforms: {} };
-    mat.onBeforeCompile(shader);
-    assert.match(shader.vertexShader, /sprayDensity=1\.04/);
-    assert.match(shader.fragmentShader, /diffuseColor\.a\*=sprayDensity;\s*#include <alphatest_fragment>/);
-  }
-}

@@ -1,6 +1,6 @@
+import * as Geo from '../src/geometry/index.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import * as THREE from 'three';
 import { Ground, loadCity } from '../src/data.js';
 import { streetIrradiance } from '../src/street-irradiance.js';
 
@@ -18,13 +18,13 @@ const g = {
 };
 const index = (x, z) => (z + 11) * nx + x + 15;
 const pixel = (field, x, z) => Array.from(field.map.image.data.slice(index(x, z) * 4, index(x, z) * 4 + 4));
-const dir = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
-const crown = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 1);
+const dir = (x, y, z) => new Geo.Point(x, y, z).normalize();
+const crown = new Geo.Batch(Geo.box(), new Geo.Finish(), 1);
 crown.name = 'tree-crowns';
-crown.setMatrixAt(0, new THREE.Matrix4().makeScale(4, 3, 4).setPosition(8, 6, -10));
+crown.setMatrixAt(0, new Geo.Pose().makeScale(4, 3, 4).setPosition(8, 6, -10));
 const far = crown.clone();
 far.userData.instanceLOD = { near: false };
-far.setMatrixAt(0, new THREE.Matrix4().makeTranslation(8, 4, 10));
+far.setMatrixAt(0, new Geo.Pose().makeTranslation(8, 4, 10));
 const grove = streetIrradiance(g, [crown, far]);
 grove.update(dir(0, 1, 0));
 const under = pixel(grove, 4, -5),
@@ -36,10 +36,10 @@ assert.deepEqual(pixel(grove, 4, -5), [0, 0, 0, under[3]]);
 assert.deepEqual(pixel(grove, 4, 5), [0, 0, 0, 0]);
 
 const oval = crown.clone();
-oval.setMatrixAt(0, new THREE.Matrix4().makeScale(5, 3, 3));
+oval.setMatrixAt(0, new Geo.Pose().makeScale(5, 3, 3));
 const shade = streetIrradiance(g, [oval]);
 assert.ok(pixel(shade, 2, 0)[3] > pixel(shade, 0, 2)[3]);
-oval.setMatrixAt(0, new THREE.Matrix4().makeRotationY(Math.PI / 2).scale(new THREE.Vector3(5, 3, 3)));
+oval.setMatrixAt(0, new Geo.Pose().makeRotationY(Math.PI / 2).scale(new Geo.Point(5, 3, 3)));
 assert.equal(pixel(streetIrradiance(g, [oval]), 0, 2)[3], pixel(shade, 2, 0)[3]);
 
 // Check all four sweep directions and an oblique sun over an isolated roof.

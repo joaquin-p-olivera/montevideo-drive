@@ -1,10 +1,9 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 import { setTimeout } from 'node:timers/promises';
-import { Scene } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createStream } from '../src/corridor/stream.mjs';
 import { CorridorGround } from '../src/corridor/ground.mjs';
 
@@ -23,7 +22,7 @@ async function settle(stream) {
 }
 
 function fixture(t, fetch = serve, overrides = {}) {
-  const scene = new Scene(),
+  const scene = new Geo.Assembly(),
     ground = new CorridorGround();
   const attached = new Map();
   t.mock.method(globalThis, 'fetch', fetch);
@@ -119,9 +118,9 @@ test('automatically decoded gzip, corrupt GLB and HTTP failures, then an explici
 
 test('aborted decode finishes off-scene and releases all geometry', async (t) => {
   const { stream, scene } = fixture(t, serve, { options: { radius: 0, maxConcurrent: 1 } });
-  const parse = GLTFLoader.prototype.parseAsync;
+  const parse = Geo.AssetReader.prototype.parseAsync;
   let disposed = false;
-  t.mock.method(GLTFLoader.prototype, 'parseAsync', async function (...args) {
+  t.mock.method(Geo.AssetReader.prototype, 'parseAsync', async function (...args) {
     const gltf = await parse.apply(this, args);
     gltf.scene.children[0].geometry.addEventListener('dispose', () => {
       disposed = true;

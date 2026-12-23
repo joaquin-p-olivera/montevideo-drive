@@ -1,6 +1,6 @@
+import * as Geo from '../src/geometry/index.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import * as THREE from 'three';
 import { cullTerrain, probeSurfaceCells, surfaceCells } from '../src/surface-cull.js';
 import { terrainLevels } from '../src/terrain-lod.js';
 
@@ -25,10 +25,10 @@ function fixture() {
       if (x + 1 === nx || z + 1 === ny || (x >= 16 && x < 25 && z >= 40 && z < 50)) continue;
       index.push(i, i + nx, i + 1, i + 1, i + nx, i + nx + 1);
     }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geometry.setAttribute('aCoast', new THREE.BufferAttribute(coast, 2, true));
-  geometry.setAttribute('aPaved', new THREE.BufferAttribute(paved, 1));
+  const geometry = new Geo.Streams();
+  geometry.setAttribute('position', new Geo.Attribute(pos, 3));
+  geometry.setAttribute('aCoast', new Geo.Attribute(coast, 2, true));
+  geometry.setAttribute('aPaved', new Geo.Attribute(paved, 1));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
   return { geometry, ground: { nx, flags } };
@@ -105,7 +105,7 @@ test('terrain LOD is opt-in and selects full detail again after a far pass', (t)
   });
   const { geometry, ground } = fixture();
   const source = geometry.index.count;
-  const eye = new THREE.PerspectiveCamera(100, 1, 0.1, 1000);
+  const eye = new Geo.View(100, 1, 0.1, 1000);
   eye.up.set(0, 0, -1);
   const draw = (mesh, height) => {
     eye.position.set(0, height, 0);
@@ -116,10 +116,10 @@ test('terrain LOD is opt-in and selects full detail again after a far pass', (t)
     return g.index.array.slice(g.drawRange.start, g.drawRange.start + g.drawRange.count);
   };
   globalThis.location = { search: '' };
-  const full = cullTerrain(new THREE.Mesh(geometry.clone()), ground);
+  const full = cullTerrain(new Geo.Part(geometry.clone()), ground);
   assert.equal(draw(full, 450).length, source);
   globalThis.location.search = '?terrainLod=1';
-  const mesh = cullTerrain(new THREE.Mesh(geometry), ground);
+  const mesh = cullTerrain(new Geo.Part(geometry), ground);
   const near = draw(mesh, 100);
   assert.equal(near.length, source);
   assert.deepEqual(near, draw(full, 100));

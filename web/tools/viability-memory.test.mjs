@@ -1,18 +1,30 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as T from 'three';
 import { sceneBudget } from '../src/viability/memory.mjs';
 
 test('a shared indexed mesh and interleaved storage count once, instances multiply triangles', () => {
-  const scene = new T.Scene();
-  const g = new T.BufferGeometry();
-  const data = new T.InterleavedBuffer(new Float32Array(20), 5);
-  g.setAttribute('position', new T.InterleavedBufferAttribute(data, 3, 0));
-  g.setAttribute('uv', new T.InterleavedBufferAttribute(data, 2, 3));
+  const scene = new Geo.Assembly();
+  const g = new Geo.Streams();
+  const data = { array: new Float32Array(20), stride: 5 };
+  g.setAttribute('position', {
+    data,
+    itemSize: 3,
+    offset: 0,
+    count: data.array.length / data.stride,
+    isInterleavedBufferAttribute: true,
+  });
+  g.setAttribute('uv', {
+    data,
+    itemSize: 2,
+    offset: 3,
+    count: data.array.length / data.stride,
+    isInterleavedBufferAttribute: true,
+  });
   g.setIndex([0, 1, 2, 2, 1, 3]);
-  const batch = new T.InstancedMesh(g, new T.MeshBasicMaterial(), 5);
+  const batch = new Geo.Batch(g, new Geo.Finish(), 5);
   batch.count = 3;
-  scene.add(new T.Mesh(g), batch);
+  scene.add(new Geo.Part(g), batch);
   assert.deepEqual(sceneBudget(scene), {
     geometryBytes: 80 + 12 + 5 * 64,
     textureBytes: 0,
@@ -28,13 +40,13 @@ test('a shared indexed mesh and interleaved storage count once, instances multip
 });
 
 test('shared texture in uniforms, multiple materials and background uses exact NPOT mip levels', () => {
-  const scene = new T.Scene();
-  const map = new T.Texture({ width: 7, height: 3 });
+  const scene = new Geo.Assembly();
+  const map = new Geo.Raster({ width: 7, height: 3 });
   scene.background = map;
-  const uniforms = { maps: { value: [map, new T.Texture()] } };
-  const mesh = new T.Mesh(new T.PlaneGeometry().toNonIndexed(), [
-    new T.MeshBasicMaterial({ map }),
-    new T.ShaderMaterial({ uniforms }),
+  const uniforms = { maps: { value: [map, new Geo.Raster()] } };
+  const mesh = new Geo.Part(Geo.quad().toNonIndexed(), [
+    new Geo.Finish({ map }),
+    new Geo.Finish({ uniforms }),
   ]);
   mesh.visible = false;
   scene.add(mesh);
@@ -48,18 +60,19 @@ test('shared texture in uniforms, multiple materials and background uses exact N
 });
 
 test('manual compressed mips, cube faces, and Buceo ortho dimensions', () => {
-  const scene = new T.Scene();
-  scene.background = new T.Texture({ width: 4096, height: 3724 });
+  const scene = new Geo.Assembly();
+  scene.background = new Geo.Raster({ width: 4096, height: 3724 });
   assert.equal(sceneBudget(scene).textureBytes, 81349916);
-  scene.background = new T.CompressedTexture(
-    [
+  scene.background = Object.assign(new Geo.Raster({ width: 8, height: 8 }), {
+    isCompressedTexture: true,
+    mipmaps: [
       { width: 8, height: 8 },
       { width: 4, height: 4 },
     ],
-    8,
-    8,
-    T.RGBA_S3TC_DXT5_Format
+  });
+  scene.environment = Object.assign(
+    new Geo.Raster(Array.from({ length: 6 }, () => ({ width: 2, height: 2 }))),
+    { isCubeTexture: true }
   );
-  scene.environment = new T.CubeTexture(Array.from({ length: 6 }, () => ({ width: 2, height: 2 })));
   assert.equal(sceneBudget(scene).textureBytes, (4 + 1) * 16 + 6 * (4 + 1) * 4);
 });

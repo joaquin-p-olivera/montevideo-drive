@@ -1,7 +1,8 @@
+import { MeshRay } from './mesh-ray.mjs';
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as THREE from 'three';
 import { buildCarModel, CAR_TYPES } from '../src/carmodels.js';
 import { buildParkedCars } from '../src/props.js';
 import { orientParked } from '../src/street-rules.js';
@@ -14,8 +15,8 @@ const models = Object.fromEntries(Object.keys(CAR_TYPES).map((type) => [type, bu
 test('distant cars preserve the roof, wheel contact, axle centres and both lamp faces', () => {
   for (const [type, model] of Object.entries(models)) {
     const { H, wb } = CAR_TYPES[type];
-    const parts = Object.values(model).map((g) => new THREE.Mesh(g));
-    const bounds = new THREE.Box3();
+    const parts = Object.values(model).map((g) => new Geo.Part(g));
+    const bounds = new Geo.Bounds();
     for (const mesh of parts) bounds.expandByObject(mesh);
     assert.ok(Math.abs(bounds.max.y - H) < 1e-5, type);
     assert.ok(Math.abs(bounds.min.y) < 1e-5, type);
@@ -33,11 +34,11 @@ test('distant cars preserve the roof, wheel contact, axle centres and both lamp 
       const vertices = lens.attributes.position;
       const visible = new Set();
       for (let i = 0; i < vertices.count; i += 3) {
-        const centre = new THREE.Vector3();
+        const centre = new Geo.Point();
         for (let j = i; j < i + 3; j++)
-          centre.addScaledVector(new THREE.Vector3().fromBufferAttribute(vertices, j), 1 / 3);
+          centre.addScaledVector(new Geo.Point().fromBufferAttribute(vertices, j), 1 / 3);
         centre.x += sign;
-        const ray = new THREE.Raycaster(centre, new THREE.Vector3(-sign, 0, 0));
+        const ray = new MeshRay(centre, new Geo.Point(-sign, 0, 0));
         assert.equal(ray.intersectObjects(parts)[0]?.object.geometry, lens, type);
         visible.add(Math.sign(centre.z));
       }

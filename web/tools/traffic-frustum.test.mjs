@@ -1,15 +1,15 @@
+import * as Geo from '../src/geometry/index.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import * as THREE from 'three';
 import { Traffic } from '../src/traffic.js';
 import { buildCarModel } from '../src/carmodels.js';
 import { decodeCity, Ground } from '../src/data.js';
 
 function clip(camera) {
   camera.updateMatrixWorld();
-  return new THREE.Frustum().setFromProjectionMatrix(
-    new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+  return new Geo.Volume().setFromProjectionMatrix(
+    new Geo.Pose().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
   );
 }
 
@@ -38,13 +38,13 @@ test('live vehicle batches keep separate visibility for mirrors, colour, normals
     false
   );
   const fleet = sim.fleets.get('sedan');
-  const eye = new THREE.Vector3(0, 1, 0);
-  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.3, 6000);
+  const eye = new Geo.Point(0, 1, 0);
+  const camera = new Geo.View(60, 16 / 9, 0.3, 6000);
   camera.position.copy(eye);
   const forward = clip(camera);
   camera.rotation.y = Math.PI;
   const mirror = clip(camera);
-  const light = new THREE.OrthographicCamera(-42, 42, 42, -42, 1, 800);
+  const light = new Geo.ParallelView(-42, 42, 42, -42, 1, 800);
   light.position.set(0, 300, 0);
   light.lookAt(0, 0, 0);
   const shadow = clip(light);
@@ -89,8 +89,8 @@ test('Solano in both directions skips offscreen traffic batches with no clipped 
     models[k].far = buildCarModel(type, false);
   }
   const sim = new Traffic(props.network, models, null, 12, ground, [], false);
-  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.3, 6000);
-  const pose = new THREE.Matrix4();
+  const camera = new Geo.View(60, 16 / 9, 0.3, 6000);
+  const pose = new Geo.Pose();
   let draws = 0,
     skipped = 0,
     triangles = 0,
@@ -118,7 +118,7 @@ test('Solano in both directions skips offscreen traffic batches with no clipped 
         // each rejected instance, even when their centres straddle the view.
         for (let i = 0; i < m.count; i++) {
           m.getMatrixAt(i, pose);
-          const p = new THREE.Vector3(),
+          const p = new Geo.Point(),
             pos = g.attributes.position;
           assert.ok(
             frustum.planes.some((plane) => {

@@ -1,6 +1,6 @@
+import * as Geo from '../src/geometry/index.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import * as THREE from 'three';
 import { buildBuildingDetails } from '../src/bdetails.js';
 import { decodeCity } from '../src/data.js';
 import { validateCuts, panelLevels, capAbove, batchRanges } from '../src/panels.js';
@@ -56,7 +56,7 @@ const meshes = doc.meshes[0].primitives.map((prim, i) => {
     next += r.count;
   }
   assert.equal(next * 3, idx.count);
-  return new THREE.Mesh(new THREE.BufferGeometry().setIndex(new THREE.BufferAttribute(indices, 1)));
+  return new Geo.Part(new Geo.Streams().setIndex(new Geo.Attribute(indices, 1)));
 });
 const copy = structuredClone(panels);
 batchRanges(copy, meshes);
@@ -76,7 +76,7 @@ assert.throws(
 );
 const update = panelLevels(panels, meshes, 84);
 function step(dx, level) {
-  update(first.center.clone().add(new THREE.Vector3(dx, 0, 0)));
+  update(first.center.clone().add(new Geo.Point(dx, 0, 0)));
   assert.equal(first.active, level);
   for (const [i, m] of meshes.entries()) {
     const expected = panels
@@ -94,10 +94,7 @@ for (const [d, l] of [
   [80, 'near'],
 ])
   step(d, l);
-assert.equal(
-  capAbove([new THREE.Vector3(), new THREE.Vector3(0, 5, 0), new THREE.Vector3(4, 5, 0)], 3).length,
-  4
-);
+assert.equal(capAbove([new Geo.Point(), new Geo.Point(0, 5, 0), new Geo.Point(4, 5, 0)], 3).length, 4);
 console.log('PBR', panels.length, 'fronts', walls.size, 'wall triangles', doors.size, 'entries');
 
 // Removing an entrance must not recolour unrelated doors elsewhere.

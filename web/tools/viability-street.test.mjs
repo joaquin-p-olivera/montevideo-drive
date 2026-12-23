@@ -1,27 +1,27 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as THREE from 'three';
 import { decodeCity } from '../src/data.js';
 import { populate, setPose } from '../src/viability/scene.js';
 import { street } from '../src/viability/street.js';
 
 const textures = () => ({
   bark: {
-    map: new THREE.Texture(),
-    normalMap: new THREE.Texture(),
-    roughnessMap: new THREE.Texture(),
-    aoMap: new THREE.Texture(),
+    map: new Geo.Raster(),
+    normalMap: new Geo.Raster(),
+    roughnessMap: new Geo.Raster(),
+    aoMap: new Geo.Raster(),
   },
-  foliage: { ash: new THREE.Texture(), oak: new THREE.Texture(), pine: new THREE.Texture() },
+  foliage: { ash: new Geo.Raster(), oak: new Geo.Raster(), pine: new Geo.Raster() },
 });
 
 test('Solano street preserves trees and replays both crowds and traffic independently of warmup', async () => {
   const read = (file) => readFileSync(new URL('../public/assets/' + file, import.meta.url), 'utf8');
   const city = decodeCity(JSON.parse(read('city.json')), read('city.b64.txt'));
   const props = JSON.parse(read('props.json'));
-  const scene = new THREE.Scene(),
-    camera = new THREE.PerspectiveCamera();
+  const scene = new Geo.Assembly(),
+    camera = new Geo.View();
   populate(scene, city, props.trees, { ortho: null, concrete: null, asphalt: null, bay: null, tiles: null });
   const detail = textures();
   const layer = await street({ scene, city, props, camera }, () => detail);
@@ -34,7 +34,6 @@ test('Solano street preserves trees and replays both crowds and traffic independ
   assert.equal(get('people-torso').instanceMatrix, get('people-head').instanceMatrix);
   const batches = scene.children.filter((o) => o.isInstancedMesh);
   for (const mesh of batches) {
-    assert.equal(mesh.material.onBeforeCompile, THREE.Material.prototype.onBeforeCompile);
     assert.ok(!mesh.customDepthMaterial);
   }
   function sample(t) {

@@ -1,7 +1,7 @@
+import * as Geo from '../src/geometry/index.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import * as THREE from 'three';
 import { buildCarModel, CAR_TYPES } from '../src/carmodels.js';
 import { InstanceCuller } from '../src/cull.js';
 import { decodeCity, Ground } from '../src/data.js';
@@ -11,19 +11,19 @@ import { orientParked } from '../src/street-rules.js';
 
 function clip(camera) {
   camera.updateMatrixWorld();
-  return new THREE.Frustum().setFromProjectionMatrix(
-    new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+  return new Geo.Volume().setFromProjectionMatrix(
+    new Geo.Pose().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
   );
 }
 
 test('shadow margin cars remain available to other cameras and vanish on repack', () => {
   const culler = new InstanceCuller();
-  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.3, 100);
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(4, 2, 2), new THREE.MeshStandardMaterial(), 2);
+  const camera = new Geo.View(60, 16 / 9, 0.3, 100);
+  const mesh = new Geo.Batch(Geo.box(4, 2, 2), new Geo.Finish(), 2);
   mesh.name = 'vehicle-body';
   mesh.userData.instanceLOD = { near: true, distance: 48 };
-  mesh.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, 0, 10));
-  mesh.setMatrixAt(1, new THREE.Matrix4().makeTranslation(0, 0, -50));
+  mesh.setMatrixAt(0, new Geo.Pose().makeTranslation(0, 0, 10));
+  mesh.setMatrixAt(1, new Geo.Pose().makeTranslation(0, 0, -50));
   culler.add(mesh);
   const front = clip(camera);
   culler.update(camera, 0, true);
@@ -61,9 +61,9 @@ test('parked cars on Solano skip only fully offscreen batches in both directions
   );
   const culler = new InstanceCuller();
   for (const mesh of meshes) culler.add(mesh);
-  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.3, 6000);
-  const pose = new THREE.Matrix4(),
-    point = new THREE.Vector3();
+  const camera = new Geo.View(60, 16 / 9, 0.3, 6000);
+  const pose = new Geo.Pose(),
+    point = new Geo.Point();
   let draws = 0,
     skipped = 0,
     triangles = 0,

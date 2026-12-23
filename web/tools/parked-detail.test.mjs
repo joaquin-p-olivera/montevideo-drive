@@ -1,7 +1,7 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildCarModel, CAR_TYPES } from '../src/carmodels.js';
 import { CarFleet, setCarLightsNight } from '../src/cars.js';
 import { optimizeParkedCars } from '../src/parked-detail.js';
@@ -24,7 +24,7 @@ test('parked indices reproduce every distant triangle and its shading attributes
     for (const part of Object.keys(model)) if (part !== 'far') assert.equal(copy[part], model[part]);
     assert.equal(copy.far.plate, far.plate);
     assert.equal(copy.far.rear, null);
-    const front = mergeGeometries([far.front, far.rear]);
+    const front = Geo.combine([far.front, far.rear]);
     for (const part of ['paint', 'glass', 'body', 'front']) {
       const expected = part === 'front' ? front : far[part];
       const expanded = copy.far[part].toNonIndexed();

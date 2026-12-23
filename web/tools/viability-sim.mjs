@@ -1,7 +1,7 @@
+import * as Geo from '../src/geometry/index.js';
 // Offline CPU replay on Buceo assets. No timers around rendering or asset loading.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PerspectiveCamera } from 'three';
 import { buildCarModel } from '../src/carmodels.js';
 import { decodeCity, Ground } from '../src/data.js';
 import { Pedestrians } from '../src/pedestrians.js';
@@ -17,7 +17,7 @@ const ground = new Ground(city);
 ground.roadAt = roadSampler(city.arrays);
 const sedan = buildCarModel('sedan');
 sedan.far = buildCarModel('sedan', false);
-const camera = new PerspectiveCamera(60, 16 / 9, 0.3, 6000);
+const camera = new Geo.View(60, 16 / 9, 0.3, 6000);
 const hz = 30,
   dt = 1 / hz,
   warmup = 6 * hz,

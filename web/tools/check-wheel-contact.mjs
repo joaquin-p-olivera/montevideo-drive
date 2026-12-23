@@ -1,6 +1,6 @@
+import * as Geo from '../src/geometry/index.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import * as THREE from 'three';
 import { roadSampler, wheelPose } from '../src/wheel-contact.js';
 import { loadCity, Ground } from '../src/data.js';
 import { buildParkedCars } from '../src/props.js';
@@ -17,7 +17,7 @@ for (const h of [0, 0.45, Math.PI, Math.PI / 2]) {
   const pose = wheelPose({ roadAt }, 0, 0, h);
   for (const x of [-1.3, 1.3])
     for (const z of [-0.72, 0.72]) {
-      const v = new THREE.Vector3(x, 0, z).applyEuler(new THREE.Euler(pose.roll, h, pose.pitch, 'YZX'));
+      const v = new Geo.Point(x, 0, z).applyEuler(new Geo.Angles(pose.roll, h, pose.pitch, 'YZX'));
       assert.ok(Math.abs(v.y + pose.z - plane(v.x, -v.z)) < 1e-5);
     }
 }
@@ -25,7 +25,7 @@ assert.equal(roadAt(8, 9), undefined);
 
 globalThis.fetch = async (path) => new Response(await readFile(new URL(path, import.meta.url)));
 globalThis.location = { search: '' };
-carMaterials.plate.map = new THREE.Texture();
+carMaterials.plate.map = new Geo.Raster();
 const city = await loadCity('../public/assets'),
   ground = new Ground(city);
 ground.roadAt = roadSampler(city.arrays);
@@ -41,15 +41,15 @@ for (const [i, m] of current.entries()) {
   if (m.name !== 'vehicle-contact') continue;
   const a = m.geometry.attributes.tyreCenter;
   for (let j = 0; j < m.count; j++) {
-    const prev = new THREE.Matrix4(),
-      now = new THREE.Matrix4();
+    const prev = new Geo.Pose(),
+      now = new Geo.Pose();
     old[i].getMatrixAt(j, prev);
     prev.elements[13] += 0.02;
     m.getMatrixAt(j, now);
     for (const x of [-a.getX(0), a.getX(0)])
       for (const z of [-a.getY(0), a.getY(0)]) {
         const errors = [prev, now].map((matrix) => {
-          const v = new THREE.Vector3(x, 0, z).applyMatrix4(matrix);
+          const v = new Geo.Point(x, 0, z).applyMatrix4(matrix);
           return Math.abs(ground.roadAt(v.x, -v.z) - v.y);
         });
         if (!errors.every(Number.isFinite)) {
@@ -81,13 +81,13 @@ const { RollingWheels } = await import('../src/rolling-wheels.js');
 for (const model of Object.values(models)) {
   const r = model.running.radius;
   const wheels = new RollingWheels(model, carMaterials.body, 1);
-  const matrix = new THREE.Matrix4();
-  const up = new THREE.Vector3(0, 1, 0);
+  const matrix = new Geo.Pose();
+  const up = new Geo.Point(0, 1, 0);
   const positions = [];
   wheels.place(0, (Math.PI * r) / 2, 0);
   for (let i = 0; i < 4; i++) {
     wheels.mesh.getMatrixAt(i, matrix);
-    positions.push(new THREE.Vector3().setFromMatrixPosition(matrix));
+    positions.push(new Geo.Point().setFromMatrixPosition(matrix));
     assert.ok(up.clone().transformDirection(matrix).x > 0.999);
     assert.ok(Math.abs(positions[i].y - r) < 1e-6);
     assert.ok(Math.abs(matrix.determinant() - 1) < 1e-6);
@@ -98,14 +98,14 @@ for (const model of Object.values(models)) {
     const dir = up.clone().transformDirection(matrix);
     assert.ok(dir.x < -0.95);
     assert.ok(Math.abs(dir.z - (i < 2 ? 0 : Math.sin(0.3))) < 1e-5);
-    assert.ok(new THREE.Vector3().setFromMatrixPosition(matrix).distanceTo(positions[i]) < 1e-6);
+    assert.ok(new Geo.Point().setFromMatrixPosition(matrix).distanceTo(positions[i]) < 1e-6);
   }
   assert.equal(
     model.body.attributes.position.count,
     model.running.chassis.attributes.position.count + model.running.wheel.attributes.position.count * 4
   );
   const fleet = new MovingFleet(model, [0xff0000, 0x00ff00]);
-  const eye = new THREE.Vector3();
+  const eye = new Geo.Point();
   for (const [x, y] of [
     [5, 70],
     [70, 5],

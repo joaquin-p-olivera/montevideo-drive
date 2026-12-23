@@ -1,6 +1,6 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { createDrive } from '../src/rapier-drive.mjs';
 import { carBlocked, resolveCarMove } from '../src/car-collision.mjs';
@@ -156,7 +156,7 @@ test('each selectable vehicle uses its own model dimensions and mass in both swe
 
 for (const pilot of ['JS', 'Rapier']) {
   test(`${pilot} player stops at a parked vehicle and can reverse out`, async () => {
-    const car = new Car(flat, new THREE.Scene());
+    const car = new Car(flat, new Geo.Assembly());
     if (pilot === 'Rapier') {
       await RAPIER.init();
       car.drive = createDrive(RAPIER, flat);

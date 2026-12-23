@@ -95,75 +95,20 @@ test('a cancelled render closes even an active timer query', () => {
   assert.equal(gl.deleted, 1);
 });
 
-function gpu() {
-  return {
-    isWebGPUBackend: true,
-    trackTimestamp: false,
-    frames: [],
-    device: { features: new Set(['timestamp-query']) },
-    getTimestampFrames() {
-      return this.frames;
-    },
-  };
-}
-
-test('WebGPU avoids overlapping readbacks and ignores stale Three.js fallback values', async () => {
-  const backend = gpu();
-  let complete,
-    resolveCount = 0;
-  const timer = gpuTime(
+test('WebGPU reads hardware frame timestamps in nanoseconds and disables capture', async () => {
+  const enabled = [];
+  const gpu = gpuTime(
     {
-      backend,
-      resolveTimestampsAsync(type) {
-        assert.equal(type, 'render');
-        assert.ok(backend.trackTimestamp);
-        resolveCount++;
-        return new Promise((resolve) => {
-          complete = resolve;
-        });
+      engine: {
+        getCaps: () => ({ timerQuery: true }),
+        captureGPUFrameTime: (v) => enabled.push(v),
+        getGPUFrameTimeCounter: () => ({ current: 2500000 }),
       },
     },
     'webgpu'
   );
-  timer.begin();
-  assert.ok(backend.trackTimestamp);
-  timer.end();
-  assert.equal(backend.trackTimestamp, false);
-  draw(timer, 5);
-  assert.equal(resolveCount, 1);
-  backend.frames = [1];
-  complete(4.25);
-  await new Promise((resolve) => setImmediate(resolve));
-  draw(timer, 5);
-  assert.equal(resolveCount, 2);
-  complete(4.25); // A failed mapping retains the old frame array and old duration.
-  assert.deepEqual(await timer.result(), {
-    method: 'webgpu-render-passes',
-    samples: 1,
-    meanMs: 4.25,
-    p95Ms: 4.25,
-  });
-  assert.equal(backend.trackTimestamp, false);
-});
-
-test('WebGPU failures and cancellation restore timestamp tracking', async () => {
-  for (const resolveTimestampsAsync of [
-    () => {
-      throw Error('lost');
-    },
-    async () => {
-      throw Error('unsupported');
-    },
-  ]) {
-    const backend = gpu();
-    const timer = gpuTime({ backend, resolveTimestampsAsync }, 'webgpu');
-    draw(timer);
-    assert.equal((await timer.result()).meanMs, null);
-    assert.equal(backend.trackTimestamp, false);
-  }
-  const backend = gpu();
-  const timer = gpuTime({ backend, resolveTimestampsAsync() {} }, 'webgpu');
-  timer.begin();
-  timer.dispose();
-  assert.equal(backend.trackTimestamp, false);
+  gpu.begin();
+  gpu.end();
+  assert.equal((await gpu.result()).meanMs, 2.5);
+  assert.equal(enabled.at(-1), false);
 });

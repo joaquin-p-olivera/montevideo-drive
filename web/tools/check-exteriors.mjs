@@ -123,7 +123,7 @@ assert.ok(hc.getX(12) > hc.getX(0));
 // The extra hardware must face outward on either side of an oblique street.
 const { Joinery } = await import('../src/joinery.js');
 const { SHUTTER } = await import('../src/exterior.js');
-const { Matrix4, Vector3 } = await import('three');
+const { Pose: Matrix4, Point: Vector3 } = await import('../src/geometry/index.js');
 for (const side of [-1, 1]) {
   const trim = new Joinery();
   trim.baseline(10, 12, 5, 0.8, 0.6, side);

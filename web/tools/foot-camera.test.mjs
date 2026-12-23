@@ -1,12 +1,12 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PerspectiveCamera, Vector3 } from 'three';
 import { FootCamera } from '../src/foot-camera.mjs';
 
 function scene() {
   const ground = { heightAt: () => 0, roofAt: () => 0 };
   const walker = { pos: { x: 10, y: 14, z: 0 }, speed: 0, grounded: true, heading: 0 };
-  const camera = new PerspectiveCamera(60, 16 / 9, 0.3, 6000);
+  const camera = new Geo.View(60, 16 / 9, 0.3, 6000);
   camera.position.set(-100, 40, 100);
   const rig = new FootCamera(ground);
   rig.reset(camera, walker);
@@ -41,9 +41,9 @@ for (const fps of [30, 60, 120]) {
     close(rig.pitch, 0.245);
     close(camera.position.x, 10);
     close(camera.position.z, -14 + 3.65 * 1.14 ** 2 * Math.cos(0.245));
-    close(camera.getWorldDirection(new Vector3()).z, -Math.cos(0.245));
+    close(camera.getWorldDirection(new Geo.Point()).z, -Math.cos(0.245));
     camera.updateMatrixWorld();
-    const focus = new Vector3(10, 1.14, -14).project(camera);
+    const focus = new Geo.Point(10, 1.14, -14).project(camera);
     close(focus.x, 0);
     close(focus.y, 0);
   });

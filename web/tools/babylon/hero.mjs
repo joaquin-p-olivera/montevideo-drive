@@ -1,8 +1,8 @@
+import { encodeVehicle } from '../coachwork/glb.mjs';
+import * as Geo from '../../src/geometry/index.js';
 // Original Montevideo Drive body kit, built on the project's full-size sedan
 // loft. Rebuild from web/ with node tools/babylon/hero.mjs. Y up, +X forward.
-import * as T from 'three';
 import { writeFile } from 'node:fs/promises';
-import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { shell } from '../coachwork/shell.mjs';
 import { Workshop, vec, steps, mix, sin, cos, PI, dark, seal, chrome, satin } from '../coachwork/mesh.mjs';
 import { CAR_TYPES } from '../../src/carmodels.js';
@@ -58,7 +58,7 @@ for (const s of [-1, 1]) {
         ]) {
           shop.add(
             'chrome',
-            new T.CylinderGeometry(r, r, 0.083, 32, 1)
+            Geo.cylinder(r, r, 0.083, 32, 1)
               .rotateZ(PI / 2)
               .scale(1, 0.042, 0.052)
               .translate(p.x - (r === 1 ? 0 : 0.002), p.y, p.z),
@@ -70,7 +70,9 @@ for (const s of [-1, 1]) {
         const p = face(-1, side * f, 0.053, 0.012);
         shop.add(
           'trim',
-          new T.BoxGeometry(0.15, 0.098, 0.014).rotateZ(0.18).translate(p.x + 0.05, p.y - 0.033, p.z),
+          Geo.box(0.15, 0.098, 0.014)
+            .rotateZ(0.18)
+            .translate(p.x + 0.05, p.y - 0.033, p.z),
           dark
         );
       }
@@ -107,8 +109,7 @@ for (const s of [-1, 1]) {
         lens('rear', 0xea1e24, 0.146 + i * 0.126, 0.221 + i * 0.126, 0.17, 0.408, 0.035);
     }
     const plate = face(s, 0, nose ? 0.438 : 0.453, nose ? 0.035 : 0.021);
-    if (side === 1)
-      shop.add('trim', new T.BoxGeometry(0.017, 0.148, 0.536).translate(plate.x, plate.y, 0), seal);
+    if (side === 1) shop.add('trim', Geo.box(0.017, 0.148, 0.536).translate(plate.x, plate.y, 0), seal);
   }
   // A shaped blade on the trunk and a lower splitter around the nose.
   const blade = (u, v) => {
@@ -185,7 +186,7 @@ for (const parts of shop.parts.values()) {
       const x = p.getX(i),
         y = p.getY(i),
         z = p.getZ(i);
-      const v = T.MathUtils.smoothstep(y, 0.965, 1.47);
+      const v = Geo.scalar.smoothstep(y, 0.965, 1.47);
       p.setXYZ(i, x - (0.096 - 0.076 * x) * v, y - (0.071 - 0.026 * x) * v, z * (1 - 0.033 * v));
     }
     g.computeVertexNormals();
@@ -235,10 +236,10 @@ for (const [radius, z, c] of [
   [0.2, 0.095, satin],
   [0.1, 0.098, dark],
 ])
-  shop.add('alloy', new T.CircleGeometry(radius * r, 64).translate(0, 0, z), c);
+  shop.add('alloy', Geo.disc(radius * r, 64).translate(0, 0, z), c);
 for (let i = 0; i < 30; i++) {
   const a = (2 * PI * i) / 30;
-  shop.add('alloy', new T.CircleGeometry(0.005, 8).translate(0.162 * cos(a), 0.162 * sin(a), 0.048), seal);
+  shop.add('alloy', Geo.disc(0.005, 8).translate(0.162 * cos(a), 0.162 * sin(a), 0.048), seal);
 }
 for (let i = 0; i < 10; i++) {
   const a = (2 * PI * i) / 10;
@@ -254,7 +255,7 @@ for (let i = 0; i < 10; i++) {
   if (i % 2 === 0)
     shop.add(
       'alloy',
-      new T.CylinderGeometry(0.008, 0.008, 0.007, 6)
+      Geo.cylinder(0.008, 0.008, 0.007, 6)
         .rotateX(PI / 2)
         .translate(0.046 * cos(a), 0.046 * sin(a), 0.098),
       chrome
@@ -267,14 +268,8 @@ for (const mesh of model.children) {
   mesh.geometry.deleteAttribute('_doorjoints');
   if (mesh.name === 'paint') mesh.material.color.set(0xb74513);
 }
-globalThis.FileReader ??= class {
-  async readAsArrayBuffer(blob) {
-    this.result = await blob.arrayBuffer();
-    this.onloadend();
-  }
-};
-const binary = await new GLTFExporter().parseAsync(model, { binary: true });
-await writeFile('public/models/hero-sedan.glb', new Uint8Array(binary));
+const binary = encodeVehicle(model);
+await writeFile(process.argv[2] || 'public/models/hero-sedan.glb', new Uint8Array(binary));
 console.log(
   'GT sedan',
   binary.byteLength,

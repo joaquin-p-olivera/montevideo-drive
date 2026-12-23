@@ -1,5 +1,5 @@
+import * as Geo from '../src/geometry/index.js';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import { Pedestrians } from '../src/pedestrians.js';
 
 const crowd = new Pedestrians(
@@ -11,10 +11,10 @@ const crowd = new Pedestrians(
   ],
   4
 );
-const camera = new THREE.PerspectiveCamera();
+const camera = new Geo.View();
 const recycled = crowd._shin,
-  m = new THREE.Matrix4(),
-  c = new THREE.Color();
+  m = new Geo.Pose(),
+  c = new Geo.Pigment();
 // One rigid upper body, five independently animated limb pairs.
 assert.equal(crowd.meshes.length, 6);
 const first = crowd.people[0];

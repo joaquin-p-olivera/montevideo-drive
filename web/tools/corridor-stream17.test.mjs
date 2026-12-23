@@ -1,10 +1,9 @@
+import * as Geo from '../src/geometry/index.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 import { setTimeout as wait } from 'node:timers/promises';
-import { DataTexture, Matrix4, MeshStandardMaterial, Scene } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CorridorGround } from '../src/corridor/ground.mjs';
 import { CorridorPrefetch } from '../src/corridor/prefetch.mjs';
 import { createStream } from '../src/corridor/stream.mjs';
@@ -29,7 +28,7 @@ function samePart(mesh, ref) {
 }
 
 test('S17 direct instancing and geometry views match the GLTF loader on heavy sectors', async () => {
-  const loader = new GLTFLoader();
+  const loader = new Geo.AssetReader();
   for (const t of catalog.tiles.filter((t) => ['x-26_y0', 'x-22_y1'].includes(t.id))) {
     for (const layer of ['buildings', 'props']) {
       const bytes = gunzipSync(await readFile(new URL(t.assets[layer].path + '.gz', url)));
@@ -60,7 +59,7 @@ test('S17 direct instancing and geometry views match the GLTF loader on heavy se
           samePart(mesh, refs[0]);
           refs.forEach((ref, j) => {
             assert.equal(mesh.userData.prototype, ref.userData.prototype ?? ref.parent.userData.prototype);
-            const actual = new Matrix4();
+            const actual = new Geo.Pose();
             mesh.getMatrixAt(j, actual);
             assert.ok(actual.elements.every((n, k) => n === Math.fround(ref.matrixWorld.elements[k])));
           });
@@ -99,10 +98,10 @@ test('RAF grants one slice, prioritizes the owner and unblocks aborts even witho
 
 test('S17 shared facade material survives batching and phases run before presentation', async (t) => {
   t.mock.method(globalThis, 'fetch', async (path) => new Response(await readFile(path)));
-  const scene = new Scene(),
+  const scene = new Geo.Assembly(),
     ground = new CorridorGround(),
     events = [];
-  const material = new MeshStandardMaterial({ map: new DataTexture(new Uint8Array(4), 1, 1) });
+  const material = new Geo.Finish({ map: new Geo.Raster(new Uint8Array(4), 1, 1) });
   let released = 0;
   material.addEventListener('dispose', () => released++);
   const stream = createStream({
@@ -156,7 +155,7 @@ test('S17 shared facade material survives batching and phases run before present
 
 test('a cancelled styled layer is detached before it can enter the world', async (t) => {
   t.mock.method(globalThis, 'fetch', async (path) => new Response(await readFile(path)));
-  const scene = new Scene();
+  const scene = new Geo.Assembly();
   let styled = 0,
     detached = 0,
     mounted = 0;

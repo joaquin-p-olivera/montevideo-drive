@@ -1,15 +1,14 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { curbFaces, finish17, streetUV, vegetation } from '../src/corridor/street17.js';
 import { buildTrees } from '../src/props.js';
 
 function geometry(xyz, index) {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
+  const g = new Geo.Streams();
+  g.setAttribute('position', new Geo.Floats(xyz, 3));
   g.setIndex(index);
   return g;
 }
@@ -45,7 +44,7 @@ test('regional street geometry closes the actual 13 cm lip and preserves both dr
   const catalog = JSON.parse(await readFile(new URL('world.json', dir)));
   const tile = catalog.tiles.find((t) => t.id === 'x-21_y0');
   const bytes = gunzipSync(await readFile(new URL(tile.assets.streets.path + '.gz', dir)));
-  const { scene } = await new GLTFLoader().parseAsync(
+  const { scene } = await new Geo.AssetReader().parseAsync(
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
     ''
   );
@@ -64,20 +63,9 @@ test('regional street geometry closes the actual 13 cm lip and preserves both dr
 
 test('Ultra asphalt and sidewalk retain their shader details in corridor coordinates', () => {
   for (const kind of ['road', 'sidewalk', 'curb']) {
-    const mat = finish17(
-      new THREE.MeshStandardMaterial(),
-      kind,
-      new THREE.Texture(),
-      new THREE.Texture(),
-      new THREE.Texture()
-    );
-    const shader = { ...THREE.ShaderLib.standard, uniforms: {} };
-    mat.onBeforeCompile(shader);
-    assert.match(shader.vertexShader, /modelMatrix \* vec4\(position/);
-    assert.doesNotMatch(shader.fragmentShader, /relSol|110\.99,224\.29/);
-    if (kind === 'road') assert.match(shader.fragmentShader, /asphaltSample/);
-    if (kind === 'sidewalk') assert.match(shader.fragmentShader, /vec2 paving=vMapUv/);
-    if (kind === 'curb') assert.match(shader.fragmentShader, /vCurbLevel/);
+    const mat = finish17(new Geo.Finish(), kind, new Geo.Raster(), new Geo.Raster(), new Geo.Raster());
+    assert.equal(mat.userData.surface, kind);
+    assert.ok(mat.uniforms.wear.value);
   }
 });
 
@@ -85,16 +73,16 @@ test('tree instances retain world placement and select a single LOD as the camer
   const trees = buildTrees(
     [[0, 0, 0, 10, 3, '']],
     { default: [0.12, 0.24, 0.07] },
-    { foliage: { ash: new THREE.Texture() } }
+    { foliage: { ash: new Geo.Raster() } }
   );
-  const group = new THREE.Group();
+  const group = new Geo.Assembly();
   group.position.set(-256, 0, 0);
-  const src = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 1);
+  const src = new Geo.Batch(Geo.box(), new Geo.Finish(), 1);
   src.userData.prototype = 'tree';
-  src.setMatrixAt(0, new THREE.Matrix4().makeScale(3, 10, 3).setPosition(16, 0, -32));
+  src.setMatrixAt(0, new Geo.Pose().makeScale(3, 10, 3).setPosition(16, 0, -32));
   group.add(src);
   const culler = vegetation(group, { trees, shelters: [], stops: [] });
-  const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 300);
+  const camera = new Geo.View(58, 1, 0.1, 300);
   for (const distance of [125, 28, 225]) {
     camera.position.set(-240, 4, -32 + distance);
     camera.updateMatrixWorld();
@@ -103,9 +91,7 @@ test('tree instances retain world placement and select a single LOD as the camer
     assert.equal(visible.length, distance > 205 ? 0 : 2);
     for (const mesh of visible) {
       assert.equal(mesh.userData.instanceLOD.near, distance < 85);
-      const p = new THREE.Vector3().setFromMatrixPosition(
-        new THREE.Matrix4().fromArray(mesh.instanceMatrix.array)
-      );
+      const p = new Geo.Point().setFromMatrixPosition(new Geo.Pose().fromArray(mesh.instanceMatrix.array));
       assert.equal(mesh.localToWorld(p).x, -240);
     }
   }

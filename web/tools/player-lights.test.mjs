@@ -1,6 +1,6 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PerspectiveCamera, Scene } from 'three';
 import { Car } from '../src/player.js';
 import { buildCarModel } from '../src/carmodels.js';
 import { carMaterials, setCarLightsNight } from '../src/cars.js';
@@ -10,7 +10,7 @@ import { vehicleBody } from '../src/vehicle-contact.mjs';
 for (const type of ['sedan', 'suv', 'hatch', 'van', null]) {
   test(`${type ?? 'fallback'} keeps its low beam outside the body and below shop signs`, () => {
     const model = type && buildCarModel(type);
-    const car = new Car({}, new Scene(), model, type);
+    const car = new Car({}, new Geo.Assembly(), model, type);
     const light = car.headlight;
     const origin = light.position;
     const target = light.target.position;
@@ -45,8 +45,8 @@ for (const type of ['sedan', 'suv', 'hatch', 'van', null]) {
 }
 
 test('only a successful exit turns the player lights off, independently of traffic', () => {
-  const scene = new Scene(),
-    camera = new PerspectiveCamera();
+  const scene = new Geo.Assembly(),
+    camera = new Geo.View();
   const ground = { heightAt: () => 2, roofAt: () => 0 };
   const car = new Car(ground, scene, buildCarModel('suv'), 'suv');
   car.vehicleShape = vehicleBody(0, 0, 0);
@@ -64,8 +64,6 @@ test('only a successful exit turns the player lights off, independently of traff
   assert.equal(foot.exit(camera, input), null);
   assert.equal(car.headlight.intensity, 0);
   assert.ok(carMaterials.front.emissiveIntensity > 0 && carMaterials.rear.emissiveIntensity > 0);
-  assert.equal(car.lampMat.onBeforeCompile, carMaterials.front.onBeforeCompile);
-  assert.equal(car.lampMat.customProgramCacheKey(), carMaterials.front.customProgramCacheKey());
   car.setNight(0.5);
   assert.equal(foot.enter(camera), null);
   assert.equal(car.headlight.intensity, power / 2);

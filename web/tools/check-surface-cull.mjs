@@ -1,8 +1,8 @@
+import * as Geo from '../src/geometry/index.js';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import { cullSurface, probeSurfaceCells, surfaceCells } from '../src/surface-cull.js';
 
-const g = new THREE.BufferGeometry();
+const g = new Geo.Streams();
 const vertices = [],
   source = [];
 for (let i = 0; i < 3000; i++) {
@@ -13,15 +13,15 @@ for (let i = 0; i < 3000; i++) {
 // Long triangle reaches the central frustum despite an off-screen centroid.
 vertices.push(-3, 0, -10, 118, 1, -10, 138, 0, -10);
 source.push(9000, 9001, 9002);
-g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+g.setAttribute('position', new Geo.Floats(vertices, 3));
 g.setIndex(source);
 const original = g.index.array;
 const { cells, all } = surfaceCells(g);
 assert.ok(cells.length >= 3);
 assert.equal(all.length, source.length);
-const mesh = cullSurface(new THREE.Mesh(g, new THREE.MeshStandardMaterial()));
-const eye = new THREE.PerspectiveCamera(64, 1, 0.1, 100);
-const sun = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 150);
+const mesh = cullSurface(new Geo.Part(g, new Geo.Finish()));
+const eye = new Geo.View(64, 1, 0.1, 100);
+const sun = new Geo.ParallelView(-10, 10, 10, -10, 0.1, 150);
 const active = () => g.index.array.slice(g.drawRange.start, g.drawRange.start + g.drawRange.count);
 function look(x) {
   eye.position.x = x;

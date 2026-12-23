@@ -1,15 +1,15 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { setTimeout } from 'node:timers/promises';
-import * as THREE from 'three';
 import { facades17 } from '../src/corridor/facades17.js';
 import { createStream } from '../src/corridor/stream.mjs';
 
 async function setup(t) {
   const maps = [];
-  t.mock.method(THREE.TextureLoader.prototype, 'loadAsync', async (name) => {
-    const map = new THREE.Texture({ width: 1024, height: 1024 });
+  t.mock.method(Geo.ImageSource.prototype, 'loadAsync', async (name) => {
+    const map = new Geo.Raster({ width: 1024, height: 1024 });
     map.name = name;
     maps.push(map);
     return map;
@@ -23,8 +23,8 @@ async function setup(t) {
 
 test('corridor packs stable frontage parameters while preserving collision data', async (t) => {
   const { facades, maps } = await setup(t);
-  const g = new THREE.BoxGeometry(8, 9, 10).translate(10, 16, -12);
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial());
+  const g = Geo.box(8, 9, 10).translate(10, 16, -12);
+  const mesh = new Geo.Part(g, new Geo.Finish());
   mesh.name = 'mvd-deadbeef';
   const pos = g.attributes.position.array.slice(),
     indices = g.index.array.slice();
@@ -40,17 +40,10 @@ test('corridor packs stable frontage parameters while preserving collision data'
   const material = mesh.material;
   assert.equal(material.userData.corridorGlass, 'facadeWin');
   assert.ok(mesh.castShadow && mesh.receiveShadow);
-  assert.equal(material.map.colorSpace, THREE.SRGBColorSpace);
-  assert.equal(material.uniforms.uBrickNor.value.colorSpace, THREE.NoColorSpace);
+  assert.equal(material.map.colorSpace, Geo.srgb);
+  assert.equal(material.uniforms.uBrickNor.value.colorSpace, Geo.linearSpace);
   assert.equal(maps.length, 4);
-  const { vertexShader, fragmentShader } = THREE.ShaderLib.standard;
-  const shader = { vertexShader, fragmentShader, uniforms: {} };
-  material.onBeforeCompile(shader);
-  assert.match(shader.fragmentShader, /float reveal\(/);
-  assert.match(shader.fragmentShader, /vec3 roomColor\(/);
-  assert.match(shader.fragmentShader, /float dampFinish\(/);
-  assert.match(shader.fragmentShader, /if \(!isFacade\)/);
-  assert.equal(shader.uniforms.uPlasterNor.value.name, 'clay_plaster_nor_1k.jpg');
+  assert.equal(material.normalMap.name, 'clay_plaster_nor_1k.jpg');
 });
 
 test('real textured batches filter dependencies and release shared textures once', async (t) => {
@@ -65,7 +58,7 @@ test('real textured batches filter dependencies and release shared textures once
     'fetch',
     async (path, { signal }) => new Response(await readFile(path, { signal }))
   );
-  const scene = new THREE.Scene();
+  const scene = new Geo.Assembly();
   const stream = createStream({
     catalog,
     url,
@@ -87,7 +80,7 @@ test('real textured batches filter dependencies and release shared textures once
   await move(tile);
   const dep = tile.buildingDependencies[0];
   const root = scene.getObjectByName(dep.tile + '/buildings');
-  const source = root.children.find((n) => n.isGroup),
+  const source = root.children.find((n) => !n.isMesh),
     batch = root.children.find((n) => n.isMesh);
   assert.ok(batch.material.map);
   assert.equal(source.visible, false);

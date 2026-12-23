@@ -1,16 +1,16 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as THREE from 'three';
 import { decodeCity } from '../src/data.js';
 import { populate } from '../src/viability/scene.js';
 import { facades } from '../src/viability/facades.js';
 
 function context() {
-  const scene = new THREE.Scene();
+  const scene = new Geo.Assembly();
   const maps = {};
   for (const k of ['ortho', 'bay', 'asphalt', 'concrete', 'tiles', 'plasterNormal'])
-    maps[k] = new THREE.Texture();
+    maps[k] = new Geo.Raster();
   return { scene, maps };
 }
 
@@ -35,7 +35,7 @@ test('instanced fronts on the Buceo route share three batches and use a separate
   assert.equal(batches.length, 3);
   for (const batch of batches) {
     assert.ok(batch.isInstancedMesh && batch.count > 100);
-    assert.ok(batch.material.isMeshStandardMaterial);
+    assert.ok(batch.material instanceof Geo.Finish);
     assert.ok(batch.instanceMatrix.array.every(Number.isFinite));
     assert.ok(batch.instanceColor.array.every(Number.isFinite));
   }
@@ -53,13 +53,13 @@ test('glass leaves the shop floor to stage E and balcony slabs project out from 
       wall_u: [0, 7, 7, 0, 7, 0],
     },
   };
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(p.slice(), 3));
+  const g = new Geo.Streams();
+  g.setAttribute('position', new Geo.Attribute(p.slice(), 3));
   g.rotateX(-Math.PI / 2);
   g.computeVertexNormals();
-  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(12), 2));
-  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(18), 3));
-  const wall = new THREE.Mesh(g, new THREE.MeshStandardMaterial());
+  g.setAttribute('uv', new Geo.Attribute(new Float32Array(12), 2));
+  g.setAttribute('color', new Geo.Attribute(new Float32Array(18), 3));
+  const wall = new Geo.Part(g, new Geo.Finish());
   wall.name = 'wall';
   scene.add(wall);
   await facades({ scene, city, maps });

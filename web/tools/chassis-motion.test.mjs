@@ -1,6 +1,6 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import { ChassisMotion } from '../src/chassis-motion.mjs';
 import { Car } from '../src/player.js';
 import { buildCarModel } from '../src/carmodels.js';
@@ -52,7 +52,7 @@ test('large impulses cannot exhaust wheel arch travel, and the body settles afte
 
 test('on a slope only the body tilts, preserving wheel and ground shadow transforms', () => {
   const ground = { heightAt: (x, y) => 12 + 0.04 * x - 0.05 * y, roofAt: () => 0 };
-  const car = new Car(ground, new THREE.Scene(), model);
+  const car = new Car(ground, new Geo.Assembly(), model);
   car.place(0, 0, 0);
   const input = { consumeLook() {}, axis: () => 1, down: () => false };
   for (let i = 0; i < 60; i++) car.update(1 / 60, input);
@@ -69,9 +69,9 @@ test('on a slope only the body tilts, preserving wheel and ground shadow transfo
   assert.ok(car.chassis.children.some((m) => m.geometry === model.running.chassis));
   assert.ok(car.chassis.children.every((m) => m.castShadow));
   for (let i = 0; i < 4; i++) {
-    const wheel = new THREE.Matrix4();
+    const wheel = new Geo.Pose();
     car.wheels.mesh.getMatrixAt(i, wheel);
-    const patch = new THREE.Vector3().setFromMatrixPosition(wheel);
+    const patch = new Geo.Point().setFromMatrixPosition(wheel);
     patch.y -= model.running.radius;
     patch.applyMatrix4(car.wheels.mesh.matrixWorld);
     assert.ok(Math.abs(ground.heightAt(patch.x, -patch.z) - patch.y) < 1e-5);

@@ -1,8 +1,7 @@
+import * as Geo from '../src/geometry/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { Vector3 } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildCarModel, CAR_TYPES } from '../src/carmodels.js';
 import { unpackCar } from '../src/coachwork.js';
 import { distantCar } from '../src/distant-cars.js';
@@ -49,7 +48,7 @@ function silhouette(model, angle) {
 for (const [type, t] of Object.entries(CAR_TYPES)) {
   test(type + ' retains the GLB silhouette and tyre placement on the far batch', async () => {
     const file = await readFile(new URL('../public/models/buceo/' + type + '-street.glb', import.meta.url));
-    const gltf = await new GLTFLoader().parseAsync(Uint8Array.from(file).buffer, '');
+    const gltf = await new Geo.AssetReader().parseAsync(Uint8Array.from(file).buffer, '');
     const near = unpackCar(gltf.scene, type),
       far = distantCar(type, true);
     for (const angle of [0, Math.PI / 4, Math.PI / 2]) {
@@ -107,13 +106,13 @@ for (const [type, t] of Object.entries(CAR_TYPES)) {
           assert.equal(attr.count, position.count);
           assert.ok(attr.array.every(Number.isFinite));
         }
-        const v = new Vector3();
+        const v = new Geo.Point();
         for (let i = 0; i < normal.count; i++)
           assert.ok(Math.abs(v.fromBufferAttribute(normal, i).length() - 1) < 1e-5);
         const idx = g.index.array;
         assert.ok(idx.every((i) => i < position.count));
         for (let j = 0; j < idx.length; j += 3) {
-          const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromBufferAttribute(position, idx[j + k]));
+          const [a, b, c] = [0, 1, 2].map((k) => new Geo.Point().fromBufferAttribute(position, idx[j + k]));
           assert.ok(b.sub(a).cross(c.sub(a)).lengthSq() > 1e-12);
         }
       }

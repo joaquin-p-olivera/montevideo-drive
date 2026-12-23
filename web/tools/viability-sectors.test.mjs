@@ -1,15 +1,15 @@
+import * as Geo from '../src/geometry/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import * as THREE from 'three';
 import { setPose } from '../src/viability/scene.js';
 import { sectors } from '../src/viability/sectors.js';
 import { sceneBudget } from '../src/viability/memory.mjs';
 
 test('Buceo furniture reaches a repeatable plateau over 15 minutes of virtual route time', async () => {
   const props = JSON.parse(readFileSync(new URL('../public/assets/props.json', import.meta.url)));
-  const camera = new THREE.PerspectiveCamera(),
-    scene = new THREE.Scene();
+  const camera = new Geo.View(),
+    scene = new Geo.Assembly();
   const stream = await sectors({ scene, camera, props });
   let materials = 0,
     geometries = 0;
@@ -51,9 +51,9 @@ test('Buceo furniture reaches a repeatable plateau over 15 minutes of virtual ro
 });
 
 test('negative cell coordinates, repeated poses and teleports preserve unrelated objects', async () => {
-  const scene = new THREE.Scene(),
-    camera = new THREE.PerspectiveCamera();
-  const unrelated = new THREE.Group();
+  const scene = new Geo.Assembly(),
+    camera = new Geo.View();
+  const unrelated = new Geo.Assembly();
   scene.add(unrelated);
   const props = { lamps: [[-128.1, 129, 10, 0]], containers: [] };
   const stream = await sectors({ scene, camera, props });
@@ -63,7 +63,7 @@ test('negative cell coordinates, repeated poses and teleports preserve unrelated
   stream.update(1);
   const mesh = scene.getObjectByName('furniture/-2,1');
   mesh.geometry.computeBoundingBox();
-  assert.ok(mesh.geometry.boundingBox.containsPoint(new THREE.Vector3(-128.1, 10, -129)));
+  assert.ok(mesh.geometry.boundingBox.containsPoint(new Geo.Point(-128.1, 10, -129)));
   stream.update(2);
   assert.equal(stream.stats().loads, 1);
   camera.position.set(500, 15, 600);
@@ -74,8 +74,8 @@ test('negative cell coordinates, repeated poses and teleports preserve unrelated
 });
 
 test('a cell over the per-cell budget is reported without allocation', async () => {
-  const scene = new THREE.Scene(),
-    camera = new THREE.PerspectiveCamera();
+  const scene = new Geo.Assembly(),
+    camera = new Geo.View();
   const props = { lamps: [], containers: Array(100).fill([0, 0, 0, 0]) };
   const stream = await sectors({ scene, camera, props });
   stream.update(0);
