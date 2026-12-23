@@ -65,3 +65,72 @@ python pipeline/regional_street_plan_report.py --folder data/result --target "$r
 ```
 
 ![Street review for the expansion](regional-street-plan.png)
+
+## Road infrastructure survey
+
+**Regional street plan** also produces a separate `regional-road-survey`
+artifact. It works with any target accepted by the street planner.
+The report is for inspection only. It never changes the certified world,
+pedestrian routes, traffic rules or the game.
+
+- Use a recent **Montevideo road directions** run for the direction and
+  lane snapshots. Old runs without lane evidence produce unknown counts.
+  The original growth-300 run has a pinned [lane subset](road-directions.md#lane-evidence).
+- For a visual batch set `cloud_start` to a zero-based offset in numeric
+  (x, y) sector order and `cloud_count` to 1–12. The workflow stages the
+  required municipal sheets once, builds per-sector RGB contexts and
+  checks terrain seams. A count of zero uses only the available Buceo
+  reference orthophoto. Every run reports the full street target. Unobserved
+  sectors in one batch do not invalidate observations from another.
+- Enable `survey_signs` for Mapillary traffic sign vector features over
+  the target. This requires the repository's Mapillary credential. Only
+  derived observations enter the artifact. No access tokens, camera photos
+  or signed URLs are needed for replay.
+- To probe stage 9 routes, supply a run with `certified-world-backup` and
+  the exact `world_revision` carrying a pedestrian network. The overlay
+  records the network digest, sectors outside the street plan and skipped
+  crossing count. Held routes are never promoted.
+
+Local replay with Python 3.12, NumPy, Shapely 2, Pillow, pyproj, SciPy and
+laspy with lazrs uses the same inputs. Each optional argument can be omitted.
+Repeat `--cloud` for additional EPSG:5382 area or urban contexts.
+
+```sh
+python pipeline/regional_road_survey.py --streets data/result --out data/survey \
+  --lanes data/roads/lanes.json --buceo --cloud data/urban/centro/context.laz \
+  --world data/world --revision "$REVISION" --signs signs-mapillary.json
+```
+
+### Using the observations
+
+Check `survey.json` for source revisions, totals and checksums. Within
+each sector, `axes[].part` is the zero-based index in the original street
+tile. Preserve its point order when interpreting forward and reverse.
+`controls` are OSM nodes, including individual approaches. Mapillary
+features carry their own positions. Same-class OSM nodes within 12 m are
+context only. Neither source establishes exact pole pose. The existing
+Buceo light detections use the original scene center in EPSG:5382.
+`crossings[].edgeId` references the exact network revision. A nearby OSM
+crossing within 4 m is additional context. An unmarked tag that disagrees
+with a paint candidate is flagged. Never sum observations of one crossing
+from these separate collections as distinct sites.
+
+The RGB surface uses the highest non-noise return per 25 cm cell with
+holes filled only within 1.5 pixels. Samples outside coverage stay unknown.
+Probe axes with competing headings are rejected. The detector measures
+white and yellow contrast relative to nearby pavement. It checks repeated
+bands, paired transverse lines and possible stop lines near control points.
+Candidates must recur at one or both of the ±3° heading offsets or remain
+unstable. Longitudinal probes use nearly straight windows up to 12 m inside
+a 0.5 m road margin. Line segments represent measurement windows, not full
+lane dividers. A bright vehicle, glare or a shadow may mislead the detector.
+A missing detection is never proof of absent paint.
+
+Inspection example with the 300-sector plan and the local 304-sector
+candidate from #304: 14 sectors intersected imagery, including the eight
+rebuilt navigation sectors. Of 152 crossing probes, 15 showed stable
+paired lines, one showed a zebra pattern, six were unstable, 37 had
+unspecific transverse paint and 93 were inconclusive. Both reviewed Buceo
+zebras conflicted with the road footprint. These are candidate counts,
+not precision estimates. Check the orthophoto and independent street-level
+views before using paint or sign geometry in production.

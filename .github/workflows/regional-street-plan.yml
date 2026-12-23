@@ -3,11 +3,30 @@ on:
   pull_request:
     paths:
       - pipeline/regional_street_plan*
+      - pipeline/regional_road_*.py
+      - pipeline/survey_signs.py
+      - pipeline/road_survey_tests/**
+      - pipeline/reference/signal_evidence.json
+      - pipeline/reference/crosswalks.json
       - pipeline/street_plan_tests/**
       - pipeline/reference/growth-300/**
       - .github/workflows/regional-street-plan.yml
   workflow_dispatch:
     inputs:
+      cloud_start:
+        description: First sector in numeric grid order (zero-based)
+        default: '0'
+      cloud_count:
+        description: Additional LiDAR sectors to inspect (0–12)
+        default: '0'
+      survey_signs:
+        description: Collect Mapillary traffic sign features across the selected target
+        type: boolean
+        default: false
+      world_run:
+        description: Optional certified-world-backup run with a pedestrian network
+      world_revision:
+        description: Required SHA-256 when importing a world
       road_run:
         description: Montevideo road directions run
         default: '49705520913'
@@ -22,7 +41,7 @@ permissions:
 jobs:
   street-plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     env:
       PYTHONPATH: pipeline
       TARGET: ${{ inputs.target || 'growth-300' }}
@@ -34,8 +53,9 @@ jobs:
         with:
           python-version: '3.12'
       - run: |
-          python -m pip install 'shapely>=2' pyproj osmium
+          python -m pip install 'shapely>=2' pyproj osmium pillow scipy 'laspy[lazrs]>=2.5' mapbox-vector-tile==2.2.0
           python -m unittest discover -s pipeline/street_plan_tests
+          python -m unittest discover -s pipeline/road_survey_tests -v
       - uses: actions/download-artifact@v4
         if: inputs.growth_run != ''
         with:
@@ -77,3 +97,51 @@ jobs:
           name: regional-street-plan
           path: data/result/
           overwrite: true
+
+      - uses: actions/download-artifact@v4
+        if: inputs.world_run != ''
+        with:
+          github-token: ${{ github.token }}
+          name: certified-world-backup
+          run-id: ${{ inputs.world_run }}
+          path: data/backup
+      - name: Collect optional visual evidence
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          START: ${{ inputs.cloud_start }}
+          COUNT: ${{ inputs.cloud_count }}
+          SIGNS: ${{ inputs.survey_signs }}
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: |
+          args=()
+          if [[ "$SIGNS" == true ]]; then args+=(--signs); fi
+          python pipeline/regional_road_inputs.py --streets data/result --out data/evidence --start "$START" --count "$COUNT" "${args[@]}"
+      - name: Survey road infrastructure and verify deterministic replay
+        env:
+          ROAD_RUN: ${{ inputs.road_run || '49705520913' }}
+          GROWTH_RUN: ${{ inputs.growth_run }}
+          WORLD_RUN: ${{ inputs.world_run }}
+          REVISION: ${{ inputs.world_revision }}
+        run: |
+          args=(--streets data/result --buceo)
+          if [[ -n "$WORLD_RUN" ]]; then
+            [[ "$REVISION" =~ ^[0-9a-f]{64}$ ]]
+            python pipeline/regional_archive.py restore --archive "data/backup/world-$REVISION.zip" --world data/world --revision "$REVISION"
+            args+=(--world data/world --revision "$REVISION")
+          fi
+          if [[ -f data/roads/lanes.json ]]; then
+            args+=(--lanes data/roads/lanes.json)
+          elif [[ "$ROAD_RUN" == 49705520913 && -z "$GROWTH_RUN" ]]; then
+            args+=(--lanes pipeline/reference/growth-300/lanes.json)
+          fi
+          if [[ -f data/evidence/signs.json ]]; then args+=(--signs data/evidence/signs.json); fi
+          shopt -s nullglob
+          for cloud in data/evidence/area/*/context.laz; do args+=(--cloud "$cloud"); done
+          python pipeline/regional_road_survey.py "${args[@]}" --out data/survey
+          python pipeline/regional_road_survey.py "${args[@]}" --out data/check-survey
+          diff -qr data/survey data/check-survey
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional-road-survey
+          path: data/survey/
+          if-no-files-found: error

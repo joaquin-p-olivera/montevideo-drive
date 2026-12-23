@@ -7,6 +7,7 @@ on:
     paths:
       - .github/workflows/road-directions.yml
       - pipeline/road_directions*.py
+      - pipeline/regional_road_lanes.py
       - pipeline/road_tests/**
       - pipeline/reference/buceo_directions.json
       - pipeline/street_matches.py
@@ -31,6 +32,9 @@ jobs:
         run: |
           python pipeline/road_directions.py --fetch --sources data/input --out data/directions
           python pipeline/road_directions.py --sources data/input --out data/replay
+          for dest in data/directions data/replay; do
+            python pipeline/regional_road_lanes.py --directions "$dest/city.json" --pbf data/input/uy.osm.pbf --out "$dest/lanes.json"
+          done
           diff -qr data/directions data/replay
       - uses: actions/upload-artifact@v4
         with:
