@@ -1,3 +1,4 @@
+import { moisture } from './grass.js';
 import { CityMaterial } from './city-material.js';
 
 // R carries the mapped grass weight, G the wet sand tint. Interpolate the
@@ -39,11 +40,10 @@ export class Dunes extends CityMaterial {
         let dunePatch: vec3f =textureSample(duneGrass,duneGrassSampler,vec2f(
           dot(beachP,vec2f(.026,-.033)),dot(beachP,vec2f(.033,.026)))).rgb;
         let coarse: f32 =dot(dunePatch,vec3f(.25,.6,.15));
-        // Same humidity bands as grass.js, anchored in survey metres.
         let metre: vec2f =beachP-vec2f(116.,188.);
-        let swale: f32 =.5+.29*sin(dot(metre,vec2f(.34,.19)))+.21*sin(dot(metre,vec2f(-.23,.61)));
-        let straw: f32 =smoothstep(.19,.87,swale+.87*(coarse-.57));
-        let grassBase: vec3f =mix(vec3f(.044,.099,.029),vec3f(.164,.153,.056),straw);
+        ${moisture}
+        let straw: f32 =smoothstep(.17,1.02,.18+.59*swale+1.29*(coarse-.48)+.36*(blades.r-.43));
+        let grassBase: vec3f =mix(vec3f(.034,.083,.021),vec3f(.148,.131,.052),straw);
         let cover: f32 =smoothstep(.035,.92,lawn+2.1*(blades.g-.55)*lawn*(1.-lawn));
         let turf: vec3f =grassBase*clamp(.08+1.55*blades.g,.52,1.48);
         let drySand: vec3f =mix(albedoTexture.rgb,grains,.43);

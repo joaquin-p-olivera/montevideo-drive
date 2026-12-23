@@ -1,3 +1,4 @@
+import { moisture } from './grass.js';
 import { openSpace, surfaceField } from './land-cover.js';
 import { CityMaterial } from './city-material.js';
 import { vergeGrass } from '../verge-grass.js';
@@ -73,8 +74,10 @@ export class LandCover extends CityMaterial {
           ? `
         let blades: vec3f =textureSample(yardGrass,yardGrassSampler,lotPos*.34).rgb;
         let roots: vec3f =textureSample(yardGrass,yardGrassSampler,vec2f(dot(lotPos,vec2f(.041,.024)),dot(lotPos,vec2f(-.024,.041)))).rgb;
-        let straw: f32 =smoothstep(.22,.83,.49+.28*sin(dot(lotPos,vec2f(.21,.13)))+.95*(roots.g-.54)+.17*sin(lotPos.y*.48));
-        let turf: vec3f =mix(vec3f(.042,.098,.023),vec3f(.173,.158,.058),straw)*clamp(1.65*blades.g+.09,.44,1.48);
+        let metre: vec2f =lotPos;
+        ${moisture}
+        let straw: f32 =smoothstep(.21,1.08,.14+.58*swale+1.34*(roots.g-.48)+.38*(blades.r-.43));
+        let turf: vec3f =mix(vec3f(.032,.079,.017),vec3f(.142,.123,.049),straw)*clamp(1.88*blades.g+.04,.33,1.6);
         let mask: f32 =smoothstep(.17,.83,survey.a+.41*(blades.g-.54));
         let path: vec3f =pow(albedoTexture.rgb,vec3f(2.2))*vec3f(.68,.76,.84)*(.78+.35*roots.g);
         surfaceAlbedo=mix(path,turf,mask);
