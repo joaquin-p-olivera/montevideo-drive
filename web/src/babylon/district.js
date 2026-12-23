@@ -1,4 +1,3 @@
-import { riveraSky } from './rivera-sky.js';
 import { pereyraIsland } from './pereyra-island.js';
 import { parkPaving, pereyraTiles } from './park-paving.js';
 import { installDisplay } from './facade-atlas.js';
@@ -35,6 +34,7 @@ import { buildContainers, buildLamps, treeInstances, pruneTrees } from '../prop-
 import { buildingLayers, streetLayers } from './streetscape.js';
 import { distantCity } from './horizon.js';
 import { clouds } from './clouds.js';
+import { riveraSky } from './rivera-sky.js';
 import { faceUp } from '../street-projection.mjs';
 import { buildBalconies } from '../balcony-instances.js';
 import { preparePlates } from '../car-finishes.js';
