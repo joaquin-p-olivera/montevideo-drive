@@ -2,6 +2,7 @@
 import argparse
 import gzip
 import logging
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -154,9 +155,13 @@ def save(pack, records, path):
     require(set(records) == {t["id"] for t in pack["tiles"] if t["image"]}, "Incomplete corridor scan")
     payload = dict(kind="road-corridor-scan", schemaVersion=1, reviewRevision=pack["revision"], tiles=records)
     payload["revision"] = digest(encoded(payload))
-    with path.open("xb") as handle:
-        with gzip.GzipFile(filename="", mode="wb", fileobj=handle, mtime=0) as stream:
-            stream.write(encoded(payload))
+    # A downstream reader must never observe a partial compressed file.
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        staged = Path(tmp)/"scan.gz"
+        with staged.open("wb") as handle:
+            with gzip.GzipFile(filename="", mode="wb", fileobj=handle, mtime=0) as stream:
+                stream.write(encoded(payload))
+        path.hardlink_to(staged)
 
 
 def main():

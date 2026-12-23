@@ -182,6 +182,8 @@ class ReplayTests(unittest.TestCase):
             raw, samples = folder/"review.gz", folder/"scan.gz"
             raw.write_bytes(gzip.compress(encoded(pack)))
             save(pack, {sid: scan}, samples)
+            with self.assertRaises(FileExistsError):
+                save(pack, {sid: scan}, samples)
             first = publish(raw, folder/"a", samples)
             self.assertEqual(first, publish(raw, folder/"b", samples))
             self.assertEqual(first["comparison"]["dashed"], dict(baseline=0, additional=1, combined=1))
