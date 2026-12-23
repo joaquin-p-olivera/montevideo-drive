@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [feature/buceo-aerial-ground-and-reflections]
-    paths: [.github/workflows/mapillary-credit.yml]
+    paths: [".github/workflows/mapillary-credit.yml"]
 permissions: {}
 jobs:
   credit:
