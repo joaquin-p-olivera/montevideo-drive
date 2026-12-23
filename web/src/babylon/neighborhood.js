@@ -104,7 +104,7 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
   const rect = (mat, col, s, t, z, h, d = 0) =>
     face(mat, col, vertex(s, z, d), vertex(s, h, d), vertex(t, h, d), vertex(t, z, d));
   const opening = (s, t, z, h, glass, detail, cell) => {
-    const depth = integral ? (detail ? -0.195 : -0.105) : detail ? -0.135 : -0.07;
+    const depth = integral ? (detail ? -0.2 - 0.095 * seed : -0.13) : detail ? -0.135 : -0.07;
     if (integral) {
       const at = (u, v) => paneVertex(vertex(s + (t - s) * u, z + (h - z) * v, depth), cell, u, v);
       face('residential-pane', windowTint, at(0, 0), at(0, 1), at(1, 1), at(1, 0));
@@ -118,9 +118,8 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
     face('trim', limestone, vertex(s, z, depth), vertex(t, z, depth), vertex(t, z, lip), vertex(s, z, lip));
     if (!detail) return;
     const mid = (s + t) * 0.5;
-    // Recess the glazing behind a continuous dark seal. Close the visible
-    // underside of the lintel on street-level openings in the pilot block.
-    if (integral && distance < 165 && z - base < 6.5) {
+    // Recess the glazing behind a continuous dark seal at pedestrian height.
+    if (integral && z - base < 6.5) {
       const inner = depth + 0.065;
       face(
         'trim',
@@ -231,6 +230,41 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
         (integral || distance < 190) && level < 5,
         (pane + 3 * level + k) % 8
       );
+      if (integral && !shop && level < 3) {
+        // A few partially lowered roller blinds, set behind the lintel.
+        // Keep every shutter inside the measured strip and clear of doors.
+        const drop = (seed * 37 + k * 0.73 + level * 0.41) % 1;
+        if (!doors && drop > 0.61) {
+          const bottom = high - (high - low) * (drop - 0.5);
+          rect('trim', seed < 0.5 ? limestone : reveal, s, t, bottom, high, -0.08);
+          rect('trim', frame, s, t, bottom, bottom + 0.045, -0.067);
+        }
+        // Shallow French balconies on selected apartment bays. The separate
+        // surveyed decks, retail fronts and blank party walls never enter here.
+        if (level && b[4] === 1 && !b[3] && k === Math.floor(seed * count)) {
+          const a = s - 0.08,
+            bEnd = t + 0.08,
+            rail = low + 0.45;
+          for (const height of [low, rail]) {
+            rect('trim', charcoal, a, bEnd, height, height + 0.046, 0.2);
+            for (const end of [a, bEnd]) {
+              face(
+                'trim',
+                frame,
+                vertex(end, height),
+                vertex(end, height + 0.046),
+                vertex(end, height + 0.046, 0.2),
+                vertex(end, height, 0.2)
+              );
+            }
+          }
+          const bars = Math.ceil((bEnd - a) / 0.18);
+          for (let j = 0; j <= bars; j++) {
+            const center = a + (j * (bEnd - a)) / bars;
+            rect('trim', frame, center - 0.016, center + 0.016, low + 0.046, rail, 0.2);
+          }
+        }
+      }
       n++;
     }
     rows++;
@@ -375,6 +409,13 @@ export function neighborhood(city, ground, details, add, radius = 280, integral 
       special === 'plaster' ? 'plaster' : b[4] === 3 ? 'tower' : ['plaster', 'brick'][b[5]] || 'wall';
     const tint =
       special === 'plaster' ? paint(0xd1d1ca) : { r: linear(b[6]), g: linear(b[7]), b: linear(b[8]) };
+    if (integral && !special && !covered.has(id) && kind === 'plaster') {
+      // Keep the survey hue dominant across every segment of a property.
+      const patina = 0.79 + 0.2 * b[2];
+      tint.r *= patina;
+      tint.g *= patina * (0.975 + 0.025 * b[2]);
+      tint.b *= patina * (0.91 + 0.13 * b[2]);
+    }
     if (special === 'terrace') {
       // More Buceo already has surveyed 3D balconies. Keep the backing
       // dark and place glazing on the deck datum instead of doubling rails.
