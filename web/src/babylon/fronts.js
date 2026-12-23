@@ -167,6 +167,7 @@ export function shopLayers(openings, add, study = false) {
       part('trim', 0x333735, side * (w / 2 - 0.009), 0, 0.038, 0.023, h, 0.081);
       part('flashing', 0x7a8084, 0, side * (h / 2 - 0.009), 0.034, w, 0.022, 0.081);
     }
+    if (openings[i].recessed) return;
     if (study && shelves[i]) {
       for (const edge of [-1, 1]) {
         part('trim', 0x353b3a, edge * (w / 2 - 0.034), 0, 0.109, 0.045, h, 0.122);
@@ -191,7 +192,10 @@ export function shopLayers(openings, add, study = false) {
 }
 
 export function frontFinish(mat, kind) {
-  if (kind === 'shop-glass') {
+  if (kind === 'retail-room') {
+    // Interior bakes use vertex radiance behind the reflective outer pane.
+    mat.unlit = true;
+  } else if (kind === 'shop-glass') {
     mat.alpha = 0.37;
     mat.roughness = 0.095;
     mat.metallic = 0.51;

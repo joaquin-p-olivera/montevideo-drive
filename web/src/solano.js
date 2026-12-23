@@ -498,7 +498,7 @@ export function matchedElevations(city) {
   return { rows, matches };
 }
 
-export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
+export function solanoDetails(city, ground, night = { value: 0 }, auditOwners, frontage = false) {
   const openings = [];
   const joinery = new Joinery();
   const profiles = [],
@@ -624,10 +624,13 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
       else if (color === glass || color === railingGlass) panes.push([matrix, color, bottom]);
       else boxes.push([matrix, color, finish, u - w / 2, bottom, w, h, tilt ? 0 : d, depth + d / 2]);
     }
+    const openShop = frontage && (build === express || build === expressSide);
     function windowBay(u, z, w, h, depth, panes, tint, display = false) {
-      box(u, z, depth, w, h, 0.08, shadow);
+      const recessed = openShop && display;
+      if (!recessed) box(u, z, depth, w, h, 0.08, shadow);
       if (tint) {
         openings.push({
+          recessed,
           width: w - 0.12,
           height: h - 0.12,
           tint,
@@ -672,7 +675,8 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
     const threshold = (u = length / 2, depth = 0.6) =>
       ground.heightAt(x + dx * u - side * dy * depth, y + dy * u + side * dx * depth) - base;
     const firstBox = boxes.length;
-    build(box, windowBay, length, sign, threshold);
+    if (openShop) build(box, windowBay, length, sign, threshold, true);
+    else build(box, windowBay, length, sign, threshold);
     // Match projecting slabs to walls within this elevation only. Ignore
     // signs, vertical jambs, tilted pieces and detail behind the wall.
     const slabs = boxes.slice(firstBox).filter(([, , , , , w, h, d]) => w > 0.95 && h <= 0.36 && d >= 0.31);
@@ -1515,14 +1519,19 @@ const tataWhite = 0xe8e6e1,
 const tataParapet = 0x737b83,
   tataRib = 0x4d545c,
   tataRed = 0xc8102e;
-function tataFront(box, bay, w, sign, threshold, openings, corner, start = 0) {
+function tataFront(box, bay, w, sign, threshold, openings, corner, start = 0, recessed = false) {
   const wrap = corner ? 0.72 : 0; // fascia and parapet turn the corner at u = w
   const sill = 0.42;
   // Plinth follows the sloping sidewalk: one piece per metre, from just below grade to the sill.
   for (let u = start; u < w - 0.01; u += 1) {
     const step = Math.min(1, w - u),
       g = Math.min(0, threshold(u + step / 2)) - 0.25;
-    box(u + step / 2, g, 0.04, step, sill - g, 0.1, tataPlinth);
+    const door = recessed && openings.find(([, , kind]) => kind === 'door');
+    if (door && u < door[1] && u + step > door[0]) {
+      if (u < door[0]) box((u + door[0]) / 2, g, 0.04, door[0] - u, sill - g, 0.1, tataPlinth);
+      if (u + step > door[1])
+        box((u + step + door[1]) / 2, g, 0.04, u + step - door[1], sill - g, 0.1, tataPlinth);
+    } else box(u + step / 2, g, 0.04, step, sill - g, 0.1, tataPlinth);
   }
   let last = start;
   for (const [u0, u1, kind] of openings) {
@@ -1577,8 +1586,14 @@ function expressPanel(box, sign, x, width) {
   sign('TaTa express', 3.33, 0.868, '#1b1b1d', '#ffffff', x, width, 0.58);
 }
 
-function express(box, bay, w, sign, threshold) {
-  box(w / 2, -0.85, -9.1, w, 5.65, 18, tataWhite);
+function express(box, bay, w, sign, threshold, recessed = false) {
+  if (recessed) {
+    // Keep the original cap, opposite wall and party wall. Both shop
+    // faces need clear space behind the windows for the display rooms.
+    box(w / 2, 2.9, -9.1, w, 1.9, 18, tataWhite);
+    box(0.06, -0.85, -9.1, 0.12, 3.75, 18, tataWhite);
+    box(w / 2, -0.85, -18.04, w, 3.75, 0.12, tataWhite);
+  } else box(w / 2, -0.85, -9.1, w, 5.65, 18, tataWhite);
   tataFront(
     box,
     bay,
@@ -1597,10 +1612,13 @@ function express(box, bay, w, sign, threshold) {
   sign('TaTa', 3.33, 0.73, '#8e9398', '#ffffff', w - 3.4, 2.7, 0.8);
 }
 
-function expressSide(box, bay, w, sign, threshold) {
+function expressSide(box, bay, w, sign, threshold, recessed = false) {
   // From the Grido end (u = 0) to the Solano corner (u = w).
   const g = threshold(1.8);
-  box(1.8, g - 0.35, 0.02, 3.6, 3.25 - g, 0.1, 0xeeeeee); // Grido: white frame
+  if (recessed) {
+    for (const u of [0.125, 3.475]) box(u, g - 0.35, 0.02, 0.25, 3.25 - g, 0.1, 0xeeeeee);
+    box(1.8, 2.8, 0.02, 3.1, 0.1, 0.1, 0xeeeeee);
+  } else box(1.8, g - 0.35, 0.02, 3.6, 3.25 - g, 0.1, 0xeeeeee); // Grido: white frame
   bay(1.8, g + 0.1, 3.1, 2.7 - g, 0.04, 3, 0xfff6ea, true);
   box(1.8, 2.9, 0.4, 3.7, 0.78, 0.8, 0x1446c8); // blue band
   sign('Grido', 3.29, 0.81, '#1446c8', '#ffffff', 2.0, 2.4, 0.66);
@@ -1618,7 +1636,8 @@ function expressSide(box, bay, w, sign, threshold) {
       [15.15, 17.45, 'window'],
     ],
     true,
-    3.6
+    3.6,
+    recessed
   );
   expressPanel(box, sign, 5.05, 2.4);
   sign('TaTa', 3.33, 0.73, '#8e9398', '#ffffff', 12.4, 3.0, 0.8);

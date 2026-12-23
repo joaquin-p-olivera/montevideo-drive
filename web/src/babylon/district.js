@@ -316,10 +316,15 @@ export function survey(parts, add, enhanced, pilot) {
       if (enhanced) shopLayers(mesh.userData.shopOpenings, add, pilot?.riveraTrial);
       const windows = displayBays(mesh.userData.shopOpenings);
       const indices = [[], []];
-      for (const i of g.index.array) indices[+windows[i >> 2]].push(i);
+      // Keep the transparent exterior pane but omit the old opaque room
+      // proxy for openings with a physical interior.
+      for (const i of g.index.array) {
+        if (!mesh.userData.shopOpenings[i >> 2].recessed) indices[+windows[i >> 2]].push(i);
+      }
       const pane = g.clone();
       add('store', pane.setIndex(indices[0]), mesh.matrix, mat.color, null, 85);
-      add('display', pane.setIndex(indices[1]), mesh.matrix, white, displayAtlas().image, 85);
+      if (indices[1].length)
+        add('display', pane.setIndex(indices[1]), mesh.matrix, white, displayAtlas().image, 85);
       continue;
     }
     const category =
@@ -483,7 +488,7 @@ export async function district(enhanced = false, pilot = null) {
   ]);
   const ground = new Ground(city);
   ground.roadAt = roadSampler(city.arrays);
-  const details = solanoDetails(city, ground);
+  const details = solanoDetails(city, ground, undefined, undefined, pilot?.frontage);
   flattenSetbacks(city, ground);
   gradeVerge(details, ground);
   const integral = !!pilot?.integral;
