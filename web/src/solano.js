@@ -1,4 +1,13 @@
 import * as Geo from './geometry/index.js';
+import {
+  neighboringShops,
+  residentialBay,
+  cutEntrance,
+  shopReturn,
+  upperGrilles,
+  pharmacyEdge,
+  podiumReturns,
+} from './rivera-lab/corner-returns.js';
 import { Joinery } from './joinery.js';
 import { moreAccess, devoto, northReturn } from './more-access.js';
 import { cornerBalconies, moreFront, moreReturn } from './more-buceo.js';
@@ -504,7 +513,14 @@ export function matchedElevations(city) {
   return { rows, matches };
 }
 
-export function solanoDetails(city, ground, night = { value: 0 }, auditOwners, frontage = false) {
+export function solanoDetails(
+  city,
+  ground,
+  night = { value: 0 },
+  auditOwners,
+  frontage = false,
+  block = false
+) {
   const openings = [];
   const lettering = [];
   const joinery = new Joinery();
@@ -567,6 +583,8 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners, f
     replaced.push(start);
   }
   if (rows.some(([id]) => id === 983)) addRetailCorner(city, ground, rows);
+  if (block && rows.some((r) => r[6] === orangeCorner) && rows.some((r) => r[6] === terrace))
+    rows.push([879, 92.05, 12.09, 93.85, 16.47, 0, cutEntrance, 1]);
   const pharmacyLevel = ground.heightAt(...point(125, -20));
   if (
     rows.some(([id, , , , , , build]) => id === 864 && build === towerLobby) &&
@@ -710,6 +728,14 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners, f
       box(3.51, litter + 0.73, 0.41, 0.396, 0.091, 0.385, 0x4f5352, METAL);
       box(3.51, litter + 0.622, 0.593, 0.268, 0.089, 0.02, 0x171b1d, METAL);
     }
+    if (block) {
+      if (build === terrace || build === orangeCorner) shopReturn(box, length, build === terrace);
+      if (build === muralHouse) upperGrilles(box);
+      if (build === shops) neighboringShops(box, sign, length);
+      if (build === insetHouse) residentialBay(box, length);
+      if (pharmacy) pharmacyEdge(box, length);
+      if (build === diamantis) podiumReturns(box, length);
+    }
     // Match projecting slabs to walls within this elevation only. Ignore
     // signs, vertical jambs, tilted pieces and detail behind the wall.
     const slabs = boxes.slice(firstBox).filter(([, , , , , w, h, d]) => w > 0.95 && h <= 0.36 && d >= 0.31);
@@ -730,7 +756,7 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners, f
       }
     }
     if (build === towerLobby && matches(id, ...point(123.6, -24.8), 75.7)) {
-      details.push(...cornerBalconies(city.buildings[id], point, !!city.moreAccess));
+      details.push(...cornerBalconies(city.buildings[id], point, !!city.moreAccess, block));
     }
     if (id !== null) anchors.push(id);
   }
