@@ -13,7 +13,9 @@ export function cloudField(hdr) {
   for (let y = 0; y < height; y++) {
     const row = Math.min(Math.floor(height * 0.395), Math.round(y * 0.79));
     for (let x = 0; x < width; x++) {
-      const src = 3 * (row * width + x);
+      // Face the broken cloud bank towards the eastbound avenue.
+      const longitude = (x + Math.round(width * 0.21)) % width;
+      const src = 3 * (row * width + longitude);
       const r = pixels[src],
         g = pixels[src + 1],
         b = pixels[src + 2];

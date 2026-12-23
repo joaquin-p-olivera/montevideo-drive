@@ -19,6 +19,37 @@ SURFACES = {
 }
 
 
+def rear_finish(groups):
+    # Add a curved light bar, black surround and reverse inserts below
+    # the small high-mounted stop lights. Cross sections follow the hatch.
+    profile = [1.865, 1.864, 1.862, 1.856, 1.849, 1.834, 1.814, 1.783, 1.744]
+
+    def band(key, color, start, end, bottom, top, depth):
+        points = []
+        faces = []
+        for i, z in enumerate(np.linspace(start, end, 25)):
+            for height in [bottom, top]:
+                x = -np.interp(abs(z)*10, np.arange(9), profile)
+                points.append([x + (height-.60)*(.34+.42*z*z) - depth,
+                               height+.051*z*z, z])
+            j = 2*i
+            if i:
+                faces.extend([j-2, j, j-1, j-1, j, j+1])
+        xyz = np.array(points)
+        normals = np.cross(np.repeat(np.gradient(xyz[::2], axis=0), 2, axis=0),
+                           np.repeat(xyz[1::2]-xyz[::2], 2, axis=0))
+        normals /= np.linalg.norm(normals, axis=1, keepdims=True)
+        groups[key].append((xyz, normals, np.broadcast_to(color, xyz.shape), np.array(faces)[:, None]))
+
+    band('trim', [3, 4, 6], -.765, .765, .535, .643, .027)
+    band('rear', [184, 2, 1], -.736, .736, .606, .62, .031)
+    for side in [-1, 1]:
+        a, b = sorted([side*.441, side*.727])
+        band('rear', [245, 3, 1], a, b, .562, .59, .033)
+        a, b = sorted([side*.328, side*.405])
+        band('chrome', [163, 163, 156], a, b, .561, .587, .033)
+
+
 def bake(source):
     if hashlib.sha256(source).hexdigest() != SOURCE:
         raise ValueError('Expected CarConcept.glb listed in public/models/CREDITS.md')
@@ -64,6 +95,7 @@ def bake(source):
     visit(0, body)
     for child in model['nodes'][80]['children']:
         visit(child, np.array([[0, -.81, 0, 0], [0, 0, .81, 0], [-.81, 0, 0, 0], [0, 0, 0, 1]]))
+    rear_finish(groups)
     return groups
 
 

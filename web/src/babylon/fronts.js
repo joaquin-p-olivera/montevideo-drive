@@ -171,6 +171,7 @@ export function shopLayers(openings, add, study = false) {
       for (const edge of [-1, 1]) {
         part('trim', 0x353b3a, edge * (w / 2 - 0.034), 0, 0.109, 0.045, h, 0.122);
       }
+      part('shelf', 0x746c64, 0, -h / 2 + 0.069, 0.018, w - 0.075, 0.026, 0.034);
       part('flashing', 0x747571, 0, -h / 2 + 0.035, 0.127, w, 0.064, 0.179);
       part('trim', 0x252729, 0, h / 2 - 0.042, 0.117, w, 0.083, 0.173);
       return;

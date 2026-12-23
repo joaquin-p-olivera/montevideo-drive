@@ -453,6 +453,14 @@ async function car(add, ground, enhanced, pilot) {
   if (enhanced) sedan(model, add, m, !!pilot, shape);
   const atlas = {};
   preparePlates(atlas);
+  if (pilot?.riveraTrial && pilot.vehicle === 'gt') {
+    // Fit the two local plates to the concept bumpers, keeping their atlas UVs.
+    const plate = model.plate.attributes.position;
+    for (let i = 0; i < plate.count; i++) {
+      const rear = plate.getX(i) < 0;
+      plate.setXYZ(i, rear ? -1.888 : 2.168, plate.getY(i) - (rear ? 0.167 : 0.124), plate.getZ(i));
+    }
+  }
   const uv = model.plate.attributes.uv;
   for (let i = 0; i < uv.count; i++)
     uv.setXY(i, (0.018 + 0.964 * uv.getX(i)) / 8, (15.018 + 0.964 * uv.getY(i)) / 16);

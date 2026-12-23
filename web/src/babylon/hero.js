@@ -122,7 +122,9 @@ export function assembleHero(model, scene, pilot, shadow) {
   if (axles.length !== 4) throw Error('GT sedan requires four independent wheel transforms');
   // The plate UVs, underbody occlusion, seats and cut panel joints are shared
   // with v3. Remove obsolete casters before collecting the planar render list.
-  const keep = new Set(pilot.riveraTrial ? ['contact'] : ['contact', 'cabin', 'seals', 'car-plate']);
+  const keep = new Set(
+    pilot.riveraTrial ? ['contact', 'car-plate'] : ['contact', 'cabin', 'seals', 'car-plate']
+  );
   for (const mesh of parent.getChildMeshes()) {
     // Maintain clearance between the rear-view mirror and the lower windscreen.
     if (mesh.name === 'cabin') mesh.scaling.y = 0.96;
@@ -150,9 +152,14 @@ export function assembleHero(model, scene, pilot, shadow) {
     data.applyToMesh(mesh);
     mesh.material = finish(scene, name);
     if (pilot.riveraTrial && name === 'paint') {
-      mesh.material.albedoColor = Color3.FromHexString('#b62616').toLinearSpace();
+      mesh.material.albedoColor = Color3.FromHexString('#8395a3').toLinearSpace();
       mesh.material.roughness = 0.22;
-      mesh.material.metallic = 0.39;
+      mesh.material.metallic = 0.64;
+    }
+    if (pilot.riveraTrial && name === 'glass') {
+      mesh.material.alpha = 0.87;
+      mesh.material.backFaceCulling = false;
+      mesh.material.twoSidedLighting = true;
     }
     mesh.receiveShadows = true;
     if (name === 'tyre' || name === 'alloy') {
