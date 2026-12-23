@@ -46,7 +46,9 @@ function facadeStreams(add, integral) {
       // of each wall without projecting a continuous band across slopes.
       const masonry = integral && (kind === 'brick' || kind === 'plaster' || kind === 'wall');
       const damp = masonry ? Math.max(0, Math.min(1, 1 - v * 2.2)) : 0;
-      const value = 1 - damp * (0.21 + 0.06 * Math.cos(3 * u));
+      const paneV = v * 2 - Math.floor(v * 2);
+      const shadeFromSlab = integral && kind === 'residential-pane' ? 0.47 * paneV * paneV : 0;
+      const value = 1 - damp * (0.21 + 0.06 * Math.cos(3 * u)) - shadeFromSlab;
       rgb.push(shade.r * value, shade.g * value, shade.b * value);
     }
     index.push(i, i + 1, i + 2);
@@ -116,6 +118,20 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
     face('trim', limestone, vertex(s, z, depth), vertex(t, z, depth), vertex(t, z, lip), vertex(s, z, lip));
     if (!detail) return;
     const mid = (s + t) * 0.5;
+    // Recess the glazing behind a continuous dark seal. Close the visible
+    // underside of the lintel on street-level openings in the pilot block.
+    if (integral && distance < 165 && z - base < 6.5) {
+      const inner = depth + 0.065;
+      face(
+        'trim',
+        charcoal,
+        vertex(s, h - 0.075, inner),
+        vertex(t, h - 0.075, inner),
+        vertex(t, h - 0.075, depth),
+        vertex(s, h - 0.075, depth)
+      );
+      rect('trim', charcoal, s, t, z, z + 0.036, depth + 0.053);
+    }
     rect('trim', frame, mid - 0.028, mid + 0.028, z, h, depth + 0.045);
     rect('trim', frame, s, t, h - 0.075, h, depth + 0.065);
     if (integral) {
@@ -254,6 +270,26 @@ function slidingDoors(face, city, decks, integral) {
       const z = decks.instanceMatrix.array[16 * i + 13],
         top = z + floor - 0.22;
       panel('trim', charcoal, 0, length, z + 0.04, top, 0.14);
+      if (integral && i < 6) {
+        // The slide track is behind the balcony, just above the slab.
+        panel('trim', frame, 0, length, z + 0.055, z + 0.121, 0.215);
+        face(
+          'trim',
+          limestone,
+          point(0, z + 0.121, 0.155),
+          point(0, z + 0.121, 0.215),
+          point(length, z + 0.121, 0.215),
+          point(length, z + 0.121, 0.155)
+        );
+        face(
+          'trim',
+          charcoal,
+          point(0, top - 0.08, 0.14),
+          point(length, top - 0.08, 0.14),
+          point(length, top - 0.08, 0.22),
+          point(0, top - 0.08, 0.22)
+        );
+      }
       for (let j = 0; j < count; j++) {
         const left = pitch * j;
         if (integral) {
