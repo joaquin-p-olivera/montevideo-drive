@@ -167,6 +167,17 @@ class Replay(unittest.TestCase):
         self.assertEqual(before, path.read_bytes())
         self.assertFalse((self.root/"plan/backlog.json").exists())
 
+    def test_migrate_previously_deferred_junctions_once(self):
+        save(self.root, layers("crossings", row(IDS[:1])), self.initial)
+        with patch.object(refresh.backlog, "REBUILD", refresh.backlog.REBUILD - {"crossings"}):
+            first = self.replay("old")
+        self.assertEqual(first["deferred"], {IDS[0]: ["crossings"]})
+        resumed = self.replay("resumed", "old", scan=2)
+        self.assertFalse(resumed["deferred"])
+        self.assertEqual(self.calls, ["west"])
+        self.replay("again", "resumed", scan=3)
+        self.assertEqual(self.calls, ["west"])
+
     def test_layer_union_and_deferred_work_survive_restarts(self):
         current = layers("lamps", row(IDS[:1], IDS[1:2]))
         current["permits"]["p"] = row(IDS[:1])

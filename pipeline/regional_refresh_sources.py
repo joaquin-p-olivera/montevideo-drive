@@ -33,6 +33,9 @@ def acquire(snapshot, ids, bounds, dest):
     coverage = sources.Coverage(ids)
 
     def layer(key):
+        if key == "accessibility" and key not in snapshot["layers"]:
+            # Never mix a live survey with a pre-survey checkpoint.
+            return key, dict(source=sources.SOURCES[key], features=0, availability="unavailable")
         rows = sources.retry(sources.fetch, key, bounds) if key in sources.KEYLESS else sources.fetch(key, bounds)
         observed = dict(sources.records(key, rows, coverage))
         require(observed == subset(snapshot, key, ids), f"{key}: WFS changed since monitoring")

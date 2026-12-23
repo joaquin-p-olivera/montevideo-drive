@@ -52,6 +52,7 @@ FIELDS = {
     "bus_stops": "refugio tipo_refugio marca_horizontal marca_vertical situacion",
     "containers": "FECHA_HASTA ULTIMA_POSICION",
     "bike_racks": "activo cantidad",
+    "accessibility": "ID_VEREDA RAMPAS NUM_RAM",
     "crossings": "cruce cod_nombre_via_ini cod_nombre_via_fin",
     "accesses": "padron gid_tramo_via",
     "permits": "padron dsc_destino dsc_tipo_obra dsc_categoria area_edif fecha_aprob",

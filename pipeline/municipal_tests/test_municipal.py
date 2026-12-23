@@ -210,6 +210,24 @@ class Changes(unittest.TestCase):
     def unavailable(*args):
         raise TimeoutError
 
+    def test_legacy_snapshot_bootstraps_only_the_ramp_survey(self):
+        legacy = deepcopy(compare(inventory())[0])
+        for field in ("fields", "sources", "layers"):
+            del legacy[field]["accessibility"]
+        legacy = monitor.seal(legacy["kind"], **{k: v for k, v in legacy.items()
+                              if k not in ("revision", "kind", "crs", "schemaVersion")})
+        current = inventory(feature("tree", 128))
+        row = feature("segment", 80, NUM_RAM=2, RAMPAS=1, ID_VEREDA="s", FOTO_VER="private")
+        current["accessibility"] = dict(sources.records("accessibility", [row], COVERAGE))
+        baseline, report, _ = compare(current, legacy)
+        self.assertEqual([i["layer"] for i in report["changes"]], ["trees"])
+        self.assertNotIn("private", str(baseline))
+        row["properties"]["NUM_RAM"] = 1
+        current["accessibility"] = dict(sources.records("accessibility", [row], COVERAGE))
+        _, changed, queue = compare(current, baseline)
+        self.assertEqual(changed["changes"][0]["fields"], ["attributes"])
+        self.assertEqual(queue["batches"][0][0]["direct"], ["accessibility"])
+
     def test_bounded_queue(self):
         record = dict(direct=monitor.scope(), context=[])
         jobs = monitor.queue(dict(revision="test", changes=[dict(layer=k, before=None, after=record)

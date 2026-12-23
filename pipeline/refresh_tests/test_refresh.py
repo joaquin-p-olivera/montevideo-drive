@@ -66,6 +66,19 @@ class Selection(unittest.TestCase):
         selected[IDS[0]].append("lidar")
         self.assertFalse(backlog.prop_only(IDS[:2], selected))
 
+    def test_survey_and_junction_inputs_rebuild_props_only(self):
+        current = layers("accessibility", row(IDS[:1]))
+        current["crossings"]["a"] = row(IDS[1:2])
+        save(self.root, current, self.snapshot)
+        state = self.queue()
+        self.assertFalse(state["deferred"])
+        self.assertEqual(backlog.selected(state), {IDS[0]: ["accessibility"], IDS[1]: ["crossings"]})
+        self.assertTrue(backlog.prop_only(IDS[:2], backlog.selected(state)))
+        legacy = deepcopy(self.snapshot)
+        del legacy["layers"]["accessibility"]
+        after = dict(self.snapshot, layers=layers("accessibility", row(IDS[:1])))
+        self.assertEqual(backlog.bridge(legacy, after)["sectors"], 0)
+
     def test_pending_in_same_package_only_blocks_that_package(self):
         old = save(self.root, layers(record=row([IDS[0]])))
         changed = layers("parcels", row(IDS[1:3]))

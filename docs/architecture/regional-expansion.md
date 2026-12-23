@@ -210,10 +210,15 @@ publishes meshes, changes the game or promotes an archive.
 ### Coverage and failure handling
 
 The monitor queries the Intendencia de Montevideo in EPSG:5382. It reads
-the 15 regional WFS layers, entrances, construction permits, department
+the 16 regional WFS layers, entrances, construction permits, department
 boundary, zoning, neighborhoods, special planning areas and the LiDAR
 catalog. See [the field list](../../pipeline/regional_municipal_sources.py).
-The Rambla sidewalk view is geometry-only. Address text, tax fields,
+The Rambla sidewalk view is geometry-only. The accessibility layer
+(`mapstore-tematicas:acc_veredas_accesibles`) tracks segment geometry,
+ID, ramp presence and reported count. The first comparison with a
+pre-survey snapshot initializes this layer without scheduling the city.
+Existing junction work moves from deferred to pending once. A replay
+of a pre-survey snapshot leaves survey evidence unavailable. Address text, tax fields,
 contractors, raw geometry and download URLs are excluded from artifacts.
 The vector counts describe selected records after spatial filtering and
 deduplication. Permit counts refer to groups by municipal ID and parcel.
@@ -273,9 +278,9 @@ their source revisions.
 
 | Changed sources | Work |
 | --- | --- |
-| Trees, palms, lamps, bus stops, containers or bike racks alone | Refresh the point cloud and placement evidence. Check the terrain against its certified mesh. Reuse street and building geometry, rerun prop placement and validate the combined world. |
+| Trees, palms, lamps, bus stops, containers, bike racks, junctions or accessibility survey alone | Refresh the point cloud and placement evidence. Check the terrain against its certified mesh. Reuse street and building geometry, rerun [prop placement and sidewalk navigation](regional-props.md#pedestrian-clearance-and-navigation) and validate the combined world. |
 | LiDAR, parcels, blocks, green space, streets or sidewalks including Rambla | Regenerate terrain, building models with Roofer, street surfaces and props for the entire package. |
-| Other monitored layers | List in `deferred`. Planning polygons and architectural references need a reference update. Accesses and permits feed facade context. Crossings, road inventory and pedestrian street changes require separate handling outside these raw generators. |
+| Other monitored layers | List in `deferred`. Planning polygons and architectural references need a reference update. Accesses and permits feed facade context. Road inventory and pedestrian street changes require separate handling outside these raw generators. |
 
 Each refresh uses a fresh temporary cache for the selected packages.
 The actual downloaded WFS inputs must agree with the monitored geometry,
