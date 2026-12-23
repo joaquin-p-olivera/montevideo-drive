@@ -68,12 +68,41 @@ def review(browser, root, folder, backend, views):
     page.close()
 
 
+def compare(before, after, views, backend):
+    """Reject mismatched shots before using counters or publishing a pair."""
+    for name in views:
+        pose, hour, weather = VIEWS[name]
+        pair = []
+        for folder in (before, after):
+            data = json.loads((folder / f'{name}.json').read_text())
+            state = data['state']
+            net = state['network']
+            if (data['camera'] != list(pose) or data['hour'] != hour or data['weather'] != weather
+                    or state['webgpu'] != (backend == 'webgpu') or state['clock'] != 0
+                    or (state['width'], state['height']) != (1920, 1080)
+                    or net['errors'] or net['pending'] or not net['loaded']):
+                raise ValueError(f'{folder}/{name} does not match the target conditions')
+            with Image.open(folder / f'{name}.jpg') as frame:
+                if frame.size != (1920, 1080) or ImageStat.Stat(frame.convert('L')).stddev[0] < 10:
+                    raise ValueError(f'{folder}/{name} has incorrect dimensions or insufficient contrast')
+            pair.append(state)
+        a, b = pair
+        for key in ('level', 'cars', 'people', 'parked', 'heroTriangles', 'facades', 'ssr', 'planar'):
+            if a[key] != b[key]:
+                raise ValueError(f'{name} has mismatched {key}')
+        print(name, {key: b[key] - a[key] for key in ('residentBytes', 'meshCount', 'textures', 'indices')})
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('folder', type=Path)
     parser.add_argument('--backend', choices=['webgpu', 'webgl'], default='webgpu')
     parser.add_argument('--view', action='append', choices=VIEWS, help='Repeat to select specific views')
+    parser.add_argument('--compare', type=Path, metavar='BASELINE', help='Audit existing pairs without rendering')
     args = parser.parse_args()
+    if args.compare:
+        compare(args.compare, args.folder, args.view or VIEWS, args.backend)
+        raise SystemExit(0)
     with serve(WEB / 'public') as url, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'), args=[
             '--enable-unsafe-webgpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
