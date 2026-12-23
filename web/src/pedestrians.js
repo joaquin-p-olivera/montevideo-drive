@@ -277,7 +277,8 @@ export class Pedestrians {
   update(dt, t, camera, visibleOnly = false) {
     let visible = 0,
       changed = false;
-    if (visibleOnly) {
+    const windowTest = typeof visibleOnly === 'function';
+    if (visibleOnly && !windowTest) {
       this._clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       this._frustum.setFromProjectionMatrix(this._clip);
     }
@@ -293,7 +294,9 @@ export class Pedestrians {
       this._p.set(x, q.z + 0.02, -y);
       // Simulation stays in ID order. Pack only the visible poses, preserving
       // the original outfit even when the preceding people change every frame.
-      if (visibleOnly) {
+      if (windowTest) {
+        if (!visibleOnly(this._p, this._bounds.radius)) return;
+      } else if (visibleOnly) {
         this._bounds.center.copy(this._p);
         if (!this._frustum.intersectsSphere(this._bounds)) return;
       }

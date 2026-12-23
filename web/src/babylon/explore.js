@@ -1,9 +1,9 @@
 // GE owns the articulated pose, camera sweeps, door checks and collision
 // solver. Babylon receives the same geometry once, then joint transforms.
 import { Mesh, TransformNode, VertexData, Quaternion, PBRMaterial } from '@babylonjs/core';
-import { Group, PerspectiveCamera, Vector3 } from 'three';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { OnFoot } from '../on-foot.mjs';
-import { Drone, Input } from '../player.js';
+import { Drone, Input } from '../controllers.mjs';
 import { createAvatar } from '../foot-avatar.mjs';
 import { MAX_SPEED } from '../foot-interaction.mjs';
 
@@ -126,12 +126,23 @@ function cameraInput(canvas, active) {
 
 export function createExplore({ scene, drive, ground, city, canvas, shadow }) {
   const car = drive.car;
-  const foot = new OnFoot(car, city.arrays, new Group());
+  const foot = new OnFoot(car, city.arrays);
   foot.avatar = createAvatar();
   foot.avatar.mesh.visible = false;
   const render = syncAvatar(scene, foot.avatar.mesh, shadow);
   const drone = new Drone(ground);
-  const camera = new PerspectiveCamera();
+  // The controller works in survey metres. The actual render camera stays
+  // in the rebased Babylon scene and never receives the intermediate pose.
+  const forward = new Vector3();
+  const camera = {
+    position: new Vector3(),
+    lookAt(x, y, z) {
+      forward.set(x, y, z).subtractInPlace(this.position).normalize();
+    },
+    getWorldDirection(out) {
+      return out.set(forward.x, forward.y, forward.z);
+    },
+  };
   const direction = new Vector3();
   let mode = 'drive',
     warning = '',

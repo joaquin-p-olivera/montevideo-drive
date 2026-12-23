@@ -1,4 +1,3 @@
-import { Group } from 'three';
 import { gameNavigation } from '../game-navigation.mjs';
 import { gameTaxi } from '../game-taxi.mjs';
 import { navigationSave, navigationState } from './navigation-state.js';
@@ -49,7 +48,15 @@ export function createNavigator({ pilot, scene, drive, explore }) {
     suspended = false,
     render,
     lastDestination;
-  const stage = new Group();
+  const passengers = new Map();
+  const stage = {
+    add(...nodes) {
+      for (const node of nodes) passengers.set(node.name, node);
+    },
+    getObjectByName(name) {
+      return passengers.get(name);
+    },
+  };
   const navigation = gameNavigation({
     ...state,
     city,
@@ -110,7 +117,7 @@ export function createNavigator({ pilot, scene, drive, explore }) {
     const collision = state.sample();
     navigation.refresh(dt);
     taxi.update(dt, collision);
-    if (!render && stage.children.length) render = renderTaxi(scene, stage);
+    if (!render && passengers.size) render = renderTaxi(scene, stage);
     render?.();
     if (lastDestination !== navigation.state.destination) checkpoint();
   }

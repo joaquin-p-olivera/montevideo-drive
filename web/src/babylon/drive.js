@@ -1,5 +1,4 @@
-import { Scene } from 'three';
-import { Car, Input } from '../player.js';
+import { DrivingState, Input } from '../controllers.mjs';
 import { CAR_TYPES, carContact } from '../carmodels.js';
 import { vehicleBody } from '../vehicle-contact.mjs';
 import { ChassisMotion } from '../chassis-motion.mjs';
@@ -26,7 +25,7 @@ export function createDrive(city, ground, start, integral = false) {
   bounded.roofAt = (x, y) => (inside(x, y, 0) ? ground.roofAt(x, y) : Infinity);
   bounded.roadAt = ground.roadAt ?? roadSampler(city.arrays);
   const shape = integral ? vehicleShape(start.shape) : 'sedan';
-  const car = new Car(bounded, new Scene(), null, shape);
+  const car = new DrivingState(bounded, shape);
   car.axles = start.axles ?? carContact(CAR_TYPES[shape]).axles;
   car.vehicleShape = vehicleBody(0, 0, 0, shape);
   const suspension = new ChassisMotion(car.axles);
@@ -99,8 +98,8 @@ export function createDrive(city, ground, start, integral = false) {
       heading: car.heading,
       speed: car.v,
       steer: car.steer,
-      pitch: car.mesh.rotation.z,
-      roll: car.mesh.rotation.x,
+      pitch: car.pitch,
+      roll: car.roll,
       distance,
       collided,
       braking,

@@ -117,7 +117,7 @@ export async function startGame() {
   function hud() {
     const p = explore.state();
     // The CPU car is the audio source. Babylon renders the parked body separately.
-    drive.car.mesh.visible = p.mode === 'drive';
+    drive.car.audible = p.mode === 'drive';
     el('speed').firstElementChild.textContent =
       p.mode === 'walk'
         ? 'A pie'
