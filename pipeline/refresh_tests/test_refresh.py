@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import regional_municipal as monitor
 import regional_refresh as refresh
+import regional_refresh_queue as backlog
 import regional_refresh_sources as inputs
 from regional_world import digest, encoded, read
 
@@ -50,32 +51,37 @@ class Selection(unittest.TestCase):
             self.assertEqual(result["state"], "no-rebuild")
             self.assertEqual(bool(result["deferred"]), name == "context")
 
+    def queue(self):
+        return backlog.accumulate(self.root, *refresh.load_monitor(self.root), "revision", None, 0)
+
     def test_move_halo_and_deduplication(self):
         prior = save(self.root, layers(record=row([IDS[0]])))
         snap = save(self.root, layers(record=row([IDS[1]], [IDS[2]])), prior)
-        selected, deferred = refresh.select(*refresh.load_monitor(self.root))
-        self.assertFalse(deferred)
+        state = self.queue()
+        selected = backlog.selected(state)
+        self.assertFalse(state["deferred"])
         self.assertEqual(set(selected), set(IDS[:3]))
-        self.assertEqual(refresh.packages(WORLD, snap, selected), {"west": IDS[:2], "east": IDS[2:]})
-        self.assertTrue(refresh.prop_only(IDS[:2], selected))
+        self.assertEqual(backlog.schedule(WORLD, snap, state, 12)[0], {"west": IDS[:2], "east": IDS[2:]})
+        self.assertTrue(backlog.prop_only(IDS[:2], selected))
         selected[IDS[0]].append("lidar")
-        self.assertFalse(refresh.prop_only(IDS[:2], selected))
+        self.assertFalse(backlog.prop_only(IDS[:2], selected))
 
-    def test_pending_in_same_package_blocks_refresh(self):
+    def test_pending_in_same_package_only_blocks_that_package(self):
         old = save(self.root, layers(record=row([IDS[0]])))
-        pending = save(self.root, layers(), old)
-        with self.assertRaisesRegex(ValueError, "unconfirmed"):
-            refresh.packages(WORLD, pending, {IDS[1]: ["parcels"]})
-        self.assertEqual(refresh.packages(WORLD, pending, {IDS[2]: ["trees"]}), {"east": IDS[2:]})
-        confirmed = save(self.root, layers(), pending)
-        selected, _ = refresh.select(*refresh.load_monitor(self.root))
-        self.assertEqual(refresh.packages(WORLD, confirmed, selected), {"west": IDS[:2]})
+        changed = layers("parcels", row(IDS[1:3]))
+        pending = save(self.root, changed, old)
+        targets, jobs = backlog.schedule(WORLD, pending, self.queue(), 12)
+        self.assertEqual(jobs["west"]["status"], "unconfirmed")
+        self.assertEqual(targets, {"east": IDS[2:]})
+        confirmed = save(self.root, changed, pending)
+        self.assertEqual(backlog.schedule(WORLD, confirmed, self.queue(), 12)[0], {"west": IDS[:2]})
 
     def test_partial_or_overlapping_coverage(self):
+        save(self.root, layers(record=row(IDS[:1])), self.snapshot)
         with self.assertRaisesRegex(ValueError, "Incomplete"):
-            refresh.packages(WORLD, dict(self.snapshot, tiles=IDS[:1]), {IDS[0]: ["trees"]})
+            backlog.schedule(WORLD, dict(self.snapshot, tiles=IDS[:1]), self.queue(), 12)
         with self.assertRaisesRegex(ValueError, "Overlapping"):
-            refresh.packages(dict(regions=WORLD["regions"]*2), self.snapshot, {})
+            backlog.schedule(dict(regions=WORLD["regions"]*2), self.snapshot, self.queue(), 12)
 
     def test_tampered_or_mixed_scan(self):
         for filename in ("snapshot", "queue", "changes"):
@@ -90,17 +96,17 @@ class Selection(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Mismatched"):
             refresh.load_monitor(self.root)
 
-    def test_budget_counts_whole_package_and_reports_failure(self):
+    def test_budget_defers_whole_package(self):
         save(self.root, layers(record=row(IDS[:1])), self.snapshot)
         (self.root/"world.json").write_bytes(encoded(WORLD))
         dest = self.root/"result"
         with patch.object(refresh.archive, "verify_world"), patch.object(refresh, "assemble") as build:
-            with self.assertRaisesRegex(ValueError, "budget"):
-                refresh.run(self.root, dest, self.root, "revision", limit=1)
+            refresh.run(self.root, dest, self.root, "revision", limit=1)
             build.assert_not_called()
         report = read(dest/"refresh.json")
-        self.assertEqual(report["targets"], {"west": IDS[:2]})
-        self.assertEqual(report["state"], "failed")
+        self.assertEqual(report["jobs"]["west"]["tiles"], IDS[:2])
+        self.assertEqual(report["jobs"]["west"]["status"], "budget")
+        self.assertEqual(report["state"], "pending")
         self.assertFalse((dest/"candidate.zip").exists())
 
     def test_wfs_drift_stops_packaging(self):
@@ -205,6 +211,6 @@ class Geometry(unittest.TestCase):
                  patch.object(refresh.archive, "verify_world"), patch.object(refresh, "compare", return_value={"passed": False}), \
                  patch.object(refresh.archive, "pack") as pack:
                 with self.assertRaisesRegex(ValueError, "regression"):
-                    refresh.assemble(root, {"regions": []}, {}, {}, {}, root, "roofer", root)
+                    refresh.validate(root, {}, [], root, {}, {}, {}, root/"combined")
                 pack.assert_not_called()
-                self.assertFalse(read(root/"comparison.json")["passed"])
+                self.assertFalse(read(root/"combined/comparison.json")["passed"])
