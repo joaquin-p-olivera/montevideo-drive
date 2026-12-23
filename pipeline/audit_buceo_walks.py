@@ -3,6 +3,9 @@ import json
 from time import sleep
 
 from shapely.geometry import shape, box
+from shapely.affinity import translate
+
+from buceo_park_walks import decode, supplement
 from shapely.ops import unary_union
 
 import config
@@ -34,25 +37,15 @@ if __name__ == "__main__":
     # Survey windows in metres around the reported views. The export origin
     # is the centre of the municipal grid, with north positive.
     origin = (580350, 6137950)
+    road, slabs = decode()
+    extra = supplement(road, slabs)
     for name, x, y in [("Pereyra", -266, -95), ("Rambla", -65, -62),
                        ("Split", -311, -303), ("Batlle", -410, 15), ("Rivera", -109, 187)]:
         cx, cy = origin[0] + x, origin[1] + y
         window = box(cx - 40, cy - 40, cx + 40, cy + 40)
-        print(name, "within 80m square: surveyed m2, retained m2, pedestrian layer length m",
+        local = box(x - 40, y - 40, x + 40, y + 40)
+        lines = translate(paths.intersection(window), -origin[0], -origin[1])
+        print(name, "80m square: WFS m2, retained m2, exported m2, pedestrian axes m, on road m, extra m2",
               round(walks.intersection(window).area), round(kept.intersection(window).area),
-              round(paths.intersection(window).length))
-
-    # Print only public road identifiers and clipped lines in local metres.
-    # This allows direct overlay on the playable map without reprojection.
-    rows = json.loads((config.WFS_DIR / "cb_v_sig_vias_peatonales.geojson").read_text())["features"]
-    print("Walkfields", json.dumps(rows[0]["properties"]))
-    coastal = box(origin[0] - 550, origin[1] - 500, origin[0] + 120, origin[1] + 128)
-    for row in rows:
-        line = shape(row["geometry"]).intersection(coastal)
-        if line.is_empty:
-            continue
-        for part in getattr(line, "geoms", [line]):
-            if part.geom_type == "LineString" and part.length > 1:
-                path = [[round(x - origin[0], 2), round(y - origin[1], 2)]
-                        for x, y, *_ in part.simplify(0.09).coords]
-                print("Walkpath", json.dumps([row["id"], path], separators=(",", ":")))
+              round(slabs.intersection(local).area), round(lines.length),
+              round(lines.intersection(road).length), round(extra.intersection(local).area))

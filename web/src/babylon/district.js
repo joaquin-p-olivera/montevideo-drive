@@ -1,3 +1,4 @@
+import { parkPaving } from './park-paving.js';
 import { installDisplay } from './facade-atlas.js';
 import { streetMask } from './exposure.js';
 import { parcelColors } from './yards.js';
@@ -493,6 +494,7 @@ export async function district(enhanced = false, pilot = null) {
   } else if (pilot) pilot.facades = pilot.neighborhood(city, ground, details, add, 280);
   if (integral) await parcelColors(ground, pilot);
   cityLayers(solanoWalk(city, ground), ground, add, enhanced, pilot);
+  if (integral) parkPaving(ground, add);
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
   const trees = treeInstances(

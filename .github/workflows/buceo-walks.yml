@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/buceo-walks.yml'
       - 'pipeline/audit_buceo_walks.py'
+      - 'pipeline/buceo_park_walks.py'
 permissions:
   contents: read
 jobs:
@@ -15,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python -m pip install shapely
+      - run: python -m pip install numpy 'shapely>=2.1'
       - run: python pipeline/audit_buceo_walks.py
       - uses: actions/upload-artifact@v4
         with:
