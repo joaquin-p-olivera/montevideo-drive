@@ -27,6 +27,8 @@ import regional_urban as u
 import regional_wfs as rw
 import regional_props_mesh as mesh
 import regional_props_spatial as spatial
+import regional_props_pedestrian as pedestrian
+import regional_props_navigation as navigation
 import world_grid as grid
 
 LOG=logging.getLogger(__name__)
@@ -318,11 +320,39 @@ def prototype_for(item):
     return kind,[1.,1.,1.]
 
 
+def placed_instance(item,q,owner,areas,geometry,lines,correction):
+    road,walks=geometry.road,geometry.walks
+    a=areas[owner]
+    origin=a["meta"]["origin"]
+    z=float(u.sample_height(a,np.array([[q.x,q.y]]))[0])
+    if not math.isfinite(z):
+        return None
+    surface="sidewalk" if walks.covers(q) else "road" if road.covers(q) else "ground"
+    z+=u.WALK_Z if surface=="sidewalk" else u.ROAD_Z if surface=="road" else 0.
+    heading,heading_src=heading_to_street(q,lines)
+    if item["kind"] in spatial.VEGETATION:
+        # Deterministic decorative yaw, not an observed orientation.
+        heading=int(item["id"][-8:],16)/2**32*2*math.pi
+        heading_src="deterministic-preview-yaw"
+    proto,scale=prototype_for(item)
+    shift=float(Point(item["sourcePosition"]).distance(q))
+    instance={**item,"owner":owner,"worldPosition":[q.x,q.y,z],
+              "localPosition":[q.x-origin[0],q.y-origin[1],z-origin[2]],
+              "surface":surface,"sourceShiftM":shift,"placement":"sidewalk-adjusted" if shift>1e-6 else "source-position",
+              "headingRad":heading,"headingSource":heading_src,"prototype":proto,"previewScale":scale,
+              "placementRadiusM":spatial.radius(item)}
+    if correction:
+        instance["spatialCorrection"]=correction
+        if item["kind"]=="container":
+            instance["reviewReason"]="verify-pedestrian-clearance"
+    return instance
+
+
 def placement_order(item):
     return (item["evidence"]=="inferred-lidar-canopy",item["kind"]!="palm",item["id"])
 
 
-def allocate(items,areas,road,walks,buildings,lines,*,geometry=None):
+def allocate(items,areas,road,walks,buildings,lines,*,geometry=None,halo=None):
     g=geometry if geometry is not None else PlacementGeometry(road,walks,buildings)
     road,walks=g.road,g.walks
     instances={sid:[] for sid in areas}
@@ -344,33 +374,15 @@ def allocate(items,areas,road,walks,buildings,lines,*,geometry=None):
         nonlocal outside
         owner=owned_position(q,areas)
         if owner is None:
+            if halo is not None:
+                halo.append((item,q))
             occupied.add(item,q)
             outside+=1
             return
-        a=areas[owner]
-        origin=a["meta"]["origin"]
-        z=float(u.sample_height(a,np.array([[q.x,q.y]]))[0])
-        if not math.isfinite(z):
+        instance=placed_instance(item,q,owner,areas,g,lines,correction)
+        if instance is None:
             reject(item,"missing-native-terrain",spatialCorrection=correction)
             return
-        surface="sidewalk" if walks.covers(q) else "road" if road.covers(q) else "ground"
-        z+=u.WALK_Z if surface=="sidewalk" else u.ROAD_Z if surface=="road" else 0.
-        heading,heading_src=heading_to_street(q,lines)
-        if item["kind"] in spatial.VEGETATION:
-            # Deterministic decorative yaw, not an observed orientation.
-            heading=int(item["id"][-8:],16)/2**32*2*math.pi
-            heading_src="deterministic-preview-yaw"
-        proto,scale=prototype_for(item)
-        shift=float(Point(item["sourcePosition"]).distance(q))
-        instance={**item,"owner":owner,"worldPosition":[q.x,q.y,z],
-                  "localPosition":[q.x-origin[0],q.y-origin[1],z-origin[2]],
-                  "surface":surface,"sourceShiftM":shift,"placement":"sidewalk-adjusted" if shift>1e-6 else "source-position",
-                  "headingRad":heading,"headingSource":heading_src,"prototype":proto,"previewScale":scale,
-                  "placementRadiusM":spatial.radius(item)}
-        if correction:
-            instance["spatialCorrection"]=correction
-            if item["kind"]=="container":
-                instance["reviewReason"]="verify-pedestrian-clearance"
         instances[owner].append(instance)
         occupied.add(item,q)
 
@@ -532,8 +544,29 @@ def run(area_path,urban,out):
     candidates,rejected,sources=source_candidates(wfs,bounds,chm)
     ordered,suppressed=vegetation_order(candidates,chm,bounds)
     geometry=PlacementGeometry(road,walks,buildings)
-    instances,unplaced,outside=allocate(ordered,areas,road,walks,buildings,lines,geometry=geometry)
+    halo=[]
+    instances,unplaced,outside=allocate(ordered,areas,road,walks,buildings,lines,geometry=geometry,halo=halo)
     evidence=reference_evidence(areas)
+
+    def relocate(item,q):
+        correction=dict(reason="pedestrian-clearance",method="clear-sidewalk-margin")
+        if item.get("spatialCorrection"):
+            correction["previous"]=item["spatialCorrection"]
+        updated=placed_instance(item,q,item["owner"],areas,geometry,lines,correction)
+        if updated is None:
+            raise ValueError("Missing terrain for pedestrian repair")
+        item.update(updated)
+
+    free,access,decisions,withheld=pedestrian.rearrange(
+        instances,halo,geometry,areas,navigation.approaches(REF),relocate)
+    unplaced.extend(withheld)
+    routes=navigation.export(free,areas,evidence,geometry.walks,wfs)
+    navigation.verify_clearance(routes,areas,geometry,instances,halo)
+    access["triangles"]=sum(len(nav["triangles"]) for nav in routes.values())
+    access["portals"]=sum(len(nav["portals"]) for nav in routes.values())//2
+    access["surveySectors"]=dict(Counter(nav["surveyStatus"] for nav in routes.values()))
+    access["surveySegments"]=len({row["sourceId"] for nav in routes.values() for row in nav["rampSegments"]})
+    access["junctions"]=sum(len(nav["junctions"]) for nav in routes.values())
     candidate_counts=Counter(owned_position(Point(*i["sourcePosition"]),areas)
                              for i in candidates+ordered if "sourcePosition" in i)
     validation=validate(instances,areas,road,walks,buildings,candidate_counts,geometry=geometry)
@@ -550,6 +583,7 @@ def run(area_path,urban,out):
                       "bounds":a["meta"]["bounds"],"origin":a["meta"]["origin"],
                       "verticalReference":a["meta"]["verticalReference"],
                       "instances":items,"evidenceSites":evidence[sid],"preview":preview,
+                      "pedestrianNavigation":routes[sid],
                       "previewFile":"props.glb",
                       "sourceCandidatesInCore":candidate_counts[sid],
                       "previewNote":"generic reusable proxies; exact model appearance/orientation not verified"}
@@ -562,11 +596,11 @@ def run(area_path,urban,out):
         unresolved=rejected_core+unplaced
         corrected=[i for items in instances.values() for i in items if i.get("spatialCorrection")]
         lc.write_json(batch/"review.json",{"unplaced":unresolved,
-                     "spatialCorrections":corrected,
+                     "spatialCorrections":corrected,"pedestrianDecisions":decisions,
                      "placedRequiringReview":[i for items in instances.values() for i in items if i.get("reviewReason")],
                      "evidenceSites":[i for items in evidence.values() for i in items]})
         report={"kind":"regional-props-validation","schemaVersion":1,"sources":sources,
-                "canopy":canopy_stats,"municipalCandidatesInContext":len(candidates),
+                "pedestrian":access,"canopy":canopy_stats,"municipalCandidatesInContext":len(candidates),
                 "inferredCanopyCandidatesInContext":sum(i["evidence"]=="inferred-lidar-canopy" for i in ordered),
                 "outsideCore":outside,"unsupportedGeometryOrMissing":sum(i["reason"]=="unsupported-or-missing-point" for i in rejected),
                 "spatialCorrections":dict(Counter(i["spatialCorrection"]["reason"] for i in corrected)),

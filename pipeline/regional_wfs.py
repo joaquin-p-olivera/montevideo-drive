@@ -27,10 +27,11 @@ LAYERS = {
     "palms": ("mapstore-tematicas", "ssmm_palmeras_mvd_Publico"),
     "containers": ("mapstore-tematicas", "ssmm_contenedores_domiciliarios"),
     "bike_racks": ("mapstore-tematicas", "vyt_bi_bicicletarios"),
+    "accessibility": ("mapstore-tematicas", "acc_veredas_accesibles"),
     "crossings": ("mapstore-base", "cb_v_sig_cruces_montevideo"),
 }
 PAGE_SIZE = 1000
-OPTIONAL_LAYERS = {'palms','containers','bike_racks','crossings'}
+OPTIONAL_LAYERS = {'palms','containers','bike_racks','crossings','accessibility'}
 
 
 def url_for(workspace, layer, bbox, start):

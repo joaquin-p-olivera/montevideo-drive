@@ -8,14 +8,15 @@ from regional_pbr_context import verify
 from regional_props import LAYERS as PROP_LAYERS
 from regional_world import encoded, read, require
 
+PROP_INPUTS = set(PROP_LAYERS) | {"crossings", "accessibility"}
 REBUILD = {"lidar", "parcels", "blocks", "green", "streets", "sidewalks", "rambla_sidewalks",
-           *PROP_LAYERS}
+           *PROP_INPUTS}
 KIND = "regional-refresh-backlog"
 
 
 def prop_only(tiles, selected):
     keys = {key for t in tiles for key in selected.get(t, [])}
-    return bool(keys) and keys <= PROP_LAYERS.keys()
+    return bool(keys) and keys <= PROP_INPUTS
 
 
 def bridge(before, after):
@@ -26,6 +27,8 @@ def bridge(before, after):
     """
     changes = []
     for layer, rows in after["layers"].items():
+        if layer == "accessibility" and layer not in before["layers"]:
+            continue
         old = before["layers"][layer]
         for fid in old.keys() | rows.keys():
             if old.get(fid) != rows.get(fid):
@@ -67,6 +70,18 @@ def accumulate(folder, snapshot, queue, baseline, previous, scan):
             source, queue = "recovered", bridge(prior, snapshot)
 
     state.update(cycle=state["cycle"]+1, scan=scan, snapshot=snapshot["revision"], source=source)
+    # Promote junction work deferred by older versions exactly once.
+    for tile, layers in list(state["deferred"].items()):
+        if "crossings" not in layers:
+            continue
+        layers.remove("crossings")
+        if not layers:
+            del state["deferred"][tile]
+        work = state["pending"].setdefault(tile, dict(
+            first=state["cycle"], lastAttempt=0, attempts=0, direct=[], context=[]))
+        if "crossings" not in work["direct"] + work["context"]:
+            work["context"] = sorted(work["context"] + ["crossings"])
+            event(state, tile, "observed", direct=[], context=["crossings"])
     for batch in queue["batches"]:
         for item in batch:
             tile = item["id"]

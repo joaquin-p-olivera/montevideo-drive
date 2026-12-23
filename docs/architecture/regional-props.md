@@ -56,6 +56,68 @@ These radii and limits are preview assumptions. A geometric fit does not
 establish the surveyed location, pedestrian clearance, accessibility, or
 vehicle clearance. Review the candidate before promotion.
 
+## Pedestrian clearance and navigation
+
+Every regional prop build also generates a planar sidewalk mesh. This
+includes both regional generation and isolated municipal refreshes. The
+geometry represents possible **pedestrian center positions** for a 1.20 m
+wide simulation profile. It excludes roads, buildings, ungrounded terrain
+cells and ground-level prop footprints. The solver uses a 0.605 m inset
+and rounds obstacle buffers outward to cover chord error and millimetre
+quantization. A second check reconstructs triangles in world space and
+rejects insufficient clearance against sidewalk edges, buildings and props.
+
+### Placement decisions
+
+Reserve halo obstacles and fixed evidence first, then consider surveyed
+furniture before previously adjusted estimates. Within a local window
+extending 5.75 m each way, check whether an exclusion disk splits a
+connected region into multiple pieces reaching the window boundary. This
+detects a blocked stretch even when a detour exists around the block.
+Also protect the ends of reviewed zebra crossings.
+
+Try nearby sidewalk margins in order of distance to the original source,
+respecting the existing movement limits, sector ownership, clearance,
+height sampling and intervening barriers. A successful correction updates
+both the preview and manifest. If no sampled alternative works, withhold
+an estimated furniture placement. Keep fixed obstacles and unadjusted
+surveyed positions in the model and carve them out of the mesh. The
+greedy local test can miss dead ends and does not optimize a citywide
+route. Previously unplaced records are never treated as measured obstacles.
+
+Inspect `report.json` under `pedestrian` for counts and `review.json` under
+`pedestrianDecisions` for the object, previous position, reason, action
+and any replacement XY. Withheld records retain their original coordinates
+in `unplaced`. The 1.20 m threshold is a simulation assumption. The
+mesh does not establish regulatory accessibility, surface quality, grade,
+step-free access or the safety of a real-world route.
+
+### Reading the data
+
+Read `pedestrianNavigation` in a sector's existing `props.json` metadata.
+Treat older manifests without the field as unknown. All indices are zero-based.
+
+- `verticesLocalMm` stores east/north pairs in millimetres relative to the
+  sector origin. Divide by 1,000 before adding the origin in EPSG:5382.
+  `triangles` stores vertex indices. Connect faces across shared edges only.
+  Sample heights from terrain separately.
+- `borderEdges` stores [side, triangle, vertex A, vertex B].
+  `portals` stores [side, local triangle, neighboring sector, neighboring
+  triangle, start, end]. The interval runs along the shared side in local
+  millimetres, increasing east or north. Links are reciprocal and limited
+  to positive-length overlaps within the same rebuilt package. An isolated
+  border edge is never permission to enter an unverified neighbor.
+- `rampSegments` stores clipped municipal survey lines in world metres.
+  `reportedRamps` applies to the **entire** source segment. Deduplicate
+  by `sourceId` across tiles. Null means unknown. `surveyStatus` distinguishes
+  an unavailable layer from a successful query without local observations.
+  The survey supplies no exact curb-cut points.
+- `junctions` contains street intersections and inferred corner locations
+  on nearby sidewalk polygons. `reviewedCrossings` references orthophoto
+  evidence in `evidenceSites`. Neither implies a traversable road link.
+  Navigation data is for later gameplay integration. No NPC behavior or
+  published asset is switched by generating it.
+
 ## Evidence vs geometry
 
 - `signals.json` and `crosswalks.json` already contain globally georeferenced, reviewed references. The new sector manifest includes matching real sites, with their known OSM/Mapillary or orthophoto provenance. A confirmed *site* does not establish exact pole coordinates, hardware count or orientation: these are deliberately non-renderable until the reviewed geometry/paint stage is migrated. No heuristic traffic lights, signs, parked cars, benches or invented objects are generated.

@@ -26,7 +26,7 @@ STAGES = {
     **{k: ["streets", "props", "fronts"] for k in (
         "streets", "blocks", "sidewalks", "rambla_sidewalks", "pedestrian_streets", "road_inventory", "green")},
     **{k: ["props", "fronts"] for k in (
-        "trees", "lamps", "bus_stops", "palms", "containers", "bike_racks", "crossings")},
+        "trees", "lamps", "bus_stops", "palms", "containers", "bike_racks", "crossings", "accessibility")},
 }
 
 
@@ -58,9 +58,14 @@ def seal(kind, **fields):
 
 def check_previous(previous, ids, mode):
     verify(previous, "regional-municipal-snapshot")
+    # Accept the exact previous inventory during migration. The first ramp
+    # survey establishes its own baseline without queuing the whole city.
+    keys = previous["layers"].keys()
     require(previous["grid"] == GRID and previous["tiles"] == ids and previous["lidarMode"] == mode
-            and previous["sources"] == sources.SOURCES and previous["fields"] == sources.FIELDS
-            and previous["layers"].keys() == sources.SOURCES.keys(), "Incompatible municipal baseline")
+            and keys in (sources.SOURCES.keys(), sources.SOURCES.keys() - {"accessibility"})
+            and previous["sources"] == {k: sources.SOURCES[k] for k in keys}
+            and previous["fields"] == {k: sources.FIELDS[k] for k in keys if k in sources.FIELDS},
+            "Incompatible municipal baseline")
 
 
 def compare(ids, mode, current, previous=None):
@@ -70,7 +75,7 @@ def compare(ids, mode, current, previous=None):
     pending, changes, inventory = {}, [], {}
     for layer, rows in sorted(current.items()):
         inventory[layer] = rows.copy()
-        if previous is None:
+        if previous is None or layer not in previous["layers"]:
             continue
         old = previous["layers"][layer]
         missing = old.keys() - rows.keys()
