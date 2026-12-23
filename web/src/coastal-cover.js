@@ -47,7 +47,7 @@ const sections = [
 ];
 // Footpaths between the monument, the bluff and the playing field are
 // deliberately outside these rings. No classification by pixel hue there.
-const greens = [
+export const greens = [
   [
     [-44, -11],
     [-29, -3],
@@ -140,9 +140,10 @@ function contains(ring, x, y) {
 
 // null = original material, 0 = bare sand, 1 = lawn or dune grass.
 // Use the same transition in the renderer and in tuft placement.
-export function coastalCover(x, y) {
+export function coastalCover(x, y, includeParks = true) {
   if (x < -310 || x > 480 || y > 105) return null;
-  if (x >= -273 && x <= 68 && y <= 16 && y >= -283 && greens.some((r) => contains(r, x, y))) return 1;
+  if (includeParks && x >= -273 && x <= 68 && y <= 16 && y >= -283 && greens.some((r) => contains(r, x, y)))
+    return 1;
   let lo = 0,
     hi = sections.length - 1;
   while (hi - lo > 1) {
@@ -177,8 +178,8 @@ export function promenadeEdge(lines, x) {
 
 // Sub-grid variation only inside the six-metre transition. Keep mapped
 // beach, full lawn and paths unchanged. Terrain and grass share this edge.
-export function duneCover(x, y) {
-  const cover = coastalCover(x, y);
+export function duneCover(x, y, includeParks = true) {
+  const cover = coastalCover(x, y, includeParks);
   if (cover === null || cover === 0 || cover === 1) return cover;
   const patches =
     0.56 * Math.sin(0.57 * x + 0.26 * y) +

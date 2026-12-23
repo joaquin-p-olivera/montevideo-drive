@@ -49,7 +49,9 @@ export function coastalTerrain(plane, ground, add, edges) {
     // Keep the coast underneath the parapet, including the half-cell
     // overlap shared with the WebGL renderer. Never change collision flags.
     const paved = flags[k] & 13 && (limit == null || y > limit + cell * 0.5);
-    const lawn = paved || ground.roofTop[k] ? null : duneCover(x, y);
+    // Only the actual beach belongs in the sand pass. Inland park
+    // edges are resolved per pixel by the shared land-cover field.
+    const lawn = paved || ground.roofTop[k] ? null : duneCover(x, y, false);
     cover[k] = +(z < 1.5 || lawn !== null);
     coast.setXYZ(k, lawn ?? 0, 0.58 + 0.53 * smooth((z - 0.02) / 0.98), 1);
   }

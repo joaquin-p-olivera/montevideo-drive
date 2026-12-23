@@ -1,3 +1,4 @@
+import { greens } from '../coastal-cover.js';
 import { gardenAt } from '../verge-grass.js';
 
 // Traced on the IM orthophoto in metres from the NW corner of the
@@ -170,6 +171,11 @@ export function openSpace(ctx) {
   function path(points) {
     ctx.beginPath();
     for (const [x, y] of points) ctx.lineTo(x, y);
+  }
+  for (const ring of greens) {
+    path(ring.map(([x, y]) => [550 + x, 120 - y]));
+    ctx.closePath();
+    ctx.fill();
   }
   for (const ring of islands) {
     path(ring);

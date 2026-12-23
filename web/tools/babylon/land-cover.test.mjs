@@ -33,3 +33,11 @@ test('A lone rust-coloured pixel cannot recolor a neutral slab', () => {
   );
   assert.ok(data[4] < 1.1 * data[5]);
 });
+
+test('Reserve the dune pass for the beach while retaining parks for vegetation', async () => {
+  const { duneCover } = await import('../../src/coastal-cover.js');
+  assert.equal(duneCover(-55, -58), 1);
+  assert.equal(duneCover(-55, -58, false), null);
+  assert.equal(duneCover(-55, -126, false), duneCover(-55, -126));
+  assert.equal(duneCover(-55, -200, false), 0);
+});
