@@ -41,3 +41,18 @@ if __name__ == "__main__":
         print(name, "within 80m square: surveyed m2, retained m2, pedestrian layer length m",
               round(walks.intersection(window).area), round(kept.intersection(window).area),
               round(paths.intersection(window).length))
+
+    # Print only public road identifiers and clipped lines in local metres.
+    # This allows direct overlay on the playable map without reprojection.
+    rows = json.loads((config.WFS_DIR / "cb_v_sig_vias_peatonales.geojson").read_text())["features"]
+    print("Walkfields", json.dumps(rows[0]["properties"]))
+    coastal = box(origin[0] - 550, origin[1] - 500, origin[0] + 120, origin[1] + 128)
+    for row in rows:
+        line = shape(row["geometry"]).intersection(coastal)
+        if line.is_empty:
+            continue
+        for part in getattr(line, "geoms", [line]):
+            if part.geom_type == "LineString" and part.length > 1:
+                path = [[round(x - origin[0], 2), round(y - origin[1], 2)]
+                        for x, y, *_ in part.simplify(0.09).coords]
+                print("Walkpath", json.dumps([row["id"], path], separators=(",", ":")))
