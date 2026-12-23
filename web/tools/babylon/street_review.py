@@ -35,14 +35,15 @@ VIEWS = {
 }
 
 
-def review(browser, root, folder, backend, views):
+def review(browser, root, folder, backend, views, trial=False):
     page = browser.new_page(viewport={'width': 1920, 'height': 1080})
     page.set_default_timeout(720000)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('console', lambda msg: errors.append(msg.text[:1200]) if msg.type == 'error' else None)
     page.on('response', lambda res: errors.append(res.url) if res.status >= 400 else None)
-    page.goto(root + 'play.html?test=1&quality=ultra&hour=12&weather=wet&renderer=' + backend,
+    variant = '&rivera=studio&vehicle=gt' if trial else ''
+    page.goto(root + 'play.html?test=1&quality=ultra&hour=12&weather=wet&renderer=' + backend + variant,
               wait_until='commit')
     page.wait_for_function('window.ready || window.failed')
     if errors or page.evaluate('!!window.failed'):
@@ -73,12 +74,12 @@ def review(browser, root, folder, backend, views):
         if errors:
             raise RuntimeError(errors)
         path.with_suffix('.json').write_text(json.dumps(dict(
-            camera=pose, hour=hour, weather=weather, state=state), indent=2))
+            riveraTrial=trial, camera=pose, hour=hour, weather=weather, state=state), indent=2))
         print(name, net, flush=True)
     page.close()
 
 
-def compare(before, after, views, backend):
+def compare(before, after, views, backend, trial=False):
     """Reject mismatched shots before using counters or publishing a pair."""
     for name in views:
         pose, hour, weather = VIEWS[name]
@@ -95,10 +96,16 @@ def compare(before, after, views, backend):
             with Image.open(folder / f'{name}.jpg') as frame:
                 if frame.size != (1920, 1080) or ImageStat.Stat(frame.convert('L')).stddev[0] < 10:
                     raise ValueError(f'{folder}/{name} has incorrect dimensions or insufficient contrast')
+            if data.get('riveraTrial', False) != (trial and folder == after):
+                raise ValueError(f'{folder}/{name} has incorrect trial metadata')
             pair.append(state)
         a, b = pair
         for key in ('level', 'cars', 'people', 'parked', 'heroTriangles', 'facades', 'ssr', 'planar',
                     'residentTiles', 'network'):
+            if trial and key == 'heroTriangles':
+                if b[key] <= a[key]:
+                    raise ValueError(f'{name} did not load the concept vehicle')
+                continue
             if a[key] != b[key]:
                 raise ValueError(f'{name} has mismatched {key}')
         print(name, {key: b[key] - a[key] for key in ('residentBytes', 'meshCount', 'textures', 'indices')})
@@ -110,13 +117,14 @@ if __name__ == '__main__':
     parser.add_argument('--backend', choices=['webgpu', 'webgl'], default='webgpu')
     parser.add_argument('--view', action='append', choices=VIEWS, help='Repeat to select specific views')
     parser.add_argument('--compare', type=Path, metavar='BASELINE', help='Audit existing pairs without rendering')
+    parser.add_argument('--rivera-trial', action='store_true', help='Capture or audit the opt-in Rivera study')
     args = parser.parse_args()
     if args.compare:
-        compare(args.compare, args.folder, args.view or VIEWS, args.backend)
+        compare(args.compare, args.folder, args.view or VIEWS, args.backend, args.rivera_trial)
         raise SystemExit(0)
     with serve(WEB / 'public') as url, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'), args=[
             '--enable-unsafe-webgpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
             '--enable-features=Vulkan', '--use-vulkan=swiftshader'])
-        review(browser, url, args.folder, args.backend, args.view or VIEWS)
+        review(browser, url, args.folder, args.backend, args.view or VIEWS, args.rivera_trial)
         browser.close()
