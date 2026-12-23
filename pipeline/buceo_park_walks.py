@@ -62,7 +62,7 @@ def trace(points):
     return sh.LineString([(x-550, 120-y) for x, y in points])
 
 
-def decode():
+def exported_triangles():
     manifest = json.loads((ASSETS / "city.json").read_text())["arrays"]
     data = base64.b64decode((ASSETS / "city.b64.txt").read_bytes())
 
@@ -79,12 +79,19 @@ def decode():
         if key == "road":
             idx = np.r_[idx, array("road_concrete_idx")]
         triangles = array(key + "_pos")[idx.reshape(-1, 3), :2]
+        return triangles
+
+    return mesh("road"), mesh("sidewalk")
+
+
+def decode():
+    def footprint(triangles):
         region = triangles[np.all(triangles.min(1) < [140, 175], axis=1)]
         parts = sh.polygons(region.astype(float))
         # Seal centimetre cracks between independently quantised triangles.
         return sh.union_all(parts[sh.area(parts) > 1e-6], grid_size=.01).buffer(.05).buffer(-.05).simplify(.025)
 
-    return mesh("road"), mesh("sidewalk")
+    return tuple(footprint(triangles) for triangles in exported_triangles())
 
 
 def supplement(road, walk):
