@@ -86,8 +86,11 @@ def review_tile(tile, features):
                 for line in p["lines"]:
                     if line["color"] == "white":
                         paint.append(paint_row(ref, line))
-    return dict(id=tile["id"], origin=tile_bounds(*index_of(tile["id"]))[:2], image=tile["image"],
-                controls=controls, signs=features, paint=paint, probes=probes)
+    row = dict(id=tile["id"], origin=tile_bounds(*index_of(tile["id"]))[:2], image=tile["image"],
+               controls=controls, signs=features, paint=paint, probes=probes)
+    if "corridor" in tile:
+        row["corridor"] = tile["corridor"]
+    return row
 
 
 def link_probes(tiles):
