@@ -57,8 +57,11 @@ def feature_copy(item, sid):
 
 def paint_row(source, probe):
     # Longitudinal probes and the transverse detector measure actual segments.
-    # A zebra classifier only estimates a region, never individual stripe ends.
-    return dict(source=source, color=probe["color"], pathXY=probe["pathXY"], supportM=probe["supportM"])
+    # Zebra stripe cores stay on their crossing probe, separate from line detections.
+    row = dict(source=source, color=probe["color"], pathXY=probe["pathXY"], supportM=probe["supportM"])
+    if "profile" in probe:
+        row["profile"] = probe["profile"]
+    return row
 
 
 def review_tile(tile, features):
@@ -77,6 +80,8 @@ def review_tile(tile, features):
             status = "marking-conflict" if site.get("markingConflict") else p["result"]
             probes.append(dict(source=ref, worldXY=site["worldXY"], result=status,
                                headingVotes=p.get("headingVotes"), stripeCount=p.get("stripeCount")))
+            if status == "zebra-candidate" and "stripePathsXY" in p:
+                probes[-1]["stripePathsXY"] = p["stripePathsXY"]
             if status in STABLE and status != "zebra-candidate":
                 for line in p["lines"]:
                     if line["color"] == "white":
@@ -168,7 +173,7 @@ def export(tiles, sources, attribution, extra, receipts):
     return result
 
 
-def unpack(path, dest):
+def load_pack(path):
     """Verify the portable review pack before writing individual inspection sectors."""
     with gzip.open(path, "rb") as stream:
         pack = json.load(stream)
@@ -181,6 +186,11 @@ def unpack(path, dest):
         sid = row["id"]
         require(sid not in unique and row["origin"] == tile_bounds(*index_of(sid))[:2], "Invalid review frame")
         unique.add(sid)
+    return pack
+
+
+def unpack(path, dest):
+    pack = load_pack(path)
     dest.mkdir(parents=True)
     manifest = {k: v for k, v in pack.items() if k != "tiles"}
     manifest["tiles"] = []

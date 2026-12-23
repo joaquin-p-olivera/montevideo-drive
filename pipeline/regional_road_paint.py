@@ -81,6 +81,36 @@ def regular_stripes(peaks):
     return False
 
 
+def zebra_paths(white, xy, road):
+    """Keep a regular sequence of measured stripe cores, never extrapolate their ends."""
+    best = []
+    center = white.shape[1]//2
+    for mid in range(center-8, center+9, 2):
+        window = slice(mid-4, mid+5)
+        bands = []
+        for a, b in runs(white[:, window].mean(axis=1) >= .55):
+            if (b-a)*STEP > .8:
+                continue
+            # Require a continuous bright core in an actual sampled column.
+            length, col, start, end = max(
+                ((j-i, k, i, j) for k in range(a, b)
+                 for i, j in runs(white[k, window])), default=(0, 0, 0, 0))
+            if length < 5:
+                continue
+            path = xy[col, [window.start+start, window.start+end-1]]
+            if road.covers(geo.LineString(path)):
+                bands.append(((a+b-1)*STEP/2, path.round(3).tolist()))
+        for i in range(len(bands)-3):
+            gaps = []
+            for j in range(i+1, len(bands)):
+                gaps.append(bands[j][0]-bands[j-1][0])
+                if min(gaps) < .65 or max(gaps) > 1.65 or max(gaps)-min(gaps) > .5:
+                    break
+                if j-i >= 3 and j-i+1 > len(best):
+                    best = [path for _, path in bands[i:j+1]]
+    return best
+
+
 def scan(image, road, center, axis, half, *, along=False):
     """Sample in a local frame. Axis runs across the street for a crossing probe."""
     u = np.array(axis, dtype=float)
@@ -106,7 +136,8 @@ def scan(image, road, center, axis, half, *, along=False):
             region = white[:, abs(y-offset*STEP) <= 1]
             peaks = stripe_centers(region.mean(axis=1) >= .55, .8)
             if regular_stripes(peaks):
-                result.update(zebraCandidate=True, stripeCount=len(peaks))
+                result.update(zebraCandidate=True, stripeCount=len(peaks),
+                              stripePathsXY=zebra_paths(white, xy, road))
                 break
     for color, mask in (("white", white), ("yellow", yellow)):
         lit = mask.sum(axis=0)
@@ -125,7 +156,8 @@ def scan(image, road, center, axis, half, *, along=False):
             path = xy[[lo, hi], i]
             if not road.covers(geo.LineString(path)):
                 continue
-            result["lines"].append(dict(color=color, pathXY=path.round(3).tolist(),
+            profile = "".join("1" if lit else "0" for lit in mask[lo:hi+1, i])
+            result["lines"].append(dict(color=color, pathXY=path.round(3).tolist(), profile=profile,
                                         supportM=round(float(lit[i])*STEP, 2)))
     return result
 
