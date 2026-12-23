@@ -77,3 +77,26 @@ bus stop remain unresolved. Applying the entire strict audit instead leaves
 8, 8, 4 and 4 destinations respectively. Rambla 33 and 34 follow their own
 point order, 37 and 38 run against it. Verdi 45 follows point order.
 Arrascaeta 57 and 82 still lack explicit directions.
+
+## Lane evidence
+
+The directions artifact includes `lanes.json` alongside `city.json`.
+The extractor verifies the original Uruguay PBF checksum and uses the
+OSM way IDs matched by the direction audit. Require complete probe coverage
+and the same explicit integer total on every matched way. Preserve missing,
+conditional, conflicting and unresolved cases as unknown. Total lanes do
+not establish directional splits, arrows, access rules or physical markings.
+
+The reviewed growth-300 subset uses [directions run 49705520913](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49705520913)
+and the matching Geofabrik Uruguay snapshot of 2026-12-15. Rebuild with
+the exact source bytes and the street plan for the target.
+
+```sh
+python pipeline/regional_road_lanes.py --directions data/roads/city.json \
+  --pbf data/input/uy.osm.pbf --streets data/result --out data/lanes.json
+```
+
+Omit `--streets` for the citywide audit. Keep the source digests and
+attribution to Intendencia de Montevideo and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+under ODbL. See [road infrastructure survey](regional-street-plan.md#road-infrastructure-survey)
+for the inspection workflow.
