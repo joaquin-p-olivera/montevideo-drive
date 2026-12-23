@@ -64,7 +64,7 @@ function place([x, y, z], angle, u, v, out, w, h, d = 1, turn = 0) {
     ],
   };
 }
-export function retail(parts, add) {
+export function retail(parts, add, study = false) {
   const openings = parts.find((m) => m.userData.shopOpenings).userData.shopOpenings;
   const anchor = openings[displayBays(openings).indexOf(true)];
   if (!anchor) throw Error('Missing Solano display datum');
@@ -91,6 +91,48 @@ export function retail(parts, add) {
     },
     { render: 'lime', concrete: 'plinth', alloy: 'flashing', trim: 'trim' }
   );
+  if (study) {
+    // Match the two canopy returns, folded top cap and downlights in the
+    // street survey. Reuse the metal and lamp batches across both faces.
+    for (const side of [false, true]) {
+      const start = side ? 0 : 3.7,
+        end = side ? 10 : 18;
+      function detail(kind, color, u, y, offset, w, h, d) {
+        const m = place(
+          origin,
+          angle,
+          side ? 18 + offset : u,
+          y,
+          side ? u : -offset,
+          w,
+          h,
+          d,
+          side ? -Math.PI / 2 : 0
+        );
+        add(kind, box, m, paint(color));
+      }
+      const mid = (start + end) / 2,
+        length = end - start;
+      detail('flashing', 0x59626a, mid, 5.84, 0.1, length, 0.08, 0.28);
+      detail('trim', 0x22272a, mid, 3.78, 0.28, length, 0.06, 0.53);
+      detail('flashing', 0x92999d, mid, 3.77, 0.694, length, 0.038, 0.115);
+      for (let u = start + 0.78; u < end - 0.3; u += 1.86) {
+        detail('trim', 0x333339, u, 2.824, 0.51, 0.25, 0.053, 0.21);
+        detail('strip', 0xffebcc, u, 2.793, 0.51, 0.159, 0.011, 0.126);
+      }
+      for (const u of [start + 0.05, end - 0.05]) {
+        detail('flashing', 0x676f73, u, 4.79, 0.195, 0.078, 2.04, 0.065);
+      }
+    }
+    for (const u of [4.01, 5.86]) {
+      detailHandle(u);
+    }
+    function detailHandle(u) {
+      add('flashing', box, place(origin, angle, u, 1.46, -0.227, 0.031, 0.61, 0.034), paint(0xb1b3af));
+      for (const y of [1.2, 1.72])
+        add('trim', box, place(origin, angle, u, y, -0.174, 0.04, 0.04, 0.106), paint(0x363636));
+    }
+  }
   gridoSign(parts, add);
 }
 export function gridoSign(parts, add) {
@@ -112,7 +154,7 @@ export function gridoSign(parts, add) {
 
 // The solid backs of the surveyed apertures are 3 cm behind the panes.
 // Keep the backing and build the layered display outward to the frame.
-export function shopLayers(openings, add) {
+export function shopLayers(openings, add, study = false) {
   const shelves = displayBays(openings);
 
   openings.forEach(({ position, angle, width: w, height: h, display }, i) => {
@@ -124,6 +166,14 @@ export function shopLayers(openings, add) {
     for (const side of [-1, 1]) {
       part('trim', 0x333735, side * (w / 2 - 0.009), 0, 0.038, 0.023, h, 0.081);
       part('flashing', 0x7a8084, 0, side * (h / 2 - 0.009), 0.034, w, 0.022, 0.081);
+    }
+    if (study && shelves[i]) {
+      for (const edge of [-1, 1]) {
+        part('trim', 0x353b3a, edge * (w / 2 - 0.034), 0, 0.109, 0.045, h, 0.122);
+      }
+      part('flashing', 0x747571, 0, -h / 2 + 0.035, 0.127, w, 0.064, 0.179);
+      part('trim', 0x252729, 0, h / 2 - 0.042, 0.117, w, 0.083, 0.173);
+      return;
     }
     if (shelves[i] && photoBay(openings[i])) return;
     if (shelves[i]) {

@@ -297,7 +297,7 @@ function cityLayers(city, ground, add, enhanced, pilot) {
 }
 
 export function survey(parts, add, enhanced, pilot) {
-  if (enhanced) retail(parts, add);
+  if (enhanced) retail(parts, add, pilot?.riveraTrial);
   let counter = 0;
   const tint = {};
   for (const mesh of parts) {
@@ -313,7 +313,7 @@ export function survey(parts, add, enhanced, pilot) {
     const tree = label === 'tree-crowns' || (enhanced && mat.alphaTest > 0 && !!map);
     if (label === 'Solano shop glazing') {
       if (pilot?.integral) pilot.shopOpenings = mesh.userData.shopOpenings;
-      if (enhanced) shopLayers(mesh.userData.shopOpenings, add);
+      if (enhanced) shopLayers(mesh.userData.shopOpenings, add, pilot?.riveraTrial);
       const windows = displayBays(mesh.userData.shopOpenings);
       const indices = [[], []];
       for (const i of g.index.array) indices[+windows[i >> 2]].push(i);
@@ -566,7 +566,7 @@ export async function district(enhanced = false, pilot = null) {
     pilot?.riveraTrial ? await riveraSky() : clouds(integral)
   );
   const groups = finish();
-  if (integral) await installDisplay(groups);
+  if (integral) await installDisplay(groups, pilot?.riveraTrial);
   if (city.tiles)
     for (const kind of ['roof', 'mark']) {
       if (!groups.some((g) => g.kind === kind)) groups.push({ kind, remoteOnly: true, indices: [] });

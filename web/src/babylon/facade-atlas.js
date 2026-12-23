@@ -105,7 +105,7 @@ function shelf({ box, fade, random }, top, bottom, pharmacy) {
 
 // The two strips and four exposed shelf levels follow the normalised
 // heights measured from Mapillary 1632134304603562 (March 2026).
-export async function installDisplay(groups) {
+export async function installDisplay(groups, study = false) {
   const atlas = groups.find((g) => g.kind === 'shop-recess')?.map;
   if (!atlas) return;
   const image = new Image();
@@ -119,6 +119,24 @@ export async function installDisplay(groups) {
   const c = atlas.getContext('2d');
   c.save();
   c.filter = 'brightness(1.33)';
+  if (study) {
+    // The two adjacent displays are proxies. Vary the crop and keep the
+    // surveyed centre panel intact. Share the existing texture and mip chain.
+    for (const i of [0, 1]) {
+      const x = i * 512;
+      c.filter = i ? 'brightness(1.63) saturate(1.18)' : 'brightness(1.54)';
+      c.drawImage(image, i ? 88 : 0, 0, 296, 320, x, 0, 512, 512);
+      c.filter = 'none';
+      const shade = c.createLinearGradient(x, 0, x + 512, 0);
+      shade.addColorStop(0, '#0a101bd4');
+      shade.addColorStop(0.14, '#0a101b00');
+      shade.addColorStop(0.84, '#0a101b00');
+      shade.addColorStop(1, '#0a101bd4');
+      c.fillStyle = shade;
+      c.fillRect(x, 0, 512, 512);
+    }
+    c.filter = 'brightness(1.6)';
+  }
   c.drawImage(image, 1024, 0, 512, 512);
   c.restore();
 }
