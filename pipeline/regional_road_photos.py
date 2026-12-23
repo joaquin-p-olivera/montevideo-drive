@@ -66,14 +66,21 @@ def candidates(item, tree):
     return [(i, float(d)) for i, d, keep in zip(indices, distance, ok) if keep]
 
 
-def plan(rows, images, limit):
+def plan(rows, images, limit, prior=None):
     keys = sorted(rows)
     if not keys:
         return []
     tree = cKDTree([np.mean(np.vstack(rows[k]["pathsXY"]), axis=0) for k in keys])
     choices, covers = defaultdict(list), {}
+    seen = {v["photo"] for views in (prior or {}).values() for v in views}
     for key, item in sorted(images.items()):
+        if key in seen:
+            continue
         nearby = candidates(item, tree)
+        if prior is not None:
+            nearby = [(i, d) for i, d in nearby if any(
+                v["status"] == "response" and v["sequence"] != item["sequence"]
+                and math.dist(v["xy"], item["xy"]) >= 4 for v in prior[keys[i]])]
         covers[key] = [keys[i] for i, _ in nearby]
         for i, d in nearby:
             choices[keys[i]].append((abs(d-12), -item["captured_at"], key))
@@ -84,7 +91,7 @@ def plan(rows, images, limit):
     # Give the scarce crossing and stop sites first access to the budget.
     order = sorted(choices, key=lambda k: (rows[k]["kind"] == "solid", rows[k]["kind"] == "dashed",
                                            len(choices[k]), digest(encoded(k))))
-    for round_id in range(3):
+    for round_id in range(8 if prior is not None else 3):
         for target in order:
             if len(selected) >= limit:
                 return selected
@@ -146,7 +153,7 @@ def observe(frame, keys, rows, traces, token):
     return {key: dict(info, **match(rows[key], cam, rgb, traces[key])) for key in keys}
 
 
-def collect(rows, token, limit):
+def collect(rows, token, limit, prior=None):
     require(token and 0 < limit <= 4000, "Missing Mapillary access or invalid frame limit")
     images, views = {}, defaultdict(list)
     metrics = Counter()
@@ -168,7 +175,7 @@ def collect(rows, token, limit):
             metrics["searched"] += 1
             metrics["capped"] += int(capped)
         require(images or not rows, "No usable camera inventory")
-        selected = plan(rows, images, limit)
+        selected = plan(rows, images, limit, prior)
         metrics.update(available=len(images), selected=len(selected), budget=limit)
         logging.info("Camera search %s", dict(metrics))
         traces = {k: samples(rows[k]) for k in {key for _, keys in selected for key in keys}}
@@ -185,7 +192,7 @@ def collect(rows, token, limit):
                     views[k].append(observation)
             if i % 100 == 0:
                 logging.info("Processed %d of %d camera requests", i, len(selected))
-    require(metrics["analyzed"] or not rows, "No usable calibrated photographs")
+    require(metrics["analyzed"] or not rows or (prior is not None and not selected), "No usable calibrated photographs")
     return dict(metrics), views
 
 

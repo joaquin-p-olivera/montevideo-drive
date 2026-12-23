@@ -75,3 +75,61 @@ class RoadPhotos(unittest.TestCase):
         with patch("regional_road_photos.inventory", side_effect=RuntimeError("bad request")):
             with self.assertRaisesRegex(ValueError, "inventory"):
                 collect({"line": self.row}, "fixture", 1)
+
+class PhotoReviewTests(unittest.TestCase):
+    def fixture(self, shift=0.):
+        from regional_road_photos import publish
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from regional_world import read
+        row = dict(id="path", sector="x0_y0", kind="solid", pathsXY=[[[0, 0], [0, 10]]])
+        rows = {"path": row}
+        views = [dict(evidence(str(i), 6*i, str(i), shift), capturedAt=1, panoramic=False,
+                      hits=10, samples=16, fraction=.625, heightM=1.45) for i in range(2)]
+        with TemporaryDirectory() as folder:
+            out = Path(folder)/"report.json"
+            publish(rows, {"corridors": "fixture"}, {"analyzed": 2}, {"path": views}, out)
+            return rows, read(out)
+
+    def test_pinned_report_and_independent_proposals(self):
+        from regional_road_photo_review import verify, handoff
+        for shift in (0., 1.):
+            rows, report = self.fixture(shift)
+            verify(report, rows, report["source"])
+            result = handoff(rows, report)
+            self.assertTrue(result["inspectionOnly"])
+            if not shift:
+                self.assertFalse(result["correctionsForReview"])
+                self.assertEqual(result["corroborated"][0]["pathsXY"], rows["path"]["pathsXY"])
+            else:
+                self.assertFalse(result["corroborated"])
+                item, = result["correctionsForReview"]
+                self.assertEqual(item["proposedPathsXY"], [[[-1, 0], [-1, 10]]])
+                self.assertEqual(rows["path"]["pathsXY"][0][0], [0, 0])
+
+    def test_mismatched_and_modified_reports(self):
+        from regional_road_photo_review import verify
+        from regional_world import digest, encoded
+        rows, report = self.fixture()
+        with self.assertRaisesRegex(ValueError, "Mismatched"):
+            verify(report, rows, {"corridors": "other"})
+        for field, value, message in (("decision", "single-source", "drift"), ("url", "private", "observation"),
+                                      ("photo", "1", "Duplicate"), ("fraction", .9, "measurements")):
+            rows, report = self.fixture()
+            target = report["targets"][0]
+            if field == "decision":
+                target[field] = value
+            else:
+                target["views"][0][field] = value
+            del report["revision"]
+            report["revision"] = digest(encoded(report))
+            with self.assertRaisesRegex(ValueError, message):
+                verify(report, rows, report["source"])
+
+    def test_follow_up_excludes_seen_frames_and_requires_an_independent_position(self):
+        row = dict(kind="solid", pathsXY=[[[0, 9], [0, 17]]])
+        prior = {"path": [evidence("1", 0, "a")], "other": [evidence("2", 5, "b")]}
+        images = {f["id"]: f for f in (frame("1", 0, 0), frame("2", 0, 5, sequence="b"),
+                  frame("3", 0, -5), frame("4", 0, -2, sequence="b"), frame("5", 0, -6, sequence="c"))}
+        jobs = plan({"path": row}, images, 10, prior)
+        self.assertEqual([(f["id"], keys) for f, keys in jobs], [("5", ["path"])])

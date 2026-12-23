@@ -1,0 +1,105 @@
+# Street-level road validation · stage 10.4
+
+Use this check to compare the [corridor supplements](regional-road-corridors.md)
+and the underlying [paint review](regional-road-campaign.md) against
+Mapillary photographs. The layer is for inspection. The game does not
+read it. Keep the attribution in the report, including Mapillary
+contributors under CC BY-SA 4.0.
+
+## Run the check
+
+A normal PR or a manual **Regional road campaign** run with default
+inputs verifies the bundled measurements offline. The verification
+recomputes decisions from stored camera measurements. It cannot recreate
+the pixel measurements without fresh access to the original imagery.
+
+Set `photo_limit` to a positive integer up to 4,000 to acquire photographs
+for the current run. Only the manual acquisition step receives
+`MAPILLARY_ACCESS_TOKEN`. The budget limits image requests selected for
+download. Inventory queries, metadata requests and transport retries are
+separate. A new street batch with the photo budget disabled skips this
+step to avoid attaching old evidence to new geometry.
+
+Enable `photo_follow_up` with a positive budget and no new seed to
+look for additional views of single-source markings. This pass skips
+all photographs already analyzed anywhere in the pinned report.
+It requires a different sequence and at least 4 m of separation from
+a responding camera. Up to eight rounds share the budget between
+targets. The resulting report includes the original observations,
+their revision and separate acquisition counts for each pass. Replaying
+the same pinned input does not automatically incorporate later runs.
+
+For local replay, use the matching `road-refinement-for-pe` and
+`road-corridors-for-pe` directories. No camera service is needed.
+
+```sh
+python pipeline/regional_road_photo_review.py \
+  --refined data/refined --corridors data/corridors \
+  --report pipeline/reference/road-photo-validation.json.gz \
+  --out data/verified-photos
+```
+
+For live collection install the camera dependencies from the workflow.
+Use an environment variable for the access token. Supply the resulting
+JSON to the same replay command.
+
+```sh
+python pipeline/regional_road_photos.py --refined data/refined \
+  --corridors data/corridors --limit 1200 --out data/live/report.json
+```
+
+## Evidence and limitations
+
+Resolve all candidate IDs after applying zebra replacements. Reject
+mismatched sector hashes, incomplete sector lists and different review
+or sample revisions. Do not offer rejected overlaps as new targets.
+
+Search a bounded inventory page for each sector containing targets,
+with a 25 m halo. Deduplicate image IDs. Prefer nearby, forward-facing
+views and seek separate sequences. Full panoramas can view targets
+in any direction. Photo selection uses the mean of the measured path
+vertices, so a very long marking can extend outside the camera view.
+
+The scorer requires a calibrated perspective or panoramic projection
+and a computed rotation. It projects strokes and flanks on a local
+road plane, testing two plausible camera heights per camera type.
+It compares brightness and colour with both sides of each stroke,
+ignoring underexposed flanks, saturated paint and insufficient image
+resolution. Dashed markings need support on several strokes and dark
+gaps. Paired boundaries need both sides. A zebra needs four visible
+stripes. Competing peaks within a frame are withheld.
+
+A camera can respond at a lateral offset from −1.5 to +1.5 m in
+25 cm steps. At least two responses must come from separate sequences
+with camera positions at least 4 m apart. All responding views must
+agree within 50 cm. An offset beyond the tested range cannot be measured.
+Residual error can reflect slope, camera height, localization, occlusion,
+repaving or an adjacent marking. A low response does not establish that
+the line is absent. This is a photometric check of visible portions,
+not a guarantee of every endpoint, sign face, legal priority or present
+road condition.
+
+## Reading the artifact
+
+`road-photo-checks/report.json` lists every active candidate by owner
+and ID. Views carry the Mapillary image and sequence identifiers, camera
+XY, capture time in Unix milliseconds and diagnostic results. Open a
+source image with `https://www.mapillary.com/app/?pKey=<photo>`. The
+artifact contains no JPEGs, credentials or signed thumbnail URLs.
+
+| Decision | Interpretation |
+| --- | --- |
+| corroborated | Multiple sequences support the current geometry within 50 cm. |
+| offset-review | Multiple sequences support a common displacement of at least 75 cm. |
+| conflicting-views | Responses differ by more than 50 cm. |
+| borderline | Responses straddle the acceptance and displacement bands. |
+| single-source | No separated pair from distinct sequences supports the target. |
+| inconclusive | Projected views were insufficient or ambiguous. |
+| unobserved | No usable downloaded frame was assigned. |
+
+`pe.json` keeps the supported paths separate from offset proposals.
+Coordinates are absolute EPSG:5382 metres. Never connect separate paths
+or render a replacement beside its original. An offset proposal translates
+the existing vertices along the measured normal. Check the road footprint,
+surrounding paint and camera dates before accepting any proposal. No
+changes are made to the source geometry, signal matches or simulation.
