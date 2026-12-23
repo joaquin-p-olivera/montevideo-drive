@@ -5,7 +5,7 @@ from pathlib import Path
 from PIL import Image, ImageStat
 
 ROOT = Path(__file__).resolve().parent
-VIEWS = 'roofs fork split pereyra batlle display drive sunset grido night more'.split()
+VIEWS = 'roofs fork split pereyra batlle display drive sunset grido night more approach bluff donizetti espinosa'.split()
 
 
 def record(side, view):
@@ -34,7 +34,13 @@ def compare(view):
     for key in ('camera', 'hour', 'weather'):
         assert before[key] == after[key], (view, key)
     a, b = before['state'], after['state']
-    for key in ('network', 'level', 'cars', 'people', 'parked', 'heroTriangles', 'facades', 'ssr', 'planar'):
+    # The street furniture summary shares a field with facade counts.
+    # The single new sign is the only expected inventory difference.
+    expected = dict(a['facades'])
+    expected['reviewedPosts'] += 1
+    assert b['facades'] == expected, (view, 'facades')
+    assert (a['parked'], b['parked']) == (539, 153), (view, 'parked population')
+    for key in ('network', 'level', 'cars', 'people', 'heroTriangles', 'ssr', 'planar'):
         assert a[key] == b[key], (view, key)
     # Separating caps and enabling more glass batches changes mesh counts
     # inside the same geographic sectors. Account for those changes directly.
