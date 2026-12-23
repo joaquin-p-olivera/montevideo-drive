@@ -1,3 +1,4 @@
+import { isSplitter, pereyraIsland } from '../../src/babylon/pereyra-island.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -46,7 +47,7 @@ test('Park paths and curbs follow the Buceo DTM without modifying navigation or 
       if (Math.abs(x - p[a]) < 40 && Math.abs(y + p[a + 2]) < 40) totals[j] += area;
     });
   }
-  assert.ok(total > 6600 && total < 6650);
+  assert.ok(Math.abs(total - 6651) < 1);
   assert.ok(totals.slice(0, 4).every((v) => v > 90));
   assert.equal(totals[4], 0);
   const slope = layers.get('ground').attributes.position.array;
@@ -70,4 +71,26 @@ test('Park paths and curbs follow the Buceo DTM without modifying navigation or 
     assert.equal(lookup.get(side[i] + ',' + side[i + 2]), side[i + 1]);
     assert.ok(side[i + 4] < side[i + 1]);
   }
+});
+
+test('The Pereyra splitter follows the surveyed road and replaces just one short median', () => {
+  const read = (name) => readFileSync(new URL('../../public/assets/' + name, import.meta.url), 'utf8');
+  const city = decodeCity(JSON.parse(read('city.json')), read('city.b64.txt'));
+  const ground = new Ground(city);
+  ground.roadAt = roadSampler(city.arrays);
+  assert.equal(JSON.parse(read('props.json')).medians.filter(isSplitter).length, 1);
+  const pieces = [];
+  pereyraIsland(ground, (name, g) => {
+    pieces.push(name);
+    const p = g.attributes.position.array;
+    for (let i = 0; i < p.length; i += 3) {
+      const rise = p[i + 1] - ground.roadAt(p[i], -p[i + 2]);
+      assert.ok(rise >= -0.046 && rise <= 0.114);
+      if (name === 'verge') assert.ok(rise > 0.092 && rise < 0.095);
+    }
+    if (name === 'verge')
+      for (let i = 1; i < g.attributes.normal.array.length; i += 3)
+        assert.ok(g.attributes.normal.array[i] > 0.97);
+  });
+  assert.deepEqual(pieces, ['verge', 'curb']);
 });

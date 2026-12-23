@@ -1,3 +1,4 @@
+import survey from '../src/babylon/park-walks.json' with { type: 'json' };
 import { MeshRay } from './mesh-ray.mjs';
 import * as Geo from '../src/geometry/index.js';
 import assert from 'node:assert/strict';
@@ -19,6 +20,13 @@ const sidewalk = new Geo.Streams();
 sidewalk.setAttribute('position', new Geo.Attribute(a.sidewalk_pos, 3));
 sidewalk.setIndex(new Geo.Attribute(a.sidewalk_idx, 1));
 const walk = new Geo.Part(sidewalk, surface.material);
+const park = new Geo.Streams();
+const coordinates = [];
+for (let i = 0; i < survey.xy.length; i += 2)
+  coordinates.push(survey.xy[i] * 0.01, survey.xy[i + 1] * 0.01, 0);
+park.setAttribute('position', new Geo.Attribute(new Float32Array(coordinates), 3));
+park.setIndex(survey.indices);
+const parkWalk = new Geo.Part(park, surface.material);
 const medians = buildMedians(props.medians, new Ground(city));
 for (const name of ['position', 'normal', 'uv', 'color']) {
   assert.ok(medians.geometry.attributes[name].array.every(Number.isFinite));
@@ -167,7 +175,7 @@ for (const { x, y, travel } of coast) {
     }
   }
 }
-assert.equal(posts.filter((p) => p.panels.includes('yield')).length, 7);
+assert.equal(posts.filter((p) => p.panels.includes('yield')).length, 8);
 assert.deepEqual(
   posts.flatMap((p) => p.panels.filter(Number.isInteger)),
   [45, 45, 60, 60, 60]
@@ -175,13 +183,17 @@ assert.deepEqual(
 for (const { x, y } of [...posts, ...furniture.stops]) {
   assert.ok(!onRoad(x, y), 'sign on roadway ' + x + ',' + y);
 }
-for (const { x, y, median, lamp } of posts) {
+for (const { x, y, median, lamp, park } of posts) {
   onRoad(x, y);
   if (lamp) assert.ok(props.lamps.some(([a, b]) => x === a && y === b));
   if (median) {
     // Both carriageways must be present across the grass strip.
     for (const d of [-8, 8]) assert.ok(onRoad(x + 0.765 * d, y + 0.644 * d), 'median outside boulevard');
-  } else assert.ok(ray.intersectObject(walk).length > 0, 'post outside mapped sidewalk ' + x + ',' + y);
+  } else
+    assert.ok(
+      ray.intersectObject(park ? parkWalk : walk).length > 0,
+      'post outside mapped sidewalk ' + x + ',' + y
+    );
 }
 assert.equal(props.cars.filter((c) => !clearVerdiApproach(c)).length, 1);
 const names = props.furniture.names;

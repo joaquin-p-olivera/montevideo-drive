@@ -1,3 +1,4 @@
+import { isSplitter } from './pereyra-island.js';
 import { buildBusStops } from '../busstops.js';
 import { buildFurniture, buildMedians } from '../furniture.js';
 import { buildRoadSigns, resolveSigns } from '../road-signs.js';
@@ -50,7 +51,10 @@ export function streetLayers(props, ground) {
     parts.push(mesh);
   }
   if (props.medians?.length) {
-    const median = buildMedians(props.medians, ground);
+    const median = buildMedians(
+      props.medians.filter((ring) => !isSplitter(ring)),
+      ground
+    );
     median.userData.surface = 'median';
     parts.push(median);
   }

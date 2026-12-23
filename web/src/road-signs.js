@@ -11,6 +11,9 @@ const verdi = { x: -44.47, y: 110.27, travel: 0.586 };
 // show a single northbound 60 on the grass median. The other 60 is
 // further north and faces the opposite carriageway.
 export const signPosts = [
+  // Pereyra, southwest approach to the coastal roundabout. March 2025
+  // street reference, fitted to the supplementary IM park path.
+  { x: -205.8, y: -188, travel: 0.77, panels: ['yield'], park: true },
   // Landward sidewalk of Rambla República de Chile towards Solano.
   // Fitted to IM sidewalk and palm intervals. These are visual signs,
   // not inferred turn restrictions for the route graph.
