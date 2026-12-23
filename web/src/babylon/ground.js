@@ -2,9 +2,9 @@ import { Texture } from '@babylonjs/core';
 import { pavementField, rainField } from './rain-field.js';
 
 // The Babylon adapter projects streets in 3 m UVs and sidewalks in 1.85 m.
-// Composite locally from the CC0 scans in public/textures/CREDITS.md. A
-// twelve-metre macro tile keeps the scan density on Rivera (4096 px) while
-// breaking up its repetition. No street photography is baked into this layer.
+// Composite locally from the CC0 scans in public/textures/CREDITS.md. The
+// repeating scans keep their native resolution. The non-repeating wear
+// within each twelve-metre patch lives in the fourth ORM channel. No street photography is baked into this layer.
 const sets = new WeakMap();
 const fieldSize = 1024;
 const scan = async (name) => {
@@ -36,9 +36,15 @@ function upload(texture, ctx, scale, linear) {
   return map;
 }
 function packed(texture, data, linear = true) {
-  const ctx = layer(fieldSize);
-  ctx.putImageData(new ImageData(data, fieldSize, fieldSize), 0, 0);
-  return upload(texture, ctx, 0.25, linear);
+  // Raw bytes preserve RGB even where the wear channel is close to zero.
+  const map = texture({
+    data: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+    width: fieldSize,
+    height: fieldSize,
+  });
+  map.gammaSpace = !linear;
+  map.uScale = map.vScale = 0.25;
+  return map;
 }
 
 // Remove the strong fissure repeated every three metres in Asphalt 02.
@@ -61,43 +67,17 @@ function repair(image) {
   return tile.canvas;
 }
 
-async function macrotile(texture, image, pigment, size) {
-  const ctx = layer(size);
-  const span = size / 4;
-  for (let y = 0; y < 4; y++)
-    for (let x = 0; x < 4; x++) ctx.drawImage(image, x * span, y * span, span, span);
-  ctx.globalCompositeOperation = 'multiply';
-  ctx.drawImage(pigment, 0, 0, size, size);
-  // Release the large drawing surface rather than keep a 4K CPU canvas alive.
-  const blob = await new Promise((resolve) => ctx.canvas.toBlob(resolve, 'image/jpeg', 0.94));
-  ctx.canvas.width = 0;
-  if (!blob) throw Error('Pavement atlas encoding failed');
-  const url = URL.createObjectURL(blob);
-  const tile = texture(url);
-  tile.onLoadObservable.addOnce(() => URL.revokeObjectURL(url));
-  tile.uScale = tile.vScale = 0.25;
-  return tile;
-}
 async function roads(texture) {
-  const [gravel, asphalt, relief, roughness, cracks] = await Promise.all(
-    [
-      'gravel_concrete_diff_1k.jpg',
-      'asphalt_02_diff_1k.jpg',
-      'asphalt_02_nor_1k.jpg',
-      'asphalt_02_rough_1k.jpg',
-      'fractures.png',
-    ].map(scan)
+  const [asphalt, relief, roughness, cracks] = await Promise.all(
+    ['asphalt_02_diff_1k.jpg', 'asphalt_02_nor_1k.jpg', 'asphalt_02_rough_1k.jpg', 'fractures.png'].map(scan)
   );
-  const { wet, dry, pigment, paint } = pavementField(
+  const { wet, dry, paint } = pavementField(
     fieldSize,
     pixels(repair(roughness), fieldSize, 4).data,
     pixels(cracks, fieldSize).data
   );
-  const wear = layer(fieldSize);
-  wear.putImageData(new ImageData(pigment, fieldSize, fieldSize), 0, 0);
-  const road_concrete = await macrotile(texture, gravel, wear.canvas, 4096);
-  const road = await macrotile(texture, repair(asphalt), wear.canvas, 2048);
-  wear.canvas.width = 0;
+  const road_concrete = texture('./textures/gravel_concrete_diff_1k.jpg');
+  const road = upload(texture, repair(asphalt).getContext('2d'), 1, false);
   const normal = upload(texture, repair(relief).getContext('2d'), 1, true);
   return {
     road_concrete,
@@ -121,11 +101,11 @@ export function ageSidewalk(p, orm, field, size) {
       const joint = Math.max(0, 1 - edge / 0.036);
       const rim = Math.max(0, 1 - edge / 0.175);
       const deposit = (field[i + 2] - 3) / 113;
-      const tile = 0.98 + 0.046 * Math.sin(73 * Math.floor(u) + 17 * Math.floor(v));
+      const tile = 0.97 + 0.078 * Math.sin(73 * Math.floor(u) + 17 * Math.floor(v));
       const chip = Math.max(0, (111 - p[i]) / 111);
       // Pit sediment follows chipped edges rather than a uniform wash.
       const sediment = (0.14 + 0.35 * deposit) * chip * rim;
-      const dirt = 0.105 * rim + deposit * (0.19 + 0.24 * rim) + sediment;
+      const dirt = 0.125 * rim + deposit * (0.24 + 0.29 * rim) + sediment;
       const value = (p[i] * 0.36 + p[i + 1] * 0.5 + p[i + 2] * 0.14) * tile * (1 - dirt) * (1 - 0.47 * joint);
       p[i] = value * (1.014 + 0.04 * deposit);
       p[i + 1] = value;

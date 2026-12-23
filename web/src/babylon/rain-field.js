@@ -46,7 +46,6 @@ export function pavementField(size, roughness, fractures) {
   const deposits = new Uint8Array(size * size);
   for (let i = 0; i < deposits.length; i++) deposits[i] = wet[4 * i + 2];
   const dry = new Uint8ClampedArray(wet.length);
-  const pigment = new Uint8ClampedArray(wet.length);
   const paint = new Uint8ClampedArray(wet.length);
   let state = 91572;
   for (let i = 0; i < wet.length; i += 4) {
@@ -64,16 +63,17 @@ export function pavementField(size, roughness, fractures) {
     dry[i + 1] = aggregate;
     dry[i + 2] = 3;
     wet[i + 1] = Math.max(20, (162 + 41 * grit) * (1 - water) + 24 * water);
-    wet[i + 2] = 5 + water * 47;
+    wet[i + 2] = 5 + water * 59;
     const wear = (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
     const tone = Math.min(255, 244 - 111 * crack - 49 * grit - 25 * wear - 12 * water);
-    pigment[i] = tone * (0.93 - 0.09 * sediment);
-    pigment[i + 1] = tone * (0.97 - 0.12 * sediment);
-    pigment[i + 2] = tone * (1.015 - 0.16 * sediment);
+    // Store the linear attenuation in the otherwise unused ORM alpha.
+    // Keep a floor beneath crack edges to avoid black speckles at grazing angles.
+    const film = Math.max(0.22, (tone * (0.99 - 0.14 * sediment)) / 255);
+    wet[i + 3] = dry[i + 3] = 255 * film * film;
     // Speckled thermoplastic fragments follow the same cracks as the road.
     const depth = Math.min(1, crack + Math.max(0, grit) * 0.7 + (wear > 0.93 ? 0.64 : 0));
     paint[i] = paint[i + 1] = paint[i + 2] = 236 - 142 * depth - 27 * wear;
-    dry[i + 3] = pigment[i + 3] = paint[i + 3] = 255;
+    paint[i + 3] = 255;
   }
-  return { wet, dry, pigment, paint };
+  return { wet, dry, paint };
 }
