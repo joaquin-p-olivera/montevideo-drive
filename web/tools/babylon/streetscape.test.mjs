@@ -1,3 +1,6 @@
+import { retailPaving } from '../../src/babylon/fronts.js';
+import { shopRecesses, shopType } from '../../src/babylon/facade-shops.js';
+import { triangles } from '../../src/babylon/surface-data.js';
 import * as Geo from '../../src/geometry/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -142,4 +145,42 @@ test('facade courses keep their metric size and distinct relief through a sheare
     assert.ok(new Set(albedo.data).size > 2);
     assert.ok(new Set(normal.data).size > 3);
   }
+});
+
+test('Rivera study opens only eight surveyed bays and reuses the grade under the canopy', (t) => {
+  canvas(t);
+  const sample = decodeCity(JSON.parse(file('city.json')), file('city.b64.txt'));
+  const details = solanoDetails(sample, new Ground(sample), undefined, undefined, true);
+  const openings = details.find((m) => m.userData.shopOpenings).userData.shopOpenings;
+  const rooms = openings.filter((o) => o.recessed);
+  assert.equal(rooms.length, 8);
+  assert.deepEqual(rooms.map(shopType).filter(Boolean).sort(), ['express', 'grido']);
+  assert.equal(new Set(rooms.map((o) => o.angle)).size, 2);
+  assert.ok(openings.some((o) => shopType(o) === 'pharmacy' && !o.recessed));
+  let faces = 0;
+  shopRecesses((kind, color, ...points) => {
+    if (kind !== 'retail-room') return;
+    assert.ok(points.flat().every(Number.isFinite));
+    assert.ok([color.r, color.g, color.b].every(Number.isFinite));
+    faces++;
+  }, details);
+  assert.ok(faces > 0 && faces < 5000);
+
+  const { sidewalk_pos: p, sidewalk_idx: index } = sample.arrays;
+  const xyz = Array.from(p, (v, i) => (i % 3 === 1 ? p[i + 1] : i % 3 === 2 ? -p[i - 1] : v));
+  const part = triangles(xyz, index);
+  let paving;
+  retailPaving(part, (kind, g) => {
+    assert.equal(kind, 'retail-paving');
+    paving = g;
+  });
+  assert.ok(paving.index.count > 300);
+  assert.equal(part.index.count + paving.index.count, index.length);
+  const original = new Set();
+  for (let i = 0; i < xyz.length; i += 3) {
+    if (xyz[i] > -116 && xyz[i] < -88) original.add(xyz.slice(i, i + 3).join());
+  }
+  const after = paving.attributes.position.array;
+  for (let i = 0; i < after.length; i += 3) assert.ok(original.has(after.slice(i, i + 3).join()));
+  retailPaving(part, () => assert.fail('duplicate retail pavement'));
 });
