@@ -5,6 +5,7 @@ on:
       - pipeline/regional_road_*.py
       - pipeline/road_survey_tests/**
       - pipeline/reference/road-review.json.gz
+      - pipeline/reference/road-paint-samples.json.gz
       - .github/workflows/regional-road-campaign.yml
   workflow_dispatch:
     inputs:
@@ -101,6 +102,22 @@ jobs:
           python pipeline/regional_road_campaign.py run "${args[@]}" --offline --out data/replay
           diff -qr data/result data/replay
           python pipeline/regional_road_campaign.py unpack --pack data/result/review.json.gz --out data/review
+      - name: Refine paint and inspect competing controls twice
+        env:
+          SEED: ${{ inputs.seed_run }}
+        run: |
+          args=(--pack data/result/review.json.gz)
+          if [[ -z "$SEED" ]]; then
+            args=(--pack pipeline/reference/road-review.json.gz --samples pipeline/reference/road-paint-samples.json.gz)
+          fi
+          python pipeline/regional_road_refinement.py "${args[@]}" --out data/refined
+          python pipeline/regional_road_refinement.py "${args[@]}" --out data/refined-replay
+          diff -qr data/refined data/refined-replay
+      - uses: actions/upload-artifact@v4
+        with:
+          name: road-refinement-for-pe
+          path: data/refined/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always() && inputs.seed_run != ''
         with:

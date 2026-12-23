@@ -137,3 +137,127 @@ The packed file SHA-256 is
 `30e0033657f9e8248dc9210157ec963db308f7d617c22f1e6578f804c508cbb4`.
 It contains derived observations and the sector provenance needed for
 inspection. It does not replace campaign checkpoints for resuming work.
+
+## Stage 10.2 · Geometry and control review
+
+The campaign publishes a separate `road-refinement-for-pe` artifact
+for the bundled run and for each new batch. Keep the matching
+`road-review-for-pe` for source records. The new index pins that review
+revision and, for the legacy bundle, the recovered sample revision.
+Both layers are inspection only. No part of the game loads them.
+
+### Reproduce the bundled result offline
+
+```sh
+python pipeline/regional_road_refinement.py \
+  --pack pipeline/reference/road-review.json.gz \
+  --samples pipeline/reference/road-paint-samples.json.gz \
+  --out data/refined
+```
+
+Run this command with a fresh output directory. Actions compares two
+independent exports byte for byte. The index lists sector hashes and counts.
+Each sector keeps its original ID, image fingerprint and origin. Coordinates
+are absolute EPSG:5382 metres. Subtract the tile origin once for local XY.
+Paths may reach into adjacent sectors. Read each ID from its owner once.
+
+### Reading the geometry
+
+* In `paint` and `zebras`, only `status == "candidate"` includes
+  `pathsXY`. Each entry is a **separate** two-point segment. Never connect
+  the end of one to the start of another. No height, thickness or full
+  stripe length is assumed. These are inspection centre lines.
+* Resolve a paint ID against the original review. The source identifies
+  the IM street axis and part, OSM control or pedestrian edge. A zebra's
+  `probeIndex` identifies its original probe in that sector. A suppressed
+  duplicate points at its representative. In a zebra record this reference
+  is a sector ID and probe index. Load that sector even across a seam.
+* Each bright/dark profile uses the detector's 25 cm samples in **stored
+  endpoint order**. The observed span, profile length and supported
+  distance must agree. Isolated lit pixels have no extent. A solid candidate
+  needs at least 88% support and no consecutive dark samples. A dashed
+  candidate needs at least three similar runs of 1–5 m separated by similar
+  gaps of at least 75 cm. A single dark sample may be ignored when testing
+  periodicity. Every dark sample still breaks the exported path.
+* Transverse probes need agreement at two or more headings. Require
+  75% support, no three consecutive dark samples and at least 2 m of
+  measured geometry. A crossing boundary needs a unique reciprocal partner
+  2–5 m away. Competing stop lines remain under review. A matched control
+  cannot confirm a stop line.
+* A zebra needs four or more regularly spaced bands with continuous
+  1–2 m white cores inside the paved footprint. Keep the longest supported
+  sequence. Within 3 m, competing probes are held unless all measured sets
+  agree with the chosen set to within 50 cm Hausdorff distance.
+* Resolve a flagged overlap group only if **every pair** agrees on colour
+  and pattern, differs by at most 3 degrees and shares at least 80% of
+  the shorter span inside a 20 cm corridor. Select one measured observation
+  by candidate status, support and ID. Preserve all source IDs. Do not
+  extend the winner with a losing observation's tails. Unresolved groups
+  carry reasons and have no output paths. A representative with irregular
+  support can itself be withheld.
+
+### Reading control reviews
+
+`controlReviews` addresses only ambiguous observations and stop/yield
+conflicts. All features within the original 12 m search compete across
+sector boundaries. A mutual nearest preference requires both directions
+within 6 m and at least 2 m separation from any runner-up. Same-class
+sign observations within 4 m of each other and 6 m of a single common
+OSM node may be linked to one site. Never apply this grouping to lights.
+Opposite control types veto preferences at the contested node.
+Keep the ranked alternatives and dates. A Mapillary sighting after
+an OSM edit does not establish the age of the sign or which approach
+it controls. No new association replaces a baseline match or sets priority.
+
+### Sample provenance and future campaigns
+
+Fresh surveys record the profiles and stripe cores during the existing
+scan. Run the command above without `--samples` for those campaign packs.
+Earlier checkpoints remain reusable. An older line without a profile
+cannot produce geometry. Empty or incomplete batches remain explicitly
+scoped to their available observations.
+
+The bundled #309 review stays byte-identical. Its companion file contains
+only recovered masks and stripe cores bound to that exact revision.
+To reproduce it, use the original revision-pinned inputs described above,
+including the merged urban LAZ context and the original Buceo image.
+
+```sh
+python pipeline/regional_road_samples.py \
+  --pack pipeline/reference/road-review.json.gz --streets data/streets \
+  --world data/world --cloud data/urban/context.laz --buceo \
+  --catalog data/catalog.json --cache data/lidar --out data/samples.json.gz
+```
+
+Recovery checks imagery, probe classifications, ordered endpoints, support
+and observation IDs before writing. A changed snapshot requires a new
+survey. Do not reuse a sample file across review revisions. No raw images
+or point clouds are included.
+
+### Growth-300 inspection results
+
+The 300-sector replay recovered all 5,758 profiles. Each of the 203
+flagged observations is accounted for. There are 41 two-observation
+groups with one representative each and 121 observations held for review.
+A representative must still pass the support tests.
+
+| Candidate | Count |
+| --- | ---: |
+| Solid longitudinal spans | 754 |
+| Dashed longitudinal spans | 3 |
+| Stop lines | 33 |
+| Paired crossing boundaries | 0 |
+| Zebra probes with measured cores | 13 |
+| Individual stripe cores | 104 |
+
+The original detector favours long bright spans within windows of up
+to 12 m. Its 5 m support requirement and the three-dash test severely
+limit recall for dashed lines. Two nearby zebra probes remain on hold.
+The original Buceo road footprint discrepancies are still unresolved.
+These counts describe candidate fragments, not the number of real
+markings or an accuracy estimate.
+
+Of 50 ambiguous detections, eight have a mutual nearest preference and
+two share one site. Forty remain unresolved. Eleven stop/yield conflicts
+refer to nine OSM nodes. Nine sightings postdate the corresponding OSM
+edit. The remaining two predate it. Keep all eleven for visual review.
