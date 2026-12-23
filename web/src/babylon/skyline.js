@@ -1,3 +1,4 @@
+import { LampReflections, nearestLights } from './lamp-reflections.js';
 import { eyeResponse } from './eye-light.js';
 import { AtmosphericSky } from './atmospheric-sky.js';
 import { Estuary } from './estuary.js';
@@ -17,6 +18,11 @@ import { grade } from './daylight.js';
 
 export function atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection) {
   const { heads, set } = indirect(scene, pilot, materials);
+  const glints = { lights: [], level: 0 };
+  for (const kind of ['road', 'road_concrete']) {
+    const mat = materials.get(kind);
+    if (mat) new LampReflections(mat, glints);
+  }
   const sky = materials.get('sky'),
     sea = materials.get('sea');
   const atmosphereMap = new AtmosphericSky(sky);
@@ -58,6 +64,15 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     nightLevel = 0,
     time = 0,
     style;
+  let previousX, previousZ;
+  scene.onBeforeRenderObservable.add(() => {
+    if (!glints.level) return;
+    const { x, z } = camera.position;
+    if (x === previousX && z === previousZ) return;
+    previousX = x;
+    previousZ = z;
+    glints.lights = nearestLights(heads, x, z);
+  });
   const response = eyeResponse(pilot.ground);
   let currentSun, baseExposure;
   scene.onBeforeRenderObservable.add(() => {
@@ -116,6 +131,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     const old = dark;
     dark = lamps > 0.001;
     nightLevel = lamps;
+    glints.level = style.wet && style.planar ? lamps : 0;
     if (pilot.actors?.finish) pilot.actors.finish.lights = lamps;
     const image = scene.imageProcessingConfiguration;
     if (style.graded) {
