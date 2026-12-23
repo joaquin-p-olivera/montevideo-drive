@@ -76,9 +76,11 @@ export function retailPaving(part, add) {
     uv = [],
     indices = [];
   const station = (i) => solanoStation(p.getX(i), -p.getZ(i));
+  // Three complete half-metre rows stop before the irregular overlap
+  // with the municipal walk. The turn has a separate 0.50 m grid.
   const inside = ([s, t]) =>
-    (s >= 93.85 && s <= 96.5 && t >= -29.5 && t <= -8.55) ||
-    (s >= 83.93 && s <= 96.5 && t >= -11.05 && t <= -8.55);
+    (s >= 93.85 && s <= 95.42 && t >= -29.5 && t <= -9.52) ||
+    (s >= 83.93 && s <= 95.42 && t >= -11.05 && t <= -9.52);
   for (let k = 0; k < src.length; k += 3) {
     const a = src[k],
       b = src[k + 1],
@@ -99,7 +101,7 @@ export function retailPaving(part, add) {
       const [s, t] = station(i);
       // Shade the wall foot and worn outer joint on the original grid.
       const distance = Math.max(0, s - 94, t + 11);
-      const edge = Math.max(0, Math.min(1, distance, 2.48 - distance, t + 29.5, s - 83.9));
+      const edge = Math.max(0, Math.min(1, distance, 1.57 - distance, t + 29.5, s - 83.9));
       const tone = (0.38 + 0.62 * edge) * (0.91 + 0.09 * Math.sin(s * 2.1 + t * 1.65));
       positions.push(p.getX(i), p.getY(i), p.getZ(i));
       indices.push(indices.length);
