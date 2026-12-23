@@ -1,3 +1,4 @@
+import { riveraSky } from './rivera-sky.js';
 import { pereyraIsland } from './pereyra-island.js';
 import { parkPaving, pereyraTiles } from './park-paving.js';
 import { installDisplay } from './facade-atlas.js';
@@ -557,7 +558,13 @@ export async function district(enhanced = false, pilot = null) {
   const vehicle = pilot ? batcher() : { add };
   const { center, down } = await car(vehicle.add, ground, enhanced, pilot);
   if (pilot?.integral) distantCity(city, ground, add);
-  add('sky', dome(pilot?.integral ? 810 : 275), Matrix.Translation(...origin), white, clouds(integral));
+  add(
+    'sky',
+    dome(pilot?.integral ? 810 : 275),
+    Matrix.Translation(...origin),
+    white,
+    pilot?.riveraTrial ? await riveraSky() : clouds(integral)
+  );
   const groups = finish();
   if (integral) await installDisplay(groups);
   if (city.tiles)
