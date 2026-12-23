@@ -78,10 +78,10 @@ const islands = [
     [47, 100],
   ],
   [
-    [104, 47],
-    [147, 88],
-    [160, 78],
-    [121, 34],
+    [102, 45],
+    [149, 97],
+    [166, 80],
+    [120, 31],
   ],
   [
     [148, 106],
@@ -198,6 +198,21 @@ export function vegetation(r, g, b) {
 export function surfaceField(ground, pixels, zones) {
   const { nx, ny, w, h, cell, roofTop, flags } = ground;
   const data = new Uint8Array(w * h * 4);
+  // Require a majority at approximately the same elevation. A red
+  // parked car, neighbouring gable or tree should not stain the slab.
+  function tileAt(i, j, level) {
+    let votes = 0,
+      count = 0;
+    for (let y = Math.max(0, j - 1); y <= Math.min(ny - 1, j + 1); y++)
+      for (let x = Math.max(0, i - 1); x <= Math.min(nx - 1, i + 1); x++) {
+        const k = y * nx + x;
+        if (Math.abs(roofTop[k] - level) > 1.25) continue;
+        count++;
+        const r = pixels[4 * k];
+        if (r > 83 && r > pixels[4 * k + 1] * 1.19 && r > pixels[4 * k + 2] * 1.17) votes++;
+      }
+    return votes >= 2 && votes > count * 0.56;
+  }
   const tints = new Uint8Array(nx * ny * 3);
   for (let j = 0; j < ny; j++)
     for (let i = 0; i < nx; i++) {
@@ -216,12 +231,12 @@ export function surfaceField(ground, pixels, zones) {
       }
       const shade = 1 - blocked;
       const value = Math.min(214, Math.max(76, (r + 2 * g + b) * 0.25));
-      const tile = r > g * 1.19 && r > b * 1.17 && r > 83;
+      const tile = level && tileAt(i, j, level);
       const neutral = vegetation(r, g, b) || !level || value < 83;
       const energy = neutral ? 136 : Math.min(225, 45 + 0.84 * value);
-      tints[3 * k] = shade * energy * (tile ? 1.16 : 1);
-      tints[3 * k + 1] = shade * energy * (tile ? 0.51 : 0.97);
-      tints[3 * k + 2] = shade * energy * (tile ? 0.34 : 0.92);
+      tints[3 * k] = shade * energy * (tile ? 1.09 : 1);
+      tints[3 * k + 1] = shade * energy * (tile ? 0.65 : 0.97);
+      tints[3 * k + 2] = shade * energy * (tile ? 0.49 : 0.92);
     }
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++) {

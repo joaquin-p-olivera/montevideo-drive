@@ -1,6 +1,6 @@
 import { openSpace, surfaceField } from './land-cover.js';
 import { CityMaterial } from './city-material.js';
-import { gardenAt, vergeGrass } from '../verge-grass.js';
+import { vergeGrass } from '../verge-grass.js';
 
 // Classify at the height grid resolution. Never display the aerial photo
 // itself on a yard or bake parked cars and tree shadows into driveways.
@@ -22,17 +22,6 @@ export async function parcelColors(ground, pilot) {
     openSpace(ctx);
     pilot.cover = surfaceField(ground, pixels, ctx.getImageData(0, 0, ground.w, ground.h).data);
   }
-  return pixels;
-}
-
-export function lawnAt(x, y, flags, roof, pixels, i) {
-  if (roof || flags & 12) return false;
-  const mapped = gardenAt(x, y);
-  if (mapped !== null) return mapped;
-  if (!pixels || flags & 1) return false;
-  const k = 4 * i,
-    green = pixels[k + 1];
-  return green > 58 && green > pixels[k] + 9 && green > pixels[k + 2] + 12;
 }
 
 // Both the core and the remote roof streams use the same material.
@@ -96,7 +85,15 @@ export class LandCover extends CityMaterial {
         // attenuates light at neighbouring taller structures.
         let roofLight: vec3f =survey.rgb*survey.rgb;
         let roofing: vec3f =pow(albedoTexture.rgb,vec3f(2.2));
-        surfaceAlbedo=clamp((.33+1.33*roofing.g)*roofLight*vec3f(.72,.77,.81),vec3f(.036),vec3f(.51));
+        // Stagger waterproofing joints on flat surfaces, with a
+        // filtered width so the grid fades before it can shimmer.
+        let roll: vec2f =vec2f(dot(lotPos,vec2f(.825,-.565)),dot(lotPos,vec2f(.565,.825)));
+        let bond: vec2f =vec2f(roll.x,(roll.y+floor(roll.x)*2.15)*.19);
+        let edge: vec2f =abs(fract(bond+.5)-.5);
+        let width: vec2f =max(fwidth(bond),vec2f(.001));
+        let seam: vec2f =(vec2f(1.)-smoothstep(vec2f(0.),width+vec2f(.027,.006),edge))*min(vec2f(1.),vec2f(.035,.007)/width);
+        let cap: f32 =smoothstep(.95,.998,abs(geometricNormalW.y));
+        surfaceAlbedo=clamp((.09+1.07*roofing.g)*roofLight*vec3f(.50,.55,.59),vec3f(.014),vec3f(.27))*(1.-.38*cap*max(seam.x,seam.y));
       `
       }
     `,

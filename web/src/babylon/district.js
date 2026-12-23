@@ -118,6 +118,25 @@ function batcher(tiled = false, integral = false) {
 
     Matrix.FromArrayToRef(m.elements ?? m.m, 0, world);
     world.toNormalMatrix(rotation);
+    // Surveyed shop shells also carry their own flat caps. Split only
+    // broad upward box faces, preserving all four walls and the soffit.
+    if (
+      integral &&
+      index?.length === 36 &&
+      !map &&
+      ['paint', 'plaster', 'brick', 'lime', 'plinth'].includes(kind) &&
+      Math.abs(world.m[0] * world.m[10] - world.m[2] * world.m[8]) > 9 &&
+      world.m[5] > 0 &&
+      Math.abs(world.m[1]) + Math.abs(world.m[9]) < 0.001
+    ) {
+      const cap = index.filter((i) => normal.getY(i) > 0.999);
+      if (cap.length === 6) {
+        const part = (array) => ({ attributes: g.attributes, index: { array } });
+        add('roof', part(cap), m, white, null, 0, 3);
+        add(kind, part(index.filter((i) => normal.getY(i) <= 0.999)), m, tint, map, r, tile);
+        return;
+      }
+    }
     for (let j = 0; j < count; j += 3) {
       const first = index ? index[j] : j;
       if (!integral && r && !inside(position.getX(first), position.getZ(first), r)) continue;
@@ -172,7 +191,7 @@ function batcher(tiled = false, integral = false) {
   return { add, finish };
 }
 
-function cityLayers(city, ground, add, enhanced, pilot, yards) {
+function cityLayers(city, ground, add, enhanced, pilot) {
   const a = city.arrays;
   for (const kind of ['wall', 'roof', 'sidewalk', 'curb', 'road', 'road_concrete', 'mark']) {
     if ((pilot && kind === 'wall') || (kind === 'mark' && city.tiles)) continue;
@@ -260,7 +279,7 @@ function cityLayers(city, ground, add, enhanced, pilot, yards) {
     ny,
     (i) => ground.height[i] - (ground.flags[i] & 1 ? sink : 0) - 0.015
   );
-  if (pilot?.integral) return coastalTerrain(plane, ground, add, city.rambla?.edge, yards);
+  if (pilot?.integral) return coastalTerrain(plane, ground, add, city.rambla?.edge);
   add(
     'ground',
     triangles(plane.attributes.position.array, plane.index.array),
@@ -472,14 +491,8 @@ export async function district(enhanced = false, pilot = null) {
     pilot.facades = pilot.neighborhood(city, ground, details, add, Infinity, true);
     Object.assign(pilot.facades, surveyed);
   } else if (pilot) pilot.facades = pilot.neighborhood(city, ground, details, add, 280);
-  cityLayers(
-    solanoWalk(city, ground),
-    ground,
-    add,
-    enhanced,
-    pilot,
-    integral ? await parcelColors(ground, pilot) : null
-  );
+  if (integral) await parcelColors(ground, pilot);
+  cityLayers(solanoWalk(city, ground), ground, add, enhanced, pilot);
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
   const trees = treeInstances(
