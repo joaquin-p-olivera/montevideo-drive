@@ -1,6 +1,5 @@
 import * as Geo from './geometry/index.js';
 import { duneCover } from './coastal-cover.js';
-import { canopyTime } from './canopy-time.mjs';
 
 // The same yard strips that the terrain shader paints on Rambla de Chile.
 // In this strip the concrete driveway bands override aerial colour.
@@ -113,7 +112,7 @@ export function vergeGrass(ground, ortho, palms = [], ahead = true) {
   g.computeVertexNormals();
   const focus = new Geo.Point();
   const budget = 18000;
-  const reach = ahead ? new Geo.Attribute(new Uint8Array(budget), 1) : null;
+  const reach = ahead ? new Geo.InstanceData(new Uint8Array(budget), 1) : null;
   if (ahead) {
     g.setAttribute('grassReach', reach);
     g.setAttribute('grassWing', new Geo.Floats(wings, 2));
@@ -123,47 +122,7 @@ export function vergeGrass(ground, ortho, palms = [], ahead = true) {
     vertexColors: true,
     roughness: 1,
   });
-  material.customProgramCacheKey = () => (ahead ? 'grass-ahead' : 'grass-radial');
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.grassTime = canopyTime;
-    if (ahead) {
-      shader.uniforms.grassFocus = { value: focus };
-      // Both sides of a blade share the lawn's upward irradiance.
-      // A back face flipping to black looks like a blinking pixel.
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <normal_fragment_begin>',
-        `
-        #include <normal_fragment_begin>
-        normal *= faceDirection;
-      `
-      );
-      shader.vertexShader =
-        'uniform vec3 grassFocus; attribute float grassReach; attribute vec2 grassWing;\n' +
-        shader.vertexShader;
-    }
-    shader.vertexShader =
-      'uniform float grassTime;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `
-      #include <begin_vertex>
-      vec3 root=instanceMatrix[3].xyz;
-      float gust=sin(grassTime*2.2+dot(root.xz,vec2(.85,.48)));
-      transformed.x+=max(0.,position.y)*gust*.23;
-    ` +
-          (ahead
-            ? `
-      // Broaden distant blades before they become dots. Collapse to the
-      // root rather than sinking through the seaward side of steep slopes.
-      float farBlade=smoothstep(8.,28.,distance(cameraPosition,root));
-      transformed.xz+=grassWing*1.8*farBlade;
-      vNormal=normalize(viewMatrix[1].xyz + (.53-.36*farBlade)*vNormal);
-      vColor.rgb=mix(vColor.rgb,vec3(.089,.124,.028),.58*farBlade);
-      transformed*=1.-smoothstep(.62*grassReach,grassReach,distance(grassFocus,root));
-    `
-            : 'transformed.y-=.17*smoothstep(13.,18.,distance(cameraPosition,root));')
-      );
-  };
+
   // Only the current patch lives on the GPU. Use a stable cell hash across
   // updates to prevent tufts moving when the camera crosses a tile edge.
   const mesh = new Geo.Batch(g, material, budget);
@@ -270,5 +229,5 @@ export function vergeGrass(ground, ortho, palms = [], ahead = true) {
       }
     }
   }
-  return { mesh, update };
+  return { mesh, update, focus };
 }

@@ -1,5 +1,1 @@
-import { animateCrown } from './canopy.js';
-import { palmInstances } from './palm-instances.js';
-export function buildPalms(palms) {
-  return palmInstances(palms, animateCrown);
-}
+export { palmInstances as buildPalms } from './palm-instances.js';

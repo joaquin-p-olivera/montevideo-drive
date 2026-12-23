@@ -1,11 +1,6 @@
-import * as THREE from 'three';
-import { pavementFinish } from '../pavement.js';
-import { solanoFinish } from '../solano-walk.js';
+import * as Geo from '../geometry/index.js';
 import { roadWear } from '../road-wear.js';
-import { loadDetail, roadUniforms } from '../rain.js';
 import { buildTrees, crownRadiusY } from '../props.js';
-import { canopyEye, canopyTime } from '../canopy.js';
-import { vegetation as buceoFoliage } from '../rivera-lab/foliage.js';
 import { treeTextures } from '../tree-textures.js';
 import { buildPalms } from '../palms.js';
 import { buildBusStops } from '../busstops.js';
@@ -22,7 +17,7 @@ export function streetUV(mesh, offset, period) {
     uv[2 * i] = (p.getX(i) + offset.x) / period;
     uv[2 * i + 1] = (-p.getZ(i) - offset.z) / period;
   }
-  mesh.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  mesh.geometry.setAttribute('uv', new Geo.Attribute(uv, 2));
 }
 
 // These GLBs duplicate corners when cutting the surface against the 2 m
@@ -30,7 +25,7 @@ export function streetUV(mesh, offset, period) {
 // An open-addressed table avoids boxing a 36-bit key for every cut vertex.
 // A slot stores a one-based index into the sidewalk, zero denotes empty.
 function pointLookup(q) {
-  const slots = new Uint32Array(THREE.MathUtils.ceilPowerOfTwo(2 * q.count + 1));
+  const slots = new Uint32Array(Geo.scalar.ceilPowerOfTwo(2 * q.count + 1));
   const mask = slots.length - 1;
   return (p, i, insert) => {
     const x = Math.round(p.getX(i) * 1000),
@@ -66,8 +61,8 @@ export function curbFaces(road, walk) {
     streetId[i] = id;
   }
   for (let i = 0; i < q.count; i++) sidewalk[i] = sidewalk[walkId[i] - 1];
-  road.setAttribute('curbEdge', new THREE.BufferAttribute(street, 1));
-  walk.setAttribute('curbEdge', new THREE.BufferAttribute(sidewalk, 1));
+  road.setAttribute('curbEdge', new Geo.Attribute(street, 1));
+  walk.setAttribute('curbEdge', new Geo.Attribute(sidewalk, 1));
 
   const boundary = new Map(),
     idx = road.index.array,
@@ -126,67 +121,22 @@ export function curbFaces(road, walk) {
     meters[s + 1] = meters[s + 2] = alongX ? u : v;
     n++;
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('curbLevel', new THREE.BufferAttribute(level, 1));
-  g.setAttribute('curbMeters', new THREE.BufferAttribute(meters, 1));
-  g.setIndex(new THREE.BufferAttribute(indices, 1));
-  g.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  const g = new Geo.Streams();
+  g.setAttribute('position', new Geo.Attribute(pos, 3));
+  g.setAttribute('curbLevel', new Geo.Attribute(level, 1));
+  g.setAttribute('curbMeters', new Geo.Attribute(meters, 1));
+  g.setIndex(new Geo.Attribute(indices, 1));
+  g.setAttribute('normal', new Geo.Attribute(normals, 3));
   return g;
 }
 
 export function finish17(mat, kind, blank, fractures, wear) {
-  const sidewalk = kind === 'sidewalk',
-    curb = kind === 'curb';
-  pavementFinish(mat, kind, blank, fractures, extent, wear);
-  const finish = mat.onBeforeCompile;
-  // Include non-standard shader resources in the streamed layer inventory.
-  mat.uniforms = {
-    fractures: { value: fractures },
-    mask: { value: blank },
-    wear: { value: wear },
-    aggregate: roadUniforms.uAggregate,
-    drainage: roadUniforms.uDrainage,
-  };
-  mat.onBeforeCompile = (shader, renderer) => {
-    finish(shader, renderer);
-    // Keep street grime and tyre tracks in the corridor frame. The source
-    // shader also has surveyed features unique to Solano and Arrascaeta.
-    shader.vertexShader = shader.vertexShader.replace(
-      'vPavement = position;',
-      'vPavement = (modelMatrix * vec4(position,1.)).xyz;'
-    );
-    if (!curb) {
-      shader.vertexShader =
-        'attribute float curbEdge; varying float edgeWeight;\n' +
-        shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          '#include <begin_vertex>\n edgeWeight=curbEdge;'
-        );
-      shader.fragmentShader = 'varying float edgeWeight;\n' + shader.fragmentShader;
-    }
-    shader.fragmentShader = shader.fragmentShader
-      .replace(solanoFinish(kind), '')
-      .replaceAll('eastNorth-vec2(110.99,224.29)', 'vec2(9999.)')
-      .replace('texture2D(uContact,eastNorth/uStreetSize+.5).r', curb ? '.23' : '.34*pow(edgeWeight,5.)')
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n radiance *= .52;');
-    if (sidewalk)
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-      #include <map_fragment>
-      vec2 paving=vMapUv;
-      const bool strip=false;
-      const float vRambla=0.;
-      diffuseColor.rgb=vec3(.144,.130,.109)*dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))/.11;
-    `
-      );
-  };
+  mat.userData.surface = kind;
+  mat.uniforms = { wear: { value: wear }, fractures: { value: fractures }, blank: { value: blank } };
   return mat;
 }
-
 async function surfaces(renderer, origin, route) {
-  const loader = new THREE.TextureLoader().setPath('./textures/');
+  const loader = new Geo.ImageSource().setPath('./textures/');
   const maps = await Promise.all(
     [
       'asphalt_02_diff',
@@ -200,8 +150,8 @@ async function surfaces(renderer, origin, route) {
     ].map(async (name) => {
       const map = await loader.loadAsync(name === 'fractures' ? 'fractures.png' : name + '_1k.jpg');
       map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-      map.wrapS = map.wrapT = THREE.RepeatWrapping;
-      if (name.endsWith('_diff')) map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = Geo.repeat;
+      if (name.endsWith('_diff')) map.colorSpace = Geo.srgb;
       return map;
     })
   );
@@ -209,29 +159,23 @@ async function surfaces(renderer, origin, route) {
   const wear = roadWear(extent, [
     { pts: route.points.map(([x, y]) => [x - origin[0], y - origin[1]]), lane: 1.4, width: 6, two_way: true },
   ]);
-  const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  const blank = new Geo.Raster(new Uint8Array(4), 1, 1);
   blank.needsUpdate = true;
   // No measured driveways or tree pit radii in this regional export.
   Object.defineProperties(blank.userData, { drives: { value: blank }, roots: { value: blank } });
   const paving = (kind, opts) =>
-    finish17(
-      new THREE.MeshStandardMaterial({ ...opts, side: THREE.DoubleSide }),
-      kind,
-      blank,
-      fractures,
-      wear
-    );
+    finish17(new Geo.Finish({ ...opts, side: Geo.doubleSide }), kind, blank, fractures, wear);
   return {
     road: paving('road', {
       map: road,
       normalMap: rNormal,
       roughnessMap: rRough,
-      normalScale: new THREE.Vector2(0.8, 0.8),
+      normalScale: new Geo.UV(0.8, 0.8),
       color: 0xd2dceb,
     }),
     sidewalk: paving('sidewalk', { map: walk, normalMap: wNormal, roughnessMap: wRough }),
     curb: paving('curb', { color: 0x9a9893, roughness: 0.85 }),
-    terrain: new THREE.MeshStandardMaterial({ map: lawn, color: 0xb4c193, roughness: 0.94 }),
+    terrain: new Geo.Finish({ map: lawn, color: 0xb4c193, roughness: 0.94 }),
   };
 }
 
@@ -239,10 +183,10 @@ function install(group, prototype, fn) {
   const parts = group.children.filter((m) => m.userData.prototype === prototype);
   if (!parts.length) return;
   const first = parts[0],
-    pose = new THREE.Matrix4();
-  const p = new THREE.Vector3(),
-    q = new THREE.Quaternion(),
-    scale = new THREE.Vector3();
+    pose = new Geo.Pose();
+  const p = new Geo.Point(),
+    q = new Geo.Rotation(),
+    scale = new Geo.Point();
   for (let i = 0; i < first.count; i++) {
     first.getMatrixAt(i, pose);
     pose.decompose(p, q, scale);
@@ -265,7 +209,6 @@ function templates(detail) {
     { ...detail, terminal: true }
   );
   for (const t of trees) {
-    buceoFoliage(t, null, true);
     if (t.name === 'tree-crowns') t.userData.noAO = true;
   }
   const shelters = buildBusStops([[0, 0, 0, 0, 2]]).meshes;
@@ -273,7 +216,7 @@ function templates(detail) {
   return { trees, shelters, stops };
 }
 
-const up = new THREE.Vector3(0, 1, 0);
+const up = new Geo.Point(0, 1, 0);
 export function vegetation(group, library) {
   const trees = [],
     palms = [],
@@ -290,22 +233,21 @@ export function vegetation(group, library) {
   ])
     install(group, kind, (p, q) =>
       out.push(
-        new THREE.Matrix4()
+        new Geo.Pose()
           .makeRotationFromQuaternion(q)
-          .multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2))
+          .multiply(new Geo.Pose().makeRotationY(Math.PI / 2))
           .setPosition(p)
       )
     );
 
   const culler = new InstanceCuller(true);
-  const pose = new THREE.Matrix4(),
-    rot = new THREE.Quaternion(),
-    scale = new THREE.Vector3();
-  const colour = new THREE.Color(),
-    pos = new THREE.Vector3();
+  const pose = new Geo.Pose(),
+    rot = new Geo.Rotation(),
+    scale = new Geo.Point();
+  const colour = new Geo.Pigment(),
+    pos = new Geo.Point();
   function add(mesh) {
     // Positions stored on the instance are in render metres, as expected by
-    // both InstanceCuller and canopyEye. Cancel the parent tile translation.
     mesh.position.copy(group.position).negate();
     group.add(mesh);
     culler.add(mesh, { fixedDistance: true, maxDist: 205, margin: 21 });
@@ -317,7 +259,7 @@ export function vegetation(group, library) {
   ]) {
     if (!items.length) continue;
     for (const src of models) {
-      const mesh = new THREE.InstancedMesh(src.geometry, src.material, items.length);
+      const mesh = new Geo.Batch(src.geometry, src.material, items.length);
       mesh.name = src.name;
       mesh.customDepthMaterial = src.customDepthMaterial;
       mesh.userData = { ...src.userData };
@@ -358,12 +300,7 @@ export function vegetation(group, library) {
 }
 
 export async function street17({ renderer, camera, origin, route }) {
-  const [detail, materials] = await Promise.all([
-    treeTextures(),
-    surfaces(renderer, origin, route),
-    loadDetail(renderer),
-  ]);
-  roadUniforms.uWear.value = 1;
+  const [detail, materials] = await Promise.all([treeTextures(), surfaces(renderer, origin, route)]);
   const library = templates(detail),
     cullers = new Map(),
     curbs = new WeakMap();
@@ -393,15 +330,13 @@ export async function street17({ renderer, camera, origin, route }) {
       const g = curbs.get(group);
       if (!g) return;
       curbs.delete(group);
-      const curb = new THREE.Mesh(g, materials.curb);
+      const curb = new Geo.Part(g, materials.curb);
       curb.name = 'curb';
       curb.receiveShadow = true;
       group.add(curb);
     },
     follow(position, dt) {
       camera.updateMatrixWorld();
-      canopyEye.value.copy(camera.position);
-      canopyTime.value += dt;
       for (const c of cullers.values()) c.update(camera, dt, !c.lastView);
     },
     detach(group) {

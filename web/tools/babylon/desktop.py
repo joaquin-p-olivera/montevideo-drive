@@ -60,7 +60,7 @@ def play(browser, root, out):
     page.on('console', lambda m: errors.append(m.text[:400]) if m.type == 'error' else None)
     page.on('response', lambda r: errors.append(r.url) if not r.ok else None)
     page.goto(root+'play.html?test=1', wait_until='commit')
-    page.wait_for_function('window.ready || window.appReady || window.failed')
+    page.wait_for_function('window.ready || window.failed')
     assert page.evaluate('window.ready===true'), errors
     stats = page.evaluate('study.stats()')
     assert stats['webgpu'] and stats['compactIndexBytesSaved'] > 0, stats

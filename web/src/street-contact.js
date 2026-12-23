@@ -1,20 +1,20 @@
+import * as Geo from './geometry/index.js';
 import { drivewayWear } from './driveway-wear.js';
-import * as THREE from 'three';
 
 import { contactField, stampContacts } from './contact-field.mjs';
 export function streetContact(city, props, roadAt) {
   const { data: field, width: nx, height: ny } = contactField(city, props);
   const [w, h] = city.size;
   const c = city.arrays.curb_pos;
-  const texture = new THREE.DataTexture(field, nx, ny, THREE.RedFormat);
+  const texture = new Geo.Raster(field, nx, ny, Geo.red);
   // One nearest root per 2 m cell. Relative offsets keep the same
   // quantized centre across cell boundaries without another full-size map.
   const rw = Math.ceil(w / 2),
     rh = Math.ceil(h / 2);
   texture.userData.drives = drivewayWear(city.size, c, props.houses?.gates, roadAt);
-  texture.userData.roots = new THREE.DataTexture(new Uint8Array(rw * rh * 4), rw, rh);
-  texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.userData.roots = new Geo.Raster(new Uint8Array(rw * rh * 4), rw, rh);
+  texture.magFilter = Geo.smooth;
+  texture.minFilter = Geo.mipmap;
   texture.generateMipmaps = true;
   texture.needsUpdate = true;
   return texture;

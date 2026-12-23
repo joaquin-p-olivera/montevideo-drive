@@ -152,19 +152,9 @@ function namePlates(signs, atlas, rowOf) {
   plates.forEach((p, i) => {
     rows[i] = p.row;
   });
-  geo.setAttribute('aRow', new Geo.Attribute(rows, 1));
+  geo.setAttribute('aRow', new Geo.InstanceData(rows, 1));
   const mat = new Geo.Finish({ map: atlas.texture, roughness: 0.5 });
-  const nRows = atlas.rows;
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader =
-      'attribute float aRow;\n' +
-      shader.vertexShader.replace(
-        '#include <uv_vertex>',
-        `#include <uv_vertex>
-      vMapUv = vec2(uv.x, 1.0 - (aRow + .985 - .97*uv.y) / ${nRows.toFixed(1)});`
-      );
-  };
-  mat.customProgramCacheKey = () => `name-plates-${nRows}`;
+
   const mesh = new Geo.Batch(geo, mat, plates.length);
   mesh.name = 'street-name-plates';
   // a plate runs along its street; box local X is its length, so heading = street direction
@@ -213,15 +203,7 @@ export function buildFurniture(furniture) {
       side: Geo.doubleSide,
     });
     // Keep the octagon opaque from behind without mirroring the lettering.
-    faceMat.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-        #include <map_fragment>
-        if (!gl_FrontFacing) diffuseColor = vec4(.31,.33,.34,1.);
-      `
-      );
-    };
+
     const plates = place(new Geo.Batch(face, faceMat, stops.length), stops, (s) => [
       s.x,
       s.y,
@@ -233,23 +215,7 @@ export function buildFurniture(furniture) {
   }
   if (benches.length) {
     const wood = new Geo.Finish({ color: 0x8a6142, roughness: 0.8 });
-    wood.onBeforeCompile = (shader) => {
-      shader.vertexShader =
-        'varying vec3 board;\n' +
-        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n board=position;');
-      shader.fragmentShader =
-        'varying vec3 board;\n' +
-        shader.fragmentShader.replace(
-          '#include <color_fragment>',
-          `
-        #include <color_fragment>
-        float grain=(board.x+board.y)*315.+2.8*sin(board.z*8.+board.x*15.);
-        float bands=sin(grain+1.4*sin(grain*.42));
-        diffuseColor.rgb*=.94+.18*bands*(1.-smoothstep(.25,3.,fwidth(grain)));
-        diffuseColor.rgb*=1.-.23*smoothstep(.69,.84,abs(board.z));
-      `
-        );
-    };
+
     const slats = Geo.combine(
       [0, 1, 2]
         .map((k) => Geo.bevel(0.12, 0.04, 1.7, 1, 0.009).translate(-0.2 + k * 0.17, 0.45, 0))

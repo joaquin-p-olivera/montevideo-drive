@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as Geo from './geometry/index.js';
 
 // Gate normals follow pipeline/houses.py. Project from the parcel boundary
 // to the first aligned curb on its street side. Reject long or oblique rays
@@ -30,7 +30,7 @@ export function drivewayWear([w, h], curbs, gates = [], roadAt) {
   const nx = Math.ceil(w / 2),
     ny = Math.ceil(h / 2);
   const data = new Uint8Array(nx * ny * 4);
-  const texture = new THREE.DataTexture(data, nx, ny);
+  const texture = new Geo.Raster(data, nx, ny);
   let accepted = 0;
   for (const gate of gates) {
     const span = drivewaySpan(gate, curbs);

@@ -49,40 +49,13 @@ function upperBody(torso, head, hair, count) {
   });
   const geometry = Geo.combine(pieces);
   for (const name of ['skinTint', 'hairTint']) {
-    geometry.setAttribute(name, new Geo.Attribute(new Float32Array(3 * count), 3));
+    geometry.setAttribute(name, new Geo.InstanceData(new Float32Array(3 * count), 3));
   }
   const material = new Geo.Finish({ roughness: 0.85 });
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader =
-      `
-      attribute float bodyPart;
-      attribute vec3 skinTint, hairTint;
-      flat varying float bodyRoughness;
-    ` +
-      shader.vertexShader.replace(
-        '#include <color_vertex>',
-        `
-      #include <color_vertex>
-      bodyRoughness = .85;
-      if (bodyPart == 1.) {
-        vColor.rgb = skinTint;
-        bodyRoughness = .6;
-      } else if (bodyPart == 2.) {
-        vColor.rgb = hairTint;
-        bodyRoughness = .9;
-      }
-    `
-      );
-    shader.fragmentShader =
-      'flat varying float bodyRoughness;\n' +
-      shader.fragmentShader.replace(
-        '#include <roughnessmap_fragment>',
-        'float roughnessFactor = bodyRoughness;'
-      );
-  };
+
   const body = new Geo.Batch(geometry, material, count);
   // Keep USE_INSTANCING_COLOR defined even for ?people=0 (no setColorAt).
-  body.instanceColor = new Geo.Attribute(new Float32Array(3 * count), 3);
+  body.instanceColor = new Geo.InstanceData(new Float32Array(3 * count), 3);
   return body;
 }
 

@@ -1,6 +1,6 @@
+import * as Geo from '../geometry/index.js';
 // Fixed Solano López workload. Reuse game geometry and animation but keep
 // materials portable and derive every pose from the benchmark clock.
-import * as THREE from 'three';
 import { buildTrees } from '../props.js';
 import { treeTextures } from '../tree-textures.js';
 import { buildCarModel } from '../carmodels.js';
@@ -20,7 +20,7 @@ function vegetation(scene, props, detail) {
   const near = props.trees
     .filter(corridor)
     .map(([x, y, z, h, r, kind]) => [x, y, z, h, Math.min(4.6, r, 0.5 * h), kind, Math.min(3.4, 0.48 * h)]);
-  const m = new THREE.Matrix4();
+  const m = new Geo.Pose();
   for (const key of ['trunks', 'crowns']) {
     const mesh = scene.getObjectByName(key);
     let count = 0;
@@ -55,22 +55,22 @@ function fleet(scene, ground, model, count, moving) {
   for (const [part, geometry] of Object.entries(model)) {
     if (part === 'contact') continue;
     const glass = part === 'glass';
-    const material = new THREE.MeshStandardMaterial({
+    const material = new Geo.Finish({
       vertexColors: !!geometry.attributes.color,
       color: glass ? 0x324659 : 0xffffff,
       roughness: glass ? 0.18 : part === 'paint' ? 0.36 : 0.75,
     });
-    const mesh = new THREE.InstancedMesh(geometry, material, count);
+    const mesh = new Geo.Batch(geometry, material, count);
     mesh.name = prefix + '-' + part;
     if (moving) {
       mesh.frustumCulled = false;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.instanceMatrix.setUsage(Geo.dynamic);
     }
     batches.push(mesh);
     scene.add(mesh);
   }
-  const m = new THREE.Matrix4(),
-    rotation = new THREE.Euler();
+  const m = new Geo.Pose(),
+    rotation = new Geo.Angles();
   return (i, x, y, heading) => {
     const { z, pitch, roll } = wheelPose(ground, x, y, heading, model.axles);
     m.makeRotationFromEuler(rotation.set(roll, heading, pitch, 'YZX')).setPosition(x, z + 0.01, -y);
@@ -86,7 +86,7 @@ function vehicles(scene, city, props) {
   ground.roadAt = roadSampler(city.arrays);
   const parked = props.cars.filter(corridor);
   const park = fleet(scene, ground, buildCarModel('sedan', false), parked.length, false);
-  const colour = new THREE.Color();
+  const colour = new Geo.Pigment();
   const paint = scene.getObjectByName('parked-paint');
   parked.forEach(([x, y, , heading, id], i) => {
     park(i, x, y, heading);
@@ -99,13 +99,13 @@ function vehicles(scene, city, props) {
     .flatMap((e) => e.pts)
     .sort((a, b) => a[1] - b[1])
     .filter((p, i, pts) => !i || p[1] !== pts[i - 1][1]);
-  const route = new THREE.CatmullRomCurve3(path.map((p) => new THREE.Vector3(...p)));
+  const route = new Geo.Path(path.map((p) => new Geo.Point(...p)));
   const length = route.getLength();
   const drive = fleet(scene, ground, buildCarModel('hatch', true), 12, true);
   const body = scene.getObjectByName('traffic-paint');
   for (let i = 0; i < 12; ++i) body.setColorAt(i, colour.set(CAR_COLORS[i % CAR_COLORS.length]));
-  const position = new THREE.Vector3(),
-    tangent = new THREE.Vector3();
+  const position = new Geo.Point(),
+    tangent = new Geo.Point();
   return (t) => {
     // Six cars per direction, 8 m/s over the 30 s run without wrapping.
     for (let i = 0; i < 12; ++i) {
@@ -127,16 +127,16 @@ function splitTorso(scene, torso) {
   const { position, normal, bodyPart, skinTint, hairTint } = source.attributes;
   torso.material.dispose();
   [torso.instanceColor, skinTint, hairTint].forEach((tint, part) => {
-    const g = new THREE.BufferGeometry();
+    const g = new Geo.Streams();
     g.setAttribute('position', position);
     g.setAttribute('normal', normal);
     g.setIndex(Array.from(source.index.array).filter((i) => bodyPart.getX(i) === part));
-    const material = new THREE.MeshStandardMaterial({ roughness: [0.85, 0.6, 0.9][part] });
+    const material = new Geo.Finish({ roughness: [0.85, 0.6, 0.9][part] });
     if (!part) {
       torso.geometry = g;
       torso.material = material;
     } else {
-      const mesh = new THREE.InstancedMesh(g, material, torso.count);
+      const mesh = new Geo.Batch(g, material, torso.count);
       mesh.instanceMatrix = torso.instanceMatrix;
       mesh.instanceColor = tint;
       mesh.frustumCulled = false;
@@ -186,7 +186,7 @@ export async function street({ scene, city, props, camera }, textures = treeText
   const drive = vehicles(scene, city, props);
   const walk = walkers(scene, props, camera);
   function update(seconds) {
-    const t = THREE.MathUtils.clamp(seconds, 0, 30);
+    const t = Geo.scalar.clamp(seconds, 0, 30);
     drive(t);
     walk(t);
   }

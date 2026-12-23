@@ -1,7 +1,5 @@
-import { TextureUtils } from 'three';
-
 // Logical image storage. Compressed textures carry their own mip chain.
-// For regular cube textures Three stores the base separately from manual mips.
+// For regular cube textures we store the base separately from manual mips.
 export function estimateTexture(texture) {
   const image = texture.isCubeTexture ? texture.image?.[0] : texture.image;
   let width = image?.width,
@@ -19,13 +17,18 @@ export function estimateTexture(texture) {
   let bytes = 0;
   try {
     for (let i = 0; i < levels; ++i) {
-      bytes += faces * depth * TextureUtils.getByteLength(width, height, texture.format, texture.type);
+      bytes +=
+        faces *
+        depth *
+        (texture.isCompressedTexture
+          ? Math.ceil(width / 4) * Math.ceil(height / 4) * 16
+          : width * height * (texture.format === 'r' ? 1 : 4));
       width = Math.max(1, Math.floor(width / 2));
       height = Math.max(1, Math.floor(height / 2));
       if (texture.isData3DTexture) depth = Math.max(1, Math.floor(depth / 2));
     }
   } catch {
-    // Three does not describe all GPU formats (for example depth textures).
+    // The inventory cannot describe all GPU formats (for example depth textures).
     return null;
   }
   return bytes;

@@ -1,7 +1,6 @@
 import * as Geo from './geometry/index.js';
 // Small building parts placed by the pipeline on the real LoD2.2 surfaces (see export_web.building_details):
 // street doors at the IM access points, rooftop machine rooms and water tanks, AC units, shop awnings.
-import { lampUniforms } from './lamplight.js';
 import { toModel } from './model-space.js';
 
 const UP = new Geo.Point(0, 1, 0);
@@ -89,27 +88,7 @@ export function buildBuildingDetails(d) {
     wood.fill(1, frame.attributes.position.count);
     door.setAttribute('wood', new Geo.Attribute(wood, 1));
     const finish = new Geo.Finish({ vertexColors: true, roughness: 0.7 });
-    finish.onBeforeCompile = (shader) => {
-      shader.vertexShader =
-        'attribute float wood; varying float vWood;\n' +
-        shader.vertexShader.replace(
-          '#include <color_vertex>',
-          `
-        #include <color_vertex>
-        vWood=wood;
-        vColor.rgb=mix(color.rgb,vColor.rgb,wood);
-      `
-        );
-      shader.fragmentShader =
-        'varying float vWood;\n' +
-        shader.fragmentShader.replace(
-          '#include <roughnessmap_fragment>',
-          `
-        #include <roughnessmap_fragment>
-        roughnessFactor-=.1*vWood;
-      `
-        );
-    };
+
     out.push(instanced(door, finish, houseDoors, atDoor, (p) => woodColors[p[5] % woodColors.length]));
   }
   if (lobbyDoors.length) {
@@ -133,29 +112,7 @@ export function buildBuildingDetails(d) {
       )
     );
     const glazing = new Geo.Finish({ color: 0x26343b, roughness: 0.09, metalness: 0.4 });
-    glazing.onBeforeCompile = (shader) => {
-      shader.uniforms.lobbyNight = lampUniforms.uLampNight;
-      shader.vertexShader =
-        'varying vec3 lobby;\n' +
-        shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          `
-        #include <begin_vertex>
-        lobby=vec3(position.xy,fract(dot(instanceMatrix[3].xz,vec2(.317,.413))));
-      `
-        );
-      shader.fragmentShader =
-        'uniform float lobbyNight; varying vec3 lobby;\n' +
-        shader.fragmentShader.replace(
-          '#include <emissivemap_fragment>',
-          `
-        #include <emissivemap_fragment>
-        vec2 d=vec2(lobby.x*.91,lobby.y*.59-1.17);
-        float pool=max(0.,1.-dot(d,d));
-        totalEmissiveRadiance+=vec3(.22,.144,.077)*pool*pool*lobbyNight*lobby.z;
-      `
-        );
-    };
+
     out.push(instanced(pane, glazing, lobbyDoors, atDoor));
   }
   // rooftop machine rooms (stair/elevator housings)

@@ -93,7 +93,7 @@ export function retainingWalls(city, ground) {
   // plastered finish with grime near the foot (exterior.js reads finish, u origin, bottom)
   body.geometry.setAttribute(
     'finishData',
-    new Geo.Attribute(Float32Array.from(walls.flatMap((w, i) => [PLASTER, (i * 3.7) % 10, 0])), 3)
+    new Geo.InstanceData(Float32Array.from(walls.flatMap((w, i) => [PLASTER, (i * 3.7) % 10, 0])), 3)
   );
   for (const mesh of [body, caps]) {
     mesh.castShadow = mesh.receiveShadow = true;

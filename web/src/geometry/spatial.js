@@ -6,6 +6,7 @@ import { smoothstep } from '../light-profile.mjs';
 import { linear } from '../linear-color.mjs';
 export const scalar = {
   smoothstep,
+  ceilPowerOfTwo: (x) => 2 ** Math.ceil(Math.log2(x)),
   lerp: (a, b, t) => a + (b - a) * t,
   clamp: (x, a, b) => Math.max(a, Math.min(b, x)),
   degToRad: (x) => (x * Math.PI) / 180,
@@ -80,6 +81,11 @@ export class Point {
     this.y = y;
     this.z = z;
     return this;
+  }
+  *[Symbol.iterator]() {
+    yield this.x;
+    yield this.y;
+    yield this.z;
   }
   setScalar(s) {
     return this.set(s, s, s);
@@ -159,9 +165,24 @@ export class Point {
   equals(p) {
     return this.x === p.x && this.y === p.y && this.z === p.z;
   }
+  project(camera) {
+    return this.applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
+  }
+  transformDirection(m) {
+    const a = m.elements,
+      { x, y, z } = this;
+    return this.set(
+      a[0] * x + a[4] * y + a[8] * z,
+      a[1] * x + a[5] * y + a[9] * z,
+      a[2] * x + a[6] * y + a[10] * z
+    ).normalize();
+  }
   applyMatrix4(m) {
     Vector3.TransformCoordinatesFromFloatsToRef(this.x, this.y, this.z, m.native, this);
     return this;
+  }
+  applyEuler(v) {
+    return this.applyQuaternion(new Rotation().setFromEuler(v));
   }
   applyQuaternion(q) {
     return this.applyMatrix4(new Pose().compose(origin, q, unit));
@@ -211,6 +232,15 @@ export class Rotation extends Quaternion {
   constructor(x = 0, y = 0, z = 0, w = 1) {
     super(x, y, z, w);
   }
+  *[Symbol.iterator]() {
+    yield this.x;
+    yield this.y;
+    yield this.z;
+    yield this.w;
+  }
+  angleTo(other) {
+    return 2 * Math.acos(Math.min(1, Math.abs(Quaternion.Dot(this, other))));
+  }
   setFromAxisAngle(axis, a) {
     const s = Math.sin(a / 2);
     return this.set(axis.x * s, axis.y * s, axis.z * s, Math.cos(a / 2));
@@ -250,9 +280,18 @@ export class Rotation extends Quaternion {
 export class Pose {
   constructor() {
     this.native = Matrix.Identity();
+    this.isMatrix4 = true;
   }
   get elements() {
     return this.native.m;
+  }
+  decompose(pos, rotation, scale) {
+    const p = Vector3.Zero(),
+      v = Vector3.One();
+    this.native.decompose(v, rotation, p);
+    pos.copy(p);
+    scale.copy(v);
+    return this;
   }
   identity() {
     Matrix.IdentityToRef(this.native);
@@ -279,6 +318,9 @@ export class Pose {
   compose(p, q, s) {
     Matrix.ComposeToRef(s, q, p, this.native);
     return this;
+  }
+  makeRotationFromQuaternion(q) {
+    return this.compose(origin, q, unit);
   }
   makeRotationFromEuler(e) {
     return this.compose(origin, new Rotation().setFromEuler(e), unit);
@@ -394,7 +436,12 @@ export class Pigment extends Color3 {
     return a;
   }
 }
-export { Vector4 as Tuple } from '@babylonjs/core/Maths/math.vector.js';
+import { Vector4 } from '@babylonjs/core/Maths/math.vector.js';
+export class Tuple extends Vector4 {
+  fromBufferAttribute(a, i) {
+    return this.set(a.getX(i), a.getY(i), a.getZ(i), a.getW(i));
+  }
+}
 export class Volume {
   setFromProjectionMatrix(m) {
     const e = m.elements;
@@ -403,7 +450,9 @@ export class Volume {
       for (const side of [-1, 1]) {
         const p = [0, 4, 8, 12].map((k) => e[k + 3] + side * e[k + i]),
           l = Math.hypot(...p.slice(0, 3));
-        this.planes.push(p.map((x) => x / l));
+        const plane = p.map((x) => x / l);
+        plane.distanceToPoint = (v) => plane[0] * v.x + plane[1] * v.y + plane[2] * v.z + plane[3];
+        this.planes.push(plane);
       }
     return this;
   }
@@ -454,5 +503,83 @@ export class Triangle {
       }
     }
     return out;
+  }
+}
+
+// CPU frustum and sight line used by streaming, culling and camera tests.
+export class View {
+  constructor(fov = 50, aspect = 1, near = 0.1, far = 2000) {
+    Object.assign(this, { fov, aspect, near, far });
+    this.isPerspectiveCamera = true;
+    this.position = new Point();
+    this.target = new Point(0, 0, -1);
+    this.up = new Point(0, 1, 0);
+    this.rotation = new Angles();
+    this.matrixWorld = new Pose();
+    this.matrixWorldInverse = new Pose();
+    this.projectionMatrix = new Pose();
+    this.updateProjectionMatrix();
+    this.updateMatrixWorld();
+  }
+  updateProjectionMatrix() {
+    this.projectionMatrix.native = Matrix.PerspectiveFovRH(
+      scalar.degToRad(this.fov),
+      this.aspect,
+      this.near,
+      this.far
+    );
+  }
+  lookAt(x, y, z) {
+    if (typeof x === 'number') this.target.set(x, y, z);
+    else this.target.copy(x);
+    this.directed = true;
+    this.updateMatrixWorld();
+  }
+  get quaternion() {
+    const r = new Rotation();
+    Quaternion.FromRotationMatrixToRef(this.matrixWorld.native, r);
+    return r;
+  }
+  clone() {
+    const v = new View(this.fov, this.aspect, this.near, this.far);
+    v.position.copy(this.position);
+    v.rotation.copy(this.rotation);
+    if (this.directed) v.lookAt(this.target);
+    v.updateMatrixWorld();
+    return v;
+  }
+  getWorldDirection(out) {
+    return out.setFromMatrixColumn(this.matrixWorld, 2).negate().normalize();
+  }
+  updateMatrixWorld() {
+    if (!this.directed) {
+      this.matrixWorld.compose(this.position, new Rotation().setFromEuler(this.rotation), unit);
+      this.matrixWorldInverse.copy(this.matrixWorld).invert();
+      return;
+    }
+    const asVector = (p) => new Vector3(p.x, p.y, p.z);
+    const up = asVector(this.up);
+    if (this.position.x === this.target.x && this.position.z === this.target.z) up.set(0, 0, -1);
+    this.matrixWorldInverse.native = Matrix.LookAtRH(asVector(this.position), asVector(this.target), up);
+    this.matrixWorld.copy(this.matrixWorldInverse).invert();
+  }
+}
+
+export class ParallelView extends View {
+  constructor(left, right, top, bottom, near, far) {
+    super(50, 1, near, far);
+    Object.assign(this, { left, right, top, bottom });
+    this.updateProjectionMatrix();
+  }
+  updateProjectionMatrix() {
+    if (this.left !== undefined)
+      this.projectionMatrix.native = Matrix.OrthoOffCenterRH(
+        this.left,
+        this.right,
+        this.bottom,
+        this.top,
+        this.near,
+        this.far
+      );
   }
 }

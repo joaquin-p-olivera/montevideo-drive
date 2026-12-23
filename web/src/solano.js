@@ -23,7 +23,6 @@ import { shopGlass } from './shop-glass.js';
 // Surveyed street elevations. Coordinates are metres along Verdi -> Rivera (s)
 // and to the right of that axis (t). See pipeline/solano.md for evidence.
 import { shopSigns } from './solano-signs.js';
-import { staticSky } from './baked-sky.js';
 
 const origin = [-33.72234, 116.12997];
 const north = [-0.59271852, 0.80540968];
@@ -743,29 +742,7 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
     // reflection capture, where the original dark reveal already suffices.
     const aluminum = new Geo.Finish({ roughness: 0.41, metalness: 0.38 });
     aluminum.defines.USE_UV = '';
-    aluminum.onBeforeCompile = (shader) => {
-      // Each face spans the unit UV square. At grazing angles the top of
-      // a sill can cover a fraction of a pixel. Filter just its highlight.
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          '#include <roughnessmap_fragment>',
-          `
-        #include <roughnessmap_fragment>
-        vec2 footprint = fwidth(vUv);
-        float span = max(footprint.x,footprint.y);
-        float coverage = .65 / max(.65,span);
-        roughnessFactor = mix(.78,roughnessFactor,coverage);
-      `
-        )
-        .replace(
-          '#include <lights_fragment_end>',
-          `
-        #include <lights_fragment_end>
-        reflectedLight.indirectSpecular *= coverage;
-        reflectedLight.directSpecular *= coverage;
-      `
-        );
-    };
+
     batch(profiles, aluminum, Geo.box());
     const trim = details.at(-1);
     trim.name = 'Solano window profiles';
@@ -802,7 +779,7 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
     const geo = Geo.box();
     const data = new Float32Array(boxes.length * 3);
     boxes.forEach((item, i) => data.set(item.slice(2, 5), i * 3));
-    geo.setAttribute('finishData', new Geo.Attribute(data, 3));
+    geo.setAttribute('finishData', new Geo.InstanceData(data, 3));
     const shelter = new Float32Array(boxes.length * 4);
     boxes.forEach(({ shelter: span }, i) => {
       if (span) shelter.set(span, i * 4);
@@ -810,7 +787,7 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
     geo.setAttribute('shelter', new Geo.Attribute(shelter, 4));
     const finish = exteriorMaterial();
     finish.defines = { ...finish.defines, STREET_SHELTER: 1 };
-    staticSky(finish, city, true);
+
     batch(boxes, finish, geo);
   }
   if (panes.length) {
@@ -835,63 +812,7 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
       metalness: 0.32,
       envMapIntensity: 1.1,
     });
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.paneNight = night;
-      const varyings = 'varying float paneGlow; varying vec2 paneEdge; varying vec3 paneSpan;\n';
-      shader.vertexShader =
-        varyings +
-        'attribute float exposedGlass, roomLight;\n' +
-        shader.vertexShader.replace(
-          '#include <color_vertex>',
-          `
-          #include <color_vertex>
-          vec2 span = vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
-          paneGlow = roomLight;
-          paneSpan = vec3(span,exposedGlass);
-          paneEdge.xy = position.xy;
 
-        `
-        );
-      shader.fragmentShader =
-        'uniform float paneNight;\n' +
-        varyings +
-        shader.fragmentShader
-          .replace(
-            '#include <color_fragment>',
-            `
-        #include <color_fragment>
-        // Same seven linear-light stops as the old six-row pane. The
-        // local coordinate also interpolates along the two narrow sides.
-        float row=clamp((paneEdge.y+.5)*6.,0.,6.);
-        vec4 a=clamp(row-vec4(0.,1.,2.,3.),0.,1.);
-        vec2 b=clamp(row-vec2(4.,5.),0.,1.);
-        float shade=.17+dot(a,vec4(.22,.14,.13,.18))-dot(b,vec2(.17,.47));
-        diffuseColor.rgb*=mix(shade,.68+.18*paneEdge.y,paneSpan.z);
-      `
-          )
-          .replace(
-            '#include <opaque_fragment>',
-            `
-        // Keep the reflected block visible through the centre. Dust and
-        // reduced sky visibility collect at the lower seal and jambs.
-        vec2 clearance = (.5-abs(paneEdge))*paneSpan.xy;
-        float jamb = smoothstep(0.,.085,clearance.x);
-        float head = smoothstep(0.,.36,(.5-paneEdge.y)*paneSpan.y);
-        float dirt = 1.-smoothstep(.0,.085,(paneEdge.y+.5)*paneSpan.y);
-        float exposed = paneSpan.z;
-        if(paneNight*paneGlow>.001){
-          float veil=.88+.12*cos(29.*paneEdge.x+paneGlow*57.);
-          vec3 tint=mix(vec3(1.,.59,.28),vec3(.83,.89,1.),step(.92,paneGlow));
-          outgoingLight+=tint*(paneGlow-.51)*paneNight*veil*(.8+.48*paneEdge.y);
-        }
-        outgoingLight *= mix((.56+.44*jamb)*(.48+.52*head),.83+.17*jamb,exposed);
-        outgoingLight = mix(outgoingLight,vec3(.097,.085,.069),.26*dirt);
-        outgoingLight = mix(outgoingLight,vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),.29);
-        #include <opaque_fragment>
-      `
-          );
-    };
-    staticSky(material, city, true);
     batch(panes, material, geo);
   }
   return details;
@@ -1510,7 +1431,7 @@ function seafront(box, bay, w) {
 }
 
 // Round Grido sign on a short arm at the corner end of the Rivera facade, faces along the street.
-function gridoDisc(row, ground, night) {
+function gridoDisc(row) {
   const [, s, t, end, offset, , , side, , base] = row;
   const [x0, y0] = point(s, t),
     [x1, y1] = point(end, offset);
@@ -1544,15 +1465,7 @@ function gridoDisc(row, ground, night) {
   const map = new Geo.Raster(canvas);
   map.colorSpace = Geo.srgb;
   const face = new Geo.Finish({ map, roughness: 0.4 });
-  face.onBeforeCompile = (shader) => {
-    shader.uniforms.shopNight = night;
-    shader.fragmentShader =
-      'uniform float shopNight;\n' +
-      shader.fragmentShader.replace(
-        '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * shopNight * .7;'
-      );
-  };
+
   const rim = new Geo.Finish({ color: 0xe8e8e8, roughness: 0.5 });
   // Two lettered faces (one per direction of travel) on a thin white rim; plane normals run along the facade.
   const theta = Math.atan2(dx, -dy);

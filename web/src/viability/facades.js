@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as Geo from '../geometry/index.js';
 
 // The exported walls have a pair of triangles for each vertical span.
 // Only detail complete street-facing spans along the fixed Solano route.
@@ -43,16 +43,16 @@ function frontages(city) {
 export async function facades({ scene, city, maps }) {
   const wall = scene.getObjectByName('wall');
   const { uv, position, color, normal } = wall.geometry.attributes;
-  const relief = (maps.plasterNormal ??= await new THREE.TextureLoader().loadAsync(
+  const relief = (maps.plasterNormal ??= await new Geo.ImageSource().loadAsync(
     './textures/clay_plaster_nor_1k.jpg'
   ));
-  relief.wrapS = relief.wrapT = THREE.RepeatWrapping;
+  relief.wrapS = relief.wrapT = Geo.repeat;
   relief.channel = 1;
   const uv1 = uv.clone();
   // The base map samples a flat plaster patch at some vertices. Supply
   // explicit horizontal tangents, since UV0 derivatives there are zero.
-  const tangent = new THREE.BufferAttribute(new Float32Array(4 * uv.count), 4);
-  const tints = city.buildings.map((b) => new THREE.Color().setRGB(b[6], b[7], b[8], THREE.SRGBColorSpace));
+  const tangent = new Geo.Attribute(new Float32Array(4 * uv.count), 4);
+  const tints = city.buildings.map((b) => new Geo.Pigment().setRGB(b[6], b[7], b[8], Geo.srgb));
   for (let i = 0; i < uv.count; ++i) {
     uv1.setXY(i, city.arrays.wall_u[i] / 2, position.getY(i) / 2);
     tangent.setXYZW(i, normal.getZ(i), 0, -normal.getX(i), 1);
@@ -69,10 +69,10 @@ export async function facades({ scene, city, maps }) {
   const trim = [],
     panes = [],
     slabs = [];
-  const axis = new THREE.Vector3(0, 1, 0);
-  const orientation = new THREE.Quaternion();
-  const pos = new THREE.Vector3(),
-    scale = new THREE.Vector3();
+  const axis = new Geo.Point(0, 1, 0);
+  const orientation = new Geo.Rotation();
+  const pos = new Geo.Point(),
+    scale = new Geo.Point();
   for (const { indices, x, y, dx, dy, len, height, data } of frontages(city)) {
     // Replace the flat painted windows with the plaster sample.
     for (const i of indices) for (let k = i; k < i + 3; k++) uv.setXY(k, 0.07, 0.55);
@@ -80,7 +80,7 @@ export async function facades({ scene, city, maps }) {
     orientation.setFromAxisAngle(axis, Math.atan2(dy, dx));
     function add(batch, u, h, d, width, rise, depth, tint) {
       pos.set(x + (u * dx + d * dy) / len, base + h, -y - (u * dy - d * dx) / len);
-      batch.push([new THREE.Matrix4().compose(pos, orientation, scale.set(width, rise, depth)), tint]);
+      batch.push([new Geo.Pose().compose(pos, orientation, scale.set(width, rise, depth)), tint]);
     }
     const bays = Math.max(1, Math.floor(len / 3.1));
     const pitch = len / bays;
@@ -120,23 +120,20 @@ export async function facades({ scene, city, maps }) {
   }
   uv.needsUpdate = color.needsUpdate = true;
   function batch(name, parts, geometry, options) {
-    const material = new THREE.MeshStandardMaterial(options);
-    const mesh = new THREE.InstancedMesh(geometry, material, parts.length);
+    const material = new Geo.Finish(options);
+    const mesh = new Geo.Batch(geometry, material, parts.length);
     mesh.name = 'viability-' + name;
-    const tint = new THREE.Color();
+    const tint = new Geo.Pigment();
     parts.forEach(([matrix, hex], i) => {
       mesh.setMatrixAt(i, matrix);
       mesh.setColorAt(i, tint.setHex(hex));
     });
     scene.add(mesh);
   }
-  const glass = new THREE.PlaneGeometry();
-  glass.setAttribute(
-    'color',
-    new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 0.29, 0.34, 0.4, 0.29, 0.34, 0.4], 3)
-  );
+  const glass = Geo.quad();
+  glass.setAttribute('color', new Geo.Floats([1, 1, 1, 1, 1, 1, 0.29, 0.34, 0.4, 0.29, 0.34, 0.4], 3));
   batch('windows', panes, glass, { roughness: 0.13, metalness: 0.22, vertexColors: true });
-  batch('aluminium', trim, new THREE.BoxGeometry(), { roughness: 0.42, metalness: 0.36 });
-  batch('concrete', slabs, new THREE.BoxGeometry(), { roughness: 0.9 });
+  batch('aluminium', trim, Geo.box(), { roughness: 0.42, metalness: 0.36 });
+  batch('concrete', slabs, Geo.box(), { roughness: 0.9 });
   return {};
 }

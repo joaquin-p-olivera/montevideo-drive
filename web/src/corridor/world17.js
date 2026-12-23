@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as Geo from '../geometry/index.js';
 import { landscape } from './landscape.js';
 import { light17 } from './light17.js';
 
@@ -34,14 +34,14 @@ function markings({ ground, route }, group, { tile }) {
     }
   }
   if (!vertices.length) return;
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  const geo = new Geo.Streams();
+  geo.setAttribute('position', new Geo.Floats(vertices, 3));
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(
+  const mesh = new Geo.Part(
     geo,
-    new THREE.MeshStandardMaterial({
+    new Geo.Finish({
       color: 0xe1d8b6,
-      side: THREE.DoubleSide,
+      side: Geo.doubleSide,
       roughness: 0.93,
       polygonOffset: true,
       polygonOffsetFactor: -1,
@@ -66,7 +66,6 @@ export async function world17(context, level) {
         ).effects17({
           ...context,
           atmosphere,
-          sun: atmosphere.sun,
         })
       : null;
   return {
@@ -91,10 +90,8 @@ export async function world17(context, level) {
       streets.follow?.(position, dt);
     },
     dispose() {
-      effects?.dispose();
       buildings.dispose?.();
       streets.dispose?.();
-      atmosphere.dispose();
     },
   };
 }

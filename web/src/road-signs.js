@@ -260,15 +260,7 @@ export function buildRoadSigns(ground, posts) {
   const map = new Geo.Raster(canvas);
   map.colorSpace = Geo.srgb;
   const faceMaterial = new Geo.Finish({ map, side: Geo.doubleSide });
-  faceMaterial.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      `
-      #include <map_fragment>
-      if (!gl_FrontFacing) diffuseColor=vec4(.31,.33,.34,1.);
-    `
-    );
-  };
+
   return [
     [poles, { color: 0x95999a }],
     [faces, faceMaterial],

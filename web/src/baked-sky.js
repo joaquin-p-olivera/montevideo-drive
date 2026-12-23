@@ -59,35 +59,3 @@ export function bakedSky(city, liveCanopy = false) {
   both[liveCanopy] = t;
   return t;
 }
-
-// The Ultra block-light shader consumes this same bake instead. Avoid
-// multiplying the same occlusion twice. Leave lamps and direct sun intact.
-export function staticSky(material, city, vertical = false) {
-  if (!city.bakedSky) return;
-  const previous = material.onBeforeCompile,
-    key = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => key + '|sky-bake-' + vertical;
-  material.onBeforeCompile = function (shader, renderer) {
-    previous.call(this, shader, renderer);
-    if (material.userData.liveSky) return;
-    shader.uniforms.horizonBake = { value: bakedSky(city) };
-    shader.uniforms.horizonSize = { value: new Geo.UV(...city.size) };
-    shader.fragmentShader =
-      'uniform sampler2D horizonBake; uniform vec2 horizonSize;\n' +
-      shader.fragmentShader.replace(
-        '#include <aomap_fragment>',
-        `
-        #include <aomap_fragment>
-        {
-          vec3 point=cameraPosition-vViewPosition*mat3(viewMatrix);
-          vec3 axis=normalize(vNormal)*mat3(viewMatrix)*(gl_FrontFacing?1.:-1.);
-          vec4 obscured=texture2D(horizonBake,.5+(point.xz+${vertical ? 'axis.xz*.86' : 'vec2(0.)'})/horizonSize);
-          float h=max(0.,point.y-63.75*obscured.a);
-          float mask=mix(obscured.r,obscured.g,smoothstep(0.,8.,h));
-          mask=mix(mask,obscured.b,smoothstep(8.,24.,h))*(1.-smoothstep(24.,54.,h));
-          reflectedLight.indirectDiffuse*=1.-.72*mask;
-          reflectedLight.indirectSpecular*=1.-.51*mask;
-        }`
-      );
-  };
-}

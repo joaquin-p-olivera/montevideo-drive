@@ -22,7 +22,7 @@ STILLS = {
     'rambla': (75,-53,18,132,-103,2),
 }
 # Residential reference poses in absolute municipal elevations. Keep these
-# outside STILLS so the legacy three-engine gallery remains reproducible.
+# outside STILLS so the original gallery remains reproducible.
 RESIDENTIAL = {
     'verdi-east': (367, 346, 15.03, 377.8, 335.5, 18.43),
     'asturias': (149, 348, 11.14, 133, 319, 14.14),
@@ -65,21 +65,16 @@ def capture(browser, root, folder, engine, moving, lighting=False, streetscape=F
     page.on('console',lambda m:errors.append(m.text[:400]) if m.type=='error' else None)
     page.on('response',lambda r:errors.append([r.url,r.status]) if not r.ok else None)
     page.on('requestfailed',lambda r:errors.append(r.url))
-    babylon=engine=='babylon'
-    url='play.html?test=1&weather=wet&hour=12' if babylon else '?test=1&quality=ultra&weather=wet&hour=12&traffic=60&people=100'
-    if babylon:
-        page.on('console',lambda m:errors.append(m.text[:400]) if 'WebGPU startup failed' in m.text else None)
+    url='play.html?test=1&weather=wet&hour=12'
+    page.on('console',lambda m:errors.append(m.text[:400]) if 'WebGPU startup failed' in m.text else None)
     page.goto(root+url,wait_until='commit')
-    page.wait_for_function('window.ready||window.failed||window.appReady' if babylon else 'window.appReady')
+    page.wait_for_function('window.ready||window.failed')
     if page.evaluate('window.failed') or errors:
         raise RuntimeError(errors)
     startup = page.evaluate("performance.now()")
-    if babylon:
-        if not page.evaluate('window.ready===true'):
-            raise RuntimeError('Desktop renderer fell back to WebGL')
-        page.add_style_tag(content='body>*:not(#world){display:none!important}')
-    else:
-        page.add_style_tag(content='body>*:not(#app), #app>*:not(canvas){display:none!important}')
+    if not page.evaluate('window.ready===true'):
+        raise RuntimeError('Desktop renderer fell back to WebGL')
+    page.add_style_tag(content='body>*:not(#world){display:none!important}')
     folder.mkdir(exist_ok=True,parents=True)
     samples = {key:pose for key,(_,pose) in STREETSCAPE.items()} if streetscape else dict(cameras(moving))
     if lighting:
@@ -98,28 +93,21 @@ def capture(browser, root, folder, engine, moving, lighting=False, streetscape=F
         period = name.split('-')[0] if '-' in name and not moving else 'wet'
         if period != last:
             hour = 16 if period == 'day' else 22
-            if babylon:
-                page.evaluate("""hour => {
-                    const weather = document.querySelector('#weather');
-                    if (weather.value !== 'clear') {
-                        weather.value = 'clear';
-                        weather.dispatchEvent(new Event('change'));
-                    }
-                    const slider = document.querySelector('#hour');
-                    slider.value = hour * 60;
-                    slider.dispatchEvent(new Event('input'));
-                }""", hour)
-            else:
-                page.evaluate("hour => { app.weather('clear'); app.hour(hour); }", hour)
+            page.evaluate("""hour => {
+                const weather = document.querySelector('#weather');
+                if (weather.value !== 'clear') {
+                    weather.value = 'clear';
+                    weather.dispatchEvent(new Event('change'));
+                }
+                const slider = document.querySelector('#hour');
+                slider.value = hour * 60;
+                slider.dispatchEvent(new Event('input'));
+            }""", hour)
             last = period
-        if babylon:
-            state=page.evaluate('a=>study.view(a)',pose)
-        else:
-            state=page.evaluate('a=>{app.view(...a);return app.timings()}',pose)
-        if babylon:
-            network=state.get('network',{})
-            if not state['webgpu'] or network.get('errors') or not network.get('loaded'):
-                raise RuntimeError(state)
+        state=page.evaluate('a=>study.view(a)',pose)
+        network=state.get('network',{})
+        if not state['webgpu'] or network.get('errors') or not network.get('loaded'):
+            raise RuntimeError(state)
         if (state['width'],state['height'])!=(w,h):
             raise RuntimeError(state)
         if errors:
@@ -172,7 +160,7 @@ def capture(browser, root, folder, engine, moving, lighting=False, streetscape=F
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('output',type=Path)
-    parser.add_argument('engine',choices=['three','babylon'])
+    parser.add_argument('engine',choices=['babylon'])
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument('--streetscape',action='store_true')
     mode.add_argument('--motion',action='store_true')

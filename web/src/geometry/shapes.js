@@ -326,6 +326,15 @@ export class Path {
       }
     }
   }
+  getPointAt(t, out = new Point()) {
+    return out.copy(this.sample(t));
+  }
+  getTangentAt(t, out = new Point()) {
+    return out.subVectors(this.sample(t + 0.0001), this.sample(t - 0.0001)).normalize();
+  }
+  getLength() {
+    return this.lengths.at(-1);
+  }
   sample(t) {
     const d = this.lengths.at(-1) * Math.max(0, Math.min(1, t));
     const i = Math.max(
@@ -340,11 +349,6 @@ export class Path {
   }
   getSpacedPoints(n) {
     return Array.from({ length: n + 1 }, (_, i) => this.sample(i / n));
-  }
-  getTangentAt(t) {
-    return this.sample(t + 0.0001)
-      .sub(this.sample(t - 0.0001))
-      .normalize();
   }
 }
 export function tube(path, steps, r, sides) {

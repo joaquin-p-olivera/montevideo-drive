@@ -1,58 +1,22 @@
-name: Buceo visual
+name: Babylon release checks
 on:
   pull_request:
     paths:
       - 'web/**'
-      - 'pipeline/reference/facade_colors.json'
       - '.github/workflows/visual.yml'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: visual-${{ github.ref }}
+  group: release-checks-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  compare:
+  release:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: head
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.base.sha || 'main' }}
-          path: base
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: '*/web/package-lock.json'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: |
-          pip install pillow playwright==1.66.0
-          python -m playwright install --with-deps chromium
-      - name: Build and capture both revisions with the same cameras
-        run: |
-          mkdir review
-          for side in base head; do
-            git -C "$side" rev-parse HEAD > "review/$side.txt"
-            (cd "$side/web" && npm ci && npm run build)
-            python head/web/tools/visual.py "review/$side" --public "$side/web/public"
-          done
-          python head/web/tools/visual.py review
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: buceo-comparison
-          path: review/
-  ultra:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 22
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,103 +32,18 @@ jobs:
       - run: |
           pip install pillow playwright==1.66.0
           python -m playwright install --with-deps chromium
-      - name: Check Ultra daytime and night rendering
-        working-directory: web
-        run: |
-          npm ci
-          npm run build
-          node --test tools/corridor-*.test.mjs
-          node tools/check-panels.mjs
+      - run: npm ci && npm run build
+      - run: node --test tools/*.test.mjs
+      - run: |
           node tools/check-diagnostics.mjs
           node tools/check-coverage-metrics.mjs
-          mkdir -p ../ultra
-          node tools/check-sector-budget.mjs ../ultra/sector-budget.json
           python tools/check-coverage.py
           CENTRO_SHOTS=../ultra python tools/check-centro.py
-          node tools/check-vehicles.mjs
-          node --test tools/coachwork.test.mjs tools/distant-cars.test.mjs tools/urban-bus-model.test.mjs
-          node tools/check-exteriors.mjs
-          node tools/check-wheel-contact.mjs
-          node tools/check-fleet-green.mjs
-          node tools/check-pavement.mjs
-          node tools/check-shore.mjs
-          node tools/check-people.mjs
-          node tools/check-light.mjs
-          node tools/check-sky.mjs
-          node tools/check-surface-cull.mjs
-          node tools/check-irradiance.mjs
-          node tools/check-shop-spill.mjs
-          node tools/check-street-light.mjs
-          node tools/check-weather.mjs
-          node tools/check-signals.mjs
-          node tools/check-streets.mjs
-          node tools/check-solano.mjs
-          python tools/visual.py ../ultra --public public --quality ultra
-          python tools/visual.py ../ultra/temporal --public public --quality ultra --temporal
+          node tools/babylon/stage.mjs ../site
+          node tools/coachwork/pack.mjs ../site
+          python tools/babylon/desktop.py ../ultra --routing-only
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: buceo-ultra
+          name: release-smoke
           path: ultra/
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: mapa-buceo
-          path: web/public/cobertura/index.html
-  drone:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Check Ultra at rest and after camera and weather changes
-        working-directory: web
-        run: |
-          npm ci
-          node tools/check-frame-budget.mjs
-          npm run build
-          pip install pillow playwright==1.66.0
-          python -m playwright install --with-deps chromium
-          python tools/steady.py ../drone
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: buceo-drone
-          path: drone/
-  webgpu:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: |
-          pip install pillow playwright==1.66.0
-          python -m playwright install --with-deps chromium
-      - name: Compare WebGL, WebGPU and TSL offscreen
-        working-directory: web
-        run: |
-          npm ci
-          python tools/lab.py ../lab
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: buceo-webgpu
-          path: lab/

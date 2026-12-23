@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as Geo from '../geometry/index.js';
 import { Car, Input } from '../player.js';
 import { CarFleet, MovingFleet, CAR_COLORS, loadCarModels } from '../cars.js';
 import { wheelPose } from '../wheel-contact.js';
@@ -41,14 +41,15 @@ async function boot() {
   const trip = itinerary(data);
   let route = trip.outbound;
   const point = (s) => route.sample(s, 1.4);
-  const renderer = new THREE.WebGLRenderer({
+  const { labRenderer } = await import('../lab-renderer.js');
+  const renderer = await labRenderer({
     canvas: el('view'),
     antialias: true,
     powerPreference: ultra ? 'high-performance' : 'default',
     preserveDrawingBuffer: test,
   });
-  const camera = new THREE.PerspectiveCamera(58, 1, 0.12, 430);
-  const scene = new THREE.Scene();
+  const camera = new Geo.View(58, 1, 0.12, 430);
+  const scene = new Geo.Assembly();
   const ground = new CorridorGround();
   const car = new Car(ground.local(origin), scene, models.suv.player ?? models.suv, 'suv');
   document.documentElement.dataset.vehicle = 'suv';
@@ -84,8 +85,6 @@ async function boot() {
     if (world && finished) draw(0);
   }
   resize();
-  // Some Buceo shader hooks modify Three's shared chunks. Initialize these
-  // modules only in enhanced runs so the S16 control stays independent.
   world = ultra
     ? await (
         await import('./world17.js')

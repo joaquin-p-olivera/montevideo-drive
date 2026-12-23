@@ -9,6 +9,14 @@ export class Attribute {
     this.version = 0;
     this.updateRanges = [];
   }
+  applyMatrix4(m) {
+    const p = new Point();
+    for (let i = 0; i < this.count; i++) {
+      p.fromBufferAttribute(this, i).applyMatrix4(m);
+      this.setXYZ(i, p.x, p.y, p.z);
+    }
+    return this;
+  }
   get count() {
     return this.array.length / this.itemSize;
   }
@@ -17,7 +25,10 @@ export class Attribute {
     return this;
   }
   getComponent(i, k) {
-    return this.array[i * this.itemSize + k];
+    const value = this.array[i * this.itemSize + k];
+    if (!this.normalized) return value;
+    const signed = this.array instanceof Int16Array || this.array instanceof Int8Array;
+    return Math.max(-1, value / (2 ** (8 * this.array.BYTES_PER_ELEMENT - Number(signed)) - 1));
   }
   getX(i) {
     return this.getComponent(i, 0);
@@ -71,6 +82,10 @@ export class Attribute {
     return new Attribute(this.array.slice(), this.itemSize, this.normalized);
   }
 }
+export class InstanceData extends Attribute {
+  isInstancedBufferAttribute = true;
+  meshPerAttribute = 1;
+}
 export class Floats extends Attribute {
   constructor(a, ...args) {
     super(new Float32Array(a), ...args);
@@ -82,6 +97,18 @@ export class Shorts extends Attribute {
   }
 }
 export class Ball {
+  copy(b) {
+    this.center.copy(b.center);
+    this.radius = b.radius;
+    return this;
+  }
+  applyMatrix4(m) {
+    const a = m.elements;
+    this.center.applyMatrix4(m);
+    this.radius *= Math.max(...[0, 4, 8].map((i) => Math.hypot(a[i], a[i + 1], a[i + 2])));
+    return this;
+  }
+
   constructor(center = new Point(), radius = -1) {
     this.center = center;
     this.radius = radius;
@@ -91,8 +118,51 @@ export class Ball {
   }
 }
 export class Bounds {
+  setFromPoints(points) {
+    this.makeEmpty();
+    for (const p of points) this.expandByPoint(p);
+    return this;
+  }
+  containsPoint(p) {
+    return this.distanceToPoint(p) === 0;
+  }
+  equals(b) {
+    return this.min.equals(b.min) && this.max.equals(b.max);
+  }
+
   constructor(min = new Point().setScalar(Infinity), max = new Point().setScalar(-Infinity)) {
     Object.assign(this, { min, max });
+  }
+  setFromObject(o) {
+    return this.makeEmpty().expandByObject(o);
+  }
+  expandByObject(o) {
+    o.updateMatrixWorld();
+    const v = new Point();
+    o.traverse((m) => {
+      if (!m.geometry) return;
+      const a = m.geometry.attributes.position;
+      for (let j = 0; j < (m.isInstancedMesh ? m.count : 1); j++) {
+        const pose = m.isInstancedMesh
+          ? new Pose().multiplyMatrices(m.matrixWorld, m.getMatrixAt(j, new Pose()))
+          : m.matrixWorld;
+        for (let i = 0; i < a.count; i++) this.expandByPoint(v.fromBufferAttribute(a, i).applyMatrix4(pose));
+      }
+    });
+    return this;
+  }
+  applyMatrix4(m) {
+    const { min, max } = this.clone();
+    this.makeEmpty();
+    for (const x of [min.x, max.x])
+      for (const y of [min.y, max.y])
+        for (const z of [min.z, max.z]) this.expandByPoint(new Point(x, y, z).applyMatrix4(m));
+    return this;
+  }
+  copy(b) {
+    this.min.copy(b.min);
+    this.max.copy(b.max);
+    return this;
   }
   makeEmpty() {
     this.min.setScalar(Infinity);
@@ -135,9 +205,23 @@ export class Bounds {
   }
 }
 let serial = 0;
-export class Streams {
+class Resource {
+  addEventListener(type, handler) {
+    this.listeners ??= {};
+    (this.listeners[type] ??= new Set()).add(handler);
+  }
+  notify(type, event) {
+    this.listeners?.[type]?.forEach((fn) => fn(event));
+  }
+  dispose() {
+    this.notify('dispose', { target: this });
+  }
+}
+export class Streams extends Resource {
   constructor() {
+    super();
     this.attributes = {};
+    this.morphAttributes = {};
     this.index = null;
     this.groups = [];
     this.userData = {};
@@ -264,7 +348,6 @@ export class Streams {
   applyQuaternion(q) {
     return this.applyMatrix4(new Pose().compose(new Point(), q, new Point(1, 1, 1)));
   }
-  dispose() {}
 }
 export function concatenate(attrs) {
   const a = attrs[0],
@@ -295,13 +378,17 @@ export function combine(parts, groups = false) {
   return g;
 }
 // CPU-only descriptors. The Babylon batcher chooses the actual GPU materials.
-export class Finish {
+export class Finish extends Resource {
   constructor(opts = {}) {
+    super();
     this.id = ++serial;
     this.name = '';
     this.userData = {};
     this.defines = {};
+    this.aoMap = null;
+    this.normalScale = new UV(1, 1);
     this.roughness = 1;
+    this.depthTest = true;
     this.metalness = 0;
     this.opacity = 1;
     this.emissiveIntensity = 1;
@@ -312,10 +399,14 @@ export class Finish {
   clone() {
     return new Finish({ ...this, userData: { ...this.userData } });
   }
-  dispose() {}
 }
-export class Raster {
+export class Raster extends Resource {
   constructor(image, width, height, format) {
+    super();
+    this.colorSpace = 'linear';
+    this.isTexture = true;
+    this.mipmaps = [];
+    this.generateMipmaps = true;
     this.image = width ? { data: image, width, height } : image;
     this.format = format;
     this.repeat = new UV(1, 1);
@@ -326,7 +417,6 @@ export class Raster {
   clone() {
     return Object.assign(new Raster(), this);
   }
-  dispose() {}
 }
 export class ImageSource {
   setPath(path) {
@@ -348,12 +438,33 @@ export class ImageSource {
     return out;
   }
 }
-export class Assembly {
+export class Assembly extends Resource {
+  localToWorld(p) {
+    this.updateWorldMatrix(true, false);
+    return p.applyMatrix4(this.matrixWorld);
+  }
+  translateZ(v) {
+    this.position.add(new Point(0, 0, v).applyQuaternion(this.quaternion));
+    return this;
+  }
+  clone(recursive = true) {
+    const o = new this.constructor(this.geometry, this.material);
+    o.position.copy(this.position);
+    o.rotation.copy(this.rotation);
+    o.quaternion.copyFrom(this.quaternion);
+    o.scale.copy(this.scale);
+    o.userData = { ...this.userData };
+    o.name = this.name;
+    if (recursive) o.add(...this.children.map((c) => c.clone()));
+    return o;
+  }
   constructor() {
+    super();
     this.id = ++serial;
     this.name = '';
     this.visible = true;
     this.userData = {};
+    this.parent = null;
     this.children = [];
     this.position = new Point();
     this.scale = new Point(1, 1, 1);
@@ -361,6 +472,21 @@ export class Assembly {
     this._orientation = new Rotation();
     this.matrix = new Pose();
     this.matrixWorld = new Pose();
+  }
+  clear() {
+    for (const p of this.children) p.parent = null;
+    this.children.length = 0;
+  }
+  removeFromParent() {
+    this.parent?.remove(this);
+    return this;
+  }
+  updateWorldMatrix(parents, children) {
+    if (parents && this.parent) this.parent.updateWorldMatrix(true, false);
+    if (this.matrixAutoUpdate !== false) this.updateMatrix();
+    if (this.parent) this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix);
+    else this.matrixWorld.copy(this.matrix);
+    if (children) for (const c of this.children) c.updateWorldMatrix(false, true);
   }
   getWorldPosition(out) {
     let root = this;
@@ -370,7 +496,10 @@ export class Assembly {
   }
   get quaternion() {
     const r = this.rotation;
-    if (r.x || r.y || r.z) this._orientation.setFromEuler(r);
+    if (this._turned || r.x || r.y || r.z) {
+      this._orientation.setFromEuler(r);
+      this._turned = !!(r.x || r.y || r.z);
+    }
     return this._orientation;
   }
   add(...parts) {
@@ -378,6 +507,7 @@ export class Assembly {
       p.parent?.remove(p);
       p.parent = this;
       this.children.push(p);
+      this.notify('childadded', { child: p });
     }
     return this;
   }
@@ -402,6 +532,10 @@ export class Assembly {
   }
   updateMatrix() {
     this.matrix.compose(this.position, this.quaternion, this.scale);
+    if (this.pivot) {
+      const q = this.pivot.clone().applyMatrix4(this.matrix);
+      this.matrix.setPosition(this.position.clone().add(this.position).add(this.pivot).sub(q));
+    }
   }
   updateMatrixWorld() {
     if (this.matrixAutoUpdate !== false) this.updateMatrix();
@@ -419,6 +553,18 @@ export class Part extends Assembly {
   }
 }
 export class Batch extends Part {
+  clone() {
+    const b = new Batch(this.geometry, this.material, this.count);
+    b.instanceMatrix = this.instanceMatrix.clone();
+    b.instanceColor = this.instanceColor?.clone();
+    b.userData = { ...this.userData };
+    b.name = this.name;
+    b.matrix.copy(this.matrix);
+    b.position.copy(this.position);
+    b.rotation.copy(this.rotation);
+    b.scale.copy(this.scale);
+    return b;
+  }
   constructor(g, m, count) {
     super(g, m);
     this.count = count;
@@ -427,6 +573,18 @@ export class Batch extends Part {
     this.instanceColor = null;
     for (let i = 0; i < count * 16; i += 16)
       for (let j = i; j <= i + 15; j += 5) this.instanceMatrix.array[j] = 1;
+  }
+
+  computeBoundingBox() {
+    const b = (this.boundingBox = new Bounds());
+    const g = this.geometry;
+    if (!g.boundingBox) g.computeBoundingBox();
+    for (let i = 0; i < this.count; i++)
+      b.union(g.boundingBox.clone().applyMatrix4(this.getMatrixAt(i, new Pose())));
+  }
+  computeBoundingSphere() {
+    this.computeBoundingBox();
+    this.boundingSphere = this.boundingBox.getBoundingSphere(new Ball());
   }
   setColorAt(i, c) {
     this.instanceColor ??= new Floats(this.instanceMatrix.count * 3, 3);
@@ -472,4 +630,48 @@ export class LayerMap extends Raster {
     super(data, width, height);
     this.image.depth = depth;
   }
+}
+export class Beam extends Assembly {
+  constructor(color, intensity, distance, angle, penumbra, decay) {
+    super();
+    Object.assign(this, {
+      color: new Pigment(color),
+      intensity,
+      distance,
+      angle,
+      penumbra,
+      decay,
+      target: new Assembly(),
+    });
+  }
+}
+
+// Preserve hard edges by including every channel in the weld key.
+export function weld(g, epsilon = 1e-6) {
+  const channels = Object.entries(g.attributes),
+    keys = new Map(),
+    indices = [],
+    rows = [];
+  const n = g.index?.count ?? g.attributes.position.count;
+  for (let i = 0; i < n; i++) {
+    const j = g.index ? g.index.array[i] : i;
+    let key = '';
+    for (const [, a] of channels)
+      for (let k = 0; k < a.itemSize; k++) {
+        const v = a.array[j * a.itemSize + k];
+        key += ',' + (epsilon <= Number.EPSILON ? v : Math.round(v / epsilon));
+      }
+    if (!keys.has(key)) {
+      keys.set(key, rows.length);
+      rows.push(j);
+    }
+    indices.push(keys.get(key));
+  }
+  const out = new Streams().setIndex(indices);
+  for (const [name, a] of channels) {
+    const data = new a.array.constructor(rows.length * a.itemSize);
+    rows.forEach((j, i) => data.set(a.array.subarray(j * a.itemSize, (j + 1) * a.itemSize), i * a.itemSize));
+    out.setAttribute(name, new Attribute(data, a.itemSize, a.normalized));
+  }
+  return out;
 }

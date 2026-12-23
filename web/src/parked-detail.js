@@ -1,8 +1,8 @@
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as Geo from './geometry/index.js';
 
 // Index the complete vertex tuple so hard edges, paint seams and glass tints
 // survive. Only the distant, stationary fleet can share one non-emissive lens batch.
-const indexed = (geometry) => mergeVertices(geometry, Number.EPSILON);
+const indexed = (geometry) => Geo.weld(geometry, Number.EPSILON);
 
 export function optimizeParkedCars(models) {
   const parked = { ...models };
@@ -17,7 +17,7 @@ export function optimizeParkedCars(models) {
       body: indexed(far.body),
       glass: indexed(far.glass),
       // Parked lamps stay off at night. Their colors are vertex attributes.
-      front: indexed(mergeGeometries([far.front, far.rear])),
+      front: indexed(Geo.combine([far.front, far.rear])),
       rear: null,
     };
     parked[name] = copy;

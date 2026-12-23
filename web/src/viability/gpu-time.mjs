@@ -31,61 +31,24 @@ function elapsedTimer(renderer, record) {
 }
 
 function passTimer(renderer, record) {
-  const gpu = renderer.backend;
-  if (
-    !gpu?.isWebGPUBackend ||
-    !gpu.device?.features?.has('timestamp-query') ||
-    gpu.trackTimestamp !== false ||
-    !gpu.getTimestampFrames ||
-    !renderer.resolveTimestampsAsync
-  )
-    return null;
-
-  // Three r187 requests all available adapter features at init. Enable writes
-  // only for the sampled render, never warm-up or frames during async readback.
-  let pending;
+  const engine = renderer.engine;
+  if (!engine?.getCaps().timerQuery) return null;
+  engine.captureGPUFrameTime(true);
   return {
-    method: 'webgpu-render-passes',
-    begin() {
-      if (!pending) gpu.trackTimestamp = true;
-    },
+    method: 'webgpu-frame',
+    begin() {},
     end() {
-      if (!gpu.trackTimestamp) return;
-      try {
-        const before = gpu.getTimestampFrames('render');
-        pending = renderer
-          .resolveTimestampsAsync('render')
-          .then((ms) => {
-            // r187 can return the previous value when readback fails. A fresh
-            // successful decode replaces the frame list even if its ID repeats.
-            const frames = gpu.getTimestampFrames('render');
-            if (before !== frames && frames.length === 1) record(ms);
-          })
-          .catch(() => {})
-          .finally(() => {
-            pending = null;
-          });
-      } finally {
-        gpu.trackTimestamp = false;
-      }
+      const ns = engine.getGPUFrameTimeCounter()?.current;
+      if (ns > 0) record(ns / 1e6);
     },
-    async finish() {
-      if (!pending) return;
-      let id;
-      const timeout = new Promise((resolve) => {
-        id = setTimeout(resolve, 200);
-      });
-      await Promise.race([pending, timeout]);
-      clearTimeout(id);
+    finish() {
+      engine.captureGPUFrameTime(false);
     },
     dispose() {
-      gpu.trackTimestamp = false;
+      engine.captureGPUFrameTime(false);
     },
   };
 }
-
-// Wrap only the timed calls to render(). The WebGL elapsed interval and the
-// sum of WebGPU render passes have different scope. Neither measures energy.
 export function gpuTime(renderer, backend) {
   const values = [];
   let frame = 0,

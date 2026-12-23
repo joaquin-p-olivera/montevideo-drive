@@ -72,7 +72,7 @@ function tataLettering(ctx, cx, cy, width) {
   ctx.restore();
 }
 
-export function shopSigns(panels, night) {
+export function shopSigns(panels) {
   const canvas = document.createElement('canvas');
   const row = 128;
   canvas.width = 1024;
@@ -339,15 +339,7 @@ export function shopSigns(panels, night) {
   map.anisotropy = 4;
   map.wrapS = map.wrapT = Geo.clamp;
   const mesh = new Geo.Part(Geo.combine(planes), new Geo.Finish({ map }));
-  mesh.material.onBeforeCompile = (shader) => {
-    shader.uniforms.shopNight = night;
-    shader.fragmentShader =
-      'uniform float shopNight;\n' +
-      shader.fragmentShader.replace(
-        '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * shopNight * .38;'
-      );
-  };
+
   // Backlit panels already have their own night emission. Adding the
   // ground spill again bleaches the lettering and its background.
   mesh.material.userData.noLampLight = true;

@@ -54,23 +54,7 @@ export function buildRamblaWall(rambla, ground) {
   const stone = loadTiled('gravel_concrete_diff');
   const wallMat = new Geo.Finish({ color: 0x9a948b, map: stone, roughness: 0.95 });
   // world-space texture so the stone pattern runs on along the wall instead of stretching per box
-  wallMat.onBeforeCompile = (shader) => {
-    shader.vertexShader =
-      'varying vec3 vStoneW;\n' +
-      shader.vertexShader.replace(
-        '#include <worldpos_vertex>',
-        '#include <worldpos_vertex>\n vStoneW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;'
-      );
-    shader.fragmentShader =
-      'varying vec3 vStoneW;\n' +
-      shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-      vec3 sw = vStoneW * 0.45;
-      vec4 sampledDiffuseColor = texture2D(map, abs(vNormal.y) > 0.5 ? sw.xz : vec2(sw.x + sw.z, sw.y));
-      diffuseColor *= sampledDiffuseColor;`
-      );
-  };
+
   const capMat = new Geo.Finish({ color: 0xbdb8ad, roughness: 0.85 });
   const wall = new Geo.Batch(box, wallMat, parts.length);
   const cap = new Geo.Batch(box, capMat, parts.length);
@@ -148,7 +132,7 @@ export function buildParador(ground) {
     if (kind === 'wall')
       mesh.geometry.setAttribute(
         'finishData',
-        new Geo.Attribute(Float32Array.from(list.flatMap(([u0]) => [PLASTER, u0, 0])), 3)
+        new Geo.InstanceData(Float32Array.from(list.flatMap(([u0]) => [PLASTER, u0, 0])), 3)
       );
     mesh.castShadow = mesh.receiveShadow = true;
     out.push(mesh);

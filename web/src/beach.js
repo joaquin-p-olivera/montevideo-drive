@@ -143,7 +143,7 @@ export function beachAccess(city, ground) {
     }
   }
   walls.geometry = walls.geometry.clone();
-  walls.geometry.setAttribute('finishData', new Geo.Attribute(Float32Array.from(finish), 3));
+  walls.geometry.setAttribute('finishData', new Geo.InstanceData(Float32Array.from(finish), 3));
   for (const mesh of [treads, noses, walls]) {
     mesh.castShadow = mesh.receiveShadow = true;
   }

@@ -302,7 +302,8 @@ export class StreamManager {
     } catch (error) {
       if (resource !== undefined) this.release(resource);
       if (!this.closed && !controller.signal.aborted && this.selection.tasks.has(key))
-        this.errors.set(key, String(error?.message || error));
+        if (globalThis.location?.search.includes('test=1')) console.error(error.stack);
+      this.errors.set(key, String(error?.message || error));
     } finally {
       this.pending.delete(key);
       this.pump();
