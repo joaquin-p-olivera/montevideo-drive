@@ -76,6 +76,21 @@ def collect(report, rows, token, limit):
     return benchmark
 
 
+def review_holds(outcomes, original, calibrated):
+    """Withhold a proposed path when a control also passes or models disagree."""
+    proposals = ("corroborated", "offset-review")
+    if outcomes["calibrated"] not in proposals:
+        return []
+    reasons = []
+    if outcomes["translated"] in proposals:
+        reasons.append("translated-control")
+    offsets = [view["offsetM"] for view in original+calibrated if view["status"] == "response"]
+    if max(offsets)-min(offsets) > .5 or (
+            outcomes["legacy"] in proposals and outcomes["legacy"] != outcomes["calibrated"]):
+        reasons.append("detector-disagreement")
+    return reasons
+
+
 def compare(report, benchmark):
     """Pair on photo AND target. Do not substitute historical responses for missing frames."""
     jobs = assignments(report)
@@ -101,21 +116,26 @@ def compare(report, benchmark):
     require(analyzed, "No paired measurements")
     counts = {test: Counter() for test in TESTS}
     changes = Counter()
+    holds = {}
     drift = 0
     for target in report["targets"]:
         key = target["id"]
         outcomes = {test: decide(views[test][key])["decision"] for test in TESTS}
+        reasons = review_holds(outcomes, views["legacy"][key], views["calibrated"][key])
+        if reasons:
+            holds[key] = reasons
         for test, decision in outcomes.items():
             counts[test][decision] += 1
         changes[outcomes["legacy"]+" to "+outcomes["calibrated"]] += 1
         drift += outcomes["legacy"] != target["decision"]
     metrics = dict(model=MODEL, analyzed=analyzed, unavailable=len(jobs)-analyzed,
                    baseline=report["revision"], comparison=benchmark["revision"],
-                   decisions=counts, transitions=changes, historicalDecisionChanges=drift)
+                   decisions=counts, transitions=changes, historicalDecisionChanges=drift, reviewHolds=holds)
     return metrics, views["calibrated"]
 
 
 def additional(frame, keys, rows, traces, token, model):
+    require(model == MODEL, "Unexpected follow-up model")
     camera = dict(photo=frame["id"], sequence=frame["sequence"], xy=[round(c, 3) for c in frame["xy"]],
                   capturedAt=frame["captured_at"], panoramic=bool(frame["is_pano"]))
     measurements = measure(camera, keys, rows, traces, token)
@@ -128,8 +148,11 @@ def extend(report, rows, benchmark, metrics, views, extra=None, limit=None):
     """Use the calibrated first pass to select targets. Apply both models to every new view."""
     focus = {key: rows[key] for key in rows if decide(views.get(key, []))["decision"] == "single-source"}
     if extra is None:
+        # Also exclude unavailable IDs when refreshing an incomplete first pass.
+        prior = {key: items.copy() for key, items in views.items()}
+        prior[None] = [{"photo": k} for k, result in benchmark["data"].items() if result is None]
         stats, observations = acquire(focus, os.environ.get("MAPILLARY_ACCESS_TOKEN"), limit,
-                                      prior=views, observer=additional)
+                                      prior=prior, observer=additional)
         extra = dict(parent=benchmark["revision"], metrics=stats, observations=observations)
         extra["revision"] = digest(encoded(extra))
     require(extra["parent"] == benchmark["revision"]

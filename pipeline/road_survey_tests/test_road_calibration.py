@@ -109,3 +109,42 @@ class PairedReplay(unittest.TestCase):
         benchmark["revision"] = digest(encoded(benchmark))
         with self.assertRaisesRegex(ValueError, "measurements"):
             compare(self.report, benchmark)
+
+    def test_additional_views_require_independent_cameras_and_the_exact_parent(self):
+        from regional_road_photo_benchmark import extend
+        benchmark = dict(model=MODEL, baseline="base", data={"1": self.result, "2": None})
+        benchmark["revision"] = digest(encoded(benchmark))
+        metrics, views = compare(self.report, benchmark)
+        args = self.report, self.rows, benchmark, metrics, views
+        camera = dict(photo="3", xy=[0, 14], panoramic=False, sequence="3", capturedAt=10)
+        item = dict(camera=camera, measurements=self.result["path"])
+
+        def extra(observation, parent=benchmark["revision"]):
+            data = dict(parent=parent, metrics={"analyzed": 1}, observations={"path": [observation]})
+            return dict(data, revision=digest(encoded(data)))
+
+        merged, observations, _ = extend(*args, extra(item))
+        self.assertEqual(merged["decisions"]["calibrated"], {"corroborated": 1})
+        self.assertEqual(merged["firstPass"]["decisions"]["calibrated"], {"single-source": 1})
+        self.assertEqual([v["photo"] for v in observations["path"]], ["1", "3"])
+        with self.assertRaisesRegex(ValueError, "Mismatched"):
+            extend(*args, extra(item, "other"))
+        for change in (dict(sequence="1"), dict(xy=[0, 7]), dict(photo="1"), dict(photo="2")):
+            with self.assertRaises(ValueError):
+                extend(*args, extra(dict(item, camera=dict(camera, **change))))
+
+    def test_disagreement_and_translated_hits_are_withheld_from_pe(self):
+        from regional_road_photo_review import handoff
+        calibrated = self.result["path"]["calibrated"]
+        self.result["path"]["legacy"] = dict(calibrated, heightM=1.45, offsetM=-1.)
+        self.result["path"]["translated"] = calibrated
+        benchmark = dict(model=MODEL, baseline="base", data={"1": self.result, "2": self.result})
+        benchmark["revision"] = digest(encoded(benchmark))
+        metrics, views = compare(self.report, benchmark)
+        self.assertEqual(metrics["decisions"]["calibrated"], {"corroborated": 1})
+        self.assertEqual(metrics["reviewHolds"]["path"], ["translated-control", "detector-disagreement"])
+        report = dict(self.report, source={}, metrics=metrics,
+                      targets=[dict(id="path", decision="corroborated", views=views["path"])])
+        result = handoff(self.rows, report)
+        self.assertFalse(result["corroborated"])
+        self.assertFalse(result["correctionsForReview"])

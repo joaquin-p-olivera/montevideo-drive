@@ -30,8 +30,10 @@ is omitted from both sides. `historicalDecisionChanges` compares the
 rerun of the original detector with the recorded stage 10.4 decisions.
 
 Enable `photo_follow_up` with a positive budget and no new seed to
-look for additional views of single-source markings after calibration. This pass skips
-all photographs already analyzed anywhere in the pinned report.
+repeat the targeted follow-up from the 1,317-photo paired comparison.
+This pass skips all photo IDs in that comparison. It replaces the
+previous additional batch for this run. It does not chain multiple
+follow-up batches.
 It requires a different sequence and at least 4 m of separation from
 a responding camera. Up to eight rounds share the budget between
 targets. The resulting report includes the original observations,
@@ -46,6 +48,7 @@ python pipeline/regional_road_photo_benchmark.py \
   --refined data/refined --corridors data/corridors \
   --report pipeline/reference/road-photo-validation.json.gz \
   --comparison pipeline/reference/road-photo-comparison.json.gz \
+  --additional pipeline/reference/road-photo-additional.json.gz \
   --out data/paired
 
 python pipeline/regional_road_photo_review.py \
@@ -53,12 +56,17 @@ python pipeline/regional_road_photo_review.py \
   --report data/paired/report.json --out data/verified-photos
 ```
 
-To refresh the comparison, replace `--comparison` and its filename with
+Omit `--additional` and its filename to replay the first pass alone.
+Replace that option with `--follow-up 700` to repeat the targeted
+acquisition. To refresh the first pass, omit `--additional` and its
+filename and replace `--comparison` and its filename with
 `--limit 1317` and use a fresh output directory. For a historical replay
 of stage 10.4 alone, pass `pipeline/reference/road-photo-validation.json.gz`
 directly to the review command.
 
-For live collection install the camera dependencies from the workflow.
+For a fresh inventory install the camera dependencies from the workflow.
+This separate mode scores new photographs using the calibrated detector.
+It does not have a paired baseline or the translated-path controls.
 Use an environment variable for the access token. Supply the resulting
 JSON to the same replay command.
 
@@ -142,7 +150,9 @@ translates each marking by 5.5 m along its normal, with a deterministic
 sign from its ID. The shift exceeds the search radius. Other actual
 markings, different occlusions or less visible pavement can occur there.
 This diagnostic cannot measure the false-positive rate. Only calibrated
-observations of the original paths reach `pe.json`.
+observations of the original paths reach `pe.json` in paired mode.
+`additional.json` links the extra measurements to the first pass.
+The bundled replay checks both revisions and recomputes every decision.
 
 ## Stage 10.4 · 300-sector replay on 23 December 2026
 
@@ -186,3 +196,61 @@ remain more than 1.2 m from other active paint paths, but still require
 roadside checks. Photographs span 2016–2026. The targeted follow-up
 and limited number of independent responses do not establish a general
 precision rate. Never use these results to delete unobserved markings.
+
+## Stage 10.5 · paired results on 23 December 2026
+
+Use the latest paired replay for inspection. It supersedes the four
+stage 10.4 suggestions above. Do not merge the two handoffs.
+
+All 1,317 original images were available. Of 895 targets with a view,
+546 had a pair from independent sequences at least 4 m apart before
+contrast testing. The legacy rerun reproduced 1,281 of 1,282 historical
+decisions. Target `a60eb9c24713ced5b59a6756` went from single source
+to inconclusive. The exact cause is unknown.
+
+| Raw decision | Original 1,317 · legacy | Original 1,317 · calibrated | All 1,601 · legacy | All 1,601 · calibrated | All 1,601 · translated |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Corroborated | 2 | 2 | 3 | 6 | 3 |
+| Offset for review | 2 | 3 | 2 | 6 | 1 |
+| Conflicting views | 9 | 21 | 10 | 52 | 26 |
+| Borderline | 1 | 1 | 0 | 6 | 4 |
+| Single source | 37 | 161 | 48 | 118 | 136 |
+| Inconclusive | 844 | 707 | 832 | 707 | 725 |
+| Unobserved | 387 | 387 | 387 | 387 | 387 |
+
+The [additional pass](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51381231865)
+found 284 distinct additional photos for 105 of the 161 calibrated
+single-source targets. Both models evaluated the same 1,913 photo and
+target pairs. There were 561 targets with independent cameras. The
+selection favours sites where the new detector already responded.
+Neither the extra candidates nor the 18 synthetic low-contrast cases
+with known heights and offsets prove an improvement in real-world
+precision. The number of conflicting views increased. The translated
+control also produced two corroborations on the original 1,317 photos.
+
+### Inspection handoff
+
+Read `metrics.reviewHolds` in `report.json` before comparing raw counts
+with `pe.json`. The comparison withholds a candidate if the translated
+control also qualifies, the two models support different actions, or
+the span of all responding offsets across models exceeds 50 cm.
+The review does not promote any path based on the legacy response alone.
+
+- `83094c0f08bb6b559286edc5` also triggered an offset on the control.
+- `876162644224a185014c3f0f` had opposing offsets across detectors.
+- The other old proposal, `80da1be5ea26130cd0e6d635`, now has a single
+  source. The old agreement at `4ce58ce8f68e2fefb7a72461` now has
+  conflicting views.
+
+The final inspection file includes four solid lines and one dashed
+span within tolerance. It lists five independent proposals for visual
+review below. The signs follow the stored path normals. No translation
+has been applied.
+
+| Sector | Target | Kind | Proposed shift (m) |
+| --- | --- | --- | ---: |
+| x-24_y-8 | `082a254f3bd40e57e370666a` | Solid | −1.00 |
+| x-23_y-12 | `53a8e83f0615980b03a94f36` | Stop line | +1.125 |
+| x-21_y-13 | `60ee72282c034f5af9d232e9` | Solid | −1.25 |
+| x-24_y-13 | `95dd9e2d5cf2d48731864240` | Solid | +1.25 |
+| x-14_y-5 | `b40282918e2a1e2a2f71fa3c` | Solid | −1.0625 |

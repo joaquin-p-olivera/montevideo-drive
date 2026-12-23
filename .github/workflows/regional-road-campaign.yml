@@ -9,6 +9,7 @@ on:
       - pipeline/reference/road-corridor-scan.json.gz
       - pipeline/reference/road-photo-validation.json.gz
       - pipeline/reference/road-photo-comparison.json.gz
+      - pipeline/reference/road-photo-additional.json.gz
       - pipeline/reference/signals.json
       - .github/workflows/regional-road-campaign.yml
   workflow_dispatch:
@@ -168,7 +169,8 @@ jobs:
         run: |
           python pipeline/regional_road_photo_benchmark.py --refined data/refined --corridors data/corridors \
             --report pipeline/reference/road-photo-validation.json.gz \
-            --comparison pipeline/reference/road-photo-comparison.json.gz --out data/paired
+            --comparison pipeline/reference/road-photo-comparison.json.gz \
+            --additional pipeline/reference/road-photo-additional.json.gz --out data/paired
       - name: Install camera dependencies for manual collection
         if: github.event_name == 'workflow_dispatch' && inputs.photo_limit != '' && inputs.photo_limit != '0'
         run: python -m pip install geopandas rasterio

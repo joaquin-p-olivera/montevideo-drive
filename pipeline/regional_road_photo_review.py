@@ -47,6 +47,9 @@ def verify(report, rows, source):
             and report["source"] == source, "Mismatched photo report or geometry")
     model = report["metrics"].get("model")
     require(model in (None, MODEL), "Unsupported measurement model")
+    if "comparison" in report["metrics"]:
+        require(model == MODEL and report["metrics"]["decisions"]["calibrated"] == report["totals"]
+                and isinstance(report["metrics"].get("reviewHolds"), dict), "Invalid paired review")
     cameras, counts = {}, Counter()
     for key, item in zip(sorted(rows), report["targets"], strict=True):
         row = rows[key]
@@ -69,8 +72,9 @@ def verify(report, rows, source):
 def handoff(rows, report):
     """Give PE corroborated paths and keep proposed adjustments in a separate queue."""
     supported, shifts = [], []
+    holds = report["metrics"].get("reviewHolds", {})
     for item in report["targets"]:
-        if item["decision"] not in ("corroborated", "offset-review"):
+        if item["id"] in holds or item["decision"] not in ("corroborated", "offset-review"):
             continue
         row = rows[item["id"]]
         record = {k: row[k] for k in ("id", "sector", "kind", "color", "boundarySplit", "replaces") if k in row}
@@ -91,6 +95,7 @@ def handoff(rows, report):
 
 def follow_up(rows, report, token, limit, out):
     """Seek independent support for single-source targets in a verified report."""
+    require("comparison" not in report["metrics"], "Use the paired benchmark to extend a comparison")
     views = {t["id"]: t["views"].copy() for t in report["targets"]}
     focus = {t["id"]: rows[t["id"]] for t in report["targets"] if t["decision"] == "single-source"}
     model = report["metrics"].get("model")
