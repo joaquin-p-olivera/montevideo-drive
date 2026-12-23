@@ -118,6 +118,60 @@ Treat older manifests without the field as unknown. All indices are zero-based.
   Navigation data is for later gameplay integration. No NPC behavior or
   published asset is switched by generating it.
 
+### Combined pedestrian network
+
+After seam and ownership validation, `regional_compose.py` writes a
+content-addressed `world.json → pedestrianNetwork` descriptor if any sector
+has navigation. The revision and archive cover that JSON file. Independent
+packages keep their original hashes. An entirely legacy world keeps its
+previous format. Rebuild sectors in `missingSectors` to extend coverage.
+
+Read the overlay for the **same world revision** as the sector meshes.
+For schema 1, use this routing order.
+
+1. In each covered sector, remove the zero-based face IDs listed under its
+   entry in `blockedTriangles`. Recomposition checks the 0.60 m center
+   clearance against all supplied building footprints and prop radii,
+   including those across package boundaries. A conflict excludes the
+   entire face. Join remaining triangles only along a shared indexed edge.
+2. Use the combined `portals` in place of local portal lists. Each row is
+   bidirectional. Both `a` and `b` are [sector ID, triangle index]. The
+   `side` is east or north on A. `intervalMm` is the shared run along that
+   side in local millimetres. Route through its midpoint or use the interval
+   for path smoothing. The meshes already account for body width. A point
+   contact or a missing sector cannot form a portal.
+3. Treat `crossings` as conditional edges. The two ends of `pathXY` lie
+   in A and B respectively, in EPSG:5382 metres. Hold at the departure
+   point until gameplay grants a traffic gap. A `pedestrian-signal` also
+   requires a live walk phase for `signalId`. An `unknown` control needs a
+   runtime policy. Nearby junction signals only provide context. No row
+   supplies right of way, signal timing or an accessible route.
+4. Enable `inferred-corners` only by explicit simulation policy. These are
+   proposed routes, with municipal `junctionIds` for review. A
+   `reviewed-zebra` references the orthophoto site by ID. Neither basis
+   certifies legal status or safety. Never route through `review` entries.
+
+The inference pairs angular neighbors 4–20 m apart at 45–135 degrees,
+avoids diagonals near the junction center and offsets each chord 2.5 m
+outwards. Reverse municipal records share a proposal. Both kinds of
+crossing need one continuous road span through the center, a usable
+landing on each bank within the 4 m search allowance and a clear 1.20 m
+corridor on the emitted road and sidewalk GLBs. Surface unions allow
+2 mm for numerical seams. Median gaps and overlapping alternatives are
+held for review. The checks are horizontal. Grades and curb heights
+need separate validation.
+
+A crossing signal must match one route uniquely within 3 m of its center.
+The two `rampEvidence` lists reference survey segments within 3 m of each
+landing. Counts apply to the full segment, including when clipped into
+several sectors. Empty evidence may reflect missing survey coverage.
+`accessibility` remains unknown.
+
+The `stats` component counts are cumulative. Start with separate tiles,
+join sidewalk portals, add reviewed crossings, then include simulations.
+These are undirected connectivity estimates with each class of crossing
+assumed open. They do not predict live NPC movement.
+
 ## Evidence vs geometry
 
 - `signals.json` and `crosswalks.json` already contain globally georeferenced, reviewed references. The new sector manifest includes matching real sites, with their known OSM/Mapillary or orthophoto provenance. A confirmed *site* does not establish exact pole coordinates, hardware count or orientation: these are deliberately non-renderable until the reviewed geometry/paint stage is migrated. No heuristic traffic lights, signs, parked cars, benches or invented objects are generated.

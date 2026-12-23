@@ -163,6 +163,14 @@ def compose(inputs, out, audit_path=None):
                    "axes":"GLB east, up, -north","tiles":sorted(tiles,key=lambda t:t["id"]),
                    "regions":regions,"regionDistances":distances,"reports":reports}
         if seam_entry: catalog["crossBatchValidation"] = seam_entry
+        if any("pedestrianNavigation" in p for p in prop_meta.values()):
+            from regional_pedestrian_network import build
+            network = build(staged, tiles, all_ids, prop_meta, evidence)
+            data = encoded(network)
+            sha = digest(data)
+            path = f"metadata/{sha}.json"
+            (staged/path).write_bytes(data)
+            catalog["pedestrianNetwork"] = {"path": path, "bytes": len(data), "sha256": sha}
         catalog["revision"] = digest(encoded(catalog))
         (staged / "world.json").write_bytes(encoded(catalog))
         require(not out.exists(), f"Output already exists: {out}")
