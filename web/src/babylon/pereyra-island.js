@@ -1,22 +1,13 @@
 import { triangles } from './surface-data.js';
 
+import { outline, center } from './pereyra-footprint.js';
+
 // The exported median covers only a short piece of the south splitter.
-// Use the full IM orthophoto outline in this render layer. Leave the
-// physical surface and the traffic graph with their respective owners.
 export function isSplitter(ring) {
   return ring.some(([x, y]) => Math.hypot(x + 217.69, y + 187.42) < 0.15);
 }
 
 export function pereyraIsland(ground, add) {
-  // Counterclockwise, from the tapered tip towards the seaward edge.
-  const outline = [
-    [-223.06, -194.16],
-    [-212.94, -184.96],
-    [-215.65, -183.85],
-    [-218.93, -181.63],
-    [-220.08, -186.46],
-  ];
-  const center = [-218, -186.5];
   const turf = [],
     rim = [],
     colors = [],

@@ -22,6 +22,8 @@ function contact(ground, x, y, heading, vehicles, shape) {
       if (hit) return hit;
     }
   }
+  const fixed = ground.staticContact?.(x, y, heading, shape);
+  if (fixed) return fixed;
   const c = Math.cos(heading),
     s = Math.sin(heading);
   for (const [along, side] of footprint) {
@@ -62,7 +64,7 @@ function sweep(ground, x, y, heading, dx, dy, turn, vehicles, shape) {
 // Estimate the local inward normal from occupancy around the first contact.
 // The symmetric stencil also handles diagonal shorelines and outside corners.
 function tangent(ground, hit, dx, dy) {
-  if (hit.other) {
+  if (hit.nx !== undefined) {
     const into = Math.max(0, dx * hit.nx + dy * hit.ny);
     return [dx - into * hit.nx, dy - into * hit.ny];
   }
