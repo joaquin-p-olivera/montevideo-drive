@@ -1,5 +1,5 @@
-// Layout proxies only. The public build contains no survey pixels or
-// invented tenants. All coordinates in a cell use a 512 x 512 grid.
+// Each cell uses a 512 x 512 grid. The generated grocery fallback in
+// cell 2 is replaced only for the surveyed Rivera display.
 import { towerBands } from './fronts.js';
 
 function sheet(size, draw) {
@@ -105,6 +105,24 @@ function shelf({ box, fade, random }, top, bottom, pharmacy) {
 
 // The two strips and four exposed shelf levels follow the normalised
 // heights measured from Mapillary 1632134304603562 (March 2026).
+export async function installDisplay(groups) {
+  const atlas = groups.find((g) => g.kind === 'shop-recess')?.map;
+  if (!atlas) return;
+  const image = new Image();
+  image.src = './textures/rivera/display.png';
+  // Keep the original shelf drawing on older cached deployments.
+  try {
+    await image.decode();
+  } catch {
+    return;
+  }
+  const c = atlas.getContext('2d');
+  c.save();
+  c.filter = 'brightness(1.33)';
+  c.drawImage(image, 1024, 0, 512, 512);
+  c.restore();
+}
+
 export function shopSheet() {
   return sheet(512, (i, tools) => {
     const { box, fade } = tools;

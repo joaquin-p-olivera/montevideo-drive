@@ -5,25 +5,24 @@ import { clipRoadMirror } from './rain.js';
 // Only the outer glazing layer from shopLayers can receive the planar pass.
 // Backing cards, side streets and other planes keep their local probe.
 export function panes(openings) {
-  return openings
-    .filter(({ position: [x, , z] }) => Math.hypot(x + 110, z + 187) <= 35)
-    .map(({ position: [x, y, z], angle, width, height = 3 }) => {
-      const nx = Math.sin(angle),
-        nz = Math.cos(angle);
-      const center = new Vector3(x + 116 + nx * 0.062, y - 15, z + 188 + nz * 0.062);
-      return { center, width, height, plane: Plane.FromPositionAndNormal(center, new Vector3(-nx, 0, -nz)) };
-    });
+  return openings.map(({ position: [x, y, z], angle, width, height = 3 }) => {
+    const nx = Math.sin(angle),
+      nz = Math.cos(angle);
+    const center = new Vector3(x + 116 + nx * 0.062, y - 15, z + 188 + nz * 0.062);
+    return { center, width, height, plane: Plane.FromPositionAndNormal(center, new Vector3(-nx, 0, -nz)) };
+  });
 }
 export function dominant(panels, eye, forward, current) {
   let best = null,
     score = 0;
   for (const panel of panels) {
     const { center, width, plane } = panel;
+    if (Vector3.DistanceSquared(eye, center) > 28 * 28) continue;
     const facing = -plane.signedDistanceTo(eye);
     if (facing < 0.15) continue;
     const delta = center.subtract(eye);
     const d = delta.length();
-    if (d > 28) continue;
+
     const view = Vector3.Dot(delta, forward) / d;
     if (view < 0.7) continue;
     const area = ((Math.min(5, width) * facing * view ** 5) / (d * d * d)) * (current === panel ? 1.25 : 1);
@@ -89,10 +88,7 @@ export function shopMirror(scene, pilot, mat, enabled) {
     previous = null;
   scene.onBeforeRenderObservable.add(() => {
     const eye = scene.activeCamera;
-    const next =
-      enabled() && Math.hypot(eye.position.x - 6, eye.position.z - 1) < 64
-        ? dominant(panels, eye.position, eye.getForwardRay().direction, active)
-        : null;
+    const next = enabled() ? dominant(panels, eye.position, eye.getForwardRay().direction, active) : null;
     if (!next && active) {
       const index = scene.customRenderTargets.indexOf(target);
       if (index >= 0) scene.customRenderTargets.splice(index, 1);

@@ -1,3 +1,4 @@
+import { installDisplay } from './facade-atlas.js';
 import { streetMask } from './exposure.js';
 import { parcelColors } from './yards.js';
 import { panelUV, shelterTint } from './survey-finish.js';
@@ -536,6 +537,7 @@ export async function district(enhanced = false, pilot = null) {
   if (pilot?.integral) distantCity(city, ground, add);
   add('sky', dome(pilot?.integral ? 810 : 275), Matrix.Translation(...origin), white, clouds(integral));
   const groups = finish();
+  if (integral) await installDisplay(groups);
   if (city.tiles)
     for (const kind of ['roof', 'mark']) {
       if (!groups.some((g) => g.kind === kind)) groups.push({ kind, remoteOnly: true, indices: [] });

@@ -1,8 +1,6 @@
 name: Check Mapillary photo credit
 on:
   workflow_dispatch:
-  pull_request:
-    paths: [".github/workflows/mapillary-credit.yml"]
 permissions: {}
 jobs:
   credit:

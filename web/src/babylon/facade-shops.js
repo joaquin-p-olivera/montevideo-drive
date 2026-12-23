@@ -17,6 +17,15 @@ export function shopType({ position: [x, , z], width, height, tint, display }) {
   return null;
 }
 
+// Local survey coordinates of the middle Rivera display. A moved or
+// reshaped opening falls back to the illustrated atlas.
+export function photoBay({ position: [x, , z], width, height }) {
+  return (
+    Math.hypot(x + 102.19, z + 182.55) < 0.12 &&
+    Math.abs(width - 2.63) < 0.05 &&
+    Math.abs(height - 2.3) < 0.05
+  );
+}
 const rubber = paint(0x1f2021);
 const alloy = paint(0xa9abad);
 const white = paint(0xffffff);
@@ -56,7 +65,7 @@ export function shopRecesses(face, details) {
     const parts = type === 'pharmacy' ? Math.max(2, Math.round((w + 0.14) / 1.4)) : 1;
     for (let k = 0; k < parts; k++) {
       let cell;
-      if (type === 'grocery') cell = grocery++ % 3;
+      if (type === 'grocery') cell = photoBay(o) ? 2 : grocery++ % 2;
       if (type === 'grido') cell = 4;
       if (type === 'express') cell = 3;
       if (type === 'frost') cell = 5;

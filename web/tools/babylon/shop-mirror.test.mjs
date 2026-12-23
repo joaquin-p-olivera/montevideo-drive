@@ -7,7 +7,9 @@ test('only visible, front-facing storefronts near the observer request a capture
     { position: [-110, 16, -187], angle: 0, width: 3 },
     { position: [250, 20, -300], angle: 0, width: 4 },
   ]);
-  assert.equal(list.length, 1);
+  assert.equal(list.length, 2);
+  const remote = list[1].center.add(new Vector3(0, 0, 5));
+  assert.equal(dominant(list, remote, new Vector3(0, 0, -1)), list[1]);
   const eye = new Vector3(6, 1, 8);
   const direction = new Vector3(0, 0, -1);
   assert.equal(dominant(list, eye, direction), list[0]);
