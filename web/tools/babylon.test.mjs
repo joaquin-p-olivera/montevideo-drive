@@ -50,13 +50,14 @@ test('sedan trim follows the GLB skins on both sides without changing the fleet'
   const gaps = panelGaps(model.paint);
   assert.ok(gaps.length > 100);
   assert.ok(gaps.some(([a]) => a.z > 0.75) && gaps.some(([a]) => a.z < -0.75));
-  for (const [a, b] of gaps) assert.ok(a.distanceTo(b) < 0.13 && a.z * b.z > 0);
+  for (const [a, b] of gaps) assert.ok(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.13 && a.z * b.z > 0);
   const groups = new Set();
   sedan(model, (name, g) => {
     groups.add(name);
     for (const attr of Object.values(g.attributes)) assert.ok(attr.array.every(Number.isFinite));
-    g.computeBoundingBox();
-    assert.ok(g.boundingBox.min.y >= 0 && g.boundingBox.max.y < 1.47);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) assert.ok(p.getY(i) >= 0 && p.getY(i) < 1.47);
+    for (const i of g.index.array) assert.ok(i < p.count);
   });
   assert.ok(groups.has('cabin') && groups.has('alloy'));
   assert.deepEqual(model.paint.attributes.position.array, before);

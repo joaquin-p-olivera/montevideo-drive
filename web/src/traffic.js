@@ -545,7 +545,16 @@ function lanePose(car, dt) {
 }
 
 export class Traffic {
-  constructor(network, models, lights, count, ground, stops = [], buses = count > 0) {
+  constructor(
+    network,
+    models,
+    lights,
+    count,
+    ground,
+    stops = [],
+    buses = count > 0,
+    FleetType = MovingFleet
+  ) {
     this.graph = buildGraph(network);
     this.gates = junctions(this.graph, lights);
     this.lights = lights;
@@ -570,7 +579,7 @@ export class Traffic {
     for (const name of names) {
       const mine = this.cars.filter((c) => c.model === name);
       if (!mine.length) continue;
-      const fleet = new MovingFleet(
+      const fleet = new FleetType(
         models[name],
         mine.map((_, k) => CAR_COLORS[(k * 3 + name.length) % CAR_COLORS.length])
       );
@@ -580,7 +589,7 @@ export class Traffic {
       });
       this.fleets.set(name, fleet);
     }
-    this.meshes = [...this.fleets.values()].flatMap((f) => f.meshes);
+    this.meshes = [...this.fleets.values()].flatMap((f) => f.meshes ?? []);
     for (const mesh of this.meshes) cullVehicleBatch(mesh);
     const service = buses && models.sedan?.glass && riveraService(this.graph, stops);
     if (service) {

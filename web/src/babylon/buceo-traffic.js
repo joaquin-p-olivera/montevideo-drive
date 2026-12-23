@@ -1,7 +1,8 @@
 // Seeding is specific to the full-map experiment. Following, turns, lights,
 // collision response and wheel poses stay in the game's Traffic controller.
 import { Traffic } from '../traffic.js';
-import { MovingFleet, CAR_COLORS } from '../cars.js';
+import { Fleet as MovingFleet } from './fleet.js';
+import { CAR_COLORS } from '../cars.js';
 
 import { vehicleContact } from '../vehicle-contact.mjs';
 import { wheelPose } from '../wheel-contact.js';

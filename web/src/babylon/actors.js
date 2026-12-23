@@ -4,6 +4,7 @@ import { distantCar } from '../distant-cars.js';
 import { buceoTraffic, vehiclesByLoad, peopleByLoad } from './buceo-traffic.js';
 import { Mesh, VertexData, PBRMaterial, Vector3 } from '@babylonjs/core';
 import { parking } from './parking.js';
+import { Fleet } from './fleet.js';
 import { Traffic } from '../traffic.js';
 import { Pedestrians } from '../pedestrians.js';
 import { streetModels } from './vehicle-streams.js';
@@ -24,7 +25,7 @@ function population(props, models, signals, ground, arrays, integral, shape) {
   const network = props.network.filter((r) => r.direction && r.pts.some((p) => range(p) < 210));
   const traffic = integral
     ? buceoTraffic(props.network, models, signals, ground)
-    : new Traffic(network, models, signals, density.at(-1), ground, [], false);
+    : new Traffic(network, models, signals, density.at(-1), ground, [], false, Fleet);
   const lanes = traffic.graph.routes.filter(({ edge }) => edge.length > 25);
   const proximity = ({ edge: { a, b, rules } }) =>
     Math.hypot((a.x + b.x) / 2 + 108, (a.y + b.y) / 2 - 191) - (rules.name === rivera ? 60 : 0);
@@ -355,11 +356,11 @@ export async function createActors(
   const shadow = contact();
   for (const [type, group] of traffic.fleets) {
     const stationary = sim.parked?.groups.get(type).fleet;
-    for (const { fleet } of group.batches) {
-      const distant = fleet !== group.batches[0].fleet;
-      const piece = (key) => fleet.meshes.find((m) => m.name === 'vehicle-' + key)?.geometry;
-      const paint = fleet.paint;
-      const parked = stationary?.batches[+distant].fleet.paint;
+
+    for (const [lod, { parts, body: paint }] of group.batches.entries()) {
+      const distant = lod !== 0;
+      const piece = (key) => (key === 'body' && parts.running ? parts.running.chassis : parts[key]);
+      const parked = stationary?.batches[lod].body;
       const colors = draw(
         'paint',
         geometry([[paint.geometry]], integral && !distant ? 'paint' : null),
@@ -390,7 +391,7 @@ export async function createActors(
       uploads.push(draw('trim', geometry(body, labels ? 'trim' : null), paint, null, 156, parked, labels));
       if (!distant) uploads.push(draw('contact', shadow, paint, null, 60, parked));
     }
-    const wheels = group.wheels.mesh;
+    const wheels = group.wheels;
     uploads.push(
       draw(
         'wheels',
@@ -398,7 +399,7 @@ export async function createActors(
         wheels,
         null,
         64,
-        stationary?.wheels.mesh
+        stationary?.wheels
       )
     );
   }

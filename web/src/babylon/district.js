@@ -421,6 +421,7 @@ async function car(add, ground, enhanced, pilot) {
     pilot.start = { shape, x, y, heading: 0.559, axles: model.axles, radius: model.running.radius };
   }
   for (const key of ['paint', 'body', 'front', 'rear', 'glass']) add('car-' + key, model[key], m);
+  for (const wheel of model.fixedWheels ?? []) add('car-body', wheel, m);
   add('contact', model.contact, m, white, contactMask(model));
   if (enhanced) sedan(model, add, m, !!pilot, shape);
   const atlas = {};
