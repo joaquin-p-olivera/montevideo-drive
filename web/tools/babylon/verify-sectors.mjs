@@ -1,3 +1,4 @@
+import { approachPaint } from '../../src/babylon/pereyra-paint.js';
 import { unpackBackdrop } from '../../src/babylon/backdrop.js';
 // Run after build:babylon. Read the same gzip files that Pages serves,
 // including sectors outside the two matched camera routes.
@@ -66,7 +67,8 @@ function collect(arrays, kind, increment) {
     record(kind, points, increment);
   }
 }
-collect(source.arrays, 'mark', 1);
+// Include the reviewed splitter cut before counting streamed paint faces.
+collect(approachPaint(source.arrays), 'mark', 1);
 collect(source.arrays, 'roof', 1);
 collect(city.arrays, 'roof', -1);
 const seen = new Set();

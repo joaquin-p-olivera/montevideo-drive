@@ -1,4 +1,4 @@
-import { vehicleBody } from '../vehicle-contact.mjs';
+import { vehicleBody, vehicleContact } from '../vehicle-contact.mjs';
 
 // Municipal east/north metres, counterclockwise from the southern tip.
 // Share the surveyed contour with the curb renderer. The north side is
@@ -27,6 +27,12 @@ const fan = outline.map((a, i) => {
 // Test the full bumper and flanks against each triangle, including when
 // the tip lies entirely inside the body. Normals point into the obstacle.
 export function splitterContact(x, y, heading, shape = sedan) {
+  if (x > -210 && x < -197 && y > -193 && y < -179) {
+    for (const post of posts) {
+      const hit = vehicleContact(x, y, heading, post, shape);
+      if (hit) return { nx: hit.nx, ny: hit.ny };
+    }
+  }
   if ((x - center[0]) ** 2 + (y - center[1]) ** 2 > (radius + shape.radius) ** 2) return null;
   const c = Math.cos(heading),
     s = Math.sin(heading);
@@ -57,3 +63,14 @@ export function splitterContact(x, y, heading, shape = sedan) {
   }
   return null;
 }
+
+// Short concrete posts beyond the yield sign, estimated from the street
+// reference. Their centers follow the outside of the surveyed pavement.
+export const posts = Array.from({ length: 4 }, (_, i) => ({
+  x: -204.96 + 1.04 * i,
+  y: -187.16 + 1.04 * i,
+  heading: Math.PI / 4,
+  half: 0.13,
+  width: 0.13,
+  radius: Math.SQRT2 * 0.13,
+}));

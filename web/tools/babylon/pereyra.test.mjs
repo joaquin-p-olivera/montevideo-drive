@@ -1,3 +1,5 @@
+import { approachPaint, railStart } from '../../src/babylon/pereyra-paint.js';
+import { approachDetails } from '../../src/babylon/pereyra-island.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -6,7 +8,7 @@ import { decodeCity, Ground } from '../../src/data.js';
 import { roadSampler } from '../../src/wheel-contact.js';
 import { vehicleBody } from '../../src/vehicle-contact.mjs';
 import { resolveCarMove } from '../../src/car-collision.mjs';
-import { center, outline, splitterContact } from '../../src/babylon/pereyra-footprint.js';
+import { center, outline, posts, splitterContact } from '../../src/babylon/pereyra-footprint.js';
 import { pereyraNetwork } from '../../src/pereyra-network.mjs';
 import { navigationNetwork } from '../../src/navigation-network.mjs';
 import { createRouter } from '../../src/navigation-router.mjs';
@@ -127,4 +129,54 @@ test('a simulated van from each live approach can leave on Batlle without jumpin
     }
     assert.ok(crossed);
   }
+});
+
+test('the separator replaces the lane paint without trimming the crossings', () => {
+  const { arrays } = city;
+  const edited = approachPaint(arrays);
+  const outside = ({ mark_pos: p }) => {
+    const rows = [];
+    for (let i = 0; i < p.length; i += 9) {
+      if (p[i] < -240 || p[i] > -217 || p[i + 1] < -213 || p[i + 1] > -182.5)
+        rows.push(...p.subarray(i, i + 9));
+    }
+    return rows;
+  };
+  assert.deepEqual(outside(edited), outside(arrays));
+  assert.equal(edited.mark_pos.length, edited.mark_col.length * 3);
+  let end = Infinity;
+  for (let i = 0; i < edited.mark_pos.length; i += 3) {
+    const x = edited.mark_pos[i],
+      y = edited.mark_pos[i + 1];
+    if (x < -238 || x > -217 || y < -211 || y > -182.5) continue;
+    assert.equal(edited.mark_col[i / 3], 1);
+    const gap = railStart[0] + railStart[1] - x - y;
+    assert.ok(gap > -0.0001);
+    end = Math.min(end, gap);
+  }
+  assert.ok(end < 0.0001);
+});
+
+test('the low separator follows asphalt and the four solid posts stand beyond it', () => {
+  assert.equal(posts.length, 4);
+  for (const { x, y, heading } of posts) {
+    assert.equal(ground.roadAt(x, y), undefined);
+    assert.ok(splitterContact(x, y, heading));
+  }
+  let vertices = 0;
+  approachDetails(ground, (kind, g) => {
+    assert.equal(kind, 'curb');
+    const p = g.attributes.position.array;
+    for (let i = 0; i < p.length; i += 3) {
+      const x = p[i],
+        y = -p[i + 2],
+        z = p[i + 1];
+      assert.ok(Number.isFinite(z));
+      if (x > -220) continue;
+      const rise = z - ground.roadAt(x, y);
+      assert.ok(rise >= -0.019 && rise <= 0.048);
+      vertices++;
+    }
+  });
+  assert.ok(vertices > 300);
 });

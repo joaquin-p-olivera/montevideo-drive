@@ -1,4 +1,5 @@
-import { pereyraIsland } from './pereyra-island.js';
+import { approachPaint } from './pereyra-paint.js';
+import { pereyraIsland, approachDetails } from './pereyra-island.js';
 import { parkPaving, pereyraTiles } from './park-paving.js';
 import { installDisplay } from './facade-atlas.js';
 import { streetMask } from './exposure.js';
@@ -194,7 +195,7 @@ function batcher(tiled = false, integral = false) {
 }
 
 function cityLayers(city, ground, add, enhanced, pilot) {
-  const a = city.arrays;
+  const a = pilot?.integral && !city.tiles ? approachPaint(city.arrays) : city.arrays;
   for (const kind of ['wall', 'roof', 'sidewalk', 'curb', 'road', 'road_concrete', 'mark']) {
     if ((pilot && kind === 'wall') || (kind === 'mark' && city.tiles)) continue;
 
@@ -500,6 +501,7 @@ export async function district(enhanced = false, pilot = null) {
   if (integral) {
     parkPaving(ground, add);
     pereyraIsland(ground, add);
+    approachDetails(ground, add);
   }
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
