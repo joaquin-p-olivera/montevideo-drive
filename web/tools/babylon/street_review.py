@@ -101,8 +101,11 @@ def compare(before, after, views, backend, trial=False):
                 raise ValueError(f'{folder}/{name} has incorrect trial metadata')
             pair.append(state)
         a, b = pair
-        for key in ('level', 'cars', 'people', 'parked', 'heroTriangles', 'facades', 'ssr', 'planar',
-                    'residentTiles', 'network'):
+        keys = ('level', 'cars', 'people', 'parked', 'heroTriangles', 'facades', 'ssr', 'planar',
+                'residentTiles', 'network')
+        if trial:
+            keys += ('activeTiles', 'player', 'near', 'far', 'visiblePeople', 'visibleParked')
+        for key in keys:
             if trial and key == 'heroTriangles':
                 if b[key] <= a[key]:
                     raise ValueError(f'{name} did not load the concept vehicle')
