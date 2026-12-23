@@ -194,8 +194,19 @@ function batcher(tiled = false, integral = false) {
   return { add, finish };
 }
 
+function districtPlane(city, ground) {
+  const { nx, ny, cell, sink } = city.grid;
+
+  return groundGrid(
+    (nx - 1) * cell,
+    (ny - 1) * cell,
+    nx,
+    ny,
+    (i) => ground.height[i] - (ground.flags[i] & 1 ? sink : 0) - 0.015
+  );
+}
+
 function cityLayers(city, ground, add, enhanced, pilot) {
-  let frontage;
   const a = city.arrays;
   for (const kind of ['wall', 'roof', 'sidewalk', 'curb', 'road', 'road_concrete', 'mark']) {
     if ((pilot && kind === 'wall') || (kind === 'mark' && city.tiles)) continue;
@@ -262,7 +273,10 @@ function cityLayers(city, ground, add, enhanced, pilot) {
     if (pilot?.integral && kind === 'sidewalk' && city.rambla?.walk) {
       for (const [name, part] of promenade(g, city.rambla, pilot.pathRange)) {
         if (name === 'sidewalk') {
-          if (pilot.frontage) frontage = retailPaving(part, add);
+          if (pilot.frontage) {
+            const paving = retailPaving(part, add);
+            if (paving) bedPaving(city.plane, city.grid, paving);
+          }
           pereyraTiles(part, add);
         }
         add(name, part, id, white, null, 0, name === 'sidewalk' ? 1.85 : 0);
@@ -279,16 +293,7 @@ function cityLayers(city, ground, add, enhanced, pilot) {
       kind === 'sidewalk' ? 1.85 : 3
     );
   }
-  const { nx, ny, cell, sink } = city.grid;
-
-  const plane = groundGrid(
-    (nx - 1) * cell,
-    (ny - 1) * cell,
-    nx,
-    ny,
-    (i) => ground.height[i] - (ground.flags[i] & 1 ? sink : 0) - 0.015
-  );
-  if (frontage) bedPaving(plane, city.grid, frontage);
+  const { plane } = city;
   if (pilot?.integral) return coastalTerrain(plane, ground, add, city.rambla?.edge);
   add(
     'ground',
@@ -515,7 +520,13 @@ export async function district(enhanced = false, pilot = null) {
     Object.assign(pilot.facades, surveyed);
   } else if (pilot) pilot.facades = pilot.neighborhood(city, ground, details, add, 280);
   if (integral) await parcelColors(ground, pilot);
-  cityLayers(solanoWalk(city, ground), ground, add, enhanced, pilot);
+  cityLayers(
+    { ...solanoWalk(city, ground), plane: districtPlane(city, ground) },
+    ground,
+    add,
+    enhanced,
+    pilot
+  );
   if (integral) {
     parkPaving(ground, add);
     pereyraIsland(ground, add);
