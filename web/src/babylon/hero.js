@@ -159,8 +159,8 @@ export function assembleHero(model, scene, pilot, shadow) {
       axles.forEach((axle, i) => {
         const part = i ? mesh.createInstance(mesh.name + i) : mesh;
         part.parent = axle;
-        // The study exports the left wheel only, with the rim facing -Z.
-        if (pilot.riveraTrial && axle.position.z > 0) part.rotation.y = Math.PI;
+        // The axle mirrors the local +Z face. Both rims start facing -Z.
+        if (pilot.riveraTrial) part.rotation.y = Math.PI;
       });
       triangles += (4 * data.indices.length) / 3;
     } else {

@@ -74,11 +74,14 @@ def export(groups):
 
     def add(a, dtype, component):
         data.extend(bytes(-len(data) % 4))
+        if component == 5121:
+            # glTF vertex attributes must start at a four-byte boundary.
+            a = np.column_stack([a, np.full(len(a), 255)])
         chunk = a.astype(dtype).tobytes()
         n = len(doc['bufferViews'])
         doc['bufferViews'].append(dict(buffer=0, byteOffset=len(data), byteLength=len(chunk)))
         data.extend(chunk)
-        accessor = dict(bufferView=n, componentType=component, count=len(a), type='VEC3' if a.shape[1]==3 else 'SCALAR')
+        accessor = dict(bufferView=n, componentType=component, count=len(a), type={1: 'SCALAR', 3: 'VEC3', 4: 'VEC4'}[a.shape[1]])
         if component == 5126:
             accessor.update(min=a.min(axis=0).tolist(), max=a.max(axis=0).tolist())
         if component == 5121:
