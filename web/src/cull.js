@@ -1,15 +1,15 @@
+import * as Geo from './geometry/index.js';
 // Per-instance culling for big InstancedMeshes (trees, parked cars, palms, building details).
-// three.js culls an InstancedMesh as a whole, so every instance of a city-wide mesh is drawn (twice with
+// The renderer culls each instance batch as a whole, so every instance of a city-wide mesh is drawn (twice with
 // shadows). Every few frames this keeps only the instances inside the view frustum (with a margin, so shadows
 // from just outside still fall in view) and within a distance that grows with the camera height, and packs
 // them at the front of the instance buffer.
-import * as THREE from 'three';
 
 // A vehicle batch changes with traffic or the static LOD packing, so a
 // cached bounding sphere can go stale. Test its live slots separately for
-// each Three camera without touching the shared colour or shadow streams.
-const instancePose = new THREE.Matrix4();
-const partBounds = new THREE.Sphere();
+// each camera without touching the shared colour or shadow streams.
+const instancePose = new Geo.Pose();
+const partBounds = new Geo.Ball();
 function intersectsVehicles(frustum) {
   const bounds = this.geometry.boundingSphere;
   for (let i = 0; i < this.count; i++) {
@@ -57,12 +57,12 @@ function cameraCells(src, n, distance) {
 
 export class InstanceCuller {
   constructor(stableLevels = false) {
-    this.levelEye = stableLevels ? new THREE.Vector3() : null;
+    this.levelEye = stableLevels ? new Geo.Point() : null;
     this.items = [];
     this.lastView = null;
-    this.frustum = new THREE.Frustum();
-    this.pv = new THREE.Matrix4();
-    this.sphere = new THREE.Sphere();
+    this.frustum = new Geo.Volume();
+    this.pv = new Geo.Pose();
+    this.sphere = new Geo.Ball();
     this.t = 0;
   }
 
@@ -116,7 +116,7 @@ export class InstanceCuller {
       if (!this.lastView || d > 15) this.levelEye.copy(camera.position);
       else if (d > 1) this.levelEye.lerp(camera.position, 1 - 1 / d);
     }
-    if (!this.lastView) this.lastView = new THREE.Matrix4();
+    if (!this.lastView) this.lastView = new Geo.Pose();
     this.lastView.copy(this.pv);
     this.frustum.setFromProjectionMatrix(this.pv);
     const cx = camera.position.x,

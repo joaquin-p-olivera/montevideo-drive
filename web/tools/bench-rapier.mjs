@@ -15,7 +15,7 @@ const trace = Array.from({ length: 600 }, (_, i) => ({
   brake: i >= 360,
 }));
 
-// Reproduce the default player integrator without loading Three.js.
+// Reproduce the default player integrator without initializing graphics.
 function arcade(dt, s) {
   const v = nextCarSpeed(s.v, dt, s.throttle, s.brake, s.boost);
   const steer = s.steer + (s.steerIn - s.steer) * Math.min(1, dt * 6);

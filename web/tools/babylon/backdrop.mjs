@@ -1,6 +1,6 @@
 // Reuse the WebGL perimeter at publication time. These visual stand-ins
 // never enter the municipal inventory, traffic graph or collision raster.
-import { buildFillerCity, buildSurroundings, fillerTrees } from '../../src/world.js';
+import { buildFillerCity, buildSurroundings, fillerTrees } from '../../src/surroundings.js';
 import { Ground } from '../../src/data.js';
 
 export function bakeBackdrop(city) {

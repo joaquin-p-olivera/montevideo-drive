@@ -1,12 +1,12 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as THREE from 'three';
 import { decodeCity } from '../src/data.js';
 import { createScene, populate, setPose } from '../src/viability/scene.js';
 
 test('camera follows Solano López and does not depend on previous render count', () => {
-  const camera = new THREE.PerspectiveCamera();
+  const camera = new Geo.View();
   function pose(t) {
     setPose(camera, t);
     return [...camera.position, ...camera.quaternion];
@@ -27,13 +27,13 @@ test('Buceo uses both street surfaces, instanced trees and the same orthophoto o
   const read = (file) => readFileSync(new URL('../public/assets/' + file, import.meta.url), 'utf8');
   const city = decodeCity(JSON.parse(read('city.json')), read('city.b64.txt'));
   const { trees } = JSON.parse(read('props.json'));
-  const scene = new THREE.Scene();
+  const scene = new Geo.Assembly();
   const maps = {
-    ortho: new THREE.Texture(),
-    bay: new THREE.Texture(),
-    asphalt: new THREE.Texture(),
-    concrete: new THREE.Texture(),
-    tiles: new THREE.Texture(),
+    ortho: new Geo.Raster(),
+    bay: new Geo.Raster(),
+    asphalt: new Geo.Raster(),
+    concrete: new Geo.Raster(),
+    tiles: new Geo.Raster(),
   };
   populate(scene, city, trees, maps);
   const get = (name) => scene.getObjectByName(name);

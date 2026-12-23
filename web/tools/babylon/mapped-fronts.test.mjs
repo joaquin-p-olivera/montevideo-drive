@@ -1,9 +1,8 @@
+import * as Geo from '../../src/geometry/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { Texture } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { decodeCity } from '../../src/data.js';
 import { panelStreams, panelModel } from '../../src/babylon/mapped-fronts.js';
 import { panelTextures } from '../../src/babylon/facade-pbr.js';
@@ -13,13 +12,7 @@ const city = decodeCity(JSON.parse(file('city.json')), file('city.b64.txt').toSt
 const props = JSON.parse(file('props.json'));
 
 test('Babylon uses one LOD of every registered GLB panel and rejects stale cuts before batching', async () => {
-  const loader = new GLTFLoader();
-  // Exercise the actual glTF primitive and association decoder. Only image
-  // decoding needs a browser and is covered by the Chromium workflow.
-  loader.register(() => ({
-    name: 'NodeImages',
-    loadTexture: (i) => Promise.resolve(new Texture({ index: i })),
-  }));
+  const loader = new Geo.AssetReader();
   const bytes = gunzipSync(file('panels.bin'));
   const reference = await loader.parseAsync(Uint8Array.from(bytes).buffer, '');
   const model = await panelModel(Uint8Array.from(bytes).buffer, async (blob) => ({ size: blob.size }));

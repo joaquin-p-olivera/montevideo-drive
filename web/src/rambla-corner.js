@@ -1,7 +1,7 @@
+import * as Geo from './geometry/index.js';
 // Southwest corner of mesh 1008, seen from Rambla República de Chile.
 // Mapillary 1388912776425580, 3647327908747955 and 1481502540549437.
 // Use the measured returns of the wall, including the step at the east end.
-import * as THREE from 'three';
 
 const anchors = [
   [327.4, 96.7, 35.1],
@@ -37,15 +37,15 @@ export function ramblaCorner(city) {
     const dx = b[0] - a[0],
       dy = b[1] - a[1],
       length = Math.hypot(dx, dy);
-    const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dy, dx));
+    const rotation = new Geo.Rotation().setFromAxisAngle(new Geo.Point(0, 1, 0), Math.atan2(dy, dx));
     // The outline runs counterclockwise. Local +Z points out toward the street.
     function panel(batch, u, z, offset, w, h, d, color) {
-      const center = new THREE.Vector3(
+      const center = new Geo.Point(
         a[0] + (u * dx + offset * dy) / length,
         base + z + h / 2,
         -a[1] - (u * dy - offset * dx) / length
       );
-      batch.push([new THREE.Matrix4().compose(center, rotation, new THREE.Vector3(w, h, d)), color]);
+      batch.push([new Geo.Pose().compose(center, rotation, new Geo.Point(w, h, d)), color]);
     }
     if (corner) {
       const top = first + 10 * floor;
@@ -74,12 +74,12 @@ export function ramblaCorner(city) {
   run(anchors[0], anchors[1], true);
   run(anchors[3], anchors[4], false);
   run(anchors[4], anchors[5], false);
-  const group = new THREE.Group();
+  const group = new Geo.Assembly();
   group.name = 'Rambla 1008';
-  const box = new THREE.BoxGeometry();
+  const box = Geo.box();
   function batch(parts, material) {
-    const mesh = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial(material), parts.length);
-    const tint = new THREE.Color();
+    const mesh = new Geo.Batch(box, new Geo.Finish(material), parts.length);
+    const tint = new Geo.Pigment();
     parts.forEach(([matrix, color], i) => {
       mesh.setMatrixAt(i, matrix);
       mesh.setColorAt(i, tint.setHex(color));

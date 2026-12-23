@@ -1,9 +1,8 @@
+import * as Geo from './geometry/index.js';
 // Observed roadside hardware, independent of default speed limits.
 // All positions in the local east/north frame. Travel is the direction
 // of approaching drivers, not the normal of the plate.
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { toThree } from './world.js';
+import { toModel } from './model-space.js';
 
 // Verdi approaching Solano from the west. Mapillary 125459289567060,
 // 800777767538814 and 3756388364488034. Locations fitted to the IM curbs.
@@ -201,11 +200,11 @@ export function buildRoadSigns(ground, posts) {
     ctx.translate(256, 0);
   }
   for (const { x, y, travel, panels, lamp } of posts) {
-    const base = toThree(x, y, ground.heightAt(x, y));
+    const base = toModel(x, y, ground.heightAt(x, y));
     const height = 2.12 + 0.77 * (panels.length - 1);
     if (!lamp)
       poles.push(
-        new THREE.CylinderGeometry(0.029, 0.034, height, 10)
+        Geo.cylinder(0.029, 0.034, height, 10)
           .translate(0, height / 2, 0)
           .translate(...base.toArray())
       );
@@ -229,7 +228,7 @@ export function buildRoadSigns(ground, posts) {
               [1, 0.5],
               [0.5, 1],
             ];
-      const geo = new THREE.ShapeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))));
+      const geo = Geo.polygon(new Geo.Outline(points.map(([x, y]) => new Geo.UV(x, y))));
       const uv = geo.attributes.uv;
       for (let k = 0; k < uv.count; k++) uv.setX(k, (kinds.indexOf(kind) + uv.getX(k)) / kinds.length);
       const size = round ? 0.67 : 0.78;
@@ -247,38 +246,27 @@ export function buildRoadSigns(ground, posts) {
   for (let i = -7; i <= 7; i++) {
     const x = verdi.x + i * 0.39 * Math.sin(verdi.travel),
       y = verdi.y - i * 0.39 * Math.cos(verdi.travel);
-    const seg = new THREE.CylinderGeometry(0.16, 0.16, 0.38, 10, 1, false, 0, Math.PI)
+    const seg = Geo.cylinder(0.16, 0.16, 0.38, 10, 1, false, 0, Math.PI)
       .rotateZ(Math.PI / 2)
       .scale(1, 0.39, 1)
       .rotateY(verdi.travel - Math.PI / 2)
-      .translate(...toThree(x, y, ground.heightAt(x, y) + Math.min(0.074, 0.058 - 0.006 * i)).toArray());
-    const color = new THREE.Color(i % 2 ? 0x282729 : 0xd89c29);
+      .translate(...toModel(x, y, ground.heightAt(x, y) + Math.min(0.074, 0.058 - 0.006 * i)).toArray());
+    const color = new Geo.Pigment(i % 2 ? 0x282729 : 0xd89c29);
     const colors = new Float32Array(seg.attributes.position.count * 3);
     for (let k = 0; k < colors.length; k += 3) color.toArray(colors, k);
-    seg.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    seg.setAttribute('color', new Geo.Attribute(colors, 3));
     bumps.push(seg);
   }
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  const faceMaterial = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide });
-  faceMaterial.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      `
-      #include <map_fragment>
-      if (!gl_FrontFacing) diffuseColor=vec4(.31,.33,.34,1.);
-    `
-    );
-  };
+  const map = new Geo.Raster(canvas);
+  map.colorSpace = Geo.srgb;
+  const faceMaterial = new Geo.Finish({ map, side: Geo.doubleSide });
+
   return [
     [poles, { color: 0x95999a }],
     [faces, faceMaterial],
     [bumps, { vertexColors: true }],
   ].map(([parts, mat], i) => {
-    const mesh = new THREE.Mesh(
-      mergeGeometries(parts),
-      mat.isMaterial ? mat : new THREE.MeshStandardMaterial(mat)
-    );
+    const mesh = new Geo.Part(Geo.combine(parts), mat.isMaterial ? mat : new Geo.Finish(mat));
     mesh.name = ['sign-posts', 'road-signs', 'verdi-bump'][i];
     mesh.castShadow = mesh.receiveShadow = true;
     return mesh;

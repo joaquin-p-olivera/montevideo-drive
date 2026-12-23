@@ -1,8 +1,9 @@
+import { CityMaterial } from './city-material.js';
 import { wallKinds, wallField, WallBounce } from './wall-bounce.js';
-import { MaterialPluginBase, RawTexture, ShaderLanguage, Texture } from '@babylonjs/core';
-import { streetIrradiance } from '../street-irradiance.js';
-import { lampHeads } from '../props.js';
-import { lampProfile, lampLevel } from '../lamplight.js';
+import { RawTexture, Texture } from '@babylonjs/core';
+import { irradianceField } from '../irradiance-field.mjs';
+import { lampHeads } from '../prop-instances.js';
+import { lampProfile, lampLevel } from '../light-profile.mjs';
 import { shopSpill } from '../shop-spill.js';
 import { solar } from './solar.js';
 
@@ -64,7 +65,7 @@ export function streetPools(heads, { nx, ny, w, h, cell }, openings = []) {
 export function indirect(scene, pilot, materials) {
   const { ground, props, crowns, city } = pilot;
   const { nx, ny } = ground;
-  const bounce = streetIrradiance(ground, crowns, city);
+  const bounce = irradianceField(ground, crowns, city);
   let lastQuarter;
   const heads = lampHeads(props.lamps, ground);
   function map(bytes, name) {
@@ -83,9 +84,9 @@ export function indirect(scene, pilot, materials) {
     tex.wrapU = tex.wrapV = Texture.CLAMP_ADDRESSMODE;
     return tex;
   }
-  const day = map(bounce.map.image.data, 'Street bounce');
+  const day = map(bounce.data, 'Street bounce');
   const lamps = streetPools(heads, ground, pilot.shopOpenings);
-  for (let i = 3; i < lamps.length; i += 4) lamps[i] = bounce.map.image.data[i];
+  for (let i = 3; i < lamps.length; i += 4) lamps[i] = bounce.data[i];
   const night = map(lamps, 'Municipal luminaires');
   const bytes = new Uint8Array(lamps.length);
   const walls = { texture: map(bytes, 'Vertical bounce'), ground, gain: 0 };
@@ -102,11 +103,11 @@ export function indirect(scene, pilot, materials) {
     if (!dark && enabled && quarter !== lastQuarter) {
       const [x, y, z] = solar(quarter / 4).direction;
       bounce.update({ x: -x, y: -y, z: -z });
-      day.update(bounce.map.image.data);
+      day.update(bounce.data);
       wallSource = undefined;
       lastQuarter = quarter;
     }
-    const source = dark ? lamps : bounce.map.image.data;
+    const source = dark ? lamps : bounce.data;
     if (source !== wallSource) {
       walls.texture.update(wallField(bytes, source, ground.height));
       wallSource = source;
@@ -122,17 +123,14 @@ export function indirect(scene, pilot, materials) {
 // The irradiance field already carries sky coverage in alpha. Use this
 // for broad ambient attenuation beyond the dynamic sun shadow frustum.
 // Direct light, street markings and specular puddles keep their own terms.
-class CrownShade extends MaterialPluginBase {
+class CrownShade extends CityMaterial {
   constructor(mat) {
     super(mat, 'Canopy cover', 187, {}, true, true);
   }
   getClassName() {
     return 'BuceoCrownShade';
   }
-  isCompatible(language) {
-    return language === ShaderLanguage.WGSL;
-  }
-  getCustomCode(stage) {
+  chunks(stage) {
     if (stage !== 'fragment') return null;
     return {
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `

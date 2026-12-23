@@ -144,7 +144,7 @@ function cpuMeter(render, passes, gpu) {
     triangles = zeros(passKeys);
   let startCalls, startTriangles, remainder;
   // Only wrap the two non-overlapping composer passes while F3 is open.
-  // Three's render counters accumulate across all passes in diagnostic mode.
+  // Render counters accumulate across all passes in diagnostic mode.
   const restore = [];
   for (const key of ['color', 'gtao']) {
     const pass = passes[key];

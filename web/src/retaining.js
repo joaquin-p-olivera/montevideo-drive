@@ -1,3 +1,4 @@
+import * as Geo from './geometry/index.js';
 // Retaining walls where the ground rises steeply right behind a sidewalk.
 //
 // The DTM is a 2 m grid, so a podium or embankment that starts at the back of a sidewalk becomes a
@@ -5,8 +6,7 @@
 // along the rambla). Along every outer edge of the IM sidewalk mesh we look 2.5 m outwards: when the
 // ground there is clearly higher and not a building, a plastered wall with a cap follows the edge
 // up to that level, hiding the ramp behind it.
-import * as THREE from 'three';
-import { toThree } from './world.js';
+import { toModel } from './model-space.js';
 import { exteriorMaterial, PLASTER } from './exterior.js';
 
 const MIN_RISE = 0.8,
@@ -73,30 +73,27 @@ export function retainingWalls(city, ground) {
     ]);
   }
   if (!walls.length) return null;
-  const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-  const cap = new THREE.BoxGeometry(1, 0.1, 1.5).translate(0, 0.05, 0);
+  const geo = Geo.box(1, 1, 1).translate(0, 0.5, 0);
+  const cap = Geo.box(1, 0.1, 1.5).translate(0, 0.05, 0);
   const wallMat = exteriorMaterial();
   wallMat.color.set(0xc9c2b4);
-  const capMat = new THREE.MeshStandardMaterial({ color: 0xd2cdc3, roughness: 0.85 });
-  const body = new THREE.InstancedMesh(geo, wallMat, walls.length);
-  const caps = new THREE.InstancedMesh(cap, capMat, walls.length);
-  const m = new THREE.Matrix4(),
-    q = new THREE.Quaternion(),
-    UP = new THREE.Vector3(0, 1, 0);
+  const capMat = new Geo.Finish({ color: 0xd2cdc3, roughness: 0.85 });
+  const body = new Geo.Batch(geo, wallMat, walls.length);
+  const caps = new Geo.Batch(cap, capMat, walls.length);
+  const m = new Geo.Pose(),
+    q = new Geo.Rotation(),
+    UP = new Geo.Point(0, 1, 0);
   walls.forEach(([x, y, z, len, h, a], i) => {
     q.setFromAxisAngle(UP, a);
-    m.compose(toThree(x, y, z), q, new THREE.Vector3(len, h, 0.3));
+    m.compose(toModel(x, y, z), q, new Geo.Point(len, h, 0.3));
     body.setMatrixAt(i, m);
-    m.compose(toThree(x, y, z + h), q, new THREE.Vector3(len, 1, 0.26));
+    m.compose(toModel(x, y, z + h), q, new Geo.Point(len, 1, 0.26));
     caps.setMatrixAt(i, m);
   });
   // plastered finish with grime near the foot (exterior.js reads finish, u origin, bottom)
   body.geometry.setAttribute(
     'finishData',
-    new THREE.InstancedBufferAttribute(
-      Float32Array.from(walls.flatMap((w, i) => [PLASTER, (i * 3.7) % 10, 0])),
-      3
-    )
+    new Geo.InstanceData(Float32Array.from(walls.flatMap((w, i) => [PLASTER, (i * 3.7) % 10, 0])), 3)
   );
   for (const mesh of [body, caps]) {
     mesh.castShadow = mesh.receiveShadow = true;

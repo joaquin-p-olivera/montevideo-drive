@@ -1,7 +1,8 @@
-import * as THREE from 'three';
+import { smoothstep } from './light-profile.mjs';
+import { paint } from './linear-color.mjs';
 
 // Project only the illuminated openings already used to build shopGlass.
-// Coordinates here are Three X/Z. The lamp raster starts at the north edge.
+// Coordinates here are model-space X/Z. The lamp raster starts at the north edge.
 // BA encode warm and cool irradiance separately. RG belong to the street lamps.
 export function shopSpill(data, nx, ny, w, h, openings) {
   const sx = nx / w,
@@ -10,8 +11,8 @@ export function shopSpill(data, nx, ny, w, h, openings) {
     const [x, , z] = position;
     const c = Math.cos(angle),
       s = Math.sin(angle);
-    const color = new THREE.Color(tint);
-    const cool = THREE.MathUtils.smoothstep(color.b / Math.max(0.01, color.r), 0.29, 1.04);
+    const color = paint(tint ?? 0xffffff);
+    const cool = smoothstep(color.b / Math.max(0.01, color.r), 0.29, 1.04);
     const power = Math.min(1, height / 2.4) * Math.min(1, width / 1.8) * (display ? 1 : 0.79);
     const reach = 5.6,
       bound = reach + width * 0.5;
@@ -30,11 +31,11 @@ export function shopSpill(data, nx, ny, w, h, openings) {
         if (d2 >= reach * reach) continue;
         // Finite aperture. The far edge wraps softly around each jamb,
         // with a narrow falloff along the plane of the storefront.
-        const lateral = 1 - THREE.MathUtils.smoothstep(side, 0, 0.48 + forward * 0.95);
-        const edge = THREE.MathUtils.smoothstep(forward, 0, 0.44);
+        const lateral = 1 - smoothstep(side, 0, 0.48 + forward * 0.95);
+        const edge = smoothstep(forward, 0, 0.44);
         // Larger windows reach farther across the footway. Retain the
         // footprint cutoff and keep the spill behind each wall at zero.
-        const spread = 0.14 - 0.064 * THREE.MathUtils.smoothstep(width * height, 1.8, 7);
+        const spread = 0.14 - 0.064 * smoothstep(width * height, 1.8, 7);
         const energy = (power * edge * lateral * (1 - d2 / (reach * reach)) ** 2) / (1 + spread * d2);
         const p = (j * nx + i) * 4;
         const value = Math.min(1, energy) * 255;

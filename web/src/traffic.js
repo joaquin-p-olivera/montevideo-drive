@@ -1,3 +1,4 @@
+import * as Geo from './geometry/index.js';
 import { cullVehicleBatch } from './cull.js';
 import { createLeaderFinder } from './traffic-kernel.mjs';
 import { findLeaders, followingLimit } from './following.mjs';
@@ -5,11 +6,9 @@ import { vehicleBody, playerAhead, impactSpeed, trafficContact } from './vehicle
 import { wheelPose } from './wheel-contact.js';
 import { urbanBus } from './urban-bus.js';
 // Light traffic on the real street network, plus traffic lights that cars obey.
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAR_COLORS, CAR_MODELS, MovingFleet } from './cars.js';
 import { streetRules, allowsTravel } from './street-rules.js';
-import { toThree } from './world.js';
+import { toModel } from './model-space.js';
 
 // Simulation timings in seconds. Both directions go red for clearance.
 const GREEN = 18,
@@ -48,28 +47,30 @@ function axisFor(group, [dx, dy]) {
 // One indexed assembly per head. The open bottom of each hood keeps
 // the lens visible from below, including from a car at the stop line.
 function signalHead() {
-  const parts = [new THREE.BoxGeometry(0.32, 0.94, 0.26)];
+  const parts = [Geo.box(0.32, 0.94, 0.26)];
   for (const y of [-0.3, 0, 0.3]) {
     parts.push(
-      new THREE.RingGeometry(0.1, 0.133, 20).translate(0, y, 0.14),
-      new THREE.CylinderGeometry(0.129, 0.129, 0.16, 12, 1, true, Math.PI / 2, Math.PI)
+      Geo.annulus(0.1, 0.133, 20).translate(0, y, 0.14),
+      Geo.cylinder(0.129, 0.129, 0.16, 12, 1, true, Math.PI / 2, Math.PI)
         .rotateX(Math.PI / 2)
         .translate(0, y, 0.21)
     );
   }
-  return mergeGeometries(parts);
+  return Geo.combine(parts);
 }
 
 function mastArm() {
   // Unit span, scaled along X. Hanger meets the top of the head at -0.13 m.
-  const brace = new THREE.BufferGeometry();
-  brace.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0.13, 0, 0, 0, -0.53, 0], 3));
+  const brace = new Geo.Streams();
+  brace.setAttribute('position', new Geo.Floats([0, 0, 0, 0.13, 0, 0, 0, -0.53, 0], 3));
   brace.setIndex([0, 1, 2]);
   brace.computeVertexNormals();
-  brace.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2));
-  return mergeGeometries([
-    new THREE.CylinderGeometry(0.055, 0.055, 1, 10).rotateZ(Math.PI / 2).translate(0.5, 0, 0),
-    new THREE.BoxGeometry(0.02, 0.18, 0.105).translate(1, -0.08, 0),
+  brace.setAttribute('uv', new Geo.Floats([0, 0, 1, 0, 0, 1], 2));
+  return Geo.combine([
+    Geo.cylinder(0.055, 0.055, 1, 10)
+      .rotateZ(Math.PI / 2)
+      .translate(0.5, 0, 0),
+    Geo.box(0.02, 0.18, 0.105).translate(1, -0.08, 0),
     brace,
   ]);
 }
@@ -161,60 +162,56 @@ export class TrafficLights {
     // remains visible to cars stopped under the overhead arm.
     const repeaters = this.items.filter((l) => l.group === 34);
     const faces = n + repeaters.length;
-    const dark = new THREE.MeshStandardMaterial({
-      side: THREE.DoubleSide,
+    const dark = new Geo.Finish({
+      side: Geo.doubleSide,
       color: 0x2b2f33,
       roughness: 0.6,
       metalness: 0.4,
     });
-    this.poles = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.07, 0.09, 1, 8).translate(0, 0.5, 0),
-      dark,
-      n
-    );
+    this.poles = new Geo.Batch(Geo.cylinder(0.07, 0.09, 1, 8).translate(0, 0.5, 0), dark, n);
     this.poles.name = 'signal-poles';
-    this.heads = new THREE.InstancedMesh(signalHead(), dark.clone(), faces);
-    this.arms = new THREE.InstancedMesh(mastArm(), dark, Math.max(masts.length, 1));
+    this.heads = new Geo.Batch(signalHead(), dark.clone(), faces);
+    this.arms = new Geo.Batch(mastArm(), dark, Math.max(masts.length, 1));
     this.heads.material.color.set(0xffffff);
     this.arms.count = masts.length;
-    const lamp = new THREE.CircleGeometry(0.1, 12);
+    const lamp = Geo.disc(0.1, 12);
     this.lamps = ['red', 'yellow', 'green'].map((c, k) => {
-      const mat = new THREE.MeshBasicMaterial({ toneMapped: false, fog: false });
-      const m = new THREE.InstancedMesh(lamp.clone().translate(0, 0.3 - k * 0.3, 0.145), mat, faces);
-      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(faces * 3), 3);
+      const mat = new Geo.Finish({ toneMapped: false, fog: false });
+      const m = new Geo.Batch(lamp.clone().translate(0, 0.3 - k * 0.3, 0.145), mat, faces);
+      m.instanceColor = new Geo.Attribute(new Float32Array(faces * 3), 3);
       return m;
     });
-    const mtx = new THREE.Matrix4(),
-      q = new THREE.Quaternion(),
-      one = new THREE.Vector3(1, 1, 1);
+    const mtx = new Geo.Pose(),
+      q = new Geo.Rotation(),
+      one = new Geo.Point(1, 1, 1);
     let a = 0,
       nextFace = n;
     this.items.forEach((l, i) => {
       // local +Z (lamp face) must point along the signal heading
-      const dir = new THREE.Vector3(Math.cos(l.heading), 0, -Math.sin(l.heading)); // face the approaching traffic
-      q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+      const dir = new Geo.Point(Math.cos(l.heading), 0, -Math.sin(l.heading)); // face the approaching traffic
+      q.setFromUnitVectors(new Geo.Point(0, 0, 1), dir);
       const poleH = l.arm ? 5.8 : 4.2;
-      mtx.compose(toThree(l.x, l.y, l.z), q, new THREE.Vector3(1, poleH, 1));
+      mtx.compose(toModel(l.x, l.y, l.z), q, new Geo.Point(1, poleH, 1));
       this.poles.setMatrixAt(i, mtx);
-      mtx.compose(toThree(l.hx, l.hy, l.hz), q, one);
+      mtx.compose(toModel(l.hx, l.hy, l.hz), q, one);
       this.heads.setMatrixAt(i, mtx);
       // Ochre casings on the Rambla (Mapillary 1564504251822543, 1997817994231226)
       // and at Rivera / Solano (March 2025 street reference).
       const ochre = l.group === 86 || l.group === 90 || l.group === 34;
-      this.heads.setColorAt(i, new THREE.Color(ochre ? 0xd69743 : 0x343638));
+      this.heads.setColorAt(i, new Geo.Pigment(ochre ? 0xd69743 : 0x343638));
       for (const m of this.lamps) m.setMatrixAt(i, mtx);
       if (l.group === 34) {
         l.repeater = nextFace++;
-        const pos = toThree(l.x, l.y, l.z + 3.05).addScaledVector(dir, 0.23);
+        const pos = toModel(l.x, l.y, l.z + 3.05).addScaledVector(dir, 0.23);
         mtx.compose(pos, q, one);
         this.heads.setMatrixAt(l.repeater, mtx);
-        this.heads.setColorAt(l.repeater, new THREE.Color(0xd69743));
+        this.heads.setColorAt(l.repeater, new Geo.Pigment(0xd69743));
         for (const m of this.lamps) m.setMatrixAt(l.repeater, mtx);
       }
       if (l.arm) {
         const ang = Math.atan2(l.hy - l.y, l.hx - l.x);
-        const qa = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang);
-        mtx.compose(toThree(l.x, l.y, l.z + 5.7), qa, new THREE.Vector3(l.arm, 1, 1));
+        const qa = new Geo.Rotation().setFromAxisAngle(new Geo.Point(0, 1, 0), ang);
+        mtx.compose(toModel(l.x, l.y, l.z + 5.7), qa, new Geo.Point(l.arm, 1, 1));
         this.arms.setMatrixAt(a++, mtx);
       }
     });
@@ -222,9 +219,9 @@ export class TrafficLights {
     this.meshes = [this.poles, this.heads, this.arms, ...this.lamps];
     // Green lower pole sleeves visible in the March 2025 Rivera references.
     if (repeaters.length) {
-      const sleeves = new THREE.InstancedMesh(
-        new THREE.CylinderGeometry(0.091, 0.098, 2.45, 10).translate(0, 1.225, 0),
-        new THREE.MeshStandardMaterial({ color: 0x33713a, roughness: 0.64 }),
+      const sleeves = new Geo.Batch(
+        Geo.cylinder(0.091, 0.098, 2.45, 10).translate(0, 1.225, 0),
+        new Geo.Finish({ color: 0x33713a, roughness: 0.64 }),
         repeaters.length
       );
       repeaters.forEach((l, i) => sleeves.setMatrixAt(i, mtx.makeTranslation(l.x, l.z, -l.y)));
@@ -232,10 +229,10 @@ export class TrafficLights {
       this.meshes.push(sleeves);
     }
     this.colors = {
-      red: new THREE.Color(1, 0.12, 0.08),
-      yellow: new THREE.Color(1, 0.7, 0.05),
-      green: new THREE.Color(0x00ff62),
-      off: new THREE.Color(0x141918),
+      red: new Geo.Pigment(1, 0.12, 0.08),
+      yellow: new Geo.Pigment(1, 0.7, 0.05),
+      green: new Geo.Pigment(0x00ff62),
+      off: new Geo.Pigment(0x141918),
     };
     this.groups = new Map();
     for (const l of this.items) {
@@ -513,7 +510,7 @@ function lanePose(car, dt) {
   const p = pointAt(car.edge, Math.min(car.s, car.edge.length), car.forward);
   const pullIn =
     car.bus && car.boarding !== undefined
-      ? 1 - THREE.MathUtils.smoothstep(Math.abs(car.s - car.boarding), 1, 13)
+      ? 1 - Geo.scalar.smoothstep(Math.abs(car.s - car.boarding), 1, 13)
       : 0;
   const offset = car.bus ? 1.62 + 2.06 * pullIn : car.edge.lane;
   // A raw segment normal jumps at every polyline vertex. Use a centred
@@ -535,7 +532,7 @@ function lanePose(car, dt) {
   // opposite steering input on departure from the stop.
   let want = Math.atan2(p.dy, p.dx);
   if (car.bus && car.boarding !== undefined) {
-    const u = THREE.MathUtils.clamp((Math.abs(car.s - car.boarding) - 1) / 12, 0, 1);
+    const u = Geo.scalar.clamp((Math.abs(car.s - car.boarding) - 1) / 12, 0, 1);
     want += Math.atan((2.06 * 6 * u * (1 - u)) / 12) * Math.sign(car.s - car.boarding);
   }
   const previous = car.heading ?? want;
@@ -545,7 +542,16 @@ function lanePose(car, dt) {
 }
 
 export class Traffic {
-  constructor(network, models, lights, count, ground, stops = [], buses = count > 0) {
+  constructor(
+    network,
+    models,
+    lights,
+    count,
+    ground,
+    stops = [],
+    buses = count > 0,
+    FleetType = MovingFleet
+  ) {
     this.graph = buildGraph(network);
     this.gates = junctions(this.graph, lights);
     this.lights = lights;
@@ -570,7 +576,7 @@ export class Traffic {
     for (const name of names) {
       const mine = this.cars.filter((c) => c.model === name);
       if (!mine.length) continue;
-      const fleet = new MovingFleet(
+      const fleet = new FleetType(
         models[name],
         mine.map((_, k) => CAR_COLORS[(k * 3 + name.length) % CAR_COLORS.length])
       );
@@ -580,7 +586,7 @@ export class Traffic {
       });
       this.fleets.set(name, fleet);
     }
-    this.meshes = [...this.fleets.values()].flatMap((f) => f.meshes);
+    this.meshes = [...this.fleets.values()].flatMap((f) => f.meshes ?? []);
     for (const mesh of this.meshes) cullVehicleBatch(mesh);
     const service = buses && models.sedan?.glass && riveraService(this.graph, stops);
     if (service) {
@@ -710,7 +716,7 @@ export class Traffic {
       const walker = player?.parked && this.walker;
       const pedestrian = walker && playerAhead(car.body, walker);
       if (pedestrian) target = Math.min(target, followingLimit(pedestrian.gap, 0));
-      car.v += THREE.MathUtils.clamp(target - car.v, -6 * dt, 2.5 * dt);
+      car.v += Geo.scalar.clamp(target - car.v, -6 * dt, 2.5 * dt);
       // Last resort for a short cut-in: never step through an NPC bumper.
       // The player still uses the existing swept contact and impulse solver.
       if (dt > 0) car.v = Math.min(car.v, Math.max(0, clearance - 0.1) / dt);
@@ -756,7 +762,7 @@ export class Traffic {
         continue;
       }
       const pose = wheelPose(this.ground, x, y, car.heading, car.fleet.axles);
-      const steering = THREE.MathUtils.clamp(d, -0.39, 0.39);
+      const steering = Geo.scalar.clamp(d, -0.39, 0.39);
       car.fleet.setPose(
         car.slot,
         x,

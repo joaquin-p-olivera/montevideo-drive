@@ -232,7 +232,7 @@ export function drivingAudio(car, input, traffic) {
       !paused &&
       e.code === 'KeyH' &&
       !e.repeat &&
-      car.mesh.visible &&
+      (car.mesh?.visible ?? car.audible) &&
       !car.parked &&
       !e.target.closest('input,select')
     )

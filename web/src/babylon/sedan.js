@@ -1,6 +1,7 @@
-import * as T from 'three';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { paint } from './surface-data.js';
+import { transform, ringSurface, cylinder, cushion, segmentMatrix } from './primitives.js';
 import { CAR_TYPES } from '../carmodels.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // Cut the three signed joint fields in the GLB at zero. The resulting
 // polylines follow the curved door skins and terminate at wheel openings.
@@ -18,13 +19,16 @@ export function panelGaps(geometry) {
         const u = j.getComponent(a, channel),
           v = j.getComponent(b, channel);
         if (u < 0 === v < 0) continue;
+
         const blend = (attr) =>
-          new T.Vector3()
-            .fromBufferAttribute(attr, a)
-            .lerp(new T.Vector3().fromBufferAttribute(attr, b), u / (u - v));
-        hits.push(blend(p).addScaledVector(blend(n), 0.001));
+          Vector3.Lerp(
+            Vector3.FromArray(attr.array, a * 3),
+            Vector3.FromArray(attr.array, b * 3),
+            u / (u - v)
+          );
+        hits.push(blend(p).addInPlace(blend(n).scaleInPlace(0.001)));
       }
-      if (hits.length === 2 && hits[0].distanceToSquared(hits[1]) > 1e-10) segments.push(hits);
+      if (hits.length === 2 && Vector3.DistanceSquared(hits[0], hits[1]) > 1e-10) segments.push(hits);
     }
   }
   return segments;
@@ -37,16 +41,27 @@ export function sedan(model, add, m, moving = false, shape = 'sedan') {
   // selected body. Never rescale the chassis, seams, wheel centres or plate.
   const put = (kind, g, color) => {
     if (kind === 'cabin' && shape !== 'sedan') {
-      g.scale(size.L / 4.45, 1, size.W / 1.74).translate(van ? 0.34 : 0, size.belt - 0.93, 0);
+      transform(
+        g,
+        Matrix.Scaling(size.L / 4.45, 1, size.W / 1.74).setTranslationFromFloats(
+          van ? 0.34 : 0,
+          size.belt - 0.93,
+          0
+        )
+      );
     }
-    add(kind, g, m, new T.Color(color));
+    add(kind, g, m, paint(color));
   };
   const pad = (x, y, z, w, h, d, r, color, tilt = 0) =>
-    put('cabin', new RoundedBoxGeometry(w, h, d, 2, r).rotateZ(tilt).translate(x, y, z), color);
+    put(
+      'cabin',
+      transform(cushion(w, h, d, r), Matrix.RotationZ(tilt).setTranslationFromFloats(x, y, z)),
+      color
+    );
   const ring = (x, y, z, r, t, color, kind = 'alloy') =>
-    put(kind, new T.TorusGeometry(r, t, 6, 64).translate(x, y, z), color);
+    put(kind, transform(ringSurface(r, t, 6, 64), Matrix.Translation(x, y, z)), color);
   for (const [a, b] of panelGaps(model.paint)) {
-    put('seals', new T.TubeGeometry(new T.LineCurve3(a, b), 1, 0.0034, 5, false), 0x18232a);
+    put('seals', transform(cylinder(0.0034, 1, 5, false), segmentMatrix(a, b)), 0x18232a);
   }
   const [wheelbase, track] = model.axles,
     r = model.running.radius;
@@ -73,15 +88,20 @@ export function sedan(model, add, m, moving = false, shape = 'sedan') {
         const a = (i * 2 * Math.PI) / 5;
         put(
           'alloy',
-          new T.CylinderGeometry(0.007, 0.007, 0.009, 6)
-            .rotateX(Math.PI / 2)
-            .translate(x + Math.cos(a) * r * 0.137, r + Math.sin(a) * r * 0.137, oz + side * 0.103),
+          transform(
+            cylinder(0.007, 0.009, 6),
+            Matrix.RotationX(Math.PI / 2).setTranslationFromFloats(
+              x + Math.cos(a) * r * 0.137,
+              r + Math.sin(a) * r * 0.137,
+              oz + side * 0.103
+            )
+          ),
           0xb2b2b2
         );
       }
       put(
         'caliper',
-        new RoundedBoxGeometry(0.059, 0.155, 0.046, 2, 0.015).translate(x - 0.14, r, oz + side * 0.05),
+        transform(cushion(0.059, 0.155, 0.046, 0.015), Matrix.Translation(x - 0.14, r, oz + side * 0.05)),
         0x8c3024
       );
     }
@@ -93,9 +113,14 @@ export function sedan(model, add, m, moving = false, shape = 'sedan') {
       const a = (i * 2 * Math.PI) / 5;
       put(
         'hub',
-        new T.CylinderGeometry(0.007, 0.007, 0.009, 6)
-          .rotateX(Math.PI / 2)
-          .translate(Math.cos(a) * r * 0.137, Math.sin(a) * r * 0.137, 0.103),
+        transform(
+          cylinder(0.007, 0.009, 6),
+          Matrix.RotationX(Math.PI / 2).setTranslationFromFloats(
+            Math.cos(a) * r * 0.137,
+            Math.sin(a) * r * 0.137,
+            0.103
+          )
+        ),
         0xb2b2b2
       );
     }
@@ -106,10 +131,12 @@ export function sedan(model, add, m, moving = false, shape = 'sedan') {
   if (!van) pad(-1.32, 0.912, 0, 0.8, 0.071, 1.422, 0.023, 0x222324);
   put(
     'cabin',
-    new T.TorusGeometry(0.163, 0.019, 8, 32)
-      .rotateY(Math.PI / 2)
-      .rotateZ(-0.43)
-      .translate(0.503, 0.902, -0.382),
+    transform(
+      ringSurface(0.163, 0.019, 8, 32),
+      Matrix.RotationY(Math.PI / 2)
+        .multiply(Matrix.RotationZ(-0.43))
+        .setTranslationFromFloats(0.503, 0.902, -0.382)
+    ),
     0x18191a
   );
   pad(0.507, 0.9, -0.382, 0.084, 0.114, 0.18, 0.038, 0x262725);

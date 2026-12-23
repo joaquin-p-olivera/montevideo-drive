@@ -14,7 +14,7 @@ El mapa se genera con `npm run build` en `web/` y se actualiza al publicar `main
 
 ```
 pipeline/   Python: descarga y procesa los datos → genera los assets que usa la web
-web/        JavaScript + three.js: el visor/juego que corre en el navegador
+web/        JavaScript + Babylon.js para el juego en el navegador
 archive/    Intentos anteriores (render en Blender, proyecto en Unreal Engine 5), solo como referencia
 data/       (ignorada por git) entradas descargadas y archivos intermedios
 ```
@@ -60,28 +60,23 @@ ROOFER_BIN=/ruta/a/roofer python3 run_all.py
 
 Coordenadas: EPSG:5382 (SIRGAS-ROU98 / UTM 21S); los assets usan metros locales (x este, y norte, z arriba) con origen en el centro del área. Configuración en `pipeline/config.py` (`MVD_DATA_DIR` cambia la carpeta de datos).
 
-## Visor web (three.js)
+## Juego web con Babylon.js
 
 ```bash
 cd web
-npm install
-npm run build      # genera public/app.js
-npm run serve      # http://localhost:8765
+npm ci
+npm run build:pages
+npm run serve
 ```
 
-Cada push a `main` que toque `web/` se publica solo en GitHub Pages (`.github/workflows/pages.yml`).
+Abrí [el juego local](http://localhost:8765/play.html). Usa WebGPU cuando está disponible y vuelve a intentar con Babylon sobre WebGL 2 si falla el arranque. Para probar esa ruta directamente, abrí [WebGL 2](http://localhost:8765/play.html?renderer=webgl). Usá WASD para moverte, C para cambiar de cámara, F para subir o bajar y Esc para configurar el juego.
 
-- `src/data.js`: carga y decodifica los assets; consultas de altura del terreno y edificios.
-- `src/world.js`: terreno, edificios con fachadas procedurales, calles, mar, alrededores y nubes.
-- `src/props.js`: árboles, luminarias, autos estacionados, contenedores y paradas (instanciados).
-- `src/cars.js`: modelos de autos (Kenney Car Kit, CC0) instanciados por partes.
-- `src/traffic.js`: tránsito liviano sobre la red de calles real y semáforos que los autos respetan.
-- `src/pedestrians.js`: peatones que caminan por las veredas reales (`?people=N` cambia la cantidad).
-- `src/player.js`: controles de dron y de auto, con colisiones.
-- `src/main.js`: render, cielo, hora del día, día/noche, interfaz y minimapa.
-- `tools/screenshots.py`: capturas automáticas en un navegador sin pantalla (Playwright), para probar cambios.
+- `src/babylon/game.js` conecta los controles, el audio, la partida y la presentación. `src/babylon/engine.js` gestiona ambos motores gráficos de Babylon.
+- `src/babylon/district.js` reúne el terreno, los edificios, la vegetación y el mobiliario. `src/babylon/vehicle-streams.js` prepara los vehículos a partir de modelos GLB.
+- `src/centro/viewer.js` permite revisar lotes de Centro en Babylon sin modificar los datos de origen.
+- `node tools/babylon/bundle-report.mjs` mide el paquete de producción y falla si se vuelve a incorporar el motor retirado, incluso por una dependencia indirecta.
 
-Controles: arrastrar para mirar, WASD para moverse, C cambia entre dron y auto, N día/noche, clic en el minimapa para ir a un lugar.
+GitHub Pages arma el sitio en un directorio separado. Tanto `npm run build` como `npm run build:pages` generan la misma versión. El juego y los laboratorios de Rivera, viabilidad, corredor y Centro usan Babylon. La selección entre WebGPU y WebGL 2 cambia la API gráfica. Para reproducir las capturas locales, ejecutá `npm run screenshots` desde `web/` con Playwright, Chromium y Pillow instalados.
 
 ## Estado
 

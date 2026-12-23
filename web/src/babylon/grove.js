@@ -1,6 +1,6 @@
 import { Color3, Mesh, PBRMaterial, VertexData } from '@babylonjs/core';
 import { Vector3 } from '@babylonjs/core';
-import { buildPalms } from '../palms.js';
+import { palmInstances } from '../palm-instances.js';
 
 // Extend the low bifurcations in props.trunkGeometry to the outer sprays:
 // one shared tapered mesh for the entire set of near stems. Positions are
@@ -284,7 +284,7 @@ export function grove(scene, pilot, texture) {
   for (const src of pilot.instances) {
     if (src.name.startsWith('tree-') && src.count) add(src, src.userData.instanceLOD.near);
   }
-  for (const src of buildPalms(pilot.palms)) {
+  for (const src of palmInstances(pilot.palms)) {
     add(src);
     if (src.name === 'palm-crowns') {
       add(src, false);

@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as Geo from './geometry/index.js';
 
 // Short paired leaves on a woody shoot. Vertex colours darken towards
 // the join with the clipped surface. No alpha blending or extra shadows.
@@ -23,9 +23,9 @@ function shoot() {
     triangle(root, edge(0.021), tip, c);
     triangle(root, tip, edge(-0.021), c);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const g = new Geo.Streams();
+  g.setAttribute('position', new Geo.Floats(positions, 3));
+  g.setAttribute('color', new Geo.Floats(colors, 3));
   g.computeVertexNormals();
   return g;
 }
@@ -49,9 +49,7 @@ export function hedgeSprays(segments) {
       // Vary height independently to respect the gate and lateral margins.
       const growth = 0.5 + 0.5 * Math.sin(x * 2.9 - y * 3.8 + 0.45 * Math.cos(phase));
       const size = 0.72 + 0.15 * growth + 0.12 * Math.cos(phase * 3);
-      const m = new THREE.Matrix4()
-        .makeRotationY(phase)
-        .scale(new THREE.Vector3(size, 0.72 + 0.58 * growth, size));
+      const m = new Geo.Pose().makeRotationY(phase).scale(new Geo.Point(size, 0.72 + 0.58 * growth, size));
       m.setPosition(
         x - (dy * off) / len,
         za + (zb - za) * t + top - 0.058 + 0.019 * Math.sin(phase * 7),
@@ -61,11 +59,11 @@ export function hedgeSprays(segments) {
     }
   }
   if (!matrices.length) return [];
-  const mesh = new THREE.InstancedMesh(
+  const mesh = new Geo.Batch(
     shoot(),
-    new THREE.MeshStandardMaterial({
+    new Geo.Finish({
       vertexColors: true,
-      side: THREE.DoubleSide,
+      side: Geo.doubleSide,
       roughness: 0.92,
     }),
     matrices.length

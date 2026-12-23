@@ -30,7 +30,7 @@ test('navigation keeps identity, a parked car, and the real route origin in dron
   assert.equal(state.car.pos.x, 40);
 });
 
-test('independent WebGPU ledger round-trips validated trips without touching Three.js or test mode', () => {
+test('independent WebGPU ledger round-trips validated trips without touching the renderer.js or test mode', () => {
   const memory = new Map([['montevideo-drive:game:v1', 'stable']]);
   const storage = () => ({ getItem: (k) => memory.get(k), setItem: (k, v) => memory.set(k, v) });
   const params = new URLSearchParams();

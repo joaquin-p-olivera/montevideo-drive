@@ -1,10 +1,8 @@
+import * as Geo from './geometry/index.js';
 // Procedural car bodies modelled on the usual Montevideo fleet (small hatchbacks and sedans, compact SUVs,
 // pickups, small vans): a lofted, rounded body with tumblehome, glazing, pillars, bumpers, lights, plates,
 // mirrors and wheels with rims. Paint is tinted per instance independently of glass, lamps and trim.
 // Cars face +X, sit on y = 0, z is the lateral axis.
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // L length, W width, H height, wb wheelbase, r wheel radius, sill (body bottom), belt (window line),
 // cab [rear, front] of the roof in units of L/2,
@@ -96,20 +94,20 @@ function part(geometry, color) {
   g.deleteAttribute('uv');
   const data = new Float32Array(g.attributes.position.count * 3);
   for (let i = 0; i < data.length; i += 3) data.set(color, i);
-  g.setAttribute('color', new THREE.BufferAttribute(data, 3));
+  g.setAttribute('color', new Geo.Attribute(data, 3));
   return g;
 }
 
 function box(w, h, d, x, y, z, color = BLACK) {
-  return part(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
+  return part(Geo.box(w, h, d).translate(x, y, z), color);
 }
 
 // Join two profiles sampled in the same order. Flip the winding on the
 // opposite flank, keeping smooth normals inside each stamped panel.
 function strip(first, second, flip, color = WHITE) {
-  const g = new THREE.BufferGeometry(),
+  const g = new Geo.Streams(),
     idx = [];
-  g.setAttribute('position', new THREE.Float32BufferAttribute([...first, ...second].flat(), 3));
+  g.setAttribute('position', new Geo.Floats([...first, ...second].flat(), 3));
   for (let i = 0, n = first.length; i < n - 1; i++) idx.push(i, i + 1, i + n, i + n, i + 1, i + n + 1);
   g.setIndex(flip ? idx.reverse() : idx);
   g.computeVertexNormals();
@@ -135,19 +133,19 @@ function rubberCoordinates(geometry, parts) {
     }
     offset += 3 * p.count;
   }
-  geometry.setAttribute('rubberCoord', new THREE.BufferAttribute(data, 3, true));
+  geometry.setAttribute('rubberCoord', new Geo.Attribute(data, 3, true));
 }
 
 function wheel(body, x, z, r, side, near) {
   const disc = (radius, width, offset, color, segments = near ? 28 : 8) => {
     // Only the exposed face of a rotor or hub is visible behind the rim.
     if (width <= 0.014) {
-      const face = new THREE.CircleGeometry(radius, segments);
+      const face = Geo.disc(radius, segments);
       if (side < 0) face.rotateY(Math.PI);
       body.push(part(face.translate(x, r, z + side * (offset + width / 2)), color));
       return;
     }
-    const g = new THREE.CylinderGeometry(radius, radius, width, segments).rotateX(Math.PI / 2);
+    const g = Geo.cylinder(radius, radius, width, segments).rotateX(Math.PI / 2);
     body.push(part(g.translate(x, r, z + side * offset), color));
   };
   if (near) {
@@ -168,8 +166,8 @@ function wheel(body, x, z, r, side, near) {
       [0.81, 0.123],
       [0.58, 0.106],
     ];
-    const rubber = new THREE.LatheGeometry(
-      profile.map(([f, d]) => new THREE.Vector2(r * f, d)),
+    const rubber = Geo.lathe(
+      profile.map(([f, d]) => new Geo.UV(r * f, d)),
       20
     );
     rubber.rotateX((side * Math.PI) / 2).translate(x, r, z);
@@ -191,7 +189,7 @@ function wheel(body, x, z, r, side, near) {
   const face = z + side * 0.119;
   for (let i = 0; i < 5; i++) {
     const a = (i * 2 * Math.PI) / 5;
-    const lug = new THREE.CylinderGeometry(0.009, 0.009, 0.008, 6).rotateX(Math.PI / 2);
+    const lug = Geo.cylinder(0.009, 0.009, 0.008, 6).rotateX(Math.PI / 2);
     body.push(
       part(lug.translate(x + r * 0.14 * Math.cos(a), r + r * 0.14 * Math.sin(a), z + side * 0.138), SILVER)
     );
@@ -200,17 +198,17 @@ function wheel(body, x, z, r, side, near) {
     [0.64, 0.037, SILVER],
     [0.746, 0.009, [0.032, 0.031, 0.03]],
   ]) {
-    body.push(part(new THREE.TorusGeometry(r * radius, r * tube, 4, 24).translate(x, r, face), color));
+    body.push(part(Geo.hoop(r * radius, r * tube, 4, 24).translate(x, r, face), color));
   }
   const spokes = r > 0.33 ? 6 : 5;
   for (let i = 0; i < spokes; i++) {
     const a = (i * 2 * Math.PI) / spokes;
     for (const split of [-1, 1]) {
-      const spoke = new THREE.BoxGeometry(r * 0.064, r * 0.43, 0.019).rotateZ(split * 0.235);
+      const spoke = Geo.box(r * 0.064, r * 0.43, 0.019).rotateZ(split * 0.235);
       spoke.translate(split * 0.031, r * 0.425, 0).rotateZ(a);
       body.push(part(spoke.translate(x, r, face + side * 0.009), SILVER));
     }
-    const spoke = new THREE.BoxGeometry(r * 0.137, r * 0.21, 0.029).translate(0, r * 0.21, 0);
+    const spoke = Geo.box(r * 0.137, r * 0.21, 0.029).translate(0, r * 0.21, 0);
     body.push(part(spoke.rotateZ(a).translate(x, r, face), SILVER));
   }
   disc(r * 0.18, 0.029, 0.12, SILVER, 12);
@@ -276,9 +274,9 @@ function fascia({ t, type, l, width, shoulder, low, body, front, rear, plate, pa
     // Each inset is a convex polygon ordered across local Z then up.
     // Front/back use opposite winding, including on mirrored lights.
     function inset(target, outline, depth, color, side = 1) {
-      const g = new THREE.BufferGeometry();
+      const g = new Geo.Streams();
       const points = outline.flatMap(([z, y]) => [at(depth), y, z * side]);
-      g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+      g.setAttribute('position', new Geo.Floats(points, 3));
       const idx = [];
       for (let i = 2; i < outline.length; i++) idx.push(0, i - 1, i);
       g.setIndex(side === s ? idx.reverse() : idx);
@@ -380,7 +378,7 @@ function fascia({ t, type, l, width, shoulder, low, body, front, rear, plate, pa
       const badge = (r, d, c) =>
         body.push(
           part(
-            new THREE.CircleGeometry(r, 16)
+            Geo.disc(r, 16)
               .scale(1, 0.66, 1)
               .rotateY(-Math.PI / 2)
               .translate(at(d), h - 0.095, 0),
@@ -422,7 +420,9 @@ function fascia({ t, type, l, width, shoulder, low, body, front, rear, plate, pa
     const plateY = low + (nose ? 0.216 : 0.178);
     body.push(box(0.039, 0.158, 0.55, at(0.077), plateY, 0, TRIM));
     plate.push(
-      new THREE.PlaneGeometry(0.514, 0.122).rotateY((s * Math.PI) / 2).translate(at(0.098), plateY, 0)
+      Geo.quad(0.514, 0.122)
+        .rotateY((s * Math.PI) / 2)
+        .translate(at(0.098), plateY, 0)
     );
     for (const side of [-1, 1]) {
       const z0 = nose ? aperture + 0.022 : w * 0.5,
@@ -451,7 +451,7 @@ function fascia({ t, type, l, width, shoulder, low, body, front, rear, plate, pa
           ]) {
             // The lens backing conceals the back and sides of the three
             // concentric optical elements. Keep the exposed face only.
-            const disc = new THREE.CircleGeometry(radius * scale, 16).rotateY(Math.PI / 2);
+            const disc = Geo.disc(radius * scale, 16).rotateY(Math.PI / 2);
             (scale < 0.7 ? front : body).push(
               part(disc.translate(at(depth + 0.004), h - 0.088, side * z), tint)
             );
@@ -676,8 +676,8 @@ export function buildCarModel(type, near = true, detail = false) {
           if (row && j) indices.push(k - cols - 1, k - cols, k, k - cols - 1, k, k - 1);
         }
       });
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      const g = new Geo.Streams();
+      g.setAttribute('position', new Geo.Floats(positions, 3));
       g.setIndex(s < 0 ? indices.reverse() : indices);
       g.computeVertexNormals();
       const skin = part(g, WHITE);
@@ -820,9 +820,7 @@ export function buildCarModel(type, near = true, detail = false) {
     }
     const mirrorX = windshield - 0.24;
     body.push(box(0.14, 0.055, 0.17, mirrorX, belt + 0.045, s * w, TRIM));
-    const housing = near
-      ? new RoundedBoxGeometry(0.146, 0.115, 0.21, 1, 0.042)
-      : new THREE.BoxGeometry(0.146, 0.115, 0.21);
+    const housing = near ? Geo.bevel(0.146, 0.115, 0.21, 1, 0.042) : Geo.box(0.146, 0.115, 0.21);
     paint.push(part(housing.translate(mirrorX, belt + 0.09, s * (w + 0.098)), WHITE));
     if (near) {
       body.push(box(0.012, 0.089, 0.177, mirrorX - 0.073, belt + 0.09, s * (w + 0.098), TRIM));
@@ -854,7 +852,7 @@ export function buildCarModel(type, near = true, detail = false) {
     const xs = stations.filter((x) => x >= a && x <= b);
     // Share normals across profile stations so clearcoat highlights flow
     // along the hood, while preserving the seams at the windscreen.
-    const g = new THREE.BufferGeometry(),
+    const g = new Geo.Streams(),
       triangles = [];
     // Form the two bonnet ridges in the shell itself. They taper to
     // zero at the grille and cowl so both ends share the deck profile.
@@ -871,7 +869,7 @@ export function buildCarModel(type, near = true, detail = false) {
         return [x, shoulder(x) + rise + (z === u ? rib : 0), q * (width(x) - 0.046)];
       });
     }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(xs.map(contour).flat(2), 3));
+    g.setAttribute('position', new Geo.Floats(xs.map(contour).flat(2), 3));
     for (let i = 1; i < xs.length; i++)
       for (let j = 0; j < cols - 1; j++) {
         const v = (i - 1) * cols + j;
@@ -927,13 +925,17 @@ export function buildCarModel(type, near = true, detail = false) {
     const [x, y] = rearAt(0.244)[2];
     body.push(
       part(
-        new THREE.CylinderGeometry(0.035, 0.035, 0.077, 10).rotateZ(Math.PI / 2).translate(x - 0.042, y, 0),
+        Geo.cylinder(0.035, 0.035, 0.077, 10)
+          .rotateZ(Math.PI / 2)
+          .translate(x - 0.042, y, 0),
         TRIM
       )
     );
     body.push(
       part(
-        new THREE.BoxGeometry(0.023, 0.029, 0.36).rotateX(-0.106).translate(x - 0.076, y + 0.019, 0.17),
+        Geo.box(0.023, 0.029, 0.36)
+          .rotateX(-0.106)
+          .translate(x - 0.076, y + 0.019, 0.17),
         BLACK
       )
     );
@@ -989,14 +991,14 @@ export function buildCarModel(type, near = true, detail = false) {
         return [x + 0.034 * crown, y + 0.019 * crown, z];
       })
     );
-    const g = new THREE.BufferGeometry(),
+    const g = new Geo.Streams(),
       indices = [];
     for (let i = 0; i < 4; i++)
       for (let j = 0; j < 4; j++) {
         const k = i * 5 + j;
         indices.push(k, k + 1, k + 5, k + 5, k + 1, k + 6);
       }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(rows.flat(2), 3));
+    g.setAttribute('position', new Geo.Floats(rows.flat(2), 3));
     g.setIndex(indices);
     g.computeVertexNormals();
     glass.push(part(g, WHITE));
@@ -1007,13 +1009,11 @@ export function buildCarModel(type, near = true, detail = false) {
     for (const side of [-1, 1]) {
       const end = wind(0.83)[2 + side],
         mid = wind(0.89)[2];
-      const a = new THREE.Vector3(...mid).lerp(new THREE.Vector3(...end), 0.09);
-      const b = new THREE.Vector3(...end);
+      const a = new Geo.Point(...mid).lerp(new Geo.Point(...end), 0.09);
+      const b = new Geo.Point(...end);
       const axis = b.clone().sub(a);
-      const blade = new THREE.BoxGeometry(0.018, 0.014, axis.length());
-      blade.applyQuaternion(
-        new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis.normalize())
-      );
+      const blade = Geo.box(0.018, 0.014, axis.length());
+      blade.applyQuaternion(new Geo.Rotation().setFromUnitVectors(new Geo.Point(0, 0, 1), axis.normalize()));
       const center = a.lerp(b, 0.5);
       body.push(part(blade.translate(center.x + 0.018, center.y + 0.018, center.z), BLACK));
     }
@@ -1025,7 +1025,12 @@ export function buildCarModel(type, near = true, detail = false) {
     // Far lamps and trim only need their exposed faces. Place each
     // plane at the original box face before wrapping the corners.
     const face = (s, x, y, z, width, height, color) =>
-      part(new THREE.PlaneGeometry(width, height).rotateY((s * Math.PI) / 2).translate(x, y, z), color);
+      part(
+        Geo.quad(width, height)
+          .rotateY((s * Math.PI) / 2)
+          .translate(x, y, z),
+        color
+      );
     for (const s of [-1, 1]) {
       const x = s * l,
         h = shoulder(x);
@@ -1034,7 +1039,7 @@ export function buildCarModel(type, near = true, detail = false) {
       paint.push(box(0.083, 0.052, t.W * 0.855, x, low + 0.097, 0, WHITE));
       body.push(face(s, x + s * 0.045, low + 0.194, 0, 0.55, 0.166, BLACK));
       plate.push(
-        new THREE.PlaneGeometry(0.514, 0.122)
+        Geo.quad(0.514, 0.122)
           .rotateY((s * Math.PI) / 2)
           .translate(x + s * 0.048, low + 0.194, 0)
       );
@@ -1060,15 +1065,15 @@ export function buildCarModel(type, near = true, detail = false) {
   if (near) {
     const rolling = [];
     wheel(rolling, 0, 0, t.r, 1, true);
-    const tyre = mergeGeometries(rolling).translate(0, -t.r, 0);
+    const tyre = Geo.combine(rolling).translate(0, -t.r, 0);
     rubberCoordinates(tyre, rolling);
-    const chassis = mergeGeometries(body);
+    const chassis = Geo.combine(body);
     roundCorners(chassis, t);
     Object.defineProperty(result, 'running', { value: { wheel: tyre, chassis, radius: t.r } });
   }
   body.push(...fixedWheels);
   for (const [name, parts] of Object.entries({ paint, glass, body, front, rear, plate }))
-    result[name] = mergeGeometries(parts);
+    result[name] = Geo.combine(parts);
   if (near) rubberCoordinates(result.body, body);
   // Signed metric distances interpolate across the original curved skin.
   // Only the door panels carry seams. Give the hood and distant LOD a
@@ -1087,13 +1092,13 @@ export function buildCarModel(type, near = true, detail = false) {
       }
     start += p.count;
   }
-  result.paint.setAttribute('doorJoints', new THREE.BufferAttribute(joints, 3));
+  result.paint.setAttribute('doorJoints', new Geo.Attribute(joints, 3));
   // Tint the top third of the glass more strongly, using the actual
   // belt and roof of each model. Preserve the neutral mirror glass.
   const panes = result.glass.attributes;
   for (let i = 0; i < panes.position.count; i++) {
     if (Math.abs(panes.position.getZ(i)) > w) continue;
-    const f = THREE.MathUtils.smoothstep(panes.position.getY(i), belt, t.H);
+    const f = Geo.scalar.smoothstep(panes.position.getY(i), belt, t.H);
     panes.color.setXYZ(i, 0.95 - 0.5 * f, 1 - 0.39 * f, 1 - 0.32 * f);
   }
   for (const geometry of Object.values(result)) roundCorners(geometry, t);
@@ -1111,11 +1116,11 @@ function carAxles(t) {
 
 export function carContact(t) {
   const axles = carAxles(t);
-  const contact = new THREE.PlaneGeometry(t.L * 1.12, t.W * 1.28)
+  const contact = Geo.quad(t.L * 1.12, t.W * 1.28)
     .rotateX(-Math.PI / 2)
     .translate(0, 0.018, 0);
   const patch = new Float32Array(contact.attributes.position.count * 2);
   for (let i = 0; i < patch.length; i += 2) patch.set(axles, i);
-  contact.setAttribute('tyreCenter', new THREE.BufferAttribute(patch, 2));
+  contact.setAttribute('tyreCenter', new Geo.Attribute(patch, 2));
   return { contact, axles };
 }

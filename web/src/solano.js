@@ -1,3 +1,4 @@
+import * as Geo from './geometry/index.js';
 import { Joinery } from './joinery.js';
 import { moreAccess, devoto, northReturn } from './more-access.js';
 import { cornerBalconies, moreFront, moreReturn } from './more-buceo.js';
@@ -22,9 +23,6 @@ import { shopGlass } from './shop-glass.js';
 // Surveyed street elevations. Coordinates are metres along Verdi -> Rivera (s)
 // and to the right of that axis (t). See pipeline/solano.md for evidence.
 import { shopSigns } from './solano-signs.js';
-import { staticSky } from './baked-sky.js';
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const origin = [-33.72234, 116.12997];
 const north = [-0.59271852, 0.80540968];
@@ -606,9 +604,9 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
         finish = color === steel ? METAL : wall ? PLASTER : 0;
       }
       if (!tilt) joinery.front(u, bottom, depth + d / 2, w, h, color, finish);
-      const matrix = new THREE.Matrix4().makeRotationY(angle);
-      if (tilt) matrix.multiply(new THREE.Matrix4().makeRotationZ(tilt));
-      matrix.scale(new THREE.Vector3(w, h, d));
+      const matrix = new Geo.Pose().makeRotationY(angle);
+      if (tilt) matrix.multiply(new Geo.Pose().makeRotationZ(tilt));
+      matrix.scale(new Geo.Point(w, h, d));
       // A roof-following wall has vertical ends. Its horizontal span
       // remains the measured chord in plan, even on a steep gable.
       if (rise) matrix.elements[1] = rise;
@@ -720,10 +718,10 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
   const arrascaeta = coast.map((row) => row[0]);
   if (segments.some(([id, s]) => id === 597 && s === 196.32)) pavePassage(city);
   function batch(items, material, geometry) {
-    const mesh = new THREE.InstancedMesh(geometry, material, items.length);
+    const mesh = new Geo.Batch(geometry, material, items.length);
     items.forEach(([matrix, color], i) => {
       mesh.setMatrixAt(i, matrix);
-      mesh.setColorAt(i, new THREE.Color(color));
+      mesh.setColorAt(i, new Geo.Pigment(color));
     });
     if (auditOwners)
       auditOwners.set(
@@ -742,44 +740,22 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
   if (profiles.length) {
     // Below one pixel at street distance. Keep these out of the block
     // reflection capture, where the original dark reveal already suffices.
-    const aluminum = new THREE.MeshStandardMaterial({ roughness: 0.41, metalness: 0.38 });
+    const aluminum = new Geo.Finish({ roughness: 0.41, metalness: 0.38 });
     aluminum.defines.USE_UV = '';
-    aluminum.onBeforeCompile = (shader) => {
-      // Each face spans the unit UV square. At grazing angles the top of
-      // a sill can cover a fraction of a pixel. Filter just its highlight.
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          '#include <roughnessmap_fragment>',
-          `
-        #include <roughnessmap_fragment>
-        vec2 footprint = fwidth(vUv);
-        float span = max(footprint.x,footprint.y);
-        float coverage = .65 / max(.65,span);
-        roughnessFactor = mix(.78,roughnessFactor,coverage);
-      `
-        )
-        .replace(
-          '#include <lights_fragment_end>',
-          `
-        #include <lights_fragment_end>
-        reflectedLight.indirectSpecular *= coverage;
-        reflectedLight.directSpecular *= coverage;
-      `
-        );
-    };
-    batch(profiles, aluminum, new THREE.BoxGeometry());
+
+    batch(profiles, aluminum, Geo.box());
     const trim = details.at(-1);
     trim.name = 'Solano window profiles';
     trim.userData.instanceLOD = { near: true, distance: 78 };
   }
   if (columns.length) {
-    const geo = new THREE.CylinderGeometry(0.5, 0.5, 1, 20);
+    const geo = Geo.cylinder(0.5, 0.5, 1, 20);
     // Wrap a two-metre concrete sample without stretching up the shaft.
     const uv = geo.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.88 * uv.getX(i), 2.66 * uv.getY(i));
     batch(
       columns,
-      new THREE.MeshStandardMaterial({
+      new Geo.Finish({
         map: loadTiled('gravel_concrete_diff'),
         roughness: 0.91,
       }),
@@ -789,45 +765,38 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
   }
   if (rails.length) {
     const bars = [];
-    for (let i = 0; i < 5; i++)
-      bars.push(new THREE.BoxGeometry(1, 0.03, 0.6).translate(0, 0.47 - i * 0.2, 0));
-    for (let i = 0; i < 4; i++)
-      bars.push(new THREE.BoxGeometry(0.008, 1, 1).translate((i / 3 - 0.5) * 0.99, 0, 0));
-    batch(rails, new THREE.MeshStandardMaterial({ roughness: 0.46, metalness: 0.35 }), mergeGeometries(bars));
+    for (let i = 0; i < 5; i++) bars.push(Geo.box(1, 0.03, 0.6).translate(0, 0.47 - i * 0.2, 0));
+    for (let i = 0; i < 4; i++) bars.push(Geo.box(0.008, 1, 1).translate((i / 3 - 0.5) * 0.99, 0, 0));
+    batch(rails, new Geo.Finish({ roughness: 0.46, metalness: 0.35 }), Geo.combine(bars));
   }
   if (grilles.length) {
     // One reusable open grille. Scale the frame as a whole at each gate.
-    const bars = [new THREE.BoxGeometry(1, 0.072, 1).translate(0, 0.34, 0)];
-    for (let i = 0; i < 24; i++)
-      bars.push(new THREE.BoxGeometry(0.006, 1, 0.64).translate((i + 0.5) / 24 - 0.5, 0, 0));
-    batch(
-      grilles,
-      new THREE.MeshStandardMaterial({ roughness: 0.46, metalness: 0.35 }),
-      mergeGeometries(bars)
-    );
+    const bars = [Geo.box(1, 0.072, 1).translate(0, 0.34, 0)];
+    for (let i = 0; i < 24; i++) bars.push(Geo.box(0.006, 1, 0.64).translate((i + 0.5) / 24 - 0.5, 0, 0));
+    batch(grilles, new Geo.Finish({ roughness: 0.46, metalness: 0.35 }), Geo.combine(bars));
   }
   if (boxes.length) {
-    const geo = new THREE.BoxGeometry();
+    const geo = Geo.box();
     const data = new Float32Array(boxes.length * 3);
     boxes.forEach((item, i) => data.set(item.slice(2, 5), i * 3));
-    geo.setAttribute('finishData', new THREE.InstancedBufferAttribute(data, 3));
+    geo.setAttribute('finishData', new Geo.InstanceData(data, 3));
     const shelter = new Float32Array(boxes.length * 4);
     boxes.forEach(({ shelter: span }, i) => {
       if (span) shelter.set(span, i * 4);
     });
-    geo.setAttribute('shelter', new THREE.InstancedBufferAttribute(shelter, 4));
+    geo.setAttribute('shelter', new Geo.Attribute(shelter, 4));
     const finish = exteriorMaterial();
     finish.defines = { ...finish.defines, STREET_SHELTER: 1 };
-    staticSky(finish, city, true);
+
     batch(boxes, finish, geo);
   }
   if (panes.length) {
     // Share the simulator's sky environment. Recessed glass is darker near
     // the lintel and sill, where the opening admits less diffuse light.
-    const geo = new THREE.BoxGeometry();
+    const geo = Geo.box();
     // Exposed balcony panes receive sky light all the way to the rail.
     const exposed = Float32Array.from(panes, ([, color]) => Number(color === railingGlass));
-    geo.setAttribute('exposedGlass', new THREE.InstancedBufferAttribute(exposed, 1));
+    geo.setAttribute('exposedGlass', new Geo.Attribute(exposed, 1));
     // Stable occupancy for upper-floor windows. Railings, ground-level
     // entrances, retail glass and the opaque backing never emit this light.
     const rooms = Float32Array.from(panes, ([m, color, bottom]) => {
@@ -837,69 +806,13 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
       const level = seed - Math.floor(seed);
       return level > 0.62 ? level : 0;
     });
-    geo.setAttribute('roomLight', new THREE.InstancedBufferAttribute(rooms, 1));
-    const material = new THREE.MeshStandardMaterial({
+    geo.setAttribute('roomLight', new Geo.Attribute(rooms, 1));
+    const material = new Geo.Finish({
       roughness: 0.14,
       metalness: 0.32,
       envMapIntensity: 1.1,
     });
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.paneNight = night;
-      const varyings = 'varying float paneGlow; varying vec2 paneEdge; varying vec3 paneSpan;\n';
-      shader.vertexShader =
-        varyings +
-        'attribute float exposedGlass, roomLight;\n' +
-        shader.vertexShader.replace(
-          '#include <color_vertex>',
-          `
-          #include <color_vertex>
-          vec2 span = vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
-          paneGlow = roomLight;
-          paneSpan = vec3(span,exposedGlass);
-          paneEdge.xy = position.xy;
 
-        `
-        );
-      shader.fragmentShader =
-        'uniform float paneNight;\n' +
-        varyings +
-        shader.fragmentShader
-          .replace(
-            '#include <color_fragment>',
-            `
-        #include <color_fragment>
-        // Same seven linear-light stops as the old six-row pane. The
-        // local coordinate also interpolates along the two narrow sides.
-        float row=clamp((paneEdge.y+.5)*6.,0.,6.);
-        vec4 a=clamp(row-vec4(0.,1.,2.,3.),0.,1.);
-        vec2 b=clamp(row-vec2(4.,5.),0.,1.);
-        float shade=.17+dot(a,vec4(.22,.14,.13,.18))-dot(b,vec2(.17,.47));
-        diffuseColor.rgb*=mix(shade,.68+.18*paneEdge.y,paneSpan.z);
-      `
-          )
-          .replace(
-            '#include <opaque_fragment>',
-            `
-        // Keep the reflected block visible through the centre. Dust and
-        // reduced sky visibility collect at the lower seal and jambs.
-        vec2 clearance = (.5-abs(paneEdge))*paneSpan.xy;
-        float jamb = smoothstep(0.,.085,clearance.x);
-        float head = smoothstep(0.,.36,(.5-paneEdge.y)*paneSpan.y);
-        float dirt = 1.-smoothstep(.0,.085,(paneEdge.y+.5)*paneSpan.y);
-        float exposed = paneSpan.z;
-        if(paneNight*paneGlow>.001){
-          float veil=.88+.12*cos(29.*paneEdge.x+paneGlow*57.);
-          vec3 tint=mix(vec3(1.,.59,.28),vec3(.83,.89,1.),step(.92,paneGlow));
-          outgoingLight+=tint*(paneGlow-.51)*paneNight*veil*(.8+.48*paneEdge.y);
-        }
-        outgoingLight *= mix((.56+.44*jamb)*(.48+.52*head),.83+.17*jamb,exposed);
-        outgoingLight = mix(outgoingLight,vec3(.097,.085,.069),.26*dirt);
-        outgoingLight = mix(outgoingLight,vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),.29);
-        #include <opaque_fragment>
-      `
-          );
-    };
-    staticSky(material, city, true);
     batch(panes, material, geo);
   }
   return details;
@@ -1518,7 +1431,7 @@ function seafront(box, bay, w) {
 }
 
 // Round Grido sign on a short arm at the corner end of the Rivera facade, faces along the street.
-function gridoDisc(row, ground, night) {
+function gridoDisc(row) {
   const [, s, t, end, offset, , , side, , base] = row;
   const [x0, y0] = point(s, t),
     [x1, y1] = point(end, offset);
@@ -1549,32 +1462,24 @@ function gridoDisc(row, ground, night) {
   g.beginPath();
   g.ellipse(108, 196, 15, 10, -0.5, 0, Math.PI * 2);
   g.fill();
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  const face = new THREE.MeshStandardMaterial({ map, roughness: 0.4 });
-  face.onBeforeCompile = (shader) => {
-    shader.uniforms.shopNight = night;
-    shader.fragmentShader =
-      'uniform float shopNight;\n' +
-      shader.fragmentShader.replace(
-        '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * shopNight * .7;'
-      );
-  };
-  const rim = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.5 });
+  const map = new Geo.Raster(canvas);
+  map.colorSpace = Geo.srgb;
+  const face = new Geo.Finish({ map, roughness: 0.4 });
+
+  const rim = new Geo.Finish({ color: 0xe8e8e8, roughness: 0.5 });
   // Two lettered faces (one per direction of travel) on a thin white rim; plane normals run along the facade.
   const theta = Math.atan2(dx, -dy);
   const faces = [0, Math.PI].map((turn) => {
-    const c = new THREE.CircleGeometry(0.42, 40);
+    const c = Geo.disc(0.42, 40);
     c.translate(0, 0, 0.051);
     c.rotateY(theta + turn);
     return c;
   });
-  const ring = new THREE.CylinderGeometry(0.42, 0.42, 0.1, 40, 1, true);
+  const ring = Geo.cylinder(0.42, 0.42, 0.1, 40, 1, true);
   ring.rotateX(Math.PI / 2);
   ring.rotateY(theta);
-  const disc = new THREE.Mesh(
-    mergeGeometries(
+  const disc = new Geo.Part(
+    Geo.combine(
       [...faces, ring].map((q) => q.toNonIndexed()),
       true
     ),
@@ -1583,13 +1488,10 @@ function gridoDisc(row, ground, night) {
   disc.position.set(x, base + 4.02, -y);
   disc.name = 'Grido disc';
   // Bracket from the fascia to the top of the disc.
-  const armGeo = new THREE.BoxGeometry(out + 0.1, 0.06, 0.06);
+  const armGeo = Geo.box(out + 0.1, 0.06, 0.06);
   armGeo.translate(-(out + 0.1) / 2, 0, 0);
   armGeo.rotateY(Math.atan2(side * dx, -side * dy));
-  const arm = new THREE.Mesh(
-    armGeo,
-    new THREE.MeshStandardMaterial({ color: 0x2b2b2e, roughness: 0.6, metalness: 0.4 })
-  );
+  const arm = new Geo.Part(armGeo, new Geo.Finish({ color: 0x2b2b2e, roughness: 0.6, metalness: 0.4 }));
   arm.position.set(x, base + 4.02, -y);
   arm.name = 'Grido arm';
   disc.castShadow = arm.castShadow = true;
@@ -2109,13 +2011,13 @@ function diamantisArcade(box, bay, w, threshold, bottom) {
 // survey datum as the Rivera podium. Keep them out of opaque window batches.
 function arcadeRoof(s0, s1, t, base, g) {
   const [x, y] = point((s0 + s1) / 2, t - 2.55);
-  const roof = new THREE.Mesh(
-    new THREE.PlaneGeometry(s1 - s0, 5.1),
-    new THREE.MeshStandardMaterial({
+  const roof = new Geo.Part(
+    Geo.quad(s1 - s0, 5.1),
+    new Geo.Finish({
       color: 0x97bfd4,
       roughness: 0.13,
       metalness: 0.28,
-      side: THREE.DoubleSide,
+      side: Geo.doubleSide,
       transparent: true,
       opacity: 0.37,
       depthWrite: false,
@@ -2128,14 +2030,14 @@ function arcadeRoof(s0, s1, t, base, g) {
   const s = s0 + 35.3;
   const a = point(s, t - 1.65),
     b = point(s, t + 1.05);
-  const start = new THREE.Vector3(a[0], g + 0.91, -a[1]);
-  const end = new THREE.Vector3(b[0], base + 0.91, -b[1]);
-  const rail = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.043, 0.043, start.distanceTo(end), 8),
-    new THREE.MeshStandardMaterial({ color: 0xc6c8c6, metalness: 0.7, roughness: 0.26 })
+  const start = new Geo.Point(a[0], g + 0.91, -a[1]);
+  const end = new Geo.Point(b[0], base + 0.91, -b[1]);
+  const rail = new Geo.Part(
+    Geo.cylinder(0.043, 0.043, start.distanceTo(end), 8),
+    new Geo.Finish({ color: 0xc6c8c6, metalness: 0.7, roughness: 0.26 })
   );
   rail.position.lerpVectors(start, end, 0.5);
-  rail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.sub(start).normalize());
+  rail.quaternion.setFromUnitVectors(new Geo.Point(0, 1, 0), end.sub(start).normalize());
   return [roof, rail];
 }
 
@@ -2337,17 +2239,17 @@ function diamantisGarden(city) {
     }
   }
   if (!indices.length) return null;
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const geo = new Geo.Streams();
+  geo.setAttribute('position', new Geo.Floats(pos, 3));
+  geo.setAttribute('uv', new Geo.Floats(uv, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(
+  const mesh = new Geo.Part(
     geo,
-    new THREE.MeshStandardMaterial({
+    new Geo.Finish({
       map: loadTiled('leafy_grass_diff'),
       roughness: 1,
-      side: THREE.DoubleSide,
+      side: Geo.doubleSide,
     })
   );
   mesh.name = 'Diamantis verge';

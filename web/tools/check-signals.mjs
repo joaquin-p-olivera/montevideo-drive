@@ -1,23 +1,24 @@
+import { MeshRay } from './mesh-ray.mjs';
+import * as Geo from '../src/geometry/index.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { buildRoadSigns, clearVerdiApproach, resolveSigns } from '../src/road-signs.js';
 import { TrafficLights } from '../src/traffic.js';
 import { plateLines, buildFurniture, buildMedians } from '../src/furniture.js';
 import { Ground, loadCity } from '../src/data.js';
-import * as THREE from 'three';
 const props = JSON.parse(await readFile(new URL('../public/assets/props.json', import.meta.url)));
 globalThis.fetch = async (path) => new Response(await readFile(new URL(path, import.meta.url)));
 const city = await loadCity('../public/assets');
 const a = city.arrays;
 const signals = new TrafficLights(props.lights, a, new Ground(city));
-const pavement = new THREE.BufferGeometry();
-pavement.setAttribute('position', new THREE.BufferAttribute(a.road_pos, 3));
+const pavement = new Geo.Streams();
+pavement.setAttribute('position', new Geo.Attribute(a.road_pos, 3));
 pavement.setIndex([...a.road_idx, ...a.road_concrete_idx]);
-const surface = new THREE.Mesh(pavement, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-const sidewalk = new THREE.BufferGeometry();
-sidewalk.setAttribute('position', new THREE.BufferAttribute(a.sidewalk_pos, 3));
-sidewalk.setIndex(new THREE.BufferAttribute(a.sidewalk_idx, 1));
-const walk = new THREE.Mesh(sidewalk, surface.material);
+const surface = new Geo.Part(pavement, new Geo.Finish({ side: Geo.doubleSide }));
+const sidewalk = new Geo.Streams();
+sidewalk.setAttribute('position', new Geo.Attribute(a.sidewalk_pos, 3));
+sidewalk.setIndex(new Geo.Attribute(a.sidewalk_idx, 1));
+const walk = new Geo.Part(sidewalk, surface.material);
 const medians = buildMedians(props.medians, new Ground(city));
 for (const name of ['position', 'normal', 'uv', 'color']) {
   assert.ok(medians.geometry.attributes[name].array.every(Number.isFinite));
@@ -37,22 +38,22 @@ for (const points of [outline, outline.slice().reverse()]) {
   assert.ok(min.x >= 0 && Math.abs(max.x - 0.36) < 1e-6 && Math.abs(max.y - 0.18) < 1e-6);
   assert.ok(sample.geometry.attributes.normal.getY(0) > 0.99);
 }
-const ray = new THREE.Raycaster();
+const ray = new MeshRay();
 function onRoad(x, y) {
-  ray.set(new THREE.Vector3(x, y, 100), new THREE.Vector3(0, 0, -1));
+  ray.set(new Geo.Point(x, y, 100), new Geo.Point(0, 0, -1));
   return ray.intersectObject(surface).length > 0;
 }
 for (const [i, l] of signals.items.entries()) {
   // Test the rendered transforms, independently of the section solver.
-  const matrix = new THREE.Matrix4();
+  const matrix = new Geo.Pose();
   signals.poles.getMatrixAt(i, matrix);
-  const pole = new THREE.Vector3().setFromMatrixPosition(matrix);
+  const pole = new Geo.Point().setFromMatrixPosition(matrix);
   assert.ok(!onRoad(pole.x, -pole.z), 'post on carriageway ' + i);
   signals.heads.getMatrixAt(i, matrix);
-  const head = new THREE.Vector3().setFromMatrixPosition(matrix);
-  const normal = new THREE.Vector3(0, 0, 1).transformDirection(matrix);
-  // Camera looks along -normal. Its right vector in Three is (nz,0,-nx).
-  const right = new THREE.Vector3(normal.z, 0, -normal.x);
+  const head = new Geo.Point().setFromMatrixPosition(matrix);
+  const normal = new Geo.Point(0, 0, 1).transformDirection(matrix);
+  // Camera looks along -normal. Its right vector in render space is (nz,0,-nx).
+  const right = new Geo.Point(normal.z, 0, -normal.x);
   assert.ok(pole.clone().sub(head).dot(right) > 1, 'post on driver left ' + i);
   if (l.group === 34) {
     onRoad(pole.x, -pole.z);
@@ -66,7 +67,7 @@ for (const [i, l] of signals.items.entries()) {
       y = -head.z + offset * normal.x;
     assert.ok(onRoad(x, y), 'head off carriageway ' + i);
     assert.equal(ray.intersectObject(walk).length, 0, 'head over sidewalk ' + i);
-    ray.set(new THREE.Vector3(x, 100, -y), new THREE.Vector3(0, -1, 0));
+    ray.set(new Geo.Point(x, 100, -y), new Geo.Point(0, -1, 0));
     assert.equal(ray.intersectObject(medians).length, 0, 'head over median ' + i);
   }
   assert.ok(Math.abs((head.x - pole.x) * normal.x + (head.z - pole.z) * normal.z) < 0.001);
@@ -198,8 +199,8 @@ for (const mesh of [poles, panels, bump])
 let index = 0;
 for (const { travel, panels: kinds } of posts)
   for (const kind of kinds) {
-    const n = new THREE.Vector3().fromBufferAttribute(panels.geometry.attributes.normal, index);
-    assert.ok(n.dot(new THREE.Vector3(-Math.cos(travel), 0, Math.sin(travel))) > 0.999);
+    const n = new Geo.Point().fromBufferAttribute(panels.geometry.attributes.normal, index);
+    assert.ok(n.dot(new Geo.Point(-Math.cos(travel), 0, Math.sin(travel))) > 0.999);
     index += kind === 'yield' ? 3 : String(kind).startsWith('bump') ? 4 : 32;
   }
 assert.equal(index, panels.geometry.attributes.position.count);

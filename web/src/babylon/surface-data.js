@@ -1,20 +1,19 @@
+export { linear, paint } from '../linear-color.mjs';
 // CPU streams consumed directly by the district batcher. Survey metres,
 // right-handed winding and linear RGB stay unchanged through tile splits.
-export function linear(s) {
-  return s < 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-}
-export function paint(hex) {
-  return {
-    r: linear(((hex >> 16) & 255) / 255),
-    g: linear(((hex >> 8) & 255) / 255),
-    b: linear((hex & 255) / 255),
-  };
-}
 export function channel(array, stride) {
   return {
     array,
     itemSize: stride,
     getComponent: (i, k) => array[i * stride + k],
+    setXYZ(i, x, y, z) {
+      array[stride * i] = x;
+      array[stride * i + 1] = y;
+      array[stride * i + 2] = z;
+    },
+    setZ(i, z) {
+      array[stride * i + 2] = z;
+    },
     setXY: (i, x, y) => {
       array[i * stride] = x;
       array[i * stride + 1] = y;

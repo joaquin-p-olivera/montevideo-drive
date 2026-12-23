@@ -1,9 +1,8 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
-import { BufferGeometry, Float32BufferAttribute, Group, Mesh } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CorridorGround } from '../src/corridor/ground.mjs';
 import { createRoute } from '../src/corridor/route.mjs';
 import { carBlocked, resolveCarMove } from '../src/car-collision.mjs';
@@ -18,16 +17,16 @@ function sector(ix = 0) {
 }
 
 function patch(name, z, w = size, h = size) {
-  const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute([0, z, 0, w, z, 0, 0, z, -h, w, z, -h], 3));
+  const g = new Geo.Streams();
+  g.setAttribute('position', new Geo.Floats([0, z, 0, w, z, 0, 0, z, -h, w, z, -h], 3));
   g.setIndex([0, 1, 2, 1, 3, 2]);
-  const mesh = new Mesh(g);
+  const mesh = new Geo.Part(g);
   mesh.name = name;
   return mesh;
 }
 
 function attach(ground, tile, layer, ...meshes) {
-  const group = new Group();
+  const group = new Geo.Assembly();
   group.position.set(182, 0, -85);
   for (const m of meshes) group.add(m);
   ground.attach(group, { tile, layer });
@@ -110,7 +109,7 @@ test('published GLBs have clear lanes and continuous wheel contact at sector sea
   const world = JSON.parse(await readFile(new URL('world.json', dir)));
   const route = createRoute(JSON.parse(await readFile(new URL('route.json', dir))));
   const ground = new CorridorGround(),
-    loader = new GLTFLoader();
+    loader = new Geo.AssetReader();
   for (const tile of world.tiles) {
     for (const layer of ['terrain', 'streets', 'buildings']) {
       const raw = gunzipSync(await readFile(new URL(tile.assets[layer].path + '.gz', dir)));

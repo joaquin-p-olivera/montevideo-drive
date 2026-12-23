@@ -1,4 +1,4 @@
-// Inspect the exact game entry without mixing the laboratory and WebGL fallback into the result.
+// Audit the production game separately from experiments and historical screenshots.
 import { build } from 'esbuild';
 import { gzipSync } from 'node:zlib';
 import { writeFileSync } from 'node:fs';
@@ -9,6 +9,7 @@ const {
   entryPoints: ['src/babylon/game.js'],
   write: false,
   bundle: true,
+  logOverride: { 'import-is-undefined': 'error' },
   minify: true,
   target: 'es2022',
   format: 'esm',
@@ -19,17 +20,32 @@ const {
 const inputs = Object.values(metafile.outputs)[0].inputs;
 const three = (file) => file.includes('node_modules/three/');
 const modules = Object.keys(inputs);
+const importers = modules
+  .filter((file) => file.startsWith('src/') && metafile.inputs[file].imports.some((i) => three(i.path)))
+  .sort();
 const report = {
   entry: 'src/babylon/game.js',
   minifiedBytes: bundle.contents.length,
   gzipBytes: gzipSync(bundle.contents).byteLength,
   threeBytes: modules.filter(three).reduce((sum, file) => sum + inputs[file].bytesInOutput, 0),
-  directImports: modules.filter(
-    (file) => file.startsWith('src/babylon/') && metafile.inputs[file].imports.some((i) => three(i.path))
-  ),
+  dependencies: modules
+    .filter((file) => three(file) && inputs[file].bytesInOutput > 0)
+    .map((file) => ({ file, bytes: inputs[file].bytesInOutput })),
+  directImports: importers.filter((file) => file.startsWith('src/babylon/')),
+  sharedImporters: importers.filter((file) => !file.startsWith('src/babylon/')),
   legacyLoaders: modules.filter(
     (file) => three(file) && file.endsWith('/GLTFLoader.js') && inputs[file].bytesInOutput > 0
   ),
 };
 console.log(JSON.stringify(report, null, 2));
 if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(report, null, 2));
+if (
+  report.threeBytes ||
+  report.sharedImporters.length ||
+  report.directImports.length ||
+  report.legacyLoaders.length ||
+  modules.includes('src/main.js') ||
+  modules.some((file) => three(file) && (file.includes('/build/') || file.endsWith('/WebGLRenderer.js')))
+) {
+  throw Error('Unexpected legacy dependency in the Babylon entry');
+}

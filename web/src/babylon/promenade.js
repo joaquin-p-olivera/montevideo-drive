@@ -1,5 +1,5 @@
 import { channel, triangles } from './surface-data.js';
-import { curbStations, ramblaMask, streetAlignedUV } from '../world.js';
+import { curbStations, ramblaMask, streetAlignedUV } from '../street-projection.mjs';
 
 // Split only the render copy. beachAccess appends its path to the IM
 // sidewalk before solanoWalk can append other, unrelated pavement.

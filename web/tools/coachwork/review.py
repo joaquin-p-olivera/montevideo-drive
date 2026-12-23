@@ -57,9 +57,9 @@ def review(out, video):
     with ExitStack() as stack:
         root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
         (root/'models').symlink_to(Path('public/models').resolve(), target_is_directory=True)
-        (root/'index.html').write_text('<!doctype html><link rel="icon" href="data:,"><body><script src="studio.js"></script>')
+        (root/'index.html').write_text('<!doctype html><link rel="icon" href="data:,"><body><script type="module" src="studio.js"></script>')
         subprocess.run(['node_modules/.bin/esbuild', 'tools/coachwork/studio.mjs', '--bundle',
-                        '--format=iife', '--outfile='+str(root/'studio.js')], check=True)
+                        '--format=esm', '--outfile='+str(root/'studio.js')], check=True)
         url = stack.enter_context(serve(root))
         pw = stack.enter_context(sync_playwright())
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'),
@@ -69,6 +69,7 @@ def review(out, video):
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
         page.goto(url)
+        page.wait_for_function('window.ready !== undefined')
         assert page.evaluate('window.ready')
         for model in TYPES:
             for matte, angle in [(True, 90), (True, 35), (False, 35), (False, 145)]:

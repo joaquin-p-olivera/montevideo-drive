@@ -1,7 +1,7 @@
+import * as Geo from '../../src/geometry/index.js';
 // Run with Node from web/. Measure process CPU consumed by static GLB
 // parsing. Network, GPU uploads and simulation initialization are excluded.
 import { readFileSync, readdirSync } from 'node:fs';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { assetStreams } from '../../src/babylon/asset-streams.js';
 
 const root = new URL('../../public/models/', import.meta.url);
@@ -19,8 +19,8 @@ async function pass(native) {
     if (native) {
       for (const p of assetStreams(bytes).parts) triangles += p.geometry.index.count / 3;
     } else {
-      const old = await new GLTFLoader().parseAsync(bytes, '');
-      old.scene.traverse((p) => {
+      const model = await new Geo.AssetReader().parseAsync(bytes, '');
+      model.scene.traverse((p) => {
         if (p.geometry) triangles += p.geometry.index.count / 3;
       });
     }
@@ -32,8 +32,8 @@ const results = [];
 const warmup = 5;
 for (let i = 0; i < warmup + 21; i++) {
   const pair = {};
-  for (const native of [i % 2 === 0, i % 2 !== 0]) pair[native ? 'native' : 'previous'] = await pass(native);
-  if (pair.previous.triangles !== pair.native.triangles) throw Error('Missing triangles');
+  for (const native of [i % 2 === 0, i % 2 !== 0]) pair[native ? 'native' : 'assembly'] = await pass(native);
+  if (pair.assembly.triangles !== pair.native.triangles) throw Error('Missing triangles');
   if (i >= warmup) results.push(pair);
 }
 const median = (field) =>
@@ -45,8 +45,8 @@ console.log(
       node: process.version,
       warmup,
       description:
-        'Process CPU milliseconds for parsing all vehicle GLBs in memory, excluding transport, simulation setup, GPU upload and rendering.',
-      previousMedianMs: median('previous'),
+        'Process CPU milliseconds for decoding all vehicle GLBs as raw channels or building spatial assemblies, excluding transport, simulation setup, GPU upload and rendering.',
+      assemblyMedianMs: median('assembly'),
       nativeMedianMs: median('native'),
       results,
     },

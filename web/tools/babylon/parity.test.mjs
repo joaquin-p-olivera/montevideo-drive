@@ -1,10 +1,9 @@
+import * as Geo from '../../src/geometry/index.js';
 import { NullEngine, Scene, Quaternion } from '@babylonjs/core';
-import { Quaternion as Reference, Euler } from 'three';
 import { gridoSign } from '../../src/babylon/fronts.js';
 import { templates, vehicleRotation } from '../../src/babylon/blocks.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Matrix4 } from 'three';
 import { gunzipSync } from 'node:zlib';
 import { panelModel, panelStreams } from '../../src/babylon/mapped-fronts.js';
 import { matchedElevations } from '../../src/solano.js';
@@ -112,7 +111,7 @@ test('survey adapter preserves individual transforms, vertices and triangle coun
         }
         assert.deepEqual(g.attributes.position.array, source.attributes.position.array, mesh.name);
         triangles += (g.index?.count ?? g.attributes.position.count) / 3;
-        if (kind !== 'display') matrices.push(m.clone());
+        if (kind !== 'display') matrices.push(Array.from(m.elements));
       },
       false,
       { integral: true }
@@ -121,10 +120,10 @@ test('survey adapter preserves individual transforms, vertices and triangle coun
     assert.equal(matrices.length, n, mesh.name);
     assert.equal(triangles, ((source.index?.count ?? source.attributes.position.count) * n) / 3, mesh.name);
     for (let i = 0; i < n; i++) {
-      const m = new Matrix4();
+      const m = new Geo.Pose();
       if (mesh.isInstancedMesh) mesh.getMatrixAt(i, m);
       else m.copy(mesh.matrix);
-      assert.ok(matrices[i].equals(m), mesh.name + ' #' + i);
+      assert.deepEqual(matrices[i], Array.from(m.elements), mesh.name + ' #' + i);
     }
     count += n;
   }
@@ -162,7 +161,7 @@ test('survey adapter preserves individual transforms, vertices and triangle coun
 
 test('native rotation retains YZX poses on sloped streets', () => {
   for (const heading of [-3, -0.6, 0, 1.9, Math.PI]) {
-    const expected = new Reference().setFromEuler(new Euler(0.23, heading, -0.37, 'YZX'));
+    const expected = new Geo.Rotation().setFromEuler(new Geo.Angles(0.23, heading, -0.37, 'YZX'));
     const actual = vehicleRotation(Quaternion.Identity(), 0.23, heading, -0.37);
     for (const key of ['x', 'y', 'z', 'w']) assert.ok(Math.abs(actual[key] - expected[key]) < 1e-7);
   }

@@ -1,7 +1,7 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as THREE from 'three';
 import { decodeCity, Ground } from '../src/data.js';
 import { roadSampler } from '../src/wheel-contact.js';
 import { Pedestrians } from '../src/pedestrians.js';
@@ -15,7 +15,7 @@ const city = decodeCity(JSON.parse(asset('city.json')), asset('city.b64.txt'));
 const ground = new Ground(city);
 ground.roadAt = roadSampler(city.arrays);
 const lights = new TrafficLights(props.lights, city.arrays, ground);
-const camera = new THREE.PerspectiveCamera();
+const camera = new Geo.View();
 
 test('Buceo crossing walkers use both marked roads and wait for a full green window', () => {
   const traffic = new Traffic(

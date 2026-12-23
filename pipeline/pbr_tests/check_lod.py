@@ -1,13 +1,19 @@
-"""Load the unmodified GLBs in Chromium with the game's Three.js. No game files served."""
+"""Load the unmodified GLBs in Chromium with the game's Babylon.js. No game files served."""
 import os
+import subprocess
 from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright
 
 
 def check(root):
-    three = Path(__file__).resolve().parents[2]/"web/node_modules/three"
-    page_html = """<script type="importmap">{"imports":{"three":"/three/build/three.module.js"}}</script>"""
+    web = Path(__file__).resolve().parents[2] / "web"
+    bundle = subprocess.check_output(
+        ["node_modules/.bin/esbuild", "--bundle", "--format=esm", "--target=es2022"],
+        input=b'import "@babylonjs/loaders/glTF/index.js"; export * from "@babylonjs/core";',
+        cwd=web,
+    )
+    page_html = "<!doctype html>"
     def serve(route):
         url = route.request.url
         if url == "http://lab.local/":
@@ -15,7 +21,9 @@ def check(root):
         if not url.startswith("http://lab.local/"):
             return route.abort()
         path = url[len("http://lab.local/"):]
-        folder, name = (three,path[6:]) if path.startswith("three/") else (root,path)
+        if path == "engine.js":
+            return route.fulfill(content_type="text/javascript", body=bundle)
+        folder, name = root, path
         file = (folder/name).resolve()
         if not file.is_relative_to(folder.resolve()) or not file.is_file():
             return route.abort()
@@ -34,7 +42,7 @@ def check(root):
         browser.close()
         if errors:
             raise RuntimeError(errors)
-        print("Three.js", stats)
+        print("Babylon.js", stats)
 
 
 if __name__ == "__main__":

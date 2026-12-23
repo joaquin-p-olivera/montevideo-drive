@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as Geo from '../geometry/index.js';
 
 const groundLayers = new Set(['terrain', 'road', 'road_concrete', 'sidewalk', 'curb', 'mark']);
 
@@ -39,18 +39,16 @@ function contacts(city, trees) {
     }
   }
   for (const [x, y] of trees) stamp(x, y, 1.05, 202);
-  const ao = new THREE.DataTexture(bytes, nx, ny, THREE.RedFormat);
+  const ao = new Geo.Raster(bytes, nx, ny, Geo.red);
   ao.channel = 1;
-  ao.magFilter = THREE.LinearFilter;
-  ao.minFilter = THREE.LinearMipmapLinearFilter;
+  ao.magFilter = Geo.smooth;
+  ao.minFilter = Geo.mipmap;
   ao.generateMipmaps = true;
   ao.needsUpdate = true;
   return ao;
 }
 
-export async function lighting({ scene, city, props, camera, renderer }) {
-  const sun = scene.children.find((o) => o.isDirectionalLight);
-  const sky = scene.children.find((o) => o.isHemisphereLight);
+export async function lighting({ scene, city, props, renderer }) {
   const ao = contacts(city, props.trees);
   const [w, h] = city.size;
   scene.traverse((o) => {
@@ -62,55 +60,17 @@ export async function lighting({ scene, city, props, camera, renderer }) {
     }
     // Preserve the tiled albedo UVs. North is negative Z after populate().
     const p = o.geometry.attributes.position;
-    const uv = new THREE.BufferAttribute(new Float32Array(2 * p.count), 2);
+    const uv = new Geo.Attribute(new Float32Array(2 * p.count), 2);
     for (let i = 0; i < p.count; ++i) uv.setXY(i, 0.5 + p.getX(i) / w, 0.5 - p.getZ(i) / h);
     o.geometry.setAttribute('uv1', uv);
     o.material.aoMap = ao;
     o.material.needsUpdate = true;
   });
 
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-  sky.intensity = 1.6;
-  sun.intensity = 3;
-  sun.castShadow = true;
-  scene.add(sun.target);
-  const shadow = sun.shadow;
-  const halfWidth = 80;
-  shadow.mapSize.set(1024, 1024);
-  shadow.normalBias = 0.055;
-  shadow.bias = -0.00015;
-  Object.assign(shadow.camera, {
-    left: -halfWidth,
-    bottom: -halfWidth,
-    right: halfWidth,
-    top: halfWidth,
-    near: 1,
-    far: 420,
-  });
-  shadow.camera.updateProjectionMatrix();
-
-  // Stabilize the moving light in its image plane, including on slopes.
-  const texel = (2 * halfWidth) / shadow.mapSize.x;
-  const direction = sun.position.clone().normalize();
-  const right = new THREE.Vector3().crossVectors(sun.up, direction).normalize();
-  const up = new THREE.Vector3().crossVectors(direction, right);
-  const axes = [right, up];
-  function update() {
-    const target = sun.target.position;
-    camera.getWorldDirection(target).multiplyScalar(46).add(camera.position);
-    for (const axis of axes) {
-      const projection = target.dot(axis);
-      target.addScaledVector(axis, Math.round(projection / texel) * texel - projection);
-    }
-    sun.position.copy(target).addScaledVector(direction, 200);
-  }
-  update();
+  renderer.daylight(2048);
   return {
-    update,
     dispose() {
       ao.dispose();
-      sun.dispose();
     },
   };
 }

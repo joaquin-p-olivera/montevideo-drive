@@ -1,7 +1,7 @@
+import * as Geo from '../src/geometry/index.js';
 // node tools/check-instance-cull.mjs [--bench]
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as THREE from 'three';
 import { InstanceCuller } from '../src/cull.js';
 import { decodeCity, Ground } from '../src/data.js';
 import { buildHouses } from '../src/houses.js';
@@ -18,8 +18,8 @@ globalThis.location = { search: '' };
 globalThis.document = {
   createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }) }) }),
 };
-carMaterials.plate.map = new THREE.Texture();
-const foliage = { oak: new THREE.Texture(), ash: new THREE.Texture(), pine: new THREE.Texture() };
+carMaterials.plate.map = new Geo.Raster();
+const foliage = { oak: new Geo.Raster(), ash: new Geo.Raster(), pine: new Geo.Raster() };
 const culler = new InstanceCuller();
 const meshes = [
   ...buildHouses(props.houses),
@@ -29,7 +29,7 @@ const meshes = [
 ];
 for (const mesh of meshes) culler.add(mesh);
 
-const camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.1, 2500);
+const camera = new Geo.View(62, 16 / 9, 0.1, 2500);
 const attributes = culler.items
   .flatMap(({ mesh, streams }) => [mesh.instanceMatrix, mesh.instanceColor, ...streams.map((s) => s.attr)])
   .filter(Boolean);
@@ -53,10 +53,10 @@ function sample(i) {
 // Compare the real batches with the same narrow phase over *all* source
 // instances. Check order as well as count for facade, sign and color streams.
 function verify(culler, camera) {
-  const frustum = new THREE.Frustum().setFromProjectionMatrix(
-    new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+  const frustum = new Geo.Volume().setFromProjectionMatrix(
+    new Geo.Pose().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
   );
-  const sphere = new THREE.Sphere();
+  const sphere = new Geo.Ball();
   const { x, y, z } = camera.position;
   for (const { mesh, src, n, radius, margin, maxDist, fixedDistance, col, streams } of culler.items) {
     const lod = mesh.userData.instanceLOD;
@@ -87,19 +87,19 @@ for (let i = 0; i < frames; i += 19) {
 }
 
 // Orthographic probe, exact cell boundaries, widened radius and empty cells.
-const probe = new THREE.OrthographicCamera(-2, 2, 2, -2, 0.1, 150);
+const probe = new Geo.ParallelView(-2, 2, 2, -2, 0.1, 150);
 function boxes(xs, options, lod) {
   const cull = new InstanceCuller();
-  const geometry = new THREE.BoxGeometry(0.5, 0.5, 0.5);
-  const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial(), xs.length);
-  const id = new THREE.InstancedBufferAttribute(
+  const geometry = Geo.box(0.5, 0.5, 0.5);
+  const mesh = new Geo.Batch(geometry, new Geo.Finish(), xs.length);
+  const id = new Geo.InstanceData(
     Uint32Array.from(xs, (_, i) => i),
     1
   );
   geometry.setAttribute('id', id);
   xs.forEach((x, i) => {
-    mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 0, 0));
-    mesh.setColorAt(i, new THREE.Color(i, 0.5, 0));
+    mesh.setMatrixAt(i, new Geo.Pose().makeTranslation(x, 0, 0));
+    mesh.setColorAt(i, new Geo.Pigment(i, 0.5, 0));
   });
   mesh.userData.instanceLOD = lod;
   cull.add(mesh, options);

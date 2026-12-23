@@ -1,5 +1,15 @@
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import {
+  Engine,
+  Scene,
+  FreeCamera,
+  Vector3,
+  Color3,
+  Color4,
+  DirectionalLight,
+  HemisphericLight,
+  LoadAssetContainerAsync,
+} from '@babylonjs/core';
+import '@babylonjs/loaders/glTF/index.js';
 import { StreamManager } from './streaming.mjs';
 import { toRenderPosition } from './grid.mjs';
 
@@ -17,37 +27,21 @@ const groups = new Set();
 const canvasContainer = document.querySelector('#view');
 
 function disposeTree(root) {
-  root.removeFromParent();
   groups.delete(root);
-  const geometries = new Set(),
-    materials = new Set(),
-    textures = new Set();
-  root.traverse((obj) => {
-    if (obj.geometry) geometries.add(obj.geometry);
-    for (const material of [obj.material].flat().filter(Boolean)) {
-      materials.add(material);
-      for (const v of Object.values(material)) if (v?.isTexture) textures.add(v);
-    }
-  });
-  for (const t of textures) t.dispose();
-  for (const m of materials) m.dispose();
-  for (const g of geometries) g.dispose();
+  root.container.dispose();
 }
 function resize() {
-  if (!renderer) return;
-  renderer.setSize(canvasContainer.clientWidth, canvasContainer.clientHeight);
-  camera.aspect = canvasContainer.clientWidth / Math.max(1, canvasContainer.clientHeight);
-  camera.updateProjectionMatrix();
+  renderer?.setSize(canvasContainer.clientWidth, canvasContainer.clientHeight);
 }
 function positionCamera() {
   // Rebase the small regional scene when moving far from the render origin.
   if (Math.hypot(east - origin[0], north - origin[1]) > 1024) {
     origin = [east, north, 0];
-    for (const group of groups) group.position.fromArray(toRenderPosition(...group.userData.origin, origin));
+    for (const group of groups) group.position.fromArray(toRenderPosition(...group.metadata.origin, origin));
   }
   const p = toRenderPosition(east, north, altitude, origin);
   camera.position.fromArray(p);
-  camera.lookAt(p[0] + Math.sin(heading) * 70, p[1] - 55, p[2] - Math.cos(heading) * 70);
+  camera.setTarget(new Vector3(p[0] + Math.sin(heading) * 70, p[1] - 55, p[2] - Math.cos(heading) * 70));
   output.textContent =
     Math.round(east) + ' E · ' + Math.round(north) + ' N · ' + Math.round(altitude) + ' m Z';
 }
@@ -88,19 +82,22 @@ async function start() {
   const catalog = await res.json();
   revision = catalog.revision;
   if (!catalog.tiles?.length) throw new Error('No hay sectores disponibles');
-  renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: params.has('test') });
-  renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.setClearColor(0xa9c5d4);
-  canvasContainer.append(renderer.domElement);
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xa9c5d4);
-  camera = new THREE.PerspectiveCamera(55, 1, 0.5, 1800);
-  scene.add(new THREE.HemisphereLight(0xe4f0fc, 0x7b806b, 2.0));
-  const sun = new THREE.DirectionalLight(0xfff0d2, 2.1);
-  sun.position.set(-100, 150, 80);
-  scene.add(sun);
-  const loader = new GLTFLoader();
+  const canvas = document.createElement('canvas');
+  canvasContainer.append(canvas);
+  renderer = new Engine(canvas, true, { preserveDrawingBuffer: params.has('test') });
+  renderer.setHardwareScalingLevel(1 / Math.min(1.5, devicePixelRatio));
+  scene = new Scene(renderer);
+  scene.useRightHandedSystem = true;
+  scene.clearColor = Color4.FromHexString('#a9c5d4ff');
+  camera = new FreeCamera('regional observer', Vector3.Zero(), scene);
+  camera.fov = (55 * Math.PI) / 180;
+  camera.minZ = 0.5;
+  camera.maxZ = 1800;
+  const sky = new HemisphericLight('sky', Vector3.Up(), scene);
+  sky.groundColor = Color3.FromHexString('#7b806b');
+  sky.intensity = 1.25;
+  const sun = new DirectionalLight('sun', new Vector3(100, -150, -80).normalize(), scene);
+  sun.intensity = 1.8;
   manager = new StreamManager(
     catalog,
     {
@@ -115,27 +112,28 @@ async function start() {
         ).join('');
         if (sha !== task.asset.sha256) throw new Error('Checksum incorrecto');
         signal.throwIfAborted();
-        const gltf = await loader.parseAsync(bytes, '');
-        const group = gltf.scene;
+        const container = await LoadAssetContainerAsync(new Uint8Array(bytes), scene, {
+          pluginExtension: '.glb',
+        });
+        const group = container.meshes[0];
+        group.container = container;
         group.name = task.key;
-        group.userData.origin = task.tile.origin;
+        group.metadata = { origin: task.tile.origin };
         if (task.layer === 'terrain')
-          group.traverse((obj) => {
-            if (obj.isMesh) obj.material.color.set(0x8f967e);
-          });
+          for (const material of container.materials)
+            material.albedoColor?.copyFrom(Color3.FromHexString('#8f967e'));
         return group; // even if aborted during parse, the manager disposes the stale result.
       },
       attach(group) {
-        group.position.fromArray(toRenderPosition(...group.userData.origin, origin));
-        scene.add(group);
+        group.position.fromArray(toRenderPosition(...group.metadata.origin, origin));
+        group.container.addAllToScene();
         groups.add(group);
       },
       visibility(group, task) {
         if (task.layer !== 'buildings') return;
         const filter = task.ids === null ? null : new Set(task.ids);
         // Our regional GLBs use named top-level nodes for each building.
-        for (const node of group.children)
-          node.visible = !filter || filter.has(node.userData.name || node.name);
+        for (const node of group.getChildren()) node.setEnabled(!filter || filter.has(node.name));
       },
       dispose: disposeTree,
       change: show,
@@ -199,7 +197,7 @@ async function start() {
       else positionCamera();
       wasMoving = false;
     }
-    renderer.render(scene, camera);
+    scene.render();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -210,22 +208,27 @@ async function start() {
         ...manager.snapshot(),
         worldPosition: [east, north, altitude],
         renderOrigin: [...origin],
-        cameraRenderPosition: camera.position.toArray(),
+        cameraRenderPosition: camera.position.asArray(),
         layerTransforms: Object.fromEntries(
           [...groups].map((g) => [
             g.name,
             {
-              origin: g.userData.origin,
-              position: g.position.toArray(),
+              origin: g.metadata.origin,
+              position: g.position.asArray(),
             },
           ])
         ),
-        geometries: renderer.info.memory.geometries,
-        triangles: renderer.info.render.triangles,
-        drawCalls: renderer.info.render.calls,
+        geometries: scene.getGeometries().length,
+        triangles: scene.getActiveIndices() / 3,
+        drawCalls: renderer._drawCalls.current,
         visibleBuildingIds: [...groups]
           .filter((g) => g.name.endsWith('/buildings'))
-          .flatMap((g) => g.children.filter((n) => n.visible).map((n) => n.userData.name || n.name)),
+          .flatMap((g) =>
+            g
+              .getChildren()
+              .filter((n) => n.isEnabled())
+              .map((n) => n.name)
+          ),
       }),
       retry: () => manager.retry(),
       close: () => manager.close(),

@@ -1,6 +1,4 @@
-import { Group, InstancedMesh, Matrix4, Mesh } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as Geo from '../geometry/index.js';
 import { StreamManager } from '../world/streaming.mjs';
 import { tileAt, tileId, toRenderPosition } from '../world/grid.mjs';
 import { createLayerMemory } from './memory.mjs';
@@ -8,7 +6,7 @@ import { decodePacked, frameSlots, packedBatch } from './stream17.mjs';
 import { CorridorPrefetch } from './prefetch.mjs';
 
 const nameOf = (node) => node.userData.name || node.name;
-const identity = new Matrix4();
+const identity = new Geo.Pose();
 
 // The exporter shares each prop prototype among hundreds of placed nodes.
 // Flatten their transforms once per GLB, without baking the render origin.
@@ -17,7 +15,7 @@ function instanceProps(group) {
   group.updateMatrixWorld(true);
   group.traverse((node) => {
     if (!node.isMesh) return;
-    const key = node.geometry.uuid + '/' + node.material.uuid;
+    const key = node.geometry.id + '/' + node.material.id;
     if (!batches.has(key)) batches.set(key, []);
     batches.get(key).push(node);
   });
@@ -25,7 +23,7 @@ function instanceProps(group) {
   group.clear();
   for (const nodes of batches.values()) {
     const first = nodes[0];
-    const mesh = new InstancedMesh(first.geometry, first.material, nodes.length);
+    const mesh = new Geo.Batch(first.geometry, first.material, nodes.length);
     mesh.name = first.name;
     mesh.userData.prototype = first.userData.prototype ?? first.parent?.userData.prototype;
     nodes.forEach((node, i) => mesh.setMatrixAt(i, node.matrixWorld));
@@ -45,14 +43,14 @@ function batchBuildings(layer) {
   const compatible = (m) =>
     m === material ||
     (!material.map &&
-      m?.isMeshStandardMaterial &&
+      m instanceof Geo.Finish &&
       !m.map &&
       m.color.equals(material.color) &&
       m.side === material.side &&
       m.roughness === material.roughness &&
       m.metalness === material.metalness);
   if (
-    !material?.isMeshStandardMaterial ||
+    !(material instanceof Geo.Finish) ||
     nodes.length < 2 ||
     !nodes.every(
       (n) =>
@@ -64,9 +62,9 @@ function batchBuildings(layer) {
     )
   )
     return;
-  const geometry = (layer.packed ? packedBatch : mergeGeometries)(nodes.map((n) => n.geometry));
+  const geometry = (layer.packed ? packedBatch : Geo.combine)(nodes.map((n) => n.geometry));
   if (!geometry) return;
-  const batch = new Mesh(geometry, material);
+  const batch = new Geo.Part(geometry, material);
   batch.position.copy(group.position);
   batch.castShadow = nodes[0].castShadow;
   batch.receiveShadow = nodes[0].receiveShadow;
@@ -76,7 +74,7 @@ function batchBuildings(layer) {
   group.traverse((n) => {
     n.matrixAutoUpdate = n.matrixWorldAutoUpdate = false;
   });
-  const root = new Group();
+  const root = new Geo.Assembly();
   root.name = group.name;
   root.add(group, batch);
   layer.root = root;
@@ -137,7 +135,7 @@ export function createStream({
   onTiming,
 }) {
   const base = new URL(url, globalThis.location?.href);
-  const loader = new GLTFLoader();
+  const loader = new Geo.AssetReader();
   const memory = createLayerMemory();
   const compressed = catalog.compression === 'gzip';
   let downloadedFiles = 0,
@@ -288,7 +286,7 @@ export function createStream({
     retry: () => manager.retry(),
     async close() {
       manager.close();
-      // An in-flight GLTFLoader.parseAsync cannot be aborted. The manager
+      // An in-flight Geo.AssetReader.parseAsync cannot be aborted. The manager
       // will dispose its output in finally, even after scheduling stops.
       while (manager.pending.size) await new Promise((resolve) => setTimeout(resolve, 10));
     },

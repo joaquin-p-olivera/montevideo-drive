@@ -1,15 +1,16 @@
-import { MaterialPluginBase, RawTexture, ShaderLanguage, Texture, Constants } from '@babylonjs/core';
-import { streetContact, groundContacts } from '../street-contact.js';
-import { roadWear } from '../road-wear.js';
+import { CityMaterial } from './city-material.js';
+import { RawTexture, Texture, Constants } from '@babylonjs/core';
+import { contactField, stampContacts } from '../contact-field.mjs';
+import { roadField } from '../road-field.mjs';
 import { wallKinds } from './wall-bounce.js';
 
 // The surveyed sky field starts in the north. Contact and tire masks start
 // in the south. Leave both in their native orientation and flip V once.
 export function streetMask(city, ground, props, parts) {
-  const contacts = streetContact(city, props, ground.roadAt);
-  groundContacts(contacts, ground, parts, props.stops);
-  const { width: w, height: h, data } = contacts.image;
-  const { width, height, data: wear } = roadWear(city.size, props.network).image;
+  const contacts = contactField(city, props);
+  stampContacts(contacts, ground, parts, props.stops);
+  const { width: w, height: h, data } = contacts;
+  const { width, height, data: wear } = roadField(city.size, props.network);
   const bytes = new Uint8Array(width * height * 2);
   for (let y = 0, i = 0; y < height; y++) {
     const row = Math.floor(((y + 0.5) * h) / height) * w;
@@ -49,16 +50,13 @@ export function exposure(scene, materials, pilot) {
       });
   }
 }
-class Exposure extends MaterialPluginBase {
+class Exposure extends CityMaterial {
   constructor(mat, field) {
     super(mat, 'Urban sky access', 189, {}, true, true);
     this.field = field;
   }
   getClassName() {
     return 'BuceoExposure';
-  }
-  isCompatible(language) {
-    return language === ShaderLanguage.WGSL;
   }
   getSamplers(list) {
     list.push('skyAccess', 'roadContact');
@@ -75,7 +73,7 @@ class Exposure extends MaterialPluginBase {
     buffer.setTexture('roadContact', road);
     buffer.updateFloat4('exposureGrid', 1 / w, 1 / h, +wall, +traffic);
   }
-  getCustomCode(stage) {
+  chunks(stage) {
     if (stage !== 'fragment') return null;
     // Use the existing linear material scan for roughness variation. Keep
     // the authored ORM channels on mapped panels and glass untouched.
@@ -93,7 +91,7 @@ class Exposure extends MaterialPluginBase {
     const grain = masonry
       ? {
           CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: `
-        let poreLuma=dot(surfaceAlbedo,vec3f(.2126,.7152,.0722));
+        let poreLuma: f32 =dot(surfaceAlbedo,vec3f(.2126,.7152,.0722));
         metallicRoughness.g=clamp(metallicRoughness.g+.105-.25*poreLuma,.54,.98);
       `,
         }
@@ -107,47 +105,47 @@ class Exposure extends MaterialPluginBase {
  var roadContact: texture_2d<f32>;`,
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
 {
- let urbanGrid=uniforms.exposureGrid;
- let localMetres=fragmentInputs.vPositionW.xz-vec2f(116.,188.);
- let urbanUV=vec2f(.5)+localMetres*urbanGrid.xy;
- let obstruction=textureSampleLevel(skyAccess,skyAccessSampler,urbanUV+.82*urbanGrid.z*normalW.xz*urbanGrid.xy,0.);
- let elevation=max(0.,fragmentInputs.vPositionW.y+15.-63.75*obstruction.a);
- let lower=mix(obstruction.r,obstruction.g,smoothstep(0.,8.,elevation));
- let cover=mix(lower,obstruction.b,smoothstep(8.,24.,elevation))*(1.-smoothstep(24.,54.,elevation));
- let footprint=textureSampleLevel(roadContact,roadContactSampler,vec2f(urbanUV.x,1.-urbanUV.y),0.).rg;
- let localFade=1.-smoothstep(38.,95.,length(scene.vEyePosition.xyz-fragmentInputs.vPositionW));
- let contact=footprint.r*localFade*(1.-urbanGrid.z);
- let tracks=footprint.g*localFade*urbanGrid.w;
- let grit=sin(localMetres.x*1.2+sin(localMetres.y*.35))*sin(localMetres.y*1.7);
+ let urbanGrid: vec4f =uniforms.exposureGrid;
+ let localMetres: vec2f =fragmentInputs.vPositionW.xz-vec2f(116.,188.);
+ let urbanUV: vec2f =vec2f(.5)+localMetres*urbanGrid.xy;
+ let obstruction: vec4f =textureSampleLevel(skyAccess,skyAccessSampler,urbanUV+.82*urbanGrid.z*normalW.xz*urbanGrid.xy,0.);
+ let elevation: f32 =max(0.,fragmentInputs.vPositionW.y+15.-63.75*obstruction.a);
+ let lower: f32 =mix(obstruction.r,obstruction.g,smoothstep(0.,8.,elevation));
+ let cover: f32 =mix(lower,obstruction.b,smoothstep(8.,24.,elevation))*(1.-smoothstep(24.,54.,elevation));
+ let footprint: vec2f =textureSampleLevel(roadContact,roadContactSampler,vec2f(urbanUV.x,1.-urbanUV.y),0.).rg;
+ let localFade: f32 =1.-smoothstep(38.,95.,length(scene.vEyePosition.xyz-fragmentInputs.vPositionW));
+ let contact: f32 =footprint.r*localFade*(1.-urbanGrid.z);
+ let tracks: f32 =footprint.g*localFade*urbanGrid.w;
+ let grit: f32 =sin(localMetres.x*1.2+sin(localMetres.y*.35))*sin(localMetres.y*1.7);
  // Sparse cutbacks and oily deposits. Vary size and orientation by
  // block, with a broken bitumen seam. These are visual wear, not GIS.
- var deposit=0.;
+ var deposit: f32 =0.;
  if(urbanGrid.w>.5 && localFade>0.){
-  let patchCell=floor(localMetres/7.);
-  let seed=fract(vec3f(dot(patchCell,vec2f(.318,.571)),dot(patchCell,vec2f(.432,.187)),dot(patchCell,vec2f(.212,.913))));
-  let salt=fract((seed+dot(seed,seed.yzx+vec3f(17.)))*seed.zxy);
-  let offset=localMetres-7.*(patchCell+.32+.36*salt.xy);
-  let axis=select(vec2f(.825,-.565),vec2f(.565,.825),salt.x>.47);
-  let along=dot(offset,axis);
-  let across=dot(offset,vec2f(-axis.y,axis.x));
-  let seam=max(abs(along)-.52-.92*salt.y,abs(across)-.34-.45*salt.x)+.027*grit+.018*sin(17.*along+13.*across);
-  let repair=(1.-smoothstep(-.04,.04,seam))*(.19+.035*grit)+.13*(1.-smoothstep(.01,.072,abs(seam)));
-  let stain=.19*(1.-smoothstep(.02,.69,dot(offset,offset)+.12*grit));
+  let patchCell: vec2f =floor(localMetres/7.);
+  let seed: vec3f =fract(vec3f(dot(patchCell,vec2f(.318,.571)),dot(patchCell,vec2f(.432,.187)),dot(patchCell,vec2f(.212,.913))));
+  let salt: vec3f =fract((seed+dot(seed,seed.yzx+vec3f(17.)))*seed.zxy);
+  let offset: vec2f =localMetres-7.*(patchCell+.32+.36*salt.xy);
+  let axis: vec2f =select(vec2f(.825,-.565),vec2f(.565,.825),salt.x>.47);
+  let along: f32 =dot(offset,axis);
+  let across: f32 =dot(offset,vec2f(-axis.y,axis.x));
+  let seam: f32 =max(abs(along)-.52-.92*salt.y,abs(across)-.34-.45*salt.x)+.027*grit+.018*sin(17.*along+13.*across);
+  let repair: f32 =(1.-smoothstep(-.04,.04,seam))*(.19+.035*grit)+.13*(1.-smoothstep(.01,.072,abs(seam)));
+  let stain: f32 =.19*(1.-smoothstep(.02,.69,dot(offset,offset)+.12*grit));
   deposit=localFade*select(stain,repair,salt.z>.82);
  }
- var grime=1.-deposit-contact*(.43+.08*grit)-tracks*(.14+.04*grit);
+ var grime: f32 =1.-deposit-contact*(.43+.08*grit)-tracks*(.14+.04*grit);
  // Ground-relative capillary darkening and runoff in metres. Discard
  // horizontal caps and distant detail to keep the pattern stable in motion.
  ${
    masonry
      ? `
- let faceWeight=localFade*(1.-smoothstep(.4,.86,abs(normalW.y)));
- let drift=dot(localMetres,vec2f(.83,1.27));
- let veins=sin(7.1*drift+1.8*grit)+.54*sin(21.2*drift+.73*elevation);
- let damp=1.-smoothstep(.04,.61+.13*grit+.066*veins,elevation);
- let dust=1.-smoothstep(.18,2.4+.48*grit,elevation);
- let streak=.5+.5*sin(1.92*drift+.17*elevation+veins*.32);
- let ageing=.28*damp+.11*dust+.065*streak*streak+.033*grit;
+ let faceWeight: f32 =localFade*(1.-smoothstep(.4,.86,abs(normalW.y)));
+ let drift: f32 =dot(localMetres,vec2f(.83,1.27));
+ let veins: f32 =sin(7.1*drift+1.8*grit)+.54*sin(21.2*drift+.73*elevation);
+ let damp: f32 =1.-smoothstep(.04,.61+.13*grit+.066*veins,elevation);
+ let dust: f32 =1.-smoothstep(.18,2.4+.48*grit,elevation);
+ let streak: f32 =.5+.5*sin(1.92*drift+.17*elevation+veins*.32);
+ let ageing: f32 =.28*damp+.11*dust+.065*streak*streak+.033*grit;
  grime*=1.-faceWeight*ageing;
  `
      : ''
@@ -157,18 +155,18 @@ class Exposure extends MaterialPluginBase {
      ? `
  #ifdef ALBEDO
  // Metre-aligned joints, an exposed upper edge and sediment at the gutter.
- let kerb=fragmentInputs.vAlbedoUV*vec2f(1.8,12.);
- let jointDist=abs(fract(kerb.x+.5)-.5);
- let aa=min(.08,max(.002,fwidth(kerb.x)));
- let groove=1.-smoothstep(.004,.009+aa,jointDist);
- let lip=smoothstep(.78,1.,kerb.y);
- let soil=1.-smoothstep(.02,.63+.13*grit,kerb.y);
+ let kerb: vec2f =fragmentInputs.vAlbedoUV*vec2f(1.8,12.);
+ let jointDist: f32 =abs(fract(kerb.x+.5)-.5);
+ let aa: f32 =min(.08,max(.002,fwidth(kerb.x)));
+ let groove: f32 =1.-smoothstep(.004,.009+aa,jointDist);
+ let lip: f32 =smoothstep(.78,1.,kerb.y);
+ let soil: f32 =1.-smoothstep(.02,.63+.13*grit,kerb.y);
  grime*=1.+localFade*(.15*lip-.38*soil-.55*groove*.009/(.009+aa));
  #endif
  `
      : ''
  }
- let footing=urbanGrid.z*(1.-smoothstep(.03,.34,elevation))*localFade;
+ let footing: f32 =urbanGrid.z*(1.-smoothstep(.03,.34,elevation))*localFade;
  grime*=1.-.26*footing;
  finalDiffuse*=grime;
  #ifdef REFLECTION

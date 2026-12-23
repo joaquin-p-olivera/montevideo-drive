@@ -31,7 +31,7 @@ jobs:
           python -m unittest discover -s pipeline/pbr_tests
           python -m unittest discover -s pipeline/facade_ai_tests
           python -m unittest discover -s pipeline/pattern_tests -v
-      - name: Verify both meshes and load them in Three.js
+      - name: Verify both meshes and load them in Babylon.js
         run: |
           python pipeline/regional_patterns_build.py --out data/preview
           npm install --prefix data/check --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10

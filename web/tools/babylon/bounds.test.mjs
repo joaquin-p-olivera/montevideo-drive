@@ -47,9 +47,7 @@ test('the promenade wall remains solid when traffic resets', async () => {
     {
       name: 'rambla-wall',
       count: 1,
-      getMatrixAt(i, m) {
-        m.makeScale(12, 0.55, 0.36).setPosition(25, 12, 30);
-      },
+      instanceMatrix: { array: Float32Array.of(12, 0, 0, 0, 0, 0.55, 0, 0, 0, 0, 0.36, 0, 25, 12, 30, 1) },
     },
   ]);
   const drive = createDrive(

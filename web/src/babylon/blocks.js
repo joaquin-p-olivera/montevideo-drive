@@ -23,7 +23,7 @@ export function vehicleRotation(out, roll, heading, pitch) {
   return out.set(x * b * c + a * y * z, a * y * c + x * b * z, a * b * z - x * y * c, a * b * c - x * y * z);
 }
 
-// The surveyed geometry uses Three's column-major right handed transforms.
+// The surveyed geometry uses column-major right handed transforms.
 // A single copy of each crown, trunk and floor is shared across all its sites.
 export function templates(scene, instances, texture) {
   const groups = [];

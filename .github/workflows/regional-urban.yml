@@ -138,7 +138,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Build isolated Three.js browser laboratory
+      - name: Build isolated Babylon.js browser laboratory
         run: |
           cd web
           npm ci

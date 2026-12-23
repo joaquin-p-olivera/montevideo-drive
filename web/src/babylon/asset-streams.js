@@ -11,7 +11,7 @@ const fields = {
   _DOORJOINTS: '_doorjoints',
   _SKY: '_sky',
 };
-export function assetStreams(buffer) {
+export function assetStreams(buffer, localNodes = false) {
   const view = new DataView(buffer);
   const word = (i) => view.getUint32(i, true);
   if (word(0) !== 0x46546c67 || word(4) !== 2 || word(8) !== buffer.byteLength || word(16) !== 0x4e4f534a)
@@ -59,7 +59,10 @@ export function assetStreams(buffer) {
   }
   const parts = [];
   for (const node of json.nodes) {
-    if (node.translation || node.rotation || node.scale || node.matrix || node.skin !== undefined)
+    if (
+      (!localNodes && (node.translation || node.rotation || node.scale || node.matrix)) ||
+      node.skin !== undefined
+    )
       throw Error('Expected baked transforms');
     if (node.mesh === undefined) continue;
     for (const primitive of json.meshes[node.mesh].primitives) {
@@ -80,7 +83,9 @@ export function assetStreams(buffer) {
         throw Error('Invalid triangle stream');
       parts.push({
         name: node.name,
-        material: json.materials[primitive.material],
+        node,
+        primitive,
+        material: json.materials?.[primitive.material],
         geometry: { index, attributes },
       });
     }

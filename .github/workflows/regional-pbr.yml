@@ -81,7 +81,7 @@ jobs:
           NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/lab
           NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/details
           NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/finish
-      - name: Switch LODs in Three.js and check cut outlines and thresholds
+      - name: Switch LODs in Babylon.js and check cut outlines and thresholds
         if: steps.restore.outcome == 'success'
         run: |
           npm ci --prefix web --ignore-scripts --no-audit --no-fund

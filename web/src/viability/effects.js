@@ -1,6 +1,4 @@
-import * as THREE from 'three';
-import { CubeRenderTarget, MeshBasicNodeMaterial } from 'three/webgpu';
-import { texture, uv, vec2 } from 'three/tsl';
+import * as Geo from '../geometry/index.js';
 
 // Each street wall triangle with a horizontal bottom edge owns that edge.
 // City data is east, north, elevation. Render coordinates are east, up, -north.
@@ -60,30 +58,29 @@ function shelves() {
   }
   c.fillStyle = '#24262a';
   c.fillRect(62, 0, 4, 128);
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
+  const map = new Geo.Raster(canvas);
+  map.colorSpace = Geo.srgb;
   return map;
 }
 
-function displays(scene, bays, envMap) {
-  const panes = new THREE.InstancedMesh(
-    new THREE.PlaneGeometry(),
-    new THREE.MeshBasicMaterial({
+function displays(scene, bays) {
+  const panes = new Geo.Batch(
+    Geo.quad(),
+    new Geo.Finish({
       map: shelves(),
-      envMap,
-      combine: THREE.MixOperation,
+
       reflectivity: 0.42,
     }),
     bays.length
   );
-  const frames = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(),
-    new THREE.MeshStandardMaterial({ color: 0x2d353e, metalness: 0.32, roughness: 0.52 }),
+  const frames = new Geo.Batch(
+    Geo.box(),
+    new Geo.Finish({ color: 0x2d353e, metalness: 0.32, roughness: 0.52 }),
     bays.length
   );
   panes.name = 'shop-glass';
   frames.name = 'shop-frames';
-  const m = new THREE.Object3D();
+  const m = new Geo.Assembly();
   bays.forEach(({ x, y, z, width, height, yaw }, i) => {
     m.rotation.y = yaw;
     m.position.set(x, y, z);
@@ -100,83 +97,8 @@ function displays(scene, bays, envMap) {
 }
 
 // Match the same five linear-light taps in WebGL (GLSL) and WebGPU (TSL).
-// A bounded unsharp mask restores some texture contrast after minification.
-function sharpen(target, gpu) {
-  const step = new THREE.Vector2(1 / target.width, 1 / target.height);
-  if (gpu) {
-    const mat = new MeshBasicNodeMaterial({ depthWrite: false, depthTest: false });
-    // WebGPU render target texture coordinates start at the top left.
-    const p = vec2(uv().x, uv().y.oneMinus()),
-      x = vec2(step.x, 0),
-      y = vec2(0, step.y);
-    const read = (at) => texture(target.texture, at).rgb;
-    const base = read(p);
-    const mean = read(p.add(x))
-      .add(read(p.sub(x)))
-      .add(read(p.add(y)))
-      .add(read(p.sub(y)))
-      .mul(0.25);
-    mat.colorNode = base.add(base.sub(mean).mul(0.3).clamp(-0.04, 0.04)).clamp(0, 1);
-    return mat;
-  }
-  return new THREE.ShaderMaterial({
-    depthWrite: false,
-    depthTest: false,
-    uniforms: { source: { value: target.texture }, pixel: { value: step } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
-    fragmentShader: `
-      uniform sampler2D source;
-      uniform vec2 pixel;
-      varying vec2 vUv;
-      void main(){
-        vec2 x=vec2(pixel.x,0.), y=vec2(0.,pixel.y);
-        vec3 base=texture2D(source,vUv).rgb;
-        vec3 mean=.25*(texture2D(source,vUv+x).rgb+texture2D(source,vUv-x).rgb+
-          texture2D(source,vUv+y).rgb+texture2D(source,vUv-y).rgb);
-        gl_FragColor=vec4(clamp(base+clamp(.30*(base-mean),-.04,.04),0.,1.),1.);
-        #include <colorspace_fragment>
-      }`,
-  });
-}
 
-export async function effects({ scene, city, camera, renderer, backend }) {
-  const gpu = backend === 'webgpu';
-  const { x, y } = renderer.getDrawingBufferSize(new THREE.Vector2());
-  const target = new THREE.RenderTarget(x, y);
-  const cube = gpu ? new CubeRenderTarget(128) : new THREE.WebGLCubeRenderTarget(128);
-  const screen = new THREE.Scene();
-  const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
-  ortho.position.z = 1;
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), sharpen(target, gpu));
-  screen.add(quad);
-  function dispose() {
-    quad.geometry.dispose();
-    quad.material.dispose();
-    target.dispose();
-    cube.dispose();
-  }
-  try {
-    // One local probe on Solano López. Reflected directions follow the camera, but
-    // there is no per-frame capture, parallax correction or moving reflection.
-    const probe = new THREE.CubeCamera(0.3, 180, cube);
-    probe.position.set(-97.92, 16.6, -201.6);
-    probe.update(renderer, scene);
-    displays(scene, shopBays(city), cube.texture);
-  } catch (error) {
-    dispose();
-    throw error;
-  }
-  return {
-    render() {
-      const output = renderer.getRenderTarget();
-      renderer.setRenderTarget(target);
-      try {
-        renderer.render(scene, camera);
-      } finally {
-        renderer.setRenderTarget(output);
-      }
-      renderer.render(screen, ortho);
-    },
-    dispose,
-  };
+export async function effects({ scene, city, renderer }) {
+  displays(scene, shopBays(city));
+  renderer.effects();
 }

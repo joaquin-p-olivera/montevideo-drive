@@ -1,7 +1,7 @@
 import { buildBusStops } from '../busstops.js';
 import { buildFurniture, buildMedians } from '../furniture.js';
 import { buildRoadSigns, resolveSigns } from '../road-signs.js';
-import { buildBalconies } from '../world.js';
+import { buildBalconies } from '../balcony-instances.js';
 import { verdiWalls } from '../solano.js';
 import { retainingWalls } from '../retaining.js';
 

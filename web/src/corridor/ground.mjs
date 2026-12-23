@@ -1,12 +1,12 @@
+import * as Geo from '../geometry/index.js';
 // Public coordinates are EPSG:5382 metres. Keep all interpolation in tile
 // space, independent of the renderer's floating origin and display meshes.
-import { Matrix4 } from 'three';
 import { tileAt, tileId, worldGrid } from '../world/grid.mjs';
 
 const span = worldGrid.tileSizeMeters;
 const bin = (x) => Math.floor(x / 4);
 const key = (i, j) => i * 65536 + j;
-const identity = new Matrix4();
+const identity = new Geo.Pose();
 
 // Native GLB positions are [east, altitude, -north]. Ignore walls and
 // points outside the triangle. A box around a roof would close courtyards.
@@ -129,7 +129,7 @@ function makeIndex(group, { layer, tile }) {
     node.traverse((mesh) => {
       if (!mesh.isMesh) return;
       const position = mesh.geometry.getAttribute('position');
-      const local = new Matrix4().multiplyMatrices(inverse, mesh.matrixWorld);
+      const local = new Geo.Pose().multiplyMatrices(inverse, mesh.matrixWorld);
       const unchanged = local.equals(identity);
       const p =
         unchanged && !position.isInterleavedBufferAttribute && !position.normalized

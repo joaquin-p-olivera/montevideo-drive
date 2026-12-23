@@ -1,4 +1,5 @@
-import { MovingFleet, CAR_COLORS } from '../cars.js';
+import { Fleet as MovingFleet } from './fleet.js';
+import { CAR_COLORS } from '../cars.js';
 import { wheelPose } from '../wheel-contact.js';
 import { vehicleBody, vehicleContact } from '../vehicle-contact.mjs';
 import { orientParked, blocksBusStop } from '../street-rules.js';

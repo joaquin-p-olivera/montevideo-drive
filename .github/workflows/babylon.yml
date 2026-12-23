@@ -1,8 +1,9 @@
-name: Rivera · Babylon WebGPU y Three WebGL
+name: Buceo · Babylon WebGPU and WebGL 2
 on:
   pull_request:
     paths:
-      - 'web/src/babylon/**'
+      - 'web/src/**'
+      - 'web/package*.json'
       - 'web/tools/babylon/**'
       - 'web/tools/babylon.test.mjs'
       - 'web/public/babylon.html'
@@ -66,35 +67,16 @@ jobs:
           name: ${{ matrix.suite == 'desktop' && 'buceo-desktop' || matrix.suite == 'reference' && 'rivera-ssr-720p' || 'buceo-integral-software' }}
           path: comparison/
 
-  # Opt in when opening a visual PR. Avoid four software renders for unrelated fixes.
   capture:
-    if: github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[visual-review]')
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        version: [before, after]
-        mode: [lighting, motion]
-        include:
-          - version: three
-            mode: lighting
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.version == 'before' && github.event.pull_request.base.sha || github.event.pull_request.head.sha }}
           persist-credentials: false
-      # Use the same camera harness on both revisions, including new viewpoints.
-      - uses: actions/checkout@v4
-        if: matrix.version == 'before'
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false
-          path: harness
-          sparse-checkout: web/tools/babylon/migration.py
-          sparse-checkout-cone-mode: false
-      - if: matrix.version == 'before'
-        run: cp harness/web/tools/babylon/migration.py web/tools/babylon/migration.py
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -106,71 +88,11 @@ jobs:
       - run: |
           pip install pillow playwright==1.66.0
           python -m playwright install --with-deps chromium
-          cd web
-          npm ci
-          if [ "${{ matrix.version }}" = three ]; then
-            npm run build
-            python tools/babylon/migration.py ../shots three --lighting --residential
-          elif [ "${{ matrix.mode }}" = lighting ]; then
-            npm run build:babylon
-            extra=()
-            if [ "${{ matrix.version }}" = after ]; then extra+=(--options); fi
-            python tools/babylon/migration.py ../shots babylon --lighting --residential "${extra[@]}"
-          else
-            npm run build:babylon
-            python tools/babylon/migration.py ../shots babylon --motion
-          fi
+      - run: npm ci && npm run build:babylon
+      - run: python tools/babylon/migration.py ../shots babylon --lighting --residential --options
       - uses: actions/upload-artifact@v4
-        with:
-          name: evidence-${{ matrix.version }}-${{ matrix.mode }}
-          path: shots/${{ matrix.version == 'three' && 'three' || 'babylon' }}/
-          retention-days: 1
-          if-no-files-found: error
-
-  package-review:
-    needs: capture
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: evidence-three-lighting
-          path: shots/before/three
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: evidence-before-*
-          path: shots/before/babylon
-          merge-multiple: true
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: evidence-after-*
-          path: shots/after/babylon
-          merge-multiple: true
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-dejavu-core
-          pip install pillow playwright==1.66.0
-          python web/tools/babylon/visual_review.py shots review --desktop-only --triple
-          for movie in review/*.mp4; do
-            test "$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$movie")" = 1280,720
-            ffmpeg -v error -xerror -i "$movie" -f null -
-          done
-          echo '© Intendencia de Montevideo · © OpenStreetMap contributors, ODbL · https://www.openstreetmap.org/copyright' > review/stills/CREDITS.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: buceo-comparison-720p
-          path: review/*.mp4
-          retention-days: 30
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: buceo-stills-1080p
-          path: review/stills/
-          retention-days: 30
+          path: shots/
           if-no-files-found: error

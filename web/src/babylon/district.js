@@ -12,10 +12,14 @@ import { retail, shopLayers, towerBands } from './fronts.js';
 import { sedan } from './sedan.js';
 // CPU adapter for the current survey. No renderer is created here. Both
 // backends receive the same right-handed, metre-based triangle streams.
-import * as T from 'three';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { channel, triangles } from './surface-data.js';
+import { groundGrid, smooth } from './terrain.js';
+import { cylinder, dome, segmentMatrix } from './primitives.js';
+import { vehicleRotation } from './blocks.js';
 import { assetBytes } from './asset-streams.js';
 import { decodeCity, Ground } from '../data.js';
-import { buildPalms } from '../palms.js';
+import { palmInstances } from '../palm-instances.js';
 import { gradeVerge, solanoDetails, riveraPalms, verdiWalls } from '../solano.js';
 import { solanoWalk } from '../solano-walk.js';
 import { flattenSetbacks } from '../ground-repair.js';
@@ -23,11 +27,12 @@ import { roadSampler, wheelPose } from '../wheel-contact.js';
 import { playerModel } from './vehicle-streams.js';
 import { buildCables, buildFurniture } from '../furniture.js';
 import { TrafficLights } from '../traffic.js';
-import { buildContainers, buildLamps, buildTrees, pruneTrees } from '../props.js';
+import { buildContainers, buildLamps, treeInstances, pruneTrees } from '../prop-instances.js';
 import { buildingLayers, streetLayers } from './streetscape.js';
 import { distantCity } from './horizon.js';
 import { clouds } from './clouds.js';
-import { faceUp, buildBalconies } from '../world.js';
+import { faceUp } from '../street-projection.mjs';
+import { buildBalconies } from '../balcony-instances.js';
 import { preparePlates } from '../car-finishes.js';
 import { displayAtlas, displayBays } from '../rivera-lab/display.js';
 import { treeTextures } from '../tree-textures.js';
@@ -38,12 +43,17 @@ export function roadPoint(u, v, h) {
   // Along and across Rivera. Positive v points to the shop side.
   return [u * Math.cos(0.559) + v * Math.sin(0.559), h, -u * Math.sin(0.559) + v * Math.cos(0.559)];
 }
-const id = new T.Matrix4(),
-  white = new T.Color(0xffffff);
-const p = new T.Vector3(),
-  n = new T.Vector3(),
-  c = new T.Color(),
-  rotation = new T.Matrix3();
+
+const id = Matrix.Identity(),
+  white = { r: 1, g: 1, b: 1 };
+const p = new Vector3(),
+  n = new Vector3(),
+  c = {};
+const world = new Matrix(),
+  rotation = new Matrix();
+function locate(attr, i) {
+  Vector3.TransformCoordinatesFromFloatsToRef(attr.getX(i), attr.getY(i), attr.getZ(i), world, p);
+}
 // Keep the many material/cell buckets in typed buffers during full-map
 // construction. Release spare capacity before retaining CPU descriptors.
 class Channel {
@@ -105,13 +115,14 @@ function batcher(tiled = false, integral = false) {
     const index = g.index?.array;
     const count = index?.length ?? position.count;
 
-    rotation.getNormalMatrix(m);
+    Matrix.FromArrayToRef(m.elements ?? m.m, 0, world);
+    world.toNormalMatrix(rotation);
     for (let j = 0; j < count; j += 3) {
       const first = index ? index[j] : j;
       if (!integral && r && !inside(position.getX(first), position.getZ(first), r)) continue;
       let key = kind;
       if (split) {
-        p.fromBufferAttribute(position, first).applyMatrix4(m);
+        locate(position, first);
         key += ':' + Math.round((p.x + 108) / 84) + ':' + Math.round((p.z + 191) / 84);
       }
       const { b, ids } = batches.get(key) || batch(key);
@@ -121,9 +132,12 @@ function batcher(tiled = false, integral = false) {
         if (out === undefined) {
           out = b.positions.length / 3;
           ids.set(i, out);
-          p.fromBufferAttribute(position, i).applyMatrix4(m);
-          n.fromBufferAttribute(normal, i).applyMatrix3(rotation).normalize();
-          c.copy(tint);
+          locate(position, i);
+          Vector3.TransformNormalFromFloatsToRef(normal.getX(i), normal.getY(i), normal.getZ(i), rotation, n);
+          n.normalize();
+          c.r = tint.r;
+          c.g = tint.g;
+          c.b = tint.b;
           if (color) {
             c.r *= color.getX(i);
             c.g *= color.getY(i);
@@ -161,20 +175,16 @@ function cityLayers(city, ground, add, enhanced, pilot, yards) {
   const a = city.arrays;
   for (const kind of ['wall', 'roof', 'sidewalk', 'curb', 'road', 'road_concrete', 'mark']) {
     if ((pilot && kind === 'wall') || (kind === 'mark' && city.tiles)) continue;
-    const g = new T.BufferGeometry();
+
     const src = kind === 'road_concrete' ? 'road' : kind;
-    const pos = new T.BufferAttribute(a[src + '_pos'].slice(), 3);
-    g.setAttribute('position', pos);
+    const pos = channel(a[src + '_pos'].slice(), 3);
+    let color;
     let index = a[kind + '_idx'];
     if (pilot && kind === 'roof' && city.moreAccess)
       index = index.filter((_, i) => !city.moreAccess.roofs.has(i - (i % 3)));
-    if (index)
-      g.setIndex(
-        new T.BufferAttribute(['curb', 'wall', 'roof'].includes(kind) ? index : faceUp(pos.array, index), 1)
-      );
+    if (index && !['curb', 'wall', 'roof'].includes(kind)) index = faceUp(pos.array, index);
     if (kind === 'wall' || kind === 'mark') {
-      const color = new T.Float32BufferAttribute(new Float32Array(pos.count * 3), 3);
-      g.setAttribute('color', color);
+      color = channel(new Float32Array(pos.count * 3), 3);
       for (let i = 0; i < pos.count; i++) {
         if (kind === 'mark') {
           if (a.mark_col[i]) color.setXYZ(i, 0.88, 0.62, 0.12);
@@ -187,13 +197,15 @@ function cityLayers(city, ground, add, enhanced, pilot, yards) {
         }
       }
     }
-    g.rotateX(-Math.PI / 2).computeVertexNormals();
+    for (let i = 0; i < pos.count; i++) pos.setXYZ(i, pos.getX(i), pos.getZ(i), -pos.getY(i));
+    const g = triangles(pos.array, index, color?.array);
+
     if (enhanced && kind === 'wall') {
       // Match the facade material table used by the game. Preserve the
       // original per-building tint and never infer windows on party walls.
       const byFinish = new Map();
-      const uv = new T.BufferAttribute(new Float32Array(pos.count * 2), 2);
-      g.setAttribute('uv', uv);
+      const uv = channel(new Float32Array(pos.count * 2), 2);
+      g.attributes.uv = uv;
       for (let i = 0; i < pos.count; i += 3) {
         const b = city.buildings[a.wall_bld[i]];
         const finish = b[4] === 3 ? 'tower' : ['plaster', 'brick', 'wall', 'wall'][b[5]] || 'wall';
@@ -206,7 +218,7 @@ function cityLayers(city, ground, add, enhanced, pilot, yards) {
         const bands = finish === 'tower';
         add(
           finish,
-          g.setIndex(index),
+          { ...g, index: channel(Uint32Array.from(index), 1) },
           id,
           white,
           bands ? towerBands() : null,
@@ -220,7 +232,7 @@ function cityLayers(city, ground, add, enhanced, pilot, yards) {
       // Select the same granite curb faces as WebGL without tinting the
       // opposite sidewalk or splitting the entire district into flat faces.
       for (const [name, part] of promenade(g, city.rambla, [0, 0], a.curb_pos))
-        add(kind, part, id, name === 'promenade' ? new T.Color(0.95, 0.62, 0.55) : white);
+        add(kind, part, id, name === 'promenade' ? { r: 0.95, g: 0.62, b: 0.55 } : white);
       continue;
     }
     if (pilot?.integral && kind === 'sidewalk' && city.rambla?.walk) {
@@ -239,20 +251,30 @@ function cityLayers(city, ground, add, enhanced, pilot, yards) {
     );
   }
   const { nx, ny, cell, sink } = city.grid;
-  const plane = new T.PlaneGeometry((nx - 1) * cell, (ny - 1) * cell, nx - 1, ny - 1).rotateX(-Math.PI / 2);
-  const pos = plane.attributes.position;
-  for (let i = 0; i < pos.count; i++)
-    pos.setY(i, ground.height[i] - (ground.flags[i] & 1 ? sink : 0) - 0.015);
+
+  const plane = groundGrid(
+    (nx - 1) * cell,
+    (ny - 1) * cell,
+    nx,
+    ny,
+    (i) => ground.height[i] - (ground.flags[i] & 1 ? sink : 0) - 0.015
+  );
   if (pilot?.integral) return coastalTerrain(plane, ground, add, city.rambla?.edge, yards);
-  plane.computeVertexNormals();
-  add('ground', plane, id, white, null, pilot ? 248 : 120, 1.85);
+  add(
+    'ground',
+    triangles(plane.attributes.position.array, plane.index.array),
+    id,
+    white,
+    null,
+    pilot ? 248 : 120,
+    1.85
+  );
 }
 
 export function survey(parts, add, enhanced, pilot) {
   if (enhanced) retail(parts, add);
   let counter = 0;
-  const m = new T.Matrix4(),
-    tint = new T.Color();
+  const tint = {};
   for (const mesh of parts) {
     if (!mesh.isMesh || mesh.userData.shadowOnly) continue;
     const g = mesh.geometry,
@@ -303,18 +325,22 @@ export function survey(parts, add, enhanced, pilot) {
       );
       continue;
     }
-    // Three applies aRow inside onBeforeCompile. Bake that selection into
+    // Bake the aRow atlas selection into
     // the batch, preserving the frame UVs and the plate's reverse side.
     const rows = pilot?.integral && label === 'street-name-plates' ? g.attributes.aRow : null;
     const atlasRows = rows ? new Set(rows.array).size : 0;
     const plate = rows ? g.clone() : null;
     const panel = pilot?.integral && g.attributes.finishData ? g.clone() : null;
     for (let i = 0; i < mesh.count; i++) {
-      mesh.getMatrixAt(i, m);
-      const [x, , z] = m.elements.slice(12, 15);
+      const m = { elements: mesh.instanceMatrix.array.subarray(16 * i, 16 * i + 16) };
+      const x = m.elements[12],
+        z = m.elements[14];
       if (!pilot?.integral && !inside(x, z, pilot ? 212 : 64)) continue;
-      tint.copy(mat.color || white);
-      if (mesh.instanceColor) mesh.getColorAt(i, tint);
+      const rgb = mesh.instanceColor;
+      const base = mat.color ?? white;
+      tint.r = rgb ? rgb.getX(i) : base.r;
+      tint.g = rgb ? rgb.getY(i) : base.g;
+      tint.b = rgb ? rgb.getZ(i) : base.b;
       const finish = g.attributes.finishData?.getX(i);
       if (panel) {
         add(panelUV(panel, m, i, g.attributes.uv) ?? category, shelterTint(panel, m, i), m, tint);
@@ -364,7 +390,7 @@ function contactMask({ contact, axles }) {
   const ctx = canvas.getContext('2d'),
     image = ctx.createImageData(256, 128);
   const { width, height } = contact.parameters;
-  const fade = (d) => 1 - T.MathUtils.smoothstep(d, 0, 1);
+  const fade = (d) => 1 - smooth(d);
   for (let y = 0; y < 128; y++)
     for (let x = 0; x < 256; x++) {
       const u = Math.abs((x + 0.5) / 128 - 1),
@@ -386,17 +412,17 @@ async function car(add, ground, enhanced, pilot) {
   const x = origin[0] + dx,
     y = -origin[2] - dz;
   const { pitch, roll, z } = wheelPose(ground, x, y, 0.559, model.axles);
-  const m = new T.Matrix4()
-    .makeRotationFromEuler(new T.Euler(roll, 0.559, pitch, 'YZX'))
-    .setPosition(x, z, -y);
-  const down = new T.Vector3(0, -1, 0).transformDirection(m).toArray();
+
+  const q = vehicleRotation(Quaternion.Identity(), roll, 0.559, pitch);
+  const worldPose = Matrix.Compose(Vector3.One(), q, new Vector3(x, z, -y));
+  const down = Vector3.TransformNormal(Vector3.Down(), worldPose).normalize().asArray();
+  const m = pilot ? Matrix.Translation(...origin) : worldPose;
   if (pilot) {
-    // Keep the car in model space. Its parent and four hubs move independently.
-    m.makeTranslation(...origin);
     add('wheel', model.running.wheel, m);
     pilot.start = { shape, x, y, heading: 0.559, axles: model.axles, radius: model.running.radius };
   }
   for (const key of ['paint', 'body', 'front', 'rear', 'glass']) add('car-' + key, model[key], m);
+  for (const wheel of model.fixedWheels ?? []) add('car-body', wheel, m);
   add('contact', model.contact, m, white, contactMask(model));
   if (enhanced) sedan(model, add, m, !!pilot, shape);
   const atlas = {};
@@ -454,7 +480,7 @@ export async function district(enhanced = false, pilot = null) {
   );
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
-  const trees = buildTrees(
+  const trees = treeInstances(
     pruneTrees(props.trees, signals.items),
     props.species,
     { ...tree, terminal: true },
@@ -466,7 +492,7 @@ export async function district(enhanced = false, pilot = null) {
     ? [
         ...(buildings?.parts ??
           buildBalconies(city, verdiWalls(details)).children.filter((m) => m.isInstancedMesh)),
-        ...(integral ? coast : buildPalms(riveraPalms(details, ground, props.palms))),
+        ...(integral ? coast : palmInstances(riveraPalms(details, ground, props.palms))),
       ]
     : [];
   const streets = integral ? streetLayers(props, ground) : null;
@@ -498,21 +524,17 @@ export async function district(enhanced = false, pilot = null) {
     pilot
   );
   const links = buildCables(props.cables).geometry.attributes.position;
-  const rod = new T.CylinderGeometry(0.017, 0.017, 1, 5);
-  const u = new T.Vector3(0, 1, 0);
+  const rod = cylinder(0.017, 1, 5);
   for (let i = 0; i < links.count; i += 2) {
     if (!integral && !inside(links.getX(i), links.getZ(i), pilot ? 199 : 58)) continue;
-    const a = new T.Vector3().fromBufferAttribute(links, i),
-      b = new T.Vector3().fromBufferAttribute(links, i + 1);
-    const len = a.distanceTo(b);
-    const q = new T.Quaternion().setFromUnitVectors(u, b.clone().sub(a).normalize());
-    add('wire', rod, new T.Matrix4().compose(a.lerp(b, 0.5), q, new T.Vector3(1, len, 1)));
+    const a = Vector3.FromArray(links.array, i * 3),
+      b = Vector3.FromArray(links.array, (i + 1) * 3);
+    add('wire', rod, segmentMatrix(a, b));
   }
   const vehicle = pilot ? batcher() : { add };
   const { center, down } = await car(vehicle.add, ground, enhanced, pilot);
   if (pilot?.integral) distantCity(city, ground, add);
-  const dome = new T.SphereGeometry(pilot?.integral ? 810 : 275, 64, 32);
-  add('sky', dome, new T.Matrix4().makeTranslation(...origin), white, clouds(integral));
+  add('sky', dome(pilot?.integral ? 810 : 275), Matrix.Translation(...origin), white, clouds(integral));
   const groups = finish();
   if (city.tiles)
     for (const kind of ['roof', 'mark']) {

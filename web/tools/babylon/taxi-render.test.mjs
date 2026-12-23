@@ -1,6 +1,6 @@
+import * as Geo from '../../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Group } from 'three';
 import { Scene, NullEngine, FreeCamera, Vector3 } from '@babylonjs/core';
 import { createTaxiPassenger } from '../../src/taxi-passenger.mjs';
 import { renderTaxi } from '../../src/babylon/taxi-render.js';
@@ -8,7 +8,7 @@ import { renderTaxi } from '../../src/babylon/taxi-render.js';
 test('Babylon mirrors taxi passenger, independent stop markers, and benchmark suspension', (t) => {
   const engine = new NullEngine(),
     scene = new Scene(engine),
-    stage = new Group();
+    stage = new Geo.Assembly();
   t.after(() => {
     scene.dispose();
     engine.dispose();

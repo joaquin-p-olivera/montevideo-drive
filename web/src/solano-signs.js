@@ -1,7 +1,6 @@
+import * as Geo from './geometry/index.js';
 // Street lettering redrawn from observations, with a gutter between panels.
 // One shared texture and draw call for all the businesses.
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Lettering traced by eye from the oblique 2026 view, in the shared atlas.
 // Explicit curves keep the script legible without platform-specific fonts.
@@ -73,7 +72,7 @@ function tataLettering(ctx, cx, cy, width) {
   ctx.restore();
 }
 
-export function shopSigns(panels, night) {
+export function shopSigns(panels) {
   const canvas = document.createElement('canvas');
   const row = 128;
   canvas.width = 1024;
@@ -322,7 +321,7 @@ export function shopSigns(panels, night) {
       if (text === 'OLAPLEX') ctx.font = '52px sans-serif';
       ctx.fillText(text, 512, y + 88, 950);
     }
-    const plane = new THREE.PlaneGeometry(width, height);
+    const plane = Geo.quad(width, height);
     const uv = plane.attributes.uv;
     for (let i = 0; i < uv.count; i++) {
       uv.setXY(
@@ -335,20 +334,12 @@ export function shopSigns(panels, night) {
     plane.translate(...position);
     return plane;
   });
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
+  const map = new Geo.Raster(canvas);
+  map.colorSpace = Geo.srgb;
   map.anisotropy = 4;
-  map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
-  const mesh = new THREE.Mesh(mergeGeometries(planes), new THREE.MeshStandardMaterial({ map }));
-  mesh.material.onBeforeCompile = (shader) => {
-    shader.uniforms.shopNight = night;
-    shader.fragmentShader =
-      'uniform float shopNight;\n' +
-      shader.fragmentShader.replace(
-        '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * shopNight * .38;'
-      );
-  };
+  map.wrapS = map.wrapT = Geo.clamp;
+  const mesh = new Geo.Part(Geo.combine(planes), new Geo.Finish({ map }));
+
   // Backlit panels already have their own night emission. Adding the
   // ground spill again bleaches the lettering and its background.
   mesh.material.userData.noLampLight = true;

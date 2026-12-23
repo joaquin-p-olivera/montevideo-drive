@@ -1,3 +1,4 @@
+import * as Geo from '../geometry/index.js';
 // Both renderers use the same route, fixed resolution and cumulative layers.
 import { facades } from './facades.js';
 import { street } from './street.js';
@@ -5,13 +6,11 @@ import { lighting } from './lighting.js';
 import { effects } from './effects.js';
 import { sectors } from './sectors.js';
 import { stages } from './stages.mjs';
-import * as THREE from 'three';
-import { WebGPURenderer } from 'three/webgpu';
 import { decodeCity, fetchWithProgress } from '../data.js';
 
 // Solano López centreline samples (east, north, height) from props.network.
 // The last 22 metres are reserved for the look target at the finish.
-const route = new THREE.CatmullRomCurve3(
+const route = new Geo.Path(
   [
     [52.47, 0.11, 10.67],
     [34.35, 24.48, 12.2],
@@ -28,11 +27,11 @@ const route = new THREE.CatmullRomCurve3(
     [-171.36, 300.11, 11.41],
     [-189.15, 324.35, 11.86],
     [-207.13, 348.43, 12.37],
-  ].map(([x, y, z]) => new THREE.Vector3(x, z, -y))
+  ].map(([x, y, z]) => new Geo.Point(x, z, -y))
 );
-const target = new THREE.Vector3();
+const target = new Geo.Point();
 export function setPose(camera, seconds) {
-  const u = THREE.MathUtils.clamp(seconds / 30, 0, 1) * 0.95;
+  const u = Geo.scalar.clamp(seconds / 30, 0, 1) * 0.95;
   route.getPointAt(u, camera.position);
   route.getPointAt(u + 0.05, target);
   camera.position.y += 3.1;
@@ -42,14 +41,14 @@ export function setPose(camera, seconds) {
 
 function mesh(scene, name, geometry, options) {
   geometry.computeVertexNormals();
-  const object = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial(options));
+  const object = new Geo.Part(geometry, new Geo.Finish(options));
   object.name = name;
   scene.add(object);
 }
 
 function terrain({ grid, arrays, size }) {
   const { nx, ny, cell, sink } = grid;
-  const g = new THREE.PlaneGeometry((nx - 1) * cell, (ny - 1) * cell, nx - 1, ny - 1);
+  const g = Geo.quad((nx - 1) * cell, (ny - 1) * cell, nx - 1, ny - 1);
   g.rotateX(-Math.PI / 2);
   const { position, uv } = g.attributes;
   for (let i = 0; i < position.count; ++i) {
@@ -62,17 +61,17 @@ function terrain({ grid, arrays, size }) {
 function layer(city, key, scale) {
   const a = city.arrays;
   const positions = a[key === 'road_concrete' ? 'road_pos' : key + '_pos'];
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(positions.slice(), 3));
+  const g = new Geo.Streams();
+  g.setAttribute('position', new Geo.Attribute(positions.slice(), 3));
   const indices = a[key + '_idx'];
   // Don't pin the whole decoded city buffer behind a small index view.
-  if (indices) g.setIndex(new THREE.BufferAttribute(indices.slice(), 1));
+  if (indices) g.setIndex(new Geo.Attribute(indices.slice(), 1));
   const vertices = g.attributes.position;
   if (key === 'wall' || key === 'mark') {
-    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(3 * vertices.count), 3));
+    g.setAttribute('color', new Geo.Attribute(new Float32Array(3 * vertices.count), 3));
   }
   if (scale || key === 'roof' || key === 'wall') {
-    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(2 * vertices.count), 2));
+    g.setAttribute('uv', new Geo.Attribute(new Float32Array(2 * vertices.count), 2));
   }
   const { color, uv } = g.attributes;
   for (let i = 0; i < vertices.count; ++i) {
@@ -114,23 +113,19 @@ function bayMap() {
   ctx.fillRect(66, 26, 34, 62);
   ctx.fillStyle = '#bbb5a9';
   ctx.fillRect(21, 92, 86, 5);
-  return new THREE.CanvasTexture(canvas);
+  return new Geo.Raster(canvas);
 }
 
 function grove(scene, trees) {
-  const trunks = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.12, 0.24, 1, 6),
-    new THREE.MeshStandardMaterial({ color: 0x735542 }),
+  const trunks = new Geo.Batch(
+    Geo.cylinder(0.12, 0.24, 1, 6),
+    new Geo.Finish({ color: 0x735542 }),
     trees.length
   );
-  const crowns = new THREE.InstancedMesh(
-    new THREE.IcosahedronGeometry(1, 1),
-    new THREE.MeshStandardMaterial({ color: 0x51763a }),
-    trees.length
-  );
+  const crowns = new Geo.Batch(Geo.globe(1, 8, 5), new Geo.Finish({ color: 0x51763a }), trees.length);
   trunks.name = 'trunks';
   crowns.name = 'crowns';
-  const m = new THREE.Matrix4();
+  const m = new Geo.Pose();
   trees.forEach(([x, y, z, h, r], i) => {
     trunks.setMatrixAt(i, m.makeScale(1, h * 0.7, 1).setPosition(x, z + h * 0.35, -y));
     crowns.setMatrixAt(i, m.makeScale(r, h * 0.32, r).setPosition(x, z + h * 0.68, -y));
@@ -139,14 +134,10 @@ function grove(scene, trees) {
 }
 
 export function populate(scene, city, trees, maps) {
-  scene.background = new THREE.Color(0xb5d4ed);
-  scene.fog = new THREE.FogExp2(0xc8dae3, 0.0045);
-  const sun = new THREE.DirectionalLight(0xffefd7, 2.6);
-  sun.position.set(5, 8, 2);
-  scene.add(new THREE.HemisphereLight(0xe6f3ff, 0xffe3c7, 1.95), sun);
+  scene.background = new Geo.Pigment(0xb5d4ed);
   mesh(scene, 'terrain', terrain(city), { map: maps.ortho });
-  mesh(scene, 'roof', layer(city, 'roof'), { map: maps.ortho, side: THREE.DoubleSide });
-  mesh(scene, 'wall', layer(city, 'wall'), { map: maps.bay, vertexColors: true, side: THREE.DoubleSide });
+  mesh(scene, 'roof', layer(city, 'roof'), { map: maps.ortho, side: Geo.doubleSide });
+  mesh(scene, 'wall', layer(city, 'wall'), { map: maps.bay, vertexColors: true, side: Geo.doubleSide });
   for (const [key, map, scale] of [
     ['road', maps.asphalt, 3],
     ['road_concrete', maps.concrete, 2.4],
@@ -155,12 +146,12 @@ export function populate(scene, city, trees, maps) {
     mesh(scene, key, layer(city, key, scale), {
       map,
       color: key === 'road_concrete' ? 0xb8cfe8 : 0xd2dceb,
-      side: THREE.DoubleSide,
+      side: Geo.doubleSide,
     });
-  mesh(scene, 'curb', layer(city, 'curb'), { color: 0xaaa7a2, side: THREE.DoubleSide });
+  mesh(scene, 'curb', layer(city, 'curb'), { color: 0xaaa7a2, side: Geo.doubleSide });
   mesh(scene, 'mark', layer(city, 'mark'), {
     vertexColors: true,
-    side: THREE.DoubleSide,
+    side: Geo.doubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
@@ -175,8 +166,9 @@ export async function createScene({ canvas, backend, stage = 'A', signal, onProg
   if (backend !== 'webgl' && backend !== 'webgpu') throw Error('Motor desconocido.');
   if (backend === 'webgpu' && !globalThis.navigator?.gpu)
     throw Error('WebGPU no disponible en este navegador.');
-  const renderer = backend === 'webgpu' ? new WebGPURenderer(options) : new THREE.WebGLRenderer(options);
-  const scene = new THREE.Scene();
+  const { labRenderer } = await import('../lab-renderer.js');
+  const renderer = await labRenderer({ ...options, backend });
+  const scene = new Geo.Assembly();
   const maps = {};
   const layers = [];
   async function dispose() {
@@ -197,17 +189,10 @@ export async function createScene({ canvas, backend, stage = 'A', signal, onProg
   }
 
   try {
-    if (backend === 'webgpu') {
-      await renderer.init();
-      // Three can transparently fall back to WebGL 2, invalidating the A/B.
-      if (!renderer.backend.isWebGPUBackend)
-        throw Error('WebGPU no disponible. Three.js intentó usar WebGL 2.');
-    }
-    signal?.throwIfAborted();
     renderer.setSize(canvas.width, canvas.height, false);
-    const camera = new THREE.PerspectiveCamera(60, canvas.width / canvas.height, 0.3, 1200);
+    const camera = new Geo.View(60, canvas.width / canvas.height, 0.3, 1200);
     const bytes = (name) => fetchWithProgress('./assets/' + name);
-    const loader = new THREE.TextureLoader();
+    const loader = new Geo.ImageSource();
     const [manifest, encoded, props, ortho, asphalt, concrete, tiles] = await Promise.all([
       bytes('city.json'),
       fetchWithProgress('./assets/city.b64.txt', (f) => onProgress(Math.min(0.7, f * 0.7))),
@@ -219,8 +204,8 @@ export async function createScene({ canvas, backend, stage = 'A', signal, onProg
     ]);
     Object.assign(maps, { ortho, asphalt, concrete, tiles, bay: bayMap() });
     for (const map of Object.values(maps)) {
-      map.colorSpace = THREE.SRGBColorSpace;
-      if (map !== ortho) map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.colorSpace = Geo.srgb;
+      if (map !== ortho) map.wrapS = map.wrapT = Geo.repeat;
     }
     const decode = (b) => new TextDecoder().decode(b);
     onProgress(0.8);
@@ -237,7 +222,7 @@ export async function createScene({ canvas, backend, stage = 'A', signal, onProg
       signal?.throwIfAborted();
       layer.update?.(0);
     }
-    await renderer.compileAsync(scene, camera);
+    await renderer.warm(scene, camera);
     const draw = layers.find((layer) => layer.render) ?? renderer;
     const streaming = layers.find((layer) => layer.stats);
     onProgress(1);

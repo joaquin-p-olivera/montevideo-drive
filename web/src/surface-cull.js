@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as Geo from './geometry/index.js';
 import { terrainLevels, terrainNearMeters } from './terrain-lod.js';
 
 // Group triangles in world metres, keeping whole triangles and including
@@ -18,7 +18,7 @@ export function surfaceCells(geometry, span = 48) {
     const id = x + 65536 * z;
     let cell = cells.get(id);
     if (!cell) {
-      cell = { bounds: new THREE.Box3(), count: 0 };
+      cell = { bounds: new Geo.Bounds(), count: 0 };
       cells.set(id, cell);
     }
     const { min, max } = cell.bounds;
@@ -54,7 +54,7 @@ const bins = new WeakMap();
 
 export function probeSurfaceCells(mesh) {
   const source = mesh.geometry;
-  const copy = new THREE.BufferGeometry();
+  const copy = new Geo.Streams();
   for (const [key, attribute] of Object.entries(source.attributes)) copy.setAttribute(key, attribute);
   copy.setIndex(source.index);
   mesh.geometry = copy;
@@ -93,17 +93,15 @@ function installSurface(mesh, span) {
   const g = mesh.geometry;
   if (!bins.has(g)) bins.set(g, surfaceCells(g, span));
   const { cells, all } = bins.get(g);
-  const index = new THREE.BufferAttribute(new all.constructor(all.length), 1).setUsage(
-    THREE.DynamicDrawUsage
-  );
+  const index = new Geo.Attribute(new all.constructor(all.length), 1).setUsage(Geo.dynamic);
   const visible = new Uint8Array(cells.length);
-  const clip = new THREE.Matrix4(),
-    frustum = new THREE.Frustum();
+  const clip = new Geo.Pose(),
+    frustum = new Geo.Volume();
   // Normal and colour passes share the same clip matrix. Cache only
   // the last selection, so a shadow, mirror or cube face in between
   // always selects its own range. Camera identity alone is insufficient.
-  const lastClip = new THREE.Matrix4();
-  const eye = new THREE.Vector3();
+  const lastClip = new Geo.Pose();
+  const eye = new Geo.Point();
   const ranges = [];
   let end = 0;
   function select(camera) {

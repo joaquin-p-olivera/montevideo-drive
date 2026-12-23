@@ -1,6 +1,6 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import { effects, shopBays } from '../src/viability/effects.js';
 
 function shop({ front = 1, commercial = 1 } = {}) {
@@ -31,46 +31,26 @@ test('only the lower edge of a street-facing shop gets display bays', () => {
   }
 });
 
-for (const backend of ['webgl', 'webgpu']) {
-  test(backend + ' captures the environment once and restores the output on render failure', async (t) => {
-    globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {} }) }) };
-    t.after(() => {
-      delete globalThis.document;
-    });
-    const scene = new THREE.Scene(),
-      camera = new THREE.PerspectiveCamera();
-    const calls = [];
-    let output = null;
-    const renderer = {
-      xr: { enabled: false },
-      coordinateSystem: backend === 'webgpu' ? THREE.WebGPUCoordinateSystem : THREE.WebGLCoordinateSystem,
-      getDrawingBufferSize: (v) => v.set(1280, 720),
-      getRenderTarget: () => output,
-      setRenderTarget: (target) => {
-        output = target;
-      },
-      getActiveCubeFace: () => 0,
-      getActiveMipmapLevel: () => 0,
-      render(world) {
-        calls.push({ world, output });
-      },
-    };
-    const layer = await effects({ backend, scene, camera, renderer, city: shop() });
-    t.after(layer.dispose);
-    assert.equal(calls.length, 6);
-    const glass = scene.getObjectByName('shop-glass');
-    assert.ok(calls.every((call) => call.output.texture === glass.material.envMap));
-    layer.render();
-    assert.equal(calls.length, 8);
-    assert.equal(calls[6].world, scene);
-    assert.equal(calls[6].output.width, 1280);
-    assert.equal(calls[6].output.height, 720);
-    assert.notEqual(calls[7].world, scene);
-    assert.equal(calls[7].output, null);
-    renderer.render = () => {
-      throw Error('render failed');
-    };
-    assert.throws(() => layer.render(), /render failed/);
-    assert.equal(output, null);
+test('storefronts supply frame and glass matrices for Babylon reflections', async (t) => {
+  globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {} }) }) };
+  t.after(() => {
+    delete globalThis.document;
   });
-}
+  const scene = new Geo.Assembly();
+  let enabled = false;
+  await effects({
+    scene,
+    city: shop(),
+    renderer: {
+      effects() {
+        enabled = true;
+      },
+    },
+  });
+  assert.ok(enabled);
+  assert.equal(scene.children.length, 2);
+  for (const mesh of scene.children) {
+    assert.ok(mesh.count > 0);
+    assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
+  }
+});

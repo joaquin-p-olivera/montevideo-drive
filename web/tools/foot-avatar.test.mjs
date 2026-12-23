@@ -1,6 +1,6 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
 import { createAvatar } from '../src/foot-avatar.mjs';
 import { StepClock } from '../src/footsteps.mjs';
 
@@ -22,7 +22,7 @@ function setup() {
   return { walker, mesh, tick, get: (name) => mesh.getObjectByName(name) };
 }
 
-const point = new Vector3();
+const point = new Geo.Point();
 function sole(mesh) {
   const positions = mesh.geometry.attributes.position;
   let height = Infinity;
@@ -38,7 +38,7 @@ test('avatar uses game axes, coherent mesh batches and existing shadow passes', 
   walker.heading = Math.PI / 2;
   tick(1 / 60);
   assert.deepEqual(mesh.position.toArray(), [14, 2, -9]);
-  assert.ok(new Vector3(1, 0, 0).applyQuaternion(mesh.quaternion).z < -0.999);
+  assert.ok(new Geo.Point(1, 0, 0).applyQuaternion(mesh.quaternion).z < -0.999);
   let draws = 0,
     faces = 0;
   mesh.traverse((m) => {

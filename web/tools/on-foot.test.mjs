@@ -1,6 +1,6 @@
+import * as Geo from '../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import { OnFoot } from '../src/on-foot.mjs';
 import { vehicleBody } from '../src/vehicle-contact.mjs';
 
@@ -16,9 +16,9 @@ function fixture() {
     vehicleShape: vehicleBody(0, 0, 0),
     vehicles: [],
   };
-  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.3, 6000);
+  const camera = new Geo.View(60, 16 / 9, 0.3, 6000);
   camera.position.set(-6, 4, 0);
-  const scene = new THREE.Scene();
+  const scene = new Geo.Assembly();
   const foot = new OnFoot(car, {}, scene);
   const input = { down: (code) => code === 'Space', axis: () => 0, consumeLook: () => ({ dx: 0, dy: 0 }) };
   return { car, camera, scene, foot, input };

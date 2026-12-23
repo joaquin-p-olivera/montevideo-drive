@@ -1,9 +1,9 @@
+import * as Geo from '../src/geometry/index.js';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import * as THREE from 'three';
 import { decodeCity, Ground } from '../src/data.js';
-import { buildSurroundings } from '../src/world.js';
+import { buildSurroundings } from '../src/surroundings.js';
 import { cullSurroundings } from '../src/surface-cull.js';
 
 const asset = (path) => readFileSync(new URL('../public/assets/' + path, import.meta.url), 'utf8');
@@ -15,11 +15,11 @@ test('the Solano to Rivera turn keeps every potentially visible peripheral trian
   const g = mesh.geometry,
     source = g.index.array,
     p = g.attributes.position;
-  const eye = new THREE.PerspectiveCamera(60, 16 / 9, 0.3, 6000);
-  const frustum = new THREE.Frustum(),
-    clip = new THREE.Matrix4();
-  const box = new THREE.Box3(),
-    point = new THREE.Vector3();
+  const eye = new Geo.View(60, 16 / 9, 0.3, 6000);
+  const frustum = new Geo.Volume(),
+    clip = new Geo.Pose();
+  const box = new Geo.Bounds(),
+    point = new Geo.Point();
   // Source positions are unique on this regular indexed grid. A base-N
   // triangle ID also checks winding when a cell crosses a clipping plane.
   const key = (array, i) => (array[i] * p.count + array[i + 1]) * p.count + array[i + 2];
@@ -57,7 +57,7 @@ test('the Solano to Rivera turn keeps every potentially visible peripheral trian
 
   // The normal pass immediately follows colour. A projection change must
   // invalidate the cache even if the same camera object stays in place.
-  const checks = t.mock.method(THREE.Frustum.prototype, 'intersectsBox');
+  const checks = t.mock.method(Geo.Volume.prototype, 'intersectsBox');
   const version = g.index.version;
   draw();
   assert.equal(checks.mock.callCount(), 0);

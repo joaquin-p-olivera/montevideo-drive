@@ -1,17 +1,4 @@
-import {
-  Box3,
-  BufferAttribute,
-  BufferGeometry,
-  DoubleSide,
-  Group,
-  InstancedMesh,
-  Matrix4,
-  Mesh,
-  MeshStandardMaterial,
-  Quaternion,
-  Vector3,
-} from 'three';
-import { mergeAttributes } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as Geo from '../geometry/index.js';
 
 // A single queue for the two network slots. Grant one main-thread slice
 // per animation frame. A now-needed collision layer outranks speculative
@@ -54,7 +41,7 @@ export function frameSlots(priority) {
 
 // Only for the SHA-verified S16 package. Its buildings and props use flat,
 // indexed FLOAT VEC3 + UINT triangles, no sparse data, textures or hierarchy.
-// New catalogs, terrain and streets stay on the generic GLTFLoader path.
+// New catalogs, terrain and streets stay on the generic asset path.
 const packedRevision = '8b6d5be85ee3012a5be6bb6c740869dcdbc1bd40c959b70b3b5e5193f7d506bc';
 export function decodePacked(bytes, revision, layer) {
   if (revision !== packedRevision || (layer !== 'buildings' && layer !== 'props')) return;
@@ -66,54 +53,54 @@ export function decodePacked(bytes, revision, layer) {
       view = doc.bufferViews[a.bufferView];
     const Typed = index ? Uint32Array : Float32Array;
     const size = index ? 1 : 3;
-    return new BufferAttribute(new Typed(bytes, begin + view.byteOffset, a.count * size), size);
+    return new Geo.Attribute(new Typed(bytes, begin + view.byteOffset, a.count * size), size);
   }
   function geometry(primitive) {
-    const g = new BufferGeometry();
+    const g = new Geo.Streams();
     const { POSITION, NORMAL } = primitive.attributes;
     g.setAttribute('position', attribute(POSITION));
     g.setAttribute('normal', attribute(NORMAL));
     g.setIndex(attribute(primitive.indices, true));
     const { min, max } = doc.accessors[POSITION];
-    g.boundingBox = new Box3(new Vector3(...min), new Vector3(...max));
+    g.boundingBox = new Geo.Bounds(new Geo.Point(...min), new Geo.Point(...max));
     return g;
   }
   function material(primitive) {
     const p = doc.materials[primitive.material].pbrMetallicRoughness;
-    const m = new MeshStandardMaterial({
-      side: DoubleSide,
+    const m = new Geo.Finish({
+      side: Geo.doubleSide,
       roughness: p.roughnessFactor,
       metalness: p.metallicFactor,
     });
     m.color.fromArray(p.baseColorFactor);
     return m;
   }
-  const group = new Group();
+  const group = new Geo.Assembly();
   if (layer === 'buildings') {
     // Every building in this version has the same opaque plaster.
     const plaster = material(doc.meshes[0].primitives[0]);
     for (const node of doc.nodes) {
       const part = doc.meshes[node.mesh].primitives[0];
-      const mesh = new Mesh(geometry(part), plaster);
+      const mesh = new Geo.Part(geometry(part), plaster);
       mesh.name = mesh.userData.name = node.name;
       group.add(mesh);
     }
   } else {
-    // Instance at decode time. GLTFLoader would first construct hundreds of
+    // Instance at decode time. The generic reader would first construct hundreds of
     // temporary Object3D hierarchies and clone their child meshes.
     const byMesh = new Map();
     for (const node of doc.nodes) {
       if (!byMesh.has(node.mesh)) byMesh.set(node.mesh, []);
       byMesh.get(node.mesh).push(node);
     }
-    const mat = new Matrix4(),
-      pos = new Vector3(),
-      q = new Quaternion(),
-      scale = new Vector3();
+    const mat = new Geo.Pose(),
+      pos = new Geo.Point(),
+      q = new Geo.Rotation(),
+      scale = new Geo.Point();
     for (const [id, nodes] of byMesh) {
       const def = doc.meshes[id];
       const meshes = def.primitives.map((part, i) => {
-        const mesh = new InstancedMesh(geometry(part), material(part), nodes.length);
+        const mesh = new Geo.Batch(geometry(part), material(part), nodes.length);
         mesh.name = i ? def.name + '_' + i : def.name;
         mesh.userData.prototype = nodes[0].extras.prototype;
         group.add(mesh);
@@ -132,16 +119,16 @@ export function decodePacked(bytes, revision, layer) {
 // whenever ownership changes. Allocate one index array and let visibility()
 // fill it then, rather than constructing a second temporary JS index list.
 export function packedBatch(geometries) {
-  const geometry = new BufferGeometry();
+  const geometry = new Geo.Streams();
   for (const name of Object.keys(geometries[0].attributes)) {
     const attrs = geometries.map((g) => g.attributes[name]);
     if (attrs.some((a) => !a)) return;
-    const attr = mergeAttributes(attrs);
+    const attr = Geo.concatenate(attrs);
     if (!attr) return;
     geometry.setAttribute(name, attr);
   }
   const length = geometries.reduce((n, g) => n + g.index.count, 0);
   const Index = geometry.attributes.position.count > 65535 ? Uint32Array : Uint16Array;
-  geometry.setIndex(new BufferAttribute(new Index(length), 1));
+  geometry.setIndex(new Geo.Attribute(new Index(length), 1));
   return geometry;
 }

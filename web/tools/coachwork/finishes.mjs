@@ -1,4 +1,4 @@
-import * as T from 'three';
+import * as Geo from '../../src/geometry/index.js';
 import { mix, steps, vec, PI, sin, cos, dark, seal, chrome, satin } from './mesh.mjs';
 
 export function fascia(shop, type, face) {
@@ -122,7 +122,7 @@ export function fascia(shop, type, face) {
       if (hero)
         for (let i = -3; i <= 3; i++) {
           const p = face(-1, i * 0.052, 0.573, 0.013);
-          shop.add('body', new T.BoxGeometry(0.01, 0.018, 0.025).translate(p.x, p.y, p.z), chrome);
+          shop.add('body', Geo.box(0.01, 0.018, 0.025).translate(p.x, p.y, p.z), chrome);
         }
     }
     for (const sign of [-1, 1]) {
@@ -193,10 +193,12 @@ export function fascia(shop, type, face) {
     shop.oval('body', chrome, badge, 0.019, 0.044, 0.06, 0, hero ? 22 : 8);
     shop.oval('body', dark, badge.add(vec(0.007 * s, 0, 0)), 0.016, 0.032, 0.046, 0, hero ? 16 : 8);
     const p = face(s, van && !nose ? 0.258 : 0, nose ? 0.438 : 0.453, nose || van ? 0.035 : 0.021);
-    shop.add('body', new T.BoxGeometry(0.017, 0.148, 0.536).translate(p.x, p.y, p.z), seal);
+    shop.add('body', Geo.box(0.017, 0.148, 0.536).translate(p.x, p.y, p.z), seal);
     shop.add(
       'plate',
-      new T.PlaneGeometry(0.511, 0.12).rotateY((s * PI) / 2).translate(p.x + s * 0.009, p.y, p.z)
+      Geo.quad(0.511, 0.12)
+        .rotateY((s * PI) / 2)
+        .translate(p.x + s * 0.009, p.y, p.z)
     );
   }
 }
@@ -247,7 +249,7 @@ export function wheel(shop, type, r) {
       ];
   for (let j = 1; j < profile.length; j++) ring(0x1d1f22, profile[j - 1], profile[j]);
   const rotor = (radius, z, c, n = hero ? 48 : 12) => {
-    shop.add('wheel', new T.CircleGeometry(radius * r, n).translate(0, 0, width * z), c);
+    shop.add('wheel', Geo.disc(radius * r, n).translate(0, 0, width * z), c);
   };
   ring(chrome, [alloy, 0.865], [alloy - 0.047, 0.91]);
   ring(0x474b50, [alloy - 0.047, 0.91], [alloy - 0.047, 0.36]);
@@ -262,11 +264,7 @@ export function wheel(shop, type, r) {
       const theta = 2 * PI * i;
       shop.add(
         'wheel',
-        new T.CircleGeometry(0.004, 6).translate(
-          0.438 * r * cos(theta),
-          0.438 * r * sin(theta),
-          width * 0.44
-        ),
+        Geo.disc(0.004, 6).translate(0.438 * r * cos(theta), 0.438 * r * sin(theta), width * 0.44),
         dark
       );
     }
@@ -281,7 +279,7 @@ export function wheel(shop, type, r) {
       const theta = (i * PI) / 6;
       shop.add(
         'wheel',
-        new T.CircleGeometry(0.016, hero ? 16 : 6).translate(
+        Geo.disc(0.016, hero ? 16 : 6).translate(
           0.487 * r * cos(theta),
           0.487 * r * sin(theta),
           0.835 * width
@@ -316,11 +314,7 @@ export function wheel(shop, type, r) {
     if (utility) {
       shop.add(
         'wheel',
-        new T.CircleGeometry(0.012, 6).translate(
-          0.138 * r * cos(angle),
-          0.138 * r * sin(angle),
-          0.975 * width
-        ),
+        Geo.disc(0.012, 6).translate(0.138 * r * cos(angle), 0.138 * r * sin(angle), 0.975 * width),
         dark
       );
     }

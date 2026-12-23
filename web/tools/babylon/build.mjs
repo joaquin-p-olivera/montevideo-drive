@@ -8,6 +8,7 @@ await build({
   target: 'es2022',
   splitting: false,
   bundle: true,
+  logOverride: { 'import-is-undefined': 'error' },
   minify: true,
   define: { 'import.meta.url': 'location.href' },
 });

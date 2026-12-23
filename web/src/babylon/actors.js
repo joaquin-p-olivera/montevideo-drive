@@ -1,12 +1,10 @@
 import { FleetFinish } from './fleet-finish.js';
 import { preparePlates } from '../car-finishes.js';
 import { distantCar } from '../distant-cars.js';
-// This adapter only consumes the production simulation's poses. Three runs
-// on the CPU, Babylon owns all rendering and the dynamic instance buffers.
-import { Vector3 as Eye, OrthographicCamera } from 'three';
 import { buceoTraffic, vehiclesByLoad, peopleByLoad } from './buceo-traffic.js';
-import { Mesh, VertexData, PBRMaterial } from '@babylonjs/core';
+import { Mesh, VertexData, PBRMaterial, Vector3 } from '@babylonjs/core';
 import { parking } from './parking.js';
+import { Fleet } from './fleet.js';
 import { Traffic } from '../traffic.js';
 import { Pedestrians } from '../pedestrians.js';
 import { streetModels } from './vehicle-streams.js';
@@ -27,7 +25,7 @@ function population(props, models, signals, ground, arrays, integral, shape) {
   const network = props.network.filter((r) => r.direction && r.pts.some((p) => range(p) < 210));
   const traffic = integral
     ? buceoTraffic(props.network, models, signals, ground)
-    : new Traffic(network, models, signals, density.at(-1), ground, [], false);
+    : new Traffic(network, models, signals, density.at(-1), ground, [], false, Fleet);
   const lanes = traffic.graph.routes.filter(({ edge }) => edge.length > 25);
   const proximity = ({ edge: { a, b, rules } }) =>
     Math.hypot((a.x + b.x) / 2 + 108, (a.y + b.y) / 2 - 191) - (rules.name === rivera ? 60 : 0);
@@ -76,9 +74,16 @@ function population(props, models, signals, ground, arrays, integral, shape) {
   const people = new Pedestrians(detailed, Math.max(...walkers), traffic);
   // Advance the complete crowd, but only solve articulated poses within a
   // top-down window around the driver, including a margin for reflections.
-  const local = integral ? new OrthographicCamera(-70, 70, 70, -70, 0.1, 160) : null;
-  if (local) {
-    local.rotation.x = -Math.PI / 2;
+  const camera = { position: new Vector3() };
+  let altitude;
+  // Same 140 m square and depth interval as the former top-down camera.
+  // Test the walker sphere against all six planes without a scene camera.
+  const inWindow = (p, radius) =>
+    Math.abs(p.x - camera.position.x) <= 70 + radius &&
+    Math.abs(p.z - camera.position.z) <= 70 + radius &&
+    p.y >= altitude - 160 - radius &&
+    p.y <= altitude - 0.1 + radius;
+  if (integral) {
     for (const p of people.people) {
       const len = p.path.lengths.at(-1);
       if (len > 30) p.s = Math.max(14, Math.min(len - 14, p.s));
@@ -93,7 +98,7 @@ function population(props, models, signals, ground, arrays, integral, shape) {
   const starts = cars.map((c) => ({ ...c, body: { ...c.body } }));
   const seeds = crowd.map((p) => ({ ...p }));
   const vehicles = [];
-  const camera = { position: new Eye() };
+
   // Start during the green window for the initial Rivera approach.
   let initial = 0;
   while (initial < 46 && signals.stateAt(-97.92, 201.6, [0.85, 0.53], initial) !== 'green') initial++;
@@ -122,10 +127,7 @@ function population(props, models, signals, ground, arrays, integral, shape) {
     player.parked = !!walker;
     traffic.walker = walker;
     camera.position.set(observer.x, observer.z, -observer.y);
-    if (local) {
-      local.position.set(observer.x, ground.heightAt(observer.x, observer.y) + 80, -observer.y);
-      local.updateMatrixWorld();
-    }
+    if (integral) altitude = ground.heightAt(observer.x, observer.y) + 80;
     if (level !== active) {
       reset();
       active = level;
@@ -142,7 +144,7 @@ function population(props, models, signals, ground, arrays, integral, shape) {
     for (let i = 0; i < steps; i++) {
       time += dt / steps;
       traffic.update(dt / steps, time, camera.position);
-      people.update(dt / steps, time, local ?? camera, !!local);
+      people.update(dt / steps, time, camera, integral ? inWindow : false);
     }
     signals.update(time);
   }
@@ -150,7 +152,7 @@ function population(props, models, signals, ground, arrays, integral, shape) {
 }
 
 // Merge pieces with identical finishes once, decoding normalized GLB
-// attributes via Three. Keep shader-selected body parts on separate tints.
+// attributes from the survey streams. Keep shader-selected body parts on separate tints.
 function geometry(parts, finish) {
   const detail = [];
   const data = new VertexData();
@@ -354,11 +356,11 @@ export async function createActors(
   const shadow = contact();
   for (const [type, group] of traffic.fleets) {
     const stationary = sim.parked?.groups.get(type).fleet;
-    for (const { fleet } of group.batches) {
-      const distant = fleet !== group.batches[0].fleet;
-      const piece = (key) => fleet.meshes.find((m) => m.name === 'vehicle-' + key)?.geometry;
-      const paint = fleet.paint;
-      const parked = stationary?.batches[+distant].fleet.paint;
+
+    for (const [lod, { parts, body: paint }] of group.batches.entries()) {
+      const distant = lod !== 0;
+      const piece = (key) => (key === 'body' && parts.running ? parts.running.chassis : parts[key]);
+      const parked = stationary?.batches[lod].body;
       const colors = draw(
         'paint',
         geometry([[paint.geometry]], integral && !distant ? 'paint' : null),
@@ -389,7 +391,7 @@ export async function createActors(
       uploads.push(draw('trim', geometry(body, labels ? 'trim' : null), paint, null, 156, parked, labels));
       if (!distant) uploads.push(draw('contact', shadow, paint, null, 60, parked));
     }
-    const wheels = group.wheels.mesh;
+    const wheels = group.wheels;
     uploads.push(
       draw(
         'wheels',
@@ -397,7 +399,7 @@ export async function createActors(
         wheels,
         null,
         64,
-        stationary?.wheels.mesh
+        stationary?.wheels
       )
     );
   }

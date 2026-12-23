@@ -1,6 +1,6 @@
+import * as Geo from '../../src/geometry/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BufferGeometry, Float32BufferAttribute, Color } from 'three';
 import { triangles, paint } from '../../src/babylon/surface-data.js';
 
 test('native facade channels retain WebGL winding, shared normals and linear tint', () => {
@@ -9,9 +9,7 @@ test('native facade channels retain WebGL winding, shared normals and linear tin
     [0, 1, 2, 2, 1, 3],
     [0, 2, 1, 2, 3, 1],
   ]) {
-    const baseline = new BufferGeometry()
-      .setAttribute('position', new Float32BufferAttribute(xyz, 3))
-      .setIndex(indices);
+    const baseline = new Geo.Streams().setAttribute('position', new Geo.Floats(xyz, 3)).setIndex(indices);
     baseline.computeVertexNormals();
     const mesh = triangles(xyz, indices);
     assert.deepEqual(mesh.attributes.position.array, baseline.attributes.position.array);
@@ -19,7 +17,7 @@ test('native facade channels retain WebGL winding, shared normals and linear tin
     assert.deepEqual(mesh.index.array, baseline.index.array);
   }
   for (const code of [0x434545, 0x595751, 0xd1d1ca, 0x1f2021]) {
-    const expected = new Color(code);
+    const expected = new Geo.Pigment(code);
     for (const key of ['r', 'g', 'b']) assert.ok(Math.abs(expected[key] - paint(code)[key]) < 1e-6);
   }
 });

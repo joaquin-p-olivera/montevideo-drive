@@ -1,12 +1,11 @@
 import { measure, results } from './measurement.js';
 import { district } from './district.js';
 import { babylon } from './engine.js';
-import { three } from './reference.js';
 import { shot, poses } from './look.js';
 
 const $ = (query) => document.querySelector(query);
 const params = new URLSearchParams(location.search);
-const reference = params.get('renderer') === 'three';
+const webgl = ['webgl', 'three'].includes(params.get('renderer')) || !navigator.gpu;
 const enhanced = params.get('renderer') === 'v2';
 let planar = params.get('plane') !== '0';
 let graded = params.get('grade') !== '0';
@@ -34,9 +33,9 @@ function update() {
     zoom,
   }))
     url.searchParams.set(key, value);
-  url.searchParams.set('renderer', reference ? 'babylon' : 'three');
+  url.searchParams.set('renderer', webgl ? 'babylon' : 'webgl');
   $('#switch').href = url.href;
-  $('#switch').textContent = reference ? 'Ver Babylon.js · WebGPU' : 'Ver Three.js · WebGL 2';
+  $('#switch').textContent = webgl ? 'Ver Babylon · WebGPU' : 'Ver Babylon · WebGL 2';
   url.searchParams.set('renderer', enhanced ? 'babylon' : 'v2');
   $('#variant').href = url.href;
   $('#variant').textContent = enhanced ? 'Ver Babylon original' : 'Ver Babylon v2';
@@ -56,11 +55,10 @@ const next = () => new Promise((resolve) => requestAnimationFrame(resolve));
 async function start() {
   update();
   if (test) document.body.classList.add('clean');
-  if (!reference && !navigator.gpu)
-    throw Error('WebGPU no disponible. Usá HTTPS o localhost en un navegador compatible.');
+  $('#switch').hidden = !navigator.gpu;
   const canvas = $('canvas'),
     data = await district(enhanced);
-  const engine = await (reference ? three : babylon)(canvas, data, ssr, { enhanced, graded, planar });
+  const engine = await babylon(canvas, data, ssr, { enhanced, graded, planar, webgl });
   $('#engine').textContent = engine.name;
   function pose() {
     const p = shot(index, travel);

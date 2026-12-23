@@ -1,3 +1,4 @@
+import * as Geo from '../../src/geometry/index.js';
 import { wallField } from './wall-field.mjs';
 import { bakeBackdrop } from './backdrop.mjs';
 // Publish metric, rendering-engine independent buffers. The driving grid,
@@ -6,7 +7,6 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { unpackSky, bakedSky } from '../../src/baked-sky.js';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { BufferGeometry, BufferAttribute } from 'three';
 import { decodeCity, Ground } from '../../src/data.js';
 
 const write = async (root, stem, bytes) => {
@@ -21,11 +21,11 @@ export function partition(arrays) {
   const sectors = new Map(),
     retained = { positions: [], buildings: [], indices: [] };
   for (const kind of ['roof', 'mark']) {
-    const g = new BufferGeometry();
+    const g = new Geo.Streams();
     const coords = arrays[kind + '_pos'];
-    g.setAttribute('position', new BufferAttribute(coords, 3));
+    g.setAttribute('position', new Geo.Attribute(coords, 3));
     const indices = arrays[kind + '_idx'] ?? Uint32Array.from({ length: coords.length / 3 }, (_, i) => i);
-    g.setIndex(new BufferAttribute(indices, 1));
+    g.setIndex(new Geo.Attribute(indices, 1));
     // Compute shared normals before splitting across cells.
     g.computeVertexNormals();
     const normals = g.attributes.normal.array;

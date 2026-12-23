@@ -23,10 +23,11 @@ const effects = {
 };
 const time = (h) => [Math.floor(h), Math.round(h * 60) % 60].map((v) => String(v).padStart(2, '0')).join(':');
 
-export async function startGame() {
+export async function startGame(webgl = false) {
   const params = new URLSearchParams(location.search);
   const test = params.has('test');
   const { settings, session } = gameSession(params);
+  settings.webgl = webgl;
   const { save } = session;
   const world = el('world'),
     menu = el('options');
@@ -117,7 +118,7 @@ export async function startGame() {
   function hud() {
     const p = explore.state();
     // The CPU car is the audio source. Babylon renders the parked body separately.
-    drive.car.mesh.visible = p.mode === 'drive';
+    drive.car.audible = p.mode === 'drive';
     el('speed').firstElementChild.textContent =
       p.mode === 'walk'
         ? 'A pie'

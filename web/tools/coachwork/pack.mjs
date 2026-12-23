@@ -21,7 +21,7 @@ for (const file of (await readdir(dir)).sort()) {
   console.log(file, raw.length, packed.length);
 }
 assert(Object.keys(manifest).length > 0);
-const index = join(root, 'index.html'),
+const index = join(root, 'play.html'),
   html = await readFile(index, 'utf8');
 const marker = 'window.BUILD_ID = ';
 assert(html.includes(marker) && !html.includes('window.FLEET_FILES'));

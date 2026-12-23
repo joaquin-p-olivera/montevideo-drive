@@ -1,7 +1,6 @@
+import * as Geo from '../geometry/index.js';
 // Stage F streams *render geometry* from the existing local Buceo prop list.
 // The source, templates and base city stay resident. This is not GLB/network IO.
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { containerGeometry } from '../street-container.js';
 
 const cellMeters = 128;
@@ -14,23 +13,23 @@ function lamp() {
   function painted(shape, hex) {
     const g = shape.toNonIndexed();
     g.deleteAttribute('uv');
-    const rgb = new THREE.Color(hex);
+    const rgb = new Geo.Pigment(hex);
     const colors = new Float32Array(g.attributes.position.count * 3);
     for (let i = 0; i < colors.length; i += 3) rgb.toArray(colors, i);
-    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    g.setAttribute('color', new Geo.Attribute(colors, 3));
     return g;
   }
-  return mergeGeometries([
-    painted(new THREE.CylinderGeometry(0.07, 0.11, 8.5, 8).translate(0, 4.25, 0), 0x53575a),
-    painted(new THREE.BoxGeometry(1.8, 0.08, 0.08).translate(0.9, 8.45, 0), 0x53575a),
-    painted(new THREE.BoxGeometry(0.7, 0.14, 0.32).translate(1.8, 8.38, 0), 0x9fa3a6),
+  return Geo.combine([
+    painted(Geo.cylinder(0.07, 0.11, 8.5, 8).translate(0, 4.25, 0), 0x53575a),
+    painted(Geo.box(1.8, 0.08, 0.08).translate(0.9, 8.45, 0), 0x53575a),
+    painted(Geo.box(0.7, 0.14, 0.32).translate(1.8, 8.38, 0), 0x9fa3a6),
   ]);
 }
 
 // Bake each cell into one independently disposable, non-indexed mesh. Allocate
 // exactly once per attribute. The original prop frame is east, north, up.
 function buildCell(batch, id) {
-  const geometry = new THREE.BufferGeometry();
+  const geometry = new Geo.Streams();
   for (const name of ['position', 'normal', 'color']) {
     const array = new Float32Array(batch.vertices * 3);
     let offset = 0;
@@ -52,11 +51,11 @@ function buildCell(batch, id) {
       }
       offset += source.length;
     }
-    geometry.setAttribute(name, new THREE.BufferAttribute(array, 3));
+    geometry.setAttribute(name, new Geo.Attribute(array, 3));
   }
-  const mesh = new THREE.Mesh(
+  const mesh = new Geo.Part(
     geometry,
-    new THREE.MeshStandardMaterial({
+    new Geo.Finish({
       vertexColors: true,
       roughness: 0.64,
       metalness: 0.31,

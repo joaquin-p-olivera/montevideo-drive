@@ -17,7 +17,10 @@ export async function buceo(canvas, settings) {
     neighborhood,
   };
   // Let the browser acquire the device during transfer of the common grid.
-  const [data, device] = await Promise.all([district(true, pilot), prepareGPU(canvas, pilot.integral)]);
+  const [data, device] = await Promise.all([
+    district(true, pilot),
+    prepareGPU(canvas, pilot.integral, settings.webgl),
+  ]);
   const drive = (pilot.drive = createDrive(pilot.city, pilot.ground, pilot.start, pilot.integral));
   let clock = 0,
     level = settings.session?.level ?? 1,

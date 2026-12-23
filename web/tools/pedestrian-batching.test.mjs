@@ -1,6 +1,6 @@
+import * as Geo from '../src/geometry/index.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import * as THREE from 'three';
 import { Pedestrians } from '../src/pedestrians.js';
 
 const path = [
@@ -29,7 +29,7 @@ test('the single upper-body draw keeps the three original triangle sets', () => 
 
 test('skin and hair follow visible IDs and stable outfits need no new uploads', () => {
   const crowd = new Pedestrians(path, 4);
-  const camera = new THREE.PerspectiveCamera();
+  const camera = new Geo.View();
   const { skinTint, hairTint } = crowd.torso.geometry.attributes;
   const colors = [...crowd.meshes.map((m) => m.instanceColor), skinTint, hairTint];
   const original = colors.map((c) => c.array.slice());

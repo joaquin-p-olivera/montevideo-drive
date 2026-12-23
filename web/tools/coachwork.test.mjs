@@ -1,7 +1,7 @@
+import * as Geo from '../src/geometry/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildCarModel, CAR_TYPES } from '../src/carmodels.js';
 import { loadCoachwork } from '../src/coachwork.js';
 import { MovingFleet, CarFleet } from '../src/cars.js';
@@ -10,7 +10,7 @@ import { optimizeParkedCars } from '../src/parked-detail.js';
 const files = {
   async loadAsync(path) {
     const source = await readFile(new URL('../public/' + path, import.meta.url));
-    return new GLTFLoader().parseAsync(Uint8Array.from(source).buffer, '');
+    return new Geo.AssetReader().parseAsync(Uint8Array.from(source).buffer, '');
   },
 };
 const tris = (g) => g.index.count / 3;
@@ -99,7 +99,7 @@ test('a corrupt compressed mesh retries only its raw GLB and keeps all street me
   });
   const warn = t.mock.method(console, 'warn', () => {});
   const raw = [],
-    parser = new GLTFLoader();
+    parser = new Geo.AssetReader();
   const fleet = await loadCoachwork('models', 'van', 'review', {
     parseAsync: (...args) => parser.parseAsync(...args),
     loadAsync(path) {

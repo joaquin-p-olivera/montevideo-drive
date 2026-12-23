@@ -1,9 +1,9 @@
-import * as THREE from 'three';
+import * as Geo from './geometry/index.js';
 
 // Load only once per page. The procedural materials remain usable offline
 // if the extra files are missing from a deployment.
 export async function treeTextures() {
-  const loader = new THREE.TextureLoader().setPath('./textures/trees/');
+  const loader = new Geo.ImageSource().setPath('./textures/trees/');
   const names = [
     'willow_color_1k.jpg',
     'willow_normal_1k.jpg',
@@ -25,10 +25,10 @@ export async function treeTextures() {
   const bark = { map, normalMap, roughnessMap, aoMap };
   for (const t of Object.values(bark))
     if (t) {
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.wrapS = t.wrapT = Geo.repeat;
       t.anisotropy = 4;
     }
-  if (map) map.colorSpace = THREE.SRGBColorSpace;
+  if (map) map.colorSpace = Geo.srgb;
   return { bark: map ? bark : null, foliage };
 }
 
@@ -50,8 +50,8 @@ function spray(image) {
     ctx.drawImage(image, -w / 2, -length, w, length);
     ctx.restore();
   }
-  const t = new THREE.CanvasTexture(canvas);
-  t.colorSpace = THREE.SRGBColorSpace;
+  const t = new Geo.Raster(canvas);
+  t.colorSpace = Geo.srgb;
   t.anisotropy = 4;
   return t;
 }

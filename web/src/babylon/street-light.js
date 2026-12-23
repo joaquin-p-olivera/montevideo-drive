@@ -1,4 +1,5 @@
-import { MaterialPluginBase, RawTexture, ShaderLanguage, Texture } from '@babylonjs/core';
+import { CityMaterial } from './city-material.js';
+import { RawTexture, Texture } from '@babylonjs/core';
 import { columns, side, stamp } from './reflectors.js';
 
 function field(scene, bytes, width, height) {
@@ -104,7 +105,7 @@ export function streetLight(scene, pilot) {
 
 // Trace only the low-frequency part of the environment term. Keep the
 // original PBR highlights, clear coat, sky on misses and interior emission.
-class StreetLight extends MaterialPluginBase {
+class StreetLight extends CityMaterial {
   constructor(mat, local, weight) {
     super(mat, 'Street light field', 185, {}, true, true);
     this.local = local;
@@ -112,9 +113,6 @@ class StreetLight extends MaterialPluginBase {
   }
   getClassName() {
     return 'BuceoStreetLight';
-  }
-  isCompatible(language) {
-    return language === ShaderLanguage.WGSL;
   }
   getSamplers(list) {
     list.push('streetField', 'streetFleet');
@@ -143,7 +141,7 @@ class StreetLight extends MaterialPluginBase {
     buffer.setTexture('streetField', district);
     buffer.setTexture('streetFleet', traffic);
   }
-  getCustomCode(stage) {
+  chunks(stage) {
     if (stage !== 'fragment') return null;
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `
@@ -154,34 +152,34 @@ class StreetLight extends MaterialPluginBase {
       `,
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
         #ifdef REFLECTION
-        let streetP = fragmentInputs.vPositionW;
-        let streetRange = length(scene.vEyePosition.xyz - streetP);
+        let streetP: vec3f = fragmentInputs.vPositionW;
+        let streetRange: f32 = length(scene.vEyePosition.xyz - streetP);
         if (streetRange < 52.) {
-          let dir = reflect(-viewDirectionW,normalW);
-          let fresnel = 1. - abs(dot(normalW,viewDirectionW));
-          let origin = uniforms.streetOrigin;
-          let grid = uniforms.streetGrid;
-          for (var stepIndex = 0; stepIndex < 14; stepIndex++) {
-            let t = f32(stepIndex);
-            let distanceM = 2.4 + t * (1.18 + .148 * t);
-            let point = streetP + distanceM * dir;
-            let uv = (point.xz + grid.xy) * grid.zw;
+          let dir: vec3f = reflect(-viewDirectionW,normalW);
+          let fresnel: f32 = 1. - abs(dot(normalW,viewDirectionW));
+          let origin: vec4f = uniforms.streetOrigin;
+          let grid: vec4f = uniforms.streetGrid;
+          for (var stepIndex: i32 = 0; stepIndex < 14; stepIndex++) {
+            let t: f32 = f32(stepIndex);
+            let distanceM: f32 = 2.4 + t * (1.18 + .148 * t);
+            let point: vec3f = streetP + distanceM * dir;
+            let uv: vec2f = (point.xz + grid.xy) * grid.zw;
             if (any(uv < vec2f(0.)) || any(uv >= vec2f(1.))) {break;}
-            let cell = textureSampleLevel(streetField,streetFieldSampler,uv,0.) * 255.;
-            let h = point.y + 15.;
-            let lift = h - cell.g;
-            var bounce = vec3f(0.);
+            let cell: vec4f = textureSampleLevel(streetField,streetFieldSampler,uv,0.) * 255.;
+            let h: f32 = point.y + 15.;
+            let lift: f32 = h - cell.g;
+            var bounce: vec3f = vec3f(0.);
             if (h < cell.r && cell.r > cell.g && lift > 0.) {
               bounce = vec3f(.41,.395,.36);
               if (cell.a >= 127.5) {
-                let packed = round(cell.ba);
-                let band = floor((packed.y-128.)/16.);
-                let rg = floor(packed.x/16.);
-                let tint = vec3f(rg,packed.x-rg*16.,packed.y-128.-16.*band)/15.;
+                let packed: vec2f = round(cell.ba);
+                let band: f32 = floor((packed.y-128.)/16.);
+                let rg: f32 = floor(packed.x/16.);
+                let tint: vec3f = vec3f(rg,packed.x-rg*16.,packed.y-128.-16.*band)/15.;
                 bounce = vec3f(.04) + .87*tint*tint;
                 if (band > 0.) {
-                  let seam = abs(fract(lift/(2.+.25*band))-.5);
-                  let glazing = (1.-smoothstep(.20,.39,seam))*(1.-smoothstep(16.,40.,distanceM));
+                  let seam: f32 = abs(fract(lift/(2.+.25*band))-.5);
+                  let glazing: f32 = (1.-smoothstep(.20,.39,seam))*(1.-smoothstep(16.,40.,distanceM));
                   bounce = mix(bounce,vec3f(.056,.097,.14),.58*glazing);
                 }
               }
@@ -190,17 +188,17 @@ class StreetLight extends MaterialPluginBase {
             } else if (lift < .05) {
               bounce = vec3f(.106,.101,.095);
             } else if (lift < 2.3 && distanceM < 28.) {
-              let carUV = (point.xz-origin.xy)/64.;
+              let carUV: vec2f = (point.xz-origin.xy)/64.;
               if (all(carUV >= vec2f(0.)) && all(carUV < vec2f(1.))) {
-                let car = textureSampleLevel(streetFleet,streetFleetSampler,carUV,0.);
+                let car: vec4f = textureSampleLevel(streetFleet,streetFleetSampler,carUV,0.);
                 if (car.a > 0. && h < car.a*63.75) {
                   bounce = mix(car.rgb,vec3f(.049,.071,.086),smoothstep(.8,1.14,lift))+vec3f(.012);
                 }
               }
             }
             if (bounce.g > 0.) {
-              let fade = (1.-smoothstep(24.,52.,streetRange))*(1.-smoothstep(23.,42.,distanceM));
-              let gain = .28 + .64*fresnel*fresnel;
+              let fade: f32 = (1.-smoothstep(24.,52.,streetRange))*(1.-smoothstep(23.,42.,distanceM));
+              let gain: f32 = .28 + .64*fresnel*fresnel;
               finalRadianceScaled = mix(finalRadianceScaled,bounce*origin.z*gain,fade*origin.w*.8);
               break;
             }

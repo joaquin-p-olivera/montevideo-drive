@@ -1,6 +1,6 @@
+import * as Geo from '../src/geometry/index.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import * as T from 'three';
 import { createLayerMemory } from '../src/corridor/memory.mjs';
 import { StreamManager } from '../src/world/streaming.mjs';
 import { fixture } from './viability-stream.mjs';
@@ -19,20 +19,32 @@ function empty(memory) {
 
 test('two layers share geometry and maps until the last release, including hidden meshes', () => {
   const memory = createLayerMemory(),
-    scene = new T.Scene();
-  const g = new T.BufferGeometry();
-  const data = new T.InterleavedBuffer(new Float32Array(20), 5);
-  g.setAttribute('position', new T.InterleavedBufferAttribute(data, 3, 0));
-  g.setAttribute('uv', new T.InterleavedBufferAttribute(data, 2, 3));
+    scene = new Geo.Assembly();
+  const g = new Geo.Streams();
+  const data = { array: new Float32Array(20), stride: 5 };
+  g.setAttribute('position', {
+    data,
+    itemSize: 3,
+    offset: 0,
+    count: data.array.length / data.stride,
+    isInterleavedBufferAttribute: true,
+  });
+  g.setAttribute('uv', {
+    data,
+    itemSize: 2,
+    offset: 3,
+    count: data.array.length / data.stride,
+    isInterleavedBufferAttribute: true,
+  });
   g.setIndex([0, 1, 2, 2, 1, 3]);
-  const map = new T.Texture({ width: 7, height: 3 });
-  const m = new T.MeshStandardMaterial({ map });
-  const unknown = new T.Texture();
-  const shader = new T.ShaderMaterial({ uniforms: { maps: { value: [map, unknown] } } });
-  const batch = new T.InstancedMesh(g, m, 5);
+  const map = new Geo.Raster({ width: 7, height: 3 });
+  const m = new Geo.Finish({ map });
+  const unknown = new Geo.Raster();
+  const shader = new Geo.Finish({ uniforms: { maps: { value: [map, unknown] } } });
+  const batch = new Geo.Batch(g, m, 5);
   batch.count = 2;
-  const a = new T.Group().add(batch, new T.Mesh(g, [m, shader]));
-  const b = new T.Group().add(new T.Mesh(g, m));
+  const a = new Geo.Assembly().add(batch, new Geo.Part(g, [m, shader]));
+  const b = new Geo.Assembly().add(new Geo.Part(g, m));
   b.visible = false;
   const counts = [g, m, map, batch, shader, unknown].map(disposed);
   scene.add(memory.retain(a), memory.retain(b));
@@ -86,17 +98,16 @@ test('release closes shared bitmaps only once and peak bytes are simultaneous', 
       closed++;
     },
   };
-  const a = new T.Texture(image),
+  const a = new Geo.Raster(image),
     b = a.clone();
-  const group = (map) =>
-    new T.Group().add(new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ map })));
+  const group = (map) => new Geo.Assembly().add(new Geo.Part(new Geo.Streams(), new Geo.Finish({ map })));
   const x = memory.retain(group(a)),
     y = memory.retain(group(b));
   memory.release(x);
   assert.equal(closed, 0);
   memory.release(y);
   assert.equal(closed, 1);
-  const z = memory.retain(new T.Group().add(new T.Mesh(new T.PlaneGeometry())));
+  const z = memory.retain(new Geo.Assembly().add(new Geo.Part(Geo.quad())));
   memory.release(z);
   const peak = empty(memory);
   assert.equal(peak.textureBytes, 40);
@@ -105,13 +116,13 @@ test('release closes shared bitmaps only once and peak bytes are simultaneous', 
 
 test('repeated trips with the real scheduler keep a stable high-water mark', async () => {
   const memory = createLayerMemory(),
-    scene = new T.Scene();
+    scene = new Geo.Assembly();
   const catalog = fixture();
   const manager = new StreamManager(
     catalog,
     {
       async load() {
-        return memory.retain(new T.Group().add(new T.Mesh(new T.PlaneGeometry())));
+        return memory.retain(new Geo.Assembly().add(new Geo.Part(Geo.quad())));
       },
       attach(group) {
         scene.add(group);
@@ -140,7 +151,7 @@ test('repeated trips with the real scheduler keep a stable high-water mark', asy
 
 test('an aborted parse resolving after close releases a layer that was never attached', async () => {
   const memory = createLayerMemory();
-  const mesh = new T.Mesh(new T.PlaneGeometry());
+  const mesh = new Geo.Part(Geo.quad());
   const count = disposed(mesh.geometry);
   let resolve;
   const catalog = fixture();
@@ -149,7 +160,7 @@ test('an aborted parse resolving after close releases a layer that was never att
     {
       load() {
         return new Promise((done) => {
-          resolve = () => done(memory.retain(new T.Group().add(mesh)));
+          resolve = () => done(memory.retain(new Geo.Assembly().add(mesh)));
         });
       },
       dispose: memory.release,

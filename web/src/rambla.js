@@ -1,7 +1,7 @@
+import * as Geo from './geometry/index.js';
 // Low rubble-stone parapet along the seaward edge of the Rambla promenade (Mapillary photos of the
 // Rambla Republica de Chile: grey stone wall ~0.55 m above the paving with a concrete coping).
-import * as THREE from 'three';
-import { toThree } from './world.js';
+import { toModel } from './model-space.js';
 import { loadTiled, exteriorMaterial, PLASTER } from './exterior.js';
 import { parapetSegments } from './beach.js';
 
@@ -50,38 +50,22 @@ export function buildRamblaWall(rambla, ground) {
       ]);
     }
   }
-  const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  const box = Geo.box(1, 1, 1).translate(0, 0.5, 0);
   const stone = loadTiled('gravel_concrete_diff');
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0x9a948b, map: stone, roughness: 0.95 });
+  const wallMat = new Geo.Finish({ color: 0x9a948b, map: stone, roughness: 0.95 });
   // world-space texture so the stone pattern runs on along the wall instead of stretching per box
-  wallMat.onBeforeCompile = (shader) => {
-    shader.vertexShader =
-      'varying vec3 vStoneW;\n' +
-      shader.vertexShader.replace(
-        '#include <worldpos_vertex>',
-        '#include <worldpos_vertex>\n vStoneW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;'
-      );
-    shader.fragmentShader =
-      'varying vec3 vStoneW;\n' +
-      shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-      vec3 sw = vStoneW * 0.45;
-      vec4 sampledDiffuseColor = texture2D(map, abs(vNormal.y) > 0.5 ? sw.xz : vec2(sw.x + sw.z, sw.y));
-      diffuseColor *= sampledDiffuseColor;`
-      );
-  };
-  const capMat = new THREE.MeshStandardMaterial({ color: 0xbdb8ad, roughness: 0.85 });
-  const wall = new THREE.InstancedMesh(box, wallMat, parts.length);
-  const cap = new THREE.InstancedMesh(box, capMat, parts.length);
-  const m = new THREE.Matrix4(),
-    q = new THREE.Quaternion(),
-    UP = new THREE.Vector3(0, 1, 0);
+
+  const capMat = new Geo.Finish({ color: 0xbdb8ad, roughness: 0.85 });
+  const wall = new Geo.Batch(box, wallMat, parts.length);
+  const cap = new Geo.Batch(box, capMat, parts.length);
+  const m = new Geo.Pose(),
+    q = new Geo.Rotation(),
+    UP = new Geo.Point(0, 1, 0);
   parts.forEach(([x, y, b, t, len, a], i) => {
     q.setFromAxisAngle(UP, a);
-    m.compose(toThree(x, y, b), q, new THREE.Vector3(len, t - b, 0.36));
+    m.compose(toModel(x, y, b), q, new Geo.Point(len, t - b, 0.36));
     wall.setMatrixAt(i, m);
-    m.compose(toThree(x, y, t), q, new THREE.Vector3(len, 0.07, 0.44));
+    m.compose(toModel(x, y, t), q, new Geo.Point(len, 0.07, 0.44));
     cap.setMatrixAt(i, m);
   });
   for (const mesh of [wall, cap]) {
@@ -104,7 +88,7 @@ export function buildParador(ground) {
   const across = [-dir[1], dir[0]];
   const z0 = ground.heightAt(center[0] + across[0] * 4, center[1] + across[1] * 4); // promenade level
   const ang = Math.atan2(dir[1], dir[0]);
-  const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang);
+  const q = new Geo.Rotation().setFromAxisAngle(new Geo.Point(0, 1, 0), ang);
   const boxes = { wall: [], slab: [], grey: [], dark: [] };
   // u along the building (from the Solano end), v across (positive towards the street), z above the promenade
   const add = (kind, u0, u1, v0, v1, zb, zt) => boxes[kind].push([u0, u1, v0, v1, zb, zt]);
@@ -128,27 +112,27 @@ export function buildParador(ground) {
       m.color.set(0xf1efe9);
       return m;
     })(),
-    slab: new THREE.MeshStandardMaterial({ color: 0xe9e7e1, roughness: 0.8 }),
-    grey: new THREE.MeshStandardMaterial({ color: 0xa6a8a8, roughness: 0.85 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x3a3f42, roughness: 0.6 }),
+    slab: new Geo.Finish({ color: 0xe9e7e1, roughness: 0.8 }),
+    grey: new Geo.Finish({ color: 0xa6a8a8, roughness: 0.85 }),
+    dark: new Geo.Finish({ color: 0x3a3f42, roughness: 0.6 }),
   };
-  const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-  const m = new THREE.Matrix4(),
+  const geo = Geo.box(1, 1, 1).translate(0, 0.5, 0);
+  const m = new Geo.Pose(),
     out = [];
   for (const [kind, list] of Object.entries(boxes)) {
-    const mesh = new THREE.InstancedMesh(kind === 'wall' ? geo.clone() : geo, mats[kind], list.length);
+    const mesh = new Geo.Batch(kind === 'wall' ? geo.clone() : geo, mats[kind], list.length);
     list.forEach(([u0, u1, v0, v1, zb, zt], i) => {
       const u = (u0 + u1) / 2 - L / 2,
         v = (v0 + v1) / 2;
       const x = center[0] + dir[0] * u + across[0] * v,
         y = center[1] + dir[1] * u + across[1] * v;
-      m.compose(toThree(x, y, z0 + zb), q, new THREE.Vector3(u1 - u0, zt - zb, v1 - v0));
+      m.compose(toModel(x, y, z0 + zb), q, new Geo.Point(u1 - u0, zt - zb, v1 - v0));
       mesh.setMatrixAt(i, m);
     });
     if (kind === 'wall')
       mesh.geometry.setAttribute(
         'finishData',
-        new THREE.InstancedBufferAttribute(Float32Array.from(list.flatMap(([u0]) => [PLASTER, u0, 0])), 3)
+        new Geo.InstanceData(Float32Array.from(list.flatMap(([u0]) => [PLASTER, u0, 0])), 3)
       );
     mesh.castShadow = mesh.receiveShadow = true;
     out.push(mesh);

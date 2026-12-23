@@ -1,4 +1,4 @@
-import { MaterialPluginBase, ShaderLanguage } from '@babylonjs/core';
+import { CityMaterial } from './city-material.js';
 import { gardenAt, vergeGrass } from '../verge-grass.js';
 
 // Classify at the height grid resolution. Never display the aerial photo
@@ -29,16 +29,13 @@ export function lawnAt(x, y, flags, roof, pixels, i) {
 
 // Reuse the grass scan on the existing terrain draw. The blue channel
 // carries inverse coverage so concrete keeps its original neutral colour.
-export class Yards extends MaterialPluginBase {
+export class Yards extends CityMaterial {
   constructor(mat, texture) {
     super(mat, 'Buceo yards', 183, {}, true, true);
     this.turf = texture('./textures/leafy_grass_diff_1k.jpg');
   }
   getClassName() {
     return 'BuceoYards';
-  }
-  isCompatible(language) {
-    return language === ShaderLanguage.WGSL;
   }
   getSamplers(list) {
     list.push('yardGrass');
@@ -52,7 +49,7 @@ export class Yards extends MaterialPluginBase {
   bindForSubMesh(buffer) {
     buffer.setTexture('yardGrass', this.turf);
   }
-  getCustomCode(stage) {
+  chunks(stage) {
     if (stage !== 'fragment') return null;
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `
@@ -60,8 +57,8 @@ export class Yards extends MaterialPluginBase {
         var yardGrass: texture_2d<f32>;
       `,
       CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
-        let turf=textureSample(yardGrass,yardGrassSampler,fragmentInputs.vPositionW.xz*.43).rgb;
-        let yard=smoothstep(.12,.78,1.-fragmentInputs.vColor.b+(turf.g-.5)*.22);
+        let turf: vec3f =textureSample(yardGrass,yardGrassSampler,fragmentInputs.vPositionW.xz*.43).rgb;
+        let yard: f32 =smoothstep(.12,.78,1.-fragmentInputs.vColor.b+(turf.g-.5)*.22);
         surfaceAlbedo=mix(surfaceAlbedo,pow(turf,vec3f(2.2))*vec3f(.78,.9,.72),yard);
       `,
     };
