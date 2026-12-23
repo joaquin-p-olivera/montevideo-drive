@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es-UY">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Montevideo Drive · Buceo · Comparador #305</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101a21;color:#edf5fa;font:16px system-ui}
+main{max-width:min(98vw,calc((100vh - 150px) * 16 / 9));min-width:min(98vw,640px);margin:1rem auto}
+header,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+select,button{background:#1e333d;border:1px solid #597682;color:white;border-radius:.5rem;padding:.55rem;font:inherit;cursor:pointer}
+figure{aspect-ratio:16/9;position:relative;margin:12px 0;overflow:hidden;cursor:ew-resize;touch-action:none}
+img{width:100%;position:absolute;user-select:none;pointer-events:none}
+#left{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+i{background:#87fae2;width:2px;height:100%;left:var(--cut);position:absolute}
+input{accent-color:#87fae2;flex:1;cursor:ew-resize}
+a{color:#87fae2}small{color:#a7c6d3} b{color:#87fae2}
+</style>
+<main>
+<header><strong>Montevideo Drive <b>·</b> Buceo</strong>
+<select aria-label="Vista"><option value="roofs">Solano López desde Rivera</option><option value="fork">Rambla · bifurcación</option><option value="split">Rambla · talud</option><option value="pereyra">Av. Juana Pereyra</option><option value="batlle">Bv. Batlle y Ordóñez</option><option value="display">Rivera · vidriera de TaTa</option><option value="drive">Rivera · tras la lluvia</option><option value="sunset">Rivera · atardecer</option><option value="grido">Rivera y Solano · comercios</option><option value="night">Verdi · noche</option><option value="more">More Buceo</option></select>
+<small>Ultra · WebGPU · 1920 × 1080</small></header>
+<figure style="--cut:50%"><img id="right" alt="Después"><img id="left" alt="Antes"><i></i></figure>
+<footer><button id="before">Antes · 89452d0</button>
+<input type="range" min="0" max="100" step="0.1" value="50" aria-label="Porcentaje visible de la imagen anterior">
+<button id="after">Después · PR 305</button></footer>
+<p><small>Arrastrá sobre la foto para comparar. Con los botones podés alternar entre las dos capturas completas.</small></p>
+<small>© Intendencia de Montevideo · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap y colaboradores</a> (ODbL) · Vidriera recortada y rectificada de <a href="https://www.mapillary.com/app/?pKey=1632134304603562">sirgabouy / Mapillary</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></small></main>
+<script>
+const pick = document.querySelector('select');
+const range = document.querySelector('input');
+const frame = document.querySelector('figure');
+function selectView() {
+  document.querySelector('#left').src = 'before/' + pick.value + '.jpg';
+  document.querySelector('#right').src = 'after/' + pick.value + '.jpg';
+}
+function cut(value) {
+  range.value = value;
+  frame.style.setProperty('--cut', range.value + '%');
+}
+function drag(event) {
+  const bounds = frame.getBoundingClientRect();
+  cut((event.clientX - bounds.left) * 100 / bounds.width);
+}
+frame.onpointerdown = (event) => {
+  frame.setPointerCapture(event.pointerId);
+  drag(event);
+};
+frame.onpointermove = (event) => {
+  if (frame.hasPointerCapture(event.pointerId)) drag(event);
+};
+range.oninput = () => cut(range.value);
+document.querySelector('#before').onclick = () => cut(100);
+document.querySelector('#after').onclick = () => cut(0);
+pick.onchange = selectView;
+selectView();
+</script>
+</html>
