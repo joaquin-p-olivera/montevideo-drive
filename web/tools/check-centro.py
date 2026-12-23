@@ -23,11 +23,10 @@ def check(browser, base, mobile):
     page.on("request", lambda request: requests.append(request.url))
     page.on("response", lambda response: errors.append(response.url) if response.status >= 400 else None)
     # Test the actual startup links without booting the game or requiring a WebGPU adapter.
-    page.route("**/app.js*", lambda route: route.fulfill(body=""))
     page.route("**/babylon/game.js*", lambda route: route.fulfill(
         body="export function startGame() {}", content_type="text/javascript"))
     page.add_init_script("Object.defineProperty(navigator,'gpu',{value:{}})")
-    page.goto(base + ("?renderer=three" if mobile else "play.html"))
+    page.goto(base + ("?renderer=webgl" if mobile else "play.html"))
     assert not any("/centro/" in url for url in requests)
     page.locator('a[href="./centro/lote-1/"]').click(timeout=5000)
     assert page.url == base + "centro/lote-1/"
