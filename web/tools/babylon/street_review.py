@@ -112,9 +112,13 @@ def compare(before, after, views, backend, trial=False, frontage=False):
         keys = ('level', 'cars', 'people', 'parked', 'heroTriangles', 'facades', 'ssr', 'planar',
                 'residentTiles', 'network')
         if frontage:
-            for key in ('residentTiles', 'uploadedTiles'):
+            # New material batches account for the tile delta. Reject an
+            # ignored flag or extra scenery streaming into just one shot.
+            if b['residentTriangles'] <= a['residentTriangles']:
+                raise ValueError(f'{name} did not load the recessed bays')
+            for key in ('residentTiles', 'uploadedTiles', 'activeTiles'):
                 if b[key] - a[key] != b['tiles'] - a['tiles']:
-                    raise ValueError(f'{name} changed the unloaded tile count')
+                    raise ValueError(f'{name} has unmatched {key} outside the new batches')
             keys = tuple(key for key in keys if key != 'residentTiles')
         if trial:
             keys += ('activeTiles',)
