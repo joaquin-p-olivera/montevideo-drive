@@ -35,3 +35,13 @@ test('visible sun follows the true local horizon, even under grazing shadow clam
   }
   assert.ok(solar(23).axis[1] < 0);
 });
+
+test('clear afternoon sun warms and thickens the distant air independently of sunset', () => {
+  const noon = solar(12.74);
+  const afternoon = solar(16);
+  assert.ok(afternoon.oblique > noon.oblique && afternoon.density > noon.density);
+  assert.equal(solar(16, false, true).oblique, 0);
+  assert.equal(solar(16, true).oblique, 0);
+  assert.equal(solar(23).oblique, 0);
+  assert.ok(Math.exp(-((afternoon.density * 40) ** 2)) > 0.95);
+});

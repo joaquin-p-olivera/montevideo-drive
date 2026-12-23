@@ -21,7 +21,7 @@ export class AtmosphericSky extends CityMaterial {
   bindForSubMesh(buffer) {
     const { axis, day, dusk, elevation } = this.sun;
     buffer.updateFloat4('solarAxis', ...axis, elevation);
-    buffer.updateFloat4('skyState', day, dusk, +this.storm, 0);
+    buffer.updateFloat4('skyState', day, dusk, +this.storm, this.sun.oblique);
   }
   chunks(stage) {
     if (stage !== 'fragment') return null;
@@ -40,8 +40,8 @@ export class AtmosphericSky extends CityMaterial {
         let air: f32 =1./(.105+altitude);
         let transmission: vec3f =exp(-air*vec3f(.072,.119,.187));
         let twilight: vec3f =vec3f(.95,.285,.066)*sunset*pow(max(.0,.52+.48*cosine),3.)*exp(-altitude*4.);
-        let horizon: vec3f =mix(vec3f(.46,.63,.81),vec3f(.39,.445,.49),overcast);
-        let blue: vec3f =mix(vec3f(.014,.097,.30),vec3f(.135,.189,.24),overcast);
+        let horizon: vec3f =mix(vec3f(.57,.67,.77)+state.w*vec3f(.14,.06,-.04),vec3f(.39,.445,.49),overcast);
+        let blue: vec3f =mix(vec3f(.027,.102,.219),vec3f(.135,.189,.24),overcast);
         let nightSky: vec3f =mix(vec3f(.026,.041,.082),vec3f(.0025,.006,.022),smoothstep(0.,.39,altitude));
         let rayleigh: vec3f =blue*transmission*(.91+.18*cosine*cosine)+horizon*(vec3f(1.)-transmission);
         let atmosphere: vec3f =mix(nightSky,rayleigh,day)+twilight;
@@ -50,8 +50,8 @@ export class AtmosphericSky extends CityMaterial {
         let disc: f32 =(1.-smoothstep(.0033,.0065,delta))*sunlit*11.;
         let sunlight: vec3f =mix(vec3f(1.,.89,.71),vec3f(1.,.40,.096),sunset);
         let field: vec3f =albedoTexture.rgb;
-        let opacity: f32 =smoothstep(.12,.86,field.r+.41*overcast)*smoothstep(.003,.12,altitude);
-        let selfShade: f32 =.90-.48*field.g-.18*overcast;
+        let opacity: f32 =smoothstep(.245,.94,field.r+.41*overcast)*smoothstep(.003,.12,altitude);
+        let selfShade: f32 =.87-.40*field.g-.18*overcast;
         let rim: f32 =field.b*(.21+.53*max(0.,cosine))*sunlit;
         let vapour: vec3f =mix(nightSky*1.29,vec3f(.87,.93,1.)*selfShade,day)+sunlight*(rim+.42*sunset);
         let clear: vec3f =atmosphere+sunlight*(disc+haze);

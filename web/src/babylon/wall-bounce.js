@@ -62,9 +62,10 @@ export class WallBounce extends CityMaterial {
         let wallH: f32 = max(0.,fragmentInputs.vPositionW.y+15.-groundY);
         let streetDir: vec3f = select(-normalW,normalW,dot(normalW,viewDirectionW)>0.);
         let reflected: vec3f = textureSampleLevel(wallField,wallFieldSampler,baseUV + 2.3*streetDir.xz*grid.xy,0.).rgb;
-        let contact: f32 = mix(.56,1.,smoothstep(0.,.74,wallH));
+        // Conserve skylight on exposed faces and darken the wall/pavement joint.
+        let contact: f32 = .42+.38*smoothstep(0.,.24,wallH)+.20*smoothstep(.12,1.45,wallH);
         let falloff: f32 = (1.-smoothstep(.1,8.,wallH))*(1.-abs(normalW.y));
-        finalDiffuse = (finalDiffuse + reflected*grid.z*surfaceAlbedo*falloff)*contact;
+        finalDiffuse = (finalDiffuse + reflected*grid.z*surfaceAlbedo*falloff*vec3f(1.09,1.,.89))*contact;
         #ifdef REFLECTION
           finalIrradiance *= contact;
         #endif
