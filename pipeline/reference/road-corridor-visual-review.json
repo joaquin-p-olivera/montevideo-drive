@@ -1,0 +1,274 @@
+{
+  "kind": "road-corridor-visual-review",
+  "schemaVersion": 1,
+  "inspectionOnly": true,
+  "corridorRevision": "cfed4750f5cf9c726519c321d60ccfc75601bf262e0902b2c79540e47aee2e29",
+  "source": "Municipal 2024 RGB survey, Intendencia de Montevideo",
+  "criterion": "Visible marking type near the proposed path on an overhead RGB crop. No endpoint, approach, legal or positional verification.",
+  "excludedDevelopmentTiles": [
+    "x-11_y-9",
+    "x-11_y1",
+    "x-12_y0",
+    "x-1_y-4",
+    "x-2_y-4",
+    "x-20_y-5",
+    "x-20_y-6",
+    "x-21_y-7",
+    "x-21_y-8"
+  ],
+  "observations": [
+    {
+      "tile": "x-19_y-8",
+      "id": "011741f86391df4ec5be8882",
+      "kind": "dashed",
+      "confidence": "moderate",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-16_y-9",
+      "id": "030961381813cce1e26bdf31",
+      "kind": "dashed",
+      "confidence": "strong",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-21_y-11",
+      "id": "031312ad37414c5551edc6dc",
+      "kind": "dashed",
+      "confidence": "strong",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-20_y-11",
+      "id": "042d5694b481739ac8fe8146",
+      "kind": "dashed",
+      "confidence": "moderate",
+      "finding": "visible"
+    },
+    {
+      "tile": "x0_y-9",
+      "id": "0479bef8c7d66ca2c9d1d62f",
+      "kind": "dashed",
+      "confidence": "strong",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-15_y-3",
+      "id": "05b19b1b116f704d9e3d362c",
+      "kind": "dashed",
+      "confidence": "moderate",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-16_y-9",
+      "id": "06e3ac5a87cda81cb7e9635f",
+      "kind": "dashed",
+      "confidence": "strong",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-22_y-12",
+      "id": "089414049b947abda909c2e1",
+      "kind": "dashed",
+      "confidence": "strong",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-19_y-10",
+      "id": "092527024ebeaa91aead4b64",
+      "kind": "dashed",
+      "confidence": "strong",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-27_y-10",
+      "id": "09718336d5b9ad8ab924f8e8",
+      "kind": "dashed",
+      "confidence": "strong",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-20_y-7",
+      "id": "09736ad541bbe8835c1e0fc0",
+      "kind": "dashed",
+      "confidence": "strong",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-15_y-10",
+      "id": "0a41fc7e52a2892632ea2fb5",
+      "kind": "dashed",
+      "confidence": "moderate",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-15_y-1",
+      "id": "0d331b4150561e291e77659e",
+      "kind": "dashed",
+      "confidence": "strong",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-21_y-11",
+      "id": "0dcdabcb283971743296e47d",
+      "kind": "dashed",
+      "confidence": "strong",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-18_y-10",
+      "id": "0e29504aa42d5833307721e8",
+      "kind": "dashed",
+      "confidence": "strong",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-18_y-8",
+      "id": "0e79f2371caa83094ecaaa34",
+      "kind": "dashed",
+      "confidence": "strong",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-23_y-1",
+      "id": "01c7dd755fdc80bdc9224e8e",
+      "kind": "solid",
+      "confidence": "moderate",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-26_y-1",
+      "id": "0308056bb0120f794c9d87b3",
+      "kind": "solid",
+      "confidence": "strong",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-25_y-11",
+      "id": "03b753af1da8d6fcd8894814",
+      "kind": "solid",
+      "confidence": "moderate",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-15_y-7",
+      "id": "060971dc73b01e068dcfa268",
+      "kind": "solid",
+      "confidence": "moderate",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-14_y-8",
+      "id": "07475cc154cd5eee4c96d1c5",
+      "kind": "solid",
+      "confidence": "moderate",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-27_y1",
+      "id": "0a360920cc49cdcde0cb9fa5",
+      "kind": "solid",
+      "confidence": "moderate",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-23_y-4",
+      "id": "0c042115dba6f1f853e4bcef",
+      "kind": "solid",
+      "confidence": "moderate",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-15_y-8",
+      "id": "0c50e302a14fda7781fdf617",
+      "kind": "solid",
+      "confidence": "moderate",
+      "finding": "uncertain",
+      "note": "The cycle lane crosses the proposed span. Continuity through the junction is unclear."
+    },
+    {
+      "tile": "x-26_y-12",
+      "id": "079188236a89dcc019ccd029",
+      "kind": "paired",
+      "confidence": "moderate",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-15_y-8",
+      "id": "160c4801f1f455d11e85b17f",
+      "kind": "paired",
+      "confidence": "moderate",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-23_y-5",
+      "id": "243b096be0f21b951e30f4e0",
+      "kind": "paired",
+      "confidence": "moderate",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-24_y-9",
+      "id": "a1b3761c45bba883343d6211",
+      "kind": "paired",
+      "confidence": "moderate",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-25_y-11",
+      "id": "a21aa997d634dd6a744fabdd",
+      "kind": "paired",
+      "confidence": "strong",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-25_y-12",
+      "id": "a7f028ce307221792d968034",
+      "kind": "paired",
+      "confidence": "strong",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-32_y-13",
+      "id": "1d1eecca905272ff9dc6c316",
+      "kind": "zebra",
+      "confidence": "moderate",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-27_y-12",
+      "id": "6402939244c2a328fa21bf2d",
+      "kind": "zebra",
+      "confidence": "strong",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-27_y-12",
+      "id": "8d649b697db5ea3cf2ec94b8",
+      "kind": "zebra",
+      "confidence": "moderate",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-27_y-12",
+      "id": "a4f9cdb293361c522e20a827",
+      "kind": "zebra",
+      "confidence": "strong",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-12_y-9",
+      "id": "cb7c6d0a196858b8ac3b1881",
+      "kind": "zebra",
+      "confidence": "strong",
+      "finding": "visible"
+    },
+    {
+      "tile": "x-13_y-10",
+      "id": "e05656554a856ae4f9991979",
+      "kind": "zebra",
+      "confidence": "moderate",
+      "finding": "visible"
+    }
+  ]
+}

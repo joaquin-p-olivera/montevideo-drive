@@ -261,3 +261,5 @@ Of 50 ambiguous detections, eight have a mutual nearest preference and
 two share one site. Forty remain unresolved. Eleven stop/yield conflicts
 refer to nine OSM nodes. Nine sightings postdate the corresponding OSM
 edit. The remaining two predate it. Keep all eleven for visual review.
+
+See [stage 10.3](regional-road-corridors.md) for the separate corridor supplements and comparison.

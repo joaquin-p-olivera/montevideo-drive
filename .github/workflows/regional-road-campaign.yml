@@ -6,6 +6,8 @@ on:
       - pipeline/road_survey_tests/**
       - pipeline/reference/road-review.json.gz
       - pipeline/reference/road-paint-samples.json.gz
+      - pipeline/reference/road-corridor-scan.json.gz
+      - pipeline/reference/signals.json
       - .github/workflows/regional-road-campaign.yml
   workflow_dispatch:
     inputs:
@@ -113,6 +115,15 @@ jobs:
           python pipeline/regional_road_refinement.py "${args[@]}" --out data/refined
           python pipeline/regional_road_refinement.py "${args[@]}" --out data/refined-replay
           diff -qr data/refined data/refined-replay
+          if [[ -z "$SEED" ]]; then args+=(--scan pipeline/reference/road-corridor-scan.json.gz); fi
+          python pipeline/regional_road_corridors.py "${args[@]}" --out data/corridors
+          python pipeline/regional_road_corridors.py "${args[@]}" --out data/corridors-replay
+          diff -qr data/corridors data/corridors-replay
+      - uses: actions/upload-artifact@v4
+        with:
+          name: road-corridors-for-pe
+          path: data/corridors/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: road-refinement-for-pe
