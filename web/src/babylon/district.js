@@ -259,7 +259,7 @@ function cityLayers(city, ground, add, enhanced, pilot) {
     }
     if (pilot?.integral && kind === 'sidewalk' && city.rambla?.walk) {
       for (const [name, part] of promenade(g, city.rambla, pilot.pathRange)) {
-        if (name === 'sidewalk') pereyraTiles(part);
+        if (name === 'sidewalk') pereyraTiles(part, add);
         add(name, part, id, white, null, 0, name === 'sidewalk' ? 1.85 : 0);
       }
       continue;

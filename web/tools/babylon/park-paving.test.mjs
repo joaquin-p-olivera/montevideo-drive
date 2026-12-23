@@ -1,3 +1,4 @@
+import { triangles } from '../../src/babylon/surface-data.js';
 import { isSplitter, pereyraIsland } from '../../src/babylon/pereyra-island.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -5,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { Ground, decodeCity } from '../../src/data.js';
 import survey from '../../src/babylon/park-walks.json' with { type: 'json' };
 import { roadSampler } from '../../src/wheel-contact.js';
-import { parkPaving } from '../../src/babylon/park-paving.js';
+import { parkPaving, pereyraTiles } from '../../src/babylon/park-paving.js';
 
 test('Park paths and curbs follow the Buceo DTM without modifying navigation or the street meshes', () => {
   const read = (name) => readFileSync(new URL('../../public/assets/' + name, import.meta.url), 'utf8');
@@ -93,4 +94,27 @@ test('The Pereyra splitter follows the surveyed road and replaces just one short
         assert.ok(g.attributes.normal.array[i] > 0.97);
   });
   assert.deepEqual(pieces, ['verge', 'curb']);
+});
+
+test('The Pereyra grass bank and pink walk partition the survey without flattening it', () => {
+  const p = triangles([-190, 19, 153, -190, 19, 160, -184, 17, 153], [0, 1, 2]);
+  const parts = new Map();
+  pereyraTiles(p, (name, mesh) => parts.set(name, mesh));
+  assert.equal(p.index.count, 0);
+  assert.equal(parts.size, 2);
+  let area = 0;
+  for (const [name, mesh] of parts) {
+    const v = mesh.attributes.position.array;
+    for (let i = 0; i < v.length; i += 3) {
+      const x = v[i],
+        height = v[i + 1],
+        z = v[i + 2];
+      assert.ok(Math.abs(height - 19 + (x + 190) / 3) < 1e-4);
+      const dist = z + 120 + 0.6 * (x + 190) - 276.4 - 0.041 * (-160 - x);
+      assert.ok(name === 'verge' ? dist < 0.001 : dist > -0.001);
+    }
+    for (let i = 0; i < v.length; i += 9)
+      area += ((v[i + 5] - v[i + 2]) * (v[i + 6] - v[i]) - (v[i + 8] - v[i + 2]) * (v[i + 3] - v[i])) * 0.5;
+  }
+  assert.ok(Math.abs(area - 21) < 0.001);
 });

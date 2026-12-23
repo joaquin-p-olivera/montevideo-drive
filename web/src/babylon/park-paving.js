@@ -18,19 +18,74 @@ function parkShoulders(ground, add) {
   add('ground', triangles(vertices, indices), undefined, undefined, null, 0, 1.85);
 }
 
-// Pink paving on the landward side of Pereyra. The IM orthophoto
-// shows the walk starting at the roundabout and ending by the school.
-// Keep the intersection and promenade on their own materials.
-export function pereyraTiles(g) {
+// The municipal sidewalk polygon includes the whole bank on the inland
+// side of Pereyra. Clip its render triangles in local survey metres, so
+// turf and pink paving meet at the same height even on the steep slope.
+// Keep the paved paths above the bank and the school entrance intact.
+export function pereyraTiles(g, add) {
   const p = g.attributes.position;
-  const colors = new Float32Array(p.count * 3).fill(1);
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i) + 550,
-      y = p.getZ(i) + 120;
-    const station = y + 0.6 * (x - 360);
-    if (x >= 343 && x < 439 && station > 264 && station < 284) colors.set([2.65, 1.42, 1.14], i * 3);
+  const source = g.index.array;
+  const city = [],
+    turf = [],
+    paving = [];
+  // Clip one convex ring. The two complementary sides share crossings.
+  function cut(ring, distance) {
+    const inside = [],
+      outside = [];
+    let a = ring.at(-1);
+    if (!a) return [inside, outside];
+    for (const b of ring) {
+      const da = distance(a),
+        db = distance(b);
+      if (da >= 0 !== db >= 0) {
+        const cut = a.map((v, i) => v + (b[i] - v) * (da / (da - db)));
+        inside.push(cut);
+        outside.push(cut);
+      }
+      (db >= 0 ? inside : outside).push(b);
+      a = b;
+    }
+    return [inside, outside];
   }
-  g.attributes.color = channel(colors, 3);
+  function emit(ring, out) {
+    for (let j = 2; j < ring.length; j++) {
+      const a = ring[0],
+        b = ring[j - 1],
+        c = ring[j];
+      if (Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])) > 1e-7)
+        out.push(...a, ...b, ...c);
+    }
+  }
+  const station = ([x, , z]) => z + 120 + 0.6 * (x + 190);
+  const bounds = [([x]) => x + 194, ([x]) => -121 - x, (v) => station(v) - 268, (v) => 284 - station(v)];
+  for (let i = 0; i < source.length; i += 3) {
+    const a = source[i],
+      b = source[i + 1],
+      c = source[i + 2];
+    const x = p.getX(a),
+      z = p.getZ(a);
+    if (x < -206 || x > -110 || z < 94 || z > 178) {
+      city.push(a, b, c);
+      continue;
+    }
+    let ring = [a, b, c].map((j) => [p.getX(j), p.getY(j), p.getZ(j)]);
+    if (bounds.some((test) => ring.every((v) => test(v) < 0))) {
+      city.push(a, b, c);
+      continue;
+    }
+    for (const test of bounds) {
+      const [inside, outside] = cut(ring, test);
+      emit(outside, paving);
+      ring = inside;
+    }
+    const [bank, walk] = cut(ring, (v) => 276.4 + 0.041 * Math.max(0, -160 - v[0]) - station(v));
+    emit(bank, turf);
+    emit(walk, paving);
+  }
+  g.index = channel(Uint32Array.from(city), 1);
+  if (turf.length) add('verge', triangles(turf), undefined, { r: 0.54, g: 0.75, b: 0.38 }, null, 0, 2.7);
+  if (paving.length)
+    add('sidewalk', triangles(paving), undefined, { r: 2.65, g: 1.42, b: 1.14 }, null, 0, 1.85);
 }
 
 // The offline overlay is clipped against both published asphalt streams
