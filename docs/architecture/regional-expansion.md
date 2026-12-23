@@ -252,3 +252,80 @@ select bounded groups with `--tiles` and keep each group's history separate.
 Include only sectors with LiDAR coverage. A run requires a fresh output
 directory and identical coverage, source definitions, grid and LiDAR mode
 across comparisons.
+
+## Rebuilding packages after municipal changes
+
+[Regional package refresh](../../.github/workflows/regional-refresh.yml)
+follows successful scheduled and manual monitor runs on main. The workflow
+checks the run origin, snapshot, change report and derived queue. A baseline,
+an unchanged scan or only deferred layers needs no world download.
+The initial approved input is the 304-sector backup from run `50905139356`.
+The workflow has read-only repository permissions. Its output is a candidate
+for review, with no changes to the approved backup, facade campaigns or game.
+
+### Choosing work
+
+Use both direct and halo dependencies from the old and new locations.
+Sector requests are expanded to the original region's complete tile set,
+including neighbors in the same package. A region is rebuilt once even if
+it appears in several review batches. Entirely unaffected regions retain
+their source revisions.
+
+| Changed sources | Work |
+| --- | --- |
+| Trees, palms, lamps, bus stops, containers or bike racks alone | Refresh the point cloud and placement evidence. Check the terrain against its certified mesh. Reuse street and building geometry, rerun prop placement and validate the combined world. |
+| LiDAR, parcels, blocks, green space, streets or sidewalks including Rambla | Regenerate terrain, building models with Roofer, street surfaces and props for the entire package. |
+| Other monitored layers | List in `deferred`. Planning polygons and architectural references need a reference update. Accesses and permits feed facade context. Crossings, road inventory and pedestrian street changes require separate handling outside these raw generators. |
+
+Each refresh uses a fresh temporary cache for the selected packages.
+The actual downloaded WFS inputs must agree with the monitored geometry,
+selected properties and sector membership. The LAZ checks use the same
+mode as the monitor, including its header-only limitation. The comparison
+records the full SHA-256 of each staged sheet. A pending absence in a
+required layer within a selected package stops the refresh. Recheck the
+municipal sources before retrying if evidence has changed.
+
+### Reviewing and retrying
+
+The **municipal-refresh-report** artifact includes the plan and, when a
+build runs, its result. Check `refresh.json` for held layers, expanded
+targets and source revisions. Inspect `seams.json` for inter-package
+terrain, street, sidewalk, corner and ownership tests. Use `comparison.json`
+to review per-sector coverage, changed GLBs, building IDs, height differences
+for shared buildings, prop counts by type, movements and roof fit summaries.
+These deltas compare current inputs to the approved world. They can include
+differences that predate the first monitor scan.
+
+The comparison rejects changes to unrelated packages, sector frames or
+membership, lost terrain coverage, newly empty layers, more dropped surface
+triangles due to missing terrain, additional rejected building models and
+non-prop mesh changes on the prop-only path. Existing package validators
+and composition checks must also pass. Height differences and fit statistics
+are diagnostics for review. Passing does not establish real-world accuracy.
+
+Only a passing build produces **municipal-world-candidate** with
+`candidate.zip`. Restore with the candidate revision in the report. Keep
+the candidate separate until approved. Each weekly delta is relative to
+the previous scan and every rebuild starts from the pinned world. Unmerged
+candidates and failed updates are not accumulated. Preserve the reports
+and their monitor artifacts for follow-up. When adopting a new baseline,
+update both the backup run and revision together.
+
+For a retry, dispatch `regional-refresh.yml` on main with the original
+`monitor_run` while it is retained. The automatic budget is 12 sectors.
+If complete packages exceed the budget, review the reported targets and
+choose an explicit larger `limit` only when the runner can accommodate them.
+The workflow refuses partial replacements. If the pinned backup expired,
+supply the run and revision of an approved replacement.
+
+To reproduce a scan locally on Linux, use a restored world, a monitor
+artifact, the GIS dependencies from the workflow and a Roofer 1.0.0 launcher.
+
+```sh
+python pipeline/regional_refresh.py --monitor data/monitor --inspect --out data/plan
+python pipeline/regional_refresh.py --monitor data/monitor --world data/world \
+  --revision "$REVISION" --roofer "$ROOFER" --out data/result
+python pipeline/regional_archive.py restore --archive data/result/candidate.zip \
+  --revision "$(jq -r .candidate.revision data/result/refresh.json)" --world data/review
+PYTHONPATH=pipeline python -m unittest discover -s pipeline/refresh_tests -v
+```
