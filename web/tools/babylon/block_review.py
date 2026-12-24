@@ -97,6 +97,12 @@ def check_pair(left, right, sample, motion, *, district=False, start=None):
         if a[key] != b[key]:
             raise ValueError(f'{name}: {key} differs')
     if district:
+        if not motion and not b.get('districtReady'):
+            raise ValueError(f'{name}: fallback assets')
+        if name == 'fleet' and not (b['districtSedans'] and b['districtVans']):
+            raise ValueError('Missing vehicles in fleet comparison')
+        if name == 'return' and b['facades']['verdiReturns'] != 3:
+            raise ValueError('Missing Verdi survey geometry')
         if (a['heroTriangles'] != b['heroTriangles'] or a['level'] != 2 or
                 a['chase'] != b['chase'] or (a['cars'], a['people']) != (100, 200) or
                 not b['facades']['verdiBand'] or b['districtWalkers'] > 4):
@@ -109,6 +115,8 @@ def check_pair(left, right, sample, motion, *, district=False, start=None):
     fields = ['indices', 'meshCount', 'textures', 'heroTriangles', 'residentBytes']
     if district:
         fields += ['triangles', 'nearTrees', 'farTrees', 'districtWalkers', 'chase']
+        if not motion:
+            fields += ['districtSedans', 'districtVans']
     return dict(name=name, tick=tick, hour=hour, weather=weather, player=a['player'],
                 network=a['network'], cars=a['cars'], people=a['people'],
                 meanAbsoluteChangeRGB=diff,

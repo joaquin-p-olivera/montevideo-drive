@@ -396,8 +396,8 @@ export async function createActors(
       );
       uploads.push((player) => {
         const n = colors(player);
-        if (cast && type === 'sedan' && lod === 2) districtSedans = n;
-        if (cast && type === 'van' && lod === 0) districtVans = n;
+        if (cast && type === 'sedan' && lod === 2) districtSedans = n + (parked?.count ?? 0);
+        if (cast && type === 'van' && lod === 0) districtVans = n + (parked?.count ?? 0);
         if (distant) far += n;
         else near += n;
       });
