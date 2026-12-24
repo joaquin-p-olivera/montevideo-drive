@@ -62,3 +62,19 @@ class CampaignRepair(unittest.TestCase):
         with patch.object(repair, "read", return_value={"revision": "other"}):
             with self.assertRaisesRegex(ValueError, "Wrong repair checkpoint"):
                 repair.deferred(repair.planner.territory.INDEX, {}, dict(history=[{}], complete=False), {})
+
+
+class RestoredCoverage(unittest.TestCase):
+    def test_adjacent_tiles_and_disconnected_world(self):
+        from regional_campaign_check import coverage
+
+        counts = dict(buildings=5, props=4, terrainKnown=9, terrainTotal=10)
+        world = dict(tiles=[dict(id=f"x{x}_y0", index=[x, 0], coverage=counts) for x in (1, 2)],
+                     regions=[{}], grid=dict(tileSizeMeters=256))
+        result = coverage(world, {"x2_y0"})
+        self.assertEqual(result["added"], counts)
+        self.assertEqual(result["total"]["props"], 8)
+        self.assertEqual(result["areaM2"], 131072)
+        world["tiles"][1].update(id="x3_y0", index=[3, 0])
+        with self.assertRaisesRegex(ValueError, "Disconnected"):
+            coverage(world, {"x3_y0"})

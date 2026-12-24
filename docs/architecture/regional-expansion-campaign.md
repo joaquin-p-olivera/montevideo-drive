@@ -53,6 +53,12 @@ The digest covers the ordered history, plan revision and file inventory.
 Use trusted runs. Hashes check integrity, not authorship. Preserve the
 artifacts before they expire. GitHub Actions is temporary storage.
 
+Use the **verify-checkpoint** operation with a run ID and certificate to
+restore a checkpoint on a clean runner. It checks connectivity, totals
+and handoffs without new municipal or camera queries. The compact
+`verified-campaign-report` contains the certificate and `summary.json`.
+The route peak comes from the recorded browser runs.
+
 ### Recovering a failed seam
 
 Use **repair** only when the failed run uploaded both the latest certified
