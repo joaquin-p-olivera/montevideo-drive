@@ -5,17 +5,21 @@ import { assetBytes } from './asset-streams.js';
 import { triangles } from './surface-data.js';
 
 export async function streetBodies(models, read = assetBytes) {
-  await Promise.all(
+  // Wait for both requests before instancing anything. A failed download
+  // must never mutate vehicle geometry after batches have been allocated.
+  const results = await Promise.allSettled(
     ['suv', 'hatch'].map(async (type) => {
       const model = models[type];
-      if (!model) return;
+      if (!model) return false;
       if (!model.detail) {
         const buffer = await read('./models/buceo/' + type + '-player.glb');
         model.detail = playerModel(buffer, type, true);
       }
       model.districtLod = true;
+      return true;
     })
   );
+  return results.every((result) => result.status === 'fulfilled' && result.value);
 }
 
 // The box truck export is a solid white panel from behind. Model the

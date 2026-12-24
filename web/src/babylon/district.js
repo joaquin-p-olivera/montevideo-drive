@@ -582,7 +582,14 @@ export async function district(enhanced = false, pilot = null) {
     Object.assign(pilot, { city, ground, props, signals, instances: [] });
     if (integral) {
       pilot.streetMask = streetMask(city, ground, props, parts);
-      if (pilot.streetStudy) await surveyPavement(pilot.streetMask);
+      if (pilot.streetStudy) {
+        try {
+          await surveyPavement(pilot.streetMask);
+        } catch (error) {
+          console.warn('Using the district pavement mask', error);
+          pilot.missingPavement = true;
+        }
+      }
     }
     if (integral) {
       pilot.instances.push(pilot.grass.mesh);

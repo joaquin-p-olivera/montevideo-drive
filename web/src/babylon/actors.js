@@ -365,7 +365,8 @@ export async function createActors(
   // Reuse the already decoded hero GLB for matching parked and moving
   // vehicles. Loading all four high-resolution models would add 6 MB.
   if (integral && loaded[shape] && detailBody) loaded[shape].detail = detailBody;
-  if (street) await streetBodies(loaded);
+  const bodiesReady = !street || (await streetBodies(loaded));
+  if (!bodiesReady) console.warn('Street fleet incomplete, retaining the available bodies');
   const cast = district
     ? await districtCast(scene, loaded).catch((error) => {
         console.warn('District actors unavailable', error);
@@ -481,7 +482,7 @@ export async function createActors(
       visiblePeople: visiblePeople + (cast?.replaced.size ?? 0),
       ...(district
         ? {
-            districtReady: !!(cast && loaded.sedan?.districtLod && loaded.van),
+            districtReady: !!(cast && loaded.sedan?.districtLod && loaded.van && bodiesReady),
             districtWalkers: cast?.replaced.size ?? 0,
             districtSedans,
             districtVans,

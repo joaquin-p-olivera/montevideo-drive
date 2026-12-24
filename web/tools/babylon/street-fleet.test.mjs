@@ -23,3 +23,16 @@ test('street hatch and SUV share the existing high LOD without replacing running
   assert.ok(g.index.count < 150);
   assert.ok(g.attributes.normal.array.every(Number.isFinite));
 });
+
+test('missing Street bodies leave the game playable and invalidate the paired review', async () => {
+  const ready = { detail: {} };
+  const base = { axles: [1, 0.77] };
+  const reject = async () => {
+    throw Error('missing optional asset');
+  };
+  assert.equal(await streetBodies({ suv: ready, hatch: base }, reject), false);
+  assert.equal(ready.districtLod, true);
+  assert.deepEqual(base, { axles: [1, 0.77] });
+  assert.equal(await streetBodies({ suv: ready }, reject), false);
+  assert.equal(await streetBodies({ suv: ready, hatch: { detail: {} } }, reject), true);
+});
