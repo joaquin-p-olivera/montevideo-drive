@@ -1,5 +1,6 @@
 // Static facade geometry for the WebGPU driving slice. Inputs remain in the
 // survey's east, north, elevation frame until vertices enter the renderer.
+import { streetElevations } from './street-elevations.js';
 import { linear, triangles, paint } from './surface-data.js';
 import { matchedElevations, verdiWalls } from '../solano.js';
 import { moreFront, moreReturn } from '../more-buceo.js';
@@ -342,7 +343,7 @@ function slabEdges(face, A, B, start, end, floor) {
   return count;
 }
 
-export function neighborhood(city, ground, details, add, radius = 280, integral = false) {
+export function neighborhood(city, ground, details, add, radius = 280, integral = false, street = false) {
   const a = city.arrays,
     p = a.wall_pos;
   const covered = new Set(matchedElevations(city).rows.map(([id]) => id));
@@ -438,6 +439,7 @@ export function neighborhood(city, ground, details, add, radius = 280, integral 
     integral
   );
   if (integral) stats.shopBays = shopRecesses(face, details);
+  if (integral && street) Object.assign(stats, streetElevations(city, ground, face, covered));
   flush();
   return stats;
 }
