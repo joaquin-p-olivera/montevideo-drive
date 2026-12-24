@@ -1,5 +1,7 @@
 # Rivera and Solano López visual trial
 
+See the [combined block trial](block/) for the latest chase-camera shots, videos and measured rendering cost.
+
 The playable Babylon client has an opt-in variant for a single street comparison. The standard entry keeps the production car, sky, vegetation, material settings and effects. The study changes shared materials and prototypes for the whole session. It leaves street geometry, the physics envelope and streaming rules intact. It does not add a second renderer.
 
 ## Run on a desktop
