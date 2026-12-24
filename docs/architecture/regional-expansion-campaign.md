@@ -1,9 +1,10 @@
-# Territorial expansion campaigns · stage 11.1
+# Territorial expansion campaigns · stages 11.1–11.3
 
 In **Actions → Territorial expansion campaign**, choose a neighborhood, a
 sector count and **campaign-plan**. The default seed is the 304-sector
 pilot. Inspect `plan.json` in `territorial-campaign-plan`, then choose
 **campaign** to reconstruct. Only manual builds can request photographs.
+Completed builds automatically run the [integration and quality checks](regional-campaign-quality.md).
 Nothing is deployed or promoted to the game's catalog.
 
 ## Selecting the area
@@ -61,7 +62,13 @@ The route peak comes from the recorded browser runs.
 
 ### Recovering a failed seam
 
-Use **repair** only when the failed run uploaded both the latest certified
+The builder now retries up to two verified boundary conflicts per invocation,
+including a failure in the first batch. It records both plans and the
+diagnostics for each attempt. Failed attempts do not consume the successful
+batch limit. Local operators can set `--repair-limit 0` to stop immediately.
+Only a successfully certified replacement advances the checkpoint.
+
+Use **repair** manually only when the failed run uploaded both the latest certified
 checkpoint and its failed next batch diagnostics. Use **resume** for
 transient errors. The repair run compares the input plan, certificate,
 failed build revision and sector set. A failed edge, corner or conflicting
@@ -85,11 +92,11 @@ the extracted `territorial-campaign-plan` artifact from the same run.
 1. Reuse frozen source packages and reconstruct the selected LiDAR terrain,
    street and sidewalk surfaces, buildings, vegetation and street furniture.
    Audit seams and rebuild the pedestrian network.
-2. Transfer observations only across unchanged owners. With a positive
-   `photo_limit` (default 4, maximum 100 per new owner), use the repository
+2. Transfer observations only across unchanged owners. With a
+   `photo_limit` of at least two (default 4, maximum 100 per new owner), use the repository
    Mapillary secret to inspect only pending new owners. Reuse successful
    observations on a retry. A repeated service failure blocks certification.
-   Zero queues photography instead. Empty coverage remains an estimate.
+   Zero or one queues photography instead. Empty coverage remains an estimate.
 3. Recompute the front index and neighborhood architecture, reuse matching
    incremental products, and export near and far GLBs for **all** sectors
    added since the campaign began. Rebuild the municipal territory inventory

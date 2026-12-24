@@ -13,7 +13,7 @@ import regional_archive as archive
 from regional_campaign import atomic
 from regional_campaign_delivery import certify, inventory
 from regional_campaign_plan import members, next_build, prepare
-from regional_campaign_repair import replan
+from regional_campaign_repair import assess, replace, replan
 import regional_expansion as expansion
 import regional_neighborhood_map as neighborhoods
 import regional_territory_sources as sources
@@ -79,14 +79,31 @@ def restore(bundle, destination, expected):
     return seed, plan, receipt
 
 
-def execute(seed, plan, history, root, catalog, roofer, token, max_batches):
-    """Commit a complete directory atomically. Never advance the parent on a failed gate."""
+def reconstruct(seed, work, build, roofer, diagnostics):
+    atomic(diagnostics/"build.json", build)
+    with tempfile.TemporaryDirectory(dir=work) as folder:
+        scratchpad = Path(folder)
+        try:
+            expansion.build(SimpleNamespace(out=scratchpad, world=seed.world, roofer=roofer), build)
+        finally:
+            for name in ("result.json", "cross-batch-audit.json"):
+                path = scratchpad/"state"/name
+                if path.exists():
+                    atomic(diagnostics/name, read(path))
+        (scratchpad/"city").rename(work/"city")
+        atomic(work/"state/result.json", read(scratchpad/"state/result.json"))
+
+
+def execute(seed, plan, history, root, catalog, roofer, token, max_batches, *,
+            repair_limit=2, certificate=None, surveys=None):
+    """Retry only verified boundary conflicts. Never advance a failed checkpoint."""
     root.mkdir(parents=True, exist_ok=True)
     start = len(history)
-    end = min(len(plan["groups"]), start+max_batches) if max_batches else len(plan["groups"])
-    require(start < end, "Campaign already complete")
+    require(start < len(plan["groups"]), "Campaign already complete")
     latest = None
-    for number in range(start, end):
+    repairs = 0
+    while len(history) < len(plan["groups"]) and (not max_batches or len(history)-start < max_batches):
+        number = len(history)
         label = f"batch-{number+1:03d}"
         destination = root/label
         require(not destination.exists(), "Choose a fresh output or resume a certified batch")
@@ -95,25 +112,33 @@ def execute(seed, plan, history, root, catalog, roofer, token, max_batches):
             if latest:
                 seed, _, _ = restore(latest, work/"parent", receipt["revision"])
             logging.info("Building %s from %s", label, seed.revision)
-            world, _ = seed.validate()
-            build = next_build(plan, number, world, catalog)
-            atomic(root/"diagnostics"/label/"build.json", build)
-            # Release bulky point clouds and staged source packages before browser checks.
-            with tempfile.TemporaryDirectory(dir=work) as folder:
-                scratchpad = Path(folder)
+            world, index = seed.validate()
+            diagnostics = root/"diagnostics"/label
+            while True:
+                build = next_build(plan, number, world, catalog)
                 try:
-                    expansion.build(SimpleNamespace(out=scratchpad, world=seed.world, roofer=roofer), build)
-                finally:
-                    for name in ("result.json", "cross-batch-audit.json"):
-                        path = scratchpad/"state"/name
-                        if path.exists():
-                            atomic(root/"diagnostics"/label/name, read(path))
-                (scratchpad/"city").rename(work/"city")
-                atomic(work/"state/result.json", read(scratchpad/"state/result.json"))
+                    reconstruct(seed, work, build, roofer, diagnostics)
+                    break
+                except ValueError:
+                    if repairs >= repair_limit or not (diagnostics/"cross-batch-audit.json").is_file():
+                        raise
+                    failure = assess(diagnostics, plan, number, seed.revision, world)
+                    data = sources.load(sources.SOURCE)
+                    districts = neighborhoods.Geography(read(neighborhoods.REFERENCE))
+                    revised = replace(plan, history, certificate, index, data, districts, catalog, surveys, *failure)
+                    repairs += 1
+                    attempt = root/"diagnostics"/f"{label}-retry-{repairs}"
+                    diagnostics.rename(attempt)
+                    atomic(attempt/"original.json", plan)
+                    atomic(attempt/"replacement.json", revised)
+                    logging.warning("Replanned %s after verified conflict: %s", label, revised["repairs"][-1])
+                    plan = revised
             receipt = certify(seed, work, build, plan, history, token)
             verify_history(plan, receipt)
             (work/"delivery").rename(destination)
         history = receipt["history"]
+        certificate = receipt["revision"]
+        atomic(root/"plan.json", plan)
         atomic(root/"latest.json", dict(directory=label, certificate=receipt["revision"],
                                         worldRevision=receipt["worldRevision"], complete=receipt["complete"]))
         # Only retire this invocation's previous bundle after the successor is durable.
@@ -163,7 +188,8 @@ def run(args):
         logging.info("Selected %d sectors across %d batches", len(plan["selected"]), len(plan["groups"]))
         if not args.plan_only:
             require(not plan["request"]["photoLimit"] or token, "Missing camera access. Use zero for estimates only.")
-            return execute(seed, plan, history, root, catalog, args.roofer, token, args.max_batches)
+            return execute(seed, plan, history, root, catalog, args.roofer, token, args.max_batches,
+                           repair_limit=args.repair_limit, certificate=args.certificate, surveys=args.survey)
 
 
 def main():
@@ -179,6 +205,7 @@ def main():
     target.add_argument("--repair", type=Path, help="Failed campaign diagnostics for a verified checkpoint")
     parser.add_argument("--count", type=int, default=4)
     parser.add_argument("--batch-size", type=int, default=12)
+    parser.add_argument("--repair-limit", type=int, choices=range(6), default=2)
     parser.add_argument("--max-batches", type=int, default=0)
     parser.add_argument("--photo-limit", type=int, default=4)
     parser.add_argument("--survey", type=Path, action="append")
