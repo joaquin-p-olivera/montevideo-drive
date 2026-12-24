@@ -16,7 +16,7 @@ scene.useRightHandedSystem = true;
 scene.clearColor = new Color4(0.57, 0.74, 0.92, 1);
 const camera = new FreeCamera('survey', Vector3.Zero(), scene);
 camera.minZ = 0.1;
-camera.maxZ = 300;
+camera.maxZ = 250;
 new HemisphericLight('sky', Vector3.Up(), scene).intensity = 0.82;
 new DirectionalLight('sun', new Vector3(0.5, -1, 0.25), scene).intensity = 0.75;
 

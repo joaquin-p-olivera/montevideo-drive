@@ -22,6 +22,11 @@ from regional_world import digest, index_of, read, require
 WEB = Path(__file__).resolve().parents[1]/"web"
 
 
+def context_tiles(sectors, sid):
+    ix, iy = index_of(sid)
+    return {key for key in sectors if max(abs(a-b) for a, b in zip(index_of(key), (ix, iy))) <= 1}
+
+
 def prepare(root, expected, sid):
     """Check the exact PE and GE slice before exposing a file to the browser."""
     index_of(sid)
@@ -50,18 +55,22 @@ def prepare(root, expected, sid):
     network = read(checked(ge["network"]))
     crossings = [c for c in network["crossings"] if sid in (c["a"][0], c["b"][0])]
     files, layers = {}, []
-    for owner in [sid]+sorted({d["tile"] for d in tile["dependencies"]}):
+    # Include the eight adjacent ground tiles even where no building crosses the seam.
+    # Global ownership keeps each mesh unique. Use distant facade detail outside the target.
+    nearby = context_tiles(sectors, sid)
+    owners = nearby | {d["tile"] for d in tile["dependencies"]}
+    for owner in [sid]+sorted(owners-{sid}):
         other = sectors[owner]
         offset = np.subtract(other["origin"], tile["origin"]).tolist()
         assets = other["assets"]
-        geometry = list(assets.values()) if owner == sid else [assets["buildings"]]
+        geometry = list(assets.values()) if owner in nearby else [assets["buildings"]]
         if other["facadeLods"]:
             geometry.append(other["facadeLods"]["near" if owner == sid else "far"])
         for asset in geometry:
             name = asset["path"]
             require(name.endswith(".glb") and manifest["files"][name] == asset["sha256"], "Wrong model")
             files[name] = checked(name)
-            layers.append(dict(path=name, offset=offset))
+            layers.append(dict(path=name, offset=offset, owner=owner))
     return tile, shapes, crossings, files, layers
 
 
@@ -135,12 +144,14 @@ def inspect_views(page, args, tile, terrain, crossings, token):
         labels = segment(corrected)
         candidates = vision.components(labels, valid)
         associate(candidates, crossings, cam, terrain, fov)
-        score = vision.metrics(corrected, rendered, valid & ~np.isin(labels, vision.EXCLUDE))
+        score = vision.compare(corrected, rendered, labels, valid)
         records.append(dict(imageId=identifier, capturedAt=meta.get("captured_at"), pose=pose,
                             candidates=candidates, comparison=score))
         logging.info("Compared %s with %d candidates, %s", identifier, len(candidates), score)
     require(records, f"No calibrated views among {len(selected)} frames. Skipped {skipped}")
-    return dict(model=vision.MODEL, modelRevision=vision.REVISION, inventoryTruncated=truncated,
+    scores = [r["comparison"] for r in records if r["comparison"]["status"] == "compared"]
+    median = {k: float(np.median([r[k] for r in scores])) for k in ("rgbMAE", "edgeF1")} if scores else None
+    return dict(compared=len(scores), median=median, model=vision.MODEL, modelRevision=vision.REVISION, inventoryTruncated=truncated,
                 selected=len(selected), skipped=skipped, frames=records,
                 detections=Counter(c["kind"] for r in records for c in r["candidates"]))
 
@@ -175,6 +186,7 @@ def run(args):
                                      args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"])
         page = browser.new_page(viewport={"width": 800, "height": 500})
         scene = browser_scene(page, files, layers, Path(tmp))
+        scene["sectors"] = sorted({layer["owner"] for layer in layers})
         report = dict(kind="regional-pilot", schemaVersion=1, inspectionOnly=True, integration=args.revision,
                       sector=args.sector, origin=tile["origin"], scene=scene, crossings=len(crossings),
                       obstacles=len(shapes["obstacles"]), cameraHeightM=survey.photos.CAM_H)

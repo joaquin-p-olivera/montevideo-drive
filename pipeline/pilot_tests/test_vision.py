@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from regional_pilot import associate
-from regional_pilot_vision import HEIGHT, WIDTH, components, metrics, rectify
+from regional_pilot import associate, context_tiles
+from regional_pilot_vision import HEIGHT, WIDTH, compare, components, metrics, rectify
 from facade_photos import Camera
 
 
@@ -43,3 +43,17 @@ class Vision(unittest.TestCase):
         self.assertLess(moved["edgeF1"], .1)
         self.assertGreater(moved["rgbMAE"], 30.)
         self.assertEqual(metrics(photo, photo, ~mask)["status"], "insufficient-support")
+
+    def test_neighboring_ground_without_building_dependencies(self):
+        keys = ["x-21_y-7", "x-21_y-6", "x-20_y-8", "x-23_y-7"]
+        self.assertEqual(context_tiles(keys, keys[0]), set(keys[:3]))
+
+    def test_by_region_ignores_vehicles_and_sky(self):
+        photo = np.zeros((80, 100, 3), dtype=np.uint8)
+        labels = np.full(photo.shape[:2], 17)
+        labels[:20] = 27
+        labels[-20:] = 55
+        render = np.where(labels[:, :, None] == 17, photo+2, photo+255)
+        score = compare(photo, render, labels, np.ones_like(labels, dtype=bool))
+        self.assertEqual(score["rgbMAE"], 2.)
+        self.assertEqual(score["regions"], {"building": {"pixels": 4000, "rgbMAE": 2.}})

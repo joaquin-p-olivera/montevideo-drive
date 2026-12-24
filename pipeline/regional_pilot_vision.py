@@ -78,3 +78,17 @@ def metrics(photo, render, valid):
     return dict(status="compared", fraction=float(mask.mean()), rgbMAE=float(diff[mask].mean()),
                 edgePrecision=precision, edgeRecall=recall,
                 edgeF1=2*precision*recall/(precision+recall) if precision+recall else 0.)
+
+
+def compare(corrected, rendered, labels, valid):
+    """Report full-view metrics and color errors on supported semantic regions."""
+    visible = valid & ~np.isin(labels, EXCLUDE)
+    score = metrics(corrected, rendered, visible)
+    error = np.abs(corrected.astype(float)-rendered)
+    regions = {}
+    for name, classes in (("road", [13]), ("sidewalk", [15]), ("building", [17]), ("vegetation", [30])):
+        region = visible & np.isin(labels, classes)
+        count = int(region.sum())
+        if count >= 256:
+            regions[name] = dict(pixels=count, rgbMAE=float(error[region].mean()))
+    return dict(score, regions=regions)
