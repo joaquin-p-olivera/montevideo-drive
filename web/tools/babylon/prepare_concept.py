@@ -99,9 +99,9 @@ def bake(source):
     return groups
 
 
-def export(groups):
+def export(groups, credit='Darmstadt Graphics Group GmbH, 2024. CC BY 4.0'):
     data = bytearray()
-    doc = dict(asset={'version': '2.0', 'copyright': 'Darmstadt Graphics Group GmbH, 2024. CC BY 4.0'},
+    doc = dict(asset={'version': '2.0', 'copyright': credit},
                nodes=[], meshes=[], accessors=[], bufferViews=[], scene=0, scenes=[{'nodes': list(range(len(groups)))}])
 
     def add(a, dtype, component):
