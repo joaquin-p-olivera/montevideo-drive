@@ -19,6 +19,7 @@ from regional_reconstruction_fit import fit
 from regional_reconstruction_gate import verdict
 from regional_reconstruction_mesh import facades, street
 from regional_reconstruction_shell import cut_shell
+import regional_reconstruction_surface as surface
 from regional_world import digest, encoded, read, require
 
 
@@ -92,6 +93,7 @@ def stage(work, tile, files, layers, walls, frames, photos, landmarks):
         files[path.name] = path
         layers.append(dict(path=path.name, owner=tile["id"], offset=[0, 0, 0], variant=variant))
 
+    road, walk = surface.surfaces(files[tile["assets"]["streets"]["path"]])
     for item in landmarks:
         # Prefer long tracks. Pairs must also pass stricter image-space limits.
         if (item["owner"] != tile["id"] or item["rmsPx"] > 4 or
@@ -101,6 +103,7 @@ def stage(work, tile, files, layers, walls, frames, photos, landmarks):
         if len(edits) >= 8:
             held.append(item["id"])
             continue
+        item = dict(item, surface=surface.check(item, tile["origin"], road, walk))
         key = item["id"]
         layer(key, street(item, tile["origin"], frames), key)
         edits.append(item)

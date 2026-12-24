@@ -76,3 +76,15 @@ certified building geometry and simulation shapes are unchanged.
 Project window samples in the same along-wall orientation as the mesh.
 Preserve existing near overrides and special fittings. Store successful width
 changes as near-only rectangles after checking fixture clearance.
+
+## Street placement checks
+
+A favorable image comparison alone cannot approve street geometry. Check
+the original street triangles in the target sector. Require opposing sidewalks
+for a crossing, a ramp center within 45 cm of both surfaces with its downhill
+end on the street, and a supported sidewalk footprint for sign and signal
+posts. A post at a curb may move up to 16 cm toward the sidewalk. Record
+the adjustment and surface distances. Unsupported proposals are rendered
+for diagnosis and marked surface-mismatch. Missing neighbor coverage can
+also prevent approval near a sector boundary. These tests do not establish
+legal right of way, sign content, or an accessible route.

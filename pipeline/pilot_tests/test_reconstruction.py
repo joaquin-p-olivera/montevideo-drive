@@ -97,3 +97,29 @@ class Reconstruction(unittest.TestCase):
         entry = dict(rectM=[1, 1, 2, 2], nearRectM=[1.5, 1, 2.2, 2])
         rect = local_rect(dict(reverseAlong=True, sizeM=[8, 4]), entry)
         self.assertAlmostEqual(rect[0], 4.3)
+
+    def test_reject_improving_ramp_in_the_middle_of_a_road(self):
+        from shapely import box
+        from regional_reconstruction_surface import check
+        road, walk = box(-10, -10, 10, 0), box(-10, 0, 10, 3)
+        ramp = dict(kind="curb-ramp", position=[0, -6.31, 0], support=["1/0", "2/0"])
+        ramp["surface"] = check(ramp, [0, 0], road, walk)
+        self.assertAlmostEqual(ramp["surface"]["sidewalkDistanceM"], 6.31)
+        decision = verdict(ramp, self.photos, self.photos, self.before, self.after)
+        self.assertEqual(decision["decision"], "surface-mismatch")
+        ramp["position"] = [0, 0, 0]
+        self.assertTrue(check(ramp, [0, 0], road, walk)["compatible"])
+
+    def test_posts_and_crossings_require_compatible_surfaces(self):
+        from shapely import box
+        from regional_reconstruction_surface import check
+        road = box(-10, -3, 10, 3)
+        walk = box(-10, 3, 10, 6).union(box(-10, -6, 10, -3))
+        for kind in ("sign", "signal"):
+            post = dict(kind=kind, position=[0, 0, 2])
+            self.assertFalse(check(post, [0, 0], road, walk)["compatible"])
+            post["position"] = [0, 3.004, 2]
+            self.assertGreater(check(post, [0, 0], road, walk)["postOffsetXY"][1], .05)
+        crossing = dict(kind="crossing", position=[0, 0, 0])
+        self.assertTrue(check(crossing, [0, 0], road, walk)["compatible"])
+        self.assertFalse(check(crossing, [0, 0], road, box(-10, 3, 10, 6))["compatible"])

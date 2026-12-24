@@ -25,7 +25,9 @@ def verdict(edit, frames, photos, before, after):
     if edit["kind"] != "facade":
         validation = {s.split("/")[0] for s in edit["support"]}
     checked = [r for r in comparisons if r["imageId"] in validation]
-    if len(checked) < (1 if edit["kind"] == "facade" else 2):
+    if edit["kind"] != "facade" and not edit["surface"]["compatible"]:
+        reason = "surface-mismatch"
+    elif len(checked) < (1 if edit["kind"] == "facade" else 2):
         reason = "insufficient-independent-support"
     elif any(r["localAfter"] > r["localBefore"]+1 or
              r["after"]["edgeF1"] < r["before"]["edgeF1"]-.002 for r in comparisons):
