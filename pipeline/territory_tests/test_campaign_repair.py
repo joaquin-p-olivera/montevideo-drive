@@ -78,3 +78,16 @@ class RestoredCoverage(unittest.TestCase):
         world["tiles"][1].update(id="x3_y0", index=[3, 0])
         with self.assertRaisesRegex(ValueError, "Disconnected"):
             coverage(world, {"x3_y0"})
+
+    def test_only_owners_with_zero_indexed_fronts_can_skip_both_meshes(self):
+        from regional_campaign_check import check_facades
+
+        index = dict(tiles=[dict(id="a", fronts=0), dict(id="b", fronts=1)])
+        tiles = [dict(id="a", walls=[], lods={}), dict(id="b", walls=[{}], lods=dict(near={}, far={}))]
+        self.assertEqual(check_facades(tiles, index, {"a", "b"}), ["a"])
+        tiles[1]["lods"].clear()
+        with self.assertRaisesRegex(ValueError, "geometry in b"):
+            check_facades(tiles, index, {"a", "b"})
+        tiles[1]["walls"].clear()
+        with self.assertRaisesRegex(ValueError, "geometry in b"):
+            check_facades(tiles, index, {"a", "b"})

@@ -32,6 +32,18 @@ def coverage(world, added):
                 added=totals([t for t in tiles if t["id"] in added]))
 
 
+def check_facades(tiles, index, added):
+    expected = {t["id"]: t["fronts"] for t in index["tiles"] if t["id"] in added}
+    require(len(tiles) == len(added) and {t["id"] for t in tiles} == expected.keys() == added,
+            "Facade owners differ")
+    for tile in tiles:
+        count = expected[tile["id"]]
+        # The exporter writes no GLB for an owner with zero indexed street fronts.
+        require(len(tile["walls"]) == count and set(tile["lods"]) == ({"near", "far"} if count else set()),
+                f"Missing or unexpected facade geometry in {tile['id']}")
+    return sorted(sid for sid, count in expected.items() if not count)
+
+
 def inspect(bundle, certificate, out):
     out.mkdir(parents=True)
     with tempfile.TemporaryDirectory(dir=out) as tmp:
@@ -41,10 +53,10 @@ def inspect(bundle, certificate, out):
         report = coverage(world, added)
         ge, pe = read(bundle/"ge.json"), read(bundle/"pe.json")
         preview = read(bundle/"preview/facades.json")
-        require(not added.intersection(ge["missingSectors"]) and preview["revision"] == pe["facadeRevision"]
-                and {t["id"] for t in preview["tiles"]} == added
-                and all(set(t["lods"]) == {"near", "far"} for t in preview["tiles"]),
+        require(not added.intersection(ge["missingSectors"]) and preview["revision"] == pe["facadeRevision"],
                 "Incomplete inspection coverage")
+        index = read(seed.index)
+        report["withoutStreetFronts"] = check_facades(preview["tiles"], index, added)
         counts = Counter()
         for tile in pe["tiles"]:
             counts.update(tile["propsByKind"])
@@ -58,7 +70,7 @@ def inspect(bundle, certificate, out):
                       propsByKind=counts, photos=stats(evidence), surveyedSectors=len(evidence),
                       facades=preview["stats"], navigation=ge["stats"], repairs=plan.get("repairs", []),
                       routePeakBytes=max(p["browserRoute"]["residentAndReservedBytes"]["maximum"] for p in proofs),
-                      batches=[p["totalTiles"] for p in proofs], fronts=read(seed.index)["totals"])
+                      batches=[p["totalTiles"] for p in proofs], fronts=index["totals"])
         atomic(out/"summary.json", report)
         atomic(out/"certificate.json", receipt)
         logging.info("Verified %d connected sectors for %s", report["sectors"], seed.revision)
