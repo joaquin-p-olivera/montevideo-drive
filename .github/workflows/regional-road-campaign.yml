@@ -4,6 +4,7 @@ on:
     paths:
       - pipeline/regional_road_*.py
       - pipeline/regional_pilot*.py
+      - pipeline/regional_reconstruction*.py
       - pipeline/pilot_tests/**
       - web/src/regional-pilot.mjs
       - pipeline/road_survey_tests/**
@@ -36,7 +37,7 @@ on:
       seed_run:
         description: Regional street plan run. Leave empty to unpack the bundled campaign without new collection
       resume_run:
-        description: Previous regional road campaign run with checkpoints from that seed
+        description: Prior campaign run or triangulated inspection run when pilot_revision is supplied
       sign_run:
         description: Optional street plan run with independent Mapillary sign detections
       world_run:
@@ -256,6 +257,13 @@ jobs:
           name: regional-integration
           path: data/integration
           github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.resume_run != ''
+        with:
+          run-id: ${{ inputs.resume_run }}
+          name: regional-babylon-inspection
+          path: data/evidence
+          github-token: ${{ github.token }}
       - name: Prepare the pinned CPU segmentation model
         if: github.event_name == 'workflow_dispatch' && inputs.photo_limit != '0'
         run: |
@@ -274,15 +282,31 @@ jobs:
           FRAMES: ${{ inputs.photo_limit }}
           MAPILLARY_ACCESS_TOKEN: ${{ inputs.photo_limit != '0' && secrets.MAPILLARY_ACCESS_TOKEN || '' }}
         run: |
-          CHROMIUM_PATH=$(command -v google-chrome) python pipeline/regional_pilot.py \
+          export CHROMIUM_PATH
+          CHROMIUM_PATH=$(command -v google-chrome)
+          if [[ -d data/evidence ]]; then
+            python pipeline/regional_reconstruction.py --evidence data/evidence/report.json \
+              --root data/integration --revision "$REVISION" --sector "$SECTOR" --frames "$FRAMES" \
+              --model data/model --out data/reconstruction
+            jq -r '"## Reconstruction review", .sector, (.decisions[] | [.kind,.id,.decision] | @tsv)' data/reconstruction/report.json >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python pipeline/regional_pilot.py \
             --root data/integration --revision "$REVISION" --sector "$SECTOR" --frames "$FRAMES" \
             --model data/model --out data/review
           jq -r '"## Babylon inspection", .sector, (.scene|tostring), (.detections|tostring), (.frames[].comparison|tostring)' data/review/report.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.resume_run == ''
         with:
           name: regional-babylon-inspection
           path: |
             data/review/report.json
             data/review/*.png
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.resume_run != ''
+        with:
+          name: regional-reconstruction
+          path: data/reconstruction/
           if-no-files-found: error

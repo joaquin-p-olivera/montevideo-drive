@@ -1,0 +1,82 @@
+import unittest
+from copy import deepcopy
+from unittest.mock import patch
+from pathlib import Path
+import tempfile
+
+import numpy as np
+
+from regional_campaign import seal
+from regional_reconstruction import evaluate, validated
+from regional_reconstruction_fit import proposal
+from regional_reconstruction_gate import verdict
+from regional_reconstruction_mesh import street
+from regional_world import glb_json
+from regional_pilot_vision import REVISION
+
+
+class Reconstruction(unittest.TestCase):
+    def setUp(self):
+        self.photo = np.zeros((80, 100, 3), np.uint8)
+        self.photo[:, 40:] = 180
+        mask = np.ones(self.photo.shape[:2], bool)
+        self.photos = {k: (self.photo, mask, mask) for k in ("1", "2")}
+        self.before = {k: self.photo+24 for k in self.photos}
+        self.after = {k: self.photo for k in self.photos}
+        self.edit = dict(kind="facade", id="w", fitImage="1", validationImages=["2"])
+
+    def test_projected_improvement_needs_a_second_camera(self):
+        def decide(after):
+            return verdict(self.edit, self.photos, self.photos, self.before, after)["decision"]
+        self.assertEqual(decide(self.after), "accepted")
+        self.assertEqual(decide({"1": self.photo, "2": self.before["2"]}), "insufficient-independent-support")
+        self.assertEqual(decide({"1": self.photo+28, "2": self.photo}), "view-regression")
+
+    def test_rejected_variant_cannot_contaminate_next_evaluation(self):
+        calls = []
+
+        def render(page, frames, enabled):
+            calls.append(set(enabled))
+            return self.after if "w" in enabled else self.before
+        with tempfile.TemporaryDirectory() as tmp, patch("regional_reconstruction.capture", render):
+            root = Path(tmp)
+            for key in ("w", "b"):
+                (root/(key+".glb")).write_bytes(b"fixture")
+            decisions = evaluate(None, root, root, self.photos, self.photos,
+                                 [dict(self.edit, id="b"), self.edit], {"base-b", "base-w"})
+            self.assertEqual(calls[-1], {"base-b", "w"})
+            self.assertEqual(decisions[-1]["decision"], "accepted")
+            self.assertTrue((root/"rejected/b.glb").exists())
+            self.assertTrue((root/"accepted/w.glb").exists())
+
+    def test_generate_all_four_neutral_models(self):
+        frames = {"1": dict(pose=dict(position=[5, 2, 1])), "2": dict(pose=dict(position=[3, 2, 1]))}
+        for kind in ("sign", "signal", "crossing", "curb-ramp"):
+            item = dict(id="x", kind=kind, position=[4, 8, 4], groundZ=1, spanM=.8, support=["1/0", "2/0"])
+            doc = glb_json(street(item, [0, 0, 0], frames))
+            self.assertTrue(doc["meshes"][0]["primitives"])
+            self.assertGreater(doc["accessors"][0]["count"], 3)
+
+    def test_color_material_and_bounded_width_are_reversible(self):
+        wall = dict(wallId="w", material="plaster", tintSRGB=[.6]*3, sizeM=[5, 4],
+                    openings=[dict(rectM=[1, 1, 1, 1])])
+        original = deepcopy(wall)
+        samples = [("1", (200, np.array([.6, .3, .2]), {0: 1.1})), ("2", (170, None, {}))]
+        edit, result = proposal(wall, samples)
+        self.assertEqual(wall, original)
+        self.assertEqual(edit["material"], "brick")
+        self.assertNotEqual(wall["tintSRGB"], result["tintSRGB"])
+        self.assertEqual(result["openings"][0]["rectM"], [.95, 1, 1.1, 1])
+
+    def test_reject_stale_or_mismatched_evidence(self):
+        tile = dict(id="x0_y0", origin=[0, 0, 0])
+        report = seal(dict(kind="regional-pilot", inspectionOnly=True, integration="abc",
+                           sector=tile["id"], origin=tile["origin"], modelRevision=REVISION,
+                           location=dict(crs="EPSG:5382", landmarks=[]),
+                           frames=[dict(imageId="1", rectifiedHash="fixture")]))
+        self.assertEqual(list(validated(report, "abc", tile, 1)), ["1"])
+        with self.assertRaisesRegex(ValueError, "Mismatched"):
+            validated(report, "def", tile, 1)
+        report["frames"][0]["imageId"] = "2"
+        with self.assertRaisesRegex(ValueError, "Mismatched"):
+            validated(report, "abc", tile, 1)
