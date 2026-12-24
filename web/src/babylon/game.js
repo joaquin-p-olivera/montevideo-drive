@@ -29,7 +29,9 @@ export async function startGame(webgl = false) {
   const test = params.has('test');
   const { settings, session } = gameSession(params);
   settings.webgl = webgl;
-  settings.districtStudy = params.get('rivera') === 'district';
+  settings.streetStudy = params.get('rivera') === 'street';
+  settings.districtStudy =
+    settings.streetStudy || params.get('rivera') === 'district' || (test && params.get('pair') === 'street');
   settings.riveraBlock =
     settings.districtStudy || params.get('rivera') === 'block' || (test && params.get('pair') === 'district');
   settings.frontage = settings.riveraBlock || params.get('frontage') === '1';
