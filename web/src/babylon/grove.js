@@ -1,3 +1,4 @@
+import { lowerCrown } from './street-grove.js';
 import { Color3, Mesh, PBRMaterial, VertexData } from '@babylonjs/core';
 import { Vector3 } from '@babylonjs/core';
 import { palmInstances } from '../palm-instances.js';
@@ -5,7 +6,7 @@ import { palmInstances } from '../palm-instances.js';
 // Extend the low bifurcations in props.trunkGeometry to the outer sprays:
 // one shared tapered mesh for the entire set of near stems. Positions are
 // in the trunk's anisotropic space (typical scale 2.2 x 10 x 2.2 m).
-function shoots(data, district) {
+function shoots(data, district, street) {
   const point = (a, r, h) => new Vector3(Math.cos(a) * r, h, Math.sin(a) * r);
   function twig(start, end, r) {
     const dir = end.subtract(start).normalize();
@@ -23,6 +24,13 @@ function shoots(data, district) {
       }
       const j = first + 2 * i;
       if (i < 4) data.indices.push(j, j + 2, j + 1, j + 1, j + 2, j + 3);
+    }
+  }
+  if (street) {
+    // Radial buttresses rise from below grade into the first trunk ring.
+    for (let root = 0; root < 7; root++) {
+      const az = root * 2.4;
+      twig(point(az, 0.035, 0.115), point(az, 0.18 + 0.05 * Math.sin(root), 0.006), 0.045);
     }
   }
   for (let arm = 0; arm < 5; arm++) {
@@ -177,7 +185,7 @@ function palmLod(data) {
   }
 }
 
-export function plantData(source, near, study = false, district = false) {
+export function plantData(source, near, study = false, district = false, street = false) {
   const geo = source.geometry;
   const { position, normal, uv, color, spray } = geo.attributes;
   const data = new VertexData();
@@ -192,8 +200,11 @@ export function plantData(source, near, study = false, district = false) {
     data.colors = [];
     for (let i = 0; i < position.count; i++) data.colors.push(color.getX(i), color.getY(i), color.getZ(i), 1);
   }
-  if (source.name === 'tree-trunks' && near) shoots(data, district);
-  if (spray) foliage(data, spray, near, study, district);
+  if (source.name === 'tree-trunks' && near) shoots(data, district, street);
+  if (spray) {
+    foliage(data, spray, near, study, district);
+    if (street) lowerCrown(data, near);
+  }
   for (const field of ['positions', 'normals', 'uvs', 'colors']) {
     if (data[field]) data[field] = Float32Array.from(data[field]);
   }
@@ -300,7 +311,7 @@ export function lightCrown({ positions, normals, colors }) {
     colors[i + 2] *= 1.23 - 0.38 * sky;
   }
 }
-function batch(scene, source, texture, near, phase, study, block, district) {
+function batch(scene, source, texture, near, phase, study, block, district, street) {
   // Both tree prototypes use the same boundary. Only change the local LOD
   // descriptor, keeping the source used for the lighting field intact.
   const lod = source.userData.instanceLOD;
@@ -311,7 +322,7 @@ function batch(scene, source, texture, near, phase, study, block, district) {
   }
   const leaves = source.name.endsWith('crowns');
   const palm = source.name === 'palm-crowns';
-  const data = plantData(source, near, study, district);
+  const data = plantData(source, near, study, district, street);
   if (block && leaves && !palm) lightCrown(data);
   const mesh = new Mesh(source.name || 'palm-skirt', scene);
   data.applyToMesh(mesh, leaves && near);
@@ -389,7 +400,8 @@ export function grove(scene, pilot, texture) {
         batches.length * 2.4,
         pilot.riveraTrial,
         pilot.riveraBlock,
-        pilot.districtStudy
+        pilot.districtStudy,
+        pilot.streetStudy
       )
     );
   for (const src of pilot.instances) {
