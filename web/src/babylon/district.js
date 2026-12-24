@@ -383,7 +383,12 @@ export function survey(parts, add, enhanced, pilot) {
       tint.b = rgb ? rgb.getZ(i) : base.b;
       const finish = g.attributes.finishData?.getX(i);
       if (panel) {
-        add(panelUV(panel, m, i, g.attributes.uv) ?? category, shelterTint(panel, m, i), m, tint);
+        add(
+          panelUV(panel, m, i, g.attributes.uv) ?? category,
+          shelterTint(panel, m, i, pilot.districtStudy),
+          m,
+          tint
+        );
         continue;
       }
       if (pilot?.integral && g.attributes.roomLight) {

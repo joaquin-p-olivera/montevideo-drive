@@ -63,6 +63,7 @@ export function exposure(scene, materials, pilot) {
         road: wall ? mineral : road,
         wall,
         traffic,
+        district: pilot.districtStudy && !!city.horizonBytes,
         block: traffic || kind === 'curb' || kind === 'sidewalk' ? block : null,
       });
   }
@@ -226,6 +227,25 @@ class Exposure extends CityMaterial {
  finalDiffuse *= curbRed;
  #ifdef REFLECTION
  finalIrradiance *= curbRed;
+ #endif
+ `
+     : ''
+ }
+ ${
+   this.field?.district
+     ? `
+ // Resolve the baked one-metre horizon in the direction the surface
+ // actually faces. The difference between the low and upper layers
+ // isolates nearby screens from tall obstacles across the street.
+ let escape: vec2f =geometricNormalW.xz*urbanGrid.xy*urbanGrid.z;
+ let opening: vec3f =textureSampleLevel(skyAccess,skyAccessSampler,urbanUV+escape*3.4,0.).rgb;
+ let enclosure: f32 =smoothstep(.07,.74,mix(cover,opening.r,.26))*(1.-smoothstep(6.,26.,elevation));
+ let ledge: f32 =max(0.,obstruction.r-opening.g)*(1.-smoothstep(.2,4.,elevation));
+ let diffuseAccess: f32 =1.-.20*enclosure-.21*ledge-.12*contact;
+ finalDiffuse*=diffuseAccess;
+ #ifdef REFLECTION
+ // Warm first-bounce tint in the indirect term only.
+ finalIrradiance*=vec3f(diffuseAccess)+vec3f(.135,.077,.027)*enclosure;
  #endif
  `
      : ''

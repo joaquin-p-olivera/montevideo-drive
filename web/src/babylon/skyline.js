@@ -166,6 +166,18 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       scene.fogColor.r += 0.105 * day;
       scene.fogColor.g += 0.052 * day;
     }
+    if (pilot.districtStudy && !storm && !cloudy) {
+      // Shift depth cues into the middle distance. Preserve the night response.
+      scene.fogDensity *= 1 + 0.24 * day;
+      scene.fogColor.r -= 0.076 * day;
+      scene.fogColor.b += 0.043 * day;
+      if (style.graded) {
+        image.colorCurves.highlightsExposure -= 7 * day;
+        image.colorCurves.shadowsExposure += 8 * day;
+        image.colorCurves.globalSaturation -= 6 * day;
+        image.exposure = baseExposure *= 1.0 + 0.045 * day;
+      }
+    }
     light.direction.set(...sun.direction);
     const center = pilot.rig.focus;
     light.direction.scaleToRef(-105, light.position);
