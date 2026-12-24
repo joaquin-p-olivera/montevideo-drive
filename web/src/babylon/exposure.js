@@ -1,10 +1,10 @@
-import { blockSurface, blockWear } from './block-surface.js';
 import { mineralWash } from './mineral.js';
 import { CityMaterial } from './city-material.js';
 import { RawTexture, Texture, Constants } from '@babylonjs/core';
 import { contactField, stampContacts } from '../contact-field.mjs';
 import { roadField } from '../road-field.mjs';
 import { wallKinds } from './wall-bounce.js';
+import { blockSurface, blockWear } from './block-surface.js';
 
 // The surveyed sky field starts in the north. Contact and tire masks start
 // in the south. Leave both in their native orientation and flip V once.
