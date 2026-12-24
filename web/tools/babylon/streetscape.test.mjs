@@ -1,3 +1,7 @@
+import { groundGrid } from '../../src/babylon/terrain.js';
+import { retailPaving, bedPaving } from '../../src/babylon/fronts.js';
+import { shopRecesses, shopType } from '../../src/babylon/facade-shops.js';
+import { triangles } from '../../src/babylon/surface-data.js';
 import * as Geo from '../../src/geometry/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -142,4 +146,95 @@ test('facade courses keep their metric size and distinct relief through a sheare
     assert.ok(new Set(albedo.data).size > 2);
     assert.ok(new Set(normal.data).size > 3);
   }
+});
+
+test('Rivera study opens only eight surveyed bays and reuses the grade under the canopy', (t) => {
+  canvas(t);
+  const sample = decodeCity(JSON.parse(file('city.json')), file('city.b64.txt'));
+  const terrain = new Ground(sample);
+  const details = solanoDetails(sample, terrain, undefined, undefined, true);
+  flattenSetbacks(sample, terrain);
+  gradeVerge(details, terrain);
+  const openings = details.find((m) => m.userData.shopOpenings).userData.shopOpenings;
+  const rooms = openings.filter((o) => o.recessed);
+  assert.equal(rooms.length, 8);
+  assert.deepEqual(rooms.map(shopType).filter(Boolean).sort(), ['express', 'grido']);
+  assert.equal(new Set(rooms.map((o) => o.angle)).size, 2);
+  assert.ok(openings.some((o) => shopType(o) === 'pharmacy' && !o.recessed));
+  let faces = 0;
+  shopRecesses((kind, color, ...points) => {
+    if (kind !== 'retail-room') return;
+    assert.ok(points.flat().every(Number.isFinite));
+    assert.ok([color.r, color.g, color.b].every(Number.isFinite));
+    faces++;
+  }, details);
+  assert.ok(faces > 0 && faces < 5000);
+
+  const { sidewalk_pos: p, sidewalk_idx: index } = sample.arrays;
+  const xyz = Array.from(p, (v, i) => (i % 3 === 1 ? p[i + 1] : i % 3 === 2 ? -p[i - 1] : v));
+  const part = triangles(xyz, index);
+  let paving;
+  retailPaving(part, (kind, g) => {
+    assert.equal(kind, 'retail-paving');
+    paving = g;
+  });
+  assert.ok(paving.index.count > 300);
+  assert.equal(part.index.count + paving.index.count, index.length);
+  const original = new Set();
+  for (let i = 0; i < xyz.length; i += 3) {
+    if (xyz[i] > -116 && xyz[i] < -88) original.add(xyz.slice(i, i + 3).join());
+  }
+  const after = paving.attributes.position.array;
+  for (let i = 0; i < after.length; i += 3) assert.ok(original.has(after.slice(i, i + 3).join()));
+  retailPaving(part, () => assert.fail('duplicate retail pavement'));
+
+  const { nx, ny, cell, sink } = sample.grid;
+  const grid = groundGrid(
+    (nx - 1) * cell,
+    (ny - 1) * cell,
+    nx,
+    ny,
+    (i) => terrain.height[i] - (terrain.flags[i] & 1 ? sink : 0) - 0.015
+  );
+  const heights = terrain.height.slice();
+  const data = grid.attributes.position.array;
+  const before = data.slice();
+  bedPaving(grid, sample.grid, paving);
+  const lowered = data.map((v, i) => before[i] - v).filter((v) => v !== 0);
+  assert.ok(lowered.length > 0 && lowered.length < 40);
+  assert.ok(lowered.every((v) => v > 0 && v < 0.09));
+  assert.deepEqual(terrain.height, heights);
+  const once = data.slice();
+  bedPaving(grid, sample.grid, paving);
+  assert.ok(data.every((v, i) => Math.abs(v - once[i]) < 0.00001));
+});
+
+test('Whole-block detailing keeps the surveyed anchors, rooms and street network', (t) => {
+  canvas(t);
+  function read(block) {
+    const sample = decodeCity(JSON.parse(file('city.json')), file('city.b64.txt'));
+    const details = solanoDetails(sample, new Ground(sample), undefined, undefined, true, block);
+    let points = 0;
+    for (const mesh of details) {
+      const p = mesh.geometry?.attributes.position;
+      if (!p) continue;
+      assert.ok(p.array.every(Number.isFinite));
+      points += p.array.length / 3;
+    }
+    return {
+      points,
+      anchors: details.find((m) => m.userData.solanoAnchors).userData.solanoAnchors,
+      rooms: details.find((m) => m.userData.shopOpenings).userData.shopOpenings.filter((o) => o.recessed)
+        .length,
+      streets: sample.arrays.road_pos,
+    };
+  }
+  const a = read(false),
+    b = read(true);
+  assert.ok(b.points > a.points);
+  assert.ok(b.anchors.includes(879));
+  assert.deepEqual(b.anchors, [...a.anchors, 879]);
+  assert.equal(b.rooms, 8);
+  assert.ok(b.streets.length);
+  assert.deepEqual(b.streets, a.streets);
 });

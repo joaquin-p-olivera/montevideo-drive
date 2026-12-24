@@ -18,7 +18,7 @@ export const moreReturn = [
   [864, 151.23, -13.37, 160.37, -15.56],
 ];
 
-export function cornerBalconies(building, point, extend = false) {
+export function cornerBalconies(building, point, extend = false, block = false) {
   const [base, , , , , , , , , floor, groundFloor] = building;
   const curve = new Geo.Path(plan.map(([s, t]) => new Geo.Point(s, t, 0)));
   const path = curve.getSpacedPoints(26);
@@ -108,6 +108,12 @@ export function cornerBalconies(building, point, extend = false) {
     frame(Geo.box(0.048, 1.02, 0.048).translate(p.x, 0.55, -p.y));
     if (!i) return;
     const prev = edge[i - 1];
+    if (block) {
+      // Recessed underside reveal and edge drip run parallel to each curved chord.
+      beam(prev, p, -0.088, 0.044, 0.075, 0x424342);
+      beam(prev, p, -0.178, 0.052, 0.102, 0xb5afa6);
+      if (i % 2 === 0) frame(Geo.box(0.087, 0.112, 0.093).translate(p.x, 0.133, -p.y), 0x434341);
+    }
     beam(prev, p, 0.04, 0.062, 0.075);
     beam(prev, p, 0.79, 0.027, 0.04);
     beam(prev, p, 1, 0.052, 0.078, i > 16 ? 0x8e9498 : 0x24252b);

@@ -31,6 +31,10 @@ export async function driveReview(
     await engine.present();
     const initial = snapshot(sim, settings);
     const peak = { residentSectorBytes: initial.residentSectorBytes, jsHeapBytes: initial.jsHeapBytes };
+    if (settings.districtStudy) {
+      if (!initial.districtReady) throw Error('Incomplete district assets');
+      for (const key of ['districtWalkers', 'districtSedans', 'districtVans']) peak[key] = initial[key];
+    }
     run = recording(engine, cap, Infinity);
     let timing;
     for (let tick = 0; tick <= ticks; tick += stride) {
@@ -65,40 +69,124 @@ export async function driveReview(
   }
 }
 
+// A fresh navigation between runs releases the previous scene and GPU
+// resources. The only handoff is one tab-local report, consumed once.
+const handoff = 'montevideo.rivera.comparison.v1';
+
+export function compareRoutes(first, second) {
+  const district = !!(first.initial.graphics.districtStudy || second.initial.graphics.districtStudy);
+  const flag = district ? 'districtStudy' : 'riveraTrial';
+  if (first.initial.graphics[flag] === second.initial.graphics[flag])
+    throw Error('Expected both visual profiles');
+  const [baseline, studio] = first.initial.graphics[flag] ? [second, first] : [first, second];
+  const reference = baseline.initial;
+  const block = !!studio.initial.graphics.riveraBlock;
+  for (const run of [baseline, studio]) {
+    if (run.ticks !== 520 || run.route !== 'rivera') throw Error('Incomplete Rivera route');
+    for (const frame of [run.initial, run.final]) {
+      if (
+        frame.graphics[flag] !== (run === studio) ||
+        (district && !(frame.graphics.riveraTrial && frame.graphics.riveraBlock && frame.graphics.frontage))
+      )
+        throw Error('Expected both visual profiles');
+      if (district && run === studio && !frame.districtReady) throw Error('Incomplete district assets');
+      for (const key of ['cap', 'width', 'height', 'level', 'webgpu', 'cars', 'people']) {
+        if (frame[key] !== reference[key]) throw Error('Mismatched route parameter ' + key);
+      }
+      if (
+        block &&
+        !district &&
+        (frame.graphics.riveraBlock !== (run === studio) || frame.graphics.frontage !== (run === studio))
+      )
+        throw Error('Incomplete block profile');
+      for (const key of Object.keys(reference.graphics)) {
+        if (district && key === flag) continue;
+        if (block && ['frontage', 'riveraBlock'].includes(key)) continue;
+        if (key !== 'riveraTrial' && frame.graphics[key] !== reference.graphics[key])
+          throw Error('Mismatched effect ' + key);
+      }
+    }
+  }
+  return {
+    version: 1,
+    ...(district ? { profiles: ['block', 'district'] } : {}),
+    first: first === baseline ? 'baseline' : 'studio',
+    baseline,
+    studio,
+  };
+}
+
+function describe(report) {
+  return report.fps.toFixed(1) + ' FPS · p95 ' + report.frameMs.p95.toFixed(1) + ' ms';
+}
+
 export function reviewButton(sim, settings) {
   const button = document.getElementById('start');
   const status = document.getElementById('status');
   const loading = document.getElementById('loading');
   const download = document.getElementById('download');
-  button.textContent = 'Medir recorrido';
+  const url = new URL(location.href);
+  const block = settings.riveraBlock || url.searchParams.get('pair') === 'block';
+  const district = settings.districtStudy || url.searchParams.get('pair') === 'district';
+  const paired = ['1', 'block', 'district'].includes(url.searchParams.get('pair'));
+  if (block && paired) url.searchParams.set('pair', district ? 'district' : 'block');
+  const next = paired && url.searchParams.has('resumePair');
+  url.searchParams.delete('resumePair');
+  if (next) history.replaceState(null, '', url);
+  button.textContent = paired ? 'Comparar las dos versiones' : 'Medir recorrido';
   status.textContent = 'Rivera · Recorrido automático · Mantené esta pestaña visible';
   button.after(download);
-  button.onclick = async () => {
+  if (paired) {
+    download.style.color = '#99eedc';
+    download.style.marginLeft = '1rem';
+    status.textContent =
+      'Rivera · Dos pasadas automáticas con una recarga. Mantené la pestaña visible y sin redimensionar.';
+  }
+  async function run(resuming) {
     if (download.href) URL.revokeObjectURL(download.href);
     download.hidden = true;
     button.disabled = true;
     loading.style.display = 'none';
     try {
-      const report = await driveReview(sim, settings);
+      let prior;
+      if (paired) {
+        if (resuming) prior = JSON.parse(sessionStorage.getItem(handoff));
+        sessionStorage.removeItem(handoff);
+        if (resuming && !prior) throw Error('Missing comparison baseline');
+      }
+      const current = await driveReview(sim, settings);
+      if (paired && !resuming) {
+        sessionStorage.setItem(handoff, JSON.stringify(current));
+        if (district) url.searchParams.set('rivera', settings.districtStudy ? 'block' : 'district');
+        else if (settings.riveraTrial) url.searchParams.delete('rivera');
+        else url.searchParams.set('rivera', block ? 'block' : 'studio');
+        if (block) url.searchParams.delete('frontage');
+        url.searchParams.set('resumePair', '1');
+        status.textContent = 'Primera pasada lista. Cargando la otra versión…';
+        location.replace(url);
+        return;
+      }
+      const report = paired ? compareRoutes(prior, current) : current;
       const data = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
       download.href = URL.createObjectURL(data);
-      download.download = 'buceo-rivera.json';
+      download.download = paired ? 'rivera-comparacion.json' : 'buceo-rivera.json';
       download.hidden = false;
-      status.textContent =
-        report.fps.toFixed(1) +
-        ' FPS · p95 ' +
-        report.frameMs.p95.toFixed(1) +
-        ' ms · ' +
-        report.final.width +
-        ' × ' +
-        report.final.height;
+      const result = paired
+        ? (district ? 'Cuadra · ' : 'Base · ') +
+          describe(report.baseline) +
+          (district ? ' / Barrio · ' : block ? ' / Cuadra · ' : ' / Studio · ') +
+          describe(report.studio)
+        : describe(current);
+      status.textContent = result + ' · ' + current.final.width + ' × ' + current.final.height;
     } catch (error) {
       status.textContent = 'Medición interrumpida. Mantené la pestaña visible y sin redimensionar.';
       console.warn(error);
     } finally {
       loading.style.display = '';
       button.disabled = false;
-      button.textContent = 'Repetir recorrido';
+      button.textContent = paired ? 'Repetir comparación' : 'Repetir recorrido';
     }
-  };
+  }
+  button.onclick = () => run(false);
+  if (next) void run(true);
 }

@@ -1,0 +1,2352 @@
+{
+  "static": [
+    {
+      "name": "noon",
+      "tick": 72,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -109.4066254656336,
+        "y": 190.17828768751255,
+        "z": 14.775757860565886,
+        "heading": 0.559,
+        "speed": 7.800000000000003,
+        "steer": 0,
+        "pitch": -0.03891975154176473,
+        "roll": -0.013381655485515287,
+        "distance": 4.745000000000018,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.016249954713627383,
+        "bodyRoll": 0,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        17.822999131944446,
+        16.081184895833335,
+        14.358579764660494
+      ],
+      "before": {
+        "indices": 4779837,
+        "meshCount": 1252,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 92158460
+      },
+      "after": {
+        "indices": 6052092,
+        "meshCount": 1251,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 93590432
+      }
+    },
+    {
+      "name": "turn",
+      "tick": 183,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -93.31462199491416,
+        "y": 193.3370302717194,
+        "z": 14.403664702369134,
+        "heading": -0.6791233445106107,
+        "speed": 7.975000000000024,
+        "steer": -0.9997572505549683,
+        "pitch": 0.007885688229362945,
+        "roll": -0.025148339637995475,
+        "distance": 22.49833333333336,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": -0.006235254034487712,
+        "bodyRoll": -0.036091855129521094,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        17.766826774691356,
+        15.399293981481481,
+        13.594878472222222
+      ],
+      "before": {
+        "indices": 4749534,
+        "meshCount": 1294,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 97779554
+      },
+      "after": {
+        "indices": 5927769,
+        "meshCount": 1293,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 99211526
+      }
+    },
+    {
+      "name": "evening",
+      "tick": 132,
+      "hour": 18.5,
+      "weather": "clear",
+      "player": {
+        "x": -100.55339920427181,
+        "y": 194.9085891299581,
+        "z": 14.447028983736837,
+        "heading": 0.22184089008801472,
+        "speed": 10.099999999999994,
+        "steer": -0.947665236697264,
+        "pitch": -0.02022812406692677,
+        "roll": -0.023704532787125827,
+        "distance": 14.834166666666707,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": -0.00571491094108539,
+        "bodyRoll": -0.03502230359866809,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        15.630252218364198,
+        13.0878515625,
+        11.283804494598765
+      ],
+      "before": {
+        "indices": 3642543,
+        "meshCount": 1294,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 97779554
+      },
+      "after": {
+        "indices": 4444659,
+        "meshCount": 1293,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 99211526
+      }
+    },
+    {
+      "name": "night",
+      "tick": 84,
+      "hour": 21.5,
+      "weather": "clear",
+      "player": {
+        "x": -107.96468299246371,
+        "y": 191.08030538791897,
+        "z": 14.71214684011808,
+        "heading": 0.559,
+        "speed": 9.099999999999994,
+        "steer": 0,
+        "pitch": -0.040453298227991895,
+        "roll": -0.01817324997185025,
+        "distance": 6.445833333333351,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.016249996109593046,
+        "bodyRoll": 0,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        5.150318287037037,
+        5.062407889660494,
+        5.226963734567901
+      ],
+      "before": {
+        "indices": 4968795,
+        "meshCount": 1294,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 97779554
+      },
+      "after": {
+        "indices": 6243906,
+        "meshCount": 1293,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 99211526
+      }
+    },
+    {
+      "name": "wet",
+      "tick": 64,
+      "hour": 16,
+      "weather": "wet",
+      "player": {
+        "x": -110.245462488242,
+        "y": 189.65354702952666,
+        "z": 14.815361074561185,
+        "heading": 0.559,
+        "speed": 6.933333333333336,
+        "steer": 0,
+        "pitch": -0.035961125621001594,
+        "roll": -0.00795281870434137,
+        "distance": 3.755555555555566,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.016249770464346495,
+        "bodyRoll": 0,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        16.584917534722223,
+        14.955094039351852,
+        13.656436149691357
+      ],
+      "before": {
+        "indices": 6106506,
+        "meshCount": 1294,
+        "textures": 116,
+        "heroTriangles": 75648,
+        "residentBytes": 97779554
+      },
+      "after": {
+        "indices": 7851252,
+        "meshCount": 1293,
+        "textures": 118,
+        "heroTriangles": 188907,
+        "residentBytes": 99211526
+      }
+    }
+  ],
+  "ride": [
+    {
+      "name": "f000",
+      "tick": 0,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -113.42936943536873,
+        "y": 187.6618306634488,
+        "z": 14.949680327958504,
+        "heading": 0.559,
+        "speed": 0,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        19.02553927951389,
+        17.195944010416667,
+        15.53386501736111
+      ],
+      "before": {
+        "indices": 4781355,
+        "meshCount": 1244,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 91980522
+      },
+      "after": {
+        "indices": 6053970,
+        "meshCount": 1243,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 93412494
+      }
+    },
+    {
+      "name": "f001",
+      "tick": 10,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -113.34517958820913,
+        "y": 187.71449624043646,
+        "z": 14.946180131181043,
+        "heading": 0.559,
+        "speed": 1.0833333333333337,
+        "steer": 0,
+        "pitch": -0.03296479113643667,
+        "roll": -0.01463893797504765,
+        "distance": 0.09930555555556357,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.010354992819542944,
+        "bodyRoll": 0,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        19.0593359375,
+        17.220508897569445,
+        15.55553493923611
+      ],
+      "before": {
+        "indices": 4776933,
+        "meshCount": 1244,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 91980522
+      },
+      "after": {
+        "indices": 6049548,
+        "meshCount": 1243,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 93412494
+      }
+    },
+    {
+      "name": "f002",
+      "tick": 20,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -113.10791729166844,
+        "y": 187.86291741194708,
+        "z": 14.93631594026275,
+        "heading": 0.559,
+        "speed": 2.1666666666666674,
+        "steer": 0,
+        "pitch": -0.03307786230255878,
+        "roll": -0.014769428342770483,
+        "distance": 0.3791666666666789,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.015112610176131788,
+        "bodyRoll": 0,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        19.06558376736111,
+        17.18076171875,
+        15.532298177083334
+      ],
+      "before": {
+        "indices": 4780602,
+        "meshCount": 1244,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 91980522
+      },
+      "after": {
+        "indices": 6053217,
+        "meshCount": 1243,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 93412494
+      }
+    },
+    {
+      "name": "f003",
+      "tick": 30,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -112.71758254574664,
+        "y": 188.10709417798066,
+        "z": 14.919569244064895,
+        "heading": 0.559,
+        "speed": 3.2500000000000013,
+        "steer": 0,
+        "pitch": -0.03423363735705455,
+        "roll": -0.013433473595242157,
+        "distance": 0.839583333333358,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.016066768348355864,
+        "bodyRoll": 0,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        18.945125868055555,
+        17.06707790798611,
+        15.409382595486111
+      ],
+      "before": {
+        "indices": 4779834,
+        "meshCount": 1244,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 91980522
+      },
+      "after": {
+        "indices": 6052449,
+        "meshCount": 1243,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 93412494
+      }
+    },
+    {
+      "name": "f004",
+      "tick": 40,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -112.17417535044376,
+        "y": 188.44702653853722,
+        "z": 14.898521918276082,
+        "heading": 0.559,
+        "speed": 4.333333333333335,
+        "steer": 0,
+        "pitch": -0.037077766209112274,
+        "roll": -0.009564806672921278,
+        "distance": 1.48055555555558,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.01622294518312616,
+        "bodyRoll": 0,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        18.610987413194444,
+        16.727607421875,
+        15.039585503472223
+      ],
+      "before": {
+        "indices": 4778130,
+        "meshCount": 1244,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 91980522
+      },
+      "after": {
+        "indices": 6050745,
+        "meshCount": 1243,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 93412494
+      }
+    },
+    {
+      "name": "f005",
+      "tick": 50,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -111.4776957057598,
+        "y": 188.88271449361673,
+        "z": 14.869026296071025,
+        "heading": 0.559,
+        "speed": 5.416666666666669,
+        "steer": 0,
+        "pitch": -0.0371341579200477,
+        "roll": -0.01047649198389603,
+        "distance": 2.3020833333333415,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.0162462059454012,
+        "bodyRoll": 0,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        18.3358984375,
+        16.469710286458334,
+        14.790735677083333
+      ],
+      "before": {
+        "indices": 4771164,
+        "meshCount": 1244,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 91980522
+      },
+      "after": {
+        "indices": 6043779,
+        "meshCount": 1243,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 93412494
+      }
+    },
+    {
+      "name": "f006",
+      "tick": 60,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -110.62814361169472,
+        "y": 189.4141580432192,
+        "z": 14.833072991113227,
+        "heading": 0.559,
+        "speed": 6.500000000000003,
+        "steer": 0,
+        "pitch": -0.03669409676262072,
+        "roll": -0.009245229669589279,
+        "distance": 3.304166666666667,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.01624948577505992,
+        "bodyRoll": 0,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        18.026207682291666,
+        16.279279513888888,
+        14.692698567708334
+      ],
+      "before": {
+        "indices": 4885089,
+        "meshCount": 1252,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 92158460
+      },
+      "after": {
+        "indices": 6157344,
+        "meshCount": 1251,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 93590432
+      }
+    },
+    {
+      "name": "f007",
+      "tick": 70,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -109.62551906824856,
+        "y": 190.04135718734472,
+        "z": 14.785491120697888,
+        "heading": 0.559,
+        "speed": 7.583333333333337,
+        "steer": 0,
+        "pitch": -0.03857607749149743,
+        "roll": -0.012775742928311436,
+        "distance": 4.486805555555577,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.016249931974113997,
+        "bodyRoll": 0,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        17.998173828125,
+        16.281001519097224,
+        14.660750868055555
+      ],
+      "before": {
+        "indices": 4785321,
+        "meshCount": 1252,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 92158460
+      },
+      "after": {
+        "indices": 6057576,
+        "meshCount": 1251,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 93590432
+      }
+    },
+    {
+      "name": "f008",
+      "tick": 80,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -108.46982207542132,
+        "y": 190.76431192599316,
+        "z": 14.73485298608624,
+        "heading": 0.559,
+        "speed": 8.666666666666664,
+        "steer": 0,
+        "pitch": -0.04028526440482982,
+        "roll": -0.01573069458540831,
+        "distance": 5.850000000000012,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.016249991162614844,
+        "bodyRoll": 0,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        17.34491427951389,
+        15.675055338541666,
+        14.04518337673611
+      ],
+      "before": {
+        "indices": 4911567,
+        "meshCount": 1252,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 92158460
+      },
+      "after": {
+        "indices": 6183822,
+        "meshCount": 1251,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 93590432
+      }
+    },
+    {
+      "name": "f009",
+      "tick": 90,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -107.16105263321296,
+        "y": 191.58302225916458,
+        "z": 14.670953658186535,
+        "heading": 0.559,
+        "speed": 9.74999999999999,
+        "steer": 0,
+        "pitch": -0.04017892803731922,
+        "roll": -0.01613900224518642,
+        "distance": 7.393750000000026,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.016249998867951924,
+        "bodyRoll": 0,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        16.43138671875,
+        14.766541883680556,
+        13.223335503472223
+      ],
+      "before": {
+        "indices": 4931061,
+        "meshCount": 1261,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 94906702
+      },
+      "after": {
+        "indices": 6206172,
+        "meshCount": 1260,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 96338674
+      }
+    },
+    {
+      "name": "f010",
+      "tick": 100,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -105.69921074162352,
+        "y": 192.497488186859,
+        "z": 14.605301044234157,
+        "heading": 0.559,
+        "speed": 10.833333333333314,
+        "steer": 0,
+        "pitch": -0.0395098698576947,
+        "roll": -0.020297258449657497,
+        "distance": 9.118055555555593,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.01624999985660711,
+        "bodyRoll": 0,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        15.526707899305556,
+        13.994700520833334,
+        12.65399197048611
+      ],
+      "before": {
+        "indices": 4901091,
+        "meshCount": 1261,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 94906702
+      },
+      "after": {
+        "indices": 6176130,
+        "meshCount": 1260,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 96338674
+      }
+    },
+    {
+      "name": "f011",
+      "tick": 110,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -104.12064577597113,
+        "y": 193.466511076648,
+        "z": 14.522636864386865,
+        "heading": 0.5284463029666666,
+        "speed": 11.016666666666648,
+        "steer": -0.46855900000000006,
+        "pitch": -0.04467178830248799,
+        "roll": -0.016315113414080915,
+        "distance": 10.970416666666686,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.007853520271512981,
+        "bodyRoll": -0.004451520990231519,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        14.866286892361112,
+        13.221238064236111,
+        11.83240451388889
+      ],
+      "before": {
+        "indices": 3635163,
+        "meshCount": 1269,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 95293270
+      },
+      "after": {
+        "indices": 4437831,
+        "meshCount": 1268,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 96725242
+      }
+    },
+    {
+      "name": "f012",
+      "tick": 120,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -102.51721608205345,
+        "y": 194.27738307544917,
+        "z": 14.482450123811518,
+        "heading": 0.409733514802637,
+        "speed": 10.599999999999987,
+        "steer": -0.814697981114816,
+        "pitch": -0.016698655931153092,
+        "roll": -0.021843177684183198,
+        "distance": 12.768333333333352,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": -0.0031122968225378465,
+        "bodyRoll": -0.022720009703594335,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        16.025865885416668,
+        14.274013671875,
+        12.909424913194444
+      ],
+      "before": {
+        "indices": 3577071,
+        "meshCount": 1281,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 96210270
+      },
+      "after": {
+        "indices": 4379187,
+        "meshCount": 1280,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 97642242
+      }
+    },
+    {
+      "name": "f013",
+      "tick": 130,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -100.88185480716642,
+        "y": 194.83163693284524,
+        "z": 14.444829402428919,
+        "heading": 0.2548313462290211,
+        "speed": 10.183333333333326,
+        "steer": -0.9353891811077333,
+        "pitch": -0.013177664653317605,
+        "roll": -0.03232051920161307,
+        "distance": 14.496805555555584,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": -0.005599892946632928,
+        "bodyRoll": -0.033986394338208895,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        15.99843967013889,
+        14.063256293402778,
+        12.578530815972222
+      ],
+      "before": {
+        "indices": 3590898,
+        "meshCount": 1281,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 96210270
+      },
+      "after": {
+        "indices": 4393014,
+        "meshCount": 1280,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 97642242
+      }
+    },
+    {
+      "name": "f014",
+      "tick": 140,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -99.24685499356943,
+        "y": 195.10120594561593,
+        "z": 14.417691595757091,
+        "heading": 0.08630784669255934,
+        "speed": 9.766666666666666,
+        "steer": -0.9774716004550608,
+        "pitch": -0.020285105756160646,
+        "roll": -0.027942080763915,
+        "distance": 16.15583333333336,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": -0.0058446308644564396,
+        "bodyRoll": -0.03708012842435973,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        17.3173828125,
+        14.956742621527777,
+        12.974049479166666
+      ],
+      "before": {
+        "indices": 3522882,
+        "meshCount": 1286,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 96505678
+      },
+      "after": {
+        "indices": 4324686,
+        "meshCount": 1285,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 97937650
+      }
+    },
+    {
+      "name": "f015",
+      "tick": 150,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -97.65932404251045,
+        "y": 195.08760444225885,
+        "z": 14.40045484053405,
+        "heading": -0.0879039920375193,
+        "speed": 9.350000000000005,
+        "steer": -0.992144832788721,
+        "pitch": -0.010858716681755712,
+        "roll": -0.030710736949670785,
+        "distance": 17.74541666666669,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": -0.005878940235887128,
+        "bodyRoll": -0.03762479688949562,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        18.753393012152777,
+        15.773355034722222,
+        13.405009765625
+      ],
+      "before": {
+        "indices": 3419127,
+        "meshCount": 1286,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 96505678
+      },
+      "after": {
+        "indices": 4130187,
+        "meshCount": 1285,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 97937650
+      }
+    },
+    {
+      "name": "f016",
+      "tick": 160,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -96.16690972765343,
+        "y": 194.80914351802716,
+        "z": 14.389477912141198,
+        "heading": -0.26501579152274224,
+        "speed": 8.933333333333344,
+        "steer": -0.9972610725500467,
+        "pitch": 0.0004813059521705869,
+        "roll": -0.028365873437757406,
+        "distance": 19.265555555555558,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": -0.005980303848884581,
+        "bodyRoll": -0.03756237910136352,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        18.84809787326389,
+        15.793096788194445,
+        13.365537109375
+      ],
+      "before": {
+        "indices": 4807953,
+        "meshCount": 1289,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 96867060
+      },
+      "after": {
+        "indices": 5988576,
+        "meshCount": 1288,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 98299032
+      }
+    },
+    {
+      "name": "f017",
+      "tick": 170,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -94.81235545549487,
+        "y": 194.29520421119852,
+        "z": 14.392346818977533,
+        "heading": -0.4440475234746368,
+        "speed": 8.516666666666683,
+        "steer": -0.9990449950492033,
+        "pitch": 0.003993692142173011,
+        "roll": -0.027195337855633567,
+        "distance": 20.71624999999999,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": -0.0061339796119408594,
+        "bodyRoll": -0.037323665504258925,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        18.043509114583333,
+        15.45907986111111,
+        13.478395182291667
+      ],
+      "before": {
+        "indices": 4742595,
+        "meshCount": 1289,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 96867060
+      },
+      "after": {
+        "indices": 5923218,
+        "meshCount": 1288,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 98299032
+      }
+    },
+    {
+      "name": "f018",
+      "tick": 180,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -93.63102243417602,
+        "y": 193.58304407145235,
+        "z": 14.396810991836226,
+        "heading": -0.6246547601457277,
+        "speed": 8.100000000000023,
+        "steer": -0.9996670103634684,
+        "pitch": 0.004078075895779683,
+        "roll": -0.0281368867863059,
+        "distance": 22.097500000000018,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": -0.006225204732721032,
+        "bodyRoll": -0.0364739345033807,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        17.462064887152778,
+        15.15773220486111,
+        13.47381618923611
+      ],
+      "before": {
+        "indices": 4799280,
+        "meshCount": 1294,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 97779554
+      },
+      "after": {
+        "indices": 5980035,
+        "meshCount": 1293,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 99211526
+      }
+    },
+    {
+      "name": "f019",
+      "tick": 190,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -92.64358746897473,
+        "y": 192.71072309943597,
+        "z": 14.429422174703728,
+        "heading": -0.8012929235427236,
+        "speed": 7.983333333333356,
+        "steer": -0.8098838936929645,
+        "pitch": 0.023850763168845452,
+        "roll": -0.02236034189944461,
+        "distance": 23.416805555555563,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": -0.004821828220309091,
+        "bodyRoll": -0.03451186594470584,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        17.179620225694446,
+        14.98989474826389,
+        13.29556640625
+      ],
+      "before": {
+        "indices": 4497342,
+        "meshCount": 1294,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 97779554
+      },
+      "after": {
+        "indices": 5675577,
+        "meshCount": 1293,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 99211526
+      }
+    },
+    {
+      "name": "f020",
+      "tick": 200,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -91.70721724995745,
+        "y": 191.630611707266,
+        "z": 14.458047417811908,
+        "heading": -0.8867681109728186,
+        "speed": 9.06666666666668,
+        "steer": -0.2823890527149771,
+        "pitch": 0.03648999888738516,
+        "roll": -0.01654285382132688,
+        "distance": 24.846666666666668,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.009935668830898671,
+        "bodyRoll": -0.022893382540317253,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        15.594412977430556,
+        13.72175021701389,
+        12.450268012152778
+      ],
+      "before": {
+        "indices": 4544286,
+        "meshCount": 1296,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 97970576
+      },
+      "after": {
+        "indices": 5722521,
+        "meshCount": 1295,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 99402548
+      }
+    },
+    {
+      "name": "f021",
+      "tick": 210,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -90.71330370501498,
+        "y": 190.3635605709098,
+        "z": 14.507371729767243,
+        "heading": -0.9159737062386819,
+        "speed": 10.150000000000006,
+        "steer": -0.09846297440197488,
+        "pitch": 0.019795843781470077,
+        "roll": -0.01297516474875112,
+        "distance": 26.457083333333358,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.015078882744401442,
+        "bodyRoll": -0.01108027424089286,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        15.958552517361111,
+        14.126142578125,
+        12.884176432291667
+      ],
+      "before": {
+        "indices": 4544565,
+        "meshCount": 1296,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 97970576
+      },
+      "after": {
+        "indices": 5722800,
+        "meshCount": 1295,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 99402548
+      }
+    },
+    {
+      "name": "f022",
+      "tick": 220,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -89.6317298905883,
+        "y": 188.93606044622925,
+        "z": 14.542902055008918,
+        "heading": -0.9259486416994154,
+        "speed": 11.23333333333333,
+        "steer": -0.034331916322086826,
+        "pitch": 0.019656439893591896,
+        "roll": -0.010966617462448026,
+        "distance": 28.248055555555545,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.016064543891455882,
+        "bodyRoll": -0.004637850803724094,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        15.90908420138889,
+        14.107642144097222,
+        12.872260199652779
+      ],
+      "before": {
+        "indices": 4548108,
+        "meshCount": 1297,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 98776040
+      },
+      "after": {
+        "indices": 5725983,
+        "meshCount": 1296,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 100208012
+      }
+    },
+    {
+      "name": "f023",
+      "tick": 230,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -88.45014937930195,
+        "y": 187.35783802013802,
+        "z": 14.581453424350517,
+        "heading": -0.929354013004759,
+        "speed": 12.316666666666656,
+        "steer": -0.011970799028828964,
+        "pitch": 0.020622004343684688,
+        "roll": -0.010314768546994741,
+        "distance": 30.219583333333293,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.016222878150369137,
+        "bodyRoll": -0.0018223061372752661,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        15.66578884548611,
+        13.849718967013889,
+        12.588238932291667
+      ],
+      "before": {
+        "indices": 4541052,
+        "meshCount": 1297,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 98776040
+      },
+      "after": {
+        "indices": 5718927,
+        "meshCount": 1296,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 100208012
+      }
+    },
+    {
+      "name": "f024",
+      "tick": 240,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -87.1637364434047,
+        "y": 185.632554280835,
+        "z": 14.625006641564475,
+        "heading": -0.9305160528311032,
+        "speed": 13.39999999999998,
+        "steer": -0.004173959532122677,
+        "pitch": 0.01974007350398922,
+        "roll": -0.010502355100966598,
+        "distance": 32.3716666666666,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.01624621978017974,
+        "bodyRoll": -0.0006948318192155656,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        15.710501302083333,
+        13.867541232638889,
+        12.445850694444445
+      ],
+      "before": {
+        "indices": 4582956,
+        "meshCount": 1304,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 98979488
+      },
+      "after": {
+        "indices": 5761743,
+        "meshCount": 1303,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 100411460
+      }
+    },
+    {
+      "name": "f025",
+      "tick": 250,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -85.7706475802654,
+        "y": 183.76158994560424,
+        "z": 14.676253214284205,
+        "heading": -0.9309123956481284,
+        "speed": 14.483333333333306,
+        "steer": -0.0014553696987010605,
+        "pitch": 0.02346153666916666,
+        "roll": -0.006865113193096056,
+        "distance": 34.704305555555436,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.016249489824572007,
+        "bodyRoll": -0.00026062858322031725,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        15.339702690972222,
+        13.439092881944445,
+        11.997236328125
+      ],
+      "before": {
+        "indices": 4671186,
+        "meshCount": 1307,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 99045212
+      },
+      "after": {
+        "indices": 5852937,
+        "meshCount": 1306,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 100477184
+      }
+    },
+    {
+      "name": "f026",
+      "tick": 260,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -84.2701883525186,
+        "y": 181.7454628630184,
+        "z": 14.739175611270204,
+        "heading": -0.9310475111239108,
+        "speed": 15.566666666666631,
+        "steer": -0.0005074560363118927,
+        "pitch": 0.02754441271319427,
+        "roll": -0.00534394508971325,
+        "distance": 37.21749999999988,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.016249932720364856,
+        "bodyRoll": -9.673786685895498e-05,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        15.365343967013889,
+        13.67642578125,
+        12.512854817708334
+      ],
+      "before": {
+        "indices": 4669701,
+        "meshCount": 1307,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 99045212
+      },
+      "after": {
+        "indices": 5823228,
+        "meshCount": 1306,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 100477184
+      }
+    },
+    {
+      "name": "f027",
+      "tick": 270,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -82.66209980636476,
+        "y": 179.5843658524428,
+        "z": 14.807147304427975,
+        "heading": -0.9310935487968042,
+        "speed": 16.649999999999967,
+        "steer": -0.00017693897916055967,
+        "pitch": 0.0230545875758268,
+        "roll": -0.008478846196722505,
+        "distance": 39.911249999999875,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.01624999128044947,
+        "bodyRoll": -3.5628409871412436e-05,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        16.045101996527777,
+        14.175824652777777,
+        12.705002170138888
+      ],
+      "before": {
+        "indices": 4717299,
+        "meshCount": 1307,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 99000326
+      },
+      "after": {
+        "indices": 5870838,
+        "meshCount": 1306,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 100432298
+      }
+    },
+    {
+      "name": "f028",
+      "tick": 280,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -80.94628615405266,
+        "y": 177.2783702026008,
+        "z": 14.872182502784547,
+        "heading": -0.9311092265972157,
+        "speed": 17.73333333333331,
+        "steer": -6.169480724659037e-05,
+        "pitch": 0.021711846721841777,
+        "roll": -0.0030306722946376297,
+        "distance": 42.785555555555426,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.016249998885156533,
+        "bodyRoll": -1.3039462403202366e-05,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        16.573795572916666,
+        14.674507378472223,
+        13.08175998263889
+      ],
+      "before": {
+        "indices": 4714305,
+        "meshCount": 1310,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 99731776
+      },
+      "after": {
+        "indices": 5864910,
+        "meshCount": 1309,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 101163748
+      }
+    },
+    {
+      "name": "f029",
+      "tick": 290,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -79.12271220237008,
+        "y": 174.82750210111016,
+        "z": 14.930060737014745,
+        "heading": -0.9311145625129436,
+        "speed": 18.816666666666652,
+        "steer": -2.1511649153011304e-05,
+        "pitch": 0.016657929916349776,
+        "roll": 0.003912400440203149,
+        "distance": 45.84041666666649,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.016249999859002773,
+        "bodyRoll": -4.746589791760866e-06,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        16.381011284722224,
+        14.533656684027777,
+        13.051578776041667
+      ],
+      "before": {
+        "indices": 4795137,
+        "meshCount": 1318,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 99856724
+      },
+      "after": {
+        "indices": 5947434,
+        "meshCount": 1317,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 101288696
+      }
+    },
+    {
+      "name": "f030",
+      "tick": 300,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -77.23315083708455,
+        "y": 172.28793116876176,
+        "z": 14.983848269818811,
+        "heading": -0.9311163914325709,
+        "speed": 19,
+        "steer": -7.500648270650467e-06,
+        "pitch": 0.01724642676390772,
+        "roll": 0.004756501056063602,
+        "distance": 49.00583333333314,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.007531896745242526,
+        "bodyRoll": -1.7158751225367452e-06,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        14.135814887152778,
+        12.169507378472222,
+        10.634271918402778
+      ],
+      "before": {
+        "indices": 4790394,
+        "meshCount": 1313,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 99611182
+      },
+      "after": {
+        "indices": 5914689,
+        "meshCount": 1312,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 101043154
+      }
+    },
+    {
+      "name": "f031",
+      "tick": 310,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -75.34284601989876,
+        "y": 169.7473553529473,
+        "z": 15.045954991206054,
+        "heading": -0.9311170289686489,
+        "speed": 19,
+        "steer": -2.615314338749168e-06,
+        "pitch": 0.02320412601966894,
+        "roll": -0.001726681853630703,
+        "distance": 52.17249999999976,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.0015328118015445387,
+        "bodyRoll": -6.112211359480655e-07,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        13.55984375,
+        11.556507161458333,
+        9.944956597222221
+      ],
+      "before": {
+        "indices": 4802667,
+        "meshCount": 1314,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 99452346
+      },
+      "after": {
+        "indices": 5927454,
+        "meshCount": 1313,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 100884318
+      }
+    },
+    {
+      "name": "f032",
+      "tick": 320,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -73.45254215216917,
+        "y": 167.2067788306941,
+        "z": 15.117381526363175,
+        "heading": -0.9311172512637342,
+        "speed": 19,
+        "steer": -9.119037240062227e-07,
+        "pitch": 0.021782610504338558,
+        "roll": 0.0027532105475688512,
+        "distance": 55.33916666666641,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.00025234772632737145,
+        "bodyRoll": -2.1528605964941046e-07,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        14.173932291666667,
+        12.021555989583334,
+        10.324410807291667
+      ],
+      "before": {
+        "indices": 4745718,
+        "meshCount": 1314,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 99261102
+      },
+      "after": {
+        "indices": 5870505,
+        "meshCount": 1313,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 100693074
+      }
+    },
+    {
+      "name": "f033",
+      "tick": 330,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -71.56223861549458,
+        "y": 164.66620206212102,
+        "z": 15.185330316815712,
+        "heading": -0.9311173287732375,
+        "speed": 19,
+        "steer": -3.1796116800787065e-07,
+        "pitch": 0.021190905740711485,
+        "roll": 0.006769882138090678,
+        "distance": 58.50583333333307,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 3.77011213362413e-05,
+        "bodyRoll": -7.539225190071725e-08,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        13.993083767361112,
+        11.936378038194444,
+        10.345508897569445
+      ],
+      "before": {
+        "indices": 4834803,
+        "meshCount": 1315,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 99462318
+      },
+      "after": {
+        "indices": 5960142,
+        "meshCount": 1314,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 100894290
+      }
+    },
+    {
+      "name": "f034",
+      "tick": 340,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -69.6719351942517,
+        "y": 162.12562520766153,
+        "z": 15.248739800968163,
+        "heading": -0.9311173557991304,
+        "speed": 19,
+        "steer": -1.1086620407335835e-07,
+        "pitch": 0.02228388185940063,
+        "roll": 0.0013423496788001873,
+        "distance": 61.67249999999973,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 5.326250647311478e-06,
+        "bodyRoll": -2.6334061231851287e-08,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        14.214091796875,
+        12.002249348958333,
+        10.170362413194445
+      ],
+      "before": {
+        "indices": 4872510,
+        "meshCount": 1309,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 99357774
+      },
+      "after": {
+        "indices": 5998209,
+        "meshCount": 1308,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 100789746
+      }
+    },
+    {
+      "name": "f035",
+      "tick": 350,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -67.78163181325739,
+        "y": 159.5850483232553,
+        "z": 15.314327687702892,
+        "heading": -0.9311173652224767,
+        "speed": 19,
+        "steer": -3.8656655096106846e-08,
+        "pitch": 0.01941850164798793,
+        "roll": 0.003241113888304521,
+        "distance": 64.83916666666639,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 7.255589444472877e-07,
+        "bodyRoll": -9.188465652112081e-09,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 23,
+        "released": 0,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        14.233277994791667,
+        12.148567708333333,
+        10.550601128472222
+      ],
+      "before": {
+        "indices": 4778916,
+        "meshCount": 1310,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 99261858
+      },
+      "after": {
+        "indices": 5903679,
+        "meshCount": 1309,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 100693830
+      }
+    },
+    {
+      "name": "f036",
+      "tick": 360,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -65.8913284462969,
+        "y": 157.0444714284073,
+        "z": 15.366709172074565,
+        "heading": -0.9311173685081942,
+        "speed": 19,
+        "steer": -1.3478742198394246e-08,
+        "pitch": 0.01651612927903982,
+        "roll": 0.010160849750466168,
+        "distance": 68.00583333333304,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 9.633811916860005e-08,
+        "bodyRoll": -3.2046648011937964e-09,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 24,
+        "released": 0,
+        "errors": 0,
+        "loaded": 24,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        13.807799479166667,
+        11.628207465277777,
+        9.930118272569445
+      ],
+      "before": {
+        "indices": 3394917,
+        "meshCount": 1310,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 99063068
+      },
+      "after": {
+        "indices": 4076691,
+        "meshCount": 1309,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 100495040
+      }
+    },
+    {
+      "name": "f037",
+      "tick": 370,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -64.00102508422965,
+        "y": 154.50389452991845,
+        "z": 15.401433928533727,
+        "heading": -0.931117369653853,
+        "speed": 19,
+        "steer": -4.699746804246151e-09,
+        "pitch": 0.004062012917849318,
+        "roll": 0.01016032584051535,
+        "distance": 71.17249999999976,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 1.2550728359181795e-08,
+        "bodyRoll": -1.1175078252901517e-09,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 25,
+        "released": 2,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        14.206663411458333,
+        11.860947265625,
+        10.089032118055556
+      ],
+      "before": {
+        "indices": 3478569,
+        "meshCount": 1310,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 99143060
+      },
+      "after": {
+        "indices": 4161039,
+        "meshCount": 1309,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 100575032
+      }
+    },
+    {
+      "name": "f038",
+      "tick": 380,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -62.110721723868615,
+        "y": 151.9633176301601,
+        "z": 15.426162770136951,
+        "heading": -0.9311173700533196,
+        "speed": 19,
+        "steer": -1.6387003845695084e-09,
+        "pitch": 0.010691217192938304,
+        "roll": -0.004136675336749599,
+        "distance": 74.33916666666647,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 1.6112785211924181e-09,
+        "bodyRoll": -3.896650892373216e-10,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 26,
+        "released": 3,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        14.066037326388889,
+        11.7821875,
+        10.038284505208333
+      ],
+      "before": {
+        "indices": 4861707,
+        "meshCount": 1310,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 98448074
+      },
+      "after": {
+        "indices": 5987070,
+        "meshCount": 1309,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 99880046
+      }
+    },
+    {
+      "name": "f039",
+      "tick": 390,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -60.220418364102485,
+        "y": 149.42274072995912,
+        "z": 15.462499137056332,
+        "heading": -0.931117370192605,
+        "speed": 19,
+        "steer": -5.713794938829665e-10,
+        "pitch": 0.012026871393321426,
+        "roll": -0.006055678076344225,
+        "distance": 77.50583333333317,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 2.0446005503916746e-10,
+        "bodyRoll": -1.358696077608841e-10,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 27,
+        "released": 4,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        13.63087673611111,
+        11.451827256944444,
+        9.78225368923611
+      ],
+      "before": {
+        "indices": 4808433,
+        "meshCount": 1296,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 96921686
+      },
+      "after": {
+        "indices": 5931696,
+        "meshCount": 1295,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 98353658
+      }
+    },
+    {
+      "name": "f040",
+      "tick": 400,
+      "hour": 12,
+      "weather": "clear",
+      "player": {
+        "x": -58.330115004543785,
+        "y": 146.88216382960383,
+        "z": 15.499557514580616,
+        "heading": -0.9311173702411707,
+        "speed": 19,
+        "steer": -1.9922771063224023e-10,
+        "pitch": 0.011441220897001184,
+        "roll": -0.0031719596560208104,
+        "distance": 80.67249999999986,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 2.5699432864147974e-11,
+        "bodyRoll": -4.737500699507861e-11,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 28,
+        "released": 5,
+        "errors": 0,
+        "loaded": 23,
+        "pending": 0
+      },
+      "cars": 100,
+      "people": 200,
+      "meanAbsoluteChangeRGB": [
+        14.000973307291666,
+        11.693502604166667,
+        9.7811328125
+      ],
+      "before": {
+        "indices": 4853217,
+        "meshCount": 1285,
+        "textures": 111,
+        "heroTriangles": 75648,
+        "residentBytes": 95709886
+      },
+      "after": {
+        "indices": 5975400,
+        "meshCount": 1284,
+        "textures": 113,
+        "heroTriangles": 188907,
+        "residentBytes": 97141858
+      }
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { photoBay } from './facade-shops.js';
 import { retailStrips } from '../rivera-lab/strips.js';
-import { paint, triangles } from './surface-data.js';
+import { solanoStation } from '../solano.js';
+import { channel, paint, triangles } from './surface-data.js';
 import { displayBays } from '../rivera-lab/display.js';
 
 // Four independent corners per face keep joints, normals and metre UVs crisp.
@@ -64,7 +65,99 @@ function place([x, y, z], angle, u, v, out, w, h, d = 1, turn = 0) {
     ],
   };
 }
-export function retail(parts, add) {
+// Reassign existing triangles along both shop faces. Keep the original
+// grade, curb and walkable surface, including the corner between strips.
+export function retailPaving(part, add) {
+  const p = part.attributes.position,
+    src = part.index.array;
+  const rest = [],
+    positions = [],
+    colors = [],
+    uv = [],
+    indices = [];
+  const station = (i) => solanoStation(p.getX(i), -p.getZ(i));
+  // Three complete half-metre rows stop before the irregular overlap
+  // with the municipal walk. The turn has a separate 0.50 m grid.
+  const inside = ([s, t]) =>
+    (s >= 93.85 && s <= 95.42 && t >= -29.5 && t <= -9.52) ||
+    (s >= 83.93 && s <= 95.42 && t >= -11.05 && t <= -9.52);
+  for (let k = 0; k < src.length; k += 3) {
+    const a = src[k],
+      b = src[k + 1],
+      c = src[k + 2];
+    if (
+      p.getX(a) < -116 ||
+      p.getX(a) > -88 ||
+      p.getZ(a) < -192 ||
+      p.getZ(a) > -172 ||
+      !inside(station(a)) ||
+      !inside(station(b)) ||
+      !inside(station(c))
+    ) {
+      rest.push(a, b, c);
+      continue;
+    }
+    for (const i of [a, b, c]) {
+      const [s, t] = station(i);
+      // Shade the wall foot and worn outer joint on the original grid.
+      const distance = Math.max(0, s - 94, t + 11);
+      const edge = Math.max(0, Math.min(1, distance, 1.57 - distance, t + 29.5, s - 83.9));
+      const tone = (0.38 + 0.62 * edge) * (0.91 + 0.09 * Math.sin(s * 2.1 + t * 1.65));
+      positions.push(p.getX(i), p.getY(i), p.getZ(i));
+      indices.push(indices.length);
+      colors.push(tone, tone, tone);
+      uv.push(t / 2.4, s / 2.4);
+    }
+  }
+  if (!indices.length) return;
+  part.index = channel(Uint32Array.from(rest), 1);
+  const paving = triangles(positions, indices, colors, uv);
+  add('retail-paving', paving);
+  return paving;
+}
+
+// Sidewalk heights use bilinear DTM samples. The GPU instead draws two
+// flat triangles per 2 m cell. Only lower the render vertices where that
+// diagonal would break through the slab. Leave physics and curb heights alone.
+export function bedPaving(plane, { nx, ny, cell }, paving) {
+  const surface = plane.attributes.position,
+    slab = paving.attributes.position;
+  const recess = new Map();
+  function sample(x, y, z) {
+    const u = x / cell + (nx - 1) / 2,
+      v = z / cell + (ny - 1) / 2;
+    const col = Math.floor(u),
+      row = Math.floor(v);
+    if (col < 0 || col >= nx - 1 || row < 0 || row >= ny - 1) return;
+    const k = row * nx + col;
+    const dx = u - col,
+      dz = v - row;
+    const a = surface.getY(k),
+      b = surface.getY(k + 1),
+      c = surface.getY(k + nx),
+      d = surface.getY(k + nx + 1);
+    const height =
+      dx + dz <= 1 ? a + (b - a) * dx + (c - a) * dz : d + (c - d) * (1 - dx) + (b - d) * (1 - dz);
+    const difference = height - y + 0.017;
+    if (difference <= 0) return;
+    for (const i of [k, k + 1, k + nx, k + nx + 1]) recess.set(i, Math.max(recess.get(i) ?? 0, difference));
+  }
+  for (let i = 0; i < slab.count; i += 3) {
+    let x = 0,
+      y = 0,
+      z = 0;
+    for (let k = i; k < i + 3; k++) {
+      sample(slab.getX(k), slab.getY(k), slab.getZ(k));
+      x += slab.getX(k);
+      y += slab.getY(k);
+      z += slab.getZ(k);
+    }
+    sample(x / 3, y / 3, z / 3);
+  }
+  for (const [i, depth] of recess) surface.array[i * 3 + 1] -= depth;
+}
+
+export function retail(parts, add, study = false, frontage = false) {
   const openings = parts.find((m) => m.userData.shopOpenings).userData.shopOpenings;
   const anchor = openings[displayBays(openings).indexOf(true)];
   if (!anchor) throw Error('Missing Solano display datum');
@@ -83,6 +176,7 @@ export function retail(parts, add) {
   const g = unit(true);
   retailStrips(
     (side, kind, x, y, z, w, h, d) => {
+      if (frontage && y > 4) return;
       const m = place(origin, angle, side ? 18 + z : x, y, side ? x : -z, w, h, d, side ? -Math.PI / 2 : 0);
       const uv = box.attributes.uv;
       for (let i = 0; i < uv.count; i++)
@@ -91,6 +185,104 @@ export function retail(parts, add) {
     },
     { render: 'lime', concrete: 'plinth', alloy: 'flashing', trim: 'trim' }
   );
+  if (frontage) {
+    // Follow the photographed folded metal parapet. Share vertices only
+    // along a fold, keeping the different specular response of each facet.
+    for (const side of [false, true]) {
+      const from = side ? -0.72 : 3.6,
+        end = side ? 10 : 18.72;
+      const count = Math.round((end - from) / 0.19);
+      const pitch = (end - from) / count;
+      const at = (u, offset) =>
+        place(origin, angle, side ? 18 + offset : u, 0, side ? u : -offset, 1, 1, 1, side ? -Math.PI / 2 : 0);
+      const positions = [],
+        indices = [],
+        rgb = [];
+      for (let i = 0; i < count; i++) {
+        const u = from + i * pitch;
+        const folds = [
+          [0, 0.16],
+          [0.49, 0.16],
+          [0.62, 0.212],
+          [0.88, 0.212],
+          [1, 0.16],
+        ];
+        for (let k = 1; k < folds.length; k++) {
+          const start = positions.length / 3;
+          const tone = [0, 0.44, 0.63, 0.87, 0.51][k] * (0.93 + 0.07 * Math.cos(1.67 * i));
+          for (const [fraction, out] of [folds[k - 1], folds[k]]) {
+            for (const y of [3.765, 5.802]) {
+              positions.push(u + fraction * pitch, y, -out);
+              const v = tone * (y > 5 ? 1 : 0.75);
+              rgb.push(0.208 * v, 0.245 * v, 0.285 * v);
+            }
+          }
+          indices.push(start, start + 1, start + 2, start + 2, start + 1, start + 3);
+        }
+      }
+      add('flashing', triangles(positions, indices, rgb), at(0, 0));
+      const panels = Math.ceil((end - from) / 1.8);
+      const width = (end - from) / panels;
+      for (let i = 0; i < panels; i++) {
+        const u = from + (i + 0.5) * width;
+        const matrix = place(
+          origin,
+          angle,
+          side ? 18.738 : u,
+          3.335,
+          side ? u : -0.738,
+          width - 0.008,
+          0.784,
+          0.034,
+          side ? -Math.PI / 2 : 0
+        );
+        add('trim', box, matrix, paint([0x767c7d, 0x747a7b, 0x787e7f][i % 3]));
+      }
+    }
+  }
+  if (study || frontage) {
+    // Match the two canopy returns, folded top cap and downlights in the
+    // street survey. Reuse the metal and lamp batches across both faces.
+    for (const side of [false, true]) {
+      const start = side ? 0 : 3.7,
+        end = side ? 10 : 18;
+      function detail(kind, color, u, y, offset, w, h, d) {
+        const m = place(
+          origin,
+          angle,
+          side ? 18 + offset : u,
+          y,
+          side ? u : -offset,
+          w,
+          h,
+          d,
+          side ? -Math.PI / 2 : 0
+        );
+        add(kind, box, m, paint(color));
+      }
+      const mid = (start + end) / 2,
+        length = end - start;
+      detail('flashing', 0x59626a, mid, 5.84, 0.1, length, 0.08, 0.28);
+      detail('trim', 0x22272a, mid, 3.78, 0.28, length, 0.06, 0.53);
+      detail('flashing', 0x92999d, mid, 3.77, 0.694, length, 0.038, 0.115);
+      for (let u = start + 0.78; u < end - 0.3; u += 1.86) {
+        detail('trim', 0x333339, u, 2.824, 0.51, 0.25, 0.053, 0.21);
+        detail('strip', 0xffebcc, u, 2.793, 0.51, 0.159, 0.011, 0.126);
+      }
+      for (const u of [start + 0.05, end - 0.05]) {
+        detail('flashing', 0x676f73, u, 4.79, 0.195, 0.078, 2.04, 0.065);
+      }
+    }
+    if (!frontage)
+      for (const u of [4.01, 5.86]) {
+        detailHandle(u);
+      }
+    function detailHandle(u) {
+      add('flashing', box, place(origin, angle, u, 1.46, -0.227, 0.031, 0.61, 0.034), paint(0xb1b3af));
+      for (const y of [1.2, 1.72])
+        add('trim', box, place(origin, angle, u, y, -0.174, 0.04, 0.04, 0.106), paint(0x363636));
+    }
+  }
   gridoSign(parts, add);
 }
 export function gridoSign(parts, add) {
@@ -110,9 +302,9 @@ export function gridoSign(parts, add) {
   }
 }
 
-// The solid backs of the surveyed apertures are 3 cm behind the panes.
-// Keep the backing and build the layered display outward to the frame.
-export function shopLayers(openings, add) {
+// All openings retain the outer pane. Only shallow bays need the
+// original shelf overlay in front of their solid back.
+export function shopLayers(openings, add, study = false) {
   const shelves = displayBays(openings);
 
   openings.forEach(({ position, angle, width: w, height: h, display }, i) => {
@@ -124,6 +316,16 @@ export function shopLayers(openings, add) {
     for (const side of [-1, 1]) {
       part('trim', 0x333735, side * (w / 2 - 0.009), 0, 0.038, 0.023, h, 0.081);
       part('flashing', 0x7a8084, 0, side * (h / 2 - 0.009), 0.034, w, 0.022, 0.081);
+    }
+    if (openings[i].recessed) return;
+    if (study && shelves[i]) {
+      for (const edge of [-1, 1]) {
+        part('trim', 0x353b3a, edge * (w / 2 - 0.034), 0, 0.109, 0.045, h, 0.122);
+      }
+      part('shelf', 0x746c64, 0, -h / 2 + 0.069, 0.018, w - 0.075, 0.026, 0.034);
+      part('flashing', 0x747571, 0, -h / 2 + 0.035, 0.127, w, 0.064, 0.179);
+      part('trim', 0x252729, 0, h / 2 - 0.042, 0.117, w, 0.083, 0.173);
+      return;
     }
     if (shelves[i] && photoBay(openings[i])) return;
     if (shelves[i]) {
@@ -140,7 +342,16 @@ export function shopLayers(openings, add) {
 }
 
 export function frontFinish(mat, kind) {
-  if (kind === 'shop-glass') {
+  if (kind === 'retail-logo') {
+    mat.albedoTexture.hasAlpha = true;
+    mat.transparencyMode = 1;
+    mat.alphaCutOff = 0.41;
+    mat.emissiveTexture = mat.albedoTexture;
+    mat.emissiveColor.set(0.36, 0.36, 0.34);
+  } else if (kind === 'retail-room') {
+    // Interior bakes use vertex radiance behind the reflective outer pane.
+    mat.unlit = true;
+  } else if (kind === 'shop-glass') {
     mat.alpha = 0.37;
     mat.roughness = 0.095;
     mat.metallic = 0.51;

@@ -1,4 +1,13 @@
 import * as Geo from './geometry/index.js';
+import {
+  neighboringShops,
+  residentialBay,
+  cutEntrance,
+  shopReturn,
+  upperGrilles,
+  pharmacyEdge,
+  podiumReturns,
+} from './rivera-lab/corner-returns.js';
 import { Joinery } from './joinery.js';
 import { moreAccess, devoto, northReturn } from './more-access.js';
 import { cornerBalconies, moreFront, moreReturn } from './more-buceo.js';
@@ -28,6 +37,12 @@ const origin = [-33.72234, 116.12997];
 const north = [-0.59271852, 0.80540968];
 function point(s, t) {
   return [origin[0] + s * north[0] + t * north[1], origin[1] + s * north[1] - t * north[0]];
+}
+
+export function solanoStation(x, y) {
+  const dx = x - origin[0],
+    dy = y - origin[1];
+  return [dx * north[0] + dy * north[1], dx * north[1] - dy * north[0]];
 }
 
 const concrete = 0x998679,
@@ -498,8 +513,16 @@ export function matchedElevations(city) {
   return { rows, matches };
 }
 
-export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
+export function solanoDetails(
+  city,
+  ground,
+  night = { value: 0 },
+  auditOwners,
+  frontage = false,
+  block = false
+) {
   const openings = [];
+  const lettering = [];
   const joinery = new Joinery();
   const profiles = [],
     columns = [],
@@ -560,6 +583,8 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
     replaced.push(start);
   }
   if (rows.some(([id]) => id === 983)) addRetailCorner(city, ground, rows);
+  if (block && rows.some((r) => r[6] === orangeCorner) && rows.some((r) => r[6] === terrace))
+    rows.push([879, 92.05, 12.09, 93.85, 16.47, 0, cutEntrance, 1]);
   const pharmacyLevel = ground.heightAt(...point(125, -20));
   if (
     rows.some(([id, , , , , , build]) => id === 864 && build === towerLobby) &&
@@ -624,10 +649,13 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
       else if (color === glass || color === railingGlass) panes.push([matrix, color, bottom]);
       else boxes.push([matrix, color, finish, u - w / 2, bottom, w, h, tilt ? 0 : d, depth + d / 2]);
     }
+    const openShop = frontage && (build === express || build === expressSide);
     function windowBay(u, z, w, h, depth, panes, tint, display = false) {
-      box(u, z, depth, w, h, 0.08, shadow);
+      const recessed = openShop && display;
+      if (!recessed) box(u, z, depth, w, h, 0.08, shadow);
       if (tint) {
         openings.push({
+          recessed,
           width: w - 0.12,
           height: h - 0.12,
           tint,
@@ -658,9 +686,10 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
       if (!tint) box(u, z + 0.02, depth + 0.084, w - 0.1, 0.032, 0.095, 0x797b7b, PROFILE);
     }
     function sign(text, z, depth, background, ink, u = length / 2, width = length, height = 0.86) {
-      signs.push({
+      const logo = openShop && text === 'TaTa';
+      (logo ? lettering : signs).push({
         text,
-        background,
+        background: logo ? 'transparent' : background,
         ink,
         width,
         height,
@@ -672,7 +701,41 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
     const threshold = (u = length / 2, depth = 0.6) =>
       ground.heightAt(x + dx * u - side * dy * depth, y + dy * u + side * dx * depth) - base;
     const firstBox = boxes.length;
-    build(box, windowBay, length, sign, threshold);
+    if (openShop) build(box, windowBay, length, sign, threshold, true);
+    else build(box, windowBay, length, sign, threshold);
+    if (openShop && build === expressSide) {
+      // Small red blade under the Rivera canopy, visible along the pavement.
+      box(17.72, 2.32, 0.424, 0.084, 0.31, 0.49, tataRed, METAL);
+      box(17.72, 2.58, 0.26, 0.056, 0.29, 0.06, steel, METAL);
+      for (const signSide of [-1, 1]) {
+        sign('TaTa', 2.476, 0.424, '#b30a21', '#ffffff', 17.72 + signSide * 0.044, 0.47, 0.305);
+        const blade = lettering.at(-1);
+        blade.angle = angle + (signSide * Math.PI) / 2;
+        blade.background = '#bc0c24';
+      }
+      // Split the contact shadow, frame and drainage slot at the actual
+      // door threshold. The only projection onto the walk is the sill.
+      for (const [u, width] of [
+        [1.8, 3.1],
+        [5.05, 1.91],
+      ]) {
+        const level = threshold(u);
+        box(u, level - 0.1, 0.108, width, 0.133, 0.29, 0x777977, METAL);
+        box(u, level + 0.033, 0.192, width, 0.012, 0.04, 0x272a2d, METAL);
+      }
+      const litter = threshold(3.51, 0.4);
+      box(3.51, litter, 0.41, 0.359, 0.734, 0.347, 0x333b3d, METAL);
+      box(3.51, litter + 0.73, 0.41, 0.396, 0.091, 0.385, 0x4f5352, METAL);
+      box(3.51, litter + 0.622, 0.593, 0.268, 0.089, 0.02, 0x171b1d, METAL);
+    }
+    if (block) {
+      if (build === terrace || build === orangeCorner) shopReturn(box, length, build === terrace);
+      if (build === muralHouse) upperGrilles(box);
+      if (build === shops) neighboringShops(box, sign, length);
+      if (build === insetHouse) residentialBay(box, length);
+      if (pharmacy) pharmacyEdge(box, length);
+      if (build === diamantis) podiumReturns(box, length);
+    }
     // Match projecting slabs to walls within this elevation only. Ignore
     // signs, vertical jambs, tilted pieces and detail behind the wall.
     const slabs = boxes.slice(firstBox).filter(([, , , , , w, h, d]) => w > 0.95 && h <= 0.36 && d >= 0.31);
@@ -693,7 +756,7 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
       }
     }
     if (build === towerLobby && matches(id, ...point(123.6, -24.8), 75.7)) {
-      details.push(...cornerBalconies(city.buildings[id], point, !!city.moreAccess));
+      details.push(...cornerBalconies(city.buildings[id], point, !!city.moreAccess, block));
     }
     if (id !== null) anchors.push(id);
   }
@@ -704,6 +767,11 @@ export function solanoDetails(city, ground, night = { value: 0 }, auditOwners) {
   const lit = signs.filter((p) => !printed.has(p.text)),
     murals = signs.filter((p) => printed.has(p.text));
   if (lit.length) details.push(shopSigns(lit, night));
+  if (lettering.length) {
+    const logo = shopSigns(lettering, night);
+    logo.userData.surface = 'retail-logo';
+    details.push(logo);
+  }
   if (murals.length) {
     const m = shopSigns(murals, { value: 0 });
     m.name = 'Solano murals';
@@ -1515,14 +1583,19 @@ const tataWhite = 0xe8e6e1,
 const tataParapet = 0x737b83,
   tataRib = 0x4d545c,
   tataRed = 0xc8102e;
-function tataFront(box, bay, w, sign, threshold, openings, corner, start = 0) {
+function tataFront(box, bay, w, sign, threshold, openings, corner, start = 0, recessed = false) {
   const wrap = corner ? 0.72 : 0; // fascia and parapet turn the corner at u = w
   const sill = 0.42;
   // Plinth follows the sloping sidewalk: one piece per metre, from just below grade to the sill.
   for (let u = start; u < w - 0.01; u += 1) {
     const step = Math.min(1, w - u),
       g = Math.min(0, threshold(u + step / 2)) - 0.25;
-    box(u + step / 2, g, 0.04, step, sill - g, 0.1, tataPlinth);
+    const door = recessed && openings.find(([, , kind]) => kind === 'door');
+    if (door && u < door[1] && u + step > door[0]) {
+      if (u < door[0]) box((u + door[0]) / 2, g, 0.04, door[0] - u, sill - g, 0.1, tataPlinth);
+      if (u + step > door[1])
+        box((u + step + door[1]) / 2, g, 0.04, u + step - door[1], sill - g, 0.1, tataPlinth);
+    } else box(u + step / 2, g, 0.04, step, sill - g, 0.1, tataPlinth);
   }
   let last = start;
   for (const [u0, u1, kind] of openings) {
@@ -1560,11 +1633,13 @@ function tataFront(box, bay, w, sign, threshold, openings, corner, start = 0) {
   box(mid, 3.74, 0.71, span, 0.032, 0.046, 0xb6b7b5, METAL);
   box(mid, 3.76, 0.08, span, 2.05, 0.14, tataParapet, METAL);
   box(mid, 5.8, 0.1, span, 0.055, 0.24, 0x8a8e90, METAL);
-  for (let u = start + 0.86; u < w; u += 1.85) {
-    box(u, 2.835, 0.48, 0.196, 0.029, 0.196, 0x6c6b69, METAL);
-    box(u, 2.83, 0.48, 0.145, 0.013, 0.145, 0xfffaeb);
-  }
-  for (let u = start + 0.12; u < w + wrap; u += 0.28) box(u, 3.76, 0.17, 0.07, 2.05, 0.06, tataRib, METAL);
+  if (!recessed)
+    for (let u = start + 0.86; u < w; u += 1.85) {
+      box(u, 2.835, 0.48, 0.196, 0.029, 0.196, 0x6c6b69, METAL);
+      box(u, 2.83, 0.48, 0.145, 0.013, 0.145, 0xfffaeb);
+    }
+  if (!recessed)
+    for (let u = start + 0.12; u < w + wrap; u += 0.28) box(u, 3.76, 0.17, 0.07, 2.05, 0.06, tataRib, METAL);
   // "24 HS" cards hang inside the first window of each kind that carries one.
   for (const [u0, u1, , card] of openings)
     if (card) sign('24 HS', sill + 1.45, 0.13, '#1b1b1d', '#ffffff', (u0 + u1) / 2, 0.5, 0.56);
@@ -1577,8 +1652,14 @@ function expressPanel(box, sign, x, width) {
   sign('TaTa express', 3.33, 0.868, '#1b1b1d', '#ffffff', x, width, 0.58);
 }
 
-function express(box, bay, w, sign, threshold) {
-  box(w / 2, -0.85, -9.1, w, 5.65, 18, tataWhite);
+function express(box, bay, w, sign, threshold, recessed = false) {
+  if (recessed) {
+    // Keep the original cap, opposite wall and party wall. Both shop
+    // faces need clear space behind the windows for the display rooms.
+    box(w / 2, 2.9, -9.1, w, 1.9, 18, tataWhite);
+    box(0.06, -0.85, -9.1, 0.12, 3.75, 18, tataWhite);
+    box(w / 2, -0.85, -18.04, w, 3.75, 0.12, tataWhite);
+  } else box(w / 2, -0.85, -9.1, w, 5.65, 18, tataWhite);
   tataFront(
     box,
     bay,
@@ -1591,16 +1672,21 @@ function express(box, bay, w, sign, threshold) {
       [5.85, 7.55, 'window'],
       [8.1, 9.45, 'window'],
     ],
-    true
+    true,
+    0,
+    recessed
   );
   expressPanel(box, sign, 1.75, 2.3);
-  sign('TaTa', 3.33, 0.73, '#8e9398', '#ffffff', w - 3.4, 2.7, 0.8);
+  sign('TaTa', 3.33, recessed ? 0.78 : 0.73, '#8e9398', '#ffffff', w - 3.4, 2.7, 0.8);
 }
 
-function expressSide(box, bay, w, sign, threshold) {
+function expressSide(box, bay, w, sign, threshold, recessed = false) {
   // From the Grido end (u = 0) to the Solano corner (u = w).
   const g = threshold(1.8);
-  box(1.8, g - 0.35, 0.02, 3.6, 3.25 - g, 0.1, 0xeeeeee); // Grido: white frame
+  if (recessed) {
+    for (const u of [0.125, 3.475]) box(u, g - 0.35, 0.02, 0.25, 3.25 - g, 0.1, 0xeeeeee);
+    box(1.8, 2.8, 0.02, 3.1, 0.1, 0.1, 0xeeeeee);
+  } else box(1.8, g - 0.35, 0.02, 3.6, 3.25 - g, 0.1, 0xeeeeee); // Grido: white frame
   bay(1.8, g + 0.1, 3.1, 2.7 - g, 0.04, 3, 0xfff6ea, true);
   box(1.8, 2.9, 0.4, 3.7, 0.78, 0.8, 0x1446c8); // blue band
   sign('Grido', 3.29, 0.81, '#1446c8', '#ffffff', 2.0, 2.4, 0.66);
@@ -1618,10 +1704,11 @@ function expressSide(box, bay, w, sign, threshold) {
       [15.15, 17.45, 'window'],
     ],
     true,
-    3.6
+    3.6,
+    recessed
   );
   expressPanel(box, sign, 5.05, 2.4);
-  sign('TaTa', 3.33, 0.73, '#8e9398', '#ffffff', 12.4, 3.0, 0.8);
+  sign('TaTa', 3.33, recessed ? 0.78 : 0.73, '#8e9398', '#ffffff', 12.4, 3.0, 0.8);
 }
 
 function muralHouse(box, bay, w, sign, threshold) {

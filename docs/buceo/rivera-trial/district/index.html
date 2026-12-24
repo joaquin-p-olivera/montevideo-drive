@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es-UY">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Montevideo Drive · Buceo desde el auto</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101a21;color:#edf5fa;font:16px system-ui}
+main{max-width:min(98vw,calc((100vh - 150px) * 16 / 9));min-width:min(98vw,640px);margin:1rem auto}
+header,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+select,button{background:#1e333d;border:1px solid #597682;color:white;border-radius:.5rem;padding:.55rem;font:inherit;cursor:pointer}
+figure{aspect-ratio:16/9;position:relative;margin:12px 0;overflow:hidden;cursor:ew-resize;touch-action:none}
+img,video{width:100%;position:absolute;user-select:none;pointer-events:none}
+#left,#baseVideo{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+i{background:#87fae2;width:2px;height:100%;left:var(--cut);position:absolute}
+input{accent-color:#87fae2;flex:1;cursor:ew-resize}
+a{color:#87fae2}small{color:#a7c6d3} b{color:#87fae2}
+</style>
+<main>
+<header><strong>Montevideo Drive <b>·</b> Buceo</strong>
+<select aria-label="Vista"><option value="rivera">Rivera y Solano López · 12:00</option><option value="verdi">Verdi al oeste · 16:00</option><option value="return">Verdi hacia Solano · 14:00</option><option value="pereyra">Juana Pereyra · 15:00</option><option value="fleet">Flota en Juana Pereyra · 15:00</option><option value="route">Recorrido · 33 posiciones</option></select>
+<small>Ultra · WebGPU · <span id="size">1920 × 1080</span> · SwiftShader</small></header>
+<figure style="--cut:50%"><img id="right" alt="Después"><img id="left" alt="Antes"><video hidden muted playsinline id="districtVideo" aria-label="Barrio"></video>
+<video hidden muted playsinline id="baseVideo" aria-label="Cuadra"></video><i></i></figure>
+<footer id="track" style="display:none;margin-bottom:12px">
+<button id="back" aria-label="Posición anterior">−</button>
+<input type="range" min="0" max="32" value="0" step="1" id="tick" aria-label="Posición del auto">
+<output for="tick"></output>
+<button id="next" aria-label="Posición siguiente">+</button>
+</footer>
+<footer><button id="before">Antes · Cuadra</button>
+<input type="range" min="0" max="100" step="0.1" value="50" aria-label="Porcentaje visible de la imagen anterior">
+<button id="after">Después · Barrio</button></footer>
+<p><small>Elegí Recorrido para ver las tres calles paso a paso. Arrastrá sobre la imagen para comparar. Con los botones podés alternar entre las dos capturas completas. Doble clic para volver al centro. El recorrido muestra cuatro capturas por segundo y permite comparar cada posición por separado.</small></p>
+<small>© Intendencia de Montevideo · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap y colaboradores</a> (ODbL) · Vidriera adaptada y reutilizada de <a href="https://www.mapillary.com/app/?pKey=1632134304603562">sirgabouy / Mapillary</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · Auto adaptado de <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Eric Chadwick / Darmstadt Graphics Group GmbH</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Cielo derivado de Blouberg Sunrise 2, Poly Haven, CC0 · <a href="https://www.mapillary.com/app/?pKey=948623405680440">Mapillary, 2016</a> y <a href="https://www.mapillary.com/app/?pKey=815500779350938">2019</a>, recortes de fachadas y materiales de Verdi (CC BY-SA 4.0) · Modelos adaptados de <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan">Cesium Man</a> y <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMilkTruck">Cesium Milk Truck</a> © Cesium, 2017 (CC BY 4.0)</small></main>
+<script>
+const pick = document.querySelector('select');
+const range = document.querySelector('input:not(#tick)');
+const frame = document.querySelector('figure');
+const tick = document.querySelector('#tick');
+const track = document.querySelector('#track');
+const clips = [document.querySelector('#baseVideo'), document.querySelector('#districtVideo')];
+const sources = ['before.mp4', 'after.mp4'];
+const photos = document.querySelectorAll('figure img');
+function seek() {
+  const index = Number(tick.value);
+  const street = index < 12 ? 'Rivera' : index < 21 ? 'Verdi' : 'Juana Pereyra';
+  document.querySelector('output').value = street + ' · ' + (index + 1) + ' / 33';
+  for (const clip of clips) {
+    if (clip.readyState >= 1) clip.currentTime = (index + 0.5) / 4;
+  }
+}
+tick.oninput = seek;
+document.querySelector('#back').onclick = () => {
+  tick.stepDown();
+  seek();
+};
+document.querySelector('#next').onclick = () => {
+  tick.stepUp();
+  seek();
+};
+async function loadClip(clip, source) {
+  if (clip.dataset.loading) return;
+  clip.dataset.loading = 'true';
+  clip.onloadedmetadata = seek;
+  try {
+    // A static HTTP server may ignore byte ranges, leaving seekable.end(0)
+    // at zero. A local blob gives both videos a complete seekable timeline.
+    if (location.protocol.startsWith('http') && !source.startsWith('data:')) {
+      const response = await fetch(source);
+      if (!response.ok) throw new Error('Video unavailable');
+      clip.src = URL.createObjectURL(await response.blob());
+    } else {
+      clip.src = source;
+    }
+  } catch {
+    delete clip.dataset.loading;
+    document.querySelector('output').value = 'No se pudo cargar el recorrido';
+  }
+}
+function selectView() {
+  const route = pick.value === 'route';
+  track.style.display = route ? 'flex' : 'none';
+  document.querySelector('#size').textContent = route ? '1280 × 720' : '1920 × 1080';
+  for (const photo of photos) photo.hidden = route;
+  for (const clip of clips) clip.hidden = !route;
+  if (route) {
+    clips.forEach((clip, i) => loadClip(clip, sources[i]));
+    seek();
+    return;
+  }
+  document.querySelector('#left').src = 'before/' + pick.value + '.jpg';
+  document.querySelector('#right').src = 'after/' + pick.value + '.jpg';
+}
+function cut(value) {
+  range.value = value;
+  frame.style.setProperty('--cut', range.value + '%');
+}
+function drag(event) {
+  const bounds = frame.getBoundingClientRect();
+  cut((event.clientX - bounds.left) * 100 / bounds.width);
+}
+frame.onpointerdown = (event) => {
+  frame.setPointerCapture(event.pointerId);
+  drag(event);
+};
+frame.onpointermove = (event) => {
+  if (frame.hasPointerCapture(event.pointerId)) drag(event);
+};
+frame.ondblclick = () => cut(50);
+range.oninput = () => cut(range.value);
+document.querySelector('#before').onclick = () => cut(100);
+document.querySelector('#after').onclick = () => cut(0);
+pick.onchange = selectView;
+selectView();
+</script>
+</html>

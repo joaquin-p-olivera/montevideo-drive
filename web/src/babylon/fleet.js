@@ -10,6 +10,7 @@ function poses(geometry, count) {
 export class Fleet {
   constructor(model, colors) {
     this.axles = model.axles;
+    this.districtLod = !!model.districtLod;
     this.colors = colors.map(paint);
     const n = colors.length;
     this.distant = new Uint8Array(n);
@@ -34,7 +35,11 @@ export class Fleet {
     const previous = this.distant[id];
     const d2 = eye ? (x - eye.x) ** 2 + (y + eye.z) ** 2 + (z - eye.y) ** 2 : 0;
     const far = this.batches.length > 1 && d2 > (previous === 1 ? 48 : 55) ** 2;
-    const close = eye && this.batches.length > 2 && d2 < (previous === 2 ? 13 : 10) ** 2;
+    const close =
+      eye &&
+      this.batches.length > 2 &&
+      d2 < (this.districtLod ? (previous === 2 ? 29 : 24) : previous === 2 ? 13 : 10) ** 2 &&
+      (!this.districtLod || this.batches[2].used < 3);
     const batch = this.batches[(this.distant[id] = far ? 1 : close ? 2 : 0)];
     const slot = batch.used++,
       c = this.colors[id];

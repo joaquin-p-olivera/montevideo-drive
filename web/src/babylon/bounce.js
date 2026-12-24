@@ -89,7 +89,7 @@ export function indirect(scene, pilot, materials) {
   for (let i = 3; i < lamps.length; i += 4) lamps[i] = bounce.data[i];
   const night = map(lamps, 'Municipal luminaires');
   const bytes = new Uint8Array(lamps.length);
-  const walls = { texture: map(bytes, 'Vertical bounce'), ground, gain: 0 };
+  const walls = { texture: map(bytes, 'Vertical bounce'), ground, gain: 0, block: pilot.riveraBlock };
   for (const [kind, mat] of materials) {
     if (wallKinds.has(kind)) new WallBounce(mat, walls);
   }

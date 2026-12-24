@@ -1,3 +1,4 @@
+import { retailRoom } from './retail-room.js';
 import { paint } from './surface-data.js';
 import { displayBays } from '../rivera-lab/display.js';
 import { cellUV } from './facade-atlas.js';
@@ -70,6 +71,10 @@ export function shopRecesses(face, details) {
       if (type === 'express') cell = 3;
       if (type === 'frost') cell = 5;
       if (type === 'pharmacy') cell = k % 4 === 0 ? 7 : k % 4 === 1 ? 3 : 6;
+      if (o.recessed) {
+        retailRoom(face, point, rect, type, cell, w, h, i);
+        continue;
+      }
       rect('shop-recess', white, (w * k) / parts, (w * (k + 1)) / parts, 0, h, 0.008, cell);
     }
     // Expose the frame depth between the shelf card and the outer glass,

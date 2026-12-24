@@ -28,6 +28,11 @@ VIEWS = {
     'solano': (STILLS['solano'], 16, 'clear'),
     'rambla': (STILLS['rambla'], 16, 'clear'),
     'night': (STILLS['verdi'], 22, 'wet'),
+    'counter': ((-107.05, 182.45, 16.88, -101.35, 182.3, 16.94), 16, 'clear'),
+    'passing': ((-116.2, 186.75, 16.8, -106.5, 179.7, 17.32), 16, 'clear'),
+    'entrance': ((-110.7, 181.6, 16.94, -109.28, 177.02, 17.13), 16, 'clear'),
+    'solanoSide': ((-99.65, 193.16, 16.7, -95.5, 182.5, 17.48), 16, 'clear'),
+    'quarter': ((-117.85, 188.72, 16.02, -112.5, 187.55, 15.76), 16, 'wet'),
     'grido': ((-115, 193, 18.6, -106, 180, 17.8), 12, 'wet'),
     'drive': ((-121.4, 182.1, 17.7, -98, 196, 16.8), 12, 'wet'),
     'sunset': ((-121.4, 182.1, 17.7, -98, 196, 16.8), 19.25, 'wet'),
@@ -35,14 +40,17 @@ VIEWS = {
 }
 
 
-def review(browser, root, folder, backend, views):
+def review(browser, root, folder, backend, views, trial=False, frontage=False):
     page = browser.new_page(viewport={'width': 1920, 'height': 1080})
     page.set_default_timeout(720000)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('console', lambda msg: errors.append(msg.text[:1200]) if msg.type == 'error' else None)
     page.on('response', lambda res: errors.append(res.url) if res.status >= 400 else None)
-    page.goto(root + 'play.html?test=1&quality=ultra&hour=12&weather=wet&renderer=' + backend,
+    variant = '&rivera=studio&vehicle=gt' if trial else ''
+    if frontage:
+        variant += '&frontage=1'
+    page.goto(root + 'play.html?test=1&quality=ultra&hour=12&weather=wet&renderer=' + backend + variant,
               wait_until='commit')
     page.wait_for_function('window.ready || window.failed')
     if errors or page.evaluate('!!window.failed'):
@@ -73,12 +81,12 @@ def review(browser, root, folder, backend, views):
         if errors:
             raise RuntimeError(errors)
         path.with_suffix('.json').write_text(json.dumps(dict(
-            camera=pose, hour=hour, weather=weather, state=state), indent=2))
+            riveraTrial=trial, frontage=frontage, camera=pose, hour=hour, weather=weather, state=state), indent=2))
         print(name, net, flush=True)
     page.close()
 
 
-def compare(before, after, views, backend):
+def compare(before, after, views, backend, trial=False, frontage=False):
     """Reject mismatched shots before using counters or publishing a pair."""
     for name in views:
         pose, hour, weather = VIEWS[name]
@@ -95,10 +103,32 @@ def compare(before, after, views, backend):
             with Image.open(folder / f'{name}.jpg') as frame:
                 if frame.size != (1920, 1080) or ImageStat.Stat(frame.convert('L')).stddev[0] < 10:
                     raise ValueError(f'{folder}/{name} has incorrect dimensions or insufficient contrast')
+            if data.get('riveraTrial', False) != (trial and folder == after):
+                raise ValueError(f'{folder}/{name} has incorrect trial metadata')
+            if data.get('frontage', False) != (frontage and folder == after):
+                raise ValueError(f'{folder}/{name} has incorrect frontage metadata')
             pair.append(state)
         a, b = pair
-        for key in ('level', 'cars', 'people', 'parked', 'heroTriangles', 'facades', 'ssr', 'planar',
-                    'residentTiles', 'network'):
+        keys = ('level', 'cars', 'people', 'parked', 'heroTriangles', 'facades', 'ssr', 'planar',
+                'residentTiles', 'network')
+        if frontage:
+            # New material batches account for the tile delta. Reject an
+            # ignored flag or extra scenery streaming into just one shot.
+            if b['residentTriangles'] <= a['residentTriangles']:
+                raise ValueError(f'{name} did not load the recessed bays')
+            for key in ('residentTiles', 'uploadedTiles', 'activeTiles'):
+                if b[key] - a[key] != b['tiles'] - a['tiles']:
+                    raise ValueError(f'{name} has unmatched {key} outside the new batches')
+            keys = tuple(key for key in keys if key != 'residentTiles')
+        if trial:
+            keys += ('activeTiles',)
+        if trial or frontage:
+            keys += ('player', 'near', 'far', 'visiblePeople', 'visibleParked')
+        for key in keys:
+            if trial and key == 'heroTriangles':
+                if b[key] <= a[key]:
+                    raise ValueError(f'{name} did not load the concept vehicle')
+                continue
             if a[key] != b[key]:
                 raise ValueError(f'{name} has mismatched {key}')
         print(name, {key: b[key] - a[key] for key in ('residentBytes', 'meshCount', 'textures', 'indices')})
@@ -110,13 +140,15 @@ if __name__ == '__main__':
     parser.add_argument('--backend', choices=['webgpu', 'webgl'], default='webgpu')
     parser.add_argument('--view', action='append', choices=VIEWS, help='Repeat to select specific views')
     parser.add_argument('--compare', type=Path, metavar='BASELINE', help='Audit existing pairs without rendering')
+    parser.add_argument('--frontage', action='store_true', help='Enable the recessed retail corner')
+    parser.add_argument('--rivera-trial', action='store_true', help='Capture or audit the opt-in Rivera study')
     args = parser.parse_args()
     if args.compare:
-        compare(args.compare, args.folder, args.view or VIEWS, args.backend)
+        compare(args.compare, args.folder, args.view or VIEWS, args.backend, args.rivera_trial, args.frontage)
         raise SystemExit(0)
     with serve(WEB / 'public') as url, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'), args=[
             '--enable-unsafe-webgpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
             '--enable-features=Vulkan', '--use-vulkan=swiftshader'])
-        review(browser, url, args.folder, args.backend, args.view or VIEWS)
+        review(browser, url, args.folder, args.backend, args.view or VIEWS, args.rivera_trial, args.frontage)
         browser.close()

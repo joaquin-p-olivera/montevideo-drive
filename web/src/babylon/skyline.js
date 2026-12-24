@@ -17,6 +17,7 @@ import { solar } from './solar.js';
 import { grade } from './daylight.js';
 
 export function atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection) {
+  const study = pilot.riveraTrial;
   const { heads, set } = indirect(scene, pilot, materials);
   const glints = { lights: [], level: 0 };
   for (const kind of ['road', 'road_concrete']) {
@@ -28,8 +29,8 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   const atmosphereMap = new AtmosphericSky(sky);
   const fill = scene.getLightByName('Diffuse sky');
   const post = new DefaultRenderingPipeline('Lens', true, scene, [camera], false);
-  post.bloomThreshold = 0.93;
-  post.bloomWeight = 0.126;
+  post.bloomThreshold = study ? 0.84 : 0.93;
+  post.bloomWeight = study ? 0.165 : 0.126;
   post.bloomKernel = 42;
   post.bloomScale = 0.5;
   post.bloomEnabled = settings.bloom;
@@ -143,7 +144,16 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       image.colorCurves.highlightsExposure = -14 - 12 * day;
       image.colorCurves.globalSaturation = -6 - 3 * day;
     }
-    scene.environmentIntensity = sun.sky;
+    if (study && style.graded) {
+      image.colorCurves.shadowsHue = 213;
+      image.colorCurves.shadowsDensity = 22;
+      image.colorCurves.highlightsHue = 34;
+      image.colorCurves.highlightsDensity = 21;
+      image.colorCurves.globalSaturation = -5;
+      image.contrast = 1.055 + day * 0.157;
+      image.exposure = baseExposure *= 1 + 0.085 * day;
+    }
+    scene.environmentIntensity = sun.sky * (study ? 1 - 0.18 * day : 1);
     atmosphereMap.sun = sun;
     atmosphereMap.storm = storm ? 1 : cloudy ? 0.93 : 0;
     scene.fogColor.set(
@@ -151,7 +161,23 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       0.041 + day * (storm || cloudy ? 0.408 : 0.576) + oblique * 0.043 + dusk * 0.06,
       0.082 + day * (storm || cloudy ? 0.432 : 0.652) - oblique * 0.041 - dusk * 0.022
     );
-    scene.fogDensity = sun.density;
+    scene.fogDensity = sun.density * (study && !storm && !cloudy ? 1 + 0.29 * day : 1);
+    if (study) {
+      scene.fogColor.r += 0.105 * day;
+      scene.fogColor.g += 0.052 * day;
+    }
+    if (pilot.districtStudy && !storm && !cloudy) {
+      // Shift depth cues into the middle distance. Preserve the night response.
+      scene.fogDensity *= 1 + 0.24 * day;
+      scene.fogColor.r -= 0.076 * day;
+      scene.fogColor.b += 0.043 * day;
+      if (style.graded) {
+        image.colorCurves.highlightsExposure -= 7 * day;
+        image.colorCurves.shadowsExposure += 8 * day;
+        image.colorCurves.globalSaturation -= 6 * day;
+        image.exposure = baseExposure *= 1.0 + 0.045 * day;
+      }
+    }
     light.direction.set(...sun.direction);
     const center = pilot.rig.focus;
     light.direction.scaleToRef(-105, light.position);
@@ -213,9 +239,9 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       post.prepare();
     }
     // A shorter, denser kernel keeps silhouettes clean against the sky.
-    ao.radius = 0.43;
-    ao.totalStrength = 1.85;
-    ao.samples = 12;
+    ao.radius = study ? 0.62 : 0.43;
+    ao.totalStrength = study ? 2.08 : 1.85;
+    ao.samples = study ? 16 : 12;
     shadow.filteringQuality = 0;
     post.bloomEnabled = s.bloom;
     post.fxaaEnabled = s.aa;

@@ -1,3 +1,4 @@
+import { districtCast } from './district-cast.js';
 import { FleetFinish } from './fleet-finish.js';
 import { preparePlates } from '../car-finishes.js';
 import { distantCar } from '../distant-cars.js';
@@ -148,7 +149,17 @@ function population(props, models, signals, ground, arrays, integral, shape) {
     }
     signals.update(time);
   }
-  return { traffic, people, vehicles, update, reset, parked };
+  return {
+    traffic,
+    people,
+    vehicles,
+    update,
+    reset,
+    parked,
+    get clock() {
+      return time;
+    },
+  };
 }
 
 // Merge pieces with identical finishes once, decoding normalized GLB
@@ -223,7 +234,7 @@ function contact() {
   return data;
 }
 
-function batch(scene, name, data, source, colors, radius, integral, parked, close) {
+function batch(scene, name, data, source, colors, radius, integral, parked, close, cast) {
   const mesh = new Mesh('npc-' + name, scene);
   data.applyToMesh(mesh);
   const mat = (mesh.material = new PBRMaterial(mesh.name, scene));
@@ -276,6 +287,7 @@ function batch(scene, name, data, source, colors, radius, integral, parked, clos
   function pack(input, attributes, player, count) {
     const poses = input.instanceMatrix.array;
     for (let i = 0; i < input.count; i++) {
+      if (name === 'person' && cast?.replaced.has(input === cast.torso ? i : i >> 1)) continue;
       const offset = i * 16;
       const x = poses[offset + 12],
         z = poses[offset + 14];
@@ -327,7 +339,8 @@ export async function createActors(
   integral = false,
   shape = 'sedan',
   texture,
-  detailBody
+  detailBody,
+  district = false
 ) {
   const finish = { lights: 0 };
   if (integral && texture) {
@@ -339,6 +352,12 @@ export async function createActors(
   // Reuse the already decoded hero GLB for matching parked and moving
   // vehicles. Loading all four high-resolution models would add 6 MB.
   if (integral && loaded[shape] && detailBody) loaded[shape].detail = detailBody;
+  const cast = district
+    ? await districtCast(scene, loaded).catch((error) => {
+        console.warn('District actors unavailable', error);
+        return null;
+      })
+    : null;
   const types = ['sedan', 'suv', 'hatch'];
   if (integral) types.push('van', 'pickup', 'wagon');
   const models = {};
@@ -348,14 +367,17 @@ export async function createActors(
   }
   const sim = population(props, models, signals, ground, city.arrays, integral, shape);
   const { people, traffic } = sim;
+  if (cast) cast.torso = people.torso;
   const uploads = [];
   const draw = (kind, data, source, colors, radius, parked, close) =>
-    batch(scene, kind, data, source, colors, radius, integral, parked, close);
+    batch(scene, kind, data, source, colors, radius, integral, parked, close, cast);
   let near = 0,
     far = 0,
     visiblePeople = 0,
     visibleParked = 0;
   const shadow = contact();
+  let districtSedans = 0,
+    districtVans = 0;
   for (const [type, group] of traffic.fleets) {
     const stationary = sim.parked?.groups.get(type).fleet;
 
@@ -374,6 +396,8 @@ export async function createActors(
       );
       uploads.push((player) => {
         const n = colors(player);
+        if (cast && type === 'sedan' && lod === 2) districtSedans = n + (parked?.count ?? 0);
+        if (cast && type === 'van' && lod === 0) districtVans = n + (parked?.count ?? 0);
         if (distant) far += n;
         else near += n;
       });
@@ -426,6 +450,7 @@ export async function createActors(
     reset: sim.reset,
     update(dt, player, level = 1, population, observer = player, walker) {
       sim.update(dt, player, level, population, observer, walker);
+      cast?.update(people, observer, sim.clock, level);
       visibleParked = sim.parked?.select(observer) ?? 0;
       near = far = 0;
       for (const upload of uploads) upload(observer);
@@ -436,7 +461,15 @@ export async function createActors(
       people: people.people.length,
       near,
       far,
-      visiblePeople,
+      visiblePeople: visiblePeople + (cast?.replaced.size ?? 0),
+      ...(district
+        ? {
+            districtReady: !!(cast && loaded.sedan?.districtLod && loaded.van),
+            districtWalkers: cast?.replaced.size ?? 0,
+            districtSedans,
+            districtVans,
+          }
+        : {}),
       parked: sim.parked?.bodies.length ?? 0,
       visibleParked,
     }),

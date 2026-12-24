@@ -50,11 +50,20 @@ export function recording(engine, cap, duration = 10000) {
 
 // Export only rendering counters, never the session, save slot or route.
 export function snapshot(sim, settings) {
+  const state = sim.stats();
   const { width, height, indices, meshCount, textures, residentBytes, activeTiles, cars, people, webgpu } =
-    sim.stats();
+    state;
   const { session, ...graphics } = settings;
   return {
     graphics,
+    ...(settings.districtStudy
+      ? {
+          districtReady: state.districtReady,
+          districtSedans: state.districtSedans,
+          districtVans: state.districtVans,
+          districtWalkers: state.districtWalkers,
+        }
+      : {}),
     cap: session.cap,
     level: session.level,
     mode: sim.explore.state().mode,
