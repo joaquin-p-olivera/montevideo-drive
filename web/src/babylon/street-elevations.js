@@ -141,6 +141,8 @@ export function streetElevations(city, ground, face, covered) {
         (i + 3) % 8,
         i % 3 !== 1
       );
+      // Close the sides where a doorway retains the original setback.
+      for (const edge of [s, t - 0.085]) e.box(sill, edge, edge + 0.085, b, h - 0.18, -1.18, 0.177);
       e.box(cream, s, t, h - 0.18, h, -1.14, 0.34);
       if (i === 0 || i === 3 || i === 6) e.box(sill, s, s + 0.16, floor, h, -0.95, 0.23);
     }
@@ -180,6 +182,8 @@ export function streetElevations(city, ground, face, covered) {
         e.box(metal, s + 0.32, t - 0.32, f + 2.86, f + 3.01, -0.02, 0.52);
         e.panel(shadow, s, t, f - 0.62, f + 0.55, 0.18);
       }
+      for (const edge of [0, e.width - 0.08])
+        e.box(sill, edge, edge + 0.08, e.grade(edge) - 0.2, h - 0.1, -0.12, 0.18);
       e.cap(h, -0.2);
     }
   }
@@ -218,6 +222,7 @@ export function streetElevations(city, ground, face, covered) {
         if (gallery && level === 2) e.box(cream, s, t, z + 2.95, z + 3.08, -0.16, 1.18);
       }
     }
+    for (const edge of [0, e.width - 0.12]) e.box(sill, edge, edge + 0.12, -0.36, 10.32, -1.58, 0.18);
     e.cap(10.38, -1.52);
   }
   return stats;

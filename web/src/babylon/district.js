@@ -505,7 +505,15 @@ export async function district(enhanced = false, pilot = null) {
   ]);
   const ground = new Ground(city);
   ground.roadAt = roadSampler(city.arrays);
-  const details = solanoDetails(city, ground, undefined, undefined, pilot?.frontage, pilot?.riveraBlock);
+  const details = solanoDetails(
+    city,
+    ground,
+    undefined,
+    undefined,
+    pilot?.frontage,
+    pilot?.riveraBlock,
+    pilot?.streetStudy
+  );
   flattenSetbacks(city, ground);
   gradeVerge(details, ground);
   const integral = !!pilot?.integral;

@@ -160,3 +160,48 @@ export function residentialBay(box, w) {
   box(w / 2, 5.32, 1.44, w, 0.062, 0.41, bronze, METAL);
   box(w / 2, 1.24, 1.437, w, 0.55, 0.18, 0x4d4940, STONE);
 }
+
+// The Laika glazing sits behind a red vinyl band and a deep soffit in
+// frame 1394730875792148. Stock, shelving and shutter drops are estimates.
+// Keep the central cut entrance and its door sweep clear.
+export function cornerDisplays(box, w, side) {
+  const count = side ? 6 : 4;
+  const pitch = (w - 0.24) / count;
+  const offset = side ? 3.14 : 0.71;
+  const bottom = side ? 1.63 : 1.36;
+  const stock = [0x953529, 0x484e59, 0xc8944e, 0x81786c, 0x355858, 0x9e795e];
+  for (let i = 0; i < count; i++) {
+    const center = 0.12 + (i + 0.5) * pitch;
+    for (let row = 0; row < 2; row++) {
+      const y = bottom + 1.4 + row * 0.48;
+      const n = Math.floor(pitch / 0.26);
+      for (let k = 0; k < n; k++) {
+        const u = center + ((0.5 + k - n * 0.5) * (pitch - 0.22)) / n;
+        const tone = (k * 7 + i * 3 + row * 5) % stock.length;
+        const size = (pitch - 0.29) / n;
+        box(u, y, offset - 0.016, size, 0.24 + 0.025 * tone, 0.058, stock[tone], PLASTER);
+        box(u, y + 0.075, offset + 0.019, size * 0.8, 0.065, 0.016, 0xa1967c, PLASTER);
+      }
+      box(center, y - 0.055, offset, pitch - 0.12, 0.056, 0.084, bronze, METAL);
+    }
+    box(center, bottom + 0.18, offset - 0.015, pitch - 0.21, 0.54, 0.07, 0x33302c, METAL);
+    for (const u of [-1, 1])
+      box(center + (u * (pitch - 0.18)) / 2, bottom, offset + 0.035, 0.028, 3.02, 0.125, edge, METAL);
+  }
+  const outer = side ? 3.45 : 2.13;
+  box(w / 2, 4.58, (offset + outer) / 2, w, 0.07, outer - offset, 0x504b45, PLASTER);
+  for (let i = 0; i < count; i++) {
+    const u = 0.12 + (i + 0.5) * pitch;
+    box(u, 4.55, outer - 0.18, 0.31, 0.042, 0.155, 0xd7cdb4, METAL);
+  }
+  // Make the shutter roll and tracks readable from the opposite curb.
+  for (const u of side ? [2.2, 6, 9.6] : [w / 2]) {
+    const span = side ? 1.53 : 2.28;
+    const height = side && u === 6 ? 0.41 : 0.82;
+    const d = side ? 0.79 : 0.86;
+    box(u, 7.74 - height, d, span, height, 0.067, 0xbfb39f, METAL);
+    for (let i = 0; i < height / 0.088; i++)
+      box(u, 7.72 - 0.088 * i, d + 0.045, span, 0.018, 0.038, 0x797365, METAL);
+    box(u, 7.75, d, span + 0.24, 0.13, 0.31, edge, PLASTER);
+  }
+}
