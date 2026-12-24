@@ -159,6 +159,7 @@ test('the whole block requires both shop and lighting changes on the candidate o
 test('district comparison keeps the entire prior block active in either order', () => {
   const run = (districtStudy) => {
     const snapshot = () => ({
+      districtReady: districtStudy,
       graphics: { riveraBlock: true, riveraTrial: true, frontage: true, districtStudy },
     });
     return { route: 'rivera', ticks: 520, initial: snapshot(), final: snapshot() };
@@ -168,6 +169,9 @@ test('district comparison keeps the entire prior block active in either order', 
   assert.equal(compareRoutes(prior, candidate).baseline, prior);
   assert.equal(compareRoutes(candidate, prior).studio, candidate);
   assert.throws(() => compareRoutes(candidate, candidate), /profiles/);
+  candidate.final.districtReady = false;
+  assert.throws(() => compareRoutes(prior, candidate), /assets/);
+  candidate.final.districtReady = true;
   prior.final.graphics.frontage = false;
   assert.throws(() => compareRoutes(prior, candidate), /profiles/);
 });

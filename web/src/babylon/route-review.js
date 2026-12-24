@@ -31,6 +31,10 @@ export async function driveReview(
     await engine.present();
     const initial = snapshot(sim, settings);
     const peak = { residentSectorBytes: initial.residentSectorBytes, jsHeapBytes: initial.jsHeapBytes };
+    if (settings.districtStudy) {
+      if (!initial.districtReady) throw Error('Incomplete district assets');
+      for (const key of ['districtWalkers', 'districtSedans', 'districtVans']) peak[key] = initial[key];
+    }
     run = recording(engine, cap, Infinity);
     let timing;
     for (let tick = 0; tick <= ticks; tick += stride) {
@@ -85,6 +89,7 @@ export function compareRoutes(first, second) {
         (district && !(frame.graphics.riveraTrial && frame.graphics.riveraBlock && frame.graphics.frontage))
       )
         throw Error('Expected both visual profiles');
+      if (district && run === studio && !frame.districtReady) throw Error('Incomplete district assets');
       for (const key of ['cap', 'width', 'height', 'level', 'webgpu', 'cars', 'people']) {
         if (frame[key] !== reference[key]) throw Error('Mismatched route parameter ' + key);
       }

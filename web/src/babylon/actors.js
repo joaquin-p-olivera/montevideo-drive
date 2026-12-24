@@ -376,6 +376,8 @@ export async function createActors(
     visiblePeople = 0,
     visibleParked = 0;
   const shadow = contact();
+  let districtSedans = 0,
+    districtVans = 0;
   for (const [type, group] of traffic.fleets) {
     const stationary = sim.parked?.groups.get(type).fleet;
 
@@ -394,6 +396,8 @@ export async function createActors(
       );
       uploads.push((player) => {
         const n = colors(player);
+        if (cast && type === 'sedan' && lod === 2) districtSedans = n;
+        if (cast && type === 'van' && lod === 0) districtVans = n;
         if (distant) far += n;
         else near += n;
       });
@@ -458,7 +462,14 @@ export async function createActors(
       near,
       far,
       visiblePeople: visiblePeople + (cast?.replaced.size ?? 0),
-      districtWalkers: cast?.replaced.size ?? 0,
+      ...(district
+        ? {
+            districtReady: !!(cast && loaded.sedan?.districtLod && loaded.van),
+            districtWalkers: cast?.replaced.size ?? 0,
+            districtSedans,
+            districtVans,
+          }
+        : {}),
       parked: sim.parked?.bodies.length ?? 0,
       visibleParked,
     }),
