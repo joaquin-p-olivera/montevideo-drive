@@ -535,7 +535,7 @@ export async function district(enhanced = false, pilot = null) {
     Object.assign(pilot.facades, surveyed);
     if (pilot.districtStudy) {
       pilot.facades.verdiBand = verdiBand(city, add);
-      pilot.facades.verdiReturns = verdiReturns(city, ground, add);
+      pilot.facades.verdiReturns = verdiReturns(city, ground, add, pilot.facades.bocattiReturn);
       pilot.stonePhoto = await stonePixels();
     }
   } else if (pilot) pilot.facades = pilot.neighborhood(city, ground, details, add, 280);

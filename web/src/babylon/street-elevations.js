@@ -112,6 +112,7 @@ export function streetElevations(city, ground, face, covered) {
       [-48, 97],
     ])
   ) {
+    stats.bocattiReturn = true;
     const e = elevation(city, ground, face, 1208, [-70.85, 82.95], [-46.5, 98.39], stats);
     const w = e.width / 8;
     for (let i = 0; i < 8; i++) {
