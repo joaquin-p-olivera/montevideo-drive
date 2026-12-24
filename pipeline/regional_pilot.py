@@ -105,14 +105,20 @@ def browser_scene(page, files, layers, folder):
     return result
 
 
+class BlankCapture(ValueError):
+    """The inspection camera has no usable rendered detail."""
+
+
 def capture(page, pose, path):
     active = page.evaluate("pose => window.capturePose(pose)", pose)
-    require(active > 0, "Empty frame")
+    if not active:
+        raise BlankCapture("Empty frame")
     frame = page.locator("canvas").screenshot()
     with Image.open(BytesIO(frame)) as png:
         rgb = np.asarray(png.convert("RGB"))
-    require(rgb.shape == (vision.HEIGHT, vision.WIDTH, 3) and rgb.std(axis=(0, 1)).max() > 2,
-            "Blank or resized Babylon capture")
+    require(rgb.shape == (vision.HEIGHT, vision.WIDTH, 3), "Resized Babylon capture")
+    if rgb.std(axis=(0, 1)).max() <= 2:
+        raise BlankCapture("Blank Babylon capture")
     path.write_bytes(frame)
     return rgb
 
@@ -143,7 +149,12 @@ def inspect_views(page, args, tile, terrain, crossings, token):
             continue
         identifier = str(meta["id"])
         pose = dict(position=(cam.c-tile["origin"]).tolist(), rotation=cam.R.tolist(), fov=fov)
-        rendered = capture(page, pose, args.out/(identifier+".png"))
+        try:
+            rendered = capture(page, pose, args.out/(identifier+".png"))
+        except BlankCapture:
+            logging.warning("Holding unusable Babylon view %s", identifier)
+            skipped["blank-render"] += 1
+            continue
         labels = segment(corrected)
         candidates = vision.components(labels, valid)
         associate(candidates, crossings, cam, terrain, fov)

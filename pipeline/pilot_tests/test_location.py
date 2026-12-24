@@ -69,3 +69,19 @@ class Location(unittest.TestCase):
         with patch("regional_pilot_views.survey.location", side_effect=lambda r: (20, int(r["id"]))):
             selected = overlapping(images, (0, 0, 256, 256), [(20, 40)], 3)
         self.assertEqual({item["id"] for item in selected}, {"10", "18", "26"})
+
+    def test_blank_frame_is_distinct_from_camera_contract_errors(self):
+        from io import BytesIO
+        from unittest.mock import Mock
+        from PIL import Image
+        from regional_pilot import BlankCapture, capture
+        page, path = Mock(), Mock()
+        page.evaluate.return_value = 3
+        for width, error in ((640, BlankCapture), (639, ValueError)):
+            png = BytesIO()
+            Image.new("RGB", (width, 384)).save(png, format="PNG")
+            page.locator.return_value.screenshot.return_value = png.getvalue()
+            with self.assertRaises(error) as thrown:
+                capture(page, {}, path)
+            self.assertIs(type(thrown.exception), error)
+        path.write_bytes.assert_not_called()
