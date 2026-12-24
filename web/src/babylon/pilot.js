@@ -9,6 +9,7 @@ import { babylon, prepareGPU } from './engine.js';
 export async function buceo(canvas, settings) {
   const pilot = {
     session: settings.session,
+    districtStudy: !!settings.districtStudy,
     riveraBlock: !!settings.riveraBlock,
     frontage: !!settings.frontage,
     riveraTrial: !!settings.riveraTrial,

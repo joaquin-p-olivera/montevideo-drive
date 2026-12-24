@@ -29,7 +29,8 @@ export async function startGame(webgl = false) {
   const test = params.has('test');
   const { settings, session } = gameSession(params);
   settings.webgl = webgl;
-  settings.riveraBlock = params.get('rivera') === 'block';
+  settings.districtStudy = params.get('rivera') === 'district';
+  settings.riveraBlock = settings.districtStudy || params.get('rivera') === 'block';
   settings.frontage = settings.riveraBlock || params.get('frontage') === '1';
   settings.riveraTrial = settings.riveraBlock || params.get('rivera') === 'studio';
   const { save } = session;
@@ -364,18 +365,19 @@ export async function startGame(webgl = false) {
     // importing its measurement or reporting UI into the game.
     window.study = {
       driveReview: (ticks) => driveReview(sim, settings, ticks),
-      async frame(index, seconds, level) {
+      async frame(index, seconds, level, start = null) {
         if (index !== -1) throw Error('Expected a driving sample');
         sim.reset(level);
+        if (start && !drive.restore(start)) throw Error('Obstructed study start');
         const turn = new Set(['KeyD']),
           forward = new Set(['KeyW']);
         for (let i = 0; i < Math.round(seconds * 60); i++)
-          sim.step(1 / 60, i >= 104 && i < 188 ? turn : forward);
+          sim.step(1 / 60, !start && i >= 104 && i < 188 ? turn : forward);
         nav.update(0);
         await sim.ready();
         present();
         hud();
-        return sim.stats();
+        return { ...sim.stats(), chase: explore.pose() };
       },
       view: sim.view,
       stats: sim.stats,
