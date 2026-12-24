@@ -1,3 +1,4 @@
+import { kerbFinish } from './street-surface.js';
 import { mineralWash } from './mineral.js';
 import { CityMaterial } from './city-material.js';
 import { RawTexture, Texture, Constants } from '@babylonjs/core';
@@ -65,6 +66,7 @@ export function exposure(scene, materials, pilot) {
         stone: !!pilot.stonePhoto && ['wall', 'plaster', 'boundary', 'plinth'].includes(kind),
         wall,
         traffic,
+        street: pilot.streetStudy,
         district: pilot.districtStudy && !!city.horizonBytes,
         block: traffic || kind === 'curb' || kind === 'sidewalk' ? block : null,
       });
@@ -233,6 +235,7 @@ class Exposure extends CityMaterial {
      : ''
  }
  ${this.field?.block ? blockWear : ''}
+ ${this.field?.street && this._material.name === 'curb' ? kerbFinish : ''}
  ${
    this.field?.block && this._material.name === 'curb'
      ? `
@@ -262,6 +265,24 @@ class Exposure extends CityMaterial {
  #ifdef REFLECTION
  // Warm first-bounce tint in the indirect term only.
  finalIrradiance*=vec3f(diffuseAccess)+vec3f(.135,.077,.027)*enclosure;
+ #endif
+ `
+     : ''
+ }
+ ${
+   this.field?.street && this.field?.district
+     ? `
+ // The near horizon limits the solid angle of indirect light. Sample
+ // both sides of the outward normal to give returns and sheltered
+ // entrances a softer, less uniform falloff than a single sky lookup.
+ let lateral: vec2f=vec2f(-geometricNormalW.z,geometricNormalW.x)*urbanGrid.xy;
+ let recessA: vec2f=textureSampleLevel(skyAccess,skyAccessSampler,urbanUV+escape*1.6+lateral*1.85,0.).rg;
+ let recessB: vec2f=textureSampleLevel(skyAccess,skyAccessSampler,urbanUV+escape*1.6-lateral*1.85,0.).rg;
+ let pocket: f32=smoothstep(.13,.86,mix(recessA.r+recessB.r,recessA.g+recessB.g,smoothstep(.3,6.,elevation))*.5)
+    *(1.-smoothstep(6.,21.,elevation))*localFade;
+ finalDiffuse*=1.-pocket*.19;
+ #ifdef REFLECTION
+ finalIrradiance*=mix(vec3f(1.),vec3f(.77,.72,.68),pocket);
  #endif
  `
      : ''

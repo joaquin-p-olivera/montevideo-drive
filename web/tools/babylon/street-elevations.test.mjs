@@ -35,3 +35,17 @@ test('Stepped wings remain anchored, have finite UVs and shade all reveals', () 
   );
   assert.equal(missing.streetWindows, 0);
 });
+
+import { pavementGrain } from '../../src/babylon/street-surface.js';
+test('survey grain flips north, rejects chroma and preserves the tyre field', () => {
+  const rgba = new Uint8Array(4 * 9 * 9).fill(115);
+  const data = new Uint8Array(2 * 9 * 9).fill(16);
+  const primary = 9 * 2 + 4;
+  rgba.fill(147, 4 * primary, 4 * primary + 3);
+  rgba[(9 * 4 + 3) * 4 + 1] = 176;
+  pavementGrain(rgba, 9, 9, data);
+  assert.ok(data[(6 * 9 + 4) * 2] > 16);
+  assert.equal(data[(2 * 9 + 4) * 2], 16);
+  assert.equal(data[(4 * 9 + 3) * 2], 16);
+  assert.ok(data.every((v, i) => i % 2 === 0 || v === 16));
+});

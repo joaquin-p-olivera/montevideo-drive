@@ -178,6 +178,18 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
         image.exposure = baseExposure *= 1.0 + 0.045 * day;
       }
     }
+    if (pilot.streetStudy && !storm && !cloudy) {
+      // Keep the middle distance legible from the coast. Only tint
+      // atmospheric scattering here, leaving lamps and night grading alone.
+      scene.fogDensity *= 1 - 0.32 * day;
+      scene.fogColor.r -= 0.055 * day;
+      scene.fogColor.g += 0.012 * day;
+      if (style.graded) {
+        image.colorCurves.shadowsExposure -= 5 * day;
+        image.colorCurves.highlightsExposure += 4 * day;
+        image.colorCurves.globalSaturation += 5 * day;
+      }
+    }
     light.direction.set(...sun.direction);
     const center = pilot.rig.focus;
     light.direction.scaleToRef(-105, light.position);
@@ -195,6 +207,11 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     fill.intensity = 0.3 + (cloudy ? 1.05 : storm ? 0.53 : 0.42) * day;
     fill.diffuse.set(0.64 + 0.12 * day, 0.76 + 0.13 * day, 1);
     fill.groundColor.set(0.18 + 0.37 * day, 0.23 + 0.21 * day, 0.34 + 0.016 * day);
+    if (pilot.streetStudy && !cloudy && !storm) {
+      light.intensity *= 1 + 0.085 * day;
+      fill.intensity *= 1 - 0.1 * day;
+      fill.groundColor.r += 0.045 * day;
+    }
     lamp.emissiveColor.set(3.3 * lamps, 2.65 * lamps, 1.84 * lamps);
     beam.intensity = 56 * lamps;
     if (old !== dark || !style.initialized) {

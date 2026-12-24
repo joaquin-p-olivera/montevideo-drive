@@ -1,6 +1,7 @@
 import { pereyraIsland } from './pereyra-island.js';
 import { parkPaving, pereyraTiles } from './park-paving.js';
 import { installDisplay } from './facade-atlas.js';
+import { surveyPavement } from './street-surface.js';
 import { streetMask } from './exposure.js';
 import { parcelColors } from './yards.js';
 import { verdiBand, stonePixels, verdiReturns } from './verdi-material.js';
@@ -571,7 +572,10 @@ export async function district(enhanced = false, pilot = null) {
   ];
   if (pilot) {
     Object.assign(pilot, { city, ground, props, signals, instances: [] });
-    if (integral) pilot.streetMask = streetMask(city, ground, props, parts);
+    if (integral) {
+      pilot.streetMask = streetMask(city, ground, props, parts);
+      if (pilot.streetStudy) await surveyPavement(pilot.streetMask);
+    }
     if (integral) {
       pilot.instances.push(pilot.grass.mesh);
       if (city.hedgeSprays) pilot.instances.push(city.hedgeSprays);
