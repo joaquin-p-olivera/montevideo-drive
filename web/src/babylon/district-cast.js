@@ -1,12 +1,24 @@
 import { Mesh, PBRMaterial, VertexData, VertexBuffer } from '@babylonjs/core';
+import { channel } from './surface-data.js';
 import { assetBytes, assetStreams } from './asset-streams.js';
+
+// Preserve the fleet atlas but fit it to the new bumper planes. Never
+// change the source plate shared by the regular sedan LOD.
+function fittedPlate(plate, type) {
+  const { position } = plate.attributes;
+  const copy = channel(position.array.slice(), 3);
+  const [back, front] = type === 'sedan' ? [-1.92, 2.173] : [-2.122, 2.201];
+  for (let i = 0; i < position.count; i++)
+    copy.setXYZ(i, position.getX(i) < 0 ? back : front, position.getY(i), position.getZ(i));
+  return { ...plate, attributes: { ...plate.attributes, position: copy } };
+}
 
 export function installBodies(loaded, bytes) {
   const groups = Object.fromEntries(assetStreams(bytes).parts.map(({ name, geometry }) => [name, geometry]));
   for (const type of ['sedan', 'van']) {
     const model = loaded[type];
     if (!model) continue;
-    const parts = { plate: model.plate };
+    const parts = { plate: fittedPlate(model.plate, type) };
     for (const key of ['body', 'paint', 'rear', 'front', 'glass']) {
       const piece = groups[type + '-' + key];
       if (!piece) throw Error('Missing district vehicle part ' + key);

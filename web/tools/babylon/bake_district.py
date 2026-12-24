@@ -45,9 +45,11 @@ def actor():
     load('people')
     body = bpy.data.objects['Cesium_Man']
     ids = []
+    neck = []
     for v in body.data.vertices:
         joint = body.vertex_groups[max(v.groups, key=lambda g: g.weight).group].name
         z = (body.matrix_world @ v.co).z
+        neck.append('neck' in joint)
         if 'neck' in joint:
             part = 3 if z > 1.418 else 2
         elif 'leg' in joint:
@@ -74,6 +76,15 @@ def actor():
         # Blender -Y is forward. Compress the high running stride towards
         # the support foot, keeping the grounded sole on the walk.
         p[:, 2] -= p[:, 2].min()
+        # The source has a spherical helmet. Narrow it around its animated
+        # centre, blending through the neck and retaining the sole datum.
+        skull = np.array(neck) & (p[:, 2] > p[:, 2].max() - .26)
+        pivot = .5 * (p[skull].max(axis=0) + p[skull].min(axis=0))
+        weight = np.clip((p[:, 2] - pivot[2] + .20) / .10, 0, 1)[:, None]
+        scale = 1 - weight * [.54, .42, .22]
+        p = pivot + (p - pivot) * scale
+        n /= scale
+        n /= np.maximum(.0001, np.linalg.norm(n, axis=1, keepdims=True))
         p[:, 1] *= .73 + .27 * np.clip(p[:, 2], 0, 1)
         xyz = p[:, [1, 2, 0]] * [-1.15, 1.16, 1.13]
         normal = n[:, [1, 2, 0]] * [-1, 1, 1]
