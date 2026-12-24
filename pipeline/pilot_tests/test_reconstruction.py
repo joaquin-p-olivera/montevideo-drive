@@ -66,7 +66,7 @@ class Reconstruction(unittest.TestCase):
         self.assertEqual(wall, original)
         self.assertEqual(edit["material"], "brick")
         self.assertNotEqual(wall["tintSRGB"], result["tintSRGB"])
-        self.assertEqual(result["openings"][0]["rectM"], [.95, 1, 1.1, 1])
+        self.assertEqual(result["openings"][0]["nearRectM"], [.95, 1, 1.1, 1])
 
     def test_reject_stale_or_mismatched_evidence(self):
         tile = dict(id="x0_y0", origin=[0, 0, 0])
@@ -80,3 +80,20 @@ class Reconstruction(unittest.TestCase):
         report["frames"][0]["imageId"] = "2"
         with self.assertRaisesRegex(ValueError, "Mismatched"):
             validated(report, "abc", tile, 1)
+
+    def test_clip_backing_wall_only_and_retain_roof_strip(self):
+        from regional_reconstruction_shell import clip
+        backing = np.array([[[0., 0., 0.], [4, 0, 0], [0, 4, 0]], [[0., 4., 0.], [4, 0, 0], [4, 4, 0]]])
+        wall = dict(baseLocal=[1, 0, 0], right=[1, 0, 0], sizeM=[2, 3])
+        result = clip(backing, wall)
+        area = np.cross(result[:, 1]-result[:, 0], result[:, 2]-result[:, 0])[:, 2]/2
+        self.assertTrue((area > 0).all())
+        self.assertAlmostEqual(area.sum(), 10., places=5)
+        distant = backing+[0, 0, .2]
+        np.testing.assert_array_equal(distant, clip(distant, wall))
+
+    def test_reverse_along_and_near_override(self):
+        from regional_reconstruction_fit import local_rect
+        entry = dict(rectM=[1, 1, 2, 2], nearRectM=[1.5, 1, 2.2, 2])
+        rect = local_rect(dict(reverseAlong=True, sizeM=[8, 4]), entry)
+        self.assertAlmostEqual(rect[0], 4.3)

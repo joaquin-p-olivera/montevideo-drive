@@ -61,3 +61,18 @@ Accepted street objects are additive in sector coordinates. With no accepted
 changes keep the original package. All outputs are inspection-only.
 This workflow does not modify the live scene, certified archive, traffic
 priority, accessibility, collisions or routing.
+
+## Backing shell
+
+Use shell.glb in place of the target building layer for **both** inspection
+states. The source GLB contains closed walls, including the faces covered by
+the near facade layer. Those faces can hide recessed windows and produce
+depth artifacts. Clip coplanar backing triangles within each facade rectangle,
+retaining roof strips and uncovered portions on the original plane. The
+15 mm tolerance allows for rounding. This replacement is for the near
+inspection scene only and must stay paired with its facade layer. The
+certified building geometry and simulation shapes are unchanged.
+
+Project window samples in the same along-wall orientation as the mesh.
+Preserve existing near overrides and special fittings. Store successful width
+changes as near-only rectangles after checking fixture clearance.

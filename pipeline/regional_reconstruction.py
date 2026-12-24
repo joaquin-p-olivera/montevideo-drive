@@ -18,6 +18,7 @@ import regional_pilot_vision as vision
 from regional_reconstruction_fit import fit
 from regional_reconstruction_gate import verdict
 from regional_reconstruction_mesh import facades, street
+from regional_reconstruction_shell import cut_shell
 from regional_world import digest, encoded, read, require
 
 
@@ -162,6 +163,14 @@ def run(args):
     terrain = survey.Terrain(args.root, [tile])
     photos = references(frames, tile, terrain, token, args.model)
     args.out.mkdir(parents=True)
+    shell = None
+    if walls:
+        source = tile["assets"]["buildings"]["path"]
+        shell = cut_shell(files[source].read_bytes(), walls, args.out/"shell.glb")
+        files[shell["path"]] = args.out/shell["path"]
+        for layer in layers:
+            if layer["owner"] == tile["id"] and layer["path"] == source:
+                layer["path"] = shell["path"]
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         work = Path(tmp)
         edits, enabled, replacements, held = stage(work, tile, files, layers, walls, frames, photos,
@@ -176,7 +185,7 @@ def run(args):
     result = dict(kind="regional-reconstruction", schemaVersion=1, inspectionOnly=True, sector=args.sector,
                   origin=tile["origin"], integration=args.revision, survey=report["revision"],
                   attribution=report["attribution"], frames=list(frames), held=held,
-                  decisions=decisions, accepted=accepted)
+                  decisions=decisions, accepted=accepted, shell=shell)
     if set(accepted) & replacements.keys():
         updated = [replacements[w["wallId"]] if w["wallId"] in accepted and w["wallId"] in replacements
                    else w for w in walls]

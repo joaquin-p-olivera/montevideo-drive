@@ -5,9 +5,17 @@ import math
 import numpy as np
 
 from regional_pbr import conflicts
+from regional_pbr_utilities import overlaps, reserved
 from regional_pilot_vision import WIDTH, HEIGHT
 
 UP = np.array([0., 0., 1.])
+
+
+def local_rect(wall, entry):
+    x, y, w, h = entry.get("nearRectM", entry["rectM"])
+    if wall.get("reverseAlong"):
+        x = wall["sizeM"][0]-x-w
+    return x, y, w, h
 
 
 def sample(wall, frame, photo):
@@ -36,16 +44,17 @@ def sample(wall, frame, photo):
     x, y = np.meshgrid(np.linspace(.15, width-.15, 40), np.linspace(.5, min(9, height-.2), 36))
     pixels, valid = project(x, y)
     for entry in wall["openings"]:
-        a, b, w, h = entry["rectM"]
+        a, b, w, h = local_rect(wall, entry)
         valid &= ~((a-.1 <= x) & (x <= a+w+.1) & (b-.1 <= y) & (y <= b+h+.1))
     if valid.sum() < 160:
         return None
     tint = np.median(pixels[valid], axis=0)/255
     adjustments = {}
     for i, entry in enumerate(wall["openings"]):
-        if entry["kind"] != "window" or entry["status"] != "procedural":
+        if (entry["kind"] != "window" or entry["status"] != "procedural" or "nearRectM" in entry
+                or "placement" in entry or entry.get("feature") in ("balcony", "shopfront")):
             continue
-        a, b, w, h = entry["rectM"]
+        a, b, w, h = local_rect(wall, entry)
         # Symmetric edge search around the procedural width. Preserve the bay center.
         factors = np.arange(.90, 1.101, .025)
         samples = np.linspace(b+.18*h, b+.82*h, 9)
@@ -81,10 +90,14 @@ def proposal(wall, samples):
         x, y, w, h = window["rectM"]
         rect = [round(x+(1-factor)*w/2, 4), y, round(w*factor, 4), h]
         if (rect[0] < .12 or rect[0]+rect[2] > wall["sizeM"][0]-.12 or rect[2] < .55
-                or any(o is not window and conflicts(rect, o["rectM"]) for o in result["openings"])):
+                or any(o is not window and conflicts(rect, o.get("nearRectM", o["rectM"])) for o in result["openings"])):
             continue
-        window["rectM"] = rect
-        changes.append(dict(index=i, rectM=rect))
+        window["nearRectM"] = rect
+        if any(overlaps(f["rectM"], r) for f in result.get("finish", {}).get("fixtures", [])
+               for r in reserved(result)):
+            del window["nearRectM"]
+            continue
+        changes.append(dict(index=i, nearRectM=rect))
     return dict(id=wall["wallId"], kind="facade", fitImage=source, changes=changes,
                 material=result["material"], tintSRGB=result["tintSRGB"],
                 validationImages=[k for k, _ in samples[1:]]), result
