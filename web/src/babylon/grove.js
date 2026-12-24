@@ -5,7 +5,7 @@ import { palmInstances } from '../palm-instances.js';
 // Extend the low bifurcations in props.trunkGeometry to the outer sprays:
 // one shared tapered mesh for the entire set of near stems. Positions are
 // in the trunk's anisotropic space (typical scale 2.2 x 10 x 2.2 m).
-function shoots(data) {
+function shoots(data, district) {
   const point = (a, r, h) => new Vector3(Math.cos(a) * r, h, Math.sin(a) * r);
   function twig(start, end, r) {
     const dir = end.subtract(start).normalize();
@@ -39,6 +39,12 @@ function shoots(data) {
       // interior of the fork open. Only the near prototype pays for them.
       twig(Vector3.Lerp(fork, leader, 0.47), point(angle - 0.27, 1.01, h + 0.041), 0.0021);
       twig(leader, point(angle - 0.12, 1.12, h + 0.093), 0.0019);
+      if (district) {
+        const lateral = point(angle + 0.28, 0.92, h - 0.044);
+        twig(Vector3.Lerp(base, fork, 0.69), lateral, 0.0041);
+        twig(lateral, point(angle + 0.34, 1.04, h + 0.01), 0.0024);
+        twig(lateral, point(angle + 0.18, 0.996, h - 0.087), 0.0019);
+      }
       twig(fork, point(angle + 0.19, 1.1, h - 0.009), 0.0027);
     }
   }
@@ -47,7 +53,7 @@ function shoots(data) {
 // Follow each of the source crown's forks in both LODs. Split the exposed
 // tufts into a pair of folded sprays with a shared stem and diverging tips.
 // Preserve the survey's clearance, LiDAR apex and elliptical footprint.
-function foliage(data, spray, near, study) {
+function foliage(data, spray, near, study, district) {
   const p = data.positions,
     col = data.colors;
   function constrain(j) {
@@ -106,6 +112,26 @@ function foliage(data, spray, near, study) {
         if (u < 1) data.indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
       }
     }
+    // Pendant side shoots out of the original fork, with a folded ridge
+    // and two drooping tips. They share the wind weights and leaf atlas.
+    if (district && r > 0.46 && bud < 0.38) {
+      const anchor = p.length / 3;
+      const side = sunward < 0 ? -1 : 1;
+      for (const t of [0, 0.55, 1]) {
+        for (const edge of [-1, 1]) {
+          const radial = 0.92 + t * 0.16 + (edge * (0.17 - 0.04 * t)) / r;
+          const offset = side * (0.31 * t + 0.11 * bud);
+          p.push(x * radial - z * offset, y - 0.05 - 0.27 * t * t + edge * 0.06, z * radial + x * offset);
+          constrain(p.length - 3);
+          const normal = new Vector3(x - side * z * t, 0.63 - 0.77 * t, z + side * x * t).normalize();
+          data.normals.push(normal.x, normal.y, normal.z);
+          data.uvs.push(0.5 + 0.5 * edge, t);
+          const tint = light * (0.71 + 0.22 * t + 0.08 * edge);
+          col.push(tint * 1.08, tint, tint * 0.95, 1);
+        }
+      }
+      for (const k of [anchor, anchor + 2]) data.indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+    }
     const first = p.length / 3;
     const h = y + 0.1 * bud - 0.11 * r * r;
     // Grow along the fork instead of rounding every cluster to the
@@ -151,7 +177,7 @@ function palmLod(data) {
   }
 }
 
-export function plantData(source, near, study = false) {
+export function plantData(source, near, study = false, district = false) {
   const geo = source.geometry;
   const { position, normal, uv, color, spray } = geo.attributes;
   const data = new VertexData();
@@ -166,8 +192,8 @@ export function plantData(source, near, study = false) {
     data.colors = [];
     for (let i = 0; i < position.count; i++) data.colors.push(color.getX(i), color.getY(i), color.getZ(i), 1);
   }
-  if (source.name === 'tree-trunks' && near) shoots(data);
-  if (spray) foliage(data, spray, near, study);
+  if (source.name === 'tree-trunks' && near) shoots(data, district);
+  if (spray) foliage(data, spray, near, study, district);
   for (const field of ['positions', 'normals', 'uvs', 'colors']) {
     if (data[field]) data[field] = Float32Array.from(data[field]);
   }
@@ -274,10 +300,10 @@ export function lightCrown({ positions, normals, colors }) {
     colors[i + 2] *= 1.23 - 0.38 * sky;
   }
 }
-function batch(scene, source, texture, near, phase, study, block) {
+function batch(scene, source, texture, near, phase, study, block, district) {
   const leaves = source.name.endsWith('crowns');
   const palm = source.name === 'palm-crowns';
-  const data = plantData(source, near, study);
+  const data = plantData(source, near, study, district);
   if (block && leaves && !palm) lightCrown(data);
   const mesh = new Mesh(source.name || 'palm-skirt', scene);
   data.applyToMesh(mesh, leaves && near);
@@ -307,7 +333,9 @@ function batch(scene, source, texture, near, phase, study, block) {
       }
     }
   }
-  const split = source.userData.instanceLOD?.distance ?? (palm ? 85 : null);
+  const distance = source.userData.instanceLOD?.distance ?? (palm ? 85 : null);
+  // Use the same boundary for both prototypes to avoid gaps or double draws.
+  const split = district && distance && source.name.startsWith('tree-') ? Math.min(64, distance) : distance;
   function select(x, y, reach) {
     let count = 0;
     for (let j = 0, i = 0; j < src.length; j += 16, i++) {
@@ -347,7 +375,16 @@ export function grove(scene, pilot, texture) {
   pilot.crowns = pilot.instances.filter((m) => m.name === 'tree-crowns');
   const add = (src, near = true) =>
     batches.push(
-      batch(scene, src, texture, near, batches.length * 2.4, pilot.riveraTrial, pilot.riveraBlock)
+      batch(
+        scene,
+        src,
+        texture,
+        near,
+        batches.length * 2.4,
+        pilot.riveraTrial,
+        pilot.riveraBlock,
+        pilot.districtStudy
+      )
     );
   for (const src of pilot.instances) {
     if (src.name.startsWith('tree-') && src.count) add(src, src.userData.instanceLOD.near);
