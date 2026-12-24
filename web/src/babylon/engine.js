@@ -139,7 +139,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       pilot.start.shape,
       texture,
       pilot.detailBody,
-      pilot.districtStudy
+      pilot.districtStudy,
+      pilot.streetStudy
     );
     pilot.drive.setVehicles(pilot.actors.vehicles);
     for (const mesh of scene.meshes) {

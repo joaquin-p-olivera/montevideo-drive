@@ -1,3 +1,4 @@
+import { streetBodies, cargoHardware } from './street-fleet.js';
 import { districtCast } from './district-cast.js';
 import { FleetFinish } from './fleet-finish.js';
 import { preparePlates } from '../car-finishes.js';
@@ -180,7 +181,7 @@ function geometry(parts, finish) {
       let value = 1;
       if (finish === 'trim') {
         const uv = g.attributes.uv;
-        detail.push(uv?.getX(i) ?? 0, uv?.getY(i) ?? 0, kind);
+        detail.push(uv?.getX(i) ?? 0, uv?.getY(i) ?? 0, kind > 3 ? 0 : kind);
       } else if (finish === 'paint') {
         // Road film collects on rocker panels and behind the wheel arches.
         const dirt = Math.max(0, 1 - p.getY(i) / 0.66);
@@ -208,27 +209,38 @@ function geometry(parts, finish) {
 }
 
 // Soft contact under the chassis. Offset in the vehicle's tilted frame.
-function contact() {
+function contact(axles) {
   const data = new VertexData();
   const positions = [],
     normals = [],
     colors = [],
     indices = [];
-  for (const [scale, alpha] of [
-    [0, 0.84],
-    [0.74, 0.68],
-    [1, 0],
-  ]) {
-    for (let i = 0; i < 24; i++) {
-      const a = (i * Math.PI) / 12;
-      const round = (x) => Math.sign(x) * Math.sqrt(Math.abs(x));
-      const k = positions.length / 3;
-      positions.push(2.43 * scale * round(Math.cos(a)), 0.034, 1.07 * scale * round(Math.sin(a)));
-      normals.push(0, 1, 0);
-      colors.push(0.01, 0.01, 0.01, alpha);
-      const next = i === 23 ? k - 23 : k + 1;
-      if (scale > 0) indices.push(k - 24, next, k, k - 24, next - 24, next);
+  function pad(x, z, length, width, opacity) {
+    for (const [scale, alpha] of [
+      [0, 0.84],
+      [0.74, 0.68],
+      [1, 0],
+    ]) {
+      for (let i = 0; i < 24; i++) {
+        const a = (i * Math.PI) / 12;
+        const round = (x) => Math.sign(x) * Math.sqrt(Math.abs(x));
+        const k = positions.length / 3;
+        positions.push(
+          x + length * scale * round(Math.cos(a)),
+          0.034,
+          z + width * scale * round(Math.sin(a))
+        );
+        normals.push(0, 1, 0);
+        colors.push(0.01, 0.01, 0.01, alpha * opacity);
+        const next = i === 23 ? k - 23 : k + 1;
+        if (scale > 0) indices.push(k - 24, next, k, k - 24, next - 24, next);
+      }
     }
+  }
+  pad(0, 0, 2.43, 1.07, 1);
+  if (axles) {
+    const [a, b] = axles;
+    for (const x of [-a, a]) for (const z of [-b, b]) pad(x, z, 0.35, 0.255, 0.76);
   }
   Object.assign(data, { positions, normals, colors, indices });
   return data;
@@ -340,7 +352,8 @@ export async function createActors(
   shape = 'sedan',
   texture,
   detailBody,
-  district = false
+  district = false,
+  street = false
 ) {
   const finish = { lights: 0 };
   if (integral && texture) {
@@ -352,6 +365,7 @@ export async function createActors(
   // Reuse the already decoded hero GLB for matching parked and moving
   // vehicles. Loading all four high-resolution models would add 6 MB.
   if (integral && loaded[shape] && detailBody) loaded[shape].detail = detailBody;
+  if (street) await streetBodies(loaded);
   const cast = district
     ? await districtCast(scene, loaded).catch((error) => {
         console.warn('District actors unavailable', error);
@@ -379,6 +393,7 @@ export async function createActors(
   let districtSedans = 0,
     districtVans = 0;
   for (const [type, group] of traffic.fleets) {
+    const contactMesh = street ? contact(group.axles) : shadow;
     const stationary = sim.parked?.groups.get(type).fleet;
 
     for (const [lod, { parts, body: paint }] of group.batches.entries()) {
@@ -407,6 +422,8 @@ export async function createActors(
         [piece('front')],
         [piece('plate'), [0.78, 0.79, 0.8]],
       ];
+      // The atlas indexes the first four pieces. Keep hardware untextured.
+      if (street && cast && type === 'van' && lod === 0) body.push([cargoHardware()]);
       const panes = [[piece('glass'), [0.046, 0.08, 0.107]]];
       if (distant) body.push(...panes);
       else uploads.push(draw('glass', geometry(panes), paint, null, 156, parked));
@@ -415,7 +432,7 @@ export async function createActors(
           ? { finish, moving: group.batches[lod].plate, parked: stationary?.batches[lod].plate }
           : null;
       uploads.push(draw('trim', geometry(body, labels ? 'trim' : null), paint, null, 156, parked, labels));
-      if (!distant) uploads.push(draw('contact', shadow, paint, null, 60, parked));
+      if (!distant) uploads.push(draw('contact', contactMesh, paint, null, 60, parked));
     }
     const wheels = group.wheels;
     uploads.push(
