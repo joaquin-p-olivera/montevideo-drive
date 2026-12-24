@@ -3,7 +3,7 @@ import { parkPaving, pereyraTiles } from './park-paving.js';
 import { installDisplay } from './facade-atlas.js';
 import { streetMask } from './exposure.js';
 import { parcelColors } from './yards.js';
-import { verdiBand, stonePixels } from './verdi-material.js';
+import { verdiBand, stonePixels, verdiReturns } from './verdi-material.js';
 import { panelUV, shelterTint } from './survey-finish.js';
 import { promenade } from './promenade.js';
 import { loadCore } from './sectors.js';
@@ -526,6 +526,7 @@ export async function district(enhanced = false, pilot = null) {
     Object.assign(pilot.facades, surveyed);
     if (pilot.districtStudy) {
       pilot.facades.verdiBand = verdiBand(city, add);
+      pilot.facades.verdiReturns = verdiReturns(city, ground, add);
       pilot.stonePhoto = await stonePixels();
     }
   } else if (pilot) pilot.facades = pilot.neighborhood(city, ground, details, add, 280);

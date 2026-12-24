@@ -52,3 +52,70 @@ export async function stonePixels() {
   ctx.drawImage(image, 0, 0);
   return ctx.getImageData(0, 0, 256, 48).data;
 }
+
+// The opposite view looks up Verdi towards Solano. Fit the café return
+// to the measured chord, stopping before the separate service door.
+export function verdiReturns(city, ground, add) {
+  const { rows } = matchedElevations(city);
+  const base = city.buildings[977]?.[0];
+  let count = 0;
+  function panel(kind, points, map, tint) {
+    const g = triangles(
+      points.flatMap(([x, y, z]) => [x, z, -y]),
+      [0, 1, 2, 0, 2, 3],
+      null,
+      [0, 0, 1, 0, 1, 1, 0, 1]
+    );
+    add(kind, g, undefined, tint, map);
+  }
+  if (rows.some(([id]) => id === 977)) {
+    const point = (u, z, d) => [-46.01 - 0.845 * u + 0.536 * d, 115.13 - 0.536 * u - 0.845 * d, base + z];
+    for (const u of [1.54, 4.04]) {
+      const [x, y] = point(u, 0, 0);
+      if (city.accessMask?.(x, y, -0.845, -0.536, 2.31, base, base + 3.8)) continue;
+      const face = (kind, l, r, b, t, d, map, tint) =>
+        panel(kind, [point(r, b, d), point(l, b, d), point(l, t, d), point(r, t, d)], map, tint);
+      const frame = { r: 0.41, g: 0.39, b: 0.35 };
+      face('verdi-glass', u - 1.05, u + 1.05, 0.91, 3.05, 0.053, './textures/rivera/verdi-window.jpg');
+      for (const edge of [u - 1.05, u, u + 1.05])
+        face('trim', edge - 0.035, edge + 0.035, 0.86, 3.1, 0.094, null, frame);
+      face('trim', u - 1.13, u + 1.13, 0.82, 0.95, 0.128, null, frame);
+      face('trim', u - 1.18, u + 1.18, 3.04, 3.15, 0.125, null, frame);
+      panel(
+        'trim',
+        [
+          point(u + 1.18, 3.15, 0.125),
+          point(u - 1.18, 3.15, 0.125),
+          point(u - 1.18, 3.15, 0),
+          point(u + 1.18, 3.15, 0),
+        ],
+        null,
+        frame
+      );
+      count++;
+    }
+  }
+  if (rows.some(([id]) => id === 1208)) {
+    // Painted blade in the forecourt, clear of the walking strip.
+    const x = -50.58,
+      y = 95.49,
+      h = ground.heightAt(x, y);
+    const point = (u, z, d) => [x - 0.536 * u + 0.845 * d, y + 0.845 * u + 0.536 * d, h + z];
+    for (const side of [-1, 1]) {
+      const a = 0.46 * side,
+        d = 0.075 * side;
+      panel(
+        'verdi-blade',
+        [point(-a, 0.19, d), point(a, 0.19, d), point(a, 3.13, d), point(-a, 3.13, d)],
+        './textures/rivera/verdi-sign.jpg'
+      );
+      panel('trim', [point(a, 0, -d), point(a, 0, d), point(a, 3.13, d), point(a, 3.13, -d)], null, {
+        r: 0.045,
+        g: 0.04,
+        b: 0.035,
+      });
+    }
+    count++;
+  }
+  return count;
+}

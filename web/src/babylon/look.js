@@ -36,6 +36,7 @@ const finishes = {
   'car-glass': [0.095, 0.49, [0.08, 0.135, 0.18]],
   'car-front': [0.19, 0.37],
   'car-rear': [0.21, 0.27],
+  'verdi-glass': [0.22, 0.29, [1.22, 1.25, 1.26]],
   'car-plate': [0.48, 0.12],
 };
 export function surface({ kind, map }) {
