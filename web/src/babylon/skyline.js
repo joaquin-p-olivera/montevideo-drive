@@ -207,13 +207,13 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     fill.intensity = 0.3 + (cloudy ? 1.05 : storm ? 0.53 : 0.42) * day;
     fill.diffuse.set(0.64 + 0.12 * day, 0.76 + 0.13 * day, 1);
     fill.groundColor.set(0.18 + 0.37 * day, 0.23 + 0.21 * day, 0.34 + 0.016 * day);
+    lamp.emissiveColor.set(3.3 * lamps, 2.65 * lamps, 1.84 * lamps);
+    beam.intensity = 56 * lamps;
     if (pilot.streetStudy && !cloudy && !storm) {
       light.intensity *= 1 + 0.085 * day;
       fill.intensity *= 1 - 0.1 * day;
       fill.groundColor.r += 0.045 * day;
     }
-    lamp.emissiveColor.set(3.3 * lamps, 2.65 * lamps, 1.84 * lamps);
-    beam.intensity = 56 * lamps;
     if (old !== dark || !style.initialized) {
       fixtures.setEnabled(dark);
       beam.setEnabled(dark);
