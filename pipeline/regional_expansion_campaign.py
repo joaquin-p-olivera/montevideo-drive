@@ -13,6 +13,7 @@ import regional_archive as archive
 from regional_campaign import atomic
 from regional_campaign_delivery import certify, inventory
 from regional_campaign_plan import members, next_build, prepare
+from regional_campaign_repair import replan
 import regional_expansion as expansion
 import regional_neighborhood_map as neighborhoods
 import regional_territory_sources as sources
@@ -139,13 +140,18 @@ def run(args):
             require(args.world and args.index and args.observations and args.revision and not args.certificate,
                     "Supply a certified seed or checkpoint")
             seed = Seed(args.world.resolve(), args.revision, args.index, args.observations)
-        if args.resume:
-            require(args.checkpoint and not args.survey and not args.revision, "Resume uses the pinned plan")
+        if args.resume or args.repair:
+            require(args.checkpoint and not args.revision and not (args.resume and args.survey),
+                    "Resume and repair require a pinned checkpoint")
             plan = prior
             history = receipt["history"]
             require(plan["boundaryRevision"] == data["revision"] and plan["neighborhoodRevision"] == districts.revision,
                     "Territorial sources changed")
             expansion.check_catalog(data, catalog, plan["selected"])
+            if args.repair:
+                plan = replan(args.repair, prior, receipt, read(seed.world/"world.json"), read(seed.index),
+                              data, districts, catalog, args.survey)
+                logging.info("Replanned remaining sectors %s", plan["repairs"][-1])
         else:
             if args.checkpoint:
                 require(receipt["complete"], "Finish the existing campaign before starting another")
@@ -170,6 +176,7 @@ def main():
     target.add_argument("--neighborhood")
     target.add_argument("--bounds", nargs=4, type=int)
     target.add_argument("--resume", action="store_true")
+    target.add_argument("--repair", type=Path, help="Failed campaign diagnostics for a verified checkpoint")
     parser.add_argument("--count", type=int, default=4)
     parser.add_argument("--batch-size", type=int, default=12)
     parser.add_argument("--max-batches", type=int, default=0)

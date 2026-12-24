@@ -35,6 +35,7 @@ Nothing is deployed or promoted to the game's catalog.
 | `pilot-304` | [304-sector pilot](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50905139356) with its own index and wall evidence |
 | `reference-300` | [300-sector world](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/49711799667) and [matching wall campaign](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/50851294792) |
 | `resume` | Continue the exact unfinished plan using its last successful certificate |
+| `repair` | Replan disputed sectors after a failed seam audit against a certified neighbor |
 | `next` | Start another area or count from a completed checkpoint |
 
 Set `max_batches` to bound one invocation. Zero runs through the queue.
@@ -46,11 +47,38 @@ run. An ordinary later failure still uploads the last successful bundle.
 A killed runner or a hard timeout can prevent upload. No progress within
 an unfinished batch is guaranteed.
 
-For `resume` and `next`, supply the prior workflow run ID in
+For `resume`, `repair` and `next`, supply the prior workflow run ID in
 `checkpoint_run` and the **certificate** digest shown in its summary.
 The digest covers the ordered history, plan revision and file inventory.
 Use trusted runs. Hashes check integrity, not authorship. Preserve the
 artifacts before they expire. GitHub Actions is temporary storage.
+
+Use the **verify-checkpoint** operation with a run ID and certificate to
+restore a checkpoint on a clean runner. It checks connectivity, totals
+and handoffs without new municipal or camera queries. The compact
+`verified-campaign-report` contains the certificate and `summary.json`.
+The route peak comes from the recorded browser runs.
+
+### Recovering a failed seam
+
+Use **repair** only when the failed run uploaded both the latest certified
+checkpoint and its failed next batch diagnostics. Use **resume** for
+transient errors. The repair run compares the input plan, certificate,
+failed build revision and sector set. A failed edge, corner or conflicting
+building reference must identify one unbuilt sector against a frozen
+neighbor. Unknown ownership errors and conflicts between frozen sectors
+stop the repair.
+
+Repair surveys the original area again, retains every undisputed sector
+and selects connected replacements with municipal, LiDAR and vegetation
+or lighting evidence. The updated plan records the previous plan and
+certificate, audit digest, deferred cells, replacements and new survey
+digests. Check the `repairs` array in `plan.json` before promotion. A
+deferred sector still needs reconstruction. A repair never counts it as
+built. All validation gates run again.
+
+For a local run, supply `--repair PATH` instead of `--resume`. PATH is
+the extracted `territorial-campaign-plan` artifact from the same run.
 
 ## What each batch does
 
