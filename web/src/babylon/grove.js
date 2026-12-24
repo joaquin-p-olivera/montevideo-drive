@@ -301,6 +301,14 @@ export function lightCrown({ positions, normals, colors }) {
   }
 }
 function batch(scene, source, texture, near, phase, study, block, district) {
+  // Both tree prototypes use the same boundary. Only change the local LOD
+  // descriptor, keeping the source used for the lighting field intact.
+  const lod = source.userData.instanceLOD;
+  if (district && lod && source.name.startsWith('tree-')) {
+    const copy = Object.create(source);
+    copy.userData = { ...source.userData, instanceLOD: { ...lod, distance: Math.min(lod.distance, 64) } };
+    source = copy;
+  }
   const leaves = source.name.endsWith('crowns');
   const palm = source.name === 'palm-crowns';
   const data = plantData(source, near, study, district);
@@ -333,9 +341,7 @@ function batch(scene, source, texture, near, phase, study, block, district) {
       }
     }
   }
-  const distance = source.userData.instanceLOD?.distance ?? (palm ? 85 : null);
-  // Use the same boundary for both prototypes to avoid gaps or double draws.
-  const split = district && distance && source.name.startsWith('tree-') ? Math.min(64, distance) : distance;
+  const split = source.userData.instanceLOD?.distance ?? (palm ? 85 : null);
   function select(x, y, reach) {
     let count = 0;
     for (let j = 0, i = 0; j < src.length; j += 16, i++) {
