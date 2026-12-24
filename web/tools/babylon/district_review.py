@@ -24,6 +24,8 @@ def samples(motion):
         # The westbound drive looks away from the surveyed café. Turn
         # around to verify the historic windows and the forecourt sign.
         yield ('return', 14, 'clear', 6), dict(x=-56, y=103.085, heading=0.56359)
+        # Existing parking bays with a sedan and a van on the coastal road.
+        yield ('fleet', 15, 'clear', 6), dict(x=-113.84, y=-119.65, heading=-2.654)
 
 
 def compare(root):
