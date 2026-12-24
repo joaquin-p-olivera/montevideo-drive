@@ -1,8 +1,10 @@
 """Replay each district with the actual driving camera and identical inputs."""
 import argparse
+import json
+from tempfile import TemporaryDirectory
 from pathlib import Path
 
-from block_review import capture
+from block_review import capture, check_pair, encode
 
 ROADS = {
     'rivera': (None, 12, 104, 16),
@@ -20,11 +22,47 @@ def samples(motion):
             yield (road, hour, 'clear', tick + 4 * stride), start
 
 
+def compare(root):
+    out = root / 'district'
+    out.mkdir(exist_ok=True)
+    report = {}
+    for mode in ['stills', 'motion']:
+        motion = mode == 'motion'
+        left, right = (root / (profile + mode) for profile in ['block', 'district'])
+        report[mode] = []
+        for sample, start in samples(motion):
+            # The unsteered Verdi run reaches a collision in the baseline.
+            # Keep the same pre-impact range for both edits.
+            if sample[0] in ('verdi09', 'verdi10', 'verdi11'):
+                continue
+            report[mode].append(check_pair(left, right, sample, motion, district=True, start=start))
+    (out / 'audit.json').write_text(json.dumps(report, indent=2) + '\n')
+    credit = ('Adapted Verdi materials: Mapillary 948623405680440 (CC BY-SA 4.0). '
+              'Milk Truck and Cesium Man adaptations: Cesium (CC BY 4.0). '
+              'See docs/buceo/rivera-trial/district.')
+    with TemporaryDirectory(dir=root) as temp:
+        sides = []
+        for folder in (left, right):
+            side = Path(temp) / folder.name
+            side.mkdir()
+            sides.append(side)
+            for index, row in enumerate(report['motion']):
+                (side / f'f{index:03}.jpg').symlink_to((folder / (row['name'] + '.jpg')).resolve())
+        for inputs, name in [([sides[0]], 'before'), ([sides[1]], 'after'), (sides, 'split')]:
+            encode(inputs, out / (name + '.mp4'), rate=4, count=len(report['motion']),
+                   labels=('BLOCK', 'DISTRICT'), credit=credit)
+
+
 if __name__ == '__main__':
     cli = argparse.ArgumentParser()
     cli.add_argument('directory', type=Path)
-    cli.add_argument('mode', choices=['motion', 'stills'])
-    cli.add_argument('profile', choices=['block', 'district'])
+    cli.add_argument('mode', choices=['motion', 'stills','compare'])
+    cli.add_argument('profile', choices=['block', 'district'], nargs='?')
     args = cli.parse_args()
+    if args.mode == 'compare':
+        compare(args.directory)
+        raise SystemExit
+    if not args.profile:
+        cli.error('Capture requires a profile')
     motion = args.mode == 'motion'
     capture(args.directory, motion, True, tracks=list(samples(motion)), profile=args.profile)
