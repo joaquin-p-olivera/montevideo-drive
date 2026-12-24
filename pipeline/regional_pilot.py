@@ -1,0 +1,218 @@
+"""Run a single-sector Babylon inspection with in-memory street photography."""
+import argparse
+from collections import Counter
+from io import BytesIO
+import logging
+import math
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+from urllib.parse import urlsplit
+
+import numpy as np
+from PIL import Image
+
+import regional_mapillary as survey
+from regional_campaign import atomic, seal
+import regional_pilot_vision as vision
+import regional_pilot_views as views
+from regional_road_photo_match import grid_camera
+from regional_world import digest, index_of, read, require
+
+WEB = Path(__file__).resolve().parents[1]/"web"
+
+
+def context_tiles(sectors, sid):
+    ix, iy = index_of(sid)
+    return {key for key in sectors if max(abs(a-b) for a, b in zip(index_of(key), (ix, iy))) <= 1}
+
+
+def prepare(root, expected, sid):
+    """Check the exact PE and GE slice before exposing a file to the browser."""
+    index_of(sid)
+    manifest = read(root/"integration.json")
+    require(manifest["kind"] == "regional-integration" and manifest["revision"] == expected
+            and manifest == seal({k: v for k, v in manifest.items() if k != "revision"}), "Unexpected integration")
+
+    def checked(name):
+        path = root/name
+        require(path.resolve().is_relative_to(root.resolve()) and not Path(name).is_absolute()
+                and digest(path.read_bytes()) == manifest["files"][name], "Damaged pilot input")
+        return path
+
+    pe, ge = [read(checked(name+".json")) for name in ("pe", "ge")]
+    for layer in (pe, ge):
+        require(layer["inspectionOnly"] and layer["worldRevision"] == manifest["worldRevision"]
+                and layer["indexRevision"] == manifest["indexRevision"]
+                and [t["id"] for t in layer["tiles"]] == manifest["sectors"], "Mixed integrations")
+    sectors = {t["id"]: t for t in pe["tiles"]}
+    tile = sectors[sid]
+    sim = next(t for t in ge["tiles"] if t["id"] == sid)
+    require(pe["axes"] == ["east", "up", "south"] and sim["origin"] == tile["origin"]
+            and all(sim[k] == tile["assets"][k] for k in ("terrain", "streets")), "GE geometry mismatch")
+    shapes = read(checked(sim["data"]))
+    require(shapes["id"] == sid and shapes["origin"] == tile["origin"], "Wrong simulation data")
+    network = read(checked(ge["network"]))
+    crossings = [c for c in network["crossings"] if sid in (c["a"][0], c["b"][0])]
+    files, layers = {}, []
+    # Include the eight adjacent ground tiles even where no building crosses the seam.
+    # Global ownership keeps each mesh unique. Use distant facade detail outside the target.
+    nearby = context_tiles(sectors, sid)
+    owners = nearby | {d["tile"] for d in tile["dependencies"]}
+    for owner in [sid]+sorted(owners-{sid}):
+        other = sectors[owner]
+        offset = np.subtract(other["origin"], tile["origin"]).tolist()
+        assets = other["assets"]
+        geometry = list(assets.values()) if owner in nearby else [assets["buildings"]]
+        if other["facadeLods"]:
+            geometry.append(other["facadeLods"]["near" if owner == sid else "far"])
+        for asset in geometry:
+            name = asset["path"]
+            require(name.endswith(".glb") and manifest["files"][name] == asset["sha256"], "Wrong model")
+            files[name] = checked(name)
+            layers.append(dict(path=name, offset=offset, owner=owner))
+    return tile, shapes, crossings, files, layers
+
+
+def browser_scene(page, files, layers, folder):
+    js = folder/"pilot.js"
+    subprocess.run(["node_modules/.bin/esbuild", "src/regional-pilot.mjs", "--bundle", "--format=esm",
+                    "--outfile="+str(js)], cwd=WEB, check=True)
+    html = f'<canvas width="{vision.WIDTH}" height="{vision.HEIGHT}"></canvas><script type="module" src="pilot.js"></script>'
+
+    def serve(route):
+        url = urlsplit(route.request.url)
+        name = url.path[1:]
+        if url.netloc != "pilot.invalid":
+            route.abort()
+        elif not name:
+            route.fulfill(body=html, content_type="text/html")
+        elif name == "pilot.js":
+            route.fulfill(path=js, content_type="text/javascript")
+        elif name in files:
+            route.fulfill(path=files[name], content_type="model/gltf-binary")
+        else:
+            route.abort()
+
+    page.route("**/*", serve)
+    page.on("pageerror", lambda error: logging.error("Babylon error %s", error))
+    page.goto("https://pilot.invalid/")
+    page.wait_for_function("typeof window.loadPilot === 'function'")
+    result = page.evaluate("layers => window.loadPilot(layers)", layers)
+    require(result["vertices"] > 0, "Empty scene")
+    return result
+
+
+def capture(page, pose, path):
+    active = page.evaluate("pose => window.capturePose(pose)", pose)
+    require(active > 0, "Empty frame")
+    frame = page.locator("canvas").screenshot()
+    with Image.open(BytesIO(frame)) as png:
+        rgb = np.asarray(png.convert("RGB"))
+    require(rgb.shape == (vision.HEIGHT, vision.WIDTH, 3) and rgb.std(axis=(0, 1)).max() > 2,
+            "Blank or resized Babylon capture")
+    path.write_bytes(frame)
+    return rgb
+
+
+def inspect_views(page, args, tile, terrain, crossings, token):
+    require(token and args.model, "Live inspection requires camera access and local model weights")
+    images, truncated = survey.inventory(tile["bounds"], token)
+    anchors, review, attribution = views.anchors(tile, crossings)
+    selected = views.select(images, tile["bounds"], anchors, args.frames)
+    segment = vision.segmenter(args.model)
+    skipped, records = Counter(), []
+    for sample in survey.stream_images(selected, token):
+        if isinstance(sample, str):
+            skipped[sample] += 1
+            continue
+        meta, rgb = sample
+        if not meta.get("computed_rotation"):
+            skipped["missing-rotation"] += 1
+            continue
+        cam = survey.photos.Camera(meta, (0, 0), terrain, survey.PROJECT, rgb.shape[1], rgb.shape[0])
+        cam = grid_camera(cam, survey.PROJECT, *meta["computed_geometry"]["coordinates"])
+        if not np.isfinite(cam.c).all():
+            skipped["unknown-ground"] += 1
+            continue
+        corrected, valid, fov = vision.rectify(cam, rgb)
+        if valid.mean() < .6:
+            skipped["unsupported-crop"] += 1
+            continue
+        identifier = str(meta["id"])
+        pose = dict(position=(cam.c-tile["origin"]).tolist(), rotation=cam.R.tolist(), fov=fov)
+        rendered = capture(page, pose, args.out/(identifier+".png"))
+        labels = segment(corrected)
+        candidates = vision.components(labels, valid)
+        associate(candidates, crossings, cam, terrain, fov)
+        score = vision.compare(corrected, rendered, labels, valid)
+        records.append(dict(imageId=identifier, capturedAt=meta.get("captured_at"), pose=pose,
+                            candidates=candidates, comparison=score))
+        logging.info("Compared %s with %d candidates, %s", identifier, len(candidates), score)
+    require(records, f"No calibrated views among {len(selected)} frames. Skipped {skipped}")
+    scores = [r["comparison"] for r in records if r["comparison"]["status"] == "compared"]
+    median = {k: float(np.median([r[k] for r in scores])) for k in ("rgbMAE", "edgeF1")} if scores else None
+    return dict(compared=len(scores), median=median, selectionAnchors=len(anchors),
+                roadReview=review, attribution=attribution, model=vision.MODEL, modelRevision=vision.REVISION, inventoryTruncated=truncated,
+                selected=len(selected), skipped=skipped, frames=records,
+                detections=Counter(c["kind"] for r in records for c in r["candidates"]))
+
+
+def associate(candidates, crossings, camera, terrain, fov):
+    """Link nearby projected GE points for review only. Do not snap geometry."""
+    focal = vision.HEIGHT/(2*math.tan(fov/2))
+    for crossing in crossings:
+        start, end = crossing["pathXY"][0], crossing["pathXY"][-1]
+        for index, xy in enumerate((start, end, np.mean([start, end], axis=0))):
+            point = np.array([*xy, terrain.at(*xy)])
+            x, y, z = camera.R @ (point-camera.c)
+            if not 2 < z < 40:
+                continue
+            u, v = vision.WIDTH/2+focal*x/z, vision.HEIGHT/2+focal*y/z
+            kind = "crossing" if index == 2 else "curb-ramp"
+            for item in candidates:
+                a, b, c, d = item["boxXYXY"]
+                if item["kind"] == kind and a-6 <= u <= c+6 and b-6 <= v <= d+6:
+                    item.setdefault("projectedLinks", []).append(dict(crossing=crossing["id"], point=index))
+
+
+def run(args):
+    from playwright.sync_api import sync_playwright
+    require(0 <= args.frames <= 16, "Out of range camera budget")
+    token = os.environ.pop("MAPILLARY_ACCESS_TOKEN", None)
+    tile, shapes, crossings, files, layers = prepare(args.root, args.revision, args.sector)
+    terrain = survey.Terrain(args.root, [tile])
+    args.out.mkdir(parents=True)
+    with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
+        browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"),
+                                     args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"])
+        page = browser.new_page(viewport={"width": 800, "height": 500})
+        scene = browser_scene(page, files, layers, Path(tmp))
+        scene["sectors"] = sorted({layer["owner"] for layer in layers})
+        report = dict(kind="regional-pilot", schemaVersion=1, inspectionOnly=True, integration=args.revision,
+                      sector=args.sector, origin=tile["origin"], scene=scene, crossings=len(crossings),
+                      obstacles=len(shapes["obstacles"]), cameraHeightM=survey.photos.CAM_H)
+        if args.frames:
+            report.update(inspect_views(page, args, tile, terrain, crossings, token))
+        else:
+            x, y = np.mean(np.array(tile["bounds"]).reshape(2, 2), axis=0)
+            pose = dict(position=[128, 128, terrain.at(x, y)+10],
+                        rotation=[[1, 0, 0], [0, 0, -1], [0, 1, 0]], fov=1.)
+            capture(page, pose, args.out/"control.png")
+            report.update(control=pose, frames=[])
+        browser.close()
+    atomic(args.out/"report.json", seal(report))
+    logging.info("Rendered %s with %s", args.sector, scene)
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--revision", required=True)
+    parser.add_argument("--sector", required=True)
+    parser.add_argument("--frames", type=int, default=0)
+    parser.add_argument("--model", type=Path)
+    parser.add_argument("--out", type=Path, required=True)
+    run(parser.parse_args())
