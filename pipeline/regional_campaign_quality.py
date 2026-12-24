@@ -11,6 +11,8 @@ from regional_archive import hash_file
 from regional_campaign import atomic, seal
 from regional_campaign_check import check_facades, coverage
 from regional_campaign_delivery import inventory
+from regional_campaign_history import resume
+from regional_campaign_terrain import recover
 from regional_campaign_navigation import refresh
 from regional_campaign_photos import survey_gaps
 from regional_expansion import validate_inputs
@@ -81,9 +83,13 @@ def export(world, city, out, index, preview, preview_dir, props, graph, legacy):
                   grid=world["grid"], verticalReference=world["verticalReference"], inspectionOnly=True)
     pe, ge, quality = [], [], []
     atomic(out/"network.json", graph)
+    patches = recover(city, tiles, out)
     for sid, tile in sorted(tiles.items()):
         local = dict(id=sid, origin=tile["origin"], bounds=tile["bounds"])
-        layers = {key: asset(city, out, desc) for key, desc in tile["assets"].items()}
+        layers = {key: asset(city, out, desc) for key, desc in tile["assets"].items()
+                  if key != "terrain" or sid not in patches}
+        if sid in patches:
+            layers["terrain"] = patches[sid]
         lods = {key: asset(preview_dir, out, desc, "facades/") for key, desc in walls[sid]["lods"].items()}
         for dep in tile["buildingDependencies"]:
             require(set(dep["ids"]) <= set(tiles[dep["tile"]]["buildingIds"]), "Missing dependency owner")
@@ -93,6 +99,13 @@ def export(world, city, out, index, preview, preview_dir, props, graph, legacy):
         nav = props[sid]["pedestrianNavigation"]
         blocked = graph["blockedTriangles"].get(sid, [])
         quality.append(fidelity(tile, fronts[sid], walls[sid], nav, blocked, sid in legacy))
+        row = quality[-1]
+        row["terrainInterpolated"] = len(patches.get(sid, {}).get("interpolatedXY", []))
+        row["terrainUnresolved"] = row["terrainTotal"]-row["terrainKnown"]-row["terrainInterpolated"]
+        if row["terrainInterpolated"]:
+            row["review"].append("interpolated-terrain")
+            if not row["terrainUnresolved"]:
+                row["review"].remove("terrain-gaps")
         # Preserve globally unique ownership. Neighbors load these shapes by dependency ID.
         buildings = [dict(id=bid, footprint=models[bid][1].__geo_interface__,
                           heightM=models[bid][0].get("heightM")) for bid in tile["buildingIds"]]
@@ -127,13 +140,14 @@ def verify(out, expected):
                 and [t["id"] for t in layer["tiles"]] == manifest["sectors"], "Mixed integration coverage")
 
 
-def build(bundle, certificate, destination, limit, owners, token):
+def build(bundle, certificate, destination, limit, owners, token, history=None):
     require(0 <= limit <= 100 and 0 <= owners <= 256, "Invalid survey limits")
     require(not destination.exists(), "Use a new destination")
     destination.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         work = Path(tmp)
         seed, _, receipt = restore(bundle, work/"world", certificate)
+        seed = resume(seed, history, certificate, work)
         world = read(seed.world/"world.json")
         added = {sid for row in receipt["history"] for sid in row["added"]}
         coverage(world, added)
@@ -141,12 +155,21 @@ def build(bundle, certificate, destination, limit, owners, token):
         observations, camera = survey_gaps(seed.world, world, seed.index.parent, read(seed.observations),
                                            set(ids), limit, owners, token)
         out = work/"delivery"
-        atomic(out/"survey.json", camera)
         atomic(out/"observations.json", observations)
         generation = Generation(work/"cache", seed.reuse)
         index, _ = regional_fronts.build(seed.world, seed.revision, work/"front-cache", work/"index",
                                          observations, generation=generation)
         validate_inputs(world, index, observations, seed.revision)
+        camera["measuredAfter"] = index["totals"]["measuredTints"]
+        tiles_bounds = {t["id"]: t["bounds"] for t in world["tiles"]}
+        reports = {t["tile"]: t for t in observations["tiles"]}
+        for entry in index["tiles"]:
+            stats = reports.get(entry["id"], {})
+            if entry["missingPhotos"] and stats.get("targetedPass") and not stats.get("newSegments"):
+                camera["complementary"].append(dict(id=entry["id"], bounds=tiles_bounds[entry["id"]],
+                    missing=entry["missingPhotos"], attempts=stats["targetedPass"],
+                    reason="no-new-measurements" if stats["analyzed"] else "no-usable-views"))
+        atomic(out/"survey.json", camera)
         old = {e["id"]: e for e in read(seed.index)["tiles"]}
         require(all(e["fronts"] == old[e["id"]]["fronts"] and e["measuredTints"] >= old[e["id"]]["measuredTints"]
                     for e in index["tiles"]), "Front coverage regression")
@@ -168,10 +191,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ("checkpoint", "out"):
         parser.add_argument("--"+flag, type=Path, required=True)
+    parser.add_argument("--history", type=Path)
     parser.add_argument("--certificate", required=True)
     parser.add_argument("--photo-limit", type=int, default=0)
     parser.add_argument("--owners", type=int, default=0)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     build(args.checkpoint, args.certificate, args.out.resolve(), args.photo_limit, args.owners,
-          os.environ.pop("MAPILLARY_ACCESS_TOKEN", None))
+          os.environ.pop("MAPILLARY_ACCESS_TOKEN", None), args.history)
