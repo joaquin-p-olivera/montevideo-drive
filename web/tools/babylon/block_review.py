@@ -27,7 +27,13 @@ def capture(folder, motion, block):
         page.set_default_timeout(720000)
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.on('console', lambda m: errors.append(m.text[:600]) if m.type == 'error' else None)
+        def on_message(message):
+            severe = ('GPUValidationError', 'WebGPU uncaptured error', 'Invalid CommandBuffer',
+                      'Error while parsing WGSL', 'GPUOutOfMemoryError', 'context lost')
+            if message.type == 'error' or any(fragment in message.text for fragment in severe):
+                errors.append(message.text[:600])
+
+        page.on('console', on_message)
         page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
         query = 'test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather=clear&hour=12&fps=30'
         if block:
@@ -76,7 +82,10 @@ def check_pair(left, right, sample, motion):
         if state['network']['errors'] or state['network']['pending'] or state['player']['collided']:
             raise ValueError(f'{name}: incomplete frame')
         with Image.open(folder / (name + '.jpg')) as frame:
-            if frame.size != size or ImageStat.Stat(frame).stddev[0] < 5:
+            # A rejected GPU command buffer can leave only the sky and fog.
+            # Check the roadway independently, including in night captures.
+            street = frame.crop((0, size[1] * 2 // 3, *size))
+            if frame.size != size or ImageStat.Stat(street).mean[0] < (10 if hour >= 20 else 24):
                 raise ValueError(f'{name}: invalid image')
             frames.append(frame.convert('RGB'))
         rows.append(state)

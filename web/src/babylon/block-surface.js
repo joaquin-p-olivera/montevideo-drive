@@ -1,4 +1,4 @@
-import { RawTexture, Texture } from '@babylonjs/core';
+import { Constants, RawTexture, Texture } from '@babylonjs/core';
 import { solanoStation } from '../solano.js';
 
 // Local repair history is illustrative. Keep the gutters and tree shadows
@@ -195,7 +195,8 @@ export function blockSurface(scene, pilot) {
     scene,
     true,
     false,
-    Texture.TRILINEAR_SAMPLINGMODE
+    Texture.TRILINEAR_SAMPLINGMODE,
+    Constants.TEXTURETYPE_UNSIGNED_BYTE
   );
   texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
   texture.gammaSpace = false;

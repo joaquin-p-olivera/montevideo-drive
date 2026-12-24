@@ -4,7 +4,8 @@ import { lightCrown } from '../../src/babylon/grove.js';
 import { mineralWash } from '../../src/babylon/ground.js';
 import { WallBounce } from '../../src/babylon/wall-bounce.js';
 import { glslChunk } from '../../src/babylon/city-material.js';
-import { blockWear } from '../../src/babylon/block-surface.js';
+import { Constants, RawTexture } from '@babylonjs/core';
+import { blockWear, blockSurface } from '../../src/babylon/block-surface.js';
 
 test('Canopy lighting preserves the measured silhouette and alpha on both sides', () => {
   const positions = [0.1, -0.8, 0, 0.1, 0.8, 0];
@@ -36,4 +37,29 @@ test('Only the trial widens the bounce footprint and both shaders translate for 
   const gl = glslChunk(source(true) + blockWear);
   assert.match(gl, /texture2D\(blockWearMap,blockUV\).r/);
   assert.doesNotMatch(gl, /textureSample|vec[234]f|: f32/);
+});
+
+test('The wear field uploads one byte per texel instead of defaulting to R32Float', (t) => {
+  const original = globalThis.document;
+  t.after(() => {
+    if (original) globalThis.document = original;
+    else delete globalThis.document;
+  });
+  const ctx = new Proxy(
+    {},
+    {
+      get(_, key) {
+        if (key === 'getImageData') return (x, y, w, h) => ({ data: new Uint8Array(w * h * 4) });
+        if (key === 'createRadialGradient') return () => ({ addColorStop() {} });
+        return () => {};
+      },
+    }
+  );
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+  const upload = t.mock.method(RawTexture, 'CreateRTexture', () => ({}));
+  const city = { arrays: { curb_pos: [], curb_idx: [] } };
+  blockSurface({}, { city, props: { trees: [] } });
+  const [data, width, height, , , , , type] = upload.mock.calls[0].arguments;
+  assert.equal(type, Constants.TEXTURETYPE_UNSIGNED_BYTE);
+  assert.equal(data.byteLength, width * height);
 });
