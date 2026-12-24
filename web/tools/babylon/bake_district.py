@@ -128,7 +128,7 @@ def fleet():
                 if obj.name == 'chrome':
                     rgb[:] = [165, 168, 172]
                 groups[('van-' if name == 'truck' else 'sedan-') + key].append(
-                    (p[use], n[use], rgb, index.reshape((-1, 3))))
+                    (p[use], n[use], rgb, index.reshape((-1, 1))))
     for key, parts in groups.items():
         print(key, sum(len(v[3]) for v in parts))
     result = export(groups, 'Cesium 2017 and Darmstadt Graphics Group GmbH 2024, CC BY 4.0')
