@@ -67,7 +67,37 @@ function repair(image) {
   return tile.canvas;
 }
 
-async function roads(texture) {
+// Combine the repaired base with a finer copy. Match
+// aggregate highlights to the normal field and keep fitted UVs unchanged.
+export function aggregate(base, fine, linear) {
+  for (let i = 0; i < base.length; i += 4) {
+    if (linear) {
+      const x = (base[i] - 128 + 0.44 * (fine[i] - 128)) / 127;
+      const y = (base[i + 1] - 128 + 0.44 * (fine[i + 1] - 128)) / 127;
+      const z = Math.max(0.1, (base[i + 2] - 128) / 127);
+      const scale = 127 / Math.hypot(x, y, z);
+      base[i] = 128 + x * scale;
+      base[i + 1] = 128 + y * scale;
+      base[i + 2] = 128 + z * scale;
+    } else {
+      const detail = (fine[i + 1] - fine[(i + 9) % fine.length]) * 0.31;
+      for (let c = 0; c < 3; c++) base[i + c] += detail;
+    }
+  }
+}
+
+function roadScan(texture, image, linear, district) {
+  const scan = repair(image);
+  if (!district) return upload(texture, scan.getContext('2d'), 1, linear);
+  const ctx = layer(2048);
+  const base = pixels(scan, 2048);
+  const fine = pixels(scan, 2048, 2);
+  aggregate(base.data, fine.data, linear);
+  ctx.putImageData(base, 0, 0);
+  return upload(texture, ctx, 1, linear);
+}
+
+async function roads(texture, district) {
   const [asphalt, relief, roughness, cracks] = await Promise.all(
     ['asphalt_02_diff_1k.jpg', 'asphalt_02_nor_1k.jpg', 'asphalt_02_rough_1k.jpg', 'fractures.png'].map(scan)
   );
@@ -77,8 +107,8 @@ async function roads(texture) {
     pixels(cracks, fieldSize).data
   );
   const road_concrete = texture('./textures/gravel_concrete_diff_1k.jpg');
-  const road = upload(texture, repair(asphalt).getContext('2d'), 1, false);
-  const normal = upload(texture, repair(relief).getContext('2d'), 1, true);
+  const road = roadScan(texture, asphalt, false, district);
+  const normal = roadScan(texture, relief, true, district);
   return {
     road_concrete,
     road,
@@ -118,8 +148,8 @@ export function ageSidewalk(p, orm, field, size) {
     }
 }
 
-function sidewalk(texture, tiles, rough, stone) {
-  const size = 1024;
+function sidewalk(texture, tiles, rough, stone, district) {
+  const size = district ? 2048 : 1024;
   const image = pixels(tiles, size, 3),
     orm = pixels(rough, size, 3);
   const mask = layer(256);
@@ -199,7 +229,7 @@ function coastalPaving(texture, source, path) {
   return upload(texture, color, 1, false);
 }
 
-export async function finishGround(mat, kind, texture, block = false) {
+export async function finishGround(mat, kind, texture, block = false, district = false) {
   if (kind === 'promenade' || kind === 'beach-path') {
     const source = await scan('gravel_concrete_diff_1k.jpg');
     mat.albedoTexture = coastalPaving(texture, source, kind === 'beach-path');
@@ -216,13 +246,19 @@ export async function finishGround(mat, kind, texture, block = false) {
     const [tiles, rough] = await Promise.all(
       ['concrete_tiles_diff_1k.jpg', 'concrete_tiles_rough_1k.jpg'].map(scan)
     );
-    const maps = sidewalk(texture, tiles, rough, block && (await scan('concrete_pavement_diff_1k.jpg')));
+    const maps = sidewalk(
+      texture,
+      tiles,
+      rough,
+      block && (await scan('concrete_pavement_diff_1k.jpg')),
+      district
+    );
     mat.albedoTexture = maps.color;
     mat.metallicTexture = maps.orm;
     mat.useAmbientOcclusionFromMetallicTextureRed = true;
     mat.roughness = 0.82;
   } else {
-    if (!sets.has(texture)) sets.set(texture, roads(texture));
+    if (!sets.has(texture)) sets.set(texture, roads(texture, district));
     const maps = await sets.get(texture);
     mat.albedoTexture = maps[kind];
     if (kind === 'mark') {
@@ -262,8 +298,8 @@ export function mineralWash(pixels, grit, size) {
   }
 }
 
-export async function masonry(texture, source) {
-  const size = 1024;
+export async function masonry(texture, source, district = false) {
+  const size = district ? 2048 : 1024;
   const [finish, pores] = await Promise.all([
     scan(source.split('/').pop()),
     scan('gravel_concrete_diff_1k.jpg'),
