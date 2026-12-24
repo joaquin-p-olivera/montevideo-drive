@@ -39,12 +39,16 @@ def deferred(folder, plan, receipt, world):
     require(not receipt["complete"] and read(folder/"plan.json") == plan
             and read(folder/"latest.json")["certificate"] == receipt["revision"], "Wrong repair checkpoint")
     source = folder/"diagnostics"/f"batch-{number+1:03d}"
+    return assess(source, plan, number, receipt["worldRevision"], world)
+
+
+def assess(source, plan, number, revision, world):
     spec = builder.validate_plan(read(source/"build.json"))
     result = read(source/"result.json")
     audit = read(source/"cross-batch-audit.json")
     frozen = {t["id"] for t in world["tiles"]}
     pending = set(planner.members(plan["groups"][number]))
-    require(spec["seedCombinedRevision"] == receipt["worldRevision"] == world["revision"]
+    require(spec["seedCombinedRevision"] == revision == world["revision"]
             and spec["requireFrozenSeed"] and spec["newTiles"] == len(pending)
             and {tile_id(*c) for c in spec["targetIndices"]} == frozen | pending
             and result["planRevision"] == spec["revision"] and result["passed"] is False
@@ -92,11 +96,16 @@ def regroup(groups, rows, frozen, excluded, limit):
 
 def replan(folder, prior, receipt, world, index, data, districts, catalog, saved):
     rejected, audit, build = deferred(folder, prior, receipt, world)
+    return replace(prior, receipt["history"], receipt["revision"], index, data, districts, catalog, saved,
+                   rejected, audit, build)
+
+
+def replace(prior, certified, certificate, index, data, districts, catalog, saved, rejected, audit, build):
     history = prior.get("repairs", [])
     excluded = rejected | {sid for event in history for sid in event["deferred"]}
     request = prior["request"]
     territory, surveys, frozen, rows = planner.prospects(request, index, data, districts, catalog, saved)
-    start = len(receipt["history"])
+    start = len(certified)
     prefix = prior["groups"][:start]
     groups = prefix + regroup(prior["groups"][start:], rows, frozen, excluded, request["batchSize"])
     done = {sid for group in prefix for sid in planner.members(group)}
@@ -107,7 +116,7 @@ def replan(folder, prior, receipt, world, index, data, districts, catalog, saved
     original = {r["id"] for r in prior["selected"]}
     require(len(ids) == len(selected) == request["count"] and original - ids == rejected,
             "Repair must only replace disputed sectors")
-    event = dict(previousPlan=prior["revision"], certificate=receipt["revision"], failedBuild=build,
+    event = dict(previousPlan=prior["revision"], certificate=certificate, failedBuild=build,
                  auditDigest=audit, deferred=sorted(rejected), replacements=sorted(ids-original),
                  territoryRevision=territory["revision"], surveyDigests=[digest(encoded(s)) for s in surveys])
     body = {k: v for k, v in prior.items() if k != "revision"}

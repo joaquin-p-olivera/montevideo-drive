@@ -13,7 +13,7 @@ import regional_campaign as photos
 from regional_campaign_plan import members
 import regional_expansion as expansion
 import regional_expansion_check as checks
-import regional_facades as facades
+from regional_campaign_photos import survey_gaps
 import regional_front_extension as extension
 import regional_fronts as fronts
 from regional_incremental import Generation, details
@@ -49,16 +49,9 @@ def wall_layers(previous, city, out, added, cumulative, limit, token, reuse):
     require(sorted(added) == observations["extension"]["newTiles"], "Different expansion owners")
     queue = targeted(read(folder/"campaign.json"), added)
     pending = photos.pending(queue)
-    if limit and pending:
-        buildings = facades.owned(catalog, city)
-        checkpoints = work/"photos"
-        for _ in range(2):
-            failures = photos.scan(city, tiles, buildings, queue, checkpoints, token)
-            if not failures:
-                break
-        require(not failures, f"Unfinished camera survey for {failures}")
-        report, observations = photos.combine(queue, observations, buildings, checkpoints)
-        require(observations is not None, "Incomplete wall observations")
+    if limit >= 2 and pending:
+        observations, report = survey_gaps(city, catalog, folder/"index", observations, set(pending),
+                                           limit, len(pending), token)
         photos.atomic(out/"photo-report.json", report)
         # Read the immutable geometry again, attaching the new evidence before material generation.
         initial = read(folder/"index/index.json")
@@ -82,7 +75,7 @@ def wall_layers(previous, city, out, added, cumulative, limit, token, reuse):
     for tile in index["tiles"]:
         if tile["id"] in owners:
             coverage.update({key: tile[key] for key in ("fronts", "measuredTints", "missingPhotos")})
-    return dict(campaignCoverage=coverage, requested=len(pending) if limit else 0, budgetPerSector=limit,
+    return dict(campaignCoverage=coverage, requested=len(pending) if limit >= 2 else 0, budgetPerSector=limit,
                 remaining=sorted(set(photos.pending(todo)) & set(cumulative)),
                 measuredWalls=len(observations["walls"]), preview=preview["stats"])
 
