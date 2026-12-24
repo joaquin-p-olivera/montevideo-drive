@@ -1,3 +1,4 @@
+import { stoneField } from './verdi-material.js';
 import { mineralWash } from './mineral.js';
 import { CityMaterial } from './city-material.js';
 import { RawTexture, Texture, Constants } from '@babylonjs/core';
@@ -39,10 +40,10 @@ export function exposure(scene, materials, pilot) {
   const road = texture(mask.bytes, mask.width, mask.height, Constants.TEXTUREFORMAT_RG);
   // Walls never read the pavement contact mask. Reuse that sampler slot.
   const mineral = new RawTexture(
-    mineralWash(),
+    pilot.stonePhoto ? stoneField(mineralWash(), pilot.stonePhoto) : mineralWash(),
     256,
     256,
-    Constants.TEXTUREFORMAT_RG,
+    pilot.stonePhoto ? Constants.TEXTUREFORMAT_RGBA : Constants.TEXTUREFORMAT_RG,
     scene,
     true,
     false,
@@ -61,6 +62,7 @@ export function exposure(scene, materials, pilot) {
         h,
         sky,
         road: wall ? mineral : road,
+        stone: !!pilot.stonePhoto && ['wall', 'plaster', 'boundary', 'plinth'].includes(kind),
         wall,
         traffic,
         district: pilot.districtStudy && !!city.horizonBytes,
@@ -172,6 +174,20 @@ class Exposure extends CityMaterial {
  // from the normal map on diagonal facades. Elevation follows the DTM.
  let lateral: f32 =select(localMetres.y,localMetres.x,abs(geometricNormalW.z)>abs(geometricNormalW.x));
  let wash: vec2f =textureSample(roadContact,roadContactSampler,vec2f(lateral*.115,fragmentInputs.vPositionW.y*.104)).rg;
+ ${
+   this.field?.stone
+     ? `
+ // Street-level aggregate and a weathered coping. Blend in world space
+ // across adjacent faces, leaving upper storeys and all openings intact.
+ let gritUV: vec2f = vec2f(lateral*.26,fragmentInputs.vPositionW.y*1.4);
+ let chips: f32 =textureSample(roadContact,roadContactSampler,gritUV).b;
+ let skirting: f32 =1.-smoothstep(.57,.66,elevation);
+ let seam: f32 =1.-smoothstep(.012,.05,abs(elevation-.618));
+ let grain: f32 =clamp((chips-.43)*1.35,-.25,.32);
+ grime*=1.+faceWeight*(grain*(.44+.56*skirting)-.39*skirting-.32*seam);
+ `
+     : ''
+ }
  let damp: f32 =1.-smoothstep(.025,.22+wash.r*1.1,elevation);
  let dust: f32 =1.-smoothstep(.15,2.7,elevation);
  let drip: f32 =smoothstep(.51,.86,wash.g)*smoothstep(.35,.68,wash.r);

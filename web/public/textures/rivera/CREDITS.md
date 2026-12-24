@@ -7,3 +7,9 @@ The source is the 2048 × 1542 Mapillary preview. The quadrilateral in source pi
 ## Cloud cover
 
 [Blouberg Sunrise 2](https://polyhaven.com/a/blouberg_sunrise_2) from Poly Haven, [CC0](https://polyhaven.com/license). The original [1K RGBE panorama](https://github.com/mrdoob/three.js/blob/dev/examples/textures/equirectangular/blouberg_sunrise_2_1k.hdr) supplies cloud density and optical thickness only. The solar disc, haze and sky lighting use the game's time of day.
+
+## Verdi and Solano López
+
+[Mapillary contributor, image 948623405680440](https://www.mapillary.com/app/?pKey=948623405680440), November 18, 2016, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The linked record identifies the contributor. The local survey export did not include a display name. The two adapted samples, including the projected copies, retain CC BY-SA 4.0. The historical lettering does not imply current occupancy.
+
+From the 1920 × 1080 frame, `tools/babylon/district-materials.sh` rectifies a portion of the café fascia into `verdi-band.jpg` and a small stone sample under the right window into `verdi-stone.jpg`. Only the fascia uses a matched elevation. Stone is mirrored, sampled as a monochrome detail layer and reused on lower walls across blocks as an approximation. No street view imagery from Google is included.
