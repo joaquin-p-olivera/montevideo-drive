@@ -25,6 +25,19 @@ The control uses `rivera=block`, including the existing GT, corner interventions
 7. The Cesium Man skeleton is sampled offline in Blender. Up to four close walkers in Ultra use a 20-pose vertex animation with the existing clothing colors and gait phase. Other walkers, stopped poses and the player retain their existing models. The sampled gait and simplified faces are still experimental.
 8. The sedan enters close detail at 24 m and leaves at 29 m, with three slots each for parked and moving vehicles. The paired benchmark reports sampled actor counts and rejects a missing asset fallback. Four close poses add at most 18,688 pedestrian triangles before subtracting the displaced meshes.
 
+## Results from the 720p driving pairs
+
+| Road | Positions | Submitted index change | Mean absolute RGB difference (0–255) |
+| --- | ---: | ---: | ---: |
+| Rivera | 12 | −2.15% | 3.83 |
+| Verdi | 9 | −4.60% | 6.87 |
+| Juana Pereyra | 12 | −1.95% | 4.02 |
+| Combined | 33 | −2.20% | 4.12 |
+
+Both columns give the median across matched positions in [the audit](audit.json). Each index change uses the block frame as its denominator. The color difference averages absolute changes over pixels and RGB channels before taking the median. Verdi has the largest visible change by this measure. The measure cannot rank realism. Long unbroken walls remain especially visible on Verdi.
+
+The median mesh count rose from 1,243 to 1,250 and the texture count rose from 113 to 116. Lower index submission alone cannot establish a frame-time improvement.
+
 ## Reproduce the comparison
 
 Build and serve the game following the [parent review](../README.md). On this branch, use the following routes.
