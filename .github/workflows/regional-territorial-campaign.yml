@@ -4,8 +4,8 @@ on:
     inputs:
       operation:
         type: choice
-        description: Plan, build or independently restore a certified checkpoint
-        options: [campaign-plan, campaign, verify-checkpoint]
+        description: Plan, build, verify or prepare a checkpoint for integration
+        options: [campaign-plan, campaign, verify-checkpoint, quality]
         default: campaign-plan
       area:
         description: Campaign neighborhood name or four half-open grid bounds
@@ -16,9 +16,9 @@ on:
         options: [pilot-304, reference-300, resume, repair, next]
         default: pilot-304
       checkpoint_run:
-        description: Previous campaign run for resume, repair or next
+        description: Previous run for resume, repair, next, verify-checkpoint or quality
       certificate:
-        description: Approved campaign certificate digest for resume, repair or next
+        description: Approved certificate for resume, repair, next, verify-checkpoint or quality
       batch_size:
         description: Maximum new sectors per campaign batch (2–12)
         type: number
@@ -31,6 +31,10 @@ on:
         description: Maximum Mapillary photographs per new owner (0 queues instead)
         type: number
         default: 4
+      quality_owners:
+        description: Additional owners for targeted imagery during integration (0–256)
+        type: number
+        default: 0
       count:
         description: New sectors (2–256)
         type: number
@@ -91,6 +95,9 @@ jobs:
   campaign:
     if: github.event_name == 'workflow_dispatch' && (inputs.operation == 'campaign' || inputs.operation == 'campaign-plan')
     runs-on: ubuntu-24.04
+    outputs:
+      complete: ${{ steps.checkpoint.outputs.complete }}
+      certificate: ${{ steps.checkpoint.outputs.certificate }}
     timeout-minutes: 350
     env:
       PYTHONPATH: pipeline
@@ -195,6 +202,7 @@ jobs:
         if: always() && hashFiles('data/series/latest.json') != ''
         run: |
           echo "directory=$(jq -r .directory data/series/latest.json)" >> "$GITHUB_OUTPUT"
+          jq -r '"complete=\(.complete)","certificate=\(.certificate)"' data/series/latest.json >> "$GITHUB_OUTPUT"
           cat data/series/latest.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always() && steps.checkpoint.outputs.directory != ''
@@ -210,3 +218,56 @@ jobs:
             data/series/plan.json
             data/series/latest.json
             data/series/diagnostics/
+  quality:
+    needs: campaign
+    if: >-
+      always() && !cancelled() && github.event_name == 'workflow_dispatch' &&
+      (inputs.operation == 'quality' || (needs.campaign.result == 'success' && needs.campaign.outputs.complete == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: territorial-checkpoint
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.operation == 'quality' && inputs.checkpoint_run || github.run_id }}
+          path: data/checkpoint
+      - name: Install geometry and facade checks
+        run: |
+          python -m pip install numpy scipy geopandas rasterio pillow 'laspy[lazrs]>=2.5' 'mapbox_earcut>=1.0' shapely==2.2.0
+          npm install --prefix data/check --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
+      - name: Refresh legacy layers and verify all integration assets
+        env:
+          CERTIFICATE: ${{ inputs.operation == 'quality' && inputs.certificate || needs.campaign.outputs.certificate }}
+          MAPILLARY_ACCESS_TOKEN: ${{ inputs.quality_owners > 0 && inputs.photo_limit > 1 && secrets.MAPILLARY_ACCESS_TOKEN || '' }}
+          NODE_PATH: ${{ github.workspace }}/data/check/node_modules
+          OWNERS: ${{ inputs.quality_owners }}
+          LIMIT: ${{ inputs.photo_limit }}
+        run: |
+          python pipeline/regional_campaign_quality.py --checkpoint data/checkpoint --certificate "$CERTIFICATE" \
+            --out data/integration --owners "$OWNERS" --photo-limit "$LIMIT"
+          jq -r '"## Integration coverage", "Sectors: \(.tiles | length). Recovered sidewalk meshes: \(.recovered).", "Measured fronts: \(.fronts.measuredTints) / \(.fronts.fronts).", "Cross-package portals: \(.navigation.crossPackagePortals)."' data/integration/quality.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional-quality-report
+          path: |
+            data/integration/quality.json
+            data/integration/survey.json
+            data/integration/integration.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional-integration
+          path: data/integration/
+          if-no-files-found: error
