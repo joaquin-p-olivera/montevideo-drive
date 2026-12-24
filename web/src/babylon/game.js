@@ -30,7 +30,8 @@ export async function startGame(webgl = false) {
   const { settings, session } = gameSession(params);
   settings.webgl = webgl;
   settings.districtStudy = params.get('rivera') === 'district';
-  settings.riveraBlock = settings.districtStudy || params.get('rivera') === 'block';
+  settings.riveraBlock =
+    settings.districtStudy || params.get('rivera') === 'block' || (test && params.get('pair') === 'district');
   settings.frontage = settings.riveraBlock || params.get('frontage') === '1';
   settings.riveraTrial = settings.riveraBlock || params.get('rivera') === 'studio';
   const { save } = session;
