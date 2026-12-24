@@ -20,6 +20,10 @@ def samples(motion):
                 yield (road + f'{i:02}', hour, 'clear', tick + i * stride), start
         else:
             yield (road, hour, 'clear', tick + 4 * stride), start
+    if not motion:
+        # The westbound drive looks away from the surveyed café. Turn
+        # around to verify the historic windows and the forecourt sign.
+        yield ('return', 14, 'clear', 6), dict(x=-56, y=103.085, heading=0.56359)
 
 
 def compare(root):
@@ -37,7 +41,7 @@ def compare(root):
                 continue
             report[mode].append(check_pair(left, right, sample, motion, district=True, start=start))
     (out / 'audit.json').write_text(json.dumps(report, indent=2) + '\n')
-    credit = ('Adapted Verdi materials: Mapillary 948623405680440 (CC BY-SA 4.0). '
+    credit = ('Adapted Verdi materials: Mapillary 948623405680440 and 815500779350938 (CC BY-SA 4.0). '
               'Milk Truck and Cesium Man adaptations: Cesium (CC BY 4.0). '
               'See docs/buceo/rivera-trial/district.')
     with TemporaryDirectory(dir=root) as temp:
@@ -56,7 +60,7 @@ def compare(root):
 if __name__ == '__main__':
     cli = argparse.ArgumentParser()
     cli.add_argument('directory', type=Path)
-    cli.add_argument('mode', choices=['motion', 'stills','compare'])
+    cli.add_argument('mode', choices=['motion', 'stills', 'compare'])
     cli.add_argument('profile', choices=['block', 'district'], nargs='?')
     args = cli.parse_args()
     if args.mode == 'compare':
