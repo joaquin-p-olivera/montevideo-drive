@@ -57,11 +57,13 @@ export function streetField(city, props) {
     edges.push([v, end]);
   }
   ctx.lineCap = 'round';
+  // Kerb faces already receive contact, soil and joint darkening. Keep
+  // this extra layer translucent even where corner segments converge.
   for (const [w, tint] of [
-    [0.92, '#79664824'],
-    [0.52, '#4d412a45'],
-    [0.21, '#32291399'],
-    [0.083, '#1a1712d8'],
+    [0.72, '#79664810'],
+    [0.38, '#4d412a1e'],
+    [0.16, '#32291333'],
+    [0.076, '#1a171248'],
   ]) {
     ctx.beginPath();
     for (const [a, b] of edges) {
@@ -121,8 +123,8 @@ export function streetField(city, props) {
         const path = [];
         for (let u = start; u <= end; u += 0.6)
           path.push([u, lane + tire + 0.085 * Math.sin(u * 0.53) + 0.035 * random()]);
-        line(path, 0.69, '#1a160d0d');
-        line(path, 0.32, '#15121412');
+        line(path, 0.69, '#1a160d09');
+        line(path, 0.32, '#1512140c');
       }
       for (let i = 0; i < 35; i++)
         stain(
@@ -146,7 +148,7 @@ export function streetField(city, props) {
         [a, b],
       ];
       line(path, 0.078, '#241f1b7b');
-      ctx.fillStyle = i % 3 ? '#29283143' : '#36312b25';
+      ctx.fillStyle = i % 3 ? '#29283135' : '#36312b25';
       ctx.fill();
     }
     for (const offset of [-3.26, 2.95]) {
