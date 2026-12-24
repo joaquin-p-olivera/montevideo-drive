@@ -101,3 +101,35 @@ with the expected integration revision from the trusted quality report.
 ```sh
 PYTHONPATH=pipeline python -c 'from pathlib import Path; import sys; from regional_campaign_quality import verify; verify(Path(sys.argv[1]), sys.argv[2])' data/integration "$INTEGRATION_REVISION"
 ```
+
+## Continuing a survey
+
+Quality runs serialize on the checkpoint certificate. Both quality and a new
+extension (next) look up the latest successful manual territorial workflow
+with a matching regional-evidence-<certificate> artifact. The first 350-sector
+import uses the pinned integration from run 51501845825. Keep the two JSON
+files in durable storage before Actions retention expires. If all artifacts
+are deleted, discovery cannot distinguish that from a first survey. Pass the
+saved directory with --history for a reproducible local replay.
+
+Verify the certificate, world, manifest, observation hash, wall identities,
+old measurements and camera IDs, then reproduce the index before selecting
+any new views. New passes reserve even skipped frame IDs. Earlier exports only
+recorded analyzed IDs. Owners with fewer attempts go first, then the largest
+missing shares. A failed yield triggers finer inventory on revisit.
+survey.json records before/after counts and a complementary source queue with
+EPSG:5382 bounds. Obtaining external imagery still requires a suitable licensed
+source. A new campaign carries observations through the existing frozen-owner
+migration. Resume and repair keep their pinned state.
+
+## Derived elevation
+
+Only incomplete height fields enter the repair pass. Use one global grid for
+adjacent holes, including shared vertices. Solve the four-neighbor discrete
+Laplace equation with known perimeter heights, skipping open components,
+components over 512 vertices or cells more than six grid steps from support.
+This is an estimate and cannot establish shorelines or recover survey detail.
+PE and GE reference the same derived GLB. The descriptor records the source
+hash and interpolatedXY grid indices from the southwest corner at 2 m spacing.
+quality.json separates terrainKnown, terrainInterpolated and terrainUnresolved.
+Neither the certified world nor its street and navigation meshes are rewritten.

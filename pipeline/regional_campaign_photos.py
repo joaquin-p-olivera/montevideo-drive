@@ -23,7 +23,7 @@ def priorities(index, prior, scope, limit):
         share = missing/tile["fronts"]
         budget = min(limit, 2*missing, max(2, math.ceil(limit*share)))
         queue.append(dict(id=sid, missing=missing, coverageGap=share, budget=budget if budget >= 2 else 0,
-                          refine=bool(old.get("truncated")), attempts=old.get("targetedPass", 0)))
+                          refine=bool(old.get("truncated") or old.get("targetedPass") and not old.get("newSegments")), attempts=old.get("targetedPass", 0)))
     return sorted(queue, key=lambda r: (r["attempts"], -r["coverageGap"], -r["missing"], r["id"]))
 
 
@@ -43,7 +43,9 @@ def survey_gaps(root, world, folder, prior, scope, limit, owners, token):
     plan = photos.campaign(index, prior, tiles, world["revision"], limit or 24)
     queue = priorities(index, prior, scope, limit)
     report = dict(worldRevision=world["revision"], inputIndex=index["revision"], queue=queue,
-                  selected=0, analyzed=0, newSegments=0, surveyed=[])
+                  selected=0, analyzed=0, newSegments=0, surveyed=[],
+                  priorRevision=prior["revision"], measuredBefore=index["totals"]["measuredTints"],
+                  complementary=[])
     if not owners or limit < 2 or not queue:
         return prior, report
     require(token, "Camera access required")
@@ -71,7 +73,10 @@ def survey_gaps(root, world, folder, prior, scope, limit, owners, token):
         stats["targetedPass"] = job["attempts"]+1
         require(stats["selected"] <= job["budget"] and reserved.isdisjoint(stats["analyzedIds"]),
                 "Exceeded camera budget or reused a frame")
-        reserved.update(stats["analyzedIds"])
+        selected = set(stats["selectedIds"])
+        require(reserved.isdisjoint(selected) and len(selected) == stats["selected"]
+                and selected.issuperset(stats["analyzedIds"]), "Repeated or invalid selection")
+        reserved.update(selected)
         part = photos.seal(dict(campaign=plan["revision"], report=stats, walls=walls, buildings=rows))
         photos.validate_part(part, plan, sid, buildings)
         parts[sid] = part
@@ -89,4 +94,5 @@ def survey_gaps(root, world, folder, prior, scope, limit, owners, token):
     result = revisit.collect(photos.seal(registered), buildings, parts, set(parts), wanted, excluded)
     result.pop("revision")
     result["priorRevision"] = prior["revision"]
+    result["revisitHistory"] = sorted(reserved)
     return photos.seal(result), report

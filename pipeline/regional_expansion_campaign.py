@@ -12,6 +12,7 @@ import lidar_catalog as lidar
 import regional_archive as archive
 from regional_campaign import atomic
 from regional_campaign_delivery import certify, inventory
+from regional_campaign_history import resume
 from regional_campaign_plan import members, next_build, prepare
 from regional_campaign_repair import assess, replace, replan
 import regional_expansion as expansion
@@ -159,6 +160,8 @@ def run(args):
     catalog = lidar.read_catalog(args.catalog) if args.catalog else lidar.fetch_catalog()
     history = []
     with tempfile.TemporaryDirectory(dir=root) as tmp:
+        if args.history:
+            require(args.checkpoint and not args.resume and not args.repair, "History requires a new extension")
         if args.checkpoint:
             seed, prior, receipt = restore(args.checkpoint, Path(tmp)/"parent", args.certificate)
         else:
@@ -180,6 +183,7 @@ def run(args):
         else:
             if args.checkpoint:
                 require(receipt["complete"], "Finish the existing campaign before starting another")
+                seed = resume(seed, args.history, args.certificate, Path(tmp))
             _, index = seed.validate()
             request = dict(baseline=seed.revision, neighborhood=args.neighborhood, bounds=args.bounds,
                            count=args.count, batchSize=args.batch_size, photoLimit=args.photo_limit)
@@ -194,7 +198,7 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("world", "index", "observations", "checkpoint", "out", "catalog"):
+    for name in ("world", "index", "observations", "checkpoint", "out", "catalog", "history"):
         parser.add_argument("--"+name, type=Path, required=name == "out")
     parser.add_argument("--certificate")
     parser.add_argument("--revision")
