@@ -57,3 +57,12 @@ class Vision(unittest.TestCase):
         score = compare(photo, render, labels, np.ones_like(labels, dtype=bool))
         self.assertEqual(score["rgbMAE"], 2.)
         self.assertEqual(score["regions"], {"building": {"pixels": 4000, "rgbMAE": 2.}})
+
+    def test_camera_spread_prioritizes_distinct_crossings(self):
+        from unittest.mock import patch
+        from regional_pilot_views import select
+        images = {str(x): dict(x=x, computed_compass_angle=0, captured_at=date)
+                  for date, x in enumerate([110, 12, 10, 20, 300])}
+        with patch("regional_pilot_views.survey.location", side_effect=lambda r: (r["x"], 10)):
+            chosen = select(images, [0, 0, 256, 256], [(10, 25), (110, 25)], 3)
+        self.assertEqual([r["x"] for r in chosen], [10, 110, 20])

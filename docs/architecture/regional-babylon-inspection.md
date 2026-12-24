@@ -54,3 +54,9 @@ python pipeline/regional_pilot.py --root data/integration --revision "$REVISION"
   pixels. Medians include only compared captures. Neither statistic measures
   recognition accuracy or a percentage of realism. Review comparisons by
   image ID before changing generators.
+
+The selector favors views of different crossing and signal anchors and
+separates camera sites by at least 30 m when possible. The anchors include
+the bundled road review for legacy sectors lacking pedestrian junctions.
+Those positions are search hints only. Only the current integration graph
+can supply projectedLinks. A camera facing an anchor may still be occluded.

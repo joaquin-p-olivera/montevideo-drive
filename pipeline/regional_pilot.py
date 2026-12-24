@@ -16,6 +16,7 @@ from PIL import Image
 import regional_mapillary as survey
 from regional_campaign import atomic, seal
 import regional_pilot_vision as vision
+import regional_pilot_views as views
 from regional_road_photo_match import grid_camera
 from regional_world import digest, index_of, read, require
 
@@ -118,7 +119,8 @@ def capture(page, pose, path):
 def inspect_views(page, args, tile, terrain, crossings, token):
     require(token and args.model, "Live inspection requires camera access and local model weights")
     images, truncated = survey.inventory(tile["bounds"], token)
-    selected = survey.select(images, {tile["id"]}, args.frames)
+    anchors, review, attribution = views.anchors(tile, crossings)
+    selected = views.select(images, tile["bounds"], anchors, args.frames)
     segment = vision.segmenter(args.model)
     skipped, records = Counter(), []
     for sample in survey.stream_images(selected, token):
@@ -151,7 +153,8 @@ def inspect_views(page, args, tile, terrain, crossings, token):
     require(records, f"No calibrated views among {len(selected)} frames. Skipped {skipped}")
     scores = [r["comparison"] for r in records if r["comparison"]["status"] == "compared"]
     median = {k: float(np.median([r[k] for r in scores])) for k in ("rgbMAE", "edgeF1")} if scores else None
-    return dict(compared=len(scores), median=median, model=vision.MODEL, modelRevision=vision.REVISION, inventoryTruncated=truncated,
+    return dict(compared=len(scores), median=median, selectionAnchors=len(anchors),
+                roadReview=review, attribution=attribution, model=vision.MODEL, modelRevision=vision.REVISION, inventoryTruncated=truncated,
                 selected=len(selected), skipped=skipped, frames=records,
                 detections=Counter(c["kind"] for r in records for c in r["candidates"]))
 
