@@ -164,6 +164,90 @@ function anchors(city, id, ends) {
   return bits === 3;
 }
 
+// Fit the two closed roof setbacks to the exported upper edges. A different
+// survey or a replacement panel invalidates the fit. Keep the existing shell
+// behind the brick finish, including the short step between the two planes.
+function setback(city, face, start, end, lowerLeft, lowerRight) {
+  const id = 1339;
+  if (!anchors(city, id, [start, end])) return 0;
+  const { wall_bld: ids, wall_pos: p } = city.arrays;
+  const matches = (i, target) => Math.hypot(...target.map((v, k) => p[3 * i + k] - v)) < 0.018;
+  let found = false;
+  for (let i = 0; i < ids.length; i += 3) {
+    if (
+      ids[i] === id &&
+      matches(i, start) &&
+      matches(i + 1, end) &&
+      matches(i + 2, [end[0], end[1], lowerRight])
+    ) {
+      found = true;
+      break;
+    }
+  }
+  if (!found) return 0;
+  const dx = end[0] - start[0],
+    dy = end[1] - start[1],
+    length = Math.hypot(dx, dy);
+  const top = (s) => start[2] + ((end[2] - start[2]) * s) / length;
+  const bottom = (s) => lowerLeft + ((lowerRight - lowerLeft) * s) / length;
+  function v(s, h, d) {
+    return [start[0] + (dx * s - dy * d) / length, start[1] + (dy * s + dx * d) / length, h, s / 2, h / 2];
+  }
+  const count = Math.round(length / 3.1);
+  for (let i = 0; i < count; i++) {
+    const a = (i * length) / count,
+      b = ((i + 1) * length) / count;
+    const l = a + 0.055,
+      r = b - 0.055;
+    const panel = (kind, color, x, y, low, high, d) =>
+      face(kind, color, v(x, low(x), d), v(x, high(x), d), v(y, high(y), d), v(y, low(y), d));
+    const base = (x) => bottom(x) + 0.195,
+      head = (x) => top(x) - 0.17;
+    panel('brick', paint(i % 2 ? 0x955441 : 0x9b5b46), l, r, base, head, 0.028);
+    panel('trim', shadow, a, b, bottom, base, 0.043);
+    panel('trim', sill, a, b, head, top, 0.074);
+    for (const x of [a, b - 0.055]) {
+      const y = x + 0.055,
+        inside = x === a ? y : x;
+      panel('trim', sill, x, y, base, head, 0.083);
+      face(
+        'trim',
+        shadow,
+        v(inside, base(inside), 0.028),
+        v(inside, head(inside), 0.028),
+        v(inside, head(inside), 0.083),
+        v(inside, base(inside), 0.083)
+      );
+    }
+    face(
+      'trim',
+      cream,
+      v(a, top(a) + 0.028, -0.126),
+      v(b, top(b) + 0.028, -0.126),
+      v(b, top(b) + 0.028, 0.099),
+      v(a, top(a) + 0.028, 0.099)
+    );
+    panel(
+      'trim',
+      metal,
+      a,
+      b,
+      (x) => top(x) - 0.026,
+      (x) => top(x) + 0.028,
+      0.099
+    );
+    face(
+      'trim',
+      shadow,
+      v(l, head(l), 0.028),
+      v(r, head(r), 0.028),
+      v(r, head(r), 0.074),
+      v(l, head(l), 0.074)
+    );
+  }
+  return count;
+}
+
 export function streetElevations(city, ground, face, covered, volume = false) {
   const stats = { streetWindows: 0, streetBalconies: 0 };
   if (volume) Object.assign(stats, { fittedWindows: 0, galleryReturns: 0 });
@@ -292,6 +376,10 @@ export function streetElevations(city, ground, face, covered, volume = false) {
     }
     for (const edge of [0, e.width - 0.12]) e.box(sill, edge, edge + 0.12, -0.36, 10.32, -1.58, 0.18);
     e.cap(10.38, -1.52);
+    if (volume)
+      stats.setbackPanels =
+        setback(city, face, [-161.4, -121.15, 36.076], [-176.476, -132.994, 35.698], 33.472, 32.671) +
+        setback(city, face, [-155.564, -118.863, 35.913], [-161.232, -122.125, 35.93], 33.18, 33.191);
   }
   // Fit short returns independently of the primary facade. A taller wing
   // turns inland at Pereyra, with a lower stair core at the joint.

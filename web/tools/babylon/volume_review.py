@@ -19,7 +19,7 @@ VOLUME = {
 }
 
 
-def capture(folder, profile, motion=False):
+def capture(folder, profile, motion=False, coast=False):
     folder.mkdir(parents=True, exist_ok=True)
     width, height = (1280, 720) if motion else (1920, 1080)
     with serve(WEB/'public') as url, sync_playwright() as pw:
@@ -60,10 +60,13 @@ def capture(folder, profile, motion=False):
                 snap(f'f{i:03}', page.evaluate('study.observer()'), state)
         else:
             state = page.evaluate('study.keyframe(.05)')
-            snap('walk', page.evaluate('study.observer()'), state)
+            if not coast:
+                snap('walk', page.evaluate('study.observer()'), state)
             x, y, z, a = (player[k] for k in ('x', 'y', 'z', 'heading'))
             portrait = (x+1.38*math.cos(a), y+1.38*math.sin(a), z+1.58, x, y, z+1.34)
             for name, pose in [('portrait', portrait), *VOLUME.items()]:
+                if coast and name not in ('gallery', 'roof'):
+                    continue
                 snap(name, pose, page.evaluate('p=>study.view(p)', pose))
         browser.close()
 
@@ -72,6 +75,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
     parser.add_argument('profile', choices=['film', 'volume'])
-    parser.add_argument('--motion', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--motion', action='store_true')
+    mode.add_argument('--coast', action='store_true')
     args = parser.parse_args()
-    capture(args.folder, args.profile, args.motion)
+    capture(args.folder, args.profile, args.motion, args.coast)
