@@ -273,6 +273,23 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   }
   if (integral) exposure(scene, materials, pilot);
   if (integral) await installHero(scene, pilot, shadow);
+  if (pilot?.film?.detail) {
+    // High frequency normal detail and polished trim alias before FXAA.
+    // Limit specular variance on the affected PBR surfaces only.
+    for (const material of scene.materials) {
+      if (
+        material instanceof PBRMaterial &&
+        !material.unlit &&
+        (material.bumpTexture || material.metallic > 0.2 || material.clearCoat.isEnabled)
+      )
+        material.enableSpecularAntiAliasing = true;
+    }
+    const cap = scene.getEngine().getCaps().maxAnisotropy;
+    for (const { mat } of roads) {
+      for (const map of [mat.albedoTexture, mat.bumpTexture])
+        if (map && cap > 8) map.anisotropicFilteringLevel = Math.min(16, cap);
+    }
+  }
   const local = integral ? streetLight(scene, pilot) : null;
   const rain = enhanced ? rainfall(scene, roads, center, down, texture, pilot) : null;
   const paneStats = integral ? shopMirror(scene, pilot, materials.get('shop-glass'), () => planar) : null;

@@ -153,6 +153,10 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     const sun = (currentSun = solar(h, storm, cloudy));
     const { day, lamps, dusk, oblique } = sun;
     const night = lamps > 0.5;
+    if (film?.detail) {
+      // Limit sharpening of emissive edges and subpixel glints in rain.
+      post.sharpen.edgeAmount = 0.125 + day * (style.wet ? 0.04 : 0.084);
+    }
     const old = dark;
     dark = lamps > 0.001;
     nightLevel = lamps;
