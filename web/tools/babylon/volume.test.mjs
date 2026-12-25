@@ -1,0 +1,122 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { NullEngine, Scene, Vector3 } from '@babylonjs/core';
+import { createAvatar } from '../../src/foot-avatar.mjs';
+import { syncAvatar } from '../../src/babylon/explore.js';
+import { assetStreams, glbAccessors } from '../../src/babylon/asset-streams.js';
+import { decodeSkin, nearWalkers } from '../../src/babylon/people.js';
+import { parapet } from '../../src/babylon/edge-volume.js';
+
+function model(name) {
+  const data = gunzipSync(
+    readFileSync(new URL('../../public/models/buceo/' + name + '.glb.gz', import.meta.url))
+  );
+  return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+}
+function world(t) {
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  return scene;
+}
+test('Skins match the live hierarchy, reject broken influences and stay out of static assets', () => {
+  for (const key of ['runner', 'resident', 'commuter']) {
+    const buffer = model(key);
+    const skin = decodeSkin(buffer);
+    assert.equal(skin.bones.length, 14);
+    assert.ok(skin.data.indices.length / 3 < (key === 'runner' ? 37000 : 28000));
+    assert.throws(() => assetStreams(buffer, true), /baked transforms/);
+    const { read, json } = glbAccessors(buffer);
+    read(json.meshes[0].primitives[0].attributes.JOINTS_0).array[0] = 255;
+    assert.throws(() => decodeSkin(buffer), /Invalid joint/);
+  }
+});
+test('One skinned player follows the GE skeleton through stance, sprint and a turn', (t) => {
+  const scene = world(t);
+  const avatar = createAvatar();
+  const sync = syncAvatar(scene, avatar.mesh, null, decodeSkin(model('runner')));
+  assert.deepEqual(scene.meshes.map((m) => m.name).sort(), ['Buceo runner', 'foot-contact']);
+  const mesh = scene.getMeshByName('Buceo runner');
+  const { skeleton } = mesh;
+  const pose = (speed, heading) => {
+    avatar.update(
+      { speed, heading, grounded: true, pos: { x: -116, y: 188, z: 15 }, verticalSpeed: 0 },
+      1 / 30
+    );
+    sync();
+    scene.incrementRenderId();
+    skeleton.prepare();
+    const transforms = skeleton.getTransformMatrices(mesh);
+    assert.ok(transforms.every(Number.isFinite));
+    return transforms.slice();
+  };
+  const rest = pose(0, 0);
+  for (const bone of skeleton.bones) assert.equal(bone.getTransformNode().name, bone.name);
+  for (let frame = 0; frame < 30; frame++) pose(5, frame * 0.02);
+  const sprint = pose(5, 0.62);
+  assert.notDeepEqual(rest.slice(64, 96), sprint.slice(64, 96));
+  avatar.mesh.visible = false;
+  sync();
+  assert.equal(mesh.isEnabled(), false);
+});
+test('Nearby idle pedestrians keep their identity and leave the pool across the outer threshold', (t) => {
+  const scene = world(t);
+  const select = nearWalkers(scene, {
+    commuter: decodeSkin(model('commuter')),
+    resident: decodeSkin(model('resident')),
+  });
+  const torso = new Float32Array(32),
+    feet = new Float32Array(64);
+  for (let i = 0; i < 2; i++) {
+    torso[i * 16] = 1;
+    feet[i * 32 + 13] = feet[i * 32 + 29] = 15.073;
+  }
+  const people = {
+    torso: { instanceMatrix: { array: torso } },
+    feet: { instanceMatrix: { array: feet } },
+    people: [{ scale: 1 }, { scale: 1 }],
+  };
+  function run(d, level = 2) {
+    const replaced = new Set();
+    const count = select(
+      [
+        { id: 1, i: 0, d: d * d },
+        { id: 0, i: 1, d: d * d },
+      ],
+      people,
+      1,
+      level,
+      replaced
+    );
+    assert.equal(replaced.size, count);
+    return count;
+  }
+  assert.equal(run(13), 0);
+  assert.equal(run(9), 2);
+  assert.equal(run(13), 2);
+  for (const m of scene.meshes) assert.ok(Math.abs(m.position.y) < 0.00001);
+  assert.equal(run(15), 0);
+  assert.equal(run(2, 0), 0);
+});
+test('Parapets preserve the slope of nearly flat roofs and skip gables and short returns', () => {
+  const a = [1, 2, 5];
+  const points = [];
+  function face(kind, tint, ...corners) {
+    assert.equal(kind, 'trim');
+    const [v, w, x] = corners.map((p) => Vector3.FromArray(p));
+    assert.ok(Vector3.Cross(w.subtract(v), x.subtract(v)).length() > 1e-6);
+    points.push(...corners);
+  }
+  assert.equal(parapet(face, a, [1, 3, 5]), false);
+  assert.equal(parapet(face, a, [1, 9, 6]), false);
+  assert.equal(points.length, 0);
+  assert.ok(parapet(face, a, [1, 9, 5.05]));
+  for (const [x, y, z] of points) {
+    assert.ok(x > 0.95 && x < 1.18 && y > 2 && y < 9);
+    const offset = z - (5 + (0.05 * (y - 2)) / 7);
+    assert.ok(offset >= -0.033 && offset < 0.212);
+  }
+});
