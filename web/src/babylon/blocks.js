@@ -206,7 +206,8 @@ export function rig(scene, pilot, texture) {
       lastY = observer.y;
       lastLevel = level;
       pilot.grass?.update({ x: observer.x, y: observer.z, z: -observer.y });
-      near = far = 0;
+      near = pilot.riveraModels?.select(observer.x, observer.y) ?? 0;
+      far = 0;
       for (const p of plants) {
         const count = p.select(observer.x, observer.y, [100, 148, 204, 245, 148][level]);
         if (p.leaves) {

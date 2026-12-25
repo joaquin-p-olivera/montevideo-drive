@@ -1,3 +1,4 @@
+import { installRivera } from './rivera-models.js';
 import { fitCascades } from './cascade-budget.js';
 import { residenceSheet } from './facade-atlas.js';
 import { loadPeople } from './people.js';
@@ -154,6 +155,12 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     tiles = [],
     materials = new Map();
   if (pilot) {
+    if (pilot.showcase && settings.loadCivilian) {
+      pilot.riveraModels = await installRivera(scene, pilot).catch((error) => {
+        console.warn('Rivera models unavailable, keeping the district trees', error);
+        return null;
+      });
+    }
     pilot.rig = pilot.createRig(scene, pilot, texture);
     if (pilot.volume)
       pilot.wardrobe = await loadPeople(scene, settings.loadCivilian).catch((error) => {

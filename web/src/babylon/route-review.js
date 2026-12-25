@@ -134,6 +134,7 @@ export async function driveReview(
               initial.webgpu === true &&
               final.webgpu === true &&
               initial.rigsLoaded !== false &&
+              initial.modelsLoaded !== false &&
               initial.sunMaps === 2 &&
               final.width === 1920 &&
               final.height === 1080 &&

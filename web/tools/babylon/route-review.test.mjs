@@ -248,6 +248,7 @@ function sustainedRun(t) {
     sunMaps: 2,
     civilian: {},
     resident: {},
+    riveraModels: { activeTrees: 4 },
     districtReady: true,
     network: { errors: 0, pending: 0 },
   });
@@ -276,6 +277,8 @@ test('sustained target requires the requested assets and stable delivery', async
   const frame = () => (now += 1000 / 30);
   assert.equal((await driveReview(sim, settings, 520, frame)).meetsTarget, true);
   const stats = sim.stats;
+  sim.stats = () => ({ ...stats(), riveraModels: null });
+  assert.equal((await driveReview(sim, settings, 520, frame)).meetsTarget, false);
   sim.stats = () => ({ ...stats(), resident: null });
   assert.equal((await driveReview(sim, settings, 520, frame)).meetsTarget, false);
 });

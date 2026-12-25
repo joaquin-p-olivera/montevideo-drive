@@ -335,7 +335,21 @@ export function canopyProfile(data) {
   }
 }
 
-function batch(scene, source, texture, near, phase, study, block, district, street, trees, volume, showcase) {
+function batch(
+  scene,
+  source,
+  texture,
+  near,
+  phase,
+  study,
+  block,
+  district,
+  street,
+  trees,
+  volume,
+  showcase,
+  models
+) {
   // Both tree prototypes use the same boundary. Only change the local LOD
   // descriptor, keeping the source used for the lighting field intact.
   const lod = source.userData.instanceLOD;
@@ -390,6 +404,7 @@ function batch(scene, source, texture, near, phase, study, block, district, stre
   const split = source.userData.instanceLOD?.distance ?? (palm ? 85 : null);
   // Source transforms are immutable. Wind updates the prototype itself.
   // Skip unchanged slots and upload only when the visible set changes.
+  const replaced = !palm && source.name.startsWith('tree-') && models?.replaced(src);
   const selected = new Uint32Array(source.count);
   let previousCount = -1;
   function select(x, y, reach) {
@@ -397,6 +412,7 @@ function batch(scene, source, texture, near, phase, study, block, district, stre
     let count = 0;
     for (let j = 0, i = 0; j < src.length; j += 16, i++) {
       const d2 = (src[j + 12] - x) ** 2 + (src[j + 14] + y) ** 2;
+      if (replaced && replaced(i)) continue;
       if (d2 > reach * reach || (split !== null && d2 < split * split !== near)) continue;
       if (count < previousCount && selected[count] === i) {
         count++;
@@ -460,7 +476,8 @@ export function grove(scene, pilot, texture) {
         pilot.streetStudy,
         pilot.film?.trees,
         pilot.volume,
-        pilot.showcase
+        pilot.showcase,
+        pilot.riveraModels
       )
     );
   for (const src of pilot.instances) {
