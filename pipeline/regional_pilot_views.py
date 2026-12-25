@@ -145,3 +145,26 @@ def frontage(images, bounds, targets, walls, limit):
         swaps += 1
     return [images[k] for k in keys], dict(swaps=swaps, estimatedPairsBefore=original,
                                            estimatedPairsAfter=len(pairs(keys)[0]))
+
+
+def border_views(bounds, targets, limit, token, terrain):
+    """Borrow cameras, never ownership. Require a central ray into the target."""
+    from shapely.geometry import LineString, box
+    w, s, e, n = bounds
+    margin = 32
+    outer = (w-margin, s-margin, e+margin, n+margin)
+    images, truncated = survey.inventory(outer, token)
+    target = box(w+1, s+1, e-1, n-1)
+    candidates = {}
+    for key, camera in images.items():
+        xy = survey.location(camera)
+        angle = camera.get("computed_compass_angle")
+        if (not xy or w <= xy[0] < e and s <= xy[1] < n or camera.get("is_pano")
+                or not isinstance(angle, (int, float)) or not math.isfinite(angle)
+                or not math.isfinite(terrain.at(*xy))):
+            continue
+        a = math.radians(angle)
+        ray = LineString([(xy[0]+d*math.sin(a), xy[1]+d*math.cos(a)) for d in (4, 40)])
+        if target.intersection(ray).length >= 6:
+            candidates[key] = camera
+    return overlapping(candidates, outer, targets, limit), truncated
