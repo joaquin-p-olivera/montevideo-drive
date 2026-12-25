@@ -250,3 +250,19 @@ python -m http.server --bind 127.0.0.1 --directory data/lab 8080
 ```
 
 Use the printed digest as the `near` query parameter on the lab URL.
+
+### Reproducing archived mesh transforms
+
+Some BLAS kernels fuse the horizontal products used to orient oblique trim
+and others round the intermediate products separately. Near cancellation
+can alter the bytes of a normal or tangent. Reconstruction explicitly uses
+the fused order for new meshes. When reproducing an existing GLB it also
+tries the separate order if needed. Both require the full expected digest
+and the original triangle ranges for delivery. Ordinary PBR exports keep
+their existing transform. As with other exporter changes, the incremental
+mesh recipe changes once. Existing certified files are untouched.
+
+The optional `regional-wall-replay-inputs` artifact contains the original
+derived wall metadata of packaged sectors for offline diagnosis. It contains
+no source photos. Compare the input with its integration manifest before
+replaying the accepted edits.

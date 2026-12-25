@@ -114,7 +114,7 @@ def stage(work, tile, files, layers, walls, frames, photos, landmarks, diagnosti
     proposals = fit(walls, frames, photos)
     if proposals:
         original = tile["facadeLods"]["near"]
-        regenerated = digest(facades(walls)[0])
+        regenerated = digest(facades(walls, expected=original["sha256"])[0])
         if regenerated != original["sha256"]:
             # The original file has already passed prepare(). Never replace it
             # when this version of the exporter cannot reproduce it exactly.

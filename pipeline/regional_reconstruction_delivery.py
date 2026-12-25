@@ -53,7 +53,7 @@ def rebuild(walls, patch, source=None):
             require(opening["kind"] == "window" and opening["status"] == "procedural"
                     and "nearRectM" not in opening, "Protected opening")
             opening["nearRectM"] = change["nearRectM"]
-    glb, _, ranges = facades(walls)
+    glb, _, ranges = facades(walls, expected=patch["assets"]["near.glb"])
     if source and digest(glb) != patch["assets"]["near.glb"]:
         explain_difference(glb, source.read_bytes())
     require(digest(glb) == patch["assets"]["near.glb"] and ranges == patch["ranges"],

@@ -62,3 +62,14 @@ class Registration(TestCase):
         self.assertEqual(len({i["id"] for i in selected}), 6)
         self.assertEqual(stats, dict(swaps=1, estimatedPairsBefore=0, estimatedPairsAfter=1))
         self.assertEqual(selected[:4], list(images.values())[:4])
+
+    def test_explicit_rounding_orders_for_oblique_trim(self):
+        from regional_reconstruction_mesh import fused, split
+        # Two nearly cancelling products differ on AVX2 and AVX512 BLAS kernels.
+        eps = 2.**-27
+        basis = np.array([[1., 0., -1.+eps], [0., 1., 0.], [1.-eps, 0., 1.]])
+        vector = [-1., 3., 1.+eps]
+        self.assertEqual(split(vector, basis)[0], 0.)
+        self.assertEqual(fused(vector, basis)[0], -eps**2)
+        self.assertEqual(fused(vector, basis)[1], 3.)
+        np.testing.assert_equal(fused([1., 2., 0.], basis), split([1., 2., 0.], basis))
