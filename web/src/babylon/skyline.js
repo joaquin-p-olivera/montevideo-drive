@@ -287,6 +287,19 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       scene.environmentIntensity *= 1 - 0.17 * day;
       fill.diffuse.r -= 0.12 * day;
     }
+    // Preserve the sky's cool fill in sheltered shop windows. The exposure
+    // shoulder keeps the white concrete and glass readable at noon.
+    if (pilot.showcase && style.graded && film?.color) {
+      const clear = cloudy || storm ? 0 : day;
+      image.exposure = baseExposure *= 1 + 0.125 * day;
+      image.contrast -= 0.038 * day;
+      image.colorCurves.highlightsExposure -= 5 * day;
+      image.colorCurves.globalSaturation += 3 * day;
+      fill.intensity *= 1 + 0.39 * clear;
+      scene.environmentIntensity *= 1 + 0.11 * clear;
+      light.intensity *= 1 - 0.073 * clear;
+      scene.fogDensity *= 1 + 0.13 * clear;
+    }
     if (old !== dark || !style.initialized) {
       fixtures.setEnabled(dark);
       beam.setEnabled(dark);
