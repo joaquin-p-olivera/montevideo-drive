@@ -15,7 +15,7 @@ import {
 import { createAvatar } from '../../src/foot-avatar.mjs';
 import { syncAvatar } from '../../src/babylon/explore.js';
 import { assetBytes } from '../../src/babylon/asset-streams.js';
-import { decodeSkin } from '../../src/babylon/people.js';
+import { decodeSkin, outfitMap } from '../../src/babylon/people.js';
 
 const canvas = globalThis.document.querySelector('canvas');
 const scene = new Scene(new Engine(canvas, true, { preserveDrawingBuffer: true }));
@@ -36,6 +36,7 @@ ground.material = new StandardMaterial('floor', scene);
 ground.material.diffuseColor = new Color3(0.21, 0.26, 0.29);
 ground.material.specularColor = Color3.Black();
 const skin = decodeSkin(await assetBytes('runner.glb.gz', true));
+skin.map = await outfitMap(scene, 'outfits.jpg');
 const prior =
   globalThis.location.search === '?prior' ? decodeSkin(await assetBytes('prior.glb.gz', true)) : null;
 const avatar = createAvatar();

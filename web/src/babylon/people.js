@@ -12,6 +12,7 @@ import {
   Skeleton,
   Vector3,
   VertexData,
+  RawTexture,
 } from '@babylonjs/core';
 import { assetBytes, glbAccessors } from './asset-streams.js';
 
@@ -62,6 +63,16 @@ export function decodeSkin(buffer) {
     )
       throw Error('Invalid skin stream ' + attr);
     data[key] = attr === 'JOINTS_0' ? Float32Array.from(stream.array) : stream.array;
+  }
+  if (p.attributes.TEXCOORD_0 !== undefined) {
+    const uv = read(p.attributes.TEXCOORD_0);
+    if (
+      uv.itemSize !== 2 ||
+      uv.count * 3 !== data.positions.length ||
+      !uv.array.every((v) => v >= 0 && v <= 1)
+    )
+      throw Error('Invalid outfit UVs');
+    data.uvs = uv.array;
   }
   const w = data.matricesWeights;
   if (data.matricesIndices.some((j) => j < 0 || !Number.isInteger(j) || j >= bones.length))
@@ -127,13 +138,51 @@ export function eyelids(scene, mesh, { eyes, data }) {
   };
 }
 
-export async function loadPeople() {
+// A common middle grey is the neutral multiplier. Normalize each swatch
+// once at load so a GE coat colour also works on dark cloth or pale denim.
+export async function outfitMap(scene, url) {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  const w = (canvas.width = image.naturalWidth);
+  const h = (canvas.height = image.naturalHeight);
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(image, 0, 0);
+  const pixels = ctx.getImageData(0, 0, w, h).data;
+  const skin = [
+    [211, 155, 124],
+    [165, 113, 85],
+    [194, 138, 106],
+  ];
+  const fabric = [103, 44, 88];
+  for (let y = 0, i = 0; y < h; y++)
+    for (let x = 0; x < w; x++, i += 4) {
+      const cell = Math.floor((3 * x) / w);
+      if (y * 1254 < 560 * h) {
+        for (let c = 0; c < 3; c++)
+          pixels[i + c] = x < 55 && y < 64 ? 170 : (pixels[i + c] * 170) / skin[cell][c];
+      } else {
+        const l = 0.35 * pixels[i] + 0.5 * pixels[i + 1] + 0.15 * pixels[i + 2];
+        const value = Math.min(241, Math.max(75, 170 + (l / fabric[cell] - 1) * 112));
+        pixels[i] = pixels[i + 1] = pixels[i + 2] = value;
+      }
+    }
+  const map = RawTexture.CreateRGBATexture(new Uint8Array(pixels.buffer), w, h, scene, true, false);
+  map.gammaSpace = true;
+  map.anisotropicFilteringLevel = 4;
+  return map;
+}
+
+export async function loadPeople(scene) {
+  const map = await outfitMap(scene, './models/buceo/outfits.jpg');
   const entries = await Promise.all(
     ['runner', 'commuter', 'resident'].map(async (key) => [
       key,
       decodeSkin(await assetBytes('./models/buceo/' + key + '.glb.gz', true)),
     ])
   );
+  for (const [, skin] of entries) skin.map = map;
   return Object.fromEntries(entries);
 }
 
@@ -146,6 +195,10 @@ export function skinMesh(scene, model, name) {
   mesh.skeleton = skeleton;
   mesh.numBoneInfluencers = 2;
   const fabric = new PBRMaterial(name, scene);
+  if (model.map && model.data.uvs) {
+    fabric.albedoTexture = model.map;
+    fabric.albedoColor.scaleInPlace((255 / 170) ** 2.2);
+  }
   fabric.metallic = 0;
   fabric.roughness = 0.81;
   fabric.backFaceCulling = false;

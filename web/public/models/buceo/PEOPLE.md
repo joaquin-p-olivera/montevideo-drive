@@ -5,3 +5,5 @@ The fitted faces and hands use the [MakeHuman community base mesh](https://githu
 From web run `python tools/babylon/tailor.py /path/to/base.obj` with NumPy installed. The generator checks the original Git blob before exporting. The files are gzip-compressed glTF 2.0 binary skins in metres with one indexed primitive and 14 named joints each. Bind translations match the playable avatar. The runtime supplies the motion.
 
 The outfits are fictional. They do not depict people in the reference imagery.
+
+The Volume outfit atlas (`outfits.jpg`) was generated for this project from a written description of three fictional adults and fabric samples. It contains no photographs of players or pedestrians. The generator fits the eye, nose, lip and chin landmarks in the upper row, then maps the lower swatches to the clothing and hair. All three skins share a single material texture. Packed simulation colours modulate the two nearby pedestrians only when the occupant of a slot changes. The two close actors and the playable rig use different heads and garment cuts. Medium and distant figures keep the cheaper population models.

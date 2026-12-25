@@ -20,6 +20,7 @@ def render(out, prior=None):
         if prior:
             shutil.copy(prior, root/"prior.glb.gz")
         shutil.copy(WEB/'public/models/buceo/runner.glb.gz', root)
+        shutil.copy(WEB/'public/models/buceo/outfits.jpg',root)
         (root/'index.html').write_text('<canvas width=1280 height=720></canvas><script type=module src="pose.js"></script>')
         subprocess.run([WEB/'node_modules/.bin/esbuild', WEB/'tools/babylon/pose-study.js',
                         '--bundle', '--format=esm', '--outfile='+str(root/'pose.js')], check=True)
