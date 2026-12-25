@@ -6,7 +6,8 @@ import { drizzle } from './drizzle.js';
 import {
   DefaultRenderingPipeline,
   Matrix,
-  RawTexture,
+  RawTexture3D,
+  Constants,
   Texture,
   MeshBuilder,
   PointLight,
@@ -16,7 +17,7 @@ import {
 } from '@babylonjs/core';
 import { indirect } from './bounce.js';
 import { solar } from './solar.js';
-import { filmStrip, centerSun } from './film.js';
+import { filmCube, centerSun } from './film.js';
 import { grade } from './daylight.js';
 
 export function atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection) {
@@ -29,15 +30,17 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   }
   const sky = materials.get('sky'),
     sea = materials.get('sea');
-  const atmosphereMap = new AtmosphericSky(sky);
+  const atmosphereMap = new AtmosphericSky(sky, pilot.film?.sky);
   const fill = scene.getLightByName('Diffuse sky');
   const film = pilot.film;
   if (film?.color) {
     const image = scene.imageProcessingConfiguration;
-    const lut = RawTexture.CreateRGBATexture(
-      filmStrip(),
-      1024,
+    const lut = new RawTexture3D(
+      filmCube(),
       32,
+      32,
+      32,
+      Constants.TEXTUREFORMAT_RGBA,
       scene,
       false,
       false,
@@ -45,10 +48,8 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     );
     lut.name = 'Buceo daylight and tungsten';
     lut.gammaSpace = false;
-    lut.wrapU = lut.wrapV = Texture.CLAMP_ADDRESSMODE;
+    lut.wrapU = lut.wrapV = lut.wrapR = Texture.CLAMP_ADDRESSMODE;
     image.colorGradingTexture = lut;
-    image.colorGradingWithGreenDepth = false;
-    image.colorGradingBGR = true;
     image.colorGradingEnabled = settings.graded;
   }
   const post = new DefaultRenderingPipeline('Lens', true, scene, [camera], false);
@@ -212,6 +213,12 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
         image.colorCurves.highlightsExposure += 4 * day;
         image.colorCurves.globalSaturation += 5 * day;
       }
+    }
+    if (film?.sky && !cloudy && !storm) {
+      scene.fogDensity = sun.density * (1 - 0.18 * day - 0.12 * oblique);
+      scene.fogColor.r += 0.042 * day + 0.074 * oblique;
+      scene.fogColor.g -= 0.044 * oblique;
+      scene.fogColor.b -= 0.062 * day + 0.045 * oblique;
     }
     if (film?.color && style.graded) {
       image.colorGradingTexture.level = 0.72 + 0.22 * day;

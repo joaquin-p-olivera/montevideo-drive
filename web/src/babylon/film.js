@@ -9,14 +9,14 @@ export function filmProfile(params) {
   return Object.fromEntries(groups.map((k) => [k, (!only || only.includes(k)) && !skip.includes(k)]));
 }
 
-// Display-referred RGB strip for Babylon. Adjacent blue slices are
+// Display-referred RGB cube for Babylon. Adjacent blue slices are
 // interpolated by the image-processing shader after tone mapping.
-export function filmStrip(size = 32) {
+export function filmCube(size = 32) {
   const bytes = new Uint8ClampedArray(size ** 3 * 4);
   for (let y = 0; y < size; y++)
     for (let z = 0; z < size; z++)
       for (let x = 0; x < size; x++) {
-        const k = 4 * ((y * size + z) * size + x);
+        const k = 4 * ((z * size + y) * size + x);
         const r = x / (size - 1),
           g = y / (size - 1),
           b = z / (size - 1);
