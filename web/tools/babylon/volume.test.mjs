@@ -155,3 +155,33 @@ test('Skinned soles stay on the ground through a walk and leave it in flight', (
     else assert.ok(peak < 0.002);
   }
 });
+
+test('Two walkers with the same outfit preference retain separate rigs when packed in reverse order', (t) => {
+  const scene = world(t);
+  const select = nearWalkers(scene, {
+    commuter: decodeSkin(model('commuter')),
+    resident: decodeSkin(model('resident')),
+  });
+  const torso = new Float32Array(32),
+    feet = new Float32Array(64);
+  const people = {
+    torso: { instanceMatrix: { array: torso } },
+    feet: { instanceMatrix: { array: feet } },
+    people: Array.from({ length: 15 }, () => ({ scale: 1 })),
+  };
+  function run(first, second) {
+    const replaced = new Set();
+    torso[0] = torso[16] = 1;
+    torso[12] = first;
+    torso[28] = second;
+    const candidates = [
+      { id: first, i: 0, d: 49 },
+      { id: second, i: 1, d: 52 },
+    ];
+    assert.equal(select(candidates, people, 0, 2, replaced), 2);
+    assert.deepEqual([...replaced].sort(), [0, 1]);
+    return scene.meshes.map((m) => m.position.x);
+  }
+  assert.deepEqual(run(0, 2), run(2, 0));
+  assert.deepEqual(run(14, 0), run(0, 14));
+});

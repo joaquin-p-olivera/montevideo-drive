@@ -155,19 +155,32 @@ export function nearWalkers(scene, wardrobe) {
     }
   }
   return function select(candidates, people, time, level, replaced) {
-    let count = 0;
-    slots.forEach((slot, index) => {
-      const radius = level === 2 ? 12 : 8;
-      const target =
-        level > 0 &&
-        candidates.find((c) => c.id % 2 === index && c.d <= (radius + (slot.id === c.id ? 2 : 0)) ** 2);
-      slot.id = target ? target.id : -1;
-      slot.mesh.setEnabled(!!target);
-      if (!target) return;
+    // Choose by proximity first. Two people sharing an outfit preference
+    // must not leave one of the two available skeletons unused.
+    const radius = level === 2 ? 12 : 8;
+    const selected = [];
+    if (level > 0) {
+      for (const candidate of candidates) {
+        const retained = slots.some((slot) => slot.id === candidate.id);
+        if (candidate.d > (radius + (retained ? 2 : 0)) ** 2) continue;
+        selected.push(candidate);
+        if (selected.length === slots.length) break;
+      }
+    }
+    // Keep continuing walkers in the same clothes through distance swaps
+    // and instance repacking. Only new arrivals can take an empty slot.
+    for (const slot of slots) {
+      if (!selected.some((c) => c.id === slot.id)) slot.id = -1;
+    }
+    for (const target of selected) {
+      const preferred = slots[(target.id ^ (target.id >>> 3)) & 1];
+      const slot =
+        slots.find((s) => s.id === target.id) ?? (preferred.id < 0 ? preferred : slots.find((s) => s.id < 0));
+      slot.id = target.id;
       pose(slot.mesh, people, target, time);
       replaced.add(target.i);
-      count++;
-    });
-    return count;
+    }
+    for (const slot of slots) slot.mesh.setEnabled(slot.id >= 0);
+    return selected.length;
   };
 }

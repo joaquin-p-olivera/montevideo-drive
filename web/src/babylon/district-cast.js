@@ -147,7 +147,7 @@ export async function districtCast(scene, loaded, wardrobe) {
     }
     candidates.sort((a, b) => a.d - b.d);
     skinned = detail?.(candidates, people, time, level, replaced) ?? 0;
-    const walking = candidates.filter((c) => !c.idle && !replaced.has(c.i));
+    const walking = detail ? candidates.filter((c) => !c.idle && !replaced.has(c.i)) : candidates;
     pool.forEach((pose, k) => {
       const target = k + skinned < (level === 2 ? 4 : 2) && walking[k];
       if (!target) {
