@@ -94,3 +94,22 @@ export function sash(face, vertex, s, t, z, h, depth) {
     vertex(t, z, depth + 0.09)
   );
 }
+
+// Cantilevered slab, sloped drip edge and a dark underside. Keep the
+// wall-facing edge open against the pier and close both visible ends.
+export function ledge(face, vertex, left, right, height, projection) {
+  const profile = [
+    [0, 0.135],
+    [projection, 0.112],
+    [projection, 0],
+    [0, 0],
+  ];
+  const at = (s, [d, z]) => vertex(s, height + z, d);
+  for (const [i, color] of [zinc, concrete, joint].entries()) {
+    const a = profile[i],
+      b = profile[i + 1];
+    face('trim', color, at(left, b), at(left, a), at(right, a), at(right, b));
+  }
+  face('trim', concrete, ...profile.map((p) => at(left, p)));
+  face('trim', concrete, ...profile.map((p) => at(right, p)).reverse());
+}

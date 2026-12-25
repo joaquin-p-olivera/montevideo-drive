@@ -1,4 +1,4 @@
-import { parapet, sash } from './edge-volume.js';
+import { parapet, sash, ledge } from './edge-volume.js';
 // Static facade geometry for the WebGPU driving slice. Inputs remain in the
 // survey's east, north, elevation frame until vertices enter the renderer.
 import { streetElevations } from './street-elevations.js';
@@ -122,6 +122,10 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
     if (volume && z - base < 9 && t - s > 1) {
       sash(face, vertex, s, t, z, h, depth);
       volume.slidingFrames++;
+      if (z - base < 3 || seed < 0.38) {
+        ledge(face, vertex, s - 0.045, t + 0.045, h + 0.006, z - base < 3 && t - s > 2 ? 0.62 : 0.235);
+        volume.canopies++;
+      }
     }
     const mid = (s + t) * 0.5;
     // Recess the glazing behind a continuous dark seal at pedestrian height.
@@ -242,24 +246,31 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
         if (level && b[4] === 1 && seed < 0.5 && !b[3] && k === Math.floor(2 * seed * count)) {
           const a = s - 0.08,
             bEnd = t + 0.08,
-            rail = low + 0.45;
+            rail = low + (volume ? 0.68 : 0.45),
+            projection = volume ? 0.43 : 0.2;
+          if (volume) {
+            ledge(face, vertex, a - 0.04, bEnd + 0.04, low - 0.22, projection + 0.04);
+            for (const end of [a, bEnd])
+              rect('trim', charcoal, end - 0.022, end + 0.022, low - 0.11, low, projection);
+            volume.juliets++;
+          }
           for (const height of [low, rail]) {
-            rect('trim', charcoal, a, bEnd, height, height + 0.046, 0.2);
+            rect('trim', charcoal, a, bEnd, height, height + 0.046, projection);
             for (const end of [a, bEnd]) {
               face(
                 'trim',
                 frame,
                 vertex(end, height),
                 vertex(end, height + 0.046),
-                vertex(end, height + 0.046, 0.2),
-                vertex(end, height, 0.2)
+                vertex(end, height + 0.046, projection),
+                vertex(end, height, projection)
               );
             }
           }
           const bars = Math.ceil((bEnd - a) / 0.18);
           for (let j = 0; j <= bars; j++) {
             const center = a + (j * (bEnd - a)) / bars;
-            rect('trim', frame, center - 0.016, center + 0.016, low + 0.046, rail, 0.2);
+            rect('trim', frame, center - 0.016, center + 0.016, low + 0.046, rail, projection);
           }
         }
       }
@@ -391,7 +402,7 @@ export function neighborhood(
   const { face, flush } = facadeStreams(add, integral);
   const stats = { openings: 0, recessedFronts: 0, terraceTriangles: 0 };
   if (integral) Object.assign(stats, { slabEdges: 0, upperPaneTriangles: 0 });
-  if (volume) Object.assign(stats, { parapets: 0, slidingFrames: 0 });
+  if (volume) Object.assign(stats, { parapets: 0, slidingFrames: 0, canopies: 0, juliets: 0 });
   const infill = (cell, ...triangle) =>
     face('residential-pane', windowTint, ...triangle.map((p) => paneVertex(p, cell, p[3], p[4])));
 
