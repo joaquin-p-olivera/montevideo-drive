@@ -10,6 +10,7 @@ from pathlib import Path
 from shapely import STRtree, box
 from shapely.geometry import shape
 
+import regional_playable_adaptive as adaptive
 from regional_campaign import atomic, seal
 from regional_pbr import EXCLUDED
 from regional_reconstruction_package import verified
@@ -56,7 +57,7 @@ def groups(batch, tiles):
         pending = [key for key in pending if key not in group]
 
 
-def validate(part, job, owners, reserved):
+def validate(part, job, owners, reserved, history=None):
     require(part["job"] == job and part["targets"] == len(owners), "Foreign survey checkpoint")
     stats = part["stats"]
     selected = set(stats["selectedIds"])
@@ -71,6 +72,10 @@ def validate(part, job, owners, reserved):
         sources = {s["imageId"] for s in wall["sources"]}
         require(owners.get(wall["wallId"]) == wall["buildingId"] and 2 <= len(sources) == len(wall["sources"]) == wall["photos"]
                 and sources <= analyzed and wall["confidence"] in ("limited", "higher"), "Invalid wall evidence")
+    if "policy" in job:
+        require(job["policy"] == adaptive.POLICY and job["previous"] == history["revision"],
+                "Different adaptive campaign")
+        adaptive.validate(stats, owners, history, walls)
     reserved.update(selected)
 
 
@@ -97,6 +102,7 @@ def completed_survey(folder, revision, tiles):
         report = dict(report, parts=bundle["parts"])
     else:
         report = load(folder/"survey.json")
+    adaptive.validate_history(report.get("history"), tiles)
     planned = [k for batch in report["batches"] for k in batch]
     require(report["kind"] == "street-survey" and report["job"]["integration"] == revision
             and not report["failures"] and 2 <= report["job"]["limit"] <= 16
@@ -123,18 +129,29 @@ def promote(rows, observations):
 
 
 def apply_sector(folder, report, key, rows, used):
-    prior = report.get("history", {}).get("walls", {}).get(key, [])
+    history = report.get("history", {})
+    prior = history.get("walls", {}).get(key, [])
     promote(rows, prior)
     owners = {r["wall"]: r["building"] for r in rows if r["source"] == "procedural"}
-    if not owners:
+    if "policy" in report["job"]:
+        for row in rows:
+            if row["wall"] in history.get("checks", {}):
+                row["corroborated"] = True
+    if not owners and not ("policy" in report["job"] and adaptive.pending(history, key)):
         require(key not in report["sectors"], "Unexpected survey sector")
         return
     require(key in report["sectors"], "Missing survey sector")
     part = (report["parts"][key] if "parts" in report else
             verified(folder/"sectors"/(key+".json"), report["sectors"][key]))
     require(part["sector"] == key, "Wrong survey owner")
-    validate(part, report["job"], owners, used)
+    validate(part, report["job"], owners, used, history)
     promote(rows, part["walls"])
+    if "policy" in report["job"]:
+        stats = part["stats"]
+        for row in rows:
+            if row["wall"] in stats["checks"]:
+                row["corroborated"] = True
+        return stats
 
 
 def run(root, revision, plan, out, limit, token, resume=None):
@@ -146,6 +163,13 @@ def run(root, revision, plan, out, limit, token, resume=None):
     world, _, pe = catalog(root, manifest)
     tiles = {t["id"]: dict(t, assets=src["assets"]) for t, src in zip(world["tiles"], pe["tiles"], strict=True)}
     wanted = targets(plan, report, tiles)
+    history = report.get("surveyHistory", {})
+    adaptive.validate_history(history, tiles)
+    batches = list(report["batches"])
+    extra = sorted(k for k in history.get("walls", {}) if k not in wanted and adaptive.pending(history, k))
+    require(set(extra) <= tiles.keys(), "Unknown follow-up owner")
+    batches.extend(extra[i:i+8] for i in range(0, len(extra), 8))
+    wanted.update({k: {} for k in extra})
     require(wanted, "No remaining street survey targets")
     buildings = {}
     for key, tile in tiles.items():
@@ -157,13 +181,14 @@ def run(root, revision, plan, out, limit, token, resume=None):
     keys = list(buildings)
     tree = STRtree([buildings[k][1] for k in keys])
     job = dict(integration=revision, plan=report["revision"], limit=limit)
-    history = report.get("surveyHistory", {})
+    if history:
+        job.update(policy=adaptive.POLICY, previous=history["revision"])
     reserved, completed, failures = set(history.get("used", [])), {}, {}
     out.mkdir()
 
     def record(key, part):
         require(part["sector"] == key, "Wrong checkpoint sector")
-        validate(part, job, wanted[key], reserved)
+        validate(part, job, wanted[key], reserved, history)
         atomic(out/"sectors"/(key+".json"), part)
         completed[key] = part
 
@@ -180,7 +205,9 @@ def run(root, revision, plan, out, limit, token, resume=None):
         bounds = box(*tiles[key]["bounds"]).buffer(161)
         local = {keys[i]: buildings[keys[i]] for i in tree.query(bounds)}
         try:
-            stats, walls, _ = measure(root, tiles, local, key, limit, token, [], set(wanted[key]), reserved, False)
+            options = dict(follow_up=adaptive.FollowUp(history, key)) if history else {}
+            stats, walls, _ = measure(root, tiles, local, key, limit, token, [], set(wanted[key]), reserved,
+                                      False, **options)
         except (RuntimeError, OSError, ValueError) as error:
             # Never include request URLs or camera credentials in artifacts.
             logging.warning("Survey failed for %s (%s)", key, type(error).__name__)
@@ -188,7 +215,7 @@ def run(root, revision, plan, out, limit, token, resume=None):
         return key, seal(dict(job=job, sector=key, targets=len(wanted[key]), stats=stats, walls=walls))
 
     with ThreadPoolExecutor(max_workers=3) as pool:
-        for number, batch in enumerate(report["batches"], 1):
+        for number, batch in enumerate(batches, 1):
             for group in groups([k for k in batch if k not in completed], tiles):
                 results = list(pool.map(visit, group))
                 for key, part in results:
@@ -199,9 +226,13 @@ def run(root, revision, plan, out, limit, token, resume=None):
             totals = {field: sum(p["stats"][field] for p in completed.values())
                       for field in ("selected", "analyzed", "newSegments")}
             totals.update(targets=report["totals"]["targets"], sectors=len(completed), failed=len(failures))
-            logging.info("Batch %d/%d %s", number, len(report["batches"]), totals)
+            if history and number == len(batches) and not failures:
+                review = adaptive.review({k: p["stats"] for k, p in completed.items()}, tiles)
+                totals.update(review["totals"])
+                atomic(out/"complementary.json", seal(dict(job=job, **review)))
+            logging.info("Batch %d/%d %s", number, len(batches), totals)
             atomic(out/"survey.json", seal(dict(kind="street-survey", job=job, totals=totals, failures=failures,
-                batches=report["batches"], history=history, sectors={k: v["revision"] for k, v in completed.items()},
+                batches=batches, history=history, sectors={k: v["revision"] for k, v in completed.items()},
                 attribution="Mapillary contributors, CC BY-SA 4.0")))
             require(completed or not failures, "Initial batch failed, check Mapillary access")
     require(not failures, "Incomplete survey, resume from the uploaded checkpoint")
