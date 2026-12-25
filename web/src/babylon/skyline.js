@@ -31,7 +31,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   }
   const sky = materials.get('sky'),
     sea = materials.get('sea');
-  const atmosphereMap = new AtmosphericSky(sky, pilot.film?.sky, pilot.volume);
+  const atmosphereMap = new AtmosphericSky(sky, pilot.film?.sky, pilot.volume, pilot.showcase);
   const fill = scene.getLightByName('Diffuse sky');
   const film = pilot.film;
   if (film?.color) {
@@ -309,7 +309,19 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       light.diffuse.b -= 0.081 * clear;
       scene.fogColor.r -= 0.062 * clear;
       scene.fogColor.b += 0.086 * clear;
-      scene.fogDensity *= 1 + 0.21 * clear;
+      // Match the atmosphere's longer optical path in the low sun. Preserve
+      // the original daylight curve under thick cloud and rain.
+      const low = clear * oblique;
+      scene.fogDensity *= 1 + 0.26 * clear + 0.18 * low;
+      scene.fogColor.r += 0.21 * low;
+      scene.fogColor.g += 0.045 * low;
+      scene.fogColor.b -= 0.145 * low;
+      light.diffuse.g += 0.02 * clear - 0.1 * low;
+      light.diffuse.b -= 0.115 * low;
+      image.colorCurves.shadowsDensity += 7 * clear;
+      image.colorCurves.highlightsDensity += 6 * clear + 8 * low;
+      image.exposure = baseExposure *= 1 - 0.045 * clear - 0.055 * low;
+      post.bloomWeight += 0.033 * low;
     }
     if (old !== dark || !style.initialized) {
       fixtures.setEnabled(dark);
