@@ -219,7 +219,13 @@ class Tailor:
                         if self.style == 2:
                             shade *= .82
                         shade *= 1-.54*min(1,max(0,(y-rings[-1][0]+.13)/.11))
-                    i = self.vertex((x+depth,h,z+rz*scale*sin(a)),pigment*shade,bone(y))
+                    joint = bone(y)
+                    if part == 'body' and self.style == 2 and y < .86:
+                        # Below the pelvis both sides travel with the thighs.
+                        # Interpolate across the centre instead of tearing the
+                        # front placket when one leg leads the other.
+                        joint = (4, 9, min(1,max(0,.5+sin(a)*1.35)))
+                    i = self.vertex((x+depth,h,z+rz*scale*sin(a)),pigment*shade,joint)
                     inset = .85 if part != 'body' else .975
                     u = (left+right+(right-left)*inset*sin(a)*side*(1 if back else -1))*.5
                     ordinate = v
@@ -250,7 +256,8 @@ class Tailor:
                 rim = []
                 for i in [*range(first,first+half),*range(first+half+1,first+2*half+1)]:
                     value = .048 if part == 'body' else .18
-                    rim.append(self.vertex(self.p[i],colour*value,bone(y)))
+                    joint = (*self.ids[i][:2],self.w[i][1])
+                    rim.append(self.vertex(self.p[i],colour*value,joint))
                 for j in range(1,len(rim)-1):
                     face = (rim[0],rim[j],rim[j+1])
                     self.tri.append(face[::-1] if k else face)
@@ -416,7 +423,8 @@ class Tailor:
             return lambda y: (a,b,min(1,max(0,.5+(mid-y)/r)))
         body = blend(1,0,1.017,.205)
         hem = [.921,.906,.777][self.style]
-        self.garment('body',[(y,x,z*width,c,0) for y,x,z,c in [
+        flare = 1.19 if self.style == 2 else 1
+        self.garment('body',[(y,x*flare if y<.86 else x,z*width,c,0) for y,x,z,c in [
             (hem,.132,.201,-.012),(hem+.017,.14,.207,-.012),(hem+.045,.14,.207,-.01),
             (1.016,.131,.184,-.012),(1.062,.128,.174,-.013),(1.094,.129,.169,-.008),
             (1.14,.117,.162,0),(1.18,.119,.161,.003),(1.205,.123,.165,.006),
@@ -435,13 +443,20 @@ class Tailor:
             knee = blend(j,j+1,.531,.125)
             def leg(y):
                 return (j,0,min(1,(y-.81)/.2)) if y>.81 else knee(y)
-            self.garment('leg',[(y,rx,rz,x,z-d*.015*min(1,max(0,(y-.61)/.24))) for y,rx,rz,x in [
+            # Trim hidden trousers inside the resident's long coat. The
+            # tucked ends use the same thigh transform as the moving hem.
+            trouser = [
                 (.092,.067,.059,0),(.116,.071,.064,-.006),(.145,.063,.058,.001),
                 (.184,.068,.06,-.006),(.215,.064,.061,0),(.353,.077,.064,-.018),
                 (.418,.076,.064,-.013),(.48,.071,.061,.005),(.505,.075,.064,.009),
                 (.548,.076,.065,.005),(.568,.075,.064,.003),(.606,.081,.072,0),
                 (.713,.091,.077,-.013),(.818,.1,.083,-.012),(.862,.105,.088,-.012),
-                (.952,.097,.086,-.008),(.998,.064,.053,0)]],denim,leg,d)
+                (.952,.097,.086,-.008),(.998,.064,.053,0)]
+            if self.style == 2:
+                trouser = [row for row in trouser if row[0]<.77]
+                trouser.extend([(.773,.078,.066,-.005),(.808,.065,.05,-.003)])
+            self.garment('leg',[(y,rx,rz,x,z-d*.015*min(1,max(0,(y-.61)/.24)))
+                                for y,rx,rz,x in trouser],denim,leg,d)
             # The insole sits nine centimetres beneath the animated ankle.
             self.panel(-1)
             shoe = rgb(0x423d39) if not self.style else rgb(0x3b2c26)

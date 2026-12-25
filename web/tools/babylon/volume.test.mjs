@@ -264,3 +264,29 @@ test('Garment seams never interpolate across the opposite garment or a face char
     assert.equal(new Set(charts).size, 3);
   }
 });
+
+test('The resident coat bends with both thighs while the hidden trouser ends stay tucked', () => {
+  const { panels, data } = decodeSkin(model('resident'));
+  const { positions, matricesIndices, matricesWeights } = data;
+  const sides = new Set();
+  for (const [k, [start, part]] of panels.entries()) {
+    if (part !== 0 && part !== 1) continue;
+    const end = panels[k + 1]?.[0] ?? positions.length / 3;
+    for (let i = start; i < end; i++) {
+      const y = positions[3 * i + 1];
+      const z = positions[3 * i + 2];
+      if (part === 0 && y < 0.83) {
+        assert.deepEqual([matricesIndices[i * 4], matricesIndices[i * 4 + 1]], [4, 9]);
+        if (Math.abs(z) > 0.09) {
+          assert.equal(matricesWeights[4 * i + Number(z > 0)], 1);
+          sides.add(Math.sign(z));
+        }
+      }
+      if (part === 1 && y > 0.81) {
+        // Only the hip insert can extend this far above the hem.
+        assert.equal(matricesIndices[i * 4], 0);
+      }
+    }
+  }
+  assert.equal(sides.size, 2);
+});
