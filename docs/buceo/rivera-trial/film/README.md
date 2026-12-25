@@ -20,7 +20,7 @@ The extended shadows reach the opposite sidewalk at Rivera. Verdi loses about se
 | Rain | 85.2 → 74.4 | 1.23% → 1.39% | +5.09% |
 | Night | 45.7 → 52.2 | 13.43% → 8.37% | +4.11% |
 
-The median submitted index count rises 3.45% across these five views. Film adds about 10.3 MiB of optional JPEGs, a 32³ LUT and a wider shadow depth buffer. Resident geometry bytes omit texture storage and render targets. Test physical GPU cost separately.
+The median relative increase in submitted indices is 3.45% across these five views and 2.41% across the 22 replay samples. The largest replay increase is 7.36%. The mesh count and resident sector bytes stay unchanged. Film adds about 10.3 MiB of optional JPEGs, a 32³ LUT and a wider shadow depth buffer. Resident geometry bytes omit texture storage and render targets. Test physical GPU cost separately.
 
 ## Isolate an experiment
 
