@@ -133,11 +133,21 @@ class Exposure extends CityMaterial {
     const paving = road || ['sidewalk', 'promenade'].includes(this._material.name);
     // Register this hook even during construction, before field is assigned.
     if (paving)
-      grain.CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS = this.field?.patina ? pavementResponse(road) : '';
+      grain.CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS = this.field?.patina
+        ? `
+        let bedDry: f32 =smoothstep(.30,.68,metallicRoughness.g);
+        let aggregateLight: f32 =smoothstep(.018,.22,surfaceAlbedo.g);
+        metallicRoughness.g=clamp(metallicRoughness.g+bedDry*.18*(aggregateLight-.4),0.,1.);
+      `
+        : '';
     return {
       ...grain,
       CUSTOM_FRAGMENT_BEFORE_LIGHTS:
-        masonry && this.field?.granular && this.field.patina ? mineralRelief : '',
+        masonry && this.field?.granular && this.field.patina
+          ? mineralRelief
+          : paving && this.field?.patina
+            ? pavementResponse(road)
+            : '',
       CUSTOM_FRAGMENT_DEFINITIONS: `
  ${this.field?.block ? 'var blockWearMapSampler: sampler; var blockWearMap: texture_2d<f32>;' : ''}
  var skyAccessSampler: sampler;

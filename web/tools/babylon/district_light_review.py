@@ -30,9 +30,15 @@ def capture(folder, backend):
         page = browser.new_page(viewport={'width': 1920, 'height': 1080})
         page.set_default_timeout(720000)
         errors = []
-        page.on('pageerror', lambda e: errors.append(str(e)))
+
+        def record(error):
+            if len(errors) < 8:
+                print(error[:1024], flush=True)
+                errors.append(error[:1024])
+
+        page.on('pageerror', lambda e: record(str(e)))
         page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
-        page.on('console', lambda m: errors.append(m.text[:512]) if m.type == 'error' or
+        page.on('console', lambda m: record(m.text) if m.type == 'error' or
                 any(s in m.text for s in ['GPUValidationError','Invalid CommandBuffer','WebGPU uncaptured error']) else None)
         page.goto(root + 'play.html?test=1&quality=ultra&vehicle=gt&rivera=volume&weather=clear&hour=16&fps=30&renderer=' + backend, wait_until='commit')
         page.wait_for_function('window.ready || window.failed')

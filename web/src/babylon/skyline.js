@@ -308,7 +308,14 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     ao.radius = film?.bounce ? 0.84 : study ? 0.62 : 0.43;
     ao.totalStrength = film?.bounce ? 2.46 : study ? 2.08 : 1.85;
     if (film?.bounce) ao.maxZ = 72;
-    ao.samples = study ? 16 : 12;
+    // Bound screen-space work in Volume. The static field handles broad
+    // shade while a tighter bilateral kernel keeps the tyre contact legible.
+    ao.samples = study && !pilot.volume ? 16 : 12;
+    if (pilot.volume) {
+      ao.bilateralSamples = 8;
+      ao.radius = 0.62;
+      ao.totalStrength = 2.18;
+    }
     shadow.filteringQuality = 0;
     post.bloomEnabled = s.bloom;
     post.fxaaEnabled = s.aa;
