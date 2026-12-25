@@ -68,7 +68,8 @@ export function indirect(scene, pilot, materials) {
   const { ground, props, crowns, city } = pilot;
   const { nx, ny } = ground;
   const wide = pilot.volume && pilot.film?.bounce;
-  const bounce = irradianceField(ground, crowns, city, wide);
+  const courtyard = wide && pilot.showcase;
+  const bounce = irradianceField(ground, crowns, city, wide, courtyard);
   const secondary = wide && !pilot.singleBounce ? interreflection(ground) : null;
   const spread = pilot.film?.bounce ? spreadLight(ground) : null;
   let lastQuarter;
@@ -123,9 +124,9 @@ export function indirect(scene, pilot, materials) {
       walls.texture.update(wallField(bytes, source, ground.height));
       wallSource = source;
     }
-    walls.gain = dark ? 0.35 : enabled ? (wide ? 0.83 : spread ? 0.66 : 0.54) : 0;
+    walls.gain = dark ? 0.35 : enabled ? (courtyard ? 1.04 : wide ? 0.83 : spread ? 0.66 : 0.54) : 0;
     const tex = dark ? night : day;
-    tex.level = dark ? 0.205 : enabled ? (wide ? 0.117 : spread ? 0.091 : 0.077) : 0;
+    tex.level = dark ? 0.205 : enabled ? (courtyard ? 0.154 : wide ? 0.117 : spread ? 0.091 : 0.077) : 0;
     for (const mat of surfaces) mat.lightmapTexture = tex;
   }
   return { set, heads };
