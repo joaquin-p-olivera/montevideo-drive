@@ -1,3 +1,4 @@
+import { reviewedBuilding } from './reviewed.mjs';
 import * as Geo from '../geometry/index.js';
 import { StreamManager } from '../world/streaming.mjs';
 import { tileAt, tileId, toRenderPosition } from '../world/grid.mjs';
@@ -34,7 +35,7 @@ function instanceProps(group) {
 // The corridor GLBs have a single untextured finish and indexed, tile-local
 // buildings. Retain the source nodes for collision tests and ownership, but
 // draw a single mesh. Future, differently styled GLBs keep their own meshes.
-function batchBuildings(layer) {
+function batchBuildings(layer, reviewed) {
   const { group } = layer,
     nodes = group.children;
   const material = nodes[0]?.material;
@@ -79,6 +80,17 @@ function batchBuildings(layer) {
   root.add(group, batch);
   layer.root = root;
   layer.batch = geometry;
+  const entries = reviewed?.tiles.get(layer.task.tile.id);
+  if (entries) {
+    layer.replacements = new Map();
+    for (const node of nodes) {
+      const detail = entries.get(nameOf(node));
+      if (!detail || !node.geometry.attributes.aInfo) continue;
+      const replacement = reviewedBuilding(node, detail, group.position);
+      layer.replacements.set(node, replacement);
+      root.add(replacement);
+    }
+  }
 }
 
 function visibility(layer, task) {
@@ -97,7 +109,9 @@ function visibility(layer, task) {
   for (const node of layer.group.children) {
     node.visible = !filter || filter.has(nameOf(node));
     if (!g) continue;
-    if (node.visible) {
+    const replacement = layer.replacements?.get(node);
+    if (replacement) replacement.visible = node.visible;
+    else if (node.visible) {
       const src = node.geometry.index.array;
       for (let i = 0; i < src.length; i++) g.index.array[count++] = src[i] + offset;
     }
@@ -128,6 +142,7 @@ export function createStream({
   origin,
   ground,
   options = {},
+  reviewed,
   onAttach,
   onDetach,
   ultra = false,
@@ -213,7 +228,7 @@ export function createStream({
             if (task.layer === 'buildings') {
               await slot(task, signal);
               if (signal.aborted) return layer;
-              timed(task, 'batch', () => batchBuildings(layer));
+              timed(task, 'batch', () => batchBuildings(layer, reviewed));
             }
             await slot(task, signal);
           } catch (error) {
@@ -227,7 +242,7 @@ export function createStream({
         const { group } = layer;
         if (!ultra) {
           timed(task, 'style', () => style(layer, task));
-          if (task.layer === 'buildings') timed(task, 'batch', () => batchBuildings(layer));
+          if (task.layer === 'buildings') timed(task, 'batch', () => batchBuildings(layer, reviewed));
         }
         visibility(layer, task);
         timed(task, 'ground', () => ground?.attach(group, task));
@@ -252,7 +267,7 @@ export function createStream({
         });
       },
     },
-    { radius: 145, ...options }
+    { radius: 145, ...options, maxBytes: (options.maxBytes ?? 32 * 1024 ** 2) - (reviewed?.bytes ?? 0) }
   );
   const prefetch = new CorridorPrefetch(manager, ultra);
 
@@ -275,6 +290,14 @@ export function createStream({
       const drive = driveReady(id);
       return {
         ...state,
+        ...(reviewed && {
+          reviewedBytes: reviewed.bytes,
+          reviewedBuildings: [...manager.loaded.values()].flatMap(({ resource }) =>
+            [...(resource.replacements?.entries() ?? [])]
+              .filter(([, mesh]) => mesh.visible)
+              .map(([node]) => nameOf(node))
+          ),
+        }),
         groundReady: groundReady(id),
         driveReady: drive,
         ready: drive && manager.loaded.has(id + '/props'),

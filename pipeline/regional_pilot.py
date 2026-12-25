@@ -205,7 +205,8 @@ def inspect_views(page, args, tile, terrain, crossings, token, segment=None, pho
     if not selected:
         selected, capped, camera_ground = recover_border(args, tile, anchors, token)
         truncated |= capped
-        coverage["borderCameras"] = len(selected)
+        coverage["fallbackViews"] = len(selected)
+        coverage["panoramaCrops"] = sum(bool(item.get("is_pano")) for item in selected)
     road, walk = surface.surfaces(args.root/tile["assets"]["streets"]["path"])
     curbs = registration.curb_samples(road, walk, terrain, tile["origin"])
     segment = segment or vision.segmenter(args.model)

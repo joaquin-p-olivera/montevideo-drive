@@ -59,6 +59,8 @@ def traverse(page, args):
     if not math.isclose(route['length'], length, abs_tol=.5):
         raise ValueError('Route and game length disagree')
     outbound = samples(page, grid, length, args.step)
+    reviewed = set()
+    peak_payload = 0
     owners = []
     crossings = []
     holds = 0
@@ -72,6 +74,12 @@ def traverse(page, args):
                 while True:
                     state = page.evaluate(STEP, [meters, reverse, render])
                     stream = state['stream']
+                    if args.regional:
+                        reviewed.update(stream['reviewedBuildings'])
+                        payload = stream['reviewedBytes'] + stream['residentAndReservedBytes']
+                        if payload > 32*1024**2:
+                            raise RuntimeError('Combined corridor budget exceeded')
+                        peak_payload = max(peak_payload, payload)
                     if stream['missing'] or stream['errors']:
                         raise RuntimeError((meters, stream['owner'], stream['errors']))
                     if not state['blocked'] and state['groundReady']:
@@ -124,7 +132,10 @@ def traverse(page, args):
             after['disposed'] < after['completed'] or
             any(value for key, value in after['memory'].items() if key != 'peak')):
         raise RuntimeError(('Resources retained after close', after))
-    return dict(distanceMeters=2*length, steps=2*(len(outbound)-1), renderEvery=args.render_every,
+    if args.regional and not reviewed:
+        raise RuntimeError('No reviewed building mounted along the route')
+    return dict(reviewedBuildings=sorted(reviewed), peakCombinedBytes=peak_payload,
+                distanceMeters=2*length, steps=2*(len(outbound)-1), renderEvery=args.render_every,
                 heldSteps=holds, owners=owners, crossings=crossings, metrics=metrics,
                 csvRows=len(raw.splitlines())-1,
                 closed=dict(disposed=after['disposed'], layers=after['memory']['layers'],
@@ -208,6 +219,8 @@ def run(args):
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
         page.on('response', lambda r: errors.append(f'{r.status} {r.url}') if r.status >= 400 else None)
         url += 'corredor.html?stage='+args.stage
+        if args.regional:
+            url += '&regional=1'
         try:
             page.goto(url+'&test=1')
             report = rehearsal(page) if args.rehearse else traverse(page, args)
@@ -227,6 +240,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--public', type=Path, default=PUBLIC)
     parser.add_argument('--stage', choices=['S16','S17-carga','S17-luz','S17-fachadas','S17-calles','S17'], default='S17')
+    parser.add_argument('--regional', action='store_true', help='check reviewed facades in the playable stream')
     parser.add_argument('--rehearse', action='store_true', help='simulate 900 s of guided driving without drawing each frame')
     parser.add_argument('--step', type=float, default=24, help='maximum metres per step')
     parser.add_argument('--width', type=int, default=640)

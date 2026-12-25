@@ -4,6 +4,10 @@ on:
     paths:
       - pipeline/regional_road_*.py
       - pipeline/regional_pilot*.py
+      - pipeline/regional_playable.py
+      - web/src/corridor/**
+      - web/public/corredor/**
+      - web/tools/test-regional-playable.mjs
       - pipeline/regional_reconstruction*.py
       - pipeline/pilot_tests/**
       - web/src/regional-pilot.mjs
@@ -252,6 +256,7 @@ jobs:
           node --test web/tools/test-regional-streaming.mjs web/tools/test-regional-near.mjs
           npm ci --prefix web --ignore-scripts --no-audit --no-fund
           cd web
+          node --test tools/test-regional-playable.mjs
           node_modules/.bin/esbuild src/regional-pilot.mjs --bundle --format=esm --outfile=../data/pilot.js
       - uses: actions/download-artifact@v4
         if: github.event_name == 'workflow_dispatch'
@@ -425,4 +430,28 @@ jobs:
         with:
           name: regional-near-stream
           path: data/near/
+          if-no-files-found: error
+      - name: Export reviewed walls for campaigns inside the playable corridor
+        if: github.event_name == 'workflow_dispatch' && contains(inputs.pilot_sector, ',')
+        env:
+          REVISION: ${{ inputs.pilot_revision }}
+        run: |
+          sources=()
+          for folder in data/maps/*; do
+            jq -e --slurpfile world web/public/corredor/world.json \
+              '([.results[].sector] - [$world[0].tiles[].id]) == []' "$folder/map.json" || exit 0
+            sources+=(--source "$folder" "$(jq -er '.revision' "$folder/map.json")" data/integration/facades)
+          done
+          python pipeline/regional_playable.py --integration data/integration/integration.json \
+            --revision "$REVISION" --web web --out data/playable --optional "${sources[@]}"
+          if [[ -d data/playable ]]; then
+            cp data/playable/reviewed-pin.json web/src/corridor/
+            cp data/playable/reviewed.json.gz web/public/corredor/
+            node --test web/tools/test-regional-playable.mjs
+          fi
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && hashFiles('data/playable/reviewed-pin.json') != ''
+        with:
+          name: regional-playable-facades
+          path: data/playable/
           if-no-files-found: error

@@ -277,3 +277,85 @@ walls, verifies their vertex attributes and embedded textures by material
 and clips the backing shell only beneath those walls. All other buildings
 keep their base surfaces. The full near map remains available for inspection.
 The planner still enforces the live limit, including during prefetch.
+
+### Retaining camera support across campaigns
+
+The pilot first triangulates the original poses. Each calibration that
+passes the image tests must also preserve every stable owner track and
+every surface-supported stable track by observation ID. A failed trial
+keeps its original score, pose, render and projected links. Its calibration
+record lists the affected IDs in `heldForTracks`. This protects the selected
+views within a run. Different camera inventories can still change tracks
+between runs.
+
+An empty local selection triggers a second metadata query in a 32 m
+border. The pilot only borrows non-panoramic cameras over verified terrain
+whose central ray intersects at least 6 m of the target interior within
+4–40 m. If fewer than two views qualify, a final 45 m search also tests
+oblique rays within 26 degrees of the perspective camera axis and a
+single perspective crop per panorama. The latter records its native
+rotation separately for deterministic replay. A crop never counts as an
+independent second camera. The target retains its own terrain for landmark fitting, building
+ownership and street tests. Only the camera height uses adjacent terrain.
+The per-sector image limit still applies. A sightline does not prove that a
+wall is visible through trees, vehicles or other buildings.
+
+For a new survey against a completed campaign, dispatch **Regional road
+campaign** with the same `world_run` and `pilot_revision`, a comma-separated
+subset of its sectors, a positive `photo_limit`, the original run ID in
+`resume_run`, and `photo_follow_up=true`. A revisit checks the sealed
+campaign, survey and review, prioritizes available cameras supporting stable
+tracks and approved facade edits, and uses up to a quarter of the budget for
+fresh angles on rejected street proposals. It recomputes all decisions.
+Missing views are counted. A smaller budget than the protected set fails.
+With follow-up disabled, interrupted checkpoints and zero-photo replays
+retain their original meaning.
+
+Wide crossing candidates can now search for opposing sidewalks up to 9 m
+from the center. The entire 2.4 m wide strip must lie on continuous road and
+clear all sidewalk triangles, including islands. Signals and signs still
+need a supported post. A lamp over the road does not locate its pole.
+
+### Optional playable corridor export
+
+Open `corredor.html?regional=1` in the Pages build. This experiment applies
+to the S17 facade, street and full stages. Ordinary visits do not fetch
+the overlay. Append `&stage=S17-fachadas` for the facade stage alone.
+The count in the heading describes the package, not the number visible
+from the car.
+
+For a campaign or combined replay wholly inside the corridor, the workflow
+exports `regional-playable-facades` when wall edits pass review and Babylon
+replay. The two files belong together. Update
+`web/public/corredor/reviewed.json.gz` and
+`web/src/corridor/reviewed-pin.json` through a reviewed PR. No workflow
+publishes changes directly. To reproduce locally from extracted
+`regional-near-map` and `regional-wall-replay-inputs` artifacts, pass one
+`--source` per disjoint map and the corresponding trusted map revision.
+
+```sh
+python pipeline/regional_playable.py --web web \
+  --integration data/integration/integration.json --revision "$BASE" \
+  --source data/map-a "$MAP_A" data/walls-a \
+  --source data/map-b "$MAP_B" data/walls-b
+node --test web/tools/test-regional-playable.mjs
+npm run build --prefix web
+python web/tools/corridor-drive.py --regional
+```
+
+The exporter checks the integration, map, package, source metadata and
+exact building GLB, then reproduces the accepted near GLB and its ranges.
+It keeps only approved quad positions, linear vertex colors and material
+classes. The playable renderer uses constant per-material roughness and
+metalness without the inspection texture maps. Wall geometry can include
+procedural details. Approval of a tint does not certify those details.
+The exporter clips the original backing mesh only under selected walls.
+Street proposals, source imagery and camera metadata are excluded.
+
+The browser checks the decompressed length and SHA-256, catalog revision,
+tile origin, building hash and owner before enabling replacements. The
+original meshes still feed collisions. Only visible building indices are
+substituted, including cross-tile dependencies. A missing or stale package
+falls back to the original view. The optional payload is capped at 2 MiB
+and reserved from the 32 MiB streaming budget for the session. This limit
+covers payload bytes, not renderer memory, frame time or total process RAM.
