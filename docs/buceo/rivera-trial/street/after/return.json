@@ -21,7 +21,7 @@
     "webgpu": true,
     "ssr": false,
     "planar": false,
-    "indices": 4340094,
+    "indices": 4335414,
     "width": 1920,
     "height": 1080,
     "level": 2,
@@ -72,6 +72,10 @@
     "districtWalkers": 2,
     "districtSedans": 0,
     "districtVans": 1,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 0
+    },
     "parked": 153,
     "visibleParked": 9,
     "facades": {
