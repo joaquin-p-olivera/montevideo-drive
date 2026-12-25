@@ -1,3 +1,4 @@
+import { filmProfile } from './film.js';
 import { driveReview, reviewButton } from './route-review.js';
 import { recording, snapshot } from './diagnostics.js';
 import { buceo } from './pilot.js';
@@ -29,7 +30,8 @@ export async function startGame(webgl = false) {
   const test = params.has('test');
   const { settings, session } = gameSession(params);
   settings.webgl = webgl;
-  settings.streetStudy = params.get('rivera') === 'street';
+  settings.film = filmProfile(params);
+  settings.streetStudy = !!settings.film || params.get('rivera') === 'street';
   settings.districtStudy =
     settings.streetStudy || params.get('rivera') === 'district' || (test && params.get('pair') === 'street');
   settings.riveraBlock =

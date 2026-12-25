@@ -1,0 +1,38 @@
+// Each group can be isolated on the same route without mutating the saved
+// quality preset. Absence of the study leaves the Street client intact.
+export const groups = ['bounce', 'shadows', 'color', 'materials', 'sky', 'glass', 'trees', 'detail'];
+
+export function filmProfile(params) {
+  if (params.get('rivera') !== 'film') return null;
+  const only = params.get('filmOnly')?.split(',');
+  const skip = params.get('filmOff')?.split(',') ?? [];
+  return Object.fromEntries(groups.map((k) => [k, (!only || only.includes(k)) && !skip.includes(k)]));
+}
+
+// Display-referred RGB strip for Babylon. Adjacent blue slices are
+// interpolated by the image-processing shader after tone mapping.
+export function filmStrip(size = 32) {
+  const bytes = new Uint8ClampedArray(size ** 3 * 4);
+  for (let y = 0; y < size; y++)
+    for (let z = 0; z < size; z++)
+      for (let x = 0; x < size; x++) {
+        const k = 4 * ((y * size + z) * size + x);
+        const r = x / (size - 1),
+          g = y / (size - 1),
+          b = z / (size - 1);
+        const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        const shadow = (1 - l) ** 3;
+        const sun = l * l;
+        const medium = 4 * l * (1 - l);
+        const sat = 0.84 + 0.1 * medium;
+        // Keep signage and signals distinguishable. Split the neutral axis
+        // only gently, with cool open shade and a warm highlight shoulder.
+        const knee = 0.032 * medium - 0.046 * sun * sun;
+        const channel = (v, tint) => 255 * (l + (v - l) * sat + knee + tint);
+        bytes[k] = channel(r, 0.008 * shadow + 0.038 * sun);
+        bytes[k + 1] = channel(g, 0.024 * shadow + 0.012 * sun + 0.006 * medium);
+        bytes[k + 2] = channel(b, 0.046 * shadow - 0.032 * sun - 0.016 * medium);
+        bytes[k + 3] = 255;
+      }
+  return new Uint8Array(bytes.buffer);
+}

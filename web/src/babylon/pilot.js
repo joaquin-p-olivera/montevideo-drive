@@ -9,6 +9,7 @@ import { babylon, prepareGPU } from './engine.js';
 export async function buceo(canvas, settings) {
   const pilot = {
     session: settings.session,
+    film: settings.film,
     streetStudy: !!settings.streetStudy,
     districtStudy: !!settings.districtStudy,
     riveraBlock: !!settings.riveraBlock,
@@ -55,6 +56,7 @@ export async function buceo(canvas, settings) {
     (pilot.city.tiles ?? []).reduce((n, g) => n + (g.roof + g.mark) / 3, 0);
   const stats = () => ({
     ...engine.stats(),
+    ...(pilot.film ? { film: pilot.film } : {}),
     level,
     triangles,
     player: drive.state(),

@@ -6,6 +6,8 @@ import { drizzle } from './drizzle.js';
 import {
   DefaultRenderingPipeline,
   Matrix,
+  RawTexture,
+  Texture,
   MeshBuilder,
   PointLight,
   SpotLight,
@@ -14,6 +16,7 @@ import {
 } from '@babylonjs/core';
 import { indirect } from './bounce.js';
 import { solar } from './solar.js';
+import { filmStrip } from './film.js';
 import { grade } from './daylight.js';
 
 export function atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection) {
@@ -28,6 +31,26 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     sea = materials.get('sea');
   const atmosphereMap = new AtmosphericSky(sky);
   const fill = scene.getLightByName('Diffuse sky');
+  const film = pilot.film;
+  if (film?.color) {
+    const image = scene.imageProcessingConfiguration;
+    const lut = RawTexture.CreateRGBATexture(
+      filmStrip(),
+      1024,
+      32,
+      scene,
+      false,
+      false,
+      Texture.BILINEAR_SAMPLINGMODE
+    );
+    lut.name = 'Buceo daylight and tungsten';
+    lut.gammaSpace = false;
+    lut.wrapU = lut.wrapV = Texture.CLAMP_ADDRESSMODE;
+    image.colorGradingTexture = lut;
+    image.colorGradingWithGreenDepth = false;
+    image.colorGradingBGR = true;
+    image.colorGradingEnabled = settings.graded;
+  }
   const post = new DefaultRenderingPipeline('Lens', true, scene, [camera], false);
   post.bloomThreshold = study ? 0.84 : 0.93;
   post.bloomWeight = study ? 0.165 : 0.126;
@@ -190,6 +213,16 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
         image.colorCurves.globalSaturation += 5 * day;
       }
     }
+    if (film?.color && style.graded) {
+      image.colorGradingTexture.level = 0.72 + 0.22 * day;
+      image.colorCurves.globalSaturation = -1 + 4 * dusk;
+      image.colorCurves.shadowsExposure = 6 + 4 * day;
+      image.colorCurves.highlightsExposure = -12 - 7 * day;
+      image.contrast = 1.021 + 0.142 * day;
+      image.exposure = baseExposure = 1.38 - 0.31 * day + 0.105 * dusk;
+      image.vignetteWeight = 0.44 - 0.12 * day;
+      post.bloomWeight = 0.118 + 0.039 * dusk;
+    }
     light.direction.set(...sun.direction);
     const center = pilot.rig.focus;
     light.direction.scaleToRef(-105, light.position);
@@ -240,6 +273,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     storm = !!s.storm;
     const image = scene.imageProcessingConfiguration;
     grade(image, s.graded);
+    if (film?.color) image.colorGradingEnabled = s.graded;
     image.vignetteEnabled = s.graded;
     scene.shadowsEnabled = s.shadows;
     // Attaching a pass appends it to the camera chain. Invalidate the
