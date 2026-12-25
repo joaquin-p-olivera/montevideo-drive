@@ -48,9 +48,13 @@ def main():
         page.goto("http://rivera.test/")
         for model in sorted(ROOT.glob("*.glb")):
             distance = [3, 15, 40][int(model.stem[-1])]
-            for angle in (0, 45):
+            views = [(0, False), (45, False)]
+            if model.stem == "coffee-0":
+                views.append((45, True))
+            for angle, display in views:
                 result = page.evaluate(
-                    "args=>window.capture(...args)", [model.name, distance, angle]
+                    "args=>window.capture(...args)",
+                    [model.name, distance, angle, display],
                 )
                 result.update(bytes=model.stat().st_size, browser=browser.version)
                 LOGGER.info("%s %s %s", model.name, angle, result)
@@ -64,7 +68,8 @@ def main():
                     "document.querySelector('canvas').toDataURL('image/jpeg',.94)"
                 )
                 pixels = base64.b64decode(data.split(",")[1])
-                (OUTPUT / f"{model.stem}-{angle}.jpg").write_bytes(pixels)
+                suffix = "-display" if display else ""
+                (OUTPUT / f"{model.stem}-{angle}{suffix}.jpg").write_bytes(pixels)
         browser.close()
     (OUTPUT / "stats.json").write_text(json.dumps(stats, indent=2) + "\n")
 

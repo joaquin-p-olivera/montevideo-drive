@@ -12,15 +12,19 @@ Two fictional tenants share a recessed entrance, a display case, painted metalwo
 | 15 m | ![Books](books-1-0.jpg) | ![Books oblique](books-1-45.jpg) | ![Coffee](coffee-1-0.jpg) | ![Coffee oblique](coffee-1-45.jpg) |
 | 40 m | ![Books](books-2-0.jpg) | ![Books oblique](books-2-45.jpg) | ![Coffee](coffee-2-0.jpg) | ![Coffee oblique](coffee-2-45.jpg) |
 
-Open individual frames at native resolution. The camera is horizontal at 1.65 m with a fixed 1.28 rad vertical field of view. Distance is measured horizontally to the target on the facade plane. All views target the middle except the 3 m obliques, which target each entrance from the display side (−45° books, +45° coffee). Those close views deliberately crop the outer bays.
+Open individual frames at native resolution. The camera is horizontal at 1.65 m with a fixed 1.28 rad vertical field of view. Distance is measured horizontally to the target on the facade plane. All views target the middle except the 3 m obliques, which target each entrance from the display side (−45° books, +45° coffee). Those close views deliberately crop the outer bays. The [additional El Ceibo display view](coffee-0-45-display.jpg) keeps the 3 m range and 45° angle and targets the display centre at X = 0.62 m to show both cup groups together.
 
-- **3 m** — Inspect the darker jamb, worn tread, plinth joints and pull handle. The display sits behind a single tinted pane. Diagonal highlights are painted and remain fixed when moving. Occlusion uses vertex colours, without cast shadows or environment reflections.
+- **3 m** — Inspect the darker jamb, worn tread, plinth joints and pull handle. El Ceibo has two groups of four cups with staggered depths and alternating handle directions. The centre stays open in the simplified displays. The display sits behind a single tinted pane. Diagonal highlights are painted and remain fixed when moving. Occlusion uses vertex colours, without cast shadows or environment reflections.
 - **15 m** — The door remains a separate recess. Individual spines and pottery become grouped shapes. The brass trim and blind slats disappear.
 - **40 m** — The sign band and opening survive. Small lettering is unreliable. The striped canopy risks shimmer. Check motion and LOD transitions with PE before choosing switch distances.
 
 ## Fit and handoff
 
-Provisional 5.40 m × 3.60 m per DA M-139/140. Await PE's frontage and DE's measured dimensions (M-135/137/138). The origin is the midpoint of the bottom edge at the building line. glTF is right-handed, +Y up, +X right as seen from the street, +Z toward the sidewalk. Keep the opening clear back to Z = −1 m. The display pane is at −0.175 m, the door pane at −0.53 m. The 1.24 m entrance bay includes two 80 mm returns and a 45 mm sill. Awning trim reaches +0.428 m or +0.868 m. Reserve clearance separately. The door is fixed and the display has a false back.
+PE and DE confirmed the 5.40 m × 3.60 m design envelope in M-137/138. The reservation is the Solano side of building 879, segment `terrace` in the local #352 model (0fd8bf3). Keep clear of the chamfer. On the 11.57 m chord, use u = 1.50–6.90 m, centred at 4.20 m on plane d = 3.14 m. The outward normal points southwest at 240.1° from grid north. These are model coordinates. The physical ground-floor height is unknown.
+
+The existing frame is 3.07 m high (4.70 − 1.63 m in `shopReturn`). PE will replace the panels, fascia and soffit and adapt the base to the slope. Preserve the design height and central pivot. The 1 m recess and 0.87 m projection limits cover both variants.
+
+The origin is the midpoint of the bottom edge at the building line. glTF is right-handed, +Y up, +X right as seen from the street, +Z toward the sidewalk. Keep the opening clear back to Z = −1 m. The display pane is at −0.175 m, the door pane at −0.53 m. The 1.24 m entrance bay includes two 80 mm returns and a 45 mm sill. Awning trim reaches +0.428 m or +0.868 m. Reserve clearance separately. The door is fixed and the display has a false back.
 
 PE owns loading, placement and lighting. Keep both PNGs beside each GLB. Select one LOD per instance and share textures by URL. Test instancing opaque shells separately from sorted blended panes. The glass adds overdraw. No batching across storefronts, shadow passes, collision, map bindings or runtime LOD policy are included.
 
@@ -53,4 +57,4 @@ python generate.py --width 5.4
 python capture.py
 ```
 
-The generator overwrites the six GLBs and shared maps. Width accepts 4.2–6.4 m and leaves door size fixed. Check lettering proportions after changing width. The viewer bundles the repository dependencies in memory, intercepts browser requests locally and writes the twelve JPEGs and stats here. The published numbers use the default width.
+The generator overwrites the six GLBs and shared maps. Width accepts 4.2–6.4 m and leaves door size fixed. Check lettering proportions after changing width. The viewer bundles the repository dependencies in memory, intercepts browser requests locally and writes the twelve comparison JPEGs, the additional display view and stats here. The published numbers use the default width.

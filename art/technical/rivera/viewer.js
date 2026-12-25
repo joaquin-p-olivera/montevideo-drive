@@ -14,7 +14,7 @@ const engine = new Engine(globalThis.document.querySelector('canvas'), true, {
   preserveDrawingBuffer: true,
 });
 engine.displayLoadingUI = () => {};
-globalThis.capture = async (file, distance, angle) => {
+globalThis.capture = async (file, distance, angle, display = false) => {
   const scene = new Scene(engine);
   scene.useRightHandedSystem = true;
   scene.clearColor = new Color4(0.76, 0.78, 0.78, 1);
@@ -26,7 +26,7 @@ globalThis.capture = async (file, distance, angle) => {
   await AppendSceneAsync('/' + file, scene);
   const side = file.startsWith('books') ? 1 : -1;
   const detail = distance === 3 && angle !== 0;
-  const targetX = detail ? side * (scene.getWorldExtends().max.x - 0.83) : 0;
+  const targetX = display ? 0.62 : detail ? side * (scene.getWorldExtends().max.x - 0.83) : 0;
   const rad = ((detail ? -side : 1) * angle * Math.PI) / 180;
   const camera = new FreeCamera(
     'eye',
