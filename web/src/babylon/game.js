@@ -33,6 +33,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
   settings.film = filmProfile(params);
   settings.volume = params.get('rivera') === 'volume';
   if (settings.volume) settings.singleBounce = params.get('indirect') === 'single';
+  if (settings.volume) settings.singleShadow = params.get('shadow') === 'single';
   settings.loadCivilian = loadCivilian;
   settings.streetStudy = !!settings.film || params.get('rivera') === 'street';
   settings.districtStudy =

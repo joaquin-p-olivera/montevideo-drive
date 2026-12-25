@@ -26,6 +26,7 @@ import {
   FreeCamera,
   DirectionalLight,
   ShadowGenerator,
+  CascadedShadowGenerator,
   Texture,
   RawTexture,
   DynamicTexture,
@@ -98,7 +99,23 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   light.shadowMaxZ = 210;
   if (pilot?.film?.shadows)
     pilot.shadowResolution = Math.min(2560, scene.getEngine().getCaps().maxTextureSize);
-  const shadow = new ShadowGenerator(pilot?.shadowResolution ?? 2048, light);
+  const cascades =
+    pilot?.volume &&
+    pilot.film?.shadows &&
+    !settings.singleShadow &&
+    engine.isWebGPU &&
+    CascadedShadowGenerator.IsSupported;
+  if (cascades) pilot.shadowResolution = Math.min(1536, pilot.shadowResolution);
+  const shadow = cascades
+    ? new CascadedShadowGenerator(pilot.shadowResolution, light, false, camera)
+    : new ShadowGenerator(pilot?.shadowResolution ?? 2048, light);
+  if (cascades) {
+    shadow.numCascades = 2;
+    shadow.lambda = 0.45;
+    shadow.shadowMaxZ = 108;
+    shadow.cascadeBlendPercentage = 0.14;
+    shadow.stabilizeCascades = true;
+  }
   shadow.usePercentageCloserFiltering = true;
   shadow.bias = 0.00013;
   shadow.normalBias = 0.014;
@@ -430,6 +447,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             localLightUpdates: local.updates,
             mirrorMeshes: wet && planar ? { ...pilot.mirrorStats } : null,
             bounceMs: pilot.bounceMs,
+            sunMaps: shadow.numCascades ?? 1,
+            sunMapSize: pilot.shadowResolution ?? 2048,
             meshCount: scene.meshes.length,
             textures: scene.textures.length,
             prePassSamples: scene.prePassRenderer?.samples ?? 1,

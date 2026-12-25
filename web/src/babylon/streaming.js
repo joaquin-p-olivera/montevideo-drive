@@ -3,9 +3,7 @@ import { sectorCache } from './sectors.js';
 import { Mesh, VertexData } from '@babylonjs/core';
 
 const reach = [105, 157, 218, 260, 157];
-// One 2048 shadow map. Keep thin trim near the observer, then spend
-// the outer ring only on large occluders. High drone views use a wider
-// footprint without increasing the number of shadow passes.
+// Keep thin trim close to the observer. Only large occluders enter the outer ring.
 const massing = new Set([
   'wall',
   'brick',
@@ -100,6 +98,7 @@ export function streaming(scene, sources, shadow, mirror) {
     (m) => !skipReflection.has(m.name) && !m.name.startsWith('npc-lamp') && !m.name.startsWith('hub')
   );
   const shadowMap = shadow.getShadowMap();
+  const outerRadius = shadow.numCascades > 1 ? shadow.shadowMaxZ + 12 : 0;
   const casterRadius = shadow.getLight?.().shadowFrustumSize > 63 ? 70 : 52;
   const dynamicCasters = shadowMap.renderList.slice();
   let activeTiles = 0,
@@ -197,7 +196,8 @@ export function streaming(scene, sources, shadow, mirror) {
       if (
         d2 < casterRadius ** 2
           ? !skipShadow.has(g.kind)
-          : d2 < focus.span.reach ** 2 && (massing.has(g.kind) || g.kind.startsWith('panel-'))
+          : d2 < Math.max(focus.span.reach, outerRadius) ** 2 &&
+            (massing.has(g.kind) || g.kind.startsWith('panel-'))
       )
         casters.push(tile.mesh);
       if (d2 < mirrorRange ** 2 && !skipReflection.has(g.kind)) reflect.push(tile.mesh);
