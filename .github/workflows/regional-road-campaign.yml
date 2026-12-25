@@ -4,7 +4,7 @@ on:
     paths:
       - pipeline/regional_road_*.py
       - pipeline/regional_pilot*.py
-      - pipeline/regional_playable.py
+      - pipeline/regional_playable*.py
       - web/src/corridor/**
       - web/public/corredor/**
       - web/tools/test-regional-playable.mjs
@@ -27,7 +27,7 @@ on:
       pilot_revision:
         description: Run a Babylon inspection instead of a road campaign with this integration revision
       pilot_sector:
-        description: One sector for inspection or comma-separated sectors for a full reconstruction campaign
+        description: One sector, a comma-separated campaign, or all for regional street visibility
         default: x-21_y-7
       photo_limit:
         description: Image budget (per sector for a reconstruction campaign, 2-16)
@@ -279,6 +279,39 @@ jobs:
           name: regional-reconstruction-campaign
           path: data/prior
           github-token: ${{ github.token }}
+      - name: Rank all street fronts and pack measured geometry by owner
+        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
+        env:
+          REVISION: ${{ inputs.pilot_revision }}
+          LIMIT: ${{ inputs.photo_limit }}
+          RESUME: ${{ inputs.resume_run }}
+        run: |
+          [[ "$LIMIT" == 0 && -z "$RESUME" ]] || exit 1
+          python pipeline/regional_playable_streets.py --root data/integration --revision "$REVISION" \
+            --corridor web/public/corredor --out data/streets
+          jq -r '"## Street visibility", (.totals|tostring), .revision' data/streets/report.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
+        with:
+          name: regional-street-facades
+          path: |
+            data/streets/streets/
+            data/streets/world.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
+        with:
+          name: regional-street-plan
+          path: |
+            data/streets/report.json
+            data/streets/visibility/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
+        with:
+          name: regional-corridor-sample
+          path: data/streets/sample/
+          if-no-files-found: error
       - name: Prepare the pinned CPU segmentation model
         if: github.event_name == 'workflow_dispatch' && inputs.photo_limit != '0' && !contains(inputs.resume_run, ',')
         run: |
@@ -290,7 +323,7 @@ jobs:
             curl -fsSL --retry 3 "$base/$file" -o "data/model/$file"
           done
       - name: Load verified sectors in Babylon and compare calibrated street views
-        if: github.event_name == 'workflow_dispatch' && !contains(inputs.resume_run, ',')
+        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector != 'all' && !contains(inputs.resume_run, ',')
         env:
           SECTOR: ${{ inputs.pilot_sector }}
           REVISION: ${{ inputs.pilot_revision }}
@@ -330,7 +363,7 @@ jobs:
             --model data/model --out data/review
           jq -r '"## Babylon inspection", .sector, (.scene|tostring), (.detections|tostring), (.frames[].comparison|tostring)' data/review/report.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.resume_run == '' && !contains(inputs.pilot_sector, ',')
+        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector != 'all' && inputs.resume_run == '' && !contains(inputs.pilot_sector, ',')
         with:
           name: regional-babylon-inspection
           path: |
