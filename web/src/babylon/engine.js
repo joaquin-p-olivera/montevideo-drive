@@ -3,6 +3,7 @@ import { shopMirror } from './shop-mirror.js';
 import { exposure } from './exposure.js';
 import { streetLight } from './street-light.js';
 import { LandCover } from './yards.js';
+import { filmTexture } from './film.js';
 import { SignBack } from './sign-back.js';
 import { Dunes } from './dunes.js';
 import { createExplore } from './explore.js';
@@ -152,6 +153,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   }
   for (const g of groups) {
     const s = surface(g);
+    if (pilot?.film?.materials) s.map = filmTexture(s.map);
     const streamed = integral && !g.player && g.kind !== 'sky';
     if (streamed) {
       if (!g.remoteOnly) {
@@ -234,7 +236,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     if (integral) {
       finishFacade(mat, g.kind, texture, g.map);
-      await finishGround(mat, g.kind, texture, pilot.riveraBlock, pilot.districtStudy);
+      await finishGround(mat, g.kind, texture, pilot.riveraBlock, pilot.districtStudy, pilot.film?.materials);
       if (g.kind === 'road-signs' || g.kind === 'stop-plates') new SignBack(mat);
       if ((g.kind === 'ground' || g.kind === 'roof') && pilot.cover) {
         const field = texture(pilot.cover);

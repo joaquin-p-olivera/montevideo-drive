@@ -27,3 +27,23 @@ test('The grading strip has a monotone neutral axis and correct RGB slice order'
   assert.ok(rgb(0, 0, 0)[2] > rgb(0, 0, 0)[0]);
   assert.ok(rgb(31, 31, 31)[0] > rgb(31, 31, 31)[2]);
 });
+
+import { filmTexture } from '../../src/babylon/film.js';
+import { readFileSync } from 'node:fs';
+test('Only the five matched scans take the native 2K path', () => {
+  for (const scan of [
+    'asphalt_02_diff',
+    'asphalt_02_nor',
+    'brick_wall_02_diff',
+    'clay_plaster_diff',
+    'concrete_pavement_diff',
+  ]) {
+    const path = filmTexture('./textures/' + scan + '_1k.jpg');
+    const data = readFileSync(new URL('../../public/' + path, import.meta.url));
+    const frame = data.indexOf(Buffer.from([255, 192]));
+    assert.ok(frame > 0);
+    assert.deepEqual([data.readUInt16BE(frame + 5), data.readUInt16BE(frame + 7)], [2048, 2048]);
+  }
+  assert.equal(filmTexture('./textures/fractures.png'), './textures/fractures.png');
+  assert.equal(filmTexture(null), null);
+});

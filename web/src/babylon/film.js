@@ -36,3 +36,16 @@ export function filmStrip(size = 32) {
       }
   return new Uint8Array(bytes.buffer);
 }
+
+const scans = new Map([
+  ['asphalt_02_diff_1k.jpg', 'asphalt_02_diff_2k.jpg'],
+  ['asphalt_02_nor_1k.jpg', 'asphalt_02_nor_gl_2k.jpg'],
+  ['brick_wall_02_diff_1k.jpg', 'brick_wall_02_diff_2k.jpg'],
+  ['clay_plaster_diff_1k.jpg', 'clay_plaster_diff_2k.jpg'],
+  ['concrete_pavement_diff_1k.jpg', 'concrete_pavement_diff_2k.jpg'],
+]);
+export function filmTexture(path) {
+  if (typeof path !== 'string') return path;
+  const name = path.split('/').pop();
+  return scans.has(name) ? './textures/film/' + scans.get(name) : path;
+}
