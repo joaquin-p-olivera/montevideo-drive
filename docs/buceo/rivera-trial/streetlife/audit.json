@@ -1,0 +1,1386 @@
+{
+  "renderer": "Chromium WebGPU SwiftShader",
+  "hour": 16,
+  "quality": "ultra",
+  "weather": "clear",
+  "cars": 100,
+  "people": 200,
+  "playerTriangles": 26501,
+  "facades": {
+    "openings": 2416,
+    "recessedFronts": 939,
+    "terraceTriangles": 74,
+    "slabEdges": 647,
+    "upperPaneTriangles": 26980,
+    "parapets": 263,
+    "slidingFrames": 273,
+    "slidingDoors": 864,
+    "shopBays": 15,
+    "streetWindows": 64,
+    "streetBalconies": 8,
+    "fittedWindows": 64,
+    "galleryReturns": 16,
+    "bocattiReturn": true,
+    "setbackPanels": 8,
+    "entrances": 919,
+    "awnings": 71,
+    "rooms": 259,
+    "acs": 142,
+    "tanks": 607,
+    "gates": 911,
+    "garages": 73,
+    "fences": 1623,
+    "mappedPanels": 79,
+    "panelTrianglesReplaced": 163,
+    "verdiBand": 1,
+    "verdiReturns": 3,
+    "balconySlabs": 1075,
+    "cornerElements": 228,
+    "retainingSegments": 274,
+    "busStops": 11,
+    "containers": 63,
+    "reviewedPosts": 17,
+    "stopSigns": 29,
+    "medians": 4,
+    "streetPlates": 134
+  },
+  "photos": [
+    {
+      "view": "walk",
+      "camera": {
+        "x": -114.07270488474643,
+        "y": 189.25281533404558,
+        "z": 14.925799274263236,
+        "heading": 0.559,
+        "speed": 0,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 0.05,
+      "indices": [
+        7064565,
+        6926355
+      ],
+      "submittedChangePct": -1.956,
+      "changedLumaPixelsAt10": 82963,
+      "meshCount": [
+        1248,
+        1248
+      ],
+      "residentBytes": [
+        97773714,
+        97816962
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1016,
+        1016
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "portrait",
+      "camera": [
+        -112.90276037932293,
+        189.98468270879962,
+        16.505799274263236,
+        -114.07270488474643,
+        189.25281533404558,
+        16.265799274263237
+      ],
+      "time": 0.05,
+      "indices": [
+        4880013,
+        4793676
+      ],
+      "submittedChangePct": -1.769,
+      "changedLumaPixelsAt10": 212582,
+      "meshCount": [
+        1255,
+        1255
+      ],
+      "residentBytes": [
+        97939538,
+        97982786
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1023,
+        1023
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "shop",
+      "camera": [
+        -107.05,
+        182.45,
+        16.88,
+        -101.35,
+        182.3,
+        16.94
+      ],
+      "time": 0.05,
+      "indices": [
+        6082032,
+        5982852
+      ],
+      "submittedChangePct": -1.631,
+      "changedLumaPixelsAt10": 70150,
+      "meshCount": [
+        1266,
+        1276
+      ],
+      "residentBytes": [
+        98685610,
+        99180564
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1034,
+        1044
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": true
+    },
+    {
+      "view": "intersection",
+      "camera": [
+        -116.2,
+        186.75,
+        16.8,
+        -106.5,
+        179.7,
+        17.32
+      ],
+      "time": 0.05,
+      "indices": [
+        6701607,
+        6564345
+      ],
+      "submittedChangePct": -2.048,
+      "changedLumaPixelsAt10": 46208,
+      "meshCount": [
+        1272,
+        1280
+      ],
+      "residentBytes": [
+        98974596,
+        99449396
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1040,
+        1048
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": true
+    },
+    {
+      "view": "verdi",
+      "camera": [
+        -55.4,
+        102.4,
+        18.6,
+        -60,
+        91.1,
+        20.8
+      ],
+      "time": 0.05,
+      "indices": [
+        3599619,
+        3555996
+      ],
+      "submittedChangePct": -1.212,
+      "changedLumaPixelsAt10": 121461,
+      "meshCount": [
+        1238,
+        1241
+      ],
+      "residentBytes": [
+        93059144,
+        93563308
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        24,
+        24
+      ],
+      "residentTiles": [
+        1006,
+        1009
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": true
+    },
+    {
+      "view": "gallery",
+      "camera": [
+        -178,
+        -149,
+        22.5,
+        -166,
+        -128,
+        26
+      ],
+      "time": 0.05,
+      "indices": [
+        3624654,
+        3585780
+      ],
+      "submittedChangePct": -1.072,
+      "changedLumaPixelsAt10": 37931,
+      "meshCount": [
+        839,
+        839
+      ],
+      "residentBytes": [
+        47227088,
+        47535944
+      ],
+      "skinnedWalkers": 0,
+      "loadedSectors": [
+        19,
+        19
+      ],
+      "residentTiles": [
+        607,
+        607
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "roof",
+      "camera": [
+        -161,
+        -148,
+        43,
+        -170,
+        -126,
+        28
+      ],
+      "time": 0.05,
+      "indices": [
+        3533361,
+        3492591
+      ],
+      "submittedChangePct": -1.154,
+      "changedLumaPixelsAt10": 27763,
+      "meshCount": [
+        837,
+        837
+      ],
+      "residentBytes": [
+        47243912,
+        47552768
+      ],
+      "skinnedWalkers": 0,
+      "loadedSectors": [
+        19,
+        19
+      ],
+      "residentTiles": [
+        605,
+        605
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "commuter",
+      "camera": [
+        -107.99037778253124,
+        186.4705938621416,
+        16.75528605536916,
+        -109.03804016113281,
+        185.80726623535156,
+        16.47678531041448
+      ],
+      "time": 0.05,
+      "indices": [
+        6963792,
+        6814023
+      ],
+      "submittedChangePct": -2.151,
+      "changedLumaPixelsAt10": 297955,
+      "meshCount": [
+        1264,
+        1264
+      ],
+      "residentBytes": [
+        98585348,
+        98585348
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1032,
+        1032
+      ],
+      "textures": [
+        121,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "resident",
+      "camera": [
+        -119.32075655243447,
+        179.3452020309051,
+        17.13574452341716,
+        -118.2730941772461,
+        180.00852966308594,
+        16.862714505531777
+      ],
+      "time": 0.05,
+      "indices": [
+        6953778,
+        6804009
+      ],
+      "submittedChangePct": -2.154,
+      "changedLumaPixelsAt10": 297288,
+      "meshCount": [
+        1274,
+        1274
+      ],
+      "residentBytes": [
+        98831546,
+        98831546
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1042,
+        1042
+      ],
+      "textures": [
+        121,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    }
+  ],
+  "frames": [
+    {
+      "view": "f000",
+      "camera": {
+        "x": -114.03060996116642,
+        "y": 189.27914812253923,
+        "z": 14.92401404268671,
+        "heading": 0.559,
+        "speed": 1.0833333333368704,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 0.09,
+      "indices": [
+        7062777,
+        6924567
+      ],
+      "submittedChangePct": -1.957,
+      "changedLumaPixelsAt10": 40036,
+      "meshCount": [
+        1248,
+        1248
+      ],
+      "residentBytes": [
+        97773714,
+        97816962
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1016,
+        1016
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "f001",
+      "camera": {
+        "x": -113.91091908055392,
+        "y": 189.35402163164127,
+        "z": 14.918937992623658,
+        "heading": 0.559,
+        "speed": 1.6499999999998822,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 0.18,
+      "indices": [
+        7056573,
+        6918363
+      ],
+      "submittedChangePct": -1.959,
+      "changedLumaPixelsAt10": 60894,
+      "meshCount": [
+        1248,
+        1248
+      ],
+      "residentBytes": [
+        97773714,
+        97816962
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1016,
+        1016
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "f002",
+      "camera": {
+        "x": -113.7826914671877,
+        "y": 189.43423535659156,
+        "z": 14.913499902590551,
+        "heading": 0.559,
+        "speed": 1.6499999999998822,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 0.27,
+      "indices": [
+        7053441,
+        6915231
+      ],
+      "submittedChangePct": -1.959,
+      "changedLumaPixelsAt10": 69634,
+      "meshCount": [
+        1248,
+        1248
+      ],
+      "residentBytes": [
+        97773714,
+        97816962
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1016,
+        1016
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "f003",
+      "camera": {
+        "x": -113.65446385382148,
+        "y": 189.51444908154184,
+        "z": 14.907961217987431,
+        "heading": 0.559,
+        "speed": 1.6499999999998822,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 0.36,
+      "indices": [
+        7012602,
+        6874392
+      ],
+      "submittedChangePct": -1.971,
+      "changedLumaPixelsAt10": 24726,
+      "meshCount": [
+        1248,
+        1248
+      ],
+      "residentBytes": [
+        97773714,
+        97816962
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1016,
+        1016
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "f004",
+      "camera": {
+        "x": -113.52623624045526,
+        "y": 189.59466280649212,
+        "z": 14.902386466263373,
+        "heading": 0.559,
+        "speed": 1.6499999999998822,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 0.44999999999999996,
+      "indices": [
+        7010586,
+        6872376
+      ],
+      "submittedChangePct": -1.971,
+      "changedLumaPixelsAt10": 30857,
+      "meshCount": [
+        1248,
+        1248
+      ],
+      "residentBytes": [
+        97773714,
+        97816962
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1016,
+        1016
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "f005",
+      "camera": {
+        "x": -113.4096656828496,
+        "y": 189.66758437462875,
+        "z": 14.897318510150592,
+        "heading": 0.559,
+        "speed": 1.6499999999998822,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 0.5399999999999999,
+      "indices": [
+        6968622,
+        6830412
+      ],
+      "submittedChangePct": -1.983,
+      "changedLumaPixelsAt10": 31948,
+      "meshCount": [
+        1248,
+        1248
+      ],
+      "residentBytes": [
+        97773714,
+        97816962
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1016,
+        1016
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "f006",
+      "camera": {
+        "x": -113.28143806948339,
+        "y": 189.74779809957903,
+        "z": 14.891743758426534,
+        "heading": 0.559,
+        "speed": 1.6499999999998822,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 0.6299999999999999,
+      "indices": [
+        6968622,
+        6830412
+      ],
+      "submittedChangePct": -1.983,
+      "changedLumaPixelsAt10": 32063,
+      "meshCount": [
+        1248,
+        1248
+      ],
+      "residentBytes": [
+        97773714,
+        97816962
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1016,
+        1016
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "f007",
+      "camera": {
+        "x": -113.15321045611716,
+        "y": 189.8280118245293,
+        "z": 14.886169006702476,
+        "heading": 0.559,
+        "speed": 1.6499999999998822,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 0.7199999999999999,
+      "indices": [
+        6914238,
+        6776028
+      ],
+      "submittedChangePct": -1.999,
+      "changedLumaPixelsAt10": 32130,
+      "meshCount": [
+        1248,
+        1248
+      ],
+      "residentBytes": [
+        97773714,
+        97816962
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1016,
+        1016
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "f008",
+      "camera": {
+        "x": -112.97446893445493,
+        "y": 189.93982489567168,
+        "z": 14.878583742414595,
+        "heading": 0.559,
+        "speed": 2.841666666667907,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 0.8099999999999998,
+      "indices": [
+        6911976,
+        6773766
+      ],
+      "submittedChangePct": -2.0,
+      "changedLumaPixelsAt10": 31907,
+      "meshCount": [
+        1248,
+        1248
+      ],
+      "residentBytes": [
+        97773714,
+        97816962
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1016,
+        1016
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "f009",
+      "camera": {
+        "x": -112.70311858091668,
+        "y": 190.10957010150085,
+        "z": 14.867069398532225,
+        "heading": 0.559,
+        "speed": 4.033333333343167,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 0.8999999999999998,
+      "indices": [
+        4911219,
+        4823862
+      ],
+      "submittedChangePct": -1.779,
+      "changedLumaPixelsAt10": 29499,
+      "meshCount": [
+        1248,
+        1248
+      ],
+      "residentBytes": [
+        97773714,
+        97816962
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1016,
+        1016
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "f010",
+      "camera": {
+        "x": -112.37607340541098,
+        "y": 190.3141556121071,
+        "z": 14.853742088059322,
+        "heading": 0.559,
+        "speed": 5.116666666683654,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 0.9899999999999998,
+      "indices": [
+        4909470,
+        4822113
+      ],
+      "submittedChangePct": -1.779,
+      "changedLumaPixelsAt10": 29194,
+      "meshCount": [
+        1248,
+        1248
+      ],
+      "residentBytes": [
+        97773714,
+        97816962
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1016,
+        1016
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "f011",
+      "camera": {
+        "x": -111.95812674458136,
+        "y": 190.57560521422982,
+        "z": 14.837274204972934,
+        "heading": 0.559,
+        "speed": 5.399999999999977,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 1.0799999999999998,
+      "indices": [
+        5077083,
+        4989726
+      ],
+      "submittedChangePct": -1.721,
+      "changedLumaPixelsAt10": 23881,
+      "meshCount": [
+        1258,
+        1258
+      ],
+      "residentBytes": [
+        98031990,
+        98075238
+      ],
+      "skinnedWalkers": 2,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1026,
+        1026
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "f012",
+      "camera": {
+        "x": -111.53847273720123,
+        "y": 190.8381228595221,
+        "z": 14.810356595817062,
+        "heading": 0.559,
+        "speed": 5.399999999999977,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 1.17,
+      "indices": [
+        5070171,
+        4993707
+      ],
+      "submittedChangePct": -1.508,
+      "changedLumaPixelsAt10": 21347,
+      "meshCount": [
+        1258,
+        1258
+      ],
+      "residentBytes": [
+        98031990,
+        98075238
+      ],
+      "skinnedWalkers": 1,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1026,
+        1026
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "f013",
+      "camera": {
+        "x": -111.1188187298211,
+        "y": 191.10064050481435,
+        "z": 14.789127895101979,
+        "heading": 0.559,
+        "speed": 5.399999999999977,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 1.26,
+      "indices": [
+        5021643,
+        4945179
+      ],
+      "submittedChangePct": -1.523,
+      "changedLumaPixelsAt10": 22531,
+      "meshCount": [
+        1258,
+        1258
+      ],
+      "residentBytes": [
+        98031990,
+        98075238
+      ],
+      "skinnedWalkers": 1,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1026,
+        1026
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "f014",
+      "camera": {
+        "x": -110.69916472244097,
+        "y": 191.3631581501066,
+        "z": 14.767899194386892,
+        "heading": 0.559,
+        "speed": 5.399999999999977,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 1.35,
+      "indices": [
+        5024001,
+        4947537
+      ],
+      "submittedChangePct": -1.522,
+      "changedLumaPixelsAt10": 23527,
+      "meshCount": [
+        1258,
+        1258
+      ],
+      "residentBytes": [
+        98031990,
+        98075238
+      ],
+      "skinnedWalkers": 1,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1026,
+        1026
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "f015",
+      "camera": {
+        "x": -110.31766107936812,
+        "y": 191.60181055491776,
+        "z": 14.748600375554997,
+        "heading": 0.559,
+        "speed": 5.399999999999977,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 1.4400000000000002,
+      "indices": [
+        5014857,
+        4938393
+      ],
+      "submittedChangePct": -1.525,
+      "changedLumaPixelsAt10": 22518,
+      "meshCount": [
+        1258,
+        1258
+      ],
+      "residentBytes": [
+        98031990,
+        98075238
+      ],
+      "skinnedWalkers": 1,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1026,
+        1026
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "f016",
+      "camera": {
+        "x": -109.89800707198799,
+        "y": 191.86432820021002,
+        "z": 14.727371674839913,
+        "heading": 0.559,
+        "speed": 5.399999999999977,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 1.5300000000000002,
+      "indices": [
+        5011005,
+        4934541
+      ],
+      "submittedChangePct": -1.526,
+      "changedLumaPixelsAt10": 22721,
+      "meshCount": [
+        1258,
+        1258
+      ],
+      "residentBytes": [
+        98031990,
+        98075238
+      ],
+      "skinnedWalkers": 1,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1026,
+        1026
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    },
+    {
+      "view": "f017",
+      "camera": {
+        "x": -109.47835306460786,
+        "y": 192.1268458455023,
+        "z": 14.705956870705174,
+        "heading": 0.559,
+        "speed": 5.399999999999977,
+        "steer": 0,
+        "pitch": -0.03292466890690791,
+        "roll": -0.014592634542110228,
+        "distance": 0,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0,
+        "bodyRoll": 0,
+        "edge": false,
+        "yaw": 0.559,
+        "mode": "walk",
+        "parked": true,
+        "message": ""
+      },
+      "time": 1.6200000000000003,
+      "indices": [
+        4996563,
+        4920099
+      ],
+      "submittedChangePct": -1.53,
+      "changedLumaPixelsAt10": 22338,
+      "meshCount": [
+        1258,
+        1258
+      ],
+      "residentBytes": [
+        98031990,
+        98075238
+      ],
+      "skinnedWalkers": 1,
+      "loadedSectors": [
+        23,
+        23
+      ],
+      "residentTiles": [
+        1026,
+        1026
+      ],
+      "textures": [
+        120,
+        122
+      ],
+      "nonTileMeshDelta": 0,
+      "exceedsTwoExtraMeshes": false
+    }
+  ]
+}
