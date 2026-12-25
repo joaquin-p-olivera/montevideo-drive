@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es-UY">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buceo · Calle y Film · PR 330</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10181d;color:#f7f8f9;font:16px/1.4 system-ui,sans-serif}
+main{width:min(96vw,max(740px,calc((100svh - 228px)*16/9)));margin:18px auto}
+header,nav,section{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+h1{font-size:21px;font-weight:640;margin:0}
+small,footer{color:#a9bdc7;font-size:13px}
+select,button{border:1px solid #465c68;padding:9px 13px;border-radius:6px;background:#1b2c35;color:#f5f8fa;font:inherit;cursor:pointer}
+button:hover,button:focus-visible{background:#365364}
+figure{margin:14px 0;position:relative;aspect-ratio:16/9;cursor:ew-resize;touch-action:none;overflow:hidden;background:#1b2c35}
+img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#before{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+figure:after{content:'';position:absolute;top:0;bottom:0;left:var(--cut);width:2px;background:#94f3d7}
+b{position:absolute;top:12px;left:12px;padding:5px 10px;border-radius:4px;background:#0b1b23e8;font-size:13px}
+#right{left:auto;right:12px;color:#94f3d7}
+input{flex:1;min-width:64px;accent-color:#94f3d7;cursor:ew-resize}
+p{margin:.65em 0}
+a{color:#93dacf}
+@media(max-width:540px){h1{font-size:17px}select{width:100%}button{font-size:14px;padding:8px}nav{gap:5px}}
+</style>
+<main>
+<header><div><h1>Montevideo Drive · Buceo</h1><small>Calle y Film · PR 330 · 1920 × 1080 · WebGPU Ultra</small></div>
+<select aria-label="Escena">
+<option value="rivera">01 · Cruce con Rivera</option>
+<option value="verdi">02 · Verdi hacia Solano López</option>
+<option value="coast">03 · Costa por Juana Pereyra</option>
+<option value="rain">04 · Rivera tras la lluvia</option>
+<option value="night">05 · Noche en Rivera</option>
+</select></header>
+<figure style="--cut:50%">
+<img alt="Perfil Film" id="after" draggable="false">
+<img alt="Perfil Calle" id="before" draggable="false">
+<b id="left">Calle</b><b id="right">Film</b>
+</figure>
+<nav><button data-cut="100">Antes</button><input aria-label="Porcentaje de la captura anterior" type="range" value="50"><button data-cut="50">Mitad</button><button data-cut="0">Después</button></nav>
+<section><p id="detail"></p><a id="full" target="_blank" rel="noopener" download>Descargar el después</a></section>
+<footer><p>Arrastrá la línea o usá el control. Ambos lados usan la misma cámara, hora y carga de tránsito. La izquierda corresponde al perfil Calle del commit e22aa30. A la derecha se ve Film con los ocho ajustes activos.</p>
+<small>© Intendencia de Montevideo · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap y colaboradores</a> (ODbL) · Vidriera adaptada y reutilizada de <a href="https://www.mapillary.com/app/?pKey=1632134304603562">sirgabouy / Mapillary</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · Auto adaptado de <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Eric Chadwick / Darmstadt Graphics Group GmbH</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Texturas CC0 de Poly Haven · Cielo derivado de Blouberg Sunrise 2, Poly Haven, CC0 · <a href="https://www.mapillary.com/app/?pKey=948623405680440">Mapillary, 2016</a> y <a href="https://www.mapillary.com/app/?pKey=815500779350938">2019</a>, recortes de fachadas y materiales de Verdi (CC BY-SA 4.0) · Modelos adaptados de <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan">Cesium Man</a> y <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMilkTruck">Cesium Milk Truck</a> © Cesium, 2017 (CC BY 4.0)</small></footer></main>
+<script>
+const pick = document.querySelector('select');
+const range = document.querySelector('input');
+const frame = document.querySelector('figure');
+const asset = (side, key) => side + '/' + key + '.jpg';
+const tips = [
+  '12:00 · Compará las sombras al pie de las fachadas y el color del pavimento.',
+  '16:00 · Mirá la luz entre las hojas y el contraste bajo los balcones.',
+  '18:45 · Seguí la línea del horizonte y el perfil de los edificios.',
+  '16:00 · Compará los charcos y el reflejo de las ventanas en el asfalto.',
+  '21:30 · Revisá el detalle de las vidrieras y las luces del auto.'
+];
+function loadScene() {
+  for (const side of ['before', 'after']) document.getElementById(side).src = asset(side, pick.value);
+  document.querySelector('#detail').textContent = tips[pick.selectedIndex];
+  const full = document.querySelector('#full');
+  full.href = asset('after', pick.value);
+  full.download = 'Buceo-' + pick.value + '.jpg';
+}
+function split(value) {
+  range.value = value;
+  frame.style.setProperty('--cut', range.value + '%');
+  document.querySelector('#left').hidden = Number(range.value) < 18;
+  document.querySelector('#right').hidden = Number(range.value) > 82;
+}
+function drag(event) {
+  const rect = frame.getBoundingClientRect();
+  split(100 * (event.clientX - rect.left) / rect.width);
+}
+frame.onpointerdown = event => {
+  frame.setPointerCapture(event.pointerId);
+  drag(event);
+};
+frame.onpointermove = event => {
+  if (frame.hasPointerCapture(event.pointerId)) drag(event);
+};
+range.oninput = () => split(range.value);
+for (const button of document.querySelectorAll('button')) button.onclick = () => split(button.dataset.cut);
+pick.onchange = loadScene;
+loadScene();
+</script>
+</html>

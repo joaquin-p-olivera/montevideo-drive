@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 from shutil import copyfile
 
+from PIL import Image, ImageStat
+
 from block_review import capture, check_pair, encode
 from district_review import ROADS
 
@@ -44,7 +46,14 @@ def compare(root, stage, output):
                 raise ValueError(f'{side}/{name}: unexpected road reflection state')
             if not motion:
                 (output / side).mkdir(parents=True, exist_ok=True)
-                copyfile(path / f'{name}.jpg', output / side / f'{name}.jpg')
+                image = path / f'{name}.jpg'
+                with Image.open(image) as source:
+                    # Eight-bit display values, not scene illuminance.
+                    luma = source.convert('L')
+                    row[side]['meanLuma'] = round(ImageStat.Stat(luma).mean[0], 2)
+                    low = sum(luma.histogram()[:13])
+                    row[side]['lumaBelow13Percent'] = round(100 * low / (luma.width * luma.height), 3)
+                copyfile(image, output / side / f'{name}.jpg')
         results.append(row)
     if motion:
         for stem, sources in [('before', paths[:1]), ('after', paths[1:]), ('split', paths)]:
