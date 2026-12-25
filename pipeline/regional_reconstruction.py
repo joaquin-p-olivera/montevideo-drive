@@ -46,10 +46,10 @@ def validated(report, revision, tile, limit):
     return frames
 
 
-def references(frames, tile, terrain, token, model):
+def references(frames, tile, terrain, token, model, segment=None):
     """Only admit the identical calibrated RGB input used for triangulation."""
     result = {}
-    segment = vision.segmenter(model)
+    segment = segment or vision.segmenter(model)
     items = [dict(id=k, is_pano=False) for k in frames]
     for sample in survey.stream_images(items, token):
         require(not isinstance(sample, str), "Incomplete camera replay")
@@ -84,7 +84,7 @@ def capture(page, frames, enabled):
     return rendered
 
 
-def stage(work, tile, files, layers, walls, frames, photos, landmarks):
+def stage(work, tile, files, layers, walls, frames, photos, landmarks, diagnostics=None):
     edits, enabled, replacements, held = [], set(), {}, []
 
     def layer(name, glb, variant=None):
@@ -111,7 +111,15 @@ def stage(work, tile, files, layers, walls, frames, photos, landmarks):
     proposals = fit(walls, frames, photos)
     if proposals:
         original = tile["facadeLods"]["near"]
-        require(digest(facades(walls)[0]) == original["sha256"], "Cannot reproduce facade baseline")
+        regenerated = digest(facades(walls)[0])
+        if regenerated != original["sha256"]:
+            # The original file has already passed prepare(). Never replace it
+            # when this version of the exporter cannot reproduce it exactly.
+            require(diagnostics is not None, "Cannot reproduce facade baseline")
+            diagnostics.update(reason="facade-baseline-mismatch", expected=original["sha256"],
+                               actual=regenerated, walls=[edit["id"] for edit, _ in proposals])
+            logging.warning("Holding facade proposals for %s: %s", tile["id"], diagnostics)
+            return edits, enabled, replacements, held
         layers[:] = [r for r in layers if r["path"] != original["path"]]
         replacements = {e["id"]: wall for e, wall in proposals}
         unchanged = [w for w in walls if w["wallId"] not in replacements]
@@ -182,8 +190,9 @@ def run(args, *, photos=None):
                 layer["path"] = shell["path"]
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         work = Path(tmp)
+        diagnostics = {}
         edits, enabled, replacements, held = stage(work, tile, files, layers, walls, frames, photos,
-                                                   report["location"]["landmarks"])
+                                                   report["location"]["landmarks"], diagnostics)
         browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"),
                                      args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"])
         page = browser.new_page(viewport={"width": 800, "height": 500})
@@ -195,6 +204,8 @@ def run(args, *, photos=None):
                   origin=tile["origin"], integration=args.revision, survey=report["revision"],
                   attribution=report["attribution"], frames=list(frames), held=held,
                   decisions=decisions, accepted=accepted, shell=shell)
+    if diagnostics:
+        result["heldFacades"] = diagnostics
     if set(accepted) & replacements.keys():
         updated = [replacements[w["wallId"]] if w["wallId"] in accepted and w["wallId"] in replacements
                    else w for w in walls]

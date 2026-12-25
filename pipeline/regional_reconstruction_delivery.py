@@ -111,7 +111,7 @@ def summarize(folder, survey, rows):
     """Use paired observations, including tracks that later failed the stability screen."""
     decisions, classes, reasons = Counter(), Counter(), Counter()
     before, after, count = 0., 0., 0
-    frames, observations = 0, 0
+    frames, observations, held_facades = 0, 0, 0
     for row, output in zip(survey["results"], rows, strict=True):
         if row["status"] == "no-coverage":
             continue
@@ -120,6 +120,7 @@ def summarize(folder, survey, rows):
         report = verified(folder/key/"review/report.json", row["review"])
         require(source["sector"] == report["sector"] == key and source["revision"] == report["survey"]
                 and source["integration"] == report["integration"] == survey["integration"], "Mixed sources")
+        held_facades += len(report.get("heldFacades", {}).get("walls", []))
         frames += len(source["frames"])
         observations += source["location"]["observations"]
         for track in source["location"]["landmarks"]:
@@ -134,7 +135,7 @@ def summarize(folder, survey, rows):
             if edit["id"] in output.get("accepted", []):
                 classes[edit["kind"]] += 1
     require(frames, "Empty campaign")
-    return dict(frames=frames, observations=observations, tracks=sum(reasons.values()),
+    return dict(frames=frames, observations=observations, tracks=sum(reasons.values()), heldFacades=held_facades,
                 supportObservations=count, stability=reasons, decisions=decisions, applied=classes,
                 initialRmsPx=(before/count)**.5 if count else None, finalRmsPx=(after/count)**.5 if count else None)
 

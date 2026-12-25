@@ -269,10 +269,10 @@ jobs:
         with:
           run-id: ${{ inputs.resume_run }}
           name: regional-reconstruction-campaign
-          path: data/regional
+          path: data/prior
           github-token: ${{ github.token }}
       - name: Prepare the pinned CPU segmentation model
-        if: github.event_name == 'workflow_dispatch' && inputs.photo_limit != '0' && !(inputs.resume_run != '' && contains(inputs.pilot_sector, ','))
+        if: github.event_name == 'workflow_dispatch' && inputs.photo_limit != '0'
         run: |
           python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.8.0+cpu torchvision==0.23.0+cpu
           python -m pip install transformers==4.57.6 tokenizers==0.22.1
@@ -282,7 +282,7 @@ jobs:
             curl -fsSL --retry 3 "$base/$file" -o "data/model/$file"
           done
       - name: Load verified sectors in Babylon and compare calibrated street views
-        if: github.event_name == 'workflow_dispatch' && !(inputs.resume_run != '' && contains(inputs.pilot_sector, ','))
+        if: github.event_name == 'workflow_dispatch'
         env:
           SECTOR: ${{ inputs.pilot_sector }}
           REVISION: ${{ inputs.pilot_revision }}
@@ -292,9 +292,17 @@ jobs:
           export CHROMIUM_PATH
           CHROMIUM_PATH=$(command -v google-chrome)
           if [[ "$SECTOR" == *,* ]]; then
+            extra=()
+            if [[ -d data/prior ]]; then
+              if [[ "$FRAMES" == 0 ]]; then
+                mv data/prior data/regional
+                exit 0
+              fi
+              extra=(--checkpoint data/prior --checkpoint-revision "$(jq -er '.revision' data/prior/campaign.json)")
+            fi
             python pipeline/regional_reconstruction_campaign.py --root data/integration \
               --revision "$REVISION" --sectors "$SECTOR" --frames "$FRAMES" \
-              --model data/model --out data/regional
+              --model data/model --out data/regional "${extra[@]}"
             jq -r '"## Regional reconstruction", (.results[] | [.sector,.status,.frames,.tracks,.stable,.accepted] | @tsv)' data/regional/campaign.json >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
@@ -326,7 +334,7 @@ jobs:
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
-        if: always() && github.event_name == 'workflow_dispatch' && inputs.resume_run == '' && contains(inputs.pilot_sector, ',')
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.photo_limit != '0' && contains(inputs.pilot_sector, ',')
         with:
           name: regional-reconstruction-campaign
           path: data/regional/
