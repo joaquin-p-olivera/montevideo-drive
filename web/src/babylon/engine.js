@@ -21,6 +21,7 @@ import { frontFinish } from './fronts.js';
 import { carFinish } from './sedan.js';
 import {
   SceneInstrumentation,
+  TAARenderingPipeline,
   WebGPUEngine,
   Engine,
   Scene,
@@ -348,6 +349,19 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   const local = integral ? streetLight(scene, pilot) : null;
   const rain = enhanced ? rainfall(scene, roads, center, down, texture, pilot) : null;
   const paneStats = integral ? shopMirror(scene, pilot, materials.get('shop-glass'), () => planar) : null;
+  // Babylon requires TAA to precede every other camera pass. Evaluate
+  // this separately from the always-available spatial AA toggle. Avoid
+  // motion-vector varyings on the two-cascade WebGPU path.
+  const temporal =
+    settings.temporal && pilot?.film?.detail && engine.isWebGPU && engine.getCaps().texelFetch
+      ? new TAARenderingPipeline('Rivera temporal', scene, [camera], Constants.TEXTURETYPE_HALF_FLOAT)
+      : null;
+  if (temporal) {
+    temporal.samples = 8;
+    temporal.factor = 0.28;
+    temporal.disableOnCameraMove = true;
+    temporal.clampHistory = true;
+  }
   let wet = true,
     ao;
   if (enhanced) {
@@ -476,6 +490,17 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             localLightUpdates: local.updates,
             mirrorMeshes: wet && planar ? { ...pilot.mirrorStats } : null,
             bounceMs: pilot.bounceMs,
+            ...(pilot.showcase
+              ? {
+                  riveraQuality: {
+                    temporal: !!temporal,
+                    softSun: !!shadow.useContactHardeningShadow,
+                    aoSamples: ao.samples,
+                    asphaltSize: materials.get('road')?.albedoTexture?.getSize().width,
+                    probes: scene.textures.some((t) => t.name === 'Rivera street probes'),
+                  },
+                }
+              : {}),
             sunMaps: shadow.numCascades ?? 1,
             sunMapSize: pilot.shadowResolution ?? 2048,
             meshCount: scene.meshes.length,

@@ -177,7 +177,9 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     const night = lamps > 0.5;
     if (film?.detail) {
       // Limit sharpening of emissive edges and subpixel glints in rain.
-      post.sharpen.edgeAmount = 0.125 + day * (style.wet ? 0.04 : 0.084);
+      post.sharpen.edgeAmount = pilot.showcase
+        ? 0.087 + day * (style.wet ? 0.024 : 0.062)
+        : 0.125 + day * (style.wet ? 0.04 : 0.084);
     }
     const old = dark;
     dark = lamps > 0.001;

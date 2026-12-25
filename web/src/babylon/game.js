@@ -32,6 +32,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
   settings.webgl = webgl;
   settings.film = filmProfile(params);
   settings.showcase = params.get('rivera') === 'showcase';
+  settings.temporal = settings.showcase && params.get('temporal') === '1';
   settings.compactScans = params.get('scans') === '2k';
   settings.volume = settings.showcase || params.get('rivera') === 'volume';
   if (settings.volume) settings.singleBounce = params.get('indirect') === 'single';
