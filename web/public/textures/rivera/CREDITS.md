@@ -19,3 +19,11 @@ From the 1920 × 1080 frame, `tools/babylon/district-materials.sh` rectifies a p
 ## Rivera corner window
 
 The Volume profile also uses the top portion of the adjacent corner display from [sirgabouy's Mapillary frame 1632134304603562](https://www.mapillary.com/app/?pKey=1632134304603562), 21 March 2026. The perspective-corrected crop in `corner.jpg` and its projection are [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Run `sh tools/babylon/rivera-corner.sh path/to/1632134304603562.jpg` from web. The crop ends above the passerby. The lower shelves, room depth and light falloff are estimates. The other unsurveyed bays use a proxy from the middle display.
+
+## Mineral surface field
+
+`minerals.jpg` combines the Clay Plaster and Gravel Concrete CC0 scans
+credited in [the texture register](../CREDITS.md). Rebuild with
+`python tools/babylon/rivera_minerals.py` from the web directory with NumPy,
+SciPy and Pillow installed. Red stores relative tone. Green and blue store
+signed slopes around 0.5. The relief is inferred from the scans.
