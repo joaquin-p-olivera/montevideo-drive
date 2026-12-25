@@ -17,7 +17,7 @@ def rectangle(x, y, width, length):
 class StreetVisibility(TestCase):
     def setUp(self):
         self.wall = dict(wallId="a", buildingId="home", baseLocal=[252, 0, -5], right=[0, 0, -1],
-                         sizeM=[12, 3], appearanceSource="mapillary", confidence="higher", ranges={"near":[]})
+                         sizeM=[12, 3], appearanceSource="mapillary", confidence="higher", ranges={"near": [], "far": []})
         self.tile = dict(id="x0_y0", origin=[0, 0, 0], buildingIds=["home"], assets={"buildings":{"sha256":"pin"}})
         self.road = cKDTree([[260, 8], [260, 12], [260, 16]])
         self.empty = geo.STRtree([])
@@ -45,16 +45,16 @@ class StreetVisibility(TestCase):
         rows = ranked([other, self.wall], self.tile, self.road, self.empty)
         self.assertEqual(rows, ranked([self.wall, other], self.tile, self.road, self.empty))
         self.assertEqual(rows[0]["wall"], "a")
-        self.assertIsNone(measured_layer(self.tile, rows[1:], [other], None, None, 1024))
+        self.assertIsNone(measured_layer(self.tile, rows[1:], [other], None, None, 1024, far=None))
 
     def test_budget_never_publishes_partial_shell(self):
         rows = ranked([self.wall], self.tile, self.road, self.empty)
         with patch("regional_playable_streets.primitives", return_value={"home": rectangle(0, 0, 10, 10)}), \
              patch("regional_playable_streets.clip", side_effect=lambda tris, wall: tris[:1]), \
-             patch("regional_playable_streets.extract", return_value=[dict(wall="a")]):
-            self.assertIsNone(measured_layer(self.tile, rows, [self.wall], None, None, 20))
+             patch("regional_playable_streets.extract", return_value=[dict(wall="a", position="AAAAAA==", color="AAAAAA==")]):
+            self.assertIsNone(measured_layer(self.tile, rows, [self.wall], None, None, 20, far=None))
             self.assertEqual(rows[0]["hold"], "budget")
             self.assertNotIn("selected", rows[0])
-            result = measured_layer(self.tile, rows, [self.wall], None, None, 1024)
+            result = measured_layer(self.tile, rows, [self.wall], None, None, 1024, far=None)
             self.assertEqual(result["buildings"][0]["id"], "home")
             self.assertTrue(rows[0]["selected"])

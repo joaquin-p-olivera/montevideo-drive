@@ -4,8 +4,30 @@ function check(ok) {
   if (!ok) throw Error('Invalid reviewed corridor facades');
 }
 
+function raw(value) {
+  check(typeof value === 'string');
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(value);
+  const str = atob(value);
+  const bytes = new Uint8Array(str.length);
+  for (let i = 0; i < str.length; i++) bytes[i] = str.charCodeAt(i);
+  return bytes;
+}
+
+// The dictionary contains raw float32 or RGBA words. Every output word
+// costs at least one input byte, so expansion is bounded by four.
 function unpack(value) {
-  return Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
+  if (typeof value === 'string') return raw(value);
+  check(Array.isArray(value) && value.length === 2);
+  const palette = new Uint32Array(raw(value[0]).buffer);
+  check(palette.length > 0 && palette.length <= 65536);
+  const bytes = raw(value[1]);
+  const indices = palette.length <= 256 ? bytes : new Uint16Array(bytes.buffer);
+  const result = new Uint32Array(indices.length);
+  for (let i = 0; i < indices.length; i++) {
+    check(indices[i] < palette.length);
+    result[i] = palette[indices[i]];
+  }
+  return new Uint8Array(result.buffer);
 }
 
 async function verify(bytes, pin) {
@@ -28,7 +50,8 @@ export async function decodeReviewed(bytes, pin, catalog) {
 
 function decodeTiles(entries, pin, catalog) {
   const tiles = new Map();
-  const walls = new Set();
+  const walls = new Map();
+  let near = 0;
   for (const entry of entries) {
     const tile = catalog.tiles.find((t) => t.id === entry.id);
     check(
@@ -53,7 +76,14 @@ function decodeTiles(entries, pin, catalog) {
             part.roughness >= 0 &&
             part.roughness <= 1
         );
-        walls.add(part.wall);
+        const lod = part.lod ?? 'near';
+        check(typeof part.wall === 'string' && (lod === 'near' || lod === 'far'));
+        const prior = walls.get(part.wall);
+        if (prior) check(prior.owner === building.id && prior.lod === lod);
+        else {
+          walls.set(part.wall, { owner: building.id, lod });
+          if (lod === 'near') near++;
+        }
         return { ...part, position, color };
       });
       owners.set(building.id, { shell, parts });
@@ -61,7 +91,7 @@ function decodeTiles(entries, pin, catalog) {
     tiles.set(tile.id, owners);
   }
   check(walls.size);
-  return { tiles, count: walls.size, bytes: pin.bytes };
+  return { tiles, count: walls.size, near, bytes: pin.bytes };
 }
 
 async function readBytes(url, pin, signal, compressed = true) {
@@ -102,7 +132,7 @@ export async function streetIndex(url, pin, catalog) {
   check(
     index.kind === 'regional-street-facades' &&
       index.visualOnly === true &&
-      index.schemaVersion === 1 &&
+      [1, 2].includes(index.schemaVersion) &&
       index.catalog === catalog.revision
   );
   const ids = new Set(catalog.tiles.map((t) => t.id));
@@ -115,7 +145,9 @@ export async function streetIndex(url, pin, catalog) {
         row.bytes > 0 &&
         row.bytes <= 384 * 1024 &&
         Number.isSafeInteger(row.walls) &&
-        row.walls > 0
+        row.walls > 0 &&
+        (index.schemaVersion === 1 ||
+          (Number.isSafeInteger(row.near) && row.near >= 0 && row.near <= row.walls))
     );
     descriptors.set(row.id, row);
   }
@@ -132,7 +164,11 @@ export async function streetTile(url, task, signal) {
   );
   const entry = await verify(bytes, pin);
   const result = decodeTiles([entry], pin, { tiles: [task.tile] });
-  check(result.count === pin.walls && entry.buildings.length === pin.buildings);
+  check(
+    result.count === pin.walls &&
+      result.near === (pin.near ?? pin.walls) &&
+      entry.buildings.length === pin.buildings
+  );
   return result.tiles.get(task.tile.id);
 }
 
@@ -165,31 +201,78 @@ export function reviewedBuilding(node, detail, origin) {
   const backing = new Geo.Part(shell, node.material);
   backing.castShadow = backing.receiveShadow = true;
   group.add(backing);
-  for (const part of detail.parts) {
-    const geometry = new Geo.Streams();
-    geometry.setAttribute('position', new Geo.Attribute(part.position, 3));
-    geometry.setAttribute(
-      'color',
-      new Geo.Attribute(
-        Float32Array.from(part.color, (x) => x / 255),
-        4
-      )
-    );
-    const indices = [];
-    for (let i = 0; i < part.position.length / 3; i += 4) indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
-    const mesh = new Geo.Part(
-      geometry,
-      new Geo.Finish({
-        side: Geo.doubleSide,
-        roughness: part.roughness,
-        metalness: part.material === 'metal' ? 0.9 : 0,
-      })
-    );
-    mesh.name = part.wall + '/' + part.material;
-    mesh.castShadow = mesh.receiveShadow = true;
-    group.add(mesh);
+  for (const part of detail.parts) group.add(surface(part, part.wall + '/' + part.material));
+  return group;
+}
+
+function surface(part, name) {
+  const geometry = new Geo.Streams();
+  geometry.setAttribute('position', new Geo.Attribute(part.position, 3));
+  geometry.setAttribute(
+    'color',
+    new Geo.Attribute(
+      Float32Array.from(part.color, (x) => x / 255),
+      4
+    )
+  );
+  const indices = [];
+  for (let i = 0; i < part.position.length / 3; i += 4) indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const mesh = new Geo.Part(
+    geometry,
+    new Geo.Finish({
+      side: Geo.doubleSide,
+      roughness: part.roughness,
+      metalness: part.material === 'metal' ? 0.9 : 0,
+    })
+  );
+  mesh.name = name;
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
+// Street packages are only active for fully resident tiles. Batch all
+// eligible owners after excluding the separately reviewed buildings.
+export function streetBatch(entries, origin) {
+  const group = new Geo.Assembly();
+  group.position.copy(origin);
+  if (!entries.size) return group;
+  const finishes = new Map();
+  let length = 0;
+  for (const entry of entries.values()) {
+    length += entry.shell.length;
+    for (const part of entry.parts) {
+      const key = part.material + '/' + part.roughness;
+      if (!finishes.has(key)) finishes.set(key, []);
+      finishes.get(key).push(part);
+    }
+  }
+  const positions = new Float32Array(length);
+  const info = new Uint16Array((length / 3) * 4);
+  let offset = 0;
+  for (const [node, entry] of entries) {
+    positions.set(entry.shell, offset);
+    const value = node.geometry.attributes.aInfo.array.subarray(0, 4);
+    for (let i = offset; i < offset + entry.shell.length; i += 3) info.set(value, (i / 3) * 4);
+    offset += entry.shell.length;
+  }
+  const shell = new Geo.Streams().setAttribute('position', new Geo.Attribute(positions, 3));
+  shell.setAttribute('aInfo', new Geo.Attribute(info, 4));
+  shell.computeVertexNormals();
+  const backing = new Geo.Part(shell, entries.keys().next().value.material);
+  backing.castShadow = backing.receiveShadow = true;
+  group.add(backing);
+  for (const [key, parts] of finishes) {
+    const position = new Float32Array(parts.reduce((sum, part) => sum + part.position.length, 0));
+    const color = new Uint8Array((position.length / 3) * 4);
+    let start = 0;
+    for (const part of parts) {
+      position.set(part.position, start);
+      color.set(part.color, (start / 3) * 4);
+      start += part.position.length;
+    }
+    group.add(surface({ ...parts[0], position, color }, 'streets/' + key));
   }
   return group;
 }
