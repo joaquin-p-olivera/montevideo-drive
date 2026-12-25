@@ -49,3 +49,39 @@ export function cargoHardware() {
   }
   return triangles(p, indices, c);
 }
+
+// A shared centre per pad avoids collapsed triangles. Small tyre contacts
+// only need eight perimeter samples, including the four rounded corners.
+export function streetContact([a, b]) {
+  const positions = [],
+    normals = [],
+    colors = [],
+    indices = [];
+  function vertex(x, z, alpha) {
+    positions.push(x, 0.034, z);
+    normals.push(0, 1, 0);
+    colors.push(0.01, 0.01, 0.01, alpha);
+  }
+  const round = (x) => Math.sign(x) * Math.sqrt(Math.abs(x));
+  function pad(x, z, length, width, opacity, steps) {
+    const center = positions.length / 3;
+    vertex(x, z, 0.84 * opacity);
+    for (const scale of [0.74, 1]) {
+      for (let i = 0; i < steps; i++) {
+        const angle = (2 * Math.PI * i) / steps;
+        const k = positions.length / 3;
+        const next = i === steps - 1 ? k - i : k + 1;
+        vertex(
+          x + length * scale * round(Math.cos(angle)),
+          z + width * scale * round(Math.sin(angle)),
+          scale < 1 ? 0.68 * opacity : 0
+        );
+        if (scale < 1) indices.push(center, next, k);
+        else indices.push(k - steps, next, k, k - steps, next - steps, next);
+      }
+    }
+  }
+  pad(0, 0, 2.43, 1.07, 1, 24);
+  for (const x of [-a, a]) for (const z of [-b, b]) pad(x, z, 0.35, 0.255, 0.76, 8);
+  return { positions, normals, colors, indices };
+}

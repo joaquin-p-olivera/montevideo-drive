@@ -1,4 +1,4 @@
-import { streetBodies, cargoHardware } from './street-fleet.js';
+import { streetBodies, cargoHardware, streetContact } from './street-fleet.js';
 import { districtCast } from './district-cast.js';
 import { FleetFinish } from './fleet-finish.js';
 import { preparePlates } from '../car-finishes.js';
@@ -209,7 +209,7 @@ function geometry(parts, finish) {
 }
 
 // Soft contact under the chassis. Offset in the vehicle's tilted frame.
-function contact(axles) {
+function contact() {
   const data = new VertexData();
   const positions = [],
     normals = [],
@@ -238,10 +238,6 @@ function contact(axles) {
     }
   }
   pad(0, 0, 2.43, 1.07, 1);
-  if (axles) {
-    const [a, b] = axles;
-    for (const x of [-a, a]) for (const z of [-b, b]) pad(x, z, 0.35, 0.255, 0.76);
-  }
   Object.assign(data, { positions, normals, colors, indices });
   return data;
 }
@@ -393,8 +389,9 @@ export async function createActors(
   const shadow = contact();
   let districtSedans = 0,
     districtVans = 0;
+  const nearby = { suv: 0, hatch: 0 };
   for (const [type, group] of traffic.fleets) {
-    const contactMesh = street ? contact(group.axles) : shadow;
+    const contactMesh = street ? Object.assign(new VertexData(), streetContact(group.axles)) : shadow;
     const stationary = sim.parked?.groups.get(type).fleet;
 
     for (const [lod, { parts, body: paint }] of group.batches.entries()) {
@@ -412,6 +409,7 @@ export async function createActors(
       );
       uploads.push((player) => {
         const n = colors(player);
+        if (street && lod === 2 && Object.hasOwn(nearby, type)) nearby[type] = n + (parked?.count ?? 0);
         if (cast && type === 'sedan' && lod === 2) districtSedans = n + (parked?.count ?? 0);
         if (cast && type === 'van' && lod === 0) districtVans = n + (parked?.count ?? 0);
         if (distant) far += n;
@@ -488,6 +486,7 @@ export async function createActors(
             districtVans,
           }
         : {}),
+      ...(street ? { nearbyBodies: { ...nearby } } : {}),
       parked: sim.parked?.bodies.length ?? 0,
       visibleParked,
     }),

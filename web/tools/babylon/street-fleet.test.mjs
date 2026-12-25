@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
-import { streetBodies, cargoHardware } from '../../src/babylon/street-fleet.js';
+import { streetBodies, cargoHardware, streetContact } from '../../src/babylon/street-fleet.js';
 test('street hatch and SUV preserve close detail within the traffic budget', async () => {
   const models = { hatch: { axles: [1, 0.77] }, suv: { axles: [1.15, 0.88] } };
   let calls = 0;
@@ -53,4 +53,25 @@ test('missing Street bodies leave the game playable and invalidate the paired re
   assert.deepEqual(base, { axles: [1, 0.77] });
   assert.equal(await streetBodies({ suv: ready }, reject), false);
   assert.equal(await streetBodies({ suv: ready, hatch: { detail: {} } }, reject), true);
+});
+
+test('all five contact pads have positive area and fade to zero at their edges', () => {
+  const { positions: p, colors, indices } = streetContact([1.3, 0.8]);
+  assert.equal(indices.length / 3, 168);
+  assert.equal(colors.length, (4 * p.length) / 3);
+  for (let k = 0; k < indices.length; k += 3) {
+    const [a, b, c] = indices.slice(k, k + 3).map((i) => 3 * i);
+    assert.ok((p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2]) > 0);
+  }
+  const centers = [];
+  for (let i = 0; i < colors.length; i += 4)
+    if (colors[i + 3] > 0.6 && colors[i + 3] !== 0.68) centers.push([p[(i * 3) / 4], p[(i * 3) / 4 + 2]]);
+  assert.deepEqual(centers, [
+    [0, 0],
+    [-1.3, -0.8],
+    [-1.3, 0.8],
+    [1.3, -0.8],
+    [1.3, 0.8],
+  ]);
+  assert.equal(colors.filter((v, i) => i % 4 === 3 && v === 0).length, 56);
 });
