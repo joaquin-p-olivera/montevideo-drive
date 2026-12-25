@@ -90,3 +90,22 @@ test('cabin shells clear the lowest roof and stay between the door panels', () =
     }
   }
 });
+
+import { headlightGain } from '../../src/babylon/dipped.js';
+test('a close facade attenuates only beams aimed into the occupied cells', () => {
+  const grid = {
+    nx: 32,
+    ny: 32,
+    w: 32,
+    h: 32,
+    cell: 1,
+    roofTop: new Float32Array(1024),
+    height: new Float32Array(1024),
+  };
+  const gain = (angle) => headlightGain(grid, 0, 0, angle);
+  assert.equal(gain(0), 1);
+  for (let row = 0; row < 32; row++) grid.roofTop.fill(5, row * 32 + 18, row * 32 + 20);
+  assert.ok(gain(0) < 0.3 && gain(0) > 0);
+  assert.equal(gain(Math.PI), 1);
+  assert.equal(gain(Math.PI / 2), 1);
+});
