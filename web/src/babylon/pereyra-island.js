@@ -1,22 +1,14 @@
+import { railStart } from './pereyra-paint.js';
 import { triangles } from './surface-data.js';
 
+import { outline, center, posts } from './pereyra-footprint.js';
+
 // The exported median covers only a short piece of the south splitter.
-// Use the full IM orthophoto outline in this render layer. Leave the
-// physical surface and the traffic graph with their respective owners.
 export function isSplitter(ring) {
   return ring.some(([x, y]) => Math.hypot(x + 217.69, y + 187.42) < 0.15);
 }
 
 export function pereyraIsland(ground, add) {
-  // Counterclockwise, from the tapered tip towards the seaward edge.
-  const outline = [
-    [-223.06, -194.16],
-    [-212.94, -184.96],
-    [-215.65, -183.85],
-    [-218.93, -181.63],
-    [-220.08, -186.46],
-  ];
-  const center = [-218, -186.5];
   const turf = [],
     rim = [],
     colors = [],
@@ -51,4 +43,59 @@ export function pereyraIsland(ground, add) {
   }
   add('verge', triangles(turf, faces), undefined, { r: 0.52, g: 0.64, b: 0.36 }, null, 0, 2.4);
   add('curb', triangles(rim, blocks, colors), undefined, undefined, null, 0, 1.8);
+}
+
+// Shallow, traversable stone ribs. Sample each corner independently on
+// the slope instead of extending the level lawn into the approach.
+export function approachDetails(ground, add) {
+  const pos = [],
+    indices = [],
+    colors = [];
+  function ring(x, y, dx, dy, w, l, rise, tone, onRoad) {
+    const first = pos.length / 3;
+    for (const [a, b] of [
+      [-l, -w],
+      [l, -w],
+      [l, w],
+      [-l, w],
+    ]) {
+      const u = x + a * dx - b * dy,
+        v = y + a * dy + b * dx;
+      const h = onRoad ? ground.roadAt(u, v) : ground.heightAt(x, y);
+      pos.push(u, h + rise, -v);
+      colors.push(tone, tone * 0.96, tone * 0.86);
+    }
+    return first;
+  }
+  function band(k) {
+    for (let i = 0; i < 4; i++) {
+      const a = k + i,
+        b = k + ((i + 1) % 4);
+      indices.push(a, b, a + 4, b, b + 4, a + 4);
+    }
+  }
+  function cap(k) {
+    indices.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  }
+  const [x, y] = railStart;
+  const dx = outline[0][0] - x,
+    dy = outline[0][1] - y,
+    length = Math.hypot(dx, dy);
+  const count = Math.round(length / 0.31);
+  for (let i = 0; i < count; i++) {
+    const t = (i + 0.5) / count;
+    const layer = (l, w, r, tone) =>
+      ring(x + t * dx, y + t * dy, dx / length, dy / length, w, l, r, tone, true);
+    band(layer(0.15, 0.215, -0.018, 0.19));
+    band(layer(0.14, 0.205, 0.018, 0.75));
+    cap(layer(0.088, 0.163, 0.047, 1.04 + (i % 3) * 0.1));
+  }
+  for (const post of posts) {
+    const layer = (w, h, tone) =>
+      ring(post.x, post.y, Math.cos(post.heading), Math.sin(post.heading), w, w, h, tone, false);
+    band(layer(post.width, -0.14, 0.82));
+    band(layer(post.width, 0.56, 2.5));
+    cap(layer(0.085, 0.63, 2.7));
+  }
+  add('curb', triangles(pos, indices, colors), undefined, undefined, null, 0, 1.8);
 }

@@ -52,9 +52,12 @@ export class AtmosphericSky extends CityMaterial {
         let sunlight: vec3f =mix(vec3f(1.,.89,.71),vec3f(1.,.40,.096),sunset);
         let field: vec3f =albedoTexture.rgb;
         let opacity: f32 =smoothstep(.245,.94,field.r+.41*overcast)*smoothstep(.003,.12,altitude);
-        let selfShade: f32 =.87-.40*field.g-.18*overcast;
-        let rim: f32 =field.b*(.21+.53*max(0.,cosine))*sunlit;
-        let vapour: vec3f =mix(nightSky*1.29,vec3f(.87,.93,1.)*selfShade,day)+sunlight*(rim+.42*sunset);
+        // A longer optical path blends the low cloud base into the horizon.
+        let aerial: f32 =exp(-altitude*6.7);
+        let selfShade: f32 =.90-.31*field.g-.23*overcast;
+        let shadowBlue: vec3f =mix(vec3f(1.),vec3f(.81,.89,1.),field.g);
+        let rim: f32 =field.b*(.08+.62*max(0.,cosine)*max(0.,cosine))*sunlit;
+        let vapour: vec3f =mix(nightSky*1.29,vec3f(.98,.98,1.)*shadowBlue*selfShade,day)+sunlight*(rim+.42*sunset);
         let clear: vec3f =atmosphere+sunlight*(disc+haze);
         ${
           this.coastal
@@ -67,9 +70,9 @@ export class AtmosphericSky extends CityMaterial {
         let dome: vec3f =clear*(vec3f(1.)-high*day*vec3f(.39,.23,.08))+mist;
         let silver: vec3f =sunlight*forward*(.08+.56*field.b);
         let cloud: vec3f =vapour*(1.-.24*field.g*day)+silver;
-        surfaceAlbedo=mix(dome,cloud,smoothstep(.03,.98,opacity)*.96);
+        surfaceAlbedo=mix(dome,cloud,smoothstep(.03,.98,opacity)*(.96-.58*aerial));
         `
-            : 'surfaceAlbedo=mix(clear,vapour,opacity*.955);'
+            : 'surfaceAlbedo=mix(clear,vapour,opacity*(.96-.58*aerial));'
         }
       }`,
     };

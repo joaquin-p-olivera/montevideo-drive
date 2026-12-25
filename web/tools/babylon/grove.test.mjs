@@ -78,6 +78,10 @@ test('Wind bends near leaves and palm tips while stems, origins and LOD ownershi
     const mesh = g.mesh;
     const count = g.select(-116, 188, 204);
     assert.equal(mesh.isEnabled(), count > 0);
+    const update = mesh.thinInstanceBufferUpdated;
+    mesh.thinInstanceBufferUpdated = () => assert.fail('Repeated selection uploaded unchanged instances');
+    assert.equal(g.select(-116, 188, 204), count);
+    mesh.thinInstanceBufferUpdated = update;
     const vertex = () => mesh.getVerticesData('position').slice();
     g.sway(0.1);
     const before = vertex();

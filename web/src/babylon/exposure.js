@@ -1,3 +1,4 @@
+import { pereyraNetwork } from '../pereyra-network.mjs';
 import { mineralWash } from './mineral.js';
 import { CityMaterial } from './city-material.js';
 import { RawTexture, Texture, Constants } from '@babylonjs/core';
@@ -15,7 +16,7 @@ export function streetMask(city, ground, props, parts) {
   const contacts = contactField(city, props);
   stampContacts(contacts, ground, parts, props.stops);
   const { width: w, height: h, data } = contacts;
-  const { width, height, data: wear } = roadField(city.size, props.network);
+  const { width, height, data: wear } = roadField(city.size, pereyraNetwork(props.network));
   const bytes = new Uint8Array(width * height * 2);
   for (let y = 0, i = 0; y < height; y++) {
     const row = Math.floor(((y + 0.5) * h) / height) * w;
@@ -121,14 +122,26 @@ class Exposure extends CityMaterial {
     ].includes(this._material.name);
     const wall = wallKinds.has(this._material.name) || this._material.name.startsWith('panel-');
     const road = ['road', 'road_concrete'].includes(this._material.name);
-    const grain = masonry
+    // Reuse the packed wear field inside the reflectivity function.
+    // The road pass below applies the directional tire mask separately.
+    const grain = road
       ? {
           CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: `
+        #ifdef REFLECTIVITY
+        let abrasion: f32 =clamp(1.-surfaceMetallicOrReflectivityColorMap.a,0.,1.);
+        let dryStone: f32 =smoothstep(.52,.76,metallicRoughness.g);
+        metallicRoughness.g=clamp(metallicRoughness.g+dryStone*(.24*abrasion-.125),.045,1.);
+        #endif
+      `,
+        }
+      : masonry
+        ? {
+            CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: `
         let poreLuma: f32 =dot(surfaceAlbedo,vec3f(.2126,.7152,.0722));
         metallicRoughness.g=clamp(metallicRoughness.g+.105-.25*poreLuma,.54,.98);
       `,
-        }
-      : {};
+          }
+        : {};
     return {
       ...grain,
       CUSTOM_FRAGMENT_DEFINITIONS: `
@@ -148,8 +161,8 @@ class Exposure extends CityMaterial {
  let cover: f32 =mix(lower,obstruction.b,smoothstep(8.,24.,elevation))*(1.-smoothstep(24.,54.,elevation));
  let footprint: vec2f =${wall ? 'vec2f(0.)' : 'textureSampleLevel(roadContact,roadContactSampler,vec2f(urbanUV.x,1.-urbanUV.y),0.).rg'};
  let localFade: f32 =1.-smoothstep(38.,95.,length(scene.vEyePosition.xyz-fragmentInputs.vPositionW));
- let contact: f32 =footprint.r*localFade*(1.-urbanGrid.z);
- let tracks: f32 =footprint.g*localFade*urbanGrid.w;
+ let contact: f32 =footprint.r*(.38+.62*localFade)*(1.-urbanGrid.z);
+ let tracks: f32 =footprint.g*(.37+.63*localFade)*urbanGrid.w;
  let grit: f32 =sin(localMetres.x*1.2+sin(localMetres.y*.35))*sin(localMetres.y*1.7);
  // Sparse cutbacks and oily deposits. Vary size and orientation by
  // block, with a broken bitumen seam. These are visual wear, not GIS.
@@ -165,13 +178,15 @@ class Exposure extends CityMaterial {
   let along: f32 =dot(offset,axis);
   let across: f32 =dot(offset,vec2f(-axis.y,axis.x));
   let seam: f32 =max(abs(along)-.52-.92*salt.y,abs(across)-.34-.45*salt.x)+.027*grit+.018*sin(17.*along+13.*across);
-  let repair: f32 =(1.-smoothstep(-.04,.04,seam))*(.31+.055*grit)+.21*(1.-smoothstep(.01,.072,abs(seam)));
+  let bitumen: f32 =1.-smoothstep(.009,.068,abs(seam));
+  let fillAge: f32 =.20+.28*salt.x+.08*grit;
+  let repair: f32 =(1.-smoothstep(-.035,.035,seam))*fillAge+.30*bitumen;
   let stain: f32 =.19*(1.-smoothstep(.02,.69,dot(offset,offset)+.12*grit));
-  deposit=localFade*select(stain,repair,salt.z>.76);
+  deposit=localFade*select(stain,repair,salt.z>.65);
  }`
      : ''
  }
- var grime: f32 =1.-deposit-contact*(.43+.08*grit)-tracks*(.24+.055*grit);
+ var grime: f32 =1.-deposit-contact*(.43+.08*grit)-tracks*(.32+.075*grit);
  // Ground-relative capillary darkening and runoff in metres. Discard
  // horizontal caps and distant detail to keep the pattern stable in motion.
  ${
@@ -236,7 +251,7 @@ class Exposure extends CityMaterial {
  #ifdef REFLECTIVITY
  let asphaltFilm: f32 =surfaceMetallicOrReflectivityColorMap.a;
  grime*=asphaltFilm;
- finalDiffuse*=vec3f(.936,.992,1.074);
+ finalDiffuse*=mix(vec3f(.952,.979,1.012),vec3f(.83,.90,.98),deposit);
  #endif
  `
      : ''
@@ -315,7 +330,7 @@ class Exposure extends CityMaterial {
  `
      : ''
  }
- finalRadianceScaled*=(1.-.24*cover)*(1.-.39*contact+.14*tracks);
+ finalRadianceScaled*=(1.-.24*cover)*(1.-.39*contact+.26*tracks);
  #endif
 }
  `,

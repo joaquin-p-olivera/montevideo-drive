@@ -230,7 +230,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       post.bloomWeight = 0.118 + 0.039 * dusk;
     }
     light.direction.set(...sun.direction);
-    centerSun(light, pilot.rig.focus, pilot.shadowResolution);
+    centerSun(light, pilot.rig.shadowFocus, pilot.shadowResolution);
     light.intensity = sun.sun * (1 + 0.085 * day);
     shadow.setDarkness(0.065 + 0.09 * (1 - day) + (storm ? 0.16 : cloudy ? 0.53 : 0));
     light.diffuse.set(
@@ -239,9 +239,9 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       1 - 0.128 * day - 0.45 * dusk - 0.24 * oblique
     );
     // A cooler hemisphere counterbalances the warm HDR ground.
-    fill.intensity = 0.3 + (cloudy ? 1.05 : storm ? 0.53 : 0.42) * day;
+    fill.intensity = 0.3 + (cloudy ? 1.05 : storm ? 0.53 : 0.32) * day;
     fill.diffuse.set(0.64 + 0.12 * day, 0.76 + 0.13 * day, 1);
-    fill.groundColor.set(0.18 + 0.37 * day, 0.23 + 0.21 * day, 0.34 + 0.016 * day);
+    fill.groundColor.set(0.18 + 0.43 * day, 0.23 + 0.25 * day, 0.34 + 0.04 * day);
     lamp.emissiveColor.set(3.3 * lamps, 2.65 * lamps, 1.84 * lamps);
     beam.intensity = 56 * lamps;
     if (pilot.streetStudy && !cloudy && !storm) {

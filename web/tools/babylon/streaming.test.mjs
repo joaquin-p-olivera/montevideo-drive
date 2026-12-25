@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Mesh, NullEngine, Scene, StandardMaterial, Vector3, VertexBuffer } from '@babylonjs/core';
-import { streaming } from '../../src/babylon/streaming.js';
+import { streaming, sunlightRange } from '../../src/babylon/streaming.js';
 
 test('the residency window preloads, evicts, and restores WebGPU geometry with shared materials', (t) => {
   const engine = new NullEngine(),
@@ -65,4 +65,13 @@ test('the residency window preloads, evicts, and restores WebGPU geometry with s
   assert.ok(scene.getMeshByName('sea').isEnabled());
   select(360);
   assert.equal(scene.getMeshByName('sea'), null);
+});
+
+test('only higher profiles extend structural shadows from the ground to the drone', () => {
+  assert.deepEqual(sunlightRange(0, 80), sunlightRange(0, 0));
+  const street = sunlightRange(2, 0);
+  const overhead = sunlightRange(2, 25);
+  assert.ok(street.reach > 52);
+  assert.ok(overhead.width > street.width);
+  assert.ok(overhead.reach > street.reach && overhead.reach < 105);
 });
