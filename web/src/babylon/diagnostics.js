@@ -87,6 +87,9 @@ export function snapshot(sim, settings) {
     ...(settings.volume
       ? {
           sunMaps: state.sunMaps,
+          shadowPasses: state.shadowPasses,
+          baseRange: settings.baseRange,
+          fullCasters: settings.fullCasters,
           sunMapSize: state.sunMapSize,
           bounceMs: state.bounceMs,
           nearbyBodies: { ...state.nearbyBodies },

@@ -63,6 +63,7 @@ export async function driveReview(
           samples.push({
             tick,
             indices: state.indices,
+            shadowPasses: state.shadowPasses,
             activeTiles: state.activeTiles,
             nearbyBodies: state.nearbyBodies,
             sedans: state.districtSedans,
