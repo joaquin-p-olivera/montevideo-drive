@@ -65,6 +65,26 @@ the simulation. The motion samples are eight simulation ticks apart at
 both passes and then a synchronized split. Use the sustained driving test
 below to evaluate frame pacing on hardware.
 
+### Reading the results
+
+Start with the [720p turn](architecture/compare.mp4). At driving distance
+the changes are subtle. Compare the [original](architecture/before/terraces.jpg)
+and [new](architecture/after/terraces.jpg) deck shadows and the
+[mural windows](architecture/after/mural.jpg) from the sidewalk. The warmer
+corner still stands apart from the adjacent tower. The night shop view
+changes less than the upper windows.
+
+The [capture audit](architecture/audit.json) records the camera, simulation
+tick, checksums, quality and renderer counters for each pair. In this run
+the 16 active architectural layers represented 19,914 triangles. The
+median relative increase in scene active indices across the 18 driving
+pairs was 2.25%. This counter cannot predict frame time. Initial GLB setup
+took 117 ms on this local server, excluding asynchronous texture completion.
+Six additional texture objects were reported. The new maps cover 7,382,016
+base pixels, approximately 37.55 MiB assuming RGBA8 with full mip chains.
+The district supplied both brick and plaster. These are estimates for the
+facade maps alone, excluding shared uploads, geometry and render targets.
+
 ## Lighting, reflections and sampling
 
 Use `play.html?rivera=showcase&quality=ultra&vehicle=gt&fps=30&hour=16&temporal=1` on WebGPU.

@@ -1,0 +1,1491 @@
+{
+  "renderer": "Chromium WebGPU / SwiftShader",
+  "captureHz": 7.5,
+  "cars": 100,
+  "people": 200,
+  "images": [
+    1920,
+    1080
+  ],
+  "video": [
+    1280,
+    720
+  ],
+  "stills": [
+    {
+      "name": "drive",
+      "tick": 108,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          3.768846602138325,
+          2.9630068831529854,
+          -0.4433754804729233
+        ],
+        "aim": [
+          14.694316662235437,
+          0.7381616441666079,
+          -7.071854003399324
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        9428136,
+        9632856
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        1.825,
+        1.724,
+        1.699
+      ],
+      "sha256": {
+        "before": "7ab691ceb2b7ae4ac944118f3c4c0b9d43428a10ff624ec57fd140544c5f5e4f",
+        "after": "40b2bc03c10f49e72890c484488cb302ccdc40b112b7889cdef8a7880bc75a74"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1391,
+        1408
+      ]
+    },
+    {
+      "name": "tower",
+      "tick": 108,
+      "hour": 16,
+      "weather": "clear",
+      "camera": [
+        -87,
+        202,
+        17.4,
+        -93,
+        232,
+        33
+      ],
+      "activeIndices": [
+        10419672,
+        10671834
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        7.397,
+        7.153,
+        7.108
+      ],
+      "sha256": {
+        "before": "11b54174daa0cbc8d4eb0d7ec85d739ec8bdac89cb0d055831267ba283a3363d",
+        "after": "fc523408db3f86a810de9044e89aa24066f75404e7be9ef7aac9daa04283c577"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1402,
+        1419
+      ]
+    },
+    {
+      "name": "terraces",
+      "tick": 108,
+      "hour": 16,
+      "weather": "clear",
+      "camera": [
+        -94,
+        211,
+        28,
+        -91,
+        231,
+        32
+      ],
+      "activeIndices": [
+        7386738,
+        7566858
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        17.183,
+        16.647,
+        15.131
+      ],
+      "sha256": {
+        "before": "d0195918e3c86b7f6da77620aace9c998bdf7cfb7046cf791164a758d55aad73",
+        "after": "342e4b887b45d5275f71ce2a6367ee9e840fe5cc5a403568b9fbaeaad71fb72c"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1403,
+        1420
+      ]
+    },
+    {
+      "name": "mural",
+      "tick": 108,
+      "hour": 16,
+      "weather": "clear",
+      "camera": [
+        -123.4,
+        178,
+        17.2,
+        -118.8,
+        170.2,
+        19.3
+      ],
+      "activeIndices": [
+        8449209,
+        8606823
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        18.787,
+        17.807,
+        17.065
+      ],
+      "sha256": {
+        "before": "f16d0515d7c4bdf2aea741e6187d1e9faf0a24375fd15505a1ec43a81d4a65fb",
+        "after": "bd2d43a92fc24878fcf4d2baf0f9a8e710ae75c1fe08274d955da60de2322e99"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1402,
+        1419
+      ]
+    },
+    {
+      "name": "shops",
+      "tick": 108,
+      "hour": 16,
+      "weather": "clear",
+      "camera": [
+        -116.2,
+        186.75,
+        16.8,
+        -106.5,
+        179.7,
+        17.32
+      ],
+      "activeIndices": [
+        10288320,
+        10517976
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        6.27,
+        5.808,
+        5.981
+      ],
+      "sha256": {
+        "before": "f92140d04e3b2f45fe30e88d7cd37db624d6fae9b60ac9448d5a1c77ef8c2c16",
+        "after": "8ac1eadcc5253a86aed31759ed70be5f06dcd991446ba8c2af1b30e412ec1592"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1402,
+        1419
+      ]
+    },
+    {
+      "name": "grido",
+      "tick": 108,
+      "hour": 16,
+      "weather": "clear",
+      "camera": [
+        -114,
+        179.8,
+        16.89,
+        -111.41,
+        175.81,
+        16.55
+      ],
+      "activeIndices": [
+        10171629,
+        10401285
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        7.561,
+        6.774,
+        5.807
+      ],
+      "sha256": {
+        "before": "5856bffdd9c07c66254ee2ce74d2bb8b88320cf1f8ed04c54f96f10102c83797",
+        "after": "0f3f7818329636f7a53339cc373c4162478540a89bdf953188ee12791506c5bd"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1404,
+        1421
+      ]
+    },
+    {
+      "name": "night",
+      "tick": 108,
+      "hour": 21.5,
+      "weather": "clear",
+      "camera": [
+        -116.2,
+        186.75,
+        16.8,
+        -106.5,
+        179.7,
+        17.32
+      ],
+      "activeIndices": [
+        10279536,
+        10509192
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        4.135,
+        3.731,
+        3.304
+      ],
+      "sha256": {
+        "before": "50fd041b3bc852d2c505854d16f3e9220e44c917f216c75018f391868774527c",
+        "after": "0d8da0ccd5dbb9a147adbcfc975b88655f1566ce30f031e0f9cf488485ee5a4c"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1404,
+        1421
+      ]
+    },
+    {
+      "name": "rain",
+      "tick": 108,
+      "hour": 16,
+      "weather": "rain",
+      "camera": [
+        -123.4,
+        178,
+        17.2,
+        -118.8,
+        170.2,
+        19.3
+      ],
+      "activeIndices": [
+        11324317,
+        11553973
+      ],
+      "textures": [
+        162,
+        168
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        15.302,
+        14.658,
+        14.55
+      ],
+      "sha256": {
+        "before": "0c03d81b1e356192d2eb78589d9fcc3f42309f575c368092fdcc38a9e5b27129",
+        "after": "be034c9431dbd4c7097514cbc5739ead5893aa1d1f01982cf6d94bd0465d2831"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1405,
+        1422
+      ]
+    }
+  ],
+  "frames": [
+    {
+      "name": "f000",
+      "tick": 34,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          -3.8128817420437287,
+          3.1537982671065308,
+          4.3314223258502125
+        ],
+        "aim": [
+          6.141650088042724,
+          1.1115622100200966,
+          -1.895708143687557
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        11522631,
+        11799393
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        2.067,
+        1.945,
+        1.92
+      ],
+      "sha256": {
+        "before": "be722ba40c1de21d8612ba49855ce3b0ed9bbf26aab94dab902c690de1ca4421",
+        "after": "b02f6686c6127c56b00972adff3c1dee077b56530dd432c620d29e23ed9c0675"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1361,
+        1378
+      ]
+    },
+    {
+      "name": "f001",
+      "tick": 42,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          -3.3849550161347253,
+          3.1519764284786334,
+          4.063729620746443
+        ],
+        "aim": [
+          6.6541838478846955,
+          1.0935330207341387,
+          -2.216327400027893
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        11515059,
+        11791821
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        2.052,
+        1.934,
+        1.907
+      ],
+      "sha256": {
+        "before": "2bac454eed1ff3a408cb412f86bc2eed2494c9ad5bc2a87712218b5801058bd2",
+        "after": "10b967b8f535a6e45c9e5fad8efc9b3c0626bf2b977959833e63ff070db44475"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1361,
+        1378
+      ]
+    },
+    {
+      "name": "f002",
+      "tick": 50,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          -2.8634304778529014,
+          3.146603946669707,
+          3.7374861169453766
+        ],
+        "aim": [
+          7.266113993957589,
+          1.0690262960710264,
+          -2.599124795513859
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        11505681,
+        11782443
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        2.038,
+        1.914,
+        1.891
+      ],
+      "sha256": {
+        "before": "134e42341fa7bddebe814819fb83b79363b4a0fa8e9209f3cb3f7493c19a8e00",
+        "after": "12586f95ba18145294cac4e9cab01054e86a84f27eb5b588469983738312b455"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1361,
+        1378
+      ]
+    },
+    {
+      "name": "f003",
+      "tick": 58,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          -2.24681567562358,
+          3.1370950112457123,
+          3.3517582004074313
+        ],
+        "aim": [
+          7.976849422655789,
+          1.0411283170765593,
+          -3.043730560945221
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        11520489,
+        11797251
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        1.967,
+        1.847,
+        1.834
+      ],
+      "sha256": {
+        "before": "1094f78c3d59df490f758c5fb69fccaad3b75b3dd59c8e8c70ccc8f843f1fd72",
+        "after": "00bf45f4004552678dbe62aa063d582c4008c5d699fb9d65112a5c6335170831"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1366,
+        1383
+      ]
+    },
+    {
+      "name": "f004",
+      "tick": 66,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          -1.5340826184306735,
+          3.1225390353917852,
+          2.9059028038051906
+        ],
+        "aim": [
+          8.786043365283646,
+          1.0045437943779092,
+          -3.549927772618588
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        11411286,
+        11688048
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        1.954,
+        1.843,
+        1.837
+      ],
+      "sha256": {
+        "before": "04751460df94f810516c3b752986f61937c3590dad455956115dcf2315518f47",
+        "after": "d191f25282eb18e7ecb5cfa4b052720d249f76de5edbf3426c376b0a1d01a228"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1366,
+        1383
+      ]
+    },
+    {
+      "name": "f005",
+      "tick": 74,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          -0.7245499688207673,
+          3.1021661208816553,
+          2.399493711492539
+        ],
+        "aim": [
+          9.6934923912969,
+          0.9657523414092175,
+          -4.117589173063408
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        11396862,
+        11673624
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        1.959,
+        1.845,
+        1.84
+      ],
+      "sha256": {
+        "before": "0a7f362f58ee28c0649f4e79395cca7c654ff1c5fc38e66b8c55bdaebe234431",
+        "after": "171a5608cf443f0ec12f0b8f235d363185295b5fb527831eb618a84fad68adbd"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1366,
+        1383
+      ]
+    },
+    {
+      "name": "f006",
+      "tick": 82,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          0.18222216261581536,
+          3.0787947504965913,
+          1.8322557474196515
+        ],
+        "aim": [
+          10.699077158935737,
+          0.9239395126118151,
+          -4.746640107165746
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        12122625,
+        12399387
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        1.882,
+        1.774,
+        1.778
+      ],
+      "sha256": {
+        "before": "c2e6bd0f4058c8d4429b5e9916afed5b8812c50c071a3de1cf271e290e4c48eb",
+        "after": "4c1ed1eab9314334bf56a80e79abbedab04c21aa4d380e8424e96994ccbcfa66"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1371,
+        1388
+      ]
+    },
+    {
+      "name": "f007",
+      "tick": 90,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          1.1865124671943903,
+          3.0490051377302088,
+          1.2040145741883066
+        ],
+        "aim": [
+          11.802727656808017,
+          0.8709536581865347,
+          -5.437036778785114
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        12091335,
+        12368097
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        1.853,
+        1.759,
+        1.78
+      ],
+      "sha256": {
+        "before": "4185eb5d54002fe50cd39fd70f47189c72f87f4e33c7d04ad2555d52a72196ac",
+        "after": "cbbcf1485f8caba5845fdaf7666837a1b745f3c40c1877b20685136b7f183312"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1371,
+        1388
+      ]
+    },
+    {
+      "name": "f008",
+      "tick": 98,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          2.2884950308695693,
+          3.014378051634946,
+          0.5146612910513966
+        ],
+        "aim": [
+          13.004402812995153,
+          0.8182273083436282,
+          -6.188753495081414
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        12056517,
+        12333279
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        1.906,
+        1.807,
+        1.818
+      ],
+      "sha256": {
+        "before": "db94bc882813ef2fa6e2af52525b0cee8392709c1c49a0641ef4a6b65ce7c668",
+        "after": "dafc416923efe4fe441ed94d0c92d202c2f9f44b66dccbb4344e8016e361ac95"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1371,
+        1388
+      ]
+    },
+    {
+      "name": "f009",
+      "tick": 106,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          3.478857811396793,
+          2.9748425408548904,
+          -0.23721419829729484
+        ],
+        "aim": [
+          14.321984099529075,
+          0.7561868955266586,
+          -6.955161999390924
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        9386280,
+        9591000
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        1.96,
+        1.86,
+        1.873
+      ],
+      "sha256": {
+        "before": "6df6de6ea0bfe4207759a96cea0433ebca3f09ec3e926a17f0b196e0ca401aa4",
+        "after": "0593f229d86a1a47aa48e654813a77dc2cfab8f16ca6dd66c85a82e3a8e363e7"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1375,
+        1392
+      ]
+    },
+    {
+      "name": "f010",
+      "tick": 114,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          4.568526895999,
+          2.9290815665790255,
+          -1.158216553735116
+        ],
+        "aim": [
+          15.8514636080603,
+          0.709423071795511,
+          -7.242188410914991
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        9301761,
+        9506481
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        2.028,
+        1.918,
+        1.912
+      ],
+      "sha256": {
+        "before": "a8fd387632bb7d5a225671ec38ede85a21de8fe00727748a9b05e7e40ed70f13",
+        "after": "e7735e96f0713e937331d1ca3a97b156d3a1b420ca464287122130684a0badfc"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1375,
+        1392
+      ]
+    },
+    {
+      "name": "f011",
+      "tick": 122,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          5.5111336521878656,
+          2.8936764511879076,
+          -2.3187746025381557
+        ],
+        "aim": [
+          17.34913327326977,
+          0.6691257825109123,
+          -7.2276035403524475
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        9325617,
+        9530337
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        1.978,
+        1.88,
+        1.857
+      ],
+      "sha256": {
+        "before": "490afd2969cab2070a3b55497ec5eb7b15a7695b24a46334c920deb10e1fafe6",
+        "after": "f29d7aa7987da59809e8460119032c89b7eec2d951bbf849c19466e4a02593f7"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1379,
+        1396
+      ]
+    },
+    {
+      "name": "f012",
+      "tick": 130,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          6.423940443051492,
+          2.85745243418776,
+          -3.6147307702429146
+        ],
+        "aim": [
+          18.742434091741885,
+          0.6448294024289183,
+          -7.04421587999056
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        9335433,
+        9540153
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        1.015,
+        0.959,
+        1.038
+      ],
+      "sha256": {
+        "before": "1e2ab8e8045da13b37bafb0b379285468e87747308af2616c5edc722a2d73baa",
+        "after": "0519b4d6ad87713fdecc66d65cf42ff42a34765a4bc814461651e1e5f3ad0208"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1379,
+        1396
+      ]
+    },
+    {
+      "name": "f013",
+      "tick": 138,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          7.402272482227403,
+          2.834078766721543,
+          -4.934997102595503
+        ],
+        "aim": [
+          20.03085075480034,
+          0.6248926239970132,
+          -6.715124180520718
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        9370536,
+        9575256
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        0.922,
+        0.884,
+        0.983
+      ],
+      "sha256": {
+        "before": "94fad6f67cdd4760e5540c12de6e1945fe0a9fec191e0c15f20ef06792a91c10",
+        "after": "eb40be08ca42d70d614e175157c09dc566877328db63ab8f4a16d09cf85cff86"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1384,
+        1401
+      ]
+    },
+    {
+      "name": "f014",
+      "tick": 146,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          8.49134896714692,
+          2.8081674937219816,
+          -6.197500331684779
+        ],
+        "aim": [
+          21.2096469631651,
+          0.6059845818671121,
+          -6.241488750052582
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        9245571,
+        9450291
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        0.851,
+        0.818,
+        0.911
+      ],
+      "sha256": {
+        "before": "5925f87bf90c0a8758999622819d65269f4a3a3f9a9fd4ee5242dca3bd694241",
+        "after": "c8efee8d1a052f3242928bb94cccd7fb029ab5830dfcae74476b1e10c0a44104"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1384,
+        1401
+      ]
+    },
+    {
+      "name": "f015",
+      "tick": 154,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          9.700712872547655,
+          2.787395674076194,
+          -7.347757000988679
+        ],
+        "aim": [
+          22.265199355575973,
+          0.5936002384854255,
+          -5.629136512580033
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        9198282,
+        9393402
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        0.845,
+        0.806,
+        0.896
+      ],
+      "sha256": {
+        "before": "338d3115c075e09e7b78da2cd6cb75760057805291d9d96bcc4793b8ebb9b54d",
+        "after": "7bdc87956c0426f289fd5b4e27cea3f60740b2447efb56b59d7f76857c7b581f"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1384,
+        1401
+      ]
+    },
+    {
+      "name": "f016",
+      "tick": 162,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          11.020808030518026,
+          2.7713697442775995,
+          -8.351318411444339
+        ],
+        "aim": [
+          23.180983673384304,
+          0.5887085423779865,
+          -4.892660041813031
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        11901393,
+        12124731
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        0.945,
+        0.911,
+        1.019
+      ],
+      "sha256": {
+        "before": "26775786518095dd967cdb52e0fd3e2d79217b8c8cbe6ddc6a462347231d9190",
+        "after": "f738ecfe3d2f65a39c016ef7d66411e1aa43fec1c99dd3c6ab3b00bfcbd2512d"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1391,
+        1408
+      ]
+    },
+    {
+      "name": "f017",
+      "tick": 170,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          12.433307660949652,
+          2.762792615619823,
+          -9.186957489734027
+        ],
+        "aim": [
+          23.941920198015993,
+          0.592346818977532,
+          -4.053597189287274
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        11826651,
+        12049989
+      ],
+      "textures": [
+        157,
+        163
+      ],
+      "shadowResolution": [
+        2048,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        1.053,
+        1.011,
+        1.125
+      ],
+      "sha256": {
+        "before": "2faf6db28d87180c9e7d80322e0a7fe8017a71df43c249febecf74af57019d3b",
+        "after": "e1b8bd6ac14cf43d2cdae8f963149e3a2240b675b40d0c67c0097816d5173fd7"
+      },
+      "architecture": {
+        "setupMs": 117.19999999925494,
+        "reusedFinishes": 2,
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016
+      },
+      "totalMeshes": [
+        1391,
+        1408
+      ]
+    }
+  ]
+}
