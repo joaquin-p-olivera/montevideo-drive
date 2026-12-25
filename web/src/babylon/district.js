@@ -1,3 +1,4 @@
+import { aggregatePixels } from './street-masonry.js';
 import { pereyraIsland } from './pereyra-island.js';
 import { parkPaving, pereyraTiles } from './park-paving.js';
 import { installDisplay } from './facade-atlas.js';
@@ -537,6 +538,13 @@ export async function district(enhanced = false, pilot = null) {
       pilot.facades.verdiBand = verdiBand(city, add);
       pilot.facades.verdiReturns = verdiReturns(city, ground, add, pilot.facades.bocattiReturn);
       pilot.stonePhoto = await stonePixels();
+      if (pilot.streetStudy) {
+        try {
+          pilot.aggregatePhoto = await aggregatePixels();
+        } catch (error) {
+          console.warn('Using the district render finish', error);
+        }
+      }
     }
   } else if (pilot) pilot.facades = pilot.neighborhood(city, ground, details, add, 280);
   if (integral) await parcelColors(ground, pilot);

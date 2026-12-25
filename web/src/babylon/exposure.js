@@ -1,3 +1,4 @@
+import { masonryField, weatheredMasonry } from './street-masonry.js';
 import { mineralWash } from './mineral.js';
 import { CityMaterial } from './city-material.js';
 import { RawTexture, Texture, Constants } from '@babylonjs/core';
@@ -40,10 +41,13 @@ export function exposure(scene, materials, pilot) {
     : texture(new Uint8Array(4), 1, 1, Constants.TEXTUREFORMAT_RGBA);
   const road = texture(mask.bytes, mask.width, mask.height, Constants.TEXTUREFORMAT_RG);
   // Walls never read the pavement contact mask. Reuse that sampler slot.
+  const base = pilot.stonePhoto ? stoneField(mineralWash(), pilot.stonePhoto) : mineralWash();
+  const granular = !!(pilot.aggregatePhoto && pilot.stonePhoto);
+  const size = granular ? 1024 : 256;
   const mineral = new RawTexture(
-    pilot.stonePhoto ? stoneField(mineralWash(), pilot.stonePhoto) : mineralWash(),
-    256,
-    256,
+    granular ? masonryField(base, pilot.aggregatePhoto, size) : base,
+    size,
+    size,
     pilot.stonePhoto ? Constants.TEXTUREFORMAT_RGBA : Constants.TEXTUREFORMAT_RG,
     scene,
     true,
@@ -52,6 +56,7 @@ export function exposure(scene, materials, pilot) {
   );
   mineral.wrapU = mineral.wrapV = Texture.WRAP_ADDRESSMODE;
   mineral.gammaSpace = false;
+  pilot.aggregatePhoto = null;
   pilot.streetMask = null;
   const block = pilot.riveraBlock ? blockSurface(scene, pilot) : null;
   for (const [kind, mat] of materials) {
@@ -63,6 +68,7 @@ export function exposure(scene, materials, pilot) {
         h,
         sky,
         road: wall ? mineral : road,
+        granular,
         stone: !!pilot.stonePhoto && ['wall', 'plaster', 'boundary', 'plinth'].includes(kind),
         wall,
         traffic,
@@ -190,6 +196,7 @@ class Exposure extends CityMaterial {
  `
      : ''
  }
+ ${this.field?.granular ? weatheredMasonry : ''}
  let damp: f32 =1.-smoothstep(.025,.22+wash.r*1.1,elevation);
  let dust: f32 =1.-smoothstep(.15,2.7,elevation);
  let drip: f32 =smoothstep(.51,.86,wash.g)*smoothstep(.35,.68,wash.r);

@@ -49,3 +49,13 @@ test('survey grain flips north, rejects chroma and preserves the tyre field', ()
   assert.equal(data[(4 * 9 + 3) * 2], 16);
   assert.ok(data.every((v, i) => i % 2 === 0 || v === 16));
 });
+
+import { masonryField } from '../../src/babylon/street-masonry.js';
+test('Mineral upsampling wraps at the seam and keeps stone and scan independent', () => {
+  const base = new Uint8Array(256 * 256 * 4).fill(90);
+  for (let i = 0; i < 256; i++) base[4 * (i * 256 + 255)] = 170;
+  const photo = new Uint8Array(512 * 512 * 4).fill(160);
+  photo[4] = 10;
+  const result = masonryField(base, photo, 512);
+  assert.deepEqual([...result.slice(0, 8)], [110, 90, 90, 128, 90, 90, 90, 0]);
+});
