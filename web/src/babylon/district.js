@@ -634,7 +634,7 @@ export async function district(enhanced = false, pilot = null) {
   }
   const vehicle = pilot ? batcher() : { add };
   const { center, down } = await car(vehicle.add, ground, enhanced, pilot);
-  if (pilot?.integral) distantCity(city, ground, add);
+  if (pilot?.integral) distantCity(city, ground, add, pilot.volume);
   add(
     'sky',
     dome(pilot?.integral ? 810 : 275),

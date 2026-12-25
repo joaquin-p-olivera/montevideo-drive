@@ -128,7 +128,7 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
       sash(face, vertex, s, t, z, h, depth);
       volume.slidingFrames++;
       if (layered) {
-        volume.rooms++;
+        volume.layeredBays++;
         const inset = depth - 0.19;
         const shelf = z + 0.22 * (h - z);
         const width = (t - s) * 0.42;
@@ -418,7 +418,8 @@ export function neighborhood(
   const { face, flush } = facadeStreams(add, integral, volume);
   const stats = { openings: 0, recessedFronts: 0, terraceTriangles: 0 };
   if (integral) Object.assign(stats, { slabEdges: 0, upperPaneTriangles: 0 });
-  if (volume) Object.assign(stats, { parapets: 0, slidingFrames: 0, rooms: 0, canopies: 0, juliets: 0 });
+  if (volume)
+    Object.assign(stats, { parapets: 0, slidingFrames: 0, layeredBays: 0, canopies: 0, juliets: 0 });
   const infill = (cell, ...triangle) =>
     face('residential-pane', windowTint, ...triangle.map((p) => paneVertex(p, cell, p[3], p[4])));
 

@@ -41,3 +41,18 @@ test('diffuse transfer reaches two cells, preserves cover and stops at walls and
   update(field);
   assert.ok(field.every((x) => x === 0));
 });
+
+import { visibleTile } from '../../src/babylon/streaming.js';
+test('a reversal near the detail limit keeps the current tier without a visibility gap', () => {
+  assert.equal(visibleTile('brick', 207 ** 2, 200, 200, true, true), true);
+  assert.equal(visibleTile('brick', 207 ** 2, 200, 200, false, true), false);
+  assert.equal(visibleTile('brick', 207 ** 2, 200, 200, true, false), false);
+  let wall = false,
+    shell = true;
+  for (let i = 0; i <= 100; i++) {
+    const d2 = (170 + Math.abs(50 - i)) ** 2;
+    wall = visibleTile('brick', d2, 200, 200, wall, true);
+    shell = visibleTile('distant-city', d2, 685, 200, shell, true);
+    assert.ok(wall || shell);
+  }
+});

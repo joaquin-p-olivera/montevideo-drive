@@ -354,7 +354,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         shadow,
       });
     }
-    pilot.view = pilot.visibility(scene, tiles, shadow, pilot.mirror, integral);
+    pilot.view = pilot.visibility(scene, tiles, shadow, pilot.mirror, integral, pilot.volume);
     if (integral && pilot.city.perimeter) {
       backdrop(scene, pilot.city.perimeter, materials.get('distant-city'));
       pilot.city.perimeter = null;
