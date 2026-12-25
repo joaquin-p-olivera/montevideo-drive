@@ -1,5 +1,47 @@
 # Rivera and Solano López
 
+## Model comparison
+
+The current trial replaces nearby trees and dresses the corner at street level. Both columns use Showcase. The control uses commit `7c49ec4`, which had the new lighting and facades but still used the district trees. The four original control images below are also used in the earlier study. Open the files for the full 1920 × 1080 images.
+
+| View | Earlier Showcase | New models |
+| --- | --- | --- |
+| Trees across the intersection | [Before](models/control/understory.jpg) | [After](models/after/understory.jpg) |
+| Driving across Rivera | [Before](showcase/drive.jpg) | [After](models/after/drive.jpg) |
+| Grido sidewalk | [Before](models/control/grido.jpg) | [After](models/after/grido.jpg) |
+| Shopfronts | [Before](showcase/passing.jpg) | [After](models/after/passing.jpg) |
+| Corner glazing | [Before](showcase/counter.jpg) | [After](models/after/counter.jpg) |
+| Solano López | [Before](showcase/solanoSide.jpg) | [After](models/after/solanoSide.jpg) |
+
+### Assets and cost
+
+- The [asset notes](../../../../web/public/models/buceo/RIVERA.md) identify each model and explain how the [Single Tree Photogrammetry Dataset by Matthew Guertin, 2020](https://github.com/Matt1Up/tree-photogrammetry-dataset) was adapted under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We use images of the reconstruction to guide spray coverage and supply close foliage detail. The trunk and branch geometry come from a separate Poly Haven model.
+- Up to eight sites are selected from the pruned survey. Trunks and crowns switch together at 30 m on approach and 34 m on departure. The 4 m margin avoids flipping between the two models on every small movement. The switch can still be visible. The tables, chairs and plants are decorative, without collision or pedestrian routing changes. They enter at 68 m and leave at 78 m.
+- The new pack adds about 5.3 MiB of transfer to Showcase. It stays resident after loading. Distance selection limits rendering, not memory. The asset load is skipped on regular play. A failed load keeps the district trees and disqualifies the sustained Showcase measurement.
+- At driving tick 108 the first import enabled eight detailed trees and recorded 11,175,267 active indices. The tighter range enabled four and measured 9,386,967, down 16.0% from that import but still up 38.8% over 6,764,673 in the earlier Showcase. These are Babylon scene counters across passes. They cannot predict a frame rate. The streamed sector byte counter omits the new pack, GPU textures and other allocations.
+
+### Reading the result
+
+The most useful comparison is the tree view. Look at the gaps between the branches, light on the underside of the crown and the roots at the curb. At Grido the terrace breaks up the long glass frontage. The change is less prominent from the usual driving camera. Across the intersection the podium still repeats the same panels, several side walls lack depth, and the transition from flat paving to trunks lacks tree pits. At this point the block does not establish visual parity with the requested reference.
+
+The current shots were taken before the byte-identical GLB moved from the vehicle directory into its own street directory. The new path avoids parsing street furniture as paintable cars in the vehicle benchmark. See the asset checks and [preparation script](../../../../web/tools/babylon/prepare_rivera.py).
+
+### Reproduce the comparisons
+
+Use the current review scripts with the earlier and current builds in turn. From web, build the first client at `7c49ec4` in a separate checkout. Pass the earlier bundle to the first capture using `--client`. The terrain, traffic backend, sky and base models are shared.
+
+```sh
+# Earlier client
+python tools/babylon/volume_review.py ../samples/control showcase --corner --client /path/to/earlier/web/public/babylon/civilian-game.js
+# Current client
+python tools/babylon/volume_review.py ../samples/after showcase --corner
+python tools/babylon/showcase_review.py ../samples ../samples/verified --models
+```
+
+The [audit](models/audit.json) checks matched cameras, simulation state, traffic, lighting, resolution, loaded models and streaming. These are software WebGPU captures, with no physical-device performance claim. Only the driving shot uses the normal chase camera. The five other views are static inspection cameras.
+
+## Original study at 7c49ec4
+
 The control is the Volume profile on main after #350. Both profiles use the same GT geometry, city, time, traffic, player path and camera inputs. The first view is a driving frame at simulation tick 108. Three fixed eye-level cameras then inspect the same scene. Only the first image represents the normal chase camera. All pairs are game renders, captured at 1920 × 1080 with the HUD hidden.
 
 | View | Volume | Showcase |
@@ -9,15 +51,15 @@ The control is the Volume profile on main after #350. Both profiles use the same
 | Along the storefront glazing | [Open](volume/counter.jpg) | [Open](showcase/counter.jpg) |
 | Looking down Solano López | [Open](volume/solanoSide.jpg) | [Open](showcase/solanoSide.jpg) |
 
-## Source and scope
+## Original source and scope
 
 - The [March 2026 Mapillary frame by sirgabouy](https://www.mapillary.com/app/?pKey=1632134304603562) shows the projecting canopy, dark vertical parapet, cooler, fascia, narrow side sign and red curb. Compare the pedestrian-level glazing view with it. The rendered camera is an approximation. [Photo and sky credits](../../../../web/public/textures/rivera/CREDITS.md).
 - The Grido and Ta-Ta bay dimensions follow the existing surveyed openings. Printed offers, roller shades, road wear and pier finishes are art direction. The red curb and faded markings are visual only. There are no new collision bodies.
-- The [GT mesh](../../../../web/public/models/CREDITS.md), [civilian rigs](../../../../web/public/models/buceo/PEOPLE.md), [mineral and bark scans](../../../../web/public/textures/CREDITS.md) already ship with Volume. This study changes how those assets appear. It does not import another fleet, scan a new tree or add a new motion library.
+- The [GT mesh](../../../../web/public/models/CREDITS.md), [civilian rigs](../../../../web/public/models/buceo/PEOPLE.md), [mineral and bark scans](../../../../web/public/textures/CREDITS.md) already ship with Volume. The original revision reused the same fleet, tree models and motion library.
 
-## Reproduction
+## Original reproduction
 
-From web, build the site and install the existing review dependencies (Python, Pillow, Playwright and Chromium). Set CHROMIUM to the local Chromium executable if needed. Run these commands from the same checkout.
+At commit 7c49ec4, from web, build the site and install the existing review dependencies (Python, Pillow, Playwright and Chromium). Set CHROMIUM to the local Chromium executable if needed. Run these commands from the same checkout.
 
 ```sh
 npm run build
