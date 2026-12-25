@@ -151,3 +151,45 @@ class Campaign(unittest.TestCase):
         self.assertAlmostEqual(result["finalRmsPx"], np.sqrt(29/5))
         self.assertEqual(result["decisions"]["accepted"], 1)
         self.assertFalse(result["applied"])
+
+    def test_reuse_only_matching_sealed_prefix(self):
+        from regional_reconstruction_campaign import restore
+        out = self.root/"new"
+        report = seal(dict(self.report, accepted=[], decisions=[]))
+        atomic(self.folder.parent/"survey/report.json", self.survey)
+        atomic(self.review/"report.json", report)
+        rows = [dict(sector=self.tile["id"], status="unchanged", survey=self.survey["revision"],
+                     review=report["revision"], package=None)]
+        ids = ["x0_y0", "x1_y0"]
+        state = seal(dict(kind="regional-reconstruction-campaign", complete=False, sectors=ids,
+                          integration="source", framesPerSector=16, results=rows))
+        atomic(self.root/"campaign.json", state)
+        args = Namespace(checkpoint=self.root, checkpoint_revision=state["revision"],
+                         revision="source", frames=16, out=out)
+        with self.assertRaisesRegex(ValueError, "Different campaign"):
+            restore(args, ids[::-1])
+        args.frames = 8
+        with self.assertRaisesRegex(ValueError, "Different campaign"):
+            restore(args, ids)
+        args.frames = 16
+        self.assertEqual(restore(args, ids), rows)
+        self.assertEqual(read(out/"x0_y0/review/report.json"), report)
+        self.assertFalse((out/"x1_y0").exists())
+        atomic(self.review/"report.json", dict(report, integration="other"))
+        with self.assertRaisesRegex(ValueError, "revision"):
+            restore(args, ids)
+
+    def test_incompatible_facades_leave_original_layers_intact(self):
+        from regional_reconstruction import stage
+        tile = dict(self.tile, assets=dict(streets=dict(path="road")),
+                    facadeLods=dict(near=dict(path="original", sha256=digest(b"old"))))
+        diagnostics = {}
+        layers = deepcopy(self.layers)
+        with patch("regional_reconstruction.surface.surfaces", return_value=(None, None)), \
+             patch("regional_reconstruction.fit", return_value=[(self.wall, {})]), \
+             patch("regional_reconstruction.facades", return_value=(b"new", {}, {})):
+            result = stage(self.root, tile, {"road": None}, layers, [{}], {}, {}, [], diagnostics)
+        self.assertEqual(result, ([], set(), {}, []))
+        self.assertEqual(self.layers, layers)
+        self.assertEqual(diagnostics["walls"], [self.wall["id"]])
+        self.assertEqual(diagnostics["reason"], "facade-baseline-mismatch")

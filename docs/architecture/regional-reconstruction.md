@@ -158,3 +158,19 @@ This selects the exact source layers. The base is never modified. An
 overlay inspection cannot be used as a clean reconstruction baseline.
 The map is for inspection and does not publish to Pages or replace the
 certified world.
+
+### Resuming an interrupted collection
+
+For an incomplete campaign, set `resume_run` to its run ID and use the
+same positive per-sector photo limit, ordered sector list and integration.
+The runner verifies the completed prefix and copies it without requesting
+any of its cameras. If the interrupted sector already has a sealed survey,
+its exact camera IDs are downloaded again and the rectified image hashes
+must match. This can add repeat requests without expanding the selected
+set. A completed campaign uses the zero-budget replay path instead.
+
+A missing or damaged source asset still fails the build. If a verified
+near model cannot be reproduced byte for byte from the available facade
+metadata, retain the original layer and record the deferred wall IDs and
+both hashes in `heldFacades`. Independent street checks can proceed.
+The delivery summary separates these walls from evaluated proposals.
