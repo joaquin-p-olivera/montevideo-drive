@@ -1,3 +1,4 @@
+import { bindTrim, openingTrim } from './street-lod.mjs';
 import * as Geo from '../geometry/index.js';
 
 function check(ok) {
@@ -275,6 +276,12 @@ export function streetBatch(entries, origin) {
     backing.castShadow = backing.receiveShadow = true;
     group.add(backing);
   }
+  const trim = openingTrim(entries);
+  if (trim) {
+    const key = trim.material + '/' + trim.roughness;
+    if (!finishes.has(key)) finishes.set(key, []);
+    finishes.get(key).push(trim);
+  }
   for (const [key, parts] of finishes) {
     const position = new Float32Array(parts.reduce((sum, part) => sum + part.position.length, 0));
     const color = new Uint8Array((position.length / 3) * 4);
@@ -284,7 +291,11 @@ export function streetBatch(entries, origin) {
       color.set(part.color, (start / 3) * 4);
       start += part.position.length;
     }
-    group.add(surface({ ...parts[0], position, color }, 'streets/' + key));
+    const mesh = surface({ ...parts[0], position, color }, 'streets/' + key);
+    if (parts.at(-1) === trim) {
+      group.updateTrim = bindTrim(mesh.geometry, trim.ranges, (position.length - trim.position.length) / 3);
+    }
+    group.add(mesh);
   }
   return group;
 }

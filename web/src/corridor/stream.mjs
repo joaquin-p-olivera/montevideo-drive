@@ -169,6 +169,11 @@ export function createStream({
   const loader = new Geo.AssetReader();
   const memory = createLayerMemory();
   const compressed = catalog.compression === 'gzip';
+  let eyeEast, eyeNorth;
+  function updateTrim(layer) {
+    const [east, north] = layer.source.tile.origin;
+    layer.closeWalls = layer.root.updateTrim(eyeEast - east, north - eyeNorth);
+  }
   let downloadedFiles = 0,
     downloadedBytes = 0;
   const slot = frameSlots((task) => {
@@ -287,6 +292,7 @@ export function createStream({
           const additions = new Map(Array.from(entries, ([node, entry]) => [node, entry.removed ?? null]));
           layer.entries = null;
           layer.root = root;
+          if (root.updateTrim) updateTrim(layer);
           layer.additions = additions;
           layer.buildings = buildings;
           buildings.streetNodes = additions;
@@ -354,7 +360,17 @@ export function createStream({
     );
   }
   return {
-    update: (east, north, velocity, nowMs) => prefetch.update(east, north, velocity, nowMs),
+    update(east, north, velocity, nowMs) {
+      eyeEast = east;
+      eyeNorth = north;
+      const changed = prefetch.update(east, north, velocity, nowMs);
+      if (streetFacades && changed) {
+        for (const { resource } of manager.loaded.values()) {
+          if (resource.root?.updateTrim) updateTrim(resource);
+        }
+      }
+      return changed;
+    },
     ready: (east, north) => driveReady(tileId(...tileAt(east, north))),
     snapshot() {
       const state = manager.snapshot(),
@@ -363,6 +379,10 @@ export function createStream({
       return {
         ...state,
         ...(streetFacades && {
+          closeWalls: [...manager.loaded.values()].reduce(
+            (n, { resource }) => n + (resource.closeWalls ?? 0),
+            0
+          ),
           streetBuildings: [...manager.loaded.values()].flatMap(({ resource }) =>
             [...(resource.additions?.keys() ?? [])].map(nameOf)
           ),

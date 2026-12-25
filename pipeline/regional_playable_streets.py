@@ -15,6 +15,8 @@ from shapely.geometry import shape
 
 from regional_campaign import atomic, seal
 from regional_playable import binary, clip, extract
+from regional_pbr_glb import ROUGHNESS
+from regional_playable_survey import completed_survey, apply_sector
 from regional_reconstruction_package import verified
 from regional_reconstruction_stream import catalog, checked
 from regional_seams import primitives
@@ -124,12 +126,67 @@ def shell_patch(mesh, cut):
     return dict(sourceTriangles=len(original), removed=removed, shell=indexed(binary(fragments)) if fragments else "")
 
 
+def recover_shell(triangles, wall):
+    """Fit a small depth correction only against a single, nearly complete vertical backing."""
+    base, right = np.asarray(wall["baseLocal"]), np.asarray(wall["right"])
+    normal = np.cross(right, [0., 1., 0.])
+    width, height = wall["sizeM"]
+    relative = triangles-base
+    x, y, z = relative @ right, relative[:, :, 1], relative @ normal
+    mask = ((np.max(np.abs(z), axis=1) <= .025) & (np.ptp(y, axis=1) > .001)
+            & (x.max(axis=1) > 0) & (x.min(axis=1) < width)
+            & (y.max(axis=1) > 0) & (y.min(axis=1) < height))
+    if not mask.any():
+        return None
+    projected = geo.polygons(np.stack([x[mask], y[mask]], axis=2))
+    patches = geo.intersection(projected, geo.box(0, 0, width, height))
+    area = geo.area(geo.union_all(patches))
+    coverage = area/(width*height)
+    if coverage < .99 or geo.area(patches).sum()-area > .001:
+        return None
+    slope, offset = np.polyfit(x[mask].ravel(), z[mask].ravel(), 1)
+    error = float(np.max(np.abs(z[mask]-slope*x[mask]-offset)))
+    if error > .004 or abs(slope) > .01 or max(abs(offset), abs(offset+slope*width)) > .025:
+        return None
+    # Translate the clipping window in depth only. Its horizontal and vertical
+    # boundaries stay identical to those of the original facade.
+    middle = (z[mask].max()+z[mask].min())/2
+    if np.max(abs(z[mask]-middle)) > .015:
+        return None
+    fragments = clip(triangles[mask], dict(wall, baseLocal=base+middle*normal))
+    cut = np.concatenate([triangles[~mask], fragments])
+    fit = dict(offsetM=float(offset), slope=float(slope), errorM=error, coverage=float(coverage))
+    return (cut, fit) if len(cut) else None
+
+
+def align(part, wall, fit):
+    right = np.asarray(wall["right"])
+    normal = np.cross(right, [0., 1., 0.])
+    points = np.frombuffer(b64decode(part["position"]), "<f4").reshape(-1, 3)
+    depth = fit["offsetM"]+fit["slope"]*((points-wall["baseLocal"]) @ right)
+    adjusted = points+depth[:, None]*normal
+    return dict(part, position=binary(adjusted.astype("<f4").tobytes()))
+
+
+def paint(parts, measurement):
+    """Use the GLB exporter's linear RGBA encoding. Leave opening geometry and colors alone."""
+    tint = np.asarray(measurement["tintSRGB"])
+    linear = np.where(tint <= .04045, tint/12.92, ((tint+.055)/1.055)**2.4)
+    rgba = bytes([*np.rint(linear*255).astype(int), 255])
+    material = measurement["estimatedMaterial"]
+    masonry = [p for p in parts if p["material"] in ("brick", "concrete", "plaster")]
+    require(len(masonry) == 1, "Ambiguous far surface")
+    surface = masonry[0]
+    surface.update(material=material, roughness=ROUGHNESS[material],
+                   color=binary(rgba*(len(b64decode(surface["color"]))//4)))
+
+
 def measured_layer(tile, rows, walls, near, buildings, budget, *, far):
     """Reserve the original near set, then spend the freed space on measured far meshes."""
     by_id = {w["wallId"]: w for w in walls}
     require(len(walls) == len(by_id), "Duplicate wall")
     candidates = [r for r in rows if r["source"] == "mapillary" and r["confidence"] in ("higher", "limited")]
-    candidates.sort(key=lambda r: r["confidence"] != "higher")
+    candidates.sort(key=lambda r: ("survey" in r, r["confidence"] != "higher"))
     if not candidates:
         return None
     meshes = primitives(buildings)
@@ -137,8 +194,11 @@ def measured_layer(tile, rows, walls, near, buildings, budget, *, far):
     header = dict(id=tile["id"], origin=tile["origin"], buildingsSha256=tile["assets"]["buildings"]["sha256"])
     empty = len(encoded(dict(header, buildings=[])))
 
-    for lod, blob in (("near", near), ("far", far)):
-        if lod == "far":
+    # Complete the original two passes before cutting recovered or newly
+    # surveyed faces. A neighboring cut can otherwise change eligibility.
+    for stage in ("near", "far", "repair", "survey"):
+        lod, blob = ("near", near) if stage == "near" else ("far", far)
+        if stage == "far":
             # Repack without rounding. Keep the 11.9 admission order and byte
             # accounting intact until all full-detail choices are frozen.
             for piece in pieces.values():
@@ -149,7 +209,15 @@ def measured_layer(tile, rows, walls, near, buildings, budget, *, far):
         # the comma separating two buildings, except after the last record.
         used = empty - 1 + sum(sizes.values())
         for row in candidates:
-            if row.get("selected") or row.get("hold") == "shell":
+            if row.get("selected"):
+                continue
+            if "survey" in row:
+                if stage != "survey":
+                    continue
+            elif row.get("hold") == "shell":
+                if stage != "repair":
+                    continue
+            elif stage in ("repair", "survey"):
                 continue
             owner, key = row["building"], row["wall"]
             require(owner in meshes and owner in tile["buildingIds"], "Unknown building")
@@ -157,16 +225,24 @@ def measured_layer(tile, rows, walls, near, buildings, budget, *, far):
             require(wall["buildingId"] == owner, "Different wall owner")
             vertices, faces = meshes[owner]
             original = shells[owner] if owner in shells else vertices[faces]
-            cut = clip(original, wall)
+            cut = original if stage == "repair" else clip(original, wall)
+            fit = None
             if not len(cut) or np.array_equal(cut, original):
-                row["hold"] = "shell"
-                continue
+                recovered = recover_shell(original, wall) if stage in ("repair", "survey") else None
+                if recovered is None:
+                    row["hold"] = "shell"
+                    continue
+                cut, fit = recovered
             spans = wall["ranges"][lod]
             if lod == "near" and sum(r["count"] for r in spans)*32 > budget:
                 row["hold"] = "budget"
                 continue
             parts = extract(blob, {key: spans}, [key])
             require(parts, "Missing facade geometry")
+            if "survey" in row:
+                paint(parts, row["survey"])
+            if fit:
+                parts = [align(part, wall, fit) for part in parts]
             if lod == "far":
                 backing = shell_patch(meshes[owner], cut)
                 parts = [dict(compact(part), lod="far") for part in parts]
@@ -184,6 +260,8 @@ def measured_layer(tile, rows, walls, near, buildings, budget, *, far):
             pieces[owner], shells[owner] = candidate, cut
             row.pop("hold", None)
             row.update(selected=True, lod=lod)
+            if fit:
+                row["shellFit"] = fit
             if lod == "near" and len(pieces) == 12:
                 break
     if not pieces:
@@ -193,11 +271,14 @@ def measured_layer(tile, rows, walls, near, buildings, budget, *, far):
     return layer
 
 
-def build(root, revision, out, corridor, budget=LIMIT, with_base=False):
+def build(root, revision, out, corridor, budget=LIMIT, with_base=False, survey=None):
     manifest = verified(root/"integration.json", revision)
     require(manifest["kind"] == "regional-integration" and 0 < budget <= LIMIT, "Invalid street export")
     world, paths, pe = catalog(root, manifest)
     tiles = {t["id"]: t for t in world["tiles"]}
+    evidence = completed_survey(survey, revision, tiles) if survey else None
+    used = set(evidence.get("history", {}).get("used", [])) if evidence else set()
+    history = {}
     public = read(corridor/"world.json")
     demo = {t["id"]: t for t in public["tiles"]}
     samples, footprints, seen = [], [], set()
@@ -229,6 +310,11 @@ def build(root, revision, out, corridor, budget=LIMIT, with_base=False):
                 and not ids.intersection(seen), "Mixed or repeated facade data")
         seen.update(ids)
         rows = ranked(walls, tile, roads, obstacles)
+        if evidence:
+            apply_sector(survey, evidence, key, rows, used)
+            observations = [r["survey"] for r in rows if "survey" in r]
+            if observations:
+                history[key] = observations
         selected = []
         if any(r["source"] == "mapillary" for r in rows):
             layer = measured_layer(tiles[key], rows, walls, asset(tile["facadeLods"]["near"]),
@@ -248,16 +334,19 @@ def build(root, revision, out, corridor, budget=LIMIT, with_base=False):
             near=sum(r["lod"] == "near" for r in selected),
             far=sum(r["lod"] == "far" for r in selected),
             budget=sum(r.get("hold") == "budget" for r in rows),
+            surveyed=sum("survey" in r for r in selected),
+            recovered=sum("shellFit" in r for r in selected),
             shell=sum(r.get("hold") == "shell" for r in rows),
             priority=sum(r["score"] for r in targets[:8])))
         atomic(out/"visibility"/(key+".json"), seal(dict(sector=key, revisionSource=revision, rows=rows)))
     totals = {field: sum(r[field] for r in summaries) for field in (
-        "total", "visible", "measured", "delivered", "targets", "near", "far", "budget", "shell")}
+        "total", "visible", "measured", "delivered", "targets", "near", "far", "budget", "shell", "recovered", "surveyed")}
     ordered = [r["id"] for r in sorted(summaries, key=lambda row: (-row["priority"], row["id"])) if r["targets"]]
     batches = [ordered[i:i+8] for i in range(0, len(ordered), 8)]
     if len(batches) >= 2 and len(batches[-1]) == 1:
         batches[-1].insert(0, batches[-2].pop())
-    report = seal(dict(kind="street-visibility", integration=revision, samples=roads.n, sectors=summaries,
+    provenance = dict(surveyHistory=dict(walls=history, used=sorted(used), revision=evidence["revision"])) if evidence else {}
+    report = seal(dict(kind="street-visibility", integration=revision, samples=roads.n, sectors=summaries, **provenance,
                        batches=batches, totals=totals, packedSectors=len(descriptors),
                        buildings=sum(r["buildings"] for r in descriptors), higher=sum(r["higher"] for r in descriptors),
                        peakBytes=max((r["bytes"] for r in descriptors), default=0)))
@@ -294,6 +383,7 @@ if __name__ == "__main__":
     for flag in ("root", "out", "corridor"):
         parser.add_argument("--"+flag, type=Path, required=True)
     parser.add_argument("--revision", required=True)
+    parser.add_argument("--survey", type=Path, help="Apply a verified street survey to the original integration")
     parser.add_argument("--with-base", action="store_true", help="Stage the verified world for the corridor loader")
     args = parser.parse_args()
-    build(args.root, args.revision, args.out, args.corridor, with_base=args.with_base)
+    build(args.root, args.revision, args.out, args.corridor, with_base=args.with_base, survey=args.survey)

@@ -505,3 +505,113 @@ delivers 10,216 of those. Another 37,594 visible walls still need survey
 evidence. The 16-sector sample includes 13 packets with 291 measured
 walls on 184 buildings. At runtime the separate nine-wall review takes
 precedence over four packet walls on three of those buildings.
+
+### Street survey, shell recovery and distance detail (11.11)
+
+The street export finishes both 11.10 passes before processing unmatched
+walls. On the same building it projects nearby shell triangles into the
+facade rectangle. The repair requires at least 99% coverage, at most
+0.001 m² of overlap, depth deviations within 25 mm, a slope at most 1%
+and a maximum fit residual of 4 mm. The clipping window shifts only in
+depth. The exporter moves the far surface onto the fitted plane and
+records the correction in `shellFit` in the sector visibility file. These
+measurements describe agreement with the original building mesh. Real
+world surveying accuracy requires separate reference data.
+
+At runtime, the optional street layer derives raised trim and window
+mullions from existing far panels. A wall gains these procedural details
+within 30 m of its opening bounds in plan view and loses them beyond 38 m.
+The two thresholds prevent oscillation. The camera follows the vehicle,
+so distance uses the streamed driving position in the sector's local
+frame. Trim shares the metal batch. Only its draw indices change on a
+transition. The geometry stays resident until sector eviction and costs
+additional vertex memory. It needs no extra network requests. Detailed
+and separately reviewed walls keep their original geometry.
+
+#### Collecting and applying photographic measurements
+
+First export a visibility plan with `pilot_sector=all` as above. Supply
+its run ID to `seed_run` in survey mode. For example, this command uses
+the 11.10 integration and its matching plan while both are available.
+
+```sh
+gh workflow run regional-road-campaign.yml \
+  -f world_run=51648700223 \
+  -f pilot_revision=6f180871b4dcbfae62fb71e6b581404e792f6b8beb17628a044201b33cefbcca \
+  -f pilot_sector=survey -f seed_run=51803761769 -f photo_limit=4
+```
+
+The job reads the Mapillary access token from Actions secrets. It visits
+all planned batches with 2–16 images per target sector, processing up to
+three disjoint camera neighborhoods concurrently. The example covers 44
+batches and 349 target sectors, for a maximum of 1,396 selected frames.
+One sector has no targets. Each image can cover several walls. A frame
+budget is independent of the number of metadata queries or HTTP retries.
+
+The survey collects only derived measurements, image IDs and diagnostics
+in `regional-street-survey`. A measurement needs consistent color samples
+from at least two camera positions separated by at least 2 m. The exporter
+also requires a matching owner, endpoint-based wall ID and confirmed
+street frontage. It preserves existing exclusions. The new far surfaces
+receive measured masonry color and estimated material. Opening proposals
+remain in the evidence for later geometry review. No photos are published.
+
+- For an interrupted survey, repeat the command with the same inputs
+  and add `-f resume_run=CHECKPOINT_RUN`. Completed sector files are
+  verified and reused. Failures block promotion until a successful retry.
+- To replay a completed survey without camera access, use
+  `-f pilot_sector=all -f photo_limit=0 -f seed_run=SURVEY_RUN` with the
+  same integration. The output includes the new plan, packets, public
+  sample, stream verification and standalone game when the route is covered.
+- For another collection pass, use the latest enriched plan as the new
+  survey seed. Its history carries forward confirmed appearances and
+  excludes previously selected image IDs. The plan ranks remaining
+  procedural targets again.
+
+The local equivalents are `pipeline/regional_playable_survey.py` with
+`--root`, `--revision`, `--plan`, `--limit`, `--out` and optional `--resume`,
+then `pipeline/regional_playable_streets.py` with `--survey` pointing to
+the completed survey directory. Keep the token in the environment.
+
+#### Replaying the first 44 batches
+
+The [first collection](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51818395897)
+used the integration and plan above. `pipeline/reference/street-survey.json.gz`
+contains its sealed survey and sector records. It includes derived data
+and image IDs from Mapillary contributors under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Reuse it
+with `pilot_sector=all`, `photo_limit=0`, `seed_run=bundled` and the same
+integration, or pass the file to `--survey` locally. The integration itself
+is still required. Rebuild the archive from the extracted survey artifact
+with the following command.
+
+```sh
+PYTHONPATH=pipeline python - <<'PY'
+from pathlib import Path
+from regional_playable_survey import archive
+archive(Path('data/survey'), Path('pipeline/reference/street-survey.json.gz'))
+PY
+```
+
+All 349 target sectors completed. 331 had selectable pairs and 18 did
+not. The search hit inventory limits in 276 sectors. Lack of a selected
+pair does not establish absence of coverage. The run analyzed 1,295
+distinct images and obtained 145 consistent measurements in 69 sectors.
+Four were higher confidence and 141 were limited. The opening detector
+found one cross-view window candidate. Keep it in review.
+
+| Same 350-sector integration | #344 | [Repair only](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51822253642) | [Repair and survey](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51822462361) |
+| --- | ---: | ---: | ---: |
+| Sectors with measured packets | 298 | 298 | 309 |
+| Buildings in packets | 5,983 | 5,988 | 6,063 |
+| Detailed walls | 2,151 | 2,151 | 2,151 |
+| Far walls | 8,065 | 8,081 | 8,226 |
+| Unmatched shells | 16 | 0 | 0 |
+| Outstanding survey targets | 37,594 | 37,594 | 37,449 |
+| Largest packet before gzip, bytes | 335,689 | 335,689 | 335,689 |
+
+The comparison retained all 10,216 original packet walls exactly. The
+16 repairs achieved at least 99.97% backing coverage with at most 3.63 mm
+residual. All 145 new measurements fit. The 16-sector public sample now
+contains 294 packet walls. Four still defer to the separate reviewed
+buildings. This sample covers only part of the surveyed area.
