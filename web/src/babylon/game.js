@@ -103,8 +103,11 @@ export async function startGame(webgl = false, loadCivilian = null) {
     );
   }
   let inspection = 0;
+  function inspect(mode) {
+    return sim.castCameras[Math.floor((mode - 1) / 2)]?.(mode % 2 ? 1 : 2);
+  }
   function present() {
-    const camera = inspection && sim.commuterCamera?.(inspection);
+    const camera = inspection && inspect(inspection);
     if (!camera) inspection = 0;
     engine.setPose(camera || explore.pose());
     engine.draw();
@@ -141,11 +144,11 @@ export async function startGame(webgl = false, loadCivilian = null) {
           ? 'Dron'
           : Math.round(Math.abs(p.speed) * 3.6) + ' km/h';
     el('camera').textContent = p.mode === 'drone' ? 'Volver · C' : 'Dron · C';
-    const review = sim.commuterCamera && p.mode === 'walk' && !nav.active;
+    const review = sim.castCameras.length > 0 && p.mode === 'walk' && !nav.active;
     el('hint').textContent =
-      (inspection && (inspection === 1 ? 'J · Primer plano' : 'J · Volver')) ||
+      (inspection && (inspection % 2 ? 'J · Primer plano' : 'J · Siguiente vista')) ||
       p.message ||
-      (review && sim.commuterCamera(1) && 'J · Ver peatón   ·   F · Subir al auto') ||
+      (review && sim.castCameras.some((camera) => camera(1)) && 'J · Ver peatón   ·   F · Subir al auto') ||
       (p.edge
         ? 'Límite de Buceo'
         : nav.active
@@ -326,9 +329,11 @@ export async function startGame(webgl = false, loadCivilian = null) {
       return;
     }
     if (e.target.matches('input,select') || e.repeat) return;
-    if (e.code === 'KeyJ' && sim.commuterCamera && explore.state().mode === 'walk' && !nav.active) {
+    if (e.code === 'KeyJ' && sim.castCameras.length > 0 && explore.state().mode === 'walk' && !nav.active) {
       keys.clear();
-      inspection = (inspection + 1) % 3;
+      do {
+        inspection = (inspection + 1) % (1 + 2 * sim.castCameras.length);
+      } while (inspection && !inspect(inspection));
       hud();
       return;
     }

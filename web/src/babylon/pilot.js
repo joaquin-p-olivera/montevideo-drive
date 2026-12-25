@@ -54,7 +54,8 @@ export async function buceo(canvas, settings) {
   const stats = () => ({
     ...engine.stats(),
     ...(pilot.film ? { film: pilot.film } : {}),
-    ...(pilot.wardrobe?.civilian ? { civilian: pilot.wardrobe.civilian.stats() } : {}),
+    ...(pilot.wardrobe?.commuter?.stats ? { civilian: pilot.wardrobe.commuter.stats() } : {}),
+    ...(pilot.wardrobe?.resident?.stats ? { resident: pilot.wardrobe.resident.stats() } : {}),
     ...(pilot.volume
       ? { volume: true, playerTriangles: (pilot.wardrobe?.runner.data.indices.length ?? 0) / 3 }
       : {}),
@@ -127,7 +128,7 @@ export async function buceo(canvas, settings) {
     view,
     density,
     // Expose only camera coordinates for the deterministic street review.
-    commuterCamera: pilot.wardrobe?.civilian?.camera,
+    castCameras: [pilot.wardrobe?.commuter?.camera, pilot.wardrobe?.resident?.camera].filter(Boolean),
     portraitCameras() {
       return ['commuter', 'resident'].flatMap((name) => {
         const m = pilot.scene?.getMeshByName('Buceo ' + name);

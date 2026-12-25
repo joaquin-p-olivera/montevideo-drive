@@ -156,16 +156,27 @@ export async function outfitMap(scene, url) {
   return map;
 }
 
-export async function loadPeople(scene) {
+export async function loadPeople(scene, loadCivilian) {
   const map = await outfitMap(scene, './models/buceo/outfits.jpg');
+  async function standard(key) {
+    const model = decodeSkin(await assetBytes('./models/buceo/' + key + '.glb.gz', true));
+    model.map = map;
+    return model;
+  }
+  const runner = await standard('runner');
   const entries = await Promise.all(
-    ['runner', 'commuter', 'resident'].map(async (key) => [
-      key,
-      decodeSkin(await assetBytes('./models/buceo/' + key + '.glb.gz', true)),
-    ])
+    ['commuter', 'resident'].map(async (key) => {
+      if (loadCivilian) {
+        try {
+          return [key, await loadCivilian(scene, key)];
+        } catch (error) {
+          console.warn('Using the original ' + key + ' after a civilian load error', error);
+        }
+      }
+      return [key, await standard(key)];
+    })
   );
-  for (const [, skin] of entries) skin.map = map;
-  return Object.fromEntries(entries);
+  return { runner, ...Object.fromEntries(entries) };
 }
 
 export function skinMesh(scene, model, name) {
@@ -227,8 +238,8 @@ function wardrobeFitter(mesh, { panels, data }) {
 // source foot matrices already contain the phase, stops and ground height.
 export function nearWalkers(scene, wardrobe) {
   const slots = ['commuter', 'resident'].map((name) => {
-    if (name === 'commuter' && wardrobe.civilian) {
-      const { mesh, animate } = wardrobe.civilian;
+    if (wardrobe[name].animate) {
+      const { mesh, animate } = wardrobe[name];
       mesh.setEnabled(false);
       return { mesh, animate, id: -1 };
     }

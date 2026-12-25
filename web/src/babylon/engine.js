@@ -134,16 +134,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   if (pilot) {
     pilot.rig = pilot.createRig(scene, pilot, texture);
     if (pilot.volume)
-      pilot.wardrobe = await loadPeople(scene).catch((error) => {
+      pilot.wardrobe = await loadPeople(scene, settings.loadCivilian).catch((error) => {
         console.warn('Buceo skins unavailable, retaining articulated actors', error);
         return null;
       });
-    if (pilot.wardrobe && settings.loadCivilian) {
-      pilot.wardrobe.civilian = await settings.loadCivilian(scene).catch((error) => {
-        console.warn('Civilian trial unavailable, keeping the standard commuter', error);
-        return null;
-      });
-    }
     pilot.actors = await pilot.createActors(
       scene,
       pilot.city,

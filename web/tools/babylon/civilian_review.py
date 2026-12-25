@@ -30,7 +30,7 @@ def record(output):
             page.on('console', lambda m: errors.append(m.text[:220]) if m.type == 'error' else None)
             page.goto(url+'index.html')
             page.wait_for_function('!!window.frame', timeout=180000)
-            for i in range(216):
+            for i in range(288):
                 image = page.evaluate('t=>frame(t)', i/24)
                 if errors:
                     raise RuntimeError(errors)

@@ -38,7 +38,7 @@ def capture(folder, profile, motion=False, coast=False, portraits=False, skins=N
             for key in ['runner', 'commuter', 'resident']:
                 path = skins / (key + '.glb.gz')
                 page.route('**/models/buceo/' + path.name, lambda r, request, path=path: r.fulfill(path=path))
-        page.goto(url + 'play.html?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather=clear&hour=16&fps=30&rivera=' + profile + ('&civilian=1' if civilian == 'after' else ''), wait_until='commit')
+        page.goto(url + 'play.html?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather=clear&hour=16&fps=30&rivera=' + profile + ('&civilian=0' if civilian == 'before' or skins else ''), wait_until='commit')
         page.wait_for_function('window.ready || window.failed')
         if errors or page.evaluate('!!window.failed'):
             raise RuntimeError(errors)
@@ -68,12 +68,24 @@ def capture(folder, profile, motion=False, coast=False, portraits=False, skins=N
             if civilian:
                 if civilian == 'after' and not state.get('civilian', {}).get('visible'):
                     raise RuntimeError(state.get('civilian'))
-                pose = next(e['pose'] for e in page.evaluate('study.portraits()') if e['name'] == 'commuter')
+                if civilian == 'after':
+                    if not state.get('resident', {}).get('visible'):
+                        raise RuntimeError(state.get('resident'))
+                    for hint in ['Primer plano', 'Siguiente vista', 'Primer plano', 'Siguiente vista', 'Ver peatón']:
+                        page.keyboard.press('j')
+                        if hint not in page.locator('#hint').text_content():
+                            raise RuntimeError(page.locator('#hint').text_content())
+                cast = {e['name']: e['pose'] for e in page.evaluate('study.portraits()')}
+                pose = cast['commuter']
                 x, y, z, a, b, h = pose
                 scale = (z - h) / .26
                 floor = h - 1.35 * scale
                 dx, dy = (x - a) / 1.24, (y - b) / 1.24
+                u, v = cast['resident'][3:5]
+                mid_x, mid_y = (a + u)/2, (b + v)/2
                 for name, camera in [
+                    ('resident', cast['resident']),
+                    ('pair', [mid_x - 7*dy, mid_y + 7*dx, floor + 3.5, mid_x, mid_y, floor + 1.1]),
                     ('commuter', pose),
                     ('street', [a + 2.2*dx - 1.05*dy, b + 2.2*dy + 1.05*dx, floor + 1.3,
                                 a, b, floor + .88*scale]),

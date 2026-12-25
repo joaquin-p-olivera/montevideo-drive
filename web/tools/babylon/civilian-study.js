@@ -29,7 +29,7 @@ const commuter = decodeSkin(await assetBytes('commuter.glb.gz', true));
 commuter.map = await outfitMap(scene, 'outfits.jpg');
 const select = nearWalkers(scene, { commuter, resident: commuter });
 const old = scene.getMeshByName('Buceo commuter');
-const actor = await loadCivilian(scene, 'civilian.glb');
+const actor = await loadCivilian(scene, 'commuter', 'civilian.glb');
 const torso = new Float32Array(16),
   feet = new Float32Array(32);
 torso[0] = 1;
@@ -44,7 +44,7 @@ const ease = (x) => {
 };
 await scene.whenReadyAsync();
 globalThis.frame = (time) => {
-  const zoom = ease((time - 1.3) / 1.1);
+  const zoom = ease((time - 1.3) / 1.1) - ease((time - 8.15) / 1.2);
   const half = 0.36 + 0.72 * zoom;
   const height = 1.53 - 0.59 * zoom;
   camera.position.set(0, height, 6);
