@@ -42,6 +42,25 @@ def discover(folder, out, *, batch_size=12):
     owners = {t["id"] for t in index["tiles"]}
     require(len(ids) == len(set(ids)) == gaps["summary"]["reviewSources"]
             and set(ids) <= owners and 1 <= batch_size <= 12, "Invalid source queue")
+    return scan(gaps, ids, out, batch_size)
+
+
+def street_queue(folder, out, integration):
+    survey = verified(folder/"survey.json")
+    gaps = verified(folder/"complementary.json")
+    ids = [z["sector"] for z in gaps["zones"]]
+    require(survey["kind"] == "street-survey" and not survey["failures"]
+            and gaps["job"] == survey["job"] and gaps["job"]["integration"] == integration
+            and len(ids) == len(set(ids)) == survey["totals"]["complementarySectors"]
+            and set(ids) <= survey["sectors"].keys()
+            and all(survey["totals"][k] == v for k, v in gaps["totals"].items()),
+            "Invalid street source queue")
+    for sid in ids:
+        index_of(sid)
+    return scan(gaps, ids, out, 12)
+
+
+def scan(gaps, ids, out, batch_size):
     out.mkdir(parents=True, exist_ok=True)
     receipt = out/"catalog.json"
     providers = ("commons", "panoramax")
@@ -82,7 +101,10 @@ def discover(folder, out, *, batch_size=12):
         records = [row[p] for row in sectors.values()]
         unique = {r["id"] for record in records for r in record.get("references", [])}
         headings = {r["id"] for record in records for r in record.get("references", []) if r["headingTag"]}
-        summary[p] = dict(status=Counter(r["status"] for r in records),
+        labeled = {r["id"] for record in records for r in record.get("references", [])
+                   if r["licenseLabel"] in sources.LABELS}
+        summary[p] = dict(withKnownLabel=len(labeled), labeledWithHeading=len(labeled & headings),
+                          status=Counter(r["status"] for r in records),
                           sectorsWithResults=sum(bool(r.get("references")) for r in records),
                           distinctReferences=len(unique), withHeading=len(headings))
     atomic(out/"summary.json", seal(dict(catalog=verified(receipt)["revision"], providers=summary)))
@@ -104,11 +126,17 @@ def discover(folder, out, *, batch_size=12):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", required=True, type=Path)
+    parser.add_argument("--street-integration", help="Use a completed street survey instead of regional gaps")
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    results = discover(args.seed, args.out)
+    def collect():
+        if args.street_integration:
+            return street_queue(args.seed, args.out, args.street_integration)
+        return discover(args.seed, args.out)
+
+    results = collect()
     if any(row[p]["status"] == "unavailable" for row in results.values() for p in ("commons", "panoramax")):
         logging.info("Retrying failed probes only")
         sleep(10)
-        discover(args.seed, args.out)
+        collect()

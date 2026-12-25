@@ -11,6 +11,7 @@ from shapely import STRtree, box
 from shapely.geometry import shape
 
 import regional_playable_adaptive as adaptive
+import regional_playable_recovery as recovery
 from regional_campaign import atomic, seal
 from regional_pbr import EXCLUDED
 from regional_reconstruction_package import verified
@@ -57,13 +58,14 @@ def groups(batch, tiles):
         pending = [key for key in pending if key not in group]
 
 
-def validate(part, job, owners, reserved, history=None):
+def validate(part, job, owners, reserved, history=None, allocation=None):
     require(part["job"] == job and part["targets"] == len(owners), "Foreign survey checkpoint")
     stats = part["stats"]
+    budget = allocation[part["sector"]] if "allocation" in job else None
     selected = set(stats["selectedIds"])
     analyzed = set(stats["analyzedIds"])
     require(stats["tile"] == part["sector"] and len(selected) == len(stats["selectedIds"]) == stats["selected"]
-            and len(selected) <= job["limit"] and not selected.intersection(reserved)
+            and len(selected) <= (budget or job)["limit"] and not selected.intersection(reserved)
             and len(analyzed) == len(stats["analyzedIds"]) == stats["analyzed"] and analyzed <= selected
             and all(k.isascii() and k.isdigit() for k in selected), "Invalid camera ledger")
     walls = part["walls"]
@@ -76,6 +78,8 @@ def validate(part, job, owners, reserved, history=None):
         require(job["policy"] == adaptive.POLICY and job["previous"] == history["revision"],
                 "Different adaptive campaign")
         adaptive.validate(stats, owners, history, walls)
+    if budget:
+        recovery.validate(stats, owners, history, budget)
     reserved.update(selected)
 
 
@@ -108,6 +112,8 @@ def completed_survey(folder, revision, tiles):
             and not report["failures"] and 2 <= report["job"]["limit"] <= 16
             and len(planned) == len(set(planned)) and set(planned) == report["sectors"].keys() <= tiles.keys(),
             "Incomplete or foreign survey")
+    if "allocation" in report["job"]:
+        recovery.validate_schedule(report)
     return report
 
 
@@ -144,7 +150,7 @@ def apply_sector(folder, report, key, rows, used):
     part = (report["parts"][key] if "parts" in report else
             verified(folder/"sectors"/(key+".json"), report["sectors"][key]))
     require(part["sector"] == key, "Wrong survey owner")
-    validate(part, report["job"], owners, used, history)
+    validate(part, report["job"], owners, used, history, report.get("allocation"))
     promote(rows, part["walls"])
     if "policy" in report["job"]:
         stats = part["stats"]
@@ -154,7 +160,7 @@ def apply_sector(folder, report, key, rows, used):
         return stats
 
 
-def run(root, revision, plan, out, limit, token, resume=None):
+def run(root, revision, plan, out, limit, token, resume=None, recover=None):
     require(token and 2 <= limit <= 16, "Expected camera access and 2-16 images per sector")
     manifest = verified(root/"integration.json", revision)
     report = load(plan/"report.json")
@@ -183,12 +189,17 @@ def run(root, revision, plan, out, limit, token, resume=None):
     job = dict(integration=revision, plan=report["revision"], limit=limit)
     if history:
         job.update(policy=adaptive.POLICY, previous=history["revision"])
+    allocation = {}
+    if recover:
+        prior = completed_survey(recover, revision, tiles)
+        allocation = recovery.schedule(recover, prior, wanted, history, limit)
+        job.update(allocation=digest(encoded(allocation)))
     reserved, completed, failures = set(history.get("used", [])), {}, {}
     out.mkdir()
 
     def record(key, part):
         require(part["sector"] == key, "Wrong checkpoint sector")
-        validate(part, job, wanted[key], reserved, history)
+        validate(part, job, wanted[key], reserved, history, allocation)
         atomic(out/"sectors"/(key+".json"), part)
         completed[key] = part
 
@@ -205,8 +216,14 @@ def run(root, revision, plan, out, limit, token, resume=None):
         bounds = box(*tiles[key]["bounds"]).buffer(161)
         local = {keys[i]: buildings[keys[i]] for i in tree.query(bounds)}
         try:
-            options = dict(follow_up=adaptive.FollowUp(history, key)) if history else {}
-            stats, walls, _ = measure(root, tiles, local, key, limit, token, [], set(wanted[key]), reserved,
+            budget = limit
+            options = {}
+            if allocation:
+                budget = allocation[key]["limit"]
+                options["follow_up"] = recovery.Recovery(history, key, allocation[key])
+            elif history:
+                options["follow_up"] = adaptive.FollowUp(history, key)
+            stats, walls, _ = measure(root, tiles, local, key, budget, token, [], set(wanted[key]), reserved,
                                       False, **options)
         except (RuntimeError, OSError, ValueError) as error:
             # Never include request URLs or camera credentials in artifacts.
@@ -229,9 +246,12 @@ def run(root, revision, plan, out, limit, token, resume=None):
             if history and number == len(batches) and not failures:
                 review = adaptive.review({k: p["stats"] for k, p in completed.items()}, tiles)
                 totals.update(review["totals"])
+                if allocation:
+                    totals["recovery"] = recovery.summary(completed, allocation)
                 atomic(out/"complementary.json", seal(dict(job=job, **review)))
             logging.info("Batch %d/%d %s", number, len(batches), totals)
             atomic(out/"survey.json", seal(dict(kind="street-survey", job=job, totals=totals, failures=failures,
+                **(dict(allocation=allocation) if allocation else {}),
                 batches=batches, history=history, sectors={k: v["revision"] for k, v in completed.items()},
                 attribution="Mapillary contributors, CC BY-SA 4.0")))
             require(completed or not failures, "Initial batch failed, check Mapillary access")
@@ -243,6 +263,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ("root", "plan", "out", "resume"):
         parser.add_argument("--"+flag, type=Path, required=flag != "resume")
+    parser.add_argument("--recover", type=Path, help="Completed adaptive survey behind the input plan")
     parser.add_argument("--revision", required=True)
     parser.add_argument("--limit", type=int, required=True)
     run(**vars(parser.parse_args()), token=os.environ.get("MAPILLARY_ACCESS_TOKEN"))

@@ -73,7 +73,7 @@ def pair_support(positions, images, pairs, targets, targets_by_key):
             for (u, v), walls in pairs.items()}
 
 
-def choose_pairs(positions, pairs, limit, initial=(), support=None):
+def choose_pairs(positions, pairs, limit, initial=(), support=None, deferred=frozenset()):
     chosen = set(initial)
     covered = {wall for pair, walls in pairs.items() if set(pair) <= chosen for wall in walls}
     while len(chosen) < limit:
@@ -84,7 +84,8 @@ def choose_pairs(positions, pairs, limit, initial=(), support=None):
             if not gain or not cost or cost+len(chosen) > limit:
                 continue
             distance = math.dist(*(positions[k] for k in pair))
-            score = (gain/cost, gain, support[pair] if support else (), min(distance, 10), pair)
+            boost = len((walls-covered) & deferred) if deferred else 0
+            score = ((gain+boost)/cost, boost, gain, support[pair] if support else (), min(distance, 10), pair)
             if rank is None or score > rank:
                 rank, best = score, pair
         if best is None:
@@ -97,7 +98,7 @@ def choose_pairs(positions, pairs, limit, initial=(), support=None):
 
 
 def select(images, excluded, nearby, targets, obstacles, limit, checks=None, retry=False, trace=None, priority=(),
-           prefer_support=False, preflight=None, missing_views=None, missed=None):
+           prefer_support=False, preflight=None, missing_views=None, missed=None, deferred=frozenset()):
     positions, visible = {}, {}
     photos = trace.photos if trace is not None else Counter()
     # A tree or corner can hide the midpoint of a long wall. Try both half
@@ -143,13 +144,13 @@ def select(images, excluded, nearby, targets, obstacles, limit, checks=None, ret
 
     def allocate(preferred, support=None):
         if not checks and not retry:
-            return choose_pairs(positions, pairs, limit, support=support)
-        initial, _ = choose_pairs(positions, pairs, max(0, min(limit//2, limit-3)), support=support)
+            return choose_pairs(positions, pairs, limit, support=support, deferred=deferred)
+        initial, _ = choose_pairs(positions, pairs, max(0, min(limit//2, limit-3)), support=support, deferred=deferred)
         chosen = set(initial)
         supplement(images, positions, visible, earliest, chosen, limit, preferred)
         if retry and len(chosen) < limit:
             supplement(images, positions, missing, dict.fromkeys(targets[0], ""), chosen, limit)
-        return choose_pairs(positions, pairs, limit, chosen, support)
+        return choose_pairs(positions, pairs, limit, chosen, support, deferred)
 
     baseline = allocate(set())
     # Priority exchanges have their own control. For ordinary batches compare
@@ -205,6 +206,8 @@ def measure(root, tiles, buildings, sid, limit, token, prior, targets, excluded,
             skipped["unknown-ground"] += 1
             continue
         analyzed.append(str(meta["id"]))
+        if follow_up and follow_up.deferred is not None:
+            follow_up.sample(cam, image, scene, meta)
         for k, chroma, rel, samples, brick in survey.measure(cam, image, scene):
             if k not in active:
                 continue
