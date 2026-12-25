@@ -53,10 +53,15 @@ def capture(folder, profile, motion=False, coast=False, portraits=False, skins=N
             print(name, state['network'], flush=True)
 
         if corner:
+            corner_views = {
+                **VIEWS,
+                'understory': ((-93.8, 188.8, 16.56, -80.6, 191.6, 18.28), 16, 'clear'),
+                'grido': ((-109.34, 181.31, 16.86, -113.63, 175.43, 16.54), 16, 'clear'),
+            }
             state = page.evaluate('study.frame(-1, 1.8, 2)')
             snap('drive', state['chase'], state)
-            for name in ['passing', 'counter', 'solanoSide']:
-                pose = VIEWS[name][0]
+            for name in ['passing', 'understory', 'grido', 'counter', 'solanoSide']:
+                pose = corner_views[name][0]
                 snap(name, pose, page.evaluate('p=>study.view(p)', pose))
             browser.close()
             return
@@ -125,7 +130,7 @@ if __name__ == '__main__':
     parser.add_argument('folder', type=Path)
     parser.add_argument('profile', choices=['film', 'volume', 'showcase'])
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument('--corner', action='store_true', help='Replay the same four Rivera views')
+    mode.add_argument('--corner', action='store_true', help='Replay the same six Rivera views')
     mode.add_argument('--motion', action='store_true')
     mode.add_argument('--coast', action='store_true')
     mode.add_argument('--portraits', action='store_true')

@@ -11,15 +11,15 @@ VIEWS = ('drive', 'passing', 'counter', 'solanoSide')
 PROFILES = ('volume', 'showcase')
 
 
-def check_view(root, name):
-    captures = [json.loads((root / profile / (name + '.json')).read_text()) for profile in PROFILES]
+def check_view(root, name, profiles=PROFILES):
+    captures = [json.loads((root / profile / (name + '.json')).read_text()) for profile in profiles]
     if captures[0]['camera'] != captures[1]['camera']:
         raise ValueError(f'{name}: camera mismatch')
     row = dict(name=name, camera=captures[0]['camera'])
     reference = captures[0]['state']
-    for profile, capture in zip(PROFILES, captures):
+    for profile, capture in zip(profiles, captures):
         state = capture['state']
-        if bool(state.get('showcase')) != (profile == 'showcase'):
+        if bool(state.get('showcase')) != (profile != 'volume'):
             raise ValueError(f'{name}: incorrect profile')
         if not all(state.get(key) for key in ('volume', 'districtReady', 'webgpu', 'resident', 'civilian')):
             raise ValueError(f'{name}: incomplete WebGPU scene')
@@ -32,8 +32,16 @@ def check_view(root, name):
             raise ValueError(f'{name}: incomplete stream')
         row[profile] = {key: state[key] for key in (
             'indices', 'activeTiles', 'residentBytes', 'meshCount', 'textures', 'skinnedWalkers', 'shadowPasses')}
+        if profile == 'control' and state.get('riveraModels') is not None:
+            raise ValueError(f'{name}: expected the earlier showcase as control')
+        if profile == 'after':
+            pack = state.get('riveraModels') or {}
+            if not (0 < pack.get('activeTrees', 0) <= 8 and pack.get('terraces') == 2
+                    and pack.get('planters') == 5 and pack.get('triangles') == 77795):
+                raise ValueError(f'{name}: missing or unexpected street models')
+            row[profile]['riveraModels'] = pack
     row.update(clock=reference['clock'], player=reference['player'], network=reference['network'])
-    with Image.open(root / 'volume' / (name + '.jpg')) as a, Image.open(root / 'showcase' / (name + '.jpg')) as b:
+    with Image.open(root / profiles[0] / (name + '.jpg')) as a, Image.open(root / profiles[1] / (name + '.jpg')) as b:
         if a.size != b.size or a.size != (1920, 1080):
             raise ValueError(f'{name}: invalid capture size')
         if name == 'passing':
@@ -49,12 +57,14 @@ def check_view(root, name):
     return row
 
 
-def publish(source, destination):
-    frames = [check_view(source, name) for name in VIEWS]
-    for profile in PROFILES:
+def publish(source, destination, models=False):
+    profiles = ('control', 'after') if models else PROFILES
+    views = (*VIEWS, 'understory', 'grido') if models else VIEWS
+    frames = [check_view(source, name, profiles) for name in views]
+    for profile in profiles:
         dest = destination / profile
         dest.mkdir(parents=True, exist_ok=True)
-        for name in VIEWS:
+        for name in views:
             shutil.copyfile(source / profile / (name + '.jpg'), dest / (name + '.jpg'))
     audit = dict(resolution=[1920, 1080], hour=16, weather='clear', cars=100, pedestrians=200,
                  vehicle='gt', backend='Chromium WebGPU / SwiftShader', frames=frames)
@@ -67,5 +77,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path)
     parser.add_argument('destination', type=Path)
+    parser.add_argument('--models', action='store_true', help='Compare the earlier and current Showcase builds')
     args = parser.parse_args()
-    publish(args.source, args.destination)
+    publish(args.source, args.destination, args.models)
