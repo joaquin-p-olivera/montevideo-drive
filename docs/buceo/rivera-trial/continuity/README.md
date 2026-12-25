@@ -46,6 +46,22 @@ The difference in the wide Rivera turn is subtle. The canopy shadow boundary on 
 | Night | Dip headlights, reduce output when aimed into a nearby building and balance signs, luminaires, exposure and bloom | The coarse height grid cannot resolve narrow posts or passing vehicles. |
 | Pacing | A fixed 520-tick automatic drive reports delivered intervals, slowest 1% FPS, consecutive missed deadlines, frames over 50 and 100 ms and route samples. | Browser timing includes submission and scheduling. GPU time requires timestamp support. |
 
+## Static shadow workload · 1920 × 1080
+
+The Volume profile now filters static tiles in sun space for each shadow map. The full list still sets the light bounds. Dynamic objects keep their previous path. Both 1536 px cascades, the 108 m shadow reach and the 234 m Ultra detail radius stay enabled.
+
+| View | Full list | Filtered | Rejected near · far | Indices saved | RGB delta |
+| --- | --- | --- | --- | --- | --- |
+| Rivera | [Open](after/rivera.jpg) | [Open](filtered/rivera.jpg) | 49/274 · 0/274 | 1.66% | 1.46 |
+| Verdi | [Open](after/verdi.jpg) | [Open](filtered/verdi.jpg) | 78/284 · 2/284 | 2.05% | 1.96 |
+| Juana Pereyra | [Open](after/coast.jpg) | [Open](filtered/coast.jpg) | 22/167 · 0/167 | 0.73% | 0.84 |
+
+Across these three matched Full HD views, active indices fell by **1.58%** in aggregate. The captures differ slightly around foliage, reflections and edges. The last column is the mean absolute RGB difference on a 0–255 scale across the decoded JPEGs. The 31-frame driving clips and workload figures above predate this filter. These separate samples cannot establish the frame time on a Mac. [Frame audit](cascades.json)
+
+Use the automatic Mac route below with default settings, then add `&casters=all` to bypass filtering or `&range=base` to restore the original draw range and thresholds. Change one setting per run. The JSON includes per-layer object counts and skipped indices under `shadowPasses` when filtering is active.
+
+To repeat this check from `web/`, build the game and run `python tools/babylon/cascade_review.py /tmp/buceo-cascades` with Playwright, Pillow and Chromium. The script checks the published Volume camera, actor state, sector counts and rendering settings. It also checks that the observed index reduction equals the sum of rejected tile indices for both layers. The baseline is the unfiltered Volume build at `9a167ae`.
+
 ## Mac check
 
 Open `play.html?test=1&renderer=webgpu&rivera=volume&route=rivera&benchmark=1080&vehicle=gt&hour=16` in a visible tab. The run starts automatically after loading. Leave the window size unchanged, then save the JSON. Repeat with `&shadow=single` and with `&indirect=single` separately. Check the backend and shadow map count in the initial snapshot. The test locks 1920 × 1080, Ultra, 100 cars, 200 pedestrians, a 30 FPS cap and no adaptive scaling. Normal saved preferences are isolated from test mode.
