@@ -1,5 +1,70 @@
 # Rivera and Solano López
 
+## Architecture study on Rivera
+
+Use `play.html?rivera=showcase&quality=ultra&vehicle=gt&fps=30&hour=16&temporal=1`.
+Append `&architecture=0` to isolate the previous facades on the same build.
+The default district, survey footprints, collisions and traffic are unchanged.
+Look up at the projecting Diamantis corner from Solano López, then face the
+four windows over the mural. Walk sideways past Grido and Ta-Ta to check
+parallax through the storefronts. Repeat after dark.
+
+### What is modeled
+
+- Two street-facing walls of building 725 share a four-storey Blender module
+  repeated four times. The slabs turn the corner. Rails, glazing, mullions,
+  blinds and folded curtains occupy different planes.
+- Four recessed openings, sills, guards, brick reveals and the curved
+  parapet above Grido follow the existing ground-floor artwork. The city
+  survey anchors the walls. Heights, depths and finishes are estimates.
+- The [glass sample and window backing](../../../../web/public/textures/rivera/CREDITS.md#architectural-glazing)
+  are licensed photographic adaptations. The small glass swatch controls
+  color. The street reflection depends on the view. The rooms are illustrative.
+- The render uses scanned material maps and shares the district's brick and
+  plaster uploads when available. A common roughness texture breaks up the
+  opaque surfaces. A second UV channel carries 657 light charts in a 1024²
+  atlas. Each texel samples 32 hemisphere directions up to 4.8 m away for
+  diffuse visibility and an approximate colored return. Vertical runoff is
+  baked into this modulation. Sun shadows still change with the time of day.
+- Deep shop bays use vertex shading for the aisle, counter and ceiling
+  lighting. Two narrow corner returns stay shallow to avoid intersecting
+  the adjoining windows. The shops are sets seen through glass.
+- Fine geometry enters at 52 m. The two main shells enter at 85 m for
+  the mural and 122 m for Diamantis. Each exit threshold adds 9 m. Hiding
+  the layers reduces draw work while keeping the assets resident. Survey
+  walls remain available at long range and if the GLB fails to load.
+
+### Reproduce the comparison
+
+The control is `f4eebf8`, the preceding Showcase build on this branch.
+The candidate renderer is `1751579`. Use separate clean checkouts with
+dependencies installed. Run from `web` with Chromium, Playwright, Pillow
+and FFmpeg available. Use the same version of the capture script from this
+revision on both checkouts. The GLB and atlas are checked in. To rebuild
+them with Blender 4.3.2, run the following command on the candidate only.
+
+```sh
+blender --factory-startup -b -t 1 --python-exit-code 1 -P tools/babylon/build_frontages.py
+```
+
+```sh
+# Control checkout with the capture script copied into tools/babylon
+npm run build
+PYTHONPATH=tools CHROMIUM=/usr/bin/chromium python tools/babylon/architecture_review.py /tmp/arch/before
+
+# Candidate checkout
+npm run build
+PYTHONPATH=tools CHROMIUM=/usr/bin/chromium python tools/babylon/architecture_review.py /tmp/arch/after
+PYTHONPATH=tools python tools/babylon/architecture_pairs.py /tmp/arch /tmp/media
+```
+
+Each pass uses WebGPU on SwiftShader with 100 vehicles and 200 people in
+the simulation. The motion samples are eight simulation ticks apart at
+60 Hz. The H.264 output holds each of the 18 samples for four frames at
+30 Hz, with no interpolation. Each pass lasts 2.4 s. The comparison plays
+both passes and then a synchronized split. Use the sustained driving test
+below to evaluate frame pacing on hardware.
+
 ## Lighting, reflections and sampling
 
 Use `play.html?rivera=showcase&quality=ultra&vehicle=gt&fps=30&hour=16&temporal=1` on WebGPU.
