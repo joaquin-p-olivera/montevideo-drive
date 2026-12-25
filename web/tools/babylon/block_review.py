@@ -138,15 +138,17 @@ def check_pair(left, right, sample, motion, *, district=False, start=None, profi
                 before={k: a.get(k) for k in fields}, after={k: b[k] for k in fields})
 
 
-def encode(inputs, target, *, count=len(TRACK), rate=6, labels=('BASE','BLOCK'), credit=''):
+def encode(inputs, target, *, count=len(TRACK), rate=6, labels=('BASE','BLOCK'), credit='', center_pair=False):
     command = ['ffmpeg', '-loglevel', 'error', '-y']
     for folder in inputs:
         command += ['-framerate', str(rate), '-i', str(folder / 'f%03d.jpg')]
     if len(inputs) == 2:
-        # Keep the same horizontal field of view. Show one half of each
-        # frame instead of shrinking two videos to 640x360.
+        # The driving wipe preserves the horizontal field of view. For
+        # on-foot comparisons, keep the same centre crop on both sides
+        # to show both silhouettes at the original 720p sampling density.
+        left, right = (320, 320) if center_pair else (0, 640)
         command += ['-filter_complex',
-                    '[0:v]crop=640:720:0:0[l];[1:v]crop=640:720:640:0[r];'
+                    f'[0:v]crop=640:720:{left}:0[l];[1:v]crop=640:720:{right}:0[r];'
                     '[l][r]hstack,drawbox=x=639:y=0:w=2:h=720:c=white@0.7:t=fill,'
                     f'drawtext=text={labels[0]}:x=24:y=24:fontsize=23:fontcolor=white:box=1:boxborderw=8:boxcolor=black@0.7,'
                     f'drawtext=text={labels[1]}:x=w-tw-24:y=24:fontsize=23:fontcolor=white:box=1:boxborderw=8:boxcolor=black@0.7']

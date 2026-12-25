@@ -67,7 +67,7 @@ def export(root):
     if frames[-1]['camera']['speed'] <= frames[6]['camera']['speed'] or frames[-1]['camera']['mode']!='walk':
         raise ValueError('Expected a transition from walking to running')
     for folders, name in [([left],'before'),([right],'after'),([left,right],'split')]:
-        encode(folders,out/(name+'.mp4'),count=len(frames),rate=11,labels=('FILM','VOLUME'),
+        encode(folders,out/(name+'.mp4'),count=len(frames),rate=11,labels=('FILM','VOLUME'),center_pair=True,
                credit='Buceo skins adapted from MakeHuman CC0. Cesium Man and Milk Truck, Cesium 2017 CC BY 4.0.')
     example = json.loads((root/'after/roof.json').read_text())['state']
     audit = dict(renderer='Chromium WebGPU SwiftShader', hour=16, quality='ultra', weather='clear',
