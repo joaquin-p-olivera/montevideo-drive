@@ -201,12 +201,6 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         shadow.addShadowCaster(mesh);
     }
   }
-  if (pilot?.showcase && settings.architecture && settings.loadCivilian) {
-    pilot.architecture = await installArchitecture(scene, shadow).catch((error) => {
-      console.warn('Keeping the original Rivera elevations', error);
-      return null;
-    });
-  }
   for (const g of groups) {
     const s = surface(g);
     if (pilot?.film?.materials) s.map = filmTexture(s.map);
@@ -333,6 +327,12 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     if (streamed) continue;
     mesh.receiveShadows = true;
     if (casts(s) && g.kind !== 'shop-glass') shadow.addShadowCaster(mesh);
+  }
+  if (pilot?.showcase && settings.architecture && settings.loadCivilian) {
+    pilot.architecture = await installArchitecture(scene, shadow, materials).catch((error) => {
+      console.warn('Keeping the original Rivera elevations', error);
+      return null;
+    });
   }
   if (integral) exposure(scene, materials, pilot);
   if (integral) await installHero(scene, pilot, shadow);

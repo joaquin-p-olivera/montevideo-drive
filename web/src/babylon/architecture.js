@@ -16,7 +16,17 @@ export function frontageRange(site, fine, active, x, y) {
   return Math.hypot(x - a, y - b) < radius + (active ? 9 : 0);
 }
 
-function finishes(scene) {
+function finishes(scene, district) {
+  // Borrow the already composited 2K masonry from the district. Do not
+  // change the strength, orientation or lifecycle of those shared maps.
+  const shared = new Map();
+  for (const [name, key] of [
+    ['Rivera brick', 'brick'],
+    ['Rivera stucco', 'plaster'],
+  ]) {
+    const source = district.get(key);
+    if (source?.albedoTexture && source.bumpTexture) shared.set(name, source);
+  }
   const maps = new Map();
   function image(url, linear = false) {
     if (!maps.has(url)) {
@@ -45,9 +55,15 @@ function finishes(scene) {
     mat.backFaceCulling = kind !== 'glass' && kind !== 'rail';
     if (scans[kind]) {
       const scan = scans[kind];
-      mat.albedoTexture = image('./textures/film/' + scan + '_diff_2k.jpg');
-      mat.bumpTexture = image('./textures/' + scan + '_nor_1k.jpg', true);
-      mat.bumpTexture.level = kind === 'brick' ? 0.82 : 0.46;
+      const existing = shared.get(mat.name);
+      if (existing) {
+        mat.albedoTexture = existing.albedoTexture;
+        mat.bumpTexture = existing.bumpTexture;
+      } else {
+        mat.albedoTexture = image('./textures/film/' + scan + '_diff_2k.jpg');
+        mat.bumpTexture = image('./textures/' + scan + '_nor_1k.jpg', true);
+        mat.bumpTexture.level = kind === 'brick' ? 0.82 : 0.46;
+      }
       mat.metallicTexture = image('./textures/concrete_pavement_rough_1k.jpg', true);
       mat.useRoughnessFromMetallicTextureAlpha = false;
       mat.useRoughnessFromMetallicTextureGreen = true;
@@ -75,13 +91,14 @@ function finishes(scene) {
       mat.emissiveTexture = mat.albedoTexture;
     }
   }
-  return { apply, maps };
+  return { apply, maps, shared };
 }
 
-export async function installArchitecture(scene, shadow) {
+export async function installArchitecture(scene, shadow, district = new Map()) {
+  const start = performance.now();
   const pack = await LoadAssetContainerAsync(base + 'frontages.glb', scene, { pluginExtension: '.glb' });
   const layers = [];
-  const { apply, maps } = finishes(scene);
+  const { apply, maps, shared } = finishes(scene, district);
   try {
     const repeat = new Float32Array(storeys * 16);
     for (let i = 0; i < storeys; i++) Matrix.Translation(0, i * 4 * pitch, 0).copyToArray(repeat, 16 * i);
@@ -100,6 +117,13 @@ export async function installArchitecture(scene, shadow) {
       if (repeated) {
         mesh.thinInstanceSetBuffer('matrix', repeat, 16, true);
         mesh.thinInstanceRefreshBoundingInfo();
+      }
+      if (shared.has(mesh.material.name)) {
+        // The district uses bottom-left material UVs. Keep the second
+        // channel in glTF orientation for the light atlas.
+        const uv = mesh.getVerticesData(VertexBuffer.UVKind, true, true);
+        for (let i = 1; i < uv.length; i += 2) uv[i] = 1 - uv[i];
+        mesh.setVerticesData(VertexBuffer.UVKind, uv);
       }
       materials.add(mesh.material);
       mesh.receiveShadows = true;
@@ -120,6 +144,7 @@ export async function installArchitecture(scene, shadow) {
     for (const { mesh } of layers) {
       if (!mesh.material.needAlphaBlending()) shadow.addShadowCaster(mesh, false);
     }
+    const setupMs = performance.now() - start;
     const room = [...materials].find((m) => m.name === 'Rivera room');
     return {
       illuminate(lamps) {
@@ -137,6 +162,8 @@ export async function installArchitecture(scene, shadow) {
       stats() {
         const active = layers.filter((l) => l.active);
         return {
+          setupMs,
+          reusedFinishes: shared.size,
           layers: active.length,
           triangles: active.reduce((n, l) => n + l.triangles, 0),
           texturePixels: [...maps.values()].reduce(
