@@ -8,7 +8,7 @@ from unittest.mock import patch
 from regional_campaign import atomic, seal
 from regional_playable import binary
 from regional_playable_streets import paint
-from regional_playable_survey import apply_sector, completed_survey, groups, load, promote, run, validate
+from regional_playable_survey import apply_sector, archive, completed_survey, groups, load, promote, run, validate
 from regional_world import digest, encoded
 
 
@@ -83,5 +83,10 @@ class Survey(TestCase):
             self.assertEqual(report, load(p/"first/survey.json"))
             apply_sector(p/"second", report, key, self.rows, set())
             self.assertEqual(self.rows[0]["survey"], self.obs)
+            archive(p/"second", p/"survey.json.gz")
+            replay = completed_survey(p/"survey.json.gz", rev, {key: tile})
+            rows = [dict(wall=self.wall, building="house", source="procedural")]
+            apply_sector(p/"survey.json.gz", replay, key, rows, set())
+            self.assertEqual(rows, self.rows)
             with self.assertRaises(ValueError):
                 completed_survey(p/"second", "other", {key: tile})

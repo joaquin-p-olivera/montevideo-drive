@@ -16,6 +16,7 @@ on:
       - web/src/world/**
       - web/tools/test-regional-near.mjs
       - pipeline/road_survey_tests/**
+      - pipeline/reference/street-survey.json.gz
       - pipeline/reference/road-review.json.gz
       - pipeline/reference/road-paint-samples.json.gz
       - pipeline/reference/road-corridor-scan.json.gz
@@ -43,7 +44,7 @@ on:
         description: Revisit a completed pilot campaign in resume_run, or seek independent road views
         default: false
       seed_run:
-        description: Street plan run for survey, completed survey run for all, or road plan for a road campaign
+        description: Street plan run for survey, completed survey run or bundled for all, or road plan for a road campaign
       resume_run:
         description: Checkpoint, replay run, or comma-separated completed near map runs for streaming verification
       sign_run:
@@ -314,7 +315,7 @@ jobs:
           if-no-files-found: error
 
       - uses: actions/download-artifact@v4
-        if: inputs.pilot_sector == 'all' && inputs.seed_run != ''
+        if: inputs.pilot_sector == 'all' && inputs.seed_run != '' && inputs.seed_run != 'bundled'
         with:
           run-id: ${{ inputs.seed_run }}
           name: regional-street-survey
@@ -327,10 +328,12 @@ jobs:
           LIMIT: ${{ inputs.photo_limit }}
           RESUME: ${{ inputs.resume_run }}
           MODE: ${{ inputs.pilot_sector }}
+          SEED: ${{ inputs.seed_run }}
         run: |
           extra=()
           if [[ "$MODE" == all ]]; then
             [[ "$LIMIT" == 0 && -z "$RESUME" ]] || exit 1
+            if [[ "$SEED" == bundled ]]; then extra=(--survey pipeline/reference/street-survey.json.gz); fi
           fi
           if [[ -d data/survey ]]; then extra=(--survey data/survey); fi
           python pipeline/regional_playable_streets.py --root data/integration --revision "$REVISION" \

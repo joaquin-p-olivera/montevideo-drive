@@ -1,6 +1,8 @@
 """Collect paired Mapillary evidence for the unmeasured walls in a sealed street plan."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import gzip
+import json
 import logging
 import os
 from pathlib import Path
@@ -13,7 +15,7 @@ from regional_pbr import EXCLUDED
 from regional_reconstruction_package import verified
 from regional_reconstruction_stream import catalog, checked
 from regional_revisit_views import measure
-from regional_world import digest, encoded, read, require
+from regional_world import digest, encoded, index_of, read, require
 
 
 def load(path):
@@ -72,8 +74,29 @@ def validate(part, job, owners, reserved):
     reserved.update(selected)
 
 
-def completed_survey(folder, revision, tiles):
+def archive(folder, output):
+    """Keep the completed, image-free checkpoint for replay after Actions expires."""
     report = load(folder/"survey.json")
+    require(not report["failures"], "Cannot archive an incomplete survey")
+    for key in report["sectors"]:
+        index_of(key)
+    parts = {key: verified(folder/"sectors"/(key+".json"), pin) for key, pin in report["sectors"].items()}
+    output.write_bytes(gzip.compress(encoded(dict(report=report, parts=parts)), mtime=0))
+
+
+def completed_survey(folder, revision, tiles):
+    if folder.is_file():
+        with gzip.open(folder) as stream:
+            bundle = json.load(stream)
+        report = bundle["report"]
+        require(report == seal({k: v for k, v in report.items() if k != "revision"})
+                and bundle["parts"].keys() == report["sectors"].keys(), "Damaged survey archive")
+        for key, part in bundle["parts"].items():
+            require(part == seal({k: v for k, v in part.items() if k != "revision"})
+                    and part["revision"] == report["sectors"][key], "Damaged survey sector")
+        report = dict(report, parts=bundle["parts"])
+    else:
+        report = load(folder/"survey.json")
     planned = [k for batch in report["batches"] for k in batch]
     require(report["kind"] == "street-survey" and report["job"]["integration"] == revision
             and not report["failures"] and 2 <= report["job"]["limit"] <= 16
@@ -107,7 +130,8 @@ def apply_sector(folder, report, key, rows, used):
         require(key not in report["sectors"], "Unexpected survey sector")
         return
     require(key in report["sectors"], "Missing survey sector")
-    part = verified(folder/"sectors"/(key+".json"), report["sectors"][key])
+    part = (report["parts"][key] if "parts" in report else
+            verified(folder/"sectors"/(key+".json"), report["sectors"][key]))
     require(part["sector"] == key, "Wrong survey owner")
     validate(part, report["job"], owners, used)
     promote(rows, part["walls"])
