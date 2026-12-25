@@ -70,3 +70,32 @@ test('the lobby has bounded ray divisions and translates to GLSL', () => {
   assert.equal(glslChunk('atan2(y,x)'), 'atan(y,x)');
   assert.doesNotMatch(glsl, /let |var |vec[234]f|fragmentInputs\.|uniforms\./);
 });
+
+test('building glass and vehicle paint share a probe atlas, with interior mapping on windows alone', async () => {
+  const { NullEngine, Scene, PBRMaterial, ShaderLanguage } = await import('@babylonjs/core');
+  const { installProbes } = await import('../../src/babylon/rivera-probes.js');
+  const engine = new NullEngine();
+  try {
+    const scene = new Scene(engine);
+    const window = new PBRMaterial('window', scene);
+    const paint = new PBRMaterial('GT paint', scene);
+    const road = new PBRMaterial('road', scene);
+    const g = grid(480);
+    installProbes(scene, g, new Uint8Array(g.nx * g.ny * 4));
+    const plugins = [window, paint].map((mat) => mat.pluginManager.getPlugin('Local street radiance'));
+    const textures = [];
+    for (const plugin of plugins) {
+      plugin.getActiveTextures(textures);
+      const code = plugin.getCustomCode('fragment', ShaderLanguage.GLSL);
+      assert.match(code.CUSTOM_FRAGMENT_DEFINITIONS, /uniform sampler2D riveraProbe/);
+      const body = code.CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION;
+      assert.match(body, /atan\(/);
+      assert.doesNotMatch(body, /atan2\(|textureSample|vec[234]f|uniforms\.|fragmentInputs\./);
+      assert.equal(body.includes('downlight'), plugin === plugins[0]);
+    }
+    assert.equal(textures[0], textures[1]);
+    assert.equal(road.pluginManager.getPlugin('Local street radiance'), null);
+  } finally {
+    engine.dispose();
+  }
+});
