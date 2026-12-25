@@ -20,17 +20,29 @@ camera.maxZ = 250;
 new HemisphericLight('sky', Vector3.Up(), scene).intensity = 0.82;
 new DirectionalLight('sun', new Vector3(0.5, -1, 0.25), scene).intensity = 0.75;
 
+const variants = new Map();
+
 window.loadPilot = async (layers) => {
-  for (const { path, offset } of layers) {
+  for (const { path, offset, variant } of layers) {
     const { meshes } = await ImportMeshAsync(path, scene);
-    for (const mesh of meshes) if (!mesh.parent) mesh.position.addInPlace(gl(offset));
+    const roots = meshes.filter((mesh) => !mesh.parent);
+    for (const root of roots) root.position.addInPlace(gl(offset));
+    if (variant) {
+      if (variants.has(variant)) throw new Error('Duplicate pilot variant');
+      variants.set(variant, roots);
+    }
   }
   return {
     meshes: scene.meshes.length,
     vertices: scene.meshes.reduce((sum, mesh) => sum + mesh.getTotalVertices(), 0),
   };
 };
-window.capturePose = async ({ position, rotation, fov }) => {
+window.capturePose = async ({ position, rotation, fov, enabled = [] }) => {
+  const active = new Set(enabled);
+  for (const name of active) if (!variants.has(name)) throw new Error('Missing pilot variant');
+  for (const [name, roots] of variants) {
+    for (const root of roots) root.setEnabled(active.has(name));
+  }
   const [right, down, forward] = rotation.map(gl);
   const basis = Matrix.Identity();
   Matrix.FromXYZAxesToRef(right, down.negate(), forward.negate(), basis);
