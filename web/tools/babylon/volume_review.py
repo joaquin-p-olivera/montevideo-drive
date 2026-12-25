@@ -19,7 +19,7 @@ VOLUME = {
 }
 
 
-def capture(folder, profile, motion=False, coast=False, portraits=False):
+def capture(folder, profile, motion=False, coast=False, portraits=False, skins=None):
     folder.mkdir(parents=True, exist_ok=True)
     width, height = (1280, 720) if motion else (1920, 1080)
     with serve(WEB/'public') as url, sync_playwright() as pw:
@@ -33,6 +33,11 @@ def capture(folder, profile, motion=False, coast=False, portraits=False):
         page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
         page.on('console', lambda m: errors.append(m.text[:512]) if m.type == 'error' or
                 any(s in m.text for s in ['GPUValidationError', 'Invalid CommandBuffer', 'WebGPU uncaptured error']) else None)
+        if skins:
+            # Isolate the original actor meshes in the same environment.
+            for key in ['runner', 'commuter', 'resident']:
+                path = skins / (key + '.glb.gz')
+                page.route('**/models/buceo/' + path.name, lambda r, request, path=path: r.fulfill(path=path))
         page.goto(url + 'play.html?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather=clear&hour=16&fps=30&rivera=' + profile, wait_until='commit')
         page.wait_for_function('window.ready || window.failed')
         if errors or page.evaluate('!!window.failed'):
@@ -60,13 +65,15 @@ def capture(folder, profile, motion=False, coast=False, portraits=False):
                 snap(f'f{i:03}', page.evaluate('study.observer()'), state)
         else:
             state = page.evaluate('study.keyframe(.05)')
-            if not coast:
+            if not coast and not skins:
                 snap('walk', page.evaluate('study.observer()'), state)
-            extras = page.evaluate('study.portraits()') if portraits else []
+            extras = page.evaluate('study.portraits()') if portraits or skins else []
             print('NPC cameras',extras,flush=True)
             x, y, z, a = (player[k] for k in ('x', 'y', 'z', 'heading'))
             portrait = (x+1.38*math.cos(a), y+1.38*math.sin(a), z+1.58, x, y, z+1.34)
             for name, pose in [('portrait', portrait), *((e['name'],e['pose']) for e in extras), *VOLUME.items()]:
+                if skins and name not in ('portrait','resident','commuter'):
+                    continue
                 if coast and name not in ('gallery', 'roof'):
                     continue
                 snap(name, pose, page.evaluate('p=>study.view(p)', pose))
@@ -81,5 +88,6 @@ if __name__ == '__main__':
     mode.add_argument('--motion', action='store_true')
     mode.add_argument('--coast', action='store_true')
     mode.add_argument('--portraits', action='store_true')
+    mode.add_argument('--skins', type=Path, help='Compare previous rig files from this folder in the current district')
     args = parser.parse_args()
-    capture(args.folder, args.profile, args.motion, args.coast, args.portraits)
+    capture(args.folder, args.profile, args.motion, args.coast, args.portraits, args.skins)
