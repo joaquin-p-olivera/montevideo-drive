@@ -3,6 +3,8 @@ import argparse
 import json
 from pathlib import Path
 
+from PIL import Image
+
 from block_review import capture, check_pair
 from district_review import samples
 
@@ -12,6 +14,19 @@ def groups():
     # originally appeared in the 720p clips. Replay them at native 1080p.
     yield [row for row in samples(True) if row[0][0] in ('rivera11', 'verdi08', 'pereyra03')]
     yield list(samples(False))
+
+
+GLASS = {'rivera11': (1, 925, 105, 1030), 'pereyra03': (301, 737, 385, 799)}
+
+
+def windshield_edges(path, rect):
+    # Each patch stays inside the glass, clear of seals, wipers and
+    # the sun glint. Count abrupt vertical jumps across the stepped edge.
+    with Image.open(path) as frame:
+        patch = frame.crop(rect).convert('L')
+    pixels = patch.load()
+    return sum(abs(pixels[x, y] - pixels[x, y - 1]) >= 12
+               for x in range(patch.width) for y in range(1, patch.height))
 
 
 def audit(root):
@@ -29,6 +44,10 @@ def audit(root):
                     raise ValueError(f'{name}: storefront reflection pass missing')
                 pair[side]['windows'] = state['facades']['streetWindows']
                 pair[side]['shopMirror'] = state.get('shopReflection')
+                if name in GLASS:
+                    pair[side]['windshieldEdges'] = windshield_edges(root / side / (name + '.jpg'), GLASS[name])
+            if name in GLASS and pair['after']['windshieldEdges'] >= pair['before']['windshieldEdges']:
+                raise ValueError(f'{name}: stepped windshield edge did not improve')
             if pair['after']['windows'] <= pair['before']['windows']:
                 raise ValueError(f'{name}: fitted openings missing')
             rows.append(pair)
