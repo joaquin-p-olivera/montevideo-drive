@@ -1,6 +1,7 @@
 import * as Geo from './geometry/index.js';
 import {
   neighboringShops,
+  counterFront,
   residentialBay,
   cutEntrance,
   shopReturn,
@@ -737,6 +738,7 @@ export function solanoDetails(
       }
       if (build === muralHouse) upperGrilles(box);
       if (build === shops) neighboringShops(box, sign, length);
+      if (street && (build === kiosk || build === butcher)) counterFront(box, length, build === kiosk);
       if (build === insetHouse) residentialBay(box, length);
       if (pharmacy) pharmacyEdge(box, length);
       if (build === diamantis) podiumReturns(box, length);

@@ -205,3 +205,37 @@ export function cornerDisplays(box, w, side) {
     box(u, 7.75, d, span + 0.24, 0.13, 0.31, edge, PLASTER);
   }
 }
+
+// Apply shallow fittings to the existing Solano shop spans. Leave the
+// entry bays clear and retain the survey's lettering and awning edges.
+export function counterFront(box, w, kiosk) {
+  const center = w * (kiosk ? 0.5 : 0.675);
+  const span = kiosk ? w - 0.48 : w * 0.29;
+  const d = kiosk ? 0.88 : 0.49;
+  const trim = kiosk ? 0x4d392a : 0x28282a;
+  const frame = kiosk ? 0xaf9166 : 0xbab4a6;
+  for (const z of [0.32, 1.96, 2.13]) box(center, z, d, span, 0.055, 0.071, trim, METAL);
+  const bays = kiosk ? 4 : 3;
+  for (let i = 0; i < bays; i++) {
+    const u = center + span * ((i + 0.5) / bays - 0.5);
+    if (kiosk && i === 3) {
+      box(u - (span / bays) * 0.4, 0.87, d + 0.061, 0.042, 0.48, 0.092, frame, METAL);
+      continue;
+    }
+    const width = span / bays - 0.135;
+    box(u, 0.1, d, width, 0.21, 0.15, trim, METAL);
+    box(u, 0.63, d + 0.023, width, 0.06, 0.125, frame, METAL);
+    box(u, 1.25, d + 0.023, width, 0.041, 0.123, trim, METAL);
+    box(u, 1.25, d + 0.092, width, 0.018, 0.027, frame, METAL);
+    for (const level of [0.69, 1.3]) {
+      for (let j = 0; j < 5; j++) {
+        const a = u + (j - 2) * width * 0.164;
+        const height = 0.185 + 0.095 * Math.cos(i * 2 + j * 4 + level * 7);
+        const shade = [0x674f37, 0x8a3927, 0xcdbd95, 0x4a5550, 0x353538][
+          (i + 3 * j + (level > 1 ? 1 : 0)) % 5
+        ];
+        box(a, level, d, width * 0.123, height, 0.072, shade, METAL);
+      }
+    }
+  }
+}
