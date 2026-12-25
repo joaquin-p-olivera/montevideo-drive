@@ -26,6 +26,18 @@ export function retailRoom(face, point, rect, type, cell, w, h, index, volume = 
     for (const x of [l, r]) side(x, b, t, d, d - thickness, edge);
   }
   const rear = -depth;
+  if (volume) {
+    // Thin bands along the jamb, ceiling and floor soften the transition
+    // to the back panel without adding lights or blending passes.
+    for (let i = 0; i < 4; i++) {
+      const near = rear + 0.012 + depth * 0.054 * i;
+      const far = i === 0 ? rear : near - depth * 0.054;
+      const tone = [0x272325, 0x423b36, 0x595049, 0x686052][i];
+      for (const x of [0.006, w - 0.006]) side(x, 0.007, h - 0.007, near, far, tone);
+      deck(0.005, w - 0.005, 0.006, near, far, tone);
+      deck(0.005, w - 0.005, h - 0.006, near, far, tone);
+    }
+  }
   for (const x of [0, w]) {
     side(x, 0, h, 0.058, rear, 0x756e60);
     for (let j = 0; j < 3; j++) {
@@ -45,7 +57,16 @@ export function retailRoom(face, point, rect, type, cell, w, h, index, volume = 
 
   // Keep the photograph on the back of its own aperture. Neighbouring
   // bays carry staggered physical shelves with merchandise silhouettes.
-  rect('shop-recess', { r: 1.7, g: 1.62, b: 1.47 }, 0, w, 0, h, rear, cell);
+  rect(
+    'shop-recess',
+    volume ? { r: 1.52, g: 1.38, b: 1.2 } : { r: 1.7, g: 1.62, b: 1.47 },
+    0,
+    w,
+    0,
+    h,
+    rear,
+    cell
+  );
   if (grocery) {
     if (volume) {
       // The cooler casing, recessed grille and shelf uprights sit behind
@@ -53,7 +74,10 @@ export function retailRoom(face, point, rect, type, cell, w, h, index, volume = 
       box(0.02, w - 0.02, h - 0.33, h - 0.19, -0.144, 0.144, 0x454848, 0x696961);
       for (let y = h - 0.3; y < h - 0.204; y += 0.024)
         box(0.072, w - 0.072, y, y + 0.011, -0.134, 0.012, 0x22242a, 0x858275);
-      for (const f of cell === 2 ? [0.055, 0.945] : [0.055, 0.485, 0.945]) {
+      if (cell === 0) {
+        box(0.05, w - 0.05, h * 0.51 - 0.026, h * 0.51 + 0.019, rear + 0.049, 0.046, 0x5e605d, 0x9b968b);
+      }
+      for (const f of cell === 2 || cell === 0 ? [0.055, 0.945] : [0.055, 0.485, 0.945]) {
         const x = w * f;
         box(x - 0.021, x + 0.021, 0.035, h - 0.33, -0.129, 0.046, 0x838580, 0x39383b);
         box(x - 0.011, x + 0.011, 0.075, h - 0.33, -0.121, 0.01, 0x363738, 0x211f20);
@@ -68,7 +92,7 @@ export function retailRoom(face, point, rect, type, cell, w, h, index, volume = 
       const inset = cell === 2 ? 0.78 : 0.48;
       const d = rear * inset;
       const stop = cell === 2 ? w * 0.31 : w - 0.06;
-      if (cell !== 2 || row < 2) {
+      if ((cell !== 2 || row < 2) && (!volume || cell !== 0 || row < 3)) {
         box(0.04, w - 0.04, y, y + 0.028, d + 0.034, depth * (1 - inset), 0xa7a696, 0x585756);
         for (let x = 0.055; x < stop - 0.13;) {
           const color = palette[Math.floor(rand() * palette.length)];

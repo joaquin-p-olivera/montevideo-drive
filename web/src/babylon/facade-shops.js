@@ -27,6 +27,14 @@ export function photoBay({ position: [x, , z], width, height }) {
     Math.abs(height - 2.3) < 0.05
   );
 }
+// The smaller Rivera window directly under the projecting corner sign.
+export function cornerBay({ position: [x, , z], width, height }) {
+  return (
+    Math.hypot(x + 99.714, z + 184.375) < 0.12 &&
+    Math.abs(width - 2.18) < 0.05 &&
+    Math.abs(height - 2.3) < 0.05
+  );
+}
 const rubber = paint(0x1f2021);
 const alloy = paint(0xa9abad);
 const white = paint(0xffffff);
@@ -115,7 +123,7 @@ export function shopRecesses(face, details, volume = false) {
     const parts = type === 'pharmacy' ? Math.max(2, Math.round((w + 0.14) / 1.4)) : 1;
     for (let k = 0; k < parts; k++) {
       let cell;
-      if (type === 'grocery') cell = photoBay(o) ? 2 : grocery++ % 2;
+      if (type === 'grocery') cell = photoBay(o) ? 2 : volume ? (cornerBay(o) ? 0 : 1) : grocery++ % 2;
       if (type === 'grido') cell = 4;
       if (type === 'express') cell = 3;
       if (type === 'frost') cell = 5;

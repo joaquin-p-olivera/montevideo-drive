@@ -640,7 +640,7 @@ export async function district(enhanced = false, pilot = null) {
     pilot?.riveraTrial ? await riveraSky() : clouds(integral)
   );
   const groups = finish();
-  if (integral) await installDisplay(groups, pilot?.riveraTrial);
+  if (integral) await installDisplay(groups, pilot?.riveraTrial, pilot?.volume);
   if (city.tiles)
     for (const kind of ['roof', 'mark']) {
       if (!groups.some((g) => g.kind === kind)) groups.push({ kind, remoteOnly: true, indices: [] });

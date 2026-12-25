@@ -105,7 +105,7 @@ function shelf({ box, fade, random }, top, bottom, pharmacy) {
 
 // The two strips and four exposed shelf levels follow the normalised
 // heights measured from Mapillary 1632134304603562 (March 2026).
-export async function installDisplay(groups, study = false) {
+export async function installDisplay(groups, study = false, volume = false) {
   const atlas = groups.find((g) => g.kind === 'shop-recess')?.map;
   if (!atlas) return;
   const image = new Image();
@@ -138,6 +138,40 @@ export async function installDisplay(groups, study = false) {
     c.filter = 'brightness(1.6)';
   }
   c.drawImage(image, 1024, 0, 512, 512);
+  if (volume) {
+    const corner = new Image();
+    corner.src = './textures/rivera/corner.jpg';
+    try {
+      await corner.decode();
+      c.filter = 'brightness(1.52)';
+      c.drawImage(corner, 0, 0, 512, 250);
+    } catch {
+      // Old deployments keep the previous proxy.
+    }
+    c.filter = 'none';
+    // Bake room falloff and shelf contact into existing mipmaps.
+    for (let i = 0; i < 8; i++) {
+      if (i === 5) continue;
+      const x = (i % 4) * 512,
+        y = (i >> 2) * 512;
+      const falloff = c.createRadialGradient(x + 260, y + 190, 52, x + 260, y + 190, 370);
+      falloff.addColorStop(0, '#ffd69414');
+      falloff.addColorStop(0.53, '#4b321411');
+      falloff.addColorStop(1, '#141115c0');
+      c.fillStyle = falloff;
+      c.fillRect(x, y, 512, 512);
+      if (i > 2) continue;
+      for (const height of [250, 342, 405, 467]) {
+        const band = c.createLinearGradient(0, y + height - 14, 0, y + height + 13);
+        band.addColorStop(0, '#140f1000');
+        band.addColorStop(0.48, '#170d0dba');
+        band.addColorStop(0.53, '#f8d79b80');
+        band.addColorStop(1, '#ffc57000');
+        c.fillStyle = band;
+        c.fillRect(x, y + height - 14, 512, 27);
+      }
+    }
+  }
   c.restore();
 }
 
