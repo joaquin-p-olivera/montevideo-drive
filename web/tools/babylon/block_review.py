@@ -142,7 +142,7 @@ def check_pair(left, right, sample, motion, *, district=False, start=None, profi
                 before={k: a.get(k) for k in fields}, after={k: b[k] for k in fields})
 
 
-def encode(inputs, target, *, count=len(TRACK), rate=6, labels=('BASE','BLOCK'), credit='', center_pair=False):
+def encode(inputs, target, *, count=len(TRACK), rate=6, labels=('BASE','BLOCK'), credit='', center_pair=False, crf=21):
     command = ['ffmpeg', '-loglevel', 'error', '-y']
     for folder in inputs:
         command += ['-framerate', str(rate), '-i', str(folder / 'f%03d.jpg')]
@@ -156,7 +156,7 @@ def encode(inputs, target, *, count=len(TRACK), rate=6, labels=('BASE','BLOCK'),
                     '[l][r]hstack,drawbox=x=639:y=0:w=2:h=720:c=white@0.7:t=fill,'
                     f'drawtext=text={labels[0]}:x=24:y=24:fontsize=23:fontcolor=white:box=1:boxborderw=8:boxcolor=black@0.7,'
                     f'drawtext=text={labels[1]}:x=w-tw-24:y=24:fontsize=23:fontcolor=white:box=1:boxborderw=8:boxcolor=black@0.7']
-    subprocess.run(command + ['-c:v', 'libx264', '-threads', '2', '-crf', '21',
+    subprocess.run(command + ['-c:v', 'libx264', '-threads', '2', '-crf', str(crf),
                    '-metadata', 'comment=Montevideo Drive. IM and OpenStreetMap contributors (ODbL). '
                    'Adapted storefront: sirgabouy, Mapillary 1632134304603562 (CC BY-SA 4.0). '
                    'CarConcept adaptation: Eric Chadwick / Darmstadt Graphics Group GmbH (CC BY 4.0). '

@@ -54,9 +54,9 @@ def compare(root, output):
             inputs.append(side)
         for sources, name in [([inputs[0]], 'before'), ([inputs[1]], 'after'), (inputs, 'split')]:
             encode(sources, output / (name + '.mp4'), count=len(results['motion']), rate=4,
-                   labels=('Before', 'After'), credit=credit)
+                   labels=('Before', 'After'), credit=credit, crf=25)
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', str(output / 'split.mp4'),
-                    '-filter_complex', 'scale=560:-1:flags=lanczos,split[a][b];[a]palettegen[p];'
+                    '-filter_complex', 'scale=480:-1:flags=lanczos,split[a][b];[a]palettegen[p];'
                     '[b][p]paletteuse=dither=bayer:bayer_scale=3', '-loop', '0',
                     str(output / 'drive.gif')], check=True)
 
