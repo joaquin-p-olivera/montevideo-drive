@@ -5,7 +5,7 @@ import { contactField, stampContacts } from '../contact-field.mjs';
 import { stoneField } from './verdi-material.js';
 import { roadField } from '../road-field.mjs';
 import { kerbFinish, streetLight } from './street-surface.js';
-import { masonryField, weatheredMasonry } from './street-masonry.js';
+import { mineralRelief, facadePatina, masonryField, weatheredMasonry } from './street-masonry.js';
 import { wallKinds } from './wall-bounce.js';
 import { blockSurface, blockWear } from './block-surface.js';
 
@@ -69,6 +69,7 @@ export function exposure(scene, materials, pilot) {
         sky,
         road: wall ? mineral : road,
         granular,
+        patina: pilot.volume && pilot.film?.materials,
         stone: !!pilot.stonePhoto && ['wall', 'plaster', 'boundary', 'plinth'].includes(kind),
         wall,
         traffic,
@@ -131,6 +132,8 @@ class Exposure extends CityMaterial {
       : {};
     return {
       ...grain,
+      CUSTOM_FRAGMENT_BEFORE_LIGHTS:
+        masonry && this.field?.granular && this.field.patina ? mineralRelief : '',
       CUSTOM_FRAGMENT_DEFINITIONS: `
  ${this.field?.block ? 'var blockWearMapSampler: sampler; var blockWearMap: texture_2d<f32>;' : ''}
  var skyAccessSampler: sampler;
@@ -197,6 +200,7 @@ class Exposure extends CityMaterial {
      : ''
  }
  ${this.field?.granular ? weatheredMasonry : ''}
+ ${this.field?.granular && this.field?.patina ? facadePatina : ''}
  let damp: f32 =1.-smoothstep(.025,.22+wash.r*1.1,elevation);
  let dust: f32 =1.-smoothstep(.15,2.7,elevation);
  let drip: f32 =smoothstep(.51,.86,wash.g)*smoothstep(.35,.68,wash.r);

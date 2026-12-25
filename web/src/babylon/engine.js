@@ -259,7 +259,12 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         const field = texture(pilot.cover);
         field.gammaSpace = false;
         field.wrapU = field.wrapV = Texture.CLAMP_ADDRESSMODE;
-        new LandCover(mat, field, g.kind === 'ground' ? texture('./textures/leafy_grass_diff_1k.jpg') : null);
+        new LandCover(
+          mat,
+          field,
+          g.kind === 'ground' ? texture('./textures/leafy_grass_diff_1k.jpg') : null,
+          pilot.volume && pilot.film?.materials
+        );
       }
       if (g.kind === 'sand') new Dunes(mat, texture);
       if (g.kind === 'sea') {

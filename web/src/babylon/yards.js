@@ -27,10 +27,11 @@ export async function parcelColors(ground, pilot) {
 // Both the core and the remote roof streams use the same material.
 // Sampling the field per fragment avoids triangle-shaped grass edges.
 export class LandCover extends CityMaterial {
-  constructor(mat, field, grass) {
+  constructor(mat, field, grass, patina = false) {
     super(mat, 'Buceo surface survey', 183, {}, true, true);
     this.field = field;
     this.grass = grass;
+    this.patina = patina;
   }
   getClassName() {
     return 'BuceoLandCover';
@@ -94,6 +95,18 @@ export class LandCover extends CityMaterial {
         let seam: vec2f =(vec2f(1.)-smoothstep(vec2f(0.),width+vec2f(.027,.006),edge))*min(vec2f(1.),vec2f(.035,.007)/width);
         let cap: f32 =smoothstep(.95,.998,abs(geometricNormalW.y));
         surfaceAlbedo=clamp((.09+1.07*roofing.g)*roofLight*vec3f(.50,.55,.59),vec3f(.014),vec3f(.27))*(1.-.38*cap*max(seam.x,seam.y));
+        ${
+          this.patina
+            ? `
+        // Taller neighbours reduce the surveyed sky term. Let sheltered
+        // rolls retain moisture, and fade their laps at oblique angles.
+        let runoff: f32 =smoothstep(.12,.56,survey.g)*smoothstep(.26,.64,roofing.g);
+        let tar: f32 =fract(52.982*fract(dot(floor(bond),vec2f(.06711,.00584))));
+        let membrane: f32 =cap*(1.-smoothstep(.09,.52,max(width.x,width.y)));
+        surfaceAlbedo*=mix(vec3f(.64,.70,.73),vec3f(.98,.94,.89),runoff)*(1.+membrane*.24*(tar-.5));
+        `
+            : ''
+        }
       `
       }
     `,
