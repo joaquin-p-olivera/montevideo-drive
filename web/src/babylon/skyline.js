@@ -364,7 +364,13 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       ao.radius = 0.62;
       ao.totalStrength = 2.18;
     }
-    shadow.filteringQuality = 0;
+    if (pilot.showcase && film?.bounce) {
+      ao.radius = 0.74;
+      ao.totalStrength = 2.45;
+      ao.bilateralSamples = 12;
+      ao.samples = 24;
+    }
+    shadow.filteringQuality = shadow.useContactHardeningShadow ? 1 : 0;
     post.bloomEnabled = s.bloom;
     post.fxaaEnabled = s.aa;
     post.sharpenEnabled = !!s.sharp;

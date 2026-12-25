@@ -37,6 +37,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
   if (settings.volume) settings.singleBounce = params.get('indirect') === 'single';
   if (settings.volume) {
     settings.singleShadow = params.get('shadow') === 'single';
+    settings.fixedPenumbra = params.get('shadow') === 'pcf';
     settings.fullCasters = params.get('casters') === 'all';
     settings.baseRange = params.get('range') === 'base';
   }
