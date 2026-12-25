@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 import math
+import operator
 from pathlib import Path
 import tempfile
 
@@ -89,7 +90,7 @@ def layout(wall, width, info, entrance):
     return result
 
 
-def facade(sector, item, detailed):
+def facade(sector, item, detailed, *, transform=operator.matmul):
     """Local +U points right when looking at the wall from the street."""
     wid = item["wallId"]
     p, u = map(np.asarray, (item["baseLocal"], item["right"]))
@@ -112,7 +113,7 @@ def facade(sector, item, detailed):
 
     def quad(material, corner, right, up):
         basis = np.stack([u, UP, n])
-        sector.quad(wid, *material, p+corner@basis, right@basis, up@basis, (0., 0.))
+        sector.quad(wid, *material, p+transform(corner, basis), transform(right, basis), transform(up, basis), (0., 0.))
 
     design = item.get("architecture") if detailed else None
     trim = ("metal", design["accentSRGB"]) if design else TRIM

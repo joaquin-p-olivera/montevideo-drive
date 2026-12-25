@@ -24,7 +24,7 @@ from regional_world import digest, encoded, read, require
 
 
 def validated(report, revision, tile, limit):
-    require(report["kind"] == "regional-pilot" and report["inspectionOnly"]
+    require(report["kind"] == "regional-pilot" and report["inspectionOnly"] and "overlay" not in report
             and seal({k: v for k, v in report.items() if k != "revision"}) == report
             and report["integration"] == revision and report["sector"] == tile["id"]
             and report["origin"] == tile["origin"] and report["modelRevision"] == vision.REVISION
@@ -46,16 +46,16 @@ def validated(report, revision, tile, limit):
     return frames
 
 
-def references(frames, tile, terrain, token, model):
+def references(frames, tile, terrain, token, model, segment=None):
     """Only admit the identical calibrated RGB input used for triangulation."""
     result = {}
-    segment = vision.segmenter(model)
+    segment = segment or vision.segmenter(model)
     items = [dict(id=k, is_pano=False) for k in frames]
     for sample in survey.stream_images(items, token):
         require(not isinstance(sample, str), "Incomplete camera replay")
         meta, pixels = sample
         key = str(meta["id"])
-        pose = frames[key]["pose"]
+        pose = frames[key].get("sourcePose", frames[key]["pose"])
         position = np.add(tile["origin"], pose["position"])
         meta["computed_geometry"] = dict(coordinates=survey.INVERSE.transform(*position[:2]))
         cam = survey.photos.Camera(meta, (0, 0), terrain, survey.PROJECT, pixels.shape[1], pixels.shape[0])
@@ -84,7 +84,7 @@ def capture(page, frames, enabled):
     return rendered
 
 
-def stage(work, tile, files, layers, walls, frames, photos, landmarks):
+def stage(work, tile, files, layers, walls, frames, photos, landmarks, diagnostics=None):
     edits, enabled, replacements, held = [], set(), {}, []
 
     def layer(name, glb, variant=None):
@@ -96,21 +96,33 @@ def stage(work, tile, files, layers, walls, frames, photos, landmarks):
     road, walk = surface.surfaces(files[tile["assets"]["streets"]["path"]])
     for item in landmarks:
         # Prefer long tracks. Pairs must also pass stricter image-space limits.
-        if (item["owner"] != tile["id"] or item["rmsPx"] > 4 or
+        if (not item.get("refinement", {}).get("stable", True)
+                or item["owner"] != tile["id"] or item["rmsPx"] > 4 or
                 (len(item["support"]) == 2 and (item["angleDeg"] < 7 or item["rmsPx"] > 2))):
             held.append(item["id"])
             continue
         if len(edits) >= 8:
             held.append(item["id"])
             continue
-        item = dict(item, surface=surface.check(item, tile["origin"], road, walk))
+        placement = surface.check(item, tile["origin"], road, walk)
+        if item.get("requiresAlignment") and not item["alignment"]["applied"]:
+            placement["compatible"] = False
+        item = dict(item, surface=placement)
         key = item["id"]
         layer(key, street(item, tile["origin"], frames), key)
         edits.append(item)
     proposals = fit(walls, frames, photos)
     if proposals:
         original = tile["facadeLods"]["near"]
-        require(digest(facades(walls)[0]) == original["sha256"], "Cannot reproduce facade baseline")
+        regenerated = digest(facades(walls, expected=original["sha256"])[0])
+        if regenerated != original["sha256"]:
+            # The original file has already passed prepare(). Never replace it
+            # when this version of the exporter cannot reproduce it exactly.
+            require(diagnostics is not None, "Cannot reproduce facade baseline")
+            diagnostics.update(reason="facade-baseline-mismatch", expected=original["sha256"],
+                               actual=regenerated, walls=[edit["id"] for edit, _ in proposals])
+            logging.warning("Holding facade proposals for %s: %s", tile["id"], diagnostics)
+            return edits, enabled, replacements, held
         layers[:] = [r for r in layers if r["path"] != original["path"]]
         replacements = {e["id"]: wall for e, wall in proposals}
         unchanged = [w for w in walls if w["wallId"] not in replacements]
@@ -152,10 +164,8 @@ def evaluate(page, work, out, frames, photos, edits, enabled):
     return decisions
 
 
-def run(args):
+def run(args, *, photos=None):
     from playwright.sync_api import sync_playwright
-    token = os.environ.pop("MAPILLARY_ACCESS_TOKEN", None)
-    require(token, "Camera access required")
     report = read(args.evidence)
     tile, _, _, files, layers = pilot.prepare(args.root, args.revision, args.sector)
     frames = validated(report, args.revision, tile, args.frames)
@@ -163,8 +173,15 @@ def run(args):
     require(details == "facades/"+tile["id"]+".json" and digest((args.root/details).read_bytes())
             == read(args.root/"integration.json")["files"][details], "Invalid facade metadata")
     walls = read(args.root/details)["walls"]
-    terrain = survey.Terrain(args.root, [tile])
-    photos = references(frames, tile, terrain, token, args.model)
+    if photos is None:
+        token = os.environ.pop("MAPILLARY_ACCESS_TOKEN", None)
+        require(token, "Camera access required")
+        terrain = survey.Terrain(args.root, [tile])
+        photos = references(frames, tile, terrain, token, args.model)
+    else:
+        require(photos.keys() == frames.keys() and all(
+            digest(photos[key][0].tobytes()) == frame["rectifiedHash"] for key, frame in frames.items()),
+            "Changed in-memory evidence")
     args.out.mkdir(parents=True)
     shell = None
     if walls:
@@ -176,8 +193,9 @@ def run(args):
                 layer["path"] = shell["path"]
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         work = Path(tmp)
+        diagnostics = {}
         edits, enabled, replacements, held = stage(work, tile, files, layers, walls, frames, photos,
-                                                   report["location"]["landmarks"])
+                                                   report["location"]["landmarks"], diagnostics)
         browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"),
                                      args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"])
         page = browser.new_page(viewport={"width": 800, "height": 500})
@@ -189,6 +207,8 @@ def run(args):
                   origin=tile["origin"], integration=args.revision, survey=report["revision"],
                   attribution=report["attribution"], frames=list(frames), held=held,
                   decisions=decisions, accepted=accepted, shell=shell)
+    if diagnostics:
+        result["heldFacades"] = diagnostics
     if set(accepted) & replacements.keys():
         updated = [replacements[w["wallId"]] if w["wallId"] in accepted and w["wallId"] in replacements
                    else w for w in walls]

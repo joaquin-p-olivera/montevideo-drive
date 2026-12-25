@@ -17,7 +17,10 @@ import regional_mapillary as survey
 from regional_campaign import atomic, seal
 import regional_pilot_vision as vision
 import regional_pilot_views as views
+import regional_pilot_registration as registration
+import regional_reconstruction_surface as surface
 from regional_pilot_location import locate
+from regional_pilot_refine import improve
 from regional_road_photo_match import grid_camera
 from regional_world import digest, index_of, read, require
 
@@ -123,12 +126,22 @@ def capture(page, pose, path):
     return rgb
 
 
-def inspect_views(page, args, tile, terrain, crossings, token):
+class NoCoverage(ValueError):
+    """All selected views lacked usable evidence."""
+
+
+def inspect_views(page, args, tile, terrain, crossings, token, segment=None, photos=None):
     require(token and args.model, "Live inspection requires camera access and local model weights")
     images, truncated = survey.inventory(tile["bounds"], token)
     anchors, review, attribution = views.anchors(tile, crossings)
-    selected = views.overlapping(images, tile["bounds"], anchors, args.frames)
-    segment = vision.segmenter(args.model)
+    details = tile["details"]
+    require(details == "facades/"+tile["id"]+".json" and digest((args.root/details).read_bytes())
+            == read(args.root/"integration.json")["files"][details], "Invalid facade metadata")
+    walls = read(args.root/details)["walls"]
+    selected, coverage = views.frontage(images, tile["bounds"], anchors, walls, args.frames)
+    road, walk = surface.surfaces(args.root/tile["assets"]["streets"]["path"])
+    curbs = registration.curb_samples(road, walk, terrain, tile["origin"])
+    segment = segment or vision.segmenter(args.model)
     skipped, records = Counter(), []
     for sample in survey.stream_images(selected, token):
         if isinstance(sample, str):
@@ -156,17 +169,42 @@ def inspect_views(page, args, tile, terrain, crossings, token):
             skipped["blank-render"] += 1
             continue
         labels = segment(corrected)
+        if photos is not None:
+            photos[identifier] = corrected, valid & ~np.isin(labels, vision.EXCLUDE), labels == 17
         candidates = vision.components(labels, valid)
-        associate(candidates, crossings, cam, terrain, fov)
         score = vision.compare(corrected, rendered, labels, valid)
-        records.append(dict(imageId=identifier, rectifiedHash=digest(corrected.tobytes()), capturedAt=meta.get("captured_at"), pose=pose,
+        source_pose = pose
+        trial = registration.propose(pose, curbs, labels, valid)
+        calibration = dict(applied=False)
+        if trial:
+            candidate, stats = trial
+            calibration.update(stats, originalScore=score)
+            path = args.out/(identifier+"-trial.png")
+            try:
+                revised = capture(page, candidate, path)
+                checked = vision.compare(corrected, revised, labels, valid)
+                if registration.accept(score, checked):
+                    pose, score = candidate, checked
+                    calibration["applied"] = True
+                    cam.c = np.add(tile["origin"], pose["position"])
+                    cam.R = np.array(pose["rotation"])
+                    path.replace(args.out/(identifier+".png"))
+            except BlankCapture:
+                calibration["blank"] = True
+            finally:
+                path.unlink(missing_ok=True)
+        associate(candidates, crossings, cam, terrain, fov)
+        records.append(dict(sourcePose=source_pose, calibration=calibration, imageId=identifier, rectifiedHash=digest(corrected.tobytes()), capturedAt=meta.get("captured_at"), pose=pose,
                             candidates=candidates, comparison=score))
         logging.info("Compared %s with %d candidates, %s", identifier, len(candidates), score)
-    require(records, f"No calibrated views among {len(selected)} frames. Skipped {skipped}")
+    if not records:
+        raise NoCoverage(f"No calibrated views among {len(selected)} frames. Skipped {skipped}")
     scores = [r["comparison"] for r in records if r["comparison"]["status"] == "compared"]
     median = {k: float(np.median([r[k] for r in scores])) for k in ("rgbMAE", "edgeF1")} if scores else None
     location = locate(records, tile["origin"], terrain)
-    return dict(location=location, compared=len(scores), median=median, selectionAnchors=len(anchors),
+    location = improve(location, records, tile["origin"], terrain)
+    surface.align(location, records, tile["origin"], terrain, road, walk)
+    return dict(frontage=coverage, location=location, compared=len(scores), median=median, selectionAnchors=len(anchors),
                 roadReview=review, attribution=attribution, model=vision.MODEL, modelRevision=vision.REVISION, inventoryTruncated=truncated,
                 selected=len(selected), skipped=skipped, frames=records,
                 detections=Counter(c["kind"] for r in records for c in r["candidates"]))
@@ -190,11 +228,17 @@ def associate(candidates, crossings, camera, terrain, fov):
                     item.setdefault("projectedLinks", []).append(dict(crossing=crossing["id"], point=index))
 
 
-def run(args):
+def run(args, *, token=None, segment=None, photos=None):
     from playwright.sync_api import sync_playwright
     require(0 <= args.frames <= 16, "Out of range camera budget")
-    token = os.environ.pop("MAPILLARY_ACCESS_TOKEN", None)
+    token = token or os.environ.pop("MAPILLARY_ACCESS_TOKEN", None)
     tile, shapes, crossings, files, layers = prepare(args.root, args.revision, args.sector)
+    overlay = getattr(args, "overlay", None)
+    overlay_revision = getattr(args, "overlay_revision", None)
+    require(bool(overlay) == bool(overlay_revision), "Supply both overlay and revision")
+    if overlay:
+        from regional_reconstruction_package import apply_map
+        files, layers = apply_map(overlay, overlay_revision, args.revision, tile, files, layers)
     terrain = survey.Terrain(args.root, [tile])
     args.out.mkdir(parents=True)
     with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
@@ -206,8 +250,10 @@ def run(args):
         report = dict(kind="regional-pilot", schemaVersion=1, inspectionOnly=True, integration=args.revision,
                       sector=args.sector, origin=tile["origin"], scene=scene, crossings=len(crossings),
                       obstacles=len(shapes["obstacles"]), cameraHeightM=survey.photos.CAM_H)
+        if overlay:
+            report["overlay"] = overlay_revision
         if args.frames:
-            report.update(inspect_views(page, args, tile, terrain, crossings, token))
+            report.update(inspect_views(page, args, tile, terrain, crossings, token, segment, photos))
         else:
             x, y = np.mean(np.array(tile["bounds"]).reshape(2, 2), axis=0)
             pose = dict(position=[128, 128, terrain.at(x, y)+10],
@@ -227,5 +273,7 @@ if __name__ == "__main__":
     parser.add_argument("--sector", required=True)
     parser.add_argument("--frames", type=int, default=0)
     parser.add_argument("--model", type=Path)
+    parser.add_argument("--overlay", type=Path)
+    parser.add_argument("--overlay-revision")
     parser.add_argument("--out", type=Path, required=True)
     run(parser.parse_args())

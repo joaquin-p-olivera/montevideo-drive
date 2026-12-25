@@ -122,6 +122,7 @@ export function planSelection(
     velocity = [0, 0],
     lookAheadSeconds = 3,
     maxLookAheadMeters = 192,
+    near = null,
   } = {}
 ) {
   require(Number.isFinite(radius) &&
@@ -192,6 +193,13 @@ export function planSelection(
     bytes = total;
     active.push(t.id);
     for (const [key, task] of next) tasks.set(key, task);
+  }
+  // Keep base coverage and crossing dependencies ahead of optional detail.
+  const detail = active.includes(owner) && near?.get(owner);
+  if (detail && bytes + detail.bytes <= maxBytes) {
+    const key = keyOf(owner, 'near');
+    tasks.set(key, { key, tile: tiles.get(owner), layer: 'near', asset: detail, ids: null });
+    bytes += detail.bytes;
   }
   return {
     owner,

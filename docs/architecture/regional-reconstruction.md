@@ -88,3 +88,192 @@ the adjustment and surface distances. Unsupported proposals are rendered
 for diagnosis and marked surface-mismatch. Missing neighbor coverage can
 also prevent approval near a sector boundary. These tests do not establish
 legal right of way, sign content, or an accessible route.
+
+## Regional campaign and near-detail delivery
+
+In **Regional road campaign**, enter the integration run in `world_run`,
+pin `pilot_revision` as above and supply two to twelve comma-separated
+sector IDs in `pilot_sector`. For example, the eight-sector trial uses
+`x-21_y-7,x-24_y-12,x-29_y-12,x-20_y-7,x-19_y-9,x-16_y-5,x-12_y4,x-5_y-7`.
+Set `photo_limit` to 2–16 per sector. The example with 16 requests at
+most 128 images. The single-sector survey and replay modes still work.
+
+Leave `resume_run` blank to collect. Load the segmentation model once.
+Keep rectified RGB arrays and masks in memory only for the current sector,
+recheck their hashes and evaluate all changes using the same inputs.
+A sector without any usable views is marked for further collection.
+A bad integration, a broken render contract or an entirely empty campaign
+fails the job. The campaign artifact contains derived diagnostics and engine
+captures. Check the completion flag before using it.
+
+Each track keeps its original support and ownership. Refine in a local
+coordinate frame by minimizing reprojection residuals. Hold tracks that
+would cross a sector boundary, exceed one metre of adjustment, violate
+terrain or size checks, duplicate a neighbor or worsen the original fit.
+Estimate horizontal sensitivity from the pixel Jacobian using the larger of
+two pixels and the observed RMS as the noise scale. Hold tracks above
+0.8 m on the most uncertain horizontal axis. This is conditional on fixed
+camera poses. For three or more views, omit each camera in turn and require
+at least two valid predictions with maximum error at most nine pixels.
+Pairs still require the stricter parallax and image tests.
+
+The reported initial and final RMS values use the same observations,
+including held tracks, weighted by the number of supporting views.
+The seeded regression fixture exercises 200 four-camera observations of a
+known point with 1.5 px Gaussian noise per coordinate. Real camera bias,
+incorrect matches and semantic classification errors require separate
+ground truth.
+
+### Outputs and rollback
+
+- `regional-reconstruction-campaign` contains the sealed campaign index,
+  per-sector surveys, before/after reviews and proposed near packages.
+- `regional-near-map` contains a sealed map index and only the packages
+  that passed delivery. It can be rebuilt offline by supplying the first
+  run ID as `resume_run`, keeping the exact same integration and sector
+  list and setting `photo_limit` to zero. No camera token or segmentation
+  weights are needed for this step.
+
+Delivery rebuilds the combined facade layer from approved changes to the
+original wall metadata, checks triangle ranges and regenerates additive
+street geometry. It loads the packaged models in a clean Babylon scene
+and compares each camera with its final review capture. Hold the whole
+sector if mean absolute RGB drift exceeds 0.15 on the 0–255 scale or
+more than 0.5% of pixels differ by over two levels in any channel.
+Only the target's near layers are replaced. Its far representation and
+all neighboring owners, navigation and simulation layers are unchanged.
+
+To inspect an extracted map on the original integration, use the revisions
+reported by the trusted build. For example, with the pilot dependencies
+installed and CHROMIUM_PATH pointing at Chrome, run the following from
+the repository root.
+
+```sh
+python pipeline/regional_pilot.py --root data/integration --revision "$BASE" \
+  --sector x-21_y-7 --overlay data/map --overlay-revision "$MAP" --out data/check
+```
+
+Omit both overlay arguments and choose a new output directory for rollback.
+This selects the exact source layers. The base is never modified. An
+overlay inspection cannot be used as a clean reconstruction baseline.
+The map is for inspection and does not publish to Pages or replace the
+certified world.
+
+### Resuming an interrupted collection
+
+For an incomplete campaign, set `resume_run` to its run ID and use the
+same positive per-sector photo limit, ordered sector list and integration.
+The runner verifies the completed prefix and copies it without requesting
+any of its cameras. If the interrupted sector already has a sealed survey,
+its exact camera IDs are downloaded again and the rectified image hashes
+must match. This can add repeat requests without expanding the selected
+set. A completed campaign uses the zero-budget replay path instead.
+
+A missing or damaged source asset still fails the build. If a verified
+near model cannot be reproduced byte for byte from the available facade
+metadata, retain the original layer and record the deferred wall IDs and
+both hashes in `heldFacades`. Independent street checks can proceed.
+The delivery summary separates these walls from evaluated proposals.
+
+## Camera registration and regional streaming
+
+The regional pilot retains the primary cameras and the first complementary
+pass. It can exchange at most one quarter of a sector's selection for
+views that increase the number of procedural walls visible from two
+positions. This estimate uses direction, range and wall orientation.
+Occlusion and usable masonry are checked later from the actual images.
+The `frontage` counts are planning estimates, not verified facade matches.
+
+The registration step projects mapped curb samples onto segmented
+road/sidewalk borders. Its robust fit adjusts lateral position by at most
+0.55 m and yaw by at most 0.035 radians. It keeps the other pose parameters
+fixed. Alternate three-metre depth bands are reserved for validation. Both
+sets must improve by at least half a pixel on average. Render the candidate
+again and require a higher edge F1 and no increase in RGB error. Replayed
+rectification uses the original pose. Subsequent rays and renders use the
+approved pose. The adjustment cannot certify global camera accuracy.
+
+For stable same-owner tracks, test nearby street placements within a search
+radius derived from horizontal sensitivity and clamped to 0.20–0.65 m.
+Check ground, object size, owner, duplicates, road support and the original
+camera rays again. Reject an RMS increase above 0.8 px and retain the
+existing two- and multi-view limits. A geometrically compatible proposal
+must still pass the independent rendering checks before delivery.
+The reports retain original measurements and rejection reasons.
+
+### Multiple batches and streaming
+
+Use **Regional road campaign** with the same integration run and revision
+for every batch. For 24 sectors, run four disjoint six-sector lists, each
+with a per-sector photo limit of 16. The separate checkpoints allow a
+single batch to resume. A completed batch now also builds a
+`regional-near-stream` artifact.
+
+To assemble several completed batches without acquiring images again,
+set `resume_run` to the comma-separated run IDs (2–12), `photo_limit` to
+zero and `pilot_sector` to their combined sector list. Use the same
+`world_run` and `pilot_revision`. Duplicate sectors, missing coverage,
+incompatible revisions and changed payloads fail the build. The workflow
+uses only successful near maps. The streamed bundle contains no rejected
+models. `verification.json` records the digest of `stream.json`, visit
+costs, applied packages, eviction, revisit and rollback.
+
+Extract the stream artifact under `near/` beside the matching regional
+lab's `world.json`. Enable it with `?near=<sha256>`, using the trusted pin
+printed in the build summary. The viewer checks the raw index bytes and
+the catalog, origin and geometry hashes. An integration with repaired
+terrain can differ from an earlier world export. Use the matching assets.
+Remove the query parameter to load the original catalog alone.
+
+The planner accounts for all base layers and building dependencies first.
+Only the current owner can request its optional group. An oversized group
+is deferred, leaving the base visible. All members must load and pass
+checksum verification before the clipped shell replaces the original.
+Leaving the sector evicts the group and restores any still-resident
+building layer. The 32 MiB budget is for resident and reserved GLB bytes.
+It excludes decoded geometry, textures, renderer allocations and other RAM.
+The Chromium check visits sector centers at radius zero, leaves the map,
+revisits one owner and reloads without the overlay. It is an inspection test,
+not a frame-rate measurement.
+
+To create a self-contained lab when the existing catalog has different
+terrain, put each extracted near map in a separate directory under
+`data/maps`. Run the following with the integration revision and the
+combined sector list from the campaign. The optional viewer copies the
+full set of base GLBs, so allow disk space for another copy of the world.
+Serve the result over localhost or HTTPS for browser checksum verification.
+
+```sh
+python pipeline/regional_reconstruction_stream.py --root data/integration \
+  --revision "$BASE" --maps data/maps --sectors "$SECTORS" --viewer --out data/lab
+python -m http.server --bind 127.0.0.1 --directory data/lab 8080
+```
+
+Use the printed digest as the `near` query parameter on the lab URL.
+
+### Reproducing archived mesh transforms
+
+Some BLAS kernels fuse the horizontal products used to orient oblique trim
+and others round the intermediate products separately. Near cancellation
+can alter the bytes of a normal or tangent. Reconstruction explicitly uses
+the fused order for new meshes. When reproducing an existing GLB it also
+tries the separate order if needed. Both require the full expected digest
+and the original triangle ranges for delivery. Ordinary PBR exports keep
+their existing transform. As with other exporter changes, the incremental
+mesh recipe changes once. Existing certified files are untouched.
+
+The optional `regional-wall-replay-inputs` artifact contains the original
+derived wall metadata of packaged sectors for offline diagnosis. It contains
+no source photos. Compare the input with its integration manifest before
+replaying the accepted edits.
+
+### Fitting a large sector within the streaming budget
+
+The stream assembler estimates the center visit using all four base layers
+and every required building dependency. If the full group and base would
+exceed 32 MiB, it emits an `approved-walls` group instead of `full`.
+It reproduces the original approved layer, extracts only the approved
+walls, verifies their vertex attributes and embedded textures by material
+and clips the backing shell only beneath those walls. All other buildings
+keep their base surfaces. The full near map remains available for inspection.
+The planner still enforces the live limit, including during prefetch.

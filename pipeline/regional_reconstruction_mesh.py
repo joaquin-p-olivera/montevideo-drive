@@ -1,18 +1,51 @@
 """Inspection geometry for street landmarks and selected facade variants."""
+from fractions import Fraction
 import math
 
 import numpy as np
 
 from regional_pbr import UP, facade
 from regional_pbr_glb import Sector
-from regional_world import require
+from regional_world import digest, require
 
 
-def facades(walls):
-    sector = Sector()
-    for wall in walls:
-        facade(sector, wall, True)
-    return sector.pack(compact=True)
+def _fma(a, b, c):
+    # Python 3.12 lacks math.fma. Round only after the exact product and sum.
+    if hasattr(math, "fma"):
+        return math.fma(a, b, c)
+    return float(Fraction(float(a))*Fraction(float(b))+Fraction(float(c)))
+
+
+def fused(vector, basis):
+    """The middle basis vector is vertical. Only X and Z can mix two products."""
+    return _project(vector, basis, _fma)
+
+
+def _project(vector, basis, multiply_add):
+    # Preserve signed zeros from the original transform on unmixed axes.
+    result = vector @ basis
+    x, _, z = vector
+    if x and z:
+        for axis in (0, 2):
+            result[axis] = multiply_add(float(z), float(basis[2, axis]), float(x*basis[0, axis]))
+    return result
+
+
+def split(vector, basis):
+    return _project(vector, basis, lambda a, b, c: a*b+c)
+
+
+def facades(walls, expected=None):
+    # Older archives used the host BLAS kernel. Replay both rounding orders,
+    # but never accept an approximate hash or modify an existing payload.
+    for transform in (fused, split):
+        sector = Sector()
+        for wall in walls:
+            facade(sector, wall, True, transform=transform)
+        result = sector.pack(compact=True)
+        if expected is None or digest(result[0]) == expected:
+            return result
+    return result
 
 
 def street(item, origin, frames):
