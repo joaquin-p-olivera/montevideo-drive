@@ -1,0 +1,144 @@
+"""Collect paired Mapillary evidence for the unmeasured walls in a sealed street plan."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import logging
+import os
+from pathlib import Path
+
+from shapely import STRtree, box
+from shapely.geometry import shape
+
+from regional_campaign import atomic, seal
+from regional_reconstruction_package import verified
+from regional_reconstruction_stream import catalog, checked
+from regional_revisit_views import measure
+from regional_world import read, require
+
+
+def load(path):
+    return verified(path, read(path)["revision"])
+
+
+def targets(plan, report, tiles):
+    by_id = {s["id"]: s for s in report["sectors"] if s["targets"]}
+    keys = [key for batch in report["batches"] for key in batch]
+    require(report["kind"] == "street-visibility" and len(keys) == len(set(keys))
+            and set(keys) == by_id.keys() <= tiles.keys(), "Incomplete street batches")
+    result, seen = {}, set()
+    for key in keys:
+        doc = load(plan/"visibility"/(key+".json"))
+        rows = {r["wall"]: r["building"] for r in doc["rows"] if r["source"] == "procedural"}
+        require(doc["sector"] == key and doc["revisionSource"] == report["integration"]
+                and len(rows) == by_id[key]["targets"] and not seen.intersection(rows)
+                and set(rows.values()) <= set(tiles[key]["buildingIds"]), "Invalid street targets")
+        result[key] = rows
+        seen.update(rows)
+    require(len(seen) == report["totals"]["targets"], "Wrong target count")
+    return result
+
+
+def groups(batch, tiles):
+    """Parallelize disjoint camera neighborhoods. Adjacent sectors share the exclusion ledger."""
+    pending = list(batch)
+    while pending:
+        group, windows = [], []
+        for key in pending:
+            window = box(*tiles[key]["bounds"]).buffer(100)
+            if all(window.disjoint(other) for other in windows):
+                windows.append(window)
+                group.append(key)
+                if len(group) == 3:
+                    break
+        yield group
+        pending = [key for key in pending if key not in group]
+
+
+def validate(part, job, owners, reserved):
+    require(part["job"] == job and part["targets"] == len(owners), "Foreign survey checkpoint")
+    stats = part["stats"]
+    selected = set(stats["selectedIds"])
+    analyzed = set(stats["analyzedIds"])
+    require(stats["tile"] == part["sector"] and len(selected) == len(stats["selectedIds"]) == stats["selected"]
+            and len(selected) <= job["limit"] and not selected.intersection(reserved)
+            and len(analyzed) == stats["analyzed"] and analyzed <= selected, "Invalid camera ledger")
+    walls = part["walls"]
+    require(len({w["wallId"] for w in walls}) == len(walls) == stats["newSegments"], "Repeated measurement")
+    for wall in walls:
+        sources = {s["imageId"] for s in wall["sources"]}
+        require(owners.get(wall["wallId"]) == wall["buildingId"] and 2 <= len(sources) == wall["photos"]
+                and sources <= analyzed and wall["confidence"] in ("limited", "higher"), "Invalid wall evidence")
+    reserved.update(selected)
+
+
+def run(root, revision, plan, out, limit, token, resume=None):
+    require(token and 2 <= limit <= 16, "Expected camera access and 2-16 images per sector")
+    manifest = verified(root/"integration.json", revision)
+    report = load(plan/"report.json")
+    require(manifest["kind"] == "regional-integration" and report["integration"] == revision,
+            "Different street integration")
+    world, _, pe = catalog(root, manifest)
+    tiles = {t["id"]: dict(t, assets=src["assets"]) for t, src in zip(world["tiles"], pe["tiles"], strict=True)}
+    wanted = targets(plan, report, tiles)
+    buildings = {}
+    for key, tile in tiles.items():
+        for layer in ("buildings", "streets", "terrain"):
+            checked(root, manifest, tile["assets"][layer]["path"])
+        for b in read(checked(root, manifest, "simulation/"+key+".json"))["buildings"]:
+            require(b["id"] not in buildings, "Duplicate building")
+            buildings[b["id"]] = (dict(b, owner=key, parcel=None), shape(b["footprint"]))
+    keys = list(buildings)
+    tree = STRtree([buildings[k][1] for k in keys])
+    job = dict(integration=revision, plan=report["revision"], limit=limit)
+    reserved, completed, failures = set(), {}, {}
+    out.mkdir()
+
+    def record(key, part):
+        require(part["sector"] == key, "Wrong checkpoint sector")
+        validate(part, job, wanted[key], reserved)
+        atomic(out/"sectors"/(key+".json"), part)
+        completed[key] = part
+
+    if resume:
+        for key in wanted:
+            path = resume/"sectors"/(key+".json")
+            if path.exists():
+                record(key, load(path))
+
+    def visit(key):
+        bounds = box(*tiles[key]["bounds"]).buffer(161)
+        local = {keys[i]: buildings[keys[i]] for i in tree.query(bounds)}
+        try:
+            stats, walls, _ = measure(root, tiles, local, key, limit, token, [], set(wanted[key]), reserved, False)
+        except (RuntimeError, OSError, ValueError) as error:
+            # Never include request URLs or camera credentials in artifacts.
+            return key, type(error).__name__
+        return key, seal(dict(job=job, sector=key, targets=len(wanted[key]), stats=stats, walls=walls))
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for number, batch in enumerate(report["batches"], 1):
+            for group in groups([k for k in batch if k not in completed], tiles):
+                results = list(pool.map(visit, group))
+                for key, part in results:
+                    if isinstance(part, str):
+                        failures[key] = part
+                    else:
+                        record(key, part)
+            totals = {field: sum(p["stats"][field] for p in completed.values())
+                      for field in ("selected", "analyzed", "newSegments")}
+            totals.update(targets=report["totals"]["targets"], sectors=len(completed), failed=len(failures))
+            logging.info("Batch %d/%d %s", number, len(report["batches"]), totals)
+            atomic(out/"survey.json", seal(dict(kind="street-survey", job=job, totals=totals, failures=failures,
+                batches=report["batches"], sectors={k: v["revision"] for k, v in completed.items()},
+                attribution="Mapillary contributors, CC BY-SA 4.0")))
+            require(completed or not failures, "Initial batch failed, check Mapillary access")
+    require(not failures, "Incomplete survey, resume from the uploaded checkpoint")
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    parser = argparse.ArgumentParser(description=__doc__)
+    for flag in ("root", "plan", "out", "resume"):
+        parser.add_argument("--"+flag, type=Path, required=flag != "resume")
+    parser.add_argument("--revision", required=True)
+    parser.add_argument("--limit", type=int, required=True)
+    run(**vars(parser.parse_args()), token=os.environ.get("MAPILLARY_ACCESS_TOKEN"))

@@ -29,7 +29,7 @@ on:
       pilot_revision:
         description: Run a Babylon inspection instead of a road campaign with this integration revision
       pilot_sector:
-        description: One sector, a comma-separated campaign, or all for regional street visibility
+        description: One sector, a comma-separated campaign, all for visibility, or survey for paired street photos
         default: x-21_y-7
       photo_limit:
         description: Image budget (per sector for a reconstruction campaign, 2-16)
@@ -231,8 +231,58 @@ jobs:
           path: data/verified-photos/
           if-no-files-found: error
 
+  survey:
+    if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'survey' && inputs.pilot_revision != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      PYTHONPATH: pipeline
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy scipy geopandas rasterio pillow shapely==2.2.0 laspy mapbox_earcut
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.seed_run }}
+          name: regional-street-plan
+          path: data/plan
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        if: inputs.resume_run != ''
+        with:
+          run-id: ${{ inputs.resume_run }}
+          name: regional-street-survey
+          path: data/prior
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.world_run }}
+          name: regional-integration
+          path: data/integration
+          github-token: ${{ github.token }}
+      - name: Measure visible street gaps in bounded camera batches
+        env:
+          REVISION: ${{ inputs.pilot_revision }}
+          LIMIT: ${{ inputs.photo_limit }}
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: |
+          python pipeline/regional_playable_survey.py --root data/integration --revision "$REVISION" \
+            --plan data/plan --limit "$LIMIT" --out data/survey --resume data/prior
+          jq '.totals' data/survey/survey.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('data/survey/**/*.json') != ''
+        with:
+          name: regional-street-survey
+          path: data/survey/
+          if-no-files-found: error
+
   pilot:
-    if: github.event_name == 'pull_request' || inputs.pilot_revision != ''
+    if: github.event_name == 'pull_request' || (inputs.pilot_revision != '' && inputs.pilot_sector != 'survey')
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env:
