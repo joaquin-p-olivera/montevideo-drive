@@ -173,6 +173,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     const cloudy = !!style.cloudy && !storm;
     const sun = (currentSun = solar(h, storm, cloudy));
     const { day, lamps, dusk, oblique } = sun;
+    pilot.architecture?.illuminate(lamps);
     if (film?.trees) pilot.riveraModels?.illuminate(sun);
     const night = lamps > 0.5;
     if (film?.detail) {

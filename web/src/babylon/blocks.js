@@ -207,6 +207,7 @@ export function rig(scene, pilot, texture) {
       lastY = observer.y;
       lastLevel = level;
       pilot.grass?.update({ x: observer.x, y: observer.z, z: -observer.y });
+      pilot.architecture?.select(observer.x, observer.y);
       near = pilot.riveraModels?.select(observer.x, observer.y) ?? 0;
       far = 0;
       for (const p of plants) {

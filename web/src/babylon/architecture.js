@@ -1,0 +1,154 @@
+import { LoadAssetContainerAsync, Matrix, PBRMaterial, Texture, VertexBuffer } from '@babylonjs/core';
+
+const base = './models/buceo/rivera/';
+const storeys = 4;
+const pitch = 2.9;
+const sites = {
+  diamantis: [-96, 229],
+  mural: [-117, 171],
+};
+
+// Switch at different distances on approach and departure. The original
+// survey walls remain behind both overlays, including when a GLB fails.
+export function frontageRange(site, fine, active, x, y) {
+  const [a, b] = sites[site];
+  const radius = fine ? 52 : site === 'diamantis' ? 122 : 85;
+  return Math.hypot(x - a, y - b) < radius + (active ? 9 : 0);
+}
+
+function finishes(scene) {
+  const maps = new Map();
+  function image(url, linear = false) {
+    if (!maps.has(url)) {
+      // The Blender GLB already has glTF's top-left texture convention.
+      const map = new Texture(url, scene, false, false);
+      map.gammaSpace = !linear;
+      map.anisotropicFilteringLevel = 4;
+      maps.set(url, map);
+    }
+    return maps.get(url);
+  }
+  const indirect = image(base + 'frontages-light.png', true);
+  indirect.coordinatesIndex = 1;
+  indirect.wrapU = indirect.wrapV = Texture.CLAMP_ADDRESSMODE;
+  const scans = {
+    stone: 'concrete_pavement',
+    stucco: 'clay_plaster',
+    brick: 'brick_wall_02',
+  };
+  function apply(mat) {
+    const kind = mat.name.slice('Rivera '.length);
+    mat.forceIrradianceInFragment = true;
+    mat.albedoColor.set(1, 1, 1);
+    mat.metallic = 0;
+    mat.roughness = 0.84;
+    mat.backFaceCulling = kind !== 'glass' && kind !== 'rail';
+    if (scans[kind]) {
+      const scan = scans[kind];
+      mat.albedoTexture = image('./textures/film/' + scan + '_diff_2k.jpg');
+      mat.bumpTexture = image('./textures/' + scan + '_nor_1k.jpg', true);
+      mat.bumpTexture.level = kind === 'brick' ? 0.82 : 0.46;
+      mat.metallicTexture = image('./textures/concrete_pavement_rough_1k.jpg', true);
+      mat.useRoughnessFromMetallicTextureAlpha = false;
+      mat.useRoughnessFromMetallicTextureGreen = true;
+      mat.useMetallnessFromMetallicTextureBlue = false;
+      mat.lightmapTexture = indirect;
+      mat.useLightmapAsShadowmap = true;
+      if (kind === 'stucco') mat.albedoColor.set(3.2, 4.8, 9.3);
+      if (kind === 'brick') mat.albedoColor.set(3.4, 3.6, 3.8);
+      if (kind === 'stone') mat.albedoColor.set(1.95, 1.85, 1.68);
+    } else if (kind === 'glass' || kind === 'rail') {
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      mat.alpha = kind === 'glass' ? 0.32 : 0.48;
+      mat.roughness = 0.108;
+      mat.metallic = 0.19;
+      mat.environmentIntensity = 1.38;
+      if (kind === 'rail') {
+        mat.albedoTexture = image('./textures/rivera/diamantis-rail.jpg');
+        mat.albedoColor.set(4.8, 4.6, 4.5);
+      }
+    } else if (kind === 'alloy') {
+      mat.metallic = 0.59;
+      mat.roughness = 0.37;
+    } else if (kind === 'room') {
+      mat.albedoTexture = image('./textures/rivera/verdi-window.jpg');
+      mat.emissiveTexture = mat.albedoTexture;
+    }
+  }
+  return { apply, maps };
+}
+
+export async function installArchitecture(scene, shadow) {
+  const pack = await LoadAssetContainerAsync(base + 'frontages.glb', scene, { pluginExtension: '.glb' });
+  const layers = [];
+  const { apply, maps } = finishes(scene);
+  try {
+    const repeat = new Float32Array(storeys * 16);
+    for (let i = 0; i < storeys; i++) Matrix.Translation(0, i * 4 * pitch, 0).copyToArray(repeat, 16 * i);
+    const materials = new Set();
+    for (const mesh of pack.meshes) {
+      if (!mesh.getTotalVertices()) continue;
+      const [site, tier] = mesh.name.split('-');
+      if (
+        !(site in sites) ||
+        !['shell', 'fine'].includes(tier) ||
+        !mesh.isVerticesDataPresent(VertexBuffer.UV2Kind) ||
+        !mesh.material
+      )
+        throw Error('Unregistered architectural layer ' + mesh.name);
+      const repeated = site === 'diamantis';
+      if (repeated) {
+        mesh.thinInstanceSetBuffer('matrix', repeat, 16, true);
+        mesh.thinInstanceRefreshBoundingInfo();
+      }
+      materials.add(mesh.material);
+      mesh.receiveShadows = true;
+      mesh.isPickable = false;
+      mesh.setEnabled(false);
+      layers.push({
+        mesh,
+        site,
+        fine: tier === 'fine',
+        active: false,
+        triangles: (mesh.getTotalIndices() / 3) * (repeated ? storeys : 1),
+      });
+    }
+    if (!Object.keys(sites).every((site) => layers.some((l) => l.site === site && !l.fine)))
+      throw Error('Missing Rivera elevation');
+    for (const mat of materials) apply(mat);
+    pack.addAllToScene();
+    for (const { mesh } of layers) {
+      if (!mesh.material.needAlphaBlending()) shadow.addShadowCaster(mesh, false);
+    }
+    const room = [...materials].find((m) => m.name === 'Rivera room');
+    return {
+      illuminate(lamps) {
+        room?.emissiveColor.set(1.48 * lamps, 0.91 * lamps, 0.45 * lamps);
+      },
+      select(x, y) {
+        for (const layer of layers) {
+          const next = frontageRange(layer.site, layer.fine, layer.active, x, y);
+          if (next !== layer.active) {
+            layer.active = next;
+            layer.mesh.setEnabled(next);
+          }
+        }
+      },
+      stats() {
+        const active = layers.filter((l) => l.active);
+        return {
+          layers: active.length,
+          triangles: active.reduce((n, l) => n + l.triangles, 0),
+          texturePixels: [...maps.values()].reduce(
+            (sum, m) => sum + m.getSize().width * m.getSize().height,
+            0
+          ),
+        };
+      },
+    };
+  } catch (error) {
+    pack.dispose();
+    for (const map of maps.values()) map.dispose();
+    throw error;
+  }
+}

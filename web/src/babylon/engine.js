@@ -1,3 +1,4 @@
+import { installArchitecture } from './architecture.js';
 import { installRivera } from './rivera-models.js';
 import { fitCascades } from './cascade-budget.js';
 import { residenceSheet } from './facade-atlas.js';
@@ -199,6 +200,12 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       )
         shadow.addShadowCaster(mesh);
     }
+  }
+  if (pilot?.showcase && settings.architecture && settings.loadCivilian) {
+    pilot.architecture = await installArchitecture(scene, shadow).catch((error) => {
+      console.warn('Keeping the original Rivera elevations', error);
+      return null;
+    });
   }
   for (const g of groups) {
     const s = surface(g);
@@ -492,6 +499,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             bounceMs: pilot.bounceMs,
             ...(pilot.showcase
               ? {
+                  architecture: pilot.architecture?.stats() ?? null,
                   riveraQuality: {
                     temporal: !!temporal,
                     softSun: !!shadow.useContactHardeningShadow,
