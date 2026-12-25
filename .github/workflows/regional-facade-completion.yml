@@ -22,7 +22,7 @@ on:
         default: 'adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab'
         required: true
       input_run:
-        description: Recovery run with matching regional street fronts and gaps
+        description: Recovery run with matching street fronts, wall measurements and gaps
         default: '50851294792'
         required: true
       live_sources:
@@ -40,7 +40,7 @@ env:
   BASELINE: ${{ inputs.baseline_run || '49711799667' }}
   REVISION: ${{ inputs.revision || 'adbebff25d0fee7f355c201e715eb4b65aad00ee0f268335e4aa42f32903a8ab' }}
   INDEX_RUN: ${{ inputs.input_run || '50851294792' }}
-  PRIOR: ''
+  PRIOR: ${{ inputs.input_run || '50851294792' }}
 jobs:
   completion:
     runs-on: ubuntu-24.04
@@ -63,7 +63,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            for pair in "$BASELINE:certified-world-backup" "$INDEX_RUN:regional-street-fronts"; do
+            for pair in "$BASELINE:certified-world-backup" "$INDEX_RUN:regional-street-fronts" "$PRIOR:regional-wall-measurements"; do
               available=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${pair%:*}/artifacts?per_page=100" \
                 --jq "any(.artifacts[]; .name==\"${pair#*:}\" and .expired==false)")
               if [[ "$available" != true ]]; then
@@ -77,23 +77,32 @@ jobs:
         if: steps.fixture.outputs.ready == 'true'
         with:
           token: ${{ github.token }}
+      - name: Rebuild the front index with the current detector and verify the retained fixture
+        if: steps.fixture.outputs.ready == 'true'
+        run: |
+          python pipeline/regional_fronts.py --world data/world --revision "$REVISION" \
+            --observations data/prior/observations.json --cache data/cache --out data/current
+          for dir in data/seed/index data/current; do
+            jq -S '{worldRevision, observationRevision, totals, tiles}' "$dir/index.json" > "$dir/identity.txt"
+          done
+          diff -u data/seed/index/identity.txt data/current/identity.txt
       - name: Check reproducibility, mask measured buildings and export PBR samples
         if: steps.fixture.outputs.ready == 'true'
         run: |
-          python pipeline/regional_completion.py --index data/seed/index --out data/completion
-          python pipeline/regional_completion.py --index data/seed/index --out data/replay
+          python pipeline/regional_completion.py --index data/current --out data/completion
+          python pipeline/regional_completion.py --index data/current --out data/replay
           diff -qr data/completion data/replay
-          python pipeline/regional_completion_check.py --index data/seed/index --estimates data/completion | tee data/quality.json
+          python pipeline/regional_completion_check.py --index data/current --estimates data/completion | tee data/quality.json
           python pipeline/regional_fronts_preview.py --world data/world --revision "$REVISION" \
-            --index data/seed/index --estimates data/completion --out data/preview
+            --index data/current --estimates data/completion --out data/preview
       - name: Compare neighborhood details with the original PBR preview
         if: steps.fixture.outputs.ready == 'true'
         run: |
-          python pipeline/regional_neighborhoods.py --index data/seed/index --out data/neighborhoods.json
-          python pipeline/regional_neighborhoods.py --index data/seed/index --out data/second.json
+          python pipeline/regional_neighborhoods.py --index data/current --out data/neighborhoods.json
+          python pipeline/regional_neighborhoods.py --index data/current --out data/second.json
           cmp data/neighborhoods.json data/second.json
           python pipeline/regional_neighborhood_check.py --world data/world --revision "$REVISION" \
-            --index data/seed/index --estimates data/completion --architecture data/neighborhoods.json --out data/local
+            --index data/current --estimates data/completion --architecture data/neighborhoods.json --out data/local
           npm install --prefix data/check --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
           NODE_PATH=data/check/node_modules node pipeline/pbr_tests/validate.cjs data/local
           python -m pip install playwright
