@@ -5,7 +5,7 @@ import { RawTexture, Texture, Constants } from '@babylonjs/core';
 import { contactField, stampContacts } from '../contact-field.mjs';
 import { stoneField } from './verdi-material.js';
 import { roadField } from '../road-field.mjs';
-import { kerbFinish } from './street-surface.js';
+import { kerbFinish, streetLight } from './street-surface.js';
 import { wallKinds } from './wall-bounce.js';
 import { blockSurface, blockWear } from './block-surface.js';
 
@@ -279,9 +279,13 @@ class Exposure extends CityMaterial {
  ${
    this.field?.street && this.field?.district
      ? `
+ ${streetLight}
  // The near horizon limits the solid angle of indirect light. Sample
  // both sides of the outward normal to give returns and sheltered
  // entrances a softer, less uniform falloff than a single sky lookup.
+ ${
+   wall
+     ? `
  let recessAxis: vec2f=vec2f(-geometricNormalW.z,geometricNormalW.x)*urbanGrid.xy;
  let recessA: vec2f=textureSampleLevel(skyAccess,skyAccessSampler,urbanUV+escape*1.6+recessAxis*1.85,0.).rg;
  let recessB: vec2f=textureSampleLevel(skyAccess,skyAccessSampler,urbanUV+escape*1.6-recessAxis*1.85,0.).rg;
@@ -291,6 +295,9 @@ class Exposure extends CityMaterial {
  #ifdef REFLECTION
  finalIrradiance*=mix(vec3f(1.),vec3f(.77,.72,.68),pocket);
  #endif
+ `
+     : ''
+ }
  `
      : ''
  }

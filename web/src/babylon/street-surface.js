@@ -52,3 +52,39 @@ export const kerbFinish = `
  finalIrradiance *= cement;
  #endif
 `;
+
+// Approximate lost skylight under the pruned crowns, independent of the
+// moving solar shadow. Work in the south-up contact field before upload.
+export function canopyAccess(mask, size, trees) {
+  const { width, height, bytes } = mask;
+  const sx = width / size[0],
+    sy = height / size[1];
+  for (const [x, y, , h, r] of trees) {
+    const radius = Math.min(6, r * 1.22);
+    if (!(radius > 0 && h > 0)) continue;
+    const u = width * 0.5 + x * sx - 0.5,
+      v = height * 0.5 + y * sy - 0.5;
+    const strength = Math.min(102, (230 * r) / h);
+    for (let j = Math.max(0, Math.ceil(v - radius * sy)); j <= Math.min(height - 1, v + radius * sy); j++) {
+      const dy = (j - v) / sy;
+      for (let i = Math.max(0, Math.ceil(u - radius * sx)); i <= Math.min(width - 1, u + radius * sx); i++) {
+        const dist = ((i - u) / sx) ** 2 + dy * dy;
+        const f = Math.max(0, 1 - dist / (radius * radius));
+        const index = 2 * (j * width + i);
+        bytes[index] = Math.max(bytes[index], Math.round(strength * f * f));
+      }
+    }
+  }
+}
+
+// Cool the diffuse sky term in narrow streets. A warm first bounce from
+// the pavement reaches vertical surfaces, decaying over the first storey.
+export const streetLight = `
+ let sheltered: f32 =localFade*clamp(.64*enclosure+.51*contact+.23*ledge,0.,1.);
+ let uplight: f32 =urbanGrid.z*(1.-abs(geometricNormalW.y))*(1.-smoothstep(.18,4.2,elevation))*(1.-cover);
+ finalDiffuse*=1.-.13*sheltered;
+ #ifdef REFLECTION
+ finalIrradiance*=mix(vec3f(1.),vec3f(.69,.77,.88),sheltered)+vec3f(.26,.15,.06)*uplight;
+ finalRadianceScaled*=1.-.27*sheltered;
+ #endif
+`;

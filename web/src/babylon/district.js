@@ -2,7 +2,7 @@ import { aggregatePixels } from './street-masonry.js';
 import { pereyraIsland } from './pereyra-island.js';
 import { parkPaving, pereyraTiles } from './park-paving.js';
 import { installDisplay } from './facade-atlas.js';
-import { surveyPavement } from './street-surface.js';
+import { canopyAccess, surveyPavement } from './street-surface.js';
 import { streetMask } from './exposure.js';
 import { parcelColors } from './yards.js';
 import { verdiBand, stonePixels, verdiReturns } from './verdi-material.js';
@@ -561,12 +561,8 @@ export async function district(enhanced = false, pilot = null) {
   }
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
-  const trees = treeInstances(
-    pruneTrees(props.trees, signals.items),
-    props.species,
-    { ...tree, terminal: true },
-    'summer'
-  );
+  const stands = pruneTrees(props.trees, signals.items);
+  const trees = treeInstances(stands, props.species, { ...tree, terminal: true }, 'summer');
   const buildings = integral ? buildingLayers(city, ground, details) : null;
   if (buildings) Object.assign(pilot.facades, buildings.stats);
   const context = enhanced
@@ -592,6 +588,7 @@ export async function district(enhanced = false, pilot = null) {
       pilot.streetMask = streetMask(city, ground, props, parts);
       if (pilot.streetStudy) {
         try {
+          canopyAccess(pilot.streetMask, city.size, stands);
           await surveyPavement(pilot.streetMask);
         } catch (error) {
           console.warn('Using the district pavement mask', error);

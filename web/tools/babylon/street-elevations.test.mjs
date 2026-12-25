@@ -59,3 +59,21 @@ test('Mineral upsampling wraps at the seam and keeps stone and scan independent'
   const result = masonryField(base, photo, 512);
   assert.deepEqual([...result.slice(0, 8)], [110, 90, 90, 128, 90, 90, 90, 0]);
 });
+
+import { canopyAccess } from '../../src/babylon/street-surface.js';
+test('Canopy occlusion respects north, grade contacts and tyre tracks', () => {
+  const mask = { width: 9, height: 9, bytes: new Uint8Array(162).fill(4) };
+  mask.bytes[2 * (6 * 9 + 3)] = 240;
+  canopyAccess(
+    mask,
+    [9, 9],
+    [
+      [0, 2, 0, 8, 2],
+      [30, 0, 0, 9, 3],
+    ]
+  );
+  assert.equal(mask.bytes[2 * (6 * 9 + 3)], 240);
+  assert.equal(mask.bytes[2 * (2 * 9 + 4)], 4);
+  assert.equal(mask.bytes[2 * (6 * 9 + 4)], 58);
+  assert.ok(mask.bytes.every((v, i) => i % 2 === 0 || v === 4));
+});
