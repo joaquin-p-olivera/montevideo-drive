@@ -3,7 +3,8 @@
 export function headlightGain({ nx, ny, w, h, cell, roofTop, height }, x, y, heading) {
   const dx = Math.cos(heading),
     dy = Math.sin(heading);
-  let pressure = 0;
+  let center = 0,
+    shoulder = 0;
   for (const side of [-0.29, 0, 0.29]) {
     for (let d = 2.5; d <= 12; d += 1.25) {
       const u = (x + (dx - side * dy) * d + w / 2) / cell - 0.5;
@@ -18,8 +19,12 @@ export function headlightGain({ nx, ny, w, h, cell, roofTop, height }, x, y, hea
           if (roofTop[k] > height[k] + 1.3)
             occupancy += (1 - Math.abs(u - i - a)) * (1 - Math.abs(v - j - b));
         }
-      pressure = Math.max(pressure, occupancy * (1 - (d - 2.5) / 10) * (side ? 0.76 : 1));
+      const proximity = occupancy * (1 - (d - 2.5) / 10);
+      if (side) shoulder = Math.max(shoulder, proximity);
+      else center = Math.max(center, proximity);
     }
   }
-  return 1 - 0.78 * pressure;
+  // A parallel wall can fill one shoulder of the cone while the road
+  // remains clear. Only use the shoulders to reinforce a central hit.
+  return 1 - 0.78 * (center + center * (1 - center) * shoulder);
 }
