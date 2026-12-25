@@ -197,6 +197,7 @@ export function rig(scene, pilot, texture) {
       floor.normal.copyFrom(up);
       floor.d = -Vector3.Dot(up, chassis.position);
     }
+    pilot.riveraModels?.sway(clock);
     const above = focus.y - shadowFocus.y > 14;
     const refresh =
       above !== highView || lastLevel !== level || (observer.x - lastX) ** 2 + (observer.y - lastY) ** 2 >= 9;
@@ -206,7 +207,9 @@ export function rig(scene, pilot, texture) {
       lastY = observer.y;
       lastLevel = level;
       pilot.grass?.update({ x: observer.x, y: observer.z, z: -observer.y });
-      near = far = 0;
+      pilot.architecture?.select(observer.x, observer.y);
+      near = pilot.riveraModels?.select(observer.x, observer.y) ?? 0;
+      far = 0;
       for (const p of plants) {
         const count = p.select(observer.x, observer.y, [100, 148, 204, 245, 148][level]);
         if (p.leaves) {

@@ -39,3 +39,13 @@ The five optional 2048 × 2048 maps in `film/` are higher-resolution editions of
 - [brick_wall_02_diff_2k.jpg](https://github.com/washingtonquan13/combat_test/blob/363c5087a5ef56600255c74f3d0b68897ae740b5/assets/level/morrow/textures/brick_wall_02/brick_wall_02_diff_2k.jpg) · source blob `4024f86f790924dab897c71d062c5e86cf32519c`
 - [clay_plaster_diff_2k.jpg](https://github.com/idoraz1/ValTrainer/blob/d7c83bf410ffb6a2adaf514910e5f30dbb615233/ValTrainerGodot/assets/textures/clay_plaster/clay_plaster_diff_2k.jpg) · source blob `7506fe6534df1f32fdcb3a6c70db925dbbe7a6a0`
 - [concrete_pavement_diff_2k.jpg](https://github.com/washingtonquan13/combat_test/blob/363c5087a5ef56600255c74f3d0b68897ae740b5/assets/level/morrow/textures/concrete_pavement_diff_2k.jpg) · source blob `7deb695a2c3ec21ae03d7d8c5a35c22d69b701ba`
+
+## Rivera Showcase
+
+The optional 4096 × 4096 [Asphalt 02](https://polyhaven.com/a/asphalt_02)
+maps in `peak/` are CC0 scans by Rob Tuytel. The
+[mirror at a9d5ab0](https://github.com/Wlczak/Futuristic-city/tree/a9d5ab0fff0fadeaa0bfe3e5df6a6e7bd11540e3/Assets/Textures/ASPHALT)
+supplied the diffuse and OpenGL normal JPEGs. Only these two maps are used.
+They were re-encoded at quality 83 and 89 respectively with 4:4:4 sampling.
+The district wear and pooling masks retain their existing resolution.
+Use `scans=2k` for the lower memory option.

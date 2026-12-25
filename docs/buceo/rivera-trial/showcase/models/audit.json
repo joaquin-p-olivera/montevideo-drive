@@ -1,0 +1,541 @@
+{
+  "resolution": [
+    1920,
+    1080
+  ],
+  "hour": 16,
+  "weather": "clear",
+  "cars": 100,
+  "pedestrians": 200,
+  "vehicle": "gt",
+  "backend": "Chromium WebGPU / SwiftShader",
+  "frames": [
+    {
+      "name": "drive",
+      "camera": {
+        "eye": [
+          3.768846602138325,
+          2.9630068831529854,
+          -0.4433754804729233
+        ],
+        "aim": [
+          14.694316662235437,
+          0.7381616441666079,
+          -7.071854003399324
+        ],
+        "fov": 1.0471975511965976
+      },
+      "control": {
+        "indices": 6764673,
+        "activeTiles": 950,
+        "residentBytes": 109244312,
+        "meshCount": 1367,
+        "textures": 138,
+        "skinnedWalkers": 2,
+        "shadowPasses": [
+          {
+            "total": 290,
+            "rejected": 67,
+            "skippedIndices": 197925
+          },
+          {
+            "total": 290,
+            "rejected": 0,
+            "skippedIndices": 0
+          }
+        ]
+      },
+      "after": {
+        "indices": 9386967,
+        "activeTiles": 950,
+        "residentBytes": 109244312,
+        "meshCount": 1375,
+        "textures": 155,
+        "skinnedWalkers": 2,
+        "shadowPasses": [
+          {
+            "total": 298,
+            "rejected": 67,
+            "skippedIndices": 197925
+          },
+          {
+            "total": 298,
+            "rejected": 0,
+            "skippedIndices": 0
+          }
+        ],
+        "riveraModels": {
+          "triangles": 77795,
+          "activeTrees": 4,
+          "terraces": 2,
+          "planters": 5
+        }
+      },
+      "clock": 1.7999999999999985,
+      "player": {
+        "x": -104.43762312242032,
+        "y": 193.2797335420959,
+        "z": 14.538161644166609,
+        "heading": 0.543509255,
+        "speed": 11.09999999999998,
+        "steer": -0.34390000000000004,
+        "pitch": -0.04423508906693454,
+        "roll": -0.015240188861785216,
+        "distance": 10.602500000000013,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.011404716122090347,
+        "bodyRoll": -0.001893356849333087,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 25,
+        "released": 0,
+        "errors": 0,
+        "loaded": 25,
+        "pending": 0
+      },
+      "meanAbsoluteChangeRGB": [
+        4.392,
+        4.126,
+        4.176
+      ]
+    },
+    {
+      "name": "passing",
+      "camera": [
+        -116.2,
+        186.75,
+        16.8,
+        -106.5,
+        179.7,
+        17.32
+      ],
+      "control": {
+        "indices": 7875285,
+        "activeTiles": 958,
+        "residentBytes": 109279340,
+        "meshCount": 1369,
+        "textures": 138,
+        "skinnedWalkers": 2,
+        "shadowPasses": [
+          {
+            "total": 288,
+            "rejected": 60,
+            "skippedIndices": 159237
+          },
+          {
+            "total": 288,
+            "rejected": 2,
+            "skippedIndices": 1668
+          }
+        ]
+      },
+      "after": {
+        "indices": 10854345,
+        "activeTiles": 958,
+        "residentBytes": 109279340,
+        "meshCount": 1377,
+        "textures": 155,
+        "skinnedWalkers": 2,
+        "shadowPasses": [
+          {
+            "total": 296,
+            "rejected": 60,
+            "skippedIndices": 159237
+          },
+          {
+            "total": 296,
+            "rejected": 2,
+            "skippedIndices": 1668
+          }
+        ],
+        "riveraModels": {
+          "triangles": 77795,
+          "activeTrees": 3,
+          "terraces": 2,
+          "planters": 5
+        }
+      },
+      "clock": 1.7999999999999985,
+      "player": {
+        "x": -104.43762312242032,
+        "y": 193.2797335420959,
+        "z": 14.538161644166609,
+        "heading": 0.543509255,
+        "speed": 11.09999999999998,
+        "steer": -0.34390000000000004,
+        "pitch": -0.04423508906693454,
+        "roll": -0.015240188861785216,
+        "distance": 10.602500000000013,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.011404716122090347,
+        "bodyRoll": -0.001893356849333087,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 25,
+        "released": 0,
+        "errors": 0,
+        "loaded": 25,
+        "pending": 0
+      },
+      "meanAbsoluteChangeRGB": [
+        2.762,
+        2.53,
+        2.337
+      ]
+    },
+    {
+      "name": "counter",
+      "camera": [
+        -107.05,
+        182.45,
+        16.88,
+        -101.35,
+        182.3,
+        16.94
+      ],
+      "control": {
+        "indices": 7754163,
+        "activeTiles": 965,
+        "residentBytes": 109346492,
+        "meshCount": 1376,
+        "textures": 138,
+        "skinnedWalkers": 2,
+        "shadowPasses": [
+          {
+            "total": 293,
+            "rejected": 62,
+            "skippedIndices": 129288
+          },
+          {
+            "total": 293,
+            "rejected": 0,
+            "skippedIndices": 0
+          }
+        ]
+      },
+      "after": {
+        "indices": 10883295,
+        "activeTiles": 977,
+        "residentBytes": 110265244,
+        "meshCount": 1396,
+        "textures": 155,
+        "skinnedWalkers": 2,
+        "shadowPasses": [
+          {
+            "total": 301,
+            "rejected": 62,
+            "skippedIndices": 129288
+          },
+          {
+            "total": 301,
+            "rejected": 0,
+            "skippedIndices": 0
+          }
+        ],
+        "riveraModels": {
+          "triangles": 77795,
+          "activeTrees": 3,
+          "terraces": 2,
+          "planters": 5
+        }
+      },
+      "clock": 1.7999999999999985,
+      "player": {
+        "x": -104.43762312242032,
+        "y": 193.2797335420959,
+        "z": 14.538161644166609,
+        "heading": 0.543509255,
+        "speed": 11.09999999999998,
+        "steer": -0.34390000000000004,
+        "pitch": -0.04423508906693454,
+        "roll": -0.015240188861785216,
+        "distance": 10.602500000000013,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.011404716122090347,
+        "bodyRoll": -0.001893356849333087,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 25,
+        "released": 0,
+        "errors": 0,
+        "loaded": 25,
+        "pending": 0
+      },
+      "meanAbsoluteChangeRGB": [
+        5.487,
+        5.205,
+        4.956
+      ]
+    },
+    {
+      "name": "solanoSide",
+      "camera": [
+        -99.65,
+        193.16,
+        16.7,
+        -95.5,
+        182.5,
+        17.48
+      ],
+      "control": {
+        "indices": 7396290,
+        "activeTiles": 966,
+        "residentBytes": 109386860,
+        "meshCount": 1378,
+        "textures": 138,
+        "skinnedWalkers": 1,
+        "shadowPasses": [
+          {
+            "total": 288,
+            "rejected": 60,
+            "skippedIndices": 166785
+          },
+          {
+            "total": 288,
+            "rejected": 2,
+            "skippedIndices": 1668
+          }
+        ]
+      },
+      "after": {
+        "indices": 11629548,
+        "activeTiles": 969,
+        "residentBytes": 110266444,
+        "meshCount": 1397,
+        "textures": 155,
+        "skinnedWalkers": 1,
+        "shadowPasses": [
+          {
+            "total": 296,
+            "rejected": 60,
+            "skippedIndices": 166785
+          },
+          {
+            "total": 296,
+            "rejected": 2,
+            "skippedIndices": 1668
+          }
+        ],
+        "riveraModels": {
+          "triangles": 77795,
+          "activeTrees": 5,
+          "terraces": 2,
+          "planters": 5
+        }
+      },
+      "clock": 1.7999999999999985,
+      "player": {
+        "x": -104.43762312242032,
+        "y": 193.2797335420959,
+        "z": 14.538161644166609,
+        "heading": 0.543509255,
+        "speed": 11.09999999999998,
+        "steer": -0.34390000000000004,
+        "pitch": -0.04423508906693454,
+        "roll": -0.015240188861785216,
+        "distance": 10.602500000000013,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.011404716122090347,
+        "bodyRoll": -0.001893356849333087,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 25,
+        "released": 0,
+        "errors": 0,
+        "loaded": 25,
+        "pending": 0
+      },
+      "meanAbsoluteChangeRGB": [
+        3.315,
+        3.169,
+        3.44
+      ]
+    },
+    {
+      "name": "understory",
+      "camera": [
+        -93.8,
+        188.8,
+        16.56,
+        -80.6,
+        191.6,
+        18.28
+      ],
+      "control": {
+        "indices": 5731545,
+        "activeTiles": 969,
+        "residentBytes": 110229400,
+        "meshCount": 1385,
+        "textures": 138,
+        "skinnedWalkers": 1,
+        "shadowPasses": [
+          {
+            "total": 280,
+            "rejected": 69,
+            "skippedIndices": 185217
+          },
+          {
+            "total": 280,
+            "rejected": 0,
+            "skippedIndices": 0
+          }
+        ]
+      },
+      "after": {
+        "indices": 8115009,
+        "activeTiles": 969,
+        "residentBytes": 110264428,
+        "meshCount": 1395,
+        "textures": 155,
+        "skinnedWalkers": 1,
+        "shadowPasses": [
+          {
+            "total": 288,
+            "rejected": 69,
+            "skippedIndices": 185217
+          },
+          {
+            "total": 288,
+            "rejected": 0,
+            "skippedIndices": 0
+          }
+        ],
+        "riveraModels": {
+          "triangles": 77795,
+          "activeTrees": 4,
+          "terraces": 2,
+          "planters": 5
+        }
+      },
+      "clock": 1.7999999999999985,
+      "player": {
+        "x": -104.43762312242032,
+        "y": 193.2797335420959,
+        "z": 14.538161644166609,
+        "heading": 0.543509255,
+        "speed": 11.09999999999998,
+        "steer": -0.34390000000000004,
+        "pitch": -0.04423508906693454,
+        "roll": -0.015240188861785216,
+        "distance": 10.602500000000013,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.011404716122090347,
+        "bodyRoll": -0.001893356849333087,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 25,
+        "released": 0,
+        "errors": 0,
+        "loaded": 25,
+        "pending": 0
+      },
+      "meanAbsoluteChangeRGB": [
+        12.586,
+        12.767,
+        15.35
+      ]
+    },
+    {
+      "name": "grido",
+      "camera": [
+        -109.34,
+        181.31,
+        16.86,
+        -113.63,
+        175.43,
+        16.54
+      ],
+      "control": {
+        "indices": 7861689,
+        "activeTiles": 977,
+        "residentBytes": 110230216,
+        "meshCount": 1386,
+        "textures": 138,
+        "skinnedWalkers": 2,
+        "shadowPasses": [
+          {
+            "total": 297,
+            "rejected": 77,
+            "skippedIndices": 161193
+          },
+          {
+            "total": 297,
+            "rejected": 4,
+            "skippedIndices": 2520
+          }
+        ]
+      },
+      "after": {
+        "indices": 10840749,
+        "activeTiles": 977,
+        "residentBytes": 110265244,
+        "meshCount": 1396,
+        "textures": 155,
+        "skinnedWalkers": 2,
+        "shadowPasses": [
+          {
+            "total": 305,
+            "rejected": 77,
+            "skippedIndices": 161193
+          },
+          {
+            "total": 305,
+            "rejected": 4,
+            "skippedIndices": 2520
+          }
+        ],
+        "riveraModels": {
+          "triangles": 77795,
+          "activeTrees": 3,
+          "terraces": 2,
+          "planters": 5
+        }
+      },
+      "clock": 1.7999999999999985,
+      "player": {
+        "x": -104.43762312242032,
+        "y": 193.2797335420959,
+        "z": 14.538161644166609,
+        "heading": 0.543509255,
+        "speed": 11.09999999999998,
+        "steer": -0.34390000000000004,
+        "pitch": -0.04423508906693454,
+        "roll": -0.015240188861785216,
+        "distance": 10.602500000000013,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.011404716122090347,
+        "bodyRoll": -0.001893356849333087,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 25,
+        "released": 0,
+        "errors": 0,
+        "loaded": 25,
+        "pending": 0
+      },
+      "meanAbsoluteChangeRGB": [
+        5.119,
+        4.837,
+        4.533
+      ]
+    }
+  ]
+}

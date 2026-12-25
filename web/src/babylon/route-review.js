@@ -1,4 +1,4 @@
-import { recording, snapshot } from './diagnostics.js';
+import { distribution, pacing, recording, snapshot } from './diagnostics.js';
 import { cadence } from './cadence.js';
 import { route } from './stress.js';
 
@@ -8,7 +8,8 @@ export async function driveReview(
   sim,
   settings,
   ticks = 520,
-  next = () => new Promise((resolve) => requestAnimationFrame(resolve))
+  next = () => new Promise((resolve) => requestAnimationFrame(resolve)),
+  progress = () => {}
 ) {
   const { engine } = sim;
   const { cap, level } = settings.session;
@@ -20,7 +21,12 @@ export async function driveReview(
     interrupted = true;
   };
   const limiter = cadence();
-  const follow = route(sim);
+  let follow = route(sim);
+  const endurance = settings.fixedReview && settings.endurance;
+  const cancel = (event) => {
+    if (event.key === 'Escape') stop();
+  };
+  if (endurance) window.addEventListener('keydown', cancel);
   document.addEventListener('visibilitychange', stop);
   window.addEventListener('resize', stop);
   let run;
@@ -47,21 +53,64 @@ export async function driveReview(
     }
     run = recording(engine, cap, Infinity);
     let timing;
-    for (let tick = 0; tick <= ticks; tick += stride) {
+    const minutes = [];
+    let intervals = [],
+      lap = 0,
+      first,
+      previous,
+      second = -1;
+    for (let tick = 0; ; tick += stride) {
       let now;
       do {
         now = await next();
         if (document.hidden || interrupted) throw Error('Interrupted measurement');
       } while (!limiter.ready(now, cap));
       const start = performance.now();
+      first ??= now;
+      const elapsed = now - first;
+      // Include lap resets, upload stalls and late frames in the same RAF
+      // timeline. Never wait for sector readiness between laps.
+      if (tick > ticks) {
+        sim.reset(level);
+        follow = route(sim);
+        tick = stride;
+        lap++;
+      }
       follow(tick / 60);
       engine.draw();
-      timing = run.sample(now, performance.now() - start, tick === ticks);
-      if (tick % 30 === 0 || tick === ticks) {
+      const done = endurance ? elapsed >= 900000 : tick === ticks;
+      timing = run.sample(now, performance.now() - start, done);
+      if (endurance) {
+        if (previous !== undefined) intervals.push(now - previous);
+        previous = now;
+        if (second !== Math.floor(elapsed / 1000)) {
+          second = Math.floor(elapsed / 1000);
+          progress(second);
+        }
+        if (elapsed >= (minutes.length + 1) * 60000 && intervals.length) {
+          const duration = intervals.reduce((sum, value) => sum + value, 0);
+          minutes.push({
+            elapsedMs: elapsed,
+            fps: (1000 * intervals.length) / duration,
+            pacing: pacing(intervals, cap),
+            frameMs: distribution(intervals),
+          });
+          intervals = [];
+        }
+      }
+      if (tick % 30 === 0 || tick === ticks || done) {
         const state = snapshot(sim, settings);
         if (settings.volume)
           samples.push({
             tick,
+            ...(endurance
+              ? {
+                  lap,
+                  elapsedMs: elapsed,
+                  residentBytes: state.residentSectorBytes,
+                  jsHeapBytes: state.jsHeapBytes,
+                }
+              : {}),
             indices: state.indices,
             shadowPasses: state.shadowPasses,
             activeTiles: state.activeTiles,
@@ -73,18 +122,41 @@ export async function driveReview(
         for (const key of Object.keys(peak))
           if (state[key] != null) peak[key] = Math.max(peak[key] ?? 0, state[key]);
       }
+      if (done) break;
     }
+    const final = snapshot(sim, settings);
     return {
+      ...(endurance
+        ? {
+            minutes,
+            lapsStarted: lap + 1,
+            meetsTarget:
+              initial.webgpu === true &&
+              final.webgpu === true &&
+              initial.rigsLoaded !== false &&
+              initial.modelsLoaded !== false &&
+              initial.sunMaps === 2 &&
+              final.width === 1920 &&
+              final.height === 1080 &&
+              final.sectorPending === 0 &&
+              samples.every((s) => s.errors === 0) &&
+              minutes.length === 15 &&
+              minutes.every((m) => m.fps >= 29.5 && m.frameMs.p95 <= 35) &&
+              timing.fps >= 29.5 &&
+              timing.frameMs.p95 <= 35,
+          }
+        : {}),
       version: 1,
       route: 'rivera',
       ticks,
       initial,
-      final: snapshot(sim, settings),
+      final,
       sampledPeak: peak,
       ...(settings.volume ? { samples } : {}),
       ...timing,
     };
   } finally {
+    if (endurance) window.removeEventListener('keydown', cancel);
     run?.stop();
     document.removeEventListener('visibilitychange', stop);
     window.removeEventListener('resize', stop);
@@ -172,6 +244,11 @@ export function reviewButton(sim, settings) {
     if (download.href) URL.revokeObjectURL(download.href);
     download.hidden = true;
     button.disabled = true;
+    const timer = settings.endurance && document.createElement('div');
+    if (timer) {
+      timer.id = 'rivera-timer';
+      document.body.append(timer);
+    }
     loading.style.display = 'none';
     try {
       let prior;
@@ -180,7 +257,10 @@ export function reviewButton(sim, settings) {
         sessionStorage.removeItem(handoff);
         if (resuming && !prior) throw Error('Missing comparison baseline');
       }
-      const current = await driveReview(sim, settings);
+      const current = await driveReview(sim, settings, 520, undefined, (seconds) => {
+        const elapsed = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' / 15:00';
+        timer.textContent = 'Rivera · ' + elapsed + ' · Esc para cancelar';
+      });
       if (paired && !resuming) {
         sessionStorage.setItem(handoff, JSON.stringify(current));
         if (street) url.searchParams.set('rivera', settings.streetStudy ? 'district' : 'street');
@@ -197,6 +277,7 @@ export function reviewButton(sim, settings) {
       const data = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
       download.href = URL.createObjectURL(data);
       download.download = paired ? 'rivera-comparacion.json' : 'buceo-rivera.json';
+      if (settings.endurance) download.download = 'rivera-15min.json';
       download.hidden = false;
       const result = paired
         ? (street ? 'Barrio · ' : district ? 'Cuadra · ' : 'Base · ') +
@@ -204,11 +285,17 @@ export function reviewButton(sim, settings) {
           (street ? ' / Calle · ' : district ? ' / Barrio · ' : block ? ' / Cuadra · ' : ' / Studio · ') +
           describe(report.studio)
         : describe(current);
-      status.textContent = result + ' · ' + current.final.width + ' × ' + current.final.height;
+      const verdict = settings.endurance
+        ? current.meetsTarget
+          ? 'Objetivo cumplido · '
+          : 'Revisar resultados · '
+        : '';
+      status.textContent = verdict + result + ' · ' + current.final.width + ' × ' + current.final.height;
     } catch (error) {
       status.textContent = 'Medición interrumpida. Mantené la pestaña visible y sin redimensionar.';
       console.warn(error);
     } finally {
+      if (timer) timer.remove();
       loading.style.display = '';
       button.disabled = false;
       button.textContent = paired ? 'Repetir comparación' : 'Repetir recorrido';

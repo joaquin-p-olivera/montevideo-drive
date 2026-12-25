@@ -31,7 +31,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   }
   const sky = materials.get('sky'),
     sea = materials.get('sea');
-  const atmosphereMap = new AtmosphericSky(sky, pilot.film?.sky, pilot.volume);
+  const atmosphereMap = new AtmosphericSky(sky, pilot.film?.sky, pilot.volume, pilot.showcase);
   const fill = scene.getLightByName('Diffuse sky');
   const film = pilot.film;
   if (film?.color) {
@@ -173,10 +173,14 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     const cloudy = !!style.cloudy && !storm;
     const sun = (currentSun = solar(h, storm, cloudy));
     const { day, lamps, dusk, oblique } = sun;
+    pilot.architecture?.illuminate(lamps);
+    if (film?.trees) pilot.riveraModels?.illuminate(sun);
     const night = lamps > 0.5;
     if (film?.detail) {
       // Limit sharpening of emissive edges and subpixel glints in rain.
-      post.sharpen.edgeAmount = 0.125 + day * (style.wet ? 0.04 : 0.084);
+      post.sharpen.edgeAmount = pilot.showcase
+        ? 0.087 + day * (style.wet ? 0.024 : 0.062)
+        : 0.125 + day * (style.wet ? 0.04 : 0.084);
     }
     const old = dark;
     dark = lamps > 0.001;
@@ -287,6 +291,41 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       scene.environmentIntensity *= 1 - 0.17 * day;
       fill.diffuse.r -= 0.12 * day;
     }
+    // Preserve the sky's cool fill in sheltered shop windows. The exposure
+    // shoulder keeps the white concrete and glass readable at noon.
+    if (pilot.showcase && style.graded && film?.color) {
+      const clear = cloudy || storm ? 0 : day;
+      image.exposure = baseExposure *= 1 + 0.125 * day + 0.047 * clear;
+      image.contrast += 0.042 * clear - 0.038 * day;
+      image.colorCurves.highlightsExposure -= 5 * day + 4 * clear;
+      image.colorCurves.shadowsExposure += 3 * clear;
+      image.colorCurves.globalSaturation += 3 * day - 6 * clear;
+      // Trade flat hemispheric fill for directional irradiance from the HDR
+      // sky. Keep shaded concrete cool while sunlit faces pick up warm light.
+      fill.intensity *= 1 + 0.06 * clear;
+      fill.diffuse.r -= 0.13 * clear;
+      fill.diffuse.g -= 0.045 * clear;
+      fill.diffuse.b += 0.22 * clear;
+      scene.environmentIntensity *= 1 + 0.46 * clear;
+      light.intensity *= 1 + 0.23 * clear;
+      light.diffuse.r += 0.09 * clear;
+      light.diffuse.b -= 0.081 * clear;
+      scene.fogColor.r -= 0.062 * clear;
+      scene.fogColor.b += 0.086 * clear;
+      // Match the atmosphere's longer optical path in the low sun. Preserve
+      // the original daylight curve under thick cloud and rain.
+      const low = clear * oblique;
+      scene.fogDensity *= 1 + 0.26 * clear + 0.18 * low;
+      scene.fogColor.r += 0.21 * low;
+      scene.fogColor.g += 0.045 * low;
+      scene.fogColor.b -= 0.145 * low;
+      light.diffuse.g += 0.02 * clear - 0.1 * low;
+      light.diffuse.b -= 0.115 * low;
+      image.colorCurves.shadowsDensity += 7 * clear;
+      image.colorCurves.highlightsDensity += 6 * clear + 8 * low;
+      image.exposure = baseExposure *= 1 - 0.045 * clear - 0.055 * low;
+      post.bloomWeight += 0.033 * low;
+    }
     if (old !== dark || !style.initialized) {
       fixtures.setEnabled(dark);
       beam.setEnabled(dark);
@@ -341,7 +380,13 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       ao.radius = 0.62;
       ao.totalStrength = 2.18;
     }
-    shadow.filteringQuality = 0;
+    if (pilot.showcase && film?.bounce) {
+      ao.radius = 0.74;
+      ao.totalStrength = 2.45;
+      ao.bilateralSamples = 12;
+      ao.samples = 24;
+    }
+    shadow.filteringQuality = shadow.useContactHardeningShadow ? 1 : 0;
     post.bloomEnabled = s.bloom;
     post.fxaaEnabled = s.aa;
     post.sharpenEnabled = !!s.sharp;

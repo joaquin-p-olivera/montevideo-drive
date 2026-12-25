@@ -112,7 +112,7 @@ function shadowHeights(g, sun, shade) {
   }
 }
 
-export function irradianceField(g, meshes, city, wide = false) {
+export function irradianceField(g, meshes, city, wide = false, courtyard = false) {
   const { nx, ny, cell, height, roofTop } = g;
   const cover = crownCover(g, meshes),
     tint = wallTints(g, city);
@@ -126,20 +126,31 @@ export function irradianceField(g, meshes, city, wide = false) {
     [0, -1],
   ];
   if (wide) directions.push([1, 1], [-1, 1], [1, -1], [-1, -1]);
+  // Half steps sample between the axial and diagonal rays without
+  // skipping the first roof cell or crossing the end of a raster row.
+  if (courtyard) {
+    for (const u of [-1, 1]) for (const v of [-1, 1]) directions.push([u, v * 0.5], [u * 0.5, v]);
+  }
   const count = directions.length;
   const edges = new Uint8Array(nx * ny * count);
-  const stride = directions.map(([x, y]) => x + y * nx);
+
   const length = directions.map(([x, y]) => Math.hypot(x, y));
-  const reach = wide ? 10 : 6;
+  const reach = courtyard ? 16 : wide ? 10 : 6;
+  const rays = directions.map(([dx, dy]) =>
+    Array.from({ length: reach }, (_, d) => {
+      const x = Math.sign(dx) * Math.round(Math.abs(dx) * d),
+        y = Math.sign(dy) * Math.round(Math.abs(dy) * d);
+      return { x, y, offset: x + y * nx };
+    })
+  );
   for (let y = 0; y < ny; y++)
     for (let x = 0; x < nx; x++) {
       const i = y * nx + x;
       for (let k = 0; k < count; k++) {
-        const dx = directions[k][0],
-          dy = directions[k][1];
-        const span = Math.min(dx ? (dx > 0 ? nx - 1 - x : x) : reach, dy ? (dy > 0 ? ny - 1 - y : y) : reach);
-        for (let d = 1; d <= span && d * length[k] < reach; d++) {
-          if (roofTop[i + stride[k] * d] <= height[i] + 1) continue;
+        for (let d = 1; d * length[k] < reach; d++) {
+          const sample = rays[k][d];
+          if (x + sample.x < 0 || x + sample.x >= nx || y + sample.y < 0 || y + sample.y >= ny) break;
+          if (roofTop[i + sample.offset] <= height[i] + 1) continue;
           edges[count * i + k] = d;
           break;
         }
@@ -175,7 +186,7 @@ export function irradianceField(g, meshes, city, wide = false) {
           const d = edges[count * i + k],
             cosine = incidence[k];
           if (!d || cosine <= 0) continue;
-          const j = i + d * stride[k];
+          const j = i + rays[k][d].offset;
           const visible = Math.max(0, Math.min(roofTop[j], height[i] + 12) - shade[j]);
           const distance = d * length[k];
           const solidAngle = visible / (visible + distance * cell);

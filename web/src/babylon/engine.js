@@ -1,8 +1,11 @@
+import { installArchitecture } from './architecture.js';
+import { installRivera } from './rivera-models.js';
 import { fitCascades } from './cascade-budget.js';
 import { residenceSheet } from './facade-atlas.js';
 import { loadPeople } from './people.js';
 import { backdrop } from './backdrop.js';
 import { shopMirror } from './shop-mirror.js';
+import { cornerFinish } from './corner-finish.js';
 import { exposure } from './exposure.js';
 import { streetLight } from './street-light.js';
 import { LandCover } from './yards.js';
@@ -19,6 +22,7 @@ import { frontFinish } from './fronts.js';
 import { carFinish } from './sedan.js';
 import {
   SceneInstrumentation,
+  TAARenderingPipeline,
   WebGPUEngine,
   Engine,
   Scene,
@@ -107,7 +111,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     engine.isWebGPU &&
     CascadedShadowGenerator.IsSupported &&
     fitCascades();
-  if (cascades) pilot.shadowResolution = Math.min(1536, pilot.shadowResolution);
+  const softSun = cascades && pilot.showcase && !settings.fixedPenumbra;
+  if (cascades) pilot.shadowResolution = Math.min(softSun ? 2048 : 1536, pilot.shadowResolution);
   const shadow = cascades
     ? new CascadedShadowGenerator(pilot.shadowResolution, light, false, camera)
     : new ShadowGenerator(pilot?.shadowResolution ?? 2048, light);
@@ -118,7 +123,14 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     shadow.cascadeBlendPercentage = 0.14;
     shadow.stabilizeCascades = true;
   }
-  shadow.usePercentageCloserFiltering = true;
+  if (softSun) {
+    // CSM scales the light footprint for the second split. PCSS needs
+    // unclamped blocker depth to estimate the receiver separation.
+    shadow.depthClamp = false;
+    shadow.useContactHardeningShadow = true;
+    shadow.contactHardeningLightSizeUVRatio = 0.014;
+    shadow.penumbraDarkness = 0.94;
+  } else shadow.usePercentageCloserFiltering = true;
   shadow.bias = 0.00013;
   shadow.normalBias = 0.014;
   const cache = new Map();
@@ -153,12 +165,19 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     tiles = [],
     materials = new Map();
   if (pilot) {
+    if (pilot.showcase && settings.loadCivilian) {
+      pilot.riveraModels = await installRivera(scene, pilot).catch((error) => {
+        console.warn('Rivera models unavailable, keeping the district trees', error);
+        return null;
+      });
+    }
     pilot.rig = pilot.createRig(scene, pilot, texture);
     if (pilot.volume)
       pilot.wardrobe = await loadPeople(scene, settings.loadCivilian).catch((error) => {
         console.warn('Buceo skins unavailable, retaining articulated actors', error);
         return null;
       });
+    if (pilot.wardrobe && pilot.showcase) pilot.wardrobe.showcase = true;
     pilot.actors = await pilot.createActors(
       scene,
       pilot.city,
@@ -267,6 +286,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     if (integral) {
       finishFacade(mat, g.kind, texture, g.map);
+      if (pilot.showcase && pilot.film?.materials) cornerFinish(mat, texture);
       if (pilot.volume && g.kind === 'residential-pane')
         mat.emissiveTexture = texture(residenceSheet(true, true));
       await finishGround(
@@ -276,7 +296,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         pilot.riveraBlock,
         pilot.districtStudy,
         pilot.film?.materials,
-        pilot.film?.glass
+        pilot.film?.glass,
+        pilot.showcase && engine.getCaps().maxTextureSize >= 4096 && !settings.compactScans
       );
       if (g.kind === 'road-signs' || g.kind === 'stop-plates') new SignBack(mat);
       if ((g.kind === 'ground' || g.kind === 'roof') && pilot.cover) {
@@ -307,6 +328,12 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     mesh.receiveShadows = true;
     if (casts(s) && g.kind !== 'shop-glass') shadow.addShadowCaster(mesh);
   }
+  if (pilot?.showcase && settings.architecture && settings.loadCivilian) {
+    pilot.architecture = await installArchitecture(scene, shadow, materials).catch((error) => {
+      console.warn('Keeping the original Rivera elevations', error);
+      return null;
+    });
+  }
   if (integral) exposure(scene, materials, pilot);
   if (integral) await installHero(scene, pilot, shadow);
   if (pilot?.film?.detail) {
@@ -329,6 +356,19 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   const local = integral ? streetLight(scene, pilot) : null;
   const rain = enhanced ? rainfall(scene, roads, center, down, texture, pilot) : null;
   const paneStats = integral ? shopMirror(scene, pilot, materials.get('shop-glass'), () => planar) : null;
+  // Babylon requires TAA to precede every other camera pass. Evaluate
+  // this separately from the always-available spatial AA toggle. Avoid
+  // motion-vector varyings on the two-cascade WebGPU path.
+  const temporal =
+    settings.temporal && pilot?.film?.detail && engine.isWebGPU && engine.getCaps().texelFetch
+      ? new TAARenderingPipeline('Rivera temporal', scene, [camera], Constants.TEXTURETYPE_HALF_FLOAT)
+      : null;
+  if (temporal) {
+    temporal.samples = 8;
+    temporal.factor = 0.28;
+    temporal.disableOnCameraMove = true;
+    temporal.clampHistory = true;
+  }
   let wet = true,
     ao;
   if (enhanced) {
@@ -457,6 +497,18 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             localLightUpdates: local.updates,
             mirrorMeshes: wet && planar ? { ...pilot.mirrorStats } : null,
             bounceMs: pilot.bounceMs,
+            ...(pilot.showcase
+              ? {
+                  architecture: pilot.architecture?.stats() ?? null,
+                  riveraQuality: {
+                    temporal: !!temporal,
+                    softSun: !!shadow.useContactHardeningShadow,
+                    aoSamples: ao.samples,
+                    asphaltSize: materials.get('road')?.albedoTexture?.getSize().width,
+                    probes: scene.textures.some((t) => t.name === 'Rivera street probes'),
+                  },
+                }
+              : {}),
             sunMaps: shadow.numCascades ?? 1,
             sunMapSize: pilot.shadowResolution ?? 2048,
             meshCount: scene.meshes.length,

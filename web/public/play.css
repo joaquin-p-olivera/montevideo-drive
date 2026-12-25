@@ -2,6 +2,7 @@
 body{margin:0;overflow:hidden;background:var(--ink);color:#fff;font:14px system-ui,sans-serif}
 #world{width:100vw;height:100dvh;display:block;touch-action:none}
 #loading{position:fixed;inset:0;display:grid;align-items:center;z-index:20;background:linear-gradient(90deg,#061521ee 0%,#081823bb 30%,transparent 82%)}
+#rivera-timer{position:fixed;top:18px;left:20px;padding:10px 16px;background:var(--glass);border:1px solid var(--line);border-radius:14px;color:var(--sea);font-variant-numeric:tabular-nums}
 .intro{margin-left:8vw}
 .eyebrow{font-size:12px;font-weight:750;color:var(--sea);letter-spacing:2.2px}
 h1{font-size:clamp(42px,5.5vw,96px);letter-spacing:-.06em;line-height:.97;margin:.36em 0}

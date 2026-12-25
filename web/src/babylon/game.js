@@ -31,10 +31,15 @@ export async function startGame(webgl = false, loadCivilian = null) {
   const { settings, session } = gameSession(params);
   settings.webgl = webgl;
   settings.film = filmProfile(params);
-  settings.volume = params.get('rivera') === 'volume';
+  settings.showcase = params.get('rivera') === 'showcase';
+  settings.architecture = settings.showcase && params.get('architecture') !== '0';
+  settings.temporal = settings.showcase && params.get('temporal') === '1';
+  settings.compactScans = params.get('scans') === '2k';
+  settings.volume = settings.showcase || params.get('rivera') === 'volume';
   if (settings.volume) settings.singleBounce = params.get('indirect') === 'single';
   if (settings.volume) {
     settings.singleShadow = params.get('shadow') === 'single';
+    settings.fixedPenumbra = params.get('shadow') === 'pcf';
     settings.fullCasters = params.get('casters') === 'all';
     settings.baseRange = params.get('range') === 'base';
   }
@@ -46,6 +51,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
     !params.has('pair')
   ) {
     settings.fixedReview = true;
+    settings.endurance = params.get('minutes') === '15';
     settings.adaptive = false;
     session.cap = 30;
     session.level = 2;

@@ -39,7 +39,7 @@ const rubber = paint(0x1f2021);
 const alloy = paint(0xa9abad);
 const white = paint(0xffffff);
 
-export function shopRecesses(face, details, volume = false) {
+export function shopRecesses(face, details, volume = false, deepFronts = false) {
   const openings = details.find((m) => m.userData.shopOpenings)?.userData.shopOpenings;
   if (!openings) return 0;
   const displays = displayBays(openings);
@@ -129,7 +129,7 @@ export function shopRecesses(face, details, volume = false) {
       if (type === 'frost') cell = 5;
       if (type === 'pharmacy') cell = k % 4 === 0 ? 7 : k % 4 === 1 ? 3 : 6;
       if (o.recessed) {
-        retailRoom(face, point, rect, type, cell, w, h, i, volume);
+        retailRoom(face, point, rect, type, cell, w, h, i, volume, deepFronts);
         continue;
       }
       rect('shop-recess', white, (w * k) / parts, (w * (k + 1)) / parts, 0, h, 0.008, cell);

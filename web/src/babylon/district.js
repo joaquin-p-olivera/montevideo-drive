@@ -312,7 +312,7 @@ function cityLayers(city, ground, add, enhanced, pilot) {
 }
 
 export function survey(parts, add, enhanced, pilot) {
-  if (enhanced) retail(parts, add, pilot?.riveraTrial, pilot?.frontage);
+  if (enhanced) retail(parts, add, pilot?.riveraTrial, pilot?.frontage, pilot?.showcase);
   let counter = 0;
   const tint = {};
   for (const mesh of parts) {
@@ -542,7 +542,9 @@ export async function district(enhanced = false, pilot = null) {
       Infinity,
       true,
       pilot.streetStudy,
-      pilot.volume
+      pilot.volume,
+      pilot.showcase,
+      pilot.deepFronts
     );
     Object.assign(pilot.facades, surveyed);
     if (pilot.districtStudy) {
@@ -575,6 +577,7 @@ export async function district(enhanced = false, pilot = null) {
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
   const stands = pruneTrees(props.trees, signals.items);
+  if (pilot?.showcase) pilot.riveraStands = stands;
   const trees = treeInstances(stands, props.species, { ...tree, terminal: true }, 'summer');
   const buildings = integral ? buildingLayers(city, ground, details) : null;
   if (buildings) Object.assign(pilot.facades, buildings.stats);

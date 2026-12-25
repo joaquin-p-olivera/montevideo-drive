@@ -1,3 +1,4 @@
+import { installProbes } from './rivera-probes.js';
 import { CityMaterial } from './city-material.js';
 import { RawTexture, Texture } from '@babylonjs/core';
 import { columns, side, stamp } from './reflectors.js';
@@ -20,8 +21,10 @@ function field(scene, bytes, width, height) {
 export function streetLight(scene, pilot) {
   const { ground, crowns } = pilot;
   const bytes = new Uint8Array(side * side * 4);
+  const packed = columns(ground, crowns, pilot.city.reflectance);
+  if (pilot.showcase && pilot.film?.glass) installProbes(scene, ground, packed, pilot.deepFronts);
   const local = {
-    district: field(scene, columns(ground, crowns, pilot.city.reflectance), ground.nx, ground.ny),
+    district: field(scene, packed, ground.nx, ground.ny),
     traffic: field(scene, bytes, side, side),
     ground,
     filter: pilot.streetStudy,

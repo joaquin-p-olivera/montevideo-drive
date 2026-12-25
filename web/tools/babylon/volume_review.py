@@ -19,7 +19,7 @@ VOLUME = {
 }
 
 
-def capture(folder, profile, motion=False, coast=False, portraits=False, skins=None, civilian=None):
+def capture(folder, profile, motion=False, coast=False, portraits=False, skins=None, civilian=None, corner=False, client=None):
     folder.mkdir(parents=True, exist_ok=True)
     width, height = (1280, 720) if motion else (1920, 1080)
     with serve(WEB/'public') as url, sync_playwright() as pw:
@@ -33,6 +33,9 @@ def capture(folder, profile, motion=False, coast=False, portraits=False, skins=N
         page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
         page.on('console', lambda m: errors.append(m.text[:512]) if m.type == 'error' or
                 any(s in m.text for s in ['GPUValidationError', 'Invalid CommandBuffer', 'WebGPU uncaptured error']) else None)
+        if client:
+            page.route('**/babylon/civilian-game.js*', lambda route: route.fulfill(
+                path=client, content_type='text/javascript'))
         if skins:
             # Isolate the original actor meshes in the same environment.
             for key in ['runner', 'commuter', 'resident']:
@@ -51,6 +54,20 @@ def capture(folder, profile, motion=False, coast=False, portraits=False, skins=N
                 raise RuntimeError((errors, state))
             (folder/(name + '.json')).write_text(json.dumps(dict(camera=pose, state=state), indent=2))
             print(name, state['network'], flush=True)
+
+        if corner:
+            corner_views = {
+                **VIEWS,
+                'understory': ((-93.8, 188.8, 16.56, -80.6, 191.6, 18.28), 16, 'clear'),
+                'grido': ((-109.34, 181.31, 16.86, -113.63, 175.43, 16.54), 16, 'clear'),
+            }
+            state = page.evaluate('study.frame(-1, 1.8, 2)')
+            snap('drive', state['chase'], state)
+            for name in ['passing', 'understory', 'grido', 'counter', 'solanoSide']:
+                pose = corner_views[name][0]
+                snap(name, pose, page.evaluate('p=>study.view(p)', pose))
+            browser.close()
+            return
 
         page.keyboard.press('f')
         player = page.evaluate('study.observer()')
@@ -114,14 +131,18 @@ def capture(folder, profile, motion=False, coast=False, portraits=False, skins=N
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
-    parser.add_argument('profile', choices=['film', 'volume'])
+    parser.add_argument('profile', choices=['film', 'volume', 'showcase'])
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--corner', action='store_true', help='Replay the same six Rivera views')
     mode.add_argument('--motion', action='store_true')
     mode.add_argument('--coast', action='store_true')
     mode.add_argument('--portraits', action='store_true')
     mode.add_argument('--skins', type=Path, help='Compare previous rig files from this folder in the current district')
     mode.add_argument('--civilian', choices=['before', 'after'], help='Match the commuter in both Volume builds')
+    parser.add_argument('--client', type=Path, help='Use a compiled baseline civilian-game.js for the corner')
     args = parser.parse_args()
+    if args.client and (not args.corner or args.profile != 'showcase' or not args.client.is_file()):
+        parser.error('A baseline client requires showcase --corner and a local bundle')
     if args.civilian and args.profile != 'volume':
         parser.error('Civilian review requires Volume')
-    capture(args.folder, args.profile, args.motion, args.coast, args.portraits, args.skins, args.civilian)
+    capture(args.folder, args.profile, args.motion, args.coast, args.portraits, args.skins, args.civilian, args.corner, args.client)

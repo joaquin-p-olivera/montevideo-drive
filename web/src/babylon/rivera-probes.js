@@ -1,0 +1,210 @@
+import { RawTexture, Texture } from '@babylonjs/core';
+import { CityMaterial } from './city-material.js';
+
+// Survey space is east/north. The renderer uses east/south with the origin
+// at (116, 188). Keep both probe centres over the carriageway.
+const sites = [
+  [10, -5],
+  [33, -20],
+];
+const width = 256;
+const rows = 64;
+
+// Two cylindrical, low-frequency probes. March the surveyed height field
+// once at load time. Transparent texels leave the current HDR sky intact.
+// The existing near-field shader still handles moving vehicles.
+export function probeAtlas({ w, h, cell, nx, ny }, data, centres = sites) {
+  const bytes = new Uint8Array(width * rows * 4 * centres.length);
+  for (const [index, [x, z]] of centres.entries()) {
+    const cx = (x - 116 + w / 2) / cell;
+    const cy = (z - 188 + h / 2) / cell;
+    const floor = data[4 * (Math.floor(cy) * nx + Math.floor(cx)) + 1] + 2.1;
+    for (let i = 0; i < width; i++) {
+      const angle = 2 * Math.PI * ((i + 0.5) / width - 0.5);
+      const dx = Math.cos(angle) / cell,
+        dz = Math.sin(angle) / cell;
+      for (let j = 0; j < rows; j++) {
+        const slope = (2 * (j + 0.5)) / rows - 1;
+        const out = 4 * ((index * rows + j) * width + i);
+        for (let t = 2; t <= 86; t += Math.min(cell, 1.45)) {
+          const a = Math.floor(cx + dx * t),
+            b = Math.floor(cy + dz * t);
+          if (a < 0 || a >= nx || b < 0 || b >= ny) break;
+          const k = 4 * (b * nx + a);
+          const y = floor + slope * t;
+          const above = y - data[k + 1];
+          if (above <= 0) bytes.set([33, 32, 30, 255], out);
+          else if (y < data[k]) {
+            const hi = data[k + 3],
+              lo = data[k + 2];
+            const band = above % 3.1;
+            const gain = band < 0.55 || band > 2.64 ? 0.85 : 0.36;
+            if (hi >= 128) {
+              bytes[out] = 16 + Math.round((lo >> 4) ** 2 * gain);
+              bytes[out + 1] = 20 + Math.round((lo & 15) ** 2 * gain);
+              bytes[out + 2] = 26 + Math.round((hi & 15) ** 2 * gain);
+            } else {
+              bytes[out] = Math.round(179 * gain);
+              bytes[out + 1] = Math.round(186 * gain);
+              bytes[out + 2] = Math.round(192 * gain);
+            }
+            bytes[out + 3] = 255;
+          } else if (data[k + 3] < 128 && y < data[k + 3] && y > data[k + 2]) {
+            bytes.set([18, 38, 15, 255], out);
+          } else continue;
+          break;
+        }
+      }
+    }
+  }
+  return bytes;
+}
+
+const receivers = new Set([
+  'window',
+  'Rivera rail',
+  'Rivera glass',
+  'residential-pane',
+  'shop-glass',
+  'GT paint',
+  'GT glass',
+  'GT roof',
+  'npc-glass',
+  'car-glass',
+  'car-paint',
+  'npc-paint',
+]);
+export function installProbes(scene, ground, columns, deep = false) {
+  const map = RawTexture.CreateRGBATexture(
+    probeAtlas(ground, columns),
+    width,
+    rows * sites.length,
+    scene,
+    false,
+    false,
+    Texture.BILINEAR_SAMPLINGMODE
+  );
+  map.name = 'Rivera street probes';
+  map.wrapU = Texture.WRAP_ADDRESSMODE;
+  map.wrapV = Texture.CLAMP_ADDRESSMODE;
+  map.gammaSpace = false;
+  for (const mat of scene.materials) if (receivers.has(mat.name)) new LocalReflection(mat, map, deep);
+}
+
+class LocalReflection extends CityMaterial {
+  constructor(mat, map, deep) {
+    super(mat, 'Local street radiance', 196, {}, true, true);
+    this.map = map;
+    this.deep = deep;
+  }
+  getClassName() {
+    return 'RiveraProbes';
+  }
+  getSamplers(list) {
+    list.push('riveraProbe');
+  }
+  getActiveTextures(list) {
+    list.push(this.map);
+  }
+  getUniforms() {
+    return { ubo: [{ name: 'probeLight', size: 1, type: 'float' }] };
+  }
+  bindForSubMesh(buffer, scene) {
+    buffer.setTexture('riveraProbe', this.map);
+    buffer.updateFloat('probeLight', scene.environmentIntensity);
+  }
+  chunks(stage) {
+    if (stage !== 'fragment') return null;
+    const paint = /paint|roof/i.test(this._material.name);
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: 'var riveraProbeSampler: sampler; var riveraProbe: texture_2d<f32>;',
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+#ifdef REFLECTION
+{
+  let offsetXZ: vec2f = fragmentInputs.vPositionW.xz-vec2f(10.,-5.);
+  let along: f32 = clamp(dot(offsetXZ,vec2f(23.,-15.))/754.,0.,1.);
+  let rangeXZ: f32 = length(offsetXZ-vec2f(23.,-15.)*along);
+  let strength: f32 = (1.-smoothstep(22.,47.,rangeXZ))*(1.-smoothstep(8.,26.,fragmentInputs.vPositionW.y));
+  if(strength>0.){
+    let reflectedRay: vec3f = reflect(-viewDirectionW,normalW);
+    let latitude: f32 = clamp(.25+.25*reflectedRay.y/max(.01,length(reflectedRay.xz)),.005,.495);
+    let texel: vec2f = vec2f(.5+atan2(reflectedRay.z,reflectedRay.x+.000001)*.15915494,latitude);
+    let firstProbe: vec4f = textureSampleLevel(riveraProbe,riveraProbeSampler,texel,0.);
+    let nextProbe: vec4f = textureSampleLevel(riveraProbe,riveraProbeSampler,texel+vec2f(0.,.5),0.);
+    let reflectedField: vec4f = mix(firstProbe,nextProbe,along);
+    let grazing: f32 = 1.-clamp(abs(dot(normalW,viewDirectionW)),0.,1.);
+    let probeGain: f32 = uniforms.probeLight*(.24+.58*pow(grazing,4.));
+    let influence: f32 = strength*${paint ? '.26' : '.50'};
+    finalRadianceScaled = finalRadianceScaled*(1.-influence*reflectedField.a)+influence*reflectedField.rgb*probeGain;
+  }
+}
+${this._material.name === 'window' ? (this.deep ? furnishedLobby : lobby) : ''}
+#endif`,
+    };
+  }
+}
+// Diamantis, frontage 725. The surveyed wall chord and the glass offset
+// come from solano.js. Trace the transmitted ray inside a shallow lobby
+// behind the existing mullions. All interior dimensions are estimates.
+function lobbyLayer(interior) {
+  return `
+{
+  let coord: vec2f = (fragmentInputs.vPositionW.xz-vec2f(82.27766,71.87003))*vec2f(1.,-1.);
+  let chord: vec2f = vec2f(dot(coord,vec2f(-.59271852,.80540968)),dot(coord,vec2f(.80540968,.59271852)))-vec2f(123.98,12.67);
+  let u: f32 = dot(chord,vec2f(-.13405,.99098));
+  let depth: f32 = dot(chord,vec2f(-.99098,-.13405));
+  let h: f32 = fragmentInputs.vPositionW.y+.2;
+  if(abs(depth-.77)<.055 && u>=0. && u<18.81 && h>=0. && h<=4.91){
+    let transmission: vec3f = -viewDirectionW;
+    let rayST: vec2f = vec2f(dot(transmission.xz,vec2f(-.59271852,-.80540968)),dot(transmission.xz,vec2f(.80540968,-.59271852)));
+    let du: f32 = dot(rayST,vec2f(-.13405,.99098));
+    let dz: f32 = max(.08,dot(rayST,vec2f(.99098,.13405)));
+    let dx: f32 = abs(select(u,18.80-u,du>0.))/max(.001,abs(du));
+    let dy: f32 = abs(select(h,4.9-h,transmission.y>0.))/max(.001,abs(transmission.y));
+    let hit: f32 = min(5.2/dz,min(dx,dy));
+    let wall: vec2f = vec2f(u,h)+hit*vec2f(du,transmission.y);
+    let bay: f32 = abs(fract(wall.x/3.13)-.5);
+    let reveal: f32 = (1.-smoothstep(.32,.39,bay))*(1.-smoothstep(2.65,2.75,wall.y));
+    let base: vec3f = mix(vec3f(.133,.109,.081),vec3f(.026,.042,.054),reveal);
+    var room: vec3f = base*(.45+.55*smoothstep(.05,2.4,wall.y));
+    if(dx<=hit){room=vec3f(.105,.084,.062);}
+    if(dy<=hit){
+      let downlight: f32 = (1.-smoothstep(.24,.31,bay))*(1.-smoothstep(.08,.17,abs(hit*dz-1.85)));
+      let ceiling: vec3f = vec3f(.074,.069,.055)+vec3f(.74,.60,.41)*downlight;
+      room=select(vec3f(.14,.128,.11)*exp(-.26*hit*dz),ceiling,transmission.y>0.);
+    }
+    ${interior}
+    let through: f32 = .86*(1.-pow(1.-dz,4.));
+    finalDiffuse=mix(finalDiffuse,room*(.29+.42*uniforms.probeLight),through);
+    finalIrradiance*=1.-through;
+    finalRadianceScaled*=1.34;
+  }
+}`;
+}
+
+export const lobby = lobbyLayer('');
+// Intersect an intermediate colonnade before the far wall. Keep the light
+// wells on the rear plane so the columns can pass in front as the car moves.
+export const furnishedLobby = lobbyLayer(`
+    let recess: f32 = 1.-smoothstep(.035,.065,abs(bay-.355));
+    let glow: f32 = exp(-7.*bay*bay-1.7*abs(3.16-wall.y));
+    if(hit*dz>5.19){
+      room+=vec3f(.53,.32,.17)*glow;
+      room*=1.-.64*recess;
+      if(wall.y<.17){room*=.34;}
+    }
+    let inner: f32 = 1.68/dz;
+    if(inner<hit){
+      let faceX: f32 = u+du*inner;
+      let faceY: f32 = h+transmission.y*inner;
+      let axis: f32 = abs(fract((faceX+2.35)/4.7)-.5)*4.7;
+      if(axis<.31){
+        let flank: f32 = smoothstep(.19,.3,axis);
+        room=mix(vec3f(.322,.257,.186),vec3f(.086,.069,.057),flank)*(.35+.65*smoothstep(.04,1.2,faceY));
+      }
+      if(faceY>3.64){
+        let strip: f32=1.-smoothstep(.025,.067,abs(faceY-3.79));
+        room=vec3f(.12,.093,.071)+strip*vec3f(1.35,1.02,.66);
+      }
+    }
+`);

@@ -4,10 +4,11 @@ import { CityMaterial } from './city-material.js';
 // elevation. Cloud coverage is sampled in dome UVs, so the sun stays fixed
 // as the wind advances the texture, including in planar reflections.
 export class AtmosphericSky extends CityMaterial {
-  constructor(mat, coastal = false, volume = false) {
+  constructor(mat, coastal = false, volume = false, showcase = false) {
     super(mat, 'Buceo atmospheric sky', 172, {}, true, true);
     this.coastal = coastal;
     this.volume = volume;
+    this.showcase = showcase;
   }
   getClassName() {
     return 'BuceoAtmosphere';
@@ -80,6 +81,22 @@ export class AtmosphericSky extends CityMaterial {
         let cloudCover: f32 =smoothstep(.006,.82,opacity+.12*field.r*smoothstep(.02,.19,altitude));
         let underCloud: vec3f =cloud*mix(vec3f(1.),vec3f(.68,.78,.89),field.g*day);
         surfaceAlbedo=mix(seaAir,underCloud,cloudCover*(.96-.58*aerial));
+        ${
+          this.showcase
+            ? `
+        // Long paths through humid air scatter warm light near the horizon.
+        // Keep overhead cloud shadows cool as the direct beam turns orange.
+        let opticalPath: f32 = exp(-4.2*altitude)*sunlit;
+        let lowSun: f32 = 1.-smoothstep(.06,.57,axis.y);
+        let airGlow: vec3f = mix(vec3f(.28,.38,.57),vec3f(1.,.48,.21),lowSun);
+        let sunSide: f32 = .19+.81*max(0.,cosine);
+        let edgeLight: f32 = field.b*pow(max(0.,cosine),4.)*sunlit;
+        let shadeCloud: f32 = day*cloudCover*field.g*(1.-overcast);
+        surfaceAlbedo*=vec3f(1.)-shadeCloud*vec3f(.24,.18,.11);
+        surfaceAlbedo+=airGlow*opticalPath*sunSide*(.18+.82*lowSun)+sunlight*.46*edgeLight;
+        `
+            : ''
+        }
         `
             : 'surfaceAlbedo=mix(dome,cloud,smoothstep(.03,.98,opacity)*(.96-.58*aerial));'
         }

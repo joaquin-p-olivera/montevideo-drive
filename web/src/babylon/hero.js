@@ -149,13 +149,29 @@ export function assembleHero(model, scene, pilot, shadow) {
       rgba[4 * i + 2] = color.getZ(i);
       rgba[4 * i + 3] = 1;
     }
-    data.applyToMesh(mesh);
     mesh.material = finish(scene, name);
     if (pilot.riveraTrial && name === 'paint') {
       mesh.material.albedoColor = Color3.FromHexString('#8395a3').toLinearSpace();
       mesh.material.roughness = 0.22;
       mesh.material.metallic = 0.64;
     }
+    if (pilot.showcase && name === 'paint') {
+      // A pigmented base under a smoother dielectric coat. The sill picks
+      // up road dust in local model space and follows the suspension.
+      mesh.material.albedoColor = Color3.FromHexString('#973934').toLinearSpace();
+      mesh.material.roughness = 0.31;
+      mesh.material.metallic = 0.46;
+      mesh.material.clearCoat.isEnabled = true;
+      mesh.material.clearCoat.intensity = 0.91;
+      mesh.material.clearCoat.roughness = 0.106;
+      for (let i = 0; i < position.count; i++) {
+        const dust = Math.max(0, Math.min(1, (0.51 - position.array[3 * i + 1]) * 2.3));
+        rgba[4 * i] *= 1 - 0.24 * dust;
+        rgba[4 * i + 1] *= 1 + 0.44 * dust;
+        rgba[4 * i + 2] *= 1 + 0.27 * dust;
+      }
+    }
+    data.applyToMesh(mesh);
     if (pilot.riveraTrial && name === 'glass') {
       mesh.material.alpha = 0.87;
       mesh.material.backFaceCulling = false;

@@ -41,7 +41,7 @@ function facadeStreams(add, integral, volume) {
     if (!streams.has(kind)) streams.set(kind, { xyz: [], uv: [], rgb: [], index: [] });
     const { xyz, uv, rgb, index } = streams.get(kind);
     const i = xyz.length / 3;
-    for (const [x, y, z, u, v] of vertices) {
+    for (const [x, y, z, u, v, light = 1] of vertices) {
       xyz.push(x, z, -y);
       uv.push(u, v);
       // Stone and bay UVs use the building datum. Darken at the foot
@@ -50,7 +50,7 @@ function facadeStreams(add, integral, volume) {
       const damp = masonry ? Math.max(0, Math.min(1, 1 - v * 2.2)) : 0;
       const paneV = v * 2 - Math.floor(v * 2);
       const shadeFromSlab = integral && kind === 'residential-pane' ? 0.47 * paneV * paneV : 0;
-      const value = 1 - damp * (0.21 + 0.06 * Math.cos(3 * u)) - shadeFromSlab;
+      const value = (1 - damp * (0.21 + 0.06 * Math.cos(3 * u)) - shadeFromSlab) * light;
       rgb.push(shade.r * value, shade.g * value, shade.b * value);
     }
     index.push(i, i + 1, i + 2);
@@ -303,7 +303,7 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
 // Use the same measured chords and deck elevations as the curved balcony
 // assembly. The 1.36 m sliding panel spacing is the style-4 estimate from
 // facade.js, not a window inventory. Never draw over the pharmacy below.
-function slidingDoors(face, city, decks, integral) {
+function slidingDoors(face, city, decks, integral, showcase) {
   if (!decks) return 0;
   const segments = decks.userData.moreReturn ? [...moreFront, ...moreReturn] : moreFront;
   const floor = city.buildings[864][9];
@@ -360,6 +360,31 @@ function slidingDoors(face, city, decks, integral) {
               v
             );
           face('residential-pane', windowTint, at(0, 0), at(1, 0), at(1, 1), at(0, 1));
+          if (showcase && i < 10) {
+            // Adjacent leaves share a roller shade. Place it between the
+            // surveyed doors and the glass balcony, clear of the railing.
+            const bay = Math.floor(j / 2);
+            const seed = Math.abs(Math.sin(43.1 * i + 8.4 * bay + 2.63 * s));
+            if (seed < 0.58) {
+              const drop = 0.24 + ((top - z - 0.58) * seed) / 0.58;
+              const l = left + 0.041,
+                r = left + pitch - 0.027,
+                lower = top - drop;
+              const fabric = paint(seed < 0.29 ? 0xbaa990 : 0xddd9cc);
+              panel('trim', fabric, l, r, lower, top - 0.05, 0.265);
+              panel('trim', charcoal, l, r, lower - 0.024, lower, 0.276);
+              face(
+                'trim',
+                frame,
+                point(l, lower, 0.265),
+                point(l, lower, 0.316),
+                point(r, lower, 0.316),
+                point(r, lower, 0.265)
+              );
+              for (let y = lower + 0.12; y < top - 0.1; y += 0.125)
+                panel('trim', limestone, l, r, y, y + 0.013, 0.277);
+            }
+          }
         } else
           panel(
             'window',
@@ -409,7 +434,9 @@ export function neighborhood(
   radius = 280,
   integral = false,
   street = false,
-  volume = false
+  volume = false,
+  showcase = false,
+  deepFronts = false
 ) {
   const a = city.arrays,
     p = a.wall_pos;
@@ -524,9 +551,10 @@ export function neighborhood(
     face,
     city,
     details.find((m) => m.name === 'More Buceo decks'),
-    integral
+    integral,
+    showcase
   );
-  if (integral) stats.shopBays = shopRecesses(face, details, volume);
+  if (integral) stats.shopBays = shopRecesses(face, details, volume, deepFronts);
   if (integral && street) Object.assign(stats, streetElevations(city, ground, face, covered, volume));
   flush();
   return stats;
