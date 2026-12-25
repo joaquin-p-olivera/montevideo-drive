@@ -41,7 +41,7 @@ function facadeStreams(add, integral, volume) {
     if (!streams.has(kind)) streams.set(kind, { xyz: [], uv: [], rgb: [], index: [] });
     const { xyz, uv, rgb, index } = streams.get(kind);
     const i = xyz.length / 3;
-    for (const [x, y, z, u, v] of vertices) {
+    for (const [x, y, z, u, v, light = 1] of vertices) {
       xyz.push(x, z, -y);
       uv.push(u, v);
       // Stone and bay UVs use the building datum. Darken at the foot
@@ -50,7 +50,7 @@ function facadeStreams(add, integral, volume) {
       const damp = masonry ? Math.max(0, Math.min(1, 1 - v * 2.2)) : 0;
       const paneV = v * 2 - Math.floor(v * 2);
       const shadeFromSlab = integral && kind === 'residential-pane' ? 0.47 * paneV * paneV : 0;
-      const value = 1 - damp * (0.21 + 0.06 * Math.cos(3 * u)) - shadeFromSlab;
+      const value = (1 - damp * (0.21 + 0.06 * Math.cos(3 * u)) - shadeFromSlab) * light;
       rgb.push(shade.r * value, shade.g * value, shade.b * value);
     }
     index.push(i, i + 1, i + 2);
@@ -435,7 +435,8 @@ export function neighborhood(
   integral = false,
   street = false,
   volume = false,
-  showcase = false
+  showcase = false,
+  deepFronts = false
 ) {
   const a = city.arrays,
     p = a.wall_pos;
@@ -553,7 +554,7 @@ export function neighborhood(
     integral,
     showcase
   );
-  if (integral) stats.shopBays = shopRecesses(face, details, volume);
+  if (integral) stats.shopBays = shopRecesses(face, details, volume, deepFronts);
   if (integral && street) Object.assign(stats, streetElevations(city, ground, face, covered, volume));
   flush();
   return stats;

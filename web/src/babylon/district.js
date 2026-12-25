@@ -543,7 +543,8 @@ export async function district(enhanced = false, pilot = null) {
       true,
       pilot.streetStudy,
       pilot.volume,
-      pilot.showcase
+      pilot.showcase,
+      pilot.deepFronts
     );
     Object.assign(pilot.facades, surveyed);
     if (pilot.districtStudy) {

@@ -3,10 +3,17 @@ import { paint } from './surface-data.js';
 // The jamb plane is d = 0. The view through each measured opening ends
 // inside the footprint. Furniture and depths are visual approximations,
 // not a surveyed shop floor plan. Keep the two corner rooms disjoint.
-export function retailRoom(face, point, rect, type, cell, w, h, index, volume = false) {
+export function roomDepth(grocery, width, deep) {
+  // The last two display cases share a corner. Preserve clearance there.
+  if (!grocery) return deep ? 3.45 : 1.86;
+  if (width < 1.5 || (width > 2 && width < 2.3)) return 0.49;
+  return deep ? 1.47 : 0.98;
+}
+
+export function retailRoom(face, point, rect, type, cell, w, h, index, volume = false, deep = false) {
   const grocery = type === 'grocery';
   const ice = type === 'grido';
-  const depth = grocery ? (w < 1.5 || (w > 2 && w < 2.3) ? 0.49 : 0.98) : 1.86;
+  const depth = roomDepth(grocery, w, deep);
   const room = 'retail-room';
   const shelf = 'shelf';
   const skin = (kind, tint, ...points) => face(kind, paint(tint), ...points.map((args) => point(...args)));
@@ -45,8 +52,35 @@ export function retailRoom(face, point, rect, type, cell, w, h, index, volume = 
       side(x === 0 ? 0.002 : w - 0.002, 0.18, h - 0.14, -depth * f, -depth * f - 0.018, 0x433d3b);
     }
   }
-  deck(0, w, 0, 0.058, rear, 0x858277);
-  deck(0, w, h, 0.058, rear, 0x787567);
+  if (deep) {
+    // Integrate two ceiling strips into the vertex colors once. No extra
+    // point lights or light volumes are needed along the sidewalk.
+    const surface = (x, z, ceiling) => {
+      const u = x / 8,
+        v = z / 12;
+      const falloff = Math.min(1, 6 * u, 6 * (1 - u), 8 * (1 - v));
+      const pool = Math.exp(-58 * (v - 0.26) ** 2) + Math.exp(-58 * (v - 0.74) ** 2);
+      const energy = 0.24 + falloff * (0.31 + (ceiling ? 1.26 : 0.64) * pool) + 0.18 * (1 - v);
+      return [...point(w * u, ceiling ? h : 0, 0.058 - (depth + 0.058) * v), energy];
+    };
+    for (const ceiling of [false, true]) {
+      const color = paint(ceiling ? 0xc8c4b5 : ice ? 0xada394 : 0x888781);
+      for (let i = 0; i < 8; i++)
+        for (let j = 0; j < 12; j++) {
+          face(
+            room,
+            color,
+            surface(i, j, ceiling),
+            surface(i + 1, j, ceiling),
+            surface(i + 1, j + 1, ceiling),
+            surface(i, j + 1, ceiling)
+          );
+        }
+    }
+  } else {
+    deck(0, w, 0, 0.058, rear, 0x858277);
+    deck(0, w, h, 0.058, rear, 0x787567);
+  }
   for (const f of [0.26, 0.74]) {
     deck(0.08, w - 0.08, h - 0.064, rear * f, rear * f - 0.046, 0xffedbf);
     rect('strip', paint(0xfff5dc), 0.08, w - 0.08, h - 0.065, h - 0.048, rear * f);
@@ -149,6 +183,53 @@ export function retailRoom(face, point, rect, type, cell, w, h, index, volume = 
     return;
   }
 
+  if (deep) {
+    // Return the back wall around a service aisle behind the counter.
+    // At oblique angles these physical bays occlude the rear photograph.
+    const span = (w - 0.12) / 4;
+    for (let k = 0; k < 4; k++) {
+      const l = 0.06 + k * span,
+        r = l + span - 0.014;
+      const d = rear + 0.48 + (k % 2) * 0.075;
+      box(l, r, 0.035, 0.82, d, 0.45, ice ? 0x28436e : 0x494749, 0x373132);
+      box(l - 0.01, r + 0.01, 0.82, 0.878, d + 0.06, 0.52, 0xdad5c9, 0xb9b7ac);
+      box(l, r, h - 0.52, h - 0.14, d, 0.42, ice ? 0x284575 : 0x7b342d, 0x302522);
+      rect('strip', paint(0xffefcd), l + 0.02, r - 0.02, h - 0.544, h - 0.517, d + 0.008);
+      if (k === 0 || k === 3) {
+        box(l, r, 0.88, 1.68, d - 0.07, 0.25, 0x24282a, 0x42474b);
+        for (let j = 0; j < 3; j++) {
+          const y = 0.95 + j * 0.232;
+          box(l + 0.015, r - 0.015, y, y + 0.028, d, 0.19, 0xd4c4a6, 0x8e8881);
+          for (let m = 0; m < 4; m++) {
+            const x = l + 0.045 + m * span * 0.22;
+            box(x, x + 0.047, y + 0.03, y + 0.155, d - 0.02, 0.061, ice ? 0x97bace : 0xc28452, 0x595048);
+          }
+        }
+      }
+    }
+    for (const f of [0.23, 0.73]) {
+      const x = w * f,
+        d = -1.94;
+      box(x - 0.009, x + 0.009, h - 0.46, h, d, 0.018, 0x474241, 0x201d1f);
+      // A tapered pendant cut into facets instead of a billboard.
+      for (let i = 0; i < 12; i++) {
+        const rim = (j, r, y) => [
+          x + Math.sin((j * Math.PI) / 6) * r,
+          h - y,
+          d + Math.cos((j * Math.PI) / 6) * r,
+        ];
+        skin(
+          room,
+          i < 6 ? 0x9c8672 : 0x685448,
+          rim(i, 0.045, 0.44),
+          rim(i + 1, 0.045, 0.44),
+          rim(i + 1, 0.154, 0.63),
+          rim(i, 0.154, 0.63)
+        );
+      }
+      rect('strip', paint(0xffdea5), x - 0.115, x + 0.115, h - 0.658, h - 0.63, d);
+    }
+  }
   // Receding floor joints, an unobstructed central aisle and lit headers.
   for (let y = 0.3; y < depth; y += 0.32) deck(0, w, 0.002, -y, -y - 0.009, 0x443f3a);
   for (let x = 0.2; x < w; x += 0.35) deck(x, x + 0.008, 0.002, 0.04, rear, 0x514d44);
