@@ -1,8 +1,35 @@
 # Rivera and Solano López
 
-## Model comparison
+## Daylight and material study
 
-The current trial replaces nearby trees and dresses the corner at street level. Both columns use Showcase. The control uses commit `7c49ec4`, which had the new lighting and facades but still used the district trees. The four original control images below are also used in the earlier study. Open the files for the full 1920 × 1080 images.
+Start with the [previous chase shot](models/after/drive.jpg) and the [new chase shot](daylight/after/drive.jpg).
+The [six-camera audit](daylight/audit.json) compares the same street models and workload in both builds.
+This pass adds one shared 1024 × 1024 texture (810,742 bytes on disk, about 5.33 MiB as RGBA8 with mipmaps).
+Affected materials sample it twice per fragment. There is no extra geometry or scene pass.
+
+- The road, paving and walls use separate world-space scales for broad weathering and small surface slopes. Normals and reflectance feed the PBR lighting calculation. Existing cracks, paving joints and masonry UVs stay in place.
+- The dry road has a broader highlight than wet paving. The planar reflection path skips the added normal perturbation. The ground receives more directional light under clear skies. The sun position and the two cascade settings are unchanged.
+- The chase view shows exposed aggregate and a stronger transition from open light into tower shade. The tiles still have regular joints. The base of Diamantis remains dark and uniform from the chase camera. Its ground-floor glass spans the width of the frontage behind the frames, and local reflections fade with distance.
+- Use `filmOff=materials` or `filmOff=color` to inspect the full material or grading group. Each switch disables earlier changes in that group too. Reproduce the exact comparison using the two revisions below.
+
+Run the first capture on 3a0c4d0 and the second on the updated branch, rebuilding the game for each. Use the same absolute output directory for both commands.
+
+```sh
+# From web, with the same Python and Chromium environment as above
+npm run build:babylon
+PYTHONPATH=tools python tools/babylon/volume_review.py /tmp/rivera-light/control showcase --corner
+
+# On the updated branch
+npm run build:babylon
+PYTHONPATH=tools python tools/babylon/volume_review.py /tmp/rivera-light/after showcase --corner
+python tools/babylon/showcase_review.py /tmp/rivera-light /tmp/rivera-light/verified --materials
+```
+
+The comparison script checks scene readiness, camera, player state, time, active geometry counts, model selection, sector activity and shadow submissions. Static frames leave motion, temporal stability and sustained hardware cost untested.
+
+## Earlier model comparison
+
+The earlier trial replaced nearby trees and dressed the corner at street level. Both columns use Showcase. The control uses commit `7c49ec4`, which had the new lighting and facades but still used the district trees. The four original control images below are also used in the earlier study. Open the files for the full 1920 × 1080 images.
 
 | View | Earlier Showcase | New models |
 | --- | --- | --- |
