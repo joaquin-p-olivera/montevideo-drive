@@ -4,7 +4,7 @@ import { solanoStation } from '../solano.js';
 // Local repair history is illustrative. Keep the gutters and tree shadows
 // tied to the IM curb segments and inventory rather than to texture repeats.
 // One mask spans 128 x 96 metres. Every material shares its mip chain.
-export function streetField(city, props) {
+export function streetField(city, props, volume = false) {
   const width = 2048,
     height = 1536;
   const canvas = document.createElement('canvas');
@@ -181,6 +181,60 @@ export function streetField(city, props) {
     for (let i = -0.45; i <= 0.46; i += 0.15) ctx.fillRect(i, -0.17, 0.085, 0.34);
     ctx.restore();
   }
+  if (volume) {
+    // Irregular sediment follows the recorded curb instead of a repeating
+    // stripe. Sparse joints break up long sidewalk runs. Keep the same R8.
+    for (const [[x, y], [u, v]] of edges) {
+      const length = Math.hypot(u - x, v - y);
+      const nx = (v - y) / length,
+        ny = (x - u) / length;
+      for (let station = random() * 0.45; station < length; station += 0.29 + random() * 0.49) {
+        const a = x - ny * station,
+          b = y + nx * station;
+        stain(a, b, 0.21 + random() * 0.65, 0.63 + random() * 0.67, 0.14 + 0.32 * random());
+        if (random() < 0.16) {
+          const across = [
+            [-1.3, -0.08],
+            [-0.31, 0],
+            [0.39, 0.04],
+            [1.6, 0.05],
+          ];
+          line(
+            across.map(([d, s]) => [a + d * nx - s * ny, b + d * ny + s * nx]),
+            0.044,
+            '#382f2572'
+          );
+        }
+      }
+    }
+    for (const [a, b] of [
+      [96, -10],
+      [106, -24],
+      [116, 4],
+      [90, 1],
+    ]) {
+      stain(a, b, 2.8, 0.63, 0.26);
+      ctx.save();
+      ctx.translate(a, b);
+      ctx.rotate(0.09);
+      line(
+        [
+          [-1.6, -0.62],
+          [-1.51, 0.58],
+          [1.63, 0.64],
+          [1.57, -0.58],
+          [-1.6, -0.62],
+        ],
+        0.074,
+        '#2c2422ae'
+      );
+      ctx.fillStyle = '#17191f48';
+      ctx.fill();
+      for (let j = 0; j < 62; j++)
+        stain(random() * 3 - 1.5, random() - 0.5, 0.15 + random() * 0.29, 0.46, 0.19);
+      ctx.restore();
+    }
+  }
   const rgba = ctx.getImageData(0, 0, width, height).data;
   canvas.width = 0;
   // The wear field only needs transmission. R8 keeps the mip chain at 4 MiB.
@@ -189,7 +243,7 @@ export function streetField(city, props) {
   return { bytes, width, height };
 }
 export function blockSurface(scene, pilot) {
-  const { bytes, width, height } = streetField(pilot.city, pilot.props);
+  const { bytes, width, height } = streetField(pilot.city, pilot.props, pilot.volume);
   const texture = RawTexture.CreateRTexture(
     bytes,
     width,

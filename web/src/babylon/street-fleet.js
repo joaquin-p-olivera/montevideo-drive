@@ -85,3 +85,52 @@ export function streetContact([a, b]) {
   for (const x of [-a, a]) for (const z of [-b, b]) pad(x, z, 0.35, 0.255, 0.76, 8);
   return { positions, normals, colors, indices };
 }
+
+// Cut fine demister strips on the actual rear pane. The vertical profile
+// varies substantially across the three near shells. Keep these in trim
+// so parked and moving cars share one draw and the original transforms.
+export function demister({ attributes: { position: p }, index }) {
+  const rear = [];
+  let low = Infinity,
+    high = -Infinity;
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i),
+      b = index.getX(i + 1),
+      c = index.getX(i + 2);
+    if (Math.max(p.getX(a), p.getX(b), p.getX(c)) > -0.62) continue;
+    const y = p.getY(a),
+      z = p.getZ(a);
+    const ny = (p.getY(b) - y) * (p.getZ(c) - z),
+      nz = (p.getY(c) - y) * (p.getZ(b) - z);
+    const dx = (p.getX(b) - p.getX(a)) * (p.getY(c) - y) - (p.getX(c) - p.getX(a)) * (p.getY(b) - y);
+    if (Math.abs(ny - nz) < 0.6 * Math.abs(dx) + 1e-9) continue;
+    rear.push([a, b, c]);
+    low = Math.min(low, y, p.getY(b), p.getY(c));
+    high = Math.max(high, y, p.getY(b), p.getY(c));
+  }
+  if (high - low < 0.08) return null;
+  const positions = [],
+    colors = [],
+    indices = [];
+  for (let row = 1; row <= 6; row++) {
+    const y = low + ((high - low) * row) / 7;
+    for (const tri of rear) {
+      const hit = [];
+      for (let i = 0; i < 3; i++) {
+        const a = tri[i],
+          b = tri[(i + 1) % 3];
+        if (p.getY(a) < y === p.getY(b) < y) continue;
+        const t = (y - p.getY(a)) / (p.getY(b) - p.getY(a));
+        hit.push([p.getX(a) * (1 - t) + p.getX(b) * t - 0.004, p.getZ(a) * (1 - t) + p.getZ(b) * t]);
+      }
+      if (hit.length !== 2 || Math.abs(hit[0][1] - hit[1][1]) < 0.0001) continue;
+      const first = positions.length / 3;
+      for (const [x, z] of hit) {
+        positions.push(x, y - 0.0013, z, x, y + 0.0013, z);
+        colors.push(0.093, 0.051, 0.033, 0.093, 0.051, 0.033);
+      }
+      indices.push(first, first + 1, first + 2, first + 2, first + 1, first + 3);
+    }
+  }
+  return indices.length ? triangles(positions, indices, colors) : null;
+}

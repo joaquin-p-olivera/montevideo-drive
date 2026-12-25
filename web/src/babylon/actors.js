@@ -1,4 +1,4 @@
-import { streetBodies, cargoHardware, streetContact } from './street-fleet.js';
+import { streetBodies, cargoHardware, streetContact, demister } from './street-fleet.js';
 import { districtCast } from './district-cast.js';
 import { FleetFinish } from './fleet-finish.js';
 import { preparePlates } from '../car-finishes.js';
@@ -186,6 +186,9 @@ function geometry(parts, finish) {
         // Road film collects on rocker panels and behind the wheel arches.
         const dirt = Math.max(0, 1 - p.getY(i) / 0.66);
         value -= dirt * (0.32 + 0.14 * Math.sin(13 * p.getX(i) + 4 * p.getZ(i)));
+      } else if (finish === 'glazing') {
+        // Cooler sky on the shoulders, sheltered tint at the belt line.
+        value = 0.62 + 0.36 * Math.max(0, n.getY(i)) + 0.24 * Math.max(0, p.getY(i) - 0.87);
       } else if (finish === 'wheels') {
         const r = g.attributes.rubberCoord;
         if (r && Math.hypot(r.getX(i), r.getY(i)) > 0.69)
@@ -424,9 +427,25 @@ export async function createActors(
       ];
       // The atlas indexes the first four pieces. Keep hardware untextured.
       if (street && cast && type === 'van' && lod === 0) body.push([cargoHardware()]);
+      const closeGlass = wardrobe && lod === 2;
+      if (closeGlass) {
+        const strips = demister(piece('glass'));
+        if (strips) body.push([strips]);
+      }
       const panes = [[piece('glass'), [0.046, 0.08, 0.107]]];
       if (distant) body.push(...panes);
-      else uploads.push(draw('glass', geometry(panes), paint, null, 156, parked));
+      else
+        uploads.push(
+          draw(
+            'glass',
+            geometry(panes, closeGlass ? 'glazing' : null),
+            paint,
+            null,
+            156,
+            parked,
+            !!closeGlass
+          )
+        );
       const labels =
         finish.atlas && !distant
           ? { finish, moving: group.batches[lod].plate, parked: stationary?.batches[lod].plate }
