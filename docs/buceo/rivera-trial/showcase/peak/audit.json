@@ -1,0 +1,1099 @@
+{
+  "renderer": "WebGPU / Chromium SwiftShader",
+  "cars": 100,
+  "people": 200,
+  "captureHz": 6,
+  "video": [
+    1280,
+    720
+  ],
+  "images": [
+    1920,
+    1080
+  ],
+  "stills": [
+    {
+      "name": "drive",
+      "tick": 108,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          3.768846602138325,
+          2.9630068831529854,
+          -0.4433754804729233
+        ],
+        "aim": [
+          14.694316662235437,
+          0.7381616441666079,
+          -7.071854003399324
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        9428136,
+        9428136
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        7.075,
+        6.333,
+        5.189
+      ],
+      "sha256": {
+        "before": "303a7d5b558948f1a52c210046a05ef9cc324f272a12f27e7f64d798d039067e",
+        "after": "0b0a60d5423ff6c61b972f49ae626d987cf2b72f6e0ab465e28b38e26750eb1f"
+      }
+    },
+    {
+      "name": "noon",
+      "tick": 108,
+      "hour": 12,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          3.768846602138325,
+          2.9630068831529854,
+          -0.4433754804729233
+        ],
+        "aim": [
+          14.694316662235437,
+          0.7381616441666079,
+          -7.071854003399324
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        9341100,
+        9341100
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        5.131,
+        4.921,
+        4.565
+      ],
+      "sha256": {
+        "before": "f8be4904446c96ec50a9e712e47241b9361c4658f41aff27e810a827259d317e",
+        "after": "e2cfef3447c227a41da6eefc76cc3ef15162c0261f7f464c9b8f08693b8613c4"
+      }
+    },
+    {
+      "name": "sunset",
+      "tick": 108,
+      "hour": 19,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          3.768846602138325,
+          2.9630068831529854,
+          -0.4433754804729233
+        ],
+        "aim": [
+          14.694316662235437,
+          0.7381616441666079,
+          -7.071854003399324
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        9435906,
+        9435762
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        7.352,
+        5.303,
+        5.2
+      ],
+      "sha256": {
+        "before": "f5ad599123dad69c120651877185f51e3d6e4afa7dcbeff777cd5a85852feb62",
+        "after": "abd023cbd937d061b5b389200e169a9dc4df5b78d1f696caeaf741ab3bdfb062"
+      }
+    },
+    {
+      "name": "night",
+      "tick": 108,
+      "hour": 21.5,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          3.768846602138325,
+          2.9630068831529854,
+          -0.4433754804729233
+        ],
+        "aim": [
+          14.694316662235437,
+          0.7381616441666079,
+          -7.071854003399324
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        9456324,
+        9456324
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        2.938,
+        2.833,
+        2.786
+      ],
+      "sha256": {
+        "before": "d2315ea3cf7f46b8667a49698909230ac5f4d90c0c71a85b592583afaef804fb",
+        "after": "a3a12cb4b313884e72cfa07574b8db0a8052e1143c4f3568beed0454e0c96a2f"
+      }
+    },
+    {
+      "name": "rain",
+      "tick": 108,
+      "hour": 16,
+      "weather": "rain",
+      "camera": {
+        "eye": [
+          3.768846602138325,
+          2.9630068831529854,
+          -0.4433754804729233
+        ],
+        "aim": [
+          14.694316662235437,
+          0.7381616441666079,
+          -7.071854003399324
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        12205675,
+        12205675
+      ],
+      "textures": [
+        161,
+        162
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        4.502,
+        4.443,
+        4.073
+      ],
+      "sha256": {
+        "before": "0ff92bc64680dba09e58f5c76bd687cfd62a70b1aaeecef242c7ccd9a0fdc090",
+        "after": "e4ea1c30cbd69065a06dcca776e1ddf475810b92eb6d4ebca3ab365980e59d0e"
+      }
+    }
+  ],
+  "frames": [
+    {
+      "name": "f000",
+      "tick": 72,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          -0.9360354309056902,
+          3.1075398465055635,
+          2.5317899949634466
+        ],
+        "aim": [
+          9.457426294390118,
+          0.975757860565885,
+          -3.9699162930159275
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        11396862,
+        11396862
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        7.627,
+        6.891,
+        5.722
+      ],
+      "sha256": {
+        "before": "e8ccf7861fcf5333dc37da8912ff59b1a68e197da4a4d6f23ee9977d97f424c5",
+        "after": "eeadb34ac48abfbdfd45fe3f693966d4dec607cf7316197530aba17bda4da51e"
+      }
+    },
+    {
+      "name": "f001",
+      "tick": 82,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          0.18222216261581536,
+          3.0787947504965913,
+          1.8322557474196515
+        ],
+        "aim": [
+          10.699077158935737,
+          0.9239395126118151,
+          -4.746640107165746
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        12122625,
+        12122625
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        7.692,
+        6.925,
+        5.734
+      ],
+      "sha256": {
+        "before": "3cf409b35d30200efe454ef742a25c045e71f1c2a759b6ecd1903db6466dadc7",
+        "after": "774aa43c43397d13b6db21e9ce29c290063a29ac7e70ef3a2d08bc4de774db05"
+      }
+    },
+    {
+      "name": "f002",
+      "tick": 92,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          1.4528443500960009,
+          3.040657332431479,
+          1.0374087095093216
+        ],
+        "aim": [
+          12.09395779825715,
+          0.8585886636672182,
+          -5.6192179318941555
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        12090675,
+        12090675
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        7.468,
+        6.706,
+        5.594
+      ],
+      "sha256": {
+        "before": "2764fdbed71fdb24166da54f10ef9ff23950731ad22a1bfac31f2fd86da99a6a",
+        "after": "f8d818a646c1b620b795dcb20d56466e9108c6a70107bbb9f768b334e58830f9"
+      }
+    },
+    {
+      "name": "f003",
+      "tick": 102,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          2.87615637287999,
+          2.9959741060586964,
+          0.14704542412107457
+        ],
+        "aim": [
+          13.641991660510541,
+          0.7902261720375385,
+          -6.5876018796333256
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        9449160,
+        9449160
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        7.149,
+        6.413,
+        5.379
+      ],
+      "sha256": {
+        "before": "8117f0950f417677f1b6f5a3e9e0baaab8998641bb8f4e764bc5ae9294abcb44",
+        "after": "c41151613bfd7348fc99a1c277e41ada4dba0c6bceddcab0f47a088eb5006cb4"
+      }
+    },
+    {
+      "name": "f004",
+      "tick": 112,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          4.313459155815906,
+          2.939010802102551,
+          -0.9031817679839378
+        ],
+        "aim": [
+          15.464799815264456,
+          0.7124830639662019,
+          -7.208697232880354
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        9316398,
+        9316398
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        7.327,
+        6.536,
+        5.441
+      ],
+      "sha256": {
+        "before": "26c75c2a4f13ea12638e84c57c9a272495040daee07b6ee65f37cdbc3f91372e",
+        "after": "9deb0a12254439b756509dc01aa1f70ba31ba80d7f5fb9d24f3a96cce24a75da"
+      }
+    },
+    {
+      "name": "f005",
+      "tick": 122,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          5.5111336521878656,
+          2.8936764511879076,
+          -2.3187746025381557
+        ],
+        "aim": [
+          17.34913327326977,
+          0.6691257825109123,
+          -7.2276035403524475
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        9325617,
+        9325617
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        7.57,
+        6.671,
+        5.507
+      ],
+      "sha256": {
+        "before": "331fff243512c52497fb83af4d38602ea4785e477783583e08bfbb5e97075553",
+        "after": "81950668e16f32749a175102d287431b7ef7149d3b1f478ae82eb0f48a0ff643"
+      }
+    },
+    {
+      "name": "f006",
+      "tick": 132,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          6.659822807062497,
+          2.8517410545150135,
+          -3.9462554627886277
+        ],
+        "aim": [
+          19.074357276619693,
+          0.6470289837368366,
+          -6.9755177740067325
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        9417381,
+        9417381
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        7.904,
+        6.909,
+        5.585
+      ],
+      "sha256": {
+        "before": "b50f88e9e0f2e3dde0b7c1f3d433693062e8bceba526737c5942f2e272e78cbb",
+        "after": "bd2d335a0275c4334730777bafbecd6b31193dc4ef93e02a447a319883ec3afb"
+      }
+    },
+    {
+      "name": "f007",
+      "tick": 142,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          7.931757205685074,
+          2.8203922171471483,
+          -5.577436304257219
+        ],
+        "aim": [
+          20.634665737251595,
+          0.6131556486814631,
+          -6.496219705695665
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        9157851,
+        9157851
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        7.96,
+        6.956,
+        5.634
+      ],
+      "sha256": {
+        "before": "83732ee90a5b1e288cd28ac1b99759a49732c617f9e52d293fc80ac8112a94bf",
+        "after": "10516c59958f4b85e459aeb20f3ddcf1df7f81d4581578a34e5b21788090bde6"
+      }
+    },
+    {
+      "name": "f008",
+      "tick": 152,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          9.387410340804024,
+          2.7923406663641295,
+          -7.072870994946669
+        ],
+        "aim": [
+          22.013769436394483,
+          0.5969385164906367,
+          -5.794569896934206
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        9178752,
+        9178752
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        7.948,
+        6.963,
+        5.648
+      ],
+      "sha256": {
+        "before": "f3b678c140a781d677cded183a6deb0a04996e0d25ac23d7be817168db3b5a54",
+        "after": "03a0e85bdb5cfd174163da56edc7a37fcbd5e1018bd1103dfe8f5e67e2c0f883"
+      }
+    },
+    {
+      "name": "f009",
+      "tick": 162,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          11.020808030518026,
+          2.7713697442775995,
+          -8.351318411444339
+        ],
+        "aim": [
+          23.180983673384304,
+          0.5887085423779865,
+          -4.892660041813031
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        11901393,
+        11901393
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        8.413,
+        7.378,
+        5.807
+      ],
+      "sha256": {
+        "before": "cd32678f3893b2c03623873d9b8c1bf18d27b89691f52701d85e30fa098af7a3",
+        "after": "415d691cc4992c1926669111ac841030e57695617f84f80cb2b506eaff80b146"
+      }
+    },
+    {
+      "name": "f010",
+      "tick": 172,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          12.798343743908205,
+          2.76152011862634,
+          -9.368001415585383
+        ],
+        "aim": [
+          24.10652206851816,
+          0.5933659972982923,
+          -3.8307843784691045
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        11834862,
+        11834862
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        8.885,
+        7.721,
+        6.03
+      ],
+      "sha256": {
+        "before": "6f8939d092d9409d886a024ed4563667166e5cb8d00e359eaf8cb373a215da70",
+        "after": "22f4c471833d1281b04ec4740c498df62b7ad37d6ed648d43ba5c6725f034c25"
+      }
+    },
+    {
+      "name": "f011",
+      "tick": 182,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          14.677104729829864,
+          2.7573415747480503,
+          -10.099422331799389
+        ],
+        "aim": [
+          24.76922284975555,
+          0.6005588492255676,
+          -2.6603257095366644
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        11766870,
+        11766870
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        9.005,
+        7.671,
+        6.134
+      ],
+      "sha256": {
+        "before": "2dba5d51e13775f1f2c73ed77379a6a410587b1dbda0f18b571bc7d9bd5b9c42",
+        "after": "eb7d3a80d9bc04331e8e81b87487c3e97a6d5432e5fea2ab08749d8c6804bafe"
+      }
+    },
+    {
+      "name": "f012",
+      "tick": 192,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          16.607975134382926,
+          2.7711023246113413,
+          -10.493408129540285
+        ],
+        "aim": [
+          25.31214302487004,
+          0.6367055448980459,
+          -1.4902658167767129
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        11604660,
+        11604660
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        8.546,
+        7.424,
+        6.0
+      ],
+      "sha256": {
+        "before": "32775b9e8fe002075b7f09682cda0354d5aeb098ca6850d02aca4bb794eacea0",
+        "after": "15256af2a52e5e12705b94c2cc6e22b391a265f9c7bd2d66fda24c30d09ce3a4"
+      }
+    },
+    {
+      "name": "f013",
+      "tick": 202,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          18.336489754939564,
+          2.7982161397014345,
+          -10.1613703256686
+        ],
+        "aim": [
+          26.3498845704042,
+          0.664111048794453,
+          -0.4062447922894137
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        11569893,
+        11569893
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        8.26,
+        7.4,
+        6.078
+      ],
+      "sha256": {
+        "before": "00cc632739dc0bd2cac32e7035e1e354cc733446019b760c6997ee2b802657dc",
+        "after": "e2c8acf194d7b8283445a2800611e903e911859eddfb87b2f0b42625d7147106"
+      }
+    },
+    {
+      "name": "f014",
+      "tick": 212,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          19.739815368926088,
+          2.845466403246519,
+          -9.222016721840703
+        ],
+        "aim": [
+          27.504974954915795,
+          0.7168438284614069,
+          0.8476303189296175
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        11604735,
+        11604735
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        7.51,
+        6.976,
+        5.878
+      ],
+      "sha256": {
+        "before": "62fbaeb5a9f4c81579bea27b428a178a292f4249c420223d0875bc3c8dcf838c",
+        "after": "8647828ca1f69745e6215df5e3bb31fb9d406ac2cd2902e28eb704234a19b896"
+      }
+    },
+    {
+      "name": "f015",
+      "tick": 222,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          20.990162555747915,
+          2.897780595805955,
+          -7.935432524225774
+        ],
+        "aim": [
+          28.703378749595572,
+          0.7504938887311532,
+          2.301863324863035
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        11690997,
+        11690997
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        6.778,
+        6.385,
+        5.596
+      ],
+      "sha256": {
+        "before": "dc6fc465640cf4ceea22ae208865b902946725e87af0d56def463fab64257e68",
+        "after": "977c8ab9f777e0712a985d0063e56349bde937d1ed745d1fb502b4687468e599"
+      }
+    },
+    {
+      "name": "f016",
+      "tick": 232,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          22.226623127837073,
+          2.9521173683531643,
+          -6.427277764978385
+        ],
+        "aim": [
+          29.97043345172004,
+          0.7903111861420804,
+          3.9356213682469843
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        11678730,
+        11678730
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        6.253,
+        5.93,
+        5.247
+      ],
+      "sha256": {
+        "before": "19c4c9da4c752a1dc01462d6928015aa68b95f1d2e81ec7439293f94907dafa7",
+        "after": "24464dbb8cdd64d7c3ac6a7178a914dbeec81d1713f425dfcdd4aa3807052ee5"
+      }
+    },
+    {
+      "name": "f017",
+      "tick": 242,
+      "hour": 16,
+      "weather": "clear",
+      "camera": {
+        "eye": [
+          23.519386478588146,
+          3.0111994294015254,
+          -4.747547205119673
+        ],
+        "aim": [
+          31.3273899050606,
+          0.833209956606666,
+          5.731112013519322
+        ],
+        "fov": 1.0471975511965976
+      },
+      "activeIndices": [
+        11729784,
+        11729784
+      ],
+      "textures": [
+        156,
+        157
+      ],
+      "shadowResolution": [
+        1536,
+        2048
+      ],
+      "quality": {
+        "temporal": true,
+        "softSun": true,
+        "aoSamples": 24,
+        "asphaltSize": 4096,
+        "probes": true
+      },
+      "meanAbsoluteChangeRGB": [
+        5.967,
+        5.671,
+        4.936
+      ],
+      "sha256": {
+        "before": "f36ec19f9bc250971666ae2502fae679956893e04e3929027b3da009c066de48",
+        "after": "d7823515de67c7e616a9ad9814c1efd8c1d38fb4a97b736a496949ceeb9b6694"
+      }
+    }
+  ]
+}
