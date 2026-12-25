@@ -11,13 +11,15 @@ from PIL import Image, ImageChops, ImageStat
 from rivera_peak import TICKS, VIEWS
 
 
-def check(root, name, tick, hour, weather, size):
+def check(root, name, tick, hour, weather, size, pose=None):
     states = []
     digest = {}
     for revision in ('before', 'after'):
         folder = root/revision
         data = json.loads((folder/(name+'.json')).read_text())
         state = data['state']
+        if data.get('pose') != pose or (pose is None and not state.get('chase')):
+            raise ValueError(f'{revision}/{name}: different camera')
         if (data['tick'], data['hour'], data['weather']) != (tick, hour, weather):
             raise ValueError(f'{revision}/{name}: different time or driving input')
         if not state['showcase'] or not state['webgpu'] or not state['riveraModels']:
@@ -37,6 +39,8 @@ def check(root, name, tick, hour, weather, size):
     a, b = states
     for key in ['clock', 'chase', 'player', 'riveraModels', 'film', 'sunMaps', 'planar', 'ssr',
                 'moving', 'visibleParked', 'visiblePeople', 'activeTiles', 'prePassSamples']:
+        if pose is not None and key == "chase":
+            continue
         if a[key] != b[key]:
             raise ValueError(f'{name}: mismatch in {key}')
     expected = dict(temporal=True, softSun=True, aoSamples=24, asphaltSize=4096, probes=True)
@@ -44,17 +48,16 @@ def check(root, name, tick, hour, weather, size):
         raise ValueError(f'{name}: incomplete quality settings')
     with Image.open(root/'before'/(name+'.jpg')) as old, Image.open(root/'after'/(name+'.jpg')) as new:
         delta = ImageStat.Stat(ImageChops.difference(old, new)).mean
-    return dict(name=name, tick=tick, hour=hour, weather=weather, camera=a['chase'],
+    return dict(name=name, tick=tick, hour=hour, weather=weather, camera=pose or a['chase'],
                 activeIndices=[a['indices'], b['indices']], textures=[a['textures'], b['textures']],
                 shadowResolution=[a['sunMapSize'], b['sunMapSize']], quality=b['riveraQuality'],
                 meanAbsoluteChangeRGB=[round(d, 3) for d in delta], sha256=digest)
 
 
-def encode(folder, output):
-    # Six unique samples per simulated second. Repeat each sample four
-    # times for a standard 24 Hz container. Never interpolate missing frames.
-    subprocess.run(['ffmpeg','-v','error','-y','-framerate','6','-i',str(folder/'f%03d.jpg'),
-                    '-vf','fps=24,format=yuv420p','-frames:v',str(4*len(TICKS)),
+def encode(folder, output, rate=6, count=len(TICKS)):
+    # Hold each render for four output frames. Never interpolate missing frames.
+    subprocess.run(['ffmpeg','-v','error','-y','-framerate',str(rate),'-i',str(folder/'f%03d.jpg'),
+                    '-vf',f'fps={4*rate},format=yuv420p','-frames:v',str(4*count),
                     '-c:v','libx264','-threads','2','-crf','20','-movflags','+faststart',str(output)],check=True)
 
 
@@ -77,7 +80,7 @@ def comparison(dest):
                     '-threads','2','-crf','22','-movflags','+faststart',str(dest/'compare.mp4')],check=True)
 
 
-def verify_clip(file, passes):
+def verify_clip(file, passes, rate=6, count=len(TICKS)):
     metadata = subprocess.check_output([
         'ffprobe', '-v', 'error', '-select_streams', 'v:0', '-count_frames',
         '-show_entries', 'stream=codec_name,width,height,nb_read_frames,duration',
@@ -85,16 +88,16 @@ def verify_clip(file, passes):
     stream = json.loads(metadata)['streams'][0]
     if (stream['codec_name'], stream['width'], stream['height']) != ('h264', 1280, 720):
         raise ValueError(f'{file}: expected 720p H.264')
-    if (int(stream['nb_read_frames']) != 4*passes*len(TICKS)
-            or abs(float(stream['duration'])-passes*len(TICKS)/6) > 0.001):
+    if (int(stream['nb_read_frames']) != 4*passes*count
+            or abs(float(stream['duration'])-passes*count/rate) > 0.001):
         raise ValueError(f'{file}: incomplete driving clip')
 
 
-def preview(dest):
+def preview(dest, rate=6, count=len(TICKS)):
     # GitHub can display the split directly on a phone without a video player.
-    graph = ('[0:v]fps=6,scale=512:-2:flags=lanczos,split[a][b];'
+    graph = (f'[0:v]fps={rate},scale=512:-2:flags=lanczos,split[a][b];'
              '[a]palettegen=max_colors=144[p];[b][p]paletteuse=dither=bayer:bayer_scale=3')
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', str(2*len(TICKS)/6),
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', str(2*count/rate),
                     '-i', str(dest/'compare.mp4'), '-filter_complex', graph, '-loop', '0',
                     str(dest/'preview.gif')], check=True)
 
