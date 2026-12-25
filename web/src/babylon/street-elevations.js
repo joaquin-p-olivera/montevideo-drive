@@ -51,7 +51,13 @@ function elevation(city, ground, face, id, A, B, stats) {
       const xyz = at(s + u * (t - s), b + v * (h - b), 0.037);
       return [...xyz.slice(0, 3), ...cellUV(cell, u, v)];
     };
-    face('residential-pane', pane, p(0, 0), p(0, 1), p(1, 1), p(1, 0));
+    // Vary transmission by room. Keep deeper gallery doors in cool shade.
+    const glass = !volume
+      ? pane
+      : h - b > 2.1
+        ? paint(0x808f98)
+        : paint([0xbac4ce, 0x97a8b4, 0xcdc6b6, 0x909fa8][cell % 4]);
+    face('residential-pane', glass, p(0, 0), p(0, 1), p(1, 1), p(1, 0));
     for (const x of [s, t]) box(sill, x - 0.052, x + 0.052, b, h, 0, 0.19);
     for (const x of [s, (s + t) * 0.5, t]) panel(metal, x - 0.029, x + 0.029, b, h, 0.072);
     box(cream, s - 0.11, t + 0.11, b - 0.087, b + 0.02, -0.03, 0.27);
@@ -78,6 +84,10 @@ function elevation(city, ground, face, id, A, B, stats) {
         const bottom = h - 0.11 - count * 0.073;
         box(sill, s + 0.083, t - 0.083, bottom - 0.031, bottom, 0.13, 0.17);
       }
+      // Shade the head recess and return the jamb on each side of the
+      // pane. The narrow runoff strip stays below the sill projection.
+      panel(shadow, s + 0.08, t - 0.08, h - 0.178, h - 0.117, 0.057);
+      for (const x of [s + 0.056, t - 0.084]) box(sill, x, x + 0.028, b + 0.03, h - 0.08, 0.158, 0.197);
       stats.fittedWindows++;
     } else if (blind) {
       panel(cream, s + 0.05, t - 0.05, h - 0.62, h - 0.065, 0.118);
@@ -105,6 +115,17 @@ function elevation(city, ground, face, id, A, B, stats) {
       }
       for (let x = s + 0.24; x < t - 0.1; x += 0.37)
         box(metal, x, x + 0.019, z + 0.027, z + 0.96, 1.042, 1.072, true);
+      // External channels carry the soffit and collect runoff down
+      // the corner of each paired balcony, leaving the aperture open.
+      for (const x of [s + 0.099, t - 0.173]) {
+        box(sill, x, x + 0.074, z + 0.03, z + 2.788, 0.18, 0.276, true);
+        box(cream, x + 0.008, x + 0.055, z + 0.031, z + 2.766, 0.275, 0.296);
+        for (const level of [0.23, 2.51])
+          box(metal, x - 0.012, x + 0.082, z + level, z + level + 0.047, 0.185, 0.307);
+      }
+      box(sill, s + 0.025, t - 0.025, z + 2.787, z + 2.91, 0.29, 1.088, true);
+      for (let d = 0.36; d < 1.07; d += 0.18)
+        box(shadow, s + 0.026, t - 0.026, z + 2.766, z + 2.784, d, d + 0.031);
       stats.galleryReturns += 2;
     }
     stats.streetBalconies++;
@@ -205,6 +226,24 @@ function setback(city, face, start, end, lowerLeft, lowerRight) {
       head = (x) => top(x) - 0.17;
     panel('brick', paint(i % 2 ? 0x955441 : 0x9b5b46), l, r, base, head, 0.028);
     panel('trim', shadow, a, b, bottom, base, 0.043);
+    // Fold the roof membrane up to the wall, following the LiDAR slope.
+    face(
+      'trim',
+      metal,
+      v(a, bottom(a) + 0.11, 0.044),
+      v(b, bottom(b) + 0.11, 0.044),
+      v(b, bottom(b) + 0.033, 0.29),
+      v(a, bottom(a) + 0.033, 0.29)
+    );
+    panel(
+      'trim',
+      sill,
+      l,
+      r,
+      (x) => base(x) - 0.03,
+      (x) => base(x) + 0.017,
+      0.074
+    );
     panel('trim', sill, a, b, head, top, 0.074);
     for (const x of [a, b - 0.055]) {
       const y = x + 0.055,
@@ -274,6 +313,19 @@ export function streetElevations(city, ground, face, covered, volume = false) {
         const start = Math.max(e.grade(s), e.grade(t)) + 0.3;
         e.bay(s, t, b, floor, 'plaster', color, s + 0.43, t - 0.43, start, floor - 0.38, i % 8, false);
         e.transom(s + 0.45, t - 0.45, start, floor - 0.38);
+        if (volume) {
+          // A boxed shutter track and short fascia under the stepped
+          // lintel. End each folded shutter inside its own bay.
+          const top = floor - 0.39;
+          e.box(sill, s + 0.29, t - 0.29, top - 0.13, top + 0.074, 0.145, 0.35);
+          const folds = [2, 6, 3, 4, 1, 5, 3, 2][i];
+          for (let k = 0; k < folds; k++) {
+            const y = top - 0.133 - 0.078 * k;
+            if (y < start + 0.24) break;
+            e.box(k % 2 ? mortar : sill, s + 0.5, t - 0.5, y - 0.073, y, 0.121, 0.19);
+          }
+          for (const x of [s + 0.42, t - 0.49]) e.box(metal, x, x + 0.07, start, top, 0.188, 0.235);
+        }
         e.panel(shadow, s, t, b, start - 0.09, 0.18);
         e.box(metal, s, t, floor - 0.29, floor - 0.12, -0.25, 0.49);
       }

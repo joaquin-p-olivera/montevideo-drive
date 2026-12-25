@@ -6,10 +6,13 @@ import {
   BoundingInfo,
   Matrix,
   Mesh,
+  MorphTarget,
+  MorphTargetManager,
   PBRMaterial,
   Skeleton,
   Vector3,
   VertexData,
+  Texture,
 } from '@babylonjs/core';
 import { assetBytes, glbAccessors } from './asset-streams.js';
 
@@ -61,6 +64,16 @@ export function decodeSkin(buffer) {
       throw Error('Invalid skin stream ' + attr);
     data[key] = attr === 'JOINTS_0' ? Float32Array.from(stream.array) : stream.array;
   }
+  if (p.attributes.TEXCOORD_0 !== undefined) {
+    const uv = read(p.attributes.TEXCOORD_0);
+    if (
+      uv.itemSize !== 2 ||
+      uv.count * 3 !== data.positions.length ||
+      !uv.array.every((v) => v >= 0 && v <= 1)
+    )
+      throw Error('Invalid outfit UVs');
+    data.uvs = uv.array;
+  }
   const w = data.matricesWeights;
   if (data.matricesIndices.some((j) => j < 0 || !Number.isInteger(j) || j >= bones.length))
     throw Error('Invalid joint index');
@@ -75,17 +88,95 @@ export function decodeSkin(buffer) {
     data.indices.some((i) => i * 3 >= data.positions.length)
   )
     throw Error('Invalid skin faces');
-  return { bones, data };
+  const panels = p.extras?.panels;
+  if (panels) {
+    let last = -1;
+    for (const [start, part, tint] of panels) {
+      if (
+        !Number.isInteger(start) ||
+        start <= last ||
+        start >= data.colors.length / 4 ||
+        !Number.isInteger(part) ||
+        part < -1 ||
+        part > 4 ||
+        (part !== -1 && (tint?.length !== 3 || !tint.every((v) => v > 0 && Number.isFinite(v))))
+      )
+        throw Error('Invalid outfit panel');
+      last = start;
+    }
+  }
+  return { bones, data, panels, eyes: p.extras?.eyes };
 }
 
-export async function loadPeople() {
+// Build the one facial target in bind space. The bone palette still owns
+// the entire head rotation. Keep the eye whites behind the closing lids.
+export function eyelids(scene, mesh, { eyes, data }) {
+  if (!eyes) return null;
+  const closed = data.positions.slice();
+  for (let i = 0; i < closed.length; i += 3) {
+    const x = closed[i],
+      y = closed[i + 1],
+      z = Math.abs(closed[i + 2]);
+    const u = (z - 0.03) / 0.019,
+      v = (y - 1.673) / 0.017;
+    if (x < 0.065 || Math.abs(u) >= 1 || Math.abs(v) >= 1) continue;
+    const weight = Math.min(1, (1 - u * u) * 2, (1 - v * v) * 1.35);
+    closed[i + 1] += weight * (1.67 + 0.002 * u * u - y);
+    if (eyes.some(([a, b]) => i >= 3 * a && i < 3 * b)) closed[i] -= 0.018;
+  }
+  const target = new MorphTarget('blink', 0, scene);
+  target.setPositions(closed);
+  const manager = new MorphTargetManager(scene);
+  manager.optimizeInfluencers = false;
+  manager.addTarget(target);
+  mesh.morphTargetManager = manager;
+  let phase = 0;
+  return (dt) => {
+    phase = (phase + dt) % 3.87;
+    const t = phase - 0.46;
+    target.influence = Math.max(0, 1 - Math.abs(t) / (t < 0 ? 0.073 : 0.113));
+  };
+}
+
+// The atlas is calibrated offline around sRGB 170. Load it directly without
+// staging a 2048-square canvas or processing individual pixels on startup.
+export async function outfitMap(scene, url) {
+  const map = await new Promise((resolve, reject) => {
+    const texture = new Texture(
+      url,
+      scene,
+      false,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+      () => resolve(texture),
+      (message) => reject(new Error(message))
+    );
+  });
+  map.anisotropicFilteringLevel = 4;
+  return map;
+}
+
+export async function loadPeople(scene, loadCivilian) {
+  const map = await outfitMap(scene, './models/buceo/outfits.jpg');
+  async function standard(key) {
+    const model = decodeSkin(await assetBytes('./models/buceo/' + key + '.glb.gz', true));
+    model.map = map;
+    return model;
+  }
+  const runner = await standard('runner');
   const entries = await Promise.all(
-    ['runner', 'commuter', 'resident'].map(async (key) => [
-      key,
-      decodeSkin(await assetBytes('./models/buceo/' + key + '.glb.gz', true)),
-    ])
+    ['commuter', 'resident'].map(async (key) => {
+      if (loadCivilian) {
+        try {
+          return [key, await loadCivilian(scene, key)];
+        } catch (error) {
+          console.warn('Using the original ' + key + ' after a civilian load error', error);
+        }
+      }
+      return [key, await standard(key)];
+    })
   );
-  return Object.fromEntries(entries);
+  return { runner, ...Object.fromEntries(entries) };
 }
 
 export function skinMesh(scene, model, name) {
@@ -97,6 +188,10 @@ export function skinMesh(scene, model, name) {
   mesh.skeleton = skeleton;
   mesh.numBoneInfluencers = 2;
   const fabric = new PBRMaterial(name, scene);
+  if (model.map && model.data.uvs) {
+    fabric.albedoTexture = model.map;
+    fabric.albedoColor.scaleInPlace((255 / 170) ** 2.2);
+  }
   fabric.metallic = 0;
   fabric.roughness = 0.81;
   fabric.backFaceCulling = false;
@@ -106,17 +201,57 @@ export function skinMesh(scene, model, name) {
   return mesh;
 }
 
+// Read the packed instance, not the persistent simulation id. Both sides
+// of a wardrobe transition must use the same linear RGB pigments.
+export function pedestrianPalette(people, i) {
+  const { skinTint, hairTint } = people.torso.geometry.attributes;
+  const swatch = (stream, index = i) => Array.from(stream.array.subarray(3 * index, 3 * index + 3));
+  return [
+    swatch(people.torso.instanceColor),
+    swatch(people.legs.instanceColor, 2 * i),
+    swatch(skinTint),
+    swatch(hairTint),
+    swatch(people.feet.instanceColor, 2 * i),
+  ];
+}
+
+function wardrobeFitter(mesh, { panels, data }) {
+  if (!panels) return null;
+  const colors = data.colors.slice();
+  mesh.setVerticesData('color', colors, true);
+  return (palette) => {
+    for (let k = 0; k < panels.length; k++) {
+      const [start, part, tint] = panels[k];
+      if (part < 0) continue;
+      const end = panels[k + 1]?.[0] ?? colors.length / 4;
+      // Preserve the tailoring, cheek shadows and folds in the original mesh.
+      for (let c = 0; c < 3; c++) {
+        const ratio = palette[part][c] / tint[c];
+        for (let j = start * 4 + c; j < end * 4; j += 4) colors[j] = Math.min(1, data.colors[j] * ratio);
+      }
+    }
+    mesh.updateVerticesData('color', colors);
+  };
+}
+
 // Keep identity stable as the simulation repacks its visible actors. The
 // source foot matrices already contain the phase, stops and ground height.
 export function nearWalkers(scene, wardrobe) {
   const slots = ['commuter', 'resident'].map((name) => {
+    if (wardrobe[name].animate) {
+      const { mesh, animate } = wardrobe[name];
+      mesh.setEnabled(false);
+      return { mesh, animate, id: -1 };
+    }
     const mesh = skinMesh(scene, wardrobe[name], 'Buceo ' + name);
     mesh.setEnabled(false);
-    return { mesh, id: -1 };
+    return { mesh, id: -1, fit: wardrobeFitter(mesh, wardrobe[name]) };
   });
   const q = Quaternion.Identity();
   const hips = new Vector3();
-  function pose(mesh, people, { i, id }, time) {
+  function pose(slot, people, target, time) {
+    const { i, id } = target;
+    const { mesh } = slot;
     const scale = people.people[id].scale;
     const torso = people.torso.instanceMatrix.array,
       feet = people.feet.instanceMatrix.array;
@@ -126,6 +261,10 @@ export function nearWalkers(scene, wardrobe) {
     mesh.position.set(torso[k + 12] + 116, floor - 15, torso[k + 14] + 188);
     mesh.rotation.y = yaw;
     mesh.scaling.setAll(scale);
+    if (slot.animate) {
+      slot.animate(time, target.idle, slot.id !== id);
+      return;
+    }
     const bones = mesh.skeleton.bones;
     function rotate(index, x, y, z) {
       Quaternion.FromEulerAnglesToRef(x, y, z, q);
@@ -176,8 +315,10 @@ export function nearWalkers(scene, wardrobe) {
       const preferred = slots[(target.id ^ (target.id >>> 3)) & 1];
       const slot =
         slots.find((s) => s.id === target.id) ?? (preferred.id < 0 ? preferred : slots.find((s) => s.id < 0));
+      if (slot.id !== target.id && people.torso.instanceColor)
+        slot.fit?.(pedestrianPalette(people, target.i));
+      pose(slot, people, target, time);
       slot.id = target.id;
-      pose(slot.mesh, people, target, time);
       replaced.add(target.i);
     }
     for (const slot of slots) slot.mesh.setEnabled(slot.id >= 0);

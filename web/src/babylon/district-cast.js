@@ -1,4 +1,4 @@
-import { nearWalkers } from './people.js';
+import { nearWalkers, pedestrianPalette } from './people.js';
 import { Mesh, PBRMaterial, VertexData, VertexBuffer } from '@babylonjs/core';
 import { channel } from './surface-data.js';
 import { assetBytes, assetStreams } from './asset-streams.js';
@@ -93,16 +93,8 @@ function walker(scene, cycle, material) {
       mesh.updateVerticesData(VertexBuffer.NormalKind, f.normals);
       last = frame;
     }
-    const { skinTint, hairTint } = source.geometry.attributes;
     if (outfit !== id) {
-      const tint = (t) => [t.getX(i), t.getY(i), t.getZ(i)];
-      const palette = [
-        tint(source.instanceColor),
-        [0, 1, 2].map((j) => people.legs.instanceColor.array[i * 6 + j]),
-        tint(skinTint),
-        tint(hairTint),
-        [0.05, 0.044, 0.038],
-      ];
+      const palette = pedestrianPalette(people, i);
       cycle.ids.forEach((part, j) => data.colors.set(palette[part], 4 * j));
       mesh.updateVerticesData(VertexBuffer.ColorKind, data.colors);
       outfit = id;

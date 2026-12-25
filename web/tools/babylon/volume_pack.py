@@ -16,10 +16,10 @@ def encode(path, mime):
     return 'data:'+mime+';base64,'+b64encode(path.read_bytes()).decode('ascii')
 
 
-def build(folder):
-    template = (WEB.parent/'docs/buceo/rivera-trial/volume/index.html').read_text()
+def build(folder, study="volume", keys=KEYS):
+    template = (WEB.parent/'docs/buceo/rivera-trial'/study/'index.html').read_text()
     (folder/'index.html').write_text(template)
-    frames = {side: {key: encode(folder/side/(key+'.jpg'), 'image/jpeg') for key in KEYS}
+    frames = {side: {key: encode(folder/side/(key+'.jpg'), 'image/jpeg') for key in keys}
               for side in ('before','after')}
     movies = {key: encode(folder/(key+'.mp4'), 'video/mp4') for key in MOVIES}
     packed = template.replace("const asset = (side, key) => side + '/' + key + '.jpg';",
@@ -28,10 +28,13 @@ def build(folder):
                             'const movies = '+json.dumps(movies)+';\nconst movie = k => movies[k];')
     if 'const movies =' not in packed or 'const frames =' not in packed:
         raise ValueError('Review template has changed')
+    if study == 'streetlife':
+        for side in ('front','back'):
+            packed = packed.replace(f'href="{side}.jpg"', 'href="'+encode(folder/(side+'.jpg'),'image/jpeg')+'"')
     (folder/'comparar.html').write_text(packed)
 
 
-def check(folder):
+def check(folder, keys=KEYS):
     with serve(folder.resolve()) as url, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'), args=['--disable-gpu'])
         for name in ('index.html','comparar.html'):
@@ -39,7 +42,15 @@ def check(folder):
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))
             page.goto(url+name)
-            for key in KEYS:
+            if 'commuter' in keys:
+                for side in ('front','back'):
+                    assert page.locator('#'+side).evaluate("""async a => {
+                      const preview = new Image();
+                      preview.src = a.href;
+                      await preview.decode();
+                      return preview.naturalHeight === 1080 && preview.naturalWidth === 1920;
+                    }""")
+            for key in keys:
                 page.select_option('#controls select',key)
                 assert page.evaluate('''async () => {
                   const images = [...document.images];
@@ -74,5 +85,7 @@ def check(folder):
 
 if __name__ == '__main__':
     folder = Path(sys.argv[1])
-    build(folder)
-    check(folder)
+    study = 'streetlife' if '--street' in sys.argv[2:] else 'volume'
+    keys = KEYS + (['commuter', 'resident'] if study=='streetlife' else [])
+    build(folder, study, keys)
+    check(folder, keys)

@@ -185,3 +185,108 @@ test('Two walkers with the same outfit preference retain separate rigs when pack
   assert.deepEqual(run(0, 2), run(2, 0));
   assert.deepEqual(run(14, 0), run(0, 14));
 });
+
+test('The outfit atlas covers each rig and retains the GE pigments after a slot is recycled', (t) => {
+  const scene = world(t);
+  const wardrobe = {};
+  for (const key of ['runner', 'resident', 'commuter']) {
+    const m = decodeSkin(model(key));
+    assert.equal(m.data.uvs.length * 3, m.data.positions.length * 2);
+    assert.ok(m.data.uvs.every((c) => c >= 0 && c <= 1));
+    assert.ok(m.data.indices.length / 3 < (key === 'runner' ? 29000 : 23500));
+    if (key !== 'runner') {
+      assert.deepEqual([...new Set(m.panels.map((p) => p[1]))].sort(), [-1, 0, 1, 2, 3, 4]);
+      wardrobe[key] = m;
+    }
+  }
+  const select = nearWalkers(scene, wardrobe);
+  const instanceMatrix = { array: new Float32Array(32) };
+  instanceMatrix.array[0] = 1;
+  const color = (r, g, b) => ({ array: new Float32Array([r, g, b]) });
+  const people = {
+    people: [{ scale: 1 }, { scale: 1 }, { scale: 1 }],
+    torso: {
+      instanceMatrix,
+      instanceColor: color(0.6, 0.1, 0.12),
+      geometry: { attributes: { skinTint: color(0.44, 0.34, 0.23), hairTint: color(0.08, 0.05, 0.03) } },
+    },
+    feet: { instanceMatrix, instanceColor: color(0.2, 0.1, 0.3) },
+    legs: { instanceColor: color(0.1, 0.3, 0.2) },
+  };
+  const mesh = scene.getMeshByName('Buceo commuter');
+  const source = wardrobe.commuter.data.colors.slice();
+  const coat = wardrobe.commuter.panels.find((p) => p[1] === 0)[0] * 4;
+  const dress = (id) => {
+    select([{ i: 0, id, d: 1 }], people, 2, 2, new Set());
+    return mesh.getVerticesData('color').slice();
+  };
+  const red = dress(0);
+  people.torso.instanceColor = color(0.1, 0.6, 0.12);
+  const green = dress(2);
+  assert.ok(red[coat] > green[coat] * 4);
+  assert.ok(green[coat + 1] > red[coat + 1] * 4);
+  assert.deepEqual(source, wardrobe.commuter.data.colors);
+  assert.ok(green.every((v) => Number.isFinite(v) && v >= 0 && v <= 1));
+});
+
+test('Blinking moves the lids without changing the bind shape or the number of draws', (t) => {
+  const scene = world(t);
+  const avatar = createAvatar();
+  avatar.mesh.visible = true;
+  const skin = decodeSkin(model('runner'));
+  const initial = skin.data.positions.slice();
+  const sync = syncAvatar(scene, avatar.mesh, null, skin);
+  const mesh = scene.getMeshByName('Buceo runner');
+  const blink = mesh.morphTargetManager.getTarget(0);
+  sync(0.46);
+  assert.ok(blink.influence > 0.99);
+  assert.notDeepEqual(blink.getPositions(), initial);
+  sync(0.14);
+  assert.equal(blink.influence, 0);
+  assert.deepEqual(initial, skin.data.positions);
+  assert.equal(scene.meshes.length, 2);
+});
+
+test('Garment seams never interpolate across the opposite garment or a face chart', () => {
+  for (const key of ['runner', 'resident', 'commuter']) {
+    const { uvs, indices } = decodeSkin(model(key)).data;
+    const charts = [];
+    for (let i = 0; i < uvs.length; i += 2) {
+      const x = uvs[i] * 2048;
+      const y = uvs[i + 1] * 2048;
+      charts.push(y < 560 ? 'head' : Math.floor(x / 512) + 4 * Number(y >= 1296));
+    }
+    for (let i = 0; i < indices.length; i += 3) {
+      const island = charts[indices[i]];
+      assert.equal(charts[indices[i + 1]], island);
+      assert.equal(charts[indices[i + 2]], island);
+    }
+    assert.equal(new Set(charts).size, 3);
+  }
+});
+
+test('The resident coat bends with both thighs while the hidden trouser ends stay tucked', () => {
+  const { panels, data } = decodeSkin(model('resident'));
+  const { positions, matricesIndices, matricesWeights } = data;
+  const sides = new Set();
+  for (const [k, [start, part]] of panels.entries()) {
+    if (part !== 0 && part !== 1) continue;
+    const end = panels[k + 1]?.[0] ?? positions.length / 3;
+    for (let i = start; i < end; i++) {
+      const y = positions[3 * i + 1];
+      const z = positions[3 * i + 2];
+      if (part === 0 && y < 0.83) {
+        assert.deepEqual([matricesIndices[i * 4], matricesIndices[i * 4 + 1]], [4, 9]);
+        if (Math.abs(z) > 0.09) {
+          assert.equal(matricesWeights[4 * i + Number(z > 0)], 1);
+          sides.add(Math.sign(z));
+        }
+      }
+      if (part === 1 && y > 0.81) {
+        // Only the hip insert can extend this far above the hem.
+        assert.equal(matricesIndices[i * 4], 0);
+      }
+    }
+  }
+  assert.equal(sides.size, 2);
+});

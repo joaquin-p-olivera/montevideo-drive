@@ -5,7 +5,7 @@ import { decodeCity, Ground } from '../../src/data.js';
 import { solanoDetails } from '../../src/solano.js';
 import { neighborhood } from '../../src/babylon/neighborhood.js';
 import { finishFacade } from '../../src/babylon/facade-pbr.js';
-import { shopType, photoBay } from '../../src/babylon/facade-shops.js';
+import { shopType, photoBay, cornerBay } from '../../src/babylon/facade-shops.js';
 import { displayBays } from '../../src/rivera-lab/display.js';
 import { cellUV } from '../../src/babylon/facade-atlas.js';
 
@@ -40,6 +40,10 @@ test('The integral facade pass preserves the registered shops and extends real w
     }
     assert.deepEqual(types, { pharmacy: 5, groceries: 6, frost: 2, express: 1, grido: 1 });
     assert.equal(shops.filter((shop, i) => shelving[i] && photoBay(shop)).length, 1);
+    const corners = shops.filter((shop, i) => shelving[i] && cornerBay(shop));
+    assert.equal(corners.length, 1);
+    assert.equal(photoBay(corners[0]), false);
+    assert.equal(cornerBay({ ...corners[0], position: shops[0].position }), false);
     const maps = new Map();
     let triangles = 0,
       paneVertices = 0,

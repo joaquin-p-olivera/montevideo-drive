@@ -11,6 +11,9 @@ export class Fleet {
   constructor(model, colors) {
     this.axles = model.axles;
     this.districtLod = !!model.districtLod;
+    // Share the same thresholds and cap between parked and moving batches.
+    this.detailEnter = model.extendedLod ? 31 : this.districtLod ? 24 : 10;
+    this.detailExit = model.extendedLod ? 36 : this.districtLod ? 29 : 13;
     this.colors = colors.map(paint);
     const n = colors.length;
     this.distant = new Uint8Array(n);
@@ -38,7 +41,7 @@ export class Fleet {
     const close =
       eye &&
       this.batches.length > 2 &&
-      d2 < (this.districtLod ? (previous === 2 ? 29 : 24) : previous === 2 ? 13 : 10) ** 2 &&
+      d2 < (previous === 2 ? this.detailExit : this.detailEnter) ** 2 &&
       (!this.districtLod || this.batches[2].used < 3);
     const batch = this.batches[(this.distant[id] = far ? 1 : close ? 2 : 0)];
     const slot = batch.used++,

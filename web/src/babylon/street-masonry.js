@@ -57,3 +57,32 @@ export const weatheredMasonry = `
  grime*=1.+faceWeight*crust;
  finalDiffuse*=mix(vec3f(1.),vec3f(.92,.855,.74),faceWeight*max(streaks,wetBase));
 `;
+
+// The stone and concrete scans are packed together. Sample the mineral
+// wash at a second scale so adjacent storeys do not repeat in lockstep.
+export const facadePatina = `
+ let patinaUV: vec2f =renderUV*vec2f(.038,.051)+vec2f(.13,.39);
+ let patina: vec4f =textureSample(roadContact,roadContactSampler,patinaUV);
+ let erosion: f32 =smoothstep(.26,.72,patina.r+.38*(patina.a-.5)+.24*scaleLoss);
+ let faceArea: f32 =(1.-smoothstep(.35,.78,abs(geometricNormalW.y)))*(1.-smoothstep(68.,157.,length(scene.vEyePosition.xyz-fragmentInputs.vPositionW)));
+ let runnels: f32 =smoothstep(.46,.75,wash.g+.26*pores)*erosion;
+ let renderTint: vec3f =mix(vec3f(1.),mix(vec3f(1.04,1.01,.965),vec3f(.66,.65,.62),erosion),faceArea);
+ finalDiffuse*=renderTint;
+ #ifdef REFLECTION
+ finalIrradiance*=renderTint;
+ #endif
+ grime*=1.-.29*faceArea*runnels;
+`;
+
+// Forward differences in physical metres. Suppress subpixel detail before
+// the distant walls transition to the simpler district representation.
+export const mineralRelief = `
+ let wallAxis: vec3f =select(vec3f(0.,0.,1.),vec3f(1.,0.,0.),abs(geometricNormalW.z)>abs(geometricNormalW.x));
+ let wallCoord: vec2f =vec2f(dot(fragmentInputs.vPositionW,wallAxis),fragmentInputs.vPositionW.y)/2.1;
+ let centreHeight: f32 =textureSample(roadContact,roadContactSampler,wallCoord).a;
+ let sideHeight: f32 =textureSample(roadContact,roadContactSampler,wallCoord+vec2f(.004,0.)).a;
+ let topHeight: f32 =textureSample(roadContact,roadContactSampler,wallCoord+vec2f(0.,.004)).a;
+ let wallGradient: vec3f =wallAxis*(sideHeight-centreHeight)+vec3f(0.,topHeight-centreHeight,0.);
+ let reliefGain: f32 =.42*(1.-smoothstep(7.,26.,length(scene.vEyePosition.xyz-fragmentInputs.vPositionW)))*(1.-abs(geometricNormalW.y));
+ normalW=normalize(normalW-reliefGain*(wallGradient-geometricNormalW*dot(wallGradient,geometricNormalW)));
+`;

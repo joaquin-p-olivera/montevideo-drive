@@ -5,8 +5,8 @@ import { RawTexture, Texture, Constants } from '@babylonjs/core';
 import { contactField, stampContacts } from '../contact-field.mjs';
 import { stoneField } from './verdi-material.js';
 import { roadField } from '../road-field.mjs';
-import { kerbFinish, streetLight } from './street-surface.js';
-import { masonryField, weatheredMasonry } from './street-masonry.js';
+import { kerbFinish, streetLight, pavementResponse } from './street-surface.js';
+import { mineralRelief, facadePatina, masonryField, weatheredMasonry } from './street-masonry.js';
 import { wallKinds } from './wall-bounce.js';
 import { blockSurface, blockWear } from './block-surface.js';
 
@@ -70,6 +70,7 @@ export function exposure(scene, materials, pilot) {
         sky,
         road: wall ? mineral : road,
         granular,
+        patina: pilot.volume && pilot.film?.materials,
         stone: !!pilot.stonePhoto && ['wall', 'plaster', 'boundary', 'plinth'].includes(kind),
         wall,
         traffic,
@@ -142,8 +143,26 @@ class Exposure extends CityMaterial {
       `,
           }
         : {};
+    const paving = road || ['sidewalk', 'promenade'].includes(this._material.name);
+    // Register this hook even during construction, before field is assigned.
+    if (paving)
+      grain.CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS =
+        (grain.CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS ?? '') +
+        (this.field?.patina
+          ? `
+        let bedDry: f32 =smoothstep(.30,.68,metallicRoughness.g);
+        let aggregateLight: f32 =smoothstep(.018,.22,surfaceAlbedo.g);
+        metallicRoughness.g=clamp(metallicRoughness.g+bedDry*.18*(aggregateLight-.4),0.,1.);
+      `
+          : '');
     return {
       ...grain,
+      CUSTOM_FRAGMENT_BEFORE_LIGHTS:
+        masonry && this.field?.granular && this.field.patina
+          ? mineralRelief
+          : paving && this.field?.patina
+            ? pavementResponse(road)
+            : '',
       CUSTOM_FRAGMENT_DEFINITIONS: `
  ${this.field?.block ? 'var blockWearMapSampler: sampler; var blockWearMap: texture_2d<f32>;' : ''}
  var skyAccessSampler: sampler;
@@ -212,6 +231,7 @@ class Exposure extends CityMaterial {
      : ''
  }
  ${this.field?.granular ? weatheredMasonry : ''}
+ ${this.field?.granular && this.field?.patina ? facadePatina : ''}
  let damp: f32 =1.-smoothstep(.025,.22+wash.r*1.1,elevation);
  let dust: f32 =1.-smoothstep(.15,2.7,elevation);
  let drip: f32 =smoothstep(.51,.86,wash.g)*smoothstep(.35,.68,wash.r);
@@ -251,6 +271,7 @@ class Exposure extends CityMaterial {
  #ifdef REFLECTIVITY
  let asphaltFilm: f32 =surfaceMetallicOrReflectivityColorMap.a;
  grime*=asphaltFilm;
+ ${this.field?.patina ? 'grime*=1.-.46*deposit;' : ''}
  finalDiffuse*=mix(vec3f(.952,.979,1.012),vec3f(.83,.90,.98),deposit);
  #endif
  `

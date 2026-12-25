@@ -1,0 +1,158 @@
+{
+  "rivera-wet": {
+    "camera": [
+      -116.2,
+      186.75,
+      16.8,
+      -106.5,
+      179.7,
+      17.32
+    ],
+    "hour": 16,
+    "weather": "wet",
+    "before": {
+      "meshCount": 1339,
+      "textures": 140,
+      "triangles": 2554039,
+      "residentBytes": 105412750,
+      "activeTiles": 842,
+      "nearbyBodies": {
+        "suv": 0,
+        "hatch": 0
+      },
+      "districtSedans": 0,
+      "loadedSectors": 23
+    },
+    "after": {
+      "meshCount": 1339,
+      "textures": 140,
+      "triangles": 2554039,
+      "residentBytes": 105413142,
+      "activeTiles": 842,
+      "nearbyBodies": {
+        "suv": 0,
+        "hatch": 0
+      },
+      "districtSedans": 0,
+      "loadedSectors": 23
+    },
+    "meanAbsoluteChannelDifference": 4.87
+  },
+  "verdi-wet": {
+    "camera": [
+      -55.4,
+      102.4,
+      18.6,
+      -60,
+      91.1,
+      20.8
+    ],
+    "hour": 16,
+    "weather": "wet",
+    "before": {
+      "meshCount": 1253,
+      "textures": 140,
+      "triangles": 2554039,
+      "residentBytes": 95943324,
+      "activeTiles": 810,
+      "nearbyBodies": {
+        "suv": 0,
+        "hatch": 0
+      },
+      "districtSedans": 0,
+      "loadedSectors": 24
+    },
+    "after": {
+      "meshCount": 1253,
+      "textures": 140,
+      "triangles": 2554039,
+      "residentBytes": 95943716,
+      "activeTiles": 810,
+      "nearbyBodies": {
+        "suv": 0,
+        "hatch": 0
+      },
+      "districtSedans": 0,
+      "loadedSectors": 24
+    },
+    "meanAbsoluteChannelDifference": 5.71
+  },
+  "pereyra-wet": {
+    "camera": [
+      -202,
+      -194,
+      29,
+      -254,
+      -126,
+      14
+    ],
+    "hour": 16,
+    "weather": "wet",
+    "before": {
+      "meshCount": 792,
+      "textures": 140,
+      "triangles": 2554039,
+      "residentBytes": 38870788,
+      "activeTiles": 423,
+      "nearbyBodies": {
+        "suv": 0,
+        "hatch": 0
+      },
+      "districtSedans": 0,
+      "loadedSectors": 17
+    },
+    "after": {
+      "meshCount": 792,
+      "textures": 140,
+      "triangles": 2554039,
+      "residentBytes": 38870788,
+      "activeTiles": 423,
+      "nearbyBodies": {
+        "suv": 0,
+        "hatch": 0
+      },
+      "districtSedans": 0,
+      "loadedSectors": 17
+    },
+    "meanAbsoluteChannelDifference": 4.24
+  },
+  "roofs-wet": {
+    "camera": [
+      -109,
+      217,
+      43,
+      -64,
+      152,
+      20
+    ],
+    "hour": 16,
+    "weather": "wet",
+    "before": {
+      "meshCount": 1321,
+      "textures": 140,
+      "triangles": 2554039,
+      "residentBytes": 104891586,
+      "activeTiles": 846,
+      "nearbyBodies": {
+        "suv": 0,
+        "hatch": 0
+      },
+      "districtSedans": 0,
+      "loadedSectors": 23
+    },
+    "after": {
+      "meshCount": 1321,
+      "textures": 140,
+      "triangles": 2554039,
+      "residentBytes": 104891978,
+      "activeTiles": 846,
+      "nearbyBodies": {
+        "suv": 0,
+        "hatch": 0
+      },
+      "districtSedans": 0,
+      "loadedSectors": 23
+    },
+    "meanAbsoluteChannelDifference": 9.2
+  }
+}

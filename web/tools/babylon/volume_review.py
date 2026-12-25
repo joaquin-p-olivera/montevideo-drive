@@ -19,7 +19,7 @@ VOLUME = {
 }
 
 
-def capture(folder, profile, motion=False, coast=False):
+def capture(folder, profile, motion=False, coast=False, portraits=False, skins=None, civilian=None):
     folder.mkdir(parents=True, exist_ok=True)
     width, height = (1280, 720) if motion else (1920, 1080)
     with serve(WEB/'public') as url, sync_playwright() as pw:
@@ -33,7 +33,12 @@ def capture(folder, profile, motion=False, coast=False):
         page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
         page.on('console', lambda m: errors.append(m.text[:512]) if m.type == 'error' or
                 any(s in m.text for s in ['GPUValidationError', 'Invalid CommandBuffer', 'WebGPU uncaptured error']) else None)
-        page.goto(url + 'play.html?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather=clear&hour=16&fps=30&rivera=' + profile, wait_until='commit')
+        if skins:
+            # Isolate the original actor meshes in the same environment.
+            for key in ['runner', 'commuter', 'resident']:
+                path = skins / (key + '.glb.gz')
+                page.route('**/models/buceo/' + path.name, lambda r, request, path=path: r.fulfill(path=path))
+        page.goto(url + 'play.html?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather=clear&hour=16&fps=30&rivera=' + profile + ('&civilian=0' if civilian == 'before' or skins else ''), wait_until='commit')
         page.wait_for_function('window.ready || window.failed')
         if errors or page.evaluate('!!window.failed'):
             raise RuntimeError(errors)
@@ -60,11 +65,46 @@ def capture(folder, profile, motion=False, coast=False):
                 snap(f'f{i:03}', page.evaluate('study.observer()'), state)
         else:
             state = page.evaluate('study.keyframe(.05)')
-            if not coast:
+            if civilian:
+                if civilian == 'after' and not state.get('civilian', {}).get('visible'):
+                    raise RuntimeError(state.get('civilian'))
+                if civilian == 'after':
+                    if not state.get('resident', {}).get('visible'):
+                        raise RuntimeError(state.get('resident'))
+                    for hint in ['Primer plano', 'Siguiente vista', 'Primer plano', 'Siguiente vista', 'Ver peatón']:
+                        page.keyboard.press('j')
+                        if hint not in page.locator('#hint').text_content():
+                            raise RuntimeError(page.locator('#hint').text_content())
+                cast = {e['name']: e['pose'] for e in page.evaluate('study.portraits()')}
+                pose = cast['commuter']
+                x, y, z, a, b, h = pose
+                scale = (z - h) / .26
+                floor = h - 1.35 * scale
+                dx, dy = (x - a) / 1.24, (y - b) / 1.24
+                u, v = cast['resident'][3:5]
+                mid_x, mid_y = (a + u)/2, (b + v)/2
+                for name, camera in [
+                    ('resident', cast['resident']),
+                    ('pair', [mid_x - 7*dy, mid_y + 7*dx, floor + 3.5, mid_x, mid_y, floor + 1.1]),
+                    ('commuter', pose),
+                    ('street', [a + 2.2*dx - 1.05*dy, b + 2.2*dy + 1.05*dx, floor + 1.3,
+                                a, b, floor + .88*scale]),
+                    ('profile', [a + .65*dx + 1.2*dy, b + .65*dy - 1.2*dx, floor + 1.58*scale,
+                                 a, b, floor + 1.31*scale]),
+                ]:
+                    print(name, camera, state.get('civilian'), errors[:2], flush=True)
+                    snap(name, camera, page.evaluate('p=>study.view(p)', camera))
+                browser.close()
+                return
+            if not coast and not skins:
                 snap('walk', page.evaluate('study.observer()'), state)
+            extras = page.evaluate('study.portraits()') if portraits or skins else []
+            print('NPC cameras',extras,flush=True)
             x, y, z, a = (player[k] for k in ('x', 'y', 'z', 'heading'))
             portrait = (x+1.38*math.cos(a), y+1.38*math.sin(a), z+1.58, x, y, z+1.34)
-            for name, pose in [('portrait', portrait), *VOLUME.items()]:
+            for name, pose in [('portrait', portrait), *((e['name'],e['pose']) for e in extras), *VOLUME.items()]:
+                if skins and name not in ('portrait','resident','commuter'):
+                    continue
                 if coast and name not in ('gallery', 'roof'):
                     continue
                 snap(name, pose, page.evaluate('p=>study.view(p)', pose))
@@ -78,5 +118,10 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--motion', action='store_true')
     mode.add_argument('--coast', action='store_true')
+    mode.add_argument('--portraits', action='store_true')
+    mode.add_argument('--skins', type=Path, help='Compare previous rig files from this folder in the current district')
+    mode.add_argument('--civilian', choices=['before', 'after'], help='Match the commuter in both Volume builds')
     args = parser.parse_args()
-    capture(args.folder, args.profile, args.motion, args.coast)
+    if args.civilian and args.profile != 'volume':
+        parser.error('Civilian review requires Volume')
+    capture(args.folder, args.profile, args.motion, args.coast, args.portraits, args.skins, args.civilian)

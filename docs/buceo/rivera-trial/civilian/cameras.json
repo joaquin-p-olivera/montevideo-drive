@@ -1,0 +1,142 @@
+{
+  "resident": {
+    "camera": [
+      -119.32075655243447,
+      179.3452020309051,
+      17.13574452341716,
+      -118.2730941772461,
+      180.00852966308594,
+      16.862714505531777
+    ],
+    "clock": 0.05,
+    "width": 1920,
+    "height": 1080,
+    "webgpu": true,
+    "actors": [
+      {
+        "visible": true,
+        "bones": 80,
+        "triangles": 7588
+      },
+      {
+        "visible": true,
+        "bones": 80,
+        "triangles": 9032
+      }
+    ],
+    "skinnedWalkers": 2,
+    "sectorErrors": 0
+  },
+  "pair": {
+    "camera": [
+      -117.40015861074619,
+      188.82212105422764,
+      18.530723750072873,
+      -113.65556716918945,
+      182.90789794921875,
+      16.13072375007287
+    ],
+    "clock": 0.05,
+    "width": 1920,
+    "height": 1080,
+    "webgpu": true,
+    "actors": [
+      {
+        "visible": true,
+        "bones": 80,
+        "triangles": 7588
+      },
+      {
+        "visible": true,
+        "bones": 80,
+        "triangles": 9032
+      }
+    ],
+    "skinnedWalkers": 2,
+    "sectorErrors": 0
+  },
+  "commuter": {
+    "camera": [
+      -107.99037778253124,
+      186.4705938621416,
+      16.75528605536916,
+      -109.03804016113281,
+      185.80726623535156,
+      16.47678531041448
+    ],
+    "clock": 0.05,
+    "width": 1920,
+    "height": 1080,
+    "webgpu": true,
+    "actors": [
+      {
+        "visible": true,
+        "bones": 80,
+        "triangles": 7588
+      },
+      {
+        "visible": true,
+        "bones": 80,
+        "triangles": 9032
+      }
+    ],
+    "skinnedWalkers": 2,
+    "sectorErrors": 0
+  },
+  "street": {
+    "camera": [
+      -107.74097304436353,
+      187.8712712970207,
+      16.33072375007287,
+      -109.03804016113281,
+      185.80726623535156,
+      15.973341656073329
+    ],
+    "clock": 0.05,
+    "width": 1920,
+    "height": 1080,
+    "webgpu": true,
+    "actors": [
+      {
+        "visible": true,
+        "bones": 80,
+        "triangles": 7588
+      },
+      {
+        "visible": true,
+        "bones": 80,
+        "triangles": 9032
+      }
+    ],
+    "skinnedWalkers": 2,
+    "sectorErrors": 0
+  },
+  "profile": {
+    "camera": [
+      -107.84693233997226,
+      185.1411114797803,
+      16.723151354028236,
+      -109.03804016113281,
+      185.80726623535156,
+      16.433939041959913
+    ],
+    "clock": 0.05,
+    "width": 1920,
+    "height": 1080,
+    "webgpu": true,
+    "actors": [
+      {
+        "visible": true,
+        "bones": 80,
+        "triangles": 7588
+      },
+      {
+        "visible": true,
+        "bones": 80,
+        "triangles": 9032
+      }
+    ],
+    "skinnedWalkers": 2,
+    "sectorErrors": 0
+  }
+}

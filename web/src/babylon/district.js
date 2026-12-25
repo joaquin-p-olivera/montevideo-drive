@@ -15,7 +15,7 @@ import { vehicleShape } from './vehicles.js';
 import { coastalTerrain, coastBodies } from './terrain.js';
 import { beachAccess } from '../beach.js';
 import { buildParador, buildRamblaWall } from '../rambla.js';
-import { bedPaving, retail, retailPaving, shopLayers, towerBands } from './fronts.js';
+import { bedPaving, fitRiveraWalk, retail, retailPaving, shopLayers, towerBands } from './fronts.js';
 import { sedan } from './sedan.js';
 // CPU adapter for the current survey. No renderer is created here. Both
 // backends receive the same right-handed, metre-based triangle streams.
@@ -217,6 +217,7 @@ function cityLayers(city, ground, add, enhanced, pilot) {
 
     const src = kind === 'road_concrete' ? 'road' : kind;
     const pos = channel(a[src + '_pos'].slice(), 3);
+    if (pilot?.volume && kind === 'sidewalk') fitRiveraWalk(pos);
     let color;
     let index = a[kind + '_idx'];
     if (pilot && kind === 'roof' && city.moreAccess)
@@ -642,7 +643,7 @@ export async function district(enhanced = false, pilot = null) {
     pilot?.riveraTrial ? await riveraSky() : clouds(integral)
   );
   const groups = finish();
-  if (integral) await installDisplay(groups, pilot?.riveraTrial);
+  if (integral) await installDisplay(groups, pilot?.riveraTrial, pilot?.volume);
   if (city.tiles)
     for (const kind of ['roof', 'mark']) {
       if (!groups.some((g) => g.kind === kind)) groups.push({ kind, remoteOnly: true, indices: [] });

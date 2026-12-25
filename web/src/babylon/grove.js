@@ -297,7 +297,7 @@ function finish(source, scene, texture, near) {
 
 // Smooth each cluster against its ellipsoidal envelope. The prototypes
 // share local space in both LODs, so the transmitted tint does not pop.
-export function lightCrown({ positions, normals, colors }) {
+export function lightCrown({ positions, normals, colors }, layered = false) {
   for (let j = 0, i = 0; j < positions.length; j += 3, i += 4) {
     const x = positions[j],
       y = positions[j + 1],
@@ -309,9 +309,16 @@ export function lightCrown({ positions, normals, colors }) {
     colors[i] *= 0.67 + 0.71 * sky;
     colors[i + 1] *= 0.84 + 0.46 * sky;
     colors[i + 2] *= 1.23 - 0.38 * sky;
+    if (layered) {
+      const depth = Math.max(0, 1 - Math.hypot(x, y * 0.78, z));
+      const shade = 1 - 0.47 * depth * (1 - 0.55 * sky);
+      colors[i] *= shade * (0.79 + 0.27 * sky);
+      colors[i + 1] *= shade * (0.87 + 0.18 * sky);
+      colors[i + 2] *= 0.93 + 0.26 * (1 - sky);
+    }
   }
 }
-function batch(scene, source, texture, near, phase, study, block, district, street, trees) {
+function batch(scene, source, texture, near, phase, study, block, district, street, trees, volume) {
   // Both tree prototypes use the same boundary. Only change the local LOD
   // descriptor, keeping the source used for the lighting field intact.
   const lod = source.userData.instanceLOD;
@@ -323,7 +330,7 @@ function batch(scene, source, texture, near, phase, study, block, district, stre
   const leaves = source.name.endsWith('crowns');
   const palm = source.name === 'palm-crowns';
   const data = plantData(source, near, study, district, street);
-  if (block && leaves && !palm) lightCrown(data);
+  if (block && leaves && !palm) lightCrown(data, trees && volume);
   const mesh = new Mesh(source.name || 'palm-skirt', scene);
   data.applyToMesh(mesh, leaves && near);
   mesh.material = finish(source, scene, texture, near);
@@ -332,7 +339,8 @@ function batch(scene, source, texture, near, phase, study, block, district, stre
     mesh.material.alphaCutOff *= 0.9;
   }
   if (trees && leaves) {
-    new LeafLight(mesh.material, scene.getLightByName('sun'));
+    new LeafLight(mesh.material, scene.getLightByName('sun'), volume);
+    if (volume && !palm) mesh.material.alphaCutOff *= 0.86;
     mesh.material.albedoColor.multiplyInPlace(new Color3(0.86, 0.94, 1.09));
     mesh.material.metallicF0Factor = 0.28;
   }
@@ -428,7 +436,8 @@ export function grove(scene, pilot, texture) {
         pilot.riveraBlock,
         pilot.districtStudy,
         pilot.streetStudy,
-        pilot.film?.trees
+        pilot.film?.trees,
+        pilot.volume
       )
     );
   for (const src of pilot.instances) {
@@ -453,9 +462,10 @@ export function grove(scene, pilot, texture) {
 // Approximate light passing through thin leaves. The vertex colour carries
 // the inner crown attenuation and the solar term falls to zero at night.
 class LeafLight extends CityMaterial {
-  constructor(material, sun) {
+  constructor(material, sun, volume) {
     super(material, 'Leaf transmission', 184, {}, true, true);
     this.sun = sun;
+    this.volume = volume;
   }
   getClassName() {
     return 'BuceoLeafLight';
@@ -477,6 +487,15 @@ class LeafLight extends CityMaterial {
         let thin: f32 =smoothstep(-.35,.55,dot(normalW,beam.xyz));
         let energy: f32 =beam.w*(.043+.175*through)*thin;
         finalDiffuse+=surfaceAlbedo*vec3f(1.36,1.,.48)*energy;
+        ${
+          this.volume
+            ? `
+        // Wrap skylight onto the underside of the sprays without lifting night blacks.
+        let leafWrap: f32 =smoothstep(-.86,.41,normalW.y)*(1.-smoothstep(.1,.83,-dot(normalW,beam.xyz)));
+        finalDiffuse+=surfaceAlbedo*vec3f(.064,.093,.081)*leafWrap*min(beam.w,2.);
+        `
+            : ''
+        }
       }`,
     };
   }

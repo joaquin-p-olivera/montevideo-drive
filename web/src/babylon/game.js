@@ -25,13 +25,14 @@ const effects = {
 };
 const time = (h) => [Math.floor(h), Math.round(h * 60) % 60].map((v) => String(v).padStart(2, '0')).join(':');
 
-export async function startGame(webgl = false) {
+export async function startGame(webgl = false, loadCivilian = null) {
   const params = new URLSearchParams(location.search);
   const test = params.has('test');
   const { settings, session } = gameSession(params);
   settings.webgl = webgl;
   settings.film = filmProfile(params);
   settings.volume = params.get('rivera') === 'volume';
+  settings.loadCivilian = loadCivilian;
   settings.streetStudy = !!settings.film || params.get('rivera') === 'street';
   settings.districtStudy =
     settings.streetStudy || params.get('rivera') === 'district' || (test && params.get('pair') === 'street');
@@ -101,8 +102,14 @@ export async function startGame(webgl = false) {
       )
     );
   }
+  let inspection = 0;
+  function inspect(mode) {
+    return sim.castCameras[Math.floor((mode - 1) / 2)]?.(mode % 2 ? 1 : 2);
+  }
   function present() {
-    engine.setPose(explore.pose());
+    const camera = inspection && inspect(inspection);
+    if (!camera) inspection = 0;
+    engine.setPose(camera || explore.pose());
     engine.draw();
   }
   function schedule() {
@@ -137,8 +144,11 @@ export async function startGame(webgl = false) {
           ? 'Dron'
           : Math.round(Math.abs(p.speed) * 3.6) + ' km/h';
     el('camera').textContent = p.mode === 'drone' ? 'Volver · C' : 'Dron · C';
+    const review = sim.castCameras.length > 0 && p.mode === 'walk' && !nav.active;
     el('hint').textContent =
+      (inspection && (inspection % 2 ? 'J · Primer plano' : 'J · Siguiente vista')) ||
       p.message ||
+      (review && sim.castCameras.some((camera) => camera(1)) && 'J · Ver peatón   ·   F · Subir al auto') ||
       (p.edge
         ? 'Límite de Buceo'
         : nav.active
@@ -204,6 +214,7 @@ export async function startGame(webgl = false) {
   }
   function reset() {
     if (nav.active) return;
+    inspection = 0;
     sim.reset(session.level, session.population);
     nav.reset();
     hud();
@@ -224,6 +235,7 @@ export async function startGame(webgl = false) {
   function toggle(code) {
     if (nav.active) return;
     keys.clear();
+    inspection = 0;
     if (explore.toggle(code)) {
       if (code === 'KeyF') sound?.door(explore.state().mode === 'drive');
       sim.step(0, keys);
@@ -311,11 +323,20 @@ export async function startGame(webgl = false) {
   };
   addEventListener('keydown', (e) => {
     if (!playing || menu.open || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code !== 'KeyJ' && e.code !== 'KeyV') inspection = 0;
     if (nav.key(e)) {
       keys.clear();
       return;
     }
     if (e.target.matches('input,select') || e.repeat) return;
+    if (e.code === 'KeyJ' && sim.castCameras.length > 0 && explore.state().mode === 'walk' && !nav.active) {
+      keys.clear();
+      do {
+        inspection = (inspection + 1) % (1 + 2 * sim.castCameras.length);
+      } while (inspection && !inspect(inspection));
+      hud();
+      return;
+    }
     if (e.code === 'Escape' || e.code === 'KeyP') {
       e.preventDefault();
       pauseMenu();
@@ -388,6 +409,7 @@ export async function startGame(webgl = false) {
       view: sim.view,
       stats: sim.stats,
       observer: explore.state,
+      portraits: sim.portraitCameras,
       async keyframe(dt) {
         if (!paused()) advance(dt);
         present();
