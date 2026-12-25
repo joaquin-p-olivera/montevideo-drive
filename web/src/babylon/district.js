@@ -543,6 +543,7 @@ export async function district(enhanced = false, pilot = null) {
           pilot.aggregatePhoto = await aggregatePixels();
         } catch (error) {
           console.warn('Using the district render finish', error);
+          pilot.missingMasonry = true;
         }
       }
     }

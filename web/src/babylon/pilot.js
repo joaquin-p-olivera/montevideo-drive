@@ -62,7 +62,7 @@ export async function buceo(canvas, settings) {
     ...pilot.view.stats(),
     ...pilot.rig.stats(),
     ...pilot.actors.stats(),
-    ...(pilot.missingPavement ? { districtReady: false } : {}),
+    ...(pilot.missingPavement || pilot.missingMasonry ? { districtReady: false } : {}),
     facades: pilot.facades,
   });
   const reset = (load = level, counts) => {
