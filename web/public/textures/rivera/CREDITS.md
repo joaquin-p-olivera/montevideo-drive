@@ -27,3 +27,22 @@ credited in [the texture register](../CREDITS.md). Rebuild with
 `python tools/babylon/rivera_minerals.py` from the web directory with NumPy,
 SciPy and Pillow installed. Red stores relative tone. Green and blue store
 signed slopes around 0.5. The relief is inferred from the scans.
+
+## Architectural glazing
+
+[Rivera photograph by sirgabouy on Mapillary](https://www.mapillary.com/app/?pKey=1632134304603562),
+21 March 2026. The perspective-corrected upper guard panel in
+`diamantis-rail.jpg` and its repetitions are adapted under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+Run `sh tools/babylon/diamantis-rail.sh path/to/1632134304603562.jpg` from web.
+The 64 × 16 sample supplies only broad changes in the color of the glass.
+Mullions, specular highlights and shadows are rendered separately.
+The Verdi window from the credit above is reused as an illustrative
+room backing under the same license. It does not depict the interiors
+of the Rivera house or Diamantis. Neither photograph is embedded in the GLB.
+
+The procedural meshes and diffuse light atlas in `models/buceo/rivera/frontages*`
+are original to this project. Geometry references include municipal wall
+725 and [the October street view of the pediment](https://www.mapillary.com/app/?pKey=1413783827577848).
+The material set also uses the CC0 concrete, brick and clay plaster
+scans listed in [the texture register](../CREDITS.md).
