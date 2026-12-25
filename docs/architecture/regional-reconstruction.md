@@ -763,5 +763,68 @@ See the [source review rules](regional-photo-sources.md) before reuse.
 Rebuild the screen locally from the extracted input survey and catalog.
 
 ```sh
-python pipeline/regional_playable_sources.py --seed data/seed --out data/sources
+python pipeline/regional_playable_sources.py --seed data/seed --out data/sources --verify-commons
 ```
+
+The optional `--verify-commons` step requests fresh metadata in groups of
+up to 50 distinct page IDs. It rechecks JPEG format and license label,
+requires a true-north bearing, positive 35 mm equivalent focal length and
+GPS coordinates near the sector, and projects the center ray over 45 m.
+A ray intersecting the sector earns a calibration review, even if it starts
+inside the square. This is a coarse sector filter. It cannot establish a
+specific wall match, image date suitability or unobstructed visibility.
+
+[Explore the input sector screen](street-source-screen.geojson) and
+[inspect shortlisted page IDs](street-source-screen.json). The 262 input
+sectors returned 2,515 distinct Commons JPEG references across 186 sectors.
+Thirty Commons pages reached the result cap. Of 216 references with both
+metadata hints, 124 passed the extra screen in at least one of 44 sectors.
+Two Panoramax probes required a further retry after the automated run.
+All 262 eventually responded with zero matching points. This snapshot
+stores derived flags, identifiers and license hints only.
+
+| Map color | Sector status | Count |
+| --- | --- | ---: |
+| Green | Check calibration and rights | 44 |
+| Orange | Check direction, pose or rights | 20 |
+| Blue | Labeled references without a heading tag | 110 |
+| Amber | Only unrecognized license labels | 12 |
+| Gray | No catalog matches | 76 |
+
+#### First recovery results
+
+[The first recovery](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51839349591)
+completed 44 batches and 349 targeted sectors without failures. Replay
+this campaign with the same integration, `pilot_sector=all`,
+`photo_limit=0` and `seed_run=recovered`. Locally, pass
+`pipeline/reference/street-recovery.json.gz` to `--survey`. This sealed
+archive stores image IDs and derived evidence from Mapillary contributors
+under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+Use the archive procedure above to recreate it from the extracted survey.
+
+| Metric | #349 | First recovery |
+| --- | ---: | ---: |
+| Images analyzed this pass | 1,257 | 1,233 |
+| New measurements this pass | 171 | 177 |
+| Unresolved inventory frontiers | 87 | 22 |
+| Delivered walls | 10,548 | 10,725 |
+| Buildings in packets | 6,128 | 6,219 |
+| Sectors with packets | 313 | 316 |
+| Unmeasured visible walls | 37,278 | 37,101 |
+| Peak uncompressed packet size, bytes | 335,689 | 335,689 |
+
+The allocation ranged from 2 to 7 images per sector and used 1,233 of
+1,396 available slots. Of 11,786 previously deferred walls, 159 were
+measured, 9,898 were deferred again, 627 lacked a new pair and 1,102
+lacked enough consistent samples. The other 18 additions came from
+outside that queue. Ten additions had higher confidence and 167 were
+limited. All 10,548 older wall records matched in the game decoder.
+The public sample gained two records and now includes 298 walls.
+
+Of 303 limited observations, 40 had a qualifying baseline triple.
+Seven of these lacked enough normalized samples. Normalization produced
+zero extra confirmations. The sole baseline confirmation in `x-12_y3`
+failed the normalized tint check. It remains a baseline receipt with
+limited confidence. Treat this disagreement as a review case. The
+per-pass counts compare different targets and photos, so they do not
+establish an accuracy gain.

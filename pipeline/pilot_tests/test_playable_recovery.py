@@ -156,3 +156,29 @@ class RecoveryTests(TestCase):
         self.assertEqual(result[self.sector]["deferred"], ["a"])
         entry["stats"]["search"]["partialScope"] = False
         self.assertFalse(recovery.schedule(None, prior, targets, self.history, 4)[self.sector]["deferred"])
+
+    def test_true_north_sector_screen_and_unavailable_metadata(self):
+        from regional_playable_sources import INVERSE, direction, tile_bounds, verify_commons
+
+        west, south, east, north = tile_bounds(0, 0)
+        lon, lat = INVERSE.transform(west-20, (south+north)/2)
+        tags = dict(GPSLongitude=lon, GPSLatitude=lat, GPSImgDirection="180/2",
+                    GPSImgDirectionRef="T", FocalLengthIn35mmFilm=28)
+        image = dict(mime="image/jpeg", extmetadata=dict(LicenseShortName={"value": "CC BY 4.0"}))
+
+        def check(**changes):
+            image["metadata"] = [dict(name=k, value=v) for k, v in dict(tags, **changes).items()]
+            return direction(image, "CC-BY-4.0", self.sector)
+
+        self.assertEqual(check(), "checkCalibration")
+        self.assertEqual(check(GPSImgDirection=270), "outsideCenterRay")
+        self.assertEqual(check(GPSImgDirectionRef="M"), "unknownHeading")
+        self.assertEqual(check(GPSImgDirection="1/0"), "unknownHeading")
+        self.assertEqual(check(GPSLatitude=0), "positionMismatch")
+        self.assertEqual(check(FocalLengthIn35mmFilm=0), "unknownFocalLength")
+        self.assertEqual(direction(image, "CC0-1.0", self.sector), "reviewLicenseOrFormat")
+        item = dict(provider="commons", id="42", licenseLabel="CC-BY-4.0")
+        with patch.object(catalogs.sources, "fetch", side_effect=TimeoutError()) as fetch:
+            verify_commons({self.sector: dict(candidates=[item]), "x1_y0": dict(candidates=[dict(item)])})
+            self.assertEqual(fetch.call_args.kwargs["pageids"], "42")
+            self.assertEqual(item["geometry"], "unavailable")
