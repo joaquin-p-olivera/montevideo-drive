@@ -55,7 +55,7 @@ export async function stonePixels() {
 
 // The opposite view looks up Verdi towards Solano. Fit the café return
 // to the measured chord, stopping before the separate service door.
-export function verdiReturns(city, ground, add) {
+export function verdiReturns(city, ground, add, fittedReturn = false) {
   const { rows } = matchedElevations(city);
   const base = city.buildings[977]?.[0];
   let count = 0;
@@ -97,8 +97,11 @@ export function verdiReturns(city, ground, add) {
   }
   if (rows.some(([id]) => id === 1208)) {
     // Painted blade in the forecourt, clear of the walking strip.
-    const x = -50.58,
-      y = 95.49,
+    // The fitted return straightens the stepped shell across the old blade.
+    // Advance along its normal only when that return is actually present.
+    const offset = fittedReturn ? 1.28 : 0;
+    const x = -50.58 - 0.536 * offset,
+      y = 95.49 + 0.845 * offset,
       h = ground.heightAt(x, y);
     const point = (u, z, d) => [x - 0.536 * u + 0.845 * d, y + 0.845 * u + 0.536 * d, h + z];
     for (const side of [-1, 1]) {

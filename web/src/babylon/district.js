@@ -1,9 +1,11 @@
 import { pereyraIsland } from './pereyra-island.js';
 import { parkPaving, pereyraTiles } from './park-paving.js';
 import { installDisplay } from './facade-atlas.js';
+import { canopyAccess, surveyPavement } from './street-surface.js';
 import { streetMask } from './exposure.js';
 import { parcelColors } from './yards.js';
 import { verdiBand, stonePixels, verdiReturns } from './verdi-material.js';
+import { aggregatePixels } from './street-masonry.js';
 import { panelUV, shelterTint } from './survey-finish.js';
 import { promenade } from './promenade.js';
 import { loadCore } from './sectors.js';
@@ -504,7 +506,15 @@ export async function district(enhanced = false, pilot = null) {
   ]);
   const ground = new Ground(city);
   ground.roadAt = roadSampler(city.arrays);
-  const details = solanoDetails(city, ground, undefined, undefined, pilot?.frontage, pilot?.riveraBlock);
+  const details = solanoDetails(
+    city,
+    ground,
+    undefined,
+    undefined,
+    pilot?.frontage,
+    pilot?.riveraBlock,
+    pilot?.streetStudy
+  );
   flattenSetbacks(city, ground);
   gradeVerge(details, ground);
   const integral = !!pilot?.integral;
@@ -522,12 +532,29 @@ export async function district(enhanced = false, pilot = null) {
     city.coastBodies = coastBodies(coast);
     pilot.palms = riveraPalms(details, ground, props.palms);
     const surveyed = await mappedFronts(city, ground, details, props, add);
-    pilot.facades = pilot.neighborhood(city, ground, details, add, Infinity, true);
+    pilot.facades = pilot.neighborhood(
+      city,
+      ground,
+      details,
+      add,
+      Infinity,
+      true,
+      pilot.streetStudy,
+      pilot.volume
+    );
     Object.assign(pilot.facades, surveyed);
     if (pilot.districtStudy) {
       pilot.facades.verdiBand = verdiBand(city, add);
-      pilot.facades.verdiReturns = verdiReturns(city, ground, add);
+      pilot.facades.verdiReturns = verdiReturns(city, ground, add, pilot.facades.bocattiReturn);
       pilot.stonePhoto = await stonePixels();
+      if (pilot.streetStudy) {
+        try {
+          pilot.aggregatePhoto = await aggregatePixels();
+        } catch (error) {
+          console.warn('Using the district render finish', error);
+          pilot.missingMasonry = true;
+        }
+      }
     }
   } else if (pilot) pilot.facades = pilot.neighborhood(city, ground, details, add, 280);
   if (integral) await parcelColors(ground, pilot);
@@ -544,12 +571,8 @@ export async function district(enhanced = false, pilot = null) {
   }
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
-  const trees = treeInstances(
-    pruneTrees(props.trees, signals.items),
-    props.species,
-    { ...tree, terminal: true },
-    'summer'
-  );
+  const stands = pruneTrees(props.trees, signals.items);
+  const trees = treeInstances(stands, props.species, { ...tree, terminal: true }, 'summer');
   const buildings = integral ? buildingLayers(city, ground, details) : null;
   if (buildings) Object.assign(pilot.facades, buildings.stats);
   const context = enhanced
@@ -564,14 +587,25 @@ export async function district(enhanced = false, pilot = null) {
   const parts = [
     ...details,
     ...signals.meshes,
-    ...buildLamps(props.lamps, ground).meshes,
+    ...buildLamps(props.lamps, ground, pilot?.streetStudy).meshes,
     ...(streets?.parts ?? buildFurniture(props.furniture)),
     ...trees,
     ...context,
   ];
   if (pilot) {
     Object.assign(pilot, { city, ground, props, signals, instances: [] });
-    if (integral) pilot.streetMask = streetMask(city, ground, props, parts);
+    if (integral) {
+      pilot.streetMask = streetMask(city, ground, props, parts);
+      if (pilot.streetStudy) {
+        try {
+          canopyAccess(pilot.streetMask, city.size, stands);
+          await surveyPavement(pilot.streetMask);
+        } catch (error) {
+          console.warn('Using the district pavement mask', error);
+          pilot.missingPavement = true;
+        }
+      }
+    }
     if (integral) {
       pilot.instances.push(pilot.grass.mesh);
       if (city.hedgeSprays) pilot.instances.push(city.hedgeSprays);

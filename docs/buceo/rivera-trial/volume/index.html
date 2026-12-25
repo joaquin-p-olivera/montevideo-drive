@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="es-UY">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buceo · Film y Volume · PR 330</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10181d;color:#f7f8f9;font:16px/1.4 system-ui,sans-serif}
+main{width:min(96vw,max(740px,calc((100svh - 228px)*16/9)));margin:18px auto}
+header,nav,section{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+h1{font-size:21px;font-weight:640;margin:0}
+small,footer{color:#a9bdc7;font-size:13px}
+select,button{border:1px solid #465c68;padding:9px 13px;border-radius:6px;background:#1b2c35;color:#f5f8fa;font:inherit;cursor:pointer}
+button:hover,button:focus-visible{background:#365364}
+figure{margin:14px 0;position:relative;aspect-ratio:16/9;cursor:ew-resize;touch-action:none;overflow:hidden;background:#1b2c35}
+.layer{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+img{position:absolute;left:var(--x,0);top:var(--y,0);width:var(--size,100%);height:var(--size,100%)}
+[hidden]{display:none!important}
+video{width:100%;aspect-ratio:16/9;display:block;background:#0e171b;margin:14px 0}
+#controls{margin-top:14px}
+button[aria-pressed=true]{background:#94f3d7;color:#10202a}
+#videos{margin-top:12px}
+#left-layer{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+figure:after{content:'';position:absolute;top:0;bottom:0;left:var(--cut);width:2px;background:#94f3d7}
+b{position:absolute;top:12px;left:12px;padding:5px 10px;border-radius:4px;background:#0b1b23e8;font-size:13px}
+#right{left:auto;right:12px;color:#94f3d7}
+input{flex:1;min-width:64px;accent-color:#94f3d7;cursor:ew-resize}
+p{margin:.65em 0}
+a{color:#93dacf}
+@media(max-width:540px){h1{font-size:17px}select{width:100%}button{font-size:14px;padding:8px}nav{gap:5px}}
+</style>
+<main>
+<header><div><h1>Montevideo Drive · Buceo</h1><small>Film y Volume · PR 330 · 1920 × 1080 · WebGPU Ultra</small></div>
+<button type="button" id="toggle" aria-controls="videos">Ver videos · 720p</button></header>
+<div id="photos">
+<section id="controls"><select aria-label="Escena">
+<option value="portrait">01 · Personaje frente al cruce</option>
+<option value="walk">02 · Cámara a pie</option>
+<option value="intersection">03 · Peatones y comercios</option>
+<option value="shop">04 · Vidrieras de Ta-Ta</option>
+<option value="verdi">05 · Verdi</option>
+<option value="gallery">06 · Galerías de Juana Pereyra</option>
+<option value="roof">07 · Azoteas desde el dron</option>
+</select><button id="zoom" aria-pressed="false">Ampliar detalle</button></section>
+<figure style="--cut:50%">
+<div class="layer"><img alt="Perfil Volume" id="after" draggable="false"></div>
+<div class="layer" id="left-layer"><img alt="Perfil Film" id="before" draggable="false"></div>
+<b id="left">Film</b><b id="right">Volume</b>
+</figure>
+<nav><button data-cut="100">Antes</button><input aria-label="Porcentaje de la captura anterior" type="range" value="50"><button data-cut="50">Mitad</button><button data-cut="0">Después</button></nav>
+<section><p id="detail"></p><a id="original" download>Descargar el antes</a><a id="full" target="_blank" rel="noopener" download>Descargar el después</a></section>
+</div>
+<div id="videos" hidden>
+<section><select id="clip" aria-label="Video">
+<option value="pose">01 · Personaje en estudio</option>
+<option value="split">02 · A pie en Rivera · Comparación</option>
+<option value="before">03 · A pie en Rivera · Film</option>
+<option value="after">04 · A pie en Rivera · Volume</option>
+</select><a id="download" download>Descargar video</a></section>
+<video controls loop playsinline muted aria-label="Comparativa de movimiento"></video>
+<p id="notes"></p>
+</div>
+<footer><p>Arrastrá la línea o usá el control. Ambos lados usan la misma cámara, hora y carga de tránsito. A la izquierda se ve Film y a la derecha Volume. Las piezas arquitectónicas nuevas son aproximaciones sobre el relevamiento municipal.</p>
+<small>© Intendencia de Montevideo · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap y colaboradores</a> (ODbL) · Vidriera adaptada y reutilizada de <a href="https://www.mapillary.com/app/?pKey=1632134304603562">sirgabouy / Mapillary</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · Auto adaptado de <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Eric Chadwick / Darmstadt Graphics Group GmbH</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Texturas CC0 de Poly Haven · Cielo derivado de Blouberg Sunrise 2, Poly Haven, CC0 · <a href="https://www.mapillary.com/app/?pKey=948623405680440">Mapillary, 2016</a> y <a href="https://www.mapillary.com/app/?pKey=815500779350938">2019</a>, recortes de fachadas y materiales de Verdi (CC BY-SA 4.0) · Modelos adaptados de <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan">Cesium Man</a> y <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMilkTruck">Cesium Milk Truck</a> © Cesium, 2017 (CC BY 4.0) · Rostros y manos adaptados de MakeHuman (CC0)</small></footer></main>
+<script>
+const pick = document.querySelector('select');
+const range = document.querySelector('input');
+const frame = document.querySelector('figure');
+const asset = (side, key) => side + '/' + key + '.jpg';
+const tips = [
+  'Contraluz · Compará la mandíbula, los hombros y la unión de las mangas.',
+  'Tercera persona · Esta es la escala de la figura al bajar del auto.',
+  'Rivera y Solano López · Mirá al peatón de la izquierda y la entrada de los comercios.',
+  'Rivera · Seguí el borde de los marcos y la profundidad entre la vidriera y los estantes.',
+  'Verdi · Revisá las lamas, los rieles y las rejas al ras de la fachada.',
+  'Juana Pereyra · Mirá de costado los extremos de los balcones y la cara inferior de las losas.',
+  'Vista aérea · Seguí la pendiente de los muros de ladrillo sobre la galería.'
+];
+const zoom = document.querySelector('#zoom');
+const focus = {
+  portrait: [.5,.36,2.15], walk: [.40,.68,3], intersection: [.23,.65,3],
+  shop: [.75,.62,2], verdi: [.36,.39,2.1], gallery: [.43,.39,2.5], roof: [.51,.34,1.8]
+};
+function detail() {
+  const [x,y,scale] = focus[pick.value];
+  const z = zoom.getAttribute('aria-pressed') === 'true' ? scale : 1;
+  const offset = center => Math.min(0,Math.max(1-z,.5-center*z)) * 100 + '%';
+  frame.style.setProperty('--size', z*100 + '%');
+  frame.style.setProperty('--x', offset(x));
+  frame.style.setProperty('--y', offset(y));
+  zoom.textContent = z===1 ? 'Ampliar detalle' : 'Encuadre completo';
+}
+zoom.onclick = () => {
+  zoom.setAttribute('aria-pressed', zoom.getAttribute('aria-pressed')==='false');
+  detail();
+};
+const toggle = document.querySelector('#toggle');
+const videos = document.querySelector('#videos');
+const player = document.querySelector('video');
+const clip = document.querySelector('#clip');
+const movie = key => key + '.mp4';
+function loadMovie() {
+  const url = movie(clip.value);
+  const link = document.querySelector('#download');
+  player.src = link.href = url;
+  link.download = 'Buceo-' + clip.value + '.mp4';
+  document.querySelector('#notes').textContent = clip.value==='pose'
+    ? 'La misma pose a ambos lados. Cámara de estudio, 144 fotogramas a 24 por segundo.'
+    : 'Cámara del juego. Son 18 muestras de la caminata y la carrera en bucle. La reproducción no mide los FPS de tu equipo.';
+}
+toggle.onclick = () => {
+  videos.hidden = !videos.hidden;
+  document.querySelector('#photos').hidden = !videos.hidden;
+  toggle.textContent = videos.hidden ? 'Ver videos · 720p' : 'Ver fotos · 1080p';
+  if (videos.hidden) player.pause();
+  else if (!player.src) loadMovie();
+};
+clip.onchange = loadMovie;
+function loadScene() {
+  detail();
+  const original = document.querySelector('#original');
+  original.href = asset('before',pick.value);
+  original.download = 'Film-' + pick.value + '.jpg';
+  for (const side of ['before', 'after']) document.getElementById(side).src = asset(side, pick.value);
+  document.querySelector('#detail').textContent = tips[pick.selectedIndex];
+  const full = document.querySelector('#full');
+  full.href = asset('after', pick.value);
+  full.download = 'Buceo-' + pick.value + '.jpg';
+}
+function split(value) {
+  range.value = value;
+  frame.style.setProperty('--cut', range.value + '%');
+  document.querySelector('#left').hidden = Number(range.value) < 18;
+  document.querySelector('#right').hidden = Number(range.value) > 82;
+}
+function drag(event) {
+  const rect = frame.getBoundingClientRect();
+  split(100 * (event.clientX - rect.left) / rect.width);
+}
+frame.onpointerdown = event => {
+  frame.setPointerCapture(event.pointerId);
+  drag(event);
+};
+frame.onpointermove = event => {
+  if (frame.hasPointerCapture(event.pointerId)) drag(event);
+};
+range.oninput = () => split(range.value);
+for (const button of document.querySelectorAll('[data-cut]')) button.onclick = () => split(button.dataset.cut);
+pick.onchange = loadScene;
+loadScene();
+</script>
+</html>

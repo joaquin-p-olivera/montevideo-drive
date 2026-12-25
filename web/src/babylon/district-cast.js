@@ -1,3 +1,4 @@
+import { nearWalkers } from './people.js';
 import { Mesh, PBRMaterial, VertexData, VertexBuffer } from '@babylonjs/core';
 import { channel } from './surface-data.js';
 import { assetBytes, assetStreams } from './asset-streams.js';
@@ -113,7 +114,7 @@ function walker(scene, cycle, material) {
   };
 }
 
-export async function districtCast(scene, loaded) {
+export async function districtCast(scene, loaded, wardrobe) {
   const [fleet, animation] = await Promise.all(
     ['district.glb', 'walk.bin'].map((file) => assetBytes('./models/buceo/' + file + '.gz', true))
   );
@@ -125,6 +126,8 @@ export async function districtCast(scene, loaded) {
   material.backFaceCulling = false;
   const pool = Array.from({ length: 4 }, () => walker(scene, cycle, material));
   const replaced = new Set();
+  const detail = wardrobe && nearWalkers(scene, wardrobe);
+  let skinned = 0;
   function update(people, eye, time, level) {
     replaced.clear();
     const candidates = [],
@@ -133,19 +136,20 @@ export async function districtCast(scene, loaded) {
       const id = people._packed[i],
         p = people.people[id];
       const d = (eye.x - a[i * 16 + 12]) ** 2 + (eye.y + a[i * 16 + 14]) ** 2 + (eye.z - a[i * 16 + 13]) ** 2;
-      if (d > (level === 2 ? 22 : 14) ** 2 || p.pause > 0) continue;
+      if (d > (level === 2 ? 22 : 14) ** 2) continue;
       // A stationary walker at a crossing keeps the existing idle pose.
       const feet = people.feet.instanceMatrix.array;
-      if (
-        Math.abs(feet[32 * i + 13] - feet[32 * i + 29]) < 0.000001 &&
-        Math.hypot(feet[32 * i + 12] - feet[32 * i + 28], feet[32 * i + 14] - feet[32 * i + 30]) < 0.24
-      )
-        continue;
-      candidates.push({ i, id, d });
+      const idle =
+        p.pause > 0 ||
+        (Math.abs(feet[32 * i + 13] - feet[32 * i + 29]) < 0.000001 &&
+          Math.hypot(feet[32 * i + 12] - feet[32 * i + 28], feet[32 * i + 14] - feet[32 * i + 30]) < 0.24);
+      if (!idle || detail) candidates.push({ i, id, d, idle });
     }
     candidates.sort((a, b) => a.d - b.d);
+    skinned = detail?.(candidates, people, time, level, replaced) ?? 0;
+    const walking = detail ? candidates.filter((c) => !c.idle && !replaced.has(c.i)) : candidates;
     pool.forEach((pose, k) => {
-      const target = k < (level === 2 ? 4 : 2) && candidates[k];
+      const target = k + skinned < (level === 2 ? 4 : 2) && walking[k];
       if (!target) {
         pose(people);
         return;
@@ -154,5 +158,11 @@ export async function districtCast(scene, loaded) {
       pose(people, target.i, target.id, time);
     });
   }
-  return { replaced, update };
+  return {
+    replaced,
+    update,
+    get skinned() {
+      return skinned;
+    },
+  };
 }

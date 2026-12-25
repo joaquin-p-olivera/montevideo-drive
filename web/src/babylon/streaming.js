@@ -78,6 +78,7 @@ export function streaming(scene, sources, shadow, mirror) {
     (m) => !skipReflection.has(m.name) && !m.name.startsWith('npc-lamp') && !m.name.startsWith('hub')
   );
   const shadowMap = shadow.getShadowMap();
+  const casterRadius = shadow.getLight?.().shadowFrustumSize > 63 ? 70 : 52;
   const dynamicCasters = shadowMap.renderList.slice();
   let activeTiles = 0,
     residentTiles = 0,
@@ -164,7 +165,7 @@ export function streaming(scene, sources, shadow, mirror) {
         backdropTiles++;
         continue;
       }
-      if (d2 < 52 ** 2 && !skipShadow.has(g.kind)) casters.push(tile.mesh);
+      if (d2 < casterRadius ** 2 && !skipShadow.has(g.kind)) casters.push(tile.mesh);
       if (d2 < mirrorRange ** 2 && !skipReflection.has(g.kind)) reflect.push(tile.mesh);
     }
     shadowMap.renderList = casters;

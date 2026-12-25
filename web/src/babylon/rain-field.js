@@ -41,7 +41,7 @@ export function rainField(size = 512, threshold = 0.46) {
 // 12 m repeat in the municipal metre grid, shared by concrete and asphalt.
 // Local relief changes how the film breaks up around exposed aggregate.
 // The authored fracture mask is a representative detail, not a damage survey.
-export function pavementField(size, roughness, fractures) {
+export function pavementField(size, roughness, fractures, pooled = false) {
   const wet = rainField(size, 0.505);
   const deposits = new Uint8Array(size * size);
   for (let i = 0; i < deposits.length; i++) deposits[i] = wet[4 * i + 2];
@@ -65,9 +65,9 @@ export function pavementField(size, roughness, fractures) {
     // A thin continuous sheen connects deeper puddles. Compress the
     // high-frequency roughness response so aggregate cannot cut holes
     // in the reflection. Leave the dry channels entirely unchanged.
-    const filmDepth = water + 0.44 * water * (1 - water);
-    wet[i + 1] = (149 + 24 * grit) * (1 - filmDepth) + 24 * filmDepth;
-    wet[i + 2] = 9 + filmDepth * 51;
+    const filmDepth = pooled ? water ** 2 : water + 0.44 * water * (1 - water);
+    wet[i + 1] = ((pooled ? 192 : 149) + 24 * grit) * (1 - filmDepth) + 24 * filmDepth;
+    wet[i + 2] = pooled ? 3 + filmDepth * 57 : 9 + filmDepth * 51;
     const wear = (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
     const tone = Math.min(255, 244 - 111 * crack - 49 * grit - 25 * wear - 12 * water);
     // Store the linear attenuation in the otherwise unused ORM alpha.

@@ -33,6 +33,18 @@ test('photographic inserts require their measured chords and leave surveyed door
   assert.equal(verdiBand(city, add), 1);
   assert.equal(verdiReturns(city, ground, add), 3);
   assert.equal(kinds.filter((k) => k === 'verdi-glass').length, 2);
+  let blades = 0;
+  function checkClearance(kind, g) {
+    if (kind !== 'verdi-blade') return;
+    blades++;
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const normal = -0.536 * (p.getX(i) + 70.85) + 0.845 * (-p.getZ(i) - 82.95);
+      assert.ok(normal > 0.49 && normal < 1.6);
+    }
+  }
+  verdiReturns(city, ground, checkClearance, true);
+  assert.equal(blades, 2);
   city.accessMask = () => true;
   assert.equal(verdiReturns(city, ground, add), 1);
   city.arrays.wall_bld.fill(0);

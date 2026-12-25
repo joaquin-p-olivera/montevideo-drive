@@ -1,3 +1,5 @@
+import { CityMaterial } from './city-material.js';
+import { lowerCrown, rootCollar } from './street-grove.js';
 import { Color3, Mesh, PBRMaterial, VertexData } from '@babylonjs/core';
 import { Vector3 } from '@babylonjs/core';
 import { palmInstances } from '../palm-instances.js';
@@ -5,7 +7,7 @@ import { palmInstances } from '../palm-instances.js';
 // Extend the low bifurcations in props.trunkGeometry to the outer sprays:
 // one shared tapered mesh for the entire set of near stems. Positions are
 // in the trunk's anisotropic space (typical scale 2.2 x 10 x 2.2 m).
-function shoots(data, district) {
+function shoots(data, district, street) {
   const point = (a, r, h) => new Vector3(Math.cos(a) * r, h, Math.sin(a) * r);
   function twig(start, end, r) {
     const dir = end.subtract(start).normalize();
@@ -25,6 +27,7 @@ function shoots(data, district) {
       if (i < 4) data.indices.push(j, j + 2, j + 1, j + 1, j + 2, j + 3);
     }
   }
+  if (street) rootCollar(data);
   for (let arm = 0; arm < 5; arm++) {
     const a = arm * 2.4;
     for (const side of [-1, 1]) {
@@ -177,7 +180,7 @@ function palmLod(data) {
   }
 }
 
-export function plantData(source, near, study = false, district = false) {
+export function plantData(source, near, study = false, district = false, street = false) {
   const geo = source.geometry;
   const { position, normal, uv, color, spray } = geo.attributes;
   const data = new VertexData();
@@ -192,8 +195,11 @@ export function plantData(source, near, study = false, district = false) {
     data.colors = [];
     for (let i = 0; i < position.count; i++) data.colors.push(color.getX(i), color.getY(i), color.getZ(i), 1);
   }
-  if (source.name === 'tree-trunks' && near) shoots(data, district);
-  if (spray) foliage(data, spray, near, study, district);
+  if (source.name === 'tree-trunks' && near) shoots(data, district, street);
+  if (spray) {
+    foliage(data, spray, near, study, district);
+    if (street) lowerCrown(data, near);
+  }
   for (const field of ['positions', 'normals', 'uvs', 'colors']) {
     if (data[field]) data[field] = Float32Array.from(data[field]);
   }
@@ -300,7 +306,7 @@ export function lightCrown({ positions, normals, colors }) {
     colors[i + 2] *= 1.23 - 0.38 * sky;
   }
 }
-function batch(scene, source, texture, near, phase, study, block, district) {
+function batch(scene, source, texture, near, phase, study, block, district, street, trees) {
   // Both tree prototypes use the same boundary. Only change the local LOD
   // descriptor, keeping the source used for the lighting field intact.
   const lod = source.userData.instanceLOD;
@@ -311,7 +317,7 @@ function batch(scene, source, texture, near, phase, study, block, district) {
   }
   const leaves = source.name.endsWith('crowns');
   const palm = source.name === 'palm-crowns';
-  const data = plantData(source, near, study, district);
+  const data = plantData(source, near, study, district, street);
   if (block && leaves && !palm) lightCrown(data);
   const mesh = new Mesh(source.name || 'palm-skirt', scene);
   data.applyToMesh(mesh, leaves && near);
@@ -319,6 +325,11 @@ function batch(scene, source, texture, near, phase, study, block, district) {
   if (study && leaves && !palm) {
     mesh.material.albedoColor.multiplyInPlace(new Color3(1.27, 1.22, 1.31));
     mesh.material.alphaCutOff *= 0.9;
+  }
+  if (trees && leaves) {
+    new LeafLight(mesh.material, scene.getLightByName('sun'));
+    mesh.material.albedoColor.multiplyInPlace(new Color3(0.86, 0.94, 1.09));
+    mesh.material.metallicF0Factor = 0.28;
   }
   mesh.receiveShadows = true;
   const sway = leaves && near ? wind(mesh, data, palm, phase) : () => {};
@@ -356,9 +367,17 @@ function batch(scene, source, texture, near, phase, study, block, district) {
         // Stable crown variation across both LODs, independent of batch order.
         const warmth = leaves ? Math.sin(src[j + 12] * 0.81 + src[j + 14] * 0.54) : 0;
         const rgb = source.instanceColor.array;
-        colors[4 * count] = rgb[3 * i] * (leaves ? 0.9 + 0.14 * warmth : 1);
-        colors[4 * count + 1] = rgb[3 * i + 1] * (leaves ? 0.94 + 0.06 * warmth : 1);
-        colors[4 * count + 2] = rgb[3 * i + 2] * (1 - 0.08 * warmth);
+        const shade =
+          street && leaves && !palm ? 0.9 + 0.14 * Math.cos(src[j + 12] * 0.29 + src[j + 14] * 0.41) : 1;
+        colors[4 * count] = shade * rgb[3 * i] * (leaves ? 0.9 + 0.14 * warmth : 1);
+        colors[4 * count + 1] = shade * rgb[3 * i + 1] * (leaves ? 0.94 + 0.06 * warmth : 1);
+        colors[4 * count + 2] = shade * rgb[3 * i + 2] * (1 - 0.08 * warmth);
+        if (trees && leaves) {
+          const hue = Math.sin(src[j + 12] * 2.73 - src[j + 14] * 0.73);
+          colors[4 * count] *= 1 + 0.22 * hue;
+          colors[4 * count + 1] *= 1 - 0.085 * hue;
+          colors[4 * count + 2] *= 1 - 0.2 * hue;
+        }
         colors[4 * count + 3] = 1;
       }
       count++;
@@ -389,7 +408,9 @@ export function grove(scene, pilot, texture) {
         batches.length * 2.4,
         pilot.riveraTrial,
         pilot.riveraBlock,
-        pilot.districtStudy
+        pilot.districtStudy,
+        pilot.streetStudy,
+        pilot.film?.trees
       )
     );
   for (const src of pilot.instances) {
@@ -409,4 +430,36 @@ export function grove(scene, pilot, texture) {
     }
   }
   return batches;
+}
+
+// Approximate light passing through thin leaves. The vertex colour carries
+// the inner crown attenuation and the solar term falls to zero at night.
+class LeafLight extends CityMaterial {
+  constructor(material, sun) {
+    super(material, 'Leaf transmission', 184, {}, true, true);
+    this.sun = sun;
+  }
+  getClassName() {
+    return 'BuceoLeafLight';
+  }
+  getUniforms() {
+    return { ubo: [{ name: 'leafSun', size: 4, type: 'vec4' }] };
+  }
+  bindForSubMesh(buffer) {
+    const { direction: d, intensity } = this.sun;
+    buffer.updateFloat4('leafSun', d.x, d.y, d.z, Math.max(0, intensity - 0.25));
+  }
+  chunks(stage) {
+    if (stage !== 'fragment') return null;
+    return {
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+      {
+        let beam: vec4f =uniforms.leafSun;
+        let through: f32 =pow(max(0.,dot(beam.xyz,viewDirectionW)),3.);
+        let thin: f32 =smoothstep(-.35,.55,dot(normalW,beam.xyz));
+        let energy: f32 =beam.w*(.043+.175*through)*thin;
+        finalDiffuse+=surfaceAlbedo*vec3f(1.36,1.,.48)*energy;
+      }`,
+    };
+  }
 }

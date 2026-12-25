@@ -1,5 +1,7 @@
+import { parapet, sash } from './edge-volume.js';
 // Static facade geometry for the WebGPU driving slice. Inputs remain in the
 // survey's east, north, elevation frame until vertices enter the renderer.
+import { streetElevations } from './street-elevations.js';
 import { linear, triangles, paint } from './surface-data.js';
 import { matchedElevations, verdiWalls } from '../solano.js';
 import { moreFront, moreReturn } from '../more-buceo.js';
@@ -84,7 +86,7 @@ function paneVertex(p, cell, u, v) {
   return p;
 }
 
-function bays(face, kind, tint, b, left, right, start, end, front, distance, integral, accessMask) {
+function bays(face, kind, tint, b, left, right, start, end, front, distance, integral, accessMask, volume) {
   const [x, y, top, u] = left,
     [X, Y, other, U] = right;
   const length = Math.hypot(X - x, Y - y);
@@ -117,6 +119,10 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
     const lip = detail ? (integral ? 0.135 : 0.105) : 0;
     face('trim', limestone, vertex(s, z, depth), vertex(t, z, depth), vertex(t, z, lip), vertex(s, z, lip));
     if (!detail) return;
+    if (volume && z - base < 9 && t - s > 1) {
+      sash(face, vertex, s, t, z, h, depth);
+      volume.slidingFrames++;
+    }
     const mid = (s + t) * 0.5;
     // Recess the glazing behind a continuous dark seal. Close the visible
     // underside of the lintel on street-level openings in the pilot block.
@@ -342,7 +348,16 @@ function slabEdges(face, A, B, start, end, floor) {
   return count;
 }
 
-export function neighborhood(city, ground, details, add, radius = 280, integral = false) {
+export function neighborhood(
+  city,
+  ground,
+  details,
+  add,
+  radius = 280,
+  integral = false,
+  street = false,
+  volume = false
+) {
   const a = city.arrays,
     p = a.wall_pos;
   const covered = new Set(matchedElevations(city).rows.map(([id]) => id));
@@ -350,6 +365,7 @@ export function neighborhood(city, ground, details, add, radius = 280, integral 
   const { face, flush } = facadeStreams(add, integral);
   const stats = { openings: 0, recessedFronts: 0, terraceTriangles: 0 };
   if (integral) Object.assign(stats, { slabEdges: 0, upperPaneTriangles: 0 });
+  if (volume) Object.assign(stats, { parapets: 0, slidingFrames: 0 });
   const infill = (cell, ...triangle) =>
     face('residential-pane', windowTint, ...triangle.map((p) => paneVertex(p, cell, p[3], p[4])));
 
@@ -383,6 +399,17 @@ export function neighborhood(city, ground, details, add, radius = 280, integral 
       stats.terraceTriangles++;
       continue;
     }
+    const near = volume && (distance < 180 || Math.hypot(x + 172, y + 130) < 92);
+    if (
+      near &&
+      kind !== 'tower' &&
+      !special &&
+      strip(a, i) &&
+      !city.panelCuts?.has(i + 3) &&
+      !city.moreAccess?.walls.has(i + 3) &&
+      parapet(face, A, B)
+    )
+      stats.parapets++;
     if (kind === 'tower') {
       if (integral && strip(a, i) && !city.moreAccess?.walls.has(i + 3) && !city.panelCuts?.has(i + 3))
         stats.slabEdges += slabEdges(face, A, B, point(5)[2], C[2], b[9]);
@@ -414,7 +441,8 @@ export function neighborhood(city, ground, details, add, radius = 280, integral 
         front,
         distance,
         integral,
-        city.accessMask
+        city.accessMask,
+        near && stats
       );
       if (rows) {
         if (n) stats.recessedFronts++;
@@ -437,7 +465,8 @@ export function neighborhood(city, ground, details, add, radius = 280, integral 
     details.find((m) => m.name === 'More Buceo decks'),
     integral
   );
-  if (integral) stats.shopBays = shopRecesses(face, details);
+  if (integral) stats.shopBays = shopRecesses(face, details, volume);
+  if (integral && street) Object.assign(stats, streetElevations(city, ground, face, covered, volume));
   flush();
   return stats;
 }

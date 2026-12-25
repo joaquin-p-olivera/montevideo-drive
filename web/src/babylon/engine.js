@@ -1,8 +1,10 @@
+import { loadPeople } from './people.js';
 import { backdrop } from './backdrop.js';
 import { shopMirror } from './shop-mirror.js';
 import { exposure } from './exposure.js';
 import { streetLight } from './street-light.js';
 import { LandCover } from './yards.js';
+import { filmTexture } from './film.js';
 import { SignBack } from './sign-back.js';
 import { Dunes } from './dunes.js';
 import { createExplore } from './explore.js';
@@ -92,7 +94,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   light.shadowFrustumSize = 60;
   light.shadowMinZ = 1;
   light.shadowMaxZ = 210;
-  const shadow = new ShadowGenerator(2048, light);
+  if (pilot?.film?.shadows)
+    pilot.shadowResolution = Math.min(2560, scene.getEngine().getCaps().maxTextureSize);
+  const shadow = new ShadowGenerator(pilot?.shadowResolution ?? 2048, light);
   shadow.usePercentageCloserFiltering = true;
   shadow.bias = 0.00013;
   shadow.normalBias = 0.014;
@@ -129,6 +133,11 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     materials = new Map();
   if (pilot) {
     pilot.rig = pilot.createRig(scene, pilot, texture);
+    if (pilot.volume)
+      pilot.wardrobe = await loadPeople().catch((error) => {
+        console.warn('Buceo skins unavailable, retaining articulated actors', error);
+        return null;
+      });
     pilot.actors = await pilot.createActors(
       scene,
       pilot.city,
@@ -139,7 +148,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       pilot.start.shape,
       texture,
       pilot.detailBody,
-      pilot.districtStudy
+      pilot.districtStudy,
+      pilot.streetStudy,
+      pilot.wardrobe
     );
     pilot.drive.setVehicles(pilot.actors.vehicles);
     for (const mesh of scene.meshes) {
@@ -151,6 +162,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   }
   for (const g of groups) {
     const s = surface(g);
+    if (pilot?.film?.materials) s.map = filmTexture(s.map);
     const streamed = integral && !g.player && g.kind !== 'sky';
     if (streamed) {
       if (!g.remoteOnly) {
@@ -233,7 +245,15 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     if (integral) {
       finishFacade(mat, g.kind, texture, g.map);
-      await finishGround(mat, g.kind, texture, pilot.riveraBlock, pilot.districtStudy);
+      await finishGround(
+        mat,
+        g.kind,
+        texture,
+        pilot.riveraBlock,
+        pilot.districtStudy,
+        pilot.film?.materials,
+        pilot.film?.glass
+      );
       if (g.kind === 'road-signs' || g.kind === 'stop-plates') new SignBack(mat);
       if ((g.kind === 'ground' || g.kind === 'roof') && pilot.cover) {
         const field = texture(pilot.cover);
@@ -260,6 +280,23 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   }
   if (integral) exposure(scene, materials, pilot);
   if (integral) await installHero(scene, pilot, shadow);
+  if (pilot?.film?.detail) {
+    // High frequency normal detail and polished trim alias before FXAA.
+    // Limit specular variance on the affected PBR surfaces only.
+    for (const material of scene.materials) {
+      if (
+        material instanceof PBRMaterial &&
+        !material.unlit &&
+        (material.bumpTexture || material.metallic > 0.2 || material.clearCoat.isEnabled)
+      )
+        material.enableSpecularAntiAliasing = true;
+    }
+    const cap = scene.getEngine().getCaps().maxAnisotropy;
+    for (const { mat } of roads) {
+      for (const map of [mat.albedoTexture, mat.bumpTexture])
+        if (map && cap > 8) map.anisotropicFilteringLevel = Math.min(16, cap);
+    }
+  }
   const local = integral ? streetLight(scene, pilot) : null;
   const rain = enhanced ? rainfall(scene, roads, center, down, texture, pilot) : null;
   const paneStats = integral ? shopMirror(scene, pilot, materials.get('shop-glass'), () => planar) : null;
@@ -271,7 +308,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   }
   if (pilot) {
     scene.fogDensity = 0.0048;
-    light.shadowFrustumSize = 63;
+    light.shadowFrustumSize = pilot.film?.shadows ? 88 : 63;
+    if (pilot.film?.shadows) shadow.frustumEdgeFalloff = 0.12;
     light.intensity = 4.65;
     shadow.normalBias = 0.014;
     shadow.bias = 0.00011;
@@ -280,6 +318,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     if (integral) {
       pilot.scene = scene;
       pilot.explore = createExplore({
+        skin: pilot.wardrobe?.runner,
         scene,
         drive: pilot.drive,
         ground: pilot.ground,

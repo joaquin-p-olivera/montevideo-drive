@@ -1,9 +1,11 @@
 import * as Geo from './geometry/index.js';
 import {
   neighboringShops,
+  counterFront,
   residentialBay,
   cutEntrance,
   shopReturn,
+  cornerDisplays,
   upperGrilles,
   pharmacyEdge,
   podiumReturns,
@@ -519,7 +521,8 @@ export function solanoDetails(
   night = { value: 0 },
   auditOwners,
   frontage = false,
-  block = false
+  block = false,
+  street = false
 ) {
   const openings = [];
   const lettering = [];
@@ -729,9 +732,13 @@ export function solanoDetails(
       box(3.51, litter + 0.622, 0.593, 0.268, 0.089, 0.02, 0x171b1d, METAL);
     }
     if (block) {
-      if (build === terrace || build === orangeCorner) shopReturn(box, length, build === terrace);
+      if (build === terrace || build === orangeCorner) {
+        shopReturn(box, length, build === terrace);
+        if (street) cornerDisplays(box, length, build === terrace);
+      }
       if (build === muralHouse) upperGrilles(box);
       if (build === shops) neighboringShops(box, sign, length);
+      if (street && (build === kiosk || build === butcher)) counterFront(box, length, build === kiosk);
       if (build === insetHouse) residentialBay(box, length);
       if (pharmacy) pharmacyEdge(box, length);
       if (build === diamantis) podiumReturns(box, length);

@@ -4,6 +4,8 @@ import { RawTexture, Texture, Constants } from '@babylonjs/core';
 import { contactField, stampContacts } from '../contact-field.mjs';
 import { stoneField } from './verdi-material.js';
 import { roadField } from '../road-field.mjs';
+import { kerbFinish, streetLight } from './street-surface.js';
+import { masonryField, weatheredMasonry } from './street-masonry.js';
 import { wallKinds } from './wall-bounce.js';
 import { blockSurface, blockWear } from './block-surface.js';
 
@@ -39,10 +41,13 @@ export function exposure(scene, materials, pilot) {
     : texture(new Uint8Array(4), 1, 1, Constants.TEXTUREFORMAT_RGBA);
   const road = texture(mask.bytes, mask.width, mask.height, Constants.TEXTUREFORMAT_RG);
   // Walls never read the pavement contact mask. Reuse that sampler slot.
+  const base = pilot.stonePhoto ? stoneField(mineralWash(), pilot.stonePhoto) : mineralWash();
+  const granular = !!(pilot.aggregatePhoto && pilot.stonePhoto);
+  const size = granular ? 1024 : 256;
   const mineral = new RawTexture(
-    pilot.stonePhoto ? stoneField(mineralWash(), pilot.stonePhoto) : mineralWash(),
-    256,
-    256,
+    granular ? masonryField(base, pilot.aggregatePhoto, size) : base,
+    size,
+    size,
     pilot.stonePhoto ? Constants.TEXTUREFORMAT_RGBA : Constants.TEXTUREFORMAT_RG,
     scene,
     true,
@@ -51,6 +56,7 @@ export function exposure(scene, materials, pilot) {
   );
   mineral.wrapU = mineral.wrapV = Texture.WRAP_ADDRESSMODE;
   mineral.gammaSpace = false;
+  pilot.aggregatePhoto = null;
   pilot.streetMask = null;
   const block = pilot.riveraBlock ? blockSurface(scene, pilot) : null;
   for (const [kind, mat] of materials) {
@@ -62,9 +68,11 @@ export function exposure(scene, materials, pilot) {
         h,
         sky,
         road: wall ? mineral : road,
+        granular,
         stone: !!pilot.stonePhoto && ['wall', 'plaster', 'boundary', 'plinth'].includes(kind),
         wall,
         traffic,
+        street: pilot.streetStudy,
         district: pilot.districtStudy && !!city.horizonBytes,
         block: traffic || kind === 'curb' || kind === 'sidewalk' ? block : null,
       });
@@ -188,6 +196,7 @@ class Exposure extends CityMaterial {
  `
      : ''
  }
+ ${this.field?.granular ? weatheredMasonry : ''}
  let damp: f32 =1.-smoothstep(.025,.22+wash.r*1.1,elevation);
  let dust: f32 =1.-smoothstep(.15,2.7,elevation);
  let drip: f32 =smoothstep(.51,.86,wash.g)*smoothstep(.35,.68,wash.r);
@@ -233,6 +242,7 @@ class Exposure extends CityMaterial {
      : ''
  }
  ${this.field?.block ? blockWear : ''}
+ ${this.field?.street && this._material.name === 'curb' ? kerbFinish : ''}
  ${
    this.field?.block && this._material.name === 'curb'
      ? `
@@ -263,6 +273,31 @@ class Exposure extends CityMaterial {
  // Warm first-bounce tint in the indirect term only.
  finalIrradiance*=vec3f(diffuseAccess)+vec3f(.135,.077,.027)*enclosure;
  #endif
+ `
+     : ''
+ }
+ ${
+   this.field?.street && this.field?.district
+     ? `
+ ${streetLight}
+ // The near horizon limits the solid angle of indirect light. Sample
+ // both sides of the outward normal to give returns and sheltered
+ // entrances a softer, less uniform falloff than a single sky lookup.
+ ${
+   wall
+     ? `
+ let recessAxis: vec2f=vec2f(-geometricNormalW.z,geometricNormalW.x)*urbanGrid.xy;
+ let recessA: vec2f=textureSampleLevel(skyAccess,skyAccessSampler,urbanUV+escape*1.6+recessAxis*1.85,0.).rg;
+ let recessB: vec2f=textureSampleLevel(skyAccess,skyAccessSampler,urbanUV+escape*1.6-recessAxis*1.85,0.).rg;
+ let pocket: f32=smoothstep(.13,.86,mix(recessA.r+recessB.r,recessA.g+recessB.g,smoothstep(.3,6.,elevation))*.5)
+    *(1.-smoothstep(6.,21.,elevation))*localFade;
+ finalDiffuse*=1.-pocket*.19;
+ #ifdef REFLECTION
+ finalIrradiance*=mix(vec3f(1.),vec3f(.77,.72,.68),pocket);
+ #endif
+ `
+     : ''
+ }
  `
      : ''
  }

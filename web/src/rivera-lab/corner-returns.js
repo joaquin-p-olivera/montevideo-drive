@@ -160,3 +160,82 @@ export function residentialBay(box, w) {
   box(w / 2, 5.32, 1.44, w, 0.062, 0.41, bronze, METAL);
   box(w / 2, 1.24, 1.437, w, 0.55, 0.18, 0x4d4940, STONE);
 }
+
+// The Laika glazing sits behind a red vinyl band and a deep soffit in
+// frame 1394730875792148. Stock, shelving and shutter drops are estimates.
+// Keep the central cut entrance and its door sweep clear.
+export function cornerDisplays(box, w, side) {
+  const count = side ? 6 : 4;
+  const pitch = (w - 0.24) / count;
+  const offset = side ? 3.14 : 0.71;
+  const bottom = side ? 1.63 : 1.36;
+  const stock = [0x953529, 0x484e59, 0xc8944e, 0x81786c, 0x355858, 0x9e795e];
+  for (let i = 0; i < count; i++) {
+    const center = 0.12 + (i + 0.5) * pitch;
+    for (let row = 0; row < 2; row++) {
+      const y = bottom + 1.4 + row * 0.48;
+      const n = Math.floor(pitch / 0.26);
+      for (let k = 0; k < n; k++) {
+        const u = center + ((0.5 + k - n * 0.5) * (pitch - 0.22)) / n;
+        const tone = (k * 7 + i * 3 + row * 5) % stock.length;
+        const size = (pitch - 0.29) / n;
+        box(u, y, offset - 0.016, size, 0.24 + 0.025 * tone, 0.058, stock[tone], PLASTER);
+        box(u, y + 0.075, offset + 0.019, size * 0.8, 0.065, 0.016, 0xa1967c, PLASTER);
+      }
+      box(center, y - 0.055, offset, pitch - 0.12, 0.056, 0.084, bronze, METAL);
+    }
+    box(center, bottom + 0.18, offset - 0.015, pitch - 0.21, 0.54, 0.07, 0x33302c, METAL);
+    for (const u of [-1, 1])
+      box(center + (u * (pitch - 0.18)) / 2, bottom, offset + 0.035, 0.028, 3.02, 0.125, edge, METAL);
+  }
+  const outer = side ? 3.45 : 2.13;
+  box(w / 2, 4.58, (offset + outer) / 2, w, 0.07, outer - offset, 0x504b45, PLASTER);
+  for (let i = 0; i < count; i++) {
+    const u = 0.12 + (i + 0.5) * pitch;
+    box(u, 4.55, outer - 0.18, 0.31, 0.042, 0.155, 0xd7cdb4, METAL);
+  }
+  // Make the shutter roll and tracks readable from the opposite curb.
+  for (const u of side ? [2.2, 6, 9.6] : [w / 2]) {
+    const span = side ? 1.53 : 2.28;
+    const height = side && u === 6 ? 0.41 : 0.82;
+    const d = side ? 0.79 : 0.86;
+    box(u, 7.74 - height, d, span, height, 0.067, 0xbfb39f, METAL);
+    for (let i = 0; i < height / 0.088; i++)
+      box(u, 7.72 - 0.088 * i, d + 0.045, span, 0.018, 0.038, 0x797365, METAL);
+    box(u, 7.75, d, span + 0.24, 0.13, 0.31, edge, PLASTER);
+  }
+}
+
+// Apply shallow fittings to the existing Solano shop spans. Leave the
+// entry bays clear and retain the survey's lettering and awning edges.
+export function counterFront(box, w, kiosk) {
+  const center = w * (kiosk ? 0.5 : 0.675);
+  const span = kiosk ? w - 0.48 : w * 0.29;
+  const d = kiosk ? 0.88 : 0.49;
+  const trim = kiosk ? 0x4d392a : 0x28282a;
+  const frame = kiosk ? 0xaf9166 : 0xbab4a6;
+  for (const z of [0.32, 1.96, 2.13]) box(center, z, d, span, 0.055, 0.071, trim, METAL);
+  const bays = kiosk ? 4 : 3;
+  for (let i = 0; i < bays; i++) {
+    const u = center + span * ((i + 0.5) / bays - 0.5);
+    if (kiosk && i === 3) {
+      box(u - (span / bays) * 0.4, 0.87, d + 0.061, 0.042, 0.48, 0.092, frame, METAL);
+      continue;
+    }
+    const width = span / bays - 0.135;
+    box(u, 0.1, d, width, 0.21, 0.15, trim, METAL);
+    box(u, 0.63, d + 0.023, width, 0.06, 0.125, frame, METAL);
+    box(u, 1.25, d + 0.023, width, 0.041, 0.123, trim, METAL);
+    box(u, 1.25, d + 0.092, width, 0.018, 0.027, frame, METAL);
+    for (const level of [0.69, 1.3]) {
+      for (let j = 0; j < 5; j++) {
+        const a = u + (j - 2) * width * 0.164;
+        const height = 0.185 + 0.095 * Math.cos(i * 2 + j * 4 + level * 7);
+        const shade = [0x674f37, 0x8a3927, 0xcdbd95, 0x4a5550, 0x353538][
+          (i + 3 * j + (level > 1 ? 1 : 0)) % 5
+        ];
+        box(a, level, d, width * 0.123, height, 0.072, shade, METAL);
+      }
+    }
+  }
+}

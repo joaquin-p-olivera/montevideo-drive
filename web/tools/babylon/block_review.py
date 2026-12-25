@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import subprocess
+from time import monotonic
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageStat
@@ -39,7 +40,13 @@ def capture(folder, motion, block, *, tracks=None, profile=None):
         if block:
             query += '&rivera=' + (profile or 'block')
         page.goto(root + 'play.html?' + query, wait_until='commit')
-        page.wait_for_function('window.ready || window.failed')
+        # A failed WebGPU pipeline may never reach the first rendered frame.
+        # Surface the shader diagnostics instead of waiting for the full timeout.
+        deadline = monotonic() + 720
+        while not errors and not page.evaluate('!!(window.ready || window.failed)'):
+            if monotonic() >= deadline:
+                raise TimeoutError('No first frame after 12 minutes')
+            page.wait_for_timeout(300)
         if errors or page.evaluate('!!window.failed'):
             raise RuntimeError(errors)
         page.add_style_tag(content='body>*:not(#world){display:none!important}')
@@ -68,7 +75,7 @@ def capture(folder, motion, block, *, tracks=None, profile=None):
 
 
 
-def check_pair(left, right, sample, motion, *, district=False, start=None):
+def check_pair(left, right, sample, motion, *, district=False, start=None, profiles=("block", "district")):
     name, hour, weather, tick = sample
     size = (1280, 720) if motion else (1920, 1080)
     rows = []
@@ -78,7 +85,7 @@ def check_pair(left, right, sample, motion, *, district=False, start=None):
         state = row['state']
         if (row['block'], row['hour'], row['weather'], row['tick']) != (district or bool(block), hour, weather, tick):
             raise ValueError(f'{name}: mismatched inputs')
-        if district and (row['profile'] != ('district' if block else 'block') or row['start'] != start):
+        if district and (row['profile'] != profiles[block] or row['start'] != start):
             raise ValueError(f'{name}: mismatched profile or location')
         if not state['webgpu'] or (state['width'], state['height']) != size:
             raise ValueError(f'{name}: wrong backend or resolution')
@@ -97,6 +104,14 @@ def check_pair(left, right, sample, motion, *, district=False, start=None):
         if a[key] != b[key]:
             raise ValueError(f'{name}: {key} differs')
     if district:
+        if profiles == ('district', 'street'):
+            # The original District motion clips predate the readiness
+            # counter. Retain the frame and asset checks available then.
+            if not b.get('districtReady') or (not motion and not a.get('districtReady')):
+                raise ValueError(f'{name}: missing district assets')
+            if (a['facades'].get('streetWindows') or b['facades'].get('streetWindows', 0) < 35
+                    or b['facades'].get('streetBalconies') != 8):
+                raise ValueError(f'{name}: missing or mismatched street elevations')
         if not motion and not b.get('districtReady'):
             raise ValueError(f'{name}: fallback assets')
         if name == 'fleet' and not (b['districtSedans'] and b['districtVans']):
@@ -123,15 +138,17 @@ def check_pair(left, right, sample, motion, *, district=False, start=None):
                 before={k: a.get(k) for k in fields}, after={k: b[k] for k in fields})
 
 
-def encode(inputs, target, *, count=len(TRACK), rate=6, labels=('BASE','BLOCK'), credit=''):
+def encode(inputs, target, *, count=len(TRACK), rate=6, labels=('BASE','BLOCK'), credit='', center_pair=False):
     command = ['ffmpeg', '-loglevel', 'error', '-y']
     for folder in inputs:
         command += ['-framerate', str(rate), '-i', str(folder / 'f%03d.jpg')]
     if len(inputs) == 2:
-        # Keep the same horizontal field of view. Show one half of each
-        # frame instead of shrinking two videos to 640x360.
+        # The driving wipe preserves the horizontal field of view. For
+        # on-foot comparisons, keep the same centre crop on both sides
+        # to show both silhouettes at the original 720p sampling density.
+        left, right = (320, 320) if center_pair else (0, 640)
         command += ['-filter_complex',
-                    '[0:v]crop=640:720:0:0[l];[1:v]crop=640:720:640:0[r];'
+                    f'[0:v]crop=640:720:{left}:0[l];[1:v]crop=640:720:{right}:0[r];'
                     '[l][r]hstack,drawbox=x=639:y=0:w=2:h=720:c=white@0.7:t=fill,'
                     f'drawtext=text={labels[0]}:x=24:y=24:fontsize=23:fontcolor=white:box=1:boxborderw=8:boxcolor=black@0.7,'
                     f'drawtext=text={labels[1]}:x=w-tw-24:y=24:fontsize=23:fontcolor=white:box=1:boxborderw=8:boxcolor=black@0.7']

@@ -11,7 +11,7 @@ const fields = {
   _DOORJOINTS: '_doorjoints',
   _SKY: '_sky',
 };
-export function assetStreams(buffer, localNodes = false) {
+export function glbAccessors(buffer) {
   const view = new DataView(buffer);
   const word = (i) => view.getUint32(i, true);
   if (word(0) !== 0x46546c67 || word(4) !== 2 || word(8) !== buffer.byteLength || word(16) !== 0x4e4f534a)
@@ -57,6 +57,11 @@ export function assetStreams(buffer, localNodes = false) {
       for (let k = 0; k < width; k++) out[i * width + k] = raw[i * stride + k] * scale;
     return channel(out, width);
   }
+  return { json, read, slice };
+}
+
+export function assetStreams(buffer, localNodes = false) {
+  const { json, read, slice } = glbAccessors(buffer);
   const parts = [];
   for (const node of json.nodes) {
     if (

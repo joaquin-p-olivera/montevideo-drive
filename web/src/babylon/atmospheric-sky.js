@@ -4,8 +4,9 @@ import { CityMaterial } from './city-material.js';
 // elevation. Cloud coverage is sampled in dome UVs, so the sun stays fixed
 // as the wind advances the texture, including in planar reflections.
 export class AtmosphericSky extends CityMaterial {
-  constructor(mat) {
+  constructor(mat, coastal = false) {
     super(mat, 'Buceo atmospheric sky', 172, {}, true, true);
+    this.coastal = coastal;
   }
   getClassName() {
     return 'BuceoAtmosphere';
@@ -55,7 +56,21 @@ export class AtmosphericSky extends CityMaterial {
         let rim: f32 =field.b*(.21+.53*max(0.,cosine))*sunlit;
         let vapour: vec3f =mix(nightSky*1.29,vec3f(.87,.93,1.)*selfShade,day)+sunlight*(rim+.42*sunset);
         let clear: vec3f =atmosphere+sunlight*(disc+haze);
-        surfaceAlbedo=mix(clear,vapour,opacity*.955);
+        ${
+          this.coastal
+            ? `
+        // Forward scattering is strongest near a low sun. Retain a cooler
+        // upper sky and the density variation of the photographic cloud map.
+        let high: f32 =smoothstep(.025,.56,altitude);
+        let forward: f32 =pow(max(0.,cosine),6.)*sunlit;
+        let mist: vec3f =vec3f(1.,.65,.35)*forward*(.13+.36*state.w)*exp(-2.*altitude);
+        let dome: vec3f =clear*(vec3f(1.)-high*day*vec3f(.39,.23,.08))+mist;
+        let silver: vec3f =sunlight*forward*(.08+.56*field.b);
+        let cloud: vec3f =vapour*(1.-.24*field.g*day)+silver;
+        surfaceAlbedo=mix(dome,cloud,smoothstep(.03,.98,opacity)*.96);
+        `
+            : 'surfaceAlbedo=mix(clear,vapour,opacity*.955);'
+        }
       }`,
     };
   }

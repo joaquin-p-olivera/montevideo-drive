@@ -75,7 +75,8 @@ const handoff = 'montevideo.rivera.comparison.v1';
 
 export function compareRoutes(first, second) {
   const district = !!(first.initial.graphics.districtStudy || second.initial.graphics.districtStudy);
-  const flag = district ? 'districtStudy' : 'riveraTrial';
+  const street = !!(first.initial.graphics.streetStudy || second.initial.graphics.streetStudy);
+  const flag = street ? 'streetStudy' : district ? 'districtStudy' : 'riveraTrial';
   if (first.initial.graphics[flag] === second.initial.graphics[flag])
     throw Error('Expected both visual profiles');
   const [baseline, studio] = first.initial.graphics[flag] ? [second, first] : [first, second];
@@ -86,10 +87,12 @@ export function compareRoutes(first, second) {
     for (const frame of [run.initial, run.final]) {
       if (
         frame.graphics[flag] !== (run === studio) ||
+        (street && !frame.graphics.districtStudy) ||
         (district && !(frame.graphics.riveraTrial && frame.graphics.riveraBlock && frame.graphics.frontage))
       )
         throw Error('Expected both visual profiles');
-      if (district && run === studio && !frame.districtReady) throw Error('Incomplete district assets');
+      if (district && (street || run === studio) && !frame.districtReady)
+        throw Error('Incomplete district assets');
       for (const key of ['cap', 'width', 'height', 'level', 'webgpu', 'cars', 'people']) {
         if (frame[key] !== reference[key]) throw Error('Mismatched route parameter ' + key);
       }
@@ -109,7 +112,7 @@ export function compareRoutes(first, second) {
   }
   return {
     version: 1,
-    ...(district ? { profiles: ['block', 'district'] } : {}),
+    ...(street ? { profiles: ['district', 'street'] } : district ? { profiles: ['block', 'district'] } : {}),
     first: first === baseline ? 'baseline' : 'studio',
     baseline,
     studio,
@@ -127,9 +130,10 @@ export function reviewButton(sim, settings) {
   const download = document.getElementById('download');
   const url = new URL(location.href);
   const block = settings.riveraBlock || url.searchParams.get('pair') === 'block';
+  const street = settings.streetStudy || url.searchParams.get('pair') === 'street';
   const district = settings.districtStudy || url.searchParams.get('pair') === 'district';
-  const paired = ['1', 'block', 'district'].includes(url.searchParams.get('pair'));
-  if (block && paired) url.searchParams.set('pair', district ? 'district' : 'block');
+  const paired = ['1', 'block', 'district', 'street'].includes(url.searchParams.get('pair'));
+  if (block && paired) url.searchParams.set('pair', street ? 'street' : district ? 'district' : 'block');
   const next = paired && url.searchParams.has('resumePair');
   url.searchParams.delete('resumePair');
   if (next) history.replaceState(null, '', url);
@@ -157,7 +161,8 @@ export function reviewButton(sim, settings) {
       const current = await driveReview(sim, settings);
       if (paired && !resuming) {
         sessionStorage.setItem(handoff, JSON.stringify(current));
-        if (district) url.searchParams.set('rivera', settings.districtStudy ? 'block' : 'district');
+        if (street) url.searchParams.set('rivera', settings.streetStudy ? 'district' : 'street');
+        else if (district) url.searchParams.set('rivera', settings.districtStudy ? 'block' : 'district');
         else if (settings.riveraTrial) url.searchParams.delete('rivera');
         else url.searchParams.set('rivera', block ? 'block' : 'studio');
         if (block) url.searchParams.delete('frontage');
@@ -172,9 +177,9 @@ export function reviewButton(sim, settings) {
       download.download = paired ? 'rivera-comparacion.json' : 'buceo-rivera.json';
       download.hidden = false;
       const result = paired
-        ? (district ? 'Cuadra · ' : 'Base · ') +
+        ? (street ? 'Barrio · ' : district ? 'Cuadra · ' : 'Base · ') +
           describe(report.baseline) +
-          (district ? ' / Barrio · ' : block ? ' / Cuadra · ' : ' / Studio · ') +
+          (street ? ' / Calle · ' : district ? ' / Barrio · ' : block ? ' / Cuadra · ' : ' / Studio · ') +
           describe(report.studio)
         : describe(current);
       status.textContent = result + ' · ' + current.final.width + ' × ' + current.final.height;

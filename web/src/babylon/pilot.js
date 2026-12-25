@@ -1,3 +1,4 @@
+import { centerSun } from './film.js';
 import { createNavigator } from './navigator.js';
 import { createDrive } from './drive.js';
 import { createActors } from './actors.js';
@@ -9,6 +10,9 @@ import { babylon, prepareGPU } from './engine.js';
 export async function buceo(canvas, settings) {
   const pilot = {
     session: settings.session,
+    film: settings.film,
+    volume: settings.volume,
+    streetStudy: !!settings.streetStudy,
     districtStudy: !!settings.districtStudy,
     riveraBlock: !!settings.riveraBlock,
     frontage: !!settings.frontage,
@@ -37,12 +41,7 @@ export async function buceo(canvas, settings) {
     if (pilot.rig.place(player, clock, level, observer)) {
       const center = pilot.rig.focus;
       pilot.view.select(center, level);
-      // Follow the observer with a quantized light origin.
-      const { position, direction } = pilot.light;
-      position.copyFrom(direction).scaleInPlace(-105);
-      position.x += Math.round(center.x);
-      position.z += Math.round(center.z);
-      position.y += Math.round(center.y);
+      centerSun(pilot.light, center, pilot.shadowResolution);
     }
     pilot.sky?.update(player, clock);
     pilot.hero?.brake?.(player.braking);
@@ -54,6 +53,10 @@ export async function buceo(canvas, settings) {
     (pilot.city.tiles ?? []).reduce((n, g) => n + (g.roof + g.mark) / 3, 0);
   const stats = () => ({
     ...engine.stats(),
+    ...(pilot.film ? { film: pilot.film } : {}),
+    ...(pilot.volume
+      ? { volume: true, playerTriangles: (pilot.wardrobe?.runner.data.indices.length ?? 0) / 3 }
+      : {}),
     level,
     triangles,
     player: drive.state(),
@@ -61,6 +64,7 @@ export async function buceo(canvas, settings) {
     ...pilot.view.stats(),
     ...pilot.rig.stats(),
     ...pilot.actors.stats(),
+    ...(pilot.missingPavement || pilot.missingMasonry ? { districtReady: false } : {}),
     facades: pilot.facades,
   });
   const reset = (load = level, counts) => {
@@ -85,8 +89,11 @@ export async function buceo(canvas, settings) {
     pilot.view.select(pilot.rig.focus, level);
     await pilot.view.ready?.();
     const light = pilot.light;
-    light.position.copyFrom(light.direction).scaleInPlace(-105);
-    light.position.addInPlaceFromFloats(...eye);
+    if (pilot.shadowResolution) centerSun(light, { x: eye[0], y: eye[1], z: eye[2] }, pilot.shadowResolution);
+    else {
+      light.position.copyFrom(light.direction).scaleInPlace(-105);
+      light.position.addInPlaceFromFloats(...eye);
+    }
     engine.setPose({ eye, aim: position(lx, ly, lz), fov: Math.PI / 3 });
     if (pilot.scene?.isReady()) {
       engine.draw();

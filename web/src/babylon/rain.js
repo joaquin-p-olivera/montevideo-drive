@@ -47,7 +47,7 @@ export function rainfall(scene, roads, center, down, texture, pilot) {
     true
   );
   mirror.mirrorPlane = Plane.FromPositionAndNormal(Vector3.FromArray(center), Vector3.FromArray(down));
-  mirror.level = studio ? 1.68 : integral ? 0.66 : pilot ? 0.84 : 0.92;
+  mirror.level = pilot?.film?.glass ? 1.26 : studio ? 1.68 : integral ? 0.66 : pilot ? 0.84 : 0.92;
   if (pilot) {
     pilot.mirror = mirror;
     if (integral) pilot.mirrorStats = clipRoadMirror(scene, mirror);
@@ -78,7 +78,7 @@ export function rainfall(scene, roads, center, down, texture, pilot) {
           mat.albedoColor.g *= 1.13;
           mat.albedoColor.b *= 1.38;
         }
-        mat.bumpTexture.level = film ? 0.104 : wet ? 0.18 : 0.65;
+        mat.bumpTexture.level = film ? (pilot.film?.glass ? 0.143 : 0.104) : wet ? 0.18 : 0.65;
         continue;
       }
       mat.metallicTexture = wet ? mask : null;

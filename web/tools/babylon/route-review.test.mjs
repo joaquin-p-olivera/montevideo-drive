@@ -175,3 +175,22 @@ test('district comparison keeps the entire prior block active in either order', 
   prior.final.graphics.frontage = false;
   assert.throws(() => compareRoutes(prior, candidate), /profiles/);
 });
+
+test('street pair rejects missing District assets on either pass', () => {
+  const run = (streetStudy) => {
+    const snap = () => ({
+      districtReady: true,
+      graphics: { riveraBlock: true, riveraTrial: true, frontage: true, districtStudy: true, streetStudy },
+    });
+    return { route: 'rivera', ticks: 520, initial: snap(), final: snap() };
+  };
+  const a = run(false),
+    b = run(true);
+  assert.deepEqual(compareRoutes(b, a).profiles, ['district', 'street']);
+  assert.equal(compareRoutes(a, b).baseline, a);
+  a.final.districtReady = false;
+  assert.throws(() => compareRoutes(a, b), /assets/);
+  a.final.districtReady = true;
+  b.initial.graphics.districtStudy = false;
+  assert.throws(() => compareRoutes(b, a), /profiles/);
+});
