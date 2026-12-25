@@ -1,4 +1,4 @@
-// Reuse the existing close-up bodies. Axles, plate identities, wheel
+// Use compact close-up shells. Axles, plate identities, wheel
 // matrices and collision bounds always belong to the street model.
 import { playerModel } from './vehicle-streams.js';
 import { assetBytes } from './asset-streams.js';
@@ -12,7 +12,7 @@ export async function streetBodies(models, read = assetBytes) {
       const model = models[type];
       if (!model) return false;
       if (!model.detail) {
-        const buffer = await read('./models/buceo/' + type + '-player.glb');
+        const buffer = await read('./models/buceo/' + type + '-near.glb.gz', true);
         model.detail = playerModel(buffer, type, true);
       }
       model.districtLod = true;
