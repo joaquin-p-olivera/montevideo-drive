@@ -54,6 +54,7 @@ export async function buceo(canvas, settings) {
   const stats = () => ({
     ...engine.stats(),
     ...(pilot.film ? { film: pilot.film } : {}),
+    ...(pilot.wardrobe?.civilian ? { civilian: pilot.wardrobe.civilian.stats() } : {}),
     ...(pilot.volume
       ? { volume: true, playerTriangles: (pilot.wardrobe?.runner.data.indices.length ?? 0) / 3 }
       : {}),

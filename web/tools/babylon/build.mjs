@@ -1,6 +1,11 @@
 import { build } from 'esbuild';
 await build({
-  entryPoints: ['src/babylon/main.js', 'src/babylon/v3.js', 'src/babylon/game.js'],
+  entryPoints: [
+    'src/babylon/main.js',
+    'src/babylon/v3.js',
+    'src/babylon/game.js',
+    'src/babylon/civilian-game.js',
+  ],
   outdir: 'public/babylon',
   entryNames: '[name]',
   chunkNames: 'chunks/[name]-[hash]',

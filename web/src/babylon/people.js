@@ -227,13 +227,20 @@ function wardrobeFitter(mesh, { panels, data }) {
 // source foot matrices already contain the phase, stops and ground height.
 export function nearWalkers(scene, wardrobe) {
   const slots = ['commuter', 'resident'].map((name) => {
+    if (name === 'commuter' && wardrobe.civilian) {
+      const { mesh, animate } = wardrobe.civilian;
+      mesh.setEnabled(false);
+      return { mesh, animate, id: -1 };
+    }
     const mesh = skinMesh(scene, wardrobe[name], 'Buceo ' + name);
     mesh.setEnabled(false);
     return { mesh, id: -1, fit: wardrobeFitter(mesh, wardrobe[name]) };
   });
   const q = Quaternion.Identity();
   const hips = new Vector3();
-  function pose(mesh, people, { i, id }, time) {
+  function pose(slot, people, target, time) {
+    const { i, id } = target;
+    const { mesh } = slot;
     const scale = people.people[id].scale;
     const torso = people.torso.instanceMatrix.array,
       feet = people.feet.instanceMatrix.array;
@@ -243,6 +250,10 @@ export function nearWalkers(scene, wardrobe) {
     mesh.position.set(torso[k + 12] + 116, floor - 15, torso[k + 14] + 188);
     mesh.rotation.y = yaw;
     mesh.scaling.setAll(scale);
+    if (slot.animate) {
+      slot.animate(time, target.idle, slot.id !== id);
+      return;
+    }
     const bones = mesh.skeleton.bones;
     function rotate(index, x, y, z) {
       Quaternion.FromEulerAnglesToRef(x, y, z, q);
@@ -295,8 +306,8 @@ export function nearWalkers(scene, wardrobe) {
         slots.find((s) => s.id === target.id) ?? (preferred.id < 0 ? preferred : slots.find((s) => s.id < 0));
       if (slot.id !== target.id && people.torso.instanceColor)
         slot.fit?.(pedestrianPalette(people, target.i));
+      pose(slot, people, target, time);
       slot.id = target.id;
-      pose(slot.mesh, people, target, time);
       replaced.add(target.i);
     }
     for (const slot of slots) slot.mesh.setEnabled(slot.id >= 0);

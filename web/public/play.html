@@ -53,7 +53,11 @@
 <script>window.BUILD_ID = "dev";</script>
 <script type="module">
   import {boot} from './launch.mjs?v=dev';
-  boot(location.href, navigator.gpu, () => import('./babylon/game.js?v=dev'),
+  const params = new URLSearchParams(location.search);
+  const load = params.get('rivera') === 'volume' && params.get('civilian') === '1'
+    ? () => import('./babylon/civilian-game.js?v=dev')
+    : () => import('./babylon/game.js?v=dev');
+  boot(location.href, navigator.gpu, load,
     url => location.replace(url), error => {
       window.failed = true;
       console.error('Babylon startup failed', error);

@@ -25,13 +25,14 @@ const effects = {
 };
 const time = (h) => [Math.floor(h), Math.round(h * 60) % 60].map((v) => String(v).padStart(2, '0')).join(':');
 
-export async function startGame(webgl = false) {
+export async function startGame(webgl = false, loadCivilian = null) {
   const params = new URLSearchParams(location.search);
   const test = params.has('test');
   const { settings, session } = gameSession(params);
   settings.webgl = webgl;
   settings.film = filmProfile(params);
   settings.volume = params.get('rivera') === 'volume';
+  settings.loadCivilian = loadCivilian;
   settings.streetStudy = !!settings.film || params.get('rivera') === 'street';
   settings.districtStudy =
     settings.streetStudy || params.get('rivera') === 'district' || (test && params.get('pair') === 'street');
