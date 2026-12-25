@@ -30,7 +30,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   }
   const sky = materials.get('sky'),
     sea = materials.get('sea');
-  const atmosphereMap = new AtmosphericSky(sky, pilot.film?.sky);
+  const atmosphereMap = new AtmosphericSky(sky, pilot.film?.sky, pilot.volume);
   const fill = scene.getLightByName('Diffuse sky');
   const film = pilot.film;
   if (film?.color) {
@@ -218,7 +218,15 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
         image.colorCurves.globalSaturation += 5 * day;
       }
     }
-    if (film?.sky && !cloudy && !storm) estuaryHaze(scene, sun);
+    if (film?.sky && !cloudy && !storm) {
+      estuaryHaze(scene, sun);
+      if (pilot.volume) {
+        // Keep coastal midtones while separating the far skyline from the river.
+        scene.fogDensity *= 1 - 0.145 * day;
+        scene.fogColor.r += 0.035 * day;
+        scene.fogColor.b += 0.046 * day;
+      }
+    }
     if (film?.color && style.graded) {
       image.colorGradingTexture.level = 0.72 + 0.22 * day;
       image.colorCurves.globalSaturation = -1 + 4 * dusk;

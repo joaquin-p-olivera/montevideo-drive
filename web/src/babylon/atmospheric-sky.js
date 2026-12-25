@@ -4,9 +4,10 @@ import { CityMaterial } from './city-material.js';
 // elevation. Cloud coverage is sampled in dome UVs, so the sun stays fixed
 // as the wind advances the texture, including in planar reflections.
 export class AtmosphericSky extends CityMaterial {
-  constructor(mat, coastal = false) {
+  constructor(mat, coastal = false, volume = false) {
     super(mat, 'Buceo atmospheric sky', 172, {}, true, true);
     this.coastal = coastal;
+    this.volume = volume;
   }
   getClassName() {
     return 'BuceoAtmosphere';
@@ -67,7 +68,18 @@ export class AtmosphericSky extends CityMaterial {
         let dome: vec3f =clear*(vec3f(1.)-high*day*vec3f(.39,.23,.08))+mist;
         let silver: vec3f =sunlight*forward*(.08+.56*field.b);
         let cloud: vec3f =vapour*(1.-.24*field.g*day)+silver;
-        surfaceAlbedo=mix(dome,cloud,smoothstep(.03,.98,opacity)*.96);
+        ${
+          this.volume
+            ? `
+        let coastBand: f32 =exp(-altitude*7.)*day*(1.-overcast);
+        let scatterTint: vec3f =mix(vec3f(.52,.65,.78),sunlight,.23+.39*forward);
+        let seaAir: vec3f =mix(dome,scatterTint,.43*coastBand);
+        let cloudCover: f32 =smoothstep(.006,.82,opacity+.12*field.r*smoothstep(.02,.19,altitude));
+        let underCloud: vec3f =cloud*mix(vec3f(1.),vec3f(.68,.78,.89),field.g*day);
+        surfaceAlbedo=mix(seaAir,underCloud,cloudCover*(.96-.32*coastBand));
+        `
+            : 'surfaceAlbedo=mix(dome,cloud,smoothstep(.03,.98,opacity)*.96);'
+        }
         `
             : 'surfaceAlbedo=mix(clear,vapour,opacity*.955);'
         }
