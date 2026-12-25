@@ -93,7 +93,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   light.shadowFrustumSize = 60;
   light.shadowMinZ = 1;
   light.shadowMaxZ = 210;
-  const shadow = new ShadowGenerator(2048, light);
+  if (pilot?.film?.shadows)
+    pilot.shadowResolution = Math.min(2560, scene.getEngine().getCaps().maxTextureSize);
+  const shadow = new ShadowGenerator(pilot?.shadowResolution ?? 2048, light);
   shadow.usePercentageCloserFiltering = true;
   shadow.bias = 0.00013;
   shadow.normalBias = 0.014;
@@ -274,7 +276,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   }
   if (pilot) {
     scene.fogDensity = 0.0048;
-    light.shadowFrustumSize = 63;
+    light.shadowFrustumSize = pilot.film?.shadows ? 88 : 63;
+    if (pilot.film?.shadows) shadow.frustumEdgeFalloff = 0.12;
     light.intensity = 4.65;
     shadow.normalBias = 0.014;
     shadow.bias = 0.00011;

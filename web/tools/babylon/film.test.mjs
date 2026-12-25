@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { filmProfile, filmStrip, groups, spreadLight } from '../../src/babylon/film.js';
+import { filmProfile, filmStrip, centerSun, groups, spreadLight } from '../../src/babylon/film.js';
 const parse = (query) => filmProfile(new URLSearchParams(query));
 test('Film can isolate and disable individual groups without changing Street', () => {
   assert.equal(parse('rivera=street&filmOnly=sky'), null);
@@ -62,4 +62,24 @@ test('Diffuse transport respects roof barriers, row boundaries and crown coverag
   assert.equal(data[16], 0);
   assert.equal(data[28], 0);
   assert.equal(data[4], 0);
+});
+test('The shadow camera stays on its light-space texel grid across world metre boundaries', () => {
+  const direction = {
+    x: 0.48,
+    y: -0.8,
+    z: 0.36,
+    scaleToRef(k, p) {
+      for (const a of ['x', 'y', 'z']) p[a] = this[a] * k;
+    },
+  };
+  const position = {};
+  const light = { position, direction, shadowFrustumSize: 88 };
+  for (const n of [0.49, 0.51, 50.8, -25]) {
+    centerSun(light, { x: n, y: 3.24, z: 0.1 }, 2560);
+    const { x, y, z } = position;
+    for (const coord of [0.6 * x - 0.8 * z, 0.64 * x + 0.6 * y + 0.48 * z]) {
+      const px = (coord * 2560) / 88;
+      assert.ok(Math.abs(px - Math.round(px)) < 1e-9);
+    }
+  }
 });

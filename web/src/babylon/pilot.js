@@ -1,3 +1,4 @@
+import { centerSun } from './film.js';
 import { createNavigator } from './navigator.js';
 import { createDrive } from './drive.js';
 import { createActors } from './actors.js';
@@ -39,12 +40,7 @@ export async function buceo(canvas, settings) {
     if (pilot.rig.place(player, clock, level, observer)) {
       const center = pilot.rig.focus;
       pilot.view.select(center, level);
-      // Follow the observer with a quantized light origin.
-      const { position, direction } = pilot.light;
-      position.copyFrom(direction).scaleInPlace(-105);
-      position.x += Math.round(center.x);
-      position.z += Math.round(center.z);
-      position.y += Math.round(center.y);
+      centerSun(pilot.light, center, pilot.shadowResolution);
     }
     pilot.sky?.update(player, clock);
     pilot.hero?.brake?.(player.braking);
@@ -89,8 +85,11 @@ export async function buceo(canvas, settings) {
     pilot.view.select(pilot.rig.focus, level);
     await pilot.view.ready?.();
     const light = pilot.light;
-    light.position.copyFrom(light.direction).scaleInPlace(-105);
-    light.position.addInPlaceFromFloats(...eye);
+    if (pilot.shadowResolution) centerSun(light, { x: eye[0], y: eye[1], z: eye[2] }, pilot.shadowResolution);
+    else {
+      light.position.copyFrom(light.direction).scaleInPlace(-105);
+      light.position.addInPlaceFromFloats(...eye);
+    }
     engine.setPose({ eye, aim: position(lx, ly, lz), fov: Math.PI / 3 });
     if (pilot.scene?.isReady()) {
       engine.draw();

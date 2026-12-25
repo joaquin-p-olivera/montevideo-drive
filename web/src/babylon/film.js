@@ -83,3 +83,30 @@ export function spreadLight({ nx, ny, roofTop, height }) {
     pass(temp, data, nx, ny);
   };
 }
+
+// Babylon builds its directional shadow view with world Y as the up hint.
+// Snap the two perpendicular axes independently so movement along either
+// axis always advances an integer number of shadow texels.
+export function centerSun({ direction: d, position: p, shadowFrustumSize }, center, resolution) {
+  d.scaleToRef(-105, p);
+  if (!resolution) {
+    p.x += Math.round(center.x);
+    p.y += Math.round(center.y);
+    p.z += Math.round(center.z);
+    return;
+  }
+  const unit = shadowFrustumSize / resolution;
+  const span = Math.hypot(d.x, d.z);
+  const rx = span ? d.z / span : 1,
+    rz = span ? -d.x / span : 0;
+  const ux = d.y * rz,
+    uy = span,
+    uz = -d.y * rx;
+  const { x, y, z } = center;
+  const correction = (v) => unit * Math.round(v / unit) - v;
+  const dr = correction(rx * x + rz * z);
+  const du = correction(ux * x + uy * y + uz * z);
+  p.x += x + rx * dr + ux * du;
+  p.y += y + uy * du;
+  p.z += z + rz * dr + uz * du;
+}

@@ -16,7 +16,7 @@ import {
 } from '@babylonjs/core';
 import { indirect } from './bounce.js';
 import { solar } from './solar.js';
-import { filmStrip } from './film.js';
+import { filmStrip, centerSun } from './film.js';
 import { grade } from './daylight.js';
 
 export function atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection) {
@@ -224,11 +224,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       post.bloomWeight = 0.118 + 0.039 * dusk;
     }
     light.direction.set(...sun.direction);
-    const center = pilot.rig.focus;
-    light.direction.scaleToRef(-105, light.position);
-    light.position.x += Math.round(center.x);
-    light.position.y += Math.round(center.y);
-    light.position.z += Math.round(center.z);
+    centerSun(light, pilot.rig.focus, pilot.shadowResolution);
     light.intensity = sun.sun * (1 + 0.085 * day);
     shadow.setDarkness(0.065 + 0.09 * (1 - day) + (storm ? 0.16 : cloudy ? 0.53 : 0));
     light.diffuse.set(
