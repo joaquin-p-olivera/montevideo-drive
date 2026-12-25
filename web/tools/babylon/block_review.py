@@ -75,7 +75,7 @@ def capture(folder, motion, block, *, tracks=None, profile=None):
 
 
 
-def check_pair(left, right, sample, motion, *, district=False, start=None, profiles=("block", "district")):
+def check_pair(left, right, sample, motion, *, district=False, start=None, profiles=("block", "district"), compare_residency=False):
     name, hour, weather, tick = sample
     size = (1280, 720) if motion else (1920, 1080)
     rows = []
@@ -101,6 +101,10 @@ def check_pair(left, right, sample, motion, *, district=False, start=None, profi
         rows.append(state)
     a, b = rows
     for key in ['player', 'clock', 'cars', 'people', 'parked', 'level', 'network', 'planar', 'ssr']:
+        if key == 'network' and compare_residency:
+            if a[key]['sectors'] != b[key]['sectors']:
+                raise ValueError(f'{name}: mismatched sector manifest')
+            continue
         if a[key] != b[key]:
             raise ValueError(f'{name}: {key} differs')
     if district:
