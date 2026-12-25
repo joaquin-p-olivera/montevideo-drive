@@ -436,3 +436,72 @@ budget shortfall keeps or restores the original draw indices. Geometry
 for collisions remains under the original owner. Test the public sample
 with `node --test web/tools/test-regional-streets.mjs` and, after building,
 `python web/tools/corridor-drive.py --street-facades`.
+
+### Recovering measured walls within the packet budget (11.10)
+
+The same campaign now selects one representation per wall at export time.
+The choice stays fixed as the camera moves. First it replays the 11.9
+selection with the original byte costs and twelve detailed owners per
+sector at most. Then it indexes repeated float32 coordinates and RGBA
+words losslessly, retaining raw arrays wherever those are smaller. The
+second pass spends the remaining space on the integration's existing
+`far` geometry in confidence and visibility order. These walls retain
+the measured appearance and flat opening panels. Recesses, trim and
+other near-only fittings remain exclusive to the first pass. Confidence
+and photographic evidence are unchanged.
+
+Version 2 street indices expose the near wall count per tile. Missing
+`lod` on a part denotes near geometry. A dictionary is a pair of base64
+strings containing 32-bit words and unsigned indices. Up to 256 words
+use one byte per index, larger palettes use two. Multi-byte values are
+little endian. The 384 KiB limit applies to the JSON before gzip, including
+dictionaries and shell edits. Decoded vertex buffers, textures and browser
+memory are separate from the stream's 32 MiB reservation limit.
+
+Each building records its source triangle count, sorted triangle indices
+to hide and only the new fragments of its clipped shell. Exact triangle
+matches reuse the verified building GLB. Rejected candidates change
+neither the draw indices nor the packet. The runtime batches all admitted
+surfaces by finish within a fully active sector, with at most one extra
+mesh for shell fragments. It keeps original indices for collision queries
+and restores the full draw on eviction. The loader also accepts version 1
+packets with complete replacement shells.
+
+To compare the extracted `regional-street-facades` artifacts from both
+runs, point this command at the two directories containing `world.json`
+and `streets/`.
+
+```sh
+node web/tools/compare-street-lods.mjs data/baseline data/candidate
+```
+
+The command verifies both pinned indices and every packet using the game
+decoder. It requires matching integrations and catalogs, checks every
+original wall's owner and ordered material, position and color data, and
+rejects duplicate walls across sectors. New walls must use the far tier.
+
+#### Same-input comparison
+
+Both [the baseline](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51746128199)
+and [the new export](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51803761769)
+use the 350-sector integration above. Neither run requested new photos.
+The 44 survey batches remain identical.
+
+| Street layer | 11.9 | 11.10 |
+| --- | ---: | ---: |
+| Sectors with measured packets | 298 | 298 |
+| Buildings | 1,703 | 5,983 |
+| Near walls | 2,151 | 2,151 |
+| Far walls | 0 | 8,065 |
+| Deferred by budget | 8,065 | 0 |
+| Unmatched backing shells | 16 | 16 |
+| Surface triangles, excluding backing | 1,907,302 | 2,300,714 |
+| Largest packet, bytes before gzip | 393,169 | 335,689 |
+| Total packet bytes before gzip | 97,963,115 | 47,121,950 |
+| Total packet bytes after gzip | 17,213,249 | 17,674,554 |
+
+Of 47,826 street-visible walls, 10,232 have measurements. The export
+delivers 10,216 of those. Another 37,594 visible walls still need survey
+evidence. The 16-sector sample includes 13 packets with 291 measured
+walls on 184 buildings. At runtime the separate nine-wall review takes
+precedence over four packet walls on three of those buildings.

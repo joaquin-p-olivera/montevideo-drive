@@ -176,6 +176,15 @@ test('bad dictionary offsets, mixed levels and mismatched tier counts fail close
   packet.buildings[0].parts.push({ ...quad, lod: 'far' });
   await assert.rejects(decode());
   packet.buildings[0].parts.pop();
+  const building = packet.buildings[0];
+  building.sourceTriangles = 3;
+  building.shell = '';
+  for (const removed of [[1, 1], [2, 1], [0, 1, 2], [-1], [3], [0.5], []]) {
+    building.removed = removed;
+    await assert.rejects(decode());
+  }
+  building.removed = [1];
+  assert.deepEqual((await decode()).get(building.id).removed, [1]);
   quad.position[1] = btoa('\x01'.repeat(12));
   await assert.rejects(decode());
 });
@@ -187,7 +196,8 @@ test('a reviewed owner keeps its complete shell when a street packet includes it
   const asset = facades.values().next().value;
   const tile = tiles.get(asset.id);
   const entries = await streetTile(url, { tile, asset }, new AbortController().signal);
-  const first = entries.entries().next().value;
+  const [id, detail] = entries.entries().next().value;
+  const first = [id, { parts: detail.parts, shell: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]) }];
   const reviewed = { tiles: new Map([[tile.id, new Map([first])]]), bytes: asset.bytes };
   const { stream } = fixture(t, facades, reviewed);
   const state = await visit(stream, tile);
