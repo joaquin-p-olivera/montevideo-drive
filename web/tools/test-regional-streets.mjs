@@ -7,7 +7,7 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import * as Geo from '../src/geometry/index.js';
 import { CorridorGround } from '../src/corridor/ground.mjs';
-import { streetIndex, streetTile } from '../src/corridor/reviewed.mjs';
+import { streetBatch, streetIndex, streetTile } from '../src/corridor/reviewed.mjs';
 import { createStream } from '../src/corridor/stream.mjs';
 import { planSelection, validateCatalog } from '../src/world/streaming.mjs';
 
@@ -206,4 +206,32 @@ test('a reviewed owner keeps its complete shell when a street packet includes it
   assert(!state.streetBuildings.includes(first[0]));
   stream.update(0, 0);
   assert.equal(stream.snapshot().memory.bytes, 0);
+});
+
+test('near trim follows the observer across sector coordinates without replacing existing detail', () => {
+  const pane = {
+    wall: 'front',
+    lod: 'far',
+    material: 'glass',
+    roughness: 0.14,
+    position: new Float32Array([4, 1, -6, 6, 1, -6, 6, 3, -6, 4, 3, -6]),
+    color: new Uint8Array(16),
+  };
+  const original = { ...pane, wall: 'near', material: 'metal', roughness: 0.38, lod: 'near' };
+  const entries = new Map([[{}, { shell: new Float32Array(), parts: [original, pane] }]]);
+  const group = streetBatch(entries, new Geo.Point());
+  const metal = group.children.find((n) => n.name.startsWith('streets/metal')).geometry;
+  const prefix = Array.from(metal.index.array.slice(0, 6));
+  assert.equal(group.updateTrim(5, -39), 0);
+  assert.equal(metal.drawRange.count, 6);
+  assert.equal(group.updateTrim(5, -36), 1);
+  assert.equal(metal.drawRange.count, 6 + 13 * 6);
+  const version = metal.index.version;
+  assert.equal(group.updateTrim(5, -43), 1);
+  assert.equal(metal.index.version, version);
+  assert.equal(group.updateTrim(5, -45), 0);
+  assert.equal(metal.drawRange.count, 6);
+  assert.deepEqual(Array.from(metal.index.array.slice(0, 6)), prefix);
+  assert.equal(group.updateTrim(5, -6), 1);
+  assert(metal.attributes.position.array.every(Number.isFinite));
 });

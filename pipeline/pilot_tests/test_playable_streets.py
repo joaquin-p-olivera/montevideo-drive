@@ -9,7 +9,7 @@ import shapely as geo
 
 from regional_playable import binary
 from regional_world import encoded
-from regional_playable_streets import indexed, measured_layer, ranked, road_samples, shell_patch, visible
+from regional_playable_streets import indexed, measured_layer, ranked, road_samples, recover_shell, shell_patch, visible
 
 
 def rectangle(x, y, width, length):
@@ -116,4 +116,16 @@ class StreetVisibility(TestCase):
              patch("regional_playable_streets.clip", side_effect=lambda tris, wall: tris) as clipping:
             self.assertIsNone(measured_layer(self.tile, rows, [self.wall], None, None, 4096, far=None))
         self.assertEqual(rows[0]["hold"], "shell")
-        clipping.assert_called_once()
+        self.assertEqual(clipping.call_count, 2)
+
+    def test_recover_only_one_complete_wall_with_small_depth_drift(self):
+        wall = dict(baseLocal=[0, 0, 0], right=[1, 0, 0], sizeM=[5, 3])
+        surface = np.array([[0, 0, .018], [5, 0, .022], [5, 4, .022], [0, 4, .018]])
+        source = surface[[[0, 1, 2], [2, 3, 0]]]
+        cut, fit = recover_shell(source, wall)
+        self.assertAlmostEqual(fit["offsetM"], .018)
+        self.assertAlmostEqual(fit["slope"], .0008)
+        self.assertTrue((cut[:, :, 1] >= 3).all())
+        self.assertIsNone(recover_shell(source[:1], wall))
+        self.assertIsNone(recover_shell(np.concatenate([source, source]), wall))
+        self.assertIsNone(recover_shell(source+[0, 0, .01], wall))

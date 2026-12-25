@@ -61,6 +61,7 @@ def traverse(page, args):
     outbound = samples(page, grid, length, args.step)
     reviewed = set()
     measured = set()
+    peak_close = 0
     peak_payload = 0
     owners = []
     crossings = []
@@ -77,6 +78,7 @@ def traverse(page, args):
                     stream = state['stream']
                     if args.street_facades:
                         measured.update(stream['streetBuildings'])
+                        peak_close = max(peak_close, stream['closeWalls'])
                         if stream['streetFallbacks']:
                             raise RuntimeError('Unexpected street fallback')
                     if args.regional or args.street_facades:
@@ -141,7 +143,7 @@ def traverse(page, args):
         raise RuntimeError('No reviewed building mounted along the route')
     if args.street_facades and not measured:
         raise RuntimeError('No measured facade mounted along the route')
-    return dict(measuredBuildings=sorted(measured), reviewedBuildings=sorted(reviewed), peakCombinedBytes=peak_payload,
+    return dict(peakCloseWalls=peak_close, measuredBuildings=sorted(measured), reviewedBuildings=sorted(reviewed), peakCombinedBytes=peak_payload,
                 distanceMeters=2*length, steps=2*(len(outbound)-1), renderEvery=args.render_every,
                 heldSteps=holds, owners=owners, crossings=crossings, metrics=metrics,
                 csvRows=len(raw.splitlines())-1,

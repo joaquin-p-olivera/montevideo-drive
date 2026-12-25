@@ -124,6 +124,48 @@ def shell_patch(mesh, cut):
     return dict(sourceTriangles=len(original), removed=removed, shell=indexed(binary(fragments)) if fragments else "")
 
 
+def recover_shell(triangles, wall):
+    """Fit a small depth correction only against a single, nearly complete vertical backing."""
+    base, right = np.asarray(wall["baseLocal"]), np.asarray(wall["right"])
+    normal = np.cross(right, [0., 1., 0.])
+    width, height = wall["sizeM"]
+    relative = triangles-base
+    x, y, z = relative @ right, relative[:, :, 1], relative @ normal
+    mask = ((np.max(np.abs(z), axis=1) <= .025) & (np.ptp(y, axis=1) > .001)
+            & (x.max(axis=1) > 0) & (x.min(axis=1) < width)
+            & (y.max(axis=1) > 0) & (y.min(axis=1) < height))
+    if not mask.any():
+        return None
+    projected = geo.polygons(np.stack([x[mask], y[mask]], axis=2))
+    patches = geo.intersection(projected, geo.box(0, 0, width, height))
+    area = geo.area(geo.union_all(patches))
+    coverage = area/(width*height)
+    if coverage < .99 or geo.area(patches).sum()-area > .001:
+        return None
+    slope, offset = np.polyfit(x[mask].ravel(), z[mask].ravel(), 1)
+    error = float(np.max(np.abs(z[mask]-slope*x[mask]-offset)))
+    if error > .004 or abs(slope) > .01 or max(abs(offset), abs(offset+slope*width)) > .025:
+        return None
+    # Translate the clipping window in depth only. Its horizontal and vertical
+    # boundaries stay identical to those of the original facade.
+    middle = (z[mask].max()+z[mask].min())/2
+    if np.max(abs(z[mask]-middle)) > .015:
+        return None
+    fragments = clip(triangles[mask], dict(wall, baseLocal=base+middle*normal))
+    cut = np.concatenate([triangles[~mask], fragments])
+    fit = dict(offsetM=float(offset), slope=float(slope), errorM=error, coverage=float(coverage))
+    return (cut, fit) if len(cut) else None
+
+
+def align(part, wall, fit):
+    right = np.asarray(wall["right"])
+    normal = np.cross(right, [0., 1., 0.])
+    points = np.frombuffer(b64decode(part["position"]), "<f4").reshape(-1, 3)
+    depth = fit["offsetM"]+fit["slope"]*((points-wall["baseLocal"]) @ right)
+    adjusted = points+depth[:, None]*normal
+    return dict(part, position=binary(adjusted.astype("<f4").tobytes()))
+
+
 def measured_layer(tile, rows, walls, near, buildings, budget, *, far):
     """Reserve the original near set, then spend the freed space on measured far meshes."""
     by_id = {w["wallId"]: w for w in walls}
@@ -149,7 +191,7 @@ def measured_layer(tile, rows, walls, near, buildings, budget, *, far):
         # the comma separating two buildings, except after the last record.
         used = empty - 1 + sum(sizes.values())
         for row in candidates:
-            if row.get("selected") or row.get("hold") == "shell":
+            if row.get("selected"):
                 continue
             owner, key = row["building"], row["wall"]
             require(owner in meshes and owner in tile["buildingIds"], "Unknown building")
@@ -158,15 +200,21 @@ def measured_layer(tile, rows, walls, near, buildings, budget, *, far):
             vertices, faces = meshes[owner]
             original = shells[owner] if owner in shells else vertices[faces]
             cut = clip(original, wall)
+            fit = None
             if not len(cut) or np.array_equal(cut, original):
-                row["hold"] = "shell"
-                continue
+                recovered = recover_shell(original, wall) if lod == "far" else None
+                if recovered is None:
+                    row["hold"] = "shell"
+                    continue
+                cut, fit = recovered
             spans = wall["ranges"][lod]
             if lod == "near" and sum(r["count"] for r in spans)*32 > budget:
                 row["hold"] = "budget"
                 continue
             parts = extract(blob, {key: spans}, [key])
             require(parts, "Missing facade geometry")
+            if fit:
+                parts = [align(part, wall, fit) for part in parts]
             if lod == "far":
                 backing = shell_patch(meshes[owner], cut)
                 parts = [dict(compact(part), lod="far") for part in parts]
@@ -184,6 +232,8 @@ def measured_layer(tile, rows, walls, near, buildings, budget, *, far):
             pieces[owner], shells[owner] = candidate, cut
             row.pop("hold", None)
             row.update(selected=True, lod=lod)
+            if fit:
+                row["shellFit"] = fit
             if lod == "near" and len(pieces) == 12:
                 break
     if not pieces:
@@ -248,11 +298,12 @@ def build(root, revision, out, corridor, budget=LIMIT, with_base=False):
             near=sum(r["lod"] == "near" for r in selected),
             far=sum(r["lod"] == "far" for r in selected),
             budget=sum(r.get("hold") == "budget" for r in rows),
+            recovered=sum("shellFit" in r for r in selected),
             shell=sum(r.get("hold") == "shell" for r in rows),
             priority=sum(r["score"] for r in targets[:8])))
         atomic(out/"visibility"/(key+".json"), seal(dict(sector=key, revisionSource=revision, rows=rows)))
     totals = {field: sum(r[field] for r in summaries) for field in (
-        "total", "visible", "measured", "delivered", "targets", "near", "far", "budget", "shell")}
+        "total", "visible", "measured", "delivered", "targets", "near", "far", "budget", "shell", "recovered")}
     ordered = [r["id"] for r in sorted(summaries, key=lambda row: (-row["priority"], row["id"])) if r["targets"]]
     batches = [ordered[i:i+8] for i in range(0, len(ordered), 8)]
     if len(batches) >= 2 and len(batches[-1]) == 1:
