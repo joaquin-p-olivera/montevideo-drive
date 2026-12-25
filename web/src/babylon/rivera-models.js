@@ -1,5 +1,34 @@
 import { LoadAssetContainerAsync, Matrix, Quaternion, Vector3, VertexBuffer } from '@babylonjs/core';
 
+import { CityMaterial } from './city-material.js';
+
+class CanopyWind extends CityMaterial {
+  constructor(mat) {
+    super(mat, 'Rivera breeze', 181, {}, true, true);
+    this.time = 0;
+  }
+
+  getClassName() {
+    return 'RiveraBreeze';
+  }
+  getUniforms() {
+    return { ubo: [{ name: 'breezeTime', size: 1, type: 'float' }] };
+  }
+  bindForSubMesh(buffer) {
+    buffer.updateFloat('breezeTime', this.time);
+  }
+  chunks(stage) {
+    if (stage === 'vertex')
+      return {
+        CUSTOM_VERTEX_UPDATE_POSITION: `
+     let phase: f32 = dot(positionUpdated.xz,vec2f(.62,.85));
+     let flutter: f32 = sin(phase+uniforms.breezeTime*1.74)+.32*sin(phase*2.4+uniforms.breezeTime*3.);
+     positionUpdated.x+=.084*flutter*smoothstep(4.,15.,positionUpdated.y);
+     `,
+      };
+  }
+}
+
 const key = (x, y) => Math.round(100 * x) * 1000000 + Math.round(100 * y);
 
 // Use the post-pruning inventory. Never add a tree to the carriageway or
@@ -39,7 +68,7 @@ export function terrace(ground) {
     terrace: [place(-1.42, 0.88, 1.51, 1), place(0.75, 0.89, 1.67, 1)],
     planter: [
       place(-2.97, 0.62, 1.5, 1.34),
-      place(3.37, 0.52, 0.4, 1.12),
+      place(-0.36, 0.46, 0.4, 0.94),
       place(8.27, 0.5, 3.2, 1.16),
       place(17.86, 0.64, 2.2, 1.5),
       place(18.53, -3.7, 0.9, 1.2),
@@ -51,7 +80,7 @@ export function inventory(stands, ground) {
   const trees = riveraTrees(stands).map(([x, y, z, h, r]) => ({
     x,
     y,
-    matrix: pose(x, y, z - 0.065, x * 2.399 + y * 0.17, r / 12.9, (h + 0.065) / 19.9),
+    matrix: pose(x, y, z - 0.17, x * 2.399 + y * 0.17, r / 12.9, (h + 0.17) / 19.55),
   }));
   const index = new Map(trees.map((site, i) => [key(site.x, site.y), i]));
   let active = 0;
@@ -68,7 +97,7 @@ export function inventory(stands, ground) {
     select(x, y) {
       for (const [i, t] of trees.entries()) {
         const bit = 1 << i;
-        if (Math.hypot(t.x - x, t.y - y) < (active & bit ? 50 : 43)) active |= bit;
+        if (Math.hypot(t.x - x, t.y - y) < (active & bit ? 34 : 30)) active |= bit;
         else active &= ~bit;
       }
       return active;
@@ -107,7 +136,8 @@ export async function installRivera(scene, pilot) {
   try {
     const supply = inventory(pilot.riveraStands, pilot.ground);
     const layers = {};
-    let triangles = 0;
+    let triangles = 0,
+      wind;
     for (const [name, sites] of Object.entries(supply.sites)) {
       const meshes = pack.meshes.filter((m) => m.getTotalVertices() && m.name.startsWith(name));
       if (meshes.length !== (name === 'jacaranda' ? 3 : 2) || !sites.length)
@@ -115,11 +145,17 @@ export async function installRivera(scene, pilot) {
       for (const mesh of meshes) {
         mesh.material.metallicF0Factor = 0.36;
         if (name === 'jacaranda') {
+          if (mesh.material.name === 'jacaranda_tree_leaves') {
+            wind = new CanopyWind(mesh.material);
+          }
           // Lift the lower branches over the pedestrian clearance while
           // retaining the tip and a continuous trunk across material seams.
           const p = mesh.getVerticesData(VertexBuffer.PositionKind);
           for (let j = 1; j < p.length; j += 3) {
             const y = p[j];
+            const taper = 0.69 + 0.31 * Math.max(0, Math.min(1, y / 2.2));
+            p[j - 1] *= taper;
+            p[j + 1] *= taper;
             p[j] = y < 2.2 ? y * 2.55 : 5.61 + (y - 2.2) * 0.807;
           }
           mesh.setVerticesData(VertexBuffer.PositionKind, p);
@@ -128,11 +164,15 @@ export async function installRivera(scene, pilot) {
       }
       layers[name] = layer(meshes, sites);
     }
+    if (!wind) throw Error('Missing Rivera leaf material');
     pack.addAllToScene();
     let activeTrees = 0,
       street = false;
     return {
       replaced: supply.replaced,
+      sway(clock) {
+        wind.time = clock;
+      },
       select(x, y) {
         const mask = supply.select(x, y);
         layers.jacaranda(mask);

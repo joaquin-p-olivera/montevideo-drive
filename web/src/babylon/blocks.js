@@ -197,6 +197,7 @@ export function rig(scene, pilot, texture) {
       floor.normal.copyFrom(up);
       floor.d = -Vector3.Dot(up, chassis.position);
     }
+    pilot.riveraModels?.sway(clock);
     const above = focus.y - shadowFocus.y > 14;
     const refresh =
       above !== highView || lastLevel !== level || (observer.x - lastX) ** 2 + (observer.y - lastY) ** 2 >= 9;
