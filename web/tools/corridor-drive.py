@@ -60,6 +60,7 @@ def traverse(page, args):
         raise ValueError('Route and game length disagree')
     outbound = samples(page, grid, length, args.step)
     reviewed = set()
+    measured = set()
     peak_payload = 0
     owners = []
     crossings = []
@@ -74,9 +75,13 @@ def traverse(page, args):
                 while True:
                     state = page.evaluate(STEP, [meters, reverse, render])
                     stream = state['stream']
-                    if args.regional:
-                        reviewed.update(stream['reviewedBuildings'])
-                        payload = stream['reviewedBytes'] + stream['residentAndReservedBytes']
+                    if args.street_facades:
+                        measured.update(stream['streetBuildings'])
+                        if stream['streetFallbacks']:
+                            raise RuntimeError('Unexpected street fallback')
+                    if args.regional or args.street_facades:
+                        reviewed.update(stream.get('reviewedBuildings', []))
+                        payload = stream.get('reviewedBytes', 0) + stream['residentAndReservedBytes']
                         if payload > 32*1024**2:
                             raise RuntimeError('Combined corridor budget exceeded')
                         peak_payload = max(peak_payload, payload)
@@ -134,7 +139,9 @@ def traverse(page, args):
         raise RuntimeError(('Resources retained after close', after))
     if args.regional and not reviewed:
         raise RuntimeError('No reviewed building mounted along the route')
-    return dict(reviewedBuildings=sorted(reviewed), peakCombinedBytes=peak_payload,
+    if args.street_facades and not measured:
+        raise RuntimeError('No measured facade mounted along the route')
+    return dict(measuredBuildings=sorted(measured), reviewedBuildings=sorted(reviewed), peakCombinedBytes=peak_payload,
                 distanceMeters=2*length, steps=2*(len(outbound)-1), renderEvery=args.render_every,
                 heldSteps=holds, owners=owners, crossings=crossings, metrics=metrics,
                 csvRows=len(raw.splitlines())-1,
@@ -219,7 +226,9 @@ def run(args):
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
         page.on('response', lambda r: errors.append(f'{r.status} {r.url}') if r.status >= 400 else None)
         url += 'corredor.html?stage='+args.stage
-        if args.regional:
+        if args.street_facades:
+            url += '&regional=streets'
+        elif args.regional:
             url += '&regional=1'
         try:
             page.goto(url+'&test=1')
@@ -240,6 +249,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--public', type=Path, default=PUBLIC)
     parser.add_argument('--stage', choices=['S16','S17-carga','S17-luz','S17-fachadas','S17-calles','S17'], default='S17')
+    parser.add_argument('--street-facades', action='store_true', help='verify lazy street-visible detail')
     parser.add_argument('--regional', action='store_true', help='check reviewed facades in the playable stream')
     parser.add_argument('--rehearse', action='store_true', help='simulate 900 s of guided driving without drawing each frame')
     parser.add_argument('--step', type=float, default=24, help='maximum metres per step')

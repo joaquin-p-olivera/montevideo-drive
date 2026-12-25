@@ -8,6 +8,8 @@ on:
       - web/src/corridor/**
       - web/public/corredor/**
       - web/tools/test-regional-playable.mjs
+      - web/tools/test-regional-streets.mjs
+      - web/tools/corridor-drive.py
       - pipeline/regional_reconstruction*.py
       - pipeline/pilot_tests/**
       - web/src/regional-pilot.mjs
@@ -256,7 +258,7 @@ jobs:
           node --test web/tools/test-regional-streaming.mjs web/tools/test-regional-near.mjs
           npm ci --prefix web --ignore-scripts --no-audit --no-fund
           cd web
-          node --test tools/test-regional-playable.mjs
+          node --test tools/test-regional-playable.mjs tools/test-regional-streets.mjs
           node_modules/.bin/esbuild src/regional-pilot.mjs --bundle --format=esm --outfile=../data/pilot.js
       - uses: actions/download-artifact@v4
         if: github.event_name == 'workflow_dispatch'
@@ -288,7 +290,7 @@ jobs:
         run: |
           [[ "$LIMIT" == 0 && -z "$RESUME" ]] || exit 1
           python pipeline/regional_playable_streets.py --root data/integration --revision "$REVISION" \
-            --corridor web/public/corredor --out data/streets
+            --corridor web/public/corredor --out data/streets --with-base
           jq -r '"## Street visibility", (.totals|tostring), .revision' data/streets/report.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
@@ -311,6 +313,37 @@ jobs:
         with:
           name: regional-corridor-sample
           path: data/streets/sample/
+          if-no-files-found: error
+      - name: Visit every sector with the production stream and stage the full map
+        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
+        shell: bash
+        run: |
+          cp data/streets/streets/pin.json web/src/corridor/street-pin.json
+          STREET_WORLD=data/streets node --test web/tools/test-regional-streets.mjs | tee data/stream-check.txt
+          npm run build:pilot --prefix web
+          npm run build:corredor --prefix web
+          mkdir -p data/game/corredor
+          cp -r web/public/{models,textures,corredor.html,corredor.js,rapier-pilot.mjs} data/game/
+          cp web/public/corredor/route.json data/game/corredor/
+          mv data/streets/{world.json,assets,streets} data/game/corredor/
+          if jq -e --slurpfile world data/game/corredor/world.json \
+            '(.tiles - [$world[0].tiles[].id]) == []' data/game/corredor/route.json; then
+            CHROMIUM=$(command -v google-chrome) python web/tools/corridor-drive.py --street-facades \
+              --public data/game --step 30 --render-every 5 > data/round-trip.json
+          fi
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
+        with:
+          name: regional-street-verification
+          path: |
+            data/round-trip.json
+            data/stream-check.txt
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all' && hashFiles('data/round-trip.json') != ''
+        with:
+          name: regional-playable-world
+          path: data/game/
           if-no-files-found: error
       - name: Prepare the pinned CPU segmentation model
         if: github.event_name == 'workflow_dispatch' && inputs.photo_limit != '0' && !contains(inputs.resume_run, ',')

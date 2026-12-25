@@ -1,4 +1,5 @@
-import { loadReviewed } from './reviewed.mjs';
+import streetPin from './street-pin.json';
+import { loadReviewed, streetIndex } from './reviewed.mjs';
 import pin from './reviewed-pin.json';
 import * as Geo from '../geometry/index.js';
 import { Car, Input } from '../player.js';
@@ -40,13 +41,24 @@ async function boot() {
     json(new URL('route.json', url)),
     loadCarModels('./models', true, level >= 3 ? { type: 'suv', version: window.BUILD_ID } : null),
   ]);
-  const requested = params.get('regional') === '1' && level >= 2;
+  const streets = params.get('regional') === 'streets' && level >= 2;
+  const requested = level >= 2 && (params.get('regional') === '1' || (streets && !catalog.integration));
+  let streetFacades;
+  if (streets) {
+    try {
+      streetFacades = await streetIndex(url, streetPin, catalog);
+      el('variant').textContent += ' · Frentes medidos en ' + streetFacades.size + ' sectores';
+    } catch (error) {
+      console.warn('Street facades unavailable', error);
+      el('variant').textContent += ' · Sin detalle de calle';
+    }
+  }
   const reviewed = requested ? await loadReviewed(url, pin, catalog) : null;
   if (requested)
     el('variant').textContent += reviewed
       ? ' · ' + reviewed.count + ' fachadas revisadas'
       : ' · Fachadas base';
-  if (reviewed) {
+  if (reviewed || streetFacades) {
     const credit = document.createElement('a');
     credit.href = 'https://creativecommons.org/licenses/by-sa/4.0/';
     credit.textContent = 'Mapillary contributors · CC BY-SA 4.0';
@@ -123,6 +135,7 @@ async function boot() {
   const stream = createStream({
     catalog,
     reviewed,
+    streetFacades,
     url,
     scene,
     origin,

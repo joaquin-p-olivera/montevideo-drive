@@ -8,20 +8,28 @@ function unpack(value) {
   return Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
 }
 
-export async function decodeReviewed(bytes, pin, catalog) {
+async function verify(bytes, pin) {
   check(bytes.byteLength === pin.bytes && pin.bytes <= 2 * 1024 ** 2);
   const hash = await crypto.subtle.digest('SHA-256', bytes);
   check(Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('') === pin.sha256);
-  const data = JSON.parse(new TextDecoder().decode(bytes));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+export async function decodeReviewed(bytes, pin, catalog) {
+  const data = await verify(bytes, pin);
   check(
     data.kind === 'regional-playable-facades' &&
       data.schemaVersion === 1 &&
       data.visualOnly === true &&
       data.catalog === catalog.revision
   );
+  return decodeTiles(data.tiles, pin, catalog);
+}
+
+function decodeTiles(entries, pin, catalog) {
   const tiles = new Map();
   const walls = new Set();
-  for (const entry of data.tiles) {
+  for (const entry of entries) {
     const tile = catalog.tiles.find((t) => t.id === entry.id);
     check(
       tile &&
@@ -56,29 +64,85 @@ export async function decodeReviewed(bytes, pin, catalog) {
   return { tiles, count: walls.size, bytes: pin.bytes };
 }
 
-export async function loadReviewed(url, pin, catalog) {
-  try {
-    const response = await fetch(new URL('reviewed.json.gz?v=' + pin.sha256, url), {
-      signal: AbortSignal.timeout(5000),
-    });
-    check(response.ok);
-    const body = /gzip/i.test(response.headers.get('Content-Encoding') || '')
+async function readBytes(url, pin, signal, compressed = true) {
+  check(Number.isSafeInteger(pin.bytes) && pin.bytes > 0 && pin.bytes <= 2 * 1024 ** 2);
+  const response = await fetch(url, { signal });
+  check(response.ok);
+  const body =
+    !compressed || /gzip/i.test(response.headers.get('Content-Encoding') || '')
       ? response.body
       : response.body.pipeThrough(new DecompressionStream('gzip'));
-    const reader = body.getReader();
-    const bytes = new Uint8Array(pin.bytes);
-    let offset = 0;
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (value.length > bytes.length - offset) {
-        await reader.cancel();
-        throw Error('Oversized facade payload');
-      }
-      bytes.set(value, offset);
-      offset += value.length;
+  const reader = body.getReader();
+  const bytes = new Uint8Array(pin.bytes);
+  let offset = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    if (value.length > bytes.length - offset) {
+      await reader.cancel();
+      throw Error('Oversized facade payload');
     }
-    check(offset === pin.bytes);
+    bytes.set(value, offset);
+    offset += value.length;
+  }
+  check(offset === pin.bytes);
+  return bytes;
+}
+
+export async function streetIndex(url, pin, catalog) {
+  const index = await verify(
+    await readBytes(
+      new URL('streets/index.json?v=' + pin.sha256, url),
+      pin,
+      AbortSignal.timeout(5000),
+      false
+    ),
+    pin
+  );
+  check(
+    index.kind === 'regional-street-facades' &&
+      index.visualOnly === true &&
+      index.schemaVersion === 1 &&
+      index.catalog === catalog.revision
+  );
+  const ids = new Set(catalog.tiles.map((t) => t.id));
+  const descriptors = new Map();
+  for (const row of index.tiles) {
+    check(
+      ids.delete(row.id) &&
+        /^[0-9a-f]{64}$/.test(row.sha256) &&
+        Number.isSafeInteger(row.bytes) &&
+        row.bytes > 0 &&
+        row.bytes <= 384 * 1024 &&
+        Number.isSafeInteger(row.walls) &&
+        row.walls > 0
+    );
+    descriptors.set(row.id, row);
+  }
+  return descriptors;
+}
+
+export async function streetTile(url, task, signal) {
+  const pin = task.asset;
+  const timeout = AbortSignal.timeout(5000);
+  const bytes = await readBytes(
+    new URL('streets/' + pin.sha256 + '.json.gz', url),
+    pin,
+    AbortSignal.any([timeout, signal])
+  );
+  const entry = await verify(bytes, pin);
+  const result = decodeTiles([entry], pin, { tiles: [task.tile] });
+  check(result.count === pin.walls && entry.buildings.length === pin.buildings);
+  return result.tiles.get(task.tile.id);
+}
+
+export async function loadReviewed(url, pin, catalog) {
+  try {
+    const bytes = await readBytes(
+      new URL('reviewed.json.gz?v=' + pin.sha256, url),
+      pin,
+      AbortSignal.timeout(5000)
+    );
     return await decodeReviewed(bytes, pin, catalog);
   } catch (error) {
     console.warn('Using the original corridor buildings', error);

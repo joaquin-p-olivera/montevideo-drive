@@ -1,6 +1,5 @@
 """Plan road-visible fronts across a sealed integration and stream measured details by owner."""
 import argparse
-from shapely.geometry import shape
 import gzip
 import logging
 from pathlib import Path
@@ -10,6 +9,7 @@ import numpy as np
 from scipy.ndimage import binary_erosion
 from scipy.spatial import cKDTree
 import shapely as geo
+from shapely.geometry import shape
 
 from regional_campaign import atomic, seal
 from regional_playable import binary, clip, extract
@@ -131,10 +131,10 @@ def measured_layer(tile, rows, walls, near, buildings, budget):
                 buildings=list(pieces.values()))
 
 
-def build(root, revision, out, corridor, budget=LIMIT):
+def build(root, revision, out, corridor, budget=LIMIT, with_base=False):
     manifest = verified(root/"integration.json", revision)
     require(manifest["kind"] == "regional-integration" and 0 < budget <= LIMIT, "Invalid street export")
-    world, _, pe = catalog(root, manifest)
+    world, paths, pe = catalog(root, manifest)
     tiles = {t["id"]: t for t in world["tiles"]}
     public = read(corridor/"world.json")
     demo = {t["id"]: t for t in public["tiles"]}
@@ -195,6 +195,14 @@ def build(root, revision, out, corridor, budget=LIMIT):
                        peakBytes=max((r["bytes"] for r in descriptors), default=0)))
     atomic(out/"report.json", report)
     atomic(out/"world.json", world)
+    if with_base:
+        # Recovered terrain can have a different integration path. The runtime
+        # uses content addresses for every layer, including recovered assets.
+        (out/"assets").mkdir()
+        for alias, path in paths.items():
+            source = checked(root, manifest, path)
+            require(alias == "assets/"+manifest["files"][path]+".glb", "Invalid world alias")
+            shutil.copyfile(source, out/alias)
     for target, entries, folder in [(world, descriptors, dest), (public, [d for d in descriptors if d["id"] in demo], out/"sample")]:
         if target is public:
             for entry in entries:
@@ -218,5 +226,6 @@ if __name__ == "__main__":
     for flag in ("root", "out", "corridor"):
         parser.add_argument("--"+flag, type=Path, required=True)
     parser.add_argument("--revision", required=True)
+    parser.add_argument("--with-base", action="store_true", help="Stage the verified world for the corridor loader")
     args = parser.parse_args()
-    build(args.root, args.revision, args.out, args.corridor)
+    build(args.root, args.revision, args.out, args.corridor, with_base=args.with_base)
