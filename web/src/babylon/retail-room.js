@@ -3,7 +3,7 @@ import { paint } from './surface-data.js';
 // The jamb plane is d = 0. The view through each measured opening ends
 // inside the footprint. Furniture and depths are visual approximations,
 // not a surveyed shop floor plan. Keep the two corner rooms disjoint.
-export function retailRoom(face, point, rect, type, cell, w, h, index) {
+export function retailRoom(face, point, rect, type, cell, w, h, index, volume = false) {
   const grocery = type === 'grocery';
   const ice = type === 'grido';
   const depth = grocery ? (w < 1.5 || (w > 2 && w < 2.3) ? 0.49 : 0.98) : 1.86;
@@ -47,6 +47,18 @@ export function retailRoom(face, point, rect, type, cell, w, h, index) {
   // bays carry staggered physical shelves with merchandise silhouettes.
   rect('shop-recess', { r: 1.7, g: 1.62, b: 1.47 }, 0, w, 0, h, rear, cell);
   if (grocery) {
+    if (volume) {
+      // The cooler casing, recessed grille and shelf uprights sit behind
+      // the pane. Leave the centre of the photographed bay unobstructed.
+      box(0.02, w - 0.02, h - 0.33, h - 0.19, -0.144, 0.144, 0x454848, 0x696961);
+      for (let y = h - 0.3; y < h - 0.204; y += 0.024)
+        box(0.072, w - 0.072, y, y + 0.011, -0.134, 0.012, 0x22242a, 0x858275);
+      for (const f of cell === 2 ? [0.055, 0.945] : [0.055, 0.485, 0.945]) {
+        const x = w * f;
+        box(x - 0.021, x + 0.021, 0.035, h - 0.33, -0.129, 0.046, 0x838580, 0x39383b);
+        box(x - 0.011, x + 0.011, 0.075, h - 0.33, -0.121, 0.01, 0x363738, 0x211f20);
+      }
+    }
     const palette = [0x933427, 0x997131, 0xd9c797, 0x31685c, 0x74281b, 0xa8ae8c, 0x394780, 0xbc5734];
     let seed = 139 + index * 37;
     const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
@@ -142,6 +154,19 @@ export function retailRoom(face, point, rect, type, cell, w, h, index) {
   } else {
     box(0.29, 0.45, 0, 0.84, -0.46, 0.19, 0x777c81, 0x363638);
     box(w - 0.45, w - 0.29, 0, 0.84, -0.46, 0.19, 0x777c81, 0x363638);
+  }
+  if (volume) {
+    // Return the counter to the floor and close the display case ends.
+    if (ice) {
+      for (const edge of [w * 0.41, w - 0.31])
+        box(edge, edge + 0.02, 0.79, 1.24, -0.847, 0.36, 0xb2b5b0, 0x535653);
+      box(w * 0.41, w - 0.29, 1.225, 1.253, -0.837, 0.38, 0xefece0, 0x9a9a93);
+    }
+    for (const x of [0.07, w - 0.15]) {
+      box(x, x + 0.08, 0.003, h - 0.16, -0.072, 0.11, 0x4d5153, 0x939388);
+      box(x + 0.016, x + 0.064, 0.16, h - 0.23, -0.067, 0.008, 0x242a2d, 0x272629);
+    }
+    box(0.07, w - 0.07, h - 0.178, h - 0.068, -0.072, 0.126, 0x787773, 0x3f4341);
   }
   // Frosted safety band and opposing stainless-steel pulls.
   const seam = ice ? w / 3 : w / 2;
