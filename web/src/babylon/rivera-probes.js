@@ -62,6 +62,8 @@ export function probeAtlas({ w, h, cell, nx, ny }, data, centres = sites) {
 
 const receivers = new Set([
   'window',
+  'Rivera rail',
+  'Rivera glass',
   'residential-pane',
   'shop-glass',
   'GT paint',
@@ -72,7 +74,7 @@ const receivers = new Set([
   'car-paint',
   'npc-paint',
 ]);
-export function installProbes(scene, ground, columns) {
+export function installProbes(scene, ground, columns, deep = false) {
   const map = RawTexture.CreateRGBATexture(
     probeAtlas(ground, columns),
     width,
@@ -86,13 +88,14 @@ export function installProbes(scene, ground, columns) {
   map.wrapU = Texture.WRAP_ADDRESSMODE;
   map.wrapV = Texture.CLAMP_ADDRESSMODE;
   map.gammaSpace = false;
-  for (const mat of scene.materials) if (receivers.has(mat.name)) new LocalReflection(mat, map);
+  for (const mat of scene.materials) if (receivers.has(mat.name)) new LocalReflection(mat, map, deep);
 }
 
 class LocalReflection extends CityMaterial {
-  constructor(mat, map) {
+  constructor(mat, map, deep) {
     super(mat, 'Local street radiance', 196, {}, true, true);
     this.map = map;
+    this.deep = deep;
   }
   getClassName() {
     return 'RiveraProbes';
@@ -135,7 +138,7 @@ class LocalReflection extends CityMaterial {
     finalRadianceScaled = finalRadianceScaled*(1.-influence*reflectedField.a)+influence*reflectedField.rgb*probeGain;
   }
 }
-${this._material.name === 'window' ? lobby : ''}
+${this._material.name === 'window' ? (this.deep ? furnishedLobby : lobby) : ''}
 #endif`,
     };
   }
@@ -143,7 +146,8 @@ ${this._material.name === 'window' ? lobby : ''}
 // Diamantis, frontage 725. The surveyed wall chord and the glass offset
 // come from solano.js. Trace the transmitted ray inside a shallow lobby
 // behind the existing mullions. All interior dimensions are estimates.
-export const lobby = `
+function lobbyLayer(interior) {
+  return `
 {
   let coord: vec2f = (fragmentInputs.vPositionW.xz-vec2f(82.27766,71.87003))*vec2f(1.,-1.);
   let chord: vec2f = vec2f(dot(coord,vec2f(-.59271852,.80540968)),dot(coord,vec2f(.80540968,.59271852)))-vec2f(123.98,12.67);
@@ -169,9 +173,38 @@ export const lobby = `
       let ceiling: vec3f = vec3f(.074,.069,.055)+vec3f(.74,.60,.41)*downlight;
       room=select(vec3f(.14,.128,.11)*exp(-.26*hit*dz),ceiling,transmission.y>0.);
     }
+    ${interior}
     let through: f32 = .86*(1.-pow(1.-dz,4.));
     finalDiffuse=mix(finalDiffuse,room*(.29+.42*uniforms.probeLight),through);
     finalIrradiance*=1.-through;
     finalRadianceScaled*=1.34;
   }
 }`;
+}
+
+export const lobby = lobbyLayer('');
+// Intersect an intermediate colonnade before the far wall. Keep the light
+// wells on the rear plane so the columns can pass in front as the car moves.
+export const furnishedLobby = lobbyLayer(`
+    let recess: f32 = 1.-smoothstep(.035,.065,abs(bay-.355));
+    let glow: f32 = exp(-7.*bay*bay-1.7*abs(3.16-wall.y));
+    if(hit*dz>5.19){
+      room+=vec3f(.53,.32,.17)*glow;
+      room*=1.-.64*recess;
+      if(wall.y<.17){room*=.34;}
+    }
+    let inner: f32 = 1.68/dz;
+    if(inner<hit){
+      let faceX: f32 = u+du*inner;
+      let faceY: f32 = h+transmission.y*inner;
+      let axis: f32 = abs(fract((faceX+2.35)/4.7)-.5)*4.7;
+      if(axis<.31){
+        let flank: f32 = smoothstep(.19,.3,axis);
+        room=mix(vec3f(.322,.257,.186),vec3f(.086,.069,.057),flank)*(.35+.65*smoothstep(.04,1.2,faceY));
+      }
+      if(faceY>3.64){
+        let strip: f32=1.-smoothstep(.025,.067,abs(faceY-3.79));
+        room=vec3f(.12,.093,.071)+strip*vec3f(1.35,1.02,.66);
+      }
+    }
+`);

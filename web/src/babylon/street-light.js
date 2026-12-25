@@ -22,7 +22,7 @@ export function streetLight(scene, pilot) {
   const { ground, crowns } = pilot;
   const bytes = new Uint8Array(side * side * 4);
   const packed = columns(ground, crowns, pilot.city.reflectance);
-  if (pilot.showcase && pilot.film?.glass) installProbes(scene, ground, packed);
+  if (pilot.showcase && pilot.film?.glass) installProbes(scene, ground, packed, pilot.deepFronts);
   const local = {
     district: field(scene, packed, ground.nx, ground.ny),
     traffic: field(scene, bytes, side, side),
