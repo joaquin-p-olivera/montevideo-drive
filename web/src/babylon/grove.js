@@ -1,3 +1,4 @@
+import { CityMaterial } from './city-material.js';
 import { lowerCrown, rootCollar } from './street-grove.js';
 import { Color3, Mesh, PBRMaterial, VertexData } from '@babylonjs/core';
 import { Vector3 } from '@babylonjs/core';
@@ -305,7 +306,7 @@ export function lightCrown({ positions, normals, colors }) {
     colors[i + 2] *= 1.23 - 0.38 * sky;
   }
 }
-function batch(scene, source, texture, near, phase, study, block, district, street) {
+function batch(scene, source, texture, near, phase, study, block, district, street, trees) {
   // Both tree prototypes use the same boundary. Only change the local LOD
   // descriptor, keeping the source used for the lighting field intact.
   const lod = source.userData.instanceLOD;
@@ -324,6 +325,11 @@ function batch(scene, source, texture, near, phase, study, block, district, stre
   if (study && leaves && !palm) {
     mesh.material.albedoColor.multiplyInPlace(new Color3(1.27, 1.22, 1.31));
     mesh.material.alphaCutOff *= 0.9;
+  }
+  if (trees && leaves) {
+    new LeafLight(mesh.material, scene.getLightByName('sun'));
+    mesh.material.albedoColor.multiplyInPlace(new Color3(0.86, 0.94, 1.09));
+    mesh.material.metallicF0Factor = 0.28;
   }
   mesh.receiveShadows = true;
   const sway = leaves && near ? wind(mesh, data, palm, phase) : () => {};
@@ -366,6 +372,12 @@ function batch(scene, source, texture, near, phase, study, block, district, stre
         colors[4 * count] = shade * rgb[3 * i] * (leaves ? 0.9 + 0.14 * warmth : 1);
         colors[4 * count + 1] = shade * rgb[3 * i + 1] * (leaves ? 0.94 + 0.06 * warmth : 1);
         colors[4 * count + 2] = shade * rgb[3 * i + 2] * (1 - 0.08 * warmth);
+        if (trees && leaves) {
+          const hue = Math.sin(src[j + 12] * 2.73 - src[j + 14] * 0.73);
+          colors[4 * count] *= 1 + 0.22 * hue;
+          colors[4 * count + 1] *= 1 - 0.085 * hue;
+          colors[4 * count + 2] *= 1 - 0.2 * hue;
+        }
         colors[4 * count + 3] = 1;
       }
       count++;
@@ -397,7 +409,8 @@ export function grove(scene, pilot, texture) {
         pilot.riveraTrial,
         pilot.riveraBlock,
         pilot.districtStudy,
-        pilot.streetStudy
+        pilot.streetStudy,
+        pilot.film?.trees
       )
     );
   for (const src of pilot.instances) {
@@ -417,4 +430,36 @@ export function grove(scene, pilot, texture) {
     }
   }
   return batches;
+}
+
+// Approximate light passing through thin leaves. The vertex colour carries
+// the inner crown attenuation and the solar term falls to zero at night.
+class LeafLight extends CityMaterial {
+  constructor(material, sun) {
+    super(material, 'Leaf transmission', 184, {}, true, true);
+    this.sun = sun;
+  }
+  getClassName() {
+    return 'BuceoLeafLight';
+  }
+  getUniforms() {
+    return { ubo: [{ name: 'leafSun', size: 4, type: 'vec4' }] };
+  }
+  bindForSubMesh(buffer) {
+    const { direction: d, intensity } = this.sun;
+    buffer.updateFloat4('leafSun', d.x, d.y, d.z, Math.max(0, intensity - 0.25));
+  }
+  chunks(stage) {
+    if (stage !== 'fragment') return null;
+    return {
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+      {
+        let beam: vec4f =uniforms.leafSun;
+        let through: f32 =pow(max(0.,dot(beam.xyz,viewDirectionW)),3.);
+        let thin: f32 =smoothstep(-.35,.55,dot(normalW,beam.xyz));
+        let energy: f32 =beam.w*(.043+.175*through)*thin;
+        finalDiffuse+=surfaceAlbedo*vec3f(1.36,1.,.48)*energy;
+      }`,
+    };
+  }
 }
