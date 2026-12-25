@@ -15,7 +15,19 @@ test('distant geometry follows the wall survey and leaves the collision raster i
   const heights = ground.height.slice();
   const walls = city.arrays.wall_pos.slice();
   const layers = new Map();
-  distantCity(city, ground, (key, mesh) => layers.set(key, mesh));
+  let sheet;
+  distantCity(city, ground, (key, mesh, matrix, tint, map) => {
+    layers.set(key, mesh);
+    if (key === 'distant-city') sheet = map;
+  });
+  assert.equal(sheet.data.length, 128 * 128 * 4);
+  assert.ok(sheet.data.some((v) => v < 100));
+  const uv = layers.get('distant-city').attributes.uv;
+  assert.ok(uv.array.every(Number.isFinite));
+  assert.ok(uv.array.some((v) => v > 1));
+  assert.ok(
+    uv.array.some((v, i) => i % 6 === 0 && v === 0 && uv.array.subarray(i, i + 6).every((n) => n === 0))
+  );
   const shell = layers.get('distant-city').attributes.position;
   assert.ok(shell.count > 0 && shell.count < walls.length / 9);
   const xy = new Set();
@@ -26,7 +38,9 @@ test('distant geometry follows the wall survey and leaves the collision raster i
     if (shell.getX(i) > 400 && shell.getY(i) > 30) east++;
   }
   assert.ok(east > 0);
-  assert.ok(layers.get('distant-land').attributes.position.count < heights.length / 10);
+  const land = layers.get('distant-land');
+  assert.ok(land.attributes.position.count < heights.length / 10);
+  checkBackdropClearance(land, ground);
   assert.equal(layers.get('open-water').index.count, 6);
   assert.deepEqual(heights, ground.height);
   assert.deepEqual(walls, city.arrays.wall_pos);
@@ -87,3 +101,33 @@ test('street joints collect sediment and wet surfaces recover their dry response
   dampPaving(materials, false);
   assert.equal(tile.roughness, dry);
 });
+
+// Rasterize each actual backdrop face on the fine terrain samples. Include
+// the lowered street cells that exposed grey wedges on the Rambla bank.
+function checkBackdropClearance(mesh, ground) {
+  const { nx, ny, cell, height, flags, sink } = ground;
+  const seen = new Uint8Array(nx * ny);
+  const p = mesh.attributes.position;
+  for (let k = 0; k < mesh.index.count; k += 3) {
+    let [a, b, c] = mesh.index.array.subarray(k, k + 3);
+    if (p.getZ(a) === p.getZ(b)) [a, b, c] = [b, c, a];
+    const x = p.getX(a),
+      z = p.getZ(a);
+    const dx = p.getX(c) - x,
+      dz = p.getZ(b) - z;
+    const i0 = x / cell + (nx - 1) / 2,
+      j0 = z / cell + (ny - 1) / 2;
+    for (let j = 0; j <= Math.abs(dz) / cell; j++) {
+      for (let i = 0; i <= Math.abs(dx) / cell; i++) {
+        const u = (i * cell) / Math.abs(dx),
+          v = (j * cell) / Math.abs(dz);
+        if (u + v > 1) continue;
+        const index = (j0 + j * Math.sign(dz)) * nx + i0 + i * Math.sign(dx);
+        const y = p.getY(a) * (1 - u - v) + p.getY(c) * u + p.getY(b) * v;
+        assert.ok(y <= height[index] - (flags[index] & 1 ? sink : 0) - 0.149);
+        seen[index] = 1;
+      }
+    }
+  }
+  assert.ok(seen.every(Boolean));
+}

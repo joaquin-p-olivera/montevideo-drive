@@ -1,4 +1,4 @@
-import { reviewedBuilding, streetTile } from './reviewed.mjs';
+import { reviewedBuilding, streetBatch, streetTile } from './reviewed.mjs';
 import * as Geo from '../geometry/index.js';
 import { StreamManager } from '../world/streaming.mjs';
 import { tileAt, tileId, toRenderPosition } from '../world/grid.mjs';
@@ -115,7 +115,20 @@ function visibility(layer, task, force = false) {
     if (replacement) replacement.visible = node.visible;
     else if (node.visible) {
       const src = node.geometry.index.array;
-      for (let i = 0; i < src.length; i++) g.index.array[count++] = src[i] + offset;
+      // Only suppress clipped triangles in the visual batch. The source
+      // index buffer remains intact for collision and later eviction.
+      const removed = layer.streetNodes?.get(node);
+      let start = 0;
+      if (removed) {
+        for (const triangle of removed) {
+          for (let i = start; i < triangle * 3; i++) g.index.array[count++] = src[i] + offset;
+          start = triangle * 3 + 3;
+        }
+      }
+      // Legacy packets replace the entire building.
+      if (removed !== null) {
+        for (let i = start; i < src.length; i++) g.index.array[count++] = src[i] + offset;
+      }
     }
     offset += node.geometry.attributes.position.count;
   }
@@ -258,22 +271,25 @@ export function createStream({
           if (layer.fallback) return;
           const buildings = manager.loaded.get(task.tile.id + '/buildings')?.resource;
           if (!buildings?.batch) return;
-          const root = new Geo.Assembly();
-          const additions = new Map();
+          const entries = new Map();
           for (const node of buildings.group.children) {
             const entry = layer.entries.get(nameOf(node));
             // A reviewed wall owns the whole clipped backing shell.
             if (!entry || buildings.replacements?.has(node) || !node.geometry.attributes.aInfo) continue;
-            const mesh = reviewedBuilding(node, entry, buildings.group.position);
-            additions.set(node, mesh);
-            root.add(mesh);
+            if (entry.removed && entry.sourceTriangles * 3 !== node.geometry.index.count) {
+              layer.entries = null;
+              layer.fallback = true;
+              return;
+            }
+            entries.set(node, entry);
           }
+          const root = streetBatch(entries, buildings.group.position);
+          const additions = new Map(Array.from(entries, ([node, entry]) => [node, entry.removed ?? null]));
           layer.entries = null;
           layer.root = root;
           layer.additions = additions;
           layer.buildings = buildings;
-          buildings.replacements ??= new Map();
-          for (const [node, mesh] of additions) buildings.replacements.set(node, mesh);
+          buildings.streetNodes = additions;
           visibility(buildings, { layer: 'buildings', ids: buildings.ids }, true);
           onMounted?.(root, task);
           memory.retain(root);
@@ -294,10 +310,10 @@ export function createStream({
         });
       },
       visibility,
-      dispose({ group, root, task, source, additions, buildings }) {
+      dispose({ group, root, task, source, buildings }) {
         if (source.layer === 'facades') {
           if (root) {
-            for (const node of additions.keys()) buildings.replacements.delete(node);
+            buildings.streetNodes = null;
             if (manager.loaded.has(source.tile.id + '/buildings')) {
               visibility(buildings, { layer: 'buildings', ids: buildings.ids }, true);
             }

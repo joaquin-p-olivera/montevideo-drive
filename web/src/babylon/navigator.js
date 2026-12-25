@@ -100,7 +100,8 @@ export function createNavigator({ pilot, scene, drive, explore }) {
   taxi = gameTaxi({
     scene: stage,
     city,
-    ground,
+    // Check pickup and drop-off clearance against the same solids as driving.
+    ground: drive.car.ground,
     car,
     parked: pilot.actors.parkedBodies.map(({ x, y, heading }) => [x, y, ground.heightAt(x, y), heading]),
     navigation,

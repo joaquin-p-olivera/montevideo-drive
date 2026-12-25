@@ -1,3 +1,4 @@
+import { approachPaint } from '../../src/babylon/pereyra-paint.js';
 import * as Geo from '../../src/geometry/index.js';
 import { wallField } from './wall-field.mjs';
 import { bakeBackdrop } from './backdrop.mjs';
@@ -78,7 +79,7 @@ export async function publish() {
   const raw = await readFile(new URL('city.b64.txt', assets), 'utf8');
   const city = decodeCity(manifest, raw);
   const { arrays } = city;
-  const { sectors, retained } = partition(arrays);
+  const { sectors, retained } = partition(approachPaint(arrays));
   const bytes = Buffer.from(raw, 'base64');
   const common = [],
     meta = {};

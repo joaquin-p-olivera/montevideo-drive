@@ -1,3 +1,4 @@
+import { splitterContact } from './pereyra-footprint.js';
 import { DrivingState, Input } from '../controllers.mjs';
 import { CAR_TYPES, carContact } from '../carmodels.js';
 import { vehicleBody } from '../vehicle-contact.mjs';
@@ -22,6 +23,7 @@ export function createDrive(city, ground, start, integral = false) {
     ? (x, y, margin) =>
         Math.abs(x) < city.size[0] / 2 - 16 - margin && Math.abs(y) < city.size[1] / 2 - 16 - margin
     : (x, y, margin) => radius2(x, y) < (168 - margin) ** 2;
+  if (integral) bounded.staticContact = splitterContact;
   bounded.roofAt = (x, y) => (inside(x, y, 0) ? ground.roofAt(x, y) : Infinity);
   bounded.roadAt = ground.roadAt ?? roadSampler(city.arrays);
   const shape = integral ? vehicleShape(start.shape) : 'sedan';

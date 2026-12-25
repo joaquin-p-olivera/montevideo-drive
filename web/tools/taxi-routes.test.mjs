@@ -1,3 +1,5 @@
+import { pereyraNetwork } from '../src/pereyra-network.mjs';
+import { splitterContact } from '../src/babylon/pereyra-footprint.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -15,10 +17,11 @@ const asset = (name) => readFileSync(new URL('../public/assets/' + name, import.
 const props = JSON.parse(asset('props.json'));
 const city = decodeCity(JSON.parse(asset('city.json')), asset('city.b64.txt'));
 const ground = new Ground(city);
+ground.staticContact = splitterContact;
 ground.roadAt = roadSampler(city.arrays);
 ground.sidewalkAt = roadSampler({ road_pos: city.arrays.sidewalk_pos, road_idx: city.arrays.sidewalk_idx });
 const places = buildPlaces(props, city, ground);
-const route = createRouter(navigationNetwork(props.network), props.walkways, ground);
+const route = createRouter(navigationNetwork(pereyraNetwork(props.network)), props.walkways, ground);
 const options = { ground, places, route, parked: props.cars };
 const start = { x: -67.6, y: 156.94 };
 const bodies = props.cars.map(([x, y, , h]) => vehicleBody(x, y, h, 'pickup'));

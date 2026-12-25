@@ -19,7 +19,7 @@ export function unpackBackdrop(data) {
 
 // Attach only after shadow and mirror ownership has been established.
 // Camera culling remains enabled independently for each perimeter cell.
-export function backdrop(scene, data) {
+export function backdrop(scene, data, facade) {
   const { terrain, buildings, trees } = unpackBackdrop(data);
   const material = new StandardMaterial('Outer district', scene);
   material.specularColor.set(0, 0, 0);
@@ -60,7 +60,26 @@ export function backdrop(scene, data) {
       kind === 'block'
         ? MeshBuilder.CreateBox('Outer blocks', {}, scene)
         : MeshBuilder.CreateIcoSphere('Outer crowns', { subdivisions: 1 }, scene);
-    mesh.material = material;
+    if (kind === 'block' && facade) {
+      // Estimate the bay pitch per cell without splitting instance batches.
+      // Keep the box lids clear of the repeating window sheet.
+      let width = 0,
+        height = 0;
+      for (let i = 0; i < poses.length; i += 16) {
+        width += Math.hypot(poses[i], poses[i + 2]) + Math.hypot(poses[i + 8], poses[i + 10]);
+        height += Math.abs(poses[i + 5]);
+      }
+      const count = poses.length / 16;
+      const uv = mesh.getVerticesData('uv'),
+        normals = mesh.getVerticesData('normal');
+      for (let i = 0; i < uv.length / 2; i++) {
+        const side = Math.abs(normals[3 * i + 1]) < 0.5;
+        uv[2 * i] *= side ? Math.max(1, Math.round(width / (2 * count * 3.3))) / 4 : 0;
+        uv[2 * i + 1] *= side ? Math.max(1, Math.round(height / (count * 3.1))) / 4 : 0;
+      }
+      mesh.setVerticesData('uv', uv);
+      mesh.material = facade;
+    } else mesh.material = material;
     mesh.thinInstanceSetBuffer('matrix', Float32Array.from(poses), 16, true);
     mesh.thinInstanceSetBuffer('color', Float32Array.from(rgba), 4, true);
     mesh.thinInstanceRefreshBoundingInfo();
