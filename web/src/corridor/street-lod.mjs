@@ -6,7 +6,12 @@ export function openingTrim(entries) {
   const ranges = new Map();
   for (const entry of entries.values()) {
     for (const part of entry.parts) {
-      if (part.lod !== 'far' || !['glass', 'wood', 'metal'].includes(part.material)) continue;
+      if (
+        entry.architecture?.has(part.wall) ||
+        part.lod !== 'far' ||
+        !['glass', 'wood', 'metal'].includes(part.material)
+      )
+        continue;
       const points = part.position;
       for (let i = 0; i < points.length; i += 12) {
         const dx = points[i + 3] - points[i];
@@ -91,11 +96,33 @@ export function openingTrim(entries) {
   };
 }
 
-// Only the tail of the metal index buffer is dynamic. Keep full-detail
-// materials in its prefix and use hysteresis to avoid flicker at the edge.
-export function bindTrim(geometry, ranges, firstVertex) {
-  const prefix = (firstVertex / 4) * 6;
-  geometry.setDrawRange(0, prefix);
+// Both representations share one material batch. Only rebuild the dynamic
+// suffix when a wall switches, keeping the static full-detail prefix intact.
+export function bindWalls(walls, batches) {
+  function refresh() {
+    for (const { geometry, spans } of batches) {
+      let cursor = (spans[0].start / 4) * 6;
+      const indices = geometry.index.array;
+      for (const { wall, close, start, end } of spans) {
+        if (wall.active !== close) continue;
+        for (let i = start; i < end; i += 4) {
+          indices[cursor++] = i;
+          indices[cursor++] = i + 1;
+          indices[cursor++] = i + 2;
+          indices[cursor++] = i;
+          indices[cursor++] = i + 2;
+          indices[cursor++] = i + 3;
+        }
+      }
+      geometry.setDrawRange(0, cursor);
+      geometry.index.needsUpdate = true;
+    }
+  }
+  refresh();
+  return observe(walls, refresh);
+}
+
+function observe(ranges, refresh) {
   return (x, z) => {
     let changed = false;
     let active = 0;
@@ -107,21 +134,7 @@ export function bindTrim(geometry, ranges, firstVertex) {
       row.active = close;
       if (close) active++;
     }
-    if (changed) {
-      const indices = geometry.index.array;
-      let cursor = prefix;
-      for (const row of ranges.values()) {
-        if (!row.active) continue;
-        for (const [start, end] of row.spans) {
-          for (let i = firstVertex + start; i < firstVertex + end; i += 4) {
-            indices.set([i, i + 1, i + 2, i, i + 2, i + 3], cursor);
-            cursor += 6;
-          }
-        }
-      }
-      geometry.setDrawRange(0, cursor);
-      geometry.index.needsUpdate = true;
-    }
+    if (changed) refresh();
     return active;
   };
 }

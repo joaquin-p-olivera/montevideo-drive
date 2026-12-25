@@ -7,6 +7,7 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import * as Geo from '../src/geometry/index.js';
 import { CorridorGround } from '../src/corridor/ground.mjs';
+import { decodeArchitecture } from '../src/corridor/street-architecture.mjs';
 import { streetBatch, streetIndex, streetTile } from '../src/corridor/reviewed.mjs';
 import { createStream } from '../src/corridor/stream.mjs';
 import { planSelection, validateCatalog } from '../src/world/streaming.mjs';
@@ -66,6 +67,9 @@ test('every owner loads its measured wall package after the base, then evicts bo
   const facades = await streetIndex(url, pin, catalog);
   const { stream, scene } = fixture(t, facades);
   const observed = new Set();
+  let planned = 0,
+    openings = 0,
+    candidates = 0;
   let peak = 0;
   for (const tile of tiles.values()) {
     const state = await visit(stream, tile);
@@ -85,6 +89,13 @@ test('every owner loads its measured wall package after the base, then evicts bo
         { tile, asset: facades.get(tile.id) },
         new AbortController().signal
       );
+      for (const entry of entries.values()) {
+        for (const plan of entry.architecture.values()) {
+          planned++;
+          openings += plan.openings.length;
+          candidates += plan.openings.filter((o) => o.candidate).length;
+        }
+      }
       let offset = 0;
       let cursor = 0;
       for (const node of source.children) {
@@ -110,7 +121,22 @@ test('every owner loads its measured wall package after the base, then evicts bo
     assert.equal(scene.children.length, 0);
     assert.equal(stream.snapshot().memory.bytes, 0);
   }
-  console.log({ sectors: tiles.size, packages: facades.size, buildings: observed.size, peak });
+  if (process.env.STREET_REPORT) {
+    const { architecture } = JSON.parse(await readFile(process.env.STREET_REPORT));
+    assert.ok(architecture);
+    assert.equal(planned, architecture.walls ?? 0);
+    assert.equal(openings, (architecture.procedural ?? 0) + (architecture.candidate ?? 0));
+    assert.equal(candidates, architecture.candidate ?? 0);
+  }
+  console.log({
+    sectors: tiles.size,
+    packages: facades.size,
+    buildings: observed.size,
+    peak,
+    planned,
+    openings,
+    candidates,
+  });
 });
 
 test('corrupt street layers leave buildings intact and do not delay the base reservation', async (t) => {
@@ -234,4 +260,125 @@ test('near trim follows the observer across sector coordinates without replacing
   assert.deepEqual(Array.from(metal.index.array.slice(0, 6)), prefix);
   assert.equal(group.updateTrim(5, -6), 1);
   assert(metal.attributes.position.array.every(Number.isFinite));
+});
+
+function example(kind = 0) {
+  const pane = {
+    wall: 'bay',
+    lod: 'far',
+    material: 'glass',
+    roughness: 0.14,
+    position: new Float32Array([1, 1, 0, 3, 1, 0, 3, 3, 0, 1, 3, 0]),
+    color: new Uint8Array(16),
+  };
+  const facade = {
+    ...pane,
+    material: 'brick',
+    roughness: 0.82,
+    color: new Uint8Array(16).fill(87),
+    position: new Float32Array([0, 0, 0, 4, 0, 0, 4, 4, 0, 0, 4, 0]),
+  };
+  const parts = [pane, facade];
+  const record = Buffer.alloc(14);
+  record.writeUInt16LE(1000, 0);
+  if (kind === 5) pane.position[1] = pane.position[4] = 1.88;
+  const bottom = kind === 7 ? 220 : 1000;
+  record.writeUInt32LE(bottom, 2);
+  record.writeUInt16LE(2000, 6);
+  record.writeUInt16LE(3000 - bottom, 8);
+  record[10] = kind;
+  record[13] = 48;
+  const plan = {
+    slot: 0,
+    plane: [0, 0, 0, 1, 0, 4, 4],
+    courses: 2,
+    accent: [60, 65, 70],
+    bays: record.toString('base64'),
+  };
+  const decode = (plans) => decodeArchitecture(plans, parts, (value) => Buffer.from(value, 'base64'));
+  return { parts, plan, decode, record };
+}
+
+test('rejects malformed plans and substitutions for existing windows', () => {
+  const { plan, decode, record } = example();
+  assert.throws(() => decode([plan, plan]));
+  for (const invalid of [
+    { slot: 5 },
+    { plane: [1, 0, 0, 1, 0, 4, 4] },
+    { accent: [0, -1, 3] },
+    { courses: 4 },
+    { bays: '' },
+  ]) {
+    assert.throws(() => decode([{ ...plan, ...invalid }]));
+  }
+  for (const code of [1, 8, 135]) {
+    record[10] = code;
+    assert.throws(() => decode([{ ...plan, bays: record.toString('base64') }]));
+  }
+});
+
+test('switches both masonry and glazing together while keeping legacy and full-detail walls', () => {
+  const { parts, plan, decode } = example();
+  const architecture = decode([plan]);
+  const legacy = {
+    ...parts[0],
+    wall: 'legacy',
+    position: parts[0].position.map((v, i) => (i % 3 === 0 ? v + 80 : v)),
+  };
+  const fixed = { ...parts[0], wall: 'fixed', lod: 'near' };
+  const entry = { parts: [...parts, legacy, fixed], shell: new Float32Array(), architecture };
+  const group = streetBatch(new Map([[{}, entry]]), new Geo.Point());
+  const geometry = (material) =>
+    group.children.find((n) => n.name.startsWith('streets/' + material)).geometry;
+  const glass = geometry('glass'),
+    brick = geometry('brick');
+  const drawn = (g) => Array.from(g.index.array.slice(0, g.drawRange.count));
+  const far = drawn(glass);
+  assert.equal(far.length, 18);
+  assert.equal(group.updateTrim(2, 30), 1);
+  assert.deepEqual(drawn(glass).slice(0, 12), far.slice(0, 12));
+  assert.equal(glass.drawRange.count, 18);
+  for (const i of drawn(glass).slice(12))
+    assert.ok(Math.abs(glass.attributes.position.getZ(i) + 0.13) < 0.00001);
+  // 16 square metres minus a 2 x 2 opening. Recess walls project to zero.
+  let area = 0;
+  const indices = drawn(brick),
+    p = brick.attributes.position;
+  for (let i = 0; i < indices.length; i += 6) {
+    const a = indices[i],
+      b = indices[i + 2];
+    area += Math.abs((p.getX(b) - p.getX(a)) * (p.getY(b) - p.getY(a)));
+  }
+  assert.equal(area, 12);
+  const version = glass.index.version;
+  assert.equal(group.updateTrim(2, 38), 1);
+  assert.equal(glass.index.version, version);
+  assert.equal(group.updateTrim(2, 39), 0);
+  assert.deepEqual(drawn(glass), far);
+  assert.equal(brick.drawRange.count, 6);
+  assert.equal(group.updateTrim(82, 0), 1);
+  assert.equal(geometry('metal').drawRange.count, 13 * 6);
+});
+
+test('balconies and displays lower only the sill and project beyond the reveal', () => {
+  for (const [code, depth, bottom] of [
+    [5, 0.82, 1],
+    [7, 0.67, 0.22],
+  ]) {
+    const { parts, plan, decode } = example(code);
+    const architecture = decode([plan]);
+    const entry = { parts, shell: new Float32Array(), architecture };
+    const group = streetBatch(new Map([[{}, entry]]), new Geo.Point());
+    group.updateTrim(2, 1);
+    let maxDepth = 0;
+    for (const { geometry: g, name } of group.children) {
+      const p = g.attributes.position;
+      for (const i of g.index.array.slice(0, g.drawRange.count)) {
+        maxDepth = Math.max(maxDepth, p.getZ(i));
+        if (name.startsWith('streets/glass'))
+          assert.ok(Math.abs(p.getY(i) - bottom) < 0.00001 || p.getY(i) === 3);
+      }
+    }
+    assert.ok(Math.abs(maxDepth - depth) < 0.00001);
+  }
 });

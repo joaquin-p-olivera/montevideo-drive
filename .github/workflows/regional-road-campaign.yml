@@ -395,7 +395,7 @@ jobs:
           if [[ -d data/survey ]]; then extra=(--survey data/survey); fi
           python pipeline/regional_playable_streets.py --root data/integration --revision "$REVISION" \
             --corridor web/public/corredor --out data/streets --with-base "${extra[@]}"
-          jq -r '"## Street visibility", (.totals|tostring), .revision' data/streets/report.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"## Street visibility", (.totals|tostring), "## Close-range architecture", (.architecture|tostring), .revision' data/streets/report.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch' && env.STREET_MODE == 'true'
         with:
@@ -424,7 +424,7 @@ jobs:
         shell: bash
         run: |
           cp data/streets/streets/pin.json web/src/corridor/street-pin.json
-          STREET_WORLD=data/streets node --test web/tools/test-regional-streets.mjs | tee data/stream-check.txt
+          STREET_WORLD=data/streets STREET_REPORT=data/streets/report.json node --test web/tools/test-regional-streets.mjs | tee data/stream-check.txt
           npm run build:pilot --prefix web
           npm run build:corredor --prefix web
           mkdir -p data/game/corredor

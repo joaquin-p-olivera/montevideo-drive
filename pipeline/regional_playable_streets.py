@@ -1,7 +1,7 @@
 """Plan road-visible fronts across a sealed integration and stream measured details by owner."""
 import argparse
 from base64 import b64decode
-from collections import defaultdict
+from collections import Counter, defaultdict
 import gzip
 import logging
 from pathlib import Path
@@ -14,6 +14,7 @@ import shapely as geo
 from shapely.geometry import shape
 
 import regional_playable_adaptive as adaptive
+import regional_playable_architecture as architecture
 import regional_playable_recovery as recovery
 from regional_campaign import atomic, seal
 from regional_playable import binary, clip, extract
@@ -303,6 +304,7 @@ def build(root, revision, out, corridor, budget=LIMIT, with_base=False, survey=N
     dest = out/"streets"
     dest.mkdir()
     summaries, descriptors = [], []
+    hints, detail = architecture.municipal_hints(), Counter()
     for tile in pe["tiles"]:
         key = tile["id"]
         name = tile["details"]
@@ -327,6 +329,7 @@ def build(root, revision, out, corridor, budget=LIMIT, with_base=False, survey=N
             layer = measured_layer(tiles[key], rows, walls, asset(tile["facadeLods"]["near"]),
                                    asset(tile["assets"]["buildings"]), budget, far=asset(tile["facadeLods"]["far"]))
             if layer:
+                detail.update(architecture.attach(layer, rows, walls, hints, budget))
                 data = encoded(layer)
                 sha = digest(data)
                 (dest/(sha+".json.gz")).write_bytes(gzip.compress(data, mtime=0))
@@ -364,7 +367,7 @@ def build(root, revision, out, corridor, budget=LIMIT, with_base=False, survey=N
                 "Different adaptive survey totals")
         atomic(out/"complementary.json", seal(dict(job=evidence["job"], **review)))
         atomic(out/"complementary.geojson", adaptive.source_map(review["zones"], tiles))
-    report = seal(dict(kind="street-visibility", integration=revision, samples=roads.n, sectors=summaries, **provenance,
+    report = seal(dict(kind="street-visibility", architecture=dict(detail), integration=revision, samples=roads.n, sectors=summaries, **provenance,
                        batches=batches, totals=totals, packedSectors=len(descriptors),
                        buildings=sum(r["buildings"] for r in descriptors), higher=sum(r["higher"] for r in descriptors),
                        peakBytes=max((r["bytes"] for r in descriptors), default=0)))
