@@ -19,6 +19,14 @@ Both columns use the playable Babylon client in Volume, WebGPU Ultra, with the G
 | Pereyra · night | [Before](before/pereyra-night.jpg) | [After](after/pereyra-night.jpg) |
 | Roofs · night | [Before](before/roofs-night.jpg) | [After](after/roofs-night.jpg) |
 
+## Integrated daylight check
+
+These 1920 × 1080 captures include the Pereyra and street-front updates from #315 and #344. They use the same four daylight cameras on [the synchronized branch](https://github.com/joaquin-p-olivera/montevideo-drive/commit/60fafa573c326d88b920d525e2ed7694cf40439d).
+
+[Rivera](integrated/rivera-day.jpg) · [Verdi](integrated/verdi-day.jpg) · [Juana Pereyra](integrated/pereyra-day.jpg) · [Rooftops](integrated/roofs-day.jpg)
+
+The integrated build used the JavaScript traffic fallback. The paired shots above intentionally keep the original street survey on both sides. The canopy in front of the first upper window on Verdi still obscures part of that window.
+
 ## What to inspect
 
 - **Rivera and Solano López.** Follow the line across the pavement in front of the shops. The infill now meets the surveyed inside edge. Only the visual copy changes. Check the wall feet and car contact in daylight and the pools of light at night.
@@ -51,6 +59,10 @@ export PYTHONPATH="$PWD/tools:$PWD/tools/babylon"
 npm run build:babylon
 python tools/babylon/district_light_review.py /tmp/buceo-light/after
 python tools/babylon/district_light_reels.py /tmp/buceo-light
+
+# On the synchronized branch
+npm run build
+python tools/babylon/district_light_review.py /tmp/buceo-light/integrated --daylight-only
 ```
 
 ## Attribution
