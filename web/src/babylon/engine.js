@@ -1,3 +1,5 @@
+import { fitCascades } from './cascade-budget.js';
+import { residenceSheet } from './facade-atlas.js';
 import { loadPeople } from './people.js';
 import { backdrop } from './backdrop.js';
 import { shopMirror } from './shop-mirror.js';
@@ -25,6 +27,7 @@ import {
   FreeCamera,
   DirectionalLight,
   ShadowGenerator,
+  CascadedShadowGenerator,
   Texture,
   RawTexture,
   DynamicTexture,
@@ -68,6 +71,7 @@ export async function prepareGPU(canvas, integral, webgl = false) {
 
 export async function babylon(canvas, { groups, center, down, pilot }, ssr, settings = {}, prepared) {
   let { enhanced, graded, planar, integral } = settings;
+  if (pilot?.volume) pilot.singleBounce = settings.singleBounce;
   const engine = prepared ?? (await prepareGPU(canvas, integral, settings.webgl));
   const scene = new Scene(engine);
   const instrumentation = new SceneInstrumentation(scene);
@@ -96,7 +100,24 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   light.shadowMaxZ = 210;
   if (pilot?.film?.shadows)
     pilot.shadowResolution = Math.min(2560, scene.getEngine().getCaps().maxTextureSize);
-  const shadow = new ShadowGenerator(pilot?.shadowResolution ?? 2048, light);
+  const cascades =
+    pilot?.volume &&
+    pilot.film?.shadows &&
+    !settings.singleShadow &&
+    engine.isWebGPU &&
+    CascadedShadowGenerator.IsSupported &&
+    fitCascades();
+  if (cascades) pilot.shadowResolution = Math.min(1536, pilot.shadowResolution);
+  const shadow = cascades
+    ? new CascadedShadowGenerator(pilot.shadowResolution, light, false, camera)
+    : new ShadowGenerator(pilot?.shadowResolution ?? 2048, light);
+  if (cascades) {
+    shadow.numCascades = 2;
+    shadow.lambda = 0.45;
+    shadow.shadowMaxZ = 108;
+    shadow.cascadeBlendPercentage = 0.14;
+    shadow.stabilizeCascades = true;
+  }
   shadow.usePercentageCloserFiltering = true;
   shadow.bias = 0.00013;
   shadow.normalBias = 0.014;
@@ -246,6 +267,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     if (integral) {
       finishFacade(mat, g.kind, texture, g.map);
+      if (pilot.volume && g.kind === 'residential-pane')
+        mat.emissiveTexture = texture(residenceSheet(true, true));
       await finishGround(
         mat,
         g.kind,
@@ -333,7 +356,15 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         shadow,
       });
     }
-    pilot.view = pilot.visibility(scene, tiles, shadow, pilot.mirror, integral);
+    // Planar clipping costs one more varying. Evaluate spherical harmonics
+    // per fragment for dual-UV PBR receivers to leave that slot available.
+    if (cascades) {
+      for (const mat of scene.materials) if (mat instanceof PBRMaterial) mat.forceIrradianceInFragment = true;
+    }
+    pilot.view = pilot.visibility(scene, tiles, shadow, pilot.mirror, integral, {
+      volume: pilot.volume && !settings.baseRange,
+      fullCasters: settings.fullCasters,
+    });
     if (integral && pilot.city.perimeter) {
       backdrop(scene, pilot.city.perimeter, materials.get('distant-city'));
       pilot.city.perimeter = null;
@@ -425,6 +456,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             heroTriangles: pilot.hero.triangles,
             localLightUpdates: local.updates,
             mirrorMeshes: wet && planar ? { ...pilot.mirrorStats } : null,
+            bounceMs: pilot.bounceMs,
+            sunMaps: shadow.numCascades ?? 1,
+            sunMapSize: pilot.shadowResolution ?? 2048,
             meshCount: scene.meshes.length,
             textures: scene.textures.length,
             prePassSamples: scene.prePassRenderer?.samples ?? 1,

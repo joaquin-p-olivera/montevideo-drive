@@ -1,3 +1,4 @@
+import { interreflection } from './interreflection.js';
 import { spreadLight } from './film.js';
 import { CityMaterial } from './city-material.js';
 import { wallKinds, wallField, WallBounce } from './wall-bounce.js';
@@ -68,6 +69,7 @@ export function indirect(scene, pilot, materials) {
   const { nx, ny } = ground;
   const wide = pilot.volume && pilot.film?.bounce;
   const bounce = irradianceField(ground, crowns, city, wide);
+  const secondary = wide && !pilot.singleBounce ? interreflection(ground) : null;
   const spread = pilot.film?.bounce ? spreadLight(ground) : null;
   let lastQuarter;
   const heads = lampHeads(props.lamps, ground);
@@ -106,6 +108,11 @@ export function indirect(scene, pilot, materials) {
     if (!dark && enabled && quarter !== lastQuarter) {
       const [x, y, z] = solar(quarter / 4).direction;
       bounce.update({ x: -x, y: -y, z: -z });
+      if (secondary) {
+        const begin = performance.now();
+        secondary(bounce.data);
+        pilot.bounceMs = performance.now() - begin;
+      }
       spread?.(bounce.data);
       day.update(bounce.data);
       wallSource = undefined;

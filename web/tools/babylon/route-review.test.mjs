@@ -194,3 +194,38 @@ test('street pair rejects missing District assets on either pass', () => {
   b.initial.graphics.districtStudy = false;
   assert.throws(() => compareRoutes(b, a), /profiles/);
 });
+
+test('the automatic Volume report verifies the Full HD workload and records streaming samples', async (t) => {
+  const { sim, settings } = harness(t, 30);
+  Object.assign(settings, { volume: true, districtStudy: true, fixedReview: true });
+  const state = {
+    width: 1920,
+    height: 1080,
+    cars: 100,
+    people: 200,
+    districtReady: true,
+    sunMaps: 2,
+    sunMapSize: 1536,
+    shadowPasses: [
+      { total: 12, rejected: 3, skippedIndices: 180 },
+      { total: 12, rejected: 0, skippedIndices: 0 },
+    ],
+    network: { errors: 0, pending: 0 },
+    nearbyBodies: { hatch: 1, suv: 2 },
+  };
+  sim.stats = () => state;
+  let now = 0;
+  const result = await driveReview(sim, settings, 520, () => (now += 1000 / 30));
+  assert.equal(result.samples.length, 19);
+  assert.equal(result.samples.at(-1).tick, 520);
+  assert.equal(result.samples[0].nearbyBodies.suv, 2);
+  assert.equal(result.initial.sunMaps, 2);
+  assert.deepEqual(result.samples[0].shadowPasses, state.shadowPasses);
+  assert.deepEqual(result.final.shadowPasses, state.shadowPasses);
+  assert.equal(result.pacing.longestMissedRun, 0);
+  state.width = 1280;
+  await assert.rejects(
+    driveReview(sim, settings, 520, () => (now += 1000 / 30)),
+    /Full HD workload/
+  );
+});

@@ -50,8 +50,12 @@ test('Volume extends the near band without exceeding three bodies or thrashing a
     return fleet.batches.map((batch) => batch.body.count);
   }
   assert.deepEqual(show([27, 28, 30, 29, 78]), [1, 1, 3]);
-  assert.deepEqual(show([35, 35, 36, 32, 78]), [2, 1, 2]);
-  assert.deepEqual(show([37, 37, 36, 32, 78]), [4, 1, 0]);
+  // The fourth car at 29 m now wins the last slot over the third at 30 m.
+  // It must retain the slot while backing out through the 31–36 m band.
+  assert.deepEqual([...fleet.distant], [2, 2, 0, 2, 1]);
+  assert.deepEqual(show([35, 35, 36, 32, 78]), [1, 1, 3]);
+  assert.deepEqual(show([37, 37, 36, 32, 78]), [3, 1, 1]);
+  assert.deepEqual(show([37, 37, 36, 36, 78]), [4, 1, 0]);
   const extent = (axles) => Math.max(...streetContact(axles, true).positions.filter((_, i) => i % 3 === 0));
   assert.ok(extent([1, 0.74]) < extent([1.35, 0.87]));
 });

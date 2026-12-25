@@ -1,3 +1,4 @@
+import { headlightGain } from './dipped.js';
 import { LampReflections, nearestLights } from './lamp-reflections.js';
 import { eyeResponse } from './eye-light.js';
 import { AtmosphericSky } from './atmospheric-sky.js';
@@ -82,6 +83,12 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   beam.range = 33;
   beam.intensity = 56;
   beam.diffuse.set(0.84, 0.91, 1);
+  if (pilot.volume) {
+    beam.angle = 0.94;
+    beam.innerAngle = 0.35;
+    beam.diffuse.set(1, 0.947, 0.856);
+    local.range = 17;
+  }
   const front = Vector3.Zero();
   const rain = drizzle(scene);
   let dark = false,
@@ -114,7 +121,10 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     sky.albedoTexture.uOffset = (clock * (storm ? 0.00063 : 0.00021)) % 1;
     surf?.update(clock, storm);
     if (!dark) return;
-    beam.direction.set(Math.cos(p.heading), p.pitch - 0.085, -Math.sin(p.heading)).normalize();
+    if (pilot.volume) beam.intensity = 52 * nightLevel * headlightGain(pilot.ground, p.x, p.y, p.heading);
+    beam.direction
+      .set(Math.cos(p.heading), p.pitch - (pilot.volume ? 0.119 : 0.085), -Math.sin(p.heading))
+      .normalize();
     beam.direction.scaleToRef(2.22, front);
     beam.position.copyFrom(pilot.rig.center).addInPlace(front);
     beam.position.y += 0.86;
@@ -129,7 +139,8 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       }
     }
     if (head) local.position.set(head[0] + 116, head[2] - 6.8, 188 - head[1]);
-    local.intensity = 36 * nightLevel * Math.max(0, 1 - nearest / 560);
+    const falloff = Math.max(0, 1 - nearest / 560);
+    local.intensity = nightLevel * (pilot.volume ? 31 * falloff * falloff : 36 * falloff);
   }
   const windows = [];
   for (const [kind, mat] of materials) {
@@ -143,7 +154,17 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       windows.push([
         mat,
         mat.emissiveColor.clone(),
-        kind === 'tower' ? 0.55 : kind === 'residential-pane' ? 0.15 : kind === 'shop-recess' ? 1.42 : 0.76,
+        kind === 'tower'
+          ? 0.55
+          : kind === 'residential-pane'
+            ? pilot.volume
+              ? 0.58
+              : 0.15
+            : kind === 'shop-recess'
+              ? pilot.volume
+                ? 1.08
+                : 1.42
+              : 0.76,
       ]);
     }
   }
@@ -236,6 +257,10 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       image.exposure = baseExposure = 1.38 - 0.31 * day + 0.105 * dusk;
       image.vignetteWeight = 0.44 - 0.12 * day;
       post.bloomWeight = 0.118 + 0.039 * dusk;
+    }
+    if (pilot.volume && style.graded && film?.color) {
+      image.exposure = baseExposure *= 1 - 0.067 * lamps;
+      post.bloomWeight *= 1 - 0.23 * lamps;
     }
     light.direction.set(...sun.direction);
     centerSun(light, pilot.rig.shadowFocus, pilot.shadowResolution);

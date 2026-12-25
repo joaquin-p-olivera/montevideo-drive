@@ -75,7 +75,7 @@ def capture(folder, motion, block, *, tracks=None, profile=None):
 
 
 
-def check_pair(left, right, sample, motion, *, district=False, start=None, profiles=("block", "district")):
+def check_pair(left, right, sample, motion, *, district=False, start=None, profiles=("block", "district"), compare_residency=False):
     name, hour, weather, tick = sample
     size = (1280, 720) if motion else (1920, 1080)
     rows = []
@@ -101,6 +101,10 @@ def check_pair(left, right, sample, motion, *, district=False, start=None, profi
         rows.append(state)
     a, b = rows
     for key in ['player', 'clock', 'cars', 'people', 'parked', 'level', 'network', 'planar', 'ssr']:
+        if key == 'network' and compare_residency:
+            if a[key]['sectors'] != b[key]['sectors']:
+                raise ValueError(f'{name}: mismatched sector manifest')
+            continue
         if a[key] != b[key]:
             raise ValueError(f'{name}: {key} differs')
     if district:
@@ -138,7 +142,7 @@ def check_pair(left, right, sample, motion, *, district=False, start=None, profi
                 before={k: a.get(k) for k in fields}, after={k: b[k] for k in fields})
 
 
-def encode(inputs, target, *, count=len(TRACK), rate=6, labels=('BASE','BLOCK'), credit='', center_pair=False):
+def encode(inputs, target, *, count=len(TRACK), rate=6, labels=('BASE','BLOCK'), credit='', center_pair=False, crf=21):
     command = ['ffmpeg', '-loglevel', 'error', '-y']
     for folder in inputs:
         command += ['-framerate', str(rate), '-i', str(folder / 'f%03d.jpg')]
@@ -152,7 +156,7 @@ def encode(inputs, target, *, count=len(TRACK), rate=6, labels=('BASE','BLOCK'),
                     '[l][r]hstack,drawbox=x=639:y=0:w=2:h=720:c=white@0.7:t=fill,'
                     f'drawtext=text={labels[0]}:x=24:y=24:fontsize=23:fontcolor=white:box=1:boxborderw=8:boxcolor=black@0.7,'
                     f'drawtext=text={labels[1]}:x=w-tw-24:y=24:fontsize=23:fontcolor=white:box=1:boxborderw=8:boxcolor=black@0.7']
-    subprocess.run(command + ['-c:v', 'libx264', '-threads', '2', '-crf', '21',
+    subprocess.run(command + ['-c:v', 'libx264', '-threads', '2', '-crf', str(crf),
                    '-metadata', 'comment=Montevideo Drive. IM and OpenStreetMap contributors (ODbL). '
                    'Adapted storefront: sirgabouy, Mapillary 1632134304603562 (CC BY-SA 4.0). '
                    'CarConcept adaptation: Eric Chadwick / Darmstadt Graphics Group GmbH (CC BY 4.0). '

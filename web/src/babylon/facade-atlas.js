@@ -38,12 +38,25 @@ export function cellUV(cell, u, v) {
   return [((cell % 4) + 0.015 + 0.97 * u) / 4, (1 - (cell >> 2) + 0.015 + 0.97 * v) / 2];
 }
 
-export function residenceSheet() {
+export function residenceSheet(furnished = false, lit = false) {
   return sheet(256, (i, { box, fade, random }) => {
     fade(0, 0, 512, 512, '#597083', '#202a33');
     box('#17232b', 298, 122, 176, 260);
     box('#111a23', 305, 130, 159, 228);
     fade(0, 372, 512, 140, '#4e5254', '#272729');
+    if (furnished) {
+      const warm = [0, 4, 5, 7].includes(i);
+      fade(0, 0, 512, 376, warm ? '#a5876a' : '#576475', warm ? '#544639' : '#242d35');
+      const x = i % 2 ? 280 : 100;
+      box('#302929', x, 127, 125, 98);
+      box('#b1a388', x + 6, 133, 113, 86);
+      fade(x + 15, 142, 95, 68, '#667786', '#343f48');
+      box('#2a2626', 88, 321, 344, 80);
+      for (let k = 0; k < 11; k++)
+        box(['#615649', '#896754', '#343d49'][k % 3], 93 + k * 10, 279 + (k % 3) * 5, 8, 42 - (k % 3) * 5);
+      box('#725847', 84, 316, 350, 7);
+      if (lit && !warm) box('#061223ca', 0, 0, 512, 512);
+    }
     const width = [75, 148, 0, 241, 195, 0, 99, 90][i];
     for (const side of [0, 1])
       for (let x = 0; x < width; x += 21) {
@@ -71,6 +84,7 @@ export function residenceSheet() {
       box('#8b928c', x + 1, 0, 3, 512);
       box('#080b1140', x + 18, 0, random() * 7 + 4, 512);
     }
+    if (lit) box([0, 4, 5, 7].includes(i) ? '#dd843419' : '#000000b9', 0, 0, 512, 512);
     for (const y of [0, 495]) box('#252930', 0, y, 512, 19);
   });
 }

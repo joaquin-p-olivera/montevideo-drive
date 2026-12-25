@@ -1,11 +1,10 @@
+import { cascadeCulling } from './cascade-culling.js';
 import { distant } from './horizon.js';
 import { sectorCache } from './sectors.js';
 import { Mesh, VertexData } from '@babylonjs/core';
 
 const reach = [105, 157, 218, 260, 157];
-// One 2048 shadow map. Keep thin trim near the observer, then spend
-// the outer ring only on large occluders. High drone views use a wider
-// footprint without increasing the number of shadow passes.
+// Keep thin trim close to the observer. Only large occluders enter the outer ring.
 const massing = new Set([
   'wall',
   'brick',
@@ -94,12 +93,24 @@ function upload(scene, { g, materials }) {
   return mesh;
 }
 
-export function streaming(scene, sources, shadow, mirror) {
+// Retain the detailed tier through a short reversal. A shell coming back
+// from the far side stays visible until the detailed tier has arrived.
+export function visibleTile(kind, d2, range, detail, enabled, volume) {
+  const pad = volume && enabled ? 12 : 0;
+  if (kind === 'distant-city')
+    return d2 <= range ** 2 && d2 > (detail - 18 + (volume && enabled === false ? 12 : 0)) ** 2;
+  return d2 <= (range + pad) ** 2;
+}
+
+export function streaming(scene, sources, shadow, mirror, { volume = false, fullCasters = false } = {}) {
+  const detailRadius = (level) => reach[level] + (volume && level > 0 ? 16 : 0);
   const tiles = sources.map(describe);
   const dynamicReflection = scene.meshes.filter(
     (m) => !skipReflection.has(m.name) && !m.name.startsWith('npc-lamp') && !m.name.startsWith('hub')
   );
   const shadowMap = shadow.getShadowMap();
+  const culling = fullCasters ? null : cascadeCulling(shadow);
+  const outerRadius = shadow.numCascades > 1 ? shadow.shadowMaxZ + 12 : 0;
   const casterRadius = shadow.getLight?.().shadowFrustumSize > 63 ? 70 : 52;
   const dynamicCasters = shadowMap.renderList.slice();
   let activeTiles = 0,
@@ -154,7 +165,7 @@ export function streaming(scene, sources, shadow, mirror) {
     const light = shadow.getLight?.();
     if (light && light.shadowFrustumSize !== span.width) light.shadowFrustumSize = span.width;
     focus = { center: { x: center.x, z: center.z }, level, span };
-    remote?.select(center, reach[level]);
+    remote?.select(center, detailRadius(level));
     render(center, level);
   }
   function render(center, level) {
@@ -167,12 +178,13 @@ export function streaming(scene, sources, shadow, mirror) {
       const d2 =
         Math.max(0, tile.left - x, x - tile.right) ** 2 + Math.max(0, tile.top - z, z - tile.bottom) ** 2;
       const { g, bytes, backdrop } = tile;
-      const range = backdrop ? 685 : g.kind === 'sea' || g.kind === 'sand' ? 285 : reach[level];
+      const range = backdrop ? 685 : g.kind === 'sea' || g.kind === 'sand' ? 285 : detailRadius(level);
       // A short prefetch ring ahead of reveal, plus hysteresis so backing
       // up or turning near a threshold doesn't churn the same GPU buffers.
       if (!tile.mesh) {
         if (d2 > (range + 22) ** 2) continue;
         tile.mesh = upload(scene, tile);
+        culling?.track(tile.mesh);
         uploadedTiles++;
         residentTiles++;
         residentBytes += bytes;
@@ -183,7 +195,7 @@ export function streaming(scene, sources, shadow, mirror) {
         continue;
       }
       // Stop drawing each shell as its detailed facade cell arrives.
-      const active = d2 <= range ** 2 && (g.kind !== 'distant-city' || d2 > (reach[level] - 18) ** 2);
+      const active = visibleTile(g.kind, d2, range, detailRadius(level), tile.enabled, volume);
       if (tile.enabled !== active) {
         tile.mesh.setEnabled(active);
         tile.enabled = active;
@@ -197,7 +209,8 @@ export function streaming(scene, sources, shadow, mirror) {
       if (
         d2 < casterRadius ** 2
           ? !skipShadow.has(g.kind)
-          : d2 < focus.span.reach ** 2 && (massing.has(g.kind) || g.kind.startsWith('panel-'))
+          : d2 < Math.max(focus.span.reach, outerRadius) ** 2 &&
+            (massing.has(g.kind) || g.kind.startsWith('panel-'))
       )
         casters.push(tile.mesh);
       if (d2 < mirrorRange ** 2 && !skipReflection.has(g.kind)) reflect.push(tile.mesh);
@@ -210,6 +223,7 @@ export function streaming(scene, sources, shadow, mirror) {
     connect,
     ready: () => remote?.ready(),
     stats: () => ({
+      shadowPasses: culling?.stats(),
       network: remote?.stats(),
       tiles: tiles.length,
       activeTiles,

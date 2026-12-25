@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { BoundingBox } from '@babylonjs/core/Culling/boundingBox.js';
+import { Observable } from '@babylonjs/core/Misc/observable.js';
+import { cascadeCulling } from '../../src/babylon/cascade-culling.js';
+
+function setup(matrices) {
+  const map = { getRenderWidth: () => 1536, onAfterUnbindObservable: new Observable() };
+  const shadow = {
+    numCascades: matrices.length,
+    getCascadeTransformMatrix: (i) => matrices[i],
+    getShadowMap: () => map,
+  };
+  const filter = cascadeCulling(shadow);
+  function tile(x, y, z, radius = 0.1) {
+    const box = new BoundingBox(
+      Vector3.One().scale(-radius),
+      Vector3.One().scale(radius),
+      Matrix.Translation(x, y, z)
+    );
+    const mesh = { getBoundingInfo: () => ({ boundingBox: box }), getTotalIndices: () => 6 };
+    filter.track(mesh);
+    return mesh;
+  }
+  return { map, shadow, filter, tile };
+}
+
+test('each cascade retains crossing boxes and untracked casters without changing the source list', () => {
+  const { map, filter, tile } = setup([Matrix.Identity(), Matrix.Scaling(0.2, 0.2, 1)]);
+  const moving = {};
+  const high = tile(0, 0, 200);
+  const edge = tile(-1.104, 0, 0);
+  const distant = tile(0, 4, 0);
+  const beyond = tile(6, 0, 0);
+  const all = [moving, high, edge, distant, beyond];
+  const near = map.getCustomRenderList(0, all, 5);
+  const far = map.getCustomRenderList(1, all, 5);
+  assert.deepEqual(near, [moving, high, edge]);
+  assert.deepEqual(far, [moving, high, edge, distant]);
+  assert.equal(all.length, 5);
+  assert.deepEqual(filter.stats(), [
+    { total: 5, rejected: 2, skippedIndices: 12 },
+    { total: 5, rejected: 1, skippedIndices: 6 },
+  ]);
+  map.onAfterUnbindObservable.notifyObservers();
+  assert.equal(near.length + far.length, 0);
+});
+
+test('rotated sun projects both center and extent and ignores unused list capacity', () => {
+  const { map, tile } = setup([Matrix.RotationY(Math.PI / 4), Matrix.Identity()]);
+  const corner = tile(1.6, 0, 0);
+  const offscreen = tile(0, 0, 3);
+  const list = [corner, offscreen, {}];
+  assert.deepEqual(map.getCustomRenderList(0, list, 2), [corner]);
+});
+
+test('leave single maps, existing hooks and unavailable projections alone', () => {
+  assert.equal(setup([Matrix.Identity()]).filter, null);
+  const { map, shadow } = setup([null, Matrix.PerspectiveFovLH(1, 1, 0.1, 100)]);
+  assert.equal(cascadeCulling(shadow), null);
+  for (const index of [0, 1, 2]) assert.equal(map.getCustomRenderList(index, [], 0), null);
+});

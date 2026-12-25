@@ -1,0 +1,74 @@
+[
+  {
+    "name": "rivera",
+    "tick": 183,
+    "activeIndicesBefore": 8295258,
+    "activeIndicesAfter": 8157516,
+    "shadowPasses": [
+      {
+        "total": 274,
+        "rejected": 49,
+        "skippedIndices": 137742
+      },
+      {
+        "total": 274,
+        "rejected": 0,
+        "skippedIndices": 0
+      }
+    ],
+    "meanAbsoluteChangeRGB": [
+      1.4736005015432099,
+      1.4663966049382715,
+      1.4277488425925926
+    ],
+    "maxChannelChange": 123
+  },
+  {
+    "name": "verdi",
+    "tick": 98,
+    "activeIndicesBefore": 6430326,
+    "activeIndicesAfter": 6298524,
+    "shadowPasses": [
+      {
+        "total": 284,
+        "rejected": 78,
+        "skippedIndices": 130575
+      },
+      {
+        "total": 284,
+        "rejected": 2,
+        "skippedIndices": 1227
+      }
+    ],
+    "meanAbsoluteChangeRGB": [
+      2.026901523919753,
+      1.9964390432098766,
+      1.8430483217592593
+    ],
+    "maxChannelChange": 82
+  },
+  {
+    "name": "coast",
+    "tick": 98,
+    "activeIndicesBefore": 4393101,
+    "activeIndicesAfter": 4361232,
+    "shadowPasses": [
+      {
+        "total": 167,
+        "rejected": 22,
+        "skippedIndices": 31869
+      },
+      {
+        "total": 167,
+        "rejected": 0,
+        "skippedIndices": 0
+      }
+    ],
+    "meanAbsoluteChangeRGB": [
+      0.874266975308642,
+      0.8403375771604938,
+      0.7987128665123456
+    ],
+    "maxChannelChange": 74
+  }
+]
