@@ -9,10 +9,11 @@ from shapely import STRtree, box
 from shapely.geometry import shape
 
 from regional_campaign import atomic, seal
+from regional_pbr import EXCLUDED
 from regional_reconstruction_package import verified
 from regional_reconstruction_stream import catalog, checked
 from regional_revisit_views import measure
-from regional_world import read, require
+from regional_world import digest, encoded, read, require
 
 
 def load(path):
@@ -60,14 +61,56 @@ def validate(part, job, owners, reserved):
     analyzed = set(stats["analyzedIds"])
     require(stats["tile"] == part["sector"] and len(selected) == len(stats["selectedIds"]) == stats["selected"]
             and len(selected) <= job["limit"] and not selected.intersection(reserved)
-            and len(analyzed) == stats["analyzed"] and analyzed <= selected, "Invalid camera ledger")
+            and len(analyzed) == len(stats["analyzedIds"]) == stats["analyzed"] and analyzed <= selected
+            and all(k.isascii() and k.isdigit() for k in selected), "Invalid camera ledger")
     walls = part["walls"]
     require(len({w["wallId"] for w in walls}) == len(walls) == stats["newSegments"], "Repeated measurement")
     for wall in walls:
         sources = {s["imageId"] for s in wall["sources"]}
-        require(owners.get(wall["wallId"]) == wall["buildingId"] and 2 <= len(sources) == wall["photos"]
+        require(owners.get(wall["wallId"]) == wall["buildingId"] and 2 <= len(sources) == len(wall["sources"]) == wall["photos"]
                 and sources <= analyzed and wall["confidence"] in ("limited", "higher"), "Invalid wall evidence")
     reserved.update(selected)
+
+
+def completed_survey(folder, revision, tiles):
+    report = load(folder/"survey.json")
+    planned = [k for batch in report["batches"] for k in batch]
+    require(report["kind"] == "street-survey" and report["job"]["integration"] == revision
+            and not report["failures"] and 2 <= report["job"]["limit"] <= 16
+            and len(planned) == len(set(planned)) and set(planned) == report["sectors"].keys() <= tiles.keys(),
+            "Incomplete or foreign survey")
+    return report
+
+
+def promote(rows, observations):
+    """Only change appearance on the exact procedural owner and an independently confirmed street."""
+    index = {r["wall"]: r for r in rows}
+    for obs in observations:
+        key = obs["wallId"]
+        require(key in index, "Unranked survey wall")
+        row = index[key]
+        require(row["source"] == "procedural" and obs["buildingId"] == row["building"]
+                and key == digest(encoded([row["building"], obs["endpoints"]]))[:24]
+                and obs["estimatedMaterial"] in ("brick", "concrete", "plaster")
+                and len(obs["tintSRGB"]) == 3 and all(0 <= v <= 1 for v in obs["tintSRGB"])
+                and obs["confidence"] in ("higher", "limited") and obs["spread"] <= .06
+                and len({s["imageId"] for s in obs["sources"]}) == obs["photos"] >= 2, "Bad survey match")
+        if obs["frontage"] == "likely-street" and key not in EXCLUDED:
+            row.update(source="mapillary", confidence=obs["confidence"], survey=obs)
+
+
+def apply_sector(folder, report, key, rows, used):
+    prior = report.get("history", {}).get("walls", {}).get(key, [])
+    promote(rows, prior)
+    owners = {r["wall"]: r["building"] for r in rows if r["source"] == "procedural"}
+    if not owners:
+        require(key not in report["sectors"], "Unexpected survey sector")
+        return
+    require(key in report["sectors"], "Missing survey sector")
+    part = verified(folder/"sectors"/(key+".json"), report["sectors"][key])
+    require(part["sector"] == key, "Wrong survey owner")
+    validate(part, report["job"], owners, used)
+    promote(rows, part["walls"])
 
 
 def run(root, revision, plan, out, limit, token, resume=None):
@@ -79,6 +122,7 @@ def run(root, revision, plan, out, limit, token, resume=None):
     world, _, pe = catalog(root, manifest)
     tiles = {t["id"]: dict(t, assets=src["assets"]) for t, src in zip(world["tiles"], pe["tiles"], strict=True)}
     wanted = targets(plan, report, tiles)
+    require(wanted, "No remaining street survey targets")
     buildings = {}
     for key, tile in tiles.items():
         for layer in ("buildings", "streets", "terrain"):
@@ -89,7 +133,8 @@ def run(root, revision, plan, out, limit, token, resume=None):
     keys = list(buildings)
     tree = STRtree([buildings[k][1] for k in keys])
     job = dict(integration=revision, plan=report["revision"], limit=limit)
-    reserved, completed, failures = set(), {}, {}
+    history = report.get("surveyHistory", {})
+    reserved, completed, failures = set(history.get("used", [])), {}, {}
     out.mkdir()
 
     def record(key, part):
@@ -98,7 +143,10 @@ def run(root, revision, plan, out, limit, token, resume=None):
         atomic(out/"sectors"/(key+".json"), part)
         completed[key] = part
 
-    if resume:
+    if resume and resume.exists():
+        if (resume/"survey.json").exists():
+            previous = load(resume/"survey.json")
+            require(previous["job"] == job, "Different survey job")
         for key in wanted:
             path = resume/"sectors"/(key+".json")
             if path.exists():
@@ -111,6 +159,7 @@ def run(root, revision, plan, out, limit, token, resume=None):
             stats, walls, _ = measure(root, tiles, local, key, limit, token, [], set(wanted[key]), reserved, False)
         except (RuntimeError, OSError, ValueError) as error:
             # Never include request URLs or camera credentials in artifacts.
+            logging.warning("Survey failed for %s (%s)", key, type(error).__name__)
             return key, type(error).__name__
         return key, seal(dict(job=job, sector=key, targets=len(wanted[key]), stats=stats, walls=walls))
 
@@ -128,7 +177,7 @@ def run(root, revision, plan, out, limit, token, resume=None):
             totals.update(targets=report["totals"]["targets"], sectors=len(completed), failed=len(failures))
             logging.info("Batch %d/%d %s", number, len(report["batches"]), totals)
             atomic(out/"survey.json", seal(dict(kind="street-survey", job=job, totals=totals, failures=failures,
-                batches=report["batches"], sectors={k: v["revision"] for k, v in completed.items()},
+                batches=report["batches"], history=history, sectors={k: v["revision"] for k, v in completed.items()},
                 attribution="Mapillary contributors, CC BY-SA 4.0")))
             require(completed or not failures, "Initial batch failed, check Mapillary access")
     require(not failures, "Incomplete survey, resume from the uploaded checkpoint")

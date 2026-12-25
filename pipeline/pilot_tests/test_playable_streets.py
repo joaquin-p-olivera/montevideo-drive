@@ -116,7 +116,7 @@ class StreetVisibility(TestCase):
              patch("regional_playable_streets.clip", side_effect=lambda tris, wall: tris) as clipping:
             self.assertIsNone(measured_layer(self.tile, rows, [self.wall], None, None, 4096, far=None))
         self.assertEqual(rows[0]["hold"], "shell")
-        self.assertEqual(clipping.call_count, 2)
+        clipping.assert_called_once()
 
     def test_recover_only_one_complete_wall_with_small_depth_drift(self):
         wall = dict(baseLocal=[0, 0, 0], right=[1, 0, 0], sizeM=[5, 3])

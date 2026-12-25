@@ -43,7 +43,7 @@ on:
         description: Revisit a completed pilot campaign in resume_run, or seek independent road views
         default: false
       seed_run:
-        description: Regional street plan run. Leave empty to unpack the bundled campaign without new collection
+        description: Street plan run for survey, completed survey run for all, or road plan for a road campaign
       resume_run:
         description: Checkpoint, replay run, or comma-separated completed near map runs for streaming verification
       sign_run:
@@ -231,64 +231,15 @@ jobs:
           path: data/verified-photos/
           if-no-files-found: error
 
-  survey:
-    if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'survey' && inputs.pilot_revision != ''
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    env:
-      PYTHONPATH: pipeline
-      OPENBLAS_NUM_THREADS: '1'
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python -m pip install numpy scipy geopandas rasterio pillow shapely==2.2.0 laspy mapbox_earcut
-      - uses: actions/download-artifact@v4
-        with:
-          run-id: ${{ inputs.seed_run }}
-          name: regional-street-plan
-          path: data/plan
-          github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v4
-        if: inputs.resume_run != ''
-        with:
-          run-id: ${{ inputs.resume_run }}
-          name: regional-street-survey
-          path: data/prior
-          github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v4
-        with:
-          run-id: ${{ inputs.world_run }}
-          name: regional-integration
-          path: data/integration
-          github-token: ${{ github.token }}
-      - name: Measure visible street gaps in bounded camera batches
-        env:
-          REVISION: ${{ inputs.pilot_revision }}
-          LIMIT: ${{ inputs.photo_limit }}
-          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
-        run: |
-          python pipeline/regional_playable_survey.py --root data/integration --revision "$REVISION" \
-            --plan data/plan --limit "$LIMIT" --out data/survey --resume data/prior
-          jq '.totals' data/survey/survey.json >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: always() && hashFiles('data/survey/**/*.json') != ''
-        with:
-          name: regional-street-survey
-          path: data/survey/
-          if-no-files-found: error
-
   pilot:
-    if: github.event_name == 'pull_request' || (inputs.pilot_revision != '' && inputs.pilot_sector != 'survey')
+    if: github.event_name == 'pull_request' || inputs.pilot_revision != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env:
       PYTHONPATH: pipeline
       OPENBLAS_NUM_THREADS: '1'
       OMP_NUM_THREADS: '2'
+      STREET_MODE: ${{ inputs.pilot_sector == 'all' || inputs.pilot_sector == 'survey' }}
       HF_HUB_OFFLINE: '1'
       HF_HUB_DISABLE_TELEMETRY: '1'
     steps:
@@ -318,7 +269,7 @@ jobs:
           path: data/integration
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.resume_run != '' && !contains(inputs.resume_run, ',') && !contains(inputs.pilot_sector, ',')
+        if: github.event_name == 'workflow_dispatch' && env.STREET_MODE != 'true' && inputs.resume_run != '' && !contains(inputs.resume_run, ',') && !contains(inputs.pilot_sector, ',')
         with:
           run-id: ${{ inputs.resume_run }}
           name: regional-babylon-inspection
@@ -331,19 +282,62 @@ jobs:
           name: regional-reconstruction-campaign
           path: data/prior
           github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        if: inputs.pilot_sector == 'survey'
+        with:
+          run-id: ${{ inputs.seed_run }}
+          name: regional-street-plan
+          path: data/plan
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        if: inputs.pilot_sector == 'survey' && inputs.resume_run != ''
+        with:
+          run-id: ${{ inputs.resume_run }}
+          name: regional-street-survey
+          path: data/prior
+          github-token: ${{ github.token }}
+      - name: Measure visible street gaps in bounded camera batches
+        if: inputs.pilot_sector == 'survey'
+        env:
+          REVISION: ${{ inputs.pilot_revision }}
+          LIMIT: ${{ inputs.photo_limit }}
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: |
+          python pipeline/regional_playable_survey.py --root data/integration --revision "$REVISION" \
+            --plan data/plan --limit "$LIMIT" --out data/survey --resume data/prior
+          jq '.totals' data/survey/survey.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.pilot_sector == 'survey' && hashFiles('data/survey/**/*.json') != ''
+        with:
+          name: regional-street-survey
+          path: data/survey/
+          if-no-files-found: error
+
+      - uses: actions/download-artifact@v4
+        if: inputs.pilot_sector == 'all' && inputs.seed_run != ''
+        with:
+          run-id: ${{ inputs.seed_run }}
+          name: regional-street-survey
+          path: data/survey
+          github-token: ${{ github.token }}
       - name: Rank all street fronts and pack measured geometry by owner
-        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
+        if: github.event_name == 'workflow_dispatch' && env.STREET_MODE == 'true'
         env:
           REVISION: ${{ inputs.pilot_revision }}
           LIMIT: ${{ inputs.photo_limit }}
           RESUME: ${{ inputs.resume_run }}
+          MODE: ${{ inputs.pilot_sector }}
         run: |
-          [[ "$LIMIT" == 0 && -z "$RESUME" ]] || exit 1
+          extra=()
+          if [[ "$MODE" == all ]]; then
+            [[ "$LIMIT" == 0 && -z "$RESUME" ]] || exit 1
+          fi
+          if [[ -d data/survey ]]; then extra=(--survey data/survey); fi
           python pipeline/regional_playable_streets.py --root data/integration --revision "$REVISION" \
-            --corridor web/public/corredor --out data/streets --with-base
+            --corridor web/public/corredor --out data/streets --with-base "${extra[@]}"
           jq -r '"## Street visibility", (.totals|tostring), .revision' data/streets/report.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
+        if: github.event_name == 'workflow_dispatch' && env.STREET_MODE == 'true'
         with:
           name: regional-street-facades
           path: |
@@ -351,7 +345,7 @@ jobs:
             data/streets/world.json
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
+        if: github.event_name == 'workflow_dispatch' && env.STREET_MODE == 'true'
         with:
           name: regional-street-plan
           path: |
@@ -359,13 +353,13 @@ jobs:
             data/streets/visibility/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
+        if: github.event_name == 'workflow_dispatch' && env.STREET_MODE == 'true'
         with:
           name: regional-corridor-sample
           path: data/streets/sample/
           if-no-files-found: error
       - name: Visit every sector with the production stream and stage the full map
-        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
+        if: github.event_name == 'workflow_dispatch' && env.STREET_MODE == 'true'
         shell: bash
         run: |
           cp data/streets/streets/pin.json web/src/corridor/street-pin.json
@@ -382,7 +376,7 @@ jobs:
               --public data/game --step 30 --render-every 5 > data/round-trip.json
           fi
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
+        if: github.event_name == 'workflow_dispatch' && env.STREET_MODE == 'true'
         with:
           name: regional-street-verification
           path: |
@@ -390,13 +384,13 @@ jobs:
             data/stream-check.txt
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all' && hashFiles('data/round-trip.json') != ''
+        if: github.event_name == 'workflow_dispatch' && env.STREET_MODE == 'true' && hashFiles('data/round-trip.json') != ''
         with:
           name: regional-playable-world
           path: data/game/
           if-no-files-found: error
       - name: Prepare the pinned CPU segmentation model
-        if: github.event_name == 'workflow_dispatch' && inputs.photo_limit != '0' && !contains(inputs.resume_run, ',')
+        if: github.event_name == 'workflow_dispatch' && env.STREET_MODE != 'true' && inputs.photo_limit != '0' && !contains(inputs.resume_run, ',')
         run: |
           python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.8.0+cpu torchvision==0.23.0+cpu
           python -m pip install transformers==4.57.6 tokenizers==0.22.1
@@ -406,7 +400,7 @@ jobs:
             curl -fsSL --retry 3 "$base/$file" -o "data/model/$file"
           done
       - name: Load verified sectors in Babylon and compare calibrated street views
-        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector != 'all' && !contains(inputs.resume_run, ',')
+        if: github.event_name == 'workflow_dispatch' && env.STREET_MODE != 'true' && !contains(inputs.resume_run, ',')
         env:
           SECTOR: ${{ inputs.pilot_sector }}
           REVISION: ${{ inputs.pilot_revision }}
@@ -446,7 +440,7 @@ jobs:
             --model data/model --out data/review
           jq -r '"## Babylon inspection", .sector, (.scene|tostring), (.detections|tostring), (.frames[].comparison|tostring)' data/review/report.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector != 'all' && inputs.resume_run == '' && !contains(inputs.pilot_sector, ',')
+        if: github.event_name == 'workflow_dispatch' && env.STREET_MODE != 'true' && inputs.resume_run == '' && !contains(inputs.pilot_sector, ',')
         with:
           name: regional-babylon-inspection
           path: |
@@ -455,7 +449,7 @@ jobs:
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.resume_run != '' && !contains(inputs.resume_run, ',') && !contains(inputs.pilot_sector, ',')
+        if: github.event_name == 'workflow_dispatch' && env.STREET_MODE != 'true' && inputs.resume_run != '' && !contains(inputs.resume_run, ',') && !contains(inputs.pilot_sector, ',')
         with:
           name: regional-reconstruction
           path: data/reconstruction/

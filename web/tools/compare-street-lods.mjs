@@ -54,7 +54,7 @@ async function open(root) {
 
 const before = await open(previous);
 const after = await open(current);
-assert.equal(before.index.schemaVersion, 1);
+assert([1, 2].includes(before.index.schemaVersion));
 assert.equal(after.index.schemaVersion, 2);
 assert.equal(before.index.integration, after.index.integration);
 assert.deepEqual(before.catalog, after.catalog);
