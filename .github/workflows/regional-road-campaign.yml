@@ -355,6 +355,7 @@ jobs:
           name: regional-street-plan
           path: |
             data/streets/report.json
+            data/streets/complementary.*json
             data/streets/visibility/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4

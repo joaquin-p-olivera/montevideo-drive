@@ -6,13 +6,39 @@ import regional_adaptive_gaps as gaps
 import regional_adaptive_recovery as recovery
 from regional_mapillary import INVERSE
 from regional_pbr import EXCLUDED
-from regional_world import require
+from regional_world import digest, encoded, require
 
 
 POLICY = dict(version=1, pages=24, depth=4)
 GAPS = {"emptyInventory", "noVisibleView", "noPair", "tooFewVisible", "olderThanSource",
         "dateWindow", "missingDate", "cameraSpacing"}
 DEFER = {"notSelected", "downloadOrCamera", "boundedSearch"}
+
+
+def validate_history(history, tiles):
+    if not history:
+        return
+    used = set(history["used"])
+    owners = history["walls"]
+    windows = history.get("frontiers", {})
+    require(owners.keys() <= tiles.keys() and windows.keys() <= tiles.keys()
+            and len(used) == len(history["used"]) and all(k.isascii() and k.isdigit() for k in used),
+            "Invalid street survey history")
+    for paths in windows.values():
+        require(paths, "Empty follow-up search")
+        gaps.validate_paths(paths, len(paths), POLICY["depth"])
+    by_id = {}
+    for key, walls in owners.items():
+        for w in walls:
+            wid = w["wallId"]
+            sources = {s["imageId"] for s in w["sources"]}
+            require(wid not in by_id and wid not in EXCLUDED and w["frontage"] == "likely-street"
+                    and w["buildingId"] in tiles[key]["buildingIds"]
+                    and wid == digest(encoded([w["buildingId"], w["endpoints"]]))[:24]
+                    and sources <= used and len(sources) == len(w["sources"]) == w["photos"] >= 2,
+                    "Invalid prior street observation")
+            by_id[wid] = w
+    recovery.validate(by_id.values(), history.get("checks", {}), used)
 
 
 def pending(history, key):
@@ -52,7 +78,8 @@ class FollowUp:
         def inspect(allocation, visible, pairs, earliest, trace):
             self.visible = {k for hits in visible.values() for k in hits}
             self.available = {k for hits in pairs.values() for k in hits}
-            self.selected = {k for pair, hits in pairs.items() if set(pair) <= set(allocation[0]) for k in hits}
+            chosen = set(allocation[0])
+            self.selected = {k for pair, hits in pairs.items() if set(pair) <= chosen for k in hits}
             return allocation
 
         keys, count = select(images, excluded, nearby, focus, obstacles, limit, checks=self.checks,
@@ -107,10 +134,9 @@ def validate(stats, owners, history, walls):
     recovery.validate(prior.values(), checks, set(stats["analyzedIds"]))
 
 
-def review(parts, tiles):
+def review(records, tiles):
     counts, decisions, zones = Counter(), Counter(), []
-    for key, part in sorted(parts.items()):
-        stats = part["stats"]
+    for key, stats in sorted(records.items()):
         search = stats["search"]
         counts.update(pages=search["pages"], subdivisions=search["subdivisions"],
                       truncated=int(stats["truncated"]), checks=len(stats["checks"]))
@@ -124,3 +150,16 @@ def review(parts, tiles):
             zones.append(dict(sector=key, bboxWGS84=list(INVERSE.transform_bounds(*tiles[key]["bounds"])),
                               walls={k: sorted(v) for k, v in gaps_by_reason.items()}))
     return dict(totals=dict(counts, decisions=dict(decisions), complementarySectors=len(zones)), zones=zones)
+
+
+def source_map(zones, tiles):
+    """Use the actual grid corners for GIS, retaining WGS84 envelopes for source queries."""
+    features = []
+    for zone in zones:
+        key = zone["sector"]
+        w, s, e, n = tiles[key]["bounds"]
+        ring = [list(INVERSE.transform(x, y)) for x, y in ((w, s), (e, s), (e, n), (w, n), (w, s))]
+        counts = {reason: len(walls) for reason, walls in zone["walls"].items()}
+        features.append(dict(type="Feature", id=key, geometry=dict(type="Polygon", coordinates=[ring]),
+                             properties=dict(sector=key, candidates=sum(counts.values()), **counts)))
+    return dict(type="FeatureCollection", features=features)

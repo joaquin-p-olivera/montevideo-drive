@@ -102,6 +102,7 @@ def completed_survey(folder, revision, tiles):
         report = dict(report, parts=bundle["parts"])
     else:
         report = load(folder/"survey.json")
+    adaptive.validate_history(report.get("history"), tiles)
     planned = [k for batch in report["batches"] for k in batch]
     require(report["kind"] == "street-survey" and report["job"]["integration"] == revision
             and not report["failures"] and 2 <= report["job"]["limit"] <= 16
@@ -132,6 +133,10 @@ def apply_sector(folder, report, key, rows, used):
     prior = history.get("walls", {}).get(key, [])
     promote(rows, prior)
     owners = {r["wall"]: r["building"] for r in rows if r["source"] == "procedural"}
+    if "policy" in report["job"]:
+        for row in rows:
+            if row["wall"] in history.get("checks", {}):
+                row["corroborated"] = True
     if not owners and not ("policy" in report["job"] and adaptive.pending(history, key)):
         require(key not in report["sectors"], "Unexpected survey sector")
         return
@@ -144,7 +149,7 @@ def apply_sector(folder, report, key, rows, used):
     if "policy" in report["job"]:
         stats = part["stats"]
         for row in rows:
-            if row["wall"] in stats["checks"] or row["wall"] in history.get("checks", {}):
+            if row["wall"] in stats["checks"]:
                 row["corroborated"] = True
         return stats
 
@@ -159,6 +164,7 @@ def run(root, revision, plan, out, limit, token, resume=None):
     tiles = {t["id"]: dict(t, assets=src["assets"]) for t, src in zip(world["tiles"], pe["tiles"], strict=True)}
     wanted = targets(plan, report, tiles)
     history = report.get("surveyHistory", {})
+    adaptive.validate_history(history, tiles)
     batches = list(report["batches"])
     extra = sorted(k for k in history.get("walls", {}) if k not in wanted and adaptive.pending(history, k))
     require(set(extra) <= tiles.keys(), "Unknown follow-up owner")
@@ -220,8 +226,8 @@ def run(root, revision, plan, out, limit, token, resume=None):
             totals = {field: sum(p["stats"][field] for p in completed.values())
                       for field in ("selected", "analyzed", "newSegments")}
             totals.update(targets=report["totals"]["targets"], sectors=len(completed), failed=len(failures))
-            if history and number == len(batches):
-                review = adaptive.review(completed, tiles)
+            if history and number == len(batches) and not failures:
+                review = adaptive.review({k: p["stats"] for k, p in completed.items()}, tiles)
                 totals.update(review["totals"])
                 atomic(out/"complementary.json", seal(dict(job=job, **review)))
             logging.info("Batch %d/%d %s", number, len(batches), totals)

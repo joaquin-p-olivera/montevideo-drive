@@ -615,3 +615,44 @@ The comparison retained all 10,216 original packet walls exactly. The
 residual. All 145 new measurements fit. The 16-sector public sample now
 contains 294 packet walls. Four still defer to the separate reviewed
 buildings. This sample covers only part of the surveyed area.
+
+### Stage 11.12 — Adaptive street photography
+
+Use the same regional road workflow with `pilot_sector=survey` and a
+`seed_run` that contains a street plan with `surveyHistory`. A plan without
+history still starts the original paired survey. For the first follow-up
+to #346 use `world_run=51648700223`, `seed_run=51822462361`,
+`photo_limit=4` and the same integration revision
+`6f180871b4dcbfae62fb71e6b581404e792f6b8beb17628a044201b33cefbcca`.
+To retry a failed job, keep those inputs and set `resume_run` to its run
+ID. For a **new** pass, clear `resume_run` and use the last successful
+plan as the seed. Each checkpoint pins the plan, policy, history revision,
+integration and transfer limit.
+
+- The search keeps parent results, deduplicates image IDs and subdivides
+  saturated windows breadth first. Each sector gets up to 24 metadata
+  pages and four split levels. Further passes start at unresolved leaves.
+  A partial search cannot establish a local coverage gap.
+- The camera ledger excludes earlier selections and reservations across
+  sectors. Pairs cover outstanding walls from positions at least 2 m
+  apart. The selector favors more walls per additional photo, tests
+  angular support and recency for ties and protects feasible checks.
+  Triples and pairs share the same hard sector budget.
+- A limited street observation from survey history needs three new
+  calibrated views, mutually separated by at least 2 m, within 90 days
+  and on or after its latest source date. Material, chroma, RGB, tint and
+  clipping checks must agree. Store the receipt separately, revalidate it
+  on replay and mark the visibility row `corroborated`. The original tint,
+  confidence and geometry remain intact. The older integration colors
+  outside street survey history lack these receipts and are out of scope.
+- Each sector records a reason per wall. The completed survey exports
+  `complementary.json` with WGS84 boxes and candidate wall IDs grouped by
+  reason. Replaying the survey also produces `complementary.geojson` in
+  the plan with a polygon and counts per candidate sector. These indicate
+  where another source may help given the remaining eligible cameras.
+  Truncated searches, deferred pairs, transfer failures and conflicting
+  measurements stay in separate queues. No additional provider is queried.
+
+The archived records contain derived measurements and image IDs from
+Mapillary contributors under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+Raw photographs and access tokens stay out of the artifacts.
