@@ -28,7 +28,7 @@ export function shopFittings(part, poster) {
         part(side, 'trim', j === 7 ? 0xa79d90 : shade, x, 0.578 + j * 0.3, 0.153, 0.515, 0.296, 0.064);
       }
       part(side, 'plinth', 0xafa79b, x, 0.247, 0.177, 0.538, 0.35, 0.18);
-      part(side, 'flashing', 0xa69c8f, x, 0.425, 0.196, 0.023, 0.153);
+      part(side, 'flashing', 0xa69c8f, x, 0.425, 0.196, 0.538, 0.023, 0.153);
     }
   }
 

@@ -19,7 +19,7 @@ VOLUME = {
 }
 
 
-def capture(folder, profile, motion=False, coast=False, portraits=False, skins=None, civilian=None):
+def capture(folder, profile, motion=False, coast=False, portraits=False, skins=None, civilian=None, corner=False):
     folder.mkdir(parents=True, exist_ok=True)
     width, height = (1280, 720) if motion else (1920, 1080)
     with serve(WEB/'public') as url, sync_playwright() as pw:
@@ -51,6 +51,15 @@ def capture(folder, profile, motion=False, coast=False, portraits=False, skins=N
                 raise RuntimeError((errors, state))
             (folder/(name + '.json')).write_text(json.dumps(dict(camera=pose, state=state), indent=2))
             print(name, state['network'], flush=True)
+
+        if corner:
+            state = page.evaluate('study.frame(-1, 1.8, 2)')
+            snap('drive', state['chase'], state)
+            for name in ['passing', 'counter', 'solanoSide']:
+                pose = VIEWS[name][0]
+                snap(name, pose, page.evaluate('p=>study.view(p)', pose))
+            browser.close()
+            return
 
         page.keyboard.press('f')
         player = page.evaluate('study.observer()')
@@ -114,8 +123,9 @@ def capture(folder, profile, motion=False, coast=False, portraits=False, skins=N
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
-    parser.add_argument('profile', choices=['film', 'volume'])
+    parser.add_argument('profile', choices=['film', 'volume', 'showcase'])
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--corner', action='store_true', help='Replay the same four Rivera views')
     mode.add_argument('--motion', action='store_true')
     mode.add_argument('--coast', action='store_true')
     mode.add_argument('--portraits', action='store_true')
@@ -124,4 +134,4 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.civilian and args.profile != 'volume':
         parser.error('Civilian review requires Volume')
-    capture(args.folder, args.profile, args.motion, args.coast, args.portraits, args.skins, args.civilian)
+    capture(args.folder, args.profile, args.motion, args.coast, args.portraits, args.skins, args.civilian, args.corner)
