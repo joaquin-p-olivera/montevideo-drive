@@ -20,7 +20,7 @@ CAMERAS = {
 CONDITIONS = [('day', 16, 'clear'), ('wet', 16, 'wet'), ('night', 22, 'clear')]
 
 
-def capture(folder, backend):
+def capture(folder, backend, daylight_only=False):
     folder.mkdir(exist_ok=True, parents=True)
     start = monotonic()
     with serve(WEB/'public') as root, sync_playwright() as pw:
@@ -46,7 +46,7 @@ def capture(folder, backend):
             raise RuntimeError(errors)
         page.add_style_tag(content='body>*:not(#world){display:none!important}')
         print('ready', int(monotonic()-start), flush=True)
-        for label, hour, weather in CONDITIONS:
+        for label, hour, weather in (CONDITIONS[:1] if daylight_only else CONDITIONS):
             for name, pose in CAMERAS.items():
                 state = page.evaluate("""async ([pose, hour, weather]) => {
                     for (const [id, value, event] of [['weather', weather, 'change'], ['hour', hour*60, 'input']]) {
@@ -78,5 +78,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
     parser.add_argument('--backend', choices=['webgpu','webgl'], default='webgpu')
+    parser.add_argument('--daylight-only', action='store_true')
     args = parser.parse_args()
-    capture(args.folder, args.backend)
+    capture(args.folder, args.backend, args.daylight_only)
