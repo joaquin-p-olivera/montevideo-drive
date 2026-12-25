@@ -312,7 +312,7 @@ function cityLayers(city, ground, add, enhanced, pilot) {
 }
 
 export function survey(parts, add, enhanced, pilot) {
-  if (enhanced) retail(parts, add, pilot?.riveraTrial, pilot?.frontage);
+  if (enhanced) retail(parts, add, pilot?.riveraTrial, pilot?.frontage, pilot?.showcase);
   let counter = 0;
   const tint = {};
   for (const mesh of parts) {

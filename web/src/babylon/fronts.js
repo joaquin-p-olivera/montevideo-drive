@@ -1,3 +1,4 @@
+import { shopFittings, shopPrint } from './corner-shop.js';
 import { photoBay } from './facade-shops.js';
 import { retailStrips } from '../rivera-lab/strips.js';
 import { solanoStation } from '../solano.js';
@@ -157,7 +158,7 @@ export function bedPaving(plane, { nx, ny, cell }, paving) {
   for (const [i, depth] of recess) surface.array[i * 3 + 1] -= depth;
 }
 
-export function retail(parts, add, study = false, frontage = false) {
+export function retail(parts, add, study = false, frontage = false, showcase = false) {
   const openings = parts.find((m) => m.userData.shopOpenings).userData.shopOpenings;
   const anchor = openings[displayBays(openings).indexOf(true)];
   if (!anchor) throw Error('Missing Solano display datum');
@@ -167,6 +168,34 @@ export function retail(parts, add, study = false, frontage = false) {
     -116.12997 - 0.80540968 * 94 + 0.59271852 * 29,
   ];
   const angle = Math.atan2(0.59271852, 0.80540968);
+  if (showcase) {
+    const print = shopPrint();
+    const panel = unit(false);
+    const part = (side, kind, color, x, y, z, w, h, d) => {
+      const matrix = place(
+        origin,
+        angle,
+        side ? 18 + z : x,
+        y,
+        side ? x : -z,
+        w,
+        h,
+        d,
+        side ? -Math.PI / 2 : 0
+      );
+      add(kind, box, matrix, paint(color));
+    };
+    shopFittings(part, (cell, x, y, z, w, h) => {
+      const uv = panel.attributes.uv;
+      for (let i = 0; i < 4; i++) {
+        const u = 1 - pane.attributes.uv.getX(i),
+          v = pane.attributes.uv.getY(i);
+        uv.setXY(i, ((cell % 2) + 0.02 + 0.96 * u) / 2, (1 - Math.floor(cell / 2) + 0.02 + 0.96 * v) / 2);
+      }
+      part(false, 'trim', 0x423e38, x, y, z - 0.009, w + 0.016, h + 0.016, 0.012);
+      add('corner-print', panel, place(origin, angle, x, y, -z, w, h), paint(0xffffff), print);
+    });
+  }
   const colors = {
     plinth: paint(0x989895),
     lime: { r: 0.53 / 0.171, g: 0.52 / 0.102, b: 0.48 / 0.041 },
