@@ -88,3 +88,73 @@ the adjustment and surface distances. Unsupported proposals are rendered
 for diagnosis and marked surface-mismatch. Missing neighbor coverage can
 also prevent approval near a sector boundary. These tests do not establish
 legal right of way, sign content, or an accessible route.
+
+## Regional campaign and near-detail delivery
+
+In **Regional road campaign**, enter the integration run in `world_run`,
+pin `pilot_revision` as above and supply two to twelve comma-separated
+sector IDs in `pilot_sector`. For example, the eight-sector trial uses
+`x-21_y-7,x-24_y-12,x-29_y-12,x-20_y-7,x-19_y-9,x-16_y-5,x-12_y4,x-5_y-7`.
+Set `photo_limit` to 2–16 per sector. The example with 16 requests at
+most 128 images. The single-sector survey and replay modes still work.
+
+Leave `resume_run` blank to collect. Load the segmentation model once.
+Keep rectified RGB arrays and masks in memory only for the current sector,
+recheck their hashes and evaluate all changes using the same inputs.
+A sector without any usable views is marked for further collection.
+A bad integration, a broken render contract or an entirely empty campaign
+fails the job. The campaign artifact contains derived diagnostics and engine
+captures. Check the completion flag before using it.
+
+Each track keeps its original support and ownership. Refine in a local
+coordinate frame by minimizing reprojection residuals. Hold tracks that
+would cross a sector boundary, exceed one metre of adjustment, violate
+terrain or size checks, duplicate a neighbor or worsen the original fit.
+Estimate horizontal sensitivity from the pixel Jacobian using the larger of
+two pixels and the observed RMS as the noise scale. Hold tracks above
+0.8 m on the most uncertain horizontal axis. This is conditional on fixed
+camera poses. For three or more views, omit each camera in turn and require
+at least two valid predictions with maximum error at most nine pixels.
+Pairs still require the stricter parallax and image tests.
+
+The reported initial and final RMS values use the same observations,
+including held tracks, weighted by the number of supporting views.
+The seeded regression fixture exercises 200 four-camera observations of a
+known point with 1.5 px Gaussian noise per coordinate. Real camera bias,
+incorrect matches and semantic classification errors require separate
+ground truth.
+
+### Outputs and rollback
+
+- `regional-reconstruction-campaign` contains the sealed campaign index,
+  per-sector surveys, before/after reviews and proposed near packages.
+- `regional-near-map` contains a sealed map index and only the packages
+  that passed delivery. It can be rebuilt offline by supplying the first
+  run ID as `resume_run`, keeping the exact same integration and sector
+  list and setting `photo_limit` to zero. No camera token or segmentation
+  weights are needed for this step.
+
+Delivery rebuilds the combined facade layer from approved changes to the
+original wall metadata, checks triangle ranges and regenerates additive
+street geometry. It loads the packaged models in a clean Babylon scene
+and compares each camera with its final review capture. Hold the whole
+sector if mean absolute RGB drift exceeds 0.15 on the 0–255 scale or
+more than 0.5% of pixels differ by over two levels in any channel.
+Only the target's near layers are replaced. Its far representation and
+all neighboring owners, navigation and simulation layers are unchanged.
+
+To inspect an extracted map on the original integration, use the revisions
+reported by the trusted build. For example, with the pilot dependencies
+installed and CHROMIUM_PATH pointing at Chrome, run the following from
+the repository root.
+
+```sh
+python pipeline/regional_pilot.py --root data/integration --revision "$BASE" \
+  --sector x-21_y-7 --overlay data/map --overlay-revision "$MAP" --out data/check
+```
+
+Omit both overlay arguments and choose a new output directory for rollback.
+This selects the exact source layers. The base is never modified. An
+overlay inspection cannot be used as a clean reconstruction baseline.
+The map is for inspection and does not publish to Pages or replace the
+certified world.
