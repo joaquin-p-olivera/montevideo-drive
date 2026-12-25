@@ -37,6 +37,7 @@ def capture(folder, profile, motion=False):
         page.wait_for_function('window.ready || window.failed')
         if errors or page.evaluate('!!window.failed'):
             raise RuntimeError(errors)
+        page.locator('#start').click()
         page.add_style_tag(content='body>*:not(#world){display:none!important}')
 
         def snap(name, pose, state):
