@@ -395,7 +395,7 @@ jobs:
           if [[ -d data/survey ]]; then extra=(--survey data/survey); fi
           python pipeline/regional_playable_streets.py --root data/integration --revision "$REVISION" \
             --corridor web/public/corredor --out data/streets --with-base "${extra[@]}"
-          jq -r '"## Street visibility", (.totals|tostring), "## Close-range architecture", (.architecture|tostring), .revision' data/streets/report.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"## Street visibility", (.totals|tostring), "## Close-range architecture", (.architecture|tostring), "## Estimated walls", (.estimates|tostring), .revision' data/streets/report.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch' && env.STREET_MODE == 'true'
         with:

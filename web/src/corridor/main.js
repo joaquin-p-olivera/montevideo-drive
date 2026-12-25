@@ -47,7 +47,12 @@ async function boot() {
   if (streets) {
     try {
       streetFacades = await streetIndex(url, streetPin, catalog);
-      el('variant').textContent += ' · Frentes medidos en ' + streetFacades.size + ' sectores';
+      el('variant').textContent +=
+        ([...streetFacades.values()].some((row) => row.estimate)
+          ? ' · Frentes medidos y estimados en '
+          : ' · Frentes medidos en ') +
+        streetFacades.size +
+        ' sectores';
     } catch (error) {
       console.warn('Street facades unavailable', error);
       el('variant').textContent += ' · Sin detalle de calle';

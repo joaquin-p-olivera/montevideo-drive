@@ -2,7 +2,7 @@
 const kinds = ['window', 'door', 'garage', 'grille', 'shutter', 'iron', 'parapet', 'shopfront'];
 const insets = [null, 'fanlight', 'panel', 'transom', 'stepped', 'steel', 'divided', 'fin'];
 const stride = 14;
-const roughness = { glass: 0.14, concrete: 0.86, wood: 0.59, metal: 0.38 };
+const roughness = { plaster: 0.78, brick: 0.82, glass: 0.14, concrete: 0.86, wood: 0.59, metal: 0.38 };
 
 function check(valid) {
   if (!valid) throw Error('Invalid street architecture');
@@ -14,15 +14,7 @@ export function decodeArchitecture(plans, parts, raw) {
   for (const { slot, plane, accent, courses, bays } of plans) {
     check(Number.isInteger(slot) && parts[slot]?.lod === 'far');
     const wall = parts[slot].wall;
-    check(!walls.has(wall) && Array.isArray(plane) && plane.length === 7 && plane.every(Number.isFinite));
-    const [px, py, pz, ux, uz, width, height] = plane;
-    check(Math.abs(Math.hypot(ux, uz) - 1) < 0.001 && width > 0 && height > 0);
-    check(
-      Array.isArray(accent) &&
-        accent.length === 3 &&
-        accent.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)
-    );
-    check(Number.isInteger(courses) && courses >= 1 && courses <= 3);
+    check(!walls.has(wall));
     const panels = new Map();
     let surface;
     let count = 0;
@@ -39,27 +31,78 @@ export function decodeArchitecture(plans, parts, raw) {
     }
     const bytes = raw(bays);
     check(surface && count && bytes.length === stride * count);
-    const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
-    const openings = [];
-    for (let i = 0; i < bytes.length; i += stride) {
-      const x = data.getUint16(i, true) / 1000,
-        y = data.getUint32(i + 2, true) / 1000;
-      const w = data.getUint16(i + 6, true) / 1000,
-        h = data.getUint16(i + 8, true) / 1000;
-      const code = bytes[i + 10],
-        kind = kinds[code & 127],
-        candidate = code >= 128;
-      const inset = insets[bytes[i + 11]],
-        drop = bytes[i + 12] / 100,
-        shade = bytes[i + 13];
-      check(kind && inset !== undefined && drop <= 1 && (!candidate || (code <= 130 && !inset)));
-      if (kind === 'iron' || kind === 'parapet') check(y >= 0.14 && x >= 0.11 && x + w + 0.11 <= width);
-      if (kind === 'shopfront')
-        check(y < 0.3 && y + h + 0.55 <= height && x >= 0.055 && x + w + 0.055 <= width);
-      if (kind === 'door' && !candidate) check(h >= 2.12);
-      check(w >= 0.39 && h >= 0.49 && x + w <= width + 0.002 && y + h <= height + 0.002);
-      // Bind each bay to its unmodified distance mesh. Only the sill of a
-      // balcony or display can move. Every other edge must agree within 2 mm.
+    walls.set(wall, decodePlan({ plane, accent, courses }, surface, bytes, panels));
+  }
+  return walls;
+}
+
+export function decodeEstimates(plans, raw, seen) {
+  check(Array.isArray(plans) && plans.length);
+  const walls = new Map();
+  for (const plan of plans) {
+    const { wall, material, tint, bays } = plan;
+    check(typeof wall === 'string' && /^[a-f0-9]{24}$/.test(wall) && !seen.has(wall));
+    check(
+      ['plaster', 'brick', 'concrete'].includes(material) &&
+        Array.isArray(tint) &&
+        tint.length === 3 &&
+        tint.every((v) => Number.isInteger(v) && v >= 0 && v <= 255)
+    );
+    const bytes = raw(bays);
+    check(bytes.length % stride === 0);
+    const surface = { wall, material, color: new Uint8Array(tint), roughness: roughness[material] };
+    walls.set(wall, decodePlan(plan, surface, bytes, null));
+    seen.add(wall);
+  }
+  return walls;
+}
+
+function decodePlan({ plane, accent, courses, fold }, surface, bytes, panels) {
+  check(Array.isArray(plane) && plane.length === 7 && plane.every(Number.isFinite));
+  const [px, py, pz, ux, uz, width, height] = plane;
+  check(Math.abs(Math.hypot(ux, uz) - 1) < 0.001 && width > 0 && height > 0);
+  check(
+    Array.isArray(accent) &&
+      accent.length === 3 &&
+      accent.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)
+  );
+  check(Number.isInteger(courses) && courses >= 1 && courses <= 3);
+  if (fold !== undefined) {
+    check(!panels && Array.isArray(fold) && fold.length === 4 && fold.every(Number.isFinite));
+    const [pivot, depth, left, right] = fold;
+    check(
+      pivot > 0.099 &&
+        pivot < width - 0.099 &&
+        Math.max(Math.abs(left), Math.abs(right)) <= 0.02 &&
+        Math.max(
+          Math.abs(depth),
+          Math.abs(depth - left * pivot),
+          Math.abs(depth + right * (width - pivot))
+        ) <= 0.025001
+    );
+  }
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+  const openings = [];
+  for (let i = 0; i < bytes.length; i += stride) {
+    const x = data.getUint16(i, true) / 1000,
+      y = data.getUint32(i + 2, true) / 1000;
+    const w = data.getUint16(i + 6, true) / 1000,
+      h = data.getUint16(i + 8, true) / 1000;
+    const code = bytes[i + 10],
+      kind = kinds[code & 127],
+      candidate = code >= 128;
+    const inset = insets[bytes[i + 11]],
+      drop = bytes[i + 12] / 100,
+      shade = bytes[i + 13];
+    check(kind && inset !== undefined && drop <= 1 && (!candidate || (code <= 130 && !inset)));
+    if (kind === 'iron' || kind === 'parapet') check(y >= 0.14 && x >= 0.11 && x + w + 0.11 <= width);
+    if (kind === 'shopfront')
+      check(y < 0.3 && y + h + 0.55 <= height && x >= 0.055 && x + w + 0.055 <= width);
+    if (kind === 'door' && !candidate) check(h >= 2.12);
+    check(w >= 0.39 && h >= 0.49 && x + w <= width + 0.002 && y + h <= height + 0.002);
+    // Bind each bay to its unmodified distance mesh. Only the sill of a
+    // balcony or display can move. Every other edge must agree within 2 mm.
+    if (panels) {
       const panel = panels.get(kind === 'door' ? 'wood' : kind === 'garage' ? 'metal' : 'glass');
       check(panel);
       const { points, offset } = panel;
@@ -76,31 +119,57 @@ export function decodeArchitecture(plans, parts, raw) {
         );
       }
       panel.offset += 12;
-      openings.push({ x, y, w, h, kind, inset, drop, shade, candidate });
     }
-    openings.sort((a, b) => a.x - b.x);
-    for (let i = 0; i < openings.length; i++) {
-      const a = openings[i];
-      for (let j = i + 1; j < openings.length && openings[j].x < a.x + a.w - 0.001; j++) {
-        const b = openings[j];
-        check(b.y >= a.y + a.h - 0.001 || a.y >= b.y + b.h - 0.001);
-      }
-    }
-    walls.set(wall, { plane, accent, courses, openings, surface });
+    openings.push({ x, y, w, h, kind, inset, drop, shade, candidate });
   }
-  return walls;
+  openings.sort((a, b) => a.x - b.x);
+  for (let i = 0; i < openings.length; i++) {
+    const a = openings[i];
+    for (let j = i + 1; j < openings.length && openings[j].x < a.x + a.w - 0.001; j++) {
+      const b = openings[j];
+      check(b.y >= a.y + a.h - 0.001 || a.y >= b.y + b.h - 0.001);
+    }
+  }
+  return { plane, accent, courses, openings, surface, fold };
 }
 
 // Cut the masonry around the detailed openings, then connect each recess to
 // the wall plane. Local axes are horizontal, up and out toward the street.
-export function buildArchitecture({ plane, accent, courses, openings, surface }) {
+export function buildArchitecture({ plane, accent, courses, openings, surface, fold }, estimated = false) {
   const [px, py, pz, ux, uz, width, height] = plane;
   const parts = new Map();
+  const result = [];
+  function flush(close) {
+    for (const part of parts.values())
+      result.push({
+        ...part,
+        close,
+        position: new Float32Array(part.position),
+        color: new Uint8Array(part.color),
+      });
+    parts.clear();
+  }
   const masonry = [surface.material, surface.color.subarray(0, 3)];
   const stone = ['concrete', [149, 136, 111]];
   const trim = ['metal', accent];
   const wood = ['wood', [39, 14, 6]];
-  function quad([material, rgb], x, y, d, rx, ry, rd, vx, vy, vd) {
+  function quad(finish, x, y, d, rx, ry, rd, vx, vy, vd) {
+    // Split rectilinear strips at the mesh crease before displacing vertices.
+    // Keep both distance levels and the sides of the recess on the same seam.
+    if (fold && x < fold[0] - 0.00001 && x + rx + vx > fold[0] + 0.00001) {
+      const split = fold[0] - x;
+      if (rx > 0 && !ry && !rd && !vx) {
+        quad(finish, x, y, d, split, 0, 0, 0, vy, vd);
+        quad(finish, fold[0], y, d, rx - split, 0, 0, 0, vy, vd);
+        return;
+      }
+      if (vx > 0 && !vy && !vd && !rx) {
+        quad(finish, x, y, d, 0, ry, rd, split, 0, 0);
+        quad(finish, fold[0], y, d, 0, ry, rd, vx - split, 0, 0);
+        return;
+      }
+    }
+    const [material, rgb] = finish;
     let part = parts.get(material);
     if (!part) {
       part = {
@@ -109,12 +178,12 @@ export function buildArchitecture({ plane, accent, courses, openings, surface })
         roughness: material === surface.material ? surface.roughness : roughness[material],
         position: [],
         color: [],
-        close: true,
       };
       parts.set(material, part);
     }
     function point(a, b, c, top = false) {
-      part.position.push(px + ux * a - uz * c, py + b, pz + uz * a + ux * c);
+      const depth = fold ? c + fold[1] + (a - fold[0]) * (a < fold[0] ? fold[2] : fold[3]) : c;
+      part.position.push(px + ux * a - uz * depth, py + b, pz + uz * a + ux * depth);
       // Suggest sky reflection on opaque panes and darken deep reveals.
       const light = material === 'glass' ? (top ? 1.55 : 0.54) : c < -0.1 ? 0.68 : 1;
       part.color.push(
@@ -157,6 +226,16 @@ export function buildArchitecture({ plane, accent, courses, openings, surface })
       cursor = x + w;
     }
     face(masonry, cursor, low, width - cursor, high - low);
+  }
+  // The two generated levels share exactly the same cut masonry. Keep it
+  // in the static prefix and swap only flat panes for recessed fittings.
+  if (estimated) {
+    flush(null);
+    for (const { x, y, w, h, kind } of openings) {
+      const panel = kind === 'door' ? wood : kind === 'garage' ? trim : ['glass', [10, 19, 28]];
+      face(panel, x, y, w, h);
+    }
+    flush(false);
   }
   const free = height - levels.at(-2);
   for (let i = 0; i < courses && free >= 0.12 + i * 0.07; i++) {
@@ -248,9 +327,6 @@ export function buildArchitecture({ plane, accent, courses, openings, surface })
       }
     }
   }
-  return Array.from(parts.values(), (part) => ({
-    ...part,
-    position: new Float32Array(part.position),
-    color: new Uint8Array(part.color),
-  }));
+  flush(true);
+  return result;
 }

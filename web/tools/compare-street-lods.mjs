@@ -14,7 +14,7 @@ async function open(root) {
   const url = pathToFileURL(resolve(root, 'world.json'));
   const catalog = await json(url);
   const pin = await json(new URL('streets/pin.json', url));
-  const descriptors = await streetIndex(url, pin, catalog);
+  const descriptors = await streetIndex(url, pin, catalog, false);
   const index = await json(new URL('streets/index.json', url));
   const stats = {
     packets: descriptors.size,
