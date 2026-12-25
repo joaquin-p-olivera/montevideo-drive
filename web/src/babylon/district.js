@@ -532,7 +532,16 @@ export async function district(enhanced = false, pilot = null) {
     city.coastBodies = coastBodies(coast);
     pilot.palms = riveraPalms(details, ground, props.palms);
     const surveyed = await mappedFronts(city, ground, details, props, add);
-    pilot.facades = pilot.neighborhood(city, ground, details, add, Infinity, true, pilot.streetStudy);
+    pilot.facades = pilot.neighborhood(
+      city,
+      ground,
+      details,
+      add,
+      Infinity,
+      true,
+      pilot.streetStudy,
+      pilot.volume
+    );
     Object.assign(pilot.facades, surveyed);
     if (pilot.districtStudy) {
       pilot.facades.verdiBand = verdiBand(city, add);
