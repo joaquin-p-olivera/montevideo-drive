@@ -96,7 +96,8 @@ def stage(work, tile, files, layers, walls, frames, photos, landmarks):
     road, walk = surface.surfaces(files[tile["assets"]["streets"]["path"]])
     for item in landmarks:
         # Prefer long tracks. Pairs must also pass stricter image-space limits.
-        if (item["owner"] != tile["id"] or item["rmsPx"] > 4 or
+        if (not item.get("refinement", {}).get("stable", True)
+                or item["owner"] != tile["id"] or item["rmsPx"] > 4 or
                 (len(item["support"]) == 2 and (item["angleDeg"] < 7 or item["rmsPx"] > 2))):
             held.append(item["id"])
             continue
@@ -152,10 +153,8 @@ def evaluate(page, work, out, frames, photos, edits, enabled):
     return decisions
 
 
-def run(args):
+def run(args, *, photos=None):
     from playwright.sync_api import sync_playwright
-    token = os.environ.pop("MAPILLARY_ACCESS_TOKEN", None)
-    require(token, "Camera access required")
     report = read(args.evidence)
     tile, _, _, files, layers = pilot.prepare(args.root, args.revision, args.sector)
     frames = validated(report, args.revision, tile, args.frames)
@@ -163,8 +162,15 @@ def run(args):
     require(details == "facades/"+tile["id"]+".json" and digest((args.root/details).read_bytes())
             == read(args.root/"integration.json")["files"][details], "Invalid facade metadata")
     walls = read(args.root/details)["walls"]
-    terrain = survey.Terrain(args.root, [tile])
-    photos = references(frames, tile, terrain, token, args.model)
+    if photos is None:
+        token = os.environ.pop("MAPILLARY_ACCESS_TOKEN", None)
+        require(token, "Camera access required")
+        terrain = survey.Terrain(args.root, [tile])
+        photos = references(frames, tile, terrain, token, args.model)
+    else:
+        require(photos.keys() == frames.keys() and all(
+            digest(photos[key][0].tobytes()) == frame["rectifiedHash"] for key, frame in frames.items()),
+            "Changed in-memory evidence")
     args.out.mkdir(parents=True)
     shell = None
     if walls:
