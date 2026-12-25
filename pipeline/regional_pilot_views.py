@@ -91,3 +91,57 @@ def overlapping(images, bounds, targets, limit):
         if len(selected) < limit:
             selected[str(item["id"])] = item
     return list(selected.values())
+
+
+def frontage(images, bounds, targets, walls, limit):
+    """Trade at most a quarter of the original budget for additional facade pairs."""
+    import numpy as np
+    initial = overlapping(images, bounds, targets, limit)
+    pool = select(images, bounds, targets, min(120, len(images)))
+    starts = [w for w in walls if w["appearanceSource"] == "procedural"]
+    if not starts or len(initial) < 4:
+        return initial, dict(swaps=0)
+    centers, normals = [], []
+    for wall in starts:
+        base, right = [np.asarray(wall[k])[[0, 2]]*[1, -1] for k in ("baseLocal", "right")]
+        centers.append(bounds[:2]+base+right*wall["sizeM"][0]/2)
+        normals.append([right[1], -right[0]])
+    visible, xy = {}, {}
+    for item in initial+pool:
+        key = str(item["id"])
+        xy[key] = survey.location(item)
+        delta = np.subtract(centers, xy[key])
+        d = np.linalg.norm(delta, axis=1)
+        angle = math.radians(item["computed_compass_angle"])
+        forward = delta @ [math.sin(angle), math.cos(angle)]
+        visible[key] = set(np.flatnonzero((d >= 4) & (d < 32) & (forward > .89*d)
+                                         & ((-delta*np.asarray(normals)).sum(axis=1) > .42*d)))
+    keys = [str(item["id"]) for item in initial]
+
+    def pairs(subset):
+        seen, repeated = set(), set()
+        for key in subset:
+            repeated.update(seen & visible[key])
+            seen.update(visible[key])
+        return repeated, seen
+
+    original = len(pairs(keys)[0])
+    swaps = 0
+    # Keep primary cameras and at least the first complementary pass.
+    for _ in range(limit//4):
+        current = len(pairs(keys)[0])
+        best = None
+        for i in range(min(len(keys), 2*math.ceil(limit/3)), len(keys)):
+            kept = keys[:i]+keys[i+1:]
+            repeated, seen = pairs(kept)
+            for key in sorted(visible.keys()-set(keys)):
+                score = len(repeated | (seen & visible[key]))
+                if score > current and (best is None or score > best[0]) and all(
+                        math.dist(xy[key], xy[k]) >= 3 for k in kept):
+                    best = score, i, key
+        if best is None:
+            break
+        keys[best[1]] = best[2]
+        swaps += 1
+    return [images[k] for k in keys], dict(swaps=swaps, estimatedPairsBefore=original,
+                                           estimatedPairsAfter=len(pairs(keys)[0]))

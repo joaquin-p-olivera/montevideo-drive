@@ -55,3 +55,68 @@ def check(item, origin, road, walk):
                 if walk.covers(post) and not road.intersects(post):
                     return dict(result, compatible=True, postOffsetXY=[a*distance for a in u])
     return result
+
+
+def align(location, frames, origin, terrain, road, walk):
+    """Test nearby placements only when the original estimate lacks surface support."""
+    import numpy as np
+    from regional_pilot_location import evaluate, rays
+    from world_grid import tile_at, tile_id
+
+    by_key = {r.key: r for r in rays(frames, origin)}
+    tracks = location["landmarks"]
+    for item in tracks:
+        if (item["owner"] != tile_id(*tile_at(*origin[:2])) or not item["refinement"]["stable"]
+                or walk.is_empty or road.is_empty):
+            continue
+        placement = check(item, origin, road, walk)
+        if placement["compatible"] and not any(placement.get("postOffsetXY", [])):
+            continue
+        group = [by_key[k] for k in item["support"]]
+        pos = np.array(item["position"])
+        xy = pos[:2]-origin[:2]
+        center = geo.Point(xy)
+        target = {"crossing": road, "curb-ramp": walk.boundary}.get(item["kind"], walk)
+        limit = min(.65, max(.2, item["refinement"]["horizontalSigmaM"]))
+        info = dict(applied=False, original=item["position"], originalRmsPx=item["rmsPx"], limitM=limit)
+        item["alignment"] = info
+        if placement["compatible"]:
+            # A legacy curb offset must now pass the same camera checks.
+            item["requiresAlignment"] = True
+        if target.distance(center) > limit:
+            info["reason"] = "out-of-range"
+            continue
+        closest = np.array(geo.shortest_line(center, target).coords[-1])
+        options = [closest]
+        for radius in (.08, .18, .32, .48, .64):
+            for i in range(16):
+                angle = i*math.pi/8
+                options.append(closest+radius*np.array([math.cos(angle), math.sin(angle)]))
+        best = None
+        for point in options:
+            distance = float(np.linalg.norm(point-xy))
+            world = point+origin[:2]
+            if not 0 < distance <= limit or tile_id(*tile_at(*world)) != item["owner"]:
+                continue
+            z = terrain.at(*world)
+            if not math.isfinite(z) or abs(z-item["groundZ"]) > .2:
+                continue
+            xyz = np.r_[world, pos[2]+z-item["groundZ"]]
+            score = evaluate(group, xyz, terrain)
+            if not score or score[0] > min(item["rmsPx"]+.8, 2 if len(group) == 2 else 4):
+                continue
+            if any(o is not item and o["kind"] == item["kind"] and math.dist(o["position"], xyz) < .8
+                   for o in tracks):
+                continue
+            trial = dict(item, position=xyz.tolist(), rmsPx=score[0], groundZ=z, spanM=score[2])
+            placement = check(trial, origin, road, walk)
+            if not placement["compatible"] or any(placement.get("postOffsetXY", [])):
+                continue
+            cost = score[0]+distance
+            if best is None or cost < best[0]:
+                best = cost, trial, distance
+        if best is None:
+            info["reason"] = "unsupported"
+        else:
+            item.update(best[1])
+            info.update(applied=True, distanceM=best[2], reason="supported")

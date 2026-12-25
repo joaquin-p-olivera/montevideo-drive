@@ -17,6 +17,8 @@ import regional_mapillary as survey
 from regional_campaign import atomic, seal
 import regional_pilot_vision as vision
 import regional_pilot_views as views
+import regional_pilot_registration as registration
+import regional_reconstruction_surface as surface
 from regional_pilot_location import locate
 from regional_pilot_refine import improve
 from regional_road_photo_match import grid_camera
@@ -132,7 +134,13 @@ def inspect_views(page, args, tile, terrain, crossings, token, segment=None, pho
     require(token and args.model, "Live inspection requires camera access and local model weights")
     images, truncated = survey.inventory(tile["bounds"], token)
     anchors, review, attribution = views.anchors(tile, crossings)
-    selected = views.overlapping(images, tile["bounds"], anchors, args.frames)
+    details = tile["details"]
+    require(details == "facades/"+tile["id"]+".json" and digest((args.root/details).read_bytes())
+            == read(args.root/"integration.json")["files"][details], "Invalid facade metadata")
+    walls = read(args.root/details)["walls"]
+    selected, coverage = views.frontage(images, tile["bounds"], anchors, walls, args.frames)
+    road, walk = surface.surfaces(args.root/tile["assets"]["streets"]["path"])
+    curbs = registration.curb_samples(road, walk, terrain, tile["origin"])
     segment = segment or vision.segmenter(args.model)
     skipped, records = Counter(), []
     for sample in survey.stream_images(selected, token):
@@ -164,9 +172,29 @@ def inspect_views(page, args, tile, terrain, crossings, token, segment=None, pho
         if photos is not None:
             photos[identifier] = corrected, valid & ~np.isin(labels, vision.EXCLUDE), labels == 17
         candidates = vision.components(labels, valid)
-        associate(candidates, crossings, cam, terrain, fov)
         score = vision.compare(corrected, rendered, labels, valid)
-        records.append(dict(imageId=identifier, rectifiedHash=digest(corrected.tobytes()), capturedAt=meta.get("captured_at"), pose=pose,
+        source_pose = pose
+        trial = registration.propose(pose, curbs, labels, valid)
+        calibration = dict(applied=False)
+        if trial:
+            candidate, stats = trial
+            calibration.update(stats, originalScore=score)
+            path = args.out/(identifier+"-trial.png")
+            try:
+                revised = capture(page, candidate, path)
+                checked = vision.compare(corrected, revised, labels, valid)
+                if registration.accept(score, checked):
+                    pose, score = candidate, checked
+                    calibration["applied"] = True
+                    cam.c = np.add(tile["origin"], pose["position"])
+                    cam.R = np.array(pose["rotation"])
+                    path.replace(args.out/(identifier+".png"))
+            except BlankCapture:
+                calibration["blank"] = True
+            finally:
+                path.unlink(missing_ok=True)
+        associate(candidates, crossings, cam, terrain, fov)
+        records.append(dict(sourcePose=source_pose, calibration=calibration, imageId=identifier, rectifiedHash=digest(corrected.tobytes()), capturedAt=meta.get("captured_at"), pose=pose,
                             candidates=candidates, comparison=score))
         logging.info("Compared %s with %d candidates, %s", identifier, len(candidates), score)
     if not records:
@@ -175,7 +203,8 @@ def inspect_views(page, args, tile, terrain, crossings, token, segment=None, pho
     median = {k: float(np.median([r[k] for r in scores])) for k in ("rgbMAE", "edgeF1")} if scores else None
     location = locate(records, tile["origin"], terrain)
     location = improve(location, records, tile["origin"], terrain)
-    return dict(location=location, compared=len(scores), median=median, selectionAnchors=len(anchors),
+    surface.align(location, records, tile["origin"], terrain, road, walk)
+    return dict(frontage=coverage, location=location, compared=len(scores), median=median, selectionAnchors=len(anchors),
                 roadReview=review, attribution=attribution, model=vision.MODEL, modelRevision=vision.REVISION, inventoryTruncated=truncated,
                 selected=len(selected), skipped=skipped, frames=records,
                 detections=Counter(c["kind"] for r in records for c in r["candidates"]))

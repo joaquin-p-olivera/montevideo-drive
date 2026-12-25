@@ -55,7 +55,7 @@ def references(frames, tile, terrain, token, model, segment=None):
         require(not isinstance(sample, str), "Incomplete camera replay")
         meta, pixels = sample
         key = str(meta["id"])
-        pose = frames[key]["pose"]
+        pose = frames[key].get("sourcePose", frames[key]["pose"])
         position = np.add(tile["origin"], pose["position"])
         meta["computed_geometry"] = dict(coordinates=survey.INVERSE.transform(*position[:2]))
         cam = survey.photos.Camera(meta, (0, 0), terrain, survey.PROJECT, pixels.shape[1], pixels.shape[0])
@@ -104,7 +104,10 @@ def stage(work, tile, files, layers, walls, frames, photos, landmarks, diagnosti
         if len(edits) >= 8:
             held.append(item["id"])
             continue
-        item = dict(item, surface=surface.check(item, tile["origin"], road, walk))
+        placement = surface.check(item, tile["origin"], road, walk)
+        if item.get("requiresAlignment") and not item["alignment"]["applied"]:
+            placement["compatible"] = False
+        item = dict(item, surface=placement)
         key = item["id"]
         layer(key, street(item, tile["origin"], frames), key)
         edits.append(item)
