@@ -353,7 +353,8 @@ export async function createActors(
   detailBody,
   district = false,
   street = false,
-  wardrobe
+  wardrobe,
+  volume = false
 ) {
   const finish = { lights: 0 };
   if (integral && texture) {
@@ -378,6 +379,7 @@ export async function createActors(
   const models = {};
   for (const type of types) {
     const model = (models[type] = loaded[type] ?? buildCarModel(type));
+    model.extendedLod = volume && model.districtLod;
     model.far = integral && loaded[type] ? distantCar(type) : buildCarModel(type, false);
   }
   const sim = population(props, models, signals, ground, city.arrays, integral, shape);
@@ -395,7 +397,7 @@ export async function createActors(
     districtVans = 0;
   const nearby = { suv: 0, hatch: 0 };
   for (const [type, group] of traffic.fleets) {
-    const contactMesh = street ? Object.assign(new VertexData(), streetContact(group.axles)) : shadow;
+    const contactMesh = street ? Object.assign(new VertexData(), streetContact(group.axles, volume)) : shadow;
     const stationary = sim.parked?.groups.get(type).fleet;
 
     for (const [lod, { parts, body: paint }] of group.batches.entries()) {
@@ -427,7 +429,7 @@ export async function createActors(
       ];
       // The atlas indexes the first four pieces. Keep hardware untextured.
       if (street && cast && type === 'van' && lod === 0) body.push([cargoHardware()]);
-      const closeGlass = wardrobe && lod === 2;
+      const closeGlass = (volume || wardrobe) && lod === 2;
       if (closeGlass) {
         const strips = demister(piece('glass'));
         if (strips) body.push([strips]);

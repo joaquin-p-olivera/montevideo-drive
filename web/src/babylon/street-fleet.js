@@ -52,7 +52,7 @@ export function cargoHardware() {
 
 // A shared centre per pad avoids collapsed triangles. Small tyre contacts
 // only need eight perimeter samples, including the four rounded corners.
-export function streetContact([a, b]) {
+export function streetContact([a, b], volume = false) {
   const positions = [],
     normals = [],
     colors = [],
@@ -81,8 +81,11 @@ export function streetContact([a, b]) {
       }
     }
   }
-  pad(0, 0, 2.43, 1.07, 1, 24);
-  for (const x of [-a, a]) for (const z of [-b, b]) pad(x, z, 0.35, 0.255, 0.76, 8);
+  // Match the soft penumbra to the wheelbase. The tyre pads remain
+  // anchored to the simulation axles, including the shorter hatchback.
+  if (volume) pad(0, 0, a + 0.96, b + 0.34, 0.86, 24);
+  else pad(0, 0, 2.43, 1.07, 1, 24);
+  for (const x of [-a, a]) for (const z of [-b, b]) pad(x, z, 0.35, 0.255, volume ? 0.95 : 0.76, 8);
   return { positions, normals, colors, indices };
 }
 
