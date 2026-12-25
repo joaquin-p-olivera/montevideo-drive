@@ -1,4 +1,3 @@
-import { aggregatePixels } from './street-masonry.js';
 import { pereyraIsland } from './pereyra-island.js';
 import { parkPaving, pereyraTiles } from './park-paving.js';
 import { installDisplay } from './facade-atlas.js';
@@ -6,6 +5,7 @@ import { canopyAccess, surveyPavement } from './street-surface.js';
 import { streetMask } from './exposure.js';
 import { parcelColors } from './yards.js';
 import { verdiBand, stonePixels, verdiReturns } from './verdi-material.js';
+import { aggregatePixels } from './street-masonry.js';
 import { panelUV, shelterTint } from './survey-finish.js';
 import { promenade } from './promenade.js';
 import { loadCore } from './sectors.js';
