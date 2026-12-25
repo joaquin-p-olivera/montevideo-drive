@@ -110,3 +110,17 @@ export function centerSun({ direction: d, position: p, shadowFrustumSize }, cent
   p.y += y + uy * du;
   p.z += z + rz * dr + uz * du;
 }
+
+// Twilight colours the sunward part of the sky. Keeping that directional
+// tint in the dome prevents warm fog from flattening the entire estuary.
+export function estuaryHaze(scene, { day, oblique, dusk, density }) {
+  const veil = Math.min(1, 1.5 * dusk) * day;
+  scene.fogDensity = density * (1 - 0.18 * day - 0.12 * oblique) * (1 - 0.21 * veil);
+  const air = scene.fogColor;
+  air.r += 0.042 * day + 0.074 * oblique;
+  air.g -= 0.044 * oblique;
+  air.b -= 0.062 * day + 0.045 * oblique;
+  air.r += (0.535 - air.r) * veil;
+  air.g += (0.67 - air.g) * veil;
+  air.b += (0.765 - air.b) * veil;
+}

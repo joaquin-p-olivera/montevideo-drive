@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { filmProfile, filmCube, centerSun, groups, spreadLight } from '../../src/babylon/film.js';
+import {
+  filmProfile,
+  filmCube,
+  estuaryHaze,
+  centerSun,
+  groups,
+  spreadLight,
+} from '../../src/babylon/film.js';
 const parse = (query) => filmProfile(new URLSearchParams(query));
 test('Film can isolate and disable individual groups without changing Street', () => {
   assert.equal(parse('rivera=street&filmOnly=sky'), null);
@@ -100,4 +107,18 @@ test('Only shallow water loses mirror response, leaving paint and dry texels int
     if (pooled.wet[i + 1] > 165) matte++;
   }
   assert.ok(full && matte);
+});
+
+import { solar } from '../../src/babylon/solar.js';
+test('A low sun keeps a blue-grey estuary and leaves the night fog intact', () => {
+  const scene = { fogColor: { r: 0.72, g: 0.74, b: 0.68 } };
+  const sunset = solar(18.75);
+  estuaryHaze(scene, sunset);
+  const { r, g, b } = scene.fogColor;
+  assert.ok(b > g && g > r && scene.fogDensity < sunset.density);
+  const night = solar(21.5);
+  const previous = { ...scene.fogColor };
+  estuaryHaze(scene, night);
+  assert.deepEqual(scene.fogColor, previous);
+  assert.equal(scene.fogDensity, night.density);
 });

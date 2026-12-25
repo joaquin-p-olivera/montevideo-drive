@@ -17,7 +17,7 @@ import {
 } from '@babylonjs/core';
 import { indirect } from './bounce.js';
 import { solar } from './solar.js';
-import { filmCube, centerSun } from './film.js';
+import { filmCube, centerSun, estuaryHaze } from './film.js';
 import { grade } from './daylight.js';
 
 export function atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection) {
@@ -218,12 +218,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
         image.colorCurves.globalSaturation += 5 * day;
       }
     }
-    if (film?.sky && !cloudy && !storm) {
-      scene.fogDensity = sun.density * (1 - 0.18 * day - 0.12 * oblique);
-      scene.fogColor.r += 0.042 * day + 0.074 * oblique;
-      scene.fogColor.g -= 0.044 * oblique;
-      scene.fogColor.b -= 0.062 * day + 0.045 * oblique;
-    }
+    if (film?.sky && !cloudy && !storm) estuaryHaze(scene, sun);
     if (film?.color && style.graded) {
       image.colorGradingTexture.level = 0.72 + 0.22 * day;
       image.colorCurves.globalSaturation = -1 + 4 * dusk;
