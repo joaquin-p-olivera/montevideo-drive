@@ -2,6 +2,37 @@
 
 The opt-in [Volume profile](../volume/README.md) uses the same city, collision shapes, traffic, on-foot models and driving camera as the previous build. Use `play.html?rivera=volume&quality=ultra&vehicle=gt&fps=30&hour=16` to drive. The regular game keeps its existing profile.
 
+## Matched driving samples
+
+[Full frame before](before.mp4) · [Full frame after](after.mp4) · [Fixed split](split.mp4) · [Camera and workload audit](audit.json)
+
+![Rivera, Verdi and Juana Pereyra driving comparison](drive.gif)
+
+All three H.264 clips use 31 matched 1280 × 720 frames played at 4 fps. Each frame comes from a fixed-step simulation driven from the selected starting point. The sample spacing is 15 ticks on Rivera and 14 ticks on the other streets, at 60 ticks per second. For real-time frame delivery, use the hardware check below.
+
+| Full HD views | Before | After |
+| --- | --- | --- |
+| Rivera and Solano López · afternoon turn | [Open](before/rivera.jpg) | [Open](after/rivera.jpg) |
+| Verdi · sidewalk and canopy shadows | [Open](before/verdi.jpg) | [Open](after/verdi.jpg) |
+| Juana Pereyra · looking toward the Rambla | [Open](before/coast.jpg) | [Open](after/coast.jpg) |
+| Juana Pereyra · parked vehicles | [Open](before/fleet.jpg) | [Open](after/fleet.jpg) |
+| Rivera · night | [Open](before/night.jpg) | [Open](after/night.jpg) |
+| Rivera · wet pavement at night | [Open](before/wet.jpg) | [Open](after/wet.jpg) |
+
+The baseline is `03d4fbf`. The candidate uses the renderer from `ec6a15c`. Both sides use Chromium WebGPU on SwiftShader, the GT and Ultra with 100 cars and 200 pedestrians. For every pair the comparison checks camera pose, driver state, simulation time, clock, weather, population, resolution, collision status and sector readiness. Network totals can differ because of the larger visibility radius. Resetting the world for each sample also affects fetch counts.
+
+| Mean across 31 motion samples | Baseline | Candidate |
+| --- | ---: | ---: |
+| Resident geometry | 79.7 MiB | 85.2 MiB |
+| Active indices | 4.49 M | 6.32 M |
+| Active tiles | 728 | 813 |
+
+The 40.6% increase in active indices includes changes to both rendering passes and visible geometry. It does not establish a hardware frame-time penalty of that size. Sector geometry excludes textures, render targets and other GPU allocations.
+
+## Visual limits
+
+The difference in the wide Rivera turn is subtle. The canopy shadow boundary on Verdi is easier to assess at full resolution. The [Mapillary references](../../../../web/public/textures/rivera/CREDITS.md) show varied window depths, strong dark reflections and local light sources. The game still repeats room arrangements. The Pereyra street references show a less regular tree line and more varied ground around the trunks than the coastal drive. These changes leave the vegetation assets and sidewalk layout intact.
+
 ## What to look for
 
 | Area | Change | Limit |
