@@ -1,5 +1,7 @@
 # Buceo at street level
 
+[See the subsequent daylight pass and eight Street-to-Street comparisons](../daylight/README.md). The images, videos and measurements here refer to the earlier District-to-Street comparison.
+
 [Open the viewer](index.html) from a checkout. Drag the divider, use the two buttons for complete frames or select **Recorrido** to step through the road positions. The [District](before.mp4), [Street](after.mp4) and [split](split.mp4) clips use the same camera, time, weather and inputs. [Audit data](audit.json) and the per-image JSON files accompany the captures.
 
 ## Scope
