@@ -284,7 +284,7 @@ test('Escape cancels the sustained run and ends GPU sampling', async (t) => {
   const { sim, settings, capture } = sustainedRun(t);
   await assert.rejects(
     driveReview(sim, settings, 520, () => {
-      window.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+      globalThis.window.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
       return 0;
     }),
     /Interrupted/
