@@ -1,6 +1,7 @@
 """Choose diverse street cameras near crossing and signal evidence."""
 import gzip
 import json
+import logging
 import math
 from pathlib import Path
 
@@ -233,3 +234,42 @@ def revisit(images, selected, bounds, origin, limit, previous, review, token):
         if all(math.dist(survey.location(item), survey.location(c)) >= 3 for c in chosen.values()):
             chosen[str(item["id"])] = item
     return list(chosen.values()), stats
+
+
+def alternate_views(bounds, targets, limit, token, terrain):
+    """Last resort: one inward crop per panorama, or an oblique perspective view."""
+    from shapely.geometry import LineString, box
+    w, s, e, n = bounds
+    outer = (w-45, s-45, e+45, n+45)
+    images, truncated = survey.inventory(outer, token)
+    interior = box(w+1, s+1, e-1, n-1)
+    options = {}
+    for key, item in images.items():
+        xy = survey.location(item)
+        if xy is None or not math.isfinite(terrain.at(*xy)):
+            continue
+        x, y = xy
+        if item.get("is_pano"):
+            # Prefer an actual anchor when visible, otherwise aim into the owner.
+            local = [p for p in targets if 8 <= math.dist(p, xy) <= 32 and w < p[0] < e and s < p[1] < n]
+            a, b = min(local, key=lambda p: math.dist(p, xy), default=((w+e)/2, (s+n)/2))
+            heading = math.degrees(math.atan2(a-x, b-y))
+            offsets = [0]
+        else:
+            heading = item.get("computed_compass_angle")
+            if not isinstance(heading, (int, float)) or not math.isfinite(heading):
+                continue
+            offsets = [0, -15, 15, -26, 26]
+        for offset in offsets:
+            angle = math.radians(heading+offset)
+            ray = LineString([(x+d*math.sin(angle), y+d*math.cos(angle)) for d in (4, 52)])
+            if interior.intersection(ray).length >= 6:
+                options[key] = dict(item, is_pano=False, computed_compass_angle=heading)
+                break
+    chosen = overlapping(options, outer, targets, limit)
+    # Restore the acquisition type before download. The selector sees only
+    # the intended pinhole direction, never multiple views of one capture.
+    selected = [dict(item, is_pano=bool(images[str(item["id"])].get("is_pano"))) for item in chosen]
+    logging.info("Alternate inventory: %d images, %d feasible views, %d selected",
+                 len(images), len(options), len(selected))
+    return selected, truncated

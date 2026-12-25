@@ -145,6 +145,13 @@ def recover_border(args, tile, anchors, token):
                 "Different camera terrain")
     cameras = survey.Terrain(args.root, nearby)
     selected, truncated = views.border_views(tile["bounds"], anchors, args.frames, token, cameras)
+    if len(selected) < min(args.frames, 2):
+        extra, capped = views.alternate_views(tile["bounds"], anchors, args.frames, token, cameras)
+        for item in extra:
+            if len(selected) < args.frames and all(
+                    math.dist(survey.location(item), survey.location(prev)) >= 3 for prev in selected):
+                selected.append(item)
+        truncated |= capped
     return selected, truncated, cameras
 
 
@@ -211,17 +218,25 @@ def inspect_views(page, args, tile, terrain, crossings, token, segment=None, pho
         if not meta.get("computed_rotation"):
             skipped["missing-rotation"] += 1
             continue
-        cam = survey.photos.Camera(meta, (0, 0), camera_ground, survey.PROJECT, rgb.shape[1], rgb.shape[0])
+        camera_type = survey.Panorama if meta.get("is_pano") else survey.photos.Camera
+        cam = camera_type(meta, (0, 0), camera_ground, survey.PROJECT, rgb.shape[1], rgb.shape[0])
         cam = grid_camera(cam, survey.PROJECT, *meta["computed_geometry"]["coordinates"])
         if not np.isfinite(cam.c).all():
             skipped["unknown-ground"] += 1
             continue
-        corrected, valid, fov = vision.rectify(cam, rgb)
+        projection = {}
+        rotation = cam.R
+        if meta.get("is_pano"):
+            projection["panoramaRotation"] = cam.R.tolist()
+            heading = math.radians(meta["computed_compass_angle"])
+            c, s = math.cos(heading), math.sin(heading)
+            rotation = np.array([[c, -s, 0.], [0., 0., -1.], [s, c, 0.]])
+        corrected, valid, fov = vision.rectify(cam, rgb, rotation)
         if valid.mean() < .6:
             skipped["unsupported-crop"] += 1
             continue
         identifier = str(meta["id"])
-        pose = dict(position=(cam.c-tile["origin"]).tolist(), rotation=cam.R.tolist(), fov=fov)
+        pose = dict(position=(cam.c-tile["origin"]).tolist(), rotation=rotation.tolist(), fov=fov)
         try:
             rendered = capture(page, pose, args.out/(identifier+".png"))
         except BlankCapture:
@@ -250,7 +265,7 @@ def inspect_views(page, args, tile, terrain, crossings, token, segment=None, pho
             finally:
                 if identifier not in trials:
                     path.unlink(missing_ok=True)
-        records.append(dict(sourcePose=source_pose, calibration=calibration, imageId=identifier, rectifiedHash=digest(corrected.tobytes()), capturedAt=meta.get("captured_at"), pose=pose,
+        records.append(dict(**projection, sourcePose=source_pose, calibration=calibration, imageId=identifier, rectifiedHash=digest(corrected.tobytes()), capturedAt=meta.get("captured_at"), pose=pose,
                             candidates=candidates, comparison=score))
         logging.info("Compared %s with %d candidates, %s", identifier, len(candidates), score)
     if not records:

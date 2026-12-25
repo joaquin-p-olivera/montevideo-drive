@@ -50,7 +50,7 @@ def references(frames, tile, terrain, token, model, segment=None):
     """Only admit the identical calibrated RGB input used for triangulation."""
     result = {}
     segment = segment or vision.segmenter(model)
-    items = [dict(id=k, is_pano=False) for k in frames]
+    items = [dict(id=k, is_pano="panoramaRotation" in frames[k]) for k in frames]
     for sample in survey.stream_images(items, token):
         require(not isinstance(sample, str), "Incomplete camera replay")
         meta, pixels = sample
@@ -58,9 +58,10 @@ def references(frames, tile, terrain, token, model, segment=None):
         pose = frames[key].get("sourcePose", frames[key]["pose"])
         position = np.add(tile["origin"], pose["position"])
         meta["computed_geometry"] = dict(coordinates=survey.INVERSE.transform(*position[:2]))
-        cam = survey.photos.Camera(meta, (0, 0), terrain, survey.PROJECT, pixels.shape[1], pixels.shape[0])
-        cam.c, cam.R = position, np.array(pose["rotation"])
-        rgb, mask, fov = vision.rectify(cam, pixels)
+        camera_type = survey.Panorama if "panoramaRotation" in frames[key] else survey.photos.Camera
+        cam = camera_type(meta, (0, 0), terrain, survey.PROJECT, pixels.shape[1], pixels.shape[0])
+        cam.c, cam.R = position, np.array(frames[key].get("panoramaRotation", pose["rotation"]))
+        rgb, mask, fov = vision.rectify(cam, pixels, np.array(pose["rotation"]))
         require(abs(pose["fov"]-fov) < 1e-8 and digest(rgb.tobytes()) == frames[key]["rectifiedHash"],
                 "Camera replay changed")
         labels = segment(rgb)
