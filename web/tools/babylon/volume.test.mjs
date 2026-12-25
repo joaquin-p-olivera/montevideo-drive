@@ -120,3 +120,38 @@ test('Parapets preserve the slope of nearly flat roofs and skip gables and short
     assert.ok(offset >= -0.033 && offset < 0.212);
   }
 });
+
+test('Skinned soles stay on the ground through a walk and leave it in flight', (t) => {
+  const scene = world(t);
+  const avatar = createAvatar();
+  const skin = decodeSkin(model('runner'));
+  const sync = syncAvatar(scene, avatar.mesh, null, skin);
+  const mesh = scene.getMeshByName('Buceo runner');
+  const soles = [];
+  const { positions, matricesIndices } = skin.data;
+  for (let k = 0; k < positions.length; k += 3) {
+    if (positions[k + 1] < -0.01)
+      soles.push([...positions.slice(k, k + 3), matricesIndices[(k / 3) * 4] * 16]);
+  }
+  assert.ok(soles.length >= 16);
+  for (const speed of [0, 1.6, 5.4, 0]) {
+    let peak = -Infinity;
+    for (let frame = 0; frame < 60; frame++) {
+      avatar.update(
+        { speed, grounded: true, pos: { x: -116, y: 188, z: 15 }, heading: 0, verticalSpeed: 0 },
+        1 / 60
+      );
+      sync();
+      scene.incrementRenderId();
+      mesh.skeleton.prepare();
+      const m = mesh.skeleton.getTransformMatrices(mesh);
+      const low = Math.min(
+        ...soles.map(([x, y, z, j]) => x * m[j + 1] + y * m[j + 5] + z * m[j + 9] + m[j + 13])
+      );
+      assert.ok(low > -0.002);
+      peak = Math.max(peak, low);
+    }
+    if (speed > 5) assert.ok(peak > 0.025 && peak < 0.1);
+    else assert.ok(peak < 0.002);
+  }
+});
