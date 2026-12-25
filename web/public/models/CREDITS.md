@@ -24,3 +24,7 @@ To regenerate with Python and NumPy, download [CarConcept.glb](https://raw.githu
 - `buceo/walk.bin.gz` samples the skinned motion of [Cesium Man](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan), © 2017 Cesium, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The animation is retimed, scaled and shortened for walking. Outfit groups replace the logo texture. No endorsement is implied.
 
 Download the two upstream glTF-Binary GLBs as `truck.glb` and `people.glb` into a scratch directory. From web, run `blender -b -t 1 --python-exit-code 1 -P tools/babylon/bake_district.py -- /path/to/scratch` with Blender 4.3.2. The baker verifies both inputs and uses the previously prepared Car Concept.
+
+## Rivera study
+
+[Street models and photogrammetric foliage sources and adaptations](buceo/RIVERA.md)
