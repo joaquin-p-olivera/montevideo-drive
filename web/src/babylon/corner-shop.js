@@ -68,7 +68,7 @@ export function shopPrint() {
   for (const [i, [paper, accent, headline, offer, footer]] of [
     ['#f6d154', '#bc2e23', 'OFERTA', '2×1', 'FIN DE SEMANA'],
     ['#a71d26', '#ffdd85', 'AHORRÁ', '25%', 'EN BEBIDAS'],
-    ['#212c31', '#eae5cf', 'ABIERTO', '24 h', 'TODOS LOS DÍAS'],
+    ['#212c31', '#eae5cf', 'ACEPTAMOS', 'PAGOS', 'CON TARJETA'],
     ['#185b89', '#ffe3a1', 'HELADOS', '2×1', 'LOS MARTES'],
   ].entries()) {
     ctx.save();

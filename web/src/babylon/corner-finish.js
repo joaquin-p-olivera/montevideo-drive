@@ -30,7 +30,7 @@ export function wearLayer(kind) {
     let soil: f32 = smoothstep(.45,1.45,cloud+.36*fleck);
     let repair: f32 = smoothstep(.77,.81,hash);
     tint = mix(vec3f(1.43,1.26,1.08),vec3f(.94,.99,1.04),repair);
-    tint *= (.88+.24*hash-.29*seam-.28*soil);
+    tint *= (.88+.24*hash-.12*seam-.28*soil);
   `
       : curb
         ? `
@@ -86,7 +86,11 @@ export function cornerFinish(mat, texture) {
     mat.albedoColor.set(0.56, 0.7, 0.75);
   }
   if (mat.name === 'shop-recess') mat.emissiveColor.set(0.43, 0.41, 0.37);
-  if (mat.name === 'corner-print') mat.roughness = 0.91;
+  if (mat.name === 'corner-print') {
+    mat.roughness = 0.91;
+    mat.emissiveTexture = mat.albedoTexture;
+    mat.emissiveColor.set(0.12, 0.111, 0.098);
+  }
   if (mat.name === 'lime' || mat.name === 'plinth') {
     mat.metallicTexture = texture('./textures/concrete_pavement_rough_1k.jpg');
     mat.useRoughnessFromMetallicTextureAlpha = false;

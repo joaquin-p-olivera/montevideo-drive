@@ -188,12 +188,12 @@ export function retail(parts, add, study = false, frontage = false, showcase = f
     shopFittings(part, (cell, x, y, z, w, h) => {
       const uv = panel.attributes.uv;
       for (let i = 0; i < 4; i++) {
-        const u = 1 - pane.attributes.uv.getX(i),
+        const u = pane.attributes.uv.getX(i),
           v = pane.attributes.uv.getY(i);
         uv.setXY(i, ((cell % 2) + 0.02 + 0.96 * u) / 2, (1 - Math.floor(cell / 2) + 0.02 + 0.96 * v) / 2);
       }
       part(false, 'trim', 0x423e38, x, y, z - 0.009, w + 0.016, h + 0.016, 0.012);
-      add('corner-print', panel, place(origin, angle, x, y, -z, w, h), paint(0xffffff), print);
+      add('corner-print', panel, place(origin, angle, x, y, -z, w, h, 1, Math.PI), paint(0xffffff), print);
     });
   }
   const colors = {
