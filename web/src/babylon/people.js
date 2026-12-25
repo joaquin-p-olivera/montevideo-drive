@@ -12,7 +12,7 @@ import {
   Skeleton,
   Vector3,
   VertexData,
-  RawTexture,
+  Texture,
 } from '@babylonjs/core';
 import { assetBytes, glbAccessors } from './asset-streams.js';
 
@@ -138,38 +138,20 @@ export function eyelids(scene, mesh, { eyes, data }) {
   };
 }
 
-// A common middle grey is the neutral multiplier. Normalize each swatch
-// once at load so a GE coat colour also works on dark cloth or pale denim.
+// The atlas is calibrated offline around sRGB 170. Load it directly without
+// staging a 2048-square canvas or processing individual pixels on startup.
 export async function outfitMap(scene, url) {
-  const image = new Image();
-  image.src = url;
-  await image.decode();
-  const canvas = document.createElement('canvas');
-  const w = (canvas.width = image.naturalWidth);
-  const h = (canvas.height = image.naturalHeight);
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(image, 0, 0);
-  const pixels = ctx.getImageData(0, 0, w, h).data;
-  const skin = [
-    [211, 155, 124],
-    [165, 113, 85],
-    [194, 138, 106],
-  ];
-  const fabric = [103, 44, 88];
-  for (let y = 0, i = 0; y < h; y++)
-    for (let x = 0; x < w; x++, i += 4) {
-      const cell = Math.floor((3 * x) / w);
-      if (y * 1254 < 560 * h) {
-        for (let c = 0; c < 3; c++)
-          pixels[i + c] = x < 55 && y < 64 ? 170 : (pixels[i + c] * 170) / skin[cell][c];
-      } else {
-        const l = 0.35 * pixels[i] + 0.5 * pixels[i + 1] + 0.15 * pixels[i + 2];
-        const value = Math.min(241, Math.max(75, 170 + (l / fabric[cell] - 1) * 112));
-        pixels[i] = pixels[i + 1] = pixels[i + 2] = value;
-      }
-    }
-  const map = RawTexture.CreateRGBATexture(new Uint8Array(pixels.buffer), w, h, scene, true, false);
-  map.gammaSpace = true;
+  const map = await new Promise((resolve, reject) => {
+    const texture = new Texture(
+      url,
+      scene,
+      false,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+      () => resolve(texture),
+      (message) => reject(new Error(message))
+    );
+  });
   map.anisotropicFilteringLevel = 4;
   return map;
 }

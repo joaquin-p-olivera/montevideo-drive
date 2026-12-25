@@ -193,7 +193,7 @@ test('The outfit atlas covers each rig and retains the GE pigments after a slot 
     const m = decodeSkin(model(key));
     assert.equal(m.data.uvs.length * 3, m.data.positions.length * 2);
     assert.ok(m.data.uvs.every((c) => c >= 0 && c <= 1));
-    assert.ok(m.data.indices.length / 3 < (key === 'runner' ? 29000 : 22000));
+    assert.ok(m.data.indices.length / 3 < (key === 'runner' ? 29000 : 23500));
     if (key !== 'runner') {
       assert.deepEqual([...new Set(m.panels.map((p) => p[1]))].sort(), [-1, 0, 1, 2, 3, 4]);
       wardrobe[key] = m;
@@ -245,4 +245,22 @@ test('Blinking moves the lids without changing the bind shape or the number of d
   assert.equal(blink.influence, 0);
   assert.deepEqual(initial, skin.data.positions);
   assert.equal(scene.meshes.length, 2);
+});
+
+test('Garment seams never interpolate across the opposite garment or a face chart', () => {
+  for (const key of ['runner', 'resident', 'commuter']) {
+    const { uvs, indices } = decodeSkin(model(key)).data;
+    const charts = [];
+    for (let i = 0; i < uvs.length; i += 2) {
+      const x = uvs[i] * 2048;
+      const y = uvs[i + 1] * 2048;
+      charts.push(y < 560 ? 'head' : Math.floor(x / 512) + 4 * Number(y >= 1296));
+    }
+    for (let i = 0; i < indices.length; i += 3) {
+      const island = charts[indices[i]];
+      assert.equal(charts[indices[i + 1]], island);
+      assert.equal(charts[indices[i + 2]], island);
+    }
+    assert.equal(new Set(charts).size, 3);
+  }
 });

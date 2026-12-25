@@ -47,8 +47,43 @@ def rgb(value):
     return np.array([(value >> shift & 255)/255 for shift in (16, 8, 0)])**2.2
 
 
-# Landmarks in the original 1254-square albedo sheet. The upper row
-# follows three independent faces. The lower row supplies cloth and hair.
+# The top band contains three 418-pixel face charts and a shared hair swatch.
+# Each garment chart below uses landmarks in a 540 by 360 fitting frame.
+# Rows encode bind height, photograph ordinate and the left/right edges
+# of the front and back pieces. Sleeves and legs use mirrored patterns.
+PATTERNS = [
+    dict(body=[
+        (.921,169,117,196,339,420),(1.06,145,120,194,344,419),
+        (1.18,120,124,190,350,412),(1.32,95,124,190,347,412),
+        (1.444,73,122,192,345,414),(1.493,62,132,183,352,407),
+        (1.55,55,141,174,358,402)],
+        arm=[(.85,172,80,93,440,455),(.93,159,81,100,436,454),
+             (1.13,127,92,116,422,447),(1.31,94,107,127,408,431),
+             (1.43,77,116,131,405,422),(1.473,70,122,132,406,416)],
+        leg=[(.11,329,116,136,396,417),(.53,260,119,141,391,414),(.65,230,121,144,388,412),
+             (.78,209,120,150,386,415),(.94,179,119,154,381,417)]),
+    dict(body=[
+        (.906,171,112,188,348,426),(1.16,121,114,184,353,423),
+        (1.325,92,112,188,353,425),(1.44,70,113,187,350,426),
+        (1.49,61,124,178,361,415),(1.533,54,132,169,368,409)],
+        arm=[(.85,171,68,79,456,468),(.95,154,73,91,446,464),
+             (1.12,125,84,106,429,454),(1.33,94,98,115,420,439),
+             (1.43,75,107,119,420,433),(1.47,68,112,120,417,424)],
+        leg=[(.11,327,109,132,404,427),(.53,260,111,135,400,425),
+             (.8,207,111,146,390,427),(.94,179,114,148,389,422)]),
+    dict(body=[
+        (.777,204,110,194,341,428),(.95,173,113,194,344,425),
+        (1.16,128,127,178,358,410),(1.31,100,125,180,357,411),
+        (1.44,70,122,183,352,417),(1.49,61,126,179,356,412),
+        (1.563,51,130,175,365,404)],
+        arm=[(.85,173,79,91,445,458),(.94,157,84,100,438,453),
+             (1.12,126,95,114,422,442),(1.3,94,106,122,411,431),
+             (1.429,77,114,126,407,423),(1.469,67,121,128,405,415)],
+        leg=[(.11,338,117,136,400,421),(.53,267,118,140,397,418),
+             (.8,216,117,148,389,419),(.96,212,117,148,389,419)]),
+]
+
+
 def uv(style, material, point):
     x,y,z = point
     u,v = 27,31
@@ -66,18 +101,9 @@ def uv(style, material, point):
             u = u*(1-w)+(center-(1 if z>0 else -1)*gap*1.78)*w
             v = v*(1-w)+305*w
     if material == "hair":
-        u = 619-1610*z+350*x
-        v = 588+(1.8-y)*1830
-    if material == "coat":
-        u = 218-775*z if x>0 else 107-365*z
-        v = 634+(1.508-y)*995
-    if material == "sleeve":
-        u = 110+795*x
-        v = 720+(1.47-y)*745
-    if material == "jeans":
-        u = 1041-1570*(abs(z)-.092)
-        v = 599+(.998-y)*708
-    return (max(9,min(1244,u))/1254,min(v,1242)/1254)
+        u = max(1260,min(1666,1455-1610*z+350*x))
+        v = max(6,min(550,18+(1.8-y)*1650))
+    return (u/2048,v/2048)
 
 
 class Tailor:
@@ -86,6 +112,7 @@ class Tailor:
         self.style = style
         self.panels = []
         self.eyes = []
+        self.seams = []
         self.uv = []
         self.mapping = "solid"
         self.n = 28 if style == 0 else 14
@@ -132,6 +159,102 @@ class Tailor:
         for j in range(1, n-1):
             self.tri.extend([(base, base+j, base+j+1), (last, last+j+1, last+j)])
 
+    def garment(self, part, rings, colour, bone, side=1):
+        # Separate front and rear islands share positions, weights and
+        # normals along both side seams. No triangle spans atlas charts.
+        pattern = np.asarray(PATTERNS[self.style][part])
+        half = 14 if self.style == 0 else 10 if part == "body" else 9
+        offset = [(0,560),(1024,560),(0,1296)][self.style]
+        for k,(y,rx,rz,x,z) in enumerate(rings):
+            v,l,r,b,c = [np.interp(y,pattern[:,0],col) for col in pattern.T[1:]]
+            first = len(self.p)
+            for back,(left,right) in enumerate([(l,r),(b,c)]):
+                lining = False
+                for j in range(half+1):
+                    a = pi*(j/half-.5+back)
+                    ripple = sin(4*a+27*y)*cos(5*a-14*y)+.5*cos(61*y+3*a)
+                    scale = 1+(.022 if part == 'body' else .043)*ripple
+                    depth = rx*scale*cos(a)
+                    pigment = colour
+                    # Keep the knitted scarf and undershirt independent of
+                    # the jacket pigment when a new walker claims the slot.
+                    if self.style and part == "body" and not back:
+                        accent = abs(sin(a)) < (.32 if self.style == 1 else .69) and (
+                            self.style == 1 or y>1.416)
+                        if accent != lining:
+                            if accent:
+                                self.panel(-1)
+                            else:
+                                self.panel(0,colour)
+                            lining = accent
+                        if accent:
+                            pigment = rgb(0x796f63 if self.style == 1 else 0x958568)
+                            depth -= .008 if self.style == 1 else -.009
+                    h = y
+                    shade = (.78+.22*abs(cos(a))) * (1+.068*ripple)
+                    if part == 'body':
+                        if self.style == 2 and not lining:
+                            shade *= .62
+                        if self.style == 2 and y>1.42:
+                            depth += .024*cos(a)+.009*sin(y*135+4*a)
+                            shade *= .67+.33*cos(y*126+3*a)
+                        if self.style == 1 and y>1.444:
+                            h -= max(0,cos(a))**4*(y-1.444)*.43
+                        if not self.style and y>1.42:
+                            depth -= .052*max(0,-cos(a))
+                            h -= max(0,1-abs(cos(a)))*.015
+                        # Offset the rear panel around the padded daypack.
+                        if self.style == 0 and back:
+                            padding = min(1,max(0,(y-.965)*12),max(0,(1.458-y)*10))
+                            depth -= (.242+rx*cos(a)+x-.32*abs(y-1.205)**1.45)*padding*min(1,abs(cos(a))*1.57)**4
+                        if y>1.47:
+                            h += .029 * (1-cos(a)) * min(1,(y-1.47)*14)
+                        shade *= 1-.38*exp(-((y-1.515)/.077)**2)
+                    if part == 'arm':
+                        if self.style == 2:
+                            shade *= .62
+                        shade *= .85+.15*side*sin(a)
+                        h -= max(0,y-1.38)*.17*side*sin(a)
+                    if part == 'leg':
+                        if self.style == 2:
+                            shade *= .82
+                        shade *= 1-.54*min(1,max(0,(y-rings[-1][0]+.13)/.11))
+                    i = self.vertex((x+depth,h,z+rz*scale*sin(a)),pigment*shade,bone(y))
+                    inset = .85 if part != 'body' else .975
+                    u = (left+right+(right-left)*inset*sin(a)*side*(1 if back else -1))*.5
+                    ordinate = v
+                    if not back and part == 'body' and not self.style:
+                        ordinate = max(v,73-6*abs(sin(a)))
+                        if y > 1.45:
+                            self.p[i] = (self.p[i][0],h-(y-1.45)*.38*max(0,cos(a))**4,self.p[i][2])
+                    self.uv[i] = ((offset[0]+u*1024/540)/2048,(offset[1]+ordinate*736/360)/2048)
+                    if k and j:
+                        prev = previous + (i-first)
+                        self.tri.extend([(prev-1,i-1,prev),(prev,i-1,i)])
+            previous = first
+            self.seams.extend([(first,first+2*half+1),(first+half,first+half+1)])
+            if k == len(rings)-1 and part == 'body':
+                # Fold the collar back against the neck with a dark lining.
+                # A flat cap here would bridge the V in front of the chin.
+                for j in range(2*(half+1)):
+                    i = first+j
+                    px,py,pz = self.p[i]
+                    point = (px*.53,py-.029,pz*.51)
+                    inner = self.vertex(point,colour*.064,bone(y))
+                    self.uv[inner] = self.uv[i]
+                    if j % (half+1):
+                        self.tri.extend([(i-1,inner-1,i),(i,inner-1,inner)])
+            elif k in (0,len(rings)-1):
+                # Duplicate cap vertices with a constant UV to keep shadows
+                # inside the opening and avoid pulling in the opposite panel.
+                rim = []
+                for i in [*range(first,first+half),*range(first+half+1,first+2*half+1)]:
+                    value = .048 if part == 'body' else .18
+                    rim.append(self.vertex(self.p[i],colour*value,bone(y)))
+                for j in range(1,len(rim)-1):
+                    face = (rim[0],rim[j],rim[j+1])
+                    self.tri.append(face[::-1] if k else face)
+
     def oval(self, pos, radii, colour, joint, n=12):
         x, y, z = pos
         a, b, c = radii
@@ -167,8 +290,15 @@ class Tailor:
         self.mapping = "face"
         self.patch(source, (y>6.05) & (abs(x)<.66+(y>6.25)), face, 2)
         self.mapping = "solid"
-        self.loft([(1.446,.084,.079,-.006,0),(1.501,.062,.064,-.004,0),
-                   (1.565,.054,.052,-.003,0)],skin*.78,1)
+        self.loft([(1.446,.083,.087,-.006,0),(1.489,.064,.067,-.009,0),
+                   (1.519,.059,.058,-.012,0),(1.557,.053,.051,-.009,0),
+                   (1.587,.061,.057,-.008,0)],skin*.63,1)
+        for i in range(len(self.p)-3*self.n,len(self.p)):
+            px,py,pz = self.p[i]
+            # Bake a soft occlusion crescent under the jaw, following
+            # the throat around to the sides without a horizontal band.
+            falloff = .93-.61*exp(-((py-1.553+.39*abs(pz))/.04)**2)
+            self.col[i][:3] = list(skin*falloff)
         for d in (-1, 1):
             self.mapping = "face"
             zz = d*breadth*.31
@@ -182,11 +312,11 @@ class Tailor:
         for j in range(41):
             a = (j/40-.5)*2*pi
             front = max(0, cos(a))
-            end = 1.622+.079*cos(a)+.038*front**3+.006*sin(11*a)+.006*sin(3*a)
+            end = 1.628+.082*cos(a)+.026*front**3+.004*sin(19*a)+.009*sin(4*a)
             if self.style == 1:
-                end = 1.65+.081*cos(a)+.011*front**2+.002*sin(14*a)
+                end = 1.645+.112*cos(a)+.006*sin(19*a)-.006*cos(7*a)
             if self.style == 2:
-                end -= .121*(1-front)
+                end -= .014*(1-front)+.014*sin(4*a)
             for i in range(13):
                 t = i/12
                 top = 1.79 if self.style == 1 else 1.804
@@ -194,26 +324,51 @@ class Tailor:
                 k = max(.02,min(.998,(y-1.706)/(top-1.706)))
                 r = (1-k*k)**.5*(1+.015*cos(a*17)-.025*(1-t)**18)
                 if self.style == 2:
-                    r *= 1+.17*(1-t)
+                    r *= 1+.31*(1-t)+.084*sin(11*a+8*t)+.05*cos(14*a-10*t)
                 if self.style == 1:
-                    r *= .965+.017*sin(38*a+5*t)
-                self.vertex((-.006+(.116+.016*front)*r*cos(a),y,.09*r*sin(a)),hair*(.95+.16*cos(5*a)),2)
+                    r *= .984+.018*sin(31*a+5*t)
+                if not self.style:
+                    r *= 1-.116*(1-t)**1.5+.025*sin(18*a+7*t)
+                sweep = [.007,.004,-.014][self.style]*t**2
+                self.vertex((-.006+(.116+.016*front)*r*cos(a),y,.09*r*sin(a)+sweep),
+                            hair*(.91+.2*cos(5*a)+.16*sin(18*a+7*t)),2)
                 if j and i:
                     q=len(self.p)-1
                     self.tri.extend([(q-14,q-13,q),(q-14,q,q-1)])
         for j in range(1,40):
             self.tri.append((start+12,start+12+13*j,start+25+13*j))
+        if self.style == 2:
+            # Short curls turn out at the jaw and cast into the scarf.
+            for d in (-1,1):
+                for i in range(9):
+                    t = .018*i
+                    knots = []
+                    for k in range(8):
+                        f = k/7
+                        wave = sin(k*2+i)
+                        size = [.003,.019,.023,.026,.02,.025,.019,.013][k]
+                        knots.append((1.524+.22*f+.017*sin(i)*(1-f),size,size*.82,
+                                      .068-t+.012*wave-.028*f*f,
+                                      d*(.091+.023*sin(f*pi)+.012*wave-.018*f*f)))
+                    self.loft(knots,hair*(.4+.31*(i%4)),2,6)
         if self.style == 0:
             # Tapered temple strands sweep forward and then back to the crown.
             for d in (-1,1):
                 for i in range(5):
                     t = .004*i
-                    self.loft([(1.603+t,.001,.001,.039-t,d*.076),
+                    self.loft([(1.589+t+i*.009,.001,.001,.046-t,d*(.066+t)),
                                (1.665,.006,.006,.048+t,d*(.077-t*.45)),
                                (1.712,.011,.009,.069+t,d*(.06-t*.6)),
                                (1.754,.014,.012,.065,d*(.045-t)),
                                (1.793,.018,.015,.018,d*(.031-t))],
                               hair*(.65+.41*(i%3)),2,7)
+                for i in range(8):
+                    a = .011*i
+                    self.loft([(1.628+a,.001,.001,.012+a,d*(.077-.13*a)),
+                               (1.671+a,.009,.006,.033+a,d*(.083-.33*a)),
+                               (1.725+.6*a,.018,.01,.046+.45*a,d*(.076-.55*a)),
+                               (1.785,.019,.009,-.012,d*(.045-.4*a))],
+                              hair*(.6+.22*(i%4)),2,6)
             self.oval((-.105,1.728,0),(.066,.063,.052),hair,2)
             self.oval((-.153,1.733,0),(.023,.041,.036),rgb(0x29394d),2)
             for j in range(12):
@@ -242,122 +397,71 @@ class Tailor:
 
     def outfit(self, source):
         coat, denim, skin, hair, accent = map(rgb, [
-            (0xb94f2d,0x313f55,0xd39372,0x392421,0xc6bc9c),
-            (0x4d655d,0x373943,0x995d3d,0x2b201b,0x927351),
-            (0x714347,0x465774,0xb97f63,0x877363,0xc5a990),
+            (0xb94f2d,0x313f55,0xd39372,0x241c18,0xc6bc9c),
+            (0x673538,0x403f42,0xbb815d,0x362b26,0x927351),
+            (0x303033,0x846545,0xbd8566,0x2a1e18,0xc5a990),
         ][self.style])
         self.portrait(source, skin, hair)
+        self.mapping = "solid"
+        if not self.style:
+            coat = denim = np.ones(3)
         self.panel(0, coat)
-        self.mapping = "coat"
-        width = [1,1.09,.98][self.style]
+        width = [.9,1.04,.93][self.style]
         def blend(a,b,mid,r):
             return lambda y: (a,b,min(1,max(0,.5+(mid-y)/r)))
         body = blend(1,0,1.017,.205)
-        hem = [.919,.931,.854][self.style]
-        self.loft([(y,x,z*width,c,0) for y,x,z,c in [
-            (hem,.151,.212,-.012),(hem+.017,.153,.215,-.012),(hem+.045,.149,.208,-.01),
-            (1.023,.143,.196,-.012),(1.055,.129,.18,-.013),(1.094,.133,.168,-.008),
-            (1.142,.116,.158,0),(1.18,.115,.159,.003),(1.205,.12,.163,.006),
-            (1.29,.137,.178,.011),(1.334,.141,.19,.013),(1.365,.144,.196,.01),
-            (1.419,.127,.216,.001),(1.453,.115,.185,0),(1.477,.102,.158,-.003),(1.498,.09,.112,-.005),
-            (1.515,.084,.079,-.003)]],coat,body,fold=.055)
-        self.mapping="solid"
-        if self.style == 1:
-            self.panel(-1)
-            # T-shirt visible between the open lapels.
-            self.loft([(1.07,.014,.026,.125,0),(1.172,.014,.046,.121,0),
-                       (1.265,.017,.057,.146,0),(1.353,.021,.069,.155,0),
-                       (1.425,.022,.073,.123,0),(1.499,.017,.071,.083,0),(1.516,.014,.066,.08,0)],rgb(0xb4b2a7),1,14,fold=.052)
-            self.panel(0,coat)
-            self.mapping="sleeve"
-            # Fold-over work shirt and contrast placket.
-            for d in (-1,1):
-                self.loft([(1.266,.008,.008,.165,d*.059),
-                           (1.355,.019,.038,.159,d*.092),
-                           (1.452,.034,.041,.105,d*.095),
-                           (1.504,.05,.032,.027,d*.058)],coat*1.1,1,10)
-        else:
-            self.loft([(1.45,.12,.122,-.016,0),(1.49,.12,.109,-.019,0),
-                   (1.524,.095,.094,-.015,0),(1.538,.092,.092,-.012,0)],
-                  coat*.69,1,fold=.027)
-        self.mapping="solid"
-        # Tape and zipper teeth follow the jacket front through the waist.
-        for side in (-1,1):
-            self.loft([(y,.003,.003,x,side*(.009 if self.style!=1 else max(.009,(y-1.05)*.2))) for y,x in [
-                (hem,.118),(1.02,.129),(1.14,.119),(1.205,.127),
-                (1.334,.157),(1.365,.153),(1.42,.128),(1.49,.086)]],coat*.42,body,8)
-            # Piped diagonal pockets follow the hips and share the jacket weights.
-            for y0, shade in [(0,.29),(.009,.72)]:
-                self.loft([(y+y0,.005,.007,x,side*z) for y,x,z in [
-                    (hem+.065,.074,.161),(1.035,.086,.128),(1.078,.093,.096),
-                    (1.112,.105,.067)]],coat*shade,body,7)
-            self.panel(-1)
-            self.oval((.094,1.473,side*.006),(.01,.02,.005),accent,1,8)
-            self.panel(0, coat)
-        if self.style == 0:
-            self.panel(-1)
-            pack = rgb(0x235259) if not self.style else rgb(0x483631)
-            self.loft([(1.033,.056,.105,-.16,0),(1.051,.093,.134,-.16,0),
-                       (1.133,.096,.148,-.169,0),(1.294,.097,.143,-.17,0),
-                       (1.402,.078,.132,-.167,0),(1.438,.051,.094,-.167,0)],
-                      pack,1,fold=.026)
-            self.mapping="sleeve"
-            self.oval((-.254,1.139,0),(.042,.085,.134),pack*.82,1,20)
-            for d in [-1,1]:
-                self.loft([(1.06,.044,.015,-.136,d*.133),(1.114,.053,.014,.077,d*.134),
-                           (1.325,.029,.026,.117,d*.128),(1.433,.039,.02,.085,d*.137),
-                           (1.489,.104,.02,-.024,d*.137),(1.467,.078,.019,-.019,d*.137)],
-                          pack*.43,1,10)
-            self.mapping="solid"
-            self.oval((-.268,1.302,0),(.005,.029,.033),accent,1,14)
-            for y,r in [(1.205,.114),(1.213,.109)]:
-                self.oval((-.278,y,0),(.005,.003,r),pack*.33,1,12)
+        hem = [.921,.906,.777][self.style]
+        self.garment('body',[(y,x,z*width,c,0) for y,x,z,c in [
+            (hem,.132,.201,-.012),(hem+.017,.14,.207,-.012),(hem+.045,.14,.207,-.01),
+            (1.016,.131,.184,-.012),(1.062,.128,.174,-.013),(1.094,.129,.169,-.008),
+            (1.14,.117,.162,0),(1.18,.119,.161,.003),(1.205,.123,.165,.006),
+            (1.29,.132,.178,.011),(1.334,.14,.186,.013),(1.365,.137,.192,.01),
+            (1.419,.116,.197,.001),(1.453,.106,.188,0),(1.477,.102,.158,-.003),
+            (1.498,.087,.112,-.005),(1.514,.085,.091,-.003),
+            ([1.542,1.526,1.548][self.style],.08,.081,-.002)]],coat,body)
         for d,j in [(-1,4),(1,9)]:
             self.panel(1, denim)
-            self.mapping="jeans"
             z = d*.092
             knee = blend(j,j+1,.531,.125)
-            self.loft([(y,rx,rz,x,z) for y,rx,rz,x in [
-                (.109,.052,.046,0),(.135,.063,.055,-.006),(.155,.057,.055,.001),
-                (.184,.068,.06,-.006),(.215,.064,.061,0),(.353,.083,.07,-.018),
-                (.418,.081,.068,-.013),(.48,.073,.062,.005),(.505,.08,.068,.009),
-                (.548,.082,.069,.005),(.568,.078,.066,.003),(.606,.081,.072,0),
-                (.713,.097,.082,-.013),(.818,.101,.081,-.012),(.862,.105,.078,-.012),(.952,.088,.069,-.008),
-                (.998,.064,.053,0)]],denim,lambda y: (j,0,max(0,(y-.81)/.2)) if y>.81 else knee(y),fold=.035)
-            for y in [.14,.158]:
-                radius = .061 if y<.2 else .08
-                self.loft([(y,radius,radius*.86,0,z),(y+.013,radius+.004,radius*.88,.003,z)],
-                          denim*.77,knee,fold=.038)
-            self.mapping="solid"
+            def leg(y):
+                return (j,0,min(1,(y-.81)/.2)) if y>.81 else knee(y)
+            self.garment('leg',[(y,rx,rz,x,z) for y,rx,rz,x in [
+                (.109,.06,.051,0),(.135,.067,.058,-.006),(.155,.062,.057,.001),
+                (.184,.068,.06,-.006),(.215,.064,.061,0),(.353,.077,.064,-.018),
+                (.418,.076,.064,-.013),(.48,.071,.061,.005),(.505,.075,.064,.009),
+                (.548,.076,.065,.005),(.568,.075,.064,.003),(.606,.081,.072,0),
+                (.713,.091,.077,-.013),(.818,.1,.079,-.012),(.862,.105,.078,-.012),
+                (.952,.088,.069,-.008),(.998,.064,.053,0)]],denim,leg,d)
             # The insole sits nine centimetres beneath the animated ankle.
             self.panel(-1)
-            shoe = rgb(0x756d64) if not self.style else rgb(0x3b2c26)
+            shoe = rgb(0x423d39) if not self.style else rgb(0x3b2c26)
             self.loft([(0,.137,.055,.056,z),(.009,.145,.058,.056,z),
-                       (.034,.147,.059,.056,z),(.04,.142,.055,.056,z)],rgb(0x5a534c),j+2)
+                       (.034,.147,.059,.056,z),(.04,.142,.055,.056,z)],rgb(0x817966) if not self.style else rgb(0x25201c),j+2)
             self.panel(4, shoe)
-            self.loft([(.033,.142,.057,.056,z),(.056,.14,.058,.055,z),
-                       (.074,.128,.056,.044,z),(.104,.08,.055,.01,z),
+            self.loft([(.033,.142,.057,.056,z),(.056,.138,.055,.056,z),
+                       (.074,.128,.056,.044,z),(.104,.095,.055,.013,z),
                        (.145,.066,.054,-.012,z)],shoe,j+2)
             self.panel(-1)
             for k in range(5):
-                self.oval((.044+.014*k,.121-.008*k,z),(.005,.005,.042),accent,j+2,8)
+                self.oval((.052+.017*k,.14-.009*k,z),(.004,.004,.037),accent*.65,j+2,7)
+            # Welts and stitched toe caps follow the taper of the shoe.
+            self.loft([(.039,.035,.042,.157,z),(.061,.038,.046,.15,z),
+                       (.077,.026,.039,.143,z)],shoe*.72,j+2,10)
             self.panel(2, skin)
             self.hands(source,skin,d,j+4)
             self.panel(0, coat)
             elbow = blend(j+3,j+4,1.129,.154)
-            self.mapping = "sleeve"
             def sleeve(y):
                 if y > 1.351:
                     return (j+3,1,min(1,(y-1.351)/.112))
                 return elbow(y)
-            self.loft([(y,r,r*.92,x,d*(.209-max(0,y-1.16)*.088-max(0,y-1.36)*.29)) for y,r,x in [
-                (.866,.042,0),(.882,.047,0),(.908,.045,0),(.925,.053,.001),
-                (.972,.06,.001),(1.046,.065,0),(1.08,.059,0),(1.103,.066,-.005),
-                (1.127,.072,-.008),(1.155,.067,0),(1.192,.081,0),(1.201,.074,.004),(1.224,.08,-.001),(1.327,.075,.004),
-                (1.37,.079,.002),(1.409,.075,0),(1.43,.068,-.01),(1.454,.054,-.01),(1.468,.015,-.01)]],
-                      coat,sleeve,fold=.052)
-            self.mapping="solid"
-            self.loft([(.851,.05,.047,0,.209*d),(.889,.05,.047,0,.209*d)],coat*.49,elbow)
+            self.garment('arm',[(y,r,r*.816,x,d*(.209-max(0,y-1.08)*.088-max(0,y-1.36)*.39))
+                                for y,r,x in [
+                (.85,.045,0),(.866,.048,0),(.902,.046,0),(.912,.056,.001),
+                (.972,.06,.001),(1.046,.062,0),(1.08,.059,0),(1.103,.064,-.005),
+                (1.127,.068,-.008),(1.155,.065,0),(1.192,.069,0),(1.201,.067,.004),
+                (1.224,.07,-.001),(1.327,.07,.004),(1.37,.071,.002),(1.409,.069,0),
+                (1.43,.065,-.01),(1.454,.054,-.01),(1.472,.018,-.01)]],coat,sleeve,d)
 
     def save(self, name):
         p, idx = np.asarray(self.p, '<f4'), np.asarray(self.tri, '<u2')
@@ -366,6 +470,8 @@ class Tailor:
         cross = np.cross(b-a,c-a)
         for v in idx.T:
             np.add.at(normals,v,cross)
+        for left,right in self.seams:
+            normals[left] = normals[right] = normals[left]+normals[right]
         normals /= np.maximum(1e-10,np.linalg.norm(normals,axis=1)[:,None])
         raw = bytearray()
         nodes, bind = [], []
