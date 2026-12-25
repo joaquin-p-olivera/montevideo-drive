@@ -69,7 +69,9 @@ class Tailor:
                 a = 2*pi*j/n
                 ripple = sin(6*a+14*y)*sin(3*a-20*y) + .47*cos(55*y+3*a)
                 scale = 1+fold*ripple
-                point = (x+rx*scale*cos(a), y, z+rz*scale*sin(a))
+                # The straight bind ankle is at 76 mm. GE places it at 90 mm in stance.
+                height = y-.014 if bone in (6, 11) else y
+                point = (x+rx*scale*cos(a), height, z+rz*scale*sin(a))
                 shade = .92+.08*sin(pi*k/(len(rings)-1)) + fold*2*ripple
                 self.vertex(point, colour*shade, bone(y) if callable(bone) else bone)
                 if k:
@@ -114,24 +116,24 @@ class Tailor:
         self.oval((.004,1.531,0),(.066,.089,.059),skin*.85,2)
         for d in (-1, 1):
             zz = d*breadth*.31
-            self.oval((.076,1.673,zz),(.017,.014,.016),rgb(0xd5c8b7),2,16)
+            self.oval((.076,1.673,zz),(.016,.012,.015),rgb(0xd5c8b7),2,16)
             self.oval((.092,1.673,zz),(.002,.006,.006),rgb(0x3d261a),2)
             self.oval((.0936,1.673,zz),(.001,.0035,.0035),rgb(0x201815),2,8)
-            for j in range(5):
-                u = j/4
-                self.oval((.104-.018*u,1.692+.005*sin(u*pi),d*(.014+.039*u)),
-                          (.0025,.0036-.001*u,.008),hair*.74,2,8)
+            for j in range(9):
+                u = j/8
+                self.oval((.101-.015*u,1.692+.005*sin(u*pi),d*(.014+.039*u)),
+                          (.002,.0027-.001*u,.007),hair*.74,2,8)
         # The cap follows the hairline from nape to temples and forehead.
         for j in range(38 if not self.style else 22):
             a = 2*pi*j/(38 if not self.style else 22)
-            bottom = 1.627+.099*cos(a)+.022*(cos(a)**2)
+            bottom = 1.627+.092*cos(a)+.014*(cos(a)**2)
             if self.style == 2:
                 bottom -= .128*max(0,1-cos(a))
-            x = .002+.077*cos(a)
-            z = .061*sin(a)
-            self.oval((x,(1.797+bottom)*.5,z),
-                      (.031,(1.805-bottom)*.5,.029),hair*(.78+.22*sin(71*a)),2,12 if not self.style else 8)
-        self.oval((-.012,1.752,0),(.102,.061,.084),hair,2,22)
+            x = -.007+.076*cos(a)
+            z = .058*sin(a)
+            self.oval((x,(1.776+bottom)*.5,z),
+                      (.031,(1.779-bottom)*.5,.029),hair*(.78+.22*sin(71*a)),2,12 if not self.style else 8)
+        self.oval((-.012,1.749,0),(.102,.069,.084),hair,2,22)
         if self.style == 0:
             self.oval((-.105,1.728,0),(.066,.063,.052),hair,2)
             self.oval((-.153,1.733,0),(.023,.041,.036),rgb(0x29394d),2)
@@ -168,10 +170,10 @@ class Tailor:
         def blend(a,b,mid,r):
             return lambda y: (a,b,min(1,max(0,.5+(mid-y)/r)))
         body = blend(1,0,1.017,.205)
-        hem = [.923,.95,.833][self.style]
+        hem = [.919,.931,.854][self.style]
         self.loft([(y,x,z*width,c,0) for y,x,z,c in [
-            (hem,.13,.197,-.012),(hem+.017,.138,.2,-.012),(hem+.045,.132,.184,-.01),
-            (1.023,.141,.187,-.012),(1.055,.129,.18,-.013),(1.094,.133,.168,-.008),
+            (hem,.151,.212,-.012),(hem+.017,.153,.215,-.012),(hem+.045,.149,.208,-.01),
+            (1.023,.143,.196,-.012),(1.055,.129,.18,-.013),(1.094,.133,.168,-.008),
             (1.142,.116,.158,0),(1.18,.115,.159,.003),(1.205,.12,.163,.006),
             (1.29,.137,.178,.011),(1.334,.141,.19,.013),(1.365,.144,.196,.01),
             (1.419,.124,.214,.001),(1.466,.108,.199,0),(1.49,.095,.129,-.005),
@@ -208,9 +210,9 @@ class Tailor:
                 (.184,.068,.06,-.006),(.215,.064,.061,0),(.353,.083,.07,-.018),
                 (.418,.081,.068,-.013),(.48,.073,.062,.005),(.505,.08,.068,.009),
                 (.548,.082,.069,.005),(.568,.078,.066,.003),(.606,.081,.072,0),
-                (.713,.097,.082,-.013),(.862,.118,.093,-.014),(.952,.117,.091,-.012),
-                (.998,.089,.079,0)]],denim,knee,fold=.035)
-            for y in [.14,.158,.511,.57,.589]:
+                (.713,.097,.082,-.013),(.818,.101,.081,-.012),(.862,.105,.078,-.012),(.952,.088,.069,-.008),
+                (.998,.064,.053,0)]],denim,lambda y: (j,0,max(0,(y-.81)/.2)) if y>.81 else knee(y),fold=.035)
+            for y in [.14,.158]:
                 radius = .061 if y<.2 else .08
                 self.loft([(y,radius,radius*.86,0,z),(y+.013,radius+.004,radius*.88,.003,z)],
                           denim*.77,knee,fold=.038)
@@ -231,8 +233,8 @@ class Tailor:
                 (1.127,.072,-.008),(1.155,.067,0),(1.214,.069,0),(1.327,.076,.004),
                 (1.39,.078,.002),(1.421,.076,0),(1.455,.058,-.01),(1.476,.019,-.01)]],
                       coat,elbow,fold=.045)
-            for y,r,h,tint in [(.851,.046,.038,coat*.49),(1.302,.078,.024,accent),
-                                 (1.34,.08,.008,accent*.52)]:
+            for y,r,h,tint in [(.851,.05,.038,coat*.49),(1.302,.086,.023,accent),
+                                 (1.34,.087,.008,accent*.52)]:
                 self.loft([(y,r,.94*r,0,.209*d),(y+h,r,.94*r,0,.209*d)],tint,elbow)
 
     def save(self, name):

@@ -1,3 +1,4 @@
+import { loadPeople } from './people.js';
 import { backdrop } from './backdrop.js';
 import { shopMirror } from './shop-mirror.js';
 import { exposure } from './exposure.js';
@@ -132,6 +133,11 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     materials = new Map();
   if (pilot) {
     pilot.rig = pilot.createRig(scene, pilot, texture);
+    if (pilot.volume)
+      pilot.wardrobe = await loadPeople().catch((error) => {
+        console.warn('Buceo skins unavailable, retaining articulated actors', error);
+        return null;
+      });
     pilot.actors = await pilot.createActors(
       scene,
       pilot.city,
@@ -143,7 +149,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       texture,
       pilot.detailBody,
       pilot.districtStudy,
-      pilot.streetStudy
+      pilot.streetStudy,
+      pilot.wardrobe
     );
     pilot.drive.setVehicles(pilot.actors.vehicles);
     for (const mesh of scene.meshes) {
@@ -311,6 +318,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     if (integral) {
       pilot.scene = scene;
       pilot.explore = createExplore({
+        skin: pilot.wardrobe?.runner,
         scene,
         drive: pilot.drive,
         ground: pilot.ground,

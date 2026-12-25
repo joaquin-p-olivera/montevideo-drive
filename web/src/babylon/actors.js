@@ -349,7 +349,8 @@ export async function createActors(
   texture,
   detailBody,
   district = false,
-  street = false
+  street = false,
+  wardrobe
 ) {
   const finish = { lights: 0 };
   if (integral && texture) {
@@ -364,7 +365,7 @@ export async function createActors(
   const bodiesReady = !street || (await streetBodies(loaded));
   if (!bodiesReady) console.warn('Street fleet incomplete, retaining the available bodies');
   const cast = district
-    ? await districtCast(scene, loaded).catch((error) => {
+    ? await districtCast(scene, loaded, wardrobe).catch((error) => {
         console.warn('District actors unavailable', error);
         return null;
       })
@@ -482,6 +483,7 @@ export async function createActors(
         ? {
             districtReady: !!(cast && loaded.sedan?.districtLod && loaded.van && bodiesReady),
             districtWalkers: cast?.replaced.size ?? 0,
+            ...(wardrobe ? { skinnedWalkers: cast?.skinned ?? 0 } : {}),
             districtSedans,
             districtVans,
           }

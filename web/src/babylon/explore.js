@@ -1,3 +1,4 @@
+import { skinMesh } from './people.js';
 // GE owns the articulated pose, camera sweeps, door checks and collision
 // solver. Babylon receives the same geometry once, then joint transforms.
 import { Mesh, TransformNode, VertexData, Quaternion, PBRMaterial } from '@babylonjs/core';
@@ -9,18 +10,19 @@ import { MAX_SPEED } from '../foot-interaction.mjs';
 
 const local = (v) => [v.x + 116, v.y - 15, v.z + 188];
 
-export function syncAvatar(scene, source, shadow) {
+export function syncAvatar(scene, source, shadow, skin) {
   const surface = new PBRMaterial(source.name + ' cloth', scene);
   surface.metallic = 0;
   surface.roughness = 0.84;
   const joints = [];
   function add(src, parent) {
-    const obj = src.isMesh ? new Mesh(src.name, scene) : new TransformNode(src.name, scene);
+    const draw = src.isMesh && (!skin || src.name === 'foot-contact');
+    const obj = draw ? new Mesh(src.name, scene) : new TransformNode(src.name, scene);
     obj.parent = parent;
     obj.rotationQuaternion = Quaternion.Identity();
     const joint = { src, obj };
     joints.push(joint);
-    if (src.isMesh) {
+    if (draw) {
       const { position, normal, color } = src.geometry.attributes;
       const data = new VertexData();
       data.positions = position.array;
@@ -61,6 +63,13 @@ export function syncAvatar(scene, source, shadow) {
     return obj;
   }
   const root = add(source, null);
+  if (skin) {
+    const player = skinMesh(scene, skin, 'Buceo runner');
+    player.parent = root;
+    for (const bone of player.skeleton.bones)
+      bone.linkTransformNode(joints.find((j) => j.src.name === bone.name).obj);
+    shadow?.addShadowCaster(player, false);
+  }
   const sync = () => {
     // Both runtimes use right-handed axes here. The simulation is in
     // survey metres, while the Babylon camera is relative to Rivera.
@@ -74,7 +83,7 @@ export function syncAvatar(scene, source, shadow) {
       obj.scaling.set(s.x, s.y, s.z);
       if (contact) obj.material.alpha = src.material.opacity;
       else if (recolor) recolor();
-      else if (src.isMesh) {
+      else if (src.isMesh && obj.material) {
         const c = src.material.color;
         obj.material.albedoColor.set(c.r, c.g, c.b);
       }
@@ -124,12 +133,12 @@ function cameraInput(canvas, active) {
   return input;
 }
 
-export function createExplore({ scene, drive, ground, city, canvas, shadow }) {
+export function createExplore({ scene, drive, ground, city, canvas, shadow, skin }) {
   const car = drive.car;
   const foot = new OnFoot(car, city.arrays);
   foot.avatar = createAvatar();
   foot.avatar.mesh.visible = false;
-  const render = syncAvatar(scene, foot.avatar.mesh, shadow);
+  const render = syncAvatar(scene, foot.avatar.mesh, shadow, skin);
   const drone = new Drone(ground);
   // The controller works in survey metres. The actual render camera stays
   // in the rebased Babylon scene and never receives the intermediate pose.
