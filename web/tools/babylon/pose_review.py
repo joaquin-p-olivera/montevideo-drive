@@ -19,6 +19,11 @@ def render(out, prior=None):
         root = Path(tmp)
         if prior:
             shutil.copy(prior, root/"prior.glb.gz")
+            for key in ('commuter','resident'):
+                shutil.copy(WEB/'public/models/buceo'/(key+'.glb.gz'),root)
+            (root/'fit.html').write_text('<canvas width=1920 height=1080></canvas><script type=module src="fit.js"></script>')
+            subprocess.run([WEB/'node_modules/.bin/esbuild', WEB/'tools/babylon/fitting-study.js',
+                            '--bundle', '--format=esm', '--outfile='+str(root/'fit.js')], check=True)
         shutil.copy(WEB/'public/models/buceo/runner.glb.gz', root)
         shutil.copy(WEB/'public/models/buceo/outfits.jpg',root)
         (root/'index.html').write_text('<canvas width=1280 height=720></canvas><script type=module src="pose.js"></script>')
@@ -31,6 +36,16 @@ def render(out, prior=None):
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))
             page.on('console', lambda m: errors.append(m.text[:220]) if m.type == 'error' else None)
+            if prior:
+                page.goto(url+'fit.html')
+                page.wait_for_function('!!window.turn',timeout=180000)
+                for name, angle in [('front',0),('back',3.14159265)]:
+                    raw = base64.b64decode(page.evaluate('a=>turn(a)',angle))
+                    with Image.open(io.BytesIO(raw)) as image:
+                        assert image.size == (1920,1080)
+                        for left in (0,640,1280):
+                            assert ImageStat.Stat(image.crop((left,0,left+640,1080)).convert('L')).stddev[0]>15
+                    (out/(name+'.jpg')).write_bytes(raw)
             page.goto(url+'index.html'+('?prior' if prior else ''))
             page.wait_for_function('!!window.takePose', timeout=180000)
             for i in range(144):

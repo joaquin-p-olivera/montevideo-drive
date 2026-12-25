@@ -179,7 +179,7 @@ class Tailor:
                     # Keep the knitted scarf and undershirt independent of
                     # the jacket pigment when a new walker claims the slot.
                     if self.style and part == "body" and not back:
-                        accent = abs(sin(a)) < (.32 if self.style == 1 else .69) and (
+                        accent = abs(sin(a)) < (.316 if self.style == 1 else .69) and (
                             self.style == 1 or y>1.416)
                         if accent != lining:
                             if accent:
@@ -201,7 +201,7 @@ class Tailor:
                         if self.style == 1 and y>1.444:
                             h -= max(0,cos(a))**4*(y-1.444)*.43
                         if not self.style and y>1.42:
-                            depth -= .052*max(0,-cos(a))
+                            depth -= .044*max(0,-cos(a))
                             h -= max(0,1-abs(cos(a)))*.015
                         # Offset the rear panel around the padded daypack.
                         if self.style == 0 and back:
@@ -391,8 +391,13 @@ class Tailor:
             delta = np.array([u,v,w])-pivot
             length = delta.dot(axis)
             curl = max(0, length-.84)**2
-            return (.103*delta.dot(front)-.032*curl,.883-.104*length+.016*curl,
-                    .209*d+.096*delta.dot(lateral)-d*.028*curl), skin*(.86+.12*sin(length*11))
+            # Relax the thumb toward the index finger and turn the palm
+            # toward the thigh instead of displaying a splayed hand.
+            palm = .094*delta.dot(front)-.027*curl
+            edge = .083*delta.dot(lateral)*d
+            edge -= .51*max(0,edge-.014)+.015*curl
+            return (palm+.4*edge,.887-.102*length+.008*curl,
+                    d*(.209+.87*edge-.4*palm)), skin*(.78+.14*sin(length*11))
         self.patch(source, (x*d>3.64) & ((source[0]-pivot)@axis>-.22), hand, bone)
 
     def outfit(self, source):
@@ -417,28 +422,34 @@ class Tailor:
             (1.14,.117,.162,0),(1.18,.119,.161,.003),(1.205,.123,.165,.006),
             (1.29,.132,.178,.011),(1.334,.14,.186,.013),(1.365,.137,.192,.01),
             (1.419,.116,.197,.001),(1.453,.106,.188,0),(1.477,.102,.158,-.003),
-            (1.498,.087,.112,-.005),(1.514,.085,.091,-.003),
-            ([1.542,1.526,1.548][self.style],.08,.081,-.002)]],coat,body)
+            (1.492,.087,.116,-.005),(1.502,.085,.096,-.003),
+            ([1.513,1.511,1.546][self.style],.08,.081,-.002)]],coat,body)
+        # The trouser seat bridges the moving thighs under the hem.
+        self.panel(1,denim)
+        self.loft([(.839,.043,.038,-.012,0),(.866,.069,.086,-.01,0),
+                   (.903,.094,.126,-.009,0),(.963,.095,.137,-.008,0)],
+                  denim*.051 if not self.style else denim*.45,0,14)
         for d,j in [(-1,4),(1,9)]:
             self.panel(1, denim)
             z = d*.092
             knee = blend(j,j+1,.531,.125)
             def leg(y):
                 return (j,0,min(1,(y-.81)/.2)) if y>.81 else knee(y)
-            self.garment('leg',[(y,rx,rz,x,z) for y,rx,rz,x in [
-                (.109,.06,.051,0),(.135,.067,.058,-.006),(.155,.062,.057,.001),
+            self.garment('leg',[(y,rx,rz,x,z-d*.015*min(1,max(0,(y-.61)/.24))) for y,rx,rz,x in [
+                (.092,.067,.059,0),(.116,.071,.064,-.006),(.145,.063,.058,.001),
                 (.184,.068,.06,-.006),(.215,.064,.061,0),(.353,.077,.064,-.018),
                 (.418,.076,.064,-.013),(.48,.071,.061,.005),(.505,.075,.064,.009),
                 (.548,.076,.065,.005),(.568,.075,.064,.003),(.606,.081,.072,0),
-                (.713,.091,.077,-.013),(.818,.1,.079,-.012),(.862,.105,.078,-.012),
-                (.952,.088,.069,-.008),(.998,.064,.053,0)]],denim,leg,d)
+                (.713,.091,.077,-.013),(.818,.1,.083,-.012),(.862,.105,.088,-.012),
+                (.952,.097,.086,-.008),(.998,.064,.053,0)]],denim,leg,d)
             # The insole sits nine centimetres beneath the animated ankle.
             self.panel(-1)
             shoe = rgb(0x423d39) if not self.style else rgb(0x3b2c26)
+            start = len(self.p)
             self.loft([(0,.137,.055,.056,z),(.009,.145,.058,.056,z),
-                       (.034,.147,.059,.056,z),(.04,.142,.055,.056,z)],rgb(0x817966) if not self.style else rgb(0x25201c),j+2)
+                       (.024,.147,.059,.056,z),(.031,.142,.055,.056,z)],rgb(0x817966) if not self.style else rgb(0x25201c),j+2)
             self.panel(4, shoe)
-            self.loft([(.033,.142,.057,.056,z),(.056,.138,.055,.056,z),
+            self.loft([(.025,.142,.057,.056,z),(.056,.138,.055,.056,z),
                        (.074,.128,.056,.044,z),(.104,.095,.055,.013,z),
                        (.145,.066,.054,-.012,z)],shoe,j+2)
             self.panel(-1)
@@ -447,6 +458,10 @@ class Tailor:
             # Welts and stitched toe caps follow the taper of the shoe.
             self.loft([(.039,.035,.042,.157,z),(.061,.038,.046,.15,z),
                        (.077,.026,.039,.143,z)],shoe*.72,j+2,10)
+            # A mild toe-out angle keeps both shoes aligned with each ankle.
+            for i in range(start,len(self.p)):
+                px,py,pz = self.p[i]
+                self.p[i] = (px-.14*d*(pz-z),py,pz+.14*d*px)
             self.panel(2, skin)
             self.hands(source,skin,d,j+4)
             self.panel(0, coat)
@@ -455,7 +470,7 @@ class Tailor:
                 if y > 1.351:
                     return (j+3,1,min(1,(y-1.351)/.112))
                 return elbow(y)
-            self.garment('arm',[(y,r,r*.816,x,d*(.209-max(0,y-1.08)*.088-max(0,y-1.36)*.39))
+            self.garment('arm',[(y,r,r*.816,x,d*(.209-max(0,y-1.08)*.084-max(0,y-1.36)*.39))
                                 for y,r,x in [
                 (.85,.045,0),(.866,.048,0),(.902,.046,0),(.912,.056,.001),
                 (.972,.06,.001),(1.046,.062,0),(1.08,.059,0),(1.103,.064,-.005),
