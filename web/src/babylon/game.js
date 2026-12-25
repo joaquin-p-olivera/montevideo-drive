@@ -33,7 +33,11 @@ export async function startGame(webgl = false, loadCivilian = null) {
   settings.film = filmProfile(params);
   settings.volume = params.get('rivera') === 'volume';
   if (settings.volume) settings.singleBounce = params.get('indirect') === 'single';
-  if (settings.volume) settings.singleShadow = params.get('shadow') === 'single';
+  if (settings.volume) {
+    settings.singleShadow = params.get('shadow') === 'single';
+    settings.fullCasters = params.get('casters') === 'all';
+    settings.baseRange = params.get('range') === 'base';
+  }
   if (
     test &&
     settings.volume &&

@@ -1,3 +1,4 @@
+import { cascadeCulling } from './cascade-culling.js';
 import { distant } from './horizon.js';
 import { sectorCache } from './sectors.js';
 import { Mesh, VertexData } from '@babylonjs/core';
@@ -101,13 +102,14 @@ export function visibleTile(kind, d2, range, detail, enabled, volume) {
   return d2 <= (range + pad) ** 2;
 }
 
-export function streaming(scene, sources, shadow, mirror, volume = false) {
+export function streaming(scene, sources, shadow, mirror, { volume = false, fullCasters = false } = {}) {
   const detailRadius = (level) => reach[level] + (volume && level > 0 ? 16 : 0);
   const tiles = sources.map(describe);
   const dynamicReflection = scene.meshes.filter(
     (m) => !skipReflection.has(m.name) && !m.name.startsWith('npc-lamp') && !m.name.startsWith('hub')
   );
   const shadowMap = shadow.getShadowMap();
+  const culling = fullCasters ? null : cascadeCulling(shadow);
   const outerRadius = shadow.numCascades > 1 ? shadow.shadowMaxZ + 12 : 0;
   const casterRadius = shadow.getLight?.().shadowFrustumSize > 63 ? 70 : 52;
   const dynamicCasters = shadowMap.renderList.slice();
@@ -182,6 +184,7 @@ export function streaming(scene, sources, shadow, mirror, volume = false) {
       if (!tile.mesh) {
         if (d2 > (range + 22) ** 2) continue;
         tile.mesh = upload(scene, tile);
+        culling?.track(tile.mesh);
         uploadedTiles++;
         residentTiles++;
         residentBytes += bytes;
@@ -220,6 +223,7 @@ export function streaming(scene, sources, shadow, mirror, volume = false) {
     connect,
     ready: () => remote?.ready(),
     stats: () => ({
+      shadowPasses: culling?.stats(),
       network: remote?.stats(),
       tiles: tiles.length,
       activeTiles,

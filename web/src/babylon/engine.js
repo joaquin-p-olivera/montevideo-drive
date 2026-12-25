@@ -361,7 +361,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     if (cascades) {
       for (const mat of scene.materials) if (mat instanceof PBRMaterial) mat.forceIrradianceInFragment = true;
     }
-    pilot.view = pilot.visibility(scene, tiles, shadow, pilot.mirror, integral, pilot.volume);
+    pilot.view = pilot.visibility(scene, tiles, shadow, pilot.mirror, integral, {
+      volume: pilot.volume && !settings.baseRange,
+      fullCasters: settings.fullCasters,
+    });
     if (integral && pilot.city.perimeter) {
       backdrop(scene, pilot.city.perimeter, materials.get('distant-city'));
       pilot.city.perimeter = null;

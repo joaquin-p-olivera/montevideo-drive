@@ -240,8 +240,8 @@ export function rig(scene, pilot, texture) {
   };
 }
 
-export function visibility(scene, staticMeshes, shadow, mirror, integral = false, volume = false) {
-  if (integral) return streaming(scene, staticMeshes, shadow, mirror, volume);
+export function visibility(scene, staticMeshes, shadow, mirror, integral = false, options) {
+  if (integral) return streaming(scene, staticMeshes, shadow, mirror, options);
   const tiles = staticMeshes.map((mesh) => {
     mesh.freezeWorldMatrix();
     return { mesh, box: mesh.getBoundingInfo().boundingBox };
