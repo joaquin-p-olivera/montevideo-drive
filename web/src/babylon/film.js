@@ -49,3 +49,37 @@ export function filmTexture(path) {
   const name = path.split('/').pop();
   return scans.has(name) ? './textures/film/' + scans.get(name) : path;
 }
+
+// Diffuse transfer across the visible ground between facades. Two separable
+// passes keep the kernel small. Sample only the previous pass to avoid
+// propagating energy farther in the direction of the scan.
+export function spreadLight({ nx, ny, roofTop, height }) {
+  const temp = new Uint8Array(nx * ny * 4);
+  function pass(src, dst, step, count) {
+    for (let i = 0; i < height.length; i++) {
+      const u = Math.floor(i / step) % count;
+      const k = 4 * i;
+      const open = roofTop[i] <= height[i] + 1;
+      const left =
+        open &&
+        u > 0 &&
+        roofTop[i - step] <= height[i - step] + 1 &&
+        Math.abs(height[i - step] - height[i]) < 1;
+      const right =
+        open &&
+        u + 1 < count &&
+        roofTop[i + step] <= height[i + step] + 1 &&
+        Math.abs(height[i + step] - height[i]) < 1;
+      const gain = 0.083 * (1 - (0.7 * src[k + 3]) / 255);
+      for (let c = k; c < k + 3; c++) {
+        const reflected = (left ? src[c - step * 4] : 0) + (right ? src[c + step * 4] : 0);
+        dst[c] = Math.min(255, Math.round(src[c] + gain * reflected));
+      }
+      dst[k + 3] = src[k + 3];
+    }
+  }
+  return (data) => {
+    pass(data, temp, 1, nx);
+    pass(temp, data, nx, ny);
+  };
+}

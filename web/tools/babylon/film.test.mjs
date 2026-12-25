@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { filmProfile, filmStrip, groups } from '../../src/babylon/film.js';
+import { filmProfile, filmStrip, groups, spreadLight } from '../../src/babylon/film.js';
 const parse = (query) => filmProfile(new URLSearchParams(query));
 test('Film can isolate and disable individual groups without changing Street', () => {
   assert.equal(parse('rivera=street&filmOnly=sky'), null);
@@ -46,4 +46,20 @@ test('Only the five matched scans take the native 2K path', () => {
   }
   assert.equal(filmTexture('./textures/fractures.png'), './textures/fractures.png');
   assert.equal(filmTexture(null), null);
+});
+test('Diffuse transport respects roof barriers, row boundaries and crown coverage', () => {
+  const data = new Uint8Array(32);
+  data.set([190, 60, 0, 113], 12);
+  const spread = spreadLight({
+    nx: 4,
+    ny: 2,
+    height: new Float32Array(8),
+    roofTop: [0, 0, 0, 0, 0, 0, 0, 8],
+  });
+  spread(data);
+  assert.ok(data[8] > data[9] && data[9] > 0);
+  assert.equal(data[15], 113);
+  assert.equal(data[16], 0);
+  assert.equal(data[28], 0);
+  assert.equal(data[4], 0);
 });

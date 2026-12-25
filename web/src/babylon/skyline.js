@@ -247,6 +247,11 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       fill.intensity *= 1 - 0.1 * day;
       fill.groundColor.r += 0.045 * day;
     }
+    if (film?.bounce && style.bounce && !cloudy && !storm) {
+      fill.intensity *= 1 - 0.33 * day;
+      scene.environmentIntensity *= 1 - 0.17 * day;
+      fill.diffuse.r -= 0.12 * day;
+    }
     if (old !== dark || !style.initialized) {
       fixtures.setEnabled(dark);
       beam.setEnabled(dark);
@@ -290,8 +295,9 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       post.prepare();
     }
     // A shorter, denser kernel keeps silhouettes clean against the sky.
-    ao.radius = study ? 0.62 : 0.43;
-    ao.totalStrength = study ? 2.08 : 1.85;
+    ao.radius = film?.bounce ? 0.84 : study ? 0.62 : 0.43;
+    ao.totalStrength = film?.bounce ? 2.46 : study ? 2.08 : 1.85;
+    if (film?.bounce) ao.maxZ = 72;
     ao.samples = study ? 16 : 12;
     shadow.filteringQuality = 0;
     post.bloomEnabled = s.bloom;
