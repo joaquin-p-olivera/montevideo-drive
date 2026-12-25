@@ -78,11 +78,28 @@ function elevation(city, ground, face, id, A, B, stats) {
     wall(right, t, low, high);
     window(left, right, low, high, cell, blind);
   }
+  function guard(s, t, z) {
+    box(metal, s, t, z + 0.49, z + 0.537, 0.372, 0.418, true);
+    box(metal, s, t, z + 0.035, z + 0.068, 0.378, 0.407, true);
+    for (const x of [s, t - 0.035]) box(metal, x, x + 0.035, z, z + 0.52, 0.17, 0.4, true);
+    for (let x = s + 0.15; x < t - 0.08; x += 0.15) panel(metal, x, x + 0.019, z + 0.05, z + 0.5, 0.395);
+  }
+  // Recess the shop display visually between the glazing and deep
+  // lintel. Keep all frames inside the existing reveal.
+  function transom(s, t, b, h) {
+    const rail = h - 0.55;
+    box(metal, s, t, rail - 0.042, rail + 0.042, 0.038, 0.151);
+    for (const f of [0.25, 0.75]) {
+      const x = s + f * (t - s);
+      box(metal, x - 0.024, x + 0.024, b, h, 0.04, 0.144);
+    }
+    box(sill, s, t, b + 0.09, b + 0.16, 0.04, 0.167);
+  }
   function cap(h, back) {
     box(sill, 0, width, h - 0.14, h, back, 0.26);
     box(cream, 0, width, h, h + 0.072, back, 0.33);
   }
-  return { width, grade, blocked, box, bay, cap, panel, gallery };
+  return { guard, transom, width, grade, blocked, box, bay, cap, panel, gallery };
 }
 
 // Verify the export before using a local template. A renumbered building
@@ -125,6 +142,7 @@ export function streetElevations(city, ground, face, covered) {
       if (!e.blocked(s, t, b, floor)) {
         const start = Math.max(e.grade(s), e.grade(t)) + 0.3;
         e.bay(s, t, b, floor, 'plaster', color, s + 0.43, t - 0.43, start, floor - 0.38, i % 8, false);
+        e.transom(s + 0.45, t - 0.45, start, floor - 0.38);
         e.panel(shadow, s, t, b, start - 0.09, 0.18);
         e.box(metal, s, t, floor - 0.29, floor - 0.12, -0.25, 0.49);
       }
@@ -142,6 +160,7 @@ export function streetElevations(city, ground, face, covered) {
         (i + 3) % 8,
         i % 3 !== 1
       );
+      if (i !== 3 && i !== 6) e.guard(s + 0.75, t - 0.75, floor + 0.67);
       // Close the sides where a doorway retains the original setback.
       for (const edge of [s, t - 0.085]) e.box(sill, edge, edge + 0.085, b, h - 0.18, -1.18, 0.177);
       e.box(cream, s, t, h - 0.18, h, -1.14, 0.34);
@@ -180,6 +199,7 @@ export function streetElevations(city, ground, face, covered) {
           (i + 4) % 8,
           i === 1
         );
+        e.transom(s + 0.59, t - 0.59, f + 0.68, f + 2.8);
         e.box(metal, s + 0.32, t - 0.32, f + 2.86, f + 3.01, -0.02, 0.52);
         e.panel(shadow, s, t, f - 0.62, f + 0.55, 0.18);
       }
@@ -226,5 +246,45 @@ export function streetElevations(city, ground, face, covered) {
     for (const edge of [0, e.width - 0.12]) e.box(sill, edge, edge + 0.12, -0.36, 10.32, -1.58, 0.18);
     e.cap(10.38, -1.52);
   }
+  // Fit short returns independently of the primary facade. A taller wing
+  // turns inland at Pereyra, with a lower stair core at the joint.
+  function wing(id, a, b, count, levels, height, start, tone) {
+    if (!anchors(city, id, [a, b])) return;
+    const e = elevation(city, ground, face, id, a, b, stats);
+    const rise = (height - start - 0.26) / levels;
+    for (let level = 0; level < levels; level++) {
+      const z = start + level * rise;
+      for (let i = 0; i < count; i++) {
+        const s = (e.width * i) / count,
+          t = (e.width * (i + 1)) / count;
+        if (e.blocked(s, t, z, z + rise)) continue;
+        const inset = Math.max(0.39, (t - s - 1.52) / 2);
+        const gate = i === 0 && level === 0 && id === 1339;
+        e.bay(
+          s,
+          t,
+          z,
+          z + rise,
+          'brick',
+          tone,
+          s + inset,
+          t - inset,
+          z + (gate ? 0.18 : 0.82),
+          z + rise - 0.48,
+          (i * 5 + level * 3 + id) % 8,
+          !gate && (level + i) % 3 === 1
+        );
+        e.box(sill, s, t, z + rise - 0.13, z + rise, -0.02, 0.235);
+        if (gate) e.box(metal, s, t, z + rise - 0.42, z + rise - 0.31, -0.025, 0.82);
+      }
+    }
+    for (const edge of [0, e.width - 0.12]) e.box(sill, edge, edge + 0.12, start, height, -0.08, 0.24);
+    e.cap(height, -0.25);
+  }
+  wing(1339, [-179.04, -135.01], [-182.65, -137.84], 2, 4, 13.42, 0.27, brick);
+  wing(1339, [-184.01, -139.5], [-187.49, -139.5], 1, 4, 13.4, 0.27, brick);
+  // Only the upper return clears the adjacent roof on Verdi. Leave the
+  // party wall below the parapet solid.
+  wing(1204, [-77.45, 78.36], [-70.61, 81], 3, 2, 14.74, 8.56, paint(0x965441));
   return stats;
 }

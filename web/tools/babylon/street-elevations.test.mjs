@@ -23,7 +23,7 @@ test('Stepped wings remain anchored, have finite UVs and shade all reveals', () 
   }
   const normal = streetElevations(city, ground, face, covered);
   assert.equal(normal.streetBalconies, 8);
-  assert.ok(normal.streetWindows > 40);
+  assert.ok(normal.streetWindows >= 60);
   assert.deepEqual([...surfaces].sort(), ['brick', 'plaster', 'residential-pane', 'trim']);
   const masked = streetElevations({ ...city, accessMask: () => true }, ground, face, covered);
   assert.ok(masked.streetWindows < normal.streetWindows);
