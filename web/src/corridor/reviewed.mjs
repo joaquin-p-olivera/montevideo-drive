@@ -1,4 +1,5 @@
-import { bindTrim, openingTrim } from './street-lod.mjs';
+import { decodeArchitecture, buildArchitecture } from './street-architecture.mjs';
+import { openingTrim, bindWalls } from './street-lod.mjs';
 import * as Geo from '../geometry/index.js';
 
 function check(ok) {
@@ -97,7 +98,8 @@ function decodeTiles(entries, pin, catalog) {
         }
         return { ...part, position, color };
       });
-      owners.set(building.id, { shell, parts, sourceTriangles, removed });
+      const architecture = decodeArchitecture(building.architecture ?? [], parts, raw);
+      owners.set(building.id, { shell, parts, sourceTriangles, removed, architecture });
     }
     tiles.set(tile.id, owners);
   }
@@ -250,10 +252,24 @@ export function streetBatch(entries, origin) {
   group.position.copy(origin);
   if (!entries.size) return group;
   const finishes = new Map();
+  const walls = new Map();
+  const batches = [];
   let length = 0;
   for (const entry of entries.values()) {
     length += entry.shell.length;
-    for (const part of entry.parts) {
+    const extra = [];
+    for (const [wall, plan] of entry.architecture ?? []) {
+      const [x, , z, u, v, w] = plan.plane;
+      walls.set(wall, {
+        minX: Math.min(x, x + w * u),
+        maxX: Math.max(x, x + w * u),
+        minZ: Math.min(z, z + w * v),
+        maxZ: Math.max(z, z + w * v),
+        active: false,
+      });
+      extra.push(...buildArchitecture(plan));
+    }
+    for (const part of entry.parts.concat(extra)) {
       const key = part.material + '/' + part.roughness;
       if (!finishes.has(key)) finishes.set(key, []);
       finishes.get(key).push(part);
@@ -286,16 +302,31 @@ export function streetBatch(entries, origin) {
     const position = new Float32Array(parts.reduce((sum, part) => sum + part.position.length, 0));
     const color = new Uint8Array((position.length / 3) * 4);
     let start = 0;
+    const spans = [];
+    if (walls.size)
+      parts.sort((a, b) => Number(a === trim || walls.has(a.wall)) - Number(b === trim || walls.has(b.wall)));
     for (const part of parts) {
+      if (part === trim) {
+        for (const row of trim.ranges.values()) {
+          for (const [a, b] of row.spans)
+            spans.push({ wall: row, close: true, start: start / 3 + a, end: start / 3 + b });
+        }
+      } else if (walls.has(part.wall))
+        spans.push({
+          wall: walls.get(part.wall),
+          close: !!part.close,
+          start: start / 3,
+          end: (start + part.position.length) / 3,
+        });
       position.set(part.position, start);
       color.set(part.color, (start / 3) * 4);
       start += part.position.length;
     }
     const mesh = surface({ ...parts[0], position, color }, 'streets/' + key);
-    if (parts.at(-1) === trim) {
-      group.updateTrim = bindTrim(mesh.geometry, trim.ranges, (position.length - trim.position.length) / 3);
-    }
+    if (spans.length) batches.push({ geometry: mesh.geometry, spans });
     group.add(mesh);
   }
+  if (trim) for (const [wall, row] of trim.ranges) walls.set(wall, row);
+  if (walls.size) group.updateTrim = bindWalls(walls, batches);
   return group;
 }

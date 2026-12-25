@@ -828,3 +828,78 @@ failed the normalized tint check. It remains a baseline receipt with
 limited confidence. Treat this disagreement as a review case. The
 per-pass counts compare different targets and photos, so they do not
 establish an accuracy gain.
+
+### Stage 11.14 — Close-range street architecture
+
+Use the [street corridor](https://joaquin-p-olivera.github.io/montevideo-drive/corredor.html?regional=streets)
+after the Pages deployment. The public sample covers 16 sectors, including
+13 packets with 298 measured wall segments and 197 new reconstruction plans.
+Separately reviewed buildings retain precedence over the street layer.
+For the complete integration, repeat the 11.13 recovery replay above and
+open the same route in the `regional-playable-world` artifact.
+
+| Legacy close trim | Reconstructed close view |
+| --- | --- |
+| ![Raised frames on flat panes](regional-street-before.png) | ![Recesses, ironwork, a shutter and a panelled door](regional-street-after.png) |
+
+Both Babylon captures isolate wall `ba5abe90a35371bd5178e66a` in
+`x-23_y-9` at the same camera pose. These are visual checks of generated
+geometry. Municipal data comes from Intendencia de Montevideo, base map
+data from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+and measured appearance from [Mapillary contributors](https://creativecommons.org/licenses/by-sa/4.0/).
+
+#### Scope and evidence
+
+The replay covers 350 sectors. All 10,725 wall segments with measured
+appearance keep their owner, base mesh, materials and colors. The 2,151
+existing detailed meshes stay intact. All 8,574 simplified segments receive
+plans for close viewing. The 37,101 visible segments without measured
+appearance remain outside this layer.
+
+Of 65,256 openings, 53 retain photo-derived candidate positions and
+65,203 use procedural layouts. A candidate never becomes a storefront or
+balcony. Architectural details remain estimates even on measured walls.
+A parcel permit supports at most one inferred display per building, only
+on a compatible ground-floor bay with clearance and matching access wall
+when available. It does not establish a business name or occupancy.
+
+| Fitting | Openings |
+| --- | ---: |
+| Plain window | 23,167 |
+| Door | 3,552 |
+| Grille | 11,122 |
+| Shutter | 11,778 |
+| Iron balcony | 5,239 |
+| Balcony with parapet | 10,385 |
+| Display with awning | 13 |
+
+#### Delivery and validation
+
+The packer freezes the measured set and shell repairs before using spare
+space under the 384 KiB uncompressed packet limit. Each optional owner
+plan references a far part by slot. It stores a fitted wall plane,
+linear accent color, cornice count and 14 bytes per opening before
+base64 encoding. The little-endian fields are horizontal offset (u16),
+height above base (u32), width and height (u16 each), then four bytes
+for fitting (high bit marks a candidate), inset, shutter percentage
+and shade. Distances use millimetres. See `report.json` for aggregate
+counts, including any budget deferrals, and `visibility/<sector>.json`
+for per-wall features and permit basis.
+
+The reader checks the plan against every original panel to within 2 mm,
+allowing the lowered threshold of a balcony or display. This tolerance
+checks serialization against the model, not accuracy against a photograph.
+The campaign checks decoded counts against the report. Legacy and deferred
+walls keep their previous trim. Plans cut openings in the masonry, recess
+panels by 13 cm and project balconies by 82 cm. The stream swaps draw
+indices across finishes at 30 m and reverts beyond 38 m. Both geometries
+remain resident until eviction. The original collision mesh stays active.
+
+Across the 316 packets the largest transfer allocation rose from 335,689
+to 376,510 bytes. The largest individual street batch grew from 6,042,312
+to 9,648,684 logical geometry bytes, including inactive buffers. Batches
+still use at most six finishes and one backing. These figures exclude
+other layers, driver allocations and temporary construction buffers.
+Compare the two extracted `regional-street-facades` directories with
+`node web/tools/compare-street-lods.mjs BASELINE CANDIDATE` to verify
+that all original geometry remains identical.

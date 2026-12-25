@@ -26,9 +26,9 @@ def municipal_hints():
 
 def display_bay(walls, hint):
     """A permit supports one inferred display, never a measured store or business name."""
-    if not hint:
+    if not hint or not hint.get("commercePermit"):
         return None
-    access = hint.get("access", {}).get("wallId")
+    access = (hint.get("access") or {}).get("wallId")
     candidates = []
     for wall in walls:
         if access and access != wall["wallId"]:
@@ -63,7 +63,10 @@ def recipe(wall, slot, fit, display):
             kind = opening.get("feature", kind)
             if kind == "balcony":
                 kind = design["balustrade"]
-            x, y, w, h = opening.get("nearRectM", opening["rectM"])
+                x, y, w, h = opening["nearRectM"]
+            elif kind == "shopfront":
+                # Recheck the permit, access and headroom before reusing a display.
+                kind = "window"
             inset = opening.get("inset")
             if display == (wall["wallId"], i):
                 h, y, kind, inset = y+h-.22, .22, "shopfront", None
@@ -71,8 +74,9 @@ def recipe(wall, slot, fit, display):
             x = width-x-w
         require(0 <= x < x+w <= width+.001 and 0 <= y < y+h <= height+.001,
                 "Opening outside the street plane")
-        drop = round(100*opening.get("closedFraction", 0))
+        drop = round(100*opening["closedFraction"]) if kind == "shutter" else 0
         shade = round(255*opening.get("paneSRGB", [.22])[0])
+        require(opening["status"] in ("procedural", "candidate"), "Unknown opening provenance")
         code = KINDS.index(kind) | (128 if observed else 0)
         data.extend(OPENING.pack(*(round(v*1000) for v in (x,y,w,h)), code, INSETS.index(inset), drop, shade))
         counts[kind] += 1
@@ -114,5 +118,7 @@ def attach(layer, rows, walls, hints, budget):
             counts["walls"] += 1
             info[key]["architecture"] = dict(typology=wall["architecture"].get("typology", "neutral"),
                                              source="procedural", features=dict(features))
+            if features["shopfront"]:
+                info[key]["architecture"]["shopBasis"] = "parcel-permit"
     require(used == len(encoded(layer)) <= budget, "Street detail budget mismatch")
     return counts
