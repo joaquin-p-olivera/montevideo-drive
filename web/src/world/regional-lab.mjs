@@ -11,6 +11,7 @@ import {
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF/index.js';
 import { StreamManager } from './streaming.mjs';
+import { loadNearIndex, loadGroups } from './regional-near.mjs';
 import { toRenderPosition } from './grid.mjs';
 
 const status = document.querySelector('#status');
@@ -29,6 +30,11 @@ const canvasContainer = document.querySelector('#view');
 function disposeTree(root) {
   groups.delete(root);
   root.container.dispose();
+}
+function refreshShell(id) {
+  // Hide the original only after every member of the replacement group is attached.
+  const replacement = [...groups].some((g) => g.name === id + '/near/shell.glb');
+  for (const g of groups) if (g.name === id + '/buildings') g.setEnabled(!replacement);
 }
 function resize() {
   renderer?.setSize(canvasContainer.clientWidth, canvasContainer.clientHeight);
@@ -81,6 +87,7 @@ async function start() {
   if (!res.ok) throw new Error('No se pudo leer el catálogo: HTTP ' + res.status);
   const catalog = await res.json();
   revision = catalog.revision;
+  const near = params.has('near') ? await loadNearIndex(url, catalog, params.get('near')) : null;
   if (!catalog.tiles?.length) throw new Error('No hay sectores disponibles');
   const canvas = document.createElement('canvas');
   canvasContainer.append(canvas);
@@ -102,43 +109,54 @@ async function start() {
     catalog,
     {
       async load(task, signal) {
-        const assetUrl = new URL(task.asset.path, url);
-        const r = await fetch(assetUrl, { signal });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const bytes = await r.arrayBuffer();
-        if (bytes.byteLength !== task.asset.bytes) throw new Error('Tamaño inesperado');
-        const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (x) =>
-          x.toString(16).padStart(2, '0')
-        ).join('');
-        if (sha !== task.asset.sha256) throw new Error('Checksum incorrecto');
-        signal.throwIfAborted();
-        const container = await LoadAssetContainerAsync(new Uint8Array(bytes), scene, {
-          pluginExtension: '.glb',
+        return loadGroups(task, signal, async (asset, name) => {
+          const r = await fetch(new URL(asset.path, url), { signal });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const bytes = await r.arrayBuffer();
+          if (bytes.byteLength !== asset.bytes) throw new Error('Tamaño inesperado');
+          const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (x) =>
+            x.toString(16).padStart(2, '0')
+          ).join('');
+          if (sha !== asset.sha256) throw new Error('Checksum incorrecto');
+          signal.throwIfAborted();
+          const container = await LoadAssetContainerAsync(new Uint8Array(bytes), scene, {
+            pluginExtension: '.glb',
+          });
+          const group = container.meshes[0];
+          if (!group) {
+            container.dispose();
+            throw new Error('Empty regional model');
+          }
+          group.container = container;
+          group.name = name;
+          group.metadata = { origin: task.tile.origin };
+          if (task.layer === 'terrain')
+            for (const material of container.materials)
+              material.albedoColor?.copyFrom(Color3.FromHexString('#8f967e'));
+          return group;
         });
-        const group = container.meshes[0];
-        group.container = container;
-        group.name = task.key;
-        group.metadata = { origin: task.tile.origin };
-        if (task.layer === 'terrain')
-          for (const material of container.materials)
-            material.albedoColor?.copyFrom(Color3.FromHexString('#8f967e'));
-        return group; // even if aborted during parse, the manager disposes the stale result.
       },
-      attach(group) {
-        group.position.fromArray(toRenderPosition(...group.metadata.origin, origin));
-        group.container.addAllToScene();
-        groups.add(group);
+      attach(resource) {
+        for (const group of resource.groups) {
+          group.position.fromArray(toRenderPosition(...group.metadata.origin, origin));
+          group.container.addAllToScene();
+          groups.add(group);
+        }
+        refreshShell(resource.owner);
       },
-      visibility(group, task) {
+      visibility(resource, task) {
         if (task.layer !== 'buildings') return;
         const filter = task.ids === null ? null : new Set(task.ids);
-        // Our regional GLBs use named top-level nodes for each building.
-        for (const node of group.getChildren()) node.setEnabled(!filter || filter.has(node.name));
+        for (const node of resource.groups[0].getChildren())
+          node.setEnabled(!filter || filter.has(node.name));
       },
-      dispose: disposeTree,
+      dispose(resource) {
+        for (const group of resource.groups) disposeTree(group);
+        refreshShell(resource.owner);
+      },
       change: show,
     },
-    { radius }
+    { radius, near }
   );
   const first = catalog.tiles[0];
   origin = [...first.origin];
@@ -218,6 +236,7 @@ async function start() {
             },
           ])
         ),
+        hiddenShells: [...groups].filter((g) => !g.isEnabled()).map((g) => g.name),
         geometries: scene.getGeometries().length,
         triangles: scene.getActiveIndices() / 3,
         drawCalls: renderer._drawCalls.current,

@@ -3,20 +3,53 @@ on:
   pull_request:
     paths:
       - pipeline/regional_road_*.py
+      - pipeline/regional_pilot*.py
+      - pipeline/regional_playable*.py
+      - web/src/corridor/**
+      - web/public/corredor/**
+      - web/tools/test-regional-playable.mjs
+      - web/tools/test-regional-streets.mjs
+      - web/tools/corridor-drive.py
+      - pipeline/regional_reconstruction*.py
+      - pipeline/pilot_tests/**
+      - web/src/regional-pilot.mjs
+      - web/src/world/**
+      - web/tools/test-regional-near.mjs
       - pipeline/road_survey_tests/**
       - pipeline/reference/road-review.json.gz
       - pipeline/reference/road-paint-samples.json.gz
+      - pipeline/reference/road-corridor-scan.json.gz
+      - pipeline/reference/road-photo-validation.json.gz
+      - pipeline/reference/road-photo-comparison.json.gz
+      - pipeline/reference/road-photo-additional.json.gz
+      - pipeline/reference/signals.json
       - .github/workflows/regional-road-campaign.yml
   workflow_dispatch:
     inputs:
+      pilot_revision:
+        description: Run a Babylon inspection instead of a road campaign with this integration revision
+      pilot_sector:
+        description: One sector, a comma-separated campaign, or all for regional street visibility
+        default: x-21_y-7
+      photo_limit:
+        description: Image budget (per sector for a reconstruction campaign, 2-16)
+        default: '0'
+      photo_compare:
+        type: boolean
+        description: Compare both detectors on pinned photographs within the image budget
+        default: false
+      photo_follow_up:
+        type: boolean
+        description: Revisit a completed pilot campaign in resume_run, or seek independent road views
+        default: false
       seed_run:
         description: Regional street plan run. Leave empty to unpack the bundled campaign without new collection
       resume_run:
-        description: Previous regional road campaign run with checkpoints from that seed
+        description: Checkpoint, replay run, or comma-separated completed near map runs for streaming verification
       sign_run:
         description: Optional street plan run with independent Mapillary sign detections
       world_run:
-        description: Certified world backup if pending sectors include pedestrian links
+        description: World backup for pedestrian links or integration run for a Babylon pilot
       limit:
         description: Number of pending sectors to process (0 for all)
         default: '12'
@@ -28,6 +61,7 @@ permissions:
 
 jobs:
   campaign:
+    if: inputs.pilot_revision == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
@@ -43,6 +77,9 @@ jobs:
         run: |
           python -m pip install 'shapely>=2' pyproj numpy scipy pillow 'laspy[lazrs]>=2.5' mapbox-vector-tile==2.2.0
           python -m unittest discover -s pipeline/road_survey_tests -v
+      - name: Check pinned comparison and follow-up options
+        if: (inputs.photo_compare || inputs.photo_follow_up) && (inputs.seed_run != '' || inputs.photo_limit == '0' || (inputs.photo_compare && inputs.photo_follow_up))
+        run: echo 'Choose one photo mode with a positive budget and no new seed' && exit 1
       - name: Require the original seed for a new batch
         if: inputs.seed_run == '' && (inputs.resume_run != '' || inputs.sign_run != '' || inputs.world_run != '')
         run: echo 'Supply the seed run to collect new observations' && exit 1
@@ -113,6 +150,15 @@ jobs:
           python pipeline/regional_road_refinement.py "${args[@]}" --out data/refined
           python pipeline/regional_road_refinement.py "${args[@]}" --out data/refined-replay
           diff -qr data/refined data/refined-replay
+          if [[ -z "$SEED" ]]; then args+=(--scan pipeline/reference/road-corridor-scan.json.gz); fi
+          python pipeline/regional_road_corridors.py "${args[@]}" --out data/corridors
+          python pipeline/regional_road_corridors.py "${args[@]}" --out data/corridors-replay
+          diff -qr data/corridors data/corridors-replay
+      - uses: actions/upload-artifact@v4
+        with:
+          name: road-corridors-for-pe
+          path: data/corridors/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: road-refinement-for-pe
@@ -134,4 +180,344 @@ jobs:
         with:
           name: road-review-for-pe
           path: data/review/
+          if-no-files-found: error
+
+      - name: Replay both detectors from paired observations without camera access
+        if: inputs.seed_run == '' && (inputs.photo_limit == '' || inputs.photo_limit == '0')
+        run: |
+          python pipeline/regional_road_photo_benchmark.py --refined data/refined --corridors data/corridors \
+            --report pipeline/reference/road-photo-validation.json.gz \
+            --comparison pipeline/reference/road-photo-comparison.json.gz \
+            --additional pipeline/reference/road-photo-additional.json.gz --out data/paired
+      - name: Install camera dependencies for manual collection
+        if: github.event_name == 'workflow_dispatch' && inputs.photo_limit != '' && inputs.photo_limit != '0'
+        run: python -m pip install geopandas rasterio
+      - name: Compare paint with calibrated street photos in memory
+        if: github.event_name == 'workflow_dispatch' && inputs.photo_limit != '' && inputs.photo_limit != '0'
+        env:
+          COMPARE: ${{ inputs.photo_compare }}
+          FOLLOW_UP: ${{ inputs.photo_follow_up }}
+          PHOTO_LIMIT: ${{ inputs.photo_limit }}
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: |
+          if [[ "$COMPARE" == "true" ]]; then
+            python pipeline/regional_road_photo_benchmark.py --refined data/refined --corridors data/corridors \
+              --report pipeline/reference/road-photo-validation.json.gz --limit "$PHOTO_LIMIT" --out data/photo-checks
+          elif [[ "$FOLLOW_UP" == "true" ]]; then
+            python pipeline/regional_road_photo_benchmark.py --refined data/refined --corridors data/corridors \
+              --report pipeline/reference/road-photo-validation.json.gz \
+              --comparison pipeline/reference/road-photo-comparison.json.gz --follow-up "$PHOTO_LIMIT" --out data/photo-checks
+          else
+            python pipeline/regional_road_photos.py --refined data/refined --corridors data/corridors \
+              --limit "$PHOTO_LIMIT" --out data/photo-checks/report.json
+          fi
+      - name: Verify camera evidence against the exact active paths
+        if: inputs.seed_run == '' || (inputs.photo_limit != '' && inputs.photo_limit != '0')
+        run: |
+          source=data/paired
+          if [[ -f data/photo-checks/report.json ]]; then source=data/photo-checks; fi
+          python pipeline/regional_road_photo_review.py --refined data/refined --corridors data/corridors \
+            --report "$source/report.json" --out data/verified-photos
+          if [[ -f "$source/comparison.json" ]]; then
+            cp "$source/comparison.json" data/verified-photos/
+          fi
+          if [[ -f "$source/additional.json" ]]; then
+            cp "$source/additional.json" data/verified-photos/
+          fi
+      - uses: actions/upload-artifact@v4
+        if: inputs.seed_run == '' || (inputs.photo_limit != '' && inputs.photo_limit != '0')
+        with:
+          name: road-photo-checks
+          path: data/verified-photos/
+          if-no-files-found: error
+
+  pilot:
+    if: github.event_name == 'pull_request' || inputs.pilot_revision != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      PYTHONPATH: pipeline
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+      HF_HUB_OFFLINE: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check camera projection, recognition and scoring offline
+        run: |
+          python -m pip install numpy scipy geopandas rasterio pillow shapely==2.2.0 playwright laspy mapbox_earcut
+          python -m unittest discover -s pipeline/pilot_tests -v
+          node --test web/tools/test-regional-streaming.mjs web/tools/test-regional-near.mjs
+          npm ci --prefix web --ignore-scripts --no-audit --no-fund
+          cd web
+          node --test tools/test-regional-playable.mjs tools/test-regional-streets.mjs
+          node_modules/.bin/esbuild src/regional-pilot.mjs --bundle --format=esm --outfile=../data/pilot.js
+      - uses: actions/download-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          run-id: ${{ inputs.world_run }}
+          name: regional-integration
+          path: data/integration
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.resume_run != '' && !contains(inputs.resume_run, ',') && !contains(inputs.pilot_sector, ',')
+        with:
+          run-id: ${{ inputs.resume_run }}
+          name: regional-babylon-inspection
+          path: data/evidence
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.resume_run != '' && !contains(inputs.resume_run, ',') && contains(inputs.pilot_sector, ',')
+        with:
+          run-id: ${{ inputs.resume_run }}
+          name: regional-reconstruction-campaign
+          path: data/prior
+          github-token: ${{ github.token }}
+      - name: Rank all street fronts and pack measured geometry by owner
+        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
+        env:
+          REVISION: ${{ inputs.pilot_revision }}
+          LIMIT: ${{ inputs.photo_limit }}
+          RESUME: ${{ inputs.resume_run }}
+        run: |
+          [[ "$LIMIT" == 0 && -z "$RESUME" ]] || exit 1
+          python pipeline/regional_playable_streets.py --root data/integration --revision "$REVISION" \
+            --corridor web/public/corredor --out data/streets --with-base
+          jq -r '"## Street visibility", (.totals|tostring), .revision' data/streets/report.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
+        with:
+          name: regional-street-facades
+          path: |
+            data/streets/streets/
+            data/streets/world.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
+        with:
+          name: regional-street-plan
+          path: |
+            data/streets/report.json
+            data/streets/visibility/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
+        with:
+          name: regional-corridor-sample
+          path: data/streets/sample/
+          if-no-files-found: error
+      - name: Visit every sector with the production stream and stage the full map
+        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
+        shell: bash
+        run: |
+          cp data/streets/streets/pin.json web/src/corridor/street-pin.json
+          STREET_WORLD=data/streets node --test web/tools/test-regional-streets.mjs | tee data/stream-check.txt
+          npm run build:pilot --prefix web
+          npm run build:corredor --prefix web
+          mkdir -p data/game/corredor
+          cp -r web/public/{models,textures,corredor.html,corredor.js,rapier-pilot.mjs} data/game/
+          cp web/public/corredor/route.json data/game/corredor/
+          mv data/streets/{world.json,assets,streets} data/game/corredor/
+          if jq -e --slurpfile world data/game/corredor/world.json \
+            '(.tiles - [$world[0].tiles[].id]) == []' data/game/corredor/route.json; then
+            CHROMIUM=$(command -v google-chrome) python web/tools/corridor-drive.py --street-facades \
+              --public data/game --step 30 --render-every 5 > data/round-trip.json
+          fi
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all'
+        with:
+          name: regional-street-verification
+          path: |
+            data/round-trip.json
+            data/stream-check.txt
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector == 'all' && hashFiles('data/round-trip.json') != ''
+        with:
+          name: regional-playable-world
+          path: data/game/
+          if-no-files-found: error
+      - name: Prepare the pinned CPU segmentation model
+        if: github.event_name == 'workflow_dispatch' && inputs.photo_limit != '0' && !contains(inputs.resume_run, ',')
+        run: |
+          python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.8.0+cpu torchvision==0.23.0+cpu
+          python -m pip install transformers==4.57.6 tokenizers==0.22.1
+          base=$(python -c 'from regional_pilot_vision import MODEL, REVISION; print(f"https://huggingface.co/{MODEL}/resolve/{REVISION}")')
+          mkdir data/model
+          for file in config.json preprocessor_config.json model.safetensors; do
+            curl -fsSL --retry 3 "$base/$file" -o "data/model/$file"
+          done
+      - name: Load verified sectors in Babylon and compare calibrated street views
+        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector != 'all' && !contains(inputs.resume_run, ',')
+        env:
+          SECTOR: ${{ inputs.pilot_sector }}
+          REVISION: ${{ inputs.pilot_revision }}
+          FRAMES: ${{ inputs.photo_limit }}
+          FOLLOW_UP: ${{ inputs.photo_follow_up }}
+          MAPILLARY_ACCESS_TOKEN: ${{ inputs.photo_limit != '0' && secrets.MAPILLARY_ACCESS_TOKEN || '' }}
+        run: |
+          export CHROMIUM_PATH
+          CHROMIUM_PATH=$(command -v google-chrome)
+          if [[ "$SECTOR" == *,* ]]; then
+            extra=()
+            if [[ "$FOLLOW_UP" == true ]]; then
+              test "$FRAMES" -gt 0
+              extra=(--follow-up data/prior --follow-up-revision "$(jq -er '.revision' data/prior/campaign.json)")
+            elif [[ -d data/prior ]]; then
+              if [[ "$FRAMES" == 0 ]]; then
+                mv data/prior data/regional
+                exit 0
+              fi
+              extra=(--checkpoint data/prior --checkpoint-revision "$(jq -er '.revision' data/prior/campaign.json)")
+            fi
+            python pipeline/regional_reconstruction_campaign.py --root data/integration \
+              --revision "$REVISION" --sectors "$SECTOR" --frames "$FRAMES" \
+              --model data/model --out data/regional "${extra[@]}"
+            jq -r '"## Regional reconstruction", (.results[] | [.sector,.status,.frames,.tracks,.stable,.accepted] | @tsv)' data/regional/campaign.json >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [[ -d data/evidence ]]; then
+            python pipeline/regional_reconstruction.py --evidence data/evidence/report.json \
+              --root data/integration --revision "$REVISION" --sector "$SECTOR" --frames "$FRAMES" \
+              --model data/model --out data/reconstruction
+            jq -r '"## Reconstruction review", .sector, (.decisions[] | [.kind,.id,.decision] | @tsv)' data/reconstruction/report.json >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python pipeline/regional_pilot.py \
+            --root data/integration --revision "$REVISION" --sector "$SECTOR" --frames "$FRAMES" \
+            --model data/model --out data/review
+          jq -r '"## Babylon inspection", .sector, (.scene|tostring), (.detections|tostring), (.frames[].comparison|tostring)' data/review/report.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.pilot_sector != 'all' && inputs.resume_run == '' && !contains(inputs.pilot_sector, ',')
+        with:
+          name: regional-babylon-inspection
+          path: |
+            data/review/report.json
+            data/review/*.png
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.resume_run != '' && !contains(inputs.resume_run, ',') && !contains(inputs.pilot_sector, ',')
+        with:
+          name: regional-reconstruction
+          path: data/reconstruction/
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.photo_limit != '0' && contains(inputs.pilot_sector, ',')
+        with:
+          name: regional-reconstruction-campaign
+          path: data/regional/
+          if-no-files-found: warn
+
+      - name: Reload accepted sector packages in Babylon and assemble the near map
+        if: github.event_name == 'workflow_dispatch' && contains(inputs.pilot_sector, ',') && !contains(inputs.resume_run, ',')
+        env:
+          SECTOR: ${{ inputs.pilot_sector }}
+          REVISION: ${{ inputs.pilot_revision }}
+        run: |
+          export CHROMIUM_PATH
+          CHROMIUM_PATH=$(command -v google-chrome)
+          campaign=$(jq -er '.revision' data/regional/campaign.json)
+          python pipeline/regional_reconstruction_delivery.py --root data/integration \
+            --revision "$REVISION" --sectors "$SECTOR" --campaign data/regional \
+            --campaign-revision "$campaign" --out data/map
+          jq -r '"## Near detail map", .revision, (.summary|tostring), (.results[] | [.sector,.status] | @tsv)' data/map/map.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && contains(inputs.pilot_sector, ',') && !contains(inputs.resume_run, ',')
+        with:
+          name: regional-near-map
+          path: data/map/
+          if-no-files-found: error
+
+      - name: Retain source wall metadata for reproducible offline diagnostics
+        if: always() && github.event_name == 'workflow_dispatch' && contains(inputs.pilot_sector, ',') && !contains(inputs.resume_run, ',') && hashFiles('data/regional/campaign.json') != ''
+        run: |
+          python - <<'PYTHON'
+          from pathlib import Path
+          from regional_campaign import atomic
+          from regional_world import digest, index_of, read, require
+          root = Path("data/integration")
+          manifest = read(root/"integration.json")
+          for row in read(Path("data/regional/campaign.json"))["results"]:
+              if not row.get("package"):
+                  continue
+              key = row["sector"]
+              index_of(key)
+              name = f"facades/{key}.json"
+              require(digest((root/name).read_bytes()) == manifest["files"][name], "Wrong wall input")
+              atomic(Path("data/diagnostics")/(key+".json"), read(root/name))
+          PYTHON
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'workflow_dispatch' && hashFiles('data/diagnostics/*.json') != ''
+        with:
+          name: regional-wall-replay-inputs
+          path: data/diagnostics/
+          if-no-files-found: error
+
+      - name: Prepare successful near maps for combined streaming
+        if: github.event_name == 'workflow_dispatch' && contains(inputs.resume_run, ',')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: ${{ inputs.resume_run }}
+          LIMIT: ${{ inputs.photo_limit }}
+        run: |
+          [[ "$LIMIT" == 0 && "$RUNS" =~ ^[0-9]+(,[0-9]+){1,11}$ ]] || exit 1
+          IFS=',' read -ra ids <<< "$RUNS"
+          for id in "${ids[@]}"; do
+            [[ "$(gh run view "$id" --json conclusion --jq .conclusion)" == success ]] || exit 1
+            gh run download "$id" --name regional-near-map --dir "data/maps/$id"
+          done
+      - name: Exercise the regional streaming budget, eviction, revisit and rollback
+        if: github.event_name == 'workflow_dispatch' && contains(inputs.pilot_sector, ',')
+        env:
+          SECTOR: ${{ inputs.pilot_sector }}
+          REVISION: ${{ inputs.pilot_revision }}
+        run: |
+          if [[ -d data/map ]]; then
+            mkdir data/maps
+            mv data/map data/maps/current
+          fi
+          export CHROMIUM_PATH
+          CHROMIUM_PATH=$(command -v google-chrome)
+          python pipeline/regional_reconstruction_stream.py --root data/integration --revision "$REVISION" \
+            --maps data/maps --sectors "$SECTOR" --out data/near
+          jq -r '"## Near stream", .sha256, (.visits[] | [.sector,.mounted,.bytes] | @tsv)' data/near/verification.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && contains(inputs.pilot_sector, ',')
+        with:
+          name: regional-near-stream
+          path: data/near/
+          if-no-files-found: error
+      - name: Export reviewed walls for campaigns inside the playable corridor
+        if: github.event_name == 'workflow_dispatch' && contains(inputs.pilot_sector, ',')
+        env:
+          REVISION: ${{ inputs.pilot_revision }}
+        run: |
+          sources=()
+          for folder in data/maps/*; do
+            jq -e --slurpfile world web/public/corredor/world.json \
+              '([.results[].sector] - [$world[0].tiles[].id]) == []' "$folder/map.json" || exit 0
+            sources+=(--source "$folder" "$(jq -er '.revision' "$folder/map.json")" data/integration/facades)
+          done
+          python pipeline/regional_playable.py --integration data/integration/integration.json \
+            --revision "$REVISION" --web web --out data/playable --optional "${sources[@]}"
+          if [[ -d data/playable ]]; then
+            cp data/playable/reviewed-pin.json web/src/corridor/
+            cp data/playable/reviewed.json.gz web/public/corredor/
+            node --test web/tools/test-regional-playable.mjs
+          fi
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && hashFiles('data/playable/reviewed-pin.json') != ''
+        with:
+          name: regional-playable-facades
+          path: data/playable/
           if-no-files-found: error

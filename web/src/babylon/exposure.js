@@ -3,8 +3,12 @@ import { mineralWash } from './mineral.js';
 import { CityMaterial } from './city-material.js';
 import { RawTexture, Texture, Constants } from '@babylonjs/core';
 import { contactField, stampContacts } from '../contact-field.mjs';
+import { stoneField } from './verdi-material.js';
 import { roadField } from '../road-field.mjs';
+import { kerbFinish, streetLight } from './street-surface.js';
+import { masonryField, weatheredMasonry } from './street-masonry.js';
 import { wallKinds } from './wall-bounce.js';
+import { blockSurface, blockWear } from './block-surface.js';
 
 // The surveyed sky field starts in the north. Contact and tire masks start
 // in the south. Leave both in their native orientation and flip V once.
@@ -38,11 +42,14 @@ export function exposure(scene, materials, pilot) {
     : texture(new Uint8Array(4), 1, 1, Constants.TEXTUREFORMAT_RGBA);
   const road = texture(mask.bytes, mask.width, mask.height, Constants.TEXTUREFORMAT_RG);
   // Walls never read the pavement contact mask. Reuse that sampler slot.
+  const base = pilot.stonePhoto ? stoneField(mineralWash(), pilot.stonePhoto) : mineralWash();
+  const granular = !!(pilot.aggregatePhoto && pilot.stonePhoto);
+  const size = granular ? 1024 : 256;
   const mineral = new RawTexture(
-    mineralWash(),
-    256,
-    256,
-    Constants.TEXTUREFORMAT_RG,
+    granular ? masonryField(base, pilot.aggregatePhoto, size) : base,
+    size,
+    size,
+    pilot.stonePhoto ? Constants.TEXTUREFORMAT_RGBA : Constants.TEXTUREFORMAT_RG,
     scene,
     true,
     false,
@@ -50,7 +57,9 @@ export function exposure(scene, materials, pilot) {
   );
   mineral.wrapU = mineral.wrapV = Texture.WRAP_ADDRESSMODE;
   mineral.gammaSpace = false;
+  pilot.aggregatePhoto = null;
   pilot.streetMask = null;
+  const block = pilot.riveraBlock ? blockSurface(scene, pilot) : null;
   for (const [kind, mat] of materials) {
     const wall = wallKinds.has(kind) || kind.startsWith('panel-');
     const traffic = kind === 'road' || kind === 'road_concrete';
@@ -60,8 +69,13 @@ export function exposure(scene, materials, pilot) {
         h,
         sky,
         road: wall ? mineral : road,
+        granular,
+        stone: !!pilot.stonePhoto && ['wall', 'plaster', 'boundary', 'plinth'].includes(kind),
         wall,
         traffic,
+        street: pilot.streetStudy,
+        district: pilot.districtStudy && !!city.horizonBytes,
+        block: traffic || kind === 'curb' || kind === 'sidewalk' ? block : null,
       });
   }
 }
@@ -75,15 +89,18 @@ class Exposure extends CityMaterial {
   }
   getSamplers(list) {
     list.push('skyAccess', 'roadContact');
+    if (this.field?.block) list.push('blockWearMap');
   }
   getActiveTextures(list) {
     list.push(this.field.sky, this.field.road);
+    if (this.field.block) list.push(this.field.block);
   }
   getUniforms() {
     return { ubo: [{ name: 'exposureGrid', size: 4, type: 'vec4' }] };
   }
   bindForSubMesh(buffer) {
     const { sky, road, w, h, wall, traffic } = this.field;
+    if (this.field.block) buffer.setTexture('blockWearMap', this.field.block);
     buffer.setTexture('skyAccess', sky);
     buffer.setTexture('roadContact', road);
     buffer.updateFloat4('exposureGrid', 1 / w, 1 / h, +wall, +traffic);
@@ -128,6 +145,7 @@ class Exposure extends CityMaterial {
     return {
       ...grain,
       CUSTOM_FRAGMENT_DEFINITIONS: `
+ ${this.field?.block ? 'var blockWearMapSampler: sampler; var blockWearMap: texture_2d<f32>;' : ''}
  var skyAccessSampler: sampler;
  var skyAccess: texture_2d<f32>;
  var roadContactSampler: sampler;
@@ -179,6 +197,21 @@ class Exposure extends CityMaterial {
  // from the normal map on diagonal facades. Elevation follows the DTM.
  let lateral: f32 =select(localMetres.y,localMetres.x,abs(geometricNormalW.z)>abs(geometricNormalW.x));
  let wash: vec2f =textureSample(roadContact,roadContactSampler,vec2f(lateral*.115,fragmentInputs.vPositionW.y*.104)).rg;
+ ${
+   this.field?.stone
+     ? `
+ // Street-level aggregate and a weathered coping. Blend in world space
+ // across adjacent faces, leaving upper storeys and all openings intact.
+ let gritUV: vec2f = vec2f(lateral*.26,fragmentInputs.vPositionW.y*1.4);
+ let chips: f32 =textureSample(roadContact,roadContactSampler,gritUV).b;
+ let skirting: f32 =1.-smoothstep(.57,.66,elevation);
+ let seam: f32 =1.-smoothstep(.012,.05,abs(elevation-.618));
+ let grain: f32 =clamp((chips-.43)*1.35,-.25,.32);
+ grime*=1.+faceWeight*(grain*(.44+.56*skirting)-.39*skirting-.32*seam);
+ `
+     : ''
+ }
+ ${this.field?.granular ? weatheredMasonry : ''}
  let damp: f32 =1.-smoothstep(.025,.22+wash.r*1.1,elevation);
  let dust: f32 =1.-smoothstep(.15,2.7,elevation);
  let drip: f32 =smoothstep(.51,.86,wash.g)*smoothstep(.35,.68,wash.r);
@@ -220,6 +253,66 @@ class Exposure extends CityMaterial {
  grime*=asphaltFilm;
  finalDiffuse*=mix(vec3f(.952,.979,1.012),vec3f(.83,.90,.98),deposit);
  #endif
+ `
+     : ''
+ }
+ ${this.field?.block ? blockWear : ''}
+ ${this.field?.street && this._material.name === 'curb' ? kerbFinish : ''}
+ ${
+   this.field?.block && this._material.name === 'curb'
+     ? `
+ // Short worn paint return in front of Ta-Ta, visible in the street survey.
+ let paintRun: f32 = (1.-smoothstep(1.1,1.6,abs(blockMetres.x-102.8))) * (1.-smoothstep(5.2,5.5,abs(blockMetres.y+17.)));
+ let paintLoss: f32 = smoothstep(.12,.53,grit);
+ let curbRed: vec3f = mix(vec3f(1.),vec3f(.86,.19,.15),paintRun*(.62+.38*paintLoss));
+ finalDiffuse *= curbRed;
+ #ifdef REFLECTION
+ finalIrradiance *= curbRed;
+ #endif
+ `
+     : ''
+ }
+ ${
+   this.field?.district
+     ? `
+ // Resolve the baked one-metre horizon in the direction the surface
+ // actually faces. The difference between the low and upper layers
+ // isolates nearby screens from tall obstacles across the street.
+ let escape: vec2f =geometricNormalW.xz*urbanGrid.xy*urbanGrid.z;
+ let opening: vec3f =textureSampleLevel(skyAccess,skyAccessSampler,urbanUV+escape*3.4,0.).rgb;
+ let enclosure: f32 =smoothstep(.07,.74,mix(cover,opening.r,.26))*(1.-smoothstep(6.,26.,elevation));
+ let ledge: f32 =max(0.,obstruction.r-opening.g)*(1.-smoothstep(.2,4.,elevation));
+ let diffuseAccess: f32 =1.-.20*enclosure-.21*ledge-.12*contact;
+ finalDiffuse*=diffuseAccess;
+ #ifdef REFLECTION
+ // Warm first-bounce tint in the indirect term only.
+ finalIrradiance*=vec3f(diffuseAccess)+vec3f(.135,.077,.027)*enclosure;
+ #endif
+ `
+     : ''
+ }
+ ${
+   this.field?.street && this.field?.district
+     ? `
+ ${streetLight}
+ // The near horizon limits the solid angle of indirect light. Sample
+ // both sides of the outward normal to give returns and sheltered
+ // entrances a softer, less uniform falloff than a single sky lookup.
+ ${
+   wall
+     ? `
+ let recessAxis: vec2f=vec2f(-geometricNormalW.z,geometricNormalW.x)*urbanGrid.xy;
+ let recessA: vec2f=textureSampleLevel(skyAccess,skyAccessSampler,urbanUV+escape*1.6+recessAxis*1.85,0.).rg;
+ let recessB: vec2f=textureSampleLevel(skyAccess,skyAccessSampler,urbanUV+escape*1.6-recessAxis*1.85,0.).rg;
+ let pocket: f32=smoothstep(.13,.86,mix(recessA.r+recessB.r,recessA.g+recessB.g,smoothstep(.3,6.,elevation))*.5)
+    *(1.-smoothstep(6.,21.,elevation))*localFade;
+ finalDiffuse*=1.-pocket*.19;
+ #ifdef REFLECTION
+ finalIrradiance*=mix(vec3f(1.),vec3f(.77,.72,.68),pocket);
+ #endif
+ `
+     : ''
+ }
  `
      : ''
  }

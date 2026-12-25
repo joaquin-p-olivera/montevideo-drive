@@ -1,3 +1,4 @@
+import { reviewedBuilding, streetTile } from './reviewed.mjs';
 import * as Geo from '../geometry/index.js';
 import { StreamManager } from '../world/streaming.mjs';
 import { tileAt, tileId, toRenderPosition } from '../world/grid.mjs';
@@ -34,7 +35,7 @@ function instanceProps(group) {
 // The corridor GLBs have a single untextured finish and indexed, tile-local
 // buildings. Retain the source nodes for collision tests and ownership, but
 // draw a single mesh. Future, differently styled GLBs keep their own meshes.
-function batchBuildings(layer) {
+function batchBuildings(layer, reviewed) {
   const { group } = layer,
     nodes = group.children;
   const material = nodes[0]?.material;
@@ -79,14 +80,27 @@ function batchBuildings(layer) {
   root.add(group, batch);
   layer.root = root;
   layer.batch = geometry;
+  const entries = reviewed?.tiles.get(layer.task.tile.id);
+  if (entries) {
+    layer.replacements = new Map();
+    for (const node of nodes) {
+      const detail = entries.get(nameOf(node));
+      if (!detail || !node.geometry.attributes.aInfo) continue;
+      const replacement = reviewedBuilding(node, detail, group.position);
+      layer.replacements.set(node, replacement);
+      root.add(replacement);
+      node.userData.reviewed = true;
+    }
+  }
 }
 
-function visibility(layer, task) {
+function visibility(layer, task, force = false) {
   if (task.layer !== 'buildings') return;
   const ids = task.ids;
   if (
-    layer.ids === ids ||
-    (ids && layer.ids && ids.length === layer.ids.length && ids.every((id, i) => id === layer.ids[i]))
+    !force &&
+    (layer.ids === ids ||
+      (ids && layer.ids && ids.length === layer.ids.length && ids.every((id, i) => id === layer.ids[i])))
   )
     return;
   layer.ids = ids;
@@ -97,7 +111,9 @@ function visibility(layer, task) {
   for (const node of layer.group.children) {
     node.visible = !filter || filter.has(nameOf(node));
     if (!g) continue;
-    if (node.visible) {
+    const replacement = layer.replacements?.get(node);
+    if (replacement) replacement.visible = node.visible;
+    else if (node.visible) {
       const src = node.geometry.index.array;
       for (let i = 0; i < src.length; i++) g.index.array[count++] = src[i] + offset;
     }
@@ -128,6 +144,8 @@ export function createStream({
   origin,
   ground,
   options = {},
+  reviewed,
+  streetFacades,
   onAttach,
   onDetach,
   ultra = false,
@@ -179,6 +197,18 @@ export function createStream({
     catalog,
     {
       async load(task, signal) {
+        if (task.layer === 'facades') {
+          try {
+            const entries = await streetTile(base, task, signal);
+            downloadedFiles++;
+            downloadedBytes += task.asset.bytes;
+            return { source: task, entries };
+          } catch (error) {
+            signal.throwIfAborted();
+            console.warn('Keeping original corridor geometry', task.tile.id, error);
+            return { source: task, fallback: true };
+          }
+        }
         const start = performance.now();
         const src = new URL(task.asset.path + (compressed ? '.gz' : ''), base);
         const bytes = await readLayer(src, compressed, signal);
@@ -213,7 +243,7 @@ export function createStream({
             if (task.layer === 'buildings') {
               await slot(task, signal);
               if (signal.aborted) return layer;
-              timed(task, 'batch', () => batchBuildings(layer));
+              timed(task, 'batch', () => batchBuildings(layer, reviewed));
             }
             await slot(task, signal);
           } catch (error) {
@@ -224,10 +254,36 @@ export function createStream({
         return layer;
       },
       attach(layer, task) {
+        if (task.layer === 'facades') {
+          if (layer.fallback) return;
+          const buildings = manager.loaded.get(task.tile.id + '/buildings')?.resource;
+          if (!buildings?.batch) return;
+          const root = new Geo.Assembly();
+          const additions = new Map();
+          for (const node of buildings.group.children) {
+            const entry = layer.entries.get(nameOf(node));
+            // A reviewed wall owns the whole clipped backing shell.
+            if (!entry || buildings.replacements?.has(node) || !node.geometry.attributes.aInfo) continue;
+            const mesh = reviewedBuilding(node, entry, buildings.group.position);
+            additions.set(node, mesh);
+            root.add(mesh);
+          }
+          layer.entries = null;
+          layer.root = root;
+          layer.additions = additions;
+          layer.buildings = buildings;
+          buildings.replacements ??= new Map();
+          for (const [node, mesh] of additions) buildings.replacements.set(node, mesh);
+          visibility(buildings, { layer: 'buildings', ids: buildings.ids }, true);
+          onMounted?.(root, task);
+          memory.retain(root);
+          scene.add(root);
+          return;
+        }
         const { group } = layer;
         if (!ultra) {
           timed(task, 'style', () => style(layer, task));
-          if (task.layer === 'buildings') timed(task, 'batch', () => batchBuildings(layer));
+          if (task.layer === 'buildings') timed(task, 'batch', () => batchBuildings(layer, reviewed));
         }
         visibility(layer, task);
         timed(task, 'ground', () => ground?.attach(group, task));
@@ -238,7 +294,17 @@ export function createStream({
         });
       },
       visibility,
-      dispose({ group, root, task, source }) {
+      dispose({ group, root, task, source, additions, buildings }) {
+        if (source.layer === 'facades') {
+          if (root) {
+            for (const node of additions.keys()) buildings.replacements.delete(node);
+            if (manager.loaded.has(source.tile.id + '/buildings')) {
+              visibility(buildings, { layer: 'buildings', ids: buildings.ids }, true);
+            }
+            memory.release(memory.retain(root));
+          }
+          return;
+        }
         timed(source, 'dispose', () => {
           try {
             if (task) {
@@ -252,7 +318,12 @@ export function createStream({
         });
       },
     },
-    { radius: 145, ...options }
+    {
+      radius: 145,
+      ...options,
+      facades: streetFacades,
+      maxBytes: (options.maxBytes ?? 32 * 1024 ** 2) - (reviewed?.bytes ?? 0),
+    }
   );
   const prefetch = new CorridorPrefetch(manager, ultra);
 
@@ -275,6 +346,20 @@ export function createStream({
       const drive = driveReady(id);
       return {
         ...state,
+        ...(streetFacades && {
+          streetBuildings: [...manager.loaded.values()].flatMap(({ resource }) =>
+            [...(resource.additions?.keys() ?? [])].map(nameOf)
+          ),
+          streetFallbacks: [...manager.loaded.values()].filter(({ resource }) => resource.fallback).length,
+        }),
+        ...(reviewed && {
+          reviewedBytes: reviewed.bytes,
+          reviewedBuildings: [...manager.loaded.values()].flatMap(({ resource }) =>
+            [...(resource.replacements?.entries() ?? [])]
+              .filter(([node, mesh]) => node.userData.reviewed && mesh.visible)
+              .map(([node]) => nameOf(node))
+          ),
+        }),
         groundReady: groundReady(id),
         driveReady: drive,
         ready: drive && manager.loaded.has(id + '/props'),

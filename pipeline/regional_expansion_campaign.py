@@ -1,0 +1,223 @@
+"""Plan and execute a resumable, single-revision territorial expansion."""
+import argparse
+from dataclasses import dataclass
+import logging
+import shutil
+import os
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+
+import lidar_catalog as lidar
+import regional_archive as archive
+from regional_campaign import atomic
+from regional_campaign_delivery import certify, inventory
+from regional_campaign_history import resume
+from regional_campaign_plan import members, next_build, prepare
+from regional_campaign_repair import assess, replace, replan
+import regional_expansion as expansion
+import regional_neighborhood_map as neighborhoods
+import regional_territory_sources as sources
+from regional_world import digest, encoded, read, require
+
+
+@dataclass(frozen=True)
+class Seed:
+    world: Path
+    revision: str
+    index: Path
+    observations: Path
+    reuse: Path | None = None
+
+    def validate(self):
+        archive.verify_world(self.world, self.revision)
+        catalog, index = read(self.world/"world.json"), read(self.index)
+        expansion.validate_inputs(catalog, index, read(self.observations), self.revision)
+        return catalog, index
+
+
+def check_seal(document, kind):
+    require(document["kind"] == kind and document["schemaVersion"] == 1 and document["revision"] ==
+            digest(encoded({k: v for k, v in document.items() if k != "revision"})), f"Invalid {kind}")
+
+
+def verify_history(plan, receipt):
+    check_seal(plan, "regional-campaign-plan")
+    check_seal(receipt, "regional-campaign-certificate")
+    groups, history = plan["groups"], receipt["history"]
+    require(receipt["planRevision"] == plan["revision"] and 0 < len(history) <= len(groups)
+            and receipt["complete"] == (len(history) == len(groups)), "Mismatched campaign history")
+    parent = plan["request"]["baseline"]
+    for group, record in zip(groups, history):
+        proof = record["verification"]
+        require(record["added"] == members(group) and proof["passed"] is True
+                and record["previous"] == proof["previousRevision"] == parent
+                and proof["currentRevision"] == record["worldRevision"]
+                and proof["newTiles"] == len(record["added"]), "Broken campaign chain")
+        parent = record["worldRevision"]
+    require(parent == receipt["worldRevision"], "Uncertified world revision")
+
+
+def restore(bundle, destination, expected):
+    plan, receipt = read(bundle/"plan.json"), read(bundle/"certificate.json")
+    verify_history(plan, receipt)
+    require(receipt["revision"] == expected and inventory(bundle) == receipt["files"],
+            "Incorrect or damaged campaign bundle")
+    revision = receipt["worldRevision"]
+    archive.restore(bundle/"world.zip", destination, revision)
+    seed = Seed(destination, revision, bundle/"index/index.json", bundle/"observations.json", bundle/"incremental")
+    world, index = seed.validate()
+    for product in ("territory.json", "preview/facades.json", "incremental/snapshot.json", "camera-queue.json"):
+        layer = read(bundle/product)
+        require(layer["worldRevision"] == revision and layer["indexRevision"] == index["revision"],
+                f"Mixed campaign versions in {product}")
+    expected_ids = {sid for entry in receipt["history"] for sid in entry["added"]}
+    for name in ("pe", "ge"):
+        handoff = read(bundle/(name+".json"))
+        require(handoff["worldRevision"] == revision and {t["id"] for t in handoff["tiles"]} == expected_ids,
+                "Mismatched handoff")
+    require(len(world["tiles"]) == receipt["history"][-1]["verification"]["totalTiles"], "Wrong coverage")
+    return seed, plan, receipt
+
+
+def reconstruct(seed, work, build, roofer, diagnostics):
+    atomic(diagnostics/"build.json", build)
+    with tempfile.TemporaryDirectory(dir=work) as folder:
+        scratchpad = Path(folder)
+        try:
+            expansion.build(SimpleNamespace(out=scratchpad, world=seed.world, roofer=roofer), build)
+        finally:
+            for name in ("result.json", "cross-batch-audit.json"):
+                path = scratchpad/"state"/name
+                if path.exists():
+                    atomic(diagnostics/name, read(path))
+        (scratchpad/"city").rename(work/"city")
+        atomic(work/"state/result.json", read(scratchpad/"state/result.json"))
+
+
+def execute(seed, plan, history, root, catalog, roofer, token, max_batches, *,
+            repair_limit=2, certificate=None, surveys=None):
+    """Retry only verified boundary conflicts. Never advance a failed checkpoint."""
+    root.mkdir(parents=True, exist_ok=True)
+    start = len(history)
+    require(start < len(plan["groups"]), "Campaign already complete")
+    latest = None
+    repairs = 0
+    while len(history) < len(plan["groups"]) and (not max_batches or len(history)-start < max_batches):
+        number = len(history)
+        label = f"batch-{number+1:03d}"
+        destination = root/label
+        require(not destination.exists(), "Choose a fresh output or resume a certified batch")
+        with tempfile.TemporaryDirectory(dir=root) as scratch:
+            work = Path(scratch)
+            if latest:
+                seed, _, _ = restore(latest, work/"parent", receipt["revision"])
+            logging.info("Building %s from %s", label, seed.revision)
+            world, index = seed.validate()
+            diagnostics = root/"diagnostics"/label
+            while True:
+                build = next_build(plan, number, world, catalog)
+                try:
+                    reconstruct(seed, work, build, roofer, diagnostics)
+                    break
+                except ValueError:
+                    if repairs >= repair_limit or not (diagnostics/"cross-batch-audit.json").is_file():
+                        raise
+                    failure = assess(diagnostics, plan, number, seed.revision, world)
+                    data = sources.load(sources.SOURCE)
+                    districts = neighborhoods.Geography(read(neighborhoods.REFERENCE))
+                    revised = replace(plan, history, certificate, index, data, districts, catalog, surveys, *failure)
+                    repairs += 1
+                    attempt = root/"diagnostics"/f"{label}-retry-{repairs}"
+                    diagnostics.rename(attempt)
+                    atomic(attempt/"original.json", plan)
+                    atomic(attempt/"replacement.json", revised)
+                    logging.warning("Replanned %s after verified conflict: %s", label, revised["repairs"][-1])
+                    plan = revised
+            receipt = certify(seed, work, build, plan, history, token)
+            verify_history(plan, receipt)
+            (work/"delivery").rename(destination)
+        history = receipt["history"]
+        certificate = receipt["revision"]
+        atomic(root/"plan.json", plan)
+        atomic(root/"latest.json", dict(directory=label, certificate=receipt["revision"],
+                                        worldRevision=receipt["worldRevision"], complete=receipt["complete"]))
+        # Only retire this invocation's previous bundle after the successor is durable.
+        if latest:
+            shutil.rmtree(latest)
+        latest = destination
+        logging.info("Certified %s. Checkpoint %s", label, receipt["revision"])
+    return receipt
+
+
+def run(args):
+    root = args.out.resolve()
+    root.mkdir(parents=True)
+    require(0 <= args.photo_limit <= 100 and args.max_batches >= 0, "Invalid campaign budgets")
+    token = os.environ.pop("MAPILLARY_ACCESS_TOKEN", None)
+    data = sources.load(sources.SOURCE)
+    districts = neighborhoods.Geography(read(neighborhoods.REFERENCE))
+    catalog = lidar.read_catalog(args.catalog) if args.catalog else lidar.fetch_catalog()
+    history = []
+    with tempfile.TemporaryDirectory(dir=root) as tmp:
+        if args.history:
+            require(args.checkpoint and not args.resume and not args.repair, "History requires a new extension")
+        if args.checkpoint:
+            seed, prior, receipt = restore(args.checkpoint, Path(tmp)/"parent", args.certificate)
+        else:
+            require(args.world and args.index and args.observations and args.revision and not args.certificate,
+                    "Supply a certified seed or checkpoint")
+            seed = Seed(args.world.resolve(), args.revision, args.index, args.observations)
+        if args.resume or args.repair:
+            require(args.checkpoint and not args.revision and not (args.resume and args.survey),
+                    "Resume and repair require a pinned checkpoint")
+            plan = prior
+            history = receipt["history"]
+            require(plan["boundaryRevision"] == data["revision"] and plan["neighborhoodRevision"] == districts.revision,
+                    "Territorial sources changed")
+            expansion.check_catalog(data, catalog, plan["selected"])
+            if args.repair:
+                plan = replan(args.repair, prior, receipt, read(seed.world/"world.json"), read(seed.index),
+                              data, districts, catalog, args.survey)
+                logging.info("Replanned remaining sectors %s", plan["repairs"][-1])
+        else:
+            if args.checkpoint:
+                require(receipt["complete"], "Finish the existing campaign before starting another")
+                seed = resume(seed, args.history, args.certificate, Path(tmp))
+            _, index = seed.validate()
+            request = dict(baseline=seed.revision, neighborhood=args.neighborhood, bounds=args.bounds,
+                           count=args.count, batchSize=args.batch_size, photoLimit=args.photo_limit)
+            plan = prepare(request, index, data, districts, catalog, args.survey)
+        atomic(root/"plan.json", plan)
+        logging.info("Selected %d sectors across %d batches", len(plan["selected"]), len(plan["groups"]))
+        if not args.plan_only:
+            require(not plan["request"]["photoLimit"] or token, "Missing camera access. Use zero for estimates only.")
+            return execute(seed, plan, history, root, catalog, args.roofer, token, args.max_batches,
+                           repair_limit=args.repair_limit, certificate=args.certificate, surveys=args.survey)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("world", "index", "observations", "checkpoint", "out", "catalog", "history"):
+        parser.add_argument("--"+name, type=Path, required=name == "out")
+    parser.add_argument("--certificate")
+    parser.add_argument("--revision")
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--neighborhood")
+    target.add_argument("--bounds", nargs=4, type=int)
+    target.add_argument("--resume", action="store_true")
+    target.add_argument("--repair", type=Path, help="Failed campaign diagnostics for a verified checkpoint")
+    parser.add_argument("--count", type=int, default=4)
+    parser.add_argument("--batch-size", type=int, default=12)
+    parser.add_argument("--repair-limit", type=int, choices=range(6), default=2)
+    parser.add_argument("--max-batches", type=int, default=0)
+    parser.add_argument("--photo-limit", type=int, default=4)
+    parser.add_argument("--survey", type=Path, action="append")
+    parser.add_argument("--roofer", default="roofer")
+    parser.add_argument("--plan-only", action="store_true")
+    logging.basicConfig(level=logging.INFO)
+    run(parser.parse_args())
+
+
+if __name__ == "__main__":
+    main()

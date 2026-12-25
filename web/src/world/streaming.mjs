@@ -122,6 +122,8 @@ export function planSelection(
     velocity = [0, 0],
     lookAheadSeconds = 3,
     maxLookAheadMeters = 192,
+    near = null,
+    facades = null,
   } = {}
 ) {
   require(Number.isFinite(radius) &&
@@ -192,6 +194,25 @@ export function planSelection(
     bytes = total;
     active.push(t.id);
     for (const [key, task] of next) tasks.set(key, task);
+  }
+  // Keep base coverage and crossing dependencies ahead of optional detail.
+  const detail = active.includes(owner) && near?.get(owner);
+  if (detail && bytes + detail.bytes <= maxBytes) {
+    const key = keyOf(owner, 'near');
+    tasks.set(key, { key, tile: tiles.get(owner), layer: 'near', asset: detail, ids: null });
+    bytes += detail.bytes;
+  }
+  // Reserve optional facades only after all admitted base layers and dependencies.
+  if (facades) {
+    for (const id of active) {
+      const asset = facades.get(id);
+      if (!asset) continue;
+      require(Number.isSafeInteger(asset.bytes) && asset.bytes > 0, 'Invalid facade budget');
+      if (bytes + asset.bytes > maxBytes) continue;
+      const key = keyOf(id, 'facades');
+      tasks.set(key, { key, tile: tiles.get(id), layer: 'facades', asset, ids: null });
+      bytes += asset.bytes;
+    }
   }
   return {
     owner,
@@ -275,6 +296,7 @@ export class StreamManager {
     for (const [key, task] of this.selection.tasks) {
       if (this.pending.size >= this.options.maxConcurrent) break;
       if (this.loaded.has(key) || this.pending.has(key) || this.errors.has(key)) continue;
+      if (task.layer === 'facades' && !this.loaded.has(keyOf(task.tile.id, 'buildings'))) continue;
       if (reserved + task.asset.bytes > this.options.maxBytes) continue;
       reserved += task.asset.bytes;
       const controller = new AbortController();

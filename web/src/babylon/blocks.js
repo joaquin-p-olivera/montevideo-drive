@@ -26,7 +26,7 @@ export function vehicleRotation(out, roll, heading, pitch) {
 
 // The surveyed geometry uses column-major right handed transforms.
 // A single copy of each crown, trunk and floor is shared across all its sites.
-export function templates(scene, instances, texture) {
+export function templates(scene, instances, texture, study = false) {
   const groups = [];
   for (const source of instances) {
     const tree = source.name.startsWith('tree-'),
@@ -60,7 +60,12 @@ export function templates(scene, instances, texture) {
       mat.alphaCutOff = 0.36;
     }
     if (glass) {
-      mat.alpha = 0.52;
+      mat.alpha = study ? 0.64 : 0.52;
+      if (study) {
+        mat.roughness = 0.137;
+        mat.metallic = 0.32;
+        mat.environmentIntensity = 1.64;
+      }
       mat.needDepthPrePass = true;
     }
     mesh.receiveShadows = true;
@@ -127,7 +132,8 @@ export function rig(scene, pilot, texture) {
         ...templates(
           scene,
           instances.filter((m) => !m.name.startsWith('tree-')),
-          texture
+          texture,
+          pilot.riveraTrial
         ),
         ...grove(scene, pilot, texture),
       ]

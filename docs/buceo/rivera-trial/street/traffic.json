@@ -1,0 +1,434 @@
+[
+  {
+    "name": "rivera",
+    "motion": false,
+    "before": 5978034,
+    "after": 5975226,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 0
+    },
+    "meanRGB": 0.7295413773148148
+  },
+  {
+    "name": "verdi",
+    "motion": false,
+    "before": 4261365,
+    "after": 4077165,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 1
+    },
+    "meanRGB": 0.9005383551954732
+  },
+  {
+    "name": "pereyra",
+    "motion": false,
+    "before": 3247995,
+    "after": 2882979,
+    "nearbyBodies": {
+      "suv": 1,
+      "hatch": 1
+    },
+    "meanRGB": 0.5531573109567901
+  },
+  {
+    "name": "return",
+    "motion": false,
+    "before": 4340094,
+    "after": 4335414,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 0
+    },
+    "meanRGB": 0.7330986368312757
+  },
+  {
+    "name": "fleet",
+    "motion": false,
+    "before": 2665692,
+    "after": 2661948,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 0
+    },
+    "meanRGB": 0.6082793209876544
+  },
+  {
+    "name": "rivera00",
+    "motion": true,
+    "before": 4491615,
+    "after": 4489743,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 0
+    },
+    "meanRGB": 0.9029271556712963
+  },
+  {
+    "name": "rivera01",
+    "motion": true,
+    "before": 4392615,
+    "after": 4390743,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 0
+    },
+    "meanRGB": 0.8585210503472223
+  },
+  {
+    "name": "rivera02",
+    "motion": true,
+    "before": 4356351,
+    "after": 4353543,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 0
+    },
+    "meanRGB": 0.7944892939814815
+  },
+  {
+    "name": "rivera03",
+    "motion": true,
+    "before": 4154778,
+    "after": 4151970,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 0
+    },
+    "meanRGB": 0.6915943287037037
+  },
+  {
+    "name": "rivera04",
+    "motion": true,
+    "before": 5978034,
+    "after": 5975226,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 0
+    },
+    "meanRGB": 0.8908890335648147
+  },
+  {
+    "name": "rivera05",
+    "motion": true,
+    "before": 5937681,
+    "after": 5934873,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 0
+    },
+    "meanRGB": 0.8767165798611111
+  },
+  {
+    "name": "rivera06",
+    "motion": true,
+    "before": 5720787,
+    "after": 5717979,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 0
+    },
+    "meanRGB": 0.9477687355324074
+  },
+  {
+    "name": "rivera07",
+    "motion": true,
+    "before": 6123960,
+    "after": 5849928,
+    "nearbyBodies": {
+      "suv": 1,
+      "hatch": 0
+    },
+    "meanRGB": 0.9058250144675926
+  },
+  {
+    "name": "rivera08",
+    "motion": true,
+    "before": 6160485,
+    "after": 5886453,
+    "nearbyBodies": {
+      "suv": 1,
+      "hatch": 0
+    },
+    "meanRGB": 0.7488161892361112
+  },
+  {
+    "name": "rivera09",
+    "motion": true,
+    "before": 6226941,
+    "after": 5952909,
+    "nearbyBodies": {
+      "suv": 1,
+      "hatch": 0
+    },
+    "meanRGB": 0.7346762876157408
+  },
+  {
+    "name": "rivera10",
+    "motion": true,
+    "before": 6172998,
+    "after": 5898966,
+    "nearbyBodies": {
+      "suv": 1,
+      "hatch": 0
+    },
+    "meanRGB": 0.6749670862268519
+  },
+  {
+    "name": "rivera11",
+    "motion": true,
+    "before": 6180420,
+    "after": 5906388,
+    "nearbyBodies": {
+      "suv": 1,
+      "hatch": 0
+    },
+    "meanRGB": 0.7263284866898149,
+    "crop": [
+      0,
+      368,
+      480,
+      720
+    ],
+    "cropMeanRGB": 1.1721058238636364
+  },
+  {
+    "name": "verdi00",
+    "motion": true,
+    "before": 4393887,
+    "after": 4208751,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 1
+    },
+    "meanRGB": 0.8992071759259259
+  },
+  {
+    "name": "verdi01",
+    "motion": true,
+    "before": 4342593,
+    "after": 4158393,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 1
+    },
+    "meanRGB": 0.9836295572916667
+  },
+  {
+    "name": "verdi02",
+    "motion": true,
+    "before": 4307952,
+    "after": 4123752,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 1
+    },
+    "meanRGB": 0.940341796875
+  },
+  {
+    "name": "verdi03",
+    "motion": true,
+    "before": 4311411,
+    "after": 4127211,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 1
+    },
+    "meanRGB": 0.9876595052083333
+  },
+  {
+    "name": "verdi04",
+    "motion": true,
+    "before": 4261365,
+    "after": 4077165,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 1
+    },
+    "meanRGB": 1.0296220341435185
+  },
+  {
+    "name": "verdi05",
+    "motion": true,
+    "before": 4007031,
+    "after": 4003287,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 0
+    },
+    "meanRGB": 1.113386501736111
+  },
+  {
+    "name": "verdi06",
+    "motion": true,
+    "before": 4051095,
+    "after": 4047351,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 0
+    },
+    "meanRGB": 1.1566120515046296
+  },
+  {
+    "name": "verdi07",
+    "motion": true,
+    "before": 4107036,
+    "after": 4102356,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 0
+    },
+    "meanRGB": 1.1513505497685186
+  },
+  {
+    "name": "verdi08",
+    "motion": true,
+    "before": 4097304,
+    "after": 4092624,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 0
+    },
+    "meanRGB": 1.1594552951388888
+  },
+  {
+    "name": "pereyra00",
+    "motion": true,
+    "before": 3240606,
+    "after": 2875590,
+    "nearbyBodies": {
+      "suv": 1,
+      "hatch": 1
+    },
+    "meanRGB": 0.5458195891203703
+  },
+  {
+    "name": "pereyra01",
+    "motion": true,
+    "before": 3254910,
+    "after": 2889894,
+    "nearbyBodies": {
+      "suv": 1,
+      "hatch": 1
+    },
+    "meanRGB": 0.5755725549768518
+  },
+  {
+    "name": "pereyra02",
+    "motion": true,
+    "before": 3260802,
+    "after": 2895786,
+    "nearbyBodies": {
+      "suv": 1,
+      "hatch": 1
+    },
+    "meanRGB": 0.6292484085648148
+  },
+  {
+    "name": "pereyra03",
+    "motion": true,
+    "before": 3247995,
+    "after": 2882979,
+    "nearbyBodies": {
+      "suv": 1,
+      "hatch": 1
+    },
+    "meanRGB": 0.7507190393518518,
+    "crop": [
+      0,
+      368,
+      480,
+      720
+    ],
+    "cropMeanRGB": 1.7193221275252526
+  },
+  {
+    "name": "pereyra04",
+    "motion": true,
+    "before": 3247995,
+    "after": 2882979,
+    "nearbyBodies": {
+      "suv": 1,
+      "hatch": 1
+    },
+    "meanRGB": 0.6768735532407407
+  },
+  {
+    "name": "pereyra05",
+    "motion": true,
+    "before": 2996547,
+    "after": 2812347,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 1
+    },
+    "meanRGB": 0.49506474247685184
+  },
+  {
+    "name": "pereyra06",
+    "motion": true,
+    "before": 3024225,
+    "after": 2840025,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 1
+    },
+    "meanRGB": 0.4723394097222222
+  },
+  {
+    "name": "pereyra07",
+    "motion": true,
+    "before": 3083466,
+    "after": 2898330,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 1
+    },
+    "meanRGB": 0.5076956741898149
+  },
+  {
+    "name": "pereyra08",
+    "motion": true,
+    "before": 3111540,
+    "after": 2926404,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 1
+    },
+    "meanRGB": 0.4785398582175926
+  },
+  {
+    "name": "pereyra09",
+    "motion": true,
+    "before": 3218736,
+    "after": 3033600,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 1
+    },
+    "meanRGB": 0.5376587818287037
+  },
+  {
+    "name": "pereyra10",
+    "motion": true,
+    "before": 3252549,
+    "after": 3067413,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 1
+    },
+    "meanRGB": 0.6281929976851852
+  },
+  {
+    "name": "pereyra11",
+    "motion": true,
+    "before": 3001653,
+    "after": 2996037,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 0
+    },
+    "meanRGB": 0.6338328269675926
+  }
+]

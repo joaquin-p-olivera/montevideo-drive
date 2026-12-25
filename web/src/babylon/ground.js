@@ -1,3 +1,4 @@
+import { filmTexture } from './film.js';
 import { Texture } from '@babylonjs/core';
 import { pavementField, rainField } from './rain-field.js';
 
@@ -51,15 +52,17 @@ function packed(texture, data, linear = true) {
 // Offset to an intact strip in all three channels. The long cracks instead
 // come from the same large field used to wear the road paint.
 function repair(image) {
-  const tile = layer(1024);
-  const data = pixels(image, 1024),
+  const size = image.naturalWidth;
+  const scale = size / 1024;
+  const tile = layer(size);
+  const data = pixels(image, size),
     p = data.data;
-  for (let x = 30; x < 220; x++) {
-    const t = Math.min(1, Math.max(0, (94 - Math.abs(x - 125)) / 45));
+  for (let x = 30 * scale; x < 220 * scale; x++) {
+    const t = Math.min(1, Math.max(0, (94 - Math.abs(x / scale - 125)) / 45));
     const mix = t * t * (3 - 2 * t);
-    for (let y = 0; y < 1024; y++) {
-      const i = (y * 1024 + x) * 4,
-        j = (((y + 174) % 1024) * 1024 + x + 348) * 4;
+    for (let y = 0; y < size; y++) {
+      const i = (y * size + x) * 4,
+        j = (((y + 174 * scale) % size) * size + x + 348 * scale) * 4;
       for (let c = 0; c < 3; c++) p[i + c] += (p[j + c] - p[i + c]) * mix;
     }
   }
@@ -67,18 +70,51 @@ function repair(image) {
   return tile.canvas;
 }
 
-async function roads(texture) {
+// Combine the repaired base with a finer copy. Match
+// aggregate highlights to the normal field and keep fitted UVs unchanged.
+export function aggregate(base, fine, linear) {
+  for (let i = 0; i < base.length; i += 4) {
+    if (linear) {
+      const x = (base[i] - 128 + 0.44 * (fine[i] - 128)) / 127;
+      const y = (base[i + 1] - 128 + 0.44 * (fine[i + 1] - 128)) / 127;
+      const z = Math.max(0.1, (base[i + 2] - 128) / 127);
+      const scale = 127 / Math.hypot(x, y, z);
+      base[i] = 128 + x * scale;
+      base[i + 1] = 128 + y * scale;
+      base[i + 2] = 128 + z * scale;
+    } else {
+      const detail = (fine[i + 1] - fine[(i + 9) % fine.length]) * 0.31;
+      for (let c = 0; c < 3; c++) base[i + c] += detail;
+    }
+  }
+}
+
+function roadScan(texture, image, linear, district) {
+  const scan = repair(image);
+  if (!district) return upload(texture, scan.getContext('2d'), 1, linear);
+  const ctx = layer(2048);
+  const base = pixels(scan, 2048);
+  const fine = pixels(scan, 2048, 2);
+  aggregate(base.data, fine.data, linear);
+  ctx.putImageData(base, 0, 0);
+  return upload(texture, ctx, 1, linear);
+}
+
+async function roads(texture, district, high, pooled) {
   const [asphalt, relief, roughness, cracks] = await Promise.all(
-    ['asphalt_02_diff_1k.jpg', 'asphalt_02_nor_1k.jpg', 'asphalt_02_rough_1k.jpg', 'fractures.png'].map(scan)
+    ['asphalt_02_diff_1k.jpg', 'asphalt_02_nor_1k.jpg', 'asphalt_02_rough_1k.jpg', 'fractures.png'].map(
+      (name) => scan(high ? filmTexture('./textures/' + name).slice('./textures/'.length) : name)
+    )
   );
   const { wet, dry, paint } = pavementField(
     fieldSize,
     pixels(repair(roughness), fieldSize, 4).data,
-    pixels(cracks, fieldSize).data
+    pixels(cracks, fieldSize).data,
+    pooled
   );
   const road_concrete = texture('./textures/gravel_concrete_diff_1k.jpg');
-  const road = upload(texture, repair(asphalt).getContext('2d'), 1, false);
-  const normal = upload(texture, repair(relief).getContext('2d'), 1, true);
+  const road = roadScan(texture, asphalt, false, district);
+  const normal = roadScan(texture, relief, true, district);
   return {
     road_concrete,
     road,
@@ -118,13 +154,25 @@ export function ageSidewalk(p, orm, field, size) {
     }
 }
 
-function sidewalk(texture, tiles, rough) {
-  const size = 1024;
+function sidewalk(texture, tiles, rough, stone, district) {
+  const size = district ? 2048 : 1024;
   const image = pixels(tiles, size, 3),
     orm = pixels(rough, size, 3);
   const mask = layer(256);
   mask.putImageData(new ImageData(rainField(256, 0.45), 256, 256), 0, 0);
   ageSidewalk(image.data, orm.data, pixels(mask.canvas, size).data, size);
+  if (stone) {
+    // Light aggregate remains visible through the worn cement. Avoid
+    // black joints turning the shaded pavement into a grid at distance.
+    const grain = pixels(stone, size, 2).data;
+    for (let i = 0; i < image.data.length; i += 4) {
+      const grey = 0.57 * image.data[i + 1] + 0.42 * grain[i];
+      image.data[i] = grey * 1.043;
+      image.data[i + 1] = grey * 1.012;
+      image.data[i + 2] = grey * 0.948;
+      orm.data[i] = 0.63 * orm.data[i] + 84;
+    }
+  }
   mask.canvas.width = 0;
   const color = layer(size),
     material = layer(size);
@@ -187,7 +235,15 @@ function coastalPaving(texture, source, path) {
   return upload(texture, color, 1, false);
 }
 
-export async function finishGround(mat, kind, texture) {
+export async function finishGround(
+  mat,
+  kind,
+  texture,
+  block = false,
+  district = false,
+  high = false,
+  pooled = false
+) {
   if (kind === 'promenade' || kind === 'beach-path') {
     const source = await scan('gravel_concrete_diff_1k.jpg');
     mat.albedoTexture = coastalPaving(texture, source, kind === 'beach-path');
@@ -204,13 +260,19 @@ export async function finishGround(mat, kind, texture) {
     const [tiles, rough] = await Promise.all(
       ['concrete_tiles_diff_1k.jpg', 'concrete_tiles_rough_1k.jpg'].map(scan)
     );
-    const maps = sidewalk(texture, tiles, rough);
+    const maps = sidewalk(
+      texture,
+      tiles,
+      rough,
+      block && (await scan(high ? 'film/concrete_pavement_diff_2k.jpg' : 'concrete_pavement_diff_1k.jpg')),
+      district
+    );
     mat.albedoTexture = maps.color;
     mat.metallicTexture = maps.orm;
     mat.useAmbientOcclusionFromMetallicTextureRed = true;
     mat.roughness = 0.82;
   } else {
-    if (!sets.has(texture)) sets.set(texture, roads(texture));
+    if (!sets.has(texture)) sets.set(texture, roads(texture, district, high, pooled));
     const maps = await sets.get(texture);
     mat.albedoTexture = maps[kind];
     if (kind === 'mark') {
@@ -224,4 +286,41 @@ export async function finishGround(mat, kind, texture) {
   mat.useRoughnessFromMetallicTextureAlpha = false;
   mat.useRoughnessFromMetallicTextureGreen = true;
   mat.useMetallnessFromMetallicTextureBlue = true;
+}
+
+// Reuse the registered brick and plaster scans, including the matching
+// normal UVs. Modulate the diffuse texture with vertical mineral runoff
+// and concrete pores once at load time, with no extra sampler per pixel.
+export function mineralWash(pixels, grit, size) {
+  const mean = new Float32Array(size);
+  let sum = 0;
+  for (let i = 0; i < size * size; i++) {
+    const v = grit[4 * i + 1];
+    sum += v;
+    mean[i % size] += v / size;
+  }
+  sum /= size * size;
+  for (let x = 0; x < size; x++) {
+    const streak = Math.min(0.16, Math.max(0, (sum - mean[x]) / 85));
+    for (let y = 0; y < size; y++) {
+      const j = 4 * (x + size * y);
+      const porous = (grit[j + 1] - sum) / 340;
+      const runoff = streak * (0.55 + 0.45 * Math.cos((2 * Math.PI * y) / size));
+      const tint = 0.967 + Math.min(0.13, Math.max(-0.2, porous)) - runoff;
+      for (let c = 0; c < 3; c++) pixels[j + c] *= tint - c * 0.065 * runoff;
+    }
+  }
+}
+
+export async function masonry(texture, source, district = false) {
+  const size = district ? 2048 : 1024;
+  const [finish, pores] = await Promise.all([
+    scan(source.replace(/^\.\/textures\//, '')),
+    scan('gravel_concrete_diff_1k.jpg'),
+  ]);
+  const color = pixels(finish, size);
+  mineralWash(color.data, pixels(pores, size, 2).data, size);
+  const ctx = layer(size);
+  ctx.putImageData(color, 0, 0);
+  return upload(texture, ctx, 1, false);
 }

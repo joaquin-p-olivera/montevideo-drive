@@ -36,6 +36,7 @@ export function clipRoadMirror(scene, mirror, accepts = null) {
 
 export function rainfall(scene, roads, center, down, texture, pilot) {
   const integral = pilot?.integral === true;
+  const studio = integral && pilot.riveraTrial;
   const mask = integral ? null : legacyMask(texture);
   // A single reduced-size planar pass supplements SSR when objects leave
   // the viewport. Fit a local plane at the sedan, not the entire city.
@@ -46,7 +47,7 @@ export function rainfall(scene, roads, center, down, texture, pilot) {
     true
   );
   mirror.mirrorPlane = Plane.FromPositionAndNormal(Vector3.FromArray(center), Vector3.FromArray(down));
-  mirror.level = integral ? 0.66 : pilot ? 0.84 : 0.92;
+  mirror.level = pilot?.film?.glass ? 1.26 : studio ? 1.68 : integral ? 0.66 : pilot ? 0.84 : 0.92;
   if (pilot) {
     pilot.mirror = mirror;
     if (integral) pilot.mirrorStats = clipRoadMirror(scene, mirror);
@@ -66,14 +67,18 @@ export function rainfall(scene, roads, center, down, texture, pilot) {
       if (integral) {
         const maps = mat.metadata.pavement;
         mat.metallicTexture = wet ? maps.wet : maps.dry;
-        mat.roughness = mat.metallic = 1;
-        mat.albedoColor.copyFromFloats(...s.tint).scaleInPlace(wet ? 0.83 : 1.07);
+        // Keep the scanned aggregate between pools, with a smoother film
+        // on the wet peak. Never brighten the dry road or the SSR-only path.
+        const film = studio && wet && planar;
+        mat.roughness = film ? 0.74 : 1;
+        mat.metallic = 1;
+        mat.albedoColor.copyFromFloats(...s.tint).scaleInPlace(film ? 0.74 : wet ? 0.83 : 1.07);
         // Counter the brown cast of the concrete scan in broad daylight.
         if (s.kind === 'road_concrete') {
           mat.albedoColor.g *= 1.13;
           mat.albedoColor.b *= 1.38;
         }
-        mat.bumpTexture.level = wet ? 0.18 : 0.65;
+        mat.bumpTexture.level = film ? (pilot.film?.glass ? 0.143 : 0.104) : wet ? 0.18 : 0.65;
         continue;
       }
       mat.metallicTexture = wet ? mask : null;

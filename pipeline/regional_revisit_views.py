@@ -212,7 +212,7 @@ def measure(root, tiles, buildings, sid, limit, token, prior, targets, excluded,
     walls, rows = survey.export_rows(ids, segments, observations, buildings, roads, scene[-1], prior)
     stats = {"tile": sid, "refined": refine, "inventory": len(images), "truncated": truncated,
              "excluded": len(excluded.intersection(images)), "pairedTargets": predicted,
-             "selected": len(keys), "analyzed": len(analyzed), "analyzedIds": sorted(analyzed),
+             "selected": len(keys), "selectedIds": sorted(map(str, keys)), "analyzed": len(analyzed), "analyzedIds": sorted(analyzed),
              "skipped": dict(skipped), "acceptedSegments": len(walls), "matchedBuildings": len(rows),
              "baselineSegments": len(prior), "newSegments": len(walls)-len(prior),
              "likelyStreet": sum(w["frontage"] == "likely-street" for w in walls),

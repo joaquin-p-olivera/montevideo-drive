@@ -100,6 +100,7 @@ export function streaming(scene, sources, shadow, mirror) {
     (m) => !skipReflection.has(m.name) && !m.name.startsWith('npc-lamp') && !m.name.startsWith('hub')
   );
   const shadowMap = shadow.getShadowMap();
+  const casterRadius = shadow.getLight?.().shadowFrustumSize > 63 ? 70 : 52;
   const dynamicCasters = shadowMap.renderList.slice();
   let activeTiles = 0,
     residentTiles = 0,
@@ -194,7 +195,7 @@ export function streaming(scene, sources, shadow, mirror) {
         continue;
       }
       if (
-        d2 < 52 ** 2
+        d2 < casterRadius ** 2
           ? !skipShadow.has(g.kind)
           : d2 < focus.span.reach ** 2 && (massing.has(g.kind) || g.kind.startsWith('panel-'))
       )

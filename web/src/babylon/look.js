@@ -13,6 +13,7 @@ const finishes = {
   wall: [0.85, 0, [1.8, 1.9, 2.1], 'concrete_pavement'],
   roof: [0.92, 0, [0.32, 0.33, 0.34]],
   curb: [0.76, 0, [0.9, 0.85, 0.82], 'concrete_pavement'],
+  'retail-paving': [0.89, 0, [0.72, 0.76, 0.79], 'concrete_pavement'],
   sidewalk: [0.66, 0, [1.32, 1.26, 1.2], 'concrete_tiles'],
   mark: [0.58, 0.02, [0.83, 0.83, 0.8]],
   road: [0.2, 0.33, [0.92, 0.96, 1], 'asphalt_02'],
@@ -35,6 +36,7 @@ const finishes = {
   'car-glass': [0.095, 0.49, [0.08, 0.135, 0.18]],
   'car-front': [0.19, 0.37],
   'car-rear': [0.21, 0.27],
+  'verdi-glass': [0.22, 0.29, [1.22, 1.25, 1.26]],
   'car-plate': [0.48, 0.12],
 };
 export function surface({ kind, map }) {

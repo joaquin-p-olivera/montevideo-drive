@@ -1,5 +1,8 @@
 # Regional expansion
 
+For connected multi-batch builds by neighborhood or grid bounds, see the
+[territorial expansion campaign](regional-expansion-campaign.md).
+
 Run **Montevideo territorial plan** in GitHub Actions. Pull requests and
 the default `plan` operation exercise the offline [territorial inventory](regional-territory.md).
 Choose `expand` to build and verify a separate world. The workflow has

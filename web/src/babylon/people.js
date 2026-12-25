@@ -1,0 +1,186 @@
+// Tailor emits a translation-only bind hierarchy in simulation coordinates.
+// Keep the static vehicle loader strict and build the bind matrices once here.
+import {
+  Bone,
+  Quaternion,
+  BoundingInfo,
+  Matrix,
+  Mesh,
+  PBRMaterial,
+  Skeleton,
+  Vector3,
+  VertexData,
+} from '@babylonjs/core';
+import { assetBytes, glbAccessors } from './asset-streams.js';
+
+const rig = [
+  'hips',
+  'windbreaker',
+  'head',
+  'ponytail',
+  ...['left', 'right'].flatMap((side) =>
+    ['thigh', 'calf', 'shoe', 'sleeve', 'forearm'].map((part) => side + '-' + part)
+  ),
+];
+
+export function decodeSkin(buffer) {
+  const { json, read } = glbAccessors(buffer);
+  const joints = json.skins[0].joints;
+  if (joints.length !== rig.length) throw Error('Unexpected Buceo skeleton');
+  const bones = joints.map((index, i) => {
+    const node = json.nodes[index];
+    const parent = joints.findIndex((k) => json.nodes[k].children?.includes(index));
+    if (
+      node.name !== rig[i] ||
+      parent >= i ||
+      (i && parent < 0) ||
+      node.rotation ||
+      node.matrix ||
+      node.scale ||
+      node.translation.length !== 3 ||
+      !node.translation.every(Number.isFinite)
+    )
+      throw Error('Invalid bind transform');
+    return { name: node.name, parent, offset: node.translation };
+  });
+  const p = json.meshes[0].primitives[0];
+  const data = new VertexData();
+  for (const [key, attr, width] of [
+    ['positions', 'POSITION', 3],
+    ['normals', 'NORMAL', 3],
+    ['colors', 'COLOR_0', 4],
+    ['matricesIndices', 'JOINTS_0', 4],
+    ['matricesWeights', 'WEIGHTS_0', 4],
+  ]) {
+    const stream = read(p.attributes[attr]);
+    if (
+      stream.itemSize !== width ||
+      (data.positions && stream.count * 3 !== data.positions.length) ||
+      !stream.array.every(Number.isFinite)
+    )
+      throw Error('Invalid skin stream ' + attr);
+    data[key] = attr === 'JOINTS_0' ? Float32Array.from(stream.array) : stream.array;
+  }
+  const w = data.matricesWeights;
+  if (data.matricesIndices.some((j) => j < 0 || !Number.isInteger(j) || j >= bones.length))
+    throw Error('Invalid joint index');
+  for (let i = 0; i < w.length; i += 4) {
+    if (w[i] < 0 || w[i + 1] < 0 || Math.abs(w[i] + w[i + 1] - 1) > 1e-5 || w[i + 2] || w[i + 3])
+      throw Error('Invalid bone weights');
+  }
+  data.indices = read(p.indices).array;
+  if (
+    !(data.indices instanceof Uint16Array) ||
+    data.indices.length % 3 ||
+    data.indices.some((i) => i * 3 >= data.positions.length)
+  )
+    throw Error('Invalid skin faces');
+  return { bones, data };
+}
+
+export async function loadPeople() {
+  const entries = await Promise.all(
+    ['runner', 'commuter', 'resident'].map(async (key) => [
+      key,
+      decodeSkin(await assetBytes('./models/buceo/' + key + '.glb.gz', true)),
+    ])
+  );
+  return Object.fromEntries(entries);
+}
+
+export function skinMesh(scene, model, name) {
+  const mesh = new Mesh(name, scene);
+  const skeleton = new Skeleton(name, name, scene);
+  for (const { name, parent, offset } of model.bones)
+    new Bone(name, skeleton, skeleton.bones[parent] ?? null, Matrix.Translation(...offset));
+  model.data.applyToMesh(mesh);
+  mesh.skeleton = skeleton;
+  mesh.numBoneInfluencers = 2;
+  const fabric = new PBRMaterial(name, scene);
+  fabric.metallic = 0;
+  fabric.roughness = 0.81;
+  fabric.backFaceCulling = false;
+  mesh.material = fabric;
+  mesh.receiveShadows = true;
+  mesh.setBoundingInfo(new BoundingInfo(new Vector3(-0.95, -0.2, -0.62), new Vector3(0.95, 2.05, 0.62)));
+  return mesh;
+}
+
+// Keep identity stable as the simulation repacks its visible actors. The
+// source foot matrices already contain the phase, stops and ground height.
+export function nearWalkers(scene, wardrobe) {
+  const slots = ['commuter', 'resident'].map((name) => {
+    const mesh = skinMesh(scene, wardrobe[name], 'Buceo ' + name);
+    mesh.setEnabled(false);
+    return { mesh, id: -1 };
+  });
+  const q = Quaternion.Identity();
+  const hips = new Vector3();
+  function pose(mesh, people, { i, id }, time) {
+    const scale = people.people[id].scale;
+    const torso = people.torso.instanceMatrix.array,
+      feet = people.feet.instanceMatrix.array;
+    const k = i * 16;
+    const yaw = Math.atan2(-torso[k + 2], torso[k]);
+    const floor = Math.min(feet[2 * k + 13], feet[2 * k + 29]) - 0.073 * scale;
+    mesh.position.set(torso[k + 12] + 116, floor - 15, torso[k + 14] + 188);
+    mesh.rotation.y = yaw;
+    mesh.scaling.setAll(scale);
+    const bones = mesh.skeleton.bones;
+    function rotate(index, x, y, z) {
+      Quaternion.FromEulerAnglesToRef(x, y, z, q);
+      bones[index].setRotationQuaternion(q);
+    }
+    const stride =
+      (feet[2 * k + 12] - feet[2 * k + 28]) * Math.cos(yaw) -
+      (feet[2 * k + 14] - feet[2 * k + 30]) * Math.sin(yaw);
+    const swing = stride / (0.566 * scale);
+    const breath = Math.sin(2.1 * time + id);
+    const height = 0.986 - 0.045 * swing * swing;
+    bones[0].setPosition(hips.set(0, height, 0));
+    rotate(1, 0, -0.09 * swing, -0.03 + 0.015 * breath);
+    rotate(2, 0, 0.09 * swing + 0.105 * Math.sin(0.82 * time + id), 0.03 - 0.01 * breath);
+    for (const side of [-1, 1]) {
+      const first = side === 1 ? 9 : 4;
+      const lift = (feet[2 * k + (side === 1 ? 13 : 29)] - floor) / scale - 0.073;
+      const forward = side * swing * 0.283;
+      const drop = height - 0.09 - lift;
+      const half = Math.acos(Math.min(1, Math.hypot(forward, drop) / 0.91));
+      const angle = Math.atan2(forward, drop) + half;
+      rotate(first, 0, 0, angle);
+      rotate(first + 1, 0, 0, -2 * half);
+      rotate(first + 2, 0, 0, 2 * half - angle);
+      rotate(first + 3, -side * 0.11, 0, -0.14 - side * 0.39 * swing + 0.018 * breath);
+      rotate(first + 4, 0, 0, 0.26 - side * 0.085 * swing);
+    }
+  }
+  return function select(candidates, people, time, level, replaced) {
+    // Choose by proximity first. Two people sharing an outfit preference
+    // must not leave one of the two available skeletons unused.
+    const radius = level === 2 ? 12 : 8;
+    const selected = [];
+    if (level > 0) {
+      for (const candidate of candidates) {
+        const retained = slots.some((slot) => slot.id === candidate.id);
+        if (candidate.d > (radius + (retained ? 2 : 0)) ** 2) continue;
+        selected.push(candidate);
+        if (selected.length === slots.length) break;
+      }
+    }
+    // Keep continuing walkers in the same clothes through distance swaps
+    // and instance repacking. Only new arrivals can take an empty slot.
+    for (const slot of slots) {
+      if (!selected.some((c) => c.id === slot.id)) slot.id = -1;
+    }
+    for (const target of selected) {
+      const preferred = slots[(target.id ^ (target.id >>> 3)) & 1];
+      const slot =
+        slots.find((s) => s.id === target.id) ?? (preferred.id < 0 ? preferred : slots.find((s) => s.id < 0));
+      slot.id = target.id;
+      pose(slot.mesh, people, target, time);
+      replaced.add(target.i);
+    }
+    for (const slot of slots) slot.mesh.setEnabled(slot.id >= 0);
+    return selected.length;
+  };
+}

@@ -1,3 +1,4 @@
+import { retailRoom } from './retail-room.js';
 import { paint } from './surface-data.js';
 import { displayBays } from '../rivera-lab/display.js';
 import { cellUV } from './facade-atlas.js';
@@ -30,7 +31,7 @@ const rubber = paint(0x1f2021);
 const alloy = paint(0xa9abad);
 const white = paint(0xffffff);
 
-export function shopRecesses(face, details) {
+export function shopRecesses(face, details, volume = false) {
   const openings = details.find((m) => m.userData.shopOpenings)?.userData.shopOpenings;
   if (!openings) return 0;
   const displays = displayBays(openings);
@@ -60,6 +61,55 @@ export function shopRecesses(face, details) {
         point(l + (r - l) * a, b + (t - b) * v, d, cell === undefined ? [a, v] : cellUV(cell, a, v));
       face(kind, color, at(0, 0), at(1, 0), at(1, 1), at(0, 1));
     }
+    if (volume && w > 0.65 && h > 1.6 && type !== 'frost') {
+      // Recess the glazing between folded steel returns. Entrances stay
+      // flush at the foot. Only fixed display windows receive a sill.
+      const display = type === 'grocery';
+      for (const x of [0.039, w - 0.039]) {
+        const edge = x < w / 2 ? x - 0.038 : x + 0.038;
+        const profile = [
+          [edge, 0.078],
+          [edge, 0.207],
+          [x, 0.207],
+          [x, 0.142],
+          [x - 0.016 * Math.sign(x - edge), 0.142],
+        ];
+        for (let j = 1; j < profile.length; j++) {
+          const [a, d] = profile[j - 1],
+            [b, f] = profile[j];
+          face(
+            'trim',
+            j === 2 ? alloy : rubber,
+            point(a, 0, d),
+            point(a, h, d),
+            point(b, h, f),
+            point(b, 0, f)
+          );
+        }
+      }
+      const header = h - 0.134;
+      rect('trim', rubber, 0.04, w - 0.04, header, h, 0.201);
+      rect('flashing', alloy, 0.04, w - 0.04, header + 0.019, header + 0.042, 0.205);
+      face(
+        'trim',
+        rubber,
+        point(0.04, header, 0.069),
+        point(0.04, header, 0.201),
+        point(w - 0.04, header, 0.201),
+        point(w - 0.04, header, 0.069)
+      );
+      if (display) {
+        face(
+          'trim',
+          alloy,
+          point(0, 0.092, 0.067),
+          point(w, 0.092, 0.067),
+          point(w, 0.063, 0.261),
+          point(0, 0.063, 0.261)
+        );
+        rect('trim', rubber, 0, w, 0, 0.063, 0.261);
+      }
+    }
     // Draw the backdrop just ahead of the original room proxy but behind
     // the measured signs, shelf rails, mullions and transparent outer pane.
     const parts = type === 'pharmacy' ? Math.max(2, Math.round((w + 0.14) / 1.4)) : 1;
@@ -70,6 +120,10 @@ export function shopRecesses(face, details) {
       if (type === 'express') cell = 3;
       if (type === 'frost') cell = 5;
       if (type === 'pharmacy') cell = k % 4 === 0 ? 7 : k % 4 === 1 ? 3 : 6;
+      if (o.recessed) {
+        retailRoom(face, point, rect, type, cell, w, h, i, volume);
+        continue;
+      }
       rect('shop-recess', white, (w * k) / parts, (w * (k + 1)) / parts, 0, h, 0.008, cell);
     }
     // Expose the frame depth between the shelf card and the outer glass,

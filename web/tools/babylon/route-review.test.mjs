@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { driveReview } from '../../src/babylon/route-review.js';
+import { compareRoutes, driveReview, reviewButton } from '../../src/babylon/route-review.js';
 
 function harness(t, cap) {
   const previous = { window: globalThis.window, document: globalThis.document };
@@ -61,4 +61,136 @@ test('Interruption rejects the sample and releases GPU queries', async (t) => {
     /Interrupted/
   );
   assert.deepEqual(capture, [true, false]);
+});
+
+test('paired Rivera reports preserve order and reject incomplete or mismatched runs', () => {
+  const snapshot = (riveraTrial) => ({
+    width: 1920,
+    height: 1080,
+    webgpu: true,
+    level: 2,
+    cars: 100,
+    people: 200,
+    cap: 30,
+    graphics: { riveraTrial, vehicle: 'gt', wet: true },
+  });
+  const report = (studio) => ({
+    route: 'rivera',
+    ticks: 520,
+    initial: snapshot(studio),
+    final: snapshot(studio),
+  });
+  const a = report(false),
+    b = report(true);
+  assert.deepEqual(compareRoutes(b, a), { version: 1, first: 'studio', baseline: a, studio: b });
+  assert.equal(compareRoutes(a, b).first, 'baseline');
+  assert.throws(() => compareRoutes(a, report(false)), /both visual profiles/);
+  assert.throws(() => compareRoutes(a, { ...b, ticks: 200 }), /Incomplete/);
+  b.final.graphics.wet = false;
+  assert.throws(() => compareRoutes(a, b), /wet/);
+  b.final = snapshot(true);
+  for (const key of ['width', 'height', 'webgpu', 'level', 'cars', 'people', 'cap']) {
+    assert.throws(() => compareRoutes(a, { ...b, final: { ...b.final, [key]: 0 } }), new RegExp(key));
+  }
+});
+
+test('one click runs two sessions and consumes the temporary report once', async (t) => {
+  const { sim, settings } = harness(t, 30);
+  const mock = (name, value) => {
+    const restore = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (restore) Object.defineProperty(globalThis, name, restore);
+      else delete globalThis[name];
+    });
+  };
+  let now = 0;
+  mock('requestAnimationFrame', (fn) => fn((now += 1000 / 30)));
+  const map = new Map();
+  mock('sessionStorage', {
+    setItem: (k, v) => map.set(k, v),
+    getItem: (k) => map.get(k),
+    removeItem: (k) => map.delete(k),
+  });
+  const page = {
+    href: 'https://example.org/play.html?test=1&route=rivera&pair=1',
+    replace(url) {
+      page.href = url.href;
+    },
+  };
+  mock('location', page);
+  mock('history', { replaceState: (_, unused, url) => page.replace(url) });
+  const elements = { start: { after() {} }, status: {}, loading: { style: {} }, download: { style: {} } };
+  globalThis.document.getElementById = (id) => elements[id];
+  settings.riveraTrial = false;
+  reviewButton(sim, settings);
+  await elements.start.onclick();
+  assert.equal(map.size, 1);
+  assert.match(page.href, /rivera=studio/);
+  assert.match(page.href, /resumePair=1/);
+  settings.riveraTrial = true;
+  reviewButton(sim, settings);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(map.size, 0);
+  assert.doesNotMatch(page.href, /resumePair/);
+  assert.equal(elements.download.download, 'rivera-comparacion.json');
+  const data = await (await fetch(elements.download.href)).json();
+  URL.revokeObjectURL(elements.download.href);
+  assert.equal(data.first, 'baseline');
+  assert.equal(data.studio.ticks, 520);
+  assert.equal(data.baseline.frameMs.count, 260);
+});
+
+test('the whole block requires both shop and lighting changes on the candidate only', () => {
+  const run = (enabled) => {
+    const snapshot = () => ({
+      graphics: { riveraBlock: enabled, frontage: enabled, riveraTrial: enabled, wet: false },
+    });
+    return { route: 'rivera', ticks: 520, initial: snapshot(), final: snapshot() };
+  };
+  const a = run(false),
+    b = run(true);
+  assert.equal(compareRoutes(a, b).studio, b);
+  assert.equal(compareRoutes(b, a).baseline, a);
+  b.final.graphics.frontage = false;
+  assert.throws(() => compareRoutes(a, b), /Incomplete block/);
+});
+
+test('district comparison keeps the entire prior block active in either order', () => {
+  const run = (districtStudy) => {
+    const snapshot = () => ({
+      districtReady: districtStudy,
+      graphics: { riveraBlock: true, riveraTrial: true, frontage: true, districtStudy },
+    });
+    return { route: 'rivera', ticks: 520, initial: snapshot(), final: snapshot() };
+  };
+  const prior = run(false),
+    candidate = run(true);
+  assert.equal(compareRoutes(prior, candidate).baseline, prior);
+  assert.equal(compareRoutes(candidate, prior).studio, candidate);
+  assert.throws(() => compareRoutes(candidate, candidate), /profiles/);
+  candidate.final.districtReady = false;
+  assert.throws(() => compareRoutes(prior, candidate), /assets/);
+  candidate.final.districtReady = true;
+  prior.final.graphics.frontage = false;
+  assert.throws(() => compareRoutes(prior, candidate), /profiles/);
+});
+
+test('street pair rejects missing District assets on either pass', () => {
+  const run = (streetStudy) => {
+    const snap = () => ({
+      districtReady: true,
+      graphics: { riveraBlock: true, riveraTrial: true, frontage: true, districtStudy: true, streetStudy },
+    });
+    return { route: 'rivera', ticks: 520, initial: snap(), final: snap() };
+  };
+  const a = run(false),
+    b = run(true);
+  assert.deepEqual(compareRoutes(b, a).profiles, ['district', 'street']);
+  assert.equal(compareRoutes(a, b).baseline, a);
+  a.final.districtReady = false;
+  assert.throws(() => compareRoutes(a, b), /assets/);
+  a.final.districtReady = true;
+  b.initial.graphics.districtStudy = false;
+  assert.throws(() => compareRoutes(b, a), /profiles/);
 });

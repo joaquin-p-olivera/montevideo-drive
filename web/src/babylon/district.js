@@ -2,8 +2,11 @@ import { approachPaint } from './pereyra-paint.js';
 import { pereyraIsland, approachDetails } from './pereyra-island.js';
 import { parkPaving, pereyraTiles } from './park-paving.js';
 import { installDisplay } from './facade-atlas.js';
+import { canopyAccess, surveyPavement } from './street-surface.js';
 import { streetMask } from './exposure.js';
 import { parcelColors } from './yards.js';
+import { verdiBand, stonePixels, verdiReturns } from './verdi-material.js';
+import { aggregatePixels } from './street-masonry.js';
 import { panelUV, shelterTint } from './survey-finish.js';
 import { promenade } from './promenade.js';
 import { loadCore } from './sectors.js';
@@ -12,7 +15,7 @@ import { vehicleShape } from './vehicles.js';
 import { coastalTerrain, coastBodies } from './terrain.js';
 import { beachAccess } from '../beach.js';
 import { buildParador, buildRamblaWall } from '../rambla.js';
-import { retail, shopLayers, towerBands } from './fronts.js';
+import { bedPaving, retail, retailPaving, shopLayers, towerBands } from './fronts.js';
 import { sedan } from './sedan.js';
 // CPU adapter for the current survey. No renderer is created here. Both
 // backends receive the same right-handed, metre-based triangle streams.
@@ -35,6 +38,7 @@ import { buildContainers, buildLamps, treeInstances, pruneTrees } from '../prop-
 import { buildingLayers, streetLayers } from './streetscape.js';
 import { distantCity } from './horizon.js';
 import { clouds } from './clouds.js';
+import { riveraSky } from './rivera-sky.js';
 import { faceUp } from '../street-projection.mjs';
 import { buildBalconies } from '../balcony-instances.js';
 import { preparePlates } from '../car-finishes.js';
@@ -194,6 +198,18 @@ function batcher(tiled = false, integral = false) {
   return { add, finish };
 }
 
+function districtPlane(city, ground) {
+  const { nx, ny, cell, sink } = city.grid;
+
+  return groundGrid(
+    (nx - 1) * cell,
+    (ny - 1) * cell,
+    nx,
+    ny,
+    (i) => ground.height[i] - (ground.flags[i] & 1 ? sink : 0) - 0.015
+  );
+}
+
 function cityLayers(city, ground, add, enhanced, pilot) {
   const a = pilot?.integral && !city.tiles ? approachPaint(city.arrays) : city.arrays;
   for (const kind of ['wall', 'roof', 'sidewalk', 'curb', 'road', 'road_concrete', 'mark']) {
@@ -260,7 +276,13 @@ function cityLayers(city, ground, add, enhanced, pilot) {
     }
     if (pilot?.integral && kind === 'sidewalk' && city.rambla?.walk) {
       for (const [name, part] of promenade(g, city.rambla, pilot.pathRange)) {
-        if (name === 'sidewalk') pereyraTiles(part, add);
+        if (name === 'sidewalk') {
+          if (pilot.frontage) {
+            const paving = retailPaving(part, add);
+            if (paving) bedPaving(city.plane, city.grid, paving);
+          }
+          pereyraTiles(part, add);
+        }
         add(name, part, id, white, null, 0, name === 'sidewalk' ? 1.85 : 0);
       }
       continue;
@@ -275,15 +297,7 @@ function cityLayers(city, ground, add, enhanced, pilot) {
       kind === 'sidewalk' ? 1.85 : 3
     );
   }
-  const { nx, ny, cell, sink } = city.grid;
-
-  const plane = groundGrid(
-    (nx - 1) * cell,
-    (ny - 1) * cell,
-    nx,
-    ny,
-    (i) => ground.height[i] - (ground.flags[i] & 1 ? sink : 0) - 0.015
-  );
+  const { plane } = city;
   if (pilot?.integral) return coastalTerrain(plane, ground, add, city.rambla?.edge);
   add(
     'ground',
@@ -297,7 +311,7 @@ function cityLayers(city, ground, add, enhanced, pilot) {
 }
 
 export function survey(parts, add, enhanced, pilot) {
-  if (enhanced) retail(parts, add);
+  if (enhanced) retail(parts, add, pilot?.riveraTrial, pilot?.frontage);
   let counter = 0;
   const tint = {};
   for (const mesh of parts) {
@@ -313,13 +327,18 @@ export function survey(parts, add, enhanced, pilot) {
     const tree = label === 'tree-crowns' || (enhanced && mat.alphaTest > 0 && !!map);
     if (label === 'Solano shop glazing') {
       if (pilot?.integral) pilot.shopOpenings = mesh.userData.shopOpenings;
-      if (enhanced) shopLayers(mesh.userData.shopOpenings, add);
+      if (enhanced) shopLayers(mesh.userData.shopOpenings, add, pilot?.riveraTrial);
       const windows = displayBays(mesh.userData.shopOpenings);
       const indices = [[], []];
-      for (const i of g.index.array) indices[+windows[i >> 2]].push(i);
+      // Keep the transparent exterior pane but omit the old opaque room
+      // proxy for openings with a physical interior.
+      for (const i of g.index.array) {
+        if (!mesh.userData.shopOpenings[i >> 2].recessed) indices[+windows[i >> 2]].push(i);
+      }
       const pane = g.clone();
       add('store', pane.setIndex(indices[0]), mesh.matrix, mat.color, null, 85);
-      add('display', pane.setIndex(indices[1]), mesh.matrix, white, displayAtlas().image, 85);
+      if (indices[1].length)
+        add('display', pane.setIndex(indices[1]), mesh.matrix, white, displayAtlas().image, 85);
       continue;
     }
     const category =
@@ -368,7 +387,12 @@ export function survey(parts, add, enhanced, pilot) {
       tint.b = rgb ? rgb.getZ(i) : base.b;
       const finish = g.attributes.finishData?.getX(i);
       if (panel) {
-        add(panelUV(panel, m, i, g.attributes.uv) ?? category, shelterTint(panel, m, i), m, tint);
+        add(
+          panelUV(panel, m, i, g.attributes.uv) ?? category,
+          shelterTint(panel, m, i, pilot.districtStudy),
+          m,
+          tint
+        );
         continue;
       }
       if (pilot?.integral && g.attributes.roomLight) {
@@ -453,6 +477,14 @@ async function car(add, ground, enhanced, pilot) {
   if (enhanced) sedan(model, add, m, !!pilot, shape);
   const atlas = {};
   preparePlates(atlas);
+  if (pilot?.riveraTrial && pilot.vehicle === 'gt') {
+    // Fit the two local plates to the concept bumpers, keeping their atlas UVs.
+    const plate = model.plate.attributes.position;
+    for (let i = 0; i < plate.count; i++) {
+      const rear = plate.getX(i) < 0;
+      plate.setXYZ(i, rear ? -1.888 : 2.168, plate.getY(i) - (rear ? 0.167 : 0.124), plate.getZ(i));
+    }
+  }
   const uv = model.plate.attributes.uv;
   for (let i = 0; i < uv.count; i++)
     uv.setXY(i, (0.018 + 0.964 * uv.getX(i)) / 8, (15.018 + 0.964 * uv.getY(i)) / 16);
@@ -475,7 +507,15 @@ export async function district(enhanced = false, pilot = null) {
   ]);
   const ground = new Ground(city);
   ground.roadAt = roadSampler(city.arrays);
-  const details = solanoDetails(city, ground);
+  const details = solanoDetails(
+    city,
+    ground,
+    undefined,
+    undefined,
+    pilot?.frontage,
+    pilot?.riveraBlock,
+    pilot?.streetStudy
+  );
   flattenSetbacks(city, ground);
   gradeVerge(details, ground);
   const integral = !!pilot?.integral;
@@ -493,11 +533,39 @@ export async function district(enhanced = false, pilot = null) {
     city.coastBodies = coastBodies(coast);
     pilot.palms = riveraPalms(details, ground, props.palms);
     const surveyed = await mappedFronts(city, ground, details, props, add);
-    pilot.facades = pilot.neighborhood(city, ground, details, add, Infinity, true);
+    pilot.facades = pilot.neighborhood(
+      city,
+      ground,
+      details,
+      add,
+      Infinity,
+      true,
+      pilot.streetStudy,
+      pilot.volume
+    );
     Object.assign(pilot.facades, surveyed);
+    if (pilot.districtStudy) {
+      pilot.facades.verdiBand = verdiBand(city, add);
+      pilot.facades.verdiReturns = verdiReturns(city, ground, add, pilot.facades.bocattiReturn);
+      pilot.stonePhoto = await stonePixels();
+      if (pilot.streetStudy) {
+        try {
+          pilot.aggregatePhoto = await aggregatePixels();
+        } catch (error) {
+          console.warn('Using the district render finish', error);
+          pilot.missingMasonry = true;
+        }
+      }
+    }
   } else if (pilot) pilot.facades = pilot.neighborhood(city, ground, details, add, 280);
   if (integral) await parcelColors(ground, pilot);
-  cityLayers(solanoWalk(city, ground), ground, add, enhanced, pilot);
+  cityLayers(
+    { ...solanoWalk(city, ground), plane: districtPlane(city, ground) },
+    ground,
+    add,
+    enhanced,
+    pilot
+  );
   if (integral) {
     parkPaving(ground, add);
     pereyraIsland(ground, add);
@@ -505,12 +573,8 @@ export async function district(enhanced = false, pilot = null) {
   }
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
-  const trees = treeInstances(
-    pruneTrees(props.trees, signals.items),
-    props.species,
-    { ...tree, terminal: true },
-    'summer'
-  );
+  const stands = pruneTrees(props.trees, signals.items);
+  const trees = treeInstances(stands, props.species, { ...tree, terminal: true }, 'summer');
   const buildings = integral ? buildingLayers(city, ground, details) : null;
   if (buildings) Object.assign(pilot.facades, buildings.stats);
   const context = enhanced
@@ -525,14 +589,25 @@ export async function district(enhanced = false, pilot = null) {
   const parts = [
     ...details,
     ...signals.meshes,
-    ...buildLamps(props.lamps, ground).meshes,
+    ...buildLamps(props.lamps, ground, pilot?.streetStudy).meshes,
     ...(streets?.parts ?? buildFurniture(props.furniture)),
     ...trees,
     ...context,
   ];
   if (pilot) {
     Object.assign(pilot, { city, ground, props, signals, instances: [] });
-    if (integral) pilot.streetMask = streetMask(city, ground, props, parts);
+    if (integral) {
+      pilot.streetMask = streetMask(city, ground, props, parts);
+      if (pilot.streetStudy) {
+        try {
+          canopyAccess(pilot.streetMask, city.size, stands);
+          await surveyPavement(pilot.streetMask);
+        } catch (error) {
+          console.warn('Using the district pavement mask', error);
+          pilot.missingPavement = true;
+        }
+      }
+    }
     if (integral) {
       pilot.instances.push(pilot.grass.mesh);
       if (city.hedgeSprays) pilot.instances.push(city.hedgeSprays);
@@ -559,9 +634,15 @@ export async function district(enhanced = false, pilot = null) {
   const vehicle = pilot ? batcher() : { add };
   const { center, down } = await car(vehicle.add, ground, enhanced, pilot);
   if (pilot?.integral) distantCity(city, ground, add);
-  add('sky', dome(pilot?.integral ? 810 : 275), Matrix.Translation(...origin), white, clouds(integral));
+  add(
+    'sky',
+    dome(pilot?.integral ? 810 : 275),
+    Matrix.Translation(...origin),
+    white,
+    pilot?.riveraTrial ? await riveraSky() : clouds(integral)
+  );
   const groups = finish();
-  if (integral) await installDisplay(groups);
+  if (integral) await installDisplay(groups, pilot?.riveraTrial);
   if (city.tiles)
     for (const kind of ['roof', 'mark']) {
       if (!groups.some((g) => g.kind === kind)) groups.push({ kind, remoteOnly: true, indices: [] });

@@ -1,0 +1,438 @@
+# Regional reconstruction review
+
+Use **Regional road campaign** with pilot_revision set. Run the location
+pilot first, leaving resume_run blank. Repeat with the same world_run,
+pilot_revision, pilot_sector and photo_limit, setting resume_run to the
+successful triangulation run ID. This path is separate from the road
+campaign's existing checkpoint mode. Typical inputs for the second pass
+are listed below.
+
+| Field | Value |
+| --- | --- |
+| world_run | 51648700223 |
+| pilot_revision | 6f180871b4dcbfae62fb71e6b581404e792f6b8beb17628a044201b33cefbcca |
+| pilot_sector | x-21_y-7 |
+| photo_limit | 16 |
+| resume_run | 51658576007 |
+
+Both inputs must still be retained. The pilot needs a location report with
+rectified hashes. Verification checks the integration, report seal, owner,
+camera IDs, model revision, support attribution and photo budget. Reacquire
+each photo in memory and verify exact rectified RGB bytes before rendering.
+A changed or missing reference aborts the review.
+
+## Changes considered
+
+- Take up to eight same-owner landmarks with RMS error at most four pixels.
+  For two-camera support require at least seven degrees of parallax and at
+  most two pixels RMS. Generate a local glTF model with the fitted center
+  and ground elevation. Sign and signal faces orient toward the supporting
+  cameras. Neutral signs and unlit lenses make no assumptions about a rule
+  or active signal. Crosswalk strips and sloped ramp dimensions are bounded
+  visual estimates. They cannot certify surface paint, curb height or slope.
+- Rank procedural street walls by sampled visible masonry across at least
+  two frames. Consider four walls per pass. Fit a bounded sRGB tint and
+  suggest brick, concrete or plaster from image color. Search for stronger
+  symmetric window edges within ten percent of the generated width. Keep
+  bay centers fixed and reject conflicts. Preserve measured openings,
+  building footprints and structural dimensions. The material heuristic
+  can be wrong under shadows, occlusion and colored lighting.
+- Verify a byte-identical rebuild of the original near facade GLB before
+  separating the proposed walls. Toggle original and candidate variants in
+  one right-handed Babylon scene. Run each trial against the last accepted
+  state across all cameras. Rejected changes stay disabled.
+
+## Reading regional-reconstruction
+
+report.json links the source revisions, held IDs, individual comparisons and
+decisions. Each trial needs at least 12 changed, usable pixels in a view.
+Require two supporting views for street details or a different camera from
+the facade fitting view. Require an average local RGB improvement of at
+least one level in validation views, lower mean whole-view color error and
+no mean edge F1 loss across the affected views. Reject changes costing more
+than one RGB level locally or 0.002 edge F1 in any evaluated frame. These
+tolerances limit rasterization noise. Inspect small effects separately.
+
+Only engine captures appear in the paired PNGs. accepted and rejected hold
+separate GLB proposals. A near.glb, when emitted, replaces the target near
+facade layer and already includes accepted walls. Use the updated triangle
+ranges from the report. Do not layer individual wall proposals on top.
+Accepted street objects are additive in sector coordinates. With no accepted
+changes keep the original package. All outputs are inspection-only.
+This workflow does not modify the live scene, certified archive, traffic
+priority, accessibility, collisions or routing.
+
+## Backing shell
+
+Use shell.glb in place of the target building layer for **both** inspection
+states. The source GLB contains closed walls, including the faces covered by
+the near facade layer. Those faces can hide recessed windows and produce
+depth artifacts. Clip coplanar backing triangles within each facade rectangle,
+retaining roof strips and uncovered portions on the original plane. The
+15 mm tolerance allows for rounding. This replacement is for the near
+inspection scene only and must stay paired with its facade layer. The
+certified building geometry and simulation shapes are unchanged.
+
+Project window samples in the same along-wall orientation as the mesh.
+Preserve existing near overrides and special fittings. Store successful width
+changes as near-only rectangles after checking fixture clearance.
+
+## Street placement checks
+
+A favorable image comparison alone cannot approve street geometry. Check
+the original street triangles in the target sector. Require opposing sidewalks
+for a crossing, a ramp center within 45 cm of both surfaces with its downhill
+end on the street, and a supported sidewalk footprint for sign and signal
+posts. A post at a curb may move up to 16 cm toward the sidewalk. Record
+the adjustment and surface distances. Unsupported proposals are rendered
+for diagnosis and marked surface-mismatch. Missing neighbor coverage can
+also prevent approval near a sector boundary. These tests do not establish
+legal right of way, sign content, or an accessible route.
+
+## Regional campaign and near-detail delivery
+
+In **Regional road campaign**, enter the integration run in `world_run`,
+pin `pilot_revision` as above and supply two to twelve comma-separated
+sector IDs in `pilot_sector`. For example, the eight-sector trial uses
+`x-21_y-7,x-24_y-12,x-29_y-12,x-20_y-7,x-19_y-9,x-16_y-5,x-12_y4,x-5_y-7`.
+Set `photo_limit` to 2–16 per sector. The example with 16 requests at
+most 128 images. The single-sector survey and replay modes still work.
+
+Leave `resume_run` blank to collect. Load the segmentation model once.
+Keep rectified RGB arrays and masks in memory only for the current sector,
+recheck their hashes and evaluate all changes using the same inputs.
+A sector without any usable views is marked for further collection.
+A bad integration, a broken render contract or an entirely empty campaign
+fails the job. The campaign artifact contains derived diagnostics and engine
+captures. Check the completion flag before using it.
+
+Each track keeps its original support and ownership. Refine in a local
+coordinate frame by minimizing reprojection residuals. Hold tracks that
+would cross a sector boundary, exceed one metre of adjustment, violate
+terrain or size checks, duplicate a neighbor or worsen the original fit.
+Estimate horizontal sensitivity from the pixel Jacobian using the larger of
+two pixels and the observed RMS as the noise scale. Hold tracks above
+0.8 m on the most uncertain horizontal axis. This is conditional on fixed
+camera poses. For three or more views, omit each camera in turn and require
+at least two valid predictions with maximum error at most nine pixels.
+Pairs still require the stricter parallax and image tests.
+
+The reported initial and final RMS values use the same observations,
+including held tracks, weighted by the number of supporting views.
+The seeded regression fixture exercises 200 four-camera observations of a
+known point with 1.5 px Gaussian noise per coordinate. Real camera bias,
+incorrect matches and semantic classification errors require separate
+ground truth.
+
+### Outputs and rollback
+
+- `regional-reconstruction-campaign` contains the sealed campaign index,
+  per-sector surveys, before/after reviews and proposed near packages.
+- `regional-near-map` contains a sealed map index and only the packages
+  that passed delivery. It can be rebuilt offline by supplying the first
+  run ID as `resume_run`, keeping the exact same integration and sector
+  list and setting `photo_limit` to zero. No camera token or segmentation
+  weights are needed for this step.
+
+Delivery rebuilds the combined facade layer from approved changes to the
+original wall metadata, checks triangle ranges and regenerates additive
+street geometry. It loads the packaged models in a clean Babylon scene
+and compares each camera with its final review capture. Hold the whole
+sector if mean absolute RGB drift exceeds 0.15 on the 0–255 scale or
+more than 0.5% of pixels differ by over two levels in any channel.
+Only the target's near layers are replaced. Its far representation and
+all neighboring owners, navigation and simulation layers are unchanged.
+
+To inspect an extracted map on the original integration, use the revisions
+reported by the trusted build. For example, with the pilot dependencies
+installed and CHROMIUM_PATH pointing at Chrome, run the following from
+the repository root.
+
+```sh
+python pipeline/regional_pilot.py --root data/integration --revision "$BASE" \
+  --sector x-21_y-7 --overlay data/map --overlay-revision "$MAP" --out data/check
+```
+
+Omit both overlay arguments and choose a new output directory for rollback.
+This selects the exact source layers. The base is never modified. An
+overlay inspection cannot be used as a clean reconstruction baseline.
+The map is for inspection and does not publish to Pages or replace the
+certified world.
+
+### Resuming an interrupted collection
+
+For an incomplete campaign, set `resume_run` to its run ID and use the
+same positive per-sector photo limit, ordered sector list and integration.
+The runner verifies the completed prefix and copies it without requesting
+any of its cameras. If the interrupted sector already has a sealed survey,
+its exact camera IDs are downloaded again and the rectified image hashes
+must match. This can add repeat requests without expanding the selected
+set. A completed campaign uses the zero-budget replay path instead.
+
+A missing or damaged source asset still fails the build. If a verified
+near model cannot be reproduced byte for byte from the available facade
+metadata, retain the original layer and record the deferred wall IDs and
+both hashes in `heldFacades`. Independent street checks can proceed.
+The delivery summary separates these walls from evaluated proposals.
+
+## Camera registration and regional streaming
+
+The regional pilot retains the primary cameras and the first complementary
+pass. It can exchange at most one quarter of a sector's selection for
+views that increase the number of procedural walls visible from two
+positions. This estimate uses direction, range and wall orientation.
+Occlusion and usable masonry are checked later from the actual images.
+The `frontage` counts are planning estimates, not verified facade matches.
+
+The registration step projects mapped curb samples onto segmented
+road/sidewalk borders. Its robust fit adjusts lateral position by at most
+0.55 m and yaw by at most 0.035 radians. It keeps the other pose parameters
+fixed. Alternate three-metre depth bands are reserved for validation. Both
+sets must improve by at least half a pixel on average. Render the candidate
+again and require a higher edge F1 and no increase in RGB error. Replayed
+rectification uses the original pose. Subsequent rays and renders use the
+approved pose. The adjustment cannot certify global camera accuracy.
+
+For stable same-owner tracks, test nearby street placements within a search
+radius derived from horizontal sensitivity and clamped to 0.20–0.65 m.
+Check ground, object size, owner, duplicates, road support and the original
+camera rays again. Reject an RMS increase above 0.8 px and retain the
+existing two- and multi-view limits. A geometrically compatible proposal
+must still pass the independent rendering checks before delivery.
+The reports retain original measurements and rejection reasons.
+
+### Multiple batches and streaming
+
+Use **Regional road campaign** with the same integration run and revision
+for every batch. For 24 sectors, run four disjoint six-sector lists, each
+with a per-sector photo limit of 16. The separate checkpoints allow a
+single batch to resume. A completed batch now also builds a
+`regional-near-stream` artifact.
+
+To assemble several completed batches without acquiring images again,
+set `resume_run` to the comma-separated run IDs (2–12), `photo_limit` to
+zero and `pilot_sector` to their combined sector list. Use the same
+`world_run` and `pilot_revision`. Duplicate sectors, missing coverage,
+incompatible revisions and changed payloads fail the build. The workflow
+uses only successful near maps. The streamed bundle contains no rejected
+models. `verification.json` records the digest of `stream.json`, visit
+costs, applied packages, eviction, revisit and rollback.
+
+Extract the stream artifact under `near/` beside the matching regional
+lab's `world.json`. Enable it with `?near=<sha256>`, using the trusted pin
+printed in the build summary. The viewer checks the raw index bytes and
+the catalog, origin and geometry hashes. An integration with repaired
+terrain can differ from an earlier world export. Use the matching assets.
+Remove the query parameter to load the original catalog alone.
+
+The planner accounts for all base layers and building dependencies first.
+Only the current owner can request its optional group. An oversized group
+is deferred, leaving the base visible. All members must load and pass
+checksum verification before the clipped shell replaces the original.
+Leaving the sector evicts the group and restores any still-resident
+building layer. The 32 MiB budget is for resident and reserved GLB bytes.
+It excludes decoded geometry, textures, renderer allocations and other RAM.
+The Chromium check visits sector centers at radius zero, leaves the map,
+revisits one owner and reloads without the overlay. It is an inspection test,
+not a frame-rate measurement.
+
+To create a self-contained lab when the existing catalog has different
+terrain, put each extracted near map in a separate directory under
+`data/maps`. Run the following with the integration revision and the
+combined sector list from the campaign. The optional viewer copies the
+full set of base GLBs, so allow disk space for another copy of the world.
+Serve the result over localhost or HTTPS for browser checksum verification.
+
+```sh
+python pipeline/regional_reconstruction_stream.py --root data/integration \
+  --revision "$BASE" --maps data/maps --sectors "$SECTORS" --viewer --out data/lab
+python -m http.server --bind 127.0.0.1 --directory data/lab 8080
+```
+
+Use the printed digest as the `near` query parameter on the lab URL.
+
+### Reproducing archived mesh transforms
+
+Some BLAS kernels fuse the horizontal products used to orient oblique trim
+and others round the intermediate products separately. Near cancellation
+can alter the bytes of a normal or tangent. Reconstruction explicitly uses
+the fused order for new meshes. When reproducing an existing GLB it also
+tries the separate order if needed. Both require the full expected digest
+and the original triangle ranges for delivery. Ordinary PBR exports keep
+their existing transform. As with other exporter changes, the incremental
+mesh recipe changes once. Existing certified files are untouched.
+
+The optional `regional-wall-replay-inputs` artifact contains the original
+derived wall metadata of packaged sectors for offline diagnosis. It contains
+no source photos. Compare the input with its integration manifest before
+replaying the accepted edits.
+
+### Fitting a large sector within the streaming budget
+
+The stream assembler estimates the center visit using all four base layers
+and every required building dependency. If the full group and base would
+exceed 32 MiB, it emits an `approved-walls` group instead of `full`.
+It reproduces the original approved layer, extracts only the approved
+walls, verifies their vertex attributes and embedded textures by material
+and clips the backing shell only beneath those walls. All other buildings
+keep their base surfaces. The full near map remains available for inspection.
+The planner still enforces the live limit, including during prefetch.
+
+### Retaining camera support across campaigns
+
+The pilot first triangulates the original poses. Each calibration that
+passes the image tests must also preserve every stable owner track and
+every surface-supported stable track by observation ID. A failed trial
+keeps its original score, pose, render and projected links. Its calibration
+record lists the affected IDs in `heldForTracks`. This protects the selected
+views within a run. Different camera inventories can still change tracks
+between runs.
+
+An empty local selection triggers a second metadata query in a 32 m
+border. The pilot only borrows non-panoramic cameras over verified terrain
+whose central ray intersects at least 6 m of the target interior within
+4–40 m. If fewer than two views qualify, a final 45 m search also tests
+oblique rays within 26 degrees of the perspective camera axis and a
+single perspective crop per panorama. The latter records its native
+rotation separately for deterministic replay. A crop never counts as an
+independent second camera. The target retains its own terrain for landmark fitting, building
+ownership and street tests. Only the camera height uses adjacent terrain.
+The per-sector image limit still applies. A sightline does not prove that a
+wall is visible through trees, vehicles or other buildings.
+
+For a new survey against a completed campaign, dispatch **Regional road
+campaign** with the same `world_run` and `pilot_revision`, a comma-separated
+subset of its sectors, a positive `photo_limit`, the original run ID in
+`resume_run`, and `photo_follow_up=true`. A revisit checks the sealed
+campaign, survey and review, prioritizes available cameras supporting stable
+tracks and approved facade edits, and uses up to a quarter of the budget for
+fresh angles on rejected street proposals. It recomputes all decisions.
+Missing views are counted. A smaller budget than the protected set fails.
+With follow-up disabled, interrupted checkpoints and zero-photo replays
+retain their original meaning.
+
+Wide crossing candidates can now search for opposing sidewalks up to 9 m
+from the center. The entire 2.4 m wide strip must lie on continuous road and
+clear all sidewalk triangles, including islands. Signals and signs still
+need a supported post. A lamp over the road does not locate its pole.
+
+### Optional playable corridor export
+
+Open `corredor.html?regional=1` in the Pages build. This experiment applies
+to the S17 facade, street and full stages. Ordinary visits do not fetch
+the overlay. Append `&stage=S17-fachadas` for the facade stage alone.
+The count in the heading describes the package, not the number visible
+from the car.
+
+For a campaign or combined replay wholly inside the corridor, the workflow
+exports `regional-playable-facades` when wall edits pass review and Babylon
+replay. The two files belong together. Update
+`web/public/corredor/reviewed.json.gz` and
+`web/src/corridor/reviewed-pin.json` through a reviewed PR. No workflow
+publishes changes directly. To reproduce locally from extracted
+`regional-near-map` and `regional-wall-replay-inputs` artifacts, pass one
+`--source` per disjoint map and the corresponding trusted map revision.
+
+```sh
+python pipeline/regional_playable.py --web web \
+  --integration data/integration/integration.json --revision "$BASE" \
+  --source data/map-a "$MAP_A" data/walls-a \
+  --source data/map-b "$MAP_B" data/walls-b
+node --test web/tools/test-regional-playable.mjs
+npm run build --prefix web
+python web/tools/corridor-drive.py --regional
+```
+
+The exporter checks the integration, map, package, source metadata and
+exact building GLB, then reproduces the accepted near GLB and its ranges.
+It keeps only approved quad positions, linear vertex colors and material
+classes. The playable renderer uses constant per-material roughness and
+metalness without the inspection texture maps. Wall geometry can include
+procedural details. Approval of a tint does not certify those details.
+The exporter clips the original backing mesh only under selected walls.
+Street proposals, source imagery and camera metadata are excluded.
+
+The browser checks the decompressed length and SHA-256, catalog revision,
+tile origin, building hash and owner before enabling replacements. The
+original meshes still feed collisions. Only visible building indices are
+substituted, including cross-tile dependencies. A missing or stale package
+falls back to the original view. The optional payload is capped at 2 MiB
+and reserved from the 32 MiB streaming budget for the session. This limit
+covers payload bytes, not renderer memory, frame time or total process RAM.
+
+### Street visibility and regional delivery (11.9)
+
+Use `corredor.html?regional=streets` to stream additional measured fronts
+in the S17 facade, street and full stages. The Pages sample uses its existing
+16-sector world and keeps the nine reviewed walls. A reviewed building
+retains its entire clipped shell if it is also in a measured package.
+`?regional=1` still loads only the reviewed sample. Omit the query for the
+unmodified corridor.
+
+To process the **entire sealed integration**, dispatch Regional road campaign
+with the integration run and revision, `pilot_sector=all`, `photo_limit=0`
+and no resume run. No camera credentials or new image downloads are needed.
+For example, the 350-sector input is reproducible while the source artifact
+remains available.
+
+```sh
+gh workflow run regional-road-campaign.yml \
+  -f world_run=51648700223 \
+  -f pilot_revision=6f180871b4dcbfae62fb71e6b581404e792f6b8beb17628a044201b33cefbcca \
+  -f pilot_sector=all -f photo_limit=0
+```
+
+The workflow produces these artifacts.
+
+| Artifact | Contents |
+| --- | --- |
+| `regional-street-plan` | Per-sector evidence, counts, hold reasons and ranked batches for subsequent surveys |
+| `regional-street-facades` | Full world catalog, index, pin and compressed per-owner packets |
+| `regional-corridor-sample` | Same packet format restricted to owners in the public catalog |
+| `regional-street-verification` | Stream checks and the browser report when the route is covered |
+| `regional-playable-world` | Standalone build with all base GLBs, produced when the route test passes |
+
+Serve the extracted game root over localhost or HTTPS and open
+`corredor.html?regional=streets`. The regional build uses its own catalog and
+measured layer. The separate nine-wall review is specific to Pages. Both
+builds use the existing guided itinerary. The larger catalog extends free
+driving within loaded territory. It does not create a citywide guided route.
+The workflow never pushes to Pages. To refresh the public sample, replace
+the files in `web/public/corredor/streets/` with the sample's index and
+compressed packets and put its pin in `web/src/corridor/street-pin.json`.
+Review the generated files as one change.
+
+For a local run with an extracted integration, use the following command.
+
+```sh
+PYTHONPATH=pipeline python pipeline/regional_playable_streets.py \
+  --root data/integration --revision "$BASE" --corridor web/public/corredor \
+  --out data/streets --with-base
+```
+
+The road test samples a one-metre lattice on emitted road triangles,
+excludes sidewalks and requires a clear five-by-five neighbourhood before
+sampling every four metres. For each wall the planner tests up to sixteen
+nearby positions within 35 m. At least two positions separated by 4 m
+must face the wall and have unobstructed sightlines to two of three points.
+The building footprint index covers all owners across sector boundaries.
+This is a plan-view estimate of exposure. It cannot confirm legal access,
+driving direction, tree cover, parked vehicles or elevation occlusion.
+
+Within the visibility filter, prefer higher-confidence Mapillary measurements
+before limited ones. Rank by projected width, facing, distance and
+independent sample coverage. Clip backing geometry only after verifying
+the original owner. Enforce 384 KiB of uncompressed detail per sector and
+at most twelve detailed buildings. The index retains separate confidence
+counts. These measurements predate the independent review of variants.
+Windows and fittings can remain procedural. Unmeasured candidates stay
+in the survey plan. Each batch contains at most eight owners and can be
+passed as a comma-separated `pilot_sector` with a positive photo budget.
+
+The scheduler admits core layers and cross-boundary dependencies first,
+then charges individual packets to the same 32 MiB budget. A packet starts
+only after its building layer is resident. A corrupt packet, eviction or
+budget shortfall keeps or restores the original draw indices. Geometry
+for collisions remains under the original owner. Test the public sample
+with `node --test web/tools/test-regional-streets.mjs` and, after building,
+`python web/tools/corridor-drive.py --street-facades`.

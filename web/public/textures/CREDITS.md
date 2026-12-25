@@ -29,3 +29,13 @@ The files in `trees/` are unmodified from [@dgreenheck/ez-tree 1.1.0](https://ww
 ## Rivera lighting trial
 
 `quarry_01_1k.hdr` · [Quarry 01](https://polyhaven.com/a/quarry_01), Poly Haven, CC0. [Original file mirrored in the Three.js examples](https://github.com/mrdoob/three.js/blob/dev/examples/textures/equirectangular/quarry_01_1k.hdr). Used as a light probe.
+
+## Film profile
+
+The five optional 2048 × 2048 maps in `film/` are higher-resolution editions of the same CC0 Poly Haven scans and authors listed above. The links below identify the exact source JPEGs in public mirrors. Only the scans are used. The game package re-encodes diffuse maps at JPEG quality 90 and the OpenGL normal at 94 with 4:4:4 sampling. Matching was checked against the existing 1024² maps. The pavement scan supplies the aggregate in the sidewalk composite. Its tile pattern and the roughness maps retain their original sources.
+
+- [asphalt_02_diff_2k.jpg](https://github.com/charlie-oshea/VFX-Sketchbook-Godot/blob/07903b2500cc668220afc72f303c8f1a9ea70123/assets/textures/rain/asphalt_02_diff_2k.jpg) · source blob `1c999e8944617c8b197afa920202cd29eaa590d7`
+- [asphalt_02_nor_gl_2k.jpg](https://github.com/nuclear718/OpenPolis/blob/c07870b60191a1128e3d4ac6a3528b37a9cdb6b2/assets/surfaces/asphalt_02_nor_gl_2k.jpg) · source blob `054858f6cf83aa42e8ce7bf238dad9535a8fa22f`
+- [brick_wall_02_diff_2k.jpg](https://github.com/washingtonquan13/combat_test/blob/363c5087a5ef56600255c74f3d0b68897ae740b5/assets/level/morrow/textures/brick_wall_02/brick_wall_02_diff_2k.jpg) · source blob `4024f86f790924dab897c71d062c5e86cf32519c`
+- [clay_plaster_diff_2k.jpg](https://github.com/idoraz1/ValTrainer/blob/d7c83bf410ffb6a2adaf514910e5f30dbb615233/ValTrainerGodot/assets/textures/clay_plaster/clay_plaster_diff_2k.jpg) · source blob `7506fe6534df1f32fdcb3a6c70db925dbbe7a6a0`
+- [concrete_pavement_diff_2k.jpg](https://github.com/washingtonquan13/combat_test/blob/363c5087a5ef56600255c74f3d0b68897ae740b5/assets/level/morrow/textures/concrete_pavement_diff_2k.jpg) · source blob `7deb695a2c3ec21ae03d7d8c5a35c22d69b701ba`

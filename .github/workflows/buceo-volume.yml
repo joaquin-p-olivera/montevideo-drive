@@ -1,0 +1,57 @@
+name: Buceo · Film and Volume geometry review
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install rendering and capture tools
+        run: |
+          python -m pip install pillow playwright==1.66.0
+          python -m playwright install --with-deps chromium
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          npm ci
+      - name: Build one client and check the city and actor contracts
+        run: |
+          npm run build:babylon
+          node tools/babylon/verify-sectors.mjs
+          node --test tools/babylon/street-elevations.test.mjs tools/babylon/volume.test.mjs
+      - name: Capture the same on-foot and drone cameras
+        run: |
+          python tools/babylon/volume_review.py ../samples/before film
+          python tools/babylon/volume_review.py ../samples/after volume
+      - name: Replay the transition from walking to running
+        run: |
+          python tools/babylon/volume_review.py ../samples/moveA film --motion
+          python tools/babylon/volume_review.py ../samples/moveB volume --motion
+          python tools/babylon/pose_review.py ../samples/review
+      - name: Verify, encode and assemble the offline gallery
+        run: |
+          python tools/babylon/volume_compare.py ../samples
+          CHROMIUM="$(command -v google-chrome)" python tools/babylon/volume_pack.py ../samples/review
+          git rev-parse HEAD > ../samples/review/revision.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: buceo-volume-review
+          path: samples/review
+          if-no-files-found: error

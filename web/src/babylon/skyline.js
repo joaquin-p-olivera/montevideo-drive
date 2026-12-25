@@ -6,6 +6,9 @@ import { drizzle } from './drizzle.js';
 import {
   DefaultRenderingPipeline,
   Matrix,
+  RawTexture3D,
+  Constants,
+  Texture,
   MeshBuilder,
   PointLight,
   SpotLight,
@@ -14,9 +17,11 @@ import {
 } from '@babylonjs/core';
 import { indirect } from './bounce.js';
 import { solar } from './solar.js';
+import { filmCube, centerSun, estuaryHaze } from './film.js';
 import { grade } from './daylight.js';
 
 export function atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection) {
+  const study = pilot.riveraTrial;
   const { heads, set } = indirect(scene, pilot, materials);
   const glints = { lights: [], level: 0 };
   for (const kind of ['road', 'road_concrete']) {
@@ -25,11 +30,31 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   }
   const sky = materials.get('sky'),
     sea = materials.get('sea');
-  const atmosphereMap = new AtmosphericSky(sky);
+  const atmosphereMap = new AtmosphericSky(sky, pilot.film?.sky);
   const fill = scene.getLightByName('Diffuse sky');
+  const film = pilot.film;
+  if (film?.color) {
+    const image = scene.imageProcessingConfiguration;
+    const lut = new RawTexture3D(
+      filmCube(),
+      32,
+      32,
+      32,
+      Constants.TEXTUREFORMAT_RGBA,
+      scene,
+      false,
+      false,
+      Texture.BILINEAR_SAMPLINGMODE
+    );
+    lut.name = 'Buceo daylight and tungsten';
+    lut.gammaSpace = false;
+    lut.wrapU = lut.wrapV = lut.wrapR = Texture.CLAMP_ADDRESSMODE;
+    image.colorGradingTexture = lut;
+    image.colorGradingEnabled = settings.graded;
+  }
   const post = new DefaultRenderingPipeline('Lens', true, scene, [camera], false);
-  post.bloomThreshold = 0.93;
-  post.bloomWeight = 0.126;
+  post.bloomThreshold = study ? 0.84 : 0.93;
+  post.bloomWeight = study ? 0.165 : 0.126;
   post.bloomKernel = 42;
   post.bloomScale = 0.5;
   post.bloomEnabled = settings.bloom;
@@ -128,6 +153,10 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     const sun = (currentSun = solar(h, storm, cloudy));
     const { day, lamps, dusk, oblique } = sun;
     const night = lamps > 0.5;
+    if (film?.detail) {
+      // Limit sharpening of emissive edges and subpixel glints in rain.
+      post.sharpen.edgeAmount = 0.125 + day * (style.wet ? 0.04 : 0.084);
+    }
     const old = dark;
     dark = lamps > 0.001;
     nightLevel = lamps;
@@ -143,7 +172,16 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       image.colorCurves.highlightsExposure = -14 - 12 * day;
       image.colorCurves.globalSaturation = -6 - 3 * day;
     }
-    scene.environmentIntensity = sun.sky;
+    if (study && style.graded) {
+      image.colorCurves.shadowsHue = 213;
+      image.colorCurves.shadowsDensity = 22;
+      image.colorCurves.highlightsHue = 34;
+      image.colorCurves.highlightsDensity = 21;
+      image.colorCurves.globalSaturation = -5;
+      image.contrast = 1.055 + day * 0.157;
+      image.exposure = baseExposure *= 1 + 0.085 * day;
+    }
+    scene.environmentIntensity = sun.sky * (study ? 1 - 0.18 * day : 1);
     atmosphereMap.sun = sun;
     atmosphereMap.storm = storm ? 1 : cloudy ? 0.93 : 0;
     scene.fogColor.set(
@@ -151,13 +189,48 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       0.041 + day * (storm || cloudy ? 0.408 : 0.576) + oblique * 0.043 + dusk * 0.06,
       0.082 + day * (storm || cloudy ? 0.432 : 0.652) - oblique * 0.041 - dusk * 0.022
     );
-    scene.fogDensity = sun.density;
+    scene.fogDensity = sun.density * (study && !storm && !cloudy ? 1 + 0.29 * day : 1);
+    if (study) {
+      scene.fogColor.r += 0.105 * day;
+      scene.fogColor.g += 0.052 * day;
+    }
+    if (pilot.districtStudy && !storm && !cloudy) {
+      // Shift depth cues into the middle distance. Preserve the night response.
+      scene.fogDensity *= 1 + 0.24 * day;
+      scene.fogColor.r -= 0.076 * day;
+      scene.fogColor.b += 0.043 * day;
+      if (style.graded) {
+        image.colorCurves.highlightsExposure -= 7 * day;
+        image.colorCurves.shadowsExposure += 8 * day;
+        image.colorCurves.globalSaturation -= 6 * day;
+        image.exposure = baseExposure *= 1.0 + 0.045 * day;
+      }
+    }
+    if (pilot.streetStudy && !storm && !cloudy) {
+      // Keep the middle distance legible from the coast. Only tint
+      // atmospheric scattering here, leaving lamps and night grading alone.
+      scene.fogDensity *= 1 - 0.32 * day;
+      scene.fogColor.r -= 0.055 * day;
+      scene.fogColor.g += 0.012 * day;
+      if (style.graded) {
+        image.colorCurves.shadowsExposure -= 5 * day;
+        image.colorCurves.highlightsExposure += 4 * day;
+        image.colorCurves.globalSaturation += 5 * day;
+      }
+    }
+    if (film?.sky && !cloudy && !storm) estuaryHaze(scene, sun);
+    if (film?.color && style.graded) {
+      image.colorGradingTexture.level = 0.72 + 0.22 * day;
+      image.colorCurves.globalSaturation = -1 + 4 * dusk;
+      image.colorCurves.shadowsExposure = 6 + 4 * day;
+      image.colorCurves.highlightsExposure = -12 - 7 * day;
+      image.contrast = 1.021 + 0.142 * day;
+      image.exposure = baseExposure = 1.38 - 0.31 * day + 0.105 * dusk;
+      image.vignetteWeight = 0.44 - 0.12 * day;
+      post.bloomWeight = 0.118 + 0.039 * dusk;
+    }
     light.direction.set(...sun.direction);
-    const center = pilot.rig.shadowFocus;
-    light.direction.scaleToRef(-105, light.position);
-    light.position.x += Math.round(center.x);
-    light.position.y += Math.round(center.y);
-    light.position.z += Math.round(center.z);
+    centerSun(light, pilot.rig.shadowFocus, pilot.shadowResolution);
     light.intensity = sun.sun * (1 + 0.085 * day);
     shadow.setDarkness(0.065 + 0.09 * (1 - day) + (storm ? 0.16 : cloudy ? 0.53 : 0));
     light.diffuse.set(
@@ -171,6 +244,16 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     fill.groundColor.set(0.18 + 0.43 * day, 0.23 + 0.25 * day, 0.34 + 0.04 * day);
     lamp.emissiveColor.set(3.3 * lamps, 2.65 * lamps, 1.84 * lamps);
     beam.intensity = 56 * lamps;
+    if (pilot.streetStudy && !cloudy && !storm) {
+      light.intensity *= 1 + 0.085 * day;
+      fill.intensity *= 1 - 0.1 * day;
+      fill.groundColor.r += 0.045 * day;
+    }
+    if (film?.bounce && style.bounce && !cloudy && !storm) {
+      fill.intensity *= 1 - 0.33 * day;
+      scene.environmentIntensity *= 1 - 0.17 * day;
+      fill.diffuse.r -= 0.12 * day;
+    }
     if (old !== dark || !style.initialized) {
       fixtures.setEnabled(dark);
       beam.setEnabled(dark);
@@ -197,6 +280,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     storm = !!s.storm;
     const image = scene.imageProcessingConfiguration;
     grade(image, s.graded);
+    if (film?.color) image.colorGradingEnabled = s.graded;
     image.vignetteEnabled = s.graded;
     scene.shadowsEnabled = s.shadows;
     // Attaching a pass appends it to the camera chain. Invalidate the
@@ -213,9 +297,10 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       post.prepare();
     }
     // A shorter, denser kernel keeps silhouettes clean against the sky.
-    ao.radius = 0.43;
-    ao.totalStrength = 1.85;
-    ao.samples = 12;
+    ao.radius = film?.bounce ? 0.84 : study ? 0.62 : 0.43;
+    ao.totalStrength = film?.bounce ? 2.46 : study ? 2.08 : 1.85;
+    if (film?.bounce) ao.maxZ = 72;
+    ao.samples = study ? 16 : 12;
     shadow.filteringQuality = 0;
     post.bloomEnabled = s.bloom;
     post.fxaaEnabled = s.aa;

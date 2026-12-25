@@ -1,3 +1,5 @@
+import { streetBodies, cargoHardware, streetContact } from './street-fleet.js';
+import { districtCast } from './district-cast.js';
 import { FleetFinish } from './fleet-finish.js';
 import { preparePlates } from '../car-finishes.js';
 import { distantCar } from '../distant-cars.js';
@@ -148,7 +150,17 @@ function population(props, models, signals, ground, arrays, integral, shape) {
     }
     signals.update(time);
   }
-  return { traffic, people, vehicles, update, reset, parked };
+  return {
+    traffic,
+    people,
+    vehicles,
+    update,
+    reset,
+    parked,
+    get clock() {
+      return time;
+    },
+  };
 }
 
 // Merge pieces with identical finishes once, decoding normalized GLB
@@ -169,7 +181,7 @@ function geometry(parts, finish) {
       let value = 1;
       if (finish === 'trim') {
         const uv = g.attributes.uv;
-        detail.push(uv?.getX(i) ?? 0, uv?.getY(i) ?? 0, kind);
+        detail.push(uv?.getX(i) ?? 0, uv?.getY(i) ?? 0, kind > 3 ? 0 : kind);
       } else if (finish === 'paint') {
         // Road film collects on rocker panels and behind the wheel arches.
         const dirt = Math.max(0, 1 - p.getY(i) / 0.66);
@@ -203,27 +215,34 @@ function contact() {
     normals = [],
     colors = [],
     indices = [];
-  for (const [scale, alpha] of [
-    [0, 0.84],
-    [0.74, 0.68],
-    [1, 0],
-  ]) {
-    for (let i = 0; i < 24; i++) {
-      const a = (i * Math.PI) / 12;
-      const round = (x) => Math.sign(x) * Math.sqrt(Math.abs(x));
-      const k = positions.length / 3;
-      positions.push(2.43 * scale * round(Math.cos(a)), 0.034, 1.07 * scale * round(Math.sin(a)));
-      normals.push(0, 1, 0);
-      colors.push(0.01, 0.01, 0.01, alpha);
-      const next = i === 23 ? k - 23 : k + 1;
-      if (scale > 0) indices.push(k - 24, next, k, k - 24, next - 24, next);
+  function pad(x, z, length, width, opacity) {
+    for (const [scale, alpha] of [
+      [0, 0.84],
+      [0.74, 0.68],
+      [1, 0],
+    ]) {
+      for (let i = 0; i < 24; i++) {
+        const a = (i * Math.PI) / 12;
+        const round = (x) => Math.sign(x) * Math.sqrt(Math.abs(x));
+        const k = positions.length / 3;
+        positions.push(
+          x + length * scale * round(Math.cos(a)),
+          0.034,
+          z + width * scale * round(Math.sin(a))
+        );
+        normals.push(0, 1, 0);
+        colors.push(0.01, 0.01, 0.01, alpha * opacity);
+        const next = i === 23 ? k - 23 : k + 1;
+        if (scale > 0) indices.push(k - 24, next, k, k - 24, next - 24, next);
+      }
     }
   }
+  pad(0, 0, 2.43, 1.07, 1);
   Object.assign(data, { positions, normals, colors, indices });
   return data;
 }
 
-function batch(scene, name, data, source, colors, radius, integral, parked, close) {
+function batch(scene, name, data, source, colors, radius, integral, parked, close, cast) {
   const mesh = new Mesh('npc-' + name, scene);
   data.applyToMesh(mesh);
   const mat = (mesh.material = new PBRMaterial(mesh.name, scene));
@@ -276,6 +295,7 @@ function batch(scene, name, data, source, colors, radius, integral, parked, clos
   function pack(input, attributes, player, count) {
     const poses = input.instanceMatrix.array;
     for (let i = 0; i < input.count; i++) {
+      if (name === 'person' && cast?.replaced.has(input === cast.torso ? i : i >> 1)) continue;
       const offset = i * 16;
       const x = poses[offset + 12],
         z = poses[offset + 14];
@@ -327,7 +347,10 @@ export async function createActors(
   integral = false,
   shape = 'sedan',
   texture,
-  detailBody
+  detailBody,
+  district = false,
+  street = false,
+  wardrobe
 ) {
   const finish = { lights: 0 };
   if (integral && texture) {
@@ -339,6 +362,14 @@ export async function createActors(
   // Reuse the already decoded hero GLB for matching parked and moving
   // vehicles. Loading all four high-resolution models would add 6 MB.
   if (integral && loaded[shape] && detailBody) loaded[shape].detail = detailBody;
+  const bodiesReady = !street || (await streetBodies(loaded));
+  if (!bodiesReady) console.warn('Street fleet incomplete, retaining the available bodies');
+  const cast = district
+    ? await districtCast(scene, loaded, wardrobe).catch((error) => {
+        console.warn('District actors unavailable', error);
+        return null;
+      })
+    : null;
   const types = ['sedan', 'suv', 'hatch'];
   if (integral) types.push('van', 'pickup', 'wagon');
   const models = {};
@@ -348,15 +379,20 @@ export async function createActors(
   }
   const sim = population(props, models, signals, ground, city.arrays, integral, shape);
   const { people, traffic } = sim;
+  if (cast) cast.torso = people.torso;
   const uploads = [];
   const draw = (kind, data, source, colors, radius, parked, close) =>
-    batch(scene, kind, data, source, colors, radius, integral, parked, close);
+    batch(scene, kind, data, source, colors, radius, integral, parked, close, cast);
   let near = 0,
     far = 0,
     visiblePeople = 0,
     visibleParked = 0;
   const shadow = contact();
+  let districtSedans = 0,
+    districtVans = 0;
+  const nearby = { suv: 0, hatch: 0 };
   for (const [type, group] of traffic.fleets) {
+    const contactMesh = street ? Object.assign(new VertexData(), streetContact(group.axles)) : shadow;
     const stationary = sim.parked?.groups.get(type).fleet;
 
     for (const [lod, { parts, body: paint }] of group.batches.entries()) {
@@ -374,6 +410,9 @@ export async function createActors(
       );
       uploads.push((player) => {
         const n = colors(player);
+        if (street && lod === 2 && Object.hasOwn(nearby, type)) nearby[type] = n + (parked?.count ?? 0);
+        if (cast && type === 'sedan' && lod === 2) districtSedans = n + (parked?.count ?? 0);
+        if (cast && type === 'van' && lod === 0) districtVans = n + (parked?.count ?? 0);
         if (distant) far += n;
         else near += n;
       });
@@ -383,6 +422,8 @@ export async function createActors(
         [piece('front')],
         [piece('plate'), [0.78, 0.79, 0.8]],
       ];
+      // The atlas indexes the first four pieces. Keep hardware untextured.
+      if (street && cast && type === 'van' && lod === 0) body.push([cargoHardware()]);
       const panes = [[piece('glass'), [0.046, 0.08, 0.107]]];
       if (distant) body.push(...panes);
       else uploads.push(draw('glass', geometry(panes), paint, null, 156, parked));
@@ -391,7 +432,7 @@ export async function createActors(
           ? { finish, moving: group.batches[lod].plate, parked: stationary?.batches[lod].plate }
           : null;
       uploads.push(draw('trim', geometry(body, labels ? 'trim' : null), paint, null, 156, parked, labels));
-      if (!distant) uploads.push(draw('contact', shadow, paint, null, 60, parked));
+      if (!distant) uploads.push(draw('contact', contactMesh, paint, null, 60, parked));
     }
     const wheels = group.wheels;
     uploads.push(
@@ -426,6 +467,7 @@ export async function createActors(
     reset: sim.reset,
     update(dt, player, level = 1, population, observer = player, walker) {
       sim.update(dt, player, level, population, observer, walker);
+      cast?.update(people, observer, sim.clock, level);
       visibleParked = sim.parked?.select(observer) ?? 0;
       near = far = 0;
       for (const upload of uploads) upload(observer);
@@ -436,7 +478,17 @@ export async function createActors(
       people: people.people.length,
       near,
       far,
-      visiblePeople,
+      visiblePeople: visiblePeople + (cast?.replaced.size ?? 0),
+      ...(district
+        ? {
+            districtReady: !!(cast && loaded.sedan?.districtLod && loaded.van && bodiesReady),
+            districtWalkers: cast?.replaced.size ?? 0,
+            ...(wardrobe ? { skinnedWalkers: cast?.skinned ?? 0 } : {}),
+            districtSedans,
+            districtVans,
+          }
+        : {}),
+      ...(street ? { nearbyBodies: { ...nearby } } : {}),
       parked: sim.parked?.bodies.length ?? 0,
       visibleParked,
     }),

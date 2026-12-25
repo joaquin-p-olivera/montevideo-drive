@@ -1,3 +1,4 @@
+import { spreadLight } from './film.js';
 import { CityMaterial } from './city-material.js';
 import { wallKinds, wallField, WallBounce } from './wall-bounce.js';
 import { RawTexture, Texture } from '@babylonjs/core';
@@ -66,6 +67,7 @@ export function indirect(scene, pilot, materials) {
   const { ground, props, crowns, city } = pilot;
   const { nx, ny } = ground;
   const bounce = irradianceField(ground, crowns, city);
+  const spread = pilot.film?.bounce ? spreadLight(ground) : null;
   let lastQuarter;
   const heads = lampHeads(props.lamps, ground);
   function map(bytes, name) {
@@ -89,7 +91,7 @@ export function indirect(scene, pilot, materials) {
   for (let i = 3; i < lamps.length; i += 4) lamps[i] = bounce.data[i];
   const night = map(lamps, 'Municipal luminaires');
   const bytes = new Uint8Array(lamps.length);
-  const walls = { texture: map(bytes, 'Vertical bounce'), ground, gain: 0 };
+  const walls = { texture: map(bytes, 'Vertical bounce'), ground, gain: 0, block: pilot.riveraBlock };
   for (const [kind, mat] of materials) {
     if (wallKinds.has(kind)) new WallBounce(mat, walls);
   }
@@ -103,6 +105,7 @@ export function indirect(scene, pilot, materials) {
     if (!dark && enabled && quarter !== lastQuarter) {
       const [x, y, z] = solar(quarter / 4).direction;
       bounce.update({ x: -x, y: -y, z: -z });
+      spread?.(bounce.data);
       day.update(bounce.data);
       wallSource = undefined;
       lastQuarter = quarter;
@@ -112,9 +115,9 @@ export function indirect(scene, pilot, materials) {
       walls.texture.update(wallField(bytes, source, ground.height));
       wallSource = source;
     }
-    walls.gain = dark ? 0.35 : enabled ? 0.54 : 0;
+    walls.gain = dark ? 0.35 : enabled ? (spread ? 0.66 : 0.54) : 0;
     const tex = dark ? night : day;
-    tex.level = dark ? 0.205 : enabled ? 0.077 : 0;
+    tex.level = dark ? 0.205 : enabled ? (spread ? 0.091 : 0.077) : 0;
     for (const mat of surfaces) mat.lightmapTexture = tex;
   }
   return { set, heads };

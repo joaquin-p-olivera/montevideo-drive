@@ -78,12 +78,16 @@ export function throughGlass(box, cuts) {
 export function shopMirror(scene, pilot, mat, enabled) {
   if (!mat || !pilot.shopOpenings) return;
   const panels = panes(pilot.shopOpenings);
-  const target = new MirrorTexture('Storefront', { width: 512, height: 288 }, scene, false);
+  const size = pilot.riveraTrial ? { width: 960, height: 540 } : { width: 512, height: 288 };
+  const target = new MirrorTexture('Storefront', size, scene, false);
+  if (pilot.riveraTrial) mat.alpha = 0.58;
   let cuts = [];
   const stats = clipRoadMirror(scene, target, (mesh) =>
     throughGlass(mesh.getBoundingInfo().boundingBox, cuts)
   );
   const shader = new ShopReflection(mat, target);
+  shader.filter = pilot.streetStudy;
+  shader.gain = pilot.riveraTrial ? 1.85 : 1;
   let active = null,
     previous = null;
   scene.onBeforeRenderObservable.add(() => {
@@ -131,7 +135,7 @@ class ShopReflection extends CityMaterial {
       plane?.normal.x ?? 0,
       plane?.normal.z ?? 0,
       plane?.d ?? 0,
-      plane ? 1 : 0
+      plane ? this.gain : 0
     );
   }
   chunks(stage) {
@@ -149,10 +153,24 @@ class ShopReflection extends CityMaterial {
  if(eq.w>.5 && separation<.055 && abs(dot(normalW.xz,eq.xy))>.99){
   let clip: vec4f =scene.viewProjection*vec4f(worldPane,1.);
   let screen: vec2f =vec2f(.5)+vec2f(.5,-.5)*clip.xy/clip.w;
-  let reflected: vec3f =textureSampleLevel(shopCapture,shopCaptureSampler,screen,0.).rgb;
+  var reflected: vec3f =textureSampleLevel(shopCapture,shopCaptureSampler,screen,0.).rgb;
+  ${
+    this.filter
+      ? `
+  // A one-texel tent suppresses stair steps on the half-size mirror.
+  let apertureX: vec2f =vec2f(1./960.,0.);
+  let apertureY: vec2f =vec2f(0.,1./540.);
+  let neighbors: vec3f =textureSampleLevel(shopCapture,shopCaptureSampler,screen+apertureX,0.).rgb
+    +textureSampleLevel(shopCapture,shopCaptureSampler,screen-apertureX,0.).rgb
+    +textureSampleLevel(shopCapture,shopCaptureSampler,screen+apertureY,0.).rgb
+    +textureSampleLevel(shopCapture,shopCaptureSampler,screen-apertureY,0.).rgb;
+  reflected=.5*reflected+.125*neighbors;
+  `
+      : ''
+  }
   let edge: f32 =1.-abs(dot(normalW,viewDirectionW));
   let fade: f32 =1.-smoothstep(18.,28.,length(scene.vEyePosition.xyz-worldPane));
-  finalRadianceScaled=mix(finalRadianceScaled,reflected*(.32+.74*edge*edge),.91*fade);
+  finalRadianceScaled=mix(finalRadianceScaled,reflected*eq.w*(.32+.74*edge*edge),.91*fade);
  }
  }
  #endif

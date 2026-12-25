@@ -122,7 +122,7 @@ export function relief(kind, size = 256) {
 
 // Use the actual slab overlap recorded by the survey, in facade metres.
 // Bake soft occlusion into the existing corner colors, without extra draws.
-export function shelterTint(g, m, i) {
+export function shelterTint(g, m, i, district = false) {
   const { position, normal, finishData, shelter } = g.attributes;
   const reach = shelter?.getW(i);
   if (!reach) return g;
@@ -142,7 +142,9 @@ export function shelterTint(g, m, i) {
     const shade =
       Math.min(1, Math.max(0, 0.5 - outside / (2 * edge))) *
       Math.max(0, 1 - Math.max(0, below) / (1.36 * reach + 0.16));
-    tint.set([1 - 0.39 * shade, 1 - 0.36 * shade, 1 - 0.3 * shade], 3 * k);
+    // Integrate the overhang's angular extent into the panel vertex colors.
+    const penumbra = district ? shade * (1 + (0.73 * Math.atan2(reach, Math.max(0, below))) / 1.571) : shade;
+    tint.set([1 - 0.39 * penumbra, 1 - 0.36 * penumbra, 1 - 0.3 * penumbra], 3 * k);
   }
   return { index: g.index, attributes: { ...g.attributes, color: channel(tint, 3) } };
 }
