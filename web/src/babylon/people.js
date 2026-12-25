@@ -296,7 +296,9 @@ export function nearWalkers(scene, wardrobe) {
   return function select(candidates, people, time, level, replaced) {
     // Choose by proximity first. Two people sharing an outfit preference
     // must not leave one of the two available skeletons unused.
-    const radius = level === 2 ? 12 : 8;
+    // Within the existing 22/14 m district search, retain full rigs
+    // through a crossing. Keep the same two skeletons and handoff margin.
+    const radius = wardrobe.showcase ? (level === 2 ? 20 : 12) : level === 2 ? 12 : 8;
     const selected = [];
     if (level > 0) {
       for (const candidate of candidates) {

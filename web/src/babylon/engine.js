@@ -160,6 +160,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         console.warn('Buceo skins unavailable, retaining articulated actors', error);
         return null;
       });
+    if (pilot.wardrobe && pilot.showcase) pilot.wardrobe.showcase = true;
     pilot.actors = await pilot.createActors(
       scene,
       pilot.city,

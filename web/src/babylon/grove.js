@@ -318,7 +318,24 @@ export function lightCrown({ positions, normals, colors }, layered = false) {
     }
   }
 }
-function batch(scene, source, texture, near, phase, study, block, district, street, trees, volume) {
+// Preserve the trunk attachment and lower clearance. Vary the outline
+// of the outer sprays continuously across shared card vertices and LODs.
+export function canopyProfile(data) {
+  const p = data.positions;
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i],
+      y = p[i + 1],
+      z = p[i + 2];
+    const reach = Math.min(1, Math.hypot(x, z));
+    const lobe = Math.sin(4 * x + 3.4 * z) * Math.cos(6 * z - 1.3 * y);
+    const spread = 1 + reach * (0.13 + 0.13 * lobe);
+    p[i] *= spread;
+    p[i + 2] *= spread;
+    p[i + 1] += reach * (0.115 * lobe + 0.13 * Math.max(y, 0));
+  }
+}
+
+function batch(scene, source, texture, near, phase, study, block, district, street, trees, volume, showcase) {
   // Both tree prototypes use the same boundary. Only change the local LOD
   // descriptor, keeping the source used for the lighting field intact.
   const lod = source.userData.instanceLOD;
@@ -330,6 +347,7 @@ function batch(scene, source, texture, near, phase, study, block, district, stre
   const leaves = source.name.endsWith('crowns');
   const palm = source.name === 'palm-crowns';
   const data = plantData(source, near, study, district, street);
+  if (showcase && leaves && !palm) canopyProfile(data);
   if (block && leaves && !palm) lightCrown(data, trees && volume);
   const mesh = new Mesh(source.name || 'palm-skirt', scene);
   data.applyToMesh(mesh, leaves && near);
@@ -341,6 +359,10 @@ function batch(scene, source, texture, near, phase, study, block, district, stre
   if (trees && leaves) {
     new LeafLight(mesh.material, scene.getLightByName('sun'), volume);
     if (volume && !palm) mesh.material.alphaCutOff *= 0.86;
+    if (showcase && !palm) {
+      mesh.material.albedoColor.multiplyInPlace(new Color3(1.33, 1.29, 1.06));
+      mesh.material.alphaCutOff *= 1.19;
+    }
     mesh.material.albedoColor.multiplyInPlace(new Color3(0.86, 0.94, 1.09));
     mesh.material.metallicF0Factor = 0.28;
   }
@@ -437,7 +459,8 @@ export function grove(scene, pilot, texture) {
         pilot.districtStudy,
         pilot.streetStudy,
         pilot.film?.trees,
-        pilot.volume
+        pilot.volume,
+        pilot.showcase
       )
     );
   for (const src of pilot.instances) {
