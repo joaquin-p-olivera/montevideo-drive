@@ -60,3 +60,30 @@ separates camera sites by at least 30 m when possible. The anchors include
 the bundled road review for legacy sectors lacking pedestrian junctions.
 Those positions are search hints only. Only the current integration graph
 can supply projectedLinks. A camera facing an anchor may still be occluded.
+
+## Multi-view location
+
+The pilot now reserves roughly one third of the requested budget for spread
+and seeks two complementary views per primary camera, aiming 18 m ahead.
+Missing companions release their slots to other views. Only perspective
+frames passing the existing pose and crop checks participate.
+
+The sealed report binds each corrected frame by SHA-256. In location,
+observation keys use image ID / candidate index (zero based). Convert each
+box center into a ray with the rectified focal length and inverse grid
+rotation, then add the sector origin to its camera position. All positions
+are east, north, native elevation in metres. Horizontal CRS is EPSG:5382.
+
+* pending retains each unassigned ray. Only ground features get a provisional
+  estimate from half-metre ray marching, stopping at unsupported terrain.
+* landmarks uses same-class rays from distinct cameras with at least 3 m
+  baseline and 5–90 degrees of parallax for the seed pair. Fit a least-squares
+  point and add compatible views, rechecking depth, size, elevation and
+  a seven-pixel per-view reprojection limit. Each observation is used once.
+  A conflicting pair is held back. Same-class solutions within 0.8 m are
+  suppressed. The canonical grid owner follows the fitted position.
+* rmsPx measures agreement with image boxes. It cannot certify absolute
+  survey accuracy, sign meaning, traffic priority or ramp accessibility.
+  A two-view hypothesis may still be a false match. Repeated shapes, partial
+  masks and assumed camera height remain sources of error. Triangulation
+  uses one sector's camera budget and does not reconcile separate runs.

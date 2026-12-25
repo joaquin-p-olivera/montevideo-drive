@@ -57,3 +57,37 @@ def select(images, bounds, targets, limit):
             covered.update(seen)
             locations.append(xy)
     return chosen
+
+
+def overlapping(images, bounds, targets, limit):
+    """Distribute primary views and look for displaced cameras aimed at the same street."""
+    primary = select(images, bounds, targets, max(1, math.ceil(limit/3)))
+    selected = {str(item["id"]): item for item in primary}
+    options = select(images, bounds, targets, min(120, len(images)))
+    for _ in range(2):
+        for item in primary:
+            if len(selected) >= limit:
+                break
+            x, y = survey.location(item)
+            angle = math.radians(item["computed_compass_angle"])
+            ahead = (x+18*math.sin(angle), y+18*math.cos(angle))
+            choices = []
+            for other in options:
+                key = str(other["id"])
+                if key in selected:
+                    continue
+                a, b = survey.location(other)
+                baseline = math.dist((x, y), (a, b))
+                distance = math.dist(ahead, (a, b))
+                heading = math.radians(other["computed_compass_angle"])
+                dot = (ahead[0]-a)*math.sin(heading)+(ahead[1]-b)*math.cos(heading)
+                if 4 <= baseline <= 22 and 8 <= distance <= 35 and dot > .86*distance:
+                    same_trip = abs((other.get("captured_at") or 0)-(item.get("captured_at") or 0)) < 120000
+                    choices.append((same_trip, dot/distance-abs(baseline-9)/80, key))
+            if choices:
+                key = max(choices)[2]
+                selected[key] = images[key]
+    for item in options:
+        if len(selected) < limit:
+            selected[str(item["id"])] = item
+    return list(selected.values())

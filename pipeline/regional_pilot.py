@@ -17,6 +17,7 @@ import regional_mapillary as survey
 from regional_campaign import atomic, seal
 import regional_pilot_vision as vision
 import regional_pilot_views as views
+from regional_pilot_location import locate
 from regional_road_photo_match import grid_camera
 from regional_world import digest, index_of, read, require
 
@@ -104,14 +105,20 @@ def browser_scene(page, files, layers, folder):
     return result
 
 
+class BlankCapture(ValueError):
+    """The inspection camera has no usable rendered detail."""
+
+
 def capture(page, pose, path):
     active = page.evaluate("pose => window.capturePose(pose)", pose)
-    require(active > 0, "Empty frame")
+    if not active:
+        raise BlankCapture("Empty frame")
     frame = page.locator("canvas").screenshot()
     with Image.open(BytesIO(frame)) as png:
         rgb = np.asarray(png.convert("RGB"))
-    require(rgb.shape == (vision.HEIGHT, vision.WIDTH, 3) and rgb.std(axis=(0, 1)).max() > 2,
-            "Blank or resized Babylon capture")
+    require(rgb.shape == (vision.HEIGHT, vision.WIDTH, 3), "Resized Babylon capture")
+    if rgb.std(axis=(0, 1)).max() <= 2:
+        raise BlankCapture("Blank Babylon capture")
     path.write_bytes(frame)
     return rgb
 
@@ -120,7 +127,7 @@ def inspect_views(page, args, tile, terrain, crossings, token):
     require(token and args.model, "Live inspection requires camera access and local model weights")
     images, truncated = survey.inventory(tile["bounds"], token)
     anchors, review, attribution = views.anchors(tile, crossings)
-    selected = views.select(images, tile["bounds"], anchors, args.frames)
+    selected = views.overlapping(images, tile["bounds"], anchors, args.frames)
     segment = vision.segmenter(args.model)
     skipped, records = Counter(), []
     for sample in survey.stream_images(selected, token):
@@ -142,18 +149,24 @@ def inspect_views(page, args, tile, terrain, crossings, token):
             continue
         identifier = str(meta["id"])
         pose = dict(position=(cam.c-tile["origin"]).tolist(), rotation=cam.R.tolist(), fov=fov)
-        rendered = capture(page, pose, args.out/(identifier+".png"))
+        try:
+            rendered = capture(page, pose, args.out/(identifier+".png"))
+        except BlankCapture:
+            logging.warning("Holding unusable Babylon view %s", identifier)
+            skipped["blank-render"] += 1
+            continue
         labels = segment(corrected)
         candidates = vision.components(labels, valid)
         associate(candidates, crossings, cam, terrain, fov)
         score = vision.compare(corrected, rendered, labels, valid)
-        records.append(dict(imageId=identifier, capturedAt=meta.get("captured_at"), pose=pose,
+        records.append(dict(imageId=identifier, rectifiedHash=digest(corrected.tobytes()), capturedAt=meta.get("captured_at"), pose=pose,
                             candidates=candidates, comparison=score))
         logging.info("Compared %s with %d candidates, %s", identifier, len(candidates), score)
     require(records, f"No calibrated views among {len(selected)} frames. Skipped {skipped}")
     scores = [r["comparison"] for r in records if r["comparison"]["status"] == "compared"]
     median = {k: float(np.median([r[k] for r in scores])) for k in ("rgbMAE", "edgeF1")} if scores else None
-    return dict(compared=len(scores), median=median, selectionAnchors=len(anchors),
+    location = locate(records, tile["origin"], terrain)
+    return dict(location=location, compared=len(scores), median=median, selectionAnchors=len(anchors),
                 roadReview=review, attribution=attribution, model=vision.MODEL, modelRevision=vision.REVISION, inventoryTruncated=truncated,
                 selected=len(selected), skipped=skipped, frames=records,
                 detections=Counter(c["kind"] for r in records for c in r["candidates"]))
