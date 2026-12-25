@@ -1,0 +1,343 @@
+{
+  "resolution": [
+    1920,
+    1080
+  ],
+  "hour": 16,
+  "weather": "clear",
+  "cars": 100,
+  "pedestrians": 200,
+  "vehicle": "gt",
+  "backend": "Chromium WebGPU / SwiftShader",
+  "frames": [
+    {
+      "name": "drive",
+      "camera": {
+        "eye": [
+          3.768846602138325,
+          2.9630068831529854,
+          -0.4433754804729233
+        ],
+        "aim": [
+          14.694316662235437,
+          0.7381616441666079,
+          -7.071854003399324
+        ],
+        "fov": 1.0471975511965976
+      },
+      "volume": {
+        "indices": 6694083,
+        "activeTiles": 949,
+        "residentBytes": 108581924,
+        "meshCount": 1366,
+        "textures": 137,
+        "skinnedWalkers": 1,
+        "shadowPasses": [
+          {
+            "total": 289,
+            "rejected": 67,
+            "skippedIndices": 197925
+          },
+          {
+            "total": 289,
+            "rejected": 0,
+            "skippedIndices": 0
+          }
+        ]
+      },
+      "showcase": {
+        "indices": 6764673,
+        "activeTiles": 950,
+        "residentBytes": 109244312,
+        "meshCount": 1367,
+        "textures": 138,
+        "skinnedWalkers": 2,
+        "shadowPasses": [
+          {
+            "total": 290,
+            "rejected": 67,
+            "skippedIndices": 197925
+          },
+          {
+            "total": 290,
+            "rejected": 0,
+            "skippedIndices": 0
+          }
+        ]
+      },
+      "clock": 1.7999999999999985,
+      "player": {
+        "x": -104.43762312242032,
+        "y": 193.2797335420959,
+        "z": 14.538161644166609,
+        "heading": 0.543509255,
+        "speed": 11.09999999999998,
+        "steer": -0.34390000000000004,
+        "pitch": -0.04423508906693454,
+        "roll": -0.015240188861785216,
+        "distance": 10.602500000000013,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.011404716122090347,
+        "bodyRoll": -0.001893356849333087,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 25,
+        "released": 0,
+        "errors": 0,
+        "loaded": 25,
+        "pending": 0
+      },
+      "meanAbsoluteChangeRGB": [
+        12.285,
+        12.433,
+        10.434
+      ]
+    },
+    {
+      "name": "passing",
+      "camera": [
+        -116.2,
+        186.75,
+        16.8,
+        -106.5,
+        179.7,
+        17.32
+      ],
+      "volume": {
+        "indices": 7798797,
+        "activeTiles": 957,
+        "residentBytes": 108616952,
+        "meshCount": 1368,
+        "textures": 137,
+        "skinnedWalkers": 2,
+        "shadowPasses": [
+          {
+            "total": 287,
+            "rejected": 60,
+            "skippedIndices": 158517
+          },
+          {
+            "total": 287,
+            "rejected": 2,
+            "skippedIndices": 1668
+          }
+        ]
+      },
+      "showcase": {
+        "indices": 7875285,
+        "activeTiles": 958,
+        "residentBytes": 109279340,
+        "meshCount": 1369,
+        "textures": 138,
+        "skinnedWalkers": 2,
+        "shadowPasses": [
+          {
+            "total": 288,
+            "rejected": 60,
+            "skippedIndices": 159237
+          },
+          {
+            "total": 288,
+            "rejected": 2,
+            "skippedIndices": 1668
+          }
+        ]
+      },
+      "clock": 1.7999999999999985,
+      "player": {
+        "x": -104.43762312242032,
+        "y": 193.2797335420959,
+        "z": 14.538161644166609,
+        "heading": 0.543509255,
+        "speed": 11.09999999999998,
+        "steer": -0.34390000000000004,
+        "pitch": -0.04423508906693454,
+        "roll": -0.015240188861785216,
+        "distance": 10.602500000000013,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.011404716122090347,
+        "bodyRoll": -0.001893356849333087,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 25,
+        "released": 0,
+        "errors": 0,
+        "loaded": 25,
+        "pending": 0
+      },
+      "meanAbsoluteChangeRGB": [
+        13.016,
+        12.837,
+        10.888
+      ]
+    },
+    {
+      "name": "counter",
+      "camera": [
+        -107.05,
+        182.45,
+        16.88,
+        -101.35,
+        182.3,
+        16.94
+      ],
+      "volume": {
+        "indices": 7676955,
+        "activeTiles": 964,
+        "residentBytes": 108684104,
+        "meshCount": 1375,
+        "textures": 137,
+        "skinnedWalkers": 2,
+        "shadowPasses": [
+          {
+            "total": 292,
+            "rejected": 62,
+            "skippedIndices": 128568
+          },
+          {
+            "total": 292,
+            "rejected": 0,
+            "skippedIndices": 0
+          }
+        ]
+      },
+      "showcase": {
+        "indices": 7754163,
+        "activeTiles": 965,
+        "residentBytes": 109346492,
+        "meshCount": 1376,
+        "textures": 138,
+        "skinnedWalkers": 2,
+        "shadowPasses": [
+          {
+            "total": 293,
+            "rejected": 62,
+            "skippedIndices": 129288
+          },
+          {
+            "total": 293,
+            "rejected": 0,
+            "skippedIndices": 0
+          }
+        ]
+      },
+      "clock": 1.7999999999999985,
+      "player": {
+        "x": -104.43762312242032,
+        "y": 193.2797335420959,
+        "z": 14.538161644166609,
+        "heading": 0.543509255,
+        "speed": 11.09999999999998,
+        "steer": -0.34390000000000004,
+        "pitch": -0.04423508906693454,
+        "roll": -0.015240188861785216,
+        "distance": 10.602500000000013,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.011404716122090347,
+        "bodyRoll": -0.001893356849333087,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 25,
+        "released": 0,
+        "errors": 0,
+        "loaded": 25,
+        "pending": 0
+      },
+      "meanAbsoluteChangeRGB": [
+        17.144,
+        16.026,
+        12.97
+      ]
+    },
+    {
+      "name": "solanoSide",
+      "camera": [
+        -99.65,
+        193.16,
+        16.7,
+        -95.5,
+        182.5,
+        17.48
+      ],
+      "volume": {
+        "indices": 7320522,
+        "activeTiles": 965,
+        "residentBytes": 108724472,
+        "meshCount": 1377,
+        "textures": 137,
+        "skinnedWalkers": 1,
+        "shadowPasses": [
+          {
+            "total": 287,
+            "rejected": 60,
+            "skippedIndices": 166065
+          },
+          {
+            "total": 287,
+            "rejected": 2,
+            "skippedIndices": 1668
+          }
+        ]
+      },
+      "showcase": {
+        "indices": 7396290,
+        "activeTiles": 966,
+        "residentBytes": 109386860,
+        "meshCount": 1378,
+        "textures": 138,
+        "skinnedWalkers": 1,
+        "shadowPasses": [
+          {
+            "total": 288,
+            "rejected": 60,
+            "skippedIndices": 166785
+          },
+          {
+            "total": 288,
+            "rejected": 2,
+            "skippedIndices": 1668
+          }
+        ]
+      },
+      "clock": 1.7999999999999985,
+      "player": {
+        "x": -104.43762312242032,
+        "y": 193.2797335420959,
+        "z": 14.538161644166609,
+        "heading": 0.543509255,
+        "speed": 11.09999999999998,
+        "steer": -0.34390000000000004,
+        "pitch": -0.04423508906693454,
+        "roll": -0.015240188861785216,
+        "distance": 10.602500000000013,
+        "collided": false,
+        "braking": false,
+        "bodyPitch": 0.011404716122090347,
+        "bodyRoll": -0.001893356849333087,
+        "edge": false
+      },
+      "network": {
+        "sectors": 57,
+        "downloads": 25,
+        "released": 0,
+        "errors": 0,
+        "loaded": 25,
+        "pending": 0
+      },
+      "meanAbsoluteChangeRGB": [
+        14.066,
+        13.978,
+        11.977
+      ]
+    }
+  ]
+}
