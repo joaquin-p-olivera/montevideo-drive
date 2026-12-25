@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
-import { streetBodies, cargoHardware, streetContact } from '../../src/babylon/street-fleet.js';
+import { streetBodies, cargoHardware, streetContact, demister } from '../../src/babylon/street-fleet.js';
 test('street hatch and SUV preserve close detail within the traffic budget', async () => {
   const models = { hatch: { axles: [1, 0.77] }, suv: { axles: [1.15, 0.88] } };
   let calls = 0;
@@ -35,6 +35,12 @@ test('street hatch and SUV preserve close detail within the traffic budget', asy
     }
     assert.equal(m.detail.paint.attributes.doorJoints.count, m.detail.paint.attributes.position.count);
     assert.ok(m.detail.plate.attributes.uv);
+    const traces = demister(m.detail.glass);
+    assert.ok(traces.index.count > 0 && traces.index.count < 2200);
+    assert.ok(traces.attributes.normal.array.every(Number.isFinite));
+    assert.ok(
+      traces.attributes.position.array.every((v, i) => Number.isFinite(v) && (i % 3 !== 0 || v < -0.62))
+    );
   }
   assert.deepEqual(models.suv.axles, [1.15, 0.88]);
   const g = cargoHardware();

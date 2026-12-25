@@ -185,3 +185,64 @@ test('Two walkers with the same outfit preference retain separate rigs when pack
   assert.deepEqual(run(0, 2), run(2, 0));
   assert.deepEqual(run(14, 0), run(0, 14));
 });
+
+test('The outfit atlas covers each rig and retains the GE pigments after a slot is recycled', (t) => {
+  const scene = world(t);
+  const wardrobe = {};
+  for (const key of ['runner', 'resident', 'commuter']) {
+    const m = decodeSkin(model(key));
+    assert.equal(m.data.uvs.length * 3, m.data.positions.length * 2);
+    assert.ok(m.data.uvs.every((c) => c >= 0 && c <= 1));
+    assert.ok(m.data.indices.length / 3 < (key === 'runner' ? 29000 : 22000));
+    if (key !== 'runner') {
+      assert.deepEqual([...new Set(m.panels.map((p) => p[1]))].sort(), [-1, 0, 1, 2, 3, 4]);
+      wardrobe[key] = m;
+    }
+  }
+  const select = nearWalkers(scene, wardrobe);
+  const instanceMatrix = { array: new Float32Array(32) };
+  instanceMatrix.array[0] = 1;
+  const color = (r, g, b) => ({ array: new Float32Array([r, g, b]) });
+  const people = {
+    people: [{ scale: 1 }, { scale: 1 }, { scale: 1 }],
+    torso: {
+      instanceMatrix,
+      instanceColor: color(0.6, 0.1, 0.12),
+      geometry: { attributes: { skinTint: color(0.44, 0.34, 0.23), hairTint: color(0.08, 0.05, 0.03) } },
+    },
+    feet: { instanceMatrix, instanceColor: color(0.2, 0.1, 0.3) },
+    legs: { instanceColor: color(0.1, 0.3, 0.2) },
+  };
+  const mesh = scene.getMeshByName('Buceo commuter');
+  const source = wardrobe.commuter.data.colors.slice();
+  const coat = wardrobe.commuter.panels.find((p) => p[1] === 0)[0] * 4;
+  const dress = (id) => {
+    select([{ i: 0, id, d: 1 }], people, 2, 2, new Set());
+    return mesh.getVerticesData('color').slice();
+  };
+  const red = dress(0);
+  people.torso.instanceColor = color(0.1, 0.6, 0.12);
+  const green = dress(2);
+  assert.ok(red[coat] > green[coat] * 4);
+  assert.ok(green[coat + 1] > red[coat + 1] * 4);
+  assert.deepEqual(source, wardrobe.commuter.data.colors);
+  assert.ok(green.every((v) => Number.isFinite(v) && v >= 0 && v <= 1));
+});
+
+test('Blinking moves the lids without changing the bind shape or the number of draws', (t) => {
+  const scene = world(t);
+  const avatar = createAvatar();
+  avatar.mesh.visible = true;
+  const skin = decodeSkin(model('runner'));
+  const initial = skin.data.positions.slice();
+  const sync = syncAvatar(scene, avatar.mesh, null, skin);
+  const mesh = scene.getMeshByName('Buceo runner');
+  const blink = mesh.morphTargetManager.getTarget(0);
+  sync(0.46);
+  assert.ok(blink.influence > 0.99);
+  assert.notDeepEqual(blink.getPositions(), initial);
+  sync(0.14);
+  assert.equal(blink.influence, 0);
+  assert.deepEqual(initial, skin.data.positions);
+  assert.equal(scene.meshes.length, 2);
+});

@@ -19,7 +19,7 @@ VOLUME = {
 }
 
 
-def capture(folder, profile, motion=False, coast=False):
+def capture(folder, profile, motion=False, coast=False, portraits=False):
     folder.mkdir(parents=True, exist_ok=True)
     width, height = (1280, 720) if motion else (1920, 1080)
     with serve(WEB/'public') as url, sync_playwright() as pw:
@@ -62,9 +62,11 @@ def capture(folder, profile, motion=False, coast=False):
             state = page.evaluate('study.keyframe(.05)')
             if not coast:
                 snap('walk', page.evaluate('study.observer()'), state)
+            extras = page.evaluate('study.portraits()') if portraits else []
+            print('NPC cameras',extras,flush=True)
             x, y, z, a = (player[k] for k in ('x', 'y', 'z', 'heading'))
             portrait = (x+1.38*math.cos(a), y+1.38*math.sin(a), z+1.58, x, y, z+1.34)
-            for name, pose in [('portrait', portrait), *VOLUME.items()]:
+            for name, pose in [('portrait', portrait), *((e['name'],e['pose']) for e in extras), *VOLUME.items()]:
                 if coast and name not in ('gallery', 'roof'):
                     continue
                 snap(name, pose, page.evaluate('p=>study.view(p)', pose))
@@ -78,5 +80,6 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--motion', action='store_true')
     mode.add_argument('--coast', action='store_true')
+    mode.add_argument('--portraits', action='store_true')
     args = parser.parse_args()
-    capture(args.folder, args.profile, args.motion, args.coast)
+    capture(args.folder, args.profile, args.motion, args.coast, args.portraits)

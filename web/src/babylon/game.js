@@ -388,6 +388,7 @@ export async function startGame(webgl = false) {
       view: sim.view,
       stats: sim.stats,
       observer: explore.state,
+      portraits: sim.portraitCameras,
       async keyframe(dt) {
         if (!paused()) advance(dt);
         present();
