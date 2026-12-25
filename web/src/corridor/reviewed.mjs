@@ -1,4 +1,4 @@
-import { decodeArchitecture, buildArchitecture } from './street-architecture.mjs';
+import { decodeEstimates, decodeArchitecture, buildArchitecture } from './street-architecture.mjs';
 import { openingTrim, bindWalls } from './street-lod.mjs';
 import * as Geo from '../geometry/index.js';
 
@@ -50,6 +50,22 @@ export async function decodeReviewed(bytes, pin, catalog) {
   return decodeTiles(data.tiles, pin, catalog);
 }
 
+function decodeShell(building) {
+  const shell = new Float32Array(unpack(building.shell).buffer);
+  const { sourceTriangles, removed } = building;
+  if (removed !== undefined) {
+    check(Number.isSafeInteger(sourceTriangles) && Array.isArray(removed) && removed.length > 0);
+    check(
+      removed.every(
+        (n, i) => Number.isSafeInteger(n) && n >= 0 && n < sourceTriangles && (!i || n > removed[i - 1])
+      )
+    );
+    check(shell.length || removed.length < sourceTriangles);
+  } else check(shell.length && sourceTriangles === undefined);
+  check(shell.length % 9 === 0 && shell.every(Number.isFinite));
+  return { shell, sourceTriangles, removed };
+}
+
 function decodeTiles(entries, pin, catalog) {
   const tiles = new Map();
   const walls = new Map();
@@ -65,18 +81,6 @@ function decodeTiles(entries, pin, catalog) {
     const owners = new Map();
     for (const building of entry.buildings) {
       check(tile.buildingIds.includes(building.id) && !owners.has(building.id) && building.parts.length);
-      const shell = new Float32Array(unpack(building.shell).buffer);
-      const { sourceTriangles, removed } = building;
-      if (removed !== undefined) {
-        check(Number.isSafeInteger(sourceTriangles) && Array.isArray(removed) && removed.length > 0);
-        check(
-          removed.every(
-            (n, i) => Number.isSafeInteger(n) && n >= 0 && n < sourceTriangles && (!i || n > removed[i - 1])
-          )
-        );
-        check(shell.length || removed.length < sourceTriangles);
-      } else check(shell.length && sourceTriangles === undefined);
-      check(shell.length % 9 === 0 && shell.every(Number.isFinite));
       const parts = building.parts.map((part) => {
         const position = new Float32Array(unpack(part.position).buffer);
         const color = unpack(part.color);
@@ -99,7 +103,7 @@ function decodeTiles(entries, pin, catalog) {
         return { ...part, position, color };
       });
       const architecture = decodeArchitecture(building.architecture ?? [], parts, raw);
-      owners.set(building.id, { shell, parts, sourceTriangles, removed, architecture });
+      owners.set(building.id, { ...decodeShell(building), parts, architecture });
     }
     tiles.set(tile.id, owners);
   }
@@ -132,7 +136,7 @@ async function readBytes(url, pin, signal, compressed = true) {
   return bytes;
 }
 
-export async function streetIndex(url, pin, catalog) {
+export async function streetIndex(url, pin, catalog, includeEstimates = true) {
   const index = await verify(
     await readBytes(
       new URL('streets/index.json?v=' + pin.sha256, url),
@@ -164,25 +168,102 @@ export async function streetIndex(url, pin, catalog) {
     );
     descriptors.set(row.id, row);
   }
+  if (includeEstimates && index.estimates) {
+    const available = new Set(catalog.tiles.map((t) => t.id));
+    for (const row of index.estimates) {
+      const measured = descriptors.get(row.id);
+      check(
+        available.delete(row.id) &&
+          /^[0-9a-f]{64}$/.test(row.sha256) &&
+          Number.isSafeInteger(row.bytes) &&
+          row.bytes > 0 &&
+          row.bytes <= 384 * 1024 &&
+          Number.isSafeInteger(row.walls) &&
+          row.walls > 0 &&
+          Number.isSafeInteger(row.buildings) &&
+          row.buildings > 0 &&
+          row.buildings <= row.walls &&
+          Number.isSafeInteger(row.shared) &&
+          row.shared >= 0 &&
+          row.shared <= Math.min(row.buildings, measured?.buildings ?? 0)
+      );
+      descriptors.set(row.id, {
+        id: row.id,
+        measured,
+        estimate: row,
+        buildings: (measured?.buildings ?? 0) + row.buildings - row.shared,
+        bytes: (measured?.bytes ?? 0) + row.bytes,
+      });
+    }
+  }
   return descriptors;
 }
 
-export async function streetTile(url, task, signal) {
-  const pin = task.asset;
+async function packet(url, pin, signal) {
   const timeout = AbortSignal.timeout(5000);
   const bytes = await readBytes(
     new URL('streets/' + pin.sha256 + '.json.gz', url),
     pin,
     AbortSignal.any([timeout, signal])
   );
-  const entry = await verify(bytes, pin);
-  const result = decodeTiles([entry], pin, { tiles: [task.tile] });
+  return verify(bytes, pin);
+}
+
+async function measuredOwners(url, tile, pin, signal) {
+  const entry = await packet(url, pin, signal);
+  const result = decodeTiles([entry], pin, { tiles: [tile] });
   check(
     result.count === pin.walls &&
       result.near === (pin.near ?? pin.walls) &&
       entry.buildings.length === pin.buildings
   );
-  return result.tiles.get(task.tile.id);
+  return result.tiles.get(tile.id);
+}
+
+// Estimate patches contain the union of both sets of shell cuts. Only
+// install them after verifying the matching measured packet and all owners.
+export function mergeEstimates(tile, asset, packet, measured) {
+  check(
+    packet.kind === 'regional-street-estimates' &&
+      packet.schemaVersion === 1 &&
+      packet.id === tile.id &&
+      packet.buildingsSha256 === tile.assets.buildings.sha256 &&
+      JSON.stringify(packet.origin) === JSON.stringify(tile.origin) &&
+      packet.measuredSha256 === (asset.measured?.sha256 ?? null) &&
+      packet.buildings.length === asset.estimate.buildings
+  );
+  const entries = new Map(measured);
+  const seen = new Set();
+  for (const owner of measured.values()) for (const p of owner.parts) seen.add(p.wall);
+  const before = seen.size;
+  const owners = new Set(tile.buildingIds);
+  for (const b of packet.buildings) {
+    const original = measured.get(b.id);
+    check(
+      owners.delete(b.id) &&
+        b.removed &&
+        (!original?.removed ||
+          (original.sourceTriangles === b.sourceTriangles &&
+            original.removed.every((i) => b.removed.includes(i))))
+    );
+    const estimates = decodeEstimates(b.plans, raw, seen);
+    entries.set(b.id, { parts: [], architecture: new Map(), ...original, ...decodeShell(b), estimates });
+  }
+  check(entries.size === asset.buildings && seen.size - before === asset.estimate.walls);
+  return entries;
+}
+
+export async function streetTile(url, { tile, asset }, signal, onEstimateFailure) {
+  if (!asset.estimate) return measuredOwners(url, tile, asset, signal);
+  const measured = asset.measured ? await measuredOwners(url, tile, asset.measured, signal) : new Map();
+  try {
+    return mergeEstimates(tile, asset, await packet(url, asset.estimate, signal), measured);
+  } catch (error) {
+    signal.throwIfAborted();
+    if (!onEstimateFailure || !measured.size) throw error;
+    onEstimateFailure(error);
+    return measured;
+  }
 }
 
 export async function loadReviewed(url, pin, catalog) {
@@ -258,7 +339,7 @@ export function streetBatch(entries, origin) {
   for (const entry of entries.values()) {
     length += entry.shell.length;
     const extra = [];
-    for (const [wall, plan] of entry.architecture ?? []) {
+    for (const [wall, plan] of [...(entry.architecture ?? []), ...(entry.estimates ?? [])]) {
       const [x, , z, u, v, w] = plan.plane;
       walls.set(wall, {
         minX: Math.min(x, x + w * u),
@@ -267,7 +348,7 @@ export function streetBatch(entries, origin) {
         maxZ: Math.max(z, z + w * v),
         active: false,
       });
-      extra.push(...buildArchitecture(plan));
+      extra.push(...buildArchitecture(plan, entry.estimates?.has(wall)));
     }
     for (const part of entry.parts.concat(extra)) {
       const key = part.material + '/' + part.roughness;
@@ -298,20 +379,20 @@ export function streetBatch(entries, origin) {
     if (!finishes.has(key)) finishes.set(key, []);
     finishes.get(key).push(trim);
   }
+  const changes = (part) => part === trim || (part.close !== null && walls.has(part.wall));
   for (const [key, parts] of finishes) {
     const position = new Float32Array(parts.reduce((sum, part) => sum + part.position.length, 0));
     const color = new Uint8Array((position.length / 3) * 4);
     let start = 0;
     const spans = [];
-    if (walls.size)
-      parts.sort((a, b) => Number(a === trim || walls.has(a.wall)) - Number(b === trim || walls.has(b.wall)));
+    if (walls.size) parts.sort((a, b) => Number(changes(a)) - Number(changes(b)));
     for (const part of parts) {
       if (part === trim) {
         for (const row of trim.ranges.values()) {
           for (const [a, b] of row.spans)
             spans.push({ wall: row, close: true, start: start / 3 + a, end: start / 3 + b });
         }
-      } else if (walls.has(part.wall))
+      } else if (changes(part))
         spans.push({
           wall: walls.get(part.wall),
           close: !!part.close,

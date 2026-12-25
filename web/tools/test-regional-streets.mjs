@@ -7,7 +7,7 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import * as Geo from '../src/geometry/index.js';
 import { CorridorGround } from '../src/corridor/ground.mjs';
-import { decodeArchitecture } from '../src/corridor/street-architecture.mjs';
+import { decodeArchitecture, decodeEstimates } from '../src/corridor/street-architecture.mjs';
 import { streetBatch, streetIndex, streetTile } from '../src/corridor/reviewed.mjs';
 import { createStream } from '../src/corridor/stream.mjs';
 import { planSelection, validateCatalog } from '../src/world/streaming.mjs';
@@ -62,7 +62,7 @@ async function visit(stream, tile) {
   return state;
 }
 
-test('every owner loads its measured wall package after the base, then evicts both', async (t) => {
+test('each sector loads its measured and estimated owners after the base and evicts all layers', async (t) => {
   t.mock.method(globalThis, 'fetch', serve);
   const facades = await streetIndex(url, pin, catalog);
   const { stream, scene } = fixture(t, facades);
@@ -70,11 +70,21 @@ test('every owner loads its measured wall package after the base, then evicts bo
   let planned = 0,
     openings = 0,
     candidates = 0;
+  const inferred = new Set();
+  let estimateOpenings = 0,
+    shared = 0;
   let peak = 0;
   for (const tile of tiles.values()) {
     const state = await visit(stream, tile);
     peak = Math.max(peak, state.residentAndReservedBytes);
     assert.equal(state.streetFallbacks, 0);
+    assert.equal(state.estimateFallbacks, 0);
+    const estimate = facades.get(tile.id)?.estimate;
+    assert.equal(state.estimatedBuildings.length, estimate?.buildings ?? 0);
+    assert.deepEqual(
+      new Set([...state.measuredBuildings, ...state.estimatedBuildings]),
+      new Set(state.streetBuildings)
+    );
     const count = facades.get(tile.id)?.buildings ?? 0;
     assert.equal(state.streetBuildings.length, count, tile.id);
     if (count) {
@@ -90,6 +100,12 @@ test('every owner loads its measured wall package after the base, then evicts bo
         new AbortController().signal
       );
       for (const entry of entries.values()) {
+        if (entry.parts.length && entry.estimates) shared++;
+        for (const [wall, plan] of entry.estimates ?? []) {
+          assert(!inferred.has(wall));
+          inferred.add(wall);
+          estimateOpenings += plan.openings.length;
+        }
         for (const plan of entry.architecture.values()) {
           planned++;
           openings += plan.openings.length;
@@ -122,8 +138,15 @@ test('every owner loads its measured wall package after the base, then evicts bo
     assert.equal(stream.snapshot().memory.bytes, 0);
   }
   if (process.env.STREET_REPORT) {
-    const { architecture } = JSON.parse(await readFile(process.env.STREET_REPORT));
+    const { architecture, estimates } = JSON.parse(await readFile(process.env.STREET_REPORT));
     assert.ok(architecture);
+    assert.equal(inferred.size, estimates.walls ?? 0);
+    assert.equal(
+      inferred.size,
+      Object.values(estimates.typologies).reduce((a, b) => a + b, 0)
+    );
+    assert.equal(estimateOpenings, (estimates.candidate ?? 0) + (estimates.procedural ?? 0));
+    assert.equal(shared, estimates.sharedBuildings ?? 0);
     assert.equal(planned, architecture.walls ?? 0);
     assert.equal(openings, (architecture.procedural ?? 0) + (architecture.candidate ?? 0));
     assert.equal(candidates, architecture.candidate ?? 0);
@@ -133,6 +156,9 @@ test('every owner loads its measured wall package after the base, then evicts bo
     packages: facades.size,
     buildings: observed.size,
     peak,
+    inferred: inferred.size,
+    estimateOpenings,
+    shared,
     planned,
     openings,
     candidates,
@@ -381,4 +407,125 @@ test('balconies and displays lower only the sill and project beyond the reveal',
     }
     assert.ok(Math.abs(maxDepth - depth) < 0.00001);
   }
+});
+
+test('damaged estimate leaves the measured shell and its plans intact', async (t) => {
+  const mock = t.mock.method(globalThis, 'fetch', serve);
+  const mixed = await streetIndex(url, pin, catalog);
+  const asset = [...mixed.values()].find((row) => row.measured);
+  if (!asset) return t.skip('No mixed sector');
+  const tile = tiles.get(asset.id);
+  const signal = new AbortController().signal;
+  const original = await streetTile(url, { tile, asset: asset.measured }, signal);
+  const extended = await streetTile(url, { tile, asset }, signal);
+  for (const [id, entry] of original) {
+    assert.deepEqual(extended.get(id).parts, entry.parts);
+    assert.deepEqual(extended.get(id).architecture, entry.architecture);
+  }
+  assert.equal(asset.bytes, asset.measured.bytes + asset.estimate.bytes);
+  mock.mock.mockImplementation((path, opts) =>
+    path.pathname.endsWith(asset.estimate.sha256 + '.json.gz') ? new Response('invalid') : serve(path, opts)
+  );
+  let errors = 0;
+  const fallback = await streetTile(url, { tile, asset }, signal, () => errors++);
+  assert.equal(errors, 1);
+  assert.deepEqual(fallback, original);
+  await assert.rejects(streetTile(url, { tile, asset }, signal));
+});
+
+test('estimated openings keep a single masonry surface at either distance', () => {
+  const { parts, plan, decode } = example();
+  const entry = { parts: [], shell: new Float32Array(), estimates: decode([plan]) };
+  const group = streetBatch(new Map([[{}, entry]]), new Geo.Point());
+  const find = (material) => group.children.find((n) => n.name.startsWith('streets/' + material)).geometry;
+  const brick = find('brick'),
+    glass = find('glass');
+  const left = () => glass.attributes.position.getZ(glass.index.array[0]);
+  assert.equal(left(), 0);
+  assert.equal(glass.drawRange.count, 6);
+  const flat = brick.drawRange.count;
+  assert.equal(flat, 24);
+  assert.equal(group.updateTrim(2, 2), 1);
+  assert.ok(Math.abs(left() + 0.13) < 0.00001);
+  assert.equal(glass.drawRange.count, 6);
+  assert.equal(brick.drawRange.count, flat + 24);
+  assert.equal(group.updateTrim(2, 39), 0);
+  assert.equal(left(), 0);
+  assert.equal(brick.drawRange.count, flat);
+  assert.equal(parts[0].position[2], 0);
+});
+
+test('both generated levels follow a shared crease and reject invalid offsets', () => {
+  const { plan } = example();
+  const estimate = {
+    ...plan,
+    wall: 'b'.repeat(24),
+    material: 'brick',
+    tint: [78, 83, 92],
+    fold: [2, -0.024, -0.005, 0.002],
+  };
+  const decode = (rows) => decodeEstimates(rows, (x) => Buffer.from(x, 'base64'), new Set());
+  assert.throws(() => decode([estimate, estimate]));
+  assert.throws(() => decode([{ ...estimate, fold: [2, -0.024, -0.005, 0.03] }]));
+  const entry = { shell: [], parts: [], estimates: decode([estimate]) };
+  const group = streetBatch(new Map([[{}, entry]]), new Geo.Point());
+  const glass = group.children.find((n) => n.name.startsWith('streets/glass')).geometry;
+  for (const [distance, offset] of [
+    [41, 0],
+    [3, -0.13],
+    [40, 0],
+  ]) {
+    group.updateTrim(2, distance);
+    assert.equal(glass.drawRange.count, 12);
+    const p = glass.attributes.position;
+    const edges = new Set();
+    for (const i of glass.index.array.slice(0, 12)) {
+      const x = p.getX(i);
+      edges.add(x);
+      const z = -0.024 + (x - 2) * (x < 2 ? -0.005 : 0.002);
+      assert.ok(Math.abs(p.getZ(i) - z - offset) < 1e-6);
+    }
+    assert.deepEqual([...edges], [1, 2, 3]);
+  }
+});
+
+test('the corridor budget retains every previously selectable measured packet', async (t) => {
+  t.mock.method(globalThis, 'fetch', serve);
+  const measured = await streetIndex(url, pin, catalog, false);
+  const combined = await streetIndex(url, pin, catalog);
+  const velocities = [
+    [0, 0],
+    [15, 0],
+    [-15, 0],
+    [0, 15],
+    [0, -15],
+  ];
+  let scenarios = 0,
+    reservations = 0,
+    upgrades = 0,
+    peakBytes = 0;
+  for (const tile of tiles.values()) {
+    const [east, north] = tile.origin;
+    for (const dx of [5, 128, 251])
+      for (const dy of [5, 128, 251])
+        for (const velocity of velocities) {
+          const select = (facades) =>
+            planSelection(tiles, east + dx, north + dy, { radius: 145, velocity, facades });
+          const base = select(measured),
+            next = select(combined);
+          assert.deepEqual(next.active, base.active);
+          assert(next.bytes <= 32 * 1024 ** 2);
+          peakBytes = Math.max(peakBytes, next.bytes);
+          scenarios++;
+          for (const [key, task] of base.tasks) {
+            if (task.layer !== 'facades') continue;
+            const asset = next.tasks.get(key)?.asset;
+            assert.equal((asset?.measured ?? asset)?.sha256, task.asset.sha256, key);
+            reservations++;
+          }
+          for (const task of next.tasks.values())
+            if (task.layer === 'facades' && task.asset.estimate) upgrades++;
+        }
+  }
+  console.log({ scenarios, reservations, upgrades, peakBytes });
 });

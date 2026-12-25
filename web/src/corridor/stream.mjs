@@ -217,10 +217,14 @@ export function createStream({
       async load(task, signal) {
         if (task.layer === 'facades') {
           try {
-            const entries = await streetTile(base, task, signal);
-            downloadedFiles++;
-            downloadedBytes += task.asset.bytes;
-            return { source: task, entries };
+            let estimateFallback = false;
+            const entries = await streetTile(base, task, signal, (error) => {
+              console.warn('Keeping measured street geometry', task.tile.id, error);
+              estimateFallback = true;
+            });
+            downloadedFiles += task.asset.measured && !estimateFallback ? 2 : 1;
+            downloadedBytes += estimateFallback ? task.asset.measured.bytes : task.asset.bytes;
+            return { source: task, entries, estimateFallback };
           } catch (error) {
             signal.throwIfAborted();
             console.warn('Keeping original corridor geometry', task.tile.id, error);
@@ -294,6 +298,12 @@ export function createStream({
           layer.root = root;
           if (root.updateTrim) updateTrim(layer);
           layer.additions = additions;
+          layer.measured = [];
+          layer.estimated = [];
+          for (const [node, entry] of entries) {
+            if (entry.parts.length) layer.measured.push(nameOf(node));
+            if (entry.estimates) layer.estimated.push(nameOf(node));
+          }
           layer.buildings = buildings;
           buildings.streetNodes = additions;
           visibility(buildings, { layer: 'buildings', ids: buildings.ids }, true);
@@ -386,6 +396,12 @@ export function createStream({
           streetBuildings: [...manager.loaded.values()].flatMap(({ resource }) =>
             [...(resource.additions?.keys() ?? [])].map(nameOf)
           ),
+          measuredBuildings: [...manager.loaded.values()].flatMap(({ resource }) => resource.measured ?? []),
+          estimatedBuildings: [...manager.loaded.values()].flatMap(
+            ({ resource }) => resource.estimated ?? []
+          ),
+          estimateFallbacks: [...manager.loaded.values()].filter(({ resource }) => resource.estimateFallback)
+            .length,
           streetFallbacks: [...manager.loaded.values()].filter(({ resource }) => resource.fallback).length,
         }),
         ...(reviewed && {

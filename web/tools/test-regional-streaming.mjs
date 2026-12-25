@@ -243,3 +243,76 @@ test('a rejected fetch on a fast sector change does not poison a later revisit',
   assert.deepEqual(loaded.sort(), desired.sort());
   manager.close();
 });
+
+test('reserve all measured packets before any estimate, even for the current sector', () => {
+  const catalog = fixture();
+  const tiles = validateCatalog(catalog);
+  const [a, b] = catalog.tiles;
+  const pos = [a.bounds[2] - 1, A[1]];
+  const core = planSelection(tiles, ...pos, { radius: 3 });
+  const measured = { bytes: 40 },
+    estimate = { bytes: 30 };
+  const mixed = { bytes: 70, measured, estimate };
+  const facades = new Map([
+    [a.id, mixed],
+    [b.id, mixed],
+  ]);
+  const at = (extra) => planSelection(tiles, ...pos, { radius: 3, maxBytes: core.bytes + extra, facades });
+  assert.equal(at(80).tasks.get(a.id + '/facades').asset, measured);
+  assert.equal(at(80).tasks.get(b.id + '/facades').asset, measured);
+  assert.equal(at(110).tasks.get(a.id + '/facades').asset, mixed);
+  assert.equal(at(110).tasks.get(b.id + '/facades').asset, measured);
+  assert.equal(at(140).bytes, core.bytes + 140);
+  facades.set(a.id, { bytes: 30, estimate });
+  assert.equal(at(40).tasks.has(a.id + '/facades'), false);
+  assert.equal(at(40).tasks.get(b.id + '/facades').asset, measured);
+});
+
+test('changing facade allowance cancels pending upgrades and releases oversized resident batches', async () => {
+  const catalog = fixture();
+  const [a] = catalog.tiles;
+  const key = a.id + '/facades';
+  const measured = { bytes: 40 },
+    mixed = { bytes: 70, measured, estimate: { bytes: 30 } };
+  const mounted = [],
+    disposed = [];
+  let resolve;
+  const manager = new StreamManager(
+    catalog,
+    {
+      async load(task) {
+        if (task.key === key && !resolve)
+          await new Promise((done) => {
+            resolve = done;
+          });
+        return task;
+      },
+      attach(task) {
+        if (task.key === key) mounted.push(task.asset);
+      },
+      dispose(task) {
+        if (task.key === key) disposed.push(task.asset);
+      },
+    },
+    { radius: 3, maxBytes: 840, facades: new Map([[a.id, mixed]]) }
+  );
+  const edge = [a.bounds[2] - 1, A[1]];
+  manager.update(...A);
+  await tick();
+  assert.equal(manager.pending.get(key).task.asset, mixed);
+  manager.update(...edge);
+  assert(manager.pending.get(key).controller.signal.aborted);
+  resolve();
+  await settled(manager);
+  assert.deepEqual(mounted, [measured]);
+  assert.deepEqual(disposed, [mixed]);
+  assert.equal(manager.snapshot().residentAndReservedBytes, 840);
+  manager.update(...A);
+  await settled(manager);
+  manager.update(...edge);
+  await settled(manager);
+  assert.deepEqual(mounted, [measured, mixed, measured]);
+  assert.deepEqual(disposed, [mixed, measured, mixed]);
+  assert.equal(manager.snapshot().residentAndReservedBytes, 840);
+  manager.close();
+});

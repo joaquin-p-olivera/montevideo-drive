@@ -1,4 +1,4 @@
-"""Plan road-visible fronts across a sealed integration and stream measured details by owner."""
+"""Plan road-visible fronts and deliver measured and estimated facades by owner."""
 import argparse
 from base64 import b64decode
 from collections import Counter, defaultdict
@@ -129,8 +129,29 @@ def shell_patch(mesh, cut):
     return dict(sourceTriangles=len(original), removed=removed, shell=indexed(binary(fragments)) if fragments else "")
 
 
-def recover_shell(triangles, wall):
-    """Fit a small depth correction only against a single, nearly complete vertical backing."""
+def fit_fold(x, z, width):
+    """Fit two connected vertical planes only at an existing mesh seam."""
+    # A vertex shared by both strips marks the crease. Reject any plane
+    # crossing that crease, even when its endpoints alone would fit.
+    options = []
+    for pivot in np.unique(x[(x > .1) & (x < width-.1)]):
+        if np.any((x.min(axis=1) < pivot-.001) & (x.max(axis=1) > pivot+.001)):
+            continue
+        dx = x.ravel()-pivot
+        basis = np.column_stack([np.ones_like(dx), np.minimum(dx, 0), np.maximum(dx, 0)])
+        params, _, rank, _ = np.linalg.lstsq(basis, z.ravel(), rcond=None)
+        depth, left, right = params
+        error = float(np.max(abs(basis @ params-z.ravel())))
+        if (rank == 3 and error <= .004 and max(abs(left), abs(right)) <= .02 and
+                max(abs(depth), abs(depth-left*pivot), abs(depth+right*(width-pivot))) <= .025):
+            options.append((error, [float(pivot), *params.tolist()]))
+    if options:
+        error, fold = min(options)
+        return dict(fold=fold, errorM=error)
+
+
+def recover_shell(triangles, wall, *, allow_fold=False):
+    """Require nearly complete, non-overlapping backing before correcting depth."""
     base, right = np.asarray(wall["baseLocal"]), np.asarray(wall["right"])
     normal = np.cross(right, [0., 1., 0.])
     width, height = wall["sizeM"]
@@ -150,7 +171,11 @@ def recover_shell(triangles, wall):
     slope, offset = np.polyfit(x[mask].ravel(), z[mask].ravel(), 1)
     error = float(np.max(np.abs(z[mask]-slope*x[mask]-offset)))
     if error > .004 or abs(slope) > .01 or max(abs(offset), abs(offset+slope*width)) > .025:
-        return None
+        fit = fit_fold(x[mask], z[mask], width) if allow_fold else None
+        if not fit:
+            return None
+    else:
+        fit = dict(offsetM=float(offset), slope=float(slope), errorM=error)
     # Translate the clipping window in depth only. Its horizontal and vertical
     # boundaries stay identical to those of the original facade.
     middle = (z[mask].max()+z[mask].min())/2
@@ -158,7 +183,7 @@ def recover_shell(triangles, wall):
         return None
     fragments = clip(triangles[mask], dict(wall, baseLocal=base+middle*normal))
     cut = np.concatenate([triangles[~mask], fragments])
-    fit = dict(offsetM=float(offset), slope=float(slope), errorM=error, coverage=float(coverage))
+    fit["coverage"] = float(coverage)
     return (cut, fit) if len(cut) else None
 
 
@@ -184,7 +209,7 @@ def paint(parts, measurement):
                    color=binary(rgba*(len(b64decode(surface["color"]))//4)))
 
 
-def measured_layer(tile, rows, walls, near, buildings, budget, *, far):
+def measured_layer(tile, rows, walls, near, buildings, budget, *, far, admitted=None):
     """Reserve the original near set, then spend the freed space on measured far meshes."""
     by_id = {w["wallId"]: w for w in walls}
     require(len(walls) == len(by_id), "Duplicate wall")
@@ -269,9 +294,81 @@ def measured_layer(tile, rows, walls, near, buildings, budget, *, far):
                 break
     if not pieces:
         return None
+    if admitted is not None:
+        admitted.update(shells)
     layer = dict(header, buildings=list(pieces.values()))
     require(len(encoded(layer)) == used <= budget, "Invalid facade packet accounting")
     return layer
+
+
+def estimated_layer(tile, targets, walls, meshes, admitted, hints, budget, measured_sha):
+    """Extend the frozen cuts in an optional packet tied to the exact measured layer."""
+    by_id = {w["wallId"]: w for w in walls}
+    grouped = defaultdict(list)
+    for row in targets:
+        wall = by_id[row["wall"]]
+        owner = row["building"]
+        require(row["source"] == "procedural" and not row.get("selected")
+                and wall["buildingId"] == owner and owner in meshes, "Invalid estimated wall")
+        grouped[owner].append((row, wall))
+    header = dict(kind="regional-street-estimates", schemaVersion=1, id=tile["id"], origin=tile["origin"],
+                  buildingsSha256=tile["assets"]["buildings"]["sha256"], measuredSha256=measured_sha)
+    pieces, counts = [], Counter()
+    used = len(encoded(dict(header, buildings=[])))-1
+    for owner, group in grouped.items():
+        v, f = meshes[owner]
+        shell = admitted[owner] if owner in admitted else v[f]
+        # A mixed owner may already have a measured shop. Never infer a second one.
+        display = None if owner in admitted else architecture.display_bay([w for _, w in group], hints.get(owner))
+        plans, accepted = [], None
+        for row, wall in group:
+            cut = clip(shell, wall)
+            fit = None
+            if not len(cut) or np.array_equal(cut, shell):
+                repair = recover_shell(shell, wall, allow_fold=True)
+                if repair is None:
+                    row["estimateHold"] = "shell"
+                    counts["shell"] += 1
+                    continue
+                cut, fit = repair
+            fold = fit and fit.get("fold")
+            plan, features = architecture.recipe(wall, None, None if fold else fit, display)
+            if fold:
+                plan["fold"] = fold
+            del plan["slot"]
+            plan.update(wall=wall["wallId"], material=wall["material"], tint=architecture.linear(wall["tintSRGB"]))
+            candidate = dict(id=owner, plans=plans+[plan], **shell_patch(meshes[owner], cut))
+            size = len(encoded(candidate))
+            if used+size > budget:
+                row["estimateHold"] = "budget"
+                counts["budget"] += 1
+                continue
+            shell = cut
+            plans.append(plan)
+            accepted = candidate, size
+            row["estimate"] = dict(typology=wall["architecture"].get("typology", "neutral"),
+                                   source="procedural", features=dict(features))
+            if fit:
+                row["estimate"]["shellFit"] = fit
+                counts["recovered"] += 1
+                if fold:
+                    counts["folded"] += 1
+            if features["shopfront"]:
+                row["estimate"]["shopBasis"] = "parcel-permit"
+            counts.update(features)
+            counts["walls"] += 1
+        if accepted:
+            piece, size = accepted
+            pieces.append(piece)
+            used += size
+            counts["buildings"] += 1
+            if owner in admitted:
+                counts["sharedBuildings"] += 1
+    if not pieces:
+        return None, counts
+    packet = dict(header, buildings=pieces)
+    require(len(encoded(packet)) == used <= budget, "Invalid estimate packet accounting")
+    return packet, counts
 
 
 def build(root, revision, out, corridor, budget=LIMIT, with_base=False, survey=None):
@@ -303,7 +400,8 @@ def build(root, revision, out, corridor, budget=LIMIT, with_base=False, survey=N
     out.mkdir()
     dest = out/"streets"
     dest.mkdir()
-    summaries, descriptors = [], []
+    summaries, descriptors, estimates = [], [], []
+    estimated, typologies = Counter(), Counter()
     hints, detail = architecture.municipal_hints(), Counter()
     for tile in pe["tiles"]:
         key = tile["id"]
@@ -325,13 +423,15 @@ def build(root, revision, out, corridor, budget=LIMIT, with_base=False, survey=N
             if observations:
                 history[key] = observations
         selected = []
+        admitted, measured_sha = {}, None
+        base = asset(tile["assets"]["buildings"]) if rows else None
         if any(r["source"] == "mapillary" for r in rows):
             layer = measured_layer(tiles[key], rows, walls, asset(tile["facadeLods"]["near"]),
-                                   asset(tile["assets"]["buildings"]), budget, far=asset(tile["facadeLods"]["far"]))
+                                   base, budget, far=asset(tile["facadeLods"]["far"]), admitted=admitted)
             if layer:
                 detail.update(architecture.attach(layer, rows, walls, hints, budget))
                 data = encoded(layer)
-                sha = digest(data)
+                measured_sha = sha = digest(data)
                 (dest/(sha+".json.gz")).write_bytes(gzip.compress(data, mtime=0))
                 selected = [r for r in rows if r.get("selected")]
                 descriptors.append(dict(id=key, sha256=sha, bytes=len(data), walls=len(selected),
@@ -339,6 +439,17 @@ def build(root, revision, out, corridor, budget=LIMIT, with_base=False, survey=N
                                         buildings=len(layer["buildings"]), higher=sum(r["confidence"] == "higher"
                                                                                    for r in selected)))
         targets = [r for r in rows if r["source"] == "procedural"]
+        if targets:
+            packet, counts = estimated_layer(tiles[key], targets, walls, primitives(base), admitted, hints,
+                                             budget, measured_sha)
+            estimated.update(counts)
+            typologies.update(row["estimate"]["typology"] for row in targets if "estimate" in row)
+            if packet:
+                data = encoded(packet)
+                sha = digest(data)
+                (dest/(sha+".json.gz")).write_bytes(gzip.compress(data, mtime=0))
+                estimates.append(dict(id=key, sha256=sha, bytes=len(data), walls=counts["walls"],
+                                      buildings=counts["buildings"], shared=counts["sharedBuildings"]))
         summaries.append(dict(id=key, total=len(walls), visible=len(rows), measured=sum(
             r["source"] == "mapillary" for r in rows), delivered=len(selected), targets=len(targets),
             near=sum(r["lod"] == "near" for r in selected),
@@ -367,7 +478,11 @@ def build(root, revision, out, corridor, budget=LIMIT, with_base=False, survey=N
                 "Different adaptive survey totals")
         atomic(out/"complementary.json", seal(dict(job=evidence["job"], **review)))
         atomic(out/"complementary.geojson", adaptive.source_map(review["zones"], tiles))
-    report = seal(dict(kind="street-visibility", architecture=dict(detail), integration=revision, samples=roads.n, sectors=summaries, **provenance,
+    estimated.update(packets=len(estimates), peakBytes=max((r["bytes"] for r in estimates), default=0))
+    require(estimated["walls"]+estimated["shell"]+estimated["budget"] == totals["targets"],
+            "Incomplete estimate coverage")
+    report = seal(dict(kind="street-visibility", estimates=dict(estimated, typologies=dict(typologies)),
+                       architecture=dict(detail), integration=revision, samples=roads.n, sectors=summaries, **provenance,
                        batches=batches, totals=totals, packedSectors=len(descriptors),
                        buildings=sum(r["buildings"] for r in descriptors), higher=sum(r["higher"] for r in descriptors),
                        peakBytes=max((r["bytes"] for r in descriptors), default=0)))
@@ -382,8 +497,9 @@ def build(root, revision, out, corridor, budget=LIMIT, with_base=False, survey=N
             require(alias == "assets/"+manifest["files"][path]+".glb", "Invalid world alias")
             shutil.copyfile(source, out/alias)
     for target, entries, folder in [(world, descriptors, dest), (public, [d for d in descriptors if d["id"] in demo], out/"sample")]:
+        supplemental = estimates if target is world else [d for d in estimates if d["id"] in demo]
         if target is public:
-            for entry in entries:
+            for entry in entries+supplemental:
                 key = entry["id"]
                 require(demo[key]["assets"]["buildings"] == tiles[key]["assets"]["buildings"]
                         and demo[key]["origin"] == tiles[key]["origin"], "Corridor building mismatch")
@@ -391,7 +507,7 @@ def build(root, revision, out, corridor, budget=LIMIT, with_base=False, survey=N
                 name = entry["sha256"]+".json.gz"
                 shutil.copyfile(dest/name, folder/name)
         index = dict(kind="regional-street-facades", schemaVersion=2, visualOnly=True, integration=revision,
-                     catalog=target["revision"], attribution=ATTRIBUTION, tiles=entries)
+                     catalog=target["revision"], attribution=ATTRIBUTION, tiles=entries, estimates=supplemental)
         atomic(folder/"index.json", index)
         atomic(folder/"pin.json", dict(sha256=digest(encoded(index)), bytes=len(encoded(index))))
     logging.info("Street facade totals %s", totals)
