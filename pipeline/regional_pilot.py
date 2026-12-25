@@ -190,6 +190,10 @@ def inspect_views(page, args, tile, terrain, crossings, token, segment=None, pho
             == read(args.root/"integration.json")["files"][details], "Invalid facade metadata")
     walls = read(args.root/details)["walls"]
     selected, coverage = views.frontage(images, tile["bounds"], anchors, walls, args.frames)
+    if getattr(args, "previous", None):
+        selected, stats = views.revisit(images, selected, tile["bounds"], tile["origin"], args.frames,
+                                         *args.previous, token)
+        coverage.update(stats)
     camera_ground = terrain
     if not selected:
         selected, capped, camera_ground = recover_border(args, tile, anchors, token)

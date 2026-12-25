@@ -34,7 +34,7 @@ on:
         default: false
       photo_follow_up:
         type: boolean
-        description: Use the image budget for independent views of bundled single-source targets only
+        description: Revisit a completed pilot campaign in resume_run, or seek independent road views
         default: false
       seed_run:
         description: Regional street plan run. Leave empty to unpack the bundled campaign without new collection
@@ -290,13 +290,17 @@ jobs:
           SECTOR: ${{ inputs.pilot_sector }}
           REVISION: ${{ inputs.pilot_revision }}
           FRAMES: ${{ inputs.photo_limit }}
+          FOLLOW_UP: ${{ inputs.photo_follow_up }}
           MAPILLARY_ACCESS_TOKEN: ${{ inputs.photo_limit != '0' && secrets.MAPILLARY_ACCESS_TOKEN || '' }}
         run: |
           export CHROMIUM_PATH
           CHROMIUM_PATH=$(command -v google-chrome)
           if [[ "$SECTOR" == *,* ]]; then
             extra=()
-            if [[ -d data/prior ]]; then
+            if [[ "$FOLLOW_UP" == true ]]; then
+              test "$FRAMES" -gt 0
+              extra=(--follow-up data/prior --follow-up-revision "$(jq -er '.revision' data/prior/campaign.json)")
+            elif [[ -d data/prior ]]; then
               if [[ "$FRAMES" == 0 ]]; then
                 mv data/prior data/regional
                 exit 0

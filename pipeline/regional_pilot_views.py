@@ -168,3 +168,68 @@ def border_views(bounds, targets, limit, token, terrain):
         if target.intersection(ray).length >= 6:
             candidates[key] = camera
     return overlapping(candidates, outer, targets, limit), truncated
+
+
+def revisit(images, selected, bounds, origin, limit, previous, review, token):
+    """Retain available evidence and seek fresh cross-angle views of failed street edits."""
+    frames = {f["imageId"]: f for f in previous["frames"]}
+    needed = {s.split("/")[0] for track in previous["location"]["landmarks"]
+              if track["refinement"]["stable"] for s in track["support"]}
+    for edit in review["decisions"]:
+        if edit["decision"] == "accepted" and edit["kind"] == "facade":
+            needed.update([edit["fitImage"], *edit["validationImages"]])
+    require(needed <= frames.keys() and len(needed) <= limit, "Insufficient revisit budget")
+    w, s, e, n = bounds
+    chosen = {}
+
+    def eligible(item):
+        xy = survey.location(item)
+        angle = item.get("computed_compass_angle")
+        return (xy and w <= xy[0] < e and s <= xy[1] < n and not item.get("is_pano")
+                and isinstance(angle, (float, int)) and math.isfinite(angle))
+
+    for key in sorted(needed):
+        item = images.get(key)
+        if item is None:
+            # A capped inventory can omit a previous camera. Refresh metadata
+            # instead of assigning its old position to a newly fetched image.
+            try:
+                item = survey.fetch(survey.GRAPH+key+"?fields="+survey.FIELDS, token)
+            except RuntimeError:
+                continue
+        if str(item.get("id")) == key and eligible(item):
+            chosen[key] = item
+    retained = len(chosen)
+    for edit in review["decisions"]:
+        if (edit["kind"] == "facade" or edit["decision"] == "accepted"
+                or len(chosen) >= min(limit, retained+limit//4)):
+            continue
+        x, y = edit["position"][:2]
+        bearings = []
+        for obs in edit["support"]:
+            pose = frames[obs.split("/")[0]]["pose"]["position"]
+            bearings.append(math.atan2(x-origin[0]-pose[0], y-origin[1]-pose[1]))
+        options = []
+        for key, item in images.items():
+            if key in frames or key in chosen or not eligible(item):
+                continue
+            xy = survey.location(item)
+            distance = math.dist(xy, (x, y))
+            if not 7 <= distance <= 32 or any(math.dist(xy, survey.location(c)) < 3 for c in chosen.values()):
+                continue
+            heading = math.radians(item["computed_compass_angle"])
+            bearing = math.atan2(x-xy[0], y-xy[1])
+            separation = min(abs(math.sin(bearing-b)) for b in bearings)
+            aim = math.cos(heading-bearing)
+            if aim > .92 and separation >= .15:
+                options.append((separation+aim-abs(distance-17)/60, key))
+        if options:
+            key = max(options)[1]
+            chosen[key] = images[key]
+    stats = dict(retained=retained, missing=len(needed)-retained, complementary=len(chosen)-retained)
+    for item in selected:
+        if len(chosen) == limit:
+            break
+        if all(math.dist(survey.location(item), survey.location(c)) >= 3 for c in chosen.values()):
+            chosen[str(item["id"])] = item
+    return list(chosen.values()), stats

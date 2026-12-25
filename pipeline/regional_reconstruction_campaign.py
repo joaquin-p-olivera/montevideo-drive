@@ -28,6 +28,16 @@ def process(args, key, token, segment):
     photos = {}
     job = argparse.Namespace(**vars(args))
     job.sector, job.out = key, folder/"survey"
+    if getattr(args, "follow_up", None):
+        row = args.prior_rows[key]
+        if row["status"] != "no-coverage":
+            survey = verified(args.follow_up/key/"survey/report.json", row["survey"])
+            report = verified(args.follow_up/key/"review/report.json", row["review"])
+            tile = pilot.prepare(args.root, args.revision, key)[0]
+            review.validated(survey, args.revision, tile, 16)
+            require(report["survey"] == survey["revision"] and report["sector"] == key
+                    and report["integration"] == args.revision, "Different prior review")
+            job.previous = survey, report
     checkpoint = getattr(args, "checkpoint", None)
     prior = checkpoint/key/"survey" if checkpoint else None
     if prior and (prior/"report.json").exists():
@@ -94,6 +104,13 @@ def run(args):
     ids = plan(manifest, args.sectors, args.frames)
     args.out.mkdir(parents=True)
     require(bool(args.checkpoint) == bool(args.checkpoint_revision), "Missing checkpoint revision")
+    if getattr(args, "follow_up", None):
+        require(not args.checkpoint, "Cannot resume and revisit together")
+        prior = verified(args.follow_up/"campaign.json", args.follow_up_revision)
+        args.prior_rows = {row["sector"]: row for row in prior["results"]}
+        require(prior["kind"] == "regional-reconstruction-campaign" and prior["complete"]
+                and prior["integration"] == args.revision and set(ids) <= args.prior_rows.keys()
+                and len(args.prior_rows) == len(prior["results"]), "Different revisit campaign")
     results = restore(args, ids) if args.checkpoint else []
     segment = pilot.vision.segmenter(args.model)
     for key in ids[len(results):]:
@@ -116,6 +133,8 @@ if __name__ == "__main__":
     parser.add_argument("--revision", required=True)
     parser.add_argument("--checkpoint", type=Path)
     parser.add_argument("--checkpoint-revision")
+    parser.add_argument("--follow-up", type=Path)
+    parser.add_argument("--follow-up-revision")
     parser.add_argument("--sectors", required=True)
     parser.add_argument("--frames", required=True, type=int)
     run(parser.parse_args())
