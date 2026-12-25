@@ -66,7 +66,8 @@ export function streetPools(heads, { nx, ny, w, h, cell }, openings = []) {
 export function indirect(scene, pilot, materials) {
   const { ground, props, crowns, city } = pilot;
   const { nx, ny } = ground;
-  const bounce = irradianceField(ground, crowns, city);
+  const wide = pilot.volume && pilot.film?.bounce;
+  const bounce = irradianceField(ground, crowns, city, wide);
   const spread = pilot.film?.bounce ? spreadLight(ground) : null;
   let lastQuarter;
   const heads = lampHeads(props.lamps, ground);
@@ -97,7 +98,7 @@ export function indirect(scene, pilot, materials) {
   }
   let wallSource;
   const surfaces = [...receivers].map((k) => materials.get(k)).filter(Boolean);
-  for (const mat of surfaces) new CrownShade(mat);
+  for (const mat of surfaces) new CrownShade(mat, wide);
   function set(dark, enabled, hour) {
     // The exported field uses a sun vector pointing out of the scene.
     // Only rebuild it on a clock change, never on the frame loop.
@@ -115,9 +116,9 @@ export function indirect(scene, pilot, materials) {
       walls.texture.update(wallField(bytes, source, ground.height));
       wallSource = source;
     }
-    walls.gain = dark ? 0.35 : enabled ? (spread ? 0.66 : 0.54) : 0;
+    walls.gain = dark ? 0.35 : enabled ? (wide ? 0.83 : spread ? 0.66 : 0.54) : 0;
     const tex = dark ? night : day;
-    tex.level = dark ? 0.205 : enabled ? (spread ? 0.091 : 0.077) : 0;
+    tex.level = dark ? 0.205 : enabled ? (wide ? 0.117 : spread ? 0.091 : 0.077) : 0;
     for (const mat of surfaces) mat.lightmapTexture = tex;
   }
   return { set, heads };
@@ -125,10 +126,11 @@ export function indirect(scene, pilot, materials) {
 
 // The irradiance field already carries sky coverage in alpha. Use this
 // for broad ambient attenuation beyond the dynamic sun shadow frustum.
-// Direct light, street markings and specular puddles keep their own terms.
+// Blend into terrain shadows outside the local shadow map in Volume.
 class CrownShade extends CityMaterial {
-  constructor(mat) {
+  constructor(mat, wide) {
     super(mat, 'Canopy cover', 187, {}, true, true);
+    this.wide = wide;
   }
   getClassName() {
     return 'BuceoCrownShade';
@@ -139,6 +141,14 @@ class CrownShade extends CityMaterial {
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
         #if defined(LIGHTMAP) && defined(REFLECTION)
           finalIrradiance *= 1. - .56*lightmapColor.a;
+          ${
+            this.wide
+              ? `
+          let beyondMap: f32 = smoothstep(32.,64.,length(scene.vEyePosition.xyz-fragmentInputs.vPositionW));
+          finalDiffuse *= 1.-.69*beyondMap*lightmapColor.a;
+          `
+              : ''
+          }
         #endif
       `,
     };

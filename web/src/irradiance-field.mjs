@@ -112,23 +112,35 @@ function shadowHeights(g, sun, shade) {
   }
 }
 
-export function irradianceField(g, meshes, city) {
+export function irradianceField(g, meshes, city, wide = false) {
   const { nx, ny, cell, height, roofTop } = g;
   const cover = crownCover(g, meshes),
     tint = wallTints(g, city);
   const shade = new Float32Array(nx * ny);
-  // The first visible wall in each cardinal direction never changes
+  // The first visible wall in each sampled direction never changes
   // with time. Store only distance in cells (one byte per direction).
-  const edges = new Uint8Array(nx * ny * 4);
-  const stride = [1, -1, nx, -nx];
+  const directions = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  if (wide) directions.push([1, 1], [-1, 1], [1, -1], [-1, -1]);
+  const count = directions.length;
+  const edges = new Uint8Array(nx * ny * count);
+  const stride = directions.map(([x, y]) => x + y * nx);
+  const length = directions.map(([x, y]) => Math.hypot(x, y));
+  const reach = wide ? 10 : 6;
   for (let y = 0; y < ny; y++)
     for (let x = 0; x < nx; x++) {
       const i = y * nx + x;
-      for (let k = 0; k < 4; k++) {
-        const span = k === 0 ? nx - 1 - x : k === 1 ? x : k === 2 ? ny - 1 - y : y;
-        for (let d = 1; d <= Math.min(5, span); d++) {
+      for (let k = 0; k < count; k++) {
+        const dx = directions[k][0],
+          dy = directions[k][1];
+        const span = Math.min(dx ? (dx > 0 ? nx - 1 - x : x) : reach, dy ? (dy > 0 ? ny - 1 - y : y) : reach);
+        for (let d = 1; d <= span && d * length[k] < reach; d++) {
           if (roofTop[i + stride[k] * d] <= height[i] + 1) continue;
-          edges[4 * i + k] = d;
+          edges[count * i + k] = d;
           break;
         }
       }
@@ -139,13 +151,16 @@ export function irradianceField(g, meshes, city) {
   function update(sun) {
     // No solar contribution at night, but keep canopy occlusion.
     if (sun.y <= 0) {
-      for (let i = 0; i < data.length; i += 4) data[i] = data[i + 1] = data[i + 2] = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        data[i] = data[i + 1] = data[i + 2] = 0;
+        if (wide) data[i + 3] = Math.round(255 * cover[i / 4]);
+      }
 
       return;
     }
     shadowHeights(g, sun, shade);
     // A west-facing surface can return afternoon light even when the sidewalk is shaded.
-    const incidence = [-sun.x, sun.x, -sun.z, sun.z];
+    const incidence = directions.map(([x, z], k) => -(x * sun.x + z * sun.z) / length[k]);
     for (let y = 0; y < ny; y++)
       for (let x = 0; x < nx; x++) {
         const i = y * nx + x;
@@ -154,14 +169,18 @@ export function irradianceField(g, meshes, city) {
         let r = floor * 0.51,
           green = floor * 0.45,
           b = floor * 0.37;
-        for (let k = 0; k < 4; k++) {
-          const d = edges[4 * i + k],
+        // Preserve crown cover and encode distant building shade in the remaining sky.
+        if (wide) data[4 * i + 3] = Math.round(255 * (cover[i] + (1 - cover[i]) * 0.74 * (1 - sunlit)));
+        for (let k = 0; k < count; k++) {
+          const d = edges[count * i + k],
             cosine = incidence[k];
           if (!d || cosine <= 0) continue;
           const j = i + d * stride[k];
           const visible = Math.max(0, Math.min(roofTop[j], height[i] + 12) - shade[j]);
-          const solidAngle = visible / (visible + d * cell);
-          const f = (cosine * solidAngle * (1 - d / 6) * (1 - 0.55 * cover[i])) / 255;
+          const distance = d * length[k];
+          const solidAngle = visible / (visible + distance * cell);
+          const f =
+            ((4 / count) * cosine * solidAngle * (1 - distance / reach) * (1 - 0.55 * cover[i])) / 255;
           r += tint[3 * j] * f;
           green += tint[3 * j + 1] * f;
           b += tint[3 * j + 2] * f;
