@@ -1,0 +1,50 @@
+{
+  "books-0.glb": {
+    "triangles": 2096,
+    "draws": 2,
+    "materials": 2,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "bytes": 199144,
+    "browser": "156.0.8078.79"
+  },
+  "books-1.glb": {
+    "triangles": 814,
+    "draws": 2,
+    "materials": 2,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "bytes": 78628,
+    "browser": "156.0.8078.79"
+  },
+  "books-2.glb": {
+    "triangles": 354,
+    "draws": 2,
+    "materials": 2,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "bytes": 35380,
+    "browser": "156.0.8078.79"
+  },
+  "coffee-0.glb": {
+    "triangles": 3450,
+    "draws": 2,
+    "materials": 2,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "bytes": 326424,
+    "browser": "156.0.8078.79"
+  },
+  "coffee-1.glb": {
+    "triangles": 850,
+    "draws": 2,
+    "materials": 2,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "bytes": 82012,
+    "browser": "156.0.8078.79"
+  },
+  "coffee-2.glb": {
+    "triangles": 438,
+    "draws": 2,
+    "materials": 2,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "bytes": 43280,
+    "browser": "156.0.8078.79"
+  }
+}
