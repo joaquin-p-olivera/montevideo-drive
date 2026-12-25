@@ -26,7 +26,7 @@ export function probeAtlas({ w, h, cell, nx, ny }, data, centres = sites) {
       for (let j = 0; j < rows; j++) {
         const slope = (2 * (j + 0.5)) / rows - 1;
         const out = 4 * ((index * rows + j) * width + i);
-        for (let t = 2; t <= 86; t += 1.45) {
+        for (let t = 2; t <= 86; t += Math.min(cell, 1.45)) {
           const a = Math.floor(cx + dx * t),
             b = Math.floor(cy + dz * t);
           if (a < 0 || a >= nx || b < 0 || b >= ny) break;
