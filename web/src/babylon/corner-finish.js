@@ -1,89 +1,113 @@
 import { CityMaterial } from './city-material.js';
 
-// Survey metres along Solano and Rivera. Work in the existing material
-// passes so repairs cannot float on the sloping walk or fight its depth.
+const masonry = ['brick', 'plaster', 'wall', 'lime', 'plinth', 'columns', 'trim', 'flashing'];
+
+// The two projections deliberately have different orientations and periods.
+// Preserve the source UVs for the registered cracks, slab joints and mortar.
+// Sample before the distance test so mip derivatives also work on its edge.
 export function wearLayer(kind) {
   const street = kind === 'road' || kind === 'road_concrete';
   const walk = kind === 'sidewalk' || kind === 'retail-paving';
   const curb = kind === 'curb';
-  if (!street && !walk && !curb && !['trim', 'flashing', 'plinth', 'lime', 'columns'].includes(kind))
-    return null;
-  const treatment = street
+  const facade = masonry.includes(kind);
+  if (!street && !walk && !curb && !facade) return null;
+  const projection = facade
     ? `
-    // Asphalt darkens in the wheel tracks and where runoff gathers.
+    let facingZ: bool = abs(geometricNormalW.z)>abs(geometricNormalW.x);
+    let plane: vec2f = vec2f(select(pos.z,pos.x,facingZ),pos.y);
+    let broadUV: vec2f = plane*vec2f(.15,.048);
+    let slope: vec3f = select(vec3f(0.,1.,1.),vec3f(1.,1.,0.),facingZ);`
+    : `
+    let plane: vec2f = pos.xz;
+    let broadUV: vec2f = plane*.043;
+    let slope: vec3f = vec3f(1.,0.,1.);`;
+  const finish = street
+    ? `
     let gutter: f32 = min(abs(station.x-100.4),abs(station.y+6.9));
     let rut: f32 = min(abs(abs(station.x-102.35)-.84),abs(abs(station.y+4.7)-.84));
-    let runoff: f32 = 1.-smoothstep(.04,.58+.32*fleck,gutter);
-    let rubber: f32 = 1.-smoothstep(.02,.39,rut);
-    tint = vec3f(1.07,1.045,1.)*(1.-.24*runoff-.12*rubber+.055*cloud);
-  `
+    let runoff: f32 = 1.-smoothstep(.04,.65+.35*stone,gutter);
+    let rubber: f32 = 1.-smoothstep(.02,.47+.21*stone,rut);
+    let dust: vec3f = mix(vec3f(.89,.96,1.08),vec3f(1.16,1.07,.97),broad.r);
+    tint = dust*(1.22 + .8*stone + .96*bed - .32*runoff - .17*rubber);`
     : walk
       ? `
-    // Align replaced slabs with each frontage. Break up the tiled scan
-    // with expansion gaps, stained margins and occasional pale patches.
-    let across: vec2f = select(station,station.yx,station.y> -10.5);
-    let slab: vec2f = across*vec2f(.74,.51);
-    let id: vec2f = floor(slab);
-    let hash: f32 = fract(173.72*sin(dot(id,vec2f(21.31,7.75))));
-    let edge: vec2f = abs(fract(slab)-vec2f(.5));
-    let seam: f32 = smoothstep(.483,.499,max(edge.x,edge.y))*closeUp;
-    let soil: f32 = smoothstep(.45,1.45,cloud+.36*fleck);
-    let repair: f32 = smoothstep(.77,.81,hash);
-    tint = mix(vec3f(1.43,1.26,1.08),vec3f(.94,.99,1.04),repair);
-    tint *= (.88+.24*hash-.12*seam-.28*soil);
-  `
+    let cement: vec3f = mix(vec3f(.96,1.04,1.08),vec3f(1.38,1.22,1.04),broad.r);
+    tint = cement*(1.06+.73*stone+.65*bed);`
       : curb
         ? `
-    let scuff: f32 = smoothstep(-.8,.48,cloud+fleck);
+    let scuff: f32 = smoothstep(.19,.62,fine.r+.42*bed);
     let turn: f32 = (1.-smoothstep(5.,9.,abs(station.x-99.)))*(1.-smoothstep(6.,10.,abs(station.y+15.)));
-    tint=mix(vec3f(1.),vec3f(1.15,.24,.17),turn*(.54+.46*scuff));
-  `
+    tint=mix(vec3f(1.),vec3f(1.15,.24,.17),turn*(.54+.46*scuff))*(1.+.65*stone);`
         : `
-    let u: f32 = select(station.y,station.x,abs(station.x-94.)>abs(station.y+11.));
-    let h: f32 = fragmentInputs.vPositionW.y;
-    let streak: f32 = sin(u*9.2+sin(17.9*u)+.32*h)+.5*sin(u*42.5+.61*h);
-    let rain: f32 = smoothstep(.18,1.48,streak)*(.12+.19*smoothstep(2.4,5.6,h));
-    let base: f32 = (1.-smoothstep(.42,1.25,h+.1*cloud))*.31;
-    tint=vec3f(1.04,1.02,.99)*(1.-rain-base+.061*cloud+.044*fleck);
-  `;
+    // Stretch the low band vertically without stretching the surface pores.
+    let rain: f32 = (1.-smoothstep(.12,.44,broad.r+.16*stone))*.25;
+    tint=vec3f(1.04,1.015,.97)*(1.+.43*bed+.54*stone-rain);`;
   return `{
-  let cityXY: vec2f = (fragmentInputs.vPositionW.xz-vec2f(82.27766,71.87003))*vec2f(1.,-1.);
+  let pos: vec3f = fragmentInputs.vPositionW;
+  let cityXY: vec2f = (pos.xz-vec2f(82.27766,71.87003))*vec2f(1.,-1.);
   let station: vec2f = vec2f(dot(cityXY,vec2f(-.59271852,.80540968)),dot(cityXY,vec2f(.80540968,.59271852)));
   let vicinity: f32 = 1.-smoothstep(29.,48.,length(station-vec2f(95.,-21.)));
+  ${projection}
+  let fineUV: vec2f = vec2f(.8*plane.x+.6*plane.y,.8*plane.y-.6*plane.x)*${street ? '.116' : '.208'};
+  let broad: vec3f = textureSample(mineralField,mineralFieldSampler,broadUV).rgb;
+  let fine: vec3f = textureSample(mineralField,mineralFieldSampler,fineUV).rgb;
   if(vicinity>0.){
-    let closeUp: f32 = 1.-smoothstep(9.,25.,length(scene.vEyePosition.xyz-fragmentInputs.vPositionW));
-    let cloud: f32 = sin(station.x*1.6+sin(station.y*2.4))+.55*sin(station.y*3.4+station.x*2.);
-    let fleck: f32 = closeUp*sin(61.*station.x+sin(station.y*52.))*sin(station.y*19.);
+    let bed: f32 = broad.r-.5;
+    let stone: f32 = fine.r-.5;
     var tint: vec3f = vec3f(1.);
-    ${treatment}
-    let patina: vec3f = mix(vec3f(1.),tint,vicinity);
-    finalDiffuse*=patina;
-    #ifdef REFLECTION
-    finalIrradiance*=patina;
+    ${finish}
+    surfaceAlbedo*=mix(vec3f(1.),max(tint,vec3f(.19)),vicinity);
+    let localSlope: vec2f = fine.gb-vec2f(.5);
+    let g: vec2f = vec2f(.8*localSlope.x-.6*localSlope.y,.6*localSlope.x+.8*localSlope.y);
+    let grad: vec3f = g.${facade ? 'xyx' : 'xyy'}*slope;
+    #ifndef REFLECTIONMAP_PLANAR
+    normalW=normalize(normalW-${street ? '.34' : '.24'}*vicinity*(grad-geometricNormalW*dot(geometricNormalW,grad)));
     #endif
   }
 }`;
 }
 
 class CornerWear extends CityMaterial {
-  constructor(mat) {
+  constructor(mat, field) {
     super(mat, 'Rivera weathering', 198, {}, true, true);
+    this.field = field;
   }
   getClassName() {
     return 'RiveraWear';
   }
+  getSamplers(list) {
+    list.push('mineralField');
+  }
+  getActiveTextures(list) {
+    list.push(this.field);
+  }
+  bindForSubMesh(buffer) {
+    buffer.setTexture('mineralField', this.field);
+  }
   chunks(stage) {
     if (stage === 'fragment')
-      return { CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: wearLayer(this._material.name) };
+      return {
+        CUSTOM_FRAGMENT_DEFINITIONS: 'var mineralFieldSampler: sampler; var mineralField: texture_2d<f32>;',
+        CUSTOM_FRAGMENT_BEFORE_LIGHTS: wearLayer(this._material.name),
+      };
   }
 }
 
 export function cornerFinish(mat, texture) {
-  if (wearLayer(mat.name)) new CornerWear(mat);
+  if (wearLayer(mat.name)) {
+    const field = texture('./textures/rivera/minerals.jpg');
+    field.gammaSpace = false;
+    new CornerWear(mat, field);
+  }
   if (mat.name === 'shop-glass') {
-    mat.alpha = 0.31;
-    mat.metallic = 0.19;
+    mat.alpha = 0.41;
+    mat.metallic = 0.12;
+    mat.environmentIntensity = 1.36;
     mat.albedoColor.set(0.56, 0.7, 0.75);
+  }
+  if (mat.name === 'window' || mat.name === 'residential-pane') {
+    mat.environmentIntensity = 1.54;
+    mat.specularIntensity = 1;
   }
   if (mat.name === 'shop-recess') mat.emissiveColor.set(0.43, 0.41, 0.37);
   if (mat.name === 'corner-print') {

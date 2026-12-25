@@ -70,7 +70,8 @@ export function rainfall(scene, roads, center, down, texture, pilot) {
         // Keep the scanned aggregate between pools, with a smoother film
         // on the wet peak. Never brighten the dry road or the SSR-only path.
         const film = studio && wet && planar;
-        mat.roughness = film ? 0.74 : 1;
+        // Dry polished aggregate has a broader sky reflection than the standing water.
+        mat.roughness = film ? 0.74 : pilot.showcase && !wet ? 0.89 : 1;
         mat.metallic = 1;
         mat.albedoColor.copyFromFloats(...s.tint).scaleInPlace(film ? 0.74 : wet ? 0.83 : 1.07);
         // Counter the brown cast of the concrete scan in broad daylight.
