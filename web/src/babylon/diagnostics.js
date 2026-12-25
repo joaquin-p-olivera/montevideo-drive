@@ -12,6 +12,33 @@ function distribution(samples) {
   };
 }
 
+// Count bursts before distribution sorts the intervals. The slowest
+// percentile is averaged in milliseconds before converting to FPS.
+export function pacing(intervals, cap) {
+  if (!intervals.length) return null;
+  let run = 0,
+    longest = 0,
+    over50 = 0,
+    over100 = 0;
+  for (const ms of intervals) {
+    if (ms > 50) over50++;
+    if (ms > 100) over100++;
+    run = cap && ms > 1000 / cap + 1 ? run + 1 : 0;
+    longest = Math.max(run, longest);
+  }
+  const tail = intervals
+    .slice()
+    .sort((a, b) => b - a)
+    .slice(0, Math.ceil(intervals.length / 100));
+  const total = tail.reduce((sum, ms) => sum + ms, 0);
+  return {
+    over50,
+    over100,
+    longestMissedRun: cap ? longest : null,
+    low1Fps: total ? (1000 * tail.length) / total : null,
+  };
+}
+
 export function recording(engine, cap, duration = 10000) {
   const gpu = engine.gpu(true);
   let reads = gpu?.count,
@@ -39,6 +66,7 @@ export function recording(engine, cap, duration = 10000) {
         elapsedMs,
         fps: (1000 * intervals.length) / elapsedMs,
         overBudget: cap ? intervals.filter((ms) => ms > 1000 / cap + 1).length : null,
+        pacing: pacing(intervals, cap),
         frameMs: distribution(intervals),
         simulationAndSubmitMs: distribution(cpu),
         gpuMs: distribution(times),
@@ -56,6 +84,16 @@ export function snapshot(sim, settings) {
   const { session, ...graphics } = settings;
   return {
     graphics,
+    ...(settings.volume
+      ? {
+          sunMaps: state.sunMaps,
+          sunMapSize: state.sunMapSize,
+          bounceMs: state.bounceMs,
+          nearbyBodies: { ...state.nearbyBodies },
+          sectorErrors: state.network?.errors,
+          sectorPending: state.network?.pending,
+        }
+      : {}),
     ...(settings.districtStudy
       ? {
           districtReady: state.districtReady,

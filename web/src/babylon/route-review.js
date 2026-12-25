@@ -30,6 +30,16 @@ export async function driveReview(
     await sim.ready();
     await engine.present();
     const initial = snapshot(sim, settings);
+    if (
+      settings.fixedReview &&
+      (initial.width !== 1920 ||
+        initial.height !== 1080 ||
+        cap !== 30 ||
+        initial.cars !== 100 ||
+        initial.people !== 200)
+    )
+      throw Error('Unexpected Full HD workload');
+    const samples = [];
     const peak = { residentSectorBytes: initial.residentSectorBytes, jsHeapBytes: initial.jsHeapBytes };
     if (settings.districtStudy) {
       if (!initial.districtReady) throw Error('Incomplete district assets');
@@ -49,6 +59,16 @@ export async function driveReview(
       timing = run.sample(now, performance.now() - start, tick === ticks);
       if (tick % 30 === 0 || tick === ticks) {
         const state = snapshot(sim, settings);
+        if (settings.volume)
+          samples.push({
+            tick,
+            indices: state.indices,
+            activeTiles: state.activeTiles,
+            nearbyBodies: state.nearbyBodies,
+            sedans: state.districtSedans,
+            pending: state.sectorPending,
+            errors: state.sectorErrors,
+          });
         for (const key of Object.keys(peak))
           if (state[key] != null) peak[key] = Math.max(peak[key] ?? 0, state[key]);
       }
@@ -60,6 +80,7 @@ export async function driveReview(
       initial,
       final: snapshot(sim, settings),
       sampledPeak: peak,
+      ...(settings.volume ? { samples } : {}),
       ...timing,
     };
   } finally {
@@ -194,4 +215,5 @@ export function reviewButton(sim, settings) {
   }
   button.onclick = () => run(false);
   if (next) void run(true);
+  else if (settings.fixedReview && !document.hidden) void run(false);
 }

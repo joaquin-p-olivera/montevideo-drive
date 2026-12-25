@@ -109,3 +109,12 @@ test('a close facade attenuates only beams aimed into the occupied cells', () =>
   assert.equal(gain(Math.PI), 1);
   assert.equal(gain(Math.PI / 2), 1);
 });
+
+import { pacing } from '../../src/babylon/diagnostics.js';
+test('frame pacing reports consecutive misses separately from tail latency', () => {
+  const ms = [33, 36, 55, 33, 101, ...Array(100).fill(33)];
+  assert.deepEqual(pacing(ms, 30), { over50: 2, over100: 1, longestMissedRun: 2, low1Fps: 2000 / 156 });
+  assert.equal(ms[1], 36);
+  assert.equal(pacing(ms, 0).longestMissedRun, null);
+  assert.equal(pacing([], 30), null);
+});

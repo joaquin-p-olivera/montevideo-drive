@@ -34,6 +34,20 @@ export async function startGame(webgl = false, loadCivilian = null) {
   settings.volume = params.get('rivera') === 'volume';
   if (settings.volume) settings.singleBounce = params.get('indirect') === 'single';
   if (settings.volume) settings.singleShadow = params.get('shadow') === 'single';
+  if (
+    test &&
+    settings.volume &&
+    params.get('route') === 'rivera' &&
+    params.get('benchmark') === '1080' &&
+    !params.has('pair')
+  ) {
+    settings.fixedReview = true;
+    settings.adaptive = false;
+    session.cap = 30;
+    session.level = 2;
+    session.height = 1080;
+    session.population = {};
+  }
   settings.loadCivilian = loadCivilian;
   settings.streetStudy = !!settings.film || params.get('rivera') === 'street';
   settings.districtStudy =
@@ -97,6 +111,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
   }
   const scale = adaptiveScale();
   function resize() {
+    if (settings.fixedReview) return engine.resolution(true, 1920, 1080);
     engine.resolution(
       true,
       ...driveSize(world.clientWidth, world.clientHeight, session.height).map((n) =>
