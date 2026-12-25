@@ -69,6 +69,7 @@ export async function prepareGPU(canvas, integral, webgl = false) {
 
 export async function babylon(canvas, { groups, center, down, pilot }, ssr, settings = {}, prepared) {
   let { enhanced, graded, planar, integral } = settings;
+  if (pilot?.volume) pilot.singleBounce = settings.singleBounce;
   const engine = prepared ?? (await prepareGPU(canvas, integral, settings.webgl));
   const scene = new Scene(engine);
   const instrumentation = new SceneInstrumentation(scene);
@@ -428,6 +429,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             heroTriangles: pilot.hero.triangles,
             localLightUpdates: local.updates,
             mirrorMeshes: wet && planar ? { ...pilot.mirrorStats } : null,
+            bounceMs: pilot.bounceMs,
             meshCount: scene.meshes.length,
             textures: scene.textures.length,
             prePassSamples: scene.prePassRenderer?.samples ?? 1,

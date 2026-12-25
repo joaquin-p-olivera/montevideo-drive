@@ -22,3 +22,22 @@ test('bay ledges close both ends and slope away from the wall', () => {
   const [top, front, base, left, right] = faces.map(normal);
   assert.ok(top[2] > 0 && top[1] > 0 && front[1] > 0 && base[2] < 0 && left[0] < 0 && right[0] > 0);
 });
+
+import { interreflection } from '../../src/babylon/interreflection.js';
+test('diffuse transfer reaches two cells, preserves cover and stops at walls and row ends', () => {
+  const field = new Uint8Array(32);
+  field.set([250, 200, 105, 0]);
+  for (let i = 7; i < 32; i += 4) field[i] = 255;
+  const height = new Float32Array(8);
+  const roofTop = height.slice();
+  roofTop[4] = 10;
+  const update = interreflection({ nx: 4, ny: 2, cell: 2, height, roofTop });
+  update(field);
+  assert.deepEqual([...field.slice(0, 4)], [250, 200, 105, 0]);
+  assert.ok(field[4] > field[8] && field[8] > 0 && field[4] > field[6]);
+  assert.equal(field[12] + field[16] + field[28], 0);
+  assert.equal(field[11], 255);
+  field.fill(0);
+  update(field);
+  assert.ok(field.every((x) => x === 0));
+});
