@@ -13,10 +13,12 @@ import tempfile
 from migration import WEB, serve, sync_playwright
 
 
-def render(out):
+def render(out, prior=None):
     out.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
+        if prior:
+            shutil.copy(prior, root/"prior.glb.gz")
         shutil.copy(WEB/'public/models/buceo/runner.glb.gz', root)
         (root/'index.html').write_text('<canvas width=1280 height=720></canvas><script type=module src="pose.js"></script>')
         subprocess.run([WEB/'node_modules/.bin/esbuild', WEB/'tools/babylon/pose-study.js',
@@ -28,7 +30,7 @@ def render(out):
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))
             page.on('console', lambda m: errors.append(m.text[:220]) if m.type == 'error' else None)
-            page.goto(url+'index.html')
+            page.goto(url+'index.html'+('?prior' if prior else ''))
             page.wait_for_function('!!window.takePose', timeout=180000)
             for i in range(144):
                 image = page.evaluate('i=>takePose(i)', i)
@@ -47,7 +49,7 @@ def render(out):
             browser.close()
         target = out/'pose.mp4'
         labels = ['drawbox=x=639:y=0:w=2:h=720:c=white@0.45:t=fill']
-        for text, x in [('FILM', 28), ('VOLUME', 668)]:
+        for text, x in [('VOLUME' if prior else 'FILM', 28), ('STREET LIFE' if prior else 'VOLUME', 668)]:
             labels.append(f'drawtext=text={text}:x={x}:y=28:fontsize=22:fontcolor=white:box=1:boxborderw=8:boxcolor=black@0.65')
         subprocess.run(['ffmpeg','-loglevel','error','-y','-framerate','24','-i',str(root/'f%03d.jpg'),
                         '-vf',','.join(labels),'-c:v','libx264','-crf','17','-threads','2','-pix_fmt','yuv420p',
@@ -57,4 +59,4 @@ def render(out):
 
 
 if __name__ == '__main__':
-    render(Path(sys.argv[1]))
+    render(Path(sys.argv[1]), *sys.argv[2:])

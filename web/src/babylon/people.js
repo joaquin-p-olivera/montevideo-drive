@@ -6,6 +6,8 @@ import {
   BoundingInfo,
   Matrix,
   Mesh,
+  MorphTarget,
+  MorphTargetManager,
   PBRMaterial,
   Skeleton,
   Vector3,
@@ -92,7 +94,37 @@ export function decodeSkin(buffer) {
       last = start;
     }
   }
-  return { bones, data, panels };
+  return { bones, data, panels, eyes: p.extras?.eyes };
+}
+
+// Build the one facial target in bind space. The bone palette still owns
+// the entire head rotation. Keep the eye whites behind the closing lids.
+export function eyelids(scene, mesh, { eyes, data }) {
+  if (!eyes) return null;
+  const closed = data.positions.slice();
+  for (let i = 0; i < closed.length; i += 3) {
+    const x = closed[i],
+      y = closed[i + 1],
+      z = Math.abs(closed[i + 2]);
+    const u = (z - 0.03) / 0.019,
+      v = (y - 1.673) / 0.017;
+    if (x < 0.065 || Math.abs(u) >= 1 || Math.abs(v) >= 1) continue;
+    const weight = Math.min(1, (1 - u * u) * 2, (1 - v * v) * 1.35);
+    closed[i + 1] += weight * (1.67 + 0.002 * u * u - y);
+    if (eyes.some(([a, b]) => i >= 3 * a && i < 3 * b)) closed[i] -= 0.018;
+  }
+  const target = new MorphTarget('blink', 0, scene);
+  target.setPositions(closed);
+  const manager = new MorphTargetManager(scene);
+  manager.optimizeInfluencers = false;
+  manager.addTarget(target);
+  mesh.morphTargetManager = manager;
+  let phase = 0;
+  return (dt) => {
+    phase = (phase + dt) % 3.87;
+    const t = phase - 0.46;
+    target.influence = Math.max(0, 1 - Math.abs(t) / (t < 0 ? 0.073 : 0.113));
+  };
 }
 
 export async function loadPeople() {

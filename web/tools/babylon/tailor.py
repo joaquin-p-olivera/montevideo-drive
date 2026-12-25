@@ -52,6 +52,7 @@ class Tailor:
         self.p, self.col, self.ids, self.w, self.tri = [], [], [], [], []
         self.style = style
         self.panels = []
+        self.eyes = []
         self.n = 28 if style == 0 else 14
 
     def panel(self, part, tint=None):
@@ -135,9 +136,11 @@ class Tailor:
         for d in (-1, 1):
             self.panel(-1)
             zz = d*breadth*.31
+            first = len(self.p)
             self.oval((.076,1.673,zz),(.016,.012,.015),rgb(0xbeb1a5),2,16)
             self.oval((.092,1.673,zz),(.002,.0065,.0065),rgb(0x3d261a),2)
             self.oval((.0936,1.673,zz),(.001,.0035,.0035),rgb(0x201815),2,8)
+            self.eyes.append([first,len(self.p)])
             self.panel(3, hair)
             for j in range(7):
                 u = j/6
@@ -327,6 +330,8 @@ class Tailor:
         raw.extend(bytes(-len(raw)%4))
         if self.style:
             primitive["extras"] = dict(panels=self.panels)
+        else:
+            primitive["extras"] = dict(eyes=self.eyes)
         data = dict(asset=dict(version='2.0',generator='Buceo Tailor'),scene=0,
                     scenes=[dict(nodes=[0,len(bind)])],nodes=nodes,skins=[skin],
                     meshes=[dict(primitives=[primitive])],buffers=[dict(byteLength=len(raw))],

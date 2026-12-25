@@ -1,4 +1,4 @@
-import { skinMesh } from './people.js';
+import { skinMesh, eyelids } from './people.js';
 // GE owns the articulated pose, camera sweeps, door checks and collision
 // solver. Babylon receives the same geometry once, then joint transforms.
 import { Mesh, TransformNode, VertexData, Quaternion, PBRMaterial } from '@babylonjs/core';
@@ -63,14 +63,17 @@ export function syncAvatar(scene, source, shadow, skin) {
     return obj;
   }
   const root = add(source, null);
+  let blink;
   if (skin) {
     const player = skinMesh(scene, skin, 'Buceo runner');
+    blink = eyelids(scene, player, skin);
     player.parent = root;
     for (const bone of player.skeleton.bones)
       bone.linkTransformNode(joints.find((j) => j.src.name === bone.name).obj);
     shadow?.addShadowCaster(player, false);
   }
-  const sync = () => {
+  const sync = (dt = 0) => {
+    if (source.visible) blink?.(dt);
     // Both runtimes use right-handed axes here. The simulation is in
     // survey metres, while the Babylon camera is relative to Rivera.
     for (const { src, obj, recolor, contact } of joints) {
@@ -262,7 +265,7 @@ export function createExplore({ scene, drive, ground, city, canvas, shadow, skin
       }
     } else if (mode === 'walk') {
       foot.update(camera, dt, input);
-      render();
+      render(dt);
     } else {
       // Keep a fast fly-by from tunnelling through local walls. Clamp the
       // centre inside the active raster before sampling its floor again.

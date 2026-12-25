@@ -36,8 +36,10 @@ ground.material = new StandardMaterial('floor', scene);
 ground.material.diffuseColor = new Color3(0.21, 0.26, 0.29);
 ground.material.specularColor = Color3.Black();
 const skin = decodeSkin(await assetBytes('runner.glb.gz', true));
+const prior =
+  globalThis.location.search === '?prior' ? decodeSkin(await assetBytes('prior.glb.gz', true)) : null;
 const avatar = createAvatar();
-const sync = [syncAvatar(scene, avatar.mesh), syncAvatar(scene, avatar.mesh, null, skin)];
+const sync = [syncAvatar(scene, avatar.mesh, null, prior), syncAvatar(scene, avatar.mesh, null, skin)];
 const ease = (x) => {
   const t = Math.min(1, Math.max(0, x));
   return t * t * (3 - 2 * t);
@@ -60,7 +62,7 @@ function pose(time, dt) {
   for (let i = 0; i < 2; i++) {
     // Babylon's right-handed camera at +X looks along -X, screen right is -Z.
     avatar.mesh.position.z = -188 + ((1 - 2 * i) * half * 8) / 9;
-    sync[i]();
+    sync[i](dt);
   }
 }
 pose(0, 0);
