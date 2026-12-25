@@ -24,6 +24,7 @@ export function streetLight(scene, pilot) {
     district: field(scene, columns(ground, crowns, pilot.city.reflectance), ground.nx, ground.ny),
     traffic: field(scene, bytes, side, side),
     ground,
+    filter: pilot.streetStudy,
     left: 0,
     top: 0,
     updates: 0,
@@ -83,6 +84,14 @@ export function streetLight(scene, pilot) {
   });
   for (const material of scene.materials) {
     const name = material.name;
+    if (
+      local.filter &&
+      ['GT glass', 'npc-glass', 'car-glass', 'shop-glass', 'window', 'residential-pane'].includes(name)
+    ) {
+      material.forceIrradianceInFragment = true;
+      material.enableSpecularAntiAliasing = true;
+      material.roughness = Math.max(material.roughness, name === 'shop-glass' ? 0.155 : 0.205);
+    }
     if (
       [
         'window',
@@ -203,7 +212,23 @@ class StreetLight extends CityMaterial {
               // reflects more of the opposite street than painted metal.
               let gain: f32 = .19 + .53*fresnel*fresnel;
               let reflectionWeight: f32 =fade*origin.w*(.92-.47*fresnel*fresnel);
-              finalRadianceScaled = mix(finalRadianceScaled,bounce*origin.z*gain,reflectionWeight);
+              ${
+                this.local?.filter
+                  ? `
+              // The packed material IDs require nearest sampling. Taper
+              // hits at roof lines and treetops instead of interpolating
+              // unrelated floors or the bytes of two different colours.
+              let buildingRay: f32 =select(0.,1.,h<cell.r && lift>0. && cell.r>cell.g);
+              let leafRay: f32 =select(0.,1.,cell.a<127.5 && h>cell.b && h<cell.a);
+              let clearance: f32 =mix(mix(2.,min(h-cell.b,cell.a-h),leafRay),cell.r-h,buildingRay);
+              let feather: f32 =smoothstep(0.,.64+.061*distanceM,clearance);
+              // Above the local horizon, hand off to the filtered HDR
+              // sky early. A coarse roof cell would cover half a windshield.
+              let confidence: f32 =feather*(1.-smoothstep(.08,.56,dir.y))*.78;
+              finalRadianceScaled=mix(finalRadianceScaled,bounce*origin.z*gain,reflectionWeight*confidence);
+              `
+                  : 'finalRadianceScaled = mix(finalRadianceScaled,bounce*origin.z*gain,reflectionWeight);'
+              }
               break;
             }
           }
