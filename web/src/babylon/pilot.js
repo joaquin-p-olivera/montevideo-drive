@@ -11,6 +11,7 @@ export async function buceo(canvas, settings) {
   const pilot = {
     session: settings.session,
     film: settings.film,
+    volume: settings.volume,
     streetStudy: !!settings.streetStudy,
     districtStudy: !!settings.districtStudy,
     riveraBlock: !!settings.riveraBlock,
@@ -53,6 +54,7 @@ export async function buceo(canvas, settings) {
   const stats = () => ({
     ...engine.stats(),
     ...(pilot.film ? { film: pilot.film } : {}),
+    ...(pilot.volume ? { volume: true } : {}),
     level,
     triangles,
     player: drive.state(),

@@ -31,6 +31,7 @@ export async function startGame(webgl = false) {
   const { settings, session } = gameSession(params);
   settings.webgl = webgl;
   settings.film = filmProfile(params);
+  settings.volume = params.get('rivera') === 'volume';
   settings.streetStudy = !!settings.film || params.get('rivera') === 'street';
   settings.districtStudy =
     settings.streetStudy || params.get('rivera') === 'district' || (test && params.get('pair') === 'street');

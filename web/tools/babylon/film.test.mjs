@@ -122,3 +122,7 @@ test('A low sun keeps a blue-grey estuary and leaves the night fog intact', () =
   assert.deepEqual(scene.fogColor, previous);
   assert.equal(scene.fogDensity, night.density);
 });
+test('Volume inherits Film and leaves the earlier Street comparison intact', () => {
+  assert.deepEqual(parse('rivera=volume'), parse('rivera=film'));
+  assert.equal(parse('rivera=volume&filmOff=glass').glass, false);
+});

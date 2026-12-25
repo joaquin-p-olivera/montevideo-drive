@@ -3,7 +3,7 @@
 export const groups = ['bounce', 'shadows', 'color', 'materials', 'sky', 'glass', 'trees', 'detail'];
 
 export function filmProfile(params) {
-  if (params.get('rivera') !== 'film') return null;
+  if (!['film', 'volume'].includes(params.get('rivera'))) return null;
   const only = params.get('filmOnly')?.split(',');
   const skip = params.get('filmOff')?.split(',') ?? [];
   return Object.fromEntries(groups.map((k) => [k, (!only || only.includes(k)) && !skip.includes(k)]));
