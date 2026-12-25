@@ -16,10 +16,24 @@ import numpy as np
 
 OUT = Path(__file__).resolve().parents[2] / 'public/models/buceo/rocketbox'
 REVISION = '0943055db6ec570bcef9f2c8b41c9e5467c808f9'
-MODEL = 'Male_Adult_07.fbx'
+MODELS = {'commuter': ('Male_Adult_07.fbx','m013','civilian.glb'),
+          'resident': ('Female_Adult_09.fbx','f009','resident.glb')}
 CLIPS = {'wait': 'm_idle_look_around_01.max.fbx', 'walk': 'm_walk_neutral_01.max.fbx',
          'left': 'm_turn_left_90.max.fbx', 'right': 'm_turn_right_90.max.fbx'}
 SOURCES = {
+    'Female_Adult_09.fbx': '44874e79c90d36a84ca754c14d56e893ac21dff1',
+    'f009_body_specular.tga': 'b104004ae06e36c4c6c160b3720ffc70f7f3b21f',
+    'f009_body_color.tga': 'a1f63096b3e712c07c6812315f74f4abb79c1fd9',
+    'f009_body_normal.tga': '3a12915026c7939a4ad37616d9d9bbf4f8b40d20',
+    'f009_head_color.tga': '946e89b15a23173457d17ae3a7e6627d3e5b2166',
+    'f009_head_normal.tga': 'ffce60e5e001b7532ef841fce106446feed5ffc9',
+    'f009_head_specular.tga': '32a55874a3896f1fb639c1e76a8badb2e88d57d0',
+    'f009_opacity_color.tga': 'fef407c359ae03e257944ec1b530cdd1b1f921ea',
+    'f_idle_look_around_01.max.fbx': 'a23f356924457936d90f2c5408d00bba343ae39f',
+    'f_turn_left_90.max.fbx': '11d36f20f09571a8ed0b31cd7ed7e6303e5c2b54',
+    'f_walk_neutral_01.max.fbx': 'c4e604bcbcf46b032533707f2b10a7c4d0b4811c',
+    'f_turn_right_90.max.fbx': 'bf136ec45209290edb5ab2e64a03eed30c5aed61',
+
     'm_idle_look_around_01.max.fbx': 'c3c15a1c8b682a13533ea515aa77c44b6476c4b1',
     'm_walk_neutral_01.max.fbx': '33955a38a7db608935477e7a0fd605dee5230c0c',
     'm_turn_left_90.max.fbx': '20cc2e386451461657cef25cb385e5267b096316',
@@ -37,8 +51,9 @@ Y_UP = Matrix.Rotation(-pi/2, 4, 'X')
 METRES = Matrix.Scale(100, 4)
 
 
-def check(folder):
-    for name, sha in SOURCES.items():
+def check(folder, files):
+    for name in files:
+        sha = SOURCES[name]
         raw = (folder/name).read_bytes()
         if hashlib.sha1(f'blob {len(raw)}\0'.encode()+raw).hexdigest() != sha:
             raise ValueError(f'Expected {name} from Microsoft-Rocketbox {REVISION}')
@@ -140,9 +155,9 @@ class Actor:
                                                             indices=self.stream(indices,'SCALAR','<u2')))
             print(slot.name,len(points),len(indices)//3)
 
-    def materials(self, folder):
+    def materials(self, folder, prefix):
         def texture(name, size, *options, fmt='jpg'):
-            source = folder/('m013_'+name+'.tga')
+            source = folder/(prefix+'_'+name+'.tga')
             raw = subprocess.check_output(['convert',str(source),'-resize',str(size)+'x',*options,
                                            '-strip','-sampling-factor','4:4:4','-quality','92',fmt+':-'])
             i = len(self.data['images'])
@@ -193,20 +208,23 @@ class Actor:
         self.data['animations'].append(action)
         print(name,len(frames),len(action['channels']),list(delta))
 
-    def save(self):
+    def save(self, filename):
         self.raw.extend(bytes(-len(self.raw)%4))
         self.data['buffers'] = [dict(byteLength=len(self.raw))]
         header = json.dumps(self.data,separators=(',',':')).encode()
         header += b' '*(-len(header)%4)
         prefix = struct.pack('<4sIIII',b'glTF',2,28+len(header)+len(self.raw),len(header),0x4e4f534a)
-        (OUT/'civilian.glb').write_bytes(prefix+header+struct.pack('<II',len(self.raw),0x004e4942)+self.raw)
+        (OUT/filename).write_bytes(prefix+header+struct.pack('<II',len(self.raw),0x004e4942)+self.raw)
 
 
 if __name__ == '__main__':
-    folder = Path(sys.argv[sys.argv.index('--')+1]).resolve()
-    check(folder)
-    actor = Actor(folder/MODEL)
-    actor.materials(folder)
-    for label, file in CLIPS.items():
+    args = sys.argv[sys.argv.index('--')+1:]
+    folder = Path(args[0]).resolve()
+    model, prefix, output = MODELS[args[1] if len(args)>1 else 'commuter']
+    clips = {label: prefix[0]+file[1:] for label,file in CLIPS.items()}
+    check(folder, [model, *clips.values(), *(k for k in SOURCES if k.startswith(prefix))])
+    actor = Actor(folder/model)
+    actor.materials(folder, prefix)
+    for label, file in clips.items():
         actor.motion(label,folder/file)
-    actor.save()
+    actor.save(output)
