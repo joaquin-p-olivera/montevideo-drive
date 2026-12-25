@@ -12,15 +12,47 @@ class CanopyWind extends CityMaterial {
     return 'RiveraBreeze';
   }
   getUniforms() {
-    return { ubo: [{ name: 'breezeTime', size: 1, type: 'float' }] };
+    return {
+      ubo: [
+        { name: 'breezeTime', size: 1, type: 'float' },
+        { name: 'leafSun', size: 4, type: 'vec4' },
+      ],
+    };
   }
   bindForSubMesh(buffer) {
     buffer.updateFloat('breezeTime', this.time);
+    const source = this.sun;
+    if (!source) return buffer.updateFloat4('leafSun', 0, 1, 0, 0);
+    const [x, y, z] = source.axis;
+    buffer.updateFloat4('leafSun', x, y, z, source.day * Math.min(1, source.sun / 3.2));
   }
   chunks(stage) {
+    if (stage === 'fragment')
+      return {
+        CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+      {
+        let beam: vec4f = uniforms.leafSun;
+        // Approximate light crossing the leaf rather than a specular glint
+        // on its underside. Retain the lighting contrast of shaded branches.
+        let thin: f32 = max(0.,-dot(normalW,beam.xyz));
+        let halo: f32 = pow(max(0.,dot(-viewDirectionW,beam.xyz)),3.);
+        let throughLeaf: f32 = beam.w*(.18+.82*thin)*(.31+.85*halo);
+        let green: vec3f = surfaceAlbedo * vec3f(1.28,1.07,.62);
+        finalDiffuse += green*throughLeaf;
+        #ifdef REFLECTION
+        finalIrradiance*=vec3f(1.03,1.12,1.);
+        #endif
+      }`,
+      };
     if (stage === 'vertex')
       return {
         CUSTOM_VERTEX_UPDATE_POSITION: `
+     // Bend the card normals around the crown rather than lighting each
+     // photograph as a single flat sheet.
+     #ifdef NORMAL
+     let outward: vec3f = normalize(vec3f(positionUpdated.x,positionUpdated.y-10.5,positionUpdated.z)+vec3f(.001));
+     normalUpdated=normalize(normalUpdated+.60*outward);
+     #endif
      let phase: f32 = dot(positionUpdated.xz,vec2f(.62,.85));
      let flutter: f32 = sin(phase+uniforms.breezeTime*1.74)+.32*sin(phase*2.4+uniforms.breezeTime*3.);
      positionUpdated.x+=.084*flutter*smoothstep(4.,15.,positionUpdated.y);
@@ -149,6 +181,8 @@ export async function installRivera(scene, pilot) {
         if (name === 'jacaranda') {
           if (mesh.material.name === 'jacaranda_tree_leaves') {
             wind = new CanopyWind(mesh.material);
+            mesh.material.twoSidedLighting = true;
+            mesh.material.enableSpecularAntiAliasing = true;
           }
           // Lift the lower branches over the pedestrian clearance while
           // retaining the tip and a continuous trunk across material seams.
@@ -172,6 +206,9 @@ export async function installRivera(scene, pilot) {
       street = false;
     return {
       replaced: supply.replaced,
+      illuminate(sun) {
+        wind.sun = sun;
+      },
       sway(clock) {
         wind.time = clock;
       },
