@@ -1,5 +1,42 @@
 # Rivera and Solano López
 
+## Lighting, reflections and sampling
+
+Use `play.html?rivera=showcase&quality=ultra&vehicle=gt&fps=30&hour=16&temporal=1` on WebGPU.
+For the sustained hardware check add `&test=1&renderer=webgpu&route=rivera&benchmark=1080&minutes=15`.
+Save the results JSON. Keep the same display, window size and power settings for each pass.
+Use one switch at a time to isolate a cost.
+
+| Control | Scope |
+| --- | --- |
+| Omit `temporal=1` | Skip the experimental clamped temporal pass. Camera movement disables history accumulation. The spatial AA setting is independent. |
+| `scans=2k` | Restore the earlier asphalt color and normal maps. The 4K pair adds about 128 MiB at RGBA8 with complete mip chains, before any driver overhead. Roughness, cracks and water masks keep their own resolutions. |
+| `shadow=pcf` | Revert from two 2048 contact-hardening cascades to two 1536 PCF cascades in the Ultra WebGPU study. This changes both filtering and resolution. |
+| `filmOff=bounce` | Disable the indirect lighting group, including the enhanced contact shading settings. |
+
+The two reflection probes approximate static surfaces from the local height grid. They cannot show moving traffic.
+The Diamantis ground floor traces the viewing ray into an estimated shallow room behind the existing glazing.
+The second light bounce and backlit foliage are approximations. No interior survey or real-time path tracing is involved.
+
+### Recreate the comparison
+
+From `web`, save the two capture scripts outside the working tree. Use a clean build of 5a8db1c for the first pass and a clean build of the updated branch for the second. Each build needs its own matching public assets. Copy the capture driver into the baseline's `tools/babylon` directory before running it there so it serves that build. Use the same Chromium version and an absolute output folder shared by both builds.
+
+```sh
+# On 5a8db1c with the capture driver from this branch
+npm run build:babylon
+PYTHONPATH=tools python tools/babylon/rivera_peak.py /tmp/rivera-peak/before
+
+# On the updated branch
+npm run build:babylon
+PYTHONPATH=tools python tools/babylon/rivera_peak.py /tmp/rivera-peak/after
+PYTHONPATH=tools python tools/babylon/rivera_pairs.py /tmp/rivera-peak /tmp/rivera-media
+```
+
+The driver uses Playwright and software WebGPU. Publishing requires Pillow, FFmpeg with drawtext and libx264, and ffprobe.
+The stills share tick 108. Each three-second pass contains 18 game renders sampled at 6 Hz and held for four frames each in a 24 Hz stream.
+The final split preserves the original horizontal coordinates on both halves. Use the clips to inspect the turn and the lighting. Use a hardware run to evaluate temporal stability and frame times.
+
 ## Daylight and material study
 
 Start with the [previous chase shot](models/after/drive.jpg) and the [new chase shot](daylight/after/drive.jpg).
