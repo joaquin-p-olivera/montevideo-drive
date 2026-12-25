@@ -29,3 +29,9 @@ GLB, fuente editable o generador, escala y pivote, dimensiones definitivas y est
 | 3 m | Retorno, umbral, juntas y cambio de paralaje al desplazarse 2 m | Interior fuera de la visual |
 
 Devolver a TA si las dos versiones solo se distinguen por texto o si la puerta parece una calcomanía. Si falla únicamente integrado, PE repite con idéntica luz y cámara y aísla reflejo, exposición y transición de nivel. El visor no acredita la aprobación en calle.
+
+## Primera devolución sobre [#362](https://github.com/joaquin-p-olivera/montevideo-drive/pull/362)
+
+TA entregó La Orilla y El Ceibo durante la revisión. Mantener esos diseños. Los nombres y rubros del concepto anterior son ejemplos opcionales. En las doce vistas del visor se distinguen el toldo del café, los ritmos de dos y tres paños y el cambio de lado de la puerta. A 40 m juzgar la masa en tamaño nativo. Falta ver el contraste con locales vecinos.
+
+En [El Ceibo, oblicua a 3 m](https://github.com/joaquin-p-olivera/montevideo-drive/blob/1246b163937144e18404901945e1980b158f1b09/docs/art/technical/rivera/coffee-0-45.jpg) las tazas idénticas y equidistantes parecen una muestra de catálogo. TA puede reagrupar las mismas piezas dejando un claro de servicio y variar la orientación de las asas. Aceptar cuando se lean dos grupos separados de frente y en diagonal, sin sumar llamadas de dibujo. PE debe comprobar el reflejo durante el recorrido lateral porque el visor usa reflejos fijos. No hay dictamen de integración con estas capturas.
