@@ -132,7 +132,9 @@ function layer(meshes, sites) {
 }
 
 export async function installRivera(scene, pilot) {
-  const pack = await LoadAssetContainerAsync('./models/buceo/rivera.glb', scene, { pluginExtension: '.glb' });
+  const pack = await LoadAssetContainerAsync('./models/buceo/rivera/street.glb', scene, {
+    pluginExtension: '.glb',
+  });
   try {
     const supply = inventory(pilot.riveraStands, pilot.ground);
     const layers = {};

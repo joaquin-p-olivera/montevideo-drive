@@ -1,6 +1,6 @@
 # Rivera street study
 
-`rivera.glb` is a static, locally served pack combining a CC BY 4.0 foliage adaptation (see below) and three [Poly Haven CC0](https://polyhaven.com/license) assets. It contains no scene lighting, cameras, remote buffers or external textures.
+`rivera/street.glb` is a static, locally served pack combining a CC BY 4.0 foliage adaptation (see below) and three [Poly Haven CC0](https://polyhaven.com/license) assets. It contains no scene lighting, cameras, remote buffers or external textures.
 
 | Source | Conversion from the 1K glTF distribution | Triangles per copy |
 | --- | --- | ---: |

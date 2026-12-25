@@ -55,7 +55,7 @@ test('terrace feet rest on the corrected grade and keep the entrance and bin cle
 });
 
 test('the CC BY canopy and street assets fit a self-contained, seven-material pack', () => {
-  const bytes = load('models/buceo/rivera.glb');
+  const bytes = load('models/buceo/rivera/street.glb');
   assert.equal(bytes.readUInt32LE(8), bytes.length);
   assert.ok(bytes.length < 6 * 1024 * 1024);
   const doc = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
