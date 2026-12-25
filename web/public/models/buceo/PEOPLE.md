@@ -11,3 +11,16 @@ The Volume outfit atlas (`outfits.jpg`) was generated for this project from writ
 `PATTERNS` in the generator records separate front and back edges of each piece in a 540 by 360 fitting frame. Half rings follow those patterns. Matching vertices on both sides of a seam have equal positions, weights and averaged normals but distinct UV coordinates. Collar linings turn inward rather than extending across the throat. The pack is relief on the rear torso panel. It is not a separate physics object.
 
 The three skins share a single mipmapped 2048-square texture (about 21.3 MiB at RGBA8 including mipmaps). Packed simulation colours modulate the two nearby pedestrians only when the occupant of a slot changes. The shirt and scarf retain separate pigments. Medium and distant figures keep the cheaper population models. The style sheets are concept art. Only the game and studio renders represent the exported models.
+
+## Civilian trial
+
+[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9), copyright (c) 2020 Microsoft, [MIT](rocketbox/LICENSE.md). The civilian and the four clips are from this library. The licence covers redistribution of the adaptation. Keep the notice with the GLB.
+
+Use the pinned revision above. Place these source files together in one scratch directory, retaining the original filenames.
+
+- From `Assets/Avatars/Adults/Male_Adult_07`, take `Export/Male_Adult_07.fbx` and all seven TGAs from `Textures`.
+- From `Assets/Animations/all_animations_max_motextr_static`, take `m_idle_look_around_01.max.fbx`.
+- From `Assets/Animations/all_animations_max_motextr_xy`, take `m_walk_neutral_01.max.fbx`.
+- From `Assets/Animations/all_animations_max_motextr_xyz`, take `m_turn_left_90.max.fbx` and `m_turn_right_90.max.fbx`.
+
+From web run `blender -b -t 2 --python-exit-code 1 -P tools/babylon/rocketbox.py -- /path/to/inputs` with Blender 4.3 and ImageMagick 6. The converter verifies the Git blob IDs, keeps the original 80-joint body hierarchy and weights, converts coordinates to metres with Y up, samples the matching tracks at source frame rate and subtracts travel so the simulation owns displacement. The body and face use reduced colour and tangent normal maps plus approximate roughness derived from the specular masks. The cutout uses its original alpha channel. This is the body rig, without the optional facial rig. It is separate from the legacy 14-joint wardrobe.
