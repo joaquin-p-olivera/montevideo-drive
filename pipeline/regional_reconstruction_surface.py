@@ -31,11 +31,17 @@ def check(item, origin, road, walk):
     if item["kind"] == "crossing":
         # Orient the long axis across the carriageway, toward opposing sidewalks.
         if road.covers(center):
-            for distance in (2., 2.5, 3., 3.5, 4., 4.5, 5., 5.5, 6.):
+            for step in range(8, 37):
+                distance = step*.25
                 for u in directions[:16]:
                     if all(walk.covers(point(u, s*distance)) and road.covers(point(u, s*(distance-.75)))
                            for s in (-1, 1)):
-                        return dict(result, compatible=True, acrossXY=u, paintLengthM=2*distance-1.5)
+                        # A wide boulevard may have a median or a traffic island.
+                        # Require the entire painted strip to lie on continuous road.
+                        line = geo.LineString([point(u, sign*(distance-.75)) for sign in (-1, 1)])
+                        paint = line.buffer(1.2, cap_style="flat")
+                        if road.covers(paint) and not walk.intersects(paint):
+                            return dict(result, compatible=True, acrossXY=u, paintLengthM=2*distance-1.5)
     elif item["kind"] == "curb-ramp":
         if not walk.is_empty and not road.is_empty and max(walk.distance(center), road.distance(center)) <= .45:
             valid = []

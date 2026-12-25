@@ -15,12 +15,12 @@ LABELS = {"crossing": (8, 23), "curb-ramp": (9,), "signal": (48,), "sign": (49, 
 EXCLUDE = [0, 1, *range(19, 23), 27, *range(52, 65)]
 
 
-def rectify(cam, rgb):
-    """Resample into an ideal pinhole with the same orientation, including roll."""
+def rectify(cam, rgb, rotation=None):
+    """Resample into an ideal pinhole with optional panoramic crop axes."""
     focal = max(420., cam.f*WIDTH)
     y, x = np.indices((HEIGHT, WIDTH))
     rays = np.stack(((x+.5-WIDTH/2)/focal, (y+.5-HEIGHT/2)/focal, np.ones_like(x)), axis=-1)
-    points = cam.c + rays.reshape(-1, 3) @ cam.R
+    points = cam.c + rays.reshape(-1, 3) @ (cam.R if rotation is None else rotation)
     uv, valid = cam.project(points)
     uv[~valid] = 1
     pixels = interpolate(rgb, uv.reshape(HEIGHT, WIDTH, 2)-.5)

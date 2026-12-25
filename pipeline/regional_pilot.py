@@ -6,6 +6,7 @@ import logging
 import math
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import subprocess
 import tempfile
 from urllib.parse import urlsplit
@@ -130,6 +131,63 @@ class NoCoverage(ValueError):
     """All selected views lacked usable evidence."""
 
 
+def recover_border(args, tile, anchors, token):
+    manifest = read(args.root/"integration.json")
+    pe = args.root/"pe.json"
+    require(digest(pe.read_bytes()) == manifest["files"]["pe.json"], "Different camera context")
+    sectors = {t["id"]: t for t in read(pe)["tiles"]}
+    nearby = [sectors[k] for k in sorted(context_tiles(sectors, tile["id"]))]
+    for other in nearby:
+        asset = other["assets"]["terrain"]
+        path = args.root/asset["path"]
+        require(path.resolve().is_relative_to(args.root.resolve()) and
+                digest(path.read_bytes()) == asset["sha256"] == manifest["files"][asset["path"]],
+                "Different camera terrain")
+    cameras = survey.Terrain(args.root, nearby)
+    selected, truncated = views.border_views(tile["bounds"], anchors, args.frames, token, cameras)
+    if len(selected) < min(args.frames, 2):
+        extra, capped = views.alternate_views(tile["bounds"], anchors, args.frames, token, cameras)
+        for item in extra:
+            if len(selected) < args.frames and all(
+                    math.dist(survey.location(item), survey.location(prev)) >= 3 for prev in selected):
+                selected.append(item)
+        truncated |= capped
+    return selected, truncated, cameras
+
+
+def guarded_poses(records, trials, tile, terrain, road, walk):
+    """Admit a visual improvement only if stable owner tracks survive re-triangulation."""
+    origin = tile["origin"]
+
+    def solve():
+        result = improve(locate(records, origin, terrain), records, origin, terrain)
+        surface.align(result, records, origin, terrain, road, walk)
+        accepted = {t["id"] for t in result["landmarks"]
+                    if t["owner"] == tile["id"] and t["refinement"]["stable"]}
+        supported = {t["id"] for t in result["landmarks"] if t["id"] in accepted
+                     and surface.check(t, origin, road, walk)["compatible"]}
+        return result, accepted, supported
+
+    location, stable, supported = solve()
+    for frame in records:
+        if frame["imageId"] not in trials:
+            continue
+        pose, score, path, original = trials[frame["imageId"]]
+        frame["pose"] = pose
+        updated, new_stable, new_supported = solve()
+        calibration = frame["calibration"]
+        if stable <= new_stable and supported <= new_supported:
+            location, stable, supported = updated, new_stable, new_supported
+            frame["comparison"] = score
+            calibration["applied"] = True
+            path.replace(original)
+        else:
+            frame["pose"] = frame["sourcePose"]
+            calibration["heldForTracks"] = sorted((stable-new_stable) | (supported-new_supported))
+            path.unlink()
+    return location
+
+
 def inspect_views(page, args, tile, terrain, crossings, token, segment=None, photos=None):
     require(token and args.model, "Live inspection requires camera access and local model weights")
     images, truncated = survey.inventory(tile["bounds"], token)
@@ -139,10 +197,20 @@ def inspect_views(page, args, tile, terrain, crossings, token, segment=None, pho
             == read(args.root/"integration.json")["files"][details], "Invalid facade metadata")
     walls = read(args.root/details)["walls"]
     selected, coverage = views.frontage(images, tile["bounds"], anchors, walls, args.frames)
+    if getattr(args, "previous", None):
+        selected, stats = views.revisit(images, selected, tile["bounds"], tile["origin"], args.frames,
+                                         *args.previous, token)
+        coverage.update(stats)
+    camera_ground = terrain
+    if not selected:
+        selected, capped, camera_ground = recover_border(args, tile, anchors, token)
+        truncated |= capped
+        coverage["fallbackViews"] = len(selected)
+        coverage["panoramaCrops"] = sum(bool(item.get("is_pano")) for item in selected)
     road, walk = surface.surfaces(args.root/tile["assets"]["streets"]["path"])
     curbs = registration.curb_samples(road, walk, terrain, tile["origin"])
     segment = segment or vision.segmenter(args.model)
-    skipped, records = Counter(), []
+    skipped, records, trials = Counter(), [], {}
     for sample in survey.stream_images(selected, token):
         if isinstance(sample, str):
             skipped[sample] += 1
@@ -151,17 +219,25 @@ def inspect_views(page, args, tile, terrain, crossings, token, segment=None, pho
         if not meta.get("computed_rotation"):
             skipped["missing-rotation"] += 1
             continue
-        cam = survey.photos.Camera(meta, (0, 0), terrain, survey.PROJECT, rgb.shape[1], rgb.shape[0])
+        camera_type = survey.Panorama if meta.get("is_pano") else survey.photos.Camera
+        cam = camera_type(meta, (0, 0), camera_ground, survey.PROJECT, rgb.shape[1], rgb.shape[0])
         cam = grid_camera(cam, survey.PROJECT, *meta["computed_geometry"]["coordinates"])
         if not np.isfinite(cam.c).all():
             skipped["unknown-ground"] += 1
             continue
-        corrected, valid, fov = vision.rectify(cam, rgb)
+        projection = {}
+        rotation = cam.R
+        if meta.get("is_pano"):
+            projection["panoramaRotation"] = cam.R.tolist()
+            heading = math.radians(meta["computed_compass_angle"])
+            c, s = math.cos(heading), math.sin(heading)
+            rotation = np.array([[c, -s, 0.], [0., 0., -1.], [s, c, 0.]])
+        corrected, valid, fov = vision.rectify(cam, rgb, rotation)
         if valid.mean() < .6:
             skipped["unsupported-crop"] += 1
             continue
         identifier = str(meta["id"])
-        pose = dict(position=(cam.c-tile["origin"]).tolist(), rotation=cam.R.tolist(), fov=fov)
+        pose = dict(position=(cam.c-tile["origin"]).tolist(), rotation=rotation.tolist(), fov=fov)
         try:
             rendered = capture(page, pose, args.out/(identifier+".png"))
         except BlankCapture:
@@ -184,26 +260,24 @@ def inspect_views(page, args, tile, terrain, crossings, token, segment=None, pho
                 revised = capture(page, candidate, path)
                 checked = vision.compare(corrected, revised, labels, valid)
                 if registration.accept(score, checked):
-                    pose, score = candidate, checked
-                    calibration["applied"] = True
-                    cam.c = np.add(tile["origin"], pose["position"])
-                    cam.R = np.array(pose["rotation"])
-                    path.replace(args.out/(identifier+".png"))
+                    trials[identifier] = candidate, checked, path, args.out/(identifier+".png")
             except BlankCapture:
                 calibration["blank"] = True
             finally:
-                path.unlink(missing_ok=True)
-        associate(candidates, crossings, cam, terrain, fov)
-        records.append(dict(sourcePose=source_pose, calibration=calibration, imageId=identifier, rectifiedHash=digest(corrected.tobytes()), capturedAt=meta.get("captured_at"), pose=pose,
+                if identifier not in trials:
+                    path.unlink(missing_ok=True)
+        records.append(dict(**projection, sourcePose=source_pose, calibration=calibration, imageId=identifier, rectifiedHash=digest(corrected.tobytes()), capturedAt=meta.get("captured_at"), pose=pose,
                             candidates=candidates, comparison=score))
         logging.info("Compared %s with %d candidates, %s", identifier, len(candidates), score)
     if not records:
         raise NoCoverage(f"No calibrated views among {len(selected)} frames. Skipped {skipped}")
+    location = guarded_poses(records, trials, tile, terrain, road, walk)
+    for record in records:
+        pose = record["pose"]
+        camera = SimpleNamespace(c=np.add(tile["origin"], pose["position"]), R=np.array(pose["rotation"]))
+        associate(record["candidates"], crossings, camera, terrain, pose["fov"])
     scores = [r["comparison"] for r in records if r["comparison"]["status"] == "compared"]
     median = {k: float(np.median([r[k] for r in scores])) for k in ("rgbMAE", "edgeF1")} if scores else None
-    location = locate(records, tile["origin"], terrain)
-    location = improve(location, records, tile["origin"], terrain)
-    surface.align(location, records, tile["origin"], terrain, road, walk)
     return dict(frontage=coverage, location=location, compared=len(scores), median=median, selectionAnchors=len(anchors),
                 roadReview=review, attribution=attribution, model=vision.MODEL, modelRevision=vision.REVISION, inventoryTruncated=truncated,
                 selected=len(selected), skipped=skipped, frames=records,

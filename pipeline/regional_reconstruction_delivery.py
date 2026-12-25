@@ -58,6 +58,7 @@ def rebuild(walls, patch, source=None):
         explain_difference(glb, source.read_bytes())
     require(digest(glb) == patch["assets"]["near.glb"] and ranges == patch["ranges"],
             "Near model differs from accepted changes")
+    return glb
 
 
 def check_edits(root, tile, report, patch, frames, source=None):
