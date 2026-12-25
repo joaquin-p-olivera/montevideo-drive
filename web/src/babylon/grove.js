@@ -1,4 +1,4 @@
-import { lowerCrown } from './street-grove.js';
+import { lowerCrown, rootCollar } from './street-grove.js';
 import { Color3, Mesh, PBRMaterial, VertexData } from '@babylonjs/core';
 import { Vector3 } from '@babylonjs/core';
 import { palmInstances } from '../palm-instances.js';
@@ -26,13 +26,7 @@ function shoots(data, district, street) {
       if (i < 4) data.indices.push(j, j + 2, j + 1, j + 1, j + 2, j + 3);
     }
   }
-  if (street) {
-    // Radial buttresses rise from below grade into the first trunk ring.
-    for (let root = 0; root < 7; root++) {
-      const az = root * 2.4;
-      twig(point(az, 0.035, 0.115), point(az, 0.18 + 0.05 * Math.sin(root), 0.006), 0.045);
-    }
-  }
+  if (street) rootCollar(data);
   for (let arm = 0; arm < 5; arm++) {
     const a = arm * 2.4;
     for (const side of [-1, 1]) {
@@ -367,9 +361,11 @@ function batch(scene, source, texture, near, phase, study, block, district, stre
         // Stable crown variation across both LODs, independent of batch order.
         const warmth = leaves ? Math.sin(src[j + 12] * 0.81 + src[j + 14] * 0.54) : 0;
         const rgb = source.instanceColor.array;
-        colors[4 * count] = rgb[3 * i] * (leaves ? 0.9 + 0.14 * warmth : 1);
-        colors[4 * count + 1] = rgb[3 * i + 1] * (leaves ? 0.94 + 0.06 * warmth : 1);
-        colors[4 * count + 2] = rgb[3 * i + 2] * (1 - 0.08 * warmth);
+        const shade =
+          street && leaves && !palm ? 0.9 + 0.14 * Math.cos(src[j + 12] * 0.29 + src[j + 14] * 0.41) : 1;
+        colors[4 * count] = shade * rgb[3 * i] * (leaves ? 0.9 + 0.14 * warmth : 1);
+        colors[4 * count + 1] = shade * rgb[3 * i + 1] * (leaves ? 0.94 + 0.06 * warmth : 1);
+        colors[4 * count + 2] = shade * rgb[3 * i + 2] * (1 - 0.08 * warmth);
         colors[4 * count + 3] = 1;
       }
       count++;

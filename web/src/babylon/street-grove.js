@@ -50,3 +50,36 @@ export function lowerCrown(data, near) {
     }
   }
 }
+
+// The source stem begins 20 cm below the soil and meets its first
+// branch ring at 6.5% of tree height. Bury the collar skirt and tuck
+// the upper ring inside the stem. Duplicate the UV seam only.
+export function rootCollar({ positions, normals, uvs, indices }) {
+  const start = positions.length / 3;
+  const sides = 14;
+  const rings = [
+    [0, 0.151, 0.04],
+    [0.023, 0.113, 0.021],
+    [0.042, 0.088, 0.007],
+    [0.06, 0.06, 0],
+  ];
+  for (const [j, [height, radius, rib]] of rings.entries()) {
+    for (let i = 0; i <= sides; i++) {
+      const az = (i * 2 * Math.PI) / sides;
+      const gain = 0.5 + 0.34 * Math.cos(5 * az) + 0.16 * Math.sin(3 * az);
+      const r = radius + rib * gain;
+      const x = Math.cos(az),
+        z = Math.sin(az);
+      positions.push(x * r + (0.014 * height) / 0.065, height, z * r);
+      const slope = (j === 0 ? 1.98 : 1.29) + 0.46 * gain;
+      const len = Math.hypot(1, slope);
+      normals.push(x / len, slope / len, z / len);
+      uvs.push(i / sides, (height * 10) / 1.4);
+      if (j && i) {
+        const c = start + j * (sides + 1) + i,
+          a = c - sides - 2;
+        indices.push(a, c - 1, a + 1, c - 1, c, a + 1);
+      }
+    }
+  }
+}

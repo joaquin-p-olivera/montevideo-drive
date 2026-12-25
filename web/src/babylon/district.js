@@ -577,7 +577,7 @@ export async function district(enhanced = false, pilot = null) {
   const parts = [
     ...details,
     ...signals.meshes,
-    ...buildLamps(props.lamps, ground).meshes,
+    ...buildLamps(props.lamps, ground, pilot?.streetStudy).meshes,
     ...(streets?.parts ?? buildFurniture(props.furniture)),
     ...trees,
     ...context,

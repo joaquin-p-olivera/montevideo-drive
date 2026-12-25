@@ -552,12 +552,23 @@ export function lampHeads(lamps, ground, arm = 1.8) {
   });
 }
 
-export function buildLamps(lamps, ground) {
+export function buildLamps(lamps, ground, fittings = false) {
   const ARM = 1.8,
     POLE_H = 8.5;
   const poleGeo = Geo.combine([
     Geo.cylinder(0.07, 0.11, POLE_H, 8).translate(0, POLE_H / 2, 0),
     Geo.box(ARM, 0.08, 0.08).translate(ARM / 2, POLE_H - 0.05, 0),
+    // Keep the mounting flange, service sleeve and luminaire housing
+    // on the pole batch. Preserve the original head and light origin.
+    ...(fittings
+      ? [
+          Geo.cylinder(0.155, 0.196, 0.085, 8).translate(0, 0.042, 0),
+          Geo.cylinder(0.118, 0.148, 0.56, 8).translate(0, 0.36, 0),
+          Geo.box(0.135, 0.28, 0.039).translate(0, 0.38, 0.126),
+          Geo.cylinder(0.102, 0.102, 0.21, 8).translate(0, POLE_H - 0.135, 0),
+          Geo.box(0.76, 0.074, 0.36).translate(ARM, POLE_H - 0.023, 0),
+        ]
+      : []),
   ]);
   const poles = new Geo.Batch(
     poleGeo,

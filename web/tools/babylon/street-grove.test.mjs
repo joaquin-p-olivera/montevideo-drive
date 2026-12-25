@@ -17,3 +17,17 @@ test('folded leaf fans remain inside the municipal clearance and footprint', () 
     }
   }
 });
+
+import { rootCollar } from '../../src/babylon/street-grove.js';
+test('Collar wraps the buried stem without spikes or open seams', () => {
+  const data = { positions: [0, 0, 0], normals: [], uvs: [], indices: [] };
+  rootCollar(data);
+  assert.equal(data.indices.length, 14 * 3 * 6);
+  assert.ok(data.indices.every((i) => i >= 1 && i < data.positions.length / 3));
+  for (let j = 0; j < 4; j++) {
+    const p = 3 + j * 45;
+    for (let k = 0; k < 3; k++)
+      assert.ok(Math.abs(data.positions[p + k] - data.positions[p + 42 + k]) < 1e-6);
+  }
+  assert.ok(data.positions.every((v, i) => i % 3 !== 1 || (v >= 0 && v < 0.065)));
+});
