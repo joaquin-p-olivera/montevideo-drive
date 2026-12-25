@@ -53,7 +53,7 @@ def load(path):
 def relative(matrices, parents):
     for name, parent in parents.items():
         world = matrices[name]
-        yield matrices[parent].inverted() @ world if parent else world
+        yield matrices[parent].inverted() @ world if parent else world.copy()
 
 
 def rotation(matrix):
