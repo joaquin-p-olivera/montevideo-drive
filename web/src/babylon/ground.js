@@ -91,7 +91,9 @@ export function aggregate(base, fine, linear) {
 
 function roadScan(texture, image, linear, district) {
   const scan = repair(image);
-  if (!district) return upload(texture, scan.getContext('2d'), 1, linear);
+  // Keep native 4K samples. A second copy would double the working set
+  // and reduce the scan to the district compositor's 2048 px canvas.
+  if (!district || scan.width === 4096) return upload(texture, scan.getContext('2d'), 1, linear);
   const ctx = layer(2048);
   const base = pixels(scan, 2048);
   const fine = pixels(scan, 2048, 2);
@@ -100,10 +102,18 @@ function roadScan(texture, image, linear, district) {
   return upload(texture, ctx, 1, linear);
 }
 
-async function roads(texture, district, high, pooled) {
+export function surfaceScan(name, high, peak) {
+  if (high && peak) {
+    if (name === 'asphalt_02_diff_1k.jpg') return 'peak/asphalt_02_diff_4k.jpg';
+    if (name === 'asphalt_02_nor_1k.jpg') return 'peak/asphalt_02_nor_gl_4k.jpg';
+  }
+  return high ? filmTexture('./textures/' + name).slice('./textures/'.length) : name;
+}
+
+async function roads(texture, district, high, pooled, peak) {
   const [asphalt, relief, roughness, cracks] = await Promise.all(
     ['asphalt_02_diff_1k.jpg', 'asphalt_02_nor_1k.jpg', 'asphalt_02_rough_1k.jpg', 'fractures.png'].map(
-      (name) => scan(high ? filmTexture('./textures/' + name).slice('./textures/'.length) : name)
+      (name) => scan(surfaceScan(name, high, peak))
     )
   );
   const { wet, dry, paint } = pavementField(
@@ -242,7 +252,8 @@ export async function finishGround(
   block = false,
   district = false,
   high = false,
-  pooled = false
+  pooled = false,
+  peak = false
 ) {
   if (kind === 'promenade' || kind === 'beach-path') {
     const source = await scan('gravel_concrete_diff_1k.jpg');
@@ -272,7 +283,7 @@ export async function finishGround(
     mat.useAmbientOcclusionFromMetallicTextureRed = true;
     mat.roughness = 0.82;
   } else {
-    if (!sets.has(texture)) sets.set(texture, roads(texture, district, high, pooled));
+    if (!sets.has(texture)) sets.set(texture, roads(texture, district, high, pooled, peak));
     const maps = await sets.get(texture);
     mat.albedoTexture = maps[kind];
     if (kind === 'mark') {

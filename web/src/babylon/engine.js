@@ -286,7 +286,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         pilot.riveraBlock,
         pilot.districtStudy,
         pilot.film?.materials,
-        pilot.film?.glass
+        pilot.film?.glass,
+        pilot.showcase && engine.getCaps().maxTextureSize >= 4096 && !settings.compactScans
       );
       if (g.kind === 'road-signs' || g.kind === 'stop-plates') new SignBack(mat);
       if ((g.kind === 'ground' || g.kind === 'roof') && pilot.cover) {
