@@ -279,6 +279,8 @@ def build(root, revision, out, corridor, budget=LIMIT, with_base=False, survey=N
     evidence = completed_survey(survey, revision, tiles) if survey else None
     used = set(evidence.get("history", {}).get("used", [])) if evidence else set()
     history = {}
+    checks = dict(evidence.get("history", {}).get("checks", {})) if evidence else {}
+    frontiers = {}
     public = read(corridor/"world.json")
     demo = {t["id"]: t for t in public["tiles"]}
     samples, footprints, seen = [], [], set()
@@ -311,7 +313,11 @@ def build(root, revision, out, corridor, budget=LIMIT, with_base=False, survey=N
         seen.update(ids)
         rows = ranked(walls, tile, roads, obstacles)
         if evidence:
-            apply_sector(survey, evidence, key, rows, used)
+            stats = apply_sector(survey, evidence, key, rows, used)
+            if stats:
+                checks.update(stats["checks"])
+                if stats["search"]["frontier"]:
+                    frontiers[key] = stats["search"]["frontier"]
             observations = [r["survey"] for r in rows if "survey" in r]
             if observations:
                 history[key] = observations
@@ -346,6 +352,8 @@ def build(root, revision, out, corridor, budget=LIMIT, with_base=False, survey=N
     if len(batches) >= 2 and len(batches[-1]) == 1:
         batches[-1].insert(0, batches[-2].pop())
     provenance = dict(surveyHistory=dict(walls=history, used=sorted(used), revision=evidence["revision"])) if evidence else {}
+    if evidence and "policy" in evidence["job"]:
+        provenance["surveyHistory"].update(checks=checks, frontiers=frontiers)
     report = seal(dict(kind="street-visibility", integration=revision, samples=roads.n, sectors=summaries, **provenance,
                        batches=batches, totals=totals, packedSectors=len(descriptors),
                        buildings=sum(r["buildings"] for r in descriptors), higher=sum(r["higher"] for r in descriptors),

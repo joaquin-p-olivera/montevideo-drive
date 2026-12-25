@@ -170,22 +170,28 @@ def select(images, excluded, nearby, targets, obstacles, limit, checks=None, ret
     return exchange.optimize(baseline, allocate, pairs, trace, earliest, preferred)
 
 
-def measure(root, tiles, buildings, sid, limit, token, prior, targets, excluded, refine):
+def measure(root, tiles, buildings, sid, limit, token, prior, targets, excluded, refine, *, follow_up=None):
     tile = tiles[sid]
     ids, segments, scene = survey.context(root, tiles, buildings, tile)
     idx, a, b, normals = scene[0]
     owned = set(tile["buildingIds"])
-    active = {k for k, segment in enumerate(segments) if ids[idx[k]] in owned
-              and survey.wall_key(ids[idx[k]], segment) in targets}
-    require(len(active) == len(targets), "Indexed targets do not match owner geometry")
+    requested = targets | follow_up.walls.keys() if follow_up else targets
+    labels = {k: survey.wall_key(ids[idx[k]], segment) for k, segment in enumerate(segments) if ids[idx[k]] in owned}
+    active = {k: wid for k, wid in labels.items() if wid in requested}
+    require(len(active) == len(requested) and set(active.values()) == requested, "Indexed targets do not match owner geometry")
     indices = np.array(sorted(active), dtype=int)
     focus = indices, a[indices], b[indices], normals[indices]
     w, s, e, n = tile["bounds"]
     bounds = (w-45, s-45, e+45, n+45)
     nearby = {key:t for key,t in tiles.items() if box(*bounds).intersects(box(*t["bounds"]))}
     terrain = survey.Terrain(root, nearby.values())
-    images, truncated = inventory(bounds, token, refine)
-    keys, predicted = select(images, excluded, nearby, focus, scene[-1], limit)
+    if follow_up:
+        images, truncated, keys, predicted = follow_up.select(
+            bounds, token, excluded, nearby, focus, scene[-1], limit, active)
+        refine = bool(follow_up.search["subdivisions"] or follow_up.windows)
+    else:
+        images, truncated = inventory(bounds, token, refine)
+        keys, predicted = select(images, excluded, nearby, focus, scene[-1], limit)
     skipped, observations = Counter(), defaultdict(list)
     analyzed = []
     for result in survey.stream_images([images[k] for k in keys], token):
@@ -208,6 +214,8 @@ def measure(root, tiles, buildings, sid, limit, token, prior, targets, excluded,
                                     "captured_at": meta.get("captured_at"), "rotation": bool(meta.get("computed_rotation"))})
     require(not keys or analyzed or set(skipped) <= {"unsupported-camera", "calibration", "unknown-ground"},
             "No usable transfers")
+    if follow_up:
+        follow_up.assess(observations, keys, analyzed)
     roads = survey.road_index(root, tiles, tile)
     walls, rows = survey.export_rows(ids, segments, observations, buildings, roads, scene[-1], prior)
     stats = {"tile": sid, "refined": refine, "inventory": len(images), "truncated": truncated,
@@ -219,4 +227,6 @@ def measure(root, tiles, buildings, sid, limit, token, prior, targets, excluded,
              "singleViewProposals": dict(Counter(kind for views in observations.values()
                                                  for v in views for kind, _ in v["candidates"])),
              "openings": dict(Counter(o["kind"] for w in walls for o in w.get("openings", [])))}
+    if follow_up:
+        stats.update(follow_up.report(observations, walls))
     return stats, walls, rows
