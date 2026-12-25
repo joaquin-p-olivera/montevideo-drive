@@ -6,6 +6,10 @@ Both slots now load complete Microsoft Rocketbox characters. The red jacket belo
 
 ## Review
 
+[Interactive comparison](index.html) · [Animated preview](motion-preview.gif) · [Full MP4](motion.mp4)
+
+The HTML viewer uses the files in this directory when served over HTTP. When opened as a downloaded HTML file, it loads the media from the pinned GitHub revision and requires an internet connection. The PR also displays the images and animation inline.
+
 | WebGPU Ultra at 1920 × 1080 | Earlier Volume cast | New Volume cast |
 | --- | --- | --- |
 | Commuter | [Before](before/commuter.jpg) | [After](after/commuter.jpg) |

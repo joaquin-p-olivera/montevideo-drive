@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es-UY">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Montevideo Drive · Peatones de Rivera</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0 auto; max-width: 1080px; padding: 16px; color: #f3f5fa; background: #10181d; font: 16px/1.5 system-ui, sans-serif }
+  h1 { font-size: 22px; margin: 0 }
+  h2 { font-size: 18px; margin-bottom: 6px }
+  p, footer { color: #bcd0db; font-size: 14px }
+  select, button { border: 1px solid #627987; border-radius: 7px; background: #192d38; padding: 10px; color: inherit; font: inherit }
+  select, img, video { display: block; width: 100% }
+  figure { margin: 12px 0; position: relative; aspect-ratio: 16/9; cursor: ew-resize; touch-action: pan-y; overflow: hidden; --cut: 50% }
+  figure img { position: absolute; inset: 0; pointer-events: none }
+  #before { clip-path: inset(0 calc(100% - var(--cut)) 0 0) }
+  figure::after { content: ''; position: absolute; left: var(--cut); height: 100%; border-left: 2px solid #83f5d6 }
+  nav { display: flex; align-items: center; gap: 8px }
+  input { flex: 1; min-width: 0; accent-color: #83f5d6 }
+  a { color: #83f5d6 }
+</style>
+<h1>Peatones de Rivera</h1>
+<p>Montevideo Drive · WebGPU Ultra · 1080p · 16:00</p>
+<select aria-label="Cámara">
+  <option value="commuter">Hombre · Primer plano</option>
+  <option value="street">Hombre · Cuerpo entero</option>
+  <option value="profile">Hombre · Tres cuartos</option>
+  <option value="resident">Mujer · Primer plano</option>
+</select>
+<figure>
+  <img id="after" alt="Modelo nuevo">
+  <img id="before" alt="Modelo anterior">
+</figure>
+<nav>
+  <button id="old">Antes</button>
+  <input type="range" min="0" max="100" value="50" aria-label="Porcentaje de la imagen anterior">
+  <button id="current">Después</button>
+</nav>
+<p>Deslizá el divisor para comparar ambos modelos con la misma cámara.</p>
+<h2>Los dos en el juego</h2>
+<img id="pair" alt="Ambos peatones caminando frente a Ta-Ta y Grido">
+<h2>Movimiento en estudio</h2>
+<video playsinline controls loop muted preload="metadata" aria-label="Comparación de movimiento"></video>
+<p>Babylon · WebGL 2 · 720p · 24 fps</p>
+<footer>© Intendencia de Montevideo y colaboradores de OpenStreetMap · Microsoft Rocketbox (MIT) · <a id="credits">Créditos y licencias</a></footer>
+<script>
+  // Keep the downloaded page usable outside the checkout.
+  const revision = '67a0ceab1e39e9df099a5a6a29ca53682b0b1376';
+  const project = 'joaquin-p-olivera/montevideo-drive';
+  const folder = 'docs/buceo/rivera-trial/civilian/';
+  const base = location.protocol === 'file:'
+    ? 'https://raw.githubusercontent.com/' + project + '/' + revision + '/' + folder
+    : new URL('./', location.href);
+  const asset = path => new URL(path, base).href;
+  const frame = document.querySelector('figure');
+  const range = document.querySelector('input');
+  const camera = document.querySelector('select');
+  function split(percent) {
+    range.value = percent;
+    frame.style.setProperty('--cut', range.value + '%');
+  }
+  function drag(event) {
+    const box = frame.getBoundingClientRect();
+    split(100 * (event.clientX - box.left) / box.width);
+  }
+  function show() {
+    const key = camera.value;
+    const original = key === 'resident' ? '../streetlife/after/' : 'before/';
+    document.querySelector('#before').src = asset(original + key + '.jpg');
+    document.querySelector('#after').src = asset('after/' + key + '.jpg');
+    split(50);
+  }
+  frame.onpointerdown = event => {
+    frame.setPointerCapture(event.pointerId);
+    drag(event);
+  };
+  frame.onpointermove = event => {
+    if (frame.hasPointerCapture(event.pointerId)) drag(event);
+  };
+  document.querySelector('#old').onclick = () => split(100);
+  document.querySelector('#current').onclick = () => split(0);
+  range.oninput = () => split(range.value);
+  camera.onchange = show;
+  document.querySelector('#pair').src = asset('after/pair.jpg');
+  document.querySelector('video').src = asset('motion.mp4');
+  document.querySelector('#credits').href = 'https://github.com/' + project + '/tree/' + revision + '/' + folder;
+  show();
+</script>
+</html>
