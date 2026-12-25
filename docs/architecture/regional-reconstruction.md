@@ -693,3 +693,75 @@ counts by reason. Teal marks 1–49 candidates, orange 50–99 and dark red
 100 or more. The 262 mapped sectors contain 20,571 candidate walls,
 including 60 pending checks. The 87 sectors still under search are omitted.
 The map is the `complementary.geojson` output of the adaptive replay.
+
+### Stage 11.13 — Recover deferred views under a shared budget
+
+In **Regional road campaign**, use `pilot_sector=recovery` and a
+`seed_run` with **both** the completed adaptive street survey and its
+resulting plan. The prior survey revision must match the plan's history.
+For a failed attempt, keep the seed and set `resume_run` to the failed
+run. Checkpoints bind the exact wall queue, allocation and original
+selection ledger. For a new pass use the last successful recovery as the
+seed and leave resume empty. The original fixed-cap `survey` mode is
+still available.
+
+```sh
+gh workflow run regional-road-campaign.yml \
+  -f world_run=51648700223 \
+  -f pilot_revision=6f180871b4dcbfae62fb71e6b581404e792f6b8beb17628a044201b33cefbcca \
+  -f pilot_sector=recovery -f seed_run=51826599563 -f photo_limit=4
+```
+
+Here `photo_limit` is the campaign mean. Reserve two photos per sector,
+or three for sectors with pending independent checks if the mean permits.
+Distribute remaining slots by decreasing marginal demand. The score is
+`(1 + deferred pairs by wall + 2 × pending checks) / (slots − 1)²`.
+Break ties by sector ID. The ceiling per sector is twice the mean or 16,
+whichever is smaller. Empty opportunities can leave slots unused.
+
+The survey recovers **wall IDs**, then finds fresh visible pairs. A
+previously deferred wall carries twice the gain of another pending wall.
+Previously selected camera IDs remain excluded. When revisiting unresolved
+leaves, search the parent area again for up to 15 additional metadata pages
+if it contains deferred targets. Deduplicate against the leaf search. A
+partial search preserves previously deferred walls that were outside the
+new inventory.
+
+#### Matched color evidence
+
+For prior limited observations, compare the original estimator with the
+existing adaptive photographic estimator. The latter uses bounded
+Gray Edge correction, exposure relative to neighboring buildings, shadow
+and edge rejection, and building occlusion. The integration lacks measured
+street prop heights, so this pass omits volumetric prop masks. New walls
+still use the original estimator.
+
+The baseline chooses the triple by date and sample support. The comparison
+must use those same image IDs, capture dates and relative camera positions.
+A correction can confirm a failed chroma range or color spread check only
+if the corrected triple passes the full original verdict. A missing view
+cannot be replaced with a different camera. Store both derived receipts
+and replay their decisions. Keep existing successful checks, tint,
+confidence and geometry. Never store a frame or camera credential.
+
+#### Complementary sources
+
+An independent job scans the **input** survey's complementary queue.
+It queries Wikimedia Commons and Panoramax metadata for each sector with
+a 45 m margin and one page of up to 50 results per provider. The
+`regional-street-sources` artifact contains a resumable catalog,
+deduplicated summary by provider, review CSV and sector screen.
+Retry missing or unavailable providers with the same catalog. A capped
+page is a lower bound. Unavailable results are inconclusive.
+
+Use `screen.geojson` to locate review candidates and `screen.json` to
+find the provider IDs. A known license label and direction tag on one
+record make it a candidate for rights and camera review. A direction
+tag does not establish a usable pose, wall visibility or calibration.
+The automated stage imports no imagery or third-party appearance estimates.
+See the [source review rules](regional-photo-sources.md) before reuse.
+Rebuild the screen locally from the extracted input survey and catalog.
+
+```sh
+python pipeline/regional_playable_sources.py --seed data/seed --out data/sources
+```

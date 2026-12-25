@@ -103,7 +103,9 @@ def scan(gaps, ids, out, batch_size):
         headings = {r["id"] for record in records for r in record.get("references", []) if r["headingTag"]}
         labeled = {r["id"] for record in records for r in record.get("references", [])
                    if r["licenseLabel"] in sources.LABELS}
-        summary[p] = dict(withKnownLabel=len(labeled), labeledWithHeading=len(labeled & headings),
+        oriented = {r["id"] for record in records for r in record.get("references", [])
+                    if r["licenseLabel"] in sources.LABELS and r["headingTag"]}
+        summary[p] = dict(withKnownLabel=len(labeled), labeledWithHeading=len(oriented),
                           status=Counter(r["status"] for r in records),
                           sectorsWithResults=sum(bool(r.get("references")) for r in records),
                           distinctReferences=len(unique), withHeading=len(headings))

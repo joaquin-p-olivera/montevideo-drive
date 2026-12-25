@@ -244,10 +244,11 @@ def run(root, revision, plan, out, limit, token, resume=None, recover=None):
                       for field in ("selected", "analyzed", "newSegments")}
             totals.update(targets=report["totals"]["targets"], sectors=len(completed), failed=len(failures))
             if history and number == len(batches) and not failures:
-                review = adaptive.review({k: p["stats"] for k, p in completed.items()}, tiles)
+                records = {k: p["stats"] for k, p in completed.items()}
+                review = adaptive.review(records, tiles)
                 totals.update(review["totals"])
                 if allocation:
-                    totals["recovery"] = recovery.summary(completed, allocation)
+                    totals["recovery"] = recovery.summary(records, allocation)
                 atomic(out/"complementary.json", seal(dict(job=job, **review)))
             logging.info("Batch %d/%d %s", number, len(batches), totals)
             atomic(out/"survey.json", seal(dict(kind="street-survey", job=job, totals=totals, failures=failures,

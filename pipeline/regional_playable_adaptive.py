@@ -96,10 +96,13 @@ class FollowUp:
                              prefer_support=True, trace=self.trace, preflight=inspect, deferred=deferred)
         return images, bool(search["unresolved"]), keys, count
 
+    def compare(self, k, wall, views):
+        return recovery.assess(wall, views)
+
     def assess(self, observations, selected, analyzed):
         self.receipts, self.reasons = {}, {}
         for k, wall in self.checks.items():
-            reason, receipt = recovery.assess(wall, observations.pop(k, []))
+            reason, receipt = self.compare(k, wall, observations.pop(k, []))
             if reason == "insufficientSamples":
                 reason = self.trace.shortfall(k, wall, selected, analyzed)
             if receipt:
