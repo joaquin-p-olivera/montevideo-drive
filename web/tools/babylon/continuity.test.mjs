@@ -118,3 +118,21 @@ test('frame pacing reports consecutive misses separately from tail latency', () 
   assert.equal(pacing(ms, 0).longestMissedRun, null);
   assert.equal(pacing([], 30), null);
 });
+
+import { ShaderStore } from '@babylonjs/core/Engines/shaderStore.js';
+import { fitCascades } from '../../src/babylon/cascade-budget.js';
+test('two shadow cascades remove four matching WGSL slots without altering other lights', () => {
+  const store = { ...ShaderStore.IncludesShadersStoreWGSL };
+  const broken = { ...store, lightFragment: 'changed' };
+  assert.equal(fitCascades(broken), false);
+  assert.equal(broken.lightUboDeclaration, store.lightUboDeclaration);
+  assert.equal(fitCascades(store), true);
+  assert.equal(fitCascades(store), true);
+  for (const name of ['lightVxUboDeclaration', 'lightUboDeclaration', 'lightFragment']) {
+    const matches = store[name].match(/#if SHADOWCSMNUM_CASCADES\{X\}>2\n[^\n]+\n#endif/g);
+    assert.equal(matches.length, 4);
+    const small = store[name].replace(/#if SHADOWCSMNUM_CASCADES\{X\}>2\n[^\n]+\n#endif/g, '');
+    assert.doesNotMatch(small, /v(PositionFromLight|DepthMetric)\{X\}_[23]/);
+    assert.match(small, /vPositionFromLight\{X\}_1/);
+  }
+});

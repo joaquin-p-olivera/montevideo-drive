@@ -1,3 +1,4 @@
+import { fitCascades } from './cascade-budget.js';
 import { residenceSheet } from './facade-atlas.js';
 import { loadPeople } from './people.js';
 import { backdrop } from './backdrop.js';
@@ -104,7 +105,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     pilot.film?.shadows &&
     !settings.singleShadow &&
     engine.isWebGPU &&
-    CascadedShadowGenerator.IsSupported;
+    CascadedShadowGenerator.IsSupported &&
+    fitCascades();
   if (cascades) pilot.shadowResolution = Math.min(1536, pilot.shadowResolution);
   const shadow = cascades
     ? new CascadedShadowGenerator(pilot.shadowResolution, light, false, camera)
