@@ -243,6 +243,11 @@ export function reviewButton(sim, settings) {
     if (download.href) URL.revokeObjectURL(download.href);
     download.hidden = true;
     button.disabled = true;
+    const timer = settings.endurance && document.createElement('div');
+    if (timer) {
+      timer.id = 'rivera-timer';
+      document.body.append(timer);
+    }
     loading.style.display = 'none';
     try {
       let prior;
@@ -252,9 +257,8 @@ export function reviewButton(sim, settings) {
         if (resuming && !prior) throw Error('Missing comparison baseline');
       }
       const current = await driveReview(sim, settings, 520, undefined, (seconds) => {
-        button.textContent =
-          Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' / 15:00';
-        status.textContent = 'Rivera · Prueba sostenida · Esc para cancelar';
+        const elapsed = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' / 15:00';
+        timer.textContent = 'Rivera · ' + elapsed + ' · Esc para cancelar';
       });
       if (paired && !resuming) {
         sessionStorage.setItem(handoff, JSON.stringify(current));
@@ -290,6 +294,7 @@ export function reviewButton(sim, settings) {
       status.textContent = 'Medición interrumpida. Mantené la pestaña visible y sin redimensionar.';
       console.warn(error);
     } finally {
+      if (timer) timer.remove();
       loading.style.display = '';
       button.disabled = false;
       button.textContent = paired ? 'Repetir comparación' : 'Repetir recorrido';
