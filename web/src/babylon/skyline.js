@@ -291,14 +291,24 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     // shoulder keeps the white concrete and glass readable at noon.
     if (pilot.showcase && style.graded && film?.color) {
       const clear = cloudy || storm ? 0 : day;
-      image.exposure = baseExposure *= 1 + 0.125 * day;
-      image.contrast -= 0.038 * day;
-      image.colorCurves.highlightsExposure -= 5 * day;
-      image.colorCurves.globalSaturation += 3 * day;
-      fill.intensity *= 1 + 0.39 * clear;
-      scene.environmentIntensity *= 1 + 0.11 * clear;
-      light.intensity *= 1 - 0.073 * clear;
-      scene.fogDensity *= 1 + 0.13 * clear;
+      image.exposure = baseExposure *= 1 + 0.125 * day + 0.047 * clear;
+      image.contrast += 0.042 * clear - 0.038 * day;
+      image.colorCurves.highlightsExposure -= 5 * day + 4 * clear;
+      image.colorCurves.shadowsExposure += 3 * clear;
+      image.colorCurves.globalSaturation += 3 * day - 6 * clear;
+      // Trade flat hemispheric fill for directional irradiance from the HDR
+      // sky. Keep shaded concrete cool while sunlit faces pick up warm light.
+      fill.intensity *= 1 + 0.06 * clear;
+      fill.diffuse.r -= 0.13 * clear;
+      fill.diffuse.g -= 0.045 * clear;
+      fill.diffuse.b += 0.22 * clear;
+      scene.environmentIntensity *= 1 + 0.46 * clear;
+      light.intensity *= 1 + 0.23 * clear;
+      light.diffuse.r += 0.09 * clear;
+      light.diffuse.b -= 0.081 * clear;
+      scene.fogColor.r -= 0.062 * clear;
+      scene.fogColor.b += 0.086 * clear;
+      scene.fogDensity *= 1 + 0.21 * clear;
     }
     if (old !== dark || !style.initialized) {
       fixtures.setEnabled(dark);
