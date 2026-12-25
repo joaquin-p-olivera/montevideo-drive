@@ -174,3 +174,79 @@ near model cannot be reproduced byte for byte from the available facade
 metadata, retain the original layer and record the deferred wall IDs and
 both hashes in `heldFacades`. Independent street checks can proceed.
 The delivery summary separates these walls from evaluated proposals.
+
+## Camera registration and regional streaming
+
+The regional pilot retains the primary cameras and the first complementary
+pass. It can exchange at most one quarter of a sector's selection for
+views that increase the number of procedural walls visible from two
+positions. This estimate uses direction, range and wall orientation.
+Occlusion and usable masonry are checked later from the actual images.
+The `frontage` counts are planning estimates, not verified facade matches.
+
+The registration step projects mapped curb samples onto segmented
+road/sidewalk borders. Its robust fit adjusts lateral position by at most
+0.55 m and yaw by at most 0.035 radians. It keeps the other pose parameters
+fixed. Alternate three-metre depth bands are reserved for validation. Both
+sets must improve by at least half a pixel on average. Render the candidate
+again and require a higher edge F1 and no increase in RGB error. Replayed
+rectification uses the original pose. Subsequent rays and renders use the
+approved pose. The adjustment cannot certify global camera accuracy.
+
+For stable same-owner tracks, test nearby street placements within a search
+radius derived from horizontal sensitivity and clamped to 0.20–0.65 m.
+Check ground, object size, owner, duplicates, road support and the original
+camera rays again. Reject an RMS increase above 0.8 px and retain the
+existing two- and multi-view limits. A geometrically compatible proposal
+must still pass the independent rendering checks before delivery.
+The reports retain original measurements and rejection reasons.
+
+### Multiple batches and streaming
+
+Use **Regional road campaign** with the same integration run and revision
+for every batch. For 24 sectors, run four disjoint six-sector lists, each
+with a per-sector photo limit of 16. The separate checkpoints allow a
+single batch to resume. A completed batch now also builds a
+`regional-near-stream` artifact.
+
+To assemble several completed batches without acquiring images again,
+set `resume_run` to the comma-separated run IDs (2–12), `photo_limit` to
+zero and `pilot_sector` to their combined sector list. Use the same
+`world_run` and `pilot_revision`. Duplicate sectors, missing coverage,
+incompatible revisions and changed payloads fail the build. The workflow
+uses only successful near maps. The streamed bundle contains no rejected
+models. `verification.json` records the digest of `stream.json`, visit
+costs, applied packages, eviction, revisit and rollback.
+
+Extract the stream artifact under `near/` beside the matching regional
+lab's `world.json`. Enable it with `?near=<sha256>`, using the trusted pin
+printed in the build summary. The viewer checks the raw index bytes and
+the catalog, origin and geometry hashes. An integration with repaired
+terrain can differ from an earlier world export. Use the matching assets.
+Remove the query parameter to load the original catalog alone.
+
+The planner accounts for all base layers and building dependencies first.
+Only the current owner can request its optional group. An oversized group
+is deferred, leaving the base visible. All members must load and pass
+checksum verification before the clipped shell replaces the original.
+Leaving the sector evicts the group and restores any still-resident
+building layer. The 32 MiB budget is for resident and reserved GLB bytes.
+It excludes decoded geometry, textures, renderer allocations and other RAM.
+The Chromium check visits sector centers at radius zero, leaves the map,
+revisits one owner and reloads without the overlay. It is an inspection test,
+not a frame-rate measurement.
+
+To create a self-contained lab when the existing catalog has different
+terrain, put each extracted near map in a separate directory under
+`data/maps`. Run the following with the integration revision and the
+combined sector list from the campaign. The optional viewer copies the
+full set of base GLBs, so allow disk space for another copy of the world.
+Serve the result over localhost or HTTPS for browser checksum verification.
+
+```sh
+python pipeline/regional_reconstruction_stream.py --root data/integration \
+  --revision "$BASE" --maps data/maps --sectors "$SECTORS" --viewer --out data/lab
+python -m http.server --bind 127.0.0.1 --directory data/lab 8080
+```
+
+Use the printed digest as the `near` query parameter on the lab URL.

@@ -363,6 +363,31 @@ jobs:
           path: data/map/
           if-no-files-found: error
 
+      - name: Retain source wall metadata for reproducible offline diagnostics
+        if: always() && github.event_name == 'workflow_dispatch' && contains(inputs.pilot_sector, ',') && !contains(inputs.resume_run, ',') && hashFiles('data/regional/campaign.json') != ''
+        run: |
+          python - <<'PYTHON'
+          from pathlib import Path
+          from regional_campaign import atomic
+          from regional_world import digest, index_of, read, require
+          root = Path("data/integration")
+          manifest = read(root/"integration.json")
+          for row in read(Path("data/regional/campaign.json"))["results"]:
+              if not row.get("package"):
+                  continue
+              key = row["sector"]
+              index_of(key)
+              name = f"facades/{key}.json"
+              require(digest((root/name).read_bytes()) == manifest["files"][name], "Wrong wall input")
+              atomic(Path("data/diagnostics")/(key+".json"), read(root/name))
+          PYTHON
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'workflow_dispatch' && hashFiles('data/diagnostics/*.json') != ''
+        with:
+          name: regional-wall-replay-inputs
+          path: data/diagnostics/
+          if-no-files-found: error
+
       - name: Prepare successful near maps for combined streaming
         if: github.event_name == 'workflow_dispatch' && contains(inputs.resume_run, ',')
         env:

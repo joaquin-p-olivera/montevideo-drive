@@ -169,6 +169,13 @@ def smoke(lab, root, manifest, paths, world, requested, pin):
     return dict(visits=rows, revisit=again, rollback=baseline, budget=BUDGET, evicted=True)
 
 
+def materialize(root, manifest, paths, lab):
+    """Copy validated base files only when a standalone local viewer was requested."""
+    (lab/"assets").mkdir()
+    for alias, name in paths.items():
+        shutil.copyfile(checked(root, manifest, name), lab/alias)
+
+
 def main(args):
     manifest = verified(args.root/"integration.json", args.revision)
     world, paths, pe = catalog(args.root, manifest)
@@ -180,7 +187,11 @@ def main(args):
         pin = assemble(args.root, manifest, pe, maps, requested, lab/"near")
         report = smoke(lab, args.root, manifest, paths, world, requested, pin)
         atomic(lab/"near/verification.json", dict(report, sha256=pin))
-        (lab/"near").rename(args.out)
+        if args.viewer:
+            materialize(args.root, manifest, paths, lab)
+            lab.rename(args.out)
+        else:
+            (lab/"near").rename(args.out)
     logging.info("Verified regional stream %s", pin)
 
 
@@ -189,6 +200,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ("root", "maps", "out"):
         parser.add_argument("--"+flag, type=Path, required=True)
+    parser.add_argument("--viewer", action="store_true", help="Include the lab and its matching base assets")
     parser.add_argument("--revision", required=True)
     parser.add_argument("--sectors", required=True)
     main(parser.parse_args())

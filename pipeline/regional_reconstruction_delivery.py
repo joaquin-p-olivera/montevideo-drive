@@ -19,7 +19,28 @@ from regional_reconstruction_package import mount, verified
 from regional_world import digest, read, require
 
 
-def rebuild(walls, patch):
+def explain_difference(generated, expected):
+    """Locate differing binary buffers without logging mesh or image content."""
+    import struct
+    from regional_world import glb_json
+
+    a, b = glb_json(generated), glb_json(expected)
+    logging.error("Rebuild lengths %d/%d. Differing sections %s", len(generated), len(expected),
+                  sorted(k for k in a.keys() | b.keys() if a.get(k) != b.get(k)))
+    if a["bufferViews"] != b["bufferViews"]:
+        return
+    base = [28+struct.unpack_from("<I", blob, 12)[0] for blob in (generated, expected)]
+    for i, entry in enumerate(a["bufferViews"]):
+        start = entry.get("byteOffset", 0)
+        size = entry["byteLength"]
+        u, v = [blob[offset+start:offset+start+size] for blob, offset in zip((generated, expected), base)]
+        if u == v:
+            continue
+        changed = np.flatnonzero(np.frombuffer(u, np.uint8) != np.frombuffer(v, np.uint8))
+        logging.error("Buffer %d differs in %d bytes. First differing byte %d", i, len(changed), changed[0])
+
+
+def rebuild(walls, patch, source=None):
     """Check the final combined GLB against only the accepted changes."""
     by_id = {w["wallId"]: w for w in walls}
     require(len(by_id) == len(walls), "Repeated facade")
@@ -33,11 +54,13 @@ def rebuild(walls, patch):
                     and "nearRectM" not in opening, "Protected opening")
             opening["nearRectM"] = change["nearRectM"]
     glb, _, ranges = facades(walls)
+    if source and digest(glb) != patch["assets"]["near.glb"]:
+        explain_difference(glb, source.read_bytes())
     require(digest(glb) == patch["assets"]["near.glb"] and ranges == patch["ranges"],
             "Near model differs from accepted changes")
 
 
-def check_edits(root, tile, report, patch, frames):
+def check_edits(root, tile, report, patch, frames, source=None):
     edits = {d["id"]: d for d in report["decisions"] if d["decision"] == "accepted"}
     keys = [w["id"] for w in patch["walls"]] + patch["additions"]
     require(len(keys) == len(edits) and set(keys) == set(edits) == set(report["accepted"]),
@@ -50,7 +73,7 @@ def check_edits(root, tile, report, patch, frames):
         name = tile["details"]
         require(name == "facades/"+tile["id"]+".json" and digest((root/name).read_bytes())
                 == read(root/"integration.json")["files"][name], "Wrong facade input")
-        rebuild(read(root/name)["walls"], patch)
+        rebuild(read(root/name)["walls"], patch, source)
     for key in patch["additions"]:
         edit = edits[key]
         require(edit["owner"] == tile["id"] and edit["refinement"]["stable"]
@@ -93,7 +116,7 @@ def deliver(args, row, out, browser):
     tile, _, _, files, layers = pilot.prepare(args.root, args.revision, key)
     frames = validated(survey, args.revision, tile, args.frames)
     scene = mount(source, row["package"], args.revision, tile, files, layers)
-    check_edits(args.root, tile, report, patch, frames)
+    check_edits(args.root, tile, report, patch, frames, source/"near.glb")
     comparisons = replay(browser, scene, frames, folder/"review")
     if any(r["mae"] > .15 or r["changedFraction"] > .005 for r in comparisons):
         return dict(sector=key, status="render-mismatch", views=comparisons)
@@ -112,6 +135,7 @@ def summarize(folder, survey, rows):
     decisions, classes, reasons = Counter(), Counter(), Counter()
     before, after, count = 0., 0., 0
     frames, observations, held_facades = 0, 0, 0
+    registration, alignment, coverage = Counter(), Counter(), Counter()
     for row, output in zip(survey["results"], rows, strict=True):
         if row["status"] == "no-coverage":
             continue
@@ -123,8 +147,16 @@ def summarize(folder, survey, rows):
         held_facades += len(report.get("heldFacades", {}).get("walls", []))
         frames += len(source["frames"])
         observations += source["location"]["observations"]
+        coverage.update(source.get("frontage", {}))
+        for frame in source["frames"]:
+            if isinstance(frame, dict) and "calibration" in frame:
+                trial = frame["calibration"]
+                registration["evaluated"] += int("beforePx" in trial)
+                registration["applied"] += int(trial["applied"])
         for track in source["location"]["landmarks"]:
             fit = track["refinement"]
+            if "alignment" in track:
+                alignment[track["alignment"]["reason"]] += 1
             reasons[fit["reason"]] += 1
             n = len(track["support"])
             before += n*fit["initialRmsPx"]**2
@@ -135,7 +167,11 @@ def summarize(folder, survey, rows):
             if edit["id"] in output.get("accepted", []):
                 classes[edit["kind"]] += 1
     require(frames, "Empty campaign")
+    extra = {}
+    if registration:
+        extra = dict(registration=registration, alignment=alignment, frontage=coverage)
     return dict(frames=frames, observations=observations, tracks=sum(reasons.values()), heldFacades=held_facades,
+                **extra,
                 supportObservations=count, stability=reasons, decisions=decisions, applied=classes,
                 initialRmsPx=(before/count)**.5 if count else None, finalRmsPx=(after/count)**.5 if count else None)
 
