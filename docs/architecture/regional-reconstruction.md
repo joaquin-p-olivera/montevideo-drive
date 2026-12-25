@@ -266,3 +266,14 @@ The optional `regional-wall-replay-inputs` artifact contains the original
 derived wall metadata of packaged sectors for offline diagnosis. It contains
 no source photos. Compare the input with its integration manifest before
 replaying the accepted edits.
+
+### Fitting a large sector within the streaming budget
+
+The stream assembler estimates the center visit using all four base layers
+and every required building dependency. If the full group and base would
+exceed 32 MiB, it emits an `approved-walls` group instead of `full`.
+It reproduces the original approved layer, extracts only the approved
+walls, verifies their vertex attributes and embedded textures by material
+and clips the backing shell only beneath those walls. All other buildings
+keep their base surfaces. The full near map remains available for inspection.
+The planner still enforces the live limit, including during prefetch.

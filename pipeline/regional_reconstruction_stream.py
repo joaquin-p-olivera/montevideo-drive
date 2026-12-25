@@ -47,7 +47,7 @@ def catalog(root, manifest):
                      verticalReference=pe["verticalReference"], tiles=tiles)), paths, pe
 
 
-def bundle(folder, row, tile, manifest, root, dest):
+def bundle(folder, row, tile, manifest, root, dest, sectors):
     key = tile["id"]
     patch = verified(folder/key/"package.json", row["package"])
     require(patch["kind"] == "regional-near-patch" and patch["inspectionOnly"]
@@ -70,7 +70,20 @@ def bundle(folder, row, tile, manifest, root, dest):
         source = checked(root, manifest, original["path"])
         shutil.copyfile(source, directory/"near.glb")
         members.append(dict(name="near.glb", sha256=original["sha256"], bytes=source.stat().st_size))
+    mode = "full"
+    original_size = sum(a["bytes"] for a in members)
+    if patch["walls"]:
+        base = sum(a["bytes"] for a in tile["assets"].values())
+        base += sum(sectors[dep["tile"]]["assets"]["buildings"]["bytes"] for dep in tile["dependencies"])
+        if original_size+base > BUDGET:
+            from regional_reconstruction_budget import reduce_layer
+            require(tile["details"] == f"facades/{key}.json", "Unexpected detail path")
+            details = read(checked(root, manifest, tile["details"]))
+            buildings = checked(root, manifest, tile["assets"]["buildings"]["path"])
+            reduce_layer(directory, details["walls"], patch, buildings, members)
+            mode = "approved-walls"
     return dict(id=key, origin=tile["origin"], package=row["package"], members=members,
+                mode=mode, fullBytes=original_size,
                 attribution=patch["attribution"], base={k: tile["assets"][k]["sha256"]
                 for k in ("terrain", "buildings", "streets")})
 
@@ -89,7 +102,7 @@ def assemble(root, manifest, pe, maps, requested, dest):
             require(key in sectors and key not in seen, "Duplicate or unknown sector")
             seen.add(key)
             if row["status"] == "applied":
-                entries.append(bundle(folder, row, sectors[key], manifest, root, dest))
+                entries.append(bundle(folder, row, sectors[key], manifest, root, dest, sectors))
     require(seen == set(requested) and len(requested) == len(seen), "Incomplete stream coverage")
     atomic(dest/"stream.json", dict(kind="regional-stream-detail", schemaVersion=1, inspectionOnly=True,
                                    integration=manifest["revision"], worldRevision=manifest["worldRevision"],

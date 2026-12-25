@@ -53,3 +53,17 @@ class NearStream(unittest.TestCase):
         next((part[0]/"x0_y0").glob("*.glb")).write_bytes(b"tampered")
         with self.assertRaisesRegex(ValueError, "Damaged"):
             assemble(self.root, self.manifest, self.pe, [part], ["x0_y0"], self.root/"invalid")
+
+    def test_focused_layer_preserves_wall_attributes_and_embedded_textures(self):
+        from regional_reconstruction_budget import wall_attributes
+        from regional_reconstruction_mesh import facades
+        original = dict(wallId="owner", openings=[], material="concrete", baseLocal=[1., 0., -2.],
+                        right=[1., 0., 0.], sizeM=[3., 4.], tintSRGB=[.5, .4, .3])
+        extra = dict(original, wallId="neighbor", material="brick")
+        all_bytes, _, all_ranges = facades([extra, original])
+        focused, _, ranges = facades([original])
+        self.assertLess(len(focused), len(all_bytes))
+        before = wall_attributes(all_bytes, all_ranges, ["owner"])
+        self.assertEqual(before, wall_attributes(focused, ranges, ["owner"]))
+        changed, _, altered = facades([dict(original, tintSRGB=[.9]*3)])
+        self.assertNotEqual(before, wall_attributes(changed, altered, ["owner"]))
