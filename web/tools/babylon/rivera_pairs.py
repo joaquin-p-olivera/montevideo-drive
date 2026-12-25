@@ -35,7 +35,8 @@ def check(root, name, tick, hour, weather, size):
         digest[revision] = hashlib.sha256(jpg.read_bytes()).hexdigest()
         states.append(state)
     a, b = states
-    for key in ['clock', 'chase', 'player', 'riveraModels', 'film', 'sunMaps', 'planar', 'ssr']:
+    for key in ['clock', 'chase', 'player', 'riveraModels', 'film', 'sunMaps', 'planar', 'ssr',
+                'moving', 'visibleParked', 'visiblePeople', 'activeTiles', 'prePassSamples']:
         if a[key] != b[key]:
             raise ValueError(f'{name}: mismatch in {key}')
     expected = dict(temporal=True, softSun=True, aoSamples=24, asphaltSize=4096, probes=True)
@@ -76,6 +77,28 @@ def comparison(dest):
                     '-threads','2','-crf','22','-movflags','+faststart',str(dest/'compare.mp4')],check=True)
 
 
+def verify_clip(file, passes):
+    metadata = subprocess.check_output([
+        'ffprobe', '-v', 'error', '-select_streams', 'v:0', '-count_frames',
+        '-show_entries', 'stream=codec_name,width,height,nb_read_frames,duration',
+        '-of', 'json', str(file)])
+    stream = json.loads(metadata)['streams'][0]
+    if (stream['codec_name'], stream['width'], stream['height']) != ('h264', 1280, 720):
+        raise ValueError(f'{file}: expected 720p H.264')
+    if (int(stream['nb_read_frames']) != 4*passes*len(TICKS)
+            or abs(float(stream['duration'])-passes*len(TICKS)/6) > 0.001):
+        raise ValueError(f'{file}: incomplete driving clip')
+
+
+def preview(dest):
+    # GitHub can display the split directly on a phone without a video player.
+    graph = ('[0:v]fps=6,scale=512:-2:flags=lanczos,split[a][b];'
+             '[a]palettegen=max_colors=144[p];[b][p]paletteuse=dither=bayer:bayer_scale=3')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', str(2*len(TICKS)/6),
+                    '-i', str(dest/'compare.mp4'), '-filter_complex', graph, '-loop', '0',
+                    str(dest/'preview.gif')], check=True)
+
+
 def publish(root, dest):
     frames = [check(root, f'f{i:03}', t, 16, 'clear', (1280,720)) for i,t in enumerate(TICKS)]
     stills = [check(root, name, 108, hour, weather, (1920,1080)) for name,hour,weather in VIEWS]
@@ -84,7 +107,10 @@ def publish(root, dest):
         for name,_,_ in VIEWS:
             shutil.copyfile(root/version/(name+'.jpg'), dest/version/(name+'.jpg'))
         encode(root/version, dest/(version+'.mp4'))
+        verify_clip(dest/(version+'.mp4'), 1)
     comparison(dest)
+    verify_clip(dest/'compare.mp4', 3)
+    preview(dest)
     result = dict(renderer='WebGPU / Chromium SwiftShader', cars=100, people=200,
                   captureHz=6, video=[1280,720], images=[1920,1080], stills=stills, frames=frames)
     (dest/'audit.json').write_text(json.dumps(result,indent=2)+'\n')
