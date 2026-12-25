@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -6,7 +7,7 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import * as Geo from '../src/geometry/index.js';
 import { CorridorGround } from '../src/corridor/ground.mjs';
-import { streetIndex } from '../src/corridor/reviewed.mjs';
+import { streetIndex, streetTile } from '../src/corridor/reviewed.mjs';
 import { createStream } from '../src/corridor/stream.mjs';
 import { planSelection, validateCatalog } from '../src/world/streaming.mjs';
 
@@ -20,13 +21,14 @@ const pin = JSON.parse(await readFile(new URL('../src/corridor/street-pin.json',
 const center = (tile) => tile.origin.slice(0, 2).map((v) => v + 128);
 const serve = async (path, { signal }) => new Response(await readFile(path, { signal }));
 
-function fixture(t, streetFacades) {
+function fixture(t, streetFacades, reviewed) {
   const scene = new Geo.Assembly();
   const ground = new CorridorGround();
   const stream = createStream({
     catalog,
     url,
     streetFacades,
+    reviewed,
     scene,
     ground,
     origin: catalog.tiles[0].origin,
@@ -71,6 +73,35 @@ test('every owner loads its measured wall package after the base, then evicts bo
     assert.equal(state.streetFallbacks, 0);
     const count = facades.get(tile.id)?.buildings ?? 0;
     assert.equal(state.streetBuildings.length, count, tile.id);
+    if (count) {
+      const detail = scene.children.find((group) =>
+        group.children.some((n) => n.name.startsWith('streets/'))
+      );
+      assert.ok(detail && detail.children.length <= 7, 'One backing and at most six finishes');
+      assert.equal(new Set(detail.children.map((n) => n.name)).size, detail.children.length);
+      const [source, batch] = scene.children.find((n) => n.name === tile.id + '/buildings').children;
+      const entries = await streetTile(
+        url,
+        { tile, asset: facades.get(tile.id) },
+        new AbortController().signal
+      );
+      let offset = 0;
+      let cursor = 0;
+      for (const node of source.children) {
+        const entry = entries.get(node.userData.name || node.name);
+        const removed = new Set(entry?.removed);
+        const indices = node.geometry.index.array;
+        if (!entry || entry.removed) {
+          for (let i = 0; i < indices.length; i++) {
+            if (!removed.has(Math.floor(i / 3))) {
+              assert.equal(batch.geometry.index.array[cursor++], indices[i] + offset);
+            }
+          }
+        }
+        offset += node.geometry.attributes.position.count;
+      }
+      assert.equal(batch.geometry.drawRange.count, cursor);
+    }
     for (const id of state.streetBuildings) {
       assert.ok(tile.buildingIds.includes(id) && !observed.has(id));
       observed.add(id);
@@ -104,4 +135,65 @@ test('corrupt street layers leave buildings intact and do not delay the base res
     batch.geometry.drawRange.count,
     source.children.reduce((n, m) => n + m.geometry.index.count, 0)
   );
+});
+
+test('bad dictionary offsets, mixed levels and mismatched tier counts fail closed', async (t) => {
+  const tile = catalog.tiles.find((row) => row.buildingIds.length);
+  const quad = {
+    wall: 'one',
+    material: 'glass',
+    roughness: 0.14,
+    position: [btoa('1234'), btoa('\0'.repeat(12))],
+    color: [btoa('abcd'), btoa('\0'.repeat(4))],
+  };
+  const packet = {
+    id: tile.id,
+    origin: tile.origin,
+    buildingsSha256: tile.assets.buildings.sha256,
+    buildings: [{ id: tile.buildingIds[0], shell: btoa('\0'.repeat(36)), parts: [quad] }],
+  };
+  let bytes;
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response(bytes, { headers: { 'Content-Encoding': 'gzip' } })
+  );
+  const decode = (near = 1) => {
+    bytes = Buffer.from(JSON.stringify(packet));
+    const asset = {
+      bytes: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      walls: 1,
+      buildings: 1,
+      near,
+    };
+    return streetTile(url, { tile, asset }, new AbortController().signal);
+  };
+  const entry = (await decode()).get(tile.buildingIds[0]);
+  assert.equal(Buffer.from(entry.parts[0].position.buffer).toString(), '1234'.repeat(12));
+  assert.equal(Buffer.from(entry.parts[0].color).toString(), 'abcd'.repeat(4));
+  await assert.rejects(decode(0));
+  packet.buildings[0].parts.push({ ...quad, lod: 'far' });
+  await assert.rejects(decode());
+  packet.buildings[0].parts.pop();
+  quad.position[1] = btoa('\x01'.repeat(12));
+  await assert.rejects(decode());
+});
+
+test('a reviewed owner keeps its complete shell when a street packet includes it', async (t) => {
+  t.mock.method(globalThis, 'fetch', serve);
+  const facades = await streetIndex(url, pin, catalog);
+  if (!facades.size) return t.skip('No measured owners in this catalog');
+  const asset = facades.values().next().value;
+  const tile = tiles.get(asset.id);
+  const entries = await streetTile(url, { tile, asset }, new AbortController().signal);
+  const first = entries.entries().next().value;
+  const reviewed = { tiles: new Map([[tile.id, new Map([first])]]), bytes: asset.bytes };
+  const { stream } = fixture(t, facades, reviewed);
+  const state = await visit(stream, tile);
+  assert.deepEqual(state.reviewedBuildings, [first[0]]);
+  assert.equal(state.streetBuildings.length, entries.size - 1);
+  assert(!state.streetBuildings.includes(first[0]));
+  stream.update(0, 0);
+  assert.equal(stream.snapshot().memory.bytes, 0);
 });

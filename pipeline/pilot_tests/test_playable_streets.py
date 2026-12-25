@@ -1,4 +1,5 @@
 """Road exposure, cross-boundary occlusion and measured-only packaging."""
+from base64 import b64decode
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -6,7 +7,9 @@ import numpy as np
 from scipy.spatial import cKDTree
 import shapely as geo
 
-from regional_playable_streets import measured_layer, ranked, road_samples, visible
+from regional_playable import binary
+from regional_world import encoded
+from regional_playable_streets import indexed, measured_layer, ranked, road_samples, shell_patch, visible
 
 
 def rectangle(x, y, width, length):
@@ -58,3 +61,59 @@ class StreetVisibility(TestCase):
             result = measured_layer(self.tile, rows, [self.wall], None, None, 1024, far=None)
             self.assertEqual(result["buildings"][0]["id"], "home")
             self.assertTrue(rows[0]["selected"])
+            self.assertNotIn("hold", rows[0])
+
+    def test_indexed_coordinates_round_trip_signed_zero_and_rgba_words(self):
+        for count in (256, 257):
+            source = np.tile(np.arange(count, dtype="<u4"), 8)
+            source[1::count] = 0x80000000
+            source[2::count] = 0xff00ffff
+            palette, indices = indexed(binary(source.tobytes()))
+            words = np.frombuffer(b64decode(palette), "<u4")
+            offsets = np.frombuffer(b64decode(indices), "u1" if count == 256 else "<u2")
+            self.assertEqual(words[offsets].tobytes(), source.tobytes())
+        raw = binary(np.arange(80, dtype="<u4").tobytes())
+        self.assertEqual(indexed(raw), raw)
+
+    def test_two_tiers_on_one_owner_and_atomic_rejection(self):
+        walls = [dict(self.wall, wallId=k) for k in "abc"]
+        # Each successful cut removes one triangle. The last facade has no
+        # cheap representation and must leave the remaining shell untouched.
+        vertices, faces = rectangle(0, 0, 10, 10)
+        faces = np.vstack([faces, faces])
+        def parts(lod, ranges, keys):
+            key = keys[0]
+            count = 1 if lod == "far" and key == "b" else 16
+            if key == "c":
+                count = 200
+            return [dict(wall=key, material="brick", roughness=.82,
+                         position=binary(bytes(48*count)), color=binary(bytes(16*count)))]
+        rows = ranked(walls, self.tile, self.road, self.empty)
+        with patch("regional_playable_streets.primitives", return_value={"home": (vertices, faces)}), \
+             patch("regional_playable_streets.clip", side_effect=lambda tris, wall: tris[:-1]), \
+             patch("regional_playable_streets.extract", side_effect=parts):
+            layer = measured_layer(self.tile, rows, walls, "near", None, 1900, far="far")
+        self.assertLessEqual(len(encoded(layer)), 1900)
+        self.assertEqual([r.get("lod") for r in rows], ["near", "far", None])
+        self.assertEqual([r.get("hold") for r in rows], [None, None, "budget"])
+        owner, = layer["buildings"]
+        self.assertEqual([p["wall"] for p in owner["parts"]], ["a", "b"])
+        self.assertEqual(owner["shell"], "")
+        self.assertEqual(owner["removed"], [0, 1])
+        self.assertEqual(owner["sourceTriangles"], 4)
+
+    def test_patch_reuses_whole_triangles_and_packs_only_new_fragments(self):
+        vertices, faces = rectangle(0, 0, 10, 10)
+        cut = vertices[faces].copy()
+        cut[0, 1, 0] = 2.5
+        delta = shell_patch((vertices, faces), cut)
+        self.assertEqual(delta["removed"], [0])
+        self.assertEqual(delta["shell"], indexed(binary(cut[:1].astype("<f4").tobytes())))
+
+    def test_unmatched_shell_cannot_be_retried_as_simplified_geometry(self):
+        rows = ranked([self.wall], self.tile, self.road, self.empty)
+        with patch("regional_playable_streets.primitives", return_value={"home": rectangle(0, 0, 10, 10)}), \
+             patch("regional_playable_streets.clip", side_effect=lambda tris, wall: tris) as clipping:
+            self.assertIsNone(measured_layer(self.tile, rows, [self.wall], None, None, 4096, far=None))
+        self.assertEqual(rows[0]["hold"], "shell")
+        clipping.assert_called_once()

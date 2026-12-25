@@ -113,9 +113,22 @@ function visibility(layer, task, force = false) {
     if (!g) continue;
     const replacement = layer.replacements?.get(node);
     if (replacement) replacement.visible = node.visible;
-    else if (node.visible && !layer.streetNodes?.has(node)) {
+    else if (node.visible) {
       const src = node.geometry.index.array;
-      for (let i = 0; i < src.length; i++) g.index.array[count++] = src[i] + offset;
+      // Only suppress clipped triangles in the visual batch. The source
+      // index buffer remains intact for collision and later eviction.
+      const removed = layer.streetNodes?.get(node);
+      let start = 0;
+      if (removed) {
+        for (const triangle of removed) {
+          for (let i = start; i < triangle * 3; i++) g.index.array[count++] = src[i] + offset;
+          start = triangle * 3 + 3;
+        }
+      }
+      // Legacy packets replace the entire building.
+      if (removed !== null) {
+        for (let i = start; i < src.length; i++) g.index.array[count++] = src[i] + offset;
+      }
     }
     offset += node.geometry.attributes.position.count;
   }
@@ -263,10 +276,15 @@ export function createStream({
             const entry = layer.entries.get(nameOf(node));
             // A reviewed wall owns the whole clipped backing shell.
             if (!entry || buildings.replacements?.has(node) || !node.geometry.attributes.aInfo) continue;
+            if (entry.removed && entry.sourceTriangles * 3 !== node.geometry.index.count) {
+              layer.entries = null;
+              layer.fallback = true;
+              return;
+            }
             entries.set(node, entry);
           }
           const root = streetBatch(entries, buildings.group.position);
-          const additions = new Set(entries.keys());
+          const additions = new Map(Array.from(entries, ([node, entry]) => [node, entry.removed ?? null]));
           layer.entries = null;
           layer.root = root;
           layer.additions = additions;
@@ -346,7 +364,7 @@ export function createStream({
         ...state,
         ...(streetFacades && {
           streetBuildings: [...manager.loaded.values()].flatMap(({ resource }) =>
-            [...(resource.additions ?? [])].map(nameOf)
+            [...(resource.additions?.keys() ?? [])].map(nameOf)
           ),
           streetFallbacks: [...manager.loaded.values()].filter(({ resource }) => resource.fallback).length,
         }),

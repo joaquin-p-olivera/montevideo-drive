@@ -1,6 +1,7 @@
 """Plan road-visible fronts across a sealed integration and stream measured details by owner."""
 import argparse
 from base64 import b64decode
+from collections import defaultdict
 import gzip
 import logging
 from pathlib import Path
@@ -103,6 +104,26 @@ def compact(part):
     return dict(part, position=indexed(part["position"]), color=indexed(part["color"]))
 
 
+def shell_patch(mesh, cut):
+    """Keep unchanged faces in the verified base draw. Match duplicates one for one."""
+    vertices, faces = mesh
+    original = vertices[faces].astype("<f4", copy=False)
+    source = defaultdict(list)
+    for i, triangle in enumerate(original):
+        source[triangle.tobytes()].append(i)
+    fragments = bytearray()
+    for triangle in cut.astype("<f4", copy=False):
+        key = triangle.tobytes()
+        matches = source.get(key)
+        if matches:
+            matches.pop()
+        else:
+            fragments.extend(key)
+    removed = sorted(i for indices in source.values() for i in indices)
+    require(removed and len(original)-len(removed)+len(fragments)//36 == len(cut), "Unmatched shell patch")
+    return dict(sourceTriangles=len(original), removed=removed, shell=indexed(binary(fragments)) if fragments else "")
+
+
 def measured_layer(tile, rows, walls, near, buildings, budget, *, far):
     """Reserve the original near set, then spend the freed space on measured far meshes."""
     by_id = {w["wallId"]: w for w in walls}
@@ -121,7 +142,7 @@ def measured_layer(tile, rows, walls, near, buildings, budget, *, far):
             # Repack without rounding. Keep the 11.9 admission order and byte
             # accounting intact until all full-detail choices are frozen.
             for piece in pieces.values():
-                piece["shell"] = indexed(piece["shell"])
+                piece.update(shell_patch(meshes[piece["id"]], shells[piece["id"]]))
                 piece["parts"] = [compact(part) for part in piece["parts"]]
         sizes = {owner: len(encoded(piece)) for owner, piece in pieces.items()}
         # encoded() terminates each record with one newline. It costs exactly
@@ -146,12 +167,13 @@ def measured_layer(tile, rows, walls, near, buildings, budget, *, far):
                 continue
             parts = extract(blob, {key: spans}, [key])
             require(parts, "Missing facade geometry")
-            shell = binary(cut.astype("<f4").tobytes())
             if lod == "far":
-                shell = indexed(shell)
+                backing = shell_patch(meshes[owner], cut)
                 parts = [dict(compact(part), lod="far") for part in parts]
+            else:
+                backing = dict(shell=binary(cut.astype("<f4").tobytes()))
             prior = pieces.get(owner, {}).get("parts", [])
-            candidate = dict(id=owner, shell=shell, parts=prior+parts)
+            candidate = dict(id=owner, parts=prior+parts, **backing)
             size = len(encoded(candidate))
             total = used - sizes.get(owner, 0) + size
             if total > budget:

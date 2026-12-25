@@ -64,7 +64,17 @@ function decodeTiles(entries, pin, catalog) {
     for (const building of entry.buildings) {
       check(tile.buildingIds.includes(building.id) && !owners.has(building.id) && building.parts.length);
       const shell = new Float32Array(unpack(building.shell).buffer);
-      check(shell.length && shell.length % 9 === 0 && shell.every(Number.isFinite));
+      const { sourceTriangles, removed } = building;
+      if (removed !== undefined) {
+        check(Number.isSafeInteger(sourceTriangles) && Array.isArray(removed) && removed.length > 0);
+        check(
+          removed.every(
+            (n, i) => Number.isSafeInteger(n) && n >= 0 && n < sourceTriangles && (!i || n > removed[i - 1])
+          )
+        );
+        check(shell.length || removed.length < sourceTriangles);
+      } else check(shell.length && sourceTriangles === undefined);
+      check(shell.length % 9 === 0 && shell.every(Number.isFinite));
       const parts = building.parts.map((part) => {
         const position = new Float32Array(unpack(part.position).buffer);
         const color = unpack(part.color);
@@ -86,7 +96,7 @@ function decodeTiles(entries, pin, catalog) {
         }
         return { ...part, position, color };
       });
-      owners.set(building.id, { shell, parts });
+      owners.set(building.id, { shell, parts, sourceTriangles, removed });
     }
     tiles.set(tile.id, owners);
   }
@@ -248,21 +258,23 @@ export function streetBatch(entries, origin) {
       finishes.get(key).push(part);
     }
   }
-  const positions = new Float32Array(length);
-  const info = new Uint16Array((length / 3) * 4);
-  let offset = 0;
-  for (const [node, entry] of entries) {
-    positions.set(entry.shell, offset);
-    const value = node.geometry.attributes.aInfo.array.subarray(0, 4);
-    for (let i = offset; i < offset + entry.shell.length; i += 3) info.set(value, (i / 3) * 4);
-    offset += entry.shell.length;
+  if (length) {
+    const positions = new Float32Array(length);
+    const info = new Uint16Array((length / 3) * 4);
+    let offset = 0;
+    for (const [node, entry] of entries) {
+      positions.set(entry.shell, offset);
+      const value = node.geometry.attributes.aInfo.array.subarray(0, 4);
+      for (let i = offset; i < offset + entry.shell.length; i += 3) info.set(value, (i / 3) * 4);
+      offset += entry.shell.length;
+    }
+    const shell = new Geo.Streams().setAttribute('position', new Geo.Attribute(positions, 3));
+    shell.setAttribute('aInfo', new Geo.Attribute(info, 4));
+    shell.computeVertexNormals();
+    const backing = new Geo.Part(shell, entries.keys().next().value.material);
+    backing.castShadow = backing.receiveShadow = true;
+    group.add(backing);
   }
-  const shell = new Geo.Streams().setAttribute('position', new Geo.Attribute(positions, 3));
-  shell.setAttribute('aInfo', new Geo.Attribute(info, 4));
-  shell.computeVertexNormals();
-  const backing = new Geo.Part(shell, entries.keys().next().value.material);
-  backing.castShadow = backing.receiveShadow = true;
-  group.add(backing);
   for (const [key, parts] of finishes) {
     const position = new Float32Array(parts.reduce((sum, part) => sum + part.position.length, 0));
     const color = new Uint8Array((position.length / 3) * 4);
