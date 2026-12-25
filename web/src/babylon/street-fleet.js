@@ -137,3 +137,37 @@ export function demister({ attributes: { position: p }, index }) {
   }
   return indices.length ? triangles(positions, indices, colors) : null;
 }
+
+// Build only the silhouettes visible through the near shells. Anchor
+// the seat shoulders and instrument panel to each exported belt line.
+export function cabin(type) {
+  const belt = type === 'suv' ? 1.06 : type === 'hatch' ? 0.9 : 0.92;
+  const p = [],
+    c = [],
+    index = [];
+  function cushion(x, y, z, depth, height, width, tilt, tint) {
+    const start = p.length / 3;
+    for (const side of [-1, 1])
+      for (const up of [0, 1])
+        for (const dir of [-1, 1]) {
+          p.push(x + dir * depth * 0.5 - up * tilt, y + up * height, z + side * width * (up ? 0.44 : 0.5));
+          const shade = tint * (up ? 1 : 0.42);
+          c.push(shade, shade * 0.94, shade * 0.87);
+        }
+    for (const i of [
+      0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5, 2, 6, 3, 3, 6, 7, 0, 1, 4, 1, 5,
+      4,
+    ])
+      index.push(start + i);
+  }
+  for (const side of [-1, 1]) {
+    const z = side * 0.367;
+    cushion(0.04, belt - 0.36, z, 0.16, 0.47, 0.49, 0.113, 0.087);
+    cushion(-0.082, belt + 0.112, z, 0.14, 0.18, 0.25, 0.028, 0.115);
+    cushion(-0.83, belt - 0.22, z, 0.17, 0.31, 0.5, 0.07, 0.061);
+    cushion(-0.91, belt + 0.087, z, 0.13, 0.14, 0.23, 0.03, 0.097);
+  }
+  cushion(0.74, belt - 0.2, 0, 0.44, 0.215, 1.34, 0, 0.045);
+  cushion(-0.12, belt - 0.48, 0, 2.2, 0.127, 1.33, 0, 0.018);
+  return triangles(p, index, c);
+}

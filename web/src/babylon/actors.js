@@ -1,4 +1,4 @@
-import { streetBodies, cargoHardware, streetContact, demister } from './street-fleet.js';
+import { streetBodies, cargoHardware, streetContact, demister, cabin } from './street-fleet.js';
 import { districtCast } from './district-cast.js';
 import { FleetFinish } from './fleet-finish.js';
 import { preparePlates } from '../car-finishes.js';
@@ -189,6 +189,15 @@ function geometry(parts, finish) {
       } else if (finish === 'glazing') {
         // Cooler sky on the shoulders, sheltered tint at the belt line.
         value = 0.62 + 0.36 * Math.max(0, n.getY(i)) + 0.24 * Math.max(0, p.getY(i) - 0.87);
+      } else if (finish === 'rolling') {
+        const r = g.attributes.rubberCoord;
+        if (r) {
+          const radius = Math.hypot(r.getX(i), r.getY(i));
+          if (radius > 0.69) {
+            const shoulder = Math.min(1, Math.abs(r.getZ(i)));
+            value = 0.42 + 0.28 * shoulder + 0.105 * Math.cos(85 * radius);
+          } else value = 0.85 + 0.36 * Math.abs(n.getZ(i));
+        }
       } else if (finish === 'wheels') {
         const r = g.attributes.rubberCoord;
         if (r && Math.hypot(r.getX(i), r.getY(i)) > 0.69)
@@ -266,6 +275,12 @@ function batch(scene, name, data, source, colors, radius, integral, parked, clos
   }
   if (integral && name === 'glass') {
     mat.metallic = 0.18;
+    if (close === 'cabin') {
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      mat.alpha = 0.56;
+      mat.needDepthPrePass = true;
+      mat.useRadianceOverAlpha = true;
+    }
     mat.roughness = close ? 0.115 : 0.175;
     mat.environmentIntensity = close ? 0.91 : 0.76;
   }
@@ -430,6 +445,8 @@ export async function createActors(
       // The atlas indexes the first four pieces. Keep hardware untextured.
       if (street && cast && type === 'van' && lod === 0) body.push([cargoHardware()]);
       const closeGlass = (volume || wardrobe) && lod === 2;
+      const fitted = volume && closeGlass && ['sedan', 'suv', 'hatch'].includes(type);
+      if (fitted) body.push([cabin(type)]);
       if (closeGlass) {
         const strips = demister(piece('glass'));
         if (strips) body.push([strips]);
@@ -445,7 +462,7 @@ export async function createActors(
             null,
             156,
             parked,
-            !!closeGlass
+            fitted ? 'cabin' : !!closeGlass
           )
         );
       const labels =
@@ -459,7 +476,7 @@ export async function createActors(
     uploads.push(
       draw(
         'wheels',
-        geometry([[wheels.geometry]], integral ? 'wheels' : null),
+        geometry([[wheels.geometry]], volume ? 'rolling' : integral ? 'wheels' : null),
         wheels,
         null,
         64,

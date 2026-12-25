@@ -56,3 +56,37 @@ test('a reversal near the detail limit keeps the current tier without a visibili
     assert.ok(wall || shell);
   }
 });
+
+import { Fleet } from '../../src/babylon/fleet.js';
+import { cabin } from '../../src/babylon/street-fleet.js';
+test('the nearest late submission displaces one body without losing its paint or plate', () => {
+  const fleet = new Fleet(
+    { detail: {}, far: {}, extendedLod: true, districtLod: true },
+    [0xff0000, 0x00ff00, 0x0000ff, 0xeeeeee]
+  );
+  const show = (xs) => {
+    xs.forEach((x, i) => fleet.setPose(i, x, 0, 0, 0, { x: 0, y: 0, z: 0 }));
+    fleet.commit();
+  };
+  show([18, 28, 20, 5]);
+  const [mid, , near] = fleet.batches;
+  assert.equal(mid.body.count, 1);
+  assert.equal(near.body.count, 3);
+  assert.equal(mid.body.instanceMatrix.array[12], 28);
+  assert.equal(mid.body.instanceColor.array[1], 1);
+  assert.equal(mid.plate.array[0], 28);
+  assert.deepEqual([...fleet.distant], [2, 0, 2, 2]);
+  show([18, 19, 20, 5]);
+  assert.deepEqual([...fleet.distant], [2, 0, 2, 2]);
+});
+test('cabin shells clear the lowest roof and stay between the door panels', () => {
+  for (const type of ['suv', 'hatch', 'sedan']) {
+    const {
+      attributes: { position: p, normal: n },
+    } = cabin(type);
+    assert.ok(n.array.every(Number.isFinite));
+    for (let i = 0; i < p.count; i++) {
+      assert.ok(Math.abs(p.getZ(i)) <= 0.68 && p.getY(i) < 1.4);
+    }
+  }
+});
