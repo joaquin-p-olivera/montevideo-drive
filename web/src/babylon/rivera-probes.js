@@ -135,7 +135,43 @@ class LocalReflection extends CityMaterial {
     finalRadianceScaled = finalRadianceScaled*(1.-influence*reflectedField.a)+influence*reflectedField.rgb*probeGain;
   }
 }
+${this._material.name === 'window' ? lobby : ''}
 #endif`,
     };
   }
 }
+// Diamantis, frontage 725. The surveyed wall chord and the glass offset
+// come from solano.js. Trace the transmitted ray inside a shallow lobby
+// behind the existing mullions. All interior dimensions are estimates.
+export const lobby = `
+{
+  let coord: vec2f = (fragmentInputs.vPositionW.xz-vec2f(82.27766,71.87003))*vec2f(1.,-1.);
+  let chord: vec2f = vec2f(dot(coord,vec2f(-.59271852,.80540968)),dot(coord,vec2f(.80540968,.59271852)))-vec2f(123.98,12.67);
+  let u: f32 = dot(chord,vec2f(-.13405,.99098));
+  let depth: f32 = dot(chord,vec2f(-.99098,-.13405));
+  let h: f32 = fragmentInputs.vPositionW.y+.2;
+  if(abs(depth-.77)<.055 && u>=0. && u<18.81 && h>=0. && h<=4.91){
+    let transmission: vec3f = -viewDirectionW;
+    let rayST: vec2f = vec2f(dot(transmission.xz,vec2f(-.59271852,-.80540968)),dot(transmission.xz,vec2f(.80540968,-.59271852)));
+    let du: f32 = dot(rayST,vec2f(-.13405,.99098));
+    let dz: f32 = max(.08,dot(rayST,vec2f(.99098,.13405)));
+    let dx: f32 = abs(select(u,18.80-u,du>0.))/max(.001,abs(du));
+    let dy: f32 = abs(select(h,4.9-h,transmission.y>0.))/max(.001,abs(transmission.y));
+    let hit: f32 = min(5.2/dz,min(dx,dy));
+    let wall: vec2f = vec2f(u,h)+hit*vec2f(du,transmission.y);
+    let bay: f32 = abs(fract(wall.x/3.13)-.5);
+    let reveal: f32 = (1.-smoothstep(.32,.39,bay))*(1.-smoothstep(2.65,2.75,wall.y));
+    let base: vec3f = mix(vec3f(.133,.109,.081),vec3f(.026,.042,.054),reveal);
+    var room: vec3f = base*(.45+.55*smoothstep(.05,2.4,wall.y));
+    if(dx<=hit){room=vec3f(.105,.084,.062);}
+    if(dy<=hit){
+      let downlight: f32 = (1.-smoothstep(.24,.31,bay))*(1.-smoothstep(.08,.17,abs(hit*dz-1.85)));
+      let ceiling: vec3f = vec3f(.074,.069,.055)+vec3f(.74,.60,.41)*downlight;
+      room=select(vec3f(.14,.128,.11)*exp(-.26*hit*dz),ceiling,transmission.y>0.);
+    }
+    let through: f32 = .86*(1.-pow(1.-dz,4.));
+    finalDiffuse=mix(finalDiffuse,room*(.29+.42*uniforms.probeLight),through);
+    finalIrradiance*=1.-through;
+    finalRadianceScaled*=1.34;
+  }
+}`;
