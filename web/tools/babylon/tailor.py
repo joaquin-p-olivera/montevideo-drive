@@ -51,7 +51,14 @@ class Tailor:
     def __init__(self, style):
         self.p, self.col, self.ids, self.w, self.tri = [], [], [], [], []
         self.style = style
+        self.panels = []
         self.n = 28 if style == 0 else 14
+
+    def panel(self, part, tint=None):
+        # Runs are only consumed when a pooled mesh changes occupant.
+        if self.panels and self.panels[-1][0] == len(self.p):
+            self.panels.pop()
+        self.panels.append([len(self.p), part, tint.tolist() if tint is not None else None])
 
     def vertex(self, p, colour, joint):
         a, b, t = joint if isinstance(joint, tuple) else (joint, 0, 0)
@@ -72,7 +79,11 @@ class Tailor:
                 # The straight bind ankle is at 76 mm. GE places it at 90 mm in stance.
                 height = y-.014 if bone in (6, 11) else y
                 point = (x+rx*scale*cos(a), height, z+rz*scale*sin(a))
-                shade = .92+.08*sin(pi*k/(len(rings)-1)) + fold*2*ripple
+                shade = .92+.08*sin(pi*k/(len(rings)-1)) + fold*3*ripple
+                if fold:
+                    shade *= .89+.11*cos(2*a)
+                    if bone == 1 or callable(bone):
+                        shade *= 1-.22*exp(-((y-1.464)/.055)**2)
                 self.vertex(point, colour*shade, bone(y) if callable(bone) else bone)
                 if k:
                     i = base+(k-1)*n+j
@@ -109,32 +120,51 @@ class Tailor:
             lips = exp(-((v-6.573)/.065)**2-(abs(u)/.217)**4) if w > 1.42 else 0
             shade = .72+.28*min(1, max(0, (v-6.15)*2))
             tint = skin*shade*(1-blush*np.array([0, .18, .16])-lips*np.array([.06, .58, .43]))
+            if w > 1.08:
+                socket = exp(-((abs(u)-.31)/.19)**2 - ((v-7.32)/.113)**2)
+                crease = exp(-((v-6.565)/.022)**2 - (abs(u)/.21)**4)
+                tint *= (1-.54*socket)*(1-.66*crease)
+                tint *= 1-.21*exp(-((v-6.82)/.045)**2 - (u/.17)**2)
+                v += .024*exp(-((abs(u)-.22)/.1)**2-((v-6.58)/.08)**2)
             if self.style == 1 and v < 6.49+.44*abs(u) and w > .36:
                 tint *= .54
             return ((w-.52)*.104, 1.534+(v-5.97)*.106, -u*breadth), tint
+        self.panel(2, skin)
         self.patch(source, (y>5.87) & (abs(x)<.66+(y>6.25)), face, 2)
-        self.oval((.004,1.531,0),(.066,.089,.059),skin*.85,2)
+        self.oval((.004,1.531,0),(.056,.089,.05),skin*.64,2)
         for d in (-1, 1):
+            self.panel(-1)
             zz = d*breadth*.31
-            self.oval((.076,1.673,zz),(.016,.012,.015),rgb(0xd5c8b7),2,16)
-            self.oval((.092,1.673,zz),(.002,.006,.006),rgb(0x3d261a),2)
+            self.oval((.076,1.673,zz),(.016,.012,.015),rgb(0xbeb1a5),2,16)
+            self.oval((.092,1.673,zz),(.002,.0065,.0065),rgb(0x3d261a),2)
             self.oval((.0936,1.673,zz),(.001,.0035,.0035),rgb(0x201815),2,8)
-            for j in range(9):
-                u = j/8
+            self.panel(3, hair)
+            for j in range(7):
+                u = j/6
                 self.oval((.101-.015*u,1.692+.005*sin(u*pi),d*(.014+.039*u)),
-                          (.002,.0027-.001*u,.007),hair*.74,2,8)
+                          (.002,.0021-.001*u,.006),hair*.74,2,8)
         # The cap follows the hairline from nape to temples and forehead.
         for j in range(38 if not self.style else 22):
             a = 2*pi*j/(38 if not self.style else 22)
-            bottom = 1.627+.092*cos(a)+.014*(cos(a)**2)
+            bottom = 1.627+.092*cos(a)+.014*(cos(a)**2)+.006*sin(3*a)-.007*abs(sin(a))
             if self.style == 2:
                 bottom -= .128*max(0,1-cos(a))
             x = -.007+.076*cos(a)
             z = .058*sin(a)
             self.oval((x,(1.776+bottom)*.5,z),
                       (.031,(1.779-bottom)*.5,.029),hair*(.78+.22*sin(71*a)),2,12 if not self.style else 8)
-        self.oval((-.012,1.749,0),(.102,.069,.084),hair,2,22)
+        self.oval((-.012,1.749,0),(.103,.061,.085),hair,2,22)
         if self.style == 0:
+            # Tapered temple strands sweep forward and then back to the crown.
+            for d in (-1,1):
+                for i in range(5):
+                    t = .004*i
+                    self.loft([(1.603+t,.001,.001,.039-t,d*.076),
+                               (1.665,.006,.006,.048+t,d*(.077-t*.45)),
+                               (1.712,.011,.009,.069+t,d*(.06-t*.6)),
+                               (1.754,.014,.012,.065,d*(.045-t)),
+                               (1.793,.018,.015,.018,d*(.031-t))],
+                              hair*(.65+.41*(i%3)),2,7)
             self.oval((-.105,1.728,0),(.066,.063,.052),hair,2)
             self.oval((-.153,1.733,0),(.023,.041,.036),rgb(0x29394d),2)
             for j in range(12):
@@ -155,8 +185,10 @@ class Tailor:
         front = np.cross(lateral, axis)
         def hand(u,v,w):
             delta = np.array([u,v,w])-pivot
-            return (.103*delta.dot(front),.883-.104*delta.dot(axis),
-                    .209*d+.096*delta.dot(lateral)), skin
+            length = delta.dot(axis)
+            curl = max(0, length-.84)**2
+            return (.103*delta.dot(front)-.032*curl,.883-.104*length+.016*curl,
+                    .209*d+.096*delta.dot(lateral)-d*.028*curl), skin*(.86+.12*sin(length*11))
         self.patch(source, (x*d>3.64) & ((source[0]-pivot)@axis>-.22), hand, bone)
 
     def outfit(self, source):
@@ -166,6 +198,7 @@ class Tailor:
             (0x714347,0x465774,0xb97f63,0x877363,0xc5a990),
         ][self.style])
         self.portrait(source, skin, hair)
+        self.panel(0, coat)
         width = [1,1.09,.98][self.style]
         def blend(a,b,mid,r):
             return lambda y: (a,b,min(1,max(0,.5+(mid-y)/r)))
@@ -186,8 +219,16 @@ class Tailor:
             self.loft([(y,.005,.006,x,side*.009) for y,x in [
                 (hem,.118),(1.02,.129),(1.14,.119),(1.205,.127),
                 (1.334,.157),(1.365,.153),(1.42,.128),(1.49,.086)]],coat*.42,body,8)
+            # Piped diagonal pockets follow the hips and share the jacket weights.
+            for y0, shade in [(0,.29),(.009,.72)]:
+                self.loft([(y+y0,.005,.007,x,side*z) for y,x,z in [
+                    (hem+.065,.074,.161),(1.035,.086,.128),(1.078,.093,.096),
+                    (1.112,.105,.067)]],coat*shade,body,7)
+            self.panel(-1)
             self.oval((.094,1.473,side*.006),(.01,.02,.005),accent,1,8)
+            self.panel(0, coat)
         if self.style != 1:
+            self.panel(-1)
             pack = rgb(0x235259) if not self.style else rgb(0x483631)
             self.loft([(1.033,.056,.105,-.16,0),(1.051,.093,.134,-.16,0),
                        (1.133,.096,.148,-.169,0),(1.294,.097,.143,-.17,0),
@@ -203,6 +244,7 @@ class Tailor:
             for y,r in [(1.205,.114),(1.213,.109)]:
                 self.oval((-.278,y,0),(.005,.003,r),pack*.33,1,12)
         for d,j in [(-1,4),(1,9)]:
+            self.panel(1, denim)
             z = d*.092
             knee = blend(j,j+1,.531,.125)
             self.loft([(y,rx,rz,x,z) for y,rx,rz,x in [
@@ -217,15 +259,20 @@ class Tailor:
                 self.loft([(y,radius,radius*.86,0,z),(y+.013,radius+.004,radius*.88,.003,z)],
                           denim*.77,knee,fold=.038)
             # The insole sits nine centimetres beneath the animated ankle.
+            self.panel(-1)
             shoe = rgb(0xddd4c1) if not self.style else rgb(0x3b2c26)
             self.loft([(0,.137,.055,.056,z),(.009,.145,.058,.056,z),
                        (.034,.147,.059,.056,z),(.04,.142,.055,.056,z)],rgb(0xaaa393),j+2)
+            self.panel(4, shoe)
             self.loft([(.033,.142,.057,.056,z),(.056,.14,.058,.055,z),
                        (.074,.128,.056,.044,z),(.104,.08,.055,.01,z),
                        (.145,.066,.054,-.012,z)],shoe,j+2)
+            self.panel(-1)
             for k in range(5):
                 self.oval((.044+.014*k,.121-.008*k,z),(.005,.005,.042),accent,j+2,8)
+            self.panel(2, skin)
             self.hands(source,skin,d,j+4)
+            self.panel(0, coat)
             elbow = blend(j+3,j+4,1.129,.154)
             self.loft([(y,r,r*.92,x,d*.209) for y,r,x in [
                 (.866,.042,0),(.882,.047,0),(.908,.045,0),(.925,.053,.001),
@@ -235,6 +282,8 @@ class Tailor:
                       coat,elbow,fold=.045)
             for y,r,h,tint in [(.851,.05,.038,coat*.49),(1.302,.086,.023,accent),
                                  (1.34,.087,.008,accent*.52)]:
+                if y == 1.302:
+                    self.panel(-1)
                 self.loft([(y,r,.94*r,0,.209*d),(y+h,r,.94*r,0,.209*d)],tint,elbow)
 
     def save(self, name):
@@ -276,6 +325,8 @@ class Tailor:
                     inverseBindMatrices=put(np.array(bind,'<f4'),'MAT4'))
         primitive = dict(attributes=attrs,indices=put(idx.flatten(),'SCALAR',5123))
         raw.extend(bytes(-len(raw)%4))
+        if self.style:
+            primitive["extras"] = dict(panels=self.panels)
         data = dict(asset=dict(version='2.0',generator='Buceo Tailor'),scene=0,
                     scenes=[dict(nodes=[0,len(bind)])],nodes=nodes,skins=[skin],
                     meshes=[dict(primitives=[primitive])],buffers=[dict(byteLength=len(raw))],

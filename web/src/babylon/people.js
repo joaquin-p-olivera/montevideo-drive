@@ -75,7 +75,24 @@ export function decodeSkin(buffer) {
     data.indices.some((i) => i * 3 >= data.positions.length)
   )
     throw Error('Invalid skin faces');
-  return { bones, data };
+  const panels = p.extras?.panels;
+  if (panels) {
+    let last = -1;
+    for (const [start, part, tint] of panels) {
+      if (
+        !Number.isInteger(start) ||
+        start <= last ||
+        start >= data.colors.length / 4 ||
+        !Number.isInteger(part) ||
+        part < -1 ||
+        part > 4 ||
+        (part !== -1 && (tint?.length !== 3 || !tint.every((v) => v > 0 && Number.isFinite(v))))
+      )
+        throw Error('Invalid outfit panel');
+      last = start;
+    }
+  }
+  return { bones, data, panels };
 }
 
 export async function loadPeople() {
@@ -106,13 +123,46 @@ export function skinMesh(scene, model, name) {
   return mesh;
 }
 
+// Read the packed instance, not the persistent simulation id. Both sides
+// of a wardrobe transition must use the same linear RGB pigments.
+export function pedestrianPalette(people, i) {
+  const { skinTint, hairTint } = people.torso.geometry.attributes;
+  const swatch = (stream, index = i) => Array.from(stream.array.subarray(3 * index, 3 * index + 3));
+  return [
+    swatch(people.torso.instanceColor),
+    swatch(people.legs.instanceColor, 2 * i),
+    swatch(skinTint),
+    swatch(hairTint),
+    swatch(people.feet.instanceColor, 2 * i),
+  ];
+}
+
+function wardrobeFitter(mesh, { panels, data }) {
+  if (!panels) return null;
+  const colors = data.colors.slice();
+  mesh.setVerticesData('color', colors, true);
+  return (palette) => {
+    for (let k = 0; k < panels.length; k++) {
+      const [start, part, tint] = panels[k];
+      if (part < 0) continue;
+      const end = panels[k + 1]?.[0] ?? colors.length / 4;
+      // Preserve the tailoring, cheek shadows and folds in the original mesh.
+      for (let c = 0; c < 3; c++) {
+        const ratio = palette[part][c] / tint[c];
+        for (let j = start * 4 + c; j < end * 4; j += 4) colors[j] = Math.min(1, data.colors[j] * ratio);
+      }
+    }
+    mesh.updateVerticesData('color', colors);
+  };
+}
+
 // Keep identity stable as the simulation repacks its visible actors. The
 // source foot matrices already contain the phase, stops and ground height.
 export function nearWalkers(scene, wardrobe) {
   const slots = ['commuter', 'resident'].map((name) => {
     const mesh = skinMesh(scene, wardrobe[name], 'Buceo ' + name);
     mesh.setEnabled(false);
-    return { mesh, id: -1 };
+    return { mesh, id: -1, fit: wardrobeFitter(mesh, wardrobe[name]) };
   });
   const q = Quaternion.Identity();
   const hips = new Vector3();
@@ -176,6 +226,8 @@ export function nearWalkers(scene, wardrobe) {
       const preferred = slots[(target.id ^ (target.id >>> 3)) & 1];
       const slot =
         slots.find((s) => s.id === target.id) ?? (preferred.id < 0 ? preferred : slots.find((s) => s.id < 0));
+      if (slot.id !== target.id && people.torso.instanceColor)
+        slot.fit?.(pedestrianPalette(people, target.i));
       slot.id = target.id;
       pose(slot.mesh, people, target, time);
       replaced.add(target.i);
