@@ -1,5 +1,5 @@
 // Sample actual delivered frames. Keep the RAF clock separate from clamped physics dt.
-function distribution(samples) {
+export function distribution(samples) {
   if (!samples.length) return null;
   samples.sort((a, b) => a - b);
   const percentile = (q) => samples[Math.ceil(samples.length * q) - 1];
@@ -86,6 +86,7 @@ export function snapshot(sim, settings) {
     graphics,
     ...(settings.volume
       ? {
+          ...(settings.showcase ? { rigsLoaded: !!(state.civilian && state.resident) } : {}),
           sunMaps: state.sunMaps,
           shadowPasses: state.shadowPasses,
           baseRange: settings.baseRange,

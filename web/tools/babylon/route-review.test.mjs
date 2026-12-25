@@ -229,3 +229,65 @@ test('the automatic Volume report verifies the Full HD workload and records stre
     /Full HD workload/
   );
 });
+
+function sustainedRun(t) {
+  const { sim, settings, capture } = harness(t, 30);
+  Object.assign(settings, {
+    volume: true,
+    districtStudy: true,
+    showcase: true,
+    fixedReview: true,
+    endurance: true,
+  });
+  sim.stats = () => ({
+    width: 1920,
+    height: 1080,
+    cars: 100,
+    people: 200,
+    webgpu: true,
+    sunMaps: 2,
+    civilian: {},
+    resident: {},
+    districtReady: true,
+    network: { errors: 0, pending: 0 },
+  });
+  return { sim, settings, capture };
+}
+
+test('sustained review uses wall time across resets and detects a late slowdown', async (t) => {
+  const { sim, settings, capture } = sustainedRun(t);
+  let now = 0,
+    resets = 0;
+  sim.reset = () => resets++;
+  const report = await driveReview(sim, settings, 520, () => (now += now < 840000 ? 1000 / 30 : 50));
+  assert.ok(report.elapsedMs >= 900000);
+  assert.equal(report.minutes.length, 15);
+  assert.ok(report.minutes[0].fps > 29.9);
+  assert.ok(report.minutes[14].fps < 21);
+  assert.equal(report.meetsTarget, false);
+  assert.equal(resets, report.lapsStarted);
+  assert.ok(resets > 90);
+  assert.deepEqual(capture, [true, false]);
+});
+
+test('sustained target requires the requested assets and stable delivery', async (t) => {
+  const { sim, settings } = sustainedRun(t);
+  let now = 0;
+  const frame = () => (now += 1000 / 30);
+  assert.equal((await driveReview(sim, settings, 520, frame)).meetsTarget, true);
+  const stats = sim.stats;
+  sim.stats = () => ({ ...stats(), resident: null });
+  assert.equal((await driveReview(sim, settings, 520, frame)).meetsTarget, false);
+});
+
+test('Escape cancels the sustained run and ends GPU sampling', async (t) => {
+  const { sim, settings, capture } = sustainedRun(t);
+  await assert.rejects(
+    driveReview(sim, settings, 520, () => {
+      window.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+      return 0;
+    }),
+    /Interrupted/
+  );
+  assert.deepEqual(capture, [true, false]);
+});

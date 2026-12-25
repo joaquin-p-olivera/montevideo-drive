@@ -47,6 +47,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
     !params.has('pair')
   ) {
     settings.fixedReview = true;
+    settings.endurance = params.get('minutes') === '15';
     settings.adaptive = false;
     session.cap = 30;
     session.level = 2;
