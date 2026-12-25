@@ -1,3 +1,4 @@
+import { residenceSheet } from './facade-atlas.js';
 import { loadPeople } from './people.js';
 import { backdrop } from './backdrop.js';
 import { shopMirror } from './shop-mirror.js';
@@ -246,6 +247,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     if (integral) {
       finishFacade(mat, g.kind, texture, g.map);
+      if (pilot.volume && g.kind === 'residential-pane')
+        mat.emissiveTexture = texture(residenceSheet(true, true));
       await finishGround(
         mat,
         g.kind,

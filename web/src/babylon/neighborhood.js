@@ -19,11 +19,11 @@ const glazing = [0x394b58, 0x536370, 0x41545b, 0x475565].map((v) => paint(v));
 
 // A single stream per finish. Faces share the same PBR textures as the
 // original district. Unique vertices at creases preserve the flat normals.
-function facadeStreams(add, integral) {
+function facadeStreams(add, integral, volume) {
   const sheets = {};
   function map(kind) {
     if (kind === 'tower') return (sheets.tower ??= integral ? towerSheet() : towerBands());
-    if (kind === 'residential-pane') return (sheets.residential ??= residenceSheet());
+    if (kind === 'residential-pane') return (sheets.residential ??= residenceSheet(volume));
     if (kind === 'shop-recess') return (sheets.shop ??= shopSheet());
     return null;
   }
@@ -106,22 +106,38 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
   const rect = (mat, col, s, t, z, h, d = 0) =>
     face(mat, col, vertex(s, z, d), vertex(s, h, d), vertex(t, h, d), vertex(t, z, d));
   const opening = (s, t, z, h, glass, detail, cell) => {
+    const layered =
+      volume && detail && z - base < 9 && z - base > 0.6 && t - s > 1 && cell !== 2 && cell !== 3;
     const depth = integral ? (detail ? -0.2 - 0.095 * seed : -0.13) : detail ? -0.135 : -0.07;
+    // Keep the sash fixed at the reveal and move the room behind it.
+    // The four existing returns occlude the room at oblique angles.
+    const back = layered ? depth - 0.44 : depth;
     if (integral) {
-      const at = (u, v) => paneVertex(vertex(s + (t - s) * u, z + (h - z) * v, depth), cell, u, v);
+      const at = (u, v) => paneVertex(vertex(s + (t - s) * u, z + (h - z) * v, back), cell, u, v);
       face('residential-pane', windowTint, at(0, 0), at(0, 1), at(1, 1), at(1, 0));
     } else rect('window', glass, s, t, z, h, depth);
     // Reveal returns close the cut on all four sides, including the
     // reduced-detail tier. The outside of the wall stays on the footprint.
-    face('trim', reveal, vertex(s, z), vertex(s, h), vertex(s, h, depth), vertex(s, z, depth));
-    face('trim', reveal, vertex(t, z, depth), vertex(t, h, depth), vertex(t, h), vertex(t, z));
-    face('trim', charcoal, vertex(s, h), vertex(t, h), vertex(t, h, depth), vertex(s, h, depth));
+    face('trim', reveal, vertex(s, z), vertex(s, h), vertex(s, h, back), vertex(s, z, back));
+    face('trim', reveal, vertex(t, z, back), vertex(t, h, back), vertex(t, h), vertex(t, z));
+    face('trim', charcoal, vertex(s, h), vertex(t, h), vertex(t, h, back), vertex(s, h, back));
     const lip = detail ? (integral ? 0.135 : 0.105) : 0;
-    face('trim', limestone, vertex(s, z, depth), vertex(t, z, depth), vertex(t, z, lip), vertex(s, z, lip));
+    face('trim', limestone, vertex(s, z, back), vertex(t, z, back), vertex(t, z, lip), vertex(s, z, lip));
     if (!detail) return;
     if (volume && z - base < 9 && t - s > 1) {
       sash(face, vertex, s, t, z, h, depth);
       volume.slidingFrames++;
+      if (layered) {
+        volume.rooms++;
+        const inset = depth - 0.19;
+        const shelf = z + 0.22 * (h - z);
+        const width = (t - s) * 0.42;
+        const l = cell % 2 ? s + 0.04 : t - width - 0.04;
+        rect('trim', charcoal, l, l + width, z, shelf, inset);
+        rect('trim', reveal, l, l + width, shelf, shelf + 0.043, inset);
+        rect('trim', frame, l + 0.09, l + 0.114, shelf + 0.043, shelf + 0.27, inset);
+        rect('trim', limestone, l + 0.02, l + 0.185, shelf + 0.27, shelf + 0.39, inset);
+      }
       if (z - base < 3 || seed < 0.38) {
         ledge(face, vertex, s - 0.045, t + 0.045, h + 0.006, z - base < 3 && t - s > 2 ? 0.62 : 0.235);
         volume.canopies++;
@@ -399,10 +415,10 @@ export function neighborhood(
     p = a.wall_pos;
   const covered = new Set(matchedElevations(city).rows.map(([id]) => id));
   const replaced = verdiWalls(details);
-  const { face, flush } = facadeStreams(add, integral);
+  const { face, flush } = facadeStreams(add, integral, volume);
   const stats = { openings: 0, recessedFronts: 0, terraceTriangles: 0 };
   if (integral) Object.assign(stats, { slabEdges: 0, upperPaneTriangles: 0 });
-  if (volume) Object.assign(stats, { parapets: 0, slidingFrames: 0, canopies: 0, juliets: 0 });
+  if (volume) Object.assign(stats, { parapets: 0, slidingFrames: 0, rooms: 0, canopies: 0, juliets: 0 });
   const infill = (cell, ...triangle) =>
     face('residential-pane', windowTint, ...triangle.map((p) => paneVertex(p, cell, p[3], p[4])));
 
