@@ -46,7 +46,7 @@ on:
         description: Revisit a completed pilot campaign in resume_run, or seek independent road views
         default: false
       seed_run:
-        description: Street plan run for survey, completed survey run or bundled for all, or road plan for a road campaign
+        description: Street plan run for survey, completed survey run, bundled or adaptive for all, or road plan for a road campaign
       resume_run:
         description: Checkpoint, replay run, or comma-separated completed near map runs for streaming verification
       sign_run:
@@ -317,7 +317,7 @@ jobs:
           if-no-files-found: error
 
       - uses: actions/download-artifact@v4
-        if: inputs.pilot_sector == 'all' && inputs.seed_run != '' && inputs.seed_run != 'bundled'
+        if: inputs.pilot_sector == 'all' && inputs.seed_run != '' && inputs.seed_run != 'bundled' && inputs.seed_run != 'adaptive'
         with:
           run-id: ${{ inputs.seed_run }}
           name: regional-street-survey
@@ -336,6 +336,7 @@ jobs:
           if [[ "$MODE" == all ]]; then
             [[ "$LIMIT" == 0 && -z "$RESUME" ]] || exit 1
             if [[ "$SEED" == bundled ]]; then extra=(--survey pipeline/reference/street-survey.json.gz); fi
+            if [[ "$SEED" == adaptive ]]; then extra=(--survey pipeline/reference/street-adaptive.json.gz); fi
           fi
           if [[ -d data/survey ]]; then extra=(--survey data/survey); fi
           python pipeline/regional_playable_streets.py --root data/integration --revision "$REVISION" \

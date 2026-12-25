@@ -160,6 +160,9 @@ def source_map(zones, tiles):
         w, s, e, n = tiles[key]["bounds"]
         ring = [list(INVERSE.transform(x, y)) for x, y in ((w, s), (e, s), (e, n), (w, n), (w, s))]
         counts = {reason: len(walls) for reason, walls in zone["walls"].items()}
+        candidates = sum(counts.values())
+        fill = "#982c46" if candidates >= 100 else "#dd792b" if candidates >= 50 else "#218582"
+        style = {"fill": fill, "fill-opacity": .6, "stroke": "#ffffff", "stroke-width": 1}
         features.append(dict(type="Feature", id=key, geometry=dict(type="Polygon", coordinates=[ring]),
-                             properties=dict(sector=key, candidates=sum(counts.values()), **counts)))
-    return dict(type="FeatureCollection", features=features)
+                             properties=dict(sector=key, candidates=candidates, **counts, **style)))
+    return dict(type="FeatureCollection", features=features, attribution="Mapillary contributors, CC BY-SA 4.0")

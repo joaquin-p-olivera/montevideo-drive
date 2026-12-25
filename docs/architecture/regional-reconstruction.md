@@ -656,3 +656,40 @@ integration and transfer limit.
 The archived records contain derived measurements and image IDs from
 Mapillary contributors under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 Raw photographs and access tokens stay out of the artifacts.
+
+#### Results from the first adaptive pass
+
+The [44-batch follow-up](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51826599563)
+completed all 349 target sectors. The same 350-sector integration was
+used for both measurements. Replay the second pass without camera access
+using `pilot_sector=all`, `photo_limit=0` and `seed_run=adaptive`, or point
+`--survey` at `pipeline/reference/street-adaptive.json.gz` locally.
+The original `seed_run=bundled` remains available.
+
+| Metric | #346 | Adaptive pass |
+| --- | ---: | ---: |
+| Photos analyzed this pass | 1,295 | 1,257 |
+| Sectors with unfinished searches | 276 | 87 |
+| New measured walls | 145 | 171 |
+| Measured walls delivered | 10,377 | 10,548 |
+| Buildings with packets | 6,063 | 6,128 |
+| Sectors with packets | 309 | 313 |
+| Outstanding unmeasured fronts | 37,449 | 37,278 |
+| Largest packet before gzip, bytes | 335,689 | 335,689 |
+
+All 10,377 existing wall records matched through the game decoder. Of the
+171 additions, 9 had higher confidence and 162 were limited. The public
+sample gained two walls. The two passes used different photographs and
+targets, so the yield difference alone cannot establish higher accuracy.
+
+None of the 141 prior limited observations passed independent verification.
+85 lacked a qualifying visible, dated and separated triple, 12 were
+deferred by the allocation and 9 lacked enough usable samples. Of the
+remaining 35, 33 failed chroma agreement, one failed material agreement
+and one exceeded the RGB tolerance.
+
+[Open the candidate map](street-coverage.geojson). Select a sector to see
+counts by reason. Teal marks 1–49 candidates, orange 50–99 and dark red
+100 or more. The 262 mapped sectors contain 20,571 candidate walls,
+including 60 pending checks. The 87 sectors still under search are omitted.
+The map is the `complementary.geojson` output of the adaptive replay.

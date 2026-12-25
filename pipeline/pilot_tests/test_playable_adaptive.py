@@ -85,7 +85,8 @@ class Adaptive(TestCase):
         result = adaptive.review({self.key: dict(stats, truncated=False)}, self.tiles)
         self.assertEqual(result["zones"][0]["walls"], {"noVisibleView": ["d"]})
         feature, = adaptive.source_map(result["zones"], self.tiles)["features"]
-        self.assertEqual(feature["properties"], dict(sector=self.key, candidates=1, noVisibleView=1))
+        self.assertEqual(feature["properties"]["candidates"], 1)
+        self.assertEqual(feature["properties"]["noVisibleView"], 1)
         ring, = feature["geometry"]["coordinates"]
         self.assertEqual(ring[0], ring[-1])
         self.assertTrue(all(-57 < lon < -55 and -36 < lat < -34 for lon, lat in ring))
