@@ -488,3 +488,44 @@ test('both generated levels follow a shared crease and reject invalid offsets', 
     assert.deepEqual([...edges], [1, 2, 3]);
   }
 });
+
+test('the corridor budget retains every previously selectable measured packet', async (t) => {
+  t.mock.method(globalThis, 'fetch', serve);
+  const measured = await streetIndex(url, pin, catalog, false);
+  const combined = await streetIndex(url, pin, catalog);
+  const velocities = [
+    [0, 0],
+    [15, 0],
+    [-15, 0],
+    [0, 15],
+    [0, -15],
+  ];
+  let scenarios = 0,
+    reservations = 0,
+    upgrades = 0,
+    peakBytes = 0;
+  for (const tile of tiles.values()) {
+    const [east, north] = tile.origin;
+    for (const dx of [5, 128, 251])
+      for (const dy of [5, 128, 251])
+        for (const velocity of velocities) {
+          const select = (facades) =>
+            planSelection(tiles, east + dx, north + dy, { radius: 145, velocity, facades });
+          const base = select(measured),
+            next = select(combined);
+          assert.deepEqual(next.active, base.active);
+          assert(next.bytes <= 32 * 1024 ** 2);
+          peakBytes = Math.max(peakBytes, next.bytes);
+          scenarios++;
+          for (const [key, task] of base.tasks) {
+            if (task.layer !== 'facades') continue;
+            const asset = next.tasks.get(key)?.asset;
+            assert.equal((asset?.measured ?? asset)?.sha256, task.asset.sha256, key);
+            reservations++;
+          }
+          for (const task of next.tasks.values())
+            if (task.layer === 'facades' && task.asset.estimate) upgrades++;
+        }
+  }
+  console.log({ scenarios, reservations, upgrades, peakBytes });
+});

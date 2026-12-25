@@ -202,16 +202,31 @@ export function planSelection(
     tasks.set(key, { key, tile: tiles.get(owner), layer: 'near', asset: detail, ids: null });
     bytes += detail.bytes;
   }
-  // Reserve optional facades only after all admitted base layers and dependencies.
+  // Keep the previous measured admission order across the whole selection.
+  // Only then spend spare bytes on estimate-only tiles and mixed upgrades.
   if (facades) {
     for (const id of active) {
-      const asset = facades.get(id);
+      const row = facades.get(id);
+      const asset = row?.estimate ? row.measured : row;
       if (!asset) continue;
       require(Number.isSafeInteger(asset.bytes) && asset.bytes > 0, 'Invalid facade budget');
       if (bytes + asset.bytes > maxBytes) continue;
       const key = keyOf(id, 'facades');
       tasks.set(key, { key, tile: tiles.get(id), layer: 'facades', asset, ids: null });
       bytes += asset.bytes;
+    }
+    for (const id of active) {
+      const asset = facades.get(id);
+      if (!asset?.estimate) continue;
+      const key = keyOf(id, 'facades');
+      if (asset.measured && !tasks.has(key)) continue;
+      const extra = asset.bytes - (asset.measured?.bytes ?? 0);
+      require(Number.isSafeInteger(extra) &&
+        extra > 0 &&
+        extra === asset.estimate.bytes, 'Invalid estimate budget');
+      if (bytes + extra > maxBytes) continue;
+      tasks.set(key, { key, tile: tiles.get(id), layer: 'facades', asset, ids: null });
+      bytes += extra;
     }
   }
   return {
@@ -242,21 +257,28 @@ export class StreamManager {
   }
   update(east, north, velocity = [0, 0]) {
     if (this.closed) return;
+    const previous = this.selection.tasks;
     this.selection = planSelection(this.tiles, east, north, { ...this.options, velocity });
     const desired = this.selection.tasks;
+    // The same tile can now switch between measured-only and combined
+    // packets. Never retain or attach the old variant under the new budget.
+    const obsolete = (key) => {
+      const next = desired.get(key);
+      return !next || (next.layer === 'facades' && previous.get(key)?.asset !== next.asset);
+    };
     for (const [key, entry] of this.pending) {
-      if (!desired.has(key) && !entry.controller.signal.aborted) {
+      if (obsolete(key) && !entry.controller.signal.aborted) {
         entry.controller.abort();
         this.metrics.cancelled++;
       }
     }
     for (const [key, entry] of this.loaded) {
-      if (!desired.has(key)) {
+      if (obsolete(key)) {
         this.loaded.delete(key);
         this.release(entry.resource);
       } else this.adapter.visibility?.(entry.resource, desired.get(key));
     }
-    for (const key of this.errors.keys()) if (!desired.has(key)) this.errors.delete(key);
+    for (const key of this.errors.keys()) if (obsolete(key)) this.errors.delete(key);
     this.pump();
   }
   release(resource) {

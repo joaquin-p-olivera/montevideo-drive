@@ -975,3 +975,14 @@ Municipal data comes from Intendencia de Montevideo, base map data from
 [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 and measured appearance from
 [Mapillary contributors](https://creativecommons.org/licenses/by-sa/4.0/).
+
+#### Selection under pressure
+
+The planner reserves all previously eligible measured packets before
+considering any estimates. It then upgrades mixed tiles or admits
+estimate-only tiles in active order. A tile can cross the budget boundary
+while still visible. Release its old batch or cancel the pending load
+before switching variants. The campaign checks the sector center and
+eight positions near the boundaries, both stationary and moving at 15 m/s
+along each cardinal direction. Every measured reservation must survive
+with the same digest, and base coverage must remain identical.
