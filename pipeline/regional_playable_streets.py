@@ -1,5 +1,7 @@
 """Plan road-visible fronts across a sealed integration and stream measured details by owner."""
 import argparse
+from base64 import b64decode
+from collections import defaultdict
 import gzip
 import logging
 from pathlib import Path
@@ -87,8 +89,43 @@ def ranked(walls, tile, roads, obstacles):
     return sorted(rows, key=lambda r: (-r["score"], r["wall"]))
 
 
-def measured_layer(tile, rows, walls, near, buildings, budget):
-    """Rebuild only affected shells. Atomically admit the entire replacement or retain its base."""
+def indexed(value):
+    """Index exact 32-bit words (float coordinates or RGBA). Keep the smaller JSON representation."""
+    words = np.frombuffer(b64decode(value), dtype="<u4")
+    palette, indices = np.unique(words, return_inverse=True)
+    if len(palette) > 65536:
+        return value
+    width = "u1" if len(palette) <= 256 else "<u2"
+    pair = [binary(palette.tobytes()), binary(indices.astype(width).tobytes())]
+    return pair if len(encoded(pair)) < len(encoded(value)) else value
+
+
+def compact(part):
+    return dict(part, position=indexed(part["position"]), color=indexed(part["color"]))
+
+
+def shell_patch(mesh, cut):
+    """Keep unchanged faces in the verified base draw. Match duplicates one for one."""
+    vertices, faces = mesh
+    original = vertices[faces].astype("<f4", copy=False)
+    source = defaultdict(list)
+    for i, triangle in enumerate(original):
+        source[triangle.tobytes()].append(i)
+    fragments = bytearray()
+    for triangle in cut.astype("<f4", copy=False):
+        key = triangle.tobytes()
+        matches = source.get(key)
+        if matches:
+            matches.pop()
+        else:
+            fragments.extend(key)
+    removed = sorted(i for indices in source.values() for i in indices)
+    require(removed and len(original)-len(removed)+len(fragments)//36 == len(cut), "Unmatched shell patch")
+    return dict(sourceTriangles=len(original), removed=removed, shell=indexed(binary(fragments)) if fragments else "")
+
+
+def measured_layer(tile, rows, walls, near, buildings, budget, *, far):
+    """Reserve the original near set, then spend the freed space on measured far meshes."""
     by_id = {w["wallId"]: w for w in walls}
     require(len(walls) == len(by_id), "Duplicate wall")
     candidates = [r for r in rows if r["source"] == "mapillary" and r["confidence"] in ("higher", "limited")]
@@ -97,38 +134,63 @@ def measured_layer(tile, rows, walls, near, buildings, budget):
         return None
     meshes = primitives(buildings)
     pieces, shells = {}, {}
-    for row in candidates:
-        owner, key = row["building"], row["wall"]
-        require(owner in meshes and owner in tile["buildingIds"], "Unknown building")
-        wall = by_id[key]
-        vertices, faces = meshes[owner]
-        original = shells[owner] if owner in shells else vertices[faces]
-        cut = clip(original, wall)
-        if not len(cut) or np.array_equal(cut, original):
-            row["hold"] = "shell"
-            continue
-        spans = wall["ranges"]["near"]
-        if sum(r["count"] for r in spans)*32 > budget:
-            row["hold"] = "budget"
-            continue
-        parts = extract(near, {key: spans}, [key])
-        require(parts, "Missing near geometry")
-        prior = pieces.get(owner, {}).get("parts", [])
-        candidate = dict(id=owner, shell=binary(cut.astype("<f4").tobytes()), parts=prior+parts)
-        layer = dict(id=tile["id"], origin=tile["origin"], buildingsSha256=tile["assets"]["buildings"]["sha256"],
-                     buildings=list({**pieces, owner: candidate}.values()))
-        if len(encoded(layer)) > budget:
-            row["hold"] = "budget"
-            continue
-        pieces[owner] = candidate
-        shells[owner] = cut
-        row["selected"] = True
-        if len(pieces) == 12:
-            break
+    header = dict(id=tile["id"], origin=tile["origin"], buildingsSha256=tile["assets"]["buildings"]["sha256"])
+    empty = len(encoded(dict(header, buildings=[])))
+
+    for lod, blob in (("near", near), ("far", far)):
+        if lod == "far":
+            # Repack without rounding. Keep the 11.9 admission order and byte
+            # accounting intact until all full-detail choices are frozen.
+            for piece in pieces.values():
+                piece.update(shell_patch(meshes[piece["id"]], shells[piece["id"]]))
+                piece["parts"] = [compact(part) for part in piece["parts"]]
+        sizes = {owner: len(encoded(piece)) for owner, piece in pieces.items()}
+        # encoded() terminates each record with one newline. It costs exactly
+        # the comma separating two buildings, except after the last record.
+        used = empty - 1 + sum(sizes.values())
+        for row in candidates:
+            if row.get("selected") or row.get("hold") == "shell":
+                continue
+            owner, key = row["building"], row["wall"]
+            require(owner in meshes and owner in tile["buildingIds"], "Unknown building")
+            wall = by_id[key]
+            require(wall["buildingId"] == owner, "Different wall owner")
+            vertices, faces = meshes[owner]
+            original = shells[owner] if owner in shells else vertices[faces]
+            cut = clip(original, wall)
+            if not len(cut) or np.array_equal(cut, original):
+                row["hold"] = "shell"
+                continue
+            spans = wall["ranges"][lod]
+            if lod == "near" and sum(r["count"] for r in spans)*32 > budget:
+                row["hold"] = "budget"
+                continue
+            parts = extract(blob, {key: spans}, [key])
+            require(parts, "Missing facade geometry")
+            if lod == "far":
+                backing = shell_patch(meshes[owner], cut)
+                parts = [dict(compact(part), lod="far") for part in parts]
+            else:
+                backing = dict(shell=binary(cut.astype("<f4").tobytes()))
+            prior = pieces.get(owner, {}).get("parts", [])
+            candidate = dict(id=owner, parts=prior+parts, **backing)
+            size = len(encoded(candidate))
+            total = used - sizes.get(owner, 0) + size
+            if total > budget:
+                row["hold"] = "budget"
+                continue
+            # Commit cuts and surfaces together. Rejected walls leave no holes.
+            used, sizes[owner] = total, size
+            pieces[owner], shells[owner] = candidate, cut
+            row.pop("hold", None)
+            row.update(selected=True, lod=lod)
+            if lod == "near" and len(pieces) == 12:
+                break
     if not pieces:
         return None
-    return dict(id=tile["id"], origin=tile["origin"], buildingsSha256=tile["assets"]["buildings"]["sha256"],
-                buildings=list(pieces.values()))
+    layer = dict(header, buildings=list(pieces.values()))
+    require(len(encoded(layer)) == used <= budget, "Invalid facade packet accounting")
+    return layer
 
 
 def build(root, revision, out, corridor, budget=LIMIT, with_base=False):
@@ -170,21 +232,27 @@ def build(root, revision, out, corridor, budget=LIMIT, with_base=False):
         selected = []
         if any(r["source"] == "mapillary" for r in rows):
             layer = measured_layer(tiles[key], rows, walls, asset(tile["facadeLods"]["near"]),
-                                   asset(tile["assets"]["buildings"]), budget)
+                                   asset(tile["assets"]["buildings"]), budget, far=asset(tile["facadeLods"]["far"]))
             if layer:
                 data = encoded(layer)
                 sha = digest(data)
                 (dest/(sha+".json.gz")).write_bytes(gzip.compress(data, mtime=0))
                 selected = [r for r in rows if r.get("selected")]
                 descriptors.append(dict(id=key, sha256=sha, bytes=len(data), walls=len(selected),
+                                        near=sum(r["lod"] == "near" for r in selected),
                                         buildings=len(layer["buildings"]), higher=sum(r["confidence"] == "higher"
                                                                                    for r in selected)))
         targets = [r for r in rows if r["source"] == "procedural"]
         summaries.append(dict(id=key, total=len(walls), visible=len(rows), measured=sum(
             r["source"] == "mapillary" for r in rows), delivered=len(selected), targets=len(targets),
+            near=sum(r["lod"] == "near" for r in selected),
+            far=sum(r["lod"] == "far" for r in selected),
+            budget=sum(r.get("hold") == "budget" for r in rows),
+            shell=sum(r.get("hold") == "shell" for r in rows),
             priority=sum(r["score"] for r in targets[:8])))
         atomic(out/"visibility"/(key+".json"), seal(dict(sector=key, revisionSource=revision, rows=rows)))
-    totals = {field: sum(r[field] for r in summaries) for field in ("total", "visible", "measured", "delivered", "targets")}
+    totals = {field: sum(r[field] for r in summaries) for field in (
+        "total", "visible", "measured", "delivered", "targets", "near", "far", "budget", "shell")}
     ordered = [r["id"] for r in sorted(summaries, key=lambda row: (-row["priority"], row["id"])) if r["targets"]]
     batches = [ordered[i:i+8] for i in range(0, len(ordered), 8)]
     if len(batches) >= 2 and len(batches[-1]) == 1:
@@ -212,7 +280,7 @@ def build(root, revision, out, corridor, budget=LIMIT, with_base=False):
                 folder.mkdir(exist_ok=True)
                 name = entry["sha256"]+".json.gz"
                 shutil.copyfile(dest/name, folder/name)
-        index = dict(kind="regional-street-facades", schemaVersion=1, visualOnly=True, integration=revision,
+        index = dict(kind="regional-street-facades", schemaVersion=2, visualOnly=True, integration=revision,
                      catalog=target["revision"], attribution=ATTRIBUTION, tiles=entries)
         atomic(folder/"index.json", index)
         atomic(folder/"pin.json", dict(sha256=digest(encoded(index)), bytes=len(encoded(index))))
