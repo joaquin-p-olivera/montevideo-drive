@@ -48,7 +48,7 @@ jobs:
       - name: Verify, encode and assemble the offline gallery
         run: |
           python tools/babylon/volume_compare.py ../samples
-          cp ../docs/buceo/rivera-trial/volume/index.html ../samples/review/
+          CHROMIUM="$(command -v google-chrome)" python tools/babylon/volume_pack.py ../samples/review
           git rev-parse HEAD > ../samples/review/revision.txt
       - uses: actions/upload-artifact@v4
         with:
