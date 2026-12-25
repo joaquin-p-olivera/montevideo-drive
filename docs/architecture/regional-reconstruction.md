@@ -903,3 +903,75 @@ other layers, driver allocations and temporary construction buffers.
 Compare the two extracted `regional-street-facades` directories with
 `node web/tools/compare-street-lods.mjs BASELINE CANDIDATE` to verify
 that all original geometry remains identical.
+
+### Stage 11.15 — Street fronts without measured appearance
+
+The street export now includes a separate set of estimated walls. Use the
+same recovered survey and integration as in stage 11.13. No new photo
+request or manual placement step is required. Open
+[the street corridor](https://joaquin-p-olivera.github.io/montevideo-drive/corredor.html?regional=streets)
+after deployment. The 16-sector sample contains 298 measured and 2,169
+estimated wall segments. Reviewed buildings still take precedence at load
+time. The base game and the collision mesh are unchanged.
+
+The generation process uses municipal footprints and heights, the regional
+neighborhood treatment, existing openings and the building's inferred
+material and color. The 11 typologies control details such as transoms,
+grilles, shutters and balcony treatments. A mixed owner keeps its measured
+walls and cannot receive a second inferred shop. All estimates retain
+`source=procedural` in the visibility ledger. They remain eligible for
+photography. A subsequent survey that supplies measured appearance moves
+the wall out of the estimate set on the next export.
+
+#### Packet contract
+
+- `streets/index.json` keeps `tiles` for the measured packets and adds an
+  optional `estimates` list with independent hashes and byte counts. A
+  reader that only understands the former can still load the measured set.
+- Each estimate packet pins the owner tile, origin, base mesh and measured
+  packet digest, or a null digest when no measured packet exists. For mixed
+  buildings the shell patch includes both sets of cuts. Install it only
+  after verifying the complete supplement. A missing or corrupt supplement
+  leaves the measured geometry or original building in place.
+- Each packet has a 384 KiB uncompressed ceiling. The stream charges the
+  sum of both packets against the existing 32 MiB budget after allocating
+  the base layers. The limit on packet bytes does not bound the memory of
+  generated geometry. Flat panes and close fittings share cut masonry and
+  use the existing 30/38 m distance thresholds and six material batches.
+- Where the backing changes direction at a mesh seam, a single vertical
+  fold can be fitted. Require 99% coverage, no overlapping backing beyond
+  the existing area tolerance, a maximum residual of 4 mm and offsets
+  within 25 mm. Split strips at the seam in both levels. An unverified
+  backing or exhausted packet budget leaves the original geometry intact
+  and records an `estimateHold` reason.
+
+#### Reproduction
+
+Run the [350-sector replay](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51858732578)
+with the same inputs for a fresh export. Inspect `report.json` under
+`estimates` for typology, fitting, repair and deferral counts. The
+`totals.targets` field still measures the remaining photographic work.
+Per-wall provenance and fit diagnostics are in `visibility/<sector>.json`.
+The browser checks compare decoded plans and shared owners against the
+report. The route test records measured and estimated building IDs
+separately. A building with both types appears in both lists.
+
+To compare measured geometry across generations, extract the two
+`regional-street-facades` artifacts and run
+`node web/tools/compare-street-lods.mjs BASELINE CANDIDATE`. This comparison
+reads only the measured packets. The supplemental plans have separate
+coverage and transition checks in `web/tools/test-regional-streets.mjs`.
+
+#### Matched game views
+
+| Measured packets only | Measured and estimated packets |
+| --- | --- |
+| ![Previous street view](regional-estimates-before.jpg) | ![Estimated fronts in the same street view](regional-estimates-after.jpg) |
+
+Both captures use the same S17 camera 850 metres into the outbound route
+in Chromium 156 with SwiftShader at 912 × 513. They compare the two
+delivery modes, without establishing real-world architectural accuracy.
+Municipal data comes from Intendencia de Montevideo, base map data from
+[OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+and measured appearance from
+[Mapillary contributors](https://creativecommons.org/licenses/by-sa/4.0/).
