@@ -10,6 +10,7 @@ export function glslChunk(chunk) {
       .replace(/var (\w+): texture_2d<f32>;/g, 'uniform sampler2D $1;')
       .replace(/(attribute|varying) (\w+): (\w+);/g, '$1 $3 $2;')
       .replace(/(?:let|var) (\w+):\s*(\w+)\s*=/g, '$2 $1=')
+      .replace(/\batan2\(/g, 'atan(')
       .replace(/\bvec([234])f\b/g, 'vec$1')
       .replace(/\bf32\b/g, 'float')
       .replace(/\bi32\b/g, 'int')

@@ -1,0 +1,141 @@
+import { RawTexture, Texture } from '@babylonjs/core';
+import { CityMaterial } from './city-material.js';
+
+// Survey space is east/north. The renderer uses east/south with the origin
+// at (116, 188). Keep both probe centres over the carriageway.
+const sites = [
+  [10, -5],
+  [33, -20],
+];
+const width = 256;
+const rows = 64;
+
+// Two cylindrical, low-frequency probes. March the surveyed height field
+// once at load time. Transparent texels leave the current HDR sky intact.
+// The existing near-field shader still handles moving vehicles.
+export function probeAtlas({ w, h, cell, nx, ny }, data, centres = sites) {
+  const bytes = new Uint8Array(width * rows * 4 * centres.length);
+  for (const [index, [x, z]] of centres.entries()) {
+    const cx = (x - 116 + w / 2) / cell;
+    const cy = (z - 188 + h / 2) / cell;
+    const floor = data[4 * (Math.floor(cy) * nx + Math.floor(cx)) + 1] + 2.1;
+    for (let i = 0; i < width; i++) {
+      const angle = 2 * Math.PI * ((i + 0.5) / width - 0.5);
+      const dx = Math.cos(angle) / cell,
+        dz = Math.sin(angle) / cell;
+      for (let j = 0; j < rows; j++) {
+        const slope = (2 * (j + 0.5)) / rows - 1;
+        const out = 4 * ((index * rows + j) * width + i);
+        for (let t = 2; t <= 86; t += 1.45) {
+          const a = Math.floor(cx + dx * t),
+            b = Math.floor(cy + dz * t);
+          if (a < 0 || a >= nx || b < 0 || b >= ny) break;
+          const k = 4 * (b * nx + a);
+          const y = floor + slope * t;
+          const above = y - data[k + 1];
+          if (above <= 0) bytes.set([33, 32, 30, 255], out);
+          else if (y < data[k]) {
+            const hi = data[k + 3],
+              lo = data[k + 2];
+            const band = above % 3.1;
+            const gain = band < 0.55 || band > 2.64 ? 0.85 : 0.36;
+            if (hi >= 128) {
+              bytes[out] = 16 + Math.round((lo >> 4) ** 2 * gain);
+              bytes[out + 1] = 20 + Math.round((lo & 15) ** 2 * gain);
+              bytes[out + 2] = 26 + Math.round((hi & 15) ** 2 * gain);
+            } else {
+              bytes[out] = Math.round(179 * gain);
+              bytes[out + 1] = Math.round(186 * gain);
+              bytes[out + 2] = Math.round(192 * gain);
+            }
+            bytes[out + 3] = 255;
+          } else if (data[k + 3] < 128 && y < data[k + 3] && y > data[k + 2]) {
+            bytes.set([18, 38, 15, 255], out);
+          } else continue;
+          break;
+        }
+      }
+    }
+  }
+  return bytes;
+}
+
+const receivers = new Set([
+  'window',
+  'residential-pane',
+  'shop-glass',
+  'GT paint',
+  'GT glass',
+  'GT roof',
+  'npc-glass',
+  'car-glass',
+  'car-paint',
+  'npc-paint',
+]);
+export function installProbes(scene, ground, columns) {
+  const map = RawTexture.CreateRGBATexture(
+    probeAtlas(ground, columns),
+    width,
+    rows * sites.length,
+    scene,
+    false,
+    false,
+    Texture.BILINEAR_SAMPLINGMODE
+  );
+  map.name = 'Rivera street probes';
+  map.wrapU = Texture.WRAP_ADDRESSMODE;
+  map.wrapV = Texture.CLAMP_ADDRESSMODE;
+  map.gammaSpace = false;
+  for (const mat of scene.materials) if (receivers.has(mat.name)) new LocalReflection(mat, map);
+}
+
+class LocalReflection extends CityMaterial {
+  constructor(mat, map) {
+    super(mat, 'Local street radiance', 196, {}, true, true);
+    this.map = map;
+  }
+  getClassName() {
+    return 'RiveraProbes';
+  }
+  getSamplers(list) {
+    list.push('riveraProbe');
+  }
+  getActiveTextures(list) {
+    list.push(this.map);
+  }
+  getUniforms() {
+    return { ubo: [{ name: 'probeLight', size: 1, type: 'float' }] };
+  }
+  bindForSubMesh(buffer, scene) {
+    buffer.setTexture('riveraProbe', this.map);
+    buffer.updateFloat('probeLight', scene.environmentIntensity);
+  }
+  chunks(stage) {
+    if (stage !== 'fragment') return null;
+    const paint = /paint|roof/i.test(this._material.name);
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: 'var riveraProbeSampler: sampler; var riveraProbe: texture_2d<f32>;',
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+#ifdef REFLECTION
+{
+  let offsetXZ: vec2f = fragmentInputs.vPositionW.xz-vec2f(10.,-5.);
+  let along: f32 = clamp(dot(offsetXZ,vec2f(23.,-15.))/754.,0.,1.);
+  let rangeXZ: f32 = length(offsetXZ-vec2f(23.,-15.)*along);
+  let strength: f32 = (1.-smoothstep(22.,47.,rangeXZ))*(1.-smoothstep(8.,26.,fragmentInputs.vPositionW.y));
+  if(strength>0.){
+    let reflectedRay: vec3f = reflect(-viewDirectionW,normalW);
+    let latitude: f32 = clamp(.25+.25*reflectedRay.y/max(.01,length(reflectedRay.xz)),.005,.495);
+    let texel: vec2f = vec2f(.5+atan2(reflectedRay.z,reflectedRay.x+.000001)*.15915494,latitude);
+    let firstProbe: vec4f = textureSampleLevel(riveraProbe,riveraProbeSampler,texel,0.);
+    let nextProbe: vec4f = textureSampleLevel(riveraProbe,riveraProbeSampler,texel+vec2f(0.,.5),0.);
+    let reflectedField: vec4f = mix(firstProbe,nextProbe,along);
+    let grazing: f32 = 1.-clamp(abs(dot(normalW,viewDirectionW)),0.,1.);
+    let probeGain: f32 = uniforms.probeLight*(.24+.58*pow(grazing,4.));
+    let influence: f32 = strength*${paint ? '.26' : '.50'};
+    finalRadianceScaled = finalRadianceScaled*(1.-influence*reflectedField.a)+influence*reflectedField.rgb*probeGain;
+  }
+}
+#endif`,
+    };
+  }
+}
