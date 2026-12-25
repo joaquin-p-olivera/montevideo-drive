@@ -25,6 +25,7 @@ export function streetLight(scene, pilot) {
     traffic: field(scene, bytes, side, side),
     ground,
     filter: pilot.streetStudy,
+    glass: pilot.film?.glass,
     left: 0,
     top: 0,
     updates: 0,
@@ -189,7 +190,7 @@ class StreetLight extends CityMaterial {
                 bounce = vec3f(.04) + .87*tint*tint;
                 if (band > 0.) {
                   let seam: f32 = abs(fract(lift/(2.+.25*band))-.5);
-                  let glazing: f32 = (1.-smoothstep(.20,.39,seam))*(1.-smoothstep(16.,40.,distanceM));
+                  let glazing: f32 = (1.-smoothstep(.20,.39,seam))*(1.-smoothstep(${this.local?.glass ? '9.,28.' : '16.,40.'},distanceM));
                   bounce = mix(bounce,vec3f(.056,.097,.14),.58*glazing);
                 }
               }
@@ -210,8 +211,20 @@ class StreetLight extends CityMaterial {
               let fade: f32 = (1.-smoothstep(24.,52.,streetRange))*(1.-smoothstep(23.,42.,distanceM));
               // Preserve sky and paint at grazing angles. Dark glazing
               // reflects more of the opposite street than painted metal.
+              ${
+                this.local?.glass
+                  ? `
+              // Low-pass the vertical window bands as their projected
+              // spacing shrinks. Use Schlick's grazing term for facing panes.
+              let glazingWeight: f32 =smoothstep(.65,.9,origin.w);
+              let gain: f32 =mix(.15,.285,glazingWeight)+.49*pow(fresnel,5.);
+              let reflectionWeight: f32 =fade*origin.w*(.97-.59*pow(fresnel,4.));
+              `
+                  : `
               let gain: f32 = .19 + .53*fresnel*fresnel;
               let reflectionWeight: f32 =fade*origin.w*(.92-.47*fresnel*fresnel);
+              `
+              }
               ${
                 this.local?.filter
                   ? `
@@ -224,7 +237,7 @@ class StreetLight extends CityMaterial {
               let feather: f32 =smoothstep(0.,.64+.061*distanceM,clearance);
               // Above the local horizon, hand off to the filtered HDR
               // sky early. A coarse roof cell would cover half a windshield.
-              let confidence: f32 =feather*(1.-smoothstep(.08,.56,dir.y))*.78;
+              let confidence: f32 =feather*(1.-smoothstep(.08,.56,dir.y))*${this.local?.glass ? '.92' : '.78'};
               finalRadianceScaled=mix(finalRadianceScaled,bounce*origin.z*gain,reflectionWeight*confidence);
               `
                   : 'finalRadianceScaled = mix(finalRadianceScaled,bounce*origin.z*gain,reflectionWeight);'

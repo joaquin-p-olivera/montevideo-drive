@@ -100,7 +100,7 @@ function roadScan(texture, image, linear, district) {
   return upload(texture, ctx, 1, linear);
 }
 
-async function roads(texture, district, high) {
+async function roads(texture, district, high, pooled) {
   const [asphalt, relief, roughness, cracks] = await Promise.all(
     ['asphalt_02_diff_1k.jpg', 'asphalt_02_nor_1k.jpg', 'asphalt_02_rough_1k.jpg', 'fractures.png'].map(
       (name) => scan(high ? filmTexture('./textures/' + name).slice('./textures/'.length) : name)
@@ -109,7 +109,8 @@ async function roads(texture, district, high) {
   const { wet, dry, paint } = pavementField(
     fieldSize,
     pixels(repair(roughness), fieldSize, 4).data,
-    pixels(cracks, fieldSize).data
+    pixels(cracks, fieldSize).data,
+    pooled
   );
   const road_concrete = texture('./textures/gravel_concrete_diff_1k.jpg');
   const road = roadScan(texture, asphalt, false, district);
@@ -234,7 +235,15 @@ function coastalPaving(texture, source, path) {
   return upload(texture, color, 1, false);
 }
 
-export async function finishGround(mat, kind, texture, block = false, district = false, high = false) {
+export async function finishGround(
+  mat,
+  kind,
+  texture,
+  block = false,
+  district = false,
+  high = false,
+  pooled = false
+) {
   if (kind === 'promenade' || kind === 'beach-path') {
     const source = await scan('gravel_concrete_diff_1k.jpg');
     mat.albedoTexture = coastalPaving(texture, source, kind === 'beach-path');
@@ -263,7 +272,7 @@ export async function finishGround(mat, kind, texture, block = false, district =
     mat.useAmbientOcclusionFromMetallicTextureRed = true;
     mat.roughness = 0.82;
   } else {
-    if (!sets.has(texture)) sets.set(texture, roads(texture, district, high));
+    if (!sets.has(texture)) sets.set(texture, roads(texture, district, high, pooled));
     const maps = await sets.get(texture);
     mat.albedoTexture = maps[kind];
     if (kind === 'mark') {

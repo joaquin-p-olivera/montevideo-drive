@@ -238,7 +238,15 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     if (integral) {
       finishFacade(mat, g.kind, texture, g.map);
-      await finishGround(mat, g.kind, texture, pilot.riveraBlock, pilot.districtStudy, pilot.film?.materials);
+      await finishGround(
+        mat,
+        g.kind,
+        texture,
+        pilot.riveraBlock,
+        pilot.districtStudy,
+        pilot.film?.materials,
+        pilot.film?.glass
+      );
       if (g.kind === 'road-signs' || g.kind === 'stop-plates') new SignBack(mat);
       if ((g.kind === 'ground' || g.kind === 'roof') && pilot.cover) {
         const field = texture(pilot.cover);

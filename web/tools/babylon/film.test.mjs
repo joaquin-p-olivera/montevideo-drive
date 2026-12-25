@@ -83,3 +83,21 @@ test('The shadow camera stays on its light-space texel grid across world metre b
     }
   }
 });
+
+import { pavementField } from '../../src/babylon/rain-field.js';
+test('Only shallow water loses mirror response, leaving paint and dry texels intact', () => {
+  const input = [64, new Uint8Array(64 * 64 * 4).fill(196), new Uint8Array(64 * 64 * 4)];
+  const base = pavementField(...input);
+  const pooled = pavementField(...input, true);
+  assert.deepEqual(pooled.dry, base.dry);
+  assert.deepEqual(pooled.paint, base.paint);
+  let full = 0,
+    matte = 0;
+  for (let i = 0; i < base.wet.length; i += 4) {
+    assert.ok(pooled.wet[i + 1] >= base.wet[i + 1]);
+    assert.ok(pooled.wet[i + 2] <= base.wet[i + 2]);
+    if (pooled.wet[i + 2] === 60) full++;
+    if (pooled.wet[i + 1] > 165) matte++;
+  }
+  assert.ok(full && matte);
+});
