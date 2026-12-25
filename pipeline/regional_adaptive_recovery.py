@@ -92,7 +92,7 @@ def supplement(images, positions, visible, earliest, chosen, limit, priority=fro
         chosen.update(best)
 
 
-def assess(wall, samples):
+def assess(wall, samples, *, retain_rejected=False):
     """Choose by date and clean sample support before testing color exactly once."""
     measured = {s["id"]: s for s in samples}
     if len(measured) < 3:
@@ -120,7 +120,7 @@ def assess(wall, samples):
                      "chroma": list(map(float, s["chroma"])),
                      "rel": float(s["rel"]), "samples": int(s["samples"]), "brick": float(s["brick"])})
     reason = verdict(wall, rows)
-    return reason, rows if reason == "confirmed" else None
+    return reason, rows if reason == "confirmed" or retain_rejected else None
 
 
 def receipt(wall, samples):

@@ -693,3 +693,138 @@ counts by reason. Teal marks 1–49 candidates, orange 50–99 and dark red
 100 or more. The 262 mapped sectors contain 20,571 candidate walls,
 including 60 pending checks. The 87 sectors still under search are omitted.
 The map is the `complementary.geojson` output of the adaptive replay.
+
+### Stage 11.13 — Recover deferred views under a shared budget
+
+In **Regional road campaign**, use `pilot_sector=recovery` and a
+`seed_run` with **both** the completed adaptive street survey and its
+resulting plan. The prior survey revision must match the plan's history.
+For a failed attempt, keep the seed and set `resume_run` to the failed
+run. Checkpoints bind the exact wall queue, allocation and original
+selection ledger. For a new pass use the last successful recovery as the
+seed and leave resume empty. The original fixed-cap `survey` mode is
+still available.
+
+```sh
+gh workflow run regional-road-campaign.yml \
+  -f world_run=51648700223 \
+  -f pilot_revision=6f180871b4dcbfae62fb71e6b581404e792f6b8beb17628a044201b33cefbcca \
+  -f pilot_sector=recovery -f seed_run=51826599563 -f photo_limit=4
+```
+
+Here `photo_limit` is the campaign mean. Reserve two photos per sector,
+or three for sectors with pending independent checks if the mean permits.
+Distribute remaining slots by decreasing marginal demand. The score is
+`(1 + deferred pairs by wall + 2 × pending checks) / (slots − 1)²`.
+Break ties by sector ID. The ceiling per sector is twice the mean or 16,
+whichever is smaller. Empty opportunities can leave slots unused.
+
+The survey recovers **wall IDs**, then finds fresh visible pairs. A
+previously deferred wall carries twice the gain of another pending wall.
+Previously selected camera IDs remain excluded. When revisiting unresolved
+leaves, search the parent area again for up to 15 additional metadata pages
+if it contains deferred targets. Deduplicate against the leaf search. A
+partial search preserves previously deferred walls that were outside the
+new inventory.
+
+#### Matched color evidence
+
+For prior limited observations, compare the original estimator with the
+existing adaptive photographic estimator. The latter uses bounded
+Gray Edge correction, exposure relative to neighboring buildings, shadow
+and edge rejection, and building occlusion. The integration lacks measured
+street prop heights, so this pass omits volumetric prop masks. New walls
+still use the original estimator.
+
+The baseline chooses the triple by date and sample support. The comparison
+must use those same image IDs, capture dates and relative camera positions.
+A correction can confirm a failed chroma range or color spread check only
+if the corrected triple passes the full original verdict. A missing view
+cannot be replaced with a different camera. Store both derived receipts
+and replay their decisions. Keep existing successful checks, tint,
+confidence and geometry. Never store a frame or camera credential.
+
+#### Complementary sources
+
+An independent job scans the **input** survey's complementary queue.
+It queries Wikimedia Commons and Panoramax metadata for each sector with
+a 45 m margin and one page of up to 50 results per provider. The
+`regional-street-sources` artifact contains a resumable catalog,
+deduplicated summary by provider, review CSV and sector screen.
+Retry missing or unavailable providers with the same catalog. A capped
+page is a lower bound. Unavailable results are inconclusive.
+
+Use `screen.geojson` to locate review candidates and `screen.json` to
+find the provider IDs. A known license label and direction tag on one
+record make it a candidate for rights and camera review. A direction
+tag does not establish a usable pose, wall visibility or calibration.
+The automated stage imports no imagery or third-party appearance estimates.
+See the [source review rules](regional-photo-sources.md) before reuse.
+Rebuild the screen locally from the extracted input survey and catalog.
+
+```sh
+python pipeline/regional_playable_sources.py --seed data/seed --out data/sources --verify-commons
+```
+
+The optional `--verify-commons` step requests fresh metadata in groups of
+up to 50 distinct page IDs. It rechecks JPEG format and license label,
+requires a true-north bearing, positive 35 mm equivalent focal length and
+GPS coordinates near the sector, and projects the center ray over 45 m.
+A ray intersecting the sector earns a calibration review, even if it starts
+inside the square. This is a coarse sector filter. It cannot establish a
+specific wall match, image date suitability or unobstructed visibility.
+
+[Explore the input sector screen](street-source-screen.geojson) and
+[inspect shortlisted page IDs](street-source-screen.json). The 262 input
+sectors returned 2,515 distinct Commons JPEG references across 186 sectors.
+Thirty Commons pages reached the result cap. Of 216 references with both
+metadata hints, 124 passed the extra screen in at least one of 44 sectors.
+Two Panoramax probes required a further retry after the automated run.
+All 262 eventually responded with zero matching points. This snapshot
+stores derived flags, identifiers and license hints only.
+
+| Map color | Sector status | Count |
+| --- | --- | ---: |
+| Green | Check calibration and rights | 44 |
+| Orange | Check direction, pose or rights | 20 |
+| Blue | Labeled references without a heading tag | 110 |
+| Amber | Only unrecognized license labels | 12 |
+| Gray | No catalog matches | 76 |
+
+#### First recovery results
+
+[The first recovery](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51839349591)
+completed 44 batches and 349 targeted sectors without failures. Replay
+this campaign with the same integration, `pilot_sector=all`,
+`photo_limit=0` and `seed_run=recovered`. Locally, pass
+`pipeline/reference/street-recovery.json.gz` to `--survey`. This sealed
+archive stores image IDs and derived evidence from Mapillary contributors
+under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+Use the archive procedure above to recreate it from the extracted survey.
+
+| Metric | #349 | First recovery |
+| --- | ---: | ---: |
+| Images analyzed this pass | 1,257 | 1,233 |
+| New measurements this pass | 171 | 177 |
+| Unresolved inventory frontiers | 87 | 22 |
+| Delivered walls | 10,548 | 10,725 |
+| Buildings in packets | 6,128 | 6,219 |
+| Sectors with packets | 313 | 316 |
+| Unmeasured visible walls | 37,278 | 37,101 |
+| Peak uncompressed packet size, bytes | 335,689 | 335,689 |
+
+The allocation ranged from 2 to 7 images per sector and used 1,233 of
+1,396 available slots. Of 11,786 previously deferred walls, 159 were
+measured, 9,898 were deferred again, 627 lacked a new pair and 1,102
+lacked enough consistent samples. The other 18 additions came from
+outside that queue. Ten additions had higher confidence and 167 were
+limited. All 10,548 older wall records matched in the game decoder.
+The public sample gained two records and now includes 298 walls.
+
+Of 303 limited observations, 40 had a qualifying baseline triple.
+Seven of these lacked enough normalized samples. Normalization produced
+zero extra confirmations. The sole baseline confirmation in `x-12_y3`
+failed the normalized tint check. It remains a baseline receipt with
+limited confidence. Treat this disagreement as a review case. The
+per-pass counts compare different targets and photos, so they do not
+establish an accuracy gain.

@@ -62,6 +62,7 @@ class FollowUp:
     """Share one photo budget between new pairs and independent color triples."""
 
     def __init__(self, history, key):
+        self.deferred = None
         self.walls = pending(history, key)
         self.windows = history.get("frontiers", {}).get(key)
         self.trace = diagnostics.Trace()
@@ -71,6 +72,14 @@ class FollowUp:
         from regional_revisit_views import select
 
         images, search = inventory(bounds, token, POLICY["pages"], POLICY["depth"], self.windows)
+        # A previous pair may lie outside the unresolved leaves. Also revisit
+        # the parent area, without treating this partial pass as exhaustive.
+        if self.windows and self.deferred:
+            parent, info = inventory(bounds, token, 15, depth=1)
+            search["parentPages"] = info["pages"]
+            search["duplicates"] += info["duplicates"] + len(images.keys() & parent.keys())
+            images.update(parent)
+            search["uniqueImages"] = len(images)
         self.search = dict(search, partialScope=bool(self.windows))
         self.labels = labels
         self.checks = {k: self.walls[w] for k, w in labels.items() if w in self.walls}
@@ -82,14 +91,18 @@ class FollowUp:
             self.selected = {k for pair, hits in pairs.items() if set(pair) <= chosen for k in hits}
             return allocation
 
+        deferred = {k for k, wid in labels.items() if self.deferred and wid in self.deferred}
         keys, count = select(images, excluded, nearby, focus, obstacles, limit, checks=self.checks,
-                             prefer_support=True, trace=self.trace, preflight=inspect)
+                             prefer_support=True, trace=self.trace, preflight=inspect, deferred=deferred)
         return images, bool(search["unresolved"]), keys, count
+
+    def compare(self, k, wall, views):
+        return recovery.assess(wall, views)
 
     def assess(self, observations, selected, analyzed):
         self.receipts, self.reasons = {}, {}
         for k, wall in self.checks.items():
-            reason, receipt = recovery.assess(wall, observations.pop(k, []))
+            reason, receipt = self.compare(k, wall, observations.pop(k, []))
             if reason == "insufficientSamples":
                 reason = self.trace.shortfall(k, wall, selected, analyzed)
             if receipt:
@@ -138,7 +151,7 @@ def review(records, tiles):
     counts, decisions, zones = Counter(), Counter(), []
     for key, stats in sorted(records.items()):
         search = stats["search"]
-        counts.update(pages=search["pages"], subdivisions=search["subdivisions"],
+        counts.update(pages=search["pages"]+search.get("parentPages", 0), subdivisions=search["subdivisions"],
                       truncated=int(stats["truncated"]), checks=len(stats["checks"]))
         gaps_by_reason = defaultdict(list)
         for wid, reason in stats["reasons"].items():

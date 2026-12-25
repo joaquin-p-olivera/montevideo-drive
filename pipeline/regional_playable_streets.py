@@ -14,6 +14,7 @@ import shapely as geo
 from shapely.geometry import shape
 
 import regional_playable_adaptive as adaptive
+import regional_playable_recovery as recovery
 from regional_campaign import atomic, seal
 from regional_playable import binary, clip, extract
 from regional_pbr_glb import ROUGHNESS
@@ -355,6 +356,9 @@ def build(root, revision, out, corridor, budget=LIMIT, with_base=False, survey=N
     if evidence and "policy" in evidence["job"]:
         frontiers = {k: v["search"]["frontier"] for k, v in follow_ups.items() if v["search"]["unresolved"]}
         provenance["surveyHistory"].update(checks=checks, frontiers=frontiers)
+        if "allocation" in evidence["job"]:
+            require(recovery.summary(follow_ups, evidence["allocation"]) == evidence["totals"]["recovery"],
+                    "Different recovery totals")
         review = adaptive.review(follow_ups, tiles)
         require(all(evidence["totals"][k] == v for k, v in review["totals"].items()),
                 "Different adaptive survey totals")
