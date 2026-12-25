@@ -127,6 +127,7 @@ export async function buceo(canvas, settings) {
     view,
     density,
     // Expose only camera coordinates for the deterministic street review.
+    commuterCamera: pilot.wardrobe?.civilian?.camera,
     portraitCameras() {
       return ['commuter', 'resident'].flatMap((name) => {
         const m = pilot.scene?.getMeshByName('Buceo ' + name);

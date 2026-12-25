@@ -71,7 +71,15 @@ export async function loadCivilian(scene, url = './models/buceo/rocketbox/civili
       triangles: assets.meshes.reduce((n, m) => n + m.getTotalIndices() / 3, 0),
     };
   }
-  return { mesh: anchor, pose, animate, rig, assets, stats };
+  return {
+    mesh: anchor,
+    pose,
+    animate,
+    rig,
+    assets,
+    stats,
+    camera: (mode) => (anchor.isEnabled() ? commuterCamera(anchor, mode) : null),
+  };
 }
 
 // Keep motion tied to travel, including when GE stops a walker at a light.
@@ -100,5 +108,22 @@ export function locomotion(mesh, pose) {
     previous = time;
     x = mesh.position.x;
     z = mesh.position.z;
+  };
+}
+
+// Inspect a live actor without moving the player, changing the route or
+// saving a temporary camera location in the user's game.
+export function commuterCamera(mesh, mode) {
+  const { x, y, z } = mesh.position;
+  const scale = mesh.scaling.y;
+  const dx = Math.cos(mesh.rotation.y),
+    dz = -Math.sin(mesh.rotation.y);
+  const close = mode === 2;
+  const forward = close ? 1.24 : 2.2,
+    side = close ? 0 : 1.05;
+  return {
+    eye: [x + forward * dx + side * dz, y + (close ? 1.61 * scale : 1.3), z + forward * dz - side * dx],
+    aim: [x, y + (close ? 1.35 : 0.88) * scale, z],
+    fov: Math.PI / 3,
   };
 }

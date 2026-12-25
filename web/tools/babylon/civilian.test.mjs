@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { glbAccessors } from '../../src/babylon/asset-streams.js';
-import { locomotion, strideMetres } from '../../src/babylon/civilian.js';
+import { commuterCamera, locomotion, strideMetres } from '../../src/babylon/civilian.js';
 
 const file = readFileSync(new URL('../../public/models/buceo/rocketbox/civilian.glb', import.meta.url));
 const { read, json } = glbAccessors(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
@@ -75,4 +75,15 @@ test('Gait follows ground distance and actor scale, freezes with the clock and r
   assert.equal(sample[4], 1);
   step(0.55, false, true);
   assert.deepEqual(sample, ['walk', 0, 'wait', 0, 0]);
+});
+
+test('Inspection follows a scaled pedestrian at a right angle without touching the actor', () => {
+  const mesh = { position: { x: 5, y: 1, z: -3 }, rotation: { y: Math.PI / 2 }, scaling: { y: 1.1 } };
+  const original = structuredClone(mesh);
+  const wide = commuterCamera(mesh, 1),
+    close = commuterCamera(mesh, 2);
+  assert.deepEqual(close.aim, [5, 1 + 1.35 * 1.1, -3]);
+  assert.ok(Math.abs(close.eye[2] + 4.24) < 1e-6);
+  assert.ok(Math.abs(wide.eye[0] - 3.95) < 1e-6);
+  assert.deepEqual(mesh, original);
 });

@@ -102,8 +102,11 @@ export async function startGame(webgl = false, loadCivilian = null) {
       )
     );
   }
+  let inspection = 0;
   function present() {
-    engine.setPose(explore.pose());
+    const camera = inspection && sim.commuterCamera?.(inspection);
+    if (!camera) inspection = 0;
+    engine.setPose(camera || explore.pose());
     engine.draw();
   }
   function schedule() {
@@ -138,8 +141,11 @@ export async function startGame(webgl = false, loadCivilian = null) {
           ? 'Dron'
           : Math.round(Math.abs(p.speed) * 3.6) + ' km/h';
     el('camera').textContent = p.mode === 'drone' ? 'Volver · C' : 'Dron · C';
+    const review = sim.commuterCamera && p.mode === 'walk' && !nav.active;
     el('hint').textContent =
+      (inspection && (inspection === 1 ? 'J · Primer plano' : 'J · Volver')) ||
       p.message ||
+      (review && sim.commuterCamera(1) && 'J · Ver peatón   ·   F · Subir al auto') ||
       (p.edge
         ? 'Límite de Buceo'
         : nav.active
@@ -205,6 +211,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
   }
   function reset() {
     if (nav.active) return;
+    inspection = 0;
     sim.reset(session.level, session.population);
     nav.reset();
     hud();
@@ -225,6 +232,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
   function toggle(code) {
     if (nav.active) return;
     keys.clear();
+    inspection = 0;
     if (explore.toggle(code)) {
       if (code === 'KeyF') sound?.door(explore.state().mode === 'drive');
       sim.step(0, keys);
@@ -312,11 +320,18 @@ export async function startGame(webgl = false, loadCivilian = null) {
   };
   addEventListener('keydown', (e) => {
     if (!playing || menu.open || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code !== 'KeyJ' && e.code !== 'KeyV') inspection = 0;
     if (nav.key(e)) {
       keys.clear();
       return;
     }
     if (e.target.matches('input,select') || e.repeat) return;
+    if (e.code === 'KeyJ' && sim.commuterCamera && explore.state().mode === 'walk' && !nav.active) {
+      keys.clear();
+      inspection = (inspection + 1) % 3;
+      hud();
+      return;
+    }
     if (e.code === 'Escape' || e.code === 'KeyP') {
       e.preventDefault();
       pauseMenu();
