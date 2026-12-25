@@ -97,3 +97,15 @@ def mount(folder, revision, integration, tile, files, layers):
     require(not replacements, "Missing original layer")
     result.extend(dict(path=name, owner=tile["id"], offset=[0, 0, 0]) for name in names)
     return mounted, result
+
+
+def apply_map(folder, revision, integration, tile, files, layers):
+    index = verified(folder/"map.json", revision)
+    require(index["kind"] == "regional-near-map" and index["inspectionOnly"]
+            and index["integration"] == integration, "Wrong map base")
+    rows = {r["sector"]: r for r in index["results"]}
+    require(len(rows) == len(index["results"]), "Repeated map sector")
+    key = tile["id"]
+    if key not in rows or rows[key]["status"] != "applied":
+        return files, layers
+    return mount(folder/key, rows[key]["package"], integration, tile, files, layers)

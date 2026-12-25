@@ -37,7 +37,7 @@ on:
       seed_run:
         description: Regional street plan run. Leave empty to unpack the bundled campaign without new collection
       resume_run:
-        description: Prior campaign run or triangulated inspection run when pilot_revision is supplied
+        description: Prior campaign, single inspection, or regional reconstruction run for offline package verification
       sign_run:
         description: Optional street plan run with independent Mapillary sign detections
       world_run:
@@ -258,14 +258,21 @@ jobs:
           path: data/integration
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.resume_run != ''
+        if: github.event_name == 'workflow_dispatch' && inputs.resume_run != '' && !contains(inputs.pilot_sector, ',')
         with:
           run-id: ${{ inputs.resume_run }}
           name: regional-babylon-inspection
           path: data/evidence
           github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.resume_run != '' && contains(inputs.pilot_sector, ',')
+        with:
+          run-id: ${{ inputs.resume_run }}
+          name: regional-reconstruction-campaign
+          path: data/regional
+          github-token: ${{ github.token }}
       - name: Prepare the pinned CPU segmentation model
-        if: github.event_name == 'workflow_dispatch' && inputs.photo_limit != '0'
+        if: github.event_name == 'workflow_dispatch' && inputs.photo_limit != '0' && !(inputs.resume_run != '' && contains(inputs.pilot_sector, ','))
         run: |
           python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.8.0+cpu torchvision==0.23.0+cpu
           python -m pip install transformers==4.57.6 tokenizers==0.22.1
@@ -275,7 +282,7 @@ jobs:
             curl -fsSL --retry 3 "$base/$file" -o "data/model/$file"
           done
       - name: Load verified sectors in Babylon and compare calibrated street views
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && !(inputs.resume_run != '' && contains(inputs.pilot_sector, ','))
         env:
           SECTOR: ${{ inputs.pilot_sector }}
           REVISION: ${{ inputs.pilot_revision }}
@@ -285,7 +292,6 @@ jobs:
           export CHROMIUM_PATH
           CHROMIUM_PATH=$(command -v google-chrome)
           if [[ "$SECTOR" == *,* ]]; then
-            [[ ! -d data/evidence ]] || { echo "Supply fresh sectors without resume_run"; exit 1; }
             python pipeline/regional_reconstruction_campaign.py --root data/integration \
               --revision "$REVISION" --sectors "$SECTOR" --frames "$FRAMES" \
               --model data/model --out data/regional
@@ -313,15 +319,35 @@ jobs:
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.resume_run != ''
+        if: github.event_name == 'workflow_dispatch' && inputs.resume_run != '' && !contains(inputs.pilot_sector, ',')
         with:
           name: regional-reconstruction
           path: data/reconstruction/
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
-        if: always() && github.event_name == 'workflow_dispatch' && contains(inputs.pilot_sector, ',')
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.resume_run == '' && contains(inputs.pilot_sector, ',')
         with:
           name: regional-reconstruction-campaign
           path: data/regional/
           if-no-files-found: warn
+
+      - name: Reload accepted sector packages in Babylon and assemble the near map
+        if: github.event_name == 'workflow_dispatch' && contains(inputs.pilot_sector, ',')
+        env:
+          SECTOR: ${{ inputs.pilot_sector }}
+          REVISION: ${{ inputs.pilot_revision }}
+        run: |
+          export CHROMIUM_PATH
+          CHROMIUM_PATH=$(command -v google-chrome)
+          campaign=$(jq -er '.revision' data/regional/campaign.json)
+          python pipeline/regional_reconstruction_delivery.py --root data/integration \
+            --revision "$REVISION" --sectors "$SECTOR" --campaign data/regional \
+            --campaign-revision "$campaign" --out data/map
+          jq -r '"## Near detail map", .revision, (.summary|tostring), (.results[] | [.sector,.status] | @tsv)' data/map/map.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && contains(inputs.pilot_sector, ',')
+        with:
+          name: regional-near-map
+          path: data/map/
+          if-no-files-found: error

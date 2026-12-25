@@ -204,6 +204,12 @@ def run(args, *, token=None, segment=None, photos=None):
     require(0 <= args.frames <= 16, "Out of range camera budget")
     token = token or os.environ.pop("MAPILLARY_ACCESS_TOKEN", None)
     tile, shapes, crossings, files, layers = prepare(args.root, args.revision, args.sector)
+    overlay = getattr(args, "overlay", None)
+    overlay_revision = getattr(args, "overlay_revision", None)
+    require(bool(overlay) == bool(overlay_revision), "Supply both overlay and revision")
+    if overlay:
+        from regional_reconstruction_package import apply_map
+        files, layers = apply_map(overlay, overlay_revision, args.revision, tile, files, layers)
     terrain = survey.Terrain(args.root, [tile])
     args.out.mkdir(parents=True)
     with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
@@ -215,6 +221,8 @@ def run(args, *, token=None, segment=None, photos=None):
         report = dict(kind="regional-pilot", schemaVersion=1, inspectionOnly=True, integration=args.revision,
                       sector=args.sector, origin=tile["origin"], scene=scene, crossings=len(crossings),
                       obstacles=len(shapes["obstacles"]), cameraHeightM=survey.photos.CAM_H)
+        if overlay:
+            report["overlay"] = overlay_revision
         if args.frames:
             report.update(inspect_views(page, args, tile, terrain, crossings, token, segment, photos))
         else:
@@ -236,5 +244,7 @@ if __name__ == "__main__":
     parser.add_argument("--sector", required=True)
     parser.add_argument("--frames", type=int, default=0)
     parser.add_argument("--model", type=Path)
+    parser.add_argument("--overlay", type=Path)
+    parser.add_argument("--overlay-revision")
     parser.add_argument("--out", type=Path, required=True)
     run(parser.parse_args())

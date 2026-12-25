@@ -24,7 +24,7 @@ from regional_world import digest, encoded, read, require
 
 
 def validated(report, revision, tile, limit):
-    require(report["kind"] == "regional-pilot" and report["inspectionOnly"]
+    require(report["kind"] == "regional-pilot" and report["inspectionOnly"] and "overlay" not in report
             and seal({k: v for k, v in report.items() if k != "revision"}) == report
             and report["integration"] == revision and report["sector"] == tile["id"]
             and report["origin"] == tile["origin"] and report["modelRevision"] == vision.REVISION
