@@ -21,10 +21,10 @@ on:
       pilot_revision:
         description: Run a Babylon inspection instead of a road campaign with this integration revision
       pilot_sector:
-        description: Integration sector for the Babylon inspection
+        description: One sector for inspection or comma-separated sectors for a full reconstruction campaign
         default: x-21_y-7
       photo_limit:
-        description: Maximum live Mapillary images for marking checks (0 disables acquisition)
+        description: Image budget (per sector for a reconstruction campaign, 2-16)
         default: '0'
       photo_compare:
         type: boolean
@@ -226,7 +226,7 @@ jobs:
   pilot:
     if: github.event_name == 'pull_request' || inputs.pilot_revision != ''
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 150
     env:
       PYTHONPATH: pipeline
       OPENBLAS_NUM_THREADS: '1'
@@ -284,6 +284,14 @@ jobs:
         run: |
           export CHROMIUM_PATH
           CHROMIUM_PATH=$(command -v google-chrome)
+          if [[ "$SECTOR" == *,* ]]; then
+            [[ ! -d data/evidence ]] || { echo "Supply fresh sectors without resume_run"; exit 1; }
+            python pipeline/regional_reconstruction_campaign.py --root data/integration \
+              --revision "$REVISION" --sectors "$SECTOR" --frames "$FRAMES" \
+              --model data/model --out data/regional
+            jq -r '"## Regional reconstruction", (.results[] | [.sector,.status,.frames,.tracks,.stable,.accepted] | @tsv)' data/regional/campaign.json >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if [[ -d data/evidence ]]; then
             python pipeline/regional_reconstruction.py --evidence data/evidence/report.json \
               --root data/integration --revision "$REVISION" --sector "$SECTOR" --frames "$FRAMES" \
@@ -296,7 +304,7 @@ jobs:
             --model data/model --out data/review
           jq -r '"## Babylon inspection", .sector, (.scene|tostring), (.detections|tostring), (.frames[].comparison|tostring)' data/review/report.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.resume_run == ''
+        if: github.event_name == 'workflow_dispatch' && inputs.resume_run == '' && !contains(inputs.pilot_sector, ',')
         with:
           name: regional-babylon-inspection
           path: |
@@ -310,3 +318,10 @@ jobs:
           name: regional-reconstruction
           path: data/reconstruction/
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'workflow_dispatch' && contains(inputs.pilot_sector, ',')
+        with:
+          name: regional-reconstruction-campaign
+          path: data/regional/
+          if-no-files-found: warn
