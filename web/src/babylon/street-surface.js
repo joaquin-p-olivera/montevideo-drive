@@ -88,3 +88,20 @@ export const streetLight = `
  finalRadianceScaled*=1.-.27*sheltered;
  #endif
 `;
+
+// Interpolate irregular patches of different aggregate ages. Position
+// the lattice in metres so the modulation spans multiple UV repeats.
+export function pavementResponse(road) {
+  return `
+ let bedWorld: vec2f =fragmentInputs.vPositionW.xz;
+ let bedPoint: vec2f =vec2f(dot(bedWorld,vec2f(.825,-.565)),dot(bedWorld,vec2f(.565,.825)))*${road ? 'vec2f(.16,.29)' : 'vec2f(.47,.39)'};
+ let bedCell: vec2f =floor(bedPoint);
+ let bedMix: vec2f =smoothstep(vec2f(0.),vec2f(1.),fract(bedPoint));
+ let bedValues: vec4f =fract(52.982*fract(vec4f(dot(bedCell,vec2f(.06711,.00584)))+vec4f(0.,.06711,.00584,.07295)));
+ let bedAge: f32 =mix(mix(bedValues.x,bedValues.y,bedMix.x),mix(bedValues.z,bedValues.w,bedMix.x),bedMix.y);
+ let bedDry: f32 =smoothstep(.30,.68,metallicRoughness.g);
+ let bedTone: vec3f =mix(vec3f(.68,.71,.76),vec3f(1.19,1.13,1.05),bedAge);
+ surfaceAlbedo*=mix(vec3f(1.),bedTone,.58+.42*bedDry);
+ metallicRoughness.g=clamp(metallicRoughness.g+bedDry*.21*(bedAge-.5),.0,1.);
+ `;
+}

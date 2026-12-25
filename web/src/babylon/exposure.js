@@ -4,7 +4,7 @@ import { RawTexture, Texture, Constants } from '@babylonjs/core';
 import { contactField, stampContacts } from '../contact-field.mjs';
 import { stoneField } from './verdi-material.js';
 import { roadField } from '../road-field.mjs';
-import { kerbFinish, streetLight } from './street-surface.js';
+import { kerbFinish, streetLight, pavementResponse } from './street-surface.js';
 import { mineralRelief, facadePatina, masonryField, weatheredMasonry } from './street-masonry.js';
 import { wallKinds } from './wall-bounce.js';
 import { blockSurface, blockWear } from './block-surface.js';
@@ -130,6 +130,10 @@ class Exposure extends CityMaterial {
       `,
         }
       : {};
+    const paving = road || ['sidewalk', 'promenade'].includes(this._material.name);
+    // Register this hook even during construction, before field is assigned.
+    if (paving)
+      grain.CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS = this.field?.patina ? pavementResponse(road) : '';
     return {
       ...grain,
       CUSTOM_FRAGMENT_BEFORE_LIGHTS:
@@ -240,6 +244,7 @@ class Exposure extends CityMaterial {
  #ifdef REFLECTIVITY
  let asphaltFilm: f32 =surfaceMetallicOrReflectivityColorMap.a;
  grime*=asphaltFilm;
+ ${this.field?.patina ? 'grime*=1.-.46*deposit;' : ''}
  finalDiffuse*=vec3f(.936,.992,1.074);
  #endif
  `

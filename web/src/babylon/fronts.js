@@ -397,3 +397,51 @@ export function towerBands() {
   rect(shade, 0, 47, 512, 119);
   return canvas;
 }
+
+// The infill beside the shops ends at a constant Solano station. The
+// surveyed inner edge diverges by almost three metres towards the west.
+// Fit the outer courses of the render copy to the actual edge heights.
+export function fitRiveraWalk(pos) {
+  const rim = [],
+    rows = [];
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i);
+    if (x < -160 || x > -95 || y < 148 || y > 193) continue;
+    const [s, t] = solanoStation(x, y);
+    if (t < -73 || t > -16) continue;
+    if (Math.abs(s - 98.91 + 0.063 * t) < 0.09 && Math.abs(s - 100.2) > 0.005)
+      rim.push({ s, t, h: pos.getZ(i) });
+    const col = Math.round(((s - 93.9) * 13) / 6.3);
+    if (
+      col >= 4 &&
+      col <= 13 &&
+      Math.abs(s - 93.9 - (col * 6.3) / 13) < 0.001 &&
+      Math.abs(((t + 70) * 119) / 59.4 - Math.round(((t + 70) * 119) / 59.4)) < 0.001
+    )
+      rows.push({ i, s, t });
+  }
+  rim.sort((a, b) => a.t - b.t);
+  let fitted = 0;
+  for (const { i, s, t } of rows) {
+    if (t > -20) continue;
+    const k = rim.findIndex((p) => p.t >= t);
+    if (k < 1) continue;
+    const a = rim[k - 1],
+      b = rim[k];
+    if (b.t - a.t > 2.1) continue;
+    const u = (t - a.t) / (b.t - a.t);
+    const weight = (s - 95.4) / 4.8;
+    const shift = Math.max(0, a.s + u * (b.s - a.s) + 0.018 - 100.2) * weight;
+    if (shift <= 0) continue;
+    const h = pos.getZ(i);
+    pos.setXYZ(
+      i,
+      pos.getX(i) - 0.59271852 * shift,
+      pos.getY(i) + 0.80540968 * shift,
+      h + (a.h + u * (b.h - a.h) + 0.006 - h) * weight ** 3
+    );
+    fitted++;
+  }
+  return fitted;
+}
