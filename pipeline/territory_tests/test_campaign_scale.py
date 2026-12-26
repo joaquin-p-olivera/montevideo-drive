@@ -174,3 +174,41 @@ class OwnerRepair(unittest.TestCase):
                         dict(batches=[dict(failed, id="old", fingerprint="b"), dict(id="new", state="built")])]:
             with self.assertRaises(ValueError):
                 failed_packages(spec, dict(result, **changed), pending)
+
+
+class CertifiedExpansion(unittest.TestCase):
+    def test_400_sector_reference(self):
+        import json
+        from pathlib import Path
+        import zipfile
+
+        from regional_campaign_check import coverage
+        from regional_world import digest
+
+        with zipfile.ZipFile(Path(__file__).resolve().parents[1]/"reference/scale-400.zip") as z:
+            plan = json.loads(z.read("plan.json"))
+            receipt = json.loads(z.read("certificate.json"))
+            world = json.loads(z.read("world.json"))
+            verify_history(plan, receipt)
+            self.assertEqual(receipt["revision"], "1fe7ea260bcc9c83fc21ba730056ebc3ee79ff1d55dc72b68f65c887bde31e3f")
+            self.assertEqual(seal({k: v for k, v in world.items() if k != "revision"}), world)
+            self.assertEqual(world["revision"], receipt["worldRevision"])
+            progress_report = progress(plan, receipt)
+            self.assertEqual(json.loads(z.read("progress.json")),
+                             seal(dict(kind="regional-expansion-progress", schemaVersion=1,
+                                       certificate=receipt["revision"], **progress_report)))
+            self.assertEqual([r["total"] for r in progress_report["batches"]], [366, 378, 390, 400])
+            self.assertEqual(progress_report["camera"]["analyzed"], 353)
+            added = {sid for row in receipt["history"] for sid in row["added"]}
+            self.assertEqual(len(added), 46)
+            for name in ["plan.json", "index/index.json", *(f"index/{sid}.json" for sid in sorted(added))]:
+                self.assertEqual(digest(z.read(name)), receipt["files"][name])
+            held = {sid for event in plan["repairs"] for sid in event["deferred"]}
+            self.assertTrue(held.isdisjoint(added))
+            self.assertEqual(len(held), 11)
+            result = coverage(world, added)
+            self.assertEqual(result["sectors"], 400)
+            self.assertEqual(result["added"], dict(buildings=7031, props=11131,
+                                                    terrainTotal=765486, terrainKnown=765486))
+            self.assertEqual(result["total"]["buildings"], 55735)
+            self.assertEqual(result["total"]["props"], 90816)

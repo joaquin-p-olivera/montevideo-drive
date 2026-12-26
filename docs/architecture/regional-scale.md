@@ -46,3 +46,21 @@ When a fresh package fails in the urban, props or world stage, the automatic pla
 ## Independent verification
 
 Use **verify-checkpoint** with the resulting checkpoint run and certificate to restore all archived files on a clean runner without new photographs. For an absolute target, the compact `verified-campaign-report` also includes the restored world manifest, plan, observation history, front index, new sector indexes and reconstructed progress. Compare the world revision and plan against the certificate, the per-file hashes against its inventory and the progress revision against the campaign report. This audit omits meshes and processing caches. Keep the original checkpoint for expansion.
+
+## Certified pilot
+
+![Grid location, sector count and certified buildings for each of the four expansion batches](regional-scale.png)
+
+[The campaign](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51916432638) started from the 354-sector parent and certified 366, 378, 390 and 400 sectors. The 46 new cells cover 3.014656 km² of grid area. They include 7,031 buildings, 9,269 trees, 1,748 lamps, 62 palms, 50 bus stops and two bicycle racks. All 765,486 new terrain samples were present. The highest base-world route measurement across batches was 16,682,984 resident and reserved bytes against a 33,554,432-byte budget. The measurement excludes full game RAM and FPS.
+
+The municipal neighborhood polygons intersect the additions in Pocitos, Unión, Parque Batlle–Villa Dolores, Buceo, Mercado Modelo y Bolívar, Villa Española, Malvín, Jacinto Vera, Larrañaga and Malvín Norte. Some intersections are partial. The map shows grid cells, not neighborhood completion.
+
+The first two launches stopped before certification. The [first](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51912194298) exposed untraced prop conflicts. The [second](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51914190650) exposed a package failure in props generation. Its original stage log was unavailable. After improving diagnostics, the successful run used `area=auto-400-retry-51914190650`. The final history records five replans and eleven distinct deferred sectors. Other cells replaced them. No failed geometry was promoted.
+
+[The independent restore](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/51924739319) checked 2,245 files. The [offline reference](../../pipeline/reference/scale-400.zip) retains its certificate, plan, progress, summary, world manifest, overall front index and 46 new owner indexes. It omits the full observation history and mesh cache. These counts describe the certified checkpoint before quality-pass photography and supplemental visual layers. Source attribution follows [the regional handoff](regional-rivera.md#sources).
+
+- Checkpoint run `51916432638`
+- Certificate `1fe7ea260bcc9c83fc21ba730056ebc3ee79ff1d55dc72b68f65c887bde31e3f`
+- World revision `21a8d927ba147c793cc213adab80e41d10a28dffc18d3d8dfdd97b95d6bf8875`
+
+The first pass analyzed 353 distinct frames and measured 140 of 3,495 indexed fronts on the 46 added owners. Refreshing context also added a net 35 indexed fronts on 14 existing owners, with no loss of earlier measured tints. The complete checkpoint therefore contains 53,563 indexed fronts, up from 50,033. The independent comparison preserved all 12,557 previous observation records, including non-street walls that do not contribute to the indexed count.
