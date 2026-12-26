@@ -1,3 +1,6 @@
+import { walkSegment, outsideWindow } from './walk-distance.mjs';
+import { seedSidewalk, sidewalkStep } from './sidewalk-behavior.mjs';
+import { walkPhase } from './walk-cycle.mjs';
 import * as Geo from './geometry/index.js';
 // Pedestrians walking the sidewalks: low-poly instanced figures with swinging legs and arms.
 import { crossingPaths, SidewalkIndex, sidewalkSeconds, vehicleAhead } from './pedestrian-crossings.mjs';
@@ -66,11 +69,9 @@ function cumulative(pts) {
   return out;
 }
 
-function sample(path, s) {
+function sample(path, s, i) {
   const L = path.lengths,
     P = path.pts;
-  let i = 1;
-  while (i < L.length - 1 && L[i] < s) i++;
   const t = (s - L[i - 1]) / Math.max(L[i] - L[i - 1], 1e-6);
   const a = P[i - 1],
     b = P[i];
@@ -86,13 +87,14 @@ function sample(path, s) {
   };
 }
 
-function advanceWalker(p, dt, t, traffic, index) {
+function advanceWalker(p, dt, t, traffic, index, companion) {
   const path = p.path,
     len = path.lengths.at(-1);
   if (p.pause > 0) {
     p.pause -= dt;
     return false;
   }
+  if (p.pace && !path.dir && !sidewalkStep(p, len)) return false;
   const step = p.dir * p.speed;
   const next = p.s + step * dt;
   // Test the light only before entering. A late change never strands a
@@ -112,17 +114,30 @@ function advanceWalker(p, dt, t, traffic, index) {
     }
   }
   if (traffic) {
-    const q = sample(path, p.s);
+    const q = sample(path, p.s, walkSegment(p));
     const c = Math.cos(q.h),
       s = Math.sin(q.h);
     if (vehicleAhead(traffic, q.x - s * p.side, q.y + c * p.side, step * c, step * s, sidewalkSeconds, index))
+      return false;
+    if (
+      companion &&
+      vehicleAhead(
+        traffic,
+        q.x - s * companion.side,
+        q.y + c * companion.side,
+        step * c,
+        step * s,
+        sidewalkSeconds,
+        index
+      )
+    )
       return false;
   }
   p.s = next;
   if (p.s < 0 || p.s > len) {
     p.dir *= -1;
     p.s = Geo.scalar.clamp(p.s, 0, len);
-    if (Math.random() < 0.3) p.pause = 1 + Math.random() * 3;
+    if (!p.pace && Math.random() < 0.3) p.pause = 1 + Math.random() * 3;
   }
   return true;
 }
@@ -157,6 +172,8 @@ export class Pedestrians {
         side: (rnd() - 0.5) * 1.2,
         scale: 0.9 + rnd() * 0.2,
         phase: rnd() * 6.28,
+        travel: 0,
+        segment: 1,
         pause: 0,
       });
     }
@@ -172,6 +189,7 @@ export class Pedestrians {
         Object.assign(this.people[first + i], { path, dir: 1, s: i % 2 ? 0 : 5, side: 0, speed: 1.65 });
       });
     }
+    seedSidewalk(this.people);
     // torso + arms are separate so arms can swing; legs pivot at the hip
     const torso = torsoGeometry();
     const head = Geo.combine([
@@ -264,14 +282,34 @@ export class Pedestrians {
       this._frustum.setFromProjectionMatrix(this._clip);
     }
     const cam = camera.position;
+    const padding =
+      windowTest && Number.isFinite(visibleOnly.halfWidth)
+        ? visibleOnly.halfWidth + this._bounds.radius
+        : null;
     // Small pilot populations stay on the direct path.
     const index =
       this.people.length >= 32 && this.traffic?.cars.length >= 24
         ? this._sidewalk.rebuild(this.traffic.cars)
         : null;
+    let moving;
     this.people.forEach((p, id) => {
-      const moving = advanceWalker(p, dt, t, this.traffic, index);
-      const q = sample(p.path, p.s);
+      const before = p.s;
+      if (p.pair < 0 && this.people[id - 1]?.pair === -p.pair) {
+        // Share the leader's decision even when it was culled from the view.
+        const leader = this.people[id - 1];
+        p.s = leader.s;
+        p.dir = leader.dir;
+        p.pause = leader.pause;
+        p.restAt = leader.restAt;
+        p.speed = leader.speed;
+      } else {
+        const companion = p.pair > 0 && this.people[id + 1]?.pair === -p.pair ? this.people[id + 1] : null;
+        moving = advanceWalker(p, dt, t, this.traffic, index, companion);
+      }
+      p.travel += Math.abs(p.s - before);
+      const segment = walkSegment(p);
+      if (padding !== null && outsideWindow(p, segment, cam, padding)) return;
+      const q = sample(p.path, p.s, segment);
       const heading = q.h + (p.dir < 0 ? Math.PI : 0);
       const nx = -Math.sin(q.h),
         ny = Math.cos(q.h); // lateral offset keeps people from walking single file
@@ -297,7 +335,7 @@ export class Pedestrians {
       // skip animating people far from the camera (they still move)
       const far = this._p.distanceToSquared(cam) > 250 * 250;
       const walking = moving && !far;
-      const phaseT = t * p.speed * 5.2 + p.phase;
+      const phaseT = walkPhase(p);
       const stride = walking ? Math.sin(phaseT) : 0;
       const bob = walking ? 0.012 - 0.045 * stride * stride : 0;
       this._p.y += bob * p.scale;

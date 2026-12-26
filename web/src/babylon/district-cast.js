@@ -1,3 +1,4 @@
+import { walkPose } from '../walk-cycle.mjs';
 import { nearWalkers, pedestrianPalette } from './people.js';
 import { Mesh, PBRMaterial, VertexData, VertexBuffer } from '@babylonjs/core';
 import { channel } from './surface-data.js';
@@ -75,7 +76,7 @@ function walker(scene, cycle, material) {
   mesh.alwaysSelectAsActiveMesh = true;
   let last = -1,
     outfit = null;
-  return (people, i, id, time) => {
+  return (people, i, id) => {
     if (i === undefined) {
       mesh.setEnabled(false);
       return;
@@ -85,8 +86,8 @@ function walker(scene, cycle, material) {
       a = source.instanceMatrix.array,
       k = i * 16;
     const p = people.people[id];
-    const phase = (time * p.speed * 5.2 + p.phase) / (2 * Math.PI);
-    const frame = Math.floor((phase - Math.floor(phase)) * cycle.frames.length);
+    const { phase, yaw, floor } = walkPose(p, a, people.feet.instanceMatrix.array, i);
+    const frame = Math.floor(phase * cycle.frames.length);
     if (last !== frame) {
       const f = cycle.frames[frame];
       mesh.updateVerticesData(VertexBuffer.PositionKind, f.positions);
@@ -99,9 +100,8 @@ function walker(scene, cycle, material) {
       mesh.updateVerticesData(VertexBuffer.ColorKind, data.colors);
       outfit = id;
     }
-    const bob = 0.012 - 0.045 * Math.sin(time * p.speed * 5.2 + p.phase) ** 2;
-    mesh.position.set(a[k + 12] + 116, a[k + 13] - 15 - bob * p.scale, a[k + 14] + 188);
-    mesh.rotation.y = Math.atan2(-a[k + 2], a[k]);
+    mesh.position.set(a[k + 12] + 116, floor - 15, a[k + 14] + 188);
+    mesh.rotation.y = yaw;
     mesh.scaling.setAll(p.scale);
   };
 }
@@ -147,7 +147,7 @@ export async function districtCast(scene, loaded, wardrobe) {
         return;
       }
       replaced.add(target.i);
-      pose(people, target.i, target.id, time);
+      pose(people, target.i, target.id);
     });
   }
   return {
