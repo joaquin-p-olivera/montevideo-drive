@@ -44,10 +44,12 @@ def route(page, resize, snap, set_hour):
     snap('sunset', 0, 1920, [*solano(51, 6), *solano(38, -14), 5.4], 18.5)
     set_hour(21.5)
     snap('night', 0, 1920, walk(0.5), 21.5)
-    page.evaluate(
-        """() => {const el = document.getElementById('weather'); el.value = 'wet'; el.dispatchEvent(new Event('change'))}"""
-    )
-    set_hour(16)
+
+
+def wet(page, resize, snap, set_hour):
+    # Start a fresh adapter so wet reflection targets never coexist
+    # with the accumulated day and night shader variants on SwiftShader.
+    resize(1920)
     snap('wet', 0, 1920, [-92, 189, -74, 192, 1.74], weather='wet')
 
 
@@ -55,12 +57,17 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
     parser.add_argument('version', choices=('before', 'after'))
-    parser.add_argument('--elevations', action='store_true')
-    args = parser.parse_args()
-    capture(
-        args.output / args.version,
-        'coffee',
-        'block',
-        elevations if args.elevations else route,
-        '&block=' + ('0' if args.version == 'before' else '1'),
+    parser.add_argument(
+        '--pass', dest='sequence', choices=('route', 'elevations', 'wet', 'all'), default='all'
     )
+    args = parser.parse_args()
+    for sequence in (route, elevations, wet):
+        if args.sequence in ('all', sequence.__name__):
+            capture(
+                args.output / args.version,
+                'coffee',
+                'block',
+                sequence,
+                '&block=' + ('0' if args.version == 'before' else '1'),
+                weather='wet' if sequence is wet else 'clear',
+            )

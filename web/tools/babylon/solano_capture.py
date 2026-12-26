@@ -26,7 +26,7 @@ def threshold():
     return [x, y, tx, ty, 1.20]
 
 
-def capture(path, variant, mode, sequence=None, query=""):
+def capture(path, variant, mode, sequence=None, query="", weather="clear"):
     path.mkdir(parents=True, exist_ok=True)
     with serve(WEB / 'public') as root, sync_playwright() as pw:
         browser = pw.chromium.launch(
@@ -67,7 +67,7 @@ def capture(path, variant, mode, sequence=None, query=""):
         )
         page.goto(
             root
-            + 'play.html?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather=clear&hour=16&fps=30&rivera=showcase&temporal=1&exposure=fixed&storefront='
+            + f'play.html?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather={weather}&hour=16&fps=30&rivera=showcase&temporal=1&exposure=fixed&storefront='
             + variant
             + query,
             wait_until='commit',
