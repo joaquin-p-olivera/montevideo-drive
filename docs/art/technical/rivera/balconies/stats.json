@@ -1,0 +1,256 @@
+{
+  "browser": "156.0.8078.79",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "single-iron-0": {
+    "units": 1,
+    "triangles": 2610,
+    "kitTriangles": 2062,
+    "draws": 8,
+    "kitDraws": 6,
+    "materials": 4,
+    "counts": {
+      "iron": 1,
+      "drain": 1,
+      "door-0": 1,
+      "windows/aluminium-0": 1,
+      "planter": 1,
+      "return-iron": 2
+    }
+  },
+  "single-glass-0": {
+    "units": 1,
+    "triangles": 2298,
+    "kitTriangles": 1750,
+    "draws": 10,
+    "kitDraws": 8,
+    "materials": 4,
+    "counts": {
+      "glass": 1,
+      "drain": 1,
+      "door-0": 1,
+      "windows/aluminium-0": 1,
+      "planter": 1,
+      "return-glass": 2
+    }
+  },
+  "single-solid-0": {
+    "units": 1,
+    "triangles": 2022,
+    "kitTriangles": 1474,
+    "draws": 8,
+    "kitDraws": 6,
+    "materials": 4,
+    "counts": {
+      "solid": 1,
+      "drain": 1,
+      "door-0": 1,
+      "windows/aluminium-0": 1,
+      "planter": 1,
+      "return-solid": 2
+    }
+  },
+  "corner-glass-0": {
+    "units": 12,
+    "triangles": 25060,
+    "kitTriangles": 17764,
+    "draws": 20,
+    "kitDraws": 14,
+    "materials": 4,
+    "counts": {
+      "glass": 12,
+      "drain": 12,
+      "door-0": 4,
+      "windows/aluminium-0": 4,
+      "planter": 3,
+      "door-1": 4,
+      "windows/aluminium-2": 4,
+      "screen": 4,
+      "return-glass": 16,
+      "corner": 4,
+      "windows/aluminium-1": 4,
+      "door-2": 4
+    }
+  },
+  "facade-iron-0": {
+    "units": 8,
+    "triangles": 18162,
+    "kitTriangles": 13238,
+    "draws": 17,
+    "kitDraws": 11,
+    "materials": 4,
+    "counts": {
+      "iron": 8,
+      "drain": 8,
+      "door-0": 3,
+      "windows/aluminium-0": 2,
+      "planter": 2,
+      "door-1": 3,
+      "windows/aluminium-2": 3,
+      "screen": 4,
+      "return-iron": 8,
+      "windows/aluminium-1": 3,
+      "door-2": 2
+    }
+  },
+  "block-iron-0": {
+    "units": 48,
+    "triangles": 98048,
+    "kitTriangles": 68900,
+    "draws": 23,
+    "kitDraws": 17,
+    "materials": 4,
+    "counts": {
+      "iron": 16,
+      "drain": 48,
+      "door-0": 14,
+      "windows/aluminium-0": 18,
+      "planter": 18,
+      "door-1": 18,
+      "windows/aluminium-2": 17,
+      "screen": 24,
+      "return-iron": 16,
+      "windows/aluminium-1": 13,
+      "door-2": 16,
+      "glass": 16,
+      "return-glass": 16,
+      "solid": 16,
+      "return-solid": 16
+    }
+  },
+  "corner-glass-1": {
+    "units": 12,
+    "triangles": 7770,
+    "kitTriangles": 5514,
+    "draws": 20,
+    "kitDraws": 14,
+    "materials": 4,
+    "counts": {
+      "glass": 12,
+      "drain": 12,
+      "door-0": 4,
+      "windows/aluminium-0": 4,
+      "planter": 3,
+      "door-1": 4,
+      "windows/aluminium-2": 4,
+      "screen": 4,
+      "return-glass": 16,
+      "corner": 4,
+      "windows/aluminium-1": 4,
+      "door-2": 4
+    }
+  },
+  "facade-iron-1": {
+    "units": 8,
+    "triangles": 9102,
+    "kitTriangles": 7578,
+    "draws": 17,
+    "kitDraws": 11,
+    "materials": 4,
+    "counts": {
+      "iron": 8,
+      "drain": 8,
+      "door-0": 3,
+      "windows/aluminium-0": 2,
+      "planter": 2,
+      "door-1": 3,
+      "windows/aluminium-2": 3,
+      "screen": 4,
+      "return-iron": 8,
+      "windows/aluminium-1": 3,
+      "door-2": 2
+    }
+  },
+  "block-iron-1": {
+    "units": 48,
+    "triangles": 39404,
+    "kitTriangles": 30392,
+    "draws": 23,
+    "kitDraws": 17,
+    "materials": 4,
+    "counts": {
+      "iron": 16,
+      "drain": 48,
+      "door-0": 14,
+      "windows/aluminium-0": 18,
+      "planter": 18,
+      "door-1": 18,
+      "windows/aluminium-2": 17,
+      "screen": 24,
+      "return-iron": 16,
+      "windows/aluminium-1": 13,
+      "door-2": 16,
+      "glass": 16,
+      "return-glass": 16,
+      "solid": 16,
+      "return-solid": 16
+    }
+  },
+  "corner-glass-2": {
+    "units": 12,
+    "triangles": 5232,
+    "kitTriangles": 4200,
+    "draws": 20,
+    "kitDraws": 14,
+    "materials": 4,
+    "counts": {
+      "glass": 12,
+      "drain": 12,
+      "door-0": 4,
+      "windows/aluminium-0": 4,
+      "planter": 3,
+      "door-1": 4,
+      "windows/aluminium-2": 4,
+      "screen": 4,
+      "return-glass": 16,
+      "corner": 4,
+      "windows/aluminium-1": 4,
+      "door-2": 4
+    }
+  },
+  "facade-iron-2": {
+    "units": 8,
+    "triangles": 4608,
+    "kitTriangles": 3920,
+    "draws": 17,
+    "kitDraws": 11,
+    "materials": 4,
+    "counts": {
+      "iron": 8,
+      "drain": 8,
+      "door-0": 3,
+      "windows/aluminium-0": 2,
+      "planter": 2,
+      "door-1": 3,
+      "windows/aluminium-2": 3,
+      "screen": 4,
+      "return-iron": 8,
+      "windows/aluminium-1": 3,
+      "door-2": 2
+    }
+  },
+  "block-iron-2": {
+    "units": 48,
+    "triangles": 23248,
+    "kitTriangles": 19120,
+    "draws": 23,
+    "kitDraws": 17,
+    "materials": 4,
+    "counts": {
+      "iron": 16,
+      "drain": 48,
+      "door-0": 14,
+      "windows/aluminium-0": 18,
+      "planter": 18,
+      "door-1": 18,
+      "windows/aluminium-2": 17,
+      "screen": 24,
+      "return-iron": 16,
+      "windows/aluminium-1": 13,
+      "door-2": 16,
+      "glass": 16,
+      "return-glass": 16,
+      "solid": 16,
+      "return-solid": 16
+    }
+  }
+}
