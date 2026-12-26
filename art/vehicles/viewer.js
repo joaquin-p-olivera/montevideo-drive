@@ -39,13 +39,13 @@ camera.wheelPrecision = 50;
 if (params.has('capture')) document.querySelector('nav').hidden = true;
 const sun = new DirectionalLight('sun', new Vector3(-0.43, -1, 0.55), scene);
 sun.position.set(5, 12, -6);
-sun.intensity = 1.42;
+sun.intensity = 1.62;
 const sky = new HemisphericLight('sky', Vector3.Up(), scene);
-sky.intensity = 0.41;
-sky.groundColor = new Color3(0.34, 0.3, 0.27);
+sky.intensity = 0.3;
+sky.groundColor = new Color3(0.19, 0.18, 0.16);
 const shadows = new ShadowGenerator(2048, sun);
 shadows.usePercentageCloserFiltering = true;
-shadows.setDarkness(0.32);
+shadows.setDarkness(0.16);
 shadows.normalBias = 0.009;
 shadows.bias = 0.00028;
 const context = params.has('street');
@@ -78,9 +78,24 @@ floor.material = new StandardMaterial('pavement', scene);
 floor.material.diffuseColor = new Color3(0.265, 0.282, 0.29);
 floor.material.specularColor = Color3.Black();
 floor.receiveShadows = true;
-pavement(scene, floor);
+if (params.has('catalog')) {
+  // A long lens and a seamless neutral surround for reading the metal folds.
+  camera.beta = 1.514;
+  camera.fov = 0.229;
+  scene.clearColor.set(0.91, 0.925, 0.94, 1);
+  scene.fogMode = Scene.FOGMODE_LINEAR;
+  scene.fogStart = d + 3;
+  scene.fogEnd = d + 19;
+  scene.fogColor.set(0.91, 0.925, 0.94);
+  floor.material.diffuseColor.set(0.72, 0.73, 0.74);
+  sun.direction.set(-0.36, -1, 0.32);
+  sun.intensity = 1.32;
+  sky.intensity = 0.36;
+  shadows.setDarkness(0.32);
+} else pavement(scene, floor);
 scene.environmentTexture = new HDRCubeTexture('studio.hdr', scene, 128);
-scene.environmentIntensity = 0.56;
+scene.environmentIntensity = 0.6;
+scene.imageProcessingConfiguration.contrast = 1.1;
 
 const cars = [];
 const shadowMat = contactMaterial(scene);
@@ -99,7 +114,7 @@ async function add(type, x, z) {
     else mesh.material.needDepthPrePass = true;
     if (probe && ['Glass', 'Paint', 'Chrome'].includes(mesh.name)) {
       mesh.material.reflectionTexture = probe.cubeTexture;
-      mesh.material.environmentIntensity = mesh.name === 'Glass' ? 4.8 : 1.42;
+      mesh.material.environmentIntensity = mesh.name === 'Glass' ? 5.7 : 1.5;
     }
     mesh.receiveShadows = true;
     if (mesh.name === 'Glass') mesh.material.directIntensity = 0.44;

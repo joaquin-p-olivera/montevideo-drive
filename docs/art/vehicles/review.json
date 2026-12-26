@@ -61,6 +61,10 @@
       "query": "profile&d=6",
       "draws": 26
     },
+    "catalog": {
+      "query": "catalog&d=13.5&lod=0&angle=-.90",
+      "draws": 26
+    },
     "detail": {
       "query": "d=6.7&portrait&angle=-.49",
       "draws": 26

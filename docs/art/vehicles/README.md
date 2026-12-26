@@ -4,22 +4,25 @@ Sedán civil y taxi montevideano 1057. Prototipo aislado sobre `f846d71`. [Vista
 
 ## Unidad 1057
 
-![Taxi blanco con franja amarilla](portrait.jpg)
+![Taxi blanco con franja amarilla](catalog.jpg)
+
+[En la calle](portrait.jpg) · [Perfil ortográfico](profile.jpg)
 
 [Al atardecer](evening.jpg) · [Giro](turn.mp4) · [Desde atrás en movimiento](chase.mp4)
 
-**Referencia de diseño.** El Peugeot 301 orienta las proporciones del sedán compacto. El Prado mantiene la batalla de 2,60 m del proyecto, los asientos y el emblema propio. La referencia es cualitativa. No se verificaron planos ni medidas de fábrica.
+**Referencias visuales.** La [foto del Citroën C‑Elysée](https://github.com/bcgcar/www.bcglocationvoitures.com/blob/d56c46faf15e8b0ccd4fc1e3691a4f1693ba3fac/uploads/1718360808-c-elysee.jpg) orientó la proporción entre parrilla, ópticas y toma inferior. El [render del Peugeot 301](https://github.com/YuraBandera/lspdfr/blob/29afa5a343639549da5176f10ba6a26ea0b05390/images/peugeot-301.jpg) sirvió para comparar el remate de la ventanilla trasera y la línea de puertas. Ambas imágenes se consultaron como referencia de forma. El Prado conserva el emblema propio, la batalla de 2,60 m y la gráfica del taxi 1057. No se incorporaron imágenes ni mallas de esas fuentes.
 
-**Cambios respecto de `0bbaceb`.** La base del parabrisas avanzó 8,5 cm y la de la luneta retrocedió 6,5 cm. La línea de cintura sube hacia atrás. El capó gana dos nervaduras y el extremo delantero se acorta unos 4,5 cm. La [nueva geometría](../../../art/vehicles/fascia.mjs) separa parrilla, toma inferior, antinieblas y reflectores. El marco de la parrilla y los aros de los faros siguen el paragolpes. En la parte trasera hay ópticas más altas con tres segmentos rojos por lado, luz de reversa y una junta alrededor de la tapa del baúl.
+**Cambios respecto de `b4e63d5`.** La [cabina](../../../art/vehicles/glazing.mjs) tiene marcos rectos, paño fijo oscuro delante del parante C, base triangular del espejo y techo más plano. Se retrasó 5,5 cm el pie de la luneta. En la chapa se marcó el hombro sobre las puertas y el rebaje hacia el zócalo. La [parrilla baja y las ópticas](../../../art/vehicles/fascia.mjs) siguen las esquinas del paragolpes hasta el guardabarros de cada LOD. Los [reflectores y prismas](../../../art/vehicles/optics.py) se generan en el atlas. El brillo interno de las cazoletas queda fijo en la textura. El reflejo exterior del barniz cambia con la cámara.
 
-El taxi lleva ruedas de acero estampado. En primer plano se ven los cinco bulones, el labio de la llanta y las catorce marcas de ventilación. Los calados se simulan con discos oscuros. Hay salpicaduras en los pasos de rueda, faldillas, antena, mampara con paños ahumados, taxímetro y señal roja de LIBRE. El número de unidad se repite en las puertas y junto a las ópticas traseras.
+El taxi lleva ruedas de acero estampado. En los dos niveles próximos el dibujo de la banda de rodamiento y el texto del flanco giran con el neumático. En primer plano se ven los cinco bulones, el labio de la llanta y las catorce marcas de ventilación. Los calados se simulan con discos oscuros. Las faldillas se solapan con el revestimiento interior del paso de rueda. El generador comprueba que la esfera que contiene cada rueda queda delante de la faldilla en todo el giro. Hay salpicaduras en los pasos de rueda, faldillas, antena, mampara con paños ahumados, taxímetro y señal roja de LIBRE. El número de unidad se repite en las puertas y junto a las ópticas traseras.
 
 El nodo Dispatch usa el atlas también para emisión. El letrero y el indicador son estáticos. La prueba de atardecer añade luz baja, dos haces que siguen al auto sobre el piso y halo selectivo en las lámparas. Estos efectos se ejecutan en el visor. La matrícula es ficticia.
 
 ## Revisión visual · vidrio, chapa y apoyo
 
-|Misma escena y cámara · modelo de `0bbaceb`|Prado revisado|
+|Misma escena y cámara · modelo de `b4e63d5`|Prado revisado|
 |---|---|
+|![Catálogo anterior](before-catalog.jpg)|![Catálogo actual](catalog.jpg)|
 |![Frente anterior](before-detail.jpg)|![Frente actual](detail.jpg)|
 |![Trasera anterior](before-tail.jpg)|![Trasera actual](tail.jpg)|
 |![Perfil anterior](before-profile.jpg)|![Perfil actual](profile.jpg)|
@@ -29,7 +32,7 @@ El nodo Dispatch usa el atlas también para emisión. El letrero y el indicador 
 
 [Secuencia de luneta](chase.mp4) · [Flanco opuesto](opposite.jpg) · [Estudio previo del sedán de Buceo](../../buceo/vehiculos-glb/sedan-paint-145.jpg)
 
-El perfil ortográfico muestra 5,30 m de ancho sin distorsión de perspectiva. Cada par conserva cámara, fondo e iluminación. Cambia el GLB. En el frente, la línea de luces dobla sobre el guardabarros y la parrilla sigue la curvatura del paragolpes. En el civil, el pilar trasero se une al baúl por una superficie curva. La luneta deja ver los apoyacabezas entre reflejos. El cartel, las matrículas de ensayo y las juntas usan un atlas con UV independientes por lado.
+Catálogo usa LOD 0 forzado a 13,5 m, ángulo polar de 1,514 rad y campo vertical de 0,229 rad para evitar que la cercanía agrande la trompa. El perfil ortográfico muestra 5,30 m de ancho sin distorsión de perspectiva. Ambas columnas se renderizaron en el visor actualizado con la misma cámara, fondo, contraste e iluminación para cada par. Cambia el GLB. En el frente, la línea de luces dobla sobre el guardabarros y la parrilla sigue la curvatura del paragolpes. En el civil, el pilar trasero se une al baúl por una superficie curva. La luneta deja ver los apoyacabezas entre reflejos. El cartel, las matrículas de ensayo y las juntas usan un atlas con UV independientes por lado.
 
 **A07.** Cámara detrás del taxi a 7 m, con inclinación de 21,8° y seguimiento del centro del vehículo. Una sonda cúbica de 512 px por cara captura una vez la calle sin autos. La orientación del vidrio y el ángulo de vista cambian durante el giro. La sonda queda fija, así que el reflejo no reproduce el paralaje completo al desplazarse ni incluye otros autos. La capa de barniz viaja en los GLB. Para ver los árboles reflejados hace falta también la sonda del visor o su equivalente en el juego.
 
@@ -39,13 +42,13 @@ El perfil ortográfico muestra 5,30 m de ancho sin distorsión de perspectiva. C
 
 |LOD|Civil · triángulos / bytes|Taxi · triángulos / bytes|
 |---|---|---|
-|0|[23.988 / 1.082.024](civil-3.jpg)|[24.752 / 1.192.148](taxi-3.jpg)|
-|1|[6.224 / 362.912](civil-15.jpg)|[7.708 / 539.244](taxi-15.jpg)|
-|2|[1.880 / 140.308](civil-40.jpg)|[1.534 / 169.472](taxi-40.jpg)|
+|0|[22.808 / 1.404.760](civil-3.jpg)|[24.308 / 1.669.060](taxi-3.jpg)|
+|1|[6.460 / 520.676](civil-15.jpg)|[7.944 / 735.992](taxi-15.jpg)|
+|2|[1.932 / 193.588](civil-40.jpg)|[1.586 / 225.664](taxi-40.jpg)|
 
-El civil tiene once nodos y el taxi doce, con una primitiva y un material PBR por nodo. Paint, Glass, Trim, Cabin, Chrome, Lights y Tail separan las superficies fijas. Los cuatro centros de rueda se conservan. Pintura con metalicidad 0,42 y rugosidad 0,21, vidrio alfa 0,77 y barniz KHR_materials_clearcoat. Puertas fijas y espejos sin cámara. El visor elige el LOD al cargar. El zoom no lo cambia.
+El civil tiene once nodos y el taxi doce, con una primitiva y un material PBR por nodo. Paint, Glass, Trim, Cabin, Chrome, Lights y Tail separan las superficies fijas. Los cuatro centros de rueda se conservan. Pintura con metalicidad 0,32 y rugosidad 0,245, vidrio alfa 0,835 y barniz KHR_materials_clearcoat. Puertas fijas y espejos sin cámara. El visor elige el LOD al cargar. El zoom no lo cambia.
 
-Un PNG sRGB por GLB, de 2048, 1024 o 512 px de lado. Civil, 60.640 / 85.439 / 35.388 bytes. Taxi, 118.715 / 189.364 / 79.350 bytes. El filtrado de reducción genera tonos intermedios que comprimen peor en LOD 1. Presupuestar 16 / 4 / 1 MiB en RGBA8 antes de mipmaps por atlas sin compartir. Las texturas del entorno se contabilizan aparte.
+Un PNG sRGB por GLB, de 2048, 1024 o 512 px de lado. Civil, 422.683 / 236.057 / 85.851 bytes. Taxi, 535.972 / 358.153 / 132.785 bytes. Las nuevas ópticas y sombras de las puertas aumentaron el peso del PNG. El número de texturas y su resolución se mantienen. Presupuestar 16 / 4 / 1 MiB en RGBA8 antes de mipmaps por atlas sin compartir. Las texturas del entorno se contabilizan aparte.
 
 **Prueba de software.** Chromium 156.0.8078.79, WebGL 2 sobre ANGLE SwiftShader, 1440 × 900. Cámara orbital a (0, 0,74, 0), azimut −1,27 rad y ángulo polar 1,31. Misma pose para ambas variantes a cada distancia. FOV vertical 1,27 rad a 3 m para encuadrar el auto y 0,66 a 15 y 40 m. El grupo usa 0,81. El visor mide el incremento de llamadas durante el cuarto render, incluido suelo, prepasada de vidrio y sombras. En estudio, un civil da 24 llamadas y un taxi 26. El grupo de cinco da 122. El contacto añade una llamada por auto incluso al desactivar la sombra direccional. En la fila a 105 m hay diez civiles y diez taxis sin instanciar, LOD 2. Sin sombras ni ruedas da 191, con las 80 ruedas animadas da 271 y al habilitar sombras da 481. Frente a las 461 de da9a435, se suman veinte llamadas por el cartel independiente y su sombra en los diez taxis. La escena de calle completa registra 109 llamadas en el frente del taxi, 126 desde atrás y 113 en el ensayo al atardecer, sin incluir la captura inicial de la sonda. El giro de las ruedas en esa fila estática sólo sirve para aislar el costo. La reducción geométrica cumple M-182 (25k/8k/2k), pero no reduce llamadas. PE y TA deben evaluar instancias por pieza y sombras compartidas antes de usar una flota.
 
@@ -64,10 +67,10 @@ Metros, GLB diestro, +X hacia adelante, +Y arriba, −Z conductor. Origen en el 
 
 |Elemento|X|Y|Z|
 |---|---:|---:|---:|
-|Faro exterior|2,127|0,646|±0,577|
-|Faro interior|2,169|0,646|±0,462|
-|Antiniebla|2,118|0,375|±0,558|
-|Segmento trasero central|−2,122|0,812|±0,638|
+|Faro exterior|2,108|0,645|±0,609|
+|Faro interior|2,160|0,640|±0,474|
+|Antiniebla|2,118|0,347|±0,552|
+|Segmento trasero central|−2,100|0,783|±0,672|
 
 El verificador lee los vértices de los seis GLB. Con espejos y placas, la envolvente simétrica máxima ocupa 4,486 × 1,778 m. Altura máxima 1,470 m civil y 1,628 m taxi. [vehicleBody](../../../web/src/vehicle-contact.mjs) reserva 4,590 × 1,780 m para sedan. La rueda llega como máximo a 0,883 m del eje central en la curva ensayada de radio 16 m. A 7 m puede llegar a 0,936 m, hasta 5 cm fuera. Al tope de dirección, el neumático del taxi puede sobresalir hasta 5,2 cm y el del civil hasta 5,5 cm. **El taxi activo usa hatch**, 4,090 × 1,740 m. Sobresaldrían hasta 19,8 cm longitudinales y 2 cm por lado. No sustituirlo sin acuerdo con GE y PE.
 
@@ -84,7 +87,7 @@ node art/vehicles/verify.mjs
 sh art/vehicles/serve.sh
 ```
 
-Abrir http://127.0.0.1:8766/ o ejecutar en otra terminal `python3 art/vehicles/capture.py`. Para generar los seis controles con la versión previa disponible en Git, ejecutar `BASELINE=0bbaceb python3 art/vehicles/capture.py`. Playwright intercepta únicamente el GLB del auto. La vista inicial es el taxi blanco en la calle. Parámetros de ejemplo `?profile&d=6`, `?street&evening&portrait&d=7&angle=-.74`, `?street&chase&angle=-3.14159&d=7&move`, `?civil&d=15`, `?move&d=8`, `?row&angle=-1.57&d=105`. Se puede fijar `lod=0`, 1 o 2. Los GLB se regeneraron idénticos y pasaron Khronos glTF Validator sin errores ni advertencias.
+Abrir http://127.0.0.1:8766/ o ejecutar en otra terminal `python3 art/vehicles/capture.py`. Para generar los siete controles con la versión previa disponible en Git, ejecutar `BASELINE=b4e63d5 python3 art/vehicles/capture.py`. Playwright intercepta únicamente el GLB del auto. La vista inicial es el taxi blanco en la calle. Parámetros de ejemplo `?catalog&d=13.5&lod=0&angle=-.90`, `?profile&d=6`, `?street&evening&portrait&d=7&angle=-.74`, `?street&chase&angle=-3.14159&d=7&move`, `?civil&d=15`, `?move&d=8`, `?row&angle=-1.57&d=105`. Se puede fijar `lod=0`, 1 o 2. Los GLB se regeneraron idénticos y pasaron Khronos glTF Validator sin errores ni advertencias.
 
 **Procedencia.** V3D adaptó las superficies paramétricas de [coachwork](../../../web/tools/coachwork/) del proyecto, diseñó la cabina, decoración y materiales del Prado y preparó el visor y las pruebas bajo [MIT](../../../LICENSE). La decoración, las ruedas de acero y el equipo de taxi son diseños de V3D. Letras rasterizadas con [DejaVu Sans](https://dejavu-fonts.github.io/License.html), sin redistribuir la fuente. La maqueta usa los [árboles y vidrieras de TA](../../../art/technical/rivera/), además de Quarry 01, Asphalt 02 y Concrete Tiles de [Poly Haven, CC0](../../../web/public/textures/CREDITS.md). No se incluyen fotos de Mapillary.
 

@@ -6,12 +6,13 @@ import numpy as np
 
 def wheels(model, track):
     lod = model.lod
-    n = (28, 20, 10)[lod]
+    n = (32, 20, 10)[lod]
     for x in [-1.3, 1.3]:
         for side in [-1, 1]:
             key = ("Front" if x > 0 else "Rear") + ("Left" if side < 0 else "Right")
             model.origins[key] = [x, 0.31, track * side]
             vertices, indices = [], []
+            tyre_uv = []
 
             def ring(r, z, shade, offset=(0, 0), samples=n):
                 return [
@@ -24,14 +25,14 @@ def wheels(model, track):
                     for i in range(samples + 1)
                 ]
 
-            def band(a, b):
+            def band(a, b, rubber=False):
                 first = len(vertices)
                 for i in range(len(a)):
                     for row in [a, b]:
                         p, q, t = (
                             row[i][:3],
-                            row[max(0, i - 1)][:3],
-                            row[min(i + 1, len(a) - 1)][:3],
+                            row[(i - 1) % (len(a) - 1)][:3],
+                            row[(i + 1) % (len(a) - 1)][:3],
                         )
                         normal = (
                             np.cross(np.subtract(t, q), np.subtract(b[i][:3], a[i][:3]))
@@ -39,6 +40,18 @@ def wheels(model, track):
                         )
                         normal /= np.linalg.norm(normal)
                         shade = row[i][3]
+                        if rubber:
+                            radius = np.hypot(*p[:2])
+                            # Split the circumference at the existing duplicated
+                            # seam. Top half of this strip wraps the tread.
+                            if radius >= 0.309:
+                                v = 1920 + (0.063 + p[2] * side) * 403
+                            else:
+                                v = 1976 + max(0, 0.303 - radius) * 535
+                            tyre_uv.append(((32 + 800 * i / n) / 2048, v / 2048))
+                            shade *= 1.35
+                        else:
+                            tyre_uv.append((964 / 2048, 1460 / 2048))
                         vertices.append(
                             [*p, *normal, shade * 0.98, shade, shade * 1.02]
                         )
@@ -49,7 +62,7 @@ def wheels(model, track):
 
             def lathe(profile):
                 for a, b in zip(profile, profile[1:]):
-                    band(ring(*a), ring(*b))
+                    band(ring(*a), ring(*b), min(a[0], b[0]) > 0.2005 and lod < 2)
 
             # 15-inch rolled rim, recessed ventilation circle, raised hub.
             profile = [
@@ -119,6 +132,8 @@ def wheels(model, track):
                             ring(0.009, 0.106, 0.32, offset, 6),
                             ring(0.001, 0.106, 0.28, offset, 6),
                         )
+            if lod < 2:
+                model.tyres[key] = tyre_uv
             model.parts[key] = (vertices, indices)
 
 
@@ -144,8 +159,23 @@ def equipment(m):
     if m.lod == 1:
         return
     # Rubber aerial pedestal and a vertical mast on the rear deck.
-    m.box("Trim", "141517", (-1.81, 1.029, 0.535), (0.065, 0.061, 0.053))
-    m.box("Trim", "272b2b", (-1.81, 1.263, 0.535), (0.007, 0.445, 0.007), 0.0)
-    for side in [-1, 1]:
-        m.box("Trim", "242627", (-1.632, 0.198, 0.761 * side), (0.023, 0.211, 0.184))
-        m.box("Trim", "242627", (0.969, 0.202, 0.761 * side), (0.023, 0.197, 0.184))
+    m.box("Trim", "141517", (-1.81, 1.007, 0.535), (0.065, 0.061, 0.053))
+    m.box("Trim", "272b2b", (-1.81, 1.241, 0.535), (0.007, 0.445, 0.007), 0.0)
+    # A wheel stays inside its hub-centred sphere for every combination of
+    # steer and roll. Keep the full thickness of the flap behind that sphere.
+    setback, thickness = 0.344, 0.023
+    for name in ("RearLeft", "FrontLeft", "RearRight", "FrontRight"):
+        x, y, z = m.origins[name]
+        radius = np.linalg.norm(np.asarray(m.parts[name][0])[:, :3], axis=1).max()
+        assert radius < setback - thickness / 2
+        height = 0.247 if x > 0 else 0.257
+        m.box(
+            "Trim",
+            "242627",
+            (
+                x - setback,
+                y + (0.0405 if x > 0 else 0.0395) - height / 2,
+                np.sign(z) * 0.761,
+            ),
+            (thickness, height, 0.184),
+        )

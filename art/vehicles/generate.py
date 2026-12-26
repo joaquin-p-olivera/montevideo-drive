@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 import fleet
+import optics
 
 ROOT = Path(__file__).parent
 
@@ -26,6 +27,8 @@ class Model:
         self.lod = lod
         self.parts = {}
         self.uv = []
+        self.tyres = {}
+        self.lenses = {"Lights": [], "Tail": []}
         self.sign_uv = []
         self.origins = {}
 
@@ -145,8 +148,8 @@ class Model:
                 for i, key in zip((0, 3, 6), ("POSITION", "NORMAL", "COLOR_0"))
             }
             metal, rough = {
-                "Paint": (0.42, 0.21),
-                "Glass": (0.42, 0.072),
+                "Paint": (0.32, 0.245),
+                "Glass": (0.51, 0.085),
                 "Chrome": (0.72, 0.26),
                 "Lights": (0.18, 0.18),
                 "Tail": (0.22, 0.19),
@@ -170,17 +173,36 @@ class Model:
                 )
                 mat["emissiveTexture"] = {"index": 0}
                 mat["emissiveFactor"] = [0.69, 0.61, 0.52]
+            if name in self.tyres:
+                assert len(self.tyres[name]) == len(verts)
+                attr["TEXCOORD_0"] = buffer(
+                    np.array(self.tyres[name], dtype="<f4"), "VEC2"
+                )
+                mat["pbrMetallicRoughness"]["baseColorTexture"] = {"index": 0}
+            if name in self.lenses:
+                coords = self.lenses[name]
+                coords.extend([optics.WHITE] * (len(verts) - len(coords)))
+                assert len(coords) == len(verts)
+                attr["TEXCOORD_0"] = buffer(np.array(coords, dtype="<f4"), "VEC2")
+                mat["pbrMetallicRoughness"]["baseColorTexture"] = {"index": 0}
+                mat["emissiveTexture"] = {"index": 0}
+                mat["extensions"] = {
+                    "KHR_materials_clearcoat": {
+                        "clearcoatFactor": 0.86,
+                        "clearcoatRoughnessFactor": 0.094,
+                    }
+                }
             if name == "Tail":
-                mat["emissiveFactor"] = [0.48, 0.006, 0.003]
+                mat["emissiveFactor"] = [0.235, 0.012, 0.009]
             if name == "Lights":
-                mat["emissiveFactor"] = [0.11, 0.095, 0.071]
+                mat["emissiveFactor"] = [0.065, 0.063, 0.059]
             if name == "Glass":
                 mat["alphaMode"] = "BLEND"
                 mat["pbrMetallicRoughness"]["baseColorFactor"] = [
                     0.025,
                     0.058,
                     0.11,
-                    0.77,
+                    0.835,
                 ]
                 mat["doubleSided"] = False
                 mat["extensions"] = {
@@ -399,7 +421,59 @@ def livery(taxi, lod):
             )
         for x, y in zip(rng.uniform(-1, 1, 1800), rng.exponential(0.038, 1800) + 0.20):
             draw.point(xy(x, y), fill="#a49782")
+    # Local occlusion for the pressed shoulder, rocker and door-handle wells.
+    # Keep the graphics in their original sRGB hue.
+    sheet = np.asarray(atlas)[:1024].copy()
+    for k in range(2):
+        x = (np.arange(2048)[None, :] - 1024) / (460 * (2 * k - 1))
+        y = 1.045 - np.arange(512)[:, None] / 460
+
+        def falloff(distance, width):
+            return np.exp(-np.square(distance / width))
+
+        area = falloff(x, 1.84)
+        shade = 1 - area * (
+            0.135 * falloff(y - 0.774 + 0.037 * x, 0.036)
+            + 0.112 * falloff(y - 0.346 + 0.024 * x, 0.062)
+        )
+        shade -= 0.30 * falloff(y - 0.171, 0.082)
+        for cx in (-1.06, -0.05):
+            shade -= (
+                0.29 * falloff(x - cx, 0.067) * falloff(y - 0.798 + 0.042 * x, 0.037)
+            )
+        arch = np.hypot(np.abs(x) - 1.3, y - 0.31)
+        shade -= 0.285 * falloff(arch - 0.364, 0.02)
+        shade -= 0.25 * falloff(x - 0.786, 0.12) * falloff(y - 0.89, 0.041)
+        row = sheet[k * 512 : (k + 1) * 512]
+        row[:] = np.clip(row * shade[:, :, None], 0, 255)
+    atlas.paste(Image.fromarray(sheet))
     draw.rectangle((64, 1100, 1088, 1340), fill="#eeeee3")
+    # Local occlusion for the pressed shoulder, rocker and door-handle wells.
+    # Keep the graphics in their original sRGB hue.
+    sheet = np.asarray(atlas)[:1024].copy()
+    for k in range(2):
+        x = (np.arange(2048)[None, :] - 1024) / (460 * (2 * k - 1))
+        y = 1.045 - np.arange(512)[:, None] / 460
+
+        def falloff(distance, width):
+            return np.exp(-np.square(distance / width))
+
+        area = falloff(x, 1.84)
+        shade = 1 - area * (
+            0.135 * falloff(y - 0.774 + 0.037 * x, 0.036)
+            + 0.112 * falloff(y - 0.346 + 0.024 * x, 0.062)
+        )
+        shade -= 0.30 * falloff(y - 0.171, 0.082)
+        for cx in (-1.06, -0.05):
+            shade -= (
+                0.29 * falloff(x - cx, 0.067) * falloff(y - 0.798 + 0.042 * x, 0.037)
+            )
+        arch = np.hypot(np.abs(x) - 1.3, y - 0.31)
+        shade -= 0.285 * falloff(arch - 0.364, 0.02)
+        shade -= 0.25 * falloff(x - 0.786, 0.12) * falloff(y - 0.89, 0.041)
+        row = sheet[k * 512 : (k + 1) * 512]
+        row[:] = np.clip(row * shade[:, :, None], 0, 255)
+    atlas.paste(Image.fromarray(sheet))
     draw.rectangle((64, 1100, 1088, 1144), fill="#26558c")
     label(576, 1120, "URUGUAY", 38, "white")
     label(576, 1238, "STX 1057" if taxi else "SMD 2457", 185, "#131a21")
@@ -415,6 +489,24 @@ def livery(taxi, lod):
         label(448, 1552, "T A X I", 179, "#12171c")
         draw.rectangle((64, 1700, 832, 1900), fill="#190d0e")
         label(448, 1794, "LIBRE", 196, "#ff3928")
+    if taxi:
+        # Staggered tread blocks and moulded sidewall text. No external logos.
+        draw.rectangle((23, 1913, 841, 2038), fill="#ccccca")
+        for y in [1928, 1941, 1952, 1964]:
+            draw.line((25, y, 840, y), fill="#555551", width=3)
+        for u in range(22, 845, 10):
+            draw.line(
+                [(u, 1918), (u + 4, 1938), (u, 1957), (u + 5, 1979)],
+                fill="#747474",
+                width=2,
+            )
+            draw.line((u + 2, 1980, u + 5, 1986), fill="#797976", width=2)
+        for cx in [147, 547]:
+            label(cx, 2002, "195/65 R15", 15, "#f6f6f1")
+            label(cx + 194, 2002, "RADIAL", 18, "#858586")
+        for y in (1986, 2016, 2024):
+            draw.line((26, y, 838, y), fill="#959594", width=2)
+    optics.install(atlas)
     buf = io.BytesIO()
     atlas.resize((size >> lod, size >> lod), Image.Resampling.LANCZOS).save(
         buf, format="PNG"
@@ -497,7 +589,7 @@ def body(m, streams, taxi):
                     ]
                 )
             else:
-                m.uv.extend([(0.81, 0.84)] * len(data))
+                m.uv.extend([optics.WHITE] * len(data))
         if key == "plate":
             # Back the flat plate frame against the curved bumper.
             m.box(
@@ -517,6 +609,12 @@ def body(m, streams, taxi):
             )
         if key == "body" and data[0, 6] > 0.47 and data[0, 8] > 0.45:
             name = "Chrome"
+        if name in m.lenses:
+            m.lenses[name].extend(
+                optics.coordinates(name, item["lens"])
+                if "lens" in item
+                else [optics.WHITE] * len(data)
+            )
         surface(m, name, data, idx)
 
 

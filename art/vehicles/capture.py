@@ -63,6 +63,7 @@ def main():
         bare="row&angle=-1.57&d=105&flat&bare",
         portrait="street&portrait&d=7&angle=-.92",
         profile="profile&d=6",
+        catalog="catalog&d=13.5&lod=0&angle=-.90",
         detail="d=6.7&portrait&angle=-.49",
         tail="d=6.7&portrait&angle=-2.57",
         evening="street&evening&portrait&d=7&angle=-.74",
@@ -76,7 +77,15 @@ def main():
     if baseline:
         shots = {
             name: shots[name]
-            for name in ("street", "quarter", "chase", "profile", "detail", "tail")
+            for name in (
+                "street",
+                "quarter",
+                "chase",
+                "profile",
+                "detail",
+                "tail",
+                "catalog",
+            )
         }
     with sync_playwright() as p:
         browser = p.chromium.launch(

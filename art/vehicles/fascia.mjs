@@ -16,22 +16,17 @@ export function fascia(shop, face, lod) {
       });
     strip(dark, 1, 0.003, 0.13, 0.015);
     if (front) {
-      // Radiused chrome surround, inset black grille and recessed lower intake.
-      const grille = (color, inset, depth) =>
-        patch('body', color, near ? 36 : 16, near ? 16 : 6, (u, v) => {
-          const f = 2 * u - 1;
-          const span = 0.455 + 0.068 * v - 0.041 * (2 * v - 1) ** 4 - inset;
-          return [f * span, 0.555 + inset + (0.354 - 2 * inset) * v + 0.043 * f * f, depth];
-        });
-      grille(chrome, 0, 0.018);
-      grille(0x111619, 0.025, 0.024);
-      strip(0x101416, 0.61, 0.116, 0.278, 0.018, -0.202, 0.035);
+      // A shallow upper slot links both lamp shoulders. The lower grille
+      // carries most of the cooling opening below the licence plate.
+      strip(seal, 0.546, 0.57, 0.284, 0.017, 0.067, 0.045);
+      strip(dark, 0.525, 0.58, 0.242, 0.021, 0.063, 0.044);
+      strip(chrome, 0.537, 0.774, 0.033, 0.028, 0.009, 0.043);
+      strip(chrome, 0.524, 0.694, 0.018, 0.028, 0.006, 0.046);
+      strip(0x0d1216, 0.651, 0.082, 0.271, 0.018, -0.113, 0.019);
       if (lod < 2) {
-        for (let i = 0; i < 5; i++)
-          strip(0x50565b, 0.404 + 0.009 * i, 0.606 + i * 0.057, 0.013, 0.029, 0, 0.034);
-        for (let i = 0; i < 3; i++)
-          strip(0x363d42, 0.613 - 0.027 * i, 0.153 + i * 0.065, 0.013, 0.023, 0, 0.03);
-        strip(satin, 0.65, 0.112, 0.014, 0.025, 0, 0.04);
+        for (let i = 0; i < 4; i++)
+          strip(0x383e41, 0.652 - 0.013 * i, 0.124 + i * 0.061, 0.012, 0.023, 0, 0.012);
+        strip(satin, 0.685, 0.084, 0.015, 0.025, 0, 0.024);
       }
     } else {
       strip(seal, 0.642, 0.298, 0.011, 0.012);
@@ -48,64 +43,53 @@ export function fascia(shop, face, lod) {
       }
     }
     for (const side of [-1, 1]) {
-      const lamp = (key, color, start, stop, lo, hi, depth) =>
-        patch(key, color, near ? 22 : 8, hi - lo > 0.45 ? 5 : 1, (u, v) => {
-          const t = mix(start, stop, u);
-          const edge = front ? 0.5 : 0.531;
-          const bottom = front ? 0.61 + 0.017 * t + 0.049 * t * t : 0.63 + 0.035 * t;
-          const height = front
-            ? 0.222 + 0.052 * Math.sin(Math.PI * t) - 0.018 * t
-            : 0.206 + 0.047 * Math.sin(Math.PI * t);
-          const q = mix(lo, hi, v);
-          return [side * mix(edge + 0.068 * (1 - q) ** 3, 1, t), bottom + height * q, depth];
-        });
-      lamp('body', seal, 0, 1, 0, 1, 0.013);
-      lamp('body', front ? 0x98a5aa : 0x85091a, 0.025, 1, 0.073, 0.94, 0.019);
-      if (front) {
-        lamp('front', 0xe9f2fe, 0.045, 1, 0.79, 0.9, 0.027);
-        if (lod < 2) {
-          lamp('body', 0x1e2730, 0.065, 0.823, 0.125, 0.774, 0.024);
-          lamp('body', 0xf7a233, 0.827, 0.976, 0.166, 0.65, 0.029);
-          // Shallow concentric reflector bowls sit behind the eyelid.
-          // Work in bumper coordinates so the outboard lamp follows its rake.
-          for (const t of [0.25, 0.593]) {
-            const ring = (key, color, inner, outer, depth) => {
-              patch(key, color, near ? 32 : 14, 1, (u, v) => {
-                const angle = u * 2 * Math.PI;
-                const r = mix(inner, outer, v);
-                return [
-                  side * (0.5 + 0.5 * t + r * 0.068 * Math.cos(angle)),
-                  0.72 + 0.041 * t + r * 0.085 * Math.sin(angle),
-                  depth - 0.005 * v,
-                ];
-              });
-            };
-            ring('body', chrome, 0.59, 1, 0.034);
-            ring('front', 0x395369, 0.035, 0.6, 0.037);
-            if (near) ring('front', 0xb5c6cc, 0.028, 0.31, 0.039);
+      const lamp = (key, color, margin, depth) => {
+        const uv = [];
+        // The last third turns onto the wing. Use a common seam station
+        // for bezel, glass and reflector so no daylight shows at the corner.
+        const lens = shop.patch(key, color, [42, 18, 9][lod], near ? 9 : 4, [end, 0, side], (u, v) => {
+          const seam = 2 / 3;
+          const t = mix(margin, 1, Math.min(1, u / seam));
+          const q = mix(margin * 1.55, 1 - margin * 1.55, v);
+          const low = front ? 0.617 + 0.049 * t - 0.021 * Math.sin(t * Math.PI) : 0.61 + 0.035 * t;
+          const high = front ? 0.817 + 0.082 * t : 0.857 + 0.018 * t;
+          const f = mix((front ? 0.516 : 0.542) + 0.078 * (1 - q) ** 4, 1, t);
+          const p = face(end, side * f, mix(low, high, q), depth + 0.004 * Math.sin(Math.PI * q));
+          const run = Math.max(0, (u - seam) / (1 - seam));
+          uv.push([u <= seam ? (0.816 * u) / seam : 0.816 + 0.184 * run, v]);
+          if (run) {
+            const reach = (front ? 0.287 : 0.258) * (1 - margin) * run;
+            const lift = front ? 0.101 : 0.057;
+            p.x = end * (2.06 - reach * (0.81 + 0.19 * q));
+            p.y += run * (lift - 0.078 * q);
+            p.z = side * (shop.wing(p.x, p.y) + depth * 0.68);
           }
-        }
+          return p;
+        });
+        // Surface sampling for winding precedes the indexed grid.
+        if (margin) lens.userData.lens = uv.slice(-lens.attributes.position.count);
+      };
+      lamp('body', seal, 0, 0.012);
+      lamp(front ? 'front' : 'rear', 0xffffff, 0.042, 0.02);
+      if (front) {
         patch('body', seal, 12, 6, (u, v) => [
-          side * (0.684 + 0.245 * u + 0.03 * (2 * v - 1) ** 4 - 0.046 * v),
-          0.177 + 0.246 * v + 0.038 * u,
+          side * (0.567 + 0.366 * u - 0.052 * u * (2 * v - 1) ** 4 + 0.067 * v * (1 - u)),
+          0.091 + 0.3 * v + 0.041 * u,
           0.018,
         ]);
         if (lod < 2) {
           patch('body', chrome, 10, 1, (u, v) => [
-            side * (0.663 + 0.227 * u),
-            0.369 + 0.029 * v + 0.041 * u,
+            side * (0.677 + 0.199 * u),
+            0.332 + 0.033 * v + 0.047 * u,
             0.026,
           ]);
-          const p = face(1, side * 0.79, 0.287, 0.019);
+          const p = face(1, side * 0.79, 0.237, 0.019);
           shop.oval('body', satin, p, 0.012, 0.034, 0.045);
           p.x += 0.006;
           shop.oval('front', 0x86929d, p, 0.009, 0.023, 0.031);
         }
       } else {
-        lamp('rear', 0xdf1018, 0.045, 1, 0.73, 0.91, 0.026);
-        lamp('body', 0xd5d6cc, 0.052, 0.532, 0.17, 0.39, 0.028);
         if (lod < 2) {
-          for (const t of [0.591, 0.722, 0.853]) lamp('rear', 0xf92023, t, t + 0.077, 0.148, 0.69, 0.03);
           patch('body', 0xa21916, 12, 1, (u, v) => [
             side * (0.68 + 0.231 * u),
             0.174 + 0.036 * v + 0.025 * u,
@@ -115,11 +99,11 @@ export function fascia(shop, face, lod) {
       }
     }
     // Independent badge and plate frame. Keep the ID readable on the far mesh.
-    const p = face(end, 0, front ? 0.742 : 0.774, front ? 0.034 : 0.009);
+    const p = face(end, 0, front ? 0.753 : 0.774, front ? 0.034 : 0.009);
     shop.oval('body', chrome, p, front ? 0.015 : 0.018, 0.048, 0.048);
     p.x += end * (front ? 0.007 : 0.009);
     shop.oval('body', dark, p, 0.014, 0.036, 0.036);
-    const mount = face(end, 0, front ? 0.41 : 0.46, front ? 0.038 : 0.024);
+    const mount = face(end, 0, front ? 0.465 : 0.46, front ? 0.038 : 0.024);
     shop.add('body', Geo.box(0.017, 0.148, 0.536).translate(mount.x, mount.y, 0), seal);
     shop.add(
       'plate',

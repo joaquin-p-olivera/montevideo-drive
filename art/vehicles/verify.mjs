@@ -58,10 +58,24 @@ for (const type of ['civil', 'taxi'])
         close(points.max[2], -points.min[2]);
         assert(node.name === 'Lights' ? points.min[0] > car.wb / 2 : points.max[0] < -car.wb / 2);
       }
-      if (node.name === 'Dispatch') {
+      const lamp = ['Lights', 'Tail', 'Dispatch'].includes(node.name);
+      if (lamp || (fleet && lod < 2 && /^(Front|Rear)/.test(node.name))) {
+        const material = doc.materials[mesh.material];
+        assert.equal(material.pbrMetallicRoughness.baseColorTexture.index, 0);
+        const uv = doc.accessors[mesh.attributes.TEXCOORD_0];
+        assert.equal(uv.count, points.count);
+        const values = doc.bufferViews[uv.bufferView];
+        const start = end + 8 + values.byteOffset;
+        for (let i = 0; i < uv.count * 2; i++) {
+          const value = bytes.readFloatLE(start + 4 * i);
+          assert(value >= 0 && value <= 1, file + ' ' + node.name + ' UV outside atlas');
+        }
+      }
+      if (lamp) {
         const material = doc.materials[mesh.material];
         assert.equal(material.emissiveTexture.index, material.pbrMetallicRoughness.baseColorTexture.index);
-        assert.equal(doc.accessors[mesh.attributes.TEXCOORD_0].count, points.count);
+      }
+      if (node.name === 'Dispatch') {
         // Near and middle have both the roof lamp and the dashboard indicator.
         assert.equal(points.min[1] < 1.1, lod < 2);
         assert(points.max[1] > car.H);
