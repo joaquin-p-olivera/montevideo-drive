@@ -41,3 +41,6 @@ web/public/cobertura/
 # Standalone Centro inspection page
 /web/public/centro/lote-1/index.html
 /web/public/centro/lote-653/index.html
+
+# Local preview of the optional Sprint 21 actors, staged from art/ on Pages
+/web/public/models/s21/

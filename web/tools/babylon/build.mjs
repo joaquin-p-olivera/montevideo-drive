@@ -21,3 +21,5 @@ await build({
 // The stable game and v3 continue using the original export.
 const { publish } = await import('./sectors.mjs');
 await publish();
+const { stageActors } = await import('./s21-assets.mjs');
+await stageActors('public');
