@@ -27,7 +27,7 @@ import config
 import lidar_catalog as lc
 import regional_area as ra
 import regional_wfs as rw
-from regional_seams import boundary_sliver, TOPOLOGY_EPS_M2
+from regional_seams import boundary_sliver, FOOTPRINT_EDGE_CLEARANCE_M, TOPOLOGY_EPS_M2
 import world_grid as grid
 
 LOG = logging.getLogger(__name__)
@@ -202,7 +202,7 @@ def build_footprints(wfs,ground,roof,tr,bounds,areas,out):
                 if part.area<MIN_FOOTPRINT: continue
                 for p in polygon_parts(clean(fill_roof_piece(part).intersection(parcel))):
                     if p.area<MIN_FOOTPRINT: continue
-                    if p.distance(edge)<1.5 or p.intersects(edge):
+                    if p.distance(edge) < FOOTPRINT_EDGE_CLEARANCE_M:
                         edge_rejections+=1
                         continue
                     rec=footprint_record(p,f["properties"].get("padron",f["id"]),areas)
