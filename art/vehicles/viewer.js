@@ -86,13 +86,22 @@ if (params.has('catalog')) {
     camera.beta = 1.5562;
     camera.fov = 0.319;
   }
+  // Peugeot 301 reference. Match apparent wheel diameters and wheelbase.
+  if (params.has('reference')) {
+    camera.alpha = 0.8362;
+    camera.beta = 1.4826;
+    camera.fov = 2 * Math.atan(Math.tan(0.47168 / 2) * Math.max(1, 1.85 / engine.getAspectRatio(camera)));
+    camera.targetScreenOffset.x = -0.238;
+    sun.specular.set(0.08, 0.08, 0.08);
+    camera.radius = 5.909;
+  }
   scene.clearColor.set(0.91, 0.925, 0.94, 1);
   scene.fogMode = Scene.FOGMODE_LINEAR;
-  scene.fogStart = d + 3;
-  scene.fogEnd = d + 19;
+  scene.fogStart = camera.radius + 3;
+  scene.fogEnd = camera.radius + 19;
   scene.fogColor.set(0.91, 0.925, 0.94);
   floor.material.diffuseColor.set(0.72, 0.73, 0.74);
-  sun.direction.set(-0.36, -1, 0.32);
+  sun.direction.set(-0.36, -1, params.has('reference') ? -0.32 : 0.32);
   sun.intensity = 1.32;
   sky.intensity = 0.36;
   shadows.setDarkness(0.32);

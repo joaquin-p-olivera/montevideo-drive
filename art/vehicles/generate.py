@@ -369,20 +369,32 @@ def livery(taxi, lod):
                 (0, 91, "#231f19"),
                 (0, 84, "#fca900"),
                 (0.015, 66, "#ffc31c"),
-                (-0.26, 17, "#232526"),
-                (-0.254, 2, "#68665c"),
             ]:
-                stroke(lambda x: 0.734 - 0.035 * x + shift, -2.14, 2.14, width, col)
-            label(*xy(0.412, 0.735), "TAXI", 69, "#13191c")
-            label(*xy(-0.665, 0.77), "MONTEVIDEO", 32, "#141a20")
-            label(*xy(0.401, 0.558), "STX  1057", 29, ink)
-            label(*xy(-0.665, 0.59), "1057", 47, ink)
+                stroke(lambda x: 0.650 - 0.038 * x + shift, -2.12, 2.12, width, col)
+            # Raked stripe ends follow the outer lamp cut lines on the wing.
+            for side in (-1, 1):
+                draw.polygon(
+                    [
+                        xy(side * x, y)
+                        for x, y in (
+                            (1.655, 0.85),
+                            (2.2, 0.85),
+                            (2.2, 0.43),
+                            (2.018, 0.43),
+                        )
+                    ],
+                    fill="white",
+                )
+            label(*xy(0.412, 0.637), "TAXI", 69, "#13191c")
+            label(*xy(-0.665, 0.674), "MONTEVIDEO", 32, "#141a20")
+            label(*xy(0.401, 0.472), "STX  1057", 29, ink)
+            label(*xy(-0.665, 0.51), "1057", 47, ink)
             for x0 in [-0.007, 0.819]:
                 for i in range(4):
                     for j in range(2):
                         if (i + j) % 2 == 0:
                             x = x0 + (i - 1.5) * 0.038
-                            a, b = xy(x, 0.745 - 0.035 * x - 0.038 * j)
+                            a, b = xy(x, 0.666 - 0.038 * x - 0.038 * j)
                             draw.rectangle((a - 9, b - 9, a + 9, b + 9), fill="#161719")
             for arch in [-1.3, 1.3]:
                 for _ in range(1350):
@@ -394,7 +406,7 @@ def livery(taxi, lod):
                     )
         for joint in [
             lambda y: -0.21 - 0.033 * (1 - y),
-            lambda y: -1.323 + 0.30 * (1 - y) ** 2,
+            lambda y: -1.256 + 0.42 * (1 - y),
             lambda y: 1.022 - 0.082 * (1 - y),
         ]:
             for dx, col, w in [(0, "#34363a", 4), (0.007, "#d6d5cf", 1)]:
@@ -420,32 +432,6 @@ def livery(taxi, lod):
             )
         for x, y in zip(rng.uniform(-1, 1, 1800), rng.exponential(0.038, 1800) + 0.20):
             draw.point(xy(x, y), fill="#a49782")
-    # Local occlusion for the pressed shoulder, rocker and door-handle wells.
-    # Keep the graphics in their original sRGB hue.
-    sheet = np.asarray(atlas)[:1024].copy()
-    for k in range(2):
-        x = (np.arange(2048)[None, :] - 1024) / (460 * (2 * k - 1))
-        y = 1.045 - np.arange(512)[:, None] / 460
-
-        def falloff(distance, width):
-            return np.exp(-np.square(distance / width))
-
-        area = falloff(x, 1.84)
-        shade = 1 - area * (
-            0.135 * falloff(y - 0.774 + 0.037 * x, 0.036)
-            + 0.112 * falloff(y - 0.346 + 0.024 * x, 0.062)
-        )
-        shade -= 0.30 * falloff(y - 0.171, 0.082)
-        for cx in (-1.06, -0.05):
-            shade -= (
-                0.29 * falloff(x - cx, 0.067) * falloff(y - 0.798 + 0.042 * x, 0.037)
-            )
-        arch = np.hypot(np.abs(x) - 1.3, y - 0.31)
-        shade -= 0.285 * falloff(arch - 0.364, 0.02)
-        shade -= 0.25 * falloff(x - 0.786, 0.12) * falloff(y - 0.89, 0.041)
-        row = sheet[k * 512 : (k + 1) * 512]
-        row[:] = np.clip(row * shade[:, :, None], 0, 255)
-    atlas.paste(Image.fromarray(sheet))
     draw.rectangle((64, 1100, 1088, 1340), fill="#eeeee3")
     # Local occlusion for the pressed shoulder, rocker and door-handle wells.
     # Keep the graphics in their original sRGB hue.
@@ -459,8 +445,8 @@ def livery(taxi, lod):
 
         area = falloff(x, 1.84)
         shade = 1 - area * (
-            0.135 * falloff(y - 0.774 + 0.037 * x, 0.036)
-            + 0.112 * falloff(y - 0.346 + 0.024 * x, 0.062)
+            0.16 * falloff(y - 0.775 + 0.055 * x, 0.035)
+            + 0.177 * falloff(y - 0.346 + 0.024 * x, 0.062)
         )
         shade -= 0.30 * falloff(y - 0.171, 0.082)
         for cx in (-1.06, -0.05):
@@ -469,7 +455,7 @@ def livery(taxi, lod):
             )
         arch = np.hypot(np.abs(x) - 1.3, y - 0.31)
         shade -= 0.285 * falloff(arch - 0.364, 0.02)
-        shade -= 0.25 * falloff(x - 0.786, 0.12) * falloff(y - 0.89, 0.041)
+        shade -= 0.14 * falloff(x - 0.786, 0.12) * falloff(y - 0.89, 0.041)
         row = sheet[k * 512 : (k + 1) * 512]
         row[:] = np.clip(row * shade[:, :, None], 0, 255)
     atlas.paste(Image.fromarray(sheet))

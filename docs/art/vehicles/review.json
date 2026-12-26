@@ -61,6 +61,10 @@
       "query": "profile&d=6",
       "draws": 26
     },
+    "reference": {
+      "query": "catalog&reference&lod=0",
+      "draws": 26
+    },
     "catalog": {
       "query": "catalog&d=13.5&lod=0&angle=-.90",
       "draws": 26

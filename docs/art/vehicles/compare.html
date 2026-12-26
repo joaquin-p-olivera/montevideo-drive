@@ -2,7 +2,7 @@
 <html lang="es-UY">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Prado 1057 · Comparación de cabina</title>
+  <title>Prado 1057 · Comparación de carrocería</title>
   <style>
     * {box-sizing:border-box}
     body {background:#101c28;color:#f6f8fa;font:1rem/1.45 system-ui;margin:2vw auto;width:min(94vw,1140px)}
@@ -23,13 +23,13 @@
     a {color:#72dfc6}
   </style>
   <header>
-    <h1>Prado 1057 · Cabina</h1>
+    <h1>Prado 1057 · Carrocería</h1>
     <nav aria-label="Vista"></nav>
   </header>
   <figure>
-    <img id="current" src="catalog.jpg" alt="Taxi con cabina B" />
+    <img id="current" src="catalog.jpg" alt="Taxi actual" />
     <img id="old" src="before-catalog.jpg" alt="Taxi anterior" />
-    <strong>Anterior</strong><strong>B · Actual</strong>
+    <strong>Anterior</strong><strong>Actual</strong>
     <input type="range" aria-label="Porcentaje visible de la versión anterior" value="50" />
   </figure>
   <footer>
@@ -40,7 +40,7 @@
     const range = document.querySelector('input');
     range.oninput = () => document.querySelector('figure').style.setProperty('--cut', range.value+'%');
     const nav = document.querySelector('nav');
-    for (const [file,name] of Object.entries({catalog:'Catálogo',profile:'Perfil',street:'Calle',chase:'Luneta',quarter:'Civil'})){
+    for (const [file,name] of Object.entries({catalog:'Catálogo',reference:'Ángulo 301',profile:'Perfil',street:'Calle',chase:'Luneta',quarter:'Civil'})){
       const button = document.createElement('button');
       button.textContent=name;
       button.setAttribute('aria-pressed',file==='catalog');
@@ -48,7 +48,7 @@
         for (const item of nav.children) item.setAttribute('aria-pressed',item===button);
         document.querySelector('#current').src=file+'.jpg';
         document.querySelector('#old').src='before-'+file+'.jpg';
-        document.querySelector('#current').alt=name+' con cabina B';
+        document.querySelector('#current').alt=name+' actual';
         document.querySelector('#old').alt=name+' anterior';
       };
       nav.append(button);

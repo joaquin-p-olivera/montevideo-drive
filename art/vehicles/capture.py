@@ -63,6 +63,7 @@ def main():
         bare="row&angle=-1.57&d=105&flat&bare",
         portrait="street&portrait&d=7&angle=-.92",
         profile="profile&d=6",
+        reference="catalog&reference&lod=0",
         catalog="catalog&d=13.5&lod=0&angle=-.90",
         detail="d=6.7&portrait&angle=-.49",
         tail="d=6.7&portrait&angle=-2.57",
@@ -85,6 +86,7 @@ def main():
                 "detail",
                 "tail",
                 "catalog",
+                "reference",
             )
         }
     with sync_playwright() as p:

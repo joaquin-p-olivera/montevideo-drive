@@ -144,11 +144,11 @@ export function glazing(shop, spec, car, lod, design) {
       }
   }
   for (const side of [-1, 1]) {
-    const span = (key, color, v0, v1, left, right, cols, rows) =>
+    const span = (key, color, v0, v1, left, right, cols, rows, offset = 0) =>
       shop.patch(key, color, cols, rows, [0, 0, side], (u, q) => {
         const v = mix(v0, v1, q),
           p = rail(mix(left(v), right(v), u), v);
-        p.z *= side;
+        p.z = (p.z + offset) * side;
         return p;
       });
     const a = (v) => edge(1, v),
@@ -158,23 +158,61 @@ export function glazing(shop, spec, car, lod, design) {
     band('paint', paint, 0, 0.041, 1);
     band('body', chrome, 0.041, 0.059, 1);
     band('body', seal, 0.059, 0.082, 1);
-    const upper = 0.797;
+    const upper = 0.836;
     const q = (v) => (v - 0.082) / (upper - 0.082);
-    const rear = (v) => c(v) + 0.216 + 0.091 * (1 - q(v)) ** 6 + 0.089 * q(v) ** 5;
-    const front = (v) => a(v) - 0.065 - 0.098 * q(v) ** 6;
+    const rear = (v) => c(v) + 0.106 + 0.334 * (1 - q(v)) ** 2 + 0.021 * q(v) ** 5;
+    const front = (v) => a(v) - 0.062 - 0.09 * q(v) ** 6;
     const pieces = [
       ['paint', paint, c, 4],
       ['body', seal, (v) => rear(v) - 0.022, 2],
       ['body', 0x212329, rear, 3],
-      ['glass', 0xabc1c8, (v) => rear(v) + 0.022 + 0.163 * Math.max(0, 1 - 1.8 * q(v)), 10],
-      ['body', 0x141619, (v) => b(v) - 0.063, 3],
-      ['glass', 0xabc1c8, (v) => b(v) + 0.063, 12],
-      ['body', seal, (v) => front(v) - 0.025 - 0.19 * Math.max(0, 1 - 3 * q(v)), 4],
+      ['glass', 0xabc1c8, (v) => rear(v) + 0.022 + 0.012, 10],
+      ['body', 0x141619, (v) => b(v) - 0.049, 3],
+      ['glass', 0xabc1c8, (v) => b(v) + 0.049, 12],
+      ['body', seal, (v) => front(v) - 0.025 - 0.111 * Math.max(0, 1 - 3 * q(v)), 4],
       ['paint', paint, front, 2],
     ];
     for (let i = 0; i < pieces.length; i++) {
       const [key, color, left, count] = pieces[i];
       span(key, color, 0.082, upper, left, pieces[i + 1]?.[2] ?? a, count, [18, 8, 4][lod]);
+    }
+    // Fixed rear quarter light, divided from the moving door glass.
+    if (lod < 2)
+      span(
+        'body',
+        seal,
+        0.082,
+        upper,
+        (v) => -0.942 + 0.257 * q(v),
+        (v) => -0.92 + 0.257 * q(v),
+        1,
+        8,
+        0.005
+      );
+    if (!lod) {
+      span(
+        'body',
+        chrome,
+        0.082,
+        upper,
+        (v) => rear(v) - 0.038,
+        (v) => rear(v) - 0.022,
+        1,
+        18,
+        0.002
+      );
+      span('body', chrome, 0.082, upper, front, (v) => front(v) + 0.012, 1, 18, 0.002);
+      span(
+        'body',
+        chrome,
+        upper + 0.03,
+        upper + 0.05,
+        () => rear(upper) - 0.038,
+        () => front(upper) + 0.012,
+        22,
+        1,
+        0.002
+      );
     }
     const left = rear(upper),
       right = front(upper);

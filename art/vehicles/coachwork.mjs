@@ -85,6 +85,12 @@ class Prado extends Workshop {
       p.z -= Math.sign(p.z) * 0.043;
       n = 12;
     }
+    if (this.buildingShell && p.y < 0.96 && x < 0.1 && x > 0.08) {
+      // Raise the grips clear of the fleet stripe.
+      p = p.clone();
+      p.y += 0.019;
+      p.z += Math.sign(p.z) * 0.015;
+    }
     return super.oval(
       key,
       color,
@@ -132,14 +138,14 @@ const studies = {
     lift: 0.022,
   },
   B: {
-    front: 0.082,
-    rear: -0.595,
-    half: 0.669,
+    front: 0.153,
+    rear: -0.721,
+    half: 0.654,
     bend: 4,
     bottom: 0.078,
     header: 0.771,
     width: 0.918,
-    lift: 0.049,
+    lift: 0.041,
   },
   C: {
     front: 0.016,
@@ -153,7 +159,7 @@ const studies = {
   },
 };
 const design = studies[process.argv[3] ?? 'B'];
-const foot = [-1.51, 1.108],
+const foot = [-1.584, 1.093],
   crown = [design.rear, design.front];
 profiles.sedan = { ...original, foot, crown, slope: 0.016, rake: 0.207, waist: 0.933 };
 shop.buildingShell = true;
@@ -178,28 +184,30 @@ function profile(x, y, z) {
   const tip = clamp((Math.abs(x) - 1.68) / 0.54);
   const nose = x > 0 ? tip : 0;
   const corner = tip ** 2 * (w / 0.8) ** 4;
-  const rib = Math.exp(-(((w - 0.46 - 0.18 * hood) / 0.084) ** 2));
+  const rib = Math.exp(-(((w - 0.577 + 0.23 * hood) / 0.084) ** 2));
   const rise = clamp((-x - 0.24) / 1.28) * clamp((1.38 - y) / 0.32) * upper;
   const door = clamp((1.8 - Math.abs(x)) / 0.53) * clamp((w - 0.64) / 0.12);
-  const shoulder = 0.823 - 0.037 * x;
+  const shoulder = 0.836 - 0.055 * x;
   const crease =
-    0.023 * Math.exp(-(((y - shoulder) / 0.058) ** 2)) -
-    0.021 * Math.exp(-(((y - 0.402 + 0.031 * x) / 0.125) ** 2));
+    0.016 * Math.exp(-(((y - shoulder) / 0.055) ** 2)) -
+    0.012 * Math.exp(-(((y - shoulder + 0.103) / 0.083) ** 2)) -
+    0.021 * Math.exp(-(((y - 0.395 + 0.021 * x) / 0.12) ** 2));
   return [
     x -
-      0.045 * nose ** 2 +
+      0.045 * nose ** 2 -
+      0.068 * nose * clamp((0.43 - y) / 0.233) ** 2 +
       (x < 0 ? 0.058 * tip * clamp((0.44 - y) / 0.21) ** 2 : 0) -
-      Math.sign(x) * 0.098 * corner,
+      Math.sign(x) * 0.118 * corner,
     y +
-      0.017 * rise +
-      0.016 * rib * Math.sin(Math.PI * hood) * clamp((y - 0.68) / 0.14) +
+      0.028 * rise +
+      0.015 * rib * Math.sin(Math.PI * hood) * clamp((y - 0.68) / 0.14) +
       cowl +
       upper *
-        (0.014 * hood ** 3 +
-          0.009 * hood ** 4 * Math.exp(-(((y - 0.59) / 0.112) ** 2)) -
-          0.003 * Math.sin(Math.PI * hood) -
-          0.027 * Math.sin(Math.PI * deck)),
-    Math.sign(z) * (w * 0.967 - Math.max(0, w - 0.895) * 0.838 - 0.102 * corner + door * crease),
+        (-0.022 * hood ** 3 +
+          0.009 * hood ** 4 * Math.exp(-(((y - 0.59) / 0.112) ** 2)) +
+          0.014 * Math.sin(Math.PI * hood) -
+          0.006 * Math.sin(Math.PI * deck)),
+    Math.sign(z) * (w * 0.967 - Math.max(0, w - 0.895) * 0.838 - 0.131 * corner + door * crease),
   ];
 }
 

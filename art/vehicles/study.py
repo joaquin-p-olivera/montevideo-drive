@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 from generate import ROOT, build
 from capture import OUT
 
-BASE = "79094aa"
+BASE = "2c91981"
 
 
 def ratio(b):
