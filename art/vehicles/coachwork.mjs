@@ -17,6 +17,9 @@ class Prado extends Workshop {
       const mid = surface(0.5, 0.5);
       if (mid.y > 0.86 && Math.abs(mid.x) < 1.65 && Math.abs(mid.z) > 0.5) return;
     }
+    // Keep the deck patches at the shared screen sill. Upper panels are
+    // generated together in glazing.mjs with their own section curves.
+    if (this.buildingShell && out[1] === 1 && (out[0] !== 0 || surface(0.5, 0.5).y > 1.25)) return;
     const scale = [0.49, 0.66, 0.34][lod];
     const reduce = (n) => Math.max(1, Math.round(n * scale));
     if (Array.isArray(u)) {
@@ -102,11 +105,7 @@ class Prado extends Workshop {
       points.at(-1).x - points[0].x > 1
     )
       return;
-    // Stop the bonded glass gasket inside its painted header and cowl.
-    if (r === 0.012 && points[0].y > 0.8 && points.at(-1).y - points[0].y > 0.3) {
-      points = points.slice(1, -1);
-      r = 0.005;
-    }
+    if (this.buildingShell && (r === 0.012 || r === 0.011) && points[0].y > 0.8) return;
     return super.tube(
       key,
       color,
@@ -121,26 +120,57 @@ const t = CAR_TYPES.sedan;
 // This exporter runs in a dedicated process. Set the glass boundaries before
 // sampling so seals, wipers, door frames and deck panels share the same edges.
 const original = profiles.sedan;
-const foot = [-1.51, 1.125],
-  crown = [-0.846, 0.3];
+const studies = {
+  A: {
+    front: 0.19,
+    rear: -0.75,
+    half: 0.685,
+    bend: 8,
+    bottom: 0.068,
+    header: 0.817,
+    width: 0.955,
+    lift: 0.022,
+  },
+  B: {
+    front: 0.082,
+    rear: -0.595,
+    half: 0.669,
+    bend: 4,
+    bottom: 0.078,
+    header: 0.771,
+    width: 0.918,
+    lift: 0.049,
+  },
+  C: {
+    front: 0.016,
+    rear: -0.532,
+    half: 0.651,
+    bend: 4,
+    bottom: 0.104,
+    header: 0.664,
+    width: 0.898,
+    lift: 0.07,
+  },
+};
+const design = studies[process.argv[3] ?? 'B'];
+const foot = [-1.51, 1.108],
+  crown = [design.rear, design.front];
 profiles.sedan = { ...original, foot, crown, slope: 0.016, rake: 0.207, waist: 0.933 };
 shop.buildingShell = true;
 const face = shell(shop, 'sedan', t);
 shop.buildingShell = false;
-glazing(shop, profiles.sedan, t, lod);
+glazing(shop, profiles.sedan, t, lod, design);
 profiles.sedan = original;
 
 function clamp(v) {
   return Math.max(0, Math.min(1, v));
 }
 function profile(x, y, z) {
-  // Reduce the bow of both pillars, keeping a radius at the roof joint.
-  const belt = 0.933 - 0.042 * x;
-  const v = clamp((y - belt) / (t.H - 0.052 - belt));
-  const back = foot[0] + v * (crown[0] - foot[0]);
-  const front = foot[1] + v * (crown[1] - foot[1]);
-  const u = clamp((x - back) / (front - back));
-  const bow = Math.sin(Math.PI * v);
+  const cowl =
+    design.lift *
+    Math.exp(-(((x - 1.04) / 0.82) ** 2)) *
+    clamp((y - 0.55) / 0.34) *
+    clamp((1.393 - y) / 0.35);
   const hood = clamp((x - foot[1]) / 1.04);
   const deck = clamp((foot[0] - x) / 0.76);
   const upper = clamp((y - 0.37) / 0.35);
@@ -159,20 +189,17 @@ function profile(x, y, z) {
     x -
       0.045 * nose ** 2 +
       (x < 0 ? 0.058 * tip * clamp((0.44 - y) / 0.21) ** 2 : 0) -
-      Math.sign(x) * 0.035 * corner -
-      (2 * u - 1) * 0.055 * bow,
+      Math.sign(x) * 0.098 * corner,
     y +
       0.017 * rise +
-      0.016 * rib * Math.sin(Math.PI * hood) * clamp((y - 0.68) / 0.14) -
-      0.033 * bow +
-      0.125 * (u - 0.55) ** 2 * v ** 4 +
+      0.016 * rib * Math.sin(Math.PI * hood) * clamp((y - 0.68) / 0.14) +
+      cowl +
       upper *
-        (0.039 * hood ** 3 +
+        (0.014 * hood ** 3 +
           0.009 * hood ** 4 * Math.exp(-(((y - 0.59) / 0.112) ** 2)) -
-          0.023 * Math.sin(Math.PI * hood) -
+          0.003 * Math.sin(Math.PI * hood) -
           0.027 * Math.sin(Math.PI * deck)),
-    Math.sign(z) *
-      (w * 0.967 - Math.max(0, w - 0.895) * 0.838 - 0.068 * corner + door * (crease - 0.02 * bow)),
+    Math.sign(z) * (w * 0.967 - Math.max(0, w - 0.895) * 0.838 - 0.102 * corner + door * crease),
   ];
 }
 

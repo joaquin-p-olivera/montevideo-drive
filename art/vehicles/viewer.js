@@ -82,6 +82,10 @@ if (params.has('catalog')) {
   // A long lens and a seamless neutral surround for reading the metal folds.
   camera.beta = 1.514;
   camera.fov = 0.229;
+  if (params.has('fit')) {
+    camera.beta = 1.5562;
+    camera.fov = 0.319;
+  }
   scene.clearColor.set(0.91, 0.925, 0.94, 1);
   scene.fogMode = Scene.FOGMODE_LINEAR;
   scene.fogStart = d + 3;
@@ -110,6 +114,11 @@ async function add(type, x, z) {
   patch.material = shadowMat;
   patch.parent = root;
   for (const mesh of meshes.slice(1)) {
+    if (params.has('clay') && mesh.name === 'Paint') {
+      mesh.useVertexColors = false;
+      mesh.material.albedoTexture = null;
+      mesh.material.albedoColor.set(0.26, 0.29, 0.32);
+    }
     if (mesh.name !== 'Glass') shadows.addShadowCaster(mesh);
     else mesh.material.needDepthPrePass = true;
     if (probe && ['Glass', 'Paint', 'Chrome'].includes(mesh.name)) {

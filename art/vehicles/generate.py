@@ -312,9 +312,8 @@ def cabin(m, taxi, lod):
     m.box("Cabin", "282a2c", (0.76, 0.843, 0), (0.36, 0.19, 1.362))
     if lod == 2:
         return
-    m.box("Cabin", BLACK, (0.518, 1.28, 0), (0.043, 0.075, 0.218))
-    m.box("Cabin", BLACK, (0.50, 1.353, 0), (0.027, 0.099, 0.025))
-    m.box("Chrome", STEEL, (0.493, 1.28, 0), (0.009, 0.059, 0.195))
+    m.box("Cabin", BLACK, (0.279, 1.254, 0), (0.043, 0.075, 0.218))
+    m.box("Chrome", STEEL, (0.254, 1.254, 0), (0.009, 0.059, 0.195))
     m.box("Cabin", BLACK, (0.48, 0.661, 0), (0.66, 0.25, 0.202))
     m.box("Cabin", "82969c", (0.684, 0.879, 0), (0.022, 0.105, 0.166))
 
@@ -674,6 +673,18 @@ def sign(m, lod):
     )
 
 
+def build(streams, taxi, lod):
+    model = Model(lod)
+    model.atlas = livery(taxi, lod)
+    body(model, streams, taxi)
+    cabin(model, taxi, lod)
+    if taxi:
+        fleet.wheels(model, TRACK)
+        fleet.equipment(model)
+        sign(model, lod)
+    return model
+
+
 def main():
     logging.basicConfig(level=logging.INFO)
     for lod in range(3):
@@ -681,14 +692,7 @@ def main():
             subprocess.check_output(["node", ROOT / "coachwork.mjs", str(lod)])
         )
         for taxi in (False, True):
-            model = Model(lod)
-            model.atlas = livery(taxi, lod)
-            body(model, streams, taxi)
-            cabin(model, taxi, lod)
-            if taxi:
-                fleet.wheels(model, TRACK)
-                fleet.equipment(model)
-                sign(model, lod)
+            model = build(streams, taxi, lod)
             model.save(ROOT / f"{'taxi' if taxi else 'civil'}-{lod}.glb")
 
 
