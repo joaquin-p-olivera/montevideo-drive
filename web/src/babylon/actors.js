@@ -1,3 +1,4 @@
+import { loadTorino } from './torino.js';
 import { busDoors } from '../bus-doors.js';
 import { busRenderer } from './cutcsa.js';
 import { articulate, updateReactions, resetReactions } from './pedestrian-reactions.mjs';
@@ -424,7 +425,14 @@ export async function createActors(
   if (cast) cast.torso = people.torso;
   const uploads = [];
   for (const driver of traffic.buses ?? []) {
-    const show = busRenderer(scene, driver, texture, geometry, contact);
+    const asset =
+      driver.model === 'diesel' && texture
+        ? await loadTorino().catch((error) => {
+            console.warn('Torino unavailable', error);
+            return null;
+          })
+        : null;
+    const show = busRenderer(scene, driver, texture, geometry, contact, asset);
     uploads.push((observer) => show(observer, traffic.cars.includes(driver), finish.lights));
   }
   const draw = (kind, data, source, colors, radius, parked, close) =>

@@ -1,0 +1,155 @@
+import { Mesh, PBRMaterial, TransformNode, VertexData } from '@babylonjs/core';
+import { assetBytes, assetStreams } from './asset-streams.js';
+import { doorPose } from '../bus-doors.js';
+import { busAtlas } from './bus-atlas.js';
+
+export async function loadTorino() {
+  const { json, slice, parts } = assetStreams(await assetBytes('./models/buceo/torino.glb.gz', true));
+  const image = json.images[0];
+  const bitmap = await createImageBitmap(new Blob([slice(image.bufferView)], { type: image.mimeType }));
+  return { bitmap, parts };
+}
+
+// Stations measured on the Volksbus shell, in the donor's longitudinal coordinates.
+const openings = [
+  [10.746, 11.9],
+  [1.911, 3.068],
+];
+const local = (y) => (y - 6.15) * 0.966;
+export function torinoRig(scene, root, asset, driver, texture, glass) {
+  const group = new TransformNode('Torino 027', scene);
+  group.parent = root;
+  const paint = new PBRMaterial('027 paint', scene);
+  paint.backFaceCulling = false;
+  paint.albedoTexture = texture(asset.bitmap);
+  paint.metallic = 0.11;
+  paint.roughness = 0.37;
+  paint.clearCoat.isEnabled = true;
+  paint.clearCoat.roughness = 0.22;
+  paint.clearCoat.intensity = 0.2;
+  paint.metallicF0Factor = 0.62;
+  const heads = new PBRMaterial('027 headlights', scene);
+  const tails = new PBRMaterial('027 brake lights', scene);
+  for (const lens of [heads, tails]) {
+    lens.albedoTexture = paint.albedoTexture;
+    lens.backFaceCulling = false;
+    lens.metallic = 0.18;
+    lens.roughness = 0.25;
+  }
+  heads.emissiveTexture = paint.albedoTexture;
+  tails.emissiveTexture = paint.albedoTexture;
+  const axles = [],
+    doors = new Map();
+  for (const {
+    name,
+    geometry: { attributes: a, index },
+  } of asset.parts) {
+    const mesh = new Mesh('027 ' + name, scene);
+    mesh.parent = group;
+    const data = new VertexData();
+    data.positions = a.position.array;
+    data.normals = a.normal.array;
+    data.indices = index.array;
+    data.uvs = a.uv.array;
+    for (let i = 1; i < data.uvs.length; i += 2) data.uvs[i] = 1 - data.uvs[i];
+    mesh.material = name.endsWith('glass')
+      ? glass
+      : name === 'headlights'
+        ? heads
+        : name === 'brakes'
+          ? tails
+          : paint;
+    mesh.receiveShadows = true;
+    if (name.endsWith('Axle')) {
+      mesh.position.set(local(name === 'frontAxle' ? 9.935 : 4.045), 0.514, 0);
+      axles.push(mesh);
+    }
+    if (name.startsWith('leaf')) {
+      const id = name.slice(0, 6),
+        door = Number(name[4]),
+        edge = Number(name[5]);
+      if (!doors.has(id)) {
+        const pivot = new TransformNode(id, scene);
+        pivot.parent = group;
+        pivot.position.set(local(openings[door][edge]), 0, 1.148);
+        doors.set(id, { door, side: edge ? -1 : 1, pivot, base: pivot.position.clone() });
+      }
+      mesh.parent = doors.get(id).pivot;
+    }
+    const origin = mesh.parent === group ? mesh.position : mesh.parent.position;
+    for (let j = 0; j < data.positions.length; j += 3) {
+      data.positions[j] -= origin.x;
+      data.positions[j + 1] -= origin.y;
+      data.positions[j + 2] -= origin.z;
+    }
+    data.applyToMesh(mesh);
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = 2048;
+  canvas.height = 1024;
+  busAtlas(canvas.getContext('2d'), false);
+  const sign = new Mesh('027 destination', scene);
+  sign.parent = group;
+  const panel = new VertexData();
+  panel.positions = [];
+  panel.indices = [];
+  panel.uvs = [];
+  panel.normals = [];
+  function decal(x, y, w, h, point) {
+    const k = panel.positions.length / 3;
+    for (const v of [0, 1])
+      for (const u of [0, 1]) {
+        panel.positions.push(...point(u, v));
+        panel.uvs.push((x + 2 + u * (w - 4)) / 2048, 1 - (y + 2 + (1 - v) * (h - 4)) / 1024);
+      }
+    panel.indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+  }
+  decal(0, 0, 1024, 192, (u, v) => [local(12.18 - 0.086 * v), 2.75 + 0.342 * v, 1.94 * (0.5 - u)]);
+  decal(512, 352, 512, 160, (u, v) => [local(12.285), 0.518 + 0.137 * v, 0.44 * (0.5 - u)]);
+  decal(512, 352, 512, 160, (u, v) => [local(0.023), 1.09 + 0.136 * v, 0.44 * (u - 0.5)]);
+  decal(704, 192, 320, 160, (u, v) => [local(12.266), 1.21 + 0.095 * v, 0.19 * (0.5 - u) + 0.41]);
+  decal(0, 0, 1024, 192, (u, v) => [local(9.54 + 0.855 * u), 1.562 + 0.155 * v, 1.259]);
+  for (const side of [-1, 1]) {
+    decal(0, 192, 704, 160, (u, v) => [
+      local(8.94 + side * (u - 0.5) * 0.86),
+      1.406 + 0.195 * v,
+      1.251 * side,
+    ]);
+    decal(704, 192, 320, 160, (u, v) => [
+      local(4.14 + side * (u - 0.5) * 0.34),
+      1.485 + 0.16 * v,
+      1.251 * side,
+    ]);
+  }
+  VertexData.ComputeNormals(panel.positions, panel.indices, panel.normals, { useRightHandedSystem: true });
+  panel.applyToMesh(sign);
+  const board = (sign.material = new PBRMaterial('027 LED', scene));
+  board.albedoTexture = texture(canvas);
+  board.backFaceCulling = false;
+  board.albedoTexture.hasAlpha = true;
+  board.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+  canvas.getContext('2d').clearRect(0, 192, 2048, 832);
+  const mask = document.createElement('canvas');
+  mask.width = 1024;
+  mask.height = 512;
+  mask.getContext('2d').drawImage(canvas, 0, 0, 1024, 512);
+  board.emissiveTexture = texture(mask);
+  board.emissiveColor.set(1.25, 1, 0.8);
+  board.metallic = 0;
+  board.roughness = 0.42;
+  group.setEnabled(false);
+  return {
+    group,
+    update(power) {
+      for (const wheel of axles) wheel.rotation.z = -driver.distance / 0.514;
+      for (const { door, side, pivot, base } of doors.values()) {
+        const rest = doorPose('diesel', door, side, 0);
+        const pose = doorPose('diesel', door, side, driver.doors.leaves[door].travel);
+        pivot.position.set(base.x + pose.x - rest.x, 0, base.z + pose.z - rest.z);
+        pivot.rotation.y = pose.yaw;
+      }
+      heads.emissiveColor.set(power * 5, power * 4.3, power * 3.3);
+      tails.emissiveColor.set(driver.braking ? 4 : power * 1.25, 0.03, 0.01);
+    },
+  };
+}

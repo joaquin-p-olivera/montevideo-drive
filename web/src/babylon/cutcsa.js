@@ -1,3 +1,4 @@
+import { torinoRig } from './torino.js';
 import { reflectorSkin, wheelSkin } from './bus-trim.js';
 import { foldingDoors, finishPaint, beamSpill } from './bus-fittings.js';
 import { busDoors } from '../bus-doors.js';
@@ -140,7 +141,7 @@ function lettering(scene, texture, variant) {
   return mesh;
 }
 
-export function busRenderer(scene, driver, texture, geometry, contact) {
+export function busRenderer(scene, driver, texture, geometry, contact, asset) {
   const root = new TransformNode('CUTCSA ' + driver.model, scene);
   root.rotationQuaternion = new Quaternion();
   const shade = new Mesh('npc-contact', scene);
@@ -247,6 +248,15 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
   if (texture) lettering(scene, texture, driver.model).parent = close.group;
   const animate = foldingDoors(scene, close.group, driver, materials.get('bus-glass'), texture);
   const cockpit = busCab(scene, close.group, geometry);
+  if (asset) {
+    const glazing = materials.get('bus-glass');
+    glazing.roughness = 0.235;
+    glazing.clearCoat.intensity = 0.24;
+    glazing.metallic = 0.24;
+    glazing.environmentIntensity = 0.82;
+  }
+  const torino = asset && torinoRig(scene, root, asset, driver, texture, materials.get('bus-glass'));
+  if (torino) close.occupant.parent = root;
   let near = false;
   root.setEnabled(false);
   return (observer, active, lights) => {
@@ -257,9 +267,12 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
     root.position.set(p.x + 116, p.y - 15, p.z + 188);
     vehicleRotation(root.rotationQuaternion, 0, r.y, r.z);
     near = distance < (near ? 72 : 65);
-    close.group.setEnabled(near);
-    if (near) animate();
+    const detail = torino && distance < (torino.group.isEnabled() ? 46 : 40);
+    torino?.group.setEnabled(detail);
+    close.group.setEnabled(near && !detail);
+    if (near && !detail) animate();
     const power = driver.doors.lamps ?? lights;
+    if (detail) torino.update(power);
     spill?.(distance < 55 ? power : 0);
     far.group.setEnabled(!near);
     const inside =
@@ -269,7 +282,7 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
         observer.y + p.z - busEye[0] * Math.sin(r.y) + busEye[2] * Math.cos(r.y),
         observer.z - p.y - busEye[1]
       ) < 0.53;
-    close.occupant.setEnabled(!inside);
+    close.occupant.setEnabled(near && !inside);
     materials.get('bus-glass').alpha = inside ? 0.12 : driver.model === 'electric' ? 0.87 : 0.765;
     cockpit.dash.setEnabled(distance < 22);
     cockpit.rim.setEnabled(distance < 22);

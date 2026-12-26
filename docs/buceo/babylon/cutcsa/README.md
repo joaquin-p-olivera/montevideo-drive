@@ -2,6 +2,14 @@
 
 Abrí `play.html` con el perfil Normal o Alta y tránsito habilitado. Desde el inicio avanzá por Rivera, cruzá Solano López y mirá el carril contrario. Al iniciar la simulación, el diésel está detenido unos 310 m al este del punto de partida y el eléctrico viene detrás. La posición al cruzarte con ellos depende de los semáforos y de las colas.
 
+## Torino 027 · modelo de FrankFkN
+
+[Video de las dos puertas y los faros](torino-027.mp4) · [Día](diesel.jpg) · [Noche](torino-noche.jpg) · [Licencia y conversión](../../../../web/public/models/buceo/torino.md)
+
+El modelo cercano usa [Marcopolo Torino VW17-230](https://sketchfab.com/3d-models/marcopolo-torino-vw17-230-dbb5b344102a493185d748f1e9be9bf8) de FrankFkN, adaptado bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). La base es la versión 2011 del Torino 2007 sobre chasis Volksbus, con su interior y sus ruedas. Se cerró el acceso central y se reutilizó el marco de la ventanilla vecina. Los cuatro mecanismos usan las hojas del archivo fuente.
+
+El video muestra la secuencia con las teclas 1 y 2 por separado y los cambios de L de noche. Se capturó en Chromium WebGL 2, con cámaras de inspección. Se tomaron seis muestras por segundo de simulación durante el movimiento. Se prolongaron las vistas fijas para comparar los estados. No tiene audio.
+
 ## Silueta y cartel frontal
 
 El panel LED es un rectángulo plano inclinado con la cabina. El parabrisas conserva su curvatura por debajo del panel. En ambos modelos los costados se cierran hacia el techo y la luneta tiene esquinas enmarcadas. En el BYD el carenado de las baterías sube gradualmente desde los dos extremos.
@@ -17,7 +25,7 @@ Los cristales usan el mismo muestreo de la calle que el auto del jugador. El ref
 
 ## Control de puertas y luces
 
-[Primer plano de ambos mecanismos](accesos.mp4) · [Secuencia anterior de los cinco accesos](puertas.mp4) · [BYD con las tres puertas abiertas](abiertas.jpg) · [Cartel y faros de noche](noche.jpg)
+[Mecanismos de la versión anterior](accesos.mp4) · [Secuencia anterior de los cinco accesos](puertas.mp4) · [BYD con las tres puertas abiertas](abiertas.jpg) · [Cartel y faros de noche](noche.jpg)
 
 Con tránsito activo y sin un viaje de navegación en curso, pulsá **U** para pasar del vehículo del jugador al Torino, al BYD y de vuelta al jugador. El ómnibus sigue el tránsito de Rivera. Podés cambiar las puertas sin frenar, incluso durante una animación. El movimiento del vehículo del jugador queda en pausa mientras operás el ómnibus.
 
@@ -32,11 +40,12 @@ Con tránsito activo y sin un viaje de navegación en curso, pulsá **U** para p
 
 Los dos accesos del Torino y los tres del BYD tienen dos hojas cada uno. La foto lateral de Italo Sorrenti para ACLO muestra la junta central de cada acceso del BYD, la chapa inferior alta en las salidas y los pasamanos en V en la entrada. Las hojas se retraen unos centímetros, giran en sentidos opuestos y frenan antes de invertir la marcha. A 30 Hz la apertura tarda aproximadamente 1,07 s en el Torino y 1,10 s en el BYD. El cierre tarda 1,13 s y 1,17 s respectivamente. Son ajustes del simulador, sin medición en un coche real.
 
-Al abrir, los burletes se separan primero de la carrocería. Los brazos guían las dos hojas hacia adentro hasta unos 88°. Al cerrar, las hojas se alinean antes de comprimir los burletes. El piso del BYD continúa entre los pasos de rueda y los escalones del Torino quedan detrás del recorrido de las hojas. Los dos modelos usan texturas generadas en [bus-trim.js](../../../../web/src/babylon/bus-trim.js) para las llantas, los marcos y las juntas.
+Al abrir, los burletes se separan primero de la carrocería. Los brazos guían las dos hojas hacia adentro hasta unos 88°. Al cerrar, las hojas se alinean antes de comprimir los burletes. El piso del BYD continúa entre los pasos de rueda y los escalones del Torino quedan detrás del recorrido de las hojas. Las versiones procedurales usan texturas generadas en [bus-trim.js](../../../../web/src/babylon/bus-trim.js) para las llantas, los marcos y las juntas.
 
 | Entrada | Cerrada | Abierta |
 | --- | --- | --- |
-| Torino | ![Puerta blanca con dos paños de vidrio](torino-cerrada.jpg) | ![Apertura y escalera](torino-abierta.jpg) |
+| Torino · entrada | ![Puerta blanca con dos paños de vidrio](torino-cerrada.jpg) | ![Apertura y escalera](torino-abierta.jpg) |
+| Torino · salida | ![Salida cerrada](torino-salida-cerrada.jpg) | ![Salida abierta](torino-salida.jpg) |
 | BYD | ![Acceso con barras amarillas en V](byd-cerrada.jpg) | ![Acceso sin escalón interior](byd-abierta.jpg) |
 
 Al cambiar de unidad vuelve el ciclo automático de la parada. El accionamiento manual nunca modifica la velocidad objetivo.
@@ -45,9 +54,9 @@ Al cambiar de unidad vuelve el ciclo automático de la parada. El accionamiento 
 
 ![Diésel en Rivera](diesel.jpg)
 
-[Frente](parada.jpg) · [Ópticas](torino-opticas.jpg) · [Lateral de puertas](torino-puertas.jpg) · [Cola](trasera.jpg) · [Puesto de conducción](cabina-torino.jpg)
+[Frente](parada.jpg) · [Lateral](torino-puertas.jpg) · [Parte trasera](trasera.jpg) · [Acceso trasero abierto](torino-salida.jpg)
 
-El cartel reproduce la disposición del 105 con GEANT en grande y PTE. CARRASCO en dos líneas. El frente toma como referencia el coche 027 de las fotos. El parabrisas se divide en dos paños, con brazos suspendidos, faros en diagonal y una V roja. El coche 946 de la lámina sirve de guía para la ventanilla detrás de la segunda puerta, las rejillas y la disposición de los pilotos.
+El letrero frontal y el lateral indican 105 GEANT vía Pte. Carrasco. El frente lleva la V roja del 027, matrícula ilustrativa y ópticas en diagonal. La versión de distancia media sigue la lámina del 946 para las rejillas y los pilotos.
 
 ## BYD eléctrico · 711
 
@@ -67,12 +76,14 @@ Son vehículos del tránsito. El conductor es estático y no hay ascenso de pasa
 
 ## Geometría y pruebas
 
-Ejes locales en metros con +X hacia delante, +Y hacia arriba y +Z hacia las puertas. Ejes de ruedas en X ±3, centros a Z ±1,09 y radio de 0,48 m. La colisión reserva 11,96 × 2,60 m, sin contar retrovisores. La rotación de los neumáticos sigue la distancia recorrida. La inclinación longitudinal usa la altura del terreno en ambos ejes.
+Ejes locales en metros con +X hacia delante, +Y hacia arriba y +Z hacia las puertas. En los modelos procedurales, ejes de ruedas en X ±3, centros a Z ±1,09 y radio de 0,48 m. La colisión reserva 11,96 × 2,60 m, sin contar retrovisores. La rotación de los neumáticos sigue la distancia recorrida. La inclinación longitudinal usa la altura del terreno en ambos ejes.
 
-El volante tiene pivote propio. A menos de 22 m aparecen el tablero y el volante. Al ubicar la cámara de inspección en el puesto del conductor se oculta el chofer y se aclara el vidrio. Los indicadores son estáticos. La cámara interior permite observar la ruta, sin transferir dirección, acelerador o freno al jugador.
+En la cabina procedural, el volante tiene pivote propio. A menos de 22 m aparecen el tablero y el volante. Al ubicar la cámara de inspección en el puesto del conductor se oculta el chofer y se aclara el vidrio. Los indicadores son estáticos. La cámara interior permite observar la ruta, sin transferir dirección, acelerador o freno al jugador.
 
-Cada coche genera una textura de 2048 × 1024, una máscara emisiva para la matriz LED y el tablero, una textura de suciedad de la carrocería y una atenuación radial para los faros. La luz en el asfalto se simula con planos aditivos, sin sombras dinámicas de los faros. El modelo cercano cambia al lejano a 72 m y vuelve a aparecer a 65 m. Se ocultan a 235 m. Presupuesto por unidad de 8000 triángulos cerca y 1600 lejos.
+Cada modelo procedural genera una textura de 2048 × 1024, una máscara emisiva para la matriz LED y el tablero, una textura de suciedad de la carrocería y una atenuación radial para los faros. La luz en el asfalto se simula con planos aditivos, sin sombras dinámicas de los faros. El modelo cercano cambia al lejano a 72 m y vuelve a aparecer a 65 m. Se ocultan a 235 m. Los dos niveles procedurales mantienen presupuestos de 8000 y 1600 triángulos.
 
-En `web/`, ejecutá `node --test --test-isolation=none tools/bus-doors.test.mjs tools/urban-bus-model.test.mjs tools/babylon/actors.test.mjs`. Se verifican el número de hojas por acceso, la separación de las hojas, la inversión de marcha de cada mecanismo, dimensiones, geometría, parada, giro de ruedas, visibilidad de cabina, reinicio y densidades de tránsito.
+Para el Torino se añade un nivel de 63.678 triángulos de malla importada al acercarse a menos de 40 m. Al alejarse a 46 m vuelve el nivel intermedio. Si no se puede cargar el GLB se usan los niveles procedurales. El radio de rodadura del modelo importado es de 0,514 m.
 
-Capturas en Chromium con WebGL 2. El primer plano de los accesos muestra el estado de la simulación cada cuatro pasos de 1/30 s, con velocidad y ángulo de apertura en la banda inferior y sin audio. Los videos, los primeros planos de ópticas y puertas y las fotos de cabina y accesos abiertos son de la iteración anterior. No se midió rendimiento en hardware de destino.
+En `web/`, ejecutá `node --test --test-isolation=none tools/bus-doors.test.mjs tools/urban-bus-model.test.mjs tools/babylon/actors.test.mjs tools/babylon/torino.test.mjs`. Se verifican el número de hojas por acceso, la separación de las hojas, la inversión de marcha de cada mecanismo, dimensiones, geometría, parada, giro de ruedas, visibilidad de cabina, reinicio y densidades de tránsito.
+
+Los videos accesos.mp4 y puertas.mp4 y la imagen de cabina del Torino corresponden a la versión anterior. No se midió rendimiento en hardware de destino.
