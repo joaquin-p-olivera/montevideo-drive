@@ -1,5 +1,6 @@
 # Rivera y Solano López · Dirección artística
 
+[Auditoría anotada · ocho zonas desde el GT](audit/README.md) ·
 [Ver la comparación entre el juego y el concepto artístico](concept/README.md)
 
 [F0-51](https://github.com/joaquin-p-olivera/montevideo-drive/issues/361) · [Piloto de 300 × 300 m](https://github.com/joaquin-p-olivera/montevideo-drive/issues/359) · Primera revisión para Joaquín
