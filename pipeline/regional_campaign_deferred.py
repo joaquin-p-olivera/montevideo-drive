@@ -16,7 +16,7 @@ from regional_orchestrator import descriptors
 from regional_props_mesh import write_preview
 from regional_props_spatial import radius
 from regional_world import digest, encoded, glb_json, read, require
-from world_grid import tile_id
+
 
 
 def rectangles(cells, certified, limit):
@@ -73,7 +73,10 @@ def corrections(tile, instances, records):
         if item["kind"] == "bus_stop" and item["prototype"] == "bus_shelter":
             marker = dict(item, prototype="bus_stop", shelterWithheld="boundary-clearance",
                           reviewReason="verify-shelter-footprint")
-            marker["placementRadiusM"] = radius(marker)
+            # This field opts an entire package into modern placement validation.
+            # Preserve the source schema and check the actual marker in either case.
+            if "placementRadiusM" in marker:
+                marker["placementRadiusM"] = radius(marker)
             require(distance >= radius(marker), "Surveyed stop needs manual review")
             retained.append(marker)
             action = "retain-stop-marker"
@@ -150,7 +153,7 @@ def prepare_seed(seed, world, records, work):
             inputs.append((region["id"], folder))
         if not changes:
             return seed, []
-        compose(inputs, dest)
+        compose(inputs, dest, work.parent/"diagnostics/parent-audit.json")
     updated = read(dest/"world.json")
     revision = updated["revision"]
     before = {t["id"]: t for t in world["tiles"]}

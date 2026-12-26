@@ -5,7 +5,7 @@ on:
       operation:
         type: choice
         description: Plan, build, verify or prepare a checkpoint for integration
-        options: [campaign-plan, campaign, verify-checkpoint, verify-rivera, verify-recovery, quality, recover]
+        options: [campaign-plan, campaign, verify-checkpoint, verify-rivera, verify-recovery, quality, recover, backup, restore-backup]
         default: campaign-plan
       area:
         description: Neighborhood, grid bounds, auto-400 or deferred
@@ -16,7 +16,7 @@ on:
         options: [pilot-304, reference-300, resume, repair, next]
         default: pilot-304
       checkpoint_run:
-        description: Previous run for resume, repair, next, verification, quality or recovery
+        description: Checkpoint run, or source key for restore-backup
       certificate:
         description: Approved certificate for resume, repair, next, verification, quality or recovery
       batch_size:
@@ -135,6 +135,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          sparse-checkout: |
+            .github
+            pipeline
+            architecture
+            web
       - uses: ./.github/actions/photo-inputs
         if: inputs.campaign_source == 'pilot-304' || inputs.campaign_source == 'reference-300'
         with:
@@ -365,4 +370,69 @@ jobs:
           path: |
             data/integration/integration.json
             data/integration/observations.json
+          if-no-files-found: error
+  archive:
+    needs: [campaign, quality]
+    if: >-
+      always() && !cancelled() && github.event_name == 'workflow_dispatch' &&
+      (inputs.operation == 'backup' || inputs.operation == 'restore-backup' || needs.quality.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: archive-${{ needs.campaign.outputs.certificate || inputs.certificate }}
+      cancel-in-progress: false
+    env:
+      CERTIFICATE: ${{ needs.campaign.outputs.certificate || inputs.certificate }}
+      SOURCE: ${{ (inputs.operation == 'backup' || inputs.operation == 'restore-backup') && inputs.checkpoint_run || github.run_id }}
+      MODE: ${{ inputs.operation == 'restore-backup' && 'restore-backup' || 'backup' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            pipeline
+            architecture
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        if: env.MODE == 'backup'
+        with:
+          name: territorial-checkpoint
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.campaign.outputs.certificate && github.run_id || inputs.checkpoint_run }}
+          path: data/checkpoint
+      - uses: actions/download-artifact@v4
+        if: env.MODE == 'backup'
+        with:
+          name: regional-evidence-${{ env.CERTIFICATE }}
+          github-token: ${{ github.token }}
+          run-id: ${{ env.SOURCE }}
+          path: data/history
+      - run: python -m pip install numpy scipy geopandas rasterio pillow shapely==2.2.0
+      - name: Verify an unpublished backup by downloading and restoring all parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python pipeline/regional_campaign_backup.py "$MODE" "$SOURCE" "$CERTIFICATE" data
+          echo "Verified checkpoint $CERTIFICATE with source key $SOURCE." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-backup-report
+          path: data/verified/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: env.MODE == 'restore-backup'
+        with:
+          name: territorial-checkpoint
+          path: data/restored/checkpoint/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: env.MODE == 'restore-backup'
+        with:
+          name: regional-evidence-${{ env.CERTIFICATE }}
+          path: data/restored/history/
           if-no-files-found: error
