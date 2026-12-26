@@ -88,17 +88,18 @@ def restore(bundle, destination, expected):
 
 def reconstruct(seed, work, build, roofer, diagnostics):
     atomic(diagnostics/"build.json", build)
-    with tempfile.TemporaryDirectory(dir=work) as folder:
-        scratchpad = Path(folder)
-        try:
-            expansion.build(SimpleNamespace(out=scratchpad, world=seed.world, roofer=roofer), build)
-        finally:
-            for name in ("result.json", "cross-batch-audit.json"):
-                path = scratchpad/"state"/name
-                if path.exists():
-                    atomic(diagnostics/name, read(path))
-        (scratchpad/"city").rename(work/"city")
-        atomic(work/"state/result.json", read(scratchpad/"state/result.json"))
+    # The enclosing batch owns this cache. Only verified matching packages survive a replan.
+    scratchpad = work/"reconstruction"
+    scratchpad.mkdir(exist_ok=True)
+    try:
+        expansion.build(SimpleNamespace(out=scratchpad, world=seed.world, roofer=roofer, workers=2), build)
+    finally:
+        for name in ("result.json", "cross-batch-audit.json"):
+            path = scratchpad/"state"/name
+            if path.exists():
+                atomic(diagnostics/name, read(path))
+    (scratchpad/"city").rename(work/"city")
+    atomic(work/"state/result.json", read(scratchpad/"state/result.json"))
 
 
 def execute(seed, plan, history, root, catalog, roofer, token, max_batches, *,
@@ -110,6 +111,8 @@ def execute(seed, plan, history, root, catalog, roofer, token, max_batches, *,
     latest = None
     repairs = 0
     while len(history) < len(plan["groups"]) and (not max_batches or len(history)-start < max_batches):
+        if plan.get("request", {}).get("targetTotal"):
+            repairs = 0
         number = len(history)
         label = f"batch-{number+1:03d}"
         destination = root/label
@@ -140,6 +143,8 @@ def execute(seed, plan, history, root, catalog, roofer, token, max_batches, *,
                     atomic(attempt/"replacement.json", revised)
                     logging.warning("Replanned %s after verified conflict: %s", label, revised["repairs"][-1])
                     plan = revised
+            if (work/"reconstruction").is_dir():
+                shutil.rmtree(work/"reconstruction")
             receipt = certify(seed, work, build, plan, history, token)
             verify_history(plan, receipt)
             audit = progress(plan, receipt) if plan.get("request", {}).get("targetTotal") else None

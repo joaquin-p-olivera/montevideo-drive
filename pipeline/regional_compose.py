@@ -19,6 +19,23 @@ class SeamConflict(ValueError):
     """Independent outputs disagree; rebuild the shared processing context."""
 
 
+def locate_conflicts(errors, urban, props):
+    """Bind IDs in a failed audit to the owning packages before discarding scratch geometry."""
+    ids = {key for row in errors for key in row.get("ids", [])}
+    owners = {}
+    for data, field in ((urban, "ownedBuildings"), (props, "instances")):
+        for sid, tile in data.items():
+            for record in tile[field]:
+                key = record["id"]
+                if key in ids:
+                    require(key not in owners and record["owner"] == sid, "Ambiguous conflict owner")
+                    owners[key] = sid
+    for row in errors:
+        if row.get("ids"):
+            require(set(row["ids"]) <= owners.keys(), "Missing conflict owner")
+            row["ownerTiles"] = [owners[k] for k in row["ids"]]
+
+
 def compose(inputs, out, audit_path=None):
     out = Path(out)
     require(not out.exists(), f"Output already exists: {out}")
@@ -135,6 +152,8 @@ def compose(inputs, out, audit_path=None):
             result={"schemaVersion":1,"kind":"cross-batch-validation","edges":edges,
                     "corners":corners,"ownership":ownership,
                     "passed":all(s["passed"] for s in edges+corners) and ownership["passed"]}
+            if ownership["errors"]:
+                locate_conflicts(ownership["errors"], urban, prop_meta)
             data=encoded(result)
             if audit_path:
                 audit_path=Path(audit_path)
