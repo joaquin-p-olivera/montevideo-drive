@@ -104,7 +104,11 @@ def replace(prior, certified, certificate, index, data, districts, catalog, save
     history = prior.get("repairs", [])
     excluded = rejected | {sid for event in history for sid in event["deferred"]}
     request = prior["request"]
-    territory, surveys, frozen, rows = planner.prospects(request, index, data, districts, catalog, saved)
+    pinned = prior.get("surveys")
+    if pinned is not None:
+        require([digest(encoded(s)) for s in pinned] == prior["surveyDigests"], "Damaged frontier survey")
+    territory, surveys, frozen, rows = planner.prospects(request, index, data, districts, catalog, saved,
+                                                         pinned=pinned)
     start = len(certified)
     prefix = prior["groups"][:start]
     groups = prefix + regroup(prior["groups"][start:], rows, frozen, excluded, request["batchSize"])

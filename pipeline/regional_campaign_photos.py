@@ -37,15 +37,20 @@ def targets(folder, entry, known):
     return set(gaps)-known
 
 
-def survey_gaps(root, world, folder, prior, scope, limit, owners, token, *, recovery=False):
+def survey_gaps(root, world, folder, prior, scope, limit, owners, token, *, recovery=False, adaptive=False, revisit_pass=False):
     index = read(folder/"index.json")
     tiles = {t["id"]: t for t in world["tiles"]}
     plan = photos.campaign(index, prior, tiles, world["revision"], limit or 24)
     queue = priorities(index, prior, scope, limit)
+    if adaptive:
+        from regional_campaign_scale import allocate
+        queue = allocate(queue, prior, limit, owners, revisit=revisit_pass)
     report = dict(worldRevision=world["revision"], inputIndex=index["revision"], queue=queue,
                   selected=0, analyzed=0, newSegments=0, surveyed=[],
                   priorRevision=prior["revision"], measuredBefore=index["totals"]["measuredTints"],
                   complementary=[])
+    if adaptive:
+        report["allocated"] = sum(j["budget"] for j in queue)
     if not owners or limit < 2 or not queue:
         return prior, report
     require(token, "Camera access required")

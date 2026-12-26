@@ -54,8 +54,13 @@ def verify_history(plan, receipt):
                 and record["previous"] == proof["previousRevision"] == parent
                 and proof["currentRevision"] == record["worldRevision"]
                 and proof["newTiles"] == len(record["added"]), "Broken campaign chain")
+        if plan["request"].get("targetTotal"):
+            require(proof["totalTiles"] == proof["priorTiles"] + len(record["added"]), "Batch size drift")
         parent = record["worldRevision"]
     require(parent == receipt["worldRevision"], "Uncertified world revision")
+    if receipt["complete"] and plan["request"].get("targetTotal"):
+        require(history[-1]["verification"]["totalTiles"] == plan["request"]["targetTotal"],
+                "Expansion did not reach the requested total")
 
 
 def restore(bundle, destination, expected):
@@ -187,6 +192,14 @@ def run(args):
             world, index = seed.validate()
             request = dict(baseline=seed.revision, neighborhood=args.neighborhood, bounds=args.bounds,
                            count=args.count, batchSize=args.batch_size, photoLimit=args.photo_limit)
+            if args.target_total is not None:
+                from regional_campaign_scale import frontier
+                from regional_territory import build as territory
+                count = args.target_total - len(world["tiles"])
+                targets = frontier(territory(data, districts, index, seed.revision), count)
+                previous = receipt["history"] if args.checkpoint else []
+                request.update(targetTotal=args.target_total, count=count, frontier=targets,
+                               priorOwners=sorted({sid for b in previous for sid in b["added"]}))
             plan = prepare(request, index, data, districts, catalog, args.survey, world=world)
         atomic(root/"plan.json", plan)
         logging.info("Selected %d sectors across %d batches", len(plan["selected"]), len(plan["groups"]))
@@ -203,6 +216,7 @@ def main():
     parser.add_argument("--certificate")
     parser.add_argument("--revision")
     target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--target-total", type=int)
     target.add_argument("--neighborhood")
     target.add_argument("--bounds", nargs=4, type=int)
     target.add_argument("--resume", action="store_true")
