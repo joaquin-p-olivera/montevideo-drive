@@ -56,18 +56,27 @@ def fabric(key, maps):
             base[patch] = np.outer(shade[patch], color)
             base[(abs(edge + 4) < 1.3) & ((a + b) % 8 < 5) & patch] = [193, 169, 125]
     else:
-        # Sol's woven jacket. Dyed bands cross the body and both sleeves.
-        cloth = (y > 223) & (y < 381) | ((abs(x - 384) < 129) & (y > 71) & (y < 565))
-        cloth &= (value < 138) & (value > 12) & (base[:, :, 0] > base[:, :, 2] + 5)
-        rows = (y + 3 * np.sin(x * 0.039)) % 92
-        dye = np.tile([147.0, 59.0, 49.0], (size, size, 1))
-        dye[rows < 49] = [38, 103, 99]
-        dye[(rows < 8) | (abs(rows - 49) < 4)] = [235, 159, 71]
-        dye[abs(abs(x % 42 - 21) + abs(rows - 28) - 14) < 3] = [233, 198, 144]
-        dye[(rows > 63) & (rows < 80)] = [91, 41, 67]
-        base[cloth] = (
-            dye[cloth] * ((value / 62) ** 0.72 * (1 + 0.064 * weave))[cloth, None]
-        )
+        # F04 body UV islands. Keep the zip, folds, hands and soles intact.
+        side = abs(x - 384)
+        jacket = ((y > 222) & (y < 389)) | ((side < 132) & (y > 68) & (y < 566))
+        jacket &= (value < 150) & (value > 11) & (base[:, :, 0] > base[:, :, 2] + 4)
+        trousers = (side > 139) & (y > 422) & (value > 5)
+        shoes = (side > 122) & (side < 256) & (y < 218) & (value > 5)
+        cloth = jacket | trousers | shoes
+        dye = np.tile([194.0, 36.0, 93.0], (size, size, 1))
+        # Contrast yoke and twin sleeve piping.
+        dye[y > 430] = [43, 31, 55]
+        dye[(side > 132) & (abs(y - 309) < 28)] = [47, 33, 57]
+        dye[(side > 132) & (abs(abs(y - 309) - 11) < 5)] = [249, 224, 221]
+        dye[trousers] = [34, 33, 51]
+        stripe = abs(side - 252)
+        dye[trousers & (stripe < 11)] = [210, 42, 100]
+        dye[trousers & (abs(stripe - 12) < 3)] = [240, 222, 220]
+        dye[shoes] = [218, 212, 206]
+        dye[shoes & (abs(y - 153) < 9)] = [205, 43, 99]
+        ref = np.where(trousers, 104, np.where(shoes, 26, 63))
+        shade = np.clip((value / ref) ** 0.65, 0.48, 1.45)
+        base[cloth] = dye[cloth] * (shade * (1 + 0.036 * weave))[cloth, None]
     rough[cloth] = 228
     return [
         Image.fromarray(np.clip(base, 0, 255).astype("uint8")),

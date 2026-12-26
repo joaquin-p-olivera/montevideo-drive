@@ -43,7 +43,7 @@ CAST = [
     ("m20", "Daniel", "Cuidacoches", 1.77, 1.26, "vest cap"),
     ("m18", "Damián", "Joven", 1.81, 1.36, ""),
     ("f03", "Malena", "Activista", 1.65, 1.29, "green beads"),
-    ("f04", "Sol", "Activista", 1.74, 1.32, "green band skirt"),
+    ("f04", "Sol", "Activista", 1.74, 1.32, "green cap hoops sling trainers"),
 ]
 
 

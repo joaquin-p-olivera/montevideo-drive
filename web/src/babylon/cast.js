@@ -46,7 +46,6 @@ export function dress(scene, person, { entry, materials, pack }) {
     accessories,
     animate(...args) {
       animate(...args);
-      for (const mesh of accessories) if (mesh.isEnabled()) mesh.metadata?.refit?.();
       if (scene.activeCamera)
         detail(scene.activeCamera.globalPosition.subtract(person.mesh.position).length());
     },
