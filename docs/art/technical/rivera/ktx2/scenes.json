@@ -1,0 +1,267 @@
+{
+  "apartments": {
+    "frame_rmse": {
+      "brick": 3.275,
+      "drive": 1.969
+    },
+    "mixed": {
+      "draws": 4,
+      "files": {
+        "brick-0.glb": 536836,
+        "codec/decoder.js": 25012,
+        "codec/msc_basis_transcoder.js": 63318,
+        "codec/msc_basis_transcoder.wasm": 455582,
+        "normal.png": 652038,
+        "paint.ktx2": 724965,
+        "plaster-0.glb": 361428,
+        "sidewalks/normal.png": 225211,
+        "sidewalks/paint.png": 822931,
+        "sidewalks/plain-0.glb": 121072,
+        "sidewalks/surface.png": 797564,
+        "surface.png": 303113,
+        "terrace-0.glb": 1475332
+      },
+      "formats": [
+        [
+          "data:/paint.ktx2",
+          37492,
+          true,
+          true
+        ]
+      ],
+      "triangles": 45552
+    },
+    "png": {
+      "draws": 4,
+      "files": {
+        "brick-0.glb": 536700,
+        "normal.png": 652038,
+        "paint.png": 2368279,
+        "plaster-0.glb": 361296,
+        "sidewalks/normal.png": 225211,
+        "sidewalks/paint.png": 822931,
+        "sidewalks/plain-0.glb": 121072,
+        "sidewalks/surface.png": 797564,
+        "surface.png": 303113,
+        "terrace-0.glb": 1475200
+      },
+      "formats": [],
+      "triangles": 45552
+    }
+  },
+  "browser": "156.0.8078.79",
+  "garages": {
+    "frame_rmse": {
+      "gate": 2.782,
+      "street": 0.83
+    },
+    "mixed": {
+      "draws": 8,
+      "files": {
+        "codec/decoder.js": 25012,
+        "codec/msc_basis_transcoder.js": 63318,
+        "codec/msc_basis_transcoder.wasm": 455582,
+        "codec/uastc_astc.wasm": 12212,
+        "codec/zstddec.wasm": 29232,
+        "entrances/bronze-0.glb": 99316,
+        "entrances/normal.png": 154864,
+        "entrances/paint.ktx2": 194194,
+        "entrances/surface.ktx2": 578105,
+        "gate-0.glb": 155300,
+        "normal.png": 159999,
+        "open-0.glb": 70700,
+        "paint.ktx2": 205161,
+        "shutter-0.glb": 68072,
+        "sidewalks/drive-0.glb": 84972,
+        "sidewalks/normal.png": 225211,
+        "sidewalks/paint.png": 822931,
+        "sidewalks/plain-0.glb": 121072,
+        "sidewalks/surface.png": 797564,
+        "surface.ktx2": 538561,
+        "wood-0.glb": 103224
+      },
+      "formats": [
+        [
+          "data:/paint.ktx2",
+          37492,
+          true,
+          true
+        ],
+        [
+          "data:/surface.ktx2",
+          37808,
+          true,
+          false
+        ],
+        [
+          "data:/entrances/paint.ktx2",
+          37492,
+          true,
+          true
+        ],
+        [
+          "data:/entrances/surface.ktx2",
+          37808,
+          true,
+          false
+        ]
+      ],
+      "triangles": 33828
+    },
+    "png": {
+      "draws": 8,
+      "files": {
+        "entrances/bronze-0.glb": 99084,
+        "entrances/normal.png": 154864,
+        "entrances/paint.png": 561156,
+        "entrances/surface.png": 655762,
+        "gate-0.glb": 155072,
+        "normal.png": 159999,
+        "open-0.glb": 70468,
+        "paint.png": 635319,
+        "shutter-0.glb": 67840,
+        "sidewalks/drive-0.glb": 84972,
+        "sidewalks/normal.png": 225211,
+        "sidewalks/paint.png": 822931,
+        "sidewalks/plain-0.glb": 121072,
+        "sidewalks/surface.png": 797564,
+        "surface.png": 668340,
+        "wood-0.glb": 102996
+      },
+      "formats": [],
+      "triangles": 33828
+    }
+  },
+  "stops": {
+    "frame_rmse": {
+      "bench": 1.864,
+      "stop": 1.439
+    },
+    "mixed": {
+      "draws": 15,
+      "files": {
+        "characters/jacket-1.glb": 278752,
+        "codec/decoder.js": 25012,
+        "codec/msc_basis_transcoder.js": 63318,
+        "codec/msc_basis_transcoder.wasm": 455582,
+        "codec/uastc_astc.wasm": 12212,
+        "codec/zstddec.wasm": 29232,
+        "entrances/bronze-0.glb": 99316,
+        "entrances/normal.png": 154864,
+        "entrances/paint.ktx2": 194194,
+        "entrances/surface.ktx2": 578105,
+        "garages/normal.png": 159999,
+        "garages/paint.ktx2": 205161,
+        "garages/surface.ktx2": 538561,
+        "garages/wood-0.glb": 103224,
+        "metal-0.glb": 105944,
+        "normal.ktx2": 120851,
+        "paint.ktx2": 185915,
+        "pole-0.glb": 23580,
+        "sidewalks/drive-0.glb": 84972,
+        "sidewalks/normal.png": 225211,
+        "sidewalks/paint.png": 822931,
+        "sidewalks/plain-0.glb": 121072,
+        "sidewalks/surface.png": 797564,
+        "surface.ktx2": 415803,
+        "timber-0.glb": 156692,
+        "windows/aluminium-0-0.glb": 54060,
+        "windows/aluminium-1-0.glb": 59136,
+        "windows/aluminium-2-0.glb": 65904,
+        "windows/normal.png": 100140,
+        "windows/paint.ktx2": 185789,
+        "windows/surface.ktx2": 454472
+      },
+      "formats": [
+        [
+          "data:/entrances/paint.ktx2",
+          37492,
+          true,
+          true
+        ],
+        [
+          "data:/entrances/surface.ktx2",
+          37808,
+          true,
+          false
+        ],
+        [
+          "data:/windows/paint.ktx2",
+          37492,
+          true,
+          true
+        ],
+        [
+          "data:/windows/surface.ktx2",
+          37808,
+          true,
+          false
+        ],
+        [
+          "data:/garages/paint.ktx2",
+          37492,
+          true,
+          true
+        ],
+        [
+          "data:/garages/surface.ktx2",
+          37808,
+          true,
+          false
+        ],
+        [
+          "data:/normal.ktx2",
+          37808,
+          true,
+          false
+        ],
+        [
+          "data:/paint.ktx2",
+          37492,
+          true,
+          true
+        ],
+        [
+          "data:/surface.ktx2",
+          37808,
+          true,
+          false
+        ]
+      ],
+      "triangles": 34720
+    },
+    "png": {
+      "draws": 15,
+      "files": {
+        "characters/jacket-1.glb": 278752,
+        "entrances/bronze-0.glb": 99084,
+        "entrances/normal.png": 154864,
+        "entrances/paint.png": 561156,
+        "entrances/surface.png": 655762,
+        "garages/normal.png": 159999,
+        "garages/paint.png": 635319,
+        "garages/surface.png": 668340,
+        "garages/wood-0.glb": 102996,
+        "metal-0.glb": 105620,
+        "normal.png": 136282,
+        "paint.png": 569713,
+        "pole-0.glb": 23256,
+        "sidewalks/drive-0.glb": 84972,
+        "sidewalks/normal.png": 225211,
+        "sidewalks/paint.png": 822931,
+        "sidewalks/plain-0.glb": 121072,
+        "sidewalks/surface.png": 797564,
+        "surface.png": 558802,
+        "timber-0.glb": 156364,
+        "windows/aluminium-0-0.glb": 53828,
+        "windows/aluminium-1-0.glb": 58904,
+        "windows/aluminium-2-0.glb": 65672,
+        "windows/normal.png": 100140,
+        "windows/paint.png": 541045,
+        "windows/surface.png": 520461
+      },
+      "formats": [],
+      "triangles": 34720
+    }
+  }
+}
