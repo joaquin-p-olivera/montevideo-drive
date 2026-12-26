@@ -5,9 +5,29 @@
     "heroTriangles": 24337,
     "localLightUpdates": 3,
     "mirrorMeshes": null,
-    "bounceMs": 18.5,
+    "bounceMs": 41,
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 2,
+      "triangles": 964,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
     "architecture": {
-      "setupMs": 43.600000001490116,
+      "setupMs": 53.10000000009313,
       "reusedFinishes": 2,
       "layers": 16,
       "triangles": 19914,
@@ -22,26 +42,31 @@
     },
     "sunMaps": 2,
     "sunMapSize": 2048,
-    "meshCount": 1390,
-    "textures": 164,
+    "meshCount": 1483,
+    "textures": 177,
     "prePassSamples": 1,
     "lights": 4,
     "webgpu": true,
     "ssr": false,
     "planar": false,
-    "indices": 8373795,
+    "indices": 7416891,
     "width": 640,
     "height": 360,
     "models21": {
       "requested": "all",
       "vehicle": "taxi",
+      "pair": 10,
       "people": 2,
+      "actors": [
+        "f17",
+        "m09"
+      ],
       "ready": true
     },
     "showcase": true,
     "riveraModels": {
       "triangles": 77795,
-      "activeTrees": 4,
+      "activeTrees": 2,
       "terraces": 2,
       "planters": 5
     },
@@ -58,27 +83,26 @@
     "civilian": {
       "visible": true,
       "bones": 80,
-      "triangles": 3696,
-      "p3d": "f01",
-      "style": 1
+      "triangles": 3577
     },
     "resident": {
       "visible": true,
       "bones": 80,
-      "triangles": 8684,
-      "p3d": "m04",
-      "style": 0
+      "triangles": 7426
     },
     "volume": true,
     "playerTriangles": 26501,
     "level": 2,
-    "triangles": 2569540,
+    "triangles": 2554596,
     "player": {
       "x": -104.43762312242032,
       "y": 193.2797335420959,
       "z": 14.538161644166609,
       "heading": 0.543509255,
       "speed": 11.09999999999998,
+      "lights": "auto",
+      "flashing": 0,
+      "filament": 0,
       "steer": -0.34390000000000004,
       "pitch": -0.04423508906693454,
       "roll": -0.015240188861785216,
@@ -92,12 +116,12 @@
     "clock": 1.7999999999999985,
     "shadowPasses": [
       {
-        "total": 313,
+        "total": 339,
         "rejected": 67,
-        "skippedIndices": 197925
+        "skippedIndices": 194328
       },
       {
-        "total": 313,
+        "total": 339,
         "rejected": 0,
         "skippedIndices": 0
       }
@@ -110,16 +134,16 @@
       "loaded": 25,
       "pending": 0
     },
-    "tiles": 2815,
-    "activeTiles": 950,
+    "tiles": 2812,
+    "activeTiles": 947,
     "backdropTiles": 74,
-    "residentTiles": 1127,
-    "uploadedTiles": 1127,
+    "residentTiles": 1124,
+    "uploadedTiles": 1124,
     "evictedTiles": 0,
-    "residentBytes": 109662512,
-    "residentTriangles": 1198320,
-    "compactIndexBytesSaved": 7189920,
-    "nearTrees": 25,
+    "residentBytes": 107820656,
+    "residentTriangles": 1183376,
+    "compactIndexBytesSaved": 7100256,
+    "nearTrees": 23,
     "farTrees": 265,
     "cars": 100,
     "moving": 92,
@@ -194,13 +218,13 @@
     }
   },
   "assets": [
-    "color-0.webp",
-    "f01.glb.gz",
-    "hair-0.webp",
-    "m04.glb.gz",
-    "normal-0.webp",
-    "rough-0.webp",
-    "taxi-0.glb"
+    "/babylon/diversity/2/color-1.webp",
+    "/babylon/diversity/2/f17.glb.gz",
+    "/babylon/diversity/2/hair-1.webp",
+    "/babylon/diversity/2/m09.glb.gz",
+    "/babylon/diversity/2/normal-1.webp",
+    "/babylon/diversity/2/rough-1.webp",
+    "/models/elysee-taxi.glb"
   ],
   "errors": []
 }

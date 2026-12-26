@@ -5,9 +5,29 @@
     "heroTriangles": 73926,
     "localLightUpdates": 3,
     "mirrorMeshes": null,
-    "bounceMs": 26.699999999254942,
+    "bounceMs": 18.099999999976717,
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 2,
+      "triangles": 964,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
     "architecture": {
-      "setupMs": 70.30000000074506,
+      "setupMs": 62.5,
       "reusedFinishes": 2,
       "layers": 16,
       "triangles": 19914,
@@ -22,20 +42,20 @@
     },
     "sunMaps": 2,
     "sunMapSize": 2048,
-    "meshCount": 1393,
-    "textures": 163,
+    "meshCount": 1488,
+    "textures": 185,
     "prePassSamples": 1,
     "lights": 4,
     "webgpu": true,
     "ssr": false,
     "planar": false,
-    "indices": 8772294,
+    "indices": 7816713,
     "width": 640,
     "height": 360,
     "showcase": true,
     "riveraModels": {
       "triangles": 77795,
-      "activeTrees": 4,
+      "activeTrees": 2,
       "terraces": 2,
       "planters": 5
     },
@@ -62,13 +82,16 @@
     "volume": true,
     "playerTriangles": 26501,
     "level": 2,
-    "triangles": 2569540,
+    "triangles": 2554596,
     "player": {
       "x": -104.43762312242032,
       "y": 193.2797335420959,
       "z": 14.538161644166609,
       "heading": 0.543509255,
       "speed": 11.09999999999998,
+      "lights": "auto",
+      "flashing": 0,
+      "filament": 0,
       "steer": -0.34390000000000004,
       "pitch": -0.04423508906693454,
       "roll": -0.015240188861785216,
@@ -82,12 +105,12 @@
     "clock": 1.7999999999999985,
     "shadowPasses": [
       {
-        "total": 311,
+        "total": 338,
         "rejected": 67,
-        "skippedIndices": 197925
+        "skippedIndices": 194328
       },
       {
-        "total": 311,
+        "total": 338,
         "rejected": 0,
         "skippedIndices": 0
       }
@@ -100,16 +123,16 @@
       "loaded": 25,
       "pending": 0
     },
-    "tiles": 2815,
-    "activeTiles": 950,
+    "tiles": 2812,
+    "activeTiles": 947,
     "backdropTiles": 74,
-    "residentTiles": 1127,
-    "uploadedTiles": 1127,
+    "residentTiles": 1124,
+    "uploadedTiles": 1124,
     "evictedTiles": 0,
-    "residentBytes": 109662512,
-    "residentTriangles": 1198320,
-    "compactIndexBytesSaved": 7189920,
-    "nearTrees": 25,
+    "residentBytes": 107820656,
+    "residentTriangles": 1183376,
+    "compactIndexBytesSaved": 7100256,
+    "nearTrees": 23,
     "farTrees": 265,
     "cars": 100,
     "moving": 92,
