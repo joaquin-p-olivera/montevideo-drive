@@ -4,6 +4,7 @@ import { createDrive } from './drive.js';
 import { createActors } from './actors.js';
 import { rig, visibility } from './blocks.js';
 import { district } from './district.js';
+import { trialResult } from './model-trial.js';
 import { neighborhood } from './neighborhood.js';
 import { babylon, prepareGPU } from './engine.js';
 
@@ -56,6 +57,14 @@ export async function buceo(canvas, settings) {
     (pilot.city.tiles ?? []).reduce((n, g) => n + (g.roof + g.mark) / 3, 0);
   const stats = () => ({
     ...engine.stats(),
+    ...(settings.models21
+      ? {
+          models21: trialResult(
+            { requested: settings.models21, vehicle: settings.vehicle, pair: settings.castPair },
+            pilot
+          ),
+        }
+      : {}),
     ...(pilot.showcase ? { showcase: true, riveraModels: pilot.riveraModels?.stats() ?? null } : {}),
     ...(pilot.film ? { film: pilot.film } : {}),
     ...(pilot.wardrobe?.commuter?.stats ? { civilian: pilot.wardrobe.commuter.stats() } : {}),

@@ -84,6 +84,7 @@ export function snapshot(sim, settings) {
   const { session, ...graphics } = settings;
   return {
     graphics,
+    ...(state.models21 ? { models21: state.models21 } : {}),
     ...(settings.volume
       ? {
           ...(settings.showcase

@@ -1,0 +1,230 @@
+{
+  "tick": 108,
+  "state": {
+    "shopReflection": null,
+    "heroTriangles": 24337,
+    "localLightUpdates": 3,
+    "mirrorMeshes": null,
+    "bounceMs": 41,
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 2,
+      "triangles": 964,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
+    "architecture": {
+      "setupMs": 53.10000000009313,
+      "reusedFinishes": 2,
+      "layers": 16,
+      "triangles": 19914,
+      "texturePixels": 7382016
+    },
+    "riveraQuality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "sunMaps": 2,
+    "sunMapSize": 2048,
+    "meshCount": 1483,
+    "textures": 177,
+    "prePassSamples": 1,
+    "lights": 4,
+    "webgpu": true,
+    "ssr": false,
+    "planar": false,
+    "indices": 7416891,
+    "width": 640,
+    "height": 360,
+    "models21": {
+      "requested": "all",
+      "vehicle": "taxi",
+      "pair": 10,
+      "people": 2,
+      "actors": [
+        "f17",
+        "m09"
+      ],
+      "ready": true
+    },
+    "showcase": true,
+    "riveraModels": {
+      "triangles": 77795,
+      "activeTrees": 2,
+      "terraces": 2,
+      "planters": 5
+    },
+    "film": {
+      "bounce": true,
+      "shadows": true,
+      "color": true,
+      "materials": true,
+      "sky": true,
+      "glass": true,
+      "trees": true,
+      "detail": true
+    },
+    "civilian": {
+      "visible": true,
+      "bones": 80,
+      "triangles": 3577
+    },
+    "resident": {
+      "visible": true,
+      "bones": 80,
+      "triangles": 7426
+    },
+    "volume": true,
+    "playerTriangles": 26501,
+    "level": 2,
+    "triangles": 2554596,
+    "player": {
+      "x": -104.43762312242032,
+      "y": 193.2797335420959,
+      "z": 14.538161644166609,
+      "heading": 0.543509255,
+      "speed": 11.09999999999998,
+      "lights": "auto",
+      "flashing": 0,
+      "filament": 0,
+      "steer": -0.34390000000000004,
+      "pitch": -0.04423508906693454,
+      "roll": -0.015240188861785216,
+      "distance": 10.602500000000013,
+      "collided": false,
+      "braking": false,
+      "bodyPitch": 0.011404716122090347,
+      "bodyRoll": -0.001893356849333087,
+      "edge": false
+    },
+    "clock": 1.7999999999999985,
+    "shadowPasses": [
+      {
+        "total": 339,
+        "rejected": 67,
+        "skippedIndices": 194328
+      },
+      {
+        "total": 339,
+        "rejected": 0,
+        "skippedIndices": 0
+      }
+    ],
+    "network": {
+      "sectors": 57,
+      "downloads": 25,
+      "released": 0,
+      "errors": 0,
+      "loaded": 25,
+      "pending": 0
+    },
+    "tiles": 2812,
+    "activeTiles": 947,
+    "backdropTiles": 74,
+    "residentTiles": 1124,
+    "uploadedTiles": 1124,
+    "evictedTiles": 0,
+    "residentBytes": 107820656,
+    "residentTriangles": 1183376,
+    "compactIndexBytesSaved": 7100256,
+    "nearTrees": 23,
+    "farTrees": 265,
+    "cars": 100,
+    "moving": 92,
+    "people": 200,
+    "near": 2,
+    "far": 9,
+    "visiblePeople": 14,
+    "districtReady": true,
+    "districtWalkers": 2,
+    "skinnedWalkers": 2,
+    "districtSedans": 0,
+    "districtVans": 0,
+    "nearbyBodies": {
+      "suv": 0,
+      "hatch": 0
+    },
+    "parked": 153,
+    "visibleParked": 14,
+    "facades": {
+      "openings": 2416,
+      "recessedFronts": 939,
+      "terraceTriangles": 74,
+      "slabEdges": 647,
+      "upperPaneTriangles": 26980,
+      "parapets": 263,
+      "slidingFrames": 273,
+      "layeredBays": 168,
+      "canopies": 205,
+      "juliets": 35,
+      "slidingDoors": 864,
+      "shopBays": 15,
+      "streetWindows": 64,
+      "streetBalconies": 8,
+      "fittedWindows": 64,
+      "galleryReturns": 16,
+      "bocattiReturn": true,
+      "setbackPanels": 8,
+      "entrances": 919,
+      "awnings": 71,
+      "rooms": 259,
+      "acs": 142,
+      "tanks": 607,
+      "gates": 911,
+      "garages": 73,
+      "fences": 1623,
+      "mappedPanels": 79,
+      "panelTrianglesReplaced": 163,
+      "verdiBand": 1,
+      "verdiReturns": 3,
+      "balconySlabs": 1075,
+      "cornerElements": 228,
+      "retainingSegments": 274,
+      "busStops": 11,
+      "containers": 63,
+      "reviewedPosts": 17,
+      "stopSigns": 29,
+      "medians": 4,
+      "streetPlates": 134
+    },
+    "chase": {
+      "eye": [
+        3.768846602138325,
+        2.9630068831529854,
+        -0.4433754804729233
+      ],
+      "aim": [
+        14.694316662235437,
+        0.7381616441666079,
+        -7.071854003399324
+      ],
+      "fov": 1.0471975511965976
+    }
+  },
+  "assets": [
+    "/babylon/diversity/2/color-1.webp",
+    "/babylon/diversity/2/f17.glb.gz",
+    "/babylon/diversity/2/hair-1.webp",
+    "/babylon/diversity/2/m09.glb.gz",
+    "/babylon/diversity/2/normal-1.webp",
+    "/babylon/diversity/2/rough-1.webp",
+    "/models/elysee-taxi.glb"
+  ],
+  "errors": []
+}

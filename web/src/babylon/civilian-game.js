@@ -2,7 +2,8 @@
 import { startGame as play } from './game.js';
 import { loadCivilian } from './civilian.js';
 
-import { catalog } from './cast.js';
+import { modelTrial } from './model-trial.js';
+import { catalog, pairIndex } from './cast.js';
 import { captions } from './conflict-dialogue.js';
 import { installStreet } from './street-event.js';
 import { restingRicardo } from './rest.js';
@@ -54,7 +55,20 @@ async function withConflict(scene, key) {
   };
 }
 export function startGame(webgl) {
-  const choice = new URLSearchParams(globalThis.location.search).get('reparto');
+  const params = new URLSearchParams(globalThis.location.search);
+  const choice = params.get('reparto');
+  const trial = modelTrial(params);
+  if (trial) {
+    if (trial.pair === null) return play(webgl, loadCivilian, trial);
+    const load = async (scene, key) => {
+      const castIndex = pairIndex(String(trial.pair), key);
+      const look = await (await catalog(scene))(castIndex);
+      const actor = await loadCivilian(scene, key, null, look);
+      const textures = Object.values(look.materials).flatMap((m) => m.getActiveTextures());
+      return { ...actor, castIndex, atlasReady: () => textures.every((t) => t.isReady() && !t.loadingError) };
+    };
+    return play(webgl, load, trial);
+  }
   if (choice === 'conflicto') return play(webgl, withConflict);
   return play(webgl, choice === 'calle' ? withStreet : choice === 'descanso' ? withRest : loadCivilian);
 }
