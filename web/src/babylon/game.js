@@ -185,7 +185,16 @@ export async function startGame(webgl = false, loadCivilian = null) {
       lamps.hidden = true;
       el('camera').textContent = 'Vista · C';
       el('speed').firstElementChild.textContent =
-        (bus.model === 'electric' ? 'BYD 711' : 'Torino 027') + ' · ' + Math.round(3.6 * bus.v) + ' km/h';
+        (bus.model === 'electric'
+          ? 'BYD 711'
+          : 'Torino ' +
+            (bus.v < 0 ? 'R' : 'D' + (bus.transmission.gear + 1)) +
+            ' · ' +
+            Math.round(bus.transmission.rpm) +
+            ' rpm') +
+        ' · ' +
+        Math.round(3.6 * Math.abs(bus.v)) +
+        ' km/h';
       el('hint').textContent = sim.control.hint();
       return;
     }
@@ -221,7 +230,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
     sim.step(dt, keys);
     dashboard();
     nav.update(dt);
-    sound?.update(explore.listener(), dt, !!drive.lights.flashing);
+    sound?.update(explore.listener(), dt, !!drive.lights.flashing, sim.control.current());
     elapsed += dt;
     if (elapsed >= 5) {
       checkpoint();
@@ -394,10 +403,21 @@ export async function startGame(webgl = false, loadCivilian = null) {
       (sim.control.current() || e.code === 'KeyU') &&
       sim.control.key(e.code)
     ) {
-      keys.clear();
+      if (['KeyU', 'KeyG'].includes(e.code)) keys.clear();
       e.preventDefault();
       sim.step(0, keys);
       hud();
+      return;
+    }
+    if (
+      sim.control.current()?.transmission &&
+      !paused() &&
+      !nav.active &&
+      !e.target.matches('input,select') &&
+      /^(Key[WASD]|Arrow(Up|Down|Left|Right)|Space)$/.test(e.code)
+    ) {
+      e.preventDefault();
+      keys.add(e.code);
       return;
     }
     if (sim.control.current() && !['KeyN', 'KeyV', 'KeyP', 'Escape', 'KeyR'].includes(e.code)) return;

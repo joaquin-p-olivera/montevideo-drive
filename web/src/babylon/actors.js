@@ -131,7 +131,11 @@ function population(props, models, signals, ground, arrays, integral, shape) {
     for (const [i, car] of cars.entries()) {
       const { body, ...state } = starts[i];
       Object.assign(car, state, { waitingAt: null, yellowStop: false, distance: 0 });
-      if (car.doors) car.doors = busDoors(car.model);
+      if (car.doors) {
+        car.doors = busDoors(car.model);
+        car.transmission = undefined;
+        car.service = undefined;
+      }
       Object.assign(car.body, body);
     }
     crowd.forEach((p, i) => Object.assign(p, seeds[i]));

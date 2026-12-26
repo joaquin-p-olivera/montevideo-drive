@@ -54,7 +54,18 @@ export async function buceo(canvas, settings) {
     pilot.sky?.update(player, clock);
   };
   const engine = await babylon(canvas, data, settings.ssr, { ...settings, enhanced: true }, device);
-  control = busControl(pilot.actors.traffic);
+  control = busControl(pilot.actors.traffic, {
+    graph: pilot.actors.traffic.graph,
+    ground: drive.car.ground,
+    get vehicles() {
+      const car = drive.car;
+      return [
+        ...pilot.actors.vehicles,
+        ...(pilot.city.coastBodies ?? []),
+        { ...car.vehicleShape, x: car.pos.x, y: car.pos.y, heading: car.heading },
+      ];
+    },
+  });
   engine.wet(settings.wet);
   const triangles =
     data.groups.reduce((n, g) => n + g.indices.length / 3, 0) +
@@ -89,6 +100,7 @@ export async function buceo(canvas, settings) {
   };
   function step(dt, keys) {
     if (!control.current()) (pilot.explore ?? drive).step(dt, keys);
+    else control.step(dt, keys);
     pilot.update(dt);
   }
   async function view([x, y, z, lx, ly, lz]) {

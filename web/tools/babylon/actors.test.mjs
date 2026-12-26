@@ -1,3 +1,4 @@
+import { busControl } from '../../src/babylon/bus-control.js';
 import { honk, reactionFrame } from '../../src/babylon/pedestrian-reactions.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -397,4 +398,44 @@ test('Rivera service replaces two seeds, leaves the stop and follows density res
   assert.equal(diesel.s, start);
   assert.equal(diesel.distance, 0);
   assert.ok(root.isEnabled());
+});
+
+test('Torino player keeps control across traffic ticks, board changes and parking', async (t) => {
+  const { actors, ground } = await district(t, true);
+  const { traffic, vehicles } = actors;
+  const player = { x: -113.4, y: 187.66, z: 15, heading: 0.559, speed: 0 };
+  const control = busControl(traffic, { ground, vehicles, graph: traffic.graph });
+  const [bus] = traffic.buses;
+  const update = (dt) => actors.update(dt, player, 0, {}, { ...bus.body, z: 20 });
+  update(0);
+  control.key('KeyU');
+  for (let i = 0; i < 8; i++) {
+    control.key('KeyB');
+    control.key('KeyG');
+    assert.doesNotMatch(control.hint(), /ocupado|no disponible/);
+    update(0);
+  }
+  control.key('KeyY');
+  assert.equal(bus.service, 0);
+  assert.ok(Math.cos(bus.heading) < 0);
+  control.key('KeyG');
+  assert.ok(Math.cos(bus.heading) > 0);
+  const origin = bus.body.x;
+  const keys = new Set(['KeyW']);
+  for (let i = 0; i < 60; i++) {
+    if (i === 5) control.key('Digit2');
+    control.step(1 / 30, keys);
+    update(1 / 30);
+  }
+  assert.ok(bus.body.x > origin + 1);
+  assert.equal(bus.doors.leaves[1].travel, 1);
+  const x = bus.body.x;
+  control.key('KeyU');
+  update(0.5);
+  assert.equal(bus.body.x, x);
+  assert.equal(bus.v, 0);
+  actors.reset();
+  update(0);
+  assert.equal(bus.transmission, undefined);
+  assert.ok(!control.current());
 });

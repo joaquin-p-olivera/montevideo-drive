@@ -64,3 +64,25 @@ test('Torino 027 carries four leaves with their panes, axles and independent lam
   }
   assert.ok(triangles < 65000, String(triangles));
 });
+
+test('Steering detaches from the column without dropping triangles', async () => {
+  const { extractSteering } = await import('../../src/babylon/torino-wheel.mjs');
+  const bytes = gunzipSync(readFileSync(new URL('../../public/models/buceo/torino.glb.gz', import.meta.url)));
+  const { parts } = assetStreams(Uint8Array.from(bytes).buffer);
+  const { attributes: a, index } = parts.find((p) => p.name === 'body').geometry;
+  const body = {
+    indices: index.array,
+    positions: a.position.array,
+    normals: a.normal.array,
+    uvs: a.uv.array,
+  };
+  const wheel = extractSteering(body);
+  assert.equal(wheel.indices.length, 583 * 3);
+  assert.equal(wheel.indices.length + body.indices.length, index.array.length);
+  assert.ok(Math.max(...wheel.indices) < wheel.positions.length / 3);
+  for (let i = 0; i < index.array.length; i += 3) {
+    const flags = index.array.slice(i, i + 3).map((v) => Number(v >= 49425 && v < 49879));
+    assert.equal(flags[0], flags[1]);
+    assert.equal(flags[1], flags[2]);
+  }
+});

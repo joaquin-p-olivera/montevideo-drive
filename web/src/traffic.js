@@ -356,7 +356,7 @@ export function buildGraph(network) {
   return { nodes: [...nodes.values()], edges, routes };
 }
 
-function pointAt(edge, s, forward) {
+export function pointAt(edge, s, forward) {
   const d = forward ? s : edge.length - s;
   const L = edge.lengths,
     P = edge.pts;
@@ -721,16 +721,25 @@ export class Traffic {
   update(dt, t, eye) {
     // Read a common snapshot so a leader updating first (or changing
     // edge) cannot change its follower's decision within the same frame.
-    const leaders = this.resolveLeaders(this.cars, this.leaders);
-    for (let i = 0; i < this.cars.length; i++) {
-      this.positions[i] = this.cars[i].s;
-      this.speeds[i] = this.cars[i].v;
+    const driven = this.buses?.find((b) => b.transmission && this.cars.includes(b));
+    const cars = driven ? this.cars.filter((c) => c !== driven) : this.cars;
+    if (driven) stepDoors(driven, dt);
+    const coach = driven && {
+      pos: driven.body,
+      heading: driven.heading,
+      vehicleShape: driven.body,
+      v: driven.v,
+    };
+    const leaders = this.resolveLeaders(cars, this.leaders);
+    for (let i = 0; i < cars.length; i++) {
+      this.positions[i] = cars[i].s;
+      this.speeds[i] = cars[i].v;
     }
     let index = 0;
     const player = this.player?.mesh.visible ? this.player : null;
-    const fits = queueSnapshot(this.cars, this.gates);
-    const stops = crossingStops(this.cars, this.gates, this.lights, t, fits);
-    for (const car of this.cars) {
+    const fits = queueSnapshot(cars, this.gates);
+    const stops = crossingStops(cars, this.gates, this.lights, t, fits);
+    for (const car of cars) {
       const e = car.edge;
       let target = e.speed;
       if (car.bus) {
@@ -759,12 +768,14 @@ export class Traffic {
       const leader = leaders[index++];
       let clearance = Infinity;
       if (leader >= 0) {
-        const other = this.cars[leader];
+        const other = cars[leader];
         const half = car.body?.half ?? (car.bus ? 6 : 2.4);
         const otherHalf = other.body?.half ?? (other.bus ? 6 : 2.4);
         clearance = this.positions[leader] - car.s - half - otherHalf;
         target = Math.min(target, cruiseLimit(clearance, this.speeds[leader], car.v, dt));
       }
+      const busAhead = coach && playerAhead(car.body, coach);
+      if (busAhead) target = Math.min(target, cruiseLimit(busAhead.gap, busAhead.speed, car.v, dt));
       const ahead = player && playerAhead(car.body, player);
       if (ahead) target = Math.min(target, cruiseLimit(ahead.gap, ahead.speed, car.v, dt));
       const walker = player?.parked && this.walker;
@@ -778,14 +789,19 @@ export class Traffic {
       car.s += car.v * dt;
       let route;
       if (car.s >= e.length) {
-        if (player) route = { edge: e, forward: car.forward, boarding: car.boarding, served: car.served };
+        if (player || coach)
+          route = { edge: e, forward: car.forward, boarding: car.boarding, served: car.served };
         this.nextEdge(car, eye, fits);
       }
       const next = lanePose(car, dt);
-      if (player) {
+      if (player || coach) {
         const respawn = Boolean(route && car.heading === null);
-        const hit = trafficContact(car.body, next, player, respawn);
-        if (hit || (walker && trafficContact(car.body, next, walker, respawn))) {
+        const hit = player && trafficContact(car.body, next, player, respawn);
+        if (
+          hit ||
+          (coach && trafficContact(car.body, next, coach, respawn)) ||
+          (walker && trafficContact(car.body, next, walker, respawn))
+        ) {
           if (hit && !respawn && !player.parked) {
             player.v = impactSpeed(hit, player.heading, player.v);
             player.drive?.reset();

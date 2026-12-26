@@ -1,7 +1,8 @@
-import { Mesh, PBRMaterial, TransformNode, VertexData } from '@babylonjs/core';
+import { extractSteering } from './torino-wheel.mjs';
+import { Quaternion, Vector3, Mesh, PBRMaterial, TransformNode, VertexData } from '@babylonjs/core';
 import { assetBytes, assetStreams } from './asset-streams.js';
 import { doorPose } from '../bus-doors.js';
-import { busAtlas } from './bus-atlas.js';
+import { busAtlas, serviceDisplay } from './bus-atlas.js';
 
 export async function loadTorino() {
   const { json, slice, parts } = assetStreams(await assetBytes('./models/buceo/torino.glb.gz', true));
@@ -38,6 +39,8 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
   }
   heads.emissiveTexture = paint.albedoTexture;
   tails.emissiveTexture = paint.albedoTexture;
+  let steering;
+  const axis = new Vector3(-0.32, 0.285, 0).normalize();
   const axles = [],
     doors = new Map();
   for (const {
@@ -60,6 +63,19 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
           ? tails
           : paint;
     mesh.receiveShadows = true;
+    if (name === 'body') {
+      const parts = extractSteering(data);
+      if (parts) {
+        const { pivot, ...geometry } = parts;
+        steering = new Mesh('027 steering', scene);
+        steering.parent = group;
+        steering.material = paint;
+        steering.receiveShadows = true;
+        steering.position.set(...pivot);
+        steering.rotationQuaternion = Quaternion.Identity();
+        Object.assign(new VertexData(), geometry).applyToMesh(steering);
+      }
+    }
     if (name.endsWith('Axle')) {
       mesh.position.set(local(name === 'frontAxle' ? 9.935 : 4.045), 0.514, 0);
       axles.push(mesh);
@@ -82,7 +98,26 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
       data.positions[j + 1] -= origin.y;
       data.positions[j + 2] -= origin.z;
     }
-    data.applyToMesh(mesh);
+    // The imported front axle contains two disconnected wheels. Give each
+    // tyre its own kingpin so steering never sweeps the entire axle.
+    if (name === 'frontAxle') {
+      const triangles = data.indices;
+      const positions = data.positions;
+      for (const side of [-1, 1]) {
+        const wheel = side < 0 ? mesh : new Mesh('027 front right', scene);
+        if (side > 0) {
+          wheel.parent = group;
+          wheel.material = paint;
+          wheel.receiveShadows = true;
+          wheel.position.copyFrom(mesh.position);
+          axles.push(wheel);
+        }
+        wheel.position.z = side * 1.01;
+        data.indices = triangles.filter((_, i) => side * positions[triangles[i - (i % 3)] * 3 + 2] > 0);
+        data.positions = positions.map((value, i) => (i % 3 === 2 ? value - wheel.position.z : value));
+        data.applyToMesh(wheel);
+      }
+    } else data.applyToMesh(mesh);
   }
   const canvas = document.createElement('canvas');
   canvas.width = 2048;
@@ -137,11 +172,25 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
   board.emissiveColor.set(1.25, 1, 0.8);
   board.metallic = 0;
   board.roughness = 0.42;
+  const display = serviceDisplay(board);
   group.setEnabled(false);
   return {
     group,
     update(power) {
-      for (const wheel of axles) wheel.rotation.z = -driver.distance / 0.514;
+      display(driver.service);
+      if (steering)
+        Quaternion.RotationAxisToRef(
+          axis,
+          18 * (driver.transmission?.steer ?? 0),
+          steering.rotationQuaternion
+        );
+      for (const wheel of axles) {
+        wheel.rotation.z = -driver.distance / 0.514;
+        if (wheel.position.x > 0) {
+          const tangent = Math.tan(driver.transmission?.steer ?? 0);
+          wheel.rotation.y = Math.atan2(tangent, 1 + (wheel.position.z * tangent) / 5.69);
+        }
+      }
       for (const { door, side, pivot, base } of doors.values()) {
         const rest = doorPose('diesel', door, side, 0);
         const pose = doorPose('diesel', door, side, driver.doors.leaves[door].travel);

@@ -1,6 +1,25 @@
 // Five columns per glyph on the auxiliary display. The main legend uses
 // paired diodes, so the destination and via share an actual dot pitch.
+import { services } from '../torino-drive.mjs';
+export function destination(ctx, index) {
+  const [line, name] = services[index];
+  const scale = name.length > 10 ? 1 : 2;
+  const columns = Math.max(132, 48 + name.length * 6 * scale);
+  matrix(ctx, 0, 0, 1024, 192, columns, 22, [
+    [line, 4, 4, 2, 2],
+    [name, Math.round((columns + 40 - name.length * 6 * scale) / 2), 4, scale, 2],
+  ]);
+}
 const glyphs = {
+  ' ': [0, 0, 0, 0, 0, 0, 0],
+  2: [14, 17, 1, 2, 4, 8, 31],
+  6: [14, 16, 16, 30, 17, 17, 14],
+  8: [14, 17, 17, 14, 17, 17, 14],
+  B: [30, 17, 17, 30, 17, 17, 30],
+  I: [14, 4, 4, 4, 4, 4, 14],
+  L: [16, 16, 16, 16, 16, 16, 31],
+  M: [17, 27, 21, 21, 17, 17, 17],
+  Z: [31, 1, 2, 4, 8, 16, 31],
   0: [14, 17, 17, 17, 17, 17, 14],
   1: [4, 12, 4, 4, 4, 4, 14],
   4: [2, 6, 10, 18, 31, 2, 2],
@@ -86,27 +105,12 @@ export function busAtlas(ctx, e) {
     ctx.stroke();
   }
   const number = e ? '711' : '027';
-  const line = e ? '141' : '105';
-  matrix(
-    ctx,
-    0,
-    0,
-    1024,
-    192,
-    e ? 116 : 156,
-    22,
-    e
-      ? [
-          [line, 3, 4, 2, 2],
-          ['ADUANA', 43, 4, 2, 2],
-        ]
-      : [
-          [line, 3, 4, 2, 2],
-          ['GEANT', 44, 4, 2, 2],
-          ['PTE.', 119, 3, 1, 1],
-          ['CARRASCO', 107, 12, 1, 1],
-        ]
-  );
+  if (e)
+    matrix(ctx, 0, 0, 1024, 192, 116, 22, [
+      ['141', 3, 4, 2, 2],
+      ['ADUANA', 43, 4, 2, 2],
+    ]);
+  else destination(ctx, 1);
   // Paint the two arcs of the Cutcsa roundel separately.
   ctx.save();
   ctx.translate(90, 271);
@@ -127,7 +131,7 @@ export function busAtlas(ctx, e) {
   ctx.restore();
   label(173, 195, 510, 144, red, 'bold 126px sans-serif', 'CUTCSA');
   label(704, 192, 320, 160, ink, 'bold 132px sans-serif', number);
-  matrix(ctx, 0, 352, 512, 160, 44, 18, [[line, 5, 2, 2, 2]]);
+  matrix(ctx, 0, 352, 512, 160, 44, 18, [[e ? '141' : '60', 5, 2, 2, 2]]);
   label(
     512,
     352,
@@ -244,6 +248,36 @@ export function busAtlas(ctx, e) {
   label(393, 893, 235, 40, '#5fe39e', 'bold 28px monospace', 'N    READY');
   label(1024, 640, 512, 384, snow, 'bold 69px sans-serif', 'STM', '#0a385d');
   label(1040, 866, 480, 91, snow, '40px sans-serif', 'Acerque su tarjeta', '#19669b');
-  label(1536, 640, 512, 384, snow, 'bold 52px sans-serif', e ? '141   ADUANA' : '105   GEANT', '#122335');
+  label(1536, 640, 512, 384, snow, 'bold 52px sans-serif', e ? '141   ADUANA' : '60   PZA INDEP.', '#122335');
   label(1554, 869, 476, 85, '#8fcce9', '35px monospace', 'SERVICIO  ' + number);
+}
+
+// Update the same atlas UVs for the imported and intermediate meshes.
+// Only the intermediate mesh has a rear route number and dashboard screen.
+export function serviceDisplay(material, intermediate = false) {
+  let displayed = 1;
+  return (index = 1) => {
+    if (displayed === index) return;
+    displayed = index;
+    const map = material.albedoTexture,
+      glow = material.emissiveTexture;
+    const ctx = map.getContext(),
+      mask = glow.getContext();
+    destination(ctx, index);
+    mask.drawImage(ctx.canvas, 0, 0, 1024, 192, 0, 0, 512, 96);
+    if (intermediate) {
+      const [line, name] = services[index];
+      matrix(ctx, 0, 352, 512, 160, 44, 18, [[line, 5, 2, 2, 2]]);
+      mask.drawImage(ctx.canvas, 0, 352, 512, 160, 0, 176, 256, 80);
+      ctx.fillStyle = '#122335';
+      ctx.fillRect(1536, 640, 512, 384);
+      ctx.fillStyle = '#f4f7f7';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 48px sans-serif';
+      ctx.fillText(line + ' ' + name, 1792, 844, 490);
+      mask.drawImage(ctx.canvas, 1536, 640, 512, 384, 768, 320, 256, 192);
+    }
+    map.update(true);
+    glow.update(true);
+  };
 }

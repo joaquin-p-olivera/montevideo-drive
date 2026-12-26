@@ -2,7 +2,7 @@ import { torinoRig } from './torino.js';
 import { reflectorSkin, wheelSkin } from './bus-trim.js';
 import { foldingDoors, finishPaint, beamSpill } from './bus-fittings.js';
 import { busDoors } from '../bus-doors.js';
-import { busAtlas } from './bus-atlas.js';
+import { busAtlas, serviceDisplay } from './bus-atlas.js';
 import { busCab, busEye } from './bus-cab.js';
 import { nose, flank } from '../cutcsa-shell.js';
 import { Color3, Mesh, PBRMaterial, Quaternion, TransformNode, VertexData } from '@babylonjs/core';
@@ -245,7 +245,12 @@ export function busRenderer(scene, driver, texture, geometry, contact, asset) {
   }
   const close = build(true),
     far = build(false);
-  if (texture) lettering(scene, texture, driver.model).parent = close.group;
+  let display;
+  if (texture) {
+    const panels = lettering(scene, texture, driver.model);
+    panels.parent = close.group;
+    if (driver.model === 'diesel') display = serviceDisplay(panels.material, true);
+  }
   const animate = foldingDoors(scene, close.group, driver, materials.get('bus-glass'), texture);
   const cockpit = busCab(scene, close.group, geometry);
   if (asset) {
@@ -265,23 +270,27 @@ export function busRenderer(scene, driver, texture, geometry, contact, asset) {
     root.setEnabled(active && distance < 235);
     if (!root.isEnabled()) return;
     root.position.set(p.x + 116, p.y - 15, p.z + 188);
-    vehicleRotation(root.rotationQuaternion, 0, r.y, r.z);
+    vehicleRotation(root.rotationQuaternion, r.x, r.y, r.z);
     near = distance < (near ? 72 : 65);
     const detail = torino && distance < (torino.group.isEnabled() ? 46 : 40);
     torino?.group.setEnabled(detail);
     close.group.setEnabled(near && !detail);
-    if (near && !detail) animate();
+    if (near && !detail) {
+      animate();
+      display?.(driver.service);
+    }
     const power = driver.doors.lamps ?? lights;
     if (detail) torino.update(power);
     spill?.(distance < 55 ? power : 0);
     far.group.setEnabled(!near);
     const inside =
-      near &&
-      Math.hypot(
-        observer.x - p.x - busEye[0] * Math.cos(r.y) - busEye[2] * Math.sin(r.y),
-        observer.y + p.z - busEye[0] * Math.sin(r.y) + busEye[2] * Math.cos(r.y),
-        observer.z - p.y - busEye[1]
-      ) < 0.53;
+      driver.transmission?.cabin ||
+      (near &&
+        Math.hypot(
+          observer.x - p.x - busEye[0] * Math.cos(r.y) - busEye[2] * Math.sin(r.y),
+          observer.y + p.z - busEye[0] * Math.sin(r.y) + busEye[2] * Math.cos(r.y),
+          observer.z - p.y - busEye[1]
+        ) < 0.53);
     close.occupant.setEnabled(near && !inside);
     materials.get('bus-glass').alpha = inside ? 0.12 : driver.model === 'electric' ? 0.87 : 0.765;
     cockpit.dash.setEnabled(distance < 22);

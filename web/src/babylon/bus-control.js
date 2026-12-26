@@ -1,10 +1,26 @@
 import { toggleDoor } from '../bus-doors.js';
+import { driveTorino, transmission, services, approach, positionService } from '../torino-drive.mjs';
 
-export function busControl(traffic) {
+export function busControl(traffic, world) {
+  let notice = '';
+  function step(dt, keys) {
+    if (current()?.transmission) {
+      driveTorino(bus, world, dt, keys);
+      bus.transmission.speed = bus.v;
+      bus.transmission.cabin = angle === 1;
+      if (Math.abs(bus.v) > 0.05) notice = '';
+    }
+  }
   let bus,
     angle = 0;
   function exit() {
     if (bus) {
+      if (bus.transmission) {
+        bus.v = 0;
+        bus.wait = 0;
+        bus.braking = true;
+        bus.transmission = transmission();
+      }
       bus.doors.manual = false;
       bus.doors.lamps = null;
       bus = null;
@@ -21,12 +37,35 @@ export function busControl(traffic) {
       exit();
       bus = next;
       angle = 0;
-      if (bus) bus.doors.manual = true;
+      notice = '';
+      if (bus) {
+        bus.doors.manual = true;
+        if (bus.model === 'diesel') {
+          bus.transmission ??= transmission();
+          bus.service ??= 1;
+        }
+      }
       return true;
     }
     if (!current()) return false;
+    if (bus.transmission) {
+      if (code === 'KeyY') {
+        bus.service ^= 1;
+        notice = '';
+        return true;
+      }
+      if (code === 'KeyB') {
+        bus.service = (bus.service + 1) % services.length;
+        notice = '';
+        return true;
+      }
+      if (code === 'KeyG') {
+        notice = positionService(bus, world);
+        return true;
+      }
+    }
     if (code === 'KeyC') {
-      angle = (angle + 1) % 3;
+      angle = (angle + 1) % (bus.transmission ? 4 : 3);
       return true;
     }
     if (code === 'KeyL') {
@@ -49,12 +88,34 @@ export function busControl(traffic) {
       z - 15 + h,
       188 - y - f * Math.sin(a) + s * Math.cos(a),
     ];
-    if (angle === 1) return { eye: at(11.6, 6.7, 2.18), aim: at(0.82, 0, 1.62), fov: 0.65 };
-    if (angle === 2) return { eye: at(4.69, -0.65, 1.89), aim: at(7, -0.44, 0.66), fov: 1.49 };
+    if (bus.transmission) {
+      if (angle === 0) return { eye: at(-14, -2.35, 5.05), aim: at(3, 0, 1.28), fov: 0.84 };
+      if (angle === 1) {
+        const pitch = bus.mesh.rotation.z;
+        return {
+          eye: at(4.57, -0.65, 2.08 + 4.57 * pitch),
+          aim: at(12, -0.65, 0.78 + 12 * pitch),
+          fov: 1.27,
+        };
+      }
+      if (angle === 2) return { eye: at(12, 5, 2.17), aim: at(1, 0, 1.63), fov: 0.65 };
+    } else if (angle === 1) return { eye: at(11.6, 6.7, 2.18), aim: at(0.82, 0, 1.62), fov: 0.65 };
+    if (!bus.transmission && angle === 2)
+      return { eye: at(4.69, -0.65, 1.89), aim: at(7, -0.44, 0.66), fov: 1.49 };
     return { eye: at(0.05, 4.48, 1.84), aim: at(0.05, 1, 1.5), fov: 1.65 };
   }
   function hint() {
     const { leaves, lamps } = bus.doors;
+    if (bus.transmission) {
+      const i = bus.service;
+      return (
+        'B ' +
+        services[i].join(' ') +
+        ' · Y Invertir · G ' +
+        (notice || approach(i)) +
+        ' · 1/2 Puertas · L Luces · U BYD'
+      );
+    }
     const labels = leaves.map((leaf, i) => i + 1 + ' ' + (leaf.open ? 'Cerrar' : 'Abrir')).join(' · ');
     return (
       labels +
@@ -63,5 +124,5 @@ export function busControl(traffic) {
       ' · U Cambiar o salir'
     );
   }
-  return { exit, current, key, view, hint };
+  return { step, exit, current, key, view, hint };
 }

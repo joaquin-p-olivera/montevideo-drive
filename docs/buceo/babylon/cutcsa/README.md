@@ -2,13 +2,37 @@
 
 Abrí `play.html` con el perfil Normal o Alta y tránsito habilitado. Desde el inicio avanzá por Rivera, cruzá Solano López y mirá el carril contrario. Al iniciar la simulación, el diésel está detenido unos 310 m al este del punto de partida y el eléctrico viene detrás. La posición al cruzarte con ellos depende de los semáforos y de las colas.
 
+## Manejar el Torino 027
+
+[Ver la conducción con sonido](manejar.mp4) · [Cartel frontal](torino-141.jpg) · [Vista de cabina](torino-cabina.jpg)
+
+Con tránsito habilitado y sin un viaje de navegación activo, pulsá **U** para tomar el volante del Torino. El auto queda donde estaba. Otra pulsación de U estaciona el Torino, pasa a la inspección del BYD y la siguiente vuelve al jugador. Con R se reinicia la simulación.
+
+- **WASD o flechas** para manejar. S frena y, si la mantenés al detenerte, activa la reversa tras 0,45 s. Espacio frena sin entrar en reversa.
+- **C** alterna seguimiento, cabina, tres cuartos delantero y lateral. El indicador de pantalla muestra marcha, rpm y velocidad.
+- **B** recorre las ocho combinaciones de línea y destino. **Y** invierte el sentido del cartel dentro de la misma línea. Podés cambiar ambos en marcha. El cartel frontal y el lateral se actualizan juntos.
+- **G** con el coche detenido busca espacio en el acceso al cruce para el servicio seleccionado. Si está ocupado, conserva la posición. El giro lo hacés con el volante.
+
+| Línea | Ida | Vuelta | Acceso hacia el centro |
+| --- | --- | --- | --- |
+| 60 | Portones | Pza Independencia | Rivera |
+| 141 | 8 de Octubre | Ciudadela | Solano López, giro a Rivera |
+| 142 | Pta Gorda | Pza Independencia | Rivera |
+| 144 | Crio Norte | Ciudadela | Solano López, giro a Rivera |
+
+Para los sentidos opuestos se usa el acceso oeste por Rivera. Las líneas 141 y 144 doblan hacia Solano López. El selector ubica el coche en el tramo de Buceo. Quedan fuera del alcance los recorridos completos, horarios y pasajeros.
+
+El modelo de conducción usa 11.500 kg, 5,69 m entre ejes, dirección progresiva con la velocidad, balanceo y cabeceo, pendiente de la calzada y caja automática de seis marchas. La fuerza de frenado sube progresivamente. El límite simulado es de 80 km/h. El reglaje es una aproximación. El volante y los dos neumáticos delanteros del GLB giran con la dirección.
+
+El motor se sintetiza en Web Audio con seis pulsos por dos vueltas de cigüeñal, ruido de inyección, turbo, rodadura y descarga de aire al soltar el freno. La vista interior atenúa los agudos. Para el video se reprodujo la telemetría a 30 Hz en el mismo sintetizador, aislado del ambiente. Las capturas de Chromium WebGL 2 usan entre 6 y 7,5 imágenes por segundo de simulación. La banda inferior se agregó al montar el video con las lecturas reales de cada toma.
+
 ## Torino 027 · modelo de FrankFkN
 
 [Video de las dos puertas y los faros](torino-027.mp4) · [Día](diesel.jpg) · [Noche](torino-noche.jpg) · [Licencia y conversión](../../../../web/public/models/buceo/torino.md)
 
 El modelo cercano usa [Marcopolo Torino VW17-230](https://sketchfab.com/3d-models/marcopolo-torino-vw17-230-dbb5b344102a493185d748f1e9be9bf8) de FrankFkN, adaptado bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). La base es la versión 2011 del Torino 2007 sobre chasis Volksbus, con su interior y sus ruedas. Se cerró el acceso central y se reutilizó el marco de la ventanilla vecina. Los cuatro mecanismos usan las hojas del archivo fuente.
 
-El video muestra la secuencia con las teclas 1 y 2 por separado y los cambios de L de noche. Se capturó en Chromium WebGL 2, con cámaras de inspección. Se tomaron seis muestras por segundo de simulación durante el movimiento. Se prolongaron las vistas fijas para comparar los estados. No tiene audio.
+El video anterior de las puertas muestra la secuencia con las teclas 1 y 2 por separado y los cambios de L de noche. Se capturó en Chromium WebGL 2, con cámaras de inspección. Se tomaron seis muestras por segundo de simulación durante el movimiento. Se prolongaron las vistas fijas para comparar los estados. No tiene audio.
 
 ## Silueta y cartel frontal
 
@@ -27,14 +51,14 @@ Los cristales usan el mismo muestreo de la calle que el auto del jugador. El ref
 
 [Mecanismos de la versión anterior](accesos.mp4) · [Secuencia anterior de los cinco accesos](puertas.mp4) · [BYD con las tres puertas abiertas](abiertas.jpg) · [Cartel y faros de noche](noche.jpg)
 
-Con tránsito activo y sin un viaje de navegación en curso, pulsá **U** para pasar del vehículo del jugador al Torino, al BYD y de vuelta al jugador. El ómnibus sigue el tránsito de Rivera. Podés cambiar las puertas sin frenar, incluso durante una animación. El movimiento del vehículo del jugador queda en pausa mientras operás el ómnibus.
+Con tránsito activo y sin un viaje de navegación en curso, pulsá **U** para pasar del vehículo del jugador al Torino, al BYD y de vuelta al jugador. El BYD sigue bajo el control del tránsito. Podés cambiar las puertas sin frenar, incluso durante una animación. El movimiento del vehículo del jugador queda en pausa mientras operás el ómnibus.
 
 | Tecla | Torino | BYD |
 | --- | --- | --- |
 | 1 | Delantera | Delantera |
 | 2 | Trasera | Central |
 | 3 | Sin función | Trasera |
-| C | Lateral, tres cuartos y cabina | Lateral, tres cuartos y cabina |
+| C | Seguimiento, cabina, tres cuartos y lateral | Lateral, tres cuartos y cabina |
 | L | Automático, encendido, apagado | Automático, encendido, apagado |
 | N | Día o noche | Día o noche |
 
@@ -48,7 +72,7 @@ Al abrir, los burletes se separan primero de la carrocería. Los brazos guían l
 | Torino · salida | ![Salida cerrada](torino-salida-cerrada.jpg) | ![Salida abierta](torino-salida.jpg) |
 | BYD | ![Acceso con barras amarillas en V](byd-cerrada.jpg) | ![Acceso sin escalón interior](byd-abierta.jpg) |
 
-Al cambiar de unidad vuelve el ciclo automático de la parada. El accionamiento manual nunca modifica la velocidad objetivo.
+Los mandos de las puertas son independientes de la velocidad. El BYD recupera el ciclo automático al salir de la inspección.
 
 ## Marcopolo Torino 2007 · 027
 
@@ -56,7 +80,7 @@ Al cambiar de unidad vuelve el ciclo automático de la parada. El accionamiento 
 
 [Frente](parada.jpg) · [Lateral](torino-puertas.jpg) · [Parte trasera](trasera.jpg) · [Acceso trasero abierto](torino-salida.jpg)
 
-El letrero frontal y el lateral indican 105 GEANT vía Pte. Carrasco. El frente lleva la V roja del 027, matrícula ilustrativa y ópticas en diagonal. La versión de distancia media sigue la lámina del 946 para las rejillas y los pilotos.
+Las capturas anteriores conservan el cartel 105 GEANT. El servicio inicial ahora es 60 PZA INDEPENDENCIA. El frente lleva la V roja del 027, matrícula ilustrativa y ópticas en diagonal. La versión de distancia media sigue la lámina del 946 para las rejillas y los pilotos.
 
 ## BYD eléctrico · 711
 
@@ -70,20 +94,20 @@ Cartel 141 ADUANA, parabrisas continuo, seis ópticas circulares, carrocería ce
 
 Las proporciones son estimaciones visuales que combinan varias unidades. Las fotos compartidas incluyen material de BYD, ACLO (Federico Ruiz Díaz, Italo Sorrenti y Sergio Gómez), Javier Ferrada y UrbanoMicros. Las láminas del Torino 2007 acreditan el diseño de Mailson Amancio Pereira con modificaciones de Facundo García y el diseño y pintura de Nikolai Arellano (Sin Frontera Bus). Se usaron como referencias visuales. Las superficies y la rotulación se generan en [cutcsa-shell.js](../../../../web/src/cutcsa-shell.js) y [bus-atlas.js](../../../../web/src/babylon/bus-atlas.js). No se distribuyen las imágenes originales. Las marcas corresponden a sus titulares.
 
-Los letreros **105 GEANT** y **141 ADUANA** y las matrículas son ilustrativos. Ambos coches utilizan el tramo existente del simulador por Rivera hacia el oeste. La parada municipal está en (147,58 m, 353,43 m) en el sistema local. El vehículo se aproxima al cordón, espera seis segundos y sale al carril. Al terminar el tramo se recicla al comienzo del servicio. No se implementó el recorrido completo de una línea ni horarios de CUTCSA.
+El letrero del BYD y las matrículas son ilustrativos. En modo automático ambos coches utilizan el tramo existente del simulador por Rivera hacia el oeste. La parada municipal está en (147,58 m, 353,43 m) en el sistema local. El vehículo se aproxima al cordón, espera seis segundos y sale al carril. Al terminar el tramo se recicla al comienzo del servicio. No se implementó el recorrido completo de una línea ni horarios de CUTCSA.
 
-Son vehículos del tránsito. El conductor es estático y no hay ascenso de pasajeros, selección como vehículo del jugador ni audio específico para la propulsión eléctrica. Se conserva la física de ómnibus del proyecto. Se sustituyen dos vehículos del conjunto inicial antes de distribuir las instancias, respetando el total por perfil. Un límite manual de población muy bajo puede dejarlos fuera.
+El BYD permanece bajo control automático y todavía no tiene audio eléctrico propio. Se sustituyen dos vehículos del conjunto inicial antes de distribuir las instancias, respetando el total por perfil. Un límite manual de población muy bajo puede dejarlos fuera.
 
 ## Geometría y pruebas
 
 Ejes locales en metros con +X hacia delante, +Y hacia arriba y +Z hacia las puertas. En los modelos procedurales, ejes de ruedas en X ±3, centros a Z ±1,09 y radio de 0,48 m. La colisión reserva 11,96 × 2,60 m, sin contar retrovisores. La rotación de los neumáticos sigue la distancia recorrida. La inclinación longitudinal usa la altura del terreno en ambos ejes.
 
-En la cabina procedural, el volante tiene pivote propio. A menos de 22 m aparecen el tablero y el volante. Al ubicar la cámara de inspección en el puesto del conductor se oculta el chofer y se aclara el vidrio. Los indicadores son estáticos. La cámara interior permite observar la ruta, sin transferir dirección, acelerador o freno al jugador.
+En la cabina procedural, el volante tiene pivote propio. A menos de 22 m aparecen el tablero y el volante. Al ubicar la cámara de inspección en el puesto del conductor se oculta el chofer y se aclara el vidrio. Los indicadores son estáticos. En el BYD la cámara interior es de observación.
 
 Cada modelo procedural genera una textura de 2048 × 1024, una máscara emisiva para la matriz LED y el tablero, una textura de suciedad de la carrocería y una atenuación radial para los faros. La luz en el asfalto se simula con planos aditivos, sin sombras dinámicas de los faros. El modelo cercano cambia al lejano a 72 m y vuelve a aparecer a 65 m. Se ocultan a 235 m. Los dos niveles procedurales mantienen presupuestos de 8000 y 1600 triángulos.
 
 Para el Torino se añade un nivel de 63.678 triángulos de malla importada al acercarse a menos de 40 m. Al alejarse a 46 m vuelve el nivel intermedio. Si no se puede cargar el GLB se usan los niveles procedurales. El radio de rodadura del modelo importado es de 0,514 m.
 
-En `web/`, ejecutá `node --test --test-isolation=none tools/bus-doors.test.mjs tools/urban-bus-model.test.mjs tools/babylon/actors.test.mjs tools/babylon/torino.test.mjs`. Se verifican el número de hojas por acceso, la separación de las hojas, la inversión de marcha de cada mecanismo, dimensiones, geometría, parada, giro de ruedas, visibilidad de cabina, reinicio y densidades de tránsito.
+En `web/`, ejecutá `node --test --test-isolation=none tools/torino-drive.test.mjs tools/bus-doors.test.mjs tools/urban-bus-model.test.mjs tools/babylon/actors.test.mjs tools/babylon/torino.test.mjs`. Se verifican el número de hojas por acceso, la separación de las hojas, la inversión de marcha de cada mecanismo, dimensiones, geometría, parada, giro de ruedas, visibilidad de cabina, reinicio y densidades de tránsito.
 
 Los videos accesos.mp4 y puertas.mp4 y la imagen de cabina del Torino corresponden a la versión anterior. No se midió rendimiento en hardware de destino.

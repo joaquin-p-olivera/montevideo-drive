@@ -1,3 +1,4 @@
+import { dieselVoice } from './torino-audio.mjs';
 import { StepClock, stepSurface } from './footsteps.mjs';
 
 // Local synthesis. No external recordings, downloads or audio work on the physics step.
@@ -101,6 +102,7 @@ export function synth(ctx) {
   const master = ctx.createGain();
   master.gain.value = 0;
   master.connect(ctx.destination);
+  let diesel;
   function voice(source) {
     const gain = ctx.createGain();
     gain.gain.value = 0;
@@ -225,7 +227,9 @@ export function synth(ctx) {
       hit(entering ? 111 : 145, 0.23, 0.24, 0.23);
       hit(entering ? 720 : 2150, 0.32, 0.105, 0.245, true);
     },
-    mix(motor, traffic) {
+    mix(motor, traffic, bus) {
+      if (bus) diesel ??= dieselVoice(ctx, master);
+      diesel?.(bus);
       // Four cylinders, two firings per crank revolution.
       const t = ctx.currentTime;
       const { load, rpm } = response.update(motor, t);
@@ -355,12 +359,12 @@ export function drivingAudio(car, input, traffic) {
         audio.door(entering);
       }
     },
-    update(player, dt, signal = false) {
+    update(player, dt, signal = false, bus) {
       if (!audio || ctx.state !== 'running' || document.hidden) return;
       if (player === car && signal !== flashing) audio.relay(signal);
       flashing = player === car && signal;
       let motor;
-      if (player === car) {
+      if (!bus && player === car) {
         const { x, y } = car.pos;
         const slip =
           last && dt > 0
@@ -386,7 +390,7 @@ export function drivingAudio(car, input, traffic) {
       if (strength && !settings.muted && settings.volume) {
         audio.footstep(stepSurface(car.ground, player.pos), strength);
       }
-      audio.mix(motor, trafficLevel(player.pos, traffic.cars));
+      audio.mix(motor, trafficLevel(bus?.body ?? player.pos, traffic.cars), bus?.transmission);
     },
   };
 }
