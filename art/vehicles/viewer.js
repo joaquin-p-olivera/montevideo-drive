@@ -1,4 +1,5 @@
 /* global URLSearchParams, location, document, window, performance */
+import { street, pavement, contactMaterial } from './stage.js';
 import { hubPose, radius } from './motion.mjs';
 import {
   Engine,
@@ -23,11 +24,13 @@ const canvas = document.querySelector('canvas');
 const engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
 const scene = new Scene(engine);
 scene.useRightHandedSystem = true;
-scene.clearColor = new Color4(0.69, 0.765, 0.79, 1);
+scene.clearColor = new Color4(0.54, 0.705, 0.875, 1);
 const d = Number(params.get('d') || 3);
 const lod = Number(params.get('lod') ?? (d >= 30 ? 2 : d >= 10 ? 1 : 0));
 const target = new Vector3(0, 0.74, 0);
+const targetOffset = target.clone();
 const camera = new ArcRotateCamera('review', Number(params.get('angle') ?? -1.27), 1.31, d, target, scene);
+if (params.has('chase')) camera.beta = 1.19;
 camera.minZ = 0.035;
 camera.fov = d <= 3 ? 1.27 : params.has('group') ? 0.81 : 0.66;
 camera.attachControl(canvas, true);
@@ -39,27 +42,53 @@ sun.intensity = 1.42;
 const sky = new HemisphericLight('sky', Vector3.Up(), scene);
 sky.intensity = 0.41;
 sky.groundColor = new Color3(0.34, 0.3, 0.27);
-const shadows = new ShadowGenerator(1024, sun);
-shadows.useBlurExponentialShadowMap = true;
-shadows.blurKernel = 12;
+const shadows = new ShadowGenerator(2048, sun);
+shadows.usePercentageCloserFiltering = true;
+shadows.setDarkness(0.32);
+shadows.normalBias = 0.009;
+shadows.bias = 0.00028;
+const context = params.has('street');
+let probe;
+if (context) {
+  scene.fogMode = Scene.FOGMODE_EXP2;
+  scene.fogDensity = 0.014;
+  scene.fogColor = new Color3(0.65, 0.74, 0.8);
+  sun.direction.set(-0.55, -1, 0.43);
+  sun.position.set(6.6, 12, -5.16);
+  sun.autoUpdateExtends = false;
+  sun.shadowFrustumSize = 23;
+}
+
 const floor = MeshBuilder.CreateGround('asphalt', { width: 180, height: 180 }, scene);
 floor.material = new StandardMaterial('pavement', scene);
 floor.material.diffuseColor = new Color3(0.265, 0.282, 0.29);
 floor.material.specularColor = Color3.Black();
 floor.receiveShadows = true;
+pavement(scene, floor);
 scene.environmentTexture = new HDRCubeTexture('studio.hdr', scene, 128);
 scene.environmentIntensity = 0.56;
 
 const cars = [];
+const shadowMat = contactMaterial(scene);
 scene.shadowsEnabled = !params.has('flat');
 async function add(type, x, z) {
   const { meshes } = await ImportMeshAsync('./' + type + '-' + lod + '.glb', scene);
   const root = meshes[0];
   root.position.set(x, 0, z);
   const wheels = [];
+  const patch = MeshBuilder.CreateGround('contact', { width: 5.6, height: 3.1 }, scene);
+  patch.position.y = 0.006;
+  patch.material = shadowMat;
+  patch.parent = root;
   for (const mesh of meshes.slice(1)) {
     if (mesh.name !== 'Glass') shadows.addShadowCaster(mesh);
     else mesh.material.needDepthPrePass = true;
+    if (probe && ['Glass', 'Paint', 'Chrome'].includes(mesh.name)) {
+      mesh.material.reflectionTexture = probe.cubeTexture;
+      mesh.material.environmentIntensity = mesh.name === 'Glass' ? 4.8 : 1.42;
+    }
+    mesh.receiveShadows = true;
+    if (mesh.name === 'Glass') mesh.material.directIntensity = 0.44;
     if (/^(Front|Rear)/.test(mesh.name)) wheels.push(mesh);
   }
   cars.push({ root, wheels });
@@ -76,6 +105,7 @@ function pose(distance) {
     0,
     radius * (1 - Math.cos(angle)) + 1.3 * Math.sin(angle)
   );
+  if (params.has('chase')) camera.target.copyFrom(root.position).addInPlace(targetOffset);
   for (const wheel of wheels) {
     const { steer, roll } = hubPose(wheel.position.x, wheel.position.z, distance);
     wheel.rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), -steer).multiply(
@@ -84,6 +114,7 @@ function pose(distance) {
   }
 }
 async function run() {
+  if (context) probe = await street(scene, shadows, floor);
   await add(params.has('civil') ? 'civil' : 'taxi', 0, 0);
   if (params.has('row')) {
     cars[0].root.position.x = -47.5;

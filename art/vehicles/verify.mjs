@@ -70,9 +70,9 @@ for (const type of ['civil', 'taxi'])
           if (x > 0) {
             // All steering and roll angles preserve the 3D hub distance.
             // The inscribed polygon bound uses the coarsest arch chord
-            // and subtracts the hub offset above the arch centre.
-            const segments = [14, 8, 4][lod];
-            const clearance = 0.39 * Math.cos(Math.PI / (2 * segments)) - (car.r - 0.28);
+            // of the concentric wheel liner in coachwork.mjs.
+            const segments = [21, 12, 5][lod];
+            const clearance = (car.r + 0.054) * Math.cos(Math.PI / (2 * segments));
             assert(Math.hypot(r, c) < clearance);
             for (const lock of [-0.43, 0.43]) {
               lockWidth = Math.max(
