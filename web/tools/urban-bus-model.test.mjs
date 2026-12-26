@@ -89,7 +89,7 @@ test('CUTCSA keeps both silhouettes inside the bus envelope and LOD budgets', ()
         assert.ok(normal.array.every(Number.isFinite));
       }
       // Include the contact patch and the close destination/branding atlas.
-      assert.ok(triangles + 96 + (near ? 92 : 0) < (near ? 8000 : 1600));
+      assert.ok(triangles + 96 + (near ? 160 : 0) < (near ? 8000 : 1600));
       const body = bus.getObjectByName('bus-body').geometry.attributes.position;
       let height = 0;
       for (let i = 0; i < body.count; i++) {

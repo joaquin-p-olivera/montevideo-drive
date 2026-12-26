@@ -338,6 +338,26 @@ test('Rivera service replaces two seeds, leaves the stop and follows density res
     assert.equal(c.body.half, 5.98);
     assert.equal(c.edge.rules.name, 'AV GRAL RIVERA');
   }
+  const { position: p, rotation: r } = diesel.mesh;
+  const c = Math.cos(r.y),
+    s = Math.sin(r.y);
+  const eye = { x: p.x + 4.69 * c - 0.65 * s, y: -p.z + 4.69 * s + 0.65 * c, z: p.y + 1.89 };
+  actors.update(0, player, 0, {}, eye);
+  const occupant = scene.getMeshByName('CUTCSA diesel bus-driver');
+  const dashboard = scene.getMeshByName('CUTCSA diesel close dashboard');
+  assert.ok(dashboard.isEnabled());
+  assert.equal(occupant.isEnabled(), false);
+  actors.update(0, player, 0, {}, { ...eye, z: eye.z + 2 });
+  assert.ok(occupant.isEnabled());
+  const triangles = root
+    .getChildMeshes()
+    .filter((m) => m.isEnabled())
+    .reduce((n, m) => n + (m.getTotalIndices() / 3) * (m.thinInstanceCount || 1), 0);
+  // NullEngine omits the canvas atlas. Reserve up to 160 triangles for it.
+  assert.ok(triangles + 160 < 8000, String(triangles));
+  actors.update(0, player, 0, {}, { ...eye, x: eye.x + 36 });
+  assert.equal(dashboard.isEnabled(), false);
+  actors.update(0, player, 0, {}, observer);
   const start = diesel.s;
   const wheel = root.getChildMeshes(false, (m) => m.hasThinInstances && m.isEnabled())[0];
   assert.equal(wheel.thinInstanceCount, 4);

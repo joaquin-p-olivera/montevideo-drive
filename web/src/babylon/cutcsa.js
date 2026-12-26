@@ -1,6 +1,9 @@
+import { busAtlas } from './bus-atlas.js';
+import { busCab, busEye } from './bus-cab.js';
+import { nose, flank } from '../cutcsa-shell.js';
 import { Color3, Mesh, PBRMaterial, Quaternion, TransformNode, VertexData } from '@babylonjs/core';
 import { Levels } from '../geometry/index.js';
-import { busFace, busModel } from '../urban-bus.js';
+import { busModel } from '../urban-bus.js';
 import { riveraService } from '../traffic.js';
 import { vehicleRotation } from './blocks.js';
 
@@ -44,32 +47,11 @@ export function riveraBuses(traffic, stops) {
 // curvature of the front and back instead of hovering in front of the glass.
 function lettering(scene, texture, variant) {
   const electric = variant === 'electric',
-    number = electric ? '1208' : '838';
+    number = electric ? '711' : '027';
   const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const ink = electric ? '#075762' : '#123769';
-  function label(x, y, w, h, bg, fg, font, text) {
-    if (bg) {
-      ctx.fillStyle = bg;
-      ctx.fillRect(x, y, w, h);
-    }
-    ctx.fillStyle = fg;
-    ctx.font = font;
-    ctx.fillText(text, x + w / 2, y + h * 0.54, w * 0.96);
-  }
-  label(0, 0, 1024, 192, '#0b1014', '#ffb637', 'bold 142px monospace', '141 ADUANA');
-  ctx.fillStyle = '#090d11';
-  for (let x = 0; x < 1024; x += 6) ctx.fillRect(x, 0, 1, 192);
-  for (let y = 0; y < 192; y += 6) ctx.fillRect(0, y, 1024, 1);
-  label(0, 192, 704, 160, electric ? '#e8eae5' : null, ink, 'italic 900 148px sans-serif', 'CUTCSA');
-  label(704, 192, 320, 160, electric ? '#e8eae5' : null, ink, 'bold 135px sans-serif', number);
-  label(0, 352, 512, 160, '#121a22', '#ffb637', 'bold 143px monospace', '141');
-  label(512, 352, 512, 160, '#fafafa', '#10202c', 'bold 102px monospace', 'STP ' + number.padStart(4, '0'));
-  label(512, 352, 512, 34, '#153879', 'white', 'bold 25px sans-serif', 'U R U G U A Y');
+  canvas.width = 2048;
+  canvas.height = 1024;
+  busAtlas(canvas.getContext('2d'), electric);
   const data = new VertexData();
   data.positions = [];
   data.indices = [];
@@ -82,7 +64,7 @@ function lettering(scene, texture, variant) {
       const u = i / n;
       for (const v of [0, 1]) {
         data.positions.push(...point(u, v));
-        data.uvs.push((x + 2 + (w - 4) * u) / 1024, 1 - (y + 2 + (h - 4) * (1 - v)) / 512);
+        data.uvs.push((x + 2 + (w - 4) * u) / 2048, 1 - (y + 2 + (h - 4) * (1 - v)) / 1024);
       }
       const a = b + i * 2;
       if (i < n) data.indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
@@ -91,15 +73,36 @@ function lettering(scene, texture, variant) {
   const brand = [0, 192, 704, 160],
     id = [704, 192, 320, 160],
     route = [0, 352, 512, 160];
-  decal([0, 0, 1024, 192], (u, v) => busFace(1, 0.9 - 1.8 * u, 2.47 + 0.32 * v, 0.028), 16);
-  decal(route, (u, v) => busFace(-1, -0.42 + 0.84 * u, 2.19 + 0.24 * v, 0.034), 8);
-  for (const s of [-1, 1]) {
-    decal(brand, (u, v) => [s * (0.79 + 1.38 * u), 0.64 + 0.31 * v, s * 1.264]);
-    decal(id, (u, v) => [s * (-2.11 + 0.49 * u), 0.68 + 0.24 * v, s * 1.264]);
-    decal(route, (u, v) => [s * (3.36 + 0.57 * u), 2.02 + 0.19 * v, s * 1.249]);
-    decal([512, 352, 512, 160], (u, v) => busFace(s, s * (0.222 - 0.444 * u), 0.358 + 0.138 * v, 0.052), 4);
+  const access = [1024, 0, 192, 192];
+  const front = (tile, x, y, w, h, d, n = 6) =>
+    decal(tile, (u, v) => nose(electric, x + w * (0.5 - u), y + h * v, d), n);
+  front([0, 0, 1024, 192], electric ? -0.094 : 0, 2.532, electric ? 1.61 : 1.877, 0.333, 0.024, 16);
+  front(id, 0, electric ? 0.905 : 1.028, 0.196, 0.094, 0.022);
+  front([1216, 0, 320, 156], 0, electric ? 0.647 : 1.145, electric ? 0.123 : 0.351, 0.061, 0.041);
+  front([512, 352, 512, 160], 0, 0.359, 0.435, 0.134, 0.04);
+  if (electric) front(access, 0.865, 2.592, 0.168, 0.168, 0.031);
+  const rear = (z, y) => [-5.929 + 0.064 * z * z, y, z];
+  decal(route, (u, v) => rear(-0.38 + 0.76 * u, 2.227 + 0.22 * v), 8);
+  if (electric) decal(brand, (u, v) => rear(-0.43 + 0.86 * u, 1.172 + 0.19 * v), 8);
+  else decal([512, 352, 512, 160], (u, v) => rear(-0.21 + 0.42 * u, 0.87 + 0.12 * v), 4);
+  for (const side of [-1, 1]) {
+    const sticker = (tile, x, y, w, h, d = 0.023) =>
+      decal(tile, (u, v) => [x + side * (u - 0.5) * w, y + h * v, side * (flank(y + h * v) + d)]);
+    sticker(brand, electric ? (side > 0 ? 1.666 : 2.091) : 1.97, electric ? 1.065 : 1.256, 0.67, 0.162);
+    sticker(id, -2.05, electric ? 0.982 : 1.06, 0.326, 0.168);
+    if (side === 1) {
+      sticker(route, 3.3, 2.237, 0.74, 0.212, 0.042);
+      sticker(access, 1.194, 0.863, 0.224, 0.224);
+    }
+    if (electric) {
+      sticker([0, 512, 2048, 112], 0, 2.695, 10.05, 0.185);
+      sticker([1536, 0, 512, 248], 3.904, 0.932, 0.519, 0.239);
+      sticker([1536, 256, 512, 256], -4.007, 0.835, 0.672, 0.344);
+    }
   }
-  decal(brand, (u, v) => busFace(-1, -0.48 + 0.96 * u, 1.155 + 0.21 * v, 0.04), 8);
+  decal([0, 640, 1024, 384], (u, v) => [5.238 + 0.048 * v, 1.363 + 0.164 * v, -0.883 + 0.466 * u]);
+  decal([1536, 640, 512, 384], (u, v) => [5.26 + 0.042 * v, 1.347 + 0.166 * v, -0.346 + 0.221 * u]);
+  decal([1024, 640, 512, 384], (u, v) => [5.201, 1.343 + 0.125 * v, 0.19 + 0.16 * u]);
   VertexData.ComputeNormals(data.positions, data.indices, data.normals, { useRightHandedSystem: true });
   const mesh = new Mesh('CUTCSA ' + number, scene);
   data.applyToMesh(mesh);
@@ -151,11 +154,12 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
     const group = new TransformNode(root.name + (near ? ' close' : ' far'), scene);
     group.parent = root;
     const roll = source.userData.roll;
-    let wheels;
+    let wheels, occupant;
     for (const part of source.children) {
       const mesh = new Mesh(root.name + ' ' + part.name, scene);
       geometry([[part.geometry]]).applyToMesh(mesh);
       mesh.material = finish(part.name);
+      if (part.name === 'bus-driver') occupant = mesh;
       mesh.receiveShadows = true;
       mesh.parent = group;
       if (part.name === 'rolling-wheels') {
@@ -166,6 +170,7 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
     }
     return {
       group,
+      occupant,
       roll(distance) {
         roll(distance);
         wheels.thinInstanceBufferUpdated('matrix');
@@ -175,6 +180,7 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
   const close = build(true),
     far = build(false);
   if (texture) lettering(scene, texture, driver.model).parent = close.group;
+  const cockpit = busCab(scene, close.group, geometry);
   let near = false;
   root.setEnabled(false);
   return (observer, active, lights) => {
@@ -187,6 +193,17 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
     near = distance < (near ? 72 : 65);
     close.group.setEnabled(near);
     far.group.setEnabled(!near);
+    const inside =
+      near &&
+      Math.hypot(
+        observer.x - p.x - busEye[0] * Math.cos(r.y) - busEye[2] * Math.sin(r.y),
+        observer.y + p.z - busEye[0] * Math.sin(r.y) + busEye[2] * Math.cos(r.y),
+        observer.z - p.y - busEye[1]
+      ) < 0.53;
+    close.occupant.setEnabled(!inside);
+    materials.get('bus-glass').alpha = inside ? 0.12 : driver.model === 'electric' ? 0.78 : 0.65;
+    cockpit.dash.setEnabled(distance < 22);
+    cockpit.rim.setEnabled(distance < 22);
     (near ? close : far).roll(driver.distance);
     materials
       .get('bus-front')

@@ -2,27 +2,27 @@
 
 Abrí `play.html` con el perfil Normal o Alta y tránsito habilitado. Desde el inicio avanzá por Rivera, cruzá Solano López y mirá el carril contrario. Al iniciar la simulación, el diésel está detenido unos 310 m al este del punto de partida y el eléctrico viene detrás. La posición al cruzarte con ellos depende de los semáforos y de las colas.
 
-[Ver la salida de la parada](rivera.mp4) · [Frente del diésel](parada.jpg) · [Vista posterior](trasera.jpg)
+## Marcopolo Torino 2007 · 027
 
-## Diésel 838
+![Diésel en Rivera](diesel.jpg)
 
-![CUTCSA diésel en la parada de Rivera](diesel.jpg)
+[Frente](parada.jpg) · [Lateral de puertas](torino-puertas.jpg) · [Cola](trasera.jpg) · [Puesto de conducción](cabina-torino.jpg)
 
-Parabrisas dividido, parrilla con lamas, rejillas de ventilación laterales y traseras, faldón azul y franja ámbar.
+El frente toma como referencia el coche 027 de las fotos. El parabrisas se divide en dos paños, con brazos suspendidos, faros en diagonal y una V roja. El coche 946 de la lámina sirve de guía para la ventanilla detrás de la segunda puerta, las rejillas y la disposición de los pilotos.
 
-## Eléctrico 1208
+## BYD eléctrico · 711
 
-![CUTCSA eléctrico circulando por Rivera](electrico.jpg)
+![Eléctrico en Rivera](electrico.jpg)
 
-[Vista de las puertas](puertas.jpg)
+[Frente](byd-frente.jpg) · [Lado conductor](byd-lateral.jpg) · [Lateral de puertas](puertas.jpg) · [Puesto de conducción](cabina-byd.jpg)
 
-Parabrisas continuo, frente cerrado, carenados para baterías en el techo y franjas en tonos verdes.
+Parabrisas continuo, seis ópticas circulares, carrocería celeste, arco rojo frontal, franja baja y zócalo azul. Tres puertas dobles, leyendas en la parte superior y carenado de techo para las baterías.
 
-## Alcance y procedencia
+## Referencias y alcance
 
-Son dos interpretaciones de flota urbana inspiradas en el Marcopolo Torino y el BYD K9. Parten del generador original [urban-bus.js](../../../../web/src/urban-bus.js) del proyecto. La rotulación de CUTCSA se compone con texto y formas en [cutcsa.js](../../../../web/src/babylon/cutcsa.js). No se incorporaron modelos, logos descargados ni texturas de terceros. Las marcas corresponden a sus titulares. Los números de coche y las matrículas son ilustrativos.
+Las proporciones son estimaciones visuales que combinan varias unidades. Las fotos compartidas incluyen material de BYD, ACLO (Federico Ruiz Díaz, Italo Sorrenti y Sergio Gómez), Javier Ferrada y UrbanoMicros. Las láminas del Torino 2007 acreditan el diseño de Mailson Amancio Pereira con modificaciones de Facundo García y el diseño y pintura de Nikolai Arellano (Sin Frontera Bus). Se usaron como referencias visuales. Las superficies y la rotulación se generan en [cutcsa-shell.js](../../../../web/src/cutcsa-shell.js) y [bus-atlas.js](../../../../web/src/babylon/bus-atlas.js). No se distribuyen las imágenes originales. Las marcas corresponden a sus titulares.
 
-El letrero **141 Aduana** es una referencia visual. Ambos coches utilizan el tramo existente del simulador por Rivera hacia el oeste. La parada municipal está en (147,58 m, 353,43 m) en el sistema local. El vehículo se aproxima al cordón, espera seis segundos y sale al carril. Al terminar el tramo se recicla al comienzo del servicio. No se implementó el recorrido completo de una línea ni horarios de CUTCSA.
+Los letreros **105 GEANT** y **141 ADUANA** y las matrículas son ilustrativos. Ambos coches utilizan el tramo existente del simulador por Rivera hacia el oeste. La parada municipal está en (147,58 m, 353,43 m) en el sistema local. El vehículo se aproxima al cordón, espera seis segundos y sale al carril. Al terminar el tramo se recicla al comienzo del servicio. No se implementó el recorrido completo de una línea ni horarios de CUTCSA.
 
 Son vehículos del tránsito. Las puertas son fijas, el conductor es estático y no hay ascenso de pasajeros, selección como vehículo del jugador ni audio específico para la propulsión eléctrica. Se conserva la física de ómnibus del proyecto. Se sustituyen dos vehículos del conjunto inicial antes de distribuir las instancias, respetando el total por perfil. Un límite manual de población muy bajo puede dejarlos fuera.
 
@@ -30,13 +30,10 @@ Son vehículos del tránsito. Las puertas son fijas, el conductor es estático y
 
 Ejes locales en metros con +X hacia delante, +Y hacia arriba y +Z hacia las puertas. Ejes de ruedas en X ±3, centros a Z ±1,09 y radio de 0,48 m. La colisión reserva 11,96 × 2,60 m, sin contar retrovisores. La rotación de los neumáticos sigue la distancia recorrida. La inclinación longitudinal usa la altura del terreno en ambos ejes.
 
-| Unidad | Cerca, con interior | Lejos |
-| --- | ---: | ---: |
-| Diésel | 7.602 triángulos | 1.326 triángulos |
-| Eléctrico | 7.848 triángulos | 1.452 triángulos |
+El volante tiene pivote propio. A menos de 22 m aparecen el tablero y el volante. Al ubicar la cámara de inspección en el puesto del conductor se oculta el chofer y se aclara el vidrio. Los indicadores son estáticos. No hay cámara de conducción seleccionable.
 
-Se cuentan cuatro ruedas, 96 triángulos de sombra de contacto y 92 de rotulación solo en el modelo cercano. Se usan siete mallas visibles cerca y seis lejos por coche, con las cuatro ruedas en un lote. Las pasadas de sombra y de profundidad pueden agregar llamadas de dibujo. Cada coche genera un atlas de 1024 × 512 en memoria. El cambio de detalle se produce a 65 m al acercarse y a 72 m al alejarse. Se ocultan a 235 m.
+Cada coche genera una textura de 2048 × 1024 en memoria. El modelo cercano cambia al lejano a 72 m y vuelve a aparecer a 65 m. Se ocultan a 235 m. Presupuesto por unidad de 8000 triángulos cerca y 1600 lejos.
 
-En `web/`, ejecutá `node --test --test-isolation=none tools/urban-bus-model.test.mjs tools/babylon/actors.test.mjs`. Se comprueban dimensiones, geometría, presupuestos, parada, giro de ruedas, reinicio y densidades de tránsito.
+En `web/`, ejecutá `node --test --test-isolation=none tools/urban-bus-model.test.mjs tools/babylon/actors.test.mjs`. Se comprueban dimensiones, geometría, parada, giro de ruedas, visibilidad de cabina, reinicio y densidades de tránsito.
 
-Las imágenes de día proceden de Chromium con WebGL 2 a las 15 h del juego y cámara de inspección. El video sin audio muestra la salida del diésel a cinco cuadros por segundo, antes del último ajuste de 26 mm del frente. Las comprobaciones nocturnas se hicieron con WebGPU por software. No se midió rendimiento en hardware de destino.
+Capturas de Chromium con WebGL 2 a las 15 h del juego, con cámara de inspección. No se midió rendimiento en hardware de destino.

@@ -1,0 +1,148 @@
+// Original lettering and instrument graphics drawn at runtime. Coordinates
+// are pixels in a single 2048 x 1024 sheet shared by all panels of a unit.
+export function busAtlas(ctx, e) {
+  const ink = '#122850',
+    snow = '#f4f7f7',
+    red = '#c12328',
+    gold = '#ffb44a',
+    dark = '#090e17';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  function label(x, y, w, h, fg, font, str, bg) {
+    if (bg) {
+      ctx.fillStyle = bg;
+      ctx.fillRect(x, y, w, h);
+    }
+    ctx.fillStyle = fg;
+    ctx.font = font;
+    ctx.fillText(str, x + w / 2, y + h * 0.53, w * 0.96);
+  }
+  function dot(x, y, r, col) {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  function stroke(color, size, pts) {
+    ctx.beginPath();
+    for (const [x, y] of pts) ctx.lineTo(x, y);
+    ctx.lineWidth = size;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  }
+  const number = e ? '711' : '027';
+  label(0, 0, 1024, 192, gold, 'bold 151px monospace', e ? '141 ADUANA' : '105 GEANT', dark);
+  ctx.fillStyle = '#13191c';
+  for (let i = 0; i < 1024; i += 6) ctx.fillRect(i, 0, 1.6, 192);
+  for (let i = 0; i < 192; i += 6) ctx.fillRect(0, i, 1024, 1.6);
+  // Paint the two arcs of the Cutcsa roundel separately.
+  ctx.save();
+  ctx.translate(90, 271);
+  ctx.rotate(-0.25);
+  ctx.beginPath();
+  ctx.arc(0, 0, 72, Math.PI, 2 * Math.PI);
+  ctx.fillStyle = '#4ab5e4';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(0, 9, 69, 0.03, Math.PI);
+  ctx.fillStyle = ink;
+  ctx.fill();
+  stroke('#e74729', 9, [
+    [-69, 15],
+    [-20, 4],
+    [70, 4],
+  ]);
+  ctx.restore();
+  label(173, 195, 510, 144, red, 'bold 126px sans-serif', 'CUTCSA');
+  label(704, 192, 320, 160, ink, 'bold 132px sans-serif', number);
+  label(0, 352, 512, 160, gold, 'bold 142px monospace', e ? '141' : '105', dark);
+  label(
+    512,
+    352,
+    512,
+    160,
+    e ? ink : '#ffdd56',
+    'bold 101px monospace',
+    'STP ' + number.padStart(4, '0'),
+    e ? snow : '#15547a'
+  );
+  label(512, 352, 512, 34, 'white', 'bold 24px sans-serif', 'U R U G U A Y', ink);
+  ctx.fillStyle = '#075594';
+  ctx.fillRect(1024, 0, 192, 192);
+  dot(1099, 29, 16, snow);
+  dot(1101, 120, 48, snow);
+  dot(1101, 120, 39, '#075594');
+  stroke(snow, 12, [
+    [1100, 49],
+    [1109, 101],
+    [1152, 101],
+    [1177, 146],
+    [1194, 139],
+  ]);
+  stroke(snow, 10, [
+    [1105, 73],
+    [1140, 73],
+  ]);
+  label(1216, 0, 320, 156, '#d6d9da', 'bold 108px sans-serif', e ? 'BYD' : 'Marcopolo');
+  label(1536, 0, 512, 148, ink, 'bold 106px sans-serif', '★ ★ ★ ★ ★');
+  // Climate, charging and access symbols.
+  for (let j = 0; j < 5; j++) {
+    const x = 1592 + 99 * j;
+    dot(x, 202, 44, ['#7bcfe4', ink, '#d4bf3c', '#526475', '#075594'][j]);
+    label(x - 38, 164, 76, 76, snow, 'bold 55px sans-serif', ['❄', '↗', 'ϟ', 'i', '♿'][j]);
+  }
+  label(1024, 256, 512, 236, '#165590', 'bold 112px sans-serif', '100% ELÉCTRICO');
+  stroke(snow, 10, [
+    [1564, 405],
+    [1740, 405],
+    [1756, 354],
+    [1847, 354],
+    [1847, 459],
+    [1756, 459],
+    [1740, 405],
+  ]);
+  for (const y of [382, 431])
+    stroke(snow, 12, [
+      [1847, y],
+      [1918, y],
+    ]);
+  for (const [i, t] of [
+    'PISO BAJO',
+    'AIRE ACONDICIONADO',
+    'RUMBO A LOS 100 AÑOS ...',
+    '100% ELÉCTRICO',
+  ].entries()) {
+    label(512 * i + 22, 512, 470, 112, [red, red, ink, '#157384'][i], 'bold 74px sans-serif', t);
+    ctx.fillStyle = i % 2 ? ink : red;
+    ctx.fillRect(i * 512 + 4, 545, 16, 53);
+  }
+  // Dashboard and validator. Stationary preview, no live telemetry.
+  ctx.fillStyle = '#08121c';
+  ctx.fillRect(0, 640, 1024, 384);
+  for (const x of [197, 827]) {
+    dot(x, 831, 174, '#59788b');
+    dot(x, 831, 169, '#101d28');
+    for (let j = 0; j <= 40; j++) {
+      const a = Math.PI * (0.78 + (1.44 * j) / 40),
+        p = (r) => [x + r * Math.cos(a), 831 + r * Math.sin(a)];
+      stroke(j > 35 ? red : '#abd5ee', j % 5 ? 2 : 5, [p(156), p(j % 5 ? 145 : 133)]);
+      if (j % 5 === 0) {
+        const [u, v] = p(109);
+        label(u - 32, v - 16, 64, 32, snow, 'bold 28px sans-serif', String(x < 500 ? j * 3 : j * 2.5));
+      }
+    }
+    stroke('#ef5543', 7, [
+      [x, 831],
+      [x - 101, 907],
+    ]);
+    dot(x, 831, 17, '#668098');
+    label(x - 70, 879, 140, 51, snow, '25px sans-serif', x < 500 ? 'km/h' : e ? 'kW' : '×100 rpm');
+  }
+  label(387, 702, 250, 44, '#6fdaff', 'bold 33px monospace', e ? 'BYD' : 'TORINO');
+  label(413, 766, 198, 114, snow, 'bold 88px monospace', '0');
+  label(393, 893, 235, 40, '#5fe39e', 'bold 28px monospace', 'N    READY');
+  label(1024, 640, 512, 384, snow, 'bold 69px sans-serif', 'STM', '#0a385d');
+  label(1040, 866, 480, 91, snow, '40px sans-serif', 'Acerque su tarjeta', '#19669b');
+  label(1536, 640, 512, 384, snow, 'bold 52px sans-serif', e ? '141   ADUANA' : '105   GEANT', '#122335');
+  label(1554, 869, 476, 85, '#8fcce9', '35px monospace', 'SERVICIO  ' + number);
+}

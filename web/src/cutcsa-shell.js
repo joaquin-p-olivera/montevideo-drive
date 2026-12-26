@@ -1,0 +1,339 @@
+import * as Geo from './geometry/index.js';
+
+// Stations estimated from the supplied front and three-quarter fleet photos.
+// Keep the running gear and contact rectangle common to the Rivera service.
+const black = 0x10151d,
+  red = 0xdb1720,
+  steel = 0xabb6bf,
+  amber = 0xff8c19;
+const lerp = Geo.scalar.lerp;
+export function nose(electric, z, y, d = 0) {
+  const rake = Math.max(0, y - 1.08) * (electric ? 0.088 : 0.054);
+  const bow = (electric ? 0.125 : 0.092) * z * z;
+  return [
+    5.926 -
+      rake -
+      bow -
+      0.09 * Math.max(0, (0.48 - y) / 0.19) -
+      0.105 * Math.max(0, (y - 2.93) / 0.31) ** 2 +
+      d,
+    y,
+    z,
+  ];
+}
+export const flank = (y) =>
+  1.247 - 0.021 * Math.max(0, y - 1.28) - 0.095 * Math.max(0, (y - 2.96) / 0.28) ** 2;
+export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
+  const navy = e ? 0x15295a : 0x232e4a,
+    paint = e ? 0xbadcf5 : 0xe9e9e3;
+  const unit = [0, 1],
+    sides = [-1, 1],
+    zs = steps(near ? 14 : 6, -1.06, 1.06);
+  const face = (z, y, d) => nose(e, z, y, d);
+  const sill = (z) => (e ? 1.018 : 1.213) + (e ? 0.115 : 0.127) * z ** 4;
+  const shoulder = (z) => (e ? 0.698 + 0.12 * z ** 4 : 0.762 + 0.043 * z * z);
+  const strip = (a, b, color, d = 0, key = 'body', xs = zs) =>
+    patch(xs, unit, (z, t) => face(z, lerp(a(z), b(z), t), d), true, color, key);
+  const row = (y1, y2, color, d = 0, key = 'body') =>
+    strip(
+      () => y1,
+      () => y2,
+      color,
+      d,
+      key
+    );
+  row(0.29, 0.48, navy);
+  row(0.48, 0.573, navy, 0.012);
+  strip(() => 0.573, shoulder, e ? 0x111e3a : navy, 0.006);
+  strip(shoulder, sill, paint);
+  strip(sill, (z) => sill(z) + 0.052, black, 0.004);
+  strip(
+    (z) => sill(z) + 0.052,
+    () => 2.484,
+    0xffffff,
+    0.004,
+    'glass'
+  );
+  row(2.47, 2.96, black);
+  row(2.96, 3.08, paint);
+  row(3.08, 3.24, paint);
+  // Red arc narrows into the posts. The diesel has a straight centre section.
+  const line = (z) =>
+    e ? 0.838 + 0.193 * z * z : 0.901 + 0.286 * Math.max(0, (Math.abs(z) - 0.41) / 0.65) ** 1.4;
+  strip(line, (z) => line(z) + 0.047 * (1 - (0.94 * z ** 4) / 1.27), red, 0.014);
+  if (!e) {
+    strip(
+      () => 0.73,
+      () => 0.786,
+      steel,
+      0.018
+    );
+    patch([-0.019, 0.019], [1.24, 2.49], (z, y) => face(z, y, 0.018), true, black);
+  }
+  const badge = (z, y, r, tint, depth, key = 'body', scale = 1) => {
+    add(
+      Geo.disc(r, near ? 12 : 6)
+        .scale(scale, 1, 1)
+        .rotateY(Math.PI / 2 - 0.215 * z)
+        .translate(...face(z, y, depth)),
+      tint,
+      key
+    );
+  };
+  if (near) {
+    badge(0, e ? 0.68 : 0.775, 0.075, steel, 0.029, 'body', e ? 1.34 : 1);
+    badge(0, e ? 0.68 : 0.775, 0.065, black, 0.035, 'body', e ? 1.34 : 1);
+    patch(steps(6, -0.278, 0.278), [0.348, 0.511], (z, y) => face(z, y, 0.025), true, black);
+  }
+  for (const s of sides) {
+    const curve = (a, b, c, d, tint, depth, key = 'body') =>
+      patch(
+        steps(near ? 5 : 2, a, b),
+        unit,
+        (z, t) => face(s * z, lerp(c(z), d(z), t), depth),
+        s > 0,
+        tint,
+        key
+      );
+    if (!e) {
+      const low = (z) => 0.647 + 0.21 * ((z - 0.53) / 0.52) ** 2;
+      const high = (z) => 0.686 + 0.37 * Math.sin((z - 0.53) * 2.94);
+      curve(0.53, 1.056, low, high, black, 0.022);
+      curve(
+        0.57,
+        1.036,
+        (z) => low(z) + 0.014,
+        (z) => high(z) - 0.017,
+        0x7c8289,
+        0.028
+      );
+    }
+    const lamps = e
+      ? [
+          [0.638, 0.634],
+          [0.782, 0.646],
+          [0.93, 0.665],
+        ]
+      : [
+          [0.733, 0.787],
+          [0.9, 0.89],
+        ];
+    for (const [x, y] of lamps) {
+      if (near) {
+        badge(s * x, y, 0.068, e ? 0x030815 : 0x44474b, 0.034);
+        badge(s * x, y, 0.056, steel, 0.039);
+      }
+      badge(s * x, y, near ? 0.042 : 0.058, 0xcee0eb, 0.044, 'front');
+    }
+    if (!e) badge(s * 0.973, 0.982, 0.029, amber, 0.038, 'body', 1.55);
+    if (near) {
+      badge(s * 0.839, 0.439, 0.064, black, 0.018);
+      badge(s * 0.839, 0.439, 0.044, 0xf9edd0, 0.023, 'front');
+      // Roof-mounted parallel arms on the Torino, low pivots on the BYD.
+      const arm = (x0, y0, x1, y1, w, d) =>
+        patch(
+          steps(5, 0, 1),
+          [0, w],
+          (t, h) => face(s * lerp(x0, x1, t) + h, lerp(y0, y1, t) + h, d),
+          s > 0,
+          black
+        );
+      if (e) {
+        arm(0.69, 1.071, 0.37, 1.298, 0.014, 0.032);
+        arm(0.055, 1.204, 0.86, 1.37, 0.022, 0.039);
+      } else {
+        arm(0.49, 2.48, 0.208, 1.936, 0.017, 0.035);
+        arm(0.433, 2.48, 0.174, 1.958, 0.016, 0.035);
+        arm(0.082, 1.61, 0.348, 2.287, 0.024, 0.042);
+      }
+    }
+  }
+  // A continuous rounded crown hides the electric roof packs.
+  const roofY = e ? 3.36 : 3.24;
+  const back = (z, y, d = 0) => [-5.903 + 0.064 * z * z + 0.06 * Math.max(0, y - 2.7) - d, y, z];
+  const rings = [0.29, 0.59, 0.814, 1.16, 2.63, 2.96, 3.105, 3.24];
+  for (const s of sides) {
+    for (const end of sides) {
+      const at = end === 1 ? face : back;
+      for (let i = 1; i < rings.length; i++) {
+        const y = rings[i];
+        const color = y <= 0.59 ? navy : y === 2.63 ? black : paint;
+        patch(
+          steps(near ? 4 : 2, 0, Math.PI / 2),
+          [rings[i - 1], y],
+          (a, h) => [lerp(end * 5.53, at(1.06, h)[0], Math.cos(a)), h, s * lerp(1.06, flank(h), Math.sin(a))],
+          s === end,
+          color
+        );
+      }
+    }
+    const wall = (x, y, d = 0) => [x, y, s * (flank(y) + d)];
+    const panel = (a, b, y, h, color, d = 0, key = 'body') =>
+      patch([a, b], [y, h], (x, v) => wall(x, v, d), s < 0, color, key);
+    const skirt = e ? 0.456 : 0.839,
+      window = e ? 1.265 : 1.507;
+    for (const [a, b] of [
+      [-5.53, -3.55],
+      [-2.45, 2.45],
+      [3.55, 5.53],
+    ]) {
+      panel(a, b, 0.29, skirt, navy);
+      panel(a, b, skirt, 1.08, paint);
+      if (e) panel(a, b, 0.51, 0.631, red, 0.006);
+    }
+    for (const x of [-3, 3]) {
+      const angles = steps(near ? 15 : 7, 0, Math.PI);
+      const arch = (a, r, d) => wall(x + r * Math.cos(a), 0.48 + r * Math.sin(a), d);
+      patch(
+        angles,
+        unit,
+        (a, t) => wall(x + 0.55 * Math.cos(a), lerp(0.48 + 0.55 * Math.sin(a), 1.08, t)),
+        s > 0,
+        paint
+      );
+      patch(angles, unit, (a, t) => arch(a, 0.55, -0.34 * t), s > 0, black);
+      patch(angles, unit, (a, t) => arch(a, 0.519 + 0.031 * t, 0.007), s > 0, paint);
+      if (near) patch(angles, unit, (a, t) => arch(a, 0.55 + 0.02 * t, 0.008), s > 0, steel);
+    }
+    panel(-5.53, 5.53, 1.08, window, paint);
+    if (!e) {
+      panel(-5.53, 1.48, 1.322, 1.399, red, 0.007);
+      panel(2.46, 4.27, 1.322, 1.399, red, 0.007);
+    }
+    panel(-5.53, 5.53, 2.64, 2.96, paint);
+    panel(-5.53, 5.53, 2.96, 3.105, paint);
+    panel(-5.53, 5.53, 3.105, 3.24, paint);
+    if (near) panel(-5.53, 5.53, 2.638, 2.658, black, 0.008);
+    const openings = e
+      ? [-5.53, -4.19, -2.39, -0.66, 0.66, 2.29, 4.21, 5.53]
+      : s > 0
+        ? [-5.53, -4.65, -3.56, -2.83, -1.17, 0.53, 2.25, 4.27, 5.53]
+        : [-5.53, -4.24, -2.54, -0.84, 0.86, 2.57, 4.27, 5.53];
+    for (let i = 0; i < openings.length - 1; i++) {
+      const a = openings[i],
+        b = openings[i + 1],
+        m = (a + b) / 2;
+      const first = i === openings.length - 2;
+      const door = s > 0 && (first || (e ? i === 0 || i === 3 : i === 1));
+      if (door) {
+        panel(a, b, 0.301, 2.645, e ? black : paint, 0.018);
+        for (const center of [(a + m) / 2, (m + b) / 2]) {
+          const w = (b - a) / 4 - 0.056;
+          panel(center - w - 0.016, center + w + 0.016, 0.555, 2.48, 0x18202a, 0.025);
+          panel(center - w, center + w, 0.59, 2.46, 0xb6c5cf, 0.029, 'glass');
+          if (near) {
+            panel(center - w, center + w, 1.198, 1.271, e ? black : paint, 0.037);
+            panel(center - w, center + w, 0.388, 0.425, steel, 0.038);
+            patch(
+              [center - w, center + w],
+              unit,
+              (x, t) => wall(x, 1.11 + 0.77 * Math.abs(x - m) + 0.042 * t, 0.041),
+              s < 0,
+              0xe6a022
+            );
+          }
+        }
+        panel(m - 0.02, m + 0.02, 0.31, 2.63, black, 0.042);
+        panel(a, b, 0.31, 0.347, steel, 0.04);
+        continue;
+      }
+      const lo = first ? 1.112 : window,
+        gap = e ? 0.016 : 0.064,
+        frame = e ? black : paint;
+      panel(a, a + gap, lo, 2.64, frame, 0.009);
+      panel(b - gap, b, lo, 2.64, frame, 0.009);
+      if (!e) {
+        panel(a + gap, b - gap, lo, lo + 0.044, black, 0.009);
+        panel(a + gap, b - gap, 2.594, 2.64, black, 0.009);
+      }
+      const bottom = lo + (e ? 0 : 0.043),
+        top = e ? 2.64 : 2.595;
+      const ys = near
+        ? [bottom, bottom + 0.026, bottom + 0.092, top - 0.092, top - 0.026, top]
+        : [bottom, top];
+      const corner = (y) =>
+        e || !near
+          ? 0
+          : 0.092 -
+            Math.sqrt(Math.max(0, 0.092 ** 2 - Math.max(0, 0.092 - Math.min(y - bottom, top - y)) ** 2));
+      patch(
+        unit,
+        ys,
+        (t, y) => wall(lerp(a + gap + corner(y), b - gap - corner(y), t), y, 0.014),
+        s < 0,
+        0xffffff,
+        'glass'
+      );
+      if (near) {
+        if (!e)
+          for (const sign of sides)
+            patch(
+              [0, 1],
+              ys,
+              (t, y) => wall(m + sign * ((b - a) / 2 - gap - lerp(-0.018, corner(y) + 0.012, t)), y, 0.018),
+              s === sign,
+              black
+            );
+        if (!e || i % 2 === 1) panel(a + gap, b - gap, e ? 2.399 : 2.025, e ? 2.419 : 2.052, black, 0.022);
+        if (!e) panel(m - 0.014, m + 0.014, 2.033, top, black, 0.023);
+      }
+    }
+    if (near) {
+      for (const x of [-4.22, -1.63, 1.63, 4.22]) {
+        panel(x - 0.008, x + 0.008, 0.314, window, 0x586677, 0.012);
+        panel(x - 0.071, x + 0.071, 0.706, 0.741, steel, 0.014);
+      }
+      for (const x of [-3.79, 3.773]) panel(x - 0.058, x + 0.058, 0.724, 0.77, amber, 0.015);
+      if (!e)
+        for (let j = 0; j < 8; j++) panel(-5.39, -4.75, 0.915 + j * 0.046, 0.937 + j * 0.046, black, 0.018);
+    }
+    box(5.51, 2.543, s * 1.39, 0.065, 0.044, 0.41, black);
+    box(5.58, 2.425, s * 1.559, 0.048, 0.267, 0.047, black);
+    box(5.61, 2.243, s * 1.56, 0.114, 0.435, 0.215, black, near ? 0.044 : 0);
+    if (near) box(5.548, 2.244, s * 1.56, 0.014, 0.379, 0.168, 0x97abba, 0, 'glass');
+  }
+  box(-0.05, 3.205, 0, 11.09, 0.088, 2.195, paint);
+  if (e) box(-0.12, 3.225, 0, 10.83, 0.27, 2.17, paint, near ? 0.119 : 0);
+  else if (near) for (const x of [-3.89, 2.98]) box(x, roofY + 0.018, 0, 1.08, 0.065, 0.92, paint, 0.027);
+  patch(zs, [0.29, 0.76], backSurface, false, navy);
+  patch(zs, [0.76, 1.49], backSurface, false, paint);
+  patch(zs, [1.49, 2.63], backSurface, false, 0xededee, 'glass');
+  patch(zs, [2.63, 3.24], backSurface, false, paint);
+  function backSurface(z, y) {
+    return back(z, y);
+  }
+
+  const tail = (a, b, y, h, color, d = 0.013) => patch([a, b], [y, h], (z, v) => back(z, v, d), false, color);
+  if (!e) {
+    patch(zs, [1.388, 1.446], (z, y) => back(z, y, 0.009), false, red);
+    tail(-0.022, 0.022, 1.49, 2.63, black);
+    patch(zs, [1.49, 1.59], (z, y) => back(z, y, 0.009), false, black);
+    if (near) {
+      for (let j = 0; j < 5; j++) tail(-0.49, 0.49, 1.117 + j * 0.041, 1.138 + j * 0.041, 0x495362, 0.023);
+      tail(-0.24, 0.24, 0.858, 1.003, 0x16212e);
+    }
+  } else if (near) {
+    for (let j = 0; j < 6; j++) tail(-0.63, 0.63, 0.81 + j * 0.046, 0.833 + j * 0.046, 0x404957, 0.034);
+  }
+  for (const s of sides) {
+    if (e) {
+      patch([0.78, 0.98], [0.66, 1.29], (z, y) => back(s * z, y, 0.011), s < 0, black);
+      for (const y of [0.754, 0.945, 1.133])
+        patch([0.798, 0.962], [y, y + 0.119], (z, h) => back(s * z, h, 0.023), s < 0, 0xd52c20, 'rear');
+    } else {
+      for (const [z, y, c] of [
+        [0.958, 1.222, amber],
+        [0.889, 1.031, 0xc42719],
+        [0.784, 0.868, steel],
+      ]) {
+        add(
+          Geo.disc(0.075, near ? 10 : 6)
+            .rotateY(-Math.PI / 2)
+            .translate(...back(s * z, y, 0.024)),
+          c,
+          c === 0xc42719 ? 'rear' : 'body'
+        );
+      }
+    }
+  }
+}
