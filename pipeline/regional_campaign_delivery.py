@@ -51,7 +51,7 @@ def wall_layers(previous, city, out, added, cumulative, limit, token, reuse):
     pending = photos.pending(queue)
     if limit >= 2 and pending:
         observations, report = survey_gaps(city, catalog, folder/"index", observations, set(pending),
-                                           limit, len(pending), token)
+                                           limit, len(pending), token, recovery=True)
         photos.atomic(out/"photo-report.json", report)
         # Read the immutable geometry again, attaching the new evidence before material generation.
         initial = read(folder/"index/index.json")
