@@ -2,12 +2,12 @@
   "tick": 108,
   "state": {
     "shopReflection": null,
-    "heroTriangles": 24924,
+    "heroTriangles": 24822,
     "localLightUpdates": 4,
     "mirrorMeshes": null,
-    "bounceMs": 50.70000000111759,
+    "bounceMs": 17.09999999962747,
     "architecture": {
-      "setupMs": 152,
+      "setupMs": 93.20000000111759,
       "reusedFinishes": 2,
       "layers": 16,
       "triangles": 19914,
@@ -22,14 +22,14 @@
     },
     "sunMaps": 2,
     "sunMapSize": 2048,
-    "meshCount": 1386,
-    "textures": 158,
+    "meshCount": 1390,
+    "textures": 164,
     "prePassSamples": 1,
     "lights": 4,
     "webgpu": true,
     "ssr": false,
     "planar": false,
-    "indices": 8404986,
+    "indices": 8376936,
     "width": 640,
     "height": 360,
     "models21": {
@@ -58,14 +58,16 @@
     "civilian": {
       "visible": true,
       "bones": 80,
-      "triangles": 7352,
-      "p3d": "jacket"
+      "triangles": 3696,
+      "p3d": "f01",
+      "style": 1
     },
     "resident": {
       "visible": true,
       "bones": 80,
-      "triangles": 7588,
-      "p3d": "scarf"
+      "triangles": 8684,
+      "p3d": "m04",
+      "style": 0
     },
     "volume": true,
     "playerTriangles": 26501,
@@ -90,12 +92,12 @@
     "clock": 1.7999999999999985,
     "shadowPasses": [
       {
-        "total": 309,
+        "total": 313,
         "rejected": 67,
         "skippedIndices": 197925
       },
       {
-        "total": 309,
+        "total": 313,
         "rejected": 0,
         "skippedIndices": 0
       }
@@ -192,8 +194,12 @@
     }
   },
   "assets": [
-    "jacket.glb",
-    "scarf.glb",
+    "color-0.webp",
+    "f01.glb.gz",
+    "hair-0.webp",
+    "m04.glb.gz",
+    "normal-0.webp",
+    "rough-0.webp",
     "taxi-0.glb"
   ],
   "errors": []
