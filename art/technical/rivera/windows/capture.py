@@ -115,6 +115,7 @@ def main():
     for distance in (3, 15, 40):
         assert stats[f"approach-{distance}"]["states"] == stats["facade-1"]["states"]
     for grid in stats["block-0"]["states"]:
+        assert len(set(zip(*grid, strict=True))) == len(grid[0])
         for line in [*grid, *zip(*grid, strict=True)]:
             assert all(len(set(line[i : i + 3])) > 1 for i in range(len(line) - 2))
     (OUTPUT / "stats.json").write_text(json.dumps(stats, indent=2) + "\n")

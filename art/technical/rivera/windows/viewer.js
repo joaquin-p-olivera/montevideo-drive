@@ -47,6 +47,25 @@ function facadeStates(building) {
     }
     grid.push(line);
   }
+  // Break a repeated column with a single change, preferring the highest floor.
+  const repeated = (line) =>
+    line.some((value, i) => i >= 2 && value === line[i - 1] && value === line[i - 2]);
+  const column = (col) => grid.map((line) => line[col]);
+  const seen = new Set();
+  for (let col = 0; col < grid[0].length; col++) {
+    if (seen.has(column(col).join())) {
+      search: for (let row = grid.length - 1; row >= 0; row--) {
+        const original = grid[row][col];
+        for (const step of [1, 2]) {
+          grid[row][col] = (original + step) % 3;
+          const candidate = column(col);
+          if (!seen.has(candidate.join()) && !repeated(grid[row]) && !repeated(candidate)) break search;
+        }
+        grid[row][col] = original;
+      }
+    }
+    seen.add(column(col).join());
+  }
   return grid;
 }
 

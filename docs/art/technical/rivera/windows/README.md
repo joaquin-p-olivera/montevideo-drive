@@ -16,7 +16,7 @@ La misma fachada de aluminio de 12 × 12 m, con cuatro pisos de cinco ventanas, 
 
 La secuencia WebP conserva los píxeles centrales del render en un recorte de 640 × 400. Son 25 posiciones espaciadas 8,3 cm, reproducidas en ida y vuelta a 50 ms por imagen. Se mantiene LOD2. Sirve para buscar destellos en perfiles finos. Falta evaluar los cambios de nivel, las sombras y el filtrado temporal del juego en movimiento.
 
-El visor asigna un material de marco por edificio. Calcula el estado de cada unidad a partir del edificio, piso y columna antes de instanciar. Recorre la grilla desde abajo y de izquierda a derecha. Si el estado repetiría por tercera vez la combinación horizontal o vertical, avanza al siguiente disponible. El control se aplica dentro de cada edificio. El script verifica las seis grillas y compara los estados entre niveles y distancias.
+El visor asigna un material de marco por edificio. Calcula el estado de cada unidad a partir del edificio, piso y columna antes de instanciar. Recorre la grilla desde abajo y de izquierda a derecha. Si el estado repetiría por tercera vez la combinación horizontal o vertical, avanza al siguiente disponible. Si se repite una columna completa, se intenta cambiar una sola caída desde el piso superior, descartando estados que creen ternas. El control se aplica dentro de cada edificio. En la muestra de 120 vanos cambió una sola persiana, arriba en la segunda columna de la primera fachada. Se conservan la semilla y las llamadas, con 54 triángulos adicionales en LOD0 y 18 en LOD1. El script verifica las seis grillas y compara los estados entre niveles y distancias.
 
 ## Detalle a 3 m
 
@@ -47,8 +47,8 @@ El nivel próximo modela el perfil de cada tablilla y los pliegues. El intermedi
 
 | Nivel | Triángulos por vano | Bytes por GLB | 9 GLB en bytes | 20 vanos · triángulos | 120 vanos · triángulos |
 |---|---:|---:|---:|---:|---:|
-| 0 | 548–722 | 53.752–70.104 | 551.428 | 12.166 | 75.306 |
-| 1 | 168–258 | 18.024–26.480 | 196.028 | 3.762 | 24.942 |
+| 0 | 548–722 | 53.752–70.104 | 551.428 | 12.220 | 75.360 |
+| 1 | 168–258 | 18.024–26.480 | 196.028 | 3.780 | 24.960 |
 | 2 | 86–94 | 10.308–11.056 | 95.560 | 1.720 | 10.720 |
 
 ![Seis fachadas de 12 m, a 45 m](block-2.jpg)
