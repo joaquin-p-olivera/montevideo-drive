@@ -15,11 +15,11 @@ from PIL import Image
 from .encode import DOCS, HERE, ROOT, profile, sources
 
 
-def quality(source, rgba):
+def quality(source, rgba, *, normal=False):
     with Image.open(source) as image:
         ref = np.asarray(image.convert("RGBA"), dtype=np.float32)
     sample = np.fromfile(rgba, dtype="uint8").reshape(ref.shape).astype(np.float32)
-    if source.stem == "normal":
+    if normal or source.stem == "normal":
 
         def unit(x):
             vec = x[:, :, :3] / 127.5 - 1

@@ -35,16 +35,21 @@ def profile(path):
 def encode(path, folder):
     linear, alpha, codec = profile(path)
     target = folder / path.relative_to(ROOT).with_suffix(".ktx2")
+    compress(path, target, linear, alpha, codec, normal=path.stem == "normal")
+
+
+def compress(path, target, linear, alpha, codec, *, normal=False, tile=False, q=200):
     target.parent.mkdir(exist_ok=True, parents=True)
     args = [
         os.getenv("BASISU", "basisu"),
         "-ktx2",
         "-mipmap",
-        "-mip_clamp",
-        "-no_multithreading",
     ]
+    if not tile:
+        args.append("-mip_clamp")
+    args.append("-no_multithreading")
     args += ["-linear", "-mip_linear"] if linear else ["-mip_srgb"]
-    if path.stem == "normal":
+    if normal:
         args += ["-normal_map", "-mip_renorm"]
     if codec == "UASTC":
         args += [
@@ -58,7 +63,7 @@ def encode(path, folder):
             "12",
         ]
     else:
-        args += ["-q", "200", "-comp_level", "1"]
+        args += ["-q", str(q), "-comp_level", "1"]
     with tempfile.TemporaryDirectory() as tmp:
         # Expand indexed and tRNS sources explicitly for the v1.15 PNG reader.
         source = Path(tmp) / "source.png"
@@ -74,7 +79,7 @@ def encode(path, folder):
             raise RuntimeError(result.stdout.decode(errors="replace")[-1200:])
     LOG.info(
         "%s %s %s -> %s",
-        path.relative_to(ROOT),
+        path,
         codec,
         path.stat().st_size,
         target.stat().st_size,

@@ -4,6 +4,8 @@
 
 La variante mixta reduce las texturas de **21,57 a 13,41 MB** (37,8 %). Se suman una vez los archivos referenciados por los 351 GLB. Las cifras excluyen el transporte HTTP, la geometría y el decodificador. El repositorio conserva los originales y crece en 7.677.549 bytes de mapas nuevos, además de herramientas y evidencia.
 
+[Auditoría de texturas del juego y modelos externos](audit.md) · 21 ensayos adicionales fuera del paquete.
+
 ## Qué se entrega
 
 El exportador prepara un directorio independiente. De 351 modelos, 309 reciben referencias opcionales KHR_texture_basisu que añaden 58.836 bytes a sus cabeceras en conjunto. Los otros 42 se copian sin cambios. Los GLB mantienen sus índices de imagen PNG, materiales y bloques binarios. Los originales y el cargador del juego quedan intactos.
