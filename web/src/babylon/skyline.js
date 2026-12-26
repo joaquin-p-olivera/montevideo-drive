@@ -109,8 +109,9 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   let currentSun, baseExposure;
   scene.onBeforeRenderObservable.add(() => {
     if (style?.graded && currentSun)
-      scene.imageProcessingConfiguration.exposure =
-        baseExposure * response(camera.position, currentSun, time, atmosphereMap.storm);
+      scene.imageProcessingConfiguration.exposure = settings.fixedExposure
+        ? 1.2
+        : baseExposure * response(camera.position, currentSun, time, atmosphereMap.storm);
   });
   const dome = scene.getMeshByName('sky');
   if (dome) scene.onBeforeRenderObservable.add(() => dome.position.copyFrom(camera.position));

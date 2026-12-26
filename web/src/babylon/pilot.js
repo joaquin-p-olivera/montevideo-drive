@@ -129,6 +129,7 @@ export async function buceo(canvas, settings) {
     reset,
     step,
     view,
+    walkHeight: (x, y) => pilot.ground.heightAt(x, y),
     density,
     // Expose only camera coordinates for the deterministic street review.
     castCameras: [pilot.wardrobe?.commuter?.camera, pilot.wardrobe?.resident?.camera].filter(Boolean),
