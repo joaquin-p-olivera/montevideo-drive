@@ -2,11 +2,23 @@
 
 [Fuentes y modelos](../../../../../art/technical/rivera/bins/) · [Pasada de cámara](pass.mp4) · [Mediciones](stats.json) · [Inventario](inventory.json)
 
+## Contenedor limpio
+
+La variante `clean` retoma la caja recta de 1,78 × 1,13 m, las cuatro nervaduras por cara y el borde continuo de la tapa del [modelo en uso](../../../../../web/src/street-container.js). Usa zonas del atlas sin óxido ni grafitis. Mantiene los reflectantes, la señal, el pedal y las ruedas del kit. Comparar con la versión marcada en la misma posición y con la misma luz.
+
+| Distancia | Frente | Tres cuartos |
+|---|---|---|
+| 3 m | ![Limpio de frente](clean-front-3.jpg) | ![Limpio en calle](clean-angle-3.jpg) |
+| 15 m | [Frente](clean-front-15.jpg) | [Calle](clean-angle-15.jpg) |
+| 40 m | [Frente](clean-front-40.jpg) | [Calle](clean-angle-40.jpg) |
+
+## Variantes anteriores
+
 | Acero galvanizado | Con uso | Papelera | Pintura gastada |
 |---|---|---|---|
 | ![Acero](steel.jpg) | ![Marcas](angle-3.jpg) | ![Verde](basket.jpg) | ![Desgaste](worn.jpg) |
 
-La cuba tiene sección octogonal, tapa curva, bisagras, tiradores, ruedas, pedal bilateral y bandas de alta visibilidad. La variante marcada suma abolladuras laterales, trazos a mano y desgaste en las aristas. La papelera tiene boca abierta, interior oscuro, listones separados, aros y dos fijaciones al poste. Geometría, señales y texturas originales de TA. La tapa y el pedal son estáticos.
+En steel y marked la cuba tiene sección octogonal, tapa curva, bisagras, tiradores, ruedas, pedal bilateral y bandas de alta visibilidad. La variante marcada suma abolladuras laterales, trazos a mano y desgaste en las aristas. La papelera tiene boca abierta, interior oscuro, listones separados, aros y dos fijaciones al poste. Geometría, señales y texturas originales de TA. La tapa y el pedal son estáticos.
 
 ## Lectura en calle
 
@@ -20,7 +32,7 @@ Comparación fija a 6 m con [LOD 0](comparison-0.jpg), [LOD 1](comparison-1.jpg)
 
 ## Implantación y márgenes
 
-El [inventario local](inventory.json) conserva índices y registros de web/public/assets/props.json dentro de 300 × 300 m. Centro local (−97,92, 201,60) obtenido de la referencia de Rivera y el centro del BBOX de Buceo. Hay 15 contenedores y ninguna papelera registrada en el recorte. Revisar con DE la vigencia de los puntos y el rumbo antes de colocar. Las cuatro parejas del ensayo son sintéticas.
+El [inventario local](inventory.json) conserva índices y registros de web/public/assets/props.json dentro de 300 × 300 m. Centro local (−97,92, 201,60) obtenido de la referencia de Rivera y el centro del BBOX de Buceo. Hay 15 contenedores y ninguna papelera registrada en el recorte. DE confirmó que los puntos son históricos y los rumbos se infieren de la calle. Falta verificar cada ubicación. Las cuatro parejas del ensayo son sintéticas.
 
 Metros, Y hacia arriba, origen sobre el piso bajo el centro del recipiente. Contenedor con X paralelo al cordón y frentes ±Z según street-container.js. Envolvente máxima de 1,88 × 1,28 m y altura de 1,482 m. Papelera de Ø 0,44 m y 0,925 m de alto con poste en Z = −0,25 según furniture.js. Reservar hasta −0,322 m con la base. En el visor gira 180° para orientar el poste hacia la calle.
 
@@ -33,14 +45,17 @@ Metros, Y hacia arriba, origen sobre el piso bajo el centro del recipiente. Cont
 
 | Variante | Triángulos 0 / 1 / 2 | Bytes GLB 0 / 1 / 2 |
 |---|---|---|
+| clean | 1552 / 1000 / 200 | 147272 / 95380 / 20212 |
 | steel | 1580 / 884 / 204 | 149904 / 84476 / 20588 |
 | marked | 1596 / 884 / 204 | 151408 / 84480 / 20592 |
 | basket | 1032 / 480 / 252 | 98440 / 46544 / 25104 |
 | worn | 1032 / 480 / 252 | 98436 / 46540 / 25104 |
 
-Los 12 GLB suman 851 616 bytes. Mantener al lado paint.png (686 153 bytes, sRGB) y surface.png (559 193 bytes, rugosidad G y metalicidad B lineales). Dos atlas de 1024² con 7 píxeles de margen y oclusión en COLOR_0. Estimación de 10,67 MiB en RGBA8 con mipmaps si se comparten. Un material PBR opaco común. Evitar duplicar texturas al cargar distintos GLB.
+Los 15 GLB suman 1 114 480 bytes. Mantener al lado paint.png (686 153 bytes, sRGB) y surface.png (559 193 bytes, rugosidad G y metalicidad B lineales). Dos atlas de 1024² con 7 píxeles de margen y oclusión en COLOR_0. Estimación de 10,67 MiB en RGBA8 con mipmaps si se comparten. Un material PBR opaco común. Evitar duplicar texturas al cargar distintos GLB.
 
-Ocho objetos mediante thin instances, dos por variante, suman 10 480 / 5456 / 1824 triángulos y cuatro llamadas por nivel. El contador de Babylon registra 15 llamadas con los demás módulos instanciados, sin relleno de fachada, asfalto, auto, peatón ni sombras. Mezclar niveles puede aumentar las llamadas. Capturas WebGL con Chromium y SwiftShader. Falta medir WebGPU y los 30 FPS en M2.
+En el [ensayo con clean](clean-stats.json) se sustituye solo el contenedor marcado central. Al coexistir las cinco variantes se registran cinco llamadas del kit y 16 en total, con 10 436 / 5572 / 1820 triángulos del kit. Los tres nuevos modelos agregan 262 864 bytes y reutilizan los dos mapas.
+
+En la prueba original, ocho objetos mediante thin instances, dos por variante, suman 10 480 / 5456 / 1824 triángulos y cuatro llamadas por nivel. El contador de Babylon registra 15 llamadas con los demás módulos instanciados, sin relleno de fachada, asfalto, auto, peatón ni sombras. Mezclar niveles puede aumentar las llamadas. Capturas WebGL con Chromium y SwiftShader. Falta medir WebGPU y los 30 FPS en M2.
 
 ## Reproducción desde la raíz
 
@@ -51,6 +66,7 @@ python -m art.technical.rivera.bins.bins
 python -m unittest art.technical.rivera.bins.test_bins
 python -m art.technical.rivera.bins.inventory
 python -m art.technical.rivera.bins.capture
+python -m art.technical.rivera.bins.capture --clean
 python -m art.technical.rivera.bins.capture --motion
 ```
 

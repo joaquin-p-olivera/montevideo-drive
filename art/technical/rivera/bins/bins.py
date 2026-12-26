@@ -10,7 +10,7 @@ from art.technical.rivera.generate import Kit
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent
-TYPES = ("steel", "marked", "basket", "worn")
+TYPES = ("clean", "steel", "marked", "basket", "worn")
 # Albedo, roughness and metalness. Atlas cells have a seven-pixel inset.
 PALETTE = {
     "zinc": ("929598", 150, 94),
@@ -211,16 +211,22 @@ class Fixture(Kit):
             else:
                 self.face(metal, [lower[j], lower[i], upper[i], upper[j]])
 
-    def container(self, marked):
+    def container(self, kind):
+        clean = kind == "clean"
+        marked = kind == "marked"
         box = self.block
         metal = "used" if marked else "zinc"
-        self.shell(marked)
+        if clean:
+            # Straight galvanized body and folded ribs from street-container.js.
+            box("lid", -0.89, 0.89, 0.17, 1.19, -0.565, 0.565)
+        else:
+            self.shell(marked)
         box("frame", -0.92, 0.92, 0.11, 0.2, -0.59, 0.59)
         box("frame", -0.925, 0.925, 1.14, 1.21, -0.595, 0.595)
         self.cover(0, 1.81, 0.59, "scrape" if marked else "lid", True)
         for side in (-1, 1):
             if not self.far:
-                self.cover(side * 0.69, 0.035, 0.605, "frame")
+                self.cover(side * 0.69, 0.035, 0.605, "zinc" if clean else "frame")
                 self.axle(
                     "frame", side * 0.913, 1.14, 0, 0.054, 0.101, 12 if self.near else 8
                 )
@@ -288,12 +294,43 @@ class Fixture(Kit):
                             side * 0.45 + 0.026,
                         )
             if not self.far:
-                for i in range(1, 5):
-                    y = 0.185 + 0.975 * i / 5
-                    z = side * (0.522 + 0.042 * i / 5)
-                    box(
-                        metal, -0.765, 0.765, y - 0.016, y + 0.016, z - 0.018, z + 0.018
-                    )
+                if clean:
+                    for y in (0.32, 0.53, 0.74, 0.95):
+                        z = side * 0.572
+                        box(
+                            "zinc",
+                            -0.78,
+                            0.78,
+                            y - 0.0175,
+                            y + 0.0175,
+                            z - 0.014,
+                            z + 0.014,
+                        )
+                        x = side * 0.893
+                        box(
+                            "zinc",
+                            x - 0.012,
+                            x + 0.012,
+                            y - 0.0175,
+                            y + 0.0175,
+                            -0.45,
+                            0.45,
+                        )
+                    z = side * 0.588
+                    box("zinc", -0.905, 0.905, 1.194, 1.24, z - 0.0175, z + 0.0175)
+                else:
+                    for i in range(1, 5):
+                        y = 0.185 + 0.975 * i / 5
+                        z = side * (0.522 + 0.042 * i / 5)
+                        box(
+                            metal,
+                            -0.765,
+                            0.765,
+                            y - 0.016,
+                            y + 0.016,
+                            z - 0.018,
+                            z + 0.018,
+                        )
                 for x in (-0.34, 0.34):
                     box(
                         "frame",
@@ -315,7 +352,7 @@ class Fixture(Kit):
                     0.612 * side - 0.028,
                     0.612 * side + 0.028,
                 )
-                if self.near:
+                if self.near and not clean:
                     for x in (-0.18, 0.18):
                         box(
                             "frame",
@@ -327,7 +364,7 @@ class Fixture(Kit):
                             side * 0.561 + 0.032,
                         )
                     self.axle("handle", 0, 1.276, side * 0.582, 0.405, 0.018, 8)
-            x = 0.475 * side
+            x = (0.43 if clean else 0.475) * side
             box(
                 "frame",
                 x - 0.159,
@@ -346,6 +383,13 @@ class Fixture(Kit):
                     (x - 0.15 * side, 1.065, side * 0.588),
                 ],
             )
+
+        if clean:
+            # Sample the middle of the zinc and lid swatches, avoiding edge grime.
+            for i, vertex in enumerate(self.parts[0]):
+                u, v = vertex[-2:]
+                if v < 0.25 and (u < 0.25 or 0.5 < u < 0.75):
+                    self.parts[0][i] = (*vertex[:-1], 0.125 + (v - 0.125) * 0.50)
 
     def basket(self, worn):
         n = (24, 12, 8)[self.lod]
@@ -430,7 +474,7 @@ class Fixture(Kit):
         if kind in ("basket", "worn"):
             self.basket(kind == "worn")
         else:
-            self.container(kind == "marked")
+            self.container(kind)
 
 
 def main():

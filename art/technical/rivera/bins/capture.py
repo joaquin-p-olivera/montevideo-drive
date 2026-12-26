@@ -112,19 +112,28 @@ def main():
             )
             browser.close()
             return
+        clean = "--clean" in sys.argv
         for lod in range(3):
-            result = page.evaluate("prepare", lod)
+            result = page.evaluate("args=>prepare(...args)", [lod, clean])
             LOGGER.info("LOD %s %s", lod, result)
             stats[f"lod{lod}"] = result
-            assert result["kitDraws"] == 4
-            assert result["draws"] == 15
+            assert result["kitDraws"] == 4 + int(clean)
+            assert result["draws"] == 15 + int(clean)
+            assert result["counts"]["worn"] == result["counts"]["basket"] == 2
+            assert result["counts"].get("clean", 0) == int(clean)
             for name, args in views(lod):
+                if clean:
+                    if not name.startswith(("angle-", "front-")):
+                        continue
+                    name = "clean-" + name
                 data = page.evaluate("args=>shoot(...args)", args)
                 (OUTPUT / f"{name}.jpg").write_bytes(
                     base64.b64decode(data.split(",")[1])
                 )
         browser.close()
-    (OUTPUT / "stats.json").write_text(json.dumps(stats, indent=2) + "\n")
+    (OUTPUT / ("clean-stats.json" if clean else "stats.json")).write_text(
+        json.dumps(stats, indent=2) + "\n"
+    )
 
 
 if __name__ == "__main__":

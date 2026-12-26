@@ -28,7 +28,7 @@ const sites = [-3, 0, 2, 4];
 const driveway = 1;
 const carX = -4.2;
 const binZ = 3.95;
-function layout() {
+function layout(clean) {
   const groups = new Map();
   function put(key, x, y, z = 0, angle = 0) {
     if (!groups.has(key)) groups.set(key, []);
@@ -43,7 +43,7 @@ function layout() {
     put('windows/aluminium-' + ((i + 6) % 3), x, 4.5);
     const j = sites.indexOf(i);
     if (j < 0) continue;
-    put(j % 2 ? 'marked' : 'steel', x, -0.15, binZ);
+    put(clean && i === 0 ? 'clean' : j % 2 ? 'marked' : 'steel', x, -0.15, binZ);
     put(j % 2 ? 'worn' : 'basket', x + 1.27, 0, 2.4, Math.PI);
   }
   return groups;
@@ -172,7 +172,7 @@ function frame() {
   engine.endFrame();
 }
 
-globalThis.prepare = async (lod) => {
+globalThis.prepare = async (lod, clean = false) => {
   if (scene) scene.dispose();
   scene = new Scene(engine);
   scene.useRightHandedSystem = true;
@@ -189,7 +189,7 @@ globalThis.prepare = async (lod) => {
   eye.minZ = 0.08;
   eye.fov = 0.88;
   eye.setTarget(new Vector3(0, 2, 0));
-  const groups = layout();
+  const groups = layout(clean);
   const shell = road();
   const materials = new Map();
   const assets = [];

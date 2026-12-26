@@ -45,7 +45,7 @@ class FixtureTest(unittest.TestCase):
                 patch.object(bins.Fixture, "output", target),
             ):
                 bins.main()
-            self.assertEqual(len(list(target.glob("*.glb"))), 12)
+            self.assertEqual(len(list(target.glob("*.glb"))), 15)
             self.assertEqual(len(list(target.glob("*.png"))), 2)
             for path in target.iterdir():
                 self.assertEqual(
@@ -65,7 +65,7 @@ class FixtureTest(unittest.TestCase):
                 )
                 lo, hi = tri.min(axis=(0, 1)), tri.max(axis=(0, 1))
                 self.assertAlmostEqual(lo[1], 0)
-                if kind in ("steel", "marked"):
+                if kind in ("clean", "steel", "marked"):
                     self.assertLessEqual(max(-lo[0], hi[0]), 0.941)
                     self.assertAlmostEqual(hi[1], 1.4755, delta=0.008)
                     self.assertGreaterEqual(3.95 + lo[2], 3.309)
