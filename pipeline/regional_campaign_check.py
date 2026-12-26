@@ -99,6 +99,8 @@ def inspect(bundle, certificate, out, *, rivera=False, recovery=False):
             for name in ["observations.json", "plan.json", "index/index.json",
                          *(f"index/{sid}.json" for sid in sorted(added))]:
                 shutil.copyfile(bundle/name, out/name)
+        from regional_campaign_capacity import forecast
+        atomic(out/"capacity.json", forecast(read(bundle/"territory.json"), receipt))
         atomic(out/"summary.json", report)
         atomic(out/"certificate.json", receipt)
         logging.info("Verified %d connected sectors for %s", report["sectors"], seed.revision)

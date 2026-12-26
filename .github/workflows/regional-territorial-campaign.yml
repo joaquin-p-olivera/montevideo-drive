@@ -167,6 +167,7 @@ jobs:
         if: inputs.campaign_source == 'next'
         env:
           GH_TOKEN: ${{ github.token }}
+          CHECKPOINT_RUN: ${{ inputs.checkpoint_run }}
           CERTIFICATE: ${{ inputs.certificate }}
         run: python pipeline/regional_campaign_history.py "$CERTIFICATE" data/history
       - name: Install pinned Roofer 1.0.0
@@ -314,6 +315,7 @@ jobs:
       - name: Recover the latest successful survey for this certificate
         env:
           GH_TOKEN: ${{ github.token }}
+          CHECKPOINT_RUN: ${{ inputs.checkpoint_run }}
           CERTIFICATE: ${{ (inputs.operation == 'quality' || inputs.operation == 'recover') && inputs.certificate || needs.campaign.outputs.certificate }}
         run: python pipeline/regional_campaign_history.py "$CERTIFICATE" data/history
       - name: Refresh legacy layers and verify all integration assets
@@ -408,7 +410,7 @@ jobs:
       - uses: actions/download-artifact@v4
         if: env.MODE == 'backup'
         with:
-          name: regional-evidence-${{ env.CERTIFICATE }}
+          name: restored-evidence-${{ env.CERTIFICATE }}
           github-token: ${{ github.token }}
           run-id: ${{ env.SOURCE }}
           path: data/history
@@ -433,6 +435,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: env.MODE == 'restore-backup'
         with:
-          name: regional-evidence-${{ env.CERTIFICATE }}
+          name: restored-evidence-${{ env.CERTIFICATE }}
           path: data/restored/history/
           if-no-files-found: error

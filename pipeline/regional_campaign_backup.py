@@ -97,9 +97,9 @@ def unpack(folder, target, certificate):
 
 
 def release(tag):
-    rows = json.loads(subprocess.check_output(["gh", "api", "--paginate", "--slurp",
-                                               "repos/{owner}/{repo}/releases?per_page=100"]))
-    found = [row for page in rows for row in page if row["tag_name"] == tag]
+    rows = subprocess.check_output(["gh", "api", "--paginate", "repos/{owner}/{repo}/releases?per_page=100",
+                                    "--jq", ".[] | @json"], text=True)
+    found = [row for row in map(json.loads, rows.splitlines()) if row["tag_name"] == tag]
     require(len(found) <= 1 and all(row["draft"] for row in found), "Ambiguous or published release")
     return found[0] if found else None
 
