@@ -191,7 +191,7 @@ def graphic(key, w, h, rng):
     return np.asarray(tile, dtype="f")
 
 
-def material(key, w, h, rng, scan):
+def material(key, w, h, rng, scan, color):
     u, v = np.meshgrid(np.linspace(0, 1, w), np.linspace(0, 1, h))
     edge = np.minimum.reduce([u, v, 1 - u, 1 - v])
 
@@ -202,7 +202,6 @@ def material(key, w, h, rng, scan):
             )
         )
 
-    color = graphic(key, w, h, rng)
     big = grain(13, 9)
     mid = grain(w // 6, h // 6)
     grit = grain(w, h)
@@ -242,8 +241,9 @@ def material(key, w, h, rng, scan):
     return color + weather[:, :, None], height, rough, metal
 
 
-def atlas(output):
-    rng = np.random.default_rng(47199)
+def atlas(output, *, layout=RECTS, artwork=graphic, finishes=None, seed=47199):
+    rng = np.random.default_rng(seed)
+    finishes = finishes or {}
     paint = Image.new("RGB", (2048, 2048))
     surface = Image.new("RGB", (512, 512))
     normal = Image.new("RGB", (1024, 1024), (128, 128, 255))
@@ -253,8 +253,11 @@ def atlas(output):
     def image(arr):
         return Image.fromarray(np.clip(arr, 0, 255).astype("uint8"))
 
-    for key, (x, y, w, h) in RECTS.items():
-        color, height, rough, metal = material(key, 2 * w, 2 * h, rng, scan)
+    for key, (x, y, w, h) in layout.items():
+        base = artwork(key, 2 * w, 2 * h, rng)
+        color, height, rough, metal = material(
+            finishes.get(key, key), 2 * w, 2 * h, rng, scan, base
+        )
         paint.paste(image(color), (2 * x, 2 * y))
         data = np.stack((metal * 0, rough, metal), axis=-1)
         surface.paste(image(data).resize((w // 2, h // 2)), (x // 2, y // 2))

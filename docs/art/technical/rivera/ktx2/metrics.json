@@ -1,11 +1,11 @@
 {
   "summary": {
-    "selected": 35,
-    "png": 28326751,
-    "mixed": 15094959,
-    "rgba": 296397408,
-    "bc7": 143306292,
-    "astc_etc2": 126179284
+    "selected": 38,
+    "png": 34352625,
+    "mixed": 16659372,
+    "rgba": 325757532,
+    "bc7": 150646404,
+    "astc_etc2": 130723180
   },
   "maps": {
     "apartments/normal.png": {
@@ -874,6 +874,74 @@
       "png": 112931,
       "ktx2": 209645,
       "decision": "size"
+    },
+    "shops/normal.png": {
+      "srgb": false,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37808,
+        "bytes": 1398128
+      },
+      "degrees_p95": 3.03,
+      "codec": "UASTC",
+      "png": 1016950,
+      "ktx2": 588526,
+      "decision": "selected"
+    },
+    "shops/paint.png": {
+      "srgb": true,
+      "alpha": false,
+      "levels": 12,
+      "rgba": {
+        "format": 32856,
+        "bytes": 22369620
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 5592432
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 2796216
+      },
+      "rgb_rmse": 8.513,
+      "alpha_max": 0,
+      "codec": "ETC1S",
+      "png": 4791458,
+      "ktx2": 803838,
+      "decision": "selected"
+    },
+    "shops/surface.png": {
+      "srgb": false,
+      "alpha": false,
+      "levels": 10,
+      "rgba": {
+        "format": 32856,
+        "bytes": 1398100
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 349552
+      },
+      "mobile": {
+        "format": 37808,
+        "bytes": 349552
+      },
+      "roughness_rmse": 4.301,
+      "metal_rmse": 0.194,
+      "codec": "UASTC",
+      "png": 217466,
+      "ktx2": 172049,
+      "decision": "selected"
     },
     "sidewalks/normal.png": {
       "srgb": false,

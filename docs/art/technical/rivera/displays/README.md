@@ -8,7 +8,7 @@ La [revisión de DA](../../../direction/rivera/integrated/README.md) señaló ex
 
 Los nombres y la fila son ilustrativos. El ensayo se basa en el encastre del kit de Rivera y en capturas del juego. Falta contrastar cada frente con medidas y fotografías verificadas antes de vincularlo a un padrón. Estas cámaras pertenecen al visor aislado y no reproducen las poses de GT en el mapa.
 
-[Comparar el almacén original y la variante de detalle](../grocer/README.md). Los costos de esta página corresponden a la fila original.
+[Comparar el almacén original y la variante de detalle](../grocer/README.md). Ver también la [comparación de los otros cuatro comercios](../shops/README.md). Los costos de esta página corresponden a la fila original.
 
 ## Cinco módulos de sustitución
 

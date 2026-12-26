@@ -1,0 +1,117 @@
+{
+  "models": 12,
+  "images": 2,
+  "ktx2": [
+    "displays/paint.ktx2",
+    "displays/surface.ktx2"
+  ],
+  "png_bytes": 1005248,
+  "mixed_bytes": 209047,
+  "browser": "156.0.8078.79",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "lod0": {
+    "sites": [
+      -8.100000000000001,
+      -2.7,
+      2.7,
+      8.100000000000001
+    ],
+    "triangles": 22350,
+    "kitTriangles": 14718,
+    "draws": 9,
+    "kitDraws": 8,
+    "measuredKit": 8,
+    "materials": 3,
+    "counts": {
+      "sidewalks/plain": 6,
+      "pharmacy": 1,
+      "bakery": 1,
+      "cafe": 1,
+      "fashion": 1
+    },
+    "formats": [
+      [
+        "data:/paint.ktx2",
+        37492,
+        true,
+        true
+      ],
+      [
+        "data:/surface.ktx2",
+        37808,
+        true,
+        false
+      ]
+    ]
+  },
+  "lod1": {
+    "sites": [
+      -8.100000000000001,
+      -2.7,
+      2.7,
+      8.100000000000001
+    ],
+    "triangles": 9888,
+    "kitTriangles": 8016,
+    "draws": 9,
+    "kitDraws": 8,
+    "measuredKit": 8,
+    "materials": 3,
+    "counts": {
+      "sidewalks/plain": 6,
+      "pharmacy": 1,
+      "bakery": 1,
+      "cafe": 1,
+      "fashion": 1
+    },
+    "formats": [
+      [
+        "data:/paint.ktx2",
+        37492,
+        true,
+        true
+      ],
+      [
+        "data:/surface.ktx2",
+        37808,
+        true,
+        false
+      ]
+    ]
+  },
+  "lod2": {
+    "sites": [
+      -8.100000000000001,
+      -2.7,
+      2.7,
+      8.100000000000001
+    ],
+    "triangles": 4884,
+    "kitTriangles": 4092,
+    "draws": 9,
+    "kitDraws": 8,
+    "measuredKit": 8,
+    "materials": 3,
+    "counts": {
+      "sidewalks/plain": 6,
+      "pharmacy": 1,
+      "bakery": 1,
+      "cafe": 1,
+      "fashion": 1
+    },
+    "formats": [
+      [
+        "data:/paint.ktx2",
+        37492,
+        true,
+        true
+      ],
+      [
+        "data:/surface.ktx2",
+        37808,
+        true,
+        false
+      ]
+    ]
+  }
+}

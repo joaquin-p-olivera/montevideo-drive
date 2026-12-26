@@ -9,11 +9,32 @@ from ..displays.displays import Bay
 from .materials import RECTS, ROOT, atlas
 
 
-class Grocer(Bay):
-    rects: ClassVar = RECTS
+class DetailedBay(Bay):
     normal_scale = 0.62
-    window_posts = (-0.048, 0.974)
     pull_finish = "light"
+
+    def occlusion(self, a):
+        x, y, z = a[:, :3].T
+        if self.right:
+            x = -x
+        # Independent of camera and sun. Shade reveals, contact zones and deep shelves.
+        depth = np.clip(-z / 3.38, 0, 1)
+        ao = (0.91 - 0.76 * np.sqrt(depth)) * (0.55 + 0.45 * np.clip(y * 2.7, 0, 1))
+        ao *= 0.55 + 0.45 * np.clip(a[:, 4] + a[:, 5], 0, 1)
+        ao *= 1 - 0.28 * np.exp(-np.abs(y - 2.76) * 6)
+        for cx in (-1.85, -0.34, 1.56):
+            ao += 0.38 * np.exp(
+                -((x - cx) ** 2 + 0.68 * (y - 1.68) ** 2 + 0.54 * (z + 1.13) ** 2) * 2.0
+            )
+        # Local pools under shelf lights and warmth at the window.
+        ao += 0.36 * np.exp(-((y - 0.99) ** 2 * 10 + (z + 0.56) ** 2 * 12))
+        ao += 0.19 * np.exp(-((y - 1.45) ** 2 + (z + 2.98) ** 2 * 7))
+        return np.clip(ao, 0.045, 1)
+
+
+class Grocer(DetailedBay):
+    rects: ClassVar = RECTS
+    window_posts = (-0.048, 0.974)
 
     def __init__(self, lod):
         self.shelf_row = 0
@@ -52,22 +73,6 @@ class Grocer(Bay):
         if key in ("open", "cold"):
             h *= 1.14
         super().card(key, x, b, z, w, h)
-
-    def occlusion(self, a):
-        x, y, z = a[:, :3].T
-        # Independent of camera and sun. Shade reveals, contact zones and deep shelves.
-        depth = np.clip(-z / 3.38, 0, 1)
-        ao = (0.91 - 0.76 * np.sqrt(depth)) * (0.55 + 0.45 * np.clip(y * 2.7, 0, 1))
-        ao *= 0.55 + 0.45 * np.clip(a[:, 4] + a[:, 5], 0, 1)
-        ao *= 1 - 0.28 * np.exp(-np.abs(y - 2.76) * 6)
-        for cx in (-1.85, -0.34, 1.56):
-            ao += 0.38 * np.exp(
-                -((x - cx) ** 2 + 0.68 * (y - 1.68) ** 2 + 0.54 * (z + 1.13) ** 2) * 2.0
-            )
-        # Local pools under shelf lights and warmth at the produce table.
-        ao += 0.36 * np.exp(-((y - 0.99) ** 2 * 10 + (z + 0.56) ** 2 * 12))
-        ao += 0.19 * np.exp(-((y - 1.45) ** 2 + (z + 2.98) ** 2 * 7))
-        return np.clip(ao, 0.045, 1)
 
     def market(self):
         for x, rows in ((-1.53, 4), (0.03, 6), (1.59, 5)):
