@@ -147,8 +147,11 @@ def review_sources(root, walls, index, added, observations):
     results = scan(gaps, ids, folder, 12, max_failures=3)
     if any(row[p]["status"] == "unavailable" for row in results.values() for p in ("commons", "panoramax")):
         # scan reuses successful or capped responses from the same sealed queue.
-        scan(gaps, ids, folder, 12, max_failures=3)
-    return dict(pendingFronts=sum(len(r["walls"]) for r in queue), queriedOwners=len(queue),
+        results = scan(gaps, ids, folder, 12, max_failures=3)
+    from regional_campaign_sightlines import candidates
+    suggestions = candidates(sectors, results, index["revision"])
+    atomic(folder/"sightlines.json", suggestions)
+    return dict(reviewCandidates=len(suggestions["matches"]), pendingFronts=sum(len(r["walls"]) for r in queue), queriedOwners=len(queue),
                 measuredFronts=sum("mapillary" in f for s in sectors for f in s["fronts"]),
                 passingColorGate=sum(f.get("colorReview", "missing") is None for s in sectors for f in s["fronts"]),
                 providers=read(folder/"summary.json")["providers"])

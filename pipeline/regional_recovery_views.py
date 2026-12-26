@@ -69,9 +69,24 @@ class RecoveryPass:
         baseline, _ = views.select(images, excluded, nearby, focus, obstacles, limit,
                                    retry=True, prefer_support=True, missing_views=visible)
         positions = {k: survey.location(images[k]) for k in visible}
+        pairs = views.pair_options(positions, visible)
+        self.possible = set().union(*pairs.values())
         keys = diversify(baseline, positions, visible, limit)
         self.extra = len(keys)-len(baseline)
-        self.possible = set().union(*views.pair_options(positions, visible).values())
+        # A single unsupported frame can displace a full pair on a tight budget.
+        # Compare full allocations using the same inventory before downloading.
+        def covered(group):
+            return set().union(*views.pair_options(positions, {k: visible[k] for k in group}).values())
+
+        before = covered(keys)
+        if pairs and len(before) < len(self.possible):
+            support = views.pair_support(positions, images, pairs, focus, visible)
+            candidate, _ = views.choose_pairs(positions, pairs, len(keys), support=support)
+            alternative = diversify(candidate, positions, visible, len(keys))
+            if len(covered(alternative)) > len(before):
+                keys = alternative
+                self.extra = len(keys)-len(candidate)
+        self.baseline_pairs = len(before)
         selected = {k: visible[k] for k in keys}
         self.paired = set().union(*views.pair_options(positions, selected).values())
         return images, truncated, keys, len(self.paired)
@@ -98,4 +113,5 @@ class RecoveryPass:
                 reason = "no-usable-sample"
             reasons[wid] = reason
         return dict(recoveryViews=dict(extraWindows=len(self.windows), backupFrames=self.extra,
+                                       baselinePairs=self.baseline_pairs, selectedPairs=len(self.paired),
                                        pending=reasons, counts=dict(Counter(reasons.values()))))

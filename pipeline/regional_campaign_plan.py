@@ -115,4 +115,4 @@ def next_build(plan, number, world, catalog):
     rows = [row for row in plan["selected"] if row["id"] in wanted]
     evidence = dict(kind="regional-urban-survey", grid=world["grid"], candidateTiles=len(rows), tiles=rows)
     return growth.generate(world, [evidence], catalog, len(wanted), 1, "lidar2024-wfs-pilot-v1",
-                           rectangles=group)["plan"]
+                           rectangles=group, boundary=plan.get("boundaryRecords"))["plan"]

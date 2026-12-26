@@ -120,7 +120,7 @@ def make_plan(catalog, target, source_epoch, spec=SPEC, recipe_hashes=None, regi
         require(isinstance(raw_cells,list) and all(isinstance(i,list) and len(i)==2 and
                 all(type(v) is int for v in i) for i in raw_cells),"Invalid included indices")
         cells=set(map(tuple,raw_cells))
-        require(2<=len(cells)<=16 and len(cells)==len(raw_cells),"Invalid included batch size")
+        require((1 if name in seed.get("regions", {}) else 2)<=len(cells)<=16 and len(cells)==len(raw_cells),"Invalid included batch size")
         xs,ys=zip(*cells)
         require(cells==rectangle(min(xs),min(ys),max(xs)-min(xs)+1,max(ys)-min(ys)+1),
                 "Included batch is not rectangular")
@@ -157,7 +157,8 @@ def make_plan(catalog, target, source_epoch, spec=SPEC, recipe_hashes=None, regi
             require(isinstance(fresh_cells,list) and all(isinstance(i,list) and len(i)==2 and
                     all(type(v) is int for v in i) for i in fresh_cells),"Invalid fresh rectangle")
             cells=set(map(tuple,fresh_cells))
-            require(2<=len(cells)<=limit*limit and len(fresh_cells)==len(cells)
+            minimum = 1 if strict_seed and "boundaryRecords" in item and raw is not None else 2
+            require(minimum<=len(cells)<=limit*limit and len(fresh_cells)==len(cells)
                     and cells<=pending and not cells&specified,"Invalid fresh rectangle coverage")
             xs,ys=zip(*cells)
             x0,y0=min(xs),min(ys); w,h=max(xs)-x0+1,max(ys)-y0+1
@@ -183,6 +184,10 @@ def make_plan(catalog, target, source_epoch, spec=SPEC, recipe_hashes=None, regi
         epoch=source_epoch if not refresh or name in refresh else "lidar2024-wfs-pilot-v1"
         params={"id":name,"indices":[list(i) for i in indices],"sources":source["sources"],
                 "grid":GRID,"epoch":epoch,"recipe":recipe_hashes,"rooferVersion":"1.0.0"}
+        if not frozen and "boundaryRecords" in item:
+            owners = {grid.tile_id(*i) for i in indices}
+            params["boundaryRecords"] = {k: v for k, v in item["boundaryRecords"].items()
+                                          if v["properties"]["owner"] in owners}
         if frozen and name not in refresh:
             params["seedRevision"]=frozen
         if name in recovery and name not in refresh:
@@ -213,7 +218,8 @@ def validate_plan(plan):
                 "Invalid batch identity")
         names.add(b["id"])
         source=b["sourcePlan"]; cells={tuple(i) for i in b["indices"]}
-        require(len(cells)>=2 and not cells&seen and b["params"]["id"]==b["id"] and b["params"]["indices"]==b["indices"]
+        singleton = plan.get("requireFrozenSeed") and ("seedRevision" in b["params"] or "boundaryRecords" in b["params"])
+        require(len(cells)>=(1 if singleton else 2) and not cells&seen and b["params"]["id"]==b["id"] and b["params"]["indices"]==b["indices"]
                 and b["params"]["sources"]==source["sources"]
                 and {tuple(t["index"]) for t in source["tiles"]}==cells, "Invalid batch coverage")
         seen |= cells
@@ -264,7 +270,7 @@ def validate_package(root,batch,expected_revision=None):
     for key,entry in c["reports"].items():
         r=read(root/entry["path"])
         require({t["id"] for t in r["sectors"]}==expected,"Report sectors differ")
-        require((r["seams"] and all(s["passed"] for s in r["seams"])) if key=="area" else r["passed"] is True,
+        require(((len(expected)==1 or r["seams"]) and all(s["passed"] for s in r["seams"])) if key=="area" else r["passed"] is True,
                 "Package validation did not pass")
     return c
 
@@ -474,6 +480,11 @@ def build_batch(b,state,cache,source_hashes,roofer,roofer_jobs):
         "props":cmd("regional_props.py","--area",work/"area","--urban",work/"urban","--out",work/"props","--require-validation"),
         "world":cmd("regional_world.py","--area",work/"area","--urban",work/"urban","--props",work/"props","--out",work/"world"),
     }
+    if len(b["indices"]) == 1:
+        commands["area"].remove("--require-seams")
+    if "boundaryRecords" in b["params"]:
+        lc.write_json(work/"boundary.json",b["params"]["boundaryRecords"])
+        commands["urban"].extend(["--boundary",str(work/"boundary.json")])
     try:
         for name in STAGES:
             progress["currentStage"]=name;lc.write_json(status_file,progress)
