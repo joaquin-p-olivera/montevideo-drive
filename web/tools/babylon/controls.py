@@ -32,6 +32,13 @@ def controls(page, out):
     if phase not in ('pickup', 'boarding'):
         raise RuntimeError((phase,page.locator("#taxi-hud").inner_text()))
     snapshot('taxi')
+    # A fare locks vehicle switching and the drone, but not the lights.
+    lamps = page.locator('#lamps')
+    if lamps.count():
+        for code, label in [('q', '◀'), ('e', '▶'), ('b', 'Balizas'),
+                            ('l', 'baja'), ('l', 'alta'), ('l', 'apagada'), ('l', 'auto')]:
+            key(code, 'drive')
+            assert label in lamps.text_content(), (code, lamps.text_content())
     key('c', 'drive')
     key('k', 'drive')
     key('k', 'drive')

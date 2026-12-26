@@ -1,3 +1,4 @@
+import { indicatorMask, lensSurface } from './elysee-indicators.js';
 import { Mesh, VertexData, StandardMaterial, Color3 } from '@babylonjs/core';
 
 // Clip the outer strip of each existing lens in body coordinates. This also
@@ -29,12 +30,20 @@ function strip(data, mesh, side, end) {
   }
 }
 
-export function indicators(shell, front, rear) {
+export function indicators(shell, front, rear, taxi) {
   const scene = shell.getScene();
   const amber = new StandardMaterial('Indicator amber', scene);
   amber.disableLighting = true;
+  amber.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
   amber.backFaceCulling = false;
   amber.emissiveColor = new Color3(2.5, 0.55, 0.009);
+  if (taxi) {
+    const mask = indicatorMask(scene);
+    amber.diffuseTexture = amber.emissiveTexture = mask;
+    amber.useAlphaFromDiffuseTexture = true;
+    amber.emissiveColor.set(7, 2.1, 0.42);
+  }
+  const surface = taxi ? lensSurface : strip;
   const parts = shell.getChildMeshes();
   const lenses = [-1, 1].map((side) => {
     const data = new VertexData();
@@ -42,7 +51,7 @@ export function indicators(shell, front, rear) {
     data.indices = [];
     for (const part of parts) {
       if (part.material === front || part.material === rear)
-        strip(data, part, side, part.material === front ? 1 : -1);
+        surface(data, part, side, part.material === front ? 1 : -1);
     }
     const mesh = new Mesh(side < 0 ? 'Left indicator' : 'Right indicator', scene);
     data.applyToMesh(mesh);
@@ -52,7 +61,8 @@ export function indicators(shell, front, rear) {
     mesh.setEnabled(false);
     return mesh;
   });
-  return (signal) => {
+  return (signal, level = 1) => {
+    amber.alpha = level;
     lenses[0].setEnabled(signal === 1 || signal === 2);
     lenses[1].setEnabled(signal === -1 || signal === 2);
   };

@@ -374,7 +374,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
       return;
     }
     if (e.target.matches('input,select') || e.repeat) return;
-    if (!nav.active && explore.state().mode === 'drive' && drive.lights.press(e.code)) {
+    if (explore.state().mode === 'drive' && drive.lights.press(e.code)) {
       e.preventDefault();
       dashboard();
       return;

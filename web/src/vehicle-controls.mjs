@@ -39,6 +39,12 @@ export class VehicleLights {
     this.previous = car.heading;
   }
 
+  // Incandescent filament warms and cools inside the relay pulse.
+  get filament() {
+    if (!this.flashing) return 0;
+    return Math.min(1, (this.phase + 0.01) / 0.07, (0.35 - this.phase) / 0.09);
+  }
+
   get flashing() {
     return this.phase < 0.35 ? this.signal : 0;
   }
