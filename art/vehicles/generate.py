@@ -1,15 +1,17 @@
 """Build the Prado sedan family in metres. Uses the repository coachwork surfaces and DejaVu Sans."""
 
-import json
 import io
-import subprocess
-from PIL import Image, ImageDraw, ImageFont
+import json
 import logging
+import subprocess
 from math import sin, cos, tau
 from pathlib import Path
 from struct import pack
 
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+import fleet
 
 ROOT = Path(__file__).parent
 
@@ -24,6 +26,7 @@ class Model:
         self.lod = lod
         self.parts = {}
         self.uv = []
+        self.sign_uv = []
         self.origins = {}
 
     def face(self, part, color, *points):
@@ -157,6 +160,15 @@ class Model:
                 mat["pbrMetallicRoughness"].update(
                     metallicFactor=0.32, roughnessFactor=0.52
                 )
+            if name == "Dispatch":
+                attr["TEXCOORD_0"] = buffer(np.array(self.sign_uv, dtype="<f4"), "VEC2")
+                mat["pbrMetallicRoughness"].update(
+                    baseColorTexture={"index": 0},
+                    metallicFactor=0,
+                    roughnessFactor=0.27,
+                )
+                mat["emissiveTexture"] = {"index": 0}
+                mat["emissiveFactor"] = [0.69, 0.61, 0.52]
             if name == "Tail":
                 mat["emissiveFactor"] = [0.48, 0.006, 0.003]
             if name == "Lights":
@@ -308,6 +320,9 @@ def livery(taxi, lod):
             (x, y), text, font=ImageFont.truetype(font, h), fill=color, anchor="mm"
         )
 
+    classic = taxi == "classic"
+    base = "#1b2024" if classic else "#ffb811"
+    # Separate left and right UV islands keep lettering readable from both sides.
     for k in range(2):
 
         def xy(x, y):
@@ -318,20 +333,47 @@ def livery(taxi, lod):
 
         def stroke(fn, start, end, width, color):
             draw.line(
-                [xy(x, fn(x)) for x in np.linspace(start, end, 150)],
+                (
+                    [xy(start, fn(start)), xy(end, fn(end))]
+                    if taxi
+                    else [xy(x, fn(x)) for x in np.linspace(start, end, 150)]
+                ),
                 fill=color,
                 width=width,
             )
 
+        rng = np.random.default_rng(92 + k)
         if taxi:
+            ink = "#fff4c2" if classic else "#17191d"
+            if classic:
+                draw.rectangle((0, k * 512, 2047, k * 512 + 511), fill=base)
             for shift, width, col in [
-                (0, 56, "#ed9b0d"),
-                (0, 48, "#ffb514"),
-                (-0.073, 5, "#363a39"),
+                (0, 91, "#231f19"),
+                (0, 84, "#fca900"),
+                (0.015, 66, "#ffc31c"),
+                (-0.26, 17, "#232526"),
+                (-0.254, 2, "#68665c"),
             ]:
-                stroke(lambda x: 0.745 - 0.042 * x + shift, -2.1, 2.1, width, col)
-            label(*xy(0.45, 0.725), "TAXI   •   057", 34, "#262727")
-            label(*xy(-0.744, 0.582), "MONTEVIDEO", 21, "#313c42")
+                stroke(lambda x: 0.734 - 0.035 * x + shift, -2.14, 2.14, width, col)
+            label(*xy(0.412, 0.735), "TAXI", 69, "#13191c")
+            label(*xy(-0.665, 0.77), "MONTEVIDEO", 32, "#141a20")
+            label(*xy(0.401, 0.558), "STX  1057", 29, ink)
+            label(*xy(-0.665, 0.59), "1057", 47, ink)
+            for x0 in [-0.007, 0.819]:
+                for i in range(4):
+                    for j in range(2):
+                        if (i + j) % 2 == 0:
+                            x = x0 + (i - 1.5) * 0.038
+                            a, b = xy(x, 0.745 - 0.035 * x - 0.038 * j)
+                            draw.rectangle((a - 9, b - 9, a + 9, b + 9), fill="#161719")
+            for arch in [-1.3, 1.3]:
+                for _ in range(1350):
+                    angle = rng.uniform(0, 3.142)
+                    r = 0.383 + rng.exponential(0.042)
+                    draw.point(
+                        xy(arch + cos(angle) * r, 0.31 + sin(angle) * r),
+                        fill="#595448" if classic else "#ad9c84",
+                    )
         for joint in [
             lambda y: -0.21 - 0.033 * (1 - y),
             lambda y: -1.323 + 0.30 * (1 - y) ** 2,
@@ -353,6 +395,16 @@ def livery(taxi, lod):
     label(576, 1238, "STX 1057" if taxi else "SMD 2457", 185, "#131a21")
     draw.rounded_rectangle((64, 1460, 832, 1660), radius=36, fill="#ffcf45")
     label(448, 1550, "TAXI", 186, "#181b1c")
+    if taxi:
+        draw.rectangle((1100, 1030, 2047, 1580), fill=base if classic else "#efefea")
+        draw.rectangle((1100, 1159, 2047, 1216), fill="#191a1b")
+        draw.rectangle((1100, 1162, 2047, 1210), fill="#ffb619")
+        label(1468, 1183, "TAXI", 40, "#171818")
+        label(1680, 1183, "1057", 40, "#171818")
+        draw.rectangle((64, 1460, 832, 1660), fill="#ffda64")
+        label(448, 1552, "T A X I", 179, "#12171c")
+        draw.rectangle((64, 1700, 832, 1900), fill="#190d0e")
+        label(448, 1794, "LIBRE", 196, "#ff3928")
     buf = io.BytesIO()
     atlas.resize((size >> lod, size >> lod), Image.Resampling.LANCZOS).save(
         buf, format="PNG"
@@ -372,6 +424,24 @@ def body(m, streams, taxi):
         key = item["key"]
         data = np.array(item["vertices"])
         idx = item["indices"]
+        if taxi and key == "wheel":
+            continue
+        if taxi:
+            # Extend the roof toward the rear passengers and raise the nose.
+            x, y, z = data[:, :3].T
+            top = np.clip((y - 0.99) / 0.43, 0, 1)
+            x += top * (0.185 * x - 0.053)
+            nose = np.clip((x - 1.29) / 0.75, 0, 1)
+            y += nose * 0.083 * np.clip((y - 0.35) / 0.34, 0, 1)
+            # Omit the sport exhaust tips behind the rear valance.
+            if (
+                key == "body"
+                and x.mean() < -2.1
+                and y.mean() < 0.39
+                and np.ptp(x) < 0.1
+                and abs(z.mean()) > 0.42
+            ):
+                continue
         if key == "wheel":
             data[:, 6:] *= 0.79
             for x in (-1.3, 1.3):
@@ -403,12 +473,28 @@ def body(m, streams, taxi):
         }[key]
         x, y, z = data[:, :3].T
         if key == "paint":
-            data[:, 6:] *= paint
+            rear_panel = taxi and x.max() < -2.04 and np.ptp(y) > 0.52
+            if rear_panel:
+                paint_color = [0.89, 0.88, 0.85]
+            elif taxi == "classic" and not item["side"]:
+                paint_color = (
+                    [0.96, 0.495, 0.012] if y.mean() > 1.02 else [0.012, 0.016, 0.021]
+                )
+            else:
+                paint_color = paint
+            data[:, 6:] *= paint_color
             # Dirt gathers at the sill. Keep the belt and roof clear.
             data[:, 6:] *= (1 - 0.38 * np.exp(-np.maximum(y - 0.185, 0) / 0.09))[
                 :, None
             ]
-            if item["side"]:
+            if rear_panel:
+                m.uv.extend(
+                    [
+                        ((1574 + 561 * c) / 2048, (1030 + 550 * (1.05 - b)) / 2048)
+                        for a, b, c in data[:, :3]
+                    ]
+                )
+            elif item["side"]:
                 m.uv.extend(
                     [
                         (
@@ -436,29 +522,59 @@ def body(m, streams, taxi):
 
 
 def sign(m, lod):
-    m.box("Trim", BLACK, (-0.17, 1.467, 0), (0.212, 0.041, 0.447))
-    # Roof lamp with two atlas-backed faces.
-    m.box("Lights", "ffbc24", (-0.17, 1.54, 0), (0.172, 0.129, 0.418))
+    # Broad trapezoidal lamp with gasket and a separate fare indicator.
+    m.box("Trim", BLACK, (-0.112, 1.472, 0), (0.236, 0.032, 0.602))
+    ends = []
+    for s in [-1, 1]:
+        pts = [
+            (-0.112 + s * w, y, s * z)
+            for w, y, z in [
+                (0.112, 1.483, 0.291),
+                (0.111, 1.5, 0.29),
+                (0.077, 1.609, 0.244),
+                (0.072, 1.624, 0.226),
+                (0.071, 1.628, 0.215),
+                (0.071, 1.628, -0.215),
+                (0.072, 1.624, -0.226),
+                (0.077, 1.609, -0.244),
+                (0.111, 1.5, -0.29),
+                (0.112, 1.483, -0.291),
+            ]
+        ]
+        m.face("Dispatch", "ffffff", *pts)
+        ends.append(pts)
+    m.strip("Dispatch", "ffffff", ends[0], ends[1][::-1])
+    m.sign_uv.extend([(93 / 2048, 1555 / 2048)] * len(m.parts["Dispatch"][0]))
     if lod == 2:
         return
+
+    def panel(points, top):
+        for u, v in [(0, 1), (0, 0), (1, 0), (1, 1)]:
+            m.sign_uv.append(((64 + 768 * u) / 2048, (top + 200 * v) / 2048))
+        m.face("Dispatch", "ffffff", *points)
+
     for s in [-1, 1]:
-        vertices = []
-        for u, v in [(0, 0), (0, 1), (1, 1), (1, 0)]:
-            vertices.append(
-                [
-                    -0.17 + s * 0.087,
-                    1.54 + (0.5 - v) * 0.105,
-                    s * (0.5 - u) * 0.381,
-                    s,
-                    0,
-                    0,
-                    1,
-                    1,
-                    1,
+        panel(
+            [
+                (-0.112 + s * w, y, s * z)
+                for w, y, z in [
+                    (0.115, 1.496, 0.223),
+                    (0.079, 1.616, 0.198),
+                    (0.079, 1.616, -0.198),
+                    (0.115, 1.496, -0.223),
                 ]
-            )
-            m.uv.append(((64 + 768 * u) / 2048, (1460 + 200 * v) / 2048))
-        surface(m, "Paint", vertices, [0, 1, 2, 0, 2, 3])
+            ],
+            1460,
+        )
+    panel(
+        [
+            (0.954, 0.975, 0.538),
+            (0.954, 1.044, 0.538),
+            (0.954, 1.044, 0.272),
+            (0.954, 0.975, 0.272),
+        ],
+        1700,
+    )
 
 
 def main():
@@ -467,14 +583,16 @@ def main():
         streams = json.loads(
             subprocess.check_output(["node", ROOT / "coachwork.mjs", str(lod)])
         )
-        for taxi in (False, True):
+        for taxi in (False, "taxi", "classic"):
             model = Model(lod)
             model.atlas = livery(taxi, lod)
             body(model, streams, taxi)
             cabin(model, taxi, lod)
             if taxi:
+                fleet.wheels(model, TRACK)
+                fleet.equipment(model)
                 sign(model, lod)
-            model.save(ROOT / f"{'taxi' if taxi else 'civil'}-{lod}.glb")
+            model.save(ROOT / f"{taxi or 'civil'}-{lod}.glb")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 /* global URLSearchParams, location, document, window, performance */
-import { street, pavement, contactMaterial } from './stage.js';
+import { street, pavement, contactMaterial, evening } from './stage.js';
 import { hubPose, radius } from './motion.mjs';
 import {
   Engine,
@@ -19,7 +19,7 @@ import {
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 
-const params = new URLSearchParams(location.search);
+const params = new URLSearchParams(location.search || '?street&portrait&d=7&angle=-.92');
 const canvas = document.querySelector('canvas');
 const engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
 const scene = new Scene(engine);
@@ -48,6 +48,10 @@ shadows.setDarkness(0.32);
 shadows.normalBias = 0.009;
 shadows.bias = 0.00028;
 const context = params.has('street');
+if (params.has('portrait')) {
+  camera.beta = 1.43;
+  camera.fov = 0.475;
+}
 let probe;
 if (context) {
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -115,7 +119,7 @@ function pose(distance) {
 }
 async function run() {
   if (context) probe = await street(scene, shadows, floor);
-  await add(params.has('civil') ? 'civil' : 'taxi', 0, 0);
+  await add(params.has('classic') ? 'classic' : params.has('civil') ? 'civil' : 'taxi', 0, 0);
   if (params.has('row')) {
     cars[0].root.position.x = -47.5;
     for (let i = 1; i < 20; i++) await add(i % 2 ? 'civil' : 'taxi', 5 * i - 47.5, 0);
@@ -130,6 +134,7 @@ async function run() {
       await add(x < 0 ? 'civil' : 'taxi', x, z);
   }
   if (params.has('bare')) for (const car of cars) for (const wheel of car.wheels) wheel.setEnabled(false);
+  if (params.has('evening')) evening(scene, sun, sky, floor, cars[0].root);
   await scene.whenReadyAsync();
   const start = performance.now();
   let frames = 0;

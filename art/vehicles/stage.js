@@ -1,6 +1,8 @@
 // A lighting test, not a map reconstruction. All street assets are repository fixtures.
 import {
   RawTexture,
+  GlowLayer,
+  SpotLight,
   MeshBuilder,
   StandardMaterial,
   Texture,
@@ -142,4 +144,48 @@ export function contactMaterial(scene) {
   mat.useAlphaFromDiffuseTexture = true;
   mat.disableLighting = true;
   return mat;
+}
+
+// Warm low sun and cold skylight for checking the fleet's night identification.
+export function evening(scene, sun, sky, floor, root) {
+  scene.clearColor.set(0.39, 0.47, 0.61, 1);
+  scene.fogColor.set(0.55, 0.49, 0.48);
+  scene.fogDensity = 0.024;
+  sun.direction.set(-0.84, -0.31, -0.37);
+  sun.position.set(15.12, 5.58, 6.66);
+  sun.intensity = 2.65;
+  sun.diffuse.set(1, 0.58, 0.29);
+  sun.specular.set(1, 0.68, 0.42);
+  sky.intensity = 0.52;
+  sky.diffuse.set(0.44, 0.65, 1);
+  scene.environmentIntensity = 0.27;
+  floor.material.specularColor.set(0.17, 0.16, 0.15);
+  floor.material.specularPower = 32;
+  for (const child of root.getChildMeshes()) {
+    const mat = child.material;
+    if (child.name === 'Lights') mat.emissiveColor.set(0.98, 0.85, 0.65);
+    if (child.name === 'Tail') mat.emissiveColor.set(0.85, 0.012, 0.002);
+    if (child.name === 'Dispatch') mat.emissiveColor.set(1.09, 0.79, 0.47);
+    if (child.name === 'Paint') mat.environmentIntensity = 1.21;
+  }
+  for (const side of [-1, 1]) {
+    const beam = new SpotLight(
+      'dipped',
+      new Vector3(2.21, 0.64, 0.548 * side),
+      new Vector3(1, -0.18, 0.1 * side),
+      0.92,
+      3,
+      scene
+    );
+    beam.diffuse.set(1, 0.83, 0.56);
+    beam.intensity = 8;
+    beam.range = 10;
+    beam.parent = root;
+    beam.includedOnlyMeshes = [floor];
+  }
+  const glow = new GlowLayer('lamp glow', scene, { blurKernelSize: 35 });
+  glow.intensity = 0.24;
+  for (const mesh of root.getChildMeshes())
+    if (['Lights', 'Tail', 'Dispatch'].includes(mesh.name)) glow.addIncludedOnlyMesh(mesh);
+  scene.imageProcessingConfiguration.contrast = 1.13;
 }

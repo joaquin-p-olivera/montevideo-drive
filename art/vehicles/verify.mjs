@@ -10,7 +10,7 @@ const sedan = vehicleBody(0, 0, 0);
 const legacy = vehicleBody(0, 0, 0, 'taxi');
 const track = (car.W / 2) * (1 - 0.105 * (car.wb / car.L) ** 10) - 0.132;
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' vs ' + b);
-for (const type of ['civil', 'taxi'])
+for (const type of ['civil', 'taxi', 'classic'])
   for (let lod = 0; lod < 3; lod++) {
     const file = type + '-' + lod + '.glb';
     const bytes = readFileSync(new URL(file, import.meta.url));
@@ -35,12 +35,23 @@ for (const type of ['civil', 'taxi'])
       'Cabin',
     ])
       assert(names.has(name));
+    const fleet = type !== 'civil';
+    assert.equal(names.has('Dispatch'), fleet);
+    assert.equal(doc.images.length, 1);
     for (const node of doc.nodes) {
       const [x, y, z] = node.translation;
       const mesh = doc.meshes[node.mesh].primitives[0];
       triangles += doc.accessors[mesh.indices].count / 3;
       const points = doc.accessors[mesh.attributes.POSITION];
       const view = doc.bufferViews[points.bufferView];
+      if (node.name === 'Dispatch') {
+        const material = doc.materials[mesh.material];
+        assert.equal(material.emissiveTexture.index, material.pbrMetallicRoughness.baseColorTexture.index);
+        assert.equal(doc.accessors[mesh.attributes.TEXCOORD_0].count, points.count);
+        // Near and middle have both the roof lamp and the dashboard indicator.
+        assert.equal(points.min[1] < 1.1, lod < 2);
+        assert(points.max[1] > car.H);
+      }
       const wheel = /^(Front|Rear)/.test(node.name);
       let radius = 0;
       if (wheel) {
@@ -89,6 +100,8 @@ for (const type of ['civil', 'taxi'])
       }
       if (wheel) close(radius, car.r);
     }
+    // Static portal envelope agreed with TA (M-208).
+    assert(height <= 1.64);
     assert(half <= sedan.half && width <= sedan.width && turnWidth <= sedan.width);
     assert(triangles <= [25000, 8000, 2000][lod]);
     console.log(file, {
