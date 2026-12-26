@@ -167,12 +167,11 @@ export async function districtCast(scene, loaded, wardrobe) {
       if (!idle || detail) candidates.push({ i, id, d, idle });
     }
     candidates.sort((a, b) => a.d - b.d);
-    // An active street encounter occupies the two full-rig slots without
+    // Count visible participants (including optional witnesses) without
     // replacing anybody from the simulated crowd.
-    skinned =
-      wardrobe?.street && wardrobe.commuter.mesh.isEnabled()
-        ? 2
-        : (detail?.(candidates, people, time, level, replaced) ?? 0);
+    skinned = wardrobe?.street
+      ? wardrobe.street.active()
+      : (detail?.(candidates, people, time, level, replaced) ?? 0);
     const walking = detail ? candidates.filter((c) => !c.idle && !replaced.has(c.i)) : candidates;
     pool.forEach((pose, k) => {
       const target = k + skinned < (level === 2 ? 4 : 2) && walking[k];

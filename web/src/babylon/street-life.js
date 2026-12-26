@@ -4,14 +4,14 @@ import { streetProps } from './street-props.js';
 
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => x * x * (3 - 2 * x);
-const ramp = (t, a, b) => ease(clamp((t - a) / (b - a)));
-const pulse = (t, a, b, c, d) => ramp(t, a, b) * (1 - ramp(t, c, d));
+export const ramp = (t, a, b) => ease(clamp((t - a) / (b - a)));
+export const pulse = (t, a, b, c, d) => ramp(t, a, b) * (1 - ramp(t, c, d));
 const mix = V.Lerp;
 const origin = (node) => node.computeWorldMatrix(true).getTranslation();
 
 // Distance with 0.35 s of acceleration and braking. The feet use the same
 // odometer as the route, even when the camera skips ahead.
-function travel(t, start, end, length) {
+export function travel(t, start, end, length) {
   const dt = end - start,
     x = Math.min(dt, Math.max(0, t - start)),
     a = 0.35;
@@ -21,7 +21,7 @@ function travel(t, start, end, length) {
   );
 }
 
-function performer(person, root) {
+export function performer(person, root) {
   const rig = socialRig(person, person.motionKey);
   const nodes = new Map(person.assets.transformNodes.map((n) => [n.name, n]));
   const joint = (name) => nodes.get('Bip01 ' + name);
