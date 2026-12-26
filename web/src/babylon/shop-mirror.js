@@ -78,6 +78,21 @@ export function throughGlass(box, cuts) {
 export function shopMirror(scene, pilot, mat, enabled) {
   if (!mat || !pilot.shopOpenings) return;
   const panels = panes(pilot.shopOpenings);
+  const store = pilot.store;
+  let display;
+  if (store) {
+    // Both panes use the same pass. Include the recessed door in the
+    // culling aperture, but rank the entire frontage as one candidate.
+    const { x, y, dx, dy } = pilot.storefront.anchor;
+    const center = new Vector3(x + 116 + dy * 0.175, store.floor + 1.45 - 15, 188 - y - dx * 0.175);
+    display = {
+      center,
+      width: 4.98,
+      height: 2.65,
+      plane: Plane.FromPositionAndNormal(center, new Vector3(dy, 0, dx)),
+    };
+    panels.push(display);
+  }
   const size = pilot.riveraTrial ? { width: 960, height: 540 } : { width: 512, height: 288 };
   const target = new MirrorTexture('Storefront', size, scene, false);
   if (pilot.riveraTrial) mat.alpha = 0.58;
@@ -88,6 +103,12 @@ export function shopMirror(scene, pilot, mat, enabled) {
   const shader = new ShopReflection(mat, target);
   shader.filter = pilot.streetStudy;
   shader.gain = pilot.riveraTrial ? 1.85 : 1;
+  const glazing = store && new ShopReflection(store.glass, target);
+  if (glazing) {
+    glazing.filter = shader.filter;
+    glazing.gain = 1.48;
+    glazing.recess = true;
+  }
   let active = null,
     previous = null;
   scene.onBeforeRenderObservable.add(() => {
@@ -100,6 +121,7 @@ export function shopMirror(scene, pilot, mat, enabled) {
     if (next && !active) scene.customRenderTargets.push(target);
     active = next;
     shader.panel = active;
+    if (glazing) glazing.panel = active === display ? display : null;
     if (!active) return;
     target.mirrorPlane = active.plane;
     cuts = aperture(panels, active, eye.position);
@@ -107,10 +129,12 @@ export function shopMirror(scene, pilot, mat, enabled) {
     // already supplies the streamed buildings, crowd and both fleet LODs.
     if (previous !== pilot.mirror.renderList) {
       previous = pilot.mirror.renderList;
-      target.renderList = previous.filter((m) => m.material !== mat && m.name !== 'shop-glass');
+      target.renderList = previous.filter(
+        (m) => m.material !== mat && m.material !== store?.glass && m.name !== 'shop-glass'
+      );
     }
   });
-  return () => (active ? { ...stats } : null);
+  return () => (active ? { ...stats, ...(display && active === display ? { storefront: true } : {}) } : null);
 }
 
 class ShopReflection extends CityMaterial {
@@ -149,9 +173,13 @@ class ShopReflection extends CityMaterial {
  {
  let eq: vec4f =uniforms.panePlane;
  let worldPane: vec3f =fragmentInputs.vPositionW;
- let separation: f32 =abs(dot(eq.xy,worldPane.xz)+eq.z);
- if(eq.w>.5 && separation<.055 && abs(dot(normalW.xz,eq.xy))>.99){
-  let clip: vec4f =scene.viewProjection*vec4f(worldPane,1.);
+ let offsetPane: f32 = dot(eq.xy,worldPane.xz)+eq.z;
+ let separation: f32 = abs(offsetPane);
+ if(eq.w>.5 && ${this.recess ? '(separation<.055 || abs(offsetPane-.355)<.025)' : 'separation<.055'} && abs(dot(normalW.xz,eq.xy))>.99){
+  // Move the virtual sample by twice the distance between the door
+  // and display planes, preserving the direction of the reflected ray.
+  let samplePane: vec3f = ${this.recess ? 'worldPane-2.*offsetPane*vec3f(eq.x,0.,eq.y)' : 'worldPane'};
+  let clip: vec4f =scene.viewProjection*vec4f(samplePane,1.);
   let screen: vec2f =vec2f(.5)+vec2f(.5,-.5)*clip.xy/clip.w;
   var reflected: vec3f =textureSampleLevel(shopCapture,shopCaptureSampler,screen,0.).rgb;
   ${
@@ -170,7 +198,12 @@ class ShopReflection extends CityMaterial {
   }
   let edge: f32 =1.-abs(dot(normalW,viewDirectionW));
   let fade: f32 =1.-smoothstep(18.,28.,length(scene.vEyePosition.xyz-worldPane));
-  finalRadianceScaled=mix(finalRadianceScaled,reflected*eq.w*(.32+.74*edge*edge),.91*fade);
+  ${
+    this.recess
+      ? `let border: f32 =min(min(screen.x,screen.y),min(1.-screen.x,1.-screen.y));
+  finalRadianceScaled=mix(finalRadianceScaled,reflected*eq.w*(.30+.95*edge*edge),.94*fade*smoothstep(0.,.035,border));`
+      : 'finalRadianceScaled=mix(finalRadianceScaled,reflected*eq.w*(.32+.74*edge*edge),.91*fade);'
+  }
  }
  }
  #endif
