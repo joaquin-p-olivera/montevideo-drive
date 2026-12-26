@@ -1,0 +1,64 @@
+{
+  "browser": "156.0.8078.79",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "lod0": {
+    "units": 17,
+    "triangles": 29310,
+    "kitTriangles": 20756,
+    "draws": 16,
+    "kitDraws": 6,
+    "materials": 9,
+    "counts": {
+      "turn": 1,
+      "post": 2,
+      "ramp": 2,
+      "patch": 4,
+      "plain": 6,
+      "drive": 2,
+      "signals/signal-0": 1,
+      "shop/coffee": 1,
+      "entrances/bronze": 1,
+      "shop/books": 1
+    }
+  },
+  "lod1": {
+    "units": 17,
+    "triangles": 8720,
+    "kitTriangles": 5332,
+    "draws": 16,
+    "kitDraws": 6,
+    "materials": 9,
+    "counts": {
+      "turn": 1,
+      "post": 2,
+      "ramp": 2,
+      "patch": 4,
+      "plain": 6,
+      "drive": 2,
+      "signals/signal-0": 1,
+      "shop/coffee": 1,
+      "entrances/bronze": 1,
+      "shop/books": 1
+    }
+  },
+  "lod2": {
+    "units": 17,
+    "triangles": 4030,
+    "kitTriangles": 2548,
+    "draws": 16,
+    "kitDraws": 6,
+    "materials": 9,
+    "counts": {
+      "turn": 1,
+      "post": 2,
+      "ramp": 2,
+      "patch": 4,
+      "plain": 6,
+      "drive": 2,
+      "signals/signal-0": 1,
+      "shop/coffee": 1,
+      "entrances/bronze": 1,
+      "shop/books": 1
+    }
+  }
+}
