@@ -37,6 +37,7 @@ export async function buceo(canvas, settings) {
     population = settings.session?.population;
   pilot.update = (dt) => {
     clock += dt;
+    drive.lights.advance(dt, drive.car);
     const player = drive.state();
     const observer = pilot.explore?.state();
     pilot.actors.update(dt, player, level, population, observer, pilot.explore?.walker());
@@ -46,7 +47,6 @@ export async function buceo(canvas, settings) {
       centerSun(pilot.light, pilot.rig.shadowFocus, pilot.shadowResolution);
     }
     pilot.sky?.update(player, clock);
-    pilot.hero?.brake?.(player.braking);
   };
   const engine = await babylon(canvas, data, settings.ssr, { ...settings, enhanced: true }, device);
   engine.wet(settings.wet);

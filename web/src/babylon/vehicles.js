@@ -1,7 +1,8 @@
 // Public URL keys are intentionally independent of the GLB filenames.
-// The GT body uses the sedan's footprint and steering geometry.
+// The GT and C-Elysée bodies use the sedan's footprint and steering geometry.
 export const vehicles = Object.freeze({
   gt: 'Sedán GT',
+  taxi: 'Taxi · Citroën C-Elysée',
   sedan: 'Sedán',
   suv: 'SUV',
   hatch: 'Hatchback',
@@ -14,5 +15,5 @@ export function selectedVehicle(value) {
 
 export function vehicleShape(value) {
   const key = selectedVehicle(value);
-  return key === 'gt' ? 'sedan' : key;
+  return key === 'gt' || key === 'taxi' ? 'sedan' : key;
 }

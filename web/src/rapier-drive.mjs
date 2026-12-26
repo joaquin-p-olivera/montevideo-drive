@@ -1,3 +1,4 @@
+import { steering } from './vehicle-controls.mjs';
 import { nextCarSpeed } from './car-speed.mjs';
 
 const STEP = 1 / 120;
@@ -73,7 +74,7 @@ export function createDrive(RAPIER, ground, axles = [1.3, 0.72], vehicle = 'seda
       omega = body.angvel();
     const c = Math.cos(state.heading),
       s = Math.sin(state.heading);
-    const steer = state.steer + (steerIn - state.steer) * (rate * STEP);
+    const steer = steering(state.steer, steerIn, state.v, STEP, rate);
     const wheelAngle = angle(steer, state.v);
     const patches = sample(x, y, c, s);
     const [fl, fr, rl, rr] = patches.map((p) => p.z);

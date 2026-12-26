@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drivetrain, soundSettings, trafficLevel } from '../src/driving-audio.mjs';
+import { drivetrain, EngineResponse, soundSettings, trafficLevel } from '../src/driving-audio.mjs';
 
 test('audio preferences survive reload, clamp volume and ignore malformed data', () => {
   const settings = { volume: 0.23, muted: true };
@@ -49,4 +49,36 @@ test('street mix is bounded and follows vehicle speed and listener distance', ()
   assert.ok(near < trafficLevel(pos, [{ ...car, bus: true }]));
   assert.equal(trafficLevel(pos, Array(50).fill(car)), 1);
   assert.equal(trafficLevel(pos, [{}]), 0);
+});
+
+test('holding full throttle settles into cruise at both speed caps', () => {
+  for (const speed of [19, 33]) {
+    for (const fps of [15, 60, 120]) {
+      const response = new EngineResponse();
+      const motor = drivetrain(speed, 1, false, false, 0);
+      const acceleration = response.update(motor, 0);
+      let cruise;
+      for (let i = 1; i <= fps * 3; i++) cruise = response.update(motor, i / fps);
+      assert.equal(acceleration.load, 1);
+      assert.ok(cruise.load > 0.13 && cruise.load < 0.35);
+      assert.ok(acceleration.rpm - cruise.rpm > (speed === 19 ? 1100 : 250));
+      const held = response.update(motor, 3.5);
+      assert.ok(Math.abs(held.rpm - cruise.rpm) > 1 && Math.abs(held.rpm - cruise.rpm) < 80);
+      const coast = response.update(drivetrain(speed - 0.1, 0, false, false, 0), 3.6);
+      assert.ok(coast.rpm < cruise.rpm);
+      assert.equal(coast.load, 0);
+      const resume = response.update(drivetrain(speed + 1, 1, false, false, 0), 3.9);
+      assert.ok(resume.load > 0.9);
+      response.update(undefined, 3.95);
+      assert.deepEqual(response.update(motor, 4), acceleration);
+    }
+  }
+});
+
+test('steady acceleration is not mistaken for cruise, even at low frame rates', () => {
+  const response = new EngineResponse();
+  for (let i = 0; i < 40; i++) {
+    const motor = drivetrain(15.1 + 0.09 * i, 1, false, false, 0);
+    assert.equal(response.update(motor, i * 0.1).load, 1);
+  }
 });

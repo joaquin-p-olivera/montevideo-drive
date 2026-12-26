@@ -165,10 +165,24 @@ export async function startGame(webgl = false, loadCivilian = null) {
     sound?.pause(on || !playing || menu.open);
     if (!on) requestAnimationFrame(sync);
   };
+  const lamps = el('lamps');
+  function dashboard() {
+    const { mode, flashing, signal } = drive.lights;
+    const label =
+      (flashing === 1 || flashing === 2 ? '◀︎ ' : '') +
+      (signal === 2 ? 'Balizas · ' : '') +
+      'Luz ' +
+      mode +
+      (flashing === -1 || flashing === 2 ? ' ▶︎' : '');
+    if (lamps.textContent !== label) lamps.textContent = label;
+    lamps.classList.toggle('flash', !!flashing);
+  }
   function hud() {
     const p = explore.state();
     // The CPU car is the audio source. Babylon renders the parked body separately.
     drive.car.audible = p.mode === 'drive';
+    lamps.hidden = !drive.car.audible;
+    dashboard();
     el('speed').firstElementChild.textContent =
       p.mode === 'walk'
         ? 'A pie'
@@ -195,8 +209,9 @@ export async function startGame(webgl = false, loadCivilian = null) {
   }
   function advance(dt) {
     sim.step(dt, keys);
+    dashboard();
     nav.update(dt);
-    sound?.update(explore.listener(), dt);
+    sound?.update(explore.listener(), dt, !!drive.lights.flashing);
     elapsed += dt;
     if (elapsed >= 5) {
       checkpoint();
@@ -362,6 +377,11 @@ export async function startGame(webgl = false, loadCivilian = null) {
       return;
     }
     if (e.target.matches('input,select') || e.repeat) return;
+    if (explore.state().mode === 'drive' && drive.lights.press(e.code)) {
+      e.preventDefault();
+      dashboard();
+      return;
+    }
     if (e.code === 'KeyJ' && sim.castCameras.length > 0 && explore.state().mode === 'walk' && !nav.active) {
       keys.clear();
       do {
