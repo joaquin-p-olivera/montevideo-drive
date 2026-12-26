@@ -6,10 +6,10 @@ import { snapshot } from '../../src/babylon/diagnostics.js';
 test('only requested actors count toward the Rivera comparison', () => {
   assert.equal(modelTrial(null), null);
   assert.equal(modelTrial('../other'), null);
-  const pilot = { vehicle: 'sedan', wardrobe: { commuter: { p3d: 'jacket' }, resident: {} } };
+  const pilot = { vehicle: 'sedan', wardrobe: { commuter: { p3d: 'f01' }, resident: {} } };
   const trial = modelTrial('all');
   assert.equal(trialResult(trial, pilot).ready, false);
-  pilot.wardrobe.resident.p3d = 'scarf';
+  pilot.wardrobe.resident.p3d = 'm04';
   assert.equal(trialResult(modelTrial('people'), pilot).ready, true);
   assert.equal(trialResult(trial, pilot).ready, false);
   pilot.hero = { variant: 'taxi' };

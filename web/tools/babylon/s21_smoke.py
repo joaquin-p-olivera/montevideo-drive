@@ -16,7 +16,7 @@ def capture(output, models):
     output.mkdir(parents=True, exist_ok=True)
     vehicle = 'taxi' if models == 'all' else 'sedan'
     expected = dict(requested=models, vehicle=vehicle, people=2, ready=True)
-    assets = {'jacket.glb', 'scarf.glb'}
+    assets = {'f01.glb.gz', 'm04.glb.gz', 'color-0.webp', 'normal-0.webp', 'rough-0.webp', 'hair-0.webp'}
     if models == 'base':
         assets.clear()
         expected = {}
@@ -29,7 +29,7 @@ def capture(output, models):
         path = urlsplit(r.url).path
         if r.status >= 400:
             errors.append(f'{r.status} {path}')
-        elif path.startswith('/models/s21/') and path.endswith('.glb'):
+        elif path.startswith('/models/s21/') and path.endswith(('.glb', '.gz', '.webp')):
             loaded.add(Path(path).name)
 
     def console(message):
@@ -77,7 +77,9 @@ def capture(output, models):
         if len(poses) != 2:
             raise RuntimeError(('Missing portrait anchors', poses))
         for actor in poses:
-            page.evaluate('p => study.view(p)', actor['pose'])
+            # Settle temporal history after a portrait camera cut.
+            for _ in range(3):
+                page.evaluate('p => study.view(p)', actor['pose'])
             page.screenshot(path=output / f"{models}-{actor['name']}.png")
         browser.close()
 

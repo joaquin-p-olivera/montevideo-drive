@@ -1,13 +1,13 @@
-// Build only the four nearby actors. Never publish the prototype viewers,
-// unused LODs or development files. Run from web for a local preview:
+// Publish the crowd catalog and two optional player vehicles without the viewers.
+// Run from web for a local preview:
 // node tools/babylon/s21-assets.mjs [path/to/art/vehicles]
-import { copyFile, mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, readFile, mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const art = fileURLToPath(new URL('../../../art/', import.meta.url));
 const vehicles = ['civil-0.glb', 'taxi-0.glb'];
-const people = ['jacket.glb', 'scarf.glb', 'ROCKETBOX-LICENSE.md'];
+const crowd = join(art, 'characters', 'crowd');
 
 export async function stageActors(root, vehicleDir = join(art, 'vehicles')) {
   const dest = join(root, 'models', 's21');
@@ -18,7 +18,18 @@ export async function stageActors(root, vehicleDir = join(art, 'vehicles')) {
     files[name] = (await stat(source)).size;
     await copyFile(source, join(dest, name));
   }
-  for (const name of people) await publish(join(art, 'characters', 'v2'), name);
+  const pages = JSON.parse(await readFile(join(crowd, 'pages.json'), 'utf8'));
+  const people = JSON.parse(await readFile(join(art, 'characters', 'population', 'people.json'), 'utf8'));
+  await publish(crowd, 'ROCKETBOX-LICENSE.md');
+  for (const page of pages) {
+    for (const entry of page.actors) {
+      const { height, bind } = people.find((p) => p.key === entry.key);
+      Object.assign(entry, { height, bind });
+    }
+    for (const name of [...page.images, ...page.actors.map((a) => a.file)])
+      if (!files[name]) await publish(join(crowd, 'assets'), name);
+  }
+  for (const name of ['jacket.glb', 'scarf.glb']) await rm(join(dest, name), { force: true });
   // The two art branches can land in either order. Never advertise a
   // partial pair, including after switching branches in a local preview.
   const models = await Promise.all(
@@ -36,7 +47,7 @@ export async function stageActors(root, vehicleDir = join(art, 'vehicles')) {
     if (available) await publish(vehicleDir, name);
     else await rm(join(dest, name), { force: true });
   }
-  const manifest = { vehicles: available, files };
+  const manifest = { vehicles: available, files, pages };
   await writeFile(join(dest, 'manifest.json'), JSON.stringify(manifest));
   return manifest;
 }

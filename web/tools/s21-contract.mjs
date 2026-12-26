@@ -6,8 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { glbAccessors } from '../src/babylon/asset-streams.js';
 import { CAR_TYPES, carContact } from '../src/carmodels.js';
-import { pedestrianHeight } from '../src/walk-cycle.mjs';
-import { p3dStride } from '../src/babylon/p3d.js';
+import { gunzipSync } from 'node:zlib';
 
 const root = process.argv[2] ?? fileURLToPath(new URL('../public/models/s21/', import.meta.url));
 const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'));
@@ -21,8 +20,8 @@ function near(value, target, label) {
   assert.ok(Math.abs(value - target) < 0.001, label + ' expected ' + target + ' got ' + value);
 }
 
-function measure(name, vehicle) {
-  const file = asset(name);
+function measure(name, vehicle, entry) {
+  const file = vehicle ? asset(name) : gunzipSync(asset(name));
   const { json: g } = glbAccessors(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
   let triangles = 0,
     top = -Infinity,
@@ -43,7 +42,8 @@ function measure(name, vehicle) {
       bottom = Math.min(bottom, y + pos.min[1]);
     }
   }
-  near(bottom, 0, name + ' ground');
+  if (vehicle) near(bottom, 0, name + ' ground');
+  else assert.ok(Math.abs(bottom) < 0.01, name + ' sole');
   const limit = vehicle ? 25000 : 12000;
   assert.ok(Number.isInteger(triangles) && triangles > 0, name + ' triangles');
   // TA's initial per-model targets are diagnostic, not release gates.
@@ -74,9 +74,21 @@ function measure(name, vehicle) {
       }
   } else {
     assert.equal(g.skins[0].joints.length, 80);
-    near(top, 1.80959, name + ' bind height');
-    near(p3dStride, (1.21404 * pedestrianHeight) / top, name + ' stride');
-    for (const [clip, frames] of Object.entries({ walk: 36, wait: 139, left: 70, right: 65 })) {
+    const female = entry.key.startsWith('f');
+    assert.ok(Math.abs(top - entry.bind) < 0.02, name + ' height');
+    for (const [level, count] of entry.triangles.entries()) {
+      const total = g.meshes[0].primitives.reduce(
+        (n, p) => n + g.accessors[[p.indices, ...p.extras.lod][level]].count / 3,
+        0
+      );
+      assert.equal(total, count, name + ' LOD ' + level);
+    }
+    for (const [clip, frames] of Object.entries({
+      walk: 36,
+      wait: female ? 134 : 139,
+      left: 70,
+      right: female ? 70 : 65,
+    })) {
       const animation = g.animations.find((a) => a.name === clip);
       assert.ok(animation?.channels.length, name + ' missing ' + clip);
       near(
@@ -87,8 +99,15 @@ function measure(name, vehicle) {
     }
   }
 }
-for (const name of ['jacket.glb', 'scarf.glb']) measure(name, false);
-console.log('P3D metres per cycle', p3dStride.toFixed(5));
+const variants = new Set();
+for (const page of manifest.pages) {
+  for (const image of page.images) assert.equal(asset(image).toString('ascii', 8, 12), 'WEBP');
+  for (const entry of page.actors) {
+    measure(entry.file, false, entry);
+    variants.add(entry.key + '-' + entry.style);
+  }
+}
+assert.equal(variants.size, 32);
 for (const name of ['civil-0.glb', 'taxi-0.glb']) {
   if (manifest.vehicles) measure(name, true);
   else assert.ok(!existsSync(join(root, name)) && !(name in manifest.files), 'Unadvertised vehicle ' + name);

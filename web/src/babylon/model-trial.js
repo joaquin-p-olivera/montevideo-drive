@@ -10,8 +10,7 @@ export function modelTrial(requested) {
 }
 
 export function trialResult(trial, pilot) {
-  const people =
-    Number(pilot.wardrobe?.commuter?.p3d === 'jacket') + Number(pilot.wardrobe?.resident?.p3d === 'scarf');
+  const people = ['commuter', 'resident'].filter((key) => pilot.wardrobe?.[key]?.p3d).length;
   const vehicle = pilot.hero?.variant ?? pilot.vehicle;
   return {
     requested: trial.requested,

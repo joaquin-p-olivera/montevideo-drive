@@ -6,12 +6,13 @@ import test from 'node:test';
 
 import { stageActors } from './s21-assets.mjs';
 
-test('Pages publishes the nearby Rocketbox pair and license with or without V3D', async (t) => {
+test('Pages publishes the Rocketbox crowd catalog and license with or without V3D', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 's21-stage-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const source = join(root, 'vehicles');
   const dest = join(root, 'models', 's21');
-  const required = ['ROCKETBOX-LICENSE.md', 'jacket.glb', 'scarf.glb'];
+  const crowd = new URL('../../../art/characters/crowd/', import.meta.url);
+  const required = ['ROCKETBOX-LICENSE.md', ...(await readdir(new URL('assets/', crowd)))];
   const check = async (available) => {
     const manifest = await stageActors(root, source);
     assert.equal(manifest.vehicles, available);
@@ -20,7 +21,7 @@ test('Pages publishes the nearby Rocketbox pair and license with or without V3D'
     assert.deepEqual((await readdir(dest)).sort(), [...expected, 'manifest.json'].sort());
     for (const name of expected) {
       const path = required.includes(name)
-        ? new URL('../../../art/characters/v2/' + name, import.meta.url)
+        ? new URL((name.endsWith('.md') ? '' : 'assets/') + name, crowd)
         : join(source, name);
       const bytes = await readFile(path);
       assert.equal(manifest.files[name], bytes.length);

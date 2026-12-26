@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 await build({
+  nodePaths: [process.cwd() + '/node_modules'],
   entryPoints: [
     'src/babylon/main.js',
     'src/babylon/v3.js',

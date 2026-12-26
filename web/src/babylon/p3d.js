@@ -1,47 +1,101 @@
-// Both outfits in art/characters/v2 use the 80-joint Buceo commuter rig,
-// including its +Z bind direction and 139-frame gaze cycle.
-import { loadCivilian, strideMetres } from './civilian.js';
-import { pedestrianHeight, walkPhase } from '../walk-cycle.mjs';
+import { Mesh, Vector3 } from '@babylonjs/core';
+import { commuterCamera } from './civilian.js';
+import { shared, load } from '../../../art/characters/crowd/loader.mjs';
+import { actor } from '../../../art/characters/v3/movement.mjs';
 
-const bodyScale = pedestrianHeight / 1.8095901;
-export const p3dStride = strideMetres * bodyScale;
-const cycle = (n) => n - Math.floor(n);
-
-export function p3dMotion(pose) {
-  let previous, travel, standing;
+// The simulation owns the route. Feed V3 native metres and relative turn,
+// without replaying the art viewer's prerecorded promenade.
+export function p3dMotion(body, mesh, ratio, update, scene) {
+  let previous, travel, yaw, blend, speed, anticipation;
   return (time, idle, changed, person) => {
     const dt = time - previous;
     const reset = changed || previous === undefined || dt < 0 || dt > 0.5 || person.travel < travel;
-    // The feet pass close together twice per step. Actual travel is a
-    // better stopping signal than foot separation once we have two poses.
-    if (reset) standing = Number(idle);
-    else if (dt > 0) {
-      const target = Number(person.travel === travel);
-      standing += Math.max(-dt * 6, Math.min(dt * 6, target - standing));
+    const scale = ratio * person.scale;
+    if (reset) {
+      blend = idle ? 0 : 1;
+      speed = blend * 1.28;
+      anticipation = 0;
+    } else if (dt > 0) {
+      speed = (person.travel - travel) / (dt * scale);
+      blend += Math.max(-dt * 6, Math.min(dt * 6, Math.min(1, speed / 0.65) - blend));
+      const turn = mesh.rotation.y - yaw;
+      const rate = Math.atan2(Math.sin(turn), Math.cos(turn)) / dt;
+      anticipation += (Math.max(-1, Math.min(1, rate * 0.25)) - anticipation) * Math.min(1, dt * 8);
     }
-    const phase = cycle(walkPhase(person, p3dStride) / (2 * Math.PI));
-    pose('walk', phase, 'wait', cycle((time * 30) / 139), standing);
+    const state = {
+      seconds: time,
+      travel: person.travel / scale,
+      phase: person.phase,
+      speed,
+      blend,
+      anticipation,
+      x: 0,
+      z: 0,
+      yaw: 0,
+    };
+    body.pose(state);
+    body.place(state, 0, 0);
+    const camera = scene.activeCamera;
+    if (camera) update(Vector3.Distance(camera.globalPosition, mesh.position));
     previous = time;
     travel = person.travel;
+    yaw = mesh.rotation.y;
   };
 }
 
-// Called by loadPeople in place of its normal close-range loader. Keep the
-// two existing slots, their visibility rules and inspection cameras.
-export async function loadP3D(scene, key, source) {
-  const p3d = key === 'commuter' ? 'jacket' : 'scarf';
-  const actor = await loadCivilian(scene, p3d, source ?? './models/s21/' + p3d + '.glb');
-  if (actor.rig.bones.length !== 80) {
-    actor.assets.dispose();
-    actor.mesh.dispose();
-    throw Error('Unexpected P3D skeleton');
-  }
-  actor.mesh.name = 'Buceo ' + key;
-  actor.assets.rootNodes[0].scaling.setAll(bodyScale);
-  return {
-    ...actor,
-    p3d,
-    stats: () => ({ ...actor.stats(), p3d }),
-    animate: p3dMotion(actor.pose),
+export function crowdLoader(pages, params) {
+  const index = (name) => (/^[0-3]$/.test(params.get(name)) ? Number(params.get(name)) : 0);
+  const page = pages[index('outfit')],
+    first = index('pair') * 2;
+  // P3D's loader resolves files relative to ./assets/ in its standalone viewer.
+  const file = (name) => '../models/s21/' + name;
+  let materials;
+  return async (scene, key) => {
+    const id = first + Number(key === 'resident');
+    const entry = page.actors[id];
+    materials ??= shared(scene, { images: page.images.map(file) });
+    const { model, update } = await load(scene, { file: file(entry.file) }, materials);
+    const root = model.meshes[0];
+    const mesh = new Mesh('Buceo ' + key, scene);
+    mesh.setEnabled(false);
+    root.parent = mesh;
+    try {
+      const rig = model.skeletons[0];
+      if (rig?.bones.length !== 80 || model.meshes.filter((m) => m.skeleton).length !== entry.parts)
+        throw Error('Unexpected P3D rig');
+      for (const m of model.meshes) m.receiveShadows = true;
+      const body = actor(model, entry.key.startsWith('f'), true, id);
+      const ratio = entry.height / entry.bind / root.scaling.y;
+      // Scale both the body and its per-frame sole correction.
+      const fit = new Mesh('P3D height', scene);
+      fit.parent = mesh;
+      root.parent = fit;
+      fit.scaling.setAll(ratio);
+      root.rotationQuaternion = null;
+      const p3d = entry.key;
+      const textures = [...materials.body.getActiveTextures(), ...materials.hair.getActiveTextures()];
+      return {
+        mesh,
+        rig,
+        assets: model,
+        get p3d() {
+          return textures.every((t) => t.isReady() && !t.loadingError) ? p3d : null;
+        },
+        animate: p3dMotion(body, mesh, ratio, update, scene),
+        stats: () => ({
+          visible: mesh.isEnabled(),
+          bones: rig.bones.length,
+          triangles: model.meshes.reduce((s, m) => s + m.getTotalIndices() / 3, 0),
+          p3d,
+          style: entry.style,
+        }),
+        camera: (mode) => (mesh.isEnabled() ? commuterCamera(mesh, mode) : null),
+      };
+    } catch (error) {
+      mesh.dispose();
+      for (const g of model.animationGroups) g.dispose();
+      for (const s of model.skeletons) s.dispose();
+      throw error;
+    }
   };
 }
