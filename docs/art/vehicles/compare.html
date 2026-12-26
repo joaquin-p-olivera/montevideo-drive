@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es-UY">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>C-Elysée 1057 · Comparación de carrocería</title>
+  <style>
+    * {box-sizing:border-box}
+    body {background:#101c28;color:#f6f8fa;font:1rem/1.45 system-ui;margin:2vw auto;width:min(94vw,1140px)}
+    header, nav, footer {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+    header,footer {justify-content:space-between}
+    h1 {font-size:clamp(20px,3vw,30px);margin:0}
+    button {color:inherit;background:#25394a;border:none;font:inherit;padding:.5em .8em;cursor:pointer;border-radius:4px}
+    button[aria-pressed=true] {background:#72dfc6;color:#101c28}
+    figure {margin:14px 0;position:relative;aspect-ratio:8/5;--cut:50%;overflow:hidden}
+    img,input {position:absolute;inset:0;margin:0;width:100%;height:100%}
+    #old {clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+    figure::after {content:"";position:absolute;left:var(--cut);height:100%;width:2px;background:#fff;box-shadow:0 0 4px #111;pointer-events:none}
+    input {cursor:ew-resize;opacity:0}
+    figure:focus-within {outline:3px solid #72dfc6}
+    strong {background:#101c28d9;position:absolute;top:3%;padding:.3em .6em;font-size:clamp(12px,2vw,17px)}
+    strong:first-of-type {left:2%}
+    strong:last-of-type {right:2%;color:#72dfc6}
+    a {color:#72dfc6}
+  </style>
+  <header>
+    <h1>C-Elysée 1057 · Carrocería</h1>
+    <nav aria-label="Vista"></nav>
+  </header>
+  <figure>
+    <img id="current" src="catalog.jpg" alt="Taxi actual" />
+    <img id="old" src="before-catalog.jpg" alt="Taxi anterior" />
+    <strong>Anterior</strong><strong>Actual</strong>
+    <input type="range" aria-label="Porcentaje visible de la versión anterior" value="50" />
+  </figure>
+  <footer>
+    <span>Arrastrá sobre la imagen o usá las flechas ← →.</span
+    ><a href="study.jpg">Estudio de proporciones</a>
+  </footer>
+  <script>
+    const range = document.querySelector('input');
+    range.oninput = () => document.querySelector('figure').style.setProperty('--cut', range.value+'%');
+    const nav = document.querySelector('nav');
+    for (const [file,name] of Object.entries({catalog:'Catálogo',reference:'Tres cuartos',profile:'Perfil',street:'Calle',chase:'Luneta',quarter:'Civil'})){
+      const button = document.createElement('button');
+      button.textContent=name;
+      button.setAttribute('aria-pressed',file==='catalog');
+      button.onclick=()=>{
+        for (const item of nav.children) item.setAttribute('aria-pressed',item===button);
+        document.querySelector('#current').src=file+'.jpg';
+        document.querySelector('#old').src='before-'+file+'.jpg';
+        document.querySelector('#current').alt=name+' actual';
+        document.querySelector('#old').alt=name+' anterior';
+      };
+      nav.append(button);
+    }
+  </script>
+</html>
