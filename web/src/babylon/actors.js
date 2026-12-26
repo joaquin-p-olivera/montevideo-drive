@@ -1,3 +1,4 @@
+import { trafficLamps } from './traffic-lamps.js';
 import { urbanDensity } from '../urban-density.mjs';
 import { streetBodies, cargoHardware, streetContact, demister, cabin } from './street-fleet.js';
 import { districtCast } from './district-cast.js';
@@ -87,11 +88,13 @@ function population(props, models, signals, ground, arrays, integral, shape) {
   let altitude;
   // Same 140 m square and depth interval as the former top-down camera.
   // Test the walker sphere against all six planes without a scene camera.
+  const halfWidth = 70;
   const inWindow = (p, radius) =>
-    Math.abs(p.x - camera.position.x) <= 70 + radius &&
-    Math.abs(p.z - camera.position.z) <= 70 + radius &&
+    Math.abs(p.x - camera.position.x) <= halfWidth + radius &&
+    Math.abs(p.z - camera.position.z) <= halfWidth + radius &&
     p.y >= altitude - 160 - radius &&
     p.y <= altitude - 0.1 + radius;
+  inWindow.halfWidth = halfWidth;
   if (integral) {
     for (const p of people.people) {
       const len = p.path.lengths.at(-1);
@@ -508,6 +511,15 @@ export async function createActors(
   });
   for (const part of people.meshes.slice(1))
     uploads.push(draw('person', geometry([[part.geometry]]), part, part.instanceColor, 105));
+  if (integral) {
+    const { stream, update } = trafficLamps(traffic.cars.length);
+    for (const car of traffic.cars) car.lampPose = new Float32Array(16);
+    const upload = draw('lamp', VertexData.CreateBox({ size: 1 }), stream, stream.instanceColor, 48);
+    uploads.push((observer) => {
+      update(traffic.cars, observer);
+      upload(observer);
+    });
+  }
   for (const lamp of signals.lamps)
     uploads.push(draw('lamp', geometry([[lamp.geometry]]), lamp, lamp.instanceColor, 190));
 
