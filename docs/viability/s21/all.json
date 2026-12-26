@@ -2,12 +2,12 @@
   "tick": 108,
   "state": {
     "shopReflection": null,
-    "heroTriangles": 24822,
-    "localLightUpdates": 4,
+    "heroTriangles": 24337,
+    "localLightUpdates": 3,
     "mirrorMeshes": null,
-    "bounceMs": 17.09999999962747,
+    "bounceMs": 18.5,
     "architecture": {
-      "setupMs": 93.20000000111759,
+      "setupMs": 43.600000001490116,
       "reusedFinishes": 2,
       "layers": 16,
       "triangles": 19914,
@@ -29,7 +29,7 @@
     "webgpu": true,
     "ssr": false,
     "planar": false,
-    "indices": 8376936,
+    "indices": 8373795,
     "width": 640,
     "height": 360,
     "models21": {
