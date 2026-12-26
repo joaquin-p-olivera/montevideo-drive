@@ -10,26 +10,47 @@ const black = 0x10151d,
 const lerp = Geo.scalar.lerp;
 export function nose(electric, z, y, d = 0) {
   const rake = Math.max(0, y - 1.08) * (electric ? 0.074 : 0.062);
-  const bow = (electric ? 0.15 : 0.142) * z * z;
+  // The LED cassette is flat. Blend the curved lower windscreen into
+  // its mounting plane, turning the last few centimetres into the pillar.
+  const header = Geo.scalar.clamp((y - 1.52) / 0.946, 0, 1);
+  const edge = Math.max(0, (Math.abs(z) - 0.98) / 0.08);
+  const bow = lerp((electric ? 0.15 : 0.142) * z * z, 0.064 + 0.071 * edge, header);
   return [
     5.926 -
       rake -
       bow -
       0.078 * Math.max(0, (0.48 - y) / 0.19) ** 1.6 -
-      0.091 * Math.max(0, (y - 2.93) / 0.31) ** 2 +
+      0.082 * Math.max(0, (y - 2.95) / 0.29) ** 2 +
       d,
     y,
     z,
   ];
 }
 export const flank = (y) =>
-  1.247 - 0.021 * Math.max(0, y - 1.28) - 0.095 * Math.max(0, (y - 2.96) / 0.28) ** 2;
-export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
+  1.247 - 0.021 * Math.max(0, y - 1.28) - 0.144 * Math.max(0, (y - 2.74) / 0.5) ** 1.55;
+export function cutcsaShell({ near, electric: e, patch: grid, add, box, steps }) {
+  // All panels, including the corner returns, share the same transverse
+  // roof section. Start the roll above the flat passenger display.
+  const patch = (us, vs, point, ...finish) =>
+    grid(
+      us,
+      vs,
+      (u, v) => {
+        const p = point(u, v);
+        if (p[1] > 2.97) {
+          const roll = Math.min(1, (p[1] - 2.97) / 0.27);
+          const width = Math.min(1, Math.abs(p[2]) / 1.06);
+          p[1] -= roll * (0.06 * width ** 2 + 0.093 * width ** 8);
+        }
+        return p;
+      },
+      ...finish
+    );
   const navy = e ? 0x132956 : 0x192644,
     paint = e ? 0xb1d7f1 : 0xe6e8e4;
   const unit = [0, 1],
     sides = [-1, 1],
-    zs = steps(near ? 14 : 6, -1.06, 1.06);
+    zs = [-1.06, ...steps(near ? 10 : 4, -0.98, 0.98), 1.06];
   const face = (z, y, d) => nose(e, z, y, d);
   const sill = (z) => (e ? 1.018 : 1.213) + (e ? 0.115 : 0.127) * z ** 4;
   const shoulder = (z) => (e ? 0.726 + 0.125 * z ** 4 : 0.762 + 0.043 * z * z);
@@ -45,8 +66,8 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
     );
   row(0.29, 0.348, 0x10192b);
   row(0.348, 0.48, navy);
-  row(0.48, 0.573, navy, 0.015);
-  strip(() => 0.573, shoulder, e ? 0x111e3a : navy, 0.006);
+  row(0.48, 0.573, navy);
+  strip(() => 0.573, shoulder, e ? 0x111e3a : navy);
   strip(shoulder, sill, paint);
   if (near) {
     // Recessed cooling slot, bumper reveal and rolled insert below the grille.
@@ -71,8 +92,18 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
     0.004,
     'glass'
   );
-  const crown = (z) => (e ? 2.976 : 3.004) - 0.126 * z ** 6;
-  strip(() => 2.47, crown, black);
+  const crown = () => (e ? 2.951 : 2.97);
+  strip(() => 2.484, crown, black);
+  for (const side of sides) {
+    // Painted pillars taper around the straight top edge of the sign.
+    patch(
+      [0, 1],
+      [2.484, 2.89, crown()],
+      (t, y) => face(side * lerp((e ? 1.025 : 1.043) - 0.081 * (y - 2.484), 1.06, t), y, 0.009),
+      side > 0,
+      paint
+    );
+  }
   strip(crown, () => 3.08, paint);
 
   row(3.08, 3.174, paint);
@@ -136,7 +167,7 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
         'body',
         steps(5, side * 0.72, side * 1.06)
       );
-      patch([side * 1.018, side * 1.06], [sill(1.05), 2.823], (z, y) => face(z, y, 0.016), true, black);
+      patch([side * 1.018, side * 1.06], [sill(1.05), 2.484], (z, y) => face(z, y, 0.016), true, black);
     }
     strip((z) => shoulder(z) - 0.025, shoulder, 0x060f19, 0.024);
     strip((z) => sill(z) - 0.014, sill, steel, 0.014);
@@ -185,7 +216,7 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
     }
     if (!e) badge(s * 0.973, 0.982, 0.029, amber, 0.038, 'body', 1.55);
     if (near) {
-      badge(s * 0.893, 3.02, 0.024, 0xdd8132, 0.029, 'body', 1.37);
+      badge(s * 0.918, 2.913, 0.024, 0xdd8132, 0.029, 'body', 1.37);
       badge(s * 0.839, 0.439, 0.064, black, 0.036);
       badge(s * 0.839, 0.439, 0.051, 0xffffff, 0.044, 'front');
       // Roof-mounted parallel arms on the Torino, low pivots on the BYD.
@@ -199,7 +230,7 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
         );
       if (e) {
         // Narrow corner posts follow the painted upper surround on the BYD.
-        patch([1.032, 1.061], [1.168, 2.81], (z, y) => face(s * z, y, 0.028), s > 0, paint);
+        patch([1.032, 1.061], [1.168, 2.484], (z, y) => face(s * z, y, 0.028), s > 0, paint);
         arm(0.69, 1.071, 0.37, 1.298, 0.014, 0.032);
         arm(0.055, 1.204, 0.86, 1.37, 0.022, 0.039);
       } else {
@@ -211,14 +242,43 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
   }
   // A continuous rounded crown hides the electric roof packs.
   const roofY = e ? 3.36 : 3.24;
-  const back = (z, y, d = 0) => [-5.903 + 0.064 * z * z + 0.06 * Math.max(0, y - 2.7) - d, y, z];
-  const rings = [0.29, 0.59, 0.814, e ? 1.16 : 1.363, 2.63, 2.96, 3.105, 3.24];
+  const back = (z, y, d = 0) => [
+    -5.903 +
+      0.064 * z * z +
+      0.194 * Math.max(0, (y - 2.63) / 0.61) ** 2 +
+      0.089 * Math.max(0, (0.68 - y) / 0.39) ** 2 -
+      d,
+    y,
+    z,
+  ];
+
   for (const s of sides) {
     for (const end of sides) {
+      // Share the stations of the end panel. A single chord from the lip
+      // to the headlamps leaves a wedge of daylight in the bumper return.
+      const rings =
+        end === 1
+          ? [0.29, 0.348, 0.48, 0.573, shoulder(1.06), sill(1.06), 2.63, 2.96, 3.105, 3.24]
+          : [0.29, 0.59, 0.76, 1.49, 2.63, 2.96, 3.105, 3.24];
       const at = end === 1 ? face : back;
       for (let i = 1; i < rings.length; i++) {
         const y = rings[i];
-        const color = y <= (e ? 0.59 : 0.814) ? navy : y === 2.63 ? black : paint;
+        const color =
+          y <= (end === 1 ? shoulder(1.06) : 0.76) ? navy : y === 2.63 && end === 1 && e ? black : paint;
+        if (near && !e && end === 1 && y === 2.63) {
+          // Quarter light beyond the narrow Marcopolo A-pillar.
+          patch(
+            [0.63, 1, 1.38, Math.PI / 2],
+            [1.38, 2.58],
+            (a, h) => [
+              lerp(5.53, face(1.06, h)[0], Math.cos(a)) + 0.007,
+              h,
+              s * (lerp(1.06, flank(h), Math.sin(a)) + 0.008),
+            ],
+            s > 0,
+            black
+          );
+        }
         patch(
           steps(near ? 4 : 2, 0, Math.PI / 2),
           [rings[i - 1], y],
@@ -376,13 +436,27 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
     box(5.61, 2.243, s * 1.56, 0.114, 0.435, 0.215, black, near ? 0.044 : 0);
     if (near) box(5.548, 2.244, s * 1.56, 0.014, 0.379, 0.168, 0x97abba, 0, 'glass');
   }
-  box(-0.05, 3.205, 0, 11.09, 0.088, 2.195, paint);
-  if (e) box(-0.05, 3.204, 0, 11.01, 0.312, 2.201, paint, near ? 0.102 : 0);
-  else if (near) for (const x of [-3.89, 2.98]) box(x, roofY + 0.018, 0, 1.08, 0.065, 0.92, paint, 0.027);
-  patch(zs, [0.29, 0.76], backSurface, false, navy);
+  // Close the crown on the same stations as the end panels. The raised
+  // electric fairing sweeps in from both ends instead of sitting on a box.
+  patch(
+    zs,
+    e ? [0, 0.045, 0.125, 0.875, 0.955, 1] : [0, 0.125, 0.875, 1],
+    (z, t) => {
+      const lift = Math.min(1, t * 8, (1 - t) * 8);
+      return [
+        lerp(back(z, 3.24)[0], face(z, 3.24)[0], t),
+        3.24 + (roofY - 3.24 + 0.026) * lift * (1 - (z / 1.06) ** 4),
+        z,
+      ];
+    },
+    false,
+    paint
+  );
+  if (!e && near) for (const x of [-3.89, 2.98]) box(x, roofY + 0.018, 0, 1.08, 0.065, 0.92, paint, 0.027);
+  patch(zs, [0.29, 0.59, 0.76], backSurface, false, navy);
   patch(zs, [0.76, 1.49], backSurface, false, paint);
   patch(zs, [1.49, 2.63], backSurface, false, 0xededee, 'glass');
-  patch(zs, [2.63, 3.24], backSurface, false, paint);
+  patch(zs, [2.63, 2.96, 3.105, 3.24], backSurface, false, paint);
   function backSurface(z, y) {
     return back(z, y);
   }
@@ -391,10 +465,23 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
   if (!e) {
     patch(zs, [1.388, 1.446], (z, y) => back(z, y, 0.009), false, red);
     tail(-0.022, 0.022, 1.49, 2.63, black);
-    patch(zs, [1.49, 1.59], (z, y) => back(z, y, 0.009), false, black);
+    patch(zs, unit, (z, t) => back(z, lerp(1.467 + 0.156 * (z / 1.06) ** 4, 1.689, t), 0.009), false, black);
   }
   if (near) {
-    const across = [-1.19, -0.8, -0.4, 0, 0.4, 0.8, 1.19];
+    for (const sign of sides) {
+      patch(
+        [0, 1],
+        [1.49, 1.53, 1.64, 2.49, 2.59, 2.63],
+        (t, y) => {
+          const r = Math.max(0, 1 - Math.min(y - 1.49, 2.63 - y) / 0.15);
+          return back(sign * (1.06 - t * (0.024 + 0.112 * r * r)), y, 0.014);
+        },
+        sign > 0,
+        paint
+      );
+      patch([0.82, 0.964], [2.737, 2.783], (z, y) => back(sign * z, y, 0.02), sign < 0, 0x9e2119, 'rear');
+    }
+    const across = [-1.06, -0.8, -0.4, 0, 0.4, 0.8, 1.06];
     patch(across, [2.58, 2.646], (z, y) => back(z, y, 0.012), false, black);
     patch(across, [0.54, 0.61], (z, y) => back(z, y, 0.02), false, 0x141d29);
     if (e) patch(across, [1.49, 1.55], (z, y) => back(z, y, 0.012), false, black);

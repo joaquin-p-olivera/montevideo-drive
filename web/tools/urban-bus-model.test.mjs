@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { busModel, urbanBus } from '../src/urban-bus.js';
 import { carMaterials } from '../src/cars.js';
+import { nose, flank } from '../src/cutcsa-shell.js';
 
 for (const near of [true, false])
   test('Rivera bus geometry and lighting, ' + (near ? 'near' : 'far'), () => {
@@ -122,4 +123,40 @@ test('CUTCSA reflector UVs stay on each lens and the near projector stands proud
       }
     }
   }
+});
+
+test('CUTCSA sign stays planar above the bowed windshield and the roof rolls into the flanks', () => {
+  for (const electric of [false, true]) {
+    for (const y of [2.532, 2.7, 2.88]) {
+      const center = nose(electric, 0, y)[0];
+      for (const z of [-0.949, -0.48, 0.48, 0.949]) assert.equal(nose(electric, z, y)[0], center);
+      assert.ok(nose(electric, 1.06, y)[0] < center - 0.04);
+    }
+    assert.ok(nose(electric, 0, 1.4)[0] - nose(electric, 0.95, 1.4)[0] > 0.12);
+  }
+  assert.ok(flank(2.84) - flank(3.24) > 0.14);
+});
+
+test('CUTCSA front panels and bumper returns share every lower edge at both distances', () => {
+  for (const near of [true, false])
+    for (const model of ['diesel', 'electric']) {
+      const p = busModel(near, model).getObjectByName('bus-body').geometry.attributes.position;
+      for (const z of [-1.06, 1.06]) {
+        for (const y of [0.29, 0.348, 0.48, 0.573]) {
+          const x = nose(model === 'electric', z, y)[0];
+          let front = false,
+            corner = false;
+          for (let i = 0; i < p.count; i++) {
+            if (Math.hypot(p.getX(i) - x, p.getY(i) - y, p.getZ(i) - z) > 0.00001) continue;
+            const base = i - (i % 3);
+            for (let j = base; j < base + 3; j++) {
+              const width = Math.abs(p.getZ(j));
+              if (width < 1.059) front = true;
+              if (width > 1.061) corner = true;
+            }
+          }
+          assert.ok(front && corner, model + ' bumper at ' + [x, y, z]);
+        }
+      }
+    }
 });

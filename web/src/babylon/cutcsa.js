@@ -84,10 +84,10 @@ function lettering(scene, texture, variant) {
     [0, 0, 1024, 192],
     electric ? -0.094 : 0,
     2.532,
-    electric ? 1.65 : 1.96,
+    electric ? 1.61 : 1.898,
     electric ? 0.32 : 0.348,
     0.024,
-    16
+    1
   );
   front(id, 0, electric ? 0.905 : 1.028, 0.196, 0.094, 0.022);
   front([1216, 0, 320, 156], 0, electric ? 0.647 : 1.145, electric ? 0.137 : 0.377, 0.061, 0.041);

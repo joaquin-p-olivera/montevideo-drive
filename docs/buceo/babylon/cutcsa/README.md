@@ -2,6 +2,15 @@
 
 Abrí `play.html` con el perfil Normal o Alta y tránsito habilitado. Desde el inicio avanzá por Rivera, cruzá Solano López y mirá el carril contrario. Al iniciar la simulación, el diésel está detenido unos 310 m al este del punto de partida y el eléctrico viene detrás. La posición al cruzarte con ellos depende de los semáforos y de las colas.
 
+## Silueta y cartel frontal
+
+El panel LED es un rectángulo plano inclinado con la cabina. El parabrisas conserva su curvatura por debajo del panel. En ambos modelos los costados se cierran hacia el techo y la luneta tiene esquinas enmarcadas. En el BYD el carenado de las baterías sube gradualmente desde los dos extremos.
+
+| Modelo | Versión anterior | Perfil actual |
+| --- | --- | --- |
+| Torino | [Frente anterior](https://github.com/joaquin-p-olivera/montevideo-drive/blob/64c10fec09ee0d06096344a1b2919955145e6701/docs/buceo/babylon/cutcsa/parada.jpg) | [Frente actual](parada.jpg) |
+| BYD | [Frente anterior](https://github.com/joaquin-p-olivera/montevideo-drive/blob/64c10fec09ee0d06096344a1b2919955145e6701/docs/buceo/babylon/cutcsa/byd-frente.jpg) | [Frente actual](byd-frente.jpg) |
+
 ## Materiales y ópticas
 
 Los cristales usan el mismo muestreo de la calle que el auto del jugador. El reflejo aproxima la silueta del entorno cercano. En las ópticas delanteras, el aro, la lente curva y el centro luminoso responden por separado. Los laterales llevan juntas, tapas y suciedad junto a los pasarruedas. Las rejillas traseras y las matrículas son ilustrativas, en especial en el BYD, para el que faltaba una foto posterior.
@@ -66,4 +75,4 @@ Cada coche genera una textura de 2048 × 1024, una máscara emisiva para la matr
 
 En `web/`, ejecutá `node --test --test-isolation=none tools/bus-doors.test.mjs tools/urban-bus-model.test.mjs tools/babylon/actors.test.mjs`. Se verifican el número de hojas por acceso, la separación de las hojas, la inversión de marcha de cada mecanismo, dimensiones, geometría, parada, giro de ruedas, visibilidad de cabina, reinicio y densidades de tránsito.
 
-Capturas en Chromium con WebGL 2. El primer plano de los accesos muestra el estado de la simulación cada cuatro pasos de 1/30 s, con velocidad y ángulo de apertura en la banda inferior y sin audio. Los videos, los primeros planos de puertas y las fotos de cabina y accesos abiertos son de la iteración anterior. No se midió rendimiento en hardware de destino.
+Capturas en Chromium con WebGL 2. El primer plano de los accesos muestra el estado de la simulación cada cuatro pasos de 1/30 s, con velocidad y ángulo de apertura en la banda inferior y sin audio. Los videos, los primeros planos de ópticas y puertas y las fotos de cabina y accesos abiertos son de la iteración anterior. No se midió rendimiento en hardware de destino.
