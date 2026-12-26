@@ -41,6 +41,10 @@ def check(path):
             duration
             == {"start": 0.5, "walk": 1, "wait": 3, "idle": 4}[animation["name"]]
         )
+    idle_offset = (
+        tracks["idle"][0, "translation"][0, 1] - doc["nodes"][0]["translation"][1]
+    )
+    np.testing.assert_allclose(points[:, 1].max() + idle_offset, 1.76, atol=0.0002)
     for key in tracks["walk"]:
         for name in ["walk", "idle", "wait"]:
             np.testing.assert_allclose(

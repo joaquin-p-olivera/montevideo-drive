@@ -34,7 +34,7 @@ También se registraron [reposo](idle.png), [perfil a 1,2 m/s](stride.png) y [re
 
 En [pedestrians.js](../../../web/src/pedestrians.js) hay seis lotes instanciados, cadera a 0,92 m, pies nivelados y fase de 5,2 rad/m. [foot-avatar.mjs](../../../web/src/foot-avatar.mjs) documenta +X al frente, +Y arriba y +Z a la derecha. El visor usa esos ejes con escena diestra. El prototipo agrega un esqueleto independiente. Evitar aplicar dos veces el avance o la oscilación vertical al adaptarlo.
 
-- Pivote de instancia en el piso entre los tobillos. Altura de pie en reposo ≈ 1,77 m. Cadera de enlace a 0,94 m, tobillos a 0,06 m y separación de 0,184 m. Muslo y pierna de 0,44 m.
+- Pivote de instancia en el piso entre los tobillos. Altura de pie en reposo ≈ 1,76 m con pelo. Cadera de enlace a 0,94 m, tobillos a 0,06 m y separación de 0,184 m. Muslo y pierna de 0,44 m.
 - 13 huesos idénticos en los seis archivos. De hips salen chest y cada cadena thigh → shin → shoe. De chest salen head y cada cadena arm → forearm. L corresponde a −Z y R a +Z.
 - Pesos normalizados con una o dos influencias. Mezcla lineal en cintura, rodillas y codos. Pie rígido, sin giro en el contacto. Cada GLB contiene una copia del rig y los clips para carga independiente.
 - `idle` dura 4 s con respiración. `wait` dura 3 s con mirada a ambos lados del cordón. Ambos a 0 m/s. La salida parte de la pose neutra al cerrar la espera.
@@ -53,6 +53,6 @@ Total de distribución de 907748 bytes. Por persona se carga un GLB. Una primiti
 
 Chromium 156.0.8078.79, Linux, Babylon 9.40.0, WebGL 2 SwiftShader. El contador de Babylon registró 3 llamadas con un peatón, 5 con dos y 17 con ocho, incluido el piso y una pasada de sombra. Sin sombras, 9 para ocho a 15 m. Una llamada base por persona. Sin agrupación de esqueletos. La cadencia del video es de exportación.
 
-TA aceptó como objetivo inicial 12k/4k/1k triángulos y una llamada base (M-186). Queda medir skinning, sombras y tiempos físicos con PE en MacBook Air M2, WebGPU y respaldo WebGL 2. Pendientes la validación de GE, PE y DA y la comparación en Rivera junto a una puerta, con iluminación del juego y población real. No se evaluaron los 30 FPS ni se usaron fotos de calle.
+TA aceptó como objetivo inicial 12k/4k/1k triángulos y una llamada base (M-186). Queda medir skinning, sombras y tiempos físicos con PE en MacBook Air M2, WebGPU y respaldo WebGL 2. GE confirmó en M-184 altura, ejes y velocidades. Pendientes la validación de PE y DA y la comparación en Rivera junto a una puerta, con iluminación del juego y población real. No se evaluaron los 30 FPS ni se usaron fotos de calle.
 
 Autoría P3D de Montevideo Drive, [licencia MIT del repositorio](../../../LICENSE). Geometría, colores y movimiento generados para este trabajo. Capturas del visor propio. Sin mallas, texturas ni captura de movimiento de terceros.
