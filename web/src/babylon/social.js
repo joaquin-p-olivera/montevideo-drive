@@ -12,7 +12,7 @@ const origin = (n) => n.computeWorldMatrix(true).getTranslation();
 const align = (from, to) => Q.FromUnitVectorsToRef(from.normalizeToNew(), to.normalizeToNew(), Q.Identity());
 const mix = V.Lerp;
 
-export function socialRig({ mesh, assets, pose }, key) {
+export function socialRig({ mesh, assets, pose, face }, key) {
   const groups = assets?.animationGroups;
   const wait = groups?.find((group) => group.name === 'wait');
   if (!wait) return null;
@@ -37,8 +37,10 @@ export function socialRig({ mesh, assets, pose }, key) {
     // The full rest animation scans the road. Use the neutral opening
     // when looking at a companion, including on camera-only updates.
     const phase = 0.016 * (1 - Math.cos(time * 2));
-    if (pose) pose('wait', phase);
-    else
+    if (pose) {
+      pose('wait', phase);
+      face?.look(time, 0.82);
+    } else
       for (const { target, animation } of wait.targetedAnimations) {
         if (animation.targetProperty === 'rotationQuaternion')
           target.rotationQuaternion.copyFrom(animation.evaluate(phase * wait.to));
@@ -48,7 +50,7 @@ export function socialRig({ mesh, assets, pose }, key) {
   const tracks = Object.entries(clips[key])
     .map(([name, keys]) => [joints.get(name), keys])
     .filter(([node]) => node);
-  function talk(t, weight, nod) {
+  function talk(t, weight, nod, tense = false) {
     for (const [node, keys] of tracks) {
       const f = Math.min(keys.length - 1.001, Math.max(0, t * 6)),
         i = Math.floor(f);
@@ -57,9 +59,11 @@ export function socialRig({ mesh, assets, pose }, key) {
       Q.SlerpToRef(q, sample, weight, q);
     }
     get('Head').rotationQuaternion.multiplyInPlace(Q.RotationAxis(V.Forward(), nod));
-    get('MJaw')?.rotationQuaternion.multiplyInPlace(
-      Q.RotationAxis(V.Forward(), weight * 0.085 * Math.abs(Math.sin(t * 10)))
-    );
+    if (face) face.speak(t, weight, tense);
+    else
+      get('MJaw')?.rotationQuaternion.multiplyInPlace(
+        Q.RotationAxis(V.Forward(), weight * 0.085 * Math.abs(Math.sin(t * 10)))
+      );
   }
   function point(joint, tip, direction, weight) {
     const inv = joint.parent.computeWorldMatrix(true).clone().invert();

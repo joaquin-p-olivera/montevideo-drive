@@ -45,8 +45,15 @@ test('published cast shares one atlas per group and keeps its animated rig throu
       const key = i % 2 ? 'resident' : 'commuter';
       const p = await loadCivilian(scene, key, null, look);
       assert.equal(p.stats().bones, 80);
+      const body = p.assets.meshes.find((m) => m.material === look.materials.body);
+      assert.equal(body.hasVertexAlpha, false, 'contact shadows keep body opaque');
+      const colors = body.getVerticesData('color');
+      assert.ok(colors && colors.length >= body.getTotalVertices() * 3);
+      assert.ok(colors.every((v) => v >= 0.37 && v <= 1) && colors.some((v) => v < 0.8));
+      const original = p.accessories.map((m) => Array.from(m.getIndices()));
       const rig = socialRig(p, p.motionKey);
       assert.ok(rig);
+      checkExpression(p, rig);
       pair.push(rig);
       if (pair.length === 2) {
         const [a, b] = pair;
@@ -81,7 +88,11 @@ test('published cast shares one atlas per group and keeps its animated rig throu
       ]) {
         assert.equal(p.detail(distance), lod);
         assert.equal(p.stats().triangles, entry.triangles[lod]);
-        for (const m of p.accessories) {
+        for (const [j, m] of p.accessories.entries()) {
+          const ids = Array.from(m.getIndices());
+          assert.ok(ids.length > 0 && ids.length % 3 === 0 && ids.every((v) => v < m.getTotalVertices()));
+          if (lod === 0) assert.deepEqual(ids, original[j]);
+          if (lod === 1 && m.metadata?.outfitDetail) assert.ok(ids.length < original[j].length);
           assert.equal(m.isEnabled(), lod < 2);
           assert.ok(m.computeWorldMatrix(true).asArray().every(Number.isFinite));
         }
@@ -118,3 +129,50 @@ test('published cast shares one atlas per group and keeps its animated rig throu
   assert.ok(!rest.bed.isEnabled());
   scene.dispose();
 });
+
+function checkExpression(actor, rig) {
+  const nodes = new Map(actor.assets.transformNodes.map((n) => [n.name, n]));
+  const node = (name) => nodes.get('Bip01 ' + name);
+  const lid = node('LEyeBlinkTop');
+  const foot = node('L Foot');
+  const corner = node('LMouthCorner');
+  const eyebrow = node('RInnerEyebrow');
+  const stride =
+    ((actor.motionKey === 'resident' ? 1.45652 : 1.21404) * actor.entry.height) / actor.entry.bind;
+  const step = () => actor.animate(2, false, true, { travel: stride * 0.25 });
+  actor.pose('walk', 0.25, 'wait', 0, 0);
+  const planted = foot.computeWorldMatrix(true).getTranslation();
+  const shoulder = node('L Clavicle').rotationQuaternion.clone();
+  step();
+  assert.ok(Vector3.Distance(planted, foot.computeWorldMatrix(true).getTranslation()) < 0.0001);
+  assert.ok(!shoulder.equalsWithEpsilon(node('L Clavicle').rotationQuaternion, 0.00001));
+  const head = node('Head').rotationQuaternion.clone();
+  const lidPosition = lid.position.clone();
+  step();
+  assert.ok(head.equalsWithEpsilon(node('Head').rotationQuaternion, 1e-6));
+  actor.animate(2, false, true, { travel: stride * 0.69 });
+  assert.ok(lidPosition.equalsWithEpsilon(lid.position, 1e-6));
+  const open = lid.position.x;
+  let lowest = open;
+  for (let i = 0; i < 30; i++) {
+    rig.listen(i * 0.05);
+    lowest = Math.min(lowest, lid.position.x);
+  }
+  assert.ok(open - lowest > 0.006, 'eyelid closes independently of stride');
+  rig.listen(1.5);
+  const neutral = corner.position.x;
+  const rest = eyebrow.position.x;
+  rig.talk(1.5, 0.9, 0);
+  assert.ok(corner.position.x > neutral);
+  rig.listen(1.5);
+  rig.talk(1.5, 0.9, 0, true);
+  assert.ok(corner.position.x < neutral && eyebrow.position.x < rest);
+  rig.listen(1.5);
+  assert.equal(corner.position.x, neutral);
+  const hair = actor.assets.meshes.find((m) => m.material?.name === 'hair');
+  if (hair) {
+    const normals = hair.getVerticesData('normal');
+    for (let i = 0; i < normals.length; i += 3)
+      assert.ok(Math.abs(Math.hypot(normals[i], normals[i + 1], normals[i + 2]) - 1) < 0.0001);
+  }
+}

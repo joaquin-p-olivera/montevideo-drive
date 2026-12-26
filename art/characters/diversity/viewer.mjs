@@ -13,6 +13,7 @@ import {
   ImportMeshAsync,
 } from '@babylonjs/core';
 import { restingRicardo } from '../../../web/src/babylon/rest.js';
+import { socialRig } from '../../../web/src/babylon/social.js';
 import { catalog } from '../../../web/src/babylon/cast.js';
 import { loadCivilian } from '../../../web/src/babylon/civilian.js';
 const canvas = globalThis.document.querySelector('canvas');
@@ -105,6 +106,47 @@ globalThis.start = async (page, street) => {
     camera.setTarget(new V(cx, 0.94, 0));
     scene.render();
     return canvas.toDataURL('image/jpeg', 0.94).split(',')[1];
+  };
+  globalThis.review = (index, time, angle, distance) => {
+    const a = actors[index];
+    for (const actor of actors) actor.mesh.setEnabled(actor === a);
+    const travel = time * a.entry.speed;
+    const x = street ? travel - 1.35 : 0;
+    a.mesh.position.set(x, 0, 0);
+    a.mesh.rotation.y = 0;
+    a.animate(time, false, true, { travel: travel + index * 0.167 });
+    camera.position.set(x + distance * Math.cos(angle), 1.57, distance * Math.sin(angle));
+    camera.setTarget(new V(x, a.entry.height - 0.358 - 0.12 * (distance - 1.59), 0));
+    scene.render();
+    return canvas.toDataURL('image/jpeg', 0.94).split(',')[1];
+  };
+  const rigs = actors.map((a) => socialRig(a, a.motionKey));
+  globalThis.compare = (index, t, portrait) => {
+    if (canvas.width !== 480) {
+      canvas.width = 480;
+      canvas.height = 576;
+    }
+    const a = actors[index];
+    for (const actor of actors) actor.mesh.setEnabled(actor === a);
+    const travel = t * a.entry.speed;
+    const x = portrait ? 0 : travel - 2.45;
+    a.mesh.position.set(x, 0, 0);
+    a.mesh.rotation.y = 0;
+    if (portrait) {
+      const rig = rigs[index];
+      rig.listen(t);
+      const voice = Math.sin(Math.PI * Math.max(0, Math.min(1, (t - 0.6) / 2.8)));
+      rig.talk(t, voice * 0.86, voice * 0.05 * Math.sin(t * 5));
+      const angle = 0.72 - 0.29 * t;
+      camera.position.set(0.08 + 0.578 * Math.cos(angle), a.entry.height - 0.09, 0.578 * Math.sin(angle));
+      camera.setTarget(new V(0.053, a.entry.height - 0.16, 0));
+    } else {
+      const angle = 0.32 + t * 0.31;
+      camera.position.set(x + 3.62 * Math.cos(angle), 1.3, 3.62 * Math.sin(angle));
+      camera.setTarget(new V(x, 0.93, 0));
+    }
+    scene.render();
+    return canvas.toDataURL('image/jpeg', 0.96).split(',')[1];
   };
   // Fixed wide framing keeps all eight bodies on screen at every forced LOD.
   globalThis.measure = async () => {

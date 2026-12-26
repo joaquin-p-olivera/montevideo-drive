@@ -18,11 +18,13 @@ export function shared(scene, page, path = './assets/') {
   hair.albedoTexture = alpha;
   alpha.hasAlpha = true;
   hair.metallic = 0;
-  hair.roughness = 1;
+  hair.roughness = page.groomed ? 0.79 : 1;
+  if (page.groomed) hair.metallicF0Factor = 0.62;
   hair.backFaceCulling = false;
-  hair.twoSidedLighting = true;
+  // Both sides of each groomed card carry outward-facing normals.
+  hair.twoSidedLighting = !page.groomed;
   hair.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
-  hair.alphaCutOff = 0.38;
+  hair.alphaCutOff = page.groomed ? 0.44 : 0.38;
   return { body, hair };
 }
 export async function packed(url) {
