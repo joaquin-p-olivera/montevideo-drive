@@ -1,0 +1,112 @@
+{
+  "browser": "156.0.8078.79",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "lod0": {
+    "sites": [
+      -10.8,
+      0,
+      10.8
+    ],
+    "triangles": 25030,
+    "kitTriangles": 4048,
+    "draws": 25,
+    "kitDraws": 8,
+    "measuredKit": 8,
+    "materials": 7,
+    "counts": {
+      "sidewalks/plain": 6,
+      "sidewalks/drive": 3,
+      "entrances/bronze": 1,
+      "garages/shutter": 1,
+      "windows/aluminium-1": 2,
+      "wall": 2,
+      "ref/wall": 6,
+      "damp": 1,
+      "paving": 5,
+      "ref/paving": 9,
+      "slab": 2,
+      "entrances/timber": 1,
+      "garages/wood": 1,
+      "windows/wood-1": 2,
+      "rust": 1,
+      "spall": 1,
+      "patch": 2,
+      "entrances/grille": 1,
+      "garages/gate": 1,
+      "windows/iron-1": 2,
+      "fissure": 1
+    }
+  },
+  "lod1": {
+    "sites": [
+      -10.8,
+      0,
+      10.8
+    ],
+    "triangles": 8746,
+    "kitTriangles": 464,
+    "draws": 25,
+    "kitDraws": 8,
+    "measuredKit": 8,
+    "materials": 7,
+    "counts": {
+      "sidewalks/plain": 6,
+      "sidewalks/drive": 3,
+      "entrances/bronze": 1,
+      "garages/shutter": 1,
+      "windows/aluminium-1": 2,
+      "wall": 2,
+      "ref/wall": 6,
+      "damp": 1,
+      "paving": 5,
+      "ref/paving": 9,
+      "slab": 2,
+      "entrances/timber": 1,
+      "garages/wood": 1,
+      "windows/wood-1": 2,
+      "rust": 1,
+      "spall": 1,
+      "patch": 2,
+      "entrances/grille": 1,
+      "garages/gate": 1,
+      "windows/iron-1": 2,
+      "fissure": 1
+    }
+  },
+  "lod2": {
+    "sites": [
+      -10.8,
+      0,
+      10.8
+    ],
+    "triangles": 3126,
+    "kitTriangles": 30,
+    "draws": 25,
+    "kitDraws": 8,
+    "measuredKit": 8,
+    "materials": 7,
+    "counts": {
+      "sidewalks/plain": 6,
+      "sidewalks/drive": 3,
+      "entrances/bronze": 1,
+      "garages/shutter": 1,
+      "windows/aluminium-1": 2,
+      "wall": 2,
+      "ref/wall": 6,
+      "damp": 1,
+      "paving": 5,
+      "ref/paving": 9,
+      "slab": 2,
+      "entrances/timber": 1,
+      "garages/wood": 1,
+      "windows/wood-1": 2,
+      "rust": 1,
+      "spall": 1,
+      "patch": 2,
+      "entrances/grille": 1,
+      "garages/gate": 1,
+      "windows/iron-1": 2,
+      "fissure": 1
+    }
+  }
+}
