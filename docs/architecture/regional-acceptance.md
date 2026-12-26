@@ -1,5 +1,7 @@
 # Automatic fallback acceptance · stage 11.18
 
+See [stage 11.19](regional-assembly.md) for automatic inclusion in derived visual exports and the new all-owner audit scope.
+
 [Territorial recovery](regional-recovery.md) now emits two distinct products.
 The full review directory keeps every proposal and its evidence. Only
 `approved/manifest.json` and the GLBs listed in that manifest are eligible

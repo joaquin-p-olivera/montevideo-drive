@@ -308,6 +308,7 @@ jobs:
         run: |
           node pipeline/territory_tests/validate-recovery.cjs data/integration/recovery
           if [[ -d data/integration/applied ]]; then node pipeline/territory_tests/validate-recovery.cjs data/integration/applied; fi
+          jq -r '"## Expansion assembly", "New sectors \(.added | length), resolved references \(.resolved | length), pending references \(.pending | length).", "Measured fronts \(.sources.measuredFronts), remaining \(.sources.pendingFronts). Complementary source queries cover \(.sources.queriedOwners) sectors."' data/integration/assembly.json >> "$GITHUB_STEP_SUMMARY"
           jq -r '.approvals | "Approved catalog \(.revision) with \(.totals.buildings) fallback buildings, \(.totals.props) prop changes and \(.totals.colors) colors."' data/integration/recovery/recovery.json >> "$GITHUB_STEP_SUMMARY"
           jq -r '"## Recovery previews", (.totals | "Estimated buildings \(.estimated)/\(.rejected). Prop previews \(.propPreviews)/\(.flagged). New colors \(.measured), pending \(.missing). Proposed matches \(.proposed)/\(.overlapping).")' data/integration/recovery/recovery.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4

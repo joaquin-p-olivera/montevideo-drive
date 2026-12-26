@@ -184,10 +184,10 @@ def run(args):
             if args.checkpoint:
                 require(receipt["complete"], "Finish the existing campaign before starting another")
                 seed = resume(seed, args.history, args.certificate, Path(tmp))
-            _, index = seed.validate()
+            world, index = seed.validate()
             request = dict(baseline=seed.revision, neighborhood=args.neighborhood, bounds=args.bounds,
                            count=args.count, batchSize=args.batch_size, photoLimit=args.photo_limit)
-            plan = prepare(request, index, data, districts, catalog, args.survey)
+            plan = prepare(request, index, data, districts, catalog, args.survey, world=world)
         atomic(root/"plan.json", plan)
         logging.info("Selected %d sectors across %d batches", len(plan["selected"]), len(plan["groups"]))
         if not args.plan_only:

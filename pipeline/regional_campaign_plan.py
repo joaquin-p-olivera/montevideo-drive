@@ -40,12 +40,21 @@ def windows(plan, targets):
         yield [min(xs), min(ys), max(xs)+1, max(ys)+1]
 
 
-def batches(rows, baseline, count, limit):
+def owner_priorities(world, rows):
+    """Count distinct referenced buildings that eligible owners could supply."""
+    wanted = defaultdict(set)
+    for tile in world["tiles"]:
+        for ref in tile["missingBuildingReferences"]:
+            wanted[ref["owner"]].add(ref["id"])
+    return {cell: len(wanted[row["id"]]) for cell, row in rows.items() if row["id"] in wanted}
+
+
+def batches(rows, baseline, count, limit, *, preferred=None):
     """Preserve the connected order and never split a reconstruction rectangle."""
     require(2 <= limit <= 12 and 2 <= count <= 256, "Choose 2–256 sectors and a batch size of 2–12")
     require(limit != 2 or count % 2 == 0, "An odd total requires a batch size of at least three")
     groups = []
-    for rectangle in growth.choose(rows, baseline, count, max_block=limit):
+    for rectangle in growth.choose(rows, baseline, count, max_block=limit, preferred=preferred):
         if not groups or sum(map(len, groups[-1])) + len(rectangle) > limit:
             groups.append([])
         groups[-1].append(rectangle)
@@ -73,17 +82,21 @@ def prospects(request, index, data, districts, catalog, saved):
     return plan, surveys, certified, rows
 
 
-def prepare(request, index, data, districts, catalog, saved):
+def prepare(request, index, data, districts, catalog, saved, *, world=None):
     require(request["baseline"] == index["worldRevision"], "Wrong initial revision")
     plan, surveys, certified, rows = prospects(request, index, data, districts, catalog, saved)
-    groups = batches(rows, certified, request["count"], request["batchSize"])
+    if world is not None:
+        require(world["revision"] == request["baseline"], "Wrong neighbor baseline")
+    priorities = owner_priorities(world, rows) if world is not None else {}
+    groups = batches(rows, certified, request["count"], request["batchSize"], preferred=priorities)
     selected = [rows[tuple(cell)] for group in groups for block in group for cell in block]
     expansion.check_catalog(data, catalog, selected)
     return seal(dict(kind="regional-campaign-plan", schemaVersion=1, request=request,
                      territoryRevision=plan["revision"], neighborhoodRevision=districts.revision,
                      boundaryRevision=data["revision"], indexRevision=index["revision"],
                      surveyDigests=[digest(encoded(s)) for s in surveys], eligible=len(rows),
-                     groups=groups, selected=selected))
+                     groups=groups, selected=selected,
+                     neighborDemand={rows[c]["id"]: n for c, n in priorities.items()}))
 
 
 def next_build(plan, number, world, catalog):

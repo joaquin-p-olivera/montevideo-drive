@@ -1,9 +1,10 @@
 """Attach approved owner layers to the visual export of a restored expansion."""
 from collections import Counter, defaultdict
+import math
 
 from regional_campaign import atomic, seal
 from regional_props_mesh import write_preview
-from regional_recovery_acceptance import verify as verify_catalog
+from regional_recovery_acceptance import color_gate, verify as verify_catalog
 from regional_seams import primitives
 from regional_world import digest, glb_json, read, require
 
@@ -37,6 +38,7 @@ def resolve(tiles, catalog):
         for ref in tile["missingBuildingReferences"]:
             bid, owner = ref["id"], ref["owner"]
             record = dict(tile=sid, id=bid, owner=owner)
+            require(bid not in base, "Stale missing reference")
             if bid in approved:
                 require(approved[bid] == owner and owner != sid, "Conflicting fallback reference")
                 dependencies[sid][owner].add(bid)
@@ -74,7 +76,7 @@ def attach(root, world, certificate, report, pe, props):
     catalog = verify_catalog(catalog_dir, report["approvals"]["revision"], certificate, world["revision"])
     tiles = {t["id"]: t for t in world["tiles"]}
     owners = {r["id"]: r for r in catalog["tiles"]}
-    require(len(owners) == len(catalog["tiles"]) and {t["id"] for t in pe} == tiles.keys(),
+    require(len(owners) == len(catalog["tiles"]) and len(pe) == len(tiles) and {t["id"] for t in pe} == tiles.keys(),
             "Invalid visual scope")
     deps, resolved, pending = resolve(tiles, catalog)
     totals = Counter(buildings=0, props=0, colors=0)
@@ -103,34 +105,69 @@ def attach(root, world, certificate, report, pe, props):
                 dependencyLinks=sum(len(d["ids"]) for group in deps.values() for d in group))
 
 
-def review_sources(root, index_folder, index, added):
-    """A catalog hit is a lead for inspection, never an automatic color or license."""
-    from regional_completion_sources import scan
-    from regional_recovery_photos import inventory
+def frontages(walls, observations, reasons):
+    """Bind each segment to its actual building. Never infer a facade from a catalog hit."""
+    result = []
+    for wid, wall in sorted(walls.items()):
+        (x, y), (u, v) = wall["endpoints"]
+        row = dict(wallId=wid, buildingId=wall["building"], endpoints=wall["endpoints"],
+                   alongGridBearingDeg=round(math.degrees(math.atan2(u-x, v-y)) % 360, 2))
+        if wall["appearance"]:
+            photo = observations.get(wid)
+            require(photo, "Missing indexed observation")
+            hold = color_gate(dict(wall, wallId=wid), photo)
+            row.update(mapillary=photo["sources"], colorReview=hold, confidence=photo["confidence"])
+        else:
+            row["missing"] = reasons.get(wid, "no-measurement")
+        result.append(row)
+    return result
 
-    inventory_by_tile = inventory(index_folder, added)
-    queue = [dict(id=sid, walls=sorted(wid for wid, w in walls.items() if not w["appearance"]))
-             for sid, walls in sorted(inventory_by_tile.items()) if any(not w["appearance"] for w in walls.values())]
-    gaps = seal(dict(kind="regional-source-queue", schemaVersion=1, index=index["revision"],
-                     worldRevision=index["worldRevision"], reviewOnly=True, sectors=queue))
+
+def review_sources(root, walls, index, added, observations):
+    """Search providers once per missing owner, not once per wall."""
+    from regional_completion_sources import scan
+
+    require(index["observationRevision"] == observations["revision"], "Different frontage evidence")
+    photos = {r["wallId"]: r for r in observations["walls"]}
+    reports = {r["tile"]: r for r in observations["tiles"]}
+    queue, sectors = [], []
+    for sid in sorted(added):
+        reasons = reports.get(sid, {}).get("recoveryViews", {}).get("pending", {})
+        rows = frontages(walls[sid], photos, reasons)
+        sectors.append(dict(id=sid, geometry=f"simulation/{sid}.json", fronts=rows))
+        pending = [r["wallId"] for r in rows if "missing" in r]
+        if pending:
+            queue.append(dict(id=sid, walls=pending))
+    common = dict(schemaVersion=1, index=index["revision"], worldRevision=index["worldRevision"], reviewOnly=True)
+    gaps = seal(dict(common, kind="regional-source-queue", sectors=queue))
     folder = root/"sources"
+    atomic(folder/"frontages.json", seal(dict(common, kind="regional-frontage-review", sectors=sectors)))
     atomic(folder/"gaps.json", gaps)
-    scan(gaps, [r["id"] for r in queue], folder, 12)
+    ids = [r["id"] for r in queue]
+    results = scan(gaps, ids, folder, 12)
+    if any(row[p]["status"] == "unavailable" for row in results.values() for p in ("commons", "panoramax")):
+        # scan reuses successful or capped responses from the same sealed queue.
+        scan(gaps, ids, folder, 12)
     return dict(pendingFronts=sum(len(r["walls"]) for r in queue), queriedOwners=len(queue),
+                measuredFronts=sum("mapillary" in f for s in sectors for f in s["fronts"]),
+                passingColorGate=sum(f.get("colorReview", "missing") is None for s in sectors for f in s["fronts"]),
                 providers=read(folder/"summary.json")["providers"])
 
 
-def deliver(root, world, certificate, report, props, added, index_folder, index, receipt):
+def deliver(root, world, certificate, report, props, added, walls, index, receipt, plan, observations):
     pe_path = root/"pe.json"
     visual = read(pe_path)
     visual.pop("revision")
     audit = attach(root, world, certificate, report, visual["tiles"], props)
     visual["approvedRevision"] = audit["approvedRevision"]
     atomic(pe_path, seal(visual))
-    sources = review_sources(root, index_folder, index, added)
-    added_rows = [t for t in report["sectors"] if t["id"] in added]
-    audit.update(added=sorted(added), newRejected=sum(len(t["rejected"]) for t in added_rows),
-                 batches=len(receipt["history"]), sources=sources,
+    sources = review_sources(root, walls, index, added, observations)
+    rejected = [(t["id"], b) for t in report["sectors"] for b in t["rejected"]]
+    missing = [dict(tile=sid, id=b["id"], needed=b["support"]["missingTiles"])
+               for sid, b in rejected if b["support"].get("missingTiles")]
+    audit.update(added=sorted(added), newRejected=sum(sid in added for sid, _ in rejected),
+                 newPendingLinks=sum(r["tile"] in added for r in audit["pending"]), missingSupport=missing,
+                 batches=len(receipt["history"]), replans=len(plan.get("repairs", [])), sources=sources,
                  outsideOwners=sorted({r["owner"] for r in audit["pending"] if r["reason"] == "owner-outside-world"}))
     atomic(root/"assembly.json", seal(dict(kind="regional-expansion-assembly", schemaVersion=1,
                                           worldRevision=world["revision"], certificate=certificate,
