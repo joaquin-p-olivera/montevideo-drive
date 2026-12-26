@@ -1,3 +1,4 @@
+import { shopPoint } from './solano-store.js';
 import { CityMaterial } from './city-material.js';
 import { MirrorTexture, Plane, Vector3 } from '@babylonjs/core';
 import { clipRoadMirror } from './rain.js';
@@ -75,6 +76,17 @@ export function throughGlass(box, cuts) {
   return cuts.every((cut) => box.vectorsWorld.some((p) => cut.signedDistanceTo(p) >= 0));
 }
 
+export function storePanel(anchor, floor) {
+  const [x, y] = shopPoint(anchor, 0, -0.175);
+  const center = new Vector3(x + 116, floor + 1.45 - 15, 188 - y);
+  return {
+    center,
+    width: 4.98,
+    height: 2.65,
+    plane: Plane.FromPositionAndNormal(center, new Vector3(anchor.dy, 0, anchor.dx)),
+  };
+}
+
 export function shopMirror(scene, pilot, mat, enabled) {
   if (!mat || !pilot.shopOpenings) return;
   const panels = panes(pilot.shopOpenings);
@@ -83,14 +95,7 @@ export function shopMirror(scene, pilot, mat, enabled) {
   if (store) {
     // Both panes use the same pass. Include the recessed door in the
     // culling aperture, but rank the entire frontage as one candidate.
-    const { x, y, dx, dy } = pilot.storefront.anchor;
-    const center = new Vector3(x + 116 + dy * 0.175, store.floor + 1.45 - 15, 188 - y - dx * 0.175);
-    display = {
-      center,
-      width: 4.98,
-      height: 2.65,
-      plane: Plane.FromPositionAndNormal(center, new Vector3(dy, 0, dx)),
-    };
+    display = storePanel(pilot.storefront.anchor, store.floor);
     panels.push(display);
   }
   const size = pilot.riveraTrial ? { width: 960, height: 540 } : { width: 512, height: 288 };
