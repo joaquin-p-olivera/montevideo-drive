@@ -51,19 +51,42 @@ def deferred(folder, plan, receipt, world):
     return assess(source, plan, number, receipt["worldRevision"], world)
 
 
+def failed_packages(spec, result, pending):
+    """Defer an unbuilt fresh rectangle. Never substitute frozen packages or failed source staging."""
+    batches = {b["id"]: b for b in spec["batches"]}
+    require(not result.get("sourceErrors") and not result.get("blockedSingletons")
+            and len(result["batches"]) == len(batches) and {r["id"] for r in result["batches"]} == batches.keys(),
+            "Incomplete build failure")
+    excluded = set()
+    for row in result["batches"]:
+        if row["state"] in {"reused", "built"}:
+            continue
+        batch = batches[row["id"]]
+        cells = {tile_id(*c) for c in batch["indices"]}
+        require(row["state"] == "failed" and row.get("currentStage") in {"urban", "props", "world"}
+                and row.get("fingerprint") == batch["fingerprint"] and not batch["params"].get("seedRevision")
+                and cells <= pending, "Unexpected package failure")
+        excluded.update(cells)
+    require(excluded, "No fresh package failed")
+    return excluded
+
+
 def assess(source, plan, number, revision, world):
     spec = builder.validate_plan(read(source/"build.json"))
     result = read(source/"result.json")
-    audit = read(source/"cross-batch-audit.json")
     frozen = {t["id"] for t in world["tiles"]}
     pending = set(planner.members(plan["groups"][number]))
     require(spec["seedCombinedRevision"] == revision == world["revision"]
             and spec["requireFrozenSeed"] and spec["newTiles"] == len(pending)
             and {tile_id(*c) for c in spec["targetIndices"]} == frozen | pending
-            and result["planRevision"] == spec["revision"] and result["passed"] is False
-            and result.get("compositionError", "").startswith("Cross-batch seam/ownership conflict"),
+            and result["planRevision"] == spec["revision"] and result["passed"] is False,
             "Failure does not match the next expansion")
     automatic = bool(plan["request"].get("targetTotal"))
+    if automatic and not result.get("compositionError"):
+        return failed_packages(spec, result, pending), digest(encoded(result)), spec["revision"]
+    require(result.get("compositionError", "").startswith("Cross-batch seam/ownership conflict"),
+            "Not a seam failure")
+    audit = read(source/"cross-batch-audit.json")
     return conflicted(audit, frozen, pending, automatic=automatic), digest(encoded(audit)), spec["revision"]
 
 

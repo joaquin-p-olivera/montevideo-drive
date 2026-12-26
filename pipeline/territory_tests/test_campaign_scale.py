@@ -110,3 +110,50 @@ class Resumption(unittest.TestCase):
         receipt["history"][1] = batch("bc", 398)
         with self.assertRaisesRegex(ValueError, "history"):
             progress(plan, receipt)
+
+
+class OwnerRepair(unittest.TestCase):
+    def test_only_pending_conflict_owners_can_be_replaced(self):
+        from regional_campaign_repair import conflicted
+        from regional_compose import locate_conflicts
+
+        errors = [dict(type="cross-batch-prop-building", ids=["p", "b"]),
+                  dict(type="cross-batch-reference-disagreement", tile="old",
+                       missing=[["b", "new"]], unexpected=[["other", "new"]])]
+        audit = dict(kind="cross-batch-validation", schemaVersion=1, passed=False,
+                     edges=[], corners=[], ownership=dict(passed=False, errors=errors))
+        with self.assertRaisesRegex(ValueError, "trace"):
+            conflicted(audit, {"old"}, {"new"}, automatic=True)
+        locate_conflicts(errors, {"new": dict(ownedBuildings=[dict(id="b", owner="new")])},
+                         {"old": dict(instances=[dict(id="p", owner="old")])})
+        self.assertEqual(conflicted(audit, {"old"}, {"new"}, automatic=True), {"new"})
+        self.assertEqual(conflicted(audit, set(), {"new", "old"}, automatic=True), {"new", "old"})
+        for frozen, pending in [({"old", "new"}, set()), ({"old"}, {"wrong"})]:
+            with self.assertRaises(ValueError):
+                conflicted(audit, frozen, pending, automatic=True)
+        with self.assertRaisesRegex(ValueError, "Unsupported"):
+            conflicted(audit, {"old"}, {"new"})
+
+    def test_replan_preserves_prefix_and_never_reuses_disputed_sectors(self):
+        from unittest.mock import patch
+        import regional_campaign_repair as repair
+
+        rows = {(i, j): dict(id=f"x{i}_y{j}", index=[i, j], sourceSheets=["a"])
+                for i in range(6) for j in range(2)}
+        prefix = [[[0, 0], [0, 1]]]
+        block = [[[1, 0], [1, 1], [2, 0], [2, 1]]]
+        plan = seal(dict(request=dict(targetTotal=400, count=6, batchSize=4), groups=[prefix, block],
+                         selected=[r for (i, j), r in rows.items() if i < 3], surveys=[], surveyDigests=[],
+                         priorityScores={r["id"]: 1 for r in rows.values()}))
+        prospective = (dict(revision="territory"), [], {(0, 0), (0, 1)},
+                       {c: r for c, r in rows.items() if c[0] > 0})
+        with patch.object(repair.planner, "prospects", return_value=prospective), \
+                patch.object(repair.planner.expansion, "check_catalog"):
+            output = repair.replace(plan, [{}], "certificate", {}, {}, {}, {}, None,
+                                    {"x2_y1"}, "audit", "build")
+            self.assertEqual(output["groups"][0], prefix)
+            self.assertEqual(len(output["selected"]), 6)
+            self.assertNotIn("x2_y1", {r["id"] for r in output["selected"]})
+            with self.assertRaisesRegex(ValueError, "Damaged"):
+                repair.replace(dict(plan, surveys=[{}]), [{}], "certificate", {}, {}, {}, {}, None,
+                               {"x2_y1"}, "audit", "build")
