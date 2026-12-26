@@ -1,3 +1,4 @@
+import { honk, reactionFrame } from '../../src/babylon/pedestrian-reactions.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
@@ -242,4 +243,53 @@ test('hero, street and distant vehicles keep independent slots and share rolling
   assert.deepEqual(place([12, 12, 51]), [1, 1, 1]);
   assert.deepEqual(place([14, 8, 46]), [2, 0, 1]);
   assert.equal(fleet.wheels.count, 12);
+});
+
+test('Buceo samples automatic density on reset and preserves explicit counts', async (t) => {
+  const { actors } = await district(t, true);
+  const player = { x: -113.4, y: 187.66, z: 15, heading: 0.559, speed: 0 };
+  function check(options, cars, people) {
+    actors.update(0, player, 2, options);
+    assert.equal(actors.stats().cars, cars);
+    assert.equal(actors.stats().people, people);
+    for (const car of actors.traffic.cars) {
+      assert.equal(car.fleet.drivers[car.slot], car);
+      assert.ok(actors.vehicles.includes(car.body));
+    }
+  }
+  check({ hour: 12 }, 100, 200);
+  check({ hour: 2 }, 100, 200);
+  actors.reset();
+  check({ hour: 2 }, 45, 50);
+  actors.reset();
+  check({ hour: 2, cars: 100, people: 200 }, 100, 200);
+  actors.reset();
+  check({ hour: 18 }, 100, 200);
+});
+
+test('Buceo traffic drives visible reactions without displacing walkers or cars', async (t) => {
+  const { actors } = await district(t, true);
+  const player = { x: -113.4, y: 187.66, z: 15, heading: 0.559, speed: 0 };
+  function observe(time, eye = player) {
+    actors.update(time, player, 2, undefined, eye);
+    return reactionFrame(actors.traffic);
+  }
+  function walk(sound) {
+    actors.reset();
+    observe(0);
+    if (sound) honk(actors.traffic);
+    for (let i = 0; i < 10; i++) observe(1 / 30);
+    const p = reactionFrame(actors.traffic).find((p) => p.id === 0);
+    assert.equal(p.reason === 'horn', sound);
+    if (sound) assert.ok(p.startle > 0.5);
+    return [p.x, p.y, p.travel, ...actors.traffic.cars.map((c) => [c.body.x, c.body.y, c.v])];
+  }
+  assert.deepEqual(walk(true), walk(false));
+  actors.reset();
+  let reacted = false;
+  for (let i = 0; i < 180; i++) {
+    const frame = observe(1 / 30, { x: -105.4, y: 209.95, z: 16.1 });
+    if (frame.some((p) => p.actor === 'traffic' && p.startle > 0.1)) reacted = true;
+  }
+  assert.ok(reacted, 'a moving NPC causes a reflex near the intersection');
 });

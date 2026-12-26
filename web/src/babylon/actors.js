@@ -1,3 +1,6 @@
+import { articulate, updateReactions, resetReactions } from './pedestrian-reactions.mjs';
+import { trafficLamps } from './traffic-lamps.js';
+import { urbanDensity } from '../urban-density.mjs';
 import { streetBodies, cargoHardware, streetContact, demister, cabin } from './street-fleet.js';
 import { districtCast } from './district-cast.js';
 import { FleetFinish } from './fleet-finish.js';
@@ -73,22 +76,30 @@ function population(props, models, signals, ground, arrays, integral, shape) {
     }
     return [...result, pts.at(-1)];
   });
-  const people = new Pedestrians(detailed, Math.max(...walkers), traffic);
+  const people = new Pedestrians(
+    detailed,
+    Math.max(...walkers),
+    traffic,
+    integral ? props.lights : [],
+    arrays
+  );
   // Advance the complete crowd, but only solve articulated poses within a
   // top-down window around the driver, including a margin for reflections.
   const camera = { position: new Vector3() };
   let altitude;
   // Same 140 m square and depth interval as the former top-down camera.
   // Test the walker sphere against all six planes without a scene camera.
+  const halfWidth = 70;
   const inWindow = (p, radius) =>
-    Math.abs(p.x - camera.position.x) <= 70 + radius &&
-    Math.abs(p.z - camera.position.z) <= 70 + radius &&
+    Math.abs(p.x - camera.position.x) <= halfWidth + radius &&
+    Math.abs(p.z - camera.position.z) <= halfWidth + radius &&
     p.y >= altitude - 160 - radius &&
     p.y <= altitude - 0.1 + radius;
+  inWindow.halfWidth = halfWidth;
   if (integral) {
     for (const p of people.people) {
       const len = p.path.lengths.at(-1);
-      if (len > 30) p.s = Math.max(14, Math.min(len - 14, p.s));
+      if (!p.path.dir && len > 30) p.s = Math.max(14, Math.min(len - 14, p.s));
     }
   }
   // Use the recorded sidewalk from the TaTa corner towards Espinosa.
@@ -106,6 +117,7 @@ function population(props, models, signals, ground, arrays, integral, shape) {
   while (initial < 46 && signals.stateAt(-97.92, 201.6, [0.85, 0.53], initial) !== 'green') initial++;
   let time, active;
   function reset() {
+    resetReactions(traffic);
     active = -1;
     time = initial;
     vehicles.length = 0;
@@ -134,10 +146,17 @@ function population(props, models, signals, ground, arrays, integral, shape) {
       reset();
       active = level;
       const pool = integral ? cars : cars.slice(0, density[level]);
-      traffic.cars = pool
-        .filter((c) => !vehicleContact(state.x, state.y, state.heading, c.body, player.vehicleShape))
-        .slice(0, population?.cars ?? density[level]);
-      people.people = crowd.slice(0, population?.people ?? walkers[level]);
+      const available = pool.filter(
+        (c) => !vehicleContact(state.x, state.y, state.heading, c.body, player.vehicleShape)
+      );
+      const selected = urbanDensity(
+        available,
+        crowd,
+        { cars: density[level], people: walkers[level] },
+        population
+      );
+      traffic.cars = selected.cars;
+      people.people = selected.people;
       vehicles.push(...traffic.cars.map((c) => c.body));
       if (parked) vehicles.push(...parked.bodies);
     }
@@ -494,6 +513,15 @@ export async function createActors(
   });
   for (const part of people.meshes.slice(1))
     uploads.push(draw('person', geometry([[part.geometry]]), part, part.instanceColor, 105));
+  if (integral) {
+    const { stream, update } = trafficLamps(traffic.cars.length);
+    for (const car of traffic.cars) car.lampPose = new Float32Array(16);
+    const upload = draw('lamp', VertexData.CreateBox({ size: 1 }), stream, stream.instanceColor, 48);
+    uploads.push((observer) => {
+      update(traffic.cars, observer);
+      upload(observer);
+    });
+  }
   for (const lamp of signals.lamps)
     uploads.push(draw('lamp', geometry([[lamp.geometry]]), lamp, lamp.instanceColor, 190));
 
@@ -505,7 +533,9 @@ export async function createActors(
     reset: sim.reset,
     update(dt, player, level = 1, population, observer = player, walker) {
       sim.update(dt, player, level, population, observer, walker);
+      const reactions = updateReactions(people, observer, sim.clock, player.braking);
       cast?.update(people, observer, sim.clock, level);
+      articulate(people, reactions, cast?.replaced);
       visibleParked = sim.parked?.select(observer) ?? 0;
       near = far = 0;
       for (const upload of uploads) upload(observer);

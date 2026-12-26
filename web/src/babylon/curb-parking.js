@@ -31,6 +31,23 @@ export function fitsPassage(body, right, roadAt) {
   return true;
 }
 
+// Project nearby parked bodies onto the candidate's axes. Two parallel rows
+// can each leave enough asphalt on their own yet jointly block the lane.
+function pinchesPassage(body, other) {
+  const x = other.x - body.x,
+    y = other.y - body.y;
+  const reach = body.radius + other.radius + clearWidth;
+  if (x * x + y * y > reach * reach) return false;
+  const c = Math.cos(body.heading),
+    s = Math.sin(body.heading);
+  const dot = Math.abs(Math.cos(body.heading - other.heading));
+  const cross = Math.abs(Math.sin(body.heading - other.heading));
+  const along = Math.abs(x * c + y * s);
+  if (along >= body.half + dot * other.half + cross * other.width) return false;
+  const gap = Math.abs(y * c - x * s) - body.width - dot * other.width - cross * other.half;
+  return gap < clearWidth;
+}
+
 // Project against the complete survey. Traffic can omit dead ends and
 // segments without signed directions, but they still own their curb space.
 export function curbPolicy(network) {
@@ -90,10 +107,11 @@ export function curbPolicy(network) {
     }
     if (!best) return true;
     if (best.banned) return false;
-    if (!best.single) return true;
+    if (accepted.some((car) => pinchesPassage(body, car))) return false;
     const { x, y, dx, dy, sign, directed } = best;
     const side = sign * ((body.x - x) * dy - (body.y - y) * dx);
     const dot = sign * (dx * Math.cos(body.heading) + dy * Math.sin(body.heading));
+    if (!best.single) return !roadAt || fitsPassage(body, Math.sign(side * dot) || 1, roadAt);
     if (side <= body.width || Math.abs(dot) < 0.93 || (directed && dot < 0)) return false;
     if (accepted.some((car) => (body.x - car.x) ** 2 + (body.y - car.y) ** 2 < 9 ** 2)) return false;
     return fitsPassage(body, Math.sign(dot), roadAt);

@@ -1,0 +1,362 @@
+[
+  {
+    "key": "f01",
+    "name": "Flor",
+    "height": 1.64,
+    "bind": 1.738771,
+    "styles": [
+      {
+        "name": "Rosa",
+        "model": "../population/f01.glb",
+        "triangles": 8732,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 2680168
+      },
+      {
+        "name": "Petróleo",
+        "model": "../population/f01.glb",
+        "triangles": 8732,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 2680168,
+        "texture": "f01-1.jpg",
+        "extra": 540816
+      },
+      {
+        "name": "Lino",
+        "model": "../population/f01.glb",
+        "triangles": 8732,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 2680168,
+        "texture": "f01-2.jpg",
+        "extra": 621552
+      },
+      {
+        "name": "Bordó",
+        "model": "../population/f01.glb",
+        "triangles": 8732,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 2680168,
+        "texture": "f01-3.jpg",
+        "extra": 443744
+      }
+    ]
+  },
+  {
+    "key": "m04",
+    "name": "Martín",
+    "height": 1.84,
+    "bind": 1.867871,
+    "styles": [
+      {
+        "name": "Carbón",
+        "model": "../population/m04.glb",
+        "triangles": 8684,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 2647112
+      },
+      {
+        "name": "Roble",
+        "model": "../population/m04.glb",
+        "triangles": 8684,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 2647112,
+        "texture": "m04-1.jpg",
+        "extra": 756345
+      },
+      {
+        "name": "Puerto",
+        "model": "../population/m04.glb",
+        "triangles": 8684,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 2647112,
+        "texture": "m04-2.jpg",
+        "extra": 706873
+      },
+      {
+        "name": "Musgo",
+        "model": "../population/m04.glb",
+        "triangles": 8684,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 2647112,
+        "texture": "m04-3.jpg",
+        "extra": 620582
+      }
+    ]
+  },
+  {
+    "key": "f15",
+    "name": "Elena",
+    "height": 1.58,
+    "bind": 1.738614,
+    "styles": [
+      {
+        "name": "Índigo",
+        "model": "../population/f15.glb",
+        "triangles": 9832,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 2534504
+      },
+      {
+        "name": "Oliva",
+        "model": "../population/f15.glb",
+        "triangles": 9832,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 2534504,
+        "texture": "f15-1.jpg",
+        "extra": 418387
+      },
+      {
+        "name": "Vino",
+        "model": "../population/f15.glb",
+        "triangles": 9832,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 2534504,
+        "texture": "f15-2.jpg",
+        "extra": 488843
+      },
+      {
+        "name": "Tiza",
+        "model": "../population/f15.glb",
+        "triangles": 9832,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 2534504,
+        "texture": "f15-3.jpg",
+        "extra": 498633
+      }
+    ]
+  },
+  {
+    "key": "m07",
+    "name": "Diego",
+    "height": 1.76,
+    "bind": 1.80959,
+    "styles": [
+      {
+        "name": "Bahía",
+        "model": "../v2/jacket.glb",
+        "triangles": 7352,
+        "maps": 3,
+        "materials": 1,
+        "bytes": 1306472
+      },
+      {
+        "name": "Bufanda",
+        "model": "../v2/scarf.glb",
+        "triangles": 7588,
+        "maps": 3,
+        "materials": 1,
+        "bytes": 1360280
+      },
+      {
+        "name": "Tabaco",
+        "model": "../v2/jacket.glb",
+        "triangles": 7352,
+        "maps": 3,
+        "materials": 1,
+        "bytes": 1306472,
+        "texture": "m07-2.jpg",
+        "extra": 546192
+      },
+      {
+        "name": "Grafito",
+        "model": "../v2/jacket.glb",
+        "triangles": 7352,
+        "maps": 3,
+        "materials": 1,
+        "bytes": 1306472,
+        "texture": "m07-3.jpg",
+        "extra": 492901
+      }
+    ]
+  },
+  {
+    "key": "f08",
+    "name": "Lucía",
+    "height": 1.71,
+    "bind": 1.734535,
+    "styles": [
+      {
+        "name": "Ceniza",
+        "model": "../population/f08.glb",
+        "triangles": 8276,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 2712096
+      },
+      {
+        "name": "Cobre",
+        "model": "../population/f08.glb",
+        "triangles": 8276,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 2712096,
+        "texture": "f08-1.jpg",
+        "extra": 543544
+      },
+      {
+        "name": "Celeste",
+        "model": "../population/f08.glb",
+        "triangles": 8276,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 2712096,
+        "texture": "f08-2.jpg",
+        "extra": 537893
+      },
+      {
+        "name": "Ciruela",
+        "model": "../population/f08.glb",
+        "triangles": 8276,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 2712096,
+        "texture": "f08-3.jpg",
+        "extra": 502136
+      }
+    ]
+  },
+  {
+    "key": "m14",
+    "name": "Raúl",
+    "height": 1.69,
+    "bind": 1.795185,
+    "styles": [
+      {
+        "name": "Piedra",
+        "model": "../population/m14.glb",
+        "triangles": 6842,
+        "maps": 6,
+        "materials": 2,
+        "bytes": 2167536
+      },
+      {
+        "name": "Marino",
+        "model": "../population/m14.glb",
+        "triangles": 6842,
+        "maps": 6,
+        "materials": 2,
+        "bytes": 2167536,
+        "texture": "m14-1.jpg",
+        "extra": 411649
+      },
+      {
+        "name": "Teja",
+        "model": "../population/m14.glb",
+        "triangles": 6842,
+        "maps": 6,
+        "materials": 2,
+        "bytes": 2167536,
+        "texture": "m14-2.jpg",
+        "extra": 460573
+      },
+      {
+        "name": "Pino",
+        "model": "../population/m14.glb",
+        "triangles": 6842,
+        "maps": 6,
+        "materials": 2,
+        "bytes": 2167536,
+        "texture": "m14-3.jpg",
+        "extra": 444459
+      }
+    ]
+  },
+  {
+    "key": "f09",
+    "name": "Inés",
+    "height": 1.735,
+    "bind": 1.735047,
+    "styles": [
+      {
+        "name": "Cuadros",
+        "model": "../resident/plaid.glb",
+        "triangles": 9032,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 3014708
+      },
+      {
+        "name": "Puerto",
+        "model": "../resident/harbor.glb",
+        "triangles": 9416,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 3019084
+      },
+      {
+        "name": "Arena",
+        "model": "../resident/sand.glb",
+        "triangles": 9544,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 3091104
+      },
+      {
+        "name": "Marinera",
+        "model": "../resident/sailor.glb",
+        "triangles": 9032,
+        "maps": 7,
+        "materials": 3,
+        "bytes": 3017344
+      }
+    ]
+  },
+  {
+    "key": "m17",
+    "name": "Andrés",
+    "height": 1.88,
+    "bind": 1.811852,
+    "styles": [
+      {
+        "name": "Azul",
+        "model": "../population/m17.glb",
+        "triangles": 7084,
+        "maps": 6,
+        "materials": 2,
+        "bytes": 2452588
+      },
+      {
+        "name": "Rojo",
+        "model": "../population/m17.glb",
+        "triangles": 7084,
+        "maps": 6,
+        "materials": 2,
+        "bytes": 2452588,
+        "texture": "m17-1.jpg",
+        "extra": 602758
+      },
+      {
+        "name": "Verde",
+        "model": "../population/m17.glb",
+        "triangles": 7084,
+        "maps": 6,
+        "materials": 2,
+        "bytes": 2452588,
+        "texture": "m17-2.jpg",
+        "extra": 589930
+      },
+      {
+        "name": "Ocre",
+        "model": "../population/m17.glb",
+        "triangles": 7084,
+        "maps": 6,
+        "materials": 2,
+        "bytes": 2452588,
+        "texture": "m17-3.jpg",
+        "extra": 612192
+      }
+    ]
+  }
+]

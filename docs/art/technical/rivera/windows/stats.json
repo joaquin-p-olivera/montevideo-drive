@@ -1,0 +1,1104 @@
+{
+  "browser": "156.0.8078.79",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "aluminium-0": {
+    "layout": "detail",
+    "distance": 3,
+    "lod": 0,
+    "angle": 0,
+    "family": "aluminium",
+    "state": 0,
+    "windows": 1,
+    "states": null,
+    "groups": {
+      "aluminium-0-0.glb": 1
+    },
+    "materials": 2,
+    "triangles": 548,
+    "draws": 2
+  },
+  "aluminium-45": {
+    "layout": "detail",
+    "distance": 3,
+    "lod": 0,
+    "angle": 45,
+    "family": "aluminium",
+    "state": 0,
+    "windows": 1,
+    "states": null,
+    "groups": {
+      "aluminium-0-0.glb": 1
+    },
+    "materials": 2,
+    "triangles": 548,
+    "draws": 2
+  },
+  "wood-0": {
+    "layout": "detail",
+    "distance": 3,
+    "lod": 0,
+    "angle": 0,
+    "family": "wood",
+    "state": 1,
+    "windows": 1,
+    "states": null,
+    "groups": {
+      "wood-1-0.glb": 1
+    },
+    "materials": 2,
+    "triangles": 614,
+    "draws": 2
+  },
+  "wood-45": {
+    "layout": "detail",
+    "distance": 3,
+    "lod": 0,
+    "angle": 45,
+    "family": "wood",
+    "state": 1,
+    "windows": 1,
+    "states": null,
+    "groups": {
+      "wood-1-0.glb": 1
+    },
+    "materials": 2,
+    "triangles": 614,
+    "draws": 2
+  },
+  "iron-0": {
+    "layout": "detail",
+    "distance": 3,
+    "lod": 0,
+    "angle": 0,
+    "family": "iron",
+    "state": 0,
+    "windows": 1,
+    "states": null,
+    "groups": {
+      "iron-0-0.glb": 1
+    },
+    "materials": 2,
+    "triangles": 596,
+    "draws": 2
+  },
+  "iron-45": {
+    "layout": "detail",
+    "distance": 3,
+    "lod": 0,
+    "angle": 45,
+    "family": "iron",
+    "state": 0,
+    "windows": 1,
+    "states": null,
+    "groups": {
+      "iron-0-0.glb": 1
+    },
+    "materials": 2,
+    "triangles": 596,
+    "draws": 2
+  },
+  "gallery-0": {
+    "layout": "gallery",
+    "distance": 11,
+    "lod": 0,
+    "angle": 0,
+    "windows": 9,
+    "states": null,
+    "groups": {
+      "aluminium-0-0.glb": 1,
+      "wood-0-0.glb": 1,
+      "iron-0-0.glb": 1,
+      "aluminium-1-0.glb": 1,
+      "wood-1-0.glb": 1,
+      "iron-1-0.glb": 1,
+      "aluminium-2-0.glb": 1,
+      "wood-2-0.glb": 1,
+      "iron-2-0.glb": 1
+    },
+    "materials": 2,
+    "triangles": 5652,
+    "draws": 18
+  },
+  "facade-0": {
+    "layout": "facade",
+    "distance": 15,
+    "lod": 0,
+    "angle": 0,
+    "windows": 20,
+    "states": [
+      [
+        [
+          0,
+          0,
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          2
+        ],
+        [
+          2,
+          2,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          1,
+          2,
+          2
+        ]
+      ]
+    ],
+    "groups": {
+      "aluminium-0-0.glb": 6,
+      "aluminium-1-0.glb": 7,
+      "aluminium-2-0.glb": 7
+    },
+    "materials": 2,
+    "triangles": 12220,
+    "draws": 6
+  },
+  "block-0": {
+    "layout": "block",
+    "distance": 45,
+    "lod": 0,
+    "angle": 0,
+    "windows": 120,
+    "states": [
+      [
+        [
+          0,
+          0,
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          2
+        ],
+        [
+          2,
+          2,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          1,
+          2,
+          2
+        ]
+      ],
+      [
+        [
+          0,
+          0,
+          1,
+          2,
+          1
+        ],
+        [
+          0,
+          1,
+          1,
+          2,
+          1
+        ],
+        [
+          1,
+          0,
+          2,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          2
+        ]
+      ],
+      [
+        [
+          2,
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          2,
+          1,
+          0,
+          2
+        ],
+        [
+          2,
+          0,
+          2,
+          2,
+          1
+        ],
+        [
+          0,
+          2,
+          0,
+          0,
+          1
+        ]
+      ],
+      [
+        [
+          2,
+          0,
+          0,
+          1,
+          2
+        ],
+        [
+          1,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          2,
+          1,
+          2,
+          2,
+          1
+        ],
+        [
+          1,
+          1,
+          0,
+          2,
+          0
+        ]
+      ],
+      [
+        [
+          2,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          2,
+          0,
+          0,
+          1
+        ],
+        [
+          2,
+          2,
+          1,
+          0,
+          1
+        ]
+      ],
+      [
+        [
+          0,
+          0,
+          2,
+          2,
+          1
+        ],
+        [
+          2,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          0,
+          2
+        ],
+        [
+          1,
+          2,
+          2,
+          0,
+          2
+        ]
+      ]
+    ],
+    "groups": {
+      "aluminium-0-0.glb": 11,
+      "aluminium-1-0.glb": 15,
+      "aluminium-2-0.glb": 14,
+      "wood-0-0.glb": 15,
+      "wood-1-0.glb": 15,
+      "wood-2-0.glb": 10,
+      "iron-2-0.glb": 16,
+      "iron-1-0.glb": 10,
+      "iron-0-0.glb": 14
+    },
+    "materials": 2,
+    "triangles": 75360,
+    "draws": 18
+  },
+  "gallery-1": {
+    "layout": "gallery",
+    "distance": 11,
+    "lod": 1,
+    "angle": 0,
+    "windows": 9,
+    "states": null,
+    "groups": {
+      "aluminium-0-1.glb": 1,
+      "wood-0-1.glb": 1,
+      "iron-0-1.glb": 1,
+      "aluminium-1-1.glb": 1,
+      "wood-1-1.glb": 1,
+      "iron-1-1.glb": 1,
+      "aluminium-2-1.glb": 1,
+      "wood-2-1.glb": 1,
+      "iron-2-1.glb": 1
+    },
+    "materials": 2,
+    "triangles": 1872,
+    "draws": 18
+  },
+  "facade-1": {
+    "layout": "facade",
+    "distance": 15,
+    "lod": 1,
+    "angle": 0,
+    "windows": 20,
+    "states": [
+      [
+        [
+          0,
+          0,
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          2
+        ],
+        [
+          2,
+          2,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          1,
+          2,
+          2
+        ]
+      ]
+    ],
+    "groups": {
+      "aluminium-0-1.glb": 6,
+      "aluminium-1-1.glb": 7,
+      "aluminium-2-1.glb": 7
+    },
+    "materials": 2,
+    "triangles": 3780,
+    "draws": 6
+  },
+  "block-1": {
+    "layout": "block",
+    "distance": 45,
+    "lod": 1,
+    "angle": 0,
+    "windows": 120,
+    "states": [
+      [
+        [
+          0,
+          0,
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          2
+        ],
+        [
+          2,
+          2,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          1,
+          2,
+          2
+        ]
+      ],
+      [
+        [
+          0,
+          0,
+          1,
+          2,
+          1
+        ],
+        [
+          0,
+          1,
+          1,
+          2,
+          1
+        ],
+        [
+          1,
+          0,
+          2,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          2
+        ]
+      ],
+      [
+        [
+          2,
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          2,
+          1,
+          0,
+          2
+        ],
+        [
+          2,
+          0,
+          2,
+          2,
+          1
+        ],
+        [
+          0,
+          2,
+          0,
+          0,
+          1
+        ]
+      ],
+      [
+        [
+          2,
+          0,
+          0,
+          1,
+          2
+        ],
+        [
+          1,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          2,
+          1,
+          2,
+          2,
+          1
+        ],
+        [
+          1,
+          1,
+          0,
+          2,
+          0
+        ]
+      ],
+      [
+        [
+          2,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          2,
+          0,
+          0,
+          1
+        ],
+        [
+          2,
+          2,
+          1,
+          0,
+          1
+        ]
+      ],
+      [
+        [
+          0,
+          0,
+          2,
+          2,
+          1
+        ],
+        [
+          2,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          0,
+          2
+        ],
+        [
+          1,
+          2,
+          2,
+          0,
+          2
+        ]
+      ]
+    ],
+    "groups": {
+      "aluminium-0-1.glb": 11,
+      "aluminium-1-1.glb": 15,
+      "aluminium-2-1.glb": 14,
+      "wood-0-1.glb": 15,
+      "wood-1-1.glb": 15,
+      "wood-2-1.glb": 10,
+      "iron-2-1.glb": 16,
+      "iron-1-1.glb": 10,
+      "iron-0-1.glb": 14
+    },
+    "materials": 2,
+    "triangles": 24960,
+    "draws": 18
+  },
+  "gallery-2": {
+    "layout": "gallery",
+    "distance": 11,
+    "lod": 2,
+    "angle": 0,
+    "windows": 9,
+    "states": null,
+    "groups": {
+      "aluminium-0-2.glb": 1,
+      "wood-0-2.glb": 1,
+      "iron-0-2.glb": 1,
+      "aluminium-1-2.glb": 1,
+      "wood-1-2.glb": 1,
+      "iron-1-2.glb": 1,
+      "aluminium-2-2.glb": 1,
+      "wood-2-2.glb": 1,
+      "iron-2-2.glb": 1
+    },
+    "materials": 2,
+    "triangles": 804,
+    "draws": 18
+  },
+  "facade-2": {
+    "layout": "facade",
+    "distance": 15,
+    "lod": 2,
+    "angle": 0,
+    "windows": 20,
+    "states": [
+      [
+        [
+          0,
+          0,
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          2
+        ],
+        [
+          2,
+          2,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          1,
+          2,
+          2
+        ]
+      ]
+    ],
+    "groups": {
+      "aluminium-0-2.glb": 6,
+      "aluminium-1-2.glb": 7,
+      "aluminium-2-2.glb": 7
+    },
+    "materials": 2,
+    "triangles": 1720,
+    "draws": 6
+  },
+  "block-2": {
+    "layout": "block",
+    "distance": 45,
+    "lod": 2,
+    "angle": 0,
+    "windows": 120,
+    "states": [
+      [
+        [
+          0,
+          0,
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          2
+        ],
+        [
+          2,
+          2,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          1,
+          2,
+          2
+        ]
+      ],
+      [
+        [
+          0,
+          0,
+          1,
+          2,
+          1
+        ],
+        [
+          0,
+          1,
+          1,
+          2,
+          1
+        ],
+        [
+          1,
+          0,
+          2,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          2
+        ]
+      ],
+      [
+        [
+          2,
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          2,
+          1,
+          0,
+          2
+        ],
+        [
+          2,
+          0,
+          2,
+          2,
+          1
+        ],
+        [
+          0,
+          2,
+          0,
+          0,
+          1
+        ]
+      ],
+      [
+        [
+          2,
+          0,
+          0,
+          1,
+          2
+        ],
+        [
+          1,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          2,
+          1,
+          2,
+          2,
+          1
+        ],
+        [
+          1,
+          1,
+          0,
+          2,
+          0
+        ]
+      ],
+      [
+        [
+          2,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          2,
+          0,
+          0,
+          1
+        ],
+        [
+          2,
+          2,
+          1,
+          0,
+          1
+        ]
+      ],
+      [
+        [
+          0,
+          0,
+          2,
+          2,
+          1
+        ],
+        [
+          2,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          0,
+          2
+        ],
+        [
+          1,
+          2,
+          2,
+          0,
+          2
+        ]
+      ]
+    ],
+    "groups": {
+      "aluminium-0-2.glb": 11,
+      "aluminium-1-2.glb": 15,
+      "aluminium-2-2.glb": 14,
+      "wood-0-2.glb": 15,
+      "wood-1-2.glb": 15,
+      "wood-2-2.glb": 10,
+      "iron-2-2.glb": 16,
+      "iron-1-2.glb": 10,
+      "iron-0-2.glb": 14
+    },
+    "materials": 2,
+    "triangles": 10720,
+    "draws": 18
+  },
+  "approach-3": {
+    "layout": "approach",
+    "distance": 3,
+    "lod": 0,
+    "angle": 0,
+    "windows": 20,
+    "states": [
+      [
+        [
+          0,
+          0,
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          2
+        ],
+        [
+          2,
+          2,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          1,
+          2,
+          2
+        ]
+      ]
+    ],
+    "groups": {
+      "aluminium-0-0.glb": 6,
+      "aluminium-1-0.glb": 7,
+      "aluminium-2-0.glb": 7
+    },
+    "materials": 2,
+    "triangles": 12220,
+    "draws": 6
+  },
+  "approach-15": {
+    "layout": "approach",
+    "distance": 15,
+    "lod": 1,
+    "angle": 0,
+    "windows": 20,
+    "states": [
+      [
+        [
+          0,
+          0,
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          2
+        ],
+        [
+          2,
+          2,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          1,
+          2,
+          2
+        ]
+      ]
+    ],
+    "groups": {
+      "aluminium-0-1.glb": 6,
+      "aluminium-1-1.glb": 7,
+      "aluminium-2-1.glb": 7
+    },
+    "materials": 2,
+    "triangles": 3780,
+    "draws": 6
+  },
+  "approach-40": {
+    "layout": "approach",
+    "distance": 40,
+    "lod": 2,
+    "angle": 0,
+    "windows": 20,
+    "states": [
+      [
+        [
+          0,
+          0,
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          2
+        ],
+        [
+          2,
+          2,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          1,
+          2,
+          2
+        ]
+      ]
+    ],
+    "groups": {
+      "aluminium-0-2.glb": 6,
+      "aluminium-1-2.glb": 7,
+      "aluminium-2-2.glb": 7
+    },
+    "materials": 2,
+    "triangles": 1720,
+    "draws": 6
+  },
+  "street-2": {
+    "layout": "facade",
+    "distance": 40,
+    "lod": 2,
+    "angle": 45,
+    "windows": 20,
+    "states": [
+      [
+        [
+          0,
+          0,
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          2
+        ],
+        [
+          2,
+          2,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          1,
+          2,
+          2
+        ]
+      ]
+    ],
+    "groups": {
+      "aluminium-0-2.glb": 6,
+      "aluminium-1-2.glb": 7,
+      "aluminium-2-2.glb": 7
+    },
+    "materials": 2,
+    "triangles": 1720,
+    "draws": 6
+  }
+}

@@ -1,6 +1,9 @@
+import { walkSegment, outsideWindow } from './walk-distance.mjs';
+import { seedSidewalk, sidewalkStep } from './sidewalk-behavior.mjs';
+import { walkPhase } from './walk-cycle.mjs';
 import * as Geo from './geometry/index.js';
 // Pedestrians walking the sidewalks: low-poly instanced figures with swinging legs and arms.
-import { crossingPaths, vehicleAhead } from './pedestrian-crossings.mjs';
+import { crossingPaths, SidewalkIndex, sidewalkSeconds, vehicleAhead } from './pedestrian-crossings.mjs';
 
 const SHIRTS = [0x2b4c7e, 0xb33a3a, 0xe8e4da, 0x3d6b4f, 0x222222, 0xd6a03a, 0x7a4f8a, 0x8fa3b8, 0xc76b8e];
 const PANTS = [0x2c3e5c, 0x1e1e1e, 0x5a5048, 0x3b4a5a, 0x8a7d6b];
@@ -66,11 +69,9 @@ function cumulative(pts) {
   return out;
 }
 
-function sample(path, s) {
+function sample(path, s, i) {
   const L = path.lengths,
     P = path.pts;
-  let i = 1;
-  while (i < L.length - 1 && L[i] < s) i++;
   const t = (s - L[i - 1]) / Math.max(L[i] - L[i - 1], 1e-6);
   const a = P[i - 1],
     b = P[i];
@@ -78,17 +79,22 @@ function sample(path, s) {
     x: a[0] + (b[0] - a[0]) * t,
     y: a[1] + (b[1] - a[1]) * t,
     z: a[2] + (b[2] - a[2]) * t,
-    h: Math.atan2(b[1] - a[1], b[0] - a[0]),
+    // Face the crossing at the curb, including for the short vehicle sweep.
+    h:
+      path.dir && s === L[path.start]
+        ? Math.atan2(path.dir[1], path.dir[0])
+        : Math.atan2(b[1] - a[1], b[0] - a[0]),
   };
 }
 
-function advanceWalker(p, dt, t, traffic) {
+function advanceWalker(p, dt, t, traffic, index, companion) {
   const path = p.path,
     len = path.lengths.at(-1);
   if (p.pause > 0) {
     p.pause -= dt;
     return false;
   }
+  if (p.pace && !path.dir && !sidewalkStep(p, len)) return false;
   const step = p.dir * p.speed;
   const next = p.s + step * dt;
   // Test the light only before entering. A late change never strands a
@@ -99,7 +105,7 @@ function advanceWalker(p, dt, t, traffic) {
       const duration = path.length / p.speed;
       const [x, y] = path.pts[p.dir > 0 ? path.start : path.end];
       if (
-        !traffic.lights.canCross(path.x, path.y, path.dir, t, duration) ||
+        !traffic.lights.canCross(path.x, path.y, path.dir, t, duration + 0.3) ||
         vehicleAhead(traffic, x, y, path.dir[0] * step, path.dir[1] * step, duration)
       ) {
         p.s = gate;
@@ -108,16 +114,30 @@ function advanceWalker(p, dt, t, traffic) {
     }
   }
   if (traffic) {
-    const q = sample(path, p.s);
+    const q = sample(path, p.s, walkSegment(p));
     const c = Math.cos(q.h),
       s = Math.sin(q.h);
-    if (vehicleAhead(traffic, q.x - s * p.side, q.y + c * p.side, step * c, step * s, 1.8)) return false;
+    if (vehicleAhead(traffic, q.x - s * p.side, q.y + c * p.side, step * c, step * s, sidewalkSeconds, index))
+      return false;
+    if (
+      companion &&
+      vehicleAhead(
+        traffic,
+        q.x - s * companion.side,
+        q.y + c * companion.side,
+        step * c,
+        step * s,
+        sidewalkSeconds,
+        index
+      )
+    )
+      return false;
   }
   p.s = next;
   if (p.s < 0 || p.s > len) {
     p.dir *= -1;
     p.s = Geo.scalar.clamp(p.s, 0, len);
-    if (Math.random() < 0.3) p.pause = 1 + Math.random() * 3;
+    if (!p.pace && Math.random() < 0.3) p.pause = 1 + Math.random() * 3;
   }
   return true;
 }
@@ -125,6 +145,7 @@ function advanceWalker(p, dt, t, traffic) {
 export class Pedestrians {
   constructor(walkways, count, traffic, signals = [], arrays) {
     this.traffic = traffic;
+    this._sidewalk = new SidewalkIndex();
     this.paths = walkways
       .map((pts) => ({ pts, lengths: cumulative(pts) }))
       .filter((p) => p.lengths[p.lengths.length - 1] > 10);
@@ -151,19 +172,24 @@ export class Pedestrians {
         side: (rnd() - 0.5) * 1.2,
         scale: 0.9 + rnd() * 0.2,
         phase: rnd() * 6.28,
+        travel: 0,
+        segment: 1,
         pause: 0,
       });
     }
     const n = this.people.length;
     if (n && traffic && signals.length) {
       const crossings = crossingPaths(signals, traffic.ground, arrays);
-      // Reserve one walker per surveyed midblock crossing without increasing
-      // the global crowd budget or changing the other walkers' seeded paths.
+      // Babylon renders a prefix of the seeded pool for each population.
+      // Keep crossings in the smallest profile without reassigning the
+      // landmark pedestrian at index zero or consuming any additional slots.
+      const first = Math.min(8, Math.max(0, n - crossings.length));
       crossings.slice(0, n).forEach((path, i) => {
         path.lengths = cumulative(path.pts);
-        Object.assign(this.people[n - 1 - i], { path, dir: 1, s: i % 2 ? 0 : 5, side: 0, speed: 1.65 });
+        Object.assign(this.people[first + i], { path, dir: 1, s: i % 2 ? 0 : 5, side: 0, speed: 1.65 });
       });
     }
+    seedSidewalk(this.people);
     // torso + arms are separate so arms can swing; legs pivot at the hip
     const torso = torsoGeometry();
     const head = Geo.combine([
@@ -256,9 +282,34 @@ export class Pedestrians {
       this._frustum.setFromProjectionMatrix(this._clip);
     }
     const cam = camera.position;
+    const padding =
+      windowTest && Number.isFinite(visibleOnly.halfWidth)
+        ? visibleOnly.halfWidth + this._bounds.radius
+        : null;
+    // Small pilot populations stay on the direct path.
+    const index =
+      this.people.length >= 32 && this.traffic?.cars.length >= 24
+        ? this._sidewalk.rebuild(this.traffic.cars)
+        : null;
+    let moving;
     this.people.forEach((p, id) => {
-      const moving = advanceWalker(p, dt, t, this.traffic);
-      const q = sample(p.path, p.s);
+      const before = p.s;
+      if (p.pair < 0 && this.people[id - 1]?.pair === -p.pair) {
+        // Share the leader's decision even when it was culled from the view.
+        const leader = this.people[id - 1];
+        p.s = leader.s;
+        p.dir = leader.dir;
+        p.pause = leader.pause;
+        p.restAt = leader.restAt;
+        p.speed = leader.speed;
+      } else {
+        const companion = p.pair > 0 && this.people[id + 1]?.pair === -p.pair ? this.people[id + 1] : null;
+        moving = advanceWalker(p, dt, t, this.traffic, index, companion);
+      }
+      p.travel += Math.abs(p.s - before);
+      const segment = walkSegment(p);
+      if (padding !== null && outsideWindow(p, segment, cam, padding)) return;
+      const q = sample(p.path, p.s, segment);
       const heading = q.h + (p.dir < 0 ? Math.PI : 0);
       const nx = -Math.sin(q.h),
         ny = Math.cos(q.h); // lateral offset keeps people from walking single file
@@ -284,7 +335,7 @@ export class Pedestrians {
       // skip animating people far from the camera (they still move)
       const far = this._p.distanceToSquared(cam) > 250 * 250;
       const walking = moving && !far;
-      const phaseT = t * p.speed * 5.2 + p.phase;
+      const phaseT = walkPhase(p);
       const stride = walking ? Math.sin(phaseT) : 0;
       const bob = walking ? 0.012 - 0.045 * stride * stride : 0;
       this._p.y += bob * p.scale;

@@ -100,17 +100,21 @@ def atlas():
 
 
 class Kit:
+    rects = RECTS
+    output = ROOT
+
     def __init__(self):
         self.parts = [[], []]
 
-    def face(self, key, points):
-        x, y, w, h = RECTS[key]
+    def face(self, key, points, u_span=(0, 1)):
+        x, y, w, h = self.rects[key]
         a, b, c, d = (
             (x + 7) / 1024,
             (y + 7) / 1024,
             (x + w - 7) / 1024,
             (y + h - 7) / 1024,
         )
+        a, c = (a + (c - a) * u for u in u_span)
         p = np.array(points)
         n = np.cross(p[1] - p[0], p[2] - p[0])
         n = n / np.linalg.norm(n)
@@ -155,6 +159,17 @@ class Kit:
                     ],
                 )
 
+    def occlusion(self, a):
+        # Approximate ambient occlusion inside the reveals and near the paving.
+        y, z = a[:, 1], a[:, 2]
+        ao = np.interp(z, [-1, -0.5, -0.22, 0], [0.22, 0.61, 0.74, 1])
+        ao *= np.interp(y, [0, 0.45, 2.1, 2.73, 2.9], [0.62, 1, 1, 0.61, 1])
+        tread = (np.abs(y - 0.045) < 1e-6) & (a[:, 4] > 0.99)
+        ao[tread] = np.interp(
+            np.abs(a[tread, 0] - self.door), [0, 0.31, 0.54], [1, 0.68, 0.29]
+        )
+        return ao
+
     def save(self, name):
         data = bytearray()
         views, accessors, primitives = [], [], []
@@ -175,6 +190,8 @@ class Kit:
             return len(accessors) - 1
 
         for i, part in enumerate(self.parts):
+            if not part:
+                continue
             a = np.array(part, dtype="<f4")
             assert len(a) < 65536 and np.isfinite(a).all()
             idx = (np.arange(0, len(a), 4)[:, None] + [0, 1, 2, 0, 2, 3]).astype("<u2")
@@ -184,14 +201,7 @@ class Kit:
                 "TEXCOORD_0": put(a[:, 6:], "VEC2"),
             }
             if i == 0:
-                # Approximate ambient occlusion inside the reveals and near the paving.
-                y, z = a[:, 1], a[:, 2]
-                ao = np.interp(z, [-1, -0.5, -0.22, 0], [0.22, 0.61, 0.74, 1])
-                ao *= np.interp(y, [0, 0.45, 2.1, 2.73, 2.9], [0.62, 1, 1, 0.61, 1])
-                tread = (np.abs(y - 0.045) < 1e-6) & (a[:, 4] > 0.99)
-                ao[tread] = np.interp(
-                    np.abs(a[tread, 0] - self.door), [0, 0.31, 0.54], [1, 0.68, 0.29]
-                )
+                ao = self.occlusion(a)
                 attrs["COLOR_0"] = put(
                     np.repeat(ao[:, None], 3, axis=1).astype("<f4"), "VEC3"
                 )
@@ -228,6 +238,8 @@ class Kit:
                 },
             ],
         }
+        if not self.parts[1]:
+            doc["materials"].pop()
         header = json.dumps(doc, separators=(",", ":")).encode()
         header += b" " * (-len(header) % 4)
         blob = (
@@ -243,7 +255,7 @@ class Kit:
             + struct.pack("<I4s", len(data), b"BIN\0")
             + data
         )
-        (ROOT / f"{name}.glb").write_bytes(blob)
+        (self.output / f"{name}.glb").write_bytes(blob)
         LOGGER.info(
             "%s: %d triangles, %d bytes",
             name,
@@ -252,7 +264,7 @@ class Kit:
         )
 
 
-def build(shop, lod, width):
+def build_shell(shop, lod, width):
     kit = Kit()
     box = kit.block
     near, far = lod == 0, lod == 2
@@ -425,6 +437,17 @@ def build(shop, lod, width):
                 kit.lathe("cloth", x, 1.86, -0.62, [(0.001, 0), (0.164, 0)])
             else:
                 box("gold", x - 0.13, x + 0.13, 1.87, 2, -0.73, -0.49)
+    return kit
+
+
+def build(shop, lod, width):
+    kit = build_shell(shop, lod, width)
+    box = kit.block
+    books = shop == "books"
+    near, far = lod == 0, lod == 2
+    paint = "green" if books else "red"
+    half = width / 2
+    left, right = 0.21 - half, half - 0.21
     box(shop, left, right, 2.91, 3.49, 0, 0.075, True)
     box(paint, left - 0.02, right + 0.02, 2.89, 3.51, -0.02, 0.07)
     box("stone", -half, half, 3.52, 3.6, -0.04, 0.108)

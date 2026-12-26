@@ -41,26 +41,36 @@ function occupiesLane(body, spans) {
   return false;
 }
 
-// A surveyed centre can be too close to the directed lane. Search for a
-// small lateral correction, keeping every wheel and bumper on the road.
-// A move must clear the same lane envelope as an untouched export car.
+// Sample the sides and both bumpers against the actual pavement mesh.
+function onPavement(body, roadAt) {
+  const c = Math.cos(body.heading),
+    s = Math.sin(body.heading);
+  for (const a of [-body.half, -body.half / 2, 0, body.half / 2, body.half]) {
+    for (const b of [-body.width, body.width]) {
+      if (!Number.isFinite(roadAt(body.x + c * a + s * b, body.y + s * a - c * b))) return false;
+    }
+  }
+  return true;
+}
+
 export function fitSpace(body, spans, roadAt) {
-  if (!occupiesLane(body, spans)) return body;
+  const blocked = occupiesLane(body, spans);
+  if (!blocked && (!roadAt || onPavement(body, roadAt))) return body;
   if (!roadAt) return null;
   const c = Math.cos(body.heading),
     s = Math.sin(body.heading);
-  for (const offset of [0.24, -0.24, 0.48, -0.48, 0.72, -0.72]) {
-    const x = body.x + s * offset,
-      y = body.y - c * offset;
-    const candidate = { ...body, x, y };
-    if (occupiesLane(candidate, spans)) continue;
-    let clear = true;
-    for (const a of [-body.half, 0, body.half]) {
-      for (const b of [-body.width, body.width]) {
-        if (!Number.isFinite(roadAt(x + c * a + s * b, y + s * a - c * b))) clear = false;
-      }
+  // At a recessed curb the centre can fit while a bumper sits on the
+  // sidewalk. Slide along the bay before giving up the parking space.
+  const shifts = blocked ? [0] : [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2];
+  const offsets = blocked ? [0.24, -0.24, 0.48, -0.48, 0.72, -0.72] : [0, 0.3, -0.3, 0.6, -0.6];
+  for (const step of shifts) {
+    for (const offset of offsets) {
+      if (!step && !offset) continue;
+      const x = body.x + c * step + s * offset,
+        y = body.y + s * step - c * offset;
+      const candidate = { ...body, x, y };
+      if (!occupiesLane(candidate, spans) && onPavement(candidate, roadAt)) return candidate;
     }
-    if (clear) return candidate;
   }
   return null;
 }

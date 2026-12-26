@@ -1,0 +1,426 @@
+[
+  {
+    "actors": [
+      {
+        "key": "f01",
+        "style": 1,
+        "file": "f01.glb.gz",
+        "triangles": [
+          8732,
+          3696,
+          1074
+        ],
+        "bytes": 504636,
+        "parts": 2
+      },
+      {
+        "key": "m04",
+        "style": 0,
+        "file": "m04.glb.gz",
+        "triangles": [
+          8684,
+          3680,
+          1038
+        ],
+        "bytes": 503139,
+        "parts": 2
+      },
+      {
+        "key": "f15",
+        "style": 2,
+        "file": "f15.glb.gz",
+        "triangles": [
+          9832,
+          4193,
+          1195
+        ],
+        "bytes": 526801,
+        "parts": 2
+      },
+      {
+        "key": "m07",
+        "style": 1,
+        "file": "scarf.glb.gz",
+        "triangles": [
+          7588,
+          3072,
+          796
+        ],
+        "bytes": 467092,
+        "parts": 1
+      },
+      {
+        "key": "f08",
+        "style": 0,
+        "file": "f08.glb.gz",
+        "triangles": [
+          8276,
+          3523,
+          1041
+        ],
+        "bytes": 498403,
+        "parts": 2
+      },
+      {
+        "key": "m14",
+        "style": 3,
+        "file": "m14.glb.gz",
+        "triangles": [
+          6842,
+          2770,
+          718
+        ],
+        "bytes": 452246,
+        "parts": 1
+      },
+      {
+        "key": "f09",
+        "style": 2,
+        "file": "sand.glb.gz",
+        "triangles": [
+          9544,
+          3980,
+          1129
+        ],
+        "bytes": 511476,
+        "parts": 2
+      },
+      {
+        "key": "m17",
+        "style": 1,
+        "file": "m17.glb.gz",
+        "triangles": [
+          7084,
+          2865,
+          742
+        ],
+        "bytes": 456458,
+        "parts": 1
+      }
+    ],
+    "images": [
+      "color-0.webp",
+      "normal-0.webp",
+      "rough-0.webp",
+      "hair-0.webp"
+    ]
+  },
+  {
+    "actors": [
+      {
+        "key": "f01",
+        "style": 2,
+        "file": "f01.glb.gz",
+        "triangles": [
+          8732,
+          3696,
+          1074
+        ],
+        "bytes": 504636,
+        "parts": 2
+      },
+      {
+        "key": "m04",
+        "style": 1,
+        "file": "m04.glb.gz",
+        "triangles": [
+          8684,
+          3680,
+          1038
+        ],
+        "bytes": 503139,
+        "parts": 2
+      },
+      {
+        "key": "f15",
+        "style": 3,
+        "file": "f15.glb.gz",
+        "triangles": [
+          9832,
+          4193,
+          1195
+        ],
+        "bytes": 526801,
+        "parts": 2
+      },
+      {
+        "key": "m07",
+        "style": 2,
+        "file": "jacket.glb.gz",
+        "triangles": [
+          7352,
+          2976,
+          770
+        ],
+        "bytes": 462801,
+        "parts": 1
+      },
+      {
+        "key": "f08",
+        "style": 1,
+        "file": "f08.glb.gz",
+        "triangles": [
+          8276,
+          3523,
+          1041
+        ],
+        "bytes": 498403,
+        "parts": 2
+      },
+      {
+        "key": "m14",
+        "style": 0,
+        "file": "m14.glb.gz",
+        "triangles": [
+          6842,
+          2770,
+          718
+        ],
+        "bytes": 452246,
+        "parts": 1
+      },
+      {
+        "key": "f09",
+        "style": 3,
+        "file": "sailor.glb.gz",
+        "triangles": [
+          9032,
+          3774,
+          1075
+        ],
+        "bytes": 504998,
+        "parts": 2
+      },
+      {
+        "key": "m17",
+        "style": 2,
+        "file": "m17.glb.gz",
+        "triangles": [
+          7084,
+          2865,
+          742
+        ],
+        "bytes": 456458,
+        "parts": 1
+      }
+    ],
+    "images": [
+      "color-1.webp",
+      "normal-1.webp",
+      "rough-1.webp",
+      "hair-0.webp"
+    ]
+  },
+  {
+    "actors": [
+      {
+        "key": "f01",
+        "style": 3,
+        "file": "f01.glb.gz",
+        "triangles": [
+          8732,
+          3696,
+          1074
+        ],
+        "bytes": 504636,
+        "parts": 2
+      },
+      {
+        "key": "m04",
+        "style": 2,
+        "file": "m04.glb.gz",
+        "triangles": [
+          8684,
+          3680,
+          1038
+        ],
+        "bytes": 503139,
+        "parts": 2
+      },
+      {
+        "key": "f15",
+        "style": 0,
+        "file": "f15.glb.gz",
+        "triangles": [
+          9832,
+          4193,
+          1195
+        ],
+        "bytes": 526801,
+        "parts": 2
+      },
+      {
+        "key": "m07",
+        "style": 3,
+        "file": "jacket.glb.gz",
+        "triangles": [
+          7352,
+          2976,
+          770
+        ],
+        "bytes": 462801,
+        "parts": 1
+      },
+      {
+        "key": "f08",
+        "style": 2,
+        "file": "f08.glb.gz",
+        "triangles": [
+          8276,
+          3523,
+          1041
+        ],
+        "bytes": 498403,
+        "parts": 2
+      },
+      {
+        "key": "m14",
+        "style": 1,
+        "file": "m14.glb.gz",
+        "triangles": [
+          6842,
+          2770,
+          718
+        ],
+        "bytes": 452246,
+        "parts": 1
+      },
+      {
+        "key": "f09",
+        "style": 0,
+        "file": "plaid.glb.gz",
+        "triangles": [
+          9032,
+          3774,
+          1075
+        ],
+        "bytes": 504979,
+        "parts": 2
+      },
+      {
+        "key": "m17",
+        "style": 3,
+        "file": "m17.glb.gz",
+        "triangles": [
+          7084,
+          2865,
+          742
+        ],
+        "bytes": 456458,
+        "parts": 1
+      }
+    ],
+    "images": [
+      "color-2.webp",
+      "normal-2.webp",
+      "rough-2.webp",
+      "hair-0.webp"
+    ]
+  },
+  {
+    "actors": [
+      {
+        "key": "f01",
+        "style": 0,
+        "file": "f01.glb.gz",
+        "triangles": [
+          8732,
+          3696,
+          1074
+        ],
+        "bytes": 504636,
+        "parts": 2
+      },
+      {
+        "key": "m04",
+        "style": 3,
+        "file": "m04.glb.gz",
+        "triangles": [
+          8684,
+          3680,
+          1038
+        ],
+        "bytes": 503139,
+        "parts": 2
+      },
+      {
+        "key": "f15",
+        "style": 1,
+        "file": "f15.glb.gz",
+        "triangles": [
+          9832,
+          4193,
+          1195
+        ],
+        "bytes": 526801,
+        "parts": 2
+      },
+      {
+        "key": "m07",
+        "style": 0,
+        "file": "jacket.glb.gz",
+        "triangles": [
+          7352,
+          2976,
+          770
+        ],
+        "bytes": 462801,
+        "parts": 1
+      },
+      {
+        "key": "f08",
+        "style": 3,
+        "file": "f08.glb.gz",
+        "triangles": [
+          8276,
+          3523,
+          1041
+        ],
+        "bytes": 498403,
+        "parts": 2
+      },
+      {
+        "key": "m14",
+        "style": 2,
+        "file": "m14.glb.gz",
+        "triangles": [
+          6842,
+          2770,
+          718
+        ],
+        "bytes": 452246,
+        "parts": 1
+      },
+      {
+        "key": "f09",
+        "style": 1,
+        "file": "harbor.glb.gz",
+        "triangles": [
+          9416,
+          3928,
+          1117
+        ],
+        "bytes": 511476,
+        "parts": 2
+      },
+      {
+        "key": "m17",
+        "style": 0,
+        "file": "m17.glb.gz",
+        "triangles": [
+          7084,
+          2865,
+          742
+        ],
+        "bytes": 456458,
+        "parts": 1
+      }
+    ],
+    "images": [
+      "color-3.webp",
+      "normal-3.webp",
+      "rough-3.webp",
+      "hair-0.webp"
+    ]
+  }
+]

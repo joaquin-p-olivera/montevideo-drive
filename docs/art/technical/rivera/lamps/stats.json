@@ -1,0 +1,76 @@
+{
+  "browser": "156.0.8078.79",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "lod0": {
+    "sites": [
+      -4,
+      -2,
+      0,
+      3
+    ],
+    "triangles": 33464,
+    "kitTriangles": 4704,
+    "draws": 15,
+    "kitDraws": 4,
+    "materials": 8,
+    "counts": {
+      "sidewalks/plain": 9,
+      "entrances/bronze": 9,
+      "windows/aluminium-1": 4,
+      "windows/aluminium-2": 3,
+      "arc": 2,
+      "windows/aluminium-0": 3,
+      "classic": 2,
+      "sidewalks/drive": 1,
+      "garages/wood": 1
+    }
+  },
+  "lod1": {
+    "sites": [
+      -4,
+      -2,
+      0,
+      3
+    ],
+    "triangles": 13094,
+    "kitTriangles": 2204,
+    "draws": 15,
+    "kitDraws": 4,
+    "materials": 8,
+    "counts": {
+      "sidewalks/plain": 9,
+      "entrances/bronze": 9,
+      "windows/aluminium-1": 4,
+      "windows/aluminium-2": 3,
+      "arc": 2,
+      "windows/aluminium-0": 3,
+      "classic": 2,
+      "sidewalks/drive": 1,
+      "garages/wood": 1
+    }
+  },
+  "lod2": {
+    "sites": [
+      -4,
+      -2,
+      0,
+      3
+    ],
+    "triangles": 4534,
+    "kitTriangles": 616,
+    "draws": 15,
+    "kitDraws": 4,
+    "materials": 8,
+    "counts": {
+      "sidewalks/plain": 9,
+      "entrances/bronze": 9,
+      "windows/aluminium-1": 4,
+      "windows/aluminium-2": 3,
+      "arc": 2,
+      "windows/aluminium-0": 3,
+      "classic": 2,
+      "sidewalks/drive": 1,
+      "garages/wood": 1
+    }
+  }
+}

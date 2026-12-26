@@ -19,6 +19,7 @@ LENGTH_TOL = .01
 # An overlap is a proven quantization sliver only if its entire area lies
 # within this boundary band on BOTH authoritative polygons.
 FOOTPRINT_GRID_M = .01
+FOOTPRINT_EDGE_CLEARANCE_M = 1.5
 TOPOLOGY_EPS_M2 = 1e-8
 
 
@@ -258,7 +259,7 @@ def reconcile(tiles, owners, urban, props, evidence):
         # batch is only contextual evidence; it may clip a long building at
         # its halo or quantize a near-identical boundary to a different hash.
         # Repair only cases proven from the authoritative geometry and the
-        # actual batch processing extent or a unique centimeter-equivalent
+        # usable batch processing extent or a unique centimeter-equivalent
         # external polygon of the same parcel. Unrelated disagreements fail.
         for bid,owner in sorted(expected[sid]-active):
             if owners[owner]==name: continue
@@ -283,6 +284,14 @@ def reconcile(tiles, owners, urban, props, evidence):
                 active.add((bid,owner))
                 repairs.append({"type":"owner-footprint-outside-neighbor-halo","tile":sid,
                                 "owner":owner,"id":bid,"outsideContextM2":g.difference(contexts[name]).area})
+            elif not aliases and records[bid]["status"] == "mesh":
+                # build_footprints discards even fully contained shapes inside
+                # the edge strip. Only use the verified owner's exact geometry.
+                clearance = round(g.distance(contexts[name].boundary), 8)
+                if clearance < FOOTPRINT_EDGE_CLEARANCE_M:
+                    active.add((bid, owner))
+                    repairs.append(dict(type="owner-footprint-in-neighbor-edge-strip",
+                                        tile=sid, owner=owner, id=bid, clearanceM=clearance))
         if active!=expected[sid]:
             errors.append({"type":"cross-batch-reference-disagreement","tile":sid,
                            "missing":sorted(expected[sid]-active),"unexpected":sorted(active-expected[sid])})

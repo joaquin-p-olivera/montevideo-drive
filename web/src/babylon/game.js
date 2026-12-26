@@ -1,3 +1,4 @@
+import { honk, reactionFrame, resetReactions } from './pedestrian-reactions.mjs';
 import { route } from './stress.js';
 import { filmProfile } from './film.js';
 import { driveReview, reviewButton } from './route-review.js';
@@ -74,6 +75,8 @@ export async function startGame(webgl = false, loadCivilian = null) {
   const { save } = session;
   const world = el('world'),
     menu = el('options');
+  // Sample the clock only when spawning. Changing the sun must not teleport traffic.
+  if (!test) session.population.hour = settings.hour;
   const sim = await buceo(world, settings);
   const { drive, explore, engine, nav } = sim;
   const keys = new Set(),
@@ -151,6 +154,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
     }
   }
   function sync() {
+    if (paused()) resetReactions(sim.traffic);
     keys.clear();
     limiter.reset();
     last = mark = undefined;
@@ -160,6 +164,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
     schedule();
   }
   session.pause = (on) => {
+    if (on) resetReactions(sim.traffic);
     keys.clear();
     if (on) cancelRecording();
     sound?.pause(on || !playing || menu.open);
@@ -229,6 +234,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
   }
   function updateTime(hour) {
     settings.hour = hour;
+    if (!test) session.population.hour = hour;
     settings.night = engine.hour(hour);
     el('clock').textContent = el('hourLabel').textContent = time(hour);
     el('hour').value = Math.round(hour * 60);
@@ -289,7 +295,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
   for (const key of ['people', 'cars']) {
     select(
       key,
-      [['', 'Según nivel'], ...profiles.slice(0, 4).map((p) => [p[key], p[key]])],
+      [['', 'Según nivel y hora'], ...profiles.slice(0, 4).map((p) => [p[key], p[key]])],
       session.population[key] ?? '',
       (v) => {
         session.population[key] = v ? Number(v) : undefined;
@@ -374,6 +380,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
       pauseMenu();
       return;
     }
+    if (e.code === 'KeyH' && !paused() && explore.state().mode === 'drive') honk(sim.traffic);
     if (e.code === 'KeyF' || e.code === 'KeyC') toggle(e.code);
     if (e.code === 'KeyR') reset();
     if (e.code === 'KeyN') el('night').click();
@@ -382,7 +389,10 @@ export async function startGame(webgl = false, loadCivilian = null) {
     keys.add(e.code);
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
-  addEventListener('blur', () => keys.clear());
+  addEventListener('blur', () => {
+    keys.clear();
+    resetReactions(sim.traffic);
+  });
   addEventListener('resize', () => {
     resize();
     if (paused()) present();
@@ -424,6 +434,22 @@ export async function startGame(webgl = false, loadCivilian = null) {
     // importing its measurement or reporting UI into the game.
     let follow;
     window.study = {
+      // Step real input without a chase render when the review uses sim.view.
+      tick(dt) {
+        if (!paused()) advance(dt);
+      },
+      reactions: () =>
+        reactionFrame(sim.traffic).map(({ id, x, y, z, yaw, reason, actor, turn, startle }) => ({
+          id,
+          x,
+          y,
+          z,
+          yaw,
+          reason,
+          actor,
+          turn,
+          startle,
+        })),
       // Keep one simulation and one temporal history for a full shot.
       async passage(tick, camera) {
         if (!follow || tick === 0) {

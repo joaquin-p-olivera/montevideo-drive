@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Montevideo Drive · Detalle por distancia</title>
+<link rel="icon" href="data:,">
+<style>
+body{margin:0;background:#102331;color:#f5f3ef;font:15px system-ui}canvas{display:block;width:100vw;height:100vh}
+header,footer{position:absolute;left:0;right:0;background:#102331f2;padding:12px 3%}
+header{top:0;white-space:pre-wrap}footer{bottom:0;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+a,button{color:inherit;background:none;font:inherit;border:0;cursor:pointer;padding:6px;text-decoration:none}
+a:hover,button:hover,.active{color:#99ebd1;text-decoration:underline}
+</style>
+<canvas></canvas><header>Cargando modelos…</header>
+<footer><a href="?base">#420</a><a href="./">Optimizado</a>
+<select aria-label="Distancia"><option value="auto">Recorrido</option><option value="6.8">6,8 m</option><option value="15">15 m</option><option value="30">30 m</option></select>
+<select id="person" aria-label="Persona"><option value="-1">Grupo</option></select><button>Pausa</button>
+<a href="?page=1">Serie 2</a><a href="?page=2">Serie 3</a><a href="?page=3">Serie 4</a></footer>
+<script type="module" src="../target/crowd.js"></script>
+</html>

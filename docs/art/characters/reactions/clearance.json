@@ -1,0 +1,20 @@
+{
+  "sedan": {
+    "samples": 131,
+    "minGap": 0.4826,
+    "minHeight": -0.0,
+    "maxHeight": 0.0
+  },
+  "pass": {
+    "samples": 61,
+    "minGap": 0.3166,
+    "minHeight": -0.0,
+    "maxHeight": 0.0
+  },
+  "bus": {
+    "samples": 86,
+    "minGap": 0.2134,
+    "minHeight": -0.0,
+    "maxHeight": 0.0
+  }
+}

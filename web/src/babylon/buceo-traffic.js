@@ -53,6 +53,7 @@ class BuceoFleet extends MovingFleet {
       break;
     }
     super.setPose(id, x, y, z, heading, eye, pitch, roll, distance, steering);
+    if (car.lampPose) this.pose.copyToArray(car.lampPose);
   }
 }
 
