@@ -1,5 +1,7 @@
 # Rivera y Solano López · Dirección artística
 
+[Ver la comparación entre el juego y el concepto artístico](concept/README.md)
+
 [F0-51](https://github.com/joaquin-p-olivera/montevideo-drive/issues/361) · [Piloto de 300 × 300 m](https://github.com/joaquin-p-olivera/montevideo-drive/issues/359) · Primera revisión para Joaquín
 
 **Conservaría el giro de Showcase como referencia de composición. Todavía no lo aprobaría como objetivo de calidad.** El semáforo suspendido, las torres sobre la avenida, el cambio a escala baja y las chapas verdes permiten orientarse. En cambio, si tapo los nombres de los negocios, cuesta encontrar la entrada y reconocer dónde termina un padrón y empieza el siguiente. Invertiría el próximo presupuesto visible entre el cordón y el primer alero.
