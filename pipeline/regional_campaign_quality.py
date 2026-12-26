@@ -179,7 +179,8 @@ def build(bundle, certificate, destination, limit, owners, token, history=None, 
             from regional_recovery_photos import changes, inventory as photo_inventory
             before = photo_inventory(seed.index.parent, added)
             after = photo_inventory(work/"index", added)
-            generate(seed.world, world, certificate, changes(before, after, camera), out/"recovery")
+            generate(seed.world, world, certificate, changes(before, after, camera), out/"recovery",
+                     evidence=observations)
         # This is a standalone export. Avoid a second complete mesh cache for the same files.
         preview = details(seed.world, seed.revision, work/"index", work, ids, None)
         subprocess.run(["node", str(ROOT/"pipeline/pbr_tests/validate.cjs"), work/"preview"], check=True)
