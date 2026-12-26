@@ -30,7 +30,7 @@ def check(browser, base, mobile):
     page.on("request", lambda request: requests.append(request.url))
     page.on("response", lambda response: errors.append(response.url) if response.status >= 400 else None)
     # Test the actual startup links without booting the game or requiring a WebGPU adapter.
-    page.route("**/babylon/game.js*", lambda route: route.fulfill(
+    page.route("**/babylon/civilian-game.js*", lambda route: route.fulfill(
         body="export function startGame() {}", content_type="text/javascript"))
     page.add_init_script("Object.defineProperty(navigator,'gpu',{value:{}})")
     page.goto(base + ("?renderer=webgl" if mobile else "play.html"))

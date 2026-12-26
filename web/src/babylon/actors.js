@@ -24,7 +24,7 @@ const rivera = 'AV GRAL RIVERA';
 
 // Keep an extra road beyond the pilot so the routes can turn back out of
 // view. Only use directed routes supported by the current street survey.
-function population(props, models, signals, ground, arrays, integral, shape) {
+function population(props, models, signals, ground, arrays, integral, shape, urban) {
   const density = integral ? vehiclesByLoad : pilotVehicles,
     walkers = integral ? peopleByLoad : pilotPeople;
   const network = props.network.filter((r) => r.direction && r.pts.some((p) => range(p) < 210));
@@ -102,9 +102,9 @@ function population(props, models, signals, ground, arrays, integral, shape) {
   // top-down window around the driver, including a margin for reflections.
   const camera = { position: new Vector3() };
   let altitude;
-  // Same 140 m square and depth interval as the former top-down camera.
+  // Cover the full 105 m draw radius for the urban cast. Keep the old window for studies.
   // Test the walker sphere against all six planes without a scene camera.
-  const halfWidth = 70;
+  const halfWidth = urban ? 105 : 70;
   const inWindow = (p, radius) =>
     Math.abs(p.x - camera.position.x) <= halfWidth + radius &&
     Math.abs(p.z - camera.position.z) <= halfWidth + radius &&
@@ -123,6 +123,7 @@ function population(props, models, signals, ground, arrays, integral, shape) {
   );
   if (storefront) Object.assign(people.people[0], { path: storefront, s: 11, dir: -1, side: 0 });
   const crowd = people.people.slice();
+  urban?.seed(crowd);
   const starts = cars.map((c) => ({ ...c, body: { ...c.body } }));
   const seeds = crowd.map((p) => ({ ...p }));
   const vehicles = [];
@@ -406,7 +407,8 @@ export async function createActors(
   district = false,
   street = false,
   wardrobe,
-  volume = false
+  volume = false,
+  urban = null
 ) {
   const finish = { lights: 0 };
   if (integral && texture) {
@@ -420,12 +422,14 @@ export async function createActors(
   if (integral && loaded[shape] && detailBody) loaded[shape].detail = detailBody;
   const bodiesReady = !street || (await streetBodies(loaded));
   if (!bodiesReady) console.warn('Street fleet incomplete, retaining the available bodies');
-  const cast = district
-    ? await districtCast(scene, loaded, wardrobe).catch((error) => {
-        console.warn('District actors unavailable', error);
-        return null;
-      })
-    : null;
+  const cast =
+    urban ??
+    (district
+      ? await districtCast(scene, loaded, wardrobe).catch((error) => {
+          console.warn('District actors unavailable', error);
+          return null;
+        })
+      : null);
   const types = ['sedan', 'suv', 'hatch'];
   if (integral) types.push('van', 'pickup', 'wagon');
   const models = {};
@@ -434,7 +438,7 @@ export async function createActors(
     model.extendedLod = volume && model.districtLod;
     model.far = integral && loaded[type] ? distantCar(type) : buildCarModel(type, false);
   }
-  const sim = population(props, models, signals, ground, city.arrays, integral, shape);
+  const sim = population(props, models, signals, ground, city.arrays, integral, shape, urban);
   const { people, traffic } = sim;
   if (cast) cast.torso = people.torso;
   const uploads = [];
@@ -589,7 +593,7 @@ export async function createActors(
       people: people.people.length,
       near,
       far,
-      visiblePeople: visiblePeople + (cast?.replaced.size ?? 0),
+      visiblePeople: visiblePeople + (urban?.visibleCount ?? cast?.replaced.size ?? 0),
       ...(district
         ? {
             districtReady: !!(cast && loaded.sedan?.districtLod && loaded.van && bodiesReady),

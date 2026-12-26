@@ -28,7 +28,7 @@ const effects = {
 };
 const time = (h) => [Math.floor(h), Math.round(h * 60) % 60].map((v) => String(v).padStart(2, '0')).join(':');
 
-export async function startGame(webgl = false, loadCivilian = null) {
+export async function startGame(webgl = false, loadCivilian = null, urban = null) {
   const params = new URLSearchParams(location.search);
   const test = params.has('test');
   const { settings, session } = gameSession(params);
@@ -69,6 +69,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
     session.height = 1080;
     session.population = {};
   }
+  settings.urban = urban;
   settings.loadCivilian = loadCivilian;
   settings.streetStudy = !!settings.film || params.get('rivera') === 'street';
   settings.districtStudy =
@@ -463,6 +464,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
       tick(dt) {
         if (!paused()) advance(dt);
       },
+      roster: sim.roster,
       reactions: () =>
         reactionFrame(sim.traffic).map(({ id, x, y, z, yaw, reason, actor, turn, startle }) => ({
           id,

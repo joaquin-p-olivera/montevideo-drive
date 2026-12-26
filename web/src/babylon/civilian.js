@@ -1,5 +1,4 @@
 import { fallController } from './fall.js';
-// Only Volume needs the glTF loader for close pedestrians.
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import { LoadAssetContainerAsync, Mesh, Quaternion, Vector3 } from '@babylonjs/core';
 

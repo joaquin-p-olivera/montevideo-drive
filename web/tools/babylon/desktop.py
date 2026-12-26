@@ -15,16 +15,18 @@ from migration import STREETSCAPE
 
 
 def redirects(browser, root):
-    for missing in (True, False):
+    for missing, legacy in ((True, False), (False, False), (True, True), (False, True)):
+        bundle = 'game.js' if legacy else 'civilian-game.js'
+        query = '?quality=ultra' + ('&civilian=0' if legacy else '')
         page = browser.new_page()
         page.add_init_script("Object.defineProperty(navigator, 'gpu', {value: " +
                              ("undefined" if missing else "{}") + "})")
-        page.route('**/babylon/game.js*', lambda route: route.fulfill(
+        page.route(f'**/babylon/{bundle}*', lambda route: route.fulfill(
             content_type='text/javascript', body="""export function startGame(webgl) {
             if (!webgl) throw Error('Adapter unavailable');
             window.startedGL = true;
         }"""))
-        page.goto(root + '?quality=ultra', wait_until='commit')
+        page.goto(root + query, wait_until='commit')
         page.wait_for_function('window.startedGL === true')
         assert 'play.html' in page.url and 'quality=ultra' in page.url and 'renderer=webgl' in page.url
         page.close()

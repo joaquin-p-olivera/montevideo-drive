@@ -15,7 +15,7 @@ def check(browser, base, mobile, root):
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     # Isolate the map from the 3D renderer.
-    page.route("**/babylon/game.js*", lambda route: route.fulfill(
+    page.route("**/babylon/civilian-game.js*", lambda route: route.fulfill(
         body="export function startGame() {}", content_type="text/javascript"))
     page.goto(base + ("?renderer=webgl" if mobile else "play.html"))
     page.locator("#coverage").click(timeout=4000)

@@ -182,6 +182,11 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     if (pilot.wardrobe?.commuter?.installStreet)
       pilot.wardrobe.street = pilot.wardrobe.commuter.installStreet(scene, pilot);
     if (pilot.wardrobe && pilot.showcase) pilot.wardrobe.showcase = true;
+    if (settings.urban)
+      pilot.urban = await settings.urban(scene, shadow).catch((error) => {
+        console.warn('Urban cast unavailable, retaining articulated actors', error);
+        return null;
+      });
     pilot.actors = await pilot.createActors(
       scene,
       pilot.city,
@@ -195,7 +200,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       pilot.districtStudy,
       pilot.streetStudy,
       pilot.wardrobe,
-      pilot.volume
+      pilot.volume,
+      pilot.urban
     );
     pilot.drive.setVehicles(pilot.actors.vehicles);
     for (const mesh of scene.meshes) {
@@ -412,6 +418,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     pilot.view = pilot.visibility(scene, tiles, shadow, pilot.mirror, integral, {
       volume: pilot.volume && !settings.baseRange,
       fullCasters: settings.fullCasters,
+      restoreShadows: pilot.urban?.restoreShadows,
     });
     if (integral && pilot.city.perimeter) {
       backdrop(scene, pilot.city.perimeter, materials.get('distant-city'));
@@ -424,6 +431,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       });
     pilot.light = light;
     pilot.update(0);
+    if (pilot.urban) {
+      await pilot.urban.ready();
+      pilot.update(0);
+    }
     await pilot.view.ready?.();
   }
   const reflection = new SSRRenderingPipeline(
