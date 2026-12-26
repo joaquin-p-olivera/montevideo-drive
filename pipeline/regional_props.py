@@ -352,6 +352,18 @@ def placement_order(item):
     return (item["evidence"]=="inferred-lidar-canopy",item["kind"]!="palm",item["id"])
 
 
+def valid_correction(item, owner, areas, geometry):
+    """Use the stored position and complete obstacles for every proposed inventory move."""
+    if item["kind"] not in spatial.RADII:
+        return True
+    src = Point(item["sourcePosition"])
+    target = Point(*item["worldPosition"][:2])
+    return (src.distance(target) <= 1e-6 or
+            bool(item.get("spatialCorrection") and owned_position(src, areas) == owner
+                 and spatial.clear_sidewalk(geometry, item, target)
+                 and spatial.unobstructed(src, target, geometry.buildings, geometry.road)))
+
+
 def allocate(items,areas,road,walks,buildings,lines,*,geometry=None,halo=None):
     g=geometry if geometry is not None else PlacementGeometry(road,walks,buildings)
     road,walks=g.road,g.walks
@@ -382,6 +394,9 @@ def allocate(items,areas,road,walks,buildings,lines,*,geometry=None,halo=None):
         instance=placed_instance(item,q,owner,areas,g,lines,correction)
         if instance is None:
             reject(item,"missing-native-terrain",spatialCorrection=correction)
+            return
+        if not valid_correction(instance,owner,areas,g):
+            reject(item,"unsafe-spatial-correction",spatialCorrection=correction)
             return
         instances[owner].append(instance)
         occupied.add(item,q)
@@ -500,11 +515,8 @@ def validate(instances,areas,road,walks,buildings,candidate_counts=None,*,geomet
             shift=p.distance(src)
             if not math.isfinite(i["sourceShiftM"]) or abs(shift-i["sourceShiftM"])>1e-6:
                 failures.append([i["id"],"incorrect-source-shift"])
-            if i["kind"] in spatial.RADII and shift>1e-6:
-                if (not i.get("spatialCorrection") or owned_position(src,areas)!=owner
-                        or not spatial.clear_sidewalk(g,i,p)
-                        or not spatial.unobstructed(src,p,g.buildings,road)):
-                    failures.append([i["id"],"unsafe-spatial-correction"])
+            if not valid_correction(i,owner,areas,g):
+                failures.append([i["id"],"unsafe-spatial-correction"])
             if road.contains(p) and i["kind"]!="container": failures.append([i["id"],"road-overlap"])
             if i["kind"]=="container" and road.contains(p) and g.road_boundary.distance(p)>3.:
                 failures.append([i["id"],"container-deep-in-road"])
@@ -555,6 +567,8 @@ def run(area_path,urban,out):
         updated=placed_instance(item,q,item["owner"],areas,geometry,lines,correction)
         if updated is None:
             raise ValueError("Missing terrain for pedestrian repair")
+        if not valid_correction(updated,item["owner"],areas,geometry):
+            return False
         item.update(updated)
 
     free,access,decisions,withheld=pedestrian.rearrange(

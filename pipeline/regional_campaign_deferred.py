@@ -2,6 +2,7 @@
 from collections import Counter
 from dataclasses import replace
 import logging
+from pathlib import Path
 import tempfile
 
 from shapely.geometry import Point, shape
@@ -16,7 +17,6 @@ from regional_orchestrator import descriptors
 from regional_props_mesh import write_preview
 from regional_props_spatial import radius
 from regional_world import digest, encoded, glb_json, read, require
-
 
 
 def rectangles(cells, certified, limit):
@@ -126,6 +126,20 @@ def revise(folder, source, records):
                                 adjusted=sum(i["sourceShiftM"] > 1e-6 for i in items))
         report["validation"]["instances"] -= removed
     if changes:
+        if "review" in source:
+            review = read(folder/source["review"]["path"])
+            affected = {row["id"] for row in changes}
+            review["placedRequiringReview"] = [item for item in review["placedRequiringReview"]
+                                                if item["id"] not in affected]
+            for tile in source["tiles"]:
+                meta = read(folder/tile["metadata"]["props"]["path"])
+                review["placedRequiringReview"].extend(i for i in meta["instances"] if i["id"] in affected)
+                for item in meta.get("boundaryReview", []):
+                    if item["id"] in affected and item["kind"] == "tree":
+                        review["unplaced"].append(dict(item, reason="boundary-clearance"))
+            report["placedRequiringReview"] = len(review["placedRequiringReview"])
+            report["unplacedInCore"] = Counter(i["reason"] for i in review["unplaced"])
+            source["review"] = save(folder, encoded(review))
         report["boundaryCorrections"] = changes
         source["reports"]["props"] = save(folder, encoded(report))
         del source["revision"]
@@ -138,7 +152,6 @@ def prepare_seed(seed, world, records, work):
     inputs, changes = [], []
     dest = work/"corrected"
     with tempfile.TemporaryDirectory(dir=work) as temp:
-        from pathlib import Path
         for region in world["regions"]:
             source = read(seed.world/region["sourceCatalog"]["path"])
             folder = Path(temp)/str(len(inputs))
