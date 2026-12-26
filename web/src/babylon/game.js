@@ -471,7 +471,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
           startle,
         })),
       // Keep one simulation and one temporal history for a full shot.
-      async passage(tick, camera) {
+      async passage(tick, camera, steps = 2) {
         if (!follow || tick === 0) {
           sim.reset(2);
           await sim.ready();
@@ -480,9 +480,9 @@ export async function startGame(webgl = false, loadCivilian = null) {
         if (camera) {
           const [x, y, tx, ty, lift] = camera;
           const z = sim.walkHeight(x, y) + lift;
-          // Keep the streaming focus on the pedestrian throughout the two ticks.
+          // Keep the streaming focus on the pedestrian throughout the fixed steps.
           const observer = { ...sim.drive.state(), mode: 'drone', x, y, z };
-          for (let i = 0; i < 2; i++) sim.step(1 / 60, new Set(), observer);
+          for (let i = 0; i < steps; i++) sim.step(1 / 60, new Set(), observer);
           const pose = [x, y, z, tx, ty, z];
           return { ...(await sim.view(pose)), pose };
         }
