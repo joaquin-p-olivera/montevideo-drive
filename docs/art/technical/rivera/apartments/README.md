@@ -2,6 +2,8 @@
 
 [F0-87](https://github.com/joaquin-p-olivera/montevideo-drive/issues/450) · [Generador y GLB](../../../../../art/technical/rivera/apartments/) · [Aproximación en video](approach.mp4) · [Mediciones](stats.json)
 
+[Ensayo de detalle del edificio de ladrillo · seis comparativas](../brick/README.md)
+
 ## Revisión de materiales
 
 | Vista | Primera entrega c4e37d4 | Revisión |

@@ -23,7 +23,7 @@ globalThis.renderer = engine.getGlInfo().renderer;
 
 let scene, eye;
 
-const sites = [-16.6, -6.85, 11.3];
+const sites = globalThis.displayShops ? [0] : [-16.6, -6.85, 11.3];
 function layout() {
   const groups = new Map();
   function put(key, x) {
@@ -32,7 +32,7 @@ function layout() {
   }
   for (let i = -8; i < 8; i++) put('sidewalks/plain', (i + 0.5) * 3.6);
   sites.forEach((x, i) => {
-    put(['plaster', 'brick', 'terrace'][i], x);
+    put((globalThis.displayShops ?? ['plaster', 'brick', 'terrace'])[i], x);
   });
   return groups;
 }

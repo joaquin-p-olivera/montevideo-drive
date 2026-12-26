@@ -26,14 +26,22 @@ def poses(lod):
 
 
 def render(
-    folder, modules, *, family="displays", shops=SHOPS, docs=DOCS, cameras=poses
+    folder,
+    modules,
+    *,
+    family="displays",
+    shops=SHOPS,
+    docs=DOCS,
+    cameras=poses,
+    viewer="interiors",
+    draws=2,
 ):
     models = [f"{family}/{shop}-{lod}.glb" for shop in shops for lod in range(3)]
     stats = subset(ROOT.parent, folder, models)
     codec = modules / "@babylonjs/ktx2decoder"
     decoder = bundle(codec / "index.js", "--global-name=KTX2DECODER")
     script = bundle(
-        ROOT.parent / "interiors/viewer.js", "--inject:" + str(HERE / "local.js")
+        ROOT.parent / viewer / "viewer.js", "--inject:" + str(HERE / "local.js")
     )
 
     def serve(route):
@@ -78,7 +86,9 @@ def render(
         stats.update(browser=browser.version, renderer=page.evaluate("renderer"))
         for lod in range(3):
             result = page.evaluate("prepare", lod)
-            assert result["kitDraws"] == result["measuredKit"] == 2 * len(shops), result
+            assert result["kitDraws"] == result["measuredKit"] == draws * len(shops), (
+                result
+            )
             formats = page.evaluate("formats()")
             assert {t[0].split("/")[-1] for t in formats if t[2]} == {
                 Path(k).name for k in stats["ktx2"]
