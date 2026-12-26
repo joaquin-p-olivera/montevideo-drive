@@ -303,6 +303,21 @@ def build(shop, lod, width):
             box("iron", x - 0.006, x + 0.006, 0, 0.44, 0, -0.038, True)
         for y in np.arange(2.31, 2.68, 0.065):
             box("oak", l, r, y, y + 0.033, -0.38, -0.315)
+
+    # Two clusters leave a service gap at the mullion, even at minimum width.
+    def cup_center(index, total):
+        split = total // 2
+        start, end, group_index, size = (
+            (0.07, 0.39, index, split)
+            if index < split
+            else (0.61, 0.93, index - split, total - split)
+        )
+        return l + (r - l) * (start + (end - start) * group_index / (size - 1))
+
+    def handle(center, depth, direction, inner, outer, bottom, top):
+        x0, x1 = sorted((center + direction * inner, center + direction * outer))
+        box("cloth", x0, x1, bottom, top, depth - 0.01, depth + 0.01)
+
     # Display case behind the glass. Keep the ledges at distance.
     rng = np.random.default_rng(360)
     for row in range(3 if books else 2):
@@ -337,11 +352,14 @@ def build(shop, lod, width):
                         10,
                     )
                 else:
+                    center = cup_center(i, count)
+                    depth = (-0.55, -0.66, -0.61, -0.54, -0.65, -0.56, -0.67, -0.59)[i]
+                    direction = (-1, 1, 1, -1, 1, -1, -1, 1)[i]
                     kit.lathe(
                         "cloth",
                         center,
                         y,
-                        -0.58,
+                        depth,
                         [
                             (0.095, 0),
                             (0.13, 0.02),
@@ -352,32 +370,27 @@ def build(shop, lod, width):
                         12,
                     )
                     kit.lathe(
-                        "shadow", center, y, -0.58, [(0.077, 0.147), (0.001, 0.147)]
+                        "shadow", center, y, depth, [(0.077, 0.147), (0.001, 0.147)]
                     )
                     for dy in (0.06, 0.117):
-                        box(
-                            "cloth",
-                            center + 0.07,
-                            center + 0.124,
+                        handle(
+                            center,
+                            depth,
+                            direction,
+                            0.07,
+                            0.124,
                             y + dy,
                             y + dy + 0.014,
-                            -0.59,
-                            -0.57,
                         )
-                    box(
-                        "cloth",
-                        center + 0.111,
-                        center + 0.125,
-                        y + 0.06,
-                        y + 0.13,
-                        -0.59,
-                        -0.57,
-                    )
+                    handle(center, depth, direction, 0.111, 0.125, y + 0.06, y + 0.13)
                 continue
             if not books:
                 key, h = ("green", 0.32) if row else ("cloth", 0.15)
                 x += 0.24 * step
                 display_width = step * 0.56
+                if not row:
+                    display_width = min(display_width, 0.24)
+                    x = cup_center(i, count) - display_width * 0.455
             else:
                 display_width = step
             box(key, x, x + display_width * 0.91, y, y + h, -0.8, -0.45, far)
