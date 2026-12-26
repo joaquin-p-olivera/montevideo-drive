@@ -176,3 +176,41 @@ class IntegratedReview(unittest.TestCase):
             (city/"terrain.glb").write_bytes(b"changed")
             with self.assertRaisesRegex(ValueError, "Damaged terrain"):
                 generate(city, world, "cert", photos, city/"damaged")
+
+
+class ApprovedReference(unittest.TestCase):
+    def test_catalog_contains_only_authorized_ids_and_complete_geometry(self):
+        import json
+        import zipfile
+
+        from regional_campaign import seal
+        from regional_rivera import ROOT
+        from regional_world import digest, read
+
+        reference = ROOT/"pipeline/reference"
+        pilot = read(reference/"rivera/rivera.json")
+        with zipfile.ZipFile(reference/"recovery-approved.zip") as bundle:
+            manifest = json.loads(bundle.read("manifest.json"))
+            self.assertEqual(manifest["certificate"], pilot["certificate"])
+            self.assertEqual(manifest["worldRevision"], pilot["worldRevision"])
+            self.assertEqual(manifest["revision"], "e1b6f4daa2e3fba9176b6862d8a0a6aa841183784199e126f9690f68a3b37d77")
+            self.assertEqual(manifest, seal({k:v for k,v in manifest.items() if k != "revision"}))
+            self.assertCountEqual(bundle.namelist(), ["manifest.json", *manifest["files"]])
+            buildings, props = [], []
+            for tile in manifest["tiles"]:
+                self.assertFalse(tile["colors"])
+                for item in tile["props"]:
+                    self.assertIs(item["visible"], False)
+                    props.append(item["id"])
+                if not tile["buildings"]:
+                    self.assertNotIn("supplement", tile)
+                    continue
+                path = tile["supplement"]
+                data = bundle.read(path)
+                self.assertEqual(digest(data), manifest["files"][path])
+                meshes = primitives(data)
+                self.assertEqual(meshes.keys(), {b["id"] for b in tile["buildings"]})
+                buildings.extend(meshes)
+            self.assertEqual(len(set(buildings)), len(buildings))
+            self.assertEqual(len(set(props)), len(props))
+            self.assertEqual((len(buildings), len(props)), (125, 683))

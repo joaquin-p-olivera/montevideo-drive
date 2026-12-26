@@ -46,6 +46,7 @@ on:
       - pipeline/regional_rivera.py
       - pipeline/regional_recovery*.py
       - pipeline/reference/recovery/**
+      - pipeline/reference/recovery-approved.zip
       - pipeline/regional_campaign_*.py
       - pipeline/regional_revisit_views.py
       - pipeline/territory_tests/**
