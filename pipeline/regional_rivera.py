@@ -11,11 +11,14 @@ import shapely
 import config
 from regional_campaign import atomic, seal
 from regional_facades import owned
-from regional_seams import audit_geometry
+from regional_seams import audit_geometry, primitives
 from regional_world import digest, read, require
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL_ID = 879
+# Half a 16-bit XY step across 1099 x 999 m plus half a 1 cm XY grid
+# step is under 2 cm in Euclidean distance. Report even the thin overlaps.
+BOUNDARY_BAND_M = .02
 
 
 def roof(assets):
@@ -46,6 +49,7 @@ def roof(assets):
 def compare(outline, models, pivot):
     """A strong overlap nominates a counterpart for PE review, never a deletion."""
     require(outline.distance(shapely.Point(pivot)) < 5, "Recheck the local storefront anchor")
+    interior = outline.buffer(-BOUNDARY_BAND_M)
     candidates = []
     for bid, (building, footprint) in models.items():
         if not outline.intersects(footprint):
@@ -54,11 +58,14 @@ def compare(outline, models, pivot):
         if shared > 0:
             iou = shared / (outline.area + footprint.area - shared)
             candidates.append(dict(id=bid, owner=building["owner"], footprintM2=round(footprint.area, 3),
-                                   overlapM2=round(shared, 3), iou=round(iou, 6)))
+                                   overlapM2=round(shared, 3), iou=round(iou, 6),
+                                   interiorOverlap=interior.intersection(footprint).area > 0))
     candidates.sort(key=lambda b: (-b["iou"], b["id"]))
-    unique = len(candidates) == 1 and candidates[0]["iou"] >= .8
+    supported = [c for c in candidates if c["interiorOverlap"]]
+    unique = len(supported) == 1 and supported[0]["iou"] >= .8
     return dict(localId=LOCAL_ID, projectedRoofM2=round(outline.area, 3), candidates=candidates,
-                proposedId=candidates[0]["id"] if unique else None, visualOwner="local",
+                boundaryBandM=BOUNDARY_BAND_M, visualOwner="local",
+                proposedId=supported[0]["id"] if unique else None,
                 automaticSuppression=False)
 
 
@@ -87,6 +94,24 @@ def selection(world, audit):
     return rows, sorted(paths)
 
 
+def check_external(city, world, rows, center):
+    """Reject missing neighbors with an actual footprint inside the pilot."""
+    x, y = center
+    square = shapely.box(x-150, y-150, x+150, y+150)
+    by_tile = {sid: r for r in world["regions"] for sid in r["tileIds"]}
+    for row in rows:
+        if not row["unresolved"]:
+            continue
+        source = by_tile[row["id"]]["footprints"]["path"]
+        features = {f["id"]: f for f in read(city/source)["features"]}
+        for ref in row["unresolved"]:
+            feature = features[ref["id"]]
+            footprint = shapely.geometry.shape(feature["geometry"])
+            require(feature["properties"]["owner"] == ref["owner"]
+                    and footprint.intersection(square).area == 0,
+                    f"Unresolved building in Rivera crop: {ref['id']}")
+
+
 def seams(city, tiles):
     # Check each internal boundary even when both cells came from the same batch.
     edges, corners = audit_geometry(city, tiles, {t["id"]: t["id"] for t in tiles})
@@ -100,6 +125,7 @@ def export(city, world, index, certificate, out):
     audit = json.loads(subprocess.check_output(
         ["node", ROOT/"web/tools/s18-coverage.mjs", city/"world.json"]))
     rows, paths = selection(world, audit)
+    check_external(city, world, rows, audit["center"])
     fronts = {t["id"]: t for t in index["tiles"]}
     for row in rows:
         entry = fronts[row["id"]]
@@ -107,10 +133,17 @@ def export(city, world, index, certificate, out):
     outline = roof(config.WEB_ASSETS_DIR)
     match = compare(outline, owned(world, city), audit["pivot"])
     core = [t for t in world["tiles"] if t["id"] in audit["pilotSquareMeters"]]
+    if match["proposedId"]:
+        owner = next(t for t in core if match["proposedId"] in t["buildingIds"])
+        mesh = primitives((city/owner["assets"]["buildings"]["path"]).read_bytes())
+        vertices, _ = mesh[match["proposedId"]]
+        match["regionalMinZ"] = round(float(vertices[:, 1].min()) + owner["origin"][2], 3)
+        match["localBaseZ"] = read(config.WEB_ASSETS_DIR/"city.json")["buildings"][LOCAL_ID][0]
     report = seal(dict(kind="regional-rivera-inspection", schemaVersion=1, certificate=certificate,
                        worldRevision=world["revision"], indexRevision=index["revision"],
                        localMesh=digest((config.WEB_ASSETS_DIR/"city.b64.txt").read_bytes()),
-                       audit=audit, sectors=rows, storefront=match, assets=paths, seams=seams(city, core)))
+                       audit=audit, sectors=rows, storefront=match, assets=paths,
+                       unresolvedInsideCrop=0, seams=seams(city, core)))
     # restore() has already verified all content addresses against this certificate.
     (out/"assets").mkdir(parents=True)
     for path in [*paths, "world.json"]:

@@ -1,8 +1,11 @@
+import tempfile
 import unittest
+from pathlib import Path
 
-from shapely.geometry import box
+from shapely.geometry import box, mapping
 
-from regional_rivera import compare, config, roof, selection
+from regional_campaign import atomic
+from regional_rivera import check_external, compare, config, roof, selection
 
 
 class Rivera(unittest.TestCase):
@@ -34,6 +37,20 @@ class Rivera(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Incomplete"):
                 selection(self.world, audit)
 
+    def test_external_references_must_clear_the_crop(self):
+        world = dict(regions=[dict(tileIds=["A"], footprints=dict(path="features.json"))])
+        rows = [dict(id="A", unresolved=[dict(id="f", owner="B")])]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def place(x):
+                atomic(root/"features.json", dict(features=[
+                    dict(id="f", properties=dict(owner="B"), geometry=mapping(box(x, 0, 170, 2)))]))
+            place(150)
+            check_external(root, world, rows, (0, 0))
+            place(149.99)
+            with self.assertRaisesRegex(ValueError, "Unresolved"):
+                check_external(root, world, rows, (0, 0))
+
     def test_pilot_roof_in_world_coordinates(self):
         outline = roof(config.WEB_ASSETS_DIR)
         self.assertAlmostEqual(outline.area, 174.13, places=2)
@@ -47,6 +64,10 @@ class Rivera(unittest.TestCase):
         match = compare(outline, models, [0, 0])
         self.assertEqual(match["proposedId"], "same")
         self.assertFalse(match["automaticSuppression"])
+        models["other"] = (dict(owner="B"), box(9.995, 0, 11, 10))
+        match = compare(outline, models, [0, 0])
+        self.assertEqual(match["proposedId"], "same")
+        self.assertEqual(len(match["candidates"]), 2)
         models["other"] = (dict(owner="B"), box(9, 0, 11, 10))
         self.assertIsNone(compare(outline, models, [0, 0])["proposedId"])
         del models["same"]
