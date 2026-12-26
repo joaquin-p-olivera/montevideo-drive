@@ -1,11 +1,14 @@
+import gzip
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
 from shapely.geometry import box, mapping
 
-from regional_campaign import atomic
-from regional_rivera import check_external, compare, config, roof, selection
+from regional_campaign import atomic, seal
+from regional_world import digest, glb_json, read
+from regional_rivera import ROOT, check_external, compare, config, roof, seams, selection
 
 
 class Rivera(unittest.TestCase):
@@ -50,6 +53,35 @@ class Rivera(unittest.TestCase):
             place(149.99)
             with self.assertRaisesRegex(ValueError, "Unresolved"):
                 check_external(root, world, rows, (0, 0))
+
+    def test_committed_rivera_pack(self):
+        folder = ROOT/"pipeline/reference/rivera"
+        report = read(folder/"rivera.json")
+        self.assertEqual(seal({k: v for k, v in report.items() if k != "revision"}), report)
+        world = json.loads(gzip.decompress((folder/"world.json.gz").read_bytes()))
+        self.assertEqual(seal({k: v for k, v in world.items() if k != "revision"}), world)
+        self.assertEqual(world["revision"], report["worldRevision"])
+        self.assertEqual(len(world["tiles"]), 352)
+        self.assertEqual(report["unresolvedInsideCrop"], 0)
+        match = report["storefront"]
+        owner = next(t for t in world["tiles"] if t["id"] == "x1_y-8")
+        self.assertIn(match["proposedId"], owner["buildingIds"])
+        self.assertFalse(match["automaticSuppression"])
+        self.assertEqual(report["localMesh"], digest((config.WEB_ASSETS_DIR/"city.b64.txt").read_bytes()))
+        rows, paths = selection(world, report["audit"])
+        self.assertEqual(paths, report["assets"])
+        recorded = [{k: v for k, v in entry.items() if k != "appearance"} for entry in report["sectors"]]
+        self.assertEqual(rows, recorded)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/"assets").mkdir()
+            for name in paths:
+                blob = gzip.decompress((folder/(name+".gz")).read_bytes())
+                self.assertEqual(name, f"assets/{digest(blob)}.glb")
+                glb_json(blob)
+                (root/name).write_bytes(blob)
+            cores = [t for t in world["tiles"] if t["id"] in report["audit"]["pilotSquareMeters"]]
+            self.assertEqual(seams(root, cores), report["seams"])
 
     def test_pilot_roof_in_world_coordinates(self):
         outline = roof(config.WEB_ASSETS_DIR)
