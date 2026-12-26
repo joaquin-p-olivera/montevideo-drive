@@ -126,3 +126,53 @@ class Evidence(unittest.TestCase):
             check("other", "123")
         with self.assertRaisesRegex(ValueError, "source"):
             check("old", "12")
+
+
+class IntegratedReview(unittest.TestCase):
+    def test_targeted_owner_uses_neighbor_evidence_regardless_of_package_order(self):
+        from shapely.geometry import mapping
+        from regional_area import write_glb as terrain
+        from regional_campaign import atomic, seal
+        from regional_recovery import generate
+        from regional_world import digest
+
+        with tempfile.TemporaryDirectory() as tmp:
+            city = Path(tmp)
+
+            def source(name, data=None):
+                if data is not None:
+                    atomic(city/name, data)
+                return dict(path=name, sha256=digest((city/name).read_bytes()))
+
+            def feature(bid, owner, geometry):
+                return dict(id=bid, properties=dict(id=bid, owner=owner, parcel="1", medianHeightM=5),
+                            geometry=mapping(geometry))
+
+            write_glb(city/"empty.glb", [])
+            terrain(city/"terrain.glb", area(0)["h"])
+            assets = dict(streets=source("empty.glb"), terrain=source("terrain.glb"))
+            a, b = "x0_y0", "x1_y0"
+            _, y, edge, _ = tile_bounds(0, 0)
+            cross = feature("cross", a, sh.box(edge-6, y+2, edge+6, y+8))
+            adjacent = feature("neighbor", b, sh.box(edge+2, y+4, edge+5, y+7))
+            meta = dict(urban=source("urban", dict(ownedBuildings=[
+                dict(id="cross", owner=a, status="rejected", lodRejections=[dict(reason="implausible-height")])
+            ])), props=source("props", dict(instances=[])))
+            tiles = [dict(area(i)["meta"], id=sid, assets=assets, buildingDependencies=[], metadata=meta,
+                          buildingIds=[] if i == 0 else ["neighbor"],
+                          coverage=dict(terrainTotal=16641, terrainKnown=16641)) for i, sid in enumerate((a, b))]
+            world = dict(revision="r", tiles=tiles, regions=[
+                dict(tileIds=[b], footprints=source("east", dict(features=[adjacent]))),
+                dict(tileIds=[a], footprints=source("west", dict(features=[cross])))])
+            photos = seal(dict(kind="regional-photo-recovery", worldRevision="r",
+                               sectors=[dict(id=a, recovered=[], pending=[])]))
+            original = generate(city, world, "cert", photos, city/"first")
+            self.assertEqual(original["approvals"]["held"], {"footprint-conflict": 1})
+            clear = feature("neighbor", b, sh.box(edge+12, y+4, edge+15, y+7))
+            world["regions"][0]["footprints"] = source("east-clear", dict(features=[clear]))
+            result = generate(city, world, "cert", photos, city/"clear")
+            self.assertEqual(result["approvals"]["totals"]["buildings"], 1)
+            self.assertTrue((city/"clear/approved/x0_y0.glb").is_file())
+            (city/"terrain.glb").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "Damaged terrain"):
+                generate(city, world, "cert", photos, city/"damaged")

@@ -32,7 +32,7 @@ def sources(city, tiles, world):
         scope.update(ref["tile"] for ref in tile["buildingDependencies"])
     # A rejected building has no mesh dependency. Include any adjacent footprint
     # package that could veto a repair across its owner's boundary.
-    regions = sorted(world["regions"], key=lambda r: not tiles.keys().intersection(r["tileIds"]))
+    regions = sorted(world["regions"], key=lambda r: tiles.keys().isdisjoint(r["tileIds"]))
     for region in regions:
         if not scope & set(region["tileIds"]):
             continue
