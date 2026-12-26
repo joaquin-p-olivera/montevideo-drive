@@ -149,6 +149,7 @@ class Model:
                 "Glass": (0.42, 0.072),
                 "Chrome": (0.72, 0.26),
                 "Lights": (0.18, 0.18),
+                "Tail": (0.22, 0.19),
                 "Cabin": (0.01, 0.79),
             }.get(name, (0.12, 0.51))
             mat = dict(
@@ -373,7 +374,7 @@ def livery(taxi, lod):
         for joint in [
             lambda y: -0.21 - 0.033 * (1 - y),
             lambda y: -1.323 + 0.30 * (1 - y) ** 2,
-            lambda y: 0.937 - 0.082 * (1 - y),
+            lambda y: 1.022 - 0.082 * (1 - y),
         ]:
             for dx, col, w in [(0, "#34363a", 4), (0.007, "#d6d5cf", 1)]:
                 draw.line(
@@ -383,6 +384,19 @@ def livery(taxi, lod):
                 )
         stroke(lambda x: 0.223, -0.955, 1.035, 3, "#6b6b6b")
         rng = np.random.default_rng(57 + k)
+        if k == 1:
+            # Fuel filler door above the passenger-side rear arch.
+            cx, cy = xy(-1.502, 0.814)
+            draw.ellipse(
+                (cx - 33, cy - 33, cx + 33, cy + 33), outline="#47413a", width=3
+            )
+            draw.arc(
+                (cx - 30, cy - 30, cx + 30, cy + 30),
+                25,
+                140,
+                fill="#eecc8a" if taxi else "#e4e5ea",
+                width=2,
+            )
         for x, y in zip(rng.uniform(-1, 1, 1800), rng.exponential(0.038, 1800) + 0.20):
             draw.point(xy(x, y), fill="#a49782")
     draw.rectangle((64, 1100, 1088, 1340), fill="#eeeee3")
@@ -416,23 +430,13 @@ def surface(m, name, vertices, indices):
 
 def body(m, streams, taxi):
     paint = np.array([0.84, 0.835, 0.79] if taxi else [0.028, 0.123, 0.19])
+    assert sum(item["trunk"] for item in streams) == 1
     for item in streams:
         key = item["key"]
         data = np.array(item["vertices"])
         idx = item["indices"]
         if taxi and key == "wheel":
             continue
-        if taxi:
-            x, y, z = data[:, :3].T
-            # Omit the sport exhaust tips behind the rear valance.
-            if (
-                key == "body"
-                and x.mean() < -2.1
-                and y.mean() < 0.39
-                and np.ptp(x) < 0.1
-                and abs(z.mean()) > 0.42
-            ):
-                continue
         if key == "wheel":
             data[:, 6:] *= 0.79
             for x in (-1.3, 1.3):
@@ -464,8 +468,9 @@ def body(m, streams, taxi):
         }[key]
         x, y, z = data[:, :3].T
         if key == "paint":
-            rear_panel = taxi and x.max() < -2.04 and np.ptp(y) > 0.52
+            rear_panel = taxi and item["trunk"]
             if rear_panel:
+                assert np.ptp(y) > 0.52
                 paint_color = [0.89, 0.88, 0.85]
             else:
                 paint_color = paint

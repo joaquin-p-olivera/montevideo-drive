@@ -171,7 +171,7 @@ export function evening(scene, sun, sky, floor, root) {
   for (const side of [-1, 1]) {
     const beam = new SpotLight(
       'dipped',
-      new Vector3(2.21, 0.64, 0.548 * side),
+      new Vector3(2.133, 0.646, 0.577 * side),
       new Vector3(1, -0.18, 0.1 * side),
       0.92,
       3,

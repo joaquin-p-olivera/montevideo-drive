@@ -61,6 +61,14 @@
       "query": "profile&d=6",
       "draws": 26
     },
+    "detail": {
+      "query": "d=6.7&portrait&angle=-.49",
+      "draws": 26
+    },
+    "tail": {
+      "query": "d=6.7&portrait&angle=-2.57",
+      "draws": 26
+    },
     "evening": {
       "query": "street&evening&portrait&d=7&angle=-.74",
       "draws": 113

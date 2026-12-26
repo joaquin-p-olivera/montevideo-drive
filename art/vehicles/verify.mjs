@@ -10,6 +10,7 @@ const sedan = vehicleBody(0, 0, 0);
 const legacy = vehicleBody(0, 0, 0, 'taxi');
 const track = (car.W / 2) * (1 - 0.105 * (car.wb / car.L) ** 10) - 0.132;
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' vs ' + b);
+const glazing = new Map();
 for (const type of ['civil', 'taxi'])
   for (let lod = 0; lod < 3; lod++) {
     const file = type + '-' + lod + '.glb';
@@ -46,8 +47,16 @@ for (const type of ['civil', 'taxi'])
       const view = doc.bufferViews[points.bufferView];
       if (node.name === 'Glass') {
         // Keep both glass edges within 2 cm of the near mesh across LOD changes.
-        assert(Math.abs(x + points.min[0] + 1.46) < 0.02, file + ' rear window');
-        assert(Math.abs(x + points.max[0] - 1.093) < 0.02, file + ' windshield');
+        if (lod === 0) glazing.set(type, [x + points.min[0], x + points.max[0]]);
+        const [rear, front] = glazing.get(type);
+        assert(Math.abs(x + points.min[0] - rear) < 0.02, file + ' rear window');
+        assert(Math.abs(x + points.max[0] - front) < 0.02, file + ' windshield');
+      }
+      if (node.name === 'Lights' || node.name === 'Tail') {
+        // Both lamps must extend around the corners on all three meshes.
+        assert(points.max[2] > track && points.min[2] < -track);
+        close(points.max[2], -points.min[2]);
+        assert(node.name === 'Lights' ? points.min[0] > car.wb / 2 : points.max[0] < -car.wb / 2);
       }
       if (node.name === 'Dispatch') {
         const material = doc.materials[mesh.material];
