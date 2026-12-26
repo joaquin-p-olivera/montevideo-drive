@@ -751,13 +751,13 @@ export function solanoDetails(
     } else if (blockSites && build === riveraBrick) {
       // Seven residential floors sit above the retained PuntoColor shop.
       const sy = (25.49 - 3.76) / (7 * 2.92);
-      riveraBrick(box, windowBay, length, sign, true);
+      riveraBrick(box, windowBay, length, sign, threshold, true);
       fit('apartments', 'front-brick', length / 2, 3.76 - 3.4 * sy, 1.3, length / 16.14, sy, 1);
     } else if (blockSites && build === redHouse) {
-      redHouse(box, windowBay, length, true);
+      redHouse(box, windowBay, length, sign, threshold, true);
       fit('balconies', 'iron', 2.5, 6.22, 0.45, 5 / 4.8, 1, 1.24);
     } else if (blockSites && build === balconyHouse) {
-      balconyHouse(box, windowBay, length, true);
+      balconyHouse(box, windowBay, length, sign, threshold, true);
       const u = length - 1.04;
       const bottom = threshold(u, 2.065) - 0.015;
       fit('entrances', 'bronze', u, bottom, 2.065, 1.8 / 2.4, (3.2 - bottom) / 3.6, 1);
@@ -998,7 +998,7 @@ function apartments(box, bay, w) {
   box(w / 2, 12.6, 0.69, w, 0.68, 1.4, concrete);
 }
 
-function redHouse(box, bay, w, modular = false) {
+function redHouse(box, bay, w, _sign, _threshold, modular = false) {
   box(w / 2, 4, 0.2, w, 5.95, 0.43, rust);
   box(2.52, 6.3, 0.44, 5, 3.52, 0.16, ivory);
   bay(2.7, 7.2, 2.95, 1.42, 0.56, 2);
@@ -1057,7 +1057,7 @@ function partyWall(box, bay, w) {
 }
 
 // On the east sidewalk u increases to the viewer's left.
-function balconyHouse(box, bay, w, modular = false) {
+function balconyHouse(box, bay, w, _sign, _threshold, modular = false) {
   box(w / 2, 0, 0.12, w, 9.46, 0.28, ivory);
   for (const z of [3.2, 6.24]) {
     // The lower floor of the LiDAR envelope extends almost to the rail.
@@ -1475,7 +1475,7 @@ function brickEntrance(box, bay, w) {
   for (const h of [4.82, 5.78, 6.12]) box(mid, h, 1.13, 6, 0.17, 0.78, ivory);
 }
 
-function riveraBrick(box, bay, w, sign, shopOnly = false) {
+function riveraBrick(box, bay, w, sign, _threshold, shopOnly = false) {
   // Rivera, October 2026. The fascia and the narrow horizontal balcony
   // rails are visible in 1493956002566764 and 2261184518145316.
   box(w / 2, 0, 0.6, w, shopOnly ? 3.76 : 25.49, 1.28, 0x98513f, BRICK);
