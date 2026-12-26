@@ -1,0 +1,88 @@
+/* global URL, console */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { CAR_TYPES } from '../../web/src/carmodels.js';
+import { vehicleBody } from '../../web/src/vehicle-contact.mjs';
+import { hubPose, radius as bend } from './motion.mjs';
+
+const car = CAR_TYPES.sedan;
+const sedan = vehicleBody(0, 0, 0);
+const legacy = vehicleBody(0, 0, 0, 'taxi');
+const track = (car.W / 2) * (1 - 0.105 * (car.wb / car.L) ** 10) - 0.132;
+const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' vs ' + b);
+for (const type of ['civil', 'taxi'])
+  for (let lod = 0; lod < 3; lod++) {
+    const file = type + '-' + lod + '.glb';
+    const bytes = readFileSync(new URL(file, import.meta.url));
+    const end = 20 + bytes.readUInt32LE(12);
+    const doc = JSON.parse(bytes.subarray(20, end).toString());
+    let half = 0,
+      width = 0,
+      turnWidth = 0,
+      tightWidth = 0,
+      height = 0,
+      triangles = 0;
+    const names = new Set(doc.nodes.map((n) => n.name));
+    for (const name of [
+      'FrontLeft',
+      'FrontRight',
+      'RearLeft',
+      'RearRight',
+      'Paint',
+      'Lights',
+      'Glass',
+      'Cabin',
+    ])
+      assert(names.has(name));
+    for (const node of doc.nodes) {
+      const [x, y, z] = node.translation;
+      const mesh = doc.meshes[node.mesh].primitives[0];
+      triangles += doc.accessors[mesh.indices].count / 3;
+      const points = doc.accessors[mesh.attributes.POSITION];
+      const view = doc.bufferViews[points.bufferView];
+      const wheel = /^(Front|Rear)/.test(node.name);
+      let radius = 0;
+      if (wheel) {
+        close(x, node.name.startsWith('Front') ? car.wb / 2 : -car.wb / 2);
+        close(z, node.name.endsWith('Left') ? -track : track);
+        close(y, car.r);
+        // Compare the hub velocity in chassis space against tread velocity at ground.
+        for (const speed of [-3, 3]) {
+          const { steer, roll } = hubPose(x, z, speed);
+          const yaw = speed / bend;
+          close(speed - yaw * z, car.r * roll * Math.cos(steer));
+          close(yaw * (x + car.wb / 2), car.r * roll * Math.sin(steer));
+        }
+      }
+      for (let i = 0; i < points.count; i++) {
+        const offset = end + 8 + view.byteOffset + 12 * i;
+        const a = bytes.readFloatLE(offset),
+          b = bytes.readFloatLE(offset + 4),
+          c = bytes.readFloatLE(offset + 8);
+        half = Math.max(half, Math.abs(x + a));
+        width = Math.max(width, Math.abs(z + c));
+        height = Math.max(height, y + b);
+        assert(y + b >= -1e-6);
+        if (wheel) {
+          const r = Math.hypot(a, b);
+          radius = Math.max(radius, r);
+          const { steer } = hubPose(x, z, 1);
+          const tight = hubPose(x, z, 1, 7).steer;
+          tightWidth = Math.max(tightWidth, Math.abs(z + c * Math.cos(tight)) + r * Math.sin(tight));
+          turnWidth = Math.max(turnWidth, Math.abs(z + c * Math.cos(steer)) + r * Math.sin(steer));
+        }
+      }
+      if (wheel) close(radius, car.r);
+    }
+    assert(half <= sedan.half && width <= sedan.width && turnWidth <= sedan.width);
+    assert(triangles <= [25000, 8000, 2000][lod]);
+    console.log(file, {
+      triangles,
+      half,
+      width,
+      height,
+      turnWidth,
+      tightWidth,
+      legacyOverhang: half - legacy.half,
+    });
+  }

@@ -1,0 +1,131 @@
+/* global URLSearchParams, location, document, window, performance */
+import { hubPose, radius } from './motion.mjs';
+import {
+  Engine,
+  Scene,
+  ArcRotateCamera,
+  Vector3,
+  Color3,
+  Color4,
+  MeshBuilder,
+  StandardMaterial,
+  DirectionalLight,
+  HemisphericLight,
+  ShadowGenerator,
+  ImportMeshAsync,
+  Quaternion,
+  HDRCubeTexture,
+} from '@babylonjs/core';
+import '@babylonjs/loaders/glTF';
+
+const params = new URLSearchParams(location.search);
+const canvas = document.querySelector('canvas');
+const engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
+const scene = new Scene(engine);
+scene.useRightHandedSystem = true;
+scene.clearColor = new Color4(0.69, 0.765, 0.79, 1);
+const d = Number(params.get('d') || 3);
+const lod = Number(params.get('lod') ?? (d >= 30 ? 2 : d >= 10 ? 1 : 0));
+const target = new Vector3(0, 0.74, 0);
+const camera = new ArcRotateCamera('review', Number(params.get('angle') ?? -1.27), 1.31, d, target, scene);
+camera.minZ = 0.035;
+camera.fov = d <= 3 ? 1.27 : params.has('group') ? 0.81 : 0.66;
+camera.attachControl(canvas, true);
+camera.wheelPrecision = 50;
+if (params.has('capture')) document.querySelector('nav').hidden = true;
+const sun = new DirectionalLight('sun', new Vector3(-0.43, -1, 0.55), scene);
+sun.position.set(5, 12, -6);
+sun.intensity = 1.42;
+const sky = new HemisphericLight('sky', Vector3.Up(), scene);
+sky.intensity = 0.41;
+sky.groundColor = new Color3(0.34, 0.3, 0.27);
+const shadows = new ShadowGenerator(1024, sun);
+shadows.useBlurExponentialShadowMap = true;
+shadows.blurKernel = 12;
+const floor = MeshBuilder.CreateGround('asphalt', { width: 180, height: 180 }, scene);
+floor.material = new StandardMaterial('pavement', scene);
+floor.material.diffuseColor = new Color3(0.265, 0.282, 0.29);
+floor.material.specularColor = Color3.Black();
+floor.receiveShadows = true;
+scene.environmentTexture = new HDRCubeTexture('studio.hdr', scene, 128);
+scene.environmentIntensity = 0.56;
+
+const cars = [];
+scene.shadowsEnabled = !params.has('flat');
+async function add(type, x, z) {
+  const { meshes } = await ImportMeshAsync('./' + type + '-' + lod + '.glb', scene);
+  const root = meshes[0];
+  root.position.set(x, 0, z);
+  const wheels = [];
+  for (const mesh of meshes.slice(1)) {
+    if (mesh.name !== 'Glass') shadows.addShadowCaster(mesh);
+    else mesh.material.needDepthPrePass = true;
+    if (/^(Front|Rear)/.test(mesh.name)) wheels.push(mesh);
+  }
+  cars.push({ root, wheels });
+}
+
+// Distance is measured along the rear axle centreline. The instantaneous
+// centre lies on that axle, so front and rear paths have different lengths.
+function pose(distance) {
+  const { root, wheels } = cars[0];
+  const angle = distance / radius;
+  root.rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), -angle);
+  root.position.set(
+    radius * Math.sin(angle) + 1.3 * (Math.cos(angle) - 1),
+    0,
+    radius * (1 - Math.cos(angle)) + 1.3 * Math.sin(angle)
+  );
+  for (const wheel of wheels) {
+    const { steer, roll } = hubPose(wheel.position.x, wheel.position.z, distance);
+    wheel.rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), -steer).multiply(
+      Quaternion.RotationAxis(new Vector3(0, 0, 1), -roll)
+    );
+  }
+}
+async function run() {
+  await add(params.has('civil') ? 'civil' : 'taxi', 0, 0);
+  if (params.has('row')) {
+    cars[0].root.position.x = -47.5;
+    for (let i = 1; i < 20; i++) await add(i % 2 ? 'civil' : 'taxi', 5 * i - 47.5, 0);
+  }
+  if (params.has('group')) {
+    for (const [x, z] of [
+      [-5.5, 0],
+      [5.5, 0],
+      [-2.75, 3],
+      [2.75, 3],
+    ])
+      await add(x < 0 ? 'civil' : 'taxi', x, z);
+  }
+  if (params.has('bare')) for (const car of cars) for (const wheel of car.wheels) wheel.setEnabled(false);
+  await scene.whenReadyAsync();
+  const start = performance.now();
+  let frames = 0;
+  window.setDistance = (distance) => {
+    pose(distance);
+    render();
+    return canvas.toDataURL('image/jpeg', 0.93);
+  };
+  function render() {
+    if (params.has('move')) pose(1.4 * Math.sin((performance.now() - start) * 0.001));
+    if (params.has('row'))
+      for (const car of cars)
+        for (const wheel of car.wheels)
+          wheel.rotationQuaternion = Quaternion.RotationAxis(new Vector3(0, 0, 1), -frames * 0.2);
+    const before = engine._drawCalls.current;
+    scene.render();
+    if (++frames >= 3)
+      window.review = {
+        draws: engine._drawCalls.current - before,
+        renderer: engine.getGlInfo().renderer,
+        version: engine.webGLVersion,
+        frames,
+      };
+  }
+  if (params.has('capture')) {
+    for (let i = 0; i < 4; i++) render();
+  } else engine.runRenderLoop(render);
+}
+run();
+window.addEventListener('resize', () => engine.resize());

@@ -1,0 +1,63 @@
+{
+  "chromium": "156.0.8078.79",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "shots": {
+    "taxi-3": {
+      "query": "taxi&d=3",
+      "draws": 22
+    },
+    "taxi-15": {
+      "query": "taxi&d=15",
+      "draws": 22
+    },
+    "taxi-40": {
+      "query": "taxi&d=40",
+      "draws": 22
+    },
+    "civil-3": {
+      "query": "civil&d=3",
+      "draws": 22
+    },
+    "civil-15": {
+      "query": "civil&d=15",
+      "draws": 22
+    },
+    "civil-40": {
+      "query": "civil&d=40",
+      "draws": 22
+    },
+    "front": {
+      "query": "d=6&angle=-.69",
+      "draws": 22
+    },
+    "rear": {
+      "query": "civil&d=6&angle=-2.36",
+      "draws": 22
+    },
+    "group": {
+      "query": "group&d=15",
+      "draws": 102
+    },
+    "row": {
+      "query": "row&angle=-1.57&d=105",
+      "draws": 402
+    },
+    "flat": {
+      "query": "row&angle=-1.57&d=105&flat",
+      "draws": 221
+    },
+    "bare": {
+      "query": "row&angle=-1.57&d=105&flat&bare",
+      "draws": 141
+    },
+    "turn": {
+      "query": "d=8&angle=-1.09",
+      "draws": 22
+    }
+  },
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "webgl": 2
+}
