@@ -13,6 +13,7 @@ export async function buceo(canvas, settings) {
     film: settings.film,
     volume: settings.volume,
     showcase: settings.showcase,
+    storefront: settings.storefront ? { tenant: settings.storefront } : null,
     deepFronts: !!settings.architecture,
     streetStudy: !!settings.streetStudy,
     districtStudy: !!settings.districtStudy,
@@ -35,11 +36,10 @@ export async function buceo(canvas, settings) {
   let clock = 0,
     level = settings.session?.level ?? 1,
     population = settings.session?.population;
-  pilot.update = (dt) => {
+  pilot.update = (dt, observer = pilot.explore?.state()) => {
     clock += dt;
     drive.lights.advance(dt, drive.car);
     const player = drive.state();
-    const observer = pilot.explore?.state();
     pilot.actors.update(dt, player, level, population, observer, pilot.explore?.walker());
     if (pilot.rig.place(player, clock, level, observer)) {
       const center = pilot.rig.focus;
@@ -81,9 +81,9 @@ export async function buceo(canvas, settings) {
     pilot.actors.reset();
     pilot.update(0);
   };
-  function step(dt, keys) {
+  function step(dt, keys, observer) {
     (pilot.explore ?? drive).step(dt, keys);
-    pilot.update(dt);
+    pilot.update(dt, observer);
   }
   async function view([x, y, z, lx, ly, lz]) {
     const position = (x, y, z) => [x + 116, z - 15, 188 - y];
@@ -129,6 +129,7 @@ export async function buceo(canvas, settings) {
     reset,
     step,
     view,
+    walkHeight: (x, y) => pilot.ground.heightAt(x, y),
     density,
     // Expose only camera coordinates for the deterministic street review.
     castCameras: [pilot.wardrobe?.commuter?.camera, pilot.wardrobe?.resident?.camera].filter(Boolean),

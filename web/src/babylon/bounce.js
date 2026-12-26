@@ -91,7 +91,8 @@ export function indirect(scene, pilot, materials) {
     return tex;
   }
   const day = map(bounce.data, 'Street bounce');
-  const lamps = streetPools(heads, ground, pilot.shopOpenings);
+  const openings = pilot.store ? [...(pilot.shopOpenings ?? []), pilot.store.opening] : pilot.shopOpenings;
+  const lamps = streetPools(heads, ground, openings);
   for (let i = 3; i < lamps.length; i += 4) lamps[i] = bounce.data[i];
   const night = map(lamps, 'Municipal luminaires');
   const bytes = new Uint8Array(lamps.length);
