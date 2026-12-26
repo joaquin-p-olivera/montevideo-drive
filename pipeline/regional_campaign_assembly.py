@@ -144,14 +144,21 @@ def review_sources(root, walls, index, added, observations):
     atomic(folder/"frontages.json", seal(dict(common, kind="regional-frontage-review", sectors=sectors)))
     atomic(folder/"gaps.json", gaps)
     ids = [r["id"] for r in queue]
-    results = scan(gaps, ids, folder, 12)
+    results = scan(gaps, ids, folder, 12, max_failures=3)
     if any(row[p]["status"] == "unavailable" for row in results.values() for p in ("commons", "panoramax")):
         # scan reuses successful or capped responses from the same sealed queue.
-        scan(gaps, ids, folder, 12)
+        scan(gaps, ids, folder, 12, max_failures=3)
     return dict(pendingFronts=sum(len(r["walls"]) for r in queue), queriedOwners=len(queue),
                 measuredFronts=sum("mapillary" in f for s in sectors for f in s["fronts"]),
                 passingColorGate=sum(f.get("colorReview", "missing") is None for s in sectors for f in s["fronts"]),
                 providers=read(folder/"summary.json")["providers"])
+
+
+def incoming_links(tiles, added):
+    """Native owner references added to previously certified tiles."""
+    return [dict(tile=t["id"], owner=d["tile"], id=bid)
+            for t in tiles if t["id"] not in added
+            for d in t["buildingDependencies"] if d["tile"] in added for bid in d["ids"]]
 
 
 def deliver(root, world, certificate, report, props, added, walls, index, receipt, plan, observations):
@@ -165,7 +172,8 @@ def deliver(root, world, certificate, report, props, added, walls, index, receip
     rejected = [(t["id"], b) for t in report["sectors"] for b in t["rejected"]]
     missing = [dict(tile=sid, id=b["id"], needed=b["support"]["missingTiles"])
                for sid, b in rejected if b["support"].get("missingTiles")]
-    audit.update(added=sorted(added), newRejected=sum(sid in added for sid, _ in rejected),
+    audit.update(added=sorted(added), incomingLinks=incoming_links(world["tiles"], added),
+                 newRejected=sum(sid in added for sid, _ in rejected),
                  newPendingLinks=sum(r["tile"] in added for r in audit["pending"]), missingSupport=missing,
                  batches=len(receipt["history"]), replans=len(plan.get("repairs", [])), sources=sources,
                  outsideOwners=sorted({r["owner"] for r in audit["pending"] if r["reason"] == "owner-outside-world"}))

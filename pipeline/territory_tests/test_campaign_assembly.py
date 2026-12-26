@@ -7,9 +7,9 @@ from unittest.mock import patch
 import zipfile
 
 from regional_campaign import seal
-from regional_campaign_assembly import attach, filter_props, frontages, resolve, review_sources
+from regional_campaign_assembly import attach, filter_props, frontages, incoming_links, resolve, review_sources
 from regional_campaign_plan import batches, members, owner_priorities
-from regional_world import glb_json, read
+from regional_world import digest, encoded, glb_json, read
 
 REFERENCE = Path(__file__).resolve().parents[1]/"reference"
 
@@ -22,6 +22,12 @@ class Neighbors(unittest.TestCase):
         demand = owner_priorities(world, rows)
         self.assertEqual(demand, {(2, 0): 1})
         self.assertEqual(members(batches(rows, {(0, 0)}, 2, 2, preferred=demand)[0]), ["x1_y0", "x2_y0"])
+
+    def test_incoming_links_exclude_older_neighbors_and_the_new_cores(self):
+        deps = [dict(tile="new", ids=["b1", "b2"]), dict(tile="other", ids=["c"])]
+        rows = [dict(id="old", buildingDependencies=deps), dict(id="new", buildingDependencies=deps[1:])]
+        self.assertEqual(incoming_links(rows, {"new"}),
+                         [dict(tile="old", owner="new", id=k) for k in ("b1", "b2")])
 
     def test_retained_catalog_owners_resolve_once(self):
         with gzip.open(REFERENCE/"rivera/world.json.gz") as f:
@@ -88,6 +94,18 @@ class FrontageReview(unittest.TestCase):
             self.assertTrue(data["reviewOnly"])
             self.assertFalse(walls[sid]["a"]["appearance"])
 
+    def test_continuous_outage_defers_only_the_unavailable_service(self):
+        from regional_completion_sources import scan
+        ids = ["x-7_y3", "x-6_y3", "x-5_y3"]
+
+        def probe(provider, *args):
+            return dict(status="unavailable" if provider == "commons" else "ok", checkedUTC="today")
+
+        with tempfile.TemporaryDirectory() as folder, patch("regional_completion_sources.probe", probe):
+            rows = scan(seal(dict(test=True)), ids, Path(folder), 12, max_failures=2)
+            self.assertEqual([rows[s]["commons"]["status"] for s in ids], ["unavailable", "unavailable", "deferred"])
+            self.assertTrue(all(r["panoramax"]["status"] == "ok" for r in rows.values()))
+
     def test_bind_color_to_geometry_and_keep_weak_evidence_separate(self):
         appearance = dict(estimatedMaterial="concrete", tintSRGB=[.1, .2, .3], confidence="limited")
         wall = dict(appearance=appearance, endpoints=[[0, 0], [0, 1]], building="b")
@@ -108,3 +126,17 @@ class FrontageReview(unittest.TestCase):
             self.assertIn(b["proposedId"], tiles[b["owner"]]["buildingIds"])
             for row in b["frontsInsidePilot"]:
                 self.assertEqual(bool(row["mapillary"]), bool(row["confidence"]))
+
+    def test_union_replay_binds_each_measurement_or_gap_to_one_front(self):
+        sample = read(REFERENCE/"union-frontages.json")
+        self.assertEqual(sample, seal({k: v for k, v in sample.items() if k != "revision"}))
+        self.assertTrue(sample["reviewOnly"])
+        rows = [r for t in sample["sectors"] for r in t["fronts"]]
+        self.assertEqual(len(rows), 245)
+        self.assertEqual(len({r["wallId"] for r in rows}), len(rows))
+        for row in rows:
+            self.assertEqual(row["wallId"], digest(encoded([row["buildingId"], row["endpoints"]]))[:24])
+            self.assertNotEqual(bool(row.get("missing")), bool(row.get("mapillary")))
+        measured = [r for r in rows if r.get("mapillary")]
+        self.assertEqual(len(measured), 14)
+        self.assertEqual(sum(r["colorReview"] is None for r in measured), 6)
