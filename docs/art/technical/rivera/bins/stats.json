@@ -1,0 +1,127 @@
+{
+  "browser": "156.0.8078.79",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "lod0": {
+    "clearance": {
+      "reach": 0.3141219305992127,
+      "carMin": [
+        -6.4604737758636475,
+        -0.15000000596046448,
+        3.30685818195343
+      ],
+      "carMax": [
+        -1.9393608570098877,
+        1.3195149600505829,
+        5.453142046928406
+      ],
+      "lane": 3.1968579530715946,
+      "parkingGap": 0.9993608570098877
+    },
+    "sites": [
+      -3,
+      0,
+      2,
+      4
+    ],
+    "triangles": 39240,
+    "kitTriangles": 10480,
+    "draws": 15,
+    "kitDraws": 4,
+    "materials": 7,
+    "counts": {
+      "sidewalks/plain": 9,
+      "entrances/bronze": 9,
+      "windows/aluminium-1": 4,
+      "windows/aluminium-2": 3,
+      "windows/aluminium-0": 3,
+      "steel": 2,
+      "basket": 2,
+      "marked": 2,
+      "worn": 2,
+      "sidewalks/drive": 1,
+      "garages/wood": 1
+    }
+  },
+  "lod1": {
+    "clearance": {
+      "reach": 0.3141219305992127,
+      "carMin": [
+        -6.4604737758636475,
+        -0.15000000596046448,
+        3.30685818195343
+      ],
+      "carMax": [
+        -1.9393608570098877,
+        1.3195149600505829,
+        5.453142046928406
+      ],
+      "lane": 3.1968579530715946,
+      "parkingGap": 0.9993608570098877
+    },
+    "sites": [
+      -3,
+      0,
+      2,
+      4
+    ],
+    "triangles": 16346,
+    "kitTriangles": 5456,
+    "draws": 15,
+    "kitDraws": 4,
+    "materials": 7,
+    "counts": {
+      "sidewalks/plain": 9,
+      "entrances/bronze": 9,
+      "windows/aluminium-1": 4,
+      "windows/aluminium-2": 3,
+      "windows/aluminium-0": 3,
+      "steel": 2,
+      "basket": 2,
+      "marked": 2,
+      "worn": 2,
+      "sidewalks/drive": 1,
+      "garages/wood": 1
+    }
+  },
+  "lod2": {
+    "clearance": {
+      "reach": 0.3141219305992127,
+      "carMin": [
+        -6.4604737758636475,
+        -0.15000000596046448,
+        3.30685818195343
+      ],
+      "carMax": [
+        -1.9393608570098877,
+        1.3195149600505829,
+        5.453142046928406
+      ],
+      "lane": 3.1968579530715946,
+      "parkingGap": 0.9993608570098877
+    },
+    "sites": [
+      -3,
+      0,
+      2,
+      4
+    ],
+    "triangles": 5742,
+    "kitTriangles": 1824,
+    "draws": 15,
+    "kitDraws": 4,
+    "materials": 7,
+    "counts": {
+      "sidewalks/plain": 9,
+      "entrances/bronze": 9,
+      "windows/aluminium-1": 4,
+      "windows/aluminium-2": 3,
+      "windows/aluminium-0": 3,
+      "steel": 2,
+      "basket": 2,
+      "marked": 2,
+      "worn": 2,
+      "sidewalks/drive": 1,
+      "garages/wood": 1
+    }
+  }
+}
