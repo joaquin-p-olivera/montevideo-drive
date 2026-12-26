@@ -51,6 +51,8 @@ def survey_gaps(root, world, folder, prior, scope, limit, owners, token, *, reco
                   complementary=[])
     if adaptive:
         report["allocated"] = sum(j["budget"] for j in queue)
+        report["ownerLimit"] = owners
+        report["perOwnerLimit"] = limit
     if not owners or limit < 2 or not queue:
         return prior, report
     require(token, "Camera access required")

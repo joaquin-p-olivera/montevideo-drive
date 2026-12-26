@@ -76,10 +76,11 @@ def wall_layers(previous, city, out, added, cumulative, limit, token, reuse, *, 
     for tile in index["tiles"]:
         if tile["id"] in owners:
             coverage.update({key: tile[key] for key in ("fronts", "measuredTints", "missingPhotos")})
-    return dict(camera={k: report.get(k, 0) for k in ("allocated", "selected", "analyzed", "newSegments")},
-                campaignCoverage=coverage, requested=len(pending) if limit >= 2 else 0, budgetPerSector=limit,
+    camera = {k: report.get(k, 0) for k in ("allocated", "selected", "analyzed", "newSegments")}
+    return dict(campaignCoverage=coverage, requested=len(pending) if limit >= 2 else 0, budgetPerSector=limit,
                 remaining=sorted(set(photos.pending(todo)) & set(cumulative)),
-                measuredWalls=len(observations["walls"]), preview=preview["stats"])
+                measuredWalls=len(observations["walls"]), preview=preview["stats"],
+                **({"camera": camera} if adaptive else {}))
 
 
 def browser_check(previous, city, plan, preview):

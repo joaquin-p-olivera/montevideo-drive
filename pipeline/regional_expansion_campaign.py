@@ -10,7 +10,8 @@ from types import SimpleNamespace
 
 import lidar_catalog as lidar
 import regional_archive as archive
-from regional_campaign import atomic
+from regional_campaign import atomic, seal
+from regional_campaign_scale import progress
 from regional_campaign_delivery import certify, inventory
 from regional_campaign_history import resume
 from regional_campaign_plan import members, next_build, prepare
@@ -141,12 +142,16 @@ def execute(seed, plan, history, root, catalog, roofer, token, max_batches, *,
                     plan = revised
             receipt = certify(seed, work, build, plan, history, token)
             verify_history(plan, receipt)
+            audit = progress(plan, receipt) if plan.get("request", {}).get("targetTotal") else None
             (work/"delivery").rename(destination)
         history = receipt["history"]
         certificate = receipt["revision"]
         atomic(root/"plan.json", plan)
         atomic(root/"latest.json", dict(directory=label, certificate=receipt["revision"],
                                         worldRevision=receipt["worldRevision"], complete=receipt["complete"]))
+        if audit is not None:
+            atomic(root/"progress.json", seal(dict(kind="regional-expansion-progress", schemaVersion=1,
+                                                   certificate=certificate, **audit)))
         # Only retire this invocation's previous bundle after the successor is durable.
         if latest:
             shutil.rmtree(latest)

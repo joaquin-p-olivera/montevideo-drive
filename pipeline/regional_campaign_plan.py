@@ -76,8 +76,9 @@ def prospects(request, index, data, districts, catalog, saved, *, pinned=None):
     else:
         targets = scope(initial, request["neighborhood"], request["bounds"])
     require(targets, "The selected area does not intersect Montevideo")
+    block = 6 if request.get("targetTotal") else territory.BLOCK
     surveys = pinned or ([read(path) for path in saved] if saved else
-               [survey.survey(catalog, window) for window in windows(initial, targets, 6 if request.get("targetTotal") else territory.BLOCK)])
+                         [survey.survey(catalog, window) for window in windows(initial, targets, block)])
     require(surveys, "No survey prospects in this area")
     plan = territory.build(data, districts, index, revision, surveys)
     certified = {tuple(t["index"]) for t in plan["tiles"] if t["status"] == "certified"}

@@ -54,3 +54,32 @@ def allocate(queue, prior, limit, owners, *, revisit):
         winner = max(available, key=lambda j: j["weight"]/(j["budget"]+2))
         winner["budget"] += 2
     return jobs
+
+
+def progress(plan, receipt):
+    """Reconcile a complete or resumed campaign using the certified batch history."""
+    request = plan["request"]
+    limit = request["photoLimit"]
+    initial = request["targetTotal"] - request["count"]
+    selected = {t["id"] for t in plan["selected"]}
+    require(len(selected) == len(plan["selected"]) == request["count"]
+            and selected <= set(request["frontier"]), "Invalid expansion selection")
+    done, rows = set(), []
+    for record in receipt["history"]:
+        ids, proof = set(record["added"]), record["verification"]
+        camera = record["walls"]["camera"]
+        require(len(ids) == len(record["added"]) and ids <= selected and done.isdisjoint(ids)
+                and proof["priorTiles"] == initial + len(done)
+                and proof["totalTiles"] == initial + len(done) + len(ids), "Expansion history drift")
+        ceiling = 2*len(ids)*max(1, limit//3) if limit >= 2 else 0
+        require(0 <= camera["analyzed"] <= camera["selected"] <= camera["allocated"] <= ceiling,
+                "Invalid first-pass budget")
+        done.update(ids)
+        rows.append(dict(owners=sorted(ids), total=proof["totalTiles"], camera=camera,
+                         buildings=proof["addedBuildings"], props=proof["addedProps"],
+                         routePeakBytes=proof["browserRoute"]["residentAndReservedBytes"]["maximum"]))
+    require(receipt["complete"] == (done == selected), "Inconsistent target completion")
+    return dict(initial=initial, target=request["targetTotal"], reached=initial+len(done),
+                remaining=sorted(selected-done), batches=rows, repairs=len(plan.get("repairs", [])),
+                camera={k: sum(t["camera"][k] for t in rows)
+                        for k in ("allocated", "selected", "analyzed", "newSegments")})

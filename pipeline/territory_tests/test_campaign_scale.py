@@ -1,0 +1,112 @@
+import unittest
+
+from regional_campaign import seal
+from regional_campaign_plan import batches, members, windows
+from regional_campaign_scale import allocate, frontier, progress, rank
+from regional_expansion_campaign import verify_history
+
+
+class Coverage(unittest.TestCase):
+    def test_reachable_rings_only(self):
+        tiles = [dict(id=str(i), status="survey", edgeSteps=i//3+1, index=[i, 0]) for i in range(12)]
+        tiles.extend([dict(id="sea", status="survey", edgeSteps=None),
+                      dict(id="held", status="prior-repair", edgeSteps=1)])
+        plan = dict(tiles=tiles)
+        self.assertEqual(frontier(plan, 2), list("012345"))
+        self.assertEqual(frontier(plan, 3), list("012345678"))
+        self.assertEqual(list(windows(plan, set(frontier(plan, 3)), 6)), [[0, 0, 6, 1], [6, 0, 9, 1]])
+        for count in (-1, 0, 1, 13, 257):
+            with self.assertRaises(ValueError):
+                frontier(plan, count)
+
+    def test_area_weighted_coverage_and_neighbor_requests(self):
+        plan = dict(grid=dict(tileSizeMeters=10),
+                    neighborhoods={"old": dict(areaM2=500, certifiedM2=400),
+                                   "new": dict(areaM2=500, certifiedM2=0)},
+                    tiles=[dict(index=[i, 0], zonesM2=dict(urban=100), neighborhoodsM2=parts)
+                           for i, parts in enumerate([{"old": 100}, {"new": 100}, {"old": 50, "new": 50}])])
+        rows = {(i, 0): {} for i in range(3)}
+        self.assertEqual(rank(plan, rows, {(0, 0): 1}), {(0, 0): 220, (1, 0): 200, (2, 0): 160})
+
+    def test_exact_354_to_400_with_four_connected_batches(self):
+        baseline = {(x, y) for x in range(-59, 0) for y in range(6)}
+        rows = {(x, y): dict(id=f"x{x}_y{y}", sourceSheets=["one"]) for x in range(10) for y in range(6)}
+        plan = batches(rows, baseline, 46, 12, balanced=True)
+        self.assertEqual([len(members(g)) for g in plan], [12, 12, 12, 10])
+        for group in plan:
+            for block in group:
+                cells = set(map(tuple, block))
+                self.assertTrue(cells.isdisjoint(baseline))
+                self.assertTrue(any((x-1, y) in baseline or (x, y-1) in baseline for x, y in cells))
+                baseline.update(cells)
+        self.assertEqual(len(baseline), 400)
+
+    def test_terminal_count_and_intermediate_delta_are_checked(self):
+        plan = seal(dict(kind="regional-campaign-plan", schemaVersion=1, request=dict(baseline="p", targetTotal=400),
+                         groups=[[[[1, 1], [1, 2]]]]))
+        for before, after in [(398, 400), (397, 399), (397, 400)]:
+            proof = dict(priorTiles=before, totalTiles=after, passed=True, newTiles=2,
+                         previousRevision="p", currentRevision="c")
+            row = dict(added=["x1_y1", "x1_y2"], previous="p", worldRevision="c", verification=proof)
+            receipt = seal(dict(kind="regional-campaign-certificate", schemaVersion=1, complete=True,
+                                planRevision=plan["revision"], history=[row], worldRevision="c"))
+            if (before, after) == (398, 400):
+                verify_history(plan, receipt)
+            else:
+                with self.assertRaises(ValueError):
+                    verify_history(plan, receipt)
+
+
+class Cameras(unittest.TestCase):
+    def setUp(self):
+        self.queue = [dict(id=s, missing=n, attempts=1, refine=False)
+                      for s, n in [("few", 1), ("many", 100), ("pair", 50)]]
+        self.prior = dict(tiles=[dict(tile="pair", recoveryViews=dict(counts={"pair-outside-budget": 30}))])
+
+    def test_unequal_demand_and_stable_allocation(self):
+        jobs = allocate(self.queue, self.prior, 12, 3, revisit=False)
+        self.assertEqual(jobs, allocate(list(reversed(self.queue)), self.prior, 12, 3, revisit=False))
+        self.assertEqual({j["id"]: j["budget"] for j in jobs}, dict(few=2, many=12, pair=10))
+        self.assertTrue(all("budget" not in r for r in self.queue))
+
+    def test_recovery_prioritizes_reachable_pairs(self):
+        jobs = allocate(self.queue, self.prior, 12, 1, revisit=True)
+        self.assertEqual([(j["id"], j["refine"]) for j in jobs], [("pair", True)])
+
+    def test_upper_bounds_include_zero_odd_and_small_limits(self):
+        for limit in range(101):
+            for revisit in (False, True):
+                for owners in range(5):
+                    result = allocate(self.queue, self.prior, limit, owners, revisit=revisit)
+                    self.assertLessEqual(len(result), owners)
+                    self.assertEqual(len(set(j["id"] for j in result)), len(result))
+                    for job in result:
+                        self.assertTrue(2 <= job["budget"] <= min(limit, 2*job["missing"]))
+                        self.assertEqual(job["budget"] % 2, 0)
+                    if limit < 2:
+                        self.assertFalse(result)
+
+
+class Resumption(unittest.TestCase):
+    def test_resume_counts_all_batches_and_rejects_reuse_or_overspend(self):
+        plan = dict(request=dict(targetTotal=400, count=4, photoLimit=12, frontier=list("abcde")),
+                    selected=[dict(id=k) for k in "abcd"])
+
+        def batch(owners, before):
+            return dict(added=list(owners), walls=dict(camera=dict(allocated=16, selected=15, analyzed=14, newSegments=4)),
+                        verification=dict(priorTiles=before, totalTiles=before+2, addedBuildings=50, addedProps=22,
+                                          browserRoute=dict(residentAndReservedBytes=dict(maximum=500))))
+
+        receipt = dict(history=[batch("ab", 396)], complete=False)
+        state = progress(plan, receipt)
+        self.assertEqual((state["reached"], state["remaining"]), (398, ["c", "d"]))
+        receipt["history"].append(batch("cd", 398))
+        receipt["complete"] = True
+        state = progress(plan, receipt)
+        self.assertEqual((state["reached"], state["camera"]["analyzed"]), (400, 28))
+        receipt["history"][1]["walls"]["camera"]["allocated"] = 17
+        with self.assertRaisesRegex(ValueError, "budget"):
+            progress(plan, receipt)
+        receipt["history"][1] = batch("bc", 398)
+        with self.assertRaisesRegex(ValueError, "history"):
+            progress(plan, receipt)

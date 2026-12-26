@@ -238,6 +238,9 @@ jobs:
           echo "directory=$(jq -r .directory data/series/latest.json)" >> "$GITHUB_OUTPUT"
           jq -r '"complete=\(.complete)","certificate=\(.certificate)"' data/series/latest.json >> "$GITHUB_OUTPUT"
           cat data/series/latest.json >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f data/series/progress.json ]]; then
+            jq -r '"", "Certified \(.reached) of \(.target) sectors. First pass analyzed \(.camera.analyzed) images out of \(.camera.allocated) allocated. Repairs \(.repairs)."' data/series/progress.json >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v4
         if: always() && steps.checkpoint.outputs.directory != ''
         with:
@@ -251,6 +254,7 @@ jobs:
           path: |
             data/series/plan.json
             data/series/latest.json
+            data/series/progress.json
             data/series/diagnostics/
   quality:
     needs: campaign
