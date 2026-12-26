@@ -1,3 +1,4 @@
+import { installBlock } from './rivera-block.js';
 import { installStore } from './solano-store.js';
 import { installArchitecture } from './architecture.js';
 import { installRivera } from './rivera-models.js';
@@ -338,6 +339,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   if (pilot?.storefront?.anchor) {
     pilot.store = await installStore(scene, shadow, pilot);
   }
+  if (pilot?.blockSites?.length) pilot.fitted = await installBlock(scene, shadow, pilot.blockSites);
   if (integral) exposure(scene, materials, pilot);
   if (integral) await installHero(scene, pilot, shadow);
   if (pilot?.film?.detail) {
@@ -504,6 +506,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             ...(pilot.showcase
               ? {
                   ...(pilot.store ? { storefront: pilot.store.stats() } : {}),
+                  ...(pilot.fitted ? { fitted: pilot.fitted.stats() } : {}),
                   architecture: pilot.architecture?.stats() ?? null,
                   riveraQuality: {
                     temporal: !!temporal,

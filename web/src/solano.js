@@ -524,7 +524,8 @@ export function solanoDetails(
   frontage = false,
   block = false,
   street = false,
-  storefront = null
+  storefront = null,
+  blockSites = null
 ) {
   const openings = [];
   const lettering = [];
@@ -656,8 +657,35 @@ export function solanoDetails(
       else if (color === glass || color === railingGlass) panes.push([matrix, color, bottom]);
       else boxes.push([matrix, color, finish, u - w / 2, bottom, w, h, tilt ? 0 : d, depth + d / 2]);
     }
+    // Model origins are at the sill, with local +Z pointing to the street.
+    // Reuse the matched elevation even when its cadastral index has changed.
+    function fit(family, model, u, bottom, depth, ...scale) {
+      blockSites.push({
+        id,
+        family,
+        model,
+        scale,
+        x: x + dx * u - side * dy * depth,
+        y: y + dy * u + side * dx * depth,
+        z: base + bottom,
+        yaw: angle + (side > 0 ? Math.PI : 0),
+      });
+    }
     const openShop = frontage && (build === express || build === expressSide);
     function windowBay(u, z, w, h, depth, panes, tint, display = false) {
+      if (blockSites && (build === redHouse || (build === terrace && z > 5))) {
+        fit(
+          'windows',
+          build === redHouse ? 'iron-1' : 'aluminium-2',
+          u,
+          z,
+          depth + 0.26,
+          w / 1.58,
+          h / 1.4,
+          0.52
+        );
+        return;
+      }
       const recessed = openShop && display;
       if (!recessed) box(u, z, depth, w, h, 0.08, shadow);
       if (tint) {
@@ -708,7 +736,32 @@ export function solanoDetails(
     const threshold = (u = length / 2, depth = 0.6) =>
       ground.heightAt(x + dx * u - side * dy * depth, y + dy * u + side * dx * depth) - base;
     const firstBox = boxes.length;
-    if (openShop) build(box, windowBay, length, sign, threshold, true);
+    if (blockSites && build === apartments) {
+      const bottom = threshold(length / 2, 0.64) - 0.04;
+      fit(
+        'apartments',
+        'front-plaster',
+        length / 2,
+        bottom,
+        0.64,
+        length / 9.38,
+        (13.28 - bottom) / 12.16,
+        0.53
+      );
+    } else if (blockSites && build === riveraBrick) {
+      // Seven residential floors sit above the retained PuntoColor shop.
+      const sy = (25.49 - 3.76) / (7 * 2.92);
+      riveraBrick(box, windowBay, length, sign, true);
+      fit('apartments', 'front-brick', length / 2, 3.76 - 3.4 * sy, 1.3, length / 16.14, sy, 1);
+    } else if (blockSites && build === redHouse) {
+      redHouse(box, windowBay, length, true);
+      fit('balconies', 'iron', 2.5, 6.22, 0.45, 5 / 4.8, 1, 1.24);
+    } else if (blockSites && build === balconyHouse) {
+      balconyHouse(box, windowBay, length, true);
+      const u = length - 1.04;
+      const bottom = threshold(u, 2.065) - 0.015;
+      fit('entrances', 'bronze', u, bottom, 2.065, 1.8 / 2.4, (3.2 - bottom) / 3.6, 1);
+    } else if (openShop) build(box, windowBay, length, sign, threshold, true);
     else build(box, windowBay, length, sign, threshold);
     if (openShop && build === expressSide) {
       // Small red blade under the Rivera canopy, visible along the pavement.
@@ -945,15 +998,17 @@ function apartments(box, bay, w) {
   box(w / 2, 12.6, 0.69, w, 0.68, 1.4, concrete);
 }
 
-function redHouse(box, bay, w) {
+function redHouse(box, bay, w, modular = false) {
   box(w / 2, 4, 0.2, w, 5.95, 0.43, rust);
   box(2.52, 6.3, 0.44, 5, 3.52, 0.16, ivory);
   bay(2.7, 7.2, 2.95, 1.42, 0.56, 2);
   bay(6.93, 7.08, 2.41, 1.75, 0.48, 2);
   bay(6.93, 4.35, 2.41, 1.6, 0.48, 3);
-  box(2.5, 6, 0.91, 5, 0.22, 1.84, ivory);
-  box(2.5, 6.2, 1.72, 5, 0.68, 0.15, rust);
-  box(2.5, 6.88, 1.72, 5, 0.08, 0.19, ivory);
+  if (!modular) {
+    box(2.5, 6, 0.91, 5, 0.22, 1.84, ivory);
+    box(2.5, 6.2, 1.72, 5, 0.68, 0.15, rust);
+    box(2.5, 6.88, 1.72, 5, 0.08, 0.19, ivory);
+  }
   box(w / 2, 9.86, 0.8, w + 0.17, 0.16, 1.72, ivory);
   box(w / 2, 10, 1.62, w + 0.17, 0.11, 0.15, rust);
 }
@@ -1002,7 +1057,7 @@ function partyWall(box, bay, w) {
 }
 
 // On the east sidewalk u increases to the viewer's left.
-function balconyHouse(box, bay, w) {
+function balconyHouse(box, bay, w, modular = false) {
   box(w / 2, 0, 0.12, w, 9.46, 0.28, ivory);
   for (const z of [3.2, 6.24]) {
     // The lower floor of the LiDAR envelope extends almost to the rail.
@@ -1023,9 +1078,13 @@ function balconyHouse(box, bay, w) {
   }
   box(w / 2, 9.16, 0.94, w, 0.32, 1.92, 0xb6ad9d);
   for (const u of [0.2, w - 0.2]) box(u, 3.18, 0.88, 0.4, 6.28, 1.8, ivory);
-  box(w / 2, 0, 1.9, w, 3.2, 0.17, 0x52483e);
+  if (modular) {
+    // Leave the recess open all the way to the inner door.
+    box((w - 1.94) / 2, 0, 1.9, w - 1.94, 3.2, 0.17, 0x52483e);
+    box(w - 0.07, 0, 1.9, 0.14, 3.2, 0.17, 0x52483e);
+  } else box(w / 2, 0, 1.9, w, 3.2, 0.17, 0x52483e);
   bay(3.24, 0.12, 5.75, 2.31, 2.05, 4);
-  bay(w - 1.04, 0.12, 1.45, 2.53, 2.05, 1);
+  if (!modular) bay(w - 1.04, 0.12, 1.45, 2.53, 2.05, 1);
   box(3.23, 2.47, 2.17, 6.04, 0.69, 0.25, 0x813d38);
   box(3.23, 2.42, 2.27, 6.08, 0.07, 0.32, 0x282622);
   box(3.24, 2.01, 2.18, 5.75, 0.11, 0.06, steel);
@@ -1416,14 +1475,15 @@ function brickEntrance(box, bay, w) {
   for (const h of [4.82, 5.78, 6.12]) box(mid, h, 1.13, 6, 0.17, 0.78, ivory);
 }
 
-function riveraBrick(box, bay, w, sign) {
+function riveraBrick(box, bay, w, sign, shopOnly = false) {
   // Rivera, October 2026. The fascia and the narrow horizontal balcony
   // rails are visible in 1493956002566764 and 2261184518145316.
-  box(w / 2, 0, 0.6, w, 25.49, 1.28, 0x98513f, BRICK);
+  box(w / 2, 0, 0.6, w, shopOnly ? 3.76 : 25.49, 1.28, 0x98513f, BRICK);
   bay(w / 2, 0.13, w - 1, 2.64, 1.41, 7);
   box(w / 2, 2.22, 1.55, w - 1, 0.1, 0.06, steel);
   box(w / 2, 2.79, 1.84, w - 0.26, 0.91, 1.24, 0x18263d);
   sign('PuntoColor', 3.24, 2.48, '#1d3052', '#f3f3ee', w / 2, w - 0.3, 0.88);
+  if (shopOnly) return;
   for (let j = 0; j < 7; j++) {
     const z = 3.76 + j * 3.06;
     for (const u of [w * 0.27, w * 0.73]) {

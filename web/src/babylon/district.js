@@ -516,7 +516,8 @@ export async function district(enhanced = false, pilot = null) {
     pilot?.frontage,
     pilot?.riveraBlock,
     pilot?.streetStudy,
-    pilot?.storefront
+    pilot?.storefront,
+    pilot?.blockSites
   );
   flattenSetbacks(city, ground);
   gradeVerge(details, ground);
