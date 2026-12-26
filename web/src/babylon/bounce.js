@@ -100,6 +100,8 @@ export function indirect(scene, pilot, materials) {
   for (const [kind, mat] of materials) {
     if (wallKinds.has(kind)) new WallBounce(mat, walls);
   }
+  for (const mat of pilot.fitted?.walls ?? []) new WallBounce(mat, walls);
+  if (pilot.store?.shell) new WallBounce(pilot.store.shell, walls);
   let wallSource;
   const surfaces = [...receivers].map((k) => materials.get(k)).filter(Boolean);
   for (const mat of surfaces) new CrownShade(mat, wide);

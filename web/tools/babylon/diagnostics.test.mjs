@@ -47,3 +47,18 @@ test('unsupported GPU counters are unavailable and reports exclude save data', (
   assert.equal(data.residentSectorBytes, 100);
   assert.equal(data.player, undefined);
 });
+
+test('Showcase measurements identify the fitted block and flag missing interiors', () => {
+  const fitted = { sites: 19, materials: 9, tiers: [1, 6, 12], triangles: 13000, batches: 19 };
+  const stats = { fitted, storefront: { room: 'cafe' } };
+  const sim = { stats: () => stats, explore: { state: () => ({ mode: 'drive' }) } };
+  const settings = { volume: true, showcase: true, session: { cap: 30, level: 2 } };
+  assert.equal('fitted' in snapshot(sim, settings), false);
+  settings.integratedBlock = true;
+  assert.deepEqual(snapshot(sim, settings).fitted, fitted);
+  assert.equal(snapshot(sim, settings).room, 'cafe');
+  delete stats.storefront;
+  delete stats.fitted;
+  assert.equal(snapshot(sim, settings).room, null);
+  assert.equal(snapshot(sim, settings).fitted, null);
+});

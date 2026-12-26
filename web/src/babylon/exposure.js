@@ -12,8 +12,8 @@ import { blockSurface, blockWear } from './block-surface.js';
 
 // The surveyed sky field starts in the north. Contact and tire masks start
 // in the south. Leave both in their native orientation and flip V once.
-export function streetMask(city, ground, props, parts) {
-  const contacts = contactField(city, props);
+export function streetMask(city, ground, props, parts, fitted) {
+  const contacts = contactField(city, props, fitted);
   stampContacts(contacts, ground, parts, props.stops);
   const { width: w, height: h, data } = contacts;
   const { width, height, data: wear } = roadField(city.size, pereyraNetwork(props.network));

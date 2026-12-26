@@ -1,3 +1,4 @@
+import { releaseUnusedMaps } from './kit-textures.js';
 import { CityMaterial } from './city-material.js';
 import { LoadAssetContainerAsync, VertexBuffer } from '@babylonjs/core';
 import { bay } from '../rivera-lab/solano-bay.js';
@@ -35,15 +36,16 @@ export function fitFoot(mesh, anchor, ground, floor) {
 }
 
 export async function installStore(scene, shadow, pilot) {
-  const { tenant, anchor } = pilot.storefront;
+  const { tenant, anchor, room } = pilot.storefront;
   const floor = footElevation(anchor, pilot.ground, 0);
   const yaw = Math.atan2(-anchor.dy, -anchor.dx);
   // A single tenant occupies the opening. Keep its three small tiers ready
   // to switch without loading new materials or compiling during a turn.
   const tiers = [];
-  let shell, glass;
+  let shell, glass, interior;
+  const front = room ? 'open-coffee' : tenant;
   for (let lod = 0; lod < 3; lod++) {
-    const kit = await LoadAssetContainerAsync('./models/buceo/solano/' + tenant + '-' + lod + '.glb', scene, {
+    const kit = await LoadAssetContainerAsync('./models/buceo/solano/' + front + '-' + lod + '.glb', scene, {
       pluginExtension: '.glb',
     });
     const root = kit.meshes[0];
@@ -69,8 +71,38 @@ export async function installStore(scene, shadow, pilot) {
       mesh.receiveShadows = mesh === opaque;
       mesh.name = 'Solano ' + tenant + ' ' + source.name + ' ' + lod;
     }
+    if (room) releaseUnusedMaps(kit);
     shadow.addShadowCaster(opaque, false);
-    tiers.push({ root, triangles: (opaque.getTotalIndices() + pane.getTotalIndices()) / 3 });
+    let indices = opaque.getTotalIndices() + pane.getTotalIndices();
+    if (room) {
+      const furnishings = await LoadAssetContainerAsync(
+        './models/buceo/solano/interiors/' + room + '-' + lod + '.glb',
+        scene,
+        { pluginExtension: '.glb' }
+      );
+      const space = furnishings.meshes[0];
+      furnishings.addAllToScene();
+      space.parent = root;
+      // Compress only the room depth. Keep products behind the glazing
+      // and leave clearance for the original masonry at the back of the bay.
+      space.scaling.z = 0.8;
+      space.position.z = -0.05;
+      for (const item of furnishings.meshes) {
+        if (!item.getTotalVertices()) continue;
+        item.isPickable = false;
+        item.receiveShadows = true;
+        indices += item.getTotalIndices();
+        if (!interior) interior = item.material;
+        else if (interior !== item.material) {
+          const duplicate = item.material;
+          item.material = interior;
+          duplicate.dispose();
+        }
+      }
+      releaseUnusedMaps(furnishings);
+    }
+
+    tiers.push({ root, triangles: indices / 3 });
   }
   shell.name = 'Solano finish';
   glass.name = 'Solano glazing';
@@ -86,13 +118,16 @@ export async function installStore(scene, shadow, pilot) {
   const displayX = tenant === 'coffee' ? 0.62 : -0.62;
   const [x, y] = shopPoint(anchor, displayX, -0.175);
   const lighting = new DisplayLighting(shell, anchor, floor, displayX);
+  const roomLight = interior && new DisplayLighting(interior, anchor, floor, displayX, true);
   let tier = 2;
   tiers[tier].root.setEnabled(true);
   return {
     glass,
+    shell: room ? shell : null,
     floor,
     illuminate(lamps) {
       lighting.lamps = lamps;
+      if (roomLight) roomLight.lamps = lamps;
     },
     opening: {
       position: [x, floor + 1.63, -y],
@@ -108,19 +143,23 @@ export async function installStore(scene, shadow, pilot) {
       tier = next;
       tiers[tier].root.setEnabled(true);
     },
-    stats: () => ({ tenant, tier, triangles: tiers[tier].triangles, floor, lamps: lighting.lamps }),
+    stats: () => ({ tenant, room, tier, triangles: tiers[tier].triangles, floor, lamps: lighting.lamps }),
   };
 }
 
 // Evaluate the shelf lights on the storefront material only. Each light
 // fades at the confines of the case, including behind the opaque jambs.
 class DisplayLighting extends CityMaterial {
-  constructor(mat, anchor, floor, center) {
-    super(mat, 'Solano shelf lights', 188, {}, true, true);
+  constructor(mat, anchor, floor, center, interior = false) {
+    super(mat, 'Solano shelf lights', 188, { SOLANO_INTERIOR: false }, true, true);
+    this.interior = interior;
     this.anchor = anchor;
     this.floor = floor;
     this.center = center;
     this.lamps = 0;
+  }
+  prepareDefines(defines) {
+    defines.SOLANO_INTERIOR = this.interior;
   }
   getClassName() {
     return 'SolanoDisplayLighting';
@@ -147,6 +186,21 @@ class DisplayLighting extends CityMaterial {
         let axisShop: vec2f = uniforms.shopAxis.xy;
         let shopU: f32 = dot(p.xz,axisShop)-uniforms.shopAxis.z;
         let shopZ: f32 = dot(p.xz,vec2f(-axisShop.y,axisShop.x));
+        ${
+          this.interior
+            ? `
+        // Two pendants light the counter. The rear shelving receives softer
+        // spill and the ceiling stays dark without an extra scene light.
+        let radius: f32 = length(vec2f(abs(shopU)-.95, shopZ+.946));
+        let drop: f32 = max(0.,2.06-p.y);
+        let cone: f32 = exp(-radius*radius/(.07+.46*drop));
+        let down: f32 = (1.-smoothstep(2.,2.14,p.y))/(1.+drop*drop);
+        let bulb: f32 = (1.-smoothstep(.09,.18,radius))*(1.-smoothstep(.035,.105,abs(p.y-2.05)));
+        let back: f32 = smoothstep(1.25,2.58,-shopZ);
+        let warm: f32 = .115+.18*back+.57*cone*down+uniforms.shopOrigin.w*(.26+.22*back+1.45*cone*down+1.2*bulb);
+        finalDiffuse += surfaceAlbedo*vec3f(1.,.76,.53)*warm;
+        `
+            : `
         let inCase: f32 = (1.-smoothstep(1.79,1.91,abs(shopU)))*(1.-smoothstep(-.42,-.16,shopZ))
           *smoothstep(.42,.65,p.y)*(1.-smoothstep(2.42,2.75,p.y));
         let vertical: f32 = p.y-1.84;
@@ -158,6 +212,8 @@ class DisplayLighting extends CityMaterial {
         let signLight: f32 = smoothstep(2.88,2.98,p.y)*(1.-smoothstep(3.4,3.52,p.y))*smoothstep(.02,.075,shopZ);
         finalDiffuse += surfaceAlbedo*vec3f(1.,.754,.50)*
           (inCase*(.19+.45*pool+lamp*(.48+1.35*pool))+.54*lamp*signLight);
+        `
+        }
       }`,
     };
   }

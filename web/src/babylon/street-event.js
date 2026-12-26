@@ -5,15 +5,19 @@ import { streetLife } from './street-life.js';
 
 // One surveyed site on Rivera. Keep the original batches if either rig or
 // the survey is absent. The renderer reads these source matrices on select.
-export function installStreet(scene, { instances, props, wardrobe }, conflict) {
+export function installStreet(scene, { instances, props, wardrobe, blockSites }, conflict) {
   const { commuter, resident } = wardrobe;
   if (conflict && (!commuter.entry || !resident.entry)) return null;
   if (!conflict && (commuter.entry?.key !== 'm05' || resident.entry?.key !== 'fb1')) return null;
   const index = props.containers.findIndex(([x, y]) => Math.hypot(x + 115.11, y - 198.73) < 0.1);
   const batches = instances.filter((m) => m.name === 'street-containers');
-  if (index < 0 || batches.length !== 2 || batches.some((m) => m.count !== props.containers.length))
-    return null;
+  if (index < 0) return null;
   const [x, y, z, heading] = props.containers[index];
+  // Showcase stages static bins before wardrobe installation. Claim this
+  // one placement only after constructing its working lid and actors.
+  const fitted = blockSites?.find((site) => site.family === 'bins' && site.x === x && site.y === y);
+  if (!fitted && (batches.length !== 2 || batches.some((m) => m.count !== props.containers.length)))
+    return null;
   const curb = 0.09;
   const life = streetLife(scene, commuter, resident, { curb, passSide: -1 });
   const event = conflict ? confrontation(life, commuter, resident, ...conflict.extras) : null;
@@ -39,11 +43,13 @@ export function installStreet(scene, { instances, props, wardrobe }, conflict) {
       return shot ? { ...shot, eye: toWorld(shot.eye), aim: toWorld(shot.aim) } : null;
     };
   }
-  for (const m of batches) {
-    const last = (m.count - 1) * 16;
-    m.instanceMatrix.array.copyWithin(index * 16, last, last + 16);
-    m.count--;
-  }
+  if (fitted) blockSites.splice(blockSites.indexOf(fitted), 1);
+  else
+    for (const m of batches) {
+      const last = (m.count - 1) * 16;
+      m.instanceMatrix.array.copyWithin(index * 16, last, last + 16);
+      m.count--;
+    }
   let start,
     previous,
     visits = 0,

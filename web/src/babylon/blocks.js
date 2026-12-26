@@ -198,6 +198,7 @@ export function rig(scene, pilot, texture) {
       floor.d = -Vector3.Dot(up, chassis.position);
     }
     pilot.riveraModels?.sway(clock);
+    pilot.fitted?.sway(clock);
     const above = focus.y - shadowFocus.y > 14;
     const refresh =
       above !== highView || lastLevel !== level || (observer.x - lastX) ** 2 + (observer.y - lastY) ** 2 >= 9;
@@ -208,6 +209,7 @@ export function rig(scene, pilot, texture) {
       lastLevel = level;
       pilot.grass?.update({ x: observer.x, y: observer.z, z: -observer.y });
       pilot.store?.select(observer.x, observer.y);
+      pilot.fitted?.select(observer.x, observer.y);
       pilot.architecture?.select(observer.x, observer.y);
       near = pilot.riveraModels?.select(observer.x, observer.y) ?? 0;
       far = 0;

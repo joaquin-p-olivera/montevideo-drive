@@ -1,4 +1,5 @@
 import { honk, reactionFrame, resetReactions } from './pedestrian-reactions.mjs';
+import { rooms } from '../rivera-lab/block-assets.js';
 import { route } from './stress.js';
 import { filmProfile } from './film.js';
 import { driveReview, reviewButton } from './route-review.js';
@@ -39,6 +40,10 @@ export async function startGame(webgl = false, loadCivilian = null) {
   const tenant = params.get('storefront');
   if (settings.architecture && loadCivilian && tenant !== 'off')
     settings.storefront = tenant === 'books' ? 'books' : 'coffee';
+  settings.integratedBlock = settings.architecture && !!loadCivilian && params.get('block') !== '0';
+  const room = params.get('interior');
+  if (settings.integratedBlock && settings.storefront === 'coffee')
+    settings.interior = rooms.includes(room) ? room : 'cafe';
   settings.temporal = settings.showcase && params.get('temporal') === '1';
   settings.compactScans = params.get('scans') === '2k';
   settings.volume = settings.showcase || params.get('rivera') === 'volume';
@@ -471,7 +476,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
           startle,
         })),
       // Keep one simulation and one temporal history for a full shot.
-      async passage(tick, camera) {
+      async passage(tick, camera, steps = 2) {
         if (!follow || tick === 0) {
           sim.reset(2);
           await sim.ready();
@@ -480,9 +485,9 @@ export async function startGame(webgl = false, loadCivilian = null) {
         if (camera) {
           const [x, y, tx, ty, lift] = camera;
           const z = sim.walkHeight(x, y) + lift;
-          // Keep the streaming focus on the pedestrian throughout the two ticks.
+          // Keep the streaming focus on the pedestrian throughout the fixed steps.
           const observer = { ...sim.drive.state(), mode: 'drone', x, y, z };
-          for (let i = 0; i < 2; i++) sim.step(1 / 60, new Set(), observer);
+          for (let i = 0; i < steps; i++) sim.step(1 / 60, new Set(), observer);
           const pose = [x, y, z, tx, ty, z];
           return { ...(await sim.view(pose)), pose };
         }

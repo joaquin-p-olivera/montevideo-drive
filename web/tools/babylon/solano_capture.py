@@ -26,7 +26,7 @@ def threshold():
     return [x, y, tx, ty, 1.20]
 
 
-def capture(path, variant, mode):
+def capture(path, variant, mode, sequence=None, query="", weather="clear"):
     path.mkdir(parents=True, exist_ok=True)
     with serve(WEB / 'public') as root, sync_playwright() as pw:
         browser = pw.chromium.launch(
@@ -67,8 +67,9 @@ def capture(path, variant, mode):
         )
         page.goto(
             root
-            + 'play.html?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather=clear&hour=16&fps=30&rivera=showcase&temporal=1&exposure=fixed&storefront='
-            + variant,
+            + f'play.html?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather={weather}&hour=16&fps=30&rivera=showcase&temporal=1&exposure=fixed&storefront='
+            + variant
+            + query,
             wait_until='commit',
         )
         page.wait_for_function('window.ready || window.failed')
@@ -78,9 +79,9 @@ def capture(path, variant, mode):
         page.add_style_tag(content='body>*:not(#world){display:none!important}')
         print('Ready', flush=True)
 
-        def snap(name, tick, width, camera=None, hour=16):
+        def snap(name, tick, width, camera=None, hour=16, steps=2, weather="clear"):
             start = time.monotonic()
-            state = page.evaluate("a=>study.passage(...a)", [tick, camera])
+            state = page.evaluate("a=>study.passage(...a)", [tick, camera, steps])
             page.screenshot(path=path / (name + '.jpg'), quality=94)
             if (
                 errors
@@ -93,7 +94,7 @@ def capture(path, variant, mode):
             ):
                 raise RuntimeError((errors, state))
             (path / (name + '.json')).write_text(
-                json.dumps(dict(pose=camera, tick=tick, hour=hour, weather='clear', state=state))
+                json.dumps(dict(pose=camera, tick=tick, hour=hour, weather=weather, state=state))
             )
             print(
                 name,
@@ -118,6 +119,8 @@ def capture(path, variant, mode):
             page.set_viewport_size(dict(width=width, height=width * 9 // 16))
             page.evaluate("window.dispatchEvent(new Event('resize'))")
 
+        if sequence:
+            sequence(page, resize, snap, set_hour)
         if mode in ('all', 'motion', 'drive'):
             resize(1280)
             for i in range(60):

@@ -1,0 +1,220 @@
+import { releaseUnusedMaps } from './kit-textures.js';
+import { LoadAssetContainerAsync, Matrix, Quaternion, Vector3, VertexBuffer } from '@babylonjs/core';
+
+import { CanopyWind } from './rivera-models.js';
+
+const distances = {
+  apartments: [32, 78, 260],
+  windows: [18, 42, 156],
+  entrances: [16, 44, 156],
+  balconies: [22, 54, 156],
+  trees: [26, 62, 210],
+  bins: [14, 36, 105],
+};
+
+// Use a wider exit radius so the same pane and frame stay together when
+// the camera moves back and forth at the edge of a tier.
+export function detailAt(family, distance, previous = 3) {
+  const bands = distances[family];
+  for (let i = 0; i < bands.length; i++) {
+    if (distance < bands[i] + (previous <= i ? 5 : 0)) return i;
+  }
+  return 3;
+}
+
+export function blockTransform({ x, y, z, scale, yaw }) {
+  return Matrix.Compose(
+    new Vector3(...scale),
+    Quaternion.RotationYawPitchRoll(yaw, 0, 0),
+    new Vector3(x + 116, z - 15, 188 - y)
+  );
+}
+
+// These models were authored in survey orientation. Match the pruned
+// positions rather than relying on the order of props.json.
+const ash = [
+  [-80.44, 187.66, 'tree-273', 10.4, 4.46, 5.5],
+  [-84.17, 192.7, 'tree-297', 10.1, 3.53, 5.3],
+];
+
+export function blockTrees(stands, sites) {
+  if (!sites) return;
+  for (const [x, y, z, height, radius, species, clearance] of stands) {
+    if (species !== 'Fresno americano' || clearance >= height - 1) continue;
+    const match = ash.find(([u, v]) => Math.hypot(x - u, y - v) < 0.025);
+    if (!match) continue;
+    const [, , model, tip, fork, spread] = match;
+    const width = radius / spread;
+    sites.push({
+      family: 'trees',
+      model,
+      x,
+      y,
+      z: z - 0.07,
+      yaw: 0,
+      scale: [width, (height + 0.07) / tip, width],
+      tip,
+      fork,
+      clearance: ((clearance + 0.07) * tip) / (height + 0.07),
+    });
+  }
+}
+
+// Map wood and leaf positions through the same piecewise linear curve.
+// The lowest card clears the approach sightline and the crown tip stays put.
+export function pruneCrown(mesh, { tip, fork, clearance }) {
+  if (!(clearance > fork)) return;
+  const p = mesh.getVerticesData(VertexBuffer.PositionKind, true, true);
+  const n = mesh.getVerticesData(VertexBuffer.NormalKind, true, true);
+  for (let i = 1; i < p.length; i += 3) {
+    const slope = p[i] < fork ? clearance / fork : (tip - clearance) / (tip - fork);
+    p[i] = clearance + (p[i] - fork) * slope;
+    n[i] /= slope;
+    const length = Math.hypot(n[i - 1], n[i], n[i + 1]) || 1;
+    for (let j = i - 1; j <= i + 1; j++) n[j] /= length;
+  }
+  mesh.setVerticesData(VertexBuffer.PositionKind, p);
+  mesh.setVerticesData(VertexBuffer.NormalKind, n);
+}
+
+export function blockContainers(items, sites) {
+  if (!sites) return items;
+  const skins = ['clean', 'marked', 'steel'];
+  return items.filter(([x, y, z, yaw]) => {
+    if (Math.hypot(x + 90, y - 178) > 100) return true;
+    const index = Math.abs(Math.round(100 * x) + Math.round(100 * y)) % skins.length;
+    sites.push({ family: 'bins', model: skins[index], x, y, z, yaw, scale: [1, 1, 1] });
+    return false;
+  });
+}
+
+function finish(material) {
+  if (material.name === 'Pane') {
+    material.albedoTexture = null;
+    material.metallicTexture = null;
+    material.albedoColor.set(0.14, 0.21, 0.24);
+    material.metallic = 0.15;
+    material.roughness = 0.19;
+    material.alpha = 0.34;
+  } else {
+    // The glTF loader already assigns the packed G roughness / B metal
+    // and the tangent normal in linear space. Keep the atlas UVs intact.
+    if (material.bumpTexture) material.bumpTexture.level = 0.74;
+    material.enableSpecularAntiAliasing = true;
+    material.metallicF0Factor = 0.56;
+  }
+  for (const map of material.getActiveTextures()) map.anisotropicFilteringLevel = 4;
+  return material;
+}
+
+async function layer(scene, shadow, finishes, sites, lod) {
+  const { family, model } = sites[0];
+  const url = './models/buceo/solano/' + family + '/' + model + '-' + lod + '.glb';
+  const kit = await LoadAssetContainerAsync(url, scene, { pluginExtension: '.glb' });
+  const parts = kit.meshes.filter((mesh) => mesh.getTotalVertices());
+  const matrices = new Float32Array(sites.length * 16);
+  let triangles = 0;
+  kit.addAllToScene();
+  for (const mesh of parts) {
+    // Each source has a single identity node in our right-handed scene.
+    mesh.parent = null;
+    if (family === 'trees') pruneCrown(mesh, sites[0]);
+    mesh.setEnabled(false);
+    mesh.isPickable = false;
+    const source = mesh.material;
+    const key = family + '/' + source.name;
+    if (!finishes.has(key)) finishes.set(key, finish(source));
+    mesh.material = finishes.get(key);
+    if (mesh.material !== source) source.dispose();
+    mesh.name = model + ' ' + source.name + ' ' + lod;
+    mesh.receiveShadows = source.name !== 'Pane';
+    if (mesh.receiveShadows && lod < 2) shadow.addShadowCaster(mesh, false);
+    mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
+    triangles += mesh.getTotalIndices() / 3;
+  }
+  releaseUnusedMaps(kit);
+  return {
+    triangles,
+    parts: parts.length,
+    count: 0,
+    update() {
+      let count = 0;
+      for (const site of sites) {
+        if (site.lod === lod) site.matrix.copyToArray(matrices, 16 * count++);
+      }
+      if (!count && !this.count) return;
+      this.count = count;
+      for (const mesh of parts) {
+        mesh.setEnabled(count > 0);
+        if (!count) continue;
+        mesh.thinInstanceCount = count;
+        mesh.thinInstanceBufferUpdated('matrix');
+        mesh.thinInstanceRefreshBoundingInfo();
+      }
+    },
+  };
+}
+
+export async function installBlock(scene, shadow, placements) {
+  const groups = new Map();
+  const finishes = new Map();
+  for (const site of placements) {
+    const key = site.family + '/' + site.model;
+    if (!groups.has(key)) groups.set(key, { sites: [], layers: [] });
+    groups.get(key).sites.push({ ...site, matrix: blockTransform(site), lod: 3 });
+  }
+  let residentTriangles = 0;
+  for (const { sites, layers } of groups.values()) {
+    for (let i = 0; i < 3; i++) {
+      const batch = await layer(scene, shadow, finishes, sites, i);
+      residentTriangles += batch.triangles;
+      layers.push(batch);
+    }
+  }
+  const leaves = finishes.get('trees/Sprays');
+  if (leaves) {
+    leaves.twoSidedLighting = true;
+    leaves.useAlphaFromAlbedoTexture = true;
+  }
+  const breeze = leaves && new CanopyWind(leaves, 7.4);
+  return {
+    walls: [...finishes].filter(([name]) => name.endsWith('/Shell')).map(([, mat]) => mat),
+    sway(clock) {
+      if (breeze) breeze.time = clock;
+    },
+    illuminate(sun) {
+      if (breeze) breeze.sun = sun;
+    },
+    select(x, y) {
+      for (const { sites, layers } of groups.values()) {
+        let dirty = false;
+        for (const site of sites) {
+          const lod = detailAt(site.family, Math.hypot(x - site.x, y - site.y), site.lod);
+          if (lod !== site.lod) dirty = true;
+          site.lod = lod;
+        }
+        if (dirty) for (const batch of layers) batch.update();
+      }
+    },
+    stats() {
+      const tiers = [0, 0, 0];
+      let triangles = 0,
+        batches = 0;
+      for (const { layers } of groups.values()) {
+        layers.forEach((batch, lod) => {
+          tiers[lod] += batch.count;
+          triangles += batch.triangles * batch.count;
+          if (batch.count) batches += batch.parts;
+        });
+      }
+      return {
+        sites: placements.length,
+        materials: finishes.size,
+        residentTriangles,
+        tiers,
+        triangles,
+        batches,
+      };
+    },
+  };
+}
