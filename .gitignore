@@ -6,6 +6,7 @@ data/
 # Generated web build (assets in web/public/assets are committed so GitHub Pages can serve them)
 web/public/app.js
 /web/public/babylon/
+/web/public/models/s21/
 web/shots/
 web/node_modules/
 
@@ -41,6 +42,3 @@ web/public/cobertura/
 # Standalone Centro inspection page
 /web/public/centro/lote-1/index.html
 /web/public/centro/lote-653/index.html
-
-# Local preview of the optional Sprint 21 actors, staged from art/ on Pages
-/web/public/models/s21/
