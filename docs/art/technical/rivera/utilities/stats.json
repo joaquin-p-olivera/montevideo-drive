@@ -1,0 +1,73 @@
+{
+  "browser": "156.0.8078.79",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "lod0": {
+    "bays": 8,
+    "triangles": 51720,
+    "kitTriangles": 22880,
+    "draws": 16,
+    "kitDraws": 7,
+    "materials": 5,
+    "counts": {
+      "garages/shutter": 4,
+      "sidewalks/drive": 8,
+      "span": 8,
+      "box": 4,
+      "foot": 4,
+      "pipe": 12,
+      "windows/aluminium-0": 8,
+      "split": 6,
+      "windows/aluminium-2": 8,
+      "head": 4,
+      "garages/wood": 4,
+      "windows/aluminium-1": 8,
+      "aged": 6
+    }
+  },
+  "lod1": {
+    "bays": 8,
+    "triangles": 21968,
+    "kitTriangles": 10984,
+    "draws": 16,
+    "kitDraws": 7,
+    "materials": 5,
+    "counts": {
+      "garages/shutter": 4,
+      "sidewalks/drive": 8,
+      "span": 8,
+      "box": 4,
+      "foot": 4,
+      "pipe": 12,
+      "windows/aluminium-0": 8,
+      "split": 6,
+      "windows/aluminium-2": 8,
+      "head": 4,
+      "garages/wood": 4,
+      "windows/aluminium-1": 8,
+      "aged": 6
+    }
+  },
+  "lod2": {
+    "bays": 8,
+    "triangles": 7568,
+    "kitTriangles": 2784,
+    "draws": 16,
+    "kitDraws": 7,
+    "materials": 5,
+    "counts": {
+      "garages/shutter": 4,
+      "sidewalks/drive": 8,
+      "span": 8,
+      "box": 4,
+      "foot": 4,
+      "pipe": 12,
+      "windows/aluminium-0": 8,
+      "split": 6,
+      "windows/aluminium-2": 8,
+      "head": 4,
+      "garages/wood": 4,
+      "windows/aluminium-1": 8,
+      "aged": 6
+    }
+  }
+}
