@@ -3,7 +3,7 @@
 export const rooms = ['cafe', 'market', 'pharmacy', 'bakery'];
 export const blockAssets = {
   interiors: rooms,
-  apartments: ['plaster'],
+  apartments: ['front-plaster', 'front-brick'],
   windows: ['iron-1', 'aluminium-2'],
   balconies: ['iron'],
   entrances: ['bronze'],

@@ -34,7 +34,7 @@ class Building(Kit):
         pipe=rects["iron"],
     )
 
-    def __init__(self, style, lod, width, depth, floors):
+    def __init__(self, style, lod, width, depth, floors, *, frontage=False):
         super().__init__()
         if not (
             4 <= floors <= 12
@@ -49,10 +49,17 @@ class Building(Kit):
         self.half = width / 2
         self.depth = depth
         self.wall = {"plaster": "lime", "brick": "brick", "terrace": "white"}[style]
-        self.ground()
+        # In Buceo the cadastral shell already supplies the back, roof and
+        # party walls. The brick site also retains its surveyed shop below.
+        self.frontage = frontage
+        if frontage:
+            self.depth = 1.12 if style == "plaster" else 0.08
+        if not frontage or style == "plaster":
+            self.ground()
         for i in range(1, floors):
             self.level(i, floors - i)
-        self.roof(3.4 + 2.92 * (floors - 1))
+        if not frontage:
+            self.roof(3.4 + 2.92 * (floors - 1))
 
     def face(self, key, points, u_span=(0, 1)):
         super().face(key, points, u_span)
@@ -270,7 +277,7 @@ class Building(Kit):
         setback = 1.65 * (
             max(0, 3 - remaining)
             if tower
-            else int(remaining == 1 and self.style == "brick")
+            else int(remaining == 1 and self.style == "brick" and not self.frontage)
         )
         box = self.block
         box(
@@ -321,6 +328,8 @@ class Building(Kit):
             for x in (-0.54, 0.54):
                 box("cement", x - 0.035, x + 0.035, y, y + 2.92, 0.42, 0.49)
         self.turn(start, 0, 0, -setback, 0)
+        if self.frontage:
+            return
         start = len(self.parts[0])
         n = round(2 * a / 3)
         for j in range(n):
