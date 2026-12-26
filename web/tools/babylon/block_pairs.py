@@ -68,6 +68,52 @@ def pair(root, name, tick, pose, size):
     return result
 
 
+def video(root, dest, action, count):
+    rows = []
+    for i in range(count):
+        pose = crossing(i / 35) if action == 'walk' else None
+        rows.append(pair(root, f'{action}{i:03}', (0 if pose else 90) + 5 * i, pose, (1280, 720)))
+    folder = dest / action
+    folder.mkdir(exist_ok=True, parents=True)
+    for revision in ('before', 'after'):
+        clip = folder / (revision + '.mp4')
+        subprocess.run(
+            [
+                'ffmpeg',
+                '-y',
+                '-loglevel',
+                'error',
+                '-framerate',
+                str(RATE),
+                '-i',
+                str(root / revision / (action + '%03d.jpg')),
+                '-frames:v',
+                str(count),
+                '-vf',
+                'scale=in_range=full:out_range=tv',
+                '-color_range',
+                'tv',
+                '-c:v',
+                'libx264',
+                '-crf',
+                '20',
+                '-threads',
+                '2',
+                '-pix_fmt',
+                'yuv420p',
+                '-movflags',
+                '+faststart',
+                str(clip),
+            ],
+            check=True,
+        )
+        verify(clip, count)
+    comparison(folder)
+    verify(folder / 'compare.mp4', 3 * count)
+    preview(folder, RATE, count)
+    return rows
+
+
 def publish(root, dest, extra):
     rows = []
     for name, (tick, pose) in (STILLS | EXTRA if extra else STILLS).items():
@@ -76,49 +122,7 @@ def publish(root, dest, extra):
             (dest / revision).mkdir(exist_ok=True, parents=True)
             shutil.copyfile(root / revision / (name + '.jpg'), dest / revision / (name + '.jpg'))
     for action, count in [('walk', 36), ('drive', 40)]:
-        for i in range(count):
-            pose = crossing(i / 35) if action == 'walk' else None
-            rows.append(
-                pair(root, f'{action}{i:03}', (0 if pose else 90) + 5 * i, pose, (1280, 720))
-            )
-        folder = dest / action
-        folder.mkdir(exist_ok=True)
-        for revision in ('before', 'after'):
-            clip = folder / (revision + '.mp4')
-            subprocess.run(
-                [
-                    'ffmpeg',
-                    '-y',
-                    '-loglevel',
-                    'error',
-                    '-framerate',
-                    str(RATE),
-                    '-i',
-                    str(root / revision / (action + '%03d.jpg')),
-                    '-frames:v',
-                    str(count),
-                    '-vf',
-                    'scale=in_range=full:out_range=tv',
-                    '-color_range',
-                    'tv',
-                    '-c:v',
-                    'libx264',
-                    '-crf',
-                    '20',
-                    '-threads',
-                    '2',
-                    '-pix_fmt',
-                    'yuv420p',
-                    '-movflags',
-                    '+faststart',
-                    str(clip),
-                ],
-                check=True,
-            )
-            verify(clip, count)
-        comparison(folder)
-        verify(folder / 'compare.mp4', 3 * count)
-        preview(folder, RATE, count)
+        rows.extend(video(root, dest, action, count))
     (dest / 'frames.json').write_text(json.dumps(rows, indent=2) + '\n')
 
 
