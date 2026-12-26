@@ -102,7 +102,13 @@ export function visibleTile(kind, d2, range, detail, enabled, volume) {
   return d2 <= (range + pad) ** 2;
 }
 
-export function streaming(scene, sources, shadow, mirror, { volume = false, fullCasters = false } = {}) {
+export function streaming(
+  scene,
+  sources,
+  shadow,
+  mirror,
+  { volume = false, fullCasters = false, restoreShadows } = {}
+) {
   const detailRadius = (level) => reach[level] + (volume && level > 0 ? 16 : 0);
   const tiles = sources.map(describe);
   const dynamicReflection = scene.meshes.filter(
@@ -216,6 +222,8 @@ export function streaming(scene, sources, shadow, mirror, { volume = false, full
       if (d2 < mirrorRange ** 2 && !skipReflection.has(g.kind)) reflect.push(tile.mesh);
     }
     shadowMap.renderList = casters;
+    // Streaming snapshots the original casters before pedestrian imports finish.
+    restoreShadows?.();
     mirror.renderList = reflect;
   }
   return {

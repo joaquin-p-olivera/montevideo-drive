@@ -54,7 +54,7 @@
 <script type="module">
   import {boot} from './launch.mjs?v=dev';
   const params = new URLSearchParams(location.search);
-  const load = ['volume', 'showcase'].includes(params.get('rivera')) && params.get('civilian') !== '0'
+  const load = [null, 'volume', 'showcase'].includes(params.get('rivera')) && params.get('civilian') !== '0'
     ? () => import('./babylon/civilian-game.js?v=dev')
     : () => import('./babylon/game.js?v=dev');
   boot(location.href, navigator.gpu, load,

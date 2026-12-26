@@ -1,4 +1,4 @@
-// Keep the glTF loader and the trial model off the standard launch path.
+import { urbanCast } from './urban-cast.js';
 import { startGame as play } from './game.js';
 import { loadCivilian } from './civilian.js';
 
@@ -54,6 +54,7 @@ async function withConflict(scene, key) {
   };
 }
 export function startGame(webgl) {
+  if (!new URLSearchParams(globalThis.location.search).has('rivera')) return play(webgl, null, urbanCast);
   const choice = new URLSearchParams(globalThis.location.search).get('reparto');
   if (choice === 'conflicto') return play(webgl, withConflict);
   return play(webgl, choice === 'calle' ? withStreet : choice === 'descanso' ? withRest : loadCivilian);
