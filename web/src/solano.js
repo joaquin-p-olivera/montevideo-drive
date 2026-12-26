@@ -752,7 +752,7 @@ export function solanoDetails(
       const mid = (bay.left + bay.right) / 2;
       const span = bay.right - bay.left;
       // Backstop and masonry above the sign close the void under the retained slab.
-      emitBox(mid, 0.8, 2.035, span, 4.4, 0.12, 0x393733, PLASTER);
+      emitBox(mid, 0.8, storefront.room ? 0.31 : 2.035, span, 4.4, 0.12, 0x393733, PLASTER);
       emitBox(mid, 4.85, 2.51, span, 0.35, 1.15, 0x948d80, PLASTER);
       for (const end of [bay.left - 0.03, bay.right + 0.03])
         emitBox(end, 0.9, 2.56, 0.06, 4.3, 1.26, 0x504b45, METAL);
