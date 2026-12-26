@@ -1,5 +1,7 @@
 import { LoadAssetContainerAsync, Matrix, Quaternion, Vector3 } from '@babylonjs/core';
 
+import { CanopyWind } from './rivera-models.js';
+
 const distances = {
   apartments: [32, 78, 260],
   windows: [18, 42, 156],
@@ -25,6 +27,35 @@ export function blockTransform({ x, y, z, scale, yaw }) {
     Quaternion.RotationYawPitchRoll(yaw, 0, 0),
     new Vector3(x + 116, z - 15, 188 - y)
   );
+}
+
+// These models were authored in survey orientation. Match the pruned
+// positions rather than relying on the order of props.json.
+const ash = [
+  [-80.44, 187.66, 'tree-273'],
+  [-84.17, 192.7, 'tree-297'],
+];
+
+export function blockTrees(stands, sites) {
+  if (!sites) return stands;
+  return stands.filter(([x, y, z, , , species, clearance]) => {
+    if (species !== 'Fresno americano' || clearance > 3.4) return true;
+    const match = ash.find(([u, v]) => Math.hypot(x - u, y - v) < 0.025);
+    if (!match) return true;
+    sites.push({ family: 'trees', model: match[2], x, y, z: z - 0.07, yaw: 0, scale: [1, 1, 1] });
+    return false;
+  });
+}
+
+export function blockContainers(items, sites) {
+  if (!sites) return items;
+  const skins = ['clean', 'marked', 'steel'];
+  return items.filter(([x, y, z, yaw]) => {
+    if (Math.hypot(x + 90, y - 178) > 100) return true;
+    const index = Math.abs(Math.round(100 * x) + Math.round(100 * y)) % skins.length;
+    sites.push({ family: 'bins', model: skins[index], x, y, z, yaw, scale: [1, 1, 1] });
+    return false;
+  });
 }
 
 function finish(material) {
@@ -108,7 +139,19 @@ export async function installBlock(scene, shadow, placements) {
       layers.push(batch);
     }
   }
+  const leaves = finishes.get('trees/Sprays');
+  if (leaves) {
+    leaves.twoSidedLighting = true;
+    leaves.useAlphaFromAlbedoTexture = true;
+  }
+  const breeze = leaves && new CanopyWind(leaves, 7.4);
   return {
+    sway(clock) {
+      if (breeze) breeze.time = clock;
+    },
+    illuminate(sun) {
+      if (breeze) breeze.sun = sun;
+    },
     select(x, y) {
       for (const { sites, layers } of groups.values()) {
         let dirty = false;

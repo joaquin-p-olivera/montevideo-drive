@@ -1,3 +1,4 @@
+import { blockTrees, blockContainers } from './rivera-block.js';
 import { approachPaint } from './pereyra-paint.js';
 import { pereyraIsland, approachDetails } from './pereyra-island.js';
 import { parkPaving, pereyraTiles } from './park-paving.js';
@@ -579,8 +580,9 @@ export async function district(enhanced = false, pilot = null) {
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
   const stands = pruneTrees(props.trees, signals.items);
-  if (pilot?.showcase) pilot.riveraStands = stands;
-  const trees = treeInstances(stands, props.species, { ...tree, terminal: true }, 'summer');
+  const regular = blockTrees(stands, pilot?.blockSites);
+  if (pilot?.showcase) pilot.riveraStands = regular;
+  const trees = treeInstances(regular, props.species, { ...tree, terminal: true }, 'summer');
   const buildings = integral ? buildingLayers(city, ground, details) : null;
   if (buildings) Object.assign(pilot.facades, buildings.stats);
   const context = enhanced
@@ -618,7 +620,8 @@ export async function district(enhanced = false, pilot = null) {
       pilot.instances.push(pilot.grass.mesh);
       if (city.hedgeSprays) pilot.instances.push(city.hedgeSprays);
     }
-    if (integral) pilot.instances.push(...buildContainers(props.containers));
+    if (integral)
+      pilot.instances.push(...buildContainers(blockContainers(props.containers, pilot.blockSites)));
     for (const mesh of parts) {
       if (mesh.name.startsWith('More Buceo ') || trees.includes(mesh)) pilot.instances.push(mesh);
     }

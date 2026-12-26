@@ -2,9 +2,10 @@ import { LoadAssetContainerAsync, Matrix, Quaternion, Vector3, VertexBuffer } fr
 
 import { CityMaterial } from './city-material.js';
 
-class CanopyWind extends CityMaterial {
-  constructor(mat) {
+export class CanopyWind extends CityMaterial {
+  constructor(mat, center = 10.5) {
     super(mat, 'Rivera breeze', 181, {}, true, true);
+    this.center = center;
     this.time = 0;
   }
 
@@ -50,12 +51,12 @@ class CanopyWind extends CityMaterial {
      // Bend the card normals around the crown rather than lighting each
      // photograph as a single flat sheet.
      #ifdef NORMAL
-     let outward: vec3f = normalize(vec3f(positionUpdated.x,positionUpdated.y-10.5,positionUpdated.z)+vec3f(.001));
+     let outward: vec3f = normalize(vec3f(positionUpdated.x,positionUpdated.y-${this.center.toFixed(1)},positionUpdated.z)+vec3f(.001));
      normalUpdated=normalize(normalUpdated+.60*outward);
      #endif
      let phase: f32 = dot(positionUpdated.xz,vec2f(.62,.85));
      let flutter: f32 = sin(phase+uniforms.breezeTime*1.74)+.32*sin(phase*2.4+uniforms.breezeTime*3.);
-     positionUpdated.x+=.084*flutter*smoothstep(4.,15.,positionUpdated.y);
+     positionUpdated.x+=.084*flutter*smoothstep(4.,${(this.center + 4.5).toFixed(1)},positionUpdated.y);
      `,
       };
   }

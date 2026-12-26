@@ -193,6 +193,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     pilot.architecture?.illuminate(lamps);
     pilot.store?.illuminate(lamps);
     if (film?.trees) pilot.riveraModels?.illuminate(sun);
+    if (film?.trees) pilot.fitted?.illuminate(sun);
     const night = lamps > 0.5;
     if (film?.detail) {
       // Limit sharpening of emissive edges and subpixel glints in rain.
