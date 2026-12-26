@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from crowd.build import build
+from diversity.textiles import fabric
 from v2.export import Input
 
 HERE = Path(__file__).resolve().parent
@@ -38,11 +39,11 @@ CAST = [
     ("fb1", "Victoria", "Oficina", 1.72, 1.31, ""),
     ("mb1", "Federico", "Ejecutivo", 1.86, 1.37, "glasses"),
     ("m10", "Kevin", "Deportivo urbano", 1.75, 1.27, "cap sling"),
-    ("m05", "Ricardo", "En situación de calle", 1.74, 1.18, "roll"),
+    ("m05", "Ricardo", "En situación de calle", 1.74, 1.18, "roll wool"),
     ("m20", "Daniel", "Cuidacoches", 1.77, 1.26, "vest cap"),
     ("m18", "Damián", "Joven", 1.81, 1.36, ""),
     ("f03", "Malena", "Activista", 1.65, 1.29, "green beads"),
-    ("f04", "Sol", "Activista", 1.74, 1.32, "green band"),
+    ("f04", "Sol", "Activista", 1.74, 1.32, "green band skirt"),
 ]
 
 
@@ -67,7 +68,10 @@ if __name__ == "__main__":
                 ),
                 6,
             )
-            group.append({"key": key, "styles": [{"model": name}]})
+            style = {"model": name}
+            if key in ("m05", "f04"):
+                style["fabric"] = fabric
+            group.append({"key": key, "styles": [style]})
         groups.append(group)
     pages.extend(build(groups, BASE, HERE / "assets"))
     for i, (key, name, role, height, speed, wear) in enumerate(CAST):

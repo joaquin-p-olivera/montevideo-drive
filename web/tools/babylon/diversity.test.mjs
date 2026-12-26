@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { Scene, NullEngine, Vector3 } from '@babylonjs/core';
 import { catalog, pairIndex } from '../../src/babylon/cast.js';
 import { loadCivilian } from '../../src/babylon/civilian.js';
+import { restingRicardo } from '../../src/babylon/rest.js';
+import { nearWalkers } from '../../src/babylon/people.js';
 import { socialRig } from '../../src/babylon/social.js';
 import { publishCast } from './diversity-assets.mjs';
 
@@ -88,4 +90,31 @@ test('published cast shares one atlas per group and keeps its animated rig throu
     scene.dispose();
   }
   assert.equal(ids.size, 32);
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  const rest = await restingRicardo(scene);
+  assert.equal(rest.actor.entry.name, 'Ricardo');
+  assert.equal(rest.pack.parent, rest.root);
+  const get = await catalog(scene);
+  const commuter = await loadCivilian(scene, 'commuter', null, await get(31));
+  const select = nearWalkers(scene, { commuter, resident: { ...rest.actor, rest } });
+  const people = {
+    people: [{}, { travel: 0, scale: 1, social: 14 }],
+    torso: { instanceMatrix: { array: new Float32Array(16) } },
+    feet: { instanceMatrix: { array: new Float32Array(32) } },
+  };
+  const slots = [
+    { i: 0, id: 1, d: 1, idle: true },
+    { i: 1, id: 0, d: 2, idle: true },
+  ];
+  const chest = rest.actor.assets.transformNodes.find((n) => n.name === 'Bip01 Spine2');
+  const initial = chest.scaling.clone();
+  const pose = rest.actor.mesh.position.clone();
+  assert.equal(select(slots, people, 1, 2, new Set()), 1);
+  assert.ok(!initial.equals(chest.scaling));
+  assert.ok(pose.equals(rest.actor.mesh.position));
+  assert.ok(rest.bed.isEnabled());
+  select([], people, 2, 0, new Set());
+  assert.ok(!rest.bed.isEnabled());
+  scene.dispose();
 });

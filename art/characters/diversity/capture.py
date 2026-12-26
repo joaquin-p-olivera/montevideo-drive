@@ -100,7 +100,7 @@ def capture(site):
                 page.goto(f"http://127.0.0.1:{server.server_port}/")
                 page.evaluate(f"start({j},{json.dumps(street)})")
                 for i in range(150 if street else 8):
-                    angle = -2.45 if i == 3 and j == 3 else 0.36
+                    angle = 0.47 if i == 3 and j == 3 else 0.36
                     args = f"0,{i / 20}" if street else f"{i},0.32,{angle}"
                     raw = page.evaluate(f"sample({args})")
                     name = f"s{j * 150 + i:03}.jpg" if street else f"c{j}{i:03}.jpg"
@@ -108,8 +108,39 @@ def capture(site):
                 if not street:
                     print(j, page.evaluate("measure()"))
                 page.close()
+        page = browser.new_page()
+        page.goto(f"http://127.0.0.1:{server.server_port}/")
+        page.evaluate("start(3,'rest')")
+        for i in range(120):
+            raw = page.evaluate(f"sample(0,{i / 20})")
+            (site / f"r{i:03}.jpg").write_bytes(base64.b64decode(raw))
         browser.close()
     server.shutdown()
+
+
+def rest_video(site):
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-y",
+            "-framerate",
+            "20",
+            "-i",
+            site / "r%03d.jpg",
+            "-c:v",
+            "libx264",
+            "-crf",
+            "21",
+            "-pix_fmt",
+            "yuv420p",
+            "-movflags",
+            "+faststart",
+            OUT / "descanso.mp4",
+        ],
+        check=True,
+    )
 
 
 def encode(site):
@@ -183,3 +214,4 @@ if __name__ == "__main__":
         capture(site)
         gallery(site)
         encode(site)
+        rest_video(site)

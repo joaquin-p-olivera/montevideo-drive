@@ -12,6 +12,7 @@ import {
   ShadowGenerator,
   ImportMeshAsync,
 } from '@babylonjs/core';
+import { restingRicardo } from '../../../web/src/babylon/rest.js';
 import { catalog } from '../../../web/src/babylon/cast.js';
 import { loadCivilian } from '../../../web/src/babylon/civilian.js';
 const canvas = globalThis.document.querySelector('canvas');
@@ -58,6 +59,21 @@ globalThis.start = async (page, street) => {
     slab('#99948c', 0, -0.09, 2.76, 32, 0.18, 0.26);
     slab('#525355', 0, -0.24, 6, 32, 0.16, 6.3);
   } else slab('#bdbcb6', 0, -0.05, 0, 80, 0.1, 80);
+  if (street === 'rest') {
+    const rest = await restingRicardo(scene);
+    shadow.addShadowCaster(rest.root, true);
+    globalThis.sample = (_, t) => {
+      rest.sample(t);
+      camera.position.set(-1.55 + (2.25 * t) / 6, 1.18 + 0.49 * Math.sin((Math.PI * t) / 6), 2.26);
+      camera.setTarget(new V(-0.04, 0.32, 0));
+      scene.render();
+      return canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
+    };
+    await scene.whenReadyAsync();
+    globalThis.sample(0, 0);
+    await scene.whenReadyAsync();
+    return;
+  }
   const get = await catalog(scene);
   const actors = await Promise.all(
     Array.from({ length: 8 }, async (_, i) => {

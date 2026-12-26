@@ -186,6 +186,8 @@ def build(groups=None, base=BASE, out=OUT):
                     picture(source, material["normalTexture"]),
                     picture(source, pbr["metallicRoughnessTexture"]),
                 ]
+                if not part and "fabric" in s:
+                    maps = s["fabric"](p["key"], maps)
                 for sheet, im in zip(sheets, maps, strict=True):
                     size = sheet.width // 4
                     paste(

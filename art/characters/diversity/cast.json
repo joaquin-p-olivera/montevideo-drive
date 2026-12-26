@@ -572,7 +572,8 @@
         "bind": 1.811511,
         "speed": 1.18,
         "wear": [
-          "roll"
+          "roll",
+          "wool"
         ]
       },
       {
@@ -653,7 +654,8 @@
         "speed": 1.32,
         "wear": [
           "green",
-          "band"
+          "band",
+          "skirt"
         ]
       }
     ],

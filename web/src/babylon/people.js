@@ -238,7 +238,8 @@ function wardrobeFitter(mesh, { panels, data }) {
 // Keep identity stable as the simulation repacks its visible actors. The
 // source foot matrices already contain the phase, stops and ground height.
 export function nearWalkers(scene, wardrobe) {
-  const slots = ['commuter', 'resident'].map((name) => {
+  const rest = wardrobe.resident.rest;
+  const slots = (rest ? ['commuter'] : ['commuter', 'resident']).map((name) => {
     if (wardrobe[name].animate) {
       const { mesh, animate } = wardrobe[name];
       mesh.setEnabled(false);
@@ -308,6 +309,11 @@ export function nearWalkers(scene, wardrobe) {
     // Within the existing 22/14 m district search, retain full rigs
     // through a crossing. Keep the same two skeletons and handoff margin.
     const radius = wardrobe.showcase ? (level === 2 ? 20 : 12) : level === 2 ? 12 : 8;
+    if (rest) {
+      const distance = scene.activeCamera?.globalPosition.subtract(rest.root.position).length() ?? 0;
+      rest.root.setEnabled(level > 0 && distance < 40);
+      if (rest.root.isEnabled()) rest.sample(time, distance);
+    }
     const selected = [];
     if (level > 0) {
       for (const candidate of candidates) {
@@ -323,7 +329,7 @@ export function nearWalkers(scene, wardrobe) {
       if (!selected.some((c) => c.id === slot.id)) slot.id = -1;
     }
     for (const target of selected) {
-      const preferred = slots[(target.id ^ (target.id >>> 3)) & 1];
+      const preferred = slots.length === 1 ? slots[0] : slots[(target.id ^ (target.id >>> 3)) & 1];
       const slot =
         slots.find((s) => s.id === target.id) ?? (preferred.id < 0 ? preferred : slots.find((s) => s.id < 0));
       if (slot.id !== target.id && people.torso.instanceColor)
@@ -335,7 +341,7 @@ export function nearWalkers(scene, wardrobe) {
     for (const slot of slots) slot.mesh.setEnabled(slot.id >= 0);
     const [a, b] = slots;
     const first = people.people[a.id],
-      second = people.people[b.id];
+      second = b && people.people[b.id];
     if (
       first?.social &&
       second?.social === first.social &&

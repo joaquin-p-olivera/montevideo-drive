@@ -86,7 +86,31 @@ export function outfit(scene, person, entry) {
         0.022
       );
   }
+  if (has('wool')) {
+    oval('454139', x - 0.078, y + 0.071, z, 0.246, 0.192, 0.216);
+    oval('322e2b', x - 0.079, y + 0.041, z, 0.255, 0.069, 0.231);
+    box('986845', x + 0.024, y + 0.042, z + 0.056, 0.013, 0.029, 0.043).rotation.y = -0.48;
+  }
+  if (has('skirt')) {
+    oval('522d19', x - 0.075, y + 0.074, z, 0.225, 0.137, 0.209);
+    oval('452615', x - 0.104, y + 0.026, z, 0.217, 0.227, 0.205);
+    for (let i = -7; i <= 7; i++) {
+      const t = i * 0.23;
+      const root = x - 0.087 - 0.102 * Math.cos(t),
+        side = z + 0.094 * Math.sin(t);
+      const len = 0.243 + 0.036 * Math.cos(4 * i);
+      cord(
+        i % 3 ? '452615' : '6f4023',
+        0.021,
+        [root, y + 0.05, side],
+        [root - 0.012, y - 0.047, side * 1.08],
+        [root + 0.01, y - 0.135, side * 1.19],
+        [root - 0.021, y - len, side * 1.31]
+      );
+    }
+  }
   attach('Head');
+  if (has('skirt')) result.push(skirt(scene, person.mesh, bone, fabrics.get(scene)));
   const top = neck - 0.037;
   if (has('badge') || has('beads')) {
     for (const d of [-1, 1]) {
@@ -145,7 +169,7 @@ export function outfit(scene, person, entry) {
     );
   }
   if (has('pack') || has('roll')) {
-    const cloth = has('roll') ? '725133' : '26456a';
+    const cloth = has('roll') ? '594836' : '26456a';
     for (const d of [-1, 1])
       cord(
         dark,
@@ -158,7 +182,7 @@ export function outfit(scene, person, entry) {
         [-0.168, top - 0.39, d * 0.135]
       );
     oval(cloth, -0.194, top - 0.216, 0, 0.238, 0.466, 0.362);
-    oval(dark, -0.281, top - 0.289, 0, 0.139, 0.241, 0.273);
+    oval('483931', -0.281, top - 0.289, 0, 0.139, 0.241, 0.273);
     if (has('roll')) {
       for (const j of [-1, 0, 1])
         tint(
@@ -167,7 +191,7 @@ export function outfit(scene, person, entry) {
             { height: j ? 0.027 : 0.513, diameter: j ? 0.17 : 0.166, tessellation: 16 },
             scene
           ),
-          j ? dark : '69858c',
+          j ? dark : '616e72',
           -0.239,
           top - 0.028,
           0.153 * j
@@ -237,4 +261,71 @@ export function outfit(scene, person, entry) {
   }
   attach('Spine2');
   return result;
+}
+// Drape horizontal rings around the two animated legs in actor space.
+// The hem opens with the step and closes again in the waiting pose.
+function skirt(scene, actor, bone, material) {
+  const legs = ['L', 'R'].map((side) => ['Thigh', 'Calf', 'Foot'].map((name) => bone(side + ' ' + name)));
+  const rows = [0, 0.08, 0.11, 0.24, 0.32, 0.36, 0.53, 0.58, 0.72, 0.75, 0.83, 0.89, 0.93, 0.96, 1];
+  const palette = [
+    '482134',
+    '482134',
+    'd48938',
+    '863248',
+    '90364e',
+    'c66343',
+    'af4938',
+    '62273d',
+    '76324b',
+    'e99941',
+    '0c6464',
+    '104c52',
+    'e8933f',
+    '742742',
+    '62263c',
+  ];
+  const paths = rows.map(() => Array.from({ length: 41 }, () => new V()));
+  function fit() {
+    const inv = actor.computeWorldMatrix(true).clone().invert();
+    const joints = legs.map((leg) =>
+      leg.map((n) => V.TransformCoordinates(n.computeWorldMatrix(true).getTranslation(), inv))
+    );
+    const top = (joints[0][0].y + joints[1][0].y) / 2 + 0.105;
+    rows.forEach((f, i) => {
+      const h = top - (top - 0.245) * f;
+      const [a, b] = joints.map(([hip, knee, ankle]) => {
+        const [u, v] = h > knee.y ? [hip, knee] : [knee, ankle];
+        return V.Lerp(u, v, Math.max(0, Math.min(1, (u.y - h) / Math.max(0.01, u.y - v.y))));
+      });
+      for (let j = 0; j <= 40; j++) {
+        const t = (j * Math.PI) / 20;
+        const wave = Math.cos(t * 13 + f * 2) * (0.006 + f * 0.015);
+        const radius = 0.157 + f * 0.078 + Math.abs(a.x - b.x) * 0.54 + wave;
+        paths[i][j].set(
+          (a.x + b.x) * 0.5 + radius * Math.cos(t),
+          h + 0.017 * f * Math.sin(t * 3 + f),
+          (a.z + b.z) * 0.5 + (0.204 + f * 0.072 + wave) * Math.sin(t)
+        );
+      }
+    });
+  }
+  fit();
+  const mesh = B.CreateRibbon('Pollera', { pathArray: paths, updatable: true }, scene);
+  mesh.parent = actor;
+  mesh.material = material;
+  mesh.setVerticesData(
+    'color',
+    palette.flatMap((color) =>
+      Array(41)
+        .fill([...Color3.FromHexString('#' + color).asArray(), 1])
+        .flat()
+    )
+  );
+  mesh.metadata = {
+    refit: () => {
+      fit();
+      B.CreateRibbon('Pollera', { pathArray: paths, instance: mesh }, scene);
+    },
+  };
+  return mesh;
 }
