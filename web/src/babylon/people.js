@@ -261,8 +261,10 @@ export function nearWalkers(scene, wardrobe) {
     mesh.position.set(torso[k + 12] + 116, floor - 15, torso[k + 14] + 188);
     mesh.rotation.y = yaw;
     mesh.scaling.setAll(scale);
+    const response = people.reactions?.get(people.people[id]);
+    const { turn = 0, lean = 0, startle = 0 } = response ?? {};
     if (slot.animate) {
-      slot.animate(time, target.idle, slot.id !== id);
+      slot.animate(time, response?.stopped ?? target.idle, slot.id !== id, people.people[id], response);
       return;
     }
     const bones = mesh.skeleton.bones;
@@ -277,8 +279,13 @@ export function nearWalkers(scene, wardrobe) {
     const breath = Math.sin(2.1 * time + id);
     const height = 0.986 - 0.045 * swing * swing;
     bones[0].setPosition(hips.set(0, height, 0));
-    rotate(1, 0, -0.09 * swing, -0.03 + 0.015 * breath);
-    rotate(2, 0, 0.09 * swing + 0.105 * Math.sin(0.82 * time + id), 0.03 - 0.01 * breath);
+    rotate(1, 0, -0.09 * swing + 0.32 * turn, -0.03 + 0.015 * breath + lean - 0.16 * startle);
+    rotate(
+      2,
+      0,
+      turn * 0.68 + 0.09 * swing + 0.105 * Math.sin(0.82 * time + id),
+      0.03 - 0.01 * breath + 0.21 * startle
+    );
     for (const side of [-1, 1]) {
       const first = side === 1 ? 9 : 4;
       const lift = (feet[2 * k + (side === 1 ? 13 : 29)] - floor) / scale - 0.073;
@@ -290,7 +297,7 @@ export function nearWalkers(scene, wardrobe) {
       rotate(first + 1, 0, 0, -2 * half);
       rotate(first + 2, 0, 0, 2 * half - angle);
       rotate(first + 3, -side * 0.11, 0, -0.14 - side * 0.39 * swing + 0.018 * breath);
-      rotate(first + 4, 0, 0, 0.26 - side * 0.085 * swing);
+      rotate(first + 4, 0, 0, 0.26 - side * 0.085 * swing + 0.34 * startle);
     }
   }
   return function select(candidates, people, time, level, replaced) {

@@ -1,3 +1,4 @@
+import { articulate, updateReactions, resetReactions } from './pedestrian-reactions.mjs';
 import { trafficLamps } from './traffic-lamps.js';
 import { urbanDensity } from '../urban-density.mjs';
 import { streetBodies, cargoHardware, streetContact, demister, cabin } from './street-fleet.js';
@@ -116,6 +117,7 @@ function population(props, models, signals, ground, arrays, integral, shape) {
   while (initial < 46 && signals.stateAt(-97.92, 201.6, [0.85, 0.53], initial) !== 'green') initial++;
   let time, active;
   function reset() {
+    resetReactions(traffic);
     active = -1;
     time = initial;
     vehicles.length = 0;
@@ -531,7 +533,9 @@ export async function createActors(
     reset: sim.reset,
     update(dt, player, level = 1, population, observer = player, walker) {
       sim.update(dt, player, level, population, observer, walker);
+      const reactions = updateReactions(people, observer, sim.clock, player.braking);
       cast?.update(people, observer, sim.clock, level);
+      articulate(people, reactions, cast?.replaced);
       visibleParked = sim.parked?.select(observer) ?? 0;
       near = far = 0;
       for (const upload of uploads) upload(observer);

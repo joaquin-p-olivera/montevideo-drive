@@ -74,6 +74,8 @@ function walker(scene, cycle, material) {
   mesh.setEnabled(false);
   // Bound the complete stride instead of the first sample only.
   mesh.alwaysSelectAsActiveMesh = true;
+  const positions = data.positions,
+    normals = data.normals;
   let last = -1,
     outfit = null;
   return (people, i, id) => {
@@ -88,7 +90,34 @@ function walker(scene, cycle, material) {
     const p = people.people[id];
     const { phase, yaw, floor } = walkPose(p, a, people.feet.instanceMatrix.array, i);
     const frame = Math.floor(phase * cycle.frames.length);
-    if (last !== frame) {
+    const r = people.reactions?.get(p);
+    if (r && Math.abs(r.turn) + Math.abs(r.lean) + r.startle > 0.005) {
+      const f = cycle.frames[frame];
+      const theta = 0.52 * r.turn,
+        c = Math.cos(theta),
+        s = Math.sin(theta);
+      const tilt = r.lean - 0.13 * r.startle,
+        a = Math.cos(tilt),
+        b = Math.sin(tilt);
+      // Blend from the hips up, always using the unmodified baked sample.
+      for (let j = 0; j < positions.length; j += 3) {
+        const weight = Math.max(0, Math.min(1, (f.positions[j + 1] - 0.94) * 2.5));
+        transform(f.positions, positions, j, weight, 0.94);
+        transform(f.normals, normals, j, weight, 0);
+      }
+      function transform(src, dst, j, w, pivot) {
+        const x = src[j],
+          y = src[j + 1] - pivot,
+          z = src[j + 2],
+          u = x * a - y * b;
+        dst[j] = x + w * (u * c + z * s - x);
+        dst[j + 1] = src[j + 1] + w * (x * b + y * a - y);
+        dst[j + 2] = z + w * (z * c - u * s - z);
+      }
+      mesh.updateVerticesData(VertexBuffer.PositionKind, positions);
+      mesh.updateVerticesData(VertexBuffer.NormalKind, normals);
+      last = -1;
+    } else if (last !== frame) {
       const f = cycle.frames[frame];
       mesh.updateVerticesData(VertexBuffer.PositionKind, f.positions);
       mesh.updateVerticesData(VertexBuffer.NormalKind, f.normals);
