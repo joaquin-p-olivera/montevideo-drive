@@ -23,15 +23,20 @@ globalThis.renderer = engine.getGlInfo().renderer;
 
 let scene, eye;
 
-const sites = [-8.1, -2.7, 2.7, 8.1];
+const displays = globalThis.displayShops;
+const sites = displays
+  ? displays.map((_, i) => (i - (displays.length - 1) / 2) * 5.4)
+  : [-8.1, -2.7, 2.7, 8.1];
 function layout() {
   const groups = new Map();
   function put(key, x) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(Matrix.Translation(x, 0, 0));
   }
-  for (let i = -3; i < 3; i++) put('sidewalks/plain', (i + 0.5) * 3.6);
+  const slabs = Math.ceil((sites.length * 5.4) / 7.2);
+  for (let i = -slabs; i < slabs; i++) put('sidewalks/plain', (i + 0.5) * 3.6);
   sites.forEach((x, i) => {
+    if (displays) return put(displays[i], x);
     put('front/coffee', x);
     put(['market', 'pharmacy', 'bakery', 'cafe'][i], x);
   });
@@ -121,8 +126,7 @@ globalThis.prepare = async (lod) => {
   engine._drawCalls.fetchNewFrame();
   frame();
   const draws = engine._drawCalls.current;
-  for (const m of assets)
-    if (m.material.name !== 'Shell' || !m.name.startsWith('interior-')) m.setEnabled(false);
+  for (const m of assets) if (!m.name.startsWith('interior-')) m.setEnabled(false);
   engine._drawCalls.fetchNewFrame();
   frame();
   const measuredKit = engine._drawCalls.current;

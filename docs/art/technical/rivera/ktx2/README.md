@@ -2,13 +2,17 @@
 
 [F0-92](https://github.com/joaquin-p-olivera/montevideo-drive/issues/460) · [Paquete y herramientas](../../../../../art/technical/rivera/ktx2/) · [Resultados por mapa](metrics.json) · [Archivos y formatos en Babylon](scenes.json)
 
+Con [F0-99](../displays/README.md), el catálogo completo tiene **375 GLB y 53 mapas**, 32 seleccionados para KTX2. El paquete mixto suma 13,62 MB de texturas únicas frente a 22,57 MB de originales. El exportador incorpora KHR_texture_basisu opcional en 333 GLB. Las medidas siguientes corresponden al ensayo inicial.
+
+## Referencia original de F0-92
+
 La variante mixta reduce las texturas de **21,57 a 13,41 MB** (37,8 %). Se suman una vez los archivos referenciados por los 351 GLB. Las cifras excluyen el transporte HTTP, la geometría y el decodificador. El repositorio conserva los originales y crece en 7.677.549 bytes de mapas nuevos, además de herramientas y evidencia.
 
 [Auditoría de texturas del juego y modelos externos](audit.md) · 21 ensayos adicionales fuera del paquete.
 
 [Exportar el subconjunto de Showcase y probar el asfalto 4K](showcase.md) · F0-96.
 
-## Qué se entrega
+### Entrega inicial
 
 El exportador prepara un directorio independiente. De 351 modelos, 309 reciben referencias opcionales KHR_texture_basisu que añaden 58.836 bytes a sus cabeceras en conjunto. Los otros 42 se copian sin cambios. Los GLB mantienen sus índices de imagen PNG, materiales y bloques binarios. Los originales y el cargador del juego quedan intactos.
 
@@ -18,7 +22,7 @@ El exportador prepara un directorio independiente. De 351 modelos, 309 reciben r
 
 Los umbrales de este ensayo son error cuadrático medio expresado como raíz (RMSE) de hasta 12 sobre 255 en RGB visible, hasta 6 por canal en rugosidad G y metalicidad B y error angular de normales de hasta 7° en el percentil 95. Los peores valores seleccionados fueron 7,00 en color, 3,01 en rugosidad, 0,49 en metal y 4,53° en normales. Se comparó el nivel base decodificado a RGBA con el PNG. La transcodificación final de la GPU puede introducir diferencias adicionales.
 
-## Memoria de textura según capacidades
+### Memoria de textura según capacidades
 
 | Ruta | MiB con mipmaps | Reducción frente a RGBA8 |
 |---|---:|---:|
