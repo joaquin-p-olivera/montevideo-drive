@@ -153,7 +153,8 @@ def build(bundle, certificate, destination, limit, owners, token, history=None, 
         coverage(world, added)
         ids = sorted(t["id"] for t in world["tiles"])
         observations, camera = survey_gaps(seed.world, world, seed.index.parent, read(seed.observations),
-                                           added if recover_added else set(ids), limit, owners, token)
+                                           added if recover_added else set(ids), limit, owners, token,
+                                           recovery=recover_added)
         out = work/"delivery"
         atomic(out/"observations.json", observations)
         generation = Generation(work/"cache", seed.reuse)
