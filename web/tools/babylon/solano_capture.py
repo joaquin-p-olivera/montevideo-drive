@@ -1,4 +1,4 @@
-"""Capture identical driving inputs and sky states on two Showcase revisions."""
+"""Capture matched, fixed-step driving and pedestrian views of the Solano return."""
 
 import argparse
 import json
@@ -101,13 +101,17 @@ def capture(path, variant, mode):
             page.set_viewport_size(dict(width=width, height=width * 9 // 16))
             page.evaluate("window.dispatchEvent(new Event('resize'))")
 
-        if mode != 'stills':
+        if mode in ('all', 'motion'):
             resize(1280)
             for i in range(60):
                 snap(f'drive{i:03}', 104 + i * 2, 1280)
             for i in range(90):
                 snap(f'walk{i:03}', i * 2, 1280, walk(i / 89))
-        if mode != 'motion':
+        if mode == 'sightlines':
+            resize(1920)
+            for tick in (34, 108, 170):
+                snap(f'gt{tick}', tick, 1920)
+        if mode in ('all', 'stills'):
             resize(1920)
             snap('corner', 0, 1920)
             snap('turn', 166, 1920)
@@ -126,6 +130,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('path', type=Path)
     parser.add_argument('variant', choices=['off', 'coffee', 'books'])
-    parser.add_argument('--mode', choices=['all', 'motion', 'stills'], default='all')
+    parser.add_argument('--mode', choices=['all', 'motion', 'stills', 'sightlines'], default='all')
     args = parser.parse_args()
     capture(args.path, args.variant, args.mode)
