@@ -4,7 +4,7 @@ Abrí `play.html` con el perfil Normal o Alta y tránsito habilitado. Desde el i
 
 ## Control de puertas y luces
 
-[Video de apertura y cierre en marcha](puertas.mp4) · [BYD con las tres puertas abiertas](abiertas.jpg) · [Cartel y faros de noche](noche.jpg)
+[Video de apertura y cierre en marcha y detenido](puertas.mp4) · [BYD con las tres puertas abiertas](abiertas.jpg) · [Cartel y faros de noche](noche.jpg)
 
 Con tránsito activo y sin un viaje de navegación en curso, pulsá **U** para pasar del vehículo del jugador al Torino, al BYD y de vuelta al jugador. El ómnibus sigue el tránsito de Rivera. Podés cambiar las puertas sin frenar, incluso durante una animación. El movimiento del vehículo del jugador queda en pausa mientras operás el ómnibus.
 
@@ -17,7 +17,9 @@ Con tránsito activo y sin un viaje de navegación en curso, pulsá **U** para p
 | L | Automático, encendido, apagado | Automático, encendido, apagado |
 | N | Día o noche | Día o noche |
 
-Cada par de hojas gira hacia adentro. La apertura dura 1,12 s y el cierre 1,28 s con aceleración y frenado progresivos. Al cambiar de unidad vuelve el ciclo automático de la parada. El accionamiento manual nunca modifica la velocidad objetivo.
+Los dos accesos del Torino y los tres del BYD tienen dos hojas cada uno. La foto lateral de Italo Sorrenti para ACLO muestra la junta central de cada acceso del BYD, la chapa inferior alta en las salidas y los pasamanos en V en la entrada. Las hojas se retraen unos centímetros, giran en sentidos opuestos y frenan antes de invertir la marcha. A 30 Hz la apertura tarda aproximadamente 0,97 s en el Torino y 1 s en el BYD. El cierre tarda 1,03 s y 1,1 s respectivamente. Son ajustes del simulador, sin medición en un coche real.
+
+Al cambiar de unidad vuelve el ciclo automático de la parada. El accionamiento manual nunca modifica la velocidad objetivo.
 
 ## Marcopolo Torino 2007 · 027
 
@@ -25,7 +27,7 @@ Cada par de hojas gira hacia adentro. La apertura dura 1,12 s y el cierre 1,28 s
 
 [Frente](parada.jpg) · [Lateral de puertas](torino-puertas.jpg) · [Cola](trasera.jpg) · [Puesto de conducción](cabina-torino.jpg)
 
-El frente toma como referencia el coche 027 de las fotos. El parabrisas se divide en dos paños, con brazos suspendidos, faros en diagonal y una V roja. El coche 946 de la lámina sirve de guía para la ventanilla detrás de la segunda puerta, las rejillas y la disposición de los pilotos.
+El cartel reproduce la disposición del 105 con GEANT en grande y PTE. CARRASCO en dos líneas. El frente toma como referencia el coche 027 de las fotos. El parabrisas se divide en dos paños, con brazos suspendidos, faros en diagonal y una V roja. El coche 946 de la lámina sirve de guía para la ventanilla detrás de la segunda puerta, las rejillas y la disposición de los pilotos.
 
 ## BYD eléctrico · 711
 
@@ -33,7 +35,7 @@ El frente toma como referencia el coche 027 de las fotos. El parabrisas se divid
 
 [Frente](byd-frente.jpg) · [Lado conductor](byd-lateral.jpg) · [Lateral de puertas](puertas.jpg) · [Puesto de conducción](cabina-byd.jpg)
 
-Parabrisas continuo, seis ópticas circulares, carrocería celeste, arco rojo frontal, franja baja y zócalo azul. Tres puertas dobles, leyendas en la parte superior y carenado de techo para las baterías.
+Cartel 141 ADUANA, parabrisas continuo, seis ópticas circulares, carrocería celeste, arco rojo frontal, franja baja y zócalo azul. Tres puertas dobles, leyendas en la parte superior y carenado de techo para las baterías.
 
 ## Referencias y alcance
 
@@ -51,6 +53,6 @@ El volante tiene pivote propio. A menos de 22 m aparecen el tablero y el volante
 
 Cada coche genera una textura de 2048 × 1024, una máscara emisiva para la matriz LED y el tablero, una textura de suciedad de la carrocería y una atenuación radial para los faros. La luz en el asfalto se simula con planos aditivos, sin sombras dinámicas de los faros. El modelo cercano cambia al lejano a 72 m y vuelve a aparecer a 65 m. Se ocultan a 235 m. Presupuesto por unidad de 8000 triángulos cerca y 1600 lejos.
 
-En `web/`, ejecutá `node --test --test-isolation=none tools/bus-doors.test.mjs tools/urban-bus-model.test.mjs tools/babylon/actors.test.mjs`. Se comprueban dimensiones, geometría, parada, giro de ruedas, visibilidad de cabina, reinicio y densidades de tránsito.
+En `web/`, ejecutá `node --test --test-isolation=none tools/bus-doors.test.mjs tools/urban-bus-model.test.mjs tools/babylon/actors.test.mjs`. Se verifican el número de hojas por acceso, la separación de las hojas, la inversión de marcha de cada mecanismo, dimensiones, geometría, parada, giro de ruedas, visibilidad de cabina, reinicio y densidades de tránsito.
 
-Capturas en Chromium con WebGL 2 de día y de noche. El video sin audio usa pasos de simulación de 1/30 s y seis capturas por segundo. La banda inferior muestra la velocidad y la apertura angular de cada par de hojas según la simulación. El refugio de la parada tapa parte del Torino al arrancar. Las capturas preceden al ajuste final de las normales de las hojas y del indicador de velocidad. No se midió rendimiento en hardware de destino.
+Capturas en Chromium con WebGL 2 de día y de noche. El video sin audio usa pasos de simulación de 1/30 s y seis capturas por segundo. La banda inferior muestra la velocidad y la apertura angular de cada par de hojas según la simulación. El video se grabó antes de separar las luces de gálibo del cartel. Las vistas frontales incluyen el ajuste final. No se midió rendimiento en hardware de destino.

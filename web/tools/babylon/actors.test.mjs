@@ -334,6 +334,10 @@ test('Rivera service replaces two seeds, leaves the stop and follows density res
   assert.ok(root.isEnabled());
   assert.equal(actors.stats().cars, 30);
   for (const c of [diesel, electric]) {
+    const group = scene.getTransformNodeByName('CUTCSA ' + c.model + ' close');
+    for (let door = 1; door <= (c.model === 'diesel' ? 2 : 3); door++) {
+      assert.equal(group.getChildMeshes().filter((m) => m.name === group.name + ' door ' + door).length, 2);
+    }
     assert.ok(actors.vehicles.includes(c.body));
     assert.equal(c.body.half, 5.98);
     assert.equal(c.edge.rules.name, 'AV GRAL RIVERA');

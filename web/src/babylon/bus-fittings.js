@@ -1,5 +1,5 @@
 import { Mesh, VertexData, PBRMaterial, StandardMaterial, Constants } from '@babylonjs/core';
-import { entrances } from '../bus-doors.js';
+import { entrances, doorPose } from '../bus-doors.js';
 import { nose } from '../cutcsa-shell.js';
 
 function sheet(scene, parent, name, material) {
@@ -68,10 +68,31 @@ export function foldingDoors(scene, parent, driver, glass) {
       bar(w - 0.055, w, 0.29, 2.64, rubber, 0.009);
       bar(0.055, w - 0.055, 0.29, 0.56, trim, 0.008);
       bar(0.055, w - 0.055, 2.46, 2.64, trim, 0.008);
-      bar(0.055, w - 0.055, 1.19, 1.27, trim, 0.01);
+      if (driver.model === 'diesel') bar(0.055, w - 0.055, 1.185, 1.27, trim, 0.01);
+      else bar(0.055, w - 0.055, 0.55, 0.61, rubber, 0.01);
+      bar(0.055, w - 0.055, 2.405, 2.46, rubber, 0.012);
+      bar(0.02, 0.035, 0.355, 2.58, steel, 0.011);
       bar(0.01, w - 0.01, 0.312, 0.345, steel, 0.011);
-      bar(0.068, w - 0.073, 1.65, 1.69, yellow, -0.03, solid, -0.48);
-      bar(0.068, w - 0.073, 1.1, 1.135, yellow, -0.03, solid, -0.43);
+      if (driver.model === 'electric') {
+        // The front doors carry twin chevrons, the exits have deep kick plates.
+        if (index === 0) {
+          for (const h of [1.27, 1.7]) bar(0.063, w - 0.073, h, h + 0.046, yellow, -0.032, solid, -0.435);
+        } else bar(0.055, w - 0.055, 0.56, 0.962, rubber, 0.013);
+        for (const [offset, tint] of [
+          [0.117, [0.77, 0.78, 0.73]],
+          [0.204, [0.51, 0.028, 0.022]],
+        ]) {
+          const cx = side * (w - offset);
+          for (let i = 0; i < 4; i++) {
+            const point = (j) => [
+              cx + 0.034 * Math.cos((j * Math.PI) / 4),
+              2.015 + 0.034 * Math.sin((j * Math.PI) / 4),
+              0.018,
+            ];
+            solid.quad([point(i * 2), point(i * 2 + 1), [cx, 2.015, 0.018], point(i * 2 + 2)], tint);
+          }
+        }
+      } else bar(0.062, w - 0.06, 1.137, 1.171, yellow, -0.033);
       bar(0.05, 0.067, 0.56, 2.46, steel, 0.009);
       const leaf = solid.finish();
       pane.finish().parent = leaf;
@@ -82,7 +103,9 @@ export function foldingDoors(scene, parent, driver, glass) {
   return () => {
     for (const { leaf, index, side } of hinges) {
       const t = driver.doors.leaves[index].travel;
-      leaf.rotation.y = side * 1.49 * t * t * (3 - 2 * t);
+      const pose = doorPose(driver.model, index, side, t);
+      leaf.position.set(pose.x, 0, pose.z);
+      leaf.rotation.y = pose.yaw;
     }
   };
 }

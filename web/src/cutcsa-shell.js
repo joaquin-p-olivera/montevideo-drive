@@ -85,6 +85,24 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
     );
   };
   if (near) {
+    // Recessed sign housing with a lower gasket and an overhanging visor.
+    row(2.476, 2.503, 0x06090e, 0.025);
+    strip(
+      () => 2.504,
+      () => 2.514,
+      0x49525c,
+      0.024,
+      'body',
+      steps(8, -1.03, 1.03)
+    );
+    strip(
+      () => 2.884,
+      () => 2.913,
+      0x070a10,
+      0.018,
+      'body',
+      steps(8, -0.967, 0.967)
+    );
     for (const side of sides) {
       // Moulded rubber corners, ceramic border and stainless belt trim.
       const lip = (z) => sill(z) + 0.05 + 0.13 * Math.abs(z) ** 12;
@@ -97,7 +115,7 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
         'body',
         steps(5, side * 0.72, side * 1.06)
       );
-      patch([side * 1.018, side * 1.06], [sill(1.05), 2.93], (z, y) => face(z, y, 0.016), true, black);
+      patch([side * 1.018, side * 1.06], [sill(1.05), 2.823], (z, y) => face(z, y, 0.016), true, black);
     }
     strip((z) => shoulder(z) - 0.025, shoulder, 0x060f19, 0.024);
     strip((z) => sill(z) - 0.014, sill, steel, 0.014);
@@ -147,7 +165,7 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
     }
     if (!e) badge(s * 0.973, 0.982, 0.029, amber, 0.038, 'body', 1.55);
     if (near) {
-      badge(s * 0.936, 2.797, 0.029, 0xdd8132, 0.029, 'body', 1.37);
+      badge(s * 0.893, 3.02, 0.024, 0xdd8132, 0.029, 'body', 1.37);
       badge(s * 0.839, 0.439, 0.064, black, 0.036);
       badge(s * 0.839, 0.439, 0.044, 0xf9edd0, 0.044, 'front');
       // Roof-mounted parallel arms on the Torino, low pivots on the BYD.
@@ -238,7 +256,9 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
     if (near) panel(-5.53, 5.53, 0.308, 0.335, 0x0c1423, 0.011);
     if (near) panel(-5.53, 5.53, 2.638, 2.658, black, 0.008);
     const openings = e
-      ? [-5.53, -4.19, -2.39, -0.66, 0.66, 2.29, 4.21, 5.53]
+      ? s > 0
+        ? [-5.53, ...gaps[2], -2.39, ...gaps[1], 2.29, ...gaps[0]]
+        : [-5.53, -4.19, -2.39, -0.66, 0.66, 2.29, 4.21, 5.53]
       : s > 0
         ? [-5.53, -4.65, -3.56, -2.83, -1.17, 0.53, 2.25, 4.27, 5.53]
         : [-5.53, -4.24, -2.54, -0.84, 0.86, 2.57, 4.27, 5.53];
@@ -247,7 +267,12 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
         b = openings[i + 1],
         m = (a + b) / 2;
       const first = i === openings.length - 2;
-      if (gaps.some(([left]) => a === left)) {
+      if (e && s > 0 && i === 0) {
+        panel(a, b, window, 2.64, black);
+        continue;
+      }
+      const entrance = gaps.findIndex(([left]) => left === a);
+      if (entrance >= 0) {
         if (!near) {
           panel(a, b, 0.29, 2.64, black, 0.018);
           panel(m - 0.02, m + 0.02, 0.32, 2.62, steel, 0.03);

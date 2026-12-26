@@ -1,11 +1,66 @@
+// Five columns per glyph on the auxiliary display. The main legend uses
+// paired diodes, so the destination and via share an actual dot pitch.
+const glyphs = {
+  0: [14, 17, 17, 17, 17, 17, 14],
+  1: [4, 12, 4, 4, 4, 4, 14],
+  4: [2, 6, 10, 18, 31, 2, 2],
+  5: [31, 16, 16, 30, 1, 1, 30],
+  A: [14, 17, 17, 31, 17, 17, 17],
+  C: [15, 16, 16, 16, 16, 16, 15],
+  D: [30, 17, 17, 17, 17, 17, 30],
+  E: [31, 16, 16, 30, 16, 16, 31],
+  G: [15, 16, 16, 23, 17, 17, 15],
+  N: [17, 25, 25, 21, 19, 19, 17],
+  O: [14, 17, 17, 17, 17, 17, 14],
+  P: [30, 17, 17, 30, 16, 16, 16],
+  R: [30, 17, 17, 30, 20, 18, 17],
+  S: [15, 16, 16, 14, 1, 1, 30],
+  T: [31, 4, 4, 4, 4, 4, 4],
+  U: [17, 17, 17, 17, 17, 17, 14],
+  '.': [0, 0, 0, 0, 0, 0, 4],
+};
+function matrix(ctx, x, y, w, h, columns, rows, lines) {
+  const dx = w / columns,
+    dy = h / rows;
+  const dots = new Uint8Array(columns * rows);
+  for (const [word, left, top, sx, sy] of lines) {
+    for (let j = 0; j < word.length; j++) {
+      const glyph = glyphs[word[j]];
+      for (let i = 0; i < 7 * sy; i++)
+        for (let k = 0; k < 5 * sx; k++)
+          if (glyph[Math.floor(i / sy)] & (16 >> Math.floor(k / sx)))
+            dots[(top + i) * columns + left + j * 6 * sx + k] = 1;
+    }
+  }
+  ctx.fillStyle = '#080b0f';
+  ctx.fillRect(x, y, w, h);
+  for (let j = 0; j < rows; j++)
+    for (let i = 0; i < columns; i++) {
+      const on = dots[j * columns + i];
+      const cx = x + (i + 0.5) * dx,
+        cy = y + (j + 0.5) * dy;
+      if (on) {
+        ctx.fillStyle = '#9c410a';
+        ctx.fillRect(cx - 0.5 * dx, cy - 0.5 * dy, dx, dy);
+      }
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 0.405 * dx, 0.405 * dy, 0, 0, 2 * Math.PI);
+      ctx.fillStyle = on ? '#ffae36' : '#13181d';
+      ctx.fill();
+    }
+  const glare = ctx.createLinearGradient(x, y, x, y + h);
+  glare.addColorStop(0, 'rgba(164,193,225,.19)');
+  glare.addColorStop(0.56, 'rgba(140,168,199,.025)');
+  glare.addColorStop(1, 'rgba(0,0,0,.14)');
+  ctx.fillStyle = glare;
+  ctx.fillRect(x, y, w, h);
+}
 // Original lettering and instrument graphics drawn at runtime. Coordinates
 // are pixels in a single 2048 x 1024 sheet shared by all panels of a unit.
 export function busAtlas(ctx, e) {
   const ink = '#122850',
     snow = '#f4f7f7',
-    red = '#c12328',
-    gold = '#ffb44a',
-    dark = '#090e17';
+    red = '#c12328';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   function label(x, y, w, h, fg, font, str, bg) {
@@ -31,19 +86,27 @@ export function busAtlas(ctx, e) {
     ctx.stroke();
   }
   const number = e ? '711' : '027';
-  // Sample the glyphs on a regular LED matrix, keeping dark cells visible.
-  const display = e ? '141 ADUANA' : '105 GEANT';
-  label(0, 0, 1024, 192, 'white', 'bold 164px monospace', display, 'black');
-  const bits = ctx.getImageData(0, 0, 1024, 192).data;
-  ctx.fillStyle = '#080c10';
-  ctx.fillRect(0, 0, 1024, 192);
-  for (let y = 4; y < 192; y += 8)
-    for (let x = 4; x < 1024; x += 8) {
-      if (bits[4 * (y * 1024 + x)] > 98) {
-        dot(x, y, 4, '#e98020');
-        dot(x, y, 2.95, '#ffcc69');
-      } else dot(x, y, 2.7, '#151719');
-    }
+  const line = e ? '141' : '105';
+  matrix(
+    ctx,
+    0,
+    0,
+    1024,
+    192,
+    e ? 116 : 156,
+    22,
+    e
+      ? [
+          [line, 3, 4, 2, 2],
+          ['ADUANA', 43, 4, 2, 2],
+        ]
+      : [
+          [line, 3, 4, 2, 2],
+          ['GEANT', 44, 4, 2, 2],
+          ['PTE.', 119, 3, 1, 1],
+          ['CARRASCO', 107, 12, 1, 1],
+        ]
+  );
   // Paint the two arcs of the Cutcsa roundel separately.
   ctx.save();
   ctx.translate(90, 271);
@@ -64,7 +127,7 @@ export function busAtlas(ctx, e) {
   ctx.restore();
   label(173, 195, 510, 144, red, 'bold 126px sans-serif', 'CUTCSA');
   label(704, 192, 320, 160, ink, 'bold 132px sans-serif', number);
-  label(0, 352, 512, 160, gold, 'bold 142px monospace', e ? '141' : '105', dark);
+  matrix(ctx, 0, 352, 512, 160, 44, 18, [[line, 5, 2, 2, 2]]);
   label(
     512,
     352,
@@ -92,7 +155,7 @@ export function busAtlas(ctx, e) {
     [1105, 73],
     [1140, 73],
   ]);
-  label(1216, 0, 320, 156, '#d6d9da', 'bold 108px sans-serif', e ? 'BYD' : 'Marcopolo');
+  label(1216, 0, 320, 156, e ? '#d6d9da' : '#273447', 'bold 108px sans-serif', e ? 'BYD' : 'Marcopolo');
   label(1536, 0, 512, 148, ink, 'bold 106px sans-serif', '★ ★ ★ ★ ★');
   // Climate, charging and access symbols.
   for (let j = 0; j < 5; j++) {

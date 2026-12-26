@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { busDoors, stepDoors } from '../src/bus-doors.js';
+import { busDoors, doorPose, entrances, stepDoors } from '../src/bus-doors.js';
 import { busControl } from '../src/babylon/bus-control.js';
 
 function vehicle(model) {
@@ -70,4 +70,42 @@ test('Rivera boarding opens in sequence and closes before departure', () => {
     if (i === 60) assert.ok(bus.doors.leaves.every((l) => l.travel === 1));
     if (i === 180) assert.ok(bus.doors.leaves.every((l) => l.travel === 0));
   }
+});
+
+test('Opposed leaves meet on the centreline, retract and clear each entrance without crossing', () => {
+  for (const [model, n] of [
+    ['diesel', 2],
+    ['electric', 3],
+  ]) {
+    assert.equal(entrances[model].length, n);
+    for (const [i, [a, b]] of entrances[model].entries()) {
+      let previous = 0;
+      for (let j = 0; j <= 100; j++) {
+        const left = doorPose(model, i, 1, j / 100);
+        const right = doorPose(model, i, -1, j / 100);
+        const clear = right.x - left.x - (b - a) * Math.cos(left.yaw);
+        assert.ok(Math.abs(left.x + right.x - a - b) < 1e-8);
+        assert.equal(left.yaw, -right.yaw);
+        assert.equal(left.z, right.z);
+        assert.ok(clear >= previous - 1e-8);
+        if (!j) assert.ok(Math.abs(clear) < 1e-8);
+        if (j === 5) assert.ok(left.z < 1.244 && left.yaw === 0);
+        previous = clear;
+      }
+      assert.ok(previous > 0.83);
+    }
+  }
+});
+test('Reversing while travelling brakes the actuator before changing direction', () => {
+  const bus = vehicle('electric');
+  bus.doors.manual = true;
+  const centre = bus.doors.leaves[1];
+  centre.open = true;
+  stepDoors(bus, 0.43);
+  const initial = centre.travel;
+  centre.open = false;
+  stepDoors(bus, 1 / 120);
+  assert.ok(centre.travel > initial && centre.velocity > 0);
+  stepDoors(bus, 0.15);
+  assert.ok(centre.travel < initial && centre.velocity < 0);
 });

@@ -79,9 +79,17 @@ function lettering(scene, texture, variant) {
   const access = [1024, 0, 192, 192];
   const front = (tile, x, y, w, h, d, n = 6) =>
     decal(tile, (u, v) => nose(electric, x + w * (0.5 - u), y + h * v, d), n);
-  front([0, 0, 1024, 192], electric ? -0.094 : 0, 2.532, electric ? 1.61 : 1.877, 0.333, 0.024, 16);
+  front(
+    [0, 0, 1024, 192],
+    electric ? -0.094 : 0,
+    2.532,
+    electric ? 1.65 : 1.96,
+    electric ? 0.32 : 0.348,
+    0.024,
+    16
+  );
   front(id, 0, electric ? 0.905 : 1.028, 0.196, 0.094, 0.022);
-  front([1216, 0, 320, 156], 0, electric ? 0.647 : 1.145, electric ? 0.123 : 0.351, 0.061, 0.041);
+  front([1216, 0, 320, 156], 0, electric ? 0.647 : 1.145, electric ? 0.137 : 0.377, 0.061, 0.041);
   front([512, 352, 512, 160], 0, 0.359, 0.435, 0.134, 0.04);
   if (electric) front(access, 0.865, 2.592, 0.168, 0.168, 0.031);
   const rear = (z, y) => [-5.929 + 0.064 * z * z, y, z];
@@ -94,7 +102,7 @@ function lettering(scene, texture, variant) {
     sticker(brand, electric ? (side > 0 ? 1.666 : 2.091) : 1.97, electric ? 1.065 : 1.256, 0.67, 0.162);
     sticker(id, -2.05, electric ? 0.982 : 1.06, 0.326, 0.168);
     if (side === 1) {
-      sticker(route, 3.3, 2.237, 0.74, 0.212, 0.042);
+      sticker([0, 0, 1024, 192], 3.24, 2.23, 1.33, 0.254, 0.042);
       sticker(access, 1.194, 0.863, 0.224, 0.224);
     }
     if (electric) {
