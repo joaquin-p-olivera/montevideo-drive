@@ -15,13 +15,13 @@ export class CanopyWind extends CityMaterial {
   getUniforms() {
     return {
       ubo: [
-        { name: 'breezeTime', size: 1, type: 'float' },
+        { name: 'breezeField', size: 2, type: 'vec2' },
         { name: 'leafSun', size: 4, type: 'vec4' },
       ],
     };
   }
   bindForSubMesh(buffer) {
-    buffer.updateFloat('breezeTime', this.time);
+    buffer.updateFloat2('breezeField', this.time, this.center);
     const source = this.sun;
     if (!source) return buffer.updateFloat4('leafSun', 0, 1, 0, 0);
     const [x, y, z] = source.axis;
@@ -51,12 +51,12 @@ export class CanopyWind extends CityMaterial {
      // Bend the card normals around the crown rather than lighting each
      // photograph as a single flat sheet.
      #ifdef NORMAL
-     let outward: vec3f = normalize(vec3f(positionUpdated.x,positionUpdated.y-${this.center.toFixed(1)},positionUpdated.z)+vec3f(.001));
+     let outward: vec3f = normalize(vec3f(positionUpdated.x,positionUpdated.y-uniforms.breezeField.y,positionUpdated.z)+vec3f(.001));
      normalUpdated=normalize(normalUpdated+.60*outward);
      #endif
      let phase: f32 = dot(positionUpdated.xz,vec2f(.62,.85));
-     let flutter: f32 = sin(phase+uniforms.breezeTime*1.74)+.32*sin(phase*2.4+uniforms.breezeTime*3.);
-     positionUpdated.x+=.084*flutter*smoothstep(4.,${(this.center + 4.5).toFixed(1)},positionUpdated.y);
+     let flutter: f32 = sin(phase+uniforms.breezeField.x*1.74)+.32*sin(phase*2.4+uniforms.breezeField.x*3.);
+     positionUpdated.x+=.084*flutter*smoothstep(4.,uniforms.breezeField.y+4.5,positionUpdated.y);
      `,
       };
   }

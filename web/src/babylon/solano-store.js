@@ -79,12 +79,12 @@ export async function installStore(scene, shadow, pilot) {
         { pluginExtension: '.glb' }
       );
       const space = furnishings.meshes[0];
+      furnishings.addAllToScene();
       space.parent = root;
       // Compress only the room depth. Keep products behind the glazing
       // and leave clearance for the original masonry at the back of the bay.
       space.scaling.z = 0.8;
       space.position.z = -0.05;
-      furnishings.addAllToScene();
       for (const item of furnishings.meshes) {
         if (!item.getTotalVertices()) continue;
         item.isPickable = false;
@@ -146,12 +146,15 @@ export async function installStore(scene, shadow, pilot) {
 // fades at the confines of the case, including behind the opaque jambs.
 class DisplayLighting extends CityMaterial {
   constructor(mat, anchor, floor, center, interior = false) {
-    super(mat, 'Solano shelf lights', 188, {}, true, true);
+    super(mat, 'Solano shelf lights', 188, { SOLANO_INTERIOR: false }, true, true);
     this.interior = interior;
     this.anchor = anchor;
     this.floor = floor;
     this.center = center;
     this.lamps = 0;
+  }
+  prepareDefines(defines) {
+    defines.SOLANO_INTERIOR = this.interior;
   }
   getClassName() {
     return 'SolanoDisplayLighting';
