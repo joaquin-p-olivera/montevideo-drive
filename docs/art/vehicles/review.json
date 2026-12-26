@@ -57,25 +57,13 @@
       "query": "street&portrait&d=7&angle=-.92",
       "draws": 94
     },
-    "classic": {
-      "query": "street&classic&portrait&d=7&angle=-.92",
-      "draws": 94
+    "profile": {
+      "query": "profile&d=6",
+      "draws": 26
     },
     "evening": {
       "query": "street&evening&portrait&d=7&angle=-.74",
       "draws": 113
-    },
-    "classicRear": {
-      "query": "street&classic&chase&d=7&angle=-3.14159",
-      "draws": 126
-    },
-    "classic15": {
-      "query": "classic&d=15",
-      "draws": 26
-    },
-    "classic40": {
-      "query": "classic&d=40",
-      "draws": 26
     },
     "street": {
       "query": "street&d=6&angle=-.69",

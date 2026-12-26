@@ -5,6 +5,7 @@ import {
   Engine,
   Scene,
   ArcRotateCamera,
+  Camera,
   Vector3,
   Color3,
   Color4,
@@ -51,6 +52,15 @@ const context = params.has('street');
 if (params.has('portrait')) {
   camera.beta = 1.43;
   camera.fov = 0.475;
+}
+if (params.has('profile')) {
+  camera.alpha = -Math.PI / 2;
+  camera.beta = Math.PI / 2;
+  camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
+  camera.orthoRight = 2.65;
+  camera.orthoLeft = -camera.orthoRight;
+  camera.orthoTop = camera.orthoRight / engine.getAspectRatio(camera);
+  camera.orthoBottom = -camera.orthoTop;
 }
 let probe;
 if (context) {
@@ -119,7 +129,7 @@ function pose(distance) {
 }
 async function run() {
   if (context) probe = await street(scene, shadows, floor);
-  await add(params.has('classic') ? 'classic' : params.has('civil') ? 'civil' : 'taxi', 0, 0);
+  await add(params.has('civil') ? 'civil' : 'taxi', 0, 0);
   if (params.has('row')) {
     cars[0].root.position.x = -47.5;
     for (let i = 1; i < 20; i++) await add(i % 2 ? 'civil' : 'taxi', 5 * i - 47.5, 0);

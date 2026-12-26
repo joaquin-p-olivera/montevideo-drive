@@ -286,7 +286,7 @@ def cabin(m, taxi, lod):
             m.box("Cabin", BLACK, (0.79, 0.899, side * 0.463), (0.103, 0.053, 0.198))
     m.box("Cabin", "413f3e", (-0.95, 0.79, 0), (0.16, 0.489, 1.31), 0.22)
     m.box("Cabin", "363435", (-0.669, 0.54, 0), (0.535, 0.15, 1.31))
-    m.box("Cabin", "282a2c", (0.873, 0.86, 0), (0.36, 0.19, 1.362))
+    m.box("Cabin", "282a2c", (0.76, 0.843, 0), (0.36, 0.19, 1.362))
     if lod == 2:
         return
     m.box("Cabin", BLACK, (0.518, 1.28, 0), (0.043, 0.075, 0.218))
@@ -320,8 +320,6 @@ def livery(taxi, lod):
             (x, y), text, font=ImageFont.truetype(font, h), fill=color, anchor="mm"
         )
 
-    classic = taxi == "classic"
-    base = "#1b2024" if classic else "#ffb811"
     # Separate left and right UV islands keep lettering readable from both sides.
     for k in range(2):
 
@@ -344,9 +342,7 @@ def livery(taxi, lod):
 
         rng = np.random.default_rng(92 + k)
         if taxi:
-            ink = "#fff4c2" if classic else "#17191d"
-            if classic:
-                draw.rectangle((0, k * 512, 2047, k * 512 + 511), fill=base)
+            ink = "#17191d"
             for shift, width, col in [
                 (0, 91, "#231f19"),
                 (0, 84, "#fca900"),
@@ -372,12 +368,12 @@ def livery(taxi, lod):
                     r = 0.383 + rng.exponential(0.042)
                     draw.point(
                         xy(arch + cos(angle) * r, 0.31 + sin(angle) * r),
-                        fill="#595448" if classic else "#ad9c84",
+                        fill="#ad9c84",
                     )
         for joint in [
             lambda y: -0.21 - 0.033 * (1 - y),
             lambda y: -1.323 + 0.30 * (1 - y) ** 2,
-            lambda y: 1.077 - 0.082 * (1 - y),
+            lambda y: 0.937 - 0.082 * (1 - y),
         ]:
             for dx, col, w in [(0, "#34363a", 4), (0.007, "#d6d5cf", 1)]:
                 draw.line(
@@ -396,7 +392,7 @@ def livery(taxi, lod):
     draw.rounded_rectangle((64, 1460, 832, 1660), radius=36, fill="#ffcf45")
     label(448, 1550, "TAXI", 186, "#181b1c")
     if taxi:
-        draw.rectangle((1100, 1030, 2047, 1580), fill=base if classic else "#efefea")
+        draw.rectangle((1100, 1030, 2047, 1580), fill="#efefea")
         draw.rectangle((1100, 1159, 2047, 1216), fill="#191a1b")
         draw.rectangle((1100, 1162, 2047, 1210), fill="#ffb619")
         label(1468, 1183, "TAXI", 40, "#171818")
@@ -427,12 +423,7 @@ def body(m, streams, taxi):
         if taxi and key == "wheel":
             continue
         if taxi:
-            # Extend the roof toward the rear passengers and raise the nose.
             x, y, z = data[:, :3].T
-            top = np.clip((y - 0.99) / 0.43, 0, 1)
-            x += top * (0.185 * x - 0.053)
-            nose = np.clip((x - 1.29) / 0.75, 0, 1)
-            y += nose * 0.083 * np.clip((y - 0.35) / 0.34, 0, 1)
             # Omit the sport exhaust tips behind the rear valance.
             if (
                 key == "body"
@@ -476,10 +467,6 @@ def body(m, streams, taxi):
             rear_panel = taxi and x.max() < -2.04 and np.ptp(y) > 0.52
             if rear_panel:
                 paint_color = [0.89, 0.88, 0.85]
-            elif taxi == "classic" and not item["side"]:
-                paint_color = (
-                    [0.96, 0.495, 0.012] if y.mean() > 1.02 else [0.012, 0.016, 0.021]
-                )
             else:
                 paint_color = paint
             data[:, 6:] *= paint_color
@@ -507,6 +494,13 @@ def body(m, streams, taxi):
             else:
                 m.uv.extend([(0.81, 0.84)] * len(data))
         if key == "plate":
+            # Back the flat plate frame against the curved bumper.
+            m.box(
+                "Trim",
+                BLACK,
+                (x.mean() - np.sign(x.mean()) * 0.046, y.mean(), 0),
+                (0.074, 0.112, 0.438),
+            )
             m.uv.extend(
                 [
                     (
@@ -568,10 +562,10 @@ def sign(m, lod):
         )
     panel(
         [
-            (0.954, 0.975, 0.538),
-            (0.954, 1.044, 0.538),
-            (0.954, 1.044, 0.272),
-            (0.954, 0.975, 0.272),
+            (0.804, 0.975, 0.538),
+            (0.804, 1.044, 0.538),
+            (0.804, 1.044, 0.272),
+            (0.804, 0.975, 0.272),
         ],
         1700,
     )
@@ -583,7 +577,7 @@ def main():
         streams = json.loads(
             subprocess.check_output(["node", ROOT / "coachwork.mjs", str(lod)])
         )
-        for taxi in (False, "taxi", "classic"):
+        for taxi in (False, True):
             model = Model(lod)
             model.atlas = livery(taxi, lod)
             body(model, streams, taxi)
@@ -592,7 +586,7 @@ def main():
                 fleet.wheels(model, TRACK)
                 fleet.equipment(model)
                 sign(model, lod)
-            model.save(ROOT / f"{taxi or 'civil'}-{lod}.glb")
+            model.save(ROOT / f"{'taxi' if taxi else 'civil'}-{lod}.glb")
 
 
 if __name__ == "__main__":

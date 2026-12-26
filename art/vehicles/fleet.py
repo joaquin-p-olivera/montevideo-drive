@@ -140,7 +140,7 @@ def equipment(m):
             (-0.205, 1.37, s * 0.02),
             (-0.205, 0.951, s * 0.02),
         )
-    m.box("Trim", "18181a", (0.912, 1.008, 0.405), (0.08, 0.098, 0.288))
+    m.box("Trim", "18181a", (0.762, 1.008, 0.405), (0.08, 0.098, 0.288))
     if m.lod == 1:
         return
     # Rubber aerial pedestal and a vertical mast on the rear deck.

@@ -10,7 +10,7 @@ const sedan = vehicleBody(0, 0, 0);
 const legacy = vehicleBody(0, 0, 0, 'taxi');
 const track = (car.W / 2) * (1 - 0.105 * (car.wb / car.L) ** 10) - 0.132;
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' vs ' + b);
-for (const type of ['civil', 'taxi', 'classic'])
+for (const type of ['civil', 'taxi'])
   for (let lod = 0; lod < 3; lod++) {
     const file = type + '-' + lod + '.glb';
     const bytes = readFileSync(new URL(file, import.meta.url));
@@ -44,6 +44,11 @@ for (const type of ['civil', 'taxi', 'classic'])
       triangles += doc.accessors[mesh.indices].count / 3;
       const points = doc.accessors[mesh.attributes.POSITION];
       const view = doc.bufferViews[points.bufferView];
+      if (node.name === 'Glass') {
+        // Keep both glass edges within 2 cm of the near mesh across LOD changes.
+        assert(Math.abs(x + points.min[0] + 1.46) < 0.02, file + ' rear window');
+        assert(Math.abs(x + points.max[0] - 1.093) < 0.02, file + ' windshield');
+      }
       if (node.name === 'Dispatch') {
         const material = doc.materials[mesh.material];
         assert.equal(material.emissiveTexture.index, material.pbrMetallicRoughness.baseColorTexture.index);

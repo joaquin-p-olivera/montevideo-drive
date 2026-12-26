@@ -62,11 +62,8 @@ def main():
         flat="row&angle=-1.57&d=105&flat",
         bare="row&angle=-1.57&d=105&flat&bare",
         portrait="street&portrait&d=7&angle=-.92",
-        classic="street&classic&portrait&d=7&angle=-.92",
+        profile="profile&d=6",
         evening="street&evening&portrait&d=7&angle=-.74",
-        classicRear="street&classic&chase&d=7&angle=-3.14159",
-        classic15="classic&d=15",
-        classic40="classic&d=40",
         street="street&d=6&angle=-.69",
         quarter="street&d=6&angle=-2.36&civil",
         opposite="street&d=6&angle=1",
@@ -75,7 +72,7 @@ def main():
     )
     baseline = os.environ.get("BASELINE")
     if baseline:
-        shots = {name: shots[name] for name in ("street", "quarter", "chase")}
+        shots = {name: shots[name] for name in ("street", "quarter", "chase", "profile")}
     with sync_playwright() as p:
         browser = p.chromium.launch(
             executable_path="/usr/bin/chromium",
