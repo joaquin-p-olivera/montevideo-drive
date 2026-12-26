@@ -1,10 +1,10 @@
-import { trialResult } from './model-trial.js';
 import { centerSun } from './film.js';
 import { createNavigator } from './navigator.js';
 import { createDrive } from './drive.js';
 import { createActors } from './actors.js';
 import { rig, visibility } from './blocks.js';
 import { district } from './district.js';
+import { trialResult } from './model-trial.js';
 import { neighborhood } from './neighborhood.js';
 import { babylon, prepareGPU } from './engine.js';
 
