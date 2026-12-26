@@ -4,6 +4,8 @@
 
 [Ensayo de detalle del edificio de ladrillo · seis comparativas](../brick/README.md)
 
+[Revoque y torre con retiros · doce comparativas](../residential/README.md)
+
 ## Revisión de materiales
 
 | Vista | Primera entrega c4e37d4 | Revisión |

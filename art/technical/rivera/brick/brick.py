@@ -13,7 +13,42 @@ from .materials import sample
 ROOT = Path(__file__).resolve().parent
 
 
-class Residence(Building):
+class BalconyDetails:
+    def awning(self, l, r, y, z, fabric="screen"):
+        high = y + 2.62
+        low = high - 0.58 * z
+        top = [(l, low, z), (r, low, z), (r, high, 0.2), (l, high, 0.2)]
+        self.face(fabric, top)
+        self.face(fabric, top[::-1])
+        self.panel(fabric, l, r, low - 0.16, low, z)
+        if not self.lod:
+            self.block("iron", l, r, low - 0.026, low, z - 0.029, z + 0.008)
+            for x in (l, r):
+                self.beam("iron", (x, y + 1.47, 0.18), (x, low, z), 0.021)
+
+    def planter(self, x, y, rim="brick"):
+        for u in (x - 0.31, x + 0.31):
+            self.block("iron", u - 0.023, u + 0.023, y - 0.035, y, 0.85, 1.16)
+        self.block("wood", x - 0.46, x + 0.46, y, y + 0.2, 0.86, 1.115)
+        self.block(rim, x - 0.49, x + 0.49, y + 0.16, y + 0.22, 0.84, 1.123)
+        rng = np.random.default_rng(round(y * 100))
+        for _ in range(38):
+            u = x + rng.uniform(-0.43, 0.43)
+            v = y + 0.22
+            dx = rng.uniform(-0.16, 0.16)
+            h = rng.uniform(0.08, 0.43)
+            z = rng.uniform(0.86, 1.19)
+            leaf = [
+                (u - 0.034, v, 1),
+                (u + 0.034, v, 1),
+                (u + dx + 0.014, v + h, z),
+                (u + dx - 0.014, v + h, z),
+            ]
+            self.face("tile", leaf)
+            self.face("tile", leaf[::-1])
+
+
+class Residence(BalconyDetails, Building):
     def face(self, key, points, u_span=(0, 1)):
         if key == "lime":
             Kit.face(self, key, points, u_span)
@@ -76,39 +111,6 @@ class Residence(Building):
             (4, True),
         ):
             self.planter(l + 0.82 if left else r - 0.92, y + 0.76)
-
-    def awning(self, l, r, y, z):
-        high = y + 2.62
-        low = high - 0.58 * z
-        top = [(l, low, z), (r, low, z), (r, high, 0.2), (l, high, 0.2)]
-        self.face("screen", top)
-        self.face("screen", top[::-1])
-        self.panel("screen", l, r, low - 0.16, low, z)
-        if not self.lod:
-            self.block("iron", l, r, low - 0.026, low, z - 0.029, z + 0.008)
-            for x in (l, r):
-                self.beam("iron", (x, y + 1.47, 0.18), (x, low, z), 0.021)
-
-    def planter(self, x, y):
-        for u in (x - 0.31, x + 0.31):
-            self.block("iron", u - 0.023, u + 0.023, y - 0.035, y, 0.85, 1.16)
-        self.block("wood", x - 0.46, x + 0.46, y, y + 0.2, 0.86, 1.115)
-        self.block("brick", x - 0.49, x + 0.49, y + 0.16, y + 0.22, 0.84, 1.123)
-        rng = np.random.default_rng(round(y * 100))
-        for _ in range(38):
-            u = x + rng.uniform(-0.43, 0.43)
-            v = y + 0.22
-            dx = rng.uniform(-0.16, 0.16)
-            h = rng.uniform(0.08, 0.43)
-            z = rng.uniform(0.86, 1.19)
-            leaf = [
-                (u - 0.034, v, 1),
-                (u + 0.034, v, 1),
-                (u + dx + 0.014, v + h, z),
-                (u + dx - 0.014, v + h, z),
-            ]
-            self.face("tile", leaf)
-            self.face("tile", leaf[::-1])
 
     def occlusion(self, a):
         base = super().occlusion(a)
