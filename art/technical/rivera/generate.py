@@ -100,17 +100,21 @@ def atlas():
 
 
 class Kit:
+    rects = RECTS
+    output = ROOT
+
     def __init__(self):
         self.parts = [[], []]
 
-    def face(self, key, points):
-        x, y, w, h = RECTS[key]
+    def face(self, key, points, u_span=(0, 1)):
+        x, y, w, h = self.rects[key]
         a, b, c, d = (
             (x + 7) / 1024,
             (y + 7) / 1024,
             (x + w - 7) / 1024,
             (y + h - 7) / 1024,
         )
+        a, c = (a + (c - a) * u for u in u_span)
         p = np.array(points)
         n = np.cross(p[1] - p[0], p[2] - p[0])
         n = n / np.linalg.norm(n)
@@ -155,6 +159,17 @@ class Kit:
                     ],
                 )
 
+    def occlusion(self, a):
+        # Approximate ambient occlusion inside the reveals and near the paving.
+        y, z = a[:, 1], a[:, 2]
+        ao = np.interp(z, [-1, -0.5, -0.22, 0], [0.22, 0.61, 0.74, 1])
+        ao *= np.interp(y, [0, 0.45, 2.1, 2.73, 2.9], [0.62, 1, 1, 0.61, 1])
+        tread = (np.abs(y - 0.045) < 1e-6) & (a[:, 4] > 0.99)
+        ao[tread] = np.interp(
+            np.abs(a[tread, 0] - self.door), [0, 0.31, 0.54], [1, 0.68, 0.29]
+        )
+        return ao
+
     def save(self, name):
         data = bytearray()
         views, accessors, primitives = [], [], []
@@ -184,14 +199,7 @@ class Kit:
                 "TEXCOORD_0": put(a[:, 6:], "VEC2"),
             }
             if i == 0:
-                # Approximate ambient occlusion inside the reveals and near the paving.
-                y, z = a[:, 1], a[:, 2]
-                ao = np.interp(z, [-1, -0.5, -0.22, 0], [0.22, 0.61, 0.74, 1])
-                ao *= np.interp(y, [0, 0.45, 2.1, 2.73, 2.9], [0.62, 1, 1, 0.61, 1])
-                tread = (np.abs(y - 0.045) < 1e-6) & (a[:, 4] > 0.99)
-                ao[tread] = np.interp(
-                    np.abs(a[tread, 0] - self.door), [0, 0.31, 0.54], [1, 0.68, 0.29]
-                )
+                ao = self.occlusion(a)
                 attrs["COLOR_0"] = put(
                     np.repeat(ao[:, None], 3, axis=1).astype("<f4"), "VEC3"
                 )
@@ -243,7 +251,7 @@ class Kit:
             + struct.pack("<I4s", len(data), b"BIN\0")
             + data
         )
-        (ROOT / f"{name}.glb").write_bytes(blob)
+        (self.output / f"{name}.glb").write_bytes(blob)
         LOGGER.info(
             "%s: %d triangles, %d bytes",
             name,
