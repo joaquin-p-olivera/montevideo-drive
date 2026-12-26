@@ -176,6 +176,9 @@ function population(props, models, signals, ground, arrays, integral, shape) {
     update,
     reset,
     parked,
+    get elapsed() {
+      return time - initial;
+    },
     get clock() {
       return time;
     },
@@ -534,6 +537,7 @@ export async function createActors(
     update(dt, player, level = 1, population, observer = player, walker) {
       sim.update(dt, player, level, population, observer, walker);
       const reactions = updateReactions(people, observer, sim.clock, player.braking);
+      wardrobe?.street?.update(observer, sim.elapsed, level);
       cast?.update(people, observer, sim.clock, level);
       articulate(people, reactions, cast?.replaced);
       visibleParked = sim.parked?.select(observer) ?? 0;

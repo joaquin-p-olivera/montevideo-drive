@@ -2,6 +2,8 @@
 import { startGame as play } from './game.js';
 import { loadCivilian } from './civilian.js';
 
+import { catalog } from './cast.js';
+import { installStreet } from './street-event.js';
 import { restingRicardo } from './rest.js';
 
 async function withRest(scene, key) {
@@ -14,8 +16,12 @@ async function withRest(scene, key) {
   return { ...rest.actor, rest };
 }
 
-export const startGame = (webgl) =>
-  play(
-    webgl,
-    new URLSearchParams(globalThis.location.search).get('reparto') === 'descanso' ? withRest : loadCivilian
-  );
+async function withStreet(scene, key) {
+  const get = await catalog(scene);
+  const actor = await loadCivilian(scene, key, null, await get(key === 'commuter' ? 27 : 24));
+  return key === 'commuter' ? { ...actor, installStreet } : actor;
+}
+export function startGame(webgl) {
+  const choice = new URLSearchParams(globalThis.location.search).get('reparto');
+  return play(webgl, choice === 'calle' ? withStreet : choice === 'descanso' ? withRest : loadCivilian);
+}
