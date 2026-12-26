@@ -190,6 +190,8 @@ class Kit:
             return len(accessors) - 1
 
         for i, part in enumerate(self.parts):
+            if not part:
+                continue
             a = np.array(part, dtype="<f4")
             assert len(a) < 65536 and np.isfinite(a).all()
             idx = (np.arange(0, len(a), 4)[:, None] + [0, 1, 2, 0, 2, 3]).astype("<u2")
@@ -236,6 +238,8 @@ class Kit:
                 },
             ],
         }
+        if not self.parts[1]:
+            doc["materials"].pop()
         header = json.dumps(doc, separators=(",", ":")).encode()
         header += b" " * (-len(header) % 4)
         blob = (
