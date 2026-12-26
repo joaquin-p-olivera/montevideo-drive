@@ -88,7 +88,7 @@ function mount(pilot, root, triangles, front, rear) {
     update();
   }
   update();
-  pilot.hero = { night, lighting, suspend, triangles };
+  pilot.hero = { night, lighting, suspend, triangles, shell };
   return pilot.hero;
 }
 

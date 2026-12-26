@@ -41,7 +41,7 @@ export function indicators(shell, front, rear, taxi) {
     const mask = indicatorMask(scene);
     amber.diffuseTexture = amber.emissiveTexture = mask;
     amber.useAlphaFromDiffuseTexture = true;
-    amber.emissiveColor.set(4, 1.25, 0.25);
+    amber.emissiveColor.set(7, 2.1, 0.42);
   }
   const surface = taxi ? lensSurface : strip;
   const parts = shell.getChildMeshes();

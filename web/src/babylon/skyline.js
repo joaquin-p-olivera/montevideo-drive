@@ -1,3 +1,4 @@
+import { taxiLight } from './taxi-light.js';
 import { headlightGain } from './dipped.js';
 import { LampReflections, nearestLights } from './lamp-reflections.js';
 import { eyeResponse } from './eye-light.js';
@@ -91,6 +92,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     local.range = 17;
   }
   const front = Vector3.Zero();
+  const spill = pilot.vehicle === 'taxi' ? taxiLight(pilot.hero.shell, materials) : null;
   const rain = drizzle(scene);
   let dark = false,
     storm = false,
@@ -123,6 +125,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     surf?.update(clock, storm);
     const high = p.lights === 'alta';
     const power = high || p.lights === 'baja' ? 1 : p.lights === 'apagada' ? 0 : nightLevel;
+    spill?.(p, power, nightLevel);
     beam.setEnabled(power > 0.001);
     if (power > 0.001) {
       beam.range = high ? 65 : 33;

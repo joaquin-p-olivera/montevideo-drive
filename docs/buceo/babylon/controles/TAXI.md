@@ -8,6 +8,18 @@ En la versión de escritorio, abrí **Menú → Vehículo → Taxi · Citroën C
 
 ![Freno e intermitentes con las ópticas separadas](taxi-freno.jpg)
 
+## Luz sobre la calle
+
+[Ver la prueba de balizas y freno con audio](luces-1057.mp4). Con el taxi detenido, la cámara muestra la parte trasera y el frente a las 15 h. A las 22 h se ve el freno junto con las balizas en seco y luego el destello sobre asfalto mojado.
+
+La izquierda muestra la pausa entre destellos y la derecha, las balizas encendidas. Arriba son las 15 h y abajo las 22 h.
+
+![Comparación de la luz de las balizas sobre el asfalto seco](luces-1057.jpg)
+
+Cada óptica ilumina superficies cercanas como el asfalto, el cordón y la vereda. El brillo depende del ángulo de visión y la rugosidad del material. Es una aproximación local de hasta 3,5 m sin sombras propias. Un obstáculo intermedio puede dejar pasar luz.
+
+Para esta prueba se fijó la cámara en el juego con WebGL 2 y se capturaron 10 cuadros por segundo a 960 × 540 con sombras de 1024 y sin antialiasing. El video se escaló a 720p y el audio del motor y del relé se reconstruyó a partir de la telemetría. La frecuencia de captura no mide el rendimiento del juego.
+
 ## Recorrido
 
 - Salida sobre Rivera con balizas, señalero derecho y aceleración.
