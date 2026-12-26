@@ -1,0 +1,91 @@
+{
+  "browser": "156.0.8078.79",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "single-bronze-0": {
+    "units": 1,
+    "triangles": 1030,
+    "kitTriangles": 1030,
+    "draws": 2,
+    "kitDraws": 2,
+    "materials": 2,
+    "counts": {
+      "bronze": 1
+    }
+  },
+  "single-grille-0": {
+    "units": 1,
+    "triangles": 1354,
+    "kitTriangles": 1354,
+    "draws": 2,
+    "kitDraws": 2,
+    "materials": 2,
+    "counts": {
+      "grille": 1
+    }
+  },
+  "single-timber-0": {
+    "units": 1,
+    "triangles": 1150,
+    "kitTriangles": 1150,
+    "draws": 2,
+    "kitDraws": 2,
+    "materials": 2,
+    "counts": {
+      "timber": 1
+    }
+  },
+  "street-mixed-0": {
+    "units": 9,
+    "triangles": 51298,
+    "kitTriangles": 10602,
+    "draws": 16,
+    "kitDraws": 6,
+    "materials": 6,
+    "counts": {
+      "bronze": 3,
+      "shop/books": 5,
+      "windows/aluminium-0": 9,
+      "windows/aluminium-1": 9,
+      "windows/aluminium-2": 9,
+      "grille": 3,
+      "shop/coffee": 4,
+      "timber": 3
+    }
+  },
+  "street-mixed-1": {
+    "units": 9,
+    "triangles": 19224,
+    "kitTriangles": 6678,
+    "draws": 16,
+    "kitDraws": 6,
+    "materials": 6,
+    "counts": {
+      "bronze": 3,
+      "shop/books": 5,
+      "windows/aluminium-0": 9,
+      "windows/aluminium-1": 9,
+      "windows/aluminium-2": 9,
+      "grille": 3,
+      "shop/coffee": 4,
+      "timber": 3
+    }
+  },
+  "street-mixed-2": {
+    "units": 9,
+    "triangles": 7578,
+    "kitTriangles": 1734,
+    "draws": 16,
+    "kitDraws": 6,
+    "materials": 6,
+    "counts": {
+      "bronze": 3,
+      "shop/books": 5,
+      "windows/aluminium-0": 9,
+      "windows/aluminium-1": 9,
+      "windows/aluminium-2": 9,
+      "grille": 3,
+      "shop/coffee": 4,
+      "timber": 3
+    }
+  }
+}
