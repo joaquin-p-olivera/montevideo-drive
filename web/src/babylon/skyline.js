@@ -80,6 +80,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   local.diffuse.set(1, 0.778, 0.516);
   local.range = 20;
   const beam = new SpotLight('Dipped headlights', Vector3.Zero(), Vector3.Right(), 1.05, 2, scene);
+  beam.setEnabled(false);
   beam.range = 33;
   beam.intensity = 56;
   beam.diffuse.set(0.84, 0.91, 1);
@@ -120,14 +121,26 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     rain(storm, pilot.rig.focus, clock);
     sky.albedoTexture.uOffset = (clock * (storm ? 0.00063 : 0.00021)) % 1;
     surf?.update(clock, storm);
+    const high = p.lights === 'alta';
+    const power = high || p.lights === 'baja' ? 1 : p.lights === 'apagada' ? 0 : nightLevel;
+    beam.setEnabled(power > 0.001);
+    if (power > 0.001) {
+      beam.range = high ? 65 : 33;
+      beam.angle = high ? 0.62 : pilot.volume ? 0.94 : 1.05;
+      beam.intensity = power * (high ? 104 : pilot.volume ? 52 : 56);
+      if (pilot.volume) beam.intensity *= headlightGain(pilot.ground, p.x, p.y, p.heading);
+      beam.direction
+        .set(
+          Math.cos(p.heading),
+          p.pitch - (high ? 0.047 : pilot.volume ? 0.119 : 0.085),
+          -Math.sin(p.heading)
+        )
+        .normalize();
+      beam.direction.scaleToRef(2.22, front);
+      beam.position.copyFrom(pilot.rig.center).addInPlace(front);
+      beam.position.y += 0.86;
+    }
     if (!dark) return;
-    if (pilot.volume) beam.intensity = 52 * nightLevel * headlightGain(pilot.ground, p.x, p.y, p.heading);
-    beam.direction
-      .set(Math.cos(p.heading), p.pitch - (pilot.volume ? 0.119 : 0.085), -Math.sin(p.heading))
-      .normalize();
-    beam.direction.scaleToRef(2.22, front);
-    beam.position.copyFrom(pilot.rig.center).addInPlace(front);
-    beam.position.y += 0.86;
     const { x, z } = pilot.rig.focus;
     let nearest = Infinity,
       head;
@@ -280,7 +293,6 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     fill.diffuse.set(0.64 + 0.12 * day, 0.76 + 0.13 * day, 1);
     fill.groundColor.set(0.18 + 0.43 * day, 0.23 + 0.25 * day, 0.34 + 0.04 * day);
     lamp.emissiveColor.set(3.3 * lamps, 2.65 * lamps, 1.84 * lamps);
-    beam.intensity = 56 * lamps;
     if (pilot.streetStudy && !cloudy && !storm) {
       light.intensity *= 1 + 0.085 * day;
       fill.intensity *= 1 - 0.1 * day;
@@ -328,7 +340,6 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     }
     if (old !== dark || !style.initialized) {
       fixtures.setEnabled(dark);
-      beam.setEnabled(dark);
       local.setEnabled(dark);
       style.initialized = true;
     }

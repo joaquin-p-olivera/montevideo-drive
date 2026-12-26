@@ -23,7 +23,7 @@
   <time id="clock"></time>
   <div id="sound" hidden><button id="mute" aria-label="Silenciar"></button><input type="range" id="volume" min="0" max="100" aria-label="Volumen"></div>
 </header>
-<div id="speed" class="hud"><strong></strong><small></small></div>
+<div id="speed" class="hud"><strong></strong><span hidden id="lamps" title="Q/E señaleros · B balizas · L luces"></span> <small></small></div>
 <div id="hint" class="hud"></div>
 <dialog id="options" aria-labelledby="heading">
   <div class="eyebrow">BUCEO &nbsp; / &nbsp; WEBGPU</div>
@@ -40,7 +40,7 @@
     <label>Peatones<select id="people"></select></label>
   </div>
   <div id="effects"></div>
-  <p>WASD o flechas para moverte · Espacio frena · H bocina · F entrar o salir · C dron · Q y E altura · Arrastrá para mirar · M mapa · T taxi · K cancelar · V ocultar interfaz</p>
+  <p>WASD o flechas para moverte · Espacio frena · H bocina · Q/E señaleros · B balizas · L luces (auto, baja, alta, apagada) · F entrar o salir · C dron · Q y E altura del dron · Arrastrá para mirar · M mapa · T taxi · K cancelar · V ocultar interfaz</p>
   <div class="actions">
     <button id="recordPerformance">Medir 10 s de juego</button>
     <a id="download" download="buceo-rendimiento.json" hidden>Descargar JSON</a>

@@ -57,7 +57,7 @@ const surfaces = {
   sand: [80, 970, 0.24],
 };
 
-function synth(ctx) {
+export function synth(ctx) {
   const master = ctx.createGain();
   master.gain.value = 0;
   master.connect(ctx.destination);
@@ -116,8 +116,22 @@ function synth(ctx) {
     road = band(890, 0.65),
     tyres = band(2040, 2.7);
   noise.start();
-  const exhaust = tone('triangle', 55),
-    engine = tone('triangle', 110);
+  // A pulse train at the firing frequency plus a brighter intake resonance.
+  // Share the noise buffer with the road, but track the intake with RPM.
+  const exhaust = ctx.createOscillator();
+  const harmonics = new Float32Array([0, 1, 0.68, 0.35, 0.18, 0.24, 0.13, 0.07, 0.03]);
+  exhaust.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(harmonics.length), harmonics));
+  exhaust.frequency.value = 27;
+  const rumble = voice(exhaust);
+  exhaust.start();
+  const engine = tone('triangle', 54);
+  const intake = ctx.createBiquadFilter();
+  intake.type = 'bandpass';
+  intake.Q.value = 2;
+  noise.connect(intake);
+  const air = voice(intake);
+  let previousGear,
+    recover = 0;
   const brakes = tone('sine', 1650),
     squeal = tone('sine', 900);
   const horns = [tone('triangle', 405), tone('triangle', 510)];
@@ -125,6 +139,10 @@ function synth(ctx) {
   return {
     volume(value) {
       ramp(master.gain, value, 0.01);
+    },
+    relay(on) {
+      hit(on ? 1480 : 1060, 0.075, 0.038);
+      hit(3100, 0.12, 0.022, 0, true);
     },
     horn(on) {
       for (const note of horns) ramp(note.level, on ? 0.095 : 0, 0.009);
@@ -143,11 +161,20 @@ function synth(ctx) {
     },
     mix(motor, traffic) {
       // Four cylinders, two firings per crank revolution.
-      const hz = (motor?.rpm ?? 810) / 30;
-      ramp(exhaust.hz, hz, 0.09);
-      ramp(engine.hz, hz * 2.01, 0.09);
-      ramp(exhaust.level, motor ? (motor.load ? 0.16 : 0.09) : 0);
-      ramp(engine.level, motor ? (motor.load ? 0.065 : 0.032) : 0);
+      const t = ctx.currentTime;
+      if (motor && previousGear !== undefined && motor.gear > previousGear) recover = t + 0.14;
+      previousGear = motor?.gear;
+      const load = motor?.load ? clip(1 - (recover - t) / 0.14) : 0;
+      const rpm = motor?.rpm ?? 810;
+      const rev = clip((rpm - 810) / 4300);
+      const idle = (1 - clip(rev * 6)) * (14 * Math.sin(8 * t) + 9 * Math.sin(17 * t));
+      const hz = (rpm + idle) / 30;
+      ramp(exhaust.frequency, hz, 0.075);
+      ramp(engine.hz, hz * 2, 0.075);
+      ramp(rumble, motor ? 0.085 + 0.04 * rev + 0.085 * load : 0, 0.032);
+      ramp(engine.level, motor ? 0.024 + 0.038 * load + 0.014 * rev : 0);
+      ramp(intake.frequency, 190 + hz * 4.5);
+      ramp(air, motor ? 0.025 + rev * 0.08 + load * 0.16 : 0, 0.04);
       const skid = motor?.skid ?? 0;
       ramp(brakes.level, (motor?.brake ?? 0) * 0.013);
       ramp(squeal.hz, 840 + 260 * skid);
@@ -174,6 +201,7 @@ export function drivingAudio(car, input, traffic) {
   let ctx,
     audio,
     last,
+    flashing = false,
     gear = 0,
     paused = false;
   function refresh() {
@@ -264,8 +292,10 @@ export function drivingAudio(car, input, traffic) {
         audio.door(entering);
       }
     },
-    update(player, dt) {
+    update(player, dt, signal = false) {
       if (!audio || ctx.state !== 'running' || document.hidden) return;
+      if (player === car && signal !== flashing) audio.relay(signal);
+      flashing = player === car && signal;
       let motor;
       if (player === car) {
         const { x, y } = car.pos;
