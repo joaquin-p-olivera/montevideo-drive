@@ -86,12 +86,13 @@ export async function buceo(canvas, settings) {
     (pilot.explore ?? drive).step(dt, keys);
     pilot.update(dt, observer);
   }
-  async function view([x, y, z, lx, ly, lz]) {
+  async function view([x, y, z, lx, ly, lz], trafficStep = 0) {
     const position = (x, y, z) => [x + 116, z - 15, 188 - y];
     const eye = position(x, y, z);
     const observer = { ...drive.state(), mode: 'drone', x, y, z };
     pilot.rig.place(drive.state(), clock, level, observer);
-    pilot.actors.update(0, drive.state(), level, population, observer, null);
+    // Review cameras can advance traffic without briefly switching back to the car.
+    pilot.actors.update(trafficStep, drive.state(), level, population, observer, null);
     pilot.view.select(pilot.rig.focus, level, pilot.rig.focus.y - pilot.rig.shadowFocus.y);
     await pilot.view.ready?.();
     const light = pilot.light;
@@ -130,10 +131,13 @@ export async function buceo(canvas, settings) {
     reset,
     step,
     view,
+    roster: () => pilot.urban?.snapshot() ?? [],
     walkHeight: (x, y) => pilot.ground.heightAt(x, y),
     density,
     // Expose only camera coordinates for the deterministic street review.
-    castCameras: [pilot.wardrobe?.commuter?.camera, pilot.wardrobe?.resident?.camera].filter(Boolean),
+    castCameras:
+      pilot.urban?.cameras ??
+      [pilot.wardrobe?.commuter?.camera, pilot.wardrobe?.resident?.camera].filter(Boolean),
     portraitCameras() {
       return ['commuter', 'resident'].flatMap((name) => {
         const m = pilot.scene?.getMeshByName('Buceo ' + name);

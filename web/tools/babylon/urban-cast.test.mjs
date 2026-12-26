@@ -1,0 +1,173 @@
+import { streaming } from '../../src/babylon/streaming.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from '@babylonjs/core';
+import { roster, urbanLevel } from '../../src/babylon/urban-cast.js';
+
+function crowd(n) {
+  return {
+    people: Array.from({ length: n }, () => ({ scale: 1, travel: 0, phase: 0, pause: 0 })),
+    _packed: Array.from({ length: n }, (_, i) => i),
+    torso: { count: n, instanceMatrix: { array: new Float32Array(n * 16) } },
+    feet: { instanceMatrix: { array: new Float32Array(n * 32) } },
+  };
+}
+function setup(n, broken = false) {
+  const people = crowd(n);
+  const actors = [];
+  const cast = roster(async (index) => {
+    if (broken) throw Error('offline');
+    const actor = {
+      mesh: {
+        position: new Vector3(),
+        rotation: new Vector3(),
+        scaling: new Vector3(),
+        uniqueId: actors.length,
+        setEnabled(value) {
+          this.visible = value;
+        },
+      },
+      camera: () => index,
+      entry: { key: index },
+      move() {},
+      fall() {},
+      detail(distance, lod) {
+        this.level = lod;
+      },
+    };
+    actors.push(actor);
+    return actor;
+  });
+  cast.seed(people.people);
+  let time = 0;
+  const step = (x) => cast.update(people, { x, y: 0 }, (time += 0.1), 1);
+  return { people, actors, cast, step };
+}
+test('one walking rig from 80 m to the curb and back, with hysteresis', async () => {
+  assert.deepEqual(
+    [14, 15, 39, 40].map((d) => urbanLevel(d)),
+    [0, 1, 1, 2]
+  );
+  const { cast, actors, step } = setup(1);
+  step(80);
+  assert.ok(cast.replaced.has(0));
+  await cast.ready();
+  for (const [d, level] of [
+    [80, 2],
+    [39, 2],
+    [37, 1],
+    [15, 1],
+    [13, 0],
+    [2, 0],
+    [15, 0],
+    [17, 1],
+    [41, 1],
+    [43, 2],
+  ]) {
+    step(d);
+    const [p] = cast.snapshot();
+    assert.equal(p.mesh, 0);
+    assert.equal(p.lod, level);
+    assert.equal(actors[0].level, level);
+    assert.equal(cast.visibleCount, 1);
+  }
+  step(110);
+  assert.equal(cast.visibleCount, 0);
+  assert.equal(actors[0].mesh.visible, false);
+  step(82);
+  assert.equal(cast.snapshot()[0].mesh, 0);
+});
+test('32 looks before repetition, independent rigs, three imports per batch and stable density selection', async () => {
+  const { cast, actors, step, people } = setup(33);
+  for (let i = 1; i <= 11; i++) {
+    step(35);
+    await cast.ready();
+    assert.equal(actors.length, i * 3);
+  }
+  step(35);
+  const all = cast.snapshot();
+  assert.equal(new Set(all.map((p) => p.key)).size, 32);
+  assert.equal(new Set(all.map((p) => p.mesh)).size, 33);
+  people.people = [people.people[32], people.people[0]];
+  people.torso.count = 2;
+  people._packed = [1, 0];
+  step(28);
+  people._packed.reverse();
+  step(20);
+  assert.deepEqual(
+    cast.snapshot().map((p) => p.mesh),
+    [0, 32]
+  );
+  assert.equal(actors.filter((a) => a.mesh.visible).length, 2);
+});
+test('a failed model releases its procedural fallback and does not retry every frame', async (t) => {
+  const warning = t.mock.method(console, 'warn', () => {});
+  const { cast, step } = setup(1, true);
+  step(33);
+  await cast.ready();
+  step(33);
+  step(10);
+  assert.equal(cast.replaced.size, 0);
+  assert.equal(warning.mock.callCount(), 1);
+});
+
+test('an import finishing after culling stays hidden until its owner returns', async () => {
+  const { cast, actors, step } = setup(1);
+  step(70);
+  step(120);
+  await cast.ready();
+  assert.equal(actors[0].mesh.visible, false);
+  assert.deepEqual(cast.snapshot(), []);
+  step(80);
+  assert.equal(actors[0].mesh.visible, true);
+  assert.equal(actors.length, 1);
+});
+
+test('4K limits dynamic shadows without swapping visible actors', async () => {
+  const { people } = setup(6);
+  const shadowed = new Set();
+  const shadow = { addShadowCaster: (m) => shadowed.add(m), removeShadowCaster: (m) => shadowed.delete(m) };
+  const cast = roster(
+    async (index) => ({
+      entry: { key: index },
+      mesh: { position: new Vector3(), rotation: new Vector3(), scaling: new Vector3(), setEnabled() {} },
+      detail() {},
+      move() {},
+      fall() {},
+    }),
+    shadow
+  );
+  for (let i = 0; i < 3; i++) {
+    cast.update(people, { x: 2, y: 0 }, i, 4);
+    await cast.ready();
+  }
+  assert.equal(shadowed.size, 4);
+  const map = { renderList: [] };
+  const view = streaming(
+    { meshes: [] },
+    [],
+    { getShadowMap: () => map },
+    {},
+    { restoreShadows: cast.restoreShadows }
+  );
+  shadowed.clear();
+  view.select(new Vector3(), 4);
+  assert.equal(shadowed.size, 4);
+  assert.equal(cast.visibleCount, 6);
+  cast.update(people, { x: 42, y: 0 }, 4, 4);
+  assert.equal(shadowed.size, 0);
+  assert.equal(cast.visibleCount, 6);
+});
+
+test('inspection keeps the same walker when distance ordering flips', async () => {
+  const { people, cast, step } = setup(2);
+  people.torso.instanceMatrix.array[28] = 10;
+  step(2);
+  await cast.ready();
+  step(2);
+  assert.equal(cast.cameras[0](1), 16);
+  step(9);
+  assert.equal(cast.cameras[0](2), 16);
+  step(42);
+  assert.equal(cast.cameras[0](1), undefined);
+});

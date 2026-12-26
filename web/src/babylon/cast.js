@@ -29,7 +29,7 @@ export function pairIndex(value, key) {
   if (!/^(?:[0-9]|1[0-5])$/.test(value)) return null;
   return Number(value) * 2 + Number(key === 'resident');
 }
-export function dress(scene, person, { entry, materials, pack }) {
+export function dress(scene, person, { entry, materials, pack, manual }) {
   const update = applyAtlas(person.assets, materials, pack);
   const accessories = outfit(scene, person, entry);
   const animate = person.animate;
@@ -49,7 +49,7 @@ export function dress(scene, person, { entry, materials, pack }) {
     accessories,
     animate(...args) {
       animate(...args);
-      if (scene.activeCamera)
+      if (!manual && scene.activeCamera)
         detail(scene.activeCamera.globalPosition.subtract(person.mesh.position).length());
     },
   };
