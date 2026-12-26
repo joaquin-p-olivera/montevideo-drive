@@ -410,7 +410,7 @@ jobs:
       - uses: actions/download-artifact@v4
         if: env.MODE == 'backup'
         with:
-          name: restored-evidence-${{ env.CERTIFICATE }}
+          name: regional-evidence-${{ env.CERTIFICATE }}
           github-token: ${{ github.token }}
           run-id: ${{ env.SOURCE }}
           path: data/history
