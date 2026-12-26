@@ -5,8 +5,10 @@ from pathlib import Path
 from typing import ClassVar
 
 import numpy as np
-from art.technical.rivera.generate import Kit
 from PIL import Image, ImageDraw
+
+from art.technical.rivera.finishes.relief import refine
+from art.technical.rivera.generate import Kit
 
 ROOT = Path(__file__).resolve().parent
 TYPES = ("pole", "timber", "metal")
@@ -78,11 +80,13 @@ def atlas():
             maps, (img, Image.fromarray(surface.clip(0, 255).astype("B"))), strict=True
         ):
             dest.paste(src, (i % 4 * 256, i // 4 * 256))
+    refine(ROOT, "stops", Stop.rects, *maps)
     for im, name in zip(maps, ("paint", "surface"), strict=True):
         im.quantize(192, dither=Image.Dither.NONE).save(ROOT / f"{name}.png")
 
 
 class Stop(Kit):
+    normal_scale = 0.72
     output = ROOT
     rects: ClassVar = {
         key: (i % 4 * 256, i // 4 * 256, 256, 256) for i, key in enumerate(PALETTE)

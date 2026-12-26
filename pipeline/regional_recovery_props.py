@@ -45,6 +45,7 @@ def review(items, trees, links, road):
         # Early campaigns predate the persisted clearance field.
         clearance = item.get("placementRadiusM", radius(item))
         if distance < clearance:
+            row["clearanceM"] = clearance
             row["roadEncroachmentM"] = round(clearance-distance, 4)
             # A canopy peak is not evidence of a trunk on a road. Never hide a surveyed tree.
             if (reason == "canopy-peak-not-surveyed-trunk" and item["evidence"] == "inferred-lidar-canopy"

@@ -42,7 +42,7 @@ class FenceTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp)
             fences.generate(dest)
-            self.assertEqual(len(list(dest.iterdir())), 26)
+            self.assertEqual(len(list(dest.iterdir())), 27)
             for path in dest.iterdir():
                 self.assertEqual(
                     path.read_bytes(), (fences.ROOT / path.name).read_bytes(), path.name

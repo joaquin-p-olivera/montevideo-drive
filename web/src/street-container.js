@@ -2,7 +2,7 @@ import * as Geo from './geometry/index.js';
 
 // The surveyed origins and headings stay on the original instanced mesh.
 // Colours are linear, including the darker folds in the galvanized sheet.
-export function containerGeometry(near = true) {
+export function containerGeometry(near = true, openBody = false) {
   const parts = [];
   const steel = [0.23, 0.24, 0.255],
     iron = [0.068, 0.072, 0.079],
@@ -18,9 +18,20 @@ export function containerGeometry(near = true) {
     parts.push(g);
   }
   const box = (x, y, z, w, h, d, c) => add(Geo.box(w, h, d).translate(x, y, z), c);
-  box(0, 0.68, 0, 1.78, 1.02, 1.13, steel);
+  if (openBody) {
+    // Hollow shell for a separate working lid and reachable contents.
+    for (const sign of [-1, 1]) {
+      box(0, 0.68, sign * 0.55, 1.78, 1.02, 0.03, steel);
+      box(sign * 0.876, 0.68, 0, 0.028, 1.02, 1.13, steel);
+      box(0, 1.175, sign * 0.56, 1.85, 0.07, 0.07, iron);
+      box(sign * 0.89, 1.175, 0, 0.07, 0.07, 1.19, iron);
+    }
+    box(0, 0.9, 0, 1.74, 0.02, 1.1, rubber);
+  } else {
+    box(0, 0.68, 0, 1.78, 1.02, 1.13, steel);
+    box(0, 1.175, 0, 1.85, 0.07, 1.19, iron);
+  }
   box(0, near ? 0.155 : 0.1, 0, 1.84, near ? 0.09 : 0.2, 1.18, iron);
-  box(0, 1.175, 0, 1.85, 0.07, 1.19, iron);
   // Axis along X, arc above the lip. The end caps close both ends.
   function lid(x, length, r, band, c) {
     add(
@@ -32,13 +43,13 @@ export function containerGeometry(near = true) {
       c
     );
   }
-  lid(0, 1.81, 0.59, false, [0.32, 0.33, 0.35]);
+  if (!openBody) lid(0, 1.81, 0.59, false, [0.32, 0.33, 0.35]);
   for (const side of [-1, 1]) {
     if (!near) {
       for (const dir of [-1, 1]) box(dir * 0.84, 0.79, side * 0.53, 0.134, 0.777, 0.132, [0.48, 0.17, 0.14]);
       continue;
     }
-    lid(0.69 * side, 0.034, 0.605, true, steel);
+    if (!openBody) lid(0.69 * side, 0.034, 0.605, true, steel);
     box(0.9 * side, 0.57, 0, 0.036, 0.73, 0.115, iron);
     add(
       Geo.cylinder(0.104, 0.104, 0.054, 10)

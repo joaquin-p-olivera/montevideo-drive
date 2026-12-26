@@ -14,6 +14,8 @@ export async function buceo(canvas, settings) {
     film: settings.film,
     volume: settings.volume,
     showcase: settings.showcase,
+    storefront: settings.storefront ? { tenant: settings.storefront, room: settings.interior } : null,
+    blockSites: settings.integratedBlock ? [] : null,
     deepFronts: !!settings.architecture,
     streetStudy: !!settings.streetStudy,
     districtStudy: !!settings.districtStudy,
@@ -37,12 +39,12 @@ export async function buceo(canvas, settings) {
     level = settings.session?.level ?? 1,
     population = settings.session?.population;
   let control;
-  pilot.update = (dt) => {
+  pilot.update = (dt, observer) => {
     clock += dt;
     drive.lights.advance(dt, drive.car);
     const player = drive.state();
     const seat = control?.view();
-    const observer = seat
+    observer ??= seat
       ? { ...player, mode: 'drone', x: seat.eye[0] - 116, y: 188 - seat.eye[2], z: seat.eye[1] + 15 }
       : pilot.explore?.state();
     pilot.actors.update(dt, player, level, population, observer, pilot.explore?.walker());
@@ -98,10 +100,10 @@ export async function buceo(canvas, settings) {
     pilot.actors.reset();
     pilot.update(0);
   };
-  function step(dt, keys) {
+  function step(dt, keys, observer) {
     if (!control.current()) (pilot.explore ?? drive).step(dt, keys);
     else control.step(dt, keys);
-    pilot.update(dt);
+    pilot.update(dt, observer);
   }
   async function view([x, y, z, lx, ly, lz]) {
     const position = (x, y, z) => [x + 116, z - 15, 188 - y];
@@ -147,6 +149,7 @@ export async function buceo(canvas, settings) {
     reset,
     step,
     view,
+    walkHeight: (x, y) => pilot.ground.heightAt(x, y),
     density,
     // Expose only camera coordinates for the deterministic street review.
     castCameras: [pilot.wardrobe?.commuter?.camera, pilot.wardrobe?.resident?.camera].filter(Boolean),

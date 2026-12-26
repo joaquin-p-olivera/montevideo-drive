@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
+from art.technical.rivera.finishes.relief import refine
 from art.technical.rivera.generate import Kit
 
 ROOT = Path(__file__).resolve().parent
@@ -140,6 +141,7 @@ def atlas(output):
         )
         orm[:, :, 2] = 160 if metal else 0
         surface.paste(Image.fromarray(orm), (x, y))
+    refine(output, "fences", Fence.rects, paint, surface)
     paint.quantize(
         256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE
     ).save(output / "paint.png")
@@ -147,7 +149,14 @@ def atlas(output):
 
 
 class Fence(Kit):
+    normal_scale = 0.72
     rects = RECTS
+
+    def face(self, key, points, u_span=(0, 1)):
+        if key == "brick":
+            width = math.dist(points[0], points[1])
+            u_span = (0, min(1, width / 2.4))
+        super().face(key, points, u_span)
 
     def __init__(self, kind, lod):
         super().__init__()

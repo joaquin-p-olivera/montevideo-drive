@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
+
 from art.technical.rivera import generate as fronts
 
 from . import awnings
@@ -18,7 +19,7 @@ class AwningsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             dest = Path(folder)
             awnings.generate(dest)
-            self.assertEqual(len(list(dest.iterdir())), 20)
+            self.assertEqual(len(list(dest.iterdir())), 21)
             for path in dest.iterdir():
                 self.assertEqual(
                     path.read_bytes(),

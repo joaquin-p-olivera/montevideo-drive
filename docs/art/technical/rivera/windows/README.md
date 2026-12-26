@@ -1,5 +1,7 @@
 # Rivera · Ventanas y persianas residenciales
 
+> [Revisión de materiales F0-89](../finishes/README.md) · Para los GLB actuales incluir también `normal.png`. Las capturas y los pesos de esta ficha corresponden a la entrega original.
+
 [F0-53 · #368](https://github.com/joaquin-p-olivera/montevideo-drive/issues/368) · [Modelos y fuentes](../../../../../art/technical/rivera/windows/) · [Mediciones por toma](stats.json)
 
 ![Fachada de veinte aberturas](facade-1.jpg)

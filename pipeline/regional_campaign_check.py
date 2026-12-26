@@ -3,9 +3,11 @@ import argparse
 from collections import Counter
 import logging
 from pathlib import Path
+import shutil
 import tempfile
 
-from regional_campaign import atomic, stats
+from regional_campaign import atomic, seal, stats
+from regional_campaign_scale import progress
 from regional_expansion_campaign import restore
 from regional_growth import neighbors
 from regional_world import read, require
@@ -79,9 +81,24 @@ def inspect(bundle, certificate, out, *, rivera=False, recovery=False):
                           priorRevision=index["observationRevision"])
             result = generate(seed.world, world, certificate, changes(baseline, baseline, camera), out/"recovery")
             report["recovery"] = result["totals"]
+            report["approvals"] = result["approvals"]
         if rivera:
             import regional_rivera
             regional_rivera.export(seed.world, world, index, certificate, out/"rivera")
+        if plan["request"].get("targetTotal"):
+            # Retain enough data to compare the new evidence with the parent without
+            # downloading a second copy of every mesh and full incremental cache.
+            totals = progress(plan, receipt)
+            require(totals["reached"] == len(world["tiles"]) and
+                    all(totals["camera"][k] == report["photos"][k] for k in ("analyzed", "selected")),
+                    "Restored owner totals differ from certified history")
+            atomic(out/"progress.json", seal(dict(kind="regional-expansion-progress", schemaVersion=1,
+                                                  certificate=certificate, **totals)))
+            shutil.copyfile(seed.world/"world.json", out/"world.json")
+            (out/"index").mkdir()
+            for name in ["observations.json", "plan.json", "index/index.json",
+                         *(f"index/{sid}.json" for sid in sorted(added))]:
+                shutil.copyfile(bundle/name, out/name)
         atomic(out/"summary.json", report)
         atomic(out/"certificate.json", receipt)
         logging.info("Verified %d connected sectors for %s", report["sectors"], seed.revision)

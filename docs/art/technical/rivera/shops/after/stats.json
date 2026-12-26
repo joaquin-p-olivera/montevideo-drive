@@ -1,0 +1,136 @@
+{
+  "models": 12,
+  "images": 3,
+  "ktx2": [
+    "shops/normal.ktx2",
+    "shops/paint.ktx2",
+    "shops/surface.ktx2"
+  ],
+  "png_bytes": 6025874,
+  "mixed_bytes": 1564413,
+  "browser": "156.0.8078.79",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "lod0": {
+    "sites": [
+      -8.100000000000001,
+      -2.7,
+      2.7,
+      8.100000000000001
+    ],
+    "triangles": 25040,
+    "kitTriangles": 17408,
+    "draws": 9,
+    "kitDraws": 8,
+    "measuredKit": 8,
+    "materials": 3,
+    "counts": {
+      "sidewalks/plain": 6,
+      "pharmacy": 1,
+      "bakery": 1,
+      "cafe": 1,
+      "fashion": 1
+    },
+    "formats": [
+      [
+        "data:/normal.ktx2",
+        37808,
+        true,
+        false
+      ],
+      [
+        "data:/paint.ktx2",
+        37492,
+        true,
+        true
+      ],
+      [
+        "data:/surface.ktx2",
+        37808,
+        true,
+        false
+      ]
+    ]
+  },
+  "lod1": {
+    "sites": [
+      -8.100000000000001,
+      -2.7,
+      2.7,
+      8.100000000000001
+    ],
+    "triangles": 12148,
+    "kitTriangles": 10276,
+    "draws": 9,
+    "kitDraws": 8,
+    "measuredKit": 8,
+    "materials": 3,
+    "counts": {
+      "sidewalks/plain": 6,
+      "pharmacy": 1,
+      "bakery": 1,
+      "cafe": 1,
+      "fashion": 1
+    },
+    "formats": [
+      [
+        "data:/normal.ktx2",
+        37808,
+        true,
+        false
+      ],
+      [
+        "data:/paint.ktx2",
+        37492,
+        true,
+        true
+      ],
+      [
+        "data:/surface.ktx2",
+        37808,
+        true,
+        false
+      ]
+    ]
+  },
+  "lod2": {
+    "sites": [
+      -8.100000000000001,
+      -2.7,
+      2.7,
+      8.100000000000001
+    ],
+    "triangles": 5412,
+    "kitTriangles": 4620,
+    "draws": 9,
+    "kitDraws": 8,
+    "measuredKit": 8,
+    "materials": 3,
+    "counts": {
+      "sidewalks/plain": 6,
+      "pharmacy": 1,
+      "bakery": 1,
+      "cafe": 1,
+      "fashion": 1
+    },
+    "formats": [
+      [
+        "data:/normal.ktx2",
+        37808,
+        true,
+        false
+      ],
+      [
+        "data:/paint.ktx2",
+        37492,
+        true,
+        true
+      ],
+      [
+        "data:/surface.ktx2",
+        37808,
+        true,
+        false
+      ]
+    ]
+  }
+}

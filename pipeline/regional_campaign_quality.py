@@ -146,14 +146,19 @@ def build(bundle, certificate, destination, limit, owners, token, history=None, 
     destination.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         work = Path(tmp)
-        seed, _, receipt = restore(bundle, work/"world", certificate)
+        seed, plan, receipt = restore(bundle, work/"world", certificate)
         seed = resume(seed, history, certificate, work)
         world = read(seed.world/"world.json")
         added = {sid for row in receipt["history"] for sid in row["added"]}
         coverage(world, added)
         ids = sorted(t["id"] for t in world["tiles"])
+        auto = bool(plan["request"].get("targetTotal"))
+        scope = added if recover_added else set(ids)
+        if auto and not recover_added:
+            scope = added | set(plan["request"]["priorOwners"])
         observations, camera = survey_gaps(seed.world, world, seed.index.parent, read(seed.observations),
-                                           added if recover_added else set(ids), limit, owners, token)
+                                           scope, limit, owners, token,
+                                           recovery=recover_added or auto, adaptive=auto, revisit_pass=auto)
         out = work/"delivery"
         atomic(out/"observations.json", observations)
         generation = Generation(work/"cache", seed.reuse)
@@ -173,17 +178,22 @@ def build(bundle, certificate, destination, limit, owners, token, history=None, 
         old = {e["id"]: e for e in read(seed.index)["tiles"]}
         require(all(e["fronts"] == old[e["id"]]["fronts"] and e["measuredTints"] >= old[e["id"]]["measuredTints"]
                     for e in index["tiles"]), "Front coverage regression")
-        if recover_added:
-            from regional_recovery import generate
-            from regional_recovery_photos import changes, inventory as photo_inventory
-            before = photo_inventory(seed.index.parent, added)
-            after = photo_inventory(work/"index", added)
-            generate(seed.world, world, certificate, changes(before, after, camera), out/"recovery")
+        from regional_recovery import generate
+        from regional_recovery_photos import changes, inventory as photo_inventory
+        after = photo_inventory(work/"index", set(ids))
+        # Revisit cameras only within the selected scope. Derive the visual catalog
+        # from the entire restored world so that new neighbors can unblock old assets.
+        delta = changes(photo_inventory(seed.index.parent, set(ids)), after, camera)
+        recovery = generate(seed.world, world, certificate, delta, out/"recovery", evidence=observations)
+        added_walls = {sid: after[sid] for sid in added}
+        del after, delta
         # This is a standalone export. Avoid a second complete mesh cache for the same files.
         preview = details(seed.world, seed.revision, work/"index", work, ids, None)
         subprocess.run(["node", str(ROOT/"pipeline/pbr_tests/validate.cjs"), work/"preview"], check=True)
         props, graph, legacy = refresh(seed.world, world)
         report = export(world, seed.world, out, index, preview, work/"preview", props, graph, legacy)
+        from regional_campaign_assembly import deliver
+        deliver(out, world, certificate, recovery, props, added, added_walls, index, receipt, plan, observations)
         manifest = seal(dict(kind="regional-integration", schemaVersion=1, certificate=certificate,
                              worldRevision=seed.revision, indexRevision=index["revision"], sectors=ids,
                              files=inventory(out)))

@@ -1,4 +1,6 @@
 import { honk, reactionFrame, resetReactions } from './pedestrian-reactions.mjs';
+import { rooms } from '../rivera-lab/block-assets.js';
+import { route } from './stress.js';
 import { filmProfile } from './film.js';
 import { driveReview, reviewButton } from './route-review.js';
 import { recording, snapshot } from './diagnostics.js';
@@ -31,9 +33,17 @@ export async function startGame(webgl = false, loadCivilian = null) {
   const test = params.has('test');
   const { settings, session } = gameSession(params);
   settings.webgl = webgl;
+  settings.fixedExposure = test && params.get('exposure') === 'fixed';
   settings.film = filmProfile(params);
   settings.showcase = params.get('rivera') === 'showcase';
   settings.architecture = settings.showcase && params.get('architecture') !== '0';
+  const tenant = params.get('storefront');
+  if (settings.architecture && loadCivilian && tenant !== 'off')
+    settings.storefront = tenant === 'books' ? 'books' : 'coffee';
+  settings.integratedBlock = settings.architecture && !!loadCivilian && params.get('block') !== '0';
+  const room = params.get('interior');
+  if (settings.integratedBlock && settings.storefront === 'coffee')
+    settings.interior = rooms.includes(room) ? room : 'cafe';
   settings.temporal = settings.showcase && params.get('temporal') === '1';
   settings.compactScans = params.get('scans') === '2k';
   settings.volume = settings.showcase || params.get('rivera') === 'volume';
@@ -496,6 +506,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
   if (test) {
     // Drive the same Rivera input sequence used by the lab without
     // importing its measurement or reporting UI into the game.
+    let follow;
     window.study = {
       // Step real input without a chase render when the review uses sim.view.
       tick(dt) {
@@ -513,6 +524,27 @@ export async function startGame(webgl = false, loadCivilian = null) {
           turn,
           startle,
         })),
+      // Keep one simulation and one temporal history for a full shot.
+      async passage(tick, camera, steps = 2) {
+        if (!follow || tick === 0) {
+          sim.reset(2);
+          await sim.ready();
+          follow = route(sim);
+        }
+        if (camera) {
+          const [x, y, tx, ty, lift] = camera;
+          const z = sim.walkHeight(x, y) + lift;
+          // Keep the streaming focus on the pedestrian throughout the fixed steps.
+          const observer = { ...sim.drive.state(), mode: 'drone', x, y, z };
+          for (let i = 0; i < steps; i++) sim.step(1 / 60, new Set(), observer);
+          const pose = [x, y, z, tx, ty, z];
+          return { ...(await sim.view(pose)), pose };
+        }
+        follow(tick / 60);
+        await sim.ready();
+        present();
+        return { ...sim.stats(), chase: explore.pose() };
+      },
       driveReview: (ticks) => driveReview(sim, settings, ticks),
       async frame(index, seconds, level, start = null) {
         if (index !== -1) throw Error('Expected a driving sample');

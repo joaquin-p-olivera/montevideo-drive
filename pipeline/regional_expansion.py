@@ -78,7 +78,7 @@ def prepare(args, world, index, data, districts):
 def build(args, plan):
     state = args.out/"state"
     builder.seed(plan, state, args.world)
-    result = builder.execute(plan, state, args.out/"lidar", args.roofer, 1, 2, args.out/"city")
+    result = builder.execute(plan, state, args.out/"lidar", args.roofer, getattr(args, "workers", 1), 2, args.out/"city")
     require(result["passed"], result.get("compositionError") or "Regional build failed, see state/result.json")
     return result["worldRevision"]
 

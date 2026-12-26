@@ -86,6 +86,21 @@ function population(props, models, signals, ground, arrays, integral, shape) {
     integral ? props.lights : [],
     arrays
   );
+  people.barriers = (props.containers ?? []).map(([x, y, h, heading]) => ({
+    x: x + 116,
+    z: 188 - y,
+    base: h - 15,
+    heading,
+    half: 1,
+    width: 0.65,
+    height: 1.45,
+  }));
+  people.supportHeight = (x, z) => {
+    const east = x - 116,
+      north = 188 - z;
+    const height = pavement(east, north) ?? ground.roadAt?.(east, north);
+    return height === undefined ? undefined : height - 15;
+  };
   // Advance the complete crowd, but only solve articulated poses within a
   // top-down window around the driver, including a margin for reflections.
   const camera = { position: new Vector3() };
@@ -184,6 +199,9 @@ function population(props, models, signals, ground, arrays, integral, shape) {
     update,
     reset,
     parked,
+    get elapsed() {
+      return time - initial;
+    },
     get clock() {
       return time;
     },
@@ -553,6 +571,31 @@ export async function createActors(
     update(dt, player, level = 1, population, observer = player, walker) {
       sim.update(dt, player, level, population, observer, walker);
       const reactions = updateReactions(people, observer, sim.clock, player.braking);
+      people.impactVehicles ??= [];
+      people.impactVehicles.length = 0;
+      if (reactions.some((p) => p.hit)) {
+        const add = (b) => {
+          if (!b || Math.abs(b.x - observer.x) > 32 || Math.abs(b.y - observer.y) > 32) return;
+          const x = b.x + 116,
+            z = 188 - b.y;
+          const base = people.supportHeight(x, z);
+          if (Number.isFinite(base))
+            people.impactVehicles.push({
+              x,
+              z,
+              base,
+              heading: b.heading,
+              half: b.half,
+              width: b.width,
+              height: 0.84,
+            });
+        };
+        for (const b of sim.vehicles) add(b);
+        const driver = traffic.player;
+        if (driver?.mesh.visible && !driver.parked)
+          add({ ...driver.vehicleShape, ...driver.pos, heading: driver.heading });
+      }
+      wardrobe?.street?.update(observer, sim.elapsed, level);
       cast?.update(people, observer, sim.clock, level);
       articulate(people, reactions, cast?.replaced);
       visibleParked = sim.parked?.select(observer) ?? 0;

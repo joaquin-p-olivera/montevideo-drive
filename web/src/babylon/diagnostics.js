@@ -89,6 +89,12 @@ export function snapshot(sim, settings) {
           ...(settings.showcase
             ? { rigsLoaded: !!(state.civilian && state.resident), modelsLoaded: !!state.riveraModels }
             : {}),
+          ...(settings.integratedBlock
+            ? {
+                fitted: state.fitted ?? null,
+                room: state.storefront?.room ?? null,
+              }
+            : {}),
           sunMaps: state.sunMaps,
           shadowPasses: state.shadowPasses,
           baseRange: settings.baseRange,

@@ -1,3 +1,5 @@
+import { installBlock } from './rivera-block.js';
+import { installStore } from './solano-store.js';
 import { installArchitecture } from './architecture.js';
 import { installRivera } from './rivera-models.js';
 import { fitCascades } from './cascade-budget.js';
@@ -177,6 +179,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         console.warn('Buceo skins unavailable, retaining articulated actors', error);
         return null;
       });
+    if (pilot.wardrobe?.commuter?.installStreet)
+      pilot.wardrobe.street = pilot.wardrobe.commuter.installStreet(scene, pilot);
     if (pilot.wardrobe && pilot.showcase) pilot.wardrobe.showcase = true;
     pilot.actors = await pilot.createActors(
       scene,
@@ -334,6 +338,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       return null;
     });
   }
+  if (pilot?.storefront?.anchor) {
+    pilot.store = await installStore(scene, shadow, pilot);
+  }
+  if (pilot?.blockSites?.length) pilot.fitted = await installBlock(scene, shadow, pilot.blockSites);
   if (integral) exposure(scene, materials, pilot);
   if (integral) await installHero(scene, pilot, shadow);
   if (pilot?.film?.detail) {
@@ -499,6 +507,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             bounceMs: pilot.bounceMs,
             ...(pilot.showcase
               ? {
+                  ...(pilot.store ? { storefront: pilot.store.stats() } : {}),
+                  ...(pilot.fitted ? { fitted: pilot.fitted.stats() } : {}),
                   architecture: pilot.architecture?.stats() ?? null,
                   riveraQuality: {
                     temporal: !!temporal,

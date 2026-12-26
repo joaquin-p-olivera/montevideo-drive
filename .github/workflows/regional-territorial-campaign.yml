@@ -8,7 +8,7 @@ on:
         options: [campaign-plan, campaign, verify-checkpoint, verify-rivera, verify-recovery, quality, recover]
         default: campaign-plan
       area:
-        description: Campaign neighborhood name or four half-open grid bounds
+        description: Neighborhood, four half-open grid bounds, or auto-400 for a target world size
         default: 'Pocitos'
       campaign_source:
         type: choice
@@ -46,6 +46,7 @@ on:
       - pipeline/regional_rivera.py
       - pipeline/regional_recovery*.py
       - pipeline/reference/recovery/**
+      - pipeline/reference/recovery-approved.zip
       - pipeline/regional_campaign_*.py
       - pipeline/regional_revisit_views.py
       - pipeline/territory_tests/**
@@ -108,7 +109,9 @@ jobs:
         if: inputs.operation == 'verify-recovery'
         env:
           NODE_PATH: ${{ github.workspace }}/data/check/node_modules
-        run: node pipeline/territory_tests/validate-recovery.cjs data/verified/recovery
+        run: |
+          node pipeline/territory_tests/validate-recovery.cjs data/verified/recovery
+          jq -r '.approvals | "Approved catalog \(.revision) with \(.totals.buildings) fallback buildings and \(.totals.props) prop changes."' data/verified/summary.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: verified-campaign-report
@@ -185,6 +188,21 @@ jobs:
         run: |
           npm ci --prefix web --ignore-scripts --no-audit --no-fund
           npm install --prefix data/check --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
+      - name: Identify the failed initial campaign
+        id: retry
+        if: inputs.campaign_source == 'next' && startsWith(inputs.area, 'auto-') && contains(inputs.area, '-retry-')
+        env:
+          AREA: ${{ inputs.area }}
+        run: |
+          [[ "$AREA" =~ ^auto-[0-9]+-retry-([0-9]+)$ ]]
+          echo "run=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.retry.outputs.run != ''
+        with:
+          run-id: ${{ steps.retry.outputs.run }}
+          github-token: ${{ github.token }}
+          name: territorial-campaign-plan
+          path: data/failure
       - name: Run the connected campaign
         env:
           AREA: ${{ inputs.area }}
@@ -213,7 +231,10 @@ jobs:
             args+=(--repair data/failure)
           else
             args+=(--count "$COUNT" --batch-size "$SIZE" --photo-limit "$PHOTOS")
-            if [[ "$AREA" =~ ^-?[0-9]+([[:space:]]+-?[0-9]+){3}$ ]]; then
+            if [[ "$AREA" =~ ^auto-([0-9]+)(-retry-[0-9]+)?$ ]]; then
+              args+=(--target-total "${BASH_REMATCH[1]}" --repair-limit 5)
+              if [[ -d data/failure ]]; then args+=(--retry-initial data/failure); fi
+            elif [[ "$AREA" =~ ^-?[0-9]+([[:space:]]+-?[0-9]+){3}$ ]]; then
               read -ra bounds <<< "$AREA"
               args+=(--bounds "${bounds[@]}")
             else
@@ -233,6 +254,9 @@ jobs:
           echo "directory=$(jq -r .directory data/series/latest.json)" >> "$GITHUB_OUTPUT"
           jq -r '"complete=\(.complete)","certificate=\(.certificate)"' data/series/latest.json >> "$GITHUB_OUTPUT"
           cat data/series/latest.json >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f data/series/progress.json ]]; then
+            jq -r '"", "Certified \(.reached) of \(.target) sectors. First pass analyzed \(.camera.analyzed) images out of \(.camera.allocated) allocated. Repairs \(.repairs)."' data/series/progress.json >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v4
         if: always() && steps.checkpoint.outputs.directory != ''
         with:
@@ -246,6 +270,7 @@ jobs:
           path: |
             data/series/plan.json
             data/series/latest.json
+            data/series/progress.json
             data/series/diagnostics/
   quality:
     needs: campaign
@@ -300,12 +325,14 @@ jobs:
             --out data/integration --owners "$OWNERS" --photo-limit "$LIMIT"
           jq -r '"## Integration coverage", "Sectors: \(.tiles | length). Recovered sidewalk meshes: \(.recovered).", "Measured fronts: \(.fronts.measuredTints) / \(.fronts.fronts).", "Cross-package portals: \(.navigation.crossPackagePortals)."' data/integration/quality.json >> "$GITHUB_STEP_SUMMARY"
       - name: Check regional recovery models
-        if: inputs.operation == 'recover'
         env:
           NODE_PATH: ${{ github.workspace }}/data/check/node_modules
         run: |
           node pipeline/territory_tests/validate-recovery.cjs data/integration/recovery
-          jq -r '"## Review only", (.totals | "Estimated buildings \(.estimated)/\(.rejected). Prop previews \(.propPreviews)/\(.flagged). New colors \(.measured), pending \(.missing). Proposed matches \(.proposed)/\(.overlapping).")' data/integration/recovery/recovery.json >> "$GITHUB_STEP_SUMMARY"
+          if [[ -d data/integration/applied ]]; then node pipeline/territory_tests/validate-recovery.cjs data/integration/applied; fi
+          jq -r '"## Expansion assembly", "New sectors \(.added | length), resolved references \(.resolved | length), pending references \(.pending | length).", "Measured fronts \(.sources.measuredFronts), remaining \(.sources.pendingFronts). Complementary source queries cover \(.sources.queriedOwners) sectors."' data/integration/assembly.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.approvals | "Approved catalog \(.revision) with \(.totals.buildings) fallback buildings, \(.totals.props) prop changes and \(.totals.colors) colors."' data/integration/recovery/recovery.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"## Recovery previews", (.totals | "Estimated buildings \(.estimated)/\(.rejected). Prop previews \(.propPreviews)/\(.flagged). New colors \(.measured), pending \(.missing). Proposed matches \(.proposed)/\(.overlapping).")' data/integration/recovery/recovery.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: inputs.operation == 'recover'
         with:
@@ -317,6 +344,11 @@ jobs:
           name: regional-quality-report
           path: |
             data/integration/quality.json
+            data/integration/assembly.json
+            data/integration/pe.json
+            data/integration/sources/
+            data/integration/recovery/approved/manifest.json
+            data/integration/recovery/recovery.json
             data/integration/survey.json
             data/integration/integration.json
           if-no-files-found: error

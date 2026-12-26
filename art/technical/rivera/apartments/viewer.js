@@ -1,0 +1,156 @@
+import {
+  Engine,
+  Scene,
+  FreeCamera,
+  Vector3,
+  Matrix,
+  Color3,
+  Color4,
+  DirectionalLight,
+  HemisphericLight,
+  ImportMeshAsync,
+  MeshBuilder,
+  PBRMaterial,
+  DynamicTexture,
+  ShadowGenerator,
+} from '@babylonjs/core';
+import '@babylonjs/loaders/glTF';
+
+const canvas = globalThis.document.querySelector('canvas');
+const engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
+engine.displayLoadingUI = () => {};
+globalThis.renderer = engine.getGlInfo().renderer;
+
+let scene, eye;
+
+const sites = globalThis.displayShops ? [0] : [-16.6, -6.85, 11.3];
+function layout() {
+  const groups = new Map();
+  function put(key, x) {
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(Matrix.Translation(x, 0, 0));
+  }
+  for (let i = -8; i < 8; i++) put('sidewalks/plain', (i + 0.5) * 3.6);
+  sites.forEach((x, i) => {
+    put((globalThis.displayShops ?? ['plaster', 'brick', 'terrace'])[i], x);
+  });
+  return groups;
+}
+function road() {
+  const mesh = MeshBuilder.CreateGround('road', { width: 140, height: 140 }, scene);
+  mesh.position.y = -0.15;
+
+  const mat = new PBRMaterial('Asphalt', scene);
+  // Neutral asphalt for judging curb contrast. Only used in the viewer.
+  const asphalt = new DynamicTexture('grain', 512, scene, true);
+  const ctx = asphalt.getContext();
+  const pixels = ctx.createImageData(512, 512);
+  let seed = 392;
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const v = 88 + (seed >>> 26);
+    pixels.data.set([v, v, v + 2, 255], i);
+  }
+  ctx.putImageData(pixels, 0, 0);
+  asphalt.update();
+  asphalt.uScale = asphalt.vScale = 48;
+  mat.albedoTexture = asphalt;
+  mat.albedoColor = new Color3(0.46, 0.46, 0.46);
+  mat.metallic = 0;
+  mesh.material = mat;
+  mesh.receiveShadows = true;
+  const fixtures = [mesh];
+  return fixtures;
+}
+function frame() {
+  engine.beginFrame();
+  scene.render();
+  engine.endFrame();
+}
+
+globalThis.prepare = async (lod) => {
+  if (scene) scene.dispose();
+  scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  scene.clearColor = new Color4(0.65, 0.77, 0.83, 1);
+  const sun = new DirectionalLight('sun', new Vector3(-0.54, -1, -0.84), scene);
+  sun.position.set(37.8, 70, 58.8);
+  sun.shadowMinZ = 1;
+  sun.shadowMaxZ = 165;
+  sun.intensity = 2.03;
+  const sky = new HemisphericLight('sky', new Vector3(0, 1, 0.48), scene);
+  sky.intensity = 1.51;
+  sky.groundColor.set(0.52, 0.44, 0.37);
+  eye = new FreeCamera('eye', new Vector3(0, 15, 62), scene);
+  eye.minZ = 0.08;
+  eye.fov = 0.88;
+  eye.setTarget(new Vector3(0, 17, 0));
+  const groups = layout();
+  const shell = road();
+  const materials = new Map();
+  const assets = [];
+  let triangles = 0,
+    kitTriangles = 0,
+    kitDraws = 0;
+  for (const [key, placements] of groups) {
+    const { meshes } = await ImportMeshAsync('/' + key + '-' + lod + '.glb', scene);
+    const buffer = new Float32Array(16 * placements.length);
+    placements.forEach((m, i) => m.copyToArray(buffer, 16 * i));
+    for (const mesh of meshes.filter((m) => m.getTotalIndices())) {
+      const family = key.includes('/') ? key.split('/')[0] : 'kit';
+      const material = family + mesh.material.name;
+      if (!materials.has(material)) materials.set(material, mesh.material);
+      mesh.material = materials.get(material);
+      mesh.thinInstanceSetBuffer('matrix', buffer, 16, true);
+      mesh.receiveShadows = true;
+      const count = (mesh.getTotalIndices() / 3) * placements.length;
+      triangles += count;
+      if (family === 'kit') {
+        mesh.name = 'building-' + key;
+        kitTriangles += count;
+        kitDraws++;
+      }
+
+      assets.push(mesh);
+    }
+  }
+  await scene.whenReadyAsync();
+  for (const m of shell) m.setEnabled(false);
+  frame();
+  engine._drawCalls.fetchNewFrame();
+  frame();
+  const draws = engine._drawCalls.current;
+  for (const m of assets)
+    if (m.material.name !== 'Shell' || !m.name.startsWith('building-')) m.setEnabled(false);
+  engine._drawCalls.fetchNewFrame();
+  frame();
+  const measuredKit = engine._drawCalls.current;
+  for (const m of [...assets, ...shell]) m.setEnabled(true);
+  const shadows = new ShadowGenerator(2048, sun);
+  shadows.usePercentageCloserFiltering = true;
+  shadows.bias = 0.00005;
+  shadows.normalBias = 0.005;
+  shadows.setDarkness(0.46);
+  for (const asset of assets) if (asset.material.alpha === 1) shadows.addShadowCaster(asset);
+  for (const m of shell.slice(1)) if (m.position.y > 0) shadows.addShadowCaster(m);
+  await scene.whenReadyAsync();
+  frame();
+  shadows.getShadowMap().refreshRate = 0; // Fixed light and static casters.
+  globalThis.shoot = (x, z, d, a, h, y, fov = 0.88) => {
+    eye.position.set(x + d * Math.sin(a), h, z + d * Math.cos(a));
+    eye.fov = fov;
+    eye.setTarget(new Vector3(x, y, z));
+    frame();
+    return canvas.toDataURL('image/jpeg', 0.94);
+  };
+  return {
+    sites,
+    triangles,
+    kitTriangles,
+    draws,
+    kitDraws,
+    measuredKit,
+    materials: materials.size,
+    counts: Object.fromEntries([...groups].map(([k, v]) => [k, v.length])),
+  };
+};

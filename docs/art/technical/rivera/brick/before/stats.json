@@ -1,0 +1,80 @@
+{
+  "models": 3,
+  "images": 3,
+  "ktx2": [
+    "apartments/paint.ktx2"
+  ],
+  "png_bytes": 3323430,
+  "mixed_bytes": 1680116,
+  "browser": "156.0.8078.79",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "lod0": {
+    "sites": [
+      0
+    ],
+    "triangles": 26046,
+    "kitTriangles": 5694,
+    "draws": 2,
+    "kitDraws": 1,
+    "measuredKit": 1,
+    "materials": 2,
+    "counts": {
+      "sidewalks/plain": 16,
+      "brick": 1
+    },
+    "formats": [
+      [
+        "data:/paint.ktx2",
+        37492,
+        true,
+        true
+      ]
+    ]
+  },
+  "lod1": {
+    "sites": [
+      0
+    ],
+    "triangles": 7890,
+    "kitTriangles": 2898,
+    "draws": 2,
+    "kitDraws": 1,
+    "measuredKit": 1,
+    "materials": 2,
+    "counts": {
+      "sidewalks/plain": 16,
+      "brick": 1
+    },
+    "formats": [
+      [
+        "data:/paint.ktx2",
+        37492,
+        true,
+        true
+      ]
+    ]
+  },
+  "lod2": {
+    "sites": [
+      0
+    ],
+    "triangles": 3326,
+    "kitTriangles": 1214,
+    "draws": 2,
+    "kitDraws": 1,
+    "measuredKit": 1,
+    "materials": 2,
+    "counts": {
+      "sidewalks/plain": 16,
+      "brick": 1
+    },
+    "formats": [
+      [
+        "data:/paint.ktx2",
+        37492,
+        true,
+        true
+      ]
+    ]
+  }
+}
