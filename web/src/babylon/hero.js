@@ -1,3 +1,4 @@
+import { elyseeParts } from './elysee.js';
 import { indicators } from './indicators.js';
 import { Mesh, VertexData, PBRMaterial, Color3, TransformNode, Vector3 } from '@babylonjs/core';
 import { assetStreams, assetBytes } from './asset-streams.js';
@@ -115,6 +116,16 @@ export function finishPlayer(scene, pilot, shadow, vehicle) {
 
 export async function installHero(scene, pilot, shadow) {
   const vehicle = selectedVehicle(pilot.vehicle);
+  if (vehicle === 'taxi') {
+    const root = scene.getTransformNodeByName('Player');
+    const { triangles, front, rear } = elyseeParts(
+      scene,
+      root,
+      shadow,
+      await assetBytes('./models/elysee-taxi.glb')
+    );
+    return mount(pilot, root, triangles, front, rear);
+  }
   if (vehicle !== 'gt') return finishPlayer(scene, pilot, shadow, vehicle);
   if (pilot.riveraTrial) {
     const bytes = await assetBytes('./models/buceo/concept.glb.gz', true);
