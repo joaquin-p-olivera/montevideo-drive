@@ -78,12 +78,49 @@ export function crossingPaths(signals, ground, arrays) {
   return paths;
 }
 
+export const sidewalkSeconds = 1.8;
+
+function reach(speed, seconds, shape) {
+  return (Math.abs(speed) + 2) * seconds + shape.radius + 1;
+}
+
+// Rebuild after traffic moves, once per pedestrian step. Indexing just the
+// east axis avoids a 2D search per walker. Columns wrap every 2048 m, so
+// aliases can only add candidates. The existing swept test remains final.
+const stripWidth = 32;
+const stripCount = 64;
+const strip = (x) => Math.floor(x / stripWidth);
+const mask = stripCount - 1;
+
+export class SidewalkIndex {
+  columns = Array.from({ length: stripCount }, () => []);
+
+  rebuild(cars) {
+    for (const bucket of this.columns) bucket.length = 0;
+    for (const car of cars) {
+      const b = car.body;
+      if (!b) continue;
+      // Round outwards by a metre at strip boundaries. Fall back to the
+      // complete scan for out-of-domain poses or very long sweeps.
+      const span = reach(car.v, sidewalkSeconds, b) + 1;
+      if (!(Math.abs(b.x) < 1e9 && span > 0 && span < 512)) return null;
+      const end = strip(b.x + span);
+      for (let i = strip(b.x - span); i <= end; i++) this.columns[i & mask].push(car);
+    }
+    return this;
+  }
+
+  candidates(x) {
+    return this.columns[strip(x) & mask];
+  }
+}
+
 // Intersect the walker's projected motion with the vehicle's oriented
 // footprint, in the vehicle frame. Signed speed also handles reversing.
 function conflict(x, y, vx, vy, seconds, pos, heading, speed, shape) {
   const dx = x - pos.x,
     dy = y - pos.y;
-  const range = (Math.abs(speed) + 2) * seconds + shape.radius + 1;
+  const range = reach(speed, seconds, shape);
   if (Math.abs(dx) > range || Math.abs(dy) > range) return false;
   const c = Math.cos(heading),
     s = Math.sin(heading);
@@ -111,14 +148,16 @@ function conflict(x, y, vx, vy, seconds, pos, heading, speed, shape) {
   return !(Math.abs(across) <= width && across * lateral > 0);
 }
 
-export function vehicleAhead(traffic, x, y, vx, vy, seconds) {
+export function vehicleAhead(traffic, x, y, vx, vy, seconds, index) {
   const player = traffic.player;
   if (
     player?.mesh.visible &&
     conflict(x, y, vx, vy, seconds, player.pos, player.heading, player.v, player.vehicleShape)
   )
     return true;
-  for (const car of traffic.cars) {
+  // Waiting at a marked crossing can require a much longer lookahead.
+  const cars = index && seconds === sidewalkSeconds ? index.candidates(x) : traffic.cars;
+  for (const car of cars) {
     const b = car.body;
     if (b && conflict(x, y, vx, vy, seconds, b, b.heading, car.v, b)) return true;
   }

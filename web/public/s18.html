@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es-UY">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rivera · Estabilidad en conducción</title>
+<style>
+:root{color-scheme:dark;font:16px/1.55 system-ui;background:#101a21;color:#edf4f4}
+body{max-width:1040px;margin:4vh auto;padding:0 4vw 8vh}
+header{border-bottom:1px solid #41535d;padding-bottom:1rem}
+small,caption{color:#88e0d2;font-weight:650;letter-spacing:.06em}
+h1,h2{margin:.3em 0;line-height:1.2}h1{font-size:clamp(2rem,4vw,3rem)}
+p{color:#c2d0d8;max-width:82ch;margin:.75em 0}
+a,button,::file-selector-button{display:inline-block;background:#88e0d2;color:#10202a;border:0;border-radius:6px;text-decoration:none;padding:.65rem .9rem;font:inherit;font-weight:650;cursor:pointer;margin:0 .55rem .45rem 0}
+a+a,button,::file-selector-button{background:#314754;color:white}
+a:hover,button:hover,::file-selector-button:hover{filter:brightness(1.15)}
+section{margin-top:2rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:1rem}
+article,label{display:block;background:#192a34;padding:1.15rem;border-radius:10px;min-width:0}
+input{display:block;width:100%;margin-top:.5rem}
+table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
+caption,th:first-child,td:first-child{text-align:left}
+td,th{padding:.35em;border-bottom:1px solid #344853}
+.warn,#error{color:#ffca80}#error{white-space:pre-line}#summary{margin:1em 0;font-weight:600}
+</style>
+<header>
+<small>MONTEVIDEO DRIVE &nbsp; / &nbsp; SPRINT 18</small>
+<h1>Estabilidad en Rivera</h1>
+<p>El mismo giro durante 15 minutos en WebGPU, Ultra, 1920 × 1080, 100 autos y 200 peatones. Objetivo de 29,5 FPS o más y p95 de hasta 35 ms en cada minuto y en el total.</p>
+<a target="_blank" rel="noopener" href="play.html?test=1&renderer=webgpu&rivera=showcase&route=rivera&benchmark=1080&minutes=15&vehicle=gt&hour=16&weather=clear&temporal=1">Probar Showcase</a>
+<a target="_blank" rel="noopener" href="play.html?test=1&renderer=webgpu&rivera=showcase&route=rivera&benchmark=1080&minutes=15&vehicle=gt&hour=16&weather=clear&temporal=1&scans=2k">Showcase · asfalto 2K</a>
+<a target="_blank" rel="noopener" href="play.html?test=1&renderer=webgpu&rivera=volume&route=rivera&benchmark=1080&minutes=15&vehicle=gt&hour=16&weather=clear">Probar Volume</a>
+<p>Hacé una pasada por vez. Mantené la pestaña visible y el tamaño fijo. Al terminar, guardá el JSON y volvé acá. Para comparar, usá la misma máquina y navegador y dejá enfriar el equipo entre pasadas.</p>
+</header>
+<section>
+<h2>Revisar resultados</h2>
+<p>Elegí uno o dos archivos rivera-15min.json. Se procesan localmente. Para aislar el asfalto, compará Showcase con Showcase 2K. Para comparar la escena completa, usá Volume y Showcase estándar.</p>
+<div class="grid"><label>Primera pasada<input type="file" accept=".json,application/json"></label><label>Segunda pasada · opcional<input type="file" accept=".json,application/json"></label></div>
+<div id="error" role="alert"></div>
+<div id="summary" aria-live="polite"></div>
+<div class="grid" id="runs"></div>
+</section>
+<footer><p>El p95 es el tiempo que tardó como máximo el 95 % de los cuadros. Un valor menor indica mejor regularidad. Las muestras de memoria son parciales. Estas pasadas locales no certifican la carga entre barrios ni miden temperatura.</p></footer>
+<script type="module" src="s18.mjs"></script>
+</html>
