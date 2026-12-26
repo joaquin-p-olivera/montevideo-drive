@@ -101,3 +101,25 @@ test('CUTCSA keeps both silhouettes inside the bus envelope and LOD budgets', ()
     }
   }
 });
+
+test('CUTCSA reflector UVs stay on each lens and the near projector stands proud of its bezel', () => {
+  for (const model of ['diesel', 'electric']) {
+    for (const near of [false, true]) {
+      const { position, uv } = busModel(near, model).getObjectByName('bus-front').geometry.attributes;
+      const count = near ? 18 : 6;
+      const lamps = (model === 'electric' ? 6 : 4) + (near ? 2 : 0);
+      assert.equal(uv.count, position.count);
+      assert.equal(uv.count, lamps * count * 3);
+      assert.ok(uv.array.every((value) => Number.isFinite(value) && value >= 0 && value <= 1));
+      for (let start = 0; start < uv.count; start += 3 * count) {
+        let rim = 0;
+        for (let i = start; i < start + 3 * count; i += 3) {
+          assert.equal(uv.getX(i), 0.5);
+          assert.equal(uv.getY(i), 0.5);
+          rim += position.getX(i + 1);
+        }
+        if (near) assert.ok(position.getX(start) - rim / count > 0.006);
+      }
+    }
+  }
+});

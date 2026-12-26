@@ -48,6 +48,10 @@ export function busModel(near, variant) {
   // Merge by finish, including the small fittings. Glass vertex values
   // encode a darker upper band for the fleet's shared reflection shader.
   function shade(key, y) {
+    if (variant && key === 'body') {
+      const sill = Math.max(0, 1 - y / 0.82);
+      return 1 - 0.28 * sill - 0.13 * Math.max(0, 1 - Math.abs(y - 2.65) / 0.19);
+    }
     return key === 'glass' ? Geo.scalar.clamp(1.25 - y * 0.304, 0.43, 0.94) : 1;
   }
   function add(g, tint, key = 'body') {
@@ -59,7 +63,7 @@ export function busModel(near, variant) {
       c.setXYZ(i, color.r * f, color.g * f, color.b * f);
     }
     g.setAttribute('color', c);
-    g.deleteAttribute('uv');
+    if (!variant || key !== 'front') g.deleteAttribute('uv');
     sections[key].push(g.index ? g.toNonIndexed() : g);
   }
   function box(x, y, z, w, h, d, tint, r = 0, key = 'body') {

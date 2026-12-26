@@ -1,4 +1,4 @@
-import { wheelSkin } from './bus-trim.js';
+import { reflectorSkin, wheelSkin } from './bus-trim.js';
 import { foldingDoors, finishPaint, beamSpill } from './bus-fittings.js';
 import { busDoors } from '../bus-doors.js';
 import { busAtlas } from './bus-atlas.js';
@@ -95,8 +95,9 @@ function lettering(scene, texture, variant) {
   if (electric) front(access, 0.865, 2.592, 0.168, 0.168, 0.031);
   const rear = (z, y) => [-5.929 + 0.064 * z * z, y, z];
   decal(route, (u, v) => rear(-0.38 + 0.76 * u, 2.227 + 0.22 * v), 8);
-  if (electric) decal(brand, (u, v) => rear(-0.43 + 0.86 * u, 1.172 + 0.19 * v), 8);
-  else decal([512, 352, 512, 160], (u, v) => rear(-0.21 + 0.42 * u, 0.87 + 0.12 * v), 4);
+  decal([1024, 256, 512, 236], (u, v) => rear(-0.636 + 1.272 * u, 0.808 + 0.552 * v), 6);
+  if (electric) decal(brand, (u, v) => rear(-0.36 + 0.72 * u, 1.367 + 0.12 * v), 6);
+  decal(id, (u, v) => rear(-0.94 + 0.21 * u, 1.703 + 0.103 * v), 2);
   for (const side of [-1, 1]) {
     const sticker = (tile, x, y, w, h, d = 0.023) =>
       decal(tile, (u, v) => [x + side * (u - 0.5) * w, y + h * v, side * (flank(y + h * v) + d)]);
@@ -164,13 +165,27 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
       mat.metallic = 0.31;
       mat.roughness = 0.42;
     }
+    if (name === 'bus-front' && texture) {
+      const { lens, filament } = reflectorSkin();
+      mat.albedoTexture = texture(lens);
+      mat.emissiveTexture = texture(filament);
+      mat.metallic = 0.46;
+      mat.roughness = 0.18;
+      mat.clearCoat.isEnabled = true;
+    }
     if (name === 'bus-body') {
       mat.clearCoat.isEnabled = true;
-      mat.clearCoat.roughness = 0.255;
-      if (texture) mat.albedoTexture = finishPaint(texture);
+      mat.clearCoat.roughness = 0.21;
+      mat.metallic = 0.125;
+      mat.roughness = 0.295;
+      if (texture) mat.albedoTexture = finishPaint(texture, driver.model === 'electric');
     }
     if (glass) {
-      mat.albedoColor = new Color3(0.034, 0.073, 0.092);
+      mat.metadata = { busGlazing: true };
+      mat.albedoColor = new Color3(0.024, 0.053, 0.069);
+      mat.environmentIntensity = 1.12;
+      mat.metallic = 0.43;
+      mat.roughness = 0.14;
       mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
       mat.alpha = 0.735;
       mat.useRadianceOverAlpha = true;
@@ -190,10 +205,17 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
     for (const part of source.children) {
       const mesh = new Mesh(root.name + ' ' + part.name, scene);
       const vertices = geometry([[part.geometry]]);
+      if (part.name === 'bus-front') vertices.uvs = part.geometry.attributes.uv.array;
       if (part.name === 'bus-body') {
         vertices.uvs = [];
         const p = vertices.positions;
-        for (let i = 0; i < p.length; i += 3) vertices.uvs.push(0.5 + (p[i] + p[i + 2]) / 7, p[i + 1] / 3.4);
+        for (let i = 0; i < p.length; i += 9) {
+          const side = Math.min(Math.abs(p[i + 2]), Math.abs(p[i + 5]), Math.abs(p[i + 8])) > 1.19;
+          for (let j = i; j < i + 9; j += 3) {
+            const u = side ? (6 + p[j]) / 16 : 0.875 + (p[j] + p[j + 2]) / 65;
+            vertices.uvs.push(u, p[j + 1] / 3.4);
+          }
+        }
       }
       if (part.name === 'rolling-wheels') {
         vertices.uvs = [];
@@ -248,7 +270,7 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
         observer.z - p.y - busEye[1]
       ) < 0.53;
     close.occupant.setEnabled(!inside);
-    materials.get('bus-glass').alpha = inside ? 0.12 : driver.model === 'electric' ? 0.78 : 0.65;
+    materials.get('bus-glass').alpha = inside ? 0.12 : driver.model === 'electric' ? 0.87 : 0.765;
     cockpit.dash.setEnabled(distance < 22);
     cockpit.rim.setEnabled(distance < 22);
     (near ? close : far).roll(driver.distance);

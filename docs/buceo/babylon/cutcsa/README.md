@@ -2,6 +2,10 @@
 
 Abrí `play.html` con el perfil Normal o Alta y tránsito habilitado. Desde el inicio avanzá por Rivera, cruzá Solano López y mirá el carril contrario. Al iniciar la simulación, el diésel está detenido unos 310 m al este del punto de partida y el eléctrico viene detrás. La posición al cruzarte con ellos depende de los semáforos y de las colas.
 
+## Materiales y ópticas
+
+Los cristales usan el mismo muestreo de la calle que el auto del jugador. El reflejo aproxima la silueta del entorno cercano. En las ópticas delanteras, el aro, la lente curva y el centro luminoso responden por separado. Los laterales llevan juntas, tapas y suciedad junto a los pasarruedas. Las rejillas traseras y las matrículas son ilustrativas, en especial en el BYD, para el que faltaba una foto posterior.
+
 ## Control de puertas y luces
 
 [Primer plano de ambos mecanismos](accesos.mp4) · [Secuencia anterior de los cinco accesos](puertas.mp4) · [BYD con las tres puertas abiertas](abiertas.jpg) · [Cartel y faros de noche](noche.jpg)
@@ -32,7 +36,7 @@ Al cambiar de unidad vuelve el ciclo automático de la parada. El accionamiento 
 
 ![Diésel en Rivera](diesel.jpg)
 
-[Frente](parada.jpg) · [Lateral de puertas](torino-puertas.jpg) · [Cola](trasera.jpg) · [Puesto de conducción](cabina-torino.jpg)
+[Frente](parada.jpg) · [Ópticas](torino-opticas.jpg) · [Lateral de puertas](torino-puertas.jpg) · [Cola](trasera.jpg) · [Puesto de conducción](cabina-torino.jpg)
 
 El cartel reproduce la disposición del 105 con GEANT en grande y PTE. CARRASCO en dos líneas. El frente toma como referencia el coche 027 de las fotos. El parabrisas se divide en dos paños, con brazos suspendidos, faros en diagonal y una V roja. El coche 946 de la lámina sirve de guía para la ventanilla detrás de la segunda puerta, las rejillas y la disposición de los pilotos.
 
@@ -40,7 +44,7 @@ El cartel reproduce la disposición del 105 con GEANT en grande y PTE. CARRASCO 
 
 ![Eléctrico en Rivera](electrico.jpg)
 
-[Frente](byd-frente.jpg) · [Lado conductor](byd-lateral.jpg) · [Lateral de puertas](puertas.jpg) · [Puesto de conducción](cabina-byd.jpg)
+[Frente](byd-frente.jpg) · [Ópticas](byd-opticas.jpg) · [Cola](byd-trasera.jpg) · [Lado conductor](byd-lateral.jpg) · [Lateral de puertas](electrico.jpg) · [Puesto de conducción](cabina-byd.jpg)
 
 Cartel 141 ADUANA, parabrisas continuo, seis ópticas circulares, carrocería celeste, arco rojo frontal, franja baja y zócalo azul. Tres puertas dobles, leyendas en la parte superior y carenado de techo para las baterías.
 
@@ -62,4 +66,4 @@ Cada coche genera una textura de 2048 × 1024, una máscara emisiva para la matr
 
 En `web/`, ejecutá `node --test --test-isolation=none tools/bus-doors.test.mjs tools/urban-bus-model.test.mjs tools/babylon/actors.test.mjs`. Se verifican el número de hojas por acceso, la separación de las hojas, la inversión de marcha de cada mecanismo, dimensiones, geometría, parada, giro de ruedas, visibilidad de cabina, reinicio y densidades de tránsito.
 
-Capturas en Chromium con WebGL 2. El primer plano de los accesos muestra el estado de la simulación cada cuatro pasos de 1/30 s, con velocidad y ángulo de apertura en la banda inferior y sin audio. Las tomas del BYD preceden al ajuste final de iluminación de los marcos. El video general de los cinco accesos, las fotos de cabina, la foto del BYD con todas las puertas abiertas, su lateral izquierdo y la vista posterior corresponden a la versión anterior. No se midió rendimiento en hardware de destino.
+Capturas en Chromium con WebGL 2. El primer plano de los accesos muestra el estado de la simulación cada cuatro pasos de 1/30 s, con velocidad y ángulo de apertura en la banda inferior y sin audio. Los videos, los primeros planos de puertas y las fotos de cabina y accesos abiertos son de la iteración anterior. No se midió rendimiento en hardware de destino.

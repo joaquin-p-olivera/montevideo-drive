@@ -111,9 +111,9 @@ export function foldingDoors(scene, parent, driver, glass, texture) {
 }
 
 // A strip of road grime, fine spray and rain streaks in local panel space.
-export function finishPaint(texture) {
+export function finishPaint(texture, electric) {
   const c = document.createElement('canvas');
-  c.width = 1024;
+  c.width = 2048;
   c.height = 512;
   const ctx = c.getContext('2d'),
     pixels = ctx.createImageData(c.width, c.height);
@@ -134,6 +134,62 @@ export function finishPaint(texture) {
     }
   }
   ctx.putImageData(pixels, 0, 0);
+  // The first 1536 columns unwrap the entire side. All other parts
+  // sample the unmarked last quarter, so seams never cross the interior.
+  ctx.save();
+  ctx.scale(128, 512 / 3.4);
+  ctx.translate(6, 3.4);
+  ctx.scale(1, -1);
+  function hatch(x, y, w, h) {
+    ctx.lineWidth = 0.01;
+    for (const [shade, d] of [
+      ['#ffffffce', -0.008],
+      ['#333b4588', 0],
+    ]) {
+      ctx.beginPath();
+      ctx.roundRect(x, y + d, w, h, 0.026);
+      ctx.strokeStyle = shade;
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#162330be';
+    ctx.fillRect(x + w * 0.5 - 0.043, y + h - 0.067, 0.086, 0.035);
+    ctx.fillStyle = '#cfd4d7';
+    ctx.fillRect(x + w * 0.5 - 0.034, y + h - 0.045, 0.068, 0.009);
+  }
+  const sill = electric ? 1.265 : 1.507;
+  const shade = ctx.createLinearGradient(0, sill, 0, sill - 0.109);
+  shade.addColorStop(0, '#0e1c2a55');
+  shade.addColorStop(1, '#13273400');
+  ctx.fillStyle = shade;
+  ctx.fillRect(-5.54, sill - 0.109, 11.08, 0.109);
+  for (const x of [-3, 3]) {
+    const splash = ctx.createRadialGradient(x, 0.48, 0.52, x, 0.48, 0.83);
+    splash.addColorStop(0, '#2c21186b');
+    splash.addColorStop(0.28, '#69503a30');
+    splash.addColorStop(1, '#8b6d4d00');
+    ctx.fillStyle = splash;
+    ctx.fillRect(x - 0.86, 0.285, 1.72, 1.06);
+  }
+  if (electric) {
+    hatch(-1.57, 0.68, 0.84, 0.48);
+    hatch(3.61, 0.845, 0.46, 0.24);
+    hatch(-4.246, 0.72, 0.44, 0.39);
+    ctx.fillStyle = '#41576e84';
+    ctx.fillRect(-5.45, 3.069, 10.89, 0.025);
+  } else {
+    hatch(-2.38, 0.392, 0.688, 0.359);
+    hatch(0.31, 0.393, 1.202, 0.362);
+    hatch(3.63, 0.855, 0.398, 0.238);
+    ctx.fillStyle = '#1e253189';
+    for (let i = 0; i < 22; i++) ctx.fillRect(-5.39 + i * 0.029, 0.91, 0.013, 0.377);
+  }
+  for (const x of [-4.22, -1.63, 1.63, 4.22]) {
+    ctx.fillStyle = '#56585c';
+    ctx.fillRect(x - 0.004, 0.317, 0.008, sill - 0.32);
+    ctx.fillStyle = '#ffffffd0';
+    ctx.fillRect(x + 0.004, 0.317, 0.006, sill - 0.32);
+  }
+  ctx.restore();
   return texture(c);
 }
 

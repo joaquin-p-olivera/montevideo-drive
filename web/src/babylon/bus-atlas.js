@@ -163,7 +163,36 @@ export function busAtlas(ctx, e) {
     dot(x, 202, 44, ['#7bcfe4', ink, '#d4bf3c', '#526475', '#075594'][j]);
     label(x - 38, 164, 76, 76, snow, 'bold 55px sans-serif', ['❄', '↗', 'ϟ', 'i', '♿'][j]);
   }
-  label(1024, 256, 512, 236, '#165590', 'bold 112px sans-serif', '100% ELÉCTRICO');
+  // Rear service cover. Keep the body paint visible between the stamped vents.
+  ctx.save();
+  ctx.translate(1024, 256);
+  ctx.strokeStyle = '#18243193';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(6, 6, 500, 224);
+  const vent = ctx.createLinearGradient(0, 0, 0, 14);
+  vent.addColorStop(0, '#111925');
+  vent.addColorStop(0.6, '#454e57');
+  vent.addColorStop(0.79, '#83909b');
+  vent.addColorStop(1, '#ffffffbf');
+  const columns = e ? 2 : 4;
+  for (let row = 0; row < (e ? 6 : 5); row++) {
+    ctx.save();
+    ctx.translate(0, 17 + row * 17);
+    ctx.fillStyle = vent;
+    const pitch = (e ? 432 : 408 - row * 12) / columns;
+    for (let col = 0; col < columns; col++)
+      ctx.fillRect(256 + (col - columns / 2) * pitch + 4, 0, pitch - 8, 14);
+    ctx.restore();
+  }
+  for (const x of [37, 475]) {
+    dot(x, 173, 10, '#34424e');
+    dot(x, 171, 7, '#a5afb4');
+    dot(x, 172, 3, '#303539');
+  }
+  ctx.fillStyle = '#23334288';
+  ctx.fillRect(157, 132, 198, 71);
+  ctx.drawImage(ctx.canvas, 512, 352, 512, 160, 165, 139, 182, 57);
+  ctx.restore();
   stroke(snow, 10, [
     [1564, 405],
     [1740, 405],

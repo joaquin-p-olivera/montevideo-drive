@@ -15,7 +15,7 @@ export function nose(electric, z, y, d = 0) {
     5.926 -
       rake -
       bow -
-      0.09 * Math.max(0, (0.48 - y) / 0.19) -
+      0.078 * Math.max(0, (0.48 - y) / 0.19) ** 1.6 -
       0.091 * Math.max(0, (y - 2.93) / 0.31) ** 2 +
       d,
     y,
@@ -25,14 +25,14 @@ export function nose(electric, z, y, d = 0) {
 export const flank = (y) =>
   1.247 - 0.021 * Math.max(0, y - 1.28) - 0.095 * Math.max(0, (y - 2.96) / 0.28) ** 2;
 export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
-  const navy = e ? 0x15295a : 0x232e4a,
-    paint = e ? 0xbadcf5 : 0xe9e9e3;
+  const navy = e ? 0x132956 : 0x192644,
+    paint = e ? 0xb1d7f1 : 0xe6e8e4;
   const unit = [0, 1],
     sides = [-1, 1],
     zs = steps(near ? 14 : 6, -1.06, 1.06);
   const face = (z, y, d) => nose(e, z, y, d);
   const sill = (z) => (e ? 1.018 : 1.213) + (e ? 0.115 : 0.127) * z ** 4;
-  const shoulder = (z) => (e ? 0.698 + 0.12 * z ** 4 : 0.762 + 0.043 * z * z);
+  const shoulder = (z) => (e ? 0.726 + 0.125 * z ** 4 : 0.762 + 0.043 * z * z);
   const strip = (a, b, color, d = 0, key = 'body', xs = zs) =>
     patch(xs, unit, (z, t) => face(z, lerp(a(z), b(z), t), d), true, color, key);
   const row = (y1, y2, color, d = 0, key = 'body') =>
@@ -71,7 +71,7 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
     0.004,
     'glass'
   );
-  const crown = (z) => 2.989 - 0.097 * z ** 6;
+  const crown = (z) => (e ? 2.976 : 3.004) - 0.126 * z ** 6;
   strip(() => 2.47, crown, black);
   strip(crown, () => 3.08, paint);
 
@@ -79,7 +79,7 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
   row(3.174, 3.24, paint);
   // Red arc narrows into the posts. The diesel has a straight centre section.
   const line = (z) =>
-    e ? 0.838 + 0.193 * z * z : 0.901 + 0.286 * Math.max(0, (Math.abs(z) - 0.41) / 0.65) ** 1.4;
+    e ? 0.838 + 0.193 * z * z : 0.901 + 0.317 * Math.max(0, (Math.abs(z) - 0.41) / 0.65) ** 1.4;
   strip(line, (z) => line(z) + 0.047 * (1 - (0.94 * z ** 4) / 1.27), red, 0.014);
   if (!e) {
     strip(
@@ -91,10 +91,15 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
     patch([-0.019, 0.019], [1.24, 2.49], (z, y) => face(z, y, 0.018), true, black);
   }
   const badge = (z, y, r, tint, depth, key = 'body', scale = 1) => {
+    const disc = Geo.disc(r, near ? (key === 'front' ? 18 : 10) : 6);
+    if (near && key === 'front') {
+      disc.attributes.position.array[2] = 0.008;
+      disc.computeVertexNormals();
+    }
     add(
-      Geo.disc(r, near ? 12 : 6)
+      disc
         .scale(scale, 1, 1)
-        .rotateY(Math.PI / 2 - 0.215 * z)
+        .rotateY(Math.PI / 2 - Math.atan((e ? 0.3 : 0.284) * z))
         .translate(...face(z, y, depth)),
       tint,
       key
@@ -150,15 +155,15 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
         key
       );
     if (!e) {
-      const low = (z) => 0.647 + 0.21 * ((z - 0.53) / 0.52) ** 2;
-      const high = (z) => 0.686 + 0.37 * Math.sin((z - 0.53) * 2.94);
+      const low = (z) => 0.637 + 0.034 * ((z - 0.53) / 0.52) + 0.23 * ((z - 0.53) / 0.52) ** 3;
+      const high = (z) => 0.667 + 0.387 * Math.sin((z - 0.53) * 3.14);
       curve(0.53, 1.056, low, high, black, 0.022);
       curve(
         0.57,
         1.036,
         (z) => low(z) + 0.014,
         (z) => high(z) - 0.017,
-        0x7c8289,
+        0x626c73,
         0.028
       );
     }
@@ -175,15 +180,14 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
     for (const [x, y] of lamps) {
       if (near) {
         badge(s * x, y, 0.068, e ? 0x030815 : 0x44474b, 0.034);
-        badge(s * x, y, 0.056, steel, 0.039);
       }
-      badge(s * x, y, near ? 0.042 : 0.058, 0xcbd5dc, 0.044, 'front');
+      badge(s * x, y, near ? 0.061 : 0.058, 0xffffff, 0.044, 'front');
     }
     if (!e) badge(s * 0.973, 0.982, 0.029, amber, 0.038, 'body', 1.55);
     if (near) {
       badge(s * 0.893, 3.02, 0.024, 0xdd8132, 0.029, 'body', 1.37);
       badge(s * 0.839, 0.439, 0.064, black, 0.036);
-      badge(s * 0.839, 0.439, 0.044, 0xf9edd0, 0.044, 'front');
+      badge(s * 0.839, 0.439, 0.051, 0xffffff, 0.044, 'front');
       // Roof-mounted parallel arms on the Torino, low pivots on the BYD.
       const arm = (x0, y0, x1, y1, w, d) =>
         patch(
@@ -194,6 +198,8 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
           black
         );
       if (e) {
+        // Narrow corner posts follow the painted upper surround on the BYD.
+        patch([1.032, 1.061], [1.168, 2.81], (z, y) => face(s * z, y, 0.028), s > 0, paint);
         arm(0.69, 1.071, 0.37, 1.298, 0.014, 0.032);
         arm(0.055, 1.204, 0.86, 1.37, 0.022, 0.039);
       } else {
@@ -258,8 +264,9 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
         paint
       );
       patch(angles, unit, (a, t) => arch(a, 0.55, -0.34 * t), s > 0, black);
-      patch(angles, unit, (a, t) => arch(a, 0.519 + 0.031 * t, 0.007), s > 0, paint);
-      if (near) patch(angles, unit, (a, t) => arch(a, 0.55 + 0.02 * t, 0.008), s > 0, steel);
+      patch(angles, unit, (a, t) => arch(a, 0.517 + 0.033 * t, 0.008 + 0.015 * t), s > 0, e ? paint : navy);
+      if (near)
+        patch(angles, unit, (a, t) => arch(a, 0.55 + 0.026 * t, 0.023 - 0.021 * t), s > 0, e ? paint : navy);
     }
     panel(-5.53, 5.53, 1.08, window, paint);
     if (!e) {
@@ -358,7 +365,6 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
     }
     if (near) {
       for (const x of [-4.22, -1.63, 1.63, 4.22]) {
-        panel(x - 0.008, x + 0.008, 0.314, window, 0x586677, 0.012);
         panel(x - 0.071, x + 0.071, 0.706, 0.741, steel, 0.014);
       }
       for (const x of [-3.79, 3.773]) panel(x - 0.058, x + 0.058, 0.724, 0.77, amber, 0.015);
@@ -386,19 +392,31 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
     patch(zs, [1.388, 1.446], (z, y) => back(z, y, 0.009), false, red);
     tail(-0.022, 0.022, 1.49, 2.63, black);
     patch(zs, [1.49, 1.59], (z, y) => back(z, y, 0.009), false, black);
-    if (near) {
-      for (let j = 0; j < 5; j++) tail(-0.49, 0.49, 1.117 + j * 0.041, 1.138 + j * 0.041, 0x495362, 0.023);
-      tail(-0.24, 0.24, 0.858, 1.003, 0x16212e);
-    }
-  } else if (near) {
-    for (let j = 0; j < 6; j++) tail(-0.63, 0.63, 0.81 + j * 0.046, 0.833 + j * 0.046, 0x404957, 0.034);
+  }
+  if (near) {
+    const across = [-1.19, -0.8, -0.4, 0, 0.4, 0.8, 1.19];
+    patch(across, [2.58, 2.646], (z, y) => back(z, y, 0.012), false, black);
+    patch(across, [0.54, 0.61], (z, y) => back(z, y, 0.02), false, 0x141d29);
+    if (e) patch(across, [1.49, 1.55], (z, y) => back(z, y, 0.012), false, black);
   }
   for (const s of sides) {
     if (e) {
       patch([0.78, 0.98], [0.66, 1.29], (z, y) => back(s * z, y, 0.011), s < 0, black);
-      for (const y of [0.754, 0.945, 1.133])
-        patch([0.798, 0.962], [y, y + 0.119], (z, h) => back(s * z, h, 0.023), s < 0, 0xd52c20, 'rear');
+      for (const [y, c, part] of [
+        [0.72, steel, 'body'],
+        [0.91, 0xb01413, 'rear'],
+        [1.1, amber, 'body'],
+      ])
+        patch([0.798, 0.962], [y, y + 0.13], (z, h) => back(s * z, h, 0.023), s < 0, c, part);
     } else {
+      if (near)
+        patch(
+          [-0.118, 0.118],
+          [0.77, 0.88, 1.22, 1.366],
+          (z, y) => back(s * (0.74 + 0.43 * (y - 0.77) + z), y, 0.014),
+          s < 0,
+          0x828891
+        );
       for (const [z, y, c] of [
         [0.958, 1.222, amber],
         [0.889, 1.031, 0xc42719],

@@ -130,3 +130,69 @@ export function wheelSkin() {
   }
   return c;
 }
+
+// A reflector bowl with fluted silver facets, a central projector and
+// a narrow, warm filament. The emission mask leaves the bezel unlit.
+export function reflectorSkin() {
+  const lens = document.createElement('canvas'),
+    filament = document.createElement('canvas');
+  const paint = (canvas, emission) => {
+    canvas.width = canvas.height = 192;
+    const ctx = canvas.getContext('2d');
+    ctx.translate(96, 96);
+    function ring(radius, colour) {
+      ctx.fillStyle = colour;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (emission) {
+      const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 89);
+      for (const [at, tint] of [
+        [0, 'white'],
+        [0.31, '#fff8ec'],
+        [0.46, '#ada79e'],
+        [0.78, '#ffe9bd'],
+        [0.94, '#191717'],
+        [1, 'black'],
+      ])
+        glow.addColorStop(at, tint);
+      ring(138, glow);
+      return;
+    }
+    ring(138, '#11151b');
+    const chrome = ctx.createLinearGradient(0, -96, 0, 96);
+    for (const [at, c] of [
+      [0, '#fff'],
+      [0.16, '#a5b5c0'],
+      [0.39, '#424d58'],
+      [0.58, '#141820'],
+      [0.8, '#c9d8dc'],
+      [1, '#f3efe2'],
+    ])
+      chrome.addColorStop(at, c);
+    ring(94, chrome);
+    ring(87, '#171c21');
+    ring(81, chrome);
+    ctx.save();
+    for (let i = 0; i < 36; i++) {
+      ctx.rotate(Math.PI / 18);
+      ctx.fillStyle = i % 2 ? '#ffffff55' : '#00000047';
+      ctx.beginPath();
+      ctx.moveTo(0, 31);
+      ctx.lineTo(6, 80);
+      ctx.lineTo(-1, 80);
+      ctx.fill();
+    }
+    ctx.restore();
+    ring(45, '#1b2227');
+    ring(39, chrome);
+    ring(30, '#24303e');
+    ring(14, '#898373');
+    ctx.translate(-12, -16);
+    ring(10, '#ecf8ff');
+  };
+  paint(lens, false);
+  paint(filament, true);
+  return { lens, filament };
+}
