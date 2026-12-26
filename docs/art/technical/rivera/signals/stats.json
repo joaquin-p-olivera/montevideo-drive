@@ -1,0 +1,751 @@
+{
+  "browser": "156.0.8078.79",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "3-sun-red": {
+    "variant": 0,
+    "lod": 0,
+    "distance": 3,
+    "phase": "Red",
+    "shade": false,
+    "samples": [
+      [
+        202,
+        77,
+        64
+      ],
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        16,
+        19,
+        19
+      ]
+    ],
+    "draws": 4,
+    "triangles": 1978,
+    "materials": 4
+  },
+  "3-sun-yellow": {
+    "variant": 0,
+    "lod": 0,
+    "distance": 3,
+    "phase": "Yellow",
+    "shade": false,
+    "samples": [
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        201,
+        171,
+        51
+      ],
+      [
+        16,
+        19,
+        19
+      ]
+    ],
+    "draws": 4,
+    "triangles": 1978,
+    "materials": 4
+  },
+  "3-sun-green": {
+    "variant": 0,
+    "lod": 0,
+    "distance": 3,
+    "phase": "Green",
+    "shade": false,
+    "samples": [
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        0,
+        200,
+        77
+      ]
+    ],
+    "draws": 4,
+    "triangles": 1978,
+    "materials": 4
+  },
+  "3-shade-red": {
+    "variant": 0,
+    "lod": 0,
+    "distance": 3,
+    "phase": "Red",
+    "shade": true,
+    "samples": [
+      [
+        202,
+        77,
+        64
+      ],
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        16,
+        19,
+        19
+      ]
+    ],
+    "draws": 4,
+    "triangles": 1978,
+    "materials": 4
+  },
+  "3-shade-yellow": {
+    "variant": 0,
+    "lod": 0,
+    "distance": 3,
+    "phase": "Yellow",
+    "shade": true,
+    "samples": [
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        201,
+        171,
+        51
+      ],
+      [
+        16,
+        19,
+        19
+      ]
+    ],
+    "draws": 4,
+    "triangles": 1978,
+    "materials": 4
+  },
+  "3-shade-green": {
+    "variant": 0,
+    "lod": 0,
+    "distance": 3,
+    "phase": "Green",
+    "shade": true,
+    "samples": [
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        0,
+        200,
+        77
+      ]
+    ],
+    "draws": 4,
+    "triangles": 1978,
+    "materials": 4
+  },
+  "15-sun-red": {
+    "variant": 0,
+    "lod": 1,
+    "distance": 15,
+    "phase": "Red",
+    "shade": false,
+    "samples": [
+      [
+        202,
+        77,
+        64
+      ],
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        16,
+        20,
+        19
+      ]
+    ],
+    "draws": 4,
+    "triangles": 1130,
+    "materials": 4
+  },
+  "15-sun-yellow": {
+    "variant": 0,
+    "lod": 1,
+    "distance": 15,
+    "phase": "Yellow",
+    "shade": false,
+    "samples": [
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        201,
+        171,
+        51
+      ],
+      [
+        16,
+        20,
+        19
+      ]
+    ],
+    "draws": 4,
+    "triangles": 1130,
+    "materials": 4
+  },
+  "15-sun-green": {
+    "variant": 0,
+    "lod": 1,
+    "distance": 15,
+    "phase": "Green",
+    "shade": false,
+    "samples": [
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        0,
+        201,
+        77
+      ]
+    ],
+    "draws": 4,
+    "triangles": 1130,
+    "materials": 4
+  },
+  "15-shade-red": {
+    "variant": 0,
+    "lod": 1,
+    "distance": 15,
+    "phase": "Red",
+    "shade": true,
+    "samples": [
+      [
+        202,
+        77,
+        64
+      ],
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        16,
+        20,
+        19
+      ]
+    ],
+    "draws": 4,
+    "triangles": 1130,
+    "materials": 4
+  },
+  "15-shade-yellow": {
+    "variant": 0,
+    "lod": 1,
+    "distance": 15,
+    "phase": "Yellow",
+    "shade": true,
+    "samples": [
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        201,
+        171,
+        51
+      ],
+      [
+        16,
+        20,
+        19
+      ]
+    ],
+    "draws": 4,
+    "triangles": 1130,
+    "materials": 4
+  },
+  "15-shade-green": {
+    "variant": 0,
+    "lod": 1,
+    "distance": 15,
+    "phase": "Green",
+    "shade": true,
+    "samples": [
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        0,
+        201,
+        77
+      ]
+    ],
+    "draws": 4,
+    "triangles": 1130,
+    "materials": 4
+  },
+  "40-sun-red": {
+    "variant": 0,
+    "lod": 2,
+    "distance": 40,
+    "phase": "Red",
+    "shade": false,
+    "samples": [
+      [
+        202,
+        77,
+        64
+      ],
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        16,
+        20,
+        19
+      ]
+    ],
+    "draws": 4,
+    "triangles": 522,
+    "materials": 4
+  },
+  "40-sun-yellow": {
+    "variant": 0,
+    "lod": 2,
+    "distance": 40,
+    "phase": "Yellow",
+    "shade": false,
+    "samples": [
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        201,
+        171,
+        52
+      ],
+      [
+        16,
+        20,
+        19
+      ]
+    ],
+    "draws": 4,
+    "triangles": 522,
+    "materials": 4
+  },
+  "40-sun-green": {
+    "variant": 0,
+    "lod": 2,
+    "distance": 40,
+    "phase": "Green",
+    "shade": false,
+    "samples": [
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        0,
+        202,
+        77
+      ]
+    ],
+    "draws": 4,
+    "triangles": 522,
+    "materials": 4
+  },
+  "40-shade-red": {
+    "variant": 0,
+    "lod": 2,
+    "distance": 40,
+    "phase": "Red",
+    "shade": true,
+    "samples": [
+      [
+        202,
+        77,
+        64
+      ],
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        16,
+        20,
+        19
+      ]
+    ],
+    "draws": 4,
+    "triangles": 522,
+    "materials": 4
+  },
+  "40-shade-yellow": {
+    "variant": 0,
+    "lod": 2,
+    "distance": 40,
+    "phase": "Yellow",
+    "shade": true,
+    "samples": [
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        201,
+        171,
+        52
+      ],
+      [
+        16,
+        20,
+        19
+      ]
+    ],
+    "draws": 4,
+    "triangles": 522,
+    "materials": 4
+  },
+  "40-shade-green": {
+    "variant": 0,
+    "lod": 2,
+    "distance": 40,
+    "phase": "Green",
+    "shade": true,
+    "samples": [
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        16,
+        20,
+        19
+      ],
+      [
+        0,
+        202,
+        77
+      ]
+    ],
+    "draws": 4,
+    "triangles": 522,
+    "materials": 4
+  },
+  "finish-0-0": {
+    "variant": 0,
+    "lod": 0,
+    "distance": 3,
+    "phase": "Green",
+    "shade": false,
+    "angle": 35,
+    "detail": true,
+    "samples": [
+      [
+        14,
+        18,
+        17
+      ],
+      [
+        14,
+        18,
+        17
+      ],
+      [
+        0,
+        183,
+        70
+      ]
+    ],
+    "draws": 4,
+    "triangles": 1978,
+    "materials": 4
+  },
+  "finish-0-1": {
+    "variant": 0,
+    "lod": 1,
+    "distance": 3,
+    "phase": "Green",
+    "shade": false,
+    "angle": 35,
+    "detail": true,
+    "samples": [
+      [
+        14,
+        18,
+        17
+      ],
+      [
+        14,
+        18,
+        17
+      ],
+      [
+        0,
+        183,
+        70
+      ]
+    ],
+    "draws": 4,
+    "triangles": 1130,
+    "materials": 4
+  },
+  "finish-0-2": {
+    "variant": 0,
+    "lod": 2,
+    "distance": 3,
+    "phase": "Green",
+    "shade": false,
+    "angle": 35,
+    "detail": true,
+    "samples": [
+      [
+        14,
+        18,
+        17
+      ],
+      [
+        14,
+        18,
+        17
+      ],
+      [
+        0,
+        183,
+        70
+      ]
+    ],
+    "draws": 4,
+    "triangles": 522,
+    "materials": 4
+  },
+  "finish-1-0": {
+    "variant": 1,
+    "lod": 0,
+    "distance": 3,
+    "phase": "Green",
+    "shade": false,
+    "angle": 35,
+    "detail": true,
+    "samples": [
+      [
+        14,
+        18,
+        17
+      ],
+      [
+        14,
+        18,
+        17
+      ],
+      [
+        0,
+        183,
+        70
+      ]
+    ],
+    "draws": 4,
+    "triangles": 1978,
+    "materials": 4
+  },
+  "finish-1-1": {
+    "variant": 1,
+    "lod": 1,
+    "distance": 3,
+    "phase": "Green",
+    "shade": false,
+    "angle": 35,
+    "detail": true,
+    "samples": [
+      [
+        14,
+        18,
+        17
+      ],
+      [
+        14,
+        18,
+        17
+      ],
+      [
+        0,
+        183,
+        70
+      ]
+    ],
+    "draws": 4,
+    "triangles": 1130,
+    "materials": 4
+  },
+  "finish-1-2": {
+    "variant": 1,
+    "lod": 2,
+    "distance": 3,
+    "phase": "Green",
+    "shade": false,
+    "angle": 35,
+    "detail": true,
+    "samples": [
+      [
+        14,
+        18,
+        17
+      ],
+      [
+        14,
+        18,
+        17
+      ],
+      [
+        0,
+        183,
+        70
+      ]
+    ],
+    "draws": 4,
+    "triangles": 522,
+    "materials": 4
+  },
+  "finish-2-0": {
+    "variant": 2,
+    "lod": 0,
+    "distance": 3,
+    "phase": "Green",
+    "shade": false,
+    "angle": 35,
+    "detail": true,
+    "samples": [
+      [
+        14,
+        18,
+        17
+      ],
+      [
+        14,
+        18,
+        17
+      ],
+      [
+        0,
+        183,
+        70
+      ]
+    ],
+    "draws": 4,
+    "triangles": 1978,
+    "materials": 4
+  },
+  "finish-2-1": {
+    "variant": 2,
+    "lod": 1,
+    "distance": 3,
+    "phase": "Green",
+    "shade": false,
+    "angle": 35,
+    "detail": true,
+    "samples": [
+      [
+        14,
+        18,
+        17
+      ],
+      [
+        14,
+        18,
+        17
+      ],
+      [
+        0,
+        183,
+        70
+      ]
+    ],
+    "draws": 4,
+    "triangles": 1130,
+    "materials": 4
+  },
+  "finish-2-2": {
+    "variant": 2,
+    "lod": 2,
+    "distance": 3,
+    "phase": "Green",
+    "shade": false,
+    "angle": 35,
+    "detail": true,
+    "samples": [
+      [
+        14,
+        18,
+        17
+      ],
+      [
+        14,
+        18,
+        17
+      ],
+      [
+        0,
+        183,
+        70
+      ]
+    ],
+    "draws": 4,
+    "triangles": 522,
+    "materials": 4
+  }
+}
