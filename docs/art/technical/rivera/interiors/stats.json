@@ -1,0 +1,70 @@
+{
+  "browser": "156.0.8078.79",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "lod0": {
+    "sites": [
+      -8.1,
+      -2.7,
+      2.7,
+      8.1
+    ],
+    "triangles": 19776,
+    "kitTriangles": 10616,
+    "draws": 7,
+    "kitDraws": 4,
+    "measuredKit": 4,
+    "materials": 4,
+    "counts": {
+      "sidewalks/plain": 6,
+      "front/coffee": 4,
+      "market": 1,
+      "pharmacy": 1,
+      "bakery": 1,
+      "cafe": 1
+    }
+  },
+  "lod1": {
+    "sites": [
+      -8.1,
+      -2.7,
+      2.7,
+      8.1
+    ],
+    "triangles": 8028,
+    "kitTriangles": 4812,
+    "draws": 7,
+    "kitDraws": 4,
+    "measuredKit": 4,
+    "materials": 4,
+    "counts": {
+      "sidewalks/plain": 6,
+      "front/coffee": 4,
+      "market": 1,
+      "pharmacy": 1,
+      "bakery": 1,
+      "cafe": 1
+    }
+  },
+  "lod2": {
+    "sites": [
+      -8.1,
+      -2.7,
+      2.7,
+      8.1
+    ],
+    "triangles": 3958,
+    "kitTriangles": 2078,
+    "draws": 7,
+    "kitDraws": 4,
+    "measuredKit": 4,
+    "materials": 4,
+    "counts": {
+      "sidewalks/plain": 6,
+      "front/coffee": 4,
+      "market": 1,
+      "pharmacy": 1,
+      "bakery": 1,
+      "cafe": 1
+    }
+  }
+}
