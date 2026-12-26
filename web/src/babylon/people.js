@@ -1,3 +1,4 @@
+import { socialRig } from './social.js';
 // Tailor emits a translation-only bind hierarchy in simulation coordinates.
 // Keep the static vehicle loader strict and build the bind matrices once here.
 import {
@@ -241,7 +242,7 @@ export function nearWalkers(scene, wardrobe) {
     if (wardrobe[name].animate) {
       const { mesh, animate } = wardrobe[name];
       mesh.setEnabled(false);
-      return { mesh, animate, id: -1 };
+      return { mesh, animate, social: socialRig(wardrobe[name], name), id: -1 };
     }
     const mesh = skinMesh(scene, wardrobe[name], 'Buceo ' + name);
     mesh.setEnabled(false);
@@ -249,6 +250,7 @@ export function nearWalkers(scene, wardrobe) {
   });
   const q = Quaternion.Identity();
   const hips = new Vector3();
+  let encounter;
   function pose(slot, people, target, time) {
     const { i, id } = target;
     const { mesh } = slot;
@@ -331,6 +333,30 @@ export function nearWalkers(scene, wardrobe) {
       replaced.add(target.i);
     }
     for (const slot of slots) slot.mesh.setEnabled(slot.id >= 0);
+    const [a, b] = slots;
+    const first = people.people[a.id],
+      second = people.people[b.id];
+    if (
+      first?.social &&
+      second?.social === first.social &&
+      first.pair === -second.pair &&
+      a.social &&
+      b.social
+    ) {
+      // Let a live traffic reaction take precedence over a social pose.
+      const elapsed = first.social - first.pause;
+      for (const [slot, person] of [
+        [a, first],
+        [b, second],
+      ]) {
+        const response = people.reactions?.get(person);
+        if (!response?.priority && !response?.startle && Math.abs(response?.turn ?? 0) < 0.03)
+          slot.social.listen(elapsed);
+      }
+      encounter ??= a.social.create(scene);
+      if (first.pair > 0) encounter.pose(a.social, b.social, first);
+      else encounter.pose(b.social, a.social, second);
+    } else encounter?.hide();
     return selected.length;
   };
 }
