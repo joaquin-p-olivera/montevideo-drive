@@ -115,3 +115,53 @@ class RecoveryPhotos(unittest.TestCase):
             atomic(folder/"A.json", {})
             with self.assertRaisesRegex(ValueError, "Damaged"):
                 inventory(folder, {"A"})
+
+
+class RiveraRecovery(unittest.TestCase):
+    def test_pilot_review_bundle(self):
+        from regional_campaign import seal
+        from regional_rivera import ROOT
+        from regional_seams import primitives
+        from regional_world import glb_json, read
+
+        reference = ROOT/"pipeline/reference"
+        pilot = read(reference/"rivera/rivera.json")
+        folder = reference/"recovery"
+        report = read(folder/"recovery.json")
+        photos = read(folder/"photos.json")
+        for record in (report, photos):
+            self.assertEqual(record, seal({k: v for k, v in record.items() if k != "revision"}))
+            self.assertEqual(record["worldRevision"], pilot["worldRevision"])
+        self.assertEqual(report["certificate"], pilot["certificate"])
+        self.assertEqual(report["localInputs"]["city.b64.txt"], pilot["localMesh"])
+        self.assertTrue(report["reviewOnly"])
+        for name, expected in report["files"].items():
+            self.assertEqual(digest((folder/name).read_bytes()), expected)
+        summary = report["totals"]
+        self.assertEqual((summary["estimated"], summary["flagged"], summary["propPreviews"]), (3, 289, 6))
+        self.assertEqual((summary["measured"], summary["missing"], photos["analyzed"]), (2, 50, 46))
+        baseline = {s["id"]: s["appearance"]["missingPhotos"] for s in pilot["sectors"]}
+        self.assertEqual({s["id"] for s in photos["sectors"]}, {"x1_y-7", "x1_y-8"})
+        for s in photos["sectors"]:
+            ids = s["pending"]+[w["wallId"] for w in s["recovered"]]
+            self.assertEqual(len(ids), len(set(ids)))
+            self.assertEqual(len(ids), baseline[s["id"]])
+        for sector in report["sectors"]:
+            if sector["supplement"]:
+                meshes = primitives((folder/sector["supplement"]).read_bytes())
+                self.assertEqual(meshes.keys(), {b["id"] for b in sector["rejected"]})
+                for b in sector["rejected"]:
+                    validate_solid(*meshes[b["id"]], b["areaM2"])
+            props = glb_json((folder/sector["replaceProps"]).read_bytes())
+            names = {n["name"] for n in props["nodes"]}
+            missing = {r["id"] for r in sector["flagged"] if r.get("preview", {}).get("visible") is False}
+            self.assertEqual(len(names), sector["instances"]-len(missing))
+            self.assertFalse(names & missing)
+        matches = report["matches"]
+        proposals = [m["proposedId"] for m in matches if m["proposedId"]]
+        self.assertEqual(len(set(proposals)), len(proposals))
+        self.assertEqual(len(proposals), 271)
+        self.assertFalse(any(m["automaticSuppression"] for m in matches))
+        storefront = next(m for m in matches if m["localId"] == 879)
+        for key in ("candidates", "proposedId", "projectedRoofM2"):
+            self.assertEqual(storefront[key], pilot["storefront"][key])
