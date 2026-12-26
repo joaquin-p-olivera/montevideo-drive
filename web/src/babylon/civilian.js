@@ -2,6 +2,9 @@
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import { LoadAssetContainerAsync, Mesh, Quaternion, Vector3 } from '@babylonjs/core';
 
+import { gaitDistance } from '../walk-cycle.mjs';
+import running from './running.json' with { type: 'json' };
+
 export const strideMetres = 1.21404;
 const cycle = (n) => n - Math.floor(n);
 
@@ -90,9 +93,30 @@ export async function loadCivilian(scene, key = 'commuter', source) {
     const q = joints.get('Bip01 ' + name)?.rotationQuaternion;
     if (q && amount) q.multiplyInPlace(Quaternion.RotationAxis(axis, amount));
   };
+  const sprint = Object.entries(running.tracks).filter(([name]) => joints.has(name));
+  const rotation = new Quaternion(),
+    position = new Vector3();
+  function run(walker) {
+    const phase = cycle(walker.travel / (anchor.scaling.y * running.stride));
+    for (const [name, keys] of sprint) {
+      const node = joints.get(name),
+        f = phase * (keys.length - 1),
+        i = Math.floor(f);
+      const a = keys[i],
+        b = keys[i + 1],
+        q = node.rotationQuaternion;
+      Quaternion.SlerpToRef(Quaternion.FromArray(a), Quaternion.FromArray(b), f - i, rotation);
+      Quaternion.SlerpToRef(q, rotation, walker.run, q);
+      if (name === 'Bip01 Pelvis') {
+        Vector3.LerpToRef(Vector3.FromArray(a, 4), Vector3.FromArray(b, 4), f - i, position);
+        Vector3.LerpToRef(node.position, position, walker.run, node.position);
+      }
+    }
+  }
   let previousWalker;
   function animate(time, idle, changed, walker, reaction) {
-    walk(time, idle, changed || (walker && walker !== previousWalker), walker?.travel);
+    walk(time, idle, changed || (walker && walker !== previousWalker), walker && gaitDistance(walker));
+    if (walker?.run) run(walker);
     previousWalker = walker;
     if (!reaction) return;
     const { turn, lean, startle } = reaction;

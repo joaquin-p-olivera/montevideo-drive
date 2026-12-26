@@ -1,3 +1,4 @@
+import { evade } from './pedestrian-evasion.mjs';
 import { walkSegment, outsideWindow } from './walk-distance.mjs';
 import { seedSidewalk, sidewalkStep } from './sidewalk-behavior.mjs';
 import { walkPhase } from './walk-cycle.mjs';
@@ -87,9 +88,11 @@ function sample(path, s, i) {
   };
 }
 
-function advanceWalker(p, dt, t, traffic, index, companion) {
+function advanceWalker(p, dt, t, traffic, index, companion, people, horn) {
   const path = p.path,
     len = path.lengths.at(-1);
+  const q = traffic && sample(path, p.s, walkSegment(p));
+  if (dt > 0 && q && evade(p, dt, q, traffic, index, companion, people, horn)) return true;
   if (p.pause > 0) {
     p.pause -= dt;
     return false;
@@ -114,7 +117,6 @@ function advanceWalker(p, dt, t, traffic, index, companion) {
     }
   }
   if (traffic) {
-    const q = sample(path, p.s, walkSegment(p));
     const c = Math.cos(q.h),
       s = Math.sin(q.h);
     if (vehicleAhead(traffic, q.x - s * p.side, q.y + c * p.side, step * c, step * s, sidewalkSeconds, index))
@@ -173,6 +175,9 @@ export class Pedestrians {
         scale: 0.9 + rnd() * 0.2,
         phase: rnd() * 6.28,
         travel: 0,
+        reverseTravel: 0,
+        run: 0,
+        escape: null,
         segment: 1,
         pause: 0,
       });
@@ -291,9 +296,12 @@ export class Pedestrians {
       this.people.length >= 32 && this.traffic?.cars.length >= 24
         ? this._sidewalk.rebuild(this.traffic.cars)
         : null;
+    const horn = dt > 0 && this.traffic?.pedestrianHorn;
+    if (horn) this.traffic.pedestrianHorn = false;
     let moving;
     this.people.forEach((p, id) => {
-      const before = p.s;
+      const before = p.s,
+        direction = p.dir;
       if (p.pair < 0 && this.people[id - 1]?.pair === -p.pair) {
         // Share the leader's decision even when it was culled from the view.
         const leader = this.people[id - 1];
@@ -302,11 +310,16 @@ export class Pedestrians {
         p.pause = leader.pause;
         p.restAt = leader.restAt;
         p.speed = leader.speed;
+        p.escape = leader.escape;
       } else {
         const companion = p.pair > 0 && this.people[id + 1]?.pair === -p.pair ? this.people[id + 1] : null;
-        moving = advanceWalker(p, dt, t, this.traffic, index, companion);
+        moving = advanceWalker(p, dt, t, this.traffic, index, companion, this.people, horn);
       }
-      p.travel += Math.abs(p.s - before);
+      const ds = (p.s - before) * direction;
+      if (ds < 0) p.reverseTravel -= ds;
+      p.travel += Math.abs(ds);
+      const run = p.escape?.speed > 2 ? 1 : 0;
+      if (run || p.run) p.run += Geo.scalar.clamp(run - p.run, -dt * 6, dt * 6);
       const segment = walkSegment(p);
       if (padding !== null && outsideWindow(p, segment, cam, padding)) return;
       const q = sample(p.path, p.s, segment);

@@ -7,12 +7,16 @@ const smooth = (x) => {
   return t * t * (3 - 2 * t);
 };
 export function honk(traffic) {
-  if (traffic.player?.mesh.visible && !traffic.player.parked) horns.add(traffic);
+  if (traffic.player?.mesh.visible && !traffic.player.parked) {
+    horns.add(traffic);
+    traffic.pedestrianHorn = true;
+  }
 }
 export function reactionFrame(traffic) {
   return active.get(traffic)?.frame ?? [];
 }
 export function resetReactions(traffic) {
+  traffic.pedestrianHorn = false;
   horns.delete(traffic);
   active.delete(traffic);
 }
