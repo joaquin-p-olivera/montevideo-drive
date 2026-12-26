@@ -126,6 +126,8 @@ def atlas(output):
 
 class Bay(old.Room):
     rects: ClassVar = RECTS
+    window_posts = (-0.54, 1.8)
+    pull_finish = "steel"
 
     def __init__(self, shop, lod, drop=None):
         Kit.__init__(self)
@@ -186,7 +188,7 @@ class Bay(old.Room):
         self.card("glass", door, 0.25, -0.636, 1.06, 1.97)
         self.card("glass", door, 2.32, -0.636, 1.06, 0.34)
         box("light", door, 2.63, -0.27, 0.72, 0.034, 0.09)
-        box("steel", -2.21, 1.13, -0.50, 0.036, 0.67, 0.045)
+        box(self.pull_finish, -2.21, 1.13, -0.50, 0.036, 0.67, 0.045)
         if self.lod < 2:
             for y in (0.84, 1.42):
                 box("iron", -2.21, y, -0.564, 0.032, 0.03, 0.14)
@@ -213,7 +215,7 @@ class Bay(old.Room):
         for y in (0.535, 2.70):
             box(trim, 0.63, y, -0.125, 3.58, 0.09, 0.18)
         if self.lod < 2:
-            for x in (-0.54, 1.8):
+            for x in self.window_posts:
                 box("iron", x, 1.62, -0.137, 0.027, 2.08, 0.071)
             for x in np.arange(-0.7, 2.4, 0.53):
                 self.card("steel", x, 0.03, -0.018, 0.006, 0.397)

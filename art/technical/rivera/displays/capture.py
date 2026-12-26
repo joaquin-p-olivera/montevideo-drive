@@ -25,8 +25,10 @@ def poses(lod):
     yield f"front-{d}", [0, 0, d, 0, 1.46, 1.71, (1.16, 0.99, 0.55)[lod]]
 
 
-def render(folder, modules):
-    models = [f"displays/{shop}-{lod}.glb" for shop in SHOPS for lod in range(3)]
+def render(
+    folder, modules, *, family="displays", shops=SHOPS, docs=DOCS, cameras=poses
+):
+    models = [f"{family}/{shop}-{lod}.glb" for shop in shops for lod in range(3)]
     stats = subset(ROOT.parent, folder, models)
     codec = modules / "@babylonjs/ktx2decoder"
     decoder = bundle(codec / "index.js", "--global-name=KTX2DECODER")
@@ -40,7 +42,7 @@ def render(folder, modules):
             return route.fulfill(
                 content_type="text/html",
                 body='<body style="margin:0"><canvas width="1600" height="900"></canvas><script>window.displayShops='
-                + json.dumps(list(SHOPS))
+                + json.dumps(list(shops))
                 + '</script><script src="app.js"></script>',
             )
         if path in ("app.js", "codec/decoder.js"):
@@ -59,12 +61,12 @@ def render(folder, modules):
             base = (
                 ROOT.parent / "sidewalks"
                 if path.startswith("sidewalks/")
-                else folder / "displays"
+                else folder / family
             )
             return route.fulfill(path=base / Path(path).name)
         route.abort()
 
-    DOCS.mkdir(parents=True, exist_ok=True)
+    docs.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
             executable_path="/usr/bin/chromium",
@@ -76,19 +78,18 @@ def render(folder, modules):
         stats.update(browser=browser.version, renderer=page.evaluate("renderer"))
         for lod in range(3):
             result = page.evaluate("prepare", lod)
-            assert result["kitDraws"] == result["measuredKit"] == 10, result
+            assert result["kitDraws"] == result["measuredKit"] == 2 * len(shops), result
             formats = page.evaluate("formats()")
             assert {t[0].split("/")[-1] for t in formats if t[2]} == {
-                "paint.ktx2",
-                "surface.ktx2",
+                Path(k).name for k in stats["ktx2"]
             }, formats
             result["formats"] = formats
             stats[f"lod{lod}"] = result
-            for name, args in poses(lod):
+            for name, args in cameras(lod):
                 data = page.evaluate("args=>shoot(...args)", args)
-                (DOCS / f"{name}.jpg").write_bytes(base64.b64decode(data.split(",")[1]))
+                (docs / f"{name}.jpg").write_bytes(base64.b64decode(data.split(",")[1]))
         browser.close()
-    (DOCS / "stats.json").write_text(json.dumps(stats, indent=2) + "\n")
+    (docs / "stats.json").write_text(json.dumps(stats, indent=2) + "\n")
 
 
 if __name__ == "__main__":

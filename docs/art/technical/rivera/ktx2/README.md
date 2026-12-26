@@ -2,7 +2,7 @@
 
 [F0-92](https://github.com/joaquin-p-olivera/montevideo-drive/issues/460) · [Paquete y herramientas](../../../../../art/technical/rivera/ktx2/) · [Resultados por mapa](metrics.json) · [Archivos y formatos en Babylon](scenes.json)
 
-Con [F0-99](../displays/README.md), el catálogo completo tiene **375 GLB y 53 mapas**, 32 seleccionados para KTX2. El paquete mixto suma 13,62 MB de texturas únicas frente a 22,57 MB de originales. El exportador incorpora KHR_texture_basisu opcional en 333 GLB. Las medidas siguientes corresponden al ensayo inicial.
+Con [F0-99](../displays/README.md), el catálogo completo tiene **378 GLB y 56 mapas**, 35 seleccionados para KTX2. El paquete mixto suma 15,09 MB de texturas únicas frente a 28,33 MB de originales. El exportador incorpora KHR_texture_basisu opcional en 336 GLB. Las medidas siguientes corresponden al ensayo inicial.
 
 ## Referencia original de F0-92
 
