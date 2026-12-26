@@ -20,7 +20,7 @@ export function route(seconds, speed, waiting) {
   };
 }
 
-export function bindPose(groups, full) {
+export function bindPose(groups, full, profile = {}) {
   const tracks = new Map();
   for (const group of groups) {
     group.stop();
@@ -37,8 +37,8 @@ export function bindPose(groups, full) {
   }
   return (person) => {
     const { seconds, blend, travel } = person;
-    const step = cycle(walkPhase(person, stride) / (2 * Math.PI));
-    const look = cycle((seconds * 30) / 139);
+    const step = cycle(walkPhase(person, person.stride ?? profile.stride ?? stride) / (2 * Math.PI));
+    const look = cycle((seconds * 30) / (profile.waitFrames ?? 139));
     const legacy = pedestrianClip(travel, person.scale, blend === 0 ? seconds : null, true);
     for (const track of tracks.values()) {
       const dst = track.target[track.property];
@@ -57,16 +57,20 @@ export function bindPose(groups, full) {
       // Blink and scan on a wall clock. Only the eye channels of the pivots
       // are used; playing their pelvis would also rotate the route heading.
       let moving = evaluate(track, 'walk', step);
+      if (profile.swing && / UpperArm$/.test(track.target.name) && track.property === 'rotationQuaternion') {
+        moving = Quaternion.Slerp(evaluate(track, 'wait', 0), moving, profile.swing(person.speed));
+      }
       if (track.target.name.includes('EyeBlink')) moving = waiting;
-      if (/^Bip01 [RL]Eye$/.test(track.target.name)) {
+      if (!profile.nativeEyes && /^Bip01 [RL]Eye$/.test(track.target.name)) {
         const frame = look * 139;
         moving =
           frame < 65
             ? evaluate(track, 'right', frame / 65)
             : evaluate(track, 'left', Math.max(0, frame - 69) / 70);
       }
-      if (track.property === 'rotationQuaternion') Quaternion.SlerpToRef(waiting, moving, blend, dst);
-      else Vector3.LerpToRef(waiting, moving, blend, dst);
+      const mix = profile.transition?.(track.target.name, blend) ?? blend;
+      if (track.property === 'rotationQuaternion') Quaternion.SlerpToRef(waiting, moving, mix, dst);
+      else Vector3.LerpToRef(waiting, moving, mix, dst);
     }
   };
 }
@@ -88,18 +92,22 @@ export function support(mesh) {
         y = positions[3 * i + 1],
         z = positions[3 * i + 2];
       let height = 0,
-        forward = 0;
+        forward = 0,
+        lateral = 0;
       for (let k = 4 * i; k < 4 * i + 4; k++) {
         if (!weights[k]) continue;
         const o = 16 * joints[k];
-        if (samples)
+        if (samples) {
+          lateral -=
+            weights[k] * (matrices[o] * x + matrices[o + 4] * y + matrices[o + 8] * z + matrices[o + 12]);
           forward +=
             weights[k] *
             (matrices[o + 2] * x + matrices[o + 6] * y + matrices[o + 10] * z + matrices[o + 14]);
+        }
         height +=
           weights[k] * (matrices[o + 1] * x + matrices[o + 5] * y + matrices[o + 9] * z + matrices[o + 13]);
       }
-      if (samples) samples.push([forward, height]);
+      if (samples) samples.push([forward, height, lateral]);
       min = Math.min(min, height);
     }
     return min;
@@ -108,10 +116,10 @@ export function support(mesh) {
 
 // The native in-place clip removes linear travel, but the pelvis still
 // accelerates within the stride. Integrate sole velocities in local space.
-export function contactDelta(previous, current) {
+export function contactDelta(previous, current, axis = 0) {
   const delta = [];
   for (let i = 0; i < current.length; i++) {
-    if (Math.max(current[i][1], previous[i][1]) < 0.004) delta.push(current[i][0] - previous[i][0]);
+    if (Math.max(current[i][1], previous[i][1]) < 0.004) delta.push(current[i][axis] - previous[i][axis]);
   }
   if (!delta.length) return 0;
   delta.sort((a, b) => a - b);
