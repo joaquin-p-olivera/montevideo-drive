@@ -1,5 +1,7 @@
 # Rivera · Accesos residenciales
 
+> [Revisión de materiales F0-89](../finishes/README.md) · Para los GLB actuales incluir también `normal.png`. Las capturas y los pesos de esta ficha corresponden a la entrega original.
+
 [F0-62 · #389](https://github.com/joaquin-p-olivera/montevideo-drive/issues/389) · [Fuentes y GLB](../../../../../art/technical/rivera/entrances/) · [Mediciones del visor](stats.json)
 
 ![Acceso con reja entre dos comercios](street-mixed-0-3--35.jpg)

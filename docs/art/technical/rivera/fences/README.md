@@ -1,5 +1,7 @@
 # Rivera · Cerramientos residenciales
 
+> [Revisión de materiales F0-89](../finishes/README.md) · Para los GLB actuales incluir también `normal.png`. Las capturas y los pesos de esta ficha corresponden a la entrega original.
+
 [F0-78 · #430](https://github.com/joaquin-p-olivera/montevideo-drive/issues/430) · [GLB y fuentes](../../../../../art/technical/rivera/fences/) · [Recorrido desde la calzada](approach.mp4) · [Mediciones](stats.json)
 
 ![Acceso de madera, portillo y reja sobre ladrillo](front-3.jpg)

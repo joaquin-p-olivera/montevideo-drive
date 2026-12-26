@@ -23,7 +23,7 @@ class PortalTest(unittest.TestCase):
             ):
                 entrances.main()
             self.assertEqual(len(list(target.glob("*.glb"))), 9)
-            self.assertEqual(len(list(target.glob("*.png"))), 2)
+            self.assertEqual(len(list(target.glob("*.png"))), 3)
             for path in target.iterdir():
                 self.assertEqual(
                     path.read_bytes(), (source / path.name).read_bytes(), path.name
