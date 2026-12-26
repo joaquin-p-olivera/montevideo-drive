@@ -336,7 +336,14 @@ test('Rivera service replaces two seeds, leaves the stop and follows density res
   for (const c of [diesel, electric]) {
     const group = scene.getTransformNodeByName('CUTCSA ' + c.model + ' close');
     for (let door = 1; door <= (c.model === 'diesel' ? 2 : 3); door++) {
-      assert.equal(group.getChildMeshes().filter((m) => m.name === group.name + ' door ' + door).length, 2);
+      const pair = group.getChildMeshes().filter((m) => m.name === group.name + ' door ' + door);
+      assert.equal(pair.length, 2);
+      // Mirrored hinges must not invert one pane's lighting.
+      for (const surfaces of [pair, pair.map((m) => m.getChildMeshes()[0])]) {
+        const normals = surfaces.map((m) => m.getVerticesData('normal')[2]);
+        assert.equal(normals[0], normals[1]);
+        assert.ok(Math.abs(normals[0]) > 0.99);
+      }
     }
     assert.ok(actors.vehicles.includes(c.body));
     assert.equal(c.body.half, 5.98);

@@ -352,23 +352,32 @@ export function busModel(near, variant) {
       }
     }
   }
-  box(0, 0.69, 0, 11.54, 0.72, 1.81, seal);
+  if (!variant || !near) box(0, 0.69, 0, 11.54, 0.72, 1.81, seal);
   if (near && variant) {
     // Seats stand clear of the centre aisle and the three door wells.
     const rail = 0xe8ae30,
       seat = electric ? 0x265179 : 0x284675;
-    box(0, 0.68, -0.236, 11.25, 0.12, 1.958, 0x3b4143);
+    // Keep the full swept volume clear. The diesel aisle rises behind the
+    // landing. The electric has a continuous low floor between wheel tubs.
+    const floor = electric ? 0.293 : 0.728;
+    box(0, 0.253, 0, 11.25, 0.08, 2.43, 0x333a41);
+    if (!electric) box(0, 0.51, -0.49, 11.25, 0.436, 1.45, 0x3b4143);
+    for (const axle of [-3, 3])
+      for (const s of [-1, 1]) box(axle, 0.671, 0.886 * s, 1.12, 0.754, 0.555, 0x272f36);
     box(0, 2.68, 0, 11.24, 0.09, 2.24, 0xbdbab0);
     for (const side of [-1, 1]) {
       box(0, 2.38, 0.57 * side, 10.25, 0.036, 0.036, rail);
       for (const x of [-4.21, -2.33, -0.68, 0.69, 2.36, 4.17]) {
-        box(x, 1.56, 0.57 * side, 0.038, 1.69, 0.038, rail);
+        if (side > 0 && x === -4.21) continue;
+        box(x, (floor + 2.39) / 2, 0.57 * side, 0.038, 2.39 - floor, 0.038, rail);
       }
       for (let i = -5; i <= 5; i++) {
         const x = i * 0.84;
         if (side > 0 && ((electric && i === 0) || Math.abs(i) === 5)) continue;
         const z = 0.89 * side,
-          base = Math.abs(x) > 2.4 ? 1.29 : 1.11;
+          base = Math.abs(x) > 2.4 ? 1.29 : floor + 0.46;
+        patch([-0.16, 0.16], [floor, base], (u, y) => [x + u, y, z], true, 0x232b31);
+        patch([-0.12, 0.12], [floor, base], (u, y) => [x, y, z + u], true, 0x232b31);
         box(x, base, z, 0.44, 0.11, 0.55, seat);
         box(x - 0.21, base + 0.275, z, 0.094, 0.59, 0.54, seat);
         patch([-0.17, 0.17], [0.56, 0.612], (u, v) => [x - 0.154, base + v, z + u], true, rail);
@@ -412,7 +421,7 @@ export function busModel(near, variant) {
     // identical to the rolling cars so the same distance rule applies.
     sections.wheel = [];
     const point = (angle, radius, z) => [radius * Math.cos(angle), radius * Math.sin(angle), z - track];
-    const angles = steps(near ? (variant ? 18 : 32) : 12, 0, Math.PI * 2);
+    const angles = steps(near ? (variant ? 21 : 32) : 12, 0, Math.PI * 2);
     // Lathed radial sections. +Z outside, recessed wheel centre.
     const profile = near
       ? [
@@ -446,11 +455,11 @@ export function busModel(near, variant) {
     }
     const [r, z] = profile.at(-1);
     disc(0, 0, z, r, alloy, near ? 24 : 12);
-    if (near) {
+    if (near && !variant) {
       for (let i = 0; i < 10; i++) {
         const a = (i * Math.PI) / 5;
         const hole = point(a, 0.219, 1.221);
-        disc(hole[0], hole[1], 1.221, 0.028, trim, variant ? 6 : 8);
+        disc(hole[0], hole[1], 1.221, 0.028, trim, 8);
         const bolt = point(a + 0.29, 0.143, 1.246);
         disc(bolt[0], bolt[1], 1.246, 0.014, 0x43484b, 6);
       }

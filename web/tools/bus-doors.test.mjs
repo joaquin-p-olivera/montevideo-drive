@@ -109,3 +109,32 @@ test('Reversing while travelling brakes the actuator before changing direction',
   stepDoors(bus, 0.15);
   assert.ok(centre.travel < initial && centre.velocity < 0);
 });
+
+test('The seals retract before rotation and seat only after the panels align', () => {
+  for (const model of ['electric', 'diesel']) {
+    const bus = vehicle(model);
+    bus.doors.manual = true;
+    const leaf = bus.doors.leaves[0];
+    const pose = () => doorPose(model, 0, 1, leaf.travel);
+    const closed = pose();
+    for (const open of [true, false]) {
+      leaf.open = open;
+      let previous = pose(),
+        peak = 0,
+        sliding = false;
+      for (let i = 0; i < 180; i++) {
+        stepDoors(bus, 1 / 120);
+        const p = pose();
+        const delta = Math.abs(p.yaw - previous.yaw);
+        peak = Math.max(peak, delta);
+        if (!p.yaw && p.z < closed.z - 0.02) sliding = true;
+        if (p.yaw > 0) assert.ok(p.z <= closed.z - 0.04);
+        if (p.yaw < 0.008 || p.yaw > 1.529) assert.ok(delta < 0.008);
+        previous = p;
+      }
+      assert.ok(sliding && peak > 0.012 && peak < 0.024);
+      assert.equal(leaf.travel, Number(open));
+    }
+    assert.deepEqual(pose(), closed);
+  }
+});

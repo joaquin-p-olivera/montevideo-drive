@@ -31,15 +31,15 @@ export function stepDoors(bus, dt) {
   const count = Math.ceil(dt * 120);
   for (const [index, leaf] of leaves.entries()) {
     if (!manual) leaf.open = bus.v === 0 && bus.wait < 5.75 - index * 0.12 && bus.wait > 1.45 + index * 0.09;
-    const speed = bus.model === 'electric' ? 1.1 : 1.15;
-    const acceleration = 9;
+    const speed = bus.model === 'electric' ? 1.04 : 1.09;
+    const acceleration = 6.6;
     for (let i = 0; i < count; i++) {
       const h = dt / count;
       const remaining = Number(leaf.open) - leaf.travel;
       const target =
         Math.sign(remaining) *
         Math.min(leaf.open ? speed : speed * 0.92, Math.sqrt(2 * acceleration * Math.abs(remaining)));
-      const rate = leaf.velocity * remaining < 0 ? 22 : acceleration;
+      const rate = leaf.velocity * remaining < 0 ? 28 : acceleration;
       leaf.velocity += Math.max(-rate * h, Math.min(rate * h, target - leaf.velocity));
       leaf.travel += leaf.velocity * h;
       if (leaf.travel <= 0 || leaf.travel >= 1) {
@@ -56,13 +56,21 @@ const ease = (x) => {
 };
 export function doorPose(model, index, side, travel) {
   const [a, b] = entrances[model][index];
-  // A short crank pulls the outer stile inboard before the free edge
-  // sweeps towards the aisle. A little overlap keeps the seals seated.
-  const swing = Math.max(0, (travel - 0.055) / 0.945);
-  const angle = 1.51 * (0.58 * swing + 0.42 * ease(swing));
+  // Seal release, guided rotation, then cushioning near the open stop.
+  // The cosine offset keeps the meeting edges apart throughout the arc.
+  const electric = model === 'electric';
+  const release = electric ? 0.105 : 0.083;
+  const swing = Math.max(0, (travel - release) / (1 - release));
+  const ramp = 0.19;
+  const transition = (t) => (t * t) / (2 * ramp);
+  const sweep =
+    swing < ramp ? transition(swing) : swing > 1 - ramp ? 1 - ramp - transition(1 - swing) : swing - ramp / 2;
+  const angle = (1.537 * sweep) / (1 - ramp);
+  const inset = (electric ? 0.049 : 0.043) * ease(travel / release);
+  const arm = electric ? 0.066 : 0.056;
   return {
-    x: (side === 1 ? a : b) + side * 0.057 * (1 - Math.cos(angle)),
-    z: 1.244 - 0.04 * ease(travel / 0.23) - 0.021 * Math.sin(2 * angle),
+    x: (side === 1 ? a : b) + side * arm * (1 - Math.cos(angle)),
+    z: 1.244 - inset - arm * 0.68 * Math.sin(2 * angle),
     yaw: side * angle,
   };
 }

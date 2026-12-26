@@ -10,13 +10,13 @@ const black = 0x10151d,
 const lerp = Geo.scalar.lerp;
 export function nose(electric, z, y, d = 0) {
   const rake = Math.max(0, y - 1.08) * (electric ? 0.074 : 0.062);
-  const bow = (electric ? 0.145 : 0.12) * z * z;
+  const bow = (electric ? 0.15 : 0.142) * z * z;
   return [
     5.926 -
       rake -
       bow -
       0.09 * Math.max(0, (0.48 - y) / 0.19) -
-      0.075 * Math.max(0, (y - 2.93) / 0.31) ** 2 +
+      0.091 * Math.max(0, (y - 2.93) / 0.31) ** 2 +
       d,
     y,
     z,
@@ -45,9 +45,24 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
     );
   row(0.29, 0.348, 0x10192b);
   row(0.348, 0.48, navy);
-  row(0.48, 0.573, navy, 0.012);
+  row(0.48, 0.573, navy, 0.015);
   strip(() => 0.573, shoulder, e ? 0x111e3a : navy, 0.006);
   strip(shoulder, sill, paint);
+  if (near) {
+    // Recessed cooling slot, bumper reveal and rolled insert below the grille.
+    const slot = (z) => 0.518 + 0.069 * z * z;
+    strip(slot, (z) => slot(z) + 0.023, 0x090f1b, 0.021, 'body', steps(10, -0.796, 0.796));
+    strip((z) => slot(z) - 0.008, slot, 0x394b65, 0.022, 'body', steps(10, -0.796, 0.796));
+    for (const side of sides) {
+      patch(
+        [0.38, 0.46, 0.55, 0.7, 0.88, 1],
+        [0, 0.009],
+        (y, t) => face(side * (0.53 + 0.053 * y + t), y, 0.023),
+        side < 0,
+        0x424c5e
+      );
+    }
+  }
   strip(sill, (z) => sill(z) + 0.052, black, 0.004);
   strip(
     (z) => sill(z) + 0.052,
@@ -60,7 +75,8 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
   strip(() => 2.47, crown, black);
   strip(crown, () => 3.08, paint);
 
-  row(3.08, 3.24, paint);
+  row(3.08, 3.174, paint);
+  row(3.174, 3.24, paint);
   // Red arc narrows into the posts. The diesel has a straight centre section.
   const line = (z) =>
     e ? 0.838 + 0.193 * z * z : 0.901 + 0.286 * Math.max(0, (Math.abs(z) - 0.41) / 0.65) ** 1.4;
@@ -190,7 +206,7 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
   // A continuous rounded crown hides the electric roof packs.
   const roofY = e ? 3.36 : 3.24;
   const back = (z, y, d = 0) => [-5.903 + 0.064 * z * z + 0.06 * Math.max(0, y - 2.7) - d, y, z];
-  const rings = [0.29, 0.59, 0.814, 1.16, 2.63, 2.96, 3.105, 3.24];
+  const rings = [0.29, 0.59, 0.814, e ? 1.16 : 1.363, 2.63, 2.96, 3.105, 3.24];
   for (const s of sides) {
     for (const end of sides) {
       const at = end === 1 ? face : back;
@@ -217,8 +233,8 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
           return;
         }
       patch([a, b], [y, h], (x, v) => wall(x, v, d), s < 0, color, key);
-      if (near && s > 0 && y === 0.29 && d === 0)
-        patch([a, b], [0.74, 1.22], (x, z) => [x, 0.74, z], true, 0x343b40);
+      if (near && !e && s > 0 && y === 0.29 && d === 0)
+        patch([a, b], [0.235, 1.22], (x, z) => [x, 0.728, z], true, 0x343b40);
     };
     const skirt = e ? 0.456 : 0.839,
       window = e ? 1.265 : 1.507;
@@ -254,7 +270,11 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
     panel(-5.53, 5.53, 2.96, 3.105, paint);
     panel(-5.53, 5.53, 3.105, 3.24, paint);
     if (near) panel(-5.53, 5.53, 0.308, 0.335, 0x0c1423, 0.011);
-    if (near) panel(-5.53, 5.53, 2.638, 2.658, black, 0.008);
+    if (near) {
+      panel(-5.53, 5.53, 2.638, 2.658, black, 0.008);
+      panel(-5.53, 5.53, 2.659, 2.671, steel, 0.012);
+      panel(-5.53, 5.53, window - 0.027, window - 0.011, 0x4b5864, 0.011);
+    }
     const openings = e
       ? s > 0
         ? [-5.53, ...gaps[2], -2.39, ...gaps[1], 2.29, ...gaps[0]]
@@ -277,13 +297,21 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
           panel(a, b, 0.29, 2.64, black, 0.018);
           panel(m - 0.02, m + 0.02, 0.32, 2.62, steel, 0.03);
         } else {
-          box(m, 0.418, 0.98, b - a, 0.195, 0.54, black);
-          box(m, 0.616, 0.824, b - a, 0.218, 0.24, 0x4a5056);
-          for (const [y, z] of [
-            [0.52, 1.218],
-            [0.73, 0.932],
-          ])
-            box(m, y, z, b - a, 0.022, 0.051, 0xe2ae33);
+          // Fixed header, reveals and anti-slip treads remain in the aperture.
+          panel(a, b, 2.627, 2.673, black, 0.028, 'body', false);
+          for (const x of [a, b])
+            patch([0.99, 1.242], [0.307, 2.634], (z, h) => [x, h, z], x === a, 0x222731);
+          // The lower seal passes over this sill with 9 mm of clearance.
+          box(m, 0.266, 1.217, b - a, 0.06, 0.065, steel);
+          const stripe = (y, z, width, tint) =>
+            patch([a, b], [z, z + width], (x, v) => [x, y, v], true, tint);
+          stripe(0.297, 1.161, 0.046, 0xe6b633);
+          for (const z of [0.92, 1, 1.08]) stripe(0.295, z, 0.014, 0x161c21);
+          if (!e) {
+            box(m, 0.4, 0.359, b - a, 0.216, 0.248, 0x272e34);
+            stripe(0.509, 0.427, 0.051, 0xf2bf37);
+            stripe(0.73, 0.184, 0.049, 0xf2bf37);
+          }
         }
         continue;
       }
@@ -343,7 +371,7 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
     if (near) box(5.548, 2.244, s * 1.56, 0.014, 0.379, 0.168, 0x97abba, 0, 'glass');
   }
   box(-0.05, 3.205, 0, 11.09, 0.088, 2.195, paint);
-  if (e) box(-0.12, 3.225, 0, 10.83, 0.27, 2.17, paint, near ? 0.119 : 0);
+  if (e) box(-0.05, 3.204, 0, 11.01, 0.312, 2.201, paint, near ? 0.102 : 0);
   else if (near) for (const x of [-3.89, 2.98]) box(x, roofY + 0.018, 0, 1.08, 0.065, 0.92, paint, 0.027);
   patch(zs, [0.29, 0.76], backSurface, false, navy);
   patch(zs, [0.76, 1.49], backSurface, false, paint);

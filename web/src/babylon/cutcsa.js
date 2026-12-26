@@ -1,3 +1,4 @@
+import { wheelSkin } from './bus-trim.js';
 import { foldingDoors, finishPaint, beamSpill } from './bus-fittings.js';
 import { busDoors } from '../bus-doors.js';
 import { busAtlas } from './bus-atlas.js';
@@ -158,6 +159,11 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
     const glass = name === 'bus-glass';
     mat.metallic = glass ? 0.34 : name === 'rolling-wheels' ? 0.12 : 0.21;
     mat.roughness = glass ? 0.105 : name === 'rolling-wheels' ? 0.64 : 0.32;
+    if (name === 'rolling-wheels' && texture) {
+      mat.albedoTexture = texture(wheelSkin());
+      mat.metallic = 0.31;
+      mat.roughness = 0.42;
+    }
     if (name === 'bus-body') {
       mat.clearCoat.isEnabled = true;
       mat.clearCoat.roughness = 0.255;
@@ -189,6 +195,11 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
         const p = vertices.positions;
         for (let i = 0; i < p.length; i += 3) vertices.uvs.push(0.5 + (p[i] + p[i + 2]) / 7, p[i + 1] / 3.4);
       }
+      if (part.name === 'rolling-wheels') {
+        vertices.uvs = [];
+        const p = vertices.positions;
+        for (let i = 0; i < p.length; i += 3) vertices.uvs.push(0.5 + p[i], 0.5 + p[i + 1]);
+      }
       vertices.applyToMesh(mesh);
       mesh.material = finish(part.name);
       if (part.name === 'bus-driver') occupant = mesh;
@@ -212,7 +223,7 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
   const close = build(true),
     far = build(false);
   if (texture) lettering(scene, texture, driver.model).parent = close.group;
-  const animate = foldingDoors(scene, close.group, driver, materials.get('bus-glass'));
+  const animate = foldingDoors(scene, close.group, driver, materials.get('bus-glass'), texture);
   const cockpit = busCab(scene, close.group, geometry);
   let near = false;
   root.setEnabled(false);

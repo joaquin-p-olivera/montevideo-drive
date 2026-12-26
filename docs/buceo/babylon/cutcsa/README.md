@@ -4,7 +4,7 @@ Abrí `play.html` con el perfil Normal o Alta y tránsito habilitado. Desde el i
 
 ## Control de puertas y luces
 
-[Video de apertura y cierre en marcha y detenido](puertas.mp4) · [BYD con las tres puertas abiertas](abiertas.jpg) · [Cartel y faros de noche](noche.jpg)
+[Primer plano de ambos mecanismos](accesos.mp4) · [Secuencia anterior de los cinco accesos](puertas.mp4) · [BYD con las tres puertas abiertas](abiertas.jpg) · [Cartel y faros de noche](noche.jpg)
 
 Con tránsito activo y sin un viaje de navegación en curso, pulsá **U** para pasar del vehículo del jugador al Torino, al BYD y de vuelta al jugador. El ómnibus sigue el tránsito de Rivera. Podés cambiar las puertas sin frenar, incluso durante una animación. El movimiento del vehículo del jugador queda en pausa mientras operás el ómnibus.
 
@@ -17,7 +17,14 @@ Con tránsito activo y sin un viaje de navegación en curso, pulsá **U** para p
 | L | Automático, encendido, apagado | Automático, encendido, apagado |
 | N | Día o noche | Día o noche |
 
-Los dos accesos del Torino y los tres del BYD tienen dos hojas cada uno. La foto lateral de Italo Sorrenti para ACLO muestra la junta central de cada acceso del BYD, la chapa inferior alta en las salidas y los pasamanos en V en la entrada. Las hojas se retraen unos centímetros, giran en sentidos opuestos y frenan antes de invertir la marcha. A 30 Hz la apertura tarda aproximadamente 0,97 s en el Torino y 1 s en el BYD. El cierre tarda 1,03 s y 1,1 s respectivamente. Son ajustes del simulador, sin medición en un coche real.
+Los dos accesos del Torino y los tres del BYD tienen dos hojas cada uno. La foto lateral de Italo Sorrenti para ACLO muestra la junta central de cada acceso del BYD, la chapa inferior alta en las salidas y los pasamanos en V en la entrada. Las hojas se retraen unos centímetros, giran en sentidos opuestos y frenan antes de invertir la marcha. A 30 Hz la apertura tarda aproximadamente 1,07 s en el Torino y 1,10 s en el BYD. El cierre tarda 1,13 s y 1,17 s respectivamente. Son ajustes del simulador, sin medición en un coche real.
+
+Al abrir, los burletes se separan primero de la carrocería. Los brazos guían las dos hojas hacia adentro hasta unos 88°. Al cerrar, las hojas se alinean antes de comprimir los burletes. El piso del BYD continúa entre los pasos de rueda y los escalones del Torino quedan detrás del recorrido de las hojas. Los dos modelos usan texturas generadas en [bus-trim.js](../../../../web/src/babylon/bus-trim.js) para las llantas, los marcos y las juntas.
+
+| Entrada | Cerrada | Abierta |
+| --- | --- | --- |
+| Torino | ![Puerta blanca con dos paños de vidrio](torino-cerrada.jpg) | ![Apertura y escalera](torino-abierta.jpg) |
+| BYD | ![Acceso con barras amarillas en V](byd-cerrada.jpg) | ![Acceso sin escalón interior](byd-abierta.jpg) |
 
 Al cambiar de unidad vuelve el ciclo automático de la parada. El accionamiento manual nunca modifica la velocidad objetivo.
 
@@ -55,4 +62,4 @@ Cada coche genera una textura de 2048 × 1024, una máscara emisiva para la matr
 
 En `web/`, ejecutá `node --test --test-isolation=none tools/bus-doors.test.mjs tools/urban-bus-model.test.mjs tools/babylon/actors.test.mjs`. Se verifican el número de hojas por acceso, la separación de las hojas, la inversión de marcha de cada mecanismo, dimensiones, geometría, parada, giro de ruedas, visibilidad de cabina, reinicio y densidades de tránsito.
 
-Capturas en Chromium con WebGL 2 de día y de noche. El video sin audio usa pasos de simulación de 1/30 s y seis capturas por segundo. La banda inferior muestra la velocidad y la apertura angular de cada par de hojas según la simulación. El video se grabó antes de separar las luces de gálibo del cartel. Las vistas frontales incluyen el ajuste final. No se midió rendimiento en hardware de destino.
+Capturas en Chromium con WebGL 2. El primer plano de los accesos muestra el estado de la simulación cada cuatro pasos de 1/30 s, con velocidad y ángulo de apertura en la banda inferior y sin audio. Las tomas del BYD preceden al ajuste final de iluminación de los marcos. El video general de los cinco accesos, las fotos de cabina, la foto del BYD con todas las puertas abiertas, su lateral izquierdo y la vista posterior corresponden a la versión anterior. No se midió rendimiento en hardware de destino.
