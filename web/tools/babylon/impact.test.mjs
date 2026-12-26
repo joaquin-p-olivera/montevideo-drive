@@ -107,8 +107,16 @@ test('both rigs settle, brace and resume with bounded joint motion', async (t) =
       assert.ok(p.y >= ground(p.x) - 0.001 + radius);
       assert.ok(p.x <= 1.451 - radius || Math.abs(p.z) > 1);
     }
+    for (let i = 0; i <= 90; i++) {
+      const t = i / 60;
+      actor.move(t, true, i === 0, walker, null, ground);
+      actor.fall(t, hit, ground, [barrier]);
+      assert.ok(position('Pelvis').x < 1.32);
+    }
     for (const speed of [1.7, 4.2, 8.33]) {
       const h = { ...contact(person, bumper, speed, 0.05), time: 0 };
+      const previous = new Map();
+      let peak = 0;
       let low = Infinity,
         ankle = Infinity,
         hand = Infinity;
@@ -119,6 +127,17 @@ test('both rigs settle, brace and resume with bounded joint motion', async (t) =
         const start = performance.now();
         actor.fall(time, time < h.duration ? h : null, ground);
         if (i > 10 && i < 130 && speed > 3) timings.push(performance.now() - start);
+        // Compare rotations in parent space. A pole flip can leave the
+        // endpoints close together while rotating the mesh almost 180°.
+        for (const side of ['L ', 'R '])
+          for (const part of ['Forearm', 'Calf']) {
+            const name = side + part,
+              q = nodes[name].rotationQuaternion.normalizeToNew();
+            const last = previous.get(name);
+            if (last)
+              peak = Math.max(peak, (2 * Math.acos(Math.min(1, Math.abs(q.dot(last)))) * 180) / Math.PI);
+            previous.set(name, q);
+          }
         const hip = position('Pelvis');
         assert.ok(hip.asArray().every(Number.isFinite) && hip.y < 1.55);
         low = Math.min(hip.y, low);
@@ -127,16 +146,21 @@ test('both rigs settle, brace and resume with bounded joint motion', async (t) =
             const foot = position(side + 'Foot');
             ankle = Math.min(ankle, foot.y - ground(foot.x));
           }
-        if (Math.abs(time - h.duration + 1) < 0.12)
-          hand = Math.min(hand, position('L Hand').y, position('R Hand').y);
+        // Hands support the seated phase, before the knees extend.
+        if (Math.abs(time - h.duration + 1.8) < 0.16)
+          for (const side of ['L ', 'R ']) {
+            const palm = position(side + 'Hand');
+            hand = Math.min(hand, palm.y - ground(palm.x));
+          }
       }
-      t.diagnostic([index, speed, low, hand, ankle].join(' '));
+      t.diagnostic([index, speed, low, Number.isFinite(hand) ? hand : 'n/a', ankle, peak].join(' '));
+      assert.ok(peak < 8);
       assert.ok(position('Pelvis').y > 0.79);
       if (speed < 2.8) assert.ok(low > 0.6);
       else {
         assert.ok(low < 0.31);
         assert.ok(ankle > 0.06);
-        assert.ok(hand < 0.23);
+        assert.ok(hand < 0.13);
       }
     }
   }

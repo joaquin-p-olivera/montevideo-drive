@@ -8,15 +8,6 @@ const limbs = [
   ['Thigh', 'Calf', 'Foot'],
   ['UpperArm', 'Forearm', 'Hand'],
 ];
-const up = V.Up();
-function aim(node, tip, direction) {
-  const inverse = node.parent.computeWorldMatrix(true).clone().invert();
-  const from = V.TransformNormal(world(tip).subtract(world(node)), inverse).normalize();
-  const to = V.TransformNormal(direction, inverse).normalize();
-  const q = node.rotationQuaternion;
-  q.copyFrom(Q.FromUnitVectorsToRef(from, to, Q.Identity()).multiply(q));
-}
-
 // Verlet particles, lengths measured on the live rig. Cross braces keep the
 // torso rigid. Min/max chords limit elbow and knee flexion without scaling bones.
 export function skeleton(nodes, hit) {
@@ -122,10 +113,82 @@ export function skeleton(nodes, hit) {
   return { particles, advance };
 }
 
+// Express the hinge axes in each parent's neutral frame once. Arbitrary
+// world-space IK poles can flip when a limb extends or the body rolls over.
+const radians = Math.PI / 180;
+function hinges(nodes) {
+  const joints = {};
+  for (const name of [
+    'Pelvis',
+    'Spine',
+    'Spine1',
+    'Spine2',
+    'Neck',
+    'Head',
+    ...sides.flatMap((side) =>
+      ['Thigh', 'Calf', 'Foot', 'Clavicle', 'UpperArm', 'Forearm'].map((part) => side + part)
+    ),
+  ]) {
+    const node = nodes[name];
+    const inv = node.parent.computeWorldMatrix(true).clone().invert();
+    const axis = (v) => V.TransformNormal(v, inv).normalize();
+    joints[name] = {
+      node,
+      rest: node.rotationQuaternion.clone(),
+      pitch: axis(V.Forward()),
+      roll: axis(V.Right()),
+      yaw: axis(V.Up()),
+    };
+  }
+  return (name, w, p, r = 0, y = 0) => {
+    const { node, rest, pitch, roll, yaw } = joints[name];
+    const q = Q.RotationAxis(yaw, y * radians)
+      .multiply(Q.RotationAxis(roll, r * radians))
+      .multiply(Q.RotationAxis(pitch, p * radians))
+      .multiply(rest);
+    const current = node.rotationQuaternion;
+    Q.SlerpToRef(current, q, w, current);
+  };
+}
+
+// Clip the extra travel of the hips against the near plane of a box.
+// Starting inside the bumper is handled by the particle solver itself.
+function limitCarry(center, goal, boxes) {
+  for (const b of boxes) {
+    if (center.y < b.base - 0.15 || center.y > b.base + b.height + 0.15) continue;
+    const c = Math.cos(b.heading),
+      s = Math.sin(b.heading);
+    const x = center.x - b.x,
+      z = center.z - b.z,
+      dx = goal.x - center.x,
+      dz = goal.z - center.z;
+    let first = 0,
+      last = 1;
+    for (const [p, v, extent] of [
+      [x * c - z * s, dx * c - dz * s, b.half + 0.15],
+      [x * s + z * c, dx * s + dz * c, b.width + 0.15],
+    ]) {
+      if (Math.abs(v) < 1e-7) {
+        if (Math.abs(p) > extent) last = -1;
+        continue;
+      }
+      const a = (-extent - p) / v,
+        bound = (extent - p) / v;
+      first = Math.max(first, Math.min(a, bound));
+      last = Math.min(last, Math.max(a, bound));
+    }
+    if (first > 0 && first <= last) {
+      goal.x = center.x + dx * first;
+      goal.z = center.z + dz * first;
+    }
+  }
+}
+
 export function fallController(actor) {
   const nodes = Object.fromEntries(actor.assets.transformNodes.map((n) => [n.name.slice(6), n]));
-  const root = nodes.Pelvis;
-  let event, body, tick, base;
+  const root = nodes.Pelvis,
+    rotate = hinges(nodes);
+  let event, body, tick, base, angle;
   return (time, hit, sample, barriers = [], vehicles = []) => {
     if (!hit) {
       event = null;
@@ -135,110 +198,137 @@ export function fallController(actor) {
     const age = time - hit.time;
     if (age < 0 || age >= hit.duration) return;
     const origin = actor.mesh.position;
-    const ground = (x, z) => {
-      const h = sample?.(x, z);
-      return Number.isFinite(h) && Math.abs(h - base) < 1 ? h : base;
-    };
-    const dir = new V(hit.dx, 0, hit.dz).normalize();
-    const forward = new V(Math.cos(actor.mesh.rotation.y), 0, -Math.sin(actor.mesh.rotation.y));
-    const right = V.Cross(forward, up);
+    const scale = actor.mesh.scaling.y;
     const standing = world(root);
-    const local = root.parent.computeWorldMatrix(true).clone().invert();
     const light = hit.speed < 2.8;
     if (hit !== event) {
       event = hit;
       base = origin.y;
       tick = 0;
       body = light ? null : skeleton(nodes, hit);
+      const facing = actor.mesh.rotation.y;
+      const lateral = hit.dx * Math.sin(facing) + hit.dz * Math.cos(facing);
+      angle = Math.max(-1, Math.min(1, lateral + 0.32 * hit.offset));
     }
-    const balance = smooth(age / 0.22) * (1 - smooth((age - 0.35) / 0.95));
-    const rise = smooth((age - hit.duration + 2.1) / 1.15);
-    const stand = smooth((age - hit.duration + 0.95) / 0.95);
-    const brace = light ? balance : rise * (1 - stand);
-    const weight = light ? 0 : 1 - rise;
-    const current = body?.particles;
-    if (weight > 0) {
-      const center = current.Pelvis.p;
-      const boxes = [...barriers, ...vehicles].filter(
-        (b) => Math.abs(b.x - center.x) < b.half + 3 && Math.abs(b.z - center.z) < b.half + 3
-      );
-      const target = Math.min(Math.round(age / step), 270);
-      while (tick < target) {
-        body.advance(ground, boxes);
-        tick++;
-      }
-    }
-    const scale = actor.mesh.scaling.y;
-    const goal = standing.add(dir.scale(light ? balance * hit.speed * 0.15 : 0));
-    goal.y -= brace * (light ? 0.12 : 0.61) * scale;
-    if (!light) {
-      const landing = current.Pelvis.p;
-      const reset = smooth((age - hit.duration + 1.28) / 1.28);
-      goal.x = landing.x + (goal.x - landing.x) * reset;
-      goal.z = landing.z + (goal.z - landing.z) * reset;
-      goal.y += ground(goal.x, goal.z) - origin.y;
-      goal.y = landing.y + (goal.y - landing.y) * rise;
-    }
-    root.position.copyFrom(V.TransformCoordinates(goal, local));
-    const spine = world(nodes.Neck).subtract(goal);
-    const tilt = light ? dir.scale(-0.22 * brace) : forward.scale(2.15 * brace * brace);
-    const axis = spine.normalize().add(tilt);
-    if (weight) axis.copyFrom(V.Lerp(axis, current.Neck.p.subtract(current.Pelvis.p).normalize(), weight));
-    aim(root, nodes.Neck, axis);
+    const ground = (x, z) => {
+      const h = sample?.(x, z);
+      return Number.isFinite(h) && Math.abs(h - base) < 1 ? h : base;
+    };
+    const ramp = (a, b) => smooth((age - a) / (b - a));
+    const end = hit.duration;
+    const blend = ramp(0, 0.18) * (1 - ramp(end - 0.55, end));
+    if (!blend) return;
+    const start = 0.12;
+    const land = 0.87 - Math.min(0.2, hit.speed * 0.019);
+    const down = light ? 0 : ramp(start, land);
+    const tuck = light ? 0 : ramp(0.04, land * 0.65) * (1 - ramp(land, land + 0.46));
+    const sit = light ? 0 : ramp(end - 2.35, end - 1.48);
+    const squat = light ? 0 : ramp(end - 1.57, end - 0.92);
+    const stand = light ? 0 : ramp(end - 0.96, end - 0.12);
+    const brace = sit * (1 - squat);
+    const recoil = ramp(0, 0.23) * (1 - ramp(0.26, light ? 1.18 : 0.65));
+    const settle = ramp(land - 0.12, land + 0.05) * (1 - ramp(land + 0.05, land + 0.32));
+    const effort = squat * (1 - stand);
+    const supine = down * (1 - sit);
+    const pitch = light ? -9 * recoil : 88 * supine + 32 * brace - 17 * effort + 4 * settle * (1 - sit);
+    const curl = light ? 5 * recoil : 10 * tuck + 17 * brace + 12 * effort;
+    rotate(
+      'Pelvis',
+      blend,
+      pitch,
+      angle * (light ? 9 * recoil : 7 * recoil + 0.6 * supine),
+      angle * 15 * down * (1 - stand)
+    );
+    rotate('Spine', blend, 0);
+    rotate('Spine1', blend, -curl * 0.56);
+    rotate('Spine2', blend, -curl * 0.44);
+    rotate('Neck', blend, -7 * tuck - 6 * supine + 9 * effort);
+    rotate('Head', blend, -6 * tuck - 3 * supine + 8 * effort, 0, -angle * 10 * supine);
+    const hips = [];
     for (const [i, side] of sides.entries()) {
       const sign = i ? 1 : -1;
-      for (const [a, b, c] of limbs) {
-        const start = nodes[side + a],
-          mid = nodes[side + b],
-          end = nodes[side + c];
-        const leg = a === 'Thigh';
-        const A = world(start),
-          B = world(mid),
-          C = world(end);
-        const l = V.Distance(A, B),
-          r = V.Distance(B, C);
-        const reach = goal
-          .add(right.scale(sign * (leg ? 0.16 : 0.32) * scale))
-          .addInPlace(forward.scale((leg ? sign * 0.19 : 0.58) * scale));
-        reach.y = ground(reach.x, reach.z) + (leg ? 0.11 : 0.045) * scale;
-        if (light && !leg) reach.copyFrom(A.add(right.scale(sign * 0.53)).addInPlace(forward.scale(0.28)));
-        const tip = V.Lerp(C, reach, brace);
-        const bend = V.Lerp(
-          B,
-          A.add(forward.scale(leg ? 0.54 : -0.22)).addInPlace(right.scale(sign * 0.15)),
-          brace
+      const near = sign * angle;
+      // Hip flexion is relative to the pelvis. Knees and elbows always close
+      // on opposite sides of their neutral plane.
+      const bend = light
+        ? (23 + near * 9) * recoil
+        : (36 + near * 15) * tuck +
+          (22 + sign * 10) * supine +
+          (71 + sign * 25) * brace +
+          (111 + sign * 6) * effort;
+      const hip = light ? bend * 0.56 : bend * 0.53 + brace * (48 - sign * 6) + effort * 69;
+      const spreadHip = -sign * (light ? 6 * recoil : 6 * down * (1 - stand) + 5 * effort);
+      hips.push({ side, hip, spreadHip });
+      rotate(side + 'Thigh', blend, hip, spreadHip);
+      rotate(side + 'Calf', blend, -bend);
+      rotate(side + 'Foot', blend, Math.max(-25, Math.min(24, bend - hip - pitch * (1 - down + sit))));
+      rotate(side + 'Clavicle', blend, 0);
+      const arm = light ? (22 + near * 13) * recoil : 16 * tuck - 3 * supine - 22 * brace + 30 * effort;
+      const spread = light ? 26 * recoil : 33 * tuck + 15 * supine + 8 * brace + 10 * effort;
+      rotate(side + 'UpperArm', blend, arm, -sign * spread);
+      rotate(side + 'Forearm', blend, light ? 22 * recoil : 33 * tuck + 3 * supine + 6 * brace + 13 * effort);
+    }
+    const goal = standing.clone();
+    if (light) {
+      goal.x += hit.dx * recoil * 0.115;
+      goal.z += hit.dz * recoil * 0.115;
+    } else {
+      const center = body.particles.Pelvis.p;
+      const target = Math.min(Math.round(age / step), 200);
+      if (target > tick) {
+        const boxes = [...barriers, ...vehicles].filter(
+          (b) => Math.abs(b.x - center.x) < b.half + 3 && Math.abs(b.z - center.z) < b.half + 3
         );
-        if (weight) {
-          tip.copyFrom(V.Lerp(tip, current[side + c].p, weight));
-          bend.copyFrom(V.Lerp(bend, current[side + b].p, weight));
-        }
-        // The standing ankle follows the pelvis during a crouch. Keep both
-        // joints above the rendered surface when blending out of the fall.
-        if (leg) tip.y = Math.max(tip.y, ground(tip.x, tip.z) + 0.104 * scale);
-        const ray = tip.subtract(A);
-        const d = Math.max(Math.abs(l - r) + 0.001, Math.min(l + r - 0.0001, ray.length()));
-        ray.normalize();
-        const pole = bend.subtract(A);
-        pole.subtractInPlace(ray.scale(V.Dot(pole, ray))).normalize();
-        const along = (l * l - r * r + d * d) / (2 * d);
-        aim(start, mid, ray.scale(along).add(pole.scale(Math.sqrt(Math.max(0, l * l - along * along)))));
-        aim(mid, end, tip.subtract(world(mid)));
-        if (leg) {
-          const toe = nodes[side + 'Toe0'];
-          const point = world(toe),
-            ankle = world(end);
-          const floor = ground(point.x, point.z) + 0.012 * scale;
-          if (point.y < floor) {
-            const horizontal = point.subtract(ankle);
-            horizontal.y = 0;
-            const length = V.Distance(point, ankle);
-            const drop = Math.max(-0.8 * length, Math.min(0.8 * length, floor - ankle.y));
-            horizontal.normalize().scaleInPlace(Math.sqrt(length * length - drop * drop));
-            horizontal.y = drop;
-            aim(end, toe, horizontal);
-          }
+        while (tick < target) {
+          body.advance(ground, boxes);
+          tick++;
         }
       }
+      const follow = 1 - ramp(end - 1.65, end - 0.12);
+      // Continue the momentum of the strike while the bumper brakes.
+      const carry = Math.min(1.2, hit.speed * 0.15) * ramp(0.02, land);
+      goal.x = center.x + carry * hit.dx;
+      goal.z = center.z + carry * hit.dz;
+      limitCarry(center, goal, barriers);
+      limitCarry(center, goal, vehicles);
+      goal.x = standing.x + (goal.x - standing.x) * follow;
+      goal.z = standing.z + (goal.z - standing.z) * follow;
     }
+    // Lift the entire skeleton from its lowest contact instead of pulling
+    // individual joints through a curb. Hands can support the seated torso.
+    let lift = -Infinity;
+    function support(name, clearance) {
+      const p = world(nodes[name]).addInPlace(goal.subtract(standing));
+      lift = Math.max(lift, ground(p.x, p.z) + clearance * scale - p.y);
+    }
+    support('Pelvis', 0.145);
+    support('Head', 0.145);
+    support('Spine2', 0.15);
+    for (const side of sides) {
+      support(side + 'Hand', 0.047);
+      support(side + 'Forearm', 0.068);
+      support(side + 'UpperArm', 0.087);
+    }
+    // A back on the sidewalk can leave both heels over the roadway. Lower
+    // each leg from the hip, preserving the signed knee hinge and its length.
+    const drape = light ? 0 : ramp(land, land + 0.45) * (1 - ramp(end - 1.63, end - 1.05));
+    for (const { side, hip, spreadHip } of hips) {
+      if (drape > 0) {
+        const ankle = world(nodes[side + 'Foot']).addInPlace(goal.subtract(standing));
+        const error = ankle.y + lift - ground(ankle.x, ankle.z) - 0.097 * scale;
+        const correction = Math.asin(Math.max(-0.25, Math.min(0.38, error / (0.76 * scale)))) / radians;
+        rotate(side + 'Thigh', 1, hip - drape * correction, spreadHip);
+      }
+      support(side + 'Foot', 0.097);
+      support(side + 'Toe0', 0.01);
+      support(side + 'Calf', 0.078);
+    }
+    goal.y += lift;
+    root.position.copyFrom(
+      V.TransformCoordinates(
+        V.Lerp(standing, goal, blend),
+        root.parent.computeWorldMatrix(true).clone().invert()
+      )
+    );
   };
 }
