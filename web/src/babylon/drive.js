@@ -1,3 +1,4 @@
+import { VehicleLights } from '../vehicle-controls.mjs';
 import { splitterContact } from './pereyra-footprint.js';
 import { DrivingState, Input } from '../controllers.mjs';
 import { CAR_TYPES, carContact } from '../carmodels.js';
@@ -30,6 +31,7 @@ export function createDrive(city, ground, start, integral = false) {
   const car = new DrivingState(bounded, shape);
   car.axles = start.axles ?? carContact(CAR_TYPES[shape]).axles;
   car.vehicleShape = vehicleBody(0, 0, 0, shape);
+  const lights = new VehicleLights();
   const suspension = new ChassisMotion(car.axles);
   const input = {
     keys: new Set(),
@@ -57,6 +59,7 @@ export function createDrive(city, ground, start, integral = false) {
     );
   }
   function reset() {
+    lights.reset();
     elapsed = distance = 0;
     collided = false;
     braking = false;
@@ -99,6 +102,9 @@ export function createDrive(city, ground, start, integral = false) {
       z: car.z,
       heading: car.heading,
       speed: car.v,
+      lights: car.parked ? 'apagada' : lights.mode,
+      flashing: lights.flashing,
+      filament: lights.filament,
       steer: car.steer,
       pitch: car.pitch,
       roll: car.roll,
@@ -133,5 +139,5 @@ export function createDrive(city, ground, start, integral = false) {
     return true;
   }
   reset();
-  return { car, input, step, reset, restore, state, pose, setVehicles };
+  return { car, lights, input, step, reset, restore, state, pose, setVehicles };
 }

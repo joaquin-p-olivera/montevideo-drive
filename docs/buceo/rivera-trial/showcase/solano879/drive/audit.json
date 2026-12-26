@@ -1,0 +1,3362 @@
+[
+  {
+    "name": "drive000",
+    "tick": 104,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        3.17915894678643,
+        2.9858062379806114,
+        -0.04250006054132882
+      ],
+      "aim": [
+        13.969972947055709,
+        0.7723009769591691,
+        -6.7927729813732185
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9633120,
+      9627534
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.457,
+      1.308,
+      1.375
+    ],
+    "sha256": {
+      "before": "58031a044c7612498c97e15a6d20d724339e8ba05886914074614785921f18c5",
+      "after": "f96337261e367fad7f5a1aeb4dcd0878340d4ee3fccd82f4a4bd8c0d01ef20da"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 2,
+      "triangles": 438,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.733333333333332
+  },
+  {
+    "name": "drive001",
+    "tick": 106,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        3.478857811396793,
+        2.9748425408548904,
+        -0.23721419829729484
+      ],
+      "aim": [
+        14.321984099529075,
+        0.7561868955266586,
+        -6.955161999390924
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9591000,
+      9585414
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.459,
+      1.32,
+      1.395
+    ],
+    "sha256": {
+      "before": "4d573c575c8d1f8476c60ff2464f5cd414838dfa0cd4af2a4e8a6ab6f4f601fd",
+      "after": "1698aa358b72577a955f6e671be5aac317914a0f1f900771f181fb7930270026"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 2,
+      "triangles": 438,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.7666666666666653
+  },
+  {
+    "name": "drive002",
+    "tick": 108,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        3.768846602138325,
+        2.9630068831529854,
+        -0.4433754804729233
+      ],
+      "aim": [
+        14.694316662235437,
+        0.7381616441666079,
+        -7.071854003399324
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9591687,
+      9586101
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.371,
+      1.238,
+      1.303
+    ],
+    "sha256": {
+      "before": "55b0ebda3a7f0c4337774a08763e3336c22745d461d722c774d1a8f8b4584edb",
+      "after": "88dc4db9436f36ad07899a4b2f0dda0e480a9ccd8a5e5277efae21528cd64c5c"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 2,
+      "triangles": 438,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.7999999999999985
+  },
+  {
+    "name": "drive003",
+    "tick": 110,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        4.047158704512839,
+        2.95066159190781,
+        -0.6648766944169608
+      ],
+      "aim": [
+        15.077538303929217,
+        0.7226368643868639,
+        -7.153785070281373
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9569214,
+      9563628
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.347,
+      1.235,
+      1.321
+    ],
+    "sha256": {
+      "before": "265ba7a1be52500d8e5f27b099df782ec850580907024e1d40748194135e68af",
+      "after": "e55604f1ff19f39ea945328a0ace8358db6b1a2e98a3be2f77707753be483f72"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 2,
+      "triangles": 438,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.8333333333333317
+  },
+  {
+    "name": "drive004",
+    "tick": 112,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        4.313459155815906,
+        2.939010802102551,
+        -0.9031817679839378
+      ],
+      "aim": [
+        15.464799815264456,
+        0.7124830639662019,
+        -7.208697232880354
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9521118,
+      9515532
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.252,
+      1.156,
+      1.246
+    ],
+    "sha256": {
+      "before": "c859b6c26c929f093e2c788d2971abfe046d8794b71f80d70c73c4a446b96025",
+      "after": "84c084fed248ba89ebabb07d0c7e56cded6b8653a0c32ef17cb706a0d62b84bf"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 2,
+      "triangles": 438,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.866666666666665
+  },
+  {
+    "name": "drive005",
+    "tick": 114,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        4.568526895999,
+        2.9290815665790255,
+        -1.158216553735116
+      ],
+      "aim": [
+        15.8514636080603,
+        0.709423071795511,
+        -7.242188410914991
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9506481,
+      9500895
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.13,
+      1.071,
+      1.173
+    ],
+    "sha256": {
+      "before": "b4b9bdebc11af4b424abb835e2706df33aefc150f9c8710a121af2889639d4f5",
+      "after": "499e593d9aecfe8690e1783583930646a9a8a8f14667553d9917857d4db25e4f"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 2,
+      "triangles": 438,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.8999999999999981
+  },
+  {
+    "name": "drive006",
+    "tick": 116,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        4.81385484546179,
+        2.919959159856365,
+        -1.428969841869474
+      ],
+      "aim": [
+        16.23458768992748,
+        0.6993703393856059,
+        -7.258321092952315
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9501693,
+      9496107
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.128,
+      1.057,
+      1.152
+    ],
+    "sha256": {
+      "before": "1a36cf4993a97e067da7d883f14fc9a2f9e20daacb67b0c5cc292bc742549725",
+      "after": "018228443acee91eacc336d521cd17355cf15450808db84dbaf2c7839cd17441"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 2,
+      "triangles": 438,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.9333333333333313
+  },
+  {
+    "name": "drive007",
+    "tick": 118,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        5.051343379498434,
+        2.9116303939138497,
+        -1.7138900421346932
+      ],
+      "aim": [
+        16.612438540307494,
+        0.6957144992963151,
+        -7.260011889443263
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9537483,
+      9535605
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.266,
+      1.156,
+      1.229
+    ],
+    "sha256": {
+      "before": "2ba36fb7306d053c332e99db0ce75e2ac8b431ea1ea7584438e6dfe743fe685f",
+      "after": "e46af08769891b0e0459eb6b2a44080b7905c98fad7392890584fc6fde494bd8"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.9666666666666646
+  },
+  {
+    "name": "drive008",
+    "tick": 120,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        5.283071659589822,
+        2.903203113977156,
+        -2.0111425774382212
+      ],
+      "aim": [
+        16.984092250912468,
+        0.6824501238115168,
+        -7.2493087127260765
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9535311,
+      9533433
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.289,
+      1.174,
+      1.249
+    ],
+    "sha256": {
+      "before": "e9f760e073826a876a23d33248f5c54dd89bfa4777ce9cd9b967d572f03109bb",
+      "after": "d3d598d821f941700a3b72bdc54a7212c4f7a228e5af01e8001e093e99b775b9"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.9999999999999978
+  },
+  {
+    "name": "drive009",
+    "tick": 122,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        5.5111336521878656,
+        2.8936764511879076,
+        -2.3187746025381557
+      ],
+      "aim": [
+        17.34913327326977,
+        0.6691257825109123,
+        -7.2276035403524475
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9530337,
+      9528459
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.268,
+      1.174,
+      1.245
+    ],
+    "sha256": {
+      "before": "9d892a93c3e118546b4007d815e3efebff2b88af5f44c7361d132169e405282b",
+      "after": "5e66d932de328b2ab60a4679fac289508a909777e79f3972d4dce86da004c9cb"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.033333333333331
+  },
+  {
+    "name": "drive010",
+    "tick": 124,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        5.737526552779627,
+        2.8833587318633924,
+        -2.6348190481990343
+      ],
+      "aim": [
+        17.707439773781402,
+        0.6564341756025804,
+        -7.195801637890867
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9463020,
+      9461142
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.283,
+      1.175,
+      1.252
+    ],
+    "sha256": {
+      "before": "8f4d65b41061f0c1176123c36af4111b5c8db812f397b3b55c901bfbceee5d29",
+      "after": "f41bc98f7e6130fca73ac6016e0db1cebfc9c8fcd78353241dbc59200128119d"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.066666666666664
+  },
+  {
+    "name": "drive011",
+    "tick": 126,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        5.96408030772885,
+        2.8735799108378224,
+        -2.95735927763306
+      ],
+      "aim": [
+        18.059038227041228,
+        0.6507157762953284,
+        -7.154456900865
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9463152,
+      9461274
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.209,
+      1.108,
+      1.191
+    ],
+    "sha256": {
+      "before": "ac5b2c6657a089bc3f009a4a6bb214d81f2684f98d2df70e84dc12b8fc8102ad",
+      "after": "dddfc5172f1abea3e48c8febf86f33cf167773dbd43aada1e38ac6847188fc20"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.0999999999999974
+  },
+  {
+    "name": "drive012",
+    "tick": 128,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        6.192418253694456,
+        2.8648952736673188,
+        -3.284568205021742
+      ],
+      "aim": [
+        18.40400986098436,
+        0.6456582568914975,
+        -7.103878892635521
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9454722,
+      9452844
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.18,
+      1.077,
+      1.159
+    ],
+    "sha256": {
+      "before": "4b782faaacc19ba5ac0283c1242733bc7701eae30509eeddae94f69bda7df36a",
+      "after": "23070c9fccd321397efedc883a52763691e2256431e13678050e743803dbe9d2"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.1333333333333306
+  },
+  {
+    "name": "drive013",
+    "tick": 130,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        6.423940443051492,
+        2.85745243418776,
+        -3.6147307702429146
+      ],
+      "aim": [
+        18.742434091741885,
+        0.6448294024289183,
+        -7.04421587999056
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9540153,
+      9538275
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.146,
+      1.052,
+      1.13
+    ],
+    "sha256": {
+      "before": "3171b47828ddd30e19aa60c018409cd4bd200cafd7aa73c8112de4f1bedb18df",
+      "after": "d3412312aebed60fdb81c6e3885dee61c28b03935feeee8c57bdcbf2a87ddbb5"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.166666666666664
+  },
+  {
+    "name": "drive014",
+    "tick": 132,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        6.659822807062497,
+        2.8517410545150135,
+        -3.9462554627886277
+      ],
+      "aim": [
+        19.074357276619693,
+        0.6470289837368366,
+        -6.9755177740067325
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9622101,
+      9620223
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.18,
+      1.081,
+      1.146
+    ],
+    "sha256": {
+      "before": "8313eea602c94e680ac9618cc098364aa4bdc366f12535645b4ff443cd27751f",
+      "after": "46965482e2029c049ae44d0a22f57889a566c138267d20ca76d6e6165a817e53"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.199999999999997
+  },
+  {
+    "name": "drive015",
+    "tick": 134,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        6.901026787362426,
+        2.84656084748336,
+        -4.2776785657827645
+      ],
+      "aim": [
+        19.39977811612208,
+        0.6397671433780161,
+        -6.897782628206784
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9552558,
+      9550680
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.224,
+      1.116,
+      1.172
+    ],
+    "sha256": {
+      "before": "b1f1ff173f8232e4f4c137d0a03ff9745df5e39b22c2d44c824539a274ac060f",
+      "after": "149e7d9912cc7c0c3a99dd64ccf774c14af2772f4b8dfbf628c5c20c58b8aaf2"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.2333333333333303
+  },
+  {
+    "name": "drive016",
+    "tick": 136,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        7.14831536271511,
+        2.8405857476338134,
+        -4.607663530027622
+      ],
+      "aim": [
+        19.718643529431702,
+        0.6322969659129996,
+        -6.810990014700025
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9580182,
+      9578304
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.216,
+      1.117,
+      1.171
+    ],
+    "sha256": {
+      "before": "76d62f1506024639d83d365b1622aa4ed7cbde51266378056cce0be567313d66",
+      "after": "389a6e056f390dad241e73ca7d2bf5ccbdf53e0a8dbc276e15934577af45df37"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.2666666666666635
+  },
+  {
+    "name": "drive017",
+    "tick": 138,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        7.402272482227403,
+        2.834078766721543,
+        -4.934997102595503
+      ],
+      "aim": [
+        20.03085075480034,
+        0.6248926239970132,
+        -6.715124180520718
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9575256,
+      9573378
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.219,
+      1.122,
+      1.178
+    ],
+    "sha256": {
+      "before": "dc64871e65c85bda3828015af68b1bf06e60926f223f09f82ea19baf279002fb",
+      "after": "b580fc3d3e8e07a60158216ef67819ef02bf7bb5d4b427034a275be852d24e9a"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.2999999999999967
+  },
+  {
+    "name": "drive018",
+    "tick": 140,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        7.663323789725979,
+        2.8271599427333207,
+        -5.258583338793585
+      ],
+      "aim": [
+        20.336252845209103,
+        0.6176915957570905,
+        -6.610189427317806
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9573315,
+      9571437
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.191,
+      1.102,
+      1.159
+    ],
+    "sha256": {
+      "before": "8edcc61012e008dc2f9fb56e689bd8032485ce67385d8a50a007cd54cf5813af",
+      "after": "3b0efafde66bf45f3211632efc28f8ddf2dbfed6043e17889482bee735d4e691"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.33333333333333
+  },
+  {
+    "name": "drive019",
+    "tick": 142,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        7.931757205685074,
+        2.8203922171471483,
+        -5.577436304257219
+      ],
+      "aim": [
+        20.634665737251595,
+        0.6131556486814631,
+        -6.496219705695665
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9362571,
+      9360693
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.181,
+      1.092,
+      1.141
+    ],
+    "sha256": {
+      "before": "5880c27d04cf15ca550753c89e6de968867341430cd2b640548472f8949573bf",
+      "after": "c0e8d5df43db3d1ba290005629600d0e5c5010cd09190b8939846e0706f2c0ee"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.366666666666663
+  },
+  {
+    "name": "drive020",
+    "tick": 144,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        8.207742449733203,
+        2.8141273025752227,
+        -5.890672055506258
+      ],
+      "aim": [
+        20.92587576579065,
+        0.609382249485396,
+        -6.3732840033459865
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9370974,
+      9369096
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.152,
+      1.065,
+      1.117
+    ],
+    "sha256": {
+      "before": "c44f7101ccdc8f3caee639658e4b9baf4a42db23b37922d967f4584042203348",
+      "after": "bdcc88745243a0136c3e9ade604812fa50511a31c328f2938b875f9d0b3f8308"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.3999999999999964
+  },
+  {
+    "name": "drive021",
+    "tick": 146,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        8.49134896714692,
+        2.8081674937219816,
+        -6.197500331684779
+      ],
+      "aim": [
+        21.2096469631651,
+        0.6059845818671121,
+        -6.241488750052582
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9450291,
+      9448413
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.122,
+      1.034,
+      1.083
+    ],
+    "sha256": {
+      "before": "c6bd9aa31c838a75a08d6e95872ec6ea62b297e958ffa9bca5b20c4627b5256c",
+      "after": "ecd3fdf3a0d744d46544bcd7682ea6a50953ee5210a5c4f503de8ca3036ac518"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.4333333333333296
+  },
+  {
+    "name": "drive022",
+    "tick": 148,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        8.782561994251466,
+        2.802573130377869,
+        -6.497216274173013
+      ],
+      "aim": [
+        21.485727786458597,
+        0.6029129025598827,
+        -6.10097816718735
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9412731,
+      9410853
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.112,
+      1.023,
+      1.076
+    ],
+    "sha256": {
+      "before": "788a996b7015d3c8c154f393295df7f4c391838c7899d7ebc0d0673c96682e37",
+      "after": "e60c57639d5c5bd5e9bd41aeecb841059140a6f66da01cb5163deaa84ae31e55"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.466666666666663
+  },
+  {
+    "name": "drive023",
+    "tick": 150,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        9.081296684604212,
+        2.7973573505745826,
+        -6.7891924012794505
+      ],
+      "aim": [
+        21.75385710973147,
+        0.6004548405340486,
+        -5.95193325157291
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9383910,
+      9382032
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.103,
+      1.009,
+      1.065
+    ],
+    "sha256": {
+      "before": "2021adf0c413eb78ab2ba53224b3e77f46cacc3590f28e3e197a9a2a0f7598a2",
+      "after": "a6aef46cee4b3e25a970c2cbeba1d82284fe95e52a08a71bb0287678bda832af"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.499999999999996
+  },
+  {
+    "name": "drive024",
+    "tick": 152,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        9.387410340804024,
+        2.7923406663641295,
+        -7.072870994946669
+      ],
+      "aim": [
+        22.013769436394483,
+        0.5969385164906367,
+        -5.794569896934206
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9380592,
+      9378714
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.092,
+      0.999,
+      1.054
+    ],
+    "sha256": {
+      "before": "ac86cb77ee8229449644e18f4b8feed3758aaf2bf0d3ff846c10b3c24e8da67f",
+      "after": "bc7f0b46d507060dd9c02d897a95a5e8b626642fa387b6cfde381353c6f3a39e"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.533333333333329
+  },
+  {
+    "name": "drive025",
+    "tick": 154,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        9.700712872547655,
+        2.787395674076194,
+        -7.347757000988679
+      ],
+      "aim": [
+        22.265199355575973,
+        0.5936002384854255,
+        -5.629136512580033
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9393402,
+      9391524
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.111,
+      1.013,
+      1.067
+    ],
+    "sha256": {
+      "before": "cad61c156ad52e753d0f6be877dccc93847525421f1f00ac7defcac39bc14452",
+      "after": "10ed6eb0b25b4129cb24ae6fbbb683f6866432be575caed2edc9cfa62af1b608"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.5666666666666624
+  },
+  {
+    "name": "drive026",
+    "tick": 156,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        10.020975643465462,
+        2.782703022046743,
+        -7.6134115010200105
+      ],
+      "aim": [
+        22.507885302961512,
+        0.5915366088808014,
+        -5.455911390453451
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9312720,
+      9310842
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.118,
+      1.017,
+      1.075
+    ],
+    "sha256": {
+      "before": "425256df7897e38e6ff0309601d8439c60efce30cabf7ae90713efb3ace16089",
+      "after": "b262c168b997e522724fa097c2e20789c102befe40178d038f8ad5939d4f2712"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.5999999999999956
+  },
+  {
+    "name": "drive027",
+    "tick": 158,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        10.347938887614177,
+        2.778512325024735,
+        -7.8694457808925335
+      ],
+      "aim": [
+        22.74157270305433,
+        0.5903742546301203,
+        -5.275199991036459
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12142908,
+      12140400
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.152,
+      1.05,
+      1.107
+    ],
+    "sha256": {
+      "before": "639b4b3f97d6faa77c526f8637a24b20b77ecea6045aa72301ea55437c6f494f",
+      "after": "84e54ace809a6963da903a8ffe21d80c8acc28d8c6331e1bc843a28c7ee994b5"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.633333333333329
+  },
+  {
+    "name": "drive028",
+    "tick": 160,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        10.68131787906293,
+        2.7747564644165372,
+        -8.11551599546388
+      ],
+      "aim": [
+        22.966016574016876,
+        0.5894779121411968,
+        -5.087332259594291
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12138774,
+      12136266
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.182,
+      1.081,
+      1.142
+    ],
+    "sha256": {
+      "before": "5bcdfd7407cce15e819a098d9eb37aa90e513555cbca12736f6d0784329b6685",
+      "after": "52ba96ada6666849c15778b02422642cf73a0b5b8550a93b795b1925cb3a6572"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.666666666666662
+  },
+  {
+    "name": "drive029",
+    "tick": 162,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        11.020808030518026,
+        2.7713697442775995,
+        -8.351318411444339
+      ],
+      "aim": [
+        23.180983673384304,
+        0.5887085423779865,
+        -4.892660041813031
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12124731,
+      12122223
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.205,
+      1.104,
+      1.165
+    ],
+    "sha256": {
+      "before": "1110c9147e6e17f8d0aa4a113de0c3d3232ce72a2c7db8d6ef4d15b364efce88",
+      "after": "a4598a2ad7d46a41cc066005cd1c8f3f1828779cb6b4aaab084962d262d1aa84"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.6999999999999953
+  },
+  {
+    "name": "drive030",
+    "tick": 164,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        11.366089083524415,
+        2.7684773396321596,
+        -8.576585197625434
+      ],
+      "aim": [
+        23.386254256306714,
+        0.589227240733333,
+        -4.691554637932967
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12081027,
+      12078519
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.242,
+      1.14,
+      1.198
+    ],
+    "sha256": {
+      "before": "bab94bbb49d7ebb0c1d63cb34930b3fa74080cefe424b8f789ece08306a8ae40",
+      "after": "fe30299c6dc43d91db821e229f78ff5d1cd596c32a3adfd1b34246e685302b6f"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.7333333333333285
+  },
+  {
+    "name": "drive031",
+    "tick": 166,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        11.7168285363516,
+        2.7661633388562556,
+        -8.791080723850484
+      ],
+      "aim": [
+        23.581623509661227,
+        0.5902807601415745,
+        -4.484404513819129
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12082299,
+      12079791
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.279,
+      1.179,
+      1.24
+    ],
+    "sha256": {
+      "before": "99e73d2b3820042c843c9ccb7fb7347e04258b4af0009bcd86f30975149f2329",
+      "after": "790e64c083def16fe0c4cdad837a0b774c929a1bd95b6105b2e20d3729c4f665"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.7666666666666617
+  },
+  {
+    "name": "drive032",
+    "tick": 168,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        12.072684438181966,
+        2.764318008440881,
+        -8.994598325654806
+      ],
+      "aim": [
+        23.76690271664195,
+        0.5913822437979803,
+        -4.27161317356169
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12080022,
+      12077514
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.312,
+      1.202,
+      1.269
+    ],
+    "sha256": {
+      "before": "5fe509d3a776b346bc671bdb16b60ce47cd6e68f5c1097c4150e0049059fb609",
+      "after": "d2476165bc68764311c32fb790f14f7778e5a550b1057cde7fc517df9b201217"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.799999999999995
+  },
+  {
+    "name": "drive033",
+    "tick": 170,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        12.433307660949652,
+        2.762792615619823,
+        -9.186957489734027
+      ],
+      "aim": [
+        23.941920198015993,
+        0.592346818977532,
+        -4.053597189287274
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12049989,
+      12047481
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.33,
+      1.222,
+      1.287
+    ],
+    "sha256": {
+      "before": "fb689c3eb3e9475893ec0db00fd70bf943c9c58bf48f3ec227e6ef06d79dad9c",
+      "after": "a619fd7a464c6f804ae536229710cb0f71e136096dc140a2a27548e04990d285"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.833333333333328
+  },
+  {
+    "name": "drive034",
+    "tick": 172,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        12.798343743908205,
+        2.76152011862634,
+        -9.368001415585383
+      ],
+      "aim": [
+        24.10652206851816,
+        0.5933659972982923,
+        -3.8307843784691045
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12058200,
+      12055692
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.34,
+      1.24,
+      1.305
+    ],
+    "sha256": {
+      "before": "a20917b815e17e1c26cbc2a4097dc703148b00580b42e2a30b128cfabb3f74b9",
+      "after": "e4dd539389a6dcc279f756d2186c28df887e9054140135a66217d1ab5cdce9eb"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.8666666666666614
+  },
+  {
+    "name": "drive035",
+    "tick": 174,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        13.167434391172037,
+        2.7604185934037098,
+        -9.537594910233707
+      ],
+      "aim": [
+        24.26057284002144,
+        0.5942337793371113,
+        -3.603612116095377
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12065883,
+      12063375
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.333,
+      1.237,
+      1.305
+    ],
+    "sha256": {
+      "before": "754b3c46e20e13a5a430d0724d504e939dd2d28f3ebc19b7874b0affa69a7254",
+      "after": "b339332491cdad1ad41661b794675ab1f8a945418f403a49e7d90973323c91f8"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.8999999999999946
+  },
+  {
+    "name": "drive036",
+    "tick": 176,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        13.540218689273331,
+        2.7594064050475566,
+        -9.695622575438222
+      ],
+      "aim": [
+        24.403955897210196,
+        0.594934885990563,
+        -3.3725257678169385
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12062643,
+      12060135
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.333,
+      1.233,
+      1.291
+    ],
+    "sha256": {
+      "before": "5b016d66afc517b28e8b147548002fd48fb1d225e64510413523135d0d9af676",
+      "after": "da02f626e66d41bbcb3b57f2ce4976d1f14a628d2f58f42135c40e9a59430ea4"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.933333333333328
+  },
+  {
+    "name": "drive037",
+    "tick": 178,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        13.916334100243901,
+        2.758467937978331,
+        -9.84198724982133
+      ],
+      "aim": [
+        24.536573866468032,
+        0.59576968776536,
+        -3.137977230079372
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12032385,
+      12029877
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.319,
+      1.226,
+      1.287
+    ],
+    "sha256": {
+      "before": "694118fb5c200addd91ddaf4878984c8b3944891d74405ef2989cf0cb3c10e89",
+      "after": "52bbfade7cddd2fc69507e8bffbace5592963cbc320f66a6f5d937a32afa7c05"
+    },
+    "mirror": false,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.966666666666661
+  },
+  {
+    "name": "drive038",
+    "tick": 180,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        14.29541727580687,
+        2.757637779754962,
+        -9.97660867169705
+      ],
+      "aim": [
+        24.658348894500634,
+        0.5968109918362252,
+        -2.9004235638447255
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12032697,
+      11872665
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.537,
+      1.457,
+      1.52
+    ],
+    "sha256": {
+      "before": "2831c7bff27629129d9b3777d619194ae52c0abb4d5e641ed966e42d8ec3c481",
+      "after": "0b9a77d95f32a7ad5aeb6993cbdfd7d6000f529d74dd57b538238521146f8dfa"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.9999999999999942
+  },
+  {
+    "name": "drive039",
+    "tick": 182,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        14.677104729829864,
+        2.7573415747480503,
+        -10.099422331799389
+      ],
+      "aim": [
+        24.76922284975555,
+        0.6005588492255676,
+        -2.6603257095366644
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11990208,
+      11832120
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.545,
+      1.475,
+      1.53
+    ],
+    "sha256": {
+      "before": "ff8e6cf4a7a1855e4978b3344f67c87197fde24fa9e71c9312687f7089674f7a",
+      "after": "d9cab43a89beaaf5b72c1dd5d4211397917d4d0de0184351170172d3e5dd0c1d"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.0333333333333274
+  },
+  {
+    "name": "drive040",
+    "tick": 184,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        15.061033399099216,
+        2.7581445434309657,
+        -10.210378488484025
+      ],
+      "aim": [
+        24.870096841245385,
+        0.606888615099411,
+        -2.4188377768821567
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11945088,
+      11812032
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.538,
+      1.454,
+      1.519
+    ],
+    "sha256": {
+      "before": "951ed8dbb383cdd9f47638a34738b3da655965b5ab31350e00febde245243472",
+      "after": "06a5600bba6e07e21995ac7f9f518008c4a83b4c42a080489e82a628fa101784"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.0666666666666607
+  },
+  {
+    "name": "drive041",
+    "tick": 186,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        15.446841116567057,
+        2.760019219518785,
+        -10.309441321198705
+      ],
+      "aim": [
+        24.961532040461023,
+        0.6140558500679223,
+        -2.176667067183928
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11818662,
+      11685096
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.548,
+      1.466,
+      1.527
+    ],
+    "sha256": {
+      "before": "24bc90d4eed6b307abf22e82c0f04dcac1b78700fbe440921c5ddfb40550a925",
+      "after": "07f40ed20d92c874f6eb74a8a7f58f409c25d2db26428808cad24b0529792035"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.099999999999994
+  },
+  {
+    "name": "drive042",
+    "tick": 188,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        15.834167016340544,
+        2.7628798682704385,
+        -10.396588201028607
+      ],
+      "aim": [
+        25.043272150584457,
+        0.6215589461623541,
+        -1.933890827977251
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11849568,
+      11766123
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.663,
+      1.542,
+      1.566
+    ],
+    "sha256": {
+      "before": "ba903a139942629b49e8540e42563bbfa9f846e7250c1877552888f909bfeef6",
+      "after": "76c457ce4544820f343c8c076df47308211f22d9606eacb1652fb3899893140e"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.133333333333327
+  },
+  {
+    "name": "drive043",
+    "tick": 190,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        16.223320609611534,
+        2.766613600662719,
+        -10.460956976001228
+      ],
+      "aim": [
+        25.15830283931716,
+        0.629422174703727,
+        -1.706014492773761
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11825031,
+      11760462
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.734,
+      1.598,
+      1.612
+    ],
+    "sha256": {
+      "before": "fa86a85c32d09ee9ae4ed56b093f90138a859539336bba4dd1dc7be9513843dd",
+      "after": "95981539b9de8d893921b64a22492dec2683c596ddb6d92635d129de0908d3e2"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.1666666666666603
+  },
+  {
+    "name": "drive044",
+    "tick": 192,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        16.607975134382926,
+        2.7711023246113413,
+        -10.493408129540285
+      ],
+      "aim": [
+        25.31214302487004,
+        0.6367055448980459,
+        -1.4902658167767129
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11827998,
+      11778984
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.746,
+      1.602,
+      1.622
+    ],
+    "sha256": {
+      "before": "8cfda51c894c9f7b82ec9aa5a17877eec41a73ec3727ef874325129a354428ba",
+      "after": "e4bfec1d84ff3dafec577342168b7251801e2cdb4f729638a6f938fcaed3bf47"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.1999999999999935
+  },
+  {
+    "name": "drive045",
+    "tick": 194,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        16.98259238094836,
+        2.7761528806995983,
+        -10.491279390725907
+      ],
+      "aim": [
+        25.49368784607232,
+        0.6433806767386407,
+        -1.2792808197992827
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11818512,
+      11771178
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.748,
+      1.606,
+      1.636
+    ],
+    "sha256": {
+      "before": "6b173c9075b63d46b4dbe1e3c8c832c1ec4e6cc59072b3bdc3421285d23e96a8",
+      "after": "550bc431f1aa710530648a3a49aa1c135848a1ad47f6146393a1a22affa3420a"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.2333333333333267
+  },
+  {
+    "name": "drive046",
+    "tick": 196,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        17.343803639048176,
+        2.7814499582781202,
+        -10.454808667925306
+      ],
+      "aim": [
+        25.69369481298868,
+        0.6485454642683628,
+        -1.0680125054801692
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11876349,
+      11780832
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.911,
+      1.8,
+      1.862
+    ],
+    "sha256": {
+      "before": "b09604e20e9ee1f122cf57215c3e9dc12b3ac1105b51317583080483767e6602",
+      "after": "91270610caf045adc96ae61ad00a0c53470d1efe8781a2406e48a0f219eca7a1"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.26666666666666
+  },
+  {
+    "name": "drive047",
+    "tick": 198,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        17.68995481121877,
+        2.7866579499426365,
+        -10.385856165178097
+      ],
+      "aim": [
+        25.905710684841523,
+        0.6522692558394212,
+        -0.8533076675498421
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11876595,
+      11779926
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.979,
+      1.864,
+      1.923
+    ],
+    "sha256": {
+      "before": "b0b63812d92bb870df6c90de73387a395dfac96ec6d8b9ce10f12b3d1691bae9",
+      "after": "e06e4c6ee599aa6640e085ff5c5feaa10268a4ffb0a935a48c30694d3c8781d8"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.299999999999993
+  },
+  {
+    "name": "drive048",
+    "tick": 200,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        18.020673737257013,
+        2.7921890039951904,
+        -10.287070445713027
+      ],
+      "aim": [
+        26.125383037919676,
+        0.6580474178119076,
+        -0.6331490703943246
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11793708,
+      11691891
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      2.058,
+      1.934,
+      1.983
+    ],
+    "sha256": {
+      "before": "191e55472612010c33ece203510f5cc1b38545bb04f3e06929de5e9e9d0cf3bf",
+      "after": "e4cf3e60d7d4db076ab38178483dd0bbfbc71c149bb9983a527aa8d769135fe1"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.3333333333333264
+  },
+  {
+    "name": "drive049",
+    "tick": 202,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        18.336489754939564,
+        2.7982161397014345,
+        -10.1613703256686
+      ],
+      "aim": [
+        26.3498845704042,
+        0.664111048794453,
+        -0.4062447922894137
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11793231,
+      11691414
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      2.103,
+      1.979,
+      2.025
+    ],
+    "sha256": {
+      "before": "273c46ff8c65cd0a0817caf90f83b2c6fe213eaf3f9f89a2c0047c212d5eba31",
+      "after": "09eec989966ad93ea32b6836fedd3a92b090c335fa340b9d8e74cd7248ce2606"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.3666666666666596
+  },
+  {
+    "name": "drive050",
+    "tick": 204,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        18.63852077475653,
+        2.80539134422623,
+        -10.011641429093089
+      ],
+      "aim": [
+        26.577465471747615,
+        0.6739711707338696,
+        -0.17179108412645405
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11786829,
+      11689650
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      2.14,
+      2.01,
+      2.047
+    ],
+    "sha256": {
+      "before": "b14388e307ab55c98184c51608950550ab7fe13d1046712932202f877eeff44a",
+      "after": "25cde7ec8618c9a0f8c3877ea2e5b3c32727d3bf49014ac73fb453303b44a6fe"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.399999999999993
+  },
+  {
+    "name": "drive051",
+    "tick": 206,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        18.92822991423398,
+        2.8138501560706572,
+        -9.840572702532512
+      ],
+      "aim": [
+        26.807119233372646,
+        0.6846853489454716,
+        0.07067617893193301
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11786805,
+      11689650
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      2.193,
+      2.066,
+      2.097
+    ],
+    "sha256": {
+      "before": "e6ecdcb524b2b067384bf7a7eeb931fca97228303214f33a46d0183538e06000",
+      "after": "47feea9626718d0dda780425793e61b98b2e9b916d54956e6794ace579092703"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.433333333333326
+  },
+  {
+    "name": "drive052",
+    "tick": 208,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        19.207245436756324,
+        2.8235910876062853,
+        -9.650580510990068
+      ],
+      "aim": [
+        27.038339826430857,
+        0.6963531207628613,
+        0.3213821399312735
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11790189,
+      11692914
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      2.22,
+      2.093,
+      2.122
+    ],
+    "sha256": {
+      "before": "f90990c94e43a2bbc088bf56ab74a0bd4c997b2bb43545fef9fcc8befb78ef19",
+      "after": "26f5b5f9e920d271da22332b111f12363a4447e5661012019000146657f98ee5"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.4666666666666592
+  },
+  {
+    "name": "drive053",
+    "tick": 210,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        19.477233877781558,
+        2.8342922826032755,
+        -9.443785113768115
+      ],
+      "aim": [
+        27.270948894954685,
+        0.7073717297672424,
+        0.5803851734334842
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11793687,
+      11697420
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      2.205,
+      2.084,
+      2.113
+    ],
+    "sha256": {
+      "before": "73831af4ee0b8517dc9a3355a81c66e333aa092ab3e27bd59b1baa4fbe0c8d25",
+      "after": "6481af50f5ba29b135e7c6e94b1120476cb4a272fa9880df7fb06d6e3d158ea1"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.4999999999999925
+  },
+  {
+    "name": "drive054",
+    "tick": 212,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        19.739815368926088,
+        2.845466403246519,
+        -9.222016721840703
+      ],
+      "aim": [
+        27.504974954915795,
+        0.7168438284614069,
+        0.8476303189296175
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11828073,
+      11729520
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      2.264,
+      2.145,
+      2.171
+    ],
+    "sha256": {
+      "before": "9d7ab6e90ece35fb46a0fee3f51dd815a20402a4ed46f3a42a4a939119c84188",
+      "after": "0c3d8ba5bfd2a3cee1143314e71fa378d6886f4ec685bf15d6687987d50b2fca"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.5333333333333257
+  },
+  {
+    "name": "drive055",
+    "tick": 214,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        19.996510964029838,
+        2.8564919867311964,
+        -8.986836877134749
+      ],
+      "aim": [
+        27.740570380072796,
+        0.724159568184298,
+        1.1229891492526747
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11828946,
+      11730393
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      2.339,
+      2.223,
+      2.233
+    ],
+    "sha256": {
+      "before": "70d25afcde5559f346faec3dd113ca6d6976405c3b6234eee485abc5523db624",
+      "after": "66f85e66b6afbdf8547cd57a68c5dead66ba03bcbd18b7d539b2cfec10407ee7"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.566666666666659
+  },
+  {
+    "name": "drive056",
+    "tick": 216,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        20.24871330417102,
+        2.8670528312692305,
+        -8.739566551916141
+      ],
+      "aim": [
+        27.977955380897328,
+        0.7297079394380255,
+        1.4062892977861736
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11828265,
+      11729712
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      2.404,
+      2.282,
+      2.281
+    ],
+    "sha256": {
+      "before": "b991c2ddab530dec861d425dc330d23c4632d54f7f2c0363460db9b3d959234b",
+      "after": "c9d4b4071bbc8ab927da342da6a68e77bd51728ad0ac891293f19c90ff044528"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.599999999999992
+  },
+  {
+    "name": "drive057",
+    "tick": 218,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        20.497673673545805,
+        2.877250765456729,
+        -8.481315995149487
+      ],
+      "aim": [
+        28.217380996394652,
+        0.7358563940073761,
+        1.697335930584785
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11913303,
+      11807910
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      2.406,
+      2.268,
+      2.268
+    ],
+    "sha256": {
+      "before": "6d8f9a8d71eeecde634febad4bd8f1a1bb6cafaabac237823536a3c3fec5c916",
+      "after": "f971fdd66e935f3059864efbbfc016aa132c0327a587d0395fec71a979d3ec3e"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.6333333333333253
+  },
+  {
+    "name": "drive058",
+    "tick": 220,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        20.744500103772737,
+        2.8874490236496158,
+        -8.213013611578077
+      ],
+      "aim": [
+        28.45910530991901,
+        0.7429020550089174,
+        1.9959269430617326
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11915091,
+      11809824
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      2.415,
+      2.285,
+      2.272
+    ],
+    "sha256": {
+      "before": "3d370028c8598b25a6927b75345ddb8a41b5eee0115fa5ad47f8d83a164399d9",
+      "after": "1f8c155162fdfe4fd932216d2ea12a314f564812f187e78778418ada5f77c966"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.6666666666666585
+  },
+  {
+    "name": "drive059",
+    "tick": 222,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        20.990162555747915,
+        2.897780595805955,
+        -7.935432524225774
+      ],
+      "aim": [
+        28.703378749595572,
+        0.7504938887311532,
+        2.301863324863035
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11914335,
+      11809068
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      2.5,
+      2.366,
+      2.327
+    ],
+    "sha256": {
+      "before": "963db260c15971c39bf76f5baa9c785db463e2899e90852f93a49f4112ff717e",
+      "after": "23f03d8817684d9b10185f149e547f49538f21c13fb206c81a51fe6e9fdaeea1"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 1,
+      "triangles": 850,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 3.6999999999999917
+  }
+]

@@ -91,7 +91,8 @@ export function indirect(scene, pilot, materials) {
     return tex;
   }
   const day = map(bounce.data, 'Street bounce');
-  const lamps = streetPools(heads, ground, pilot.shopOpenings);
+  const openings = pilot.store ? [...(pilot.shopOpenings ?? []), pilot.store.opening] : pilot.shopOpenings;
+  const lamps = streetPools(heads, ground, openings);
   for (let i = 3; i < lamps.length; i += 4) lamps[i] = bounce.data[i];
   const night = map(lamps, 'Municipal luminaires');
   const bytes = new Uint8Array(lamps.length);
@@ -99,6 +100,8 @@ export function indirect(scene, pilot, materials) {
   for (const [kind, mat] of materials) {
     if (wallKinds.has(kind)) new WallBounce(mat, walls);
   }
+  for (const mat of pilot.fitted?.walls ?? []) new WallBounce(mat, walls);
+  if (pilot.store?.shell) new WallBounce(pilot.store.shell, walls);
   let wallSource;
   const surfaces = [...receivers].map((k) => materials.get(k)).filter(Boolean);
   for (const mat of surfaces) new CrownShade(mat, wide);

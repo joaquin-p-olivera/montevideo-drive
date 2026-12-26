@@ -1,0 +1,506 @@
+{
+  "baseline": {
+    "textures/asphalt_02_diff_1k.jpg": {
+      "role": "color",
+      "original": 392439,
+      "ktx2": 228302,
+      "rgb_rmse": 12.58,
+      "alpha_max": 0,
+      "srgb": true,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 699064
+      }
+    },
+    "textures/brick_wall_02_diff_1k.jpg": {
+      "role": "color",
+      "original": 294432,
+      "ktx2": 255907,
+      "rgb_rmse": 7.429,
+      "alpha_max": 0,
+      "srgb": true,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 699064
+      }
+    },
+    "textures/clay_plaster_diff_1k.jpg": {
+      "role": "color",
+      "original": 29593,
+      "ktx2": 65682,
+      "rgb_rmse": 1.881,
+      "alpha_max": 0,
+      "srgb": true,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 699064
+      }
+    },
+    "textures/coast_sand_01_diff_1k.jpg": {
+      "role": "color",
+      "original": 270278,
+      "ktx2": 226531,
+      "rgb_rmse": 6.632,
+      "alpha_max": 0,
+      "srgb": true,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 699064
+      }
+    },
+    "textures/concrete_pavement_diff_1k.jpg": {
+      "role": "color",
+      "original": 235271,
+      "ktx2": 217526,
+      "rgb_rmse": 5.592,
+      "alpha_max": 0,
+      "srgb": true,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 699064
+      }
+    },
+    "textures/concrete_tiles_diff_1k.jpg": {
+      "role": "color",
+      "original": 218038,
+      "ktx2": 208070,
+      "rgb_rmse": 5.07,
+      "alpha_max": 0,
+      "srgb": true,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 699064
+      }
+    },
+    "textures/film/asphalt_02_diff_2k.jpg": {
+      "role": "color",
+      "original": 2401602,
+      "ktx2": 873881,
+      "rgb_rmse": 13.142,
+      "alpha_max": 0,
+      "srgb": true,
+      "alpha": false,
+      "levels": 12,
+      "rgba": {
+        "format": 32856,
+        "bytes": 22369620
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 5592432
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 2796216
+      }
+    },
+    "textures/film/brick_wall_02_diff_2k.jpg": {
+      "role": "color",
+      "original": 1643097,
+      "ktx2": 945511,
+      "rgb_rmse": 8.088,
+      "alpha_max": 0,
+      "srgb": true,
+      "alpha": false,
+      "levels": 12,
+      "rgba": {
+        "format": 32856,
+        "bytes": 22369620
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 5592432
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 2796216
+      }
+    },
+    "textures/film/clay_plaster_diff_2k.jpg": {
+      "role": "color",
+      "original": 331495,
+      "ktx2": 402861,
+      "rgb_rmse": 2.115,
+      "alpha_max": 0,
+      "srgb": true,
+      "alpha": false,
+      "levels": 12,
+      "rgba": {
+        "format": 32856,
+        "bytes": 22369620
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 5592432
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 2796216
+      }
+    },
+    "textures/film/concrete_pavement_diff_2k.jpg": {
+      "role": "color",
+      "original": 1516785,
+      "ktx2": 837701,
+      "rgb_rmse": 6.804,
+      "alpha_max": 0,
+      "srgb": true,
+      "alpha": false,
+      "levels": 12,
+      "rgba": {
+        "format": 32856,
+        "bytes": 22369620
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 5592432
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 2796216
+      }
+    },
+    "textures/gravel_concrete_diff_1k.jpg": {
+      "role": "color",
+      "original": 321274,
+      "ktx2": 215442,
+      "rgb_rmse": 9.215,
+      "alpha_max": 0,
+      "srgb": true,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 699064
+      }
+    },
+    "textures/leafy_grass_diff_1k.jpg": {
+      "role": "color",
+      "original": 341762,
+      "ktx2": 264903,
+      "rgb_rmse": 9.097,
+      "alpha_max": 0,
+      "srgb": true,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 699064
+      }
+    },
+    "textures/peak/asphalt_02_diff_4k.jpg": {
+      "role": "color",
+      "original": 6566922,
+      "ktx2": 3524739,
+      "rgb_rmse": 11.166,
+      "alpha_max": 0,
+      "srgb": true,
+      "alpha": false,
+      "levels": 13,
+      "rgba": {
+        "format": 32856,
+        "bytes": 89478484
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 22369648
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 11184824
+      }
+    },
+    "textures/asphalt_02_nor_1k.jpg": {
+      "role": "normal",
+      "original": 387820,
+      "ktx2": 1273421,
+      "degrees_p95": 4.875,
+      "srgb": false,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37808,
+        "bytes": 1398128
+      }
+    },
+    "textures/brick_wall_02_nor_1k.jpg": {
+      "role": "normal",
+      "original": 367388,
+      "ktx2": 1229594,
+      "degrees_p95": 4.64,
+      "srgb": false,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37808,
+        "bytes": 1398128
+      }
+    },
+    "textures/clay_plaster_nor_1k.jpg": {
+      "role": "normal",
+      "original": 195326,
+      "ktx2": 847999,
+      "degrees_p95": 2.834,
+      "srgb": false,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37808,
+        "bytes": 1398128
+      }
+    },
+    "textures/concrete_pavement_nor_1k.jpg": {
+      "role": "normal",
+      "original": 399178,
+      "ktx2": 1209557,
+      "degrees_p95": 3.145,
+      "srgb": false,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37808,
+        "bytes": 1398128
+      }
+    },
+    "textures/concrete_tiles_nor_1k.jpg": {
+      "role": "normal",
+      "original": 272402,
+      "ktx2": 992919,
+      "degrees_p95": 3.944,
+      "srgb": false,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37808,
+        "bytes": 1398128
+      }
+    },
+    "textures/waternormals.jpg": {
+      "role": "normal",
+      "original": 248813,
+      "ktx2": 568990,
+      "degrees_p95": 3.441,
+      "srgb": false,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37808,
+        "bytes": 1398128
+      }
+    },
+    "textures/rivera/minerals.jpg": {
+      "role": "linear",
+      "original": 810742,
+      "ktx2": 1354892,
+      "rgb_rmse": 11.128,
+      "alpha_max": 0,
+      "srgb": false,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37808,
+        "bytes": 1398128
+      }
+    },
+    "models/buceo/rivera/frontages-light.png": {
+      "role": "linear",
+      "original": 268443,
+      "ktx2": 364935,
+      "rgb_rmse": 1.661,
+      "alpha_max": 0,
+      "srgb": false,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37808,
+        "bytes": 1398128
+      }
+    }
+  },
+  "fine": {
+    "textures/film/brick_wall_02_diff_2k.jpg": {
+      "role": "color",
+      "original": 1643097,
+      "ktx2": 1004326,
+      "rgb_rmse": 7.633,
+      "alpha_max": 0,
+      "srgb": true,
+      "alpha": false,
+      "levels": 12,
+      "rgba": {
+        "format": 32856,
+        "bytes": 22369620
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 5592432
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 2796216
+      }
+    },
+    "textures/leafy_grass_diff_1k.jpg": {
+      "role": "color",
+      "original": 341762,
+      "ktx2": 294443,
+      "rgb_rmse": 8.36,
+      "alpha_max": 0,
+      "srgb": true,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 699064
+      }
+    }
+  }
+}

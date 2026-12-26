@@ -1,3 +1,4 @@
+import { steering } from './vehicle-controls.mjs';
 import { loadPhysicsModule } from './physics-mode.mjs';
 import { nextCarSpeed } from './car-speed.mjs';
 import { wheelPose } from './wheel-contact.js';
@@ -217,7 +218,7 @@ export class DrivingState {
       wheelAngle = move.wheelAngle;
     } else {
       this.v = nextCarSpeed(this.v, dt, throttle, brake, boost);
-      this.steer += (steerIn - this.steer) * Math.min(1, dt * 6);
+      this.steer = steering(this.steer, steerIn, this.v, dt);
       const turnRate =
         this.steer * Math.min(1, Math.abs(this.v) / 4) * (1.25 - Math.min(Math.abs(this.v) / 50, 0.6));
       newHeading = this.heading + turnRate * dt * Math.sign(this.v || 1);

@@ -1,0 +1,5695 @@
+[
+  {
+    "name": "turn",
+    "tick": 0,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        -4.635549360078656,
+        3.149680327958503,
+        4.846048094094215
+      ],
+      "aim": [
+        5.113988185117137,
+        1.149680327958503,
+        -1.2528466955228055
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12418755,
+      10849272
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      2.207,
+      2.006,
+      1.959
+    ],
+    "sha256": {
+      "before": "2909967f6ca516774213fcf9292792dd75da6fde41b3197ae3778bfc1e90cdef",
+      "after": "8ae3d7b1b020426edb74c6f16f811291b60e7d45328a1391b370c7ddedf9fc19"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        2,
+        6,
+        10
+      ],
+      "triangles": 14516,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 2,
+      "triangles": 964,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "avenue",
+    "tick": 210,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        19.477233877781558,
+        2.8342922826032755,
+        -9.443785113768115
+      ],
+      "aim": [
+        27.270948894954685,
+        0.7073717297672424,
+        0.5803851734334842
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11721987,
+      10469604
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      8.535,
+      7.186,
+      6.411
+    ],
+    "sha256": {
+      "before": "4040cff886da60259d213309a1648cb2b6113b82502c897ed5987e57cb975c50",
+      "after": "0c4aec517e500f4cef1e65131c2306d4e44c8573a2aa83c751f027513df3753e"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        4,
+        12
+      ],
+      "triangles": 14358,
+      "batches": 19
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "shop",
+    "tick": 0,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.479571,
+      189.542785,
+      -74.878898,
+      191.038276,
+      1.65
+    ],
+    "activeIndices": [
+      10741539,
+      9468807
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      25.169,
+      19.165,
+      14.903
+    ],
+    "sha256": {
+      "before": "f1e6557a3847a36d53befca0c71e7b2e025a9aff60eb90d3bb2b04bbc8f3c71e",
+      "after": "76e19edfe86e4450823afd2c9576698e5782e0e28ba1da9cfca65a064074ea82"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "canopy",
+    "tick": 0,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -98,
+      194,
+      -75,
+      192,
+      1.76
+    ],
+    "activeIndices": [
+      10878534,
+      9635079
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      7.901,
+      7.122,
+      7.366
+    ],
+    "sha256": {
+      "before": "a4dc352acabb06310febc3f7ffa1ac6e387332a3328c20ebe14bc749c5c19acf",
+      "after": "cc4095c55e58cb877a8872030413f901057d0771a92435fe57b8358fe8db059d"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "bins",
+    "tick": 0,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -119,
+      198,
+      -112,
+      199,
+      1.68
+    ],
+    "activeIndices": [
+      10086822,
+      9897801
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      4.116,
+      4.348,
+      4.286
+    ],
+    "sha256": {
+      "before": "dc121eaede4bb5a5c427e81f7e80569b3c75ea5993def59279dc1554822f143d",
+      "after": "07fb20efa3c3637af0235ee4d6914a20e97b2dead2ce0e3a5080146b7538eaa6"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        1,
+        6,
+        11
+      ],
+      "triangles": 12486,
+      "batches": 19
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 2,
+      "triangles": 964,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "homes",
+    "tick": 0,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -59.118526440000004,
+      160.7621748,
+      -67.52137928,
+      138.43747856000002,
+      5.4
+    ],
+    "activeIndices": [
+      8615085,
+      8595813
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      4.677,
+      4.612,
+      4.73
+    ],
+    "sha256": {
+      "before": "29845835838dc831855b049e368609d7dccf6fed94f90866ba9cd8c4dc19e7ce",
+      "after": "2289a7b3ddea7c5bb1483b5d75653bfab1e789a323360df204341209dcf0d4bc"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        1,
+        11,
+        6
+      ],
+      "triangles": 12236,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 2,
+      "triangles": 964,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "east",
+    "tick": 0,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -52.780042560000005,
+      131.9034912,
+      -40.22816008000001,
+      148.59031968,
+      3.6
+    ],
+    "activeIndices": [
+      8723700,
+      8723628
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.696,
+      1.635,
+      1.69
+    ],
+    "sha256": {
+      "before": "32506d86e3bd066f78265c68c56c6109916918458153adfdeb2a1d90ba2c685e",
+      "after": "9511667c2c4e116bd8ae40f9a7cebaa0eb317572f3d42539a18ff79c94767500"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        3,
+        10
+      ],
+      "triangles": 13128,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 2,
+      "triangles": 964,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "sunset",
+    "tick": 0,
+    "hour": 18.5,
+    "weather": "clear",
+    "camera": [
+      -59.118526440000004,
+      160.7621748,
+      -67.52137928,
+      138.43747856000002,
+      5.4
+    ],
+    "activeIndices": [
+      8648790,
+      8629014
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      4.574,
+      4.488,
+      4.404
+    ],
+    "sha256": {
+      "before": "230830311d42556c542eed3a826ba3248e5a70f821bb4a7d70f10970fd6ed1d8",
+      "after": "843eb9c0d417b5643d7a2b3bb91c2d936cbd39564d54a173ec27d910fa00c12c"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        1,
+        11,
+        6
+      ],
+      "triangles": 12236,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 2,
+      "triangles": 964,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "night",
+    "tick": 0,
+    "hour": 21.5,
+    "weather": "clear",
+    "camera": [
+      -77.479571,
+      189.542785,
+      -74.878898,
+      191.038276,
+      1.65
+    ],
+    "activeIndices": [
+      10853835,
+      9590430
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      17.913,
+      12.325,
+      8.699
+    ],
+    "sha256": {
+      "before": "7359d024cee73a1e9779767d72889e1c1b7211757ada686cd0c8b0d2c830174c",
+      "after": "6abcaf78136ac20a497407b0e750d88a7027d9eda86fe2e4be7557fd39616cc1"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 1
+    }
+  },
+  {
+    "name": "wet",
+    "tick": 0,
+    "hour": 16,
+    "weather": "wet",
+    "camera": [
+      -92,
+      189,
+      -74,
+      192,
+      1.74
+    ],
+    "activeIndices": [
+      13626822,
+      12106512
+    ],
+    "textures": [
+      180,
+      190
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      13.4,
+      12.515,
+      13.779
+    ],
+    "sha256": {
+      "before": "511cf175e22f373a6b4aee181d7f57e2cb50401c63751aca14921cfecb444c66",
+      "after": "c93168f75c7c4588c24f30bbdb77af715def3fc744ccffc7572d48b4593dcce6"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        2,
+        6,
+        11
+      ],
+      "triangles": 15910,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "brick",
+    "tick": 0,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -152.54915336,
+      157.8095618,
+      -172.83764792,
+      170.19410808,
+      10.6
+    ],
+    "activeIndices": [
+      7936503,
+      7851537
+    ],
+    "textures": [
+      175,
+      185
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      11.915,
+      11.827,
+      11.007
+    ],
+    "sha256": {
+      "before": "71b77723a46b94a5faadbea6a778b4bd5a8d0fb7e0fb0c0e9c5125751ef5a8a2",
+      "after": "e444ea05800f6a38019ffafcf9c4fd202787cfdd288ad98bdde980d42b1b0fd1"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        2,
+        13
+      ],
+      "triangles": 15066,
+      "batches": 16
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 2,
+      "triangles": 964,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "exit",
+    "tick": 305,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        33.84988700613776,
+        3.4978030905074036,
+        9.10146057598368
+      ],
+      "aim": [
+        42.17032762660011,
+        1.2136420700135915,
+        20.279007163350855
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11355948,
+      9941949
+    ],
+    "textures": [
+      175,
+      185
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.146,
+      1.069,
+      1.117
+    ],
+    "sha256": {
+      "before": "1baf1ff3daedb4419398db2449fbe407f8f8d71c6ec816119c78f0780287ecdc",
+      "after": "ed8dde231461dbf318fbdff4b4d12fe37a2116956792a6c75eb0367f9b8cf0fa"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        4,
+        7,
+        8
+      ],
+      "triangles": 15816,
+      "batches": 21
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "access",
+    "tick": 460,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        63.08825014374876,
+        4.139859477395138,
+        48.379802574794155
+      ],
+      "aim": [
+        71.50214362468408,
+        1.8015772747726686,
+        59.68289377296617
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      7088385,
+      7088655
+    ],
+    "textures": [
+      175,
+      185
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.015,
+      0.978,
+      1.02
+    ],
+    "sha256": {
+      "before": "46a4619f3c960d3ba19b4cb6ba53413512e75aafd171d23e101b62dba18a3ee0",
+      "after": "433f5853a8cae75d031445a4b5ad5c53c6079ad28e0331b0e50fc22f2327289b"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        7,
+        2,
+        9
+      ],
+      "triangles": 15076,
+      "batches": 18
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 2,
+      "triangles": 964,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk000",
+    "tick": 0,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.13362910000001,
+      187.2021793,
+      -74.502034268,
+      190.38290640399998,
+      1.65
+    ],
+    "activeIndices": [
+      10714389,
+      9460752
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      17.361,
+      13.049,
+      10.183
+    ],
+    "sha256": {
+      "before": "db0b2201aa4863934ef2d1c286f02dd39296b8f9c10d8b3a2b78f240a9671ca8",
+      "after": "f48c72922b8a9bd1079202b3cab6587674d1e3db8a2e30aec9efaf5dc3e13df4"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk001",
+    "tick": 5,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.2105400657143,
+      187.33592819714286,
+      -74.54971906674287,
+      190.46583072022858,
+      1.6693731017008482
+    ],
+    "activeIndices": [
+      10794060,
+      9540423
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      18.584,
+      13.905,
+      10.653
+    ],
+    "sha256": {
+      "before": "9fbf91e30054a58393c704705e191771e8b849297439d9232d3348fcf9f402b6",
+      "after": "ee357231faf0a3c799e41a9382c096b766902a60cbdb7b8b6e62fc260e82cc3c"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk002",
+    "tick": 10,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.28745103142857,
+      187.46967709428571,
+      -74.59740386548572,
+      190.54875503645715,
+      1.6683606115818685
+    ],
+    "activeIndices": [
+      10776069,
+      9522234
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      19.466,
+      14.522,
+      11.084
+    ],
+    "sha256": {
+      "before": "b6b5110be3a83b7d7027034b65ff30770e9598c2245973a32e9d19571c29dfad",
+      "after": "1d310676b24a76d1b203e89b7826afef578de8b1eed2ea33697c80d0edc7029c"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk003",
+    "tick": 15,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.36436199714286,
+      187.6034259914286,
+      -74.64508866422858,
+      190.63167935268572,
+      1.6480279352041243
+    ],
+    "activeIndices": [
+      10851618,
+      9597783
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      20.568,
+      15.437,
+      11.751
+    ],
+    "sha256": {
+      "before": "9a383486949f4d248dbeb980db7554f669437f29b4e78097b9da7cd2958fe82e",
+      "after": "10328ca51552f5431b514b91c33aff877144f3b1929212a51d222188d3ff1ee0"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk004",
+    "tick": 20,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.44127296285716,
+      187.73717488857145,
+      -74.69277346297143,
+      190.7146036689143,
+      1.629770389003868
+    ],
+    "activeIndices": [
+      10859088,
+      9605253
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      21.901,
+      16.593,
+      12.612
+    ],
+    "sha256": {
+      "before": "6726ebf631f97045ae6d45defcf6fd475ac5255deda32222ab839b46c0d6a020",
+      "after": "bcada2a0154a75ce69996be4403b1ed997a867d371422f7dee99387c3358ac99"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk005",
+    "tick": 25,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.51818392857143,
+      187.8709237857143,
+      -74.7404582617143,
+      190.79752798514286,
+      1.6327997073857032
+    ],
+    "activeIndices": [
+      10857303,
+      9600588
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      23.079,
+      17.582,
+      13.366
+    ],
+    "sha256": {
+      "before": "f8b4523e3e756a68a155b6a01c9ee0ed109a6893f2a58fe0336e495a90bcaf13",
+      "after": "c9a9657a754684b67ae4af8e0d9fb105db54682d147d4f6b1ff8fb80db7b6b0b"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk006",
+    "tick": 30,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.59509489428572,
+      188.00467268285715,
+      -74.78814306045714,
+      190.88045230137143,
+      1.65392825168557
+    ],
+    "activeIndices": [
+      10849716,
+      9593106
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      24.363,
+      18.628,
+      14.163
+    ],
+    "sha256": {
+      "before": "59ead09ba8927c4b633f8b873a9e759e4c2ba3663444a5c9e257822725b35b38",
+      "after": "0fb2b47f9189535ccbd6bfabeed23d61a76cfecdaa426563b11a580fa815847a"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk007",
+    "tick": 35,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.67200586000001,
+      188.13842158,
+      -74.83582785920001,
+      190.9633766176,
+      1.6709232433584933
+    ],
+    "activeIndices": [
+      10849842,
+      9593232
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      24.408,
+      18.713,
+      14.331
+    ],
+    "sha256": {
+      "before": "8af9ec7a2ac360a212a50ad8a3f81a162a9ce650f71063dbe083be02c10bbe90",
+      "after": "994ecb88e28669acc68bfafa83de900f89b9b635228078a0d7527a43488c6002"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk008",
+    "tick": 40,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.74891682571429,
+      188.27217047714288,
+      -74.88351265794286,
+      191.04630093382858,
+      1.6659014870042026
+    ],
+    "activeIndices": [
+      10824438,
+      9567828
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      24.241,
+      18.626,
+      14.368
+    ],
+    "sha256": {
+      "before": "fbabd30b8f131b3be309a86376130238a7e4bb3545100a6e270a87c1ef46629a",
+      "after": "4aa360f2ec69ee1148cb5192e497f5422dd82fa893d96d33939ab2dda17a34d3"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk009",
+    "tick": 45,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.82582779142858,
+      188.40591937428573,
+      -74.93119745668572,
+      191.12922525005715,
+      1.644147189397533
+    ],
+    "activeIndices": [
+      10801836,
+      9545226
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      24.505,
+      18.997,
+      14.692
+    ],
+    "sha256": {
+      "before": "0fe2397d0a75fece16c49dd97e900af46a2529069f46d47096d005bf5dcc0113",
+      "after": "435963cb327d98262929b33f5c5f386aa7db155064db7f0a232b4786b7ddcab5"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk010",
+    "tick": 50,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.90273875714287,
+      188.53966827142858,
+      -74.97888225542857,
+      191.21214956628572,
+      1.628551585932
+    ],
+    "activeIndices": [
+      10796847,
+      9540237
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      24.575,
+      19.141,
+      14.824
+    ],
+    "sha256": {
+      "before": "2c44728b66a359067de53a72819d5a755355e7d28ed2a4a4de5ff526103602c8",
+      "after": "9688c6c374c1ee0a6da477a41c1f653debe8a5e5678616f38704c6283ad16678"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk011",
+    "tick": 55,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.97964972285715,
+      188.67341716857143,
+      -75.02656705417144,
+      191.2950738825143,
+      1.6355253480293261
+    ],
+    "activeIndices": [
+      10779621,
+      9520179
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      24.729,
+      19.226,
+      14.895
+    ],
+    "sha256": {
+      "before": "bb821e048b7cb661639d73bea6e96a95461efe410209f2227dc05a58d2fe4d5d",
+      "after": "8ed6d74a949f3a4227e5ec47b308ec310f9c86a73257f008fadbd8bf216b9c4a"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk012",
+    "tick": 60,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.05656068857144,
+      188.80716606571428,
+      -75.07425185291429,
+      191.37799819874286,
+      1.6577302461297894
+    ],
+    "activeIndices": [
+      10776219,
+      9516777
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      24.932,
+      19.339,
+      14.961
+    ],
+    "sha256": {
+      "before": "67b860b2864b115f45b19f5f1694ca3ab90dc55b0e2263f785b65000c467333c",
+      "after": "07f76ea907e2d13a6682b54b7485ea3609f3869d73744c31028722775dde25a8"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk013",
+    "tick": 65,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.13347165428573,
+      188.94091496285716,
+      -75.12193665165715,
+      191.46092251497143,
+      1.6718008947588945
+    ],
+    "activeIndices": [
+      10752162,
+      9492720
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      24.39,
+      18.781,
+      14.495
+    ],
+    "sha256": {
+      "before": "090b56e210eab9db4bed8f1aea403325e472708a64c1cbd7571e3eda20b6d278",
+      "after": "ab39c16e3f349271e5967cc0cdaab155ef1840b86127d57a57fa920b146a1886"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk014",
+    "tick": 70,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.21038262,
+      189.07466386000002,
+      -75.1696214504,
+      191.5438468312,
+      1.6629312755504344
+    ],
+    "activeIndices": [
+      10753467,
+      9493920
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      23.867,
+      18.336,
+      14.196
+    ],
+    "sha256": {
+      "before": "da7edc193c88a0758a39c38bee1867f9a57265ad0825d71f3e670df9ab9019b1",
+      "after": "2437325fef193be788f378a7063512af012fcd0abed8a5d09af53f6a82c1aa26"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk015",
+    "tick": 75,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.2872935857143,
+      189.20841275714287,
+      -75.21730624914287,
+      191.62677114742857,
+      1.6404545577394136
+    ],
+    "activeIndices": [
+      10753677,
+      9494130
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      23.256,
+      17.931,
+      13.933
+    ],
+    "sha256": {
+      "before": "77a834b75f094d3b44f0bfb4ffef01af18fc513e977e42a504e6c7febe4ce7d1",
+      "after": "f7196c1e4a97a8d16d480022080f651578045b2b0ff2e4fe52cce13a45178a23"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk016",
+    "tick": 80,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.36420455142859,
+      189.34216165428572,
+      -75.26499104788572,
+      191.70969546365714,
+      1.628022152536091
+    ],
+    "activeIndices": [
+      10743384,
+      9483837
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      22.609,
+      17.464,
+      13.581
+    ],
+    "sha256": {
+      "before": "18d70fd201428e387bde79afb4951e9ec99fad5c8a897b4408435e2a8d86836f",
+      "after": "c69ffc4271b5910db4d015370c878de4691a009de6b6f7f560aaf25dd448a10e"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk017",
+    "tick": 85,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.44111551714286,
+      189.47591055142857,
+      -75.31267584662858,
+      191.7926197798857,
+      1.63871621589707
+    ],
+    "activeIndices": [
+      10732953,
+      9473406
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      22.104,
+      17.002,
+      13.217
+    ],
+    "sha256": {
+      "before": "537989b66264f6961b4fb53242428345dc4be93fd1967daad0c761d67dedfe8e",
+      "after": "57095e1362261222c18f9b8ac5853b52f92c6546323542aeaba37c946d45d4ff"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk018",
+    "tick": 90,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.51802648285715,
+      189.60965944857145,
+      -75.36036064537143,
+      191.87554409611428,
+      1.6612837841029298
+    ],
+    "activeIndices": [
+      10691997,
+      9432432
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      21.558,
+      16.522,
+      12.832
+    ],
+    "sha256": {
+      "before": "3acb1220984833d20c7e2309bc67557ad1c214e030ddc226fe56a909e9cd87e3",
+      "after": "ed54b29aadc4d54b2fcc7c1689ab16ea2c698bf7a01ae1b3c110c6b735ee1246"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk019",
+    "tick": 95,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.59493744857143,
+      189.7434083457143,
+      -75.4080454441143,
+      191.95846841234285,
+      1.6719778474639089
+    ],
+    "activeIndices": [
+      10686741,
+      9427176
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      21.23,
+      16.219,
+      12.581
+    ],
+    "sha256": {
+      "before": "aef2e25e075002f298117862e9e8465f622c129ef812cd635272aa1ee863040c",
+      "after": "288e00123b6ec4fbb20ae77908b5b4a4e3de4c5c5ad9f2e177e2a4b4e5826eab"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk020",
+    "tick": 100,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.67184841428572,
+      189.87715724285715,
+      -75.45573024285714,
+      192.04139272857142,
+      1.6595454422605862
+    ],
+    "activeIndices": [
+      10747995,
+      9488526
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      20.626,
+      15.673,
+      12.115
+    ],
+    "sha256": {
+      "before": "23265ba7b5ef8217669249a8f58daacf3eeb06a5855efe93512b0840ac7c0e0a",
+      "after": "75ecd83c7b24c33b342c7940cce38e84967038c6f8471df3badd98cfe0797cb6"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk021",
+    "tick": 105,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.74875938000001,
+      190.01090614,
+      -75.50341504160001,
+      192.1243170448,
+      1.6370687244495654
+    ],
+    "activeIndices": [
+      10742154,
+      9482553
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      19.909,
+      15.148,
+      11.731
+    ],
+    "sha256": {
+      "before": "97b4d4916644fa14383ee06ef0743247dee2187e01dc85eb60c8098f3ffc6a38",
+      "after": "27caa9f496f1eb343bb1fefebed04630af9bb530f74005b5271a25e63e553090"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk022",
+    "tick": 110,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.82567034571429,
+      190.14465503714285,
+      -75.55109984034286,
+      192.20724136102857,
+      1.6281991052411053
+    ],
+    "activeIndices": [
+      10740012,
+      9480411
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      19.328,
+      14.643,
+      11.324
+    ],
+    "sha256": {
+      "before": "9ce25a32fc14aaa04c00dc146447179b2d93ae3270a08496ad6c20ae1ddbdcae",
+      "after": "91b5262363757d4e66226eadf7e7f9a09644172f92298665feaeb7a2626387b9"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk023",
+    "tick": 115,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.90258131142858,
+      190.27840393428573,
+      -75.59878463908572,
+      192.29016567725714,
+      1.6422697538702105
+    ],
+    "activeIndices": [
+      10778367,
+      9518766
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      18.931,
+      14.308,
+      11.091
+    ],
+    "sha256": {
+      "before": "7cd36849a1d89e7c63e6fda78cb2070cdaf9ecf8beba6a419f5365b716d294f3",
+      "after": "67cd2ccff30fe0c3e534ab2a78a6ff1a45df4f1bb60d70fef7044e1d035c56e9"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk024",
+    "tick": 120,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.97949227714287,
+      190.41215283142859,
+      -75.64646943782857,
+      192.3730899934857,
+      1.6644746519706737
+    ],
+    "activeIndices": [
+      10822011,
+      9562410
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      18.63,
+      14.089,
+      10.94
+    ],
+    "sha256": {
+      "before": "a7585cee5c96428fc363395940f20a95850816739eded89ca70a50fa16ab2c1b",
+      "after": "98558181eacf2985cf0130c513d66f42ef85787536818004457e1d377b28126c"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk025",
+    "tick": 125,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.05640324285714,
+      190.54590172857144,
+      -75.69415423657144,
+      192.45601430971428,
+      1.671448414068
+    ],
+    "activeIndices": [
+      10820835,
+      9561234
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      18.262,
+      13.734,
+      10.668
+    ],
+    "sha256": {
+      "before": "804df4dd6ae1d06bba2e66c406e52aceb441dd2cfd692383142905cbce7ce659",
+      "after": "67dab96de2722a6bb5adc13c82efacee982a42237456e3d9b574c92ed3ab53e6"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk026",
+    "tick": 130,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.13331420857143,
+      190.6796506257143,
+      -75.74183903531429,
+      192.53893862594285,
+      1.6558528106024668
+    ],
+    "activeIndices": [
+      10968954,
+      9709284
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      17.583,
+      13.239,
+      10.295
+    ],
+    "sha256": {
+      "before": "a893f6022731e12573a1569a511e7ae1657cd067531d5b5c37ec70e0faca5da6",
+      "after": "dc814c82f9fdfca00e8359809a5830e7908989eef338073c946ac983df5e35bd"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk027",
+    "tick": 135,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.21022517428572,
+      190.81339952285714,
+      -75.78952383405715,
+      192.62186294217142,
+      1.6340985129957972
+    ],
+    "activeIndices": [
+      11018064,
+      9758394
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      16.865,
+      12.773,
+      9.954
+    ],
+    "sha256": {
+      "before": "86d5b2766ea48e16cd7287df64ca355b2ee0c65d1345e4196c3ca924b91bba7b",
+      "after": "73281ba9decf82e63d0e8913fa5f43698f2576ef65d55e16c45f1482fda3e826"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk028",
+    "tick": 140,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.28713614,
+      190.94714842000002,
+      -75.83720863280001,
+      192.7047872584,
+      1.6290767566415065
+    ],
+    "activeIndices": [
+      11005671,
+      9745932
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      16.326,
+      12.375,
+      9.658
+    ],
+    "sha256": {
+      "before": "f0ea7ddc4f56839a7772b0a600887a8b6927d2c5f2723c12eb9cc1b98d35a410",
+      "after": "b5736643952404faf8828c14d0fdfb5c2c4fcfead822f13ff8e04cf6fe6b4d79"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk029",
+    "tick": 145,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.36404710571429,
+      191.08089731714287,
+      -75.88489343154286,
+      192.78771157462856,
+      1.64607174831443
+    ],
+    "activeIndices": [
+      11003478,
+      9745107
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      15.632,
+      11.816,
+      9.241
+    ],
+    "sha256": {
+      "before": "94263221b117a07c541a6a3ad5fb42f0c236fa5d4f2a83747ae971876798b7ee",
+      "after": "1b7d84334db58f1c0bdfaea583b23756e762ed442901bf899265d7cd4a7ea2e2"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk030",
+    "tick": 150,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.44095807142858,
+      191.21464621428572,
+      -75.93257823028573,
+      192.87063589085713,
+      1.6672002926142966
+    ],
+    "activeIndices": [
+      11050458,
+      9791319
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      14.94,
+      11.232,
+      8.78
+    ],
+    "sha256": {
+      "before": "1c80e97cfe05cf96d972212927c70d7255e948852684188fb6de75f6f5a87fb3",
+      "after": "549701e536f84dbc2be0cde15c4213e4b24756a94a9eb20b8ceff16c7830dc5b"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk031",
+    "tick": 155,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.51786903714286,
+      191.34839511142857,
+      -75.98026302902858,
+      192.9535602070857,
+      1.6702296109961319
+    ],
+    "activeIndices": [
+      10973028,
+      9713961
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      14.207,
+      10.612,
+      8.298
+    ],
+    "sha256": {
+      "before": "9820fb10ede808bc74f2ded87869bb7932a0e293b0db3e043c5673fa41f78312",
+      "after": "f70d197674c12ec30bd291b896def9df55f0158b0b9a4b28d632dd9da1cb018f"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk032",
+    "tick": 160,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.59478000285715,
+      191.48214400857142,
+      -76.02794782777144,
+      193.03648452331427,
+      1.6519720647958755
+    ],
+    "activeIndices": [
+      10959153,
+      9700122
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      13.352,
+      9.945,
+      7.791
+    ],
+    "sha256": {
+      "before": "e675c659404acb2f41c5d0c2a43854f0151ab00274451b2db9e282aaa6b14fbc",
+      "after": "889534000fca02475de7018a8c9c58faae56239514f48ead686eafa7885aced5"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk033",
+    "tick": 165,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.67169096857144,
+      191.6158929057143,
+      -76.07563262651429,
+      193.11940883954284,
+      1.6316393884181313
+    ],
+    "activeIndices": [
+      11020674,
+      9761895
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      12.71,
+      9.454,
+      7.416
+    ],
+    "sha256": {
+      "before": "f155825d14b701b5f75d13350b27b80f9cdf4a5c2a84260f35e8dc34d98743e9",
+      "after": "48f7f873eaf31f1d4e93d1048fca4dda07936822b88c2f90ec5bb9f5be525970"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk034",
+    "tick": 170,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.74860193428572,
+      191.74964180285716,
+      -76.12331742525716,
+      193.2023331557714,
+      1.6306268982991516
+    ],
+    "activeIndices": [
+      10999656,
+      9740877
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      12.265,
+      9.097,
+      7.167
+    ],
+    "sha256": {
+      "before": "a65b43e23695ce5080b71734d4f0376afb0da8618e941351914b367e70f0b22f",
+      "after": "c0dab7e8d6e6abf414e191ed5565a475f36d85004a011cb01d7f46d2100a3f7d"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "walk035",
+    "tick": 175,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.8255129,
+      191.8833907,
+      -76.171002224,
+      193.28525747199998,
+      1.65
+    ],
+    "activeIndices": [
+      10948413,
+      9713730
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      11.92,
+      8.757,
+      6.868
+    ],
+    "sha256": {
+      "before": "26766707a321fd979d02fddae667412178896c20a91f5217812a02eca0c35dbb",
+      "after": "33dc5d3b1a7790b8167c9f593e3ca6030ecd46e82f3c1f3f305c85a445828ee5"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 0,
+      "triangles": 2190,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive000",
+    "tick": 90,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        1.1865124671943903,
+        3.0490051377302088,
+        1.2040145741883066
+      ],
+      "aim": [
+        11.802727656808017,
+        0.8709536581865347,
+        -5.437036778785114
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12305841,
+      10732899
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      2.901,
+      2.569,
+      2.469
+    ],
+    "sha256": {
+      "before": "dae25b1799df8cfe729dceab17445f873f3deffce92edd2c050cd33097b65efb",
+      "after": "fd9d9a086ce0b7dcfcbd2b2edd1118fdf0c6862fb50d92f63356c8b5cedd51e2"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        2,
+        6,
+        10
+      ],
+      "triangles": 14516,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 2,
+      "triangles": 964,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive001",
+    "tick": 95,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        1.8637953120158386,
+        3.0277825883790648,
+        0.7803353182000023
+      ],
+      "aim": [
+        12.54228916771315,
+        0.8386992048847617,
+        -5.899674911573612
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12271773,
+      10702164
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      3.05,
+      2.652,
+      2.513
+    ],
+    "sha256": {
+      "before": "2d06b0fee1f8969723d562cfed2632f7decd4de5acaf65fb3d965e3b60b356c4",
+      "after": "1abce07e94c0f3838c091c00f1adbad91c0b11684026a6368e6cc964905b3b21"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        2,
+        6,
+        10
+      ],
+      "triangles": 14516,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 2,
+      "triangles": 964,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive002",
+    "tick": 100,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        2.5792687559803653,
+        3.0053732002627704,
+        0.3327656525336522
+      ],
+      "aim": [
+        13.32013487303523,
+        0.8053010442341559,
+        -6.386262003250863
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12265065,
+      10695444
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      3.219,
+      2.746,
+      2.64
+    ],
+    "sha256": {
+      "before": "5f92546bbbb0f3298bca51b2d78e3952d4a59af947c952803a2a0922b9045d25",
+      "after": "3f6854ec6e2dd057a134da19b3976623b144d46c47d7a33d78c0a7873ef8e4eb"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        2,
+        6,
+        10
+      ],
+      "triangles": 14516,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 2,
+      "triangles": 964,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive003",
+    "tick": 105,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        3.33001822970418,
+        2.9803953391296325,
+        -0.13879633384641465
+      ],
+      "aim": [
+        14.142746344914798,
+        0.7643621462348857,
+        -6.88053163239266
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9566250,
+      8616255
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      3.537,
+      3.039,
+      2.897
+    ],
+    "sha256": {
+      "before": "599eee54fdf71192e5b5d11e761e7f9d6b684a5b1b3da8d8b3c165268ea9b7af",
+      "after": "9b57d2daf505479b776d262be2e2b21e801de6115e48ab2b16beba54aa71fcc4"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 2,
+      "triangles": 964,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive004",
+    "tick": 110,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        4.047158704512839,
+        2.95066159190781,
+        -0.6648766944169608
+      ],
+      "aim": [
+        15.077538303929217,
+        0.7226368643868639,
+        -7.153785070281373
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9543090,
+      8592591
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      3.585,
+      3.116,
+      3.004
+    ],
+    "sha256": {
+      "before": "850362c2ecafa8e8c325744206e4e581500ffba9ce427ee2dc33a1d453d4939c",
+      "after": "a471eb0364785cd2cba055e5ccd58792c5473528df59949160f7dab3843fade5"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 2,
+      "triangles": 964,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive005",
+    "tick": 115,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        4.69229609423185,
+        2.924467063659339,
+        -1.291716259074974
+      ],
+      "aim": [
+        16.043599621123022,
+        0.7035978694682754,
+        -7.252219058073933
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9497043,
+      8547012
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      3.406,
+      3.006,
+      2.916
+    ],
+    "sha256": {
+      "before": "38118b3985c96d27caa40d3bd1c312d714f6c79a97ec27fc9c03c06851e24bcd",
+      "after": "3df172d06459d51cf9a88ede769a15f163669610a2d106536f9b821dd062ac7a"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 2,
+      "triangles": 964,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive006",
+    "tick": 120,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        5.283071659589822,
+        2.903203113977156,
+        -2.0111425774382212
+      ],
+      "aim": [
+        16.984092250912468,
+        0.6824501238115168,
+        -7.2493087127260765
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9534405,
+      8583594
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      3.483,
+      3.009,
+      2.891
+    ],
+    "sha256": {
+      "before": "f7515edea3f120ab646354015ca73562594ab4ff1926f7ac40abb706186eef08",
+      "after": "6242263ed9d2954d337da676fe4878e096f702bbe9eec8c85434249de045a9b1"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive007",
+    "tick": 125,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        5.850676734707079,
+        2.8782600836880903,
+        -2.7953938097332127
+      ],
+      "aim": [
+        17.88407290129119,
+        0.6523331180678884,
+        -7.176298129928796
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9462840,
+      8512029
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      3.616,
+      3.171,
+      3.09
+    ],
+    "sha256": {
+      "before": "0bb04c0e557bce101097986521c03c8b29423a21f60f51008343f626ec0c66a7",
+      "after": "45d07507c962730a89fc00ed62185d3d893c7e568aae8fc09fe1f0eb9fe76d17"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive008",
+    "tick": 130,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        6.423940443051492,
+        2.85745243418776,
+        -3.6147307702429146
+      ],
+      "aim": [
+        18.742434091741885,
+        0.6448294024289183,
+        -7.04421587999056
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9539247,
+      8588436
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      3.509,
+      3.086,
+      3.034
+    ],
+    "sha256": {
+      "before": "6a5cc507c0c22988f0531a84cb29cd37305401f43207be71edff9d89fadbb633",
+      "after": "e1445b53a726e3fa7ace3dca2ed134e19c75a86c7e7f7516a3b427d586400f6e"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive009",
+    "tick": 135,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        7.023870048522781,
+        2.8436346232943883,
+        -4.442929471230229
+      ],
+      "aim": [
+        19.560035562422257,
+        0.6357709842747834,
+        -6.855519811919606
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9553974,
+      8600229
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      3.491,
+      3.102,
+      3.061
+    ],
+    "sha256": {
+      "before": "5dd5de6f184e1d5f2017284f897fe87cd5ac244b1b1c909cc13fe87f754543fe",
+      "after": "f5f349db20ae1b10861c07bdea1218d44ea22eb1608896a9ce660248f7400d8d"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive010",
+    "tick": 140,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        7.663323789725979,
+        2.8271599427333207,
+        -5.258583338793585
+      ],
+      "aim": [
+        20.336252845209103,
+        0.6176915957570905,
+        -6.610189427317806
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9584553,
+      8630784
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      3.56,
+      3.168,
+      3.138
+    ],
+    "sha256": {
+      "before": "4e02e582d0e88b67d621a8ca2f979b5adca929f14061c9d51a466832654eede5",
+      "after": "a992761ea4e7b698d090ab9cfb36604140c7db9bece394a38d821df966f66af3"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive011",
+    "tick": 145,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        8.348592173354845,
+        2.8111010588200003,
+        -6.044933087516426
+      ],
+      "aim": [
+        21.068706648775418,
+        0.607676520022018,
+        -6.308485685829169
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9392154,
+      8432700
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      3.582,
+      3.179,
+      3.153
+    ],
+    "sha256": {
+      "before": "a3aadb03041134fac5dc1f6015def663a2ddc081a7ef5fc66a125d2f55a76e1e",
+      "after": "d0ce6c2ec3cf24c39e7b4002cbff9dc1129662a315f20cf5feedb389e794c257"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive012",
+    "tick": 150,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        9.081296684604212,
+        2.7973573505745826,
+        -6.7891924012794505
+      ],
+      "aim": [
+        21.75385710973147,
+        0.6004548405340486,
+        -5.95193325157291
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9397704,
+      8441118
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      3.648,
+      3.237,
+      3.198
+    ],
+    "sha256": {
+      "before": "8971d77c113e2d16eb05aa0285bad89d27cff1f0e41a829bd64d162ad1a0c7b9",
+      "after": "65cbadac8fb03b55b251d8339c01309b6830f26187844cda8c4c20efae1616f5"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive013",
+    "tick": 155,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        9.85998981182857,
+        2.784978990474997,
+        -7.481763595146276
+      ],
+      "aim": [
+        22.387651433464967,
+        0.5921535203424337,
+        -5.543479432416007
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      9409353,
+      8452917
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      3.733,
+      3.342,
+      3.334
+    ],
+    "sha256": {
+      "before": "70bcebd2f5b8284620791b3d104572247f632f18d05aa9af417797b1aac7a473",
+      "after": "78e6145026eb15a6716e29756fa009c31c4d2c91ce55851941ebdb473b82167f"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive014",
+    "tick": 160,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        10.68131787906293,
+        2.7747564644165372,
+        -8.11551599546388
+      ],
+      "aim": [
+        22.966016574016876,
+        0.5894779121411968,
+        -5.087332259594291
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12190242,
+      10950432
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      4.01,
+      3.599,
+      3.606
+    ],
+    "sha256": {
+      "before": "0ee54ee177e80be85656af908e16c401f5701da323959b8606f404f7d5ffbabb",
+      "after": "7c9d517befc76ac4808a3b6fc1165d1a43f9a3d269f8ffc06eb26f97d75ecbf8"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive015",
+    "tick": 165,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        11.540797689348366,
+        2.7672542390113932,
+        -8.685192928717356
+      ],
+      "aim": [
+        23.485188733256877,
+        0.5897308984772618,
+        -4.588710275521748
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12133887,
+      10894317
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      4.382,
+      3.975,
+      3.971
+    ],
+    "sha256": {
+      "before": "4e220c4fd435ff47381a7db2354bb37037dd2aca33d813fb6923467335ffefca",
+      "after": "1a3ae02f381af5ec4ff7da56825c9a86888ebde7dda61e2124e487c3b727475b"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive016",
+    "tick": 170,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        12.433307660949652,
+        2.762792615619823,
+        -9.186957489734027
+      ],
+      "aim": [
+        23.941920198015993,
+        0.592346818977532,
+        -4.053597189287274
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12101457,
+      10861887
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      4.729,
+      4.318,
+      4.339
+    ],
+    "sha256": {
+      "before": "ea02a3935e5a70bafd70054bc1149f4e6a419c6efefd4642bff90f75b867865e",
+      "after": "3764111cd992dc8bb399af889e7fe9dbc8ccbe77ece4963f00d7a533e6f864f7"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive017",
+    "tick": 175,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        13.35338746473262,
+        2.7599062941506283,
+        -9.618060954860255
+      ],
+      "aim": [
+        24.33360437340413,
+        0.5946126194001966,
+        -3.4885300957952836
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12105267,
+      10867005
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      5.1,
+      4.621,
+      4.62
+    ],
+    "sha256": {
+      "before": "a8692cb5444498e452aac218667a46df06bade0ffd1f9cf85ac3c763b913b533",
+      "after": "46bb39cb0196edbb978b7deffb2ab713cbe7074e2ae391ba1a11cc7b1936646e"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        5,
+        10
+      ],
+      "triangles": 16422,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive018",
+    "tick": 180,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        14.29541727580687,
+        2.757637779754962,
+        -9.97660867169705
+      ],
+      "aim": [
+        24.658348894500634,
+        0.5968109918362252,
+        -2.9004235638447255
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11926641,
+      10683036
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      5.617,
+      5.059,
+      4.965
+    ],
+    "sha256": {
+      "before": "4348a34284221fa54ed2629796200e023e4957245573cb00a1a0f02b62ac1a69",
+      "after": "e61c3039dbcf3bc1c534cbe96ea072fcef06f5e807d76f0a227f80328fe394cd"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        2,
+        6,
+        10
+      ],
+      "triangles": 15710,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive019",
+    "tick": 185,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        15.253724965773728,
+        2.7589372332015465,
+        -10.261398285991277
+      ],
+      "aim": [
+        24.917011864430478,
+        0.6101995141264993,
+        -2.297835506866363
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11840919,
+      10597314
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      6.135,
+      5.515,
+      5.348
+    ],
+    "sha256": {
+      "before": "7fd8ed408cc84e797d30f63a8c6216413436ed52f311e4b16c245108a7a9107c",
+      "after": "d8c37030c303d740b9362e5327d0948dd07de4d10c6f214051a5be2d75c6632a"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        2,
+        6,
+        10
+      ],
+      "triangles": 15710,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive020",
+    "tick": 190,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        16.223320609611534,
+        2.766613600662719,
+        -10.460956976001228
+      ],
+      "aim": [
+        25.15830283931716,
+        0.629422174703727,
+        -1.706014492773761
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11816502,
+      10572897
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      6.699,
+      5.977,
+      5.674
+    ],
+    "sha256": {
+      "before": "2e726c2df9e9125d225a7f29d8fb0a9dc801f0d0b1547e22c40816b1627b56b9",
+      "after": "90db146c525160919f2dcbb04e23e39370bccde44a99cc3248a0ae30973b1d40"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        2,
+        6,
+        10
+      ],
+      "triangles": 15710,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive021",
+    "tick": 195,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        17.165012059364685,
+        2.7787947467400578,
+        -10.477246936841311
+      ],
+      "aim": [
+        25.591843755045687,
+        0.6461723509530799,
+        -1.173912362683808
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11770764,
+      10527159
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      7.326,
+      6.457,
+      6.014
+    ],
+    "sha256": {
+      "before": "c43b22a1f2b0f5958b56d5fc39a866b398342649471a07e62bca9ccac514d852",
+      "after": "2aee32c1d762657c80f88567ed3242f79af09350b7c2ddc094fa9966986fff79"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        2,
+        6,
+        10
+      ],
+      "triangles": 15710,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive022",
+    "tick": 200,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        18.020673737257013,
+        2.7921890039951904,
+        -10.287070445713027
+      ],
+      "aim": [
+        26.125383037919676,
+        0.6580474178119076,
+        -0.6331490703943246
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11691963,
+      10441602
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      7.716,
+      6.663,
+      6.156
+    ],
+    "sha256": {
+      "before": "925035032fadb4b8f0be1e48e1be286f84b256679266e7d50206c1e2b5ab98e1",
+      "after": "f58c5970d8133999335a47ef5dde05b5f016cc8f35af0ea822f36885abd87008"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        4,
+        12
+      ],
+      "triangles": 14358,
+      "batches": 19
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive023",
+    "tick": 205,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        18.78481596423684,
+        2.809456883716699,
+        -9.92861666828344
+      ],
+      "aim": [
+        26.692074282942755,
+        0.6791455997894484,
+        -0.051577864677625485
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11689722,
+      10437339
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      8.166,
+      6.902,
+      6.307
+    ],
+    "sha256": {
+      "before": "32ce45344e7f29b41ba0585bb0edd4cdd5ebdd166543d9f2e63ee2a00d22040e",
+      "after": "740d835dc9c48252f4b2aaec315d13df5ab27748404add3db5eca1871a6a5958"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        4,
+        12
+      ],
+      "triangles": 14358,
+      "batches": 19
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive024",
+    "tick": 210,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        19.477233877781558,
+        2.8342922826032755,
+        -9.443785113768115
+      ],
+      "aim": [
+        27.270948894954685,
+        0.7073717297672424,
+        0.5803851734334842
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11697492,
+      10445109
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      8.574,
+      7.182,
+      6.505
+    ],
+    "sha256": {
+      "before": "b7be42d3424e0d575d7a40e830bcca9b7ed1e7000ad32944df777cc85d1968ab",
+      "after": "feabc8165d5428aad916872274da13622c9b9ce96bb6a601e1f27cdbcd818a51"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        4,
+        12
+      ],
+      "triangles": 14358,
+      "batches": 19
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive025",
+    "tick": 215,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        20.123092207511817,
+        2.8618407913625177,
+        -8.864639042737679
+      ],
+      "aim": [
+        27.859023884450266,
+        0.7270042864515744,
+        1.2636584141817195
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11730393,
+      10478010
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      8.897,
+      7.303,
+      6.523
+    ],
+    "sha256": {
+      "before": "abe392f3d1b56d869fb69cef7011f63e16aade6cf21d2984ce91b0bec5a86635",
+      "after": "8a9f2e8cecbe5b739cbbc9c3e5795a87ba1f704a151a51e10bffab53a1803624"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        3,
+        4,
+        12
+      ],
+      "triangles": 14358,
+      "batches": 19
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive026",
+    "tick": 220,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        20.744500103772737,
+        2.8874490236496158,
+        -8.213013611578077
+      ],
+      "aim": [
+        28.45910530991901,
+        0.7429020550089174,
+        1.9959269430617326
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11809896,
+      10565931
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      9.018,
+      7.34,
+      6.384
+    ],
+    "sha256": {
+      "before": "235d5e2ba3d525e279548034f747f496ae3f0fa49ca7ea1c96f3cc77c988ff70",
+      "after": "915de0f86355e4c536afa147d0919566f810e48683d025cbb5331d8620218ba8"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        4,
+        3,
+        12
+      ],
+      "triangles": 14822,
+      "batches": 19
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive027",
+    "tick": 225,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        21.358281734901226,
+        2.9136532384393092,
+        -7.503035861751556
+      ],
+      "aim": [
+        29.075075322197307,
+        0.762237705211632,
+        2.7741302907569434
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11809866,
+      10565889
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      9.231,
+      7.713,
+      6.714
+    ],
+    "sha256": {
+      "before": "7f631f7d538a609db4897254ae80b9f49585319d37f8148d127dd1b18b43f8b3",
+      "after": "bef00c3739efcb10699758e24645603e01d6932a8572f7dc9034534d36d6ace7"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        4,
+        3,
+        12
+      ],
+      "triangles": 14822,
+      "batches": 19
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive028",
+    "tick": 230,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        21.976314176884287,
+        2.940908737256489,
+        -6.743591602429888
+      ],
+      "aim": [
+        29.710349925551085,
+        0.7814534180396961,
+        3.595482231583958
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11797638,
+      10549629
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      8.684,
+      7.584,
+      6.714
+    ],
+    "sha256": {
+      "before": "950a1e05176e7b4a699bae9a80a594097b90760ec959816813c6e7ca915adb61",
+      "after": "2d9e007846c4e52ec8be45040f1a439a81a5af4f0463bc123301cfeff0d85b9f"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        4,
+        3,
+        12
+      ],
+      "triangles": 14822,
+      "batches": 19
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive029",
+    "tick": 235,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        22.60659632765926,
+        2.969462075726696,
+        -5.940142041656486
+      ],
+      "aim": [
+        30.36758668712703,
+        0.803434709605801,
+        4.457740829853577
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11864253,
+      10625856
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      9.149,
+      7.911,
+      6.724
+    ],
+    "sha256": {
+      "before": "07c2019a253bb94dff739f75215780bfbf8f250c90596effb5db4176694b2b55",
+      "after": "1f5d8fedf064b33edfa0c1a0a31814f8bea0887e088b1f4fe13e1fdec473bf38"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive030",
+    "tick": 240,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        23.254383429355443,
+        2.9991904085144867,
+        -5.095994493695542
+      ],
+      "aim": [
+        31.048561972992047,
+        0.8250060244053223,
+        5.359344829967512
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11956917,
+      10723257
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      8.304,
+      7.279,
+      6.251
+    ],
+    "sha256": {
+      "before": "a2e49fdd95fe1826b695d1eaad5d02518b4ad7f412c74425bc3fdeb1fef3e6ae",
+      "after": "e1e991fd2b24650f9ca422b65748246f0623a752ee553bea95e73da9df4693cf"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive031",
+    "tick": 245,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        23.92310202368438,
+        3.0297893933564986,
+        -4.213141270161316
+      ],
+      "aim": [
+        31.75442033752745,
+        0.8484657945742224,
+        6.299248395980413
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12018600,
+      10779138
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      7.172,
+      6.681,
+      5.905
+    ],
+    "sha256": {
+      "before": "bdd937a8d78d0941b7decec06086ac8708d33c29283d3fb86838c41df20117b1",
+      "after": "18e43ab77941a62fa6e40b7318afd0960a3a4edb9945077611f7603f8a4fb5bc"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive032",
+    "tick": 250,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        24.614967006742475,
+        3.062916126358342,
+        -3.292764934899367
+      ],
+      "aim": [
+        32.485912159833305,
+        0.8762531848422288,
+        7.276744292389196
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      12040626,
+      10795098
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      6.113,
+      5.909,
+      5.334
+    ],
+    "sha256": {
+      "before": "f0a547569deebae7d8b20ade3a6f6721c87beebb5ad6fcaac4343e649906a466",
+      "after": "44d9b4dca11d62e614b932a04af845f1fbfec84ccbc541add5204b523150c0d1"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive033",
+    "tick": 255,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        25.33139506674894,
+        3.099448064100809,
+        -2.3355490079824506
+      ],
+      "aim": [
+        33.243530401503875,
+        0.9070596246405991,
+        8.291354790464908
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11801868,
+      10556340
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      6.381,
+      6.118,
+      5.677
+    ],
+    "sha256": {
+      "before": "0c0b04b97fdd9b6016753507dc595f5da0336877cbb359d6c417f73ace0823c2",
+      "after": "c90f37c7829fe5534824fb121e208a0afaaf8d0d4ff9dd5956159c285f5ec9e1"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive034",
+    "tick": 260,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        26.07328250878227,
+        3.1381161284607124,
+        -1.3418729942685275
+      ],
+      "aim": [
+        34.02759571675948,
+        0.9391732063468226,
+        9.342760002690426
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11794134,
+      10544922
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      6.262,
+      6.036,
+      5.832
+    ],
+    "sha256": {
+      "before": "0a0672a58355dee15846a0b2bb0172878f246eb782c9864109e467bf186de499",
+      "after": "b616923d0f526ccc9c04fe64448499101f9a13e35499809b3e60512a3a422568"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive035",
+    "tick": 265,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        26.841190800617483,
+        3.17978826779461,
+        -0.3119352943727449
+      ],
+      "aim": [
+        34.83831289011866,
+        0.974226137855327,
+        10.430748552684548
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11703309,
+      10454097
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      5.12,
+      4.788,
+      5.152
+    ],
+    "sha256": {
+      "before": "6e9a23cd3b86c9370ed39745f496afaaf44e9aa7bc72b48e2183a57efd25c639",
+      "after": "c1d6ea585b24307557336edc2452e51e7ce6cd6d549bb9ce9b1b58724df71c4a"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive036",
+    "tick": 270,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        27.635468946965943,
+        3.2219540885933213,
+        0.7541700867746499
+      ],
+      "aim": [
+        35.675809596075595,
+        1.007137582688948,
+        11.555182868418626
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11650986,
+      10402788
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      4.066,
+      3.572,
+      4.036
+    ],
+    "sha256": {
+      "before": "81d6d96f2268e7a69cd14aa96ae80546af99ba597d5b54d2eedeca78bc2dceb5",
+      "after": "eec2af79590b89964709e7dc3562fbb92ca9ced6946afa8df649f556895e5c94"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 15286,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive037",
+    "tick": 275,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        28.45633291008366,
+        3.2639945190058732,
+        1.8564066417338836
+      ],
+      "aim": [
+        36.540163221440636,
+        1.0379819177904928,
+        12.715974752679244
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11674173,
+      10418277
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      1.326,
+      1.222,
+      1.24
+    ],
+    "sha256": {
+      "before": "a5f19e7b2e95da219ad10fc0f17b278ab0909da0eb7800b1170cf9c83d0dbd90",
+      "after": "363597b6c305b88761d84268d0133e609219de7113d319bf40720d68e242ceca"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        3,
+        11
+      ],
+      "triangles": 15574,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive038",
+    "tick": 280,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        29.303916265700593,
+        3.3063050087871595,
+        2.9947675231063613
+      ],
+      "aim": [
+        37.43141920573791,
+        1.0721742980207196,
+        13.913068419008681
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11701266,
+      10445370
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      0.99,
+      0.934,
+      1.011
+    ],
+    "sha256": {
+      "before": "c5801b4a6c3782387fc02aff6d07fbf62dce803faeab1dfb148e485fc7bdde35",
+      "after": "3143a8b868fbcc2b3d15456ff8dc1d2a96eb630ca947de6788c75464364dd24d"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        3,
+        11
+      ],
+      "triangles": 15574,
+      "batches": 17
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  },
+  {
+    "name": "drive039",
+    "tick": 285,
+    "hour": 16,
+    "weather": "clear",
+    "camera": {
+      "eye": [
+        30.178301973494072,
+        3.347463397004873,
+        4.169259644917759
+      ],
+      "aim": [
+        38.34960328876069,
+        1.0996866366699969,
+        15.146428955966627
+      ],
+      "fov": 1.0471975511965976
+    },
+    "activeIndices": [
+      11600877,
+      10312431
+    ],
+    "textures": [
+      175,
+      283
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      0.956,
+      0.904,
+      0.977
+    ],
+    "sha256": {
+      "before": "b5fb0e626c48b41b6cfa5ca307fdf3db2801029a215e57fdde7127c798656d97",
+      "after": "7d8ad37984af391df0131b2367d7b5b01ee53831d3d3dae0f460eea09ec9f1d0"
+    },
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        5,
+        2,
+        12
+      ],
+      "triangles": 14894,
+      "batches": 16
+    },
+    "storefront": {
+      "tenant": "coffee",
+      "room": "cafe",
+      "tier": 1,
+      "triangles": 1740,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    }
+  }
+]

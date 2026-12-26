@@ -1,3 +1,4 @@
+import { blockTrees, blockContainers } from './rivera-block.js';
 import { approachPaint } from './pereyra-paint.js';
 import { pereyraIsland, approachDetails } from './pereyra-island.js';
 import { parkPaving, pereyraTiles } from './park-paving.js';
@@ -515,7 +516,9 @@ export async function district(enhanced = false, pilot = null) {
     undefined,
     pilot?.frontage,
     pilot?.riveraBlock,
-    pilot?.streetStudy
+    pilot?.streetStudy,
+    pilot?.storefront,
+    pilot?.blockSites
   );
   flattenSetbacks(city, ground);
   gradeVerge(details, ground);
@@ -577,6 +580,7 @@ export async function district(enhanced = false, pilot = null) {
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
   const stands = pruneTrees(props.trees, signals.items);
+  blockTrees(stands, pilot?.blockSites);
   if (pilot?.showcase) pilot.riveraStands = stands;
   const trees = treeInstances(stands, props.species, { ...tree, terminal: true }, 'summer');
   const buildings = integral ? buildingLayers(city, ground, details) : null;
@@ -601,7 +605,7 @@ export async function district(enhanced = false, pilot = null) {
   if (pilot) {
     Object.assign(pilot, { city, ground, props, signals, instances: [] });
     if (integral) {
-      pilot.streetMask = streetMask(city, ground, props, parts);
+      pilot.streetMask = streetMask(city, ground, props, parts, pilot.blockSites);
       if (pilot.streetStudy) {
         try {
           canopyAccess(pilot.streetMask, city.size, stands);
@@ -616,7 +620,8 @@ export async function district(enhanced = false, pilot = null) {
       pilot.instances.push(pilot.grass.mesh);
       if (city.hedgeSprays) pilot.instances.push(city.hedgeSprays);
     }
-    if (integral) pilot.instances.push(...buildContainers(props.containers));
+    if (integral)
+      pilot.instances.push(...buildContainers(blockContainers(props.containers, pilot.blockSites)));
     for (const mesh of parts) {
       if (mesh.name.startsWith('More Buceo ') || trees.includes(mesh)) pilot.instances.push(mesh);
     }

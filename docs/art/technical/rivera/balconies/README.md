@@ -1,5 +1,7 @@
 # Rivera · Balcones modulares
 
+> [Revisión de materiales F0-89](../finishes/README.md) · Para los GLB actuales incluir también `normal.png`. Las capturas y los pesos de esta ficha corresponden a la entrega original.
+
 [F0-61 · #385](https://github.com/joaquin-p-olivera/montevideo-drive/issues/385) · [Generador, modelos y visor](../../../../../art/technical/rivera/balconies/) · [Costos por escena](stats.json) · [Recorrido de ida y vuelta](approach.mp4)
 
 ![Encuentro de losa, goterón y esquina](corner-glass-0-3-40.jpg)

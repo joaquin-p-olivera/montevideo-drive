@@ -294,3 +294,16 @@ test('Escape cancels the sustained run and ends GPU sampling', async (t) => {
   );
   assert.deepEqual(capture, [true, false]);
 });
+
+test('Rivera rejects missing trial models at either end of the run', async (t) => {
+  const { sim, settings, cpu } = harness(t, 30);
+  for (const failAtStart of [true, false]) {
+    let now = 0;
+    sim.stats = () => ({ models21: { ready: !failAtStart && !cpu.length } });
+    await assert.rejects(
+      driveReview(sim, settings, 4, () => (now += 1000 / 30)),
+      /Modelos del ensayo incompletos/
+    );
+    assert.equal(cpu.length, failAtStart ? 0 : 4);
+  }
+});

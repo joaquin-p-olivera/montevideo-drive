@@ -51,9 +51,10 @@ def neighbors(cell):
     return ((x-1, y), (x+1, y), (x, y-1), (x, y+1))
 
 
-def choose(rows, baseline, count, *, max_block=8):
+def choose(rows, baseline, count, *, max_block=8, preferred=None):
     """Prefer compact blocks up to eight cores. Backtrack to avoid stranded singletons."""
     require(2 <= count <= min(256, len(rows)), "Need 2–256 eligible new cells within the survey")
+    preferred = preferred or {}
     blocks = []
     for x, y in sorted(rows):
         for w in range(1, 5):
@@ -82,7 +83,8 @@ def choose(rows, baseline, count, *, max_block=8):
                 continue
             contact = sum(n in covered for n in border)
             if contact:
-                score = (-len(block), len(border)-2*contact, len(sheets-used), sorted(block))
+                links = sum(preferred.get(c, 0) for c in block)
+                score = (-len(block), -links, len(border)-2*contact, len(sheets-used), sorted(block))
                 options.append((score, block, sheets))
         for _, block, sheets in sorted(options, key=lambda option: option[0]):
             tail = search(added | block, used | sheets)

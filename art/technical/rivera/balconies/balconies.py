@@ -7,8 +7,10 @@ from pathlib import Path
 from typing import ClassVar
 
 import numpy as np
-from art.technical.rivera.generate import Kit
 from PIL import Image
+
+from art.technical.rivera.finishes.relief import refine
+from art.technical.rivera.generate import Kit
 
 ROOT = Path(__file__).resolve().parent
 WIDTH = 4.8
@@ -76,11 +78,13 @@ def atlas():
                 Image.fromarray(data.clip(0, 255).astype("B")),
                 (i % 4 * 256, i // 4 * 256),
             )
+    refine(ROOT, "balconies", Module.rects, *images)
     for img, name in zip(images, ("paint", "surface"), strict=True):
         img.quantize(192, dither=Image.Dither.NONE).save(ROOT / f"{name}.png")
 
 
 class Module(Kit):
+    normal_scale = 0.72
     output = ROOT
     rects: ClassVar = {
         key: (i % 4 * 256, i // 4 * 256, 256, 256) for i, key in enumerate(PALETTE)

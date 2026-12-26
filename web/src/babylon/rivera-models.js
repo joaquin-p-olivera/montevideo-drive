@@ -2,9 +2,10 @@ import { LoadAssetContainerAsync, Matrix, Quaternion, Vector3, VertexBuffer } fr
 
 import { CityMaterial } from './city-material.js';
 
-class CanopyWind extends CityMaterial {
-  constructor(mat) {
+export class CanopyWind extends CityMaterial {
+  constructor(mat, center = 10.5) {
     super(mat, 'Rivera breeze', 181, {}, true, true);
+    this.center = center;
     this.time = 0;
   }
 
@@ -14,13 +15,13 @@ class CanopyWind extends CityMaterial {
   getUniforms() {
     return {
       ubo: [
-        { name: 'breezeTime', size: 1, type: 'float' },
+        { name: 'breezeField', size: 2, type: 'vec2' },
         { name: 'leafSun', size: 4, type: 'vec4' },
       ],
     };
   }
   bindForSubMesh(buffer) {
-    buffer.updateFloat('breezeTime', this.time);
+    buffer.updateFloat2('breezeField', this.time, this.center);
     const source = this.sun;
     if (!source) return buffer.updateFloat4('leafSun', 0, 1, 0, 0);
     const [x, y, z] = source.axis;
@@ -50,12 +51,12 @@ class CanopyWind extends CityMaterial {
      // Bend the card normals around the crown rather than lighting each
      // photograph as a single flat sheet.
      #ifdef NORMAL
-     let outward: vec3f = normalize(vec3f(positionUpdated.x,positionUpdated.y-10.5,positionUpdated.z)+vec3f(.001));
+     let outward: vec3f = normalize(vec3f(positionUpdated.x,positionUpdated.y-uniforms.breezeField.y,positionUpdated.z)+vec3f(.001));
      normalUpdated=normalize(normalUpdated+.60*outward);
      #endif
      let phase: f32 = dot(positionUpdated.xz,vec2f(.62,.85));
-     let flutter: f32 = sin(phase+uniforms.breezeTime*1.74)+.32*sin(phase*2.4+uniforms.breezeTime*3.);
-     positionUpdated.x+=.084*flutter*smoothstep(4.,15.,positionUpdated.y);
+     let flutter: f32 = sin(phase+uniforms.breezeField.x*1.74)+.32*sin(phase*2.4+uniforms.breezeField.x*3.);
+     positionUpdated.x+=.084*flutter*smoothstep(4.,uniforms.breezeField.y+4.5,positionUpdated.y);
      `,
       };
   }
@@ -108,23 +109,30 @@ export function terrace(ground) {
   };
 }
 
-export function inventory(stands, ground) {
-  const trees = riveraTrees(stands).map(([x, y, z, h, r]) => ({
-    x,
-    y,
-    matrix: pose(x, y, z - 0.17, x * 2.399 + y * 0.17, r / 12.9, (h + 0.17) / 19.55),
-  }));
+export function inventory(stands, ground, fitted) {
+  // Keep the district crown and trunk transforms for irradiance and contact
+  // baking. Only suppress the rendering of replaced trees, in every LOD.
+  const fixed = new Set(fitted?.filter((site) => site.family === 'trees').map(({ x, y }) => key(x, y)));
+  const trees = riveraTrees(stands)
+    .filter(([x, y]) => !fixed.has(key(x, y)))
+    .map(([x, y, z, h, r]) => ({
+      x,
+      y,
+      matrix: pose(x, y, z - 0.17, x * 2.399 + y * 0.17, r / 12.9, (h + 0.17) / 19.55),
+    }));
   const index = new Map(trees.map((site, i) => [key(site.x, site.y), i]));
   let active = 0;
   return {
     sites: { jacaranda: trees, ...terrace(ground) },
     replaced(src) {
-      const slots = new Uint8Array(src.length / 16);
+      const slots = new Uint16Array(src.length / 16);
       for (let i = 0; i < slots.length; i++) {
-        const slot = index.get(key(src[16 * i + 12], -src[16 * i + 14]));
+        const id = key(src[16 * i + 12], -src[16 * i + 14]);
+        if (fixed.has(id)) slots[i] = 256;
+        const slot = index.get(id);
         if (slot !== undefined) slots[i] = 1 << slot;
       }
-      return (i) => !!(slots[i] & active);
+      return (i) => !!(slots[i] & (active | 256));
     },
     select(x, y) {
       for (const [i, t] of trees.entries()) {
@@ -168,7 +176,7 @@ export async function installRivera(scene, pilot) {
     pluginExtension: '.glb',
   });
   try {
-    const supply = inventory(pilot.riveraStands, pilot.ground);
+    const supply = inventory(pilot.riveraStands, pilot.ground, pilot.blockSites);
     const layers = {};
     let triangles = 0,
       wind;

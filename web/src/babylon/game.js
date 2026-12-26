@@ -1,4 +1,6 @@
 import { honk, reactionFrame, resetReactions } from './pedestrian-reactions.mjs';
+import { rooms } from '../rivera-lab/block-assets.js';
+import { route } from './stress.js';
 import { filmProfile } from './film.js';
 import { driveReview, reviewButton } from './route-review.js';
 import { recording, snapshot } from './diagnostics.js';
@@ -31,9 +33,17 @@ export async function startGame(webgl = false, loadCivilian = null, trial = null
   const test = params.has('test');
   const { settings, session } = gameSession(params);
   settings.webgl = webgl;
+  settings.fixedExposure = test && params.get('exposure') === 'fixed';
   settings.film = filmProfile(params);
   settings.showcase = params.get('rivera') === 'showcase';
   settings.architecture = settings.showcase && params.get('architecture') !== '0';
+  const tenant = params.get('storefront');
+  if (settings.architecture && loadCivilian && tenant !== 'off')
+    settings.storefront = tenant === 'books' ? 'books' : 'coffee';
+  settings.integratedBlock = settings.architecture && !!loadCivilian && params.get('block') !== '0';
+  const room = params.get('interior');
+  if (settings.integratedBlock && settings.storefront === 'coffee')
+    settings.interior = rooms.includes(room) ? room : 'cafe';
   settings.temporal = settings.showcase && params.get('temporal') === '1';
   settings.compactScans = params.get('scans') === '2k';
   settings.volume = settings.showcase || params.get('rivera') === 'volume';
@@ -61,8 +71,9 @@ export async function startGame(webgl = false, loadCivilian = null, trial = null
   }
   settings.loadCivilian = loadCivilian;
   if (trial) {
-    settings.models21 = trial;
-    if (trial.vehicle) settings.vehicle = 'sedan';
+    settings.models21 = trial.requested;
+    settings.castPair = trial.pair;
+    settings.vehicle = trial.vehicle;
   }
   settings.streetStudy = !!settings.film || params.get('rivera') === 'street';
   settings.districtStudy =
@@ -169,10 +180,24 @@ export async function startGame(webgl = false, loadCivilian = null, trial = null
     sound?.pause(on || !playing || menu.open);
     if (!on) requestAnimationFrame(sync);
   };
+  const lamps = el('lamps');
+  function dashboard() {
+    const { mode, flashing, signal } = drive.lights;
+    const label =
+      (flashing === 1 || flashing === 2 ? '◀︎ ' : '') +
+      (signal === 2 ? 'Balizas · ' : '') +
+      'Luz ' +
+      mode +
+      (flashing === -1 || flashing === 2 ? ' ▶︎' : '');
+    if (lamps.textContent !== label) lamps.textContent = label;
+    lamps.classList.toggle('flash', !!flashing);
+  }
   function hud() {
     const p = explore.state();
     // The CPU car is the audio source. Babylon renders the parked body separately.
     drive.car.audible = p.mode === 'drive';
+    lamps.hidden = !drive.car.audible;
+    dashboard();
     el('speed').firstElementChild.textContent =
       p.mode === 'walk'
         ? 'A pie'
@@ -199,8 +224,9 @@ export async function startGame(webgl = false, loadCivilian = null, trial = null
   }
   function advance(dt) {
     sim.step(dt, keys);
+    dashboard();
     nav.update(dt);
-    sound?.update(explore.listener(), dt);
+    sound?.update(explore.listener(), dt, !!drive.lights.flashing);
     elapsed += dt;
     if (elapsed >= 5) {
       checkpoint();
@@ -306,9 +332,9 @@ export async function startGame(webgl = false, loadCivilian = null, trial = null
     checkpoint();
     const url = new URL(location.href);
     url.searchParams.set('vehicle', v);
-    if (trial?.vehicle) {
-      if (trial.people) url.searchParams.set('models', 'people');
-      else url.searchParams.delete('models');
+    if (trial) {
+      url.searchParams.delete('models');
+      if (trial.pair !== null) url.searchParams.set('reparto', String(trial.pair));
     }
     location.replace(url);
   });
@@ -370,6 +396,11 @@ export async function startGame(webgl = false, loadCivilian = null, trial = null
       return;
     }
     if (e.target.matches('input,select') || e.repeat) return;
+    if (explore.state().mode === 'drive' && drive.lights.press(e.code)) {
+      e.preventDefault();
+      dashboard();
+      return;
+    }
     if (e.code === 'KeyJ' && sim.castCameras.length > 0 && explore.state().mode === 'walk' && !nav.active) {
       keys.clear();
       do {
@@ -420,11 +451,9 @@ export async function startGame(webgl = false, loadCivilian = null, trial = null
     : 'WASD o flechas para conducir · Esc para configurar';
   if (trial) {
     const result = sim.stats().models21;
-    const label = { taxi: 'Taxi V3D', civil: 'Sedán V3D' }[result.vehicle];
-    if (label) el('vehicle').selectedOptions[0].textContent = label;
     const parts = [
-      label,
-      trial.people && 'Peatones P3D ' + result.people + '/2',
+      vehicles[result.vehicle],
+      trial.pair !== null && 'Peatones P3D ' + result.people + '/2',
       !result.ready && 'Carga incompleta · modelos de respaldo',
     ].filter(Boolean);
     el('status').textContent = parts.join(' · ');
@@ -446,6 +475,7 @@ export async function startGame(webgl = false, loadCivilian = null, trial = null
   if (test) {
     // Drive the same Rivera input sequence used by the lab without
     // importing its measurement or reporting UI into the game.
+    let follow;
     window.study = {
       // Step real input without a chase render when the review uses sim.view.
       tick(dt) {
@@ -463,6 +493,27 @@ export async function startGame(webgl = false, loadCivilian = null, trial = null
           turn,
           startle,
         })),
+      // Keep one simulation and one temporal history for a full shot.
+      async passage(tick, camera, steps = 2) {
+        if (!follow || tick === 0) {
+          sim.reset(2);
+          await sim.ready();
+          follow = route(sim);
+        }
+        if (camera) {
+          const [x, y, tx, ty, lift] = camera;
+          const z = sim.walkHeight(x, y) + lift;
+          // Keep the streaming focus on the pedestrian throughout the fixed steps.
+          const observer = { ...sim.drive.state(), mode: 'drone', x, y, z };
+          for (let i = 0; i < steps; i++) sim.step(1 / 60, new Set(), observer);
+          const pose = [x, y, z, tx, ty, z];
+          return { ...(await sim.view(pose)), pose };
+        }
+        follow(tick / 60);
+        await sim.ready();
+        present();
+        return { ...sim.stats(), chase: explore.pose() };
+      },
       driveReview: (ticks) => driveReview(sim, settings, ticks),
       async frame(index, seconds, level, start = null) {
         if (index !== -1) throw Error('Expected a driving sample');

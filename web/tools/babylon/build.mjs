@@ -1,6 +1,8 @@
+import { blockAssets } from '../../src/rivera-lab/block-assets.js';
+import { copyFile, mkdir, readFile } from 'node:fs/promises';
+import { publishCast } from './diversity-assets.mjs';
 import { build } from 'esbuild';
 await build({
-  nodePaths: [process.cwd() + '/node_modules'],
   entryPoints: [
     'src/babylon/main.js',
     'src/babylon/v3.js',
@@ -19,9 +21,38 @@ await build({
   define: { 'import.meta.url': 'location.href' },
 });
 
-const { stageActors } = await import('./s21-assets.mjs');
-await stageActors('public');
-
 // The stable game and v3 continue using the original export.
 const { publish } = await import('./sectors.mjs');
 await publish();
+await publishCast('public/babylon/diversity');
+
+// Publish the approved, versioned TA kit without the offline viewer or generators.
+const shop = 'public/models/buceo/solano';
+await mkdir(shop, { recursive: true });
+for (const file of [
+  'paint.png',
+  'surface.png',
+  ...['coffee', 'books'].flatMap((name) => [0, 1, 2].map((lod) => name + '-' + lod + '.glb')),
+])
+  await copyFile('../art/technical/rivera/' + file, shop + '/' + file);
+
+// Derive the texture list from the shipped models, including any PBR maps
+// shared across the three tiers. Fail here instead of shipping a broken kit.
+for (const [family, models] of Object.entries({ ...blockAssets, '': ['open-coffee'] })) {
+  const files = new Set();
+  for (const model of models) {
+    for (const level of [0, 1, 2]) {
+      const name = model + '-' + level + '.glb';
+      const data = await readFile('../art/technical/rivera/' + family + '/' + name);
+      const json = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)));
+      files.add(name);
+      for (const { uri } of json.images) {
+        if (!/^[\w-]+\.png$/.test(uri)) throw Error('Unexpected texture path in ' + name);
+        files.add(uri);
+      }
+    }
+  }
+  await mkdir(shop + '/' + family, { recursive: true });
+  for (const file of files)
+    await copyFile('../art/technical/rivera/' + family + '/' + file, shop + '/' + family + '/' + file);
+}

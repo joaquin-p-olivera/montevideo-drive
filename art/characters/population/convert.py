@@ -10,7 +10,11 @@ HERE = Path(__file__).resolve().parent
 source = Path(sys.argv[sys.argv.index("--") + 1])
 rb = runpy.run_path(str(HERE.parents[2] / "web/tools/babylon/rocketbox.py"))
 actor_type = rb["Actor"]
-actor_type.save.__globals__["OUT"] = HERE
+options = sys.argv[sys.argv.index("--") + 2 :]
+manifest = Path(options[0]) if options else HERE / "sources.json"
+output = Path(options[1]) if options else HERE
+output.mkdir(parents=True, exist_ok=True)
+actor_type.save.__globals__["OUT"] = output
 
 
 def opaque(actor, prefix):
@@ -64,7 +68,10 @@ def opaque(actor, prefix):
         )
 
 
-for key, model in json.loads((HERE / "sources.json").read_text()).items():
+for key, model in json.loads(manifest.read_text()).items():
+    if options[2:] and key not in options[2:]:
+        continue
+    print("Converting", key, flush=True)
     clips = {label: key[0] + file[1:] for label, file in rb["CLIPS"].items()}
     rb["SOURCES"].update(model["files"])
     rb["check"](source, [*model["files"], *clips.values()])

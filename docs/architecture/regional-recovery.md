@@ -1,5 +1,9 @@
 # Territorial quality and automatic recovery · stage 11.17
 
+The results below describe the original baseline. See [stage 11.18](regional-acceptance.md)
+for cross-sector recovery, photo diagnostics and the approved catalog.
+[Stage 11.19](regional-assembly.md) expands the review scope of `recover` to all owners while keeping the targeted camera budget.
+
 Use **Territorial expansion campaign** with a retained, trusted checkpoint
 run and the exact certificate printed by that run. The two operations below
 write separate review products. Neither modifies the parent archive, local

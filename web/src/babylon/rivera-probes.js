@@ -62,6 +62,7 @@ export function probeAtlas({ w, h, cell, nx, ny }, data, centres = sites) {
 
 const receivers = new Set([
   'window',
+  'Solano glazing',
   'Rivera rail',
   'Rivera glass',
   'residential-pane',

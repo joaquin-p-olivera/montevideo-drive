@@ -22,7 +22,7 @@ class StopTest(unittest.TestCase):
                 patch.object(stops.Stop, "output", target),
             ):
                 stops.main()
-            self.assertEqual(len(list(target.iterdir())), 11)
+            self.assertEqual(len(list(target.iterdir())), 12)
             for file in target.iterdir():
                 self.assertEqual(
                     file.read_bytes(), (source / file.name).read_bytes(), file.name

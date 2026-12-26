@@ -14,14 +14,19 @@ from migration import WEB, serve
 
 def capture(output, models):
     output.mkdir(parents=True, exist_ok=True)
-    vehicle = 'taxi' if models == 'all' else 'sedan'
-    expected = dict(requested=models, vehicle=vehicle, people=2, ready=True)
-    assets = {'f01.glb.gz', 'm04.glb.gz', 'color-0.webp', 'normal-0.webp', 'rough-0.webp', 'hair-0.webp'}
+    vehicle = 'taxi' if models in ('taxi', 'all') else 'sedan'
+    people = models in ('people', 'all')
+    expected = dict(requested=models, vehicle=vehicle, people=2 if people else 0, ready=True)
+    assets = set()
+    if people:
+        page = json.loads((WEB / 'public/babylon/diversity/cast.json').read_text())[2]
+        pair = page['actors'][4:6]
+        expected.update(pair=10, actors=[a['key'] for a in pair])
+        assets.update('/babylon/diversity/2/' + f for f in page['images'] + [a['file'] for a in pair])
     if models == 'base':
-        assets.clear()
         expected = {}
     if vehicle == 'taxi':
-        assets.add('taxi-0.glb')
+        assets.add('/models/elysee-taxi.glb')
     errors = []
     loaded = set()
 
@@ -29,8 +34,12 @@ def capture(output, models):
         path = urlsplit(r.url).path
         if r.status >= 400:
             errors.append(f'{r.status} {path}')
-        elif path.startswith('/models/s21/') and path.endswith(('.glb', '.gz', '.webp')):
-            loaded.add(Path(path).name)
+        elif path.startswith('/models/s21/'):
+            errors.append('Legacy S21 download ' + path)
+        elif path == '/models/elysee-taxi.glb' or (
+            path.startswith('/babylon/diversity/') and path.endswith(('.gz', '.webp'))
+        ):
+            loaded.add(path)
 
     def console(message):
         if message.type == 'error' or any(
@@ -102,6 +111,6 @@ def capture(output, models):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', nargs='?', type=Path, default=Path('/tmp/s21-smoke'))
-    parser.add_argument('--models', choices=['all', 'people', 'base'], default='all')
+    parser.add_argument('--models', choices=['all', 'people', 'base', 'civil', 'taxi'], default='all')
     args = parser.parse_args()
     capture(args.output, args.models)

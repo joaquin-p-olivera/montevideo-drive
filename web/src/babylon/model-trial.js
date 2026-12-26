@@ -1,21 +1,36 @@
-// Only the optional civilian entry can supply these loaders. Never request
-// a trial asset from the default game or infer success from the query.
-export function modelTrial(requested) {
+// Keep the existing Rivera shortcuts, using only production vehicles and cast.
+// Named reparto scenes have their own actors and must keep their own loader.
+export function modelTrial(params) {
+  const requested = params.get('models');
   if (!['people', 'civil', 'taxi', 'all'].includes(requested)) return null;
-  return {
-    requested,
-    people: requested === 'all' || requested === 'people',
-    vehicle: requested === 'all' ? 'taxi' : requested === 'people' ? null : requested,
-  };
+  const choice = params.get('reparto');
+  if (choice !== null && !/^(?:[0-9]|1[0-5])$/.test(choice)) return null;
+  const people = requested === 'people' || requested === 'all';
+  if (!people && choice !== null) return null;
+  const vehicle = requested === 'taxi' || requested === 'all' ? 'taxi' : 'sedan';
+  return { requested, vehicle, pair: people ? Number(choice ?? 10) : null };
 }
 
 export function trialResult(trial, pilot) {
-  const people = ['commuter', 'resident'].filter((key) => pilot.wardrobe?.[key]?.p3d).length;
-  const vehicle = pilot.hero?.variant ?? pilot.vehicle;
+  const slots = [pilot.wardrobe?.commuter, pilot.wardrobe?.resident];
+  const actors = slots.map((actor) => actor?.entry?.key ?? null);
+  const people = actors.filter(Boolean).length;
+  const ready =
+    pilot.vehicle === trial.vehicle &&
+    pilot.hero?.triangles > 0 &&
+    slots.every(
+      (actor, i) =>
+        actor?.rig &&
+        (trial.pair === null
+          ? !actor.entry
+          : actor.entry && actor.castIndex === trial.pair * 2 + i && actor.atlasReady?.())
+    );
   return {
     requested: trial.requested,
-    vehicle,
+    vehicle: pilot.vehicle,
+    pair: trial.pair,
     people,
-    ready: (!trial.vehicle || trial.vehicle === vehicle) && (!trial.people || people === 2),
+    actors,
+    ready: !!ready,
   };
 }

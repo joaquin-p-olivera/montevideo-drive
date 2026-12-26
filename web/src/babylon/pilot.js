@@ -14,6 +14,8 @@ export async function buceo(canvas, settings) {
     film: settings.film,
     volume: settings.volume,
     showcase: settings.showcase,
+    storefront: settings.storefront ? { tenant: settings.storefront, room: settings.interior } : null,
+    blockSites: settings.integratedBlock ? [] : null,
     deepFronts: !!settings.architecture,
     streetStudy: !!settings.streetStudy,
     districtStudy: !!settings.districtStudy,
@@ -36,10 +38,10 @@ export async function buceo(canvas, settings) {
   let clock = 0,
     level = settings.session?.level ?? 1,
     population = settings.session?.population;
-  pilot.update = (dt) => {
+  pilot.update = (dt, observer = pilot.explore?.state()) => {
     clock += dt;
+    drive.lights.advance(dt, drive.car);
     const player = drive.state();
-    const observer = pilot.explore?.state();
     pilot.actors.update(dt, player, level, population, observer, pilot.explore?.walker());
     if (pilot.rig.place(player, clock, level, observer)) {
       const center = pilot.rig.focus;
@@ -47,7 +49,6 @@ export async function buceo(canvas, settings) {
       centerSun(pilot.light, pilot.rig.shadowFocus, pilot.shadowResolution);
     }
     pilot.sky?.update(player, clock);
-    pilot.hero?.brake?.(player.braking);
   };
   const engine = await babylon(canvas, data, settings.ssr, { ...settings, enhanced: true }, device);
   engine.wet(settings.wet);
@@ -56,7 +57,14 @@ export async function buceo(canvas, settings) {
     (pilot.city.tiles ?? []).reduce((n, g) => n + (g.roof + g.mark) / 3, 0);
   const stats = () => ({
     ...engine.stats(),
-    ...(settings.models21 ? { models21: trialResult(settings.models21, pilot) } : {}),
+    ...(settings.models21
+      ? {
+          models21: trialResult(
+            { requested: settings.models21, vehicle: settings.vehicle, pair: settings.castPair },
+            pilot
+          ),
+        }
+      : {}),
     ...(pilot.showcase ? { showcase: true, riveraModels: pilot.riveraModels?.stats() ?? null } : {}),
     ...(pilot.film ? { film: pilot.film } : {}),
     ...(pilot.wardrobe?.commuter?.stats ? { civilian: pilot.wardrobe.commuter.stats() } : {}),
@@ -83,9 +91,9 @@ export async function buceo(canvas, settings) {
     pilot.actors.reset();
     pilot.update(0);
   };
-  function step(dt, keys) {
+  function step(dt, keys, observer) {
     (pilot.explore ?? drive).step(dt, keys);
-    pilot.update(dt);
+    pilot.update(dt, observer);
   }
   async function view([x, y, z, lx, ly, lz]) {
     const position = (x, y, z) => [x + 116, z - 15, 188 - y];
@@ -131,6 +139,7 @@ export async function buceo(canvas, settings) {
     reset,
     step,
     view,
+    walkHeight: (x, y) => pilot.ground.heightAt(x, y),
     density,
     // Expose only camera coordinates for the deterministic street review.
     castCameras: [pilot.wardrobe?.commuter?.camera, pilot.wardrobe?.resident?.camera].filter(Boolean),

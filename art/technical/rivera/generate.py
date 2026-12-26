@@ -100,6 +100,7 @@ def atlas():
 
 
 class Kit:
+    normal_scale = None
     rects = RECTS
     output = ROOT
 
@@ -238,6 +239,13 @@ class Kit:
                 },
             ],
         }
+        if self.normal_scale is not None:
+            doc["images"].append({"uri": "normal.png"})
+            doc["textures"].append({"source": 2})
+            doc["materials"][0]["normalTexture"] = {
+                "index": 2,
+                "scale": self.normal_scale,
+            }
         if not self.parts[1]:
             doc["materials"].pop()
         header = json.dumps(doc, separators=(",", ":")).encode()
@@ -264,7 +272,7 @@ class Kit:
         )
 
 
-def build_shell(shop, lod, width):
+def build_shell(shop, lod, width, *, furnished=True):
     kit = Kit()
     box = kit.block
     near, far = lod == 0, lod == 2
@@ -280,7 +288,8 @@ def build_shell(shop, lod, width):
     for x in (-half, right):
         box("lime", x, x + 0.21, 0.38, 2.76, -1, 0)
         box("stone", x, x + 0.21, 0, 0.38, -1, 0.012)
-    box("shadow", left, right, 0, 2.76, -1, -0.98, True)
+    if furnished:
+        box("shadow", left, right, 0, 2.76, -1, -0.98, True)
     # Extra vertices for the worn path through the centre of the sill.
     for a, b in itertools.pairwise((-0.62, -0.31, 0, 0.31, 0.62)):
         box("stone", door + a, door + b, 0, 0.045, -0.61, 0.01)
@@ -313,6 +322,9 @@ def build_shell(shop, lod, width):
     if near:
         for x in np.linspace(l, r, 7)[1:-1]:
             box("iron", x - 0.006, x + 0.006, 0, 0.44, 0, -0.038, True)
+    if not furnished:
+        return kit
+    if near:
         for y in np.arange(2.31, 2.68, 0.065):
             box("oak", l, r, y, y + 0.033, -0.38, -0.315)
 
@@ -440,8 +452,8 @@ def build_shell(shop, lod, width):
     return kit
 
 
-def build(shop, lod, width):
-    kit = build_shell(shop, lod, width)
+def build(shop, lod, width, *, furnished=True):
+    kit = build_shell(shop, lod, width, furnished=furnished)
     box = kit.block
     books = shop == "books"
     near, far = lod == 0, lod == 2
@@ -476,7 +488,8 @@ def build(shop, lod, width):
         box("brass", left, right, 2.635, 2.655, reach - 0.025, reach + 0.008)
         for x in (left + 0.07, right - 0.07):
             box("iron", x - 0.018, x + 0.018, 2.595, 2.635, -0.08, reach - 0.02)
-    kit.save(f"{shop}-{lod}")
+    prefix = "" if furnished else "open-"
+    kit.save(f"{prefix}{shop}-{lod}")
 
 
 def main():
@@ -490,6 +503,8 @@ def main():
     for shop, *_ in SHOPS:
         for lod in range(3):
             build(shop, lod, width)
+            if shop == "coffee":
+                build(shop, lod, width, furnished=False)
 
 
 if __name__ == "__main__":

@@ -60,7 +60,7 @@ def street_queue(folder, out, integration):
     return scan(gaps, ids, out, 12)
 
 
-def scan(gaps, ids, out, batch_size):
+def scan(gaps, ids, out, batch_size, *, max_failures=None):
     out.mkdir(parents=True, exist_ok=True)
     receipt = out/"catalog.json"
     providers = ("commons", "panoramax")
@@ -72,7 +72,7 @@ def scan(gaps, ids, out, batch_size):
                 and prior["limit"] == sources.LIMIT, "Use a fresh folder for this survey")
         sectors = prior["sectors"]
         require(sectors.keys() <= set(ids), "Unexpected sector in catalog")
-    totals = Counter()
+    totals, failures = Counter(), Counter()
 
     def save():
         atomic(receipt, seal(dict(schemaVersion=1, kind="catalog-review", gaps=gaps["revision"],
@@ -89,10 +89,19 @@ def scan(gaps, ids, out, batch_size):
                 bbox = [round(v, 6) for v in sources.INVERSE.transform_bounds(*bounds)]
                 row = sectors.setdefault(sid, {"bbox": bbox})
                 require(row["bbox"] == bbox, "Catalog bounds changed")
-                tasks = {pool.submit(probe, p, sid, bounds, bbox): p for p in providers
-                         if row.get(p, {}).get("status") not in ("ok", "capped")}
+                tasks = {}
+                for p in providers:
+                    if row.get(p, {}).get("status") in ("ok", "capped"):
+                        continue
+                    if max_failures and failures[p] >= max_failures:
+                        # A sustained outage must not exhaust the integration job's time budget.
+                        row.setdefault(p, dict(status="deferred", checkedUTC=None))
+                        continue
+                    tasks[pool.submit(probe, p, sid, bounds, bbox)] = p
                 for task in as_completed(tasks):
-                    row[tasks[task]] = task.result()
+                    p = tasks[task]
+                    row[p] = task.result()
+                    failures[p] = failures[p]+1 if row[p]["status"] == "unavailable" else 0
                     save()
                 totals.update((p, row[p]["status"]) for p in providers)
     save()

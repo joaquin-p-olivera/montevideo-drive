@@ -37,7 +37,7 @@ def targets(folder, entry, known):
     return set(gaps)-known
 
 
-def survey_gaps(root, world, folder, prior, scope, limit, owners, token):
+def survey_gaps(root, world, folder, prior, scope, limit, owners, token, *, recovery=False):
     index = read(folder/"index.json")
     tiles = {t["id"]: t for t in world["tiles"]}
     plan = photos.campaign(index, prior, tiles, world["revision"], limit or 24)
@@ -63,8 +63,12 @@ def survey_gaps(root, world, folder, prior, scope, limit, owners, token):
             continue
         for attempt in range(2):
             try:
+                options = {}
+                if recovery:
+                    from regional_recovery_views import RecoveryPass
+                    options["follow_up"] = RecoveryPass(job["refine"])
                 stats, walls, rows = views.measure(root, tiles, buildings, sid, job["budget"], token,
-                                                  previous.get(sid, []), wanted[sid], reserved, job["refine"])
+                                                  previous.get(sid, []), wanted[sid], reserved, job["refine"], **options)
                 break
             except (RuntimeError, OSError, ValueError, KeyError, TypeError) as exc:
                 logging.warning("Camera survey failed in %s (%s)", sid, type(exc).__name__)
@@ -81,6 +85,8 @@ def survey_gaps(root, world, folder, prior, scope, limit, owners, token):
         photos.validate_part(part, plan, sid, buildings)
         parts[sid] = part
         report["surveyed"].append(sid)
+        if recovery:
+            report.setdefault("recoveryViews", {})[sid] = stats["recoveryViews"]
         for key in ("selected", "analyzed", "newSegments"):
             report[key] += stats[key]
         if len(parts) == owners:

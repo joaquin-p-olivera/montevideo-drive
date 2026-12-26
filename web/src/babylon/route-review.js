@@ -115,6 +115,7 @@ export async function driveReview(
             indices: state.indices,
             shadowPasses: state.shadowPasses,
             activeTiles: state.activeTiles,
+            ...(settings.integratedBlock ? { fitted: state.fitted, textures: state.textures } : {}),
             nearbyBodies: state.nearbyBodies,
             sedans: state.districtSedans,
             pending: state.sectorPending,
@@ -126,6 +127,7 @@ export async function driveReview(
       if (done) break;
     }
     const final = snapshot(sim, settings);
+    if (initial.models21 && !final.models21?.ready) throw Error('Modelos del ensayo incompletos');
     return {
       ...(endurance
         ? {
@@ -136,6 +138,10 @@ export async function driveReview(
               final.webgpu === true &&
               initial.rigsLoaded !== false &&
               initial.modelsLoaded !== false &&
+              (!settings.integratedBlock ||
+                (initial.fitted?.sites > 0 &&
+                  (!settings.interior || initial.room === settings.interior) &&
+                  samples.every((s) => s.fitted?.sites === initial.fitted.sites))) &&
               initial.sunMaps === 2 &&
               final.width === 1920 &&
               final.height === 1080 &&

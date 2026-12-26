@@ -38,7 +38,7 @@ def paste(page, im, x, y, w, h, pad):
     )
 
 
-def pack(source, name, index, hair_id):
+def pack(source, name, index, hair_id, out=OUT):
     doc = source.doc
     binary = bytearray()
     accessors = []
@@ -149,7 +149,7 @@ def pack(source, name, index, hair_id):
     )
     raw = gzip.compress(glb, compresslevel=9, mtime=0)
     file = name + ".glb.gz"
-    (OUT / file).write_bytes(raw)
+    (out / file).write_bytes(raw)
     return {
         "file": file,
         "triangles": counts.tolist(),
@@ -158,24 +158,26 @@ def pack(source, name, index, hair_id):
     }
 
 
-def build():
-    OUT.mkdir(exist_ok=True)
+def build(groups=None, base=BASE, out=OUT):
+    out.mkdir(exist_ok=True)
+    if groups is None:
+        groups = [PEOPLE] * 4
     files = {}
     manifest = []
-    for page in range(4):
+    for page, group in enumerate(groups):
         sheets = [Image.new("RGB", (size, size)) for size in [3072, 1536, 768]]
         hair = Image.new("RGBA", (768, 512))
         hair_id = 0
         actors = []
-        for i, p in enumerate(PEOPLE):
-            choice = (MIX[i] + page) % 4
+        for i, p in enumerate(group):
+            choice = (MIX[i] + page) % len(p["styles"])
             s = p["styles"][choice]
-            source = Input(BASE / s["model"])
+            source = Input(base / s["model"])
             for part in range(min(2, len(source.parts))):
                 material = source.doc["materials"][part]
                 pbr = material["pbrMetallicRoughness"]
                 color = (
-                    Image.open(BASE / s["texture"])
+                    Image.open(base / s["texture"])
                     if not part and "texture" in s
                     else picture(source, pbr["baseColorTexture"])
                 )
@@ -184,6 +186,8 @@ def build():
                     picture(source, material["normalTexture"]),
                     picture(source, pbr["metallicRoughnessTexture"]),
                 ]
+                if not part and "fabric" in s:
+                    maps = s["fabric"](p["key"], maps)
                 for sheet, im in zip(sheets, maps, strict=True):
                     size = sheet.width // 4
                     paste(
@@ -196,6 +200,7 @@ def build():
                         size // 96,
                     )
             if len(source.parts) == 3:
+                assert hair_id < 6
                 im = picture(
                     source,
                     source.doc["materials"][2]["pbrMetallicRoughness"][
@@ -204,7 +209,7 @@ def build():
                 )
                 paste(hair, im, hair_id % 3 * 256, hair_id // 3 * 256, 256, 256, 2)
             if s["model"] not in files:
-                files[s["model"]] = pack(source, Path(s["model"]).stem, i, hair_id)
+                files[s["model"]] = pack(source, Path(s["model"]).stem, i, hair_id, out)
             actors.append({"key": p["key"], "style": choice, **files[s["model"]]})
             hair_id += int(len(source.parts) == 3)
         images = []
@@ -217,15 +222,15 @@ def build():
             filename = f"{kind}-{page}.webp"
             blob = io.BytesIO()
             sheet.save(blob, "WEBP", quality=quality, method=4)
-            original = OUT / f"{kind}-0.webp"
+            original = out / f"{kind}-0.webp"
             if page and blob.getvalue() == original.read_bytes():
                 filename = original.name
             else:
-                (OUT / filename).write_bytes(blob.getvalue())
+                (out / filename).write_bytes(blob.getvalue())
             images.append(filename)
         manifest.append({"actors": actors, "images": images})
-    (HERE / "pages.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    return manifest
 
 
 if __name__ == "__main__":
-    build()
+    (HERE / "pages.json").write_text(json.dumps(build(), indent=2) + "\n")

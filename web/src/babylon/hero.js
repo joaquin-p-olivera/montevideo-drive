@@ -1,3 +1,5 @@
+import { elyseeParts } from './elysee.js';
+import { indicators } from './indicators.js';
 import { Mesh, VertexData, PBRMaterial, Color3, TransformNode, Vector3 } from '@babylonjs/core';
 import { assetStreams, assetBytes } from './asset-streams.js';
 import { selectedVehicle } from './vehicles.js';
@@ -59,27 +61,34 @@ function mount(pilot, root, triangles, front, rear) {
   shell.parent = root;
   function suspend(player) {
     shell.rotation.set(player.bodyRoll ?? 0, 0, player.bodyPitch ?? 0);
-    brake(player.braking);
+    lighting(player);
   }
-  let dark = false,
+  const blink = indicators(shell, front, rear, pilot.vehicle === 'taxi');
+  let mode = 'auto',
+    automatic = false,
     stopping = false;
   function update() {
-    front.emissiveColor.set(...(dark ? [1.34, 1.55, 1.8] : [0.23, 0.255, 0.29]));
+    const dark = mode === 'auto' ? automatic : mode !== 'apagada';
+    front.emissiveColor.set(
+      ...(mode === 'alta' ? [2.2, 2.45, 2.8] : dark ? [1.34, 1.55, 1.8] : [0.23, 0.255, 0.29])
+    );
     rear.emissiveColor.set(
       ...(stopping ? [1.24, 0.018, 0.007] : dark ? [0.91, 0.013, 0.003] : [0.17, 0.003, 0.002])
     );
   }
   function night(on) {
-    dark = on;
+    automatic = on;
     update();
   }
-  function brake(on) {
-    if (stopping === !!on) return;
-    stopping = !!on;
+  function lighting(player) {
+    blink(player.flashing, player.filament);
+    if (stopping === !!player.braking && mode === (player.lights ?? 'auto')) return;
+    stopping = !!player.braking;
+    mode = player.lights ?? 'auto';
     update();
   }
   update();
-  pilot.hero = { night, brake, suspend, triangles };
+  pilot.hero = { night, lighting, suspend, triangles, shell };
   return pilot.hero;
 }
 
@@ -107,6 +116,16 @@ export function finishPlayer(scene, pilot, shadow, vehicle) {
 
 export async function installHero(scene, pilot, shadow) {
   const vehicle = selectedVehicle(pilot.vehicle);
+  if (vehicle === 'taxi') {
+    const root = scene.getTransformNodeByName('Player');
+    const { triangles, front, rear } = elyseeParts(
+      scene,
+      root,
+      shadow,
+      await assetBytes('./models/elysee-taxi.glb')
+    );
+    return mount(pilot, root, triangles, front, rear);
+  }
   if (vehicle !== 'gt') return finishPlayer(scene, pilot, shadow, vehicle);
   if (pilot.riveraTrial) {
     const bytes = await assetBytes('./models/buceo/concept.glb.gz', true);
