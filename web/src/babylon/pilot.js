@@ -1,3 +1,4 @@
+import { trialResult } from './model-trial.js';
 import { centerSun } from './film.js';
 import { createNavigator } from './navigator.js';
 import { createDrive } from './drive.js';
@@ -55,6 +56,7 @@ export async function buceo(canvas, settings) {
     (pilot.city.tiles ?? []).reduce((n, g) => n + (g.roof + g.mark) / 3, 0);
   const stats = () => ({
     ...engine.stats(),
+    ...(settings.models21 ? { models21: trialResult(settings.models21, pilot) } : {}),
     ...(pilot.showcase ? { showcase: true, riveraModels: pilot.riveraModels?.stats() ?? null } : {}),
     ...(pilot.film ? { film: pilot.film } : {}),
     ...(pilot.wardrobe?.commuter?.stats ? { civilian: pilot.wardrobe.commuter.stats() } : {}),

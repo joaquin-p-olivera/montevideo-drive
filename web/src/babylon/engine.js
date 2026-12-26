@@ -336,6 +336,14 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   }
   if (integral) exposure(scene, materials, pilot);
   if (integral) await installHero(scene, pilot, shadow);
+  const trial = settings.models21;
+  if (integral && trial?.loadVehicle) {
+    try {
+      await trial.loadVehicle(pilot, trial.vehicle, shadow, scene);
+    } catch (error) {
+      console.warn('Retaining the standard sedan', error);
+    }
+  }
   if (pilot?.film?.detail) {
     // High frequency normal detail and polished trim alias before FXAA.
     // Limit specular variance on the affected PBR surfaces only.

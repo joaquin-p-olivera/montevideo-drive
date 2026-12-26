@@ -36,6 +36,7 @@ export async function driveReview(
     await sim.ready();
     await engine.present();
     const initial = snapshot(sim, settings);
+    if (initial.models21 && !initial.models21.ready) throw Error('Modelos del ensayo incompletos');
     if (
       settings.fixedReview &&
       (initial.width !== 1920 ||

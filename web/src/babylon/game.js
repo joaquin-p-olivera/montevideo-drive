@@ -25,7 +25,7 @@ const effects = {
 };
 const time = (h) => [Math.floor(h), Math.round(h * 60) % 60].map((v) => String(v).padStart(2, '0')).join(':');
 
-export async function startGame(webgl = false, loadCivilian = null) {
+export async function startGame(webgl = false, loadCivilian = null, trial = null) {
   const params = new URLSearchParams(location.search);
   const test = params.has('test');
   const { settings, session } = gameSession(params);
@@ -59,6 +59,10 @@ export async function startGame(webgl = false, loadCivilian = null) {
     session.population = {};
   }
   settings.loadCivilian = loadCivilian;
+  if (trial) {
+    settings.models21 = trial;
+    if (trial.vehicle) settings.vehicle = 'sedan';
+  }
   settings.streetStudy = !!settings.film || params.get('rivera') === 'street';
   settings.districtStudy =
     settings.streetStudy || params.get('rivera') === 'district' || (test && params.get('pair') === 'street');
@@ -299,6 +303,10 @@ export async function startGame(webgl = false, loadCivilian = null) {
     checkpoint();
     const url = new URL(location.href);
     url.searchParams.set('vehicle', v);
+    if (trial?.vehicle) {
+      if (trial.people) url.searchParams.set('models', 'people');
+      else url.searchParams.delete('models');
+    }
     location.replace(url);
   });
   select('resolution', [], session.height, (v) => {
@@ -403,6 +411,17 @@ export async function startGame(webgl = false, loadCivilian = null) {
   el('status').textContent = continuing
     ? 'Tu partida en Buceo'
     : 'WASD o flechas para conducir · Esc para configurar';
+  if (trial) {
+    const result = sim.stats().models21;
+    const label = { taxi: 'Taxi V3D', civil: 'Sedán V3D' }[result.vehicle];
+    if (label) el('vehicle').selectedOptions[0].textContent = label;
+    const parts = [
+      label,
+      trial.people && 'Peatones P3D ' + result.people + '/2',
+      !result.ready && 'Carga incompleta · modelos de respaldo',
+    ].filter(Boolean);
+    el('status').textContent = parts.join(' · ');
+  }
   el('fresh').hidden = !continuing;
   el('fresh').onclick = () => {
     save.clear();

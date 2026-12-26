@@ -262,7 +262,7 @@ export function nearWalkers(scene, wardrobe) {
     mesh.rotation.y = yaw;
     mesh.scaling.setAll(scale);
     if (slot.animate) {
-      slot.animate(time, target.idle, slot.id !== id);
+      slot.animate(time, target.idle, slot.id !== id, people.people[id]);
       return;
     }
     const bones = mesh.skeleton.bones;
