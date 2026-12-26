@@ -22,7 +22,7 @@ const distance = Number(q.get('m') || 3),
   lod = Number(q.get('lod') ?? (distance < 10 ? 0 : distance < 30 ? 1 : 2));
 const count = Number(q.get('count') || 1),
   speed = Number(q.get('speed') || 1.2),
-  mode = q.get('clip') || 'sequence';
+  mode = q.has('source') ? 'wait' : q.get('clip') || 'sequence';
 const canvas = document.querySelector('canvas'),
   engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
 const scene = new Scene(engine);
@@ -68,9 +68,13 @@ if (shadows) {
 }
 const actors = [];
 for (let i = 0; i < count; i++) {
-  const style = i % 2 ? 'tee' : q.get('style') || 'jacket';
-  const model = await ImportMeshAsync(`./${style}-${lod}.glb`, scene);
+  const style = i % 2 ? 'scarf' : q.get('style') || 'jacket';
+  const model = await ImportMeshAsync(
+    q.has('source') ? './target/source.glb' : `./${style}-${lod}.glb`,
+    scene
+  );
   const root = model.meshes[0];
+  if (q.has('source')) root.rotate(Vector3.Up(), Math.PI / 2);
   shadows?.addShadowCaster(root, true);
   const groups = {};
   for (const group of model.animationGroups) {

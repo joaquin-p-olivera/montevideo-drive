@@ -1,12 +1,15 @@
-"""Build metre-scale, vertex-coloured skinned glTFs from horizontal sections."""
+"""Build metre-scale, skinned GLBs from the licensed Buceo civilian mesh."""
 
+import io
 import json
 import logging
 import struct
+import subprocess
 from math import acos, atan2, cos, hypot, sin, tau
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 # Bind positions in simulation space. Bilateral blocks share the same offsets.
 bones = [
@@ -85,7 +88,6 @@ class Asset:
         self.lod = lod
         self.points = []
         self.faces = []
-        self.colors = []
         self.weights = []
         self.joints = []
         self.buf = bytearray()
@@ -97,20 +99,14 @@ class Asset:
             "nodes": [],
         }
 
-    def loft(self, j, color, rows, n=None, z=0):
-        # y, longitudinal radius, lateral radius, optional offset, shade, lateral shift
-        n = n or [16, 10, 6][self.lod]
+    def collar(self, rows, n):
         first = len(self.points)
-        rgb = (np.array(list(bytes.fromhex(color))) / 255) ** 2.2
-        for k, row in enumerate(rows):
-            y, a, c, x, light, d = (*row, *[0, 1, 0][len(row) - 3 :])
-            joint, w = j(y) if callable(j) else (j, 0)
+        for k, (y, a, c, x) in enumerate(rows):
             for i in range(n):
                 angle = tau * i / n
-                self.points.append((x + a * cos(angle), y, z + d + c * sin(angle)))
-                self.colors.append(rgb * light)
-                self.joints.append([joint, joint + 1 if w else 0, 0, 0])
-                self.weights.append([1 - w, w, 0, 0])
+                self.points.append((x + a * cos(angle), y, c * sin(angle)))
+                self.joints.append([1, 0, 0, 0])
+                self.weights.append([1, 0, 0, 0])
                 if k:
                     p = first + (k - 1) * n + i
                     q = first + (k - 1) * n + (i + 1) % n
@@ -120,18 +116,6 @@ class Asset:
             self.faces.extend(
                 [(first, first + i, first + i + 1), (end, end + i + 1, end + i)]
             )
-
-    def oval(self, j, color, x, y, z, a, h, c, n=8):
-        self.loft(
-            j,
-            color,
-            [
-                (y + h * t, a * r, c * r, x)
-                for t, r in [(-1, 0.22), (-0.55, 0.84), (0, 1), (0.65, 0.77), (1, 0.2)]
-            ],
-            n,
-            z,
-        )
 
     def data(self, a, kind, dt="f", bounds=False):
         a = np.asarray(a, dtype=dt)
@@ -157,15 +141,11 @@ class Asset:
     def save(self, path):
         p = np.array(self.points)
         f = np.array(self.faces)
-        a, b, c = p[f].transpose(1, 0, 2)
-        normals = np.zeros_like(p)
-        for i in range(3):
-            np.add.at(normals, f[:, i], np.cross(b - a, c - a))
-        normals /= np.linalg.norm(normals, axis=1)[:, None]
+        normals = self.normals
         attrs = {
             "POSITION": self.data(p, "VEC3", bounds=True),
             "NORMAL": self.data(normals, "VEC3"),
-            "COLOR_0": self.data(self.colors, "VEC3"),
+            "TEXCOORD_0": self.data(self.uv, "VEC2"),
             "JOINTS_0": self.data(self.joints, "VEC4", "B"),
             "WEIGHTS_0": self.data(self.weights, "VEC4"),
         }
@@ -237,6 +217,28 @@ class Asset:
             doc["animations"].append(
                 {"name": clip, "channels": channels, "samplers": samplers}
             )
+        doc["images"] = []
+        doc["textures"] = []
+        for atlas in self.atlases:
+            stream = io.BytesIO()
+            atlas.save(
+                stream, format="JPEG", quality=[92, 85, 80][self.lod], optimize=True
+            )
+            payload = stream.getvalue()
+            doc["textures"].append({"source": len(doc["images"])})
+            doc["images"].append(
+                {"bufferView": len(doc["bufferViews"]), "mimeType": "image/jpeg"}
+            )
+            doc["bufferViews"].append(
+                {"buffer": 0, "byteOffset": len(self.buf), "byteLength": len(payload)}
+            )
+            self.buf.extend(payload)
+            self.buf.extend(bytes(-len(self.buf) % 4))
+        material = doc["materials"][0]
+        material["pbrMetallicRoughness"]["baseColorTexture"] = {"index": 0}
+        if len(self.atlases) > 1:
+            material["normalTexture"] = {"index": 1, "scale": 0.65}
+            material["pbrMetallicRoughness"]["metallicRoughnessTexture"] = {"index": 2}
         doc["buffers"] = [{"byteLength": len(self.buf)}]
         meta = json.dumps(doc, separators=(",", ":"), allow_nan=False).encode()
         meta += b" " * (-len(meta) % 4)
@@ -258,248 +260,216 @@ class Asset:
         )
 
 
-def build(lod, jacket):
+class Civilian:
+    """Read the tightly packed, uncompressed streams exported by rocketbox.py."""
+
+    def __init__(self):
+        source = (
+            Path(__file__).resolve().parents[2]
+            / "web/public/models/buceo/rocketbox/civilian.glb"
+        )
+        raw = source.read_bytes()
+        size = struct.unpack_from("<I", raw, 12)[0]
+        self.doc = json.loads(raw[20 : 20 + size])
+        self.binary = raw[28 + size :]
+        self.names = [
+            self.doc["nodes"][j]["name"] for j in self.doc["skins"][0]["joints"]
+        ]
+        assert len(self.names) == 80 and self.names[35] == "Bip01 L UpperArm"
+
+    def view(self, index):
+        v = self.doc["bufferViews"][index]
+        start = v.get("byteOffset", 0)
+        return self.binary[start : start + v["byteLength"]]
+
+    def read(self, index):
+        a = self.doc["accessors"][index]
+        return np.frombuffer(
+            self.view(a["bufferView"]),
+            {5126: "f", 5123: "H", 5121: "B", 5125: "I"}[a["componentType"]],
+        ).reshape(a["count"], -1)
+
+    def atlas(self, size, kind, scarf):
+        # Pack body and face side by side, reserving a small patch for knitwear.
+        atlas = Image.new("RGB", (size * 2, size))
+        for part in range(2):
+            image = Image.open(
+                io.BytesIO(self.view(self.doc["images"][part * 3 + kind]["bufferView"]))
+            ).convert("RGB")
+            if not part and kind == 1:
+                rgb = np.asarray(image, dtype=float)
+                r, g, _b = rgb.transpose(2, 0, 1)
+                y, x = np.indices(r.shape) / len(r)
+                trousers = (y < 0.43) & ((x < 0.29) | (x > 0.71))
+                cloth = (
+                    (y < 0.818) | ((x > 0.31) & (x < 0.69) & (y < 0.878))
+                ) & ~trousers
+                shirt = (r > g * 1.18) & cloth
+                rgb[cloth] *= [2.05, 1.50, 1.12] if scarf else [0.78, 1.26, 1.46]
+                if scarf:
+                    rgb[trousers] = g[trousers, None] * [1.57, 1.41, 1.16]
+                    rgb[shirt] = g[shirt, None] * [1.38, 1.58, 1.72]
+                else:
+                    rgb[shirt] = g[shirt, None] * [1.98, 1.84, 1.6]
+                image = Image.fromarray(np.clip(rgb, 0, 255).astype("uint8"))
+            if kind == 0:
+                rgb = np.array(image)
+                rgb[:, :, 1] = np.maximum(rgb[:, :, 1], 165 if part else 182)
+                image = Image.fromarray(rgb)
+            atlas.paste(
+                image.resize((size, size), Image.Resampling.LANCZOS), (part * size, 0)
+            )
+        if scarf:
+            patch = atlas.crop((0, 0, size // 5, size // 8))
+            yy, xx = np.indices((patch.height, patch.width))
+            knit = np.array([[0, 210, 0], [134, 53, 35], [128, 128, 255]])[kind]
+            weave = (
+                1 + 0.12 * np.cos(xx * tau / 5) + 0.055 * np.sin(yy * tau / 7)
+                if kind == 1
+                else 1
+            )
+            patch = Image.fromarray(
+                np.broadcast_to(
+                    np.asarray(weave)[..., None] * knit, (patch.height, patch.width, 3)
+                ).astype("uint8")
+            )
+            atlas.paste(patch, (size, 0))
+        return atlas
+
+
+def refit(source, part):
+    attrs = part["attributes"]
+
+    def read(key):
+        return source.read(attrs[key])
+
+    # +Z to +X. Lower each arm about its clavicle using the source weights.
+    xyz = read("POSITION")[:, [2, 1, 0]].copy()
+    xyz[:, 2] *= -1
+    x, y, z = xyz.T
+    ids = read("JOINTS_0")
+    original = read("WEIGHTS_0")
+    lookup = np.zeros(80, dtype=int)
+    lookup[1:5] = 1
+    lookup[5:34] = 2
+    for b, arm, leg in [(3, 35, 72), (8, 54, 76)]:
+        lookup[arm - 1] = 1
+        lookup[arm] = b + 3
+        lookup[arm + 1 : arm + 18] = b + 4
+        lookup[leg : leg + 4] = [b, b + 1, b + 2, b + 2]
+    weights = np.zeros((len(x), 13))
+    np.add.at(weights, (np.arange(len(x))[:, None], lookup[ids]), original)
+    arm = weights[:, [6, 7, 11, 12]].sum(1)
+    side = np.sign(z)
+    u = abs(z) - 0.21
+    v = y - 1.428
+    angle = 0.69
+    z += side * arm * (u * cos(angle) + v * sin(angle) - u + 0.014)
+    y += arm * (v * cos(angle) - u * sin(angle) - v)
+    x -= arm * np.maximum(1.11 - y, 0) * 0.26
+    # Narrow the stance and shape the jaw and brow independently of the clothing.
+    z *= 1 - 0.11 * np.clip((0.91 - y) / 0.48, 0, 1) * (1 - arm)
+    z *= 1 + 0.055 * np.exp(-(((y - 1.63) / 0.042) ** 2))
+    y[:] = np.interp(
+        y, [0, 0.497, 0.895, 1.428, 1.8095901], [0, 0.50, 0.909, 1.394, 1.765]
+    )
+    y[y < 0.004] = 0
+    for s, joint in [(-1, 5), (1, 10)]:
+        sole = (y < 0.085) & (z * s > 0)
+        weights[sole] = 0
+        weights[sole, joint] = 1
+    joints = np.argsort(-weights, axis=1)[:, :4]
+    w = np.take_along_axis(weights, joints, axis=1)
+    return xyz, joints, w / w.sum(1)[:, None]
+
+
+def reduce_mesh(points, faces, uv, normals, target):
+    payload = {
+        "positions": points.flatten().tolist(),
+        "triangles": faces.flatten().tolist(),
+        "attributes": np.column_stack([uv, normals]).flatten().tolist(),
+        "target": target,
+    }
+    result = subprocess.run(
+        ["node", str(Path(__file__).with_name("simplify.cjs"))],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return np.array(json.loads(result.stdout)).reshape(-1, 3)
+
+
+def build(source, lod, scarf):
     m = Asset(lod)
-    loft = m.loft
-    oval = m.oval
-    close = lod == 0
-    far = lod == 2
-    skin = "be7956"
-    hair = "302323"
-    denim = "374960" if jacket else "968369"
-    cloth = "246064" if jacket else "b65339"
-    trim = "163f44" if jacket else "873623"
-
-    def torso(y):
-        return 0, max(0, min(1, (y - 1.01) / 0.22))
-
-    loft(
-        0,
-        denim,
-        [(0.826, 0.08, 0.123), (0.91, 0.13, 0.177, -0.012), (0.99, 0.115, 0.155)],
-    )
-    body = [
-        (0.916, 0.138, 0.186),
-        (0.952, 0.144, 0.19, 0, 0.82),
-        (1.01, 0.137, 0.17, 0.008),
-        (1.105, 0.132, 0.166, 0.009),
-        (1.25, 0.135, 0.19, 0.004),
-        (1.34, 0.126, 0.212),
-        (1.398, 0.097, 0.202),
-        (1.435, 0.079, 0.112),
-        (1.45, 0.068, 0.065),
-    ]
-    if close:
-        body[2:2] = [(0.98, 0.148, 0.184, 0.005), (0.994, 0.14, 0.18, 0.006, 0.74)]
-    loft(torso, cloth, body[::2] if far else body)
-    loft(
-        1,
-        skin,
-        [
-            (1.41, 0.062, 0.067),
-            (1.505, 0.053, 0.052, 0.005),
-            (1.57, 0.067, 0.065, 0.012),
-        ],
-        6 if far else 12,
-    )
-    if not far:
-        loft(
-            1,
-            trim,
-            [
-                (1.427, 0.086, 0.103),
-                (1.446, 0.078, 0.082),
-                (1.492 if jacket else 1.452, 0.073, 0.075),
-            ],
-        )
-        loft(0, trim, [(0.901, 0.144, 0.193), (0.938, 0.147, 0.192)])
-        if jacket:
-            loft(
-                torso,
-                "b3aca0",
-                [
-                    (y, 0.004, 0.004, x + a + 0.001)
-                    for y, a, _, *rest in body
-                    for x in [rest[0] if rest else 0]
-                ],
-                5,
+    streams = []
+    # The opaque scalp is painted in the head map. Omit the separate cutout cards.
+    for index, part in enumerate(source.doc["meshes"][0]["primitives"][:2]):
+        p, joints, weights = refit(source, part)
+        f = source.read(part["indices"]).reshape(-1, 3)
+        uv = source.read(part["attributes"]["TEXCOORD_0"]).copy()
+        uv[:, 0] = (uv[:, 0] + index) / 2
+        normals = source.read(part["attributes"]["NORMAL"])[:, [2, 1, 0]].copy()
+        normals[:, 2] *= -1
+        if lod:
+            f = reduce_mesh(
+                p, f, uv, normals, [(0, 0), (2450, 1200), (660, 260)][lod][index]
             )
-            if close:
-                for i in range(3):
-                    oval(
-                        1,
-                        "ddd0ae",
-                        0.14 - i * 0.002,
-                        1.23 + i * 0.017,
-                        -0.093,
-                        0.004,
-                        0.004,
-                        0.018,
-                        6,
-                    )
-        elif close:
-            loft(
-                1,
-                "9d442e",
-                [(1.21, 0.009, 0.036, 0.125), (1.30, 0.012, 0.044, 0.122)],
-                8,
-                -0.076,
-            )
-    # Jaw, cheeks, temples, hairline and swept crown.
-    face = [
-        (1.524, 0.044, 0.044, 0.049),
-        (1.55, 0.079, 0.071, 0.027),
-        (1.598, 0.092, 0.081, 0.017),
-        (1.63, 0.095, 0.085, 0.012),
-        (1.657, 0.096, 0.084, 0.014),
-        (1.72, 0.088, 0.081, 0.008),
-        (1.75, 0.047, 0.05),
-    ]
-    loft(2, skin, face[::2] if far else face)
-    loft(
-        2,
-        hair,
-        [
-            (1.664, 0.103, 0.091, 0.001),
-            (1.723, 0.106, 0.094, 0.009),
-            (1.752, 0.084, 0.079, 0.018, 1.2, -0.009),
-            (1.765, 0.044, 0.047, 0.022, 1, -0.015),
-        ],
-        6 if far else 16,
-    )
-    if not far:
-        oval(2, hair, -0.067, 1.635, 0, 0.045, 0.092, 0.083, 12)
-        loft(
-            2,
-            skin,
-            [
-                (1.59, 0.009, 0.015, 0.108),
-                (1.602, 0.018, 0.018, 0.111),
-                (1.643, 0.009, 0.009, 0.103),
-            ],
-            8,
+        keep, remap = np.unique(f.flatten(), return_inverse=True)
+        streams.append(
+            (p[keep], joints[keep], weights[keep], uv[keep], remap.reshape(-1, 3))
         )
-        oval(2, "754135", 0.105, 1.571, 0, 0.005, 0.004, 0.024)
-        for s in [-1, 1]:
-            oval(2, skin, 0.003, 1.605, s * 0.084, 0.02, 0.033, 0.012)
-            oval(2, hair, 0.102, 1.646, s * 0.036, 0.006, 0.005, 0.023)
-            oval(2, "40251f", 0.102, 1.628, s * 0.035, 0.005, 0.005, 0.013)
-            if close:
-                oval(2, hair, 0.033, 1.652, s * 0.079, 0.032, 0.045, 0.009)
-                oval(2, "2f2521", 0.101, 1.581, s * 0.011, 0.006, 0.004, 0.015)
-                oval(2, "894f3d", 0.009, 1.604, s * 0.094, 0.008, 0.017, 0.003)
-    for s, b in [(-1, 3), (1, 8)]:
-        z = s * 0.092
-
-        def leg(y, b=b):
-            return b, max(0, min(1, (0.57 - y) / 0.14))
-
+    if scarf:
         rows = [
-            (0.089, 0.066, 0.061),
-            (0.132, 0.071, 0.065, 0, 0.75),
-            (0.17, 0.064, 0.059),
-            (0.362, 0.077, 0.067, -0.014),
-            (0.46, 0.073, 0.068),
-            (0.5, 0.079, 0.071, 0.004, 0.87),
-            (0.56, 0.081, 0.075),
-            (0.735, 0.098, 0.087),
-            (0.895, 0.108, 0.089),
-            (0.95, 0.088, 0.078),
+            (1.395, 0.133, 0.126, 0.020),
+            (1.428, 0.151, 0.133, 0.014),
+            (1.454, 0.132, 0.123, 0.012),
+            (1.49, 0.138, 0.113, 0.012),
+            (1.528, 0.109, 0.10, 0.012),
         ]
-        if close:
-            rows[2:2] = [
-                (0.148, 0.077, 0.069, 0.003),
-                (0.156, 0.071, 0.063, 0.004, 0.72),
+        if lod == 2:
+            rows = rows[::2]
+        n = [24, 16, 6][lod]
+        m.collar(rows, n)
+        scarf_points = np.array(m.points)
+        for i, (x, y, z) in enumerate(scarf_points):
+            scarf_points[i, 1] -= 0.065 * max(x, 0) / 0.12 + 0.017 * sin(z * 23)
+        uv = np.array(
+            [
+                (0.51 + 0.075 * (i % n) / n, 0.015 + 0.09 * (i // n) / len(rows))
+                for i in range(len(m.points))
             ]
-        loft(leg, denim, rows[::2] if far else rows, z=z)
-        loft(
-            b + 2,
-            "242931",
-            [
-                (0, 0.135, 0.057, 0.055),
-                (0.05, 0.137, 0.061, 0.055),
-                (0.079, 0.114, 0.06, 0.037),
-                (0.126, 0.064, 0.056, -0.006),
-            ],
-            z=z,
         )
-        if not far:
-            loft(
-                b + 2,
-                "c5bba7",
-                [(0, 0.137, 0.059, 0.055), (0.026, 0.14, 0.063, 0.055)],
-                z=z,
-            )
-            if close:
-                for i in range(4):
-                    oval(
-                        b + 2,
-                        "a39686",
-                        0.066 + 0.014 * i,
-                        0.107 - 0.006 * i,
-                        z,
-                        0.005,
-                        0.004,
-                        0.037,
-                        6,
-                    )
-
-        def sleeve(y, b=b):
-            return b + 3, max(0, min(1, (1.14 - y) / 0.11))
-
-        armz = s * 0.232
-        arm = [
-            (0.825, 0.038, 0.036),
-            (0.992, 0.059, 0.053),
-            (1.085, 0.048, 0.048, -0.006),
-            (1.22, 0.059, 0.056),
-            (1.36, 0.067, 0.066, 0, 1, -s * 0.019),
-            (1.39, 0.056, 0.055, 0, 1, -s * 0.026),
-            (1.409, 0.044, 0.04, 0, 1, -s * 0.036),
-            (1.419, 0.027, 0.022, 0, 1, -s * 0.05),
-        ]
-        if jacket:
-            loft(sleeve, cloth, arm, z=armz)
-            if not far:
-                loft(b + 4, trim, [(0.809, 0.04, 0.037), (0.85, 0.047, 0.044)], 8, armz)
-        else:
-            loft(sleeve, skin, arm[:4], z=armz)
-            loft(b + 3, cloth, [(1.18, 0.066, 0.062), *arm[3:]], z=armz)
-        loft(
-            b + 4,
-            skin,
-            [
-                (0.716 if close else 0.657, 0.034, 0.013, 0.012),
-                (0.733, 0.045, 0.021, 0.01),
-                (0.79, 0.044, 0.026),
-                (0.847, 0.032, 0.032),
-            ],
-            6 if far else 10,
-            armz,
-        )
-        if not far:
-            oval(b + 4, skin, 0.044, 0.751, armz - s * 0.018, 0.016, 0.046, 0.014)
-        if close:
-            for i, length in enumerate([0.026, 0.035, 0.039, 0.034]):
-                oval(
-                    b + 4,
-                    skin,
-                    -0.018 + 0.018 * i,
-                    0.727 - length,
-                    armz - s * 0.006,
-                    0.0095,
-                    length,
-                    0.011,
-                    6,
-                )
+        streams.append((scarf_points, m.joints, m.weights, uv, np.array(m.faces)))
+    m.points, m.joints, m.weights, m.uv = [
+        np.concatenate(items) for items in list(zip(*streams))[:4]
+    ]
+    offsets = np.cumsum([0] + [len(stream[0]) for stream in streams])
+    m.faces = np.concatenate(
+        [stream[4] + offsets[i] for i, stream in enumerate(streams)]
+    )
+    a, b, c = m.points[m.faces].transpose(1, 0, 2)
+    _, shared = np.unique(m.points.round(5), axis=0, return_inverse=True)
+    normals = np.zeros_like(m.points)
+    for i in range(3):
+        np.add.at(normals, shared[m.faces[:, i]], np.cross(b - a, c - a))
+    m.normals = normals[shared]
+    m.normals[np.linalg.norm(m.normals, axis=1) < 1e-10] = [0, 1, 0]
+    m.normals /= np.maximum(1e-10, np.linalg.norm(m.normals, axis=1)[:, None])
+    m.atlases = [source.atlas([1024, 512, 128][lod], 1, scarf)]
+    if lod == 0:
+        m.atlases.extend([source.atlas(512, 2, scarf), source.atlas(256, 0, scarf)])
     return m
 
 
 def main():
     logging.basicConfig(level=logging.INFO)
-    for jacket, name in enumerate(["tee", "jacket"]):
+    source = Civilian()
+    for name in ["jacket", "scarf"]:
         for lod in range(3):
-            build(lod, jacket).save(Path(__file__).with_name(f"{name}-{lod}.glb"))
+            build(source, lod, name == "scarf").save(
+                Path(__file__).with_name(f"{name}-{lod}.glb")
+            )
 
 
 if __name__ == "__main__":

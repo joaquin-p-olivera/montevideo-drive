@@ -23,7 +23,20 @@ def check(path):
             count=v["byteLength"] // (4 if a["componentType"] == 5126 else 1),
         ).reshape(a["count"], -1)
 
+    lod = int(path.stem[-1])
+    primitives = doc["meshes"][0]["primitives"]
+    assert len(primitives) == 1 and len(doc["materials"]) == 1
+    assert len(doc["images"]) == (3 if lod == 0 else 1)
+    assert (
+        doc["accessors"][primitives[0]["indices"]]["count"]
+        <= 3 * [12000, 4000, 1000][lod]
+    )
     attrs = doc["meshes"][0]["primitives"][0]["attributes"]
+    uv = data(attrs["TEXCOORD_0"])
+    assert np.all((uv >= 0) & (uv <= 1))
+    np.testing.assert_allclose(
+        np.linalg.norm(data(attrs["NORMAL"]), axis=1), 1, atol=1e-5
+    )
     weights = data(attrs["WEIGHTS_0"])
     np.testing.assert_allclose(weights.sum(1), 1, atol=1e-6)
     points = data(attrs["POSITION"])
@@ -110,7 +123,7 @@ def check(path):
 
 def main():
     logging.basicConfig(level=logging.INFO)
-    for style in ["tee", "jacket"]:
+    for style in ["scarf", "jacket"]:
         for lod in range(3):
             check(Path(__file__).with_name(f"{style}-{lod}.glb"))
 
