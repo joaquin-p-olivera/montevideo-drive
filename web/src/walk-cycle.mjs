@@ -3,8 +3,12 @@
 export const pedestrianHeight = 1.76;
 export const defaultStride = (2 * Math.PI) / 5.2;
 
+export function gaitDistance(person) {
+  return person.travel - 2 * (person.reverseTravel ?? 0);
+}
+
 export function walkPhase(person, stride = defaultStride) {
-  return person.phase + (person.travel / (stride * person.scale)) * (2 * Math.PI);
+  return person.phase + (gaitDistance(person) / (stride * person.scale)) * (2 * Math.PI);
 }
 
 // Read the packed world pose, not the slot assigned to the previous walker.

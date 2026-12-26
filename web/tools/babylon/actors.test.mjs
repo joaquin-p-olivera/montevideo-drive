@@ -293,3 +293,29 @@ test('Buceo traffic drives visible reactions without displacing walkers or cars'
   }
   assert.ok(reacted, 'a moving NPC causes a reflex near the intersection');
 });
+
+test('a vehicle aimed across the Rivera sidewalk moves the walker out of its path before arrival', async (t) => {
+  const { actors } = await district(t, true);
+  const driver = { x: -113.4, y: 187.66, z: 15, heading: 0.559, speed: 0 };
+  const read = () => reactionFrame(actors.traffic).find((p) => p.id === 0);
+  actors.update(0, driver, 2);
+  const { x, y, yaw } = read();
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  // Put the driver's centreline 40 cm ahead of the walker's feet.
+  Object.assign(driver, { heading: yaw + Math.PI / 2, speed: 8 });
+  let travel = 0;
+  for (let i = 0; i <= 45; i++) {
+    const distance = 12 - (8 * i) / 30;
+    driver.x = x + 0.4 * c + distance * s;
+    driver.y = y + 0.4 * s - distance * c;
+    actors.update(1 / 30, driver, 2);
+    const p = read();
+    assert.ok(p.travel >= travel && p.travel - travel < 0.12);
+    travel = p.travel;
+    if (i >= 36) assert.ok((p.x - x) * c + (p.y - y) * s < -1);
+  }
+  actors.reset();
+  actors.update(0, { ...driver, x: -113.4, y: 187.66, speed: 0 }, 2);
+  assert.equal(read().travel, 0);
+});
