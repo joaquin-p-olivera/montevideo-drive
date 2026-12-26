@@ -2,7 +2,7 @@
 <html lang="es-UY">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Prado 1057 · Comparación de carrocería</title>
+  <title>C-Elysée 1057 · Comparación de carrocería</title>
   <style>
     * {box-sizing:border-box}
     body {background:#101c28;color:#f6f8fa;font:1rem/1.45 system-ui;margin:2vw auto;width:min(94vw,1140px)}
@@ -23,7 +23,7 @@
     a {color:#72dfc6}
   </style>
   <header>
-    <h1>Prado 1057 · Carrocería</h1>
+    <h1>C-Elysée 1057 · Carrocería</h1>
     <nav aria-label="Vista"></nav>
   </header>
   <figure>
@@ -40,7 +40,7 @@
     const range = document.querySelector('input');
     range.oninput = () => document.querySelector('figure').style.setProperty('--cut', range.value+'%');
     const nav = document.querySelector('nav');
-    for (const [file,name] of Object.entries({catalog:'Catálogo',reference:'Ángulo 301',profile:'Perfil',street:'Calle',chase:'Luneta',quarter:'Civil'})){
+    for (const [file,name] of Object.entries({catalog:'Catálogo',reference:'Tres cuartos',profile:'Perfil',street:'Calle',chase:'Luneta',quarter:'Civil'})){
       const button = document.createElement('button');
       button.textContent=name;
       button.setAttribute('aria-pressed',file==='catalog');

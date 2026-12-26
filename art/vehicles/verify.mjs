@@ -1,4 +1,5 @@
 /* global URL, console */
+import { Vector3 } from '../../web/node_modules/@babylonjs/core/Maths/math.vector.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CAR_TYPES } from '../../web/src/carmodels.js';
@@ -24,6 +25,15 @@ for (const type of ['civil', 'taxi'])
       lockWidth = 0,
       height = 0,
       triangles = 0;
+    assert(doc.asset.copyright.includes('365c36efd01f4ab094a61484de40b4a7'));
+    assert(doc.asset.copyright.includes('creativecommons.org/licenses/by/4.0/'));
+    const hubs = doc.nodes
+      .filter((node) => /^(Front|Rear)/.test(node.name))
+      .map((node) => ({
+        center: Vector3.FromArray(node.translation),
+        radius: 0,
+        clearance: Infinity,
+      }));
     const names = new Set(doc.nodes.map((n) => n.name));
     for (const name of [
       'FrontLeft',
@@ -81,6 +91,9 @@ for (const type of ['civil', 'taxi'])
         assert(points.max[1] > car.H);
       }
       const wheel = /^(Front|Rear)/.test(node.name);
+      // Bound every phase of wheel rotation by the hub-centred sphere.
+      // Measure to triangle interiors, including the backs of the wheel wells.
+      const verts = [];
       let radius = 0;
       if (wheel) {
         close(x, node.name.startsWith('Front') ? car.wb / 2 : -car.wb / 2);
@@ -99,6 +112,7 @@ for (const type of ['civil', 'taxi'])
         const a = bytes.readFloatLE(offset),
           b = bytes.readFloatLE(offset + 4),
           c = bytes.readFloatLE(offset + 8);
+        verts.push(new Vector3(a + x, b + y, c + z));
         half = Math.max(half, Math.abs(x + a));
         width = Math.max(width, Math.abs(z + c));
         height = Math.max(height, y + b);
@@ -109,9 +123,9 @@ for (const type of ['civil', 'taxi'])
           if (x > 0) {
             // All steering and roll angles preserve the 3D hub distance.
             // The inscribed polygon bound uses the coarsest arch chord
-            // of the concentric wheel liner in coachwork.mjs.
-            const segments = [21, 12, 5][lod];
-            const clearance = (car.r + 0.054) * Math.cos(Math.PI / (2 * segments));
+            // of the concentric wheel liner in elysee.py.
+            const segments = [16, 10, 6][lod];
+            const clearance = 0.361 * Math.cos(Math.PI / (2 * segments));
             assert(Math.hypot(r, c) < clearance);
             for (const lock of [-0.43, 0.43]) {
               lockWidth = Math.max(
@@ -126,14 +140,36 @@ for (const type of ['civil', 'taxi'])
           turnWidth = Math.max(turnWidth, Math.abs(z + c * Math.cos(steer)) + r * Math.sin(steer));
         }
       }
-      if (wheel) close(radius, car.r);
+      if (wheel) {
+        close(radius, car.r);
+        const hub = hubs.find((h) => h.center.equalsToFloats(x, y, z));
+        for (const point of verts) hub.radius = Math.max(hub.radius, Vector3.Distance(hub.center, point));
+      } else {
+        const indices = doc.accessors[mesh.indices];
+        assert.equal(indices.componentType, 5123);
+        const start = end + 8 + doc.bufferViews[indices.bufferView].byteOffset;
+        const vertex = (i) => verts[bytes.readUInt16LE(start + 2 * i)];
+        const closest = new Vector3();
+        for (let i = 0; i < indices.count; i += 3) {
+          const a = vertex(i),
+            b = vertex(i + 1),
+            c = vertex(i + 2);
+          for (const hub of hubs) {
+            const dist = Vector3.ProjectOnTriangleToRef(hub.center, a, b, c, closest);
+            hub.clearance = Math.min(hub.clearance, dist);
+          }
+        }
+      }
     }
+    const gap = Math.min(...hubs.map((h) => h.clearance - h.radius));
+    assert(gap > 0, file + ' wheel clearance ' + gap);
     // Static portal envelope agreed with TA (M-208).
     assert(height <= 1.64);
     assert(half <= sedan.half && width <= sedan.width && turnWidth <= sedan.width);
     assert(triangles <= [25000, 8000, 2000][lod]);
     console.log(file, {
       triangles,
+      gap,
       half,
       width,
       height,

@@ -245,7 +245,7 @@ class Model:
             asset=dict(
                 version="2.0",
                 generator="Montevideo Drive V3D",
-                copyright="MIT · Montevideo Drive",
+                copyright=getattr(self, "credit", "MIT · Montevideo Drive"),
             ),
             scene=0,
             scenes=[dict(nodes=list(range(len(nodes))))],
@@ -285,7 +285,7 @@ def cabin(m, taxi, lod):
         m.box("Tail", "c43a2e", (-1.37, 0.984, 0), (0.011, 0.021, 0.192))
     for side in [-1, 1]:
         if lod < 2:
-            m.box("Cabin", BLACK, (-0.14, 0.58, side * 0.703), (2.52, 0.536, 0.049))
+            m.box("Cabin", BLACK, (-0.02, 0.58, side * 0.703), (1.85, 0.536, 0.049))
         if lod < 2:
             m.box(
                 "Cabin",
@@ -307,7 +307,7 @@ def cabin(m, taxi, lod):
             )
             m.box("Cabin", "403e3c", (-0.93, 1.041, side * 0.37), (0.118, 0.15, 0.267))
             m.box("Cabin", BLACK, (0.79, 0.899, side * 0.463), (0.103, 0.053, 0.198))
-    m.box("Cabin", "413f3e", (-0.95, 0.79, 0), (0.16, 0.489, 1.31), 0.22)
+    m.box("Cabin", "413f3e", (-0.92, 0.79, 0), (0.16, 0.489, 1.31), 0.22)
     m.box("Cabin", "363435", (-0.669, 0.54, 0), (0.535, 0.15, 1.31))
     m.box("Cabin", "282a2c", (0.76, 0.843, 0), (0.36, 0.19, 1.362))
     if lod == 2:
@@ -330,7 +330,7 @@ def cabin(m, taxi, lod):
         m.box("Cabin", "e63d2f", (0.739, 1.005, 0), (0.005, 0.032, 0.107))
 
 
-def livery(taxi, lod):
+def livery(taxi, lod, *, imported=False):
     """One sRGB atlas. Upper half is split into left/right body panels."""
     size = 2048
     atlas = Image.new("RGB", (size, size), "white")
@@ -389,7 +389,7 @@ def livery(taxi, lod):
             label(*xy(-0.665, 0.674), "MONTEVIDEO", 32, "#141a20")
             label(*xy(0.401, 0.472), "STX  1057", 29, ink)
             label(*xy(-0.665, 0.51), "1057", 47, ink)
-            for x0 in [-0.007, 0.819]:
+            for x0 in [-0.007, 0.745 if imported else 0.819]:
                 for i in range(4):
                     for j in range(2):
                         if (i + j) % 2 == 0:
@@ -404,20 +404,37 @@ def livery(taxi, lod):
                         xy(arch + cos(angle) * r, 0.31 + sin(angle) * r),
                         fill="#ad9c84",
                     )
-        for joint in [
-            lambda y: -0.21 - 0.033 * (1 - y),
-            lambda y: -1.256 + 0.42 * (1 - y),
-            lambda y: 1.022 - 0.082 * (1 - y),
-        ]:
-            for dx, col, w in [(0, "#34363a", 4), (0.007, "#d6d5cf", 1)]:
+        for joint in (
+            [
+                lambda y: -0.231 - 0.038 * ((y - 0.28) / 0.72) ** 3,
+                lambda y: np.interp(y, [0.25, 0.72, 1], [-0.793, -1.117, -1.217]),
+                lambda y: 0.888 - 0.146 * (y - 0.584) ** 2,
+            ]
+            if imported
+            else [
+                lambda y: -0.21 - 0.033 * (1 - y),
+                lambda y: -1.256 + 0.42 * (1 - y),
+                lambda y: 1.022 - 0.082 * (1 - y),
+            ]
+        ):
+            for dx, col, w in [
+                (0, "#34363a", 3 if imported else 4),
+                (0.007, "#d6d5cf", 1),
+            ]:
                 draw.line(
-                    [xy(joint(y) + dx, y) for y in np.linspace(0.222, 1, 120)],
+                    [
+                        xy(joint(y) + dx, y)
+                        for y in np.linspace(
+                            0.275 if imported else 0.222, 0.952 if imported else 1, 120
+                        )
+                    ],
                     fill=col,
                     width=w,
                 )
-        stroke(lambda x: 0.223, -0.955, 1.035, 3, "#6b6b6b")
+        if not imported:
+            stroke(lambda x: 0.223, -0.955, 1.035, 3, "#6b6b6b")
         rng = np.random.default_rng(57 + k)
-        if k == 1:
+        if k == 1 and not imported:
             # Fuel filler door above the passenger-side rear arch.
             cx, cy = xy(-1.502, 0.814)
             draw.ellipse(
@@ -449,9 +466,11 @@ def livery(taxi, lod):
             + 0.177 * falloff(y - 0.346 + 0.024 * x, 0.062)
         )
         shade -= 0.30 * falloff(y - 0.171, 0.082)
-        for cx in (-1.06, -0.05):
+        for cx in ((-0.913, -0.04) if imported else (-1.06, -0.05)):
             shade -= (
-                0.29 * falloff(x - cx, 0.067) * falloff(y - 0.798 + 0.042 * x, 0.037)
+                0.29
+                * falloff(x - cx, 0.067)
+                * falloff(y - (0.815 if imported else 0.798) + 0.042 * x, 0.037)
             )
         arch = np.hypot(np.abs(x) - 1.3, y - 0.31)
         shade -= 0.285 * falloff(arch - 0.364, 0.02)
@@ -672,6 +691,16 @@ def build(streams, taxi, lod):
 
 
 def main():
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Export the earlier procedural Prado study to another folder. Use elysee.py for production assets."
+    )
+    parser.add_argument("destination", type=Path)
+    out = parser.parse_args().destination.resolve()
+    if out == ROOT.resolve():
+        parser.error("Choose a separate directory for the study")
+    out.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(level=logging.INFO)
     for lod in range(3):
         streams = json.loads(
@@ -679,7 +708,7 @@ def main():
         )
         for taxi in (False, True):
             model = build(streams, taxi, lod)
-            model.save(ROOT / f"{'taxi' if taxi else 'civil'}-{lod}.glb")
+            model.save(out / f"{'taxi' if taxi else 'civil'}-{lod}.glb")
 
 
 if __name__ == "__main__":

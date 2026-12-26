@@ -4,9 +4,9 @@ from math import tau, cos, sin
 import numpy as np
 
 
-def wheels(model, track):
+def wheels(model, track, segments=(32, 20, 10)):
     lod = model.lod
-    n = (32, 20, 10)[lod]
+    n = segments[lod]
     for x in [-1.3, 1.3]:
         for side in [-1, 1]:
             key = ("Front" if x > 0 else "Rear") + ("Left" if side < 0 else "Right")
