@@ -45,3 +45,7 @@ sh art/vehicles/serve.sh
 Abrir http://127.0.0.1:8766/ o ejecutar en otra terminal `python3 art/vehicles/capture.py`. Parámetros de ejemplo `?civil&d=15`, `?move&d=8`, `?row&angle=-1.57&d=105`. Se puede fijar `lod=0`, 1 o 2. Los GLB se regeneraron idénticos y pasaron Khronos glTF Validator sin errores ni advertencias.
 
 Autoría de formas, glifos, materiales, generador, visor y capturas originales de V3D para Montevideo Drive bajo [MIT](../../../LICENSE). Medidas del repositorio. La franja amarilla sobre blanco es una propuesta visual, sin identificación comercial. Único recurso artístico externo del visor, [Quarry 01 de Poly Haven, CC0](../../../web/public/textures/CREDITS.md), ya en el repo. Sin fotografías redistribuidas.
+
+### Tope de dirección de GE · M-180 y M-192
+
+GE confirmó la base sedan y mantener aparte el hatch. Con ±0,43 rad y todas las fases de rodadura, la envolvente delantera llega a 0,9487 m de semiancho. Son hasta 5,9 cm fuera de la huella, por encima de los 5 cm comentados para la curva de 7 m. El test acota el paso de rueda del generador con el polígono interior de radio 0,39 m y descuenta el desnivel de 0,03 m entre arco y centro. La esfera que contiene cada rueda cabe en ese arco incluso con giro máximo. Falta revisar con PE y GE la tolerancia lateral en el juego. No se modifica la colisión.

@@ -20,6 +20,7 @@ for (const type of ['civil', 'taxi'])
       width = 0,
       turnWidth = 0,
       tightWidth = 0,
+      lockWidth = 0,
       height = 0,
       triangles = 0;
     const names = new Set(doc.nodes.map((n) => n.name));
@@ -66,6 +67,20 @@ for (const type of ['civil', 'taxi'])
         if (wheel) {
           const r = Math.hypot(a, b);
           radius = Math.max(radius, r);
+          if (x > 0) {
+            // All steering and roll angles preserve the 3D hub distance.
+            // The inscribed polygon bound uses the coarsest arch chord
+            // and subtracts the hub offset above the arch centre.
+            const segments = [14, 8, 4][lod];
+            const clearance = 0.39 * Math.cos(Math.PI / (2 * segments)) - (car.r - 0.28);
+            assert(Math.hypot(r, c) < clearance);
+            for (const lock of [-0.43, 0.43]) {
+              lockWidth = Math.max(
+                lockWidth,
+                Math.abs(z + c * Math.cos(lock)) + r * Math.abs(Math.sin(lock))
+              );
+            }
+          }
           const { steer } = hubPose(x, z, 1);
           const tight = hubPose(x, z, 1, 7).steer;
           tightWidth = Math.max(tightWidth, Math.abs(z + c * Math.cos(tight)) + r * Math.sin(tight));
@@ -83,6 +98,7 @@ for (const type of ['civil', 'taxi'])
       height,
       turnWidth,
       tightWidth,
+      lockWidth,
       legacyOverhang: half - legacy.half,
     });
   }
