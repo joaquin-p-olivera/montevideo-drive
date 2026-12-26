@@ -1,0 +1,45 @@
+{
+  "normal": {
+    "jpeg": 9938661,
+    "ktx2": 19331971,
+    "degrees_p95": 6.04,
+    "quality_pass": true,
+    "srgb": false,
+    "alpha": false,
+    "levels": 13,
+    "rgba": {
+      "format": 32856,
+      "bytes": 89478484
+    },
+    "desktop": {
+      "format": 36492,
+      "bytes": 22369648
+    },
+    "mobile": {
+      "format": 37808,
+      "bytes": 22369648
+    }
+  },
+  "color": {
+    "jpeg": 6566922,
+    "ktx2": 3510103,
+    "rgb_rmse": 10.931,
+    "alpha_max": 0,
+    "quality_pass": true,
+    "srgb": true,
+    "alpha": false,
+    "levels": 13,
+    "rgba": {
+      "format": 32856,
+      "bytes": 89478484
+    },
+    "desktop": {
+      "format": 36492,
+      "bytes": 22369648
+    },
+    "mobile": {
+      "format": 37492,
+      "bytes": 11184824
+    }
+  }
+}
