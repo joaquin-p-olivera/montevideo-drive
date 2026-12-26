@@ -13,6 +13,7 @@ export async function buceo(canvas, settings) {
     film: settings.film,
     volume: settings.volume,
     showcase: settings.showcase,
+    storefront: settings.storefront ? { tenant: settings.storefront } : null,
     deepFronts: !!settings.architecture,
     streetStudy: !!settings.streetStudy,
     districtStudy: !!settings.districtStudy,

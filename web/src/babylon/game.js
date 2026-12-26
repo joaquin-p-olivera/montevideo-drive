@@ -35,6 +35,9 @@ export async function startGame(webgl = false, loadCivilian = null) {
   settings.film = filmProfile(params);
   settings.showcase = params.get('rivera') === 'showcase';
   settings.architecture = settings.showcase && params.get('architecture') !== '0';
+  const tenant = params.get('storefront');
+  if (settings.architecture && loadCivilian && tenant !== 'off')
+    settings.storefront = tenant === 'books' ? 'books' : 'coffee';
   settings.temporal = settings.showcase && params.get('temporal') === '1';
   settings.compactScans = params.get('scans') === '2k';
   settings.volume = settings.showcase || params.get('rivera') === 'volume';

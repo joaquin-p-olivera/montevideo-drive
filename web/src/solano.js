@@ -1,3 +1,4 @@
+import { bay, bayAnchor, cutBay } from './rivera-lab/solano-bay.js';
 import * as Geo from './geometry/index.js';
 import {
   neighboringShops,
@@ -522,7 +523,8 @@ export function solanoDetails(
   auditOwners,
   frontage = false,
   block = false,
-  street = false
+  street = false,
+  storefront = null
 ) {
   const openings = [];
   const lettering = [];
@@ -626,7 +628,9 @@ export function solanoDetails(
     const angle = Math.atan2(dy, dx);
     joinery.baseline(x, y, base, dx, dy, side);
     // Dimensions use the bottom of each part and its centre in plan.
-    function box(u, bottom, depth, w, h, d, color, finish, tilt = 0, rise = 0) {
+    const replace = storefront && id === 879 && build === terrace && length > bay.right;
+    const box = replace ? (...args) => cutBay(emitBox, ...args) : emitBox;
+    function emitBox(u, bottom, depth, w, h, d, color, finish, tilt = 0, rise = 0) {
       if (finish === undefined) {
         const wall = w > 0.6 && h > 0.55 && color !== shadow;
         finish = color === steel ? METAL : wall ? PLASTER : 0;
@@ -742,6 +746,16 @@ export function solanoDetails(
       if (build === insetHouse) residentialBay(box, length);
       if (pharmacy) pharmacyEdge(box, length);
       if (build === diamantis) podiumReturns(box, length);
+    }
+    if (replace) {
+      storefront.anchor = bayAnchor(x, y, dx, dy, base);
+      const mid = (bay.left + bay.right) / 2;
+      const span = bay.right - bay.left;
+      // Backstop and masonry above the sign close the void under the retained slab.
+      emitBox(mid, 0.8, 2.035, span, 4.4, 0.12, 0x393733, PLASTER);
+      emitBox(mid, 4.85, 2.51, span, 0.35, 1.15, 0x948d80, PLASTER);
+      for (const end of [bay.left - 0.03, bay.right + 0.03])
+        emitBox(end, 0.9, 2.56, 0.06, 4.3, 1.26, 0x504b45, METAL);
     }
     // Match projecting slabs to walls within this elevation only. Ignore
     // signs, vertical jambs, tilted pieces and detail behind the wall.
