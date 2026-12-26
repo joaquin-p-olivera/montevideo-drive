@@ -126,3 +126,45 @@ class DeferredCampaign(unittest.TestCase):
             (base/"archive/checkpoint-0000.part").write_bytes(b"bad")
             with self.assertRaises(ValueError):
                 vault.unpack(base/"archive", base/"damaged", "cert")
+
+
+class CertifiedRecovery(unittest.TestCase):
+    def test_frozen_layers_and_exact_recovery(self):
+        from regional_campaign_check import coverage
+        from regional_campaign_scale import progress
+        from regional_expansion_campaign import verify_history
+
+        root = Path(__file__).parents[1]/"reference"
+        with zipfile.ZipFile(root/"scale-400.zip") as parent, zipfile.ZipFile(root/"deferred-411.zip") as result:
+            plan = json.loads(result.read("plan.json"))
+            receipt = json.loads(result.read("certificate.json"))
+            verify_history(plan, receipt)
+            self.assertEqual(receipt["revision"], "8209e9b1cd59e4fe696767b2ae6fc5dd469a49a3f3eefc826fbbcd14a282748b")
+            self.assertEqual(plan["request"]["parentCertificate"], json.loads(parent.read("certificate.json"))["revision"])
+            old = json.loads(parent.read("world.json"))
+            new = json.loads(result.read("world.json"))
+            self.assertEqual(plan["request"]["parentWorld"], old["revision"])
+            self.assertEqual(new["revision"], receipt["worldRevision"])
+            self.assertEqual(seal({k: v for k, v in new.items() if k != "revision"}), new)
+            held = {sid for row in json.loads(parent.read("plan.json"))["repairs"] for sid in row["deferred"]}
+            added = set(receipt["history"][0]["added"])
+            self.assertEqual(added, held)
+            self.assertEqual(progress(plan, receipt)["remaining"], [])
+            self.assertEqual(coverage(new, added)["added"],
+                             dict(buildings=1994, props=2734, terrainTotal=183051, terrainKnown=183051))
+            for name in ["plan.json", "index/index.json", *(f"index/{sid}.json" for sid in added)]:
+                self.assertEqual(digest(result.read(name)), receipt["files"][name])
+            tiles = {t["id"]: t for t in new["tiles"]}
+            touched = set()
+            self.assertEqual(len(tiles), 411)
+            for tile in old["tiles"]:
+                current = tiles[tile["id"]]
+                for field in ("bounds", "index", "origin", "buildingIds"):
+                    self.assertEqual(current[field], tile[field])
+                for field in ("assets", "metadata", "coverage"):
+                    for key, value in tile[field].items():
+                        if value != current[field][key]:
+                            self.assertEqual(key, "props")
+                            touched.add(tile["id"])
+            self.assertEqual(touched, {r["tile"] for r in plan["boundaryCorrections"]})
+            self.assertEqual(touched, {"x-17_y1", "x-19_y1", "x-7_y-6"})
