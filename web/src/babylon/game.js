@@ -428,12 +428,15 @@ export async function startGame(webgl = false, loadCivilian = null) {
       async passage(tick, camera) {
         if (!follow || tick === 0) {
           sim.reset(2);
+          await sim.ready();
           follow = route(sim);
         }
         if (camera) {
-          for (let i = 0; i < 2; i++) sim.step(1 / 60, new Set());
           const [x, y, tx, ty, lift] = camera;
           const z = sim.walkHeight(x, y) + lift;
+          // Keep the streaming focus on the pedestrian throughout the two ticks.
+          const observer = { ...sim.drive.state(), mode: 'drone', x, y, z };
+          for (let i = 0; i < 2; i++) sim.step(1 / 60, new Set(), observer);
           const pose = [x, y, z, tx, ty, z];
           return { ...(await sim.view(pose)), pose };
         }

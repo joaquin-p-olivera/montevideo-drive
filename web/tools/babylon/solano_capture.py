@@ -101,10 +101,12 @@ def capture(path, variant, mode):
             page.set_viewport_size(dict(width=width, height=width * 9 // 16))
             page.evaluate("window.dispatchEvent(new Event('resize'))")
 
-        if mode in ('all', 'motion'):
+        if mode in ('all', 'motion', 'drive'):
             resize(1280)
             for i in range(60):
                 snap(f'drive{i:03}', 104 + i * 2, 1280)
+        if mode in ('all', 'motion', 'walk'):
+            resize(1280)
             for i in range(90):
                 snap(f'walk{i:03}', i * 2, 1280, walk(i / 89))
         if mode == 'sightlines':
@@ -130,6 +132,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('path', type=Path)
     parser.add_argument('variant', choices=['off', 'coffee', 'books'])
-    parser.add_argument('--mode', choices=['all', 'motion', 'stills', 'sightlines'], default='all')
+    parser.add_argument(
+        '--mode', choices=['all', 'motion', 'drive', 'walk', 'stills', 'sightlines'], default='all'
+    )
     args = parser.parse_args()
     capture(args.path, args.variant, args.mode)
