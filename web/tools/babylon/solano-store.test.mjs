@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Vector3 } from '@babylonjs/core';
 import { bayAnchor, cutBay } from '../../src/rivera-lab/solano-bay.js';
-import { shopTier, shopPoint, footElevation } from '../../src/babylon/solano-store.js';
+import { shopTier, shopPoint, fitFoot, footElevation } from '../../src/babylon/solano-store.js';
 import { dominant, storePanel } from '../../src/babylon/shop-mirror.js';
 
 const anchor = bayAnchor(-70.063170752, 188.962613764, -0.498497215, 0.8668913, 13.4);
@@ -11,6 +11,20 @@ test('the 879 pivot stays on the Solano return and the sill follows the slope', 
   assert.ok(Math.hypot(anchor.x + 74.878898, anchor.y - 191.038276) < 0.001);
   const g = { heightAt: (x) => 14.8 + 0.05 * (x + 75) };
   assert.ok(footElevation(anchor, g, 2.7) > footElevation(anchor, g, -2.7));
+});
+test('both jambs extend below grade while the tread and canopy keep their elevation', () => {
+  const ground = { heightAt: (x) => 14.8 + 0.05 * (x + 75) };
+  const floor = footElevation(anchor, ground, 0);
+  for (const u of [-2.7, -1.87, 1.87, 2.7]) {
+    const vertices = new Float32Array([u, 0, 0, u, 0.045, 0, u, 3.6, 0]);
+    const top = vertices[7];
+    const mesh = { getVerticesData: () => vertices, setVerticesData: () => {} };
+    fitFoot(mesh, anchor, ground, floor);
+    const grade = footElevation(anchor, ground, u) - floor;
+    assert.ok(Math.abs(vertices[1] - grade + 0.25) < 1e-5);
+    assert.ok(Math.abs(vertices[4] - grade - 0.045) < 1e-5);
+    assert.equal(vertices[7], top);
+  }
 });
 test('only cut the old lower shop between the two jambs', () => {
   const intervals = (...args) => {
