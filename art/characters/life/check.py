@@ -35,8 +35,9 @@ evidence = json.loads((OUT / "budget.json").read_text())
 assert [sample[0] for sample in evidence["group"]] == list(range(30))
 assert len(evidence["triangles"]) == 8
 assert all(a <= 500 and b <= 150 for a, b in evidence["triangles"])
+# Six independent prop meshes, each with a color and a shadow pass.
 for t, off, on, triangles in evidence["group"]:
-    assert 0 <= on - off <= 6 and 0 <= triangles <= sum(
+    assert 0 <= on - off <= 12 and 0 <= triangles <= sum(
         a for a, _ in evidence["triangles"]
     ), t
 for shot, seconds in {
