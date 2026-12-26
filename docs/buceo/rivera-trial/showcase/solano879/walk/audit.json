@@ -1,0 +1,4502 @@
+[
+  {
+    "name": "walk000",
+    "tick": 0,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.13362910000001,
+      187.2021793,
+      -73.5329561,
+      188.6976703,
+      1.65
+    ],
+    "activeIndices": [
+      7863501,
+      10727358
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      30.858,
+      23.308,
+      18.108
+    ],
+    "sha256": {
+      "before": "7d100be8d256cd840eaaad719a94ab17b8f5e3a0df63b7aed8626224558ae617",
+      "after": "b9caa5e5ed6bf3a146dd1e01aa657e68c457e070e2cc7a20f89a619420f86b91"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.03333333333333333
+  },
+  {
+    "name": "walk001",
+    "tick": 2,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.16387498539326,
+      187.25477718089888,
+      -73.56320198539326,
+      188.75026818089887,
+      1.6590426980467476
+    ],
+    "activeIndices": [
+      7874085,
+      10768842
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      32.887,
+      24.934,
+      19.421
+    ],
+    "sha256": {
+      "before": "ddc1d18fde88fa5657fce1352e8deb9d0a52eb14d4d62dd152ef6ccd3ea796e5",
+      "after": "a8026867bc1c0efc4c72b2f0f3e69d835c374836fb76e8d16cb6ab54952b43e7"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.06666666666666667
+  },
+  {
+    "name": "walk002",
+    "tick": 4,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.19412087078652,
+      187.30737506179776,
+      -73.59344787078652,
+      188.80286606179774,
+      1.6664870275643946
+    ],
+    "activeIndices": [
+      7874085,
+      10773975
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      33.661,
+      25.417,
+      19.796
+    ],
+    "sha256": {
+      "before": "e5e594fe86216180306b2257919fd258d191c7abaccdf9af38adcb5aeb139103",
+      "after": "bfb1c2f5cb18f2dd263314d5f960cd6dcb27ced24a448135eb818e6ff29670a5"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.09999999999999999
+  },
+  {
+    "name": "walk003",
+    "tick": 6,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.22436675617978,
+      187.35997294269663,
+      -73.62369375617978,
+      188.85546394269662,
+      1.6710171443259472
+    ],
+    "activeIndices": [
+      7874085,
+      10774167
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      34.284,
+      25.88,
+      20.131
+    ],
+    "sha256": {
+      "before": "5ec3097b884684042cd9d2f9e8573ff0dba226b6052c195045275eda195a0662",
+      "after": "103e17d8e451383d9c66f0473b8972cfe078696dc13622d90ee5e92c8e931db0"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.13333333333333333
+  },
+  {
+    "name": "walk004",
+    "tick": 8,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.25461264157305,
+      187.4125708235955,
+      -73.65393964157305,
+      188.9080618235955,
+      1.6718323142996612
+    ],
+    "activeIndices": [
+      7874085,
+      10777059
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      34.654,
+      26.0,
+      20.219
+    ],
+    "sha256": {
+      "before": "222f3641c4c0bcd8a84e41706097b85f89bebac1e45dc1377bfe8e619d1004cb",
+      "after": "16d81b9e2c4066e49c4a745556ea3166a1fa9b5a089889865b62f012db6530e1"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.16666666666666666
+  },
+  {
+    "name": "walk005",
+    "tick": 10,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.2848585269663,
+      187.4651687044944,
+      -73.6841855269663,
+      188.9606597044944,
+      1.6687884497337266
+    ],
+    "activeIndices": [
+      7874085,
+      10779519
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      35.341,
+      26.469,
+      20.622
+    ],
+    "sha256": {
+      "before": "3501863dbb433b77a61c977f6fe29e6ceecb072e335df7c94a0091fd00a160de",
+      "after": "6cc1fa74a982f52794549318c9d2e5a73f37141a3149d5ca11d57761ee45419e"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.19999999999999998
+  },
+  {
+    "name": "walk006",
+    "tick": 12,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.31510441235956,
+      187.51776658539328,
+      -73.71443141235956,
+      189.01325758539326,
+      1.6624235778080718
+    ],
+    "activeIndices": [
+      7874085,
+      10779519
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      35.678,
+      26.677,
+      20.749
+    ],
+    "sha256": {
+      "before": "36b470ccecf115b360b23d0da470cd7fa546c7b001be3931c8ec5cd568119676",
+      "after": "8e7b9607b731ae862d497873225023f9e8c2b4f86562a24d6e98ec7d8237f7c0"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.2333333333333333
+  },
+  {
+    "name": "walk007",
+    "tick": 14,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.34535029775282,
+      187.57036446629215,
+      -73.74467729775282,
+      189.06585546629213,
+      1.653862740067281
+    ],
+    "activeIndices": [
+      7874085,
+      10774416
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      36.134,
+      27.123,
+      21.124
+    ],
+    "sha256": {
+      "before": "a845ed8e9cd4180feda8aa080e58a255c5e0cc6fcb6b436b15dd52e4bb256637",
+      "after": "e8b7bd8155b8be2c5d95f647faa8ec3bb729647b070c918b640a45c8c3845d96"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.26666666666666666
+  },
+  {
+    "name": "walk008",
+    "tick": 16,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.37559618314607,
+      187.62296234719102,
+      -73.77492318314607,
+      189.118453347191,
+      1.6446191324133823
+    ],
+    "activeIndices": [
+      7874085,
+      10774416
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      36.669,
+      27.76,
+      21.659
+    ],
+    "sha256": {
+      "before": "4a5d3ba6a5783186258ba166361aa277276d5a9b1fe843fe53c3b91c4d93c01d",
+      "after": "3c1b24ac59fbc81b066031104d6e8910d1b46f6720f201d720582024a6f70c9a"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.3
+  },
+  {
+    "name": "walk009",
+    "tick": 18,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.40584206853933,
+      187.6755602280899,
+      -73.80516906853933,
+      189.17105122808988,
+      1.636326635740437
+    ],
+    "activeIndices": [
+      7942617,
+      10870296
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      37.143,
+      28.13,
+      21.851
+    ],
+    "sha256": {
+      "before": "209c0912c668202c9b519808a732d58b998406f8e9e4b146e1b28ef2f8594667",
+      "after": "2e1a62ccdff7f4288b73087ff6032a070b7e2026855ad7a3cf4eb66ad14639be"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.3333333333333333
+  },
+  {
+    "name": "walk010",
+    "tick": 20,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.43608795393259,
+      187.72815810898877,
+      -73.83541495393258,
+      189.22364910898875,
+      1.6304510145405453
+    ],
+    "activeIndices": [
+      7942617,
+      10870296
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      37.459,
+      28.49,
+      22.171
+    ],
+    "sha256": {
+      "before": "a18f4985296709f231a269f0be47b6429a5c6f54457a2ab5f499f30b8291e13b",
+      "after": "c6a4c5ebb3d3616f36d6a2475f4af4e3319f79fb4e51ec0450fafbe3c85f661a"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.36666666666666664
+  },
+  {
+    "name": "walk011",
+    "tick": 22,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.46633383932586,
+      187.78075598988764,
+      -73.86566083932586,
+      189.27624698988762,
+      1.6280308314159608
+    ],
+    "activeIndices": [
+      7942617,
+      10870296
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      38.23,
+      29.194,
+      22.691
+    ],
+    "sha256": {
+      "before": "11cd4f92efabc38dc9a7b1d7e3d1ccd8ef2186855beb21556b52e5f02d82ff75",
+      "after": "88a1aa2de610c5a78ba0a11397324c4d950b3036e7bcbf4edc98fca89c69c44e"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.39999999999999997
+  },
+  {
+    "name": "walk012",
+    "tick": 24,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.49657972471911,
+      187.83335387078654,
+      -73.89590672471911,
+      189.32884487078653,
+      1.6294938729101462
+    ],
+    "activeIndices": [
+      7907226,
+      10834905
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      38.446,
+      29.269,
+      22.74
+    ],
+    "sha256": {
+      "before": "8d2fecfb68ab73bd786100da5e08b024d8dee7a74cf876fbe732672b74723d6a",
+      "after": "c5b56c970665c3c550b4279bb303a398380cf77411598ff24394e2d75a80f444"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.4333333333333333
+  },
+  {
+    "name": "walk013",
+    "tick": 26,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.52682561011237,
+      187.8859517516854,
+      -73.92615261011237,
+      189.3814427516854,
+      1.6345815348466728
+    ],
+    "activeIndices": [
+      7907226,
+      10834905
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      39.354,
+      30.0,
+      23.262
+    ],
+    "sha256": {
+      "before": "02df604fee3c6b2fe4f2aa3e870dca731413c21aa43a2f0932277f6147d6de1c",
+      "after": "b00852d6346fbd87195ee9d414d77bcf2e594fd68df1d0350d69e1426ac27c27"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.4666666666666666
+  },
+  {
+    "name": "walk014",
+    "tick": 28,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.55707149550562,
+      187.93854963258428,
+      -73.95639849550562,
+      189.43404063258427,
+      1.64239453266644
+    ],
+    "activeIndices": [
+      7906722,
+      10834401
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      40.118,
+      30.45,
+      23.608
+    ],
+    "sha256": {
+      "before": "10f09dbd284642a2acb63bffb10d3e08660000fec70501c72a87f9c20e4cde90",
+      "after": "3b35faad0fefcbf0bf7b7368ce2efcf4df27bc8345e8a065b08b0d793019529d"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.49999999999999994
+  },
+  {
+    "name": "walk015",
+    "tick": 30,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.58731738089888,
+      187.99114751348316,
+      -73.98664438089888,
+      189.48663851348314,
+      1.6515518570989307
+    ],
+    "activeIndices": [
+      7906722,
+      10834401
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      40.717,
+      30.773,
+      23.86
+    ],
+    "sha256": {
+      "before": "eac2d5d12e3c5549dd4e80d912631a3a712291ac8504279367fb6e31cc882a7e",
+      "after": "4350fda4c3f823675fbb0877822a19cd5ae409da7a598b409d907cb95bb5da59"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.5333333333333333
+  },
+  {
+    "name": "walk016",
+    "tick": 32,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.61756326629214,
+      188.04374539438203,
+      -74.01689026629214,
+      189.53923639438202,
+      1.660434878493128
+    ],
+    "activeIndices": [
+      7906026,
+      10832751
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      41.581,
+      31.444,
+      24.316
+    ],
+    "sha256": {
+      "before": "a93c0208f7f4384fd6937acc1e7c417edfb06a9618e076104f418d3e84dcdcea",
+      "after": "2047ae95fa93896111bc298ec91af4af5433d1918959927f16f3a43d446979c2"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.5666666666666668
+  },
+  {
+    "name": "walk017",
+    "tick": 34,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.6478091516854,
+      188.0963432752809,
+      -74.0471361516854,
+      189.5918342752809,
+      1.6674734524334591
+    ],
+    "activeIndices": [
+      7906026,
+      10832751
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      42.586,
+      32.134,
+      24.894
+    ],
+    "sha256": {
+      "before": "fd460ba9ee26355adfe21749e61193817a758be253cea3114afae906a6bb5966",
+      "after": "b19988ea54073ddf44a85767ae47e8db070734834472fa48250b80ff56a20c7c"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.6000000000000002
+  },
+  {
+    "name": "walk018",
+    "tick": 36,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.67805503707866,
+      188.14894115617977,
+      -74.07738203707866,
+      189.64443215617976,
+      1.6714234552062035
+    ],
+    "activeIndices": [
+      7906026,
+      10832751
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      43.228,
+      32.588,
+      25.238
+    ],
+    "sha256": {
+      "before": "ca2872af5d2077eddf5fe070195da76ffd45be0d3ee89b15ff335aaf01b5c35c",
+      "after": "b2a45ff7fef5ae7458634201acb2db0c892dfb5ba686fee21037fc49b2bae875"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.6333333333333336
+  },
+  {
+    "name": "walk019",
+    "tick": 38,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.70830092247192,
+      188.20153903707867,
+      -74.10762792247192,
+      189.69703003707866,
+      1.6715866925236413
+    ],
+    "activeIndices": [
+      7906026,
+      10832751
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      44.062,
+      33.336,
+      25.769
+    ],
+    "sha256": {
+      "before": "fea3198cb1e4404cc39def85b077454bcfe3c185aa8b2de13dbbafb69136efdf",
+      "after": "71b7816685eac1bf71ae8a4a5e35a51db0097471e7044d03b972dae560865539"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.6666666666666671
+  },
+  {
+    "name": "walk020",
+    "tick": 40,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.73854680786518,
+      188.25413691797755,
+      -74.13787380786518,
+      189.74962791797753,
+      1.6679343108965132
+    ],
+    "activeIndices": [
+      7906026,
+      10828431
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      44.228,
+      33.42,
+      25.855
+    ],
+    "sha256": {
+      "before": "2b3dd055a4d954c55dc79721ba32fa46b8d02720579f6ad970357560a43aea14",
+      "after": "aef555a5957fb08815d90196c753bcf74c1f3b6592800c53150ed7a5bf479d38"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.7000000000000005
+  },
+  {
+    "name": "walk021",
+    "tick": 42,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.76879269325843,
+      188.30673479887642,
+      -74.16811969325843,
+      189.8022257988764,
+      1.661111897716866
+    ],
+    "activeIndices": [
+      7906026,
+      10828431
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      44.827,
+      34.117,
+      26.426
+    ],
+    "sha256": {
+      "before": "2519ceb835d81f11d163ba8703fcbc15156ae9a97345db8d9f41527cd7455e77",
+      "after": "00490a70fcfad43db304d79b89c8c29ebfba8f75a6bf534373eb82dfd08ce8f6"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.733333333333334
+  },
+  {
+    "name": "walk022",
+    "tick": 44,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.79903857865169,
+      188.3593326797753,
+      -74.19836557865169,
+      189.85482367977528,
+      1.652325368571231
+    ],
+    "activeIndices": [
+      7906026,
+      10828431
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      44.912,
+      34.294,
+      26.547
+    ],
+    "sha256": {
+      "before": "327dcb1428982340a20aed8962c9318f7c5f80ef02312e79401401a119a2c3f1",
+      "after": "d1c6e2595323ce5fc4621db15f6228bfb2ee482cde3488683c6229dc49d802ed"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.7666666666666674
+  },
+  {
+    "name": "walk023",
+    "tick": 46,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.82928446404495,
+      188.41193056067416,
+      -74.22861146404495,
+      189.90742156067415,
+      1.6431278121056965
+    ],
+    "activeIndices": [
+      7906026,
+      10828791
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      45.17,
+      34.683,
+      26.894
+    ],
+    "sha256": {
+      "before": "55df547d3f78438c6cf0c4d41cea697d3be3c73255a6355e1603ba3c80a6c5e8",
+      "after": "5aea2ed528e2256672af7d696dcf543ae24af1289798725b0ff956d3d530dbbd"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.8000000000000008
+  },
+  {
+    "name": "walk024",
+    "tick": 48,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.8595303494382,
+      188.46452844157304,
+      -74.2588573494382,
+      189.96001944157302,
+      1.635144969301896
+    ],
+    "activeIndices": [
+      7909302,
+      10832067
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      45.776,
+      35.236,
+      27.213
+    ],
+    "sha256": {
+      "before": "61f0f28da847cd7baa306a75292a66236b7b522c59e2d07ff5239511de096932",
+      "after": "7bc81080bb954fd815a12a1389c655e6f2d394aa68c82fce5bfe585d773c420b"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.8333333333333343
+  },
+  {
+    "name": "walk025",
+    "tick": 50,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.88977623483147,
+      188.5171263224719,
+      -74.28910323483147,
+      190.0126173224719,
+      1.6297878708770326
+    ],
+    "activeIndices": [
+      7909794,
+      10826091
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      46.285,
+      35.556,
+      27.462
+    ],
+    "sha256": {
+      "before": "47ab372f25c62a47d4b27f2385ce907179cd2a8a353e18b0dc9ea83d0fa88f8a",
+      "after": "e69ffffe986bdd9eec71646e1ee19598a592594865434a5e286edddca1797dff"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.8666666666666677
+  },
+  {
+    "name": "walk026",
+    "tick": 52,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.92002212022473,
+      188.56972420337078,
+      -74.31934912022473,
+      190.06521520337077,
+      1.628003426424386
+    ],
+    "activeIndices": [
+      7909794,
+      10825992
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      47.007,
+      36.006,
+      27.802
+    ],
+    "sha256": {
+      "before": "a86d0e668480c7b7a0de8ed45c02d13204a53bf8c6dd4f0ece0ed2a2afd8e2b0",
+      "after": "4e9cf10c64421239b397cbabc31daf9f098b9b1345baf433d546ca75e979302a"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.9000000000000011
+  },
+  {
+    "name": "walk027",
+    "tick": 54,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.95026800561799,
+      188.62232208426968,
+      -74.34959500561799,
+      190.11781308426967,
+      1.630107050639912
+    ],
+    "activeIndices": [
+      7909614,
+      10825812
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      47.609,
+      36.419,
+      28.104
+    ],
+    "sha256": {
+      "before": "fd4145c34e19b717dad45555aa1a3cd6ffe4c46212f31c82ae1f4a3e7df9fe11",
+      "after": "669b8ef1f4b7f6444a090ab4cf3de59c3a656c43ef5dd07b887664eeed6957bf"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.9333333333333346
+  },
+  {
+    "name": "walk028",
+    "tick": 56,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -76.98051389101124,
+      188.67491996516856,
+      -74.37984089101124,
+      190.17041096516854,
+      1.635726911275562
+    ],
+    "activeIndices": [
+      7909986,
+      10813548
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      48.336,
+      36.758,
+      28.306
+    ],
+    "sha256": {
+      "before": "04f19297f26ddad304ff360d0d014cdf947d45428f2a8ff55c9e67b09a69b028",
+      "after": "ad4cc2394461af3636d6cc7193e2341f7252c36cc6ea295adeed4be980094afa"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 0.966666666666668
+  },
+  {
+    "name": "walk029",
+    "tick": 58,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.0107597764045,
+      188.72751784606743,
+      -74.4100867764045,
+      190.22300884606742,
+      1.643869653435317
+    ],
+    "activeIndices": [
+      7893684,
+      10797246
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      49.118,
+      37.216,
+      28.732
+    ],
+    "sha256": {
+      "before": "6e24dd9dc4f45ec901bd9d6139e8904821a0102c4abd7e2c2062eb93ac6a386c",
+      "after": "b9ee516dd0183d014faef75744cbae15c27a71963ca495d3cac290f633b807ef"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.0000000000000013
+  },
+  {
+    "name": "walk030",
+    "tick": 60,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.04100566179775,
+      188.7801157269663,
+      -74.44033266179775,
+      190.2756067269663,
+      1.6530959829238554
+    ],
+    "activeIndices": [
+      7893684,
+      10797246
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      49.848,
+      37.633,
+      29.021
+    ],
+    "sha256": {
+      "before": "6fa8c56c688264570eb18e8c318ad244a4fb8daffdae442631e580d53652faa0",
+      "after": "fe7066403618769b07547d47671ff6d58475185f2dbee2c8dd918b2215310dc6"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.0333333333333345
+  },
+  {
+    "name": "walk031",
+    "tick": 62,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.07125154719103,
+      188.83271360786517,
+      -74.47057854719102,
+      190.32820460786516,
+      1.661775072899746
+    ],
+    "activeIndices": [
+      7893684,
+      10793736
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      50.425,
+      37.947,
+      29.341
+    ],
+    "sha256": {
+      "before": "06e921daf1f196d804a3d4fae254a27c691cf05257166de30c2af460f6b09c8e",
+      "after": "e1d5af9fb170e9866662e89a1fe40fb308f41428a59aa11888340a7251f26a46"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.0666666666666678
+  },
+  {
+    "name": "walk032",
+    "tick": 64,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.10149743258428,
+      188.88531148876405,
+      -74.50082443258428,
+      190.38080248876403,
+      1.6683728254414414
+    ],
+    "activeIndices": [
+      7893684,
+      10789950
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      51.013,
+      38.274,
+      29.613
+    ],
+    "sha256": {
+      "before": "e955ffd49d94fdddaae643f37d7b87d88670794203a90a17fe0da1322eedd03b",
+      "after": "3f6dd493cfa2082b9bade601f581920304afcc91ce67fb7fc0a657a3dda7db75"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.100000000000001
+  },
+  {
+    "name": "walk033",
+    "tick": 66,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.13174331797754,
+      188.93790936966292,
+      -74.53107031797754,
+      190.4334003696629,
+      1.671723035510255
+    ],
+    "activeIndices": [
+      7893984,
+      10768971
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      51.676,
+      38.672,
+      29.972
+    ],
+    "sha256": {
+      "before": "34fc15844adf5784b22bb54849c0839bf29e6322cbf097603844301535bca706",
+      "after": "0a0e1fabca0d027599a0ad371ec19c5e7e007aa4838bb4e471613298591bb291"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.1333333333333342
+  },
+  {
+    "name": "walk034",
+    "tick": 68,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.1619892033708,
+      188.99050725056182,
+      -74.5613162033708,
+      190.4859982505618,
+      1.671233526931312
+    ],
+    "activeIndices": [
+      7893984,
+      10768971
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      51.968,
+      38.73,
+      29.962
+    ],
+    "sha256": {
+      "before": "a5a27ae0e8422d538f2c3eca6cc558e9aea8ae3f47ba4e7e75ee53437139690e",
+      "after": "88bb1ae3cd3e97fa69a5c8d0e3eec1cb004913f4f0f64ecbb195cdde9c84f80d"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.1666666666666674
+  },
+  {
+    "name": "walk035",
+    "tick": 70,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.19223508876405,
+      189.0431051314607,
+      -74.59156208876405,
+      190.53859613146068,
+      1.6669908242245364
+    ],
+    "activeIndices": [
+      7893984,
+      10765545
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      52.284,
+      39.352,
+      30.649
+    ],
+    "sha256": {
+      "before": "387b68dce3c1d4630b1115ef822a105408cff2085199077f23626c6da06422f8",
+      "after": "2ec429d9513e59d0a8406d23cfec478c854756704137f7eab8af90c725c142a1"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.2000000000000006
+  },
+  {
+    "name": "walk036",
+    "tick": 72,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.2224809741573,
+      189.09570301235956,
+      -74.6218079741573,
+      190.59119401235955,
+      1.6597448587101802
+    ],
+    "activeIndices": [
+      7895178,
+      10766739
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      52.563,
+      39.779,
+      30.916
+    ],
+    "sha256": {
+      "before": "38a97f916110017523f2df0c23b645764ad8849d7aad2e1fe9f6789ce33783ba",
+      "after": "4577665faa406c01bccbfef885d5a108ecb83d17e24bbce15f737653f06c3ff0"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.2333333333333338
+  },
+  {
+    "name": "walk037",
+    "tick": 74,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.25272685955056,
+      189.14830089325844,
+      -74.65205385955056,
+      190.64379189325842,
+      1.6507764122059287
+    ],
+    "activeIndices": [
+      7894626,
+      10766187
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      53.048,
+      40.656,
+      31.68
+    ],
+    "sha256": {
+      "before": "10574535403b2685dac3ba004a95006a5f9e9dc80cddd87040198228428461a2",
+      "after": "c9e6274856960cbd1af4ee0583a23b3511c60a2e12db9c764846a6a4d867fb7d"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.266666666666667
+  },
+  {
+    "name": "walk038",
+    "tick": 76,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.28297274494383,
+      189.2008987741573,
+      -74.68229974494383,
+      190.6963897741573,
+      1.6416707286924186
+    ],
+    "activeIndices": [
+      7894626,
+      10766187
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      53.614,
+      41.643,
+      32.387
+    ],
+    "sha256": {
+      "before": "60cb67f82abd63e18735f73a7595e0852128e8314d7e56bc0d3ddad84dff3fad",
+      "after": "c60c3680b94112bd74d3ff44ce2e96393a6c14826a9ab7637fce3dd224fd4c4a"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.3000000000000003
+  },
+  {
+    "name": "walk039",
+    "tick": 78,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.31321863033709,
+      189.25349665505618,
+      -74.71254563033709,
+      190.74898765505617,
+      1.6340373098790624
+    ],
+    "activeIndices": [
+      7894746,
+      10766307
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      53.683,
+      41.958,
+      32.68
+    ],
+    "sha256": {
+      "before": "5ac06f1c8a8861d31a8417e59a1ad261513071d278aaa27547b2957d29b455b6",
+      "after": "a774e1e938955a81420f34956d858ffdc35695aaaf8c2391a5a19448d614f965"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.3333333333333335
+  },
+  {
+    "name": "walk040",
+    "tick": 80,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.34346451573035,
+      189.30609453595505,
+      -74.74279151573035,
+      190.80158553595504,
+      1.6292254230241097
+    ],
+    "activeIndices": [
+      7892757,
+      10761423
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      53.608,
+      41.818,
+      32.596
+    ],
+    "sha256": {
+      "before": "e9fc486be6806b4ab3a5cbb4d7c30788e9e8a983742cc762f78f680e709a4bdc",
+      "after": "7fb7fc2b9aaff69d8a24508b10656f4825d21021b8e955ed8913d23728e62cfc"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.3666666666666667
+  },
+  {
+    "name": "walk041",
+    "tick": 82,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.3737104011236,
+      189.35869241685396,
+      -74.7730374011236,
+      190.85418341685394,
+      1.6280856072559036
+    ],
+    "activeIndices": [
+      7892799,
+      10761465
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      53.273,
+      41.7,
+      32.626
+    ],
+    "sha256": {
+      "before": "78fbc74293e9da4d3abfe35a8de29c03b9ec5e05282dbaba9b77fa20d8b7dd6f",
+      "after": "8a863984e043555edbff2ada700c76ca09342220240f324019b840ef927fac16"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.4
+  },
+  {
+    "name": "walk042",
+    "tick": 84,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.40395628651686,
+      189.41129029775283,
+      -74.80328328651686,
+      190.90678129775281,
+      1.6308193340427442
+    ],
+    "activeIndices": [
+      7892799,
+      10761465
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      53.338,
+      41.722,
+      32.586
+    ],
+    "sha256": {
+      "before": "b2eec02ca044f5686ca4cbf2a44b82c7a29e300daac61ee8eabf7779a3fa125c",
+      "after": "c38b21886cd16b1add2e49c9783fc204a48a7962c0c395c921ad6346ff218929"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.4333333333333331
+  },
+  {
+    "name": "walk043",
+    "tick": 86,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.43420217191012,
+      189.4638881786517,
+      -74.83352917191011,
+      190.9593791786517,
+      1.636943395514518
+    ],
+    "activeIndices": [
+      7890243,
+      10758057
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      53.63,
+      41.894,
+      32.718
+    ],
+    "sha256": {
+      "before": "3a5e95f2275cc8fec304af45505c7c6a88ffc2078260c477aa2b4b0e8f0043f9",
+      "after": "a39cfd04d7b6c427a860dc784b524c16abe51ab437e6e603bb6819581e1655b8"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.4666666666666663
+  },
+  {
+    "name": "walk044",
+    "tick": 88,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.46444805730337,
+      189.51648605955057,
+      -74.86377505730337,
+      191.01197705955056,
+      1.6453753152824135
+    ],
+    "activeIndices": [
+      7890243,
+      10758057
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      53.692,
+      41.807,
+      32.578
+    ],
+    "sha256": {
+      "before": "57e0a0572b0ebd4ebe187903d60dfe694c98200a14d5efd2a055a7bb7e85b95a",
+      "after": "34973d4a4fe9cc74a9a82bd55682c6e1303257641cc7f6c63997679a2b2b26a9"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.4999999999999996
+  },
+  {
+    "name": "walk045",
+    "tick": 90,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.49469394269664,
+      189.56908394044945,
+      -74.89402094269664,
+      191.06457494044943,
+      1.6546246847175863
+    ],
+    "activeIndices": [
+      7890243,
+      10758057
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      54.096,
+      42.047,
+      32.717
+    ],
+    "sha256": {
+      "before": "82ca142e95e3001ffbe652ccb9dbc70b2e56b4c1bddbcae1a004062ad07706f6",
+      "after": "90969cfdd69967acfd4b25acc219f9602fe210d6bcb60c82018eca5f7e0dc358"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.5333333333333328
+  },
+  {
+    "name": "walk046",
+    "tick": 92,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.5249398280899,
+      189.62168182134832,
+      -74.9242668280899,
+      191.1171728213483,
+      1.6630566044854818
+    ],
+    "activeIndices": [
+      7874817,
+      10737489
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      54.348,
+      42.006,
+      32.674
+    ],
+    "sha256": {
+      "before": "1b1a4d0d81e97f203e738c84c634dcd416bcea5c0515be35745948b579a8327f",
+      "after": "b6013386600aadeb1cd9bcb8b6c803a549b88626119ffee621e1d9b653ffe736"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.566666666666666
+  },
+  {
+    "name": "walk047",
+    "tick": 94,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.55518571348316,
+      189.6742797022472,
+      -74.95451271348315,
+      191.16977070224718,
+      1.6691806659572557
+    ],
+    "activeIndices": [
+      7873809,
+      10736145
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      54.501,
+      42.029,
+      32.794
+    ],
+    "sha256": {
+      "before": "203ec8260df07f6d283826da40d61889b0aabde08be886b78ebc8a735a0f4e3b",
+      "after": "93274ef4944638ee5daa8c0940722e448cc837a65e59bec75583657d40d418ec"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.5999999999999992
+  },
+  {
+    "name": "walk048",
+    "tick": 96,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.58543159887641,
+      189.72687758314606,
+      -74.98475859887641,
+      191.22236858314605,
+      1.6719143927440963
+    ],
+    "activeIndices": [
+      7849197,
+      10709634
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      54.634,
+      41.969,
+      32.778
+    ],
+    "sha256": {
+      "before": "f7802639cb8eae19b2247ed16fda3fd8cde57572228d9a9bb306605dfd7c742a",
+      "after": "4617dd325bb4301dee604e470adbfbb9fc6885ab08decddd23eeb8a7672c65a0"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.6333333333333324
+  },
+  {
+    "name": "walk049",
+    "tick": 98,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.61567748426967,
+      189.77947546404496,
+      -75.01500448426967,
+      191.27496646404495,
+      1.6707745769758902
+    ],
+    "activeIndices": [
+      7850307,
+      10715589
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      54.769,
+      42.098,
+      32.75
+    ],
+    "sha256": {
+      "before": "50e6a8ea8bda26db8c7a2495ee698bcec4bc7c7d9aa7a4e4c303e82588ff0a85",
+      "after": "a8a5e60e64dacf84fd043816a408cf894b2126a74e9ff65484894c1d794582ec"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.6666666666666656
+  },
+  {
+    "name": "walk050",
+    "tick": 100,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.64592336966292,
+      189.83207334494384,
+      -75.04525036966292,
+      191.32756434494382,
+      1.6659626901209375
+    ],
+    "activeIndices": [
+      7897125,
+      10778145
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      54.445,
+      41.98,
+      32.698
+    ],
+    "sha256": {
+      "before": "7685db1e6119648500080cc50447de03bf6dc23491d7ca648a51392efcc7d8fa",
+      "after": "d1c28cb1e94dc365e27e1169c82bb17b5f0ad9a69067c25abcee340986ba0f39"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.6999999999999988
+  },
+  {
+    "name": "walk051",
+    "tick": 102,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.67616925505618,
+      189.8846712258427,
+      -75.07549625505618,
+      191.3801622258427,
+      1.6583292713075815
+    ],
+    "activeIndices": [
+      7896711,
+      10776051
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      54.046,
+      41.797,
+      32.535
+    ],
+    "sha256": {
+      "before": "4e7e0d6f89a34e608d99d3e98212aa60d176bc39ca2b3cc3d0a0c1eeb2018d0b",
+      "after": "4e229623316d0dbc4424b9e0a314910b2066d5d795258088ef2762223cc34670"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.733333333333332
+  },
+  {
+    "name": "walk052",
+    "tick": 104,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.70641514044945,
+      189.93726910674158,
+      -75.10574214044945,
+      191.43276010674157,
+      1.6492235877940713
+    ],
+    "activeIndices": [
+      7896711,
+      10776051
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      53.106,
+      41.073,
+      31.952
+    ],
+    "sha256": {
+      "before": "b8d9d816c9e4f06c298c434e25ba57b178beb3fe50aee11b00bbb19aa0e84d15",
+      "after": "c6ffaf8ac47fccf4c2e3e97505a5d89932e2e7395d560dee5b9ee5082ee9d6c3"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.7666666666666653
+  },
+  {
+    "name": "walk053",
+    "tick": 106,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.73666102584271,
+      189.98986698764045,
+      -75.1359880258427,
+      191.48535798764044,
+      1.6402551412898196
+    ],
+    "activeIndices": [
+      7896711,
+      10772754
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      51.743,
+      39.964,
+      31.27
+    ],
+    "sha256": {
+      "before": "c3a7e5d50e1b8a90661b3bdec01ae7cb9b06fa99947eea5201b63708edd38a2d",
+      "after": "047945bc87dfdabed5682dbbba0268b0c34ffba94836213ab81e6cb341cf10dc"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.7999999999999985
+  },
+  {
+    "name": "walk054",
+    "tick": 108,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.76690691123596,
+      190.04246486853933,
+      -75.16623391123596,
+      191.5379558685393,
+      1.6330091757754635
+    ],
+    "activeIndices": [
+      7912851,
+      10787886
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      50.824,
+      39.159,
+      30.657
+    ],
+    "sha256": {
+      "before": "1d66a68944c38165bf61c1ceccf856c0e7198cb79f3dc3ca91f1536f5532148d",
+      "after": "2a2710a234cca5c94a6c24622353387d3b6f89943d25995d4d6dc84cce9ee8ba"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.8333333333333317
+  },
+  {
+    "name": "walk055",
+    "tick": 110,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.79715279662922,
+      190.0950627494382,
+      -75.19647979662922,
+      191.5905537494382,
+      1.6287664730686877
+    ],
+    "activeIndices": [
+      7917921,
+      10792956
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      50.04,
+      38.437,
+      30.179
+    ],
+    "sha256": {
+      "before": "01dcbdfc8d84bb9e23b2a6f62b6ca7eaabfe6ae4c6303f94cb306751880a4944",
+      "after": "65aa26401ad2f1a542f8cfd49a6aaa287c907478a6ff067e5878e64bcc3c79d8"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.866666666666665
+  },
+  {
+    "name": "walk056",
+    "tick": 112,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.82739868202248,
+      190.1476606303371,
+      -75.22672568202248,
+      191.6431516303371,
+      1.6282769644897448
+    ],
+    "activeIndices": [
+      7917921,
+      10792956
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      49.393,
+      37.833,
+      29.782
+    ],
+    "sha256": {
+      "before": "70df6af3636f6b0d2b064fb0ba07484009e69b38448ec8f42e92d4e9be02d888",
+      "after": "0685ae36e2306fa821beb7c60e50ba6abcdff407725af44df52f8226fa2ce235"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.8999999999999981
+  },
+  {
+    "name": "walk057",
+    "tick": 114,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.85764456741573,
+      190.20025851123597,
+      -75.25697156741573,
+      191.69574951123596,
+      1.6316271745585584
+    ],
+    "activeIndices": [
+      7917921,
+      10792956
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      48.928,
+      37.261,
+      29.332
+    ],
+    "sha256": {
+      "before": "e941721bd59cee52c07dce420c3854d94fd6c6d326d48cce9f2ae21ae5fae0a4",
+      "after": "3674ae884e346f5afd240fb7e3202f1cbee4fa89d9f39fdcb8eff691cdde35fc"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.9333333333333313
+  },
+  {
+    "name": "walk058",
+    "tick": 116,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.88789045280899,
+      190.25285639213485,
+      -75.28721745280899,
+      191.74834739213483,
+      1.6382249271002538
+    ],
+    "activeIndices": [
+      7917921,
+      10792956
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      48.978,
+      37.135,
+      29.314
+    ],
+    "sha256": {
+      "before": "8b7beb2511ee30ad75dcfad7a20590e6fd69dc25902d70fd8a62061fe16ff708",
+      "after": "6597cf5cbf6c9c2867cf1f06e7fc29f48a9f30d3412dc29807b43c08f1e5ff35"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.9666666666666646
+  },
+  {
+    "name": "walk059",
+    "tick": 118,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.91813633820226,
+      190.30545427303372,
+      -75.31746333820226,
+      191.8009452730337,
+      1.6469040170761442
+    ],
+    "activeIndices": [
+      7917921,
+      10792956
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      48.339,
+      36.485,
+      28.901
+    ],
+    "sha256": {
+      "before": "54e4a00f8f227741284d2d7ed782155af777c305d45b90b562f9d7bb9d331658",
+      "after": "eda8bd637a212209faa03dfb53cc8936caaedf3dcaa6850d322573853fb3ec9d"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 1.9999999999999978
+  },
+  {
+    "name": "walk060",
+    "tick": 120,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.94838222359552,
+      190.3580521539326,
+      -75.34770922359552,
+      191.85354315393258,
+      1.6561303465646828
+    ],
+    "activeIndices": [
+      7917921,
+      10792563
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      48.256,
+      36.147,
+      28.661
+    ],
+    "sha256": {
+      "before": "2fdd2bfe787adaad62c6e18c3199c9c4af63cb27157b76761c2b5dd0d6ce4163",
+      "after": "f6e78dfb40fc4b7cb9b74dc9633bef0a6692e2b78c066e5eb33cc6e0d393a259"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.033333333333331
+  },
+  {
+    "name": "walk061",
+    "tick": 122,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -77.97862810898877,
+      190.41065003483146,
+      -75.37795510898877,
+      191.90614103483145,
+      1.664273088724438
+    ],
+    "activeIndices": [
+      7917915,
+      10794819
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      47.917,
+      35.638,
+      28.303
+    ],
+    "sha256": {
+      "before": "42fcc98ba71900f2a88daa22e3d644af1bdd315d4623cd66ec64626d5651370a",
+      "after": "4ce23e135824b46deda3a47c3ab9c0dc552a16ab97472a62d1092f196806f1dd"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.066666666666664
+  },
+  {
+    "name": "walk062",
+    "tick": 124,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.00887399438203,
+      190.46324791573034,
+      -75.40820099438203,
+      191.95873891573032,
+      1.6698929493600878
+    ],
+    "activeIndices": [
+      7917915,
+      10794819
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      47.5,
+      35.204,
+      28.036
+    ],
+    "sha256": {
+      "before": "433a254653a82416c2f6281625907d3b1a908b92e8cdfbc44c84316a2cce7da6",
+      "after": "d21c348a4bc71269b3ad5ea021c8780fb2e0e64f32e5b74e6b19ec42937d75e3"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.0999999999999974
+  },
+  {
+    "name": "walk063",
+    "tick": 126,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.03911987977528,
+      190.51584579662924,
+      -75.43844687977528,
+      192.01133679662922,
+      1.671996573575614
+    ],
+    "activeIndices": [
+      7917915,
+      10794819
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      46.854,
+      34.648,
+      27.639
+    ],
+    "sha256": {
+      "before": "7e6a5513f2402e21cab2720163c56a9b3aed92d6bd7c552ea6823b09482727ec",
+      "after": "5d7f6a9769551642b272c16218139a385f41ab7486cdeb4e8bb84d1be2f85452"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.1333333333333306
+  },
+  {
+    "name": "walk064",
+    "tick": 128,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.06936576516854,
+      190.5684436775281,
+      -75.46869276516854,
+      192.0639346775281,
+      1.6702121291229672
+    ],
+    "activeIndices": [
+      7919163,
+      10795797
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      46.105,
+      34.044,
+      27.221
+    ],
+    "sha256": {
+      "before": "14f775d12f41b7f89bb89e11c85238e5eceb7b821cae573cabc1751dab304ed4",
+      "after": "e4dd1cc0a1b195c3cc5f42f006a09496adff02d88adb8c7410eb8b17c8468da9"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.166666666666664
+  },
+  {
+    "name": "walk065",
+    "tick": 130,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.09961165056181,
+      190.62104155842698,
+      -75.49893865056181,
+      192.11653255842697,
+      1.6648550306981038
+    ],
+    "activeIndices": [
+      7919163,
+      10795797
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      45.379,
+      33.821,
+      27.154
+    ],
+    "sha256": {
+      "before": "c5311f163342072b6495642f004c9c4efdbb5700e2dc106bf18c73a82dc97590",
+      "after": "02a6fe9efb3c2454f56a6a0341148da7f27424f897d401f38ef562eebb156920"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.199999999999997
+  },
+  {
+    "name": "walk066",
+    "tick": 132,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.12985753595507,
+      190.67363943932585,
+      -75.52918453595507,
+      192.16913043932584,
+      1.6568721878943033
+    ],
+    "activeIndices": [
+      8038263,
+      10958493
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      44.509,
+      33.281,
+      26.741
+    ],
+    "sha256": {
+      "before": "09faf6ffe0de69da7c1bec9df9c73f2295b205ca23579f3a37b3d50989ab461e",
+      "after": "056bb350efdc6ed286589dad534ab1757f2b45c7161f36732abfc86d45b103f6"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.2333333333333303
+  },
+  {
+    "name": "walk067",
+    "tick": 134,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.16010342134832,
+      190.72623732022473,
+      -75.55943042134832,
+      192.2217283202247,
+      1.647674631428769
+    ],
+    "activeIndices": [
+      8038263,
+      10958493
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      43.464,
+      32.745,
+      26.286
+    ],
+    "sha256": {
+      "before": "86af43e12572703fcd95a1c9585c3a41d92b7df967578b022e93f7f88ee878c7",
+      "after": "a82bd5f5d0ada674deffba3798faca36b994c6eb033455adb2cbf513d42b8010"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.2666666666666635
+  },
+  {
+    "name": "walk068",
+    "tick": 136,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.19034930674158,
+      190.7788352011236,
+      -75.58967630674158,
+      192.27432620112359,
+      1.6388881022831339
+    ],
+    "activeIndices": [
+      8023461,
+      10943691
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      42.77,
+      32.52,
+      26.096
+    ],
+    "sha256": {
+      "before": "66eb5eed852b1fea6e0f09d19d09cb2b801364f8ec083a6ca94c0dd0aa732c43",
+      "after": "02e5fd960c4ba857d08bd460773bee29ffc2b629fe3c4c6aaef1c12d176c70ea"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.2999999999999967
+  },
+  {
+    "name": "walk069",
+    "tick": 138,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.22059519213484,
+      190.83143308202247,
+      -75.61992219213484,
+      192.32692408202246,
+      1.6320656891034866
+    ],
+    "activeIndices": [
+      8030499,
+      10953075
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      41.771,
+      31.847,
+      25.55
+    ],
+    "sha256": {
+      "before": "035812d59f4bdcaaf53db7d8288a19eec2b8146b736215747f25214880338ff0",
+      "after": "85044472ceec07fcd7aa7f1ad8cadbcf9a5fe4656d9313d8357fa9b071e4a710"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.33333333333333
+  },
+  {
+    "name": "walk070",
+    "tick": 140,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.2508410775281,
+      190.88403096292134,
+      -75.6501680775281,
+      192.37952196292133,
+      1.6284133074763585
+    ],
+    "activeIndices": [
+      8030499,
+      10953075
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      41.15,
+      31.578,
+      25.271
+    ],
+    "sha256": {
+      "before": "71f7f958fcb8b58b75d088bda3c637c51eeb1e55a10a926a830c40c8a3837c40",
+      "after": "e9c0be4b05a6519102cd00660cdb40df949fe4c32a2a63da84f05f5d24e0318b"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.366666666666663
+  },
+  {
+    "name": "walk071",
+    "tick": 142,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.28108696292135,
+      190.93662884382024,
+      -75.68041396292135,
+      192.43211984382023,
+      1.6285765447937963
+    ],
+    "activeIndices": [
+      8030499,
+      10952499
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      40.542,
+      31.163,
+      24.885
+    ],
+    "sha256": {
+      "before": "0a769f0b233d9822bbd517a5b32ee030b880dfa05e6e4b7de610dd5421369133",
+      "after": "6f982b0d5a3175c18bece3e2f709532ce0e15082ef03df1e6a38b630a4bac61d"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.3999999999999964
+  },
+  {
+    "name": "walk072",
+    "tick": 144,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.31133284831462,
+      190.98922672471912,
+      -75.71065984831462,
+      192.4847177247191,
+      1.6325265475665407
+    ],
+    "activeIndices": [
+      8030499,
+      10951479
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      40.111,
+      30.744,
+      24.566
+    ],
+    "sha256": {
+      "before": "36114ebb443566190bbcc8b07a82234d14ad32a054ee404ce9719b7d368afb67",
+      "after": "02860154e70a4dc91c57d9c81d6a9b65f51591dd9090aacbae364906f2c24eeb"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.4333333333333296
+  },
+  {
+    "name": "walk073",
+    "tick": 146,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.34157873370788,
+      191.041824605618,
+      -75.74090573370788,
+      192.53731560561798,
+      1.6395651215068718
+    ],
+    "activeIndices": [
+      8030499,
+      10950504
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      39.844,
+      30.579,
+      24.482
+    ],
+    "sha256": {
+      "before": "49f13c63b6061fbd0a08d0ea50a9e1ff4060b222e7236aebde034c944b2f6ece",
+      "after": "35e04c01c3c00584fd904b1432b0e3cf573a523a3e8db691f9e4b346485c6909"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.466666666666663
+  },
+  {
+    "name": "walk074",
+    "tick": 148,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.37182461910113,
+      191.09442248651686,
+      -75.77115161910113,
+      192.58991348651685,
+      1.6484481429010691
+    ],
+    "activeIndices": [
+      8040483,
+      10959120
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      39.123,
+      29.919,
+      24.019
+    ],
+    "sha256": {
+      "before": "f6618e3c458248282fc10acbacfe479af5873cd5dccc1d9901d998251b7f28cc",
+      "after": "7298276aed4cbf4cae9302f91d8ff6f4635049ba683039cbb005663471c3af47"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.499999999999996
+  },
+  {
+    "name": "walk075",
+    "tick": 150,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.40207050449439,
+      191.14702036741573,
+      -75.80139750449439,
+      192.64251136741572,
+      1.6576054673335596
+    ],
+    "activeIndices": [
+      8033517,
+      10945566
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      39.119,
+      29.921,
+      23.981
+    ],
+    "sha256": {
+      "before": "6cae8950d70d00602a41d9146b29e8d03b80963be2017c036b35e27746a5afc6",
+      "after": "00a20dc2254d3fcc3cc8bc24071ef7b663b4c91406eccbd40bb703b2680f7dd8"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.533333333333329
+  },
+  {
+    "name": "walk076",
+    "tick": 152,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.43231638988765,
+      191.1996182483146,
+      -75.83164338988765,
+      192.6951092483146,
+      1.665418465153327
+    ],
+    "activeIndices": [
+      8033517,
+      10945566
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      38.778,
+      29.559,
+      23.699
+    ],
+    "sha256": {
+      "before": "95a5cd40fe67d64ed135f7e9b8636d27dadfea1963bfaa5b97c8a529d33ede19",
+      "after": "2d00787050519117b39339973690bb0eb038eefc41890cacb61705be07cf38dc"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.5666666666666624
+  },
+  {
+    "name": "walk077",
+    "tick": 154,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.4625622752809,
+      191.25221612921348,
+      -75.8618892752809,
+      192.74770712921347,
+      1.6705061270898536
+    ],
+    "activeIndices": [
+      8033517,
+      10945566
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      38.493,
+      29.287,
+      23.476
+    ],
+    "sha256": {
+      "before": "a1b545dd16dcec93873dfc80fdd260053a7d620832e67d0c1ef7124370ee614f",
+      "after": "7af2ad73c80c81e5c4b20aff5dec8d42437c93cc1caabb2ffadf9d1e4e0abb83"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.5999999999999956
+  },
+  {
+    "name": "walk078",
+    "tick": 156,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.49280816067416,
+      191.30481401011238,
+      -75.89213516067416,
+      192.80030501011237,
+      1.671969168584039
+    ],
+    "activeIndices": [
+      8033517,
+      10945566
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      37.944,
+      28.999,
+      23.252
+    ],
+    "sha256": {
+      "before": "be47b9a0edc7b5ca515ec6215cf54f71f44937149656c01fa622b0df4f798814",
+      "after": "4a1441967f9930fad1ea61faf397267db2beecea29a716eac7a2d2920d174b29"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.633333333333329
+  },
+  {
+    "name": "walk079",
+    "tick": 158,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.52305404606743,
+      191.35741189101125,
+      -75.92238104606743,
+      192.85290289101124,
+      1.6695489854594545
+    ],
+    "activeIndices": [
+      8033517,
+      10934088
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      37.199,
+      28.451,
+      22.742
+    ],
+    "sha256": {
+      "before": "ac43fdb751d97a82000ea991b3dc542f4be2fb4b29c16df13cce9fb4e392d2af",
+      "after": "737e6b97cbff10e05758788e902549e65eec0ba035b723eb8ddcfe3671f81fb3"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.666666666666662
+  },
+  {
+    "name": "walk080",
+    "tick": 160,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.55329993146069,
+      191.41000977191013,
+      -75.95262693146069,
+      192.9055007719101,
+      1.663673364259563
+    ],
+    "activeIndices": [
+      8032590,
+      10932813
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      36.802,
+      28.371,
+      22.827
+    ],
+    "sha256": {
+      "before": "d1dad8c19e92fabe171509ba090981fb2e6ae1d302285f5c41c0fa2ade46e018",
+      "after": "036247bdc8055a1e8bee5296c02e29cf5425bf00db491b5a19e68d0a17ec3756"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.6999999999999953
+  },
+  {
+    "name": "walk081",
+    "tick": 162,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.58354581685394,
+      191.462607652809,
+      -75.98287281685394,
+      192.95809865280899,
+      1.6553808675866175
+    ],
+    "activeIndices": [
+      8050446,
+      10936605
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      36.218,
+      28.152,
+      22.695
+    ],
+    "sha256": {
+      "before": "e3cee455ee674aaaece714e46bc517973d6f15fcac81549d24074a85149310da",
+      "after": "3107c07f277640b1227c65c9b7326965a912ddb45934e1b5320c48edb8486e7e"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.7333333333333285
+  },
+  {
+    "name": "walk082",
+    "tick": 164,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.6137917022472,
+      191.51520553370787,
+      -76.0131187022472,
+      193.01069653370786,
+      1.6461372599327189
+    ],
+    "activeIndices": [
+      8050446,
+      10935246
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      35.444,
+      27.706,
+      22.303
+    ],
+    "sha256": {
+      "before": "5ed40f12a737c00503261d4b2753df0dce9e638d7a18731ff558e9d6cd902d4e",
+      "after": "bd205abb6bf6f6e9c790a2029e3d4f19036406b174ce1e72de7623c2757a70e7"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.7666666666666617
+  },
+  {
+    "name": "walk083",
+    "tick": 166,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.64403758764045,
+      191.56780341460674,
+      -76.04336458764045,
+      193.06329441460673,
+      1.637576422191928
+    ],
+    "activeIndices": [
+      8117748,
+      11024574
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      34.625,
+      27.229,
+      22.085
+    ],
+    "sha256": {
+      "before": "e56222bc42237000aa4f9763ad3411be2dc201382aa7bc45db606017f7a90e66",
+      "after": "20f0bac7c26a45126b95dbee2403257e3cc2452c662fe54d07417851ec61f06e"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.799999999999995
+  },
+  {
+    "name": "walk084",
+    "tick": 168,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.67428347303371,
+      191.62040129550562,
+      -76.07361047303371,
+      193.1158922955056,
+      1.6312115502662732
+    ],
+    "activeIndices": [
+      8117748,
+      11020674
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      34.031,
+      26.916,
+      21.722
+    ],
+    "sha256": {
+      "before": "95a5a0ea2abd274ea50d88727052532cc6ba20ec2d7b8385d0161171535c6b80",
+      "after": "cbda31959006b8c0bd9f7e1241eb7d286ab5f7801e948d7e2fc6e42d068298c2"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.833333333333328
+  },
+  {
+    "name": "walk085",
+    "tick": 170,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.70452935842697,
+      191.67299917640452,
+      -76.10385635842697,
+      193.1684901764045,
+      1.6281676857003387
+    ],
+    "activeIndices": [
+      8117748,
+      11020674
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      33.236,
+      26.372,
+      21.349
+    ],
+    "sha256": {
+      "before": "1a23e9a1762a822bc6fa3dd8b7ae99a36666285e9d98e83e2040459f84d9a437",
+      "after": "f973e960af059cbdf5b9dabab365214336861389d5ef9f1c585f8db3079cfca5"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.8666666666666614
+  },
+  {
+    "name": "walk086",
+    "tick": 172,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.73477524382024,
+      191.7255970573034,
+      -76.13410224382024,
+      193.22108805730338,
+      1.6289828556740527
+    ],
+    "activeIndices": [
+      8113740,
+      11015097
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      32.656,
+      26.056,
+      21.168
+    ],
+    "sha256": {
+      "before": "cde0e23b76c136ebe29fd5c5bd9aedd98cb17189617c99bd40a19c270646918f",
+      "after": "e5b8592ee8ff510833200b438e689d0b7522d78890cbcbd028ca908e1d092573"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.8999999999999946
+  },
+  {
+    "name": "walk087",
+    "tick": 174,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.7650211292135,
+      191.77819493820226,
+      -76.1643481292135,
+      193.27368593820225,
+      1.633512972435605
+    ],
+    "activeIndices": [
+      8127708,
+      11020449
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      31.875,
+      25.33,
+      20.534
+    ],
+    "sha256": {
+      "before": "f7541749c25cfffcc4ee89c6ed5e1d2177b8c47d6d66b3b3a89409a9f112e118",
+      "after": "da2fd2557b90ac78d601aa93aadb33297071090201e3996d6899736800551a54"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.933333333333328
+  },
+  {
+    "name": "walk088",
+    "tick": 176,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.79526701460675,
+      191.83079281910113,
+      -76.19459401460675,
+      193.32628381910112,
+      1.6409573019532522
+    ],
+    "activeIndices": [
+      8127708,
+      10971513
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      31.87,
+      25.225,
+      20.643
+    ],
+    "sha256": {
+      "before": "7497b9f51a74aa8f38f7aac5806c36a4abe827fad1b12f047257230e584c4f70",
+      "after": "c8bc8ef29c9ecec24760ca4909253873bfd48ace4941f88e964c3e715c836ac2"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.966666666666661
+  },
+  {
+    "name": "walk089",
+    "tick": 178,
+    "hour": 16,
+    "weather": "clear",
+    "camera": [
+      -78.8255129,
+      191.8833907,
+      -76.2248399,
+      193.3788817,
+      1.65
+    ],
+    "activeIndices": [
+      8128188,
+      10971993
+    ],
+    "textures": [
+      163,
+      175
+    ],
+    "shadowResolution": [
+      2048,
+      2048
+    ],
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "meanAbsoluteChangeRGB": [
+      31.518,
+      24.877,
+      20.429
+    ],
+    "sha256": {
+      "before": "4129cc17fc2e6bd2fd9734a45e2a933968b8fb527c764310f4417f1062a0eb4e",
+      "after": "f154ce1fb960cc6c8221c9419d2f1beddda278c4f6adb4dfcf63eba0bfebad10"
+    },
+    "mirror": true,
+    "store": {
+      "tenant": "coffee",
+      "tier": 0,
+      "triangles": 3450,
+      "floor": 14.86433719783842,
+      "lamps": 0
+    },
+    "clock": 2.9999999999999942
+  }
+]
