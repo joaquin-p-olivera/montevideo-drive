@@ -77,22 +77,27 @@ class GarageTest(unittest.TestCase):
                     self.assertTrue((low[low[:, 1] < 0.38, 2] <= 0).all())
 
     def test_static_clearance(self):
-        # M-208 including mirrors and the taller taxi sign. Use the union
-        # of all positions from the threshold to a 4.45 m sedan at Z=-5.0.
+        # GE footprint (M-209) with mirrors and the taller taxi sign (M-208).
+        # Sweep the centred envelope up to 41 cm behind the facade.
+        length, width, height = 4.59, 1.78, 1.64
+        nose = -(length + 0.41)
+        half = width / 2
         for lod in range(3):
             garage = triangles(garages.ROOT / f"open-{lod}.glb")
             lo, hi = garage.min(axis=1), garage.max(axis=1)
-            overlap = (hi > [-0.89, 0.001, -5.0]) & (lo < [0.89, 1.64, 0])
+            overlap = (hi > [-half, 0.001, nose]) & (lo < [half, height, 0])
             self.assertFalse(overlap.all(axis=1).any())
             sides = (
                 (hi[:, 1] > 0.001)
-                & (lo[:, 1] < 1.64)
-                & (hi[:, 2] > -5)
+                & (lo[:, 1] < height)
+                & (hi[:, 2] > nose)
                 & (lo[:, 2] < 0)
             )
             self.assertAlmostEqual(
                 np.abs(garage[sides, :, 0]).min(), 1.295 if lod == 2 else 1.23, places=5
             )
+            guides = sides & (lo[:, 2] > -0.65)
+            self.assertAlmostEqual(np.abs(garage[guides, :, 0]).min(), 1.295, places=5)
             drive = triangles(
                 garages.ROOT.parent / "sidewalks" / f"drive-{lod}.glb"
             ).reshape(-1, 3)

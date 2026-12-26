@@ -22,13 +22,13 @@ Las variantes shutter y wood reservan 65 cm detrás de la fachada. La primera us
 
 ![Rebaje y umbral](sill.jpg)
 
-El vano de obra de 2,70 × 2,30 m se centra en el [rebaje vehicular drive](../sidewalks/). El umbral queda en Y = 0. La canaleta ocupa el intervalo Z = −0,27 a −0,16 m dentro del predio. El visor aplica una pendiente uniforme del 2 % sobre el eje X a todos los módulos para comprobar la continuidad. La altura de 2,30 m sigue [houses.js](../../../../../web/src/houses.js). Las demás cotas son de ensayo y requieren contraste por tramo con DE.
+El vano de obra de 2,70 × 2,30 m se centra en el [rebaje vehicular drive](../sidewalks/). El umbral queda en Y = 0. La canaleta ocupa el intervalo Z = −0,27 a −0,16 m dentro del predio. El visor aplica una pendiente uniforme del 2 % sobre el eje X a todos los módulos para comprobar la continuidad. La altura de 2,30 m sigue [houses.js](../../../../../web/src/houses.js). DE confirmó en M-206 que no hay ancho ni retiro certificado para un garaje concreto de Rivera. Se mantienen las cotas de ensayo.
 
 [Vista interior](inside.jpg) · [Vista de conjunto](front-15.jpg)
 
 ### Paso recto de referencia
 
-Vehículos 3D indicó 1,78 m con espejos y hasta 1,64 m de altura para cubrir el primer taxi en M-208. Se toma el largo de 4,45 m del [sedán](../../../../../web/src/carmodels.js). El ensayo comprueba el volumen de un vehículo centrado en el garaje abierto, con la punta a 5 m del muro de fachada y la cola a 55 cm hacia dentro.
+Vehículos 3D indicó 1,78 m con espejos y hasta 1,64 m de altura para cubrir el primer taxi en M-208. GE pidió una huella de 4,59 × 1,78 m en M-209, que cubre el largo de 4,45 m del [sedán](../../../../../web/src/carmodels.js). El ensayo comprueba el volumen de un vehículo centrado en el garaje abierto, con la punta a 5 m del muro de fachada y la cola a 41 cm hacia dentro.
 
 | Sección | Ancho libre | Margen por lado |
 |---|---:|---:|
