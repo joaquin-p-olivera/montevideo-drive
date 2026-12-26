@@ -1,3 +1,4 @@
+import { cutcsaShell } from './cutcsa-shell.js';
 import * as Geo from './geometry/index.js';
 import { RollingWheels } from './rolling-wheels.js';
 import { carMaterials } from './cars.js';
@@ -39,13 +40,18 @@ function bindWheels(wheels) {
   };
 }
 
-export function busModel(near) {
+export function busModel(near, variant) {
+  const electric = variant === 'electric';
   const sections = { body: [], glass: [], front: [], rear: [] };
   const steps = (n, a = 0, b = 1) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n));
 
   // Merge by finish, including the small fittings. Glass vertex values
   // encode a darker upper band for the fleet's shared reflection shader.
   function shade(key, y) {
+    if (variant && key === 'body') {
+      const sill = Math.max(0, 1 - y / 0.82);
+      return 1 - 0.28 * sill - 0.13 * Math.max(0, 1 - Math.abs(y - 2.65) / 0.19);
+    }
     return key === 'glass' ? Geo.scalar.clamp(1.25 - y * 0.304, 0.43, 0.94) : 1;
   }
   function add(g, tint, key = 'body') {
@@ -57,7 +63,7 @@ export function busModel(near) {
       c.setXYZ(i, color.r * f, color.g * f, color.b * f);
     }
     g.setAttribute('color', c);
-    g.deleteAttribute('uv');
+    if (!variant || key !== 'front') g.deleteAttribute('uv');
     sections[key].push(g.index ? g.toNonIndexed() : g);
   }
   function box(x, y, z, w, h, d, tint, r = 0, key = 'body') {
@@ -91,6 +97,7 @@ export function busModel(near) {
       }
   }
   function batch(key) {
+    if (!grids[key]) return Geo.combine(sections[key]);
     const { points, indices, colors } = grids[key];
     const g = new Geo.Streams().setAttribute('position', new Geo.Floats(points, 3));
     g.setAttribute('color', new Geo.Floats(colors, 3));
@@ -100,65 +107,325 @@ export function busModel(near) {
     return sections[key].length ? Geo.combine([...sections[key], solid]) : solid;
   }
   const unit = [0, 1];
-  const bands = [0.31, 0.51, 1.06, 1.09, 1.16, 2.65, 2.78, 2.9, 3, 3.04];
-  const finish = [navy, blue, ivory, cyan, trim, navy, ivory, ivory, ivory];
-  const spans = steps(near ? 12 : 4, -0.95, 0.95);
-  const turn = steps(near ? 6 : 2, 0, Math.PI / 2);
-  for (const end of [-1, 1]) {
-    for (let i = 0; i < finish.length; i++) {
-      const ys = bands.slice(i, i + 2);
-      patch(spans, ys, (z, y) => face(end, z, y), end > 0, finish[i]);
-      for (const s of [-1, 1]) {
+
+  if (variant) cutcsaShell({ near, electric, patch, add, box, steps });
+  else legacyShell();
+  function legacyShell() {
+    const bands = [0.31, 0.51, 1.06, 1.09, 1.16, 2.65, 2.78, 2.9, 3, 3.04];
+    const finish = [navy, blue, ivory, cyan, trim, navy, ivory, ivory, ivory];
+    const spans = steps(near ? 12 : 4, -0.95, 0.95);
+    const turn = steps(near ? 6 : 2, 0, Math.PI / 2);
+    for (const end of [-1, 1]) {
+      for (let i = 0; i < finish.length; i++) {
+        const ys = bands.slice(i, i + 2);
+        patch(spans, ys, (z, y) => face(end, z, y), end > 0, finish[i]);
+        for (const s of [-1, 1]) {
+          patch(
+            turn,
+            ys,
+            (a, y) => {
+              const x = lerp(sideEnd, Math.abs(face(end, 0.95, y)[0]), Math.cos(a));
+              return [end * x, y, s * lerp(0.95, width(y), Math.sin(a))];
+            },
+            end === s,
+            finish[i]
+          );
+        }
+      }
+    }
+    // Fill the rounded ends of the roof with a flat centre and curved
+    // shoulders. Do not span the wheel cutouts with a full-width box.
+    patch([-sideEnd, sideEnd], [-width(3.04), width(3.04)], (x, z) => [x, 3.04, z], true, ivory);
+    for (const end of [-1, 1]) {
+      // Use identical edge samples to the top ring of the body.
+      const points = spans.map((z) => face(end, z, 3.04));
+      for (const a of turn.slice(1)) {
+        const x = lerp(sideEnd, Math.abs(face(end, 0.95, 3.04)[0]), Math.cos(a));
+        const z = lerp(0.95, width(3.04), Math.sin(a));
+        points.push([end * x, 3.04, z]);
+        points.unshift([end * x, 3.04, -z]);
+      }
+      const fan = [];
+      for (let i = 1; i < points.length; i++) {
+        const [a, b] = end > 0 ? [i, i - 1] : [i - 1, i];
+        fan.push(end * sideEnd, 3.04, 0, ...points[a], ...points[b]);
+      }
+      const g = new Geo.Streams().setAttribute('position', new Geo.Floats(fan, 3));
+      g.computeVertexNormals();
+      add(g, ivory);
+    }
+
+    box(-0.34, 3.125, 0, 3.81, 0.22, 1.71, ivory, 0.085);
+    if (near) {
+      for (const x of [-1.26, 0.51]) {
+        box(x, 3.245, 0, 1.43, 0.026, 1.35, trim);
+        for (let i = -4; i <= 4; i++) box(x + i * 0.15, 3.263, 0, 0.069, 0.018, 1.34, alloy);
+      }
+      for (const x of [-3.86, 3.48]) box(x, 3.09, 0, 0.85, 0.1, 0.94, ivory, 0.042);
+    }
+
+    for (const s of [-1, 1]) {
+      // Side panels with real arches and an inset dark return above each tyre.
+      const wall = (x, y, d = 0) => [x, y, s * (width(y) + d)];
+      // Sample the break at the start of the lean so the belt cannot
+      // peek through a distant door when its corners are simplified.
+      const lean = (lo, hi) => (lo < 1.16 && hi > 1.16 ? [lo, 1.16, hi] : [lo, hi]);
+      const side = (a, b, c, d, h, color) => patch([a, b], lean(c, d), (x, y) => wall(x, y, h), s < 0, color);
+      for (let i = 2; i < finish.length; i++) side(-sideEnd, sideEnd, bands[i], bands[i + 1], 0, finish[i]);
+      for (const [a, b] of [
+        [-sideEnd, -3.56],
+        [-2.44, 2.44],
+        [3.56, sideEnd],
+      ]) {
+        side(a, b, 0.31, 0.51, 0, navy);
+        side(a, b, 0.51, 1.06, 0, blue);
+      }
+      for (const x of [-axle, axle]) {
+        const arc = steps(near ? 20 : 8, 0, Math.PI);
+        const arch = (a, r, d) => wall(x + Math.cos(a) * r, tyre + Math.sin(a) * r, d);
         patch(
-          turn,
-          ys,
-          (a, y) => {
-            const x = lerp(sideEnd, Math.abs(face(end, 0.95, y)[0]), Math.cos(a));
-            return [end * x, y, s * lerp(0.95, width(y), Math.sin(a))];
-          },
-          end === s,
-          finish[i]
+          arc,
+          unit,
+          (a, t) => wall(x + Math.cos(a) * 0.56, lerp(tyre + Math.sin(a) * 0.56, 1.06, t)),
+          s > 0,
+          blue
         );
+        patch(arc, unit, (a, t) => arch(a, 0.56, -0.34 * t), s > 0, seal);
+        patch(arc, unit, (a, t) => arch(a, 0.534 + 0.026 * t, 0.004), s > 0, trim);
+        for (const sign of [-1, 1]) {
+          patch([0.31, tyre], [-0.34, 0], (y, d) => wall(x + sign * 0.56, y, d), s === sign, seal);
+          side(x + sign * 0.547 - 0.013, x + sign * 0.547 + 0.013, 0.31, tyre, 0.004, trim);
+        }
+      }
+
+      // Tilted window band, three double doors facing the kerb and
+      // a continuous blue/cyan flank motif between the axles.
+      function pane(a, b, lo, hi, d, r) {
+        const ys = near ? [lo, lo + r * 0.3, ...lean(lo + r, hi - r), hi - r * 0.3, hi] : lean(lo, hi);
+        patch(
+          unit,
+          ys,
+          (u, y) => {
+            const inset = near ? Math.max(0, r - Math.min(y - lo, hi - y)) : 0;
+            const c = r - Math.sqrt(Math.max(0, r * r - inset * inset));
+            return wall(lerp(a + c, b - c, u), y, d);
+          },
+          s < 0,
+          0xffffff,
+          'glass'
+        );
+      }
+      for (let i = -4; i <= 4; i++) {
+        const x = i * 1.215;
+        if (s > 0 && i % 4 === 0) {
+          side(x - 0.618, x + 0.618, 0.304, 2.618, 0.014, seal);
+          side(x - 0.575, x + 0.575, 1.068, 1.115, 0.026, trim);
+          for (const center of [x - 0.294, x + 0.294]) {
+            pane(center - 0.254, center + 0.254, 0.52, 2.543, 0.021, 0.081);
+            if (near) {
+              side(center - 0.255, center + 0.255, 0.689, 0.712, 0.026, alloy);
+              side(center - 0.006, center + 0.006, 0.38, 0.456, 0.024, alloy);
+            }
+          }
+          side(x - 0.56, x + 0.56, 0.329, 0.372, 0.024, 0xf5b530);
+          if (near) {
+            side(x - 0.578, x + 0.578, 0.403, 0.409, 0.028, alloy);
+            side(x - 0.009, x + 0.009, 0.423, 2.523, 0.029, 0x45494a);
+            side(x - 0.633, x - 0.62, 0.321, 2.54, 0.021, alloy);
+          }
+        } else {
+          pane(x - 0.572, x + 0.572, 1.214, 2.576, 0.012, 0.085);
+          if (near) {
+            side(x - 0.575, x + 0.575, 2.257, 2.287, 0.018, trim);
+            side(x + 0.061, x + 0.082, 2.28, 2.576, 0.018, seal);
+            side(x - 0.54, x + 0.54, 1.183, 1.197, 0.008, 0x48555b);
+          }
+        }
+      }
+      for (const dir of [-1, 1]) {
+        const xs = steps(near ? 8 : 3, s > 0 ? 0.626 : 0, 2.401);
+        const swoop = (x, t) =>
+          wall(dir * x, 0.61 + 0.24 * Math.sin((Math.max(0.49, x) - 1.43) * 1.67) + t, 0.004);
+        patch(xs, [0, 0.107], swoop, s !== dir, ivory);
+        patch(xs, [0.123, 0.153], swoop, s !== dir, cyan);
+      }
+      if (near) {
+        for (const x of [-4.037, -2.11, 2.11, 4.037]) {
+          side(x - 0.063, x + 0.063, 0.397, 0.449, 0.012, amber);
+          side(x - 0.11, x + 0.11, 0.379, 0.389, 0.012, seal);
+        }
+        for (const x of [-1.31, 1.31]) {
+          side(x - 0.007, x + 0.007, 0.343, 1.019, 0.009, trim);
+          side(x + 0.045, x + 0.155, 0.953, 0.98, 0.009, alloy);
+        }
+        for (let i = 0; i < 4; i++) box(-0.34, 3.077 + i * 0.036, s * 0.857, 3.35, 0.019, 0.012, trim);
+        for (const x of [-4.75, -1.34, 1.34, 4.75]) side(x - 0.055, x + 0.055, 2.83, 2.875, 0.006, amber);
+        if (s < 0)
+          for (let i = 0; i < 6; i++) side(-5.28, -4.03, 0.58 + i * 0.066, 0.616 + i * 0.066, 0.006, trim);
+      }
+      box(5.421, 2.686, s * 1.371, 0.119, 0.071, 0.48, trim);
+      box(5.48, 2.439, s * 1.553, 0.149, 0.55, 0.248, trim, 0.064);
+      if (near) {
+        box(5.401, 2.49, s * 1.553, 0.019, 0.348, 0.192, 0xffffff, 0, 'glass');
+        box(5.401, 2.26, s * 1.553, 0.019, 0.087, 0.192, 0xffffff, 0, 'glass');
+      }
+    }
+    // Wrap the front and rear glazing, lamp clusters, grilles and wipers
+    // around the end caps rather than drawing flat cards across the corners.
+    for (const end of [-1, 1]) {
+      const front = end > 0;
+      const panel = (a, b, y0, y1, depth, color, key = 'body', n = 1) => {
+        patch(steps(n, a, b), [y0, y1], (z, y) => face(end, z, y, depth), front, color, key);
+      };
+      const rows = front ? [1.11, 1.19, 2.374, 2.424] : [1.392, 1.474, 2.469, 2.53];
+      patch(
+        spans,
+        rows,
+        (z, y) => {
+          const edge = y === rows[0] || y === rows[3];
+          return face(end, z * (edge ? 0.909 : 0.987), y, 0.014);
+        },
+        front,
+        0xffffff,
+        'glass'
+      );
+      if (front) {
+        panel(-0.95, 0.95, 2.44, 2.826, 0.013, seal, 'body', near ? 12 : 4);
+        panel(-0.58, 0.58, 0.607, 0.917, 0.01, trim, 'body', near ? 8 : 4);
+        panel(-0.549, 0.549, 0.832, 0.859, 0.02, alloy, 'body', near ? 8 : 4);
+        if (near) {
+          for (let i = 0; i < 3; i++)
+            panel(-0.547, 0.547, 0.641 + i * 0.061, 0.658 + i * 0.061, 0.018, 0x65717b, 'body', 8);
+          // A soft brow under the windscreen.
+          patch(spans, unit, (z, t) => face(1, z, 1.023 + 0.059 * z * z + 0.023 * t, 0.018), true, alloy);
+          panel(-0.017, 0.017, 1.119, 2.42, 0.023, trim);
+        }
+      } else {
+        panel(-0.601, 0.601, 0.578, 0.96, 0.014, trim, 'body', near ? 6 : 3);
+        if (near) {
+          for (let i = 0; i < 6; i++)
+            panel(-0.586, 0.586, 0.601 + i * 0.061, 0.618 + i * 0.061, 0.023, 0x567385, 'body', 6);
+          panel(-0.244, 0.244, 2.72, 2.784, 0.013, 0xed332d, 'rear', 3);
+          for (let i = 0; i < 3; i++)
+            panel(-0.91, 0.91, 1.206 + i * 0.054, 1.238 + i * 0.054, 0.011, seal, 'body', 8);
+        }
+      }
+      panel(-0.233, 0.233, 0.354, 0.502, 0.037, ivory, 'body', 4);
+      panel(-0.233, 0.233, 0.477, 0.502, 0.04, blue, 'body', 4);
+      for (const s of [-1, 1]) {
+        // Outboard lamps rise into the corner. Share the fleet's actual
+        // night intensity, keeping the amber marker and bezel unlit.
+        const light = front ? 'front' : 'rear';
+        const cluster = (a, b, c, d, h, color, key) => {
+          const rise = front && c > 0.5 && d < 1 ? 0.24 : 0;
+          patch(
+            steps(near ? 3 : 1, a, b),
+            [c, d],
+            (z, y) => face(end, s * z, y + rise * (z - 0.625), h),
+            front === s > 0,
+            color,
+            key
+          );
+        };
+        cluster(0.625, 0.95, 0.598, 0.942, 0.019, seal);
+        cluster(0.653, 0.921, 0.661, 0.783, 0.026, front ? 0xc9d5d3 : 0xa01811, light);
+        cluster(0.652, 0.924, 0.811, 0.902, 0.028, front ? 0xf6f6eb : 0xf3381a, light);
+        cluster(0.647, 0.936, 0.611, 0.643, 0.028, amber);
+        cluster(0.756, 0.887, 0.413, 0.457, 0.031, front ? 0xf7ecd9 : 0xb3150c, light);
+        if (near) {
+          cluster(0.626, 0.944, 0.954, 0.971, 0.019, alloy);
+          cluster(0.762, 0.778, 0.648, 0.801, 0.032, trim);
+          cluster(0.699, 0.79, 2.839, 2.882, 0.014, front ? amber : 0xd92b18);
+          if (front) {
+            patch(
+              steps(5, 0.087, 0.868),
+              [0, 0.025],
+              (z, t) => face(1, s * z, 1.255 + z * 0.077 + t, 0.036),
+              s > 0,
+              trim
+            );
+            patch(
+              steps(4, 0.129, 0.532),
+              [0, 0.02],
+              (z, t) => face(1, s * z, 1.046 + z * 0.427 + t, 0.041),
+              s > 0,
+              trim
+            );
+          }
+        }
       }
     }
   }
-  // Fill the rounded ends of the roof with a flat centre and curved
-  // shoulders. Do not span the wheel cutouts with a full-width box.
-  patch([-sideEnd, sideEnd], [-width(3.04), width(3.04)], (x, z) => [x, 3.04, z], true, ivory);
-  for (const end of [-1, 1]) {
-    // Use identical edge samples to the top ring of the body.
-    const points = spans.map((z) => face(end, z, 3.04));
-    for (const a of turn.slice(1)) {
-      const x = lerp(sideEnd, Math.abs(face(end, 0.95, 3.04)[0]), Math.cos(a));
-      const z = lerp(0.95, width(3.04), Math.sin(a));
-      points.push([end * x, 3.04, z]);
-      points.unshift([end * x, 3.04, -z]);
+  if (!variant || !near) box(0, 0.69, 0, 11.54, 0.72, 1.81, seal);
+  if (near && variant) {
+    // Seats stand clear of the centre aisle and the three door wells.
+    const rail = 0xe8ae30,
+      seat = electric ? 0x265179 : 0x284675;
+    // Keep the full swept volume clear. The diesel aisle rises behind the
+    // landing. The electric has a continuous low floor between wheel tubs.
+    const floor = electric ? 0.293 : 0.728;
+    box(0, 0.253, 0, 11.25, 0.08, 2.43, 0x333a41);
+    if (!electric) box(0, 0.51, -0.49, 11.25, 0.436, 1.45, 0x3b4143);
+    for (const axle of [-3, 3])
+      for (const s of [-1, 1]) box(axle, 0.671, 0.886 * s, 1.12, 0.754, 0.555, 0x272f36);
+    box(0, 2.68, 0, 11.24, 0.09, 2.24, 0xbdbab0);
+    for (const side of [-1, 1]) {
+      box(0, 2.38, 0.57 * side, 10.25, 0.036, 0.036, rail);
+      for (const x of [-4.21, -2.33, -0.68, 0.69, 2.36, 4.17]) {
+        if (side > 0 && x === -4.21) continue;
+        box(x, (floor + 2.39) / 2, 0.57 * side, 0.038, 2.39 - floor, 0.038, rail);
+      }
+      for (let i = -5; i <= 5; i++) {
+        const x = i * 0.84;
+        if (side > 0 && ((electric && i === 0) || Math.abs(i) === 5)) continue;
+        const z = 0.89 * side,
+          base = Math.abs(x) > 2.4 ? 1.29 : floor + 0.46;
+        patch([-0.16, 0.16], [floor, base], (u, y) => [x + u, y, z], true, 0x232b31);
+        patch([-0.12, 0.12], [floor, base], (u, y) => [x, y, z + u], true, 0x232b31);
+        box(x, base, z, 0.44, 0.11, 0.55, seat);
+        box(x - 0.21, base + 0.275, z, 0.094, 0.59, 0.54, seat);
+        patch([-0.17, 0.17], [0.56, 0.612], (u, v) => [x - 0.154, base + v, z + u], true, rail);
+      }
     }
-    const fan = [];
-    for (let i = 1; i < points.length; i++) {
-      const [a, b] = end > 0 ? [i, i - 1] : [i - 1, i];
-      fan.push(end * sideEnd, 3.04, 0, ...points[a], ...points[b]);
+    box(5.37, 1.15, -0.38, 0.52, 0.18, 1.36, trim);
+    box(4.51, 1.37, -0.65, 0.17, 0.89, 0.55, trim);
+    // Separate the occupant from the cab for first-person inspection.
+    sections.driver = [];
+    const driverPart = (g, tint) => add(g, tint, 'driver');
+    driverPart(
+      Geo.cylinder(0.194, 0.14, 0.54, 8, 1, true).scale(0.72, 1, 1).translate(4.675, 1.42, -0.65),
+      0x293f56
+    );
+    driverPart(Geo.globe(0.122, 8, 6).scale(0.92, 1.18, 0.84).translate(4.695, 1.829, -0.65), 0x925e42);
+    driverPart(
+      Geo.globe(0.122, 8, 3, 0, Math.PI * 2, 0, 1.36)
+        .scale(1, 1, 0.9)
+        .translate(4.68, 1.872, -0.65),
+      trim
+    );
+    for (const side of [-1, 1]) {
+      driverPart(
+        Geo.cylinder(0.059, 0.047, 0.305, 6, 1, true)
+          .rotateZ(0.46)
+          .translate(4.74, 1.516, -0.65 + 0.197 * side),
+        0x293f56
+      );
+      driverPart(
+        Geo.cylinder(0.045, 0.034, 0.25, 6, 1, true)
+          .rotateZ(1.98)
+          .translate(4.908, 1.413, -0.65 + 0.197 * side),
+        0x925e42
+      );
     }
-    const g = new Geo.Streams().setAttribute('position', new Geo.Floats(fan, 3));
-    g.computeVertexNormals();
-    add(g, ivory);
+    box(5.31, 1.37, 0.27, 0.21, 0.36, 0.18, 0xeba624);
+    box(5.305, 1.42, 0.365, 0.19, 0.14, 0.025, trim);
   }
-  box(0, 0.69, 0, 11.54, 0.72, 1.81, seal);
-  box(-0.34, 3.125, 0, 3.81, 0.22, 1.71, ivory, 0.085);
-  if (near) {
-    for (const x of [-1.26, 0.51]) {
-      box(x, 3.245, 0, 1.43, 0.026, 1.35, trim);
-      for (let i = -4; i <= 4; i++) box(x + i * 0.15, 3.263, 0, 0.069, 0.018, 1.34, alloy);
-    }
-    for (const x of [-3.86, 3.48]) box(x, 3.09, 0, 0.85, 0.1, 0.94, ivory, 0.042);
-  }
-
   function wheelSet() {
     // One instanced mesh drives all four wheels. Keep their local axes
     // identical to the rolling cars so the same distance rule applies.
     sections.wheel = [];
     const point = (angle, radius, z) => [radius * Math.cos(angle), radius * Math.sin(angle), z - track];
-    const angles = steps(near ? 32 : 12, 0, Math.PI * 2);
+    const angles = steps(near ? (variant ? 21 : 32) : 12, 0, Math.PI * 2);
     // Lathed radial sections. +Z outside, recessed wheel centre.
     const profile = near
       ? [
@@ -192,7 +459,7 @@ export function busModel(near) {
     }
     const [r, z] = profile.at(-1);
     disc(0, 0, z, r, alloy, near ? 24 : 12);
-    if (near) {
+    if (near && !variant) {
       for (let i = 0; i < 10; i++) {
         const a = (i * Math.PI) / 5;
         const hole = point(a, 0.219, 1.221);
@@ -217,205 +484,13 @@ export function busModel(near) {
     return new RollingWheels(model, carMaterials.body, 1);
   }
 
-  for (const s of [-1, 1]) {
-    // Side panels with real arches and an inset dark return above each tyre.
-    const wall = (x, y, d = 0) => [x, y, s * (width(y) + d)];
-    // Sample the break at the start of the lean so the belt cannot
-    // peek through a distant door when its corners are simplified.
-    const lean = (lo, hi) => (lo < 1.16 && hi > 1.16 ? [lo, 1.16, hi] : [lo, hi]);
-    const side = (a, b, c, d, h, color) => patch([a, b], lean(c, d), (x, y) => wall(x, y, h), s < 0, color);
-    for (let i = 2; i < finish.length; i++) side(-sideEnd, sideEnd, bands[i], bands[i + 1], 0, finish[i]);
-    for (const [a, b] of [
-      [-sideEnd, -3.56],
-      [-2.44, 2.44],
-      [3.56, sideEnd],
-    ]) {
-      side(a, b, 0.31, 0.51, 0, navy);
-      side(a, b, 0.51, 1.06, 0, blue);
-    }
-    for (const x of [-axle, axle]) {
-      const arc = steps(near ? 20 : 8, 0, Math.PI);
-      const arch = (a, r, d) => wall(x + Math.cos(a) * r, tyre + Math.sin(a) * r, d);
-      patch(
-        arc,
-        unit,
-        (a, t) => wall(x + Math.cos(a) * 0.56, lerp(tyre + Math.sin(a) * 0.56, 1.06, t)),
-        s > 0,
-        blue
-      );
-      patch(arc, unit, (a, t) => arch(a, 0.56, -0.34 * t), s > 0, seal);
-      patch(arc, unit, (a, t) => arch(a, 0.534 + 0.026 * t, 0.004), s > 0, trim);
-      for (const sign of [-1, 1]) {
-        patch([0.31, tyre], [-0.34, 0], (y, d) => wall(x + sign * 0.56, y, d), s === sign, seal);
-        side(x + sign * 0.547 - 0.013, x + sign * 0.547 + 0.013, 0.31, tyre, 0.004, trim);
-      }
-    }
-
-    // Tilted window band, three double doors facing the kerb and
-    // a continuous blue/cyan flank motif between the axles.
-    function pane(a, b, lo, hi, d, r) {
-      const ys = near ? [lo, lo + r * 0.3, ...lean(lo + r, hi - r), hi - r * 0.3, hi] : lean(lo, hi);
-      patch(
-        unit,
-        ys,
-        (u, y) => {
-          const inset = near ? Math.max(0, r - Math.min(y - lo, hi - y)) : 0;
-          const c = r - Math.sqrt(Math.max(0, r * r - inset * inset));
-          return wall(lerp(a + c, b - c, u), y, d);
-        },
-        s < 0,
-        0xffffff,
-        'glass'
-      );
-    }
-    for (let i = -4; i <= 4; i++) {
-      const x = i * 1.215;
-      if (s > 0 && i % 4 === 0) {
-        side(x - 0.618, x + 0.618, 0.304, 2.618, 0.014, seal);
-        side(x - 0.575, x + 0.575, 1.068, 1.115, 0.026, trim);
-        for (const center of [x - 0.294, x + 0.294]) {
-          pane(center - 0.254, center + 0.254, 0.52, 2.543, 0.021, 0.081);
-          if (near) {
-            side(center - 0.255, center + 0.255, 0.689, 0.712, 0.026, alloy);
-            side(center - 0.006, center + 0.006, 0.38, 0.456, 0.024, alloy);
-          }
-        }
-        side(x - 0.56, x + 0.56, 0.329, 0.372, 0.024, 0xf5b530);
-        if (near) {
-          side(x - 0.578, x + 0.578, 0.403, 0.409, 0.028, alloy);
-          side(x - 0.009, x + 0.009, 0.423, 2.523, 0.029, 0x45494a);
-          side(x - 0.633, x - 0.62, 0.321, 2.54, 0.021, alloy);
-        }
-      } else {
-        pane(x - 0.572, x + 0.572, 1.214, 2.576, 0.012, 0.085);
-        if (near) {
-          side(x - 0.575, x + 0.575, 2.257, 2.287, 0.018, trim);
-          side(x + 0.061, x + 0.082, 2.28, 2.576, 0.018, seal);
-          side(x - 0.54, x + 0.54, 1.183, 1.197, 0.008, 0x48555b);
-        }
-      }
-    }
-    for (const dir of [-1, 1]) {
-      const xs = steps(near ? 8 : 3, s > 0 ? 0.626 : 0, 2.401);
-      const swoop = (x, t) =>
-        wall(dir * x, 0.61 + 0.24 * Math.sin((Math.max(0.49, x) - 1.43) * 1.67) + t, 0.004);
-      patch(xs, [0, 0.107], swoop, s !== dir, ivory);
-      patch(xs, [0.123, 0.153], swoop, s !== dir, cyan);
-    }
-    if (near) {
-      for (const x of [-4.037, -2.11, 2.11, 4.037]) {
-        side(x - 0.063, x + 0.063, 0.397, 0.449, 0.012, amber);
-        side(x - 0.11, x + 0.11, 0.379, 0.389, 0.012, seal);
-      }
-      for (const x of [-1.31, 1.31]) {
-        side(x - 0.007, x + 0.007, 0.343, 1.019, 0.009, trim);
-        side(x + 0.045, x + 0.155, 0.953, 0.98, 0.009, alloy);
-      }
-      for (let i = 0; i < 4; i++) box(-0.34, 3.077 + i * 0.036, s * 0.857, 3.35, 0.019, 0.012, trim);
-      for (const x of [-4.75, -1.34, 1.34, 4.75]) side(x - 0.055, x + 0.055, 2.83, 2.875, 0.006, amber);
-      if (s < 0)
-        for (let i = 0; i < 6; i++) side(-5.28, -4.03, 0.58 + i * 0.066, 0.616 + i * 0.066, 0.006, trim);
-    }
-    box(5.421, 2.686, s * 1.371, 0.119, 0.071, 0.48, trim);
-    box(5.48, 2.439, s * 1.553, 0.149, 0.55, 0.248, trim, 0.064);
-    if (near) {
-      box(5.401, 2.49, s * 1.553, 0.019, 0.348, 0.192, 0xffffff, 0, 'glass');
-      box(5.401, 2.26, s * 1.553, 0.019, 0.087, 0.192, 0xffffff, 0, 'glass');
-    }
-  }
-  // Wrap the front and rear glazing, lamp clusters, grilles and wipers
-  // around the end caps rather than drawing flat cards across the corners.
-  for (const end of [-1, 1]) {
-    const front = end > 0;
-    const panel = (a, b, y0, y1, depth, color, key = 'body', n = 1) => {
-      patch(steps(n, a, b), [y0, y1], (z, y) => face(end, z, y, depth), front, color, key);
-    };
-    const rows = front ? [1.11, 1.19, 2.374, 2.424] : [1.392, 1.474, 2.469, 2.53];
-    patch(
-      spans,
-      rows,
-      (z, y) => {
-        const edge = y === rows[0] || y === rows[3];
-        return face(end, z * (edge ? 0.909 : 0.987), y, 0.014);
-      },
-      front,
-      0xffffff,
-      'glass'
-    );
-    if (front) {
-      panel(-0.95, 0.95, 2.44, 2.826, 0.013, seal, 'body', near ? 12 : 4);
-      panel(-0.58, 0.58, 0.607, 0.917, 0.01, trim, 'body', near ? 8 : 4);
-      panel(-0.549, 0.549, 0.832, 0.859, 0.02, alloy, 'body', near ? 8 : 4);
-      if (near) {
-        for (let i = 0; i < 3; i++)
-          panel(-0.547, 0.547, 0.641 + i * 0.061, 0.658 + i * 0.061, 0.018, 0x65717b, 'body', 8);
-        // A soft brow under the windscreen.
-        patch(spans, unit, (z, t) => face(1, z, 1.023 + 0.059 * z * z + 0.023 * t, 0.018), true, alloy);
-        panel(-0.017, 0.017, 1.119, 2.42, 0.023, trim);
-      }
-    } else {
-      panel(-0.601, 0.601, 0.578, 0.96, 0.014, trim, 'body', near ? 6 : 3);
-      if (near) {
-        for (let i = 0; i < 6; i++)
-          panel(-0.586, 0.586, 0.601 + i * 0.061, 0.618 + i * 0.061, 0.023, 0x567385, 'body', 6);
-        panel(-0.244, 0.244, 2.72, 2.784, 0.013, 0xed332d, 'rear', 3);
-        for (let i = 0; i < 3; i++)
-          panel(-0.91, 0.91, 1.206 + i * 0.054, 1.238 + i * 0.054, 0.011, seal, 'body', 8);
-      }
-    }
-    panel(-0.233, 0.233, 0.354, 0.502, 0.037, ivory, 'body', 4);
-    panel(-0.233, 0.233, 0.477, 0.502, 0.04, blue, 'body', 4);
-    for (const s of [-1, 1]) {
-      // Outboard lamps rise into the corner. Share the fleet's actual
-      // night intensity, keeping the amber marker and bezel unlit.
-      const light = front ? 'front' : 'rear';
-      const cluster = (a, b, c, d, h, color, key) => {
-        const rise = front && c > 0.5 && d < 1 ? 0.24 : 0;
-        patch(
-          steps(near ? 3 : 1, a, b),
-          [c, d],
-          (z, y) => face(end, s * z, y + rise * (z - 0.625), h),
-          front === s > 0,
-          color,
-          key
-        );
-      };
-      cluster(0.625, 0.95, 0.598, 0.942, 0.019, seal);
-      cluster(0.653, 0.921, 0.661, 0.783, 0.026, front ? 0xc9d5d3 : 0xa01811, light);
-      cluster(0.652, 0.924, 0.811, 0.902, 0.028, front ? 0xf6f6eb : 0xf3381a, light);
-      cluster(0.647, 0.936, 0.611, 0.643, 0.028, amber);
-      cluster(0.756, 0.887, 0.413, 0.457, 0.031, front ? 0xf7ecd9 : 0xb3150c, light);
-      if (near) {
-        cluster(0.626, 0.944, 0.954, 0.971, 0.019, alloy);
-        cluster(0.762, 0.778, 0.648, 0.801, 0.032, trim);
-        cluster(0.699, 0.79, 2.839, 2.882, 0.014, front ? amber : 0xd92b18);
-        if (front) {
-          patch(
-            steps(5, 0.087, 0.868),
-            [0, 0.025],
-            (z, t) => face(1, s * z, 1.255 + z * 0.077 + t, 0.036),
-            s > 0,
-            trim
-          );
-          patch(
-            steps(4, 0.129, 0.532),
-            [0, 0.02],
-            (z, t) => face(1, s * z, 1.046 + z * 0.427 + t, 0.041),
-            s > 0,
-            trim
-          );
-        }
-      }
-    }
-  }
-
   const model = new Geo.Assembly();
   const wheels = wheelSet();
   model.add(wheels.mesh);
   model.userData.roll = bindWheels(wheels);
   model.userData.roll(0);
   for (const key of Object.keys(sections)) {
-    const mesh = new Geo.Part(batch(key), carMaterials[key]);
+    const mesh = new Geo.Part(batch(key), carMaterials[key === 'driver' ? 'body' : key]);
     mesh.name = 'bus-' + key;
     mesh.castShadow = key === 'body';
     mesh.receiveShadow = true;
