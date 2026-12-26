@@ -36,3 +36,9 @@ The automatic quality pass considers the new campaign and the preceding checkpoi
 - `territorial-checkpoint` is the input to the next expansion. Keep the trusted certificate separately. Retain the matching `regional-evidence-<certificate>` artifact so later surveys preserve the image history.
 - `regional-quality-report` contains the separate recovery survey and unresolved frontage reasons. [Visual assembly](regional-assembly.md) describes approved and held assets. The render and simulation files live in `regional-integration`.
 - Archive the checkpoint, evidence and reports before Actions retention expires. A summary cannot restore the world by itself.
+
+## Failed initial runs
+
+If the first batch failed **before any checkpoint was issued**, choose the same parent, photo limit and batch size, then use `auto-400-retry-51914190650` with the failed run ID in the suffix. This requires the failed run's retained `territorial-campaign-plan` artifact. The runner validates the source revisions, previous plan, repair chain, build fingerprint and the exact pending cells. It never imports unverified geometry. With a successful checkpoint, use **resume** or **repair** instead.
+
+When a fresh package fails in the urban, props or world stage, the automatic planner can defer the complete affected rectangle. Missing source data, unrecognized failures or any failure in an existing package still stop the run. Diagnostics retain bounded stage log tails. If a region is deferred, it remains unbuilt and eligible for a later independent investigation. A replacement only counts after its own full validation.

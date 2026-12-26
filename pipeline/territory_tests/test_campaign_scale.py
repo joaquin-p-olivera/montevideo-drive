@@ -157,3 +157,20 @@ class OwnerRepair(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Damaged"):
                 repair.replace(dict(plan, surveys=[{}]), [{}], "certificate", {}, {}, {}, {}, None,
                                {"x2_y1"}, "audit", "build")
+
+    def test_failed_stage_can_only_defer_a_known_new_rectangle(self):
+        from regional_campaign_repair import failed_packages
+
+        fresh = dict(id="new", indices=[[1, 1], [1, 2]], fingerprint="a", params={})
+        frozen = dict(id="old", indices=[[0, 1], [0, 2]], fingerprint="b", params=dict(seedRevision="p"))
+        spec = dict(batches=[fresh, frozen])
+        failed = dict(id="new", fingerprint="a", state="failed", currentStage="props")
+        result = dict(batches=[dict(id="old", state="reused"), failed])
+        pending = {"x1_y1", "x1_y2"}
+        self.assertEqual(failed_packages(spec, result, pending), pending)
+        for changed in [dict(sourceErrors={"a": "timeout"}), dict(batches=[failed]),
+                        dict(batches=[dict(id="old", state="reused"), dict(failed, currentStage="area")]),
+                        dict(batches=[dict(id="old", state="reused"), dict(failed, fingerprint="other")]),
+                        dict(batches=[dict(failed, id="old", fingerprint="b"), dict(id="new", state="built")])]:
+            with self.assertRaises(ValueError):
+                failed_packages(spec, dict(result, **changed), pending)
