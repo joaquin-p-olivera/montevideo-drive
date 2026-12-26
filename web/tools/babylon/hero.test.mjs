@@ -67,7 +67,8 @@ test('GT sedan fits the existing axles, casts and steers without extra v3 shells
       assert.ok(lens === left ? box.maximum.z < 0 : box.minimum.z > 0);
       assert.equal(lens.isEnabled(), false);
     }
-    car.lighting({ lights: 'alta', flashing: 1 });
+    car.lighting({ lights: 'alta', flashing: 1, filament: 0.35 });
+    assert.equal(left.material.alpha, 0.35);
     assert.ok(left.isEnabled() && !right.isEnabled());
     assert.ok(scene.getMeshByName('GT front').material.emissiveColor.r > 2);
     car.lighting({ lights: 'apagada', flashing: 2, braking: true });

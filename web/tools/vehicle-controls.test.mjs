@@ -46,3 +46,19 @@ test('keyboard tap and release at speed, parking and countersteer', () => {
   assert.ok(step(0.5, -1, 22) < step(0.5, -1, 4));
   assert.equal(step(0, -1, -22), -step(0, 1, 22));
 });
+
+test('hazards warm up and cool down together, without changing relay timing', () => {
+  const lamps = new VehicleLights();
+  lamps.press('KeyB');
+  assert.ok(lamps.filament > 0 && lamps.filament < 0.2);
+  lamps.advance(0.1, {});
+  assert.equal(lamps.filament, 1);
+  lamps.advance(0.22, {});
+  assert.ok(lamps.filament > 0 && lamps.filament < 0.5);
+  lamps.advance(0.05, {});
+  assert.equal(lamps.filament, 0);
+  lamps.advance(0.43, {});
+  assert.equal(lamps.filament, 1);
+  lamps.press('KeyB');
+  assert.equal(lamps.filament, 0);
+});

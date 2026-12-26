@@ -63,7 +63,7 @@ function mount(pilot, root, triangles, front, rear) {
     shell.rotation.set(player.bodyRoll ?? 0, 0, player.bodyPitch ?? 0);
     lighting(player);
   }
-  const blink = indicators(shell, front, rear);
+  const blink = indicators(shell, front, rear, pilot.vehicle === 'taxi');
   let mode = 'auto',
     automatic = false,
     stopping = false;
@@ -81,7 +81,7 @@ function mount(pilot, root, triangles, front, rear) {
     update();
   }
   function lighting(player) {
-    blink(player.flashing);
+    blink(player.flashing, player.filament);
     if (stopping === !!player.braking && mode === (player.lights ?? 'auto')) return;
     stopping = !!player.braking;
     mode = player.lights ?? 'auto';

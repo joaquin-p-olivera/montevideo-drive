@@ -104,6 +104,7 @@ export function createDrive(city, ground, start, integral = false) {
       speed: car.v,
       lights: car.parked ? 'apagada' : lights.mode,
       flashing: lights.flashing,
+      filament: lights.filament,
       steer: car.steer,
       pitch: car.pitch,
       roll: car.roll,

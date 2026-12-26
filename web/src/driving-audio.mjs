@@ -19,6 +19,7 @@ export function soundSettings(raw) {
 // four-speed automatic with hysteresis so hovering at a shift point stays quiet.
 const shifts = [8, 15, 23];
 const ratios = [455, 266, 183, 133];
+const converterSlip = 390;
 export function drivetrain(v, throttle, brake, handbrake, slip, previousGear = 0) {
   const speed = Math.abs(v);
   let gear = previousGear;
@@ -26,9 +27,10 @@ export function drivetrain(v, throttle, brake, handbrake, slip, previousGear = 0
   while (gear > 0 && speed < shifts[gear - 1] - 1.5) gear--;
   const braking = brake || v * throttle < 0;
   const load = !braking && !handbrake && throttle !== 0;
-  const rpm = 810 + speed * ratios[gear] + (load ? 390 : 0);
+  const rpm = 810 + speed * ratios[gear] + (load ? converterSlip : 0);
   const rolling = clip((speed - 0.3) / 11);
   return {
+    speed,
     gear,
     rpm,
     load,
@@ -36,6 +38,44 @@ export function drivetrain(v, throttle, brake, handbrake, slip, previousGear = 0
     brake: braking ? rolling : 0,
     skid: rolling * (handbrake ? 1 : clip((Math.abs(slip) - 0.8) / 3)),
   };
+}
+
+// A held key is a demand for speed. Once acceleration stops, the automatic
+// settles into a taller ratio and needs only enough torque to sustain speed.
+export class EngineResponse {
+  update(motor, time) {
+    if (!motor) {
+      this.last = undefined;
+      return { rpm: 810, load: 0 };
+    }
+    const { speed, gear, load } = motor;
+    if (!this.last) {
+      this.steady = 0;
+      this.cruise = 0;
+      this.recover = time;
+    } else {
+      const dt = Math.max(0, time - this.last.time);
+      const steadySpeed = Math.abs(speed - this.last.speed) <= 0.6 * dt;
+      if (gear > this.last.gear) this.recover = time + 0.16;
+      const holding = load && speed > 5 && steadySpeed;
+      this.steady = holding ? this.steady + dt : 0;
+      // Keep the taller ratio on lift-off until the normal downshift.
+      const coasting = !load && gear === 2 && this.last.gear === gear;
+      const target = coasting ? this.cruise : this.steady > 0.22 ? 1 : 0;
+      this.cruise += (target - this.cruise) * (1 - Math.exp(-dt / (target ? 0.28 : 0.12)));
+    }
+    this.last = { time, speed, gear };
+    // Smooth, irregular corrections under the governor. Modulate intake
+    // and converter slip together, never the actual speed of the car.
+    const pressure =
+      0.24 + 0.065 * Math.sin(3.7 * time + Math.sin(1.8 * time)) + 0.035 * Math.sin(8.1 * time);
+    const torque = load ? (1 - (1 - pressure) * this.cruise) * clip(1 - (this.recover - time) / 0.16) : 0;
+    const drop = gear === 2 ? ratios[2] - ratios[3] : 0;
+    return {
+      rpm: motor.rpm - speed * drop * this.cruise - converterSlip * (Number(load) - torque),
+      load: torque,
+    };
+  }
 }
 
 // A single street bed follows local traffic rather than allocating a voice per car.
@@ -76,7 +116,7 @@ export function synth(ctx) {
     return { hz: osc.frequency, level };
   }
   const noise = ctx.createBufferSource();
-  noise.buffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+  noise.buffer = ctx.createBuffer(1, ctx.sampleRate * 9, ctx.sampleRate);
   const data = noise.buffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   noise.loop = true;
@@ -116,22 +156,48 @@ export function synth(ctx) {
     road = band(890, 0.65),
     tyres = band(2040, 2.7);
   noise.start();
-  // A pulse train at the firing frequency plus a brighter intake resonance.
-  // Share the noise buffer with the road, but track the intake with RPM.
+  // Four slightly unequal firings per 720-degree cycle. Keep their
+  // harmonics phase-locked and let the exhaust damp the high orders.
+  const response = new EngineResponse();
   const exhaust = ctx.createOscillator();
-  const harmonics = new Float32Array([0, 1, 0.68, 0.35, 0.18, 0.24, 0.13, 0.07, 0.03]);
-  exhaust.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(harmonics.length), harmonics));
-  exhaust.frequency.value = 27;
-  const rumble = voice(exhaust);
+  const partials = new Float32Array(41);
+  const strengths = [1, 0.89, 1.04, 0.92];
+  const real = new Float32Array(partials.length);
+  for (let n = 1; n < partials.length; n++) {
+    for (let cylinder = 0; cylinder < 4; cylinder++) {
+      const angle = (n * cylinder * Math.PI) / 2;
+      const energy = strengths[cylinder] / (1 + (n / 8) ** 2);
+      real[n] += energy * Math.cos(angle);
+      partials[n] += energy * Math.sin(angle);
+    }
+  }
+  exhaust.setPeriodicWave(ctx.createPeriodicWave(real, partials));
+  exhaust.frequency.value = 810 / 120;
+  // Small broadband timing variations avoid a perfectly repeating buzz.
+  const jitter = ctx.createBiquadFilter();
+  jitter.type = 'lowpass';
+  jitter.frequency.value = 27;
+  const spread = ctx.createGain();
+  spread.gain.value = 620;
+  noise.connect(jitter).connect(spread).connect(exhaust.detune);
+  const muffler = ctx.createBiquadFilter();
+  muffler.type = 'lowpass';
+  muffler.Q.value = 0.45;
+  exhaust.connect(muffler);
+  const rumble = voice(muffler);
   exhaust.start();
-  const engine = tone('triangle', 54);
+  const induction = ctx.createGain();
+  induction.gain.value = 1;
+  const pulses = ctx.createGain();
+  pulses.gain.value = 0.95;
+  exhaust.connect(pulses).connect(induction.gain);
+  noise.connect(induction);
   const intake = ctx.createBiquadFilter();
   intake.type = 'bandpass';
   intake.Q.value = 2;
-  noise.connect(intake);
+  induction.connect(intake);
   const air = voice(intake);
-  let previousGear,
-    recover = 0;
+  const wind = band(440, 0.45);
   const brakes = tone('sine', 1650),
     squeal = tone('sine', 900);
   const horns = [tone('triangle', 405), tone('triangle', 510)];
@@ -162,19 +228,16 @@ export function synth(ctx) {
     mix(motor, traffic) {
       // Four cylinders, two firings per crank revolution.
       const t = ctx.currentTime;
-      if (motor && previousGear !== undefined && motor.gear > previousGear) recover = t + 0.14;
-      previousGear = motor?.gear;
-      const load = motor?.load ? clip(1 - (recover - t) / 0.14) : 0;
-      const rpm = motor?.rpm ?? 810;
+      const { load, rpm } = response.update(motor, t);
       const rev = clip((rpm - 810) / 4300);
       const idle = (1 - clip(rev * 6)) * (14 * Math.sin(8 * t) + 9 * Math.sin(17 * t));
       const hz = (rpm + idle) / 30;
-      ramp(exhaust.frequency, hz, 0.075);
-      ramp(engine.hz, hz * 2, 0.075);
-      ramp(rumble, motor ? 0.085 + 0.04 * rev + 0.085 * load : 0, 0.032);
-      ramp(engine.level, motor ? 0.024 + 0.038 * load + 0.014 * rev : 0);
-      ramp(intake.frequency, 190 + hz * 4.5);
-      ramp(air, motor ? 0.025 + rev * 0.08 + load * 0.16 : 0, 0.04);
+      ramp(exhaust.frequency, hz / 4, 0.068);
+      ramp(muffler.frequency, 180 + hz * 1.4 + load * 380, 0.07);
+      ramp(rumble, motor ? 0.085 + 0.03 * rev + 0.155 * load : 0, 0.045);
+      ramp(intake.frequency, 175 + hz * 3.7 + load * 130);
+      ramp(air, motor ? 0.05 + rev * 0.085 + load * 0.24 : 0, 0.055);
+      ramp(wind, 0.19 * clip(((motor?.speed ?? 0) / 27) ** 2), 0.24);
       const skid = motor?.skid ?? 0;
       ramp(brakes.level, (motor?.brake ?? 0) * 0.013);
       ramp(squeal.hz, 840 + 260 * skid);

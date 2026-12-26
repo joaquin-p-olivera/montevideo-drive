@@ -76,10 +76,18 @@ test('taxi GLB uses the four sedan pivots, shared atlas and independent stop lam
   const left = scene.getMeshByName('Left indicator'),
     right = scene.getMeshByName('Right indicator');
   assert.ok(left.isEnabled() && !right.isEnabled());
+  hero.lighting({ lights: 'apagada', flashing: 2, filament: 0.4, braking: true });
+  assert.equal(left.material.alpha, 0.4);
+  assert.equal(right.material.emissiveTexture, left.material.emissiveTexture);
+  assert.ok(left.material.diffuseTexture.hasAlpha);
+  assert.ok(part('Tail').material.emissiveColor.r > 1);
   hero.lighting({ lights: 'alta', flashing: 2 });
   assert.ok(right.isEnabled() && left.isEnabled());
   assert.ok(part('Lights').material.emissiveColor.r > 2);
   for (const lens of [left, right]) {
+    const uv = lens.getVerticesData('uv');
+    assert.equal(uv.length, lens.getTotalVertices() * 2);
+    assert.ok(uv.every(Number.isFinite));
     const box = lens.getBoundingInfo().boundingBox;
     assert.ok(box.minimum.x < -1.5 && box.maximum.x > 1.5);
   }
