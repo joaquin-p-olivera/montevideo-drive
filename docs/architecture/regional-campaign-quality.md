@@ -33,7 +33,9 @@ existing measurement and geometry checks. Unconfirmed colors stay estimates.
 
 New build observations travel with the campaign checkpoint. Extra quality
 observations belong to the integration artifact. Repeating the standalone
-job against the same input starts from the same original evidence.
+job uses the latest retained successful evidence for this certificate.
+See [territorial recovery](regional-recovery.md) for a targeted pass over
+the added sectors or an offline audit of the original checkpoint.
 The job does not replace the certified seed or publish photographs.
 
 ## Legacy navigation
