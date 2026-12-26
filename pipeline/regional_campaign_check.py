@@ -44,7 +44,7 @@ def check_facades(tiles, index, added):
     return sorted(sid for sid, count in expected.items() if not count)
 
 
-def inspect(bundle, certificate, out):
+def inspect(bundle, certificate, out, *, rivera=False):
     out.mkdir(parents=True)
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         seed, plan, receipt = restore(bundle, Path(tmp)/"world", certificate)
@@ -71,6 +71,9 @@ def inspect(bundle, certificate, out):
                       facades=preview["stats"], navigation=ge["stats"], repairs=plan.get("repairs", []),
                       routePeakBytes=max(p["browserRoute"]["residentAndReservedBytes"]["maximum"] for p in proofs),
                       batches=[p["totalTiles"] for p in proofs], fronts=index["totals"])
+        if rivera:
+            import regional_rivera
+            regional_rivera.export(seed.world, world, index, certificate, out/"rivera")
         atomic(out/"summary.json", report)
         atomic(out/"certificate.json", receipt)
         logging.info("Verified %d connected sectors for %s", report["sectors"], seed.revision)
@@ -82,5 +85,6 @@ if __name__ == "__main__":
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--certificate", required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--rivera", action="store_true", help="Export the Rivera sector review pack")
     args = parser.parse_args()
-    inspect(args.checkpoint, args.certificate, args.out)
+    inspect(args.checkpoint, args.certificate, args.out, rivera=args.rivera)

@@ -98,4 +98,22 @@ class SeamTest(unittest.TestCase):
         evidence["right"]=fc([])
         self.assertFalse(reconcile(tiles,{a:"left",b:"right"},urban,props,evidence)["passed"])
 
+        # The receiver starts at 580256 with a 60 m halo. Its detector
+        # rejects a 1.41 m clearance but keeps a footprint at exactly 1.50 m.
+        for x, accepted in [(580197.41, True), (580197.50, False), (580197.51, False)]:
+            crossing = feature(box(x, 6137800, 580263, 6137810), "edge")
+            urban[a]["ownedBuildings"] = [dict(crossing["properties"], status="mesh")]
+            evidence["left"] = fc([crossing])
+            result = reconcile(tiles, {a: "left", b: "right"}, urban, props, evidence)
+            self.assertEqual(result["passed"], accepted, result)
+            if accepted:
+                repair, = result["referenceRepairs"]
+                self.assertAlmostEqual(repair["clearanceM"], 1.41)
+                self.assertEqual(tiles[1]["buildingDependencies"], [{"tile": a, "ids": [crossing["id"]]}])
+                # A present polygon with a missing reference is still an error.
+                evidence["right"] = fc([crossing])
+                self.assertFalse(reconcile(tiles, {a: "left", b: "right"}, urban, props, evidence)["passed"])
+                evidence["right"] = fc([])
+
+
 if __name__=="__main__": unittest.main()

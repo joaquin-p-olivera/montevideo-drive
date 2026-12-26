@@ -37,6 +37,21 @@ def evidence(folder, certificate, baseline):
     return prior
 
 
+def verify_replay(index, expected, checkpoint_recipe):
+    """Accept a recipe change only when all rebuilt content matches the sealed history."""
+    payload = {k: v for k, v in index.items() if k != "revision"}
+    require(digest(encoded(payload)) == index["revision"], "Invalid rebuilt front index")
+    if index["revision"] == expected:
+        return
+    # The geometry fingerprint includes the full PBR module, including unrelated
+    # render helpers. Replay with today's code and compare every sector digest,
+    # count, observation and job under the certified checkpoint's original label.
+    previous = dict(payload, recipe=checkpoint_recipe)
+    require(digest(encoded(previous)) == expected, "History index drift")
+    logging.info("Verified identical front content across recipes %s -> %s",
+                 checkpoint_recipe, index["recipe"])
+
+
 def resume(seed, folder, certificate, work):
     if folder is None:
         return seed
@@ -45,7 +60,7 @@ def resume(seed, folder, certificate, work):
     regional_mapillary.previous(prior, seed.revision, regional_facades.owned(world, seed.world))
     index, _ = regional_fronts.build(seed.world, seed.revision, work/"front-cache", work/"continued", prior,
                                      generation=Generation(work/"continued-cache", seed.reuse))
-    require(index["revision"] == read(folder/"integration.json")["indexRevision"], "History index drift")
+    verify_replay(index, read(folder/"integration.json")["indexRevision"], read(seed.index)["recipe"])
     logging.info("Continuing from %s with %d measured fronts", prior["revision"], index["totals"]["measuredTints"])
     return replace(seed, observations=folder/"observations.json", index=work/"continued/index.json")
 

@@ -6,13 +6,28 @@ import numpy as np
 
 from regional_area import write_glb
 from regional_campaign import atomic, seal
-from regional_campaign_history import evidence
+from regional_campaign_history import evidence, verify_replay
 from regional_campaign_terrain import interpolate, recover
 from regional_seams import primitives
 from regional_world import digest
 
 
 class History(unittest.TestCase):
+    def test_recipe_migration_requires_exact_replay_and_keeps_new_revision(self):
+        original = dict(recipe="old", tiles=[dict(id="A", sha256="a")], observationRevision="photo")
+        expected = seal(original)["revision"]
+        current = seal(dict(original, recipe="new"))
+        verify_replay(current, current["revision"], "other")
+        verify_replay(current, expected, "old")
+        self.assertEqual(current, seal(dict(original, recipe="new")))
+        for change in (dict(tiles=[dict(id="A", sha256="b")]), dict(observationRevision="other")):
+            with self.assertRaisesRegex(ValueError, "History index drift"):
+                verify_replay(seal(dict(original, recipe="new", **change)), expected, "old")
+        with self.assertRaisesRegex(ValueError, "History index drift"):
+            verify_replay(current, expected, "unrelated")
+        with self.assertRaisesRegex(ValueError, "Invalid rebuilt"):
+            verify_replay(dict(current, revision=expected), expected, "old")
+
     def test_resume_checks_checkpoint_and_preserves_measurements_and_attempts(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

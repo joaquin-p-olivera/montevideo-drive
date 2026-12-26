@@ -5,7 +5,7 @@ on:
       operation:
         type: choice
         description: Plan, build, verify or prepare a checkpoint for integration
-        options: [campaign-plan, campaign, verify-checkpoint, quality]
+        options: [campaign-plan, campaign, verify-checkpoint, verify-rivera, quality]
         default: campaign-plan
       area:
         description: Campaign neighborhood name or four half-open grid bounds
@@ -43,6 +43,7 @@ on:
     paths:
       - .github/workflows/regional-territorial-campaign.yml
       - pipeline/regional_expansion_campaign.py
+      - pipeline/regional_rivera.py
       - pipeline/regional_campaign_*.py
       - pipeline/regional_revisit_views.py
       - pipeline/territory_tests/**
@@ -65,7 +66,7 @@ jobs:
       - run: python -m pip install numpy scipy geopandas rasterio pillow shapely==2.2.0
       - run: python -m unittest discover -s pipeline/territory_tests -v
   restore:
-    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'verify-checkpoint'
+    if: github.event_name == 'workflow_dispatch' && contains(fromJSON('["verify-checkpoint","verify-rivera"]'), inputs.operation)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -82,11 +83,18 @@ jobs:
           name: territorial-checkpoint
           path: data/previous
       - run: python -m pip install numpy scipy geopandas rasterio pillow shapely==2.2.0
+      - uses: actions/setup-node@v4
+        if: inputs.operation == 'verify-rivera'
+        with:
+          node-version: '22'
       - name: Check the restored world and summarize campaign evidence
         env:
           CERTIFICATE: ${{ inputs.certificate }}
+          MODE: ${{ inputs.operation }}
         run: |
-          python pipeline/regional_campaign_check.py --checkpoint data/previous --certificate "$CERTIFICATE" --out data/verified
+          extra=()
+          if [[ "$MODE" == verify-rivera ]]; then extra+=(--rivera); fi
+          python pipeline/regional_campaign_check.py --checkpoint data/previous --certificate "$CERTIFICATE" --out data/verified "${extra[@]}"
           jq -r '"## Restored \(.sectors) connected sectors", "Added \(.added.buildings) buildings and \(.added.props) props.", "Analyzed \(.photos.analyzed) photos across \(.surveyedSectors) sectors.", "Recorded route peak of \(.routePeakBytes) bytes."' data/verified/summary.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
