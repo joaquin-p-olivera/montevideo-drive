@@ -11,7 +11,7 @@ from PIL import Image, ImageChops, ImageStat
 from rivera_peak import TICKS, VIEWS
 
 
-def check(root, name, tick, hour, weather, size, pose=None, candidate='after'):
+def check(root, name, tick, hour, weather, size, pose=None, candidate='after', *, fitted_trees=0):
     states = []
     digest = {}
     for revision in ('before', candidate):
@@ -41,6 +41,11 @@ def check(root, name, tick, hour, weather, size, pose=None, candidate='after'):
                 'moving', 'visibleParked', 'visiblePeople', 'activeTiles', 'prePassSamples']:
         if pose is not None and key == "chase":
             continue
+        if key == 'riveraModels' and fitted_trees:
+            old, new = a[key].copy(), b[key].copy()
+            replaced = old.pop('activeTrees') - new.pop('activeTrees')
+            if old == new and 0 <= replaced <= fitted_trees:
+                continue
         if a[key] != b[key]:
             raise ValueError(f'{name}: mismatch in {key}')
     expected = dict(temporal=True, softSun=True, aoSamples=24, asphaltSize=4096, probes=True)

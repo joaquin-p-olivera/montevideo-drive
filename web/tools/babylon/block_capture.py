@@ -19,6 +19,13 @@ def crossing(t):
     return [x, y, tx, ty, lift]
 
 
+def elevations(page, resize, snap, set_hour):
+    resize(1920)
+    snap('brick', 0, 1920, [*solano(104, -71), *solano(126, -80), 10.6])
+    snap('exit', 305, 1920)
+    snap('access', 460, 1920)
+
+
 def route(page, resize, snap, set_hour):
     resize(1280)
     for i in range(40):
@@ -48,11 +55,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
     parser.add_argument('version', choices=('before', 'after'))
+    parser.add_argument('--elevations', action='store_true')
     args = parser.parse_args()
     capture(
         args.output / args.version,
         'coffee',
         'block',
-        route,
+        elevations if args.elevations else route,
         '&block=' + ('0' if args.version == 'before' else '1'),
     )
