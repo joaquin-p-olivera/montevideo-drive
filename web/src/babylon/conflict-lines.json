@@ -1,0 +1,11 @@
+[
+  [0.8, 2.6, "first", "¿Tenés una moneda?", "all"],
+  [2.8, 4.9, "second", "No tengo, disculpá.", "all"],
+  [7.4, 9.4, "first", "¡Pará, escuchame!", "follow"],
+  [9.6, 11.2, "first", "¿Ni una moneda?", "follow"],
+  [11.3, 13.1, "second", "Ya te dije que no.", "follow"],
+  [13.2, 14.8, "second", "¡Dejame pasar!", "fight"],
+  [13.2, 15.3, "first", "Está bien, disculpá.", "argue"],
+  [17.4, 19, "helper", "¡Bo, cortala!", "fight"],
+  [19.1, 20.7, "helper", "Ya está. Andá tranquilo.", "fight"]
+]

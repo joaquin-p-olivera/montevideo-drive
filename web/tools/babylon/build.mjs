@@ -1,3 +1,4 @@
+import { publishCast } from './diversity-assets.mjs';
 import { copyFile, mkdir } from 'node:fs/promises';
 import { build } from 'esbuild';
 await build({
@@ -22,6 +23,7 @@ await build({
 // The stable game and v3 continue using the original export.
 const { publish } = await import('./sectors.mjs');
 await publish();
+await publishCast('public/babylon/diversity');
 
 // Publish the approved, versioned TA kit without the offline viewer or generators.
 const shop = 'public/models/buceo/solano';
