@@ -112,7 +112,9 @@ def repair(item, source, geometry, occupancy):
         if not 0 < shift <= limit or grid.tile_at(point.x, point.y) != tile:
             continue
         if (clear_sidewalk(geometry, item, point) and not occupancy.conflict(item, point)
-                and unobstructed(source, point, buildings, road)):
+                # The search window may clip or split a barrier at its edge.
+                # Test the final path against the same geometry used by certification.
+                and unobstructed(source, point, geometry.buildings, geometry.road)):
             options.append((shift, point))
     if not options:
         return None, "no-safe-local-placement"

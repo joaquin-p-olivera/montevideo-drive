@@ -113,7 +113,7 @@ def compose(inputs, out, audit_path=None):
                 report = json.loads(transfer(root, entry, "metadata", "json"))
                 require({s["id"] for s in report["sectors"]} == set(local), "Mismatched source report sectors")
                 if key == "area":
-                    require(report["seams"] and all(s["passed"] for s in report["seams"]), "Unvalidated area")
+                    require((len(local)==1 or report["seams"]) and all(s["passed"] for s in report["seams"]), "Unvalidated area")
                 else:
                     require(report["passed"] is True, f"Unvalidated {key}")
                 reports[f"{name}/{key}"] = entry
@@ -143,11 +143,15 @@ def compose(inputs, out, audit_path=None):
                     other=all_ids.get(f"x{ix+dx}_y{iy+dy}")
                     adjacent |= other is not None and other!=name
         seam_entry = None
+        singles = {r["tileIds"][0] for r in regions if len(r["tileIds"]) == 1}
+        require(adjacent or not singles, "Isolated singleton")
         if adjacent:
             require(set(evidence)=={name for name,_ in inputs},
                     "Adjacent independent batches require full footprint evidence")
             from regional_seams import audit_geometry,reconcile
             edges,corners=audit_geometry(staged,tiles,all_ids)
+            checked = {sid for e in edges if e["surface"] == "terrain" and e["passed"] for sid in e["tiles"]}
+            require(singles <= checked, "Missing singleton boundary audit")
             ownership=reconcile(tiles,all_ids,urban,prop_meta,evidence)
             result={"schemaVersion":1,"kind":"cross-batch-validation","edges":edges,
                     "corners":corners,"ownership":ownership,

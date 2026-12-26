@@ -80,6 +80,21 @@ def fetch(certificate, folder):
                 and run["path"] == ".github/workflows/regional-territorial-campaign.yml"):
             artifact = item["id"]
             break
+    # An older restored survey must never supersede a newer successful quality pass.
+    # Only accept restored evidence from the explicitly selected checkpoint run.
+    source = os.environ.get("CHECKPOINT_RUN", "")
+    if artifact is None and source.isdigit():
+        name = "restored-evidence-" + certificate
+        backup = json.loads(subprocess.check_output(api+[actions+"runs/"+source+"/artifacts?name="+name]))
+        for item in backup["artifacts"]:
+            if item["name"] != name or item["expired"]:
+                continue
+            run = json.loads(subprocess.check_output(api+[actions+"runs/"+source]))
+            require(run["event"] == "workflow_dispatch" and run["conclusion"] == "success"
+                    and run["path"] == ".github/workflows/regional-territorial-campaign.yml",
+                    "Unverified restore run")
+            artifact = item["id"]
+            break
     legacy = artifact is None
     if legacy:
         require(not records["total_count"], "No successful retained history for this checkpoint")

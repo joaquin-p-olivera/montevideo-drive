@@ -268,6 +268,16 @@ class SpatialRepairs(unittest.TestCase):
         buildings = self.building if buildings is None else buildings
         return rp.allocate(items, self.areas, road, walk, buildings, self.empty)
 
+    def test_rejects_a_move_across_a_barrier_before_certification(self):
+        lamp = candidate("lamp", X+9.8, Y+10, "post")
+        target = Point(X+11.5, Y+10)
+        road = box(X+10.4, Y+9, X+10.8, Y+11)
+        with patch.object(rp.spatial, "repair", return_value=(target, None)):
+            instances, rejected, _ = self.batch([lamp], road=road)
+        self.assertFalse(instances["x0_y0"])
+        self.assertEqual(rejected[0]["reason"], "unsafe-spatial-correction")
+        self.assertEqual(rejected[0]["sourcePosition"], lamp["sourcePosition"])
+
     def test_container_inside_building_keeps_evidence_and_fits_narrow_walk(self):
         # Similar to the 0.85 m intrusion and 1.97 m sidewalk in x-21_y-7.
         walk = box(X+10.115, Y, X+12.085, Y+30)

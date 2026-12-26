@@ -97,7 +97,7 @@ def choose(rows, baseline, count, *, max_block=8, preferred=None):
     return result
 
 
-def generate(world, surveys, catalog, count, runners, epoch, *, rectangles=None):
+def generate(world, surveys, catalog, count, runners, epoch, *, rectangles=None, boundary=None):
     cells = {t["id"]: tuple(t["index"]) for t in world["tiles"]}
     baseline = set(cells.values())
     require(len(baseline) == len(cells) == len(world["tiles"])
@@ -117,6 +117,8 @@ def generate(world, surveys, catalog, count, runners, epoch, *, rectangles=None)
             "maxBatchSide": 4, "freshBatches": fresh, "requireFrozenSeed": True,
             "frozenSeed": {"combinedRevision": world["revision"],
                            "regions": {r["id"]: r["revision"] for r in world["regions"]}}}
+    if boundary is not None:
+        item["boundaryRecords"] = boundary
     spec = {"schemaVersion": 1, "gridCrs": grid.GRID["crs"], "targets": {target: item}}
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "target.json"
