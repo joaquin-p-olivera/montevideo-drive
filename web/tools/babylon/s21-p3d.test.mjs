@@ -34,7 +34,12 @@ test('motion normalizes travel, brakes, wraps turns and resets when reassigned',
   assert.ok(sample.anticipation > 0 && sample.anticipation < 0.1);
   animate(0.5, true, false, person);
   assert.equal(sample.blend, 0);
-  animate(0.5, false, true, person);
+  person.travel = 0.5;
+  person.reverseTravel = 0.2;
+  animate(0.65, false, false, person);
+  assert.ok(Math.abs(sample.travel - 0.1) < 1e-6);
+  assert.ok(sample.speed > 0);
+  animate(0.7, false, true, person);
   assert.equal(sample.anticipation, 0);
   assert.equal(sample.blend, 1);
 });
@@ -86,6 +91,27 @@ test('two real P3D slots share materials, change LOD and hand back on exit', asy
     assert.ok(Math.abs(actor.mesh.position.y) < 1e-5);
     assert.equal(actor.mesh.rotation.y, Math.PI / 2);
     assert.ok(Number.isFinite(actor.assets.meshes[0].position.y));
+  }
+  people.reactions = new Map();
+  for (const [i, actor] of [commuter, resident].entries()) {
+    const person = people.people[i];
+    const joint = (name) => actor.assets.transformNodes.find((n) => n.name === 'Bip01 ' + name);
+    const head = joint('Head').rotationQuaternion,
+      pelvis = joint('Pelvis').rotationQuaternion;
+    const rest = head.clone(),
+      walk = pelvis.clone();
+    people.reactions.set(person, { turn: 0.6, startle: 1, lean: 0.1, stopped: false });
+    select(candidates, people, 0, 2, new Set());
+    assert.ok(!head.equalsWithEpsilon(rest, 1e-5));
+    people.reactions.clear();
+    person.run = 1;
+    select(candidates, people, 0, 2, new Set());
+    assert.ok(!pelvis.equalsWithEpsilon(walk, 1e-5));
+    assert.ok(Number.isFinite(actor.assets.meshes[0].position.y));
+    person.run = 0;
+    select(candidates, people, 0, 2, new Set());
+    assert.ok(head.equalsWithEpsilon(rest, 1e-5));
+    assert.ok(pelvis.equalsWithEpsilon(walk, 1e-5));
   }
   select([...candidates].reverse(), people, 0.1, 2, new Set());
   assert.equal(commuter.mesh.position.x, 0);

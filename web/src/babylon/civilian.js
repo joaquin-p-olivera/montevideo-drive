@@ -2,6 +2,9 @@
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import { LoadAssetContainerAsync, Mesh, Quaternion, Vector3 } from '@babylonjs/core';
 
+import { gaitDistance } from '../walk-cycle.mjs';
+import running from './running.json' with { type: 'json' };
+
 export const strideMetres = 1.21404;
 const cycle = (n) => n - Math.floor(n);
 
@@ -53,6 +56,56 @@ function mixer(groups, resident) {
   };
 }
 
+// Both civilian and P3D rigs restore their locomotion pose before this overlay.
+export function movementOverlay(assets) {
+  // Only add to channels that the locomotion mixer restores on every sample.
+  const joints = new Map(
+    assets.animationGroups.flatMap((g) =>
+      g.targetedAnimations
+        .filter((t) => t.animation.targetProperty === 'rotationQuaternion')
+        .map((t) => [t.target.name, t.target])
+    )
+  );
+  const twist = (name, axis, amount) => {
+    const q = joints.get('Bip01 ' + name)?.rotationQuaternion;
+    if (q && amount) q.multiplyInPlace(Quaternion.RotationAxis(axis, amount));
+  };
+  const sprint = Object.entries(running.tracks).filter(([name]) => joints.has(name));
+  const rotation = new Quaternion(),
+    position = new Vector3();
+  function run(walker, scale) {
+    const phase = cycle(walker.travel / (scale * running.stride));
+    for (const [name, keys] of sprint) {
+      const node = joints.get(name),
+        f = phase * (keys.length - 1),
+        i = Math.floor(f);
+      const a = keys[i],
+        b = keys[i + 1],
+        q = node.rotationQuaternion;
+      Quaternion.SlerpToRef(Quaternion.FromArray(a), Quaternion.FromArray(b), f - i, rotation);
+      Quaternion.SlerpToRef(q, rotation, walker.run, q);
+      if (name === 'Bip01 Pelvis') {
+        Vector3.LerpToRef(Vector3.FromArray(a, 4), Vector3.FromArray(b, 4), f - i, position);
+        Vector3.LerpToRef(node.position, position, walker.run, node.position);
+      }
+    }
+  }
+  return (walker, reaction, scale) => {
+    if (walker?.run) run(walker, scale);
+    if (!reaction) return;
+    const { turn, lean, startle } = reaction;
+    twist('Spine2', Vector3.Right(), 0.25 * turn);
+    twist('Neck', Vector3.Right(), 0.28 * turn);
+    twist('Head', Vector3.Right(), 0.47 * turn);
+    twist('Spine1', Vector3.Forward(), lean - 0.16 * startle);
+    twist('Head', Vector3.Forward(), 0.21 * startle);
+    for (const side of ['L', 'R']) {
+      twist(side + ' Clavicle', Vector3.Forward(), 0.15 * startle);
+      twist(side + ' Forearm', Vector3.Forward(), -0.32 * startle);
+    }
+  };
+}
+
 export async function loadCivilian(scene, key = 'commuter', source) {
   const resident = key === 'resident';
   const url = source ?? './models/buceo/rocketbox/' + (resident ? 'resident.glb' : 'civilian.glb');
@@ -77,7 +130,14 @@ export async function loadCivilian(scene, key = 'commuter', source) {
   // The source faces +Z. The street simulation faces +X at heading zero.
   const root = assets.rootNodes[0];
   root.rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), Math.PI / 2);
-  const animate = locomotion(anchor, pose, resident ? 1.45652 : strideMetres, resident ? 134 : 139);
+  const walk = locomotion(anchor, pose, resident ? 1.45652 : strideMetres, resident ? 134 : 139);
+  const overlay = movementOverlay(assets);
+  let previousWalker;
+  function animate(time, idle, changed, walker, reaction) {
+    walk(time, idle, changed || (walker && walker !== previousWalker), walker && gaitDistance(walker));
+    overlay(walker, reaction, anchor.scaling.y);
+    previousWalker = walker;
+  }
   function stats() {
     return {
       visible: anchor.isEnabled(),
@@ -106,7 +166,7 @@ export function locomotion(mesh, pose, stride = strideMetres, frames = 139) {
     phase,
     standing,
     wait;
-  return (time, idle, changed) => {
+  return (time, idle, changed, travel) => {
     const dt = time - previous;
     const distance = Math.hypot(mesh.position.x - x, mesh.position.z - z) / mesh.scaling.y;
     if (previous === null || changed || dt < 0 || dt > 0.5 || distance > 1.5) {
@@ -118,6 +178,9 @@ export function locomotion(mesh, pose, stride = strideMetres, frames = 139) {
       wait = cycle(wait + (dt * 30) / frames);
       standing += Math.max(-dt * 6, Math.min(dt * 6, Number(idle) - standing));
     }
+    // The inspection camera can reassign this slot every frame. The odometer
+    // belongs to the walker and survives both culling and camera swaps.
+    if (Number.isFinite(travel)) phase = cycle(travel / (mesh.scaling.y * stride));
     pose('walk', phase, 'wait', wait, standing);
     previous = time;
     x = mesh.position.x;

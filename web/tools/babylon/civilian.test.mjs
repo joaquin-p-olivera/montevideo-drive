@@ -144,3 +144,35 @@ test('Two complete rigs share the live pool, move their eyes and leave no duplic
     assert.ok(actor.assets.meshes.every((m) => !m.isEnabled()));
   }
 });
+
+test('A walker returning to a near slot every frame still alternates both legs', async (t) => {
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  const commuter = await loadCivilian(scene, 'commuter', new Uint8Array(file));
+  const walker = { travel: 0, scale: 1.07 };
+  const leg = (side) =>
+    commuter.rig.bones.find((b) => b.name === 'Bip01 ' + side + ' Thigh').getTransformNode();
+  const left = leg('L'),
+    right = leg('R');
+  commuter.mesh.scaling.setAll(walker.scale);
+  const samples = [];
+  for (let i = 0; i <= 20; i++) {
+    walker.travel = (i * walker.scale * strideMetres) / 20;
+    // Simulate the driver and inspection views alternating at every render.
+    commuter.animate(i / 20, false, true, { travel: 0 });
+    commuter.animate(i / 20, false, true, walker);
+    samples.push([left, right].map((n) => n.rotationQuaternion.clone()));
+  }
+  for (const side of [0, 1]) {
+    const angles = samples.map(([a, b]) =>
+      [a, b][side].asArray().reduce((sum, v, j) => sum + v * samples[0][side].asArray()[j], 0)
+    );
+    assert.ok(Math.min(...angles.map(Math.abs)) < 0.99);
+    assert.ok(Math.abs(angles.at(-1)) > 0.9999);
+  }
+  const fixed = left.rotationQuaternion.clone();
+  commuter.animate(1, false, true, walker);
+  assert.ok(left.rotationQuaternion.equalsWithEpsilon(fixed));
+});

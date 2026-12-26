@@ -1,15 +1,22 @@
 import { Mesh, Vector3 } from '@babylonjs/core';
-import { commuterCamera } from './civilian.js';
+import { gaitDistance } from '../walk-cycle.mjs';
+import { commuterCamera, movementOverlay } from './civilian.js';
 import { shared, load } from '../../../art/characters/crowd/loader.mjs';
 import { actor } from '../../../art/characters/v3/movement.mjs';
 
 // The simulation owns the route. Feed V3 native metres and relative turn,
 // without replaying the art viewer's prerecorded promenade.
-export function p3dMotion(body, mesh, ratio, update, scene) {
-  let previous, travel, yaw, blend, speed, anticipation;
-  return (time, idle, changed, person) => {
+export function p3dMotion(body, mesh, ratio, update, scene, overlay) {
+  let previous, previousWalker, travel, yaw, blend, speed, anticipation;
+  return (time, idle, changed, person, reaction) => {
     const dt = time - previous;
-    const reset = changed || previous === undefined || dt < 0 || dt > 0.5 || person.travel < travel;
+    const reset =
+      changed ||
+      previousWalker !== person ||
+      previous === undefined ||
+      dt < 0 ||
+      dt > 0.5 ||
+      person.travel < travel;
     const scale = ratio * person.scale;
     if (reset) {
       blend = idle ? 0 : 1;
@@ -24,7 +31,7 @@ export function p3dMotion(body, mesh, ratio, update, scene) {
     }
     const state = {
       seconds: time,
-      travel: person.travel / scale,
+      travel: gaitDistance(person) / scale,
       phase: person.phase,
       speed,
       blend,
@@ -34,9 +41,11 @@ export function p3dMotion(body, mesh, ratio, update, scene) {
       yaw: 0,
     };
     body.pose(state);
+    overlay?.(person, reaction, scale);
     body.place(state, 0, 0);
     const camera = scene.activeCamera;
     if (camera) update(Vector3.Distance(camera.globalPosition, mesh.position));
+    previousWalker = person;
     previous = time;
     travel = person.travel;
     yaw = mesh.rotation.y;
@@ -81,7 +90,7 @@ export function crowdLoader(pages, params) {
         get p3d() {
           return textures.every((t) => t.isReady() && !t.loadingError) ? p3d : null;
         },
-        animate: p3dMotion(body, mesh, ratio, update, scene),
+        animate: p3dMotion(body, mesh, ratio, update, scene, movementOverlay(model)),
         stats: () => ({
           visible: mesh.isEnabled(),
           bones: rig.bones.length,
