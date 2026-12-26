@@ -8,6 +8,21 @@ En la versión de escritorio, abrí **Menú → Vehículo → Taxi · Citroën C
 
 ![Freno e intermitentes con las ópticas separadas](taxi-freno.jpg)
 
+## Cortas, largas y señaleros
+
+[Ver la prueba de 16 segundos](faros-1057.mp4). El taxi está detenido en el mismo lugar a las 15 h y a las 22 h. La cámara mira hacia adelante desde detrás del vehículo. El recuadro muestra una captura frontal del juego por cada modo de luz y horario.
+
+| Prueba | Día | Noche |
+| --- | --- | --- |
+| Apagadas | 0 s | 8 s |
+| Cortas | 1 s | 9 s |
+| Largas | 2,6 s | 10,6 s |
+| Vuelta a cortas | 4,2 s | 12,2 s |
+| Señalero izquierdo | 5,2 s | 13,2 s |
+| Señalero derecho | 6,6 s | 14,6 s |
+
+Los señaleros se prueban con las cortas encendidas. Se usaron los controles L, Q y E del simulador, sin activar las balizas. La prueba se capturó en WebGL 2 a 5 cuadros por segundo para los faros y 10 para los señaleros. El motor al ralentí y el relé se reprodujeron con la síntesis del juego a partir de la telemetría.
+
 ## Luz sobre la calle
 
 [Ver la prueba de balizas y freno con audio](luces-1057.mp4). Con el taxi detenido, la cámara muestra la parte trasera y el frente a las 15 h. A las 22 h se ve el freno junto con las balizas en seco y luego el destello sobre asfalto mojado.
