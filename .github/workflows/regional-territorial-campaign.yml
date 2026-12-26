@@ -5,7 +5,7 @@ on:
       operation:
         type: choice
         description: Plan, build, verify or prepare a checkpoint for integration
-        options: [campaign-plan, campaign, verify-checkpoint, verify-rivera, quality]
+        options: [campaign-plan, campaign, verify-checkpoint, verify-rivera, quality, recover]
         default: campaign-plan
       area:
         description: Campaign neighborhood name or four half-open grid bounds
@@ -44,6 +44,7 @@ on:
       - .github/workflows/regional-territorial-campaign.yml
       - pipeline/regional_expansion_campaign.py
       - pipeline/regional_rivera.py
+      - pipeline/regional_recovery*.py
       - pipeline/regional_campaign_*.py
       - pipeline/regional_revisit_views.py
       - pipeline/territory_tests/**
@@ -238,11 +239,11 @@ jobs:
     needs: campaign
     if: >-
       always() && !cancelled() && github.event_name == 'workflow_dispatch' &&
-      (inputs.operation == 'quality' || (needs.campaign.result == 'success' && needs.campaign.outputs.complete == 'true'))
+      ((inputs.operation == 'quality' || inputs.operation == 'recover') || (needs.campaign.result == 'success' && needs.campaign.outputs.complete == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     concurrency:
-      group: survey-${{ inputs.operation == 'quality' && inputs.certificate || needs.campaign.outputs.certificate }}
+      group: survey-${{ (inputs.operation == 'quality' || inputs.operation == 'recover') && inputs.certificate || needs.campaign.outputs.certificate }}
       cancel-in-progress: false
     env:
       OPENBLAS_NUM_THREADS: '1'
@@ -260,7 +261,7 @@ jobs:
         with:
           name: territorial-checkpoint
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.operation == 'quality' && inputs.checkpoint_run || github.run_id }}
+          run-id: ${{ (inputs.operation == 'quality' || inputs.operation == 'recover') && inputs.checkpoint_run || github.run_id }}
           path: data/checkpoint
       - name: Install geometry and facade checks
         run: |
@@ -269,21 +270,29 @@ jobs:
       - name: Recover the latest successful survey for this certificate
         env:
           GH_TOKEN: ${{ github.token }}
-          CERTIFICATE: ${{ inputs.operation == 'quality' && inputs.certificate || needs.campaign.outputs.certificate }}
+          CERTIFICATE: ${{ (inputs.operation == 'quality' || inputs.operation == 'recover') && inputs.certificate || needs.campaign.outputs.certificate }}
         run: python pipeline/regional_campaign_history.py "$CERTIFICATE" data/history
       - name: Refresh legacy layers and verify all integration assets
         env:
-          CERTIFICATE: ${{ inputs.operation == 'quality' && inputs.certificate || needs.campaign.outputs.certificate }}
+          CERTIFICATE: ${{ (inputs.operation == 'quality' || inputs.operation == 'recover') && inputs.certificate || needs.campaign.outputs.certificate }}
           MAPILLARY_ACCESS_TOKEN: ${{ inputs.quality_owners > 0 && inputs.photo_limit > 1 && secrets.MAPILLARY_ACCESS_TOKEN || '' }}
           NODE_PATH: ${{ github.workspace }}/data/check/node_modules
           OWNERS: ${{ inputs.quality_owners }}
+          RECOVER: ${{ inputs.operation == 'recover' }}
           LIMIT: ${{ inputs.photo_limit }}
         run: |
           extra=()
           if [[ -d data/history ]]; then extra=(--history data/history); fi
+          if [[ "$RECOVER" == true ]]; then extra+=(--recover-added); fi
           python pipeline/regional_campaign_quality.py "${extra[@]}" --checkpoint data/checkpoint --certificate "$CERTIFICATE" \
             --out data/integration --owners "$OWNERS" --photo-limit "$LIMIT"
           jq -r '"## Integration coverage", "Sectors: \(.tiles | length). Recovered sidewalk meshes: \(.recovered).", "Measured fronts: \(.fronts.measuredTints) / \(.fronts.fronts).", "Cross-package portals: \(.navigation.crossPackagePortals)."' data/integration/quality.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: inputs.operation == 'recover'
+        with:
+          name: regional-recovery
+          path: data/integration/recovery/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: regional-quality-report
@@ -299,7 +308,7 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: regional-evidence-${{ inputs.operation == 'quality' && inputs.certificate || needs.campaign.outputs.certificate }}
+          name: regional-evidence-${{ (inputs.operation == 'quality' || inputs.operation == 'recover') && inputs.certificate || needs.campaign.outputs.certificate }}
           path: |
             data/integration/integration.json
             data/integration/observations.json

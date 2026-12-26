@@ -140,7 +140,7 @@ def verify(out, expected):
                 and [t["id"] for t in layer["tiles"]] == manifest["sectors"], "Mixed integration coverage")
 
 
-def build(bundle, certificate, destination, limit, owners, token, history=None):
+def build(bundle, certificate, destination, limit, owners, token, history=None, *, recover_added=False):
     require(0 <= limit <= 100 and 0 <= owners <= 256, "Invalid survey limits")
     require(not destination.exists(), "Use a new destination")
     destination.parent.mkdir(exist_ok=True, parents=True)
@@ -153,7 +153,7 @@ def build(bundle, certificate, destination, limit, owners, token, history=None):
         coverage(world, added)
         ids = sorted(t["id"] for t in world["tiles"])
         observations, camera = survey_gaps(seed.world, world, seed.index.parent, read(seed.observations),
-                                           set(ids), limit, owners, token)
+                                           added if recover_added else set(ids), limit, owners, token)
         out = work/"delivery"
         atomic(out/"observations.json", observations)
         generation = Generation(work/"cache", seed.reuse)
@@ -173,6 +173,11 @@ def build(bundle, certificate, destination, limit, owners, token, history=None):
         old = {e["id"]: e for e in read(seed.index)["tiles"]}
         require(all(e["fronts"] == old[e["id"]]["fronts"] and e["measuredTints"] >= old[e["id"]]["measuredTints"]
                     for e in index["tiles"]), "Front coverage regression")
+        if recover_added:
+            from regional_recovery_photos import changes, inventory as photo_inventory
+            before = photo_inventory(seed.index.parent, added)
+            after = photo_inventory(work/"index", added)
+            atomic(out/"recovery/photos.json", changes(before, after, camera))
         # This is a standalone export. Avoid a second complete mesh cache for the same files.
         preview = details(seed.world, seed.revision, work/"index", work, ids, None)
         subprocess.run(["node", str(ROOT/"pipeline/pbr_tests/validate.cjs"), work/"preview"], check=True)
@@ -195,7 +200,8 @@ if __name__ == "__main__":
     parser.add_argument("--certificate", required=True)
     parser.add_argument("--photo-limit", type=int, default=0)
     parser.add_argument("--owners", type=int, default=0)
+    parser.add_argument("--recover-added", action="store_true")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     build(args.checkpoint, args.certificate, args.out.resolve(), args.photo_limit, args.owners,
-          os.environ.pop("MAPILLARY_ACCESS_TOKEN", None), args.history)
+          os.environ.pop("MAPILLARY_ACCESS_TOKEN", None), args.history, recover_added=args.recover_added)
