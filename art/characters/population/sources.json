@@ -1,0 +1,84 @@
+{
+  "f01": {
+    "fbx": "Female_Adult_01.fbx",
+    "prefix": "f001",
+    "files": {
+      "Female_Adult_01.fbx": "59e6c03fa86691cda806ef5d5b040e462c0fb9c1",
+      "f001_body_color.tga": "25852db0db1f44a0de0643ce1e09c88aef587e6f",
+      "f001_body_normal.tga": "345ba24adc6d429a1e0967c0010588b88892be46",
+      "f001_body_specular.tga": "4cb0a66433aac02a3899c2ceeceb4e11880e6395",
+      "f001_head_color.tga": "0cdc62ab47da3dca01aff0bb179159865a559c63",
+      "f001_head_normal.tga": "6de1fb458c746154713e8c34039add24f4ba9f6d",
+      "f001_head_specular.tga": "47a70e2ff5ed71ff3152019bc46845ef7ff3fbf8",
+      "f001_opacity_color.tga": "de21a9e69c88e539da6a5050eaceadd026e99b62"
+    }
+  },
+  "f08": {
+    "fbx": "Female_Adult_08.fbx",
+    "prefix": "f008",
+    "files": {
+      "Female_Adult_08.fbx": "06bd911984cc8e1b3db7ea71b01416875427c51b",
+      "f008_body_color.tga": "3be6c34c2e052b0da560bfc93e90ca6902c87530",
+      "f008_body_normal.tga": "e0321620159d5bc71e89fbf48553671e4a15a874",
+      "f008_body_specular.tga": "9bb15b59d36a3e3cb932f9aa9785a401e9c06bbe",
+      "f008_head_color.tga": "3b23b78796a1ae82557128b85e6c6387b5c521a6",
+      "f008_head_normal.tga": "5e7cd7482e572bf8d5015af5db4baa5f55a1fbce",
+      "f008_head_specular.tga": "96abf7c510c6625d2bc9d6335cf1794cc85ffcdb",
+      "f008_opacity_color.tga": "bb23136e3a44738487b774cdf798a0d5593a2143"
+    }
+  },
+  "f15": {
+    "fbx": "Female_Adult_15.fbx",
+    "prefix": "f018",
+    "files": {
+      "Female_Adult_15.fbx": "4ba89224f99fb8b9139f6c6ed31927238bd1f565",
+      "f018_body_color.tga": "4636f4dbe6da255187038d7765d8786abdcda393",
+      "f018_body_normal.tga": "3619d3a63c2effbc69c1c4e17901003ac091c219",
+      "f018_body_specular.tga": "3f967477865ecbee50f38d80d8bf59d7135940d6",
+      "f018_head_color.tga": "5e35ad71ccf6cac670a3c55a8aecfee4e4c7038c",
+      "f018_head_normal.tga": "b7c016147cf2efd5496688d0bc7632131fb38aff",
+      "f018_head_specular.tga": "35ee362c09d8b37ba82dc0fe6495fea9094f326a",
+      "f018_opacity_color.tga": "8fcbb41c3d537049e0ed1b6e07d0c94bb6a8e3fb"
+    }
+  },
+  "m04": {
+    "fbx": "Male_Adult_04.fbx",
+    "prefix": "m006",
+    "files": {
+      "Male_Adult_04.fbx": "b74a2a8e261a16bebb7acd7335dc41f8c6b7b41e",
+      "m006_body_color.tga": "eb98a1056b856d117f54145abef183c93721b8a7",
+      "m006_body_normal.tga": "4b9f8db2edbbf6ebb61d3b88b49085ecd1cd0aa7",
+      "m006_body_specular.tga": "172d970935d72dabce9071961f7890b37f50a044",
+      "m006_head_color.tga": "b8d9af1e5337c9a5ed8969395e73f8fdd6abdda6",
+      "m006_head_normal.tga": "ea4f35b0aa2f2326d4a82eff022627f50ce1ff4a",
+      "m006_head_specular.tga": "2e08c0dcc2f80cc0ad0f6684f846b0e68eb7059c",
+      "m006_opacity_color.tga": "dca7411aadf0ba5b62ab314981591fad88dbf1b0"
+    }
+  },
+  "m14": {
+    "fbx": "Male_Adult_14.fbx",
+    "prefix": "m012",
+    "files": {
+      "Male_Adult_14.fbx": "af041c19f5f0e1de4e2ef8531f9e4f34a34f1f36",
+      "m012_body_color.tga": "5c1fbd9f483d84ac97feec84a72773bb3b90762c",
+      "m012_body_normal.tga": "b7a3ea9c4c3b90d63f116ee7595016f77ea97652",
+      "m012_body_specular.tga": "05899b0b7465288fddeda3d566b11944c0317b93",
+      "m012_head_color.tga": "d3a74ca56b46de52af2d1c8cb49c874f094785b6",
+      "m012_head_normal.tga": "86e0bb61379344a5e870db3152241382ee161af5",
+      "m012_head_specular.tga": "72b01964c9c2ea78d68b612d95bc88e139e95a16"
+    }
+  },
+  "m17": {
+    "fbx": "Male_Adult_17.fbx",
+    "prefix": "m022",
+    "files": {
+      "Male_Adult_17.fbx": "4f48dac347ff0456eb5bc182ff621f3e3b6cc1c0",
+      "m022_body_color.tga": "b3ddf7e662510eff72bc06603b53bef6f67c01e2",
+      "m022_body_normal.tga": "d80124dd5b4c6d78adae7f1b13e7e3a7235269fd",
+      "m022_body_specular.tga": "9d10b0f25ee599c36bf2711e50b997939f233b59",
+      "m022_head_color.tga": "625d89815c5f74ea80a7718849393f7182906e71",
+      "m022_head_normal.tga": "aff7efc9d167a78dba3c66c67ae2aa095b7f49bd",
+      "m022_head_specular.tga": "b1acef56a4c3d76f7d441c8d0210f0faf3f1d928"
+    }
+  }
+}
