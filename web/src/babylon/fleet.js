@@ -1,3 +1,4 @@
+import { wheelRoll, wheelYaw } from '../vehicle-rig.mjs';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { vehicleRotation } from './blocks.js';
 import { channel, paint } from './surface-data.js';
@@ -94,8 +95,8 @@ export class Fleet {
     this.wheelCount += 4;
     for (const dx of [-a, a])
       for (const side of [-1, 1]) {
-        const yaw = (dx > 0 ? steering : 0) + (side < 0 ? Math.PI : 0);
-        Matrix.RotationYawPitchRollToRef(yaw, 0, (-side * distance) / this.radius, this.hub);
+        const yaw = wheelYaw(dx, side, steering);
+        Matrix.RotationYawPitchRollToRef(yaw, 0, wheelRoll(side, distance, this.radius), this.hub);
         this.hub.setTranslationFromFloats(dx, this.radius, b * side);
         this.hub.multiplyToRef(this.pose, this.wheel);
         this.wheel.copyToArray(this.wheels.instanceMatrix.array, k++ * 16);

@@ -1,3 +1,4 @@
+import { approachSpeed, driverLights, frontAngle } from './driver-intent.mjs';
 import * as Geo from './geometry/index.js';
 import { cullVehicleBatch } from './cull.js';
 import { canClear, exitZone, halfLength, nextBusLeg, queueSnapshot } from './queue-control.mjs';
@@ -381,25 +382,68 @@ function pointAt(edge, s, forward) {
   };
 }
 
+const setback = 10;
+function junctionKeys(graph, lights) {
+  // Leave room for the swept turn at uncontrolled corners. Where two
+  // approaches are too close for a waiting sedan to clear the first
+  // crossing, serialize them with one lock. Do not merge road topology
+  // or signal phases. Only anchors accept neighbors to avoid chaining locks.
+  const spacing = setback + exitZone + 4;
+  const cells = new Map();
+  const keys = new Map();
+  for (const node of graph.nodes) {
+    const signal = lights?.groupAt?.(node.x, node.y);
+    if (signal) {
+      keys.set(node, signal);
+      continue;
+    }
+    const x = Math.floor(node.x / spacing);
+    const y = Math.floor(node.y / spacing);
+    let best = spacing,
+      partner;
+    for (let i = x - 1; i <= x + 1; i++) {
+      for (let j = y - 1; j <= y + 1; j++) {
+        const candidate = cells.get(i + ',' + j);
+        if (!candidate) continue;
+        for (const other of candidate) {
+          const d = Math.hypot(node.x - other.x, node.y - other.y);
+          if (d < best) {
+            partner = other;
+            best = d;
+          }
+        }
+      }
+    }
+    if (!partner) {
+      const cell = x + ',' + y;
+      if (!cells.has(cell)) cells.set(cell, new Set());
+      cells.get(cell).add(node);
+    }
+    keys.set(node, partner ?? node);
+  }
+  return keys;
+}
+
 // Precompute approach vectors from the last 12 m, not the last snapped
 // vertex (e.g. the Solano approach to Rivera jogs west at the very end).
 // A split boulevard crossing has two graph nodes but just one signal group.
 function junctions(graph, lights) {
   const gates = new Map();
-  const key = (node) => lights?.groupAt?.(node.x, node.y) ?? node;
+  const keys = junctionKeys(graph, lights);
   for (const { edge, forward } of graph.routes) {
     const end = forward ? edge.b : edge.a;
     const from = forward ? edge.a : edge.b;
-    const start = key(from),
-      finish = key(end);
+    const start = keys.get(from),
+      finish = keys.get(end);
     const p = pointAt(edge, Math.max(0, edge.length - 12), forward);
     const q = pointAt(edge, edge.length, forward);
     const length = Math.hypot(q.x - p.x, q.y - p.y) || 1;
     const dx = (q.x - p.x) / length,
       dy = (q.y - p.y) / length;
-    // Use the approaching face to locate the stop line, falling back to
-    // 7 m ahead of the junction centre for an uncontrolled approach.
-    let line = 7,
+    // Leave additional turning space where three or more uncontrolled
+    // departures meet (e.g. Pérez Gomar). Signal geometry still takes priority, with
+    // 7 m if the signal lacks a matching approach face.
+    let line = !finish.heads && end.out.length >= 3 ? setback : 7,
       alignment = 0.75;
     for (const l of finish.heads ?? []) {
       const dot = -dx * Math.cos(l.heading) - dy * Math.sin(l.heading);
@@ -647,7 +691,7 @@ export class Traffic {
     // U-turns forever inside the same crossing. Recycle a completed trip
     // on a free legal lane, preferring positions away from the camera.
     const gate = this.gates?.get(car.edge)?.[+car.forward];
-    if (!options.length && gate && gate.start === gate.finish) {
+    if (!options.length && gate && gate.start === gate.finish && gate.start.heads) {
       const routes = this.graph.routes;
       const first = Math.floor(this.rnd() * routes.length);
       for (let i = 0; i < routes.length; i++) {
@@ -724,7 +768,7 @@ export class Traffic {
       const walker = player?.parked && this.walker;
       const pedestrian = walker && playerAhead(car.body, walker);
       if (pedestrian) target = Math.min(target, followingLimit(pedestrian.gap, 0));
-      car.v += Geo.scalar.clamp(target - car.v, -6 * dt, 2.5 * dt);
+      car.v = approachSpeed(car.v, target, dt);
       // Last resort for a short cut-in: never step through an NPC bumper.
       // The player still uses the existing swept contact and impulse solver.
       if (dt > 0) car.v = Math.min(car.v, Math.max(0, clearance - 0.1) / dt);
@@ -756,6 +800,7 @@ export class Traffic {
         }
       }
       const { x, y, d } = next;
+      const spawn = car.heading == null || car.steering == null;
       car.heading = next.heading;
       car.distance = (car.distance ?? 0) + car.v * dt;
       if (car.body) Object.assign(car.body, { x, y, heading: next.heading });
@@ -770,7 +815,7 @@ export class Traffic {
         continue;
       }
       const pose = wheelPose(this.ground, x, y, car.heading, car.fleet.axles);
-      const steering = Geo.scalar.clamp(d, -0.39, 0.39);
+      const steering = frontAngle(spawn ? 0 : car.steering, d, dt);
       car.fleet.setPose(
         car.slot,
         x,
@@ -783,6 +828,9 @@ export class Traffic {
         car.distance,
         steering
       );
+      // BuceoFleet may roll back a contact inside setPose.
+      car.steering = car.v === 0 ? 0 : steering;
+      driverLights(car, this.speeds[index - 1], car.edge !== e ? d : 0, t, dt, spawn);
     }
     for (const f of this.fleets.values()) f.commit();
   }
