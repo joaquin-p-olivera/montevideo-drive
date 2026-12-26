@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../crowd/" /><title>Reacciones · Montevideo Drive</title>
+  <link rel="icon" href="data:," />
+  <style>
+    body {display:flex;flex-direction:column;height:100vh;margin:0;background:#102331;color:#f5f3ef;font:13px system-ui}
+    canvas {display:block;flex:1;min-height:0;width:100%}
+    header,footer {background:#102331f2;padding:12px 3%}
+    header {order:-1;white-space:pre-wrap}
+    footer {display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    button {color:inherit;background:none;font:inherit;border:0;cursor:pointer;padding:6px}
+    button:hover {color:#99ebd1;text-decoration:underline}
+  </style>
+  <canvas></canvas>
+  <header>Cargando modelos…</header>
+  <footer>
+    <button id="play">Pausa</button><input type="range" min="0" step=".01" value="0" aria-label="Tiempo" />
+    <button id="horn">Activar sobresalto</button><nav></nav>
+  </footer>
+  <script type="module" src="../target/reactions.js"></script>
+</html>
