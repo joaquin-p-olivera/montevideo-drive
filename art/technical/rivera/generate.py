@@ -452,8 +452,8 @@ def build_shell(shop, lod, width, *, furnished=True):
     return kit
 
 
-def build(shop, lod, width):
-    kit = build_shell(shop, lod, width)
+def build(shop, lod, width, *, furnished=True):
+    kit = build_shell(shop, lod, width, furnished=furnished)
     box = kit.block
     books = shop == "books"
     near, far = lod == 0, lod == 2
@@ -488,7 +488,8 @@ def build(shop, lod, width):
         box("brass", left, right, 2.635, 2.655, reach - 0.025, reach + 0.008)
         for x in (left + 0.07, right - 0.07):
             box("iron", x - 0.018, x + 0.018, 2.595, 2.635, -0.08, reach - 0.02)
-    kit.save(f"{shop}-{lod}")
+    prefix = "" if furnished else "open-"
+    kit.save(f"{prefix}{shop}-{lod}")
 
 
 def main():
@@ -502,6 +503,8 @@ def main():
     for shop, *_ in SHOPS:
         for lod in range(3):
             build(shop, lod, width)
+            if shop == "coffee":
+                build(shop, lod, width, furnished=False)
 
 
 if __name__ == "__main__":
