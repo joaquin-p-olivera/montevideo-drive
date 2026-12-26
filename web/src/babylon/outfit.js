@@ -14,13 +14,53 @@ export function outfit(scene, person, entry) {
   if (!fabrics.has(scene)) {
     const mat = new StandardMaterial('Tela', scene);
     mat.backFaceCulling = false;
-    mat.specularColor.set(0.08, 0.08, 0.08);
+    mat.twoSidedLighting = true;
+    mat.specularColor.set(0.024, 0.024, 0.024);
     fabrics.set(scene, mat);
+  }
+  // Reuse the near vertex buffers at medium distance. Skip fine piping and
+  // keep every other row/column on the curved fabric panels.
+  const grids = new Map();
+  function panelMesh(name, pathArray) {
+    const mesh = B.CreateRibbon(name, { pathArray }, scene);
+    grids.set(mesh, pathArray[0].length);
+    return mesh;
   }
   function attach(name) {
     if (!pieces.length) return;
+    const medium = [];
+    let base = 0;
+    for (const piece of pieces) {
+      const columns = grids.get(piece);
+      if (columns) {
+        const rows = piece.getTotalVertices() / columns;
+        for (let i = 0; i < rows - 1; i += 2)
+          for (let j = 0; j < columns - 1; j += 2) {
+            const a = base + i * columns + j,
+              b = a + Math.min(2, rows - 1 - i) * columns;
+            const step = Math.min(2, columns - 1 - j);
+            medium.push(a, b, a + step, b + step, a + step, b);
+          }
+      } else if (piece.name !== 'stitch') {
+        for (const id of piece.getIndices()) medium.push(base + id);
+      }
+      base += piece.getTotalVertices();
+    }
     const m = Mesh.MergeMeshes(pieces, true, true);
+    const full = m.getIndices();
+    if (medium.length && medium.length < full.length) {
+      const reduced = Uint16Array.from(medium);
+      let near = true;
+      m.metadata = {
+        outfitDetail(lod) {
+          if (lod === 2 || near === (lod === 0)) return;
+          near = lod === 0;
+          m.setIndices(near ? full : reduced);
+        },
+      };
+    }
     m.material = fabrics.get(scene);
+    m.receiveShadows = true;
     m.setParent(bone(name));
     result.push(m);
     pieces.length = 0;
@@ -28,7 +68,16 @@ export function outfit(scene, person, entry) {
   function tint(m, color, x = 0, y = 0, z = 0) {
     m.position.set(x, y, z);
     const rgba = [...Color3.FromHexString('#' + color).asArray(), 1];
-    m.setVerticesData('color', Array(m.getTotalVertices()).fill(rgba).flat());
+    // Subtle fabric variation in local space, shared across duplicate seam vertices.
+    const pos = m.getVerticesData('position');
+    const colors = new Float32Array(m.getTotalVertices() * 4);
+    for (let i = 0; i < pos.length; i += 3) {
+      const grain = Math.sin(pos[i] * 125 + pos[i + 2] * 86) * Math.cos(pos[i + 1] * 142);
+      const shade = 0.89 + 0.08 * grain + 0.065 * Math.sin(pos[i + 1] * 22);
+      for (let k = 0; k < 3; k++) colors[(i / 3) * 4 + k] = rgba[k] * shade;
+      colors[(i / 3) * 4 + 3] = 1;
+    }
+    m.setVerticesData('color', colors);
     pieces.push(m);
     return m;
   }
@@ -48,9 +97,51 @@ export function outfit(scene, person, entry) {
     tint(B.CreateBox('panel', { width, height, depth }, scene), color, x, y, z);
   const cord = (color, radius, ...points) =>
     tint(
-      B.CreateTube('cord', { path: points.map((a) => new V(...a)), radius, tessellation: 7 }, scene),
+      B.CreateTube(
+        radius <= 0.005 && !has('glasses') ? 'stitch' : 'cord',
+        { path: points.map((a) => new V(...a)), radius, tessellation: radius < 0.006 ? 4 : 6 },
+        scene
+      ),
       color
     );
+  // Rounded fabric gussets. The front and back are inset to catch light on the piping.
+  function pouchMesh(color, trim, cx, cy, cz, depth, height, width, tilt = 0) {
+    const pt = (x, y, z) => [
+      cx + x,
+      cy + y * Math.cos(tilt) - z * Math.sin(tilt),
+      cz + y * Math.sin(tilt) + z * Math.cos(tilt),
+    ];
+    const rounded = (v) => Math.sign(v) * Math.abs(v) ** 0.48;
+    const rim = (x, r) =>
+      Array.from({ length: 25 }, (_, i) => {
+        const a = (i * Math.PI) / 12;
+        return pt(
+          x * depth * 0.5,
+          height * 0.5 * r * rounded(Math.sin(a)),
+          width * 0.5 * r * rounded(Math.cos(a))
+        );
+      });
+    const pathArray = [
+      [-1, 0.001],
+      [-0.94, 0.84],
+      [-0.64, 1],
+      [0.46, 1],
+      [0.87, 0.91],
+      [1, 0.7],
+      [1.055, 0.001],
+    ].map(([x, r]) => rim(x, r).map((v) => V.FromArray(v)));
+    tint(panelMesh('fuelle', pathArray), color);
+    cord(trim, 0.003, ...rim(0.87, 0.925));
+    const zip = (z, y = height * 0.17) => pt(depth * 0.522, y, width * z);
+    cord('968c7c', 0.0028, zip(-0.37), zip(0), zip(0.37));
+    cord('bbb5a6', 0.004, zip(0.26), pt(depth * 0.59, height * 0.04, width * 0.29));
+    cord(
+      trim,
+      0.005,
+      pt(depth * 0.59, height * 0.04, width * 0.29),
+      pt(depth * 0.56, -height * 0.11, width * 0.27)
+    );
+  }
   const dark = '1c2433',
     gold = 'f4ba4e',
     white = 'f6f5da';
@@ -69,14 +160,67 @@ export function outfit(scene, person, entry) {
   }
   if (has('cap')) {
     const color = entry.key === 'm10' ? '84202a' : dark;
-    oval(color, x - 0.076, y + 0.071, z, 0.24, 0.149, 0.21);
-    oval(has('hoops') ? 'b41d53' : color, x + 0.044, y + 0.028, z, 0.162, 0.02, 0.192);
-    oval(white, x + 0.041, y + 0.066, z, 0.009, 0.032, 0.034);
+    const edge = has('hoops') ? 'b41d53' : color;
+    const crown = (a, f) =>
+      new V(
+        x - 0.076 + 0.129 * Math.cos(a) * Math.cos(f),
+        y + 0.036 + 0.129 * Math.sin(f),
+        z + 0.111 * Math.sin(a) * Math.cos(f)
+      );
+    const pathArray = Array.from({ length: 8 }, (_, i) =>
+      Array.from({ length: 25 }, (_, j) => crown((j * Math.PI) / 12, i * 0.223))
+    );
+    tint(panelMesh('casco', pathArray), color);
+    cord(edge, 0.004, ...pathArray[0].map((v) => v.asArray()));
+    for (let i = 0; i < 6; i++) cord(color, 0.0018, ...pathArray.map((row) => row[i * 4].asArray()));
+    oval(edge, x - 0.076, y + 0.165, z, 0.022, 0.012, 0.022);
+    const brim = Array.from({ length: 5 }, (_, i) =>
+      Array.from({ length: 17 }, (_, j) => {
+        const u = (j - 8) / 8;
+        return new V(
+          x + 0.014 + i * 0.028 * (1 - 0.52 * u * u),
+          y + 0.043 - 0.021 * u * u - 0.002 * i,
+          z + u * 0.098
+        );
+      })
+    );
+    tint(panelMesh('visera', brim), edge);
+    cord(edge, 0.003, ...brim[4].map((v) => v.asArray()));
+    cord('ccc1a5', 0.0012, ...brim[3].map((v) => v.asArray()));
+    cord(
+      white,
+      0.003,
+      [x + 0.05, y + 0.078, z - 0.019],
+      [x + 0.054, y + 0.061, z],
+      [x + 0.05, y + 0.078, z + 0.019]
+    );
   }
   if (has('wool')) {
-    oval('454139', x - 0.078, y + 0.071, z, 0.246, 0.192, 0.216);
-    oval('322e2b', x - 0.079, y + 0.041, z, 0.255, 0.069, 0.231);
-    box('986845', x + 0.024, y + 0.042, z + 0.056, 0.013, 0.029, 0.043).rotation.y = -0.48;
+    const rows = [
+      [0.011, 1],
+      [0.017, 1.04],
+      [0.057, 1.05],
+      [0.062, 1],
+      [0.08, 0.97],
+      [0.116, 0.83],
+      [0.145, 0.57],
+      [0.162, 0.3],
+      [0.165, 0.002],
+    ];
+    const pathArray = rows.map(([h, r]) =>
+      Array.from({ length: 81 }, (_, i) => {
+        const a = (i * Math.PI) / 40;
+        const rib = r * (i % 2 ? 0.98 : 1);
+        return new V(
+          x - 0.078 - 0.19 * h + 0.123 * rib * Math.cos(a),
+          y + h + 0.005 * Math.sin(3 * a) * r,
+          z + 0.109 * rib * Math.sin(a)
+        );
+      })
+    );
+    tint(panelMesh('lana', pathArray), '514b41');
+    cord('312f2b', 0.003, ...pathArray[3].filter((_, i) => i % 4 === 0).map((v) => v.asArray()));
+    box('986845', x + 0.022, y + 0.038, z + 0.064, 0.009, 0.03, 0.04).rotation.y = -0.56;
   }
   if (has('hoops')) {
     for (const sign of [-1, 1]) {
@@ -159,25 +303,38 @@ export function outfit(scene, person, entry) {
     }
   }
   if (has('green')) {
-    const green = '009957';
+    const green = '08824d';
     // Folded triangular pañuelo with a lateral knot and a white scarf motif.
     oval(green, -0.025, neck - 0.006, 0, 0.225, 0.089, 0.236);
     const folds = Array.from({ length: 10 }, (_, i) => {
       const f = i / 9;
       const front = 0.091 + 0.086 * Math.sin(f * 1.67);
-      return Array.from({ length: 13 }, (_, j) => {
-        const side = (j - 6) / 6;
-        const crease = 0.005 * Math.cos(j * 2 + f);
+      return Array.from({ length: 21 }, (_, j) => {
+        const side = (j - 10) / 10;
+        const crease = 0.009 * Math.cos(j * 1.41 + f * 2) * (1 - f) + 0.004 * Math.sin(11 * f + j * 0.2);
         return new V(
           front - 0.083 * (1 - f) * side * side + crease,
           neck - 0.02 - f * 0.223 + 0.032 * (1 - f) * side * side,
-          0.132 * (1 - 0.986 * f) * side
+          0.124 * (1 - 0.986 * f) * side + 0.019 * f * f
         );
       });
     });
-    tint(B.CreateRibbon('pañuelo', { pathArray: folds }, scene), green);
+    tint(panelMesh('pañuelo', folds), green);
     oval('007842', 0.04, neck - 0.037, 0.108, 0.057, 0.066, 0.066);
-    cord(green, 0.019, [0.042, neck - 0.035, 0.108], [0.096, neck - 0.124, 0.147]);
+    for (const d of [-1, 1]) {
+      const tail = Array.from({ length: 7 }, (_, i) => {
+        const f = i / 6;
+        return [-1, 0, 1].map(
+          (u) =>
+            new V(
+              0.049 + 0.045 * f + 0.014 * u,
+              0.0 + neck - 0.032 - f * (0.083 + 0.016 * d) + 0.01 * f * u,
+              0.108 + 0.041 * f + 0.032 * d * f + 0.008 * Math.sin(7 * f + u)
+            )
+        );
+      });
+      tint(panelMesh('nudo', tail), d < 0 ? '056e43' : '109559');
+    }
     cord(
       white,
       0.005,
@@ -195,14 +352,26 @@ export function outfit(scene, person, entry) {
         0.021,
         [-0.18, top - 0.1, d * 0.1],
         [-0.07, top, d * 0.11],
-        [0.012, top, d * 0.118],
-        [0.123, top - 0.17, d * 0.124],
-        [0.1, top - 0.32, d * 0.14],
+        [0.012, top + 0.024, d * 0.118],
+        [0.112, top - 0.035, d * 0.122],
+        [0.159, top - 0.17, d * 0.123],
+        [0.151, top - 0.3, d * 0.143],
+        [0.06, top - 0.386, d * 0.19],
         [-0.168, top - 0.39, d * 0.135]
       );
-    oval(cloth, -0.194, top - 0.216, 0, 0.238, 0.466, 0.362);
-    oval('483931', -0.281, top - 0.289, 0, 0.139, 0.241, 0.273);
+    pouchMesh(cloth, '372e28', -0.195, top - 0.218, 0, -0.204, 0.448, 0.337);
+    pouchMesh(has('roll') ? '71523d' : '34536b', '3b3530', -0.295, top - 0.286, 0, -0.097, 0.211, 0.275);
+    for (const d of [-1, 1]) box('726552', -0.321, top - 0.14, d * 0.106, 0.022, 0.035, 0.038);
     if (has('roll')) {
+      for (const d of [-1, 1]) {
+        const spiral = Array.from({ length: 51 }, (_, i) => {
+          const a = 0.32 * i,
+            r = 0.009 + i * 0.00139;
+          return [-0.239 + r * Math.sin(a), top - 0.028 + r * Math.cos(a), d * 0.257];
+        });
+        cord('414f51', 0.004, ...spiral);
+        box('877763', -0.323, top - 0.034, d * 0.153, 0.012, 0.029, 0.036);
+      }
       for (const j of [-1, 0, 1])
         tint(
           B.CreateCylinder(
@@ -223,8 +392,9 @@ export function outfit(scene, person, entry) {
       cloth,
       0.019,
       [-0.13, top - 0.13, -0.113],
-      [0, top, -0.123],
-      [0.15, top - 0.18, -0.02],
+      [0, top + 0.012, -0.123],
+      [0.106, top - 0.053, -0.105],
+      [0.165, top - 0.18, -0.02],
       [0.154, top - 0.298, 0.109],
       [0.044, top - 0.426, 0.189],
       [-0.15, top - 0.32, 0.096],
@@ -234,8 +404,17 @@ export function outfit(scene, person, entry) {
     const px = pouch ? 0.161 : 0.069,
       py = top - (has('green') ? 0.309 : pouch ? 0.25 : 0.487),
       pz = pouch ? 0.06 : 0.188;
-    box(cloth, px, py, pz, 0.086, pouch ? 0.128 : 0.223, pouch ? 0.204 : 0.161).rotation.x = pouch ? 0.48 : 0;
-    box('b0a894', px + 0.044, py + 0.019, pz, 0.004, 0.006, 0.133).rotation.x = pouch ? 0.48 : 0;
+    pouchMesh(
+      pouch ? '273142' : cloth,
+      pouch ? '151923' : '493027',
+      px,
+      py,
+      pz,
+      0.088,
+      pouch ? 0.133 : 0.223,
+      pouch ? 0.238 : 0.161,
+      pouch ? 0.48 : 0
+    );
   }
   if (has('apron') || has('vest')) {
     const vest = has('vest');
@@ -256,26 +435,43 @@ export function outfit(scene, person, entry) {
       const a = levels[i - 1],
         b = levels[i],
         t = (f - a[0]) / (b[0] - a[0]);
+      const ripple =
+        0.006 * Math.sin(13 * angle + f * 3) * Math.sin(f * Math.PI) + 0.004 * Math.sin(26 * f + 3 * angle);
       const at = (k) => a[k] + (b[k] - a[k]) * t;
       return new V(
-        at(3) + (at(1) + offset) * Math.cos(angle),
-        top - h * f,
-        (at(2) + offset) * Math.sin(angle)
+        at(3) + (at(1) + offset + ripple) * Math.cos(angle),
+        top -
+          h * f -
+          (vest ? 0.092 : 0) * Math.max(0, 1 - f / 0.22) * Math.max(0, 1 - Math.abs(angle) * 1.78),
+        (at(2) + offset + ripple) * Math.sin(angle)
       );
     }
     function panel(color, fractions, start, end, offset = 0) {
+      const steps = Math.abs(end - start) < 1 ? 4 : 32;
       const pathArray = fractions.map((f) =>
-        Array.from({ length: 25 }, (_, i) => surface(f, start + ((end - start) * i) / 24, offset))
+        Array.from({ length: steps + 1 }, (_, i) => surface(f, start + ((end - start) * i) / steps, offset))
       );
-      tint(B.CreateRibbon('tela', { pathArray }, scene), color);
+      tint(panelMesh('tela', pathArray), color);
     }
-    const rows = levels.map((row) => row[0]);
-    panel(vest ? 'e97309' : '452a20', rows, -Math.PI, Math.PI);
+    const rows = Array.from({ length: 21 }, (_, i) => i / 20);
+    panel(vest ? 'db6718' : '452a20', rows, -Math.PI, Math.PI);
     for (const d of [-1, 1])
-      panel(vest ? white : '705036', [0, 0.12, 0.39, 0.48], d * 0.54 - 0.105, d * 0.54 + 0.105, 0.004);
+      panel(vest ? white : '705036', [...rows.slice(0, 9), 0.445], d * 0.54 - 0.105, d * 0.54 + 0.105, 0.008);
     if (vest) {
-      for (const f of [0.48, 0.8]) panel('e1ecab', [f - 0.048, f + 0.048], -Math.PI, Math.PI, 0.005);
-      panel(dark, rows, -0.048, 0.048, 0.008);
+      for (const f of [0.48, 0.8]) panel('cfcca5', [f - 0.046, f, f + 0.046], -Math.PI, Math.PI, 0.005);
+      panel('50342b', rows, -0.034, 0.034, 0.01);
+      panel('988775', rows, -0.011, 0.011, 0.012);
+      for (const d of [-1, 1]) {
+        const a = d * 0.64;
+        panel('bc521c', [0.57, 0.63, 0.69, 0.742], a - 0.28, a + 0.28, 0.011);
+        panel('ed7c26', [0.56, 0.61], a - 0.29, a + 0.29, 0.014);
+        cord('a64516', 0.004, ...rows.map((f) => surface(f, d * 1.36, 0.006).asArray()));
+      }
+      cord(
+        '6a3522',
+        0.005,
+        ...Array.from({ length: 41 }, (_, i) => surface(0, (i / 20 - 1) * Math.PI, 0.004).asArray())
+      );
     } else panel('775344', [0.52, 0.55], -Math.PI, Math.PI, 0.005);
   }
   attach('Spine2');

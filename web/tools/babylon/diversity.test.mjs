@@ -45,6 +45,12 @@ test('published cast shares one atlas per group and keeps its animated rig throu
       const key = i % 2 ? 'resident' : 'commuter';
       const p = await loadCivilian(scene, key, null, look);
       assert.equal(p.stats().bones, 80);
+      const body = p.assets.meshes.find((m) => m.material === look.materials.body);
+      assert.equal(body.hasVertexAlpha, false, 'contact shadows keep body opaque');
+      const colors = body.getVerticesData('color');
+      assert.ok(colors && colors.length >= body.getTotalVertices() * 3);
+      assert.ok(colors.every((v) => v >= 0.37 && v <= 1) && colors.some((v) => v < 0.8));
+      const original = p.accessories.map((m) => Array.from(m.getIndices()));
       const rig = socialRig(p, p.motionKey);
       assert.ok(rig);
       pair.push(rig);
@@ -81,7 +87,11 @@ test('published cast shares one atlas per group and keeps its animated rig throu
       ]) {
         assert.equal(p.detail(distance), lod);
         assert.equal(p.stats().triangles, entry.triangles[lod]);
-        for (const m of p.accessories) {
+        for (const [j, m] of p.accessories.entries()) {
+          const ids = Array.from(m.getIndices());
+          assert.ok(ids.length > 0 && ids.length % 3 === 0 && ids.every((v) => v < m.getTotalVertices()));
+          if (lod === 0) assert.deepEqual(ids, original[j]);
+          if (lod === 1 && m.metadata?.outfitDetail) assert.ok(ids.length < original[j].length);
           assert.equal(m.isEnabled(), lod < 2);
           assert.ok(m.computeWorldMatrix(true).asArray().every(Number.isFinite));
         }

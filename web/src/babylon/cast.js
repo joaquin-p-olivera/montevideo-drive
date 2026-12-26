@@ -35,7 +35,10 @@ export function dress(scene, person, { entry, materials, pack }) {
   const animate = person.animate;
   function detail(distance, forced) {
     const lod = update(distance, forced);
-    for (const mesh of accessories) mesh.setEnabled(lod < 2);
+    for (const mesh of accessories) {
+      mesh.metadata?.outfitDetail?.(lod);
+      mesh.setEnabled(lod < 2);
+    }
     return lod;
   }
   return {

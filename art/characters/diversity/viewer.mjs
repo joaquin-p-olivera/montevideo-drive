@@ -106,6 +106,19 @@ globalThis.start = async (page, street) => {
     scene.render();
     return canvas.toDataURL('image/jpeg', 0.94).split(',')[1];
   };
+  globalThis.review = (index, time, angle, distance) => {
+    const a = actors[index];
+    for (const actor of actors) actor.mesh.setEnabled(actor === a);
+    const travel = time * a.entry.speed;
+    const x = street ? travel - 1.35 : 0;
+    a.mesh.position.set(x, 0, 0);
+    a.mesh.rotation.y = 0;
+    a.animate(time, false, true, { travel: travel + index * 0.167 });
+    camera.position.set(x + distance * Math.cos(angle), 1.57, distance * Math.sin(angle));
+    camera.setTarget(new V(x, a.entry.height - 0.358 - 0.12 * (distance - 1.59), 0));
+    scene.render();
+    return canvas.toDataURL('image/jpeg', 0.94).split(',')[1];
+  };
   // Fixed wide framing keeps all eight bodies on screen at every forced LOD.
   globalThis.measure = async () => {
     canvas.width = 896;
