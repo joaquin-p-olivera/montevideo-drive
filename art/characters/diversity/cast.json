@@ -1,0 +1,667 @@
+[
+  {
+    "actors": [
+      {
+        "key": "f01",
+        "style": 1,
+        "file": "f01.glb.gz",
+        "triangles": [
+          8732,
+          3696,
+          1074
+        ],
+        "bytes": 504636,
+        "parts": 2,
+        "name": "Flor",
+        "role": "Adulta",
+        "height": 1.64,
+        "bind": 1.738771,
+        "speed": 1.23,
+        "wear": []
+      },
+      {
+        "key": "m04",
+        "style": 0,
+        "file": "m04.glb.gz",
+        "triangles": [
+          8684,
+          3680,
+          1038
+        ],
+        "bytes": 503139,
+        "parts": 2,
+        "name": "Martín",
+        "role": "Adulto",
+        "height": 1.84,
+        "bind": 1.867871,
+        "speed": 1.39,
+        "wear": [
+          "satchel"
+        ]
+      },
+      {
+        "key": "f15",
+        "style": 2,
+        "file": "f15.glb.gz",
+        "triangles": [
+          9832,
+          4193,
+          1195
+        ],
+        "bytes": 526801,
+        "parts": 2,
+        "name": "Elena",
+        "role": "Mayor",
+        "height": 1.58,
+        "bind": 1.738614,
+        "speed": 1.04,
+        "wear": [
+          "glasses"
+        ]
+      },
+      {
+        "key": "m07",
+        "style": 1,
+        "file": "scarf.glb.gz",
+        "triangles": [
+          7588,
+          3072,
+          796
+        ],
+        "bytes": 467092,
+        "parts": 1,
+        "name": "Diego",
+        "role": "Adulto",
+        "height": 1.76,
+        "bind": 1.80959,
+        "speed": 1.3,
+        "wear": []
+      },
+      {
+        "key": "f08",
+        "style": 0,
+        "file": "f08.glb.gz",
+        "triangles": [
+          8276,
+          3523,
+          1041
+        ],
+        "bytes": 498403,
+        "parts": 2,
+        "name": "Lucía",
+        "role": "Joven",
+        "height": 1.71,
+        "bind": 1.734535,
+        "speed": 1.4,
+        "wear": [
+          "pack"
+        ]
+      },
+      {
+        "key": "m14",
+        "style": 3,
+        "file": "m14.glb.gz",
+        "triangles": [
+          6842,
+          2770,
+          718
+        ],
+        "bytes": 452246,
+        "parts": 1,
+        "name": "Raúl",
+        "role": "Mayor",
+        "height": 1.69,
+        "bind": 1.795185,
+        "speed": 1.1,
+        "wear": [
+          "glasses"
+        ]
+      },
+      {
+        "key": "f09",
+        "style": 2,
+        "file": "sand.glb.gz",
+        "triangles": [
+          9544,
+          3980,
+          1129
+        ],
+        "bytes": 511476,
+        "parts": 2,
+        "name": "Inés",
+        "role": "Adulta",
+        "height": 1.735,
+        "bind": 1.735047,
+        "speed": 1.26,
+        "wear": []
+      },
+      {
+        "key": "m17",
+        "style": 1,
+        "file": "m17.glb.gz",
+        "triangles": [
+          7084,
+          2865,
+          742
+        ],
+        "bytes": 456458,
+        "parts": 1,
+        "name": "Andrés",
+        "role": "Deportivo urbano",
+        "height": 1.88,
+        "bind": 1.811852,
+        "speed": 1.33,
+        "wear": [
+          "cap",
+          "sling"
+        ]
+      }
+    ],
+    "images": [
+      "color-0.webp",
+      "normal-0.webp",
+      "rough-0.webp",
+      "hair-0.webp"
+    ]
+  },
+  {
+    "actors": [
+      {
+        "key": "f02",
+        "style": 0,
+        "file": "f02.glb.gz",
+        "triangles": [
+          8940,
+          3687,
+          1008
+        ],
+        "bytes": 508716,
+        "parts": 2,
+        "name": "Laura",
+        "role": "Administrativa",
+        "height": 1.68,
+        "bind": 1.730541,
+        "speed": 1.29,
+        "wear": [
+          "badge"
+        ]
+      },
+      {
+        "key": "m11",
+        "style": 0,
+        "file": "m11.glb.gz",
+        "triangles": [
+          6740,
+          2728,
+          706
+        ],
+        "bytes": 453712,
+        "parts": 1,
+        "name": "Bruno",
+        "role": "Cafetería",
+        "height": 1.76,
+        "bind": 1.801753,
+        "speed": 1.33,
+        "wear": [
+          "apron"
+        ]
+      },
+      {
+        "key": "f05",
+        "style": 0,
+        "file": "f05.glb.gz",
+        "triangles": [
+          8288,
+          3560,
+          1084
+        ],
+        "bytes": 498125,
+        "parts": 2,
+        "name": "Camila",
+        "role": "Joven",
+        "height": 1.61,
+        "bind": 1.735846,
+        "speed": 1.37,
+        "wear": [
+          "satchel"
+        ]
+      },
+      {
+        "key": "m01",
+        "style": 0,
+        "file": "m01.glb.gz",
+        "triangles": [
+          7440,
+          3125,
+          899
+        ],
+        "bytes": 472378,
+        "parts": 2,
+        "name": "Nico",
+        "role": "Joven",
+        "height": 1.79,
+        "bind": 1.822752,
+        "speed": 1.34,
+        "wear": [
+          "pack"
+        ]
+      },
+      {
+        "key": "f07",
+        "style": 0,
+        "file": "f07.glb.gz",
+        "triangles": [
+          8308,
+          3502,
+          1005
+        ],
+        "bytes": 492472,
+        "parts": 2,
+        "name": "Valeria",
+        "role": "Adulta",
+        "height": 1.73,
+        "bind": 1.722055,
+        "speed": 1.24,
+        "wear": [
+          "glasses"
+        ]
+      },
+      {
+        "key": "m08",
+        "style": 0,
+        "file": "m08.glb.gz",
+        "triangles": [
+          7364,
+          3055,
+          830
+        ],
+        "bytes": 466092,
+        "parts": 2,
+        "name": "Pablo",
+        "role": "Comerciante",
+        "height": 1.8,
+        "bind": 1.824796,
+        "speed": 1.2,
+        "wear": [
+          "badge"
+        ]
+      },
+      {
+        "key": "f12",
+        "style": 0,
+        "file": "f12.glb.gz",
+        "triangles": [
+          8774,
+          3667,
+          1030
+        ],
+        "bytes": 504853,
+        "parts": 2,
+        "name": "Agus",
+        "role": "Joven",
+        "height": 1.66,
+        "bind": 1.726221,
+        "speed": 1.42,
+        "wear": []
+      },
+      {
+        "key": "m16",
+        "style": 0,
+        "file": "m16.glb.gz",
+        "triangles": [
+          7064,
+          2859,
+          739
+        ],
+        "bytes": 459786,
+        "parts": 1,
+        "name": "Facu",
+        "role": "Joven",
+        "height": 1.82,
+        "bind": 1.808862,
+        "speed": 1.43,
+        "wear": [
+          "cap"
+        ]
+      }
+    ],
+    "images": [
+      "color-0.webp",
+      "normal-0.webp",
+      "rough-0.webp",
+      "hair-0.webp"
+    ]
+  },
+  {
+    "actors": [
+      {
+        "key": "f11",
+        "style": 0,
+        "file": "f11.glb.gz",
+        "triangles": [
+          8896,
+          3731,
+          1064
+        ],
+        "bytes": 513330,
+        "parts": 2,
+        "name": "Ana",
+        "role": "Atención al público",
+        "height": 1.7,
+        "bind": 1.73604,
+        "speed": 1.26,
+        "wear": [
+          "badge"
+        ]
+      },
+      {
+        "key": "m12",
+        "style": 0,
+        "file": "m12.glb.gz",
+        "triangles": [
+          6722,
+          2721,
+          705
+        ],
+        "bytes": 453411,
+        "parts": 1,
+        "name": "Leo",
+        "role": "Adulto",
+        "height": 1.83,
+        "bind": 1.805927,
+        "speed": 1.34,
+        "wear": []
+      },
+      {
+        "key": "f14",
+        "style": 0,
+        "file": "f14.glb.gz",
+        "triangles": [
+          8724,
+          3724,
+          1092
+        ],
+        "bytes": 505268,
+        "parts": 2,
+        "name": "Marta",
+        "role": "Mayor",
+        "height": 1.6,
+        "bind": 1.739235,
+        "speed": 1.02,
+        "wear": [
+          "glasses"
+        ]
+      },
+      {
+        "key": "m03",
+        "style": 0,
+        "file": "m03.glb.gz",
+        "triangles": [
+          7200,
+          2962,
+          805
+        ],
+        "bytes": 466842,
+        "parts": 2,
+        "name": "Héctor",
+        "role": "Mayor",
+        "height": 1.75,
+        "bind": 1.806321,
+        "speed": 1.08,
+        "wear": []
+      },
+      {
+        "key": "f17",
+        "style": 0,
+        "file": "f17.glb.gz",
+        "triangles": [
+          8516,
+          3577,
+          1022
+        ],
+        "bytes": 493787,
+        "parts": 2,
+        "name": "Jose",
+        "role": "Joven",
+        "height": 1.69,
+        "bind": 1.750903,
+        "speed": 1.39,
+        "wear": []
+      },
+      {
+        "key": "m09",
+        "style": 0,
+        "file": "m09.glb.gz",
+        "triangles": [
+          7426,
+          3069,
+          838
+        ],
+        "bytes": 472147,
+        "parts": 2,
+        "name": "Santi",
+        "role": "Joven",
+        "height": 1.78,
+        "bind": 1.821358,
+        "speed": 1.45,
+        "wear": [
+          "pack"
+        ]
+      },
+      {
+        "key": "f13",
+        "style": 0,
+        "file": "f13.glb.gz",
+        "triangles": [
+          8708,
+          3706,
+          1085
+        ],
+        "bytes": 502986,
+        "parts": 2,
+        "name": "Julia",
+        "role": "Adulta",
+        "height": 1.67,
+        "bind": 1.75123,
+        "speed": 1.2,
+        "wear": []
+      },
+      {
+        "key": "m13",
+        "style": 0,
+        "file": "m13.glb.gz",
+        "triangles": [
+          6710,
+          2716,
+          702
+        ],
+        "bytes": 453565,
+        "parts": 1,
+        "name": "Gonzalo",
+        "role": "Adulto",
+        "height": 1.74,
+        "bind": 1.804955,
+        "speed": 1.28,
+        "wear": [
+          "glasses"
+        ]
+      }
+    ],
+    "images": [
+      "color-1.webp",
+      "normal-1.webp",
+      "rough-1.webp",
+      "hair-1.webp"
+    ]
+  },
+  {
+    "actors": [
+      {
+        "key": "fb1",
+        "style": 0,
+        "file": "fb1.glb.gz",
+        "triangles": [
+          8966,
+          3779,
+          1084
+        ],
+        "bytes": 513733,
+        "parts": 2,
+        "name": "Victoria",
+        "role": "Oficina",
+        "height": 1.72,
+        "bind": 1.739859,
+        "speed": 1.31,
+        "wear": []
+      },
+      {
+        "key": "mb1",
+        "style": 0,
+        "file": "mb1.glb.gz",
+        "triangles": [
+          7435,
+          3097,
+          871
+        ],
+        "bytes": 471603,
+        "parts": 2,
+        "name": "Federico",
+        "role": "Ejecutivo",
+        "height": 1.86,
+        "bind": 1.805527,
+        "speed": 1.37,
+        "wear": [
+          "glasses"
+        ]
+      },
+      {
+        "key": "m10",
+        "style": 0,
+        "file": "m10.glb.gz",
+        "triangles": [
+          6732,
+          2759,
+          748
+        ],
+        "bytes": 450638,
+        "parts": 2,
+        "name": "Kevin",
+        "role": "Deportivo urbano",
+        "height": 1.75,
+        "bind": 1.828985,
+        "speed": 1.27,
+        "wear": [
+          "cap",
+          "sling"
+        ]
+      },
+      {
+        "key": "m05",
+        "style": 0,
+        "file": "m05.glb.gz",
+        "triangles": [
+          7836,
+          3263,
+          902
+        ],
+        "bytes": 481176,
+        "parts": 2,
+        "name": "Ricardo",
+        "role": "En situación de calle",
+        "height": 1.74,
+        "bind": 1.811511,
+        "speed": 1.18,
+        "wear": [
+          "roll"
+        ]
+      },
+      {
+        "key": "m20",
+        "style": 0,
+        "file": "m20.glb.gz",
+        "triangles": [
+          7120,
+          2882,
+          746
+        ],
+        "bytes": 456025,
+        "parts": 1,
+        "name": "Daniel",
+        "role": "Cuidacoches",
+        "height": 1.77,
+        "bind": 1.804503,
+        "speed": 1.26,
+        "wear": [
+          "vest",
+          "cap"
+        ]
+      },
+      {
+        "key": "m18",
+        "style": 0,
+        "file": "m18.glb.gz",
+        "triangles": [
+          6434,
+          2604,
+          674
+        ],
+        "bytes": 446461,
+        "parts": 1,
+        "name": "Damián",
+        "role": "Joven",
+        "height": 1.81,
+        "bind": 1.812513,
+        "speed": 1.36,
+        "wear": []
+      },
+      {
+        "key": "f03",
+        "style": 0,
+        "file": "f03.glb.gz",
+        "triangles": [
+          9208,
+          3942,
+          1194
+        ],
+        "bytes": 521644,
+        "parts": 2,
+        "name": "Malena",
+        "role": "Activista",
+        "height": 1.65,
+        "bind": 1.738814,
+        "speed": 1.29,
+        "wear": [
+          "green",
+          "beads"
+        ]
+      },
+      {
+        "key": "f04",
+        "style": 0,
+        "file": "f04.glb.gz",
+        "triangles": [
+          9284,
+          4029,
+          1242
+        ],
+        "bytes": 515607,
+        "parts": 2,
+        "name": "Sol",
+        "role": "Activista",
+        "height": 1.74,
+        "bind": 1.76221,
+        "speed": 1.32,
+        "wear": [
+          "green",
+          "band"
+        ]
+      }
+    ],
+    "images": [
+      "color-2.webp",
+      "normal-2.webp",
+      "rough-2.webp",
+      "hair-2.webp"
+    ]
+  }
+]

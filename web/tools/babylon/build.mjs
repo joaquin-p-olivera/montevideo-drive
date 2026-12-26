@@ -1,3 +1,4 @@
+import { publishCast } from './diversity-assets.mjs';
 import { build } from 'esbuild';
 await build({
   entryPoints: [
@@ -21,3 +22,4 @@ await build({
 // The stable game and v3 continue using the original export.
 const { publish } = await import('./sectors.mjs');
 await publish();
+await publishCast('public/babylon/diversity');

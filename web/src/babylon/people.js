@@ -242,7 +242,7 @@ export function nearWalkers(scene, wardrobe) {
     if (wardrobe[name].animate) {
       const { mesh, animate } = wardrobe[name];
       mesh.setEnabled(false);
-      return { mesh, animate, social: socialRig(wardrobe[name], name), id: -1 };
+      return { mesh, animate, social: socialRig(wardrobe[name], wardrobe[name].motionKey ?? name), id: -1 };
     }
     const mesh = skinMesh(scene, wardrobe[name], 'Buceo ' + name);
     mesh.setEnabled(false);
