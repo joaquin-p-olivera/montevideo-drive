@@ -77,7 +77,35 @@ export async function loadCivilian(scene, key = 'commuter', source) {
   // The source faces +Z. The street simulation faces +X at heading zero.
   const root = assets.rootNodes[0];
   root.rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), Math.PI / 2);
-  const animate = locomotion(anchor, pose, resident ? 1.45652 : strideMetres, resident ? 134 : 139);
+  const walk = locomotion(anchor, pose, resident ? 1.45652 : strideMetres, resident ? 134 : 139);
+  // Only add to channels that the locomotion mixer restores on every sample.
+  const joints = new Map(
+    assets.animationGroups.flatMap((g) =>
+      g.targetedAnimations
+        .filter((t) => t.animation.targetProperty === 'rotationQuaternion')
+        .map((t) => [t.target.name, t.target])
+    )
+  );
+  const twist = (name, axis, amount) => {
+    const q = joints.get('Bip01 ' + name)?.rotationQuaternion;
+    if (q && amount) q.multiplyInPlace(Quaternion.RotationAxis(axis, amount));
+  };
+  let previousWalker;
+  function animate(time, idle, changed, walker, reaction) {
+    walk(time, idle, changed || (walker && walker !== previousWalker));
+    previousWalker = walker;
+    if (!reaction) return;
+    const { turn, lean, startle } = reaction;
+    twist('Spine2', Vector3.Right(), 0.25 * turn);
+    twist('Neck', Vector3.Right(), 0.28 * turn);
+    twist('Head', Vector3.Right(), 0.47 * turn);
+    twist('Spine1', Vector3.Forward(), lean - 0.16 * startle);
+    twist('Head', Vector3.Forward(), 0.21 * startle);
+    for (const side of ['L', 'R']) {
+      twist(side + ' Clavicle', Vector3.Forward(), 0.15 * startle);
+      twist(side + ' Forearm', Vector3.Forward(), -0.32 * startle);
+    }
+  }
   function stats() {
     return {
       visible: anchor.isEnabled(),

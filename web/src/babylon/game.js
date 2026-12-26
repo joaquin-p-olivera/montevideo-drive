@@ -1,3 +1,4 @@
+import { honk, reactionFrame, resetReactions } from './pedestrian-reactions.mjs';
 import { filmProfile } from './film.js';
 import { driveReview, reviewButton } from './route-review.js';
 import { recording, snapshot } from './diagnostics.js';
@@ -148,6 +149,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
     }
   }
   function sync() {
+    if (paused()) resetReactions(sim.traffic);
     keys.clear();
     limiter.reset();
     last = mark = undefined;
@@ -157,6 +159,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
     schedule();
   }
   session.pause = (on) => {
+    if (on) resetReactions(sim.traffic);
     keys.clear();
     if (on) cancelRecording();
     sound?.pause(on || !playing || menu.open);
@@ -372,6 +375,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
       pauseMenu();
       return;
     }
+    if (e.code === 'KeyH' && !paused() && explore.state().mode === 'drive') honk(sim.traffic);
     if (e.code === 'KeyF' || e.code === 'KeyC') toggle(e.code);
     if (e.code === 'KeyR') reset();
     if (e.code === 'KeyN') el('night').click();
@@ -380,7 +384,10 @@ export async function startGame(webgl = false, loadCivilian = null) {
     keys.add(e.code);
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
-  addEventListener('blur', () => keys.clear());
+  addEventListener('blur', () => {
+    keys.clear();
+    resetReactions(sim.traffic);
+  });
   addEventListener('resize', () => {
     resize();
     if (paused()) present();
@@ -421,6 +428,22 @@ export async function startGame(webgl = false, loadCivilian = null) {
     // Drive the same Rivera input sequence used by the lab without
     // importing its measurement or reporting UI into the game.
     window.study = {
+      // Step real input without a chase render when the review uses sim.view.
+      tick(dt) {
+        if (!paused()) advance(dt);
+      },
+      reactions: () =>
+        reactionFrame(sim.traffic).map(({ id, x, y, z, yaw, reason, actor, turn, startle }) => ({
+          id,
+          x,
+          y,
+          z,
+          yaw,
+          reason,
+          actor,
+          turn,
+          startle,
+        })),
       driveReview: (ticks) => driveReview(sim, settings, ticks),
       async frame(index, seconds, level, start = null) {
         if (index !== -1) throw Error('Expected a driving sample');
