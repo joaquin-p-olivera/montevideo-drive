@@ -119,6 +119,7 @@ export async function installStore(scene, shadow, pilot) {
   tiers[tier].root.setEnabled(true);
   return {
     glass,
+    shell: room ? shell : null,
     floor,
     illuminate(lamps) {
       lighting.lamps = lamps;

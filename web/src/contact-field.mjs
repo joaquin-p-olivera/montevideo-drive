@@ -1,6 +1,6 @@
 // One top-down channel, in local east/north coordinates. Compose with max
 // so shared triangle edges cannot make darker seams. No per-frame update.
-export function contactField(city, props) {
+export function contactField(city, props, fitted) {
   const [w, h] = city.size;
   const scale = Math.min(4, 4096 / Math.max(w, h));
   const nx = Math.ceil(w * scale),
@@ -25,6 +25,21 @@ export function contactField(city, props) {
         b = (i + ((j + 1) % 3)) * 3;
       if (p[a + 2] <= base + 0.25 && p[b + 2] <= base + 0.25)
         segment(p[a], p[a + 1], p[b], p[b + 1], 1.1, 175);
+    }
+  }
+  // Ground the new plinths at their street face. Leave the recessed
+  // entry open between its two jambs. The brick upper floors never touch grade.
+  for (const { model, x, y, yaw, scale } of fitted ?? []) {
+    if (model !== 'front-plaster' && model !== 'bronze') continue;
+    const half = (model === 'bronze' ? 1.2 : 4.69) * scale[0];
+    const a = Math.cos(yaw) * half,
+      b = Math.sin(yaw) * half;
+    if (model === 'bronze') {
+      stamp(x - a, y - b, 0.64, 184);
+      stamp(x + a, y + b, 0.64, 184);
+    } else {
+      segment(x - a, y - b, x + a, y + b, 0.94, 86);
+      segment(x - a, y - b, x + a, y + b, 0.48, 185);
     }
   }
   for (const [x, y, , angle] of props.containers) {
