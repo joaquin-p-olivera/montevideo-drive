@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from time import sleep
 import zipfile
 
 from regional_archive import hash_file
@@ -103,6 +104,15 @@ def release(tag):
     return found[0] if found else None
 
 
+def wait_for_draft(tag, files):
+    for delay in (1, 2, 4, 8, 16):
+        sleep(delay)
+        row = release(tag)
+        if row and files <= {asset["name"] for asset in row["assets"] if asset["state"] == "uploaded"}:
+            return row
+    raise ValueError("Draft or uploaded assets not visible yet. Retry the same source key.")
+
+
 def backup(mode, source, certificate, workspace):
     require(re.fullmatch("[0-9a-f]{64}", certificate) and re.fullmatch("[0-9]+", source), "Invalid backup key")
     tag = f"territory-{source}-{certificate}"
@@ -115,13 +125,12 @@ def backup(mode, source, certificate, workspace):
                             "--title", f"Territorial checkpoint {source} · {certificate[:12]}",
                             "--notes", f"Recovery only. Keep unpublished. Source run {source}. Certificate {certificate}."],
                            check=True)
-            row = release(tag)
-        require(row, "Cannot locate draft release")
+            row = wait_for_draft(tag, set())
         existing = {item["name"]: item for item in row["assets"]}
         for name in [p["name"] for p in local["parts"]] + [MANIFEST]:
             if name not in existing:
                 subprocess.run(["gh", "release", "upload", tag, str(parts/name)], check=True)
-        row = release(tag)
+        row = wait_for_draft(tag, {p["name"] for p in local["parts"]} | {MANIFEST})
     require(row, "Backup draft unavailable")
     download = workspace/"download"
     download.mkdir()
