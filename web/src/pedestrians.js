@@ -1,6 +1,6 @@
 import * as Geo from './geometry/index.js';
 // Pedestrians walking the sidewalks: low-poly instanced figures with swinging legs and arms.
-import { crossingPaths, vehicleAhead } from './pedestrian-crossings.mjs';
+import { crossingPaths, SidewalkIndex, sidewalkSeconds, vehicleAhead } from './pedestrian-crossings.mjs';
 
 const SHIRTS = [0x2b4c7e, 0xb33a3a, 0xe8e4da, 0x3d6b4f, 0x222222, 0xd6a03a, 0x7a4f8a, 0x8fa3b8, 0xc76b8e];
 const PANTS = [0x2c3e5c, 0x1e1e1e, 0x5a5048, 0x3b4a5a, 0x8a7d6b];
@@ -82,7 +82,7 @@ function sample(path, s) {
   };
 }
 
-function advanceWalker(p, dt, t, traffic) {
+function advanceWalker(p, dt, t, traffic, index) {
   const path = p.path,
     len = path.lengths.at(-1);
   if (p.pause > 0) {
@@ -111,7 +111,8 @@ function advanceWalker(p, dt, t, traffic) {
     const q = sample(path, p.s);
     const c = Math.cos(q.h),
       s = Math.sin(q.h);
-    if (vehicleAhead(traffic, q.x - s * p.side, q.y + c * p.side, step * c, step * s, 1.8)) return false;
+    if (vehicleAhead(traffic, q.x - s * p.side, q.y + c * p.side, step * c, step * s, sidewalkSeconds, index))
+      return false;
   }
   p.s = next;
   if (p.s < 0 || p.s > len) {
@@ -125,6 +126,7 @@ function advanceWalker(p, dt, t, traffic) {
 export class Pedestrians {
   constructor(walkways, count, traffic, signals = [], arrays) {
     this.traffic = traffic;
+    this._sidewalk = new SidewalkIndex();
     this.paths = walkways
       .map((pts) => ({ pts, lengths: cumulative(pts) }))
       .filter((p) => p.lengths[p.lengths.length - 1] > 10);
@@ -256,8 +258,13 @@ export class Pedestrians {
       this._frustum.setFromProjectionMatrix(this._clip);
     }
     const cam = camera.position;
+    // Small pilot populations stay on the direct path.
+    const index =
+      this.people.length >= 32 && this.traffic?.cars.length >= 24
+        ? this._sidewalk.rebuild(this.traffic.cars)
+        : null;
     this.people.forEach((p, id) => {
-      const moving = advanceWalker(p, dt, t, this.traffic);
+      const moving = advanceWalker(p, dt, t, this.traffic, index);
       const q = sample(p.path, p.s);
       const heading = q.h + (p.dir < 0 ? Math.PI : 0);
       const nx = -Math.sin(q.h),
