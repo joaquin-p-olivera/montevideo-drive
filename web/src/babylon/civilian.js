@@ -92,7 +92,7 @@ export async function loadCivilian(scene, key = 'commuter', source) {
   };
   let previousWalker;
   function animate(time, idle, changed, walker, reaction) {
-    walk(time, idle, changed || (walker && walker !== previousWalker));
+    walk(time, idle, changed || (walker && walker !== previousWalker), walker?.travel);
     previousWalker = walker;
     if (!reaction) return;
     const { turn, lean, startle } = reaction;
@@ -134,7 +134,7 @@ export function locomotion(mesh, pose, stride = strideMetres, frames = 139) {
     phase,
     standing,
     wait;
-  return (time, idle, changed) => {
+  return (time, idle, changed, travel) => {
     const dt = time - previous;
     const distance = Math.hypot(mesh.position.x - x, mesh.position.z - z) / mesh.scaling.y;
     if (previous === null || changed || dt < 0 || dt > 0.5 || distance > 1.5) {
@@ -146,6 +146,9 @@ export function locomotion(mesh, pose, stride = strideMetres, frames = 139) {
       wait = cycle(wait + (dt * 30) / frames);
       standing += Math.max(-dt * 6, Math.min(dt * 6, Number(idle) - standing));
     }
+    // The inspection camera can reassign this slot every frame. The odometer
+    // belongs to the walker and survives both culling and camera swaps.
+    if (Number.isFinite(travel)) phase = cycle(travel / (mesh.scaling.y * stride));
     pose('walk', phase, 'wait', wait, standing);
     previous = time;
     x = mesh.position.x;

@@ -74,17 +74,26 @@ function respond(p, time, id) {
     p.origin = p.source;
   }
   const age = time - p.onset;
-  const reflex = smooth(age / 0.15) * (1 - smooth((age - 0.31) / 0.72));
+  // A horn prompts a glance, not the same recoil as a near miss. Let the
+  // shoulders settle before the gaze returns to the direction of travel.
+  const horn = p.event === 'horn' && age < 1.52;
+  const reflex = horn
+    ? 0.65 * smooth(age / 0.29) * (1 - smooth((age - 0.34) / 0.61))
+    : smooth(age / 0.15) * (1 - smooth((age - 0.31) / 0.72));
   p.startle = reflex * p.strength;
-  const focus = age >= 0 && age < 0.74;
+  const focus = age >= 0 && age < (horn ? 1.52 : 0.74);
   const gaze = age < 0 ? 0 : focus ? p.look : (p.direction ?? 0) * (p.priority >= 2 ? 0.83 : 0.53);
   const lean = age < 0 ? 0 : focus ? -p.strength * 0.24 : p.kind === 'danger' ? -0.11 : 0;
   const weight = 1 - Math.exp(-dt * (focus ? 12 : 5));
-  p.turn += weight * (gaze - p.turn);
-  p.lean += weight * (lean - p.lean);
+  const glance = horn && focus ? smooth(age / 0.52) * (1 - smooth((age - 0.79) / 0.73)) : 0;
+  const target = horn && focus ? 0.73 * gaze * glance : gaze;
+  const limit = dt * (horn ? 2.3 : 3.8);
+  p.turn += clamp(weight * (target - p.turn), -limit, limit);
+  p.lean += weight * ((horn && focus ? -0.07 * p.startle : lean) - p.lean);
   p.previous = p.kind;
-  p.reason = age < 1.03 ? p.event : (p.kind ?? (Math.abs(p.turn) > 0.02 ? 'recover' : 'idle'));
-  p.actor = age < 1.03 ? p.origin : p.source;
+  p.reason =
+    age < (horn ? 1.52 : 1.03) ? p.event : (p.kind ?? (Math.abs(p.turn) > 0.02 ? 'recover' : 'idle'));
+  p.actor = age < (horn ? 1.52 : 1.03) ? p.origin : p.source;
   p.time = time;
 }
 export function updateReactions(people, eye, time, braking) {

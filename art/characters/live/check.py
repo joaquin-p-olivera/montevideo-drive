@@ -31,15 +31,20 @@ for clip, seconds in [("horn", 3), ("traffic", 4), ("drive", 4)]:
         "h264",
     )
     assert (
-        int(stream["nb_read_frames"]) == len(rows) == seconds * 12
+        int(stream["nb_read_frames"]) == len(rows) == seconds * 20
         and float(stream["duration"]) == seconds
     )
     assert all(r["people"] == 200 and r["cars"] == 100 and r["rigs"] > 0 for r in rows)
     assert all(
-        abs(b["time"] - a["time"] - 1 / 12) < 1e-5 for a, b in itertools.pairwise(rows)
+        abs(b["time"] - a["time"] - 1 / 20) < 1e-5 for a, b in itertools.pairwise(rows)
     )
     if clip == "horn":
-        assert all(r["startle"] == 0 for r in rows[:9])
+        assert (
+            max(abs(b["turn"] - a["turn"]) * 20 for a, b in itertools.pairwise(rows))
+            <= 2.301
+        )
+        assert max(abs(a["turn"]) for a in rows) < 0.86
+        assert all(r["startle"] == 0 for r in rows[:15])
         assert any(
             r.get("actor") == "player" and r["reason"] == "horn" and r["startle"] > 0.6
             for r in rows
@@ -50,7 +55,10 @@ for clip, seconds in [("horn", 3), ("traffic", 4), ("drive", 4)]:
         assert any(r.get("actor") == "traffic" and r["startle"] > 0.1 for r in rows)
     if clip == "drive":
         assert any(r["braking"] for r in rows)
-        assert any(r.get("actor") == "player" for r in rows)
+        assert any(
+            r.get("actor") == "player" and r["reason"] == "brake" and r["startle"] > 0.5
+            for r in rows
+        )
     print(
         clip,
         len(rows),

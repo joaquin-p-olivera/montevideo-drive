@@ -48,7 +48,7 @@ test('One horn per tick, independent of audio, pause and walker slot changes', (
   honk(traffic);
   assert.equal(sample(0).reason, 'horn');
   assert.equal(sample(0.04).startle, 0);
-  assert.ok(sample(0.27).startle > 0.8);
+  assert.ok(sample(0.27).startle > 0.35 && sample(0.27).startle < 0.5);
   const a = { ...sample(0.27) };
   assert.deepEqual(sample(0.27), a);
   people.people[0] = { travel: 0 };
@@ -120,4 +120,24 @@ test('The live actor remains argument four and the visual overlay is separate', 
   const p = sample(0.1);
   select([{ id: 0, i: 0, d: 2, idle: false }], people, 0.1, 2, new Set());
   assert.deepEqual(calls[0], [0.1, true, true, walker, p]);
+});
+
+test('Horn glance eases in, holds and releases with bounded angular speed', () => {
+  for (const fps of [12, 20, 30, 60]) {
+    const { traffic, sample, walker } = fixture();
+    walker.path = {};
+    honk(traffic);
+    let previous = 0,
+      peak = 0;
+    for (let i = 0; i <= fps * 2; i++) {
+      const p = sample(i / fps);
+      assert.ok(Math.abs(p.turn - previous) * fps <= 2.30001);
+      assert.ok(p.startle <= 0.65 && Math.abs(p.lean) < 0.05);
+      if (i / fps <= 0.25) assert.ok(p.turn < 0.22);
+      previous = p.turn;
+      peak = Math.max(peak, p.turn);
+    }
+    assert.ok(peak > 0.73 && peak < 0.86);
+    assert.ok(Math.abs(previous) < 0.01);
+  }
 });

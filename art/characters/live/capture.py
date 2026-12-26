@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 
 out = Path(__file__).resolve().parents[3] / "docs/art/characters/live"
 out.mkdir(parents=True, exist_ok=True)
-fps = 12
+fps = 20
 with sync_playwright() as p:
     browser = p.chromium.launch(
         executable_path=shutil.which("chromium"),
@@ -62,9 +62,9 @@ with sync_playwright() as p:
             stdin=subprocess.PIPE,
         ) as proc:
             for i in range(seconds * fps):
-                if key == "horn" and i == 9:
+                if key == "horn" and i == 15:
                     page.keyboard.press("h")
-                if key == "drive" and i == 18:
+                if key == "drive" and i == 30:
                     page.keyboard.up("w")
                     page.keyboard.down("Space")
                 row = page.evaluate(
@@ -72,8 +72,9 @@ with sync_playwright() as p:
      study.tick(dt)
      const target=study.reactions().find(p=>p.id===0)
      const {x,y,z}=target
+     const a={x:-98.15-(study.stats().clock-3)*1.25,y:213.9-(study.stats().clock-3)*.93,z:14}
      const eye=key==='horn'?[x+1.09,y+1.49,z+1.54,x,y,z+1.23]:
-      key==='traffic'?[-105.4,209.95,16.1,-100.5,211.55,14.83]:
+      key==='traffic'?[a.x+1.42,a.y-2.85,a.z+1.58,a.x,a.y,a.z+.86]:
       [-103.5,190.5,17.6,-108.5,187.9,16.12]
      const stats=await study.view(eye)
      const p=study.reactions().find(a=>a.id===id)
