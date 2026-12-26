@@ -264,7 +264,7 @@ class Kit:
         )
 
 
-def build(shop, lod, width):
+def build_shell(shop, lod, width):
     kit = Kit()
     box = kit.block
     near, far = lod == 0, lod == 2
@@ -437,6 +437,17 @@ def build(shop, lod, width):
                 kit.lathe("cloth", x, 1.86, -0.62, [(0.001, 0), (0.164, 0)])
             else:
                 box("gold", x - 0.13, x + 0.13, 1.87, 2, -0.73, -0.49)
+    return kit
+
+
+def build(shop, lod, width):
+    kit = build_shell(shop, lod, width)
+    box = kit.block
+    books = shop == "books"
+    near, far = lod == 0, lod == 2
+    paint = "green" if books else "red"
+    half = width / 2
+    left, right = 0.21 - half, half - 0.21
     box(shop, left, right, 2.91, 3.49, 0, 0.075, True)
     box(paint, left - 0.02, right + 0.02, 2.89, 3.51, -0.02, 0.07)
     box("stone", -half, half, 3.52, 3.6, -0.04, 0.108)
