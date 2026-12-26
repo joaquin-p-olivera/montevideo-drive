@@ -130,6 +130,8 @@ def capture(path, variant, mode):
             resize(1920)
             for tick in (34, 108, 170):
                 snap(f'gt{tick}', tick, 1920)
+        if mode in ('all', 'contact'):
+            resize(1920)
             snap('threshold', 0, 1920, threshold())
         if mode in ('all', 'stills'):
             resize(1920)
@@ -139,9 +141,6 @@ def capture(path, variant, mode):
                 snap(name, 0, 1920, walk(t))
             set_hour(21.5)
             snap('night', 0, 1920, walk(0.5), 21.5)
-            if variant == 'books':
-                set_hour(16)
-                snap('threshold', 0, 1920, threshold())
         browser.close()
 
 
@@ -150,7 +149,9 @@ if __name__ == '__main__':
     parser.add_argument('path', type=Path)
     parser.add_argument('variant', choices=['off', 'coffee', 'books'])
     parser.add_argument(
-        '--mode', choices=['all', 'motion', 'drive', 'walk', 'stills', 'sightlines'], default='all'
+        '--mode',
+        choices=['all', 'motion', 'drive', 'walk', 'stills', 'sightlines', 'contact'],
+        default='all',
     )
     args = parser.parse_args()
     capture(args.path, args.variant, args.mode)

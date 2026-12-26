@@ -20,13 +20,16 @@ export function footElevation(anchor, ground, right) {
   return ground.heightAt(x, y) + 0.022;
 }
 
-function fitFoot(mesh, anchor, ground, floor) {
+export function fitFoot(mesh, anchor, ground, floor) {
   const positions = mesh.getVerticesData(VertexBuffer.PositionKind, true, true);
   for (let i = 0; i < positions.length; i += 3) {
     const height = positions[i + 1];
     if (height >= 0.38) continue;
     const weight = Math.min(1, (0.38 - height) / 0.32);
-    positions[i + 1] += weight * (footElevation(anchor, ground, positions[i]) - floor);
+    // The rendered apron can lie below the bilinear grid. Carry the same
+    // buried return as the adjacent masonry, without lowering the tread.
+    const footing = height === 0 ? 0.25 : 0;
+    positions[i + 1] += weight * (footElevation(anchor, ground, positions[i]) - floor) - footing;
   }
   mesh.setVerticesData(VertexBuffer.PositionKind, positions);
 }
