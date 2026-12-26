@@ -1,3 +1,4 @@
+import { urbanDensity } from '../urban-density.mjs';
 import { streetBodies, cargoHardware, streetContact, demister, cabin } from './street-fleet.js';
 import { districtCast } from './district-cast.js';
 import { FleetFinish } from './fleet-finish.js';
@@ -73,7 +74,13 @@ function population(props, models, signals, ground, arrays, integral, shape) {
     }
     return [...result, pts.at(-1)];
   });
-  const people = new Pedestrians(detailed, Math.max(...walkers), traffic);
+  const people = new Pedestrians(
+    detailed,
+    Math.max(...walkers),
+    traffic,
+    integral ? props.lights : [],
+    arrays
+  );
   // Advance the complete crowd, but only solve articulated poses within a
   // top-down window around the driver, including a margin for reflections.
   const camera = { position: new Vector3() };
@@ -88,7 +95,7 @@ function population(props, models, signals, ground, arrays, integral, shape) {
   if (integral) {
     for (const p of people.people) {
       const len = p.path.lengths.at(-1);
-      if (len > 30) p.s = Math.max(14, Math.min(len - 14, p.s));
+      if (!p.path.dir && len > 30) p.s = Math.max(14, Math.min(len - 14, p.s));
     }
   }
   // Use the recorded sidewalk from the TaTa corner towards Espinosa.
@@ -134,10 +141,17 @@ function population(props, models, signals, ground, arrays, integral, shape) {
       reset();
       active = level;
       const pool = integral ? cars : cars.slice(0, density[level]);
-      traffic.cars = pool
-        .filter((c) => !vehicleContact(state.x, state.y, state.heading, c.body, player.vehicleShape))
-        .slice(0, population?.cars ?? density[level]);
-      people.people = crowd.slice(0, population?.people ?? walkers[level]);
+      const available = pool.filter(
+        (c) => !vehicleContact(state.x, state.y, state.heading, c.body, player.vehicleShape)
+      );
+      const selected = urbanDensity(
+        available,
+        crowd,
+        { cars: density[level], people: walkers[level] },
+        population
+      );
+      traffic.cars = selected.cars;
+      people.people = selected.people;
       vehicles.push(...traffic.cars.map((c) => c.body));
       if (parked) vehicles.push(...parked.bodies);
     }

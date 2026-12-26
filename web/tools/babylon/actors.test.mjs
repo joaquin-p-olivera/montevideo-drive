@@ -243,3 +243,25 @@ test('hero, street and distant vehicles keep independent slots and share rolling
   assert.deepEqual(place([14, 8, 46]), [2, 0, 1]);
   assert.equal(fleet.wheels.count, 12);
 });
+
+test('Buceo samples automatic density on reset and preserves explicit counts', async (t) => {
+  const { actors } = await district(t, true);
+  const player = { x: -113.4, y: 187.66, z: 15, heading: 0.559, speed: 0 };
+  function check(options, cars, people) {
+    actors.update(0, player, 2, options);
+    assert.equal(actors.stats().cars, cars);
+    assert.equal(actors.stats().people, people);
+    for (const car of actors.traffic.cars) {
+      assert.equal(car.fleet.drivers[car.slot], car);
+      assert.ok(actors.vehicles.includes(car.body));
+    }
+  }
+  check({ hour: 12 }, 100, 200);
+  check({ hour: 2 }, 100, 200);
+  actors.reset();
+  check({ hour: 2 }, 45, 50);
+  actors.reset();
+  check({ hour: 2, cars: 100, people: 200 }, 100, 200);
+  actors.reset();
+  check({ hour: 18 }, 100, 200);
+});

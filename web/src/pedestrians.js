@@ -78,7 +78,11 @@ function sample(path, s) {
     x: a[0] + (b[0] - a[0]) * t,
     y: a[1] + (b[1] - a[1]) * t,
     z: a[2] + (b[2] - a[2]) * t,
-    h: Math.atan2(b[1] - a[1], b[0] - a[0]),
+    // Face the crossing at the curb, including for the short vehicle sweep.
+    h:
+      path.dir && s === L[path.start]
+        ? Math.atan2(path.dir[1], path.dir[0])
+        : Math.atan2(b[1] - a[1], b[0] - a[0]),
   };
 }
 
@@ -99,7 +103,7 @@ function advanceWalker(p, dt, t, traffic, index) {
       const duration = path.length / p.speed;
       const [x, y] = path.pts[p.dir > 0 ? path.start : path.end];
       if (
-        !traffic.lights.canCross(path.x, path.y, path.dir, t, duration) ||
+        !traffic.lights.canCross(path.x, path.y, path.dir, t, duration + 0.3) ||
         vehicleAhead(traffic, x, y, path.dir[0] * step, path.dir[1] * step, duration)
       ) {
         p.s = gate;
@@ -159,11 +163,13 @@ export class Pedestrians {
     const n = this.people.length;
     if (n && traffic && signals.length) {
       const crossings = crossingPaths(signals, traffic.ground, arrays);
-      // Reserve one walker per surveyed midblock crossing without increasing
-      // the global crowd budget or changing the other walkers' seeded paths.
+      // Babylon renders a prefix of the seeded pool for each population.
+      // Keep crossings in the smallest profile without reassigning the
+      // landmark pedestrian at index zero or consuming any additional slots.
+      const first = Math.min(8, Math.max(0, n - crossings.length));
       crossings.slice(0, n).forEach((path, i) => {
         path.lengths = cumulative(path.pts);
-        Object.assign(this.people[n - 1 - i], { path, dir: 1, s: i % 2 ? 0 : 5, side: 0, speed: 1.65 });
+        Object.assign(this.people[first + i], { path, dir: 1, s: i % 2 ? 0 : 5, side: 0, speed: 1.65 });
       });
     }
     // torso + arms are separate so arms can swing; legs pivot at the hip

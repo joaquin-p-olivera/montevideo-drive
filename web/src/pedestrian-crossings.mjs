@@ -32,6 +32,16 @@ export function crossingPaths(signals, ground, arrays) {
     if (!pairs.has(group)) pairs.set(group, []);
     pairs.get(group).push({ x: x - 3 * c, y: y - 3 * s, c, s });
   }
+  // Solano north of Rivera. The two dashed boundaries in mark_pos lie
+  // 8.6 and 11.4 m along this arm from the junction of roads 79/81/83/85.
+  // The opposite signal is on a different arm, so do not pair the posts.
+  const north = signals.find(([x, y, , , group]) => group === 34 && Math.hypot(x + 111.07, y - 209.56) < 0.5);
+  if (north) {
+    const c = Math.cos(north[3]),
+      s = Math.sin(north[3]);
+    const gate = (side) => ({ x: -97.92 + 10 * c - side * s, y: 201.6 + 10 * s + side * c, c, s });
+    pairs.set(34, [gate(-7.25), gate(6.75)]);
+  }
   if (!pairs.size) return paths;
   // Don't build a second city-wide spatial index for these short approaches.
   const { sidewalk_pos: vertices, sidewalk_idx: faces } = arrays;
@@ -58,13 +68,17 @@ export function crossingPaths(signals, ground, arrays) {
     if (posts.length !== 2) continue;
     const [a, b] = posts;
     const length = Math.hypot(b.x - a.x, b.y - a.y);
-    if (length < 4 || length > 30 || a.c * b.c + a.s * b.s > -0.95) continue;
+    if (length < 4 || length > 30 || (group !== 34 && a.c * b.c + a.s * b.s > -0.95)) continue;
     const dir = [(b.x - a.x) / length, (b.y - a.y) / length];
     // Each walker approaches on foot, waits behind the curb and exits
     // along the other side. Sample elevations only at map load.
     const approach = (p) =>
       Array.from({ length: 11 }, (_, i) => point(p.x - p.c * i - p.s * 1.1, p.y - p.s * i + p.c * 1.1));
-    const pts = approach(a).reverse();
+    // Both approaches on Solano continue north, away from the junction.
+    const alongSolano = (p) =>
+      Array.from({ length: 10 }, (_, i) => point(p.x + p.c * (i + 1), p.y + p.s * (i + 1)));
+    const walk = group === 34 ? alongSolano : approach;
+    const pts = walk(a).reverse();
     const start = pts.length;
     const steps = Math.ceil(length / 0.5);
     for (let i = 0; i <= steps; i++) {
@@ -72,7 +86,14 @@ export function crossingPaths(signals, ground, arrays) {
       pts.push(point(a.x + dir[0] * d, a.y + dir[1] * d));
     }
     const end = pts.length - 1;
-    pts.push(...approach(b));
+    pts.push(...walk(b));
+    if (
+      group === 34 &&
+      pts.some(
+        ([x, y], i) => (i <= start || i >= end) && (ground.roadAt(x, y) != null || sidewalk(x, y) == null)
+      )
+    )
+      continue;
     paths.push({ pts, group, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, dir, length, start, end });
   }
   return paths;

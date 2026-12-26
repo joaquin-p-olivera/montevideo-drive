@@ -69,6 +69,8 @@ export async function startGame(webgl = false, loadCivilian = null) {
   const { save } = session;
   const world = el('world'),
     menu = el('options');
+  // Sample the clock only when spawning. Changing the sun must not teleport traffic.
+  if (!test) session.population.hour = settings.hour;
   const sim = await buceo(world, settings);
   const { drive, explore, engine, nav } = sim;
   const keys = new Set(),
@@ -224,6 +226,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
   }
   function updateTime(hour) {
     settings.hour = hour;
+    if (!test) session.population.hour = hour;
     settings.night = engine.hour(hour);
     el('clock').textContent = el('hourLabel').textContent = time(hour);
     el('hour').value = Math.round(hour * 60);
@@ -284,7 +287,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
   for (const key of ['people', 'cars']) {
     select(
       key,
-      [['', 'Según nivel'], ...profiles.slice(0, 4).map((p) => [p[key], p[key]])],
+      [['', 'Según nivel y hora'], ...profiles.slice(0, 4).map((p) => [p[key], p[key]])],
       session.population[key] ?? '',
       (v) => {
         session.population[key] = v ? Number(v) : undefined;
