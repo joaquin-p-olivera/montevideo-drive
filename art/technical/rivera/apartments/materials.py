@@ -165,12 +165,12 @@ def material(key, rng):
     return color, surface, 127.5 * (normal + 1)
 
 
-def atlas(output, rects):
+def atlas(output, rects, sample=material):
     rng = np.random.default_rng(450)
     images = [Image.new("RGB", (n, n)) for n in (2048, 1024, 1024)]
     for key in COLORS:
         x, y, _, _ = rects[key]
-        for target, array in zip(images, material(key, rng), strict=True):
+        for target, array in zip(images, sample(key, rng), strict=True):
             scale = target.width // 1024
             target.paste(
                 Image.fromarray(np.clip(array, 0, 255).astype("B")),
