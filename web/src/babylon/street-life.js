@@ -39,6 +39,7 @@ export function performer(person, root) {
     const stride =
       ((person.motionKey === 'resident' ? 1.45652 : 1.21404) * person.entry.height) / person.entry.bind;
     person.pose('walk', (metres / stride) % 1, 'wait', 0.018 * (1 - Math.cos(t * 1.8)), 1 - walking);
+    person.face?.look(t, 1);
   }
   function lean(amount) {
     for (const [name, fraction] of [

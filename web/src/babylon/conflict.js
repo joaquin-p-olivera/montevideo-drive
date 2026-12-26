@@ -79,8 +79,8 @@ export function confrontation(life, first, second, helper, witness) {
       const guard = p(12.75, 13.58, split + 0.1, split + 1);
       const answer = p(10.6, 11.29, 12.59, 13.12);
       const windup = fight ? p(16.16, 16.72, 16.76, 17) : 0;
-      a.talk(t - 9, 0.89 * argue, 0.13 * argue * Math.sin(5 * t));
-      b.talk(t - 10, 0.85 * answer, -0.11 * answer * Math.sin(6 * t));
+      a.talk(t - 9, 0.89 * argue, 0.13 * argue * Math.sin(5 * t), true);
+      b.talk(t - 10, 0.85 * answer, -0.11 * answer * Math.sin(6 * t), true);
       a.lean(0.1 * insist + 0.13 * argue + 0.16 * guard + 0.11 * push - 0.19 * windup + 0.12 * strike);
       b.lean(-0.09 * guard - 0.21 * p(15, 15.23, 15.41, 16) * Number(fight) - 0.25 * flinch);
       a.reach('R', point(ax - 0.17, 1.2 + 0.13 * Math.sin(6 * t), az + 0.47), insist, true);
@@ -151,7 +151,7 @@ export function confrontation(life, first, second, helper, witness) {
         walk(10, 14.15) + (fight ? walk(15.45, 18.1) : 0) + walk(split + 2, split + 10),
         t
       );
-      c.talk(t - 17, intervene, 0.08 * intervene * Math.sin(6 * t));
+      c.talk(t - 17, intervene, 0.08 * intervene * Math.sin(6 * t), true);
       for (const s of [-1, 1])
         c.reach(
           s < 0 ? 'L' : 'R',

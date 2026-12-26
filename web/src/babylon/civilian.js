@@ -2,6 +2,7 @@
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import { LoadAssetContainerAsync, Mesh, Quaternion, Vector3 } from '@babylonjs/core';
 
+import { expression } from './expression.js';
 import { catalog, pairIndex, dress } from './cast.js';
 import { gaitDistance } from '../walk-cycle.mjs';
 import running from './running.json' with { type: 'json' };
@@ -121,10 +122,17 @@ export async function loadCivilian(scene, key = 'commuter', source, look) {
       }
     }
   }
+  const face = look ? expression(assets, look.entry) : null;
   let previousWalker;
   function animate(time, idle, changed, walker, reaction) {
-    walk(time, idle, changed || (walker && walker !== previousWalker), walker && gaitDistance(walker));
+    const motion = walk(
+      time,
+      idle,
+      changed || (walker && walker !== previousWalker),
+      walker && gaitDistance(walker)
+    );
     if (walker?.run) run(walker);
+    face?.move(time, motion.phase, motion.standing, walker?.run ?? 0, reaction);
     previousWalker = walker;
     if (!reaction) return;
     const { turn, lean, startle } = reaction;
@@ -146,6 +154,7 @@ export async function loadCivilian(scene, key = 'commuter', source, look) {
     };
   }
   const person = {
+    face,
     mesh: anchor,
     pose,
     animate,
@@ -167,6 +176,7 @@ export function locomotion(mesh, pose, stride = strideMetres, frames = 139) {
     phase,
     standing,
     wait;
+  const motion = {};
   return (time, idle, changed, travel) => {
     const dt = time - previous;
     const distance = Math.hypot(mesh.position.x - x, mesh.position.z - z) / mesh.scaling.y;
@@ -183,9 +193,12 @@ export function locomotion(mesh, pose, stride = strideMetres, frames = 139) {
     // belongs to the walker and survives both culling and camera swaps.
     if (Number.isFinite(travel)) phase = cycle(travel / (mesh.scaling.y * stride));
     pose('walk', phase, 'wait', wait, standing);
+    motion.standing = standing;
+    motion.phase = phase;
     previous = time;
     x = mesh.position.x;
     z = mesh.position.z;
+    return motion;
   };
 }
 
