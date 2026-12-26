@@ -139,7 +139,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
   function present() {
     const camera = inspection && inspect(inspection);
     if (!camera) inspection = 0;
-    engine.setPose(camera || explore.pose());
+    engine.setPose(sim.control.view() || camera || explore.pose());
     engine.draw();
   }
   function schedule() {
@@ -179,6 +179,16 @@ export async function startGame(webgl = false, loadCivilian = null) {
   }
   function hud() {
     const p = explore.state();
+    const bus = sim.control.current();
+    if (bus) {
+      drive.car.audible = false;
+      lamps.hidden = true;
+      el('camera').textContent = 'Vista · C';
+      el('speed').firstElementChild.textContent =
+        (bus.model === 'electric' ? 'BYD 711' : 'Torino 027') + ' · ' + Math.round(3.6 * bus.v) + ' km/h';
+      el('hint').textContent = sim.control.hint();
+      return;
+    }
     // The CPU car is the audio source. Babylon renders the parked body separately.
     drive.car.audible = p.mode === 'drive';
     lamps.hidden = !drive.car.audible;
@@ -263,6 +273,7 @@ export async function startGame(webgl = false, loadCivilian = null) {
   function reset() {
     if (nav.active) return;
     inspection = 0;
+    sim.control.exit();
     sim.reset(session.level, session.population);
     nav.reset();
     hud();
@@ -357,7 +368,10 @@ export async function startGame(webgl = false, loadCivilian = null) {
     present();
   };
   el('night').onclick = () => updateTime(settings.night ? 12 : 22);
-  el('camera').onclick = () => toggle('KeyC');
+  el('camera').onclick = () => {
+    if (sim.control.current()) sim.control.key('KeyC');
+    else toggle('KeyC');
+  };
   el('reset').onclick = () => {
     reset();
     menu.close();
@@ -372,6 +386,21 @@ export async function startGame(webgl = false, loadCivilian = null) {
   addEventListener('keydown', (e) => {
     if (!playing || menu.open || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.code !== 'KeyJ' && e.code !== 'KeyV') inspection = 0;
+    if (
+      !paused() &&
+      !nav.active &&
+      !e.target.matches('input,select') &&
+      !e.repeat &&
+      (sim.control.current() || e.code === 'KeyU') &&
+      sim.control.key(e.code)
+    ) {
+      keys.clear();
+      e.preventDefault();
+      sim.step(0, keys);
+      hud();
+      return;
+    }
+    if (sim.control.current() && !['KeyN', 'KeyV', 'KeyP', 'Escape', 'KeyR'].includes(e.code)) return;
     if (nav.key(e)) {
       keys.clear();
       return;

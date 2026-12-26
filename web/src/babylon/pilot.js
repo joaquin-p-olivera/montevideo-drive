@@ -1,3 +1,4 @@
+import { busControl } from './bus-control.js';
 import { centerSun } from './film.js';
 import { createNavigator } from './navigator.js';
 import { createDrive } from './drive.js';
@@ -35,11 +36,15 @@ export async function buceo(canvas, settings) {
   let clock = 0,
     level = settings.session?.level ?? 1,
     population = settings.session?.population;
+  let control;
   pilot.update = (dt) => {
     clock += dt;
     drive.lights.advance(dt, drive.car);
     const player = drive.state();
-    const observer = pilot.explore?.state();
+    const seat = control?.view();
+    const observer = seat
+      ? { ...player, mode: 'drone', x: seat.eye[0] - 116, y: 188 - seat.eye[2], z: seat.eye[1] + 15 }
+      : pilot.explore?.state();
     pilot.actors.update(dt, player, level, population, observer, pilot.explore?.walker());
     if (pilot.rig.place(player, clock, level, observer)) {
       const center = pilot.rig.focus;
@@ -49,6 +54,7 @@ export async function buceo(canvas, settings) {
     pilot.sky?.update(player, clock);
   };
   const engine = await babylon(canvas, data, settings.ssr, { ...settings, enhanced: true }, device);
+  control = busControl(pilot.actors.traffic);
   engine.wet(settings.wet);
   const triangles =
     data.groups.reduce((n, g) => n + g.indices.length / 3, 0) +
@@ -82,7 +88,7 @@ export async function buceo(canvas, settings) {
     pilot.update(0);
   };
   function step(dt, keys) {
-    (pilot.explore ?? drive).step(dt, keys);
+    if (!control.current()) (pilot.explore ?? drive).step(dt, keys);
     pilot.update(dt);
   }
   async function view([x, y, z, lx, ly, lz]) {
@@ -156,6 +162,7 @@ export async function buceo(canvas, settings) {
         ];
       });
     },
+    control,
     traffic: pilot.actors.traffic,
     ready: () => pilot.view.ready?.(),
     explore: pilot.explore,

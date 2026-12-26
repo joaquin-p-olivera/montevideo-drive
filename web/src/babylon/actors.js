@@ -1,3 +1,4 @@
+import { busDoors } from '../bus-doors.js';
 import { busRenderer } from './cutcsa.js';
 import { articulate, updateReactions, resetReactions } from './pedestrian-reactions.mjs';
 import { trafficLamps } from './traffic-lamps.js';
@@ -129,6 +130,7 @@ function population(props, models, signals, ground, arrays, integral, shape) {
     for (const [i, car] of cars.entries()) {
       const { body, ...state } = starts[i];
       Object.assign(car, state, { waitingAt: null, yellowStop: false, distance: 0 });
+      if (car.doors) car.doors = busDoors(car.model);
       Object.assign(car.body, body);
     }
     crowd.forEach((p, i) => Object.assign(p, seeds[i]));

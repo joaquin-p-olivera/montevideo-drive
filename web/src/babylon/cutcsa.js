@@ -1,3 +1,5 @@
+import { foldingDoors, finishPaint, beamSpill } from './bus-fittings.js';
+import { busDoors } from '../bus-doors.js';
 import { busAtlas } from './bus-atlas.js';
 import { busCab, busEye } from './bus-cab.js';
 import { nose, flank } from '../cutcsa-shell.js';
@@ -28,6 +30,7 @@ export function riveraBuses(traffic, stops) {
       path,
       bus: true,
       model: variant,
+      doors: busDoors(variant),
       mesh: new Levels(),
       s: boarding ? leg.boarding : seed.s,
       v: boarding ? 0 : seed.v,
@@ -113,8 +116,17 @@ function lettering(scene, texture, variant) {
   mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
   mat.metallic = 0;
   mat.roughness = 0.46;
-  mat.emissiveTexture = mat.albedoTexture;
-  mat.emissiveColor.set(0.25, 0.25, 0.25);
+  const mask = canvas.getContext('2d');
+  mask.clearRect(1024, 0, 1024, 192);
+  mask.clearRect(0, 192, 2048, 160);
+  mask.clearRect(512, 352, 1536, 160);
+  mask.clearRect(0, 512, 2048, 128);
+  const emission = document.createElement('canvas');
+  emission.width = 1024;
+  emission.height = 512;
+  emission.getContext('2d').drawImage(canvas, 0, 0, 1024, 512);
+  mat.emissiveTexture = texture(emission);
+  mat.emissiveColor.set(1.35, 1.04, 0.78);
   return mesh;
 }
 
@@ -130,6 +142,7 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
   shadow.backFaceCulling = false;
   shadow.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
   const materials = new Map();
+  const spill = texture && beamSpill(scene, root, texture, driver.model === 'electric');
   function finish(name) {
     if (materials.has(name)) return materials.get(name);
     const mat = new PBRMaterial(root.name + ' ' + name, scene);
@@ -137,6 +150,11 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
     const glass = name === 'bus-glass';
     mat.metallic = glass ? 0.34 : name === 'rolling-wheels' ? 0.12 : 0.21;
     mat.roughness = glass ? 0.105 : name === 'rolling-wheels' ? 0.64 : 0.32;
+    if (name === 'bus-body') {
+      mat.clearCoat.isEnabled = true;
+      mat.clearCoat.roughness = 0.255;
+      if (texture) mat.albedoTexture = finishPaint(texture);
+    }
     if (glass) {
       mat.albedoColor = new Color3(0.034, 0.073, 0.092);
       mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
@@ -157,7 +175,13 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
     let wheels, occupant;
     for (const part of source.children) {
       const mesh = new Mesh(root.name + ' ' + part.name, scene);
-      geometry([[part.geometry]]).applyToMesh(mesh);
+      const vertices = geometry([[part.geometry]]);
+      if (part.name === 'bus-body') {
+        vertices.uvs = [];
+        const p = vertices.positions;
+        for (let i = 0; i < p.length; i += 3) vertices.uvs.push(0.5 + (p[i] + p[i + 2]) / 7, p[i + 1] / 3.4);
+      }
+      vertices.applyToMesh(mesh);
       mesh.material = finish(part.name);
       if (part.name === 'bus-driver') occupant = mesh;
       mesh.receiveShadows = true;
@@ -180,6 +204,7 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
   const close = build(true),
     far = build(false);
   if (texture) lettering(scene, texture, driver.model).parent = close.group;
+  const animate = foldingDoors(scene, close.group, driver, materials.get('bus-glass'));
   const cockpit = busCab(scene, close.group, geometry);
   let near = false;
   root.setEnabled(false);
@@ -192,6 +217,9 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
     vehicleRotation(root.rotationQuaternion, 0, r.y, r.z);
     near = distance < (near ? 72 : 65);
     close.group.setEnabled(near);
+    if (near) animate();
+    const power = driver.doors.lamps ?? lights;
+    spill?.(distance < 55 ? power : 0);
     far.group.setEnabled(!near);
     const inside =
       near &&
@@ -207,7 +235,7 @@ export function busRenderer(scene, driver, texture, geometry, contact) {
     (near ? close : far).roll(driver.distance);
     materials
       .get('bus-front')
-      .emissiveColor.set(0.12 + lights * 1.6, 0.14 + lights * 1.7, 0.14 + lights * 1.8);
-    materials.get('bus-rear').emissiveColor.set(driver.wait > 0 ? 1.4 : 0.14 + lights * 0.7, 0.016, 0.005);
+      .emissiveColor.set(0.025 + power * 3.4, 0.024 + power * 2.97, 0.022 + power * 2.18);
+    materials.get('bus-rear').emissiveColor.set(driver.braking ? 2.8 : 0.06 + power * 0.65, 0.016, 0.005);
   };
 }

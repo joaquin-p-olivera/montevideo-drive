@@ -31,10 +31,19 @@ export function busAtlas(ctx, e) {
     ctx.stroke();
   }
   const number = e ? '711' : '027';
-  label(0, 0, 1024, 192, gold, 'bold 151px monospace', e ? '141 ADUANA' : '105 GEANT', dark);
-  ctx.fillStyle = '#13191c';
-  for (let i = 0; i < 1024; i += 6) ctx.fillRect(i, 0, 1.6, 192);
-  for (let i = 0; i < 192; i += 6) ctx.fillRect(0, i, 1024, 1.6);
+  // Sample the glyphs on a regular LED matrix, keeping dark cells visible.
+  const display = e ? '141 ADUANA' : '105 GEANT';
+  label(0, 0, 1024, 192, 'white', 'bold 164px monospace', display, 'black');
+  const bits = ctx.getImageData(0, 0, 1024, 192).data;
+  ctx.fillStyle = '#080c10';
+  ctx.fillRect(0, 0, 1024, 192);
+  for (let y = 4; y < 192; y += 8)
+    for (let x = 4; x < 1024; x += 8) {
+      if (bits[4 * (y * 1024 + x)] > 98) {
+        dot(x, y, 4, '#e98020');
+        dot(x, y, 2.95, '#ffcc69');
+      } else dot(x, y, 2.7, '#151719');
+    }
   // Paint the two arcs of the Cutcsa roundel separately.
   ctx.save();
   ctx.translate(90, 271);

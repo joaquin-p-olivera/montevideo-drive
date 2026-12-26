@@ -2,6 +2,23 @@
 
 Abrí `play.html` con el perfil Normal o Alta y tránsito habilitado. Desde el inicio avanzá por Rivera, cruzá Solano López y mirá el carril contrario. Al iniciar la simulación, el diésel está detenido unos 310 m al este del punto de partida y el eléctrico viene detrás. La posición al cruzarte con ellos depende de los semáforos y de las colas.
 
+## Control de puertas y luces
+
+[Video de apertura y cierre en marcha](puertas.mp4) · [BYD con las tres puertas abiertas](abiertas.jpg) · [Cartel y faros de noche](noche.jpg)
+
+Con tránsito activo y sin un viaje de navegación en curso, pulsá **U** para pasar del vehículo del jugador al Torino, al BYD y de vuelta al jugador. El ómnibus sigue el tránsito de Rivera. Podés cambiar las puertas sin frenar, incluso durante una animación. El movimiento del vehículo del jugador queda en pausa mientras operás el ómnibus.
+
+| Tecla | Torino | BYD |
+| --- | --- | --- |
+| 1 | Delantera | Delantera |
+| 2 | Trasera | Central |
+| 3 | Sin función | Trasera |
+| C | Lateral, tres cuartos y cabina | Lateral, tres cuartos y cabina |
+| L | Automático, encendido, apagado | Automático, encendido, apagado |
+| N | Día o noche | Día o noche |
+
+Cada par de hojas gira hacia adentro. La apertura dura 1,12 s y el cierre 1,28 s con aceleración y frenado progresivos. Al cambiar de unidad vuelve el ciclo automático de la parada. El accionamiento manual nunca modifica la velocidad objetivo.
+
 ## Marcopolo Torino 2007 · 027
 
 ![Diésel en Rivera](diesel.jpg)
@@ -24,16 +41,16 @@ Las proporciones son estimaciones visuales que combinan varias unidades. Las fot
 
 Los letreros **105 GEANT** y **141 ADUANA** y las matrículas son ilustrativos. Ambos coches utilizan el tramo existente del simulador por Rivera hacia el oeste. La parada municipal está en (147,58 m, 353,43 m) en el sistema local. El vehículo se aproxima al cordón, espera seis segundos y sale al carril. Al terminar el tramo se recicla al comienzo del servicio. No se implementó el recorrido completo de una línea ni horarios de CUTCSA.
 
-Son vehículos del tránsito. Las puertas son fijas, el conductor es estático y no hay ascenso de pasajeros, selección como vehículo del jugador ni audio específico para la propulsión eléctrica. Se conserva la física de ómnibus del proyecto. Se sustituyen dos vehículos del conjunto inicial antes de distribuir las instancias, respetando el total por perfil. Un límite manual de población muy bajo puede dejarlos fuera.
+Son vehículos del tránsito. El conductor es estático y no hay ascenso de pasajeros, selección como vehículo del jugador ni audio específico para la propulsión eléctrica. Se conserva la física de ómnibus del proyecto. Se sustituyen dos vehículos del conjunto inicial antes de distribuir las instancias, respetando el total por perfil. Un límite manual de población muy bajo puede dejarlos fuera.
 
 ## Geometría y pruebas
 
 Ejes locales en metros con +X hacia delante, +Y hacia arriba y +Z hacia las puertas. Ejes de ruedas en X ±3, centros a Z ±1,09 y radio de 0,48 m. La colisión reserva 11,96 × 2,60 m, sin contar retrovisores. La rotación de los neumáticos sigue la distancia recorrida. La inclinación longitudinal usa la altura del terreno en ambos ejes.
 
-El volante tiene pivote propio. A menos de 22 m aparecen el tablero y el volante. Al ubicar la cámara de inspección en el puesto del conductor se oculta el chofer y se aclara el vidrio. Los indicadores son estáticos. No hay cámara de conducción seleccionable.
+El volante tiene pivote propio. A menos de 22 m aparecen el tablero y el volante. Al ubicar la cámara de inspección en el puesto del conductor se oculta el chofer y se aclara el vidrio. Los indicadores son estáticos. La cámara interior permite observar la ruta, sin transferir dirección, acelerador o freno al jugador.
 
-Cada coche genera una textura de 2048 × 1024 en memoria. El modelo cercano cambia al lejano a 72 m y vuelve a aparecer a 65 m. Se ocultan a 235 m. Presupuesto por unidad de 8000 triángulos cerca y 1600 lejos.
+Cada coche genera una textura de 2048 × 1024, una máscara emisiva para la matriz LED y el tablero, una textura de suciedad de la carrocería y una atenuación radial para los faros. La luz en el asfalto se simula con planos aditivos, sin sombras dinámicas de los faros. El modelo cercano cambia al lejano a 72 m y vuelve a aparecer a 65 m. Se ocultan a 235 m. Presupuesto por unidad de 8000 triángulos cerca y 1600 lejos.
 
-En `web/`, ejecutá `node --test --test-isolation=none tools/urban-bus-model.test.mjs tools/babylon/actors.test.mjs`. Se comprueban dimensiones, geometría, parada, giro de ruedas, visibilidad de cabina, reinicio y densidades de tránsito.
+En `web/`, ejecutá `node --test --test-isolation=none tools/bus-doors.test.mjs tools/urban-bus-model.test.mjs tools/babylon/actors.test.mjs`. Se comprueban dimensiones, geometría, parada, giro de ruedas, visibilidad de cabina, reinicio y densidades de tránsito.
 
-Capturas de Chromium con WebGL 2 a las 15 h del juego, con cámara de inspección. No se midió rendimiento en hardware de destino.
+Capturas en Chromium con WebGL 2 de día y de noche. El video sin audio usa pasos de simulación de 1/30 s y seis capturas por segundo. La banda inferior muestra la velocidad y la apertura angular de cada par de hojas según la simulación. El refugio de la parada tapa parte del Torino al arrancar. Las capturas preceden al ajuste final de las normales de las hojas y del indicador de velocidad. No se midió rendimiento en hardware de destino.

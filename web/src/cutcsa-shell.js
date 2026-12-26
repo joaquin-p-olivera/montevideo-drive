@@ -1,3 +1,4 @@
+import { entrances } from './bus-doors.js';
 import * as Geo from './geometry/index.js';
 
 // Stations estimated from the supplied front and three-quarter fleet photos.
@@ -8,14 +9,14 @@ const black = 0x10151d,
   amber = 0xff8c19;
 const lerp = Geo.scalar.lerp;
 export function nose(electric, z, y, d = 0) {
-  const rake = Math.max(0, y - 1.08) * (electric ? 0.088 : 0.054);
-  const bow = (electric ? 0.125 : 0.092) * z * z;
+  const rake = Math.max(0, y - 1.08) * (electric ? 0.074 : 0.062);
+  const bow = (electric ? 0.145 : 0.12) * z * z;
   return [
     5.926 -
       rake -
       bow -
       0.09 * Math.max(0, (0.48 - y) / 0.19) -
-      0.105 * Math.max(0, (y - 2.93) / 0.31) ** 2 +
+      0.075 * Math.max(0, (y - 2.93) / 0.31) ** 2 +
       d,
     y,
     z,
@@ -42,7 +43,8 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
       d,
       key
     );
-  row(0.29, 0.48, navy);
+  row(0.29, 0.348, 0x10192b);
+  row(0.348, 0.48, navy);
   row(0.48, 0.573, navy, 0.012);
   strip(() => 0.573, shoulder, e ? 0x111e3a : navy, 0.006);
   strip(shoulder, sill, paint);
@@ -54,8 +56,10 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
     0.004,
     'glass'
   );
-  row(2.47, 2.96, black);
-  row(2.96, 3.08, paint);
+  const crown = (z) => 2.989 - 0.097 * z ** 6;
+  strip(() => 2.47, crown, black);
+  strip(crown, () => 3.08, paint);
+
   row(3.08, 3.24, paint);
   // Red arc narrows into the posts. The diesel has a straight centre section.
   const line = (z) =>
@@ -81,6 +85,22 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
     );
   };
   if (near) {
+    for (const side of sides) {
+      // Moulded rubber corners, ceramic border and stainless belt trim.
+      const lip = (z) => sill(z) + 0.05 + 0.13 * Math.abs(z) ** 12;
+      strip(sill, lip, black, 0.013, 'body', steps(5, side * 0.72, side * 1.06));
+      strip(
+        (z) => 2.49 - 0.134 * Math.abs(z) ** 12,
+        () => 2.5,
+        black,
+        0.013,
+        'body',
+        steps(5, side * 0.72, side * 1.06)
+      );
+      patch([side * 1.018, side * 1.06], [sill(1.05), 2.93], (z, y) => face(z, y, 0.016), true, black);
+    }
+    strip((z) => shoulder(z) - 0.025, shoulder, 0x060f19, 0.024);
+    strip((z) => sill(z) - 0.014, sill, steel, 0.014);
     badge(0, e ? 0.68 : 0.775, 0.075, steel, 0.029, 'body', e ? 1.34 : 1);
     badge(0, e ? 0.68 : 0.775, 0.065, black, 0.035, 'body', e ? 1.34 : 1);
     patch(steps(6, -0.278, 0.278), [0.348, 0.511], (z, y) => face(z, y, 0.025), true, black);
@@ -123,12 +143,13 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
         badge(s * x, y, 0.068, e ? 0x030815 : 0x44474b, 0.034);
         badge(s * x, y, 0.056, steel, 0.039);
       }
-      badge(s * x, y, near ? 0.042 : 0.058, 0xcee0eb, 0.044, 'front');
+      badge(s * x, y, near ? 0.042 : 0.058, 0xcbd5dc, 0.044, 'front');
     }
     if (!e) badge(s * 0.973, 0.982, 0.029, amber, 0.038, 'body', 1.55);
     if (near) {
-      badge(s * 0.839, 0.439, 0.064, black, 0.018);
-      badge(s * 0.839, 0.439, 0.044, 0xf9edd0, 0.023, 'front');
+      badge(s * 0.936, 2.797, 0.029, 0xdd8132, 0.029, 'body', 1.37);
+      badge(s * 0.839, 0.439, 0.064, black, 0.036);
+      badge(s * 0.839, 0.439, 0.044, 0xf9edd0, 0.044, 'front');
       // Roof-mounted parallel arms on the Torino, low pivots on the BYD.
       const arm = (x0, y0, x1, y1, w, d) =>
         patch(
@@ -157,7 +178,7 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
       const at = end === 1 ? face : back;
       for (let i = 1; i < rings.length; i++) {
         const y = rings[i];
-        const color = y <= 0.59 ? navy : y === 2.63 ? black : paint;
+        const color = y <= (e ? 0.59 : 0.814) ? navy : y === 2.63 ? black : paint;
         patch(
           steps(near ? 4 : 2, 0, Math.PI / 2),
           [rings[i - 1], y],
@@ -168,8 +189,19 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
       }
     }
     const wall = (x, y, d = 0) => [x, y, s * (flank(y) + d)];
-    const panel = (a, b, y, h, color, d = 0, key = 'body') =>
+    const gaps = s > 0 ? entrances[e ? 'electric' : 'diesel'] : [];
+    const panel = (a, b, y, h, color, d = 0, key = 'body', clip = near && y < 2.64) => {
+      if (clip)
+        for (const [left, right] of gaps) {
+          if (b <= left || a >= right) continue;
+          if (a < left) panel(a, left, y, h, color, d, key);
+          if (b > right) panel(right, b, y, h, color, d, key);
+          return;
+        }
       patch([a, b], [y, h], (x, v) => wall(x, v, d), s < 0, color, key);
+      if (near && s > 0 && y === 0.29 && d === 0)
+        patch([a, b], [0.74, 1.22], (x, z) => [x, 0.74, z], true, 0x343b40);
+    };
     const skirt = e ? 0.456 : 0.839,
       window = e ? 1.265 : 1.507;
     for (const [a, b] of [
@@ -203,6 +235,7 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
     panel(-5.53, 5.53, 2.64, 2.96, paint);
     panel(-5.53, 5.53, 2.96, 3.105, paint);
     panel(-5.53, 5.53, 3.105, 3.24, paint);
+    if (near) panel(-5.53, 5.53, 0.308, 0.335, 0x0c1423, 0.011);
     if (near) panel(-5.53, 5.53, 2.638, 2.658, black, 0.008);
     const openings = e
       ? [-5.53, -4.19, -2.39, -0.66, 0.66, 2.29, 4.21, 5.53]
@@ -214,27 +247,19 @@ export function cutcsaShell({ near, electric: e, patch, add, box, steps }) {
         b = openings[i + 1],
         m = (a + b) / 2;
       const first = i === openings.length - 2;
-      const door = s > 0 && (first || (e ? i === 0 || i === 3 : i === 1));
-      if (door) {
-        panel(a, b, 0.301, 2.645, e ? black : paint, 0.018);
-        for (const center of [(a + m) / 2, (m + b) / 2]) {
-          const w = (b - a) / 4 - 0.056;
-          panel(center - w - 0.016, center + w + 0.016, 0.555, 2.48, 0x18202a, 0.025);
-          panel(center - w, center + w, 0.59, 2.46, 0xb6c5cf, 0.029, 'glass');
-          if (near) {
-            panel(center - w, center + w, 1.198, 1.271, e ? black : paint, 0.037);
-            panel(center - w, center + w, 0.388, 0.425, steel, 0.038);
-            patch(
-              [center - w, center + w],
-              unit,
-              (x, t) => wall(x, 1.11 + 0.77 * Math.abs(x - m) + 0.042 * t, 0.041),
-              s < 0,
-              0xe6a022
-            );
-          }
+      if (gaps.some(([left]) => a === left)) {
+        if (!near) {
+          panel(a, b, 0.29, 2.64, black, 0.018);
+          panel(m - 0.02, m + 0.02, 0.32, 2.62, steel, 0.03);
+        } else {
+          box(m, 0.418, 0.98, b - a, 0.195, 0.54, black);
+          box(m, 0.616, 0.824, b - a, 0.218, 0.24, 0x4a5056);
+          for (const [y, z] of [
+            [0.52, 1.218],
+            [0.73, 0.932],
+          ])
+            box(m, y, z, b - a, 0.022, 0.051, 0xe2ae33);
         }
-        panel(m - 0.02, m + 0.02, 0.31, 2.63, black, 0.042);
-        panel(a, b, 0.31, 0.347, steel, 0.04);
         continue;
       }
       const lo = first ? 1.112 : window,

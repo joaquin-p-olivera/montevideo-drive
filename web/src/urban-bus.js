@@ -357,7 +357,7 @@ export function busModel(near, variant) {
     // Seats stand clear of the centre aisle and the three door wells.
     const rail = 0xe8ae30,
       seat = electric ? 0x265179 : 0x284675;
-    box(0, 0.68, 0, 11.25, 0.12, 2.43, 0x3b4143);
+    box(0, 0.68, -0.236, 11.25, 0.12, 1.958, 0x3b4143);
     box(0, 2.68, 0, 11.24, 0.09, 2.24, 0xbdbab0);
     for (const side of [-1, 1]) {
       box(0, 2.38, 0.57 * side, 10.25, 0.036, 0.036, rail);
@@ -371,7 +371,7 @@ export function busModel(near, variant) {
           base = Math.abs(x) > 2.4 ? 1.29 : 1.11;
         box(x, base, z, 0.44, 0.11, 0.55, seat);
         box(x - 0.21, base + 0.275, z, 0.094, 0.59, 0.54, seat);
-        box(x - 0.21, base + 0.59, z, 0.052, 0.052, 0.34, rail);
+        patch([-0.17, 0.17], [0.56, 0.612], (u, v) => [x - 0.154, base + v, z + u], true, rail);
       }
     }
     box(5.37, 1.15, -0.38, 0.52, 0.18, 1.36, trim);
@@ -412,7 +412,7 @@ export function busModel(near, variant) {
     // identical to the rolling cars so the same distance rule applies.
     sections.wheel = [];
     const point = (angle, radius, z) => [radius * Math.cos(angle), radius * Math.sin(angle), z - track];
-    const angles = steps(near ? (electric ? 18 : variant ? 20 : 32) : 12, 0, Math.PI * 2);
+    const angles = steps(near ? (variant ? 18 : 32) : 12, 0, Math.PI * 2);
     // Lathed radial sections. +Z outside, recessed wheel centre.
     const profile = near
       ? [

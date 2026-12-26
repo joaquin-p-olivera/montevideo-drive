@@ -365,11 +365,17 @@ test('Rivera service replaces two seeds, leaves the stop and follows density res
     (call) => call.this === wheel && call.arguments[0] === 'matrix'
   ).arguments[1];
   const before = matrices[0];
+  diesel.doors.manual = true;
+  diesel.doors.leaves[0].open = true;
+  electric.doors.manual = true;
+  electric.doors.leaves[2].open = true;
   for (let i = 0; i < 150; i++) actors.update(1 / 30, player, 0, {}, observer);
   assert.equal(diesel.s, start);
   assert.ok(electric.distance > 0);
+  assert.equal(electric.doors.leaves[2].travel, 1);
   for (let i = 0; i < 90; i++) actors.update(1 / 30, player, 0, {}, observer);
   assert.ok(diesel.distance > 0);
+  assert.equal(diesel.doors.leaves[0].travel, 1);
   assert.notEqual(before, matrices[0]);
   actors.reset();
   actors.update(0, player, 0, { cars: 0 }, observer);

@@ -6,6 +6,7 @@ import { createLeaderFinder } from './traffic-kernel.mjs';
 import { cruiseLimit, findLeaders, followingLimit } from './following.mjs';
 import { vehicleBody, playerAhead, impactSpeed, trafficContact } from './vehicle-contact.mjs';
 import { wheelPose } from './wheel-contact.js';
+import { stepDoors } from './bus-doors.js';
 import { urbanBus } from './urban-bus.js';
 // Light traffic on the real street network, plus traffic lights that cars obey.
 import { CAR_COLORS, CAR_MODELS, MovingFleet } from './cars.js';
@@ -746,6 +747,7 @@ export class Traffic {
           car.wait -= dt;
           target = 0;
         }
+        if (car.doors) stepDoors(car, dt);
       }
       const stopGap = stops.get(car);
       if (stopGap !== undefined && dt > 0) {
@@ -805,6 +807,7 @@ export class Traffic {
       car.distance = (car.distance ?? 0) + car.v * dt;
       if (car.body) Object.assign(car.body, { x, y, heading: next.heading });
       if (car.bus) {
+        if (car.doors) car.braking = car.v < this.speeds[index - 1] - 0.01 || car.v === 0;
         const dx = Math.cos(car.heading) * 3,
           dy = Math.sin(car.heading) * 3;
         const front = this.ground.heightAt(x + dx, y + dy),
