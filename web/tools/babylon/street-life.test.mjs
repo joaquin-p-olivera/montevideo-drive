@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NullEngine, Scene, Vector3 as V } from '@babylonjs/core';
+import { blockContainers } from '../../src/babylon/rivera-block.js';
 import { buildContainers } from '../../src/prop-instances.js';
 import { catalog } from '../../src/babylon/cast.js';
 import { loadCivilian } from '../../src/babylon/civilian.js';
@@ -215,4 +216,19 @@ test('speech follows the outcome and never attributes lines to missing witnesses
   assert.equal(dialogue(18, 'fight', cast), '');
   assert.match(dialogue(18, 'fight', { ...cast, helper: 'C' }), /^C/);
   assert.equal(dialogue(18, 'argue', { ...cast, helper: 'C' }), '');
+});
+
+test('Showcase hands off only the interactive bin and leaves unrelated LODs intact', async (t) => {
+  const pilot = await fixture(t);
+  const sites = [];
+  const retained = blockContainers(pilot.props.containers, sites);
+  pilot.instances = buildContainers(retained);
+  pilot.blockSites = sites;
+  const visible = sites.filter((s) => Math.hypot(s.x + 115.11, s.y - 198.73) > 0.1);
+  assert.equal(visible.length, sites.length - 1);
+  assert.equal(installStreet(pilot.scene, { ...pilot, wardrobe: { ...pilot.wardrobe, resident: {} } }), null);
+  assert.equal(sites.length, visible.length + 1);
+  assert.ok(installStreet(pilot.scene, pilot));
+  assert.deepEqual(sites, visible);
+  assert.ok(pilot.instances.every((m) => m.count === retained.length));
 });
