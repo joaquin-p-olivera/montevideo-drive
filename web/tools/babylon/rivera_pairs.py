@@ -11,10 +11,10 @@ from PIL import Image, ImageChops, ImageStat
 from rivera_peak import TICKS, VIEWS
 
 
-def check(root, name, tick, hour, weather, size, pose=None):
+def check(root, name, tick, hour, weather, size, pose=None, candidate='after'):
     states = []
     digest = {}
-    for revision in ('before', 'after'):
+    for revision in ('before', candidate):
         folder = root/revision
         data = json.loads((folder/(name+'.json')).read_text())
         state = data['state']
@@ -46,7 +46,7 @@ def check(root, name, tick, hour, weather, size, pose=None):
     expected = dict(temporal=True, softSun=True, aoSamples=24, asphaltSize=4096, probes=True)
     if b.get('riveraQuality') != expected or b['sunMapSize'] != 2048:
         raise ValueError(f'{name}: incomplete quality settings')
-    with Image.open(root/'before'/(name+'.jpg')) as old, Image.open(root/'after'/(name+'.jpg')) as new:
+    with Image.open(root/'before'/(name+'.jpg')) as old, Image.open(root/candidate/(name+'.jpg')) as new:
         delta = ImageStat.Stat(ImageChops.difference(old, new)).mean
     return dict(name=name, tick=tick, hour=hour, weather=weather, camera=pose or a['chase'],
                 activeIndices=[a['indices'], b['indices']], textures=[a['textures'], b['textures']],
