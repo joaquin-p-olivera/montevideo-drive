@@ -44,7 +44,7 @@ def check_facades(tiles, index, added):
     return sorted(sid for sid, count in expected.items() if not count)
 
 
-def inspect(bundle, certificate, out, *, rivera=False):
+def inspect(bundle, certificate, out, *, rivera=False, recovery=False):
     out.mkdir(parents=True)
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         seed, plan, receipt = restore(bundle, Path(tmp)/"world", certificate)
@@ -71,6 +71,14 @@ def inspect(bundle, certificate, out, *, rivera=False):
                       facades=preview["stats"], navigation=ge["stats"], repairs=plan.get("repairs", []),
                       routePeakBytes=max(p["browserRoute"]["residentAndReservedBytes"]["maximum"] for p in proofs),
                       batches=[p["totalTiles"] for p in proofs], fronts=index["totals"])
+        if recovery:
+            from regional_recovery import generate
+            from regional_recovery_photos import changes, inventory
+            baseline = inventory(seed.index.parent, {t["id"] for t in world["tiles"]})
+            camera = dict(selected=0, analyzed=0, worldRevision=seed.revision,
+                          priorRevision=index["observationRevision"])
+            result = generate(seed.world, world, certificate, changes(baseline, baseline, camera), out/"recovery")
+            report["recovery"] = result["totals"]
         if rivera:
             import regional_rivera
             regional_rivera.export(seed.world, world, index, certificate, out/"rivera")
@@ -86,5 +94,6 @@ if __name__ == "__main__":
     parser.add_argument("--certificate", required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--rivera", action="store_true", help="Export the Rivera sector review pack")
+    parser.add_argument("--recovery", action="store_true", help="Audit every sector without new imagery")
     args = parser.parse_args()
-    inspect(args.checkpoint, args.certificate, args.out, rivera=args.rivera)
+    inspect(args.checkpoint, args.certificate, args.out, rivera=args.rivera, recovery=args.recovery)

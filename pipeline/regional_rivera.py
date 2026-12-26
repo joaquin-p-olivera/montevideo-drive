@@ -21,7 +21,7 @@ LOCAL_ID = 879
 BOUNDARY_BAND_M = .02
 
 
-def roof(assets):
+def roof_triangles(assets):
     """Project the actual indexed roof triangles, preserving recesses and courtyards."""
     arrays = read(assets/"city.json")["arrays"]
     raw = base64.b64decode((assets/"city.b64.txt").read_bytes())
@@ -36,19 +36,29 @@ def roof(assets):
     owners = load("roof_bld", "uint16", "<u2")
     indices = load("roof_idx", "uint32", "<u4").reshape(-1, 3)
     require(len(vertices) == len(owners) and np.all(indices < len(owners)), "Invalid roof mesh")
-    selected = owners[indices] == LOCAL_ID
-    require(selected.any() and np.all(selected.any(axis=1) == selected.all(axis=1)), "Check local roof IDs")
-    points = vertices[indices[selected.all(axis=1)]] * np.array(spec["span"]) / 65535 + spec["min"]
+    ids = owners[indices]
+    require(np.all(ids == ids[:, :1]), "Check local roof IDs")
+    points = vertices[indices] * np.array(spec["span"]) / 65535 + spec["min"]
     origin = np.mean(np.array(config.BBOX).reshape(2, 2), axis=0)
-    polygons = shapely.polygons(points[:, :, :2] + origin)
-    outline = shapely.union_all(polygons[shapely.area(polygons) > 0])
+    return ids[:, 0], points[:, :, :2] + origin
+
+
+def project(points):
+    polygons = shapely.polygons(points)
+    return shapely.union_all(polygons[shapely.area(polygons) > 0])
+
+
+def roof(assets):
+    ids, points = roof_triangles(assets)
+    outline = project(points[ids == LOCAL_ID])
     require(outline.is_valid and outline.area > 0, "Invalid local roof projection")
     return outline
 
 
-def compare(outline, models, pivot):
+def compare(outline, models, pivot=None, *, local_id=LOCAL_ID):
     """A strong overlap nominates a counterpart for PE review, never a deletion."""
-    require(outline.distance(shapely.Point(pivot)) < 5, "Recheck the local storefront anchor")
+    if pivot is not None:
+        require(outline.distance(shapely.Point(pivot)) < 5, "Recheck the local storefront anchor")
     interior = outline.buffer(-BOUNDARY_BAND_M)
     candidates = []
     for bid, (building, footprint) in models.items():
@@ -63,7 +73,7 @@ def compare(outline, models, pivot):
     candidates.sort(key=lambda b: (-b["iou"], b["id"]))
     supported = [c for c in candidates if c["interiorOverlap"]]
     unique = len(supported) == 1 and supported[0]["iou"] >= .8
-    return dict(localId=LOCAL_ID, projectedRoofM2=round(outline.area, 3), candidates=candidates,
+    return dict(localId=local_id, projectedRoofM2=round(outline.area, 3), candidates=candidates,
                 boundaryBandM=BOUNDARY_BAND_M, visualOwner="local",
                 proposedId=supported[0]["id"] if unique else None,
                 automaticSuppression=False)

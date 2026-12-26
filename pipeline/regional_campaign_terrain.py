@@ -65,24 +65,30 @@ def interpolate(holes, known):
     return result
 
 
+def terrain_grid(city, tile):
+    coverage = tile["coverage"]
+    source = tile["assets"]["terrain"]
+    data = (city/source["path"]).read_bytes()
+    require(digest(data) == source["sha256"], "Damaged terrain")
+    v, _ = primitives(data)["terrain"]
+    xy = v[:, [0, 2]] / [STEP, -STEP]
+    grid = np.full((SPAN+1, SPAN+1), np.nan, dtype="<f4")
+    require(grid.size == coverage["terrainTotal"] and len(v) == coverage["terrainKnown"]
+            and np.array_equal(xy, xy.round()) and xy.min() >= 0 and xy.max() <= SPAN,
+            "Unexpected terrain grid")
+    x, y = xy.astype(int).T
+    grid[y, x] = v[:, 1]
+    require(np.isfinite(grid).sum() == len(v), "Duplicate terrain sample")
+    return grid
+
+
 def recover(city, tiles, out):
     grids, holes, known = {}, set(), {}
     for sid, tile in sorted(tiles.items()):
         coverage = tile["coverage"]
         if coverage["terrainKnown"] == coverage["terrainTotal"]:
             continue
-        source = tile["assets"]["terrain"]
-        data = (city/source["path"]).read_bytes()
-        require(digest(data) == source["sha256"], "Damaged terrain")
-        v, _ = primitives(data)["terrain"]
-        xy = v[:, [0, 2]] / [STEP, -STEP]
-        grid = np.full((SPAN+1, SPAN+1), np.nan, dtype="<f4")
-        require(grid.size == coverage["terrainTotal"] and len(v) == coverage["terrainKnown"]
-                and np.array_equal(xy, xy.round()) and xy.min() >= 0 and xy.max() <= SPAN,
-                "Unexpected terrain grid")
-        x, y = xy.astype(int).T
-        grid[y, x] = v[:, 1]
-        require(np.isfinite(grid).sum() == len(v), "Duplicate terrain sample")
+        grid = terrain_grid(city, tile)
         ox, oy = (i*SPAN for i in tile["index"])
         missing = [(int(i), int(j)) for j, i in np.argwhere(np.isnan(grid))]
         grids[sid] = grid, ox, oy, missing
