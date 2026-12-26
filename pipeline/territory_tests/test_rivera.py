@@ -1,0 +1,55 @@
+import unittest
+
+from shapely.geometry import box
+
+from regional_rivera import compare, config, roof, selection
+
+
+class Rivera(unittest.TestCase):
+    def setUp(self):
+        areas = {"x0_y-8": 31769.09, "x0_y-7": 14406.91, "x1_y-8": 30150.91, "x1_y-7": 13673.09}
+        self.audit = dict(pilotSquareMeters=areas, externalWorld=dict(
+            revision="r", tiles=5, pilotPercent=100, missing=[], routeGaps={"rivera83": []}))
+        self.tiles = [dict(id=sid, assets={k: dict(path=sid+"/"+k) for k in
+                      ("buildings", "props", "streets", "terrain")}, buildingIds=[sid+"-building"],
+                      buildingDependencies=[], missingBuildingReferences=[], coverage={})
+                      for sid in [*areas, "x-1_y-8"]]
+        self.world = dict(tiles=self.tiles, revision="r")
+        self.tiles[0]["buildingDependencies"] = [dict(tile="x-1_y-8", ids=["x-1_y-8-building"])]
+
+    def test_materialize_only_pilot_layers_and_crossing_buildings(self):
+        rows, paths = selection(self.world, self.audit)
+        self.assertEqual(len(paths), 17)
+        self.assertIn("x-1_y-8/buildings", paths)
+        self.assertNotIn("x-1_y-8/terrain", paths)
+        self.assertEqual(sum(r["intersectionM2"] for r in rows), 90000)
+        self.tiles[-1]["buildingIds"] = []
+        with self.assertRaisesRegex(ValueError, "Missing building owner"):
+            selection(self.world, self.audit)
+
+    def test_reject_holes_mixed_revisions_and_missing_control_route(self):
+        for change in [dict(missing=["x1_y-7"]), dict(revision="old"), dict(tiles=350),
+                       dict(pilotPercent=51.31), dict(routeGaps={"donizetti63to41": ["x0_y-9"]})]:
+            audit = dict(self.audit, externalWorld=dict(self.audit["externalWorld"], **change))
+            with self.assertRaisesRegex(ValueError, "Incomplete"):
+                selection(self.world, audit)
+
+    def test_pilot_roof_in_world_coordinates(self):
+        outline = roof(config.WEB_ASSETS_DIR)
+        self.assertAlmostEqual(outline.area, 174.13, places=2)
+        self.assertTrue(box(580272, 6138137, 580292, 6138156).contains(outline))
+
+    def test_never_hide_an_owner_and_never_resolve_ambiguous_overlaps(self):
+        outline = box(0, 0, 10, 10)
+        models = {"other": (dict(owner="B"), box(10, 0, 11, 10))}
+        self.assertIsNone(compare(outline, models, [0, 0])["proposedId"])
+        models["same"] = (dict(owner="A"), outline)
+        match = compare(outline, models, [0, 0])
+        self.assertEqual(match["proposedId"], "same")
+        self.assertFalse(match["automaticSuppression"])
+        models["other"] = (dict(owner="B"), box(9, 0, 11, 10))
+        self.assertIsNone(compare(outline, models, [0, 0])["proposedId"])
+        del models["same"]
+        self.assertIsNone(compare(outline, models, [0, 0])["proposedId"])
+        with self.assertRaisesRegex(ValueError, "anchor"):
+            compare(outline, models, [25, 25])
