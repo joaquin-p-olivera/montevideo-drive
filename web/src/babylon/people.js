@@ -1,3 +1,4 @@
+import { rejoin } from './impact.js';
 import { socialRig } from './social.js';
 // Tailor emits a translation-only bind hierarchy in simulation coordinates.
 // Keep the static vehicle loader strict and build the bind matrices once here.
@@ -247,6 +248,7 @@ export function nearWalkers(scene, wardrobe) {
         mesh,
         animate,
         move,
+        fall: wardrobe[name].fall,
         social: socialRig(wardrobe[name], wardrobe[name].motionKey ?? name),
         id: -1,
       };
@@ -274,8 +276,12 @@ export function nearWalkers(scene, wardrobe) {
     const { turn = 0, lean = 0, startle = 0 } = response ?? {};
     if (slot.animate) {
       const idle = response?.stopped ?? target.idle;
-      if (slot.move) slot.move(time, idle, slot.id !== id, people.people[id], response, people.supportHeight);
-      else slot.animate(time, idle, slot.id !== id, people.people[id], response);
+      if (slot.move) {
+        const walker = people.people[id];
+        const visual = slot.fall ? rejoin(slot, walker, response?.hit, time, people.supportHeight) : walker;
+        slot.move(time, visual !== walker || idle, slot.id !== id, visual, response, people.supportHeight);
+      } else slot.animate(time, idle, slot.id !== id, people.people[id], response);
+      slot.fall?.(time, response?.hit, people.supportHeight, people.barriers, people.impactVehicles);
       return;
     }
     const bones = mesh.skeleton.bones;
@@ -323,6 +329,9 @@ export function nearWalkers(scene, wardrobe) {
       if (rest.root.isEnabled()) rest.sample(time, distance);
     }
     const selected = [];
+    const struck = (c) => people.reactions?.get(people.people[c.id])?.hit;
+    if (candidates.some(struck))
+      candidates = [...candidates].sort((a, b) => Number(!!struck(b)) - Number(!!struck(a)));
     if (level > 0) {
       for (const candidate of candidates) {
         const retained = slots.some((slot) => slot.id === candidate.id);
@@ -352,6 +361,8 @@ export function nearWalkers(scene, wardrobe) {
       second = b && people.people[b.id];
     if (
       first?.social &&
+      !people.reactions?.get(first)?.hit &&
+      !people.reactions?.get(second)?.hit &&
       second?.social === first.social &&
       first.pair === -second.pair &&
       a.social &&

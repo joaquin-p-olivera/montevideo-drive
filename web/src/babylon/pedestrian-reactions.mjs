@@ -1,3 +1,4 @@
+import { impacts, witness } from './impact.js';
 // Display-only state. Neither the route nor the packed instance index is an identity.
 const active = new WeakMap();
 const horns = new WeakSet();
@@ -165,6 +166,7 @@ export function updateReactions(people, eye, time, braking) {
     Object.assign(p, { x, y, z: poses[k + 13], yaw: Math.atan2(-poses[k + 2], poses[k]), id, i });
     frame.push(p);
   }
+  impacts(frame, driver, traffic, time, elapsed);
   for (const p of frame) {
     if (p.time === time && p.reason && !horn) continue;
     p.priority = 0;
@@ -181,6 +183,7 @@ export function updateReactions(people, eye, time, braking) {
           false,
           car.bus ? 'bus' : 'traffic'
         );
+    witness(p, frame, time);
     for (const other of frame) {
       if (p.priority >= 2 || p === other) continue;
       const dx = other.x - p.x,

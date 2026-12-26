@@ -1,3 +1,4 @@
+import { impactStudy } from './impact.mjs';
 import { motionStudy } from './motion.mjs';
 import {
   Engine,
@@ -84,6 +85,11 @@ globalThis.start = async (page, street) => {
       return p;
     })
   );
+  if (street === 'impact') {
+    await impactStudy(canvas, scene, camera, actors, shadow);
+    await scene.whenReadyAsync();
+    return;
+  }
   if (street === 'v5') {
     motionStudy(canvas, scene, camera, actors, shadow);
     await scene.whenReadyAsync();
