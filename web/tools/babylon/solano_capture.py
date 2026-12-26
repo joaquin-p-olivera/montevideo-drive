@@ -19,6 +19,13 @@ def walk(t):
     return [tx - 3 * 0.866891, ty - 3 * 0.498497, tx, ty, 1.65 + 0.022 * math.sin(12 * math.pi * t)]
 
 
+def threshold():
+    # Inspect the contact line from 45 degrees, below the normal walking eye.
+    x, y, *_ = walk(0.5 - 3 / 5.4)
+    _, _, tx, ty, _ = walk(0.5)
+    return [x, y, tx, ty, 1.20]
+
+
 def capture(path, variant, mode):
     path.mkdir(parents=True, exist_ok=True)
     with serve(WEB / 'public') as root, sync_playwright() as pw:
@@ -97,6 +104,16 @@ def capture(path, variant, mode):
                 flush=True,
             )
 
+        def set_hour(value):
+            page.evaluate(
+                """value => {
+                const hour = document.getElementById('hour');
+                hour.value = value * 60;
+                hour.dispatchEvent(new Event('input'));
+            }""",
+                value,
+            )
+
         def resize(width):
             page.set_viewport_size(dict(width=width, height=width * 9 // 16))
             page.evaluate("window.dispatchEvent(new Event('resize'))")
@@ -113,18 +130,18 @@ def capture(path, variant, mode):
             resize(1920)
             for tick in (34, 108, 170):
                 snap(f'gt{tick}', tick, 1920)
+            snap('threshold', 0, 1920, threshold())
         if mode in ('all', 'stills'):
             resize(1920)
             snap('corner', 0, 1920)
             snap('turn', 166, 1920)
             for name, t in [('approach', 0), ('front', 0.5), ('departure', 1)]:
                 snap(name, 0, 1920, walk(t))
-            page.evaluate("""() => {
-                const hour=document.getElementById('hour');
-                hour.value=1290;
-                hour.dispatchEvent(new Event('input'));
-            }""")
+            set_hour(21.5)
             snap('night', 0, 1920, walk(0.5), 21.5)
+            if variant == 'books':
+                set_hour(16)
+                snap('threshold', 0, 1920, threshold())
         browser.close()
 
 

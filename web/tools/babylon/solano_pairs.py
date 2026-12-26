@@ -7,19 +7,19 @@ import shutil
 import subprocess
 
 from rivera_pairs import check, comparison, preview
-from solano_capture import walk
+from solano_capture import threshold, walk
 
 
-def paired(root, name, tick, camera=None, width=1280, hour=16):
-    record = check(root, name, tick, hour, 'clear', (width, width * 9 // 16), camera)
+def paired(root, name, tick, camera=None, width=1280, hour=16, candidate='after'):
+    record = check(root, name, tick, hour, 'clear', (width, width * 9 // 16), camera, candidate)
     a, b = [
         json.loads((root / version / (name + '.json')).read_text())['state']
-        for version in ('before', 'after')
+        for version in ('before', candidate)
     ]
     if camera and a['pose'] != b['pose']:
         raise ValueError(f'{name}: mismatched eye elevation')
     store = b['storefront']
-    if a.get('storefront') or store['tenant'] != 'coffee':
+    if a.get('storefront') or store['tenant'] != ('books' if candidate == 'books' else 'coffee'):
         raise ValueError(f'{name}: wrong tenant or control')
     mirror = (b.get('shopReflection') or {}).get('storefront', False)
     if camera and (not mirror or store['tier'] != 0):
@@ -124,10 +124,15 @@ def stills(root, dest):
         ('front', 0, 0.5, 16),
         ('departure', 0, 1, 16),
         ('night', 0, 0.5, 21.5),
+        ('threshold', 0, None, 16),
     ]:
         pose = walk(position) if position is not None else None
-        frames.append(paired(root, name, tick, pose, 1920, hour))
-        for version in ('before', 'after'):
+        if name == 'threshold':
+            pose = threshold()
+        candidates = ('after', 'books') if pose else ('after',)
+        for version in candidates:
+            frames.append(paired(root, name, tick, pose, 1920, hour, version))
+        for version in ('before', *candidates):
             (dest / version).mkdir(parents=True, exist_ok=True)
             shutil.copyfile(root / version / (name + '.jpg'), dest / version / (name + '.jpg'))
     (dest / 'stills.json').write_text(json.dumps(frames, indent=2) + '\n')
