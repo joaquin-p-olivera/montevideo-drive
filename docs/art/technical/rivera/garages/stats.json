@@ -1,0 +1,55 @@
+{
+  "browser": "156.0.8078.79",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "lod0": {
+    "units": 8,
+    "triangles": 33828,
+    "kitTriangles": 8308,
+    "draws": 8,
+    "kitDraws": 4,
+    "materials": 4,
+    "counts": {
+      "gate": 2,
+      "sidewalks/drive": 8,
+      "sidewalks/plain": 8,
+      "entrances/bronze": 8,
+      "open": 2,
+      "wood": 2,
+      "shutter": 2
+    }
+  },
+  "lod1": {
+    "units": 8,
+    "triangles": 14816,
+    "kitTriangles": 5072,
+    "draws": 8,
+    "kitDraws": 4,
+    "materials": 4,
+    "counts": {
+      "gate": 2,
+      "sidewalks/drive": 8,
+      "sidewalks/plain": 8,
+      "entrances/bronze": 8,
+      "open": 2,
+      "wood": 2,
+      "shutter": 2
+    }
+  },
+  "lod2": {
+    "units": 8,
+    "triangles": 5656,
+    "kitTriangles": 2200,
+    "draws": 8,
+    "kitDraws": 4,
+    "materials": 4,
+    "counts": {
+      "gate": 2,
+      "sidewalks/drive": 8,
+      "sidewalks/plain": 8,
+      "entrances/bronze": 8,
+      "open": 2,
+      "wood": 2,
+      "shutter": 2
+    }
+  }
+}
