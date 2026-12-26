@@ -9,7 +9,7 @@ import { dominant, storePanel } from '../../src/babylon/shop-mirror.js';
 const anchor = bayAnchor(-70.063170752, 188.962613764, -0.498497215, 0.8668913, 13.4);
 test('the 879 pivot stays on the Solano return and the sill follows the slope', () => {
   assert.ok(Math.hypot(anchor.x + 74.878898, anchor.y - 191.038276) < 0.001);
-  const g = { heightAt: (x, y) => 14.8 + 0.05 * (x + 75) };
+  const g = { heightAt: (x) => 14.8 + 0.05 * (x + 75) };
   assert.ok(footElevation(anchor, g, 2.7) > footElevation(anchor, g, -2.7));
 });
 test('only cut the old lower shop between the two jambs', () => {

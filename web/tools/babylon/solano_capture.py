@@ -2,14 +2,13 @@
 
 import argparse
 import json
+import math
 import os
+import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from migration import WEB, serve
-
-import math
-import time
 
 
 def walk(t):
@@ -61,7 +60,8 @@ def capture(path, variant, mode):
         )
         page.goto(
             root
-            + 'play.html?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather=clear&hour=16&fps=30&rivera=showcase&temporal=1&exposure=fixed&storefront=' + variant,
+            + 'play.html?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather=clear&hour=16&fps=30&rivera=showcase&temporal=1&exposure=fixed&storefront='
+            + variant,
             wait_until='commit',
         )
         page.wait_for_function('window.ready || window.failed')
@@ -70,7 +70,6 @@ def capture(path, variant, mode):
         page.locator('#start').click()
         page.add_style_tag(content='body>*:not(#world){display:none!important}')
         print('Ready', flush=True)
-
 
         def snap(name, tick, width, camera=None, hour=16):
             start = time.monotonic()
@@ -89,7 +88,14 @@ def capture(path, variant, mode):
             (path / (name + '.json')).write_text(
                 json.dumps(dict(pose=camera, tick=tick, hour=hour, weather='clear', state=state))
             )
-            print(name, tick, state['indices'], round(time.monotonic()-start,2), state.get('storefront'), flush=True)
+            print(
+                name,
+                tick,
+                state['indices'],
+                round(time.monotonic() - start, 2),
+                state.get('storefront'),
+                flush=True,
+            )
 
         def resize(width):
             page.set_viewport_size(dict(width=width, height=width * 9 // 16))
@@ -105,14 +111,14 @@ def capture(path, variant, mode):
             resize(1920)
             snap('corner', 0, 1920)
             snap('turn', 166, 1920)
-            for name, t in [('approach', 0), ('front', .5), ('departure', 1)]:
+            for name, t in [('approach', 0), ('front', 0.5), ('departure', 1)]:
                 snap(name, 0, 1920, walk(t))
             page.evaluate("""() => {
                 const hour=document.getElementById('hour');
                 hour.value=1290;
                 hour.dispatchEvent(new Event('input'));
             }""")
-            snap('night', 0, 1920, walk(.5), 21.5)
+            snap('night', 0, 1920, walk(0.5), 21.5)
         browser.close()
 
 
