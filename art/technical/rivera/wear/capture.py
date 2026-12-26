@@ -18,6 +18,12 @@ OUTPUT = ROOT.parents[3] / "docs/art/technical/rivera/wear"
 
 def views(lod):
     d = (3, 15, 40)[lod]
+    yield f"broken-lod{lod}", [-1.8, 0.6, 1.07, 0.28, 1.43, 0, 0.88]
+    if not lod:
+        yield "broken-close", [-1.8, 0.6, 0.64, 0.52, 0.41, -0.018, 0.83]
+        yield "broken-walk", [-1.8, 0.6, 1.4, -0.43, 1.57, 0, 0.95]
+        yield "broken-before", [-1.8, 0.6, 1.4, -0.43, 1.57, 0, 0.95, True]
+        yield "broken-road", [-1.8, 0.6, 5.4, 0.31, 1.26, 0.34, 0.52]
     for clean in (True, False):
         tag = "before" if clean else "after"
         yield (
@@ -150,7 +156,7 @@ def main():
             result = page.evaluate("prepare", lod)
             LOGGER.info("LOD %s %s", lod, result)
             stats[f"lod{lod}"] = result
-            assert result["kitDraws"] == result["measuredKit"] == 8
+            assert result["kitDraws"] == result["measuredKit"] == 9
             assert result["draws"] >= result["kitDraws"]
             for name, args in views(lod):
                 data = page.evaluate("args=>shoot(...args)", args)

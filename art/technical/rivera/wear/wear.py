@@ -2,13 +2,15 @@
 
 import argparse
 import logging
+import math
 from pathlib import Path
 from typing import ClassVar
 
 import numpy as np
-from art.technical.rivera.generate import Kit
 from PIL import Image, ImageDraw
 from scipy.ndimage import gaussian_filter
+
+from art.technical.rivera.generate import Kit
 
 ROOT = Path(__file__).resolve().parent
 TYPES = ("wall", "damp", "rust", "spall", "fissure", "paving", "slab", "patch")
@@ -218,6 +220,104 @@ class Insert(Kit):
                     self.parts[0][k - 4] = (*self.parts[0][k - 4][:6], *uv)
 
 
+class Broken(Insert):
+    """Replace eight interior cells. Coordinates below use 30 cm tile units."""
+
+    def __init__(self, lod, seed):
+        Kit.__init__(self)
+        self.shades = []
+        # Leave the perimeter at grade, with no intact surface under the cavity.
+        for l, t, r, b in [(0, 0, 8, 1), (0, 3, 8, 4), (0, 1, 2, 3), (6, 1, 8, 3)]:
+            self.quad([(l, b), (r, b), (r, t), (l, t)], 0, 1)
+        rim = [(2, 3), (6, 3), (6, 1), (2, 1)]
+        self.quad(rim, -0.049, 0.31, False)
+        for i, a in enumerate(rim):
+            self.edge(a, rim[i - 1], 0, 0, 0.52)
+        # Broken faces retain the same tile pattern and mineral aggregate as the atlas.
+        pieces = [
+            (2, 1, [(0.01, 0.98), (0.19, 0.98), (0.94, 0.02), (0.01, 0.02)]),
+            (2, 1, [(0.98, 0.98), (0.98, 0.04), (0.65, 0.52), (0.25, 0.98)]),
+            (4, 1, [(0.02, 0.53), (0.35, 0.91), (0.98, 0.04), (0.02, 0.02)]),
+            (4, 1, [(0.49, 0.97), (0.98, 0.97), (0.98, 0.13), (0.78, 0.39)]),
+            (5, 1, [(0.01, 0.98), (0.99, 0.98), (0.99, 0.01), (0.01, 0.01)]),
+            (2, 2, [(0.01, 0.99), (0.99, 0.99), (0.99, 0.01), (0.01, 0.01)]),
+            (3, 2, [(0.02, 0.99), (0.95, 0.98), (0.21, 0.22), (0.02, 0.11)]),
+            (3, 2, [(0.91, 0.83), (0.97, 0.87), (0.97, 0.02), (0.43, 0.02)]),
+            (5, 2, [(0.11, 0.98), (0.98, 0.98), (0.98, 0.02), (0.59, 0.02)]),
+        ]
+        for i, (x, z, poly) in enumerate(pieces):
+            shape = [(x + u, z + v) for u, v in poly]
+            h = 0 if i in (4, 5) else -0.004 - 0.003 * (i % 3)
+            tilt = 0 if i in (4, 5) else 0.009 * (-1) ** i
+            self.piece(shape, h, tilt, 0.98 if h == 0 else 0.81, lod)
+        if lod == 2:
+            return
+        rng = np.random.default_rng(seed + 88)
+        for x, z in [(3, 1), (4, 2)]:
+            # Jitter within separate cells so loose rubble stays inside each missing tile.
+            for n in range(16 if not lod else 4):
+                cx = x + 0.125 + 0.25 * (n % 4) + rng.uniform(-0.038, 0.038)
+                cz = z + 0.125 + 0.25 * (n // 4) + rng.uniform(-0.038, 0.038)
+                radius = rng.uniform(0.019, 0.085)
+                angle = rng.uniform(0, math.tau)
+                shape = []
+                for j in range(4):
+                    theta = angle - j * math.pi / 2 + rng.uniform(-0.35, 0.35)
+                    r = radius * rng.uniform(0.43, 1)
+                    shape.append((cx + r * math.cos(theta), cz + r * math.sin(theta)))
+                self.piece(
+                    shape,
+                    -0.046 + radius * 0.14,
+                    0.01,
+                    rng.uniform(0.29, 0.86),
+                    lod,
+                    False,
+                )
+
+    def occlusion(self, a):
+        return np.asarray(self.shades)
+
+    def quad(self, shape, h, shade, tile=True, tilt=0):
+        heights = [h + tilt * (p[0] - shape[0][0]) for p in shape]
+        points = [
+            (0.3 * x - 1.2, y, 0.3 * z)
+            for (x, z), y in zip(shape, heights, strict=True)
+        ]
+        key = "paving" if tile else "patch"
+        self.face(key, points)
+        self.shades.extend([shade] * 4)
+        a, b, _, _ = self.rects[key]
+        for k, (x, z) in enumerate(shape):
+            u, v = (
+                (x / 8, z / 4)
+                if tile
+                else (0.41 + 0.105 * (x - 2), 0.29 + 0.21 * (z - 1))
+            )
+            uv = ((a + 7.5 + u * (W - 1)) / 1024, (b + 7.5 + v * (H - 1)) / 1024)
+            self.parts[0][k - 4] = (*self.parts[0][k - 4][:6], *uv)
+        return heights
+
+    def edge(self, a, b, ha, hb, shade):
+        ax, az = 0.3 * a[0] - 1.2, 0.3 * a[1]
+        bx, bz = 0.3 * b[0] - 1.2, 0.3 * b[1]
+        self.face(
+            "patch",
+            [(ax, ha, az), (ax, -0.049, az), (bx, -0.049, bz), (bx, hb, bz)],
+            (0.43, 0.81),
+        )
+        for i, v in enumerate([0.36, 0.54, 0.54, 0.36]):
+            vertex = self.parts[0][i - 4]
+            self.parts[0][i - 4] = (*vertex[:7], (768 + 7.5 + v * (H - 1)) / 1024)
+        self.shades.extend([shade, 0.15, 0.15, shade])
+
+    def piece(self, shape, h, tilt, shade, lod, tile=True):
+        heights = self.quad(shape, h, shade, tile, tilt)
+        if lod == 2:
+            return
+        for i, b in enumerate(shape):
+            self.edge(shape[i - 1], b, heights[i - 1], heights[i], shade * 0.7)
+
+
 def generate(output=ROOT, seed=440):
     output.mkdir(parents=True, exist_ok=True)
     maps = {
@@ -235,6 +335,10 @@ def generate(output=ROOT, seed=440):
             mesh = Insert(kind, lod, height)
             mesh.output = output
             mesh.save(f"{kind}-{lod}")
+    for lod in range(3):
+        mesh = Broken(lod, seed)
+        mesh.output = output
+        mesh.save(f"broken-{lod}")
     for name, image in maps.items():
         if name != "masks":
             image = image.convert("P", palette=Image.Palette.ADAPTIVE)

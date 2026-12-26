@@ -43,7 +43,7 @@ function layout() {
       put(
         [
           ['paving', 'paving', 'slab'],
-          ['slab', 'paving', 'patch'],
+          ['slab', 'broken', 'patch'],
           ['paving', 'patch', 'paving'],
         ][i][j],
         x + dx

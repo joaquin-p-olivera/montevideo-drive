@@ -42,7 +42,7 @@ class WearTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp)
             wear.generate(dest)
-            self.assertEqual(len(list(dest.iterdir())), 27)
+            self.assertEqual(len(list(dest.iterdir())), 30)
             for path in dest.iterdir():
                 self.assertEqual(
                     path.read_bytes(), (wear.ROOT / path.name).read_bytes(), path.name
@@ -91,3 +91,27 @@ class WearTest(unittest.TestCase):
                 flat = kind in ("wall", "paving", "rust") or lod == 2
                 self.assertEqual(len(idx), 2 if flat else (576, 64)[lod])
                 self.assertEqual(bool(p[:, height].min() == 0), flat)
+
+    def test_broken_tiles(self):
+        for lod, triangles in enumerate((428, 188, 36)):
+            _, p, uv, idx = mesh("broken", lod)
+            self.assertEqual(len(idx), triangles)
+            self.assertTrue(np.all((uv > 0) & (uv < 1)))
+            a, b, c = p[idx].transpose(1, 0, 2)
+            normal = np.cross(b - a, c - a)
+            self.assertTrue(np.all(np.linalg.norm(normal, axis=1) > 1e-9))
+            self.assertTrue(np.all(normal[:, 1] >= 0))
+            self.assertAlmostEqual(float(p[:, 1].min()), -0.049)
+            self.assertLess(float(p[:, 1].max()), 0.006)
+            border = (abs(p[:, 0]) > 1.1999) | (p[:, 2] < 0.0001) | (p[:, 2] > 1.1999)
+            self.assertTrue(np.all(p[border, 1] == 0))
+            # Both nominal tile centres must be open down to the exposed base.
+            for x, z in ((-0.15, 0.45), (0.15, 0.75)):
+                hits = np.ones(len(idx), bool)
+                for start, end in ((a, b), (b, c), (c, a)):
+                    hits &= (end[:, 0] - start[:, 0]) * (z - start[:, 2]) <= (
+                        end[:, 2] - start[:, 2]
+                    ) * (x - start[:, 0]) + 1e-7
+                hits &= normal[:, 1] > 0
+                self.assertTrue(hits.any())
+                self.assertLess(float(p[idx[hits], 1].max()), -0.04)
