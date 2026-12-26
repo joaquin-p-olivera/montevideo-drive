@@ -633,7 +633,8 @@ export class Traffic {
     }
   }
 
-  nextEdge(car, eye, fits = queueSnapshot(this.cars, this.gates)) {
+  // Graph-only route checks have no traffic. Live updates pass a shared queue snapshot.
+  nextEdge(car, eye, fits = () => true) {
     if (car.bus) {
       const next = nextBusLeg(car);
       Object.assign(car, next, { s: car.s - car.edge.length, boarding: next.boarding, served: false });
