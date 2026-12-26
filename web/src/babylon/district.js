@@ -580,9 +580,9 @@ export async function district(enhanced = false, pilot = null) {
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
   const stands = pruneTrees(props.trees, signals.items);
-  const regular = blockTrees(stands, pilot?.blockSites);
-  if (pilot?.showcase) pilot.riveraStands = regular;
-  const trees = treeInstances(regular, props.species, { ...tree, terminal: true }, 'summer');
+  blockTrees(stands, pilot?.blockSites);
+  if (pilot?.showcase) pilot.riveraStands = stands;
+  const trees = treeInstances(stands, props.species, { ...tree, terminal: true }, 'summer');
   const buildings = integral ? buildingLayers(city, ground, details) : null;
   if (buildings) Object.assign(pilot.facades, buildings.stats);
   const context = enhanced
@@ -605,7 +605,7 @@ export async function district(enhanced = false, pilot = null) {
   if (pilot) {
     Object.assign(pilot, { city, ground, props, signals, instances: [] });
     if (integral) {
-      pilot.streetMask = streetMask(city, ground, props, parts);
+      pilot.streetMask = streetMask(city, ground, props, parts, pilot.blockSites);
       if (pilot.streetStudy) {
         try {
           canopyAccess(pilot.streetMask, city.size, stands);

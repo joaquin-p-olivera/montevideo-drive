@@ -1,4 +1,4 @@
-import { LoadAssetContainerAsync, Matrix, Quaternion, Vector3 } from '@babylonjs/core';
+import { LoadAssetContainerAsync, Matrix, Quaternion, Vector3, VertexBuffer } from '@babylonjs/core';
 
 import { CanopyWind } from './rivera-models.js';
 
@@ -32,19 +32,48 @@ export function blockTransform({ x, y, z, scale, yaw }) {
 // These models were authored in survey orientation. Match the pruned
 // positions rather than relying on the order of props.json.
 const ash = [
-  [-80.44, 187.66, 'tree-273'],
-  [-84.17, 192.7, 'tree-297'],
+  [-80.44, 187.66, 'tree-273', 10.4, 4.46, 5.5],
+  [-84.17, 192.7, 'tree-297', 10.1, 3.53, 5.3],
 ];
 
 export function blockTrees(stands, sites) {
-  if (!sites) return stands;
-  return stands.filter(([x, y, z, , , species, clearance]) => {
-    if (species !== 'Fresno americano' || clearance > 3.4) return true;
+  if (!sites) return;
+  for (const [x, y, z, height, radius, species, clearance] of stands) {
+    if (species !== 'Fresno americano' || clearance >= height - 1) continue;
     const match = ash.find(([u, v]) => Math.hypot(x - u, y - v) < 0.025);
-    if (!match) return true;
-    sites.push({ family: 'trees', model: match[2], x, y, z: z - 0.07, yaw: 0, scale: [1, 1, 1] });
-    return false;
-  });
+    if (!match) continue;
+    const [, , model, tip, fork, spread] = match;
+    const width = radius / spread;
+    sites.push({
+      family: 'trees',
+      model,
+      x,
+      y,
+      z: z - 0.07,
+      yaw: 0,
+      scale: [width, (height + 0.07) / tip, width],
+      tip,
+      fork,
+      clearance: ((clearance + 0.07) * tip) / (height + 0.07),
+    });
+  }
+}
+
+// Map wood and leaf positions through the same piecewise linear curve.
+// The lowest card clears the approach sightline and the crown tip stays put.
+export function pruneCrown(mesh, { tip, fork, clearance }) {
+  if (!(clearance > fork)) return;
+  const p = mesh.getVerticesData(VertexBuffer.PositionKind, true, true);
+  const n = mesh.getVerticesData(VertexBuffer.NormalKind, true, true);
+  for (let i = 1; i < p.length; i += 3) {
+    const slope = p[i] < fork ? clearance / fork : (tip - clearance) / (tip - fork);
+    p[i] = clearance + (p[i] - fork) * slope;
+    n[i] /= slope;
+    const length = Math.hypot(n[i - 1], n[i], n[i + 1]) || 1;
+    for (let j = i - 1; j <= i + 1; j++) n[j] /= length;
+  }
+  mesh.setVerticesData(VertexBuffer.PositionKind, p);
+  mesh.setVerticesData(VertexBuffer.NormalKind, n);
 }
 
 export function blockContainers(items, sites) {
@@ -88,6 +117,7 @@ async function layer(scene, shadow, finishes, sites, lod) {
   for (const mesh of parts) {
     // Each source has a single identity node in our right-handed scene.
     mesh.parent = null;
+    if (family === 'trees') pruneCrown(mesh, sites[0]);
     mesh.setEnabled(false);
     mesh.isPickable = false;
     const source = mesh.material;
@@ -146,6 +176,7 @@ export async function installBlock(scene, shadow, placements) {
   }
   const breeze = leaves && new CanopyWind(leaves, 7.4);
   return {
+    walls: [...finishes].filter(([name]) => name.endsWith('/Shell')).map(([, mat]) => mat),
     sway(clock) {
       if (breeze) breeze.time = clock;
     },
