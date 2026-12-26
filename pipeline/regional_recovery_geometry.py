@@ -42,8 +42,17 @@ def solid(outline, height, terrain, neighbors):
     if not np.isfinite(ground).all() or np.ptp(ground) > min(2, height/2):
         return None, "unsupported-ground"
     low, high = float(ground.min()), float(np.median(ground)+height)
-    x, y = (np.array(points) - terrain["meta"]["origin"][:2]).T
-    vertices = np.array([(a, z, -b) for z in (low, high) for a, b in zip(x, y)], dtype="<f4")
+    return extrude(polygon, terrain["meta"]["origin"], low, high), None
+
+
+def extrude(polygon, origin, base, high):
+    rings = [list(r.coords)[:-1] for r in [polygon.exterior, *polygon.interiors]]
+    points = [p for ring in rings for p in ring]
+    n = len(points)
+    index = {p: i for i, p in enumerate(points)}
+    x, y = (np.array(points) - origin[:2]).T
+    vertices = np.vstack([np.column_stack((x, np.broadcast_to(z, n), -y))
+                          for z in (base, high)]).astype("<f4")
     faces = []
     for tri in sh.constrained_delaunay_triangles(polygon).geoms:
         a, b, c = [index[p] for p in list(sh.orient_polygons(tri).exterior.coords)[:-1]]
@@ -53,8 +62,8 @@ def solid(outline, height, terrain, neighbors):
             i, j = index[p], index[q]
             faces.extend([(i, j, j+n), (i, j+n, i+n)])
     faces = np.array(faces, dtype="<u4")
-    validate_solid(vertices, faces, outline.area)
-    return dict(v=vertices, f=faces, color=[.68, .65, .60, 1.]), None
+    validate_solid(vertices, faces, polygon.area)
+    return dict(v=vertices, f=faces, color=[.68, .65, .60, 1.])
 
 
 def reconcile(outlines, models, scoped):

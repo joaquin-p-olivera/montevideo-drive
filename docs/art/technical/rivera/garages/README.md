@@ -1,5 +1,7 @@
 # Rivera · Portones y garajes residenciales
 
+> [Revisión de materiales F0-89](../finishes/README.md) · Para los GLB actuales incluir también `normal.png`. Las capturas y los pesos de esta ficha corresponden a la entrega original.
+
 [F0-64 · #397](https://github.com/joaquin-p-olivera/montevideo-drive/issues/397) · [Generador, visor y GLB](../../../../../art/technical/rivera/garages/) · [Pasada lateral](pass.mp4) · [Costos](stats.json)
 
 ![Reja y retiro del portón](angle-3.jpg)

@@ -1,0 +1,49 @@
+{
+  "browser": "156.0.8078.79",
+  "baseline": "c108cddf26a4586b400b2da62a92386c7670fa4a",
+  "garages": {
+    "0": {
+      "triangles": 33828,
+      "draws": 8,
+      "materials": 4
+    },
+    "1": {
+      "triangles": 14816,
+      "draws": 8,
+      "materials": 4
+    },
+    "2": {
+      "triangles": 5656,
+      "draws": 8,
+      "materials": 4
+    }
+  },
+  "fences": {
+    "0": {
+      "triangles": 32140,
+      "draws": 30,
+      "materials": 9
+    }
+  },
+  "awnings": {
+    "0": {
+      "triangles": 28188,
+      "draws": 13,
+      "materials": 6
+    }
+  },
+  "stops": {
+    "0": {
+      "triangles": 34720,
+      "draws": 15,
+      "materials": 8
+    }
+  },
+  "balconies": {
+    "0": {
+      "triangles": 25060,
+      "draws": 20,
+      "materials": 4
+    }
+  }
+}

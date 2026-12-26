@@ -46,6 +46,7 @@ on:
       - pipeline/regional_rivera.py
       - pipeline/regional_recovery*.py
       - pipeline/reference/recovery/**
+      - pipeline/reference/recovery-approved.zip
       - pipeline/regional_campaign_*.py
       - pipeline/regional_revisit_views.py
       - pipeline/territory_tests/**
@@ -108,7 +109,9 @@ jobs:
         if: inputs.operation == 'verify-recovery'
         env:
           NODE_PATH: ${{ github.workspace }}/data/check/node_modules
-        run: node pipeline/territory_tests/validate-recovery.cjs data/verified/recovery
+        run: |
+          node pipeline/territory_tests/validate-recovery.cjs data/verified/recovery
+          jq -r '.approvals | "Approved catalog \(.revision) with \(.totals.buildings) fallback buildings and \(.totals.props) prop changes."' data/verified/summary.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: verified-campaign-report
@@ -305,7 +308,8 @@ jobs:
           NODE_PATH: ${{ github.workspace }}/data/check/node_modules
         run: |
           node pipeline/territory_tests/validate-recovery.cjs data/integration/recovery
-          jq -r '"## Review only", (.totals | "Estimated buildings \(.estimated)/\(.rejected). Prop previews \(.propPreviews)/\(.flagged). New colors \(.measured), pending \(.missing). Proposed matches \(.proposed)/\(.overlapping).")' data/integration/recovery/recovery.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.approvals | "Approved catalog \(.revision) with \(.totals.buildings) fallback buildings, \(.totals.props) prop changes and \(.totals.colors) colors."' data/integration/recovery/recovery.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"## Recovery previews", (.totals | "Estimated buildings \(.estimated)/\(.rejected). Prop previews \(.propPreviews)/\(.flagged). New colors \(.measured), pending \(.missing). Proposed matches \(.proposed)/\(.overlapping).")' data/integration/recovery/recovery.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: inputs.operation == 'recover'
         with:

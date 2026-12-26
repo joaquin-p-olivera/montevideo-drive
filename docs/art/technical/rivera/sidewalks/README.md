@@ -1,5 +1,7 @@
 # Rivera · Veredas, cordones y rebajes
 
+> [Revisión de materiales F0-89](../finishes/README.md) · Para los GLB actuales incluir también `normal.png`. Las capturas y los pesos de esta ficha corresponden a la entrega original.
+
 [F0-63 · #392](https://github.com/joaquin-p-olivera/montevideo-drive/issues/392) · [Criterio A04](../../../direction/rivera/audit/README.md) · [Modelos y fuentes](../../../../../art/technical/rivera/sidewalks/) · [Giro en video](turn.mp4) · [Mediciones](stats.json)
 
 ![Encuentro con el poste](post-3.jpg)

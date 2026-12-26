@@ -1,3 +1,4 @@
+import { installStore } from './solano-store.js';
 import { installArchitecture } from './architecture.js';
 import { installRivera } from './rivera-models.js';
 import { fitCascades } from './cascade-budget.js';
@@ -336,6 +337,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       return null;
     });
   }
+  if (pilot?.storefront?.anchor) {
+    pilot.store = await installStore(scene, shadow, pilot);
+  }
   if (integral) exposure(scene, materials, pilot);
   if (integral) await installHero(scene, pilot, shadow);
   if (pilot?.film?.detail) {
@@ -501,6 +505,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             bounceMs: pilot.bounceMs,
             ...(pilot.showcase
               ? {
+                  ...(pilot.store ? { storefront: pilot.store.stats() } : {}),
                   architecture: pilot.architecture?.stats() ?? null,
                   riveraQuality: {
                     temporal: !!temporal,
