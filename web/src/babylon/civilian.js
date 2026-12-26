@@ -2,6 +2,7 @@
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import { LoadAssetContainerAsync, Mesh, Quaternion, Vector3 } from '@babylonjs/core';
 
+import { strideController } from './stride.js';
 import { expression } from './expression.js';
 import { catalog, pairIndex, dress } from './cast.js';
 import { gaitDistance } from '../walk-cycle.mjs';
@@ -105,7 +106,7 @@ export async function loadCivilian(scene, key = 'commuter', source, look) {
   const sprint = Object.entries(running.tracks).filter(([name]) => joints.has(name));
   const rotation = new Quaternion(),
     position = new Vector3();
-  function run(walker) {
+  function run(walker, weight = walker.run) {
     const phase = cycle(walker.travel / (anchor.scaling.y * running.stride * fit));
     for (const [name, keys] of sprint) {
       const node = joints.get(name),
@@ -115,24 +116,26 @@ export async function loadCivilian(scene, key = 'commuter', source, look) {
         b = keys[i + 1],
         q = node.rotationQuaternion;
       Quaternion.SlerpToRef(Quaternion.FromArray(a), Quaternion.FromArray(b), f - i, rotation);
-      Quaternion.SlerpToRef(q, rotation, walker.run, q);
+      Quaternion.SlerpToRef(q, rotation, weight, q);
       if (name === 'Bip01 Pelvis') {
         Vector3.LerpToRef(Vector3.FromArray(a, 4), Vector3.FromArray(b, 4), f - i, position);
-        Vector3.LerpToRef(node.position, position, walker.run, node.position);
+        Vector3.LerpToRef(node.position, position, weight, node.position);
       }
     }
   }
   const face = look ? expression(assets, look.entry) : null;
   let previousWalker;
-  function animate(time, idle, changed, walker, reaction) {
+  function animate(time, idle, changed, walker, reaction, stride) {
     const motion = walk(
       time,
       idle,
       changed || (walker && walker !== previousWalker),
-      walker && gaitDistance(walker)
+      stride?.travel ?? (walker && gaitDistance(walker)),
+      stride?.standing
     );
-    if (walker?.run) run(walker);
-    face?.move(time, motion.phase, motion.standing, walker?.run ?? 0, reaction);
+    if (stride) stride.phase = motion.phase;
+    if (stride?.run ?? walker?.run) run(walker, stride?.run);
+    face?.move(time, motion.phase, motion.standing, stride?.run ?? walker?.run ?? 0, reaction);
     previousWalker = walker;
     if (!reaction) return;
     const { turn, lean, startle } = reaction;
@@ -154,6 +157,7 @@ export async function loadCivilian(scene, key = 'commuter', source, look) {
     };
   }
   const person = {
+    motionKey: resident ? 'resident' : 'commuter',
     face,
     mesh: anchor,
     pose,
@@ -163,7 +167,9 @@ export async function loadCivilian(scene, key = 'commuter', source, look) {
     stats,
     camera: (mode) => (anchor.isEnabled() ? commuterCamera(anchor, mode) : null),
   };
-  return look ? dress(scene, person, look) : person;
+  const actor = look ? dress(scene, person, look) : person;
+  actor.move = strideController(actor);
+  return actor;
 }
 
 // Keep motion tied to travel, including when GE stops a walker at a light.
@@ -177,7 +183,7 @@ export function locomotion(mesh, pose, stride = strideMetres, frames = 139) {
     standing,
     wait;
   const motion = {};
-  return (time, idle, changed, travel) => {
+  return (time, idle, changed, travel, stance) => {
     const dt = time - previous;
     const distance = Math.hypot(mesh.position.x - x, mesh.position.z - z) / mesh.scaling.y;
     if (previous === null || changed || dt < 0 || dt > 0.5 || distance > 1.5) {
@@ -192,6 +198,7 @@ export function locomotion(mesh, pose, stride = strideMetres, frames = 139) {
     // The inspection camera can reassign this slot every frame. The odometer
     // belongs to the walker and survives both culling and camera swaps.
     if (Number.isFinite(travel)) phase = cycle(travel / (mesh.scaling.y * stride));
+    if (stance !== undefined) standing = stance;
     pose('walk', phase, 'wait', wait, standing);
     motion.standing = standing;
     motion.phase = phase;

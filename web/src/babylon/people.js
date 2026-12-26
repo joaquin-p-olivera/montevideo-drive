@@ -241,9 +241,15 @@ export function nearWalkers(scene, wardrobe) {
   const rest = wardrobe.resident.rest;
   const slots = (rest ? ['commuter'] : ['commuter', 'resident']).map((name) => {
     if (wardrobe[name].animate) {
-      const { mesh, animate } = wardrobe[name];
+      const { mesh, animate, move } = wardrobe[name];
       mesh.setEnabled(false);
-      return { mesh, animate, social: socialRig(wardrobe[name], wardrobe[name].motionKey ?? name), id: -1 };
+      return {
+        mesh,
+        animate,
+        move,
+        social: socialRig(wardrobe[name], wardrobe[name].motionKey ?? name),
+        id: -1,
+      };
     }
     const mesh = skinMesh(scene, wardrobe[name], 'Buceo ' + name);
     mesh.setEnabled(false);
@@ -267,7 +273,9 @@ export function nearWalkers(scene, wardrobe) {
     const response = people.reactions?.get(people.people[id]);
     const { turn = 0, lean = 0, startle = 0 } = response ?? {};
     if (slot.animate) {
-      slot.animate(time, response?.stopped ?? target.idle, slot.id !== id, people.people[id], response);
+      const idle = response?.stopped ?? target.idle;
+      if (slot.move) slot.move(time, idle, slot.id !== id, people.people[id], response, people.supportHeight);
+      else slot.animate(time, idle, slot.id !== id, people.people[id], response);
       return;
     }
     const bones = mesh.skeleton.bones;

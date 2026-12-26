@@ -1,3 +1,4 @@
+import { motionStudy } from './motion.mjs';
 import {
   Engine,
   Scene,
@@ -83,6 +84,13 @@ globalThis.start = async (page, street) => {
       return p;
     })
   );
+  if (street === 'v5') {
+    motionStudy(canvas, scene, camera, actors, shadow);
+    await scene.whenReadyAsync();
+    globalThis.motion('giro', 0, false);
+    await scene.whenReadyAsync();
+    return;
+  }
   globalThis.sample = (index, t, angle = 0.32) => {
     for (const [i, a] of actors.entries()) {
       a.mesh.setEnabled(street || i === index);
