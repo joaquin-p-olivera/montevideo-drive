@@ -1,0 +1,338 @@
+{
+  "apartments": {
+    "baseline": 7353762,
+    "bytes": 7353762,
+    "delta": 0,
+    "models": 9,
+    "primitives": [
+      3,
+      3,
+      3
+    ],
+    "triangles": [
+      25200,
+      12552,
+      4984
+    ]
+  },
+  "awnings": {
+    "baseline": 1353360,
+    "bytes": 1435486,
+    "delta": 82126,
+    "models": 18,
+    "primitives": [
+      6,
+      6,
+      6
+    ],
+    "triangles": [
+      1702,
+      892,
+      340
+    ]
+  },
+  "balconies": {
+    "baseline": 1753816,
+    "bytes": 1936621,
+    "delta": 182805,
+    "models": 39,
+    "primitives": [
+      18,
+      18,
+      18
+    ],
+    "triangles": [
+      4258,
+      1846,
+      1152
+    ]
+  },
+  "bins": {
+    "baseline": 2359826,
+    "bytes": 2359826,
+    "delta": 0,
+    "models": 15,
+    "primitives": [
+      5,
+      5,
+      5
+    ],
+    "triangles": [
+      6792,
+      3728,
+      1112
+    ]
+  },
+  "entrances": {
+    "baseline": 1791049,
+    "bytes": 1987918,
+    "delta": 196869,
+    "models": 9,
+    "primitives": [
+      6,
+      6,
+      6
+    ],
+    "triangles": [
+      3534,
+      2226,
+      578
+    ]
+  },
+  "fences": {
+    "baseline": 1050542,
+    "bytes": 1320499,
+    "delta": 269957,
+    "models": 24,
+    "primitives": [
+      8,
+      8,
+      8
+    ],
+    "triangles": [
+      2756,
+      1092,
+      414
+    ]
+  },
+  "furniture": {
+    "baseline": 1247602,
+    "bytes": 1247602,
+    "delta": 0,
+    "models": 18,
+    "primitives": [
+      6,
+      6,
+      6
+    ],
+    "triangles": [
+      3592,
+      1648,
+      776
+    ]
+  },
+  "garages": {
+    "baseline": 1979268,
+    "bytes": 2213562,
+    "delta": 234294,
+    "models": 12,
+    "primitives": [
+      4,
+      4,
+      4
+    ],
+    "triangles": [
+      4154,
+      2536,
+      1100
+    ]
+  },
+  "gardens": {
+    "baseline": 1383590,
+    "bytes": 1383590,
+    "delta": 0,
+    "models": 15,
+    "primitives": [
+      5,
+      5,
+      5
+    ],
+    "triangles": [
+      2524,
+      1208,
+      740
+    ]
+  },
+  "interiors": {
+    "baseline": 1977226,
+    "bytes": 1977226,
+    "delta": 0,
+    "models": 12,
+    "primitives": [
+      4,
+      4,
+      4
+    ],
+    "triangles": [
+      10616,
+      4812,
+      2078
+    ]
+  },
+  "lamps": {
+    "baseline": 601508,
+    "bytes": 601508,
+    "delta": 0,
+    "models": 6,
+    "primitives": [
+      4,
+      4,
+      4
+    ],
+    "triangles": [
+      2352,
+      1102,
+      308
+    ]
+  },
+  "overhead": {
+    "baseline": 1259927,
+    "bytes": 1259927,
+    "delta": 0,
+    "models": 21,
+    "primitives": [
+      7,
+      7,
+      7
+    ],
+    "triangles": [
+      4408,
+      1904,
+      816
+    ]
+  },
+  "rivera": {
+    "baseline": 1716099,
+    "bytes": 1716099,
+    "delta": 0,
+    "models": 6,
+    "primitives": [
+      4,
+      4,
+      4
+    ],
+    "triangles": [
+      5546,
+      1664,
+      792
+    ]
+  },
+  "roofs": {
+    "baseline": 1043941,
+    "bytes": 1043941,
+    "delta": 0,
+    "models": 27,
+    "primitives": [
+      9,
+      9,
+      9
+    ],
+    "triangles": [
+      3324,
+      1428,
+      692
+    ]
+  },
+  "sidewalks": {
+    "baseline": 2572589,
+    "bytes": 2852762,
+    "delta": 280173,
+    "models": 18,
+    "primitives": [
+      6,
+      6,
+      6
+    ],
+    "triangles": [
+      7414,
+      1942,
+      1078
+    ]
+  },
+  "signals": {
+    "baseline": 1229738,
+    "bytes": 1229738,
+    "delta": 0,
+    "models": 9,
+    "primitives": [
+      12,
+      12,
+      12
+    ],
+    "triangles": [
+      5934,
+      3390,
+      1566
+    ]
+  },
+  "stops": {
+    "baseline": 1609514,
+    "bytes": 1736377,
+    "delta": 126863,
+    "models": 9,
+    "primitives": [
+      4,
+      4,
+      4
+    ],
+    "triangles": [
+      2980,
+      1336,
+      538
+    ]
+  },
+  "trees": {
+    "baseline": 1945793,
+    "bytes": 1945793,
+    "delta": 0,
+    "models": 9,
+    "primitives": [
+      6,
+      6,
+      6
+    ],
+    "triangles": [
+      12738,
+      7020,
+      5796
+    ]
+  },
+  "utilities": {
+    "baseline": 1502444,
+    "bytes": 1502444,
+    "delta": 0,
+    "models": 21,
+    "primitives": [
+      7,
+      7,
+      7
+    ],
+    "triangles": [
+      3714,
+      1800,
+      502
+    ]
+  },
+  "wear": {
+    "baseline": 1381697,
+    "bytes": 1381697,
+    "delta": 0,
+    "models": 27,
+    "primitives": [
+      9,
+      9,
+      9
+    ],
+    "triangles": [
+      3314,
+      514,
+      52
+    ]
+  },
+  "windows": {
+    "baseline": 1804310,
+    "bytes": 2006698,
+    "delta": 202388,
+    "models": 27,
+    "primitives": [
+      18,
+      18,
+      18
+    ],
+    "triangles": [
+      5652,
+      1872,
+      804
+    ]
+  }
+}

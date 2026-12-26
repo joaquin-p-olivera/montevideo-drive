@@ -6,8 +6,10 @@ from pathlib import Path
 from typing import ClassVar
 
 import numpy as np
-from art.technical.rivera.generate import SHOPS, Kit
 from PIL import Image, ImageDraw, ImageFont
+
+from art.technical.rivera.finishes.relief import refine
+from art.technical.rivera.generate import SHOPS, Kit
 
 ROOT = Path(__file__).resolve().parent
 PARTS = ("canopy", "fascia", "blade")
@@ -113,11 +115,13 @@ def atlas(output):
         surface = np.stack([u * 0, rough - dirt * 0.55, u * 0 + metal], axis=2)
         for img, values in zip(maps, (paint, surface), strict=True):
             img.paste(Image.fromarray(values.clip(0, 255).astype("B")), (x, y))
+    refine(output, "awnings", Fitting.rects, *maps)
     for img, key in zip(maps, ("paint", "surface"), strict=True):
         img.quantize(224, dither=Image.Dither.NONE).save(output / f"{key}.png")
 
 
 class Fitting(Kit):
+    normal_scale = 0.72
     rects: ClassVar = RECTS
 
     def __init__(self, shop, lod, width):

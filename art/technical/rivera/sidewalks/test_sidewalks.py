@@ -29,7 +29,7 @@ class SidewalkTest(unittest.TestCase):
             ):
                 kit.main()
             self.assertEqual(len(list(target.glob("*.glb"))), 18)
-            self.assertEqual(len(list(target.glob("*.png"))), 2)
+            self.assertEqual(len(list(target.glob("*.png"))), 3)
             for path in target.iterdir():
                 self.assertEqual(
                     path.read_bytes(), (source / path.name).read_bytes(), path.name

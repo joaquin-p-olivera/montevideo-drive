@@ -1,5 +1,7 @@
 # F0-74 · Toldos y cartelería de Rivera
 
+> [Revisión de materiales F0-89](../finishes/README.md) · Para los GLB actuales incluir también `normal.png`. Las capturas y los pesos de esta ficha corresponden a la entrega original.
+
 [Modelos y fuentes](../../../../../art/technical/rivera/awnings/) · [Aproximación en movimiento](approach.mp4) · [Mediciones](stats.json)
 
 | La Orilla · librería | El Ceibo · café y bar |

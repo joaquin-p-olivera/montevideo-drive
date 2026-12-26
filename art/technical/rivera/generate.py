@@ -100,6 +100,7 @@ def atlas():
 
 
 class Kit:
+    normal_scale = None
     rects = RECTS
     output = ROOT
 
@@ -238,6 +239,13 @@ class Kit:
                 },
             ],
         }
+        if self.normal_scale is not None:
+            doc["images"].append({"uri": "normal.png"})
+            doc["textures"].append({"source": 2})
+            doc["materials"][0]["normalTexture"] = {
+                "index": 2,
+                "scale": self.normal_scale,
+            }
         if not self.parts[1]:
             doc["materials"].pop()
         header = json.dumps(doc, separators=(",", ":")).encode()

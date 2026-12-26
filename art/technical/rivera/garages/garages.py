@@ -7,8 +7,10 @@ from pathlib import Path
 from typing import ClassVar
 
 import numpy as np
-from art.technical.rivera.generate import Kit
 from PIL import Image
+
+from art.technical.rivera.finishes.relief import refine
+from art.technical.rivera.generate import Kit
 
 ROOT = Path(__file__).resolve().parent
 STYLES = ("shutter", "wood", "gate", "open")
@@ -70,15 +72,23 @@ def atlas():
                 Image.fromarray(data.clip(0, 255).astype("B")),
                 (i % 4 * 256, i // 4 * 256),
             )
+    refine(ROOT, "garages", Garage.rects, *maps)
     for img, name in zip(maps, ("paint", "surface"), strict=True):
         img.quantize(176, dither=Image.Dither.NONE).save(ROOT / f"{name}.png")
 
 
 class Garage(Kit):
+    normal_scale = 0.72
     output = ROOT
     rects: ClassVar = {
         k: (i % 4 * 256, i // 4 * 256, 256, 256) for i, k in enumerate(FINISH)
     }
+
+    def face(self, key, points, u_span=(0, 1)):
+        if key == "brick":
+            width = math.dist(points[0], points[1])
+            u_span = (0, min(1, width / 0.675))
+        super().face(key, points, u_span)
 
     def __init__(self, style, lod):
         super().__init__()
