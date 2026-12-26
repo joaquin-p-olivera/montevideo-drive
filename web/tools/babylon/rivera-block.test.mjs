@@ -1,3 +1,4 @@
+import { releaseUnusedMaps } from '../../src/babylon/kit-textures.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
@@ -149,4 +150,16 @@ test('the selected TA kits keep one local origin and linear PBR data across thre
       }
     }
   }
+});
+
+test('release unused glTF wrappers without disposing a shared atlas or environment', () => {
+  let disposed = 0;
+  const live = { dispose: () => assert.fail('live texture disposed') };
+  const duplicate = { dispose: () => disposed++ };
+  const kit = {
+    meshes: [{}, { material: { getActiveTextures: () => [live] } }],
+    textures: [duplicate, live],
+  };
+  releaseUnusedMaps(kit);
+  assert.equal(disposed, 1);
 });

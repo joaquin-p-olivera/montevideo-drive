@@ -1,3 +1,4 @@
+import { releaseUnusedMaps } from './kit-textures.js';
 import { CityMaterial } from './city-material.js';
 import { LoadAssetContainerAsync, VertexBuffer } from '@babylonjs/core';
 import { bay } from '../rivera-lab/solano-bay.js';
@@ -70,6 +71,7 @@ export async function installStore(scene, shadow, pilot) {
       mesh.receiveShadows = mesh === opaque;
       mesh.name = 'Solano ' + tenant + ' ' + source.name + ' ' + lod;
     }
+    if (room) releaseUnusedMaps(kit);
     shadow.addShadowCaster(opaque, false);
     let indices = opaque.getTotalIndices() + pane.getTotalIndices();
     if (room) {
@@ -97,7 +99,9 @@ export async function installStore(scene, shadow, pilot) {
           duplicate.dispose();
         }
       }
+      releaseUnusedMaps(furnishings);
     }
+
     tiers.push({ root, triangles: indices / 3 });
   }
   shell.name = 'Solano finish';

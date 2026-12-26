@@ -1,3 +1,4 @@
+import { releaseUnusedMaps } from './kit-textures.js';
 import { LoadAssetContainerAsync, Matrix, Quaternion, Vector3, VertexBuffer } from '@babylonjs/core';
 
 import { CanopyWind } from './rivera-models.js';
@@ -131,6 +132,7 @@ async function layer(scene, shadow, finishes, sites, lod) {
     mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
     triangles += mesh.getTotalIndices() / 3;
   }
+  releaseUnusedMaps(kit);
   return {
     triangles,
     parts: parts.length,
