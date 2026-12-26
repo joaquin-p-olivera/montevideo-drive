@@ -8,13 +8,16 @@ from regional_world import digest, encoded, read, require
 from world_grid import tile_id
 
 
-def conflicted(audit, frozen, pending):
-    """Only defer a new sector directly implicated by a frozen neighbor."""
+def conflicted(audit, frozen, pending, *, automatic=False):
+    """Only defer pending sectors directly implicated by verified conflicts."""
     require(audit["kind"] == "cross-batch-validation" and audit["schemaVersion"] == 1
             and audit["passed"] is False, "Expected a failed seam audit")
     excluded = set()
 
     def pair(a, b):
+        if automatic and a != b and {a, b} <= pending:
+            excluded.update((a, b))
+            return
         require((a in frozen and b in pending) or (b in frozen and a in pending),
                 "Conflict is not between a new and a frozen sector")
         excluded.add(b if a in frozen else a)
@@ -25,6 +28,12 @@ def conflicted(audit, frozen, pending):
     ownership = audit["ownership"]
     require(ownership["passed"] == (not ownership["errors"]), "Inconsistent ownership report")
     for row in ownership["errors"]:
+        if automatic and row["type"] in {"cross-batch-prop-building", "cross-batch-prop-duplicate",
+                                          "cross-batch-prop-overlap", "cross-owner-footprint-overlap"}:
+            require(len(set(row["ids"])) == len(row["ids"]) == len(row.get("ownerTiles", [])) == 2,
+                    "Incomplete owner trace")
+            pair(*row["ownerTiles"])
+            continue
         require(row["type"] == "cross-batch-reference-disagreement", "Unsupported ownership error")
         refs = row["missing"] + row["unexpected"]
         require(refs, "Missing disputed owner")
@@ -42,19 +51,43 @@ def deferred(folder, plan, receipt, world):
     return assess(source, plan, number, receipt["worldRevision"], world)
 
 
+def failed_packages(spec, result, pending):
+    """Defer an unbuilt fresh rectangle. Never substitute frozen packages or failed source staging."""
+    batches = {b["id"]: b for b in spec["batches"]}
+    require(not result.get("sourceErrors") and not result.get("blockedSingletons")
+            and len(result["batches"]) == len(batches) and {r["id"] for r in result["batches"]} == batches.keys(),
+            "Incomplete build failure")
+    excluded = set()
+    for row in result["batches"]:
+        if row["state"] in {"reused", "built"}:
+            continue
+        batch = batches[row["id"]]
+        cells = {tile_id(*c) for c in batch["indices"]}
+        require(row["state"] == "failed" and row.get("currentStage") in {"urban", "props", "world"}
+                and row.get("fingerprint") == batch["fingerprint"] and not batch["params"].get("seedRevision")
+                and cells <= pending, "Unexpected package failure")
+        excluded.update(cells)
+    require(excluded, "No fresh package failed")
+    return excluded
+
+
 def assess(source, plan, number, revision, world):
     spec = builder.validate_plan(read(source/"build.json"))
     result = read(source/"result.json")
-    audit = read(source/"cross-batch-audit.json")
     frozen = {t["id"] for t in world["tiles"]}
     pending = set(planner.members(plan["groups"][number]))
     require(spec["seedCombinedRevision"] == revision == world["revision"]
             and spec["requireFrozenSeed"] and spec["newTiles"] == len(pending)
             and {tile_id(*c) for c in spec["targetIndices"]} == frozen | pending
-            and result["planRevision"] == spec["revision"] and result["passed"] is False
-            and result.get("compositionError", "").startswith("Cross-batch seam/ownership conflict"),
+            and result["planRevision"] == spec["revision"] and result["passed"] is False,
             "Failure does not match the next expansion")
-    return conflicted(audit, frozen, pending), digest(encoded(audit)), spec["revision"]
+    automatic = bool(plan["request"].get("targetTotal"))
+    if automatic and not result.get("compositionError"):
+        return failed_packages(spec, result, pending), digest(encoded(result)), spec["revision"]
+    require(result.get("compositionError", "").startswith("Cross-batch seam/ownership conflict"),
+            "Not a seam failure")
+    audit = read(source/"cross-batch-audit.json")
+    return conflicted(audit, frozen, pending, automatic=automatic), digest(encoded(audit)), spec["revision"]
 
 
 def regroup(groups, rows, frozen, excluded, limit):
@@ -104,20 +137,39 @@ def replace(prior, certified, certificate, index, data, districts, catalog, save
     history = prior.get("repairs", [])
     excluded = rejected | {sid for event in history for sid in event["deferred"]}
     request = prior["request"]
-    territory, surveys, frozen, rows = planner.prospects(request, index, data, districts, catalog, saved)
+    pinned = prior.get("surveys")
+    if pinned is not None:
+        require([digest(encoded(s)) for s in pinned] == prior["surveyDigests"], "Damaged frontier survey")
+    territory, surveys, frozen, rows = planner.prospects(request, index, data, districts, catalog, saved,
+                                                         pinned=pinned)
     start = len(certified)
     prefix = prior["groups"][:start]
-    groups = prefix + regroup(prior["groups"][start:], rows, frozen, excluded, request["batchSize"])
+    if request.get("targetTotal"):
+        # Prefer intact rectangles for reuse. Never move a certified prefix or retry a disputed owner.
+        remaining = prior["groups"][start:]
+        usable = {c: r for c, r in rows.items() if r["id"] not in excluded}
+        intact = {sid for group in remaining for block in group
+                  if not excluded.intersection(planner.members([block])) for sid in planner.members([block])}
+        weights = {c: prior["priorityScores"][r["id"]] + (100000 if r["id"] in intact else 0)
+                   for c, r in usable.items()}
+        count = sum(len(planner.members(g)) for g in remaining)
+        groups = prefix + planner.batches(usable, frozen, count, request["batchSize"],
+                                           preferred=weights, balanced=True)
+    else:
+        groups = prefix + regroup(prior["groups"][start:], rows, frozen, excluded, request["batchSize"])
     done = {sid for group in prefix for sid in planner.members(group)}
     selected = [r for r in prior["selected"] if r["id"] in done]
     selected.extend(rows[tuple(c)] for group in groups[start:] for block in group for c in block)
     planner.expansion.check_catalog(data, catalog, selected)
     ids = {r["id"] for r in selected}
     original = {r["id"] for r in prior["selected"]}
-    require(len(ids) == len(selected) == request["count"] and original - ids == rejected,
-            "Repair must only replace disputed sectors")
+    require(len(ids) == len(selected) == request["count"] and rejected <= original-ids and not ids & excluded,
+            "Invalid repair coverage")
+    if not request.get("targetTotal"):
+        require(original - ids == rejected, "Repair must only replace disputed sectors")
     event = dict(previousPlan=prior["revision"], certificate=certificate, failedBuild=build,
-                 auditDigest=audit, deferred=sorted(rejected), replacements=sorted(ids-original),
+                 auditDigest=audit, deferred=sorted(rejected), displaced=sorted(original-ids-rejected),
+                 replacements=sorted(ids-original),
                  territoryRevision=territory["revision"], surveyDigests=[digest(encoded(s)) for s in surveys])
     body = {k: v for k, v in prior.items() if k != "revision"}
     return seal(dict(body, selected=selected, groups=groups, repairs=history+[event]))

@@ -119,7 +119,8 @@ class Continuation(unittest.TestCase):
         out = work/"delivery"
         proof = dict(passed=True, previousRevision="a", currentRevision="b", newTiles=2, totalTiles=3)
 
-        def layers(*args):
+        def layers(*args, adaptive):
+            self.assertFalse(adaptive)
             atomic(out/"index/index.json", dict(worldRevision="b", revision="i"))
             for name in ("preview/facades", "incremental/snapshot", "camera-queue"):
                 atomic(out/(name+".json"), products)

@@ -152,9 +152,13 @@ def build(bundle, certificate, destination, limit, owners, token, history=None, 
         added = {sid for row in receipt["history"] for sid in row["added"]}
         coverage(world, added)
         ids = sorted(t["id"] for t in world["tiles"])
+        auto = bool(plan["request"].get("targetTotal"))
+        scope = added if recover_added else set(ids)
+        if auto and not recover_added:
+            scope = added | set(plan["request"]["priorOwners"])
         observations, camera = survey_gaps(seed.world, world, seed.index.parent, read(seed.observations),
-                                           added if recover_added else set(ids), limit, owners, token,
-                                           recovery=recover_added)
+                                           scope, limit, owners, token,
+                                           recovery=recover_added or auto, adaptive=auto, revisit_pass=auto)
         out = work/"delivery"
         atomic(out/"observations.json", observations)
         generation = Generation(work/"cache", seed.reuse)

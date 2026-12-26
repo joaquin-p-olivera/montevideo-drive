@@ -33,7 +33,7 @@ def targeted(queue, added):
     return photos.seal(body)
 
 
-def wall_layers(previous, city, out, added, cumulative, limit, token, reuse):
+def wall_layers(previous, city, out, added, cumulative, limit, token, reuse, *, adaptive=False):
     """Migrate frozen observations and bind new measurements before calculating finishes."""
     catalog = read(city/"world.json")
     revision = catalog["revision"]
@@ -49,9 +49,10 @@ def wall_layers(previous, city, out, added, cumulative, limit, token, reuse):
     require(sorted(added) == observations["extension"]["newTiles"], "Different expansion owners")
     queue = targeted(read(folder/"campaign.json"), added)
     pending = photos.pending(queue)
+    report = {}
     if limit >= 2 and pending:
         observations, report = survey_gaps(city, catalog, folder/"index", observations, set(pending),
-                                           limit, len(pending), token, recovery=True)
+                                           limit, len(pending), token, recovery=True, adaptive=adaptive)
         photos.atomic(out/"photo-report.json", report)
         # Read the immutable geometry again, attaching the new evidence before material generation.
         initial = read(folder/"index/index.json")
@@ -75,9 +76,11 @@ def wall_layers(previous, city, out, added, cumulative, limit, token, reuse):
     for tile in index["tiles"]:
         if tile["id"] in owners:
             coverage.update({key: tile[key] for key in ("fronts", "measuredTints", "missingPhotos")})
+    camera = {k: report.get(k, 0) for k in ("allocated", "selected", "analyzed", "newSegments")}
     return dict(campaignCoverage=coverage, requested=len(pending) if limit >= 2 else 0, budgetPerSector=limit,
                 remaining=sorted(set(photos.pending(todo)) & set(cumulative)),
-                measuredWalls=len(observations["walls"]), preview=preview["stats"])
+                measuredWalls=len(observations["walls"]), preview=preview["stats"],
+                **({"camera": camera} if adaptive else {}))
 
 
 def browser_check(previous, city, plan, preview):
@@ -147,7 +150,8 @@ def certify(previous, work, build, plan, history, token):
     cumulative = sorted([sid for batch in history for sid in batch["added"]] + added)
     revision = read(city/"world.json")["revision"]
     logging.info("Building facade details for %d cumulative sectors", len(cumulative))
-    wall = wall_layers(previous, city, out, added, cumulative, plan["request"]["photoLimit"], token, previous.reuse)
+    wall = wall_layers(previous, city, out, added, cumulative, plan["request"]["photoLimit"], token, previous.reuse,
+                       adaptive=bool(plan["request"].get("targetTotal")))
     access = handoffs(city, out, cumulative)
     districts = neighborhoods.Geography(read(neighborhoods.REFERENCE))
     refreshed = territory.build(sources.load(sources.SOURCE), districts, read(out/"index/index.json"), revision)

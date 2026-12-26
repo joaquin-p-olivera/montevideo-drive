@@ -10,7 +10,8 @@ from types import SimpleNamespace
 
 import lidar_catalog as lidar
 import regional_archive as archive
-from regional_campaign import atomic
+from regional_campaign import atomic, seal
+from regional_campaign_scale import progress
 from regional_campaign_delivery import certify, inventory
 from regional_campaign_history import resume
 from regional_campaign_plan import members, next_build, prepare
@@ -54,8 +55,13 @@ def verify_history(plan, receipt):
                 and record["previous"] == proof["previousRevision"] == parent
                 and proof["currentRevision"] == record["worldRevision"]
                 and proof["newTiles"] == len(record["added"]), "Broken campaign chain")
+        if plan["request"].get("targetTotal"):
+            require(proof["totalTiles"] == proof["priorTiles"] + len(record["added"]), "Batch size drift")
         parent = record["worldRevision"]
     require(parent == receipt["worldRevision"], "Uncertified world revision")
+    if receipt["complete"] and plan["request"].get("targetTotal"):
+        require(history[-1]["verification"]["totalTiles"] == plan["request"]["targetTotal"],
+                "Expansion did not reach the requested total")
 
 
 def restore(bundle, destination, expected):
@@ -82,17 +88,25 @@ def restore(bundle, destination, expected):
 
 def reconstruct(seed, work, build, roofer, diagnostics):
     atomic(diagnostics/"build.json", build)
-    with tempfile.TemporaryDirectory(dir=work) as folder:
-        scratchpad = Path(folder)
-        try:
-            expansion.build(SimpleNamespace(out=scratchpad, world=seed.world, roofer=roofer), build)
-        finally:
-            for name in ("result.json", "cross-batch-audit.json"):
-                path = scratchpad/"state"/name
-                if path.exists():
-                    atomic(diagnostics/name, read(path))
-        (scratchpad/"city").rename(work/"city")
-        atomic(work/"state/result.json", read(scratchpad/"state/result.json"))
+    # The enclosing batch owns this cache. Only verified matching packages survive a replan.
+    scratchpad = work/"reconstruction"
+    scratchpad.mkdir(exist_ok=True)
+    try:
+        expansion.build(SimpleNamespace(out=scratchpad, world=seed.world, roofer=roofer, workers=2), build)
+    finally:
+        for name in ("result.json", "cross-batch-audit.json"):
+            path = scratchpad/"state"/name
+            if path.exists():
+                atomic(diagnostics/name, read(path))
+        for log in (scratchpad/"state/work").glob("*/*/*.log"):
+            if log.is_file() and log.stat().st_size and not (scratchpad/"city").exists():
+                # Keep a bounded tail with the failed stage, without packaging LiDAR or mesh caches.
+                with log.open("rb") as stream:
+                    stream.seek(max(0, log.stat().st_size-12000))
+                    atomic(diagnostics/log.relative_to(scratchpad/"state/work").with_suffix(".json"),
+                           dict(tail=stream.read().decode("utf8", "replace")))
+    (scratchpad/"city").rename(work/"city")
+    atomic(work/"state/result.json", read(scratchpad/"state/result.json"))
 
 
 def execute(seed, plan, history, root, catalog, roofer, token, max_batches, *,
@@ -104,6 +118,8 @@ def execute(seed, plan, history, root, catalog, roofer, token, max_batches, *,
     latest = None
     repairs = 0
     while len(history) < len(plan["groups"]) and (not max_batches or len(history)-start < max_batches):
+        if plan.get("request", {}).get("targetTotal"):
+            repairs = 0
         number = len(history)
         label = f"batch-{number+1:03d}"
         destination = root/label
@@ -121,7 +137,8 @@ def execute(seed, plan, history, root, catalog, roofer, token, max_batches, *,
                     reconstruct(seed, work, build, roofer, diagnostics)
                     break
                 except ValueError:
-                    if repairs >= repair_limit or not (diagnostics/"cross-batch-audit.json").is_file():
+                    proof = "result.json" if plan.get("request", {}).get("targetTotal") else "cross-batch-audit.json"
+                    if repairs >= repair_limit or not (diagnostics/proof).is_file():
                         raise
                     failure = assess(diagnostics, plan, number, seed.revision, world)
                     data = sources.load(sources.SOURCE)
@@ -134,20 +151,49 @@ def execute(seed, plan, history, root, catalog, roofer, token, max_batches, *,
                     atomic(attempt/"replacement.json", revised)
                     logging.warning("Replanned %s after verified conflict: %s", label, revised["repairs"][-1])
                     plan = revised
+                    atomic(root/"plan.json", plan)
+            if (work/"reconstruction").is_dir():
+                shutil.rmtree(work/"reconstruction")
             receipt = certify(seed, work, build, plan, history, token)
             verify_history(plan, receipt)
+            audit = progress(plan, receipt) if plan.get("request", {}).get("targetTotal") else None
             (work/"delivery").rename(destination)
         history = receipt["history"]
         certificate = receipt["revision"]
         atomic(root/"plan.json", plan)
         atomic(root/"latest.json", dict(directory=label, certificate=receipt["revision"],
                                         worldRevision=receipt["worldRevision"], complete=receipt["complete"]))
+        if audit is not None:
+            atomic(root/"progress.json", seal(dict(kind="regional-expansion-progress", schemaVersion=1,
+                                                   certificate=certificate, **audit)))
         # Only retire this invocation's previous bundle after the successor is durable.
         if latest:
             shutil.rmtree(latest)
         latest = destination
         logging.info("Certified %s. Checkpoint %s", label, receipt["revision"])
     return receipt
+
+
+def retry_initial(folder, seed, certificate, request, index, world, data, districts, catalog):
+    """Continue a failed first batch using only validated diagnostics, never partial models."""
+    require(not (folder/"latest.json").exists(), "Resume from the last successful checkpoint instead")
+    plan = read(folder/"plan.json")
+    check_seal(plan, "regional-campaign-plan")
+    # Earlier dispatches wrote the replacement only under the individual attempt.
+    attempts = sorted((folder/"diagnostics").glob("batch-001-retry-*/replacement.json"),
+                      key=lambda path: int(path.parent.name.split("-")[-1]))
+    for path in attempts:
+        candidate = read(path)
+        check_seal(candidate, "regional-campaign-plan")
+        if len(candidate["repairs"]) > len(plan.get("repairs", [])):
+            require(candidate["repairs"][-1]["previousPlan"] == plan["revision"], "Broken retry history")
+            plan = candidate
+    require(plan["request"] == request and plan["indexRevision"] == index["revision"]
+            and plan["boundaryRevision"] == data["revision"] and plan["neighborhoodRevision"] == districts.revision,
+            "Incompatible failed campaign")
+    diagnostics = folder/"diagnostics/batch-001"
+    failure = assess(diagnostics, plan, 0, seed.revision, world)
+    return replace(plan, [], certificate, index, data, districts, catalog, None, *failure)
 
 
 def run(args):
@@ -159,6 +205,8 @@ def run(args):
     districts = neighborhoods.Geography(read(neighborhoods.REFERENCE))
     catalog = lidar.read_catalog(args.catalog) if args.catalog else lidar.fetch_catalog()
     history = []
+    if args.retry_initial:
+        require(args.checkpoint and args.target_total and not args.survey, "Expected a failed target campaign")
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         if args.history:
             require(args.checkpoint and not args.resume and not args.repair, "History requires a new extension")
@@ -187,7 +235,19 @@ def run(args):
             world, index = seed.validate()
             request = dict(baseline=seed.revision, neighborhood=args.neighborhood, bounds=args.bounds,
                            count=args.count, batchSize=args.batch_size, photoLimit=args.photo_limit)
-            plan = prepare(request, index, data, districts, catalog, args.survey, world=world)
+            if args.target_total is not None:
+                from regional_campaign_scale import frontier
+                from regional_territory import build as territory
+                count = args.target_total - len(world["tiles"])
+                targets = frontier(territory(data, districts, index, seed.revision), count)
+                previous = receipt["history"] if args.checkpoint else []
+                request.update(targetTotal=args.target_total, count=count, frontier=targets,
+                               priorOwners=sorted({sid for b in previous for sid in b["added"]}))
+            if args.retry_initial:
+                plan = retry_initial(args.retry_initial, seed, args.certificate, request, index, world,
+                                     data, districts, catalog)
+            else:
+                plan = prepare(request, index, data, districts, catalog, args.survey, world=world)
         atomic(root/"plan.json", plan)
         logging.info("Selected %d sectors across %d batches", len(plan["selected"]), len(plan["groups"]))
         if not args.plan_only:
@@ -201,8 +261,10 @@ def main():
     for name in ("world", "index", "observations", "checkpoint", "out", "catalog", "history"):
         parser.add_argument("--"+name, type=Path, required=name == "out")
     parser.add_argument("--certificate")
+    parser.add_argument("--retry-initial", type=Path)
     parser.add_argument("--revision")
     target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--target-total", type=int)
     target.add_argument("--neighborhood")
     target.add_argument("--bounds", nargs=4, type=int)
     target.add_argument("--resume", action="store_true")

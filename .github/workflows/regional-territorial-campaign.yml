@@ -8,7 +8,7 @@ on:
         options: [campaign-plan, campaign, verify-checkpoint, verify-rivera, verify-recovery, quality, recover]
         default: campaign-plan
       area:
-        description: Campaign neighborhood name or four half-open grid bounds
+        description: Neighborhood, four half-open grid bounds, or auto-400 for a target world size
         default: 'Pocitos'
       campaign_source:
         type: choice
@@ -188,6 +188,21 @@ jobs:
         run: |
           npm ci --prefix web --ignore-scripts --no-audit --no-fund
           npm install --prefix data/check --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
+      - name: Identify the failed initial campaign
+        id: retry
+        if: inputs.campaign_source == 'next' && startsWith(inputs.area, 'auto-') && contains(inputs.area, '-retry-')
+        env:
+          AREA: ${{ inputs.area }}
+        run: |
+          [[ "$AREA" =~ ^auto-[0-9]+-retry-([0-9]+)$ ]]
+          echo "run=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.retry.outputs.run != ''
+        with:
+          run-id: ${{ steps.retry.outputs.run }}
+          github-token: ${{ github.token }}
+          name: territorial-campaign-plan
+          path: data/failure
       - name: Run the connected campaign
         env:
           AREA: ${{ inputs.area }}
@@ -216,7 +231,10 @@ jobs:
             args+=(--repair data/failure)
           else
             args+=(--count "$COUNT" --batch-size "$SIZE" --photo-limit "$PHOTOS")
-            if [[ "$AREA" =~ ^-?[0-9]+([[:space:]]+-?[0-9]+){3}$ ]]; then
+            if [[ "$AREA" =~ ^auto-([0-9]+)(-retry-[0-9]+)?$ ]]; then
+              args+=(--target-total "${BASH_REMATCH[1]}" --repair-limit 5)
+              if [[ -d data/failure ]]; then args+=(--retry-initial data/failure); fi
+            elif [[ "$AREA" =~ ^-?[0-9]+([[:space:]]+-?[0-9]+){3}$ ]]; then
               read -ra bounds <<< "$AREA"
               args+=(--bounds "${bounds[@]}")
             else
@@ -236,6 +254,9 @@ jobs:
           echo "directory=$(jq -r .directory data/series/latest.json)" >> "$GITHUB_OUTPUT"
           jq -r '"complete=\(.complete)","certificate=\(.certificate)"' data/series/latest.json >> "$GITHUB_OUTPUT"
           cat data/series/latest.json >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f data/series/progress.json ]]; then
+            jq -r '"", "Certified \(.reached) of \(.target) sectors. First pass analyzed \(.camera.analyzed) images out of \(.camera.allocated) allocated. Repairs \(.repairs)."' data/series/progress.json >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v4
         if: always() && steps.checkpoint.outputs.directory != ''
         with:
@@ -249,6 +270,7 @@ jobs:
           path: |
             data/series/plan.json
             data/series/latest.json
+            data/series/progress.json
             data/series/diagnostics/
   quality:
     needs: campaign
