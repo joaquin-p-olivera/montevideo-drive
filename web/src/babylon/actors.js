@@ -1,3 +1,4 @@
+import { busRenderer } from './cutcsa.js';
 import { articulate, updateReactions, resetReactions } from './pedestrian-reactions.mjs';
 import { trafficLamps } from './traffic-lamps.js';
 import { urbanDensity } from '../urban-density.mjs';
@@ -29,7 +30,7 @@ function population(props, models, signals, ground, arrays, integral, shape) {
     walkers = integral ? peopleByLoad : pilotPeople;
   const network = props.network.filter((r) => r.direction && r.pts.some((p) => range(p) < 210));
   const traffic = integral
-    ? buceoTraffic(props.network, models, signals, ground)
+    ? buceoTraffic(props.network, models, signals, ground, props.stops)
     : new Traffic(network, models, signals, density.at(-1), ground, [], false, Fleet);
   const lanes = traffic.graph.routes.filter(({ edge }) => edge.length > 25);
   const proximity = ({ edge: { a, b, rules } }) =>
@@ -240,7 +241,7 @@ function geometry(parts, finish) {
 }
 
 // Soft contact under the chassis. Offset in the vehicle's tilted frame.
-function contact() {
+function contact(length = 2.43, width = 1.07) {
   const data = new VertexData();
   const positions = [],
     normals = [],
@@ -268,7 +269,7 @@ function contact() {
       }
     }
   }
-  pad(0, 0, 2.43, 1.07, 1);
+  pad(0, 0, length, width, 1);
   Object.assign(data, { positions, normals, colors, indices });
   return data;
 }
@@ -420,6 +421,10 @@ export async function createActors(
   const { people, traffic } = sim;
   if (cast) cast.torso = people.torso;
   const uploads = [];
+  for (const driver of traffic.buses ?? []) {
+    const show = busRenderer(scene, driver, texture, geometry, contact);
+    uploads.push((observer) => show(observer, traffic.cars.includes(driver), finish.lights));
+  }
   const draw = (kind, data, source, colors, radius, parked, close) =>
     batch(scene, kind, data, source, colors, radius, integral, parked, close, cast);
   let near = 0,

@@ -319,3 +319,45 @@ test('a vehicle aimed across the Rivera sidewalk moves the walker out of its pat
   actors.update(0, { ...driver, x: -113.4, y: 187.66, speed: 0 }, 2);
   assert.equal(read().travel, 0);
 });
+
+test('Rivera service replaces two seeds, leaves the stop and follows density resets', async (t) => {
+  const { actors, scene, instanceBuffers } = await district(t, true);
+  const player = { x: -113.4, y: 187.66, z: 15, heading: 0.559, speed: 0 };
+  const [diesel, electric] = actors.traffic.buses;
+  assert.deepEqual(
+    actors.traffic.buses.map((c) => c.model),
+    ['diesel', 'electric']
+  );
+  const observer = { x: 147.58, y: 353.43, z: 20 };
+  actors.update(0, player, 0, {}, observer);
+  const root = scene.getTransformNodeByName('CUTCSA diesel');
+  assert.ok(root.isEnabled());
+  assert.equal(actors.stats().cars, 30);
+  for (const c of [diesel, electric]) {
+    assert.ok(actors.vehicles.includes(c.body));
+    assert.equal(c.body.half, 5.98);
+    assert.equal(c.edge.rules.name, 'AV GRAL RIVERA');
+  }
+  const start = diesel.s;
+  const wheel = root.getChildMeshes(false, (m) => m.hasThinInstances && m.isEnabled())[0];
+  assert.equal(wheel.thinInstanceCount, 4);
+  const matrices = instanceBuffers.mock.calls.find(
+    (call) => call.this === wheel && call.arguments[0] === 'matrix'
+  ).arguments[1];
+  const before = matrices[0];
+  for (let i = 0; i < 150; i++) actors.update(1 / 30, player, 0, {}, observer);
+  assert.equal(diesel.s, start);
+  assert.ok(electric.distance > 0);
+  for (let i = 0; i < 90; i++) actors.update(1 / 30, player, 0, {}, observer);
+  assert.ok(diesel.distance > 0);
+  assert.notEqual(before, matrices[0]);
+  actors.reset();
+  actors.update(0, player, 0, { cars: 0 }, observer);
+  assert.ok(!root.isEnabled());
+  assert.equal(actors.stats().cars, 0);
+  actors.reset();
+  actors.update(0, player, 0, {}, observer);
+  assert.equal(diesel.s, start);
+  assert.equal(diesel.distance, 0);
+  assert.ok(root.isEnabled());
+});

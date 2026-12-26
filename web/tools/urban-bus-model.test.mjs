@@ -76,3 +76,28 @@ test('Rolling bus tyres follow the same contact patch on both sides of the LOD s
     }
   }
 });
+
+test('CUTCSA keeps both silhouettes inside the bus envelope and LOD budgets', () => {
+  for (const near of [true, false]) {
+    for (const model of ['diesel', 'electric']) {
+      const bus = busModel(near, model);
+      let triangles = 0;
+      for (const part of bus.children) {
+        const { position, normal } = part.geometry.attributes;
+        triangles += (position.count * (part.count ?? 1)) / 3;
+        assert.ok(position.array.every(Number.isFinite));
+        assert.ok(normal.array.every(Number.isFinite));
+      }
+      // Include the contact patch and the close destination/branding atlas.
+      assert.ok(triangles + 96 + (near ? 92 : 0) < (near ? 8000 : 1600));
+      const body = bus.getObjectByName('bus-body').geometry.attributes.position;
+      let height = 0;
+      for (let i = 0; i < body.count; i++) {
+        height = Math.max(height, body.getY(i));
+        assert.ok(Math.abs(body.getX(i)) < 5.98);
+        if (body.getY(i) < 2) assert.ok(Math.abs(body.getZ(i)) < 1.3);
+      }
+      assert.equal(height > 3.3, model === 'electric');
+    }
+  }
+});
