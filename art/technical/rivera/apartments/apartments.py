@@ -6,11 +6,12 @@ from pathlib import Path
 from typing import ClassVar
 
 import numpy as np
-from PIL import Image, ImageDraw
 
 from art.technical.rivera.balconies.balconies import Module
 from art.technical.rivera.generate import Kit
 from art.technical.rivera.roofs.roofs import Roof
+
+from .materials import COLORS, PANES, add_normal, atlas
 
 ROOT = Path(__file__).resolve().parent
 # Width, depth, storeys including ground floor.
@@ -19,99 +20,6 @@ PROFILES = {
     "brick": (10.1, 22.4, 8),
     "terrace": (21.4, 29.1, 12),
 }
-COLORS = {
-    "lime": "e5d3af",
-    "white": "f2eee3",
-    "brick": "a25338",
-    "stone": "837567",
-    "iron": "252c30",
-    "wood": "8a5333",
-    "cement": "b4ada2",
-    "screen": "597780",
-    "open": "354750",
-    "half": "57646a",
-    "closed": "70695b",
-    "linen": "586870",
-    "garage": "514c44",
-    "lobby": "213339",
-    "tile": "295951",
-    "shade": "494646",
-}
-
-
-def atlas(output):
-    rng = np.random.default_rng(450)
-    paint = Image.new("RGB", (1024, 1024))
-    surface = paint.copy()
-    for key, hex_color in COLORS.items():
-        x, y, w, h = Building.rects[key]
-        color = tuple(bytes.fromhex(hex_color))
-        tile = Image.new("RGB", (w, h), color)
-        draw = ImageDraw.Draw(tile)
-        rough, metal = 210, 0
-        if key in ("brick", "stone"):
-            draw.rectangle((0, 0, 255, 255), fill="#bdab94")
-            height, width = (6, 19) if key == "brick" else (42, 79)
-            for j in range(0, h, height):
-                for i in range(-width, w, width):
-                    left = i + j // height % 2 * (width // 2)
-                    draw.rectangle(
-                        (left, j, left + width - 2, j + height - 2),
-                        tuple(int(c * rng.uniform(0.86, 1.13)) for c in color),
-                    )
-        elif key in ("open", "half", "closed", "linen", "lobby"):
-            rough = 76
-            for j in range(h):
-                draw.line(
-                    (0, j, 255, j), tuple(int(c * (1.34 - j / 360)) for c in color)
-                )
-            if key == "lobby":
-                draw.rectangle((28, 41, 193, 215), "#413b32")
-                for i in range(39, 183, 9):
-                    draw.line((i, 42, i, 215), "#866144", 4)
-                draw.rectangle((87, 50, 148, 54), "#ffebba")
-            else:
-                for i in range(13, 242):
-                    if i < (83 if key == "linen" else 42) or i > 212:
-                        c = int(143 + 24 * np.sin(i * 0.42) + 11 * np.cos(i * 0.19))
-                        draw.line((i, 16, i, 240), (c, c - 3, c - 11))
-                for j in range(
-                    10, {"open": 23, "half": 106, "closed": 232, "linen": 38}[key], 5
-                ):
-                    draw.rectangle((8, j, 246, j + 4), "#cac3ae")
-                    draw.line((8, j + 4, 246, j + 4), "#7a746a")
-            draw.rectangle((9, 9, 246, 246), outline="#212929", width=7)
-            draw.rectangle((13, 13, 242, 242), outline="#aaa79e", width=2)
-            draw.line((128, 10, 128, 246), "#252c2b", 6)
-            draw.line((130, 10, 130, 246), "#b7b7ae", 2)
-        elif key == "garage":
-            for j in range(8, 250, 9):
-                draw.line((0, j, 255, j), "#221f1e", 2)
-                draw.line((0, j + 2, 255, j + 2), "#84786b")
-            for i in (10, 84, 171, 245):
-                draw.line((i, 0, i, 255), "#333332", 5)
-        elif key == "screen":
-            rough = 66
-            for i in range(12, 250, 58):
-                draw.line((i, 0, i, 255), "#303e42", 3)
-            draw.rectangle((0, 7, 255, 14), "#253236")
-        elif key == "iron":
-            rough, metal = 118, 162
-        elif key == "wood":
-            for i in range(0, w, 10):
-                draw.line((i, 0, i, 255), "#563421", 2)
-        noise = rng.normal(0, 4, (h, w)) + rng.normal(0, 2, (1, w))
-        if key in ("lime", "white", "cement", "brick"):
-            noise -= rng.exponential(9, (1, w)) * np.exp(-np.arange(h)[:, None] / 42)
-        paint.paste(
-            Image.fromarray(
-                np.clip(np.asarray(tile) + noise[:, :, None], 0, 255).astype("B")
-            ),
-            (x, y),
-        )
-        surface.paste((0, rough, metal), (x, y, x + w, y + h))
-    paint.quantize(256, dither=Image.Dither.NONE).save(output / "paint.png")
-    surface.save(output / "surface.png")
 
 
 class Building(Kit):
@@ -146,11 +54,61 @@ class Building(Kit):
             self.level(i, floors - i)
         self.roof(3.4 + 2.92 * (floors - 1))
 
+    def face(self, key, points, u_span=(0, 1)):
+        super().face(key, points, u_span)
+        # Preserve the pattern scale on narrow piers and shallow lintels.
+        if key in PANES or key in (
+            "garage",
+            "screen",
+            "iron",
+            "pipe",
+            "rim",
+            "plastic",
+        ):
+            return
+        part = self.parts[0]
+        p = np.array(points)
+        width, height = np.linalg.norm(p[[1, 3]] - p[0], axis=1)
+        span = 3.1 if key in ("brick", "stone") else 2.85
+        du, dv = np.clip([width / span, height / span], 0.035, 1)
+        center = p.mean(0)
+        phase = (center @ np.array([0.71, 0.231, 0.483])) % 1
+        left, top, w, h = self.rects[key]
+        # Avoid carrying vertical rain marks across soffits and paving.
+        offset = 0.0
+        if key in ("white", "cement", "lime", "wall", "lip", "base"):
+            if abs(part[-1][4]) > 0.9:
+                dv = min(0.49, dv)
+                offset = 0.48
+            else:
+                offset = (1 - dv) * phase * 0.19
+                if phase > 0.5:
+                    du = -du
+        for i, (u, v) in enumerate(((0, 1), (1, 1), (1, 0), (0, 0)), start=-4):
+            a = (
+                left
+                + 7
+                + (w - 14)
+                * (phase * (1 - abs(du)) + (u if du > 0 else 1 - u) * abs(du))
+            )
+            b = top + 7 + (h - 14) * (offset + v * dv)
+            part[i] = (*part[i][:6], a / 1024, b / 1024)
+
     def occlusion(self, a):
         y, z = a[:, 1], a[:, 2]
-        return np.interp(
+        base = np.interp(
             y, [0, 0.45, 2.7, 3.25, 3.4], [0.53, 0.97, 0.94, 0.54, 1]
         ) * np.interp(z, [-self.depth, -2, -0.7, 0.9], [1, 0.92, 0.74, 1])
+
+        # Contact shading beneath projections, inside portals and at grade.
+        phase = (y - 3.4) % 2.92
+        high = np.clip((phase - 1.33) / 1.42, 0, 1)
+        recess = np.clip((1.18 - z) / 1.17, 0, 1)
+        facade = (a[:, 5] > 0.9) & (y > 3.4)
+        base *= np.where(facade, 1 - 0.49 * high * recess, 1)
+        base *= np.where(a[:, 4] < -0.9, 0.64, 1)
+        base *= np.where((y < 3.23) & (z < -0.1) & (z > -1.2), 0.74, 1)
+        return base
 
     def turn(self, start, x, y, z, angle):
         # Place a local facade or fitting without changing winding.
@@ -183,7 +141,7 @@ class Building(Kit):
             l, r = sorted((sign * 2.13, sign * (a - 0.58)))
             n = max(1, round((r - l) / (3.6 if sign > 0 else 1.58)))
             for u, v in itertools.pairwise(np.linspace(l, r, n + 1)):
-                self.panel("garage" if sign > 0 else "lobby", u, v, 0.04, 2.83, -1.08)
+                self.panel("garage" if sign > 0 else "open", u, v, 0.04, 2.83, -1.08)
                 box("iron", u - 0.052, u + 0.052, 0, 2.89, -1.07, -0.88)
             if sign < 0:
                 box("stone", l, r, 0, 0.52, -1.02, -0.17)
@@ -432,12 +390,13 @@ class Building(Kit):
 
 
 def generate(output=ROOT):
-    atlas(output)
+    atlas(output, Building.rects)
     for name, spec in PROFILES.items():
         for lod in range(3):
             model = Building(name, lod, *spec)
             model.output = output
             model.save(f"{name}-{lod}")
+            add_normal(output / f"{name}-{lod}.glb")
 
 
 if __name__ == "__main__":

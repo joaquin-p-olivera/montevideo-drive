@@ -18,6 +18,7 @@ class ApartmentTests(unittest.TestCase):
             for name in [f"{key}-{i}.glb" for key in PROFILES for i in range(3)] + [
                 "paint.png",
                 "surface.png",
+                "normal.png",
             ]:
                 self.assertTrue(
                     (ROOT / name).read_bytes() == (output / name).read_bytes(), name
@@ -32,8 +33,10 @@ class ApartmentTests(unittest.TestCase):
                 doc = json.loads(blob[20 : 20 + int.from_bytes(blob[12:16], "little")])
                 self.assertEqual(len(doc["materials"]), 1)
                 self.assertEqual(
-                    [t["uri"] for t in doc["images"]], ["paint.png", "surface.png"]
+                    [t["uri"] for t in doc["images"]],
+                    ["paint.png", "surface.png", "normal.png"],
                 )
+                self.assertEqual(doc["materials"][0]["normalTexture"]["index"], 2)
                 (mesh,) = doc["meshes"]
                 (part,) = mesh["primitives"]
                 count = doc["accessors"][part["indices"]]["count"] // 3
@@ -61,6 +64,14 @@ class ApartmentTests(unittest.TestCase):
                 self.assertFalse(
                     np.any((abs(x) < 0.8) & (y > 0.06) & (y < 2.2) & (z > -0.8))
                 )
+
+    def test_brick_density(self):
+        # A 28 cm pier and a 2.8 m wall need the same number of texels per metre.
+        model = Building("brick", 2, *PROFILES["brick"])
+        for w, h in ((0.28, 2.8), (2.8, 0.28)):
+            model.panel("brick", 0, w, 0, h, 0)
+            uv = np.array(model.parts[0][-4:])[:, 6:]
+            np.testing.assert_allclose(np.ptp(uv, axis=0) / [w, h], 242 / 1024 / 3.1)
 
     def test_limits(self):
         for style in PROFILES:

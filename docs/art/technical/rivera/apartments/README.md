@@ -2,6 +2,19 @@
 
 [F0-87](https://github.com/joaquin-p-olivera/montevideo-drive/issues/450) · [Generador y GLB](../../../../../art/technical/rivera/apartments/) · [Aproximación en video](approach.mp4) · [Mediciones](stats.json)
 
+## Revisión de materiales
+
+| Vista | Primera entrega c4e37d4 | Revisión |
+|---|---|---|
+| Desde el auto a 14 m | ![Conducción inicial](before-drive.jpg) | ![Conducción actual](drive.jpg) |
+| Portal a 5 m | ![Acceso inicial](before-brick.jpg) | ![Acceso actual](brick-entry.jpg) |
+
+Misma geometría, cámaras, luz y exposición. Comparar las juntas entre ladrillos en el dintel y los pilares, el borde inferior de los balcones y el contraste de la planta baja. Las dos imágenes iniciales se conservan fijas para comparar con las 16 capturas regenerables.
+
+El archivo materials.py genera el color a 2048² y dos mapas a 1024² para normales y metal/rugosidad. El relieve surge de las juntas, el agregado, los listones, las cortinas de enrollar y el deterioro superficial. Los paños de mampostería usan una densidad constante entre 11 cm y 3,1 m por eje. En piezas mayores se adapta el patrón a la cara completa. Los planos horizontales toman una zona distinta del atlas para evitar que las marcas de lluvia corran por debajo de las losas. El color de vértice refuerza la oclusión en los accesos y bajo los balcones.
+
+El paquete aumenta 2,69 MB frente a la primera entrega y mantiene los mismos conteos de triángulos y llamadas. La memoria de texturas estimada sube de 10,67 a 32 MiB sin compresión de GPU. Medir el costo de muestrear las normales y evaluar KTX2 con PE antes de integrar.
+
 ![Tres perfiles desde la avenida](avenue.jpg)
 
 El ensayo reúne tres edificios originales en una calle sintética. Al acercarse, la reja angosta del primero, los antepechos blancos sobre ladrillo del segundo y el pórtico de la torre sirven para distinguir los accesos. Al alejarse quedan las siluetas escalonadas. La planta baja cuenta como una planta.
@@ -36,11 +49,11 @@ La asignación del lado corto como frente, la altura entre pisos de 2,92 m, el u
 | Ladrillo | 5.694 | 2.898 | 1.214 |
 | Torre | 15.678 | 8.250 | 3.210 |
 | **Total** | **25.200** | **12.552** | **4.984** |
-| Bytes de GLB por nivel | 2.372.968 | 1.184.040 | 472.636 |
+| Bytes de GLB por nivel | 2.373.196 | 1.184.272 | 472.864 |
 | Toma desde calle | [32 m](street-32.jpg) | [62 m](street-62.jpg) | [105 m](street-105.jpg) |
 | Misma cámara a 52 m | [Cerca](compare-0.jpg) | [Medio](compare-1.jpg) | [Lejos](compare-2.jpg) |
 
-Los nueve GLB y dos PNG suman 4.659.412 bytes. Los atlas de color y metal/rugosidad suman 629.768 bytes compartidos, unos 10,67 MiB juntos en RGBA8 con mipmaps. Conservar ambos PNG junto a los GLB. Las persianas y cortinas están dibujadas en el atlas. Ventanas y barandas azuladas usan superficies opacas. El nivel medio simplifica jambas y el lejano fusiona elementos del balcón y sustituye los tanques. Los paños laterales pierden profundidad al fondo.
+Los nueve GLB y tres PNG suman 7.353.762 bytes. Los mapas compartidos suman 3.323.430 bytes, unos 32 MiB juntos en RGBA8 con mipmaps. Conservar los tres PNG junto a los GLB. Las persianas y cortinas están dibujadas en el atlas. Ventanas y barandas azuladas usan superficies opacas. El nivel medio simplifica jambas y el lejano fusiona elementos del balcón y sustituye los tanques. Los paños laterales pierden profundidad al fondo.
 
 Babylon registró tres llamadas de edificios por nivel uniforme, una por modelo, con un material PBR unificado en el visor. La vereda añade una llamada. El contador excluye la calle de prueba y las sombras. Agrupar repeticiones de cada perfil y nivel con thin instances. Cada perfil tiene una sola malla. Medir el costo de sombras y distintos niveles simultáneos en la escena real antes de definir umbrales.
 
