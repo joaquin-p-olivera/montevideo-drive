@@ -79,6 +79,7 @@ def inspect(bundle, certificate, out, *, rivera=False, recovery=False):
                           priorRevision=index["observationRevision"])
             result = generate(seed.world, world, certificate, changes(baseline, baseline, camera), out/"recovery")
             report["recovery"] = result["totals"]
+            report["approvals"] = result["approvals"]
         if rivera:
             import regional_rivera
             regional_rivera.export(seed.world, world, index, certificate, out/"rivera")

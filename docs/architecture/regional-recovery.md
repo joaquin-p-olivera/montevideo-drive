@@ -1,5 +1,8 @@
 # Territorial quality and automatic recovery · stage 11.17
 
+The results below describe the original baseline. See [stage 11.18](regional-acceptance.md)
+for cross-sector recovery, photo diagnostics and the approved catalog.
+
 Use **Territorial expansion campaign** with a retained, trusted checkpoint
 run and the exact certificate printed by that run. The two operations below
 write separate review products. Neither modifies the parent archive, local
