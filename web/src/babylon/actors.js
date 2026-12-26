@@ -83,6 +83,12 @@ function population(props, models, signals, ground, arrays, integral, shape) {
     integral ? props.lights : [],
     arrays
   );
+  people.supportHeight = (x, z) => {
+    const east = x - 116,
+      north = 188 - z;
+    const height = pavement(east, north) ?? ground.roadAt?.(east, north);
+    return height === undefined ? undefined : height - 15;
+  };
   // Advance the complete crowd, but only solve articulated poses within a
   // top-down window around the driver, including a margin for reflections.
   const camera = { position: new Vector3() };
