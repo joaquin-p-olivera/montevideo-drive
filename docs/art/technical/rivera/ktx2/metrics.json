@@ -1,11 +1,11 @@
 {
   "summary": {
-    "selected": 30,
-    "png": 21567870,
-    "mixed": 13405955,
-    "rgba": 255852476,
-    "bc7": 133169924,
-    "astc_etc2": 119538196
+    "selected": 38,
+    "png": 34352625,
+    "mixed": 16659372,
+    "rgba": 325757532,
+    "bc7": 150646404,
+    "astc_etc2": 130723180
   },
   "maps": {
     "apartments/normal.png": {
@@ -256,6 +256,52 @@
       "codec": "UASTC",
       "png": 559193,
       "ktx2": 319053,
+      "decision": "selected"
+    },
+    "displays/paint.png": {
+      "srgb": true,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 699064
+      },
+      "rgb_rmse": 8.471,
+      "alpha_max": 0,
+      "codec": "ETC1S",
+      "png": 1000639,
+      "ktx2": 204748,
+      "decision": "selected"
+    },
+    "displays/surface.png": {
+      "srgb": false,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37808,
+        "bytes": 1398128
+      },
+      "roughness_rmse": 0.0,
+      "metal_rmse": 0.0,
+      "codec": "UASTC",
+      "png": 4609,
+      "ktx2": 4299,
       "decision": "selected"
     },
     "entrances/normal.png": {
@@ -554,6 +600,74 @@
       "ktx2": 414769,
       "decision": "selected"
     },
+    "grocer/normal.png": {
+      "srgb": false,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37808,
+        "bytes": 1398128
+      },
+      "degrees_p95": 3.584,
+      "codec": "UASTC",
+      "png": 963832,
+      "ktx2": 534867,
+      "decision": "selected"
+    },
+    "grocer/paint.png": {
+      "srgb": true,
+      "alpha": false,
+      "levels": 12,
+      "rgba": {
+        "format": 32856,
+        "bytes": 22369620
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 5592432
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 2796216
+      },
+      "rgb_rmse": 7.919,
+      "alpha_max": 0,
+      "codec": "ETC1S",
+      "png": 4590668,
+      "ktx2": 798467,
+      "decision": "selected"
+    },
+    "grocer/surface.png": {
+      "srgb": false,
+      "alpha": false,
+      "levels": 10,
+      "rgba": {
+        "format": 32856,
+        "bytes": 1398100
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 349552
+      },
+      "mobile": {
+        "format": 37808,
+        "bytes": 349552
+      },
+      "roughness_rmse": 3.541,
+      "metal_rmse": 0.25,
+      "codec": "UASTC",
+      "png": 199133,
+      "ktx2": 146623,
+      "decision": "selected"
+    },
     "interiors/paint.png": {
       "srgb": true,
       "alpha": false,
@@ -760,6 +874,74 @@
       "png": 112931,
       "ktx2": 209645,
       "decision": "size"
+    },
+    "shops/normal.png": {
+      "srgb": false,
+      "alpha": false,
+      "levels": 11,
+      "rgba": {
+        "format": 32856,
+        "bytes": 5592404
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 1398128
+      },
+      "mobile": {
+        "format": 37808,
+        "bytes": 1398128
+      },
+      "degrees_p95": 3.03,
+      "codec": "UASTC",
+      "png": 1016950,
+      "ktx2": 588526,
+      "decision": "selected"
+    },
+    "shops/paint.png": {
+      "srgb": true,
+      "alpha": false,
+      "levels": 12,
+      "rgba": {
+        "format": 32856,
+        "bytes": 22369620
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 5592432
+      },
+      "mobile": {
+        "format": 37492,
+        "bytes": 2796216
+      },
+      "rgb_rmse": 8.513,
+      "alpha_max": 0,
+      "codec": "ETC1S",
+      "png": 4791458,
+      "ktx2": 803838,
+      "decision": "selected"
+    },
+    "shops/surface.png": {
+      "srgb": false,
+      "alpha": false,
+      "levels": 10,
+      "rgba": {
+        "format": 32856,
+        "bytes": 1398100
+      },
+      "desktop": {
+        "format": 36492,
+        "bytes": 349552
+      },
+      "mobile": {
+        "format": 37808,
+        "bytes": 349552
+      },
+      "roughness_rmse": 4.301,
+      "metal_rmse": 0.194,
+      "codec": "UASTC",
+      "png": 217466,
+      "ktx2": 172049,
+      "decision": "selected"
     },
     "sidewalks/normal.png": {
       "srgb": false,

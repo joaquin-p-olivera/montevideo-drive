@@ -1,0 +1,123 @@
+{
+  "models": 15,
+  "images": 2,
+  "ktx2": [
+    "displays/paint.ktx2",
+    "displays/surface.ktx2"
+  ],
+  "png_bytes": 1005248,
+  "mixed_bytes": 209047,
+  "browser": "156.0.8078.79",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "lod0": {
+    "sites": [
+      -10.8,
+      -5.4,
+      0,
+      5.4,
+      10.8
+    ],
+    "triangles": 29676,
+    "kitTriangles": 19500,
+    "draws": 11,
+    "kitDraws": 10,
+    "measuredKit": 10,
+    "materials": 3,
+    "counts": {
+      "sidewalks/plain": 8,
+      "market": 1,
+      "pharmacy": 1,
+      "bakery": 1,
+      "cafe": 1,
+      "fashion": 1
+    },
+    "formats": [
+      [
+        "data:/paint.ktx2",
+        37492,
+        true,
+        true
+      ],
+      [
+        "data:/surface.ktx2",
+        37808,
+        true,
+        false
+      ]
+    ]
+  },
+  "lod1": {
+    "sites": [
+      -10.8,
+      -5.4,
+      0,
+      5.4,
+      10.8
+    ],
+    "triangles": 13064,
+    "kitTriangles": 10568,
+    "draws": 11,
+    "kitDraws": 10,
+    "measuredKit": 10,
+    "materials": 3,
+    "counts": {
+      "sidewalks/plain": 8,
+      "market": 1,
+      "pharmacy": 1,
+      "bakery": 1,
+      "cafe": 1,
+      "fashion": 1
+    },
+    "formats": [
+      [
+        "data:/surface.ktx2",
+        37808,
+        true,
+        false
+      ],
+      [
+        "data:/paint.ktx2",
+        37492,
+        true,
+        true
+      ]
+    ]
+  },
+  "lod2": {
+    "sites": [
+      -10.8,
+      -5.4,
+      0,
+      5.4,
+      10.8
+    ],
+    "triangles": 6112,
+    "kitTriangles": 5056,
+    "draws": 11,
+    "kitDraws": 10,
+    "measuredKit": 10,
+    "materials": 3,
+    "counts": {
+      "sidewalks/plain": 8,
+      "market": 1,
+      "pharmacy": 1,
+      "bakery": 1,
+      "cafe": 1,
+      "fashion": 1
+    },
+    "formats": [
+      [
+        "data:/paint.ktx2",
+        37492,
+        true,
+        true
+      ],
+      [
+        "data:/surface.ktx2",
+        37808,
+        true,
+        false
+      ]
+    ]
+  }
+}
