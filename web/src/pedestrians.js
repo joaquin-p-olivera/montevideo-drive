@@ -1,6 +1,6 @@
 import { evade } from './pedestrian-evasion.mjs';
 import { walkSegment, outsideWindow } from './walk-distance.mjs';
-import { seedSidewalk, sidewalkStep } from './sidewalk-behavior.mjs';
+import { seedSidewalk, sidewalkStep, socialTurn } from './sidewalk-behavior.mjs';
 import { walkPhase } from './walk-cycle.mjs';
 import * as Geo from './geometry/index.js';
 // Pedestrians walking the sidewalks: low-poly instanced figures with swinging legs and arms.
@@ -92,12 +92,20 @@ function advanceWalker(p, dt, t, traffic, index, companion, people, horn) {
   const path = p.path,
     len = path.lengths.at(-1);
   const q = traffic && sample(path, p.s, walkSegment(p));
-  if (dt > 0 && q && evade(p, dt, q, traffic, index, companion, people, horn)) return true;
+  if (dt > 0 && q && evade(p, dt, q, traffic, index, companion, people, horn)) {
+    if (p.social) {
+      p.social = 0;
+      p.pause = p.escape ? 0 : 0.35;
+    }
+    return true;
+  }
+  if (p.social && !companion) p.pause = p.social = 0;
   if (p.pause > 0) {
     p.pause -= dt;
+    if (p.pause <= 0) p.social = 0;
     return false;
   }
-  if (p.pace && !path.dir && !sidewalkStep(p, len)) return false;
+  if (p.pace && !path.dir && !sidewalkStep(p, len, companion)) return false;
   const step = p.dir * p.speed;
   const next = p.s + step * dt;
   // Test the light only before entering. A late change never strands a
@@ -178,6 +186,7 @@ export class Pedestrians {
         reverseTravel: 0,
         run: 0,
         escape: null,
+        facingOffset: 0,
         segment: 1,
         pause: 0,
       });
@@ -308,6 +317,7 @@ export class Pedestrians {
         p.s = leader.s;
         p.dir = leader.dir;
         p.pause = leader.pause;
+        p.social = leader.social;
         p.restAt = leader.restAt;
         p.speed = leader.speed;
         p.escape = leader.escape;
@@ -320,10 +330,14 @@ export class Pedestrians {
       p.travel += Math.abs(ds);
       const run = p.escape?.speed > 2 ? 1 : 0;
       if (run || p.run) p.run += Geo.scalar.clamp(run - p.run, -dt * 6, dt * 6);
+      // A real escape interrupts the rest immediately, but avoid snapping
+      // the whole body through 90 degrees in a single rendered frame.
+      if (p.social) p.facingOffset = socialTurn(p);
+      else if (p.facingOffset) p.facingOffset -= Geo.scalar.clamp(p.facingOffset, -5 * dt, 5 * dt);
       const segment = walkSegment(p);
       if (padding !== null && outsideWindow(p, segment, cam, padding)) return;
       const q = sample(p.path, p.s, segment);
-      const heading = q.h + (p.dir < 0 ? Math.PI : 0);
+      const heading = q.h + (p.dir < 0 ? Math.PI : 0) + p.facingOffset;
       const nx = -Math.sin(q.h),
         ny = Math.cos(q.h); // lateral offset keeps people from walking single file
       const x = q.x + nx * p.side,
