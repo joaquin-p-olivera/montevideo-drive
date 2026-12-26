@@ -2,6 +2,7 @@
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import { LoadAssetContainerAsync, Mesh, Quaternion, Vector3 } from '@babylonjs/core';
 
+import { catalog, pairIndex, dress } from './cast.js';
 import { gaitDistance } from '../walk-cycle.mjs';
 import running from './running.json' with { type: 'json' };
 
@@ -56,8 +57,14 @@ function mixer(groups, resident) {
   };
 }
 
-export async function loadCivilian(scene, key = 'commuter', source) {
-  const resident = key === 'resident';
+export async function loadCivilian(scene, key = 'commuter', source, look) {
+  if (!source && !look) {
+    const index = pairIndex(new URLSearchParams(globalThis.location?.search).get('reparto'), key);
+    if (index !== null) look = await (await catalog(scene))(index);
+  }
+  if (look) source = new Uint8Array(look.pack.data);
+  const fit = look ? look.entry.height / look.entry.bind : 1;
+  const resident = look ? look.entry.key.startsWith('f') : key === 'resident';
   const url = source ?? './models/buceo/rocketbox/' + (resident ? 'resident.glb' : 'civilian.glb');
   const assets = await LoadAssetContainerAsync(url, scene, {
     pluginExtension: '.glb',
@@ -80,7 +87,8 @@ export async function loadCivilian(scene, key = 'commuter', source) {
   // The source faces +Z. The street simulation faces +X at heading zero.
   const root = assets.rootNodes[0];
   root.rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), Math.PI / 2);
-  const walk = locomotion(anchor, pose, resident ? 1.45652 : strideMetres, resident ? 134 : 139);
+  root.scaling.scaleInPlace(fit);
+  const walk = locomotion(anchor, pose, fit * (resident ? 1.45652 : strideMetres), resident ? 134 : 139);
   // Only add to channels that the locomotion mixer restores on every sample.
   const joints = new Map(
     assets.animationGroups.flatMap((g) =>
@@ -97,7 +105,7 @@ export async function loadCivilian(scene, key = 'commuter', source) {
   const rotation = new Quaternion(),
     position = new Vector3();
   function run(walker) {
-    const phase = cycle(walker.travel / (anchor.scaling.y * running.stride));
+    const phase = cycle(walker.travel / (anchor.scaling.y * running.stride * fit));
     for (const [name, keys] of sprint) {
       const node = joints.get(name),
         f = phase * (keys.length - 1),
@@ -137,7 +145,7 @@ export async function loadCivilian(scene, key = 'commuter', source) {
       triangles: assets.meshes.reduce((n, m) => n + m.getTotalIndices() / 3, 0),
     };
   }
-  return {
+  const person = {
     mesh: anchor,
     pose,
     animate,
@@ -146,6 +154,7 @@ export async function loadCivilian(scene, key = 'commuter', source) {
     stats,
     camera: (mode) => (anchor.isEnabled() ? commuterCamera(anchor, mode) : null),
   };
+  return look ? dress(scene, person, look) : person;
 }
 
 // Keep motion tied to travel, including when GE stops a walker at a light.

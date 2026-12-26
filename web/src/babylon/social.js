@@ -69,7 +69,7 @@ export function socialRig({ mesh, assets, pose }, key) {
     Q.SlerpToRef(q, align(from, to).multiply(q), weight, q);
   }
   // Solve the elbow in the plane of the shoulder, wrist and outward pole.
-  function reach(side, target, forward, weight) {
+  function reach(side, target, forward, weight, openPalm = false) {
     if (!weight) return;
     const upper = get(side + ' UpperArm'),
       lower = get(side + ' Forearm'),
@@ -95,7 +95,7 @@ export function socialRig({ mesh, assets, pose }, key) {
     );
     point(lower, hand, target.subtract(origin(lower)), weight);
     point(hand, get(side + ' Finger2'), forward, weight);
-    if (side === 'R')
+    if (side === 'R' && !openPalm)
       for (const [name, value] of Object.entries(clips.grip)) {
         const q = joints.get(name)?.rotationQuaternion;
         if (q) Q.SlerpToRef(q, Q.FromArray(value), weight, q);

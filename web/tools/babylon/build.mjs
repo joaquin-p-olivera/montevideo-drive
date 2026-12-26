@@ -1,5 +1,6 @@
 import { blockAssets } from '../../src/rivera-lab/block-assets.js';
 import { copyFile, mkdir, readFile } from 'node:fs/promises';
+import { publishCast } from './diversity-assets.mjs';
 import { build } from 'esbuild';
 await build({
   entryPoints: [
@@ -23,6 +24,7 @@ await build({
 // The stable game and v3 continue using the original export.
 const { publish } = await import('./sectors.mjs');
 await publish();
+await publishCast('public/babylon/diversity');
 
 // Publish the approved, versioned TA kit without the offline viewer or generators.
 const shop = 'public/models/buceo/solano';
