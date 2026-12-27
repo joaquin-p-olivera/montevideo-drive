@@ -13,3 +13,14 @@ test('bright peaks use the existing neighbours on WebGL and WebGPU', () => {
     assert.equal(guardHighlights('fxaa', 'fragment', shader), shader);
   }
 });
+
+test('thin ridges check both opposing pairs and preserve unsupported shaders', () => {
+  for (const { shader } of [sharpenPixelShader, sharpenPixelShaderWGSL]) {
+    const code = guardHighlights('sharpen', 'fragment', shader);
+    assert.match(code, /max\(dot\(upTap.rgb,weights\),dot\(downTap.rgb,weights\)\)/);
+    assert.match(code, /max\(dot\(leftTap.rgb,weights\),dot\(rightTap.rgb,weights\)\)/);
+    assert.match(code, /smoothstep\(0.04,0.16,ridge\)/);
+    const unknown = shader.replace('color*4.0', 'color*8.0');
+    assert.equal(guardHighlights('sharpen', 'fragment', unknown), unknown);
+  }
+});
