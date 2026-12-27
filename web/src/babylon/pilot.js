@@ -14,6 +14,7 @@ export async function buceo(canvas, settings) {
     film: settings.film,
     volume: settings.volume,
     showcase: settings.showcase,
+    realism: settings.realism,
     storefront: settings.storefront ? { tenant: settings.storefront, room: settings.interior } : null,
     blockSites: settings.integratedBlock ? [] : null,
     deepFronts: !!settings.architecture,

@@ -55,7 +55,7 @@ export const kerbFinish = `
 
 // Approximate lost skylight under the pruned crowns, independent of the
 // moving solar shadow. Work in the south-up contact field before upload.
-export function canopyAccess(mask, size, trees) {
+export function canopyAccess(mask, size, trees, realism = false) {
   const { width, height, bytes } = mask;
   const sx = width / size[0],
     sy = height / size[1];
@@ -71,7 +71,15 @@ export function canopyAccess(mask, size, trees) {
         const dist = ((i - u) / sx) ** 2 + dy * dy;
         const f = Math.max(0, 1 - dist / (radius * radius));
         const index = 2 * (j * width + i);
-        bytes[index] = Math.max(bytes[index], Math.round(strength * f * f));
+        // Bake irregular gaps in the crown into the mipmapped contact
+        // field. Broad lobes anchored in metres avoid subpixel flicker.
+        let transmission = 1;
+        if (realism) {
+          const dx = (i - u) / sx;
+          const gaps = Math.sin(2.4 * dx + y) * Math.cos(2.85 * dy + x) + 0.45 * Math.sin(3.3 * (dx + dy));
+          transmission = 0.94 + 0.51 * gaps;
+        }
+        bytes[index] = Math.max(bytes[index], Math.round(strength * f * f * transmission));
       }
     }
   }

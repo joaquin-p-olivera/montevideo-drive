@@ -333,6 +333,14 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       // Match the atmosphere's longer optical path in the low sun. Preserve
       // the original daylight curve under thick cloud and rain.
       const low = clear * oblique;
+      if (pilot.realism) {
+        scene.fogDensity *= 1 + 0.15 * clear + 0.09 * low;
+        image.contrast += 0.047 * clear;
+        image.colorCurves.highlightsExposure -= 4 * clear;
+        fill.groundColor.r += 0.095 * clear;
+        fill.groundColor.g += 0.046 * clear;
+        fill.intensity *= 1 - 0.12 * clear;
+      }
       scene.fogDensity *= 1 + 0.26 * clear + 0.18 * low;
       scene.fogColor.r += 0.21 * low;
       scene.fogColor.g += 0.045 * low;

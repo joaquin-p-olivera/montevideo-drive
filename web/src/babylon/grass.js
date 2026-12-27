@@ -33,3 +33,10 @@ export function grassTint(buffer, j, east, south) {
   buffer[j + 2] = 0.86 + 0.23 * straw;
   buffer[j + 3] = 1;
 }
+
+// The LOD buckets are refreshed every three metres. Taper the last
+// six metres of each subset without moving roots or adding instances.
+export function bladeHeight(distance, limit) {
+  const t = Math.min(1, Math.max(0, (limit - distance) / 6));
+  return 0.09 + 0.91 * ease(t);
+}

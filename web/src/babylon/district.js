@@ -608,7 +608,7 @@ export async function district(enhanced = false, pilot = null) {
       pilot.streetMask = streetMask(city, ground, props, parts, pilot.blockSites);
       if (pilot.streetStudy) {
         try {
-          canopyAccess(pilot.streetMask, city.size, stands);
+          canopyAccess(pilot.streetMask, city.size, stands, pilot.realism);
           await surveyPavement(pilot.streetMask);
         } catch (error) {
           console.warn('Using the district pavement mask', error);

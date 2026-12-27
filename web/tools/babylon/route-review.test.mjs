@@ -281,6 +281,13 @@ test('sustained target requires the requested assets and stable delivery', async
   assert.equal((await driveReview(sim, settings, 520, frame)).meetsTarget, false);
   sim.stats = () => ({ ...stats(), resident: null });
   assert.equal((await driveReview(sim, settings, 520, frame)).meetsTarget, false);
+  const quality = { reproject: true, softSun: true };
+  sim.stats = () => ({ ...stats(), sunMaps: 1, sunMapSize: 2560, riveraQuality: quality });
+  assert.equal((await driveReview(sim, settings, 520, frame)).meetsTarget, false);
+  Object.assign(settings, { realism: true, temporal: true });
+  assert.equal((await driveReview(sim, settings, 520, frame)).meetsTarget, true);
+  quality.reproject = false;
+  assert.equal((await driveReview(sim, settings, 520, frame)).meetsTarget, false);
 });
 
 test('Escape cancels the sustained run and ends GPU sampling', async (t) => {
