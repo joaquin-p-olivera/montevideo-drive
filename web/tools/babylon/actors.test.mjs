@@ -410,7 +410,7 @@ test('Torino player keeps control across traffic ticks, board changes and parkin
   update(0);
   control.key('KeyU');
   for (let i = 0; i < 8; i++) {
-    control.key('KeyB');
+    control.key('KeyZ');
     control.key('KeyG');
     assert.doesNotMatch(control.hint(), /ocupado|no disponible/);
     update(0);

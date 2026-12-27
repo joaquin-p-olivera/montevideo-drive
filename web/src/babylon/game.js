@@ -178,7 +178,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   };
   const lamps = el('lamps');
   function dashboard() {
-    const { mode, flashing, signal } = drive.lights;
+    const { mode, flashing, signal } = sim.control.current()?.doors.lighting ?? drive.lights;
     const label =
       (flashing === 1 || flashing === 2 ? '◀︎ ' : '') +
       (signal === 2 ? 'Balizas · ' : '') +
@@ -193,7 +193,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     const bus = sim.control.current();
     if (bus) {
       drive.car.audible = false;
-      lamps.hidden = true;
+      lamps.hidden = !bus.doors.lighting;
+      dashboard();
       el('camera').textContent = 'Vista · C';
       el('speed').firstElementChild.textContent =
         (bus.model === 'electric'
@@ -241,7 +242,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     sim.step(dt, keys);
     dashboard();
     nav.update(dt);
-    sound?.update(explore.listener(), dt, !!drive.lights.flashing, sim.control.current());
+    const bus = sim.control.current();
+    sound?.update(explore.listener(), dt, !!(bus ? bus.doors.lighting : drive.lights)?.flashing, bus);
     elapsed += dt;
     if (elapsed >= 5) {
       checkpoint();

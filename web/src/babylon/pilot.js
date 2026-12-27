@@ -53,7 +53,7 @@ export async function buceo(canvas, settings) {
       pilot.view.select(center, level, center.y - pilot.rig.shadowFocus.y);
       centerSun(pilot.light, pilot.rig.shadowFocus, pilot.shadowResolution);
     }
-    pilot.sky?.update(player, clock);
+    pilot.sky?.update(player, clock, control?.current());
   };
   const engine = await babylon(canvas, data, settings.ssr, { ...settings, enhanced: true }, device);
   control = busControl(pilot.actors.traffic, {

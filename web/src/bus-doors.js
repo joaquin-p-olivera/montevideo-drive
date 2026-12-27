@@ -67,7 +67,17 @@ export function doorPose(model, index, side, travel) {
     swing < ramp ? transition(swing) : swing > 1 - ramp ? 1 - ramp - transition(1 - swing) : swing - ramp / 2;
   const angle = (1.537 * sweep) / (1 - ramp);
   const inset = (electric ? 0.049 : 0.043) * ease(travel / release);
-  const arm = electric ? 0.066 : 0.056;
+  if (!electric) {
+    // Guided inward swing. The crank pulls the heel clear of the rubber
+    // jamb before the handrail rotates past it, then settles at the post.
+    const sin = Math.sin(angle);
+    return {
+      x: (side === 1 ? a : b) + side * (0.083 * sin * sin + 0.012 * (1 - Math.cos(angle))),
+      z: 1.244 - inset - 0.104 * sin - 0.034 * Math.sin(2 * angle),
+      yaw: side * angle,
+    };
+  }
+  const arm = 0.066;
   return {
     x: (side === 1 ? a : b) + side * arm * (1 - Math.cos(angle)),
     z: 1.244 - inset - arm * 0.68 * Math.sin(2 * angle),

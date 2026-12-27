@@ -86,3 +86,71 @@ test('Steering detaches from the column without dropping triangles', async () =>
     assert.equal(flags[1], flags[2]);
   }
 });
+
+test('Torino GLB has independent turn lenses on all four corners, repeaters and main beams', async () => {
+  const { lampGroup } = await import('../../src/babylon/torino-lights.js');
+  const bytes = gunzipSync(readFileSync(new URL('../../public/models/buceo/torino.glb.gz', import.meta.url)));
+  const { parts } = assetStreams(Uint8Array.from(bytes).buffer);
+  const active = new Set();
+  for (const {
+    name,
+    geometry: { attributes, index },
+  } of parts) {
+    if (!['headlights', 'body'].includes(name)) continue;
+    const p = attributes.position.array;
+    for (let i = 0; i < index.array.length; i += 3) {
+      const j = index.array[i] * 3;
+      const kind = lampGroup(name, p[j], p[j + 1], p[j + 2]);
+      if (
+        !kind ||
+        !index.array
+          .subarray(i, i + 3)
+          .every((k) => lampGroup(name, p[k * 3], p[k * 3 + 1], p[k * 3 + 2]) === kind)
+      )
+        continue;
+      const side = p[j + 2] < 0 ? 'left' : 'right';
+      if (name === 'body') assert.equal(kind, side);
+      active.add(side + ' ' + (kind === 'main' ? kind : p[j] > 5 ? 'front' : p[j] < 0 ? 'rear' : 'side'));
+    }
+  }
+  for (const side of ['left', 'right'])
+    for (const part of ['front', 'side', 'rear', 'main']) assert.ok(active.has(side + ' ' + part));
+});
+
+test('Both Torino entrances guide the leaves inward and leave the middle of the step clear', async () => {
+  const { doorPose } = await import('../../src/bus-doors.js');
+  const bytes = gunzipSync(readFileSync(new URL('../../public/models/buceo/torino.glb.gz', import.meta.url)));
+  const { parts } = assetStreams(Uint8Array.from(bytes).buffer);
+  for (const [door, jambs] of [
+    [0, [10.746, 11.9]],
+    [1, [1.911, 3.068]],
+  ]) {
+    const center = ((jambs[0] + jambs[1]) / 2 - 6.15) * 0.966;
+    for (const edge of [0, 1]) {
+      const pivot = (jambs[edge] - 6.15) * 0.966;
+      const sign = edge ? -1 : 1;
+      const rest = doorPose('diesel', door, sign, 0);
+      const panes = parts.filter((part) => part.name.startsWith('leaf' + door + edge));
+      for (let i = 0; i <= 100; i++) {
+        const pose = doorPose('diesel', door, sign, i / 100);
+        const c = Math.cos(pose.yaw),
+          s = Math.sin(pose.yaw);
+        let gap = Infinity,
+          outer = -Infinity;
+        for (const pane of panes) {
+          const p = pane.geometry.attributes.position.array;
+          for (let j = 0; j < p.length; j += 3) {
+            const x = p[j] - pivot,
+              z = p[j + 2] - 1.148;
+            const edgeX = pivot + pose.x - rest.x + x * c + z * s;
+            gap = Math.min(gap, sign * (center - edgeX));
+            outer = Math.max(outer, 1.148 + pose.z - rest.z - x * s + z * c);
+          }
+        }
+        assert.ok(gap >= -0.002, 'leaves overlap ' + gap);
+        assert.ok(outer < 1.16);
+        if (i === 100) assert.ok(gap > 0.418 && outer < 1.01);
+      }
+    }
+  }
+});

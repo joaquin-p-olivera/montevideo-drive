@@ -28,12 +28,41 @@ export function taxiLight(shell, materials) {
     points: corners.map(([, x, y, z]) => ({ local: new Vector3(x, y, z), world: Vector3.Zero(), amber: 0 })),
     forward: Vector3.Zero(),
     red: 0,
+    beam: 0,
+    high: 0,
   };
   for (const kind of receivers) {
     const mat = materials.get(kind);
     if (mat) new TaxiLight(mat, state);
   }
-  return (player, power, night) => {
+  return (player, power, night, bus) => {
+    state.beam = bus ? power * (0.52 + 0.48 * night) : 0;
+    state.high = bus && player.lights === 'alta' ? 1 : 0;
+    if (bus) {
+      const { heading, pitch, flashing, filament, braking } = player;
+      const c = Math.cos(heading),
+        s = Math.sin(heading);
+      state.forward.set(c, pitch, -s).normalize();
+      state.red = (braking ? 1.55 : power * 0.23) * (0.55 + 0.35 * night);
+      for (const point of state.points) {
+        const front = point.local.x > 0,
+          side = Math.sign(point.local.z);
+        const x = front ? 5.84 : -5.91,
+          z = 1.11 * side;
+        point.world.set(
+          bus.x + 116 + c * x + s * z,
+          bus.y - 15 + pitch * x + (front ? 1.14 : 1.46),
+          bus.z + 188 - s * x + c * z
+        );
+        point.amber = flashing === 2 || flashing === -side ? filament * (1.35 + 0.8 * night) : 0;
+      }
+      return state;
+    }
+    if (!shell) {
+      state.red = 0;
+      for (const point of state.points) point.amber = 0;
+      return state;
+    }
     const matrix = shell.computeWorldMatrix(true);
     Vector3.TransformNormalToRef(Vector3.RightReadOnly, matrix, state.forward);
     const flash = player.flashing;
@@ -59,11 +88,16 @@ class TaxiLight extends CityMaterial {
   }
   getUniforms() {
     return {
-      ubo: ['taxiAxis', ...corners.map(([name]) => name)].map((name) => ({ name, size: 4, type: 'vec4' })),
+      ubo: ['coachBeam', 'taxiAxis', ...corners.map(([name]) => name)].map((name) => ({
+        name,
+        size: 4,
+        type: 'vec4',
+      })),
     };
   }
   bindForSubMesh(buffer) {
     const { forward, red, points } = this.state;
+    buffer.updateFloat4('coachBeam', this.state.beam, this.state.high, 0, 0);
     buffer.updateFloat4('taxiAxis', forward.x, forward.y, forward.z, red);
     for (let i = 0; i < points.length; i++) {
       const { world, amber } = points[i];
@@ -75,8 +109,26 @@ class TaxiLight extends CityMaterial {
     return {
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
     {
+      // Wide, dipped fan plus a narrower long-range core. Project onto
+      // material fragments in the current chassis frame, including slopes.
+      if(uniforms.coachBeam.x>0.){
+        let axisBus: vec3f = uniforms.taxiAxis.xyz;
+        let pathBus: vec3f = fragmentInputs.vPositionW-(uniforms.taxiFL.xyz+uniforms.taxiFR.xyz)*.5+vec3f(0.,.16,0.);
+        let depthBus: f32 = dot(pathBus,axisBus);
+        if(depthBus>0. && depthBus<65.){
+          let sideBus: f32 = dot(pathBus.xz,vec2f(-axisBus.z,axisBus.x));
+          let verticalBus: f32 = pathBus.y-axisBus.y*depthBus;
+          let coneBus: f32 = abs(abs(sideBus)-.93);
+          let lowBus: f32 = (1.-smoothstep(.7,1.35,coneBus/(.58+depthBus*.235)))*(1.-smoothstep(-.44,.22,verticalBus+.036*depthBus))*(1.-smoothstep(11.,30.,depthBus));
+          let highBus: f32 = (1.-smoothstep(.27,1.,coneBus/(.74+depthBus*.14)))*(1.-smoothstep(.25,1.55,verticalBus+.012*depthBus))*(1.-smoothstep(28.,64.,depthBus));
+          let sourceBus: vec3f = -pathBus/max(length(pathBus),.001);
+          let incidenceBus: f32 = clamp(dot(normalW,sourceBus)*min(18.,1.+depthBus),0.,1.);
+          let fluxBus: f32 = (lowBus*1.14+uniforms.coachBeam.y*highBus*1.32)*incidenceBus*uniforms.coachBeam.x*smoothstep(.35,3.5,depthBus)*smoothstep(-3.2,-1.55,verticalBus);
+          finalDiffuse+=vec3f(1.,.88,.65)*surfaceAlbedo*fluxBus;
+        }
+      }
       let taxiOffset: vec3f = fragmentInputs.vPositionW - (uniforms.taxiFL.xyz+uniforms.taxiRR.xyz)*.5;
-      if(dot(taxiOffset,taxiOffset)<36. && uniforms.taxiAxis.w+uniforms.taxiFL.w+uniforms.taxiFR.w>0.){
+      if(dot(taxiOffset,taxiOffset)<100. && uniforms.taxiAxis.w+uniforms.taxiFL.w+uniforms.taxiFR.w>0.){
         let taxiWet: f32 = 1.-smoothstep(.16,.65,roughness);
         ${corners
           .map(

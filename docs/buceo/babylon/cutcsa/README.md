@@ -4,13 +4,13 @@ Abrí `play.html` con el perfil Normal o Alta y tránsito habilitado. Desde el i
 
 ## Manejar el Torino 027
 
-[Ver la conducción con sonido](manejar.mp4) · [Cartel frontal](torino-141.jpg) · [Vista de cabina](torino-cabina.jpg)
+[Ver luces y puertas con sonido](torino-luces.mp4) · [Ver la conducción con sonido](manejar.mp4) · [Cartel frontal](torino-141.jpg) · [Vista de cabina](torino-cabina.jpg)
 
 Con tránsito habilitado y sin un viaje de navegación activo, pulsá **U** para tomar el volante del Torino. El auto queda donde estaba. Otra pulsación de U estaciona el Torino, pasa a la inspección del BYD y la siguiente vuelve al jugador. Con R se reinicia la simulación.
 
 - **WASD o flechas** para manejar. S frena y, si la mantenés al detenerte, activa la reversa tras 0,45 s. Espacio frena sin entrar en reversa.
 - **C** alterna seguimiento, cabina, tres cuartos delantero y lateral. El indicador de pantalla muestra marcha, rpm y velocidad.
-- **B** recorre las ocho combinaciones de línea y destino. **Y** invierte el sentido del cartel dentro de la misma línea. Podés cambiar ambos en marcha. El cartel frontal y el lateral se actualizan juntos.
+- **Z** recorre las ocho combinaciones de línea y destino. **Y** invierte el sentido del cartel dentro de la misma línea. Podés cambiar ambos en marcha. El cartel frontal y el lateral se actualizan juntos.
 - **G** con el coche detenido busca espacio en el acceso al cruce para el servicio seleccionado. Si está ocupado, conserva la posición. El giro lo hacés con el volante.
 
 | Línea | Ida | Vuelta | Acceso hacia el centro |
@@ -25,6 +25,18 @@ Para los sentidos opuestos se usa el acceso oeste por Rivera. Las líneas 141 y 
 El modelo de conducción usa 11.500 kg, 5,69 m entre ejes, dirección progresiva con la velocidad, balanceo y cabeceo, pendiente de la calzada y caja automática de seis marchas. La fuerza de frenado sube progresivamente. El límite simulado es de 80 km/h. El reglaje es una aproximación. El volante y los dos neumáticos delanteros del GLB giran con la dirección.
 
 El motor se sintetiza en Web Audio con seis pulsos por dos vueltas de cigüeñal, ruido de inyección, turbo, rodadura y descarga de aire al soltar el freno. La vista interior atenúa los agudos. Para el video se reprodujo la telemetría a 30 Hz en el mismo sintetizador, aislado del ambiente. Las capturas de Chromium WebGL 2 usan entre 6 y 7,5 imágenes por segundo de simulación. La banda inferior se agregó al montar el video con las lecturas reales de cada toma.
+
+### Prueba de luces y puertas
+
+En el [video](torino-luces.mp4), la prueba diurna empieza en 0:00 y la nocturna en 0:23,4. Primero se ven los señaleros y las balizas desde el frente, la parte trasera y el tablero. Después se comparan los faros apagados, cortas y largas desde la cabina y el exterior. A los 0:46,8 se accionan los dos accesos por separado.
+
+| Cortas | Largas |
+| --- | --- |
+| ![Cortas desde la cabina](torino-cortas.jpg) | ![Largas desde la cabina](torino-largas.jpg) |
+
+Capturas del juego en Chromium WebGL 2, con el coche detenido y cámaras exteriores de inspección. El montaje repite las fases de encendido y apagado al ritmo del relé y mantiene cada posición de los faros para comparar el alcance. Las puertas se muestrearon a 10 cuadros por segundo de simulación. El motor al ralentí, el relé y el aire de las puertas se sintetizaron por separado con el código de audio del juego.
+
+Los testigos y los intermitentes individuales usan el modelo GLB cercano. El modelo procedural de respaldo conserva sus luces anteriores. La iluminación proyectada sobre la calle y las fachadas es una aproximación sin oclusión por vehículos intermedios.
 
 ## Torino 027 · modelo de FrankFkN
 
@@ -59,7 +71,9 @@ Con tránsito activo y sin un viaje de navegación en curso, pulsá **U** para p
 | 2 | Trasera | Central |
 | 3 | Sin función | Trasera |
 | C | Seguimiento, cabina, tres cuartos y lateral | Lateral, tres cuartos y cabina |
-| L | Automático, encendido, apagado | Automático, encendido, apagado |
+| Q / E | Señalero izquierdo / derecho | Sin función |
+| B | Balizas | Sin función |
+| L | Automáticas, cortas, largas, apagadas | Automático, encendido, apagado |
 | N | Día o noche | Día o noche |
 
 Los dos accesos del Torino y los tres del BYD tienen dos hojas cada uno. La foto lateral de Italo Sorrenti para ACLO muestra la junta central de cada acceso del BYD, la chapa inferior alta en las salidas y los pasamanos en V en la entrada. Las hojas se retraen unos centímetros, giran en sentidos opuestos y frenan antes de invertir la marcha. A 30 Hz la apertura tarda aproximadamente 1,07 s en el Torino y 1,10 s en el BYD. El cierre tarda 1,13 s y 1,17 s respectivamente. Son ajustes del simulador, sin medición en un coche real.

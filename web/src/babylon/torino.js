@@ -1,3 +1,4 @@
+import { splitLamps, telltales } from './torino-lights.js';
 import { extractSteering } from './torino-wheel.mjs';
 import { Quaternion, Vector3, Mesh, PBRMaterial, TransformNode, VertexData } from '@babylonjs/core';
 import { assetBytes, assetStreams } from './asset-streams.js';
@@ -39,6 +40,14 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
   }
   heads.emissiveTexture = paint.albedoTexture;
   tails.emissiveTexture = paint.albedoTexture;
+  const lamps = {};
+  for (const id of ['main', 'left', 'right']) {
+    const lens = (lamps[id] = new PBRMaterial('027 ' + id, scene));
+    lens.albedoTexture = paint.albedoTexture;
+    lens.backFaceCulling = false;
+    lens.roughness = 0.24;
+  }
+  const dash = telltales(scene, group, texture);
   let steering;
   const axis = new Vector3(-0.32, 0.285, 0).normalize();
   const axles = [],
@@ -92,6 +101,7 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
       }
       mesh.parent = doors.get(id).pivot;
     }
+    if (name === 'body' || name === 'headlights') splitLamps(scene, group, name, data, lamps);
     const origin = mesh.parent === group ? mesh.position : mesh.parent.position;
     for (let j = 0; j < data.positions.length; j += 3) {
       data.positions[j] -= origin.x;
@@ -197,6 +207,17 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
         pivot.position.set(base.x + pose.x - rest.x, 0, base.z + pose.z - rest.z);
         pivot.rotation.y = pose.yaw;
       }
+      const lights = driver.doors.lighting;
+      dash(lights, power);
+      for (const [id, side] of [
+        ['left', 1],
+        ['right', -1],
+      ]) {
+        const f = lights && (lights.flashing === side || lights.flashing === 2) ? lights.filament : 0;
+        lamps[id].emissiveColor.set(13 * f, 3.1 * f, 0.032 * f);
+      }
+      const high = lights?.mode === 'alta' ? 1 : 0;
+      lamps.main.emissiveColor.set(high * 9, high * 8.4, high * 7.3);
       heads.emissiveColor.set(power * 5, power * 4.3, power * 3.3);
       tails.emissiveColor.set(driver.braking ? 4 : power * 1.25, 0.03, 0.01);
     },
