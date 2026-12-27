@@ -1,5 +1,6 @@
 import { TrimCoverage } from './trim-coverage.js';
 import { historySample, resolveMotion, limitJitter } from './play-history.js';
+import { PaintCoverage, preparePaint } from './paint-coverage.js';
 import { WireCoverage } from './wire-coverage.js';
 import { installBlock } from './rivera-block.js';
 import { installStore } from './solano-store.js';
@@ -363,6 +364,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         mat.metallic = 0.32;
       }
     }
+    if (pilot?.stablePlay && engine.isWebGPU && pilot.city.tiles && g.kind === 'mark') {
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      new PaintCoverage(mat);
+    }
     if (pilot?.coveredWires && g.kind === 'wire') {
       mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
       new WireCoverage(mat);
@@ -477,6 +482,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     if (pilot.city.tiles)
       pilot.view.connect(pilot.city.tiles, (g) => {
+        if (pilot.stablePlay && engine.isWebGPU && g.kind === 'mark') preparePaint(g);
         groundCoords(g, pilot.ground);
         return { g, materials };
       });
