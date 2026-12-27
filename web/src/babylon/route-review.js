@@ -77,9 +77,10 @@ export async function driveReview(
         lap++;
       }
       follow(tick / 60);
+      const simulationMs = performance.now() - start;
       engine.draw();
       const done = endurance ? elapsed >= 900000 : tick === ticks;
-      timing = run.sample(now, performance.now() - start, done);
+      timing = run.sample(now, performance.now() - start, done, simulationMs);
       if (endurance) {
         if (previous !== undefined) intervals.push(now - previous);
         previous = now;
@@ -227,8 +228,9 @@ export function compareRoutes(first, second, temporal = false) {
   };
 }
 
-function describe(report) {
-  return report.fps.toFixed(1) + ' FPS · p95 ' + report.frameMs.p95.toFixed(1) + ' ms';
+function describe(report, stalls = false) {
+  const summary = report.fps.toFixed(1) + ' FPS · p95 ' + report.frameMs.p95.toFixed(1) + ' ms';
+  return stalls ? summary + ' · cuadros >50 ms ' + report.pacing.over50 : summary;
 }
 
 export function reviewButton(sim, settings) {
@@ -302,7 +304,7 @@ export function reviewButton(sim, settings) {
       download.hidden = false;
       const result = paired
         ? (street ? 'Barrio · ' : district ? 'Cuadra · ' : 'Base · ') +
-          describe(report.baseline) +
+          describe(report.baseline, temporal) +
           (temporal
             ? ' / TAA · '
             : street
@@ -312,7 +314,7 @@ export function reviewButton(sim, settings) {
                 : block
                   ? ' / Cuadra · '
                   : ' / Studio · ') +
-          describe(report.studio)
+          describe(report.studio, temporal)
         : describe(current);
       const verdict = settings.endurance
         ? current.meetsTarget

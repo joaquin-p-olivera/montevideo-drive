@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fxaaPixelShader } from '@babylonjs/core/Shaders/fxaa.fragment.js';
 import { fxaaPixelShaderWGSL } from '@babylonjs/core/ShadersWGSL/fxaa.fragment.js';
-import { traceEdges } from '../../src/babylon/edge-guard.js';
+import { traceEdges, temporalEdges } from '../../src/babylon/edge-guard.js';
 
 test('FXAA detects shaded edges without adding samples to the span search', () => {
   for (const { shader } of [fxaaPixelShader, fxaaPixelShaderWGSL]) {
@@ -31,4 +31,32 @@ test('Play keeps the thin strokes without sharpening by default and respects pre
   play.settings.sharp = true;
   play.session.remember();
   assert.equal(launch('').settings.sharp, true);
+});
+
+test('Play uses temporal AA only on compatible profiles and keeps spatial comparisons available', async () => {
+  const { temporalPlay } = await import('../../src/babylon/session.js');
+  const mode = (query, flags = {}) =>
+    temporalPlay(new URLSearchParams(query), { stablePlay: true, aa: true, ...flags });
+  assert.equal(mode(''), true);
+  assert.equal(mode('temporal=0'), false);
+  assert.equal(mode('pair=temporal'), false);
+  assert.equal(mode('pair=temporal&temporal=1'), true);
+  assert.equal(mode('', { msaa: true }), false);
+  assert.equal(mode('', { aa: false }), false);
+  assert.equal(mode('temporal=1', { webgl: true }), false);
+  assert.equal(mode('', { stablePlay: false, showcase: true }), false);
+  assert.equal(mode('temporal=1', { stablePlay: false, showcase: true }), true);
+});
+
+test('temporal FXAA bounds detail to existing luminance and adds no texture reads', () => {
+  const { shader } = fxaaPixelShaderWGSL;
+  const result = temporalEdges('fxaa', 'fragment', shader);
+  assert.match(result, /fxaaQualitySubpix: f32=0.36;/);
+  assert.match(result, /clamp\(value\+correction,rangeMin,rangeMax\)/);
+  assert.equal(result.match(/textureSampleLevel/g).length, shader.match(/textureSampleLevel/g).length);
+  assert.equal(temporalEdges('other', 'fragment', shader), shader);
+  assert.equal(
+    temporalEdges('fxaa', 'fragment', fxaaPixelShader.shader),
+    traceEdges('fxaa', 'fragment', fxaaPixelShader.shader)
+  );
 });

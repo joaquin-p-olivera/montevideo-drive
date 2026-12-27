@@ -40,6 +40,7 @@ function harness(t, cap) {
 for (const cap of [30, 60])
   test('Rivera review completes the same manoeuvre at ' + cap + ' fps despite a hitch', async (t) => {
     const { sim, settings, cpu, capture } = harness(t, cap);
+    sim.engine.frameWork = () => ({ uploadedTiles: cpu.length, evictedTiles: 0, queuedUploads: 2 });
     let now = 0;
     const report = await driveReview(sim, settings, 520, () => (now += cpu.length === 60 ? 150 : 1000 / cap));
     assert.equal(cpu.length, 520);
@@ -47,6 +48,9 @@ for (const cap of [30, 60])
     assert.equal(cpu.filter((k) => k === 'KeyW').length, 436);
     assert.equal(report.frameMs.count, (520 * cap) / 60);
     assert.equal(report.overBudget, 1);
+    assert.equal(report.slowFrames.length, 1);
+    assert.equal(report.slowFrames[0].queuedUploads, 2);
+    assert.ok(report.slowFrames[0].simulationMs >= 0);
     assert.equal(report.gpuMs, null);
     assert.equal(report.sampledPeak.residentSectorBytes, 999);
     assert.deepEqual(capture, [true, false]);

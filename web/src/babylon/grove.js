@@ -348,7 +348,8 @@ function batch(
   trees,
   volume,
   showcase,
-  models
+  models,
+  trackStatic
 ) {
   // Both tree prototypes use the same boundary. Only change the local LOD
   // descriptor, keeping the source used for the lighting field intact.
@@ -385,6 +386,9 @@ function batch(
   const matrices = new Float32Array(source.count * 16);
   const colors = source.instanceColor && new Float32Array(source.count * 4);
   mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
+  // Compaction reassigns slots. Static instances need their own current
+  // transform as history, never the previous occupant of that slot.
+  if (trackStatic) mesh.thinInstanceSetBuffer('previousMatrix', matrices, 16, false);
   if (colors) mesh.thinInstanceSetBuffer('color', colors, 4, false);
   const src = source.instanceMatrix.array;
   // Bias the upper sprays towards one side, compensating the radius
@@ -451,7 +455,8 @@ function batch(
     mesh.thinInstanceCount = Math.max(1, count);
     if (count) {
       mesh.thinInstanceBufferUpdated('matrix');
-      if (colors) mesh.thinInstanceBufferUpdated('color');
+      if (trackStatic) mesh.thinInstanceBufferUpdated('previousMatrix');
+      if (colors) mesh.thinInstancePartialBufferUpdate('color', count, 0);
       mesh.thinInstanceRefreshBoundingInfo();
     }
     return count;
@@ -477,7 +482,8 @@ export function grove(scene, pilot, texture) {
         pilot.film?.trees,
         pilot.volume,
         pilot.showcase,
-        pilot.riveraModels
+        pilot.riveraModels,
+        pilot.trackStatic
       )
     );
   for (const src of pilot.instances) {

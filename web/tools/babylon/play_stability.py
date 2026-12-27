@@ -43,7 +43,7 @@ def stroke_gaps(path):
             print(label, 'columns below 90/255', gaps, '/', width)
 
 
-def capture(output, variant, bus=False, hd=False, drive=False):
+def capture(output, variant, bus=False, hd=False, drive=False, motion=False):
     output.mkdir(parents=True, exist_ok=True)
     errors = []
 
@@ -57,6 +57,8 @@ def capture(output, variant, bus=False, hd=False, drive=False):
     suffix = '&stability=0' if variant == 'base' else ''
     if bus or drive:
         suffix = '&quality=ultra&temporal=' + ('1' if variant == 'play' else '0')
+    if motion:
+        suffix = '&quality=ultra'
     with serve(WEB / 'public') as root, sync_playwright() as pw:
         browser = pw.chromium.launch(
             executable_path=os.getenv('CHROMIUM'),
@@ -69,7 +71,7 @@ def capture(output, variant, bus=False, hd=False, drive=False):
             ],
         )
         width, height = (1280, 720) if hd else (640, 360)
-        if drive:
+        if drive or motion:
             width, height = 960, 540
         page = browser.new_page(viewport=dict(width=width, height=height))
         page.set_default_timeout(900000)
@@ -82,6 +84,41 @@ def capture(output, variant, bus=False, hd=False, drive=False):
             raise RuntimeError(errors[:2])
         page.locator('#start').click()
         page.add_style_tag(content='body>*:not(#world){display:none!important}')
+        if motion:
+            def check(state):
+                if errors or not state['webgpu'] or not state['motionAA']:
+                    raise RuntimeError(('Default WebGPU Play failed', errors[:2]))
+                if (state['width'], state['height']) != (width, height):
+                    raise RuntimeError('Unexpected internal resolution')
+
+            x, y, z, angle = page.evaluate('study.busPose()')
+            c, s = math.cos(angle), math.sin(angle)
+            for i in range(15):
+                # Translate camera and target together, without orbiting the bus.
+                offset = 1.55 - .021*i
+                cam = [x+11.4*c+offset*s, y+11.4*s-offset*c, z+1.6,
+                       x+5*c+offset*s, y+5*s-offset*c, z+1.72]
+                check(page.evaluate('c => study.view(c)', cam))
+                page.screenshot(path=output / f'bus{i}.png')
+            # Use actual key events. After reset, present at 30 Hz simulation
+            # time without waiting for remote sectors between frames.
+            check(page.evaluate('study.passage(0)'))
+            page.keyboard.down('w')
+            for i in range(1, 126):
+                if i in (53, 95):
+                    page.keyboard.up('w' if i == 53 else 'd')
+                    page.keyboard.down('d' if i == 53 else 'w')
+                if i < 21:
+                    page.evaluate('study.tick(1/30)')
+                    continue
+                state = page.evaluate('study.keyframe(1/30)')
+                check(state)
+                page.screenshot(path=output / f'drive{i-21}.png')
+                (output / f'drive{i-21}.json').write_text(json.dumps(state))
+            if errors or state['player']['distance'] < 20:
+                raise RuntimeError(('Incomplete drive', errors[:2]))
+            browser.close()
+            return
         if drive:
             frames = []
             for tick in [0, 34, 54, *range(60, 302, 2)]:
@@ -134,10 +171,14 @@ def capture(output, variant, bus=False, hd=False, drive=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('output', type=Path)
-    parser.add_argument('--bus', action='store_true', help='Compare Play vs experimental TAA')
+    parser.add_argument('--bus', action='store_true', help='Compare spatial and temporal AA')
     parser.add_argument('--bus-hd', action='store_true', help='Native 720p bus sweep, no temporal AA')
     parser.add_argument('--drive', choices=['base', 'play'], help='Rivera at 30 Hz, play enables TAA')
+    parser.add_argument('--motion', action='store_true', help='Default WebGPU AA, lateral bus sweep and keyboard drive')
     args = parser.parse_args()
+    if args.motion:
+        capture(args.output, 'play', motion=True)
+        raise SystemExit(0)
     if args.drive:
         capture(args.output, args.drive, drive=True)
         raise SystemExit(0)

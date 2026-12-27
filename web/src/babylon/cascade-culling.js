@@ -14,11 +14,13 @@ function outside(box, m, limit) {
   return false;
 }
 
-export function cascadeCulling(shadow) {
+export function cascadeCulling(shadow, single = false) {
   const map = shadow.getShadowMap();
-  if (!(shadow.numCascades > 1) || map.getCustomRenderList) return null;
+  const cascaded = shadow.numCascades > 1;
+  if (!cascaded && !(single && shadow.getTransformMatrix && map.getRenderWidth)) return null;
+  if (map.getCustomRenderList) return null;
   const tiles = new WeakSet();
-  const passes = Array.from({ length: shadow.numCascades }, () => ({
+  const passes = Array.from({ length: cascaded ? shadow.numCascades : 1 }, () => ({
     list: [],
     total: 0,
     rejected: 0,
@@ -31,7 +33,7 @@ export function cascadeCulling(shadow) {
     if (!pass) return null;
     pass.total = count;
     pass.rejected = pass.skippedIndices = pass.list.length = 0;
-    const m = shadow.getCascadeTransformMatrix(layer)?.m;
+    const m = (cascaded ? shadow.getCascadeTransformMatrix(layer) : shadow.getTransformMatrix())?.m;
     if (!m || m[3] !== 0 || m[7] !== 0 || m[11] !== 0 || m[15] !== 1) return null;
     for (let i = 0; i < count; i++) {
       const mesh = meshes[i];

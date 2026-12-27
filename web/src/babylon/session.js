@@ -15,6 +15,14 @@ export function weatherFlags(weather) {
   };
 }
 
+// Keep the explicit opt-out and existing MSAA choice. The comparison
+// always starts on spatial AA unless the caller requests reverse order.
+export function temporalPlay(params, settings) {
+  if (settings.webgl || !(settings.stablePlay || settings.showcase)) return false;
+  if (params.has('temporal')) return params.get('temporal') === '1';
+  return !!settings.stablePlay && settings.aa && !settings.msaa && params.get('pair') !== 'temporal';
+}
+
 export function gameSession(params, storage = () => localStorage) {
   const testing = params.has('test');
   const save = createGameSave(params, {

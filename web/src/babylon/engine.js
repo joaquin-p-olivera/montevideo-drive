@@ -86,6 +86,13 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   const scene = new Scene(engine);
   const instrumentation = new SceneInstrumentation(scene);
   scene.useRightHandedSystem = true;
+  // Play consumes DOM pointer deltas. Map destinations use map coordinates,
+  // so dragging the camera never needs a ray query through the district.
+  if (pilot?.stablePlay) {
+    scene.skipPointerMovePicking = true;
+    scene.skipPointerDownPicking = true;
+    scene.skipPointerUpPicking = true;
+  }
   const camera = new FreeCamera('eye', new Vector3(0, 2, 8), scene);
   camera.minZ = 0.14;
   camera.maxZ = integral ? 950 : 380;
@@ -179,6 +186,12 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         return null;
       });
     }
+    pilot.trackStatic = !!(
+      settings.temporal &&
+      pilot.stablePlay &&
+      engine.isWebGPU &&
+      engine.getCaps().texelFetch
+    );
     pilot.rig = pilot.createRig(scene, pilot, texture);
     if (pilot.volume)
       pilot.wardrobe = await loadPeople(scene, settings.loadCivilian).catch((error) => {
@@ -397,7 +410,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   // Babylon requires TAA to precede every other camera pass. Evaluate
   // this separately from the always-available spatial AA toggle. Avoid
   // motion-vector varyings on the two-cascade WebGPU path.
-  if (settings.temporal && pilot?.stablePlay && engine.isWebGPU && engine.getCaps().texelFetch) {
+  if (pilot?.trackStatic) {
     PostProcess.RegisterShaderCodeProcessing('TAA', { processCodeAfterIncludes: resolveMotion });
     scene.onDisposeObservable.addOnce(() => PostProcess.RegisterShaderCodeProcessing('TAA', null));
   }
@@ -419,7 +432,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   let wet = true,
     ao;
   if (enhanced) {
-    ao = daylight(scene, camera, light, shadow, integral);
+    ao = daylight(scene, camera, light, shadow, integral, pilot?.stablePlay);
     grade(pipeline, graded);
   }
   if (pilot) {
@@ -451,6 +464,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     pilot.view = pilot.visibility(scene, tiles, shadow, pilot.mirror, integral, {
       volume: pilot.volume && !settings.baseRange,
       smoothUploads: pilot.stablePlay,
+      clipSun: pilot.stablePlay,
       fullCasters: settings.fullCasters,
       restoreShadows: pilot.urban?.restoreShadows,
     });

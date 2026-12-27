@@ -57,7 +57,7 @@ export function recording(engine, cap, duration = 10000) {
     sample(now, submitMs, finish = false, simulationMs) {
       if (first === undefined) first = now;
       if (last !== undefined) intervals.push(now - last);
-      if (Number.isFinite(duration) && engine.frameWork) {
+      if (engine.frameWork) {
         if (previousFrame && now - last > 50) {
           slowFrames.push({ ...previousFrame, intervalMs: now - last });
           slowFrames.sort((a, b) => b.intervalMs - a.intervalMs);
