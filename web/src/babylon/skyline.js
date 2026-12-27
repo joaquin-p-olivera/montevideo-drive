@@ -200,6 +200,8 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       post.sharpen.edgeAmount = pilot.showcase
         ? 0.087 + day * (style.wet ? 0.024 : 0.062)
         : 0.125 + day * (style.wet ? 0.04 : 0.084);
+      // Reprojection already preserves moving detail. Avoid bright ringing along balconies.
+      if (pilot.realism && settings.temporal && scene.getEngine().isWebGPU) post.sharpen.edgeAmount *= 0.4;
     }
     const old = dark;
     dark = lamps > 0.001;
@@ -335,7 +337,11 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       const low = clear * oblique;
       if (pilot.realism) {
         scene.fogDensity *= 1 + 0.15 * clear + 0.09 * low;
-        image.contrast += 0.047 * clear;
+        image.contrast += 0.082 * clear;
+        light.intensity *= 1 + 0.16 * clear;
+        scene.environmentIntensity *= 1 - 0.11 * clear;
+        image.colorCurves.shadowsDensity += 9 * clear;
+        image.colorCurves.highlightsDensity += 7 * clear;
         image.colorCurves.highlightsExposure -= 4 * clear;
         fill.groundColor.r += 0.095 * clear;
         fill.groundColor.g += 0.046 * clear;

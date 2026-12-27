@@ -1,3 +1,4 @@
+import { WireCoverage } from './wire-coverage.js';
 import { motionSample, shutterShader } from './rivera-motion.js';
 import { ShaderStore, PostProcess, ShaderLanguage } from '@babylonjs/core';
 import { installBlock } from './rivera-block.js';
@@ -342,6 +343,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         mat.roughness = 0.21;
         mat.metallic = 0.32;
       }
+    }
+    if (pilot?.realism && engine.isWebGPU && g.kind === 'wire') {
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      new WireCoverage(mat);
     }
     if (s.street) {
       if (pilot) mat.directIntensity = 0.69;

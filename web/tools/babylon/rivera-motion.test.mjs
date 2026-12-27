@@ -1,3 +1,4 @@
+import { cableRadius, wireScale, WireCoverage } from '../../src/babylon/wire-coverage.js';
 import { bladeHeight } from '../../src/babylon/grass.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -66,4 +67,41 @@ test('a turn trusts new pixels more than a straight at equal speed', () => {
   const straight = sample(first, 0.6);
   const turning = motionSample(first, [0.6, 1, 3], [0.63, 1, 4], 'drive', 30);
   assert.ok(turning.factor > straight.factor && turning.factor < 1);
+});
+
+test('thin cables keep their apparent area when the camera or resolution changes', () => {
+  const fov = Math.PI / 3;
+  for (const height of [360, 720, 1080, 1440]) {
+    const pixelPitch = (2 * Math.tan(fov / 2)) / height;
+    const scale = wireScale(height, fov);
+    assert.ok(2 * scale * Math.cos(Math.PI / 5) > pixelPitch);
+    assert.equal(wireScale(height * 2, fov), scale / 2);
+    assert.ok(wireScale(height, fov / 2) < scale);
+    for (const depth of [1, 10, 50, 100, 300]) {
+      const radius = Math.max(cableRadius, depth * scale);
+      const coverage = cableRadius / radius;
+      assert.ok(coverage > 0 && coverage <= 1);
+      assert.ok(Math.abs(radius * coverage - cableRadius) < 1e-9);
+      if (depth === 1) assert.equal(coverage, 1);
+    }
+  }
+});
+
+test('wire coverage reads the active render target at each bind', () => {
+  const calls = [];
+  const buffer = { updateFloat: (name, v) => calls.push([name, v]) };
+  const camera = { fov: 1 };
+  const bind = (height) =>
+    WireCoverage.prototype.bindForSubMesh(
+      buffer,
+      { activeCamera: camera },
+      { getRenderHeight: () => height }
+    );
+  bind(360);
+  camera.fov = 0.8;
+  bind(1080);
+  assert.deepEqual(calls, [
+    ['wireScale', wireScale(360, 1)],
+    ['wireScale', wireScale(1080, 0.8)],
+  ]);
 });
