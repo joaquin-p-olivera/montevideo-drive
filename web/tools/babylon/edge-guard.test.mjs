@@ -79,6 +79,7 @@ test('a change in FXAA sample layout falls back to the spatial shader without a 
     'lumaN=lumaW;',
     'lumaS=lumaE;',
     'var lumaSWSE: f32=',
+    'var rgbyM: vec4f=textureSampleLevel(textureSampler,textureSamplerSampler,input.vUV,0.0);',
     'var subpixRcpRange: f32=',
   ]) {
     const changed = shader.replace(signature, 'changed');
@@ -86,4 +87,12 @@ test('a change in FXAA sample layout falls back to the spatial shader without a 
     assert.equal(temporalEdges('fxaa', 'fragment', changed), traceEdges('fxaa', 'fragment', changed));
   }
   assert.equal(temporalEdges('fxaa', 'vertex', shader), shader);
+});
+
+test('coherent stairs shift one RGB sample along the span normal', () => {
+  const result = temporalEdges('fxaa', 'fragment', fxaaPixelShaderWGSL.shader);
+  assert.ok(result.includes('let mass=2.*mid+lumaM;'));
+  assert.ok(result.includes('lumaNESE+lumaNWSW+2.*along-2.*mass'));
+  assert.ok(result.includes('mix(posM,input.vUV+axis*shift,agreement)'));
+  assert.ok(result.includes('textureSamplerSampler,spanUV,0.0)'));
 });
