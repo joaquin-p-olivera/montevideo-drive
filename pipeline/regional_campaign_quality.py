@@ -4,7 +4,6 @@ from collections import Counter
 import logging
 import os
 from pathlib import Path
-import subprocess
 import tempfile
 
 from regional_archive import hash_file
@@ -13,17 +12,16 @@ from regional_campaign_check import check_facades, coverage
 from regional_campaign_delivery import inventory
 from regional_campaign_history import resume
 from regional_campaign_terrain import recover
-from regional_campaign_navigation import refresh
+from regional_campaign_products import integrate
 from regional_campaign_photos import survey_gaps
 from regional_expansion import validate_inputs
 from regional_expansion_campaign import restore
 import regional_facades
 import regional_fronts
-from regional_incremental import Generation, details
+from regional_incremental import Generation
 from regional_props_spatial import radius
 from regional_world import read, require
 
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def fidelity(tile, entry, facade, nav, blocked, recovered):
@@ -140,7 +138,8 @@ def verify(out, expected):
                 and [t["id"] for t in layer["tiles"]] == manifest["sectors"], "Mixed integration coverage")
 
 
-def build(bundle, certificate, destination, limit, owners, token, history=None, *, recover_added=False):
+def build(bundle, certificate, destination, limit, owners, token, history=None, *, recover_added=False,
+          products=None, reuse=None, source=None):
     require(0 <= limit <= 100 and 0 <= owners <= 256, "Invalid survey limits")
     require(not destination.exists(), "Use a new destination")
     destination.parent.mkdir(exist_ok=True, parents=True)
@@ -187,10 +186,9 @@ def build(bundle, certificate, destination, limit, owners, token, history=None, 
         recovery = generate(seed.world, world, certificate, delta, out/"recovery", evidence=observations)
         added_walls = {sid: after[sid] for sid in added}
         del after, delta
-        # This is a standalone export. Avoid a second complete mesh cache for the same files.
-        preview = details(seed.world, seed.revision, work/"index", work, ids, None)
-        subprocess.run(["node", str(ROOT/"pipeline/pbr_tests/validate.cjs"), work/"preview"], check=True)
-        props, graph, legacy = refresh(seed.world, world)
+        preview, props, graph, legacy = integrate(
+            seed.world, world, work/"index", work, products or work/"products", certificate,
+            reuse=reuse, source=source, seed=seed.reuse)
         report = export(world, seed.world, out, index, preview, work/"preview", props, graph, legacy)
         from regional_campaign_assembly import deliver
         deliver(out, world, certificate, recovery, props, added, added_walls, index, receipt, plan, observations)
@@ -207,6 +205,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ("checkpoint", "out"):
         parser.add_argument("--"+flag, type=Path, required=True)
+    parser.add_argument("--products", type=Path)
+    parser.add_argument("--reuse", type=Path)
+    parser.add_argument("--source-certificate")
     parser.add_argument("--history", type=Path)
     parser.add_argument("--certificate", required=True)
     parser.add_argument("--photo-limit", type=int, default=0)
@@ -215,4 +216,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     build(args.checkpoint, args.certificate, args.out.resolve(), args.photo_limit, args.owners,
-          os.environ.pop("MAPILLARY_ACCESS_TOKEN", None), args.history, recover_added=args.recover_added)
+          os.environ.pop("MAPILLARY_ACCESS_TOKEN", None), args.history, recover_added=args.recover_added,
+          products=args.products, reuse=args.reuse, source=args.source_certificate)

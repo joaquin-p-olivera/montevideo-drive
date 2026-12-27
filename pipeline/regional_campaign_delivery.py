@@ -21,7 +21,7 @@ import regional_neighborhood_map as neighborhoods
 from regional_road_survey import network as street_crossings
 import regional_territory as territory
 import regional_territory_sources as sources
-from regional_world import read, require
+from regional_world import read, require, digest, encoded
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -83,7 +83,7 @@ def wall_layers(previous, city, out, added, cumulative, limit, token, reuse, *, 
                 **({"camera": camera} if adaptive else {}))
 
 
-def browser_check(previous, city, plan, preview):
+def browser_check(previous, city, plan, preview, traversal=None):
     """Run the same GLB, streaming, Chromium and seam gates as a single expansion."""
     def run(*cmd):
         subprocess.run(cmd, cwd=ROOT, check=True)
@@ -91,12 +91,45 @@ def browser_check(previous, city, plan, preview):
     run("node", "pipeline/pbr_tests/validate.cjs", preview)
     subprocess.run(["node", "--test", "web/tools/test-regional-streaming.mjs"], cwd=ROOT, check=True,
                    env=dict(os.environ, REGIONAL_CATALOG=str(city/"world.json")))
+    prior, current = read(previous.world/"world.json"), read(city/"world.json")
+
+    def verify(samples):
+        return checks.verify(prior, current, plan, read(city.parent/"state/result.json"), samples)
+
+    return sweep(city, prior["revision"], current, traversal, verify)
+
+
+def sweep(city, previous, current, traversal, verify):
+    def run(*cmd):
+        subprocess.run(cmd, cwd=ROOT, check=True)
+
     run("web/node_modules/.bin/esbuild", "web/src/world/regional-lab.mjs", "--bundle", "--format=esm",
         "--target=es2022", f"--outfile={city}/lab.js")
     shutil.copyfile(ROOT/"web/lab/index.html", city/"index.html")
-    run(sys.executable, "web/tools/smoke-regional-lab.py", "--world", city, "--screenshots", city.parent/"smoke")
-    return checks.verify(read(previous.world/"world.json"), read(city/"world.json"), plan,
-                         read(city.parent/"state/result.json"), read(city.parent/"smoke/smoke-report.json"))
+    script = ROOT/"web/tools/smoke-regional-lab.py"
+    extra = []
+    if traversal:
+        executable = os.environ.get("CHROMIUM_PATH")
+        if not executable:
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as driver:
+                executable = driver.chromium.executable_path
+        executable = Path(executable)
+        runtime = digest(encoded([archive.hash_file(p) for p in (script, city/"lab.js", city/"index.html")]
+                                 + [str(executable), executable.stat().st_mtime_ns if executable.exists() else None]))
+        keys, retained = traversal.select(previous, current, runtime)
+        if retained:
+            owners = city.parent/"owners.json"
+            photos.atomic(owners, dict(revision=current["revision"], owners=sorted(keys.keys()-retained.keys())))
+            extra = ["--owners", owners]
+    run(sys.executable, script, "--world", city, "--screenshots", city.parent/"smoke", *extra)
+    report = read(city.parent/"smoke/smoke-report.json")
+
+    if traversal:
+        return traversal.verify(current, keys, retained, report, verify)
+    result = verify(report)
+    result["browserCoverage"] = dict(visited=len(current["tiles"]), reused=[], source=None)
+    return result
 
 
 def handoffs(city, out, cumulative):
@@ -141,7 +174,7 @@ def inventory(root):
             if p.is_file() and p != root/"certificate.json"}
 
 
-def certify(previous, work, build, plan, history, token):
+def certify(previous, work, build, plan, history, token, *, traversal=None):
     """Publish nothing until all products have survived independent validation."""
     city, out = work/"city", work/"delivery"
     out.mkdir()
@@ -156,7 +189,7 @@ def certify(previous, work, build, plan, history, token):
     districts = neighborhoods.Geography(read(neighborhoods.REFERENCE))
     refreshed = territory.build(sources.load(sources.SOURCE), districts, read(out/"index/index.json"), revision)
     photos.atomic(out/"territory.json", refreshed)
-    verification = browser_check(previous, city, build, out/"preview")
+    verification = browser_check(previous, city, build, out/"preview", traversal)
     archive.pack(city, out/"world.zip", revision)
     archive.restore(out/"world.zip", work/"restored", revision)
     require((city/"world.json").read_bytes() == (work/"restored/world.json").read_bytes(), "Restore differs")
