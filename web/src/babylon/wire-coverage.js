@@ -1,11 +1,26 @@
 import { CityMaterial } from './city-material.js';
+import { triangles } from './surface-data.js';
+
+// The batcher rotates local Y to the segment axis. Carry that axis in
+// the normal stream and the signed side in red, restored before lighting.
+export function wireRibbon() {
+  const positions = [],
+    colors = [],
+    normals = [];
+  for (const end of [-0.5, 0.5])
+    for (const side of [0, 1]) {
+      positions.push(0, end, 0);
+      colors.push(side, 1, 1);
+      normals.push(0, 1, 0);
+    }
+  return triangles(positions, [0, 1, 2, 2, 1, 3], colors, null, Float32Array.from(normals));
+}
 
 export const cableRadius = 0.017;
 
 // At one metre of view depth, half a pixel spans tan(fov/2)/height.
-// The pentagonal section can lose up to 19% of its projected radius.
 export function wireScale(height, fov) {
-  return (1.65 * Math.tan(fov / 2)) / Math.max(1, height);
+  return Math.tan(fov / 2) / Math.max(1, height);
 }
 
 export class WireCoverage extends CityMaterial {
@@ -24,19 +39,30 @@ export class WireCoverage extends CityMaterial {
   chunks(stage) {
     if (stage === 'vertex')
       return {
+        CUSTOM_VERTEX_DEFINITIONS: 'varying cableOffset: f32;',
         CUSTOM_VERTEX_UPDATE_WORLDPOS: `
-      let wireDepth: f32 = (scene.viewProjection*worldPos).w;
-      let expandWire: f32 = max(0.,wireDepth*uniforms.wireScale-${cableRadius});
-      worldPos += vec4f(vertexOutputs.vNormalW*expandWire,0.);
+      let axis = vertexOutputs.vNormalW;
+      let across = cross(axis,scene.vEyePosition.xyz-worldPos.xyz);
+      let lateral = across/max(length(across),0.00001);
+      let side = colorUpdated.r*2.0-1.0;
+      colorUpdated=vec4f(1.0);
+      let depthWire = (scene.viewProjection*worldPos).w;
+      let extent= ${cableRadius}+max(depthWire,0.)*uniforms.wireScale*1.5;
+      vertexOutputs.cableOffset=side*extent;
+      worldPos+=vec4f(lateral*vertexOutputs.cableOffset,0.);
+      vertexOutputs.vPositionW=worldPos.xyz;
+      vertexOutputs.vNormalW=cross(lateral,axis);
       `,
       };
     if (stage === 'fragment')
       return {
+        CUSTOM_FRAGMENT_DEFINITIONS: 'varying cableOffset: f32;',
         CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
-      // Conserve the apparent area of a narrow cable as the footprint widens.
-      let cableDepth: f32 = (scene.viewProjection*vec4f(fragmentInputs.vPositionW,1.)).w;
-      let wireCoverage: f32 = ${cableRadius}/max(${cableRadius},cableDepth*uniforms.wireScale);
-      finalColor.a *= wireCoverage;
+      // Integrate the fraction of each pixel inside the projected cable.
+      let d = fragmentInputs.cableOffset;
+      let halfPixel = max(0.00001,0.5*fwidth(d));
+      let overlap = min(d+halfPixel,${cableRadius})-max(d-halfPixel,-${cableRadius});
+      finalColor.a *= clamp(overlap/(2.*halfPixel),0.,1.);
       `,
       };
     return null;

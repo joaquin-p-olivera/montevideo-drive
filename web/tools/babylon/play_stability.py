@@ -43,7 +43,7 @@ def stroke_gaps(path):
             print(label, 'columns below 90/255', gaps, '/', width)
 
 
-def capture(output, variant, bus=False, hd=False):
+def capture(output, variant, bus=False, hd=False, drive=False):
     output.mkdir(parents=True, exist_ok=True)
     errors = []
 
@@ -55,7 +55,7 @@ def capture(output, variant, bus=False, hd=False):
             errors.append(message.text[:500])
 
     suffix = '&stability=0' if variant == 'base' else ''
-    if bus:
+    if bus or drive:
         suffix = '&quality=ultra&temporal=' + ('1' if variant == 'play' else '0')
     with serve(WEB / 'public') as root, sync_playwright() as pw:
         browser = pw.chromium.launch(
@@ -69,6 +69,8 @@ def capture(output, variant, bus=False, hd=False):
             ],
         )
         width, height = (1280, 720) if hd else (640, 360)
+        if drive:
+            width, height = 960, 540
         page = browser.new_page(viewport=dict(width=width, height=height))
         page.set_default_timeout(900000)
         page.on('pageerror', lambda exc: errors.append(str(exc)))
@@ -80,6 +82,20 @@ def capture(output, variant, bus=False, hd=False):
             raise RuntimeError(errors[:2])
         page.locator('#start').click()
         page.add_style_tag(content='body>*:not(#world){display:none!important}')
+        if drive:
+            frames = []
+            for tick in [0, 34, 54, *range(60, 302, 2)]:
+                state = page.evaluate('t => study.passage(t)', tick)
+                if errors or not state['webgpu'] or state['motionAA'] != (variant == 'play'):
+                    raise RuntimeError((tick, errors[:2]))
+                if (state['width'], state['height']) != (width, height):
+                    raise RuntimeError('Unexpected internal resolution')
+                if tick >= 60:
+                    page.screenshot(path=output / f'{variant}-{len(frames):03d}.png')
+                    frames.append(dict(tick=tick, player=state['player']))
+            (output / f'{variant}.json').write_text(json.dumps(frames, indent=2))
+            browser.close()
+            return frames
         if bus:
             x, y, z, a = page.evaluate('study.busPose()')
             c, s = math.cos(a), math.sin(a)
@@ -120,7 +136,11 @@ if __name__ == '__main__':
     parser.add_argument('output', type=Path)
     parser.add_argument('--bus', action='store_true', help='Compare Play vs experimental TAA')
     parser.add_argument('--bus-hd', action='store_true', help='Native 720p bus sweep, no temporal AA')
+    parser.add_argument('--drive', choices=['base', 'play'], help='Rivera at 30 Hz, play enables TAA')
     args = parser.parse_args()
+    if args.drive:
+        capture(args.output, args.drive, drive=True)
+        raise SystemExit(0)
     if args.bus_hd:
         capture(args.output, 'base', bus=True, hd=True)
         raise SystemExit(0)

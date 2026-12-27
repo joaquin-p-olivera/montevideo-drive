@@ -139,6 +139,23 @@ test('one click runs two sessions and consumes the temporary report once', async
   assert.equal(data.first, 'baseline');
   assert.equal(data.studio.ticks, 520);
   assert.equal(data.baseline.frameMs.count, 260);
+  page.href = 'https://example.org/play.html?test=1&route=rivera&pair=temporal';
+  Object.assign(settings, { stablePlay: true, riveraTrial: false, temporal: false });
+  sim.stats = () => ({ webgpu: true, motionAA: !!sim.engine.motionAA });
+  reviewButton(sim, settings);
+  await elements.start.onclick();
+  assert.match(page.href, /temporal=1/);
+  assert.doesNotMatch(page.href, /rivera=studio/);
+  settings.temporal = sim.engine.motionAA = true;
+  reviewButton(sim, settings);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(map.size, 0);
+  const result = await (await fetch(elements.download.href)).json();
+  URL.revokeObjectURL(elements.download.href);
+  assert.deepEqual(result.profiles, ['base', 'temporal']);
+  assert.equal(compareRoutes(result.studio, result.baseline, true).first, 'studio');
+  result.studio.final.motionAA = false;
+  assert.throws(() => compareRoutes(result.baseline, result.studio, true), /unavailable/);
 });
 
 test('the whole block requires both shop and lighting changes on the candidate only', () => {

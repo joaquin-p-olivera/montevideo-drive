@@ -715,8 +715,11 @@ export function solanoDetails(
         }
         box(u, z + h - 0.05, depth + 0.058, w - 0.1, 0.05, 0.124, 0x505255, PROFILE);
       }
+      // A broad matte gasket covers the pane joint. A polished 45 mm
+      // channel broke into bright dots as its side fell below one pixel.
+      // Keep the face clear of the glass and inset from the outer frame.
       for (let i = 1; i < panes; i++)
-        box(u - w / 2 + (w * i) / panes, z, depth + 0.09, 0.045, h, 0.05, steel);
+        box(u - w / 2 + (w * i) / panes, z, depth + 0.082, 0.075, h, 0.028, 0x24282b, 0);
       box(u, z - 0.06, depth + 0.055, w + 0.08, 0.08, 0.22, ivory);
       if (!tint) box(u, z + 0.02, depth + 0.084, w - 0.1, 0.032, 0.095, 0x797b7b, PROFILE);
     }

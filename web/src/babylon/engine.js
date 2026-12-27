@@ -1,5 +1,5 @@
 import { TrimCoverage } from './trim-coverage.js';
-import { historySample } from './play-history.js';
+import { historySample, resolveMotion } from './play-history.js';
 import { WireCoverage } from './wire-coverage.js';
 import { installBlock } from './rivera-block.js';
 import { installStore } from './solano-store.js';
@@ -26,6 +26,7 @@ import { atmosphere } from './skyline.js';
 import { frontFinish } from './fronts.js';
 import { carFinish } from './sedan.js';
 import {
+  PostProcess,
   SceneInstrumentation,
   TAARenderingPipeline,
   WebGPUEngine,
@@ -396,6 +397,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   // Babylon requires TAA to precede every other camera pass. Evaluate
   // this separately from the always-available spatial AA toggle. Avoid
   // motion-vector varyings on the two-cascade WebGPU path.
+  if (settings.temporal && pilot?.stablePlay && engine.isWebGPU && engine.getCaps().texelFetch) {
+    PostProcess.RegisterShaderCodeProcessing('TAA', { processCodeAfterIncludes: resolveMotion });
+    scene.onDisposeObservable.addOnce(() => PostProcess.RegisterShaderCodeProcessing('TAA', null));
+  }
   const temporal =
     settings.temporal &&
     (pilot?.film?.detail || pilot?.stablePlay) &&

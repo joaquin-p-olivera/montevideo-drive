@@ -172,10 +172,10 @@ export async function driveReview(
 // resources. The only handoff is one tab-local report, consumed once.
 const handoff = 'montevideo.rivera.comparison.v1';
 
-export function compareRoutes(first, second) {
+export function compareRoutes(first, second, temporal = false) {
   const district = !!(first.initial.graphics.districtStudy || second.initial.graphics.districtStudy);
   const street = !!(first.initial.graphics.streetStudy || second.initial.graphics.streetStudy);
-  const flag = street ? 'streetStudy' : district ? 'districtStudy' : 'riveraTrial';
+  const flag = temporal ? 'temporal' : street ? 'streetStudy' : district ? 'districtStudy' : 'riveraTrial';
   if (first.initial.graphics[flag] === second.initial.graphics[flag])
     throw Error('Expected both visual profiles');
   const [baseline, studio] = first.initial.graphics[flag] ? [second, first] : [first, second];
@@ -190,6 +190,8 @@ export function compareRoutes(first, second) {
         (district && !(frame.graphics.riveraTrial && frame.graphics.riveraBlock && frame.graphics.frontage))
       )
         throw Error('Expected both visual profiles');
+      if (temporal && (!frame.webgpu || frame.motionAA !== (run === studio)))
+        throw Error('Temporal AA unavailable');
       if (district && (street || run === studio) && !frame.districtReady)
         throw Error('Incomplete district assets');
       for (const key of ['cap', 'width', 'height', 'level', 'webgpu', 'cars', 'people']) {
@@ -202,6 +204,7 @@ export function compareRoutes(first, second) {
       )
         throw Error('Incomplete block profile');
       for (const key of Object.keys(reference.graphics)) {
+        if (temporal && (key === flag || typeof reference.graphics[key] === 'function')) continue;
         if (district && key === flag) continue;
         if (block && ['frontage', 'riveraBlock'].includes(key)) continue;
         if (key !== 'riveraTrial' && frame.graphics[key] !== reference.graphics[key])
@@ -211,7 +214,13 @@ export function compareRoutes(first, second) {
   }
   return {
     version: 1,
-    ...(street ? { profiles: ['district', 'street'] } : district ? { profiles: ['block', 'district'] } : {}),
+    ...(temporal
+      ? { profiles: ['base', 'temporal'] }
+      : street
+        ? { profiles: ['district', 'street'] }
+        : district
+          ? { profiles: ['block', 'district'] }
+          : {}),
     first: first === baseline ? 'baseline' : 'studio',
     baseline,
     studio,
@@ -231,7 +240,13 @@ export function reviewButton(sim, settings) {
   const block = settings.riveraBlock || url.searchParams.get('pair') === 'block';
   const street = settings.streetStudy || url.searchParams.get('pair') === 'street';
   const district = settings.districtStudy || url.searchParams.get('pair') === 'district';
-  const paired = ['1', 'block', 'district', 'street'].includes(url.searchParams.get('pair'));
+  const temporal = settings.stablePlay && url.searchParams.get('pair') === 'temporal';
+  if (temporal && (settings.webgl || !!sim.engine.motionAA !== settings.temporal)) {
+    button.disabled = true;
+    status.textContent = 'La comparación temporal requiere WebGPU y soporte de TAA.';
+    return;
+  }
+  const paired = temporal || ['1', 'block', 'district', 'street'].includes(url.searchParams.get('pair'));
   if (block && paired) url.searchParams.set('pair', street ? 'street' : district ? 'district' : 'block');
   const next = paired && url.searchParams.has('resumePair');
   url.searchParams.delete('resumePair');
@@ -268,7 +283,8 @@ export function reviewButton(sim, settings) {
       });
       if (paired && !resuming) {
         sessionStorage.setItem(handoff, JSON.stringify(current));
-        if (street) url.searchParams.set('rivera', settings.streetStudy ? 'district' : 'street');
+        if (temporal) url.searchParams.set('temporal', settings.temporal ? '0' : '1');
+        else if (street) url.searchParams.set('rivera', settings.streetStudy ? 'district' : 'street');
         else if (district) url.searchParams.set('rivera', settings.districtStudy ? 'block' : 'district');
         else if (settings.riveraTrial) url.searchParams.delete('rivera');
         else url.searchParams.set('rivera', block ? 'block' : 'studio');
@@ -278,7 +294,7 @@ export function reviewButton(sim, settings) {
         location.replace(url);
         return;
       }
-      const report = paired ? compareRoutes(prior, current) : current;
+      const report = paired ? compareRoutes(prior, current, temporal) : current;
       const data = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
       download.href = URL.createObjectURL(data);
       download.download = paired ? 'rivera-comparacion.json' : 'buceo-rivera.json';
@@ -287,7 +303,15 @@ export function reviewButton(sim, settings) {
       const result = paired
         ? (street ? 'Barrio · ' : district ? 'Cuadra · ' : 'Base · ') +
           describe(report.baseline) +
-          (street ? ' / Calle · ' : district ? ' / Barrio · ' : block ? ' / Cuadra · ' : ' / Studio · ') +
+          (temporal
+            ? ' / TAA · '
+            : street
+              ? ' / Calle · '
+              : district
+                ? ' / Barrio · '
+                : block
+                  ? ' / Cuadra · '
+                  : ' / Studio · ') +
           describe(report.studio)
         : describe(current);
       const verdict = settings.endurance

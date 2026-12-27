@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { historySample } from '../../src/babylon/play-history.js';
+import { wireRibbon, wireScale } from '../../src/babylon/wire-coverage.js';
+import { taaPixelShaderWGSL } from '@babylonjs/core/ShadersWGSL/taa.fragment.js';
+import { historySample, resolveMotion } from '../../src/babylon/play-history.js';
 
 const first = historySample(null, [0, 0, 0], [0, 0, 1], 1);
 test('temporal history favors stationary views and retains nearby samples on motion', () => {
@@ -19,4 +21,27 @@ test('teleports, abrupt turns and lens changes discard history', () => {
     assert.equal(sample.cut, true);
     assert.equal(sample.factor, 1);
   }
+});
+test('WebGPU resolve reuses the existing samples and rejects offscreen history', () => {
+  const { shader } = taaPixelShaderWGSL;
+  const apply = (code) => resolveMotion('TAA', 'fragment', code);
+  const next = apply(shader);
+  assert.match(next, /nearbyPeak/);
+  assert.match(next, /1.0,outside/);
+  assert.match(next, /smoothstep\(1.0,10.0,travel\)/);
+  const reads = (code) => code.match(/texture(?:Load|Sample)\(/g);
+  assert.deepEqual(reads(next), reads(shader));
+  assert.equal(resolveMotion('fxaa', 'fragment', shader), shader);
+  assert.equal(apply('other shader'), 'other shader');
+});
+
+test('cable ribbon covers both sides at both ends with two triangles', () => {
+  const { attributes: a, index } = wireRibbon();
+  assert.equal(index.array.length, 6);
+  for (const i of [0, 1, 2, 3]) {
+    assert.equal(a.position.getY(i), i < 2 ? -0.5 : 0.5);
+    assert.equal(a.normal.getY(i), 1);
+    assert.equal(a.color.getX(i), i % 2);
+  }
+  assert.equal(wireScale(1080, 1), wireScale(540, 1) / 2);
 });

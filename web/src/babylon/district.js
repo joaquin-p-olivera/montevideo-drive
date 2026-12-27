@@ -1,3 +1,4 @@
+import { wireRibbon } from './wire-coverage.js';
 import { blockTrees, blockContainers } from './rivera-block.js';
 import { approachPaint } from './pereyra-paint.js';
 import { pereyraIsland, approachDetails } from './pereyra-island.js';
@@ -633,7 +634,7 @@ export async function district(enhanced = false, pilot = null) {
     pilot
   );
   const links = buildCables(props.cables).geometry.attributes.position;
-  const rod = cylinder(0.017, 1, 5, !pilot?.coveredWires);
+  const rod = pilot?.coveredWires ? wireRibbon() : cylinder(0.017, 1, 5);
   for (let i = 0; i < links.count; i += 2) {
     if (!integral && !inside(links.getX(i), links.getZ(i), pilot ? 199 : 58)) continue;
     const a = Vector3.FromArray(links.array, i * 3),
