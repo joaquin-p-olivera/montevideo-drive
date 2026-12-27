@@ -1,3 +1,4 @@
+import { startWalking } from '../sidewalk-behavior.mjs';
 import { loadTorino } from './torino.js';
 import { busDoors } from '../bus-doors.js';
 import { busRenderer } from './cutcsa.js';
@@ -126,7 +127,10 @@ function population(props, models, signals, ground, arrays, integral, shape, urb
   );
   if (storefront) Object.assign(people.people[0], { path: storefront, s: 11, dir: -1, side: 0 });
   const crowd = people.people.slice();
-  urban?.seed(crowd);
+  if (urban) {
+    crowd.forEach(startWalking);
+    urban.seed(crowd);
+  }
   const starts = cars.map((c) => ({ ...c, body: { ...c.body } }));
   const seeds = crowd.map((p) => ({ ...p }));
   const vehicles = [];

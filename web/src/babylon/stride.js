@@ -1,3 +1,4 @@
+import { pivotSeconds } from '../sidewalk-behavior.mjs';
 import { Quaternion as Q, Vector3 as V } from '@babylonjs/core';
 import { gaitDistance } from '../walk-cycle.mjs';
 
@@ -93,6 +94,8 @@ export function strideController(actor) {
     joint(name).rotationQuaternion.multiplyInPlace(Q.RotationAxis(axis, angle));
   let last, identity, previousYaw, speed, blend, run, heading, previousDistance, accel, bodyY;
   const frame = {};
+  let attention = 0,
+    runOffset = 0;
   return function move(t, idle, changed, p, reaction, sample, lead = upcoming(p)) {
     const dt = t - last;
     const distance = gaitDistance(p),
@@ -104,10 +107,14 @@ export function strideController(actor) {
       dt < 0 ||
       dt > 0.32 ||
       Math.abs(distance - previousDistance) > 0.95;
+    const urban = p.walkSpeed !== undefined;
+    const pivot = p.pivot ? 1 - p.pivot / pivotSeconds : 0;
+    const transfer = Math.sin(2 * Math.PI * pivot);
     const style = profile(actor.entry, p);
     const [cadence, lean, arms, shift] = styles[style];
     if (reset) {
-      speed = idle ? 0 : (p.speed ?? 1.3);
+      runOffset = 0;
+      speed = idle ? 0 : (p.walkSpeed ?? p.speed ?? 1.3);
       blend = idle ? 0 : 1;
       run = p.run ?? 0;
       heading = direction;
@@ -122,8 +129,16 @@ export function strideController(actor) {
       accel += (clamp((velocity - speed) * 1.7) - accel) * rate;
       speed += (velocity - speed) * rate;
       blend += (goal - blend) * rate;
+      const previousRun = ease(run);
       run += ((p.run ?? 0) - run) * (1 - Math.exp(-dt * 14));
-      if (p.social || p.escape || reaction?.priority) heading = direction;
+      if (!p.run && run < 0.001) run = 0;
+      // Integrate only the correction to the odometer. Switching gaits must
+      // not rescale all the metres walked before an escape.
+      if (urban && (run || previousRun)) {
+        runOffset +=
+          (distance - previousDistance) * (actor.runRatio - cadence) * (previousRun + ease(run)) * 0.5;
+      }
+      if (p.pivot || p.social || p.escape || reaction?.priority) heading = direction;
       else heading += clamp(wrap(direction - heading) * (1 - Math.exp(-dt * 10)), dt * 5);
       if (Math.abs(wrap(direction - previousYaw)) > 0.42) for (const leg of legs) leg.pin = null;
     }
@@ -133,16 +148,32 @@ export function strideController(actor) {
     previousYaw = direction;
     const turn = wrap(direction - heading);
     mesh.rotation.y = heading;
-    frame.travel = distance * cadence;
+    // A stable phase per walker keeps companions in step without mirroring
+    // each other. Scale in metres, not by multiplying the whole odometer.
+    frame.travel = distance * cadence + (urban ? runOffset + 0.085 * Math.sin(p.phase) : 0);
     frame.standing = 1 - ease(blend);
     frame.run = ease(run);
     actor.animate(t, idle, reset, p, reaction, frame);
-    if (p.social) return;
+    if (p.social) {
+      attention = 0;
+      return;
+    }
     const weight = 1 - frame.run;
     const cycle = frame.phase * Math.PI * 2;
     const swing = Math.sin(cycle) * (actor.motionKey === 'resident' ? -1 : 1);
     const walking = weight * (1 - frame.standing);
-    const attention = reaction?.priority || p.escape ? 0 : clamp(lead + turn, 0.95);
+    const priority = reaction?.priority || p.escape || reaction?.hit;
+    const glance = urban ? 0.105 * Math.sin(1.32 * t + p.phase) * Math.sin(0.59 * t + p.phase) : 0;
+    const look = clamp(lead + turn + glance - (p.dir ?? 1) * 0.85 * Math.sin(Math.PI * pivot), 0.95);
+    if (priority) attention = 0;
+    else if (reset || !urban) attention = look;
+    else attention += (look - attention) * (1 - Math.exp(-dt * 9));
+    if (urban && !priority) {
+      const lag = Math.sin(cycle - 0.52) * walking * arms;
+      twist('Spine2', yaw, -0.054 * lag);
+      twist('Head', yaw, 0.03 * lag);
+      twist('Spine1', pitch, 0.012 * Math.sin(t * 2.6 + p.phase) * frame.standing);
+    }
     twist('Head', yaw, attention * 0.48);
     twist('Neck', yaw, attention * 0.23);
     twist('Spine2', yaw, attention * 0.18);
@@ -165,24 +196,28 @@ export function strideController(actor) {
       return Number.isFinite(h) && Math.abs(h - floor) < 0.225 ? h : floor;
     }
     const sway = walking * shift * Math.cos(cycle) * (actor.motionKey === 'resident' ? -1 : 1);
-    const offset = right.scale(sway);
+    const offset = right.scale(sway + 0.034 * transfer * scale);
     let lower = 0;
     for (const leg of legs) {
       const a = pos(leg.ankle),
         b = pos(leg.toe);
       const toeDir = b.subtract(a);
       const lift = Math.max(0, b.y - floor - leg.sole * scale);
-      const contact = 1 - ease((lift - 0.004) / 0.033);
+      // Two alternating steps during a half turn. The unloaded foot
+      // releases its world anchor before weight moves to the other side.
+      const step = pivot ? Math.max(0, (leg === legs[0] ? -1 : 1) * transfer * p.dir) : 0;
+      const contact = (1 - ease((lift - 0.004) / 0.033)) * (1 - step);
       if (contact < 0.22 || run > 0.18 || Math.abs(turn) > 0.25) leg.pin = null;
       else if (!leg.pin && contact > 0.84) leg.pin = b.clone();
       const pin = leg.pin;
       const delta = pin ? pin.subtract(b) : V.Zero();
       delta.y = 0;
-      if (delta.length() > 0.14) {
+      const stretch = delta.length();
+      if (stretch > 0.14) {
         leg.pin = null;
         delta.setAll(0);
       }
-      delta.scaleInPlace(contact * weight);
+      delta.scaleInPlace(contact * weight * (urban ? 1 - ease((stretch - 0.105) / 0.035) : 1));
       const ankle = a.add(delta),
         toe = b.add(delta);
       const heelY = height(ankle),
@@ -207,7 +242,7 @@ export function strideController(actor) {
         support + leg.sole * scale - toeDir.y - correction
       );
       const clearance = Math.max(0, Math.min(a.y - floor - leg.heel * scale, lift));
-      ankle.y += (ankleTarget + clearance - a.y) * weight;
+      ankle.y += (ankleTarget + clearance + 0.059 * scale * step - a.y) * weight;
       toeDir.y += correction;
       leg.target = ankle;
       leg.direction = toeDir;

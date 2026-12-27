@@ -1,3 +1,4 @@
+import { startWalking, pivotSeconds, pivotOffset } from '../src/sidewalk-behavior.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Pedestrians } from '../src/pedestrians.js';
@@ -67,4 +68,82 @@ test('vehicle near only one companion delays both, omitted peers never block', (
   crowd.traffic.cars = [];
   crowd.update(0.1, 0.2, camera);
   assert.ok(b.travel > 0);
+});
+
+test('Play brakes before both ends, pivots on the spot and accelerates without moving on camera refresh', () => {
+  for (const hz of [15, 30, 60])
+    for (const dir of [-1, 1]) {
+      const { crowd, a, b } = fixture();
+      const end = dir > 0 ? 120 : 0;
+      for (const p of [a, b]) {
+        Object.assign(p, { s: end - dir * 1.7, dir, speed: 1.45, pace: 1.45 });
+        startWalking(p);
+      }
+      let previous = 0,
+        largest = 0,
+        turns = 0,
+        slow = false,
+        started = false;
+      for (let i = 0; i < 4 * hz; i++) {
+        crowd.update(1 / hz, i / hz, camera, () => false);
+        const heading = (a.dir < 0 ? Math.PI : 0) + pivotOffset(a);
+        if (i) largest = Math.max(largest, Math.abs(heading - previous));
+        previous = heading;
+        assert.equal(a.pivot, b.pivot);
+        assert.equal(a.s, b.s);
+        assert.equal(a.walkSpeed, b.walkSpeed);
+        assert.ok(a.s >= 0 && a.s <= 120);
+        if (a.pivot) {
+          turns++;
+          assert.equal(a.s, end);
+          assert.equal(a.walkSpeed, 0);
+        } else if (!turns) {
+          if (a.walkSpeed < 0.65) slow = true;
+        } else if (!started && a.walkSpeed > 0) {
+          assert.ok(a.walkSpeed <= 2.4 / hz + 1e-6);
+          started = true;
+        }
+        const state = [a.s, a.walkSpeed, a.pivot, a.dir];
+        crowd.update(0, i / hz, camera);
+        assert.deepEqual([a.s, a.walkSpeed, a.pivot, a.dir], state);
+      }
+      assert.ok(slow && started);
+      assert.ok(Math.abs(turns / hz - pivotSeconds) < 1 / hz);
+      assert.ok(largest * hz < 6.1);
+      assert.equal(a.dir, -dir);
+    }
+});
+
+test('a fractional planned stop cannot strand a pair just short of its conversation', () => {
+  const { crowd, a, b } = fixture();
+  for (const p of [a, b]) {
+    p.restAt = 2.378123;
+    startWalking(p);
+  }
+  let stopped = false;
+  for (let i = 0; i < 600; i++) {
+    crowd.update(1 / 30, i / 30, camera, () => false);
+    if (a.social) {
+      assert.equal(a.walkSpeed, 0);
+      assert.ok(Math.abs(a.travel - 2.378123) < 1e-7);
+      stopped = true;
+    }
+  }
+  assert.ok(stopped && a.travel > 3);
+  assert.equal(a.s, b.s);
+});
+
+test('crossing gates retain their reservation speed and vehicle blocks stop instantly', () => {
+  const crossing = { path: { dir: [0, 1] }, speed: 1.6 };
+  startWalking(crossing);
+  assert.equal(crossing.walkSpeed, undefined);
+  const { crowd, a, b } = fixture();
+  for (const p of [a, b]) startWalking(p);
+  crowd.traffic.cars = [{ v: 0, body: vehicleBody(24, 1.55, 0) }];
+  crowd.update(0.1, 0, camera);
+  assert.equal(a.walkSpeed, 0);
+  assert.equal(a.travel, 0);
+  crowd.traffic.cars = [];
+  crowd.update(0.1, 0.1, camera);
+  assert.ok(a.travel > 0 && a.travel < 0.02);
 });

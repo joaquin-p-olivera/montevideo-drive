@@ -126,6 +126,9 @@ export function roster(load, shadow, scene) {
       mesh.position.set(poses[i * 16 + 12] + 116, floor - 15, poses[i * 16 + 14] + 188);
       mesh.scaling.setAll(walker.scale);
       const lod = urbanLevel(distance, slot.lod);
+      // The turn is timed by the simulation. Keep its root continuous even
+      // when the rig is sampled less frequently than the visible position.
+      if (walker.pivot) mesh.rotation.y = yaw;
       const detailed = (distance < 16 || !!hit) && close < [2, 4, 6, 8, 4][level];
       if (detailed) close++;
       if (!!slot.shadow !== detailed) {
@@ -148,6 +151,7 @@ export function roster(load, shadow, scene) {
         changed ||
         slot.lod !== lod ||
         slot.detailed ||
+        (walker.pivot && lod === 0) ||
         time - slot.last >= 1 / (lod === 2 ? 10 : 20)
       ) {
         mesh.rotation.y = yaw;

@@ -90,7 +90,8 @@ export async function loadCivilian(scene, key = 'commuter', source, look) {
   const root = assets.rootNodes[0];
   root.rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), Math.PI / 2);
   root.scaling.scaleInPlace(fit);
-  const walk = locomotion(anchor, pose, fit * (resident ? 1.45652 : strideMetres), resident ? 134 : 139);
+  const walkStride = resident ? 1.45652 : strideMetres;
+  const walk = locomotion(anchor, pose, fit * walkStride, resident ? 134 : 139);
   // Only add to channels that the locomotion mixer restores on every sample.
   const joints = new Map(
     assets.animationGroups.flatMap((g) =>
@@ -106,8 +107,12 @@ export async function loadCivilian(scene, key = 'commuter', source, look) {
   const sprint = Object.entries(running.tracks).filter(([name]) => joints.has(name));
   const rotation = new Quaternion(),
     position = new Vector3();
-  function run(walker, weight = walker.run) {
-    const phase = cycle(walker.travel / (anchor.scaling.y * running.stride * fit));
+  function run(walker, weight = walker.run, walkPhase) {
+    // The commuter walk leads with the opposite foot to the shared run.
+    const phase =
+      walkPhase === undefined
+        ? cycle(walker.travel / (anchor.scaling.y * running.stride * fit))
+        : cycle(walkPhase + (resident ? 0 : 0.5));
     for (const [name, keys] of sprint) {
       const node = joints.get(name),
         f = phase * (keys.length - 1),
@@ -134,7 +139,8 @@ export async function loadCivilian(scene, key = 'commuter', source, look) {
       stride?.standing
     );
     if (stride) stride.phase = motion.phase;
-    if (stride?.run ?? walker?.run) run(walker, stride?.run);
+    if (stride?.run ?? walker?.run)
+      run(walker, stride?.run, walker.walkSpeed !== undefined ? stride?.phase : undefined);
     face?.move(time, motion.phase, motion.standing, stride?.run ?? walker?.run ?? 0, reaction);
     previousWalker = walker;
     if (!reaction) return;
@@ -157,6 +163,7 @@ export async function loadCivilian(scene, key = 'commuter', source, look) {
     };
   }
   const person = {
+    runRatio: walkStride / running.stride,
     motionKey: resident ? 'resident' : 'commuter',
     face,
     mesh: anchor,

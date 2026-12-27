@@ -1,3 +1,4 @@
+import { sidewalkReview } from './sidewalk-review.mjs';
 import { impactStudy } from './impact.mjs';
 import { motionStudy } from './motion.mjs';
 import {
@@ -62,6 +63,7 @@ globalThis.start = async (page, street) => {
     slab('#99948c', 0, -0.09, 2.76, 32, 0.18, 0.26);
     slab('#525355', 0, -0.24, 6, 32, 0.16, 6.3);
   } else slab('#bdbcb6', 0, -0.05, 0, 80, 0.1, 80);
+  if (street === 'urban') return sidewalkReview(canvas, scene, camera, shadow);
   if (street === 'rest') {
     const rest = await restingRicardo(scene);
     shadow.addShadowCaster(rest.root, true);

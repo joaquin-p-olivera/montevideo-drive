@@ -171,3 +171,19 @@ test('inspection keeps the same walker when distance ordering flips', async () =
   step(42);
   assert.equal(cast.cameras[0](1), undefined);
 });
+
+test('a pivot follows the simulation even between distant pose updates', () => {
+  const { people, cast, actors } = setup(1);
+  const eye = { x: 55, y: 0 };
+  const m = people.torso.instanceMatrix.array;
+  m[0] = 1;
+  cast.update(people, eye, 0, 1);
+  return cast.ready().then(() => {
+    cast.update(people, eye, 0, 1);
+    people.people[0].pivot = 0.65;
+    m[0] = Math.cos(0.18);
+    m[2] = -Math.sin(0.18);
+    cast.update(people, eye, 1 / 30, 1);
+    assert.ok(Math.abs(actors[0].mesh.rotation.y - 0.18) < 1e-6);
+  });
+});
