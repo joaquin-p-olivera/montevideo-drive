@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 
@@ -11,7 +12,7 @@ from playwright.sync_api import sync_playwright
 from migration import WEB, serve
 
 
-def capture(output, variant):
+def capture(output, variant, bus=False):
     output.mkdir(parents=True, exist_ok=True)
     errors = []
 
@@ -23,6 +24,8 @@ def capture(output, variant):
             errors.append(message.text[:500])
 
     suffix = '&stability=0' if variant == 'base' else ''
+    if bus:
+        suffix = '&quality=ultra&temporal=' + ('1' if variant == 'play' else '0')
     with serve(WEB / 'public') as root, sync_playwright() as pw:
         browser = pw.chromium.launch(
             executable_path=os.getenv('CHROMIUM'),
@@ -45,6 +48,19 @@ def capture(output, variant):
             raise RuntimeError(errors[:2])
         page.locator('#start').click()
         page.add_style_tag(content='body>*:not(#world){display:none!important}')
+        if bus:
+            x, y, z, a = page.evaluate('study.busPose()')
+            c, s = math.cos(a), math.sin(a)
+            for t in range(13):
+                offset = 1.55 - .045 * t
+                cam = [x + 11.4*c + offset*s, y + 11.4*s - offset*c, z + 1.6,
+                       x + 5*c, y + 5*s, z + 1.72]
+                state = page.evaluate('c => study.view(c)', cam)
+                page.screenshot(path=output / f'bus-{variant}-{t}.png')
+                if errors or not state['webgpu'] or state['motionAA'] != (variant == 'play'):
+                    raise RuntimeError((t, errors[:2]))
+            browser.close()
+            return [x, y, z, a]
         frames = []
         ticks = (0, 60, 90, 100, 102, 104, 106, 108, 110, 112, 120, 132, 144, 160, 180, 210, 240, 300, 400, 500)
         for tick in ticks:
@@ -63,7 +79,12 @@ def capture(output, variant):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('output', type=Path)
+    parser.add_argument('--bus', action='store_true', help='Compare Play vs experimental TAA')
     args = parser.parse_args()
+    if args.bus:
+        if capture(args.output, 'base', True) != capture(args.output, 'play', True):
+            raise RuntimeError('Different bus positions')
+        raise SystemExit(0)
     control = capture(args.output, 'base')
     play = capture(args.output, 'play')
     if [f['player'] for f in control] != [f['player'] for f in play]:

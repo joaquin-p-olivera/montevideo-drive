@@ -415,7 +415,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     post.sharpenEnabled = !!s.sharp;
     // Multisample only the geometry pass. The prepass owns the depth
     // attachment when AO or SSR is active. Never jitter the driving camera.
-    const samples = s.msaa ? 4 : 1;
+    const samples = s.msaa && !pilot.motionAA ? 4 : 1;
     const prepass = s.ao || s.ssr;
     const lensSamples = prepass ? 1 : samples;
     if (post.samples !== lensSamples) post.samples = lensSamples;

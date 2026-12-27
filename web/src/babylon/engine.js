@@ -1,3 +1,4 @@
+import { historySample } from './play-history.js';
 import { WireCoverage } from './wire-coverage.js';
 import { installBlock } from './rivera-block.js';
 import { installStore } from './solano-store.js';
@@ -299,6 +300,12 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     if (integral) {
       finishFacade(mat, g.kind, texture, g.map);
+      if (pilot.stablePlay && g.kind === 'roller') {
+        // The repeating slats need isotropic mip selection when foreshortened.
+        for (const map of [mat.albedoTexture, mat.bumpTexture, mat.metallicTexture])
+          map.anisotropicFilteringLevel = 1;
+        mat.bumpTexture.level = 0.42;
+      }
       if (pilot.showcase && pilot.film?.materials) cornerFinish(mat, texture);
       if (pilot.volume && g.kind === 'residential-pane')
         mat.emissiveTexture = texture(residenceSheet(true, true));
@@ -381,13 +388,18 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   // this separately from the always-available spatial AA toggle. Avoid
   // motion-vector varyings on the two-cascade WebGPU path.
   const temporal =
-    settings.temporal && pilot?.film?.detail && engine.isWebGPU && engine.getCaps().texelFetch
+    settings.temporal &&
+    (pilot?.film?.detail || pilot?.stablePlay) &&
+    engine.isWebGPU &&
+    engine.getCaps().texelFetch
       ? new TAARenderingPipeline('Rivera temporal', scene, [camera], Constants.TEXTURETYPE_HALF_FLOAT)
       : null;
+  const motionAA = !!temporal && !!pilot?.stablePlay;
   if (temporal) {
     temporal.samples = 8;
     temporal.factor = 0.28;
-    temporal.disableOnCameraMove = true;
+    if (motionAA) temporal.reprojectHistory = true;
+    temporal.disableOnCameraMove = !motionAA;
     temporal.clampHistory = true;
   }
   let wet = true,
@@ -419,7 +431,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     // Planar clipping costs one more varying. Evaluate spherical harmonics
     // per fragment for dual-UV PBR receivers to leave that slot available.
-    if (cascades) {
+    if (cascades || motionAA) {
       for (const mat of scene.materials) if (mat instanceof PBRMaterial) mat.forceIrradianceInFragment = true;
     }
     pilot.view = pilot.visibility(scene, tiles, shadow, pilot.mirror, integral, {
@@ -472,20 +484,29 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     reflection.thickness = 0.082;
     reflection.step = 2;
     reflection.blurDispersionStrength = 0.013;
+    pilot.motionAA = motionAA;
     pilot.sky = atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection);
   } else new FxaaPostProcess('AA', 1, camera);
+  let pose, history;
   function setPose({ eye, aim, fov }) {
+    if (motionAA) pose = { eye, aim, fov };
     camera.position.copyFromFloats(...eye);
     camera.setTarget(Vector3.FromArray(aim));
     camera.fov = fov;
   }
   function draw() {
+    if (pose) {
+      history = historySample(history, pose.eye, pose.aim, pose.fov);
+      if (history.cut) camera.resetViewHistory();
+      temporal.factor = history.factor;
+    }
     pilot?.view?.prefetch?.();
     engine.beginFrame();
     scene.render();
     engine.endFrame();
   }
   return {
+    motionAA,
     hour: (h) => pilot.sky?.hour(h),
     gpu(value) {
       if (!engine.getCaps().timerQuery) return null;
@@ -524,6 +545,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     stats: () => ({
       ...(integral
         ? {
+            motionAA,
             shopReflection: paneStats?.(),
             heroTriangles: pilot.hero.triangles,
             localLightUpdates: local.updates,

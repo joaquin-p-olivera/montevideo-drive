@@ -45,7 +45,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const room = params.get('interior');
   if (settings.integratedBlock && settings.storefront === 'coffee')
     settings.interior = rooms.includes(room) ? room : 'cafe';
-  settings.temporal = settings.showcase && params.get('temporal') === '1';
+  settings.temporal = (settings.showcase || settings.stablePlay) && params.get('temporal') === '1';
   settings.compactScans = params.get('scans') === '2k';
   settings.volume = settings.showcase || params.get('rivera') === 'volume';
   if (settings.volume) settings.singleBounce = params.get('indirect') === 'single';
@@ -371,7 +371,11 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   for (const [key, name] of Object.entries(effects)) {
     const button = document.createElement('button');
     button.textContent = name;
-    button.ariaPressed = String(settings[key]);
+    if (key === 'msaa' && engine.motionAA) {
+      button.disabled = true;
+      button.textContent = 'TAA activo';
+      button.ariaPressed = 'false';
+    } else button.ariaPressed = String(settings[key]);
     button.onclick = () => {
       settings[key] = !settings[key];
       button.ariaPressed = String(settings[key]);
@@ -516,6 +520,12 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         if (!paused()) advance(dt);
       },
       roster: sim.roster,
+      busPose() {
+        const b = sim.traffic.buses?.find((bus) => bus.model === 'diesel');
+        if (!b) return null;
+        const { x, y, heading } = b.body;
+        return [x, y, b.mesh.position.y, heading];
+      },
       reactions: () =>
         reactionFrame(sim.traffic).map(({ id, x, y, z, yaw, reason, actor, turn, startle }) => ({
           id,

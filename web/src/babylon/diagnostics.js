@@ -108,6 +108,7 @@ export function snapshot(sim, settings) {
   const { session, ...graphics } = settings;
   return {
     graphics,
+    motionAA: !!state.motionAA,
     ...(settings.volume
       ? {
           ...(settings.showcase
