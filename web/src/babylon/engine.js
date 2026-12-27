@@ -36,6 +36,7 @@ import {
   Vector3,
   Color3,
   FreeCamera,
+  Frustum,
   DirectionalLight,
   ShadowGenerator,
   CascadedShadowGenerator,
@@ -221,7 +222,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       pilot.streetStudy,
       pilot.wardrobe,
       pilot.volume,
-      pilot.urban
+      pilot.urban,
+      settings.spatial
     );
     pilot.drive.setVehicles(pilot.actors.vehicles);
     for (const mesh of scene.meshes) {
@@ -439,6 +441,22 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   }
   let wet = true,
     ao;
+  if (settings.spatial && pilot?.actors) {
+    const planes = Frustum.GetPlanes(camera.getTransformationMatrix());
+    // Registered after shopMirror selects its pane. A reflected view can
+    // see behind the driver, so preserve the full fleet for either mirror.
+    scene.onBeforeRenderObservable.add(() => {
+      if ((wet && planar) || paneStats?.() || cascades) {
+        pilot.actors.submit();
+        return;
+      }
+      camera.getViewMatrix();
+      camera.getProjectionMatrix();
+      Frustum.GetPlanesToRef(camera.getTransformationMatrix(), planes);
+      const cones = pilot.view.blockers?.(camera.position, planes);
+      pilot.actors.submit(planes, shadow.getTransformMatrix()?.m, cones);
+    });
+  }
   if (enhanced) {
     ao = daylight(scene, camera, light, shadow, integral, pilot?.stablePlay);
     grade(pipeline, graded);
@@ -472,6 +490,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     pilot.view = pilot.visibility(scene, tiles, shadow, pilot.mirror, integral, {
       volume: pilot.volume && !settings.baseRange,
       smoothUploads: pilot.stablePlay,
+      spatial: settings.spatial,
       clipSun: pilot.stablePlay,
       fullCasters: settings.fullCasters,
       restoreShadows: pilot.urban?.restoreShadows,
@@ -572,6 +591,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     calls: () => instrumentation.drawCallsCounter.current,
     frameWork: () => ({
       reflectedMeshes: paneStats?.()?.submitted ?? 0,
+      activeIndices: scene.getActiveIndices(),
+      instances: pilot?.actors?.visibility?.(),
       ...pilot?.view?.work?.(),
     }),
     grade: (on) => grade(pipeline, on),

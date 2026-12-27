@@ -34,6 +34,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const { settings, session } = gameSession(params);
   settings.webgl = webgl;
   settings.stablePlay = !params.has('rivera') && params.get('stability') !== '0';
+  settings.spatial = settings.stablePlay && params.get('spatial') !== '0';
   settings.fixedExposure = test && params.get('exposure') === 'fixed';
   settings.film = filmProfile(params);
   settings.showcase = params.get('rivera') === 'showcase';
