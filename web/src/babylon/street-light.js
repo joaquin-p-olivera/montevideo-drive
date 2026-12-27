@@ -88,6 +88,8 @@ export function streetLight(scene, pilot) {
   });
   for (const material of scene.materials) {
     const name = material.name;
+    // Use the same surveyed street and traffic buffers as the player car.
+    if (material.metadata?.busGlazing) new StreetLight(material, local, 0.84);
     if (
       local.filter &&
       ['GT glass', 'npc-glass', 'car-glass', 'shop-glass', 'window', 'residential-pane'].includes(name)

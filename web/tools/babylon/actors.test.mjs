@@ -1,3 +1,4 @@
+import { busControl } from '../../src/babylon/bus-control.js';
 import { honk, reactionFrame } from '../../src/babylon/pedestrian-reactions.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -318,4 +319,123 @@ test('a vehicle aimed across the Rivera sidewalk moves the walker out of its pat
   actors.reset();
   actors.update(0, { ...driver, x: -113.4, y: 187.66, speed: 0 }, 2);
   assert.equal(read().travel, 0);
+});
+
+test('Rivera service replaces two seeds, leaves the stop and follows density resets', async (t) => {
+  const { actors, scene, instanceBuffers } = await district(t, true);
+  const player = { x: -113.4, y: 187.66, z: 15, heading: 0.559, speed: 0 };
+  const [diesel, electric] = actors.traffic.buses;
+  assert.deepEqual(
+    actors.traffic.buses.map((c) => c.model),
+    ['diesel', 'electric']
+  );
+  const observer = { x: 147.58, y: 353.43, z: 20 };
+  actors.update(0, player, 0, {}, observer);
+  const root = scene.getTransformNodeByName('CUTCSA diesel');
+  assert.ok(root.isEnabled());
+  assert.equal(actors.stats().cars, 30);
+  for (const c of [diesel, electric]) {
+    const group = scene.getTransformNodeByName('CUTCSA ' + c.model + ' close');
+    for (let door = 1; door <= (c.model === 'diesel' ? 2 : 3); door++) {
+      const pair = group.getChildMeshes().filter((m) => m.name === group.name + ' door ' + door);
+      assert.equal(pair.length, 2);
+      // Mirrored hinges must not invert one pane's lighting.
+      for (const surfaces of [pair, pair.map((m) => m.getChildMeshes()[0])]) {
+        const normals = surfaces.map((m) => m.getVerticesData('normal')[2]);
+        assert.equal(normals[0], normals[1]);
+        assert.ok(Math.abs(normals[0]) > 0.99);
+      }
+    }
+    assert.ok(actors.vehicles.includes(c.body));
+    assert.equal(c.body.half, 5.98);
+    assert.equal(c.edge.rules.name, 'AV GRAL RIVERA');
+  }
+  const { position: p, rotation: r } = diesel.mesh;
+  const c = Math.cos(r.y),
+    s = Math.sin(r.y);
+  const eye = { x: p.x + 4.69 * c - 0.65 * s, y: -p.z + 4.69 * s + 0.65 * c, z: p.y + 1.89 };
+  actors.update(0, player, 0, {}, eye);
+  const occupant = scene.getMeshByName('CUTCSA diesel bus-driver');
+  const dashboard = scene.getMeshByName('CUTCSA diesel close dashboard');
+  assert.ok(dashboard.isEnabled());
+  assert.equal(occupant.isEnabled(), false);
+  actors.update(0, player, 0, {}, { ...eye, z: eye.z + 2 });
+  assert.ok(occupant.isEnabled());
+  const triangles = root
+    .getChildMeshes()
+    .filter((m) => m.isEnabled())
+    .reduce((n, m) => n + (m.getTotalIndices() / 3) * (m.thinInstanceCount || 1), 0);
+  // NullEngine omits the canvas atlas. Reserve up to 160 triangles for it.
+  assert.ok(triangles + 160 < 8000, String(triangles));
+  actors.update(0, player, 0, {}, { ...eye, x: eye.x + 36 });
+  assert.equal(dashboard.isEnabled(), false);
+  actors.update(0, player, 0, {}, observer);
+  const start = diesel.s;
+  const wheel = root.getChildMeshes(false, (m) => m.hasThinInstances && m.isEnabled())[0];
+  assert.equal(wheel.thinInstanceCount, 4);
+  const matrices = instanceBuffers.mock.calls.find(
+    (call) => call.this === wheel && call.arguments[0] === 'matrix'
+  ).arguments[1];
+  const before = matrices[0];
+  diesel.doors.manual = true;
+  diesel.doors.leaves[0].open = true;
+  electric.doors.manual = true;
+  electric.doors.leaves[2].open = true;
+  for (let i = 0; i < 150; i++) actors.update(1 / 30, player, 0, {}, observer);
+  assert.equal(diesel.s, start);
+  assert.ok(electric.distance > 0);
+  assert.equal(electric.doors.leaves[2].travel, 1);
+  for (let i = 0; i < 90; i++) actors.update(1 / 30, player, 0, {}, observer);
+  assert.ok(diesel.distance > 0);
+  assert.equal(diesel.doors.leaves[0].travel, 1);
+  assert.notEqual(before, matrices[0]);
+  actors.reset();
+  actors.update(0, player, 0, { cars: 0 }, observer);
+  assert.ok(!root.isEnabled());
+  assert.equal(actors.stats().cars, 0);
+  actors.reset();
+  actors.update(0, player, 0, {}, observer);
+  assert.equal(diesel.s, start);
+  assert.equal(diesel.distance, 0);
+  assert.ok(root.isEnabled());
+});
+
+test('Torino player keeps control across traffic ticks, board changes and parking', async (t) => {
+  const { actors, ground } = await district(t, true);
+  const { traffic, vehicles } = actors;
+  const player = { x: -113.4, y: 187.66, z: 15, heading: 0.559, speed: 0 };
+  const control = busControl(traffic, { ground, vehicles, graph: traffic.graph });
+  const [bus] = traffic.buses;
+  const update = (dt) => actors.update(dt, player, 0, {}, { ...bus.body, z: 20 });
+  update(0);
+  control.key('KeyU');
+  for (let i = 0; i < 8; i++) {
+    control.key('KeyB');
+    control.key('KeyG');
+    assert.doesNotMatch(control.hint(), /ocupado|no disponible/);
+    update(0);
+  }
+  control.key('KeyY');
+  assert.equal(bus.service, 0);
+  assert.ok(Math.cos(bus.heading) < 0);
+  control.key('KeyG');
+  assert.ok(Math.cos(bus.heading) > 0);
+  const origin = bus.body.x;
+  const keys = new Set(['KeyW']);
+  for (let i = 0; i < 60; i++) {
+    if (i === 5) control.key('Digit2');
+    control.step(1 / 30, keys);
+    update(1 / 30);
+  }
+  assert.ok(bus.body.x > origin + 1);
+  assert.equal(bus.doors.leaves[1].travel, 1);
+  const x = bus.body.x;
+  control.key('KeyU');
+  update(0.5);
+  assert.equal(bus.body.x, x);
+  assert.equal(bus.v, 0);
+  actors.reset();
+  update(0);
+  assert.equal(bus.transmission, undefined);
+  assert.ok(!control.current());
 });
