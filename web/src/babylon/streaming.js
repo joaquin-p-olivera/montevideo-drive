@@ -174,7 +174,8 @@ export function streaming(
     remote?.select(center, detailRadius(level));
     render(center, level);
   }
-  const pending = [];
+  const pending = [],
+    retiring = [];
   function mount(tile) {
     const { g, bytes } = tile;
     tile.mesh = upload(scene, tile);
@@ -188,7 +189,14 @@ export function streaming(
   // Only speculative uploads are spread across frames. Visible geometry
   // always mounts immediately, even on a teleport or a late sector arrival.
   function prefetch() {
+    // Disable immediately, then free a few buffers per frame rather than
+    // disposing a whole block on the same simulation step. Give both
+    // queues a chance even if a single mesh exceeds the time budget.
     const start = performance.now();
+    for (let i = 0; i < 4 && retiring.length; i++) {
+      release(retiring.pop());
+      if (performance.now() - start >= 0.6) break;
+    }
     for (let i = 0; i < 4 && pending.length; i++) {
       const tile = pending.pop();
       mount(tile);
@@ -199,7 +207,8 @@ export function streaming(
   }
   function render(center, level) {
     // Rebuild against current bounds, dropping detached or stale sectors.
-    pending.length = 0;
+    pending.length = retiring.length = 0;
+    let retained = 0;
     const { x, z } = center;
     const mirrorRange = reflectionReach[level];
     const reflect = dynamicReflection.slice(),
@@ -221,7 +230,19 @@ export function streaming(
         }
         mount(tile);
       } else if (d2 > (range + 48) ** 2) {
-        release(tile);
+        // Re-selecting rebuilds this queue so turning back can reuse the
+        // mesh. Bound both the backlog and its memory, including teleports.
+        if (
+          smoothUploads &&
+          d2 < (range + 85) ** 2 &&
+          retiring.length < 64 &&
+          retained + tile.bytes <= 8 * 1024 * 1024
+        ) {
+          if (tile.enabled) tile.mesh.setEnabled(false);
+          tile.enabled = false;
+          retiring.push(tile);
+          retained += tile.bytes;
+        } else release(tile);
         continue;
       }
       // Stop drawing each shell as its detailed facade cell arrives.
@@ -266,6 +287,7 @@ export function streaming(
       residentTiles,
       uploadedTiles,
       queuedUploads: pending.length,
+      queuedReleases: retiring.length,
       evictedTiles,
       residentBytes,
       residentTriangles,

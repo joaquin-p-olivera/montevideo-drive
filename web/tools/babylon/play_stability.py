@@ -43,6 +43,49 @@ def stroke_gaps(path):
             print(label, 'columns below 90/255', gaps, '/', width)
 
 
+def review_motion(output):
+    """Check the fixed 960x540 sequence, without interpreting capture speed as FPS."""
+    from PIL import Image
+
+    # Follow the projected horizontal strokes, not the same screen pixels.
+    # Count weak columns separately from the motion of the grille texture.
+    regions = [('sign', 378, 179, 30, 8, 2.2), ('roof', 540, 175, 100, 5, 1.8)]
+    gaps = {name: [] for name, *_ in regions}
+    previous = None
+    variation = []
+    for i in range(15):
+        with Image.open(output / f'bus{i}.png') as frame:
+            if frame.size != (960, 540):
+                raise ValueError('Expected the 960x540 bus sweep')
+            gray = frame.convert('L')
+        for name, x, y, w, h, speed in regions:
+            left = x - round(i * speed)
+            gaps[name].append(sum(max(gray.getpixel((u, v)) for v in range(y, y+h)) < 90
+                                  for u in range(left, left+w)))
+        # Sample between the corner lights. Linear interpolation compensates
+        # for the approximate 1.8 px per step camera shift at the front bumper.
+        x = 547 - (i - 8) * 1.8
+        left = math.floor(x)
+        t = x - left
+        patch = [(1-t)*gray.getpixel((u, v)) + t*gray.getpixel((u+1, v))
+                 for v in range(338, 353) for u in range(left, left+74)]
+        if i >= 5:
+            variation.append(sum(abs(a-b) for a, b in zip(patch, previous)) / len(patch))
+        previous = patch
+    print('Columns below 90/255 per position', gaps)
+    print('Grille mean absolute change after warmup', sum(variation)/len(variation))
+    previous = None
+    for i in range(105):
+        state = json.loads((output / f'drive{i}.json').read_text())
+        if state['network']['errors'] or not state['motionAA']:
+            raise RuntimeError(('Incomplete WebGPU drive', i))
+        with Image.open(output / f'drive{i}.png') as frame:
+            current = frame.convert('RGB').tobytes()
+            if frame.size != (960, 540) or current == previous:
+                raise RuntimeError(('Unexpected resolution or repeated frame', i))
+            previous = current
+
+
 def capture(output, variant, bus=False, hd=False, drive=False, motion=False):
     output.mkdir(parents=True, exist_ok=True)
     errors = []
@@ -178,6 +221,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.motion:
         capture(args.output, 'play', motion=True)
+        review_motion(args.output)
         raise SystemExit(0)
     if args.drive:
         capture(args.output, args.drive, drive=True)

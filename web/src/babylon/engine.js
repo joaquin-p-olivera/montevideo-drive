@@ -1,5 +1,5 @@
 import { TrimCoverage } from './trim-coverage.js';
-import { historySample, resolveMotion } from './play-history.js';
+import { historySample, resolveMotion, limitJitter } from './play-history.js';
 import { WireCoverage } from './wire-coverage.js';
 import { installBlock } from './rivera-block.js';
 import { installStore } from './solano-store.js';
@@ -425,7 +425,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   if (temporal) {
     temporal.samples = 8;
     temporal.factor = 0.28;
-    if (motionAA) temporal.reprojectHistory = true;
+    if (motionAA) {
+      temporal.reprojectHistory = true;
+      limitJitter(scene, camera);
+    }
     temporal.disableOnCameraMove = !motionAA;
     temporal.clampHistory = true;
   }

@@ -43,11 +43,34 @@ export function resolveMotion(name, stage, code) {
       let delta=abs(current-history);
       let changed=max(delta.r,max(delta.g,delta.b));
       let reactive=smoothstep(0.08,0.65,changed)*smoothstep(1.0,10.0,travel);
-      let weight=select(mix(uniforms.factor,1.0,0.46*reactive),1.0,outside);
+      // Accumulate slow edges longer, keeping the normal response during
+      // turns. A cut must use the new frame even for zero velocity.
+      let blend=uniforms.factor*mix(0.38,1.,smoothstep(2.,6.,travel));
+      let weight=select(mix(blend,1.0,0.46*reactive),1.0,outside || uniforms.factor>=1.);
       fragmentOutputs.color=vec4f(mix(history,current,weight),c.a);
 #else
       ${output}
 #endif
 `
     );
+}
+
+// Babylon reads this per-camera offset into the WebGPU scene uniform.
+// Keep the eight sample positions but narrow the footprint on thin trim.
+// Never alter the shared zero vector or camera matrices used by velocity,
+// shadow maps, mirrors, picking or the simulation.
+export function limitJitter(scene, camera) {
+  const read = scene._getTaaJitter;
+  if (typeof read !== 'function') return;
+  const offset = { x: 0, y: 0 };
+  scene._getTaaJitter = function (view) {
+    const raw = read.call(this, view);
+    if (view !== camera) return raw;
+    offset.x = raw.x * 0.42;
+    offset.y = raw.y * 0.42;
+    return offset;
+  };
+  scene.onDisposeObservable.addOnce(() => {
+    scene._getTaaJitter = read;
+  });
 }

@@ -52,7 +52,9 @@ test('temporal FXAA bounds detail to existing luminance and adds no texture read
   const { shader } = fxaaPixelShaderWGSL;
   const result = temporalEdges('fxaa', 'fragment', shader);
   assert.match(result, /fxaaQualitySubpix: f32=0.36;/);
-  assert.match(result, /clamp\(value\+correction,rangeMin,rangeMax\)/);
+  assert.match(result, /clamp\(mix\(value\+correction,filtered,ridge\),rangeMin,rangeMax\)/);
+  assert.match(result, /select\(lumaWE,lumaNS,horzSpan\)/);
+  assert.match(result, /max\(0.42\*pixelOffsetGood,subpixH\)/);
   assert.equal(result.match(/textureSampleLevel/g).length, shader.match(/textureSampleLevel/g).length);
   assert.equal(temporalEdges('other', 'fragment', shader), shader);
   assert.equal(

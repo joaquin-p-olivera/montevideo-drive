@@ -15,13 +15,22 @@ export function temporalEdges(name, stage, code) {
   if (name !== 'fxaa' || stage !== 'fragment') return spatial;
   const write = 'fragmentOutputs.color=textureSampleLevel(textureSampler,textureSamplerSampler,posM,0.0);';
   if (!spatial.includes(write) || !spatial.includes('var lumaNS: f32=')) return spatial;
-  return spatial.replace('fxaaQualitySubpix: f32=1.0;', 'fxaaQualitySubpix: f32=0.36;').replaceAll(
-    write,
-    `
+  // A one-pixel stripe can reverse the FXAA span search on every frame.
+  // Cap its displacement, then use the symmetric pair across the span
+  // when the centre is a local extremum (grilles, wires and shutters).
+  return spatial
+    .replace('max(pixelOffsetGood,subpixH)', 'max(0.42*pixelOffsetGood,subpixH)')
+    .replace('fxaaQualitySubpix: f32=1.0;', 'fxaaQualitySubpix: f32=0.36;')
+    .replaceAll(
+      write,
+      `
       let resolved=textureSampleLevel(textureSampler,textureSamplerSampler,posM,0.0);
       let value=FxaaLuma(resolved);
       let correction=clamp((value-0.25*(lumaNS+lumaWE))*0.40,-0.035,0.035);
-      let boundedLuma=clamp(value+correction,rangeMin,rangeMax);
+      let mid=select(lumaWE,lumaNS,horzSpan)*0.5;
+      let ridge=smoothstep(0.09,0.32,abs(lumaM-mid));
+      let filtered=mix(lumaM,mid,0.235);
+      let boundedLuma=clamp(mix(value+correction,filtered,ridge),rangeMin,rangeMax);
       fragmentOutputs.color=vec4f(clamp(resolved.rgb+vec3f(boundedLuma-value),vec3f(0.),vec3f(1.)),resolved.a);`
-  );
+    );
 }
