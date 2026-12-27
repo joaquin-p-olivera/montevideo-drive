@@ -1,3 +1,6 @@
+import { WireCoverage } from './wire-coverage.js';
+import { motionSample, shutterShader } from './rivera-motion.js';
+import { ShaderStore, PostProcess, ShaderLanguage } from '@babylonjs/core';
 import { installBlock } from './rivera-block.js';
 import { installStore } from './solano-store.js';
 import { installArchitecture } from './architecture.js';
@@ -106,14 +109,25 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   light.shadowMaxZ = 210;
   if (pilot?.film?.shadows)
     pilot.shadowResolution = Math.min(2560, scene.getEngine().getCaps().maxTextureSize);
+  // Two velocity varyings push dual-UV receivers over the 16-slot WebGPU
+  // limit with CSM. Keep PCSS on a single snapped map during reprojection.
+  const reproject = !!(
+    settings.realism &&
+    settings.temporal &&
+    pilot?.film?.detail &&
+    engine.isWebGPU &&
+    engine.getCaps().texelFetch
+  );
   const cascades =
+    !reproject &&
     pilot?.volume &&
     pilot.film?.shadows &&
     !settings.singleShadow &&
     engine.isWebGPU &&
     CascadedShadowGenerator.IsSupported &&
     fitCascades();
-  const softSun = cascades && pilot.showcase && !settings.fixedPenumbra;
+  const softSun =
+    (cascades || (reproject && pilot.film.shadows)) && pilot.showcase && !settings.fixedPenumbra;
   if (cascades) pilot.shadowResolution = Math.min(softSun ? 2048 : 1536, pilot.shadowResolution);
   const shadow = cascades
     ? new CascadedShadowGenerator(pilot.shadowResolution, light, false, camera)
@@ -128,9 +142,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   if (softSun) {
     // CSM scales the light footprint for the second split. PCSS needs
     // unclamped blocker depth to estimate the receiver separation.
-    shadow.depthClamp = false;
+    if (cascades) shadow.depthClamp = false;
     shadow.useContactHardeningShadow = true;
-    shadow.contactHardeningLightSizeUVRatio = 0.014;
+    shadow.contactHardeningLightSizeUVRatio = cascades ? 0.014 : 0.006;
     shadow.penumbraDarkness = 0.94;
   } else shadow.usePercentageCloserFiltering = true;
   shadow.bias = 0.00013;
@@ -330,6 +344,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         mat.metallic = 0.32;
       }
     }
+    if (pilot?.realism && engine.isWebGPU && g.kind === 'wire') {
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      new WireCoverage(mat);
+    }
     if (s.street) {
       if (pilot) mat.directIntensity = 0.69;
       roads.push({ mat, s });
@@ -382,6 +400,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     temporal.factor = 0.28;
     temporal.disableOnCameraMove = true;
     temporal.clampHistory = true;
+    if (reproject) {
+      temporal.reprojectHistory = true;
+      temporal.disableOnCameraMove = false;
+    }
   }
   let wet = true,
     ao;
@@ -412,7 +434,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     // Planar clipping costs one more varying. Evaluate spherical harmonics
     // per fragment for dual-UV PBR receivers to leave that slot available.
-    if (cascades) {
+    if (cascades || reproject) {
       for (const mat of scene.materials) if (mat instanceof PBRMaterial) mat.forceIrradianceInFragment = true;
     }
     pilot.view = pilot.visibility(scene, tiles, shadow, pilot.mirror, integral, {
@@ -466,12 +488,35 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     reflection.blurDispersionStrength = 0.013;
     pilot.sky = atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection);
   } else new FxaaPostProcess('AA', 1, camera);
+  let motion, pose;
+  const realism = settings.realism && engine.isWebGPU;
+  const shutter =
+    realism && settings.shutter && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (shutter) {
+    ShaderStore.ShadersStoreWGSL.riveraShutterPixelShader = shutterShader;
+    const pass = new PostProcess('Rivera shutter', 'riveraShutter', {
+      camera,
+      size: 1,
+      samplingMode: Constants.TEXTURE_BILINEAR_SAMPLINGMODE,
+      uniforms: ['radius'],
+      shaderLanguage: ShaderLanguage.WGSL,
+    });
+    pass.onApply = (effect) => effect.setFloat('radius', motion?.pixels ?? 0);
+  }
   function setPose({ eye, aim, fov }) {
+    if (realism) pose = { eye, aim };
     camera.position.copyFromFloats(...eye);
     camera.setTarget(Vector3.FromArray(aim));
     camera.fov = fov;
   }
   function draw() {
+    if (pose) {
+      const { eye, aim } = pose;
+      const { mode, speed } = pilot.explore.state();
+      motion = motionSample(motion, eye, aim, mode, speed);
+      if (motion.cut) camera.resetViewHistory();
+      if (temporal) temporal.factor = motion.factor;
+    }
     engine.beginFrame();
     scene.render();
     engine.endFrame();
@@ -523,6 +568,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
                   architecture: pilot.architecture?.stats() ?? null,
                   riveraQuality: {
                     temporal: !!temporal,
+                    realism: !!settings.realism,
+                    shutterPx: shutter ? (motion?.pixels ?? 0) : 0,
+                    reproject: !!temporal?.reprojectHistory,
                     softSun: !!shadow.useContactHardeningShadow,
                     aoSamples: ao.samples,
                     asphaltSize: materials.get('road')?.albedoTexture?.getSize().width,

@@ -1,4 +1,4 @@
-import { grassTint } from './grass.js';
+import { bladeHeight, grassTint } from './grass.js';
 import { wheelPose } from '../wheel-contact.js';
 import { streaming } from './streaming.js';
 import { grove } from './grove.js';
@@ -26,7 +26,7 @@ export function vehicleRotation(out, roll, heading, pitch) {
 
 // The surveyed geometry uses column-major right handed transforms.
 // A single copy of each crown, trunk and floor is shared across all its sites.
-export function templates(scene, instances, texture, study = false) {
+export function templates(scene, instances, texture, study = false, realism = false) {
   const groups = [];
   for (const source of instances) {
     const tree = source.name.startsWith('tree-'),
@@ -89,9 +89,12 @@ export function templates(scene, instances, texture, study = false) {
         const j = 16 * i;
         // The source packs nested subsets for three distance bands. Do
         // not upload all 18,000 slots out to the largest radius.
+        let height = 1;
         if (grass) {
           const limit = geo.attributes.grassReach.array[i] + 2;
-          if ((src[j + 12] - x) ** 2 + (src[j + 14] + y) ** 2 > limit * limit) continue;
+          const d2 = (src[j + 12] - x) ** 2 + (src[j + 14] + y) ** 2;
+          if (d2 > limit * limit) continue;
+          if (realism) height = bladeHeight(Math.sqrt(d2), limit);
         }
         if (lod) {
           const d2 = (src[j + 12] - x) ** 2 + (-src[j + 14] - y) ** 2;
@@ -102,6 +105,7 @@ export function templates(scene, instances, texture, study = false) {
         matrices[count * 16 + 13] -= 15;
         matrices[count * 16 + 14] += 188;
         if (grass) {
+          matrices[count * 16 + 5] *= height;
           grassTint(tint, count * 4, src[j + 12], src[j + 14]);
         } else if (tint) {
           tint.set(source.instanceColor.array.subarray(i * 3, i * 3 + 3), count * 4);
@@ -133,7 +137,8 @@ export function rig(scene, pilot, texture) {
           scene,
           instances.filter((m) => !m.name.startsWith('tree-')),
           texture,
-          pilot.riveraTrial
+          pilot.riveraTrial,
+          pilot.realism
         ),
         ...grove(scene, pilot, texture),
       ]

@@ -140,7 +140,15 @@ export async function driveReview(
                 (initial.fitted?.sites > 0 &&
                   (!settings.interior || initial.room === settings.interior) &&
                   samples.every((s) => s.fitted?.sites === initial.fitted.sites))) &&
-              initial.sunMaps === 2 &&
+              (settings.realism && settings.temporal
+                ? [initial, final].every(
+                    (s) =>
+                      s.sunMaps === 1 &&
+                      s.sunMapSize === 2560 &&
+                      s.riveraQuality?.reproject &&
+                      s.riveraQuality.softSun
+                  )
+                : initial.sunMaps === 2) &&
               final.width === 1920 &&
               final.height === 1080 &&
               final.sectorPending === 0 &&

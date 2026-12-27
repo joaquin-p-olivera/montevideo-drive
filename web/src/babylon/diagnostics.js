@@ -87,7 +87,11 @@ export function snapshot(sim, settings) {
     ...(settings.volume
       ? {
           ...(settings.showcase
-            ? { rigsLoaded: !!(state.civilian && state.resident), modelsLoaded: !!state.riveraModels }
+            ? {
+                riveraQuality: state.riveraQuality,
+                rigsLoaded: !!(state.civilian && state.resident),
+                modelsLoaded: !!state.riveraModels,
+              }
             : {}),
           ...(settings.integratedBlock
             ? {

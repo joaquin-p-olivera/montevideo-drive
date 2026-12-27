@@ -36,6 +36,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   settings.fixedExposure = test && params.get('exposure') === 'fixed';
   settings.film = filmProfile(params);
   settings.showcase = params.get('rivera') === 'showcase';
+  settings.shutter = params.get('shutter') !== '0';
+  settings.realism = settings.showcase && params.get('realism') === '1';
   settings.architecture = settings.showcase && params.get('architecture') !== '0';
   const tenant = params.get('storefront');
   if (settings.architecture && loadCivilian && tenant !== 'off')

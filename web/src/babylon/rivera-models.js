@@ -3,9 +3,10 @@ import { LoadAssetContainerAsync, Matrix, Quaternion, Vector3, VertexBuffer } fr
 import { CityMaterial } from './city-material.js';
 
 export class CanopyWind extends CityMaterial {
-  constructor(mat, center = 10.5) {
+  constructor(mat, center = 10.5, realism = false) {
     super(mat, 'Rivera breeze', 181, {}, true, true);
     this.center = center;
+    this.realism = realism;
     this.time = 0;
   }
 
@@ -40,6 +41,19 @@ export class CanopyWind extends CityMaterial {
         let throughLeaf: f32 = beam.w*(.18+.82*thin)*(.31+.85*halo);
         let green: vec3f = surfaceAlbedo * vec3f(1.28,1.07,.62);
         finalDiffuse += green*throughLeaf;
+        ${
+          this.realism
+            ? `
+        let canopyPoint: vec3f = fragmentInputs.vPositionW;
+        let nearCrown: f32 = 1.-smoothstep(22.,65.,length(scene.vEyePosition.xyz-canopyPoint));
+        let sunGap: f32 = .5+.5*sin(dot(canopyPoint,vec3f(1.7,.85,-1.2))+.36*sin(uniforms.breezeField.x));
+        let filtered: f32 = beam.w*nearCrown;
+        finalDiffuse *= mix(vec3f(1.),mix(vec3f(.68,.78,.84),vec3f(1.13,1.05,.88),sunGap),filtered);
+        finalDiffuse += green*throughLeaf*filtered*sunGap*.64;
+        `
+            : ''
+        }
+
         #ifdef REFLECTION
         finalIrradiance*=vec3f(1.03,1.12,1.);
         #endif
@@ -188,7 +202,7 @@ export async function installRivera(scene, pilot) {
         mesh.material.metallicF0Factor = 0.36;
         if (name === 'jacaranda') {
           if (mesh.material.name === 'jacaranda_tree_leaves') {
-            wind = new CanopyWind(mesh.material);
+            wind = new CanopyWind(mesh.material, 10.5, pilot.realism);
             mesh.material.twoSidedLighting = true;
             mesh.material.enableSpecularAntiAliasing = true;
           }

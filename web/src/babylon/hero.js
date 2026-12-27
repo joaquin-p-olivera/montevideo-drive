@@ -108,6 +108,13 @@ export function finishPlayer(scene, pilot, shadow, vehicle) {
   body.clearCoat.isEnabled = true;
   body.clearCoat.intensity = 0.95;
   body.clearCoat.roughness = 0.135;
+  if (pilot.realism) {
+    // Broader pigment lobe separates the sky stripe from the body colour.
+    body.roughness = 0.355;
+    body.clearCoat.roughness = 0.085;
+    body.clearCoat.intensity = 1;
+    body.clearCoat.indexOfRefraction = 1.52;
+  }
   glazing(material('glass'));
   shadow.removeShadowCaster(parts.find((m) => m.name === 'car-glass'));
   const triangles = parts.reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0);
@@ -182,7 +189,8 @@ export function assembleHero(model, scene, pilot, shadow) {
       mesh.material.metallic = 0.46;
       mesh.material.clearCoat.isEnabled = true;
       mesh.material.clearCoat.intensity = 0.91;
-      mesh.material.clearCoat.roughness = 0.106;
+      mesh.material.clearCoat.roughness = pilot.realism ? 0.08 : 0.106;
+      if (pilot.realism) mesh.material.roughness = 0.36;
       for (let i = 0; i < position.count; i++) {
         const dust = Math.max(0, Math.min(1, (0.51 - position.array[3 * i + 1]) * 2.3));
         rgba[4 * i] *= 1 - 0.24 * dust;

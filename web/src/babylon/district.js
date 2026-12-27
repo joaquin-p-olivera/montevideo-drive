@@ -1,3 +1,4 @@
+import { cableRadius } from './wire-coverage.js';
 import { blockTrees, blockContainers } from './rivera-block.js';
 import { approachPaint } from './pereyra-paint.js';
 import { pereyraIsland, approachDetails } from './pereyra-island.js';
@@ -608,7 +609,7 @@ export async function district(enhanced = false, pilot = null) {
       pilot.streetMask = streetMask(city, ground, props, parts, pilot.blockSites);
       if (pilot.streetStudy) {
         try {
-          canopyAccess(pilot.streetMask, city.size, stands);
+          canopyAccess(pilot.streetMask, city.size, stands, pilot.realism);
           await surveyPavement(pilot.streetMask);
         } catch (error) {
           console.warn('Using the district pavement mask', error);
@@ -633,7 +634,7 @@ export async function district(enhanced = false, pilot = null) {
     pilot
   );
   const links = buildCables(props.cables).geometry.attributes.position;
-  const rod = cylinder(0.017, 1, 5);
+  const rod = cylinder(cableRadius, 1, 5, !pilot?.realism);
   for (let i = 0; i < links.count; i += 2) {
     if (!integral && !inside(links.getX(i), links.getZ(i), pilot ? 199 : 58)) continue;
     const a = Vector3.FromArray(links.array, i * 3),
