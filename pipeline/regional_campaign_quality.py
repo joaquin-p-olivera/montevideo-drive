@@ -23,7 +23,6 @@ from regional_props_spatial import radius
 from regional_world import read, require
 
 
-
 def fidelity(tile, entry, facade, nav, blocked, recovered):
     """Keep missing evidence separate from a successful geometry validation."""
     sid = tile["id"]

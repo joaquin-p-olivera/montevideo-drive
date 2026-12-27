@@ -1,6 +1,7 @@
 """Carry independently keyed facade and sidewalk products between integrations."""
 import argparse
 import json
+import os
 import logging
 from pathlib import Path
 import platform
@@ -41,13 +42,14 @@ def dependencies(tile, neighbors, tiles, barriers, recipe):
 
 
 def previous(folder, certificate):
-    if folder:
+    if folder and certificate:
         try:
             data = read(folder/"products.json")
             revision = data.pop("revision")
             snapshot = manifest(folder)
             require(digest(encoded(data)) == revision and data["kind"] == "regional-products"
                     and data["schemaVersion"] == 1 and data["certificate"] == certificate
+                    and isinstance(data["walks"], dict) and isinstance(snapshot["products"], dict)
                     and snapshot["revision"] == data["snapshot"]
                     and snapshot["worldRevision"] == data["worldRevision"]
                     and snapshot["indexRevision"] == data["indexRevision"], "Unbound products")
@@ -70,7 +72,7 @@ class Sidewalks:
         key = dependencies(tiles[sid], context, tiles, barriers, self.recipe)
         self.entries[sid] = dict(key=key)
         old = self.prior.get(sid)
-        if old and old["key"] == key:
+        if isinstance(old, dict) and old.get("key") == key:
             try:
                 body = (self.folder/"walks"/(sid+".json")).read_bytes()
                 require(digest(body) == old["sha256"], "Damaged sidewalk")
@@ -141,7 +143,7 @@ def prime(bundle, certificate, history, out):
 def locate(certificate):
     """Only select products from successful manual runs of this workflow."""
     require(re.fullmatch("[0-9a-f]{64}", certificate), "Invalid product source")
-    actions = "repos/{owner}/{repo}/actions/"
+    actions = "repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/"
     name = "regional-products-"+certificate
     try:
         rows = json.loads(subprocess.check_output(["gh", "api", actions+"artifacts?name="+name+"&per_page=100"]))
@@ -153,7 +155,7 @@ def locate(certificate):
             if (run["event"] == "workflow_dispatch" and run["conclusion"] == "success"
                     and run["path"] == ".github/workflows/regional-territorial-campaign.yml"):
                 return number
-    except (subprocess.CalledProcessError, OSError):
+    except (subprocess.CalledProcessError, OSError, ValueError, KeyError, TypeError):
         logging.warning("Product lookup unavailable, using a fresh build")
     return None
 

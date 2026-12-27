@@ -50,7 +50,7 @@ def verify_history(plan, receipt):
     require(receipt["planRevision"] == plan["revision"] and 0 < len(history) <= len(groups)
             and receipt["complete"] == (len(history) == len(groups)), "Mismatched campaign history")
     parent = plan["request"]["baseline"]
-    for group, record in zip(groups, history):
+    for number, (group, record) in enumerate(zip(groups, history)):
         proof = record["verification"]
         require(record["added"] == members(group) and proof["passed"] is True
                 and record["previous"] == proof["previousRevision"] == parent
@@ -58,6 +58,14 @@ def verify_history(plan, receipt):
                 and proof["newTiles"] == len(record["added"]), "Broken campaign chain")
         if plan["request"].get("targetTotal"):
             require(proof["totalTiles"] == proof["priorTiles"] + len(record["added"]), "Batch size drift")
+        if "browserCoverage" in proof:
+            coverage = proof["browserCoverage"]
+            reused = coverage["reused"]
+            require(reused == sorted(set(reused)) and set(reused).isdisjoint(record["added"])
+                    and coverage["visited"] >= max(2, len(record["added"]))
+                    and coverage["visited"] + len(reused) == proof["totalTiles"]
+                    and coverage["source"] == (parent if reused else None)
+                    and (not reused or 0 < number < len(groups)-1), "Invalid browser coverage")
         parent = record["worldRevision"]
     require(parent == receipt["worldRevision"], "Uncertified world revision")
     if receipt["complete"] and plan["request"].get("targetTotal"):
@@ -116,8 +124,7 @@ def execute(seed, plan, history, root, catalog, roofer, token, max_batches, *,
     root.mkdir(parents=True, exist_ok=True)
     start = len(history)
     require(start < len(plan["groups"]), "Campaign already complete")
-    end = min(len(plan["groups"]), start+max_batches) if max_batches else len(plan["groups"])
-    traversal = Traversal() if plan.get("request", {}).get("targetTotal") and end-start > 2 else None
+    traversal = Traversal() if plan.get("request", {}).get("targetTotal") else None
     latest = None
     repairs = 0
     while len(history) < len(plan["groups"]) and (not max_batches or len(history)-start < max_batches):
@@ -158,7 +165,8 @@ def execute(seed, plan, history, root, catalog, roofer, token, max_batches, *,
             if (work/"reconstruction").is_dir():
                 shutil.rmtree(work/"reconstruction")
             # The first batch populates an empty cache. Always close with a full sweep.
-            options = {"traversal": traversal} if traversal and number+1 < end else {}
+            end = min(len(plan["groups"]), start+max_batches) if max_batches else len(plan["groups"])
+            options = {"traversal": traversal} if traversal and end-start > 2 and number+1 < end else {}
             receipt = certify(seed, work, build, plan, history, token, **options)
             verify_history(plan, receipt)
             audit = progress(plan, receipt) if plan.get("request", {}).get("targetTotal") else None
