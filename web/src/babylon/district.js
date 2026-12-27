@@ -633,7 +633,7 @@ export async function district(enhanced = false, pilot = null) {
     pilot
   );
   const links = buildCables(props.cables).geometry.attributes.position;
-  const rod = cylinder(0.017, 1, 5);
+  const rod = cylinder(0.017, 1, 5, !pilot?.coveredWires);
   for (let i = 0; i < links.count; i += 2) {
     if (!integral && !inside(links.getX(i), links.getZ(i), pilot ? 199 : 58)) continue;
     const a = Vector3.FromArray(links.array, i * 3),

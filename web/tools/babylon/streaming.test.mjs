@@ -75,3 +75,35 @@ test('only higher profiles extend structural shadows from the ground to the dron
   assert.ok(overhead.width > street.width);
   assert.ok(overhead.reach > street.reach && overhead.reach < 105);
 });
+
+test('prefetch is bounded, prioritises nearby meshes and drops stale work after teleport', (t) => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  t.after(() => engine.dispose());
+  const sources = Array.from({ length: 12 }, (_, i) => ({
+    materials: new Map(),
+    g: {
+      kind: 'wall',
+      positions: Float32Array.of(120 - i, 0, 0, 121 - i, 0, 0, 120 - i, 1, 0),
+      indices: Uint16Array.of(0, 1, 2),
+      normals: new Float32Array(9),
+      uv: new Float32Array(6),
+      colors: new Float32Array(12),
+    },
+  }));
+  const shadow = { renderList: [] };
+  const view = streaming(scene, sources, { getShadowMap: () => shadow }, {}, { smoothUploads: true });
+  view.select(Vector3.Zero(), 0);
+  assert.equal(view.stats().queuedUploads, 12);
+  view.prefetch();
+  assert.ok(view.stats().residentTiles > 0 && view.stats().residentTiles <= 4);
+  assert.equal(scene.meshes[0].getBoundingInfo().boundingBox.minimum.x, 109);
+  assert.equal(scene.meshes[0].isEnabled(), false);
+  view.select(new Vector3(8, 0, 0), 0);
+  assert.equal(view.stats().activeTiles, 5);
+  assert.equal(scene.meshes[0].isEnabled(), true);
+  view.select(new Vector3(500, 0, 0), 0);
+  view.prefetch();
+  assert.equal(view.stats().queuedUploads, 0);
+  assert.equal(view.stats().residentTiles, 0);
+});

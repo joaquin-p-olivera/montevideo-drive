@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Compare normal Play at fixed simulation ticks. SwiftShader is not a timing test."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+from migration import WEB, serve
+
+
+def capture(output, variant):
+    output.mkdir(parents=True, exist_ok=True)
+    errors = []
+
+    def console(message):
+        if message.type == 'error' or any(
+            s in message.text
+            for s in ('GPUValidationError', 'Invalid CommandBuffer', 'WebGPU uncaptured error')
+        ):
+            errors.append(message.text[:500])
+
+    suffix = '&stability=0' if variant == 'base' else ''
+    with serve(WEB / 'public') as root, sync_playwright() as pw:
+        browser = pw.chromium.launch(
+            executable_path=os.getenv('CHROMIUM'),
+            args=[
+                '--enable-unsafe-webgpu',
+                '--use-angle=swiftshader',
+                '--enable-unsafe-swiftshader',
+                '--enable-features=Vulkan',
+                '--use-vulkan=swiftshader',
+            ],
+        )
+        page = browser.new_page(viewport=dict(width=640, height=360))
+        page.set_default_timeout(900000)
+        page.on('pageerror', lambda exc: errors.append(str(exc)))
+        page.on('requestfailed', lambda req: errors.append(f'{req.url} {req.failure}'))
+        page.on('console', console)
+        page.goto(root + 'play.html?test=1' + suffix, wait_until='commit')
+        page.wait_for_function('window.ready || window.failed')
+        if errors or page.evaluate('!!window.failed'):
+            raise RuntimeError(errors[:2])
+        page.locator('#start').click()
+        page.add_style_tag(content='body>*:not(#world){display:none!important}')
+        frames = []
+        ticks = (0, 60, 90, 100, 102, 104, 106, 108, 110, 112, 120, 132, 144, 160, 180, 210, 240, 300, 400, 500)
+        for tick in ticks:
+            state = page.evaluate('t => study.passage(t)', tick)
+            if tick in (0, 100, 108, 112, 144, 240, 500):
+                page.screenshot(path=output / f'{variant}-{tick}.png')
+            if errors or not state['webgpu'] or state['level'] != 2:
+                raise RuntimeError((tick, errors[:2]))
+            frames.append(dict(tick=tick, player=state['player'], indices=state['indices'],
+                               mirror=state['shopReflection'], pending=state['queuedUploads']))
+        (output / f'{variant}.json').write_text(json.dumps(frames, indent=2))
+        browser.close()
+        return frames
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('output', type=Path)
+    args = parser.parse_args()
+    control = capture(args.output, 'base')
+    play = capture(args.output, 'play')
+    if [f['player'] for f in control] != [f['player'] for f in play]:
+        raise RuntimeError('Different vehicle states')
+    for frames in (control, play):
+        print('Mean indices', sum(f['indices'] for f in frames) / len(frames),
+              'mirror frames', sum(bool(f['mirror']) for f in frames))

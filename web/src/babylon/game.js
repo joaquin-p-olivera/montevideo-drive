@@ -33,6 +33,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const test = params.has('test');
   const { settings, session } = gameSession(params);
   settings.webgl = webgl;
+  settings.stablePlay = !params.has('rivera') && params.get('stability') !== '0';
   settings.fixedExposure = test && params.get('exposure') === 'fixed';
   settings.film = filmProfile(params);
   settings.showcase = params.get('rivera') === 'showcase';
@@ -112,8 +113,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     el('menu').textContent = 'Midiendo…';
     menu.close();
   };
-  function measure(now, submitMs) {
-    const result = run.sample(now, submitMs);
+  function measure(now, submitMs, simulationMs) {
+    const result = run.sample(now, submitMs, false, simulationMs);
     if (!result) return;
     run.stop();
     run = null;
@@ -260,8 +261,9 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     if (settings.adaptive && scale.update((now - last) / 1000, session.cap)) resize();
     last = now;
     advance(dt);
+    const simulationMs = run ? performance.now() - start : 0;
     present();
-    if (run) measure(now, performance.now() - start);
+    if (run) measure(now, performance.now() - start, simulationMs);
     mark ??= now;
     frames++;
     if (now - mark >= 500) {

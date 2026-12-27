@@ -11,6 +11,8 @@ import { babylon, prepareGPU } from './engine.js';
 export async function buceo(canvas, settings) {
   const pilot = {
     session: settings.session,
+    stablePlay: settings.stablePlay,
+    coveredWires: settings.stablePlay && !settings.webgl,
     film: settings.film,
     volume: settings.volume,
     showcase: settings.showcase,

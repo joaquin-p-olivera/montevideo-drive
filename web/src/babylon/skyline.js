@@ -1,3 +1,4 @@
+import { guardHighlights } from './edge-guard.js';
 import { taxiLight } from './taxi-light.js';
 import { headlightGain } from './dipped.js';
 import { LampReflections, nearestLights } from './lamp-reflections.js';
@@ -7,6 +8,7 @@ import { Estuary } from './estuary.js';
 import { drizzle } from './drizzle.js';
 import {
   DefaultRenderingPipeline,
+  PostProcess,
   Matrix,
   RawTexture3D,
   Constants,
@@ -54,6 +56,10 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     image.colorGradingTexture = lut;
     image.colorGradingEnabled = settings.graded;
   }
+  if (pilot.stablePlay) {
+    PostProcess.RegisterShaderCodeProcessing('sharpen', { processCodeAfterIncludes: guardHighlights });
+    scene.onDisposeObservable.addOnce(() => PostProcess.RegisterShaderCodeProcessing('sharpen', null));
+  }
   const post = new DefaultRenderingPipeline('Lens', true, scene, [camera], false);
   post.bloomThreshold = study ? 0.84 : 0.93;
   post.bloomWeight = study ? 0.165 : 0.126;
@@ -61,7 +67,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   post.bloomScale = 0.5;
   post.bloomEnabled = settings.bloom;
   post.fxaaEnabled = settings.aa;
-  post.sharpen.edgeAmount = 0.117;
+  post.sharpen.edgeAmount = pilot.stablePlay ? 0.035 : 0.117;
   post.sharpenEnabled = !!settings.sharp;
   post.prepare();
   post.automaticBuild = true;

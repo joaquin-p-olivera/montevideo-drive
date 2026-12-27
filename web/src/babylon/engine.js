@@ -1,3 +1,4 @@
+import { WireCoverage } from './wire-coverage.js';
 import { installBlock } from './rivera-block.js';
 import { installStore } from './solano-store.js';
 import { installArchitecture } from './architecture.js';
@@ -104,6 +105,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   light.shadowFrustumSize = 60;
   light.shadowMinZ = 1;
   light.shadowMaxZ = 210;
+  // Snap sun movement to the actual depth-map texel grid in normal Play.
+  if (pilot?.stablePlay) pilot.shadowResolution = 2048;
   if (pilot?.film?.shadows)
     pilot.shadowResolution = Math.min(2560, scene.getEngine().getCaps().maxTextureSize);
   const cascades =
@@ -330,6 +333,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         mat.metallic = 0.32;
       }
     }
+    if (pilot?.coveredWires && g.kind === 'wire') {
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      new WireCoverage(mat);
+    }
     if (s.street) {
       if (pilot) mat.directIntensity = 0.69;
       roads.push({ mat, s });
@@ -350,7 +357,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   if (pilot?.blockSites?.length) pilot.fitted = await installBlock(scene, shadow, pilot.blockSites);
   if (integral) exposure(scene, materials, pilot);
   if (integral) await installHero(scene, pilot, shadow);
-  if (pilot?.film?.detail) {
+  if (pilot?.film?.detail || pilot?.stablePlay) {
     // High frequency normal detail and polished trim alias before FXAA.
     // Limit specular variance on the affected PBR surfaces only.
     for (const material of scene.materials) {
@@ -364,7 +371,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     const cap = scene.getEngine().getCaps().maxAnisotropy;
     for (const { mat } of roads) {
       for (const map of [mat.albedoTexture, mat.bumpTexture])
-        if (map && cap > 8) map.anisotropicFilteringLevel = Math.min(16, cap);
+        if (pilot.film?.detail && map && cap > 8) map.anisotropicFilteringLevel = Math.min(16, cap);
     }
   }
   const local = integral ? streetLight(scene, pilot) : null;
@@ -417,6 +424,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     pilot.view = pilot.visibility(scene, tiles, shadow, pilot.mirror, integral, {
       volume: pilot.volume && !settings.baseRange,
+      smoothUploads: pilot.stablePlay,
       fullCasters: settings.fullCasters,
       restoreShadows: pilot.urban?.restoreShadows,
     });
@@ -472,6 +480,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     camera.fov = fov;
   }
   function draw() {
+    pilot?.view?.prefetch?.();
     engine.beginFrame();
     scene.render();
     engine.endFrame();
@@ -503,6 +512,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     setPose,
     draw,
     calls: () => instrumentation.drawCallsCounter.current,
+    frameWork: () => ({
+      reflectedMeshes: paneStats?.()?.submitted ?? 0,
+      ...pilot?.view?.work?.(),
+    }),
     grade: (on) => grade(pipeline, on),
     resize: () => engine.resize(),
     ssr: (on) => {
