@@ -1,3 +1,4 @@
+import { TrimCoverage } from './trim-coverage.js';
 import { historySample } from './play-history.js';
 import { WireCoverage } from './wire-coverage.js';
 import { installBlock } from './rivera-block.js';
@@ -300,6 +301,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     if (integral) {
       finishFacade(mat, g.kind, texture, g.map);
+      if (pilot.stablePlay && g.kind === 'metal') new TrimCoverage(mat);
       if (pilot.stablePlay && g.kind === 'roller') {
         // The repeating slats need isotropic mip selection when foreshortened.
         for (const map of [mat.albedoTexture, mat.bumpTexture, mat.metallicTexture])

@@ -12,6 +12,23 @@ from playwright.sync_api import sync_playwright
 from migration import WEB, serve
 
 
+def rail_motion(paths):
+    """Fixed section between posts. Includes real camera motion, compare identical sweeps only."""
+    from PIL import Image, ImageChops, ImageStat
+
+    previous = None
+    changes = []
+    for path in paths:
+        with Image.open(path) as frame:
+            if frame.size != (640, 360):
+                raise ValueError('The rail region requires 640x360 captures')
+            patch = frame.crop((70, 179, 110, 185)).convert('L')
+        if previous is not None:
+            changes.append(ImageStat.Stat(ImageChops.difference(previous, patch)).mean[0])
+        previous = patch
+    return sum(changes) / len(changes)
+
+
 def capture(output, variant, bus=False):
     output.mkdir(parents=True, exist_ok=True)
     errors = []
@@ -60,6 +77,8 @@ def capture(output, variant, bus=False):
                 if errors or not state['webgpu'] or state['motionAA'] != (variant == 'play'):
                     raise RuntimeError((t, errors[:2]))
             browser.close()
+            delta = rail_motion(output / f'bus-{variant}-{t}.png' for t in range(13))
+            print(variant, 'mean absolute rail luminance change per frame', round(delta, 3))
             return [x, y, z, a]
         frames = []
         ticks = (0, 60, 90, 100, 102, 104, 106, 108, 110, 112, 120, 132, 144, 160, 180, 210, 240, 300, 400, 500)
