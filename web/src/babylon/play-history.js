@@ -18,18 +18,30 @@ export function resolveMotion(name, stage, code) {
   if (name !== 'TAA' || stage !== 'fragment') return code;
   const output = 'fragmentOutputs.color= mix(h,c,uniforms.factor);';
   const tap = 'let c=textureLoad(textureSampler,pos+vec2i(x,y),0);';
-  if (!code.includes(output) || !code.includes(tap) || !code.includes('var cmin=vec4f(1);')) return code;
+  const clip = 'h=clamp(h,cmin,cmax);';
+  if (
+    !code.includes(clip) ||
+    !code.includes(output) ||
+    !code.includes(tap) ||
+    !code.includes('var cmin=vec4f(1);')
+  )
+    return code;
   return code
-    .replace('var cmin=vec4f(1);', 'var nearbyPeak=0.0;var support=0.0;var cmin=vec4f(65504.0);')
+    .replace(
+      'var cmin=vec4f(1);',
+      'var nearbyPeak=0.0;var support=0.0;var sumRGB=vec3f(0.);var cmin=vec4f(65504.0);'
+    )
     .replace(
       tap,
       `
       let pixel = clamp(pos+vec2i(x,y),vec2i(0),vec2i(textureDimensions(textureSampler,0))-vec2i(1));
       let c=textureLoad(textureSampler,pixel,0);
+      sumRGB+=c.rgb;
       let peak=select(max(c.r,max(c.g,c.b)),0.0,x==0 && y==0);
       support=max(support,min(nearbyPeak,peak));
       nearbyPeak=max(nearbyPeak,peak);`
     )
+    .replace(clip, 'let prior=h.rgb;' + clip)
     .replace(
       output,
       `
@@ -39,15 +51,34 @@ export function resolveMotion(name, stage, code) {
       let history=h.rgb*min(1.0,limit/max(0.001,max(h.r,max(h.g,h.b))));
       let travel=length(v.xy*vec2f(textureDimensions(textureSampler,0)));
       let uv=input.vUV+v.xy;
-      let outside=any(uv<vec2f(0.0)) || any(uv>vec2f(1.0));
+      let border=0.5/vec2f(textureDimensions(textureSampler,0));
+      let outside=any(uv<border) || any(uv>vec2f(1.0)-border);
       let delta=abs(current-history);
       let changed=max(delta.r,max(delta.g,delta.b));
-      let reactive=smoothstep(0.08,0.65,changed)*smoothstep(1.0,10.0,travel);
-      // Accumulate slow edges longer, keeping the normal response during
-      // turns. A cut must use the new frame even for zero velocity.
+      // Camera speed alone cannot distinguish a new surface from a thin
+      // edge crossing a sample. Check the reprojected colour BEFORE it is
+      // clamped. Only trust history that the current neighbourhood supports.
+      let missed=abs(prior-h.rgb);
+      let rejected=smoothstep(0.008,0.09,max(missed.r,max(missed.g,missed.b)));
+      let span=cmax.rgb-cmin.rgb;
+      let edge=smoothstep(0.025,0.18,max(span.r,max(span.g,span.b)));
+      let moving=smoothstep(1.0,10.0,travel);
+      let reactive=smoothstep(0.08,0.65,changed)*moving;
       let blend=uniforms.factor*mix(0.38,1.,smoothstep(2.,6.,travel));
-      let weight=select(mix(blend,1.0,0.46*reactive),1.0,outside || uniforms.factor>=1.);
-      fragmentOutputs.color=vec4f(mix(history,current,weight),c.a);
+      // A mismatch falls back to the clamped resolve. Jumping straight
+      // to the new pixel would reintroduce sparkle at disocclusions.
+      let stable=edge*(1.-rejected)*smoothstep(0.5,4.,travel);
+      let base=mix(blend,1.0,0.46*reactive);
+      let response=mix(base,min(base,0.175+0.07*reactive),stable);
+      let weight=select(response,1.0,outside || uniforms.factor>=1.);
+      // Bilinear history resampling softens a moving edge. Restore only
+      // the contrast lost to additional accumulation, without exceeding the
+      // neighbourhood or the cap on isolated highlights. No gain on cuts.
+      let resolved=mix(history,current,weight);
+      let gain=min(0.13,0.62*max(0.,base-weight));
+      let detail=clamp(resolved-sumRGB/9.,vec3f(-0.24),vec3f(0.24));
+      let bounded=clamp(resolved+gain*detail,min(cmin.rgb,resolved),min(cmax.rgb,vec3f(limit)));
+      fragmentOutputs.color=vec4f(bounded,c.a);
 #else
       ${output}
 #endif
