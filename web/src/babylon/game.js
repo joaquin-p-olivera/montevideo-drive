@@ -34,6 +34,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const { settings, session } = gameSession(params);
   settings.webgl = webgl;
   settings.stablePlay = !params.has('rivera') && params.get('stability') !== '0';
+  settings.spatial = settings.stablePlay && params.get('spatial') !== '0';
   settings.fixedExposure = test && params.get('exposure') === 'fixed';
   settings.film = filmProfile(params);
   settings.showcase = params.get('rivera') === 'showcase';
@@ -588,6 +589,12 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
       },
       view: sim.view,
       stats: sim.stats,
+      work: () => ({ ...engine.frameWork(), calls: engine.calls() }),
+      async settle() {
+        await sim.ready();
+        present();
+        return sim.stats();
+      },
       observer: explore.state,
       portraits: sim.portraitCameras,
       async keyframe(dt) {

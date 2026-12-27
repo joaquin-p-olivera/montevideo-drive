@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { gzipSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { Mesh, NullEngine, Scene, StandardMaterial, Vector3, VertexBuffer } from '@babylonjs/core';
 import { streaming, sunlightRange } from '../../src/babylon/streaming.js';
@@ -143,4 +144,57 @@ test('driving hides a block immediately, spreads releases and cancels stale rele
   view.select(far, 0);
   for (let i = 0; i < 12; i++) view.prefetch();
   assert.equal(view.stats().residentBytes, 0);
+});
+
+test('dense metal retains one resident mesh with two independently bounded draws', (t) => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  t.after(() => engine.dispose());
+  const shadow = { renderList: [] };
+  const source = {
+    materials: new Map(),
+    g: {
+      kind: 'metal',
+      positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0, 80, 0, 0, 79, 0, 0, 80, 1, 0),
+      indices: Uint16Array.from({ length: 9000 }, (_, i) => (i + 3) % 6),
+      normals: new Float32Array(18),
+      uv: new Float32Array(12),
+      colors: new Float32Array(24),
+    },
+  };
+  const view = streaming(scene, [source], { getShadowMap: () => shadow }, {}, { spatial: true });
+  for (let i = 0; i < 2; i++) {
+    view.select(Vector3.Zero(), 0);
+    assert.equal(view.stats().residentTriangles, 3000);
+    assert.equal(shadow.renderList.length, 1);
+    const [left, right] = scene.meshes[0].subMeshes;
+    assert.equal(left.getBoundingInfo().boundingBox.maximum.x, 1);
+    assert.equal(right.getBoundingInfo().boundingBox.minimum.x, 79);
+    view.select(new Vector3(500, 0, 0), 0);
+    assert.equal(view.stats().residentTiles, 0);
+  }
+});
+
+test('separate sector replies share a refresh and are visible by the ready barrier', async (t) => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  t.after(() => engine.dispose());
+  const data = gzipSync(new Uint8Array(84));
+  t.mock.method(globalThis, 'fetch', async () => new Response(data));
+  const shadow = { renderList: [] };
+  const options = { smoothUploads: true, spatial: true };
+  const view = streaming(scene, [], { getShadowMap: () => shadow }, {}, options);
+  const index = Array.from({ length: 8 }, (_, i) => ({
+    file: i + '.gz',
+    bounds: [0, 0, 1, 1],
+    roof: 3,
+    mark: 0,
+  }));
+  view.connect(index, (g) => ({ g, materials: new Map() }));
+  view.select(new Vector3(116, 0, 188), 0);
+  await view.ready();
+  assert.equal(view.stats().refreshes, 2);
+  assert.equal(view.stats().activeTiles, 8);
+  view.prefetch();
+  assert.equal(view.stats().refreshes, 2);
 });

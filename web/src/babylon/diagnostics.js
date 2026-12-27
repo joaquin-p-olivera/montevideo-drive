@@ -43,6 +43,12 @@ export function recording(engine, cap, duration = 10000) {
   // RAF gaps follow the previous submission. Keep its workload rather
   // than attributing the wait to a frame that has not run yet.
   const slowFrames = [];
+  const indices = [],
+    streaming = [],
+    uploads = [];
+  let candidates = 0,
+    rejected = 0,
+    occluded = 0;
   let previousWork, previousFrame;
   const gpu = engine.gpu(true);
   let reads = gpu?.count,
@@ -64,7 +70,26 @@ export function recording(engine, cap, duration = 10000) {
           slowFrames.length = Math.min(10, slowFrames.length);
         }
         const work = engine.frameWork();
+        if (work.instances) {
+          candidates += work.instances.candidates;
+          rejected += work.instances.rejected;
+          occluded += work.instances.occluded;
+        }
+        if (Number.isFinite(work.activeIndices)) indices.push(work.activeIndices);
+        if (previousWork && Number.isFinite(work.streamMs)) {
+          streaming.push(work.streamMs - previousWork.streamMs);
+          uploads.push(work.uploadMs - previousWork.uploadMs);
+        }
         previousFrame = {
+          ...(work.instances ? { instances: work.instances } : {}),
+          ...(Number.isFinite(work.activeIndices) ? { activeIndices: work.activeIndices } : {}),
+          ...(streaming.length
+            ? {
+                streamMs: streaming.at(-1),
+                uploadMs: uploads.at(-1),
+                refreshes: work.refreshes - previousWork.refreshes,
+              }
+            : {}),
           offsetMs: now - first,
           simulationMs,
           submitMs: simulationMs === undefined ? undefined : submitMs - simulationMs,
@@ -87,6 +112,9 @@ export function recording(engine, cap, duration = 10000) {
       if (!finish && elapsedMs < duration) return null;
       return {
         ...(previousFrame ? { slowFrames } : {}),
+        ...(indices.length ? { activeIndices: distribution(indices) } : {}),
+        ...(streaming.length ? { streamMs: distribution(streaming), uploadMs: distribution(uploads) } : {}),
+        ...(candidates ? { instances: { candidates, rejected, occluded } } : {}),
         elapsedMs,
         fps: (1000 * intervals.length) / elapsedMs,
         overBudget: cap ? intervals.filter((ms) => ms > 1000 / cap + 1).length : null,
