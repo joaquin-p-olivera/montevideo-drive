@@ -1,0 +1,21 @@
+name: Dispatch the approved 500-sector campaign once
+on:
+  push:
+    branches: ['feature/de-500-campaign']
+    paths: ['.github/workflows/de-run-planned-500.yml']
+permissions:
+  actions: write
+jobs:
+  launch:
+    if: github.event.before == 'd25a36676e03997c50cb068ec2fa221b8705e198' && github.run_attempt == '1' && github.repository == 'joaquin-p-olivera/montevideo-drive'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Start the reviewed territorial workflow on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run regional-territorial-campaign.yml --repo joaquin-p-olivera/montevideo-drive --ref main \
+            -f operation=campaign -f campaign_source=next -f area=planned-500 \
+            -f checkpoint_run=51984152826 -f certificate=8209e9b1cd59e4fe696767b2ae6fc5dd469a49a3f3eefc826fbbcd14a282748b \
+            -f count=89 -f batch_size=12 -f max_batches=0 -f photo_limit=12 -f quality_owners=12
