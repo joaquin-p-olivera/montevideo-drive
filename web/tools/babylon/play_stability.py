@@ -29,7 +29,7 @@ def rail_motion(paths):
     return sum(changes) / len(changes)
 
 
-def capture(output, variant, bus=False):
+def capture(output, variant, bus=False, hd=False):
     output.mkdir(parents=True, exist_ok=True)
     errors = []
 
@@ -54,7 +54,8 @@ def capture(output, variant, bus=False):
                 '--use-vulkan=swiftshader',
             ],
         )
-        page = browser.new_page(viewport=dict(width=640, height=360))
+        width, height = (1280, 720) if hd else (640, 360)
+        page = browser.new_page(viewport=dict(width=width, height=height))
         page.set_default_timeout(900000)
         page.on('pageerror', lambda exc: errors.append(str(exc)))
         page.on('requestfailed', lambda req: errors.append(f'{req.url} {req.failure}'))
@@ -68,15 +69,19 @@ def capture(output, variant, bus=False):
         if bus:
             x, y, z, a = page.evaluate('study.busPose()')
             c, s = math.cos(a), math.sin(a)
-            for t in range(13):
+            for t in range(9 if hd else 13):
                 offset = 1.55 - .045 * t
                 cam = [x + 11.4*c + offset*s, y + 11.4*s - offset*c, z + 1.6,
                        x + 5*c, y + 5*s, z + 1.72]
                 state = page.evaluate('c => study.view(c)', cam)
+                if (state['width'], state['height']) != (width, height):
+                    raise RuntimeError('Unexpected internal resolution')
                 page.screenshot(path=output / f'bus-{variant}-{t}.png')
                 if errors or not state['webgpu'] or state['motionAA'] != (variant == 'play'):
                     raise RuntimeError((t, errors[:2]))
             browser.close()
+            if hd:
+                return [x, y, z, a]
             delta = rail_motion(output / f'bus-{variant}-{t}.png' for t in range(13))
             print(variant, 'mean absolute rail luminance change per frame', round(delta, 3))
             return [x, y, z, a]
@@ -99,7 +104,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('output', type=Path)
     parser.add_argument('--bus', action='store_true', help='Compare Play vs experimental TAA')
+    parser.add_argument('--bus-hd', action='store_true', help='Native 720p bus sweep, no temporal AA')
     args = parser.parse_args()
+    if args.bus_hd:
+        capture(args.output, 'base', bus=True, hd=True)
+        raise SystemExit(0)
     if args.bus:
         if capture(args.output, 'base', True) != capture(args.output, 'play', True):
             raise RuntimeError('Different bus positions')

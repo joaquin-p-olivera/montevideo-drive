@@ -1,4 +1,4 @@
-import { guardHighlights } from './edge-guard.js';
+import { guardHighlights, traceEdges } from './edge-guard.js';
 import { taxiLight } from './taxi-light.js';
 import { headlightGain } from './dipped.js';
 import { LampReflections, nearestLights } from './lamp-reflections.js';
@@ -57,6 +57,8 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     image.colorGradingEnabled = settings.graded;
   }
   if (pilot.stablePlay) {
+    PostProcess.RegisterShaderCodeProcessing('fxaa', { processCodeAfterIncludes: traceEdges });
+    scene.onDisposeObservable.addOnce(() => PostProcess.RegisterShaderCodeProcessing('fxaa', null));
     PostProcess.RegisterShaderCodeProcessing('sharpen', { processCodeAfterIncludes: guardHighlights });
     scene.onDisposeObservable.addOnce(() => PostProcess.RegisterShaderCodeProcessing('sharpen', null));
   }
