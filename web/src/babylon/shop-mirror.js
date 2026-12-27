@@ -13,12 +13,15 @@ export function panes(openings) {
     return { center, width, height, plane: Plane.FromPositionAndNormal(center, new Vector3(-nx, 0, -nz)) };
   });
 }
-export function dominant(panels, eye, forward, current) {
+export function dominant(panels, eye, forward, current, closeOnly = false) {
   let best = null,
     score = 0;
   for (const panel of panels) {
     const { center, width, plane } = panel;
-    if (Vector3.DistanceSquared(eye, center) > 28 * 28) continue;
+    // Keep the local probe for small or oblique windows. Hysteresis
+    // prevents repeatedly adding/removing a full scene pass on the boundary.
+    const limit = closeOnly ? (panel === current ? 13 : 10) : 28;
+    if (Vector3.DistanceSquared(eye, center) > limit * limit) continue;
     const facing = -plane.signedDistanceTo(eye);
     if (facing < 0.15) continue;
     const delta = center.subtract(eye);
@@ -26,6 +29,7 @@ export function dominant(panels, eye, forward, current) {
 
     const view = Vector3.Dot(delta, forward) / d;
     if (view < 0.7) continue;
+    if (closeOnly && (view < (panel === current ? 0.83 : 0.9) || facing < 0.28 * d)) continue;
     const area = ((Math.min(5, width) * facing * view ** 5) / (d * d * d)) * (current === panel ? 1.25 : 1);
     if (area > score) {
       best = panel;
@@ -118,7 +122,9 @@ export function shopMirror(scene, pilot, mat, enabled) {
     previous = null;
   scene.onBeforeRenderObservable.add(() => {
     const eye = scene.activeCamera;
-    const next = enabled() ? dominant(panels, eye.position, eye.getForwardRay().direction, active) : null;
+    const next = enabled()
+      ? dominant(panels, eye.position, eye.getForwardRay().direction, active, pilot.stablePlay)
+      : null;
     if (!next && active) {
       const index = scene.customRenderTargets.indexOf(target);
       if (index >= 0) scene.customRenderTargets.splice(index, 1);

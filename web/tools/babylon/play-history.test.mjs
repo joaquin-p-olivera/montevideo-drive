@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { wireRibbon, wireScale } from '../../src/babylon/wire-coverage.js';
+import { taaPixelShaderWGSL } from '@babylonjs/core/ShadersWGSL/taa.fragment.js';
+import { historySample, resolveMotion } from '../../src/babylon/play-history.js';
+
+const first = historySample(null, [0, 0, 0], [0, 0, 1], 1);
+test('temporal history favors stationary views and retains nearby samples on motion', () => {
+  const still = historySample(first, [0, 0, 0], [0, 0, 2], 1);
+  const move = historySample(first, [0.05, 0, 0], [0.05, 0, 1], 1);
+  assert.equal(first.cut, true);
+  assert.equal(still.cut, false);
+  assert.ok(still.factor > 0 && still.factor < move.factor && move.factor < 1);
+});
+test('teleports, abrupt turns and lens changes discard history', () => {
+  for (const sample of [
+    historySample(first, [4, 0, 0], [4, 0, 1], 1),
+    historySample(first, [0, 0, 0], [1, 0, 0], 1),
+    historySample(first, [0, 0, 0], [0, 0, 1], 0.7),
+  ]) {
+    assert.equal(sample.cut, true);
+    assert.equal(sample.factor, 1);
+  }
+});
+test('WebGPU resolve reuses the existing samples and rejects offscreen history', () => {
+  const { shader } = taaPixelShaderWGSL;
+  const apply = (code) => resolveMotion('TAA', 'fragment', code);
+  const next = apply(shader);
+  assert.match(next, /nearbyPeak/);
+  assert.match(next, /1.0,outside \|\| uniforms.factor>=1./);
+  assert.match(next, /smoothstep\(2\.,6\.,travel\)/);
+  assert.match(next, /smoothstep\(1.0,10.0,travel\)/);
+  const reads = (code) => code.match(/texture(?:Load|Sample)\(/g);
+  assert.deepEqual(reads(next), reads(shader));
+  assert.equal(resolveMotion('fxaa', 'fragment', shader), shader);
+  assert.equal(apply('other shader'), 'other shader');
+});
+
+test('cable ribbon covers both sides at both ends with two triangles', () => {
+  const { attributes: a, index } = wireRibbon();
+  assert.equal(index.array.length, 6);
+  for (const i of [0, 1, 2, 3]) {
+    assert.equal(a.position.getY(i), i < 2 ? -0.5 : 0.5);
+    assert.equal(a.normal.getY(i), 1);
+    assert.equal(a.color.getX(i), i % 2);
+  }
+  assert.equal(wireScale(1080, 1), wireScale(540, 1) / 2);
+});
+
+test('WebGPU jitter is bounded on the Play camera without modifying shared offsets or other views', async () => {
+  const { limitJitter } = await import('../../src/babylon/play-history.js');
+  const { Scene } = await import('@babylonjs/core/scene.js');
+  assert.equal(typeof Scene.prototype._getTaaJitter, 'function');
+  const shared = Object.freeze({ x: 0.001, y: -0.002 });
+  const camera = {};
+  let restore;
+  const read = function () {
+    assert.equal(this, scene);
+    return shared;
+  };
+  const scene = {
+    _getTaaJitter: read,
+    onDisposeObservable: {
+      addOnce(fn) {
+        restore = fn;
+      },
+    },
+  };
+  limitJitter(scene, camera);
+  const sample = scene._getTaaJitter(camera);
+  assert.deepEqual(sample, { x: shared.x * 0.42, y: shared.y * 0.42 });
+  assert.equal(scene._getTaaJitter({}), shared);
+  assert.equal(scene._getTaaJitter(camera), sample);
+  restore();
+  assert.equal(scene._getTaaJitter, read);
+  assert.doesNotThrow(() => limitJitter({}, camera));
+});

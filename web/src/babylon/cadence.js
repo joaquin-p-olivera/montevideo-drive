@@ -63,3 +63,10 @@ export function adaptiveScale() {
     },
   };
 }
+
+// RAF timestamps alternate e.g. 33.3 / 33.4 ms on 60 Hz displays.
+// Allow sub-millisecond rounding without running the whole crowd twice.
+// Integrate the actual elapsed time even when a delayed frame is split.
+export function trafficSteps(seconds) {
+  return Math.max(1, Math.ceil((seconds - 0.00075) * 30));
+}

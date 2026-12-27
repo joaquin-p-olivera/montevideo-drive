@@ -1,3 +1,4 @@
+import { trafficSteps } from './cadence.js';
 import { startWalking } from '../sidewalk-behavior.mjs';
 import { loadTorino } from './torino.js';
 import { busDoors } from '../bus-doors.js';
@@ -189,7 +190,7 @@ function population(props, models, signals, ground, arrays, integral, shape, urb
       if (parked) vehicles.push(...parked.bodies);
     }
     // Limit advancement per traffic snapshot even on a slow software GPU.
-    const steps = Math.max(1, Math.ceil(dt * 30));
+    const steps = trafficSteps(dt);
     for (let i = 0; i < steps; i++) {
       time += dt / steps;
       traffic.update(dt / steps, time, camera.position);
@@ -399,8 +400,8 @@ function batch(scene, name, data, source, colors, radius, integral, parked, clos
     mesh.thinInstanceCount = Math.max(1, count);
     if (count) {
       mesh.thinInstanceBufferUpdated('matrix');
-      if (tint) mesh.thinInstanceBufferUpdated('color');
-      if (labels) mesh.thinInstanceBufferUpdated('fleetSerial');
+      if (tint) mesh.thinInstancePartialBufferUpdate('color', count, 0);
+      if (labels) mesh.thinInstancePartialBufferUpdate('fleetSerial', count, 0);
     }
     return moving;
   };

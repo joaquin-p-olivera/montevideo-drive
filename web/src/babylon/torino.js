@@ -1,3 +1,4 @@
+import { frontTrim, filteredIntake } from './torino-trim.js';
 import { extractSteering } from './torino-wheel.mjs';
 import { Quaternion, Vector3, Mesh, PBRMaterial, TransformNode, VertexData } from '@babylonjs/core';
 import { assetBytes, assetStreams } from './asset-streams.js';
@@ -156,18 +157,32 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
       1.251 * side,
     ]);
   }
+  const solid = frontTrim(canvas.getContext('2d'), panel);
   VertexData.ComputeNormals(panel.positions, panel.indices, panel.normals, { useRightHandedSystem: true });
   panel.applyToMesh(sign);
+  // The optional strip is last in the same index buffer as the decals.
+  // Measure from the active camera, including the drone and review poses.
+  const intake = new Vector3(5.89, 1.12, 0);
+  const world = new Vector3();
+  const count = panel.indices.length;
+  let filtered = true;
+  sign.onBeforeRenderObservable.add(() => {
+    Vector3.TransformCoordinatesToRef(intake, sign.getWorldMatrix(), world);
+    const d2 = Vector3.DistanceSquared(world, scene.activeCamera.globalPosition);
+    filtered = filteredIntake(filtered, d2);
+    sign.subMeshes[0].indexCount = filtered ? count : solid;
+  });
   const board = (sign.material = new PBRMaterial('027 LED', scene));
   board.albedoTexture = texture(canvas);
   board.backFaceCulling = false;
   board.albedoTexture.hasAlpha = true;
   board.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
-  canvas.getContext('2d').clearRect(0, 192, 2048, 832);
+  // Copy only the LED field. Keep the physical trim and decals intact
+  // in the colour atlas when a route change uploads it again.
   const mask = document.createElement('canvas');
   mask.width = 1024;
   mask.height = 512;
-  mask.getContext('2d').drawImage(canvas, 0, 0, 1024, 512);
+  mask.getContext('2d').drawImage(canvas, 0, 0, 1024, 192, 0, 0, 512, 96);
   board.emissiveTexture = texture(mask);
   board.emissiveColor.set(1.25, 1, 0.8);
   board.metallic = 0;

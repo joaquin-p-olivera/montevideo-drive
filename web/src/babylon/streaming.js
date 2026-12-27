@@ -107,7 +107,7 @@ export function streaming(
   sources,
   shadow,
   mirror,
-  { volume = false, fullCasters = false, restoreShadows } = {}
+  { volume = false, fullCasters = false, restoreShadows, smoothUploads = false, clipSun = false } = {}
 ) {
   const detailRadius = (level) => reach[level] + (volume && level > 0 ? 16 : 0);
   const tiles = sources.map(describe);
@@ -115,7 +115,7 @@ export function streaming(
     (m) => !skipReflection.has(m.name) && !m.name.startsWith('npc-lamp') && !m.name.startsWith('hub')
   );
   const shadowMap = shadow.getShadowMap();
-  const culling = fullCasters ? null : cascadeCulling(shadow);
+  const culling = fullCasters ? null : cascadeCulling(shadow, clipSun);
   const outerRadius = shadow.numCascades > 1 ? shadow.shadowMaxZ + 12 : 0;
   const casterRadius = shadow.getLight?.().shadowFrustumSize > 63 ? 70 : 52;
   const dynamicCasters = shadowMap.renderList.slice();
@@ -174,7 +174,41 @@ export function streaming(
     remote?.select(center, detailRadius(level));
     render(center, level);
   }
+  const pending = [],
+    retiring = [];
+  function mount(tile) {
+    const { g, bytes } = tile;
+    tile.mesh = upload(scene, tile);
+    culling?.track(tile.mesh);
+    uploadedTiles++;
+    residentTiles++;
+    residentBytes += bytes;
+    if (g.indices.BYTES_PER_ELEMENT === 2) compactIndexBytesSaved += g.indices.byteLength;
+    residentTriangles += g.indices.length / 3;
+  }
+  // Only speculative uploads are spread across frames. Visible geometry
+  // always mounts immediately, even on a teleport or a late sector arrival.
+  function prefetch() {
+    // Disable immediately, then free a few buffers per frame rather than
+    // disposing a whole block on the same simulation step. Give both
+    // queues a chance even if a single mesh exceeds the time budget.
+    const start = performance.now();
+    for (let i = 0; i < 4 && retiring.length; i++) {
+      release(retiring.pop());
+      if (performance.now() - start >= 0.6) break;
+    }
+    for (let i = 0; i < 4 && pending.length; i++) {
+      const tile = pending.pop();
+      mount(tile);
+      tile.mesh.setEnabled(false);
+      tile.enabled = false;
+      if (performance.now() - start >= 1) break;
+    }
+  }
   function render(center, level) {
+    // Rebuild against current bounds, dropping detached or stale sectors.
+    pending.length = retiring.length = 0;
+    let retained = 0;
     const { x, z } = center;
     const mirrorRange = reflectionReach[level];
     const reflect = dynamicReflection.slice(),
@@ -183,21 +217,32 @@ export function streaming(
     for (const tile of tiles) {
       const d2 =
         Math.max(0, tile.left - x, x - tile.right) ** 2 + Math.max(0, tile.top - z, z - tile.bottom) ** 2;
-      const { g, bytes, backdrop } = tile;
+      const { g, backdrop } = tile;
       const range = backdrop ? 685 : g.kind === 'sea' || g.kind === 'sand' ? 285 : detailRadius(level);
       // A short prefetch ring ahead of reveal, plus hysteresis so backing
       // up or turning near a threshold doesn't churn the same GPU buffers.
       if (!tile.mesh) {
         if (d2 > (range + 22) ** 2) continue;
-        tile.mesh = upload(scene, tile);
-        culling?.track(tile.mesh);
-        uploadedTiles++;
-        residentTiles++;
-        residentBytes += bytes;
-        if (g.indices.BYTES_PER_ELEMENT === 2) compactIndexBytesSaved += g.indices.byteLength;
-        residentTriangles += g.indices.length / 3;
+        if (smoothUploads && d2 > range ** 2) {
+          tile.margin = Math.sqrt(d2) - range;
+          pending.push(tile);
+          continue;
+        }
+        mount(tile);
       } else if (d2 > (range + 48) ** 2) {
-        release(tile);
+        // Re-selecting rebuilds this queue so turning back can reuse the
+        // mesh. Bound both the backlog and its memory, including teleports.
+        if (
+          smoothUploads &&
+          d2 < (range + 85) ** 2 &&
+          retiring.length < 64 &&
+          retained + tile.bytes <= 8 * 1024 * 1024
+        ) {
+          if (tile.enabled) tile.mesh.setEnabled(false);
+          tile.enabled = false;
+          retiring.push(tile);
+          retained += tile.bytes;
+        } else release(tile);
         continue;
       }
       // Stop drawing each shell as its detailed facade cell arrives.
@@ -221,6 +266,7 @@ export function streaming(
         casters.push(tile.mesh);
       if (d2 < mirrorRange ** 2 && !skipReflection.has(g.kind)) reflect.push(tile.mesh);
     }
+    if (pending.length) pending.sort((a, b) => b.margin - a.margin);
     shadowMap.renderList = casters;
     // Streaming snapshots the original casters before pedestrian imports finish.
     restoreShadows?.();
@@ -228,6 +274,8 @@ export function streaming(
   }
   return {
     select,
+    prefetch: smoothUploads ? prefetch : undefined,
+    work: () => ({ uploadedTiles, evictedTiles, queuedUploads: pending.length }),
     connect,
     ready: () => remote?.ready(),
     stats: () => ({
@@ -238,6 +286,8 @@ export function streaming(
       backdropTiles,
       residentTiles,
       uploadedTiles,
+      queuedUploads: pending.length,
+      queuedReleases: retiring.length,
       evictedTiles,
       residentBytes,
       residentTriangles,

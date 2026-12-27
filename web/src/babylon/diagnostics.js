@@ -40,6 +40,10 @@ export function pacing(intervals, cap) {
 }
 
 export function recording(engine, cap, duration = 10000) {
+  // RAF gaps follow the previous submission. Keep its workload rather
+  // than attributing the wait to a frame that has not run yet.
+  const slowFrames = [];
+  let previousWork, previousFrame;
   const gpu = engine.gpu(true);
   let reads = gpu?.count,
     first,
@@ -50,9 +54,28 @@ export function recording(engine, cap, duration = 10000) {
     calls = [];
   return {
     stop: () => engine.gpu(false),
-    sample(now, submitMs, finish = false) {
+    sample(now, submitMs, finish = false, simulationMs) {
       if (first === undefined) first = now;
       if (last !== undefined) intervals.push(now - last);
+      if (engine.frameWork) {
+        if (previousFrame && now - last > 50) {
+          slowFrames.push({ ...previousFrame, intervalMs: now - last });
+          slowFrames.sort((a, b) => b.intervalMs - a.intervalMs);
+          slowFrames.length = Math.min(10, slowFrames.length);
+        }
+        const work = engine.frameWork();
+        previousFrame = {
+          offsetMs: now - first,
+          simulationMs,
+          submitMs: simulationMs === undefined ? undefined : submitMs - simulationMs,
+          calls: engine.calls(),
+          reflectedMeshes: work.reflectedMeshes,
+          queuedUploads: work.queuedUploads,
+          uploads: previousWork ? work.uploadedTiles - previousWork.uploadedTiles : null,
+          evictions: previousWork ? work.evictedTiles - previousWork.evictedTiles : null,
+        };
+        previousWork = work;
+      }
       last = now;
       cpu.push(submitMs);
       calls.push(engine.calls());
@@ -63,6 +86,7 @@ export function recording(engine, cap, duration = 10000) {
       const elapsedMs = now - first;
       if (!finish && elapsedMs < duration) return null;
       return {
+        ...(previousFrame ? { slowFrames } : {}),
         elapsedMs,
         fps: (1000 * intervals.length) / elapsedMs,
         overBudget: cap ? intervals.filter((ms) => ms > 1000 / cap + 1).length : null,
@@ -84,6 +108,7 @@ export function snapshot(sim, settings) {
   const { session, ...graphics } = settings;
   return {
     graphics,
+    motionAA: !!state.motionAA,
     ...(settings.volume
       ? {
           ...(settings.showcase

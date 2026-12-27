@@ -9,7 +9,7 @@ import { adaptiveScale, cadence } from './cadence.js';
 import { driveSize } from './preferences.js';
 import { profiles } from './profiles.js';
 import { vehicles } from './vehicles.js';
-import { gameSession, weatherFlags } from './session.js';
+import { gameSession, temporalPlay, weatherFlags } from './session.js';
 import { drivingAudio } from '../driving-audio.mjs';
 
 const el = (id) => document.getElementById(id);
@@ -33,6 +33,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const test = params.has('test');
   const { settings, session } = gameSession(params);
   settings.webgl = webgl;
+  settings.stablePlay = !params.has('rivera') && params.get('stability') !== '0';
   settings.fixedExposure = test && params.get('exposure') === 'fixed';
   settings.film = filmProfile(params);
   settings.showcase = params.get('rivera') === 'showcase';
@@ -44,7 +45,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const room = params.get('interior');
   if (settings.integratedBlock && settings.storefront === 'coffee')
     settings.interior = rooms.includes(room) ? room : 'cafe';
-  settings.temporal = settings.showcase && params.get('temporal') === '1';
+  settings.temporal = temporalPlay(params, settings);
   settings.compactScans = params.get('scans') === '2k';
   settings.volume = settings.showcase || params.get('rivera') === 'volume';
   if (settings.volume) settings.singleBounce = params.get('indirect') === 'single';
@@ -112,8 +113,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     el('menu').textContent = 'Midiendo…';
     menu.close();
   };
-  function measure(now, submitMs) {
-    const result = run.sample(now, submitMs);
+  function measure(now, submitMs, simulationMs) {
+    const result = run.sample(now, submitMs, false, simulationMs);
     if (!result) return;
     run.stop();
     run = null;
@@ -260,8 +261,9 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     if (settings.adaptive && scale.update((now - last) / 1000, session.cap)) resize();
     last = now;
     advance(dt);
+    const simulationMs = run ? performance.now() - start : 0;
     present();
-    if (run) measure(now, performance.now() - start);
+    if (run) measure(now, performance.now() - start, simulationMs);
     mark ??= now;
     frames++;
     if (now - mark >= 500) {
@@ -366,10 +368,26 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     engine.style(settings);
     updateTime(settings.hour);
   });
+  if (!webgl && settings.stablePlay) {
+    const toggleAA = document.createElement('button');
+    toggleAA.textContent = 'TAA · reinicia la vista';
+    toggleAA.ariaPressed = String(engine.motionAA);
+    toggleAA.onclick = () => {
+      checkpoint();
+      const url = new URL(location.href);
+      url.searchParams.set('temporal', engine.motionAA ? '0' : '1');
+      location.replace(url);
+    };
+    el('effects').append(toggleAA);
+  }
   for (const [key, name] of Object.entries(effects)) {
     const button = document.createElement('button');
     button.textContent = name;
-    button.ariaPressed = String(settings[key]);
+    if (key === 'msaa' && engine.motionAA) {
+      button.disabled = true;
+      button.textContent = 'MSAA 4× · requiere desactivar TAA';
+      button.ariaPressed = 'false';
+    } else button.ariaPressed = String(settings[key]);
     button.onclick = () => {
       settings[key] = !settings[key];
       button.ariaPressed = String(settings[key]);
@@ -514,6 +532,12 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         if (!paused()) advance(dt);
       },
       roster: sim.roster,
+      busPose() {
+        const b = sim.traffic.buses?.find((bus) => bus.model === 'diesel');
+        if (!b) return null;
+        const { x, y, heading } = b.body;
+        return [x, y, b.mesh.position.y, heading];
+      },
       reactions: () =>
         reactionFrame(sim.traffic).map(({ id, x, y, z, yaw, reason, actor, turn, startle }) => ({
           id,

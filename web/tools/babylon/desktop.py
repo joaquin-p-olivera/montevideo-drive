@@ -65,7 +65,7 @@ def play(browser, root, out):
     page.wait_for_function('window.ready || window.failed')
     assert page.evaluate('window.ready===true'), errors
     stats = page.evaluate('study.stats()')
-    assert stats['webgpu'] and stats['compactIndexBytesSaved'] > 0, stats
+    assert stats['webgpu'] and stats['motionAA'] and stats['compactIndexBytesSaved'] > 0, stats
     print('Ready', stats['residentBytes'], stats['compactIndexBytesSaved'], flush=True)
     page.screenshot(path=out/'welcome.jpg')
     page.locator('#start').click()

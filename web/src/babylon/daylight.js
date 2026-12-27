@@ -2,7 +2,7 @@ import { Color3, ColorCurves, HemisphericLight, SSAO2RenderingPipeline, Vector3 
 
 // Restrict the high resolution shadow area to the shop and the car. Reuse
 // the same depth texture during the orbit, all casters and the sun are fixed.
-export function daylight(scene, camera, light, shadow, integral = false) {
+export function daylight(scene, camera, light, shadow, integral = false, play = false) {
   light.shadowFrustumSize = 36;
   light.intensity = 4.35;
   light.diffuse.set(1, 0.955, 0.91);
@@ -17,7 +17,7 @@ export function daylight(scene, camera, light, shadow, integral = false) {
   const ao = new SSAO2RenderingPipeline(
     'Contact',
     scene,
-    { ssaoRatio: integral ? 0.8 : 0.65, blurRatio: 1 },
+    { ssaoRatio: play ? 0.625 : integral ? 0.8 : 0.65, blurRatio: 1 },
     [camera]
   );
   ao.radius = 0.67;
@@ -29,7 +29,8 @@ export function daylight(scene, camera, light, shadow, integral = false) {
     // Keep the contact kernel local to sills, tyres and slab edges.
     ao.radius = 0.56;
     ao.base = 0.025;
-    ao.bilateralSamples = 10;
+    // Only reduce the occlusion field, never the scene or final composite.
+    ao.bilateralSamples = play ? 8 : 10;
   }
   ao.maxZ = integral ? 55 : 42;
   ao.minZAspect = 0.09;

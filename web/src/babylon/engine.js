@@ -1,3 +1,7 @@
+import { TrimCoverage } from './trim-coverage.js';
+import { historySample, resolveMotion, limitJitter } from './play-history.js';
+import { PaintCoverage, preparePaint } from './paint-coverage.js';
+import { WireCoverage } from './wire-coverage.js';
 import { installBlock } from './rivera-block.js';
 import { installStore } from './solano-store.js';
 import { installArchitecture } from './architecture.js';
@@ -23,6 +27,7 @@ import { atmosphere } from './skyline.js';
 import { frontFinish } from './fronts.js';
 import { carFinish } from './sedan.js';
 import {
+  PostProcess,
   SceneInstrumentation,
   TAARenderingPipeline,
   WebGPUEngine,
@@ -82,6 +87,13 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   const scene = new Scene(engine);
   const instrumentation = new SceneInstrumentation(scene);
   scene.useRightHandedSystem = true;
+  // Play consumes DOM pointer deltas. Map destinations use map coordinates,
+  // so dragging the camera never needs a ray query through the district.
+  if (pilot?.stablePlay) {
+    scene.skipPointerMovePicking = true;
+    scene.skipPointerDownPicking = true;
+    scene.skipPointerUpPicking = true;
+  }
   const camera = new FreeCamera('eye', new Vector3(0, 2, 8), scene);
   camera.minZ = 0.14;
   camera.maxZ = integral ? 950 : 380;
@@ -104,6 +116,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   light.shadowFrustumSize = 60;
   light.shadowMinZ = 1;
   light.shadowMaxZ = 210;
+  // Snap sun movement to the actual depth-map texel grid in normal Play.
+  if (pilot?.stablePlay) pilot.shadowResolution = 2048;
   if (pilot?.film?.shadows)
     pilot.shadowResolution = Math.min(2560, scene.getEngine().getCaps().maxTextureSize);
   const cascades =
@@ -173,6 +187,12 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         return null;
       });
     }
+    pilot.trackStatic = !!(
+      settings.temporal &&
+      pilot.stablePlay &&
+      engine.isWebGPU &&
+      engine.getCaps().texelFetch
+    );
     pilot.rig = pilot.createRig(scene, pilot, texture);
     if (pilot.volume)
       pilot.wardrobe = await loadPeople(scene, settings.loadCivilian).catch((error) => {
@@ -296,6 +316,20 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     if (integral) {
       finishFacade(mat, g.kind, texture, g.map);
+      if (pilot.stablePlay && g.kind === 'metal') new TrimCoverage(mat);
+      if (pilot.stablePlay && g.kind === 'gate-bars') {
+        // Keep fractional bar coverage in minified mip levels. A binary 50%
+        // cutoff erased the bars entirely when the four-pixel stripes shrank.
+        mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+        mat.useAlphaFromAlbedoTexture = true;
+        mat.albedoTexture.anisotropicFilteringLevel = 1;
+      }
+      if (pilot.stablePlay && g.kind === 'roller') {
+        // The repeating slats need isotropic mip selection when foreshortened.
+        for (const map of [mat.albedoTexture, mat.bumpTexture, mat.metallicTexture])
+          map.anisotropicFilteringLevel = 1;
+        mat.bumpTexture.level = 0.42;
+      }
       if (pilot.showcase && pilot.film?.materials) cornerFinish(mat, texture);
       if (pilot.volume && g.kind === 'residential-pane')
         mat.emissiveTexture = texture(residenceSheet(true, true));
@@ -330,6 +364,14 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         mat.metallic = 0.32;
       }
     }
+    if (pilot?.stablePlay && engine.isWebGPU && pilot.city.tiles && g.kind === 'mark') {
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      new PaintCoverage(mat);
+    }
+    if (pilot?.coveredWires && g.kind === 'wire') {
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      new WireCoverage(mat);
+    }
     if (s.street) {
       if (pilot) mat.directIntensity = 0.69;
       roads.push({ mat, s });
@@ -350,7 +392,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   if (pilot?.blockSites?.length) pilot.fitted = await installBlock(scene, shadow, pilot.blockSites);
   if (integral) exposure(scene, materials, pilot);
   if (integral) await installHero(scene, pilot, shadow);
-  if (pilot?.film?.detail) {
+  if (pilot?.film?.detail || pilot?.stablePlay) {
     // High frequency normal detail and polished trim alias before FXAA.
     // Limit specular variance on the affected PBR surfaces only.
     for (const material of scene.materials) {
@@ -364,7 +406,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     const cap = scene.getEngine().getCaps().maxAnisotropy;
     for (const { mat } of roads) {
       for (const map of [mat.albedoTexture, mat.bumpTexture])
-        if (map && cap > 8) map.anisotropicFilteringLevel = Math.min(16, cap);
+        if (pilot.film?.detail && map && cap > 8) map.anisotropicFilteringLevel = Math.min(16, cap);
     }
   }
   const local = integral ? streetLight(scene, pilot) : null;
@@ -373,20 +415,32 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   // Babylon requires TAA to precede every other camera pass. Evaluate
   // this separately from the always-available spatial AA toggle. Avoid
   // motion-vector varyings on the two-cascade WebGPU path.
+  if (pilot?.trackStatic) {
+    PostProcess.RegisterShaderCodeProcessing('TAA', { processCodeAfterIncludes: resolveMotion });
+    scene.onDisposeObservable.addOnce(() => PostProcess.RegisterShaderCodeProcessing('TAA', null));
+  }
   const temporal =
-    settings.temporal && pilot?.film?.detail && engine.isWebGPU && engine.getCaps().texelFetch
+    settings.temporal &&
+    (pilot?.film?.detail || pilot?.stablePlay) &&
+    engine.isWebGPU &&
+    engine.getCaps().texelFetch
       ? new TAARenderingPipeline('Rivera temporal', scene, [camera], Constants.TEXTURETYPE_HALF_FLOAT)
       : null;
+  const motionAA = !!temporal && !!pilot?.stablePlay;
   if (temporal) {
     temporal.samples = 8;
     temporal.factor = 0.28;
-    temporal.disableOnCameraMove = true;
+    if (motionAA) {
+      temporal.reprojectHistory = true;
+      limitJitter(scene, camera);
+    }
+    temporal.disableOnCameraMove = !motionAA;
     temporal.clampHistory = true;
   }
   let wet = true,
     ao;
   if (enhanced) {
-    ao = daylight(scene, camera, light, shadow, integral);
+    ao = daylight(scene, camera, light, shadow, integral, pilot?.stablePlay);
     grade(pipeline, graded);
   }
   if (pilot) {
@@ -412,11 +466,13 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     // Planar clipping costs one more varying. Evaluate spherical harmonics
     // per fragment for dual-UV PBR receivers to leave that slot available.
-    if (cascades) {
+    if (cascades || motionAA) {
       for (const mat of scene.materials) if (mat instanceof PBRMaterial) mat.forceIrradianceInFragment = true;
     }
     pilot.view = pilot.visibility(scene, tiles, shadow, pilot.mirror, integral, {
       volume: pilot.volume && !settings.baseRange,
+      smoothUploads: pilot.stablePlay,
+      clipSun: pilot.stablePlay,
       fullCasters: settings.fullCasters,
       restoreShadows: pilot.urban?.restoreShadows,
     });
@@ -426,6 +482,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     if (pilot.city.tiles)
       pilot.view.connect(pilot.city.tiles, (g) => {
+        if (pilot.stablePlay && engine.isWebGPU && g.kind === 'mark') preparePaint(g);
         groundCoords(g, pilot.ground);
         return { g, materials };
       });
@@ -464,19 +521,29 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     reflection.thickness = 0.082;
     reflection.step = 2;
     reflection.blurDispersionStrength = 0.013;
+    pilot.motionAA = motionAA;
     pilot.sky = atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection);
   } else new FxaaPostProcess('AA', 1, camera);
+  let pose, history;
   function setPose({ eye, aim, fov }) {
+    if (motionAA) pose = { eye, aim, fov };
     camera.position.copyFromFloats(...eye);
     camera.setTarget(Vector3.FromArray(aim));
     camera.fov = fov;
   }
   function draw() {
+    if (pose) {
+      history = historySample(history, pose.eye, pose.aim, pose.fov);
+      if (history.cut) camera.resetViewHistory();
+      temporal.factor = history.factor;
+    }
+    pilot?.view?.prefetch?.();
     engine.beginFrame();
     scene.render();
     engine.endFrame();
   }
   return {
+    motionAA,
     hour: (h) => pilot.sky?.hour(h),
     gpu(value) {
       if (!engine.getCaps().timerQuery) return null;
@@ -503,6 +570,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     setPose,
     draw,
     calls: () => instrumentation.drawCallsCounter.current,
+    frameWork: () => ({
+      reflectedMeshes: paneStats?.()?.submitted ?? 0,
+      ...pilot?.view?.work?.(),
+    }),
     grade: (on) => grade(pipeline, on),
     resize: () => engine.resize(),
     ssr: (on) => {
@@ -511,6 +582,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     stats: () => ({
       ...(integral
         ? {
+            motionAA,
             shopReflection: paneStats?.(),
             heroTriangles: pilot.hero.triangles,
             localLightUpdates: local.updates,

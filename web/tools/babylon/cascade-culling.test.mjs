@@ -61,3 +61,23 @@ test('leave single maps, existing hooks and unavailable projections alone', () =
   assert.equal(cascadeCulling(shadow), null);
   for (const index of [0, 1, 2]) assert.equal(map.getCustomRenderList(index, [], 0), null);
 });
+
+test('Play culls only static tiles outside the current directional projection', () => {
+  const map = { getRenderWidth: () => 2048, onAfterUnbindObservable: new Observable() };
+  let transform = Matrix.Identity();
+  const culling = cascadeCulling({ getShadowMap: () => map, getTransformMatrix: () => transform }, true);
+  const box = new BoundingBox(
+    Vector3.One().scale(-0.1),
+    Vector3.One().scale(0.1),
+    Matrix.Translation(3, 0, 30)
+  );
+  const tile = { getBoundingInfo: () => ({ boundingBox: box }), getTotalIndices: () => 120 };
+  culling.track(tile);
+  const actor = {};
+  assert.deepEqual(map.getCustomRenderList(0, [actor, tile], 2), [actor]);
+  assert.equal(culling.stats()[0].skippedIndices, 120);
+  transform = Matrix.Translation(-3, 0, 0);
+  assert.deepEqual(map.getCustomRenderList(0, [actor, tile], 2), [actor, tile]);
+  transform = Matrix.PerspectiveFovLH(1, 1, 0.1, 100);
+  assert.equal(map.getCustomRenderList(0, [actor, tile], 2), null);
+});

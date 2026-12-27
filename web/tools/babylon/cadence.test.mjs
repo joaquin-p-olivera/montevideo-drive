@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cadence } from '../../src/babylon/cadence.js';
+import { cadence, trafficSteps } from '../../src/babylon/cadence.js';
 for (const hz of [60, 75, 90, 120, 144, 165]) {
   test('30 FPS on ' + hz + ' Hz without accumulated drift', () => {
     const clock = cadence();
@@ -17,4 +17,11 @@ test('no burst after stalls, resume presents immediately and free mode passes th
   clock.reset();
   assert.ok(clock.ready(718, 30));
   assert.ok(clock.ready(719, 0));
+});
+
+test('traffic does not double its work on the rounded 30 Hz frame', () => {
+  for (const ms of [0, 16.67, 33.3, 33.4, 34]) assert.equal(trafficSteps(ms / 1000), 1);
+  assert.equal(trafficSteps(0.05), 2);
+  assert.equal(trafficSteps(0.0667), 2);
+  assert.equal(trafficSteps(0.1), 3);
 });

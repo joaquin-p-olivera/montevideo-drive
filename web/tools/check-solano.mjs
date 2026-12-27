@@ -85,6 +85,16 @@ assert.ok(ground.roofTop.some((value, i) => !roofs[i] && value));
 const [parts, glass] = meshes.slice(-2);
 const trim = meshes.find((m) => m.name === 'Solano window profiles').clone();
 assert.equal(trim.count, 1061 * 4);
+// The outer frame must overlap the pane (60 mm inset) and avoid a
+// second bright, subpixel edge from a deep metallic side wall.
+assert.ok(trim.material.roughness >= 0.75 && trim.material.metalness <= 0.15);
+for (let i = 0; i < trim.count; i++) {
+  const m = trim.instanceMatrix.array.subarray(i * 16, i * 16 + 16);
+  const width = Math.hypot(m[0], m[1], m[2]);
+  const depth = Math.hypot(m[8], m[9], m[10]);
+  assert.ok(depth > 0 && depth <= 0.08);
+  if (m[5] > 0.1) assert.ok(width > 0.06);
+}
 assert.ok(
   trim.count + parts.count + glass.count + meshes.at(-3).count + meshes.at(-4).count <
     90 * new Set(parts.userData.solanoAnchors).size

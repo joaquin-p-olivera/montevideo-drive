@@ -708,17 +708,20 @@ export function solanoDetails(
         }
       } else {
         box(u, z + 0.06, depth + 0.05, w - 0.12, h - 0.12, 0.04, glass);
-        // A 5 cm reveal in front of the pane. Leave the dark backing
-        // visible between the aluminium channel and the glazing gasket.
-        for (const side of [-1, 1]) {
-          box(u + side * (w / 2 - 0.025), z, depth + 0.054, 0.05, h, 0.132, 0x676866, PROFILE);
+        // Overlap both the backing and the pane. An exposed polished
+        // side wall on the old 50 mm jamb broke into dots in oblique views.
+        for (const edge of [-1, 1]) {
+          box(u + edge * (w / 2 - 0.0375), z, depth + 0.064, 0.075, h, 0.07, 0x303438, PROFILE);
         }
-        box(u, z + h - 0.05, depth + 0.058, w - 0.1, 0.05, 0.124, 0x505255, PROFILE);
+        box(u, z + h - 0.07, depth + 0.064, w - 0.15, 0.07, 0.07, 0x303438, PROFILE);
       }
+      // A broad matte gasket covers the pane joint. A polished 45 mm
+      // channel broke into bright dots as its side fell below one pixel.
+      // Keep the face clear of the glass and inset from the outer frame.
       for (let i = 1; i < panes; i++)
-        box(u - w / 2 + (w * i) / panes, z, depth + 0.09, 0.045, h, 0.05, steel);
+        box(u - w / 2 + (w * i) / panes, z, depth + 0.082, 0.075, h, 0.028, 0x24282b, 0);
       box(u, z - 0.06, depth + 0.055, w + 0.08, 0.08, 0.22, ivory);
-      if (!tint) box(u, z + 0.02, depth + 0.084, w - 0.1, 0.032, 0.095, 0x797b7b, PROFILE);
+      if (!tint) box(u, z + 0.02, depth + 0.064, w - 0.15, 0.05, 0.07, 0x383c40, PROFILE);
     }
     function sign(text, z, depth, background, ink, u = length / 2, width = length, height = 0.86) {
       const logo = openShop && text === 'TaTa';
@@ -882,7 +885,7 @@ export function solanoDetails(
   if (profiles.length) {
     // Below one pixel at street distance. Keep these out of the block
     // reflection capture, where the original dark reveal already suffices.
-    const aluminum = new Geo.Finish({ roughness: 0.41, metalness: 0.38 });
+    const aluminum = new Geo.Finish({ roughness: 0.82, metalness: 0.08 });
     aluminum.defines.USE_UV = '';
 
     batch(profiles, aluminum, Geo.box());
