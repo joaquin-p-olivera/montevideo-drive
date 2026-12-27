@@ -27,12 +27,16 @@ export function resolveMotion(name, stage, code) {
   )
     return code;
   return code
-    .replace('var cmin=vec4f(1);', 'var nearbyPeak=0.0;var support=0.0;var cmin=vec4f(65504.0);')
+    .replace(
+      'var cmin=vec4f(1);',
+      'var nearbyPeak=0.0;var support=0.0;var sumRGB=vec3f(0.);var cmin=vec4f(65504.0);'
+    )
     .replace(
       tap,
       `
       let pixel = clamp(pos+vec2i(x,y),vec2i(0),vec2i(textureDimensions(textureSampler,0))-vec2i(1));
       let c=textureLoad(textureSampler,pixel,0);
+      sumRGB+=c.rgb;
       let peak=select(max(c.r,max(c.g,c.b)),0.0,x==0 && y==0);
       support=max(support,min(nearbyPeak,peak));
       nearbyPeak=max(nearbyPeak,peak);`
@@ -67,7 +71,14 @@ export function resolveMotion(name, stage, code) {
       let base=mix(blend,1.0,0.46*reactive);
       let response=mix(base,min(base,0.175+0.07*reactive),stable);
       let weight=select(response,1.0,outside || uniforms.factor>=1.);
-      fragmentOutputs.color=vec4f(mix(history,current,weight),c.a);
+      // Bilinear history resampling softens a moving edge. Restore only
+      // the contrast lost to additional accumulation, without exceeding the
+      // neighbourhood or the cap on isolated highlights. No gain on cuts.
+      let resolved=mix(history,current,weight);
+      let gain=min(0.13,0.62*max(0.,base-weight));
+      let detail=clamp(resolved-sumRGB/9.,vec3f(-0.24),vec3f(0.24));
+      let bounded=clamp(resolved+gain*detail,min(cmin.rgb,resolved),min(cmax.rgb,vec3f(limit)));
+      fragmentOutputs.color=vec4f(bounded,c.a);
 #else
       ${output}
 #endif

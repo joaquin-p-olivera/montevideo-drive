@@ -46,6 +46,10 @@ test('history confidence uses the unclamped colour, respects invalid samples and
   assert.match(next, /uv<border/);
   assert.match(next, /uv>vec2f\(1.0\)-border/);
   assert.match(next, /mix\(base,min\(base,/);
+  // The gain vanishes for cuts (weight 1) and for the unmodified blend.
+  assert.match(next, /max\(0\.,base-weight\)/);
+  assert.match(next, /min\(cmax.rgb,vec3f\(limit\)\)/);
+  assert.ok(next.includes('min(cmin.rgb,resolved)'));
   for (const part of [clipped, 'var cmin=vec4f(1);', 'let c=textureLoad(textureSampler,pos+vec2i(x,y),0);']) {
     const other = shader.replace(part, 'unrecognized');
     assert.equal(resolve(other), other);
