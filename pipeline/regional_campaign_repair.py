@@ -1,6 +1,7 @@
 """Recover a failed expansion without changing a certified sector or relaxing a seam check."""
 from regional_campaign import seal
 import regional_campaign_plan as planner
+import regional_campaign_scale as scale
 import regional_growth as growth
 import regional_orchestrator as builder
 import regional_repair as repair
@@ -142,6 +143,7 @@ def replace(prior, certified, certificate, index, data, districts, catalog, save
         require([digest(encoded(s)) for s in pinned] == prior["surveyDigests"], "Damaged frontier survey")
     territory, surveys, frozen, rows = planner.prospects(request, index, data, districts, catalog, saved,
                                                          pinned=pinned)
+    urban = scale.urban_areas(request, territory)
     start = len(certified)
     prefix = prior["groups"][:start]
     if request.get("targetTotal"):
@@ -154,7 +156,7 @@ def replace(prior, certified, certificate, index, data, districts, catalog, save
                    for c, r in usable.items()}
         count = sum(len(planner.members(g)) for g in remaining)
         groups = prefix + planner.batches(usable, frozen, count, request["batchSize"],
-                                           preferred=weights, balanced=True)
+                                           preferred=weights, balanced=True, urban=urban)
     else:
         groups = prefix + regroup(prior["groups"][start:], rows, frozen, excluded, request["batchSize"])
     done = {sid for group in prefix for sid in planner.members(group)}
@@ -172,4 +174,5 @@ def replace(prior, certified, certificate, index, data, districts, catalog, save
                  replacements=sorted(ids-original),
                  territoryRevision=territory["revision"], surveyDigests=[digest(encoded(s)) for s in surveys])
     body = {k: v for k, v in prior.items() if k != "revision"}
+    body.update(scale.urban_selection(urban, selected, frozen))
     return seal(dict(body, selected=selected, groups=groups, repairs=history+[event]))

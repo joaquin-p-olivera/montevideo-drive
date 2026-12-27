@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import lidar_catalog as lidar
 import regional_archive as archive
 from regional_campaign import atomic, seal
-from regional_campaign_scale import progress
+from regional_campaign_scale import URBAN_FIRST, frontier, progress
 from regional_campaign_traversal import Traversal
 from regional_campaign_delivery import certify, inventory
 from regional_campaign_history import resume
@@ -256,10 +256,19 @@ def run(args):
             request = dict(baseline=seed.revision, neighborhood=args.neighborhood, bounds=args.bounds,
                            count=args.count, batchSize=args.batch_size, photoLimit=args.photo_limit)
             if args.target_total is not None:
-                from regional_campaign_scale import frontier
                 from regional_territory import build as territory
                 count = args.target_total - len(world["tiles"])
-                targets = frontier(territory(data, districts, index, seed.revision), count)
+                # A reviewed plan or first-batch retry must replay its original policy.
+                policy = None if getattr(args, "planned_500", False) else URBAN_FIRST
+                if args.retry_initial:
+                    original = read(args.retry_initial/"plan.json")
+                    check_seal(original, "regional-campaign-plan")
+                    policy = original["request"].get("selectionPolicy")
+                if policy is not None:
+                    require(policy == URBAN_FIRST, "Unknown territorial selection policy")
+                    request.update(selectionPolicy=policy)
+                targets = frontier(territory(data, districts, index, seed.revision), count,
+                                   urban_first=policy == URBAN_FIRST)
                 previous = receipt["history"] if args.checkpoint else []
                 request.update(targetTotal=args.target_total, count=count, frontier=targets,
                                priorOwners=sorted({sid for b in previous for sid in b["added"]}))

@@ -53,14 +53,14 @@ def owner_priorities(world, rows):
     return {cell: len(wanted[row["id"]]) for cell, row in rows.items() if row["id"] in wanted}
 
 
-def batches(rows, baseline, count, limit, *, preferred=None, balanced=False):
+def batches(rows, baseline, count, limit, *, preferred=None, balanced=False, urban=None):
     """Preserve the connected order and never split a reconstruction rectangle."""
     require(2 <= limit <= 12 and 2 <= count <= 256, "Choose 2–256 sectors and a batch size of 2–12")
     require(limit != 2 or count % 2 == 0, "An odd total requires a batch size of at least three")
     groups = []
     # Two six-sector rectangles fill a twelve-sector batch without stranding four slots.
     block = limit//2 if balanced and limit > 8 and count > limit else limit
-    for rectangle in growth.choose(rows, baseline, count, max_block=block, preferred=preferred):
+    for rectangle in growth.choose(rows, baseline, count, max_block=block, preferred=preferred, urban=urban):
         if not groups or sum(map(len, groups[-1])) + len(rectangle) > limit:
             groups.append([])
         groups[-1].append(rectangle)
@@ -100,9 +100,12 @@ def prepare(request, index, data, districts, catalog, saved, *, world=None, pinn
     priorities = owner_priorities(world, rows) if world is not None else {}
     auto = bool(request.get("targetTotal"))
     weights = scale.rank(plan, rows, priorities) if auto else priorities
-    groups = batches(rows, certified, request["count"], request["batchSize"], preferred=weights, balanced=auto)
+    urban = scale.urban_areas(request, plan)
+    groups = batches(rows, certified, request["count"], request["batchSize"], preferred=weights,
+                     balanced=auto, urban=urban)
     extra = dict(priorityScores={rows[c]["id"]: n for c, n in weights.items()}, surveys=surveys) if auto else {}
     selected = [rows[tuple(cell)] for group in groups for block in group for cell in block]
+    extra.update(scale.urban_selection(urban, selected, certified))
     expansion.check_catalog(data, catalog, selected)
     return seal(dict(kind="regional-campaign-plan", schemaVersion=1, request=request,
                      territoryRevision=plan["revision"], neighborhoodRevision=districts.revision,
