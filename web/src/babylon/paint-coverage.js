@@ -28,15 +28,20 @@ export function preparePaint({ positions: p, colors }) {
     const across = ab < bc;
     const r = across ? b : d,
       s = across ? d : b;
-    const w = Math.min(ab, bc),
-      l = Math.max(ab, bc);
+    const w = length(a, r),
+      l = length(a, s);
     if (w < 0.065 || w > 0.42 || l < 2 * w) continue;
-    // Reject skewed wedges, reversed winding and paint on steep faces.
+    // Curved roads can rotate the cross-section between endpoints. Test
+    // the width separately so this does not admit tapered wedges.
     const dx = p[r] - p[a],
-      dz = p[r + 2] - p[a + 2];
+      dz = p[r + 2] - p[a + 2],
+      ex = p[c] - p[s],
+      ez = p[c + 2] - p[s + 2];
     if (
       Math.abs(dx * (p[s] - p[a]) + dz * (p[s + 2] - p[a + 2])) > 0.25 * w * l ||
-      Math.hypot(p[c] - p[s] - dx, p[c + 2] - p[s + 2] - dz) > 0.18 * w ||
+      Math.abs(ex * (p[s] - p[a]) + ez * (p[s + 2] - p[a + 2])) > 0.25 * w * l ||
+      Math.abs(Math.hypot(ex, ez) - w) > 0.15 * w ||
+      dx * ex + dz * ez <= 0 ||
       Math.abs(p[r + 1] - p[a + 1]) > 0.25 * w ||
       Math.abs(p[c + 1] - p[s + 1]) > 0.25 * w
     )

@@ -32,16 +32,30 @@ export function frontTrim(ctx, panel) {
   });
 
   const solid = panel.indices.length;
-  ctx.fillStyle = '#181e24';
+  ctx.fillStyle = '#030407';
   ctx.fillRect(0, 656, 2048, 368);
-  for (let i = 0; i < 6; i++) {
-    const y = 700 + i * 50;
-    ctx.fillStyle = '#68727a';
-    ctx.fillRect(0, y, 2048, 23);
-    ctx.fillStyle = '#d1d5d6';
-    ctx.fillRect(0, y, 2048, 17);
-    ctx.fillStyle = '#e0e2e2';
-    ctx.fillRect(0, y, 2048, 4);
+  // Project the supports and blade centres at their measured heights on
+  // the donor. Keep the same dark gaps as the close mesh at the handoff.
+  ctx.fillStyle = '#717b83';
+  for (const side of [-1, 1]) {
+    for (const [offset, slope, width] of [
+      [193, 0.23, 12],
+      [745, 1.35, 22],
+    ]) {
+      ctx.save();
+      ctx.transform(1, 0, -side * slope, 1, 1024 + side * offset, 686);
+      ctx.fillRect(-width / 2, 0, width, 300);
+      ctx.restore();
+    }
+  }
+  for (const height of [1.196, 1.163, 1.131, 1.1, 1.065, 1.034]) {
+    const y = Math.round(986 - (height - 1.021) * (300 / 0.194)) - 9;
+    ctx.fillStyle = '#485058';
+    ctx.fillRect(0, y, 2048, 18);
+    ctx.fillStyle = '#97a1a9';
+    ctx.fillRect(0, y, 2048, 13);
+    ctx.fillStyle = '#c5cbd0';
+    ctx.fillRect(0, y, 2048, 3);
   }
   // Follow the flare of the intake without stretching its horizontal bars.
   strip(16, (t, top) => {

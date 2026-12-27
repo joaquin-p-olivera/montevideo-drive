@@ -34,6 +34,18 @@ test('marking coverage retains both orientations, shared corners and original pa
   }
 });
 
+test('slightly rotated ends on a bend keep their original centre and direction', () => {
+  const data = quad(0.12, 3);
+  const p = data.positions;
+  // Opposite ends rotated by about 14 degrees relative to each other.
+  p[5] = -0.015;
+  p[8] = p[14] = 3.015;
+  assert.equal(preparePaint(data), 1);
+  assert.ok(Math.abs(p[2] + p[5] + 0.015) < 1e-6);
+  assert.ok(Math.abs(p[8] + p[17] - 6.015) < 1e-6);
+  assert.ok(p[5] < p[2] && p[8] > p[17]);
+});
+
 test('markings split across cells, wedges, large fills and degenerate triangles remain unchanged', () => {
   const split = quad(0.2, 3),
     wedge = quad(0.2, 3);
@@ -49,9 +61,25 @@ test('markings split across cells, wedges, large fills and degenerate triangles 
 test('the distant grille reuses the non-emissive atlas, preserving the near intake and original signs', () => {
   const panel = { positions: [1, 2, 3], uvs: [0, 0], indices: [0, 0, 0] };
   const rows = [];
+  let origin = null;
   const solid = frontTrim(
     {
+      save() {
+        assert.equal(origin, null);
+      },
+      transform(a, b, c, d, x, y) {
+        origin = [x, y, c];
+      },
+      restore() {
+        origin = null;
+      },
       fillRect(x, y, w, h) {
+        if (origin) {
+          const [u, v, shear] = origin;
+          x += u;
+          y += v;
+          assert.ok(x + shear * h >= 0 && x + w + shear * h <= 2048);
+        }
         assert.ok(y >= 512 && y + h <= 1024 && x >= 0 && x + w <= 2048);
         rows.push(y);
       },
