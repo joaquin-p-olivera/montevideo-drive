@@ -1,4 +1,4 @@
-import { frontTrim, filteredIntake } from './torino-trim.js';
+import { roofSeal } from './torino-trim.js';
 import { extractSteering } from './torino-wheel.mjs';
 import { Quaternion, Vector3, Mesh, PBRMaterial, TransformNode, VertexData } from '@babylonjs/core';
 import { assetBytes, assetStreams } from './asset-streams.js';
@@ -157,21 +157,9 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
       1.251 * side,
     ]);
   }
-  const solid = frontTrim(canvas.getContext('2d'), panel);
+  roofSeal(canvas.getContext('2d'), panel);
   VertexData.ComputeNormals(panel.positions, panel.indices, panel.normals, { useRightHandedSystem: true });
   panel.applyToMesh(sign);
-  // The optional strip is last in the same index buffer as the decals.
-  // Measure from the active camera, including the drone and review poses.
-  const intake = new Vector3(5.89, 1.12, 0);
-  const world = new Vector3();
-  const count = panel.indices.length;
-  let filtered = true;
-  sign.onBeforeRenderObservable.add(() => {
-    Vector3.TransformCoordinatesToRef(intake, sign.getWorldMatrix(), world);
-    const d2 = Vector3.DistanceSquared(world, scene.activeCamera.globalPosition);
-    filtered = filteredIntake(filtered, d2);
-    sign.subMeshes[0].indexCount = filtered ? count : solid;
-  });
   const board = (sign.material = new PBRMaterial('027 LED', scene));
   board.albedoTexture = texture(canvas);
   board.backFaceCulling = false;

@@ -428,13 +428,14 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     engine.getCaps().texelFetch
       ? new TAARenderingPipeline('Rivera temporal', scene, [camera], Constants.TEXTURETYPE_HALF_FLOAT)
       : null;
+  let pose, history;
   const motionAA = !!temporal && !!pilot?.stablePlay;
   if (temporal) {
     temporal.samples = 8;
     temporal.factor = 0.28;
     if (motionAA) {
       temporal.reprojectHistory = true;
-      limitJitter(scene, camera);
+      limitJitter(scene, camera, () => history?.jitter);
     }
     temporal.disableOnCameraMove = !motionAA;
     temporal.clampHistory = true;
@@ -543,7 +544,6 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     pilot.motionAA = motionAA;
     pilot.sky = atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection);
   } else new FxaaPostProcess('AA', 1, camera);
-  let pose, history;
   function setPose({ eye, aim, fov }) {
     if (motionAA) pose = { eye, aim, fov };
     camera.position.copyFromFloats(...eye);
@@ -552,7 +552,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   }
   function draw() {
     if (pose) {
-      history = historySample(history, pose.eye, pose.aim, pose.fov);
+      history = historySample(history, pose.eye, pose.aim, pose.fov, engine.getRenderHeight(true));
       if (history.cut) camera.resetViewHistory();
       temporal.factor = history.factor;
     }

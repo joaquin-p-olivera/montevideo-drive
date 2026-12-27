@@ -53,6 +53,7 @@ def review_motion(output):
     gaps = {name: [] for name, *_ in regions}
     previous = None
     variation = []
+    blade_contrast = []
     for i in range(15):
         with Image.open(output / f'bus{i}.png') as frame:
             if frame.size != (960, 540):
@@ -70,10 +71,16 @@ def review_motion(output):
         patch = [(1-t)*gray.getpixel((u, v)) + t*gray.getpixel((u+1, v))
                  for v in range(338, 353) for u in range(left, left+74)]
         if i >= 5:
+            # A dark, featureless intake scores well on frame variation.
+            # Measure the horizontal blades independently by averaging
+            # across the grille, then comparing adjacent interior rows.
+            rows = [sum(patch[j:j+74])/74 for j in range(4*74, 15*74, 74)]
+            blade_contrast.append(sum(abs(a-b) for a, b in zip(rows, rows[1:])) / (len(rows)-1))
             variation.append(sum(abs(a-b) for a, b in zip(patch, previous)) / len(patch))
         previous = patch
     print('Columns below 90/255 per position', gaps)
     print('Grille mean absolute change after warmup', sum(variation)/len(variation))
+    print('Grille vertical contrast after warmup', sum(blade_contrast)/len(blade_contrast))
     previous = None
     for i in range(105):
         state = json.loads((output / f'drive{i}.json').read_text())

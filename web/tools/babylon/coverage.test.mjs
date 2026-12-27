@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { preparePaint } from '../../src/babylon/paint-coverage.js';
-import { frontTrim, filteredIntake } from '../../src/babylon/torino-trim.js';
+import { roofSeal } from '../../src/babylon/torino-trim.js';
 
 function quad(width, length) {
   const a = [0, 0, 0],
@@ -58,49 +58,23 @@ test('markings split across cells, wedges, large fills and degenerate triangles 
   }
 });
 
-test('the distant grille reuses the non-emissive atlas, preserving the near intake and original signs', () => {
+test('Torino roof seal leaves the 3D grille and destination display uncovered', () => {
   const panel = { positions: [1, 2, 3], uvs: [0, 0], indices: [0, 0, 0] };
   const rows = [];
-  let origin = null;
-  const solid = frontTrim(
+  roofSeal(
     {
-      save() {
-        assert.equal(origin, null);
-      },
-      transform(a, b, c, d, x, y) {
-        origin = [x, y, c];
-      },
-      restore() {
-        origin = null;
-      },
       fillRect(x, y, w, h) {
-        if (origin) {
-          const [u, v, shear] = origin;
-          x += u;
-          y += v;
-          assert.ok(x + shear * h >= 0 && x + w + shear * h <= 2048);
-        }
-        assert.ok(y >= 512 && y + h <= 1024 && x >= 0 && x + w <= 2048);
+        assert.ok(y >= 512 && y + h <= 656 && x >= 0 && x + w <= 2048);
         rows.push(y);
       },
     },
     panel
   );
-  assert.ok(rows.length > 6);
-  assert.equal(solid, 3 + 24 * 6);
-  assert.equal(panel.indices.length, solid + 16 * 6);
+  assert.equal(rows.length, 2);
+  assert.equal(panel.indices.length, 3 + 24 * 6);
   assert.equal(panel.positions.length / 3, panel.uvs.length / 2);
-  assert.ok(panel.indices.slice(3).every((i) => i > 0 && i < panel.positions.length / 3));
-  assert.ok(panel.uvs.slice(2).every((n, i) => n >= 0 && n <= (i % 2 === 0 ? 1 : 0.5)));
-  let on = false;
-  for (const [meters, expected] of [
-    [2, false],
-    [4, false],
-    [5, true],
-    [4, true],
-    [3, false],
-  ]) {
-    on = filteredIntake(on, meters * meters);
-    assert.equal(on, expected);
+  for (const index of panel.indices.slice(3)) {
+    assert.ok(index > 0 && index < panel.positions.length / 3);
+    assert.ok(panel.positions[index * 3 + 1] > 3);
   }
 });

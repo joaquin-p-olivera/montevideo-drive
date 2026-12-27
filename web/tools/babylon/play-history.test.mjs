@@ -12,6 +12,33 @@ test('temporal history favors stationary views and retains nearby samples on mot
   assert.equal(still.cut, false);
   assert.ok(still.factor > 0 && still.factor < move.factor && move.factor < 1);
 });
+test('subpixel travel adapts to render height and camera rotation without changing temporal weight', () => {
+  const shift = (x, height) => historySample(first, [x, 0, 0], [x, 0, 1], 1, height);
+  const small = shift(0.01, 540);
+  const large = shift(0.01, 1080);
+  assert.equal(large.factor, small.factor);
+  assert.ok(large.jitter < small.jitter && small.jitter < first.jitter);
+  assert.equal(large.jitter, shift(0.02, 540).jitter);
+  const pan = historySample(first, [0, 0, 0], [0.02, 0, 1], 1);
+  assert.equal(pan.cut, false);
+  assert.ok(Math.abs(pan.jitter - 0.14) < 1e-6);
+  assert.equal(pan.jitter, shift(0.4, 540).jitter);
+});
+
+test('jitter recovers smoothly when parked and resets immediately on a cut', () => {
+  const eye = [0.5, 0, 0],
+    aim = [0.5, 0, 1];
+  let frame = historySample(first, eye, aim, 1);
+  const cut = historySample(frame, [10, 0, 0], [10, 0, 1], 1);
+  assert.equal(cut.jitter, first.jitter);
+  for (let i = 0; i < 10; i++) {
+    const next = historySample(frame, eye, aim, 1);
+    assert.ok(next.jitter >= frame.jitter && next.jitter - frame.jitter <= 0.035001);
+    frame = next;
+  }
+  assert.equal(frame.jitter, first.jitter);
+});
+
 test('teleports, abrupt turns and lens changes discard history', () => {
   for (const sample of [
     historySample(first, [4, 0, 0], [4, 0, 1], 1),
@@ -87,11 +114,15 @@ test('WebGPU jitter is bounded on the Play camera without modifying shared offse
       },
     },
   };
-  limitJitter(scene, camera);
+  let amplitude;
+  limitJitter(scene, camera, () => amplitude);
   const sample = scene._getTaaJitter(camera);
   assert.deepEqual(sample, { x: shared.x * 0.42, y: shared.y * 0.42 });
   assert.equal(scene._getTaaJitter({}), shared);
+  amplitude = 0.14;
   assert.equal(scene._getTaaJitter(camera), sample);
+  assert.deepEqual(sample, { x: shared.x * amplitude, y: shared.y * amplitude });
+  assert.equal(scene._getTaaJitter({}), shared);
   restore();
   assert.equal(scene._getTaaJitter, read);
   assert.doesNotThrow(() => limitJitter({}, camera));

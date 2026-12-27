@@ -1,6 +1,8 @@
+const stillJitter = 0.42;
+
 // Called once per presented view. Discard history on teleports, lens
 // changes and abrupt pans without perturbing the simulation camera.
-export function historySample(previous, eye, aim, fov) {
+export function historySample(previous, eye, aim, fov, height = 540) {
   const dir = aim.map((v, i) => v - eye[i]);
   const len = Math.hypot(...dir) || 1;
   const axis = dir.map((v) => v / len);
@@ -8,7 +10,15 @@ export function historySample(previous, eye, aim, fov) {
   const turn = previous ? Math.hypot(...axis.map((v, i) => v - previous.axis[i])) : Infinity;
   const cut = !previous || distance > 3 || turn > 0.27 || Math.abs(previous.fov - fov) > 0.075;
   const factor = cut ? 1 : 0.16 + 0.14 * Math.min(1, distance) + 0.18 * Math.min(1, turn * 16);
-  return { eye: [...eye], axis, fov, cut, factor };
+  // Motion already shifts the sampling grid. Estimate the screen-space
+  // displacement at a street subject 10 m away. Avoid adding a second
+  // visible oscillation to slow pans. Ease back to still sampling over
+  // several frames, even when the driver stops abruptly.
+  const travel = ((turn + distance / 10) * height) / (2 * Math.tan(fov / 2));
+  const amount = Math.min(1, travel / 1.2);
+  const desired = stillJitter - 0.28 * amount * amount * (3 - 2 * amount);
+  const jitter = cut ? stillJitter : Math.min(desired, previous.jitter + 0.035);
+  return { eye: [...eye], axis, fov, cut, factor, jitter };
 }
 
 // Reuse the neighbourhood Babylon already reads for the history clamp.
@@ -90,15 +100,16 @@ export function resolveMotion(name, stage, code) {
 // Keep the eight sample positions but narrow the footprint on thin trim.
 // Never alter the shared zero vector or camera matrices used by velocity,
 // shadow maps, mirrors, picking or the simulation.
-export function limitJitter(scene, camera) {
+export function limitJitter(scene, camera, amplitude = () => undefined) {
   const read = scene._getTaaJitter;
   if (typeof read !== 'function') return;
   const offset = { x: 0, y: 0 };
   scene._getTaaJitter = function (view) {
     const raw = read.call(this, view);
     if (view !== camera) return raw;
-    offset.x = raw.x * 0.42;
-    offset.y = raw.y * 0.42;
+    const scale = amplitude() ?? stillJitter;
+    offset.x = raw.x * scale;
+    offset.y = raw.y * scale;
     return offset;
   };
   scene.onDisposeObservable.addOnce(() => {

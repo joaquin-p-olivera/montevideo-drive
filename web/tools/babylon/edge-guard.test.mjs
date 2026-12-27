@@ -52,7 +52,7 @@ test('temporal FXAA bounds detail to existing luminance and adds no texture read
   const { shader } = fxaaPixelShaderWGSL;
   const result = temporalEdges('fxaa', 'fragment', shader);
   assert.match(result, /fxaaQualitySubpix: f32=0.36;/);
-  assert.match(result, /clamp\(mix\(value\+correction,filtered,ridge\),rangeMin,rangeMax\)/);
+  assert.match(result, /clamp\(mix\(edge,filtered,ridge\),rangeMin,rangeMax\)/);
   assert.match(result, /select\(lumaWE,lumaNS,horzSpan\)/);
   assert.match(result, /max\(0.42\*pixelOffsetGood,subpixH\)/);
   assert.equal(result.match(/textureSampleLevel/g).length, shader.match(/textureSampleLevel/g).length);
@@ -61,4 +61,38 @@ test('temporal FXAA bounds detail to existing luminance and adds no texture read
     temporalEdges('fxaa', 'fragment', fxaaPixelShader.shader),
     traceEdges('fxaa', 'fragment', fxaaPixelShader.shader)
   );
+});
+
+test('the temporal resolve distinguishes a ridge from a step and fades in at the FXAA threshold', () => {
+  const { shader } = fxaaPixelShaderWGSL;
+  const result = temporalEdges('fxaa', 'fragment', shader);
+  assert.match(result, /select\(lumaNS,lumaWE,horzSpan\)/);
+  assert.match(result, /select\(lumaNESE-lumaNWSW,lumaSWSE-lumaNWNE,horzSpan\)/);
+  assert.match(result, /abs\(lumaM-mid\)-0\.5\*abs\(slope\)/);
+  assert.match(result, /smoothstep\(rangeMaxClamped,1\.6\*rangeMaxClamped,range\)/);
+  assert.match(result, /mix\(lumaM,edgeLuma,confidence\)/);
+});
+
+test('a change in FXAA sample layout falls back to the spatial shader without a partial patch', () => {
+  const { shader } = fxaaPixelShaderWGSL;
+  for (const signature of [
+    'lumaN=lumaW;',
+    'lumaS=lumaE;',
+    'var lumaSWSE: f32=',
+    'var rgbyM: vec4f=textureSampleLevel(textureSampler,textureSamplerSampler,input.vUV,0.0);',
+    'var subpixRcpRange: f32=',
+  ]) {
+    const changed = shader.replace(signature, 'changed');
+    assert.notEqual(changed, shader);
+    assert.equal(temporalEdges('fxaa', 'fragment', changed), traceEdges('fxaa', 'fragment', changed));
+  }
+  assert.equal(temporalEdges('fxaa', 'vertex', shader), shader);
+});
+
+test('coherent stairs shift one RGB sample along the span normal', () => {
+  const result = temporalEdges('fxaa', 'fragment', fxaaPixelShaderWGSL.shader);
+  assert.ok(result.includes('let mass=2.*mid+lumaM;'));
+  assert.ok(result.includes('lumaNESE+lumaNWSW+2.*along-2.*mass'));
+  assert.ok(result.includes('mix(posM,input.vUV+axis*shift,agreement)'));
+  assert.ok(result.includes('textureSamplerSampler,spanUV,0.0)'));
 });
