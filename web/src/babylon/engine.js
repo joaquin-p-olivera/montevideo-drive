@@ -302,6 +302,13 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     if (integral) {
       finishFacade(mat, g.kind, texture, g.map);
       if (pilot.stablePlay && g.kind === 'metal') new TrimCoverage(mat);
+      if (pilot.stablePlay && g.kind === 'gate-bars') {
+        // Keep fractional bar coverage in minified mip levels. A binary 50%
+        // cutoff erased the bars entirely when the four-pixel stripes shrank.
+        mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+        mat.useAlphaFromAlbedoTexture = true;
+        mat.albedoTexture.anisotropicFilteringLevel = 1;
+      }
       if (pilot.stablePlay && g.kind === 'roller') {
         // The repeating slats need isotropic mip selection when foreshortened.
         for (const map of [mat.albedoTexture, mat.bumpTexture, mat.metallicTexture])

@@ -29,6 +29,20 @@ def rail_motion(paths):
     return sum(changes) / len(changes)
 
 
+def stroke_gaps(path):
+    """Count columns without a bright stroke at the first 720p pose only."""
+    from PIL import Image
+
+    with Image.open(path) as frame:
+        gray = frame.convert('L')
+        if gray.size != (1280, 720):
+            raise ValueError('Stroke positions require a 1280x720 capture')
+        for label, x, y, width, height in [('sign', 337, 227, 52, 11), ('roof', 567, 230, 113, 15)]:
+            gaps = sum(max(gray.getpixel((i, j)) for j in range(y, y + height)) < 90
+                       for i in range(x, x + width))
+            print(label, 'columns below 90/255', gaps, '/', width)
+
+
 def capture(output, variant, bus=False, hd=False):
     output.mkdir(parents=True, exist_ok=True)
     errors = []
@@ -81,6 +95,7 @@ def capture(output, variant, bus=False, hd=False):
                     raise RuntimeError((t, errors[:2]))
             browser.close()
             if hd:
+                stroke_gaps(output / f'bus-{variant}-0.png')
                 return [x, y, z, a]
             delta = rail_motion(output / f'bus-{variant}-{t}.png' for t in range(13))
             print(variant, 'mean absolute rail luminance change per frame', round(delta, 3))

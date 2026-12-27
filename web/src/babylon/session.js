@@ -77,7 +77,7 @@ export function gameSession(params, storage = () => localStorage) {
     ao: true,
     aa: true,
     msaa: false,
-    sharp: true,
+    sharp: params.has('rivera') || params.get('stability') === '0',
     adaptive: false,
     bounce: true,
     shadows: true,

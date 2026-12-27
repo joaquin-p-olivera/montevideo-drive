@@ -1,4 +1,4 @@
-import { guardHighlights, traceEdges } from './edge-guard.js';
+import { traceEdges } from './edge-guard.js';
 import { taxiLight } from './taxi-light.js';
 import { headlightGain } from './dipped.js';
 import { LampReflections, nearestLights } from './lamp-reflections.js';
@@ -59,8 +59,6 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   if (pilot.stablePlay) {
     PostProcess.RegisterShaderCodeProcessing('fxaa', { processCodeAfterIncludes: traceEdges });
     scene.onDisposeObservable.addOnce(() => PostProcess.RegisterShaderCodeProcessing('fxaa', null));
-    PostProcess.RegisterShaderCodeProcessing('sharpen', { processCodeAfterIncludes: guardHighlights });
-    scene.onDisposeObservable.addOnce(() => PostProcess.RegisterShaderCodeProcessing('sharpen', null));
   }
   const post = new DefaultRenderingPipeline('Lens', true, scene, [camera], false);
   post.bloomThreshold = study ? 0.84 : 0.93;
