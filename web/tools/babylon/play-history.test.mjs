@@ -36,6 +36,23 @@ test('WebGPU resolve reuses the existing samples and rejects offscreen history',
   assert.equal(apply('other shader'), 'other shader');
 });
 
+test('history confidence uses the unclamped colour, respects invalid samples and fails closed on upstream changes', () => {
+  const { shader } = taaPixelShaderWGSL;
+  const resolve = (code) => resolveMotion('TAA', 'fragment', code);
+  const clipped = 'h=clamp(h,cmin,cmax);';
+  const next = resolve(shader);
+  assert.ok(next.includes('let prior=h.rgb;' + clipped));
+  assert.match(next, /abs\(prior-h.rgb\)/);
+  assert.match(next, /uv<border/);
+  assert.match(next, /uv>vec2f\(1.0\)-border/);
+  assert.match(next, /mix\(base,min\(base,/);
+  for (const part of [clipped, 'var cmin=vec4f(1);', 'let c=textureLoad(textureSampler,pos+vec2i(x,y),0);']) {
+    const other = shader.replace(part, 'unrecognized');
+    assert.equal(resolve(other), other);
+  }
+  assert.equal(resolveMotion('TAA', 'vertex', shader), shader);
+});
+
 test('cable ribbon covers both sides at both ends with two triangles', () => {
   const { attributes: a, index } = wireRibbon();
   assert.equal(index.array.length, 6);
