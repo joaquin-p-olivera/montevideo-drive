@@ -12,7 +12,10 @@ test('dense batches preserve winding, index width and whole triangles on both si
     const indices = Type.from({ length: 9000 }, (_, i) => (i + 3) % 6);
     const g = { positions, indices, kind: 'paint' };
     assert.equal(splitDense(g, bounds), 4500);
-    for (let i = 0; i < indices.length; i++) assert.equal(indices[i], (i % 3) + (i < 4500 ? 0 : 3));
+    for (let i = 0; i < indices.length; i++) {
+      const offset = i < 4500 ? 0 : 3;
+      assert.equal(indices[i], (i % 3) + offset);
+    }
     assert.equal(splitDense({ ...g, kind: 'window' }, bounds), 0);
     positions[0] = 80;
     positions[9] = 0;
@@ -42,7 +45,8 @@ test('rotated and scaled parts survive at the screen edge, in sunlight and in mi
 
 test('a wall only occludes a box wholly behind a real opaque triangle in either winding', () => {
   const positions = [-20, -20, 10, 20, -20, 10, 0, 20, 10];
-  for (const indices of [[0, 1, 2], [2, 1, 0]]) {
+  const order = [0, 1, 2];
+  for (const indices of [order, order.slice().reverse()]) {
     const [tri] = wallFaces({ positions, indices });
     assert.equal(cone(tri, { x: 0, y: 0, z: 10 }), null);
     const cones = [cone(tri, { x: 0, y: 0, z: 0 })];

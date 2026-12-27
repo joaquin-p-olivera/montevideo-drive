@@ -113,9 +113,7 @@ export function recording(engine, cap, duration = 10000) {
       return {
         ...(previousFrame ? { slowFrames } : {}),
         ...(indices.length ? { activeIndices: distribution(indices) } : {}),
-        ...(streaming.length
-          ? { streamMs: distribution(streaming), uploadMs: distribution(uploads) }
-          : {}),
+        ...(streaming.length ? { streamMs: distribution(streaming), uploadMs: distribution(uploads) } : {}),
         ...(candidates ? { instances: { candidates, rejected, occluded } } : {}),
         elapsedMs,
         fps: (1000 * intervals.length) / elapsedMs,

@@ -589,6 +589,12 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
       },
       view: sim.view,
       stats: sim.stats,
+      work: () => ({ ...engine.frameWork(), calls: engine.calls() }),
+      async settle() {
+        await sim.ready();
+        present();
+        return sim.stats();
+      },
       observer: explore.state,
       portraits: sim.portraitCameras,
       async keyframe(dt) {

@@ -85,5 +85,9 @@ if __name__ == '__main__':
             '--enable-unsafe-webgpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
             '--enable-features=Vulkan', '--use-vulkan=swiftshader',
         ])
-        exercise(browser.new_page(viewport={'width': 1280, 'height': 720}), url, args.out)
+        page = browser.new_page(viewport={'width': 1280, 'height': 720})
+        exercise(page, url, args.out)
+        page.close()
+        from play_spatial import compare_play
+        compare_play(browser, url, args.out)
         browser.close()
