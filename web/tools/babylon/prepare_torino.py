@@ -155,6 +155,13 @@ for j, i in enumerate(ids):
     x = j % 8 * 256
     y = 1024 + j // 8 * 256
     a = tex(i).convert("RGB").resize((252, 252))
+    if (x, y) == (768, 1792):
+        # Both the horn pad and the separate raised medallion have UVs here.
+        pad = ImageDraw.Draw(a)
+        for cx, cy, radius in [(128, 118, 14), (127, 188, 26)]:
+            for r in range(radius, 0, -1):
+                shade = 29 if r == radius else 69 if r == radius - 1 else 48 + 9 * r // radius
+                pad.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(shade, shade + 1, shade + 2))
     atlas.paste(a, (x + 2, y + 2))
     tiles[i] = (x + 2, y + 2, 252, 252)
 print("tiles", len(ids))

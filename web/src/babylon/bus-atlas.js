@@ -1,14 +1,22 @@
-// Five columns per glyph on the auxiliary display. The main legend uses
-// paired diodes, so the destination and via share an actual dot pitch.
 import { services } from '../torino-drive.mjs';
+
+// Fixed-pitch modules. Reserve the taller left field for the route and
+// condense long names without changing the physical size of the diodes.
 export function destination(ctx, index) {
   const [line, name] = services[index];
-  const scale = name.length > 10 ? 1 : 2;
-  const columns = Math.max(132, 48 + name.length * 6 * scale);
-  matrix(ctx, 0, 0, 1024, 192, columns, 22, [
-    [line, 4, 4, 2, 2],
-    [name, Math.round((columns + 40 - name.length * 6 * scale) / 2), 4, scale, 2],
+  const columns = 164;
+  const left = line.length === 2 ? 40 : 56;
+  const width = Math.min(12, (columns - left - 4) / name.length);
+  const start = left + (columns - left - width * name.length) / 2;
+  const legend = Array.from(name, (letter, i) => [
+    letter,
+    Math.round(start + i * width),
+    6,
+    2,
+    2,
+    Math.min(10, Math.floor(width) - 1),
   ]);
+  matrix(ctx, 0, 0, 1024, 192, columns, 26, [[line, 4, 2, 3, 3], ...legend], true);
 }
 const glyphs = {
   ' ': [0, 0, 0, 0, 0, 0, 0],
@@ -38,16 +46,16 @@ const glyphs = {
   U: [17, 17, 17, 17, 17, 17, 14],
   '.': [0, 0, 0, 0, 0, 0, 4],
 };
-function matrix(ctx, x, y, w, h, columns, rows, lines) {
+function matrix(ctx, x, y, w, h, columns, rows, lines, amber = false) {
   const dx = w / columns,
     dy = h / rows;
   const dots = new Uint8Array(columns * rows);
-  for (const [word, left, top, sx, sy] of lines) {
+  for (const [word, left, top, sx, sy, span = 5 * sx] of lines) {
     for (let j = 0; j < word.length; j++) {
       const glyph = glyphs[word[j]];
       for (let i = 0; i < 7 * sy; i++)
-        for (let k = 0; k < 5 * sx; k++)
-          if (glyph[Math.floor(i / sy)] & (16 >> Math.floor(k / sx)))
+        for (let k = 0; k < span; k++)
+          if (glyph[Math.floor(i / sy)] & (16 >> Math.floor(((k + 0.5) * 5) / span)))
             dots[(top + i) * columns + left + j * 6 * sx + k] = 1;
     }
   }
@@ -59,12 +67,12 @@ function matrix(ctx, x, y, w, h, columns, rows, lines) {
       const cx = x + (i + 0.5) * dx,
         cy = y + (j + 0.5) * dy;
       if (on) {
-        ctx.fillStyle = '#9c410a';
+        ctx.fillStyle = amber ? '#ce5908' : '#9c410a';
         ctx.fillRect(cx - 0.5 * dx, cy - 0.5 * dy, dx, dy);
       }
       ctx.beginPath();
       ctx.ellipse(cx, cy, 0.405 * dx, 0.405 * dy, 0, 0, 2 * Math.PI);
-      ctx.fillStyle = on ? '#ffae36' : '#13181d';
+      ctx.fillStyle = on ? (amber ? '#ffc352' : '#ffae36') : '#13181d';
       ctx.fill();
     }
   const glare = ctx.createLinearGradient(x, y, x, y + h);

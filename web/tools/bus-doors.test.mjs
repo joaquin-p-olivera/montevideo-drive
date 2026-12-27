@@ -72,7 +72,7 @@ test('Rivera boarding opens in sequence and closes before departure', () => {
   }
 });
 
-test('Opposed leaves meet on the centreline, retract and clear each entrance without crossing', () => {
+test('Opposed leaves meet on the centreline, unseat and clear each entrance without crossing', () => {
   for (const [model, n] of [
     ['diesel', 2],
     ['electric', 3],
@@ -89,7 +89,7 @@ test('Opposed leaves meet on the centreline, retract and clear each entrance wit
         assert.equal(left.z, right.z);
         assert.ok(clear >= previous - 1e-8);
         if (!j) assert.ok(Math.abs(clear) < 1e-8);
-        if (j === 5) assert.ok(left.z < 1.244 && left.yaw === 0);
+        if (j === 5) assert.ok((model === 'diesel' ? left.z > 1.244 : left.z < 1.244) && left.yaw === 0);
         previous = clear;
       }
       assert.ok(previous > 0.83);
@@ -110,13 +110,14 @@ test('Reversing while travelling brakes the actuator before changing direction',
   assert.ok(centre.travel < initial && centre.velocity < 0);
 });
 
-test('The seals retract before rotation and seat only after the panels align', () => {
+test('The seals release before rotation and seat only after the panels align', () => {
   for (const model of ['electric', 'diesel']) {
     const bus = vehicle(model);
     bus.doors.manual = true;
     const leaf = bus.doors.leaves[0];
     const pose = () => doorPose(model, 0, 1, leaf.travel);
     const closed = pose();
+    const direction = model === 'diesel' ? 1 : -1;
     for (const open of [true, false]) {
       leaf.open = open;
       let previous = pose(),
@@ -127,9 +128,10 @@ test('The seals retract before rotation and seat only after the panels align', (
         const p = pose();
         const delta = Math.abs(p.yaw - previous.yaw);
         peak = Math.max(peak, delta);
-        if (!p.yaw && p.z < closed.z - 0.02) sliding = true;
-        if (p.yaw > 0) assert.ok(p.z <= closed.z - 0.04);
-        if (p.yaw < 0.008 || p.yaw > 1.529) assert.ok(delta < 0.008);
+        if (!p.yaw && direction * (p.z - closed.z) > 0.02) sliding = true;
+        assert.ok(p.yaw * direction <= 0);
+        if (p.yaw) assert.ok(direction * (p.z - closed.z) >= 0.04);
+        if (Math.abs(p.yaw) < 0.008 || Math.abs(p.yaw) > 1.529) assert.ok(delta < 0.008);
         previous = p;
       }
       assert.ok(sliding && peak > 0.012 && peak < 0.024);

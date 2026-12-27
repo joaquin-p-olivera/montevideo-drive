@@ -117,7 +117,7 @@ test('Torino GLB has independent turn lenses on all four corners, repeaters and 
     for (const part of ['front', 'side', 'rear', 'main']) assert.ok(active.has(side + ' ' + part));
 });
 
-test('Both Torino entrances guide the leaves inward and leave the middle of the step clear', async () => {
+test('Both Torino entrances guide the leaves outward and leave the middle of the step clear', async () => {
   const { doorPose } = await import('../../src/bus-doors.js');
   const bytes = gunzipSync(readFileSync(new URL('../../public/models/buceo/torino.glb.gz', import.meta.url)));
   const { parts } = assetStreams(Uint8Array.from(bytes).buffer);
@@ -136,7 +136,8 @@ test('Both Torino entrances guide the leaves inward and leave the middle of the 
         const c = Math.cos(pose.yaw),
           s = Math.sin(pose.yaw);
         let gap = Infinity,
-          outer = -Infinity;
+          outer = -Infinity,
+          inner = Infinity;
         for (const pane of panes) {
           const p = pane.geometry.attributes.position.array;
           for (let j = 0; j < p.length; j += 3) {
@@ -144,13 +145,53 @@ test('Both Torino entrances guide the leaves inward and leave the middle of the 
               z = p[j + 2] - 1.148;
             const edgeX = pivot + pose.x - rest.x + x * c + z * s;
             gap = Math.min(gap, sign * (center - edgeX));
-            outer = Math.max(outer, 1.148 + pose.z - rest.z - x * s + z * c);
+            const worldZ = 1.148 + pose.z - rest.z - x * s + z * c;
+            assert.ok(worldZ >= p[j + 2] - 0.001);
+            inner = Math.min(inner, worldZ);
+            outer = Math.max(outer, worldZ);
           }
         }
         assert.ok(gap >= -0.002, 'leaves overlap ' + gap);
-        assert.ok(outer < 1.16);
-        if (i === 100) assert.ok(gap > 0.418 && outer < 1.01);
+        assert.ok(outer < 1.86);
+        if (i === 100) assert.ok(gap > 0.418 && inner > 1.26 && outer > 1.8);
       }
     }
   }
+});
+
+test('Eight Torino services use one LED grid and keep the narrowest letters legible', async () => {
+  const { destination } = await import('../../src/babylon/bus-atlas.js');
+  const { services } = await import('../../src/torino-drive.mjs');
+  const boards = new Set();
+  const lit = new Set();
+  let count = 0;
+  const ctx = {
+    beginPath() {},
+    fill() {},
+    ellipse() {
+      count++;
+    },
+    createLinearGradient() {
+      return { addColorStop() {} };
+    },
+    fillRect(x, y, w, h) {
+      if (w > 10) return;
+      assert.ok(x >= 0 && x + w <= 1024 && y >= 0 && y + h <= 192);
+      lit.add(Math.round(x / w) + ',' + Math.round(y / h));
+    },
+  };
+  for (const [i, [number, name]] of services.entries()) {
+    lit.clear();
+    count = 0;
+    destination(ctx, i);
+    assert.equal(count, 164 * 26);
+    boards.add([...lit].join('|'));
+    // The centre stroke of I disappeared when 142 used four-column glyphs.
+    if (number === '142' && name.startsWith('PZA')) {
+      const width = (164 - 56 - 4) / name.length;
+      const x = Math.round(58 + name.indexOf('I') * width) + 2;
+      for (let y = 6; y < 20; y++) assert.ok(lit.has(x + ',' + y));
+    }
+  }
+  assert.equal(boards.size, 8);
 });
