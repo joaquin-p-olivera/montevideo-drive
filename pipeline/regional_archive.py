@@ -67,11 +67,16 @@ def verify_world(root, expected):
         for key,entry in original["reports"].items():
             report=read(record(entry))
             require({t["id"] for t in report["sectors"]}==ids, "Source report sectors differ")
-            require(bool(report["seams"]) and all(s["passed"] for s in report["seams"])
+            require((len(ids)==1 or bool(report["seams"])) and all(s["passed"] for s in report["seams"])
                     if key=="area" else report["passed"] is True, "Source validation failed")
     require(seen==set(combined), "Incomplete source coverage")
-    if "crossBatchValidation" in c:
-        require(read(record(c["crossBatchValidation"]))["passed"] is True,"Cross-batch validation failed")
+    singles = {r["tileIds"][0] for r in c["regions"] if len(r["tileIds"]) == 1}
+    if singles or "crossBatchValidation" in c:
+        audit = read(record(c["crossBatchValidation"]))
+        require(audit["passed"] is True, "Cross-batch validation failed")
+        if singles:
+            checked = {sid for e in audit["edges"] if e["surface"] == "terrain" and e["passed"] for sid in e["tiles"]}
+            require(singles <= checked, "Missing singleton boundary audit")
     world=root/"world.json"
     inventory["world.json"]={"path":"world.json","bytes":world.stat().st_size,"sha256":hash_file(world)}
     return [inventory[name] for name in sorted(inventory)]

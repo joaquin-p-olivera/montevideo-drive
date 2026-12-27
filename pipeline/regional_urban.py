@@ -175,7 +175,30 @@ def footprint_record(p,parcel_key,areas):
             "references":references,"geometry":p}
 
 
-def build_footprints(wfs,ground,roof,tr,bounds,areas,out):
+def pin_boundary(found, boundary, areas):
+    """Use the exact neighboring parcel observation only for a unique overlapping owner."""
+    changes = []
+    for bid, feature in sorted(boundary.items()):
+        if bid in found:
+            continue
+        props = feature["properties"]
+        g = shape(feature["geometry"])
+        matches = [r for r in found.values() if r["owner"] == props["owner"]
+                   and r["parcel"] == props["parcel"] and r["id"] not in boundary
+                   and g.intersection(r["geometry"]).area >= .80 * g.union(r["geometry"]).area]
+        if len(matches) != 1:
+            raise ValueError(f"Ambiguous or missing boundary evidence for {bid}")
+        old = matches[0]
+        from regional_seams import canonical_footprint
+        canonical_footprint(g, bid)
+        refs = sorted(sid for sid, a in areas.items() if g.intersection(box(*a["meta"]["bounds"])).area > .01)
+        changes.append(dict(previous=old["id"], id=bid, differenceM2=g.symmetric_difference(old["geometry"]).area))
+        del found[old["id"]]
+        found[bid] = dict(old, id=bid, geometry=g, references=refs)
+    return changes
+
+
+def build_footprints(wfs,ground,roof,tr,bounds,areas,out,boundary=None):
     mask=ndimage.binary_opening(ndimage.binary_closing(np.isfinite(roof),iterations=1),iterations=1)
     blobs=[clean(shape(g)) for g,v in features.shapes(mask.astype("uint8"),mask=mask,transform=tr) if v==1]
     blobs=[p for g in blobs for p in polygon_parts(g) if p.area>=MIN_FOOTPRINT]
@@ -217,11 +240,17 @@ def build_footprints(wfs,ground,roof,tr,bounds,areas,out):
     # A cadastral view can expose overlapping parcels (e.g. PH). Resolve
     # overlaps once, in deterministic largest-first order, before ownership.
     disjoint={}
-    occupied=shapely.GeometryCollection()
+    ordered=sorted(found.values(),key=lambda r:(-r["geometry"].area,r["id"]))
+    tree=shapely.STRtree([r["geometry"] for r in ordered])
+    accepted={}
     overlap_resolved=0
-    for r in sorted(found.values(),key=lambda r:(-r["geometry"].area,r["id"])):
+    for i,r in enumerate(ordered):
         g=r["geometry"]
-        if g.intersection(occupied).area>1e-5:
+        # Earlier pieces can only occupy the original parcel envelope.
+        nearby=[p for j in sorted(tree.query(g)) if j<i for p in accepted[j]]
+        accepted[i]=[]
+        occupied=shapely.union_all(nearby) if nearby else None
+        if nearby and g.intersection(occupied).area>1e-5:
             overlap_resolved+=1
             g=clean(g.difference(occupied))
         for p in polygon_parts(g):
@@ -229,8 +258,9 @@ def build_footprints(wfs,ground,roof,tr,bounds,areas,out):
             if q is None: continue
             q["medianHeightM"]=r["medianHeightM"]
             disjoint[q["id"]]=q
-            occupied=shapely.union_all([occupied,q["geometry"]])
+            accepted[i].append(q["geometry"])
     found=disjoint
+    replacements=pin_boundary(found,boundary or {},areas)
     owned=[v for v in found.values() if v["owner"] in areas]
     external=[v for v in found.values() if v["owner"] not in areas]
     rows=[{"mvd_id":r["id"],"padron":r["parcel"],"owner":r["owner"],"geometry":r["geometry"]} for r in owned]
@@ -240,7 +270,7 @@ def build_footprints(wfs,ground,roof,tr,bounds,areas,out):
         "crs":{"type":"name","properties":{"name":config.CRS}},
         "features":[{"type":"Feature","id":r["id"],"geometry":mapping(r["geometry"]),
                      "properties":{k:v for k,v in r.items() if k!="geometry"}} for r in found.values()]})
-    return {r["id"]:r for r in owned},external,{"lidarBlobs":len(blobs),"edgeRejected":edge_rejections,
+    return {r["id"]:r for r in owned},external,{"boundaryReplacements":replacements,"lidarBlobs":len(blobs),"edgeRejected":edge_rejections,
                                                 "lowRejected":low_rejections,"overlapResolved":overlap_resolved,"externalFootprints":len(external)}
 
 
@@ -573,7 +603,7 @@ def core_layers_valid(report):
         for v in report["surfaces"].values())
 
 
-def run(area_path,out,roofer,jobs, *, acquire=None):
+def run(area_path,out,roofer,jobs, *, acquire=None, boundary=None):
     areas,core,bounds=load_areas(area_path)
     if out.exists(): raise FileExistsError("Choose a fresh output directory")
     out.parent.mkdir(parents=True,exist_ok=True)
@@ -582,7 +612,7 @@ def run(area_path,out,roofer,jobs, *, acquire=None):
         wfs=batch/"wfs"
         sources=(acquire or rw.acquire)(bounds,wfs)
         ground,roof,tr,points=merge_context(areas,bounds,batch/"context.laz")
-        footprints,external,fp_stats=build_footprints(wfs,ground,roof,tr,bounds,areas,batch)
+        footprints,external,fp_stats=build_footprints(wfs,ground,roof,tr,bounds,areas,batch,boundary)
         roofer_out=batch/"roofer"
         roofer_out.mkdir()
         cmd=[roofer,"--lod12","--lod22","--id-attribute","mvd_id","-j",str(jobs),
@@ -676,7 +706,7 @@ def run(area_path,out,roofer,jobs, *, acquire=None):
                 "duplicateBuildingIds":duplicate_count,
                 "crossSectorOwnedBuildings":len(crossing),"externalOwnerFootprints":[{"id":r["id"],"owner":r["owner"],"references":r["references"]} for r in external],
                 "roadSidewalkOverlapM2":overlap,"sectors":reports,"seams":seams}
-        report["passed"]=bool(seams and all(x["passed"] for x in seams)
+        report["passed"]=bool((len(areas)==1 or seams) and all(x["passed"] for x in seams)
             and duplicate_count==0 and overlap<=.01 and fp_overlap["residualM2"]<=.1
             and fp_overlap["interiorOverlapPairs"]==0
             and len(owned_ids)>=.8*len(footprints) and (not footprints or lod_counts.get("2.2",0)>0)
@@ -690,13 +720,14 @@ def run(area_path,out,roofer,jobs, *, acquire=None):
 def main():
     logging.basicConfig(level=logging.INFO,format="%(levelname)s %(message)s")
     p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--boundary",type=Path)
     p.add_argument("--area",type=Path,required=True)
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--roofer",default=config.ROOFER_BIN)
     p.add_argument("--jobs",type=int,default=2)
     p.add_argument("--require-validation",action="store_true")
     args=p.parse_args()
-    report=run(args.area,args.out,args.roofer,args.jobs)
+    report=run(args.area,args.out,args.roofer,args.jobs,boundary=json.loads(args.boundary.read_text()) if args.boundary else None)
     print(json.dumps(report,indent=2))
     if args.require_validation and not report["passed"]: raise SystemExit("Urban validation failed; inspect report")
 

@@ -133,7 +133,8 @@ def rearrange(instances, halo, geometry, areas, approaches, relocate):
                     proposed = exclusion(item, q)
                     if proposed.intersects(approaches) or cuts_passage(paths, proposed):
                         continue
-                    relocate(item, q)
+                    if relocate(item, q) is False:
+                        continue
                     decision.update(action="relocated", correctedXY=list(q.coords[0]))
                     point, disk = q, proposed
                     break

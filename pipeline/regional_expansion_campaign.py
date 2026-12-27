@@ -205,6 +205,8 @@ def run(args):
     districts = neighborhoods.Geography(read(neighborhoods.REFERENCE))
     catalog = lidar.read_catalog(args.catalog) if args.catalog else lidar.fetch_catalog()
     history = []
+    if getattr(args, "deferred", False):
+        require(args.checkpoint and not args.survey, "Deferred recovery needs a certified checkpoint")
     if args.retry_initial:
         require(args.checkpoint and args.target_total and not args.survey, "Expected a failed target campaign")
     with tempfile.TemporaryDirectory(dir=root) as tmp:
@@ -243,7 +245,11 @@ def run(args):
                 previous = receipt["history"] if args.checkpoint else []
                 request.update(targetTotal=args.target_total, count=count, frontier=targets,
                                priorOwners=sorted({sid for b in previous for sid in b["added"]}))
-            if args.retry_initial:
+            if getattr(args, "deferred", False):
+                from regional_campaign_deferred import recover
+                seed, plan = recover(seed, prior, args.certificate, request, data, districts, catalog, Path(tmp))
+                args.repair_limit = 0
+            elif args.retry_initial:
                 plan = retry_initial(args.retry_initial, seed, args.certificate, request, index, world,
                                      data, districts, catalog)
             else:
@@ -264,6 +270,7 @@ def main():
     parser.add_argument("--retry-initial", type=Path)
     parser.add_argument("--revision")
     target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--deferred", action="store_true")
     target.add_argument("--target-total", type=int)
     target.add_argument("--neighborhood")
     target.add_argument("--bounds", nargs=4, type=int)

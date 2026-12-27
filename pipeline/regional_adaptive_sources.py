@@ -43,6 +43,7 @@ def commons(bounds, bbox, *, references=False):
                    gsbbox=f"{n}|{w}|{s}|{e}", gslimit=LIMIT, format="json")
     rows = result["query"]["geosearch"]
     ids = sorted({int(r["pageid"]) for r in rows if inside(bounds, r["lon"], r["lat"])})
+    points = {int(r["pageid"]): (r["lon"], r["lat"]) for r in rows}
     photos = {}
     if ids:
         info = fetch(COMMONS, action="query", prop="imageinfo", iiprop="extmetadata|metadata|mime",
@@ -55,7 +56,7 @@ def commons(bounds, bbox, *, references=False):
             extra = image.get("extmetadata", {})
             license_name = extra.get("LicenseShortName", {}).get("value", "unknown")
             heading = tags.get("GPSImgDirection", extra.get("GPSImgDirection", {}).get("value"))
-            photos[key] = (license_name, heading)
+            photos[key] = (license_name, heading, points[key])
     return summary(photos, len(rows) >= LIMIT or "continue" in result, len(ids)-len(photos), references)
 
 
@@ -68,7 +69,7 @@ def panoramax(bounds, bbox, *, references=False):
         require(point["type"] == "Point", "Invalid capture point")
         if inside(bounds, *point["coordinates"][:2]):
             props = item["properties"]
-            photos[item["id"]] = (props.get("license"), props.get("view:azimuth"))
+            photos[item["id"]] = (props.get("license"), props.get("view:azimuth"), point["coordinates"][:2])
     more = any(link.get("rel") == "next" for link in result["links"])
     return summary(photos, len(rows) >= LIMIT or more, 0, references)
 
@@ -77,7 +78,7 @@ def summary(photos, capped, ignored, references=False):
     # Provider labels are hints, never a rights or camera clearance.
     licenses = Counter()
     records = []
-    for key, (label, heading) in photos.items():
+    for key, (label, heading, *points) in photos.items():
         label = (label or "unknown").upper().replace(" ", "-")
         tag = label if label in LABELS else "otherOrUnknown"
         licenses[tag] += 1
@@ -85,9 +86,13 @@ def summary(photos, capped, ignored, references=False):
             identifier = str(key)
             require(identifier and len(identifier) <= 128 and identifier.isascii()
                     and identifier.replace("-", "").replace("_", "").isalnum(), "Invalid catalog identifier")
-            records.append(dict(id=identifier, licenseLabel=tag, headingTag=heading not in (None, "")))
+            record = dict(id=identifier, licenseLabel=tag, headingTag=heading not in (None, ""))
+            if points:
+                from regional_campaign_sightlines import angle
+                record.update(position=[round(v, 2) for v in PROJECT.transform(*points[0])], headingDeg=angle(heading))
+            records.append(record)
     result = {"status":"capped" if capped else "ok", "photos":len(photos), "otherFiles":ignored,
-            "headingTags":sum(angle not in (None, "") for _,angle in photos.values()), "labels":licenses}
+            "headingTags":sum(angle not in (None, "") for _,angle,*_ in photos.values()), "labels":licenses}
     if references:
         result["references"] = sorted(records, key=lambda r: r["id"])
     return result
