@@ -80,3 +80,7 @@ Calibration uses [run 51916432638](https://github.com/joaquin-p-olivera/montevid
 At 411 sectors the same model leaves 2,810 cells in the urban scenario and 8,109 in the department scenario. The updated estimates are 97.8 and 181.5 runner hours for urban coverage, and 281 and 957 hours for the department. See `capacity.json` inside the offline audit.
 
 These are planning scenarios with no completion guarantee. They exclude queueing, archive jobs, manual work and infrastructure changes. Full-world validation can grow with the map, rural density differs from the calibration sample and observed frame counts leave many fronts unresolved. Plan for sharded integration and incremental retention before the whole-world export approaches runner disk limits. Route streaming bytes measure a specific traversal and cannot predict total RAM, GPU memory or FPS.
+
+## Next expansion
+
+[Stage 11.22](regional-integration-500.md) uses this checkpoint to prepare eight connected batches, reuse verified products and deliver incremental integration files.

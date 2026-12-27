@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import tempfile
 
+from regional_archive import hash_file
 from regional_campaign import atomic, seal
 from regional_campaign_quality import verify
 from regional_world import read, require
@@ -34,7 +35,8 @@ def pack(base, target, out):
     """Only the source manifest is needed on the producer."""
     before, after = manifest(base), manifest(target)
     delta = changes(before, after)
-    require(not out.exists(), "Expected a new delta directory")
+    require(not out.exists() and not any(p.is_symlink() for p in target.rglob("*")),
+            "Unsafe destination or integration")
     with tempfile.TemporaryDirectory(dir=out.parent) as scratch:
         folder = Path(scratch)/"delta"
         (folder/"files").mkdir(parents=True)
@@ -44,6 +46,7 @@ def pack(base, target, out):
             path = folder/"files"/name
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(target/name, path)
+            require(hash_file(path) == after["files"][name], "Damaged target file")
         folder.rename(out)
     return delta
 

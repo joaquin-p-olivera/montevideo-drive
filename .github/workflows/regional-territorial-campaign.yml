@@ -489,6 +489,31 @@ jobs:
           jq -r '.approvals | "Approved catalog \(.revision) with \(.totals.buildings) fallback buildings, \(.totals.props) prop changes and \(.totals.colors) colors."' data/integration/recovery/recovery.json >> "$GITHUB_STEP_SUMMARY"
           jq -r '"## Recovery previews", (.totals | "Estimated buildings \(.estimated)/\(.rejected). Prop previews \(.propPreviews)/\(.flagged). New colors \(.measured), pending \(.missing). Proposed matches \(.proposed)/\(.overlapping).")' data/integration/recovery/recovery.json >> "$GITHUB_STEP_SUMMARY"
           jq -r '"## Incremental integration", (.layers | to_entries[] | "\(.key) reused \(.value.reused), rebuilt \(.value.rebuilt)")' data/products/timings.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Package changed files against the prior integration
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKPOINT_RUN: ${{ inputs.checkpoint_run }}
+        run: |
+          base=data/history
+          if [[ ! -f "$base/integration.json" ]]; then
+            parent=$(jq -r '.history[0].sourceCertificate // empty' data/checkpoint/certificate.json)
+            if [[ ! "$parent" =~ ^[0-9a-f]{64}$ ]]; then exit 0; fi
+            base=data/parent-history
+            if ! python pipeline/regional_campaign_history.py "$parent" "$base"; then
+              echo "::warning::Previous integration unavailable. Delivering the full export."
+              exit 0
+            fi
+            if [[ ! -f "$base/integration.json" ]]; then exit 0; fi
+            jq -e --arg parent "$parent" '.certificate == $parent' "$base/integration.json"
+          fi
+          python pipeline/regional_campaign_delta.py pack "$base" data/integration data/delta
+          jq -r '"## Integration delta", "Reused \(.reused) files, added \(.added | length), updated \(.changed | length), removed \(.removed | length)."' data/delta/delta.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('data/delta/delta.json') != ''
+        with:
+          name: regional-integration-delta
+          path: data/delta/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: regional-integration-metrics
