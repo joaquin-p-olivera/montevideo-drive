@@ -210,6 +210,9 @@ def run(args):
     districts = neighborhoods.Geography(read(neighborhoods.REFERENCE))
     catalog = lidar.read_catalog(args.catalog) if args.catalog else lidar.fetch_catalog()
     history = []
+    if getattr(args, "planned_500", False):
+        require(args.checkpoint and not args.survey and not args.retry_initial, "Expected a new pinned extension")
+        args.target_total = 500
     if getattr(args, "deferred", False):
         require(args.checkpoint and not args.survey, "Deferred recovery needs a certified checkpoint")
     if args.retry_initial:
@@ -254,6 +257,9 @@ def run(args):
                 from regional_campaign_deferred import recover
                 seed, plan = recover(seed, prior, args.certificate, request, data, districts, catalog, Path(tmp))
                 args.repair_limit = 0
+            elif getattr(args, "planned_500", False):
+                from regional_campaign_plan import planned_500
+                plan = planned_500(args.certificate, request, world, index, data, districts, catalog)
             elif args.retry_initial:
                 plan = retry_initial(args.retry_initial, seed, args.certificate, request, index, world,
                                      data, districts, catalog)
@@ -277,6 +283,7 @@ def main():
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--deferred", action="store_true")
     target.add_argument("--target-total", type=int)
+    target.add_argument("--planned-500", action="store_true")
     target.add_argument("--neighborhood")
     target.add_argument("--bounds", nargs=4, type=int)
     target.add_argument("--resume", action="store_true")

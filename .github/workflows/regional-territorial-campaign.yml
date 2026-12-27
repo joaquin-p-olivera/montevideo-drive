@@ -8,7 +8,7 @@ on:
         options: [campaign-plan, campaign, verify-checkpoint, verify-rivera, verify-recovery, quality, recover, backup, restore-backup, prime, benchmark-browser]
         default: campaign-plan
       area:
-        description: Neighborhood, grid bounds, auto-400 or deferred
+        description: Neighborhood, grid bounds, auto-N, planned-500 or deferred
         default: 'Pocitos'
       campaign_source:
         type: choice
@@ -47,6 +47,8 @@ on:
       - pipeline/regional_recovery*.py
       - pipeline/reference/recovery/**
       - pipeline/reference/recovery-approved.zip
+      - pipeline/reference/expansion-500.zip
+      - web/tools/smoke-regional-lab.py
       - pipeline/regional_campaign_*.py
       - pipeline/regional_revisit_views.py
       - pipeline/territory_tests/**
@@ -239,6 +241,8 @@ jobs:
             args+=(--count "$COUNT" --batch-size "$SIZE" --photo-limit "$PHOTOS")
             if [[ "$AREA" == deferred ]]; then
               args+=(--deferred)
+            elif [[ "$AREA" == planned-500 ]]; then
+              args+=(--planned-500 --repair-limit 5)
             elif [[ "$AREA" =~ ^auto-([0-9]+)(-retry-[0-9]+)?$ ]]; then
               args+=(--target-total "${BASH_REMATCH[1]}" --repair-limit 5)
               if [[ -d data/failure ]]; then args+=(--retry-initial data/failure); fi

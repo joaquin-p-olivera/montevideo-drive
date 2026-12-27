@@ -1,6 +1,9 @@
 """Resolve municipal names or grid bounds into an exact, connected expansion queue."""
 from collections import defaultdict
+import json
+from pathlib import Path
 import unicodedata
+import zipfile
 
 import regional_campaign_scale as scale
 import regional_expansion as expansion
@@ -89,9 +92,9 @@ def prospects(request, index, data, districts, catalog, saved, *, pinned=None):
     return plan, surveys, certified, rows
 
 
-def prepare(request, index, data, districts, catalog, saved, *, world=None):
+def prepare(request, index, data, districts, catalog, saved, *, world=None, pinned=None):
     require(request["baseline"] == index["worldRevision"], "Wrong initial revision")
-    plan, surveys, certified, rows = prospects(request, index, data, districts, catalog, saved)
+    plan, surveys, certified, rows = prospects(request, index, data, districts, catalog, saved, pinned=pinned)
     if world is not None:
         require(world["revision"] == request["baseline"], "Wrong neighbor baseline")
     priorities = owner_priorities(world, rows) if world is not None else {}
@@ -107,6 +110,24 @@ def prepare(request, index, data, districts, catalog, saved, *, world=None):
                      surveyDigests=[digest(encoded(s)) for s in surveys], eligible=len(rows),
                      groups=groups, selected=selected,
                      neighborDemand={rows[c]["id"]: n for c, n in priorities.items()}, **extra))
+
+
+CHECKPOINT_411 = "8209e9b1cd59e4fe696767b2ae6fc5dd469a49a3f3eefc826fbbcd14a282748b"
+PLAN_500 = "caaf16d59c39610871067aece47314421008d845bf23fdd98c9fcf3a4ab4b0d4"
+
+
+def planned_500(certificate, request, world, index, data, districts, catalog):
+    """Replay the reviewed frontier against current inputs before any reconstruction."""
+    require(certificate == CHECKPOINT_411, "Expected the approved 411-sector certificate")
+    with zipfile.ZipFile(Path(__file__).parent/"reference/expansion-500.zip") as archive:
+        plan = json.loads(archive.read("plan.json"))
+    require(plan["revision"] == PLAN_500 and seal({k: v for k, v in plan.items() if k != "revision"}) == plan
+            and plan["request"] == request and plan["indexRevision"] == index["revision"]
+            and plan["boundaryRevision"] == data["revision"] and plan["neighborhoodRevision"] == districts.revision
+            and plan["surveys"], "Stale plan, evidence or budgets. Review a new auto-500 plan.")
+    computed = prepare(request, index, data, districts, catalog, None, world=world, pinned=plan["surveys"])
+    require(computed == plan, "Expansion selection changed since planning")
+    return computed
 
 
 def next_build(plan, number, world, catalog):
