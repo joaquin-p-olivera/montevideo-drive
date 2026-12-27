@@ -1,0 +1,22 @@
+{
+  "baseline": "e00d95e",
+  "hz": 30,
+  "actors": 18,
+  "node": "v24.22.3",
+  "before": {
+    "samples": 900,
+    "medianMs": 1.573,
+    "p95Ms": 3.925,
+    "maxDeltaTurnDegrees": 19.1,
+    "maxTurnDegrees": 19.1,
+    "backwardMps": 0
+  },
+  "after": {
+    "samples": 900,
+    "medianMs": 1.65,
+    "p95Ms": 2.873,
+    "maxDeltaTurnDegrees": 1.8,
+    "maxTurnDegrees": 11.53,
+    "backwardMps": 0
+  }
+}

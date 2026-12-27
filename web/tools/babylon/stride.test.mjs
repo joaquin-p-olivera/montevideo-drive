@@ -56,6 +56,32 @@ test('Rocketbox stance on level pavement, Buceo grades and low steps', async (t)
         .getTranslation()
         .asArray()
         .map((a) => a * 1000);
+    // Same anatomical lead at opposite quarter cycles, for both rigs.
+    const urban = { walkSpeed: 1.3, phase: 0, travel: 0, run: 0 };
+    const stride = (look.entry.height / look.entry.bind) * (i === 16 ? 1.45652 : 1.21404);
+    for (const fraction of [0.25, 0.75]) {
+      const leads = [0, 0.5, 1].map((run) => {
+        p.animate(0, false, true, urban, null, { travel: stride * fraction, standing: 0, run });
+        return pt('L Foot')[0] - pt('R Foot')[0];
+      });
+      assert.ok(leads.every((x) => Math.sign(x) === Math.sign(leads[0]) && Math.abs(x) > 300));
+    }
+    const phases = [];
+    const animate = p.animate;
+    p.animate = (...args) => {
+      animate(...args);
+      phases.push(args[5].phase);
+    };
+    for (let j = 0; j < 90; j++) {
+      urban.run = j >= 15 && j < 60 ? 1 : 0;
+      urban.travel += (urban.run ? 3.25 : 1.3) / 30;
+      p.mesh.rotation.y = 0;
+      p.move(j / 30, false, j === 0, urban, null);
+    }
+    p.animate = animate;
+    const steps = phases.slice(1).map((v, j) => (1 + v - phases[j]) % 1);
+    assert.ok(steps.every((step) => step > 0 && step < 0.11));
+    assert.ok(Math.abs(steps[54] - ((3.25 / 30) * p.runRatio) / stride) < 0.001);
     for (const slope of [0, grade, -grade, 'step', 'Buceo']) {
       let before;
       for (const v5 of [false, true]) {
