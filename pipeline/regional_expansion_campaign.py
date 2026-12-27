@@ -30,6 +30,7 @@ class Seed:
     index: Path
     observations: Path
     reuse: Path | None = None
+    certificate: str | None = None
 
     def validate(self):
         archive.verify_world(self.world, self.revision)
@@ -80,7 +81,8 @@ def restore(bundle, destination, expected):
             "Incorrect or damaged campaign bundle")
     revision = receipt["worldRevision"]
     archive.restore(bundle/"world.zip", destination, revision)
-    seed = Seed(destination, revision, bundle/"index/index.json", bundle/"observations.json", bundle/"incremental")
+    seed = Seed(destination, revision, bundle/"index/index.json", bundle/"observations.json",
+                bundle/"incremental", expected)
     world, index = seed.validate()
     for product in ("territory.json", "preview/facades.json", "incremental/snapshot.json", "camera-queue.json"):
         layer = read(bundle/product)

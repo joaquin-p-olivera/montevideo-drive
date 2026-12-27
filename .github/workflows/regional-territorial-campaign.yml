@@ -5,7 +5,7 @@ on:
       operation:
         type: choice
         description: Plan, build, verify or prepare a checkpoint for integration
-        options: [campaign-plan, campaign, verify-checkpoint, verify-rivera, verify-recovery, quality, recover, backup, restore-backup, prime, benchmark-browser]
+        options: [campaign-plan, campaign, verify-checkpoint, verify-rivera, verify-recovery, quality, recover, backup, restore-backup, prime, benchmark-browser, verify-delta]
         default: campaign-plan
       area:
         description: Neighborhood, grid bounds, auto-N, planned-500 or deferred
@@ -16,7 +16,7 @@ on:
         options: [pilot-304, reference-300, resume, repair, next]
         default: pilot-304
       checkpoint_run:
-        description: Checkpoint run, or source key for restore-backup
+        description: Checkpoint run, restore source key or base..target runs for verify-delta
       certificate:
         description: Approved certificate for resume, repair, next, verification, quality or recovery
       batch_size:
@@ -269,6 +269,7 @@ jobs:
           if [[ -f data/series/progress.json ]]; then
             jq -r '"", "Certified \(.reached) of \(.target) sectors. First pass analyzed \(.camera.analyzed) images out of \(.camera.allocated) allocated. Repairs \(.repairs)."' data/series/progress.json >> "$GITHUB_STEP_SUMMARY"
           fi
+          jq -r '.history[] | select(.verification.browserCoverage) | .verification.browserCoverage | "Chromium visited \(.visited) sectors and reused \(.reused | length) single-core observations."' "data/series/$(jq -r .directory data/series/latest.json)/certificate.json" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always() && steps.checkpoint.outputs.directory != ''
         with:
@@ -284,6 +285,49 @@ jobs:
             data/series/latest.json
             data/series/progress.json
             data/series/diagnostics/
+  verify-delta:
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'verify-delta'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Identify the two integration runs
+        id: runs
+        env:
+          PAIR: ${{ inputs.checkpoint_run }}
+        run: |
+          [[ "$PAIR" =~ ^([0-9]+)[.][.]([0-9]+)$ ]]
+          echo "base=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          echo "target=${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            pipeline
+            architecture
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy scipy geopandas rasterio pillow 'laspy[lazrs]>=2.5' 'mapbox_earcut>=1.0' shapely==2.2.0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.runs.outputs.base }}
+          name: regional-integration
+          path: data/base
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.runs.outputs.target }}
+          name: regional-integration
+          path: data/target
+      - run: python pipeline/regional_campaign_delta.py compare data/base data/target data/delta
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-integration-delta
+          path: |
+            data/comparison.json
+            data/delta/
+          if-no-files-found: error
   prime:
     if: github.event_name == 'workflow_dispatch' && (inputs.operation == 'prime' || inputs.operation == 'benchmark-browser')
     runs-on: ubuntu-24.04
@@ -397,8 +441,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SOURCE: ${{ inputs.certificate }}
         run: |
-          number=$(python pipeline/regional_campaign_products.py locate "$SOURCE")
-          echo "run=$number" >> "$GITHUB_OUTPUT"
+          parent=$(jq -r '.history[0].sourceCertificate // empty' data/checkpoint/certificate.json)
+          for candidate in "$SOURCE" "$parent"; do
+            if [[ "$candidate" =~ ^[0-9a-f]{64}$ ]]; then
+              number=$(python pipeline/regional_campaign_products.py locate "$candidate")
+              if [[ -n "$number" ]]; then
+                echo "run=$number" >> "$GITHUB_OUTPUT"
+                echo "source=$candidate" >> "$GITHUB_OUTPUT"
+                break
+              fi
+            fi
+          done
       - uses: actions/download-artifact@v4
         id: reuse
         if: steps.products.outputs.run != ''
@@ -406,11 +459,11 @@ jobs:
         with:
           github-token: ${{ github.token }}
           run-id: ${{ steps.products.outputs.run }}
-          name: regional-products-${{ inputs.certificate }}
+          name: regional-products-${{ steps.products.outputs.source }}
           path: data/prior-products
       - name: Refresh legacy layers and verify all integration assets
         env:
-          SOURCE: ${{ inputs.certificate }}
+          SOURCE: ${{ steps.products.outputs.source }}
           REUSE: ${{ steps.reuse.outcome }}
           CERTIFICATE: ${{ (inputs.operation == 'quality' || inputs.operation == 'recover') && inputs.certificate || needs.campaign.outputs.certificate }}
           MAPILLARY_ACCESS_TOKEN: ${{ inputs.quality_owners > 0 && inputs.photo_limit > 1 && secrets.MAPILLARY_ACCESS_TOKEN || '' }}

@@ -195,6 +195,9 @@ def certify(previous, work, build, plan, history, token, *, traversal=None):
     require((city/"world.json").read_bytes() == (work/"restored/world.json").read_bytes(), "Restore differs")
     record = dict(previous=previous.revision, worldRevision=revision, added=added,
                   territoryRevision=refreshed["revision"], verification=verification, walls=wall, accessibility=access)
+    # A resumed campaign may have no integration for the intermediate checkpoint.
+    if not history and previous.certificate:
+        record["sourceCertificate"] = previous.certificate
     photos.atomic(out/"plan.json", plan)
     receipt = photos.seal(dict(kind="regional-campaign-certificate", schemaVersion=1,
                                worldRevision=revision, planRevision=plan["revision"],
