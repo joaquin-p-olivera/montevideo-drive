@@ -59,7 +59,7 @@ def reconstruct(tile, neighbors, surfaces, props, barriers):
     return result
 
 
-def refresh(root, world):
+def refresh(root, world, *, cache=None):
     tiles = {t["id"]: t for t in world["tiles"]}
     owners = {sid: r["id"] for r in world["regions"] for sid in r["tileIds"]}
     props = {sid: read(root/t["metadata"]["props"]["path"]) for sid, t in tiles.items()}
@@ -71,11 +71,18 @@ def refresh(root, world):
     for sid in legacy:
         x, y = tiles[sid]["index"]
         context[sid] = sorted(tiles.keys() & {tile_id(x+i, y+j) for i in (-1, 0, 1) for j in (-1, 0, 1)})
-    selected = sorted({key for group in context.values() for key in group})
-    logging.info("Recovering sidewalks for %d legacy sectors", len(legacy))
+    barriers = network.Barriers(props, evidence).buildings
+    missing = []
+    for sid in legacy:
+        nav = cache.load(sid, context[sid], tiles, barriers) if cache else None
+        if nav is None:
+            missing.append(sid)
+        else:
+            props[sid]["pedestrianNavigation"] = nav
+    selected = sorted({key for sid in missing for key in context[sid]})
+    logging.info("Recovering sidewalks for %d legacy sectors", len(missing))
     with ThreadPoolExecutor(max_workers=3) as pool:
         surfaces = dict(zip(selected, pool.map(lambda s: sidewalk(root, tiles[s]), selected)))
-        barriers = network.Barriers(props, evidence).buildings
 
         def recover(sid):
             try:
@@ -83,8 +90,11 @@ def refresh(root, world):
             except (ValueError, geo.errors.GEOSException) as exc:
                 raise ValueError(f"Cannot reconstruct {sid}: {exc}") from exc
 
-        for sid, nav in zip(legacy, pool.map(recover, legacy)):
+        for sid, nav in zip(missing, pool.map(recover, missing)):
             props[sid]["pedestrianNavigation"] = nav
+    if cache:
+        for sid in legacy:
+            cache.save(sid, props[sid]["pedestrianNavigation"])
     graph = network.build(root, world["tiles"], owners, props, evidence)
     require(not graph["missingSectors"], "Incomplete pedestrian inventory")
     logging.info("Network %s", graph["stats"])
