@@ -49,6 +49,9 @@ export function syncAvatar(scene, source, shadow, skin) {
       if (src.name === 'foot-contact') {
         obj.material = new PBRMaterial(src.name, scene);
         obj.material.unlit = true;
+        // This unlit disc has no lighting normals to rescale. Stretching it
+        // on the first walking pose must not switch shader variants.
+        obj.ignoreNonUniformScaling = true;
         obj.material.disableDepthWrite = true;
         obj.material.zOffset = -1;
         obj.hasVertexAlpha = true;

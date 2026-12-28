@@ -79,7 +79,7 @@ function describe({ g, materials }) {
   return { left, right, top, bottom, g, materials, bytes, mesh: null, backdrop: distant(g.kind) };
 }
 
-function upload(scene, { g, materials, split }) {
+export function upload(scene, { g, materials, split }) {
   const mesh = new Mesh(g.kind, scene);
   const data = new VertexData();
   data.positions = g.positions;
@@ -125,6 +125,9 @@ export function streaming(
 ) {
   const detailRadius = (level) => reach[level] + (volume && level > 0 ? 16 : 0);
   const tiles = sources.map(describe);
+  // Initial CPU sources stay available for remounting even outside the
+  // residency window. Downloaded roof/paint sectors join the list later.
+  const sourceGeometryBytes = tiles.reduce((total, tile) => total + tile.bytes, 0);
   const walls = [],
     activeWalls = [];
   let splitTiles = 0;
@@ -314,6 +317,8 @@ export function streaming(
     blockers: (eye, planes) => blockers(activeWalls, eye, planes),
     prefetch: smoothUploads ? prefetch : undefined,
     work: () => ({
+      sourceGeometryBytes,
+      residentBytes,
       uploadedTiles,
       evictedTiles,
       queuedUploads: pending.length,

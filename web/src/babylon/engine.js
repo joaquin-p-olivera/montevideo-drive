@@ -1,3 +1,14 @@
+import { firstView } from './frame-check.js';
+import { WebGPUCacheRenderPipeline } from '@babylonjs/core/Engines/WebGPU/webgpuCacheRenderPipeline.js';
+import {
+  animatedUVs,
+  surfaceSamples,
+  prepareInstances,
+  retainStudyEffects,
+  studyBindings,
+} from './solano-preparation.js';
+import { solanoDay } from './solano-day.js';
+import { applyEnamel } from './solano-skin.js';
 import { TrimCoverage } from './trim-coverage.js';
 import { historySample, resolveMotion, limitJitter } from './play-history.js';
 import { PaintCoverage, preparePaint } from './paint-coverage.js';
@@ -88,6 +99,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   let { enhanced, graded, planar, integral } = settings;
   if (pilot?.volume) pilot.singleBounce = settings.singleBounce;
   const engine = prepared ?? (await prepareGPU(canvas, integral, settings.webgl));
+  const bindings = settings.preparePipelines ? studyBindings() : null;
+  if (bindings) retainStudyEffects(engine);
   const scene = new Scene(engine);
   const instrumentation = new SceneInstrumentation(scene);
   scene.useRightHandedSystem = true;
@@ -335,15 +348,23 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           map.anisotropicFilteringLevel = 1;
         mat.bumpTexture.level = 0.42;
       }
-      if (pilot.showcase && pilot.film?.materials) cornerFinish(mat, texture);
+      if (g.kind === 'solano-enamel') applyEnamel(mat, texture);
+      if (pilot.solano) {
+        // Brushed returns keep their silhouettes without sharp specular
+        // peaks from the masonry normal field on narrow metal faces.
+        if (['trim', 'flashing', 'metal'].includes(g.kind)) {
+          mat.roughness = Math.max(mat.roughness, 0.61);
+          mat.specularIntensity = 0.44;
+        } else cornerFinish(mat, texture);
+      } else if (pilot.showcase && pilot.film?.materials) cornerFinish(mat, texture);
       if (pilot.volume && g.kind === 'residential-pane')
         mat.emissiveTexture = texture(residenceSheet(true, true));
       await finishGround(
         mat,
         g.kind,
         texture,
-        pilot.riveraBlock,
-        pilot.districtStudy,
+        pilot.riveraBlock || pilot.solano,
+        pilot.districtStudy || pilot.solano,
         pilot.film?.materials,
         pilot.film?.glass,
         pilot.showcase && engine.getCaps().maxTextureSize >= 4096 && !settings.compactScans
@@ -462,7 +483,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     });
   }
   if (enhanced) {
-    ao = daylight(scene, camera, light, shadow, integral, pilot?.stablePlay);
+    if (!pilot?.solano) ao = daylight(scene, camera, light, shadow, integral, pilot?.stablePlay);
     grade(pipeline, graded);
   }
   if (pilot) {
@@ -517,36 +538,37 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     await pilot.view.ready?.();
   }
-  const reflection = new SSRRenderingPipeline(
-    'Rivera',
-    scene,
-    [camera],
-    false,
-    Constants.TEXTURETYPE_HALF_FLOAT
-  );
-  if (!reflection.isSupported) throw Error('El adaptador no admite SSR');
-  reflection.maxDistance = 65;
-  reflection.maxSteps = pilot ? 146 : 220;
-  reflection.step = 3;
-  reflection.thickness = 0.26;
-  reflection.enableSmoothReflections = true;
-  reflection.reflectivityThreshold = 0.045;
-  // Keep the planar road pass dominant. Restrict screen-space hits to
-  // higher reflectance surfaces to avoid tracing the paint into the lane.
   const gain = integral ? 0.31 : 1.35;
-  reflection.strength = ssr ? gain : 0;
-  reflection.useFresnel = true;
-  reflection.blurDispersionStrength = 0.019;
-  reflection.reflectionSpecularFalloffExponent = 0.82;
-  if (integral) {
-    reflection.maxSteps = 128;
-    reflection.reflectivityThreshold = 0.145;
-    reflection.thickness = 0.082;
-    reflection.step = 2;
-    reflection.blurDispersionStrength = 0.013;
-    pilot.motionAA = motionAA;
-    pilot.sky = atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection);
-  } else new FxaaPostProcess('AA', 1, camera);
+  let reflection;
+  if (pilot?.solano) {
+    pilot.sky = solanoDay(scene, camera, light, shadow, materials, pilot);
+  } else {
+    reflection = new SSRRenderingPipeline('Rivera', scene, [camera], false, Constants.TEXTURETYPE_HALF_FLOAT);
+    if (!reflection.isSupported) throw Error('El adaptador no admite SSR');
+    reflection.maxDistance = 65;
+    reflection.maxSteps = pilot ? 146 : 220;
+    reflection.step = 3;
+    reflection.thickness = 0.26;
+    reflection.enableSmoothReflections = true;
+    reflection.reflectivityThreshold = 0.045;
+    // Keep the planar road pass dominant. Restrict screen-space hits to
+    // higher reflectance surfaces to avoid tracing the paint into the lane.
+    reflection.strength = ssr ? gain : 0;
+    reflection.useFresnel = true;
+    reflection.blurDispersionStrength = 0.019;
+    reflection.reflectionSpecularFalloffExponent = 0.82;
+    if (integral) {
+      reflection.maxSteps = 128;
+      reflection.reflectivityThreshold = 0.145;
+      reflection.thickness = 0.082;
+      reflection.step = 2;
+      reflection.blurDispersionStrength = 0.013;
+      pilot.motionAA = motionAA;
+      pilot.sky = atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection);
+    } else new FxaaPostProcess('AA', 1, camera);
+  }
+  let preparation;
+  if (settings.preparePipelines) animatedUVs(materials, settings.solano);
   function setPose({ eye, aim, fov }) {
     if (motionAA) pose = { eye, aim, fov };
     camera.position.copyFromFloats(...eye);
@@ -563,6 +585,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     engine.beginFrame();
     scene.render();
     engine.endFrame();
+    bindings?.afterFrame();
   }
   return {
     motionAA,
@@ -577,6 +600,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       else engine.resize();
     },
     style(options) {
+      if (!reflection) return;
       reflection.strength = options.ssr ? gain : 0;
       pilot.sky.apply(options);
     },
@@ -593,6 +617,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     draw,
     calls: () => instrumentation.drawCallsCounter.current,
     frameWork: () => ({
+      ...(settings.solano !== undefined
+        ? { pipelines: WebGPUCacheRenderPipeline.NumPipelineCreationLastFrame }
+        : {}),
+      ...bindings?.stats(),
       reflectedMeshes: paneStats?.()?.submitted ?? 0,
       activeIndices: scene.getActiveIndices(),
       instances: pilot?.actors?.visibility?.(),
@@ -601,9 +629,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     grade: (on) => grade(pipeline, on),
     resize: () => engine.resize(),
     ssr: (on) => {
-      reflection.strength = on ? gain : 0;
+      if (reflection) reflection.strength = on ? gain : 0;
     },
     stats: () => ({
+      preparation,
       ...(integral
         ? {
             motionAA,
@@ -635,7 +664,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           }
         : {}),
       webgpu: engine.isWebGPU,
-      ssr: reflection.isReady() && reflection.strength > 0,
+      ...(pilot?.solano
+        ? { mainSamples: engine.currentSampleCount, postPasses: camera._postProcesses.filter(Boolean).length }
+        : {}),
+      ssr: !!reflection && reflection.isReady() && reflection.strength > 0,
       planar: !!(rain && wet && planar),
       indices: scene.getActiveIndices(),
       width: engine.getRenderWidth(),
@@ -658,6 +690,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     async present(checkFrame) {
       // Babylon can clear its ready observers without settling whenReadyAsync.
       // Surface a terminal shader failure or an expired wait to the launcher.
+      const warm = settings.preparePipelines && !preparation;
+      const start = performance.now();
+      const samples = warm ? surfaceSamples(scene, materials, pilot.ground) : [];
       let expired, failed;
       try {
         const failure = new Promise((_, reject) => {
@@ -667,17 +702,38 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           });
         });
         await Promise.race([scene.whenReadyAsync(), failure]);
+        if (warm) {
+          const before = WebGPUCacheRenderPipeline.NumCacheMiss;
+          // The motion pass binds its previous instance matrices on frame two.
+          for (let i = 0; i < (motionAA ? 2 : 1); i++) {
+            prepareInstances(scene, paneStats ? () => paneStats.prime(draw, samples) : draw);
+            await new Promise((r) => requestAnimationFrame(r));
+          }
+          preparation = {
+            pipelines: WebGPUCacheRenderPipeline.NumCacheMiss - before,
+            ms: performance.now() - start,
+          };
+        }
       } finally {
+        // The study retains effects independently of the disposable samples.
+        for (const mesh of samples) mesh.dispose(false, false);
         scene.onReadyTimeoutObservable.remove(expired);
         engine.onEffectErrorObservable.remove(failed);
       }
       for (let k = 0; k < 36; k++) {
         draw();
-        const ready = k >= 2 && scene.isReady() && (!reflection.isEnabled || reflection.isReady());
+        const ready = k >= 2 && scene.isReady() && (!reflection?.isEnabled || reflection.isReady());
         // Queue the copy during this frame, before the swap texture expires.
         const visible = ready && checkFrame ? checkFrame() : true;
         await new Promise((r) => requestAnimationFrame(r));
         if (ready && (await visible)) {
+          if (settings.preparePipelines) {
+            // The automatic run presents the reset pose without a readback.
+            // Finish those submissions before handing control to the driver.
+            const queue = canvas.getContext('webgpu')?.getConfiguration?.()?.device.queue;
+            if (!checkFrame && queue) await firstView(queue.onSubmittedWorkDone(), 90000);
+            if (warm) preparation.firstViewMs = performance.now() - start;
+          }
           if (enhanced && !pilot) shadow.getShadowMap().refreshRate = 0;
           return;
         }

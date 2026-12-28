@@ -1,3 +1,4 @@
+import { skin } from './solano-skin.js';
 import { shopFittings, shopPrint } from './corner-shop.js';
 import { photoBay } from './facade-shops.js';
 import { retailStrips } from '../rivera-lab/strips.js';
@@ -158,7 +159,7 @@ export function bedPaving(plane, { nx, ny, cell }, paving) {
   for (const [i, depth] of recess) surface.array[i * 3 + 1] -= depth;
 }
 
-export function retail(parts, add, { riveraTrial: study, frontage, showcase, integral: play } = {}) {
+export function retail(parts, add, { riveraTrial: study, frontage, showcase, integral: play, solano } = {}) {
   const openings = parts.find((m) => m.userData.shopOpenings).userData.shopOpenings;
   const anchor = openings[displayBays(openings).indexOf(true)];
   if (!anchor) throw Error('Missing Solano display datum');
@@ -168,7 +169,7 @@ export function retail(parts, add, { riveraTrial: study, frontage, showcase, int
     -116.12997 - 0.80540968 * 94 + 0.59271852 * 29,
   ];
   const angle = Math.atan2(0.59271852, 0.80540968);
-  if (showcase) {
+  if (showcase || solano) {
     const print = shopPrint();
     const panel = unit(false);
     const part = (side, kind, color, x, y, z, w, h, d) => {
@@ -224,6 +225,10 @@ export function retail(parts, add, { riveraTrial: study, frontage, showcase, int
       const pitch = (end - from) / count;
       const at = (u, offset) =>
         place(origin, angle, side ? 18 + offset : u, 0, side ? u : -offset, 1, 1, 1, side ? -Math.PI / 2 : 0);
+      if (solano) {
+        add('solano-enamel', skin(from, end), at(0, 0));
+        continue;
+      }
       const positions = [],
         indices = [],
         rgb = [],
@@ -281,7 +286,7 @@ export function retail(parts, add, { riveraTrial: study, frontage, showcase, int
       }
     }
   }
-  if (study || frontage) {
+  if (study || frontage || solano) {
     // Match the two canopy returns, folded top cap and downlights in the
     // street survey. Reuse the metal and lamp batches across both faces.
     for (const side of [false, true]) {
@@ -314,7 +319,7 @@ export function retail(parts, add, { riveraTrial: study, frontage, showcase, int
         detail('flashing', 0x676f73, u, 4.79, 0.195, 0.078, 2.04, 0.065);
       }
     }
-    if (!frontage)
+    if (!frontage && !solano)
       for (const u of [4.01, 5.86]) {
         detailHandle(u);
       }

@@ -54,6 +54,11 @@ test('One skinned player follows the GE skeleton through stance, sprint and a tu
     return transforms.slice();
   };
   const rest = pose(0, 0);
+  const contact = scene.getMeshByName('foot-contact');
+  contact.computeWorldMatrix(true);
+  assert.notEqual(contact.scaling.x, contact.scaling.z);
+  assert.equal(contact.material.unlit, true);
+  assert.equal(contact.nonUniformScaling, false);
   for (const bone of skeleton.bones) assert.equal(bone.getTransformNode().name, bone.name);
   for (let frame = 0; frame < 30; frame++) pose(5, frame * 0.02);
   const sprint = pose(5, 0.62);

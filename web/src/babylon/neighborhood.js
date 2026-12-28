@@ -436,7 +436,8 @@ export function neighborhood(
   street = false,
   volume = false,
   showcase = false,
-  deepFronts = false
+  deepFronts = false,
+  solano = false
 ) {
   const a = city.arrays,
     p = a.wall_pos;
@@ -445,7 +446,7 @@ export function neighborhood(
   const { face, flush } = facadeStreams(add, integral, volume);
   const stats = { openings: 0, recessedFronts: 0, terraceTriangles: 0 };
   if (integral) Object.assign(stats, { slabEdges: 0, upperPaneTriangles: 0 });
-  if (volume)
+  if (volume || solano)
     Object.assign(stats, { parapets: 0, slidingFrames: 0, layeredBays: 0, canopies: 0, juliets: 0 });
   const infill = (cell, ...triangle) =>
     face('residential-pane', windowTint, ...triangle.map((p) => paneVertex(p, cell, p[3], p[4])));
@@ -487,7 +488,7 @@ export function neighborhood(
       stats.terraceTriangles++;
       continue;
     }
-    const near = volume && (distance < 180 || Math.hypot(x + 172, y + 130) < 92);
+    const near = solano ? distance < 65 : volume && (distance < 180 || Math.hypot(x + 172, y + 130) < 92);
     if (
       near &&
       kind !== 'tower' &&
@@ -554,7 +555,7 @@ export function neighborhood(
     integral,
     showcase
   );
-  if (integral) stats.shopBays = shopRecesses(face, details, volume, deepFronts);
+  if (integral) stats.shopBays = shopRecesses(face, details, volume || solano, deepFronts);
   if (integral && street) Object.assign(stats, streetElevations(city, ground, face, covered, volume));
   flush();
   return stats;

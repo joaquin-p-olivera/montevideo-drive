@@ -91,6 +91,25 @@ export function storePanel(anchor, floor) {
   };
 }
 
+// Streamed sectors share a material. Use one small representative per
+// layout, including separate ordinary and instanced draws.
+export function mirrorSamples(list) {
+  const samples = new Map();
+  for (const mesh of list) {
+    if (!mesh.isEnabled() || !mesh.isVisible || !mesh.material) continue;
+    // Wheel copies share their source material but need an instanced draw.
+    if (mesh.sourceMesh) {
+      samples.set(mesh.sourceMesh, mesh);
+      continue;
+    }
+    if (!mesh.geometry) continue;
+    const key = mesh.material.uniqueId + '/' + mesh.geometry.getVerticesDataKinds().join(',');
+    const previous = samples.get(key);
+    if (!previous || mesh.getTotalIndices() < previous.getTotalIndices()) samples.set(key, mesh);
+  }
+  return [...samples.values()];
+}
+
 export function shopMirror(scene, pilot, mat, enabled) {
   if (!mat || !pilot.shopOpenings) return;
   const panels = panes(pilot.shopOpenings);
@@ -118,9 +137,12 @@ export function shopMirror(scene, pilot, mat, enabled) {
     glazing.gain = 1.48;
     glazing.recess = true;
   }
+  const reflectable = (m) => m.material !== mat && m.material !== store?.glass && m.name !== 'shop-glass';
   let active = null,
+    priming = false,
     previous = null;
   scene.onBeforeRenderObservable.add(() => {
+    if (priming) return;
     const eye = scene.activeCamera;
     const next = enabled()
       ? dominant(panels, eye.position, eye.getForwardRay().direction, active, pilot.stablePlay)
@@ -140,12 +162,36 @@ export function shopMirror(scene, pilot, mat, enabled) {
     // already supplies the streamed buildings, crowd and both fleet LODs.
     if (previous !== pilot.mirror.renderList) {
       previous = pilot.mirror.renderList;
-      target.renderList = previous.filter(
-        (m) => m.material !== mat && m.material !== store?.glass && m.name !== 'shop-glass'
-      );
+      target.renderList = previous.filter(reflectable);
     }
   });
-  return () => (active ? { ...stats, ...(display && active === display ? { storefront: true } : {}) } : null);
+  const read = () =>
+    active || priming ? { ...stats, ...(display && active === display ? { storefront: true } : {}) } : null;
+  // A mirror uses a different target format, winding and clip plane. The
+  // main pass cannot populate these pipelines. Prime only at initial load.
+  read.prime = (draw, samples) => {
+    if (!panels.length || !enabled() || active) return draw();
+    const previousPlane = target.mirrorPlane;
+    const previousFilter = target.getCustomRenderList;
+    const previousList = target.renderList;
+    priming = true;
+    try {
+      target.mirrorPlane = panels[0].plane;
+      target.renderList = pilot.mirror.renderList.filter(reflectable);
+      for (const sample of samples ?? []) if (sample.name === 'garage') target.renderList.push(sample);
+      target.getCustomRenderList = (_pass, list) => mirrorSamples(list);
+      scene.customRenderTargets.push(target);
+      draw();
+    } finally {
+      priming = false;
+      const index = scene.customRenderTargets.indexOf(target);
+      if (index >= 0) scene.customRenderTargets.splice(index, 1);
+      target.getCustomRenderList = previousFilter;
+      target.renderList = previousList;
+      target.mirrorPlane = previousPlane;
+    }
+  };
+  return read;
 }
 
 class ShopReflection extends CityMaterial {
