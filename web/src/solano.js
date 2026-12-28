@@ -525,7 +525,8 @@ export function solanoDetails(
   block = false,
   street = false,
   storefront = null,
-  blockSites = null
+  blockSites = null,
+  foldedShop = false
 ) {
   const openings = [];
   const lettering = [];
@@ -671,7 +672,8 @@ export function solanoDetails(
         yaw: angle + (side > 0 ? Math.PI : 0),
       });
     }
-    const openShop = frontage && (build === express || build === expressSide);
+    const shop = build === express || build === expressSide;
+    const openShop = frontage && shop;
     function windowBay(u, z, w, h, depth, panes, tint, display = false) {
       if (blockSites && (build === redHouse || (build === terrace && z > 5))) {
         fit(
@@ -764,7 +766,8 @@ export function solanoDetails(
       const u = length - 1.04;
       const bottom = threshold(u, 2.065) - 0.015;
       fit('entrances', 'bronze', u, bottom, 2.065, 1.8 / 2.4, (3.2 - bottom) / 3.6, 1);
-    } else if (openShop) build(box, windowBay, length, sign, threshold, true);
+    } else if (shop)
+      build(box, windowBay, length, sign, threshold, { recessed: openShop, folded: foldedShop });
     else build(box, windowBay, length, sign, threshold);
     if (openShop && build === expressSide) {
       // Small red blade under the Rivera canopy, visible along the pavement.
@@ -1667,7 +1670,7 @@ const tataWhite = 0xe8e6e1,
 const tataParapet = 0x737b83,
   tataRib = 0x4d545c,
   tataRed = 0xc8102e;
-function tataFront(box, bay, w, sign, threshold, openings, corner, start = 0, recessed = false) {
+function tataFront(box, bay, w, sign, threshold, openings, corner, start, { recessed, folded }) {
   const wrap = corner ? 0.72 : 0; // fascia and parapet turn the corner at u = w
   const sill = 0.42;
   // Plinth follows the sloping sidewalk: one piece per metre, from just below grade to the sill.
@@ -1722,7 +1725,7 @@ function tataFront(box, bay, w, sign, threshold, openings, corner, start = 0, re
       box(u, 2.835, 0.48, 0.196, 0.029, 0.196, 0x6c6b69, METAL);
       box(u, 2.83, 0.48, 0.145, 0.013, 0.145, 0xfffaeb);
     }
-  if (!recessed)
+  if (!recessed && !folded)
     for (let u = start + 0.12; u < w + wrap; u += 0.28) box(u, 3.76, 0.17, 0.07, 2.05, 0.06, tataRib, METAL);
   // "24 HS" cards hang inside the first window of each kind that carries one.
   for (const [u0, u1, , card] of openings)
@@ -1736,7 +1739,8 @@ function expressPanel(box, sign, x, width) {
   sign('TaTa express', 3.33, 0.868, '#1b1b1d', '#ffffff', x, width, 0.58);
 }
 
-function express(box, bay, w, sign, threshold, recessed = false) {
+function express(box, bay, w, sign, threshold, options = {}) {
+  const { recessed } = options;
   if (recessed) {
     // Keep the original cap, opposite wall and party wall. Both shop
     // faces need clear space behind the windows for the display rooms.
@@ -1758,13 +1762,14 @@ function express(box, bay, w, sign, threshold, recessed = false) {
     ],
     true,
     0,
-    recessed
+    options
   );
   expressPanel(box, sign, 1.75, 2.3);
   sign('TaTa', 3.33, recessed ? 0.78 : 0.73, '#8e9398', '#ffffff', w - 3.4, 2.7, 0.8);
 }
 
-function expressSide(box, bay, w, sign, threshold, recessed = false) {
+function expressSide(box, bay, w, sign, threshold, options = {}) {
+  const { recessed } = options;
   // From the Grido end (u = 0) to the Solano corner (u = w).
   const g = threshold(1.8);
   if (recessed) {
@@ -1789,7 +1794,7 @@ function expressSide(box, bay, w, sign, threshold, recessed = false) {
     ],
     true,
     3.6,
-    recessed
+    options
   );
   expressPanel(box, sign, 5.05, 2.4);
   sign('TaTa', 3.33, recessed ? 0.78 : 0.73, '#8e9398', '#ffffff', 12.4, 3.0, 0.8);

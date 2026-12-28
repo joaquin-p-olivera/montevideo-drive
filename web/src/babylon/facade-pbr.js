@@ -32,6 +32,10 @@ export function finishFacade(mat, kind, texture, image) {
     mat.useMetallnessFromMetallicTextureBlue = true;
     mat.useAmbientOcclusionFromMetallicTextureRed = true;
     mat.metallic = mat.roughness = 1;
+    if (kind === 'folded-sheet') {
+      for (const map of [mat.albedoTexture, mat.bumpTexture, mat.metallicTexture])
+        map.anisotropicFilteringLevel = 1;
+    }
     return;
   }
   if (kind === 'balcony-rail' || kind === 'shelter-pane') {

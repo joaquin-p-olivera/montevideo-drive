@@ -318,7 +318,7 @@ function cityLayers(city, ground, add, enhanced, pilot) {
 }
 
 export function survey(parts, add, enhanced, pilot) {
-  if (enhanced) retail(parts, add, pilot?.riveraTrial, pilot?.frontage, pilot?.showcase);
+  if (enhanced) retail(parts, add, pilot ?? {});
   let counter = 0;
   const tint = {};
   for (const mesh of parts) {
@@ -523,7 +523,8 @@ export async function district(enhanced = false, pilot = null) {
     pilot?.riveraBlock,
     pilot?.streetStudy,
     pilot?.storefront,
-    pilot?.blockSites
+    pilot?.blockSites,
+    enhanced && !!pilot?.integral
   );
   flattenSetbacks(city, ground);
   gradeVerge(details, ground);
