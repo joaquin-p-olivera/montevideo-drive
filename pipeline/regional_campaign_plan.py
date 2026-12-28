@@ -85,6 +85,11 @@ def prospects(request, index, data, districts, catalog, saved, *, pinned=None):
     require(surveys, "No survey prospects in this area")
     plan = territory.build(data, districts, index, revision, surveys)
     certified = {tuple(t["index"]) for t in plan["tiles"] if t["status"] == "certified"}
+    if request.get("urbanOnly"):
+        # Restrict the candidate pool for both initial selection and seam repairs.
+        urban = scale.urban_areas(request, plan)
+        require(urban and all(urban[c] > 0 for c in certified), "Nonurban baseline")
+        targets &= {t["id"] for t in plan["tiles"] if urban[tuple(t["index"])] > 0}
     eligible = {t["id"] for t in plan["tiles"] if t["id"] in targets and t["status"] == "candidate"
                 and t["edgeSteps"] is not None}
     candidates = growth.candidates(surveys, catalog, certified)

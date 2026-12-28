@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import lidar_catalog as lidar
 import regional_archive as archive
 from regional_campaign import atomic, seal
-from regional_campaign_scale import URBAN_FIRST, frontier, progress
+from regional_campaign_scale import URBAN_FIRST, URBAN_STEP, check_milestone, frontier, progress
 from regional_campaign_traversal import Traversal
 from regional_campaign_delivery import certify, inventory
 from regional_campaign_history import resume
@@ -212,6 +212,10 @@ def retry_initial(folder, seed, certificate, request, index, world, data, distri
 
 
 def run(args):
+    milestone = getattr(args, "urban_milestone", None)
+    if milestone is not None:
+        require(args.checkpoint and (args.resume or (args.history and args.target_total == milestone)),
+                "Continuous expansion requires a checkpoint and verified survey history")
     root = args.out.resolve()
     root.mkdir(parents=True)
     require(0 <= args.photo_limit <= 100 and args.max_batches >= 0, "Invalid campaign budgets")
@@ -258,6 +262,9 @@ def run(args):
             if args.target_total is not None:
                 from regional_territory import build as territory
                 count = args.target_total - len(world["tiles"])
+                if milestone is not None:
+                    require(count == URBAN_STEP, "Wrong urban milestone baseline")
+                    request["urbanOnly"] = True
                 # A reviewed plan or first-batch retry must replay its original policy.
                 policy = None if getattr(args, "planned_500", False) else URBAN_FIRST
                 if args.retry_initial:
@@ -284,6 +291,8 @@ def run(args):
                                      data, districts, catalog)
             else:
                 plan = prepare(request, index, data, districts, catalog, args.survey, world=world)
+        if milestone is not None:
+            check_milestone(plan, milestone)
         atomic(root/"plan.json", plan)
         logging.info("Selected %d sectors across %d batches", len(plan["selected"]), len(plan["groups"]))
         if not args.plan_only:
@@ -297,6 +306,7 @@ def main():
     for name in ("world", "index", "observations", "checkpoint", "out", "catalog", "history"):
         parser.add_argument("--"+name, type=Path, required=name == "out")
     parser.add_argument("--certificate")
+    parser.add_argument("--urban-milestone", type=int)
     parser.add_argument("--retry-initial", type=Path)
     parser.add_argument("--revision")
     target = parser.add_mutually_exclusive_group(required=True)
