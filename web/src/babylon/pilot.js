@@ -12,7 +12,7 @@ export async function buceo(canvas, settings) {
   const pilot = {
     session: settings.session,
     stablePlay: settings.stablePlay,
-    coveredWires: settings.stablePlay && !settings.webgl,
+    coveredWires: settings.coveredWires,
     film: settings.film,
     volume: settings.volume,
     showcase: settings.showcase,

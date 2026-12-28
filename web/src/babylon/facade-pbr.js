@@ -1,3 +1,4 @@
+import { CityMaterial } from './city-material.js';
 import { relief } from './survey-finish.js';
 import { towerLights } from './facade-atlas.js';
 // Integral-only surface response. Texture inputs are the CC0 scans already
@@ -20,6 +21,12 @@ export function finishFacade(mat, kind, texture, image) {
     mat.metallic = mat.roughness = 1;
     return;
   }
+  if (kind === 'folded-sheet') {
+    mat.roughness = 0.71;
+    mat.metallic = 0.15;
+    new SheetProjection(mat);
+    return;
+  }
   const finish = relief(kind);
   if (finish) {
     mat.albedoTexture = texture(finish.albedo);
@@ -32,10 +39,6 @@ export function finishFacade(mat, kind, texture, image) {
     mat.useMetallnessFromMetallicTextureBlue = true;
     mat.useAmbientOcclusionFromMetallicTextureRed = true;
     mat.metallic = mat.roughness = 1;
-    if (kind === 'folded-sheet') {
-      for (const map of [mat.albedoTexture, mat.bumpTexture, mat.metallicTexture])
-        map.anisotropicFilteringLevel = 1;
-    }
     return;
   }
   if (kind === 'balcony-rail' || kind === 'shelter-pane') {
@@ -113,5 +116,52 @@ export function finishFacade(mat, kind, texture, image) {
     mat.emissiveTexture = mat.albedoTexture;
     mat.emissiveColor.set(0.29, 0.3, 0.28);
     mat.directIntensity = 0.46;
+  }
+}
+
+// On a folded surface each facet otherwise has a different projected texel
+// density. Project the finish onto the crown along the view ray so all facets
+// agree on the rib phase and its screen derivative, without moving any vertices.
+class SheetProjection extends CityMaterial {
+  constructor(material) {
+    super(material, 'Sheet projection', 187, {}, true, true);
+  }
+  getClassName() {
+    return 'SheetProjection';
+  }
+  getAttributes(attributes) {
+    if (!attributes.includes('uv')) attributes.push('uv');
+  }
+  chunks(stage) {
+    if (stage === 'vertex')
+      return {
+        CUSTOM_VERTEX_DEFINITIONS: `
+        #ifndef UV1
+        attribute uv: vec2f;
+        #endif
+        varying sheetData: vec2f;`,
+        CUSTOM_VERTEX_UPDATE_WORLDPOS: 'vertexOutputs.sheetData = vertexInputs.uv;',
+      };
+    if (stage !== 'fragment') return null;
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: 'varying sheetData: vec2f;',
+      CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
+      let sheetAxis: vec3f = vec3f(-normalW.z,0.,normalW.x);
+      let sheetFacing: f32 = dot(viewDirectionW,normalW);
+      let sheetSlope: f32 = dot(viewDirectionW,sheetAxis)/max(sheetFacing,0.02);
+      let sheetPhase: f32 = fragmentInputs.sheetData.x+fragmentInputs.sheetData.y*sheetSlope;
+      let sheetWidth: f32 = fwidth(sheetPhase);
+      // Width is in periods per pixel. Remove harmonics first, then the
+      // fundamental at Nyquist. Keep the same mean as the near profile
+      // (26% crown and two half-weight 12.5% transitions).
+      let sheetWeight: f32 = (1.-smoothstep(0.22,0.5,sheetWidth))*smoothstep(0.02,0.1,sheetFacing);
+      let sheetWave: f32 = cos(6.2831853*sheetPhase);
+      let sheetClose: f32 = 1.-smoothstep(0.13,0.255,abs(fract(sheetPhase+0.5)-0.5));
+      let sheetNear: f32 = 1.-smoothstep(0.055,0.20,sheetWidth);
+      let sheetRib: f32 = 0.385 + sheetWeight*mix(0.49*sheetWave,sheetClose-0.385,sheetNear);
+      surfaceAlbedo *= 0.22+0.76*sheetRib;
+      normalW=normalize(normalW+sheetAxis*(0.17*sheetNear*sheetWeight*sin(6.2831853*sheetPhase)));
+      `,
+    };
   }
 }

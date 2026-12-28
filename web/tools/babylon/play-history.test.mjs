@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { wireRibbon, wireScale } from '../../src/babylon/wire-coverage.js';
+import { ShaderLanguage } from '@babylonjs/core';
+import { WireCoverage, wireRibbon, wireScale } from '../../src/babylon/wire-coverage.js';
 import { taaPixelShaderWGSL } from '@babylonjs/core/ShadersWGSL/taa.fragment.js';
 import { historySample, resolveMotion } from '../../src/babylon/play-history.js';
 
@@ -93,6 +94,18 @@ test('cable ribbon covers both sides at both ends with two triangles', () => {
     assert.equal(a.color.getX(i), i % 2);
   }
   assert.equal(wireScale(1080, 1), wireScale(540, 1) / 2);
+});
+
+test('cable coverage translates to WebGL 2 in compatible Play', () => {
+  const wire = WireCoverage.prototype;
+  const vertex = wire.getCustomCode('vertex', ShaderLanguage.GLSL).CUSTOM_VERTEX_UPDATE_WORLDPOS;
+  const fragment = wire.getCustomCode('fragment', ShaderLanguage.GLSL).CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR;
+  assert.match(vertex, /wireScale/);
+  assert.match(fragment, /fwidth/);
+  assert.doesNotMatch(
+    vertex + fragment,
+    /\blet\b|vec[234]f|f32|vertexOutputs\.|fragmentInputs\.|uniforms\.|scene\./
+  );
 });
 
 test('WebGPU jitter is bounded on the Play camera without modifying shared offsets or other views', async () => {

@@ -35,6 +35,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const test = params.has('test');
   const { settings, session } = gameSession(params);
   settings.webgl = webgl;
+  // Cable coverage is independent of the temporal and spatial pipelines.
+  settings.coveredWires = !params.has('rivera');
   settings.stablePlay = !params.has('rivera') && params.get('stability') !== '0';
   settings.spatial = settings.stablePlay && params.get('spatial') !== '0';
   settings.fixedExposure = test && params.get('exposure') === 'fixed';

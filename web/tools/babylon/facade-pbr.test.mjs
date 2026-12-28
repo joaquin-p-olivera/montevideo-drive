@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { decodeCity, Ground } from '../../src/data.js';
 import { solanoDetails } from '../../src/solano.js';
 import { neighborhood } from '../../src/babylon/neighborhood.js';
+import { NullEngine, PBRMaterial, Scene, ShaderLanguage } from '@babylonjs/core';
 import { finishFacade } from '../../src/babylon/facade-pbr.js';
 import { shopType, photoBay, cornerBay } from '../../src/babylon/facade-shops.js';
 import { displayBays } from '../../src/rivera-lab/display.js';
@@ -147,5 +148,28 @@ test('tower lighting stays inside existing glazing and repeats over 32 storeys',
   } finally {
     if (previous === undefined) delete globalThis.document;
     else globalThis.document = previous;
+  }
+});
+
+test('Ta-Ta projects the rib period in both renderers without allocating relief maps', (t) => {
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const material = new PBRMaterial('sheet', new Scene(engine));
+  finishFacade(material, 'folded-sheet', () => assert.fail('Unexpected texture allocation'));
+  const sheet = material.pluginManager.getPlugin('Sheet projection');
+  const attributes = ['position', 'normal'];
+  sheet.getAttributes(attributes);
+  sheet.getAttributes(attributes);
+  assert.deepEqual(attributes, ['position', 'normal', 'uv']);
+  for (const lang of [ShaderLanguage.WGSL, ShaderLanguage.GLSL]) {
+    const vertex = sheet.getCustomCode('vertex', lang).CUSTOM_VERTEX_UPDATE_WORLDPOS;
+    const pixel = sheet.getCustomCode('fragment', lang).CUSTOM_FRAGMENT_BEFORE_LIGHTS;
+    assert.doesNotMatch(vertex, /worldPos|positionUpdated/);
+    assert.match(pixel, /fwidth\(sheetPhase\)/);
+    if (lang === ShaderLanguage.GLSL)
+      assert.doesNotMatch(
+        vertex + pixel,
+        /\blet\b|f32|vec3f|vertexOutputs\.|vertexInputs\.|fragmentInputs\./
+      );
   }
 });
