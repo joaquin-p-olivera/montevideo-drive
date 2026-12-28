@@ -1,5 +1,5 @@
 import { freePlayWatch } from './solano-watch.js';
-import { prepareSolano } from './solano-review.js';
+import { preparePlay, prepareSolano } from './solano-review.js';
 import { frameCheck, firstView } from './frame-check.js';
 import { recoveryURL } from '../../public/launch.mjs';
 import { honk, reactionFrame, resetReactions } from './pedestrian-reactions.mjs';
@@ -51,6 +51,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   if (settings.integratedBlock && settings.storefront === 'coffee')
     settings.interior = rooms.includes(room) ? room : 'cafe';
   settings.temporal = temporalPlay(params, settings);
+  preparePlay(params, settings);
   prepareSolano(params, settings);
   const manual =
     settings.solano && params.get('manual') === '1' && !params.has('route') && !params.has('pair');

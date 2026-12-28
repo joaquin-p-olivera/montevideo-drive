@@ -617,7 +617,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     draw,
     calls: () => instrumentation.drawCallsCounter.current,
     frameWork: () => ({
-      ...(settings.solano !== undefined
+      ...(settings.solano !== undefined || settings.preparePipelines
         ? { pipelines: WebGPUCacheRenderPipeline.NumPipelineCreationLastFrame }
         : {}),
       ...bindings?.stats(),
@@ -715,7 +715,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           };
         }
       } finally {
-        // The study retains effects independently of the disposable samples.
+        // The engine retains effects independently of the disposable samples.
         for (const mesh of samples) mesh.dispose(false, false);
         scene.onReadyTimeoutObservable.remove(expired);
         engine.onEffectErrorObservable.remove(failed);
