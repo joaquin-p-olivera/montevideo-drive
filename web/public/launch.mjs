@@ -9,13 +9,26 @@ export function gameURL(current, gpu) {
   return url.href;
 }
 
+// Both passes need WebGPU. Older retries can leave a WebGL or compatibility
+// URL behind, including on the second pass of a comparison.
+export function solanoURL(current) {
+  const url = new URL(current);
+  const p = url.searchParams;
+  if (!p.has('test') || (p.get('pair') !== 'solano' && p.get('solano') !== '1')) return null;
+  for (const key of ['renderer', 'stability', 'temporal']) p.delete(key);
+  return url.href;
+}
+
 export async function boot(current, gpu, load, redirect, fail) {
+  const solano = solanoURL(current);
+  if (solano && !gpu) return fail(Error('WebGPU no está disponible en esta pestaña.'));
+  if (solano && solano !== new URL(current).href) return redirect(solano);
   const useGPU = !!gpu && !['webgl', 'three'].includes(new URL(current).searchParams.get('renderer'));
   try {
     const game = await load();
     await game.startGame(!useGPU);
   } catch (error) {
-    if (useGPU) {
+    if (useGPU && !solano) {
       console.warn('WebGPU startup failed', error);
       return redirect(gameURL(current, false));
     }

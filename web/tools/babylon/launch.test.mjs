@@ -57,3 +57,38 @@ test('empty frames use basic WebGPU, then basic WebGL once, preserving the saved
   }
   assert.equal(new URL(recoveryURL(play, false, true)).searchParams.get('renderer'), 'webgl');
 });
+
+test('Solano preserves the original failure and never tries WebGL', async () => {
+  for (const params of ['pair=solano', 'pair=solano&solano=1', 'solano=1&manual=1']) {
+    const url = 'https://example.org/play.html?test=1&' + params;
+    const error = Error('lost device');
+    const load = async () => ({
+      startGame(gl) {
+        assert.equal(gl, false);
+        throw error;
+      },
+    });
+    await boot(url, true, load, assert.fail, (e) => assert.equal(e, error));
+    await boot(url, false, assert.fail, assert.fail, (e) => assert.match(e.message, /WebGPU/));
+  }
+});
+
+test('Solano repairs old compatibility links once without losing the second pass', async () => {
+  const url = 'https://example.org/play.html?test=1&route=rivera&pair=solano&solano=0&resumePair=1';
+  const visits = [];
+  const visit = (current) =>
+    boot(
+      current,
+      true,
+      async () => ({ startGame: (gl) => visits.push(gl) }),
+      (target) => {
+        assert.equal(target, url);
+        assert.equal(visits.length, 0);
+        visits.push(target);
+        return visit(target);
+      },
+      assert.fail
+    );
+  await visit(url + '&renderer=webgl&stability=0&temporal=0');
+  assert.deepEqual(visits, [url, false]);
+});

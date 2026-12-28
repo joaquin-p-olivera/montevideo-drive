@@ -96,8 +96,16 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const backend = webgl ? 'WebGL 2' : 'WebGPU';
   const compatible = params.get('stability') === '0' && params.get('temporal') === '0';
   el('backend').textContent = compatible ? backend + ' compatible' : backend;
-  let retrying = false;
+  let retrying = false,
+    firstViewError;
+  const solanoTest = settings.solano !== undefined;
   function recover(reason, lost = false) {
+    if (solanoTest) {
+      // A compatibility reload would invalidate the comparison and hide
+      // a blank first frame or lost device from the launch screen.
+      firstViewError = reason instanceof Error ? reason : Error(reason);
+      return false;
+    }
     const url = recoveryURL(location.href, webgl, lost);
     if (!url || retrying) return false;
     retrying = true;
@@ -541,6 +549,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     if (recover(error, true) || retrying) return;
     throw error;
   }
+  if (firstViewError) throw firstViewError;
   if (retrying) return;
   hud();
   const continuing = !!save.saved;

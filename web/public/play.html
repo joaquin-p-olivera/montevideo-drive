@@ -52,12 +52,13 @@
 <div id="credits"><a href="./models/buceo/torino.md">Torino © FrankFkN · adaptado · CC BY 4.0</a> · <a href="./models/elysee-taxi.md">C-Elysée © Nieve5677 · adaptado · CC BY 4.0</a> · © Intendencia de Montevideo · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap y colaboradores</a> · ODbL · <a href="https://www.mapillary.com/app/?pKey=1632134304603562">Vidriera adaptada © sirgabouy / Mapillary</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></div>
 <script>window.BUILD_ID = "dev";</script>
 <script type="module">
-  import {boot, compatibleURL} from './launch.mjs?v=dev';
+  import {boot, compatibleURL, solanoURL} from './launch.mjs?v=dev';
   const params = new URLSearchParams(location.search);
+  const solano = solanoURL(location.href);
   for (const link of document.querySelectorAll('a[data-backend]')) {
     const gl = link.dataset.backend === 'webgl';
     link.href = compatibleURL(location.href, gl);
-    link.hidden = (!gl && !navigator.gpu) || location.href === link.href;
+    link.hidden = !!solano || (!gl && !navigator.gpu) || location.href === link.href;
   }
   const load = [null, 'volume', 'showcase'].includes(params.get('rivera')) && params.get('civilian') !== '0'
     ? () => import('./babylon/civilian-game.js?v=dev')
@@ -69,8 +70,16 @@
       document.getElementById('status').textContent =
         'No se pudo mostrar la ciudad. Podés reintentar sin borrar tu partida.';
       const button = document.getElementById('start');
-      button.textContent = 'Reintentar';
-      button.onclick = () => location.reload();
+      if (solano) {
+        const status = document.getElementById('status');
+        status.style.cssText = 'max-width:min(80vw,42rem);overflow-wrap:anywhere';
+        status.textContent = 'Solano requiere WebGPU. Abrí la prueba en una pestaña de Chrome y cerrá las otras ventanas del juego. ';
+        const detail = document.createElement('small');
+        detail.textContent = String(error?.message || error).slice(0, 220);
+        status.append(document.createElement('br'), detail);
+      }
+      button.textContent = solano ? 'Reintentar con WebGPU' : 'Reintentar';
+      button.onclick = () => solano && solano !== location.href ? location.replace(solano) : location.reload();
       button.disabled = false;
     });
 </script>
