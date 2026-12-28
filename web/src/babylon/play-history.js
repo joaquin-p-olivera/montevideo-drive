@@ -2,7 +2,7 @@ const stillJitter = 0.42;
 
 // Called once per presented view. Discard history on teleports, lens
 // changes and abrupt pans without perturbing the simulation camera.
-export function historySample(previous, eye, aim, fov, height = 540) {
+export function historySample(previous, eye, aim, fov, height = 540, stable = false) {
   const dir = aim.map((v, i) => v - eye[i]);
   const len = Math.hypot(...dir) || 1;
   const axis = dir.map((v) => v / len);
@@ -16,7 +16,9 @@ export function historySample(previous, eye, aim, fov, height = 540) {
   // several frames, even when the driver stops abruptly.
   const travel = ((turn + distance / 10) * height) / (2 * Math.tan(fov / 2));
   const amount = Math.min(1, travel / 1.2);
-  const desired = stillJitter - 0.28 * amount * amount * (3 - 2 * amount);
+  // Let camera translation provide the subpixel phases during a pan.
+  // A second offset across a narrow grille makes the bright slats pulse.
+  const desired = stillJitter - (stable ? 0.4 : 0.28) * amount * amount * (3 - 2 * amount);
   const jitter = cut ? stillJitter : Math.min(desired, previous.jitter + 0.035);
   return { eye: [...eye], axis, fov, cut, factor, jitter };
 }
@@ -115,4 +117,70 @@ export function limitJitter(scene, camera, amplitude = () => undefined) {
   scene.onDisposeObservable.addOnce(() => {
     scene._getTaaJitter = read;
   });
+}
+
+// A bilinear lookup erases edge contrast every time history moves by a
+// fraction of a pixel. Combine the middle two Catmull-Rom weights along
+// each axis and omit the four low-weight corners. Normalize the five taps
+// and keep the same neighbourhood and disocclusion tests as regular Play.
+export function resolveCubic(name, stage, code) {
+  const original = 'var h=textureSample(historySampler,historySamplerSampler,input.vUV+v.xy);';
+  const base = resolveMotion(name, stage, code);
+  if (base === code || !base.includes(original)) return base;
+  return base.replace(
+    original,
+    `
+    let size = vec2f(textureDimensions(historySampler,0));
+    let texel = 1./size;
+    let priorPixel = (input.vUV + v.xy)*size;
+    let origin = floor(priorPixel-0.5)+0.5;
+    let f = priorPixel-origin;
+    let a = -0.5*f*(1.-f)*(1.-f);
+    let d = -0.5*f*f*(1.-f);
+    let mid = 1.-a-d;
+    let c2 = f*(0.5+f*(2.-1.5*f));
+    let center = (origin+c2/mid)*texel;
+    let lo = (origin-1.)*texel;
+    let hi = (origin+2.)*texel;
+    let w = vec4f(a.x*mid.y,d.x*mid.y,a.y*mid.x,d.y*mid.x);
+    let h0 = textureSampleLevel(historySampler,historySamplerSampler,center,0.);
+    let hx0 = textureSampleLevel(historySampler,historySamplerSampler,vec2f(lo.x,center.y),0.);
+    let hx1 = textureSampleLevel(historySampler,historySamplerSampler,vec2f(hi.x,center.y),0.);
+    let hy0 = textureSampleLevel(historySampler,historySamplerSampler,vec2f(center.x,lo.y),0.);
+    let hy1 = textureSampleLevel(historySampler,historySamplerSampler,vec2f(center.x,hi.y),0.);
+    let interp = (h0*mid.x*mid.y + hx0*w.x + hx1*w.y + hy0*w.z + hy1*w.w)
+      / (mid.x*mid.y + dot(w,vec4f(1.)));
+    // Limit ringing around a bright detail, before the current-frame clamp.
+    var h = clamp(interp,0.78*h0,1.18*h0+0.008);
+  `
+  );
+}
+
+// Keep the cubic pass for low-contrast detail. On thin high-contrast
+// strokes its negative lobes can amplify a one-frame highlight. Use the
+// same five taps to measure the local range and damp that correction.
+// Reject a bright outlier only if the reprojected history is still valid.
+export function resolveStable(name, stage, code) {
+  const cubic = resolveCubic(name, stage, code);
+  const filter = 'var h = clamp(interp,0.78*h0,1.18*h0+0.008);';
+  const weight = 'let weight=select(response,1.0,outside || uniforms.factor>=1.);';
+  if (!cubic.includes(filter) || !cubic.includes(weight)) return cubic;
+  return cubic
+    .replace(
+      filter,
+      `
+    let low = min(h0,min(min(hx0,hx1),min(hy0,hy1)));
+    let high = max(h0,max(max(hx0,hx1),max(hy0,hy1)));
+    let swing = dot((high-low).rgb,vec3f(0.2126,0.7152,0.0722));
+    let ridge = smoothstep(0.04,0.31,swing);
+    var h = mix(h0,clamp(interp,max(low,0.78*h0),min(high,1.18*h0+0.008)),1.-0.75*ridge);
+    `
+    )
+    .replace(
+      weight,
+      `
+      let transient = ridge*(1.-rejected)*smoothstep(0.02,0.16,changed);
+      let weight=select(response*(1.-0.48*transient),1.0,outside || uniforms.factor>=1.);
+    `
+    );
 }

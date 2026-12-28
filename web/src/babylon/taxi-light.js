@@ -21,6 +21,7 @@ const receivers = [
   'plinth',
   'columns',
   'metal',
+  'metal-rail',
 ];
 
 export function taxiLight(shell, materials) {

@@ -1,4 +1,4 @@
-import { postWidth } from './trim-coverage.js';
+import { postWidth, railHeight } from './trim-coverage.js';
 import { wireRibbon } from './wire-coverage.js';
 import { blockTrees, blockContainers } from './rivera-block.js';
 import { approachPaint } from './pereyra-paint.js';
@@ -92,7 +92,7 @@ class Channel {
   }
 }
 
-function batcher(tiled = false, integral = false, stablePlay = false) {
+function batcher(tiled = false, integral = false, stablePlay = false, coveredRails = false) {
   const groups = new Map();
   function add(kind, g, m = id, tint = white, map = null, r = 0, tile = 0) {
     // Bucket triangles by their first vertex. Keep long edges intact and
@@ -131,6 +131,11 @@ function batcher(tiled = false, integral = false, stablePlay = false) {
     // Preserve the post footprint before transforming and batching the
     // surveyed boxes. Metal is opaque, so its vertex alpha is available.
     const width = stablePlay && kind === 'metal' && g.attributes.finishData ? postWidth(world.m) : 1;
+    const rail =
+      coveredRails && kind === 'metal' && g.attributes.finishData && index?.length === 36
+        ? railHeight(world.m)
+        : 0;
+    if (rail) kind = 'metal-rail';
     // Surveyed shop shells also carry their own flat caps. Split only
     // broad upward box faces, preserving all four walls and the soffit.
     if (
@@ -178,7 +183,7 @@ function batcher(tiled = false, integral = false, stablePlay = false) {
           }
           b.positions.push(p.x - origin[0], p.y - origin[1], p.z - origin[2]);
           b.normals.push(n.x, n.y, n.z);
-          b.colors.push(c.r, c.g, c.b, width);
+          b.colors.push(c.r, c.g, c.b, rail ? 0.5 + position.getY(i) * rail : width);
           if (tile) {
             const top = Math.abs(n.y) > 0.6;
             b.uv.push((top || Math.abs(n.z) > 0.6 ? p.x : p.z) / tile, (top ? -p.z : p.y) / tile);
@@ -529,7 +534,7 @@ export async function district(enhanced = false, pilot = null) {
   flattenSetbacks(city, ground);
   gradeVerge(details, ground);
   const integral = !!pilot?.integral;
-  const { add, finish } = batcher(!!pilot, integral, pilot?.stablePlay);
+  const { add, finish } = batcher(!!pilot, integral, pilot?.stablePlay, pilot?.coveredRails);
   const coast = [];
   if (integral) {
     city.rambla = props.rambla;
