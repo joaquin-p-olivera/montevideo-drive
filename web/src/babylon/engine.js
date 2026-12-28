@@ -32,7 +32,7 @@ import { SignBack } from './sign-back.js';
 import { Dunes } from './dunes.js';
 import { createExplore } from './explore.js';
 import { finishFacade } from './facade-pbr.js';
-import { finishGround, dampPaving, masonry } from './ground.js';
+import { finishGround, dampPaving, masonry, playScans } from './ground.js';
 import { installHero } from './hero.js';
 import { groundCoords } from './bounce.js';
 import { atmosphere } from './skyline.js';
@@ -199,6 +199,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   const roads = [],
     tiles = [],
     materials = new Map();
+  const scans = prepareGame && integral && !pilot.film?.materials ? playScans(groups) : undefined;
+  const times = pilot?.loadTimes;
+  const actorsStart = times && performance.now();
   if (pilot) {
     if (pilot.showcase && settings.loadCivilian) {
       pilot.riveraModels = await installRivera(scene, pilot).catch((error) => {
@@ -251,6 +254,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         shadow.addShadowCaster(mesh);
     }
   }
+  const materialsStart = times && performance.now();
+  if (times) times.actorsMs = materialsStart - actorsStart;
   for (const g of groups) {
     const s = surface(g);
     if (pilot?.film?.materials) s.map = filmTexture(s.map);
@@ -369,7 +374,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         pilot.districtStudy || pilot.solano,
         pilot.film?.materials,
         pilot.film?.glass,
-        pilot.showcase && engine.getCaps().maxTextureSize >= 4096 && !settings.compactScans
+        pilot.showcase && engine.getCaps().maxTextureSize >= 4096 && !settings.compactScans,
+        scans
       );
       if (g.kind === 'road-signs' || g.kind === 'stop-plates') new SignBack(mat);
       if ((g.kind === 'ground' || g.kind === 'roof') && pilot.cover) {
@@ -420,6 +426,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   if (pilot?.blockSites?.length) pilot.fitted = await installBlock(scene, shadow, pilot.blockSites);
   if (integral) exposure(scene, materials, pilot);
   if (integral) await installHero(scene, pilot, shadow);
+  if (times) times.materialsMs = performance.now() - materialsStart;
   if (pilot?.film?.detail || pilot?.stablePlay) {
     // High frequency normal detail and polished trim alias before FXAA.
     // Limit specular variance on the affected PBR surfaces only.
@@ -722,6 +729,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           }
           const parallel = prepareGame && (await prepareHidden(engine, prime, passes));
           preparation = {
+            ...times,
             sceneReadyMs,
             parallel,
             pipelines: WebGPUCacheRenderPipeline.NumCacheMiss - before,

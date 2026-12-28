@@ -2,6 +2,7 @@ import { busControl } from './bus-control.js';
 import { centerSun } from './film.js';
 import { createNavigator } from './navigator.js';
 import { createDrive } from './drive.js';
+import { heroBody } from './hero.js';
 import { createActors } from './actors.js';
 import { rig, visibility } from './blocks.js';
 import { district } from './district.js';
@@ -33,10 +34,15 @@ export async function buceo(canvas, settings) {
     neighborhood,
   };
   // Let the browser acquire the device during transfer of the common grid.
-  const [data, device] = await Promise.all([
+  const early = pilot.integral && settings.preparePipelines && pilot.solano === undefined;
+  const started = performance.now();
+  const [data, device, body] = await Promise.all([
     district(true, pilot),
     prepareGPU(canvas, pilot.integral, settings.webgl, !!settings.session),
+    early ? heroBody(pilot) : null,
   ]);
+  if (body) pilot.heroBody = body;
+  if (settings.tracePlay) pilot.loadTimes = { districtMs: performance.now() - started };
   const drive = (pilot.drive = createDrive(pilot.city, pilot.ground, pilot.start, pilot.integral));
   let clock = 0,
     level = settings.session?.level ?? 1,
