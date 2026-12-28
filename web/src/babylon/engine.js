@@ -1,3 +1,4 @@
+import { initialSectors } from './streaming.js';
 import { firstView } from './frame-check.js';
 import { WebGPUCacheRenderPipeline } from '@babylonjs/core/Engines/WebGPU/webgpuCacheRenderPipeline.js';
 import {
@@ -194,6 +195,14 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     return cache.get(src);
   }
+  // The initial drive pose is already available here. Fetch its sectors in
+  // parallel with the vehicle and pedestrian assets. The normal selection
+  // rechecks the pose before the first render, including a restored save.
+  const earlySectors =
+    pilot?.stablePlay && pilot.city.tiles && engine.isWebGPU
+      ? initialSectors(pilot.city.tiles, pilot.drive.state(), pilot.session?.level ?? 1)
+      : null;
+  if (earlySectors) scene.onDisposeObservable.addOnce(earlySectors.close);
   const roads = [],
     tiles = [],
     materials = new Map();
@@ -525,11 +534,15 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       pilot.city.perimeter = null;
     }
     if (pilot.city.tiles)
-      pilot.view.connect(pilot.city.tiles, (g) => {
-        if (pilot.stablePlay && engine.isWebGPU && g.kind === 'mark') preparePaint(g);
-        groundCoords(g, pilot.ground);
-        return { g, materials };
-      });
+      pilot.view.connect(
+        pilot.city.tiles,
+        (g) => {
+          if (pilot.stablePlay && engine.isWebGPU && g.kind === 'mark') preparePaint(g);
+          groundCoords(g, pilot.ground);
+          return { g, materials };
+        },
+        earlySectors
+      );
     pilot.light = light;
     pilot.update(0);
     if (pilot.urban) {

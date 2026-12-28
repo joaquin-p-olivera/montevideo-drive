@@ -3,6 +3,7 @@ import argparse
 from controls import controls
 import json
 import os
+import re
 from pathlib import Path
 import sys
 
@@ -16,12 +17,32 @@ LOADS = [(1920, 1080, 30, 50), (1920, 1080, 60, 100), (1920, 1080, 100, 200),
          (2560, 1440, 150, 300), (3840, 2160, 60, 100)]
 
 
+def observe_requests(page, root, errors):
+    # Chromium reports AbortController cancellations as request failures.
+    # Only the sector queue may discard these, up to its actual abort count.
+    sector = re.compile(re.escape(root) + r'babylon/sectors/-?\d+_-?\d+-[0-9a-f]{16}\.bin')
+    aborted = []
+
+    def failed(request):
+        if request.failure == 'net::ERR_ABORTED' and sector.fullmatch(request.url):
+            aborted.append(request.url)
+        else:
+            errors.append(f'{request.failure} {request.url[:180]}')
+
+    def verify(network):
+        if network['errors'] or len(aborted) > network['cancelled']:
+            raise RuntimeError((network, aborted, errors))
+
+    page.on('requestfailed', failed)
+    page.on('response', lambda r: errors.append(r.url[:180]) if not r.ok else None)
+    return verify
+
+
 def exercise(page, root, out):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text[:500]) if m.type == "error" else None)
-    page.on("requestfailed", lambda r: errors.append(r.url[:180]))
-    page.on("response", lambda r: errors.append(r.url[:180]) if not r.ok else None)
+    verify_network = observe_requests(page, root, errors)
     page.set_default_timeout(1500000)
     page.goto(root + 'babylon.html?renderer=integral&test', wait_until='commit')
     page.wait_for_function('window.ready||window.failed')
@@ -70,6 +91,7 @@ def exercise(page, root, out):
     for t in (0, 520 / 60):
         state = page.evaluate('t=>study.frame(-1,t,1)', t)
     page.screenshot(path=out / 'verdi.jpg', quality=95)
+    verify_network(state['network'])
     if state['player']['distance'] < 115 or state['evictedTiles'] == 0 or errors:
         raise RuntimeError(errors or state)
     print('Verified five extents, JSON, night, SSR, AO, Verdi and buffer eviction')
