@@ -1,3 +1,5 @@
+import { frameCheck, firstView } from './frame-check.js';
+import { recoveryURL } from '../../public/launch.mjs';
 import { honk, reactionFrame, resetReactions } from './pedestrian-reactions.mjs';
 import { rooms } from '../rivera-lab/block-assets.js';
 import { route } from './stress.js';
@@ -87,6 +89,20 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   if (!test) session.population.hour = settings.hour;
   const sim = await buceo(world, settings);
   const { drive, explore, engine, nav } = sim;
+  const backend = webgl ? 'WebGL 2' : 'WebGPU';
+  const compatible = params.get('stability') === '0' && params.get('temporal') === '0';
+  el('backend').textContent = compatible ? backend + ' compatible' : backend;
+  let retrying = false;
+  function recover(reason, lost = false) {
+    const url = recoveryURL(location.href, webgl, lost);
+    if (!url || retrying) return false;
+    retrying = true;
+    console.warn(reason, 'Reiniciando en modo compatible.');
+    if (!playing) el('status').textContent = 'Reintentando en modo compatible…';
+    location.replace(url);
+    return true;
+  }
+  const monitor = webgl ? null : frameCheck(world, recover);
   const keys = new Set(),
     limiter = cadence();
   const sound = (session.sound = drivingAudio(drive.car, drive.input, sim.traffic));
@@ -154,6 +170,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     if (!camera) inspection = 0;
     engine.setPose(sim.control.view() || camera || explore.pose());
     engine.draw();
+    monitor?.afterDraw();
   }
   function schedule() {
     if (!paused() && !queued && !test) {
@@ -319,6 +336,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     keys.clear();
     inspection = 0;
     if (explore.toggle(code)) {
+      monitor?.request();
       if (code === 'KeyF') sound?.door(explore.state().mode === 'drive');
       sim.step(0, keys);
       nav.update(0);
@@ -494,6 +512,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   addEventListener('pagehide', checkpoint);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) checkpoint();
+    else monitor?.request();
     sync();
   });
 
@@ -501,7 +520,13 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   updateTime(settings.hour);
   engine.setPose(explore.pose());
   el('status').textContent = 'Preparando la primera vista…';
-  await engine.present();
+  try {
+    await firstView(engine.present(monitor?.check), test ? 300000 : 90000);
+  } catch (error) {
+    if (recover(error, true) || retrying) return;
+    throw error;
+  }
+  if (retrying) return;
   hud();
   const continuing = !!save.saved;
   el('start').disabled = false;
@@ -509,6 +534,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   el('status').textContent = continuing
     ? 'Tu partida en Buceo'
     : 'WASD o flechas para conducir · Esc para configurar';
+  if (compatible) el('status').textContent += ' · ' + el('backend').textContent;
   el('fresh').hidden = !continuing;
   el('fresh').onclick = () => {
     save.clear();
@@ -520,6 +546,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     document.body.classList.remove('starting');
     sync();
     checkpoint();
+    monitor?.request();
     world.focus();
   };
   el('start').focus();

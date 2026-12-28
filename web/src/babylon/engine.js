@@ -56,7 +56,7 @@ import { rainfall } from './rain.js';
 import { daylight, grade } from './daylight.js';
 import { probe, sun, surface, casts } from './look.js';
 
-export async function prepareGPU(canvas, integral, webgl = false) {
+export async function prepareGPU(canvas, integral, webgl = false, opaque = false) {
   if (webgl) {
     const engine = new Engine(canvas, true, { disableWebGL2Support: false }, false);
     if (engine.webGLVersion < 2) {
@@ -73,6 +73,9 @@ export async function prepareGPU(canvas, integral, webgl = false) {
   const engine = new WebGPUEngine(canvas, {
     antialias: true,
     adaptToDeviceRatio: false,
+    // Play draws a full opaque world. Intermediate post-process alpha
+    // must never expose the page background when the canvas is composed.
+    premultipliedAlpha: !opaque,
     // Babylon filters requested features against the selected adapter.
     ...(integral ? { deviceDescriptor: { requiredFeatures: ['timestamp-query'] } } : {}),
   });
@@ -652,12 +655,29 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         mat.bumpTexture.level = on ? 0.19 : 0.62;
       }
     },
-    async present() {
-      await scene.whenReadyAsync();
+    async present(checkFrame) {
+      // Babylon can clear its ready observers without settling whenReadyAsync.
+      // Surface a terminal shader failure or an expired wait to the launcher.
+      let expired, failed;
+      try {
+        const failure = new Promise((_, reject) => {
+          expired = scene.onReadyTimeoutObservable.addOnce(() => reject(Error('La escena no respondió.')));
+          failed = engine.onEffectErrorObservable.add(({ effect, errors }) => {
+            if (!effect.isReady() && effect.allFallbacksProcessed()) reject(Error(errors));
+          });
+        });
+        await Promise.race([scene.whenReadyAsync(), failure]);
+      } finally {
+        scene.onReadyTimeoutObservable.remove(expired);
+        engine.onEffectErrorObservable.remove(failed);
+      }
       for (let k = 0; k < 36; k++) {
         draw();
+        const ready = k >= 2 && scene.isReady() && (!reflection.isEnabled || reflection.isReady());
+        // Queue the copy during this frame, before the swap texture expires.
+        const visible = ready && checkFrame ? checkFrame() : true;
         await new Promise((r) => requestAnimationFrame(r));
-        if (k >= 2 && scene.isReady() && (!reflection.isEnabled || reflection.isReady())) {
+        if (ready && (await visible)) {
           if (enhanced && !pilot) shadow.getShadowMap().refreshRate = 0;
           return;
         }
