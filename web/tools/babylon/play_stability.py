@@ -93,7 +93,36 @@ def review_motion(output):
             previous = current
 
 
-def capture(output, variant, bus=False, hd=False, drive=False, motion=False):
+def review_parapet(page, output, errors):
+    """Follow the taxi approach on Rivera, then check the ribs at six metres."""
+    from PIL import Image, ImageStat
+
+    def point(u, v, h):
+        return [-112.795 + .80541*u + .59272*v, 174.65 + .59272*u - .80541*v, h]
+
+    for i, x in enumerate([-15, -9, -20, -4, 2, 6, 10]):
+        cam = point(x, -11, 18.4) + point(x+20, -10, 16.6)
+        if i == 6:
+            cam = point(10, -6, 18.1) + point(10, 0, 19)
+        state = page.evaluate('cam => study.view(cam)', cam)
+        page.screenshot(path=output / f'{i:02}.png')
+        if errors or not state['webgpu'] or (state['width'], state['height']) != (960, 540):
+            raise RuntimeError((i, errors[:2]))
+
+    # Across a single vertical rib the light should vary little with height.
+    # Check lateral contrast separately to reject a plain, featureless sheet.
+    with Image.open(output / '01.png') as frame:
+        patch = frame.convert('L').crop((642, 193, 731, 219))
+        vertical = sum(ImageStat.Stat(patch.crop((x, 0, x+1, patch.height))).stddev[0]
+                       for x in range(patch.width)) / patch.width
+    with Image.open(output / '06.png') as frame:
+        patch = frame.convert('L').crop((130, 171, 830, 261))
+        horizontal = sum(ImageStat.Stat(patch.crop((0, y, patch.width, y+1))).stddev[0]
+                         for y in range(patch.height)) / patch.height
+    print('Ta-Ta · mean vertical / horizontal luma deviation', round(vertical, 2), round(horizontal, 2))
+
+
+def capture(output, variant, bus=False, hd=False, drive=False, motion=False, parapet=False):
     output.mkdir(parents=True, exist_ok=True)
     errors = []
 
@@ -109,6 +138,10 @@ def capture(output, variant, bus=False, hd=False, drive=False, motion=False):
         suffix = '&quality=ultra&temporal=' + ('1' if variant == 'play' else '0')
     if motion:
         suffix = '&quality=ultra'
+    if parapet:
+        suffix = '&quality=ultra&fps=30&hour=12&weather=clear'
+        if variant == 'base':
+            suffix += '&spatial=0&stability=0&temporal=0'
     with serve(WEB / 'public') as root, sync_playwright() as pw:
         browser = pw.chromium.launch(
             executable_path=os.getenv('CHROMIUM'),
@@ -121,7 +154,7 @@ def capture(output, variant, bus=False, hd=False, drive=False, motion=False):
             ],
         )
         width, height = (1280, 720) if hd else (640, 360)
-        if drive or motion:
+        if drive or motion or parapet:
             width, height = 960, 540
         page = browser.new_page(viewport=dict(width=width, height=height))
         page.set_default_timeout(900000)
@@ -134,6 +167,10 @@ def capture(output, variant, bus=False, hd=False, drive=False, motion=False):
             raise RuntimeError(errors[:2])
         page.locator('#start').click()
         page.add_style_tag(content='body>*:not(#world){display:none!important}')
+        if parapet:
+            review_parapet(page, output, errors)
+            browser.close()
+            return
         if motion:
             def check(state):
                 if errors or not state['webgpu'] or not state['motionAA']:
@@ -225,7 +262,11 @@ if __name__ == '__main__':
     parser.add_argument('--bus-hd', action='store_true', help='Native 720p bus sweep, no temporal AA')
     parser.add_argument('--drive', choices=['base', 'play'], help='Rivera at 30 Hz, play enables TAA')
     parser.add_argument('--motion', action='store_true', help='Default WebGPU AA, lateral bus sweep and keyboard drive')
+    parser.add_argument('--parapet', choices=['base', 'play'], help='Ta-Ta from Rivera, compatible or regular Play')
     args = parser.parse_args()
+    if args.parapet:
+        capture(args.output, args.parapet, parapet=True)
+        raise SystemExit(0)
     if args.motion:
         capture(args.output, 'play', motion=True)
         review_motion(args.output)
