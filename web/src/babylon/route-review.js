@@ -1,3 +1,4 @@
+import { compareSolano } from './solano-review.js';
 import { distribution, pacing, recording, snapshot } from './diagnostics.js';
 import { cadence } from './cadence.js';
 import { route } from './stress.js';
@@ -248,7 +249,9 @@ export function reviewButton(sim, settings) {
     status.textContent = 'La comparación temporal requiere WebGPU y soporte de TAA.';
     return;
   }
-  const paired = temporal || ['1', 'block', 'district', 'street'].includes(url.searchParams.get('pair'));
+  const solano = url.searchParams.get('pair') === 'solano';
+  const paired =
+    solano || temporal || ['1', 'block', 'district', 'street'].includes(url.searchParams.get('pair'));
   if (block && paired) url.searchParams.set('pair', street ? 'street' : district ? 'district' : 'block');
   const next = paired && url.searchParams.has('resumePair');
   url.searchParams.delete('resumePair');
@@ -262,6 +265,9 @@ export function reviewButton(sim, settings) {
     status.textContent =
       'Rivera · Dos pasadas automáticas con una recarga. Mantené la pestaña visible y sin redimensionar.';
   }
+  if (solano)
+    status.textContent =
+      'Play y Solano · 1080p · 30 FPS · Dos pasadas con una recarga. Mantené la pestaña visible.';
   async function run(resuming) {
     if (download.href) URL.revokeObjectURL(download.href);
     download.hidden = true;
@@ -285,7 +291,8 @@ export function reviewButton(sim, settings) {
       });
       if (paired && !resuming) {
         sessionStorage.setItem(handoff, JSON.stringify(current));
-        if (temporal) url.searchParams.set('temporal', settings.temporal ? '0' : '1');
+        if (solano) url.searchParams.set('solano', settings.solano ? '0' : '1');
+        else if (temporal) url.searchParams.set('temporal', settings.temporal ? '0' : '1');
         else if (street) url.searchParams.set('rivera', settings.streetStudy ? 'district' : 'street');
         else if (district) url.searchParams.set('rivera', settings.districtStudy ? 'block' : 'district');
         else if (settings.riveraTrial) url.searchParams.delete('rivera');
@@ -296,26 +303,32 @@ export function reviewButton(sim, settings) {
         location.replace(url);
         return;
       }
-      const report = paired ? compareRoutes(prior, current, temporal) : current;
+      const report = solano
+        ? compareSolano(prior, current)
+        : paired
+          ? compareRoutes(prior, current, temporal)
+          : current;
       const data = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
       download.href = URL.createObjectURL(data);
       download.download = paired ? 'rivera-comparacion.json' : 'buceo-rivera.json';
       if (settings.endurance) download.download = 'rivera-15min.json';
       download.hidden = false;
-      const result = paired
-        ? (street ? 'Barrio · ' : district ? 'Cuadra · ' : 'Base · ') +
-          describe(report.baseline, temporal) +
-          (temporal
-            ? ' / TAA · '
-            : street
-              ? ' / Calle · '
-              : district
-                ? ' / Barrio · '
-                : block
-                  ? ' / Cuadra · '
-                  : ' / Studio · ') +
-          describe(report.studio, temporal)
-        : describe(current);
+      const result = solano
+        ? 'Play · ' + describe(report.baseline, true) + ' / Solano · ' + describe(report.studio, true)
+        : paired
+          ? (street ? 'Barrio · ' : district ? 'Cuadra · ' : 'Base · ') +
+            describe(report.baseline, temporal) +
+            (temporal
+              ? ' / TAA · '
+              : street
+                ? ' / Calle · '
+                : district
+                  ? ' / Barrio · '
+                  : block
+                    ? ' / Cuadra · '
+                    : ' / Studio · ') +
+            describe(report.studio, temporal)
+          : describe(current);
       const verdict = settings.endurance
         ? current.meetsTarget
           ? 'Objetivo cumplido · '
@@ -334,5 +347,5 @@ export function reviewButton(sim, settings) {
   }
   button.onclick = () => run(false);
   if (next) void run(true);
-  else if (settings.fixedReview && !document.hidden) void run(false);
+  else if (!solano && settings.fixedReview && !document.hidden) void run(false);
 }

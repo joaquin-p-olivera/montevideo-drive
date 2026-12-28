@@ -1,3 +1,4 @@
+import { prepareSolano } from './solano-review.js';
 import { frameCheck, firstView } from './frame-check.js';
 import { recoveryURL } from '../../public/launch.mjs';
 import { honk, reactionFrame, resetReactions } from './pedestrian-reactions.mjs';
@@ -49,6 +50,9 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   if (settings.integratedBlock && settings.storefront === 'coffee')
     settings.interior = rooms.includes(room) ? room : 'cafe';
   settings.temporal = temporalPlay(params, settings);
+  prepareSolano(params, settings);
+  const manual =
+    settings.solano && params.get('manual') === '1' && !params.has('route') && !params.has('pair');
   settings.compactScans = params.get('scans') === '2k';
   settings.volume = settings.showcase || params.get('rivera') === 'volume';
   if (settings.volume) settings.singleBounce = params.get('indirect') === 'single';
@@ -146,6 +150,10 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const paused = () => !playing || document.hidden || menu.open || nav.open;
   function checkpoint() {
     if (!playing) return;
+    if (manual) {
+      el('saveState').textContent = 'Prueba de Solano · Sin guardado';
+      return;
+    }
     session.remember();
     el('saveState').textContent = nav.checkpoint()
       ? 'Partida guardada en este navegador.'
@@ -173,7 +181,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     monitor?.afterDraw();
   }
   function schedule() {
-    if (!paused() && !queued && !test) {
+    if (!paused() && !queued && (!test || manual)) {
       queued = true;
       requestAnimationFrame(draw);
     }
@@ -387,7 +395,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     engine.style(settings);
     updateTime(settings.hour);
   });
-  if (!webgl && settings.stablePlay) {
+  if (!webgl && settings.stablePlay && !settings.solano) {
     const toggleAA = document.createElement('button');
     toggleAA.textContent = 'TAA · reinicia la vista';
     toggleAA.ariaPressed = String(engine.motionAA);
@@ -419,6 +427,12 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
       present();
     };
     el('effects').append(button);
+  }
+  if (settings.solano) {
+    // Fixed midday render. Avoid presenting controls that this profile cannot honor.
+    for (const id of ['night', 'hour', 'weather', 'cap']) el(id).disabled = true;
+    for (const button of el('effects').querySelectorAll('button')) button.disabled = true;
+    el('backend').textContent = 'Solano · WebGPU · MSAA 4×';
   }
   el('hour').oninput = () => {
     updateTime(Number(el('hour').value) / 60);
@@ -516,6 +530,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     sync();
   });
 
+  if (manual) sim.reset(session.level, session.population);
   resize();
   updateTime(settings.hour);
   engine.setPose(explore.pose());

@@ -1,3 +1,4 @@
+import { prepareSolano } from '../../src/babylon/solano-review.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compareRoutes, driveReview, reviewButton } from '../../src/babylon/route-review.js';
@@ -158,6 +159,30 @@ test('one click runs two sessions and consumes the temporary report once', async
   URL.revokeObjectURL(elements.download.href);
   assert.deepEqual(result.profiles, ['base', 'temporal']);
   assert.equal(compareRoutes(result.studio, result.baseline, true).first, 'studio');
+  page.href = 'https://example.org/play.html?test=1&route=rivera&pair=solano';
+  sim.stats = () => ({
+    webgpu: true,
+    width: 1920,
+    height: 1080,
+    cars: 100,
+    people: 200,
+    motionAA: settings.temporal,
+    network: { errors: 0, pending: 0 },
+    mainSamples: 4,
+    postPasses: 0,
+  });
+  prepareSolano(new URL(page.href).searchParams, settings);
+  reviewButton(sim, settings);
+  await elements.start.onclick();
+  assert.match(page.href, /solano=1/);
+  prepareSolano(new URL(page.href).searchParams, settings);
+  reviewButton(sim, settings);
+  await new Promise((resolve) => setImmediate(resolve));
+  const pair = await (await fetch(elements.download.href)).json();
+  URL.revokeObjectURL(elements.download.href);
+  assert.deepEqual(pair.profiles, ['play', 'solano']);
+  assert.equal(map.size, 0);
+  assert.match(elements.status.textContent, /Play .*Solano .*1920 × 1080/);
   result.studio.final.motionAA = false;
   assert.throws(() => compareRoutes(result.baseline, result.studio, true), /unavailable/);
 });

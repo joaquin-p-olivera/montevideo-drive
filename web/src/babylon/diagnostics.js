@@ -137,6 +137,14 @@ export function snapshot(sim, settings) {
   return {
     graphics,
     motionAA: !!state.motionAA,
+    ...(settings.solano !== undefined
+      ? {
+          mainSamples: state.mainSamples,
+          postPasses: state.postPasses,
+          sectorErrors: state.network?.errors,
+          sectorPending: state.network?.pending,
+        }
+      : {}),
     ...(settings.volume
       ? {
           ...(settings.showcase

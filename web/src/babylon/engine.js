@@ -1,3 +1,5 @@
+import { solanoDay } from './solano-day.js';
+import { applyEnamel } from './solano-skin.js';
 import { TrimCoverage } from './trim-coverage.js';
 import { historySample, resolveMotion, limitJitter } from './play-history.js';
 import { PaintCoverage, preparePaint } from './paint-coverage.js';
@@ -335,15 +337,23 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           map.anisotropicFilteringLevel = 1;
         mat.bumpTexture.level = 0.42;
       }
-      if (pilot.showcase && pilot.film?.materials) cornerFinish(mat, texture);
+      if (g.kind === 'solano-enamel') applyEnamel(mat, texture);
+      if (pilot.solano) {
+        // Brushed returns keep their silhouettes without sharp specular
+        // peaks from the masonry normal field on narrow metal faces.
+        if (['trim', 'flashing', 'metal'].includes(g.kind)) {
+          mat.roughness = Math.max(mat.roughness, 0.61);
+          mat.specularIntensity = 0.44;
+        } else cornerFinish(mat, texture);
+      } else if (pilot.showcase && pilot.film?.materials) cornerFinish(mat, texture);
       if (pilot.volume && g.kind === 'residential-pane')
         mat.emissiveTexture = texture(residenceSheet(true, true));
       await finishGround(
         mat,
         g.kind,
         texture,
-        pilot.riveraBlock,
-        pilot.districtStudy,
+        pilot.riveraBlock || pilot.solano,
+        pilot.districtStudy || pilot.solano,
         pilot.film?.materials,
         pilot.film?.glass,
         pilot.showcase && engine.getCaps().maxTextureSize >= 4096 && !settings.compactScans
@@ -462,7 +472,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     });
   }
   if (enhanced) {
-    ao = daylight(scene, camera, light, shadow, integral, pilot?.stablePlay);
+    if (!pilot?.solano) ao = daylight(scene, camera, light, shadow, integral, pilot?.stablePlay);
     grade(pipeline, graded);
   }
   if (pilot) {
@@ -517,36 +527,35 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     await pilot.view.ready?.();
   }
-  const reflection = new SSRRenderingPipeline(
-    'Rivera',
-    scene,
-    [camera],
-    false,
-    Constants.TEXTURETYPE_HALF_FLOAT
-  );
-  if (!reflection.isSupported) throw Error('El adaptador no admite SSR');
-  reflection.maxDistance = 65;
-  reflection.maxSteps = pilot ? 146 : 220;
-  reflection.step = 3;
-  reflection.thickness = 0.26;
-  reflection.enableSmoothReflections = true;
-  reflection.reflectivityThreshold = 0.045;
-  // Keep the planar road pass dominant. Restrict screen-space hits to
-  // higher reflectance surfaces to avoid tracing the paint into the lane.
   const gain = integral ? 0.31 : 1.35;
-  reflection.strength = ssr ? gain : 0;
-  reflection.useFresnel = true;
-  reflection.blurDispersionStrength = 0.019;
-  reflection.reflectionSpecularFalloffExponent = 0.82;
-  if (integral) {
-    reflection.maxSteps = 128;
-    reflection.reflectivityThreshold = 0.145;
-    reflection.thickness = 0.082;
-    reflection.step = 2;
-    reflection.blurDispersionStrength = 0.013;
-    pilot.motionAA = motionAA;
-    pilot.sky = atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection);
-  } else new FxaaPostProcess('AA', 1, camera);
+  let reflection;
+  if (pilot?.solano) {
+    pilot.sky = solanoDay(scene, camera, light, shadow, materials, pilot);
+  } else {
+    reflection = new SSRRenderingPipeline('Rivera', scene, [camera], false, Constants.TEXTURETYPE_HALF_FLOAT);
+    if (!reflection.isSupported) throw Error('El adaptador no admite SSR');
+    reflection.maxDistance = 65;
+    reflection.maxSteps = pilot ? 146 : 220;
+    reflection.step = 3;
+    reflection.thickness = 0.26;
+    reflection.enableSmoothReflections = true;
+    reflection.reflectivityThreshold = 0.045;
+    // Keep the planar road pass dominant. Restrict screen-space hits to
+    // higher reflectance surfaces to avoid tracing the paint into the lane.
+    reflection.strength = ssr ? gain : 0;
+    reflection.useFresnel = true;
+    reflection.blurDispersionStrength = 0.019;
+    reflection.reflectionSpecularFalloffExponent = 0.82;
+    if (integral) {
+      reflection.maxSteps = 128;
+      reflection.reflectivityThreshold = 0.145;
+      reflection.thickness = 0.082;
+      reflection.step = 2;
+      reflection.blurDispersionStrength = 0.013;
+      pilot.motionAA = motionAA;
+      pilot.sky = atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection);
+    } else new FxaaPostProcess('AA', 1, camera);
+  }
   function setPose({ eye, aim, fov }) {
     if (motionAA) pose = { eye, aim, fov };
     camera.position.copyFromFloats(...eye);
@@ -577,6 +586,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       else engine.resize();
     },
     style(options) {
+      if (!reflection) return;
       reflection.strength = options.ssr ? gain : 0;
       pilot.sky.apply(options);
     },
@@ -601,7 +611,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     grade: (on) => grade(pipeline, on),
     resize: () => engine.resize(),
     ssr: (on) => {
-      reflection.strength = on ? gain : 0;
+      if (reflection) reflection.strength = on ? gain : 0;
     },
     stats: () => ({
       ...(integral
@@ -635,7 +645,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           }
         : {}),
       webgpu: engine.isWebGPU,
-      ssr: reflection.isReady() && reflection.strength > 0,
+      ...(pilot?.solano
+        ? { mainSamples: engine.currentSampleCount, postPasses: camera._postProcesses.filter(Boolean).length }
+        : {}),
+      ssr: !!reflection && reflection.isReady() && reflection.strength > 0,
       planar: !!(rain && wet && planar),
       indices: scene.getActiveIndices(),
       width: engine.getRenderWidth(),
@@ -673,7 +686,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       }
       for (let k = 0; k < 36; k++) {
         draw();
-        const ready = k >= 2 && scene.isReady() && (!reflection.isEnabled || reflection.isReady());
+        const ready = k >= 2 && scene.isReady() && (!reflection?.isEnabled || reflection.isReady());
         // Queue the copy during this frame, before the swap texture expires.
         const visible = ready && checkFrame ? checkFrame() : true;
         await new Promise((r) => requestAnimationFrame(r));

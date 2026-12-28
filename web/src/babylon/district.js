@@ -1,3 +1,4 @@
+import { pavementShade } from './solano-skin.js';
 import { postWidth } from './trim-coverage.js';
 import { wireRibbon } from './wire-coverage.js';
 import { blockTrees, blockContainers } from './rivera-block.js';
@@ -519,9 +520,9 @@ export async function district(enhanced = false, pilot = null) {
     ground,
     undefined,
     undefined,
-    pilot?.frontage,
-    pilot?.riveraBlock,
-    pilot?.streetStudy,
+    pilot?.frontage || pilot?.solano,
+    pilot?.riveraBlock || pilot?.solano,
+    pilot?.streetStudy || pilot?.solano,
     pilot?.storefront,
     pilot?.blockSites,
     enhanced && !!pilot?.integral
@@ -553,7 +554,8 @@ export async function district(enhanced = false, pilot = null) {
       pilot.streetStudy,
       pilot.volume,
       pilot.showcase,
-      pilot.deepFronts
+      pilot.deepFronts || pilot.solano,
+      pilot.solano
     );
     Object.assign(pilot.facades, surveyed);
     if (pilot.districtStudy) {
@@ -657,6 +659,7 @@ export async function district(enhanced = false, pilot = null) {
     pilot?.riveraTrial ? await riveraSky() : clouds(integral)
   );
   const groups = finish();
+  if (pilot?.solano) pavementShade(groups, ground);
   if (integral) await installDisplay(groups, pilot?.riveraTrial, pilot?.volume);
   if (city.tiles)
     for (const kind of ['roof', 'mark']) {
