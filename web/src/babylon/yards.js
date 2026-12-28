@@ -5,10 +5,14 @@ import { vergeGrass } from '../verge-grass.js';
 
 // Classify at the height grid resolution. Never display the aerial photo
 // itself on a yard or bake parked cars and tree shadows into driveways.
-export async function parcelColors(ground, pilot) {
-  const { nx, ny } = ground;
+export function yardPhoto() {
   const photo = new Image();
   photo.src = './assets/ortho_small.jpg';
+  return photo;
+}
+
+export async function parcelColors(ground, pilot, photo = yardPhoto()) {
+  const { nx, ny } = ground;
   await photo.decode();
   if (pilot) pilot.grass = vergeGrass(ground, { image: photo }, pilot.palms);
   const canvas = document.createElement('canvas');

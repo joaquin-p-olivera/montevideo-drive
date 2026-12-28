@@ -5,16 +5,16 @@ import { blockTrees, blockContainers } from './rivera-block.js';
 import { approachPaint } from './pereyra-paint.js';
 import { pereyraIsland, approachDetails } from './pereyra-island.js';
 import { parkPaving, pereyraTiles } from './park-paving.js';
-import { installDisplay } from './facade-atlas.js';
+import { installDisplay, displayImage } from './facade-atlas.js';
 import { canopyAccess, surveyPavement } from './street-surface.js';
 import { streetMask } from './exposure.js';
-import { parcelColors } from './yards.js';
+import { parcelColors, yardPhoto } from './yards.js';
 import { verdiBand, stonePixels, verdiReturns } from './verdi-material.js';
 import { aggregatePixels } from './street-masonry.js';
 import { panelUV, shelterTint } from './survey-finish.js';
 import { promenade } from './promenade.js';
 import { loadCore } from './sectors.js';
-import { mappedFronts } from './mapped-fronts.js';
+import { loadPanels, mappedFronts } from './mapped-fronts.js';
 import { vehicleShape } from './vehicles.js';
 import { coastalTerrain, coastBodies } from './terrain.js';
 import { beachAccess } from '../beach.js';
@@ -461,9 +461,13 @@ function contactMask({ contact, axles }) {
   return canvas;
 }
 
-async function car(add, ground, enhanced, pilot) {
+function playerBytes(pilot) {
+  return assetBytes('./models/buceo/' + vehicleShape(pilot?.vehicle) + '-player.glb');
+}
+
+async function car(add, ground, enhanced, pilot, bytes) {
   const shape = vehicleShape(pilot?.vehicle);
-  const bytes = await assetBytes('./models/buceo/' + shape + '-player.glb');
+  bytes ??= await playerBytes(pilot);
   const model = playerModel(bytes, shape, !!pilot);
   const [dx, , dz] = roadPoint(2, 1.65, 0);
   const x = origin[0] + dx,
@@ -513,6 +517,12 @@ export async function district(enhanced = false, pilot = null) {
     read('props.json'),
     treeTextures(),
   ]);
+  // Leave the common grid first in the network queue. Once it arrives
+  // these sources can transfer while we build roads and frontages. Hold
+  // them only for this district and decode the photos at their use sites.
+  const early = pilot?.integral && pilot.stablePlay && pilot.solano === undefined;
+  const panels = early ? loadPanels() : undefined;
+  const photo = early ? yardPhoto() : undefined;
   const ground = new Ground(city);
   ground.roadAt = roadSampler(city.arrays);
   const details = solanoDetails(
@@ -543,7 +553,7 @@ export async function district(enhanced = false, pilot = null) {
     pilot.pathRange = [start, city.arrays.sidewalk_pos.length / 3];
     city.coastBodies = coastBodies(coast);
     pilot.palms = riveraPalms(details, ground, props.palms);
-    const surveyed = await mappedFronts(city, ground, details, props, add);
+    const surveyed = await mappedFronts(city, ground, details, props, add, panels);
     pilot.facades = pilot.neighborhood(
       city,
       ground,
@@ -572,7 +582,11 @@ export async function district(enhanced = false, pilot = null) {
       }
     }
   } else if (pilot) pilot.facades = pilot.neighborhood(city, ground, details, add, 280);
-  if (integral) await parcelColors(ground, pilot);
+  const shelves = early ? displayImage() : undefined;
+  let body;
+  if (integral) {
+    [body] = await Promise.all([early ? playerBytes(pilot) : undefined, parcelColors(ground, pilot, photo)]);
+  }
   cityLayers(
     { ...solanoWalk(city, ground), plane: districtPlane(city, ground) },
     ground,
@@ -649,7 +663,7 @@ export async function district(enhanced = false, pilot = null) {
     add('wire', rod, segmentMatrix(a, b));
   }
   const vehicle = pilot ? batcher() : { add };
-  const { center, down } = await car(vehicle.add, ground, enhanced, pilot);
+  const { center, down } = await car(vehicle.add, ground, enhanced, pilot, body);
   if (pilot?.integral) distantCity(city, ground, add, pilot.volume);
   add(
     'sky',
@@ -660,7 +674,7 @@ export async function district(enhanced = false, pilot = null) {
   );
   const groups = finish();
   if (pilot?.solano) pavementShade(groups, ground);
-  if (integral) await installDisplay(groups, pilot?.riveraTrial, pilot?.volume);
+  if (integral) await installDisplay(groups, pilot?.riveraTrial, pilot?.volume, shelves);
   if (city.tiles)
     for (const kind of ['roof', 'mark']) {
       if (!groups.some((g) => g.kind === kind)) groups.push({ kind, remoteOnly: true, indices: [] });
