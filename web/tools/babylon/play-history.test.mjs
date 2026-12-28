@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ShaderLanguage } from '@babylonjs/core';
 import { WireCoverage, wireRibbon, wireScale } from '../../src/babylon/wire-coverage.js';
 import { taaPixelShaderWGSL } from '@babylonjs/core/ShadersWGSL/taa.fragment.js';
-import { historySample, resolveMotion } from '../../src/babylon/play-history.js';
+import { historySample, resolveMotion, resolveCubic } from '../../src/babylon/play-history.js';
 
 const first = historySample(null, [0, 0, 0], [0, 0, 1], 1);
 test('temporal history favors stationary views and retains nearby samples on motion', () => {
@@ -139,4 +139,21 @@ test('WebGPU jitter is bounded on the Play camera without modifying shared offse
   restore();
   assert.equal(scene._getTaaJitter, read);
   assert.doesNotThrow(() => limitJitter({}, camera));
+});
+
+test('cubic history replaces only the temporal lookup and retains the rejection rules', () => {
+  const { shader } = taaPixelShaderWGSL;
+  const apply = (code) => resolveCubic('TAA', 'fragment', code);
+  const next = apply(shader);
+  assert.equal(next.match(/textureSampleLevel\(historySampler,/g).length, 5);
+  assert.doesNotMatch(next, /textureSample\(historySampler,/);
+  const tail = (source) => source.slice(source.indexOf('let prior=h.rgb;'));
+  assert.equal(tail(next), tail(resolveMotion('TAA', 'fragment', shader)));
+  assert.match(next, /outside \|\| uniforms.factor>=1/);
+  assert.match(next, /let prior=h.rgb;h=clamp/);
+  assert.equal(resolveCubic('fxaa', 'fragment', shader), shader);
+  for (const token of ['var h=textureSample(', 'h=clamp(h,cmin,cmax);']) {
+    const unknown = shader.replace(token, 'modified');
+    assert.equal(apply(unknown), resolveMotion('TAA', 'fragment', unknown));
+  }
 });

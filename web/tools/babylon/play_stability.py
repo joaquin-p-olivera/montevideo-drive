@@ -164,7 +164,66 @@ def measure_parapet(output, approach):
               *(round(sum(values)/len(values), 2) for values in zip(*samples)))
 
 
-def capture(output, variant, bus=False, hd=False, drive=False, motion=False, parapet=False, sweep=False):
+def edge_review(page, output, errors, mode):
+    """Move 6 cm per frame so history must track subpixel motion in the distance."""
+    from PIL import Image, ImageChops, ImageStat
+
+    def point(u, v, h):
+        return [-112.795 + .80541*u + .59272*v, 174.65 + .59272*u - .80541*v, h]
+
+    reference = mode == 'reference'
+    size = (1920, 1080) if reference else (960, 540)
+    samples = 4 if mode == 'msaa' else 1
+    temporal = mode in ('normal', 'cubic', 'wide')
+    regions = dict(towers=(15, 9, 387, 146), car=(422, 279, 497, 343),
+                   shops=(650, 222, 912, 317), road=(20, 325, 395, 525),
+                   sheet=(646, 191, 820, 219))
+    previous_peaks = None
+    rows = []
+    for i in ([4, 6, 10] if reference else range(12)):
+        x = -9 + .06*(i-4)
+        cam = point(x, -11, 18.4) + point(x+20, -10, 16.6)
+        state = page.evaluate('cam => study.view(cam)', cam)
+        if (errors or not state['webgpu'] or state['motionAA'] != temporal
+                or state['prePassSamples'] != samples or (state['width'], state['height']) != size):
+            raise RuntimeError((mode, i, errors[:2], state))
+        path = output / f'{mode}-{i:02}.png'
+        page.screenshot(path=path)
+        if errors:
+            raise RuntimeError(errors[:2])
+        if mode in ('cubic', 'wide') and not page.evaluate('window.cubicCompiled'):
+            raise RuntimeError('The cubic shader was not submitted to WebGPU')
+        with Image.open(path) as frame:
+            if frame.size != size:
+                raise RuntimeError(('Canvas does not match screenshot', size, frame.size))
+            gray = frame.convert('L')
+        if reference:
+            continue
+        row = dict(frame=i, samples=samples, temporal=temporal)
+        # The trim moves within this strip. This proxy includes real motion.
+        if i >= 4:
+            peaks = [max(gray.getpixel((x, y)) for y in range(218, 227)) for x in range(703, 755)]
+            row['meanTrimPeak'] = round(sum(peaks) / len(peaks), 3)
+            if previous_peaks is not None:
+                delta = sum(abs(a-b) for a, b in zip(peaks, previous_peaks))
+                row['meanTrimPeakChange'] = round(delta / len(peaks), 3)
+            previous_peaks = peaks
+        target = output / f'reference-{i:02}.png'
+        if i in (4, 6, 10) and target.exists():
+            with Image.open(target) as high:
+                if high.size != (1920, 1080):
+                    raise RuntimeError('Expected a 1080p reference')
+                ref = high.convert('L').resize(size, Image.Resampling.BOX)
+            diff = ImageChops.difference(gray, ref)
+            row['meanAbsoluteLumaError'] = {
+                key: round(ImageStat.Stat(diff.crop(box)).mean[0], 3) for key, box in regions.items()
+            }
+        rows.append(row)
+    if rows:
+        (output / f'{mode}.json').write_text(json.dumps(rows, indent=2))
+
+
+def capture(output, variant, bus=False, hd=False, drive=False, motion=False, parapet=False, sweep=False, edges=None):
     output.mkdir(parents=True, exist_ok=True)
     errors = []
 
@@ -184,6 +243,9 @@ def capture(output, variant, bus=False, hd=False, drive=False, motion=False, par
         suffix = '&quality=ultra&fps=30&hour=12&weather=clear'
         if variant == 'base':
             suffix += '&spatial=0&stability=0&temporal=0'
+    if edges:
+        choice = 'single' if edges == 'reference' else edges
+        suffix = '&quality=ultra&fps=30&hour=12&weather=clear&edges=' + choice
     with serve(WEB / 'public') as root, sync_playwright() as pw:
         browser = pw.chromium.launch(
             executable_path=os.getenv('CHROMIUM'),
@@ -196,19 +258,35 @@ def capture(output, variant, bus=False, hd=False, drive=False, motion=False, par
             ],
         )
         width, height = (1280, 720) if hd else (640, 360)
-        if drive or motion or parapet:
+        if drive or motion or parapet or edges:
             width, height = 960, 540
+        if edges == 'reference':
+            width, height = 1920, 1080
         page = browser.new_page(viewport=dict(width=width, height=height))
         page.set_default_timeout(900000)
         page.on('pageerror', lambda exc: errors.append(str(exc)))
         page.on('requestfailed', lambda req: errors.append(f'{req.url} {req.failure}'))
         page.on('console', console)
+        if edges in ('cubic', 'wide'):
+            page.add_init_script('''if (window.GPUDevice) {
+                const compile = GPUDevice.prototype.createShaderModule;
+                GPUDevice.prototype.createShaderModule = function(spec) {
+                    if (spec.code.includes('let priorPixel') && spec.code.includes('let hx0')) {
+                        window.cubicCompiled = true;
+                    }
+                    return compile.call(this, spec);
+                };
+            }''')
         page.goto(root + 'play.html?test=1' + suffix, wait_until='commit')
         page.wait_for_function('window.ready || window.failed')
         if errors or page.evaluate('!!window.failed'):
             raise RuntimeError(errors[:2])
         page.locator('#start').click()
         page.add_style_tag(content='body>*:not(#world){display:none!important}')
+        if edges:
+            edge_review(page, output, errors, edges)
+            browser.close()
+            return
         if parapet:
             review_parapet(page, output, errors, sweep)
             browser.close()
@@ -306,9 +384,14 @@ if __name__ == '__main__':
     parser.add_argument('--motion', action='store_true', help='Default WebGPU AA, lateral bus sweep and keyboard drive')
     parser.add_argument('--parapet', choices=['base', 'play'], help='Ta-Ta from Rivera, compatible or regular Play')
     parser.add_argument('--sweep', action='store_true', help='Add the 27-position approach to --parapet')
+    parser.add_argument('--edges', choices=['reference', 'normal', 'single', 'msaa', 'cubic', 'wide'],
+                        help='Rivera edge study. Capture reference first into the same directory.')
     args = parser.parse_args()
     if args.sweep and not args.parapet:
         parser.error('--sweep requires --parapet')
+    if args.edges:
+        capture(args.output, 'play', edges=args.edges)
+        raise SystemExit(0)
     if args.parapet:
         capture(args.output, args.parapet, parapet=True, sweep=args.sweep)
         raise SystemExit(0)

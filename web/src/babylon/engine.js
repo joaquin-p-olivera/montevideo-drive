@@ -1,5 +1,5 @@
 import { TrimCoverage } from './trim-coverage.js';
-import { historySample, resolveMotion, limitJitter } from './play-history.js';
+import { historySample, resolveMotion, resolveCubic, limitJitter } from './play-history.js';
 import { PaintCoverage, preparePaint } from './paint-coverage.js';
 import { WireCoverage } from './wire-coverage.js';
 import { installBlock } from './rivera-block.js';
@@ -421,7 +421,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   // this separately from the always-available spatial AA toggle. Avoid
   // motion-vector varyings on the two-cascade WebGPU path.
   if (pilot?.trackStatic) {
-    PostProcess.RegisterShaderCodeProcessing('TAA', { processCodeAfterIncludes: resolveMotion });
+    PostProcess.RegisterShaderCodeProcessing('TAA', {
+      processCodeAfterIncludes: settings.cubic ? resolveCubic : resolveMotion,
+    });
     scene.onDisposeObservable.addOnce(() => PostProcess.RegisterShaderCodeProcessing('TAA', null));
   }
   const temporal =
@@ -438,7 +440,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     temporal.factor = 0.28;
     if (motionAA) {
       temporal.reprojectHistory = true;
-      limitJitter(scene, camera, () => history?.jitter);
+      if (!settings.fullJitter) limitJitter(scene, camera, () => history?.jitter);
     }
     temporal.disableOnCameraMove = !motionAA;
     temporal.clampHistory = true;

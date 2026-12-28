@@ -116,3 +116,40 @@ export function limitJitter(scene, camera, amplitude = () => undefined) {
     scene._getTaaJitter = read;
   });
 }
+
+// A bilinear lookup erases edge contrast every time history moves by a
+// fraction of a pixel. Combine the middle two Catmull-Rom weights along
+// each axis and omit the four low-weight corners. Normalize the five taps
+// and keep the same neighbourhood and disocclusion tests as regular Play.
+export function resolveCubic(name, stage, code) {
+  const original = 'var h=textureSample(historySampler,historySamplerSampler,input.vUV+v.xy);';
+  const base = resolveMotion(name, stage, code);
+  if (base === code || !base.includes(original)) return base;
+  return base.replace(
+    original,
+    `
+    let size = vec2f(textureDimensions(historySampler,0));
+    let texel = 1./size;
+    let priorPixel = (input.vUV + v.xy)*size;
+    let origin = floor(priorPixel-0.5)+0.5;
+    let f = priorPixel-origin;
+    let a = -0.5*f*(1.-f)*(1.-f);
+    let d = -0.5*f*f*(1.-f);
+    let mid = 1.-a-d;
+    let c2 = f*(0.5+f*(2.-1.5*f));
+    let center = (origin+c2/mid)*texel;
+    let lo = (origin-1.)*texel;
+    let hi = (origin+2.)*texel;
+    let w = vec4f(a.x*mid.y,d.x*mid.y,a.y*mid.x,d.y*mid.x);
+    let h0 = textureSampleLevel(historySampler,historySamplerSampler,center,0.);
+    let hx0 = textureSampleLevel(historySampler,historySamplerSampler,vec2f(lo.x,center.y),0.);
+    let hx1 = textureSampleLevel(historySampler,historySamplerSampler,vec2f(hi.x,center.y),0.);
+    let hy0 = textureSampleLevel(historySampler,historySamplerSampler,vec2f(center.x,lo.y),0.);
+    let hy1 = textureSampleLevel(historySampler,historySamplerSampler,vec2f(center.x,hi.y),0.);
+    let interp = (h0*mid.x*mid.y + hx0*w.x + hx1*w.y + hy0*w.z + hy1*w.w)
+      / (mid.x*mid.y + dot(w,vec4f(1.)));
+    // Limit ringing around a bright detail, before the current-frame clamp.
+    var h = clamp(interp,0.78*h0,1.18*h0+0.008);
+  `
+  );
+}
