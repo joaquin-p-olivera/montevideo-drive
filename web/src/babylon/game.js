@@ -354,7 +354,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         simulationMs,
         performance.now() - start - simulationMs,
         engine.frameWork(),
-        explore.state()
+        explore.state(),
+        start
       );
     }
     if (run) measure(now, performance.now() - start, simulationMs);

@@ -20,7 +20,15 @@ El JSON separa la preparación de la primera vista (`initial.preparation.firstVi
 
 Para repetir la llegada a la vidriera, abrir `play.html?test=1&solano=1&manual=1&spot=actitud`. Pulsar **Jugar**, caminar con **W** hacia ACTITUD y girar la cámara hacia los locales arrastrando el mouse. El acceso comienza a pie y no guarda la partida. Revisar si el giro produce una pausa, si la vidriera sigue reflejando la calle y si el movimiento continúa al alejarse.
 
-En modo libre, **Esc → Descargar diagnóstico libre** genera `solano-libre.json` sin tener que iniciar una medición. Incluye los doce intervalos más largos por encima de 100 ms, el último cuadro y, si hubo un error del bucle, la etapa y el mensaje. Las posiciones son coordenadas del juego en metros. El registro se mantiene en memoria hasta recargar. Si la pestaña entera se bloquea, puede que el navegador no permita guardar el archivo.
+En modo libre, **Esc → Descargar diagnóstico libre** genera `solano-libre.json` sin tener que iniciar una medición. Incluye los FPS durante el tiempo activo, cuántos intervalos superaron 50 y 100 ms, el peor intervalo aunque dure menos de 100 ms, los doce peores por encima de 100 ms y el último cuadro. El registro excluye las pausas de menú y de pestaña oculta. Cada pausa registrada incluye el cuadro previo y el siguiente (`next`), con cargas y desalojos desde la muestra anterior. `callbackDelayMs` mide la diferencia entre la marca de tiempo de animación y el inicio de la función. `pipelines` cuenta las creaciones de toda la prueba y conserva hasta doce ejemplos. Si falla el bucle se incluye la etapa y el mensaje. Las posiciones son coordenadas del juego en metros. El registro se mantiene en memoria hasta recargar. Si la pestaña entera se bloquea, puede que el navegador no permita guardar el archivo.
+
+## Cambios de zona
+
+En el ensayo con preparación activa, Babylon conserva los efectos compilados durante la vida del motor. Así los puede volver a usar aunque ya se haya descargado la última malla que los usaba. La caché ocupa memoria adicional según las variantes usadas. Se siguen liberando mallas y búferes de las zonas lejanas. Se preparan también las rejas y las versiones cercanas y lejanas de los ómnibus, incluidos sus reflejos. El renderizado habitual vuelve a seleccionar los detalles en función de la distancia.
+
+Desde `web`, con la rama compilada y las dependencias de captura instaladas, ejecutar `python3 tools/babylon/solano_zones.py /tmp/zonas.json --encode-only`. El proceso abre una página aislada por perfil y cuenta las llamadas de creación de pipelines después de la primera vista. Repite dos veces una serie de 86 vistas (nueve frente a comercios, 25 puntos en tres direcciones, ómnibus y conducción) y después revisa 18 puntos de referencia. Los saltos de cámara fuerzan recambios de sectores. Comparar la suma de `created` por pasada, los índices activos y las cargas y desalojos acumulados.
+
+Con `--encode-only` el navegador arma los comandos y omite su envío a la GPU y la comprobación del lienzo. Quitar esa opción para dibujar las vistas. Ambas modalidades usan cámaras por pasos y sirven para buscar trabajo repetido. Medir FPS y pausas con la comparación automática y el diagnóstico libre en el equipo de destino.
 
 ## Qué comparar
 

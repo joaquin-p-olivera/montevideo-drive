@@ -1,8 +1,13 @@
 import { shopMirror, mirrorSamples } from '../../src/babylon/shop-mirror.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NullEngine, Scene, PBRMaterial, MeshBuilder } from '@babylonjs/core';
-import { animatedUVs, surfaceSamples, prepareInstances } from '../../src/babylon/solano-preparation.js';
+import { Effect, TransformNode, NullEngine, Scene, PBRMaterial, MeshBuilder } from '@babylonjs/core';
+import {
+  retainStudyEffects,
+  animatedUVs,
+  surfaceSamples,
+  prepareInstances,
+} from '../../src/babylon/solano-preparation.js';
 import { freePlayWatch } from '../../src/babylon/solano-watch.js';
 import { recording } from '../../src/babylon/diagnostics.js';
 import { prepareSolano } from '../../src/babylon/solano-review.js';
@@ -161,4 +166,87 @@ test('preparing a mirror does not leave a render target active or sample its own
     mirror.renderList.map((m) => m.name),
     ['large', 'small', 'shop-glass']
   );
+});
+
+test('effect retention ends with the study device and preserves an existing override', () => {
+  const original = Effect.PersistentMode;
+  try {
+    for (const enabled of [false, true]) {
+      Effect.PersistentMode = enabled;
+      const engine = new NullEngine();
+      retainStudyEffects(engine);
+      assert.equal(Effect.PersistentMode, true);
+      engine.dispose();
+      assert.equal(Effect.PersistentMode, enabled);
+    }
+  } finally {
+    Effect.PersistentMode = original;
+  }
+});
+
+test('fleet preparation restores nested bus LODs and frustum flags after an exception', (t) => {
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const scene = new Scene(engine);
+  const bus = new TransformNode('CUTCSA diesel', scene);
+  const lod = new TransformNode('Torino 027', scene);
+  lod.parent = bus;
+  const glass = MeshBuilder.CreatePlane('glass', {}, scene);
+  glass.parent = lod;
+  const hull = MeshBuilder.CreateBox('bus-body', {}, scene);
+  hull.parent = bus;
+  hull.alwaysSelectAsActiveMesh = true;
+  bus.setEnabled(false);
+  lod.setEnabled(false);
+  assert.throws(
+    () =>
+      prepareInstances(scene, () => {
+        scene.onBeforeRenderObservable.notifyObservers(scene);
+        assert.equal(glass.isEnabled(), true);
+        assert.equal(glass.alwaysSelectAsActiveMesh, true);
+        throw Error('draw failed');
+      }),
+    /draw failed/
+  );
+  assert.equal(bus.isEnabled(false), false);
+  assert.equal(lod.isEnabled(false), false);
+  assert.equal(glass.isEnabled(false), true);
+  assert.equal(glass.alwaysSelectAsActiveMesh, false);
+  assert.equal(hull.alwaysSelectAsActiveMesh, true);
+});
+
+test('free play includes short hitches, cache activity and adjacent workloads across modes', () => {
+  const watch = freePlayWatch();
+  function add(now, n, mode = 'walk') {
+    watch.sample(
+      now,
+      1,
+      4,
+      { uploadedTiles: n, evictedTiles: n * 2, streamMs: n * 3, uploadMs: n / 2, pipelines: n === 1 ? 3 : 0 },
+      { mode, x: 3, y: 5 },
+      now + 2
+    );
+  }
+  add(0, 0);
+  add(50, 1);
+  add(150, 3, 'drive');
+  watch.reset();
+  add(10000, 6);
+  add(10050, 8);
+  const report = watch.report();
+  assert.equal(report.elapsedMs, 200);
+  assert.equal(report.intervals, 3);
+  assert.equal(report.fps, 15);
+  assert.equal(report.over50, 1);
+  assert.equal(report.over100, 0);
+  assert.equal(report.worst.frame, 1);
+  assert.equal(report.worst.next.mode, 'drive');
+  assert.equal(report.worst.next.callbackDelayMs, 2);
+  assert.equal(report.worst.next.uploads, 2);
+  assert.equal(report.worst.next.evictions, 4);
+  assert.equal(report.worst.next.uploadMs, 1);
+  assert.equal(report.worst.next.streamMs, 6);
+  assert.equal(report.pipelines.created, 3);
+  assert.equal(report.pipelines.examples[0].frame, 1);
+  assert.deepEqual(report.gaps, []);
 });

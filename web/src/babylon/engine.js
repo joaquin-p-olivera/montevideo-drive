@@ -1,6 +1,6 @@
 import { firstView } from './frame-check.js';
 import { WebGPUCacheRenderPipeline } from '@babylonjs/core/Engines/WebGPU/webgpuCacheRenderPipeline.js';
-import { animatedUVs, surfaceSamples, prepareInstances } from './solano-preparation.js';
+import { animatedUVs, surfaceSamples, prepareInstances, retainStudyEffects } from './solano-preparation.js';
 import { solanoDay } from './solano-day.js';
 import { applyEnamel } from './solano-skin.js';
 import { TrimCoverage } from './trim-coverage.js';
@@ -93,6 +93,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   let { enhanced, graded, planar, integral } = settings;
   if (pilot?.volume) pilot.singleBounce = settings.singleBounce;
   const engine = prepared ?? (await prepareGPU(canvas, integral, settings.webgl));
+  if (settings.preparePipelines) retainStudyEffects(engine);
   const scene = new Scene(engine);
   const instrumentation = new SceneInstrumentation(scene);
   scene.useRightHandedSystem = true;
@@ -705,12 +706,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           };
         }
       } finally {
-        for (const mesh of samples) {
-          // The last mesh using an effect owns its lifetime. Retain the tiny
-          // buffers outside the active scene so a distant sector reuses it.
-          scene.removeMesh(mesh);
-          scene.onDisposeObservable.addOnce(() => mesh.dispose(false, false));
-        }
+        // The study retains effects independently of the disposable samples.
+        for (const mesh of samples) mesh.dispose(false, false);
         scene.onReadyTimeoutObservable.remove(expired);
         engine.onEffectErrorObservable.remove(failed);
       }

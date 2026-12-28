@@ -1,5 +1,17 @@
+import { Effect } from '@babylonjs/core';
 import { groundCoords } from './bounce.js';
 import { upload } from './streaming.js';
+
+// The isolated study owns one engine per page. A sector can disappear
+// entirely, taking the last reference to a shared effect with it. Keep
+// compiled variants for the device lifetime, not the evicted tile buffers.
+export function retainStudyEffects(engine) {
+  const previous = Effect.PersistentMode;
+  Effect.PersistentMode = true;
+  engine.onDisposeObservable.addOnce(() => {
+    Effect.PersistentMode = previous;
+  });
+}
 
 // Babylon selects a different vertex shader for identity texture matrices.
 // Keep the animated path from time zero, even before the first driving step.
@@ -13,7 +25,7 @@ export function animatedUVs(materials, solano) {
 // or prepass state), but covers no pixels and needs no extra sector fetch.
 export function surfaceSamples(scene, materials, ground) {
   const samples = [];
-  for (const kind of ['sea', 'sand', 'promenade', 'beach-path', 'garage']) {
+  for (const kind of ['sea', 'sand', 'promenade', 'beach-path', 'garage', 'gate-bars']) {
     if (!materials.has(kind)) continue;
     const g = {
       kind,
@@ -35,27 +47,37 @@ export function prepareInstances(scene, draw) {
   // Empty batches retain one zero matrix. Use their real vertex layouts
   // after actor culling and restore the culling decision before returning.
   const hidden = [];
+  const forced = [];
+  function enable(node) {
+    if (node && !node.isEnabled(false)) {
+      hidden.push(node);
+      node.setEnabled(true);
+    }
+  }
   const observer = scene.onBeforeRenderObservable.add(() => {
-    const walker = scene.getTransformNodeByName('rambla-runner');
-    if (walker && !walker.isEnabled(false)) {
-      hidden.push(walker);
-      walker.setEnabled(true);
+    // The avatar's contact shadow and the different bus LODs may all
+    // start outside the frustum. Warm their actual layouts behind loading.
+    for (const name of ['rambla-runner', 'CUTCSA diesel', 'CUTCSA electric']) {
+      const root = scene.getTransformNodeByName(name);
+      if (!root) continue;
+      enable(root);
+      for (const part of root.getDescendants()) {
+        enable(part);
+        if (part.geometry && !part.alwaysSelectAsActiveMesh) {
+          forced.push(part);
+          part.alwaysSelectAsActiveMesh = true;
+        }
+      }
     }
     for (const mesh of scene.meshes) {
-      if (
-        (mesh.name === 'verge-grass' || mesh.name === 'npc-lamp') &&
-        mesh.hasThinInstances &&
-        !mesh.isEnabled(false)
-      ) {
-        hidden.push(mesh);
-        mesh.setEnabled(true);
-      }
+      if ((mesh.name === 'verge-grass' || mesh.name === 'npc-lamp') && mesh.hasThinInstances) enable(mesh);
     }
   });
   try {
     draw();
   } finally {
     scene.onBeforeRenderObservable.remove(observer);
+    for (const mesh of forced) mesh.alwaysSelectAsActiveMesh = false;
     for (const mesh of hidden) mesh.setEnabled(false);
   }
 }
