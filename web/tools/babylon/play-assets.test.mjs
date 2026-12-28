@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { playScans } from '../../src/babylon/ground.js';
+import { heroBody } from '../../src/babylon/hero.js';
+
+test('only the chosen player body is requested, with the original compressed study path', () => {
+  const read = (...args) => args;
+  for (const vehicle of ['sedan', 'hatch', 'suv', 'van']) assert.equal(heroBody({ vehicle }, read), null);
+  assert.deepEqual(heroBody({ vehicle: 'gt' }, read), ['./models/hero-sedan.glb']);
+  assert.deepEqual(heroBody({ vehicle: 'gt', riveraTrial: true }, read), [
+    './models/buceo/concept.glb.gz',
+    true,
+  ]);
+  assert.deepEqual(heroBody({ vehicle: 'taxi', riveraTrial: true }, read), ['./models/elysee-taxi.glb']);
+});
+
+test('Play fetches each surface scan once per scene, decodes on demand and respects missing layers', async () => {
+  const created = [],
+    decoded = [];
+  const create = (name) => {
+    created.push(name);
+    return {
+      decode() {
+        decoded.push(name);
+      },
+    };
+  };
+  const layers = ['road', 'mark', 'road', 'promenade', 'beach-path'].map((kind) => ({ kind }));
+  const read = playScans(layers, create);
+  assert.equal(created.length, 5);
+  assert.equal(new Set(created).size, 5);
+  assert.ok(!created.some((name) => name.includes('tiles')));
+  assert.deepEqual(decoded, []);
+  const gravel = 'gravel_concrete_diff_1k.jpg';
+  const source = await read(gravel);
+  assert.deepEqual(decoded, [gravel]);
+  assert.equal(await read(gravel), source);
+  assert.equal(created.length, 5);
+  const fresh = playScans([{ kind: 'promenade' }], create);
+  assert.notEqual(await fresh(gravel), source);
+  assert.equal(created.length, 6);
+});
+
+test('failed Play scans are reported when actually used', async () => {
+  const read = playScans([{ kind: 'sidewalk' }], () => ({
+    async decode() {
+      throw Error('missing photo');
+    },
+  }));
+  await assert.rejects(read('concrete_tiles_diff_1k.jpg'), /missing photo/);
+});

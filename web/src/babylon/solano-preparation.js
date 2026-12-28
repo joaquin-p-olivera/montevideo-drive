@@ -3,7 +3,7 @@ import { WebGPUCacheBindGroups } from '@babylonjs/core/Engines/WebGPU/webgpuCach
 import { groundCoords } from './bounce.js';
 import { upload } from './streaming.js';
 
-// The isolated study owns one engine per page. A sector can disappear
+// Play owns one engine per page. A sector can disappear
 // entirely, taking the last reference to a shared effect with it. Keep
 // compiled variants for the device lifetime, not the evicted tile buffers.
 export function retainStudyEffects(engine) {
@@ -16,7 +16,7 @@ export function retainStudyEffects(engine) {
 
 // Babylon keys the global bind-group lookup by buffer IDs. Evicted tiles
 // never reuse their old IDs. Bound lookup history on the single-engine
-// review page, leaving active draw contexts and compiled pipelines intact.
+// game page, leaving active draw contexts and compiled pipelines intact.
 // The threshold is in creations, not bytes. Check only between frames.
 export function studyBindings(cache = WebGPUCacheBindGroups) {
   let resets = 0;

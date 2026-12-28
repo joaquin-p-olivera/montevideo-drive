@@ -1,5 +1,5 @@
 import { freePlayWatch } from './solano-watch.js';
-import { prepareSolano } from './solano-review.js';
+import { preparePlay, prepareSolano } from './solano-review.js';
 import { frameCheck, firstView } from './frame-check.js';
 import { recoveryURL } from '../../public/launch.mjs';
 import { honk, reactionFrame, resetReactions } from './pedestrian-reactions.mjs';
@@ -36,6 +36,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const params = new URLSearchParams(location.search);
   const test = params.has('test');
   const { settings, session } = gameSession(params);
+  const tracePlay = !test && params.get('diagnostico') === '1';
+  settings.tracePlay = tracePlay;
   settings.webgl = webgl;
   settings.stablePlay = !params.has('rivera') && params.get('stability') !== '0';
   settings.spatial = settings.stablePlay && params.get('spatial') !== '0';
@@ -51,6 +53,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   if (settings.integratedBlock && settings.storefront === 'coffee')
     settings.interior = rooms.includes(room) ? room : 'cafe';
   settings.temporal = temporalPlay(params, settings);
+  preparePlay(params, settings);
   prepareSolano(params, settings);
   const manual =
     settings.solano && params.get('manual') === '1' && !params.has('route') && !params.has('pair');
@@ -92,14 +95,17 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     menu = el('options');
   // Sample the clock only when spawning. Changing the sun must not teleport traffic.
   if (!test) session.population.hour = settings.hour;
+  const begin = performance.now();
   const sim = await buceo(world, settings);
+  const setupMs = performance.now() - begin;
+  let readyMs;
   const { drive, explore, engine, nav } = sim;
   const backend = webgl ? 'WebGL 2' : 'WebGPU';
   const compatible = params.get('stability') === '0' && params.get('temporal') === '0';
   el('backend').textContent = compatible ? backend + ' compatible' : backend;
   let retrying = false,
     firstViewError;
-  const watch = manual ? freePlayWatch() : null;
+  const watch = manual || tracePlay ? freePlayWatch() : null;
   let stage,
     stopped = false;
   function failure(reason, phase) {
@@ -153,16 +159,39 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     elapsed = 0;
   let run, initial;
   const download = el('download');
-  const reportLink = manual ? document.createElement('a') : null;
+  const reportLink = watch ? document.createElement('a') : null;
   if (reportLink) {
     reportLink.textContent = 'Descargar diagnóstico libre';
     reportLink.download = 'solano-libre.json';
-    download.after(reportLink);
+    if (tracePlay) {
+      reportLink.textContent = 'Descargar sesión completa (JSON)';
+      reportLink.download = 'montevideo-drive-play.json';
+      const row = document.createElement('p');
+      row.append(reportLink);
+      el('heading').after(row);
+    } else download.after(reportLink);
   }
   function showReport() {
     if (!reportLink) return;
     if (reportLink.href) URL.revokeObjectURL(reportLink.href);
-    const data = new Blob([JSON.stringify(watch.report(), null, 2)], { type: 'application/json' });
+    const report = watch.report();
+    if (tracePlay) {
+      report.play = {
+        profile: 'Play',
+        setupMs,
+        readyMs,
+        backend,
+        cap: session.cap,
+        warm: !!settings.preparePipelines,
+        width: world.width,
+        height: world.height,
+      };
+      if (!stopped) {
+        const { network, preparation } = sim.stats();
+        Object.assign(report.play, { network, preparation });
+      }
+    }
+    const data = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
     reportLink.href = URL.createObjectURL(data);
   }
   function cancelRecording() {
@@ -230,7 +259,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   function schedule() {
     if (!paused() && !queued && (!test || manual)) {
       queued = true;
-      requestAnimationFrame(manual ? monitoredDraw : draw);
+      requestAnimationFrame(watch ? monitoredDraw : draw);
     }
   }
   function monitoredDraw(now) {
@@ -646,6 +675,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     monitor?.request();
     world.focus();
   };
+  readyMs = performance.now();
+  if (tracePlay) el('status').textContent = 'Diagnóstico de sesión activo · Esc para descargar el JSON';
   el('start').focus();
   if (test) {
     // Drive the same Rivera input sequence used by the lab without

@@ -11,9 +11,42 @@ import {
 } from '../../src/babylon/solano-preparation.js';
 import { freePlayWatch } from '../../src/babylon/solano-watch.js';
 import { recording } from '../../src/babylon/diagnostics.js';
-import { prepareSolano } from '../../src/babylon/solano-review.js';
+import { preparePlay, prepareSolano } from '../../src/babylon/solano-review.js';
 
-test('preparation is limited to Solano studies and can be disabled for both halves', () => {
+test('Play prepares WebGPU without copying the noon graphics preset or changing the save', () => {
+  for (const [url, webgl, expected] of [
+    ['', false, true],
+    ['hour=22&weather=rain&spatial=0', false, true],
+    ['warm=0', false, false],
+    ['test=1', false, undefined],
+    ['test=1&warm=1', false, true],
+    ['test=1&pair=street&warm=1', false, undefined],
+    ['renderer=webgl&warm=1', true, undefined],
+    ['rivera=volume', false, undefined],
+    ['frontage=1', false, undefined],
+    ['stability=0&temporal=0&warm=1', false, undefined],
+  ]) {
+    const params = new URLSearchParams(url);
+    const settings = {
+      webgl,
+      stablePlay: params.get('stability') !== '0',
+      hour: 22,
+      night: true,
+      wet: true,
+      temporal: true,
+      ao: true,
+      adaptive: true,
+      session: { cap: 30 },
+    };
+    const original = structuredClone(settings);
+    preparePlay(params, settings);
+    prepareSolano(params, settings);
+    assert.equal(settings.preparePipelines, expected, url);
+    delete settings.preparePipelines;
+    assert.deepEqual(settings, original);
+  }
+});
+test('Solano study preparation stays isolated and can be disabled for both halves', () => {
   for (const [url, warm] of [
     ['test=1', undefined],
     ['warm=1', undefined],

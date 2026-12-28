@@ -145,7 +145,7 @@ export function snapshot(sim, settings) {
   return {
     graphics,
     motionAA: !!state.motionAA,
-    ...(settings.solano !== undefined
+    ...(settings.solano !== undefined || settings.preparePipelines
       ? {
           preparation: state.preparation,
           mainSamples: state.mainSamples,
