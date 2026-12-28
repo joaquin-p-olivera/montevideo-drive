@@ -10,6 +10,7 @@ import {
   LoadAssetContainerAsync,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF/index.js';
+import { labExit } from './regional-lab-exit.mjs';
 import { StreamManager } from './streaming.mjs';
 import { loadNearIndex, loadGroups } from './regional-near.mjs';
 import { toRenderPosition } from './grid.mjs';
@@ -171,9 +172,8 @@ async function start() {
     buttons.append(b);
   }
   document.querySelector('#retry').addEventListener('click', () => manager.retry());
-  document
-    .querySelector('#away')
-    .addEventListener('click', () => move(first.bounds[0] - 2500, first.bounds[1] - 2500));
+  const exit = labExit(catalog.tiles, radius);
+  document.querySelector('#away').addEventListener('click', () => move(...exit));
   window.addEventListener('resize', resize);
   window.addEventListener('keydown', (event) => {
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowLeft', 'ArrowRight'].includes(event.code)) {
