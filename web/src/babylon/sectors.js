@@ -84,6 +84,7 @@ export function sectorCache(
   if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) throw RangeError('Invalid sector budget');
   const nearby = sectorIndex(index);
   const retry = new Map();
+  let early = 0;
   let errors = 0,
     released = 0,
     required = [],
@@ -94,7 +95,9 @@ export function sectorCache(
         return { data: await fetchBuffer(task.key, signal) };
       },
       attach(resource, task) {
-        resource.handle = attach(geometry(task.tile, resource.data), task.tile);
+        const groups = geometry(task.tile, resource.data);
+        if (attach) resource.handle = attach(groups, task.tile);
+        else resource.groups = groups;
         resource.data = null;
       },
       dispose(resource) {
@@ -118,6 +121,18 @@ export function sectorCache(
     { maxConcurrent, maxBytes }
   );
 
+  // Start transfers while Babylon builds the actors. Hand the same resources
+  // and in-flight queue to the scene once the materials exist. No second fetch.
+  function connect(mount, release) {
+    if (attach || queue.closed) throw Error('Sector cache already connected or closed');
+    attach = mount;
+    detach = release;
+    for (const { resource, task } of queue.loaded.values()) {
+      resource.handle = attach(resource.groups, task.tile);
+      resource.groups = null;
+      early++;
+    }
+  }
   function select(center, range) {
     const tasks = new Map();
     required = [];
@@ -138,6 +153,15 @@ export function sectorCache(
         queue.errors.delete(key);
       }
     }
+    // A camera movement within the same settled neighborhood only changes
+    // distances. Keep the new required set for ready(), skip queue bookkeeping.
+    if (
+      !queue.pending.size &&
+      !queue.errors.size &&
+      tasks.size === queue.loaded.size &&
+      [...tasks.keys()].every((key) => queue.loaded.has(key))
+    )
+      return;
     queue.options.maxBytes = Math.max(maxBytes, bytes);
     queue.apply({ tasks, bytes, active: [...tasks.keys()], skipped: [] });
   }
@@ -154,6 +178,7 @@ export function sectorCache(
     const snapshot = queue.snapshot();
     return {
       sectors: index.length,
+      readyBeforeConnect: early,
       downloads: snapshot.completed,
       released,
       errors,
@@ -167,5 +192,5 @@ export function sectorCache(
       overBudgetBytes: Math.max(0, snapshot.desiredBytes - maxBytes),
     };
   }
-  return { select, ready, stats, close: () => queue.close() };
+  return { connect, select, ready, stats, close: () => queue.close() };
 }

@@ -265,3 +265,39 @@ test('the published Buceo route covers every required file with bounded parallel
   assert.equal(resident.size, 0);
   assert.equal(view.stats().decodedAndReservedBytes, 0);
 });
+
+test('preloading shares both decoded and outstanding sectors with Play without fetching twice', async () => {
+  const requests = new Map();
+  const cache = sectorCache(
+    [cell(0), cell(10)],
+    undefined,
+    undefined,
+    (key) =>
+      new Promise((resolve) => {
+        assert.ok(!requests.has(key));
+        requests.set(key, resolve);
+      })
+  );
+  cache.select(focus(0), 100);
+  requests.get('0_0')(triangle());
+  await new Promise((resolve) => setImmediate(resolve));
+  const visible = new Set();
+  cache.connect(
+    (groups) => {
+      visible.add(groups);
+      return groups;
+    },
+    (groups) => visible.delete(groups)
+  );
+  assert.equal(visible.size, 1);
+  assert.equal(cache.stats().readyBeforeConnect, 1);
+  cache.select(focus(1), 100);
+  requests.get('10_0')(triangle());
+  await cache.ready();
+  assert.equal(visible.size, 2);
+  assert.equal(cache.stats().downloads, 2);
+  assert.throws(() => cache.connect(mounted, ignore), /already connected/);
+  cache.select(focus(900), 100);
+  assert.equal(visible.size, 0);
+  cache.close();
+});
