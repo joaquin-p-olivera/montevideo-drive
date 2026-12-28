@@ -51,7 +51,7 @@ def neighbors(cell):
     return ((x-1, y), (x+1, y), (x, y-1), (x, y+1))
 
 
-def choose(rows, baseline, count, *, max_block=8, preferred=None):
+def choose(rows, baseline, count, *, max_block=8, preferred=None, urban=None):
     """Prefer compact blocks up to eight cores. Backtrack to avoid stranded singletons."""
     require(2 <= count <= min(256, len(rows)), "Need 2–256 eligible new cells within the survey")
     preferred = preferred or {}
@@ -65,34 +65,46 @@ def choose(rows, baseline, count, *, max_block=8, preferred=None):
                 if block <= rows.keys():
                     border = [n for c in block for n in neighbors(c) if n not in block]
                     sheets = {s for c in block for s in rows[c]["sourceSheets"]}
-                    blocks.append((block, border, sheets))
+                    share = sum(urban[c] > 0 for c in block)/len(block) if urban is not None else 0
+                    area = round(math.fsum(urban[c] for c in block)) if urban is not None else 0
+                    blocks.append((block, border, sheets, share, area))
     attempted = set()
 
-    def search(added, used):
+    def search(added, used, candidates):
         remaining = count - len(added)
         if not remaining:
             return []
         if added in attempted:
             return None
-        require(len(attempted) < 1000, "Search budget reached; narrow the window or reduce count")
+        if len(attempted) >= 1000:
+            return None
         attempted.add(added)
         covered = baseline | added
         options = []
-        for block, border, sheets in blocks:
+        for block, border, sheets, share, area in candidates:
             if len(block) > remaining or remaining-len(block) == 1 or block & added:
                 continue
             contact = sum(n in covered for n in border)
             if contact:
                 links = sum(preferred.get(c, 0) for c in block)
-                score = (-len(block), -links, len(border)-2*contact, len(sheets-used), sorted(block))
+                score = (-share, -len(block), -area, -links, len(border)-2*contact, len(sheets-used), sorted(block))
                 options.append((score, block, sheets))
         for _, block, sheets in sorted(options, key=lambda option: option[0]):
-            tail = search(added | block, used | sheets)
+            tail = search(added | block, used | sheets, candidates)
             if tail is not None:
                 return [[list(i) for i in sorted(block)]] + tail
         return None
 
-    result = search(frozenset(), set())
+    # Exhaust the bounded urban-only search before admitting mixed rectangles.
+    if urban is not None:
+        primary = [option for option in blocks if option[3] == 1]
+        if len(primary) < len(blocks) and len({c for block, *_ in primary for c in block}) >= count:
+            result = search(frozenset(), set(), primary)
+            if result is not None:
+                return result
+            attempted.clear()
+    result = search(frozenset(), set(), blocks)
+    require(result is not None or len(attempted) < 1000, "Search budget reached; narrow the window or reduce count")
     require(result is not None, "Cannot connect requested cells in buildable rectangles")
     return result
 

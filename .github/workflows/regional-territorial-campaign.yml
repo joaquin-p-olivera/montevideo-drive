@@ -8,7 +8,7 @@ on:
         options: [campaign-plan, campaign, verify-checkpoint, verify-rivera, verify-recovery, quality, recover, backup, restore-backup, prime, benchmark-browser, verify-delta]
         default: campaign-plan
       area:
-        description: Neighborhood, grid bounds, auto-N, planned-500 or deferred
+        description: Neighborhood, grid bounds, auto-N (urban first), planned-500 or deferred
         default: 'Pocitos'
       campaign_source:
         type: choice
@@ -259,6 +259,7 @@ jobs:
         if: always() && hashFiles('data/series/plan.json') != ''
         run: |
           jq -r '"## Territorial campaign", "Selected \(.selected | length) of \(.eligible) eligible sectors in \(.groups | length) batches.", "", "| Batch | New sectors |", "| --- | --- |", (.groups | to_entries[] | "| \(.key + 1) | \(.value | map(length) | add) |")' data/series/plan.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.urbanSelection // empty | "Urban priority selected \(.urbanSectors) sectors covering \(.urbanAreaM2 / 1000000) km² of urban land. Sectors outside urban land — \(if .otherSectors == [] then "none" else .otherSectors | join(", ") end)."' data/series/plan.json >> "$GITHUB_STEP_SUMMARY"
       - name: Locate the last certified checkpoint even after a later failure
         id: checkpoint
         if: always() && hashFiles('data/series/latest.json') != ''
@@ -267,6 +268,7 @@ jobs:
           jq -r '"complete=\(.complete)","certificate=\(.certificate)"' data/series/latest.json >> "$GITHUB_OUTPUT"
           cat data/series/latest.json >> "$GITHUB_STEP_SUMMARY"
           if [[ -f data/series/progress.json ]]; then
+            jq -r '.urban // empty | "Certified urban coverage reached \(.reached) of \(.total) sectors, including \(.added) in this campaign."' data/series/progress.json >> "$GITHUB_STEP_SUMMARY"
             jq -r '"", "Certified \(.reached) of \(.target) sectors. First pass analyzed \(.camera.analyzed) images out of \(.camera.allocated) allocated. Repairs \(.repairs)."' data/series/progress.json >> "$GITHUB_STEP_SUMMARY"
           fi
           jq -r '.history[] | select(.verification.browserCoverage) | .verification.browserCoverage | "Chromium visited \(.visited) sectors and reused \(.reused | length) single-core observations."' "data/series/$(jq -r .directory data/series/latest.json)/certificate.json" >> "$GITHUB_STEP_SUMMARY"
