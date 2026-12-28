@@ -1,8 +1,10 @@
+import { ResourceWindow } from '../world/streaming.mjs';
+import { sectorIndex } from '../world/sector-window.mjs';
 import { decodeCityBuffer } from '../data.js';
 
 const base = './babylon/sectors/';
-async function binary(name) {
-  const r = await fetch(base + name);
+async function binary(name, signal) {
+  const r = await fetch(base + name, { signal });
   if (!r.ok) throw Error('No se pudo cargar ' + name);
   return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
@@ -66,61 +68,104 @@ export function geometry(tile, buffer) {
   return groups;
 }
 
-function distance([west, south, east, north], center) {
-  const x = center.x - 116,
-    y = 188 - center.z;
-  return Math.hypot(Math.max(0, west - x, x - east), Math.max(0, south - y, y - north));
+// Position, normal, RGBA, UV and the index. This counts decoded source
+// arrays, separately from Babylon buffers, compressed transfer and JS heap.
+function decodedBytes(tile) {
+  return [tile.roof, tile.mark].reduce((sum, n) => sum + n * (48 + (n <= 65535 ? 2 : 4)), 0);
 }
 
-// Only request nearby cells. Recheck the current view after the download
-// so a late reply after a teleport cannot resurrect an evicted neighbourhood.
-export function sectorCache(index, attach, detach, fetchBuffer = binary) {
-  const cells = index.map((tile) => ({ tile, dist: Infinity }));
-  let radius = 0,
-    downloads = 0,
+export function sectorCache(
+  index,
+  attach,
+  detach,
+  fetchBuffer = binary,
+  { maxConcurrent = 6, maxBytes = 16 * 1024 * 1024 } = {}
+) {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) throw RangeError('Invalid sector budget');
+  const nearby = sectorIndex(index);
+  const retry = new Map();
+  let errors = 0,
     released = 0,
-    errors = 0;
-  function select(center, range) {
-    radius = range;
-    for (const cell of cells) {
-      const { tile } = cell;
-      cell.dist = distance(tile.bounds, center);
-      if (cell.handle && cell.dist > range + 65) {
-        detach(cell.handle);
-        cell.handle = null;
-        released++;
-      }
-      if (cell.dist > range + 36 || cell.handle || cell.pending || cell.retry > Date.now()) continue;
-      cell.pending = fetchBuffer(tile.file)
-        .then((data) => {
-          if (cell.dist > radius + 65) return;
-          cell.handle = attach(geometry(tile, data));
-          downloads++;
-        })
-        .catch((error) => {
+    required = [],
+    waiters = [];
+  const queue = new ResourceWindow(
+    {
+      async load(task, signal) {
+        return { data: await fetchBuffer(task.key, signal) };
+      },
+      attach(resource, task) {
+        resource.handle = attach(geometry(task.tile, resource.data), task.tile);
+        resource.data = null;
+      },
+      dispose(resource) {
+        if (resource.handle != null) {
+          detach(resource.handle);
+          released++;
+        }
+      },
+      change() {
+        for (const [file, message] of queue.errors) {
+          if (retry.has(file)) continue;
           errors++;
-          cell.retry = Date.now() + 3000;
-          console.warn('[Buceo]', tile.file, error);
-        })
-        .finally(() => {
-          cell.pending = null;
-        });
+          retry.set(file, Date.now() + 3000);
+          console.warn('[Buceo]', file, message);
+        }
+        const notify = waiters;
+        waiters = [];
+        for (const resolve of notify) resolve();
+      },
+    },
+    { maxConcurrent, maxBytes }
+  );
+
+  function select(center, range) {
+    const tasks = new Map();
+    required = [];
+    let bytes = 0;
+    // Keep the existing 36 m prefetch and 65 m eviction margins. Only
+    // retention is optional. Never trade visible coverage for a byte cap.
+    for (const { tile, distance } of nearby(center.x - 116, 188 - center.z, range + 65)) {
+      const key = tile.file;
+      const asset = { bytes: decodedBytes(tile) };
+      if (distance > range + 36 && (!queue.loaded.has(key) || bytes + asset.bytes > maxBytes)) continue;
+      if (distance <= range) required.push(key);
+      bytes += asset.bytes;
+      tasks.set(key, { key, tile, asset });
     }
+    for (const [key, until] of retry) {
+      if (!tasks.has(key) || until <= Date.now()) {
+        retry.delete(key);
+        queue.errors.delete(key);
+      }
+    }
+    queue.options.maxBytes = Math.max(maxBytes, bytes);
+    queue.apply({ tasks, bytes, active: [...tasks.keys()], skipped: [] });
   }
   async function ready() {
-    await Promise.all(cells.filter((c) => c.dist <= radius + 36).map((c) => c.pending));
-    if (cells.some((c) => c.dist <= radius && !c.handle)) throw Error('Faltan sectores visibles de Buceo');
+    // Follow the latest focus even when selection changes during the wait.
+    while (
+      [...queue.selection.tasks.keys()].some((key) => !queue.loaded.has(key) && !queue.errors.has(key))
+    ) {
+      await new Promise((resolve) => waiters.push(resolve));
+    }
+    if (required.some((key) => !queue.loaded.has(key))) throw Error('Faltan sectores visibles de Buceo');
   }
-  return {
-    select,
-    ready,
-    stats: () => ({
+  function stats() {
+    const snapshot = queue.snapshot();
+    return {
       sectors: index.length,
-      downloads,
+      downloads: snapshot.completed,
       released,
       errors,
-      loaded: cells.filter((c) => c.handle).length,
-      pending: cells.filter((c) => c.pending).length,
-    }),
-  };
+      loaded: queue.loaded.size,
+      pending: queue.pending.size,
+      queued: snapshot.desired.filter(
+        (key) => !queue.pending.has(key) && !queue.loaded.has(key) && !queue.errors.has(key)
+      ).length,
+      cancelled: snapshot.cancelled,
+      decodedAndReservedBytes: snapshot.residentAndReservedBytes,
+      overBudgetBytes: Math.max(0, snapshot.desiredBytes - maxBytes),
+    };
+  }
+  return { select, ready, stats, close: () => queue.close() };
 }

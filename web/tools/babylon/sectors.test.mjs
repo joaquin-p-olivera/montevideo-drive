@@ -70,3 +70,198 @@ test('sector indices stay lossless on both sides of the WebGPU 16-bit boundary',
     assert.equal(mesh.indices.byteLength, count * (count > 65535 ? 4 : 2));
   }
 });
+
+import { sectorIndex } from '../../src/world/sector-window.mjs';
+const focus = (x, y = 0) => ({ x: x + 116, z: 188 - y });
+const cell = (x, y = 0) => ({ file: x + '_' + y, bounds: [x, y, x + 1, y + 1], roof: 3, mark: 0 });
+const triangle = () => new ArrayBuffer(84);
+const mounted = (g) => g;
+const ignore = () => {};
+
+test('large irregular catalogs visit local buckets and include crossing triangles exactly once', () => {
+  const catalog = Array.from({ length: 10000 }, (_, i) =>
+    cell(((i % 100) - 50) * 128, (Math.floor(i / 100) - 50) * 128)
+  );
+  const crossing = { ...cell(-999), bounds: [-900, -900, 20, 10] };
+  const query = sectorIndex([...catalog, crossing]);
+  Object.defineProperty(catalog[0], 'bounds', {
+    get() {
+      throw Error('scanned a remote cell');
+    },
+  });
+  const hits = query(-1, -1, 2).map((h) => h.tile.file);
+  assert.deepEqual(hits, ['-999_0', '0_0']);
+  assert.deepEqual(
+    query(-128, 0, 0)
+      .map((h) => h.tile.file)
+      .sort(),
+    ['-128_0', '-999_0']
+  );
+});
+
+test('nearest first with a hard concurrency limit, readiness covers queued tasks', async () => {
+  const requests = [];
+  const view = sectorCache(
+    [125, 90, 20, 0].map((x) => cell(x)),
+    mounted,
+    ignore,
+    (key) => new Promise((done) => requests.push({ key, done })),
+    { maxConcurrent: 2 }
+  );
+  view.select(focus(0), 100);
+  const settled = view.ready();
+  assert.deepEqual(
+    requests.map((r) => r.key),
+    ['0_0', '20_0']
+  );
+  assert.equal(view.stats().queued, 2);
+  for (let i = 0; i < 4; i++) {
+    assert.ok(view.stats().pending <= 2);
+    requests[i].done(triangle());
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  await settled;
+  assert.deepEqual(
+    requests.map((r) => r.key),
+    ['0_0', '20_0', '90_0', '125_0']
+  );
+  assert.equal(view.stats().loaded, 4);
+  assert.equal(view.stats().decodedAndReservedBytes, 600);
+});
+
+test('a teleport cancels inflight, skips stale queued work and retargets ready before decode', async () => {
+  const requests = [];
+  const view = sectorCache(
+    [0, 30, 1000].map((x) => cell(x)),
+    mounted,
+    ignore,
+    (key, signal) => new Promise((done) => requests.push({ key, signal, done })),
+    { maxConcurrent: 1 }
+  );
+  view.select(focus(0), 100);
+  const settled = view.ready();
+  view.select(focus(1000), 100);
+  assert.ok(requests[0].signal.aborted);
+  requests[0].done(new ArrayBuffer(1));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(
+    requests.map((r) => r.key),
+    ['0_0', '1000_0']
+  );
+  requests[1].done(triangle());
+  await settled;
+  assert.equal(view.stats().cancelled, 1);
+  assert.equal(view.stats().errors, 0);
+  assert.equal(view.stats().loaded, 1);
+  view.close();
+  assert.equal(view.stats().decodedAndReservedBytes, 0);
+});
+
+test('memory pressure evicts the retention margin before any visible geometry', async () => {
+  const view = sectorCache([cell(0), cell(150)], mounted, ignore, async () => triangle(), { maxBytes: 150 });
+  view.select(focus(0), 100);
+  await view.ready();
+  view.select(focus(150), 100);
+  await view.ready();
+  assert.equal(view.stats().released, 1);
+  assert.equal(view.stats().decodedAndReservedBytes, 150);
+  view.select(focus(75), 100);
+  await view.ready();
+  assert.equal(view.stats().overBudgetBytes, 150);
+  assert.equal(view.stats().loaded, 2);
+});
+
+test('a missing visible cell fails the barrier, waits for cooldown, then retries', async (t) => {
+  let now = 5000,
+    attempts = 0;
+  t.mock.method(Date, 'now', () => now);
+  t.mock.method(console, 'warn', ignore);
+  const view = sectorCache([cell(0)], mounted, ignore, async () =>
+    ++attempts === 1 ? new ArrayBuffer(4) : triangle()
+  );
+  view.select(focus(0), 100);
+  await assert.rejects(view.ready(), /Faltan sectores/);
+  view.select(focus(0), 100);
+  assert.equal(attempts, 1);
+  now += 3001;
+  view.select(focus(0), 100);
+  await view.ready();
+  assert.equal(view.stats().errors, 1);
+  assert.equal(view.stats().loaded, 1);
+});
+
+test('a long traversal and return keep only the neighborhood resident', async () => {
+  const catalog = Array.from({ length: 10000 }, (_, i) => cell(i * 128));
+  const live = new Set();
+  const view = sectorCache(
+    catalog,
+    (g) => {
+      live.add(g);
+      return g;
+    },
+    (g) => live.delete(g),
+    async () => triangle()
+  );
+  for (let i = 0; i <= 200; i++) {
+    view.select(focus((100 - Math.abs(i - 100)) * 128), 260);
+    await view.ready();
+    assert.ok(live.size <= 6);
+    assert.equal(view.stats().decodedAndReservedBytes, 150 * live.size);
+  }
+  // Three cells at origin, 100 new on the way out, 98 reloaded on return.
+  assert.equal(view.stats().downloads, 201);
+  assert.equal(view.stats().released, 198);
+  view.close();
+  assert.equal(live.size, 0);
+});
+
+test('the published Buceo route covers every required file with bounded parallel reads', async () => {
+  const base = new URL('../../public/babylon/sectors/', import.meta.url);
+  const { tiles } = JSON.parse(await readFile(new URL('index.json', base), 'utf8'));
+  const { gunzipSync } = await import('node:zlib');
+  const seen = new Set(),
+    resident = new Set();
+  let peak = 0,
+    active = 0;
+  // Track identities through the geometry conversion, including concurrent
+  // arrivals. Count a file only when its buffers have actually been attached.
+  const view = sectorCache(
+    tiles,
+    (_groups, tile) => {
+      const key = tile.file;
+      resident.add(key);
+      seen.add(key);
+      return key;
+    },
+    (key) => resident.delete(key),
+    async (key) => {
+      peak = Math.max(peak, ++active);
+      try {
+        const bytes = gunzipSync(await readFile(new URL(key, base)));
+        return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+      } finally {
+        active--;
+      }
+    }
+  );
+  for (const y of [-450, -285, -120, 0, 120, 285, 450]) {
+    for (let x = -500; x <= 500; x += 40) {
+      view.select(focus(x, y), 260);
+      await view.ready();
+      for (const {
+        file,
+        bounds: [w, s, e, n],
+      } of tiles) {
+        const d = Math.hypot(Math.max(0, w - x, x - e), Math.max(0, s - y, y - n));
+        if (d <= 296) assert.ok(resident.has(file), file);
+        if (d > 325) assert.ok(!resident.has(file), file);
+      }
+    }
+  }
+  assert.equal(view.stats().errors, 0);
+  assert.equal(seen.size, tiles.length);
+  assert.ok(peak <= 6);
+  view.close();
+  assert.equal(resident.size, 0);
+  assert.equal(view.stats().decodedAndReservedBytes, 0);
+});

@@ -180,6 +180,7 @@ export function streaming(
     if (dirty && !scene.isDisposed) render(focus.center, focus.level);
   }
   function connect(index, source) {
+    remote?.close();
     remote = sectorCache(
       index,
       (groups) => {
@@ -196,6 +197,7 @@ export function streaming(
         }
       }
     );
+    scene.onDisposeObservable.addOnce(remote.close);
   }
   function select(center, level, altitude = 0) {
     const span = sunlightRange(level, altitude);
