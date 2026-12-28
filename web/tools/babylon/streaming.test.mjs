@@ -34,6 +34,8 @@ test('the residency window preloads, evicts, and restores WebGPU geometry with s
   assert.equal(scene.meshes.length, 2);
   select(0);
   const initial = view.stats();
+  const sourceBytes = 5 * (9 + 3 + 9 + 6 + 12 + 6) * 4;
+  assert.equal(view.work().sourceGeometryBytes, sourceBytes);
   assert.equal(initial.activeTiles, 3);
   assert.equal(initial.residentTiles, 4);
   assert.equal(initial.residentBytes, 4 * (9 + 3 + 9 + 6 + 12 + 6) * 4);
@@ -49,6 +51,8 @@ test('the residency window preloads, evicts, and restores WebGPU geometry with s
   assert.ok(mirror.renderList.includes(sky));
   assert.equal(view.stats().residentTiles, 1);
   assert.equal(view.stats().evictedTiles, 4);
+  assert.equal(view.work().sourceGeometryBytes, sourceBytes);
+  assert.equal(view.work().residentBytes, sourceBytes / 5);
   assert.ok(!mirror.renderList.includes(mesh) && !shadowMap.renderList.includes(mesh));
   assert.ok(mirror.renderList.includes(player) && shadowMap.renderList.includes(player));
   select(0);

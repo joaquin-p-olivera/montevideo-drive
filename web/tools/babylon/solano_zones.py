@@ -58,7 +58,36 @@ STEP = """async p => {
 }"""
 
 
-def sweep(root, profile, encode_only):
+def memory_loop(page, laps, errors):
+    # Return to the same storefront before sampling. Force GC only in this
+    # external diagnostic so unreachable allocations do not hide retention.
+    cdp = page.context.new_cdp_session(page)
+    poses = [STORES[1], STORES[2], STORES[6], GRID[0], GRID[9], GRID[30],
+             GRID[39], GRID[60], GRID[72], EXTRA[4], EXTRA[5], 'bus', STORES[0]]
+    rows = []
+    for lap in range(laps):
+        created = 0
+        for pose in poses:
+            step = page.evaluate(STEP, pose)
+            if errors or not step['activeIndices']:
+                raise RuntimeError((lap, pose, step, errors))
+            created += step['created']
+        page.evaluate("""async () => {
+          await new Promise(r => setTimeout(r, 40));
+          const context = document.querySelector('#world').getContext('webgpu');
+          await context.getConfiguration?.()?.device.queue.onSubmittedWorkDone();
+        }""")
+        cdp.send('HeapProfiler.collectGarbage')
+        usage = cdp.send('Runtime.getHeapUsage')
+        work = page.evaluate('study.work()')
+        rows.append(dict(lap=lap+1, created=created, heapBytes=usage['usedSize'],
+                         backingBytes=usage.get('backingStorageSize'), **work))
+    if errors:
+        raise RuntimeError(errors)
+    return rows
+
+
+def sweep(root, profile, encode_only, laps=0):
     errors = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
@@ -77,6 +106,10 @@ def sweep(root, profile, encode_only):
         page.wait_for_function('window.ready || window.failed')
         if errors or not page.evaluate('!!window.ready'):
             raise RuntimeError((page.locator('#status').inner_text(), errors))
+        if laps:
+            rows = memory_loop(page, laps, errors)
+            browser.close()
+            return rows
         rows = []
         for stage, poses in [('out', LOOP), ('repeat', LOOP), ('landmarks', EXTRA)]:
             for i, pose in enumerate(poses):
@@ -93,10 +126,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
     parser.add_argument('--encode-only', action='store_true', help='skip GPU execution and image validation')
+    parser.add_argument('--memory-laps', type=int, default=0, help='repeat a shorter route with forced GC')
     args = parser.parse_args()
-    result = {'encodeOnly': args.encode_only}
+    if args.memory_laps < 0:
+        parser.error('--memory-laps must be non-negative')
+    result = {'encodeOnly': args.encode_only, 'memoryLaps': args.memory_laps}
     with serve(WEB / 'public') as root:
         for name in ('solano', 'play'):
-            result[name] = sweep(root, name, args.encode_only)
+            result[name] = sweep(root, name, args.encode_only, args.memory_laps)
             print(name, sum(row['created'] for row in result[name]), flush=True)
             args.output.write_text(json.dumps(result, indent=2))

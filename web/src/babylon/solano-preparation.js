@@ -1,4 +1,5 @@
 import { Effect } from '@babylonjs/core';
+import { WebGPUCacheBindGroups } from '@babylonjs/core/Engines/WebGPU/webgpuCacheBindGroups.js';
 import { groundCoords } from './bounce.js';
 import { upload } from './streaming.js';
 
@@ -11,6 +12,25 @@ export function retainStudyEffects(engine) {
   engine.onDisposeObservable.addOnce(() => {
     Effect.PersistentMode = previous;
   });
+}
+
+// Babylon keys the global bind-group lookup by buffer IDs. Evicted tiles
+// never reuse their old IDs. Bound lookup history on the single-engine
+// review page, leaving active draw contexts and compiled pipelines intact.
+// The threshold is in creations, not bytes. Check only between frames.
+export function studyBindings(cache = WebGPUCacheBindGroups) {
+  let resets = 0;
+  return {
+    afterFrame() {
+      if (cache.NumBindGroupsCreatedTotal < 8192) return;
+      cache.ResetCache();
+      resets++;
+    },
+    stats: () => ({
+      bindGroupResets: resets,
+      bindGroupCreationsSinceReset: cache.NumBindGroupsCreatedTotal,
+    }),
+  };
 }
 
 // Babylon selects a different vertex shader for identity texture matrices.

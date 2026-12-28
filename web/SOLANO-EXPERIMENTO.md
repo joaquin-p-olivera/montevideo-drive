@@ -30,6 +30,18 @@ Desde `web`, con la rama compilada y las dependencias de captura instaladas, eje
 
 Con `--encode-only` el navegador arma los comandos y omite su envío a la GPU y la comprobación del lienzo. Quitar esa opción para dibujar las vistas. Ambas modalidades usan cámaras por pasos y sirven para buscar trabajo repetido. Medir FPS y pausas con la comparación automática y el diagnóstico libre en el equipo de destino.
 
+## Memoria en recorridos largos
+
+Cuando una malla se descarga y se vuelve a crear, sus búferes tienen identificadores nuevos. La tabla de grupos de recursos de Babylon puede seguir apuntando a identificadores viejos. En las pruebas con preparación activa, al terminar un cuadro con 8.192 creaciones acumuladas o más se reinicia esa tabla. El umbral cuenta creaciones y permite el exceso de un cuadro. Los efectos y pipelines compilados se conservan. Es un ajuste para las páginas de ensayo de un solo motor, porque la tabla es compartida. Al actualizar Babylon, revisar la API interna de WebGPU y repetir las pruebas.
+
+Para una prueba de escritorio, recorrer varias veces las mismas zonas y descargar el diagnóstico libre desde el menú. El campo `memory` guarda la primera muestra y las últimas 180, separadas por al menos diez segundos activos. Interpretar los datos de la siguiente forma.
+
+- `jsHeapBytes` aproxima el uso de memoria JavaScript cuando el navegador lo expone. Puede ser nulo o estar redondeado.
+- `sourceGeometryBytes` suma los atributos e índices iniciales de la geometría que se puede volver a montar. Excluye los sectores que llegan por red. `residentSectorBytes` corresponde a la geometría montada, incluida la que llega de la red. Hay solapamiento entre ambas medidas. Ninguna representa la memoria total de la GPU.
+- `bindGroupResets` cuenta los reinicios de la tabla. `bindGroupCreationsSinceReset` cuenta las nuevas creaciones desde el último. Si hay un tirón, comparar los reinicios del cuadro más lento y el siguiente. Comparar también los mínimos de memoria después de volver al mismo lugar, con la misma hora y clima.
+
+Para automatizar el recorrido desde `web`, usar `python3 tools/babylon/solano_zones.py /tmp/memoria.json --memory-laps 12 --encode-only`. Cada vuelta pasa por 13 vistas y termina frente a la misma vidriera. El controlador de Chromium pide una recolección de basura al terminar cada vuelta y guarda `heapBytes` y `backingBytes` por separado. Esta prueba fuerza cambios de sector. El juego normal mantiene la política de recolección del navegador. Para comprobar el dibujo en software se puede quitar `--encode-only`.
+
 ## Qué comparar
 
 - Chapa del Ta-Ta y columnas de la vidriera al salir. El pliegue conserva relieve y comparte vértices. Los mapas de color, normales, rugosidad y oclusión cubren ocho períodos de la misma chapa.

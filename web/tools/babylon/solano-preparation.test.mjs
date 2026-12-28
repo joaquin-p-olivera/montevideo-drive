@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Effect, TransformNode, NullEngine, Scene, PBRMaterial, MeshBuilder } from '@babylonjs/core';
 import {
   retainStudyEffects,
+  studyBindings,
   animatedUVs,
   surfaceSamples,
   prepareInstances,
@@ -249,4 +250,54 @@ test('free play includes short hitches, cache activity and adjacent workloads ac
   assert.equal(report.pipelines.created, 3);
   assert.equal(report.pipelines.examples[0].frame, 1);
   assert.deepEqual(report.gaps, []);
+});
+
+test('the study drops stale binding lookups only after reaching its frame boundary budget', () => {
+  const cache = {
+    NumBindGroupsCreatedTotal: 8191,
+    ResetCache() {
+      this.NumBindGroupsCreatedTotal = 0;
+    },
+  };
+  const bindings = studyBindings(cache);
+  bindings.afterFrame();
+  assert.deepEqual(bindings.stats(), { bindGroupCreationsSinceReset: 8191, bindGroupResets: 0 });
+  cache.NumBindGroupsCreatedTotal++;
+  bindings.afterFrame();
+  bindings.afterFrame();
+  assert.deepEqual(bindings.stats(), { bindGroupCreationsSinceReset: 0, bindGroupResets: 1 });
+  cache.NumBindGroupsCreatedTotal = 8600;
+  bindings.afterFrame();
+  assert.equal(bindings.stats().bindGroupResets, 2);
+});
+
+test('free-play memory samples stay bounded, keep the initial value and exclude pauses', () => {
+  const watch = freePlayWatch();
+  const sample = (now, n) =>
+    watch.sample(
+      now,
+      1,
+      1,
+      {
+        residentBytes: n * 100,
+        uploadedTiles: n + 5,
+        evictedTiles: n,
+        bindGroupResets: n,
+        bindGroupCreationsSinceReset: 123,
+      },
+      { mode: 'walk', x: 1, y: 2 }
+    );
+  sample(0, 0);
+  sample(5000, 1);
+  watch.reset();
+  sample(80000, 2);
+  assert.equal(watch.report().memory.length, 1);
+  for (let i = 1; i <= 200; i++) sample(75000 + i * 10000, i);
+  const { memory } = watch.report();
+  assert.equal(memory.length, 181);
+  assert.equal(memory[0].elapsedMs, 0);
+  assert.equal(memory[1].elapsedMs, 210000);
+  assert.equal(memory.at(-1).residentSectorBytes, 20000);
+  assert.equal(memory.at(-1).bindGroupResets, 200);
+  assert.equal(memory.at(-1).evictedTiles, 200);
 });

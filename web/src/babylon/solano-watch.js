@@ -8,6 +8,10 @@ export function freePlayWatch() {
     over50 = 0,
     over100 = 0;
   const gaps = [];
+  // The optional heap estimate is sampled sparsely, outside normal Play.
+  // Retain the start and at most the last 30 minutes of active play.
+  const memory = [];
+  let lastSample = -Infinity;
   const pipelines = { created: 0, frames: 0, examples: [] };
   return {
     reset() {
@@ -35,6 +39,7 @@ export function freePlayWatch() {
         uploadMs: delta('uploadMs'),
         reflectedMeshes: work.reflectedMeshes,
         activeIndices: work.activeIndices,
+        bindGroupResets: work.bindGroupResets,
       };
       if (previous) {
         // The interval follows the previous submission. Keep the following
@@ -53,6 +58,20 @@ export function freePlayWatch() {
             gaps.length = Math.min(gaps.length, 12);
           }
         }
+      }
+      if (elapsedMs - lastSample >= 10000 && Number.isFinite(work.residentBytes)) {
+        lastSample = elapsedMs;
+        if (memory.length >= 181) memory.splice(1, 1);
+        memory.push({
+          elapsedMs,
+          jsHeapBytes: performance.memory?.usedJSHeapSize ?? null,
+          sourceGeometryBytes: work.sourceGeometryBytes,
+          residentSectorBytes: work.residentBytes,
+          uploadedTiles: work.uploadedTiles,
+          evictedTiles: work.evictedTiles,
+          bindGroupCreationsSinceReset: work.bindGroupCreationsSinceReset,
+          bindGroupResets: work.bindGroupResets,
+        });
       }
       if (work.pipelines > 0) {
         pipelines.created += work.pipelines;
@@ -75,6 +94,7 @@ export function freePlayWatch() {
         over50,
         over100,
         pipelines,
+        memory,
         worst,
         gaps,
         lastFrame: previous,

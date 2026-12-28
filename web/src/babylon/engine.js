@@ -1,6 +1,12 @@
 import { firstView } from './frame-check.js';
 import { WebGPUCacheRenderPipeline } from '@babylonjs/core/Engines/WebGPU/webgpuCacheRenderPipeline.js';
-import { animatedUVs, surfaceSamples, prepareInstances, retainStudyEffects } from './solano-preparation.js';
+import {
+  animatedUVs,
+  surfaceSamples,
+  prepareInstances,
+  retainStudyEffects,
+  studyBindings,
+} from './solano-preparation.js';
 import { solanoDay } from './solano-day.js';
 import { applyEnamel } from './solano-skin.js';
 import { TrimCoverage } from './trim-coverage.js';
@@ -93,7 +99,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   let { enhanced, graded, planar, integral } = settings;
   if (pilot?.volume) pilot.singleBounce = settings.singleBounce;
   const engine = prepared ?? (await prepareGPU(canvas, integral, settings.webgl));
-  if (settings.preparePipelines) retainStudyEffects(engine);
+  const bindings = settings.preparePipelines ? studyBindings() : null;
+  if (bindings) retainStudyEffects(engine);
   const scene = new Scene(engine);
   const instrumentation = new SceneInstrumentation(scene);
   scene.useRightHandedSystem = true;
@@ -578,6 +585,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     engine.beginFrame();
     scene.render();
     engine.endFrame();
+    bindings?.afterFrame();
   }
   return {
     motionAA,
@@ -612,6 +620,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       ...(settings.solano !== undefined
         ? { pipelines: WebGPUCacheRenderPipeline.NumPipelineCreationLastFrame }
         : {}),
+      ...bindings?.stats(),
       reflectedMeshes: paneStats?.()?.submitted ?? 0,
       activeIndices: scene.getActiveIndices(),
       instances: pilot?.actors?.visibility?.(),
