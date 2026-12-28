@@ -1,5 +1,7 @@
 # Automated territorial expansion · stage 11.20
 
+For opt-in chaining from the 500-sector backup through 1,000, see [Continuous urban expansion](regional-continuous.md).
+
 ## Choose a target
 
 In **Territorial expansion campaign**, choose **campaign**, **next**, a previous checkpoint run and its complete certificate. Enter `auto-400` in **area** for a world of 400 total sectors. The suffix is an absolute size. It overrides the additive **count** field. A named neighborhood or four grid coordinates still use the original count.

@@ -3,6 +3,18 @@ from regional_world import require
 
 
 URBAN_FIRST = "urban-first-v1"
+URBAN_STEP = 50
+URBAN_MILESTONES = range(500, 1001, URBAN_STEP)
+
+
+def check_milestone(plan, target):
+    request = plan["request"]
+    urban = plan["urbanSelection"]
+    require(target in URBAN_MILESTONES[1:] and request["targetTotal"] == target
+            and request.get("urbanOnly") is True and request.get("selectionPolicy") == URBAN_FIRST
+            and request["count"] == urban["urbanSectors"] == URBAN_STEP
+            and urban["baseline"] == target - URBAN_STEP and not urban["otherSectors"],
+            "Expected a complete urban milestone plan")
 
 
 def frontier(plan, count, *, urban_first=False):
@@ -89,6 +101,8 @@ def allocate(queue, prior, limit, owners, *, revisit):
 def progress(plan, receipt):
     """Reconcile a complete or resumed campaign using the certified batch history."""
     request = plan["request"]
+    if request.get("urbanOnly"):
+        check_milestone(plan, request["targetTotal"])
     limit = request["photoLimit"]
     initial = request["targetTotal"] - request["count"]
     selected = {t["id"] for t in plan["selected"]}
