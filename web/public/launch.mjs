@@ -22,3 +22,21 @@ export async function boot(current, gpu, load, redirect, fail) {
     fail(error);
   }
 }
+
+export function compatibleURL(current, webgl) {
+  const url = new URL(current);
+  if (webgl) url.searchParams.set('renderer', 'webgl');
+  else url.searchParams.delete('renderer');
+  url.searchParams.set('stability', '0');
+  url.searchParams.set('temporal', '0');
+  return url.href;
+}
+
+// Empty frames can recover on the same adapter. If the device is lost
+// or unavailable, skip that attempt. Never bounce back from WebGL.
+export function recoveryURL(current, webgl, lost = false) {
+  const params = new URL(current).searchParams;
+  const basic = params.get('stability') === '0' && params.get('temporal') === '0';
+  if (webgl && basic) return null;
+  return compatibleURL(current, webgl || basic || lost);
+}

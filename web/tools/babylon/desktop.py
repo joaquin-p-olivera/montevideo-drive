@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import sys
 
+from PIL import Image, ImageStat
 from playwright.sync_api import sync_playwright
 
 TOOLS = Path(__file__).resolve().parents[1]
@@ -12,6 +13,14 @@ sys.path.insert(0, str(TOOLS))
 from visual import serve
 from controls import controls
 from migration import STREETSCAPE
+
+
+def check_city(path):
+    """The DOM map and FPS counter still work over an empty canvas."""
+    with Image.open(path) as image:
+        w, h = image.size
+        center = image.crop((w // 4, h // 4, 3 * w // 4, 2 * h // 3))
+        assert max(ImageStat.Stat(center).stddev[:3]) > 5, f'Empty 3D view in {path}'
 
 
 def redirects(browser, root):
@@ -49,6 +58,7 @@ def fallback(browser, root, out):
         assert not state['webgpu'] and state['facades']['mappedPanels'] > 0, state
         assert state['network']['loaded'] and not state['network']['errors'], state
         page.screenshot(path=out/f'webgl-{key}.jpg')
+        check_city(out/f'webgl-{key}.jpg')
     assert not errors, errors
     print('Verified Babylon WebGL 2 without navigator.gpu', flush=True)
     page.close()
@@ -71,6 +81,7 @@ def play(browser, root, out):
     page.locator('#start').click()
     assert page.locator('#measure').count() == 0
     page.screenshot(path=out/'driving.jpg')
+    check_city(out/'driving.jpg')
     page.keyboard.press('Escape')
     assert page.locator('#options').is_visible()
     page.select_option('#cap', '60')
@@ -136,6 +147,8 @@ def resume(browser, root, out):
     page.screenshot(path=out/'continue.jpg')
     page.locator('#start').click()
     assert page.locator('#speed strong').inner_text() == 'Dron'
+    page.screenshot(path=out/'resumed.jpg')
+    check_city(out/'resumed.jpg')
     page.keyboard.press('c')
     page.keyboard.press('Escape')
     assert page.evaluate(snapshot)['mode'] == 'car'

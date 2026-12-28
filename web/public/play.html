@@ -13,7 +13,7 @@
     <p id="status" role="status">Preparando la ciudad…</p>
     <button id="start" disabled>Jugar</button>
     <button id="fresh" hidden>Empezar de nuevo</button>
-    <div class="links"><a id="coverage" href="./cobertura/">Cobertura</a><a href="./centro/lote-1/">Centro 3D</a><a href="./play.html?renderer=webgl">Babylon WebGL 2</a></div>
+    <div class="links"><a id="coverage" href="./cobertura/">Cobertura</a><a href="./centro/lote-1/">Centro 3D</a><a data-backend="webgpu" hidden>WebGPU compatible</a><a data-backend="webgl" href="./play.html?renderer=webgl">WebGL 2 compatible</a></div>
   </div>
 </section>
 <header id="top" class="hud">
@@ -26,7 +26,7 @@
 <div id="speed" class="hud"><strong></strong><span hidden id="lamps" title="Q/E señaleros · B balizas · L luces"></span> <small></small></div>
 <div id="hint" class="hud"></div>
 <dialog id="options" aria-labelledby="heading">
-  <div class="eyebrow">BUCEO &nbsp; / &nbsp; WEBGPU</div>
+  <div class="eyebrow">BUCEO &nbsp; / &nbsp; <span id="backend">WebGPU</span></div>
   <h2 id="heading">Partida en pausa</h2>
   <div class="actions"><button id="resume">Continuar</button><button id="reset">Volver a Rivera</button></div>
   <div class="fields">
@@ -47,13 +47,18 @@
   </div>
   <p id="measurement" role="status">Jugá durante 10 segundos y volvé al menú para descargar el diagnóstico.</p>
   <p id="saveState" role="status"></p>
-  <div class="links"><a href="./play.html?renderer=webgl">Jugar en WebGL 2</a><a href="./babylon.html?renderer=integral">Laboratorio</a><a href="./cobertura/">Cobertura</a></div>
+  <div class="links"><a data-backend="webgpu" hidden>WebGPU compatible</a><a data-backend="webgl" href="./play.html?renderer=webgl">WebGL 2 compatible</a><a href="./babylon.html?renderer=integral">Laboratorio</a><a href="./cobertura/">Cobertura</a></div>
 </dialog>
 <div id="credits"><a href="./models/buceo/torino.md">Torino © FrankFkN · adaptado · CC BY 4.0</a> · <a href="./models/elysee-taxi.md">C-Elysée © Nieve5677 · adaptado · CC BY 4.0</a> · © Intendencia de Montevideo · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap y colaboradores</a> · ODbL · <a href="https://www.mapillary.com/app/?pKey=1632134304603562">Vidriera adaptada © sirgabouy / Mapillary</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></div>
 <script>window.BUILD_ID = "dev";</script>
 <script type="module">
-  import {boot} from './launch.mjs?v=dev';
+  import {boot, compatibleURL} from './launch.mjs?v=dev';
   const params = new URLSearchParams(location.search);
+  for (const link of document.querySelectorAll('a[data-backend]')) {
+    const gl = link.dataset.backend === 'webgl';
+    link.href = compatibleURL(location.href, gl);
+    link.hidden = (!gl && !navigator.gpu) || location.href === link.href;
+  }
   const load = [null, 'volume', 'showcase'].includes(params.get('rivera')) && params.get('civilian') !== '0'
     ? () => import('./babylon/civilian-game.js?v=dev')
     : () => import('./babylon/game.js?v=dev');
@@ -62,7 +67,11 @@
       window.failed = true;
       console.error('Babylon startup failed', error);
       document.getElementById('status').textContent =
-        'No se pudo iniciar el juego. Revisá tu conexión y la aceleración gráfica de WebGL 2 o WebGPU.';
+        'No se pudo mostrar la ciudad. Podés reintentar sin borrar tu partida.';
+      const button = document.getElementById('start');
+      button.textContent = 'Reintentar';
+      button.onclick = () => location.reload();
+      button.disabled = false;
     });
 </script>
 </body></html>
