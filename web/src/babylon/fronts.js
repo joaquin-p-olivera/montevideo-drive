@@ -248,7 +248,9 @@ export function retail(parts, add, { riveraTrial: study, frontage, showcase, int
                 // Use the sheet basis for filtered relief. A full-strength
                 // specular normal per facet aliases at grazing angles.
                 normals.push(0, 0, -1);
-                uv.push((i + fraction - 0.75) / 8, y * 0.5);
+                // The finish varies only across the sheet. Store the inset
+                // from its crown in rib pitches for the view projection.
+                uv.push(i + fraction - 0.75, (0.212 - out) / pitch);
               }
               const v = (frontage ? tone : 1) * (y > 5 ? 1 : 0.75);
               rgb.push(0.208 * v, 0.245 * v, 0.285 * v);

@@ -68,13 +68,6 @@ const profiles = {
     const patina = 0.965 + 0.035 * grain(Math.floor(30 * v), 2);
     return patina * (phase < 0.105 ? 0.42 : phase < 0.26 ? 0.99 : 0.94 - 0.22 * (phase - 0.26));
   },
-  // Eight repeats per tile. The crown covers 26% of the pitch and
-  // the two bends lead back to the recessed, darker painted surface.
-  'folded-sheet': (u) => {
-    const phase = seam(8 * u);
-    const t = Math.min(1, Math.max(0, (phase - 0.13) / 0.125));
-    return 0.99 - 0.62 * t * t * (3 - 2 * t);
-  },
   ribs: (u) => 0.82 + 0.18 * Math.cos(24 * Math.PI * u),
   slips: (u, v) =>
     seam(16 * u) < 0.048 || seam(6 * v) < 0.019
@@ -110,17 +103,10 @@ export function relief(kind, size = 256) {
       y = Math.floor(i / size);
     const a = sample(x - 1, y) - sample(x + 1, y),
       b = sample(x, y - 1) - sample(x, y + 1);
-    // Pits accumulate grime. The ridges of folded sheet metal stay smoother
-    // than the recessed paint, and bare joint lines stay nonmetallic.
-    const folded = kind === 'folded-sheet';
-    const metal = folded || kind === 'roller' || kind === 'ribs';
+    const metal = kind === 'roller' || kind === 'ribs';
     const pit = Math.max(0, Math.min(1, (0.92 - height[i]) * 2));
     const tooth = Math.min(1, Math.hypot(a, b) * 2);
-    const rough = folded
-      ? 0.64 + 0.14 * pit
-      : metal
-        ? 0.43 + 0.22 * pit + 0.08 * tooth
-        : 0.73 + 0.15 * pit + 0.09 * tooth;
+    const rough = metal ? 0.43 + 0.22 * pit + 0.08 * tooth : 0.73 + 0.15 * pit + 0.09 * tooth;
     orm.set(
       [251 - 65 * pit - 29 * tooth, Math.round(255 * rough), metal ? Math.round(102 * (1 - pit)) : 0, 255],
       4 * i

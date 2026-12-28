@@ -93,14 +93,28 @@ def review_motion(output):
             previous = current
 
 
-def review_parapet(page, output, errors):
-    """Follow the taxi approach on Rivera, then check the ribs at six metres."""
-    from PIL import Image, ImageStat
+def rib_detail(patch):
+    # Across the height of a slanted rib a smooth brightness ramp is
+    # expected. Measure changes in its slope to catch broken highlights.
+    pixels = patch.load()
+    ripple = sum(abs(pixels[x, y-1] - 2*pixels[x, y] + pixels[x, y+1])
+                 for x in range(patch.width) for y in range(1, patch.height-1))
+    ripple /= patch.width * (patch.height-2)
+    oblique = sum(abs(pixels[x, y] - pixels[x-1, y])
+                  for x in range(1, patch.width) for y in range(patch.height))
+    oblique /= (patch.width-1) * patch.height
+    return ripple, oblique
 
+
+def review_parapet(page, output, errors, sweep=False):
+    """Follow the taxi approach on Rivera, then check the ribs at six metres."""
     def point(u, v, h):
         return [-112.795 + .80541*u + .59272*v, 174.65 + .59272*u - .80541*v, h]
 
-    for i, x in enumerate([-15, -9, -20, -4, 2, 6, 10]):
+    poses = [-15, -9, -20, -4, 2, 6, 10]
+    if sweep:
+        poses.extend(range(-26, 1))
+    for i, x in enumerate(poses):
         cam = point(x, -11, 18.4) + point(x+20, -10, 16.6)
         if i == 6:
             cam = point(10, -6, 18.1) + point(10, 0, 19)
@@ -109,20 +123,48 @@ def review_parapet(page, output, errors):
         if errors or not state['webgpu'] or (state['width'], state['height']) != (960, 540):
             raise RuntimeError((i, errors[:2]))
 
+    measure_parapet(output, poses[7:])
+
+
+def measure_parapet(output, approach):
+    from PIL import Image, ImageStat
+
     # Across a single vertical rib the light should vary little with height.
     # Check lateral contrast separately to reject a plain, featureless sheet.
     with Image.open(output / '01.png') as frame:
         patch = frame.convert('L').crop((642, 193, 731, 219))
         vertical = sum(ImageStat.Stat(patch.crop((x, 0, x+1, patch.height))).stddev[0]
                        for x in range(patch.width)) / patch.width
+        ripple, oblique = rib_detail(patch)
     with Image.open(output / '06.png') as frame:
         patch = frame.convert('L').crop((130, 171, 830, 261))
         horizontal = sum(ImageStat.Stat(patch.crop((0, y, patch.width, y+1))).stddev[0]
                          for y in range(patch.height)) / patch.height
     print('Ta-Ta · mean vertical / horizontal luma deviation', round(vertical, 2), round(horizontal, 2))
+    print('Ta-Ta · oblique vertical ripple / adjacent column contrast', round(ripple, 2), round(oblique, 2))
+
+    if approach:
+        # Project a fixed area of metal as we approach. The camera looks
+        # along (20, 1, -1.8) in local coordinates with a 60° vertical FOV.
+        # The sheet is 0.18 m off the wall, 10.82 m from the path.
+        def project(x, u, h):
+            along = (20*(u-x) + 10.82) / math.sqrt(401)
+            side = (20*10.82 - (u-x)) / math.sqrt(401)
+            depth = (along*math.sqrt(401) - 1.8*(h-18.4)) / math.sqrt(401+1.8**2)
+            up = (1.8*along + math.sqrt(401)*(h-18.4)) / math.sqrt(401+1.8**2)
+            scale = 270*math.sqrt(3) / depth
+            return round(480+scale*side), round(270-scale*up)
+
+        samples = []
+        for i, x in enumerate(approach, 7):
+            with Image.open(output / f'{i:02}.png') as frame:
+                box = project(x, 17, 20.35) + project(x, 11, 19.15)
+                samples.append(rib_detail(frame.convert('L').crop(box)))
+        print('Ta-Ta · 27 poses, mean ripple / contrast',
+              *(round(sum(values)/len(values), 2) for values in zip(*samples)))
 
 
-def capture(output, variant, bus=False, hd=False, drive=False, motion=False, parapet=False):
+def capture(output, variant, bus=False, hd=False, drive=False, motion=False, parapet=False, sweep=False):
     output.mkdir(parents=True, exist_ok=True)
     errors = []
 
@@ -168,7 +210,7 @@ def capture(output, variant, bus=False, hd=False, drive=False, motion=False, par
         page.locator('#start').click()
         page.add_style_tag(content='body>*:not(#world){display:none!important}')
         if parapet:
-            review_parapet(page, output, errors)
+            review_parapet(page, output, errors, sweep)
             browser.close()
             return
         if motion:
@@ -263,9 +305,12 @@ if __name__ == '__main__':
     parser.add_argument('--drive', choices=['base', 'play'], help='Rivera at 30 Hz, play enables TAA')
     parser.add_argument('--motion', action='store_true', help='Default WebGPU AA, lateral bus sweep and keyboard drive')
     parser.add_argument('--parapet', choices=['base', 'play'], help='Ta-Ta from Rivera, compatible or regular Play')
+    parser.add_argument('--sweep', action='store_true', help='Add the 27-position approach to --parapet')
     args = parser.parse_args()
+    if args.sweep and not args.parapet:
+        parser.error('--sweep requires --parapet')
     if args.parapet:
-        capture(args.output, args.parapet, parapet=True)
+        capture(args.output, args.parapet, parapet=True, sweep=args.sweep)
         raise SystemExit(0)
     if args.motion:
         capture(args.output, 'play', motion=True)

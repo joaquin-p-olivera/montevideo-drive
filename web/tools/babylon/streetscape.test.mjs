@@ -141,14 +141,14 @@ test('facade courses keep their metric size and distinct relief through a sheare
       assert.equal(g.attributes.uv.getY(k), 2 + 1.5 * uv.getY(k) + 0.5 * g.attributes.position.getX(k));
     }
   assert.equal(panelUV(g, m, 1, uv), 'boards');
-  for (const kind of ['fieldstone', 'roller', 'slips', 'boards', 'ribs', 'folded-sheet']) {
+  for (const kind of ['fieldstone', 'roller', 'slips', 'boards', 'ribs']) {
     const { albedo, normal } = relief(kind);
     assert.ok(new Set(albedo.data).size > 2);
     assert.ok(new Set(normal.data).size > 3);
   }
 });
 
-test('Play keeps 3D folds on both Ta-Ta faces with one texture period per rib', (t) => {
+test('Play keeps 3D folds on both Ta-Ta faces with one shading period per rib', (t) => {
   canvas(t);
   const sample = decodeCity(JSON.parse(file('city.json')), file('city.b64.txt'));
   const details = solanoDetails(
@@ -178,8 +178,13 @@ test('Play keeps 3D folds on both Ta-Ta faces with one texture period per rib', 
     for (let j = 0; j < folds; j++) {
       const start = j * 16;
       assert.ok(Math.abs(position.getZ(start) - position.getZ(start + 8) - 0.052) < 1e-6);
-      assert.equal(uv.getX(start + 15) - uv.getX(start), 1 / 8);
+      assert.equal(uv.getX(start + 15) - uv.getX(start), 1);
       assert.equal(normal.getZ(start + 8), -1);
+      const pitch = position.getX(start + 15) - position.getX(start);
+      for (let k = start; k < start + 16; k++) {
+        const inset = position.getZ(k) - position.getZ(start + 8);
+        assert.ok(Math.abs(uv.getY(k) * pitch - inset) < 1e-6);
+      }
       if (j > 0) {
         assert.equal(position.getX(start - 1), position.getX(start));
         assert.equal(uv.getX(start - 1), uv.getX(start));

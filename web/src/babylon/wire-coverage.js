@@ -41,13 +41,13 @@ export class WireCoverage extends CityMaterial {
       return {
         CUSTOM_VERTEX_DEFINITIONS: 'varying cableOffset: f32;',
         CUSTOM_VERTEX_UPDATE_WORLDPOS: `
-      let axis = vertexOutputs.vNormalW;
-      let across = cross(axis,scene.vEyePosition.xyz-worldPos.xyz);
-      let lateral = across/max(length(across),0.00001);
-      let side = colorUpdated.r*2.0-1.0;
+      let axis: vec3f = vertexOutputs.vNormalW;
+      let across: vec3f = cross(axis,scene.vEyePosition.xyz-worldPos.xyz);
+      let lateral: vec3f = across/max(length(across),0.00001);
+      let side: f32 = colorUpdated.r*2.0-1.0;
       colorUpdated=vec4f(1.0);
-      let depthWire = (scene.viewProjection*worldPos).w;
-      let extent= ${cableRadius}+max(depthWire,0.)*uniforms.wireScale*1.5;
+      let depthWire: f32 = (scene.viewProjection*worldPos).w;
+      let extent: f32 = ${cableRadius}+max(depthWire,0.)*uniforms.wireScale*1.5;
       vertexOutputs.cableOffset=side*extent;
       worldPos+=vec4f(lateral*vertexOutputs.cableOffset,0.);
       vertexOutputs.vPositionW=worldPos.xyz;
@@ -59,9 +59,9 @@ export class WireCoverage extends CityMaterial {
         CUSTOM_FRAGMENT_DEFINITIONS: 'varying cableOffset: f32;',
         CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
       // Integrate the fraction of each pixel inside the projected cable.
-      let d = fragmentInputs.cableOffset;
-      let halfPixel = max(0.00001,0.5*fwidth(d));
-      let overlap = min(d+halfPixel,${cableRadius})-max(d-halfPixel,-${cableRadius});
+      let d: f32 = fragmentInputs.cableOffset;
+      let halfPixel: f32 = max(0.00001,0.5*fwidth(d));
+      let overlap: f32 = min(d+halfPixel,${cableRadius})-max(d-halfPixel,-${cableRadius});
       finalColor.a *= clamp(overlap/(2.*halfPixel),0.,1.);
       `,
       };
