@@ -1,5 +1,5 @@
-import { TrimCoverage } from './trim-coverage.js';
-import { historySample, resolveMotion, resolveCubic, limitJitter } from './play-history.js';
+import { TrimCoverage, RailCoverage } from './trim-coverage.js';
+import { historySample, resolveMotion, resolveCubic, resolveStable, limitJitter } from './play-history.js';
 import { PaintCoverage, preparePaint } from './paint-coverage.js';
 import { WireCoverage } from './wire-coverage.js';
 import { installBlock } from './rivera-block.js';
@@ -321,6 +321,14 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     if (integral) {
       finishFacade(mat, g.kind, texture, g.map);
+      if (g.kind === 'metal-rail') {
+        mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+        // The survey boxes use right-handed winding. Keep the exterior
+        // skin only so the rear of the same profile cannot blend twice.
+        mat.backFaceCulling = true;
+        mat.cullBackFaces = false;
+        new RailCoverage(mat);
+      }
       if (pilot.stablePlay && g.kind === 'metal') new TrimCoverage(mat);
       if (pilot.stablePlay && g.kind === 'gate-bars') {
         // Keep fractional bar coverage in minified mip levels. A binary 50%
@@ -422,7 +430,11 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   // motion-vector varyings on the two-cascade WebGPU path.
   if (pilot?.trackStatic) {
     PostProcess.RegisterShaderCodeProcessing('TAA', {
-      processCodeAfterIncludes: settings.cubic ? resolveCubic : resolveMotion,
+      processCodeAfterIncludes: settings.edgeStudy
+        ? resolveStable
+        : settings.cubic
+          ? resolveCubic
+          : resolveMotion,
     });
     scene.onDisposeObservable.addOnce(() => PostProcess.RegisterShaderCodeProcessing('TAA', null));
   }
@@ -557,7 +569,14 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   }
   function draw() {
     if (pose) {
-      history = historySample(history, pose.eye, pose.aim, pose.fov, engine.getRenderHeight(true));
+      history = historySample(
+        history,
+        pose.eye,
+        pose.aim,
+        pose.fov,
+        engine.getRenderHeight(true),
+        settings.edgeStudy
+      );
       if (history.cut) camera.resetViewHistory();
       temporal.factor = history.factor;
     }
@@ -632,7 +651,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             sunMapSize: pilot.shadowResolution ?? 2048,
             meshCount: scene.meshes.length,
             textures: scene.textures.length,
-            prePassSamples: scene.prePassRenderer?.samples ?? 1,
+            prePassSamples: scene.prePassRenderer?.defaultRT?.renderTarget?.samples ?? 1,
             lights: scene.lights.length,
           }
         : {}),

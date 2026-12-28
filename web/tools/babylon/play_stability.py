@@ -174,10 +174,10 @@ def edge_review(page, output, errors, mode):
     reference = mode == 'reference'
     size = (1920, 1080) if reference else (960, 540)
     samples = 4 if mode == 'msaa' else 1
-    temporal = mode in ('normal', 'cubic', 'wide')
+    temporal = mode in ('normal', 'cubic', 'wide', 'integral')
     regions = dict(towers=(15, 9, 387, 146), car=(422, 279, 497, 343),
                    shops=(650, 222, 912, 317), road=(20, 325, 395, 525),
-                   sheet=(646, 191, 820, 219))
+                   sheet=(646, 191, 820, 219), trim=(703, 218, 755, 227))
     previous_peaks = None
     rows = []
     for i in ([4, 6, 10] if reference else range(12)):
@@ -191,7 +191,7 @@ def edge_review(page, output, errors, mode):
         page.screenshot(path=path)
         if errors:
             raise RuntimeError(errors[:2])
-        if mode in ('cubic', 'wide') and not page.evaluate('window.cubicCompiled'):
+        if mode in ('cubic', 'wide', 'integral') and not page.evaluate('window.cubicCompiled'):
             raise RuntimeError('The cubic shader was not submitted to WebGPU')
         with Image.open(path) as frame:
             if frame.size != size:
@@ -199,7 +199,11 @@ def edge_review(page, output, errors, mode):
             gray = frame.convert('L')
         if reference:
             continue
-        row = dict(frame=i, samples=samples, temporal=temporal)
+        if mode == 'integral' and not page.evaluate('window.stableHistory && window.railShader'):
+            raise RuntimeError('Expected both the history and metal coverage shaders')
+        work = page.evaluate('study.work()')
+        row = dict(frame=i, samples=samples, temporal=temporal, calls=work['calls'],
+                   indices=work['activeIndices'], triangles=state['triangles'])
         # The trim moves within this strip. This proxy includes real motion.
         if i >= 4:
             peaks = [max(gray.getpixel((x, y)) for y in range(218, 227)) for x in range(703, 755)]
@@ -223,7 +227,38 @@ def edge_review(page, output, errors, mode):
         (output / f'{mode}.json').write_text(json.dumps(rows, indent=2))
 
 
-def capture(output, variant, bus=False, hd=False, drive=False, motion=False, parapet=False, sweep=False, edges=None):
+def edge_drive(page, output, errors, mode):
+    """Use the same bus sweep and fixed keyboard input on each version."""
+    def save(label, i, state):
+        name = output / f'{mode}-{label}-{i:02}'
+        page.screenshot(path=name.with_suffix('.png'))
+        if (errors or not state['webgpu'] or not state['motionAA'] or state['network']['errors']
+                or (state['width'], state['height']) != (960, 540)):
+            raise RuntimeError((name, errors[:2], state))
+        name.with_suffix('.json').write_text(json.dumps(dict(state, work=page.evaluate('study.work()'))))
+
+    x, y, z, angle = page.evaluate('study.busPose()')
+    for i in range(16):
+        save('bus', i, page.evaluate('c => study.view(c)', bus_camera(x, y, z, angle, i)))
+    page.evaluate('study.frame(-1,1.4,2,{x:85,y:-52.2518,heading:Math.atan(.602)})')
+    page.keyboard.down('w')
+    try:
+        for i in range(36):
+            save('road', i, page.evaluate('study.keyframe(1/30)'))
+    finally:
+        page.keyboard.up('w')
+
+
+def bus_camera(x, y, z, angle, i):
+    # Translate camera and target together, without orbiting the bus.
+    c, s = math.cos(angle), math.sin(angle)
+    offset = 1.55 - .021*i
+    return [x+11.4*c+offset*s, y+11.4*s-offset*c, z+1.6,
+            x+5*c+offset*s, y+5*s-offset*c, z+1.72]
+
+
+def capture(output, variant, bus=False, hd=False, drive=False, motion=False, parapet=False, sweep=False,
+            edges=None, coast=False):
     output.mkdir(parents=True, exist_ok=True)
     errors = []
 
@@ -267,13 +302,17 @@ def capture(output, variant, bus=False, hd=False, drive=False, motion=False, par
         page.on('pageerror', lambda exc: errors.append(str(exc)))
         page.on('requestfailed', lambda req: errors.append(f'{req.url} {req.failure}'))
         page.on('console', console)
-        if edges in ('cubic', 'wide'):
+        if edges in ('cubic', 'wide', 'integral'):
             page.add_init_script('''if (window.GPUDevice) {
                 const compile = GPUDevice.prototype.createShaderModule;
                 GPUDevice.prototype.createShaderModule = function(spec) {
                     if (spec.code.includes('let priorPixel') && spec.code.includes('let hx0')) {
                         window.cubicCompiled = true;
                     }
+                    if (spec.code.includes('let transient') && spec.code.includes('let swing')) {
+                        window.stableHistory = true;
+                    }
+                    if (spec.code.includes('visibleRail')) window.railShader = true;
                     return compile.call(this, spec);
                 };
             }''')
@@ -284,7 +323,8 @@ def capture(output, variant, bus=False, hd=False, drive=False, motion=False, par
         page.locator('#start').click()
         page.add_style_tag(content='body>*:not(#world){display:none!important}')
         if edges:
-            edge_review(page, output, errors, edges)
+            review = edge_drive if coast else edge_review
+            review(page, output, errors, edges)
             browser.close()
             return
         if parapet:
@@ -299,12 +339,8 @@ def capture(output, variant, bus=False, hd=False, drive=False, motion=False, par
                     raise RuntimeError('Unexpected internal resolution')
 
             x, y, z, angle = page.evaluate('study.busPose()')
-            c, s = math.cos(angle), math.sin(angle)
             for i in range(15):
-                # Translate camera and target together, without orbiting the bus.
-                offset = 1.55 - .021*i
-                cam = [x+11.4*c+offset*s, y+11.4*s-offset*c, z+1.6,
-                       x+5*c+offset*s, y+5*s-offset*c, z+1.72]
+                cam = bus_camera(x, y, z, angle, i)
                 check(page.evaluate('c => study.view(c)', cam))
                 page.screenshot(path=output / f'bus{i}.png')
             # Use actual key events. After reset, present at 30 Hz simulation
@@ -384,13 +420,16 @@ if __name__ == '__main__':
     parser.add_argument('--motion', action='store_true', help='Default WebGPU AA, lateral bus sweep and keyboard drive')
     parser.add_argument('--parapet', choices=['base', 'play'], help='Ta-Ta from Rivera, compatible or regular Play')
     parser.add_argument('--sweep', action='store_true', help='Add the 27-position approach to --parapet')
-    parser.add_argument('--edges', choices=['reference', 'normal', 'single', 'msaa', 'cubic', 'wide'],
+    parser.add_argument('--edges', choices=['reference', 'normal', 'single', 'msaa', 'cubic', 'wide', 'integral'],
                         help='Rivera edge study. Capture reference first into the same directory.')
+    parser.add_argument('--coast', action='store_true', help='Use the bus and Rambla route for --edges')
     args = parser.parse_args()
+    if args.coast and args.edges not in ('normal', 'integral'):
+        parser.error('--coast requires --edges normal or --edges integral')
     if args.sweep and not args.parapet:
         parser.error('--sweep requires --parapet')
     if args.edges:
-        capture(args.output, 'play', edges=args.edges)
+        capture(args.output, 'play', edges=args.edges, coast=args.coast)
         raise SystemExit(0)
     if args.parapet:
         capture(args.output, args.parapet, parapet=True, sweep=args.sweep)

@@ -13,6 +13,7 @@ export async function buceo(canvas, settings) {
     session: settings.session,
     stablePlay: settings.stablePlay,
     coveredWires: settings.coveredWires,
+    coveredRails: settings.edgeStudy,
     film: settings.film,
     volume: settings.volume,
     showcase: settings.showcase,

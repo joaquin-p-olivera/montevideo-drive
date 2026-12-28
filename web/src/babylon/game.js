@@ -52,11 +52,15 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     settings.interior = rooms.includes(room) ? room : 'cafe';
   // The comparison controls never change a saved graphics profile.
   const edges = params.get('edges');
+  settings.edgeStudy = settings.coveredWires && edges === 'integral';
   const spatialReview = test && (edges === 'single' || edges === 'msaa');
   if (spatialReview) settings.msaa = edges === 'msaa';
   settings.temporal = !spatialReview && temporalPlay(params, settings);
   settings.fullJitter = test && edges === 'wide';
-  settings.cubic = settings.temporal && settings.stablePlay && (edges === 'cubic' || settings.fullJitter);
+  settings.cubic =
+    settings.temporal &&
+    settings.stablePlay &&
+    (edges === 'cubic' || settings.edgeStudy || settings.fullJitter);
   settings.compactScans = params.get('scans') === '2k';
   settings.volume = settings.showcase || params.get('rivera') === 'volume';
   if (settings.volume) settings.singleBounce = params.get('indirect') === 'single';

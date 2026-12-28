@@ -173,10 +173,20 @@ export async function driveReview(
 // resources. The only handoff is one tab-local report, consumed once.
 const handoff = 'montevideo.rivera.comparison.v1';
 
-export function compareRoutes(first, second, temporal = false) {
+export function compareRoutes(first, second, mode = false) {
+  const temporal = mode === true;
+  const edges = mode === 'edges';
   const district = !!(first.initial.graphics.districtStudy || second.initial.graphics.districtStudy);
   const street = !!(first.initial.graphics.streetStudy || second.initial.graphics.streetStudy);
-  const flag = temporal ? 'temporal' : street ? 'streetStudy' : district ? 'districtStudy' : 'riveraTrial';
+  const flag = edges
+    ? 'edgeStudy'
+    : temporal
+      ? 'temporal'
+      : street
+        ? 'streetStudy'
+        : district
+          ? 'districtStudy'
+          : 'riveraTrial';
   if (first.initial.graphics[flag] === second.initial.graphics[flag])
     throw Error('Expected both visual profiles');
   const [baseline, studio] = first.initial.graphics[flag] ? [second, first] : [first, second];
@@ -193,6 +203,14 @@ export function compareRoutes(first, second, temporal = false) {
         throw Error('Expected both visual profiles');
       if (temporal && (!frame.webgpu || frame.motionAA !== (run === studio)))
         throw Error('Temporal AA unavailable');
+      if (
+        edges &&
+        (!frame.webgpu ||
+          !frame.motionAA ||
+          !frame.graphics.temporal ||
+          frame.graphics.cubic !== (run === studio))
+      )
+        throw Error('Edge comparison unavailable');
       if (district && (street || run === studio) && !frame.districtReady)
         throw Error('Incomplete district assets');
       for (const key of ['cap', 'width', 'height', 'level', 'webgpu', 'cars', 'people']) {
@@ -205,6 +223,8 @@ export function compareRoutes(first, second, temporal = false) {
       )
         throw Error('Incomplete block profile');
       for (const key of Object.keys(reference.graphics)) {
+        if (edges && (key === flag || key === 'cubic' || typeof reference.graphics[key] === 'function'))
+          continue;
         if (temporal && (key === flag || typeof reference.graphics[key] === 'function')) continue;
         if (district && key === flag) continue;
         if (block && ['frontage', 'riveraBlock'].includes(key)) continue;
@@ -215,13 +235,15 @@ export function compareRoutes(first, second, temporal = false) {
   }
   return {
     version: 1,
-    ...(temporal
-      ? { profiles: ['base', 'temporal'] }
-      : street
-        ? { profiles: ['district', 'street'] }
-        : district
-          ? { profiles: ['block', 'district'] }
-          : {}),
+    ...(edges
+      ? { profiles: ['normal', 'integral'] }
+      : temporal
+        ? { profiles: ['base', 'temporal'] }
+        : street
+          ? { profiles: ['district', 'street'] }
+          : district
+            ? { profiles: ['block', 'district'] }
+            : {}),
     first: first === baseline ? 'baseline' : 'studio',
     baseline,
     studio,
@@ -243,12 +265,22 @@ export function reviewButton(sim, settings) {
   const street = settings.streetStudy || url.searchParams.get('pair') === 'street';
   const district = settings.districtStudy || url.searchParams.get('pair') === 'district';
   const temporal = settings.stablePlay && url.searchParams.get('pair') === 'temporal';
+  const edges = url.searchParams.get('pair') === 'edges';
+  if (
+    edges &&
+    (!settings.stablePlay || settings.webgl || !sim.engine.motionAA || settings.cubic !== settings.edgeStudy)
+  ) {
+    button.disabled = true;
+    status.textContent = 'La comparación de bordes requiere Play con WebGPU y TAA activos.';
+    return;
+  }
   if (temporal && (settings.webgl || !!sim.engine.motionAA !== settings.temporal)) {
     button.disabled = true;
     status.textContent = 'La comparación temporal requiere WebGPU y soporte de TAA.';
     return;
   }
-  const paired = temporal || ['1', 'block', 'district', 'street'].includes(url.searchParams.get('pair'));
+  const paired =
+    edges || temporal || ['1', 'block', 'district', 'street'].includes(url.searchParams.get('pair'));
   if (block && paired) url.searchParams.set('pair', street ? 'street' : district ? 'district' : 'block');
   const next = paired && url.searchParams.has('resumePair');
   url.searchParams.delete('resumePair');
@@ -285,7 +317,8 @@ export function reviewButton(sim, settings) {
       });
       if (paired && !resuming) {
         sessionStorage.setItem(handoff, JSON.stringify(current));
-        if (temporal) url.searchParams.set('temporal', settings.temporal ? '0' : '1');
+        if (edges) url.searchParams.set('edges', settings.edgeStudy ? 'normal' : 'integral');
+        else if (temporal) url.searchParams.set('temporal', settings.temporal ? '0' : '1');
         else if (street) url.searchParams.set('rivera', settings.streetStudy ? 'district' : 'street');
         else if (district) url.searchParams.set('rivera', settings.districtStudy ? 'block' : 'district');
         else if (settings.riveraTrial) url.searchParams.delete('rivera');
@@ -296,7 +329,7 @@ export function reviewButton(sim, settings) {
         location.replace(url);
         return;
       }
-      const report = paired ? compareRoutes(prior, current, temporal) : current;
+      const report = paired ? compareRoutes(prior, current, edges ? 'edges' : temporal) : current;
       const data = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
       download.href = URL.createObjectURL(data);
       download.download = paired ? 'rivera-comparacion.json' : 'buceo-rivera.json';
@@ -304,17 +337,19 @@ export function reviewButton(sim, settings) {
       download.hidden = false;
       const result = paired
         ? (street ? 'Barrio · ' : district ? 'Cuadra · ' : 'Base · ') +
-          describe(report.baseline, temporal) +
-          (temporal
-            ? ' / TAA · '
-            : street
-              ? ' / Calle · '
-              : district
-                ? ' / Barrio · '
-                : block
-                  ? ' / Cuadra · '
-                  : ' / Studio · ') +
-          describe(report.studio, temporal)
+          describe(report.baseline, temporal || edges) +
+          (edges
+            ? ' / Bordes · '
+            : temporal
+              ? ' / TAA · '
+              : street
+                ? ' / Calle · '
+                : district
+                  ? ' / Barrio · '
+                  : block
+                    ? ' / Cuadra · '
+                    : ' / Studio · ') +
+          describe(report.studio, temporal || edges)
         : describe(current);
       const verdict = settings.endurance
         ? current.meetsTarget

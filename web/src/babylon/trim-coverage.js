@@ -63,3 +63,53 @@ export class TrimCoverage extends CityMaterial {
     };
   }
 }
+
+// Axis-aligned in the local vertical, with a long horizontal run. Exclude
+// ramps, slabs, end blocks and panels. The survey boxes are one metre high
+// before their instance transform, with Y in [-0.5, 0.5].
+export function railHeight(m) {
+  const h = m[5];
+  if (!(h > 0 && h <= 0.09) || Math.abs(m[4]) + Math.abs(m[6]) + Math.abs(m[1]) + Math.abs(m[9]) > 0.001)
+    return 0;
+  const across = Math.hypot(m[0], m[2]);
+  const along = Math.hypot(m[8], m[10]);
+  const depth = Math.min(across, along);
+  return depth > 0 && depth <= 0.26 && Math.max(across, along) >= 0.6 ? h : 0;
+}
+
+// The box's side faces get a guard band only in the colour pass. Preserve
+// the surveyed caps and let opaque geometry occlude the strip normally.
+export class RailCoverage extends TrimCoverage {
+  getClassName() {
+    return 'RailCoverage';
+  }
+  chunks(stage) {
+    const code = super.chunks(stage);
+    const varying = 'varying railExtent: vec2f;';
+    if (stage === 'vertex')
+      return {
+        CUSTOM_VERTEX_DEFINITIONS: code.CUSTOM_VERTEX_DEFINITIONS + varying,
+        CUSTOM_VERTEX_UPDATE_WORLDPOS: `
+        vertexOutputs.trimPost=1.;
+        let edgeY: f32 = colorUpdated.a-0.5;
+        colorUpdated.a=1.;
+        let sideFace: f32 = 1.-step(0.5,abs(vertexOutputs.vNormalW.y));
+        let depthRail: f32 = max((scene.viewProjection*worldPos).w,0.);
+        let guardY: f32 = sideFace*sign(edgeY)*0.75*depthRail*0.052/max(0.001,uniforms.trimPixels);
+        vertexOutputs.railExtent=vec2f(edgeY+guardY,abs(edgeY));
+        worldPos.y+=guardY;
+        `,
+      };
+    if (stage !== 'fragment') return null;
+    return {
+      ...code,
+      CUSTOM_FRAGMENT_DEFINITIONS: code.CUSTOM_FRAGMENT_DEFINITIONS + varying,
+      CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
+      let edgeRail: vec2f = fragmentInputs.railExtent;
+      let rRail: f32 = max(0.000001,0.5*fwidth(edgeRail.x));
+      let visibleRail: f32 = min(edgeRail.x+rRail,edgeRail.y)-max(edgeRail.x-rRail,-edgeRail.y);
+      finalColor.a *= select(clamp(visibleRail/(2.*rRail),0.,1.),1.,abs(fragmentInputs.vNormalW.y)>0.5);
+      `,
+    };
+  }
+}

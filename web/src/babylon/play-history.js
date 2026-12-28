@@ -2,7 +2,7 @@ const stillJitter = 0.42;
 
 // Called once per presented view. Discard history on teleports, lens
 // changes and abrupt pans without perturbing the simulation camera.
-export function historySample(previous, eye, aim, fov, height = 540) {
+export function historySample(previous, eye, aim, fov, height = 540, stable = false) {
   const dir = aim.map((v, i) => v - eye[i]);
   const len = Math.hypot(...dir) || 1;
   const axis = dir.map((v) => v / len);
@@ -16,7 +16,9 @@ export function historySample(previous, eye, aim, fov, height = 540) {
   // several frames, even when the driver stops abruptly.
   const travel = ((turn + distance / 10) * height) / (2 * Math.tan(fov / 2));
   const amount = Math.min(1, travel / 1.2);
-  const desired = stillJitter - 0.28 * amount * amount * (3 - 2 * amount);
+  // Let camera translation provide the subpixel phases during a pan.
+  // A second offset across a narrow grille makes the bright slats pulse.
+  const desired = stillJitter - (stable ? 0.4 : 0.28) * amount * amount * (3 - 2 * amount);
   const jitter = cut ? stillJitter : Math.min(desired, previous.jitter + 0.035);
   return { eye: [...eye], axis, fov, cut, factor, jitter };
 }
@@ -152,4 +154,33 @@ export function resolveCubic(name, stage, code) {
     var h = clamp(interp,0.78*h0,1.18*h0+0.008);
   `
   );
+}
+
+// Keep the cubic pass for low-contrast detail. On thin high-contrast
+// strokes its negative lobes can amplify a one-frame highlight. Use the
+// same five taps to measure the local range and damp that correction.
+// Reject a bright outlier only if the reprojected history is still valid.
+export function resolveStable(name, stage, code) {
+  const cubic = resolveCubic(name, stage, code);
+  const filter = 'var h = clamp(interp,0.78*h0,1.18*h0+0.008);';
+  const weight = 'let weight=select(response,1.0,outside || uniforms.factor>=1.);';
+  if (!cubic.includes(filter) || !cubic.includes(weight)) return cubic;
+  return cubic
+    .replace(
+      filter,
+      `
+    let low = min(h0,min(min(hx0,hx1),min(hy0,hy1)));
+    let high = max(h0,max(max(hx0,hx1),max(hy0,hy1)));
+    let swing = dot((high-low).rgb,vec3f(0.2126,0.7152,0.0722));
+    let ridge = smoothstep(0.04,0.31,swing);
+    var h = mix(h0,clamp(interp,max(low,0.78*h0),min(high,1.18*h0+0.008)),1.-0.75*ridge);
+    `
+    )
+    .replace(
+      weight,
+      `
+      let transient = ridge*(1.-rejected)*smoothstep(0.02,0.16,changed);
+      let weight=select(response*(1.-0.48*transient),1.0,outside || uniforms.factor>=1.);
+    `
+    );
 }

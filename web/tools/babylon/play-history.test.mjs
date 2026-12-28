@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ShaderLanguage } from '@babylonjs/core';
 import { WireCoverage, wireRibbon, wireScale } from '../../src/babylon/wire-coverage.js';
 import { taaPixelShaderWGSL } from '@babylonjs/core/ShadersWGSL/taa.fragment.js';
-import { historySample, resolveMotion, resolveCubic } from '../../src/babylon/play-history.js';
+import { historySample, resolveMotion, resolveCubic, resolveStable } from '../../src/babylon/play-history.js';
 
 const first = historySample(null, [0, 0, 0], [0, 0, 1], 1);
 test('temporal history favors stationary views and retains nearby samples on motion', () => {
@@ -24,6 +24,16 @@ test('subpixel travel adapts to render height and camera rotation without changi
   assert.equal(pan.cut, false);
   assert.ok(Math.abs(pan.jitter - 0.14) < 1e-6);
   assert.equal(pan.jitter, shift(0.4, 540).jitter);
+});
+
+test('edge study narrows moving jitter without changing history strength, still views or cuts', () => {
+  const sample = (x, study) => historySample(first, [x, 0, 0], [x, 0, 1], 1, 540, study);
+  for (const x of [0, 5]) assert.deepEqual(sample(x, true), sample(x, false));
+  const pan = sample(0.06, true);
+  assert.ok(pan.jitter > 0 && pan.jitter < sample(0.06, false).jitter);
+  assert.equal(pan.factor, sample(0.06, false).factor);
+  const stopped = historySample(pan, pan.eye, [0.06, 0, 1], 1, 540, true);
+  assert.ok(stopped.jitter > pan.jitter && stopped.jitter - pan.jitter <= 0.035001);
 });
 
 test('jitter recovers smoothly when parked and resets immediately on a cut', () => {
@@ -156,4 +166,19 @@ test('cubic history replaces only the temporal lookup and retains the rejection 
     const unknown = shader.replace(token, 'modified');
     assert.equal(apply(unknown), resolveMotion('TAA', 'fragment', unknown));
   }
+});
+
+test('adaptive temporal resolve keeps the cubic sample budget and reset conditions', () => {
+  const { shader } = taaPixelShaderWGSL;
+  const stable = resolveStable('TAA', 'fragment', shader);
+  const cubic = resolveCubic('TAA', 'fragment', shader);
+  const reads = (code) => code.match(/texture(?:Load|SampleLevel|Sample)\(/g);
+  assert.deepEqual(reads(stable), reads(cubic));
+  assert.match(stable, /max\(low,0.78\*h0\)/);
+  assert.match(stable, /ridge\*\(1.-rejected\)/);
+  assert.match(stable, /outside \|\| uniforms.factor>=1\./);
+  assert.equal(resolveStable('other', 'fragment', shader), shader);
+  assert.equal(resolveStable('TAA', 'vertex', shader), shader);
+  const mismatch = shader.replace('var h=textureSample(', 'foo(');
+  assert.equal(resolveStable('TAA', 'fragment', mismatch), resolveMotion('TAA', 'fragment', mismatch));
 });
