@@ -8,6 +8,7 @@ import {
   studyBindings,
 } from './solano-preparation.js';
 import { solanoDay } from './solano-day.js';
+import { prepareHidden, playBindings, pipelineProbe } from './play-preparation.js';
 import { applyEnamel } from './solano-skin.js';
 import { TrimCoverage } from './trim-coverage.js';
 import { historySample, resolveMotion, limitJitter } from './play-history.js';
@@ -99,7 +100,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   let { enhanced, graded, planar, integral } = settings;
   if (pilot?.volume) pilot.singleBounce = settings.singleBounce;
   const engine = prepared ?? (await prepareGPU(canvas, integral, settings.webgl));
-  const bindings = settings.preparePipelines ? studyBindings() : null;
+  const prepareGame = settings.preparePipelines && settings.solano === undefined && engine.isWebGPU;
+  const bindings = prepareGame ? playBindings(engine) : settings.preparePipelines ? studyBindings() : null;
   if (bindings) retainStudyEffects(engine);
   const scene = new Scene(engine);
   const instrumentation = new SceneInstrumentation(scene);
@@ -575,7 +577,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     camera.setTarget(Vector3.FromArray(aim));
     camera.fov = fov;
   }
+  let latePipelines;
   function draw() {
+    latePipelines?.begin();
     if (pose) {
       history = historySample(history, pose.eye, pose.aim, pose.fov, engine.getRenderHeight(true));
       if (history.cut) camera.resetViewHistory();
@@ -621,6 +625,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         ? { pipelines: WebGPUCacheRenderPipeline.NumPipelineCreationLastFrame }
         : {}),
       ...bindings?.stats(),
+      pipelineDetail: latePipelines?.read(),
       reflectedMeshes: paneStats?.()?.submitted ?? 0,
       activeIndices: scene.getActiveIndices(),
       instances: pilot?.actors?.visibility?.(),
@@ -703,13 +708,22 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         });
         await Promise.race([scene.whenReadyAsync(), failure]);
         if (warm) {
+          const sceneReadyMs = performance.now() - start;
           const before = WebGPUCacheRenderPipeline.NumCacheMiss;
-          // The motion pass binds its previous instance matrices on frame two.
-          for (let i = 0; i < (motionAA ? 2 : 1); i++) {
+          const prime = () =>
             prepareInstances(scene, paneStats ? () => paneStats.prime(draw, samples) : draw);
-            await new Promise((r) => requestAnimationFrame(r));
+          // Motion vectors require a second pass with previous matrices.
+          const passes = motionAA ? 2 : 1;
+          if (!prepareGame) {
+            for (let i = 0; i < passes; i++) {
+              prime();
+              await new Promise((r) => requestAnimationFrame(r));
+            }
           }
+          const parallel = prepareGame && (await prepareHidden(engine, prime, passes));
           preparation = {
+            sceneReadyMs,
+            parallel,
             pipelines: WebGPUCacheRenderPipeline.NumCacheMiss - before,
             ms: performance.now() - start,
           };
@@ -732,7 +746,12 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             // Finish those submissions before handing control to the driver.
             const queue = canvas.getContext('webgpu')?.getConfiguration?.()?.device.queue;
             if (!checkFrame && queue) await firstView(queue.onSubmittedWorkDone(), 90000);
-            if (warm) preparation.firstViewMs = performance.now() - start;
+            if (warm) {
+              preparation.firstViewMs = performance.now() - start;
+              preparation.verifyMs = preparation.firstViewMs - preparation.ms;
+              preparation.drawsToVerify = k + 1;
+              if (settings.tracePlay) latePipelines = pipelineProbe(scene, WebGPUCacheRenderPipeline, queue);
+            }
           }
           if (enhanced && !pilot) shadow.getShadowMap().refreshRate = 0;
           return;

@@ -1,7 +1,7 @@
 // Free play has no fixed end. Retain bounded examples and totals, never
 // inputs, saved state, or a continuous path through the city.
 export function freePlayWatch() {
-  let previous, previousWork, failure, worst;
+  let previous, previousWork, lastPipeline, failure, worst;
   let frames = 0,
     intervals = 0,
     elapsedMs = 0,
@@ -15,7 +15,7 @@ export function freePlayWatch() {
   const pipelines = { created: 0, frames: 0, examples: [] };
   return {
     reset() {
-      previous = previousWork = undefined;
+      previous = previousWork = lastPipeline = undefined;
     },
     sample(now, simulationMs, submitMs, work, state, start = now) {
       const delta = (key) =>
@@ -32,6 +32,8 @@ export function freePlayWatch() {
         simulationMs,
         submitMs,
         pipelines: work.pipelines,
+        pipelineDetail: work.pipelineDetail,
+        bindingCreations: delta('bindGroupCreationsSinceReset'),
         queuedUploads: work.queuedUploads,
         uploads: delta('uploadedTiles'),
         evictions: delta('evictedTiles'),
@@ -40,6 +42,7 @@ export function freePlayWatch() {
         reflectedMeshes: work.reflectedMeshes,
         activeIndices: work.activeIndices,
         bindGroupResets: work.bindGroupResets,
+        bindGroupRotations: work.bindGroupRotations,
       };
       if (previous) {
         // The interval follows the previous submission. Keep the following
@@ -51,6 +54,7 @@ export function freePlayWatch() {
         if (!worst || intervalMs > worst.intervalMs || intervalMs > 100) {
           const entry = { ...previous, intervalMs, next: current };
           if (!worst || intervalMs > worst.intervalMs) worst = entry;
+          if (lastPipeline && previous.frame - lastPipeline.frame <= 3) entry.recentPipeline = lastPipeline;
           if (intervalMs > 100) {
             over100++;
             gaps.push(entry);
@@ -71,9 +75,11 @@ export function freePlayWatch() {
           evictedTiles: work.evictedTiles,
           bindGroupCreationsSinceReset: work.bindGroupCreationsSinceReset,
           bindGroupResets: work.bindGroupResets,
+          bindGroupRotations: work.bindGroupRotations,
         });
       }
       if (work.pipelines > 0) {
+        lastPipeline = current;
         pipelines.created += work.pipelines;
         pipelines.frames++;
         if (pipelines.examples.length < 12) pipelines.examples.push(current);
