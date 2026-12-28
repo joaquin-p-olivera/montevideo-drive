@@ -12,6 +12,16 @@ Como primer filtro, buscar al menos 29,5 FPS, un p95 de hasta 35 ms y cero inter
 
 Para conducir libremente, abrir `play.html?test=1&solano=1&manual=1`. La resolución respeta el tamaño de ventana con tope de 1080p. Usar W, A, S y D. El menú de Esc permite medir diez segundos. El ensayo desactiva los controles que dependen de los efectos de cámara y de la hora.
 
+## Pausas al arrancar
+
+Ambos perfiles preparan los materiales costeros, el personaje, el pasto, las luces y el reflejo de las vidrieras durante la carga. El reflejo usa un plano de recorte y otra superficie de dibujo, así que requiere configuraciones de WebGPU propias. La preparación elige muestras por material y disposición de vértices. Al jugar se vuelve a usar la lista completa de mallas y el recorte normal de la vidriera. La primera vista usa la misma transformación de textura que el cielo en movimiento. La prueba mantiene la cámara en el punto de salida y la simulación detenida. Para desactivar la preparación en ambas pasadas, agregar `&warm=0`. Al comparar, anotar el orden de las pruebas y si se reinició el navegador. Una recarga puede reutilizar la caché del controlador gráfico.
+
+El JSON separa la preparación de la primera vista (`initial.preparation.firstViewMs`) y el reinicio del recorrido (`setupMs`) de los 260 intervalos. `pipelines.created` cuenta configuraciones de dibujo creadas durante el recorrido. `pipelines.frames` registra las primeras 32 apariciones, con índice de cuadro desde cero. Cada entrada de `slowFrames` describe el cuadro enviado antes de la demora. Estos contadores permiten detectar coincidencias, pero no miden tiempo de compilación en la GPU.
+
+Para repetir la llegada a la vidriera, abrir `play.html?test=1&solano=1&manual=1&spot=actitud`. Pulsar **Jugar**, caminar con **W** hacia ACTITUD y girar la cámara hacia los locales arrastrando el mouse. El acceso comienza a pie y no guarda la partida. Revisar si el giro produce una pausa, si la vidriera sigue reflejando la calle y si el movimiento continúa al alejarse.
+
+En modo libre, **Esc → Descargar diagnóstico libre** genera `solano-libre.json` sin tener que iniciar una medición. Incluye los doce intervalos más largos por encima de 100 ms, el último cuadro y, si hubo un error del bucle, la etapa y el mensaje. Las posiciones son coordenadas del juego en metros. El registro se mantiene en memoria hasta recargar. Si la pestaña entera se bloquea, puede que el navegador no permita guardar el archivo.
+
 ## Qué comparar
 
 - Chapa del Ta-Ta y columnas de la vidriera al salir. El pliegue conserva relieve y comparte vértices. Los mapas de color, normales, rugosidad y oclusión cubren ocho períodos de la misma chapa.

@@ -14,6 +14,7 @@ export function prepareSolano(params, settings) {
   const experiment = params.get('solano') === '1';
   Object.assign(settings, {
     solano: experiment,
+    preparePipelines: params.get('warm') !== '0',
     hour: 12,
     night: false,
     wet: false,
@@ -63,6 +64,8 @@ export function compareSolano(first, second) {
   const [baseline, studio] = reversed ? [second, first] : [first, second];
   verify(baseline, false);
   verify(studio, true);
+  if (baseline.initial.graphics.preparePipelines !== studio.initial.graphics.preparePipelines)
+    throw Error('Las pasadas tienen distinta preparación gráfica');
   return {
     version: 1,
     profiles: ['play', 'solano'],

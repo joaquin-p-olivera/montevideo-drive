@@ -32,10 +32,12 @@ export async function driveReview(
   window.addEventListener('resize', stop);
   let run;
   try {
+    const startSetup = performance.now();
     sim.reset(level);
     follow(0);
     await sim.ready();
     await engine.present();
+    const setupMs = performance.now() - startSetup;
     const initial = snapshot(sim, settings);
     if (
       settings.fixedReview &&
@@ -158,6 +160,7 @@ export async function driveReview(
       ticks,
       initial,
       final,
+      ...(settings.solano !== undefined ? { setupMs } : {}),
       sampledPeak: peak,
       ...(settings.volume ? { samples } : {}),
       ...timing,

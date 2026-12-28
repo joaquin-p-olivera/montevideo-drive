@@ -79,7 +79,7 @@ function describe({ g, materials }) {
   return { left, right, top, bottom, g, materials, bytes, mesh: null, backdrop: distant(g.kind) };
 }
 
-function upload(scene, { g, materials, split }) {
+export function upload(scene, { g, materials, split }) {
   const mesh = new Mesh(g.kind, scene);
   const data = new VertexData();
   data.positions = g.positions;

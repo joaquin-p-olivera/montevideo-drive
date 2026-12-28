@@ -1,0 +1,164 @@
+import { shopMirror, mirrorSamples } from '../../src/babylon/shop-mirror.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { NullEngine, Scene, PBRMaterial, MeshBuilder } from '@babylonjs/core';
+import { animatedUVs, surfaceSamples, prepareInstances } from '../../src/babylon/solano-preparation.js';
+import { freePlayWatch } from '../../src/babylon/solano-watch.js';
+import { recording } from '../../src/babylon/diagnostics.js';
+import { prepareSolano } from '../../src/babylon/solano-review.js';
+
+test('preparation is limited to Solano studies and can be disabled for both halves', () => {
+  for (const [url, warm] of [
+    ['test=1', undefined],
+    ['warm=1', undefined],
+    ['test=1&solano=1&manual=1', true],
+    ['test=1&pair=solano', true],
+    ['test=1&pair=solano&solano=1&warm=0', false],
+    ['test=1&pair=solano&warm=0', false],
+  ]) {
+    const s = { stablePlay: true, session: {} };
+    prepareSolano(new URLSearchParams(url), s);
+    assert.equal(s.preparePipelines, warm);
+  }
+});
+test('the animated shader uses the texture matrix from time zero without moving the texture', () => {
+  const cloud = { uOffset: 0 },
+    water = { uOffset: 0 };
+  const materials = new Map([
+    ['sky', { albedoTexture: cloud }],
+    ['sea', { bumpTexture: water }],
+  ]);
+  animatedUVs(materials, true);
+  assert.equal(cloud.optimizeUVAllocation, false);
+  assert.equal(water.optimizeUVAllocation, undefined);
+  animatedUVs(materials, false);
+  assert.deepEqual(water, { uOffset: 0, optimizeUVAllocation: false });
+});
+test('coastal probes use streamed vertex layouts and cover no pixels', (t) => {
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const scene = new Scene(engine);
+  const materials = new Map(['promenade', 'sand', 'sea'].map((k) => [k, new PBRMaterial(k, scene)]));
+  const samples = surfaceSamples(scene, materials, { w: 100, h: 100 });
+  assert.equal(samples.length, 3);
+  for (const mesh of samples) {
+    assert.ok(mesh.getVerticesData('position').every((n) => n === 0));
+    assert.equal(mesh.isVerticesDataPresent('uv2'), mesh.name === 'promenade');
+    assert.equal(mesh.material, materials.get(mesh.name));
+    assert.equal(mesh.receiveShadows, true);
+    scene.removeMesh(mesh);
+    mesh.dispose(false, false);
+  }
+  assert.equal(scene.meshes.length, 0);
+});
+test('instance preparation restores visibility even after a failed submission', () => {
+  let callback;
+  const scene = {
+    getTransformNodeByName: () => null,
+    onBeforeRenderObservable: {
+      add(fn) {
+        callback = fn;
+        return fn;
+      },
+      remove(fn) {
+        assert.equal(fn, callback);
+        callback = null;
+      },
+    },
+    meshes: ['npc-lamp', 'verge-grass', 'npc-lamp', 'npc-body'].map((name, i) => ({
+      name,
+      enabled: i === 2,
+      hasThinInstances: true,
+      isEnabled() {
+        return this.enabled;
+      },
+      setEnabled(v) {
+        this.enabled = v;
+      },
+    })),
+  };
+  const enabled = () => scene.meshes.map((m) => m.enabled);
+  assert.throws(
+    () =>
+      prepareInstances(scene, () => {
+        callback();
+        assert.deepEqual(enabled(), [true, true, true, false]);
+        throw Error('submission');
+      }),
+    /submission/
+  );
+  assert.deepEqual(enabled(), [false, false, true, false]);
+  assert.equal(callback, null);
+});
+test('the first submission and its entire stall stay in pipeline diagnostics', () => {
+  let pipelines = 2;
+  const r = recording({ gpu: () => null, calls: () => 5, frameWork: () => ({ pipelines }) }, 30);
+  r.sample(0, 2);
+  pipelines = 0;
+  const result = r.sample(717, 1, true);
+  assert.deepEqual(result.pipelines, { created: 2, frames: [{ frame: 0, count: 2 }] });
+  assert.equal(result.slowFrames[0].pipelines, 2);
+  assert.equal(result.frameMs.max, 717);
+});
+test('free play keeps a bounded set of actual gaps, excluding explicit pauses', () => {
+  const watch = freePlayWatch(),
+    sample = (now) => watch.sample(now, 2, 3, { pipelines: 1 }, { x: 1.4, y: 4.8, mode: 'walk' });
+  sample(0);
+  sample(13000);
+  watch.reset();
+  for (let i = 0; i < 40; i++) sample(50000 + i * 200);
+  watch.fail('Dibujo', Error('lost'));
+  const r = watch.report();
+  assert.equal(r.gaps.length, 12);
+  assert.equal(r.gaps[0].intervalMs, 13000);
+  assert.equal(r.gaps[0].mode, 'walk');
+  assert.equal(r.lastFrame.frame, 41);
+  assert.equal(r.failure.message, 'lost');
+});
+
+test('preparing a mirror does not leave a render target active or sample its own glass', (t) => {
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const scene = new Scene(engine);
+  const mat = new PBRMaterial('shop-glass', scene);
+  const wall = new PBRMaterial('brick', scene);
+  const small = MeshBuilder.CreatePlane('small', {}, scene);
+  const large = MeshBuilder.CreateBox('large', {}, scene);
+  small.material = large.material = wall;
+  const glass = MeshBuilder.CreatePlane('shop-glass', {}, scene);
+  glass.material = mat;
+  const list = [large, small, glass];
+  assert.deepEqual(
+    mirrorSamples(list).map((m) => m.name),
+    ['small', 'shop-glass']
+  );
+  const mirror = { renderList: list };
+  const stats = shopMirror(
+    scene,
+    { mirror, shopOpenings: [{ position: [-116, 15, -188], angle: 0, width: 5 }] },
+    mat,
+    () => true
+  );
+  assert.throws(
+    () =>
+      stats.prime(() => {
+        const target = scene.customRenderTargets.at(-1);
+        assert.deepEqual(
+          target.renderList.map((m) => m.name),
+          ['large', 'small']
+        );
+        assert.deepEqual(
+          target.getCustomRenderList(0, target.renderList).map((m) => m.name),
+          ['small']
+        );
+        throw Error('render failed');
+      }),
+    /render failed/
+  );
+  assert.equal(scene.customRenderTargets.length, 0);
+  assert.equal(stats(), null);
+  assert.deepEqual(
+    mirror.renderList.map((m) => m.name),
+    ['large', 'small', 'shop-glass']
+  );
+});

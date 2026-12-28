@@ -1,3 +1,6 @@
+import { firstView } from './frame-check.js';
+import { WebGPUCacheRenderPipeline } from '@babylonjs/core/Engines/WebGPU/webgpuCacheRenderPipeline.js';
+import { animatedUVs, surfaceSamples, prepareInstances } from './solano-preparation.js';
 import { solanoDay } from './solano-day.js';
 import { applyEnamel } from './solano-skin.js';
 import { TrimCoverage } from './trim-coverage.js';
@@ -556,6 +559,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       pilot.sky = atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection);
     } else new FxaaPostProcess('AA', 1, camera);
   }
+  let preparation;
+  if (settings.preparePipelines) animatedUVs(materials, settings.solano);
   function setPose({ eye, aim, fov }) {
     if (motionAA) pose = { eye, aim, fov };
     camera.position.copyFromFloats(...eye);
@@ -603,6 +608,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     draw,
     calls: () => instrumentation.drawCallsCounter.current,
     frameWork: () => ({
+      ...(settings.solano !== undefined
+        ? { pipelines: WebGPUCacheRenderPipeline.NumPipelineCreationLastFrame }
+        : {}),
       reflectedMeshes: paneStats?.()?.submitted ?? 0,
       activeIndices: scene.getActiveIndices(),
       instances: pilot?.actors?.visibility?.(),
@@ -614,6 +622,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       if (reflection) reflection.strength = on ? gain : 0;
     },
     stats: () => ({
+      preparation,
       ...(integral
         ? {
             motionAA,
@@ -671,6 +680,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     async present(checkFrame) {
       // Babylon can clear its ready observers without settling whenReadyAsync.
       // Surface a terminal shader failure or an expired wait to the launcher.
+      const warm = settings.preparePipelines && !preparation;
+      const start = performance.now();
+      const samples = warm ? surfaceSamples(scene, materials, pilot.ground) : [];
       let expired, failed;
       try {
         const failure = new Promise((_, reject) => {
@@ -680,7 +692,25 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           });
         });
         await Promise.race([scene.whenReadyAsync(), failure]);
+        if (warm) {
+          const before = WebGPUCacheRenderPipeline.NumCacheMiss;
+          // The motion pass binds its previous instance matrices on frame two.
+          for (let i = 0; i < (motionAA ? 2 : 1); i++) {
+            prepareInstances(scene, paneStats ? () => paneStats.prime(draw, samples) : draw);
+            await new Promise((r) => requestAnimationFrame(r));
+          }
+          preparation = {
+            pipelines: WebGPUCacheRenderPipeline.NumCacheMiss - before,
+            ms: performance.now() - start,
+          };
+        }
       } finally {
+        for (const mesh of samples) {
+          // The last mesh using an effect owns its lifetime. Retain the tiny
+          // buffers outside the active scene so a distant sector reuses it.
+          scene.removeMesh(mesh);
+          scene.onDisposeObservable.addOnce(() => mesh.dispose(false, false));
+        }
         scene.onReadyTimeoutObservable.remove(expired);
         engine.onEffectErrorObservable.remove(failed);
       }
@@ -691,6 +721,13 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         const visible = ready && checkFrame ? checkFrame() : true;
         await new Promise((r) => requestAnimationFrame(r));
         if (ready && (await visible)) {
+          if (settings.preparePipelines) {
+            // The automatic run presents the reset pose without a readback.
+            // Finish those submissions before handing control to the driver.
+            const queue = canvas.getContext('webgpu')?.getConfiguration?.()?.device.queue;
+            if (!checkFrame && queue) await firstView(queue.onSubmittedWorkDone(), 90000);
+            if (warm) preparation.firstViewMs = performance.now() - start;
+          }
           if (enhanced && !pilot) shadow.getShadowMap().refreshRate = 0;
           return;
         }

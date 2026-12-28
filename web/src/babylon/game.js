@@ -1,3 +1,4 @@
+import { freePlayWatch } from './solano-watch.js';
 import { prepareSolano } from './solano-review.js';
 import { frameCheck, firstView } from './frame-check.js';
 import { recoveryURL } from '../../public/launch.mjs';
@@ -98,8 +99,34 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   el('backend').textContent = compatible ? backend + ' compatible' : backend;
   let retrying = false,
     firstViewError;
+  const watch = manual ? freePlayWatch() : null;
+  let stage,
+    stopped = false;
+  function failure(reason, phase) {
+    if (stopped) return;
+    console.error('Solano', phase, reason);
+    stopped = true;
+    watch.fail(phase, reason);
+    keys.clear();
+    cancelRecording();
+    sound?.pause(true);
+    el('speed').lastElementChild.textContent = 'Detenido';
+    el('heading').textContent = 'Se interrumpió la prueba';
+    el('measurement').textContent = phase + ' · ' + watch.report().failure.message;
+    el('resume').textContent = 'Reiniciar prueba';
+    el('resume').onclick = () => location.reload();
+    for (const button of menu.querySelectorAll('button,select,input'))
+      if (button !== el('resume')) button.disabled = true;
+    menu.oncancel = (event) => event.preventDefault();
+    if (!menu.open) menu.showModal();
+    showReport();
+  }
   const solanoTest = settings.solano !== undefined;
   function recover(reason, lost = false) {
+    if (manual && playing) {
+      failure(reason, 'WebGPU');
+      return false;
+    }
     if (solanoTest) {
       // A compatibility reload would invalidate the comparison and hide
       // a blank first frame or lost device from the launch screen.
@@ -126,6 +153,18 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     elapsed = 0;
   let run, initial;
   const download = el('download');
+  const reportLink = manual ? document.createElement('a') : null;
+  if (reportLink) {
+    reportLink.textContent = 'Descargar diagnóstico libre';
+    reportLink.download = 'solano-libre.json';
+    download.after(reportLink);
+  }
+  function showReport() {
+    if (!reportLink) return;
+    if (reportLink.href) URL.revokeObjectURL(reportLink.href);
+    const data = new Blob([JSON.stringify(watch.report(), null, 2)], { type: 'application/json' });
+    reportLink.href = URL.createObjectURL(data);
+  }
   function cancelRecording() {
     if (!run) return;
     run.stop();
@@ -155,7 +194,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
       Math.round(result.fps) + ' FPS · p95 ' + result.frameMs.p95.toFixed(1) + ' ms por cuadro';
     el('menu').textContent = 'JSON listo · Esc';
   }
-  const paused = () => !playing || document.hidden || menu.open || nav.open;
+  const paused = () => stopped || !playing || document.hidden || menu.open || nav.open;
   function checkpoint() {
     if (!playing) return;
     if (manual) {
@@ -191,10 +230,19 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   function schedule() {
     if (!paused() && !queued && (!test || manual)) {
       queued = true;
-      requestAnimationFrame(draw);
+      requestAnimationFrame(manual ? monitoredDraw : draw);
+    }
+  }
+  function monitoredDraw(now) {
+    stage = 'Inicio de cuadro';
+    try {
+      draw(now);
+    } catch (error) {
+      failure(error, stage);
     }
   }
   function sync() {
+    watch?.reset();
     if (paused()) resetReactions(sim.traffic);
     keys.clear();
     limiter.reset();
@@ -290,13 +338,25 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
       schedule();
       return;
     }
-    const start = run ? performance.now() : 0;
+    const start = run || watch ? performance.now() : 0;
     const dt = last === undefined ? 0 : Math.min(0.1, (now - last) / 1000);
     if (settings.adaptive && scale.update((now - last) / 1000, session.cap)) resize();
     last = now;
+    if (watch) stage = 'Simulación';
     advance(dt);
-    const simulationMs = run ? performance.now() - start : 0;
+    const simulationMs = run || watch ? performance.now() - start : 0;
+    if (watch) stage = 'Dibujo';
     present();
+    if (watch) {
+      stage = 'Interfaz';
+      watch.sample(
+        now,
+        simulationMs,
+        performance.now() - start - simulationMs,
+        engine.frameWork(),
+        explore.state()
+      );
+    }
     if (run) measure(now, performance.now() - start, simulationMs);
     mark ??= now;
     frames++;
@@ -343,6 +403,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
       return;
     }
     el('reset').disabled = el('vehicle').disabled = nav.active;
+    showReport();
     menu.showModal();
     checkpoint();
     sync();
@@ -538,7 +599,17 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     sync();
   });
 
+  const glassWalk = manual && params.get('spot') === 'actitud';
   if (manual) sim.reset(session.level, session.population);
+  if (glassWalk) {
+    // Start outside the reflection threshold. Walk toward the shop with
+    // ordinary input, leaving the car parked and the camera free.
+    explore.restore({ mode: 'walk', walker: { x: -69.44, y: 158.75, heading: 2.51 } });
+    if (explore.state().mode !== 'walk' || Math.abs(explore.state().x + 69.44) > 0.1)
+      throw Error('No se pudo iniciar la caminata de Solano.');
+    sim.step(0, keys);
+    await sim.ready();
+  }
   resize();
   updateTime(settings.hour);
   engine.setPose(explore.pose());
@@ -558,6 +629,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   el('status').textContent = continuing
     ? 'Tu partida en Buceo'
     : 'WASD o flechas para conducir · Esc para configurar';
+  if (glassWalk) el('status').textContent = 'Solano López · Caminá con W hacia ACTITUD y mirá la vidriera.';
   if (compatible) el('status').textContent += ' · ' + el('backend').textContent;
   el('fresh').hidden = !continuing;
   el('fresh').onclick = () => {
