@@ -65,10 +65,13 @@ def capture(path, variant, mode, sequence=None, query="", weather="clear"):
                 else None
             ),
         )
+        profile = ''
+        if variant is not None:
+            profile = '&rivera=showcase&temporal=1&exposure=fixed&storefront=' + variant
         page.goto(
             root
-            + f'play.html?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather={weather}&hour=16&fps=30&rivera=showcase&temporal=1&exposure=fixed&storefront='
-            + variant
+            + f'play.html?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather={weather}&hour=16&fps=30'
+            + profile
             + query,
             wait_until='commit',
         )
@@ -144,6 +147,8 @@ def capture(path, variant, mode, sequence=None, query="", weather="clear"):
                 snap(name, 0, 1920, walk(t))
             set_hour(21.5)
             snap('night', 0, 1920, walk(0.5), 21.5)
+        if errors:
+            raise RuntimeError(errors)
         browser.close()
 
 
