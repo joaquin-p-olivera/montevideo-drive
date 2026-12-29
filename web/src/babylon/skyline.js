@@ -1,4 +1,4 @@
-import { traceEdges, temporalEdges } from './edge-guard.js';
+import { traceEdges, temporalEdges, crispEdges } from './edge-guard.js';
 import { taxiLight } from './taxi-light.js';
 import { headlightGain } from './dipped.js';
 import { LampReflections, nearestLights } from './lamp-reflections.js';
@@ -58,7 +58,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   }
   if (pilot.stablePlay) {
     PostProcess.RegisterShaderCodeProcessing('fxaa', {
-      processCodeAfterIncludes: pilot.motionAA ? temporalEdges : traceEdges,
+      processCodeAfterIncludes: pilot.motionAA ? (settings.crisp ? crispEdges : temporalEdges) : traceEdges,
     });
     scene.onDisposeObservable.addOnce(() => PostProcess.RegisterShaderCodeProcessing('fxaa', null));
   }

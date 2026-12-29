@@ -8,6 +8,8 @@ export function freePlayWatch() {
     over50 = 0,
     over100 = 0;
   const gaps = [];
+  const droneReturns = [];
+  let lastReturn;
   // The optional heap estimate is sampled sparsely, outside normal Play.
   // Retain the start and at most the last 30 minutes of active play.
   const memory = [];
@@ -15,7 +17,7 @@ export function freePlayWatch() {
   const pipelines = { created: 0, frames: 0, examples: [] };
   return {
     reset() {
-      previous = previousWork = lastPipeline = undefined;
+      previous = previousWork = lastPipeline = lastReturn = undefined;
     },
     sample(now, simulationMs, submitMs, work, state, start = now) {
       const delta = (key) =>
@@ -50,6 +52,27 @@ export function freePlayWatch() {
         // The interval follows the previous submission. Keep the following
         // callback too: a blocked main thread can start it late.
         const intervalMs = now - previous.now;
+        // A key event can switch camera and upload resources between RAFs.
+        // Report both surrounding intervals, including smooth returns.
+        if (lastReturn) {
+          lastReturn.afterMs = intervalMs;
+          lastReturn = undefined;
+        }
+        if (previous.mode === 'drone' && current.mode !== 'drone') {
+          lastReturn = {
+            frame: current.frame,
+            mode: current.mode,
+            beforeMs: intervalMs,
+            reservedBytes: previousWork.landingBytes,
+            reused: work.reused,
+            uploads: current.uploads,
+            evictions: current.evictions,
+            streamMs: current.streamMs,
+            uploadMs: current.uploadMs,
+          };
+          if (droneReturns.length >= 12) droneReturns.shift();
+          droneReturns.push(lastReturn);
+        }
         intervals++;
         elapsedMs += intervalMs;
         if (intervalMs > 50) over50++;
@@ -105,6 +128,7 @@ export function freePlayWatch() {
         memory,
         worst,
         gaps,
+        droneReturns,
         lastFrame: previous,
         failure,
       };

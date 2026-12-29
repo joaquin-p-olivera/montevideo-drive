@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fxaaPixelShader } from '@babylonjs/core/Shaders/fxaa.fragment.js';
 import { fxaaPixelShaderWGSL } from '@babylonjs/core/ShadersWGSL/fxaa.fragment.js';
-import { traceEdges, temporalEdges } from '../../src/babylon/edge-guard.js';
+import { traceEdges, temporalEdges, crispEdges } from '../../src/babylon/edge-guard.js';
 
 test('FXAA detects shaded edges without adding samples to the span search', () => {
   for (const { shader } of [fxaaPixelShader, fxaaPixelShaderWGSL]) {
@@ -95,4 +95,17 @@ test('coherent stairs shift one RGB sample along the span normal', () => {
   assert.ok(result.includes('lumaNESE+lumaNWSW+2.*along-2.*mass'));
   assert.ok(result.includes('mix(posM,input.vUV+axis*shift,agreement)'));
   assert.ok(result.includes('textureSamplerSampler,spanUV,0.0)'));
+});
+
+test('detail recovery stays after temporal accumulation with a bounded early exit and shader fallback', () => {
+  const { shader } = fxaaPixelShaderWGSL;
+  const result = crispEdges('fxaa', 'fragment', shader);
+  assert.match(result, /rangeMin-lumaM,rangeMax-lumaM/);
+  assert.doesNotMatch(result, /let boundedLuma=mix/);
+  assert.equal(result.split('let wide=').length, shader.split('textureSamplerSampler,posM,0.0)').length);
+  assert.match(result, /1\.-ridge\*confidence/);
+  assert.ok(result.indexOf('let wide=') > result.indexOf('return fragmentOutputs;'));
+  assert.equal(crispEdges('TAA', 'fragment', shader), shader);
+  const changed = shader.replace('fragmentOutputs.color=rgbyM;', 'changed');
+  assert.equal(crispEdges('fxaa', 'fragment', changed), temporalEdges('fxaa', 'fragment', changed));
 });

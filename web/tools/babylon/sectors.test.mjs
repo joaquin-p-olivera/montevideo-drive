@@ -301,3 +301,20 @@ test('preloading shares both decoded and outstanding sectors with Play without f
   assert.equal(visible.size, 0);
   cache.close();
 });
+
+test('a drone can reuse decoded roofs on landing but never compete with current coverage', async () => {
+  for (const maxBytes of [150, 300]) {
+    const view = sectorCache([cell(0), cell(900), cell(1800)], mounted, ignore, async () => triangle(), {
+      maxBytes,
+    });
+    for (const x of [0, 900, 1800, 0]) {
+      view.select(focus(x), 100, x !== 0);
+      await view.ready();
+      assert.ok(view.stats().decodedAndReservedBytes <= maxBytes);
+      assert.equal(view.stats().overBudgetBytes, 0);
+    }
+    assert.equal(view.stats().downloads, maxBytes === 150 ? 4 : 3);
+    assert.equal(view.stats().loaded, 1);
+    view.close();
+  }
+});

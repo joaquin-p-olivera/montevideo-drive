@@ -47,19 +47,25 @@ export async function buceo(canvas, settings) {
   let clock = 0,
     level = settings.session?.level ?? 1,
     population = settings.session?.population;
-  let control;
+  let control,
+    flying = false;
   pilot.update = (dt, observer) => {
     clock += dt;
     drive.lights.advance(dt, drive.car);
     const player = drive.state();
     const seat = control?.view();
+    const personal = !observer && !seat;
     observer ??= seat
       ? { ...player, mode: 'drone', x: seat.eye[0] - 116, y: 188 - seat.eye[2], z: seat.eye[1] + 15 }
       : pilot.explore?.state();
     pilot.actors.update(dt, player, level, population, observer, pilot.explore?.walker());
-    if (pilot.rig.place(player, clock, level, observer)) {
+    // Scripted review cameras and the bus seat also use a drone pose.
+    // Only the actual free camera has a stationary point to return to.
+    const drone = personal && observer?.mode === 'drone';
+    if (pilot.rig.place(player, clock, level, observer) || drone !== flying) {
+      flying = drone;
       const center = pilot.rig.focus;
-      pilot.view.select(center, level, center.y - pilot.rig.shadowFocus.y);
+      pilot.view.select(center, level, center.y - pilot.rig.shadowFocus.y, drone);
       centerSun(pilot.light, pilot.rig.shadowFocus, pilot.shadowResolution);
     }
     pilot.sky?.update(player, clock);

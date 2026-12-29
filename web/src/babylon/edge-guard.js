@@ -73,3 +73,49 @@ export function temporalEdges(name, stage, code) {
       fragmentOutputs.color=vec4f(clamp(resolved.rgb+vec3f(boundedLuma-value),vec3f(0.),vec3f(1.)),resolved.a);`
     );
 }
+
+// Recover contrast in the final image, never in the history fed back to TAA.
+// The axial taps are already available before FXAA's early exit. A one-pixel
+// ridge is a local extremum, so it has no room to grow in that direction.
+export function crispEdges(name, stage, code) {
+  const result = temporalEdges(name, stage, code);
+  const threshold = 'var rangeMaxClamped: f32=';
+  const early = 'fragmentOutputs.color=rgbyM;return fragmentOutputs;';
+  const resolve = 'let boundedLuma=mix(lumaM,edgeLuma,confidence);';
+  if (![threshold, early, resolve].every((s) => result.includes(s))) return result;
+  return (
+    result
+      .replace(
+        threshold,
+        `
+      let localMean=(lumaW+lumaE+lumaN+lumaS)*0.25;
+      let detailGain=0.84*smoothstep(0.008,0.045,range)*(1.-0.8*smoothstep(0.18,0.52,range));
+      let detailLimit=min(0.036,0.18*range);
+      let detailDelta=clamp((lumaM-localMean)*detailGain,-detailLimit,detailLimit);
+      let correction=clamp(detailDelta,rangeMin-lumaM,rangeMax-lumaM);
+      ` + threshold
+      )
+      .replace(
+        early,
+        'fragmentOutputs.color=vec4f(clamp(rgbyM.rgb+vec3f(correction),vec3f(0.),vec3f(1.)),rgbyM.a);return fragmentOutputs;'
+      )
+      // Both branches of Babylon’s MALI conditional contain a resolve.
+      .replaceAll(
+        resolve,
+        `
+      // Resolve broad, soft transitions only after the low-contrast exit.
+      // Keep a tight clamp around the original samples to avoid a light rim.
+      let dx=vec2f(1.65*uniforms.texelSize.x,0.);
+      let dy=vec2f(0.,1.65*uniforms.texelSize.y);
+      let wide=0.25*FxaaLuma(
+        textureSampleLevel(textureSampler,textureSamplerSampler,input.vUV+dx,0.)+
+        textureSampleLevel(textureSampler,textureSamplerSampler,input.vUV-dx,0.)+
+        textureSampleLevel(textureSampler,textureSamplerSampler,input.vUV+dy,0.)+
+        textureSampleLevel(textureSampler,textureSamplerSampler,input.vUV-dy,0.));
+      let amount=0.98*(1.-smoothstep(0.18,0.5,range)*0.85);
+      let recovery=clamp((lumaM-wide)*amount,-0.045,0.045);
+      let original=mix(lumaM,edgeLuma,confidence);
+      let boundedLuma=clamp(original+mix(correction,recovery,confidence)*(1.-ridge*confidence),rangeMin,rangeMax);`
+      )
+  );
+}

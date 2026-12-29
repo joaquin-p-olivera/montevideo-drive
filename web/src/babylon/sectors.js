@@ -133,7 +133,12 @@ export function sectorCache(
       early++;
     }
   }
-  function select(center, range) {
+  // Retain only already-loaded roofs and markings at takeoff. They are
+  // strictly lower priority than the current view, including its prefetch.
+  let landing;
+  function select(center, range, drone = false) {
+    if (!drone) landing = undefined;
+    else landing ??= required.filter((key) => queue.loaded.has(key));
     const tasks = new Map();
     required = [];
     let bytes = 0;
@@ -146,6 +151,14 @@ export function sectorCache(
       if (distance <= range) required.push(key);
       bytes += asset.bytes;
       tasks.set(key, { key, tile, asset });
+    }
+    if (landing) {
+      for (const key of landing) {
+        const task = queue.loaded.get(key)?.task;
+        if (!task || tasks.has(key) || bytes + task.asset.bytes > maxBytes) continue;
+        tasks.set(key, task);
+        bytes += task.asset.bytes;
+      }
     }
     for (const [key, until] of retry) {
       if (!tasks.has(key) || until <= Date.now()) {

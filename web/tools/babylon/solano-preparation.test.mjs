@@ -368,3 +368,44 @@ test('gaps include lighting and weather on both sides of the stall', () => {
   assert.equal(worst.weather, 'clear');
   assert.equal(worst.next.weather, 'rain');
 });
+
+test('drone return diagnostics keep both frame intervals and ignore menu pauses', () => {
+  const watch = freePlayWatch();
+  const sample = (n, mode) =>
+    watch.sample(
+      n * 33,
+      1,
+      2,
+      {
+        landingBytes: mode === 'drone' ? 4200 : 0,
+        reused: 17,
+        uploadedTiles: 2 * n,
+        evictedTiles: n,
+        streamMs: n * 3,
+      },
+      { x: 0, y: 0, mode }
+    );
+  sample(0, 'drone');
+  watch.reset();
+  sample(1, 'drive');
+  assert.equal(watch.report().droneReturns.length, 0);
+  for (let i = 0; i < 20; i++) {
+    sample(2 + i * 3, 'drone');
+    sample(3 + i * 3, 'drive');
+    sample(4 + i * 3, 'drive');
+  }
+  const { droneReturns } = watch.report();
+  assert.equal(droneReturns.length, 12);
+  assert.deepEqual(droneReturns.at(-1), {
+    frame: 60,
+    mode: 'drive',
+    beforeMs: 33,
+    afterMs: 33,
+    reservedBytes: 4200,
+    reused: 17,
+    uploads: 2,
+    evictions: 1,
+    streamMs: 3,
+    uploadMs: null,
+  });
+});

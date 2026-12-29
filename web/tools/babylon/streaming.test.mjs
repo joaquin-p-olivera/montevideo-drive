@@ -202,3 +202,57 @@ test('separate sector replies share a refresh and are visible by the ready barri
   view.prefetch();
   assert.equal(view.stats().refreshes, 2);
 });
+
+test('drone retains one bounded return view and excludes disabled meshes from every draw list', (t) => {
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const scene = new Scene(engine);
+  const shadow = { renderList: [] },
+    mirror = { renderList: [] };
+  const tile = (x) => ({
+    materials: new Map(),
+    g: {
+      kind: 'wall',
+      positions: Float32Array.of(x, 0, 0, x + 1, 0, 0, x, 1, 0),
+      indices: Uint16Array.of(0, 1, 2),
+      normals: new Float32Array(9),
+      uv: new Float32Array(6),
+      colors: new Float32Array(12),
+    },
+  });
+  const home = Vector3.Zero(),
+    far = new Vector3(700, 0, 0);
+  const view = streaming(
+    scene,
+    [tile(0), tile(1), tile(2), tile(700), tile(1400)],
+    { getShadowMap: () => shadow },
+    mirror,
+    { smoothUploads: true, landingBudget: 300 }
+  );
+  view.select(home, 0);
+  const originals = scene.meshes.slice();
+  view.select(home, 0, 25, true);
+  view.select(far, 0, 25, true);
+  assert.equal(view.work().landingBytes, 300);
+  assert.equal(view.stats().residentTiles, 3);
+  assert.equal(view.stats().activeTiles, 1);
+  for (const m of originals.slice(0, 2)) {
+    assert.equal(m.isEnabled(), false);
+    assert.ok(!shadow.renderList.includes(m) && !mirror.renderList.includes(m));
+  }
+  view.select(new Vector3(1400, 0, 0), 0, 25, true);
+  assert.equal(view.stats().residentTiles, 3);
+  const before = view.work().uploadedTiles;
+  view.select(home, 0);
+  assert.equal(view.work().uploadedTiles - before, 1);
+  assert.equal(view.work().reused, 2);
+  assert.equal(view.work().landingBytes, 0);
+  assert.equal(view.stats().activeTiles, 3);
+  assert.equal(view.stats().queuedReleases, 1);
+  assert.equal(shadow.renderList.length, 3);
+  assert.equal(mirror.renderList.length, 3);
+  view.prefetch();
+  assert.equal(view.stats().residentTiles, 3);
+  view.select(far, 0);
+  assert.equal(view.stats().residentTiles, 1);
+});

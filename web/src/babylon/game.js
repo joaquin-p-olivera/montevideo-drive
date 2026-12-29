@@ -40,6 +40,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   settings.tracePlay = tracePlay;
   const detail = params.get('detalle') === '1';
   settings.detailMotion = params.get('movimiento') === '1';
+  settings.crisp = settings.detailMotion && params.get('nitidez') !== '0';
   settings.webgl = webgl;
   settings.stablePlay = !params.has('rivera') && params.get('stability') !== '0';
   settings.spatial = settings.stablePlay && params.get('spatial') !== '0';
@@ -187,7 +188,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         warm: !!settings.preparePipelines,
         width: world.width,
         height: world.height,
-        build: 'ge-v5',
+        build: 'ge-v6',
+        crisp: !!settings.crisp && engine.motionAA,
         detailMotion: !!settings.detailMotion && engine.motionAA,
         cssWidth: world.clientWidth,
         cssHeight: world.clientHeight,

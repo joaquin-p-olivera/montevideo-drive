@@ -128,6 +128,7 @@ export function streaming(
     smoothUploads = false,
     clipSun = false,
     spatial = false,
+    landingBudget = 96 * 1024 * 1024,
   } = {}
 ) {
   const detailRadius = (level) => reach[level] + (volume && level > 0 ? 16 : 0);
@@ -166,7 +167,14 @@ export function streaming(
     focus,
     compactIndexBytesSaved = 0,
     backdropTiles = 0;
+  // Pin a single return view, never the path travelled by the drone.
+  // Small meshes first: each Babylon upload has a fixed setup cost.
+  const landing = new Set();
+  let landingBytes = 0,
+    returning = false,
+    reused = 0;
   function release(tile) {
+    if (landing.delete(tile)) landingBytes -= tile.bytes;
     if (!tile.mesh) return;
     tile.mesh.dispose(false, false);
     tile.mesh = null;
@@ -206,13 +214,32 @@ export function streaming(
     );
     if (!early) scene.onDisposeObservable.addOnce(remote.close);
   }
-  function select(center, level, altitude = 0) {
+  function select(center, level, altitude = 0, drone = false) {
+    const flying = smoothUploads && drone;
+    if (flying && !focus?.flying) {
+      returning = false;
+      reused = 0;
+      const candidates = tiles.filter((tile) => tile.mesh && tile.enabled && !tile.backdrop);
+      candidates.sort((a, b) => a.bytes - b.bytes);
+      for (const tile of candidates) {
+        if (landingBytes + tile.bytes > landingBudget) break;
+        landing.add(tile);
+        landingBytes += tile.bytes;
+      }
+    } else if (!flying && focus?.flying) {
+      returning = true;
+      reused = 0;
+    }
     const span = sunlightRange(level, altitude);
     const light = shadow.getLight?.();
     if (light && light.shadowFrustumSize !== span.width) light.shadowFrustumSize = span.width;
-    focus = { center: { x: center.x, z: center.z }, level, span };
-    remote?.select(center, detailRadius(level));
+    focus = { center: { x: center.x, z: center.z }, level, span, flying };
+    remote?.select(center, detailRadius(level), flying);
     render(center, level);
+    if (!flying && landing.size) {
+      landing.clear();
+      landingBytes = 0;
+    }
   }
   const pending = [],
     retiring = [];
@@ -236,10 +263,11 @@ export function streaming(
     // queues a chance even if a single mesh exceeds the time budget.
     const start = performance.now();
     flush();
-    for (let i = 0; i < 4 && retiring.length; i++) {
+    for (let i = 0; i < (returning ? 12 : 4) && retiring.length; i++) {
       release(retiring.pop());
       if (performance.now() - start >= 0.6) break;
     }
+    if (!retiring.length) returning = false;
     for (let i = 0; i < 4 && pending.length; i++) {
       const tile = pending.pop();
       mount(tile);
@@ -278,11 +306,16 @@ export function streaming(
       } else if (d2 > (range + 48) ** 2) {
         // Re-selecting rebuilds this queue so turning back can reuse the
         // mesh. Bound both the backlog and its memory, including teleports.
+        if (focus.flying && landing.has(tile)) {
+          if (tile.enabled) tile.mesh.setEnabled(false);
+          tile.enabled = false;
+          continue;
+        }
         if (
           smoothUploads &&
-          d2 < (range + 85) ** 2 &&
-          retiring.length < 64 &&
-          retained + tile.bytes <= 8 * 1024 * 1024
+          (returning || d2 < (range + 85) ** 2) &&
+          retiring.length < (returning ? 512 : 64) &&
+          retained + tile.bytes <= (returning ? 32 : 8) * 1024 * 1024
         ) {
           if (tile.enabled) tile.mesh.setEnabled(false);
           tile.enabled = false;
@@ -293,6 +326,7 @@ export function streaming(
       }
       // Stop drawing each shell as its detailed facade cell arrives.
       const active = visibleTile(g.kind, d2, range, detailRadius(level), tile.enabled, volume);
+      if (returning && active && !tile.enabled && landing.has(tile)) reused++;
       if (tile.enabled !== active) {
         tile.mesh.setEnabled(active);
         tile.enabled = active;
@@ -327,6 +361,8 @@ export function streaming(
     prefetch: smoothUploads ? prefetch : undefined,
     work: () => ({
       sourceGeometryBytes,
+      landingBytes,
+      reused,
       residentBytes,
       uploadedTiles,
       evictedTiles,
