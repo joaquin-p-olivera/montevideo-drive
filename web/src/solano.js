@@ -526,7 +526,8 @@ export function solanoDetails(
   street = false,
   storefront = null,
   blockSites = null,
-  foldedShop = false
+  foldedShop = false,
+  plasterSites = blockSites
 ) {
   const openings = [];
   const lettering = [];
@@ -661,7 +662,7 @@ export function solanoDetails(
     // Model origins are at the sill, with local +Z pointing to the street.
     // Reuse the matched elevation even when its cadastral index has changed.
     function fit(family, model, u, bottom, depth, ...scale) {
-      blockSites.push({
+      (blockSites ?? plasterSites).push({
         id,
         family,
         model,
@@ -741,7 +742,8 @@ export function solanoDetails(
     const threshold = (u = length / 2, depth = 0.6) =>
       ground.heightAt(x + dx * u - side * dy * depth, y + dy * u + side * dx * depth) - base;
     const firstBox = boxes.length;
-    if (blockSites && build === apartments) {
+    // Only the surveyed elevation, never the party wall or the neighboring courtyard.
+    if (plasterSites && id === 980 && build === apartments) {
       const bottom = threshold(length / 2, 0.64) - 0.04;
       fit(
         'apartments',

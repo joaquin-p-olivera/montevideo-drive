@@ -78,6 +78,12 @@ export function gameSession(params, storage = () => localStorage) {
   };
   const settings = {
     integral: true,
+    // A per-launch review switch. Keep the saved profile and other experiments independent.
+    front980:
+      params.get('front980') === '1' &&
+      params.get('civilian') !== '0' &&
+      params.get('stability') !== '0' &&
+      !['rivera', 'solano', 'pair', 'corridor', 'frontage'].some((key) => params.has(key)),
     session,
     vehicle: selectedVehicle(params.get('vehicle') ?? options?.vehicle ?? save.saved?.vehicle),
     hour: Number.isFinite(hour) && hour >= 0 && hour < 24 ? hour : 12,

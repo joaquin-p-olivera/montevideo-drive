@@ -9,6 +9,7 @@ import { neighborhood } from './neighborhood.js';
 import { babylon, prepareGPU } from './engine.js';
 
 export async function buceo(canvas, settings) {
+  const singleFront = settings.front980 && settings.stablePlay && !settings.webgl;
   const pilot = {
     session: settings.session,
     stablePlay: settings.stablePlay,
@@ -18,7 +19,8 @@ export async function buceo(canvas, settings) {
     volume: settings.volume,
     showcase: settings.showcase,
     storefront: settings.storefront ? { tenant: settings.storefront, room: settings.interior } : null,
-    blockSites: settings.integratedBlock ? [] : null,
+    blockSites: settings.integratedBlock || singleFront ? [] : null,
+    singleFront,
     deepFronts: !!settings.architecture,
     streetStudy: !!settings.streetStudy,
     districtStudy: !!settings.districtStudy,
@@ -77,6 +79,7 @@ export async function buceo(canvas, settings) {
     (pilot.city.tiles ?? []).reduce((n, g) => n + (g.roof + g.mark) / 3, 0);
   const stats = () => ({
     ...engine.stats(),
+    ...(singleFront ? { front980: pilot.fitted?.stats() ?? null } : {}),
     ...(pilot.showcase ? { showcase: true, riveraModels: pilot.riveraModels?.stats() ?? null } : {}),
     ...(pilot.film ? { film: pilot.film } : {}),
     ...(pilot.wardrobe?.commuter?.stats ? { civilian: pilot.wardrobe.commuter.stats() } : {}),
