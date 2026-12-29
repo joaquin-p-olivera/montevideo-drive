@@ -8,7 +8,7 @@ const rim = Array.from({ length: 8 }, (_, i) => [
   RADIUS * Math.sin((i * Math.PI) / 4),
 ]);
 
-// Rapier uses Y up. Only nearby vehicle proxies enter this small query world.
+// Rapier uses Y up. Only nearby proxies enter this small query world.
 // The floor is a local support plane. Actual changes in elevation come from
 // the same triangle/raster sampler used by the JS fallback.
 function capsule(R) {
@@ -58,17 +58,22 @@ function vehicleHit(x, y, cars) {
   }
 }
 
-export function createFootPhysics({ ground, RAPIER, obstacles = () => [] }) {
+export function createFootPhysics({ ground, RAPIER, obstacles = () => [], parked, streetIndex }) {
   const motor = RAPIER ? capsule(RAPIER) : null;
   let verticalSpeed = 0,
     disposed = false;
   const nearby = [];
+  function consider(box, x, y, margin) {
+    const reach = (box.radius ?? Math.hypot(box.half, box.width)) + margin;
+    if ((box.x - x) ** 2 + (box.y - y) ** 2 <= reach * reach) nearby.push(box);
+  }
   function gather(x, y, travel = 0) {
     nearby.length = 0;
-    for (const car of obstacles()) {
-      const reach = (car.radius ?? Math.hypot(car.half, car.width)) + RADIUS + travel + 0.02;
-      if ((car.x - x) ** 2 + (car.y - y) ** 2 <= reach * reach) nearby.push(car);
-    }
+    const margin = RADIUS + travel + 0.02;
+    if (parked) consider(parked, x, y, margin);
+    for (const box of obstacles()) consider(box, x, y, margin);
+    // Append only the swept capsule's neighbourhood, including door and restore probes.
+    streetIndex?.(nearby, x, y, margin);
   }
   function floorAt(x, y) {
     return ground.sidewalkAt?.(x, y) ?? ground.roadAt?.(x, y) ?? ground.heightAt(x, y);
