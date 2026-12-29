@@ -1,3 +1,4 @@
+import { coachFinish } from './coach-finish.js';
 import { hinges, splitDoors } from './elysee-doors.js';
 import { Mesh, VertexData, PBRMaterial, Color3, Texture } from '@babylonjs/core';
 import { assetStreams } from './asset-streams.js';
@@ -63,6 +64,12 @@ export function elyseeParts(scene, root, shadow, bytes, articulate = false) {
       mat.emissiveColor = Color3.FromArray(material.emissiveFactor);
     }
     mat.backFaceCulling = !material.doubleSided;
+    if (name === 'Paint') {
+      mat.metallic = 0.23;
+      mat.roughness = 0.31;
+    }
+    if (name.endsWith('Left') || name.endsWith('Right')) coachFinish(mat, 'wheel');
+    else coachFinish(mat, { Lights: 'lens', Tail: 'lens', Glass: 'glass', Paint: 'paint' }[name]);
     mesh.receiveShadows = true;
     if (name !== 'Glass') shadow.addShadowCaster(mesh);
     if (name === 'Lights') lamps.front = mat;

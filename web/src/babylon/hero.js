@@ -1,3 +1,4 @@
+import { coachFinish } from './coach-finish.js';
 import { elyseeParts } from './elysee.js';
 import { indicators } from './indicators.js';
 import { Mesh, VertexData, PBRMaterial, Color3, TransformNode, Vector3 } from '@babylonjs/core';
@@ -7,11 +8,11 @@ import { selectedVehicle } from './vehicles.js';
 // Use the same loader as the rest of the fleet, then move only the model's
 // buffers into Babylon. No extra scene, render loop or animation skeleton.
 const finishes = {
-  paint: [0xc64819, 0.58, 0.245, 0.095],
+  paint: [0x9f2422, 0.43, 0.29, 0.095],
   roof: [0xb3c8de, 0.51, 0.115, 0.066],
   glass: [0x506975, 0.31, 0.13, 0.072],
   chrome: [0xffffff, 0.79, 0.215],
-  alloy: [0xffffff, 0.69, 0.255],
+  alloy: [0xffffff, 0.77, 0.2],
   trim: [0xffffff, 0.24, 0.46],
   body: [0xffffff, 0.24, 0.415],
   tyre: [0xf2f3f4, 0.02, 0.73],
@@ -35,6 +36,8 @@ function finish(scene, key) {
   if (key === 'glass') {
     glazing(mat);
   }
+  if (key === 'alloy') mat.environmentIntensity = 1.42;
+  coachFinish(mat, { tyre: 'wheel', front: 'lens', rear: 'lens' }[key] ?? key);
   return mat;
 }
 

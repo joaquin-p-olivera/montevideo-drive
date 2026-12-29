@@ -186,6 +186,7 @@ export function rig(scene, pilot, texture) {
     }
     vehicleRotation(chassis.rotationQuaternion, roll, heading, pitch);
     for (const { node, side, axle } of wheels) {
+      node.position.y = start.radius - axle * side * (player.wheelTwist ?? 0);
       node.rotation.y = (axle > 0 ? (player.wheelAngle ?? steer * 0.43) : 0) + (side < 0 ? Math.PI : 0);
       const spin = axle < 0 ? (player.rearDistance ?? distance) : distance;
       node.rotation.z = (-side * spin) / start.radius;
