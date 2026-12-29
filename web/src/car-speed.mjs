@@ -28,26 +28,28 @@ export function carProfile(model) {
   return model === 'gt' ? gt : model === 'taxi' ? taxi : standard;
 }
 
-export function nextCarSpeed(speed, dt, throttle, brake, profile = standard, grade = 0, traction = 1) {
+export function nextCarSpeed(speed, dt, throttle, brake, profile = standard, grade = 0, traction = 1, motor) {
   const v = Math.abs(speed);
   const direction = Math.sign(speed);
   // The service brake overrides the accelerator. Opposite input stops before
   // engaging the other direction, even on a long frame.
   if (brake || speed * throttle < 0) {
     const decel = profile.brake * traction * (brake ? 1 : 0.79) + direction * grade * 9.81;
-    return direction * Math.max(0, v - dt * Math.max(1, decel)) || 0;
+    const remaining = v - dt * Math.max(1, decel);
+    // Settle sub-centimetre motion under held brakes at the end of a stop.
+    return dt > 0 && remaining < 0.025 ? 0 : direction * Math.max(0, remaining) || 0;
   }
   const drag = 0.18 + 0.00072 * v * v;
   const hill = 9.81 * grade;
   if (!throttle) {
-    const coast = direction * Math.max(0, v - dt * (drag + 0.39 + direction * hill));
+    const coast = direction * Math.max(0, v - dt * (drag + (motor?.coast ?? 0.39) + direction * hill));
     return Math.max(-7, Math.min(profile.limit, coast));
   }
 
   // Gentle take-up at launch, then torque falls as speed rises.
   const launch = 1 - 0.47 * Math.exp(-v / 2.2);
   const pull = throttle > 0 ? (profile.pull * launch) / (1 + (v / 30) ** 2) : -2.9 * launch;
-  const thrust = Math.min(1, traction * 1.18) * pull;
+  const thrust = motor && throttle > 0 ? motor.thrust : Math.min(1, traction * 1.18) * pull;
   const next = speed + (thrust - Math.sign(throttle) * drag - hill) * dt;
   return Math.max(-7, Math.min(profile.limit, throttle > 0 ? Math.max(0, next) : Math.min(0, next)));
 }
@@ -74,7 +76,8 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
     brake,
     profile,
     grade,
-    traction * (brake ? capacity : 1 - 0.22 * (1 - capacity))
+    traction * (brake ? capacity : 1 - 0.22 * (1 - capacity)),
+    state.automatic?.step(dt, state.v, force, brake, traction * capacity, load)
   );
   const slide = state.slide ?? 0;
   const scrub = Math.abs(Math.sin(slide)) * 4.2;
@@ -86,7 +89,7 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
   // Bicycle geometry at parking speed. Braking consumes some of the same
   // tyre grip as cornering, and yaw takes time to build and unwind.
   const decel = dt > 0 ? Math.max(0, (Math.abs(state.v) - speed) / dt) : 0;
-  const roadGrip = profile.grip * traction * capacity;
+  const roadGrip = profile.grip * traction * capacity * (1 - 0.12 * (state.automatic?.spin ?? 0));
   const grip = roadGrip * Math.sqrt(1 - Math.min(0.85, (decel / roadGrip) ** 2));
   const curvature = Math.tan(wheelAngle) / (2 * half);
   const target = (v * curvature) / Math.hypot(1, (speed * speed * curvature) / grip);

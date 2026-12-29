@@ -1,3 +1,4 @@
+import { brakes } from './brakes.js';
 import { coachFinish } from './coach-finish.js';
 import { elyseeParts } from './elysee.js';
 import { indicators } from './indicators.js';
@@ -21,7 +22,7 @@ const finishes = {
   rear: [0xffffff, 0.24, 0.16, 0.078],
 };
 
-function finish(scene, key) {
+function finish(scene, key, concept) {
   const [color, metallic, roughness, coat] = finishes[key];
   const mat = new PBRMaterial('GT ' + key, scene);
   mat.albedoColor = Color3.FromInts(color >> 16, (color >> 8) & 255, color & 255).toLinearSpace();
@@ -38,7 +39,12 @@ function finish(scene, key) {
     glazing(mat);
   }
   if (key === 'alloy') mat.environmentIntensity = 1.42;
-  coachFinish(mat, { tyre: 'wheel', front: 'lens', rear: 'lens' }[key] ?? key);
+  // The detailed Play GLB has a much lower, more steeply raked windscreen.
+  coachFinish(
+    mat,
+    { tyre: 'wheel', front: 'lens', rear: 'lens' }[key] ?? key,
+    concept ? [0.681, 0.932] : undefined
+  );
   return mat;
 }
 
@@ -63,6 +69,10 @@ function mount(pilot, root, triangles, front, rear) {
     if (part.name !== 'contact') part.parent = shell;
   }
   shell.parent = root;
+  const calipers =
+    pilot.integral && (pilot.vehicle === 'gt' || pilot.vehicle === 'taxi')
+      ? brakes(root, pilot.vehicle === 'taxi')
+      : null;
   function suspend(player) {
     shell.position.y = player.bodyLift ?? 0;
     shell.rotation.set(player.bodyRoll ?? 0, 0, player.bodyPitch ?? 0);
@@ -93,7 +103,7 @@ function mount(pilot, root, triangles, front, rear) {
     update();
   }
   update();
-  pilot.hero = { night, lighting, suspend, triangles, shell };
+  pilot.hero = { night, lighting, suspend, triangles, shell, calipers };
   return pilot.hero;
 }
 
@@ -184,7 +194,7 @@ export function assembleHero(model, scene, pilot, shadow) {
       rgba[4 * i + 2] = color.getZ(i);
       rgba[4 * i + 3] = 1;
     }
-    mesh.material = finish(scene, name);
+    mesh.material = finish(scene, name, pilot.riveraTrial);
     if (pilot.riveraTrial && name === 'paint') {
       mesh.material.albedoColor = Color3.FromHexString('#8395a3').toLinearSpace();
       mesh.material.roughness = 0.22;

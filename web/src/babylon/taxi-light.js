@@ -23,9 +23,16 @@ const receivers = [
   'metal',
 ];
 
-export function taxiLight(shell, materials) {
+// Optical centres on the two GT meshes. The coach overrides these in world space.
+export function taxiLight(shell, materials, gt = false, concept = false) {
+  const front = concept ? [1.97, 0.54, 0.5] : [2.115, 0.59, 0.67];
+  const rear = concept ? [-1.826, 0.73, 0.55] : [-2.19, 0.78, 0.635];
   const state = {
-    points: corners.map(([, x, y, z]) => ({ local: new Vector3(x, y, z), world: Vector3.Zero(), amber: 0 })),
+    points: corners.map(([, x, y, z]) => {
+      const [u, h, w] = x > 0 ? front : rear;
+      const local = gt ? new Vector3(u, h, w * Math.sign(z)) : new Vector3(x, y, z);
+      return { local, world: Vector3.Zero(), amber: 0 };
+    }),
     forward: Vector3.Zero(),
     red: 0,
     beam: 0,
@@ -63,6 +70,8 @@ export function taxiLight(shell, materials) {
       for (const point of state.points) point.amber = 0;
       return state;
     }
+    state.beam = power * (0.19 + 0.34 * night);
+    state.high = Number(player.lights === 'alta');
     const matrix = shell.computeWorldMatrix(true);
     Vector3.TransformNormalToRef(Vector3.RightReadOnly, matrix, state.forward);
     const flash = player.flashing;
@@ -125,6 +134,11 @@ class TaxiLight extends CityMaterial {
           let incidenceBus: f32 = clamp(dot(normalW,sourceBus)*min(18.,1.+depthBus),0.,1.);
           let fluxBus: f32 = (lowBus*1.14+uniforms.coachBeam.y*highBus*1.32)*incidenceBus*uniforms.coachBeam.x*smoothstep(.35,3.5,depthBus)*smoothstep(-3.2,-1.55,verticalBus);
           finalDiffuse+=vec3f(1.,.88,.65)*surfaceAlbedo*fluxBus;
+          #ifdef REFLECTION
+          let lobeBeam: f32 = max(0.,dot(reflect(-sourceBus,normalW),viewDirectionW));
+          let slickBeam: f32 = 1.-smoothstep(.18,.64,roughness);
+          finalRadianceScaled+=vec3f(1.,.89,.72)*fluxBus*slickBeam*.42*pow(lobeBeam,13.);
+          #endif
         }
       }
       let taxiOffset: vec3f = fragmentInputs.vPositionW - (uniforms.taxiFL.xyz+uniforms.taxiRR.xyz)*.5;

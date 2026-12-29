@@ -61,11 +61,11 @@ test('bus glass reads the cabin opacity and current light without making extra t
   ]) {
     mat.alpha = alpha;
     scene.environmentIntensity = light;
-    film.bindForSubMesh({ updateFloat2: (...args) => readings.push(args) }, scene);
+    film.bindForSubMesh({ updateFloat3: (...args) => readings.push(args) }, scene);
   }
   assert.deepEqual(readings, [
-    ['fleetSky', 1, 0.87],
-    ['fleetSky', 0.21, 0.12],
+    ['fleetSky', 1, 0.87, 0],
+    ['fleetSky', 0.21, 0.12, 0],
   ]);
   assert.equal(scene.textures.length, count);
 });
