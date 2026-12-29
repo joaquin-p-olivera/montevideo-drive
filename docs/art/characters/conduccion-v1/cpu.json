@@ -1,0 +1,246 @@
+{
+  "node": "24.22.3",
+  "engine": "Babylon 9.40.0 NullEngine",
+  "summary": {
+    "before": {
+      "triangles": 24669,
+      "bones": 80,
+      "accelerate": {
+        "n": 720,
+        "medianUs": 3,
+        "p95Us": 28.6
+      },
+      "left": {
+        "n": 720,
+        "medianUs": 3.1,
+        "p95Us": 28.9
+      },
+      "right": {
+        "n": 720,
+        "medianUs": 2.9,
+        "p95Us": 28.6
+      },
+      "brake": {
+        "n": 720,
+        "medianUs": 3.2,
+        "p95Us": 28.5
+      },
+      "recover": {
+        "n": 720,
+        "medianUs": 3.1,
+        "p95Us": 23.8
+      }
+    },
+    "after": {
+      "triangles": 24669,
+      "bones": 80,
+      "accelerate": {
+        "n": 720,
+        "medianUs": 45.7,
+        "p95Us": 104.5
+      },
+      "left": {
+        "n": 720,
+        "medianUs": 45.9,
+        "p95Us": 109.1
+      },
+      "right": {
+        "n": 720,
+        "medianUs": 46.1,
+        "p95Us": 145.3
+      },
+      "brake": {
+        "n": 720,
+        "medianUs": 46.3,
+        "p95Us": 144.8
+      },
+      "recover": {
+        "n": 720,
+        "medianUs": 46.1,
+        "p95Us": 145.1
+      }
+    }
+  },
+  "runs": [
+    {
+      "before": {
+        "triangles": 24669,
+        "bones": 80,
+        "accelerate": {
+          "n": 720,
+          "medianUs": 3,
+          "p95Us": 28.8
+        },
+        "left": {
+          "n": 720,
+          "medianUs": 3,
+          "p95Us": 28.9
+        },
+        "right": {
+          "n": 720,
+          "medianUs": 2.9,
+          "p95Us": 28.8
+        },
+        "brake": {
+          "n": 720,
+          "medianUs": 3.2,
+          "p95Us": 29.9
+        },
+        "recover": {
+          "n": 720,
+          "medianUs": 3.1,
+          "p95Us": 29.8
+        }
+      },
+      "after": {
+        "triangles": 24669,
+        "bones": 80,
+        "accelerate": {
+          "n": 720,
+          "medianUs": 45.6,
+          "p95Us": 145.2
+        },
+        "left": {
+          "n": 720,
+          "medianUs": 45.9,
+          "p95Us": 155.1
+        },
+        "right": {
+          "n": 720,
+          "medianUs": 45.5,
+          "p95Us": 148.6
+        },
+        "brake": {
+          "n": 720,
+          "medianUs": 45.4,
+          "p95Us": 144.8
+        },
+        "recover": {
+          "n": 720,
+          "medianUs": 45.6,
+          "p95Us": 155
+        }
+      }
+    },
+    {
+      "before": {
+        "triangles": 24669,
+        "bones": 80,
+        "accelerate": {
+          "n": 720,
+          "medianUs": 3,
+          "p95Us": 28.6
+        },
+        "left": {
+          "n": 720,
+          "medianUs": 3.1,
+          "p95Us": 29.4
+        },
+        "right": {
+          "n": 720,
+          "medianUs": 2.9,
+          "p95Us": 28.6
+        },
+        "brake": {
+          "n": 720,
+          "medianUs": 3.1,
+          "p95Us": 28.5
+        },
+        "recover": {
+          "n": 720,
+          "medianUs": 3,
+          "p95Us": 16.1
+        }
+      },
+      "after": {
+        "triangles": 24669,
+        "bones": 80,
+        "accelerate": {
+          "n": 720,
+          "medianUs": 45.7,
+          "p95Us": 104.5
+        },
+        "left": {
+          "n": 720,
+          "medianUs": 45.8,
+          "p95Us": 109.1
+        },
+        "right": {
+          "n": 720,
+          "medianUs": 46.1,
+          "p95Us": 145.3
+        },
+        "brake": {
+          "n": 720,
+          "medianUs": 46.3,
+          "p95Us": 150.6
+        },
+        "recover": {
+          "n": 720,
+          "medianUs": 46.1,
+          "p95Us": 145.1
+        }
+      }
+    },
+    {
+      "before": {
+        "triangles": 24669,
+        "bones": 80,
+        "accelerate": {
+          "n": 720,
+          "medianUs": 3.1,
+          "p95Us": 16.2
+        },
+        "left": {
+          "n": 720,
+          "medianUs": 3.2,
+          "p95Us": 16.6
+        },
+        "right": {
+          "n": 720,
+          "medianUs": 3.2,
+          "p95Us": 17.8
+        },
+        "brake": {
+          "n": 720,
+          "medianUs": 3.2,
+          "p95Us": 25.2
+        },
+        "recover": {
+          "n": 720,
+          "medianUs": 3.2,
+          "p95Us": 23.8
+        }
+      },
+      "after": {
+        "triangles": 24669,
+        "bones": 80,
+        "accelerate": {
+          "n": 720,
+          "medianUs": 47.8,
+          "p95Us": 89.4
+        },
+        "left": {
+          "n": 720,
+          "medianUs": 48.3,
+          "p95Us": 100.8
+        },
+        "right": {
+          "n": 720,
+          "medianUs": 48.6,
+          "p95Us": 132
+        },
+        "brake": {
+          "n": 720,
+          "medianUs": 48.7,
+          "p95Us": 114.4
+        },
+        "recover": {
+          "n": 720,
+          "medianUs": 47.5,
+          "p95Us": 89.7
+        }
+      }
+    }
+  ]
+}

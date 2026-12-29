@@ -1,17 +1,19 @@
+import { coachFinish } from './coach-finish.js';
 import { elyseeParts } from './elysee.js';
 import { indicators } from './indicators.js';
 import { Mesh, VertexData, PBRMaterial, Color3, TransformNode, Vector3 } from '@babylonjs/core';
 import { assetStreams, assetBytes } from './asset-streams.js';
 import { selectedVehicle } from './vehicles.js';
+import { FleetSurface, passengerGlass } from './fleet-surfaces.js';
 
 // Use the same loader as the rest of the fleet, then move only the model's
 // buffers into Babylon. No extra scene, render loop or animation skeleton.
 const finishes = {
-  paint: [0xc64819, 0.58, 0.245, 0.095],
+  paint: [0x9f2422, 0.43, 0.29, 0.095],
   roof: [0xb3c8de, 0.51, 0.115, 0.066],
   glass: [0x506975, 0.31, 0.13, 0.072],
   chrome: [0xffffff, 0.79, 0.215],
-  alloy: [0xffffff, 0.69, 0.255],
+  alloy: [0xffffff, 0.77, 0.2],
   trim: [0xffffff, 0.24, 0.46],
   body: [0xffffff, 0.24, 0.415],
   tyre: [0xf2f3f4, 0.02, 0.73],
@@ -35,6 +37,8 @@ function finish(scene, key) {
   if (key === 'glass') {
     glazing(mat);
   }
+  if (key === 'alloy') mat.environmentIntensity = 1.42;
+  coachFinish(mat, { tyre: 'wheel', front: 'lens', rear: 'lens' }[key] ?? key);
   return mat;
 }
 
@@ -108,8 +112,12 @@ export function finishPlayer(scene, pilot, shadow, vehicle) {
   body.roughness = 0.285;
   body.clearCoat.isEnabled = true;
   body.clearCoat.intensity = 0.95;
-  body.clearCoat.roughness = 0.135;
-  glazing(material('glass'));
+  body.clearCoat.roughness = 0.105;
+  new FleetSurface(body);
+  const glass = material('glass');
+  glass.albedoColor.set(0.021, 0.043, 0.061);
+  glass.alpha = 0.69;
+  passengerGlass(glass);
   shadow.removeShadowCaster(parts.find((m) => m.name === 'car-glass'));
   const triangles = parts.reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0);
   return mount(pilot, root, triangles, material('front'), material('rear'));
@@ -119,7 +127,7 @@ export async function installHero(scene, pilot, shadow) {
   const vehicle = selectedVehicle(pilot.vehicle);
   if (vehicle === 'taxi') {
     const root = scene.getTransformNodeByName('Player');
-    const { triangles, front, rear, doors } = elyseeParts(
+    const { triangles, front, rear, doors, steering } = elyseeParts(
       scene,
       root,
       shadow,
@@ -130,6 +138,7 @@ export async function installHero(scene, pilot, shadow) {
     if (doors) {
       for (const door of doors) door.parent = hero.shell;
       hero.doors = doors;
+      hero.steering = steering;
     }
     return hero;
   }
@@ -202,8 +211,9 @@ export function assembleHero(model, scene, pilot, shadow) {
       mesh.material.specularIntensity = 0.58;
     }
     data.applyToMesh(mesh);
+    // The detailed GT uses a different GLB with both face orientations.
     if (pilot.riveraTrial && name === 'glass') {
-      mesh.material.alpha = 0.87;
+      mesh.material.alpha = pilot.riveraDetail ? 0.76 : 0.87;
       mesh.material.backFaceCulling = false;
       mesh.material.twoSidedLighting = true;
     }

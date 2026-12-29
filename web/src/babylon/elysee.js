@@ -1,3 +1,4 @@
+import { coachFinish } from './coach-finish.js';
 import { hinges, splitDoors } from './elysee-doors.js';
 import { Mesh, VertexData, PBRMaterial, Color3, Texture } from '@babylonjs/core';
 import { assetStreams } from './asset-streams.js';
@@ -23,6 +24,7 @@ export function elyseeParts(scene, root, shadow, bytes, articulate = false) {
   }
   const lamps = {};
   const doors = articulate ? hinges(scene, root) : null;
+  const steering = articulate ? new Mesh('C-Elysée steering wheel', scene) : null;
   let triangles = 0;
   for (const { name, node, geometry, material } of parts) {
     const mesh = new Mesh('C-Elysée ' + name, scene);
@@ -62,6 +64,12 @@ export function elyseeParts(scene, root, shadow, bytes, articulate = false) {
       mat.emissiveColor = Color3.FromArray(material.emissiveFactor);
     }
     mat.backFaceCulling = !material.doubleSided;
+    if (name === 'Paint') {
+      mat.metallic = 0.23;
+      mat.roughness = 0.31;
+    }
+    if (name.endsWith('Left') || name.endsWith('Right')) coachFinish(mat, 'wheel');
+    else coachFinish(mat, { Lights: 'lens', Tail: 'lens', Glass: 'glass', Paint: 'paint' }[name]);
     mesh.receiveShadows = true;
     if (name !== 'Glass') shadow.addShadowCaster(mesh);
     if (name === 'Lights') lamps.front = mat;
@@ -75,12 +83,13 @@ export function elyseeParts(scene, root, shadow, bytes, articulate = false) {
       mesh.parent = axle;
       if (z < 0) mesh.rotation.y = Math.PI;
     } else mesh.parent = root;
-    const body = splitDoors(name, data, mesh, doors, shadow);
+    const body = splitDoors(name, data, mesh, doors, shadow, steering);
     body.applyToMesh(mesh);
     triangles += body.indices.length / 3;
   }
   if (doors)
     for (const door of doors)
       for (const part of door.getChildMeshes()) triangles += part.getTotalIndices() / 3;
-  return { triangles, doors, ...lamps };
+  if (steering) triangles += steering.getTotalIndices() / 3;
+  return { triangles, doors, steering, ...lamps };
 }

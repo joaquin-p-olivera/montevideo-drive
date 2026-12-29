@@ -23,7 +23,7 @@ function safeDistance(ground, x, y, z, c, s, distance, height) {
 
 // Omit the previous state on spawn or teleport. Smooth the boom relative
 // to the car, so the chase distance doesn't grow with frame latency.
-export function drivingCamera({ pos: { x, y }, z, heading, v, steer, ground }, dt, state) {
+export function drivingCamera({ pos: { x, y }, z, heading, v, steer, ground, load }, dt, state) {
   const speed = Math.min(1, Math.abs(v) / 33);
   state ??= {
     yaw: heading,
@@ -50,8 +50,9 @@ export function drivingCamera({ pos: { x, y }, z, heading, v, steer, ground }, d
   const yaw = state.yaw + angle,
     c = Math.cos(yaw),
     s = Math.sin(yaw);
-  const height = 3.2 + state.pace * 0.6;
-  const desired = 8.5 + 2.5 * state.pace;
+  const dive = load?.fore ?? 0;
+  const height = 3.2 + state.pace * 0.6 + 0.86 * dive;
+  const desired = 8.5 + 2.5 * state.pace - 2.8 * dive;
   const reach = state.distance + (desired - state.distance) * (1 - Math.exp(-5 * dt));
   state.eyeZ += (z + height - state.eyeZ) * follow;
   state.eyeZ = Math.max(z + 2.5, state.eyeZ);
@@ -61,7 +62,7 @@ export function drivingCamera({ pos: { x, y }, z, heading, v, steer, ground }, d
   state.eyeZ = Math.max(state.eyeZ, Math.max(0, ground.heightAt(state.eyeX, state.eyeY)) + 1.2);
 
   // Aim into the bend. As the boom retracts, keep the car in frame.
-  const aim = heading + angle + 0.24 * state.turn;
+  const aim = heading + angle + 0.24 * state.turn + 0.12 * (load?.side ?? 0);
   const lead = Math.min(3 + 2 * state.pace, state.distance * 0.5);
   state.aimX = x + Math.cos(aim) * lead;
   state.aimY = y + Math.sin(aim) * lead;

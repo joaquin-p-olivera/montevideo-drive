@@ -1,3 +1,4 @@
+import { FleetSurface } from './fleet-surfaces.js';
 import { extent, instanceView } from './instance-view.js';
 import { trafficSteps } from './cadence.js';
 import { startWalking } from '../sidewalk-behavior.mjs';
@@ -7,7 +8,7 @@ import { busRenderer } from './cutcsa.js';
 import { articulate, updateReactions, resetReactions } from './pedestrian-reactions.mjs';
 import { trafficLamps } from './traffic-lamps.js';
 import { urbanDensity } from '../urban-density.mjs';
-import { streetBodies, cargoHardware, streetContact, demister, cabin } from './street-fleet.js';
+import { streetBodies, cargoHardware, streetContact, demister, cabin, occupant } from './street-fleet.js';
 import { districtCast } from './district-cast.js';
 import { FleetFinish } from './fleet-finish.js';
 import { preparePlates } from '../car-finishes.js';
@@ -325,6 +326,7 @@ function batch(scene, name, data, source, colors, radius, integral, parked, clos
       mat.clearCoat.intensity = 0.88;
       mat.clearCoat.indexOfRefraction = 1.5;
       mat.clearCoat.roughness = 0.115;
+      new FleetSurface(mat);
     }
   }
   if (integral && name === 'glass') {
@@ -336,7 +338,8 @@ function batch(scene, name, data, source, colors, radius, integral, parked, clos
       mat.useRadianceOverAlpha = true;
     }
     mat.roughness = close ? 0.115 : 0.175;
-    mat.environmentIntensity = close ? 0.91 : 0.76;
+    mat.environmentIntensity = close ? 1.04 : 0.76;
+    if (close) new FleetSurface(mat, { glass: true });
   }
   mat.unlit = name === 'lamp' || name === 'contact';
   mesh.receiveShadows = !mat.unlit;
@@ -517,9 +520,14 @@ export async function createActors(
       ];
       // The atlas indexes the first four pieces. Keep hardware untextured.
       if (street && cast && type === 'van' && lod === 0) body.push([cargoHardware()]);
-      const closeGlass = (volume || wardrobe) && lod === 2;
-      const fitted = volume && closeGlass && ['sedan', 'suv', 'hatch'].includes(type);
-      if (fitted) body.push([cabin(type)]);
+      const closeGlass = (volume || wardrobe || urban) && lod === 2;
+      const fitted = (volume || urban) && closeGlass && ['sedan', 'suv', 'hatch'].includes(type);
+      if (fitted) {
+        body.push([cabin(type)]);
+        // Only the live fleet supplies transforms. Parked cars share the
+        // cabin and glazing but never receive the seated silhouette.
+        if (urban) uploads.push(draw('driver', geometry([[occupant(type)]]), paint, null, 36));
+      }
       if (closeGlass) {
         const strips = demister(piece('glass'));
         if (strips) body.push([strips]);
