@@ -16,7 +16,11 @@ export function daylightBalance(sun, { cloudy, storm, wet, bounce }) {
   const key = tint([1.05, 0.965, 0.85], [1.25, 0.762, 0.47], low);
   const sky = tint([0.52, 0.72, 1], [0.79, 0.87, 0.98], cover);
   const returnLight = tint([0.66, 0.51, 0.37], [0.46, 0.43, 0.39], cover);
+  // Broad dry aggregate scatters a high sun. Limit the direct contribution
+  // on the carriageway independently of lane paint and wet reflections.
+  const highSun = Math.max(0, sun.elevation) ** 3 * (wet ? 0 : clear);
   return {
+    roadDirect: 0.69 * (1 - 0.34 * highSun),
     horizon: tint([0.018, 0.029, 0.054], horizon, day),
     density: mix(storm ? 0.0105 : 0.0052, density, day) + 0.0004 * dusk,
     sunColor: tint([0.44, 0.56, 0.83], tint(key, [0.92, 0.95, 1], cover), day),
@@ -50,7 +54,7 @@ export function lightStreet(scene, light, fill, shadow, balance) {
 export function gradeStreet(image, post, sun, { cloudy, storm, wet }) {
   const { day, lamps, dusk, oblique } = sun;
   const gray = cloudy || storm ? day : 0;
-  const exposure = 1.43 - 0.32 * day + 0.07 * oblique + 0.105 * gray + 0.095 * dusk;
+  const exposure = 1.43 - 0.35 * day + 0.07 * oblique + 0.105 * gray + 0.095 * dusk;
   image.exposure = exposure;
   image.contrast = 1.055 + 0.122 * day - 0.032 * gray - 0.022 * oblique;
   image.vignetteWeight = 0.34 - 0.13 * day;

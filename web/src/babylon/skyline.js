@@ -28,11 +28,9 @@ import { grade } from './daylight.js';
 export function atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection) {
   const study = pilot.riveraTrial;
   const { heads, set } = indirect(scene, pilot, materials);
+  const roads = ['road', 'road_concrete'].map((kind) => materials.get(kind)).filter(Boolean);
   const glints = { lights: [], level: 0 };
-  for (const kind of ['road', 'road_concrete']) {
-    const mat = materials.get(kind);
-    if (mat) new LampReflections(mat, glints);
-  }
+  for (const mat of roads) new LampReflections(mat, glints);
   const sky = materials.get('sky'),
     sea = materials.get('sea');
   const atmosphereMap = new AtmosphericSky(sky, pilot.film?.sky, pilot.volume, pilot.riveraDetail);
@@ -260,6 +258,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     if (settings.detailedPlay) {
       const balance = daylightBalance(sun, style);
       lightStreet(scene, light, fill, shadow, balance);
+      for (const road of roads) road.directIntensity = balance.roadDirect;
       atmosphereMap.horizon = balance.horizon;
       if (style.graded) baseExposure = gradeStreet(scene.imageProcessingConfiguration, post, sun, style);
     } else {

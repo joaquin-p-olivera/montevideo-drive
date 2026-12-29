@@ -29,6 +29,7 @@ export function streetLight(scene, pilot) {
     ground,
     filter: pilot.streetStudy,
     glass: pilot.film?.glass,
+    skyReturn: pilot.stablePlay && pilot.riveraDetail,
     left: 0,
     top: 0,
     updates: 0,
@@ -175,6 +176,18 @@ class StreetLight extends CityMaterial {
 
           let origin: vec4f = uniforms.streetOrigin;
           let grid: vec4f = uniforms.streetGrid;
+          ${
+            this.local?.skyReturn && this._material.name === 'GT glass'
+              ? `
+          // The street grid has no sky cells. Return low-frequency skylight
+          // for upward rays, allowing surveyed hits below to occlude it.
+          let skyView: f32 = smoothstep(.035,.62,dir.y);
+          let skyReturn: vec3f = mix(vec3f(.41,.48,.57),vec3f(.12,.22,.39),skyView);
+          let glassFresnel: f32 = .045+.45*pow(fresnel,5.);
+          finalRadianceScaled+=skyReturn*origin.z*glassFresnel*skyView;
+          `
+              : ''
+          }
           for (var stepIndex: i32 = 0; stepIndex < 14; stepIndex++) {
             let t: f32 = f32(stepIndex);
             let distanceM: f32 = 2.4 + t * (1.18 + .148 * t);

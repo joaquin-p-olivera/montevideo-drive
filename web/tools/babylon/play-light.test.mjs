@@ -126,3 +126,9 @@ test('a paused weather or time edit re-evaluates exposure without advancing the 
   assert.equal(response(eye, day, 0, 0), shaded);
   assert.equal(response(eye, solar(22), 0, 0), 1);
 });
+
+test('limit high-sun wash on dry roads without dimming wet reflections or the night pass', () => {
+  assert.ok(sample(12).balance.roadDirect < sample(18.5).balance.roadDirect);
+  assert.equal(sample(12, 'wet').balance.roadDirect, 0.69);
+  assert.equal(sample(22).balance.roadDirect, 0.69);
+});
