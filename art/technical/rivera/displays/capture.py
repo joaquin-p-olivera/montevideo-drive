@@ -35,9 +35,10 @@ def render(
     cameras=poses,
     viewer="interiors",
     draws=2,
+    source=ROOT.parent,
 ):
     models = [f"{family}/{shop}-{lod}.glb" for shop in shops for lod in range(3)]
-    stats = subset(ROOT.parent, folder, models)
+    stats = subset(source, folder, models)
     codec = modules / "@babylonjs/ktx2decoder"
     decoder = bundle(codec / "index.js", "--global-name=KTX2DECODER")
     script = bundle(
