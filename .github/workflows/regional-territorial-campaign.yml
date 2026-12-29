@@ -55,6 +55,7 @@ on:
     paths:
       - .github/workflows/regional-territorial-campaign.yml
       - pipeline/regional_expansion_campaign.py
+      - pipeline/regional_lidar_retry.py
       - pipeline/regional_rivera.py
       - pipeline/regional_recovery*.py
       - pipeline/reference/recovery/**
@@ -297,6 +298,14 @@ jobs:
         run: |
           jq -r '"## Territorial campaign", "Selected \(.selected | length) of \(.eligible) eligible sectors in \(.groups | length) batches.", "", "| Batch | New sectors |", "| --- | --- |", (.groups | to_entries[] | "| \(.key + 1) | \(.value | map(length) | add) |")' data/series/plan.json >> "$GITHUB_STEP_SUMMARY"
           jq -r '.urbanSelection // empty | "Urban priority selected \(.urbanSectors) sectors covering \(.urbanAreaM2 / 1000000) km² of urban land. Sectors outside urban land — \(if .otherSectors == [] then "none" else .otherSectors | join(", ") end)."' data/series/plan.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Report unavailable municipal LiDAR sheets
+        if: failure() && hashFiles('data/series/diagnostics/*/result.json') != ''
+        run: |
+          jq -r 'select(.sourceErrors | length > 0) |
+            "### Municipal LiDAR unavailable",
+            "Staged \(.sources | length) sheets. Missing \(.sourceErrors | length).",
+            "See sourceErrors in the territorial-campaign-plan diagnostics for details.",
+            (.sourceErrors | keys[] | "- " + .)' data/series/diagnostics/*/result.json >> "$GITHUB_STEP_SUMMARY"
       - name: Locate the last certified checkpoint even after a later failure
         id: checkpoint
         if: always() && hashFiles('data/series/latest.json') != ''
