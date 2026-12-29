@@ -154,7 +154,7 @@ def apartment(e, l, r, seed, fine):
     a, b = l + 0.14, r
     tint = [(0.66, 0.71, 0.76), (0.80, 0.76, 0.67), (0.46, 0.52, 0.58)][seed % 3]
     e.pane('room', tint, a, b, 0.14, 2.43, 0.38)
-    e.pane('glass', (0.22, 0.30, 0.34), a, b, 0.14, 2.43, 0.48)
+    e.pane('towerGlass', (0.22, 0.30, 0.34), a, b, 0.14, 2.43, 0.48)
     mid = (a + b) * 0.5
     e.pane('alloy', alloy, mid - 0.036, mid + 0.036, 0.14, 2.43, 0.51)
     e.pane('alloy', alloy, a, b, 2.02, 2.07, 0.51)
