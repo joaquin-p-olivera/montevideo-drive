@@ -22,8 +22,20 @@ def passage(page, resize, snap, set_hour):
     snap('night', 0, 1920, crossing(0.45), 21.5, steps=10)
 
 
+def diamantis(page, resize, snap, set_hour):
+    resize(1920)
+    for name, pose in [
+        ('corner', [-99, 190, 17.8, -100, 229, 30]),
+        ('avenue', [-39, 201, 38, -64, 260, 39]),
+        ('east', [-1, 241, 25, -39, 267, 39]),
+        ('rear', [-103, 322, 62, -64, 267, 46]),
+    ]:
+        snap(name, None, 1920, pose)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--diamantis', action='store_true', help='Inspect all three towers from four sides')
     args = parser.parse_args()
-    capture(args.output, None, 'play', passage, play=True)
+    capture(args.output, None, 'play', diamantis if args.diamantis else passage, play=True)

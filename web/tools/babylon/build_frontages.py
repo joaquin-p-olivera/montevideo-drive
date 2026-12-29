@@ -207,10 +207,10 @@ def diamantis():
                     roof.band('stone', (.58, .52, .44), .055, .43, 1.49)
                 else:
                     roof.band('stone', (.44, .40, .34), -.215, .02, .38)
-            cap(building, vertices, end, tier)
+            cap(building, vertices, end)
 
 
-def cap(building, vertices, height, tier):
+def cap(building, vertices, height):
     # A filled plate closes setbacks and keeps roof views solid. The next
     # tier overlaps the plate in plan but never shares its horizontal plane.
     p = [Vector((x + 116 + dx * .38, y - 188 + dy * .38, height - 15 + .02))
